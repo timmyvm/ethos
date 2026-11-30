@@ -73,7 +73,7 @@ import { dayOneFamily } from "@/lib/practice-family";
 import { repHref } from "@/lib/rep-config";
 import { legalHref } from "@/lib/legal-href";
 import { authHref } from "@/lib/use-paywall-return";
-import { useHourLabel } from "@/lib/time-label";
+import { useWindowLabel } from "@/lib/time-label";
 import { INPUT_ANSWER_CLASS } from "@/lib/ui";
 import { useRovingRadio } from "@/lib/use-roving-radio";
 
@@ -1103,7 +1103,8 @@ function Hours({
   value: Answers["time"];
   onAnswer: (patch: Partial<Answers>) => void;
 }) {
-  const hourLabel = useHourLabel();
+  /* The window the push comes in (#529): "Evening, 6 to 8 pm". */
+  const hourLabel = useWindowLabel();
   const pick = (v: (typeof TIMES)[number]["id"]) => onAnswer({ time: v });
   const { getItemProps } = useRovingRadio({
     values: TIMES.map((t) => t.id),

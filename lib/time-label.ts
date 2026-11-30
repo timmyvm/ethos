@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { windowHours, windowWords } from "@/lib/send-time";
 
 /**
  * An hour of the day, said the way this device says it (you-21,
@@ -33,4 +34,13 @@ export function useHourLabel(): (h: number) => string {
   const [mounted, setMounted] = useState(false);
   useEffect(() => setMounted(true), []);
   return useCallback((h: number) => (mounted ? formatHour(h) : padHour(h)), [mounted]);
+}
+
+/**
+ * The reminder's window from its hour (#529): "5 to 7 pm", the hours the
+ * push may come in (lib/send-time.ts), less quiet hours.
+ */
+export function useWindowLabel(quietFrom = 22, quietTo = 7): (h: number) => string {
+  const hour = useHourLabel();
+  return useCallback((h: number) => windowWords(hour, windowHours(h, quietFrom, quietTo)), [hour, quietFrom, quietTo]);
 }

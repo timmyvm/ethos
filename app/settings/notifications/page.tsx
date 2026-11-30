@@ -27,7 +27,7 @@ import { saveAccountHour } from "@/lib/reminder-account";
 import { testerNote } from "@/lib/tester-signal";
 import { inAppBrowser } from "@/lib/in-app";
 import { computeStreak } from "@/lib/streak";
-import { useHourLabel } from "@/lib/time-label";
+import { useHourLabel, useWindowLabel } from "@/lib/time-label";
 import { ACTION_CLASS } from "@/lib/ui";
 
 /** Where the switch lands when it goes on: the evening, after the day. */
@@ -68,6 +68,7 @@ export default function NotificationsPage() {
      change that moves it, never during render (#418). */
   const [fireAt, setFireAt] = useState<Date | null>(null);
   const hour = useHourLabel();
+  const span = useWindowLabel(prefs.quietFrom, prefs.quietTo);
 
   useEffect(() => {
     setPrefs(readPrefs());
@@ -177,7 +178,7 @@ export default function NotificationsPage() {
       >
         <Toggle label="Daily reminder" on={reminderOn} onChange={(v) => setHour(v ? DEFAULT_HOUR : null)} />
         {prefs.reminderHour !== null && (
-          <TimeRow value={prefs.reminderHour} hours={askHours(prefs)} onChange={(h) => setHour(h)} label={hour} />
+          <TimeRow value={prefs.reminderHour} hours={askHours(prefs)} onChange={(h) => setHour(h)} label={span} />
         )}
 
         {/* A block is information, not a tap: a quiet line naming where
@@ -230,7 +231,7 @@ export default function NotificationsPage() {
           <p data-reminder-line className="group-row text-caption text-stone-500">
             <span className="font-semibold text-ink">
               {fireAt
-                ? `Next: ${fireAt.toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })}.`
+                ? `Next: ${fireAt.toLocaleString(undefined, { weekday: "short" })}, ${span(fireAt.getHours())}.`
                 : "That hour falls inside your quiet hours, so nothing will fire."}
             </span>{" "}
             {reminderTierNote(tier)}

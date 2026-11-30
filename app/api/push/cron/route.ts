@@ -32,6 +32,7 @@ import { PUSH_SEND_TIMEOUT_MS, pushEndpointOk } from "@/lib/push-endpoint";
 import { dbTickMatches, matchedSecret, namedTickSecrets, tickCaller, type TickCaller, type TickSecretName } from "@/lib/cron-auth";
 import { TICK_KEEP_HOURS, tickSubject } from "@/lib/push-clock";
 import {
+  localClock,
   localDayKey,
   localDayStartIn,
   onTime,
@@ -41,6 +42,7 @@ import {
   tzOffsetAt,
 } from "@/lib/push";
 import { lastTake, reminderCopy } from "@/lib/reminder-copy";
+import { firstsByDay, HISTORY_DAYS, sendHour, windowHours } from "@/lib/send-time";
 import { missingCueColumn, parseCueState, reminderCue, type CueState } from "@/lib/carried-cue";
 import { todayHrefOn, type PracticeRow } from "@/lib/home";
 import { poolForRow } from "@/lib/pool";
@@ -174,6 +176,28 @@ export async function GET(req: NextRequest) {
     // not a push service's is never called.
     if (!pushEndpointOk(sub.endpoint)) return;
     if (!shouldSend(win, false, now)) return;
+
+    /* Inside the window, the hour they are most likely home (#529,
+       lib/send-time.ts): the first recording of each of their last 28
+       days, else where most people are at that hour. A history read that
+       fails leaves the people's hour, never no reminder. */
+    const hours = windowHours(sub.reminder_hour, sub.quiet_from, sub.quiet_to);
+    if (hours.length === 0) return;
+    const { data: hist, error: histErr } = await db
+      .from("reps")
+      .select("created_at, duration_s")
+      .eq("user_id", sub.user_id)
+      .gte("created_at", new Date(now.getTime() - (HISTORY_DAYS + 1) * 86_400_000).toISOString())
+      .limit(500);
+    const starts = histErr
+      ? []
+      : ((hist ?? []) as { created_at: string; duration_s?: number | string | null }[]).map(
+          (r) => new Date(Date.parse(r.created_at) - (Number(r.duration_s) || 0) * 1000)
+        );
+    const weekday = localClock(now, off).getUTCDay();
+    const at = sendHour(hours, weekday === 0 || weekday === 6, firstsByDay(starts, off, now));
+    const planned = { ...win, reminderHour: at };
+    if (!shouldSend(planned, false, now)) return;
     report.due++;
 
     // Midnight at the offset in force then, not at this tick: on a day the
@@ -235,8 +259,8 @@ export async function GET(req: NextRequest) {
       ? []
       : ((recent ?? []) as { filler_count?: number | null; duration_s?: number | string | null; created_at?: string | null }[]);
     const copy = reminderCopy({
-      hour: sub.reminder_hour,
-      onTime: onTime(win, now),
+      hour: at,
+      onTime: onTime(planned, now),
       last: lastTake(takes),
       cue: reminderCue(state, today, takes[0]?.created_at),
     });

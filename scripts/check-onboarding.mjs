@@ -445,7 +445,7 @@ await page.getByRole("button", { name: "Next", exact: true }).click();
 // before it went with #501; the beat's line is the hour's own now.
 await said("When do you want your minute?").waitFor();
 await nextTop("q5");
-ok("the beat's line is the hour's (#501)", await said("It takes 60 seconds. Pick an hour you'd keep.").isVisible());
+ok("the beat's line is the hour's (#501)", await said("It takes 60 seconds. Pick when you're usually home.").isVisible());
 ok("there is no question about the place, nor a beat, any more", (await page.getByText("Where does it matter most?").count()) === 0 && (await page.getByText("Practice with a set time gets done.").count()) === 0);
 ok("the bar stands at 5 of 7", (await at()) === "5");
 ok(
@@ -523,7 +523,17 @@ ok("the name and the hour are stored with the answers", state.answers.name === "
 /* Next, not Start: it opens the account ask, a step in the walk
    (intro-b-10); Start is kept for the floor. */
 await page.getByRole("button", { name: "Next", exact: true }).click();
+// The pact (#528): the plan's tap opens it, once, before the account ask.
+const pact = page.getByRole("dialog", { name: "Shake to promise" });
+await pact.waitFor();
+ok("the plan's tap opens the pact", true);
+// A keyboard's press has no hold to give: it is the promise.
+await pact.getByRole("button", { name: "Shake your phone, or press and hold." }).press("Enter");
+await pact.getByText("You promised").waitFor();
+ok("a keyboard's press makes the promise", true);
+await pact.getByRole("button", { name: "Next" }).click();
 await page.getByText("Keep this").waitFor();
+ok("and the pact is kept on the phone, so it never asks twice", (await page.evaluate(() => localStorage.getItem("ethos.pact"))) !== null);
 ok(
   "the plan hands over to the account ask, by name",
   (await page.textContent("main h1")).includes("Tim"),

@@ -15,7 +15,7 @@ import { DEFAULT_PREFS, readPrefs, type Prefs } from "@/lib/prefs";
 import { forgetPlanHint } from "@/lib/plan-hint";
 import { usePlan, type ProfileRead } from "@/lib/use-plan";
 import { useAccount } from "@/lib/use-account";
-import { useHourLabel } from "@/lib/time-label";
+import { useWindowLabel } from "@/lib/time-label";
 import { planWord, reminderValue, testerDoor, themeWord, type Testing } from "@/lib/settings-index";
 import { SIGNED_OUT_HOME } from "@/lib/account-gate";
 import { isCurrentTester } from "@/lib/tester";
@@ -43,7 +43,7 @@ export default function SettingsPage() {
   const [name, setName] = useState<string | null | undefined>(undefined);
   const [profileRead, setProfileRead] = useState<ProfileRead>("loading");
   const plan = usePlan(profileRead);
-  const hour = useHourLabel();
+  const hour = useWindowLabel(prefs.quietFrom, prefs.quietTo);
   /* Tester mode (docs/testers.md): the door is the code for everyone
      else, "Testing Ethos, On" for a tester, "Agree again" for one on an
      older consent. The device's last answer paints first. */

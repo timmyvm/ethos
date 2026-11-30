@@ -141,6 +141,8 @@ async function shootTheme(theme) {
   // The account ask, the walk's last screen (#277). The plan's tap says
   // Next when it opens the ask; Start is kept for the floor (intro-b-10).
   await page.getByRole("button", { name: "Next", exact: true }).click();
+  // The pact stands between (#528, scripts/look-pact.mjs is its camera).
+  await page.getByRole("dialog", { name: "Shake to promise" }).getByRole("button", { name: "Not now" }).click();
   await page.getByText("Keep this").waitFor();
   await shot("account", 900);
   await context.close();

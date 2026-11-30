@@ -80,7 +80,7 @@ export const QUESTIONS: readonly {
   { id: "ageBand", title: "How old are you?" },
   { id: "pains", title: "What do you notice when you talk?", line: "Pick up to three, or Skip if you're not sure." },
   { id: "level", title: "How much have you practised?" },
-  { id: "time", title: "When do you want your minute?", line: "It takes 60 seconds. Pick an hour you'd keep." },
+  { id: "time", title: "When do you want your minute?", line: "It takes 60 seconds. Pick when you're usually home." },
 ];
 
 /** The name field's own furniture: it is the one answer you type. */

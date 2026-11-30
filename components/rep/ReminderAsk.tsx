@@ -32,7 +32,7 @@ import {
 } from "@/lib/reminder-ask";
 import { armedHere, armInTap, readyRegistration, type ArmResult } from "@/lib/reminders";
 import { testerNote } from "@/lib/tester-signal";
-import { useHourLabel } from "@/lib/time-label";
+import { useWindowLabel } from "@/lib/time-label";
 
 type Status = "ask" | "saving" | "saved" | "failed" | "denied" | "install" | "gone";
 
@@ -81,7 +81,8 @@ export function useGlanceReminder({
   /** Another question is open on the glance: wait until it is answered. */
   hold?: boolean;
 }): { kind: AskKind | null; words: string; node: ReactNode } {
-  const hourLabel = useHourLabel();
+  /* "Remind me 6 to 8 pm": the window the push comes in (#529). */
+  const hourLabel = useWindowLabel();
   const [setup, setSetup] = useState<Setup | null>(null);
   const [status, setStatus] = useState<Status>("ask");
   const [hour, setHour] = useState(0);

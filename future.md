@@ -2,7 +2,7 @@
 
 Ethos has been live on speakethos.com since 28 Nov 2026 (main 5fb7b47). The engine, the daily loop, and streaks and progress have shipped. The paywall is built, but checkout is switched off, so nobody can pay yet.
 
-How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #529). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
+How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #530). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
 
 ## Waiting on Timothy
 
@@ -119,6 +119,11 @@ How to use this file: read it top to bottom. Sections and the lines inside them 
 - **Mon 15 Nov 2027: delete tester data.** [either] S
   - The consent promised deletion within 12 months of the test's end on 15 Nov 2026 (COPY-RULES.md:99). Version 3 phones keep sending to tester_events until the tester stops it in Settings (#405).
   - Follow docs/testers.md:254-270, then check that tester_admin.testers and tester_events both count 0. Put it in the calendar.
+
+**Reminders at home, the rest** (#529, docs/growth/notify-at-home.md §6 and §7). [Claude] M
+- A ten-minute clock (`cron.schedule` every 10), so the push lands 20 minutes before the habit rather than on the hour.
+- A `push_sends` log, one row a person a day: the per-person claim (a phone and an iPad get two pushes today), a recording within an hour of a push counting half, and one day in ten moved 20 minutes to learn.
+- Measure: a recording within 60 minutes of the push, by day, before and after #529.
 
 ## Polish backlog
 

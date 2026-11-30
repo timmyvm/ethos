@@ -244,6 +244,15 @@ vi.mock("@/lib/db", () => ({
   }),
 }));
 
+/* Which hour inside the window rings (#529) is lib/send-time.test.ts's
+   subject; here the window rings at its first hour, the chosen one, so
+   these tests stay about claims, batches and clocks. One test below puts
+   the real rule back. */
+vi.mock("@/lib/send-time", async (orig) => {
+  const real = await orig<typeof import("@/lib/send-time")>();
+  return { ...real, sendHour: vi.fn((hours: readonly number[]) => hours[0]) };
+});
+
 vi.mock("web-push", () => ({
   default: {
     setVapidDetails: () => {},
@@ -325,6 +334,16 @@ describe("the reminder cron", () => {
     subs = [due(1)];
     const body = await (await tick()).json();
     expect(body.sent).toBe(1);
+  });
+
+  it("waits inside the window for the hour the rule picks (#529)", async () => {
+    const { sendHour } = await import("@/lib/send-time");
+    vi.mocked(sendHour).mockImplementation((hours) => hours[hours.length - 1]);
+    subs = [due(1)];
+    expect((await (await tick()).json()).sent).toBe(0);
+    // An hour the rule picks now rings now.
+    vi.mocked(sendHour).mockImplementation((hours) => hours[0]);
+    expect((await (await tick()).json()).sent).toBe(1);
   });
 
   it("does not ring when the done-today check fails (#143)", async () => {

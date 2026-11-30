@@ -153,6 +153,15 @@ vi.mock("@/lib/db", () => ({
   }),
 }));
 
+/* Which hour inside the window rings (#529) is lib/send-time.test.ts's
+   subject; here the window rings at its first hour, the chosen one, so
+   these tests stay about claims, batches and clocks. One test below puts
+   the real rule back. */
+vi.mock("@/lib/send-time", async (orig) => {
+  const real = await orig<typeof import("@/lib/send-time")>();
+  return { ...real, sendHour: vi.fn((hours: readonly number[]) => hours[0]) };
+});
+
 vi.mock("web-push", () => ({
   default: {
     setVapidDetails: () => {},

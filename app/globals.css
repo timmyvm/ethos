@@ -152,6 +152,10 @@
      4.9:1 on surface. */
   --color-destructive: #d70015;
 
+  /* The pact (#528): the orange that fills the screen when a shake makes
+     the promise, white words on it at 3.2:1 (large type), both themes. */
+  --color-pact: #f5600a;
+
   /*
    * Semantic surfaces. `ground` is the room; `surface` and `raised`
    * are the step up it, and every outlined box stands on that step

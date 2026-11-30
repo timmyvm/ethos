@@ -110,6 +110,16 @@ export const PLAN_COPY = {
   start: "Tap Start, then speak for 60 seconds.",
 } as const;
 
+/** The pact after the plan (#528): shake, and the promise is made. */
+export const PACT_COPY = {
+  title: "Shake to promise",
+  line: "Five minutes of speaking, every day.",
+  how: "Shake your phone, or press and hold.",
+  done: "You promised",
+  next: "Next",
+  skip: "Not now",
+} as const;
+
 /**
  * The account ask's line (#501 review): the guide, like every step
  * before it, says what the taps here do and what comes after them. It

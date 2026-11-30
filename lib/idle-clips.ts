@@ -1,20 +1,17 @@
 /**
  * Which Demos poses have an idle clip (DECISIONS #316), and where it
  * lives. Each is `public/idle/<pose>.webm` (VP9, first choice) and
- * `.mp4` (H.264, for Safari), colour stacked over alpha, cut by
- * scripts/make-idle-clips.py. lib/idle-clips.test.ts holds both files
+ * `.mp4` (H.264, for Safari), colour stacked over alpha.
+ * lib/idle-clips.test.ts holds both files
  * to existing and to a size a phone can afford.
  */
 
-export const CLIP_POSES = [
-  "wave",
-  "speaking",
-  "celebrate",
-  "clipboard",
-  "clock",
-  "hello",
-  "listening",
-] as const;
+/*
+ * None since #527: the clips were the red panda's, and the elephant has
+ * none cut yet. The player stays, so a pose plays again the day its
+ * clip lands in public/idle/ and its name is listed here.
+ */
+export const CLIP_POSES = [] as const;
 
 export type ClipPose = (typeof CLIP_POSES)[number];
 

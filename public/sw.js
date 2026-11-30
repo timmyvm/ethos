@@ -24,10 +24,11 @@
  * .svg is served cache-first, so a phone holding v22 would keep the red.
  * v24: the hourglass's glass is re-toned at its path (the-long-one.svg),
  * so a phone holding v23 would keep the glass that vanished on its disc.
+ * v25 (#527): Demos is the elephant at every path the red panda held.
  * The worker itself registers once the first screen is drawn
  * (components/ServiceWorker.tsx), not beside it.
  */
-const CACHE = "ethos-v24";
+const CACHE = "ethos-v25";
 
 const SHELL = [
   "/",

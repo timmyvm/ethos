@@ -109,7 +109,7 @@ export function ShakePact({ onDone, onSkip }: { onDone: () => void; onSkip: () =
   }, [done, onSkip]);
 
   const lit = p > 0.22;
-  const motion = prefersReducedMotion() ? "" : "transition-transform duration-150 ease-out";
+  const motion = prefersReducedMotion() ? "" : "transition-transform duration-fast ease-out";
   return (
     <div role="dialog" aria-modal="true" aria-label={PACT_COPY.title} className="fixed inset-0 z-[80] overflow-hidden bg-ground">
       <div
@@ -134,17 +134,17 @@ export function ShakePact({ onDone, onSkip }: { onDone: () => void; onSkip: () =
         </button>
       )}
       <div
-        className={`pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 px-6 text-center transition-colors duration-200 ${
+        className={`pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 px-6 text-center transition-colors duration-base ${
           lit || done ? "text-white" : "text-ink"
         }`}
         role="status"
       >
         {done ? (
-          <h1 className="font-display text-[44px] leading-tight font-extrabold tracking-[-0.015em]">{PACT_COPY.done}</h1>
+          <h1 className="font-display text-display font-extrabold tracking-[-0.015em]">{PACT_COPY.done}</h1>
         ) : (
           <>
-            <h1 className="font-display text-[34px] leading-tight font-extrabold tracking-[-0.015em]">{PACT_COPY.title}</h1>
-            <p className="mt-3 text-[17px] font-bold">{PACT_COPY.line}</p>
+            <h1 className="large-title" style={{ color: "inherit" }}>{PACT_COPY.title}</h1>
+            <p className="mt-3 text-detail">{PACT_COPY.line}</p>
             <p className={`mt-2 text-caption ${lit ? "text-white/85" : "text-stone-500"}`}>{PACT_COPY.how}</p>
           </>
         )}

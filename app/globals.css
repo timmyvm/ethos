@@ -1803,26 +1803,6 @@ body::after {
     transform: translateY(0) rotate(0deg);
   }
 }
-@keyframes arc-in {
-  0%,
-  100% {
-    opacity: 0.15;
-  }
-  40%,
-  70% {
-    opacity: 1;
-  }
-}
-@keyframes twinkle {
-  from {
-    opacity: 0.35;
-    transform: scale(0.75);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
 .demos-idle {
   animation: idle 2.4s var(--ease-in-out) infinite alternate;
 }
@@ -1952,14 +1932,6 @@ body::after {
   content: attr(data-text);
 }
 
-.arc {
-  animation: arc-in 1.8s var(--ease-in-out) infinite;
-  animation-delay: calc(var(--i, 0) * 0.3s);
-}
-.spark {
-  animation: twinkle 1.2s var(--ease-in-out) infinite alternate;
-  animation-delay: calc(var(--i, 0) * 0.4s);
-}
 :root[data-motion="reduce"]
   :is(
     .demos-idle,
@@ -1967,9 +1939,7 @@ body::after {
     .demos-bob,
     .demos-tilt,
     .demos-breath,
-    .demos-nod,
-    .arc,
-    .spark
+    .demos-nod
   ) {
   animation: none;
 }

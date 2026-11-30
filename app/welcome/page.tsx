@@ -154,19 +154,20 @@ const BAR_STEPS = LAST;
 /*
  * The colour of each screen (the swipe-and-pop round): the questions
  * give his head a coin in a tone and the answers' glyphs their inks, and
- * the five walk sun, sky, mint, sun, sky so no two in a row match (#501;
- * the goal and the place, which went, keep theirs for a deep link). The speaking pose never
- * stands on sun, because his arcs are amber, and he never stands on
- * coral, which is his own fur colour (the review of this round: in
+ * the five walk sky, mint, sky, mint, sky so no two in a row match (#501;
+ * the goal and the place, which went, keep theirs for a deep link). Since
+ * #527 he is a soft orange with no outline, and on sun his body melted
+ * into the disc, so he stands on sky (his complement) and mint only. He
+ * never stands on coral either, which is his own colour (the review of this round: in
  * dark, coral was rust brown and he vanished into it). Coral stays on
  * the small things, the glyph tiles and the plan steps.
  */
 const QUESTION_TONES: Record<QuestionId, Tone> = {
-  name: "sun",
-  ageBand: "sky",
+  name: "sky",
+  ageBand: "mint",
   goal: "mint",
-  pains: "mint",
-  level: "sun",
+  pains: "sky",
+  level: "mint",
   context: "mint",
   time: "sky",
 };
@@ -596,7 +597,7 @@ function Walk() {
         </>
       }
       art={
-        <IntroDemos pose="clipboard" size={120} pop halo={{ tone: "sun", kind: "coin" }} />
+        <IntroDemos pose="clipboard" size={120} pop halo={{ tone: "mint", kind: "coin" }} />
       }
       /*
        * Editing from /you leaves the way it came. Otherwise the plan

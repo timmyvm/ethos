@@ -2,7 +2,7 @@
 
 Ethos has been live on speakethos.com since 28 Nov 2026 (main 5fb7b47). The engine, the daily loop, and streaks and progress have shipped. The paywall is built, but checkout is switched off, so nobody can pay yet.
 
-How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #527). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
+How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #528). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
 
 ## Waiting on Timothy
 
@@ -19,7 +19,6 @@ How to use this file: read it top to bottom. Sections and the lines inside them 
   5. Approve deleting the 5 recordings from 11 Aug that have no owner (user id is null; their audio is still stored).
   6. Confirm the service-role key was rotated after it passed through the 10 Aug chat (docs/launch/secrets-audit.md, finding a). Then fix docs/archive/BUILT.md:236.
 - [Timothy] S. **The Apple double charge** raised this session. The repo has no record of it; check it with Apple.
-- [Timothy] S. **Elephant mascot, yes or no** (open queue, docs/plan-next.md §2). An orange elephant with big ears would replace Demos, and a designer is quoting a Rive rig. Open: his name, a Rive rig or stills, and the rollout. Answer this before Next up 1, or the flat Demos art is wasted.
 
 **Next**
 - [Timothy] S. **Vercel plan.** Confirm the plan under Settings, Billing; the code still assumes Hobby (app/api/push/cron/route.ts:7). Move to Pro ($20 a month a seat) before checkout opens or before about 300 daily users. Hobby keeps logs for 1 h, pauses the app at 350 to 450 daily users, and forbids taking money.
@@ -47,7 +46,7 @@ How to use this file: read it top to bottom. Sections and the lines inside them 
 
 ## Next up
 
-1. [Claude] L. **Redraw Demos flat.** Every icon and lesson object has been the flat A set since #516 and #517. Demos is still a 3D render (public/demos-*.webp, public/demos-512/, public/demos-768/, public/demos-bust/, public/splash-demos.webp, the idle clips in public/idle/, and the seven unit marks in public/unit/, 256px cuts that go soft above 184), so he looks out of place wherever he appears. Draw each pose in use in the flat A palette, then run the look loop on every screen he stands on. Never trace or copy Duolingo assets, and never feed their art to Higgsfield.
+1. [Claude] M. **Give the elephant his idle clips.** Since #527 he stands as a still everywhere (`CLIP_POSES` is empty). Animate the master on Higgsfield (image to video: ears that lift, a blink, a breath), cut colour over alpha as the player expects (`components/DemosClip.tsx`), and list each pose in `lib/idle-clips.ts`. Or take Eugene's Rive rig, which gives ears that move with the voice.
 2. [either] L. **Swap Whisper and write the parity script.** This is Claude's half of the 26 Feb deadline. Put the new provider behind `transcribe()` (lib/transcribe.ts) with the same output shape. Write a script that re-transcribes stored recordings and compares filler counts, word counts and pause placement against whisper-1. No such script exists in scripts/ yet.
 3. [Claude] M. **Add a take_log table.** analyze.stages (Whisper ms, coach ms, attempts, tokens, outcome) only lives in Vercel logs, which keep 1 h on Hobby. Store one row per recording with nothing personal in it, and show a daily sum on /active (scale audit M9). This unblocks speed fixes 15, 16 and 20, a real cost per recording (today's $0.074 per daily user is ±50%), and the Premium cost call.
 4. [Claude] S. **Fix Hostile's "Your take, measured" card.** It still says "WPM" (app/hostile/page.tsx:926). It also shows "Held pauses ≥0.8s" in sage (:937), counting mid-sentence pauses too, which is the fault #495 fixed on the Log. Switch to `WORDS_A_MINUTE`, and to `pausesBetween` under `PAUSES_PER_RECORDING`'s words (lib/metric-labels.ts). No camera reaches the verdict screen yet, so build one first.

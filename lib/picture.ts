@@ -182,9 +182,9 @@ export function rowPose(row: PictureRow): PicturePose | null {
 }
 
 /**
- * Demos's bust for a coin (scripts/cut-busts.mjs): his head and
- * shoulders cut from the pose's still, 256px, so a 44pt coin shows a
- * face rather than a figure with a tail.
+ * Demos's bust for a coin (scripts/place-elephant.py): his face cut
+ * from the pose's still, 256px, so a 44pt coin shows eyes and a trunk
+ * rather than a whole small elephant.
  */
 export function bustSrc(pose: PicturePose): string {
   return `/demos-bust/${pose}.webp`;

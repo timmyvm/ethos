@@ -1,6 +1,6 @@
 # STATE.md, the system on one page (26 Nov 2026)
 
-Read this instead of `DECISIONS.md`. When the system changes, update this file; the log keeps the history.
+Read this instead of `DECISIONS.md`. When the system changes, update this file; the log keeps the history. What comes next, in priority order, is in `future.md`: read it after this file and delete its lines as they ship.
 
 ## Visual system
 

@@ -1,12 +1,15 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { TapTick } from "@/components/ui/TapTick";
 import { playPick } from "@/lib/intro-sound";
+import { DURATION } from "@/lib/motion";
 import { PACT_COPY } from "@/lib/onboarding";
 import { buzz, prefersReducedMotion } from "@/lib/prefs";
 import { drain, onReading, START, type ShakeState } from "@/lib/shake";
 import { playBlips } from "@/lib/sound";
+import { SPRING, springEasing, springMs } from "@/lib/spring";
 import { ACTION_TONAL_CLASS } from "@/lib/ui";
 
 /** Set once the pact is made, so the walk never asks twice. */
@@ -31,6 +34,8 @@ export function askMotion(): void {
 
 /** A hold fills the promise in this long, for a phone that cannot shake. */
 const HOLD_MS = 1600;
+/** The disc grows in this many sprung steps, one a shake. */
+const STEPS = 7;
 
 /**
  * The pact (#528, after Bump's shake): the person shakes the phone and an
@@ -47,6 +52,8 @@ export function ShakePact({ onDone, onSkip }: { onDone: () => void; onSkip: () =
   const state = useRef<ShakeState>(START);
   const holding = useRef(false);
   const next = useRef<HTMLButtonElement>(null);
+  const words = useRef<HTMLDivElement>(null);
+  const said = useRef<HTMLHeadingElement>(null);
 
   useEffect(() => {
     if (done) return;
@@ -62,6 +69,17 @@ export function ShakePact({ onDone, onSkip }: { onDone: () => void; onSkip: () =
       buzz(18);
       const f = 330 * 2 ** progress;
       playBlips([{ type: "triangle", freq: f, endFreq: f, peak: 0.03, attackS: 0.004, decayS: 0.09, at: 0 }]);
+      // The words take the shake with the phone.
+      if (!prefersReducedMotion())
+        words.current?.animate(
+          [
+            { transform: "translateX(0)" },
+            { transform: "translateX(-7px) rotate(-1.5deg)" },
+            { transform: "translateX(6px) rotate(1.2deg)" },
+            { transform: "translateX(0)" },
+          ],
+          { duration: DURATION.base, easing: "ease-out" }
+        );
     };
     const onMotion = (e: DeviceMotionEvent) => {
       const a = e.accelerationIncludingGravity;
@@ -98,8 +116,18 @@ export function ShakePact({ onDone, onSkip }: { onDone: () => void; onSkip: () =
     };
   }, [done]);
 
+  /* The promise lands: its words spring in over the full orange. */
   useEffect(() => {
-    if (done) next.current?.focus();
+    if (!done) return;
+    next.current?.focus();
+    if (prefersReducedMotion()) return;
+    said.current?.animate(
+      [
+        { opacity: 0, transform: "scale(0.82)" },
+        { opacity: 1, transform: "scale(1)" },
+      ],
+      { duration: springMs(SPRING.thrown), easing: springEasing(SPRING.thrown) }
+    );
   }, [done]);
 
   useEffect(() => {
@@ -108,14 +136,26 @@ export function ShakePact({ onDone, onSkip }: { onDone: () => void; onSkip: () =
     return () => window.removeEventListener("keydown", esc);
   }, [done, onSkip]);
 
-  const lit = p > 0.22;
-  const motion = prefersReducedMotion() ? "" : "transition-transform duration-fast ease-out";
-  return (
+  const shown = done ? 1 : Math.floor(p * STEPS) / STEPS;
+  // White once the disc is wide enough to stand behind every word.
+  const lit = shown >= 3 / STEPS;
+  const spring = prefersReducedMotion()
+    ? undefined
+    : `transform ${springMs(SPRING.thrown)}ms ${springEasing(SPRING.thrown)}`;
+  // On the body, so no animated step of the walk holds the fixed layer.
+  return createPortal(
     <div role="dialog" aria-modal="true" aria-label={PACT_COPY.title} className="fixed inset-0 z-[80] overflow-hidden bg-ground">
+      {/* The screen's diagonal across, so it reaches the corners only at the promise. */}
       <div
         aria-hidden
-        className={`pointer-events-none absolute left-1/2 top-1/2 size-[300vmax] rounded-full bg-[var(--color-pact)] ${motion}`}
-        style={{ transform: `translate(-50%, -50%) scale(${done ? 1 : p})` }}
+        data-pact-disc={shown}
+        className="pointer-events-none absolute left-1/2 top-1/2 rounded-full bg-[var(--color-pact)]"
+        style={{
+          width: "hypot(100vw, 100vh)",
+          height: "hypot(100vw, 100vh)",
+          transform: `translate(-50%, -50%) scale(${shown})`,
+          transition: spring,
+        }}
       />
       {!done && (
         <button
@@ -134,13 +174,16 @@ export function ShakePact({ onDone, onSkip }: { onDone: () => void; onSkip: () =
         </button>
       )}
       <div
-        className={`pointer-events-none absolute inset-x-0 top-1/2 -translate-y-1/2 px-6 text-center transition-colors duration-base ${
+        ref={words}
+        className={`pointer-events-none absolute inset-x-0 top-[42%] px-6 text-center transition-colors duration-base ${
           lit || done ? "text-white" : "text-ink"
         }`}
         role="status"
       >
         {done ? (
-          <h1 className="font-display text-display font-extrabold tracking-[-0.015em]">{PACT_COPY.done}</h1>
+          <h1 ref={said} className="large-title" style={{ color: "inherit", fontSize: "var(--text-display)", lineHeight: 1.1, transformOrigin: "50% 50%" }}>
+            {PACT_COPY.done}
+          </h1>
         ) : (
           <>
             <h1 className="large-title" style={{ color: "inherit" }}>{PACT_COPY.title}</h1>
@@ -171,6 +214,7 @@ export function ShakePact({ onDone, onSkip }: { onDone: () => void; onSkip: () =
           {PACT_COPY.skip}
         </button>
       )}
-    </div>
+    </div>,
+    document.body
   );
 }

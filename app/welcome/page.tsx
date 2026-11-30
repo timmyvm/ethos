@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { preloadPose, type Pose, type Tone } from "@/components/DemosArt";
 import { IntroDemos } from "@/components/IntroDemos";
@@ -25,6 +26,7 @@ import {
   IconWaveFlat,
 } from "@/components/Icon";
 import { LessonScreen } from "@/components/LessonScreen";
+import { ShakePact, askMotion, promised } from "@/components/ShakePact";
 import { attemptStartedOn, readOAuthAttempt, sessionState } from "@/lib/auth";
 import { useGoogleSignIn } from "@/lib/use-oauth-return";
 import {
@@ -292,6 +294,12 @@ function Walk() {
   const [roomOn, setRoomOn] = useState(false);
   /* An account's session (#497): its door has no Sign in or Tester code. */
   const [signedIn, setSignedIn] = useState(false);
+  /*
+   * The pact (#528): the plan's tap opens it once, then goes where the
+   * tap went (the account ask, or the floor). Its "Not now" goes there too.
+   */
+  const [pact, setPact] = useState<null | "next" | "floor">(null);
+  const router = useRouter();
 
   /*
    * Seen once is seen (#133): set on mount, so neither finishing nor
@@ -565,14 +573,28 @@ function Walk() {
    */
   const guide = editing ? undefined : needsAccount === false ? PLAN_COPY.start : PLAN_COPY.next;
   const goalSet = answers.goal !== null;
+  /* Inside the tap: iOS asks for motion here or never. */
+  const promise = (to: "next" | "floor") => {
+    askMotion();
+    setPact(to);
+  };
+  const pactDone = () => {
+    const to = pact;
+    setPact(null);
+    if (to === "floor") router.push(floor);
+    else go(i + 1);
+  };
+  const owed = !editing && !promised();
   return (
+    <>
+    {pact && <ShakePact onDone={pactDone} onSkip={pactDone} />}
     <LessonScreen
       stepKey={i}
       travel={travel}
       /* Forward only where forward is the account ask; the floor and
          /you are doors you tap, never somewhere a swipe drops you. */
       swipe={{
-        next: !editing && needsAccount !== false ? () => go(i + 1) : undefined,
+        next: !editing && needsAccount !== false ? () => (owed ? promise("next") : go(i + 1)) : undefined,
         back: () => go(i - 1),
       }}
       onBack={() => go(i - 1)}
@@ -611,11 +633,14 @@ function Walk() {
         editing
           ? { label: PLAN_COPY.done, href: "/you" }
           : needsAccount === false
-            ? { label: PLAN_COPY.action, href: floor }
-            : { label: PLAN_COPY.toAccount, onPress: () => go(i + 1) }
+            ? owed
+              ? { label: PLAN_COPY.action, onPress: () => promise("floor") }
+              : { label: PLAN_COPY.action, href: floor }
+            : { label: PLAN_COPY.toAccount, onPress: () => (owed ? promise("next") : go(i + 1)) }
       }
       fineprint={plan.boss ? plan.boss.line : undefined}
     />
+    </>
   );
 }
 

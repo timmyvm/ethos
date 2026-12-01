@@ -23,8 +23,10 @@ export const FACE: Readonly<Record<string, Face>> = {
 
 /**
  * The master split for the recording screen (public/demos-parts/): the
- * body, and the ears in 5 frames from rest to a 16 degree lift,
- * cropped to EARS_BOX, in % of the square [x, y, w, h].
+ * body, and the ears in 6 frames from rest to fully listening
+ * (a 24 degree lift, 30% wider),
+ * cropped to EARS_BOX, in % of the square [x, y, w, h]: it reaches past
+ * the square (a fanned ear does), so x and y may be below 0.
  */
-export const EAR_FRAMES = 5;
-export const EARS_BOX = [2.34, 3.91, 95.31, 50.78] as const;
+export const EAR_FRAMES = 6;
+export const EARS_BOX = [5.57, -0.98, 88.77, 51.17] as const;

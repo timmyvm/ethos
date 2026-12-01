@@ -71,6 +71,7 @@ export function DemosHears({
     let lean = 0;
     let quietFor = 0;
     let shown = 0;
+    let twitchAt = 0;
     let last = performance.now();
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
@@ -86,8 +87,13 @@ export function DemosHears({
       if (el.current) {
         el.current.style.transform = `translateY(${breath - lean * 3}px) rotate(${lean * -2.5}deg) scale(${1 + eased * 0.06})`;
       }
-      // His ears lift with your voice: a speaking voice reaches the top frame.
-      const k = Math.min(EAR_FRAMES - 1, Math.round(eased * (EAR_FRAMES - 1) * 1.6));
+      // His ears, the reason he is an elephant (#534): half fanned the
+      // moment you record, wider the louder you speak, a speaking voice
+      // reaching the widest; in a silence they twitch every few seconds,
+      // so he is plainly still listening.
+      let k = Math.min(EAR_FRAMES - 1, 1 + Math.round(eased * (EAR_FRAMES - 2) * 1.6));
+      if (quietFor > 1800 && now - twitchAt > 2800) twitchAt = now;
+      if (now - twitchAt < 140) k = Math.max(k, 3);
       if (k !== shown) {
         const was = ears.current[shown];
         const now = ears.current[k];

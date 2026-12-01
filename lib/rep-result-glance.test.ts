@@ -62,7 +62,7 @@ describe("the glance", () => {
      its words are on the screen again, paid for by "first ▶0:02". */
   it("holds the stars' goals, the score, the delta with its words, Demos's line with its moment and the cue, nothing else", () => {
     expect(visible(html)).toBe(
-      "20+ words Under 12 slips Under 4 slips 665 /1000 ▲ 3 since last time 4 fillers, first 0:02 Practice 2: under 4."
+      "20+ words Under 12 slips 1 slip away 665 /1000 ▲ 3 since last time 4 fillers, first 0:02 Practice 2: under 4."
     );
     expect(html).not.toContain("sr-only\">Up 3");
   });
@@ -141,10 +141,11 @@ describe("the glance", () => {
      and a screen reader told which, never by colour alone. */
   it("puts each star's goal under it, met or open, and says which", () => {
     expect(html.match(/data-star-goal="met"/g)).toHaveLength(2);
-    expect(html.match(/data-star-goal="open"/g)).toHaveLength(1);
+    /* 4 slips in 62s against "under 4": a close finish (#533), said in ink. */
+    expect(html.match(/data-star-goal="close"/g)).toHaveLength(1);
     expect(html).toContain('aria-label="2 of 3 stars"');
     expect(html).toMatch(/Under 12 slips<span class="sr-only">, earned<\/span>/);
-    expect(html).toMatch(/Under 4 slips<span class="sr-only">, not earned<\/span>/);
+    expect(html).toMatch(/1 slip away<span class="sr-only">, not earned<\/span>/);
   });
   it("on an unscored take: no star, each goal open, the title, and the reason in Demos's words", () => {
     const unscored = { ...result, ethosIndex: null, scorable: false, coach: null, metrics: { ...metrics, stars: 0 as const, substance: { wordCount: 12, distinctRatio: 0.9, repeatShare: 0 } } };

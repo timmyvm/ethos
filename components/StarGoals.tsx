@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { IconStar } from "@/components/Icon";
+import { isCloseGoal } from "@/lib/metrics";
 
 /**
  * The results' three stars, each with its goal under it (DECISIONS #504).
@@ -63,10 +64,12 @@ export function StarGoals({
                 <IconStar size={size} filled={earned} />
               </span>
             </span>
+            {/* A close finish (#533, "2 slips away") is in ink: the one
+                open goal worth reading twice. */}
             <span
-              data-star-goal={earned ? "met" : "open"}
+              data-star-goal={earned ? "met" : isCloseGoal(goal) ? "close" : "open"}
               className={`${middle ? "mt-0.5" : "mt-1.5"} whitespace-nowrap text-caption font-semibold ${
-                earned ? "text-sage-700" : "text-stone-500"
+                earned ? "text-sage-700" : isCloseGoal(goal) ? "text-ink" : "text-stone-500"
               } ${landing ? "goal-land" : ""}`}
               style={timing}
             >

@@ -194,7 +194,8 @@ import {
   roundGlance,
   sheetSections,
 } from "@/lib/glance";
-import { starGoals, type RepMetrics } from "@/lib/metrics";
+import { closeGoals, isCloseGoal, type RepMetrics } from "@/lib/metrics";
+import { RUN_BACK, RUN_BACK_TAKES, takenToday } from "@/lib/run-back";
 import { DIMENSION_NAME, fillerTrend, isTraitKey } from "@/lib/dimension-rows";
 import { levelUpLine, levelUps, traitLevels, type LevelUpView } from "@/lib/traits";
 import { carryCue, cueDay, cueGlance, warmsUp, type CueState } from "@/lib/carried-cue";
@@ -715,6 +716,8 @@ function RepScreen() {
   const [anticipate, setAnticipate] = useState<RewardMoment | null>(null);
   /* Your line before the take on the glance (#532); none for the weekly boss. */
   const [lineBefore, setLineBefore] = useState<number | null>(null);
+  /* Today's recordings before this take (#533): Run it back stops at the day's third. */
+  const [takesBefore, setTakesBefore] = useState(0);
   /**
    * What the meter last said of today's scored recordings, and whose
    * (lib/scored-left.ts): read on open, and kept from each reply.
@@ -1098,6 +1101,7 @@ function RepScreen() {
       /* Your line as it stood before this take (#532), held from its
          first frame so the glance's "over your line" never changes. */
       setLineBefore(lineFor(baselineRef.current?.reps ?? []));
+      setTakesBefore(takenToday(baselineRef.current?.reps ?? [], new Date()));
       /* The repair as the glance draws it from its first frame (closure.md
          row 14): this take's own answer against the repair the screen
          held, so the tap never changes under a finger. The rows read back
@@ -2178,6 +2182,7 @@ function RepScreen() {
           anonymous={anon}
           repCountBefore={repCount}
           line={config.kind === "boss" ? null : lineBefore}
+          takesBefore={takesBefore}
           streakNow={streakNow}
           repair={repairNow}
           repsNow={repsNow}
@@ -3069,6 +3074,7 @@ function Results({
   anonymous,
   repCountBefore,
   line,
+  takesBefore,
   streakNow,
   repair,
   repsNow,
@@ -3112,6 +3118,8 @@ function Results({
   repCountBefore: number | null;
   /** Your line before this take (#532); null for the weekly boss and before a first score. */
   line: number | null;
+  /** Today's recordings before this one (#533). */
+  takesBefore: number;
   streakNow: number;
   /** The day after a miss, as this take left it (lib/streak.ts repairAfterTake): still open, or null. */
   repair: RepairState | null;
@@ -3697,10 +3705,27 @@ function Results({
       boss: config.kind === "boss",
     })
   );
-  const primaryLabel = retakeFirst ? "Retake" : repairWay ? repairWay.tap : wayOn.label;
-  const quietLabel = retakeFirst ? wayOn.label : repairWay ? repairWay.quiet : "Retake";
-  const primaryGo = retakeFirst || repairWay ? onRetake : wayOn.go;
-  const quietGo = retakeFirst || repairWay ? wayOn.go : onRetake;
+  /*
+   * Run it back (#533, docs/growth/casinos.md feature 4): after a close
+   * finish (the next star one or two slips away, or the score under your
+   * line by less than 10), the tap records again on the same topic,
+   * blackjack's next hand, and the way on is the quiet link. Only where a
+   * take is done for today (never a lesson, a game or the boss), and only
+   * within the day's first three takes: the casino takes the stopping cue
+   * away, Ethos keeps one. Decided at the glance's first frame.
+   */
+  const [runBack] = useState(() => {
+    if (retakeFirst || repairWay || lesson || gameRound || config.kind === "boss") return false;
+    if (takesBefore + 1 >= RUN_BACK_TAKES) return false;
+    const m = result.metrics;
+    const nearStar = closeGoals({ slips: m.fillerCount + m.repairCount, durationS: m.durationS, stars: m.stars }).some(isCloseGoal);
+    const nearLine = result.ethosIndex !== null && line !== null && result.ethosIndex < line && line - result.ethosIndex < 10;
+    return scorable && (nearStar || nearLine);
+  });
+  const primaryLabel = retakeFirst ? "Retake" : repairWay ? repairWay.tap : runBack ? RUN_BACK : wayOn.label;
+  const quietLabel = retakeFirst || runBack ? wayOn.label : repairWay ? repairWay.quiet : "Retake";
+  const primaryGo = retakeFirst || repairWay || runBack ? onRetake : wayOn.go;
+  const quietGo = retakeFirst || repairWay || runBack ? wayOn.go : onRetake;
   /* The ending's one quiet line under Retake: the streak's next day. On
      the repair's glance, the same slot says what the second recording does. */
   const comeBack = repairWay ? repairWay.line : lessonEnd && missingPractice === null ? comeBackLine(streakNow) : null;
@@ -3741,7 +3766,11 @@ function Results({
         ? ["Not scored."]
         : [String(result.metrics.fillerCount), "fillers", cappedLine ?? ""];
   /* The goal under each star (#504), counted, and riding on the ceiling. */
-  const goals = starGoals(result.metrics.durationS);
+  const goals = closeGoals({
+    slips: result.metrics.fillerCount + result.metrics.repairCount,
+    durationS: result.metrics.durationS,
+    stars: result.metrics.stars,
+  });
   const testerWords = match && resultKey ? `Tester Did ${snapshot.index ?? "the score"} feel right? Too low About right Too high` : "";
   /*
    * Say it better's proof (#509): this take said a saved swap's better

@@ -454,6 +454,28 @@ export function starGoals(durationS: number): [string, string, string] {
 }
 
 /**
+ * The goals with a close finish said (#533, docs/growth/casinos.md
+ * feature 3): when the next star was missed by one or two slips, its goal
+ * reads "2 slips away" in place of "Under 4 slips". The near miss in its
+ * one honest form: the person controlled the outcome, the gap is counted,
+ * and only the very next star, only that close, ever says it, so a big
+ * gap is never softened into "so close".
+ */
+export const CLOSE_SLIPS = 2;
+
+export function closeGoals(p: { slips: number; durationS: number; stars: number }): [string, string, string] {
+  const goals = starGoals(p.durationS);
+  const next = p.stars === 1 ? STAR_TWO_SLIPS_PER_MIN : p.stars === 2 ? STAR_THREE_SLIPS_PER_MIN : null;
+  if (next === null) return goals;
+  const away = p.slips - (slipLimit(next, p.durationS) - 1);
+  if (away >= 1 && away <= CLOSE_SLIPS) goals[p.stars] = `${away} ${away === 1 ? "slip" : "slips"} away`;
+  return goals;
+}
+
+/** A goal that says a close finish. */
+export const isCloseGoal = (goal: string) => / away$/.test(goal);
+
+/**
  * Substance — is there actually a rep here to score?
  *
  * Filler rate alone is a trap: say "I don't know" eight times and you

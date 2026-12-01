@@ -26,7 +26,7 @@ import type { Tier1Scores, Tier2Anchors } from "@/lib/index-score";
 import { OUTSIDE_CEILING, type GlanceMoment, type GlancePart, type ProofToken, type SheetSection } from "@/lib/glance";
 import type { LevelUpPiece } from "@/lib/traits";
 import { isTraitKey } from "@/lib/dimension-rows";
-import { starGoals, type FillerHit, type RepMetrics, type Word } from "@/lib/metrics";
+import { closeGoals, type FillerHit, type RepMetrics, type Word } from "@/lib/metrics";
 import { scoreLine, splitTomorrow } from "@/lib/coach-line";
 import { buzz } from "@/lib/prefs";
 import { TapTick } from "@/components/ui/TapTick";
@@ -1379,7 +1379,7 @@ function Glance({
     );
   /* The three stars, each with its goal under it (#504): what each one
      asks of a take this long, lit where the take met it. */
-  const goals = starGoals(m.durationS);
+  const goals = closeGoals({ slips: m.fillerCount + m.repairCount, durationS: m.durationS, stars: m.stars });
   const stars = (n: number, after: number) => (
     <div className={`w-full ${waiting ? "invisible" : ""}`}>
       <StarGoals key={waiting ? "wait" : "land"} n={n} goals={goals} size={starSize} land={live && !waiting} landAfterMs={after} />

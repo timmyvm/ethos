@@ -205,11 +205,14 @@ HEAD = (545, 340, 215, 235)  # cx, cy, rx, ry
 # seam with the shoulder on the left, with the trunk's tip on the right).
 EAR = {"l": {"pivot": (345, 470), "seam": 520}, "r": {"pivot": (740, 445), "seam": 455}}
 UNDER = 48
-# The lift, in degrees at the ear's top, for each of the frames the voice
-# picks between; the ear bends, turning less the nearer the seam.
-LIFT = (0, 4, 8, 12, 16)
-BEND = 160  # px above the seam over which the turn reaches its full angle
-EARS_BOX = (24, 40, 1000, 560)  # the frames' crop: both ears, a little air
+# The ears' frames, rest to fully listening, which the voice picks between
+# (#531, #534): each a lift in degrees at the ear's top and a spread, the
+# ear widened and lengthened from its root, as an elephant fans its ears
+# to listen. Each turns and widens less the nearer its seam, so the seam
+# never moves.
+EAR_POSES = ((0, 1.0, 1.0), (5, 1.06, 1.03), (10, 1.12, 1.05), (15, 1.18, 1.07), (20, 1.24, 1.09), (24, 1.30, 1.11))
+BEND = 220  # px above the seam over which the turn reaches its full angle
+EAR_ROOM = (140, 180)  # px the frames may reach past the square, sideways and up
 
 
 def ear_mask(side, xx, yy, outside):
@@ -220,7 +223,8 @@ def ear_mask(side, xx, yy, outside):
 
 def parts(full):
     """The master as a body and its ears: the body at 1024, and the ears
-    as one cropped frame per LIFT, each ear bent up about its root."""
+    as one cropped frame per EAR_POSES, each ear bent up and fanned out
+    about its root; and the frames' box, in the square's pixels."""
     a = np.array(full)
     yy, xx = np.mgrid[0 : a.shape[0], 0 : a.shape[1]]
     cx, cy, rx, ry = HEAD
@@ -244,21 +248,38 @@ def parts(full):
         layer[band & ~over, 3] = 255
         ears[side] = layer.astype(np.float32)
     out = {"body": Image.fromarray(body, "RGBA")}
-    x0, y0, x1, y1 = EARS_BOX
-    for k, lift in enumerate(LIFT):
-        frame = np.zeros_like(a, dtype=np.float32)
+    # The frames are drawn on a field wider and taller than his square: a
+    # fanned ear reaches past its edge, and is never cut flat.
+    gy_, gx_ = np.mgrid[-EAR_ROOM[1] : 600, -EAR_ROOM[0] : 1024 + EAR_ROOM[0]]
+    frames = []
+    for k, (lift, wide, long) in enumerate(EAR_POSES):
+        yy, xx = gy_, gx_
+        frame = np.zeros(yy.shape + (4,), dtype=np.float32)
         for side, layer in ears.items():
             px, py = EAR[side]["pivot"]
             w = np.clip((EAR[side]["seam"] - yy) / BEND, 0, 1)
             # Lifting is outward and up: clockwise on his right (our left).
             phi = np.radians(lift) * w * (1 if side == "l" else -1)
-            # Where each output pixel comes from: turned back by its angle.
-            sx = px + (xx - px) * np.cos(phi) + (yy - py) * np.sin(phi)
-            sy = py - (xx - px) * np.sin(phi) + (yy - py) * np.cos(phi)
+            gx, gy = 1 + (wide - 1) * w, 1 + (long - 1) * w
+            # Where each output pixel comes from: turned back by its angle,
+            # then narrowed back by its spread (forward is spread, then turn).
+            rx = (xx - px) * np.cos(phi) + (yy - py) * np.sin(phi)
+            ry = -(xx - px) * np.sin(phi) + (yy - py) * np.cos(phi)
+            sx = px + rx / gx
+            sy = py + ry / gy
             got = np.stack([nd.map_coordinates(layer[..., c], [sy, sx], order=1, mode="constant") for c in range(4)], -1)
             frame = got + frame * (1 - got[..., 3:4] / 255)
-        out[f"ears-{k}"] = Image.fromarray(np.clip(frame, 0, 255).astype(np.uint8), "RGBA").crop(EARS_BOX)
-    return out
+        frames.append(Image.fromarray(np.clip(frame, 0, 255).astype(np.uint8), "RGBA"))
+    # One crop for every frame, the union of where any ear reaches, in the
+    # square's own pixels (so it may start left of 0 and above it).
+    box = frames[0].getbbox()
+    for f in frames[1:]:
+        b = f.getbbox()
+        box = (min(box[0], b[0]), min(box[1], b[1]), max(box[2], b[2]), max(box[3], b[3]))
+    for k, f in enumerate(frames):
+        out[f"ears-{k}"] = f.crop(box)
+    ox, oy = -EAR_ROOM[0], -EAR_ROOM[1]
+    return out, (box[0] + ox, box[1] + oy, box[2] + ox, box[3] + oy)
 
 
 def face_of(full):
@@ -291,7 +312,7 @@ def face_of(full):
     return {"eyes": [pct(e) for e in sorted(eyes)], "mouth": pct(mouth) if mouth else None}
 
 
-def face_module(faces):
+def face_module(faces, box):
     rows = "\n".join(f"  {k}: {{ eyes: {v['eyes']}, mouth: {v['mouth'] or 'null'} }}," for k, v in faces.items())
     return f"""/**
  * Where each pose's eyes and closed mouth are (#531), as boxes in % of
@@ -307,11 +328,13 @@ export const FACE: Readonly<Record<string, Face>> = {{
 
 /**
  * The master split for the recording screen (public/demos-parts/): the
- * body, and the ears in {len(LIFT)} frames from rest to a {LIFT[-1]} degree lift,
- * cropped to EARS_BOX, in % of the square [x, y, w, h].
+ * body, and the ears in {len(EAR_POSES)} frames from rest to fully listening
+ * (a {EAR_POSES[-1][0]} degree lift, {round((EAR_POSES[-1][1] - 1) * 100)}% wider),
+ * cropped to EARS_BOX, in % of the square [x, y, w, h]: it reaches past
+ * the square (a fanned ear does), so x and y may be below 0.
  */
-export const EAR_FRAMES = {len(LIFT)};
-export const EARS_BOX = [{EARS_BOX[0] / 10.24:.2f}, {EARS_BOX[1] / 10.24:.2f}, {(EARS_BOX[2] - EARS_BOX[0]) / 10.24:.2f}, {(EARS_BOX[3] - EARS_BOX[1]) / 10.24:.2f}] as const;
+export const EAR_FRAMES = {len(EAR_POSES)};
+export const EARS_BOX = [{box[0] / 10.24:.2f}, {box[1] / 10.24:.2f}, {(box[2] - box[0]) / 10.24:.2f}, {(box[3] - box[1]) / 10.24:.2f}] as const;
 """
 
 
@@ -349,12 +372,13 @@ def main():
     ico.save("app/favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)])
     import os
     os.makedirs("public/demos-parts", exist_ok=True)
-    for name, layer in parts(full["master"]).items():
+    layers, box = parts(full["master"])
+    for name, layer in layers.items():
         # The body at its square; the ear frames at their crop, 3x a 330pt figure.
         layer.save(f"public/demos-parts/{name}.webp", "WEBP", quality=84, alpha_quality=90, method=6)
     faces = {p: face_of(full[p]) for p in [*ONBOARD, "master"]}
     with open("lib/demos-face.ts", "w") as f:
-        f.write(face_module(faces))
+        f.write(face_module(faces, box))
     print("placed", len(full), "poses, busts, splash, units, icons, parts and faces")
 
 

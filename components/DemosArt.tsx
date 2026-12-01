@@ -3,6 +3,7 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { DemosClip, hasClip } from "@/components/DemosClip";
+import { DemosFace } from "@/components/DemosFace";
 
 /**
  * Demos on the introduction's screens (DECISIONS #233): one full-body
@@ -237,15 +238,20 @@ export function DemosArt({
               to one scale, and a plain URL is one `preloadPose` can warm
               before the screen that needs it arrives. The strip showed him
               landing 300ms after his own words. */}
-          <Image
-            src={poseSrc(pose, size)}
-            alt=""
-            width={size}
-            height={size}
-            priority
-            unoptimized
-            className={`demos ${loop} ${clipLive ? "opacity-0" : ""} block h-full w-full`}
-          />
+          {/* The pose loop moves the still and his face together (#531),
+              so a lid never drifts off an eye mid-sway. */}
+          <div className={`demos-loop relative h-full w-full ${loop}`}>
+            <Image
+              src={poseSrc(pose, size)}
+              alt=""
+              width={size}
+              height={size}
+              priority
+              unoptimized
+              className={`demos ${clipLive ? "opacity-0" : ""} block h-full w-full`}
+            />
+            {!clipLive && <DemosFace pose={pose} talks={talkLayer} />}
+          </div>
           {/* The clip starts and ends on this still, so the swap is
               invisible; until it has drawn a frame the still is all
               there is, and if it never does, nothing changed. */}

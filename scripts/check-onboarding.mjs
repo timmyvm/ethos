@@ -265,7 +265,7 @@ ok(
 /* intro-a-4: the name is announced once it settles (the blur above),
    never per keystroke. */
 ok("and a screen reader hears it once the name settles", (await announced()) === "Good to meet you, Tim.", await announced());
-const nodded = await page.$eval("main img.demos", (el) => el.parentElement.className);
+const nodded = await page.$eval("main .demos-loop", (el) => el.parentElement.className);
 ok("and he nods when he hears it", /demos-nod/.test(nodded), nodded);
 await shot("04-q-name");
 
@@ -510,7 +510,7 @@ ok("Next stands at one height on every question and the plan", shelf.length === 
 const laddered = await page.$eval("main ol", (el) => el.className);
 ok("the plan's lines land one at a time", /stagger/.test(laddered), laddered);
 ok("no boss in the fine print: the goal that picked one is not asked (#501)", (await page.getByText(/Your boss/).count()) === 0);
-const clip = await anim("main img.demos");
+const clip = await anim("main .demos-loop");
 ok("the plan's Demos breathes", clip === "breath", clip);
 await shot("10-plan");
 const prefs = await page.evaluate(() => JSON.parse(localStorage.getItem("ethos.prefs") || "{}"));
@@ -631,7 +631,7 @@ ok("back from the plan reaches the last question", true);
 await page.evaluate(() => localStorage.setItem("ethos.prefs", JSON.stringify({ reducedMotion: true })));
 await page.goto(`${BASE}/welcome?step=plan`);
 await said("Tim, you said rushing. Now it's a number.").waitFor();
-const still = await anim("main img.demos");
+const still = await anim("main .demos-loop");
 ok("under reduced motion the art is still", still === "none", still);
 const nodStilled = await page.evaluate(() => {
   const el = document.createElement("div");

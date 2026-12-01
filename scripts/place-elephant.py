@@ -191,6 +191,130 @@ def tile(head, size, span, top, radius=0.23, opaque=False):
     return t
 
 
+# --------------------------------------------------------------------------
+# The parts that move (#531), the code half of "code now, Rive later".
+#
+# The master's head is an ellipse on the 1024 grid; above the shoulders,
+# what lies outside it is ear. The left ear's lobe reaches past the
+# shoulder line at its outer edge only; the right ear stops above the
+# trunk's tip, which crosses its lobe. Each ear layer also carries a band
+# from under the head, coloured from its nearest ear pixel and hidden by
+# the body layer at rest, so an ear swung out never opens a gap.
+HEAD = (545, 340, 215, 235)  # cx, cy, rx, ry
+# Where each ear turns, and the row below which it holds still (the lobe's
+# seam with the shoulder on the left, with the trunk's tip on the right).
+EAR = {"l": {"pivot": (345, 470), "seam": 520}, "r": {"pivot": (740, 445), "seam": 455}}
+UNDER = 48
+# The lift, in degrees at the ear's top, for each of the frames the voice
+# picks between; the ear bends, turning less the nearer the seam.
+LIFT = (0, 4, 8, 12, 16)
+BEND = 160  # px above the seam over which the turn reaches its full angle
+EARS_BOX = (24, 40, 1000, 560)  # the frames' crop: both ears, a little air
+
+
+def ear_mask(side, xx, yy, outside):
+    if side == "l":
+        return outside & (xx < HEAD[0]) & ((yy < 470) | ((xx < 320) & (yy < 520)))
+    return outside & (xx >= HEAD[0]) & (yy < 455)
+
+
+def parts(full):
+    """The master as a body and its ears: the body at 1024, and the ears
+    as one cropped frame per LIFT, each ear bent up about its root."""
+    a = np.array(full)
+    yy, xx = np.mgrid[0 : a.shape[0], 0 : a.shape[1]]
+    cx, cy, rx, ry = HEAD
+    inside = ((xx - cx) / rx) ** 2 + ((yy - cy) / ry) ** 2 <= 1
+    deep = ((xx - cx) / (rx - UNDER)) ** 2 + ((yy - cy) / (ry - UNDER)) ** 2 <= 1
+    solid = a[..., 3] > 0
+    body = a.copy()
+    ears = {}
+    for side in "lr":
+        ear = solid & ear_mask(side, xx, yy, ~inside)
+        body[ear, 3] = 0
+        # Only under him, where he is opaque: the band must never show
+        # through the soft edge of his crown.
+        band = (a[..., 3] == 255) & inside & ~deep & ear_mask(side, xx, yy, np.ones_like(inside))
+        _, (iy, ix) = nd.distance_transform_edt(~ear, return_indices=True)
+        layer = np.zeros_like(a)
+        # 3px past the cut, under the body, so the seam has no hairline.
+        over = solid & nd.binary_dilation(ear, iterations=3)
+        layer[over] = a[over]
+        layer[band & ~over] = a[iy[band & ~over], ix[band & ~over]]
+        layer[band & ~over, 3] = 255
+        ears[side] = layer.astype(np.float32)
+    out = {"body": Image.fromarray(body, "RGBA")}
+    x0, y0, x1, y1 = EARS_BOX
+    for k, lift in enumerate(LIFT):
+        frame = np.zeros_like(a, dtype=np.float32)
+        for side, layer in ears.items():
+            px, py = EAR[side]["pivot"]
+            w = np.clip((EAR[side]["seam"] - yy) / BEND, 0, 1)
+            # Lifting is outward and up: clockwise on his right (our left).
+            phi = np.radians(lift) * w * (1 if side == "l" else -1)
+            # Where each output pixel comes from: turned back by its angle.
+            sx = px + (xx - px) * np.cos(phi) + (yy - py) * np.sin(phi)
+            sy = py - (xx - px) * np.sin(phi) + (yy - py) * np.cos(phi)
+            got = np.stack([nd.map_coordinates(layer[..., c], [sy, sx], order=1, mode="constant") for c in range(4)], -1)
+            frame = got + frame * (1 - got[..., 3:4] / 255)
+        out[f"ears-{k}"] = Image.fromarray(np.clip(frame, 0, 255).astype(np.uint8), "RGBA").crop(EARS_BOX)
+    return out
+
+
+def face_of(full):
+    """Where a pose's eyes and closed mouth are, as % boxes [x, y, w, h]."""
+    a = np.asarray(full).astype(np.float32)
+    solid = a[..., 3] > 128
+    idx = np.argmin(((a[..., None, :3] - PALETTE[None, None]) ** 2).sum(-1), -1)
+    idx[~solid] = 255
+    ys = np.nonzero(solid.any(1))[0]
+    head_limit = ys[0] + (ys[-1] - ys[0]) * 0.45
+    pct = lambda b: [round(b[0] / 10.24, 1), round(b[1] / 10.24, 1), round((b[2] - b[0]) / 10.24, 1), round((b[3] - b[1]) / 10.24, 1)]
+    white, _ = nd.label(idx == WHITE)
+    eyes = []
+    for i, sl in enumerate(nd.find_objects(white), 1):
+        y0, y1, x0, x1 = sl[0].start, sl[0].stop, sl[1].start, sl[1].stop
+        if (white[sl] == i).sum() < 400 or y1 > head_limit or not (idx[y0:y1, x0:x1] == BLACK).any():
+            continue
+        eyes.append((x0, y0, x1, y1))
+    if len(eyes) != 2 or abs(eyes[0][1] - eyes[1][1]) > 90:
+        eyes = []
+    mouth = None
+    if eyes:
+        below = max(e[3] for e in eyes)
+        black, _ = nd.label(idx == BLACK)
+        for i, sl in enumerate(nd.find_objects(black), 1):
+            y0, y1, x0, x1 = sl[0].start, sl[0].stop, sl[1].start, sl[1].stop
+            area = (black[sl] == i).sum()
+            if y0 > below and y1 < head_limit + 80 and (x1 - x0) > 1.4 * (y1 - y0) and 400 < area < 4000:
+                mouth = (x0, y0, x1, y1)
+    return {"eyes": [pct(e) for e in sorted(eyes)], "mouth": pct(mouth) if mouth else None}
+
+
+def face_module(faces):
+    rows = "\n".join(f"  {k}: {{ eyes: {v['eyes']}, mouth: {v['mouth'] or 'null'} }}," for k, v in faces.items())
+    return f"""/**
+ * Where each pose's eyes and closed mouth are (#531), as boxes in % of
+ * its square [x, y, w, h]: the lids blink over the eyes, and the mouth
+ * opens while he talks. Written by scripts/place-elephant.py; do not edit.
+ */
+export type FaceBox = readonly [number, number, number, number];
+export type Face = {{ eyes: readonly FaceBox[]; mouth: FaceBox | null }};
+
+export const FACE: Readonly<Record<string, Face>> = {{
+{rows}
+}};
+
+/**
+ * The master split for the recording screen (public/demos-parts/): the
+ * body, and the ears in {len(LIFT)} frames from rest to a {LIFT[-1]} degree lift,
+ * cropped to EARS_BOX, in % of the square [x, y, w, h].
+ */
+export const EAR_FRAMES = {len(LIFT)};
+export const EARS_BOX = [{EARS_BOX[0] / 10.24:.2f}, {EARS_BOX[1] / 10.24:.2f}, {(EARS_BOX[2] - EARS_BOX[0]) / 10.24:.2f}, {(EARS_BOX[3] - EARS_BOX[1]) / 10.24:.2f}] as const;
+"""
+
+
 def main():
     full = {}
     for p in ONBOARD:
@@ -223,7 +347,15 @@ def main():
     tile(face, 180, 1.0, 0.06, opaque=True).convert("RGB").save("public/apple-touch-icon.png")
     ico = tile(face, 256, 1.12, 0.02)
     ico.save("app/favicon.ico", sizes=[(16, 16), (32, 32), (48, 48)])
-    print("placed", len(full), "poses, busts, splash, units and icons")
+    import os
+    os.makedirs("public/demos-parts", exist_ok=True)
+    for name, layer in parts(full["master"]).items():
+        # The body at its square; the ear frames at their crop, 3x a 330pt figure.
+        layer.save(f"public/demos-parts/{name}.webp", "WEBP", quality=84, alpha_quality=90, method=6)
+    faces = {p: face_of(full[p]) for p in [*ONBOARD, "master"]}
+    with open("lib/demos-face.ts", "w") as f:
+        f.write(face_module(faces))
+    print("placed", len(full), "poses, busts, splash, units, icons, parts and faces")
 
 
 if __name__ == "__main__":

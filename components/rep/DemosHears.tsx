@@ -4,6 +4,8 @@ import Image from "next/image";
 import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } from "react";
 import { Says } from "@/components/Says";
 import { SpeechBubble } from "@/components/SpeechBubble";
+import { DemosFace } from "@/components/DemosFace";
+import { EAR_FRAMES, EARS_BOX } from "@/lib/demos-face";
 import { DURATION, EASE_OUT } from "@/lib/motion";
 import { prefersReducedMotion } from "@/lib/prefs";
 import { animateSpring, SPRING, springEasing, springMs } from "@/lib/spring";
@@ -52,6 +54,8 @@ export function DemosHears({
 }) {
   const el = useRef<HTMLDivElement>(null);
   const hop = useRef<HTMLDivElement>(null);
+  /* The ear frames (#531): one shows at a time, the louder, the higher. */
+  const ears = useRef<(HTMLImageElement | null)[]>([]);
   const bubble = useRef<HTMLDivElement>(null);
   /* Read by the frame loop: while he talks he stops leaning in to you. */
   const talking = useRef(false);
@@ -66,6 +70,7 @@ export function DemosHears({
     let eased = 0;
     let lean = 0;
     let quietFor = 0;
+    let shown = 0;
     let last = performance.now();
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
@@ -80,6 +85,15 @@ export function DemosHears({
       const breath = Math.sin(now / 1400) * 0.8;
       if (el.current) {
         el.current.style.transform = `translateY(${breath - lean * 3}px) rotate(${lean * -2.5}deg) scale(${1 + eased * 0.06})`;
+      }
+      // His ears lift with your voice: a speaking voice reaches the top frame.
+      const k = Math.min(EAR_FRAMES - 1, Math.round(eased * (EAR_FRAMES - 1) * 1.6));
+      if (k !== shown) {
+        const was = ears.current[shown];
+        const now = ears.current[k];
+        if (now) now.style.visibility = "visible";
+        if (was) was.style.visibility = "hidden";
+        shown = k;
       }
     };
     raf = requestAnimationFrame(tick);
@@ -188,14 +202,36 @@ export function DemosHears({
         className="demos-hears relative"
         style={{ width: "100%", transformOrigin: "50% 100%" }}
       >
-        <Image
-          src="/demos-onboard-listening.webp"
-          alt=""
-          width={size * 2}
-          height={size * 2}
-          priority
-          className={`demos block h-auto w-full transition-opacity dur-fast ease-out ${on ? "opacity-0" : "opacity-100"}`}
-        />
+        {/* Listening (#531): his body over his ears, which lift with
+            your voice, and his face, which blinks. Plain files, cut to one
+            square by scripts/place-elephant.py; every frame loads with the
+            screen, so a lift never waits on the network. */}
+        <div
+          className={`relative aspect-square w-full transition-opacity dur-fast ease-out ${on ? "opacity-0" : "opacity-100"}`}
+        >
+          {Array.from({ length: EAR_FRAMES }, (_, k) => (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img
+              key={k}
+              ref={(n) => {
+                ears.current[k] = n;
+              }}
+              src={`/demos-parts/ears-${k}.webp`}
+              alt=""
+              className="demos absolute"
+              style={{
+                left: `${EARS_BOX[0]}%`,
+                top: `${EARS_BOX[1]}%`,
+                width: `${EARS_BOX[2]}%`,
+                height: `${EARS_BOX[3]}%`,
+                visibility: k === 0 ? "visible" : "hidden",
+              }}
+            />
+          ))}
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src="/demos-parts/body.webp" alt="" className="demos absolute inset-0 h-full w-full" />
+          <DemosFace pose="master" />
+        </div>
         {/* The same canvas and floor line, so the swap is a pose change
             and never a jump. Loaded with the listening pose, so the
             first cut-in never waits on the network. */}

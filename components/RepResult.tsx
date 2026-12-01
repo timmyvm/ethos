@@ -1,5 +1,6 @@
 "use client";
 
+import { lineWords } from "@/lib/your-line";
 import { Fragment, useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { SwapFrom, SwapTo, Trend } from "@/components/ui/TrendMark";
 import { EthosScore } from "@/components/ui/EthosScore";
@@ -160,6 +161,7 @@ const STAR_STEP_MS = 120;
  */
 export function RepResult({
   result,
+  line: lineScore = null,
   topic = null,
   section = "all",
   baseline = false,
@@ -303,15 +305,23 @@ export function RepResult({
    * "Saved to Say it better"), when the recording was stored with it.
    */
   sayDoor?: ReactNode;
+  /**
+   * Your line before this take (#532, lib/your-line.ts): the delta is
+   * against it, "▲ 22 over your line", in place of "since last time".
+   * The live glance passes it; the Log and the weekly boss do not.
+   */
+  line?: number | null;
 }) {
   const show = (s: ResultSection) => section === "all" || section === s;
   const debrief = section === "score";
   const { metrics: m, coach, tier1, anchors, ethosIndex, previousIndex } =
     result;
   const delta =
-    ethosIndex !== null && previousIndex !== null
-      ? ethosIndex - previousIndex
-      : null;
+    ethosIndex !== null && lineScore !== null
+      ? ethosIndex - lineScore
+      : ethosIndex !== null && previousIndex !== null
+        ? ethosIndex - previousIndex
+        : null;
 
   /*
    * What Demos says, one line, about THIS take (E54, E34): tomorrow is
@@ -448,6 +458,7 @@ export function RepResult({
         ethosIndex={ethosIndex}
         scorable={result.scorable !== false}
         delta={delta}
+          againstLine={lineScore !== null}
         baseline={baseline}
         boss={topic !== null}
         live={live}
@@ -673,6 +684,7 @@ export function RepResult({
                   delta={delta}
                   baseline={baseline}
                   boss={topic !== null}
+                  line={lineScore !== null}
                   className={`mt-2 ${counting ? "" : "invisible"}`}
                 />
               </>
@@ -717,7 +729,7 @@ export function RepResult({
                 <Stars n={m.stars} size={22} land={live} landAfterMs={COUNT_MS} />
               </span>
             </div>
-            <Delta delta={delta} baseline={baseline} boss={topic !== null} small className="mt-1" />
+            <Delta delta={delta} baseline={baseline} boss={topic !== null} line={lineScore !== null} small className="mt-1" />
             {/* An upload that is the first take under #476 (#491): the
                 glance's line, under the number and its delta, once. */}
             {rulesNote && delta !== null && (
@@ -1071,21 +1083,25 @@ function Delta({
   delta,
   baseline,
   boss = false,
+  line = false,
   small = false,
   className = "",
 }: {
   delta: number | null;
   baseline: boolean;
   boss?: boolean;
+  /** Against your line (#532): over it in sage, under it in plain ink, never rust. */
+  line?: boolean;
   small?: boolean;
   className?: string;
 }) {
   /* Small is under a 56 hero, the Log stage's change line: 13/700. */
   const size = small ? "font-display text-link font-bold" : "font-display text-body font-bold";
   if (delta !== null && delta !== 0) {
+    const tone = delta > 0 ? "text-sage-700" : line ? "text-ink" : "text-rust";
     return (
-      <p className={`${size} tabular-nums ${delta > 0 ? "text-sage-700" : "text-rust"} ${className}`}>
-        <Trend delta={delta} against={boss ? "on last week's boss" : "since last time"} />
+      <p className={`${size} tabular-nums ${tone} ${className}`}>
+        <Trend delta={delta} against={line ? lineWords(delta) : boss ? "on last week's boss" : "since last time"} />
       </p>
     );
   }
@@ -1215,6 +1231,7 @@ function Glance({
   ethosIndex,
   scorable,
   delta,
+  againstLine,
   baseline,
   boss,
   live,
@@ -1241,6 +1258,8 @@ function Glance({
   ethosIndex: number | null;
   scorable: boolean;
   delta: number | null;
+  /** The delta is against your line (#532). */
+  againstLine: boolean;
   baseline: boolean;
   boss: boolean;
   live: boolean;
@@ -1397,7 +1416,7 @@ function Glance({
             />
             {/* "▲ 3 since last time", the words on the screen (the review:
                 a bare "▲ 3" said nothing about what it was against). */}
-            <Delta delta={delta} baseline={baseline} boss={boss} className={`mt-1 ${counting ? "" : "invisible"}`} />
+            <Delta delta={delta} baseline={baseline} boss={boss} line={againstLine} className={`mt-1 ${counting ? "" : "invisible"}`} />
           </>
         ) : !scorable ? (
           <>

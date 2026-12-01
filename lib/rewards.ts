@@ -57,7 +57,9 @@ export function anticipation(
   milestones: Milestone[],
   streak: StreakState,
   /** The day after one missed, while two takes can still keep it (lib/streak.ts repairState). */
-  repair: RepairState | null = null
+  repair: RepairState | null = null,
+  /** Your line (#532, lib/your-line.ts): the bet this take is, once there is a score to beat. */
+  line: number | null = null
 ): RewardMoment | null {
   const closest = milestones[0];
   /* A missed day two recordings of 20+ words can keep (closure.md row 14):
@@ -80,6 +82,12 @@ export function anticipation(
       detail: closest ? closest.line : "Five minutes, in and out.",
       tone: "earned",
     };
+  }
+  /* The bet before the pull (#532): the score to beat, said where you
+     record, in place of the milestone's line. The streak and the repair
+     outrank it: they are what today is for. */
+  if (line !== null) {
+    return { headline: `Your line: ${line}`, detail: closest ? closest.line : "", tone: "neutral" };
   }
   if (!closest) return null;
   /* Its line, which passes the two-second test (#483): "Your best score

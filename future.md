@@ -2,7 +2,7 @@
 
 Ethos has been live on speakethos.com since 28 Nov 2026 (main 5fb7b47). The engine, the daily loop, and streaks and progress have shipped. The paywall is built, but checkout is switched off, so nobody can pay yet.
 
-How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #532). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
+How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #533). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
 
 ## Waiting on Timothy
 
@@ -73,6 +73,12 @@ How to use this file: read it top to bottom. Sections and the lines inside them 
 - Today: /about, /privacy and /terms live in app/(marketing) (#283). There is no App Store page.
 - Left: write 5 symptom-first headlines and five-second test them on the persona (open queue; drafts in docs/growth/05-conversion-copy.md); lead with the interview next week or Friday's pitch (docs/plan-next.md §6); add Timothy's own line on About (#521).
 - Real user numbers on About wait until a line has no rescoring from before 16 Nov mixed in (psych-20 build 4). For the design, use the design-taste-frontend skill (DESIGN.md).
+
+**From the casino research** (docs/growth/casinos.md §8; Your line shipped as #532). [Claude] M each
+- Firsts, then your line, then records: a first-month schedule where every early recording pays something true and the payouts thin as you improve, with an honest plateau line after five under the line.
+- Close finish with Run it back: "2 slips from a third star" with each slip's timestamp, a one-tap retake on the same topic, a hard stop after the day's third take. Reopens #523's deleted near-miss code and #49.
+- The turn: the Ethos number counts up over about 0.9s with a tick at your line and one note if it crosses; same curve for every take, never slowing near the line. Reopens #505's silent count.
+- Measure first: log each scored take's outcome class (over, under, close, first, record, comeback) and read next-day return by class.
 
 **Measure the north star.** [Claude] M
 - docs/vision.md names day-14 retention, but nothing reports it.

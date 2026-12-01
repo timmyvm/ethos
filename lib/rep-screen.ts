@@ -48,6 +48,8 @@ export function recordCue(p: {
   xp: number;
   /** The day after a miss, while two takes can keep it (lib/streak.ts repairState): its line leads. */
   repair?: RepairState | null;
+  /** Your line (#532), or null where there is none to beat (no score yet, the weekly boss). */
+  line?: number | null;
 }): RewardMoment | null {
   return anticipation(
     nextMilestones({
@@ -59,7 +61,8 @@ export function recordCue(p: {
       achievements: achievements(p.reps),
     }),
     p.streak,
-    p.repair ?? null
+    p.repair ?? null,
+    p.line ?? null
   );
 }
 

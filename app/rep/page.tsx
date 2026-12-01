@@ -148,6 +148,7 @@ import {
   thinksFirst,
   underRecord,
 } from "@/lib/rep-screen";
+import { yourLine, lineWords } from "@/lib/your-line";
 import { unlockSound } from "@/lib/sound";
 import { holdAwake } from "@/lib/wake-lock";
 import { speechRecorder } from "@/lib/speech-recorder";
@@ -512,6 +513,9 @@ function RepScreen() {
       }),
     [searchParams, premium, pool]
   );
+  /* Your line (#532): the score to beat, from the recordings so far. The
+     weekly boss has its own, last week's boss. */
+  const lineFor = (rows: RepRow[]) => (config.kind === "boss" ? null : yourLine(rows));
   /**
    * The game this take is a round of, and its level (the games plan,
    * item 2), or null for anything else. The level is the link's
@@ -709,6 +713,8 @@ function RepScreen() {
   /** Demos's line while he cuts in (F1); null while he listens. */
   const [cutIn, setCutIn] = useState<string | null>(null);
   const [anticipate, setAnticipate] = useState<RewardMoment | null>(null);
+  /* Your line before the take on the glance (#532); none for the weekly boss. */
+  const [lineBefore, setLineBefore] = useState<number | null>(null);
   /**
    * What the meter last said of today's scored recordings, and whose
    * (lib/scored-left.ts): read on open, and kept from each reply.
@@ -958,7 +964,7 @@ function RepScreen() {
         const repair = sync ? repairState(all, sync.frozenDays) : null;
         opened.repair = repair;
         setAnticipate(
-          recordCue({ reps: rows, starMap: map, streak: sync?.streak ?? plain, xp: xp.total, repair })
+          recordCue({ reps: rows, starMap: map, streak: sync?.streak ?? plain, xp: xp.total, repair, line: lineFor(rows) })
         );
       })
       .catch(() => {});
@@ -1089,6 +1095,9 @@ function RepScreen() {
         return;
       }
       setResult(data as AnalyzeResponse);
+      /* Your line as it stood before this take (#532), held from its
+         first frame so the glance's "over your line" never changes. */
+      setLineBefore(lineFor(baselineRef.current?.reps ?? []));
       /* The repair as the glance draws it from its first frame (closure.md
          row 14): this take's own answer against the repair the screen
          held, so the tap never changes under a finger. The rows read back
@@ -1304,7 +1313,7 @@ function RepScreen() {
           // after the debrief had just said 7.
           const xp = await fetchXp().catch(() => ({ total: 0, week: 0 }));
           if (!live()) return;
-          setAnticipate(recordCue({ reps, starMap: mapNow, streak, xp: xp.total, repair: repairAfter }));
+          setAnticipate(recordCue({ reps, starMap: mapNow, streak, xp: xp.total, repair: repairAfter, line: lineFor(reps) }));
         })
         .catch(() => {
           // Unread, nothing is owed: a streak the screen could not read
@@ -2168,6 +2177,7 @@ function RepScreen() {
           coined={coined}
           anonymous={anon}
           repCountBefore={repCount}
+          line={config.kind === "boss" ? null : lineBefore}
           streakNow={streakNow}
           repair={repairNow}
           repsNow={repsNow}
@@ -3058,6 +3068,7 @@ function Results({
   coined,
   anonymous,
   repCountBefore,
+  line,
   streakNow,
   repair,
   repsNow,
@@ -3099,6 +3110,8 @@ function Results({
   coined: boolean;
   anonymous: boolean;
   repCountBefore: number | null;
+  /** Your line before this take (#532); null for the weekly boss and before a first score. */
+  line: number | null;
   streakNow: number;
   /** The day after a miss, as this take left it (lib/streak.ts repairAfterTake): still open, or null. */
   repair: RepairState | null;
@@ -3692,8 +3705,13 @@ function Results({
      the repair's glance, the same slot says what the second recording does. */
   const comeBack = repairWay ? repairWay.line : lessonEnd && missingPractice === null ? comeBackLine(streakNow) : null;
 
+  /* Against your line (#532), the honest fifty-fifty; the boss against last week's. */
   const delta =
-    result.ethosIndex !== null && result.previousIndex !== null ? result.ethosIndex - result.previousIndex : null;
+    result.ethosIndex !== null && line !== null
+      ? result.ethosIndex - line
+      : result.ethosIndex !== null && result.previousIndex !== null
+        ? result.ethosIndex - result.previousIndex
+        : null;
   const baseline = repCountBefore === 0;
   /* A moment: Demos takes his share of the glance's height first. */
   const bigMoment = earned || baseline || !!lessonLine || !!ladder?.moment;
@@ -3714,7 +3732,7 @@ function Results({
           String(result.ethosIndex),
           "/1000",
           delta !== null && delta !== 0
-            ? `▲ ${Math.abs(delta)} ${config.kind === "boss" ? "on last week's boss" : "since last time"}`
+            ? `▲ ${Math.abs(delta)} ${line !== null ? lineWords(delta) : config.kind === "boss" ? "on last week's boss" : "since last time"}`
             : delta === null && baseline
               ? "Day 0. Everything after this has a number to beat."
               : "",
@@ -4162,6 +4180,7 @@ function Results({
             >
               <RepResult
                 result={result}
+                line={line}
                 topic={config.topic}
                 section="glance"
                 glance={glance}
@@ -4261,6 +4280,7 @@ function Results({
         >
           <RepResult
             result={result}
+            line={line}
             topic={config.topic}
             section="detail"
             /* Where the pair now is (#507): through exit(), as the way on

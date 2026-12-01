@@ -1,13 +1,30 @@
 """
-Demos the elephant (#527): every file the app draws him from, cut from
-one set of renders.
+Demos the elephant (#527, flat since #530): every file the app draws him
+from, cut from one set of renders.
 
-The renders are assets/elephant/<pose>.webp, made on Higgsfield (Nano
-Banana 2, 1024 square, plain white ground) from one master, master.webp,
-with each pose prompted as "the same elephant mascot as in the reference
-image ... <the pose> ... full body, feet near the bottom of the frame, on
-a plain flat pure white background, no ground shadow". Timothy's brief:
-soft tiger orange, no outline, no clothes, big ears, big dark eyes.
+The renders are assets/elephant/<pose>.webp, made on Higgsfield (GPT
+Image 2.6, high, 1024 square, plain white ground) from one master,
+master.webp, with each pose prompted as "the same elephant mascot as in
+the reference image: identical character, proportions, face, colours and
+flat 2D vector style ... <the pose> ... full body, feet near the bottom of
+the frame, plain pure white background, no ground shadow". Timothy's
+brief, 1 Dec: "flat vector. 2d image. No gloss. No outlines. 3 colours
+max. Duolingo style." No Duolingo art went into any of it.
+
+The snap makes the brief true rather than hoped for: each render is
+doubled, every pixel set to the nearest of five colours (in Lab), specks
+cleaned, the white ground cut, then halved, so the only colours are
+PALETTE's, mixed nowhere but on the 1px edge between two of them:
+
+  base    the elephant's orange
+  shade   the flat shadow on the side away from the light, the inner ear
+  light   the belly, the face round the eyes, a tusk, a toenail
+  white   the eyes (the reference's "three colours plus black and white")
+  black   the pupils, the mouth
+
+A white the border can reach is ground; a white closed inside him is an
+eye if it touches a pupil, the cream if it is small (a tusk, a toenail),
+and ground if it is large (the gap an arm makes against the body).
 
 What this writes (the paths the app already loads, so no screen changes):
 
@@ -20,12 +37,9 @@ What this writes (the paths the app already loads, so no screen changes):
   app/icon.png, app/favicon.ico,     the icon set, his head on sky
   public/icon-*.png, apple-touch-icon.png
 
-The cut: the ground is flooded from the border (white pockets an arm
-encloses go too; an eye's glint is far smaller), the anti-aliased edge
-takes its alpha from how far it is from white against the art beside it,
-and its colour is un-mixed from the white. Every pose is drawn at the
-master's one scale, so a pose change between screens is never a jump in
-size: the master's feet-to-ear height is 923 of 1024, feet at 993.
+Every pose is drawn at the master's one scale, so a pose change between
+screens is never a jump in size: the master's feet-to-ear height is 923
+of 1024, feet at 993.
 
     pip install pillow numpy scipy
     python3 scripts/place-elephant.py
@@ -34,7 +48,7 @@ A changed file keeps its path, so CACHE in public/sw.js moves with it.
 """
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage as nd
 
 SRC = "assets/elephant/"
@@ -47,25 +61,76 @@ SKY = (168, 218, 245, 255)  # --pop-sky, light: the icon's tile
 TALL, FEET = 923, 993
 
 
-def cut(name):
-    rgb = np.asarray(Image.open(f"{SRC}{name}.webp").convert("RGB")).astype(np.float32)
-    d = 255 - rgb.min(axis=2)
-    white = d <= 10
-    lab, n = nd.label(white)
-    border = set(np.unique(np.r_[lab[0], lab[-1], lab[:, 0], lab[:, -1]])) - {0}
-    bg = np.isin(lab, list(border))
-    sizes = nd.sum(white, lab, range(1, n + 1))
-    for i, s in enumerate(sizes, start=1):
-        if i not in border and s > 1500 and (d[lab == i] <= 4).mean() > 0.9:
-            bg |= lab == i
-    band = (nd.distance_transform_edt(~bg) <= 3) & ~bg
-    near = nd.maximum_filter(np.where(bg, 0, d), size=9)
-    a = np.ones_like(d)
-    a[band] = np.clip(d[band] / np.maximum(near[band], 1), 0, 1)
-    a[bg] = 0
-    m = band & (a > 0.02)
-    rgb[m] = np.clip((rgb[m] - (1 - a[m])[:, None] * 255) / a[m][:, None], 0, 255)
-    im = Image.fromarray(np.dstack([rgb, a * 255]).astype(np.uint8), "RGBA")
+PALETTE = np.array([(255, 155, 66), (226, 116, 42), (255, 221, 176), (255, 255, 255), (30, 26, 23)], np.float32)
+BASE, SHADE, LIGHT, WHITE, BLACK = range(5)
+
+
+def lab(rgb):
+    c = rgb / 255.0
+    c = np.where(c > 0.04045, ((c + 0.055) / 1.055) ** 2.4, c / 12.92)
+    xyz = c @ np.array([[0.4124, 0.2126, 0.0193], [0.3576, 0.7152, 0.1192], [0.1805, 0.0722, 0.9505]], np.float32)
+    xyz /= np.array([0.9505, 1.0, 1.089], np.float32)
+    f = np.where(xyz > 0.008856, np.cbrt(xyz), 7.787 * xyz + 16 / 116)
+    return np.stack([116 * f[..., 1] - 16, 500 * (f[..., 0] - f[..., 1]), 200 * (f[..., 1] - f[..., 2])], -1)
+
+
+def clean(idx, min_px):
+    """Patches under min_px take the colour round them: grain, not shape.
+    A white touching a pupil is a glint, and stays."""
+    out = idx.astype(np.int16)
+    for k in range(len(PALETTE)):
+        comp, n = nd.label(idx == k)
+        if n == 0:
+            continue
+        sizes = nd.sum(np.ones_like(comp), comp, range(1, n + 1))
+        small = np.isin(comp, np.nonzero(sizes < min_px)[0] + 1)
+        if k == WHITE:
+            small &= ~nd.binary_dilation(idx == BLACK, iterations=3)
+        out[small] = -1
+    holes = out < 0
+    if holes.any():
+        _, (iy, ix) = nd.distance_transform_edt(holes, return_indices=True)
+        out = out[iy, ix]
+    return out.astype(np.uint8)
+
+
+def smooth(idx, sigma):
+    """Each colour's shape blurred and the strongest kept: ragged edges go
+    straight, curves stay curves, a glint keeps its round."""
+    w = np.stack([nd.gaussian_filter((idx == k).astype(np.float32), sigma) for k in range(len(PALETTE))])
+    return np.argmax(w, axis=0).astype(np.uint8)
+
+
+def cut(name, size=1024):
+    """The render snapped to PALETTE, its ground cut, trimmed to him."""
+    # A render that came back with a transparent ground goes onto white first.
+    rgba = Image.open(f"{SRC}{name}.webp").convert("RGBA")
+    ground = Image.new("RGBA", rgba.size, (255, 255, 255, 255))
+    ground.alpha_composite(rgba)
+    big = ground.convert("RGB").resize((size * 2, size * 2), Image.LANCZOS)
+    L = lab(np.asarray(big, np.float32))
+    idx = np.argmin(((L[..., None, :] - lab(PALETTE)[None, None]) ** 2).sum(-1), axis=-1).astype(np.uint8)
+    idx = np.array(Image.fromarray(idx).filter(ImageFilter.ModeFilter(7)))
+    idx = smooth(clean(idx, (size * 2) ** 2 * 0.00015), 3)
+    white = idx == WHITE
+    regions, n = nd.label(white)
+    border = set(np.unique(np.r_[regions[0], regions[-1], regions[:, 0], regions[:, -1]])) - {0}
+    bg = np.isin(regions, list(border))
+    pupils = nd.binary_dilation(idx == BLACK, iterations=6)
+    for i in range(1, n + 1):
+        if i in border:
+            continue
+        region = regions == i
+        if (region & pupils).any():
+            continue
+        if region.sum() < (size * 2) ** 2 * 0.004:
+            idx[region] = LIGHT
+        else:
+            bg |= region
+    rgb = PALETTE[idx]
+    rgb[bg] = PALETTE[BASE]  # the edge's colour, so a downscale pulls no white fringe
+    a = np.where(bg, 0, 255).astype(np.float32)
+    im = Image.fromarray(np.dstack([rgb, a]).astype(np.uint8), "RGBA").resize((size, size), Image.LANCZOS)
     return im.crop(im.getchannel("A").point(lambda v: 255 if v > 8 else 0).getbbox())
 
 

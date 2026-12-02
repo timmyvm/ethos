@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { NO_INDEX_LINE, RepResult, type ResultView } from "@/components/RepResult";
+import { CAPPED_PAST } from "@/lib/allowance-copy";
 import type { RepMetrics, Word } from "./metrics";
 
 /*
@@ -225,6 +226,14 @@ describe("the Log's dimension rows read at a glance (#471)", () => {
       `<h2 class="section-head">Your scores</h2><p data-no-index="true" class="mt-1 text-caption text-stone-500">${NO_INDEX_LINE.replace("'", "&#x27;")}</p>`
     );
     expect(h).not.toMatch(/dimension<\/h2>/i);
+  });
+
+  it("and a capped take says the day's scored recordings were used, never that Demos skipped it (#542)", () => {
+    const capped: ResultView = { ...view, coach: null, ethosIndex: null, capped: true };
+    const h = renderToStaticMarkup(createElement(RepResult, { result: capped, section: "all" }));
+    expect(h).toContain(CAPPED_PAST.replace("'", "&#x27;"));
+    expect(h).toContain("It was past that day&#x27;s 3 scored recordings");
+    expect(h).not.toContain("didn&#x27;t judge");
   });
 
   it("and only there: a coached recording and a take too short to score say nothing of it", () => {

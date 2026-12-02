@@ -39,6 +39,15 @@ export const CAPPED_DOOR = "Ethos score back tomorrow, or go Premium";
  * The capped take's own section in Every number: what is back tomorrow,
  * and that the take still counted.
  */
+/**
+ * A capped take reopened from the Log (#542): what happened, said in the
+ * past, since "back tomorrow" is wrong once that day is over. It took the
+ * place of "Demos didn't judge this one", which blamed Demos for the
+ * allowance. Read from `dimensions.capped`, stored since #524; a capped
+ * row from 19 to 26 Nov has no marker and keeps the old line.
+ */
+export const CAPPED_PAST = `It was past that day's ${DAILY_GRANT} scored recordings, so it has no Ethos number.`;
+
 export const CAPPED_SHEET = "Your Ethos score and Demos's read are back tomorrow. This one still counted toward your streak.";
 
 /**

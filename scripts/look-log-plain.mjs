@@ -108,6 +108,20 @@ extraReps.push({
   dimensions: { tier1: base.dimensions.tier1, anchors: base.dimensions.anchors },
 });
 
+/* ---- a free account's capped take (#542): the day's 3 scored ones used ---- */
+const CAPPED_ID = "6d0a4b3c-8e5f-4a71-8cbd-2e3f4a5b6c7d";
+extraReps.push({
+  ...base,
+  id: CAPPED_ID,
+  client_id: "k-log-capped",
+  created_at: new Date(Date.now() - 26 * 3600_000).toISOString(),
+  focus: null,
+  strength: null,
+  supply: null,
+  ethos_index: null,
+  dimensions: { tier1: base.dimensions.tier1, anchors: base.dimensions.anchors, capped: true },
+});
+
 /* ---- the live take: its strength alone, the rest the fixtures' reply ------- */
 const live = {
   ...analyzeBody,
@@ -234,6 +248,19 @@ for (const size of SIZES) {
       if (head) await shoot("measured", "dims");
       else console.log(`MISSING measured line ${at}`);
       if (size.name === "390x844" && theme === "dark") lines.measured = await read("main");
+    }
+
+    /* ---- the Log's capped take: the allowance, never "Demos didn't judge" (#542) ---- */
+    if (want("capped")) {
+      await page.goto(`${BASE}/rep/${CAPPED_ID}`);
+      await page.waitForSelector("main h2.section-head", { timeout: 30000 });
+      await page.waitForFunction(() => document.querySelectorAll(".skeleton").length === 0, null, { timeout: 12000 }).catch(() => {});
+      await sleep(1600);
+      const head = await bring("main [data-no-index]", 140);
+      const said = await page.evaluate(() => document.querySelector("main [data-no-index]")?.textContent?.trim() ?? null);
+      console.log(`capped ${at}: "${said}"`);
+      if (!head || !/^It was past that day's \d scored recordings/.test(said ?? "")) console.log(`FAIL capped line ${at}`);
+      await shoot("capped", "dims");
     }
 
     /* ---- a live take, its glance, and "Every number" ----------------------- */

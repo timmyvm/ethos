@@ -10,7 +10,7 @@ import { AccuracyCard } from "@/components/AccuracyCard";
 import { DemosArt, preloadPose } from "@/components/DemosArt";
 import { DimensionList } from "@/components/DimensionList";
 import { InteractiveTranscript } from "@/components/InteractiveTranscript";
-import { CAPPED_SHEET } from "@/lib/allowance-copy";
+import { CAPPED_PAST, CAPPED_SHEET } from "@/lib/allowance-copy";
 import { DURATION, TURN } from "@/lib/motion";
 import { turnCross } from "@/lib/turn";
 import { glanceCues, PAYOUT_LEAD_MS, type GlanceWin } from "@/lib/sound-recipes";
@@ -76,6 +76,8 @@ export interface ResultView {
   previousIndex: number | null;
   accuracy?: AccuracyResult | null;
   scorable?: boolean;
+  /** A stored take past that day's scored recordings (#514, marked since #524): its line says so (#542). */
+  capped?: boolean;
   /** The pause report's one line — what the silences actually did. */
   pauseHeadline?: string | null;
 }
@@ -971,7 +973,8 @@ export function RepResult({
               not run, one line says why the top shows no Ethos number. */}
           {!coach && result.scorable !== false && (
             <p data-no-index className="mt-1 text-caption text-stone-500">
-              {NO_INDEX_LINE}
+              {/* A capped take says why it has no number, never that Demos skipped it (#542). */}
+              {result.capped ? CAPPED_PAST : NO_INDEX_LINE}
             </p>
           )}
           <div className="mt-3">

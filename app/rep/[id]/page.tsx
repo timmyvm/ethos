@@ -259,6 +259,7 @@ export default function RepDetail({
     ethosIndex: rep.ethos_index,
     previousIndex: null,
     accuracy: rep.accuracy,
+    capped: dims?.capped === true,
   };
 
   const date = new Date(rep.created_at).toLocaleDateString(undefined, {

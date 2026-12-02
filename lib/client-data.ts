@@ -54,6 +54,8 @@ export interface RepRow extends SubstanceColumns {
       "structure" | "credibility" | "engagement" | "confidence",
       JudgedDimension
     > | null;
+    /** A free account's take past the day's scored recordings (#514), marked since #524. */
+    capped?: boolean;
   } | null;
   mode: "daily" | "boss";
   mods: string[];

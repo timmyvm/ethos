@@ -78,6 +78,7 @@ import {
 } from "@/lib/client-data";
 import { bossWeekField } from "@/lib/boss";
 import { syncCoins } from "@/lib/coin-sync";
+import { COIN_PER_STREAK_DAY, COMEBACK_BONUS, COMEBACK_LINE, isComebackTake } from "@/lib/coins";
 import {
   ENVELOPE_RATE,
   sampleEnvelope,
@@ -760,7 +761,13 @@ function RepScreen() {
    */
   const [rulesNoteNow, setRulesNoteNow] = useState<RulesNote | null>(null);
   const [notes, setNotes] = useState("");
-  const [coined, setCoined] = useState(false);
+  /* The coins this take's sync paid, for the header's "+1" or, on a
+     comeback, "+3" (#535). Zero until the read is back, and for good
+     when it fails: never a number the ledger did not write. */
+  const [coined, setCoined] = useState(0);
+  /* The first recording after a day without one (#535), read from the
+     recordings before it at the glance's first frame. */
+  const [cameBackNow, setCameBackNow] = useState(false);
   /**
    * A new best Index or three stars on this recording (D52, lib/rewards
    * `celebrates`): Demos swaps to his celebrate pose on the score step.
@@ -1102,6 +1109,7 @@ function RepScreen() {
          first frame so the glance's "over your line" never changes. */
       setLineBefore(lineFor(baselineRef.current?.reps ?? []));
       setTakesBefore(takenToday(baselineRef.current?.reps ?? [], new Date()));
+      setCameBackNow(isComebackTake(baselineRef.current?.reps ?? [], new Date()));
       /* The repair as the glance draws it from its first frame (closure.md
          row 14): this take's own answer against the repair the screen
          held, so the tap never changes under a finger. The rows read back
@@ -1236,7 +1244,12 @@ function RepScreen() {
             reps.map((x) => new Date(x.created_at)),
             reps
           )
-            .then((c) => setCoined(c.granted.length > 0))
+            .then((c) =>
+              setCoined(
+                (c.granted.length > 0 ? COIN_PER_STREAK_DAY : 0) +
+                  (c.cameBack.includes(dayKey(new Date())) ? COMEBACK_BONUS : 0)
+              )
+            )
             .catch(() => {});
 
           const before = baselineRef.current;
@@ -1910,7 +1923,7 @@ function RepScreen() {
     // The coin belongs to the take that earned it: the retake's score
     // step showed "+1" until its own coin read came back, or for good
     // when that read failed.
-    setCoined(false);
+    setCoined(0);
     setSeconds(0);
     meterLevel.current = 0;
     meterPeak.current = 0;
@@ -1982,7 +1995,7 @@ function RepScreen() {
     setClosing(null);
     setEarnedNow(false);
     setWalkRows(null);
-    setCoined(false);
+    setCoined(0);
     setSeconds(0);
     setRing("ok");
     setPoseFrames(null);
@@ -2179,6 +2192,7 @@ function RepScreen() {
           audioUrl={audioUrl}
           premium={premium}
           coined={coined}
+          comeback={cameBackNow}
           anonymous={anon}
           repCountBefore={repCount}
           line={config.kind === "boss" ? null : lineBefore}
@@ -3071,6 +3085,7 @@ function Results({
   audioUrl,
   premium,
   coined,
+  comeback,
   anonymous,
   repCountBefore,
   line,
@@ -3113,7 +3128,10 @@ function Results({
   clipUrl: string | null;
   audioUrl: string | null;
   premium: boolean;
-  coined: boolean;
+  /** The coins its sync paid this take: 0 until read, 1, or 3 on a comeback (#535). */
+  coined: number;
+  /** The first recording after a day without one (#535). */
+  comeback: boolean;
   anonymous: boolean;
   repCountBefore: number | null;
   /** Your line before this take (#532); null for the weekly boss and before a first score. */
@@ -3739,7 +3757,7 @@ function Results({
         : null;
   const baseline = repCountBefore === 0;
   /* A moment: Demos takes his share of the glance's height first. */
-  const bigMoment = earned || baseline || !!lessonLine || !!ladder?.moment;
+  const bigMoment = earned || baseline || comeback || !!lessonLine || !!ladder?.moment;
   /* What the take won beyond its stars, for its sounds (#505): a lesson
      done, a level (a game's rung, or a trait's #498 level-up, which
      lands after the stored row and swaps into the waiting top slot), a
@@ -3802,7 +3820,11 @@ function Results({
     {
       fixed: [
         practised,
-        coined ? "+1" : "",
+        coined ? `+${coined}` : "",
+        /* The comeback's line stands in the earned line's slot when nothing
+           holds it (#535): a best or a level-up keeps it, and the header's
+           "+3" says the payout. */
+        comeback && !earnedNow ? COMEBACK_LINE : "",
         ...scoreWords,
         SHEET_NAME,
         primaryLabel,
@@ -4162,9 +4184,9 @@ function Results({
               </span>
             </button>
           )}
-          {coined && !askingFelt && (
+          {coined > 0 && !askingFelt && (
             <span className="flex shrink-0 items-center gap-1.5 text-link text-sage-700">
-              <Coin size={18} /> +1
+              <Coin size={18} /> +{coined}
             </span>
           )}
         </div>
@@ -4217,6 +4239,7 @@ function Results({
                 cappedNote={cappedNote}
                 under={under}
                 baseline={baseline}
+                comeback={comeback}
                 live
                 /* A lesson's ending is a moment too: he celebrates it. So
                    is a swap proved, when no bigger moment owns the glance

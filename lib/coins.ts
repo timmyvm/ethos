@@ -137,3 +137,55 @@ export function earnedToday(ledger: CoinRow[], now = new Date()): boolean {
   const today = dayKey(now);
   return ledger.some((r) => r.reason === "streak_day" && r.earned_on === today);
 }
+
+/*
+ * Comeback pays most (#535, docs/growth/casinos.md feature 6). The first
+ * day you speak after a day you didn't pays 3 coins instead of 1: the
+ * day's coin and these 2. It pays the recording, never the absence: no
+ * "we miss you", nothing for opening the app (§5), and a freeze that
+ * covered the missed day changes nothing, because the day was still not
+ * spoken. Your first day ever is a start, not a comeback.
+ *
+ * Paid from the day it shipped, never backfilled: a long-time account
+ * opening this build would otherwise find a pile of coins for every
+ * gap it ever had, and the shop's prices were set against the earn
+ * rate (FIRST_SHOP_ITEM_PRICE).
+ */
+export const COMEBACK_BONUS = 2;
+export const COMEBACK_COINS = COIN_PER_STREAK_DAY + COMEBACK_BONUS;
+export const COMEBACK_FROM = "2026-12-02";
+/** The one line beside the take's number, its count from the constants above. */
+export const COMEBACK_LINE = `${COMEBACK_COINS} coins for coming back`;
+
+function dayBefore(key: string): string {
+  const [y, m, d] = key.split("-").map(Number);
+  return dayKey(new Date(y, m - 1, d - 1));
+}
+
+/** Local days that came back after a day with no recording, oldest first. */
+export function comebackDays(repDates: Date[]): string[] {
+  const spoke = new Set(repDates.map(dayKey));
+  const days = [...spoke].sort();
+  return days.filter((d, i) => i > 0 && !spoke.has(dayBefore(d)) && d >= COMEBACK_FROM);
+}
+
+/** Comeback days not yet paid. Re-running is a no-op, as `unpaidDays`. */
+export function unpaidComebacks(repDates: Date[], ledger: CoinRow[]): string[] {
+  const paid = new Set(
+    ledger.filter((r) => r.reason === "comeback" && r.earned_on).map((r) => r.earned_on as string)
+  );
+  return comebackDays(repDates).filter((d) => !paid.has(d));
+}
+
+/**
+ * Is a take recorded at `now` the comeback, read from the recordings
+ * before it: the day's first, after a day with none, and not your first
+ * day. On a repair day (#518) that is the first of the two recordings.
+ */
+export function isComebackTake(before: readonly { created_at: string }[], now: Date): boolean {
+  const today = dayKey(now);
+  if (today < COMEBACK_FROM) return false;
+  const days = new Set(before.map((r) => dayKey(new Date(r.created_at))));
+  if (days.has(today) || days.has(dayBefore(today))) return false;
+  return [...days].some((d) => d < today);
+}

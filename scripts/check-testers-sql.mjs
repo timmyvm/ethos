@@ -714,6 +714,38 @@ await expectOk("Say it better holds four policies, each to the owner, run twice 
   if (cmds !== "DELETE,INSERT,SELECT,UPDATE" || !owner) throw new Error(JSON.stringify(r.rows));
   return cmds;
 });
+// The comeback's 2 coins (0039, #535): paid for a recording whose last
+// one was a whole day before it, never for a day that followed one, never
+// before the day it shipped, never at another amount, and once a day.
+{
+  // The scale check above ran 0038 again, which writes the rule without
+  // the comeback; 0039 again puts it back, and proves it runs twice.
+  await ex(readFileSync(`${DIR}/0039_comeback_coin.sql`, "utf8"));
+  console.log("applied 0039 again");
+  const F = "66666666-6666-4666-8666-666666666666";
+  const G = "77777777-7777-4777-8777-777777777777";
+  await ex(`insert into auth.users (id, email) values ('${F}', 'f@x.test'), ('${G}', 'g@x.test');`);
+  const spoke = (who, key, at) => `('${who}', 60, 'hello', 140, 2, 2, 640, 'k-${key}', null, '[]', '${at}')`;
+  await ex(`insert into public.reps (user_id, duration_s, transcript, wpm, filler_count, stars, ethos_index, client_id, dimensions, pauses, created_at) values
+    ${[
+      [F, "f1", "2026-11-01 12:00Z"],
+      [F, "f2", "2026-11-05 12:00Z"],
+      [F, "f3", "2026-12-10 12:00Z"],
+      [F, "f4", "2026-12-19 20:00Z"],
+      [F, "f5", "2026-12-20 12:00Z"],
+      [F, "f6", "2026-12-21 09:00Z"],
+      [G, "g1", "2026-12-15 12:00Z"],
+    ].map(([who, k, at]) => spoke(who, k, at)).join(", ")};`);
+  const pay = (who, day, amount = 2) => () => as("authenticated", who, () =>
+    q(`insert into public.coin_ledger (user_id, kind, amount, reason, earned_on) values ('${who}', 'earned', ${amount}, 'comeback', '${day}')`));
+  await expectOk("F is paid the comeback, a recording days after the last", pay(F, "2026-12-10"));
+  await expectRefused("F is paid the same comeback twice", pay(F, "2026-12-10"));
+  await expectRefused("F is paid a comeback of 3", pay(F, "2026-12-19", 3));
+  await expectRefused("F is paid that recording's comeback again on the next day", pay(F, "2026-12-11"));
+  await expectRefused("F is paid a comeback 21 hours after speaking", pay(F, "2026-12-21"));
+  await expectRefused("F is paid a comeback from before it shipped", pay(F, "2026-11-05"));
+  await expectRefused("G is paid a comeback for a first recording ever", pay(G, "2026-12-15"));
+}
 const policies = await q("select tablename, policyname, cmd from pg_policies where tablename in ('testers','tester_feedback','tester_events','saved_words','say_better') order by 1, 2");
 console.log(policies.rows);
 console.log(fails ? `${fails} FAILED` : "all passed");

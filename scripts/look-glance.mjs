@@ -75,7 +75,7 @@ const { chromium } = require(process.env.PLAYWRIGHT_CJS ?? "/opt/node-tools/node
    its variant's "today" is the first Wednesday whose Tuesday is on or
    after it, set before the fixtures load. */
 const REPAIR_FROM = /export const REPAIR_FROM = "(\d{4}-\d{2}-\d{2})";/.exec(readFileSync(new URL("../lib/streak.ts", import.meta.url), "utf8"))?.[1] ?? "2026-11-28";
-if (process.argv[3] === "repair" && !process.env.LOOK_TODAY) {
+if (["repair", "comeback"].includes(process.argv[3]) && !process.env.LOOK_TODAY) {
   const d = new Date(`${REPAIR_FROM}T12:00:00Z`);
   while (d.getUTCDay() !== 2) d.setUTCDate(d.getUTCDate() + 1);
   d.setUTCDate(d.getUTCDate() + 1);
@@ -199,6 +199,7 @@ const bodies = {
   upload: () => A,
   rules: () => ({ ...A, pauseRules: 476, tier1: { ...A.tier1, pause: 73 }, previousIndex: RULES_PREV, ethosIndex: RULES_PREV + 71 }),
   repair: () => A,
+  comeback: () => A,
   /* The first scored recording: no score before it. Rushing's take runs at
      184 words a minute, over the zone the plan named. */
   "baseline-rushing": () => ({ ...A, previousIndex: null, metrics: { ...A.metrics, wpm: 184 } }),
@@ -258,9 +259,19 @@ const BASELINE_PAIN = { "baseline-rushing": ["rushing", "rushing"], "baseline-fr
    yesterday missed, and the take stored today on the reps reads once the
    server has it, scorable as its transcript is (look-fixtures withSubstance). */
 const REPAIR_RUN = 5;
+/* comeback (#535): the fixture's whole history, moved so its last take
+   was three days ago: the streak is gone and no repair is open, so
+   today's first take is a comeback and nothing else. Against the whole
+   history its take levels nothing up, so the comeback's line holds the
+   earned slot. */
 if (VARIANT === "repair") {
   const day = (n, h = 18) => new Date(CLOCK.getTime() - n * 86_400_000 + (h - 19) * 3_600_000 - 30 * 60_000).toISOString();
   F.repsMode.rows = F.reps.slice(-REPAIR_RUN).map((r, i) => ({ ...r, created_at: day(REPAIR_RUN + 1 - i) }));
+}
+if (VARIANT === "comeback") {
+  const last = Math.max(...F.reps.map((r) => Date.parse(r.created_at)));
+  const shift = CLOCK.getTime() - 3 * 86_400_000 - last;
+  F.repsMode.rows = F.reps.map((r) => ({ ...r, created_at: new Date(Date.parse(r.created_at) + shift).toISOString() }));
 }
 if (!bodies[VARIANT]) throw new Error(`unknown variant ${VARIANT}`);
 /* capped (#514): a free account's fourth take today, so today already
@@ -427,7 +438,7 @@ for (const size of SIZES) {
   /* A variant shot on another day: the page's clock moved there and still
      running (the recorder times a take by it). Laid on first, so every
      script after it reads that day. */
-  if (VARIANT === "repair") {
+  if (VARIANT === "repair" || VARIANT === "comeback") {
     F.extraReps.splice(0, F.extraReps.length);
     await context.addInitScript((shift) => {
       const Real = Date;
@@ -456,6 +467,8 @@ for (const size of SIZES) {
   await context.route("**/api/analyze", async (route) => {
     await sleep(1500);
     /* The repair's take is stored, today, with its words: the reads after it hold it. */
+    /* The comeback's is not (#535): every fixture take crosses some trait's
+       level against the stored ones, and the scene is the take without one. */
     if (VARIANT === "repair") {
       const at = new Date(Date.now() + (CLOCK.getTime() - Date.now())).toISOString();
       F.extraReps.splice(0, F.extraReps.length, { ...F.reps[F.reps.length - 1], id: "rep-live", client_id: "rep-live", created_at: at });
@@ -611,6 +624,17 @@ for (const size of SIZES) {
         return a ? a.innerText.split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w)).length : 0;
       });
       ceiling += Math.min(8, repairWords);
+      /* The comeback's line (#535) stands in the earned slot, inside the ceiling. */
+      if ((VARIANT === "repair" || VARIANT === "comeback") && TAG !== "before") {
+        const held = await page.evaluate(() => ({
+          comeback: document.querySelector("main [data-comeback]")?.textContent?.trim() ?? null,
+          earned: document.querySelector("main [data-earned]")?.textContent?.trim() ?? null,
+        }));
+        console.log(`${at} ${name}: comeback "${held.comeback}", earned "${held.earned}"`);
+        if (held.comeback && held.earned) fail(`${at} ${name}: the comeback and the earned line both stand`);
+        if (!held.comeback && !held.earned) fail(`${at} ${name}: a comeback take with neither its line nor an earned one`);
+        if (held.comeback && held.comeback !== "3 coins for coming back") fail(`${at} ${name}: the comeback reads "${held.comeback}"`);
+      }
       if (VARIANT === "repair" && TAG !== "before") {
         const way = await page.evaluate(() => ({
           tap: document.querySelector("main [data-step-action]")?.textContent?.trim() ?? null,
@@ -637,6 +661,11 @@ for (const size of SIZES) {
         const slips = served.fillerCount + served.repairCount;
         const real = goals[0]?.met === true;
         for (const g of goals.slice(1)) {
+          /* A close goal (#534) is open by its words: "2 slips away". */
+          if (/^\d+ slips? away$/.test(g.text)) {
+            if (g.met) fail(`${at} ${name}: "${g.text}" is lit`);
+            continue;
+          }
           const n = g.text === "No slips" ? 1 : Number(/^Under (\d+) slips$/.exec(g.text)?.[1] ?? NaN);
           const should = real && slips < n;
           if (!Number.isFinite(n) || g.met !== should)
@@ -668,7 +697,7 @@ for (const size of SIZES) {
     await page.goto(`${BASE}/rep?lesson=f1`);
   } else if (VARIANT === "lesson3") {
     await page.goto(`${BASE}/rep?lesson=the-cold-open&q=3&mods=no-notes&back=${encodeURIComponent("/lessons/the-cold-open")}`);
-  } else if (["daily", "capped", "capped-early", "video", "rules", "repair", "pauses-between", "pauses-mid", "pauses-dead"].includes(VARIANT)) {
+  } else if (["daily", "capped", "capped-early", "video", "rules", "repair", "comeback", "pauses-between", "pauses-mid", "pauses-dead"].includes(VARIANT)) {
     await page.goto(`${BASE}/`);
     await page.waitForSelector("main .arrive", { timeout: 30000 });
     await sleep(800);

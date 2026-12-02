@@ -11,7 +11,7 @@
 import { closesByWeek } from "./challenge";
 import type { RepRow } from "./client-data";
 import { fetchWholeLedger as fetchCoinLedger, grantCoins } from "./client-data";
-import { balance, unpaidChallengeWeeks, unpaidDays, type CoinRow } from "./coins";
+import { balance, unpaidChallengeWeeks, unpaidComebacks, unpaidDays, type CoinRow } from "./coins";
 import { COINS_KEY, held, heldMark, hold, once } from "./held";
 
 export interface CoinSync {
@@ -19,6 +19,8 @@ export interface CoinSync {
   balance: number;
   /** Days that just paid out, for the "+1" on the results screen. */
   granted: string[];
+  /** Comeback days that just paid their 2 (#535), for the "+3". */
+  cameBack: string[];
 }
 
 /**
@@ -60,6 +62,15 @@ async function runCoinSync(
     }
   }
 
+  /* The comeback's 2 (#535), one day per grant for the same reason as
+     the weeks below: a day the policy refuses must not sink the rest. */
+  const comebacks = unpaidComebacks(repDates, ledger);
+  const cameBack: string[] = [];
+  for (const day of comebacks) {
+    if ((await grantCoins([day], "comeback").catch(() => 0)) > 0) cameBack.push(day);
+  }
+  if (cameBack.length > 0) ledger = await fetchCoinLedger().catch(() => ledger);
+
   /* The week's coin, on the same derive-then-reconcile shape: five
      closed days in a week pays one, and asking twice pays nothing. */
   if (reps.length > 0) {
@@ -74,6 +85,6 @@ async function runCoinSync(
     if (written > 0) ledger = await fetchCoinLedger().catch(() => ledger);
   }
 
-  hold(COINS_KEY, { ledger, balance: balance(ledger), granted: [] }, mark);
-  return { ledger, balance: balance(ledger), granted };
+  hold(COINS_KEY, { ledger, balance: balance(ledger), granted: [], cameBack: [] }, mark);
+  return { ledger, balance: balance(ledger), granted, cameBack };
 }

@@ -9,7 +9,7 @@ import { own } from "./own-rows";
 import { BILLING_KEY, PROFILE_KEY, SPINE_KEY, forgetBalance, forgetProfile, held, heldMark, hold, keepBetweenOpens, once } from "./held";
 import type { AccuracyResult } from "./accuracy";
 import type { JudgedDimension } from "./coach";
-import type { CoinRow } from "./coins";
+import { COMEBACK_BONUS, type CoinRow } from "./coins";
 import { cleanName } from "./answers";
 import { isUnlocked } from "./entitlement";
 import { ownedFrom } from "./shop";
@@ -869,7 +869,7 @@ export async function fetchCoinLedger(limit = 400): Promise<CoinRow[]> {
  */
 export async function grantCoins(
   days: string[],
-  reason: "streak_day" | "challenge_week" = "streak_day"
+  reason: "streak_day" | "challenge_week" | "comeback" = "streak_day"
 ): Promise<number> {
   const db = supabaseBrowser();
   if (!db || days.length === 0) return 0;
@@ -883,7 +883,9 @@ export async function grantCoins(
       days.map((d) => ({
         user_id: userId,
         kind: "earned" as const,
-        amount: 1,
+        // The comeback's 2 sit beside the day's 1 (#535); the table's
+        // checks hold each reason to its one amount.
+        amount: reason === "comeback" ? COMEBACK_BONUS : 1,
         reason,
         earned_on: d,
       })),

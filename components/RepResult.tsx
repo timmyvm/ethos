@@ -1,6 +1,8 @@
 "use client";
 
 import { lineWords } from "@/lib/your-line";
+import { COMEBACK_LINE } from "@/lib/coins";
+import { Coin } from "@/components/Coin";
 import { Fragment, useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { SwapFrom, SwapTo, Trend } from "@/components/ui/TrendMark";
 import { EthosScore } from "@/components/ui/EthosScore";
@@ -165,6 +167,7 @@ export function RepResult({
   topic = null,
   section = "all",
   baseline = false,
+  comeback = false,
   live = false,
   player,
   hasPlayer = player != null,
@@ -206,6 +209,11 @@ export function RepResult({
    * never sets this — a stored rep is reference, not a first meeting.
    */
   baseline?: boolean;
+  /**
+   * The first recording after a day without one (#535): the glance says
+   * what it paid beside the number. The log never sets this.
+   */
+  comeback?: boolean;
   /**
    * The playback card (an AudioScrubber), placed on the words section
    * after "Say this instead" and before the transcript (recording-18),
@@ -460,6 +468,7 @@ export function RepResult({
         delta={delta}
           againstLine={lineScore !== null}
         baseline={baseline}
+        comeback={comeback}
         boss={topic !== null}
         live={live}
         waiting={waiting}
@@ -1233,6 +1242,7 @@ function Glance({
   delta,
   againstLine,
   baseline,
+  comeback,
   boss,
   live,
   waiting,
@@ -1261,6 +1271,8 @@ function Glance({
   /** The delta is against your line (#532). */
   againstLine: boolean;
   baseline: boolean;
+  /** The first recording after a day without one (#535). */
+  comeback: boolean;
   boss: boolean;
   live: boolean;
   waiting: boolean;
@@ -1435,6 +1447,17 @@ function Glance({
             </div>
             {cappedNote && <div className="mt-1">{cappedNote}</div>}
           </>
+        )}
+        {/* Comeback pays most (#535): what it paid, beside the take's own
+            number, in the earned line's slot when nothing else holds it.
+            A best or a level-up keeps the slot; the header's "+3" says it. */}
+        {comeback && !view.earned && ethosIndex !== null && (
+          <p
+            data-comeback
+            className={`mt-1 flex items-center gap-1.5 text-body font-semibold text-sage-700 ${counting ? "" : "invisible"}`}
+          >
+            <Coin size={18} /> {COMEBACK_LINE}
+          </p>
         )}
         {view.earned && (
           <p

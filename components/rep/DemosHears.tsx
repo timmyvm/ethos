@@ -5,7 +5,20 @@ import { useEffect, useLayoutEffect, useRef, useState, type MutableRefObject } f
 import { Says } from "@/components/Says";
 import { SpeechBubble } from "@/components/SpeechBubble";
 import { DemosFace } from "@/components/DemosFace";
-import { EAR_FRAMES, EARS_BOX } from "@/lib/demos-face";
+import { EAR_BEND, EAR_PATHS, EAR_PIVOT, RIG_BODY } from "@/lib/demos-rig";
+import { EAR_MAX, earPaths } from "@/lib/rig-warp";
+
+/* The ears' lift the moment you record, and a silence's twitch (the old frames 1 and 3). */
+const EAR_REST_LIFT = 5;
+const EAR_TWITCH_LIFT = 15;
+
+/** Both ears' paths at a lift, written straight to the DOM (the rep screen never re-renders for audio, #219). */
+function drawSides(paths: Record<"l" | "r", (SVGPathElement | null)[]>, lift: number) {
+  for (const side of ["l", "r"] as const) {
+    const at = earPaths(EAR_PATHS[side], side, lift, EAR_PIVOT[side].pivot, EAR_PIVOT[side].seam, EAR_BEND);
+    at.forEach((p, i) => paths[side][i]?.setAttribute("d", p.d));
+  }
+}
 import { DURATION, EASE_OUT } from "@/lib/motion";
 import { prefersReducedMotion } from "@/lib/prefs";
 import { animateSpring, SPRING, springEasing, springMs } from "@/lib/spring";
@@ -54,8 +67,8 @@ export function DemosHears({
 }) {
   const el = useRef<HTMLDivElement>(null);
   const hop = useRef<HTMLDivElement>(null);
-  /* The ear frames (#531): one shows at a time, the louder, the higher. */
-  const ears = useRef<(HTMLImageElement | null)[]>([]);
+  /* The ears in vector (#547): every path of both, bent each frame. */
+  const ears = useRef<Record<"l" | "r", (SVGPathElement | null)[]>>({ l: [], r: [] });
   const bubble = useRef<HTMLDivElement>(null);
   /* Read by the frame loop: while he talks he stops leaning in to you. */
   const talking = useRef(false);
@@ -70,8 +83,9 @@ export function DemosHears({
     let eased = 0;
     let lean = 0;
     let quietFor = 0;
-    let shown = 0;
     let twitchAt = 0;
+    let lift = 0;
+    let drawn = 0;
     let last = performance.now();
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
@@ -87,19 +101,18 @@ export function DemosHears({
       if (el.current) {
         el.current.style.transform = `translateY(${breath - lean * 3}px) rotate(${lean * -2.5}deg) scale(${1 + eased * 0.06})`;
       }
-      // His ears, the reason he is an elephant (#534): half fanned the
+      // His ears, the reason he is an elephant (#534): a fifth up the
       // moment you record, wider the louder you speak, a speaking voice
       // reaching the widest; in a silence they twitch every few seconds,
-      // so he is plainly still listening.
-      let k = Math.min(EAR_FRAMES - 1, 1 + Math.round(eased * (EAR_FRAMES - 2) * 1.6));
+      // so he is plainly still listening. In vector since #547: the lift
+      // follows the voice at any angle, every frame, never in steps.
+      let target = EAR_REST_LIFT + (EAR_MAX.lift - EAR_REST_LIFT) * Math.min(1, eased * 1.6);
       if (quietFor > 1800 && now - twitchAt > 2800) twitchAt = now;
-      if (now - twitchAt < 140) k = Math.max(k, 3);
-      if (k !== shown) {
-        const was = ears.current[shown];
-        const now = ears.current[k];
-        if (now) now.style.visibility = "visible";
-        if (was) was.style.visibility = "hidden";
-        shown = k;
+      if (now - twitchAt < 140) target = Math.max(target, EAR_TWITCH_LIFT);
+      lift += (target - lift) * (target > lift ? 0.3 : 0.12);
+      if (Math.abs(lift - drawn) > 0.15) {
+        drawSides(ears.current, lift);
+        drawn = lift;
       }
     };
     raf = requestAnimationFrame(tick);
@@ -215,27 +228,28 @@ export function DemosHears({
         <div
           className={`relative aspect-square w-full transition-opacity dur-fast ease-out ${on ? "opacity-0" : "opacity-100"}`}
         >
-          {Array.from({ length: EAR_FRAMES }, (_, k) => (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img
-              key={k}
-              ref={(n) => {
-                ears.current[k] = n;
-              }}
-              src={`/demos-parts/ears-${k}.webp`}
-              alt=""
-              className="demos absolute"
-              style={{
-                left: `${EARS_BOX[0]}%`,
-                top: `${EARS_BOX[1]}%`,
-                width: `${EARS_BOX[2]}%`,
-                height: `${EARS_BOX[3]}%`,
-                visibility: k === 0 ? "visible" : "hidden",
-              }}
-            />
-          ))}
+          {/* His ears behind him, in vector (#547), drawn at rest here and
+              bent by the frame loop; past his square, so a lifted ear is
+              never cut flat. */}
+          <svg viewBox="0 0 1024 1024" className="demos absolute inset-0 h-full w-full overflow-visible">
+            {(["l", "r"] as const).map((side) => (
+              <g key={side} data-ear={side}>
+                {earPaths(EAR_PATHS[side], side, 0, EAR_PIVOT[side].pivot, EAR_PIVOT[side].seam, EAR_BEND).map((p, i) => (
+                  <path
+                    key={i}
+                    ref={(n) => {
+                      ears.current[side][i] = n;
+                    }}
+                    fill={p.fill}
+                    fillRule="evenodd"
+                    d={p.d}
+                  />
+                ))}
+              </g>
+            ))}
+          </svg>
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/demos-parts/body.webp" alt="" className="demos absolute inset-0 h-full w-full" />
+          <img src={RIG_BODY} alt="" className="demos absolute inset-0 h-full w-full" />
           <DemosFace pose="master" />
         </div>
         {/* The same canvas and floor line, so the swap is a pose change

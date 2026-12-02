@@ -201,13 +201,20 @@ describe("the tap that moves you on carries its arrow", () => {
     expect(card.match(/<TapArrow \/>/g)).toHaveLength(1);
   });
 
-  it("is on those two and nowhere else", () => {
+  it("is the one-lesson page's Start, where the results' Next lesson lands (#544)", () => {
+    const screen = code("components/LessonScreen.tsx");
+    expect(screen).toMatch(/action\.arrow \? \(\s*<Link href=\{action\.href\} className=\{ACTION_ARROW_CLASS\}>\s*<span className="min-w-0">\{action\.label\}<\/span>\s*<TapArrow \/>/);
+    const unit = code("app/lesson/[unit]/page.tsx");
+    expect(unit).toMatch(/label: "Start",\s*arrow: true,/);
+  });
+
+  it("is on those three and nowhere else", () => {
     const walk = (dir: string): string[] =>
       readdirSync(path.join(root, dir), { withFileTypes: true }).flatMap((e) =>
         e.isDirectory() ? (e.name === "workbench" ? [] : walk(`${dir}/${e.name}`)) : /\.tsx$/.test(e.name) ? [`${dir}/${e.name}`] : []
       );
     const wearers = [...walk("app"), ...walk("components")].filter((f) => /<TapArrow \/>/.test(code(f)));
-    expect(wearers.sort()).toEqual(["app/rep/page.tsx", "components/lessons/LessonCard.tsx"]);
+    expect(wearers.sort()).toEqual(["app/rep/page.tsx", "components/LessonScreen.tsx", "components/lessons/LessonCard.tsx"]);
   });
 
   it("is the results' way on, on the glance and at the sheet's foot", () => {

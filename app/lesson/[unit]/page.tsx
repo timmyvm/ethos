@@ -110,6 +110,8 @@ function LessonIntro() {
       art={<UnitStage id={unit.id} />}
       action={{
         label: "Start",
+        /* The results' "Next lesson" lands here: the tap that moves you on carries its arrow (#544). */
+        arrow: true,
         href: repHref({
           lesson: lesson.id,
           mods: mods ? mods.split(",") : undefined,

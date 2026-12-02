@@ -28,7 +28,8 @@ import {
   springProgress,
 } from "@/lib/spring";
 import { useKeyboardUp } from "@/lib/keyboard-up";
-import { ACTION_CLASS, DISABLED_CLASS } from "@/lib/ui";
+import { ACTION_ARROW_CLASS, ACTION_CLASS, DISABLED_CLASS } from "@/lib/ui";
+import { TapArrow } from "@/components/ui/TapArrow";
 
 /*
  * The speed a swipe left the last screen with, for the screen it brings
@@ -80,6 +81,11 @@ let handoff: { v: number; at: number } | null = null;
 /** A destination renders a real link; a handler renders a button. */
 export type LessonAction = {
   label: string;
+  /**
+   * The tap moves you on, so it carries the arrow (#459, #544): a lesson
+   * unit's Start, where the results' "Next lesson" lands. Only with `href`.
+   */
+  arrow?: boolean;
   /**
    * A brand button in the tap's place (the account ask's Google button,
    * D49): its own classes instead of ACTION_CLASS, and a
@@ -583,9 +589,16 @@ export function LessonScreen({
 
   const tap =
     action.href !== undefined ? (
-      <Link href={action.href} className={ACTION_CLASS}>
-        {action.label}
-      </Link>
+      action.arrow ? (
+        <Link href={action.href} className={ACTION_ARROW_CLASS}>
+          <span className="min-w-0">{action.label}</span>
+          <TapArrow />
+        </Link>
+      ) : (
+        <Link href={action.href} className={ACTION_CLASS}>
+          {action.label}
+        </Link>
+      )
     ) : (
       <button
         type="button"

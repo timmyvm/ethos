@@ -33,7 +33,7 @@ import {
   hostileLeftLine,
   type HostilePrompt,
 } from "@/lib/hostile";
-import { ALL_FILLERS } from "@/lib/metric-labels";
+import { ALL_FILLERS, WORDS_A_MINUTE, pausesBetween } from "@/lib/metric-labels";
 import { WPM_ZONE } from "@/lib/log";
 import { PermissionHelp } from "@/components/PermissionHelp";
 import { buzz, prefersReducedMotion } from "@/lib/prefs";
@@ -917,13 +917,14 @@ export default function HostilePage() {
                 <TakeStat
                   label={ALL_FILLERS}
                   value={String(takeResult.metrics.fillerCount)}
-                  note={`${takeResult.metrics.fillersPerMin}/min`}
+                  /* "a minute" held together: at 375 it broke as "3.9 a / minute". */
+                  note={`${takeResult.metrics.fillersPerMin} a\u00a0minute`}
                 />
                 {/* The results walk's own words for the pace band, one
                     line in a column of four ("target 130-160" broke at
                     its hyphen at 390). */}
                 <TakeStat
-                  label="WPM"
+                  label={WORDS_A_MINUTE}
                   value={String(takeResult.metrics.wpm)}
                   note={
                     takeResult.metrics.wpm > WPM_ZONE.high
@@ -933,11 +934,13 @@ export default function HostilePage() {
                         : "strolling"
                   }
                 />
+                {/* The pauses the Pausing trait counts, between sentences, over
+                    the take (#495): every pause of 0.8s or more counted the
+                    mid-sentence ones too, the fault Demos names, in sage. */}
                 <TakeStat
-                  label="Held pauses"
-                  value={String(takeResult.metrics.heldPauses)}
-                  note="≥0.8s"
-                  earned
+                  label="Pauses"
+                  value={String(pausesBetween(takeResult.metrics.pauses))}
+                  note="between sentences"
                 />
                 {takeResult.ethosIndex !== null && (
                   <TakeStat

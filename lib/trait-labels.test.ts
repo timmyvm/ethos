@@ -126,6 +126,13 @@ describe("one recording's pauses between sentences (#495)", () => {
     expect(src).toMatch(/PAUSES_PER_RECORDING,/);
     expect(src).toMatch(/pausesBetween\(/);
   });
+
+  it("says Hostile's take in the same words: no WPM, no /min, pauses between sentences (#541)", () => {
+    const src = readFileSync("app/hostile/page.tsx", "utf8");
+    expect(src).not.toMatch(/"WPM"|"Held pauses"|\/min`|≥0\.8s/);
+    expect(src).toMatch(/label=\{WORDS_A_MINUTE\}/);
+    expect(src).toMatch(/pausesBetween\(takeResult\.metrics\.pauses\)/);
+  });
 });
 
 describe("a unit is said in words (#495)", () => {

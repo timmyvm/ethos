@@ -79,6 +79,7 @@ import {
 import { bossWeekField } from "@/lib/boss";
 import { syncCoins } from "@/lib/coin-sync";
 import { COIN_PER_STREAK_DAY, COMEBACK_BONUS, COMEBACK_LINE, isComebackTake } from "@/lib/coins";
+import { markOffered, offeredOn, rideOffer, rideTarget, type RideTo } from "@/lib/ride-win";
 import {
   ENVELOPE_RATE,
   sampleEnvelope,
@@ -768,6 +769,8 @@ function RepScreen() {
   /* The first recording after a day without one (#535), read from the
      recordings before it at the glance's first frame. */
   const [cameBackNow, setCameBackNow] = useState(false);
+  /* Where a win would point (#536), read from the recordings before the take. */
+  const [rideTo, setRideTo] = useState<RideTo | null>(null);
   /**
    * A new best Index or three stars on this recording (D52, lib/rewards
    * `celebrates`): Demos swaps to his celebrate pose on the score step.
@@ -1110,6 +1113,7 @@ function RepScreen() {
       setLineBefore(lineFor(baselineRef.current?.reps ?? []));
       setTakesBefore(takenToday(baselineRef.current?.reps ?? [], new Date()));
       setCameBackNow(isComebackTake(baselineRef.current?.reps ?? [], new Date()));
+      setRideTo(rideTarget(baselineRef.current?.reps ?? [], premiumRef.current, new Date()));
       /* The repair as the glance draws it from its first frame (closure.md
          row 14): this take's own answer against the repair the screen
          held, so the tap never changes under a finger. The rows read back
@@ -2193,6 +2197,7 @@ function RepScreen() {
           premium={premium}
           coined={coined}
           comeback={cameBackNow}
+          rideTo={rideTo}
           anonymous={anon}
           repCountBefore={repCount}
           line={config.kind === "boss" ? null : lineBefore}
@@ -3086,6 +3091,7 @@ function Results({
   premium,
   coined,
   comeback,
+  rideTo,
   anonymous,
   repCountBefore,
   line,
@@ -3132,6 +3138,8 @@ function Results({
   coined: number;
   /** The first recording after a day without one (#535). */
   comeback: boolean;
+  /** Where a win would point (#536): the week's boss, Hostile Q&A, or nowhere. */
+  rideTo: RideTo | null;
   anonymous: boolean;
   repCountBefore: number | null;
   /** Your line before this take (#532); null for the weekly boss and before a first score. */
@@ -3740,10 +3748,23 @@ function Results({
     const nearLine = result.ethosIndex !== null && line !== null && result.ethosIndex < line && line - result.ethosIndex < 10;
     return scorable && (nearStar || nearLine);
   });
+  /* Ride the win (#536): after a take over your line or with three stars,
+     the quiet link under the way on is a harder practice, once a day, in
+     Retake's place (the win is the number above it, said once). Never
+     beside Run it back, the repair or a lesson, and fixed at the glance's
+     first frame. */
+  const [ride] = useState(() =>
+    retakeFirst || repairWay || lesson || gameRound || config.kind === "boss" || runBack || capped || !scorable
+      ? null
+      : rideOffer({ ethosIndex: result.ethosIndex, line, stars: result.metrics.stars }, rideTo, offeredOn())
+  );
+  useEffect(() => {
+    if (ride) markOffered();
+  }, [ride]);
   const primaryLabel = retakeFirst ? "Retake" : repairWay ? repairWay.tap : runBack ? RUN_BACK : wayOn.label;
-  const quietLabel = retakeFirst || runBack ? wayOn.label : repairWay ? repairWay.quiet : "Retake";
+  const quietLabel = retakeFirst || runBack ? wayOn.label : repairWay ? repairWay.quiet : ride ? ride.tap : "Retake";
   const primaryGo = retakeFirst || repairWay || runBack ? onRetake : wayOn.go;
-  const quietGo = retakeFirst || repairWay || runBack ? wayOn.go : onRetake;
+  const quietGo = retakeFirst || repairWay || runBack ? wayOn.go : ride ? () => exit(ride.href, { leaves: true }) : onRetake;
   /* The ending's one quiet line under Retake: the streak's next day. On
      the repair's glance, the same slot says what the second recording does. */
   const comeBack = repairWay ? repairWay.line : lessonEnd && missingPractice === null ? comeBackLine(streakNow) : null;
@@ -4296,6 +4317,7 @@ function Results({
                 <button
                   type="button"
                   data-quiet-action
+                  data-ride={ride ? "" : undefined}
                   onClick={quietGo}
                   className="press min-h-11 rounded-tap px-3 text-link text-stone-500"
                 >

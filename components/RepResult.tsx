@@ -3,7 +3,7 @@
 import { lineWords } from "@/lib/your-line";
 import { COMEBACK_LINE } from "@/lib/coins";
 import { Coin } from "@/components/Coin";
-import { Fragment, useEffect, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { SwapFrom, SwapTo, Trend } from "@/components/ui/TrendMark";
 import { EthosScore } from "@/components/ui/EthosScore";
 import { AccuracyCard } from "@/components/AccuracyCard";
@@ -11,7 +11,7 @@ import { DemosArt, preloadPose } from "@/components/DemosArt";
 import { DimensionList } from "@/components/DimensionList";
 import { InteractiveTranscript } from "@/components/InteractiveTranscript";
 import { CAPPED_PAST, CAPPED_SHEET } from "@/lib/allowance-copy";
-import { DURATION, TURN } from "@/lib/motion";
+import { DURATION, EASE_OUT, TURN } from "@/lib/motion";
 import { turnCross } from "@/lib/turn";
 import { glanceCues, PAYOUT_LEAD_MS, type GlanceWin } from "@/lib/sound-recipes";
 import { useSoundCues } from "@/lib/use-sound-cues";
@@ -31,7 +31,7 @@ import type { LevelUpPiece } from "@/lib/traits";
 import { isTraitKey } from "@/lib/dimension-rows";
 import { closeGoals, type FillerHit, type RepMetrics, type Word } from "@/lib/metrics";
 import { scoreLine, splitTomorrow } from "@/lib/coach-line";
-import { buzz } from "@/lib/prefs";
+import { buzz, prefersReducedMotion } from "@/lib/prefs";
 import { TapTick } from "@/components/ui/TapTick";
 
 /**
@@ -1311,6 +1311,36 @@ function Glance({
   /** When the take's own moment sounds, in ms from the glance's first frame: the proof token lands on it (#509). */
   landed?: number;
 }) {
+  /* Demos answers the turn (#547, the Rive brief's `good` and `notYet`):
+     the moment the count lands, a quick hop on a take over your line, a
+     calm dip and rise on one under it. Never sad, never a sulk (the brief,
+     "Decided against"); nothing with no line, and nothing under reduced
+     motion. Played once, on his wrapper, so his pose swaps under it. */
+  const react = useRef<HTMLDivElement>(null);
+  const reaction = timed && !waiting && againstLine && delta !== null && delta !== 0 ? (delta > 0 ? "good" : "notYet") : null;
+  useEffect(() => {
+    const el = react.current;
+    if (!el || !reaction || prefersReducedMotion()) return;
+    const t = setTimeout(() => {
+      el.animate(
+        reaction === "good"
+          ? [
+              { transform: "translateY(0) scale(1, 1)" },
+              { transform: "translateY(0) scale(1.04, 0.95)", offset: 0.18 },
+              { transform: "translateY(-14px) scale(0.98, 1.03)", offset: 0.5 },
+              { transform: "translateY(0) scale(1.03, 0.97)", offset: 0.82 },
+              { transform: "translateY(0) scale(1, 1)" },
+            ]
+          : [
+              { transform: "translateY(0) rotate(0deg)" },
+              { transform: "translateY(5px) rotate(-1.5deg)", offset: 0.45 },
+              { transform: "translateY(0) rotate(0deg)" },
+            ],
+        { duration: DURATION.celebrate, easing: EASE_OUT }
+      );
+    }, landAfter);
+    return () => clearTimeout(t);
+  }, [reaction, landAfter]);
   /* One chip plays on a glance (#427). On a take that proved a swap the
      proof token's is that one (#509): Demos's moment stands as its time,
      still traced, as it does where nothing can play it. */
@@ -1387,7 +1417,12 @@ function Glance({
     </span>
   ) : null;
   const greet = timed && !celebrate && !waiting ? bubbleAt + SAID_AFTER_MS : undefined;
-  const demos = (size: number, fit: boolean) =>
+  const demos = (size: number, fit: boolean) => (
+    <div ref={react} data-demos-react={reaction ?? undefined} className={fit ? "h-full w-full" : "inline-block"} style={{ transformOrigin: "50% 100%" }}>
+      {demosPose(size, fit)}
+    </div>
+  );
+  const demosPose = (size: number, fit: boolean) =>
     celebrating ? (
       /* The still, not the clip: the celebrate clip's alpha leaves a
          white matte over his head on anything but the plain ground. */

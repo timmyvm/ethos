@@ -1,6 +1,6 @@
 # Demos in Rive: the brief
 
-> **Status, 2 Dec (#547):** no money for an animator, so the rig is in code for now. `scripts/vectorize-demos.mjs` traces the flat master into vector (`public/demos-rig/body.svg`, `lib/demos-rig.ts`), and the recording screen bends the vector ears from the voice every frame (`lib/rig-warp.ts`, components/rep/DemosHears.tsx), at any angle and never in steps. Blink and the talking mouth stay as #531 built them. What a real Rive file would still add: the other poses as one rig, mouth shapes per sound, the trunk curl, the hop and the nod. This brief stands for that day.
+> **Status, 2 Dec (#547):** no money for an animator, so the rig is in code for now. `scripts/vectorize-demos.mjs` traces the flat master into vector (`public/demos-rig/body.svg`, `lib/demos-rig.ts`), and the recording screen bends the vector ears from the voice every frame (`lib/rig-warp.ts`, components/rep/DemosHears.tsx), at any angle and never in steps. Blink and the talking mouth stay as #531 built them. The hop and the nod on the results followed (#548). What a real Rive file would still add: the other poses as one rig, mouth shapes per sound, and the trunk curl. This brief stands for that day.
 
 For the animator building Demos's rig (Eugene quoted one; DECISIONS #527, #530, #531). Ethos is a speaking-practice app: five minutes of speaking a day, measured. Demos is the coach who listens. The rig replaces what the app does in code today (#531) and should feel like a top language-learning app's mascot: flat, quick, alive at small sizes.
 

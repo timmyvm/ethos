@@ -63,7 +63,7 @@
  * Shots: LOOK_OUT, default docs/look/results-lighter/, as
  * <tag>-<variant>-<size>-<beat>-<s0|full>.png, and a JSON report of every
  * count beside them. LOOK_STRIP=1 adds the sheet's rise as a strip (0,
- * 80, 160, 240, 400ms); LOOK_LAND=1 shoots the glance's top as the stars
+ * 80, 160, 240, 400ms); LOOK_LAND=1 (LOOK_LAND_H, default 300, for Demos's hop and nod, #547) shoots the glance's top as the stars
  * land over their goals (#504); LOOK_BLUR=7 blurs the glance for the
  * squint test. LOOK_PROOF=0 empties the coach's pairs, so no proof
  * token stands (#509). Every lit goal must be one the served take meets and
@@ -757,7 +757,7 @@ for (const size of SIZES) {
     for (const at of [0, 400, 650, 800, 950, 1300]) {
       const wait = at - (Date.now() - t0);
       if (wait > 0) await sleep(wait);
-      await page.screenshot({ path: `${OUT}${TAG}-${VARIANT}-${size.name}-land-${String(at).padStart(4, "0")}.png`, clip: { x: 0, y: 0, width: size.w, height: 300 } });
+      await page.screenshot({ path: `${OUT}${TAG}-${VARIANT}-${size.name}-land-${String(at).padStart(4, "0")}.png`, clip: { x: 0, y: 0, width: size.w, height: Number(process.env.LOOK_LAND_H ?? 300) } });
     }
   }
   await page.waitForSelector("main [data-step-action]", { state: "visible", timeout: 10000 });

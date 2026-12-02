@@ -2,7 +2,7 @@
 
 Ethos has been live on speakethos.com since 28 Nov 2026 (main 5fb7b47). The engine, the daily loop, and streaks and progress have shipped. The paywall is built, but checkout is switched off, so nobody can pay yet.
 
-How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #548). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
+How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #549). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
 
 ## Waiting on Timothy
 
@@ -46,7 +46,7 @@ How to use this file: read it top to bottom. Sections and the lines inside them 
 
 ## Next up
 
-1. [Claude] M. **Demos's rig in code, next parts** (#547 built the vector body and the ears that bend with the voice). Next: the hop on a take over your line and the calm nod on one under it (the brief's `good` and `notYet`), drawn on the glance's pose; then the master pose in vector wherever DemosArt draws it, for the 44px coin. A Rive file (`docs/demos-rive.md`) waits for money.
+1. [Claude] M. **Demos's rig in code, next parts** (#547 built the vector body and the ears that bend with the voice). The hop and the nod shipped as #548. Next: the master pose in vector wherever DemosArt draws it, for the 44px coin; then a trunk curl while he thinks. A Rive file (`docs/demos-rive.md`) waits for money.
 2. [either] L. **Swap Whisper and write the parity script.** This is Claude's half of the 26 Feb deadline. Put the new provider behind `transcribe()` (lib/transcribe.ts) with the same output shape. Write a script that re-transcribes stored recordings and compares filler counts, word counts and pause placement against whisper-1. No such script exists in scripts/ yet.
 
 ## Roadmap

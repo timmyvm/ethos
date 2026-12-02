@@ -7,6 +7,7 @@ import { ErrorState } from "@/components/ui/ErrorState";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
 import type { ActiveRow, ActiveView, DayMark } from "@/lib/active";
+import { OUTCOME_NAMES, type OutcomeReturn } from "@/lib/outcomes";
 import type { ClockSource, ClockView } from "@/lib/push-clock";
 import { readFailure } from "@/lib/load";
 import { sessionToken } from "@/lib/supabase-browser";
@@ -123,7 +124,49 @@ function Active({ view, clock }: { view: ActiveView; clock: ClockView | null }) 
         </ul>
         <Legend />
       </section>
+
+      <Outcomes rows={view.outcomes ?? []} />
     </div>
+  );
+}
+
+/**
+ * Next day, by outcome (#540): each scored take by what its glance led
+ * with, and how often its person recorded the next day. The measure for
+ * #532 to #539, read as a share once a class has five takes; below that,
+ * the count alone.
+ */
+function Outcomes({ rows }: { rows: OutcomeReturn[] }) {
+  return (
+    <section aria-labelledby="active-outcomes" className="mt-7">
+      <div className="flex items-baseline justify-between pr-4">
+        <h2 id="active-outcomes" className="font-display text-lead font-bold">
+          Next day, by outcome
+        </h2>
+        <span aria-hidden className="label-data text-right">
+          Back next day
+        </span>
+      </div>
+      <div className="card mt-3 px-4">
+        {rows.map((r) => (
+          <div
+            key={r.outcome}
+            data-outcome={r.outcome}
+            className="flex items-center justify-between gap-3 border-b border-hairline py-3 last:border-b-0"
+          >
+            <div className="min-w-0">
+              <div className="font-display text-body font-bold">{OUTCOME_NAMES[r.outcome]}</div>
+              <div className="text-caption text-stone-500 tabular-nums">
+                {r.takes} take{r.takes === 1 ? "" : "s"}
+              </div>
+            </div>
+            <div className="shrink-0 text-right font-display text-body font-bold tabular-nums">
+              {r.takes >= 5 ? `${Math.round((r.back / r.takes) * 100)}%` : r.takes > 0 ? `${r.back} of ${r.takes}` : "—"}
+            </div>
+          </div>
+        ))}
+      </div>
+    </section>
   );
 }
 

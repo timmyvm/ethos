@@ -128,7 +128,8 @@ async function read(db: Db, viewerId: string, now: Date) {
     paged<ActiveInput["reps"][number]>((from, to) =>
       db
         .from("reps")
-        .select("user_id, created_at")
+        /* Each take's numbers for its outcome class (#540): never its words or audio. */
+        .select("user_id, created_at, ethos_index, stars, mode, duration_s, filler_count, fillers, pauses, anchors:dimensions->anchors")
         .in("user_id", owners)
         .gte("created_at", streakFrom.toISOString())
         .order("created_at", { ascending: true })

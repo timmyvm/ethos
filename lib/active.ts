@@ -4,8 +4,9 @@
  * One row per current tester (public.testers, stopped_at null): a short
  * label, the last fourteen days as recorded, opened only, or nothing,
  * their streak, and whether reminders are on; above them, each day's
- * totals. No transcripts, no audio, no scores: this module never sees
- * them, because the route reads none (app/api/active/route.ts).
+ * totals. No transcripts and no audio: this module never sees them,
+ * because the route reads none (app/api/active/route.ts). Since #540 it
+ * reads each take's numbers, for next-day return by outcome.
  *
  * Pure, so the route and the tests share one aggregation. Days are day
  * keys ("YYYY-MM-DD"). Each tester's activity is counted on their own
@@ -18,6 +19,7 @@
 import { TEST } from "@/content/tester";
 import { computeStreak } from "./streak";
 import { testerNumber } from "./tester";
+import { outcomeReturns, type OutcomeReturn, type OutcomeTake } from "./outcomes";
 import { addDays, testZone, zoneDayKey } from "./tester-days";
 
 export const ACTIVE_DAYS = 14;
@@ -28,8 +30,12 @@ export type DayMark = "recorded" | "opened" | "none";
 export interface ActiveInput {
   /** Every testers row, stopped ones included: they keep the numbering stable. */
   testers: { user_id: string; created_at: string; stopped_at: string | null; carried_from?: string[] | null }[];
-  /** reps: who and when, nothing else. */
-  reps: { user_id: string; created_at: string }[];
+  /**
+   * reps: who and when, and each take's numbers for the outcome classes
+   * (#540): its score, stars, length, fillers' words and times, pauses'
+   * kinds and restarts. Never its words or audio.
+   */
+  reps: ({ user_id: string; created_at: string } & Partial<Omit<OutcomeTake, "created_at">>)[];
   /** tester_events that mean the app was open (a device open, a return to it). */
   events: { user_id: string; at: string }[];
   /** push_subscriptions: whose reminders are on, at what hour, in which zone. */
@@ -60,6 +66,8 @@ export interface ActiveView {
   /** Each day's testers who recorded, and who opened without recording. The viewer is not counted. */
   totals: { recorded: number; opened: number }[];
   rows: ActiveRow[];
+  /** Next-day return by each take's outcome (#540), the viewer's own takes left out. */
+  outcomes: OutcomeReturn[];
 }
 
 /** A day key as a local noon, for `computeStreak`, which reads local days. */
@@ -151,9 +159,41 @@ export function activeView(input: ActiveInput): ActiveView {
     return { recorded, opened: open };
   });
 
+  /* Each current tester's takes with their numbers, on their own
+     calendar, for next-day return by outcome (#540). The viewer is not
+     one of the people being watched. */
+  const takesOf = new Map<string, OutcomeTake[]>();
+  for (const r of input.reps) {
+    const id = owner.get(r.user_id);
+    if (!id || id === input.viewerId || r.ethos_index === undefined) continue;
+    takesOf.set(id, [
+      ...(takesOf.get(id) ?? []),
+      {
+        created_at: r.created_at,
+        ethos_index: r.ethos_index,
+        stars: r.stars ?? 0,
+        mode: r.mode ?? null,
+        duration_s: r.duration_s ?? 0,
+        filler_count: r.filler_count ?? 0,
+        fillers: r.fillers ?? null,
+        pauses: r.pauses ?? null,
+        anchors: r.anchors ?? null,
+      },
+    ]);
+  }
+  const outcomes = outcomeReturns(
+    current
+      .filter((t) => t.user_id !== input.viewerId)
+      .map((t) => ({
+        takes: takesOf.get(t.user_id) ?? [],
+        dayOf: (iso: string) => zoneDayKey(iso, zoneOf(t.user_id)),
+        today: zoneDayKey(input.now, zoneOf(t.user_id)),
+      }))
+  );
+
   /* The viewer's own row last: it is not one of the people being watched. */
   rows.sort((a, b) => Number(a.you) - Number(b.you));
-  return { days, totals, rows };
+  return { days, totals, rows, outcomes };
 }
 
 /**

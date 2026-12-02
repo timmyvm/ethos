@@ -145,13 +145,20 @@ describe("GET /api/active", () => {
     expect(clock.sources).toEqual([expect.objectContaining({ secret: "PUSH_TICK_SECRET", caller: "database", hours: 1 })]);
   });
 
-  it("reads who and when, never a transcript, a file, a score, a name or an address", async () => {
+  it("reads who and when, and each take's numbers, never a transcript, a file, a name or an address", async () => {
     user = { id: ME, email: "timothy@example.com", email_confirmed_at: "2026-10-01T00:00:00Z" };
     await get();
     expect(reads.map((r) => r.table).sort()).toEqual(
       ["push_subscriptions", "rate_limits", "reps", "streak_freezes", "tester_events", "testers"].sort()
     );
     for (const r of reads) {
+      /* The takes carry their numbers for the outcome classes (#540), exactly these, and only the anchors of the dimensions. */
+      if (r.table === "reps") {
+        expect(r.columns.split(/,\s*/).sort()).toEqual(
+          ["user_id", "created_at", "ethos_index", "stars", "mode", "duration_s", "filler_count", "fillers", "pauses", "anchors:dimensions->anchors"].sort()
+        );
+        continue;
+      }
       expect(r.columns, r.table).not.toMatch(
         /\*|transcript|audio|ethos_index|stars|dimensions|score|display_name|email|endpoint|p256dh|auth|ip|data|label|screen/
       );

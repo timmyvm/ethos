@@ -61,10 +61,24 @@ const events: ActiveInput["events"] = [];
 const pushes: ActiveInput["pushes"] = [];
 PEOPLE.forEach((p, i) => {
   const id = idOf(i + 1);
-  for (const d of p.rec) {
-    reps.push({ user_id: id, created_at: at(d, 8 + (i % 12)) });
+  p.rec.forEach((d, k) => {
+    /* Each take's numbers for the outcome classes (#540): a score that
+       wanders round 640 on a fixed pattern, so every class turns up. */
+    const swing = [0, 18, -12, 6, -4, 24, -20, 9, 2, -8][(k + i) % 10];
+    reps.push({
+      user_id: id,
+      created_at: at(d, 8 + (i % 12)),
+      ethos_index: 640 + swing + k,
+      stars: swing > 15 ? 3 : 2,
+      mode: "daily",
+      duration_s: 45 + ((k * 7) % 30),
+      filler_count: 4 + ((k + i) % 5),
+      fillers: [{ word: "like", t: 4 }],
+      pauses: [{ t: 9, len: 1.1, kind: "pre" }],
+      anchors: { restartCount: 1 },
+    });
     events.push({ user_id: id, at: at(d, 8 + (i % 12), 0) });
-  }
+  });
   for (const d of p.open ?? []) events.push({ user_id: id, at: at(d, 12 + (i % 9)) });
   if (p.hour !== undefined) {
     pushes.push({ user_id: id, reminder_hour: p.hour, tz: "Australia/Melbourne", created_at: "2026-11-03T08:00:00Z" });

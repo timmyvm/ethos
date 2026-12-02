@@ -28,6 +28,7 @@
  * plan's hour, so it is never held sooner than a free account.
  */
 
+import { chargeGuestMinutes, GUEST_MAX_BYTES, guestMinutesRoom } from "@/lib/guest-minutes";
 import { NextRequest, NextResponse } from "next/server";
 import { getUserFromAuthHeader, supabaseAdmin } from "@/lib/db";
 import {
@@ -343,11 +344,24 @@ async function handle(req: NextRequest, spend: Spend) {
       { status: 400 }
     );
   }
-  if (audio.size > 25 * 1024 * 1024) {
-    return NextResponse.json(
-      { error: "Audio exceeds 25MB limit." },
-      { status: 413 }
-    );
+  /* A take or an answer is a minute at most, about 240 KB: 4 MB for
+     everyone, so no call carries an hour of audio a script chose the
+     bitrate of (#549, ABUSE-1). */
+  if (audio.size > GUEST_MAX_BYTES) {
+    spend.roundBack = true;
+    return NextResponse.json({ error: "Too long. Answer in a minute or less." }, { status: 413 });
+  }
+  /* A guest's Whisper minutes, theirs and every guest's (#549), as on /api/analyze. */
+  if (spend.ceiling) {
+    const minutes = await guestMinutesRoom(subject);
+    if (!minutes.allowed) {
+      console.warn(JSON.stringify({ evt: "limit.guestminutes", route: "hostile", full: minutes.full }));
+      spend.roundBack = true;
+      return NextResponse.json(
+        { error: GUEST_FULL_COPY, guestFull: true, retryAfterS: 3600 },
+        { status: 429, headers: { "Retry-After": "3600" } }
+      );
+    }
   }
 
   let t;
@@ -368,6 +382,7 @@ async function handle(req: NextRequest, spend: Spend) {
   // Whisper ran: the slot is spent, a short answer included, and given
   // back only within `refund`'s room (`short`, above).
   spend.keep = true;
+  if (spend.ceiling) await chargeGuestMinutes(subject, t.durationS);
   const metrics = computeMetrics(t.words, t.durationS, t.segments);
   if (metrics.wordCount < MIN_WORDS) {
     // Nothing to interrogate: a take this short starts no round (#478).

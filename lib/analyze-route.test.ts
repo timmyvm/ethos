@@ -44,6 +44,12 @@ vi.mock("@/lib/rate-limit", async (importOriginal) => ({
   })),
   refundRateLimit: vi.fn(async () => {}),
 }));
+/* Guests' Whisper minutes (#549): room by default, read and charged through these. */
+vi.mock("@/lib/guest-minutes", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/lib/guest-minutes")>()),
+  guestMinutesRoom: vi.fn(async () => ({ allowed: true, full: null })),
+  chargeGuestMinutes: vi.fn(async () => {}),
+}));
 vi.mock("@/lib/accuracy", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/accuracy")>()),
   judgeAccuracy: vi.fn(async () => null),
@@ -65,6 +71,7 @@ vi.mock("@/lib/pause-quality", async (importOriginal) => {
   };
 });
 
+import { chargeGuestMinutes, GUEST_MAX_BYTES, guestMinutesRoom } from "@/lib/guest-minutes";
 import { POST } from "@/app/api/analyze/route";
 import { judgeAccuracy } from "@/lib/accuracy";
 import { coachRep } from "@/lib/coach";
@@ -2328,5 +2335,46 @@ describe("the gate before Whisper", () => {
     // (The save in this test stores nothing, so the paid give-back's own count follows Whisper.)
     const gate = vi.mocked(consumeRateLimit).mock.calls.map(([s]) => s).filter((s) => !s.startsWith("refund:"));
     expect(gate).toEqual(["u:user-4"]);
+  });
+});
+
+describe("guests' Whisper minutes (#549)", () => {
+  const guest = () => vi.mocked(getUserFromAuthHeader).mockResolvedValue({ id: "g-1", anonymous: true });
+  beforeEach(() => {
+    vi.mocked(guestMinutesRoom).mockReset();
+    vi.mocked(guestMinutesRoom).mockResolvedValue({ allowed: true, full: null });
+    vi.mocked(chargeGuestMinutes).mockClear();
+  });
+
+  it("turns a guest's file over 4 MB away before Whisper, and gives its slots back", async () => {
+    guest();
+    const form = new FormData();
+    form.append("audio", new Blob([new Uint8Array(GUEST_MAX_BYTES + 1)], { type: "audio/webm" }), "rep.webm");
+    const res = await post(form);
+    expect(res.status).toBe(413);
+    expect((await res.json()).tooBig).toBe(true);
+    expect(transcribe).not.toHaveBeenCalled();
+    expect(refundRateLimit).toHaveBeenCalled();
+  });
+
+  it("turns a guest away before Whisper once the day's minutes are used", async () => {
+    guest();
+    vi.mocked(guestMinutesRoom).mockResolvedValue({ allowed: false, full: "all" });
+    const res = await post(audioForm());
+    expect(res.status).toBe(429);
+    expect((await res.json()).guestFull).toBe(true);
+    expect(transcribe).not.toHaveBeenCalled();
+  });
+
+  it("charges a guest what Whisper heard, and never meters an account", async () => {
+    guest();
+    vi.mocked(transcribe).mockResolvedValue(FIXTURE);
+    await post(audioForm());
+    expect(chargeGuestMinutes).toHaveBeenCalledWith("u:g-1", FIXTURE.durationS);
+    vi.mocked(chargeGuestMinutes).mockClear();
+    vi.mocked(getUserFromAuthHeader).mockResolvedValue({ id: "u-9", anonymous: false });
+    await post(audioForm());
+    expect(guestMinutesRoom).not.toHaveBeenCalledWith("u:u-9");
+    expect(chargeGuestMinutes).not.toHaveBeenCalled();
   });
 });

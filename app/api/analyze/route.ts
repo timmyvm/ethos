@@ -21,6 +21,7 @@
  * same order of what feeds what, the same Index.
  */
 
+import { chargeGuestMinutes, GUEST_MAX_BYTES, GUEST_TOO_BIG_COPY, guestMinutesRoom } from "@/lib/guest-minutes";
 import { keepTakeLog } from "@/lib/take-log-server";
 import { NextRequest, NextResponse } from "next/server";
 import { judgeAccuracy, type AccuracyResult } from "@/lib/accuracy";
@@ -537,6 +538,27 @@ async function handleTake(
   if (guestIp) spend.guestIp = guestIp;
   if (ceiling) spend.ceiling = ceiling;
 
+  /*
+   * A guest's Whisper minutes (#549, ABUSE-1): the calls above are
+   * counted, but one call can carry 90 minutes. A guest's file is capped
+   * at 4 MB, and the day's minutes, theirs and every guest's, must have
+   * room. Turned away here, before Whisper, the slots above go back.
+   */
+  if (ceiling) {
+    if (audio.size > GUEST_MAX_BYTES) {
+      return NextResponse.json({ error: GUEST_TOO_BIG_COPY, tooBig: true }, { status: 413 });
+    }
+    const minutes = await guestMinutesRoom(subject);
+    if (!minutes.allowed) {
+      /* Which budget filled, in the same log line the call ceiling writes (M3). */
+      console.warn(JSON.stringify({ evt: "limit.guestminutes", route: "analyze", full: minutes.full }));
+      return NextResponse.json(
+        { error: GUEST_FULL_COPY, rateLimited: true, guestFull: true, retryAfterS: 3600 },
+        { status: 429, headers: { "Retry-After": "3600" } }
+      );
+    }
+  }
+
   const bossTopic =
     COLD_TOPICS.find((t) => t.id === field(form, "bossTopicId")) ??
     null;
@@ -676,6 +698,8 @@ async function handleTake(
    * phone says to check the mic. 422, so the outbox lets it go.
    */
   spend.paid = true;
+  /* What Whisper heard is charged whatever comes of the take: it was paid for. */
+  if (ceiling) await chargeGuestMinutes(subject, transcription.durationS);
   if (unheard(transcription.durationS, transcription.words.length)) {
     return NextResponse.json({ error: UNHEARD_COPY, unheard: true }, { status: 422 });
   }

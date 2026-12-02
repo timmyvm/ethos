@@ -153,6 +153,7 @@ export type SoundId =
   | "boss"
   | "streak"
   | "streak-milestone"
+  | "line"
   | "tick";
 
 /** Equal temperament, A4 = 440. The notes the kit uses, all in D major. */
@@ -306,6 +307,17 @@ export const RECIPES: Record<Exclude<SoundId, "tick">, Recipe> = {
     gain: 0.9,
     wet: 0.14,
     notes: [note("mallet", PITCH.D5, 0, 0.5, 0.55), note("bell", PITCH.A5, 0.004, 0.09, 0.35)],
+    hiss: [],
+  },
+  /**
+   * The turn (#537): the count passing your line. One new note, the
+   * sixth on glass with its fifth above, outside the stars' triad so it
+   * never sounds like a star, and only on a take that beat its line.
+   */
+  line: {
+    gain: 0.9,
+    wet: 0.2,
+    notes: [note("glass", PITCH.B5, 0, 0.42, 0.7), note("bell", PITCH.E6, 0.01, 0.1, 0.45)],
     hiss: [],
   },
   /** Two stars: the third of the chord, a bell now. */
@@ -473,6 +485,8 @@ export type GlanceClock = {
   starMs: number;
   /** Reduced motion: the stars stand still, so their sounds run from the first frame. */
   reduced: boolean;
+  /** When the count passes your line (#537, lib/turn.ts), from the glance's first frame; null when it never does. */
+  crossAt?: number | null;
 };
 
 /** A star lands on its slot about a fifth of the way through its scale-in (ease-out). */
@@ -532,6 +546,8 @@ export function glanceCues(win: GlanceWin, clock: GlanceClock): Cue[] {
   if (stars === 0) return [];
   const land = clock.reduced ? 0 : clock.landAfter;
   const out: Cue[] = [];
+  /* The turn's one note, as the count passes your line (#537). */
+  if (clock.crossAt != null) out.push({ sound: "line", atMs: clock.reduced ? 0 : clock.crossAt, slot: "line" });
   for (let k = 0; k < stars; k++) {
     out.push({ sound: `star-${k + 1}` as SoundId, atMs: land + k * clock.starStep + STAR_HIT_MS, slot: `star-${k + 1}` });
   }

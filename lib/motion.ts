@@ -7,8 +7,8 @@
  * framer-motion `transition` object. The rules they encode:
  *
  *  - 200ms ease-out is the default; nothing goes past 300ms except a
- *    celebration, which may take 600, and the spin (`SPIN`), which is
- *    the one thing on screen that is meant to be watched
+ *    celebration, which may take 600, the spin (`SPIN`) and the turn
+ *    (`TURN`), the two things on screen meant to be watched
  *  - only `transform` and `opacity` move
  *  - motion has to mean something (origin, causality, success);
  *    decoration that moves is decoration twice
@@ -68,6 +68,23 @@ export function transition(
     .map((p) => `${p} ${ms}ms ${easing}`)
     .join(", ");
 }
+
+/**
+ * The turn (#537, docs/growth/casinos.md feature 2): the glance's Ethos
+ * number counting up from 0 past a hairline track with a notch at your
+ * line. The second motion past the celebration ceiling, after the spin,
+ * and for the same reason: it is meant to be watched, the window between
+ * the take and its answer.
+ *
+ * Its honesty is in its shape. The number is final before it starts;
+ * every take runs the same curve (`EASE_OUT_CUBIC`, the one CountUp
+ * draws), driven only by the final value, so it never slows near the
+ * line and never overshoots to settle back.
+ */
+export const TURN = { ms: 900 } as const;
+
+/** CountUp's own ease-out, 1 - (1 - t)^3, as CSS: the track's fill moves with the digits. */
+export const EASE_OUT_CUBIC = "cubic-bezier(0.33, 1, 0.68, 1)";
 
 /**
  * The spin: the topic roulette and the boss wheel (components/Reel.tsx).

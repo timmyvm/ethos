@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import { CountUp } from "@/components/CountUp";
 
 /**
@@ -34,6 +35,8 @@ export function EthosScore({
   size,
   count = false,
   durationMs,
+  from,
+  line,
   onStage = false,
   srLabel,
   className = "",
@@ -43,6 +46,13 @@ export function EthosScore({
   /** Count up to the number on arrival. */
   count?: boolean;
   durationMs?: number;
+  /** Where the count starts (CountUp `from`). */
+  from?: number;
+  /**
+   * The turn's track (#537): a hairline under the digits, 0 to 1000, with
+   * a notch at this line; its fill runs with the count. Unset, no track.
+   */
+  line?: number | null;
   /** On a HeroStage: "/1000" takes the stage's ink. */
   onStage?: boolean;
   /** Words a screen reader hears before the number where no eyebrow says them. */
@@ -55,8 +65,18 @@ export function EthosScore({
       {value === null ? (
         <span className={`font-display ${SIZE[size]} font-extrabold tabular-nums`}>{"—"}</span>
       ) : (
-        <span data-score className={`font-display ${SIZE[size]} font-extrabold tabular-nums`}>
-          {count ? <CountUp value={value} durationMs={durationMs} /> : value}
+        <span data-score className={`font-display ${SIZE[size]} ${line != null ? "relative " : ""}font-extrabold tabular-nums`}>
+          {count ? <CountUp value={value} durationMs={durationMs} from={from} /> : value}
+          {line != null && (
+            <span aria-hidden data-turn className="turn-track">
+              <span
+                className="turn-fill"
+                data-turning={count ? "" : undefined}
+                style={{ "--to": Math.min(1, value / 1000) } as CSSProperties}
+              />
+              <span className="turn-notch" style={{ left: `${Math.min(100, Math.max(0, line / 10))}%` }} />
+            </span>
+          )}
         </span>
       )}
       <span className={`whitespace-nowrap text-body font-normal ${onStage ? "stage-ink" : "text-stone-500"}`}>

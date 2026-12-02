@@ -1144,6 +1144,9 @@ body::after {
   --duration-base: 200ms;
   --duration-max: 300ms;
   --duration-celebrate: 600ms;
+  /* The turn (#537, lib/motion.ts TURN): the glance's count, past the ceiling on purpose. */
+  --duration-turn: 900ms;
+  --ease-turn: cubic-bezier(0.33, 1, 0.68, 1);
 }
 
 .dur-fast {
@@ -1629,6 +1632,59 @@ body::after {
 .fill {
   transform-origin: left center;
   animation: fill var(--duration-max) var(--ease-out) backwards;
+}
+
+/*
+ * The turn (#537): a hairline under the glance's number, 0 to 1000 across
+ * its digits, with a notch at your line. The fill runs on CountUp's own
+ * curve for the count's length, so it passes the notch as the digits pass
+ * the line. Reduced motion draws it where it lands.
+ */
+.turn-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 3px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--color-stone-200);
+}
+.turn-fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--color-ink);
+  transform-origin: left center;
+  transform: scaleX(var(--to, 0));
+}
+.turn-fill[data-turning] {
+  animation: turn-fill var(--duration-turn) var(--ease-turn) both;
+}
+@keyframes turn-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+.turn-notch {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 9px;
+  margin-left: -1px;
+  border-radius: 1px;
+  background: var(--color-ink);
+  /* A ring of the page's own colour, so the notch stays read over the fill. */
+  box-shadow: 0 0 0 1.5px var(--color-ground);
+}
+:root[data-motion="reduce"] .turn-fill {
+  animation: none;
+}
+/* What the count answers (the delta, the line under it) waits for it to land: the turn is the window before the answer. */
+.turn-after {
+  animation: fade-in var(--duration-base) var(--ease-out) var(--duration-turn) backwards;
+}
+:root[data-motion="reduce"] .turn-after {
+  animation-delay: 0ms;
 }
 
 .star-land {
@@ -7768,7 +7824,8 @@ html[data-test-tile] .test-tile-slot {
   .test-day[data-today]::after,
   .tap-tick,
   .proof-door,
-  .proof-token::before {
+  .proof-token::before,
+  .turn-fill {
     corner-shape: inherit;
   }
   .rounded-tap,

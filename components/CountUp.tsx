@@ -30,12 +30,15 @@ import { prefersReducedMotion } from "@/lib/prefs";
 export function CountUp({
   value,
   durationMs = DURATION.celebrate,
+  from: fromAt,
   className,
   format = round,
   onClimb,
 }: {
   value: number;
   durationMs?: number;
+  /** Where the climb starts. The glance's turn starts at 0 (#537), so it can pass your line; elsewhere 82% of the number. */
+  from?: number;
   className?: string;
   /**
    * How the running value is written. The default rounds, which is
@@ -70,7 +73,7 @@ export function CountUp({
     }
     rememberCounted(place, value);
     // Start low enough to feel like a climb without a silly long count.
-    const from = Math.max(0, value * 0.82);
+    const from = fromAt ?? Math.max(0, value * 0.82);
     let start = 0;
     setShown(from);
 
@@ -96,7 +99,7 @@ export function CountUp({
     };
     // `onClimb` is read when a count starts; a new one mid-count changes nothing.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [value, durationMs, place]);
+  }, [value, durationMs, fromAt, place]);
 
   return <span className={className}>{format(shown)}</span>;
 }

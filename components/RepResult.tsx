@@ -11,7 +11,8 @@ import { DemosArt, preloadPose } from "@/components/DemosArt";
 import { DimensionList } from "@/components/DimensionList";
 import { InteractiveTranscript } from "@/components/InteractiveTranscript";
 import { CAPPED_SHEET } from "@/lib/allowance-copy";
-import { DURATION } from "@/lib/motion";
+import { DURATION, TURN } from "@/lib/motion";
+import { turnCross } from "@/lib/turn";
 import { glanceCues, PAYOUT_LEAD_MS, type GlanceWin } from "@/lib/sound-recipes";
 import { useSoundCues } from "@/lib/use-sound-cues";
 import { MomentChip } from "@/components/rep/MomentChip";
@@ -373,7 +374,10 @@ export function RepResult({
   /* A round card plays first (F3): everything after it moves back by its
      length. Reduced motion has no sequence to wait on. */
   const lead = timed && !reduced ? leadMs : 0;
-  const landAfter = (counts ? COUNT_MS : 0) + lead;
+  /* The glance's count is the turn (#537): from 0 over TURN.ms, past your line. */
+  const countMs = glancing ? TURN.ms : COUNT_MS;
+  const landAfter = (counts ? countMs : 0) + lead;
+  const cross = glancing ? turnCross(ethosIndex, lineScore) : null;
   const starsDone =
     landAfter + Math.max(0, m.stars - 1) * STAR_STEP_MS + STAR_MS;
   /* Held (the streak celebration is over it): nothing lands until it
@@ -394,7 +398,10 @@ export function RepResult({
   /* The glance's sounds (#505), on the stars' own clock, once they go. */
   useSoundCues(
     glancing && timed && !waiting && sounds
-      ? glanceCues({ ...sounds, stars: m.stars }, { landAfter, starStep: STAR_STEP_MS, starMs: STAR_MS, reduced })
+      ? glanceCues(
+          { ...sounds, stars: m.stars },
+          { landAfter, starStep: STAR_STEP_MS, starMs: STAR_MS, reduced, crossAt: cross === null ? null : lead + cross }
+        )
       : null
   );
   /* When the take's own moment sounds (lib/sound-recipes.ts glanceCues):
@@ -467,6 +474,7 @@ export function RepResult({
         scorable={result.scorable !== false}
         delta={delta}
           againstLine={lineScore !== null}
+        lineScore={lineScore}
         baseline={baseline}
         comeback={comeback}
         boss={topic !== null}
@@ -1241,6 +1249,7 @@ function Glance({
   scorable,
   delta,
   againstLine,
+  lineScore,
   baseline,
   comeback,
   boss,
@@ -1270,6 +1279,8 @@ function Glance({
   delta: number | null;
   /** The delta is against your line (#532). */
   againstLine: boolean;
+  /** Your line (#532), for the turn's notch (#537); null without one. */
+  lineScore: number | null;
   baseline: boolean;
   /** The first recording after a day without one (#535). */
   comeback: boolean;
@@ -1423,12 +1434,16 @@ function Glance({
               value={ethosIndex}
               size="xl"
               count={counting}
+              durationMs={TURN.ms}
+              from={0}
+              line={lineScore}
               srLabel="Your Ethos"
               className={`mt-4 justify-center [@media(max-height:700px)]:mt-2 ${counting ? "" : "invisible"}`}
             />
             {/* "▲ 3 since last time", the words on the screen (the review:
                 a bare "▲ 3" said nothing about what it was against). */}
-            <Delta delta={delta} baseline={baseline} boss={boss} line={againstLine} className={`mt-1 ${counting ? "" : "invisible"}`} />
+            {/* The answer waits for the count to land (#537): the turn is the window before it. */}
+            <Delta delta={delta} baseline={baseline} boss={boss} line={againstLine} className={`mt-1 ${counting ? "turn-after" : "invisible"}`} />
           </>
         ) : !scorable ? (
           <>
@@ -1454,7 +1469,7 @@ function Glance({
         {comeback && !view.earned && ethosIndex !== null && (
           <p
             data-comeback
-            className={`mt-1 flex items-center gap-1.5 text-body font-semibold text-sage-700 ${counting ? "" : "invisible"}`}
+            className={`mt-1 flex items-center gap-1.5 text-body font-semibold text-sage-700 ${counting ? "turn-after" : "invisible"}`}
           >
             <Coin size={18} /> {COMEBACK_LINE}
           </p>
@@ -1463,7 +1478,7 @@ function Glance({
           <p
             data-earned
             className={`mt-1 text-body font-semibold text-balance ${view.earned.tone === "earned" ? "text-sage-700" : "text-ink"} ${
-              counting || ethosIndex === null ? "" : "invisible"
+              ethosIndex === null ? "" : counting ? "turn-after" : "invisible"
             }`}
           >
             {view.earned.levelUp ? <LevelUpWords pieces={view.earned.levelUp.pieces} /> : view.earned.text}

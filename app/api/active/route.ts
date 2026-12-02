@@ -23,6 +23,7 @@
  * cached.
  */
 
+import { northStar, type StarWeek } from "@/lib/north-star";
 import { TEST } from "@/content/tester";
 import { TAKE_LOG_DAYS, takeDays, type TakeDay, type TakeLogRow } from "@/lib/take-log";
 import { NextRequest, NextResponse } from "next/server";
@@ -84,8 +85,13 @@ export async function GET(req: NextRequest) {
 
   try {
     const now = new Date();
-    const [view, clock, takes] = await Promise.all([read(db, user.id, now), readClock(db, now), readTakes(db, now)]);
-    return json({ view, clock, takes });
+    const [view, clock, takes, star] = await Promise.all([
+      read(db, user.id, now),
+      readClock(db, now),
+      readTakes(db, now),
+      readNorthStar(db, user.id, now),
+    ]);
+    return json({ view, clock, takes, star });
   } catch (e) {
     console.error("active: read failed", (e as { message?: string })?.message);
     return json({ error: "Read failed." }, 502);
@@ -194,6 +200,30 @@ async function readTakes(db: Db, now: Date): Promise<TakeDay[] | null> {
     return takeDays(rows, now, TEST.zone);
   } catch (e) {
     console.error("active: take log read failed", (e as { code?: string })?.code ?? "unknown");
+    return null;
+  }
+}
+
+/**
+ * The north star (#550): every account's recordings, who and when only,
+ * for day-14 retention by the week each account started. Read whole,
+ * since a first recording can be any age; at today's size that is a few
+ * pages. Past about 50,000 recordings it belongs in one SQL aggregate.
+ * A failed read says so on the page and never fails the rest of it.
+ */
+async function readNorthStar(db: Db, viewerId: string, now: Date): Promise<StarWeek[] | null> {
+  try {
+    const rows = await paged<{ user_id: string; created_at: string }>((from, to) =>
+      db
+        .from("reps")
+        .select("user_id, created_at")
+        .not("user_id", "is", null)
+        .order("id", { ascending: true })
+        .range(from, to)
+    );
+    return northStar(rows, now, TEST.zone, { viewerId });
+  } catch (e) {
+    console.error("active: north star read failed", (e as { code?: string })?.code ?? "unknown");
     return null;
   }
 }

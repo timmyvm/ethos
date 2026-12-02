@@ -2,7 +2,7 @@
 
 Ethos has been live on speakethos.com since 28 Nov 2026 (main 5fb7b47). The engine, the daily loop, and streaks and progress have shipped. The paywall is built, but checkout is switched off, so nobody can pay yet.
 
-How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #550). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
+How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #551). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
 
 ## Waiting on Timothy
 
@@ -46,7 +46,7 @@ How to use this file: read it top to bottom. Sections and the lines inside them 
 
 ## Next up
 
-1. [Claude] M. **Demos's rig in code, next parts** (#547 built the vector body and the ears that bend with the voice). The hop and the nod shipped as #548. Next: the master pose in vector wherever DemosArt draws it, for the 44px coin; then a trunk curl while he thinks. A Rive file (`docs/demos-rive.md`) waits for money.
+1. [Claude] M. **Demos's rig in code, next parts** (#547 built the vector body and the ears that bend with the voice). The hop and the nod shipped as #548. Next: a trunk curl while he thinks (the scoring wait). The other poses stay rasters sized to each place (#508): DemosArt never draws the master, and tracing them would buy little. A Rive file (`docs/demos-rive.md`) waits for money.
 2. [either] L. **Swap Whisper and write the parity script.** This is Claude's half of the 26 Feb deadline. Put the new provider behind `transcribe()` (lib/transcribe.ts) with the same output shape. Write a script that re-transcribes stored recordings and compares filler counts, word counts and pause placement against whisper-1. No such script exists in scripts/ yet.
 
 ## Roadmap
@@ -72,10 +72,6 @@ How to use this file: read it top to bottom. Sections and the lines inside them 
 - Firsts and the plateau line shipped as #538. Left: from about week three, size the big sounds to what is rare for this person (a trait record, an all-time best, three stars if seldom), which reopens #505's fixed sound per event.
 - Close finish and Run it back shipped as #533. Left from the spec: the second glance's "Take 1: 5 slips. Take 2: 2 slips." row, and each slip as its own chip.
 - Outcome logging shipped as #540 (/active, "Next day, by outcome"). Read it weekly once testers have a few weeks of takes; a class at 5 or more takes shows a share.
-
-**Measure the north star.** [Claude] M
-- docs/vision.md names day-14 retention, but nothing reports it.
-- Build a founder-only read on /active: accounts grouped by the week of their first recording, the share still recording on day 14, and the share with a 14-day streak. Keep it pure and tested, like lib/active.ts.
 
 **Coming back after a miss** (closure.md, #282). [Claude] L
 - Why it matters: 6 of 21 testers recorded on only 1 to 3 days.

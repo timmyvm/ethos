@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import type { ActiveRow, ActiveView, DayMark } from "@/lib/active";
 import { OUTCOME_NAMES, type OutcomeReturn } from "@/lib/outcomes";
 import type { TakeDay } from "@/lib/take-log";
+import type { StarWeek } from "@/lib/north-star";
 import type { ClockSource, ClockView } from "@/lib/push-clock";
 import { readFailure } from "@/lib/load";
 import { sessionToken } from "@/lib/supabase-browser";
@@ -30,7 +31,7 @@ import { useHourLabel } from "@/lib/time-label";
 
 type Load =
   | { kind: "loading" }
-  | { kind: "ok"; view: ActiveView; clock: ClockView | null; takes: TakeDay[] | null }
+  | { kind: "ok"; view: ActiveView; clock: ClockView | null; takes: TakeDay[] | null; star: StarWeek[] | null }
   | { kind: "none" }
   | { kind: "failed" };
 
@@ -56,8 +57,12 @@ export default function ActivePage() {
       });
       if (res.status === 401 || res.status === 404) return setLoad({ kind: "none" });
       if (!res.ok) return setLoad({ kind: "failed" });
-      const body = (await res.json()) as { view?: ActiveView; clock?: ClockView | null; takes?: TakeDay[] | null };
-      setLoad(body.view ? { kind: "ok", view: body.view, clock: body.clock ?? null, takes: body.takes ?? null } : { kind: "failed" });
+      const body = (await res.json()) as { view?: ActiveView; clock?: ClockView | null; takes?: TakeDay[] | null; star?: StarWeek[] | null };
+      setLoad(
+        body.view
+          ? { kind: "ok", view: body.view, clock: body.clock ?? null, takes: body.takes ?? null, star: body.star ?? null }
+          : { kind: "failed" }
+      );
     } catch {
       setLoad({ kind: "failed" });
     }
@@ -83,13 +88,23 @@ export default function ActivePage() {
       ) : load.kind === "loading" ? (
         <ActiveSkeleton />
       ) : (
-        <Active view={load.view} clock={load.clock} takes={load.takes} />
+        <Active view={load.view} clock={load.clock} takes={load.takes} star={load.star} />
       )}
     </main>
   );
 }
 
-function Active({ view, clock, takes }: { view: ActiveView; clock: ClockView | null; takes: TakeDay[] | null }) {
+function Active({
+  view,
+  clock,
+  takes,
+  star,
+}: {
+  view: ActiveView;
+  clock: ClockView | null;
+  takes: TakeDay[] | null;
+  star: StarWeek[] | null;
+}) {
   const watched = view.rows.filter((r) => !r.you).length;
   const today = view.totals[view.totals.length - 1];
   return (
@@ -105,6 +120,8 @@ function Active({ view, clock, takes }: { view: ActiveView; clock: ClockView | n
         </div>
         <Totals view={view} scale={Math.max(1, ...view.totals.map((t) => t.recorded + t.opened))} />
       </section>
+
+      <NorthStar weeks={star} />
 
       <Clock clock={clock} />
 
@@ -130,6 +147,52 @@ function Active({ view, clock, takes }: { view: ActiveView; clock: ClockView | n
 
       <Takes days={takes} />
     </div>
+  );
+}
+
+/**
+ * Day 14 (#550, docs/vision.md's north star): each week's new accounts,
+ * how many recorded on day 14, and how many spoke all of days 0 to 13. A
+ * week still short of its day 14 says when it will know, never a zero.
+ */
+function NorthStar({ weeks }: { weeks: StarWeek[] | null }) {
+  const pct = (n: number, of: number) => `${Math.round((n / of) * 100)}%`;
+  return (
+    <section aria-labelledby="active-star" className="mt-7">
+      <div className="flex items-baseline justify-between pr-4">
+        <h2 id="active-star" className="font-display text-lead font-bold">
+          Day 14
+        </h2>
+        <span aria-hidden className="label-data text-right">
+          Back on day 14
+        </span>
+      </div>
+      <div className="card mt-3 px-4">
+        {weeks === null ? (
+          <p className="py-3 text-body text-stone-500">The recordings didn&apos;t load.</p>
+        ) : (
+          weeks.map((w) => (
+            <div
+              key={w.week}
+              data-star-week={w.week}
+              className="flex items-center justify-between gap-3 border-b border-hairline py-3 last:border-b-0"
+            >
+              <div className="min-w-0">
+                <div className="font-display text-body font-bold">Week of {weekName(w.week)}</div>
+                <div className="text-caption text-stone-500 tabular-nums">
+                  {w.started === 0
+                    ? "No one started"
+                    : `${w.started} started${w.due > 0 ? `, ${w.streak} spoke all 14 days` : ""}`}
+                </div>
+              </div>
+              <div className="shrink-0 text-right font-display text-body font-bold tabular-nums">
+                {w.due === 0 ? (w.started > 0 ? <span className="text-stone-500">Not yet</span> : "—") : w.due >= 5 ? pct(w.back, w.due) : `${w.back} of ${w.due}`}
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </section>
   );
 }
 
@@ -190,6 +253,12 @@ function Takes({ days }: { days: TakeDay[] | null }) {
       </div>
     </section>
   );
+}
+
+/** "9 Nov" for a week's Monday: every week starts on one, so the day is not said. */
+function weekName(key: string): string {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-AU", { day: "numeric", month: "short", timeZone: "UTC" }).format(new Date(Date.UTC(y, m - 1, d)));
 }
 
 /** "Wed 2 Dec" for a day key, as the page's calendar names it. */

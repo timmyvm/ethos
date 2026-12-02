@@ -7,6 +7,7 @@
  *   npx vite-node --config vitest.config.ts scripts/active-fixtures.ts > view.json
  */
 import { takeDays, type TakeLogRow } from "@/lib/take-log";
+import { northStar } from "@/lib/north-star";
 import { clockView, tickSubject } from "@/lib/push-clock";
 import { activeView, type ActiveInput } from "@/lib/active";
 
@@ -119,4 +120,20 @@ const logRows: (TakeLogRow & { at: string })[] = [];
   }
 });
 const takes = takeDays(logRows, NOW, "Australia/Melbourne");
-process.stdout.write(JSON.stringify({ view, clock, takes }));
+/* The north star (#550): the fixtures' testers and guests, read as every account. */
+/* Older accounts for the read: six weeks of starters, a few a week, some
+   back on day 14, one or two speaking all fourteen days. */
+const older: { user_id: string; created_at: string }[] = [];
+for (let w = 2; w < 8; w++) {
+  for (let k = 0; k < 3 + ((w * 5) % 4); k++) {
+    const id = `old-${w}-${k}`;
+    const first = new Date(NOW.getTime() - (w * 7 + (k % 5)) * 86_400_000);
+    const spoke = (d: number) => older.push({ user_id: id, created_at: new Date(first.getTime() + d * 86_400_000).toISOString() });
+    spoke(0);
+    if (k % 2 === 0) for (let d = 1; d < 4; d++) spoke(d);
+    if ((k + w) % 3 === 0) for (let d = 4; d <= 14; d++) spoke(d);
+    else if (k % 2 === 0) spoke(14);
+  }
+}
+const star = northStar([...reps, ...older], NOW, "Australia/Melbourne", { viewerId: VIEWER });
+process.stdout.write(JSON.stringify({ view, clock, takes, star }));

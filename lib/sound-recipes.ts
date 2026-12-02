@@ -473,6 +473,8 @@ export type GlanceWin = {
    * ("ding, DING, five coins"), under every bigger moment.
    */
   proof?: boolean;
+  /** A first on the glance (#538, lib/firsts.ts): the round's sound, once, under every bigger moment. */
+  first?: boolean;
 };
 
 /** The glance's clock, from RepResult. */
@@ -506,7 +508,7 @@ export function topMoment(win: GlanceWin): SoundId | null {
   if (win.level) return "level";
   if (win.lessonDone) return "lesson";
   if (win.best) return "best";
-  if (win.proof || win.roundWon) return "round";
+  if (win.proof || win.roundWon || win.first) return "round";
   return null;
 }
 

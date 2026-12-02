@@ -40,6 +40,10 @@
  * streak alive" under that, its words riding on the ceiling. Its page
  * runs on the first Wednesday after lib/streak.ts REPAIR_FROM, read from
  * the file, at 19:30 Melbourne),
+ * comeback (#535: three days since the last take, so "3 coins for coming
+ * back" holds the earned slot), firsts (#538: the first full minute in
+ * that slot), plateau (#538: five takes under the line, and Demos says
+ * what moved),
  * pauses-between, pauses-mid, pauses-dead (the reel's honest wins, build
  * 6: the pause record on Today's Pausing card counts the pauses between
  * sentences that landed, so mid-sentence, dead and filled ones break
@@ -200,6 +204,8 @@ const bodies = {
   rules: () => ({ ...A, pauseRules: 476, tier1: { ...A.tier1, pause: 73 }, previousIndex: RULES_PREV, ethosIndex: RULES_PREV + 71 }),
   repair: () => A,
   comeback: () => A,
+  firsts: () => A,
+  plateau: () => A,
   /* The first scored recording: no score before it. Rushing's take runs at
      184 words a minute, over the zone the plan named. */
   "baseline-rushing": () => ({ ...A, previousIndex: null, metrics: { ...A.metrics, wpm: 184 } }),
@@ -267,6 +273,18 @@ const REPAIR_RUN = 5;
 if (VARIANT === "repair") {
   const day = (n, h = 18) => new Date(CLOCK.getTime() - n * 86_400_000 + (h - 19) * 3_600_000 - 30 * 60_000).toISOString();
   F.repsMode.rows = F.reps.slice(-REPAIR_RUN).map((r, i) => ({ ...r, created_at: day(REPAIR_RUN + 1 - i) }));
+}
+/* firsts (#538): two short takes at 700 before this one, so its 62
+   seconds are the first full minute and no best outranks it. plateau (#538): a line of 720, then four takes
+   under it at 6 fillers a minute; this one under it too, at 3.9. */
+if (VARIANT === "firsts") {
+  /* Records it cannot pass: 700, four pauses between sentences, 1 filler in 45 seconds. */
+  const pauses = [5, 15, 25, 35].map((t) => ({ t, len: 1.2, kind: "pre" }));
+  F.repsMode.rows = F.reps.slice(-2).map((r) => ({ ...r, duration_s: 45, ethos_index: 700, pauses, filler_count: 1 }));
+}
+if (VARIANT === "plateau") {
+  const scores = [720, 720, 720, 700, 698, 696, 694];
+  F.repsMode.rows = F.reps.slice(-scores.length).map((r, i) => ({ ...r, ethos_index: scores[i], filler_count: 6, duration_s: 60, mode: "daily" }));
 }
 if (VARIANT === "comeback") {
   const last = Math.max(...F.reps.map((r) => Date.parse(r.created_at)));
@@ -697,7 +715,7 @@ for (const size of SIZES) {
     await page.goto(`${BASE}/rep?lesson=f1`);
   } else if (VARIANT === "lesson3") {
     await page.goto(`${BASE}/rep?lesson=the-cold-open&q=3&mods=no-notes&back=${encodeURIComponent("/lessons/the-cold-open")}`);
-  } else if (["daily", "capped", "capped-early", "video", "rules", "repair", "comeback", "pauses-between", "pauses-mid", "pauses-dead"].includes(VARIANT)) {
+  } else if (["daily", "capped", "capped-early", "video", "rules", "repair", "comeback", "firsts", "plateau", "pauses-between", "pauses-mid", "pauses-dead"].includes(VARIANT)) {
     await page.goto(`${BASE}/`);
     await page.waitForSelector("main .arrive", { timeout: 30000 });
     await sleep(800);

@@ -126,6 +126,10 @@ describe("the shelf", () => {
   it("runs easiest to hardest, ending on the north star", () => {
     expect(achievements([]).map((a) => a.id)).toEqual([
       "first",
+      "minute",
+      "nolike",
+      "between",
+      "under3",
       "clean",
       "silence",
       "seven",
@@ -151,5 +155,21 @@ describe("the shelf", () => {
         /easy|hard|advanced|beginner|tier|level \d/i
       );
     }
+  });
+});
+
+describe("the week-one firsts (#538)", () => {
+  it("are earned from what a recording stored, and a row with no restart count claims no slips", () => {
+    const ids = (reps: RepRow[]) => achievements(reps).filter((a) => a.earned).map((a) => a.id);
+    const long = rep({ duration_s: 64, filler_count: 1, fillers: [{ word: "um", t: 2 }], pauses: [{ t: 9, len: 1.1, kind: "pre" }] });
+    expect(ids([long])).toEqual(expect.arrayContaining(["minute", "nolike", "between"]));
+    expect(ids([long])).not.toContain("under3");
+    const counted = rep({
+      filler_count: 1,
+      fillers: [{ word: "like", t: 2 }],
+      dimensions: { tier1: {} as never, anchors: { hedgeCount: 0, restartCount: 1 }, tier2: null },
+    });
+    expect(ids([counted])).toContain("under3");
+    expect(ids([counted])).not.toContain("nolike");
   });
 });

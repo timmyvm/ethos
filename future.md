@@ -2,7 +2,7 @@
 
 Ethos has been live on speakethos.com since 28 Nov 2026 (main 5fb7b47). The engine, the daily loop, and streaks and progress have shipped. The paywall is built, but checkout is switched off, so nobody can pay yet.
 
-How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #538). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
+How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #539). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
 
 ## Waiting on Timothy
 
@@ -75,7 +75,7 @@ How to use this file: read it top to bottom. Sections and the lines inside them 
 - Real user numbers on About wait until a line has no rescoring from before 16 Nov mixed in (psych-20 build 4). For the design, use the design-taste-frontend skill (DESIGN.md).
 
 **From the casino research** (docs/growth/casinos.md §8; Your line #532, Close finish and Run it back #533). [Claude] M each
-- Firsts, then your line, then records: a first-month schedule where every early recording pays something true and the payouts thin as you improve, with an honest plateau line after five under the line.
+- Firsts and the plateau line shipped as #538. Left: from about week three, size the big sounds to what is rare for this person (a trait record, an all-time best, three stars if seldom), which reopens #505's fixed sound per event.
 - Close finish and Run it back shipped as #533. Left from the spec: the second glance's "Take 1: 5 slips. Take 2: 2 slips." row, and each slip as its own chip.
 - Measure first: log each scored take's outcome class (over, under, close, first, record, comeback) and read next-day return by class.
 

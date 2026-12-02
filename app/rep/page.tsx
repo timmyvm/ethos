@@ -80,6 +80,7 @@ import { bossWeekField } from "@/lib/boss";
 import { syncCoins } from "@/lib/coin-sync";
 import { COIN_PER_STREAK_DAY, COMEBACK_BONUS, COMEBACK_LINE, isComebackTake } from "@/lib/coins";
 import { markOffered, offeredOn, rideOffer, rideTarget, type RideTo } from "@/lib/ride-win";
+import { firstOf, plateauLine, type FirstId, type TakeNow } from "@/lib/firsts";
 import {
   ENVELOPE_RATE,
   sampleEnvelope,
@@ -191,6 +192,7 @@ import {
   lessonDone,
   lessonTakes,
   playsOnAfterSheet,
+  plain,
   repairBudget,
   repairWayOn,
   roundGlance,
@@ -771,6 +773,9 @@ function RepScreen() {
   const [cameBackNow, setCameBackNow] = useState(false);
   /* Where a win would point (#536), read from the recordings before the take. */
   const [rideTo, setRideTo] = useState<RideTo | null>(null);
+  /* This take's first and the plateau's line (#538), read from the recordings before it. */
+  const [firstNow, setFirstNow] = useState<{ id: FirstId; text: string } | null>(null);
+  const [plateauNow, setPlateauNow] = useState<{ sentence: string; cue: string | null } | null>(null);
   /**
    * A new best Index or three stars on this recording (D52, lib/rewards
    * `celebrates`): Demos swaps to his celebrate pose on the score step.
@@ -1114,6 +1119,21 @@ function RepScreen() {
       setTakesBefore(takenToday(baselineRef.current?.reps ?? [], new Date()));
       setCameBackNow(isComebackTake(baselineRef.current?.reps ?? [], new Date()));
       setRideTo(rideTarget(baselineRef.current?.reps ?? [], premiumRef.current, new Date()));
+      {
+        const landed = data as AnalyzeResponse;
+        const now: TakeNow = {
+          durationS: landed.metrics.durationS,
+          fillerCount: landed.metrics.fillerCount,
+          repairCount: landed.metrics.repairCount,
+          fillersPerMin: landed.metrics.fillersPerMin,
+          fillers: landed.metrics.fillers,
+          pauses: landed.metrics.pauses as TakeNow["pauses"],
+          ethosIndex: landed.ethosIndex,
+          scorable: landed.scorable !== false,
+        };
+        setFirstNow(firstOf(baselineRef.current?.reps ?? [], now));
+        setPlateauNow(plateauLine(baselineRef.current?.reps ?? [], now));
+      }
       /* The repair as the glance draws it from its first frame (closure.md
          row 14): this take's own answer against the repair the screen
          held, so the tap never changes under a finger. The rows read back
@@ -2198,6 +2218,8 @@ function RepScreen() {
           coined={coined}
           comeback={cameBackNow}
           rideTo={rideTo}
+          first={firstNow}
+          plateau={plateauNow}
           anonymous={anon}
           repCountBefore={repCount}
           line={config.kind === "boss" ? null : lineBefore}
@@ -3092,6 +3114,8 @@ function Results({
   coined,
   comeback,
   rideTo,
+  first,
+  plateau,
   anonymous,
   repCountBefore,
   line,
@@ -3140,6 +3164,10 @@ function Results({
   comeback: boolean;
   /** Where a win would point (#536): the week's boss, Hostile Q&A, or nowhere. */
   rideTo: RideTo | null;
+  /** This take's first (#538), or null. */
+  first: { id: FirstId; text: string } | null;
+  /** The plateau's line (#538): five takes in a row under your line. */
+  plateau: { sentence: string; cue: string | null } | null;
   anonymous: boolean;
   repCountBefore: number | null;
   /** Your line before this take (#532); null for the weekly boss and before a first score. */
@@ -3663,7 +3691,15 @@ function Results({
   })
     ? baselineLine({ said: focusSaid, metrics: result.metrics, words: result.words, transcript: result.transcript, scorable, capped })
     : null;
-  const said = firstSaid ?? saidTake;
+  /* The plateau (#538): five takes in a row under your line, and Demos
+     says what moved, or the flat thing and the next tactic. Today's
+     practice and your own topic only; a lesson, a game and the boss keep
+     their own line. */
+  const plateauSaid =
+    plateau && !lesson && !gameRound && config.kind !== "boss" && scorable && !capped
+      ? { ...plain(plateau.sentence), cue: plateau.cue ?? saidTake.cue }
+      : null;
+  const said = firstSaid ?? plateauSaid ?? saidTake;
   const earnedNow = scorable
     ? (lessonLine ??
       earnedLine({
@@ -3676,7 +3712,9 @@ function Results({
             ? { score: presence.metrics.presenceScore, previous: result.previousPresence ?? null }
             : null,
         accuracy: result.accuracy?.score ?? null,
-      }))
+      }) ??
+      /* A first (#538) under every other earned line, and under the comeback (#535). */
+      (first && !comeback && !gameRound ? { text: first.text, short: null, tone: "earned" as const } : null))
     : null;
   /* The first take under #476 (#491): under the delta, once. A note on
      the best it passed is said only where the glance says "Best yet", so
@@ -3789,6 +3827,7 @@ function Results({
     best: scorable && bests.length > 0,
     roundWon: !!reveal?.win,
     boss: config.kind === "boss" && scorable,
+    first: !!earnedNow && earnedNow.text === first?.text,
   };
   const scoreWords =
     result.ethosIndex !== null
@@ -3862,8 +3901,8 @@ function Results({
       earned: earnedNow,
       /* The carried cue's shorter forms (#477): the line's number without
          its chip, the cue without "Tomorrow:", tried before the cue goes. */
-      lineShort: cueSaid && !firstSaid ? cueSaid.lineShort.sentence : null,
-      cueShort: cueSaid && !firstSaid && !reminder.node ? cueSaid.cueShort : null,
+      lineShort: cueSaid && !firstSaid && !plateauSaid ? cueSaid.lineShort.sentence : null,
+      cueShort: cueSaid && !firstSaid && !plateauSaid && !reminder.node ? cueSaid.cueShort : null,
     },
     /* The repair's line rides on the ceiling, as the ask's words do; what
        its taps add past that, the carried cue gives up first. */
@@ -3939,7 +3978,7 @@ function Results({
   /* Its sound and Demos's cheer wait for the take's other rewards: a
      level-up read after the stars keeps its fanfare (the #509 review). */
   const win = withProof(sounds, !!token, rewardsIn);
-  const shown = fit.short && cueSaid ? cueSaid.lineShort : said;
+  const shown = fit.short && cueSaid && !plateauSaid ? cueSaid.lineShort : said;
   const glance: GlanceView = {
     parts: shown.parts,
     moment: shown.moment,

@@ -72,6 +72,13 @@ export function achievements(reps: RepRow[]): Achievement[] {
   const cleanest = kept.length ? Math.min(...kept.map(fpm)) : Infinity;
   const inZone = kept.filter((r) => r.wpm >= 130 && r.wpm <= 160).length;
   const bestIndex = kept.reduce((a, r) => Math.max(a, r.ethos_index ?? 0), 0);
+  /* The week-one firsts (#538, lib/firsts.ts), read from what each
+     recording stored. A row that stored no restart count cannot claim
+     under 3 slips: unknown is never zero. */
+  const longest = best((r) => r.duration_s);
+  const underThree = kept.some((r) => r.dimensions?.anchors != null && r.filler_count + r.dimensions.anchors.restartCount < 3);
+  const between = kept.some((r) => (r.pauses ?? []).some((p) => p.kind === "pre"));
+  const noLike = kept.some((r) => !(r.fillers ?? []).some((f) => f.word.toLowerCase() === "like"));
 
   /*
    * Ordered, hardest last. One rep can win the first four; the last
@@ -87,6 +94,42 @@ export function achievements(reps: RepRow[]): Achievement[] {
       progress: Math.min(1, reps.length),
       href: "/rep",
       icon: "mic",
+    },
+    {
+      id: "minute",
+      name: "Full minute",
+      requirement: "Record for 60 seconds",
+      earned: longest >= 60,
+      progress: Math.min(1, longest / 60),
+      href: "/rep",
+      icon: "mic",
+    },
+    {
+      id: "nolike",
+      name: "No “like”",
+      requirement: "A recording without “like”",
+      earned: noLike,
+      progress: noLike ? 1 : 0,
+      href: "/rep?lesson=f4",
+      icon: "wave",
+    },
+    {
+      id: "between",
+      name: "Between sentences",
+      requirement: "Pause between two sentences",
+      earned: between,
+      progress: between ? 1 : 0,
+      href: "/rep?lesson=h1",
+      icon: "pause",
+    },
+    {
+      id: "under3",
+      name: "Under 3 slips",
+      requirement: "Say “um” or start over under 3 times in one recording",
+      earned: underThree,
+      progress: underThree ? 1 : 0,
+      href: "/rep?lesson=f4",
+      icon: "wave",
     },
     {
       id: "clean",

@@ -9,7 +9,8 @@
  *   LOOK_BASE=http://localhost:3901 LOOK_OUT=/tmp/x node scripts/look-boss-log.mjs after log-games
  *
  * Scenes: practice (Practice's boss card), practice-taken (the same card
- * on a week already taken), boss (/boss), today (Today's
+ * on a week already taken), boss (/boss), boss-earned (/boss with a
+ * spin earned by three stars, #539), today (Today's
  * header), log (the Log, Daily), log-games-empty and log-games (the
  * Log's Games side with no rounds and with the fixtures' games, bosses
  * and Hostile takes, `gamesMode.on`), you-road (You's road card).
@@ -115,6 +116,22 @@ async function shoot(theme, [width, height]) {
   await scene("boss", async () => {
     await go("/boss", "main h1");
     await snap("boss");
+  });
+  /* An earned spin (#539): three stars on a take an hour ago, so the
+     lobby's counter reads 3 and says what earned the third. */
+  await scene("boss-earned", async () => {
+    const at = new Date(Date.now() - 3_600_000).toISOString();
+    extraReps.push({
+      id: "three-now", client_id: "three-now", lesson_id: "f1", mode: "daily", created_at: at, stars: 3,
+      ethos_index: 702, duration_s: 62, wpm: 145, filler_count: 1, fillers: [], pauses: [], transcript: "x",
+    });
+    await go("/boss", "main h1");
+    await page.waitForFunction(() => /spins? left/.test(document.querySelector("main")?.textContent ?? ""), null, { timeout: 8000 }).catch(() => {});
+    const counter = await page.evaluate(() => /\d+ spins? left[^A-Z]*/.exec(document.querySelector("main")?.textContent ?? "")?.[0] ?? null);
+    console.log(`boss-earned counter: "${counter}"`);
+    if (counter !== "3 spins left, one for three stars") console.log(`FAIL  boss-earned counter reads "${counter}"`);
+    await snap("boss-earned");
+    extraReps.length = 0;
   });
   await scene("today", async () => {
     await go("/", "main .arrive");

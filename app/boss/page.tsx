@@ -24,10 +24,11 @@ import { holdAwake } from "@/lib/wake-lock";
 import { repHref } from "@/lib/rep-config";
 import { SPRING, springEasing, springMs } from "@/lib/spring";
 import { ACTION_CLASS, DISABLED_CLASS, INPUT_CLASS } from "@/lib/ui";
+import { earnedSpin, spinReason, type SpinEarned } from "@/lib/earned-spin";
 import { usePaywallReturn } from "@/lib/use-paywall-return";
 import { useBackFrom } from "@/lib/use-back-from";
 
-/** Free tier: the headliner plus two re-rolls a week (DECISIONS #181). */
+/** Free tier: the headliner plus two re-rolls a week (DECISIONS #181), and one earned (#539, lib/earned-spin.ts). */
 const FREE_SPINS = 2;
 const SPINS_KEY = "ethos.boss.spins";
 
@@ -105,6 +106,8 @@ export default function BossPage() {
   const [library, setLibrary] = useState(false);
   const [query, setQuery] = useState("");
   const [spinsUsed, setSpinsUsed] = useState<number | null>(null);
+  /* One more spin this week for three stars or a comeback (#539). */
+  const [earned, setEarned] = useState<SpinEarned | null>(null);
   /* Whether this week's boss is taken: null until the read lands, and
      on a failed read, which never locks a week. */
   const [taken, setTaken] = useState<boolean | null>(null);
@@ -126,6 +129,7 @@ export default function BossPage() {
     /* The newest 90 whole rows hold this week's take and its id. */
     fetchReps()
       .then((reps) => {
+        setEarned(earnedSpin(reps, now));
         const take = takeThisWeek(reps, now);
         setTakeId(take?.id ?? null);
         setTaken(take !== null);
@@ -144,7 +148,7 @@ export default function BossPage() {
   const takenThisWeek = taken === true;
   const paid = premium === true;
   const locked = takenThisWeek && premium === false;
-  const spinsLeft = Math.max(0, FREE_SPINS - (spinsUsed ?? 0));
+  const spinsLeft = Math.max(0, FREE_SPINS + (earned ? 1 : 0) - (spinsUsed ?? 0));
 
   /* One way to the floor, from the reading's end or "I'm ready early":
      straight to the recording screen, no Ready screen between. */
@@ -315,6 +319,7 @@ export default function BossPage() {
                 {premium === false && spinsUsed !== null && (
                   <span className="text-link tabular-nums text-stone-500">
                     {spinsLeft} spin{spinsLeft === 1 ? "" : "s"} left
+                    {earned && spinsLeft > 0 ? `, ${spinReason(earned)}` : ""}
                   </span>
                 )}
               </>

@@ -71,6 +71,7 @@ import { buildPortfolio } from "@/lib/portfolio";
 import { readPrefs, writePrefs } from "@/lib/prefs";
 import { dayOneFamily } from "@/lib/practice-family";
 import { repHref } from "@/lib/rep-config";
+import { TermsLine } from "@/components/TermsLine";
 import { legalHref } from "@/lib/legal-href";
 import { authHref } from "@/lib/use-paywall-return";
 import { useWindowLabel } from "@/lib/time-label";
@@ -769,18 +770,17 @@ function AccountStep({
           {/* No "Not now" since #410: an account comes before the first
               recording. The one place inside the product where somebody
               deciding whether to sign up can read what it is (#277). */}
-          <div className="mt-2 flex items-center justify-center gap-4">
+          <div className="mt-2 flex items-center justify-center">
             <Link href="/about" className="text-link -mx-1 inline-flex min-h-11 items-center px-1">
               What Ethos is
             </Link>
-            {/* #446: what an account agrees to, readable before it is made. */}
-            <Link href={legalHref("/privacy", "welcome")} className="text-link -mx-1 inline-flex min-h-11 items-center px-1">
-              Privacy
-            </Link>
-            <Link href={legalHref("/terms", "welcome")} className="text-link -mx-1 inline-flex min-h-11 items-center px-1">
-              Terms
-            </Link>
           </div>
+          {/* #446, #543: what an account agrees to, readable before it is made. */}
+          <TermsLine
+            className="text-center"
+            termsHref={legalHref("/terms", "welcome")}
+            privacyHref={legalHref("/privacy", "welcome")}
+          />
         </>
       }
     />

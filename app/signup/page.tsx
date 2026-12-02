@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { AuthForm } from "@/components/AuthForm";
 import { createAccount } from "@/lib/auth";
+import { TermsLine } from "@/components/TermsLine";
 import { legalHref } from "@/lib/legal-href";
 import { authHref, useNextPath } from "@/lib/use-paywall-return";
 
@@ -38,16 +39,13 @@ export default function SignUpPage() {
               Sign in
             </Link>
           </p>
-          {/* #446: what an account agrees to, a tap away before it is
-              made, in the words Settings uses for the same two pages. */}
-          <p className="flex items-center justify-center gap-5">
-            <Link href={legalHref("/privacy", "signup", next)} className="text-link inline-flex min-h-11 items-center px-1">
-              Privacy
-            </Link>
-            <Link href={legalHref("/terms", "signup", next)} className="text-link inline-flex min-h-11 items-center px-1">
-              Terms
-            </Link>
-          </p>
+          {/* #446, #543: what an account agrees to, in a sentence whose
+              two names open the pages, before it is made. */}
+          <TermsLine
+            className="mt-2 text-center"
+            termsHref={legalHref("/terms", "signup", next)}
+            privacyHref={legalHref("/privacy", "signup", next)}
+          />
         </>
       }
     />

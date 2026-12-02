@@ -2,7 +2,7 @@
 
 Ethos has been live on speakethos.com since 28 Nov 2026 (main 5fb7b47). The engine, the daily loop, and streaks and progress have shipped. The paywall is built, but checkout is switched off, so nobody can pay yet.
 
-How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #543). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
+How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #544). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
 
 ## Waiting on Timothy
 
@@ -49,7 +49,6 @@ How to use this file: read it top to bottom. Sections and the lines inside them 
 1. [Timothy] M. **Commission Demos's Rive rig.** The brief is `docs/demos-rive.md` (layers, animations, the state machine's inputs, a vector .riv under 150 KB); send it to Eugene with `assets/elephant/`. When the file lands, [Claude] wires it with `@rive-app/react-canvas` in place of DemosArt and DemosHears, the stills kept for reduced motion and lite graphics. Until then he blinks, talks and lifts his ears in code (#531).
 2. [either] L. **Swap Whisper and write the parity script.** This is Claude's half of the 26 Feb deadline. Put the new provider behind `transcribe()` (lib/transcribe.ts) with the same output shape. Write a script that re-transcribes stored recordings and compares filler counts, word counts and pause placement against whisper-1. No such script exists in scripts/ yet.
 3. [Claude] M. **Add a take_log table.** analyze.stages (Whisper ms, coach ms, attempts, tokens, outcome) only lives in Vercel logs, which keep 1 h on Hobby. Store one row per recording with nothing personal in it, and show a daily sum on /active (scale audit M9). This unblocks speed fixes 15, 16 and 20, a real cost per recording (today's $0.074 per daily user is ±50%), and the Premium cost call.
-6. [Claude] S. **Add the Terms agreement line.** Sign-up and the introduction only show Privacy and Terms links (app/signup/page.tsx:41, app/welcome/page.tsx:750). Add one sentence saying that creating an account means agreeing to the Terms (#446, open queue). It must ship before money is taken.
 7. [Claude] S. **Put the arrow on the one-lesson page's Start.** The results' "Next lesson" lands on that page. So far the arrow is only on the results' way on and Lessons' Up next (#459, #460). Add `ACTION_ARROW_CLASS` with `<TapArrow />` and update lib/tap.test.ts. The boss's Start and a walk's Next come after.
 8. [Claude] M. **Fix Since day one past 90 recordings** (#526). For a free account past 90 recordings, "Day 1" is the oldest of the newest 90, because the list read stops at 90 (lib/client-data.ts:182). The foot counts every recording, while the line draws only measured ones (lib/since-day-one.ts:142). Fix: take the real first measured recording from `fetchRepSpine` (lib/client-data.ts:418), count the foot from the spine, and add a test with 120 recordings.
 
@@ -59,7 +58,7 @@ How to use this file: read it top to bottom. Sections and the lines inside them 
 - Decided: the price ladder (#377 to #384, #197) and the paywall sheet are built. Checkout stays off until `NEXT_PUBLIC_CHECKOUT_OPEN` is set (components/Paywall.tsx:73).
 - Left: apply migrations 0012 and 0013; run scripts/stripe-setup.mjs with the test key; add `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` and `STRIPE_PORTAL_CONFIGURATION` in Vercel; test with card 4242, then repeat with the live key; set the flag and redeploy; check the AU price in the store on a device (#197).
 - Known manual step: a plan paid for an account deleted in the gap is refunded by hand.
-- Blocked by: Vercel Pro, the Terms line (Next up 6), and the Premium cost call.
+- Blocked by: Vercel Pro and the Premium cost call. (The Terms line shipped as #543.)
 
 **Native iPhone app** (#401). [either] L
 - Decided: Ethos goes native (Timothy, 31 Oct). The App Store sells one monthly price through Apple, A$12.99 (the ladder's first step), so the web is never dearer. Premium belongs to the account, so a web plan works in the app (Guideline 3.1.3(b)). Sign in with Apple ships with this build.

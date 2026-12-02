@@ -120,7 +120,7 @@ function row(key: SinceKey, from: number | null, to: number | null, places: numb
  * the card does not draw, the Ethos row leads where both recordings have
  * an Ethos number, and the filler rate where they do not.
  */
-export function sinceDayOneCard(reps: RepRow[], lead?: string | null): SinceCard | null {
+export function sinceDayOneCard(reps: RepRow[], lead?: string | null, total?: number): SinceCard | null {
   const ends = sinceDayOne(reps);
   if (!ends) return null;
   const { first, last } = ends;
@@ -139,7 +139,34 @@ export function sinceDayOneCard(reps: RepRow[], lead?: string | null): SinceCard
   const key = lead ? LEAD[lead] : undefined;
   const at = key ? rows.findIndex((r) => r.key === key) : -1;
   if (at > 0) rows.unshift(rows.splice(at, 1)[0]);
-  return { days, recordings: reps.length, rows };
+  return { days, recordings: total ?? reps.length, rows };
+}
+
+/*
+ * Day 1 past the newest 90 (#545). The list read stops at 90 rows
+ * (lib/client-data.ts fetchReps), so for an account with more, its
+ * oldest measured row was the 90th newest, and "Day 1" was weeks after
+ * the real one. The spine holds every recording (its date, kind and
+ * whether it measured), so it names the real first; that one row is
+ * read whole and stood in front of the list.
+ */
+
+type SpineEnd = { id: string; created_at: string; ethos_index: number | null; scorable?: boolean | null };
+
+/** The real first measured recording's id, when the list read starts after it; null when the list holds it. */
+export function dayOneMissing(spine: readonly SpineEnd[], reps: readonly RepRow[]): string | null {
+  const first = [...spine]
+    .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at))
+    .find((r) => (r.scorable == null ? r.ethos_index !== null : r.scorable));
+  if (!first || reps.some((r) => r.id === first.id)) return null;
+  const listed = reps.filter(measured)[0];
+  return !listed || Date.parse(first.created_at) < Date.parse(listed.created_at) ? first.id : null;
+}
+
+/** The list with the real day 1 in front of it, when it was read; the list as it is otherwise. */
+export function withDayOne(reps: RepRow[], first: RepRow | null): RepRow[] {
+  if (!first || reps.some((r) => r.id === first.id)) return reps;
+  return [first, ...reps];
 }
 
 /**

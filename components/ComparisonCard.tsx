@@ -36,8 +36,11 @@ import {
 export function ComparisonCard({
   reps,
   lead,
+  total,
 }: {
   reps: RepRow[];
+  /** Every recording, from the spine (#545); the list's own length without it. */
+  total?: number;
   /**
    * The measured dimension the introduction's answers point at (#232:
    * the portfolio's focus metric). Its row is the claim, so the stage
@@ -45,7 +48,7 @@ export function ComparisonCard({
    */
   lead?: string;
 }) {
-  const card = sinceDayOneCard(reps, lead);
+  const card = sinceDayOneCard(reps, lead, total);
   if (!card) return null;
   const [claim, ...ledger] = card.rows;
   /* The line only where the claim stands both its ends: then its first and

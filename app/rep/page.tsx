@@ -27,7 +27,7 @@ import { useGlanceReminder } from "@/components/rep/ReminderAsk";
 import { firstScoredToday } from "@/lib/reminder-ask";
 import { SHEET_NAME, WholeRecording } from "@/components/rep/WholeRecording";
 import { ComparisonCard, SinceLedger, SinceStage } from "@/components/ComparisonCard";
-import { boardLine, saveWallLine, sinceDayOneCard, sinceStands, takeRows } from "@/lib/since-day-one";
+import { boardLine, dayOneMissing, saveWallLine, sinceDayOneCard, sinceStands, takeRows, withDayOne } from "@/lib/since-day-one";
 import { Paywall } from "@/components/LazyPaywall";
 import type { PaywallAsk } from "@/components/Paywall";
 import { PermissionHelp } from "@/components/PermissionHelp";
@@ -69,6 +69,7 @@ import { animateSpring, SPRING, springEasing, springMs } from "@/lib/spring";
 import {
   fetchGameRounds,
   fetchProfile,
+  fetchRep,
   fetchRepSpine,
   fetchReps,
   fetchXp,
@@ -3354,6 +3355,25 @@ function Results({
    * wall outranks it, and a deferred moment stays due for a later exit.
    */
   const [proTo, setProTo] = useState<string | null>(null);
+  /* Since day one's real day 1 (#545): past the newest 90 the list read
+     starts after it, so the spine names it and that one row is read
+     whole while the glance is up. Until it lands, the list's own oldest
+     stands, as it did before. */
+  const [dayOne, setDayOne] = useState<RepRow | null>(null);
+  const missingDayOne = dayOneMissing(spineNow, repsNow);
+  useEffect(() => {
+    if (!missingDayOne) return;
+    let live = true;
+    fetchRep(missingDayOne)
+      .then((row) => {
+        if (live && row) setDayOne(row);
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [missingDayOne]);
+  const sinceReps = useMemo(() => withDayOne(repsNow, dayOne), [repsNow, dayOne]);
   const daysSpoken = trainedDays(spineNow).length;
   const proDue = proMomentDue({
     premium,
@@ -3363,7 +3383,7 @@ function Results({
     /* Since day one stands only on two measured ends on two calendar days
        (#526 and its review): with fewer it would be bare ground under its
        eyebrow, or "Day 1" under both numbers, so it waits, unshown. */
-    comparable: sinceStands(sinceDayOneCard(repsNow)),
+    comparable: sinceStands(sinceDayOneCard(sinceReps)),
   });
   /*
    * Every exit lands here. "Go again" from the address already on screen
@@ -4184,7 +4204,8 @@ function Results({
   if (proTo !== null) {
     return (
       <ProgressMoment
-        reps={repsNow}
+        reps={sinceReps}
+        total={spineNow.length || sinceReps.length}
         days={daysSpoken}
         onSkip={() => go(proTo)}
       />
@@ -4568,10 +4589,13 @@ function SaveGate({
  */
 function ProgressMoment({
   reps,
+  total,
   days,
   onSkip,
 }: {
   reps: RepRow[];
+  /** Every recording, from the spine (#545). */
+  total: number;
   days: number;
   onSkip: () => void;
 }) {
@@ -4602,6 +4626,7 @@ function ProgressMoment({
           the stage's claim (#526); the stage takes the free height. */}
       <ComparisonCard
         reps={reps}
+        total={total}
         lead={buildPortfolio(readOnboarding().answers).focus?.metric}
       />
       <p className="since-line text-body text-stone-500">{PRO_MOMENT_LINE}</p>

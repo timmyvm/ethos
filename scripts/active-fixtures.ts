@@ -6,6 +6,7 @@
  *
  *   npx vite-node --config vitest.config.ts scripts/active-fixtures.ts > view.json
  */
+import { takeDays, type TakeLogRow } from "@/lib/take-log";
 import { clockView, tickSubject } from "@/lib/push-clock";
 import { activeView, type ActiveInput } from "@/lib/active";
 
@@ -100,4 +101,22 @@ for (const hoursAgo of [2.4, 7.1, 13.9, 18.7, 22.6, 26.4]) {
   ticks.push({ subject: tickSubject("CRON_SECRET", "github"), at: new Date(NOW.getTime() - hoursAgo * 3_600_000).toISOString() });
 }
 const clock = clockView(ticks, NOW);
-process.stdout.write(JSON.stringify({ view, clock }));
+
+/* The take log (#546): a week of takes, a few a day, with the waits and
+   tokens a live take reports; one day with a failed answer, one with none. */
+const logRows: (TakeLogRow & { at: string })[] = [];
+[6, 4, 9, 0, 5, 7, 3].forEach((n, d) => {
+  for (let k = 0; k < n; k++) {
+    const at = new Date(NOW.getTime() - d * 86_400_000 - (k + 1) * 47 * 60_000).toISOString();
+    const w = 1600 + ((k * 397 + d * 211) % 1400);
+    const c = 3200 + ((k * 613 + d * 97) % 2600);
+    logRows.push({
+      at, status: d === 2 && k === 0 ? 502 : 200, duplicate: false, mode: "daily", region: "syd1",
+      audio_kb: 240, take_s: 55 + ((k * 7) % 30), upload_ms: 280, gate_ms: 90, whisper_ms: w, coach_ms: c,
+      coach_attempts: 1, coach_in_tok: 1100, coach_cache_read_tok: 2400, coach_cache_write_tok: k === 0 ? 2400 : 0,
+      coach_out_tok: 380 + ((k * 31) % 120), coach_error: null, save_ms: 210, total_ms: 280 + 90 + w + c + 210,
+    });
+  }
+});
+const takes = takeDays(logRows, NOW, "Australia/Melbourne");
+process.stdout.write(JSON.stringify({ view, clock, takes }));

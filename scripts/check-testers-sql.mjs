@@ -746,6 +746,27 @@ await expectOk("Say it better holds four policies, each to the owner, run twice 
   await expectRefused("F is paid a comeback from before it shipped", pay(F, "2026-11-05"));
   await expectRefused("G is paid a comeback for a first recording ever", pay(G, "2026-12-15"));
 }
+// The take log (0040, #546): the service role writes and reads it; a
+// browser, signed in or not, does neither.
+await expectOk("the service role keeps a take's row", async () => {
+  await ex("set role service_role;");
+  try {
+    await q("insert into public.take_log (status, total_ms, coach_in_tok) values (200, 7000, 3000)");
+    const r = await q("select count(*)::int as n from public.take_log");
+    if (r.rows[0].n !== 1) throw new Error(JSON.stringify(r.rows));
+  } finally {
+    await ex("reset role;");
+  }
+});
+for (const role of ["anon", "authenticated"]) {
+  await expectRefused(`${role} writes a take's row`, () => as(role, role === "anon" ? null : B, () =>
+    q("insert into public.take_log (status, total_ms) values (200, 1)")));
+  await expectRefused(`${role} reads the take log`, () => as(role, role === "anon" ? null : B, async () => {
+    const r = await q("select count(*)::int as n from public.take_log");
+    if (r.rows[0].n === 0) throw new Error("reads nothing");
+    return r;
+  }));
+}
 const policies = await q("select tablename, policyname, cmd from pg_policies where tablename in ('testers','tester_feedback','tester_events','saved_words','say_better') order by 1, 2");
 console.log(policies.rows);
 console.log(fails ? `${fails} FAILED` : "all passed");

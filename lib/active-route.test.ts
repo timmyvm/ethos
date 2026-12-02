@@ -149,9 +149,14 @@ describe("GET /api/active", () => {
     user = { id: ME, email: "timothy@example.com", email_confirmed_at: "2026-10-01T00:00:00Z" };
     await get();
     expect(reads.map((r) => r.table).sort()).toEqual(
-      ["push_subscriptions", "rate_limits", "reps", "streak_freezes", "tester_events", "testers"].sort()
+      ["push_subscriptions", "rate_limits", "reps", "streak_freezes", "take_log", "tester_events", "testers"].sort()
     );
     for (const r of reads) {
+      /* The take log (#546) holds no one: no user id, client id, words or address in its columns. */
+      if (r.table === "take_log") {
+        expect(r.columns).not.toMatch(/\*|user_id|client_id|transcript|audio_path|email|ip\b|address/);
+        continue;
+      }
       /* The takes carry their numbers for the outcome classes (#540), exactly these, and only the anchors of the dimensions. */
       if (r.table === "reps") {
         expect(r.columns.split(/,\s*/).sort()).toEqual(

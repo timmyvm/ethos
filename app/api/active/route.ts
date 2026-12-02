@@ -23,6 +23,8 @@
  * cached.
  */
 
+import { TEST } from "@/content/tester";
+import { TAKE_LOG_DAYS, takeDays, type TakeDay, type TakeLogRow } from "@/lib/take-log";
 import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/db";
 import { ACTIVE_DAYS, activeView, isFounder, type ActiveInput } from "@/lib/active";
@@ -82,8 +84,8 @@ export async function GET(req: NextRequest) {
 
   try {
     const now = new Date();
-    const [view, clock] = await Promise.all([read(db, user.id, now), readClock(db, now)]);
-    return json({ view, clock });
+    const [view, clock, takes] = await Promise.all([read(db, user.id, now), readClock(db, now), readTakes(db, now)]);
+    return json({ view, clock, takes });
   } catch (e) {
     console.error("active: read failed", (e as { message?: string })?.message);
     return json({ error: "Read failed." }, 502);
@@ -170,6 +172,30 @@ async function read(db: Db, viewerId: string, now: Date) {
   ]);
 
   return activeView({ testers, reps, events, pushes, freezes, viewerId, now });
+}
+
+/**
+ * The take log's last week (#546): each take's stage times and coach
+ * tokens, nothing personal in the rows. A failed read (or a database
+ * before 0040) says so on the page and never fails the rest of it.
+ */
+async function readTakes(db: Db, now: Date): Promise<TakeDay[] | null> {
+  try {
+    const rows = await paged<TakeLogRow & { at: string }>((from, to) =>
+      db
+        .from("take_log")
+        .select(
+          "at, status, duplicate, mode, region, audio_kb, take_s, upload_ms, gate_ms, whisper_ms, coach_ms, coach_attempts, coach_in_tok, coach_cache_read_tok, coach_cache_write_tok, coach_out_tok, coach_error, save_ms, total_ms"
+        )
+        .gte("at", new Date(now.getTime() - (TAKE_LOG_DAYS + 1) * 86_400_000).toISOString())
+        .order("id", { ascending: true })
+        .range(from, to)
+    );
+    return takeDays(rows, now, TEST.zone);
+  } catch (e) {
+    console.error("active: take log read failed", (e as { code?: string })?.code ?? "unknown");
+    return null;
+  }
 }
 
 /** The reminder clock's ticks: when, which secret, who called. Nothing else is in those rows. */

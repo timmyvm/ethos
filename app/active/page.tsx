@@ -8,6 +8,7 @@ import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
 import type { ActiveRow, ActiveView, DayMark } from "@/lib/active";
 import { OUTCOME_NAMES, type OutcomeReturn } from "@/lib/outcomes";
+import type { TakeDay } from "@/lib/take-log";
 import type { ClockSource, ClockView } from "@/lib/push-clock";
 import { readFailure } from "@/lib/load";
 import { sessionToken } from "@/lib/supabase-browser";
@@ -29,7 +30,7 @@ import { useHourLabel } from "@/lib/time-label";
 
 type Load =
   | { kind: "loading" }
-  | { kind: "ok"; view: ActiveView; clock: ClockView | null }
+  | { kind: "ok"; view: ActiveView; clock: ClockView | null; takes: TakeDay[] | null }
   | { kind: "none" }
   | { kind: "failed" };
 
@@ -55,8 +56,8 @@ export default function ActivePage() {
       });
       if (res.status === 401 || res.status === 404) return setLoad({ kind: "none" });
       if (!res.ok) return setLoad({ kind: "failed" });
-      const body = (await res.json()) as { view?: ActiveView; clock?: ClockView | null };
-      setLoad(body.view ? { kind: "ok", view: body.view, clock: body.clock ?? null } : { kind: "failed" });
+      const body = (await res.json()) as { view?: ActiveView; clock?: ClockView | null; takes?: TakeDay[] | null };
+      setLoad(body.view ? { kind: "ok", view: body.view, clock: body.clock ?? null, takes: body.takes ?? null } : { kind: "failed" });
     } catch {
       setLoad({ kind: "failed" });
     }
@@ -82,13 +83,13 @@ export default function ActivePage() {
       ) : load.kind === "loading" ? (
         <ActiveSkeleton />
       ) : (
-        <Active view={load.view} clock={load.clock} />
+        <Active view={load.view} clock={load.clock} takes={load.takes} />
       )}
     </main>
   );
 }
 
-function Active({ view, clock }: { view: ActiveView; clock: ClockView | null }) {
+function Active({ view, clock, takes }: { view: ActiveView; clock: ClockView | null; takes: TakeDay[] | null }) {
   const watched = view.rows.filter((r) => !r.you).length;
   const today = view.totals[view.totals.length - 1];
   return (
@@ -126,7 +127,76 @@ function Active({ view, clock }: { view: ActiveView; clock: ClockView | null }) 
       </section>
 
       <Outcomes rows={view.outcomes ?? []} />
+
+      <Takes days={takes} />
     </div>
+  );
+}
+
+/** Seconds to one place: "4.3 s"; a dash for none. */
+const secs = (ms: number | null) => (ms === null ? "—" : `${(ms / 1000).toFixed(1)} s`);
+/** Tokens as thousands to one place past 10,000: "3,100", "42.5k". */
+const toks = (n: number) => (n >= 10_000 ? `${(n / 1000).toFixed(1)}k` : n.toLocaleString("en-AU"));
+
+/**
+ * Takes, timed (#546): each day's takes from the take log, the median
+ * wait end to end with its two big parts under it, and what the day's
+ * takes used: audio minutes for Whisper and the coach's tokens, the
+ * numbers a cost per recording is worked out from once the rates are
+ * set (future.md, the Premium cost call). Failed answers are counted
+ * apart; a resend is not a take.
+ */
+function Takes({ days }: { days: TakeDay[] | null }) {
+  return (
+    <section aria-labelledby="active-takes" className="mt-7">
+      <div className="flex items-baseline justify-between pr-4">
+        <h2 id="active-takes" className="font-display text-lead font-bold">
+          Takes, timed
+        </h2>
+        <span aria-hidden className="label-data text-right">
+          Median wait
+        </span>
+      </div>
+      <div className="card mt-3 px-4">
+        {days === null ? (
+          <p className="py-3 text-body text-stone-500">The take log didn&apos;t load.</p>
+        ) : (
+          days.map((d) => (
+            <div
+              key={d.day}
+              data-take-day={d.day}
+              className="flex items-center justify-between gap-3 border-b border-hairline py-3 last:border-b-0"
+            >
+              <div className="min-w-0">
+                <div className="font-display text-body font-bold">{dayName(d.day)}</div>
+                <div className="text-caption text-stone-500 tabular-nums">
+                  {d.takes === 0
+                    ? "No takes"
+                    : `${d.takes} take${d.takes === 1 ? "" : "s"}, ${d.audioMin} min audio, ${toks(d.tokens.input + d.tokens.cacheRead + d.tokens.cacheWrite)} tokens in, ${toks(d.tokens.output)} out`}
+                  {d.failed > 0 ? `, ${d.failed} failed` : ""}
+                </div>
+              </div>
+              {d.takes > 0 && (
+                <div className="shrink-0 text-right">
+                  <div className="font-display text-body font-bold tabular-nums">{secs(d.totalMs)}</div>
+                  <div className="text-caption text-stone-500 tabular-nums">
+                    coach {secs(d.coachMs)}, Whisper {secs(d.whisperMs)}
+                  </div>
+                </div>
+              )}
+            </div>
+          ))
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** "Wed 2 Dec" for a day key, as the page's calendar names it. */
+function dayName(key: string): string {
+  const [y, m, d] = key.split("-").map(Number);
+  return new Intl.DateTimeFormat("en-AU", { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }).format(
+    new Date(Date.UTC(y, m - 1, d))
   );
 }
 

@@ -21,6 +21,7 @@
  * same order of what feeds what, the same Index.
  */
 
+import { keepTakeLog } from "@/lib/take-log-server";
 import { NextRequest, NextResponse } from "next/server";
 import { judgeAccuracy, type AccuracyResult } from "@/lib/accuracy";
 import {
@@ -380,7 +381,10 @@ async function handle(
     status = res.status;
     return res;
   } finally {
-    console.info(stageLine(clock.report(status)));
+    const report = clock.report(status);
+    console.info(stageLine(report));
+    /* The same numbers kept as a row (#546): the log above lives an hour. */
+    keepTakeLog(report);
   }
 }
 

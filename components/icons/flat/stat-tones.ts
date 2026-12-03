@@ -32,4 +32,8 @@ export const STAT_TONES: Record<string, { lit: Record<string, string>; unlit: Re
     lit: { pole: "#1a7ed1", flag: "#f03847", base: "#2c9ced", shade: "#1a7ed1", snow: "#bde3ff" },
     unlit: { pole: "#4f4d4a", flag: "#797571", base: "#64615e", shade: "#4f4d4a", snow: "#9d9995" },
   },
+  kept: {
+    lit: { base: "#1fb88a", shade: "#14946d", light: "#a8f0d6" },
+    unlit: { base: "#64615e", shade: "#4f4d4a", light: "#9d9995" },
+  },
 };

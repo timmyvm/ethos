@@ -38,7 +38,7 @@ export function ModeRows({ tiles }: { tiles: readonly ModeTile[] }) {
           prefetch={false}
           aria-label={t.label}
           data-mode={t.id}
-          className={`home-mode ${t.id === "hostile" ? "tone-coral" : "tone-sky"}`}
+          className={`home-mode ${t.id === "hostile" ? "tone-coral" : t.id === "kept" ? "tone-mint" : "tone-sky"}`}
         >
           <span aria-hidden className="home-mode-art">
             <StatIcon kind={t.id} size={72} />

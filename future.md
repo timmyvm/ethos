@@ -2,7 +2,7 @@
 
 Ethos has been live on speakethos.com since 28 Nov 2026 (main 5fb7b47). The engine, the daily loop, and streaks and progress have shipped. The paywall is built, but checkout is switched off, so nobody can pay yet.
 
-How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #551). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
+How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #552). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
 
 ## Waiting on Timothy
 
@@ -76,7 +76,7 @@ How to use this file: read it top to bottom. Sections and the lines inside them 
 **Coming back after a miss** (closure.md, #282). [Claude] L
 - Why it matters: 6 of 21 testers recorded on only 1 to 3 days.
 - Row 11 shipped as #535 (3 coins for coming back). Apply migration 0039 before it reaches main.
-- Row 10: a recording abandoned past about 30 s waits on Today as a one-tap card until midnight. It is never pushed.
+- Row 10 shipped as #551 (a take left past 30 s is kept, and scored from a row on Today until midnight). Tune `KEEP_FROM_S` on our own data.
 - Row 18: rest mode. The streak holds and paused days are drawn as paused.
 - Row 15: the reminder hour gets an if-then cue ("after coffee").
 

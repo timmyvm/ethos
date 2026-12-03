@@ -54,7 +54,8 @@ import { poolFor, poolHere } from "@/lib/pool";
 import type { Pool } from "@/content/portfolio";
 import { repHref } from "@/lib/rep-config";
 import { armReminder } from "@/lib/reminders";
-import { buildChallenge } from "@/lib/challenge";
+import { buildChallenge, dayKey } from "@/lib/challenge";
+import { dropKept, KEPT_EVENT, keptTakes, keptToday, type KeptTake } from "@/lib/kept-take";
 import { computeStreak, type StreakState } from "@/lib/streak";
 import { usePaywallReturn } from "@/lib/use-paywall-return";
 import {
@@ -74,7 +75,7 @@ import {
   todaysPractice,
   usedModsLately,
 } from "@/lib/home";
-import { bossTile, hostileTile } from "@/lib/home-modes";
+import { bossTile, hostileTile, keptTile } from "@/lib/home-modes";
 import { readSpokeHint, writeSpokeHint } from "@/lib/spoke-hint";
 import { dayOneFamily } from "@/lib/practice-family";
 
@@ -186,6 +187,31 @@ export default function Home() {
    * the tab bar reads it in its first frame. A new day reads it again.
    */
   const [clock, setClock] = useState<Date | null>(() => (warm ? new Date() : null));
+  /*
+   * A recording kept (#551): one left past half a practice, on this
+   * phone until its midnight. Read once the screen is up; one from an
+   * earlier day is let go. It stands as the first row under the card,
+   * and not once a newer recording exists (its day was spoken anyway).
+   */
+  const [kept, setKept] = useState<KeptTake | null>(null);
+  useEffect(() => {
+    let live = true;
+    const read = () =>
+      void keptTakes().then((takes) => {
+        const fresh = keptToday(takes, dayKey(new Date()));
+        if (!fresh && takes.length > 0) void dropKept();
+        if (live) setKept(fresh);
+      });
+    read();
+    /* The screen just left may still be writing it as this one opens. */
+    window.addEventListener(KEPT_EVENT, read);
+    return () => {
+      live = false;
+      window.removeEventListener(KEPT_EVENT, read);
+    };
+  }, []);
+  const keptStands =
+    kept !== null && !spine.some((r) => Date.parse(r.created_at) > kept.rep.createdAt);
   /* The month the price steps down: a sheet over Today, never a card in
      its flow, held back while the paywall is up. Its Demos is the
      screen's only one: the card carries none (#393). */
@@ -701,6 +727,7 @@ export default function Home() {
           until the history lands. */}
       <ModeRows
         tiles={[
+          ...(keptStands && kept ? [keptTile(kept)] : []),
           hostileTile({ now: clock, premium, rows: reps === null && !spineKept ? null : spine }),
           bossTile({ now: clock, rows: reps === null && !spineKept ? null : spine }),
         ]}

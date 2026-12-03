@@ -21,6 +21,7 @@
  * pushes this week's boss out of the count.
  */
 
+import { keptClock } from "./kept-take";
 import { BOSS_DONE_LINE, bossCardTopic, takeThisWeek, type BossTakeRow } from "./boss";
 import { dayKey } from "./challenge";
 import {
@@ -32,7 +33,8 @@ import {
 } from "./hostile";
 
 export interface ModeTile {
-  id: "hostile" | "boss";
+  /** Today's two games, and a recording kept (#551) when there is one. */
+  id: "hostile" | "boss" | "kept";
   /** One tap away, and back returns to Today (`?from=today`). */
   href: string;
   name: string;
@@ -115,5 +117,25 @@ export function bossTile(opts: { now: Date | null; rows: readonly BossTakeRow[] 
     done: done === true,
     pips: null,
     label: sentence([BOSS_NAME, topic ? `This week's topic: ${topic}` : null, line]),
+  };
+}
+
+/**
+ * A recording kept (#551): the take left past half a practice, as the row
+ * that scores it. It opens the same recording screen with `kept=<id>`,
+ * which scores it as if Stop had been tapped. Shown until its midnight,
+ * and not once a newer recording has been made that day.
+ */
+export function keptTile(take: { id: string; href: string; name: string; seconds: number }): ModeTile {
+  const at = keptClock(take.seconds);
+  return {
+    id: "kept",
+    href: `${take.href}${take.href.includes("?") ? "&" : "?"}kept=${encodeURIComponent(take.id)}`,
+    name: "Recording kept",
+    subject: `${at} of ${take.name}`,
+    line: "Score it before midnight",
+    done: false,
+    pips: null,
+    label: sentence(["Recording kept", `${at} of ${take.name}`, "Score it before midnight"]),
   };
 }

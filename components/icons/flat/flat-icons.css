@@ -50,6 +50,9 @@
   --fi-boss-snow: #bde3ff; /* hsl(205 100 87): pale blue snow, so the cap keeps its edge on white (#ffffff vanished into the ground) */
   --fi-boss-pole: #1a7ed1;
   --fi-boss-flag: #f03847;
+  --fi-kept-base: #1fb88a; /* hsl(161 71 42): the set's mint, a recording kept (#551) */
+  --fi-kept-shade: #14946d; /* L 33 */
+  --fi-kept-light: #a8f0d6; /* L 80 */
 
   /* ------------------- Pausing: blue, and the set's gold ------------------ */
   /* The two-second pause: an hourglass */
@@ -176,6 +179,9 @@
   --fi-boss-snow: #9d9995;
   --fi-boss-pole: #4f4d4a;
   --fi-boss-flag: #797571;
+  --fi-kept-base: #64615e;
+  --fi-kept-shade: #4f4d4a;
+  --fi-kept-light: #9d9995;
 }
 :root[data-theme="dark"] .fi[data-lit="false"] {
   --fi-streak-base: #6c6965; /* L 41, 3.1:1 on #1c1c1c */
@@ -200,6 +206,9 @@
   --fi-boss-snow: #a4a19d;
   --fi-boss-pole: #575451;
   --fi-boss-flag: #817d79;
+  --fi-kept-base: #6c6965;
+  --fi-kept-shade: #575451;
+  --fi-kept-light: #a4a19d;
 }
 
 /* Increase Contrast (#448's block in app/globals.css moves the neutrals
@@ -233,6 +242,9 @@
     --fi-boss-snow: #898580;
     --fi-boss-pole: #3a3836;
     --fi-boss-flag: #64615e;
+    --fi-kept-base: #4f4c4a;
+    --fi-kept-shade: #3a3836;
+    --fi-kept-light: #898580;
   }
   :root[data-theme="dark"] .fi[data-lit="false"] {
     --fi-streak-base: #a6a3a0;
@@ -257,6 +269,9 @@
     --fi-boss-snow: #dddbda;
     --fi-boss-pole: #938f8b;
     --fi-boss-flag: #bab8b5;
+    --fi-kept-base: #a6a3a0;
+    --fi-kept-shade: #938f8b;
+    --fi-kept-light: #dddbda;
   }
 }
 

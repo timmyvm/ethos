@@ -72,7 +72,7 @@ const viaReact = (kind: FlatKind) =>
 
 describe("the flat set matches its reviewed drawings", () => {
   it("has a render truth for every kind", () => {
-    expect(FLAT_KINDS).toHaveLength(21);
+    expect(FLAT_KINDS).toHaveLength(22);
     for (const kind of FLAT_KINDS) expect(() => readFileSync(path.join(truthDir, `${kind}.svg`)), kind).not.toThrow();
   });
 

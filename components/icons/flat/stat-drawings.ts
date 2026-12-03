@@ -1,7 +1,7 @@
 /**
- * The six stat drawings: the marks a count or a mode stands beside.
- * Streak, XP, best, freeze (the counts), and Hostile Q&A and the weekly
- * boss (Today's two games). The method, the primitives and their
+ * The seven stat drawings: the marks a count or a mode stands beside.
+ * Streak, XP, best, freeze (the counts), Hostile Q&A and the weekly
+ * boss (Today's two games), and a recording kept (#551). The method, the primitives and their
  * exceptions are in primitives.ts.
  *
  * Client-safe on purpose: FlatIcon (and StatIcon through it) imports
@@ -319,7 +319,40 @@ const boss: FlatIconDef = {
   ],
 };
 
+/* ------------------------------------------------------------------ */
+/* A recording kept (#551, Today's row only): a microphone. A tall      */
+/* capsule head on a short stem and a wide foot, in the set's mint, its */
+/* right side in shade and a light on the head's upper left, as every   */
+/* mark here is lit. Three pills, so it holds its shape at 56px.        */
+/* ------------------------------------------------------------------ */
+const kept: FlatIconDef = {
+  name: "microphone",
+  fit: { scale: 1, dy: 0 },
+  layers: [
+    {
+      part: "base",
+      tone: "base",
+      shapes: [
+        { kind: "pill", cx: 50, cy: 34, w: 38, h: 56 },
+        { kind: "pill", cx: 50, cy: 72, w: 12, h: 22 },
+        { kind: "pill", cx: 50, cy: 88, w: 46, h: 11 },
+      ],
+    },
+    {
+      part: "shade",
+      tone: "shade",
+      clip: ["base"],
+      shapes: [poly([[56, 0], [100, 0], [100, 100], [56, 100]], 0)],
+    },
+    {
+      part: "light",
+      tone: "light",
+      minPx: LIGHT_MIN_PX,
+      shapes: [{ kind: "pill", cx: 41, cy: 21, w: 9, h: 15 }],
+    },
+  ],
+};
 
-export const STAT_ICONS = { streak, xp, best, freeze, hostile, boss } as const;
+export const STAT_ICONS = { streak, xp, best, freeze, hostile, boss, kept } as const;
 export type StatFlatKind = keyof typeof STAT_ICONS;
 export const STAT_FLAT_KINDS = Object.keys(STAT_ICONS) as StatFlatKind[];

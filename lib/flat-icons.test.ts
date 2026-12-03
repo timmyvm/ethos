@@ -84,10 +84,10 @@ const roles = (kind: FlatKind) => [...new Set(FLAT_ICONS[kind].layers.map((l) =>
 const tone = (vars: Map<string, string>, kind: string, role: string) => vars.get(`--fi-${kind}-${role}`)!;
 
 describe("the flat set", () => {
-  it("is the six stats and the fifteen lessons' objects, each drawn once", () => {
-    expect(STAT_FLAT_KINDS).toEqual(["streak", "xp", "best", "freeze", "hostile", "boss"]);
+  it("is the seven stats and the fifteen lessons' objects, each drawn once", () => {
+    expect(STAT_FLAT_KINDS).toEqual(["streak", "xp", "best", "freeze", "hostile", "boss", "kept"]);
     expect(LESSON_FLAT_KINDS).toHaveLength(15);
-    expect(FLAT_KINDS).toHaveLength(21);
+    expect(FLAT_KINDS).toHaveLength(22);
     for (const k of STAT_FLAT_KINDS) expect(k in LESSON_ICONS, k).toBe(false);
   });
 

@@ -19,12 +19,15 @@ import type { StatFlatKind } from "@/components/icons/flat/stat-drawings";
  *  - `boss`: a blue mountain with a red pennant on its snow cap, the
  *    weekly boss, the week's big climb (#503).
  *
- * The last two mark a mode, not a count, and are never drawn unlit.
+ *  - `kept`: a mint microphone, a recording left past 30 seconds and
+ *    kept until midnight (#551), on Today's row that scores it.
+ *
+ * The last three mark a mode, not a count, and are never drawn unlit.
  *
  * Controls and the tab bar stay line icons (components/Icon.tsx): a
  * thing you press is drawn as a line, a thing you earned is an object.
  */
-export const STAT_KINDS = ["streak", "best", "freeze", "xp", "trophy", "hostile", "boss"] as const;
+export const STAT_KINDS = ["streak", "best", "freeze", "xp", "trophy", "hostile", "boss", "kept"] as const;
 export type StatKind = (typeof STAT_KINDS)[number];
 
 /** The flat drawing each kind is (components/icons/flat/stat-drawings.ts). */
@@ -36,4 +39,5 @@ export const STAT_FLAT_KIND: Record<StatKind, StatFlatKind> = {
   trophy: "best",
   hostile: "hostile",
   boss: "boss",
+  kept: "kept",
 };

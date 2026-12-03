@@ -78,6 +78,8 @@ import {
   type RepSpine,
 } from "@/lib/client-data";
 import { bossWeekField } from "@/lib/boss";
+import { dropKept, keepable, keepTake, keptTakes, keptToday } from "@/lib/kept-take";
+import { recordingName } from "@/lib/log";
 import { syncCoins } from "@/lib/coin-sync";
 import { COIN_PER_STREAK_DAY, COMEBACK_BONUS, COMEBACK_LINE, isComebackTake } from "@/lib/coins";
 import { markOffered, offeredOn, rideOffer, rideTarget, type RideTo } from "@/lib/ride-win";
@@ -992,6 +994,48 @@ function RepScreen() {
   const recRef = useRef<Take | null>(null);
   /** When the take on now started: a tester's record_stop says how long it ran. */
   const takeStartedAt = useRef(0);
+  const takeHref = useRef("/rep");
+  /*
+   * A take left past half a practice is kept (#551, docs/closure.md row
+   * 10): what the screen would throw away when it is left mid-take goes
+   * to this phone's kept store instead, until midnight, and Today offers
+   * it as one row that scores it. Never a game's round, never the boss,
+   * never under KEEP_FROM_S; never sent without that tap.
+   */
+  const keepLeft = useCallback((r: Take) => {
+    const seconds = ranFor(takeStartedAt.current);
+    const cfg = configRef.current;
+    if (!keepable({ seconds, game: !!gameOfLessonId(cfg.lessonId), boss: !!cfg.topic })) return;
+    const blob = new Blob(r.chunks, { type: r.recorder.mimeType });
+    if (blob.size === 0) return;
+    const spokenAt = Date.now();
+    const fields: Record<string, string> = {
+      lessonId: cfg.lessonId,
+      mode: cfg.kind,
+      mods: cfg.mods.map((m) => m.id).join(","),
+      xpMultiplier: String(cfg.xpMultiplier),
+      /* Its voice only: a camera's frames are not kept. */
+      captureMode: "voice",
+      tzOffset: String(new Date(spokenAt).getTimezoneOffset()),
+    };
+    if (r.envelope.length > 0) {
+      fields.envelope = serializeEnvelope({ levels: [...r.envelope], rate: ENVELOPE_RATE, clock: true });
+    }
+    const id = newOutboxId(cfg.lessonId);
+    const at = new URL(takeHref.current, window.location.origin);
+    at.searchParams.delete("kept");
+    void (async () => {
+      const owner = (await currentSession().catch(() => null))?.userId ?? null;
+      await keepTake({
+        id,
+        href: `${at.pathname}${at.search}`,
+        name: recordingName({ lesson_id: cfg.lessonId, mode: cfg.kind }),
+        seconds,
+        keptOn: dayKey(new Date(spokenAt)),
+        rep: { id, createdAt: spokenAt, audio: blob, filename: `rep.${blob.type.includes("mp4") ? "mp4" : "webm"}`, fields, owner },
+      });
+    })();
+  }, []);
   const videoElRef = useRef<HTMLVideoElement | null>(null);
   /** A start is opening the device: further taps wait for it. */
   const startingRef = useRef(false);
@@ -1571,6 +1615,29 @@ function RepScreen() {
     }
   }, [teardown, score]);
 
+  /*
+   * Today's "Score it" on a kept take (#551): `?kept=<id>` on this same
+   * recording screen. The take goes into the outbox now, as Stop's would,
+   * so it survives a dead network, leaves the kept store, and is scored
+   * as if Stop had been tapped when it was left. A take past its midnight,
+   * or already scored, is not there and the screen is the idle one.
+   */
+  const keptId = searchParams.get("kept");
+  const keptRan = useRef(false);
+  useEffect(() => {
+    if (!keptId || keptRan.current) return;
+    keptRan.current = true;
+    void (async () => {
+      const take = keptToday(await keptTakes(), dayKey(new Date()));
+      if (!take || take.id !== keptId) return;
+      const held = await outboxPut(take.rep);
+      await dropKept(take.id);
+      setAudioUrl(URL.createObjectURL(take.rep.audio));
+      phaseRef.current = "analyzing";
+      await score(replayForm(take.rep), held ? take.rep.id : null);
+    })();
+  }, [keptId, score]);
+
   const startRep = useCallback(async () => {
     // One take at a time. A second tap while the device opens (a double
     // tap, a slow permission bubble), or a tap with a take already live,
@@ -1853,6 +1920,9 @@ function RepScreen() {
       thoughtRef.current = false;
       // A tester on consent version 3 (a no-op for everyone else).
       takeStartedAt.current = Date.now();
+      /* Where it is spoken, for a take kept when the screen is left (#551):
+         by then the address is already the next screen's. */
+      takeHref.current = `${window.location.pathname}${window.location.search}`;
       testerRecord("record_start", { video: captureModeRef.current === "voice_video" });
     } catch (e) {
       // Let go of whatever this start opened before it threw (#412).
@@ -1988,8 +2058,10 @@ function RepScreen() {
     // does, so the mic is never on behind a Record button.
     const r = recRef.current;
     if (r) {
-      // A take already stopping sent its own stop; a live one is thrown away.
+      // A take already stopping sent its own stop; a live one is thrown
+      // away, or kept past half a practice (#551).
       const live = phaseRef.current === "recording";
+      if (live) keepLeft(r);
       try {
         r.recorder.stop();
         r.videoRecorder?.stop();
@@ -2166,6 +2238,7 @@ function RepScreen() {
             discarded: true,
             seconds: ranFor(takeStartedAt.current),
           });
+          keepLeft(r);
         }
         try {
           r.recorder.stop();

@@ -996,7 +996,8 @@ function DemosSpeech({
      cell at no height, so the bubble rests at the widest from the first
      frame and only its height answers the line being said (the coin
      holds the rows, intro-a-1). */
-  const held = (replies ?? []).filter((r) => r !== reply);
+  /* Bands can share a reply (#552): each line is held once. */
+  const held = [...new Set(replies ?? [])].filter((r) => r !== reply);
   /* The second line is quieter than his voice: body size in stone. */
   const lineClass = "mt-1 text-body text-stone-500 text-pretty";
   /*
@@ -1090,22 +1091,154 @@ function DemosSpeech({
       </>
     );
   }
-  /* intro-a-24: the bubble hugs its line (no flex-1), as the
-     reference's does, and the grid above keeps it the width of the
-     wider of question and reply. */
+  /*
+   * #552 (Timothy, 4 Dec: "lots of empty space in the prompt"): the bubble
+   * hugs what he is saying now, as wide as its longest line and as tall as
+   * its lines. The room every line this question can say is held OUTSIDE
+   * the bubble, by an invisible copy of the widest and tallest of them, so
+   * the answers under it still never move when his reply replaces the
+   * question (intro-a-1). The width is measured from the real line boxes
+   * (BubbleFit): a wrapped, balanced line leaves no box behind it.
+   */
+  const now = reply ? [reply] : said;
   return (
     <div className="mt-6 flex items-start gap-3">
       <Talker talking={talking} className="shrink-0">
         {art}
       </Talker>
-      <div ref={bubble} className={`min-w-0 ${pop}`}>
-        <SpeechBubble tail="left" voice="lead">
-          {words}
-        </SpeechBubble>
-      </div>
+      <BubbleFit
+        lines={now}
+        classes={["text-balance", lineClass]}
+        held={[said, ...[...new Set(replies ?? [])].map((r) => [r])]}
+        bubbleRef={bubble}
+        pop={pop}
+        speech={
+          reply ? (
+            <div>
+              <TalkLines
+                key={reply}
+                lines={[reply]}
+                lead={lead}
+                instant={replyLive}
+                ariaHidden={live}
+                classes={["text-balance"]}
+                onTalking={setTalking}
+              />
+              <h1 className="sr-only">{title}</h1>
+            </div>
+          ) : (
+            <TalkLines
+              key={said.join("\n")}
+              lines={said}
+              lead={lead}
+              firstAs="h1"
+              classes={["text-balance", lineClass]}
+              onTalking={setTalking}
+            />
+          )
+        }
+      />
       <p className="sr-only" aria-live="polite" aria-atomic="true">
         {(announce === undefined ? reply : announce) ?? ""}
       </p>
+    </div>
+  );
+}
+
+/**
+ * The side bubble, fitted (#552). Three layers in one grid cell that
+ * takes the row's free width:
+ *  - the room: an invisible bubble holding every line this question can
+ *    say, stacked, so the row is as tall as the tallest of them and the
+ *    answers below never move;
+ *  - the measure: an invisible bubble with the words he is saying now as
+ *    real text, at the full width, whose line boxes give the longest line;
+ *  - the bubble: the visible one, at the top, that wide and no wider.
+ * Measured again whenever the words or the room's width change.
+ */
+function BubbleFit({
+  lines,
+  classes,
+  held,
+  bubbleRef,
+  pop,
+  speech,
+}: {
+  lines: string[];
+  classes: string[];
+  held: string[][];
+  bubbleRef: RefObject<HTMLDivElement | null>;
+  pop: string;
+  /** What he says, drawn inside the visible bubble: lines, never prose. */
+  speech: ReactNode;
+}) {
+  const room = useRef<HTMLDivElement>(null);
+  const measure = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState<number | null>(null);
+  const key = lines.join("\n");
+  useLayoutEffect(() => {
+    const box = measure.current;
+    const outer = room.current;
+    if (!box || !outer) return;
+    const fit = () => {
+      const bubble = box.firstElementChild as HTMLElement | null;
+      if (!bubble) return;
+      let left = Infinity;
+      let right = -Infinity;
+      for (const el of Array.from(bubble.querySelectorAll("[data-fit-line]"))) {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        for (const r of Array.from(range.getClientRects())) {
+          if (r.width === 0) continue;
+          left = Math.min(left, r.left);
+          right = Math.max(right, r.right);
+        }
+      }
+      if (!Number.isFinite(left)) return;
+      const cs = getComputedStyle(bubble);
+      const frame =
+        parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth);
+      setWidth(Math.min(outer.clientWidth, Math.ceil(right - left + frame) + 1));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    ro.observe(outer);
+    return () => ro.disconnect();
+  }, [key]);
+  return (
+    <div ref={room} className="relative grid min-w-0 flex-1">
+      <div aria-hidden className="invisible [grid-area:1/1]">
+        <SpeechBubble tail="left" voice="lead">
+          <div className="grid">
+            {held.map((said) => (
+              <div key={said.join("\n")} className="[grid-area:1/1]">
+                {said.map((l, k) => (
+                  <SaysGhost key={k} text={l} className={classes[k] ?? classes[classes.length - 1]} />
+                ))}
+              </div>
+            ))}
+          </div>
+        </SpeechBubble>
+      </div>
+      <div ref={measure} aria-hidden className="pointer-events-none invisible absolute inset-x-0 top-0">
+        <SpeechBubble tail="left" voice="lead">
+          {lines.map((l, k) => (
+            <p key={k} data-fit-line className={classes[k] ?? classes[classes.length - 1]}>
+              {l}
+            </p>
+          ))}
+        </SpeechBubble>
+      </div>
+      <div
+        ref={bubbleRef}
+        data-bubble-fit
+        className={`self-start justify-self-start [grid-area:1/1] ${pop}`}
+        style={width === null ? undefined : { width }}
+      >
+        <SpeechBubble tail="left" voice="lead">
+          {speech}
+        </SpeechBubble>
+      </div>
     </div>
   );
 }

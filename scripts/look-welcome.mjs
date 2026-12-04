@@ -39,9 +39,7 @@ const ANSWERS = [
   /* The goal, the place and the beat went with #501. */
   { id: "pains", type: "row", labels: ["I rush", "I ramble"] },
   { id: "level", type: "row", labels: ["A bit, a class or a few talks"] },
-  /* The hour is said in the device's own form after mount ("6 pm"),
-     so the row is found by its word (intro-b-19). */
-  { id: "time", type: "row", labels: [/^Evening/] },
+  /* The hour went with #552: the first recording's glance asks it. */
 ];
 
 // Hinting off: headless Linux Chromium rounds each glyph advance to a
@@ -137,12 +135,28 @@ async function shootTheme(theme) {
     await next();
   }
 
+  /* The plan being made (#552): mid-tick, then on to the plan by itself. */
+  await page.getByRole("heading", { name: "Hand-crafting your lessons" }).waitFor();
+  await shot("crafting", 1300);
+  await page.getByText("Your first month").waitFor({ timeout: 8000 });
   await shot("plan", 1100);
   // The account ask, the walk's last screen (#277). The plan's tap says
   // Next when it opens the ask; Start is kept for the floor (intro-b-10).
+  await sleep(600);
   await page.getByRole("button", { name: "Next", exact: true }).click();
-  // The pact stands between (#528, scripts/look-pact.mjs is its camera).
-  await page.getByRole("dialog", { name: "Shake to promise" }).getByRole("button", { name: "Not now" }).click();
+  // The pact stands between (#528, scripts/look-pact.mjs is its camera),
+  // the way on since #552: no "Not now". Held, as a phone that cannot shake.
+  const pact = page.getByRole("dialog", { name: "Shake to promise" });
+  await pact.waitFor({ timeout: 10000 });
+  await shot("pact", 900);
+  if (await pact.getByRole("button", { name: "Not now" }).count()) console.log("FAIL  the pact still offers Not now");
+  const hold = page.locator('[role="dialog"] button[aria-label^="Shake your phone"]');
+  const at = await hold.boundingBox();
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await page.mouse.down();
+  await sleep(2200);
+  await page.mouse.up();
+  await pact.getByRole("button", { name: "Next", exact: true }).click();
   await page.getByText("Keep this").waitFor();
   await shot("account", 900);
   await context.close();

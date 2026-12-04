@@ -55,6 +55,7 @@ import {
 } from "@/lib/answers";
 import {
   markWelcomed,
+  CRAFTING,
   NAME_FIELD,
   PLAN_COPY,
   QUESTIONS,
@@ -63,6 +64,7 @@ import {
   storedAccount,
   type QuestionId,
 } from "@/lib/onboarding";
+import { motionReduced } from "@/components/Talk";
 import { setAudioSession } from "@/lib/audio-session";
 import { closeIntroSound, playPick, unlockIntroSound } from "@/lib/intro-sound";
 import { introDue, introHref, nextLesson, UNITS } from "@/lib/path";
@@ -111,6 +113,7 @@ import { useRovingRadio } from "@/lib/use-roving-radio";
 type Step =
   | { kind: "room" }
   | { kind: "question"; id: QuestionId }
+  | { kind: "crafting" }
   | { kind: "plan" }
   | { kind: "account" };
 
@@ -130,6 +133,13 @@ const STEPS: Step[] = [
    * is the hour's own second line now, said where the hour is chosen.
    */
   ...QUESTIONS.map((q): Step => ({ kind: "question", id: q.id })),
+  /*
+   * The plan being made (#552), where the hour stood: the same step
+   * number (5), so a walk stored there resumes here and moves on to the
+   * plan. It ticks through what the plan does with the answers, then
+   * goes on by itself.
+   */
+  { kind: "crafting" },
   { kind: "plan" },
   /*
    * The account ask (#277). Last, after the plan, because the plan is
@@ -297,7 +307,8 @@ function Walk() {
   const [signedIn, setSignedIn] = useState(false);
   /*
    * The pact (#528): the plan's tap opens it once, then goes where the
-   * tap went (the account ask, or the floor). Its "Not now" goes there too.
+   * tap went (the account ask, or the floor). Since #552 it has no "Not
+   * now": the walk ends on the promise.
    */
   const [pact, setPact] = useState<null | "next" | "floor">(null);
   const router = useRouter();
@@ -550,6 +561,10 @@ function Walk() {
     );
   }
 
+  if (step.kind === "crafting") {
+    return <Crafting stepKey={i} travel={travel} n={i} onDone={() => go(i + 1)} onBack={() => go(i - 1)} />;
+  }
+
   if (step.kind === "account") {
     return (
       <AccountStep
@@ -588,7 +603,8 @@ function Walk() {
   const owed = !editing && !promised();
   return (
     <>
-    {pact && <ShakePact onDone={pactDone} onSkip={pactDone} />}
+    {/* The promise ends the walk (#552): no "Not now". */}
+    {pact && <ShakePact onDone={pactDone} />}
     <LessonScreen
       stepKey={i}
       travel={travel}
@@ -596,9 +612,10 @@ function Walk() {
          /you are doors you tap, never somewhere a swipe drops you. */
       swipe={{
         next: !editing && needsAccount !== false ? () => (owed ? promise("next") : go(i + 1)) : undefined,
-        back: () => go(i - 1),
+        /* Back past the plan being made, to the last question (#552). */
+        back: () => go(i - 2),
       }}
-      onBack={() => go(i - 1)}
+      onBack={() => go(i - 2)}
       /* The bar runs on to the plan and the account ask (#501). */
       header={editing ? undefined : <WalkBar n={i} of={BAR_STEPS} />}
       /*
@@ -876,6 +893,85 @@ function Progress({ n, of }: { n: number; of: number }) {
  * account ask, which have nothing to skip, so the bar is one length from
  * the name to the last step.
  */
+/**
+ * The plan being made (#552): Demos with his clipboard, and the three
+ * things the plan does with the answers, ticked off one at a time
+ * (CRAFTING.stepMs each), then on to the plan by itself. Next waits,
+ * grey, as on every question, until the last one ticks. Reduced motion
+ * ticks them at once and goes on after a beat.
+ */
+function Crafting({
+  stepKey,
+  travel,
+  n,
+  onDone,
+  onBack,
+}: {
+  stepKey: number;
+  travel: "next" | "back";
+  n: number;
+  onDone: () => void;
+  onBack: () => void;
+}) {
+  const [ticked, setTicked] = useState(0);
+  const all = CRAFTING.steps.length;
+  const done = ticked >= all;
+  useEffect(() => {
+    if (motionReduced()) {
+      setTicked(all);
+      return;
+    }
+    const timers = CRAFTING.steps.map((_, k) => setTimeout(() => setTicked(k + 1), (k + 1) * CRAFTING.stepMs));
+    return () => timers.forEach(clearTimeout);
+  }, [all]);
+  useEffect(() => {
+    if (!done) return;
+    const t = setTimeout(onDone, motionReduced() ? 900 : 650);
+    return () => clearTimeout(t);
+    // onDone moves the walk on once; a new one each render changes nothing.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [done]);
+  return (
+    <LessonScreen
+      stepKey={stepKey}
+      travel={travel}
+      swipe={{ back: onBack }}
+      onBack={onBack}
+      header={<WalkBar n={n} of={BAR_STEPS} />}
+      speech="beside"
+      title={CRAFTING.title}
+      controls={
+        <ol data-crafting className="mt-6 flex flex-col gap-3" aria-live="polite">
+          {CRAFTING.steps.map((line, k) => {
+            const on = ticked > k;
+            const now = ticked === k;
+            return (
+              <li key={line} data-ticked={on || undefined} className="flex min-h-14 items-center gap-3 rounded-control border-2 border-b-4 border-edge px-4">
+                <span
+                  aria-hidden
+                  className={`flex size-7 shrink-0 items-center justify-center rounded-full ${
+                    on ? "bg-sage-600 text-white" : "border-2 border-edge"
+                  }`}
+                >
+                  {on ? <IconCheck size={16} /> : now ? <span className="crafting-dot" /> : null}
+                </span>
+                <span className={`font-display text-detail font-bold ${on || now ? "" : "text-stone-500"}`}>{line}</span>
+                <span className="sr-only">{on ? ", done" : ""}</span>
+              </li>
+            );
+          })}
+        </ol>
+      }
+      art={
+        <div className="relative size-[clamp(96px,16vh,140px)] [container-type:size]">
+          <IntroDemos pose="clipboard" size={140} fit pop halo={{ tone: "mint", kind: "coin" }} />
+        </div>
+      }
+      action={{ label: "Next", onPress: onDone, disabled: !done }}
+    />
+  );
+}
+
 function WalkBar({ n, of, onSkip }: { n: number; of: number; onSkip?: () => void }) {
   return (
     <div className="flex items-center gap-4">

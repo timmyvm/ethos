@@ -46,7 +46,12 @@ const STEPS = 7;
  * opened this ticks and the shake is sound and sight. Press and hold does
  * the same on a laptop, or with motion refused.
  */
-export function ShakePact({ onDone, onSkip }: { onDone: () => void; onSkip: () => void }) {
+/**
+ * `onSkip` absent, the promise is the way on (#552, Timothy, 4 Dec: "you
+ * have to finish onboarding with a promise"): no "Not now", and Escape
+ * leaves nothing. Press and hold stays for a phone that cannot shake.
+ */
+export function ShakePact({ onDone, onSkip }: { onDone: () => void; onSkip?: () => void }) {
   const [p, setP] = useState(0);
   const [done, setDone] = useState(false);
   const state = useRef<ShakeState>(START);
@@ -131,7 +136,7 @@ export function ShakePact({ onDone, onSkip }: { onDone: () => void; onSkip: () =
   }, [done]);
 
   useEffect(() => {
-    const esc = (e: KeyboardEvent) => e.key === "Escape" && !done && onSkip();
+    const esc = (e: KeyboardEvent) => e.key === "Escape" && !done && onSkip?.();
     window.addEventListener("keydown", esc);
     return () => window.removeEventListener("keydown", esc);
   }, [done, onSkip]);
@@ -187,7 +192,8 @@ export function ShakePact({ onDone, onSkip }: { onDone: () => void; onSkip: () =
         ) : (
           <>
             <h1 className="large-title" style={{ color: "inherit" }}>{PACT_COPY.title}</h1>
-            <p className="mt-3 text-detail">{PACT_COPY.line}</p>
+            <p className="mt-3 text-read text-balance">{PACT_COPY.line}</p>
+            <p className="font-display mt-1.5 text-detail font-bold">{PACT_COPY.why}</p>
             <p className={`mt-2 text-caption ${lit ? "text-white/85" : "text-stone-500"}`}>{PACT_COPY.how}</p>
           </>
         )}
@@ -205,7 +211,7 @@ export function ShakePact({ onDone, onSkip }: { onDone: () => void; onSkip: () =
             <TapTick />
           </button>
         </div>
-      ) : (
+      ) : onSkip ? (
         <button
           type="button"
           onClick={onSkip}
@@ -213,7 +219,7 @@ export function ShakePact({ onDone, onSkip }: { onDone: () => void; onSkip: () =
         >
           {PACT_COPY.skip}
         </button>
-      )}
+      ) : null}
     </div>,
     document.body
   );

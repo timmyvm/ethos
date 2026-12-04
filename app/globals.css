@@ -1679,6 +1679,23 @@ body::after {
 :root[data-motion="reduce"] .turn-fill {
   animation: none;
 }
+/* The plan being made (#552): the line being ticked now, a dot that breathes. */
+.crafting-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--color-ink);
+  animation: crafting-pulse var(--duration-celebrate) var(--ease-in-out) infinite alternate;
+}
+@keyframes crafting-pulse {
+  to {
+    opacity: 0.3;
+    transform: scale(0.7);
+  }
+}
+:root[data-motion="reduce"] .crafting-dot {
+  animation: none;
+}
 /* What the count answers (the delta, the line under it) waits for it to land: the turn is the window before the answer. */
 .turn-after {
   animation: fade-in var(--duration-base) var(--ease-out) var(--duration-turn) backwards;

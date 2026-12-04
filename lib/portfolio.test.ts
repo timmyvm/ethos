@@ -52,8 +52,10 @@ describe("the mapping", () => {
    *
    * So: every pain replies, because each one names what gets measured.
    * Every level replies, because each one moves `frameStep` or
-   * `intros`. Exactly one age band replies, the one whose prompt pool
-   * is not "all". And the goal, the place and the hour say nothing —
+   * `intros`. Every age band replies (#552, Timothy: "under 18 has text
+   * change but the rest dont"), each naming the prompt pool it sets:
+   * school for under 18, every pool for the rest. And the goal, the
+   * place and the hour say nothing —
    * the goal because the plan two screens later IS that answer and
    * saying it early spoils it, the place because it narrows the same
    * prompt pool the age question already spoke about, and the hour
@@ -67,7 +69,9 @@ describe("the mapping", () => {
     for (const p of PAINS) expect([p.id, Boolean(p.reply)]).toEqual([p.id, true]);
     for (const l of LEVELS) expect([l.id, Boolean(l.reply)]).toEqual([l.id, true]);
     for (const b of AGE_BANDS) {
-      expect([b.id, Boolean(b.reply)]).toEqual([b.id, b.pool !== "all"]);
+      expect([b.id, Boolean(b.reply)]).toEqual([b.id, true]);
+      /* The line names the pool the band sets, so two bands on one pool say one line. */
+      expect([b.id, b.reply.includes("school")]).toEqual([b.id, b.pool === "school"]);
     }
     for (const list of [GOALS, CONTEXTS, TIMES]) {
       for (const o of list) expect(o).not.toHaveProperty("reply");
@@ -109,18 +113,16 @@ describe("the mapping", () => {
   });
 
   /**
-   * The hour question promises NOTHING (#249). It writes
-   * `prefs.reminderHour` and asks for no permission, so nothing rings
-   * until someone grants one somewhere else entirely; a screen that
-   * says "sets your daily reminder" has written a cheque the walk
-   * cannot cash. It says WHEN, and the notification vocabulary stays
-   * on the settings screen that can actually deliver it.
+   * The walk asks no hour (#552, Timothy: "remove that. Make it so that
+   * after the first lesson. ask when"). The first recording's glance
+   * asks it (#430), on the screen that can ask for the permission and
+   * send the reminder. The hour labels themselves stay plain times
+   * (#249): the glance's button says "Remind me", never the label.
    */
-  it("never promises a notification on the screen that cannot send one", () => {
+  it("never asks the hour before the first recording", () => {
+    expect(QUESTIONS.map((q) => q.id)).not.toContain("time");
     const PROMISE = /\b(remind(er|ers|s)?|notif\w*|alert\w*|nudge\w*|ping\w*|buzz\w*)\b/i;
-    const time = QUESTIONS.find((q) => q.id === "time")!;
-    const strings = [...TIMES.map((t) => t.label), time.title, time.line ?? ""];
-    for (const s of strings) expect([s, PROMISE.test(s)]).toEqual([s, false]);
+    for (const s of TIMES.map((t) => t.label)) expect([s, PROMISE.test(s)]).toEqual([s, false]);
   });
 });
 

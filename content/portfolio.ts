@@ -29,17 +29,16 @@
 export type Pool = "all" | "school" | "work" | "social" | "online";
 
 /**
- * Only the first band changes anything, so only the first band gets a
- * line. The other three carry an explicit `undefined` rather than no
- * field at all: silence is a value here, and a table where the property
- * is simply missing reads as an oversight (and types as a union the
- * caller has to widen by hand).
+ * Every band gets a line (#552, Timothy, 4 Dec: "under 18 has text
+ * change but the rest dont"). Under 18 drops the job prompts; the other
+ * three keep every prompt, so they say the same true thing: where the
+ * prompts will come from.
  */
 export const AGE_BANDS = [
   { id: "u18", label: "Under 18", pool: "school", reply: "Your prompts will come from school and life." },
-  { id: "18_24", label: "18 to 24", pool: "all", reply: undefined },
-  { id: "25_34", label: "25 to 34", pool: "all", reply: undefined },
-  { id: "35_plus", label: "35 and up", pool: "all", reply: undefined },
+  { id: "18_24", label: "18 to 24", pool: "all", reply: "Your prompts will come from work, study and life." },
+  { id: "25_34", label: "25 to 34", pool: "all", reply: "Your prompts will come from work, study and life." },
+  { id: "35_plus", label: "35 and up", pool: "all", reply: "Your prompts will come from work, study and life." },
 ] as const satisfies readonly { id: string; label: string; pool: Pool; reply?: string }[];
 
 export const BOSSES = {

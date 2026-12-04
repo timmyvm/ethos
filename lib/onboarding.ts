@@ -80,8 +80,25 @@ export const QUESTIONS: readonly {
   { id: "ageBand", title: "How old are you?" },
   { id: "pains", title: "What do you notice when you talk?", line: "Pick up to three, or Skip if you're not sure." },
   { id: "level", title: "How much have you practised?" },
-  { id: "time", title: "When do you want your minute?", line: "It takes 60 seconds. Pick when you're usually home." },
+  /* The hour went from here (#552, Timothy, 4 Dec: "remove that. Make
+     it so that after the first lesson, ask when. straight away"): the
+     first recording's glance asks it (#430), the moment there is a
+     minute to want again. */
 ];
+
+/**
+ * The plan being made (#552): between the last question and the plan,
+ * "like all the other apps after they ask u questions" (Timothy, 4 Dec).
+ * Each line is a step the plan really takes with the answers
+ * (lib/portfolio.ts buildPortfolio), ticked off in turn; nothing is
+ * claimed that was not done.
+ */
+export const CRAFTING = {
+  title: "Hand-crafting your lessons",
+  steps: ["Reading your answers", "Choosing what to measure first", "Setting your first month"],
+  /** How long each line takes to tick, ms; the screen moves on after the last. */
+  stepMs: 900,
+} as const;
 
 /** The name field's own furniture: it is the one answer you type. */
 export const NAME_FIELD = {
@@ -114,6 +131,8 @@ export const PLAN_COPY = {
 export const PACT_COPY = {
   title: "Shake to promise",
   line: "Five minutes of speaking, every day.",
+  /** Timothy, 4 Dec: whose promise it is. Its own line, under the promise. */
+  why: "Not for me, for you.",
   how: "Shake your phone, or press and hold.",
   done: "You promised",
   next: "Next",
@@ -131,11 +150,12 @@ export const ACCOUNT_LINE = "Save your plan, then you speak for 60 seconds.";
 
 /**
  * /you's way into an unfinished walk opens on the age (`ROAD_INVITE_STEP`),
- * so it counts the questions from there: four since #501 (it said
- * "Five" over six before). lib/onboarding.test.ts holds the count.
+ * so it counts the questions from there: three since #552 took the hour
+ * out (four since #501, "Five" over six before). lib/onboarding.test.ts
+ * holds the count.
  */
 export const ROAD_INVITE_STEP: QuestionId = "ageBand";
-export const ROAD_INVITE = "Four questions, then a first month.";
+export const ROAD_INVITE = "Three questions, then a first month.";
 
 /** Supabase-js persists its session under `sb-<project-ref>-auth-token`. */
 const SB_SESSION = /^sb-.+-auth-token$/;

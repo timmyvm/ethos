@@ -1081,7 +1081,8 @@ function DemosSpeech({
     return (
       <>
         <div ref={bubble} className={`max-w-[330px] self-center ${pop}`}>
-          <SpeechBubble tail="down" className="text-center">
+          {/* The introduction's voice, as beside him (#556: the crafting beat). */}
+          <SpeechBubble tail="down" voice="lead" className="text-center">
             {words}
           </SpeechBubble>
         </div>

@@ -937,7 +937,11 @@ function Crafting({
       swipe={{ back: onBack }}
       onBack={onBack}
       header={<WalkBar n={n} of={BAR_STEPS} />}
-      speech="beside"
+      /* A moment, not a question (#556): his line over his head and the
+         three ticks under him, the block centred, so he stands at a real
+         size instead of a 112pt corner over half a screen of nothing. */
+      speech="above"
+      center
       title={CRAFTING.title}
       controls={
         <ol data-crafting className="mt-6 flex flex-col gap-3" aria-live="polite">
@@ -962,8 +966,8 @@ function Crafting({
         </ol>
       }
       art={
-        <div className="relative size-[clamp(96px,16vh,140px)] [container-type:size]">
-          <IntroDemos pose="clipboard" size={140} fit pop halo={{ tone: "mint", kind: "coin" }} />
+        <div className="relative mx-auto size-[clamp(132px,24vh,208px)] [container-type:size]">
+          <IntroDemos pose="clipboard" size={208} fit pop halo={{ tone: "mint", kind: "coin" }} />
         </div>
       }
       action={{ label: "Next", onPress: onDone, disabled: !done }}

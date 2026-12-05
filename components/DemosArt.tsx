@@ -3,17 +3,17 @@
 import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { DemosClip, hasClip } from "@/components/DemosClip";
-import { DemosFace } from "@/components/DemosFace";
 
 /**
  * Demos on the introduction's screens (DECISIONS #233): one full-body
  * pose per screen from the set that shares a baseline, and one loop
  * per pose, transform and opacity only, stilled by `data-motion`.
  *
- * The elephant since #527 (scripts/place-elephant.py): his open mouth
- * and his raised arms carry speaking and celebrating, so nothing is
- * drawn over the art. It is `aria-hidden`; the art is decoration and
- * the screen's words carry the meaning.
+ * The accents (sound arcs, sparkles) are not in the art. The speaking
+ * and celebrating poses were rendered plain, and the arcs and sparkles
+ * are drawn here in the brand's own tokens, so they can move on their
+ * own clock and follow the theme. Every overlay is `aria-hidden`; the
+ * art is decoration and the screen's words carry the meaning.
  */
 export type Pose =
   | "wave"
@@ -61,8 +61,9 @@ const GROUND: Record<string, string> = {
  * nothing but "picture"; never a tap, never earned, never paid.
  *
  * Coral is for the small things (a glyph tile, a plan step), never for
- * ground he stands on: he is a soft orange with no outline, and on coral
- * his edge disappears. His rooms are the tones beside him: sun, sky, mint.
+ * ground he stands on: he is rust and terracotta, and a coral room is
+ * his own fur colour, so his edge disappears into it. His rooms are the
+ * tones that complement him: sun, sky, mint.
  */
 export type Tone = "sun" | "sky" | "coral" | "mint";
 
@@ -71,7 +72,7 @@ export type Tone = "sun" | "sky" | "coral" | "mint";
  * 1024 for the big stages (280pt on a 3x phone wants 840), at 512 in
  * /demos-512 for every place he stands 170pt or less, where the 1024 file
  * was four times the pixels the phone had to decode and hold, and at 768
- * in /demos-768 (#508, scripts/place-elephant.py) for 171 to 256pt, the
+ * in /demos-768 (#508, scripts/cut-pose-768.mjs) for 171 to 256pt, the
  * boss's stage and every DemosArt at its 180 default: what a 3x phone
  * draws there, at about 55 KB a pose against 100.
  */
@@ -238,20 +239,15 @@ export function DemosArt({
               to one scale, and a plain URL is one `preloadPose` can warm
               before the screen that needs it arrives. The strip showed him
               landing 300ms after his own words. */}
-          {/* The pose loop moves the still and his face together (#531),
-              so a lid never drifts off an eye mid-sway. */}
-          <div className={`demos-loop relative h-full w-full ${loop}`}>
-            <Image
-              src={poseSrc(pose, size)}
-              alt=""
-              width={size}
-              height={size}
-              priority
-              unoptimized
-              className={`demos ${clipLive ? "opacity-0" : ""} block h-full w-full`}
-            />
-            {!clipLive && <DemosFace pose={pose} talks={talkLayer} />}
-          </div>
+          <Image
+            src={poseSrc(pose, size)}
+            alt=""
+            width={size}
+            height={size}
+            priority
+            unoptimized
+            className={`demos ${loop} ${clipLive ? "opacity-0" : ""} block h-full w-full`}
+          />
           {/* The clip starts and ends on this still, so the swap is
               invisible; until it has drawn a frame the still is all
               there is, and if it never does, nothing changed. */}
@@ -263,6 +259,8 @@ export function DemosArt({
               onLive={setClipLive}
             />
           )}
+          {pose === "speaking" && <SoundArcs />}
+          {pose === "celebrate" && <Sparkles />}
         </div>
         </TalkLayer>
       </div>
@@ -273,4 +271,64 @@ export function DemosArt({
 /** The layer his talking moves, where he talks; nothing anywhere else. */
 function TalkLayer({ on, children }: { on: boolean; children: React.ReactNode }) {
   return on ? <div className="demos-talk relative h-full w-full">{children}</div> : <>{children}</>;
+}
+
+/**
+ * Three arcs beside the mouth, fading in one after another. Amber is
+ * the mascot's own accent (brand.md); the stroke is `currentColor` so
+ * the colour is one token.
+ */
+function SoundArcs() {
+  return (
+    <svg
+      viewBox="0 0 40 60"
+      className="absolute text-amber"
+      /* Measured on the 3D render: his cheek fur reaches 80% across at
+         28 to 32% down, the raised paw starts 35% down between 83 and
+         95%, and the ear ends at 78%. The clear air is right of the
+         head and above the paw, so the arcs live at (82 to 94%, 14 to
+         31%) and read as coming off his face, not out of his hand. */
+      style={{ left: "82%", top: "14%", width: "12%", height: "17%" }}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={4}
+      strokeLinecap="round"
+    >
+      {[0, 1, 2].map((i) => (
+        <path
+          key={i}
+          className="arc"
+          style={{ "--i": i } as React.CSSProperties}
+          d={`M ${6 + i * 10} ${30 - 12 - i * 6} q ${8 + i * 3} ${12 + i * 6} 0 ${24 + i * 12}`}
+        />
+      ))}
+    </svg>
+  );
+}
+
+/** Three four-point sparkles around the head, twinkling out of step. */
+function Sparkles() {
+  /* Clear of both raised arms on the 3D render: one above the left paw
+     (the paw starts 27% down), two up and out right. */
+  const at = [
+    { x: 10, y: 16 },
+    { x: 84, y: 9 },
+    { x: 93, y: 38 },
+  ];
+  return (
+    <svg
+      viewBox="0 0 100 100"
+      className="absolute inset-0 h-full w-full text-amber"
+      fill="currentColor"
+    >
+      {at.map((p, i) => (
+        <path
+          key={i}
+          className="spark"
+          style={{ "--i": i, transformOrigin: `${p.x}px ${p.y}px` } as React.CSSProperties}
+          d={`M ${p.x} ${p.y - 7} Q ${p.x} ${p.y} ${p.x + 7} ${p.y} Q ${p.x} ${p.y} ${p.x} ${p.y + 7} Q ${p.x} ${p.y} ${p.x - 7} ${p.y} Q ${p.x} ${p.y} ${p.x} ${p.y - 7} Z`}
+        />
+      ))}
+    </svg>
+  );
 }

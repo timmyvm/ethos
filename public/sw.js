@@ -26,10 +26,12 @@
  * so a phone holding v23 would keep the glass that vanished on its disc.
  * v25 (#527): Demos is the elephant at every path the red panda held.
  * v26 (#530): the elephant redrawn flat at the same paths.
+ * v27 (#555): the red panda back at every path, his idle clips with him,
+ * so a phone holding v26 would keep the elephant.
  * The worker itself registers once the first screen is drawn
  * (components/ServiceWorker.tsx), not beside it.
  */
-const CACHE = "ethos-v26";
+const CACHE = "ethos-v27";
 
 const SHELL = [
   "/",

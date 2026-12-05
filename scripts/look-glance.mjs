@@ -735,8 +735,11 @@ for (const size of SIZES) {
   await page.click('button[data-record="start"]', { force: true });
   await page.waitForSelector('button[aria-label="Stop and score this recording"]', { timeout: 20000 });
   /* Five seconds of the fake mic, so the glance's first moment (0:01.7
-     to 0:04.2) is inside the take and can be heard playing on. */
-  await sleep(5000);
+     to 0:04.2) is inside the take and can be heard playing on; the
+     recording screen is shot halfway, Demos listening (#555). */
+  await sleep(2500);
+  await page.screenshot({ path: `${OUT}${TAG}-${VARIANT}-${size.name}-recording.png` });
+  await sleep(2500);
   await page.click('button[aria-label="Stop and score this recording"]', { force: true });
 
   if (VARIANT === "tester") {

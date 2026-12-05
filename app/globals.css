@@ -1876,6 +1876,26 @@ body::after {
     transform: translateY(0) rotate(0deg);
   }
 }
+@keyframes arc-in {
+  0%,
+  100% {
+    opacity: 0.15;
+  }
+  40%,
+  70% {
+    opacity: 1;
+  }
+}
+@keyframes twinkle {
+  from {
+    opacity: 0.35;
+    transform: scale(0.75);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
 .demos-idle {
   animation: idle 2.4s var(--ease-in-out) infinite alternate;
 }
@@ -1896,39 +1916,6 @@ body::after {
 }
 .demos-nod {
   animation: demos-nod 460ms var(--ease-spring);
-}
-/*
- * His face moving (#531, components/DemosFace.tsx). A lid is the cream
- * round his eyes with a black lash line under it, flat, two hard stops:
- * shut for about a tenth of a second every 5.4s, each Demos on his own
- * delay. The mouth opens from the top of his smile while he talks, moved
- * by components/Talk.tsx, and is shut otherwise.
- */
-.demos-lid {
-  position: absolute;
-  border-radius: 50%;
-  background: linear-gradient(#ffddb0 76%, #1e1a17 76%);
-  transform: scaleY(0);
-  transform-origin: 50% 0;
-  animation: demos-blink 5.4s linear infinite;
-  pointer-events: none;
-}
-@keyframes demos-blink {
-  0%,
-  92.5%,
-  100% {
-    transform: scaleY(0);
-  }
-  94%,
-  95.5% {
-    transform: scaleY(1);
-  }
-}
-.demos-mouth {
-  position: absolute;
-  transform: scale(0);
-  transform-origin: 52% 50%;
-  pointer-events: none;
 }
 
 /*
@@ -2038,6 +2025,14 @@ body::after {
   content: attr(data-text);
 }
 
+.arc {
+  animation: arc-in 1.8s var(--ease-in-out) infinite;
+  animation-delay: calc(var(--i, 0) * 0.3s);
+}
+.spark {
+  animation: twinkle 1.2s var(--ease-in-out) infinite alternate;
+  animation-delay: calc(var(--i, 0) * 0.4s);
+}
 :root[data-motion="reduce"]
   :is(
     .demos-idle,
@@ -2046,7 +2041,8 @@ body::after {
     .demos-tilt,
     .demos-breath,
     .demos-nod,
-    .demos-lid
+    .arc,
+    .spark
   ) {
   animation: none;
 }

@@ -365,8 +365,7 @@ export function DemosFigure({
   delayMs,
   still = false,
 }: {
-  /** Any pose; only one with a clip (lib/idle-clips.ts) plays one. */
-  pose: string;
+  pose: ClipPose;
   src: string;
   width: number;
   height: number;
@@ -389,7 +388,7 @@ export function DemosFigure({
         priority
         className={`${className} ${live ? "opacity-0" : ""}`}
       />
-      {!still && hasClip(pose) && <DemosClip pose={pose} delayMs={delayMs} onLive={setLive} />}
+      {!still && <DemosClip pose={pose} delayMs={delayMs} onLive={setLive} />}
     </>
   );
 }

@@ -13,7 +13,7 @@
  *
  * Demos's head sits on the ground itself, no tile, so the same mark
  * belongs to the white room and the dark one (`public/splash-demos.webp`,
- * cut by scripts/place-elephant.py: the home-screen icon's own face, so the
+ * cut by scripts/make-icons.py: the home-screen icon's own face, so the
  * tap and the screen it opens show one Demos, #310). The wordmark rises
  * under it, then the whole thing lifts off the finished screen. `SplashLift` (components/SplashLift.tsx) lifts it once React
  * has hydrated, the fonts are in and a floor of 900ms has passed, so a
@@ -21,7 +21,7 @@
  * runs, a CSS fallback fades it out on its own (globals.css, `.splash`).
  */
 
-/** Demos's face on the splash (cut by scripts/place-elephant.py). */
+/** Demos's face on the splash (cut by scripts/make-icons.py). */
 export const SPLASH_IMAGE = "/splash-demos.webp";
 
 export function Splash() {

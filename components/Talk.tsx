@@ -185,28 +185,17 @@ export function TalkLines({
  */
 export function useTalkMotion(host: RefObject<HTMLElement | null>, talking: boolean) {
   const anim = useRef<Animation | null>(null);
-  const jaw = useRef<Animation | null>(null);
   useEffect(() => {
     const el = host.current?.querySelector<HTMLElement>(".demos-talk");
     if (!el || typeof el.animate !== "function" || motionReduced()) return;
-    // His mouth opens and shuts while he talks (#531), quicker than the bob.
-    const mouth = el.querySelector<HTMLElement>(".demos-mouth");
     if (talking) {
       if (anim.current) return;
       anim.current = el.animate(
         [{ transform: "translateY(0) scale(1, 1)" }, { transform: "translateY(-3.5%) scale(0.985, 1.03)" }],
         { duration: 170, iterations: Infinity, direction: "alternate", easing: "ease-in-out" }
       );
-      jaw.current = mouth?.animate([{ transform: "scale(0.3)" }, { transform: "scale(1)" }], {
-        duration: 120,
-        iterations: Infinity,
-        direction: "alternate",
-        easing: "ease-in-out",
-      }) ?? null;
       return;
     }
-    jaw.current?.cancel();
-    jaw.current = null;
     const a = anim.current;
     if (!a) return;
     anim.current = null;
@@ -218,8 +207,6 @@ export function useTalkMotion(host: RefObject<HTMLElement | null>, talking: bool
     () => () => {
       anim.current?.cancel();
       anim.current = null;
-      jaw.current?.cancel();
-      jaw.current = null;
     },
     []
   );

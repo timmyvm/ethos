@@ -7,6 +7,7 @@ import {
   askedOn,
   askHour,
   askHours,
+  askIsMoment,
   declined,
   deniedLine,
   firstScoredToday,
@@ -135,6 +136,18 @@ describe("askHour", () => {
   });
 });
 
+describe("askIsMoment", () => {
+  it("is the first ask this phone ever shows, and only an ask with its tap (#554)", () => {
+    expect(askIsMoment("ask", null)).toBe(true);
+    // Asked on an earlier day: the quiet line in the cue's slot.
+    expect(askIsMoment("ask", "2026-11-08")).toBe(false);
+    // The Home Screen steps and a blocked phone's line are never the sheet.
+    expect(askIsMoment("install", null)).toBe(false);
+    expect(askIsMoment("denied", null)).toBe(false);
+    expect(askIsMoment(null, null)).toBe(false);
+  });
+});
+
 describe("the ask's words", () => {
   it("are short, calm, plain, and never a dash", () => {
     const all = [
@@ -148,6 +161,10 @@ describe("the ask's words", () => {
       ASK_COPY.installSteps,
       deniedLine(true),
       deniedLine(false),
+      ASK_COPY.momentChosen,
+      ASK_COPY.momentLine,
+      ASK_COPY.remind,
+      ASK_COPY.done,
     ];
     for (const s of all) {
       expect(s).not.toMatch(/—|–/);

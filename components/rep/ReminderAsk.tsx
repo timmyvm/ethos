@@ -1,10 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { IconChevron } from "@/components/Icon";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { DemosArt } from "@/components/DemosArt";
+import { IconCheck, IconChevron } from "@/components/Icon";
+import { Overlay, useOverlayClose } from "@/components/ui/Overlay";
+import { TapTick } from "@/components/ui/TapTick";
 import { dayKey } from "@/lib/challenge";
 import { inAppBrowser } from "@/lib/in-app";
-import { readPrefs } from "@/lib/prefs";
+import { prefersReducedMotion, readPrefs } from "@/lib/prefs";
 import { saveAccountHour } from "@/lib/reminder-account";
 import {
   ASK_COPY,
@@ -12,6 +15,7 @@ import {
   askHours,
   askPlatform,
   askedOn,
+  askIsMoment,
   clearNotNow,
   declined,
   deniedLine,
@@ -33,6 +37,7 @@ import {
 import { armedHere, armInTap, readyRegistration, type ArmResult } from "@/lib/reminders";
 import { testerNote } from "@/lib/tester-signal";
 import { useWindowLabel } from "@/lib/time-label";
+import { ACTION_CLASS } from "@/lib/ui";
 
 type Status = "ask" | "saving" | "saved" | "failed" | "denied" | "install" | "gone";
 
@@ -44,7 +49,19 @@ interface Setup {
   chosen: boolean;
   ios: boolean;
   hours: number[];
+  /**
+   * The first time this phone is ever asked (#554, Timothy, 4 Dec: "after
+   * the first lesson. ask when. straight away"): its own sheet once the
+   * score has landed, Demos with his clock, the hour as the field, one
+   * tap. Every ask after it is the quiet line in the cue's slot.
+   */
+  moment: boolean;
 }
+
+/** The score's count, its stars and his line land in about this long; the sheet rises after. */
+const MOMENT_AFTER_MS = 2400;
+/** A saved reminder says so this long before the sheet goes. */
+const SAVED_HOLD_MS = 1500;
 
 /**
  * The reminder ask on the glance (DECISIONS #430): Demos's cue for next
@@ -60,6 +77,11 @@ interface Setup {
  * open: a tester's glance asks "Did 665 feel right?" first and this
  * after the answer saves, one question at a time (#430 review). Nothing
  * is marked until it shows.
+ *
+ * The first ask this phone ever shows is not in the slot (#554,
+ * `askIsMoment`): `sheet` rises over the glance once the score has
+ * landed, and the slot keeps his cue. `defer` holds it while something
+ * else is over the glance.
  */
 export function useGlanceReminder({
   scored,
@@ -67,6 +89,7 @@ export function useGlanceReminder({
   startedAt,
   compact = false,
   hold = false,
+  defer = false,
 }: {
   scored: boolean;
   firstToday: boolean;
@@ -80,7 +103,9 @@ export function useGlanceReminder({
   compact?: boolean;
   /** Another question is open on the glance: wait until it is answered. */
   hold?: boolean;
-}): { kind: AskKind | null; words: string; node: ReactNode } {
+  /** Something is over the glance (a sheet, a question before the score): the first ask's sheet waits for it. */
+  defer?: boolean;
+}): { kind: AskKind | null; words: string; node: ReactNode; sheet: ReactNode } {
   /* "Remind me 6 to 8 pm": the window the push comes in (#529). */
   const hourLabel = useWindowLabel();
   const [setup, setSetup] = useState<Setup | null>(null);
@@ -88,6 +113,14 @@ export function useGlanceReminder({
   const [hour, setHour] = useState(0);
   const [reg, setReg] = useState<ServiceWorkerRegistration | null>(null);
   const [shown, setShown] = useState(false);
+  /* The first ask's sheet: up, then gone for good once it leaves. */
+  const [open, setOpen] = useState(false);
+  const [over, setOver] = useState(false);
+  /* What the sheet's way out reads: a choice made, or a Not now. */
+  const statusRef = useRef<Status>("ask");
+  useEffect(() => {
+    statusRef.current = status;
+  }, [status]);
 
   /* Decided once, after mount: everything it reads is this phone's. */
   useEffect(() => {
@@ -114,7 +147,14 @@ export function useGlanceReminder({
     });
     if (!kind) return;
     const h = askHour(new Date(startedAt || Date.now()), prefs.reminderHour, prefs);
-    setSetup({ kind, hour: h, chosen: prefs.reminderHour === h, ios: plat.ios, hours: askHours(prefs) });
+    setSetup({
+      kind,
+      hour: h,
+      chosen: prefs.reminderHour === h,
+      ios: plat.ios,
+      hours: askHours(prefs),
+      moment: askIsMoment(kind, askedOn()),
+    });
     setHour(h);
     setStatus(kind);
     if (kind === "ask") {
@@ -129,8 +169,17 @@ export function useGlanceReminder({
      never showed has not spent the day. No hour goes on the account from
      the Safari tab (#430 review): nobody chose it there, and the
      installed app read it back as "picked". */
+  /* The first ask rises once the score has landed, and waits while
+     anything else is over the glance. */
+  useEffect(() => {
+    if (!setup?.moment || hold || defer || open || over) return;
+    const t = window.setTimeout(() => setOpen(true), prefersReducedMotion() ? 600 : MOMENT_AFTER_MS);
+    return () => window.clearTimeout(t);
+  }, [setup, hold, defer, open, over]);
+
   useEffect(() => {
     if (!setup || hold || shown) return;
+    if (setup.moment && !open) return;
     setShown(true);
     const today = dayKey(new Date());
     markAsked(today);
@@ -143,7 +192,7 @@ export function useGlanceReminder({
       markDeniedTold();
       testerNote("Reminder: blocked line shown");
     }
-  }, [setup, hold, shown]);
+  }, [setup, hold, shown, open]);
 
   const settle = useCallback((h: number, r: ArmResult) => {
     if (r.ok) {
@@ -178,7 +227,46 @@ export function useGlanceReminder({
     testerNote("Reminder: not now");
   };
 
-  if (!setup || hold || status === "gone") return { kind: null, words: "", node: null };
+  if (setup?.moment) {
+    const label = hourLabel(hour);
+    return {
+      kind: setup.kind,
+      words: "",
+      node: null,
+      sheet:
+        open && !over ? (
+          <Overlay
+            label={setup.chosen ? ASK_COPY.momentChosen : ASK_COPY.fresh}
+            onLeave={() => {
+              /* Any way out with nothing chosen (Not now, the scrim, a
+                 drag, Escape) is a Not now: it rests as one does. */
+              if (statusRef.current === "ask") {
+                markNotNow(dayKey(new Date()));
+                testerNote("Reminder: not now");
+              }
+            }}
+            onClose={() => {
+              setOpen(false);
+              setOver(true);
+            }}
+            className="w-full max-w-[430px]"
+          >
+            <ReminderMoment
+              title={setup.chosen ? ASK_COPY.momentChosen : ASK_COPY.fresh}
+              label={label}
+              hour={hour}
+              hours={setup.hours}
+              hourLabel={hourLabel}
+              status={status}
+              ios={setup.ios}
+              onHour={setHour}
+              onRemind={remind}
+            />
+          </Overlay>
+        ) : null,
+    };
+  }
+  if (!setup || hold || status === "gone") return { kind: null, words: "", node: null, sheet: null };
   const label = hourLabel(hour);
   const question = setup.chosen ? ASK_COPY.chosen : ASK_COPY.fresh;
 
@@ -313,5 +401,128 @@ export function useGlanceReminder({
       </p>
     );
   }
-  return { kind: setup.kind, words, node };
+  return { kind: setup.kind, words, node, sheet: null };
+}
+
+/**
+ * The first ask's sheet (#554). Demos with his clock, the question, what
+ * a reminder does in one line, the hour as the field (the phone's own
+ * wheel under it), and one tap. Not now, the scrim, a drag and Escape all
+ * leave the same way, and each is a Not now. Saved, it says when the
+ * first one comes and goes by itself; the room for the tap is held, so
+ * nothing jumps.
+ */
+function ReminderMoment({
+  title,
+  label,
+  hour,
+  hours,
+  hourLabel,
+  status,
+  ios,
+  onHour,
+  onRemind,
+}: {
+  title: string;
+  label: string;
+  hour: number;
+  hours: number[];
+  hourLabel: (h: number) => string;
+  status: Status;
+  ios: boolean;
+  onHour: (h: number) => void;
+  onRemind: () => void;
+}) {
+  const close = useOverlayClose(() => {});
+  useEffect(() => {
+    if (status !== "saved") return;
+    const t = window.setTimeout(close, SAVED_HOLD_MS);
+    return () => window.clearTimeout(t);
+  }, [status, close]);
+  const saving = status === "saving";
+  const denied = status === "denied";
+  return (
+    <div
+      data-reminder-moment
+      className="elev-3 w-full max-w-[430px] rounded-t-sheet bg-raised px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2"
+    >
+      <div aria-hidden className="mx-auto h-1 w-10 rounded-full bg-stone-300" />
+      <div className="mt-3 flex justify-center">
+        <DemosArt pose="clock" size={120} pop halo={{ tone: "sky", kind: "coin" }} />
+      </div>
+      <h2 className="font-display mt-4 text-center text-title font-extrabold text-balance">{title}</h2>
+      <p className="mx-auto mt-1.5 max-w-[30ch] text-center text-read text-balance text-stone-600">
+        {denied ? deniedLine(ios) : ASK_COPY.momentLine}
+      </p>
+      {!denied && (
+        /* The hour is the field: the window the push comes in, as the
+           phone's own wheel. Disabled once it is saving or saved. */
+        <label
+          className={`press relative mt-5 flex min-h-14 items-center justify-center gap-1.5 rounded-control border border-edge bg-surface font-display text-detail font-bold focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ink ${
+            saving || status === "saved" ? "opacity-60" : ""
+          }`}
+        >
+          <span className="sr-only">{ASK_COPY.picker}</span>
+          <span aria-hidden>{label}</span>
+          <span aria-hidden className="text-stone-500">
+            <IconChevron size={18} />
+          </span>
+          <select
+            data-reminder-hour
+            value={hour}
+            disabled={saving || status === "saved"}
+            onChange={(e) => onHour(Number(e.target.value))}
+            className="absolute inset-0 cursor-pointer appearance-none opacity-0"
+          >
+            {hours.map((h) => (
+              <option key={h} value={h}>
+                {hourLabel(h)}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
+      {status === "failed" && (
+        <p role="alert" className="mt-3 text-center text-detail text-stone-500">
+          {ASK_COPY.failed}
+        </p>
+      )}
+      <div className="mt-4">
+        {status === "saved" ? (
+          <p role="status" className="flex min-h-12 items-center justify-center gap-2 font-display text-detail font-bold">
+            <IconCheck size={20} />
+            {ASK_COPY.saved(label)}
+          </p>
+        ) : denied ? (
+          <button type="button" onClick={close} className={`${ACTION_CLASS} relative`}>
+            {ASK_COPY.done}
+            <TapTick />
+          </button>
+        ) : (
+          <button
+            type="button"
+            data-reminder-remind
+            onClick={onRemind}
+            disabled={saving}
+            aria-busy={saving}
+            className={`${ACTION_CLASS} relative ${saving ? "opacity-60" : ""}`}
+          >
+            {status === "failed" ? ASK_COPY.retry : ASK_COPY.remind}
+            {!saving && <TapTick />}
+          </button>
+        )}
+        {/* Not now's row is held when it goes, so the sheet never shrinks under a finger. */}
+        <button
+          type="button"
+          onClick={close}
+          disabled={saving}
+          className={`press mt-1 min-h-11 w-full text-link font-semibold text-stone-500 ${
+            status === "saved" || denied ? "invisible" : ""
+          }`}
+        >
+          {ASK_COPY.notNow}
+        </button>
+      </div>
+    </div>
+  );
 }

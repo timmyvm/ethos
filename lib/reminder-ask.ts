@@ -135,6 +135,17 @@ export function askHours(prefs: Pick<Prefs, "quietFrom" | "quietTo">): number[] 
   return Array.from({ length: 24 }, (_, h) => h).filter((h) => !insideQuietHours(h, prefs as Prefs));
 }
 
+/**
+ * The first ask this phone ever shows is its own sheet once the score has
+ * landed (#554, Timothy: "after the first lesson. ask when. straight
+ * away"): Demos with his clock, the hour as the field, one tap. Every ask
+ * after it, on a later day, is the quiet line in the cue's slot, and the
+ * Home Screen steps and a blocked phone's line are always that line.
+ */
+export function askIsMoment(kind: AskKind | null, asked: string | null): boolean {
+  return kind === "ask" && asked === null;
+}
+
 /** The words, in one place (COPY-RULES: short, no dashes, one line each). */
 export const ASK_COPY = {
   fresh: "Same time tomorrow?",
@@ -152,6 +163,11 @@ export const ASK_COPY = {
   deniedIos: "Notifications are off for Ethos. Turn them on in Settings, Notifications, Ethos.",
   deniedBrowser: "Notifications are blocked for Ethos. Allow them in this browser's site settings.",
   picker: "Reminder hour",
+  /* The first ask, its own sheet (#554): the hour as the field, one tap. */
+  momentChosen: "Your reminder isn't on yet",
+  momentLine: "One a day, only on days you haven't practised yet.",
+  remind: "Remind me",
+  done: "Done",
 } as const;
 
 export const deniedLine = (ios: boolean) => (ios ? ASK_COPY.deniedIos : ASK_COPY.deniedBrowser);

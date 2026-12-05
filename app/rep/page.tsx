@@ -3294,16 +3294,6 @@ function Results({
      slot. Before, both asked at once: eleven taps, Demos at 85px. */
   const [matchAnswered, setMatchAnswered] = useState(false);
   const asksMatch = showsMatchCheck({ tester, scorable: result.scorable !== false, clientId: resultKey });
-  const reminder = useGlanceReminder({
-    scored: result.scorable !== false,
-    firstToday,
-    startedAt,
-    compact: asksMatch,
-    /* One thing at a time (#491): the glance that says the jump is partly
-       the new pause scoring asks nothing else. The ask is held, unspent,
-       for the next day's first take. */
-    hold: (asksMatch && !matchAnswered) || rulesNoteFor !== null,
-  });
   /*
    * The match check (migration 0020): a tester's one question about the
    * score, on the glance under Demos's line, so it is asked after the
@@ -3347,6 +3337,19 @@ function Results({
       : "";
   /* The door's sheet, "The whole recording", over the glance. */
   const [sheetOpen, setSheetOpen] = useState(false);
+  const reminder = useGlanceReminder({
+    scored: result.scorable !== false,
+    firstToday,
+    startedAt,
+    compact: asksMatch,
+    /* One thing at a time (#491): the glance that says the jump is partly
+       the new pause scoring asks nothing else. The ask is held, unspent,
+       for the next day's first take. */
+    hold: (asksMatch && !matchAnswered) || rulesNoteFor !== null,
+    /* The first ask is its own sheet (#554): it waits while a tester is
+       asked how it felt, and while the whole recording's sheet is up. */
+    defer: askingFelt || sheetOpen,
+  });
   const stopTake = take.pause;
   useEffect(() => {
     stopTake();
@@ -4473,6 +4476,9 @@ function Results({
           )}
         </FooterShelf>
       </main>
+
+      {/* The first reminder ask, its own moment once the score has landed (#554). */}
+      {reminder.sheet}
 
       {sheetOpen && (
         <WholeRecording

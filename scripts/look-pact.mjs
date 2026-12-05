@@ -1,8 +1,9 @@
 /**
  * The camera for the pact (#528): the plan, its tap, the pact waiting,
- * part made by three shakes, and made. The shakes are real
+ * part made by one shake and by three, sinking back while still, and
+ * made (#553: the oval swells smoothly and sinks back). The shakes are real
  * `devicemotion` events, so the detector (lib/shake.ts) is what grows
- * the disc; the last stretch is a press and hold, the laptop's way.
+ * the oval; the last stretch is a press and hold, the laptop's way.
  *
  *   node scripts/look-pact.mjs after       docs/look/pact/<shot>-after-{light,dark}.png
  */
@@ -52,12 +53,16 @@ for (const theme of ["light", "dark"]) {
         await new Promise((r) => setTimeout(r, 130));
       }
     }, n);
-  await shake(3);
-  await shot("pact-shaken", 120);
+  await shake(1);
+  await shot("pact-shake1", 350);
+  await shake(2);
+  await shot("pact-shaken", 350);
+  // Still for a second and a half: the oval sinks back, smoothly.
+  await shot("pact-sinking", 1500);
 
   if (theme === "light") {
     // The shake that makes the promise, as a strip: 0, 80, 160, 240 and
-    // 400ms after it. One jolt at a time until the disc stands at 6 of 7.
+    // 400ms after it. One jolt at a time until the promise stands past 0.85.
     const jolt = (x) =>
       page.evaluate((x) => {
         window.dispatchEvent(new DeviceMotionEvent("devicemotion", { accelerationIncludingGravity: { x, y: 9.8, z: 0 } }));

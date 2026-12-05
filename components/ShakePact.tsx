@@ -34,14 +34,35 @@ export function askMotion(): void {
 
 /** A hold fills the promise in this long, for a phone that cannot shake. */
 const HOLD_MS = 1600;
-/** The disc grows in this many sprung steps, one a shake. */
+/** The steps a hold sounds in, as about seven shakes would. */
 const STEPS = 7;
+/**
+ * The oval (#553, Timothy: "an orange tone colour come out from the middle,
+ * smooth oval"): a third taller than wide, solid to 72% of its radius, then
+ * feathered to nothing. Sized so the solid part reaches the screen's
+ * corners only at the promise: its semi-axes are the corner's distance over
+ * 0.7, a hair inside the 72% stop.
+ */
+const OVAL_TALL = 1.3;
+const OVAL_W = `calc(2 * hypot(50vw / 0.7, 50vh / ${0.7 * OVAL_TALL}))`;
+const OVAL_H = `calc(${2 * OVAL_TALL} * hypot(50vw / 0.7, 50vh / ${0.7 * OVAL_TALL}))`;
+/** How quickly the oval follows the promise, in ms: smooth, never a jump. */
+const FOLLOW_MS = 110;
+/**
+ * The oval's size is the promise to this power: a straight line covered
+ * most of the phone by the third of seven shakes, so the last four showed
+ * almost nothing. Curved, each shake shows.
+ */
+const GROW = 1.35;
+/** The oval stands behind every word from here (the words' box at 390 by 844 clears it at 0.39). */
+const LIT_AT = 0.42;
 
 /**
  * The pact (#528, after Bump's shake): the person shakes the phone and an
- * orange disc grows from the middle of the screen with each shake, a
- * rising note and, where the phone can (Android), a buzz. At the top it
- * fills the screen and says "You promised". Safari has no vibration, and
+ * orange oval swells smoothly out of the middle of the screen with each
+ * shake (#553), a rising note and, where the phone can (Android), a buzz;
+ * still, it sinks back. At the top it fills the screen and says "You
+ * promised". Safari has no vibration, and
  * an iPhone's tick only answers a real tap (#449), so there the tap that
  * opened this ticks and the shake is sound and sight. Press and hold does
  * the same on a laptop, or with motion refused.
@@ -52,8 +73,10 @@ const STEPS = 7;
  * leaves nothing. Press and hold stays for a phone that cannot shake.
  */
 export function ShakePact({ onDone, onSkip }: { onDone: () => void; onSkip?: () => void }) {
-  const [p, setP] = useState(0);
+  const [lit, setLit] = useState(false);
   const [done, setDone] = useState(false);
+  const oval = useRef<HTMLDivElement>(null);
+  const swell = useRef<HTMLDivElement>(null);
   const state = useRef<ShakeState>(START);
   const holding = useRef(false);
   const next = useRef<HTMLButtonElement>(null);
@@ -74,9 +97,14 @@ export function ShakePact({ onDone, onSkip }: { onDone: () => void; onSkip?: () 
       buzz(18);
       const f = 330 * 2 ** progress;
       playBlips([{ type: "triangle", freq: f, endFreq: f, peak: 0.03, attackS: 0.004, decayS: 0.09, at: 0 }]);
+      if (prefersReducedMotion()) return;
+      // Each shake swells the oval a breath past where it settles.
+      swell.current?.animate([{ transform: "scale(1)" }, { transform: "scale(1.06)" }, { transform: "scale(1)" }], {
+        duration: springMs(SPRING.thrown),
+        easing: "cubic-bezier(0.2, 0.8, 0.3, 1)",
+      });
       // The words take the shake with the phone.
-      if (!prefersReducedMotion())
-        words.current?.animate(
+      words.current?.animate(
           [
             { transform: "translateX(0)" },
             { transform: "translateX(-7px) rotate(-1.5deg)" },
@@ -110,7 +138,7 @@ export function ShakePact({ onDone, onSkip }: { onDone: () => void; onSkip?: () 
       if (!holding.current) held = Math.floor(progress * 7);
       if (progress >= 1) progress = 1;
       state.current = { ...s, progress };
-      setP(progress);
+      if (oval.current) oval.current.dataset.pactDisc = progress.toFixed(3);
       if (progress >= 1) return landed();
       raf = requestAnimationFrame(tick);
     };
@@ -120,6 +148,30 @@ export function ShakePact({ onDone, onSkip }: { onDone: () => void; onSkip?: () 
       cancelAnimationFrame(raf);
     };
   }, [done]);
+
+  /* The oval follows the promise every frame, eased, so it swells and sinks
+     smoothly instead of stepping; it runs on past the promise to the full
+     screen. Under reduced motion it stands where the promise is. */
+  useEffect(() => {
+    let raf = 0;
+    let last = performance.now();
+    let shown = 0;
+    let wasLit = false;
+    const frame = (now: number) => {
+      const dt = Math.min(64, now - last);
+      last = now;
+      const target = state.current.progress;
+      shown = prefersReducedMotion() ? target : shown + (target - shown) * (1 - Math.exp(-dt / FOLLOW_MS));
+      if (target >= 1 && 1 - shown < 0.002) shown = 1;
+      const size = shown ** GROW;
+      if (oval.current) oval.current.style.transform = `translate(-50%, -50%) scale(${size})`;
+      const nowLit = size >= LIT_AT;
+      if (nowLit !== wasLit) setLit((wasLit = nowLit));
+      if (shown < 1) raf = requestAnimationFrame(frame);
+    };
+    raf = requestAnimationFrame(frame);
+    return () => cancelAnimationFrame(raf);
+  }, []);
 
   /* The promise lands: its words spring in over the full orange. */
   useEffect(() => {
@@ -141,27 +193,24 @@ export function ShakePact({ onDone, onSkip }: { onDone: () => void; onSkip?: () 
     return () => window.removeEventListener("keydown", esc);
   }, [done, onSkip]);
 
-  const shown = done ? 1 : Math.floor(p * STEPS) / STEPS;
-  // White once the disc is wide enough to stand behind every word.
-  const lit = shown >= 3 / STEPS;
-  const spring = prefersReducedMotion()
-    ? undefined
-    : `transform ${springMs(SPRING.thrown)}ms ${springEasing(SPRING.thrown)}`;
   // On the body, so no animated step of the walk holds the fixed layer.
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={PACT_COPY.title} className="fixed inset-0 z-[80] overflow-hidden bg-ground">
-      {/* The screen's diagonal across, so it reaches the corners only at the promise. */}
-      <div
-        aria-hidden
-        data-pact-disc={shown}
-        className="pointer-events-none absolute left-1/2 top-1/2 rounded-full bg-[var(--color-pact)]"
-        style={{
-          width: "hypot(100vw, 100vh)",
-          height: "hypot(100vw, 100vh)",
-          transform: `translate(-50%, -50%) scale(${shown})`,
-          transition: spring,
-        }}
-      />
+      <div ref={swell} aria-hidden className="pointer-events-none absolute inset-0" style={{ transformOrigin: "50% 50%" }}>
+        <div
+          ref={oval}
+          data-pact-disc="0"
+          className="absolute left-1/2 top-1/2"
+          style={{
+            width: OVAL_W,
+            height: OVAL_H,
+            transform: "translate(-50%, -50%) scale(0)",
+            background:
+              "radial-gradient(closest-side, var(--color-pact) 72%, color-mix(in srgb, var(--color-pact) 55%, transparent) 86%, transparent 100%)",
+            willChange: "transform",
+          }}
+        />
+      </div>
       {!done && (
         <button
           type="button"

@@ -109,7 +109,7 @@ export const ROOM_COPY = {
    * what you will do in it, before anything asks for a mic. Jonathan, a
    * tester: "we don't even know what we're doing here."
    */
-  guide: "Let's start with a practice interview. Answer him out loud.",
+  guide: "I booked you a practice interview. Answer him out loud.",
   /** The one tap on the door: holding it is the gesture the asks ride on. */
   hold: "Hold to step in",
   /** The quiet way past the scene, on a train or in a library. */

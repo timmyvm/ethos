@@ -378,18 +378,18 @@ await sleep(250);
 ok("the left arrow moves it back", (await page.getByRole("radio", { name: "Under 18" }).getAttribute("aria-checked")) === "true");
 ok(
   "the one age band that changes the prompt pool says so",
-  await said("Your prompts will come from school and life.").isVisible()
+  await said("I'll pick topics from school and life.").isVisible()
 );
 /* intro-b-6, intro-a-25: in the accessibility tree the question stays the
    heading and the reply is read once (the live region), never twice and
    never a word at a time. */
 const tree = await page.locator("main").ariaSnapshot();
-const replyTimes = tree.split("Your prompts will come from school and life.").length - 1;
+const replyTimes = tree.split("I'll pick topics from school and life.").length - 1;
 ok(
   "a screen reader hears the question as the heading and the reply once",
   /heading "How old are you\?" \[level=1\]/.test(tree) && replyTimes === 1 &&
-    (await announced()) === "Your prompts will come from school and life.",
-  `${replyTimes}x reply; ${tree.split("\n").filter((l) => /heading|prompts/.test(l)).join(" | ")}`
+    (await announced()) === "I'll pick topics from school and life.",
+  `${replyTimes}x reply; ${tree.split("\n").filter((l) => /heading|topics/.test(l)).join(" | ")}`
 );
 await page.getByRole("button", { name: "Next", exact: true }).click();
 await sleep(300);
@@ -408,7 +408,7 @@ for (const n of ["I rush", "Um, like, you know", "I freeze on the spot"]) {
    take longer than the sleep to render. */
 ok(
   "he replies about the pain just tapped, not the first one",
-  await said("I'll count where you pause.")
+  await said("I'll mark where every pause falls.")
     .waitFor({ timeout: 3000 })
     .then(() => true)
     .catch(() => false)
@@ -487,7 +487,7 @@ await page.getByRole("button", { name: "Next", exact: true }).click();
 await said("Tim, you said rushing. Now it's a number.").waitFor();
 await nextTop("plan");
 ok("the plan opens on his line to them, by name", true);
-ok("and says what comes next", await said("Save it next, then you speak for 60 seconds.").isVisible());
+ok("and says what comes next", await said("Save it, then you speak for 60 seconds.").isVisible());
 ok("the bar runs on to the plan: 6 of 7", (await at()) === "6");
 /* Each step is a lead and a detail (intro-b-12). */
 const steps = await page.$$eval("main ol li", (els) =>

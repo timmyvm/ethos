@@ -32,13 +32,14 @@ export type Pool = "all" | "school" | "work" | "social" | "online";
  * Every band gets a line (#552, Timothy, 4 Dec: "under 18 has text
  * change but the rest dont"). Under 18 drops the job prompts; the other
  * three keep every prompt, so they say the same true thing: where the
- * prompts will come from.
+ * topics will come from ("topics", as Today's card says it; "prompts"
+ * is our word, not theirs).
  */
 export const AGE_BANDS = [
-  { id: "u18", label: "Under 18", pool: "school", reply: "Your prompts will come from school and life." },
-  { id: "18_24", label: "18 to 24", pool: "all", reply: "Your prompts will come from work, study and life." },
-  { id: "25_34", label: "25 to 34", pool: "all", reply: "Your prompts will come from work, study and life." },
-  { id: "35_plus", label: "35 and up", pool: "all", reply: "Your prompts will come from work, study and life." },
+  { id: "u18", label: "Under 18", pool: "school", reply: "I'll pick topics from school and life." },
+  { id: "18_24", label: "18 to 24", pool: "all", reply: "I'll pick topics from work, study and life." },
+  { id: "25_34", label: "25 to 34", pool: "all", reply: "I'll pick topics from work, study and life." },
+  { id: "35_plus", label: "35 and up", pool: "all", reply: "I'll pick topics from work, study and life." },
 ] as const satisfies readonly { id: string; label: string; pool: Pool; reply?: string }[];
 
 export const BOSSES = {
@@ -59,10 +60,10 @@ export const GOALS = [
  * plan names that number, `said` how the app repeats the answer back.
  */
 export const PAINS = [
-  { id: "fillers", label: "Um, like, you know", said: "fillers", unit: "filler", metric: "fillers", line: "your fillers a minute, counted with timestamps.", reply: "I'll count every filler, with its timestamp." },
-  { id: "rushing", label: "I rush", said: "rushing", unit: "pace", metric: "wpm", line: "your words a minute against the 130 to 160 zone.", reply: "I'll measure how fast you talk." },
+  { id: "fillers", label: "Um, like, you know", said: "fillers", unit: "filler", metric: "fillers", line: "your fillers a minute, counted with timestamps.", reply: "I'll count every filler. Nothing personal." },
+  { id: "rushing", label: "I rush", said: "rushing", unit: "pace", metric: "wpm", line: "your words a minute against the 130 to 160 zone.", reply: "I'll clock your words a minute." },
   { id: "trailing", label: "I trail off", said: "trailing off", unit: "structure", metric: "structure", line: "whether you end on your point, quoted from your words.", reply: "I'll check whether you end on your point." },
-  { id: "freezing", label: "I freeze on the spot", said: "freezing", unit: "fire", metric: "pause", line: "pauses between sentences, and pauses mid-sentence.", reply: "I'll count where you pause." },
+  { id: "freezing", label: "I freeze on the spot", said: "freezing", unit: "fire", metric: "pause", line: "pauses between sentences, and pauses mid-sentence.", reply: "I'll mark where every pause falls." },
   { id: "flat", label: "I sound flat", said: "sounding flat", unit: "pace", metric: "range", line: "how much your speed changes, and words you repeat.", reply: "I'll count the words you repeat." },
   { id: "rambling", label: "I ramble", said: "rambling", unit: "compression", metric: "structure", line: "one claim, one example, an ending.", reply: "I'll hold you to one claim, one example and an ending." },
 ] as const satisfies readonly { id: string; label: string; said: string; unit: string; metric: string; line: string; reply: string }[];
@@ -75,7 +76,7 @@ export const PAINS = [
  * table is not allowed to hold.
  */
 export const LEVELS = [
-  { id: "never", label: "Never practised", frameStep: true, intros: true, reply: "You get thirty seconds to think, and units teach first." },
+  { id: "never", label: "Never practised", frameStep: true, intros: true, reply: "You get 30 seconds to think, and units teach first." },
   { id: "some", label: "A bit, a class or a few talks", frameStep: false, intros: true, reply: "Every unit still teaches before it tests." },
   { id: "often", label: "Often, I present most weeks", frameStep: false, intros: false, reply: "Units skip the teaching. You start on the floor." },
 ] as const satisfies readonly { id: string; label: string; frameStep: boolean; intros: boolean; reply: string }[];

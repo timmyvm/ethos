@@ -532,8 +532,8 @@ export function AuthForm({
             )}
             {emailOnly && !signingIn && (
               <p className="mt-2 text-caption leading-relaxed text-stone-400">
-                Two steps: the link confirms this address, then you pick the
-                password you&apos;ll sign in with.
+                We&apos;ll email a link to confirm it, then you pick a
+                password.
               </p>
             )}
 

@@ -120,9 +120,10 @@ export const PLAN_COPY = {
   /**
    * The plan's guide (#501): what Next does and what comes after it.
    * Said under his line to them while the walk is being walked; editing
-   * from You has nowhere next to name.
+   * from You has nowhere next to name. It says "Save it", never "Save it
+   * next": the pact (#528) stands between the plan and the save.
    */
-  next: "Save it next, then you speak for 60 seconds.",
+  next: "Save it, then you speak for 60 seconds.",
   /** The same guide where there is nothing to save: an account is in. */
   start: "Tap Start, then speak for 60 seconds.",
 } as const;

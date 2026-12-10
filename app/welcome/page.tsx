@@ -718,7 +718,8 @@ function AccountStep({
       swipe={{ back: onBack }}
       onBack={onBack}
       header={bar}
-      title={name ? `Keep this, ${name}.` : "Keep this."}
+      /* A heading, not his bubble: no full stop (COPY-RULES, #454). */
+      title={name ? `Keep this, ${name}` : "Keep this"}
       line={ACCOUNT_LINE}
       /* intro-b-13: the title and the line share his axis. He says
          hello (intro-b-21): the plan's clipboard was one screen ago.

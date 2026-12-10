@@ -10,8 +10,8 @@ import { IconSwap } from "@/components/ui/IconSwap";
  *
  * An icon beside words is drawn at their stem. The stems are the faces'
  * own, measured in the page by `scripts/look-polish.mjs stems` (ink
- * across the middle of an "l" drawn at 400px): Outfit 600 0.131em, 700
- * 0.153em; Figtree 600 0.112em. An icon's weight is on the 24 grid, so
+ * across the middle of an "l" drawn at 400px): Lexend (#557) 600 0.142em,
+ * 700 0.160em. An icon's weight is on the 24 grid, so
  * the line it draws is weight times size over 24.
  *
  * An icon swap blurs the mark leaving as it fades (`IconSwap`).
@@ -29,16 +29,16 @@ const weight = (selector: string) => {
   if (!m) throw new Error(`no stroke-width on ${selector}`);
   return Number(m[1]);
 };
-const STEM = { outfit600: 0.131, outfit700: 0.153, figtree600: 0.112 };
+const STEM = { lexend600: 0.142, lexend700: 0.16 };
 
 describe("an icon beside words draws their stem (#474)", () => {
   const cases: [string, string, number, number, number][] = [
     // selector, the words, icon px, words px, stem per em
-    [".screen-bar-back > svg", "the back's word, Figtree 600 at 16", 22, 16, STEM.figtree600],
-    ["  .tap-arrow-disc > svg", "the tap's word, Outfit 700 at 15", 16, 15, STEM.outfit700],
-    // The foot's marks (#500): the flag and the check at 13, the wave at 14, beside Outfit 600 at 13.
-    [".home-fig-mark > svg", "the foot's line, Outfit 600 at 13", 13, 13, STEM.outfit600],
-    ['.home-fig-mark[data-mark="wave"] > svg', "the foot's line, Outfit 600 at 13", 14, 13, STEM.outfit600],
+    [".screen-bar-back > svg", "the back's word, Lexend 600 at 16", 22, 16, STEM.lexend600],
+    ["  .tap-arrow-disc > svg", "the tap's word, Lexend 700 at 15", 16, 15, STEM.lexend700],
+    // The foot's marks (#500): the flag and the check at 13, the wave at 14, beside Lexend 600 at 13.
+    [".home-fig-mark > svg", "the foot's line, Lexend 600 at 13", 13, 13, STEM.lexend600],
+    ['.home-fig-mark[data-mark="wave"] > svg', "the foot's line, Lexend 600 at 13", 14, 13, STEM.lexend600],
   ];
   for (const [selector, words, size, px, stem] of cases) {
     it(`${selector.trim()} within 5% of ${words}`, () => {
@@ -64,8 +64,8 @@ describe("an icon beside words draws their stem (#474)", () => {
     const back = block(".screen-bar-back");
     expect(back).toContain("font-size: 16px;");
     expect(back).toContain("font-weight: 600;");
-    expect(back, "the back's word is the body's Figtree").not.toContain("font-family");
-    expect(block("\nbody")).toContain("font-family: var(--font-figtree)");
+    expect(back, "the back's word is the body's face").not.toContain("font-family");
+    expect(block("\nbody")).toContain("font-family: var(--font-body-face)");
 
     const eyebrow = block("  .eyebrow");
     expect(eyebrow).toContain("font-family: var(--font-display-face)");

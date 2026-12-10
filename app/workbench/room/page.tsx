@@ -34,7 +34,7 @@ const bubbleStyle: CSSProperties = {
   color: "#17142b",
   borderRadius: 20,
   padding: "12px 16px",
-  fontFamily: "var(--font-figtree), system-ui, sans-serif",
+  fontFamily: "var(--font-body-face), system-ui, sans-serif",
   fontSize: 20,
   lineHeight: 1.3,
   boxShadow: "0 8px 24px rgba(8,6,26,0.35)",

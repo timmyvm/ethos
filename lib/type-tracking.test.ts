@@ -3,7 +3,11 @@ import { describe, expect, it } from "vitest";
 
 /**
  * Heavy type is tracked in as far as its letters allow and no further
- * (#454). Outfit at 700 and over is drawn close: `scripts/look-kerning.mjs`
+ * (#454). Since #557 the face is Lexend: its "ry" and "yw" touch at
+ * -0.015em at 700 and 800, so the ceiling is -0.012em at every size,
+ * and its own figures, kerned close, touch from -0.01em ("22", "23",
+ * "25"), so the number tokens sit at -0.005em. The history, in Outfit
+ * (#454): Outfit at 700 and over is drawn close: `scripts/look-kerning.mjs`
  * draws every letter pair of the app's own headings in the real face and
  * counts the ones whose ink joins. At -0.028em, the large title's old
  * value, nineteen did ("st" nine times over, "ct", "ru", "with"); at
@@ -12,12 +16,12 @@ import { describe, expect, it } from "vitest";
  * the ceiling for a line of letters at 700 or over, and -0.012em under
  * 34px.
  *
- * Numbers are not letters: digits stand apart at any of these values
- * (the script's second table) and keep their own tighter tracking.
+ * Numbers are not letters and keep their own tracking, measured in the
+ * script's second table.
  */
 const css = readFileSync("app/globals.css", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
-const CEILING = -0.015;
+const CEILING = -0.012;
 const UNDER_34 = -0.012;
 
 /** Every rule that sets a negative tracking: its selector, the tracking in em, and the weight and size it names. */
@@ -54,7 +58,7 @@ const NUMBERS = /^\.(home-num|home-num-line|stair-price)\b|\.home-num$/;
 const EXCEPTIONS = [".home-display.home-reel"];
 
 describe("heavy type is tracked in no further than its letters allow (#454)", () => {
-  it("no rule of letters at 700 or over is past -0.015em", () => {
+  it("no rule of letters at 700 or over is past -0.012em (Lexend, #557)", () => {
     const past = tracked().filter(
       (r) => r.em < CEILING - 1e-9 && (r.weight === null || r.weight >= 700) && !NUMBERS.test(r.selector) && !EXCEPTIONS.includes(r.selector)
     );
@@ -100,7 +104,8 @@ describe("heavy type is tracked in no further than its letters allow (#454)", ()
     expect(nums.map((t) => t.name).sort()).toEqual(["num-hero", "num-l", "num-m", "num-s", "num-xl"]);
     for (const t of nums) {
       expect(t.weight).toBe(800);
-      expect(t.em).toBeGreaterThanOrEqual(-0.03);
+      // Lexend's figures meet from -0.01em (#557).
+      expect(t.em, t.name).toBeGreaterThanOrEqual(-0.005);
     }
   });
 

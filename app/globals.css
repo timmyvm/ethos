@@ -344,7 +344,11 @@
      pairs run into each other: at -0.02em "st", "ct" and "ru" touch
      in the app's own headings (scripts/look-kerning.mjs draws every
      pair and counts). The ceiling for heavy type is -0.015em at 34
-     and over and -0.012em under it; lib/type-tracking.test.ts. */
+     and over and -0.012em under it; lib/type-tracking.test.ts.
+     #557, Lexend: "ry" and "yw" touch at -0.015em at 700 and 800, so
+     the ceiling is -0.012em at every size. Its own figures are set
+     close and kerned ("22", "23", "25" touch from -0.01em), so the
+     number tokens below are -0.005em, where no pair of digits meets. */
   --text-title--letter-spacing: -0.012em;
   --text-title--font-weight: 700;
 
@@ -409,27 +413,27 @@
 
   --text-num-xl: 4.5rem;
   --text-num-xl--line-height: 1;
-  --text-num-xl--letter-spacing: -0.03em;
+  --text-num-xl--letter-spacing: -0.005em;
   --text-num-xl--font-weight: 800;
 
   --text-num-hero: 3.5rem;
   --text-num-hero--line-height: 1;
-  --text-num-hero--letter-spacing: -0.025em;
+  --text-num-hero--letter-spacing: -0.005em;
   --text-num-hero--font-weight: 800;
 
   --text-num-l: 2.25rem;
   --text-num-l--line-height: 1;
-  --text-num-l--letter-spacing: -0.02em;
+  --text-num-l--letter-spacing: -0.005em;
   --text-num-l--font-weight: 800;
 
   --text-num-m: 1.5rem;
   --text-num-m--line-height: 1.05;
-  --text-num-m--letter-spacing: -0.02em;
+  --text-num-m--letter-spacing: -0.005em;
   --text-num-m--font-weight: 800;
 
   --text-num-s: 1.0625rem;
   --text-num-s--line-height: 1.1;
-  --text-num-s--letter-spacing: -0.01em;
+  --text-num-s--letter-spacing: -0.005em;
   --text-num-s--font-weight: 800;
 }
 
@@ -446,13 +450,17 @@
  * must be inline — a :root-level var() to them computes to invalid. */
 @theme inline {
   --font-display: var(--font-display-face), sans-serif;
-  --font-body: var(--font-figtree), sans-serif;
+  --font-body: var(--font-body-face), sans-serif;
 }
 
 body {
+  /* The two roles, one face (#557): Lexend for the numbers and UI and
+     for the prose. Kept as two names so a pairing is one line here. */
+  --font-display-face: var(--font-lexend);
+  --font-body-face: var(--font-lexend);
   background: var(--color-ground);
   color: var(--color-ink);
-  font-family: var(--font-figtree), sans-serif;
+  font-family: var(--font-body-face), sans-serif;
   /* log-2, intro-a-3 (#325): Linux Chrome's FreeType hinting rounds each
      glyph advance to a whole pixel and prints "t he t hing" in Figtree
      and "Ne xt" in Outfit. Geometric precision keeps the font's own
@@ -795,13 +803,12 @@ body {
     border-radius: 999px;
     background-color: currentColor;
   }
-  /* The arrow is drawn at the stem of the tap's word (#474): Outfit 700
-     at 15px has a 2.30px stem, and the set's 2.75 on a 16px arrow drew
-     1.83, so the word read heavier than the mark that carries it on.
-     3.4 on the 24 grid is 2.27px at 16. */
+  /* The arrow is drawn at the stem of the tap's word (#474): Lexend 700
+     at 15px has a 2.40px stem (#557; Outfit's was 2.30). 3.6 on the 24
+     grid is 2.40px at 16. */
   .tap-arrow-disc > svg {
     color: var(--color-ink);
-    stroke-width: 3.4;
+    stroke-width: 3.6;
     transition: transform var(--spring-snappy-duration) var(--spring-snappy);
   }
   .tap-tonal .tap-arrow-disc > svg {
@@ -947,10 +954,14 @@ body {
 }
 
 /*
- * Numbers are the brand (brand.md). Outfit now (#201): every numeral
- * tabular, heroes at 800 with tight tracking set per-element. The
- * weight sits in the base layer so `font-bold`/`font-extrabold`
- * utilities can still choose; bare `font-display` reads as a 700 title.
+ * Numbers are the brand (brand.md). Lexend since #557, heroes at 800
+ * with tight tracking set per-element. Lexend has no tabular figures,
+ * so `tabular-nums` here and wherever else it is asked changes nothing:
+ * at rest every number is Lexend's own, kerned, as Timothy picked it.
+ * A number that changes in place is held still another way: a clock
+ * wears `.figures-fixed` (below), CountUp climbs in slots. The weight
+ * sits in the base layer so `font-bold`/`font-extrabold` utilities can
+ * still choose; bare `font-display` reads as a 700 title.
  */
 @layer base {
   .font-display {
@@ -4850,14 +4861,13 @@ summary::-webkit-details-marker {
   border-radius: 999px;
 }
 /* The chevron is drawn at the stem of its word (#474): the back's word
-   is Figtree 600 at 16px, a 1.79px stem, and the set's 2.75 on a 22px
-   chevron drew 2.52, a mark heavier than the word it leads. 2 on the 24
-   grid is 1.83px at 22, the tab marks' weight. Every back wears this
-   class, so the recorder's and a walk's change with the bar's. */
+   is Lexend 600 at 16px since #557, a 2.27px stem (Figtree's was 1.79,
+   drawn at 2). 2.48 on the 24 grid is 2.27px at 22. Every back wears
+   this class, so the recorder's and a walk's change with the bar's. */
 .screen-bar-back > svg {
   flex: none;
   margin-left: -2px;
-  stroke-width: 2;
+  stroke-width: 2.48;
 }
 /* In the bar, the back's word gives way before the title does. Only in
    the bar: a back that stands by itself (the recorder's, a walk's) is
@@ -4909,7 +4919,7 @@ summary::-webkit-details-marker {
   font-size: 2.125rem;
   line-height: 2.5rem;
   font-weight: 800;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.012em;
   color: var(--color-ink);
   transform-origin: 0% 100%;
 }
@@ -4922,7 +4932,7 @@ summary::-webkit-details-marker {
 .large-title-eyebrow {
   padding-top: 2px;
   margin-bottom: 4px;
-  font-family: var(--font-figtree), sans-serif;
+  font-family: var(--font-body-face), sans-serif;
   font-size: 0.9375rem;
   line-height: 1.25rem;
   font-weight: 500;
@@ -4937,7 +4947,7 @@ summary::-webkit-details-marker {
 .large-title-subtitle {
   min-height: 1.25rem;
   margin-top: 4px;
-  font-family: var(--font-figtree), sans-serif;
+  font-family: var(--font-body-face), sans-serif;
   font-size: 0.9375rem;
   line-height: 1.25rem;
   font-weight: 500;
@@ -5604,7 +5614,7 @@ summary::-webkit-details-marker {
   font-size: var(--text-num-s);
   line-height: 1.1;
   font-weight: 800;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.005em;
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -6547,7 +6557,7 @@ summary::-webkit-details-marker {
   font-size: min(var(--text-display), 10.2vw);
   line-height: 1.02;
   font-weight: 800;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.012em;
   text-wrap: balance;
 }
 .home-display[data-long] {
@@ -7049,11 +7059,13 @@ html:not([data-test-tile]) .home-modes + .test-tile-slot + .home-foot {
 :root[data-theme="dark"] .home-fig-mark[data-mark="wave"] {
   color: var(--color-sage-700);
 }
+/* At the stem of Lexend 600 at 13px, 1.85px (#557): 3.41 on the 24
+   grid at 13, 3.16 at 14. */
 .home-fig-mark > svg {
-  stroke-width: 3.15;
+  stroke-width: 3.41;
 }
 .home-fig-mark[data-mark="wave"] > svg {
-  stroke-width: 2.93;
+  stroke-width: 3.16;
 }
 
 /* The freeze's note (#500): a line on the ground with the freeze's own
@@ -7088,7 +7100,7 @@ html:not([data-test-tile]) .home-modes + .test-tile-slot + .home-foot {
   font-size: var(--num-max);
   line-height: 1;
   white-space: nowrap;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.005em;
 }
 .home-num {
   font-size: min(
@@ -7450,7 +7462,7 @@ html[data-test-tile] .test-tile-slot {
   font-size: 2.125rem;
   line-height: 2.5rem;
   font-weight: 800;
-  letter-spacing: -0.015em;
+  letter-spacing: -0.012em;
   color: var(--color-ink);
 }
 /* The word in the sheet wears the paragraph's mark, heavier for its size. */
@@ -9233,3 +9245,33 @@ html[data-test-tile] .test-tile-slot {
   }
 }
 /* ============== end of since day one and the save wall (#526) ============== */
+
+/*
+ * Figures that hold still (#557). Lexend's figures are proportional, so
+ * a ticking clock would shuffle sideways every second. Ethos Digits is
+ * Lexend's own ten figures, each centred on the widest one's advance
+ * (app/layout.tsx); it covers the digits only, the colon and the rest
+ * fall through to Lexend. On clocks only: on a resting number the even
+ * advance reads gappy ("6 6 5") at hero size.
+ */
+.figures-fixed,
+[role="timer"] {
+  font-family: var(--font-digits), var(--font-lexend), sans-serif;
+}
+
+/*
+ * CountUp's climb (#557): each place holds the width of the figure it
+ * lands on, the running figure centred over it, so the number keeps one
+ * width and never wobbles while it climbs; landed, it is plain text,
+ * kerned like any Lexend number.
+ */
+.count-slot {
+  position: relative;
+  display: inline-block;
+}
+.count-run {
+  position: absolute;
+  inset: 0 -0.5em;
+  text-align: center;
+  white-space: nowrap;
+}

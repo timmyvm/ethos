@@ -236,7 +236,7 @@ export function AudioScrubber({
           />
         </div>
 
-        <span className="w-11 shrink-0 text-right text-caption tabular-nums text-stone-500">
+        <span className="w-11 shrink-0 text-right text-caption tabular-nums figures-fixed text-stone-500">
           {Math.floor(t / 60)}:{String(Math.floor(t % 60)).padStart(2, "0")}
         </span>
       </div>

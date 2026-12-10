@@ -101,7 +101,28 @@ export function CountUp({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, durationMs, fromAt, place]);
 
-  return <span className={className}>{format(shown)}</span>;
+  const text = format(shown);
+  const landing = format(value);
+  /* Landed, or a climb that writes wider than where it lands: plain text. */
+  if (text === landing || text.length > landing.length) return <span className={className}>{text}</span>;
+  /* Climbing (#557): Lexend's figures are proportional, so each place
+     holds the width of the figure it lands on (the landing figure,
+     hidden) and the running one is centred over it, right-aligned by
+     place. The number keeps one width and no figure wobbles. */
+  const pad = landing.length - text.length;
+  return (
+    <span className={className}>
+      <span className="sr-only">{text}</span>
+      <span aria-hidden>
+        {[...landing].map((ch, i) => (
+          <span key={i} className="count-slot">
+            <span className="invisible">{ch}</span>
+            <span className="count-run">{i < pad ? "" : text[i - pad]}</span>
+          </span>
+        ))}
+      </span>
+    </span>
+  );
 }
 
 /** The default: a whole number, which is what most of them are. */

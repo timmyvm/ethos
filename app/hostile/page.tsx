@@ -742,7 +742,7 @@ export default function HostilePage() {
                 recording
               </span>
             </div>
-            <div className="font-display mt-3 text-num-hero tabular-nums">
+            <div className="font-display mt-3 text-num-hero tabular-nums figures-fixed">
               {Math.max(0, cap - seconds)}
             </div>
             <div className="label-micro mt-2">seconds left</div>

@@ -2716,7 +2716,7 @@ function RepScreen() {
         {phase === "frame" && (
           <div className="arrive w-full">
             <div className="flex items-baseline justify-between">
-              <div className="font-display text-num-l tabular-nums">
+              <div className="font-display text-num-l tabular-nums figures-fixed">
                 {frameLeft}
               </div>
               <div className="label-data">seconds to think</div>
@@ -2754,7 +2754,7 @@ function RepScreen() {
                 and error wears. Terracotta is the tap's (#448): a clock
                 in it borrowed the one colour that means "press this". */}
             <div
-              className={`font-display text-num-hero tabular-nums transition-colors ${
+              className={`font-display text-num-hero tabular-nums figures-fixed transition-colors ${
                 config.maxSeconds - seconds <= 10 ? "text-rust" : ""
               }`}
             >

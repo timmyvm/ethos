@@ -104,7 +104,7 @@ export function FeltStage({
         {/* PRINCIPLES 4: a card's eyebrow is sentence case 13/600, in
             the stage's ink. */}
         <div className="eyebrow topic-eyebrow">{FELT_COPY.stage}</div>
-        <div className="font-display mt-1.5 text-num-l tabular-nums text-ink">
+        <div className="font-display mt-1.5 text-num-l tabular-nums figures-fixed text-ink">
           {Math.floor(s / 60)}:{String(s % 60).padStart(2, "0")}
         </div>
       </div>

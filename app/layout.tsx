@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
-import { Figtree, Outfit } from "next/font/google";
+import { Lexend } from "next/font/google";
+import localFont from "next/font/local";
 import { CommandMenu } from "@/components/CommandMenu";
 import { Nav } from "@/components/Nav";
 import { PageTransition } from "@/components/PageTransition";
@@ -23,21 +24,38 @@ import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 
 /*
- * Display face — Outfit (DECISIONS #201, the Instrument reskin): the
- * numbers-and-UI voice. Variable, so 600/700/800 are real weights, and
- * every numeral sets tabular (globals.css) — a changing metric must not
- * reflow as its digits change.
+ * The face — Lexend (DECISIONS #557, Timothy's pick from ten set on the
+ * real app): one family for the numbers, the UI and Demos's voice.
+ * Variable, so every weight the scale names is a real one. It was
+ * drawn for reading ease, wide and open; globals.css maps both roles,
+ * display and body, to it.
  */
-const outfit = Outfit({
+const lexend = Lexend({
   subsets: ["latin"],
-  variable: "--font-display-face",
+  variable: "--font-lexend",
 });
 
-/* Body face — prose only in the Instrument system; labels, numbers and
- * row titles all speak Outfit. */
-const figtree = Figtree({
-  subsets: ["latin"],
-  variable: "--font-figtree",
+/*
+ * Lexend ships no tabular figures, and a number that changes in place
+ * must not reflow as its digits change. Ethos Digits is Lexend's own
+ * ten figures with each one centred on the widest one's advance, one
+ * file per weight (scripts/build-digits.py; OFL, app/fonts/OFL-Lexend.txt).
+ * Only the digits: everything else falls through to Lexend. globals.css
+ * puts it in front wherever `tabular-nums` asks for fixed figures.
+ */
+const digits = localFont({
+  src: [
+    { path: "./fonts/ethos-digits-300.woff2", weight: "300", style: "normal" },
+    { path: "./fonts/ethos-digits-400.woff2", weight: "400", style: "normal" },
+    { path: "./fonts/ethos-digits-500.woff2", weight: "500", style: "normal" },
+    { path: "./fonts/ethos-digits-600.woff2", weight: "600", style: "normal" },
+    { path: "./fonts/ethos-digits-700.woff2", weight: "700", style: "normal" },
+    { path: "./fonts/ethos-digits-800.woff2", weight: "800", style: "normal" },
+    { path: "./fonts/ethos-digits-900.woff2", weight: "900", style: "normal" },
+  ],
+  variable: "--font-digits",
+  adjustFontFallback: false,
+  declarations: [{ prop: "unicode-range", value: "U+0030-0039" }],
 });
 
 export const metadata: Metadata = {
@@ -127,7 +145,7 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: testerBootScript }} />
       </head>
       <body
-        className={`${outfit.variable} ${figtree.variable} antialiased`}
+        className={`${lexend.variable} ${digits.variable} antialiased`}
       >
         {/* First in the body, so it is in the very first paint. */}
         <Splash />

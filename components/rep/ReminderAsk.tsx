@@ -317,17 +317,20 @@ export function useGlanceReminder({
               onClick={remind}
               disabled={status === "saving"}
               aria-busy={status === "saving"}
-              className="press min-h-11 whitespace-nowrap pl-4 pr-2.5 text-row"
+              className="press min-h-11 whitespace-nowrap pl-4 pr-2 text-row"
             >
               {ASK_COPY.button(label)}
             </button>
             {picker("min-h-11 w-10 border-l border-edge", 18)}
           </div>
+          {/* Lexend (#557) set "Remind me at 5 to 7 pm" 5px past the row
+              at 390; 2px off the pill's end and 8px off the decline's
+              sides keep the pair on one line, the decline still 71px. */}
           <button
             type="button"
             onClick={notNow}
             disabled={status === "saving"}
-            className="press min-h-11 whitespace-nowrap rounded-tap px-3 text-link text-stone-500"
+            className="press min-h-11 whitespace-nowrap rounded-tap px-2 text-link text-stone-500"
           >
             {ASK_COPY.notNow}
           </button>

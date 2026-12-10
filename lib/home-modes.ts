@@ -40,6 +40,13 @@ export interface ModeTile {
   name: string;
   /** What it is about now: the claim of the day, the week's topic. Null until the clock is read. */
   subject: string | null;
+  /**
+   * What the subject is, said before it in the line's grey ("Topic:"),
+   * where the name alone does not say it (#558: "Weekly boss" over
+   * "Plate tectonics" read as the boss's own name). Hostile's claim
+   * reads as a claim and goes without.
+   */
+  subjectKey?: string;
   /** The one line under it; a no-break space while unknown, so the tile never moves. */
   line: string;
   /** The week's boss taken: earned, so its line is sage. */
@@ -98,6 +105,9 @@ export const BOSS_ASK_LINE = "Read it, explain it";
 /** The weekly boss's one name (#494), as /boss's eyebrow, Practice's stage, the Log and the tab title say it. */
 export const BOSS_NAME = "Weekly boss";
 
+/** What the boss's subject is (#558), before it on Today's row, Practice's stage and /boss's. */
+export const BOSS_TOPIC_KEY = "Topic";
+
 export function bossTile(opts: { now: Date | null; rows: readonly BossTakeRow[] | null }): ModeTile {
   const { now, rows } = opts;
   /* Once taken, the topic the take stored, as Practice's stage and the
@@ -113,6 +123,7 @@ export function bossTile(opts: { now: Date | null; rows: readonly BossTakeRow[] 
     href: "/boss?from=today",
     name: BOSS_NAME,
     subject: topic,
+    subjectKey: BOSS_TOPIC_KEY,
     line,
     done: done === true,
     pips: null,

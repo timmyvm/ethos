@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { COLD_TOPICS, weeklyTopic } from "./cold-topics";
 import { HOSTILE_PROMPTS, HOSTILE_TAKE_ID, claimOfTheDay } from "./hostile";
 import { HOSTILE_FREE_ROUNDS } from "./hostile";
-import { BOSS_ASK_LINE, BOSS_NAME, bossTile, hostileTile } from "./home-modes";
+import { BOSS_ASK_LINE, BOSS_NAME, BOSS_TOPIC_KEY, bossTile, hostileTile } from "./home-modes";
 
 /*
  * Today's other two things (#478, docs/plan-next.md section 10): Hostile
@@ -116,6 +116,16 @@ describe("the weekly boss's row", () => {
     const last = bossTile({ now: NOW, rows: [ago(24 * 4, "boss:dunning-kruger"), ago(1, HOSTILE_TAKE_ID)] });
     expect(last.line).toBe(BOSS_ASK_LINE);
     expect(last.done).toBe(false);
+  });
+
+  /* #558, Timothy: "make it clearer that plate tectonics is the topic".
+     Under "Weekly boss" a bare topic read as the boss's own name. */
+  it("says its subject is the topic, and Hostile's claim goes without", () => {
+    expect(BOSS_TOPIC_KEY).toBe("Topic");
+    expect(bossTile({ now: NOW, rows: [] }).subjectKey).toBe(BOSS_TOPIC_KEY);
+    expect(hostileTile({ now: NOW, premium: true, rows: [] }).subjectKey).toBeUndefined();
+    const rows = readFileSync(path.resolve(__dirname, "../components/home/ModeRows.tsx"), "utf8");
+    expect(rows).toContain('<span className="home-mode-key">{t.subjectKey}: </span>');
   });
 
   it("holds its place while the clock or the rows are unread", () => {

@@ -59,8 +59,10 @@ describe("the boss card says the boss, not its clocks", () => {
     const stage = lobby.slice(lobby.indexOf("<HeroStage"), lobby.indexOf("</HeroStage>"));
     expect(stage).toContain("center");
     expect(stage).not.toMatch(/artGrow|flex-1"|className="mt-4 flex-1/);
-    // The reel turns in the title's slot, and nowhere else.
-    expect(stage).toMatch(/<h1 className="boss-topic font-display mt-1\.5">\s*<Reel/);
+    // The reel turns in the title's slot, and nowhere else; the title is
+    // said as the topic, on its own line over it, still while it turns (#558).
+    expect(stage).toMatch(/<p aria-hidden className="boss-topic-key font-display mt-1\.5">\s*\{BOSS_TOPIC_KEY\}:\s*<\/p>\s*<h1 className="boss-topic font-display">\s*<Reel/);
+    expect(readFileSync("app/games/page.tsx", "utf8")).toMatch(/<p aria-hidden className="boss-topic-key font-display mt-1\.5">\s*\{BOSS_TOPIC_KEY\}:\s*<\/p>\s*<h2 id="boss-title" className="boss-topic font-display">/);
     expect(lobby.match(/<Reel\b/g)).toHaveLength(1);
     expect(lobby.match(/<h1\b/g)).toHaveLength(1);
     // The taken week's slot is drawn from the first frame, as Practice's is.

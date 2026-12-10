@@ -3288,6 +3288,17 @@ summary::-webkit-details-marker {
    has the dictionary (Safari, Chrome on Android) and breaks where it
    has none, so it is never clipped by the reel's window nor run under
    Demos (#494 review). */
+/* What the title is ("Topic:", #558): its own line over the title's
+   box, at the title's size in a regular weight and the stage's ink, so
+   the two read as one "Topic: Plate tectonics" and the label stays
+   quieter than the topic. */
+.boss-topic-key {
+  font-size: var(--text-lead);
+  line-height: 1.15;
+  letter-spacing: -0.012em;
+  font-weight: 400;
+  color: var(--stage-ink);
+}
 .boss-topic {
   --boss-topic-lh: 1.15;
   --reel-cell: calc(3 * var(--boss-topic-lh) * var(--text-lead));
@@ -6888,6 +6899,11 @@ summary::-webkit-details-marker {
   line-height: 1.3125rem;
   font-weight: 700;
   letter-spacing: -0.012em;
+}
+/* What the subject is ("Topic:", #558), quieter than what it names. */
+.home-mode-key {
+  font-weight: 500;
+  color: var(--color-stone-500);
 }
 .home-mode-subject > span {
   display: -webkit-box;

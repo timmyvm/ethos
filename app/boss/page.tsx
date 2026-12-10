@@ -16,7 +16,7 @@ import { HeroStage } from "@/components/ui/HeroStage";
 import { BackLink } from "@/components/ui/ScreenHeader";
 import { BOSS_DONE_LINE, BOSS_RESEARCH_SECONDS, bossCardTopic, takeThisWeek } from "@/lib/boss";
 import { fetchProfile, fetchReps } from "@/lib/client-data";
-import { BOSS_ASK_LINE } from "@/lib/home-modes";
+import { BOSS_ASK_LINE, BOSS_TOPIC_KEY } from "@/lib/home-modes";
 import { COLD_TOPICS, weeklyTopic, type ColdTopic } from "@/lib/cold-topics";
 import { weekStart } from "@/lib/level";
 import { prefersReducedMotion } from "@/lib/prefs";
@@ -282,7 +282,13 @@ export default function BossPage() {
             artSize={BOSS_ART}
             art={<DemosArt pose="clock" size={BOSS_ART} grounded halo={{ tone: "sky", kind: "stage" }} />}
           >
-            <h1 className="boss-topic font-display mt-1.5">
+            {/* Said as what it is (#558), as Practice's stage says it:
+                its own line over the title's box, still while the reel
+                turns. */}
+            <p aria-hidden className="boss-topic-key font-display mt-1.5">
+              {BOSS_TOPIC_KEY}:
+            </p>
+            <h1 className="boss-topic font-display">
               <Reel
                 state={reel}
                 current={shown}

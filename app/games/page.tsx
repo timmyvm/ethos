@@ -21,7 +21,7 @@ import { HeroStage } from "@/components/ui/HeroStage";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { BOSS_DONE_LINE, bossCardTopic } from "@/lib/boss";
 import { dayKey } from "@/lib/challenge";
-import { BOSS_ASK_LINE, hostileTile } from "@/lib/home-modes";
+import { BOSS_ASK_LINE, BOSS_TOPIC_KEY, hostileTile } from "@/lib/home-modes";
 import {
   fetchGameRounds,
   fetchProfile,
@@ -344,7 +344,15 @@ export default function GamesPage() {
             )
           }
         >
-          <h2 id="boss-title" className="boss-topic font-display mt-1.5">
+          {/* Said as what it is (#558): "Weekly boss" over a bare topic
+              read as the boss's own name. Its own line over the title's
+              box, at the title's size and a regular weight, so it reads
+              "Topic: Plate tectonics" and the box keeps the three lines
+              a topic takes at 320 (inline, 7 of 53 topics took four). */}
+          <p aria-hidden className="boss-topic-key font-display mt-1.5">
+            {BOSS_TOPIC_KEY}:
+          </p>
+          <h2 id="boss-title" className="boss-topic font-display">
             <span className={topic ? "arrive" : "invisible"}>
               {topic?.title ?? "\u00a0"}
             </span>

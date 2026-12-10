@@ -752,14 +752,15 @@ export default function Home() {
 
       {/* The freeze reconciliation is its own read, landing after the
           history, so it arrives from 6px below: a line on the ground with
-          the freeze's own mark, never a box (#500). */}
+          the freeze's own mark, never a box (#500). A day with no
+          recording is a quiet day (#560: speech is the house joke, and a
+          missed day gets warmth, never a jab). */}
       {rescued > 0 && (
         <p role="status" className="home-freeze arrive mt-6 text-body">
           <StatIcon kind="freeze" size={24} className="home-freeze-mark" />
           <span>
             <span className="font-semibold">
-              A freeze covered {rescued === 1 ? "a day" : `${rescued} days`} you
-              missed.
+              A freeze covered {rescued === 1 ? "a quiet day" : `${rescued} quiet days`}.
             </span>{" "}
             <span className="text-stone-500">
               The streak held. Only days you spoke count.

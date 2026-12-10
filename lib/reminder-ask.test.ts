@@ -176,6 +176,9 @@ describe("the ask's words", () => {
     expect(`${ASK_COPY.install} ${ASK_COPY.installSteps}`).toBe("To get reminders, tap Share, then Add to Home Screen.");
     // An hour chosen and never armed: what is true, not the hour again (the pill names it).
     expect(ASK_COPY.chosen).toBe("Your reminder isn't on yet.");
+    // A window takes no "at": "at 5 to 7 pm" reads as 6:55 in Melbourne.
+    expect(ASK_COPY.button("5 to 7 pm")).toBe("Remind me 5 to 7 pm");
+    expect(ASK_COPY.button("9 pm")).toBe("Remind me at 9 pm");
     expect(deniedLine(true)).toMatch(/Settings, Notifications, Ethos/);
   });
 });

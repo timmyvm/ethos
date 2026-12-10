@@ -161,7 +161,7 @@ export const LINE_NAME = "Today's line";
  */
 export function lineFigure(c: Challenge | null): FootFigure {
   if (!c) {
-    const label = `${LINE_NAME}: three recordings set it`;
+    const label = `${LINE_NAME}: 3 recordings set it`;
     return { state: "none", figure: null, rate: "", label, said: `${label}.` };
   }
   const w = LINE_WORDS[c.trait];
@@ -215,12 +215,14 @@ export const RUN_NAME = "Longest with no filler";
  * longest stretch with no filler, in whole seconds, over what it is. A
  * new best says so; the best itself left with the tile (#500). A take
  * too short to score is not a clean run: one word in 8s read "8s, of
- * 8s". None until a recording scores.
+ * 8s". None until a recording scores: the foot stands only once there
+ * is a recording, so "none" is takes too short to score, and the label
+ * asks for a longer one rather than a first.
  */
 export function runFigure(reps: (Pick<RepRow, "fillers" | "duration_s"> & SubstanceRow)[]): FootFigure {
   const kept = reps.filter(measured);
   if (kept.length === 0) {
-    const label = `${RUN_NAME}: your first recording sets it`;
+    const label = `${RUN_NAME}: a longer recording sets it`;
     return { state: "none", figure: null, rate: "", label, said: `${label}.` };
   }
   const runs = kept.map((r) => longestCleanRun(r.fillers ?? [], r.duration_s).seconds);

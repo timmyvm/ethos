@@ -325,7 +325,9 @@ export function useGlanceReminder({
           </div>
           {/* Lexend (#557) set "Remind me at 5 to 7 pm" 5px past the row
               at 390; 2px off the pill's end and 8px off the decline's
-              sides keep the pair on one line, the decline still 71px. */}
+              sides keep the pair on one line, the decline still 71px.
+              The window now drops its "at" ("Remind me 5 to 7 pm",
+              ASK_COPY.button), which gives the row more room still. */}
           <button
             type="button"
             onClick={notNow}

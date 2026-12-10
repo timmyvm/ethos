@@ -400,8 +400,8 @@ describe("today's line at the foot", () => {
       state: "none",
       figure: null,
       rate: "",
-      label: "Today's line: three recordings set it",
-      said: "Today's line: three recordings set it.",
+      label: "Today's line: 3 recordings set it",
+      said: "Today's line: 3 recordings set it.",
     });
   });
 
@@ -448,7 +448,7 @@ describe("the longest stretch with no filler at the foot", () => {
   it("skips a take too short to score, and is a dash until one scores", () => {
     const word = rep([], 8.3, "Hello.");
     expect(runFigure([rep([30]), word])).toMatchObject({ figure: "30" });
-    expect(runFigure([word])).toMatchObject({ state: "none", figure: null, label: "Longest with no filler: your first recording sets it" });
+    expect(runFigure([word])).toMatchObject({ state: "none", figure: null, label: "Longest with no filler: a longer recording sets it" });
     expect(runFigure([])).toMatchObject({ state: "none", figure: null });
   });
 });

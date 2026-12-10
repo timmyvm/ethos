@@ -9,7 +9,7 @@
  * themselves, on the person's first scored take of the day, whenever this
  * phone holds no reminder the server has acknowledged:
  *
- *   ask      one tap, "Remind me at 6 pm", the hour they just practised
+ *   ask      one tap, "Remind me 6 to 8 pm", the hour they just practised
  *            (or the hour they already chose) and a picker to change it;
  *            Not now. A showing left with no tap counts as a Not now (the
  *            #430 review: people glance and swipe away, so the ask came
@@ -153,7 +153,10 @@ export const ASK_COPY = {
      armed: the pill already names it, so the line says what is true
      (#430 review; "You picked 9 pm." read as on, and said the hour twice). */
   chosen: "Your reminder isn't on yet.",
-  button: (hour: string) => `Remind me at ${hour}`,
+  /* A window takes no "at" (#529): "Remind me at 5 to 7 pm" reads as
+     6:55 in Australia and the UK, and was the pill's 5px past the row at
+     390. A lone hour (the last before quiet hours) keeps it. */
+  button: (hour: string) => (hour.includes(" to ") ? `Remind me ${hour}` : `Remind me at ${hour}`),
   notNow: "Not now",
   saved: (hour: string) => `Tomorrow, ${hour}.`,
   failed: "That didn't save.",

@@ -6,8 +6,10 @@ import { ACTION_CLASS } from "@/components/LessonScreen";
 import { testerBoundary } from "@/lib/tester-signal";
 
 /**
- * Something broke. Say so plainly and give one way forward — the same
- * register as a failed rep. No apology theatre, no cartoon sadness.
+ * Something broke. Say so plainly and give one way forward, in the same
+ * register as a failed recording: the cause in the title, one human line
+ * about speech, then where the recordings stand. No apology theatre, no
+ * cartoon sadness.
  */
 export default function Error({
   error,
@@ -27,7 +29,7 @@ export default function Error({
     <main className="flex min-h-dvh flex-col items-center justify-center px-5 text-center">
       <h1 className="font-display text-title">That screen didn&apos;t load</h1>
       <p className="mt-2 max-w-[300px] text-body leading-relaxed text-stone-500">
-        Your recordings are stored. Nothing was lost.
+        It lost its place mid-sentence. Your recordings are safe.
       </p>
       {error.digest && (
         <p className="label-micro mt-3">reference {error.digest}</p>

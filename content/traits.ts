@@ -98,7 +98,7 @@ export const TRAITS: TraitDef[] = [
      * only on whether it lands between ideas or inside one.
      */
     distinction:
-      "A pause to think and a pause for effect sound the same. Only where it falls is different.",
+      "A pause to think and a pause for effect sound the same. Where it falls is the only difference.",
     howTo: [
       "Pause when a sentence ends, never halfway through it.",
       "Pause long enough to count to two in your head.",
@@ -139,7 +139,7 @@ export const TRAITS: TraitDef[] = [
     what: "Um and uh, counted with a timestamp each, against the words around them.",
     why: "Every one is a gap you filled with sound instead of silence.",
     distinction:
-      "Fillers are not a speaking problem. They are what happens when a thought arrives late.",
+      "An um is the sound of a thought arriving late. Your mouth was ready before your idea was.",
     howTo: [
       "Close your mouth between sentences. You can't say \"um\" with it shut.",
       "Take a breath before each sentence. That's where \"um\" sneaks in.",
@@ -188,7 +188,7 @@ export const TRAITS: TraitDef[] = [
     what: "How fast you talk, and how much that speed moves.",
     why: "Too fast and people miss the point; too slow and they stop listening.",
     distinction:
-      "Pace is not one speed. One steady speed the whole way sounds memorised, however good it is.",
+      "Good pace changes speed. Any one speed, kept the whole way, sounds memorised.",
     howTo: [
       "Say your most important sentence slower than the rest.",
       "Slow down for your last sentence.",
@@ -206,9 +206,9 @@ export const TRAITS: TraitDef[] = [
     unit: "different words in every 100",
     unitOne: "different word in every 100",
     what: "How much of your vocabulary you actually reach for.",
-    why: "The same phrase three times in a minute is the thing people remember.",
+    why: "Say the same phrase three times in a minute and that's what people remember.",
     distinction:
-      "Variety is not a bigger vocabulary. It is not reaching for the same word twice in ten seconds.",
+      "You already know enough words. Variety is reaching past the one you just used.",
     howTo: [
       "Name a thing in full once, like \"my new phone\". Then just say \"it\".",
       "Skip \"really\" and \"very\". Say the exact word instead.",

@@ -338,7 +338,7 @@ export default function LessonPage() {
         )}
         {complete && (
           <p className="mt-2.5 text-center text-caption text-stone-400">
-            Another run still counts.
+            Encores count too.
           </p>
         )}
       </FooterShelf>

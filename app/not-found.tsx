@@ -15,7 +15,7 @@ export default function NotFound() {
       />
       <h1 className="font-display mt-5 text-title">Nothing here</h1>
       <p className="mt-2 max-w-[280px] text-body leading-relaxed text-stone-500">
-        Demos checked. Twice.
+        This page never said a word. Demos dozed off waiting.
       </p>
       <Link href="/" className={`${BACK_TO_TODAY} mt-7 max-w-[300px]`}>
         Back to today

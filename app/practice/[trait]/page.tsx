@@ -314,7 +314,9 @@ function Lesson() {
         lead="howTo"
         ladder
         action={{
-          label: def.walkthrough ? "Hear it" : "Start",
+          /* "Show me", not "Hear it": the example is read, and "Hear it
+             back" is the stored recording's audio. */
+          label: def.walkthrough ? "Show me" : "Start",
           onPress: () => go(i + 1),
         }}
       />
@@ -334,8 +336,10 @@ function Lesson() {
         line={w.note}
         controls={
           <div className="space-y-3">
-            <Line label="Searching" text={w.before} />
-            <Line label="Landed" text={w.after} lit />
+            {/* Named for where the pause falls (#484, #490): "Searching"
+                and "Landed" were the app's words for it. */}
+            <Line label="Mid-sentence" text={w.before} />
+            <Line label="Between sentences" text={w.after} lit />
           </div>
         }
         action={{ label: "Start", onPress: () => go(i + 1) }}
@@ -375,14 +379,15 @@ function Lesson() {
       title={
         /* "Up 26" is a claim about the population. Where the scale is
            provisional there is no such claim to make, only a second
-           measurement, so the screen says that instead. */
+           measurement, so the screen says that instead. A title, so no
+           full stop (#454). */
         delta !== null && delta > 0 && !provisional
-          ? `${def.name}, up ${delta}.`
+          ? `${def.name}, up ${delta}`
           : loaded && !now && !failed
             ? /* The read came back with nothing to compare: no claim
                  that anything was measured. A failed read is not that. */
-              `${def.name}, no reading yet.`
-            : `${def.name}, measured again.`
+              `${def.name}, no reading yet`
+            : `${def.name}, measured again`
       }
       line={
         /* One line held while the read is in flight, so the ring and
@@ -596,8 +601,8 @@ function Line({ label, text, lit = false }: { label: string; text: string; lit?:
   return (
     <div
       className={`rounded-card border p-4 ${
-        /* "Landed" stays sage: silence that landed is earned, Ring's
-           own grammar for it. */
+        /* "Between sentences" stays sage: a pause in the right place is
+           earned, Ring's own grammar for it. */
         lit ? "border-sage-300 bg-sage-50" : "border-edge bg-surface"
       }`}
     >

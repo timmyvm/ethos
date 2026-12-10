@@ -1,4 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ScoringStage } from "@/components/rep/ScoringStage";
 import type { RepRow } from "./client-data";
 import { computeMetrics, substance, type RepMetrics } from "./metrics";
 import { resolveRepConfig } from "./rep-config";
@@ -13,6 +16,8 @@ import {
   takeRewards,
   thinksFirst,
   underRecord,
+  WAIT_LINES,
+  waitLine,
 } from "./rep-screen";
 import { endNote, personalBests } from "./rewards";
 import { repairWayOn } from "./glance";
@@ -376,5 +381,36 @@ describe("exitBeat and the streak's moment (#480): after the results, before Tod
     const due = { ...none, streakDue: true, tasteDue: true };
     expect(exitBeat(due)).toBe("streak");
     expect(exitBeat({ ...due, afterStreak: true })).toBe("taste");
+  });
+});
+
+describe("Demos's line on the scoring wait (#560)", () => {
+  it("is his register and keeps the copy rules: no number, two lines beside him at most", () => {
+    for (const l of WAIT_LINES) {
+      expect(l).toMatch(/^Demos is /);
+      expect(l).toMatch(/\.$/);
+      expect(l.length).toBeLessThanOrEqual(28);
+      expect(l).not.toMatch(/\d|—|–/);
+      expect(l).not.toMatch(/\b(reps?|gym|workout|drill|training)\b|confiden/i);
+    }
+  });
+
+  it("is the same all day and turns over across a week", () => {
+    expect(waitLine("Thu Dec 10 2026")).toBe(waitLine("Thu Dec 10 2026"));
+    const week = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d, i) => waitLine(`${d} Dec ${7 + i} 2026`));
+    expect(new Set(week).size).toBeGreaterThan(1);
+    for (const l of week) expect(WAIT_LINES).toContain(l);
+  });
+
+  const text = (props: Parameters<typeof ScoringStage>[0]) =>
+    renderToStaticMarkup(createElement(ScoringStage, props)).replace(/<[^>]*>/g, "");
+  const said = (s: string) => WAIT_LINES.filter((l) => s.includes(l)).length;
+
+  it("stands under a take's length, but a game round's fact takes the slot and a resend says none", () => {
+    expect(said(text({ levels: [0.2, 0.5], seconds: 62 }))).toBe(1);
+    const game = text({ levels: [0.2, 0.5], seconds: 30, fact: "Demos cut in at 0:14." });
+    expect(game).toContain("Demos cut in at 0:14.");
+    expect(said(game)).toBe(0);
+    expect(said(text({ levels: [0.2, 0.5], seconds: 62, attempt: 1 }))).toBe(0);
   });
 });

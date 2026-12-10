@@ -44,23 +44,22 @@ const TAKES: { label: TakeLabel; name: string; brief: string }[] = [
   {
     label: "composed",
     name: "Composed",
-    brief:
-      "Speak naturally about anything. Gesture like you mean it. Eyes at the lens.",
+    brief: "Talk about anything, gesture like you mean it and keep your eyes on the lens.",
   },
   {
     label: "slouch",
     name: "Slouch",
-    brief: "Deliberately slumped. Lean, shift, sag. Keep talking.",
+    brief: "Slump on purpose: lean, shift and sag. Keep talking.",
   },
   {
     label: "look-away",
     name: "Look away",
-    brief: "Eyes on notes or a second screen the whole time. Off the lens.",
+    brief: "Look at notes or a second screen the whole time, never the lens.",
   },
   {
     label: "hands-hidden",
     name: "Hands hidden",
-    brief: "Hands in pockets or under the desk. Hold still. Keep talking.",
+    brief: "Hands in your pockets or under the desk. Hold still and keep talking.",
   },
 ];
 
@@ -433,7 +432,7 @@ export default function CalibratePage() {
                         onClick={() => redo(d.label)}
                         className="text-link press min-h-11 px-1"
                       >
-                        redo
+                        Redo
                       </button>
                     </td>
                   </tr>

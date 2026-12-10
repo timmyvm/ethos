@@ -1422,8 +1422,8 @@ function RepScreen() {
           : "The scoring server didn't answer.";
       setError(
         offline
-          ? `${lead} The recording is saved on this device and sends itself when you're back.`
-          : `${lead} The recording is saved on this device.`
+          ? `${lead} Your recording is safe on this device and sends itself when you're back.`
+          : `${lead} Your recording is safe on this device.`
       );
       setPhase("error");
     } finally {
@@ -2572,7 +2572,7 @@ function RepScreen() {
             eyebrow={cardEyebrow}
             topic={
               promptHidden
-                ? "Prompt hidden. That's the mod."
+                ? "From memory now. That's the mod."
                 : questionHidden
                   ? "Press Record to see the question."
                   : topicText
@@ -3100,7 +3100,7 @@ function RepScreen() {
           <p className="max-w-[280px] text-center text-caption text-stone-400">
             Mic is only on while you&apos;re recording.{" "}
             <Link href="/privacy" className="font-semibold text-stone-500">
-              privacy
+              Privacy
             </Link>
           </p>
         )}

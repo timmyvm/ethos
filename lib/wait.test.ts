@@ -158,6 +158,6 @@ describe("the wait on screen (#472 review)", () => {
 
   it("keeps a resend's one sentence in the live region", () => {
     const [, status] = html(landed, 1).split('role="status"').map((h) => h.replace(/<[^>]*>/g, ""));
-    expect(status).toContain("Still sending. The recording is safe on this device.");
+    expect(status).toContain("Still sending. Your recording is safe on this device.");
   });
 });

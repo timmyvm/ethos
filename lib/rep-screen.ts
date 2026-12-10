@@ -269,3 +269,25 @@ export function backLabel(href: string): string {
   if (/^\/(lessons?|practice)\//.test(path)) return "Lesson";
   return "Back";
 }
+
+/**
+ * Demos's line on the scoring wait (COPY-RULES, two registers, #560):
+ * what he is doing while the route works, said beside him under the
+ * take's length, where a game round's fact stands. The rows under the
+ * panel stay the ledger; this is the frame. Seen on every take, so it
+ * rotates by the day, the same all day. Each fits the panel's column
+ * in two lines beside him (28 characters at most) and holds true for
+ * the whole wait: no number, nothing a take could contradict.
+ */
+export const WAIT_LINES = [
+  "Demos is listening back.",
+  "Demos is timing your pauses.",
+  "Demos is hunting for ums.",
+] as const;
+
+/** Which wait line a day gets: the same all day, a different one most days. */
+export function waitLine(day: string): string {
+  let n = 0;
+  for (const c of day) n = (n * 31 + c.charCodeAt(0)) >>> 0;
+  return WAIT_LINES[n % WAIT_LINES.length];
+}

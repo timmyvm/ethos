@@ -1,12 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { DemosFigure } from "@/components/DemosClip";
 import { IconBubble, IconCheck } from "@/components/Icon";
 import { ScoringWave } from "@/components/ScoringWave";
 import { Skeleton } from "@/components/ui/Skeleton";
 import type { EarlyRead } from "@/lib/analyze-stream";
+import { waitLine } from "@/lib/rep-screen";
 import { transcriptPieces } from "@/lib/transcript-words";
 import { WAIT_START, waitRows, type WaitRow, type WaitState } from "@/lib/wait";
 
@@ -41,7 +42,10 @@ import { WAIT_START, waitRows, type WaitRow, type WaitState } from "@/lib/wait";
  * A game round (proposal-feel F7) adds the one fact the phone already
  * knows at Stop under the length: when Demos cut in, or who stopped the
  * clock, and the cut-in stands on the wave as a 2px ink tick at its
- * second.
+ * second. Any other take has Demos's own line there instead, what he is
+ * doing while it scores (lib/rep-screen.ts `waitLine`, #560), on a
+ * first send only, and only where the column has room for it: under
+ * 360 wide or 600pt tall the panel keeps its height and says nothing.
  */
 export function ScoringStage({
   levels,
@@ -68,6 +72,8 @@ export function ScoringStage({
   leave?: { href: string; label: string } | null;
 }) {
   const rows = waitRows(wait, { boss });
+  /* Picked once, at Stop: the day's line, never a swap mid-wait. */
+  const [line] = useState(() => waitLine(new Date().toDateString()));
 
   return (
     /* The column's whole height: the panel at the top, the stages at the
@@ -87,7 +93,13 @@ export function ScoringStage({
             <div className="font-display mt-1.5 text-num-hero tabular-nums">
               {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
             </div>
-            {fact && <Fact text={fact} />}
+            {fact ? (
+              <Fact text={fact} />
+            ) : attempt === 0 ? (
+              <p className="mt-1 text-body text-balance max-[359px]:hidden [@media(max-height:600px)]:hidden">
+                {line}
+              </p>
+            ) : null}
           </div>
           <div className="relative -mr-1 w-[150px] shrink-0">
             <span aria-hidden className="scoring-spot" />
@@ -136,7 +148,7 @@ export function ScoringStage({
         {attempt > 0 ? (
           <div className="arrive flex max-w-[260px] flex-col items-center text-center">
             <p className="text-body font-semibold">
-              Still sending. The recording is safe on this device.
+              Still sending. Your recording is safe on this device.
             </p>
             {leave && (
               <Link href={leave.href} className="text-link mt-3 text-terracotta-700">

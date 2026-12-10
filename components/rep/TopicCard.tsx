@@ -209,7 +209,7 @@ export function TopicCard({
      recording place, the new ones fade in over the card's own glide
      (app/rep/page.tsx FLIPs the card), so the question arrives with the
      take instead of being swapped under it. Only a reveal fades: No
-     notes' "Prompt hidden." lands at full opacity, as it always has
+     notes' "From memory now." lands at full opacity, as it always has
      (regression review, today F3). */
   const topicWords = useRef<HTMLSpanElement>(null);
   const lastTopic = useRef(topic);

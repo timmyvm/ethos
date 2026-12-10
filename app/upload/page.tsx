@@ -116,7 +116,7 @@ export default function UploadPage() {
     const duration = await readDuration(file);
     if (duration !== null && duration > MAX_MINUTES * 60) {
       setError(
-        `That's ${Math.round(duration / 60)} minutes. Scoring tops out around ${MAX_MINUTES}; trim it to the part you spoke and try again.`
+        `That's ${Math.round(duration / 60)} minutes, and scoring tops out around ${MAX_MINUTES}. Trim it to the part you spoke.`
       );
       return;
     }
@@ -159,7 +159,7 @@ export default function UploadPage() {
       setAudioUrl(URL.createObjectURL(file));
       setPhase("done");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "That didn't go through.");
+      setError(e instanceof Error ? e.message : "The upload didn't go through. Try again.");
       setPhase("pick");
     }
   }
@@ -245,7 +245,7 @@ export default function UploadPage() {
       {phase === "analyzing" && (
         <div className="mt-3 space-y-3" role="status">
           <p className="text-body text-stone-500">
-            Reading it… A few minutes of audio takes a little while.
+            Demos is listening. A long file takes a little while.
           </p>
           {/* A skeleton carries the shadow of what replaces it (#234):
               the debrief's cards land at level 1. */}
@@ -291,7 +291,7 @@ export default function UploadPage() {
               Another file
             </button>
             <Link href="/history" className={`${ACTION_CLASS} flex-1`}>
-              See the log
+              See the Log
             </Link>
           </div>
         </>

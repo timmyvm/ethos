@@ -324,7 +324,9 @@ export default function HostilePage() {
 
         if (data.tooShort) {
           setError(
-            "Not enough said to interrogate. Give the claim a real 60 seconds."
+            take.current === null
+              ? `Too few words for Demos to argue with. Use more of your ${TAKE_SECONDS} seconds.`
+              : `Too few words to count as an answer. Use more of your ${ANSWER_SECONDS} seconds.`
           );
           setPhase(take.current === null ? "intro" : "question");
           return;
@@ -794,7 +796,7 @@ export default function HostilePage() {
           <p className="mt-4 text-body text-stone-500">
             {phase === "judging"
               ? "Demos is weighing it up…"
-              : "Demos is thinking…"}
+              : "Demos is chewing on that…"}
           </p>
         </div>
       )}
@@ -956,7 +958,7 @@ export default function HostilePage() {
                 href="/history"
                 className="text-link press mt-1 inline-flex min-h-11 items-center gap-1.5"
               >
-                Full debrief in the log
+                Full debrief in the Log
                 <Disclosure />
               </Link>
             </div>
@@ -964,8 +966,8 @@ export default function HostilePage() {
 
           <p className="mt-3 text-caption leading-relaxed text-stone-500">
             {banked
-              ? "Your take banked to the log as a recording."
-              : "This debrief lives here only."}
+              ? "Your take is saved in the Log as a recording."
+              : "This debrief is on this screen only."}
           </p>
 
           <div className="flex-1" />

@@ -60,11 +60,13 @@ export function PermissionHelp({
         )}
         <div>
           <div className="font-display text-detail font-extrabold">
-            {missing ? `No ${thing} found` : `The ${thing} is blocked`}
+            {missing
+              ? `No ${video ? "mic or camera" : "mic"} found`
+              : `The ${thing} ${video ? "are" : "is"} blocked`}
           </div>
           <p className="mt-1 text-caption leading-relaxed text-stone-500">
             Ethos scores what the mic hears: your pauses, pace and fillers.
-            Without it there is nothing to measure.
+            Without it, Demos is just a red panda.
           </p>
         </div>
       </div>
@@ -97,8 +99,8 @@ export function PermissionHelp({
       )}
       <p className={`${onRecheck ? "mt-2.5" : "mt-4"} text-center text-caption text-stone-400`}>
         {video
-          ? "Audio uploads for scoring. Camera frames never leave this device."
-          : "Audio uploads for scoring, nothing else."}
+          ? "Audio uploads for scoring. Camera frames stay on this device."
+          : "Audio uploads for scoring only."}
       </p>
     </div>
   );

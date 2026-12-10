@@ -51,7 +51,6 @@ export interface Prefs {
   followTextSize: boolean;
   /** The sound kit (lib/sound.ts, #505): stars, wins, the streak. Never while a mic is open. */
   sound: boolean;
-  verbatim: boolean;
   /** Optional 30s think-time before the rep (DECISIONS #35). */
   frameStep: boolean;
   /** Skip a unit's teaching screen on the way in (#232: set by the
@@ -94,7 +93,6 @@ export const DEFAULT_PREFS: Prefs = {
   haptics: true,
   followTextSize: true,
   sound: true,
-  verbatim: true,
   frameStep: false,
   skipIntros: false,
   reducedMotion: false,

@@ -64,7 +64,7 @@ export const STORED: {
   services: readonly { label: string; note: string }[];
 } = {
   account: [
-    { label: "Your camera", note: "Video never leaves the phone. Five numbers measured from it are kept." },
+    { label: "Your camera", note: "Video never leaves the phone. Seven numbers measured from it are kept." },
     { label: "Your recordings", note: "The audio, its transcript and the feedback written about it." },
     { label: "Your numbers", note: "Pace, fillers, pauses, scores and stars." },
     { label: "Your progress", note: "Streaks, freezes, XP, coins and the words saved from your recordings." },

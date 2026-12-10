@@ -36,7 +36,10 @@ export type Pool = "all" | "school" | "work" | "social" | "online";
  * is our word, not theirs).
  */
 export const AGE_BANDS = [
-  { id: "u18", label: "Under 18", pool: "school", reply: "I'll pick topics from school and life." },
+  /* "u18" is 16 or 17 since #561: the floor is 16 (lib/age-gate.ts, its
+     own row above these), and the id stays for the onboarding table's
+     check and every row already stored. */
+  { id: "u18", label: "16 or 17", pool: "school", reply: "I'll pick topics from school and life." },
   { id: "18_24", label: "18 to 24", pool: "all", reply: "I'll pick topics from work, study and life." },
   { id: "25_34", label: "25 to 34", pool: "all", reply: "I'll pick topics from work, study and life." },
   { id: "35_plus", label: "35 and up", pool: "all", reply: "I'll pick topics from work, study and life." },

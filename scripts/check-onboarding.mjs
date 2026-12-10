@@ -336,16 +336,16 @@ await nextTop("q2");
 await shot("05-q-age");
 // A refused swipe, then a quick real tap: the tap must land.
 await swipe(-220, { settle: 60 });
-await page.getByRole("radio", { name: "Under 18" }).tap();
-ok("a tap right after a refused swipe is not swallowed", (await page.getByRole("radio", { name: "Under 18" }).getAttribute("aria-checked")) === "true");
-ok("a tap picks the answer", (await page.getByRole("radio", { name: "Under 18" }).getAttribute("aria-checked")) === "true");
+await page.getByRole("radio", { name: "16 or 17" }).tap();
+ok("a tap right after a refused swipe is not swallowed", (await page.getByRole("radio", { name: "16 or 17" }).getAttribute("aria-checked")) === "true");
+ok("a tap picks the answer", (await page.getByRole("radio", { name: "16 or 17" }).getAttribute("aria-checked")) === "true");
 {
   /* A pick clicks (#501): two notes, before his reply's blips. */
   const before = await osc();
   await page.getByRole("radio", { name: "18 to 24" }).click();
   await sleep(40);
   ok("a picked answer clicks", (await osc()) - before >= 2, String((await osc()) - before));
-  await page.getByRole("radio", { name: "Under 18" }).click();
+  await page.getByRole("radio", { name: "16 or 17" }).click();
   await sleep(300);
 }
 {
@@ -364,7 +364,7 @@ ok("a tap picks the answer", (await page.getByRole("radio", { name: "Under 18" }
 // intro-b-7): one Tab stop, and the arrows move the choice with the focus.
 const stops = await page.$$eval("main [role=radio]", (els) => els.filter((e) => e.tabIndex === 0).length);
 ok("a set of answers is one Tab stop", stops === 1, String(stops));
-await page.getByRole("radio", { name: "Under 18" }).focus();
+await page.getByRole("radio", { name: "16 or 17" }).focus();
 await page.keyboard.press("ArrowRight");
 await sleep(400);
 ok("an arrow key on an answer does not change the screen", (await heading()) === "How old are you?");
@@ -375,7 +375,7 @@ ok(
 );
 await page.keyboard.press("ArrowLeft");
 await sleep(250);
-ok("the left arrow moves it back", (await page.getByRole("radio", { name: "Under 18" }).getAttribute("aria-checked")) === "true");
+ok("the left arrow moves it back", (await page.getByRole("radio", { name: "16 or 17" }).getAttribute("aria-checked")) === "true");
 ok(
   "the one age band that changes the prompt pool says so",
   await said("I'll pick topics from school and life.").isVisible()
@@ -424,7 +424,7 @@ ok("the answers survived the refresh", (await page.getByRole("checkbox", { name:
 // Back goes to age, with the answer still there.
 await page.getByRole("button", { name: "Back", exact: true }).click();
 await said("How old are you?").waitFor();
-ok("back returns to the previous question with its answer", (await page.getByRole("radio", { name: "Under 18" }).getAttribute("aria-checked")) === "true");
+ok("back returns to the previous question with its answer", (await page.getByRole("radio", { name: "16 or 17" }).getAttribute("aria-checked")) === "true");
 await page.getByRole("button", { name: "Next", exact: true }).click();
 await said("What do you notice when you talk?").waitFor();
 await page.getByRole("button", { name: "Next", exact: true }).click();

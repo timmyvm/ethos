@@ -218,7 +218,7 @@ export default function DataPage() {
         ) : (
           <div ref={wipeCard} className="group-row scroll-mb-[var(--nav-clear)] scroll-mt-16 py-4">
             <p className="text-read text-pretty text-stone-800">
-              Every recording goes, with its audio, words and scores. Your streak, stars and Index start again from your next one.
+              Every recording goes, with its audio, transcript and scores. Saved words stay. Your streak, stars and Index start again from your next one.
             </p>
             {wipeError && (
               <p role="alert" className="mt-2 text-caption font-semibold text-rust">

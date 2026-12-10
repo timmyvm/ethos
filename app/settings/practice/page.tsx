@@ -59,12 +59,10 @@ export default function PracticeSettingsPage() {
           on={prefs.frameStep}
           onChange={(v) => update({ frameStep: v })}
         />
-        <Toggle
-          label="Verbatim transcripts"
-          note="Keep every 'um' in the transcript. Off makes it prettier and the filler count wrong."
-          on={prefs.verbatim}
-          onChange={(v) => update({ verbatim: v })}
-        />
+        {/* A "Verbatim transcripts" switch stood here until #561. Nothing
+            read it (Whisper's prompt keeps every um regardless,
+            lib/transcribe.ts), so its note promised a change that never
+            happened: a setting that does nothing is a false statement. */}
         {/* The Presence bench (#187): four labeled takes tune the camera
             score's thresholds to a real body. Only where a take can be
             Video at all (#446). */}

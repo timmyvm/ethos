@@ -80,6 +80,7 @@ import { authHref } from "@/lib/use-paywall-return";
 import { useWindowLabel } from "@/lib/time-label";
 import { INPUT_ANSWER_CLASS } from "@/lib/ui";
 import { useRovingRadio } from "@/lib/use-roving-radio";
+import { AGE_FLOOR, AGE_STOP, markUnderAge, readUnderAge } from "@/lib/age-gate";
 
 /**
  * The walk (DECISIONS #133, #232, #249, #475, #501): the room (a scripted
@@ -311,6 +312,14 @@ function Walk() {
    * now": the walk ends on the promise.
    */
   const [pact, setPact] = useState<null | "next" | "floor">(null);
+  /*
+   * The age floor (#561, lib/age-gate.ts). `underAge` is "Under 16"
+   * picked on the age question and not yet sent on; `stopped` is the
+   * walk ended on it, read from the device on mount so a refresh or a
+   * changed answer does not reopen it.
+   */
+  const [underAge, setUnderAge] = useState(false);
+  const [stopped, setStopped] = useState(false);
   const router = useRouter();
 
   /*
@@ -363,6 +372,7 @@ function Walk() {
               : Math.min(Math.max(saved.step, FIRST_QUESTION), PLAN)
     );
     setFloor(firstRep(readPrefs().skipIntros));
+    setStopped(readUnderAge());
     setReady(true);
     /* React has the screen now: the head script's marks step aside. */
     document.documentElement.removeAttribute("data-walk");
@@ -452,6 +462,9 @@ function Walk() {
    */
   if (!ready) return <Room signedIn={false} onDone={notYet} onSkip={notYet} />;
 
+  /* Ethos is for 16 and up (#561): the walk ends here, every visit. */
+  if (stopped) return <AgeStop />;
+
   const go = (n: number) => {
     const next = Math.max(0, Math.min(n, LAST));
     // Leaving a question settles it, so the name he says back is the
@@ -462,6 +475,8 @@ function Walk() {
     writeOnboarding({ step: next });
   };
   const answer = (patch: Partial<Answers>) => {
+    /* A band picked after "Under 16" (not yet sent on) replaces it. */
+    if (patch.ageBand) setUnderAge(false);
     const next = { ...answers, ...patch };
     setAnswers(next);
     writeOnboarding({ answers: next });
@@ -490,7 +505,18 @@ function Walk() {
     const q = QUESTIONS.find((x) => x.id === step.id)!;
     /* The step's place after the room: the questions are 1 to 5. */
     const n = i;
-    const picked = has(answers, step.id);
+    /* "Under 16" is an answer too, and Next (or Skip) on it ends the
+       walk (#561): it was said, so it counts. */
+    const floored = step.id === "ageBand" && underAge;
+    const picked = has(answers, step.id) || floored;
+    const onward = () => {
+      if (floored) {
+        markUnderAge();
+        setStopped(true);
+        return;
+      }
+      go(i + 1);
+    };
     /* The name goes back to the room only where the room was (#475). */
     const back = i > FIRST_QUESTION || roomOn ? () => go(i - 1) : undefined;
     return (
@@ -500,9 +526,9 @@ function Walk() {
         travel={travel}
         /* Forward by swipe follows Next's own rule: no answer, no
            advance. The screen rubber-bands and Skip stays the way past. */
-        swipe={{ next: picked ? () => go(i + 1) : undefined, back }}
+        swipe={{ next: picked ? onward : undefined, back }}
         onBack={back}
-        header={<WalkBar n={n} of={BAR_STEPS} onSkip={() => go(i + 1)} />}
+        header={<WalkBar n={n} of={BAR_STEPS} onSkip={onward} />}
         title={q.title}
         line={q.line}
         reply={replyFor(answers, step.id)}
@@ -542,6 +568,12 @@ function Walk() {
             onSettleName={() => setHeardName(answers.name)}
             onNext={() => go(i + 1)}
             focusName={travel === "next"}
+            underAge={underAge}
+            onUnderAge={() => {
+              /* No band stands beside it: the floor is the answer. */
+              answer({ ageBand: null });
+              setUnderAge(true);
+            }}
           />
         }
         /*
@@ -554,7 +586,7 @@ function Walk() {
          */
         action={{
           label: "Next",
-          onPress: () => go(i + 1),
+          onPress: onward,
           disabled: !picked,
         }}
       />
@@ -689,6 +721,30 @@ function Walk() {
  * anonymous session rather than signing into a new one, so nothing
  * recorded on this device is orphaned (lib/auth.ts).
  */
+/**
+ * The walk's end for someone under 16 (#561, lib/age-gate.ts): Demos
+ * waves them off kindly, and the one tap goes somewhere to read. No
+ * back, no Skip: the answer was given, and the device remembers it.
+ */
+function AgeStop() {
+  return (
+    <LessonScreen
+      /* The crafting screen's shape (#556): his line over his head, the
+         block centred, so he stands at a real size, not in a corner. */
+      speech="above"
+      center
+      title={AGE_STOP.title}
+      line={AGE_STOP.line}
+      art={
+        <div className="relative mx-auto size-[clamp(132px,24vh,208px)] [container-type:size]">
+          <IntroDemos pose="wave" size={208} fit pop halo={{ tone: "sky", kind: "coin" }} />
+        </div>
+      }
+      action={{ label: AGE_STOP.action, href: "/about" }}
+    />
+  );
+}
+
 function AccountStep({
   stepKey,
   travel,
@@ -1019,6 +1075,8 @@ function Choices({
   onSettleName,
   onNext,
   focusName = false,
+  underAge = false,
+  onUnderAge,
 }: {
   id: QuestionId;
   answers: Answers;
@@ -1027,6 +1085,9 @@ function Choices({
   onNext: () => void;
   /** Arrived going forward: the name field takes the focus. */
   focusName?: boolean;
+  /** "Under 16" picked on the age question (#561). */
+  underAge?: boolean;
+  onUnderAge?: () => void;
 }) {
   if (id === "name") {
     return (
@@ -1041,7 +1102,7 @@ function Choices({
   }
   if (id === "pains") return <Pains pains={answers.pains} onAnswer={onAnswer} />;
   if (id === "time") return <Hours value={answers.time} onAnswer={onAnswer} />;
-  return <OneOf id={id} answers={answers} onAnswer={onAnswer} />;
+  return <OneOf id={id} answers={answers} onAnswer={onAnswer} underAge={underAge} onUnderAge={onUnderAge} />;
 }
 
 /**
@@ -1152,15 +1213,22 @@ function OneOf({
   id,
   answers,
   onAnswer,
+  underAge = false,
+  onUnderAge,
 }: {
   id: "ageBand" | "goal" | "level" | "context";
   answers: Answers;
   onAnswer: (patch: Partial<Answers>) => void;
+  underAge?: boolean;
+  onUnderAge?: () => void;
 }) {
+  /* The age question opens on the floor's row, a neutral age screen
+     (#561): every age is a row, and none says which one gets in. */
   const options: readonly { id: string; label: string }[] =
-    id === "ageBand" ? AGE_BANDS : id === "goal" ? GOALS : id === "level" ? LEVELS : CONTEXTS;
-  const value: string | null = answers[id];
-  const pick = (v: string) => onAnswer({ [id]: v } as Partial<Answers>);
+    id === "ageBand" ? [AGE_FLOOR, ...AGE_BANDS] : id === "goal" ? GOALS : id === "level" ? LEVELS : CONTEXTS;
+  const value: string | null = id === "ageBand" && underAge ? AGE_FLOOR.id : answers[id];
+  const pick = (v: string) =>
+    v === AGE_FLOOR.id ? onUnderAge?.() : onAnswer({ [id]: v } as Partial<Answers>);
   const { getItemProps } = useRovingRadio({
     values: options.map((o) => o.id),
     value,

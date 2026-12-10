@@ -2,11 +2,12 @@
 
 Ethos has been live on speakethos.com since 28 Nov 2026 (main 5fb7b47). The engine, the daily loop, and streaks and progress have shipped. The paywall is built, but checkout is switched off, so nobody can pay yet.
 
-How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #561). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
+How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #562). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
 
 ## Waiting on Timothy
 
 **Now**
+- [Timothy] S. **Before checkout opens: the business behind the Terms** (#561, docs/compliance/lawsuit-prevention.md, "Only Timothy can do"). The trading name and ABN on the Terms and on Stripe's receipts; the state whose law governs; GST registration, or drop "GST included" from the Terms and Checkout; one free legal read of Terms and Privacy (a state Law Society referral or a university law clinic). And when whisper-1's replacement is picked, Privacy's processor list changes with it.
 - [Timothy] S. **Money rule.** CLAUDE.md:28 says "Money buys cosmetics only", but Premium sells more scored recordings, history, Presence and games (#73, #514). Proposed rewording: "Money never buys a number: no star, no streak day, no higher score" (psych-20 call 2). The paywall already ends on this line (#521). **Claude: yes.** Then it's a one-line edit plus a DECISIONS line.
 - [Timothy] S. **Share link on the 7, 14 and 30-day streak screens** (psych-20 call 1). **Claude: not now.** The share card was cut on 12 Nov (#458, #461), and the median account has 4.5 recordings. Ask again once 20 people a week reach day 7.
 - [Timothy] S. **Pick the provider that replaces whisper-1 and add its key.** It dies on 26 Feb (see Deadlines).

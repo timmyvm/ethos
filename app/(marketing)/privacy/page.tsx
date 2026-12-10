@@ -39,7 +39,13 @@ function Lead({ children }: { children: React.ReactNode }) {
  *  - audio upload + third parties: lib/transcribe.ts (OpenAI),
  *    lib/coach.ts + lib/accuracy.ts (Anthropic)
  *  - camera stays on-device: lib/pose-client.ts + app/rep/page.tsx
- *    (five numbers and timestamped notes, never frames)
+ *    (seven numbers, lib/presence.ts toRow, and timestamped notes,
+ *    never frames)
+ *  - the profile photo: the private avatars bucket (0033), app/api/avatar
+ *  - where it goes: vercel.json (icn1), the Supabase project in
+ *    ap-northeast-2, OpenAI/Anthropic/Stripe in the United States
+ *  - deleting recordings keeps lexicon and saved_words
+ *    (app/api/recordings/route.ts step 3)
  *  - what's stored: lib/db.ts saveRep + supabase/migrations/*
  *  - an upload goes as it is: app/upload/page.tsx (audio or video
  *    files) to app/api/analyze, stored by lib/db.ts saveRep under
@@ -93,7 +99,7 @@ export default function Privacy() {
       >
         <MarketingHeader title="Privacy" />
       </Suspense>
-      <p className="mt-2 text-caption text-stone-400">Last updated 16 November 2026</p>
+      <p className="mt-2 text-caption text-stone-400">Last updated 10 December 2026</p>
 
       <p className="mt-5 text-read text-stone-800">
         You record yourself, the recording gets measured, you get feedback.
@@ -105,8 +111,11 @@ export default function Privacy() {
         <p className="mt-3 text-read text-stone-800">
           Body-language analysis runs entirely on your device, using MediaPipe
           in your browser. Video frames never leave it, are never uploaded and
-          are never stored by us. What we keep is five derived numbers (things
-          like gesture rate and posture drift) and short timestamped notes.
+          are never stored by us. What we keep is seven numbers worked out
+          from them (gesture rate, posture drift, head steadiness, eye line,
+          head lift, neck gap and the Presence score) and short timestamped
+          notes like &ldquo;0:42 · hands still for 9s&rdquo;. None of it
+          can identify your face or body.
           The optional local replay clip lives only in that browser tab.
         </p>
       </div>
@@ -118,9 +127,11 @@ export default function Privacy() {
         (Whisper) turns the audio into a transcript with word timings, and
         Anthropic (Claude) turns the transcript and your numbers into written
         feedback. Both run under API terms that keep your audio and
-        transcripts out of model training. All feedback in Ethos is
-        AI-generated. A file you upload goes the same way, as it is, video
-        included.
+        transcripts out of model training; each may keep what it receives
+        for a short time to check for abuse, then deletes it. All feedback in
+        Ethos is AI-generated, and Demos, the interviewer and every other
+        character in the app are AI or scripted, never a person. A file you
+        upload goes the same way, as it is, video included.
       </p>
 
       <h2 className={HEAD}>What we store</h2>
@@ -146,7 +157,8 @@ export default function Privacy() {
         </li>
         <li>
           <Lead>Your account.</Lead> Your email address, the name you gave
-          if you gave one, and your plan, detailed under Payments. If you
+          if you gave one, your profile photo if you add one (kept private,
+          shown only to you), and your plan, detailed under Payments. If you
           sign in with Google, Google also passes on the name and profile
           picture address on your Google account. Ethos uses neither.
         </li>
@@ -205,6 +217,22 @@ export default function Privacy() {
         Mozilla) delivers a reminder, encrypted so that only your browser can
         read it. We never sell your data and never share it beyond these
         services.
+      </p>
+
+      {/* APP 1.4(f) and (g), APP 8: say whether data goes overseas and
+          where. vercel.json regions ["icn1"] (Seoul); the Supabase
+          project's region is ap-northeast-2 (Seoul); OpenAI, Anthropic
+          and Stripe are United States companies (#561). */}
+      <h2 className={HEAD}>Where your data goes</h2>
+      <p className={READ}>
+        Ethos is run from Australia, but its servers are not here. Your
+        account, recordings and numbers are stored in South Korea (Supabase,
+        Seoul), and the app&apos;s server runs there too (Vercel, Seoul). The
+        audio and transcripts are processed in the United States by OpenAI
+        and Anthropic, and Stripe handles payments from the United States.
+        Pages may be served from the Vercel location nearest you. We choose
+        these services for how they protect data, and each is bound by its
+        terms to use it only to do its job for Ethos.
       </p>
 
       {/* #452. Until 4 November a person could practise first and sign
@@ -290,11 +318,24 @@ export default function Privacy() {
         </p>
       </section>
 
+      {/* #561: the floor is 16 (the introduction's age question stops an
+          under-16 before an account exists, lib/onboarding.ts). */}
+      <h2 className={HEAD}>Age</h2>
+      <p className={READ}>
+        Ethos is for people 16 and over, and nobody under 16 can make an
+        account. If we learn an account belongs to someone under 16, we
+        delete it and everything in it. If you think that has happened,
+        write to us and we will.
+      </p>
+
       <h2 className={HEAD}>Keeping it, deleting it</h2>
       <p className={READ}>
         We keep your data until you delete it. Settings, under Privacy and
         data, deletes every recording with its audio, transcript and scores
-        and keeps the account, or deletes the account.
+        and keeps the account, or deletes the account. Deleting your
+        recordings keeps your progress, including the words you saved and
+        the upgrades pulled from them, until you delete those or the
+        account.
         Deleting the account ends any plan at once, then removes
         everything: recordings, transcripts, scores, progress, plan details,
         and the account itself. Your email and saved card are deleted at
@@ -312,6 +353,8 @@ export default function Privacy() {
         under the Australian Privacy Principles. If you think we&apos;ve
         handled yours badly, tell us first; if we don&apos;t sort it out, you
         can complain to the Office of the Australian Information Commissioner.
+        If your data is ever caught in a breach likely to cause you serious
+        harm, we will tell you and the Commissioner as soon as we know.
       </p>
 
       <footer className="mt-12 border-t border-hairline pt-6 text-center text-caption text-stone-400">

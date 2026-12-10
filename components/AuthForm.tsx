@@ -23,6 +23,7 @@ import { NewPasswordField, ShowPassword, useHidOnSubmit } from "@/components/New
 import { useGoogleSignIn } from "@/lib/use-oauth-return";
 import { landAfterAuth, noteFor } from "@/lib/auth-landing";
 import { asksForPaywall, authHref, useNextPath } from "@/lib/use-paywall-return";
+import { AGE_STOP, readUnderAge } from "@/lib/age-gate";
 
 /** Where the auth screens' back goes unless a page says otherwise. */
 const TODAY = { href: "/", label: "Today" };
@@ -110,6 +111,9 @@ export function AuthForm({
   /** The inbox is for an account that never confirmed: its link went again (#426). */
   const [resent, setResent] = useState(false);
   const [ready, setReady] = useState(false);
+  /* This device answered "Under 16" (#561, lib/age-gate.ts): no account. */
+  const [underAge, setUnderAge] = useState(false);
+  useEffect(() => setUnderAge(readUnderAge()), []);
   const [session, setSession] = useState<SessionState | null>(null);
   const [progress, setProgress] = useState({ recordings: 0, streak: 0 });
   const emailRef = useRef<HTMLInputElement>(null);
@@ -292,6 +296,17 @@ export function AuthForm({
         card={mode === "signup" ? "h-[407px]" : "h-[382px]"}
         back={back}
       />
+    );
+  }
+
+  if (underAge && mode === "signup") {
+    return (
+      <Shell title={AGE_STOP.title} back={back}>
+        <p className="arrive mt-3 text-read text-pretty text-stone-800">{AGE_STOP.line}</p>
+        <Link href="/about" className="text-link mt-4 inline-flex min-h-11 items-center self-start">
+          {AGE_STOP.action}
+        </Link>
+      </Shell>
     );
   }
 

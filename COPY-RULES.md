@@ -124,6 +124,19 @@ both registers: no em dashes, no full stop on a title, the banned words,
 - Numbers speak for themselves. "17 recordings" beats any sentence about
   consistency.
 
+## True or gone (#561, docs/compliance/lawsuit-prevention.md)
+
+Every string is a claim someone could hold Ethos to. These four have cost
+other apps money; they stay out of ours.
+
+- A setting does what its label and note say, or it is not shown.
+- Privacy, Terms and Settings' "What Ethos keeps" say what the code does
+  today, and change in the same commit as the code.
+- No sentence about what nobody else does ("Nobody…", "the only…"). Say
+  what Ethos does.
+- No promise of an outcome (the job, the nerves gone) and no health words
+  (therapy, anxiety treatment). Ethos measures a skill.
+
 ## Testers (`content/tester.ts`, docs/testers.md)
 
 The friends testing the scores meet a few strings nobody else does. They

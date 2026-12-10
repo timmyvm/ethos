@@ -279,10 +279,13 @@ describe("the two headlines", () => {
   it("never claims nobody does body language", () => {
     const marketing = readFileSync("app/(marketing)/about/page.tsx", "utf8");
     expect(marketing).toMatch(/Yoodli/);
-    // #164 reworded #85's claim; the honesty it guards is unchanged.
-    expect(marketing).toMatch(
-      /daily, streak-driven, gamified practice with video/
-    );
+    /* #561: "Nobody is doing daily, streak-driven, gamified practice
+       with video" (#164) was still an absolute claim about every other
+       product, which nobody can prove. The format is said as Ethos's
+       own, and no sentence says what no one else does. */
+    expect(marketing).toMatch(/five minutes,\s+every day/);
+    const shown = marketing.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\{\s*\/\*[\s\S]*?\*\/\s*\}/g, "");
+    expect(shown).not.toMatch(/\b(Nobody|No one|no other app|the only)\b/i);
   });
 });
 

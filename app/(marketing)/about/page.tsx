@@ -162,8 +162,8 @@ export default function About() {
       <h2 className="font-display mt-12 text-title">Daily, with video</h2>
       <p className="mt-3 text-read text-stone-800">
         Yoodli is a strong rehearsal tool: it reads your body language
-        before a big talk. Nobody is doing{" "}
-        daily, streak-driven, gamified practice with video.
+        before a big talk. Ethos is for the days in between: five minutes,
+        every day, with a streak to keep and video if you want it.
       </p>
 
       <h2 className="font-display mt-12 text-title">
@@ -172,13 +172,13 @@ export default function About() {
       <p className="mt-3 text-read text-stone-800">
         With video on, your posture, gestures and eye line are read{" "}
         <span className="font-semibold text-ink">on your device</span>. Only
-        five numbers are uploaded, the same five you see.
+        the numbers worked out from it are uploaded, never a frame.
       </p>
 
       <h2 className="font-display mt-12 text-title">What you can count on</h2>
       <ul className="mt-3 list-disc space-y-2 pl-5 text-read text-stone-800 marker:text-stone-300">
         <li>Every claim traces to a number.</li>
-        <li>Money buys cosmetics. Stars, streaks and scores are earned.</li>
+        <li>Money never buys stars, streaks or a higher score. You earn them.</li>
         <li>Five minutes a day.</li>
       </ul>
 

@@ -263,6 +263,7 @@ export async function GET(req: NextRequest) {
       onTime: onTime(planned, now),
       last: lastTake(takes),
       cue: reminderCue(state, today, takes[0]?.created_at),
+      day: today,
     });
 
     // Today's own topic, ready to record (#431).

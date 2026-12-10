@@ -157,8 +157,8 @@ self.addEventListener("message", (e) => {
 self.addEventListener("push", (e) => {
   // The fallback says what lib/reminder-copy.ts says with no take to quote.
   let payload = {
-    title: "Today's practice",
-    body: "It takes about a minute.",
+    title: "Demos saved you a topic",
+    body: "About a minute. Demos does the counting.",
     url: "/rep",
   };
   try {

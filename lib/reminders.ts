@@ -22,6 +22,7 @@
 
 import { insideQuietHours, readPrefs, writePrefs, type Prefs } from "./prefs";
 import { reminderCopy, takeLine, type LastTake } from "./reminder-copy";
+import { localDayKey } from "./scored-left";
 import { deviceZone, PUSH_ACK_KEY } from "./reminders-zone";
 import { ensureSession } from "./supabase-browser";
 
@@ -583,7 +584,12 @@ export async function armReminder(
   if (!fireAt) return null;
 
   const tier = reminderTier();
-  const { title } = reminderCopy({ hour: prefs.reminderHour, onTime: true, last: ctx.last ?? null });
+  const { title } = reminderCopy({
+    hour: prefs.reminderHour,
+    onTime: true,
+    last: ctx.last ?? null,
+    day: localDayKey(fireAt),
+  });
   const payload = {
     tag: TAG,
     body: reminderBody(ctx),

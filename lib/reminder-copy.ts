@@ -29,9 +29,24 @@ export interface LastTake {
 export const QUOTE_MIN_SECONDS = 30;
 
 /** The line when there is no take to quote; also sw.js's fallback body. */
-export const FIRST_BODY = "It takes about a minute.";
+export const FIRST_BODY = "About a minute. Demos does the counting.";
+
 /** The title of a reminder that came late, or has no hour to name. */
-export const LATE_TITLE = "Today's practice";
+export const LATE_TITLE = "Demos saved you a topic";
+
+/*
+ * The title is Demos's register (COPY-RULES, two registers, #560): it is
+ * seen once a day, so it rotates through a small set picked by the day,
+ * and every one names the hour they chose. The body is the ledger: their
+ * own number, or the warm-up's two lines.
+ */
+export const ON_TIME_TITLES: readonly ((hour: string) => string)[] = [
+  (h) => `${h}, ears on`,
+  (h) => `It's ${h}. The mic's warm.`,
+  (h) => `${h}, as promised`,
+  (h) => `Your ${h} minute`,
+  (h) => `${h}. Demos has a topic ready.`,
+];
 
 /**
  * "6 pm", "12 pm", "12 am": the hour as Ethos's testers' phones say it.
@@ -42,6 +57,13 @@ export function hourWords(h: number): string {
   const hh = ((Math.trunc(h) % 24) + 24) % 24;
   const twelve = hh % 12 === 0 ? 12 : hh % 12;
   return `${twelve} ${hh < 12 ? "am" : "pm"}`;
+}
+
+/** Which title a day gets: the same all day, a different one most days. */
+export function titleFor(hour: number, day?: string | null): string {
+  let n = 0;
+  for (const c of day ?? "") n = (n * 31 + c.charCodeAt(0)) >>> 0;
+  return ON_TIME_TITLES[n % ON_TIME_TITLES.length](hourWords(hour));
 }
 
 /** The newest take long enough to quote, from rows newest first. */
@@ -57,11 +79,16 @@ export function lastTake(rows: { filler_count?: number | null; duration_s?: numb
   return null;
 }
 
-/** "Last time: 4 fillers in 62 seconds." or the first-time line. */
+/**
+ * "Last time: 4 fillers in 62 seconds. Fancy 3?" or the first-time line.
+ * The ask is one under their own count, so the dare is a number they can
+ * hit; at zero it asks for the same again.
+ */
 export function takeLine(last: LastTake | null): string {
   if (!last) return FIRST_BODY;
   const f = last.fillers === 1 ? "1 filler" : `${last.fillers} fillers`;
-  return `Last time: ${f} in ${last.seconds} seconds.`;
+  const ask = last.fillers === 0 ? "Twice in a row?" : `Fancy ${last.fillers - 1}?`;
+  return `Last time: ${f} in ${last.seconds} seconds. ${ask}`;
 }
 
 /**
@@ -92,21 +119,23 @@ export function reminderCopy(p: {
   last: LastTake | null;
   /** The cue today's warm-up rehearses (lib/carried-cue.ts warmsUp), or null. */
   cue?: Pick<Cue, "kind" | "word" | "last"> | null;
+  /** The person's date ("2026-12-10"), which picks the day's title. */
+  day?: string | null;
 }): {
   title: string;
   body: string;
 } {
   const said = p.cue ? cueBody(p.cue) : null;
   return {
-    title: p.hour !== null && p.onTime ? `Your ${hourWords(p.hour)} practice` : LATE_TITLE,
+    title: p.hour !== null && p.onTime ? titleFor(p.hour, p.day) : LATE_TITLE,
     body: said !== null && said.length <= PUSH_BODY_MAX ? said : takeLine(p.last),
   };
 }
 
 /** Settings' "Send a test" (#430): what the test notification says. */
 export const TEST_COPY = {
-  title: "Your reminder",
-  body: "This is how it arrives, once a day at your hour.",
+  title: "Testing, testing",
+  body: "This is how it arrives: once a day, at your hour.",
 } as const;
 
 /** A test goes at most once a minute per phone. */

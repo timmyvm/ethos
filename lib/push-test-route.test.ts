@@ -69,7 +69,7 @@ describe("POST /api/push/test", () => {
     rows = [{ endpoint: e, user_id: "u1", p256dh: "k", auth: "a" }];
     expect((await post(e)).status).toBe(200);
     expect(sent[0].endpoint).toBe(e);
-    expect(JSON.parse(sent[0].body)).toMatchObject({ title: "Your reminder" });
+    expect(JSON.parse(sent[0].body)).toMatchObject({ title: "Testing, testing" });
   });
 
   it("lives a minute at the push service, so a phone that was off never gets it later", async () => {

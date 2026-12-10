@@ -18,7 +18,8 @@ user-facing string.
 - Section captions: one sentence. If a mechanic needs more, it doesn't belong
   here (see placement rules).
 - Zero rhetorical fragments used as sentences ("No guessing." "Just practice.")
-  outside of marketing pages, where at most one is allowed.
+  in the ledger. Demos may spend his one laugh on one ("Like, nine."), and
+  a marketing page allows one.
 - **No full stop on a title** (#454, held by `lib/title.test.ts` and
   `scripts/check-type.mjs`). A heading, a card's title, an error's
   title and a sheet's headline name what is under them: "Not scored",
@@ -60,13 +61,63 @@ user-facing string.
 - If a string exists to justify a design decision to the user, cut it. The
   decision log is DECISIONS.md, not the interface.
 
-## Voice: plain first, clever rarely
+## Voice: two registers (#560)
 
-- Default register: a coach who respects your time. Short declaratives.
-  "is/are" over "serves as/becomes/turns into".
-- Clever lines are a spice: max one per screen, earned placements only
-  (empty states, milestones, the welcome carousel). A settings toggle never
-  needs wit.
+Timothy, 10 Dec: "playful at times, accurate and factual at others",
+written the way a professional app copywriter at Duolingo would. Ethos
+talks in two registers, and every string belongs to exactly one. Pick
+the register before you write the line.
+
+**The ledger: factual.** Anything that measures, charges, stores or
+instructs. Numbers and their units, results rows, Every number, the Log,
+You's figures, Settings, Privacy, prices and the paywall's terms,
+permissions, an error's cause, the tester consent, the recording
+screen's one instruction. Plain, exact, present tense, the unit always
+named. A number is never rounded into a vibe ("great pace") and never
+dressed up. If someone could screenshot it to argue with us, it is the
+ledger, and the ledger never jokes.
+
+**Demos: playful.** Anything that greets, waits, cheers, nudges or
+consoles. Demos's bubbles, a reminder's title, the streak moment, firsts
+and records, level-ups, a lesson finished, empty states, the wait while
+a take is scored, welcome back, the introduction, a 404. Here Ethos has
+a character: a red panda who listens for a living. Dry, warm, a little
+smug about a good pause, delighted by a clean sentence, unbothered by a
+bad day. He counts every um and holds none of them against you. He
+talks like a friend who happens to be a speech nerd, never like a
+sergeant, a hype man or a therapist.
+
+**Where they meet: play frames, the number proves.** A playful line can
+stand beside a number, never in its place and never bending it.
+Feedback (anything that says how you did) still traces to a timestamp or
+a number; the play is the frame around it. "Day 7. A whole week of
+talking on purpose." "Last time: 4 fillers in 62 seconds. Fancy 3?"
+
+The toolkit (what Duolingo does well, kept honest):
+
+- **Specific beats cute.** Echo their word, their number, their hour.
+  "Nine likes. Like, nine." lands; "You're doing great!" does not.
+- **The measured things are characters.** Ums, likes, restarts and
+  pauses can be teased; the person never is.
+- **Demos can laugh at himself:** his ears, his counting, being a red
+  panda with opinions about full stops.
+- **Understate the win.** "That'll do." for a record beats "AMAZING".
+  One exclamation mark per screen, on a celebration only.
+- **Speech is the house joke.** Mic checks, pauses, full stops, "um":
+  wordplay about talking is ours. Puns rarely.
+- **A line seen every day rotates.** A small set picked by the day, so
+  the joke never goes stale. A line seen once can be the best one.
+- **One laugh per screen.** A moment gets one; a ledger screen gets none.
+
+Never borrowed from Duolingo: guilt ("Demos is sad you left"), threats
+to a streak, fake urgency or scarcity, a joke at the person's expense,
+sarcasm about effort, manufactured insecurity, emoji in the interface.
+A missed day gets warmth, never a jab. The rules above still hold in
+both registers: no em dashes, no full stop on a title, the banned words,
+"rep" never.
+
+- Short declaratives in both registers. "is/are" over "serves
+  as/becomes/turns into".
 - Banned constructions (the AI tells): "which is why …", "It's not X,
   it's Y", chained fragments ("Not A. Not B. Just C."), tailing negations
   ("…, no guessing"), explaining a feature by what it ISN'T.

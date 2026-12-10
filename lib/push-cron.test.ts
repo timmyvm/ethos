@@ -509,7 +509,7 @@ describe("the reminder cron, #430", () => {
         { filler_count: 4, duration_s: 61.6 },
       ];
       expect((await (await tick()).json()).sent).toBe(1);
-      expect(payloads[0]).toEqual({ title: "Your 6 pm practice", body: "Last time: 4 fillers in 62 seconds.", url: "/" });
+      expect(payloads[0]).toEqual({ title: expect.stringContaining("6 pm"), body: "Last time: 4 fillers in 62 seconds. Fancy 3?", url: "/" });
     } finally {
       vi.useRealTimers();
     }
@@ -522,7 +522,7 @@ describe("the reminder cron, #430", () => {
       vi.setSystemTime(new Date("2026-11-08T10:16:26Z"));
       subs = [{ ...due(1), reminder_hour: 12, tz: "Australia/Melbourne", quiet_from: 22, quiet_to: 7 }];
       expect((await (await tick()).json()).sent).toBe(1);
-      expect(payloads[0]).toEqual({ title: "Today's practice", body: "It takes about a minute.", url: "/" });
+      expect(payloads[0]).toEqual({ title: "Demos saved you a topic", body: "About a minute. Demos does the counting.", url: "/" });
     } finally {
       vi.useRealTimers();
     }
@@ -636,12 +636,12 @@ describe("the reminder cron, the carried cue", () => {
       vi.useRealTimers();
     }
   }
-  const TODAY_BODY = "Last time: 4 fillers in 62 seconds.";
+  const TODAY_BODY = "Last time: 4 fillers in 62 seconds. Fancy 3?";
 
   it("a cue carried in from yesterday is the body, the warm-up's two lines word for word", async () => {
     cueRead = { data: state(like()), error: null };
     expect((await ring()).sent).toBe(1);
-    expect(payloads[0]).toEqual({ title: "Your 6 pm practice", body: "Last time, “like” 9 times. Pause where “like” was.", url: "/" });
+    expect(payloads[0]).toEqual({ title: expect.stringContaining("6 pm"), body: "Last time, “like” 9 times. Pause where “like” was.", url: "/" });
     // The subscriber's own row, and only once the day is claimed.
     expect(cueAsked).toEqual(["u1"]);
   });
@@ -655,7 +655,7 @@ describe("the reminder cron, the carried cue", () => {
   it("a cue given today keeps today's body: the warm-up answers it tomorrow", async () => {
     cueRead = { data: state(like({ givenOn: "2026-11-09" })), error: null };
     await ring();
-    expect(payloads[0]).toEqual({ title: "Your 6 pm practice", body: TODAY_BODY, url: "/" });
+    expect(payloads[0]).toEqual({ title: expect.stringContaining("6 pm"), body: TODAY_BODY, url: "/" });
   });
 
   it("a cue already answered today keeps today's body", async () => {
@@ -677,7 +677,7 @@ describe("the reminder cron, the carried cue", () => {
     cueRead = { data: null, error: { code: "42703", message: "column profiles.carried_cue does not exist" } };
     const body = await ring();
     expect(body).toMatchObject({ sent: 1, failed: 0 });
-    expect(payloads[0]).toEqual({ title: "Your 6 pm practice", body: TODAY_BODY, url: "/" });
+    expect(payloads[0]).toEqual({ title: expect.stringContaining("6 pm"), body: TODAY_BODY, url: "/" });
   });
 
   it("a cue read that fails keeps today's body and still sends", async () => {
@@ -704,7 +704,7 @@ describe("the reminder cron, the carried cue", () => {
     } finally {
       vi.useRealTimers();
     }
-    expect(payloads[0]).toEqual({ title: "Today's practice", body: "Last time, “like” 9 times. Pause where “like” was.", url: "/" });
+    expect(payloads[0]).toEqual({ title: "Demos saved you a topic", body: "Last time, “like” 9 times. Pause where “like” was.", url: "/" });
   });
 
   it("reads 'today' on the subscriber's calendar, not the server's (lib/push.ts localDayKey)", async () => {
@@ -720,7 +720,7 @@ describe("the reminder cron, the carried cue", () => {
     } finally {
       vi.useRealTimers();
     }
-    expect(payloads[0]).toEqual({ title: "Your 7 am practice", body: "Last time, “like” 9 times. Pause where “like” was.", url: "/" });
+    expect(payloads[0]).toEqual({ title: expect.stringContaining("7 am"), body: "Last time, “like” 9 times. Pause where “like” was.", url: "/" });
   });
 
   /*
@@ -738,7 +738,7 @@ describe("the reminder cron, the carried cue", () => {
       { filler_count: 1, duration_s: 40, created_at: "2026-11-08T08:05:00.000Z" },
       { filler_count: 5, duration_s: 61.6, created_at: "2026-11-08T07:59:00.000Z" },
     ]);
-    expect(payloads[0]).toEqual({ title: "Your 6 pm practice", body: "Last time: 1 filler in 40 seconds.", url: "/" });
+    expect(payloads[0]).toEqual({ title: expect.stringContaining("6 pm"), body: "Last time: 1 filler in 40 seconds. Fancy 0?", url: "/" });
   });
 
   it("a lesson, game or boss take on a later day keeps today's body too", async () => {
@@ -750,7 +750,7 @@ describe("the reminder cron, the carried cue", () => {
       { filler_count: 2, duration_s: 70, created_at: "2026-11-08T09:30:00.000Z" },
       { filler_count: 9, duration_s: 61.6, created_at: "2026-11-07T07:59:00.000Z" },
     ]);
-    expect(payloads[0].body).toBe("Last time: 2 fillers in 70 seconds.");
+    expect(payloads[0].body).toBe("Last time: 2 fillers in 70 seconds. Fancy 1?");
   });
 
   it("a short take after the cue's take still counts as newer: the cue is not said", async () => {
@@ -765,11 +765,11 @@ describe("the reminder cron, the carried cue", () => {
   it("no take left to have said it (recordings deleted), or a takes read that fails, is no cue", async () => {
     cueRead = { data: state(like()), error: null };
     await ring([]);
-    expect(payloads[0].body).toBe("It takes about a minute.");
+    expect(payloads[0].body).toBe("About a minute. Demos does the counting.");
     payloads.length = 0;
     recentError = { message: "canceling statement due to statement timeout" };
     expect((await ring()).sent).toBe(1);
-    expect(payloads[0].body).toBe("It takes about a minute.");
+    expect(payloads[0].body).toBe("About a minute. Demos does the counting.");
   });
 
   it("a take whose time cannot be read is not proof the cue is the newest", async () => {

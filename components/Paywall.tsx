@@ -88,7 +88,7 @@ const keep = (s: string) => <span className="whitespace-nowrap">{s}</span>;
  */
 export const BENEFITS = [
   { Glyph: IconBubble, text: <>{keep(SCORED_BENEFIT)} {keep(FREE_ALLOWANCE)}</> },
-  { Glyph: IconMic, text: "Presence on video, with its moments" },
+  { Glyph: IconMic, text: "Presence on video, moment by moment" },
   { Glyph: IconTrend, text: "Your whole history, all nine skills" },
   /* The boss as Premium plays it (the reel's build 4, 26 Nov), as
      app/boss/page.tsx gives it: free takes the week's topic or one of two
@@ -471,8 +471,8 @@ export function Paywall({
                   <Glyph size={18} />
                 </span>
                 {/* Balanced: where a 320 phone breaks one, the halves
-                    match ("Presence on video, / with its moments"),
-                    instead of a lone "its moments". */}
+                    match ("Presence on video, / moment by moment"),
+                    instead of a lone "by moment". */}
                 <span className="min-w-0 text-balance">{text}</span>
               </li>
             ))}

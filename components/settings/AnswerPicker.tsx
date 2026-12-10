@@ -83,7 +83,7 @@ export function AnswerPicker<T extends string>({
           </p>
         )}
         {save === "failed" && (
-          <ErrorLine onRetry={() => void push()}>Saved on this phone, but your account didn&apos;t take it.</ErrorLine>
+          <ErrorLine onRetry={() => void push()}>Saved on this phone. It didn&apos;t reach your account.</ErrorLine>
         )}
       </div>
     </>

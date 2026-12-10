@@ -38,6 +38,9 @@ import { PICTURE_COPY } from "@/lib/picture";
 import { deviceChoice } from "@/lib/picture-client";
 import { DISABLED_CLASS } from "@/lib/ui";
 
+/** The note when a freeze is bought: what landed, then what it does for you. */
+const FREEZE_BOUGHT = "Streak freeze bought. It'll wait for a day off.";
+
 /**
  * The shop. Coins are earned by speaking, one per day, and this is the
  * first thing they do.
@@ -160,12 +163,16 @@ export default function ShopPage() {
       // all draw; a photo you kept stays one tap away in the picture's
       // list, never deleted. The note names where it went and leaves the
       // pose's name to its card: the names carry a comma, and "Demos,
-      // mid-practice bought" read as an order given to Demos.
+      // mid-practice bought" read as an order given to Demos. The freeze's
+      // note is the screen's one warm line (COPY-RULES, two registers): a
+      // missed day is a day off, never a jab.
       if (item.kind === "cosmetic") equip(item.id);
       setNote(
         item.kind === "cosmetic"
           ? SHOP_PICTURE.bought
-          : `${item.name} bought.`,
+          : item.id === "streak_freeze"
+            ? FREEZE_BOUGHT
+            : `${item.name} bought.`,
       );
       await refresh();
     } else {
@@ -195,9 +202,9 @@ export default function ShopPage() {
             glyph={<IconCoin />}
             label={
               ledger !== null
-                ? `${coins} coins`
+                ? `${coins} ${coins === 1 ? "coin" : "coins"}`
                 : failed
-                  ? "Coin balance unread"
+                  ? "Coin balance didn't load"
                   : "Loading your coins"
             }
             value={
@@ -227,7 +234,7 @@ export default function ShopPage() {
           day you spoke pays once however many recordings you made, which
           is the fact that makes the prices below mean something. */}
       <p className="mt-1.5 text-caption text-stone-500">
-        One coin a day you speak.
+        One coin for each day you speak.
       </p>
 
       {/* Always mounted, so a screen reader hears the purchase land

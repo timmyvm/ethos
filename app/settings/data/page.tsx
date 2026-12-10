@@ -263,7 +263,7 @@ export default function DataPage() {
         ) : (
           <div ref={confirmCard} className="card scroll-mb-[var(--nav-clear)] scroll-mt-16 p-4">
             <p className="text-read text-pretty text-stone-800">
-              This permanently deletes every recording, transcript, score, streak and the account itself.
+              This permanently deletes your account and every recording, transcript, score and streak.
             </p>
             {deleteLine && <p className="mt-2 text-read text-pretty text-stone-800">{deleteLine}</p>}
             <label className="eyebrow mt-4 block" htmlFor="delete-confirm">

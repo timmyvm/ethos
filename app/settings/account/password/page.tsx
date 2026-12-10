@@ -83,7 +83,7 @@ export default function PasswordPage() {
             <>
               <div className="flex items-baseline justify-between gap-3">
                 <label className={LABEL_CLASS} htmlFor="current-password">
-                  Password now
+                  Current password
                 </label>
                 <Link href={withEmail("/auth/forgot", account.email)} className="text-link">
                   Forgot?

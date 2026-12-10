@@ -58,7 +58,7 @@ export default function PlanPage() {
       <Section title="Your plan" className="mt-5">
         {slot === "error" ? (
           <div className="group-row">
-            <ErrorLine onRetry={plan.retry}>Premium didn&apos;t load.</ErrorLine>
+            <ErrorLine onRetry={plan.retry}>Your plan didn&apos;t load.</ErrorLine>
           </div>
         ) : slot === "skeleton" ? (
           <SettingsPlanRowSkeleton />

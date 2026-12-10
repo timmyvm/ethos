@@ -174,7 +174,7 @@ export default function NotificationsPage() {
       <Section
         title="Reminders"
         className="mt-5"
-        footer="One a day with a number from your last recording, and never on a day you've practised."
+        footer="One a day, with a number from your last recording, and never on a day you've practised."
       >
         <Toggle label="Daily reminder" on={reminderOn} onChange={(v) => setHour(v ? DEFAULT_HOUR : null)} />
         {prefs.reminderHour !== null && (
@@ -232,7 +232,7 @@ export default function NotificationsPage() {
             <span className="font-semibold text-ink">
               {fireAt
                 ? `Next: ${fireAt.toLocaleString(undefined, { weekday: "short" })}, ${span(fireAt.getHours())}.`
-                : "That hour falls inside your quiet hours, so nothing will fire."}
+                : "That hour is inside your quiet hours, so no reminder comes."}
             </span>{" "}
             {reminderTierNote(tier)}
           </p>
@@ -264,7 +264,7 @@ export default function NotificationsPage() {
             </span>
           </button>
         )}
-        <InfoRow label="Quiet hours" value={`${hour(prefs.quietFrom)} to ${hour(prefs.quietTo)}`} note="Nothing fires inside them." />
+        <InfoRow label="Quiet hours" value={`${hour(prefs.quietFrom)} to ${hour(prefs.quietTo)}`} note="No reminder comes during them." />
       </Section>
     </main>
   );

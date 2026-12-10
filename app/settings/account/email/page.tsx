@@ -69,7 +69,7 @@ export default function ChangeEmailPage() {
       ) : (
         <form onSubmit={submit} noValidate className="card elev-2 mt-5 p-5">
           <p className="text-caption text-stone-500">
-            Now <span translate="no" className="font-semibold text-ink [overflow-wrap:anywhere]">{account.email}</span>
+            Current: <span translate="no" className="font-semibold text-ink [overflow-wrap:anywhere]">{account.email}</span>
           </p>
           <label className={`${LABEL_CLASS} mt-4`} htmlFor="email">
             New email

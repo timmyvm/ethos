@@ -2,7 +2,7 @@
  * Settings' Help page (#479): a short FAQ and what changed lately, in
  * plain words. Every answer is checked against the code that makes it
  * true, named beside it, so the next edit checks it again; COPY-RULES
- * holds every line (`lib/settings-help.test.ts`).
+ * holds every line (`lib/settings-index.test.ts`, "Help's words").
  */
 
 export const SUPPORT_EMAIL = "hello@speakethos.com";
@@ -18,7 +18,7 @@ export const FAQ: readonly { q: string; a: string }[] = [
   {
     // lib/dimension-rows.ts (#471): rows out of 100, the Index out of 1000; the glance's door (#427).
     q: "How is my score worked out?",
-    a: "Each row on a result is out of 100, and together they make the Ethos Index, out of 1000. Tap Every number on a result to see them all.",
+    a: "Each row on a result is out of 100. Together they make the Ethos Index, out of 1000. Tap Every number to see them all.",
   },
   {
     // app/api/push/cron: never on a day already practised (#143), never in quiet hours; an iPhone tab cannot (#430).
@@ -28,7 +28,7 @@ export const FAQ: readonly { q: string; a: string }[] = [
   {
     // lib/shop.ts: the freeze's blurb and MAX_EQUIPPED_FREEZES.
     q: "What does a streak freeze do?",
-    a: "It covers one missed day by itself. You can hold three.",
+    a: "It covers one missed day, automatically. You can hold three.",
   },
   {
     // lib/plan-view.ts confirmBody: Premium runs to the end of the paid month.
@@ -69,7 +69,8 @@ export const STORED: {
     { label: "Your numbers", note: "Pace, fillers, pauses, scores and stars." },
     { label: "Your progress", note: "Streaks, freezes, XP, coins and the words saved from your recordings." },
     { label: "Your answers", note: "What you told the introduction, and the plan built from it." },
-    { label: "Your account", note: "Your email, your name, the pose you wear and your plan." },
+    // "Your picture", not "the pose you wear": since #488 it is a photo or a pose, and a photo is kept in the private avatars bucket (app/api/avatar).
+    { label: "Your account", note: "Your email, your name, your picture and your plan." },
     { label: "Reminders", note: "If they're on: where to send them, the hour and your time zone." },
     { label: "Request times", note: "Kept two days, to stop abuse." },
   ],

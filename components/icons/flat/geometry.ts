@@ -1,28 +1,16 @@
 /**
- * The whole flat set in one place: the six stat drawings and the fifteen
- * lessons' objects, for the readers that need all 21 (the export script,
- * the workbench at app/workbench/icons, tests). The method and the
- * primitives are in primitives.ts.
- *
- * Not for a client component: this pulls in lesson-drawings.ts. A client
- * component draws a stat icon through FlatIcon, which reads
- * stat-drawings.ts only.
+ * The flat set in one place: the stat drawings, for the readers that need
+ * them all (the export script, the workbench at app/workbench/icons,
+ * tests). The method and the primitives are in primitives.ts. The
+ * lessons' objects left the set in #559 (scripts/draw-lesson-glyphs.mjs).
  */
-import { LESSON_ICONS } from "./lesson-drawings";
 import { drawingMarkup } from "./primitives";
 import { STAT_ICONS } from "./stat-drawings";
 
 export * from "./primitives";
 export { STAT_ICONS, STAT_FLAT_KINDS, type StatFlatKind } from "./stat-drawings";
-export {
-  LESSON_ICONS,
-  LESSON_FLAT_KINDS,
-  LESSON_FAMILIES,
-  LESSON_OBJECT_KIND,
-  type LessonFlatKind,
-} from "./lesson-drawings";
 
-export const FLAT_ICONS = { ...STAT_ICONS, ...LESSON_ICONS } as const;
+export const FLAT_ICONS = { ...STAT_ICONS } as const;
 export type FlatKind = keyof typeof FLAT_ICONS;
 export const FLAT_KINDS = Object.keys(FLAT_ICONS) as FlatKind[];
 

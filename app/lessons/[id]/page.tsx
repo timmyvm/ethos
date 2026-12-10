@@ -5,6 +5,7 @@ import Link from "next/link";
 import { notFound, useParams, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { IconCheck } from "@/components/Icon";
+import { LessonGlyph } from "@/components/lessons/LessonGlyph";
 import { TraitChip } from "@/components/TraitChip";
 import { lessonById, lessonFor, settledPrompt } from "@/content/lessons";
 import type { Pool } from "@/content/portfolio";
@@ -172,21 +173,11 @@ export default function LessonPage() {
             className="absolute inset-0 flex items-center justify-center pb-6 [container-type:size]"
           >
             <span className="lesson-art relative block aspect-square w-[clamp(120px,calc(100cqh-16px),176px)] shrink-0">
-              {/* The lesson's object alone, standing in the room (the
-                  fix round): a render's own square was a full-strength
+              {/* The lesson's glyph alone, standing in the room (the
+                  fix round: a render's own square was a full-strength
                   tile of tone on the stage, the brightest thing one tap
-                  past Lessons. The flat object as a vector
-                  (scripts/export-flat-icons.mjs), sharp at 176pt on any
-                  phone; a plain img (#274). */}
-              <img
-                src={objectSrc(lesson.id)}
-                alt=""
-                loading="eager"
-                decoding="async"
-                width={96}
-                height={96}
-                className="absolute inset-0 h-full w-full object-contain"
-              />
+                  past Lessons), in the trait's tone on its stage (#559). */}
+              <LessonGlyph src={objectSrc(lesson.id)} className="absolute inset-0 text-[var(--tone)]" />
             </span>
           </div>
         </div>

@@ -10,10 +10,9 @@ import { FLAT_ICONS, FLAT_KINDS, iconMarkup, type FlatKind } from "@/components/
 /*
  * The flat set was drawn and reviewed outside the app, one standalone SVG
  * per drawing with its colours baked in (lib/__fixtures__/flat-icons/, the
- * render truth; xp, best, target and hourglass baked from the drawings as
- * they stood before the lesson set came in, the target's and the gauge's
- * colours since retoned to their families' in the #516 review, the
- * shapes untouched). This holds the app's code to
+ * render truth; xp and best baked from the drawings as they stood before
+ * the lesson set came in). The set is the seven stats since #559, when
+ * the lessons moved to one-colour glyphs. This holds the app's code to
  * them: every kind, drawn through both writers (the SVG string scripts and
  * the export use, and the React component pages render) with the tones
  * flat-icons.css gives it, must raster the same as its truth at 192px.
@@ -72,7 +71,7 @@ const viaReact = (kind: FlatKind) =>
 
 describe("the flat set matches its reviewed drawings", () => {
   it("has a render truth for every kind", () => {
-    expect(FLAT_KINDS).toHaveLength(22);
+    expect(FLAT_KINDS).toHaveLength(7);
     for (const kind of FLAT_KINDS) expect(() => readFileSync(path.join(truthDir, `${kind}.svg`)), kind).not.toThrow();
   });
 
@@ -108,9 +107,9 @@ describe("the flat set matches its reviewed drawings", () => {
   });
 
   it("is not blind: a silhouette moved by 1u fails it", async () => {
-    const want = await raster(truth("cube"));
-    const moved = viaString("cube").replace('<g data-part="base"', '<g data-part="base" transform="translate(1 0)"');
-    expect(moved).not.toBe(viaString("cube"));
+    const want = await raster(truth("boss"));
+    const moved = viaString("boss").replace('<g data-part="base"', '<g data-part="base" transform="translate(1 0)"');
+    expect(moved).not.toBe(viaString("boss"));
     expect(diff(await raster(moved), want).off).toBeGreaterThan(36);
   });
 });

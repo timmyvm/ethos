@@ -1,9 +1,8 @@
 /*
  * The flat icons' tones.
  *
- * Every layer of the drawings (components/icons/flat/stat-drawings.ts and
- * lesson-drawings.ts) fills with `var(--fi-<kind>-<role>)`; these are the
- * values. One look, variant A's: a bright saturated palette of its own (no
+ * Every layer of the stat drawings (components/icons/flat/stat-drawings.ts)
+ * fills with `var(--fi-<kind>-<role>)`; these are the values. One look, variant A's: a bright saturated palette of its own (no
  * Duolingo hex), the same in both themes. Three tones per colour, hard
  * edges: base, shade (same hue, 7 to 10 points darker in HSL lightness,
  * saturation held), light (20 points or more lighter, a few degrees
@@ -13,10 +12,9 @@
  * lighter than the base, #ff9e3d, was 1.4:1 there and the flame read as
  * one orange blob), and at 20px a small gold flick on the foot.
  *
- * The lessons' objects take one tone set per trait family, and the set's
- * one gold (#ffb914, shade #eb9c00) where an object takes a second
- * colour. Hostile's bolt keeps its own brighter yellow: the shared gold
- * went muddy on the coral bubble.
+ * Hostile's bolt keeps its own brighter yellow: the shared gold went
+ * muddy on the coral bubble. The lessons' glyphs are not drawn here since
+ * #559: they are one ink in strengths (scripts/draw-lesson-glyphs.mjs).
  *
  * lib/flat-icons.test.ts holds every role a layer names to a value here,
  * and every stat role to a grey in both unlit blocks.
@@ -53,98 +51,6 @@
   --fi-kept-base: #1fb88a; /* hsl(161 71 42): the set's mint, a recording kept (#551) */
   --fi-kept-shade: #14946d; /* L 33 */
   --fi-kept-light: #a8f0d6; /* L 80 */
-
-  /* ------------------- Pausing: blue, and the set's gold ------------------ */
-  /* The two-second pause: an hourglass */
-  --fi-hourglass-base: #3463ef; /* hsl(225 85 57) */
-  --fi-hourglass-shade: #1b47da; /* L 48 */
-  --fi-hourglass-glass: #99b3ff; /* hsl(225 100 80): 1.75:1 on Pausing's wash #e6edff (#cce4ff, L 90, was 1.1 and the glass vanished), 5.5:1 on the dark stage #283a63 */
-  --fi-hourglass-sand: #ffb914; /* hsl(42 100 54), the set's one gold */
-  --fi-hourglass-light: #ffffff;
-  /* Pause between sentences: the pause sign and a full stop */
-  --fi-pause-base: #3463ef; /* hsl(225 85 57), the hourglass's blue */
-  --fi-pause-shade: #1b47da; /* hsl(226 78 48), L 48 */
-  --fi-pause-light: #b3c9ff; /* hsl(223 100 85) */
-  --fi-pause-dot: #ffb914; /* hsl(42 100 54), the set's one gold (the hourglass's sand) */
-  --fi-pause-dot-shade: #eb9c00; /* hsl(40 100 46), L 46 */
-  /* Finish, then go quiet: a ball in a bowl, the ball in the family's light blue */
-  --fi-bowl-base: #3463ef; /* hsl(225 85 57) */
-  --fi-bowl-shade: #1b47da; /* hsl(226 78 48), L 48: the bowl's right and its mouth */
-  --fi-bowl-ball: #80a4ff; /* hsl(223 100 75), the family's light blue */
-  --fi-bowl-ball-shade: #5c87ff; /* hsl(224 100 68), L 68 */
-  --fi-bowl-light: #ccdaff; /* hsl(224 100 90), on the ball */
-
-  /* ------------------------------ Fillers: pink ----------------------------- */
-  /* Your first sentence: an open door; the room through it is the family's own deepest wine, not a second hue */
-  --fi-door-base: #f43474; /* hsl(340 90 58): the leaf */
-  --fi-door-shade: #ed0c57; /* hsl(340 90 49), L 49: the frame */
-  --fi-door-light: #ffb3c9; /* hsl(343 100 85): the knob, and the leaf's light */
-  --fi-door-inside: #521429; /* hsl(340 61 20): the room through the door */
-  /* The closed mouth: a zip, its slider and pull in the set's gold */
-  --fi-zipper-base: #f43474; /* hsl(340 90 58) */
-  --fi-zipper-shade: #ed0c57; /* hsl(340 90 49), L 49 */
-  --fi-zipper-light: #ffb3c9; /* hsl(343 100 85) */
-  --fi-zipper-teeth: #ffb3c9; /* hsl(343 100 85): the teeth, tone on tone, every size */
-  --fi-zipper-metal: #ffb914; /* hsl(42 100 54), the set's one gold: slider and pull */
-  --fi-zipper-metal-shade: #eb9c00; /* hsl(40 100 46), L 46: the slider's right */
-  /* The word you overuse: a magnifying glass */
-  --fi-magnifier-base: #f43474; /* hsl(340 90 58): Fillers' one pink, the door's and the zipper's */
-  --fi-magnifier-shade: #ed0c57; /* hsl(340 90 49), L 49 */
-  --fi-magnifier-lens: #fdcede; /* hsl(340 92 90): the lens, a pale tint of the family */
-  --fi-magnifier-light: #ffffff; /* the glint on the lens: the magnifier's white stays white */
-
-  /* ----------------------------- Repairs: orange ---------------------------- */
-  /* Finish it anyway: a chequered flag */
-  --fi-flag-base: #ff8e14; /* hsl(31 100 54), Repairs' orange: the cloth and the pole */
-  --fi-flag-shade: #e67700; /* hsl(31 100 45): 9 points under, the fold and the pole's right */
-  --fi-flag-light: #ffd39e; /* hsl(33 100 81): the family's light, the arrow's too */
-  --fi-flag-check: #ffffff; /* the checks, the second colour */
-  --fi-flag-check-shade: #ffe6c7; /* hsl(33 100 89): a check past the fold */
-  /* Fix it after: a swerving arrow */
-  --fi-arrow-base: #ff8e14; /* hsl(31 100 54) */
-  --fi-arrow-shade: #e67700; /* hsl(31 100 45), L 45: the band's right third */
-  --fi-arrow-light: #ffd39e; /* hsl(33 100 81) */
-  /* Know how it ends: a target with a dart, in Repairs' orange with the set's gold dart (it
-     kept the stat board's red and a navy dart until the #516 review: the one object out of
-     its family's tones, a red-and-navy target between the orange flag and arrow) */
-  --fi-target-base: #ff8e14; /* hsl(31 100 54), Repairs' orange */
-  --fi-target-shade: #e67700; /* hsl(31 100 45) */
-  --fi-target-ring: #ffffff; /* the white ring, as the flag's white checks */
-  --fi-target-light: #ffd39e; /* hsl(33 100 81), the family's light */
-  --fi-target-dart: #ffb914; /* hsl(42 100 54), the set's one gold */
-  --fi-target-dart-shade: #eb9c00; /* hsl(40 100 46), L 46 */
-
-  /* ------------------------------- Pace: green ------------------------------ */
-  /* Slow your main point: a speed gauge */
-  --fi-gauge-base: #1fc165; /* hsl(146 72 44) */
-  --fi-gauge-shade: #18a053; /* hsl(146 74 36) */
-  --fi-gauge-light: #99f5b9; /* hsl(141 82 78) */
-  --fi-gauge-face: #e3fcee; /* hsl(146 81 94): the dial's face */
-  --fi-gauge-needle: #ffb914; /* hsl(42 100 54): the one second colour, the set's one gold (it was the target's red) */
-  /* Change speed once: a gear stick */
-  --fi-gearstick-base: #1fc165; /* hsl(146 72 44), Pace's green */
-  --fi-gearstick-shade: #18a053; /* hsl(146 74 36): 8 points under */
-  --fi-gearstick-light: #99f5b9; /* hsl(141 82 78) */
-  --fi-gearstick-gate: #c9fadd; /* hsl(144 83 88): the H on the knob, a pale tint of the family */
-  /* Let it sink in: a road */
-  --fi-road-base: #1fc165; /* hsl(146 72 44) */
-  --fi-road-shade: #18a053; /* hsl(146 74 36): the right verge */
-  --fi-road-line: #ffffff; /* the edge lines and the dashes */
-
-  /* ------------------------------ Range: violet ----------------------------- */
-  /* Name it once: a name tag; the violet clear of XP's orchid (280) */
-  --fi-tag-base: #8b4ef4; /* hsl(262 88 63) */
-  --fi-tag-shade: #702aea; /* hsl(262 82 54), L 54: the tag's right long side */
-  --fi-tag-light: #c5a3ff; /* hsl(262 100 82) */
-  --fi-tag-eyelet: #c5a3ff; /* the light's tint: the ring round the hole, at every size */
-  /* Same idea, new words: a boomerang */
-  --fi-boomerang-base: #8b4ef4; /* hsl(262 88 63) */
-  --fi-boomerang-shade: #702aea; /* hsl(262 82 54), L 54: each arm's inner half */
-  --fi-boomerang-light: #c5a3ff; /* hsl(262 100 82) */
-  /* The actual thing: a cube, its three faces the three tones */
-  --fi-cube-base: #8b4ef4; /* hsl(262 88 63), the left face */
-  --fi-cube-shade: #702aea; /* hsl(262 82 54), L 54, the right face */
-  --fi-cube-light: #c5a3ff; /* hsl(262 100 82), the top face */
 }
 
 /* Unlit: a stat on a day not yet earned (Today's open chip at 20px on the
@@ -155,7 +61,7 @@
    the chip (#f4f4f4, and the warmer #efedea), and the flame at least 30
    darker than the lit one in Greyscale (the app's own unlit rule,
    lib/flat-icons.test.ts). Dark: the base 3:1 on #1c1c1c, dimmer than the
-   lit flame. The lessons' objects are never unlit. */
+   lit flame. */
 .fi[data-lit="false"] {
   --fi-streak-base: #64615e; /* L 38, 5.6:1 on #f4f4f4 */
   --fi-streak-shade: #4f4d4a;

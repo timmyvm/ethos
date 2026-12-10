@@ -8,9 +8,8 @@ import { STAT_TONES } from "./stat-tones";
  * bubble, the weekly boss's mountain). One look, variant A's: its own
  * bright palette, the same in both themes (flat-icons.css).
  *
- * Stat kinds only, on purpose: this is the one a client component may
- * import, and it reads stat-drawings.ts and nothing else, so the lessons'
- * objects (lesson-drawings.ts, FlatLessonIcon) stay out of the browser.
+ * It reads stat-drawings.ts and nothing else, so it is safe in a client
+ * component.
  *
  * The size ladder: under 24px an icon is its base and shade only (the
  * light leaves, as Duolingo's own small art drops detail before it

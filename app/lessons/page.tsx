@@ -184,7 +184,6 @@ export default function LessonsPage() {
                   lesson={l}
                   done={count(l.id)}
                   pending={!failed}
-                  eager={t.id === TRAITS[0].id}
                   cue={cue(l.id)}
                 />
               ))}

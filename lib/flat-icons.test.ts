@@ -1,14 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { LESSONS } from "@/content/lessons";
 import {
   FLAT_ICONS,
   FLAT_KINDS,
-  LESSON_FAMILIES,
-  LESSON_FLAT_KINDS,
-  LESSON_ICONS,
-  LESSON_OBJECT_KIND,
   STAT_FLAT_KINDS,
   STAT_ICONS,
   type FlatKind,
@@ -19,9 +14,9 @@ import {
  * flat-icons.css gives each role its value. These hold the two together:
  * no layer may name a role the tone block leaves undefined (it would draw
  * black), no tone may outlive its layer, every stat keeps a grey for every
- * role it names in both themes (the unlit streak holding on Today's chip),
- * the lessons' objects keep their families' tones, and the client never
- * imports the lessons' drawings.
+ * role it names in both themes (the unlit streak holding on Today's chip).
+ * The set is the stats alone: the lessons draw with one-colour glyphs
+ * since #559 (lib/lesson-glyphs.test.ts).
  */
 
 const root = path.resolve(__dirname, "..");
@@ -84,11 +79,9 @@ const roles = (kind: FlatKind) => [...new Set(FLAT_ICONS[kind].layers.map((l) =>
 const tone = (vars: Map<string, string>, kind: string, role: string) => vars.get(`--fi-${kind}-${role}`)!;
 
 describe("the flat set", () => {
-  it("is the seven stats and the fifteen lessons' objects, each drawn once", () => {
+  it("is the seven stats, each drawn once", () => {
     expect(STAT_FLAT_KINDS).toEqual(["streak", "xp", "best", "freeze", "hostile", "boss", "kept"]);
-    expect(LESSON_FLAT_KINDS).toHaveLength(15);
-    expect(FLAT_KINDS).toHaveLength(22);
-    for (const k of STAT_FLAT_KINDS) expect(k in LESSON_ICONS, k).toBe(false);
+    expect([...FLAT_KINDS].sort()).toEqual([...STAT_FLAT_KINDS].sort());
   });
 
   it("names each layer once and clips only to parts it draws", () => {
@@ -101,7 +94,7 @@ describe("the flat set", () => {
 
   it("is one look: no variant B, no variant prop", () => {
     expect(css).not.toMatch(/\.fi-[ab]\b/);
-    for (const file of ["FlatIcon.tsx", "FlatDrawing.tsx", "FlatLessonIcon.tsx"]) {
+    for (const file of ["FlatIcon.tsx", "FlatDrawing.tsx"]) {
       const src = readFileSync(path.join(root, "components/icons/flat", file), "utf8");
       expect(src, file).not.toMatch(/\bvariant\??\s*:|variant=\{/);
     }
@@ -121,7 +114,7 @@ describe("flat icon tones", () => {
     for (const key of block(LIT).keys()) expect(named.has(key), `${key} is drawn by no layer`).toBe(true);
   });
 
-  it("every stat has a grey for every role it names, in both themes; the lessons' objects are never unlit", () => {
+  it("every stat has a grey for every role it names, in both themes", () => {
     for (const selector of [UNLIT, UNLIT_DARK]) {
       const vars = block(selector);
       for (const kind of STAT_FLAT_KINDS) {
@@ -130,9 +123,6 @@ describe("flat icon tones", () => {
           expect(value, `${selector} --fi-${kind}-${role}`).toBeDefined();
           expect(chroma(value!), `${selector} ${kind} ${role} is a grey`).toBeLessThanOrEqual(12);
         }
-      }
-      for (const kind of LESSON_FLAT_KINDS) {
-        for (const key of vars.keys()) expect(key.startsWith(`--fi-${kind}-`), `${selector} ${key}`).toBe(false);
       }
     }
   });
@@ -145,85 +135,6 @@ describe("flat icon tones", () => {
         if (roles(kind).includes("light")) expect(grey(tone(vars, kind, "light")), `${selector} ${kind}`).toBeGreaterThan(grey(tone(vars, kind, "base")));
       }
     }
-  });
-});
-
-describe("the lessons' objects", () => {
-  it("each lesson has its object, in its own trait's family", () => {
-    expect(Object.keys(LESSON_OBJECT_KIND).sort()).toEqual(LESSONS.map((l) => l.id).sort());
-    for (const lesson of LESSONS) {
-      const kind = LESSON_OBJECT_KIND[lesson.id];
-      const family = LESSON_FAMILIES.find((f) => f.kinds.includes(kind));
-      expect(family?.trait, `${lesson.id} -> ${kind}`).toBe(lesson.trait);
-    }
-    expect(new Set(Object.values(LESSON_OBJECT_KIND)).size).toBe(15);
-    expect(LESSON_FAMILIES.flatMap((f) => f.kinds).sort()).toEqual([...LESSON_FLAT_KINDS].sort());
-  });
-
-  it("share one tone set per family, every object in it", () => {
-    const vars = block(LIT);
-    for (const { trait, kinds } of LESSON_FAMILIES) {
-      const bases = new Set(kinds.map((k) => tone(vars, k, "base")));
-      expect(bases.size, `${trait}: ${[...bases].join(", ")}`).toBe(1);
-      const shades = new Set(kinds.map((k) => tone(vars, k, "shade")));
-      expect(shades.size, `${trait} shades`).toBe(1);
-    }
-  });
-
-  /* Every other tone an object takes is its family's own hue (a light, a
-     tint, a deep interior), white, or the set's one gold: never a second
-     hue of its own. The target kept the stat board's red with a navy dart,
-     and the gauge that red for its needle, until the #516 review. */
-  it("take no colour but their family's hue, white and the set's one gold", () => {
-    const vars = block(LIT);
-    const GOLD = ["#ffb914", "#eb9c00"];
-    for (const { trait, kinds } of LESSON_FAMILIES) {
-      for (const kind of kinds) {
-        const familyHue = hsl(tone(vars, kind, "base")).h;
-        for (const role of roles(kind)) {
-          const value = tone(vars, kind, role);
-          const c = hsl(value);
-          const apart = Math.min(Math.abs(c.h - familyHue), 360 - Math.abs(c.h - familyHue));
-          const ok = GOLD.includes(value) || c.l >= 97 || apart <= 15;
-          expect(ok, `${trait} ${kind} ${role} ${value} (hue ${Math.round(c.h)} against ${Math.round(familyHue)})`).toBe(true);
-        }
-      }
-    }
-  });
-
-  it("take the set's one gold wherever a gold appears", () => {
-    const vars = block(LIT);
-    for (const kind of LESSON_FLAT_KINDS) {
-      for (const role of roles(kind)) {
-        const c = hsl(tone(vars, kind, role));
-        const gold = c.h >= 36 && c.h <= 52 && c.s >= 80 && c.l >= 40 && c.l <= 62;
-        if (gold) expect(["#ffb914", "#eb9c00"], `${kind} ${role}`).toContain(tone(vars, kind, role));
-      }
-    }
-  });
-
-  it("stay out of the client: FlatIcon's imports never reach the lessons' drawings", () => {
-    /** Every file a source file imports, transitively, through relative and @/ paths. */
-    function graph(file: string, seen = new Set<string>()): Set<string> {
-      if (seen.has(file)) return seen;
-      seen.add(file);
-      const src = readFileSync(file, "utf8");
-      for (const m of src.matchAll(/(?:^|\n)\s*(?:import|export)\s(?:[^"']*?\sfrom\s)?["']([^"']+)["']/g)) {
-        const spec = m[1];
-        if (!spec.startsWith(".") && !spec.startsWith("@/")) continue;
-        const base = spec.startsWith("@/") ? path.join(root, spec.slice(2)) : path.resolve(path.dirname(file), spec);
-        const hit = [base, `${base}.ts`, `${base}.tsx`, path.join(base, "index.ts")].find((p) => existsSync(p) && !p.endsWith("/"));
-        if (hit && /\.tsx?$/.test(hit)) graph(hit, seen);
-      }
-      return seen;
-    }
-    const flat = path.join(root, "components/icons/flat");
-    const reached = [...graph(path.join(flat, "FlatIcon.tsx"))].map((f) => path.relative(flat, f));
-    expect(reached).toContain("stat-drawings.ts");
-    expect(reached).not.toContain("lesson-drawings.ts");
-    expect(reached).not.toContain("geometry.ts");
-    // And the test can see an import when there is one.
-    expect([...graph(path.join(flat, "FlatLessonIcon.tsx"))].map((f) => path.relative(flat, f))).toContain("lesson-drawings.ts");
   });
 });
 
@@ -369,27 +280,5 @@ describe("the unlit flame on the streak moment", () => {
     expect(grey(t.shade)).toBeLessThan(grey(t.base));
     expect(grey(t.inner)).toBeGreaterThan(grey(t.base));
     expect(grey(t.light)).toBeGreaterThan(grey(t.inner));
-  });
-});
-
-/*
- * The hourglass's glass stands on Pausing's disc and stage, the wash
- * #e6edff in light and #283a63 in dark. At #cce4ff it was 1.1:1 on the
- * wash and the hourglass read as two caps and sand. A light tone of the
- * family's blue, dark enough to hold its edge on the wash and light
- * enough to read as glass on the dark stage, with the glint still white
- * on it.
- */
-describe("the hourglass's glass", () => {
-  it("reads on Pausing's wash and dark stage, a light tone of the family's blue", () => {
-    const v = block(LIT);
-    const glass = tone(v, "hourglass", "glass");
-    expect(contrast(glass, "#e6edff"), "on the wash").toBeGreaterThanOrEqual(1.6);
-    expect(contrast(glass, "#283a63"), "on the dark stage").toBeGreaterThanOrEqual(4.5);
-    expect(contrast(glass, tone(v, "hourglass", "light")), "the white glint on it").toBeGreaterThanOrEqual(1.8);
-    expect(contrast(glass, tone(v, "hourglass", "base")), "the caps on it").toBeGreaterThanOrEqual(2);
-    const c = hsl(glass);
-    expect(Math.abs(c.h - hsl(tone(v, "hourglass", "base")).h), "the family's hue").toBeLessThanOrEqual(5);
-    expect(c.l, "a light tone").toBeGreaterThanOrEqual(75);
   });
 });

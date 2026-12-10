@@ -99,7 +99,8 @@ describe("Today opens on the object", () => {
 
   it("the card stands the lesson's object, its one vector file, and holds the one Start", () => {
     expect(hero).toContain("<HeroObject key={object} id={object} />");
-    expect(hero).toMatch(/src=\{objectSrc\(id\)\}/);
+    expect(hero).toMatch(/const src = objectSrc\(id\)/);
+    expect(hero).toMatch(/<LessonGlyph\s+src=\{src\}/);
     expect(hero).not.toMatch(/srcSet/);
     // Start, and in its place while the roulette has the card, "Take this
     // one": the same pill, never both on screen, and never disabled by a
@@ -163,28 +164,30 @@ describe("under the hero, colour is an accent", () => {
   });
 
   /*
-   * The fix round: the objects stand on a transparent ground (vectors
-   * since the flat set, scripts/export-flat-icons.mjs), so a row
-   * shows the object on the one neutral tile every lesson shares and no
-   * square of tone; the
-   * stage's picture is the object standing in the studio light; and
-   * progress has one rule, sage on sand for what you earned.
+   * The fix round: the objects stand on a transparent ground, so a row
+   * shows its picture on a small tile and no square of tone fills the
+   * row; the stage's picture is the glyph standing in the studio light;
+   * and progress has one rule, sage on sand for what you earned. Since
+   * #559 the picture is a one-colour glyph, and the tile is its trait's
+   * stage with the glyph in the trait's tone: a 44px accent, the same
+   * pairing the stat tiles use, and the only colour in the row.
    */
-  it("Lessons' rows are quiet: the object on one neutral tile, earned bars in sage", () => {
+  it("Lessons' rows are quiet: the glyph on its trait's small tile, earned bars in sage", () => {
     const card = src("components/lessons/LessonCard.tsx");
-    expect(card).toContain("<LessonArt lesson={lesson} size={44} eager={eager} />");
+    expect(card).toContain("<LessonArt lesson={lesson} size={44} />");
     expect(card).toContain("lesson-tile");
     expect(card).not.toMatch(/tone="neutral"|lesson-art-quiet|stage-art/);
-    expect(card).toContain("<LessonArt lesson={lesson} size={132} eager stage />");
+    expect(card).toContain("<LessonArt lesson={lesson} size={132} stage />");
     const css = readFileSync(path.join(root, "app/globals.css"), "utf8");
-    expect(css).toMatch(/\.lesson-tile \{\s*background: var\(--color-surface\);/);
+    expect(css).toMatch(/\.lesson-tile \{\s*background: var\(--tone-stage, var\(--color-surface\)\);\s*color: var\(--tone, var\(--color-ink\)\);/);
   });
 
   it("the lesson pictures are cut out: no file paints a ground behind its object", () => {
     const names = readdirSync(path.join(root, "public/lessons"));
     expect(names.filter((n) => n.endsWith(".svg"))).toHaveLength(15);
     for (const name of names) {
-      const svg = readFileSync(path.join(root, "public/lessons", name), "utf8");
+      // A mask's own white field (the glyphs' cut-outs, #559) is not a ground.
+      const svg = readFileSync(path.join(root, "public/lessons", name), "utf8").replace(/<mask[\s\S]*?<\/mask>/g, "");
       // A full-bleed rect or a background style would be a tile of colour behind the object.
       expect(svg, name).not.toMatch(/<rect[^>]*width="96"[^>]*height="96"|background/);
     }

@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { LESSON_FAMILIES } from "@/components/icons/flat/lesson-drawings";
 
 /*
  * The trait rings (round 2, M02, M12): wherever a ring is drawn in its
@@ -29,17 +28,6 @@ const between = (a: string, b: string) => css.slice(css.indexOf(a), css.indexOf(
 const lessons = between("lessons (trait tones) =====", "end of lessons (trait tones)");
 const today = between("today (colour pass) =====", "end of today (colour pass)");
 const darkRoot = css.slice(css.indexOf(':root[data-theme="dark"] {'));
-const flat = readFileSync(path.resolve(__dirname, "../components/icons/flat/flat-icons.css"), "utf8");
-/* Each family's disc under Today's object: its wash in light, its dark stage in dark
-   (Repairs' a burnt orange a step off its stage's brown, which read as a hole once
-   the disc stood 168 wide). */
-const DISC: Record<string, { light: string; dark: string }> = {
-  pause: { light: "#e6edff", dark: "#283a63" },
-  fillers: { light: "#ffe6ee", dark: "#5c2935" },
-  repairs: { light: "#fff1d1", dark: "#663800" },
-  pace: { light: "#dcf7eb", dark: "#09472e" },
-  range: { light: "#efe9ff", dark: "#3a3460" },
-};
 
 const tones = (dark: boolean) => {
   const out: Record<string, Record<string, string>> = {};
@@ -51,7 +39,7 @@ const tones = (dark: boolean) => {
     out[trait] = {
       ...out[trait],
       ...Object.fromEntries(
-        [...body.matchAll(/--(tone(?:-wash|-ink)?):\s*(#[0-9a-f]{6})/gi)].map((m) => [m[1], m[2]])
+        [...body.matchAll(/--(tone(?:-wash|-ink|-stage)?):\s*(#[0-9a-f]{6})/gi)].map((m) => [m[1], m[2]])
       ),
     };
   }
@@ -168,27 +156,27 @@ describe("Today's card holds white type in every family", () => {
       expect(ratio("#ffffff", darkTop)).toBeGreaterThanOrEqual(4.5);
     });
     /*
-     * The lesson object on the card is drawn in its family's own hue, so
-     * on the family's card it vanished (Pausing's blue on Pausing's blue,
-     * 1.05:1). It stands on a solid disc instead (`.home-hero-art`): the
-     * family's wash in light, its dark stage in dark, and the blurred lit
-     * corner that stood behind the 3D object is gone from the card's fill
-     * (it read as a smudge under a flat object). The family's base tone
-     * (components/icons/flat/flat-icons.css) holds 2:1 or more on its
-     * disc in both themes (it was 1.05 to 2.35 on the card itself).
+     * The lesson's glyph (#559) is the card's own white in strengths, so
+     * it needs no ground of its own: the disc it stood on from #516 (the
+     * family's wash, rising out of the card) is gone, and so is the lit
+     * corner that once stood behind the 3D object.
      */
-    it(`${f}: the object's base stands on its disc at 2:1 or better, light and dark`, () => {
+    it(`${f}: the glyph stands on the card itself, with no disc`, () => {
       expect(block(".home-hero::before")).not.toMatch(/--home-lit|radial-gradient\(46% 42% at 84% 6%/);
-      const kinds = LESSON_FAMILIES.find((x) => x.trait === f)!.kinds.filter((k) => k !== "target");
-      const base = flat.match(new RegExp(`--fi-${kinds[0]}-base:\\s*(#[0-9a-f]{6})`))![1];
-      for (const [sel, disc] of [
-        [`.home-hero[data-family="${f}"]`, DISC[f].light],
-        [`:root[data-theme="dark"] .home-hero[data-family="${f}"]`, DISC[f].dark],
-      ] as const) {
-        const body = block(sel);
-        expect(hexOf(body, "home-disc"), sel).toBe(disc);
-        expect(ratio(base, disc), `${sel} base on its disc`).toBeGreaterThanOrEqual(2);
+      for (const sel of [`.home-hero[data-family="${f}"]`, `:root[data-theme="dark"] .home-hero[data-family="${f}"]`]) {
+        expect(block(sel), sel).not.toMatch(/--home-disc|--family-wash/);
       }
+    });
+    /*
+     * Off the card, in Lessons' list and on a lesson's stage, the glyph is
+     * its trait's tone on its trait's stage (the wash in light, the
+     * trait's own dark stage in dark): 3:1 or better, a graphic's bar.
+     */
+    it(`${f}: the glyph in its trait's tone on its stage at 3:1 or better, light and dark`, () => {
+      const light = tones(false)[f];
+      const dark = tones(true)[f];
+      expect(ratio(light.tone, light["tone-wash"]), "light").toBeGreaterThanOrEqual(3);
+      expect(ratio(dark.tone, dark["tone-stage"]), "dark").toBeGreaterThanOrEqual(3);
     });
     it(`${f}: the chip's name in the card's deep ink on white at 4.5:1 or better`, () => {
       for (const sel of [`.home-hero[data-family="${f}"]`, `:root[data-theme="dark"] .home-hero[data-family="${f}"]`]) {
@@ -407,6 +395,10 @@ describe("a trait's tone is only ever one of its forms", () => {
     ".say-weak": "mark",
     ".say-answer": "mark",
     ".say-stage": "ground",
+    // A lesson's tile in the list (#559): the lesson stage in small (its
+    // trait's wash, its dark stage in dark) with the lesson's glyph on it
+    // in the tone, as the lesson page stands it.
+    ".lesson-tile": "ground",
   };
   const FILES: Record<string, Form> = {
     "app/lessons/[id]/page.tsx": "ground",

@@ -3484,14 +3484,31 @@ summary::-webkit-details-marker {
 .practice-stage .disclosure-mark {
   color: var(--stage-ink);
 }
-/* A lesson's picture off a stage: the lesson's flat object (an SVG by
-   scripts/export-flat-icons.mjs, on no ground of its own) on the one tile
-   every lesson shares, the surface step, so the fifteen read as one set
-   and the only colour is each object's own. On a stage it has no tile
-   and stands inside its family's disc (LessonArt's `stage`,
-   `.family-disc` and `.object-disc`). */
+/* A lesson's glyph (#559): its file (public/lessons/<id>.svg, one ink in
+   two or three strengths, scripts/draw-lesson-glyphs.mjs) as a mask,
+   painted in the element's own colour, so the ground it stands on picks
+   its ink. Under forced colours the mask keeps its shape in the text
+   colour rather than taking the forced background. */
+.lesson-glyph {
+  display: block;
+  background-color: currentColor;
+  -webkit-mask: var(--glyph) center / contain no-repeat;
+  mask: var(--glyph) center / contain no-repeat;
+}
+@media (forced-colors: active) {
+  .lesson-glyph {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+}
+/* A lesson's picture off a stage: its glyph in its trait's tone on the
+   trait's stage (`[data-trait]`: the wash in light, the trait's own dark
+   stage in dark), the ground the lesson page stands it on, so a row's
+   tile carries the colour of the swatch over its group. On a stage the
+   glyph stands bare in the stage's ink (LessonArt's `stage`). */
 .lesson-tile {
-  background: var(--color-surface);
+  background: var(--tone-stage, var(--color-surface));
+  color: var(--tone, var(--color-ink));
 }
 /* ========================== end of the hero stage ========================== */
 
@@ -6149,8 +6166,7 @@ summary::-webkit-details-marker {
 
 /* The opening. The bar holds the coin and the chips at rest, so it
    stands 56px: a 44px coin in a 44px bar touched the top of the glass.
-   The date sits 16px under it, as on the workbench, and the greeting keeps clear of the
-   object's disc from 360 up. */
+   The date sits 16px under it, as on the workbench. */
 .home .screen-bar {
   --bar-h: 56px;
 }
@@ -6162,8 +6178,8 @@ summary::-webkit-details-marker {
 }
 /* One line, always (app/page.tsx fits it, down to 26 and then 22 for
    the name alone). A name too long even then (24 letters are allowed)
-   ends in an ellipsis at the title's edge rather than running under the
-   card's disc or off a 320 screen. The 6px over and under keep the clip
+   ends in an ellipsis at the title's edge rather than running off a 320
+   screen. The 6px over and under keep the clip
    off accents and descenders without moving the line. */
 .home .large-title {
   overflow: hidden;
@@ -6171,19 +6187,6 @@ summary::-webkit-details-marker {
   text-overflow: ellipsis;
   padding-block: 6px;
   margin-block: -6px;
-}
-/* From 360 up the object's disc rises beside the greeting (`.home-hero`),
-   so the greeting stops where the disc's arc crosses the foot of its
-   line, 6px short of it: 180px up to 390 (where that arc comes nearest;
-   "Hi, Timothy" is 177 at 34), half the column and 5px from there. A
-   longer name fits itself to that width (app/page.tsx: down to 26px,
-   then the name alone) and never runs into the disc (lib/home.test.ts).
-   Under 360 the disc stands under the greeting's line and the greeting
-   has the row. */
-@media (min-width: 360px) {
-  .home .large-title {
-    max-width: max(180px, calc(50% + 5px));
-  }
 }
 /* Under 360 the chips and the coin fill the collapsed bar; the small
    title would sit under them, so the coin says whose Today it is. */
@@ -6209,47 +6212,27 @@ summary::-webkit-details-marker {
 }
 
 /* The card: today's practice in its trait's family, the screen's one
-   lifted thing, its object breaking out of the top-right corner. */
+   lifted thing, its lesson's glyph in the top-right corner. */
 .home-hero {
   position: relative;
   isolation: isolate;
-  /* The object zone below is measured in the card's own width (cqw is
-     1% of its content box: 310px at 390, 240 at 320). */
+  /* The glyph is measured in the card's own width (cqw is 1% of its
+     content box: 310px at 390, 240 at 320). */
   container-type: inline-size;
   /*
-   * The object zone, in the card's box (its 20px padding included).
-   * The object's disc (`.home-hero-art`) is as wide as the zone (as
-   * tall, where the zone is shorter than it is wide), its right edge on
-   * the zone's right and its top on the zone's top. It is the card's
-   * hero: 168px at 390 (the 3D object it replaced stood about 180 tall
-   * there; the flat one at 140 read small), rising 52px out of the card
-   * into the room right of the greeting, as wide as three limits allow
-   * (lib/home.test.ts holds each, 6px clear of a circle, not a box):
-   *   the chip   on a day spoken, the trait's chip under the lead
-   *              ("Sentence restarts" ends 158px in): the disc's edge
-   *              stands 8px right of it, so `100cqw - 142px`
-   *   the name   the greeting's line over the card: from 390 up the
-   *              disc's arc is what meets it first, so it grows about a
-   *              third as fast as the card from there, `34cqw + 62px`, and
-   *              the greeting stops short of it (`.large-title`)
-   *   the cap    184px, a 440pt phone's
-   *   right   16px inside the card's edge, the recorder's topic card's
-   *           inset: at 10 the card's rounded corner showed past the
-   *           disc as an 11px sliver tapering to where the two curves
-   *           nearly met, a misfit (#516 review); at 16 the disc
-   *           crosses the card's top edge cleanly and the corner
-   *           stands clear beside it
-   *   top     the disc's foot 4px over the open day's topic (its zone's
-   *           foot, `[data-spin="link"]` below, 4px up), so the bigger
-   *           disc rises rather than pushing the topic down: 52px out
-   *           of the card at 390, 65 at 430, never less than 40
-   *   bottom  160px at 390, 151 at 360: the topic starts under it
+   * The object zone: the card's top band, where the lead, the trait's
+   * chip and the tactic stand on the left and the lesson's glyph on the
+   * right (`.home-hero-art`). Its foot (`--zone-b`, from the card's top)
+   * is where the words' column ends, so the topic always starts under
+   * the glyph: 160 at 390, 151 at 360. The glyph stands inside the card,
+   * 16px in from its top and right, 20px less than the zone is tall and
+   * 120 at most: 100 at 390 on a day not yet spoken, 120 on a day spoken
+   * (#559: until then it stood in a pale
+   * disc that rose 52px out of the card's top, which Timothy called out
+   * on 10 Dec: "that circle around the large icon kinda sucks").
    */
-  --art-d: min(calc(100cqw - 142px), calc(34cqw + 62px), 184px);
-  --zone-r: calc(100cqw + 24px);
-  --zone-l: calc(var(--zone-r) - var(--art-d));
-  --zone-t: min(-40px, calc(clamp(96px, calc(27.4px + 28.57cqw), 116px) - var(--art-d)));
   --zone-b: clamp(140px, calc(71.4px + 28.57cqw), 160px);
+  --art-d: clamp(56px, calc(var(--zone-b) - 20px), 120px);
   display: flex;
   flex-direction: column;
   /* 376 tall; on a short screen (320x568) only as tall as leaves Another
@@ -6278,19 +6261,10 @@ summary::-webkit-details-marker {
 }
 /* Under 360 (D22): the words take 56% of the card so the longest
    tactic holds two lines at 320 (scripts/check-today.mjs), and the
-   greeting has the row, so the disc stands under its line, rising 22px
-   out of the card, at 120px tall at most, so the topic still starts
-   under its foot. On a day spoken the chip's 8px holds it to 98 at
-   320; a day not yet spoken has no chip under its lead, so there the
-   disc takes the zone's whole 120 (100 on a short phone), and the
-   card's one picture is not the smallest thing on it. */
+   zone is 98 tall, so the glyph stands 78. */
 @media (max-width: 359px) {
   .home-hero {
-    --zone-t: -22px;
-    --zone-b: calc(var(--zone-t) + 120px);
-  }
-  .home-hero[data-spin="link"] {
-    --art-d: 120px;
+    --zone-b: 98px;
   }
   .home-hero .home-hero-words {
     max-width: 56%;
@@ -6331,100 +6305,74 @@ summary::-webkit-details-marker {
    foot, and the light feet are deep enough to hold terracotta at 3.3:1
    or better there (3.58, 3.38, 3.32, 3.55, 3.97; they were 2.4 to 3.3,
    under 3 on Fillers and Restarts days). The recording's topic card
-   wears the same family through .family-fill (D50), and a lesson's
-   object off the family's own card (Lessons' Up next, on the sky)
-   reads only its disc through .family-disc (#516 review). */
+   wears the same family through .family-fill (D50). */
 .family-fill[data-family="pause"],
-.family-disc[data-family="pause"],
 .home-hero[data-family="pause"] {
   --home-a: #3d6ae6;
   --home-b: #162c70;
-  --home-disc: #e6edff;
   --home-low: rgb(14 30 92 / 0.5);
   --home-glow: rgb(47 95 224 / 0.6);
 }
 .family-fill[data-family="fillers"],
-.family-disc[data-family="fillers"],
 .home-hero[data-family="fillers"] {
   --home-a: #cc3a6c;
   --home-b: #6a0f30;
-  --home-disc: #ffe6ee;
   --home-low: rgb(80 8 34 / 0.5);
   --home-glow: rgb(214 47 104 / 0.55);
 }
 .family-fill[data-family="repairs"],
-.family-disc[data-family="repairs"],
 .home-hero[data-family="repairs"] {
   --home-a: #9e6200;
   --home-b: #4f3000;
-  --home-disc: #fff1d1;
   --home-low: rgb(60 34 0 / 0.5);
   --home-glow: rgb(200 130 10 / 0.55);
 }
 .family-fill[data-family="pace"],
-.family-disc[data-family="pace"],
 .home-hero[data-family="pace"] {
   --home-a: #12845a;
   --home-b: #063a26;
-  --home-disc: #dcf7eb;
   --home-low: rgb(4 40 26 / 0.5);
   --home-glow: rgb(13 132 87 / 0.55);
 }
 .family-fill[data-family="range"],
-.family-disc[data-family="range"],
 .home-hero[data-family="range"] {
   --home-a: #7652e6;
   --home-b: #2e1670;
-  --home-disc: #efe9ff;
   --home-low: rgb(30 12 80 / 0.5);
   --home-glow: rgb(112 72 230 / 0.55);
 }
 :root[data-theme="dark"] .family-fill[data-family="pause"],
-:root[data-theme="dark"] .family-disc[data-family="pause"],
 :root[data-theme="dark"] .home-hero[data-family="pause"] {
   --home-a: #3558b4;
   --home-b: #14244f;
-  --home-disc: #283a63;
   --home-low: rgb(6 12 34 / 0.55);
   --home-glow: rgb(40 80 190 / 0.45);
 }
 :root[data-theme="dark"] .family-fill[data-family="fillers"],
-:root[data-theme="dark"] .family-disc[data-family="fillers"],
 :root[data-theme="dark"] .home-hero[data-family="fillers"] {
   --home-a: #a83a60;
   --home-b: #4a1226;
-  --home-disc: #5c2935;
   --home-low: rgb(30 4 14 / 0.55);
   --home-glow: rgb(170 40 90 / 0.4);
 }
 :root[data-theme="dark"] .family-fill[data-family="repairs"],
-:root[data-theme="dark"] .family-disc[data-family="repairs"],
 :root[data-theme="dark"] .home-hero[data-family="repairs"] {
   --home-a: #8f6110;
   --home-b: #3d2805;
-  /* A step off the lesson stage's #533401: as a 168px coin on the
-     family's own amber that brown read as mud, a hole in the card; a
-     burnt orange of the same family (hue 33) reads as a disc, and the
-     object's orange holds 4.3:1 on it. */
-  --home-disc: #663800;
   --home-low: rgb(28 16 0 / 0.55);
   --home-glow: rgb(160 110 20 / 0.4);
 }
 :root[data-theme="dark"] .family-fill[data-family="pace"],
-:root[data-theme="dark"] .family-disc[data-family="pace"],
 :root[data-theme="dark"] .home-hero[data-family="pace"] {
   --home-a: #1d7a56;
   --home-b: #0a3423;
-  --home-disc: #09472e;
   --home-low: rgb(2 22 14 / 0.55);
   --home-glow: rgb(20 110 75 / 0.4);
 }
 :root[data-theme="dark"] .family-fill[data-family="range"],
-:root[data-theme="dark"] .family-disc[data-family="range"],
 :root[data-theme="dark"] .home-hero[data-family="range"] {
   --home-a: #6146b4;
   --home-b: #26164f;
-  --home-disc: #3a3460;
   --home-low: rgb(14 6 34 / 0.55);
   --home-glow: rgb(90 60 190 / 0.42);
 }
@@ -6449,62 +6397,17 @@ summary::-webkit-details-marker {
   opacity: 0;
 }
 
-/* The object. The one picture on the screen that breaks its frame,
-   the way ToyCad's chick rises out of its tile: a disc in the family's
-   wash (its dark stage in dark), the object standing inside it. Flat:
-   no shadow under it, as no flat mark in the app has one. */
-/*
- * The disc holds the whole object (DECISIONS #516). An object drawn in
- * its family's own hue (Pausing's blue on Pausing's blue card, 1.05:1)
- * needs a ground of its own, and a disc smaller than the object put
- * that ground behind its middle only: the hourglass's caps and the
- * door's leaf stood past it on the card, where they melted, and the
- * disc read as slivers round the door. So the disc is the lesson
- * page's stage in a coin, the same wash and dark stage (`--home-disc`),
- * and every object stands inside it with the same air: sized by its
- * reach (the farthest visible pixel from its box's centre, measured
- * from each file, lib/lesson-art-bounds.ts) to 0.88 of the disc's
- * radius, so the tall hourglass, the square door and the wide road all
- * sit in it alike.
- *
- * The disc is the object zone's width (its height on a short phone),
- * its right edge on the zone's right and its top on the zone's top, so
- * it rises out of the card's corner as the object did and its round
- * edge keeps 6px clear of the greeting, the chip and the tactic beside
- * it (`.home-hero`, lib/home.test.ts). It is
- * the picture itself: an <img> with the disc as its own round
- * background and the object inset by padding, so it arrives with the
- * object, flies with it to the recording's card (E51) and shrinks and
- * fades with it on Record, one shape all the way.
- *
- * The disc is painted, not cut: a circle drawn as the img's background
- * on a square box. A round img (border-radius) trims its picture to the
- * circle inside its own content box, which is the object's square, so
- * every object reaching past half its square (eleven of the fifteen:
- * the hourglass 0.55, the crutch 0.59) lost its corners, the hourglass's
- * caps ending in points and the door's leaf cut off, as much as 11px at
- * Today's 168. The half pixel of ramp is the edge's antialiasing.
- */
-.home-hero-art,
-.object-disc {
-  --disc-obj: min(var(--disc), calc(var(--disc) * 0.44 / var(--art-reach, 0.55)));
-  box-sizing: border-box;
-  padding: calc((var(--disc) - var(--disc-obj)) / 2);
-  background: radial-gradient(closest-side, var(--home-disc) calc(100% - 0.5px), transparent 100%);
-  object-fit: contain;
-  /* The visible box's centre on the disc's, where a drawing sits a
-     touch off its square's (the magnifier, by 1.3%). */
-  object-position:
-    calc(50% + (0.5 - var(--art-l, 0.5) - var(--art-w, 0) / 2) * var(--disc-obj))
-    calc(50% + (0.5 - var(--art-t, 0.5) - var(--art-h, 0) / 2) * var(--disc-obj));
-}
+/* The object: the lesson's glyph (#559), white, in the card's top-right
+   corner, 16px in, `--art-d` square (`.home-hero`). It flies
+   to the recording's card on Start (E51) and fades in once its file is
+   there, since a mask draws nothing until then. */
 .home-hero-art {
-  --disc: min(calc(var(--zone-r) - var(--zone-l)), calc(var(--zone-b) - var(--zone-t)));
   position: absolute;
-  top: var(--zone-t);
-  left: calc(var(--zone-r) - var(--disc));
-  width: var(--disc);
-  height: var(--disc);
+  top: 16px;
+  right: 16px;
+  width: var(--art-d);
+  height: var(--art-d);
+  color: var(--stage-ink);
   pointer-events: none;
   user-select: none;
   opacity: 0;
@@ -6589,14 +6492,14 @@ summary::-webkit-details-marker {
    (500 under a bar at 490 with an installed SE's 20px status bar; one of
    four lines at 533), on half the days of the year. Here the topic takes
    the size one step down the scale it already has (the 34 step's 8.8vw,
-   and the 28 step's 7.4vw, which stays the floor), and the object stands
-   100px tall, not 120, so the words column and the topic rise 20px. With
+   and the 28 step's 7.4vw, which stays the floor), and the object zone
+   is 78 tall, not 98, so the words column and the topic rise 20px. With
    every topic in lib/topics.ts, Start and Another topic stand at least
    10px over the bar (scripts/check-today.mjs 7b). 360 wide or 641 tall
    and up is unchanged. */
 @media (max-width: 359px) and (max-height: 640px) {
   .home-hero {
-    --zone-b: calc(var(--zone-t) + 100px);
+    --zone-b: 78px;
   }
   .home-display {
     font-size: 8.8vw;

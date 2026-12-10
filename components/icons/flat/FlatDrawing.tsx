@@ -3,8 +3,8 @@ import { drawingPlan, shapeElement, type FlatIconDef, type Shape } from "./primi
 import "./flat-icons.css";
 
 /**
- * One flat drawing as inline SVG: what FlatIcon (the stat icons) and
- * FlatLessonIcon (the lessons' objects) both render. It reads the same
+ * One flat drawing as inline SVG: what FlatIcon (the stat icons)
+ * renders. It reads the same
  * plan as the SVG string (primitives.ts `drawingPlan`), so a page and an
  * exported file never draw a different icon.
  *

@@ -67,11 +67,23 @@ await page.evaluate(async () => {
   window.scrollTo(0, 0);
 });
 await sleep(600);
+/* Each lesson's glyph is a mask on a span since #559 (.lesson-glyph,
+   its file in --glyph), so it is read off the style and loaded here. */
 const art = await page.evaluate(() =>
-  [...document.images].filter((i) => i.src.includes("/lessons/")).map((i) => i.naturalWidth)
+  Promise.all(
+    [...document.querySelectorAll("main .lesson-glyph")]
+      .map((el) => el.style.getPropertyValue("--glyph").match(/url\("?([^")]+)/)?.[1] ?? "")
+      .map((src) => new Promise((done) => {
+        if (!src.includes("/lessons/")) return done(0);
+        const img = new Image();
+        img.onload = () => done(img.naturalWidth);
+        img.onerror = () => done(0);
+        img.src = src;
+      }))
+  )
 );
 /* Fifteen rows plus the up-next card, which shows one of them again. */
-ok("every lesson row has its picture", art.length >= 15 && art.every((w) => w > 0), `${art.filter((w) => w > 0).length}/${art.length}`);
+ok("every lesson row has its glyph", art.length >= 15 && art.every((w) => w > 0), `${art.filter((w) => w > 0).length}/${art.length}`);
 /* The feedback round after #296: the gallery read as a paid store. The
    list is rows, one tap on top, and nothing paid anywhere near it. The
    tap is the one under Up next's stage (the cohesion pass; it was the

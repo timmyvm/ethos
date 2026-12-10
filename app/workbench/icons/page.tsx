@@ -1,17 +1,11 @@
 import type { ReactNode } from "react";
 import { FlatIcon } from "@/components/icons/flat/FlatIcon";
-import { FlatLessonIcon } from "@/components/icons/flat/FlatLessonIcon";
-import {
-  LESSON_FAMILIES,
-  LESSON_OBJECT_KIND,
-  STAT_FLAT_KINDS,
-  type LessonFlatKind,
-  type StatFlatKind,
-} from "@/components/icons/flat/geometry";
+import { STAT_FLAT_KINDS, type StatFlatKind } from "@/components/icons/flat/geometry";
+import { LessonGlyph } from "@/components/lessons/LessonGlyph";
 import { Disclosure } from "@/components/ui/Disclosure";
 import { HeaderCount } from "@/components/ui/HeaderCount";
-import { LESSONS } from "@/content/lessons";
-import { TRAIT } from "@/content/traits";
+import { LESSONS, type Lesson } from "@/content/lessons";
+import { TRAIT, TRAITS, type TraitId } from "@/content/traits";
 
 /**
  * The flat icon board (camera only; nothing ships from it). Timothy, 20
@@ -21,23 +15,24 @@ import { TRAIT } from "@/content/traits";
  * this board shows that set alone.
  *
  * The six stat icons at 20, 24, 44 and 120, then unlit at the small sizes;
- * the fifteen lessons' objects by trait at the same sizes; each object on
- * its family's colour (Today's card and the lesson stage); and the stats
+ * the fifteen lessons' glyphs (#559) by trait on their tiles and at 120;
+ * each glyph on its family's colour (Today's card and the lesson stage);
+ * and the stats
  * where the app puts them: You's numbers, Today's chips, the freeze's line
  * and Today's two game rows. The camera (scripts/look-icons-flat.mjs)
  * shoots it light and dark.
  *
- * A server component: the lessons' drawings render here and never reach
- * the browser bundle.
+ * A server component.
  */
 
 const SMALL = [20, 24, 44];
 const LARGE = 120;
 
-/** Each object's lesson title, for the caption under it at 120. */
-const TITLE: Partial<Record<LessonFlatKind, string>> = Object.fromEntries(
-  LESSONS.map((l) => [LESSON_OBJECT_KIND[l.id], l.title]),
-);
+/** Each trait's three lessons, in the order Lessons lists them. */
+const FAMILIES: { trait: TraitId; lessons: Lesson[] }[] = TRAITS.map((t) => ({
+  trait: t.id,
+  lessons: LESSONS.filter((l) => l.trait === t.id),
+}));
 
 function SizeRow({ size, children }: { size: number; children: ReactNode }) {
   return (
@@ -95,7 +90,7 @@ function Stats() {
   );
 }
 
-function Family({ trait, kinds }: { trait: (typeof LESSON_FAMILIES)[number]["trait"]; kinds: readonly LessonFlatKind[] }) {
+function Family({ trait, lessons }: { trait: TraitId; lessons: Lesson[] }) {
   return (
     <div data-family-board={trait} className="mt-5">
       <h3 className="eyebrow">{TRAIT[trait].name}</h3>
@@ -104,18 +99,20 @@ function Family({ trait, kinds }: { trait: (typeof LESSON_FAMILIES)[number]["tra
           <div key={s} className="flex items-center gap-3 py-2">
             <span className="font-display w-9 shrink-0 text-caption font-semibold text-stone-500">{s}</span>
             <span className="grid flex-1 grid-cols-3 justify-items-center">
-              {kinds.map((k) => (
-                <FlatLessonIcon key={k} kind={k} size={s} />
+              {lessons.map((l) => (
+                <span key={l.id} data-trait={trait} className="lesson-tile relative block rounded-[10px]" style={{ width: s, height: s }}>
+                  <LessonGlyph src={l.art} className="absolute inset-[18%]" />
+                </span>
               ))}
             </span>
           </div>
         ))}
         <LargeLabel />
         <div className="grid grid-cols-3 justify-items-center">
-          {kinds.map((k) => (
-            <span key={k} className="flex w-full flex-col items-center">
-              <FlatLessonIcon kind={k} size={LARGE} />
-              <span className="font-display mt-1 text-center text-caption font-semibold text-stone-500">{TITLE[k]}</span>
+          {lessons.map((l) => (
+            <span key={l.id} data-trait={trait} className="flex w-full flex-col items-center">
+              <LessonGlyph src={l.art} className="text-[var(--tone)]" style={{ width: LARGE, height: LARGE }} />
+              <span className="font-display mt-1 text-center text-caption font-semibold text-stone-500">{l.title}</span>
             </span>
           ))}
         </div>
@@ -126,10 +123,10 @@ function Family({ trait, kinds }: { trait: (typeof LESSON_FAMILIES)[number]["tra
 
 function Lessons() {
   return (
-    <section aria-label="Lesson objects">
-      <Heading line="Fifteen objects, three to a trait, in their family's tones.">Lessons</Heading>
-      {LESSON_FAMILIES.map((f) => (
-        <Family key={f.trait} trait={f.trait} kinds={f.kinds} />
+    <section aria-label="Lesson glyphs">
+      <Heading line="Fifteen glyphs, three to a trait, one ink in strengths.">Lessons</Heading>
+      {FAMILIES.map((f) => (
+        <Family key={f.trait} trait={f.trait} lessons={f.lessons} />
       ))}
     </section>
   );
@@ -141,16 +138,16 @@ function OnFamily() {
     <section aria-label="On the family's colour">
       <Heading line="Today's card, then the lesson stage.">On its family&apos;s colour</Heading>
       <div className="mt-3 flex flex-col gap-3">
-        {LESSON_FAMILIES.map(({ trait, kinds }) => (
+        {FAMILIES.map(({ trait, lessons }) => (
           <div key={trait} className="grid grid-cols-2 gap-3">
             <div className="family-fill flex items-center justify-around px-2 py-3" data-family={trait} data-object="none" style={{ borderRadius: 20 }}>
-              {kinds.map((k) => (
-                <FlatLessonIcon key={k} kind={k} size={52} />
+              {lessons.map((l) => (
+                <LessonGlyph key={l.id} src={l.art} className="text-[var(--stage-ink)]" style={{ width: 52, height: 52 }} />
               ))}
             </div>
             <div data-trait={trait} className="flex items-center justify-around rounded-[20px] bg-[var(--tone-stage)] px-2 py-3">
-              {kinds.map((k) => (
-                <FlatLessonIcon key={k} kind={k} size={52} />
+              {lessons.map((l) => (
+                <LessonGlyph key={l.id} src={l.art} className="text-[var(--tone)]" style={{ width: 52, height: 52 }} />
               ))}
             </div>
           </div>

@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useRef, useState, type CSSProperties, type MouseEvent } from "react";
+import { useRef, useState, type MouseEvent } from "react";
 import { TapTick } from "@/components/ui/TapTick";
 import { IconBack, IconShuffle, IconSliders } from "@/components/Icon";
 import { Reel, useReel } from "@/components/Reel";
@@ -11,7 +11,9 @@ import { TipLine } from "@/components/rep/TipStrip";
 import { StageChip } from "@/components/ui/HeroStage";
 import { Skeleton } from "@/components/ui/Skeleton";
 import type { TraitId } from "@/content/traits";
-import { artBox, objectSrc, type CardFace } from "@/lib/home";
+import { LessonGlyph } from "@/components/lessons/LessonGlyph";
+import { objectSrc, type CardFace } from "@/lib/home";
+import { useGlyphReady } from "@/lib/use-glyph-ready";
 import { passingForAnswers, spinForAnswers } from "@/lib/portfolio";
 import { LONG_TOPIC, LONGER_TOPIC, TOPIC_SHAPES, type Topic } from "@/lib/topics";
 
@@ -42,17 +44,11 @@ export interface HeroRoulette {
  * that card: the trait's own colour family lit from the top, the
  * practice's lead, its trait and its tactic beside the object, the
  * topic huge, and the one tap with spin and difficulty beside it. The
- * object is the glass render of the lesson that teaches the tactic on
- * the card (lib/home.ts), and it breaks out of the card's top-right
- * corner: the one picture on the screen that leaves its frame.
- *
- * The object is sized and stood by the box its visible pixels fill
- * (`artBox`, lib/lesson-art-bounds.ts), inside the card's object zone
- * (`.home-hero`): its top rises the same distance out of the card for
- * the hourglass and the boomerang alike, into the room right of the
- * greeting, and its disc's round edge keeps 6px clear of the greeting,
- * the lead, the trait's chip and the tactic. The words' column holds
- * the zone's height, so the topic always starts under the object.
+ * object is the glyph of the lesson that teaches the tactic on the card
+ * (lib/home.ts), white in the card's top-right corner (#559: it stood in
+ * a pale disc that rose out of the card, which Timothy called out). The
+ * words' column holds the object zone's height (`.home-hero`), so the
+ * topic always starts under the glyph.
  *
  * Demos is not on it. He stood here holding a mic every day, which is
  * furniture; he comes back for moments (the price drop's sheet, a
@@ -193,11 +189,8 @@ export function HomeHero({
         /* The page bar goes solid over the card's colour (#495). */
         data-bar-solid
         className="home-hero vt-shared"
-        style={{
-          ...(loading ? {} : (artBox(object) as CSSProperties)),
-          /* The recording's topic card wears the same name (E51). */
-          viewTransitionName: "practice-card",
-        }}
+        /* The recording's topic card wears the same name (E51). */
+        style={{ viewTransitionName: "practice-card" }}
       >
         {!loading && <HeroObject key={object} id={object} />}
 
@@ -423,25 +416,15 @@ function RouletteBody({ topic, onSpin, onTake, headRef, back }: HeroRoulette) {
  * the cache it lands with the colour.
  */
 function HeroObject({ id }: { id: string }) {
-  const [loaded, setLoaded] = useState(false);
-  /* A cached file can finish before React sees its load event. */
-  const ref = useCallback((img: HTMLImageElement | null) => {
-    if (img?.complete && img.naturalWidth > 0) setLoaded(true);
-  }, []);
+  const src = objectSrc(id);
+  const ready = useGlyphReady(src);
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      ref={ref}
-      src={objectSrc(id)}
-      alt=""
-      width={260}
-      height={260}
-      onLoad={() => setLoaded(true)}
-      data-loaded={loaded || undefined}
+    <LessonGlyph
+      src={src}
+      data-loaded={ready || undefined}
       className="home-hero-art vt-shared"
       /* It flies to the recording card's corner on Start (E51). */
       style={{ viewTransitionName: "practice-object" }}
-      draggable={false}
     />
   );
 }

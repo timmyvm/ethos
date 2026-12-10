@@ -4,10 +4,9 @@ import { Disclosure } from "@/components/ui/Disclosure";
 import { HeroStage, StageChip } from "@/components/ui/HeroStage";
 import { SegmentBar } from "@/components/ui/SegmentBar";
 import { TapArrow } from "@/components/ui/TapArrow";
+import { LessonGlyph } from "@/components/lessons/LessonGlyph";
 import Link from "next/link";
-import type { CSSProperties } from "react";
 import type { Lesson } from "@/content/lessons";
-import { lessonArtBox } from "@/lib/art-box";
 import { nextPractice } from "@/lib/lesson-progress";
 import { repHref } from "@/lib/rep-config";
 import { ACTION_ARROW_CLASS } from "@/lib/ui";
@@ -36,91 +35,58 @@ import { ACTION_ARROW_CLASS } from "@/lib/ui";
  * went to a third of their colour, which read as old photos, so since
  * the fix round each render is keyed off its gradient: the object
  * alone, on one neutral tile in every row, so the fifteen read as one
- * set and the colour is the object's own, never a square of tone. The
- * objects are the flat set's, one tone set per trait
- * (scripts/export-flat-icons.mjs), still alone on that neutral tile.
+ * set and the colour is the object's own, never a square of tone. Since
+ * #559 each is a one-colour glyph (scripts/draw-lesson-glyphs.mjs) in its
+ * family's tone on its family's quiet wash, the swatch over the group.
  */
 
 /**
- * A plain <img>, not next/image, and that is about the offline shell
- * rather than about taste. The service worker pre-caches
- * /lessons/*.svg; next/image asks for /_next/image?url=… at a width it
- * picks per device, which is never the URL in the shell (and refuses an
- * SVG unless told not to optimise), so the PWA would hold fifteen files
- * the page never requests and show fifteen holes offline. The art is a
- * vector of a few KB (scripts/export-flat-icons.mjs), so there is
- * nothing for the optimiser to do anyway.
+ * A lesson's glyph (components/lessons/LessonGlyph.tsx), a CSS mask of its
+ * file, never next/image: the service worker pre-caches /lessons/*.svg
+ * and the mask asks for exactly that URL, so the PWA shows all fifteen
+ * offline.
  */
 export function LessonArt({
   lesson,
   size,
-  eager = false,
   radius = "rounded-control",
   className = "",
   stage = false,
 }: {
   lesson: Lesson;
   size: number;
-  eager?: boolean;
   /** A thumbnail is a control's 12; the lesson page's 120 stands at the card's 16. */
   radius?: "rounded-control" | "rounded-card";
   className?: string;
   /**
-   * On a stage: no tile. The object stands inside its family's disc
-   * (`.object-disc`, the wash in light and the dark stage in dark, read
-   * through `.family-disc`), 10px in from every side of its square: the
-   * coin Today's card, the recorder's topic card and the welcome's day
-   * one stand it on. It stood in Demos's soft halo (`.demos-halo`) until
-   * the #516 review: a blurred pool of light behind a hard-edged flat
-   * object read as the 3D set's glow. Off a stage it sits on the one
-   * neutral tile every lesson shares (`.lesson-tile`).
+   * On a stage: no tile, the glyph alone in the stage's ink, 10% in from
+   * every side of its square (#559; it stood inside its family's disc
+   * from #516). Off a stage it sits on its family's tile
+   * (`.lesson-tile`): its trait's stage, its glyph in the trait's tone.
    */
   stage?: boolean;
 }) {
   if (stage) {
-    /* The disc: the square less 10px of air each side (112 in Up next's
-       132, the recorder's topic card's own disc), the object sized by
-       its reach and centred on it (`lessonArtBox`, lib/art-box.ts). */
-    const disc = size - 20;
     return (
       <span
         aria-hidden
-        data-family={lesson.trait}
-        className={`lesson-art family-disc relative block shrink-0 ${className}`}
+        className={`lesson-art relative block shrink-0 ${className}`}
         style={{ width: size, height: size }}
       >
-        <img
-          src={lesson.art}
-          alt=""
-          loading={eager ? "eager" : "lazy"}
-          decoding="async"
-          width={disc}
-          height={disc}
-          className="object-disc absolute left-2.5 top-2.5 max-w-none"
-          style={{ ...lessonArtBox(lesson.id), "--disc": `${disc}px`, width: disc, height: disc } as CSSProperties}
-        />
+        <LessonGlyph src={lesson.art} className="stage-ink absolute inset-[10%]" />
       </span>
     );
   }
   return (
     <span
       aria-hidden
+      data-trait={lesson.trait}
       className={`lesson-art lesson-tile relative block shrink-0 overflow-hidden ${radius} ${className}`}
       style={{ width: size, height: size }}
     >
-      {/* The flat object, a vector on its 96u square. It fills 84 to 88u
-          of the square, so on the tile it stands 12% in from every edge,
-          the tile's own margin (at 44 the target and the flag met the
-          tile's edges). */}
-      <img
-        src={lesson.art}
-        alt=""
-        loading={eager ? "eager" : "lazy"}
-        decoding="async"
-        width={96}
-        height={96}
-        className="absolute inset-0 h-full w-full object-contain p-[12%]"
-      />
+      {/* The glyph on its 96u square fills about 80u of it, so at 18% in
+          it keeps the tile's own margin round it. */}
+      <LessonGlyph src={lesson.art} className="absolute inset-[18%]" />
     </span>
   );
 }
@@ -188,7 +154,6 @@ export function LessonRow({
   lesson,
   done,
   pending = true,
-  eager = false,
   cue = null,
 }: {
   lesson: Lesson;
@@ -206,8 +171,6 @@ export function LessonRow({
    * on its picture.
    */
   pending?: boolean;
-  /** Above the fold: load the thumbnail at once (lessons-21). */
-  eager?: boolean;
   /** "Up next" or "Carry on" on the row the Up next card points at. */
   cue?: string | null;
 }) {
@@ -232,7 +195,7 @@ export function LessonRow({
       data-lesson={lesson.id}
       className="press-row relative -mx-5 flex items-center gap-3.5 px-5 py-3 focus-visible:-outline-offset-3!"
     >
-      <LessonArt lesson={lesson} size={44} eager={eager} />
+      <LessonArt lesson={lesson} size={44} />
       <span className="min-w-0 flex-1">
         <span className="font-display block text-row">{lesson.title}</span>
         {(known || pending) && (
@@ -288,7 +251,7 @@ export function UpNextCard({ lesson, done }: { lesson: Lesson; done: number }) {
         }
         eyebrowWide
         title={lesson.title}
-        art={<LessonArt lesson={lesson} size={132} eager stage />}
+        art={<LessonArt lesson={lesson} size={132} stage />}
         line={
           <span className="mt-auto flex items-center gap-2.5 pt-3">
             <span className="w-24 shrink-0">

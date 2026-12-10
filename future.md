@@ -2,7 +2,7 @@
 
 Ethos has been live on speakethos.com since 28 Nov 2026 (main 5fb7b47). The engine, the daily loop, and streaks and progress have shipped. The paywall is built, but checkout is switched off, so nobody can pay yet.
 
-How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #559). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
+How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #560). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
 
 ## Waiting on Timothy
 
@@ -128,7 +128,6 @@ How to use this file: read it top to bottom. Sections and the lines inside them 
 - Run the anti-slop static check on it; it never ran.
 
 **Today**
-- In light mode, the icon disc above the card is a pale 52px wash on white, and at 390 wide it is smaller than the 170 aimed for (#517). Making it bigger drops the greeting from 34 to 32pt.
 - On viewports 360 to 373 wide and under about 600 tall, Another topic can sit under the tab bar (#513).
 - Add a day-zero skeleton (#355).
 

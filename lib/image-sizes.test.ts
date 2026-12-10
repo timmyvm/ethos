@@ -36,7 +36,8 @@ describe("Today's object", () => {
       expect(onDisk(objectSrc(l.id)), l.id).toBe(true);
     }
     const hero = readFileSync(path.join(root, "components/home/HomeHero.tsx"), "utf8");
-    expect(hero).toMatch(/src=\{objectSrc\(id\)\}/);
+    expect(hero).toMatch(/const src = objectSrc\(id\)/);
+    expect(hero).toMatch(/<LessonGlyph\s+src=\{src\}/);
     expect(hero).not.toMatch(/srcSet/);
   });
 

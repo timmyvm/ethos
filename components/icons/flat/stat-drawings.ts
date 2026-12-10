@@ -5,8 +5,7 @@
  * exceptions are in primitives.ts.
  *
  * Client-safe on purpose: FlatIcon (and StatIcon through it) imports
- * this file and primitives.ts, nothing else, so the lesson objects
- * (lesson-drawings.ts) never reach the browser bundle. Every kind here
+ * this file and primitives.ts, nothing else. Every kind here
  * has an unlit grey for every role it names (flat-icons.css), because
  * any of them can be drawn on a day not yet earned.
  */

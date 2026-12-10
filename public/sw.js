@@ -31,7 +31,7 @@
  * The worker itself registers once the first screen is drawn
  * (components/ServiceWorker.tsx), not beside it.
  */
-const CACHE = "ethos-v27";
+const CACHE = "ethos-v28";
 
 const SHELL = [
   "/",

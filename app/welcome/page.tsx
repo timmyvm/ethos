@@ -6,7 +6,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import { preloadPose, type Pose, type Tone } from "@/components/DemosArt";
 import { IntroDemos } from "@/components/IntroDemos";
 import { GOOGLE_BUTTON, GoogleMark } from "@/components/AuthForm";
-import { artBox, heroObject, objectSrc } from "@/lib/home";
+import { LessonGlyph } from "@/components/lessons/LessonGlyph";
+import { heroObject, objectSrc } from "@/lib/home";
 import {
   IconBars,
   IconBolt,
@@ -1405,16 +1406,10 @@ function DayOne() {
       data-family={family}
       className="family-fill mt-6 flex min-h-40 max-h-[240px] flex-1 flex-col justify-between rounded-[var(--radius-tile)]! p-5"
     >
-      {/* eslint-disable-next-line @next/next/no-img-element -- lesson art is a plain img (#274) */}
-      <img
+      {/* The lesson's glyph in the card's ink, as Today stands it (#559). */}
+      <LessonGlyph
         src={objectSrc(object)}
-        alt=""
-        width={72}
-        height={72}
-        /* Inside its family's disc, as Today stands it (`.object-disc`):
-           the object is drawn in the card's own hue. */
-        style={{ ...artBox(object), "--disc": "72px" } as React.CSSProperties}
-        className="object-disc pointer-events-none absolute right-4 top-4 size-[72px] select-none"
+        className="pointer-events-none absolute right-4 top-4 size-[64px] select-none text-[var(--stage-ink)]"
       />
       <div className="eyebrow text-[var(--stage-ink)]">Your first recording</div>
       <div className="font-display text-num-m font-extrabold">Day one starts today.</div>

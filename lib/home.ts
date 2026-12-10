@@ -16,8 +16,6 @@ import { practiceRow, type Challenge } from "./challenge";
 import { longestCleanRun } from "./clean-run";
 import type { RepRow } from "./client-data";
 import type { SubstanceRow } from "./rep-substance";
-import { lessonArtBox } from "./art-box";
-import { ART_BOUNDS } from "./lesson-art-bounds";
 import { choosePractice, type Chosen } from "./next-practice";
 import { repHref } from "./rep-config";
 import { measured, readTraitsFromRow } from "./trait-readings";
@@ -83,31 +81,14 @@ export function heroObject(trait: TraitId | null, tip?: string | null): string {
  */
 
 /**
- * The file: the lesson's flat object as a vector
- * (`public/lessons/<id>.svg`, scripts/export-flat-icons.mjs), one file
- * sharp at every size and density, so there is no large cut and no
- * srcset. An id that is no lesson's draws the house's object.
+ * The file: the lesson's glyph (`public/lessons/<id>.svg`,
+ * scripts/draw-lesson-glyphs.mjs), one vector sharp at every size,
+ * painted as a mask in its ground's ink (components/lessons/LessonGlyph).
+ * An id that is no lesson's draws the house's object.
  */
 export function objectSrc(id: string): string {
   const lesson = lessonById(id);
   return `/lessons/${lesson ? lesson.id : HOUSE_OBJECT}.svg`;
-}
-
-/**
- * Where the object is inside its square, for the CSS that places it:
- * its visible box's left and top and its width and height, and its
- * reach (the farthest visible pixel from the box's centre), as
- * fractions of the square (lib/lesson-art-bounds.ts, measured from each
- * file rasterised). Where an object stands on its family's colour
- * (`.home-hero-art`, `.object-disc`) it stands inside a disc, sized by
- * its reach so the tall hourglass and the wide road keep the same air
- * to the disc's edge; the recorder's topic card reads the box to know
- * whether its band has the room.
- */
-export function artBox(
-  id: string
-): Record<"--art-l" | "--art-t" | "--art-w" | "--art-h" | "--art-reach", number> {
-  return lessonArtBox(ART_BOUNDS[id] ? id : HOUSE_OBJECT);
 }
 
 /* ------------------------------------------------------------------ */

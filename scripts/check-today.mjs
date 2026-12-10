@@ -141,10 +141,14 @@ for (const theme of ["light", "dark"]) {
       const glowing = [...main.querySelectorAll("*")]
         .filter((el) => !el.closest(".home-hero") && /drop-shadow/.test(getComputedStyle(el).filter))
         .map((el) => el.className.toString().split(" ")[0] || el.tagName);
-      /* A picture is a file (img) or a flat drawing (svg.fi, named by its kind). */
-      const images = [...main.querySelectorAll("img, svg.fi")]
+      /* A picture is a file (img), a flat drawing (svg.fi, named by its
+         kind) or a lesson's glyph (.lesson-glyph, its file in --glyph, #559). */
+      const images = [...main.querySelectorAll("img, svg.fi, .lesson-glyph")]
         .filter((img) => !img.closest(".home-hero, header, .screen-bar, .large-title-row") && img.getBoundingClientRect().top >= card.bottom - 1)
-        .map((img) => ({ src: img.getAttribute("src") ?? `flat:${img.dataset.kind}`, w: Math.round(img.getBoundingClientRect().width) }));
+        .map((img) => ({
+          src: img.getAttribute("src") ?? (img.style.getPropertyValue("--glyph") || `flat:${img.dataset.kind}`),
+          w: Math.round(img.getBoundingClientRect().width),
+        }));
       return {
         boxes,
         glowing,

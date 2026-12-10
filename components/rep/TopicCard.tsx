@@ -1,7 +1,9 @@
 "use client";
 
 import { useCallback, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
-import { artBox, objectSrc } from "@/lib/home";
+import { LessonGlyph } from "@/components/lessons/LessonGlyph";
+import { objectSrc } from "@/lib/home";
+import { useGlyphReady } from "@/lib/use-glyph-ready";
 import { DURATION, EASE_OUT } from "@/lib/motion";
 import type { PracticeFamily } from "@/lib/practice-family";
 import { prefersReducedMotion } from "@/lib/prefs";
@@ -80,11 +82,10 @@ function fromRect(el: Element, r: CardFrom["card"]) {
  * through the app's most important transition. A practice that
  * measures no one trait (the boss, a game) stands on the sky stage.
  *
- * Its top band holds the glass object Today's card held (E51,
+ * Its top band holds the lesson glyph Today's card held (E51,
  * `recordingObject`), at the card's top right, 16px in, in a 112px box
- * (96 under 360). The object is sized by the box its visible pixels
- * fill (lib/lesson-art-bounds.ts), as Today's is, and it stands only
- * where the band has the room: the box clears the eyebrow's words and
+ * (96 under 360), in the card's ink (#559), and it stands only where
+ * the band has the room: the box clears the eyebrow's words and
  * the topic's first line by 8px, stepping down to as little as 72px
  * where the band is short (a 375x667 phone), or it is not drawn. On
  * Record it scales to 0.6 on the card's own shrink spring and fades in
@@ -124,14 +125,16 @@ export function TopicCard({
   const zone = useRef<HTMLSpanElement>(null);
   const brow = useRef<HTMLSpanElement>(null);
   const head = useRef<HTMLHeadingElement>(null);
-  const img = useRef<HTMLImageElement | null>(null);
+  const img = useRef<HTMLSpanElement | null>(null);
   /* Whether the band has the room, measured before paint, and the box
      it has room for: the full 112 (96 under 360), or down to 72 where
      the band is shorter. */
   const [fits, setFits] = useState(false);
   const [boxPx, setBoxPx] = useState<number | null>(null);
   const [measured, setMeasured] = useState(!art);
-  const [loaded, setLoaded] = useState(false);
+  const show = Boolean(art) && fits;
+  /* The glyph's file, asked for once it is drawn: the flight waits on it. */
+  const loaded = useGlyphReady(show && art ? objectSrc(art) : null);
 
   useLayoutEffect(() => {
     /* Measured while idle only: on Record the object leaves on the
@@ -151,10 +154,9 @@ export function TopicCard({
       const full = display ? (narrow ? 112 : DISPLAY_BOX) : narrow ? 96 : 112;
       let size = Math.min(full, Math.floor(h.top - CLEAR - z.top));
       /* Ready's larger box also keeps clear of the eyebrow across: the
-         widest disc that stands 8px right of its words. */
+         widest box that stands 8px right of its words. */
       if (display) size = Math.min(size, Math.floor(z.right - e.right - CLEAR));
-      /* What shows is the disc, the box's whole width (the object
-         stands inside it, `.object-disc`). */
+      /* What shows is the glyph, the box's whole width. */
       const left = z.right - size;
       setFits(size >= MIN_BOX && e.right + CLEAR <= left);
       setBoxPx(display || size < full ? size : null);
@@ -316,13 +318,10 @@ export function TopicCard({
     void own.finished.then(() => o.style.removeProperty("transform-origin"), () => {});
   }, [loaded]);
 
-  /* A cached file can finish before React sees its load event. */
-  const imgRef = useCallback((node: HTMLImageElement | null) => {
+  const imgRef = useCallback((node: HTMLSpanElement | null) => {
     img.current = node;
-    if (node?.complete && node.naturalWidth > 0) setLoaded(true);
   }, []);
 
-  const show = Boolean(art) && fits;
   return (
     <section
       ref={card}
@@ -349,36 +348,22 @@ export function TopicCard({
     >
       {art && (
         /* The object's box: 112px, 16px in from the top and the right
-           (96 under 360). The picture fills it as a disc in the family's
-           wash, the object standing inside by its reach (`artBox`,
-           `.object-disc`), as Today's card stands its object. */
+           (96 under 360), the lesson's glyph in the card's ink (#559),
+           as Today's card stands it. */
         <span
           ref={zone}
           aria-hidden
-          className="pointer-events-none absolute right-4 top-4 size-[112px] [--disc:112px] max-[359px]:size-[96px] max-[359px]:[--disc:96px]"
-          style={
-            {
-              ...artBox(art),
-              ...(boxPx !== null ? { width: boxPx, height: boxPx, "--disc": `${boxPx}px` } : {}),
-            } as CSSProperties
-          }
+          className="pointer-events-none absolute right-4 top-4 size-[112px] max-[359px]:size-[96px]"
+          style={boxPx !== null ? { width: boxPx, height: boxPx } : undefined}
         >
           {show && (
-            // eslint-disable-next-line @next/next/no-img-element -- lesson art is a plain img (#274)
-            <img
+            <LessonGlyph
               ref={imgRef}
-              /* The file Today's card drew: Start's move waits for this
-                 object to load, and the same file is already in memory. */
+              /* The file Today's card drew: Start's move waits for it to
+                 load, and the same file is already in memory. */
               src={objectSrc(art)}
-              alt=""
-              width={112}
-              height={112}
-              draggable={false}
-              onLoad={() => setLoaded(true)}
               data-loaded={loaded || undefined}
-              /* Flat, inside its disc (`.object-disc` in app/globals.css,
-                 the box's width): no shadow. */
-              className="topic-art object-disc vt-shared absolute inset-0 size-full max-w-none origin-top-right select-none opacity-0 transition-opacity dur-max ease-out data-[loaded]:opacity-100"
+              className="topic-art vt-shared absolute inset-0 size-full origin-top-right select-none text-[var(--stage-ink)] opacity-0 transition-opacity dur-max ease-out data-[loaded]:opacity-100"
               style={{ viewTransitionName: "practice-object" }}
             />
           )}

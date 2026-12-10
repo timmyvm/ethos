@@ -10,6 +10,7 @@ import { PresenceDetail, PresenceScore } from "@/components/PresenceCard";
 import { RepResult, type ResultView } from "@/components/RepResult";
 import { TraitChip } from "@/components/TraitChip";
 import { Disclosure } from "@/components/ui/Disclosure";
+import { LessonGlyph } from "@/components/lessons/LessonGlyph";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Skeleton, SkeletonRegion } from "@/components/ui/Skeleton";
@@ -327,22 +328,20 @@ export default function RepDetail({
 
       {/* The lesson it belongs to, one bare row with no card (Imprint's
           lesson sheet, "Featured in"): the art at 40, the lesson over
-          the practice, the row's chevron. A plain <img>: the service
-          worker caches /lessons/*.svg and could not cache next/image's
-          resized URLs (#274). */}
+          the practice, the row's chevron. The glyph on its family's
+          tile, as Lessons stands it (#559). */}
       {lesson && practice && (
         <Link
           href={`/lessons/${lesson.id}`}
           className="press-row -mx-2 mt-3 flex min-h-11 items-center gap-3.5 rounded-control px-2 py-1.5"
         >
-          <img
-            src={lesson.art}
-            alt=""
-            width={40}
-            height={40}
-            decoding="async"
-            className="size-10 shrink-0 rounded-[8px] lesson-tile object-contain p-[5px]"
-          />
+          <span
+            aria-hidden
+            data-trait={lesson.trait}
+            className="lesson-tile relative size-10 shrink-0 rounded-[8px]"
+          >
+            <LessonGlyph src={lesson.art} className="absolute inset-[18%]" />
+          </span>
           <span className="min-w-0 flex-1">
             <span className="font-display block truncate text-row">
               {lesson.title}

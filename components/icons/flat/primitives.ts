@@ -4,18 +4,18 @@
  * The set (variant A, Timothy's pick: one bright palette of its own, the
  * same in both themes) is drawn in Duolingo's newer method, never from
  * their art: no owl, no flame with a teardrop centred in it, no gems,
- * hearts, shields, path nodes or hexes of theirs. Two files of drawings
- * use it:
+ * hearts, shields, path nodes or hexes of theirs. One file of drawings
+ * uses it:
  *
- *   stat-drawings.ts    the six a count or a mode stands beside (streak,
- *                       XP, best, freeze, Hostile Q&A, the weekly boss);
- *                       light enough for a client component (FlatIcon).
- *   lesson-drawings.ts  the fifteen lessons' objects, grouped by trait.
- *                       Never imported by a client component: only the
- *                       export script, the workbench and tests read it,
- *                       so the browser bundle carries none of them.
+ *   stat-drawings.ts    the marks a count or a mode stands beside (streak,
+ *                       XP, best, freeze, Hostile Q&A, the weekly boss, a
+ *                       recording kept); light enough for a client
+ *                       component (FlatIcon).
  *
- * geometry.ts gathers all 21 for those readers (FLAT_ICONS, iconMarkup).
+ * geometry.ts gathers them for the export script, the workbench and the
+ * tests (FLAT_ICONS, iconMarkup). The lessons' fifteen objects were drawn
+ * here too until #559; they are one-ink glyphs now
+ * (scripts/draw-lesson-glyphs.mjs).
  *
  * Every icon is drawn on one 96-unit master grid (24px at 4x) from three
  * primitives: a rounded polygon (a radius on every corner), a circle, and

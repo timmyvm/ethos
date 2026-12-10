@@ -62,7 +62,7 @@ export function firstOf(prior: readonly RepRow[], take: TakeNow): { id: FirstId;
   }
   const slips = take.fillerCount + take.repairCount;
   if (slips < UNDER_SLIPS && !before.some((r) => slipsOf(r) < UNDER_SLIPS)) {
-    return { id: "under3", text: `First take under ${UNDER_SLIPS} slips: ${slips}` };
+    return { id: "under3", text: `First time under ${UNDER_SLIPS} slips: ${slips}` };
   }
   const landed = take.pauses.find((p) => p.verdict === "landing");
   /* A stored pause before a sentence is never below the ones that landed on it (lib/rewards.ts). */

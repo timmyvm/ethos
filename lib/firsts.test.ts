@@ -61,7 +61,7 @@ describe("firsts (#538)", () => {
   });
 
   it("names the first take under 3 slips with its count, restarts counted", () => {
-    expect(firstOf([rep()], take({ fillerCount: 1, repairCount: 1 }))?.text).toBe("First take under 3 slips: 2");
+    expect(firstOf([rep()], take({ fillerCount: 1, repairCount: 1 }))?.text).toBe("First time under 3 slips: 2");
     expect(firstOf([rep()], take({ fillerCount: 1, repairCount: 2 }))).toBeNull();
     expect(firstOf([rep({ filler_count: 2 })], take({ fillerCount: 1 }))).toBeNull();
   });

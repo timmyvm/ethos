@@ -19,12 +19,13 @@
  *  - once a day on this phone: a day it was shown on never shows it
  *    again, whatever a stale read says (`ethos.streak.moment`).
  *
- * What it says is the stored count and nothing else. Yesterday's number is
- * the streak as it stood before today's take; a freeze bridges a gap and
- * never adds a day (lib/streak.ts), so a run carried over Wednesday by a
- * freeze rolls 3 to 4, with Wednesday drawn as a freeze in the week and
- * named under the line. A first day, or a day after a break, goes 0 to 1.
- * No line here ever mentions losing it.
+ * The number it says is the stored count and nothing else. Yesterday's
+ * number is the streak as it stood before today's take; a freeze bridges a
+ * gap and never adds a day (lib/streak.ts), so a run carried over Wednesday
+ * by a freeze rolls 3 to 4, with Wednesday drawn as a freeze in the week
+ * and named under the line. A first day, or a day after a break, goes 0 to
+ * 1. On a day nothing carried the run, Demos says one line under the week
+ * instead (`streakCheer`, #560). No line here ever mentions losing it.
  */
 
 import { celebratesStreak } from "./rep-screen";
@@ -196,6 +197,32 @@ export function freezeLine(bridged: Date[]): string | null {
  */
 export function keptLine(kept: Date | null): string | null {
   return kept ? `Two recordings covered ${WEEKDAY[kept.getDay()]}.` : null;
+}
+
+/**
+ * Under the week when no freeze and no kept day needs naming there:
+ * Demos's one line (COPY-RULES, two registers, #560). The count is the
+ * ledger; this is the frame round it, so it never restates or bends the
+ * number. The first day and the 7, 14 and 30 milestones each get their
+ * own; every other day takes one of five picked by the count, so the
+ * line seen most often turns over. One line at 320, never a word about
+ * losing it.
+ */
+const STREAK_CHEERS = [
+  "Today's spoken for.",
+  "Another day said out loud.",
+  "Signed, sealed, spoken.",
+  "Demos has it on record.",
+  "Somewhere, an um is nervous.",
+];
+
+export function streakCheer(to: number): string {
+  if (to <= 1) return "A flame has to start somewhere.";
+  if (to === 7) return "A whole week of talking on purpose.";
+  if (to === 14) return "Demos is quietly impressed.";
+  /* A red panda has twenty toes. */
+  if (to === 30) return "Demos ran out of toes to count on.";
+  return STREAK_CHEERS[to % STREAK_CHEERS.length];
 }
 
 /**

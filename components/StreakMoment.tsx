@@ -14,6 +14,7 @@ import {
   markMomentShown,
   momentTimeline,
   odometer,
+  streakCheer,
   streakLabel,
   streakLine,
   type StreakMomentView,
@@ -31,9 +32,10 @@ const WEEKDAY = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturd
  * orange and add a ticker that increases from day > day after so 3 > 4".
  *
  * Ours, in Ethos's system: the plain ground, one flat flame (no glow, no
- * Demos: the number is the event), the count in Outfit 800 at the
+ * Demos art: the number is the event), the count in Outfit 800 at the
  * largest number step, this week's row from Today's Days spoken tile,
- * one line, and the page's one tap. On its clock (lib/streak-moment.ts
+ * one line under it (what carried the run, or else Demos's word, #560),
+ * and the page's one tap. On its clock (lib/streak-moment.ts
  * `momentTimeline`): the screen arrives with the flame unlit and the
  * count at yesterday's number; the flame lights as its sound starts
  * (#505: the flame catching, the chime climbing, the odometer's clicks);
@@ -62,8 +64,11 @@ export function StreakMoment({
   const line = streakLine(moment.to);
   /* Under the week, what carried the run to today: a freeze, or the two
      recordings that kept yesterday (closure.md row 14). Never both: a
-     kept day is never a frozen one. */
-  const under = freezeLine(moment.bridged) ?? keptLine(moment.kept);
+     kept day is never a frozen one. On any other day the slot is Demos's
+     line (#560, `streakCheer`): one line under the row, never two. */
+  const carried = freezeLine(moment.bridged) ?? keptLine(moment.kept);
+  const under = carried ?? streakCheer(moment.to);
+  const underKind = moment.kept ? "kept" : carried ? "freeze" : "cheer";
 
   /* Shown is shown, once a day on this phone, whatever is tapped. */
   useEffect(() => {
@@ -277,11 +282,9 @@ export function StreakMoment({
           ))}
         </div>
 
-        {under && (
-          <p data-line="" data-under-week={moment.kept ? "kept" : "freeze"} className="mt-4 text-body text-stone-500 text-pretty">
-            {under}
-          </p>
-        )}
+        <p data-line="" data-under-week={underKind} className="mt-4 text-body text-stone-500 text-pretty">
+          {under}
+        </p>
         <span aria-hidden className="streak-gap" data-gap="foot" />
       </div>
 

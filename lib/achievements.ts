@@ -1,5 +1,5 @@
 /**
- * Achievements — earned from measured facts only, same rule as stars
+ * Achievements, earned from measured facts only, same rule as stars
  * (DECISIONS #10). Every badge names the number that unlocked it, so
  * none of them are participation trophies.
  *
@@ -7,14 +7,14 @@
  * boxes (DECISIONS #153):
  *
  * 1. **Order is difficulty, easiest first.** No tier labels, no "hard"
- *    chips — the position IS the claim, so the list reads as a ladder
+ *    chips: the position IS the claim, so the list reads as a ladder
  *    and the last one is the summit. Difficulty is a sort key and never
  *    reaches the screen.
  * 2. **Each one names where you earn it.** A locked badge that only
  *    describes itself is a taunt; this one is a door, and `href` opens
- *    the exact drill that produces the number.
+ *    the exact lesson that produces the number.
  * 3. **Each one has a mark**, from the app's own icon set, keyed by
- *    what it measures rather than by badge — the flame is streaks
+ *    what it measures rather than by badge: the flame is streaks
  *    wherever it appears.
  */
 
@@ -34,12 +34,12 @@ export type AchievementIcon =
 export interface Achievement {
   id: string;
   name: string;
-  /** What it took — always a number the user can verify. Kept short. */
+  /** What it took: always a number the user can verify. Kept short. */
   requirement: string;
   earned: boolean;
-  /** Progress toward it, 0–1, for the not-yet-earned ones. */
+  /** Progress toward it, 0 to 1, for the not-yet-earned ones. */
   progress: number;
-  /** Where to go to earn it: the drill that produces the number. */
+  /** Where to go to earn it: the lesson that produces the number. */
   href: string;
   icon: AchievementIcon;
 }
@@ -81,14 +81,14 @@ export function achievements(reps: RepRow[]): Achievement[] {
   const noLike = kept.some((r) => !(r.fillers ?? []).some((f) => f.word.toLowerCase() === "like"));
 
   /*
-   * Ordered, hardest last. One rep can win the first four; the last
+   * Ordered, hardest last. One recording can win the first four; the last
    * three take weeks, and the fortnight is the north star the whole
    * economy is built around (#28), so it closes the shelf.
    */
   return [
     {
       id: "first",
-      name: "First recording",
+      name: "First words",
       requirement: "Record once",
       earned: reps.length >= 1,
       progress: Math.min(1, reps.length),
@@ -115,7 +115,7 @@ export function achievements(reps: RepRow[]): Achievement[] {
     },
     {
       id: "between",
-      name: "Between sentences",
+      name: "Full stop",
       requirement: "Pause between two sentences",
       earned: between,
       progress: between ? 1 : 0,

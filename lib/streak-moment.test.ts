@@ -10,6 +10,7 @@ import {
   momentTimeline,
   momentWeek,
   odometer,
+  streakCheer,
   streakLabel,
   streakLine,
   streakMoment,
@@ -284,6 +285,34 @@ describe("the moment's words", () => {
     for (const l of lines) {
       expect(l).not.toMatch(/lose|lost|break|broke|miss|don't|keep it|alive|risk|—/i);
       expect(l).toMatch(/\d|[A-Z][a-z]+day/);
+    }
+  });
+});
+
+/* Demos's line under the week (#560): the frame, never the number. */
+describe("the moment's cheer", () => {
+  const days = Array.from({ length: 400 }, (_, i) => i + 1);
+
+  it("gives the first day and the milestones their own line", () => {
+    expect(streakCheer(1)).toBe("A flame has to start somewhere.");
+    expect(streakCheer(7)).toBe("A whole week of talking on purpose.");
+    expect(streakCheer(14)).toBe("Demos is quietly impressed.");
+    expect(streakCheer(30)).toBe("Demos ran out of toes to count on.");
+  });
+
+  it("turns over day to day, the same count always the same line", () => {
+    expect(streakCheer(4)).not.toBe(streakCheer(5));
+    expect(streakCheer(9)).toBe(streakCheer(9));
+    const daily = new Set(days.filter((d) => ![1, 7, 14, 30].includes(d)).map(streakCheer));
+    expect(daily.size).toBe(5);
+  });
+
+  it("is speech in one short line: a full stop, no dash, no number, no shout, no loss", () => {
+    for (const l of new Set(days.map(streakCheer))) {
+      expect(l).toMatch(/^[A-Z].*\.$/);
+      expect(l.length, l).toBeLessThanOrEqual(36);
+      expect(l).not.toMatch(/[—–!\d]/);
+      expect(l).not.toMatch(/lose|lost|break|broke|miss|don't|keep it|alive|risk|again|back/i);
     }
   });
 });

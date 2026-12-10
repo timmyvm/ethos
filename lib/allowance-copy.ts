@@ -48,7 +48,7 @@ export const CAPPED_DOOR = "Ethos score back tomorrow, or go Premium";
  */
 export const CAPPED_PAST = `It was past that day's ${DAILY_GRANT} scored recordings, so it has no Ethos number.`;
 
-export const CAPPED_SHEET = "Your Ethos score and Demos's read are back tomorrow. This one still counted toward your streak.";
+export const CAPPED_SHEET = "Your Ethos score and Demos's read are back tomorrow. This one still counts toward your streak.";
 
 /**
  * Since day one's line over See Premium. "a day" is held together

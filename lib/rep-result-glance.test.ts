@@ -289,7 +289,7 @@ describe("the sheet's body, in order", () => {
 
   it("a capped take says its Ethos score and the read are back tomorrow, and that it still counted (#514)", () => {
     const html = renderToStaticMarkup(createElement(RepResult, { result, section: "detail", sheet: { sections: ["capped"] } }));
-    expect(visible(html)).toBe("Your Ethos score and Demos's read are back tomorrow. This one still counted toward your streak.");
+    expect(visible(html)).toBe("Your Ethos score and Demos's read are back tomorrow. This one still counts toward your streak.");
   });
 });
 

@@ -80,7 +80,7 @@ describe("Presence, the same drawing (#493 review)", () => {
     const up = text(renderToStaticMarkup(createElement(PresenceScore, { score: 720, previous: 680, premium: true, onUpgrade: () => {} })));
     expect(up).toBe("Your Presence720/1000▲Up 40 since last video");
     const door = renderToStaticMarkup(createElement(PresenceScore, { score: 720, previous: null, premium: false, onUpgrade: () => {} }));
-    expect(text(door)).toMatch(/^Your PresencePremium.*···\/1000Measured on this device\. Tap to read it\.$/);
+    expect(text(door)).toMatch(/^Your PresencePremium.*···\/1000Measured on this device\. Tap to see it\.$/);
     for (const html of [door]) expect(html).not.toMatch(/your Presence/);
   });
 

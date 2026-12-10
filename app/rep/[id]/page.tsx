@@ -194,7 +194,7 @@ export default function RepDetail({
     return (
       <main className="px-5 pb-[var(--nav-clear)] pt-7">
         <ScreenHeader title="Recording" eyebrow={HELD} back={back} />
-        <p className="font-display mt-4 text-row">Recording not found.</p>
+        <p className="font-display mt-4 text-row">This recording isn&apos;t in your Log</p>
       </main>
     );
   }

@@ -17,7 +17,7 @@ describe("the computed line", () => {
   it("counts this take and names its most-said filler, never tomorrow", () => {
     expect(computedLine(take(["um", "um", "um", "like"]))).toBe("4 fillers in 62s, most of them “um”.");
     expect(computedLine(take(["like"], 40.4))).toBe("1 filler in 40s: “like”.");
-    expect(computedLine(take([]))).toBe("Clean take.");
+    expect(computedLine(take([]))).toBe("62s without a filler.");
     for (const words of [[], ["um"], ["um", "so", "um"], ["like", "like"]]) {
       expect(computedLine(take(words))).not.toMatch(/tomorrow/i);
     }
@@ -75,17 +75,17 @@ describe("the score step's line", () => {
   });
 
   it("is the computed line with no coach", () => {
-    expect(scoreLine(null, take([]))).toBe("Clean take.");
+    expect(scoreLine(null, take([]))).toBe("62s without a filler.");
   });
 
   it("counts no fillers and calls nothing clean in a take too short to score (#416 review)", () => {
     for (const words of [[], ["um"], ["um", "um", "like"]]) {
       const line = scoreLine(null, { ...take(words, 8), scorable: false });
-      expect(line).toBe("Give it 60 to 90 seconds and a real answer.");
+      expect(line).toBe("Next time, talk me through it for 60 to 90 seconds.");
       expect(line).not.toMatch(/clean|filler/i);
     }
     expect(scoreLine({ coachLine: "Tomorrow: kill 'um'." }, { ...take(["um"], 8), scorable: false })).toBe(
-      "Give it 60 to 90 seconds and a real answer."
+      "Next time, talk me through it for 60 to 90 seconds."
     );
   });
 });

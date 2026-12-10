@@ -155,7 +155,7 @@ describe("the choices", () => {
     expect(rowName(INITIAL, "T")).toBe("Your initial");
     expect(rowName(HELLO, "T")).toBe("Hello");
     expect(rowName("pose_speaking", "T")).toBe("Talking");
-    expect(rowName("pose_workout", "T")).toBe("Mid-practice");
+    expect(rowName("pose_workout", "T")).toBe("On the clock");
     expect(rowName("pose_celebrate", "T")).toBe("Celebrating");
     expect(rowPose(PHOTO)).toBeNull();
     expect(rowPose(INITIAL)).toBeNull();

@@ -186,13 +186,15 @@ export function windowAt(t: number, lead: number, until: number, label: string):
 
 /**
  * The reason a take could not be scored, in Demos's words: its own word
- * count, or that it was mostly repeats (NotScored's two cases).
+ * count, or that it was mostly repeats (NotScored's two cases). He teases
+ * the repeats, never the effort: "Try a real answer." told someone the
+ * one they gave was fake.
  */
 export function unscoredReason(m: Pick<RepMetrics, "substance">): string {
   const n = m.substance.wordCount;
   return n < 20
     ? `${n} word${n === 1 ? "" : "s"}. Give it 60 to 90 seconds.`
-    : "That was mostly repeats. Try a real answer.";
+    : "Mostly the same few words. Try new ones.";
 }
 
 /**
@@ -333,7 +335,9 @@ export function glanceLine(p: {
   /* Fillers, and every take without a trait of its own. */
   const fillers = [...(m.fillers ?? [])].sort((a, b) => a.t - b.t);
   const n = m.fillerCount;
-  if (n === 0) return { ...plain(`No fillers in ${secs}s.`), cue: p.capped ? null : cue("none again.") };
+  /* A clean take is said as a win, the length first, in the same four
+     words "No fillers in 62s." took (#560: understate the win). */
+  if (n === 0) return { ...plain(`${secs}s without a filler.`), cue: p.capped ? null : cue("none again.") };
   if (fillers.length === 0) {
     /* A row that kept the count but not the times: the count, no chip. */
     return { ...plain(`${n} filler${n === 1 ? "" : "s"} in ${secs}s.`), cue: cue(n === 1 ? "none." : `under ${n}.`) };

@@ -55,7 +55,7 @@ export function PresenceScore({
           <span className="whitespace-nowrap text-body font-normal text-stone-500">{OUT_OF}</span>
         </span>
         <span className="mt-1 text-caption text-stone-500">
-          Measured on this device. Tap to read it.
+          Measured on this device. Tap to see it.
         </span>
       </button>
     );
@@ -217,9 +217,11 @@ function VideoWithMarkers({
           ))}
         </div>
       )}
+      {/* "the five numbers" named a count the card does not show (it
+          draws Presence and three stats), so the line says what stays. */}
       <p className="mt-3 text-caption leading-relaxed text-stone-500">
-        This clip never left your device. Leave the screen and it&apos;s
-        gone; the five numbers stay.
+        This clip never left your device. Leave this screen and it&apos;s
+        gone, but its numbers stay.
       </p>
     </div>
   );

@@ -54,7 +54,10 @@ export function AccuracyCard({
               wrong
             </div>
           ) : (
-            <div>Nothing asserted that wasn&apos;t true.</div>
+            /* Said of what the check found: an unverified claim is not
+               known to be true, so "Nothing asserted that wasn't true"
+               claimed more than the card measures. */
+            <div>No claim stated as fact was wrong.</div>
           )}
         </div>
       </div>

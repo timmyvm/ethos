@@ -84,7 +84,7 @@ describe("closingLook, every closing the walk ends on", () => {
   it("leaves a plain count in the ink, its number mid-line", () => {
     const count = closingLook(endNote({ ...base, metrics: metrics(), streak: streak({ current: 1 }) }));
     expect([count.pre, count.value, count.post, count.ink]).toEqual(["Recording ", "22", " logged", "plain"]);
-    expect(count.lines).toEqual(["Recorded, measured, kept."]);
+    expect(count.lines).toEqual(["Demos filed it with the others."]);
   });
 
   it("closes an unscored take on its streak or its count, never in a trait's tone", () => {

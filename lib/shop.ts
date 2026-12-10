@@ -57,7 +57,7 @@ export const SHOP: ShopItem[] = [
     price: 14,
     kind: "utility",
     blurb:
-      "Covers one missed day automatically. Three is the most you can hold.",
+      "Covers one missed day, automatically. You can hold three.",
   },
   {
     /*
@@ -84,7 +84,7 @@ export const SHOP: ShopItem[] = [
      * picture since #488.
      */
     id: "pose_workout",
-    name: "Demos, mid-practice",
+    name: "Demos, on the clock",
     price: 8,
     kind: "cosmetic",
     blurb: SHOP_PICTURE.blurb,

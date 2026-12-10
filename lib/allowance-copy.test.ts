@@ -32,7 +32,7 @@ describe("the free allowance in words (#514)", () => {
   it("says the score is back tomorrow, which the meter keeps: any new day tops a spent day back up to 3", () => {
     expect(CAPPED_LINE).toBe("Ethos score back tomorrow");
     expect(CAPPED_DOOR).toBe("Ethos score back tomorrow, or go Premium");
-    expect(CAPPED_SHEET).toBe("Your Ethos score and Demos's read are back tomorrow. This one still counted toward your streak.");
+    expect(CAPPED_SHEET).toBe("Your Ethos score and Demos's read are back tomorrow. This one still counts toward your streak.");
     const spent: MeterState = { balance: 0, accruedOn: "2026-11-19", usedAt: "2026-11-19T10:00:00.000Z" };
     expect(meter({ state: spent, now: new Date(2026, 10, 19, 23, 30), premium: false }).allowed).toBe(false);
     expect(meterStatus({ state: spent, now: new Date(2026, 10, 20, 0, 5), premium: false }).available).toBe(DAILY_GRANT);

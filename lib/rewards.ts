@@ -199,7 +199,7 @@ export function endNote(params: {
   }
   return {
     headline: `Recording ${repCount} logged`,
-    detail: "Recorded, measured, kept.",
+    detail: "Demos filed it with the others.",
     tone: "neutral",
   };
 }

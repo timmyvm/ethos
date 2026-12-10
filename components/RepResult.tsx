@@ -29,7 +29,7 @@ import type { Tier1Scores, Tier2Anchors } from "@/lib/index-score";
 import { OUTSIDE_CEILING, type GlanceMoment, type GlancePart, type ProofToken, type SheetSection } from "@/lib/glance";
 import type { LevelUpPiece } from "@/lib/traits";
 import { isTraitKey } from "@/lib/dimension-rows";
-import { closeGoals, type FillerHit, type RepMetrics, type Word } from "@/lib/metrics";
+import { closeGoals, MIN_WORDS_TO_SCORE, type FillerHit, type RepMetrics, type Word } from "@/lib/metrics";
 import { scoreLine, splitTomorrow } from "@/lib/coach-line";
 import { buzz, prefersReducedMotion } from "@/lib/prefs";
 import { TapTick } from "@/components/ui/TapTick";
@@ -53,9 +53,11 @@ export const SCORES_HEAD = "Your scores";
  * scored (#484): the rows' old foot ("The coach didn't run this time.
  * These 5 measured rows count for up to 600 of the 1000; ...") went with
  * the foot Timothy struck, and it was the only line that said why the
- * top of the page shows fillers where the Ethos number stands.
+ * top of the page shows fillers where the Ethos number stands. It names
+ * what is missing by the sheet's own head, "Demos's read" ("didn't
+ * judge" said Demos chose to skip it, and the house never says judged).
  */
-export const NO_INDEX_LINE = "Demos didn't judge this one, so it has no Ethos number.";
+export const NO_INDEX_LINE = "Demos's read is missing, so this one has no Ethos number.";
 
 export interface ResultView {
   transcript: string;
@@ -1139,6 +1141,11 @@ function Delta({
  * Not a score of zero — no score. Saying "I don't know" over and over
  * has no fillers and a fine pace; reporting those numbers as an
  * achievement would be the app lying to you.
+ *
+ * The title is the glance's ("Not scored") and the line under it is the
+ * cause, in the scorer's own number (#560, the ledger). What to do next
+ * is Demos's, in his bubble under it: the two said the same sentence
+ * ("Give it 60 to 90 seconds and a real answer.") one under the other.
  */
 function NotScored({ metrics: m, centred = false }: { metrics: RepMetrics; centred?: boolean }) {
   return (
@@ -1149,12 +1156,12 @@ function NotScored({ metrics: m, centred = false }: { metrics: RepMetrics; centr
         </span>
       )}
       <h2 className={`font-display text-title ${centred ? "mt-5" : ""}`}>
-        Not enough to score
+        Not scored
       </h2>
       <p className="mt-2 text-body text-stone-500 text-pretty">
-        {m.substance.wordCount < 20
-          ? `${m.substance.wordCount} word${m.substance.wordCount === 1 ? "" : "s"} isn't enough yet. Give it 60 to 90 seconds and a real answer.`
-          : "Almost all of that was the same few words repeated. Say something you'd have to think about."}
+        {m.substance.wordCount < MIN_WORDS_TO_SCORE
+          ? `${m.substance.wordCount} word${m.substance.wordCount === 1 ? "" : "s"}. A score needs ${MIN_WORDS_TO_SCORE}.`
+          : "Too few different words to score."}
       </p>
       {/* No star text (#504): "1 star, nothing measured" named the star
           handed for showing up, and a take with nothing to score earns

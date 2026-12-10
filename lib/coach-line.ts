@@ -22,14 +22,16 @@ export interface LineMetrics {
 /**
  * A line counted from the take, for one the coach never read: the
  * fillers, the length and the word said most. It never says tomorrow,
- * and never calls a take with fillers clean. A take too short to score
- * measured nothing, so it counts no fillers and calls nothing clean in
- * it (#416 review): it asks for the length a score needs.
+ * and never calls a take with fillers clean. A take with none says so
+ * with its length, as the glance does ("Clean take." traced to nothing).
+ * A take too short to score measured nothing, so it counts no fillers
+ * and calls nothing clean in it (#416 review): Demos asks for the
+ * length a score needs, the card above him having said why.
  */
 export function computedLine(m: LineMetrics): string {
-  if (m.scorable === false) return "Give it 60 to 90 seconds and a real answer.";
+  if (m.scorable === false) return "Next time, talk me through it for 60 to 90 seconds.";
   const n = m.fillerCount;
-  if (n === 0) return "Clean take.";
+  if (n === 0) return `${Math.round(m.durationS)}s without a filler.`;
   const s = Math.round(m.durationS);
   const counts = new Map<string, number>();
   for (const f of m.fillers) counts.set(f.word, (counts.get(f.word) ?? 0) + 1);

@@ -456,7 +456,7 @@ describe("the shop names where a pose shows", () => {
   it("wears a pose as your picture, and says so on the button and in the note", () => {
     expect(SHOP_PICTURE.wear).toBe("Wear it as your picture");
     expect(SHOP_PICTURE.worn).toBe("Your picture");
-    // The pose names carry a comma ("Demos, mid-practice"), so a note that
+    // The pose names carry a comma ("Demos, on the clock"), so a note that
     // led with the name read as Demos being spoken to. It names no item.
     expect(SHOP_PICTURE.bought).toBe("It's yours, and it's your picture now.");
     expect(page).toMatch(/SHOP_PICTURE\.worn : SHOP_PICTURE\.wear/);

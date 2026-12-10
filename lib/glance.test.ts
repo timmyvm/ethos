@@ -153,7 +153,7 @@ describe("glanceLine, every row of the tables", () => {
     const one = line("fillers", { fillerCount: 1, fillers: [{ word: "um", t: 31.2 }] });
     expect([one.sentence, one.cue, one.moment?.label]).toEqual(["1 filler, at 0:31", "Next time: none.", "Play 0:31, the filler"]);
     const none = line("fillers", { fillerCount: 0, fillers: [] });
-    expect([none.sentence, none.cue, none.moment]).toEqual(["No fillers in 62s.", "Next time: none again.", null]);
+    expect([none.sentence, none.cue, none.moment]).toEqual(["62s without a filler.", "Next time: none again.", null]);
   });
 
   it("Fillers, capped: the hero has the count, so the line says where, and names it", () => {
@@ -162,7 +162,7 @@ describe("glanceLine, every row of the tables", () => {
     const one = line("fillers", { fillerCount: 1, fillers: [{ word: "um", t: 31.2 }] }, { capped: true });
     expect(one.sentence).toBe("The filler at 0:31");
     const none = line("fillers", { fillerCount: 0, fillers: [] }, { capped: true });
-    expect([none.sentence, none.cue]).toEqual(["No fillers in 62s.", null]);
+    expect([none.sentence, none.cue]).toEqual(["62s without a filler.", null]);
   });
 
   it("Fillers counted with no times kept: the count and no chip", () => {
@@ -250,7 +250,7 @@ describe("glanceLine, every row of the tables", () => {
     const short = line("fillers", { substance: substance("So the thing about habits is um they compound you do it") }, { scorable: false });
     expect([short.sentence, short.cue, short.moment]).toEqual(["12 words. Give it 60 to 90 seconds.", null, null]);
     expect(unscoredReason({ substance: { wordCount: 1, distinctRatio: 1, repeatShare: 0 } })).toBe("1 word. Give it 60 to 90 seconds.");
-    expect(unscoredReason({ substance: { wordCount: 40, distinctRatio: 0.2, repeatShare: 0.6 } })).toBe("That was mostly repeats. Try a real answer.");
+    expect(unscoredReason({ substance: { wordCount: 40, distinctRatio: 0.2, repeatShare: 0.6 } })).toBe("Mostly the same few words. Try new ones.");
   });
 
   it("a game says the ladder's first sentence and no cue", () => {

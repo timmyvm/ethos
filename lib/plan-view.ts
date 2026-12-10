@@ -379,7 +379,7 @@ export const PAYWALL_COPY = {
   sliderLabel: "Your price by month",
   unlock: "Unlock",
   unlockBusy: "One moment…",
-  unlockedTitle: "Unlocked.",
+  unlockedTitle: "You're in",
   unlockedLine: "Premium is on this account now.",
   codeFirst: "Do one recording first, then the code has somewhere to land.",
   codeFailed: "That didn't go through. Try again.",
@@ -598,7 +598,7 @@ export function declinedEndingLine(view: PlanView, today: Date): string {
 export const MANAGE_COPY = {
   done: "Done",
   thisMonth: "this month",
-  update: "Update card and receipts",
+  update: "Card and receipts",
   updateCaption: "Opens Stripe, then brings you back.",
   cancel: "Cancel plan",
   confirmTitle: "Cancel your plan?",

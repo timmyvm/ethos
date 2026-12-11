@@ -189,6 +189,8 @@ export default function HostilePage() {
     question: string;
     quoted: string;
   } | null>(null);
+  /* When the question's first word lands: after the quote line, when there is one. */
+  const questionLead = pending?.quoted ? QUOTE_LEAD_MS + SAYS_LINE_MS + BEAT_MS : QUOTE_LEAD_MS;
   const [verdict, setVerdict] = useState<VerdictView | null>(null);
   /* How much of the verdict has landed: 1 to 3 rows, then 4 is Demos's
      line. Reduced motion shows the end state at once. */
@@ -837,9 +839,18 @@ export default function HostilePage() {
             key={pending.question}
             as="h1"
             text={pending.question}
-            lead={pending.quoted ? QUOTE_LEAD_MS + SAYS_LINE_MS + BEAT_MS : QUOTE_LEAD_MS}
+            lead={questionLead}
             className="font-display mt-3 text-title text-balance"
           />
+          {/* Whose question it is (#563, the register's risk 5): the
+              verdict says "AI-generated feedback", so the question says
+              the same, landing as its last word does. */}
+          <p
+            className="mt-2 text-caption text-stone-400"
+            style={{ "--says-lead": `${questionLead + SAYS_LINE_MS}ms` } as CSSProperties}
+          >
+            <span className="says-word">AI-generated question</span>
+          </p>
           {micBlocked ? (
             <div className="mt-4">
               <PermissionHelp video={false} missing={false} />
@@ -848,15 +859,17 @@ export default function HostilePage() {
             <ErrorNote>{error}</ErrorNote>
           )}
           {/* The free height is his (principle 7), as on the intro: Demos
-              speaking, 140 at the least so his clip plays, as big as the
-              room allows up to 330 (the column, at most), standing on the
-              claim you are defending. The question has no shape row and a
-              shorter claim under it than the intro, so at 264 he left a
-              band of about 200pt of bare ground under the question at
-              390x844 (the games look loop). */}
-          <div aria-hidden className="relative mt-3 min-h-[128px] flex-1">
+              speaking, 116 at the least, as big as the room allows up to
+              330 (the column, at most), standing on the claim you are
+              defending. The question has no shape row and a shorter claim
+              under it than the intro, so at 264 he left a band of about
+              200pt of bare ground under the question at 390x844 (the
+              games look loop). The floor was 140 until the question's AI
+              label (#563): at 320x568 its 24px put Record under the fold,
+              and he gives them up there, never at 375 and up. */}
+          <div aria-hidden className="relative mt-3 min-h-[104px] flex-1">
             <div className="absolute inset-0 [container-type:size]">
-              <div className="topic-demos pointer-events-none absolute -bottom-3 left-1/2 w-[clamp(140px,calc(100cqh+12px),min(330px,100cqw))] -translate-x-1/2">
+              <div className="topic-demos pointer-events-none absolute -bottom-3 left-1/2 w-[clamp(116px,calc(100cqh+12px),min(330px,100cqw))] -translate-x-1/2">
                 <span className="rep-ground" />
                 <DemosFigure
                   pose="speaking"

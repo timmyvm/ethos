@@ -41,6 +41,7 @@ import { playSound, unlockSound } from "@/lib/sound";
 import { hostileWon } from "@/lib/sound-recipes";
 import { holdAwake } from "@/lib/wake-lock";
 import { speechRecorder } from "@/lib/speech-recorder";
+import { SupportSheet } from "@/components/SupportSheet";
 import type { AnalyzeResponse } from "@/app/api/analyze/route";
 
 /**
@@ -173,6 +174,9 @@ export default function HostilePage() {
     return () => window.clearInterval(t);
   }, [capped]);
   const [phase, setPhase] = useState<Phase>("intro");
+  /* The support line is up (#562): raised when a round ended on words
+     that sounded like someone thinking of harming themselves. */
+  const [support, setSupport] = useState(false);
   /* The screen stays awake from the take to the verdict (#440): the
      session is spoken and listened to, not touched. */
   const sessionLive = phase === "recording" || phase === "thinking" || phase === "question" || phase === "judging";
@@ -308,6 +312,8 @@ export default function HostilePage() {
           midSentencePauses?: number;
           question?: { question: string; quoted: string } | null;
           finished?: boolean;
+          /** The words sounded like someone thinking of harming themselves (#562). */
+          support?: boolean;
         } | null;
 
         if (!res.ok || !data) {
@@ -320,6 +326,14 @@ export default function HostilePage() {
             return;
           }
           throw new Error(data?.error ?? "The server didn't answer.");
+        }
+
+        /* The round ends without an argument and is given back (#562):
+           the support line rises over a fresh intro. */
+        if (data.support) {
+          anotherClaim();
+          setSupport(true);
+          return;
         }
 
         if (data.tooShort) {
@@ -582,6 +596,8 @@ export default function HostilePage() {
       {/* Practice owns this door (modes-1) and Today opens it too since
           #478 (`?from=today`): back returns to whichever it was. */}
       <BackLink href={parent.href} label={parent.label} />
+
+      {support && <SupportSheet back="hostile" onClose={() => setSupport(false)} />}
 
       {phase === "intro" && (
         <>

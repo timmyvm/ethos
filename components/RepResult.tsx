@@ -33,6 +33,8 @@ import { closeGoals, MIN_WORDS_TO_SCORE, type FillerHit, type RepMetrics, type W
 import { scoreLine, splitTomorrow } from "@/lib/coach-line";
 import { buzz, prefersReducedMotion } from "@/lib/prefs";
 import { TapTick } from "@/components/ui/TapTick";
+import { SupportSheet } from "@/components/SupportSheet";
+import { needsSupport } from "@/lib/support-line";
 
 /**
  * The label over the coach's `strength`, what the take measurably did
@@ -469,8 +471,20 @@ export function RepResult({
      his line stays, as plain text where the bubble was. */
   const shortRoom = useShortRoom();
 
+  /* The support line (#562): words that sound like someone thinking of
+     harming themselves raise it over the results, live or from the Log,
+     once per showing. Never over the detail sheet, which sits on the
+     glance that already raised it. */
+  const [supportOpen, setSupportOpen] = useState(true);
+  const support =
+    supportOpen && (glancing || section === "all") && needsSupport(result.transcript) ? (
+      <SupportSheet onClose={() => setSupportOpen(false)} />
+    ) : null;
+
   if (glancing) {
     return (
+      <>
+      {support}
       <Glance
         view={glance ?? { parts: [{ kind: "text", text: line }], moment: null, cue: null, earned: null }}
         metrics={m}
@@ -501,6 +515,7 @@ export function RepResult({
         moment={moment}
         landed={momentAt}
       />
+      </>
     );
   }
 
@@ -669,6 +684,7 @@ export function RepResult({
 
   return (
     <>
+      {support}
       {show("score") && air}
       {show("score") &&
         (debrief ? (

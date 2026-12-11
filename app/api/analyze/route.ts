@@ -104,6 +104,7 @@ import { spokenAt } from "@/lib/spoken-at";
 import { transcribe } from "@/lib/transcribe";
 import { isFileFault } from "@/lib/whisper-fault";
 import { UNHEARD_COPY, unheard } from "@/lib/unheard";
+import { needsSupport } from "@/lib/support-line";
 
 export const runtime = "nodejs";
 /*
@@ -842,6 +843,11 @@ async function handleTake(
     ]);
     clock.mark("coachEnd");
     coach = coachResult.status === "fulfilled" ? coachResult.value : null;
+    /* Words that sound like someone thinking of harming themselves are
+       never rewritten (#562): no "Say this instead", so no upgrade of
+       them reaches the screen, the row or the lexicon. The results raise
+       the support line from the same transcript (lib/support-line.ts). */
+    if (coach?.supply && needsSupport(transcription.text)) coach = { ...coach, supply: null };
     /* A coach that threw used to vanish into allSettled: a spend cap or an
        outage at Anthropic read in the logs as nothing at all (docs/scale/
        audit.md M2, M9). Its status and error type go on the take's line;

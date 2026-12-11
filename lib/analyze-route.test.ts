@@ -383,6 +383,26 @@ describe("POST /api/analyze", () => {
     expect(vi.mocked(saveRep).mock.lastCall?.[0].coach?.supply).toBeNull();
   });
 
+  /* #562: words that sound like someone thinking of harming themselves
+     are never rewritten. The take is scored as any other; only its
+     "Say this instead" goes, from the reply and from the row. */
+  it("drops the upgrade, and only the upgrade, when the words sound like self-harm", async () => {
+    const heavy = { ...FIXTURE, text: `${FIXTURE.text} Some days I want to kill myself.` };
+    vi.mocked(transcribe).mockResolvedValue(heavy);
+    const dim = { score: 60, citedMoment: '"my name is Tim"', improve: "Open with the claim." };
+    vi.mocked(coachRep).mockResolvedValue({
+      focus: "Kill 'um', 1 filler.",
+      strength: "Held 1 pause.",
+      supply: { original: "I want to kill myself", upgrade: "I feel low", note: "Softer." },
+      coachLine: "1 filler in 60 seconds.",
+      dimensions: { structure: dim, credibility: dim, engagement: dim, confidence: dim },
+    });
+    const body = await (await post(audioForm())).json();
+    expect(body.coach.supply).toBeNull();
+    expect(body.coach.strength).toBe("Held 1 pause.");
+    expect(vi.mocked(saveRep).mock.lastCall?.[0].coach?.supply).toBeNull();
+  });
+
   it("still returns the numbers when the coach layer fails — no partial index", async () => {
     vi.mocked(transcribe).mockResolvedValue(FIXTURE);
     vi.mocked(coachRep).mockRejectedValue(new Error("api down"));

@@ -540,3 +540,38 @@ describe("the free plan's rounds", () => {
     expect((await judge()).status).toBe(200);
   });
 });
+
+/* #562: words that sound like someone thinking of harming themselves end
+   the round. Demos asks nothing, the round is given back, and the screen
+   raises the support line. */
+describe("Hostile's support line", () => {
+  const HEAVY =
+    "Honestly I do not care about remote work at all because some days I just want to kill myself and nobody notices";
+  const heavy = { ...HEARD, text: HEAVY, words: HEAVY.split(" ").map((word, i) => ({ word: ` ${word}`, start: i * 0.5, end: i * 0.5 + 0.4 })) };
+
+  it("asks no question and says support, on a take or an answer", async () => {
+    const { hostileQuestion } = await import("@/lib/hostile-server");
+    vi.mocked(hostileQuestion).mockClear();
+    vi.mocked(transcribe).mockResolvedValue(heavy);
+    for (const send of [() => take(), () => answer()]) {
+      const body = await (await send()).json();
+      expect(body.support).toBe(true);
+      expect(body.question).toBeUndefined();
+    }
+    expect(hostileQuestion).not.toHaveBeenCalled();
+  });
+
+  it("gives the round back, as a take that starts nothing", async () => {
+    vi.mocked(transcribe).mockResolvedValue(heavy);
+    await take();
+    expect(refundRateLimit).toHaveBeenCalled();
+  });
+
+  it("argues as before with an everyday exaggeration", async () => {
+    const said = "I was going to die if I had to present that to the whole room so remote work saved me every week";
+    vi.mocked(transcribe).mockResolvedValue({ ...HEARD, text: said, words: said.split(" ").map((word, i) => ({ word: ` ${word}`, start: i * 0.5, end: i * 0.5 + 0.4 })) });
+    const body = await (await take()).json();
+    expect(body.support).toBeUndefined();
+    expect(body.question).toBeTruthy();
+  });
+});

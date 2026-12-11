@@ -59,6 +59,7 @@ import {
 } from "@/lib/rate-limit";
 import { transcribe } from "@/lib/transcribe";
 import { isFileFault } from "@/lib/whisper-fault";
+import { needsSupport } from "@/lib/support-line";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -393,6 +394,14 @@ async function handle(req: NextRequest, spend: Spend) {
       transcript: t.text,
       wordCount: metrics.wordCount,
     });
+  }
+
+  /* Words that sound like someone thinking of harming themselves end the
+     round here (#562): Demos does not argue with them, the round is given
+     back, and the screen raises the support line (lib/support-line.ts). */
+  if (needsSupport(t.text)) {
+    spend.roundBack = true;
+    return NextResponse.json({ support: true, transcript: t.text, wordCount: metrics.wordCount });
   }
 
   const rounds = ctx.rounds ?? [];

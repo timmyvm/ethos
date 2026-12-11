@@ -2836,6 +2836,33 @@ summary::-webkit-details-marker {
 .topic-demos {
   filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.1));
 }
+/* Hostile Q&A's question screen (#564). The question takes Today's
+   topic sizes (`.home-display`) where the phone has the height for them;
+   under 740 it stays the title's 26. Demos's room keeps him from 104 up
+   and lets him go under that: a long question and a long quote on a
+   320x568 phone left no room, and his 116 floor stood Record 74px under
+   the screen's foot. */
+@media (min-height: 740px) {
+  .hostile-question {
+    font-size: min(var(--text-display), 10.2vw);
+    line-height: 1.02;
+    font-weight: 800;
+    letter-spacing: -0.012em;
+  }
+  .hostile-question.hostile-question-long {
+    font-size: min(2.125rem, 8.8vw);
+    line-height: 1.06;
+  }
+  .hostile-question.hostile-question-longer {
+    font-size: min(1.75rem, 7.4vw);
+    line-height: 1.06;
+  }
+}
+@container (max-height: 103px) {
+  .hostile-q-room .topic-demos {
+    display: none;
+  }
+}
 /* The contact shadow for a full-body Demos (the onboard set's baseline
    is 97% down the square). Sits behind him, at his feet. */
 .rep-ground {

@@ -42,6 +42,7 @@ import { hostileWon } from "@/lib/sound-recipes";
 import { holdAwake } from "@/lib/wake-lock";
 import { speechRecorder } from "@/lib/speech-recorder";
 import { SupportSheet } from "@/components/SupportSheet";
+import { LONG_TOPIC, LONGER_TOPIC } from "@/lib/topics";
 import type { AnalyzeResponse } from "@/app/api/analyze/route";
 
 /**
@@ -821,6 +822,12 @@ export default function HostilePage() {
 
       {phase === "question" && pending && (
         <div className="flex flex-1 flex-col">
+          {/* What Demos cannot take goes over the question, never between
+              it and him (#564): his room grows first (1000 to 1) and stops
+              where his widest stands 12 under the label, so a short
+              question on a tall phone sits over his head, not over bare
+              ground, and the three read as one picture. */}
+          <div aria-hidden className="flex-[1_1_0%]" />
           <p className="eyebrow mt-4">
             Question {answeredSoFar + 1} of {HOSTILE_ROUNDS}
           </p>
@@ -835,12 +842,22 @@ export default function HostilePage() {
               className="mt-3 text-body text-stone-500"
             />
           )}
+          {/* The question is this screen's one thing (#564): on a phone
+              740 tall and up it takes Today's topic sizes, 40, then 34
+              past 40 characters, then 28 past 60 (lib/topics.ts), so a
+              short question fills the room a 26px one left bare. */}
           <Says
             key={pending.question}
             as="h1"
             text={pending.question}
             lead={questionLead}
-            className="font-display mt-3 text-title text-balance"
+            className={`hostile-question font-display mt-3 text-title text-balance${
+              pending.question.length > LONGER_TOPIC
+                ? " hostile-question-longer"
+                : pending.question.length > LONG_TOPIC
+                  ? " hostile-question-long"
+                  : ""
+            }`}
           />
           {/* Whose question it is (#563, the register's risk 5): the
               verdict says "AI-generated feedback", so the question says
@@ -859,17 +876,20 @@ export default function HostilePage() {
             <ErrorNote>{error}</ErrorNote>
           )}
           {/* The free height is his (principle 7), as on the intro: Demos
-              speaking, 116 at the least, as big as the room allows up to
-              330 (the column, at most), standing on the claim you are
-              defending. The question has no shape row and a shorter claim
-              under it than the intro, so at 264 he left a band of about
-              200pt of bare ground under the question at 390x844 (the
-              games look loop). The floor was 140 until the question's AI
-              label (#563): at 320x568 its 24px put Record under the fold,
-              and he gives them up there, never at 375 and up. */}
-          <div aria-hidden className="relative mt-3 min-h-[104px] flex-1">
+              speaking, as big as the room allows, standing on the claim
+              you are defending. His widest is 110% of the column (#564):
+              the render's body is 91% of its square, so at 110% his tail
+              and paw meet the column's edges; capped at 330 his body was
+              300 of a 350 column and the question stood over about 115pt
+              of bare ground at 390x844. His least is 116 (#563); a room
+              under 104, a long question on a 320x568 phone, has no Demos
+              (`.hostile-q-room`), so Record stays on the screen. */}
+          <div
+            aria-hidden
+            className="hostile-q-room relative mt-3 flex-[1000_1_0%] max-h-[calc((min(100vw,430px)-40px)*1.06)]"
+          >
             <div className="absolute inset-0 [container-type:size]">
-              <div className="topic-demos pointer-events-none absolute -bottom-3 left-1/2 w-[clamp(116px,calc(100cqh+12px),min(330px,100cqw))] -translate-x-1/2">
+              <div className="topic-demos pointer-events-none absolute -bottom-3 left-1/2 w-[clamp(116px,calc(100cqh+12px),110cqw)] -translate-x-1/2">
                 <span className="rep-ground" />
                 <DemosFigure
                   pose="speaking"

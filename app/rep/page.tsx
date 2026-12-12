@@ -2563,7 +2563,13 @@ function RepScreen() {
                      Today's type and an object at Today's size (#430
                      review: at 440 with the recorder's 26px and a 112px
                      object it was 260px of blank colour). */
-                  ready ? "max-h-[480px]" : "max-h-[300px]"
+                  /* Past 844 tall the cap grows with the phone (#565):
+                     at 430x932 a 300 card left 100pt over it and 97 under
+                     the tips, the column centring what it could not
+                     give; at 844 and under nothing moves. */
+                  ready
+                    ? "max-h-[clamp(480px,calc(100svh-364px),580px)]"
+                    : "max-h-[clamp(300px,calc(100svh-544px),400px)]"
                 } min-h-[168px] flex-1 flex-col max-[359px]:mt-2 max-[359px]:min-h-0 [@media(max-height:600px)]:min-h-0 ${game ? "[@media(max-height:700px)]:mt-2" : ""}`
               : "mt-4"
           }

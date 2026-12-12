@@ -607,6 +607,10 @@ export default function HostilePage() {
           {/* The title says the mode and the claim card says the rule
               ("Argue either side."): the line that explained it a second
               time between them went in #494 (the morning tour). */}
+          {/* What Demos cannot take goes over the title (#565), as on the
+              question screen (#564): his room grows first and stops where
+              his widest stands under the title. */}
+          <div aria-hidden className="flex-[1_1_0%]" />
           <p className="eyebrow mt-4">Hostile Q&amp;A</p>
           <h1 className="font-display mt-1.5 text-title">{HOSTILE_LINE}</h1>
 
@@ -620,10 +624,17 @@ export default function HostilePage() {
               the biggest thing on it. At 264 he left 114pt of bare ground
               under the title at 390x844 once the subtitle went (#494
               review). The room is a size container over a flex-grown slot
-              (the `.demos-fit` pattern), so he reads its height. */}
-          <div aria-hidden className="relative mt-3 min-h-[100px] flex-1">
+              (the `.demos-fit` pattern), so he reads its height. His widest
+              is 110% of the column since #565, his body the column's width
+              (at 330 it left 128pt under the title at 430x932); under 600
+              tall his least is 76 (the room's 64), with the shape row's
+              step, so the row is not under Record at 320x568. */}
+          <div
+            aria-hidden
+            className="relative mt-3 min-h-[100px] flex-[1000_1_0%] max-h-[calc((min(100vw,430px)-40px)*1.06)] [@media(max-height:600px)]:min-h-[64px]"
+          >
             <div className="absolute inset-0 [container-type:size]">
-              <div className="topic-demos pointer-events-none absolute -bottom-3 left-1/2 w-[clamp(112px,calc(100cqh+12px),min(330px,100cqw))] -translate-x-1/2">
+              <div className="topic-demos pointer-events-none absolute -bottom-3 left-1/2 w-[clamp(76px,calc(100cqh+12px),110cqw)] -translate-x-1/2">
                 <span className="rep-ground" />
                 <DemosFigure
                   pose="speaking"
@@ -695,7 +706,7 @@ export default function HostilePage() {
 
           {/* The boss's shape, flat on the ground: three numbers and
               their stat labels, no card. */}
-          <dl className="mt-7 grid grid-cols-3 gap-3 pb-4">
+          <dl className="mt-7 grid grid-cols-3 gap-3 pb-4 [@media(max-height:600px)]:mt-4 [@media(max-height:600px)]:pb-2">
             {shape.map((s) => (
               <div key={s.label} className="flex flex-col-reverse">
                 <dt className="label-micro mt-1">{s.label}</dt>

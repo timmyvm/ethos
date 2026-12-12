@@ -264,7 +264,17 @@ describe("Hostile's lobby says the mode once and names no tier", () => {
      114pt of bare ground under the title at 390x844 (principle 7). The
      room is his, up to the question's own cap. */
   it("gives the room the subtitle left to Demos, up to the question's cap", () => {
-    expect(lobby).toContain("w-[clamp(112px,calc(100cqh+12px),min(330px,100cqw))]");
+    /* #565: his widest is the question screen's (#564), 110% of the
+       column, his least 76 only under 600 tall (the room's 64). */
+    expect(lobby).toContain("w-[clamp(76px,calc(100cqh+12px),110cqw)]");
+    expect(lobby).toContain("[@media(max-height:600px)]:min-h-[64px]");
     expect(lobby).not.toContain("264px)]");
+    expect(lobby).not.toContain("min(330px,100cqw)");
+  });
+
+  it("sends what Demos cannot take over the title, not between it and him", () => {
+    expect(lobby.indexOf('className="flex-[1_1_0%]"')).toBeGreaterThan(-1);
+    expect(lobby.indexOf('className="flex-[1_1_0%]"')).toBeLessThan(lobby.indexOf("{HOSTILE_LINE}"));
+    expect(lobby).toContain("flex-[1000_1_0%] max-h-[calc((min(100vw,430px)-40px)*1.06)]");
   });
 });

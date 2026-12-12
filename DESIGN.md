@@ -121,6 +121,7 @@ camera until a phone shows it too (#325).
 1. **Before.** Playwright at 390px, light and dark, the screen you are about to touch. Save to `docs/look/<screen>-before-{light,dark}.png`.
 2. **Build.**
 3. **After.** Same shots. View them. Then view the closest reference beside them.
+   Where the words on a screen change (a question, a topic, a claim), shoot the shortest, a typical and the longest, on 320x568, 375x667, 390x844 and 430x932: `scripts/look-bands.mjs` prints the largest empty band and any overflow for the Demos screens (#565). One length hides the band.
 4. **Name five differences** in concrete terms: weight, spacing, radius, shadow, timing, alignment. No adjectives. Fix the top three now, not next session.
 5. **Motion.** Capture frames at 0, 80, 160, 240 and 400ms after the tap and view them as a strip. If the change cuts, it isn't finished.
 6. **Show Timothy** before and after in the reply. His reaction outranks the loop.

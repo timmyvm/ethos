@@ -45,3 +45,19 @@ describe("Hostile Q&A's question room", () => {
     expect(css).toMatch(/@container \(max-height: 103px\) \{\s*\.hostile-q-room \.topic-demos \{\s*display: none;/);
   });
 });
+
+/*
+ * The recorder's card is the screen's stage (#565): past 844 tall its cap
+ * grows with the phone, so the column has nothing left to centre into a
+ * band over the card and another under the tips; at 844 it is 300 idle
+ * and 480 ready, as before.
+ */
+describe("the recorder's card past 844 tall", () => {
+  const rep = readFileSync(join(process.cwd(), "app/rep/page.tsx"), "utf8");
+  it("grows the idle and ready caps with the phone, unchanged at 844", () => {
+    expect(rep).toContain("max-h-[clamp(300px,calc(100svh-544px),400px)]");
+    expect(rep).toContain("max-h-[clamp(480px,calc(100svh-364px),580px)]");
+    expect(844 - 544).toBe(300);
+    expect(844 - 364).toBe(480);
+  });
+});

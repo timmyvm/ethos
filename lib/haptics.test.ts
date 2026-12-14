@@ -332,13 +332,14 @@ describe("the vocabulary (#571, plan 2D)", () => {
     for (const name of MOMENT_NAMES) if (MOMENTS[name].safari === "tick") expect(carried.has(name), name).toBe(true);
   });
 
-  it("stars climb in the hand as their dings rise: .60, .80, 1; heavy, heavy, a double heavy; 20 to 45 ms", () => {
+  it("stars climb in the hand as their dings rise: .60, .80, 1; heavy, heavy, a double heavy; 25 to 45 ms, over the line's 20", () => {
     expect([0, 1, 2].map((k) => renderingFor("starLand", k).score!.transients[0].i)).toEqual([0.6, 0.8, 1]);
     expect(renderingFor("starLand", 0).native).toEqual([{ at: 6, impact: "heavy" }]);
     expect(renderingFor("starLand", 1).native).toEqual([{ at: 5, impact: "heavy" }]);
     expect(renderingFor("starLand", 2).native).toEqual([{ at: 10, impact: "heavy" }, { at: 96, impact: "heavy" }]);
     expect(renderingFor("starLand", 9).native).toEqual([{ at: 10, impact: "heavy" }, { at: 96, impact: "heavy" }]);
-    expect([0, 1, 2].map((k) => renderingFor("starLand", k).vibrate)).toEqual([20, 30, [45, 51, 20]]);
+    expect([0, 1, 2].map((k) => renderingFor("starLand", k).vibrate)).toEqual([25, 35, [45, 51, 20]]);
+    expect(renderingFor("lineCross").vibrate).toBe(20);
     expect(spanOf(renderingFor("levelUp"))).toBe(246);
   });
 

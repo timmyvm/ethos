@@ -63,7 +63,7 @@ Every pattern, and every glance laid out from `glanceHaptics`, keeps `HAPTIC_BUD
 | `reelLand` | the reel's stop, or a tap that lands it early: one tick | medium | 20 | 0 |
 | `cutIn` | Hostile Q&A's next question arrives | heavy, medium at 90 | 20, 40, 20 | 1 |
 | `lineCross` | the glance's count passes your line, with its note (#537) | 7: .50/.50 \| heavy 7 | 20 | 1 |
-| `starLand` | each star on the glance, as its ding plays and its star stamps | 6: .60/.45; 5: .80/.60; 10: 1/.75 and 96: .50/.70 \| heavy 6; heavy 5; heavy 10 and heavy 96 | 20 / 30 / 45, 51, 20 | 1 |
+| `starLand` | each star on the glance, as its ding plays and its star stamps | 6: .60/.45; 5: .80/.60; 10: 1/.75 and 96: .50/.70 \| heavy 6; heavy 5; heavy 10 and heavy 96 | 25 / 35 / 45, 51, 20 | 1 |
 | `threeStars` | three stars: the chord that resolves them (was `coinsPaid`) | 14: 1/.50 \| success 14 | 40 | 1 |
 | `coinsCredited` | a coin the ledger credited, as the header's +1 pops: one per coin, 120 ms apart | 48: .55/.80 \| heavy 48 | 0, 48, 20 | 1 |
 | `comeback` | the header's +3 after a day without a recording | 48, 168: .60/.80, 288: .70/.80 \| heavy x3 | 0, 48, 20, 100, 20, 100, 20 | 2 |
@@ -95,7 +95,24 @@ Every pattern, and every glance laid out from `glanceHaptics`, keeps `HAPTIC_BUD
 
 ## The app's patterns
 
-Each scored moment has one AHAP file, named for the moment in kebab case and a step numbered from 1, so the plugin's `[a-z0-9-]` names fit: `line-cross`, `star-land-1` to `star-land-3`, `three-stars`, `coins-credited`, `comeback`, `ding`, `ring-close`, `freeze-earned`, `pact-kept`, `round-won`, `record-set`, `new-best`, `lesson-done`, `level-up`, `boss-beaten`, `mastered`, `streak-day`, `streak-best`, `streak-milestone`, `streak-century`, `streak-year`. That is 23 patterns. `ahapPatterns()` lists each with its moment, step, rank, sound and score, which is what scripts/haptics (WP4) writes to `public/haptics/<name>.ahap` and `native/www/haptics/`. The test that every file ships waits for `public/haptics/manifest.json`.
+Each scored moment has one AHAP file, named for the moment in kebab case and a step numbered from 1, so the plugin's `[a-z0-9-]` names fit: `line-cross`, `star-land-1` to `star-land-3`, `three-stars`, `coins-credited`, `comeback`, `ding`, `ring-close`, `freeze-earned`, `pact-kept`, `round-won`, `record-set`, `new-best`, `lesson-done`, `level-up`, `boss-beaten`, `mastered`, `streak-day`, `streak-best`, `streak-milestone`, `streak-century`, `streak-year`. That is 23 patterns, about 31 KB raw and 10 KB gzipped.
+
+The score in `lib/haptics.ts` is the only source. After changing it, write the files again and check them:
+
+```
+node scripts/haptics/onsets.mts | python3 -I scripts/haptics/make_ahap.py - public/haptics native/www/haptics
+node scripts/haptics/onsets.mts > /tmp/score.json
+python3 -I scripts/haptics/validate_ahap.py --score /tmp/score.json --twin native/www/haptics public/haptics/*.ahap
+```
+
+- `onsets.mts` dumps the 23 scores (`ahapPatterns`), the plugin's contract and limits, the budget, and every note of every sound a pattern is felt with (`lib/sound-recipes.ts`), bundled through esbuild as `scripts/check-haptics.mjs` does.
+- `make_ahap.py` writes each event exactly as the score states it: transients unscaled, a continuous event held flat for its length, and no `ParameterCurve`, because an intensity curve scales every event while it runs, the transients after it included (the milestone's settle at 656 ms sits inside its boom). It writes `manifest.json` beside them: the contract, the limits, and per pattern its bytes, sha256, moment, rank, guard span, length and a sync line per transient naming the note it sits on ("246 ms transient 1.00/0.85 <- D7 glass (hit at 240 ms, +6)"). Nothing is dated or random, so a second run writes the same bytes.
+- `validate_ahap.py` checks the format (haptic events only, known parameters between 0 and 1), the plugin's limits, the budget (80 ms apart, 0.5 or more, one glow or boom after the first transient), the manifest's sizes and hashes, and with `--score` that every file says what the score says and every transient sits 0 to 18 ms after a hit of its sound; `--twin` holds the two folders byte for byte. `npm test` holds the same (`lib/haptics.test.ts`): a score changed without its files fails.
+- `native/ios-tests` is the Mac's gate: `swift test --package-path native/ios-tests` reads every file through Apple's own `CHHapticPattern(contentsOf:)`, which needs no Taptic Engine.
+
+**The plugin** (`EthosHapticsPlugin`, in `native/ios/App/App/CapacitorView.swift`, registered in `capacitorDidLoad()` before the page loads, so the page sees it in `Capacitor.PluginHeaders` from its first script): `capabilities` lists only the bundled patterns that parsed and keep the limits, so the page falls back to the old app for anything else; `preload` starts the engine and builds players; `play` schedules on the engine's clock, and a higher rank stops lower-rank patterns still playing at its start; `stop` stops every player and the engine. The engine plays haptics only (no audio), shuts itself down when idle, and stops when the app leaves. Once a launch, on the first `preload` (the page sends one only with Haptics on), it asks the site for `/haptics/manifest.json` with the last copy's ETag, never on Low Data Mode (the request refuses constrained networks); a pattern replaces the bundled one only when its bytes match the manifest's sha256 and keep the limits, so a deploy can retune the feel without an App Store build. Every pattern, bundled or fetched, is refused over 2.6 s, over 64 events, with a continuous event over 1.2 s, or with anything but haptic events.
+
+**The audio session.** At launch the shell sets the app's session to ambient, mixing with other audio: iOS's default for an app (solo ambient) stops the person's music at the first ding. Like Safari, ambient is muted by the Ring/Silent switch. It is not activated at launch, so opening Ethos interrupts nothing. `setAllowHapticsAndSystemSoundsDuringRecording(false)` is set outright: no motor while the mic records.
 
 ## Silent on purpose
 
@@ -110,4 +127,6 @@ Each scored moment has one AHAP file, named for the moment in kebab case and a s
 
 - None of this has been felt: no browser on this machine has a Taptic Engine. `scripts/check-haptics.mjs` proves the budget, the routing (the plugin by name with its delay, the old app's calls, Android's patterns), the moments firing on a fixture walk and Safari's tick. Timothy's iPhone is the test of the feel.
 - On the phone, after TestFlight: star 1 felt right after Stop; each pattern within 20 ms of its sound (set `NATIVE_HAPTIC_OFFSET_MS` from a second phone's recording); each Haptics play setting in Sounds & Haptics, and Accessibility, Touch, Vibration off (it must silence Ethos); whether a pattern plays on silent at all.
+- The plugin itself: no Swift has been compiled here. The first push touching `native/` runs `.github/workflows/ios.yml` on GitHub's Mac, which proves it compiles; `swift test --package-path native/ios-tests` proves Apple's reader takes every file; a TestFlight install proves `EthosHaptics` reaches the page (`capabilities` answers with 23 names). Until then every binary plays the old app's calls above.
+- The audio session: Spotify keeps playing under a ding; a take still records after one (WebKit switches to play-and-record for the mic by itself); the silent switch mutes the kit; whether a sound can start without a tap.
 - On Android: each pattern with its sound, a top moment cutting a lower one, a cheap ERM phone feeling the line's 20 ms pulse.

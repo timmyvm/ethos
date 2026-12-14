@@ -80,7 +80,7 @@
  * | reelLand        | the reel's stop: one tick                                     | medium                                                             | 20                                 | 0    |
  * | cutIn           | Hostile Q&A's next question arrives                           | heavy, medium at 90                                                | 20, 40, 20                         | 1    |
  * | lineCross       | the glance's count passes your line (#537)                    | 7: .50/.50 \| heavy 7                                              | 20                                 | 1    |
- * | starLand        | each star on the glance, as its ding plays                    | 6: .60/.45; 5: .80/.60; 10: 1/.75, 96: .50/.70 \| heavy; heavy; heavy, heavy 96 | 20 / 30 / 45, 51, 20               | 1    |
+ * | starLand        | each star on the glance, as its ding plays                    | 6: .60/.45; 5: .80/.60; 10: 1/.75, 96: .50/.70 \| heavy; heavy; heavy, heavy 96 | 25 / 35 / 45, 51, 20               | 1    |
  * | threeStars      | three stars: the chord that resolves them                     | 14: 1/.50 \| success 14                                            | 40                                 | 1    |
  * | coinsCredited   | a coin the ledger credited, as the header's +1 pops           | 48: .55/.80 \| heavy 48                                            | 0, 48, 20                          | 1    |
  * | comeback        | the header's +3 after a day without a recording               | 48, 168: .60/.80, 288: .70/.80 \| heavy x3                         | 0, 48, 20, 100, 20, 100, 20        | 2    |
@@ -263,13 +263,13 @@ export const MOMENTS = {
     rank: 1,
   }),
   starLand: {
-    ...scored("starLand", { sound: "star-1", size: "small", score: { transients: [land(6, 0.6, 0.45)] }, native: [heavy(6)], vibrate: 20 }, 0),
+    ...scored("starLand", { sound: "star-1", size: "small", score: { transients: [land(6, 0.6, 0.45)] }, native: [heavy(6)], vibrate: 25 }, 0),
     where: "each star on the glance, as its ding plays",
     safari: "none",
     rank: 1,
     steps: [
-      scored("starLand", { sound: "star-1", size: "small", score: { transients: [land(6, 0.6, 0.45)] }, native: [heavy(6)], vibrate: 20 }, 0),
-      scored("starLand", { sound: "star-2", size: "medium", score: { transients: [land(5, 0.8, 0.6)] }, native: [heavy(5)], vibrate: 30 }, 1),
+      scored("starLand", { sound: "star-1", size: "small", score: { transients: [land(6, 0.6, 0.45)] }, native: [heavy(6)], vibrate: 25 }, 0),
+      scored("starLand", { sound: "star-2", size: "medium", score: { transients: [land(5, 0.8, 0.6)] }, native: [heavy(5)], vibrate: 35 }, 1),
       scored(
         "starLand",
         { sound: "star-3", size: "big", score: { transients: [land(10, 1, 0.75), tr(96, 0.5, 0.7)] }, native: [heavy(10), heavy(96)], vibrate: [45, 51, 20] },

@@ -1,9 +1,10 @@
 "use client";
 
 import { useLayoutEffect, useState } from "react";
-import { ladderHere } from "@/lib/app-money";
+import { ladderHere, premiumOffered } from "@/lib/app-money";
 import { isNativeApp } from "@/lib/native";
-import { APP_PAYWALL_COPY } from "@/lib/plan-view";
+import { storeAvailable } from "@/lib/native-store";
+import { APP_PAYWALL_COPY, APPLE_EULA_URL } from "@/lib/plan-view";
 import {
   FIRST_PRICE_CENTS,
   FLOOR_MONTH,
@@ -22,8 +23,21 @@ import {
  * Then, before the hydrated page paints:
  *  - on the web, the ladder and its terms, as Stripe charges them;
  *  - in the iPhone app, where the ladder is not for sale (lib/app-money.ts,
- *    App Review 3.1.1(a)), one line until the App Store's purchase is in
- *    the build. The App Store's own terms replace it then (plan C1).
+ *    App Review 3.1.1(a)), the App Store's terms (plan C1; audit M7): an
+ *    auto-renewing monthly subscription at the price the App Store shows,
+ *    billed, renewed, cancelled and refunded by Apple, deleting the
+ *    account leaving it billing until it is cancelled with Apple (C10),
+ *    and Apple's standard licence beside ours (C13). A build without the
+ *    App Store's purchase (5.1 and 7 on TestFlight), or fallback B, keeps
+ *    the one line, "Premium can't be bought in this version of the app."
+ *
+ * Every App Store claim is checked against the code: the product and its
+ * month (lib/native-store.ts PREMIUM_PRODUCT_ID, App Store Connect's
+ * "Premium" group); cancel through Manage subscription
+ * (components/premium/ManageSheet.tsx); Premium to the end of the paid
+ * month and on through Apple's grace period (lib/apple-plan.ts
+ * `appleEntitledUntil`); deletion never cancels it (plan C10,
+ * app/api/account/route.ts).
  *
  * The page's own section classes, repeated here: a client module's
  * constants reach a server component as references, never as strings.
@@ -67,10 +81,16 @@ export function TermsBilling() {
      the layout effect settles it before the hydrated page paints, so the
      app never shows the ladder for a frame. */
   const [where, setWhere] = useState<Where>("unknown");
-  useLayoutEffect(() => setWhere(ladderHere(isNativeApp()) ? "web" : "app"), []);
+  /** The app's build sells Premium through the App Store. */
+  const [store, setStore] = useState(false);
+  useLayoutEffect(() => {
+    const native = isNativeApp();
+    setWhere(ladderHere(native) ? "web" : "app");
+    setStore(native && storeAvailable() && premiumOffered(native));
+  }, []);
 
   return (
-    <section data-terms-billing={where}>
+    <section data-terms-billing={where} data-terms-store={where === "app" ? (store ? "app-store" : "none") : undefined}>
       <h2 className={HEAD}>Premium and billing</h2>
       <p className={READ}>
         The core loop is free.
@@ -81,9 +101,18 @@ export function TermsBilling() {
             included, and its price drops each month you keep it.
           </>
         )}
-        {where === "app" && <> {APP_PAYWALL_COPY.unavailable}</>}
+        {where === "app" && !store && <> {APP_PAYWALL_COPY.unavailable}</>}
+        {where === "app" && store && (
+          <>
+            {" "}
+            In the iPhone app, Premium is a monthly subscription sold through
+            the App Store, at the price the App Store shows before you
+            subscribe.
+          </>
+        )}
       </p>
 
+      {where === "app" && store && <AppStoreTerms />}
       {where === "web" && <WebLadder />}
 
       <p className={READ}>
@@ -93,6 +122,53 @@ export function TermsBilling() {
     </section>
   );
 }
+
+/** Premium bought in the iPhone app: the App Store's terms (plan C1). */
+function AppStoreTerms() {
+  return (
+    <ul data-look="terms-app-store" className="mt-5 list-disc space-y-2 pl-5 text-read text-stone-800 marker:text-stone-300">
+      <li>
+        <Lead>Billing.</Lead> Apple charges your Apple Account when you
+        confirm the purchase, then again each month on the day it renews.
+      </li>
+      <li>
+        <Lead>Renewal.</Lead> It renews automatically until you turn renewal
+        off, at least 24 hours before the end of the month you&apos;ve paid
+        for.
+      </li>
+      <li>
+        <Lead>Cancelling.</Lead> In Ethos, Settings, Plan, Manage plan, then
+        Manage subscription opens your Apple Account&apos;s subscriptions,
+        where you cancel. Premium stays on to the end of the month
+        you&apos;ve paid for.
+      </li>
+      <li>
+        <Lead>A declined payment.</Lead> Apple retries it, and Premium stays
+        on through Apple&apos;s grace period while it does.
+      </li>
+      <li>
+        <Lead>Refunds.</Lead> Apple handles refunds for purchases made in the
+        app, under Apple&apos;s own rules.
+      </li>
+      <li>
+        <Lead>Deleting your account.</Lead> Premium goes with the account.
+        The subscription keeps billing until you cancel it with Apple.
+      </li>
+      <li>
+        <Lead>Apple&apos;s terms.</Lead> A purchase in the app is also under
+        Apple&apos;s{" "}
+        <a href={APPLE_EULA_URL} className={LINK} target="_blank" rel="noopener noreferrer">
+          standard licence agreement
+        </a>
+        .
+      </li>
+    </ul>
+  );
+}
+
+/** An inline link, the way the page's own are drawn. */
+const LINK =
+  "font-semibold text-terracotta-700 underline decoration-[color-mix(in_srgb,currentColor_40%,transparent)] underline-offset-2 hover:decoration-current";
 
 /** The web's plan: the ladder table and the terms Stripe bills under. */
 function WebLadder() {
@@ -187,6 +263,11 @@ function WebLadder() {
         <li>
           <Lead>Refunds.</Lead> We don&apos;t refund part of a month, except
           where the Australian Consumer Law says we must.
+        </li>
+        <li>
+          <Lead>Bought in the iPhone app.</Lead> Apple bills that plan, under
+          the App Store&apos;s terms, and it is cancelled in your Apple
+          Account&apos;s subscriptions.
         </li>
       </ul>
     </>

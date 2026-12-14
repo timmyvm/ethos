@@ -22,10 +22,26 @@ export function problemMailto(where: string): string {
 export const NATIVE_REMINDER_ANSWER =
   "It skips a day you've already practised and never comes in quiet hours. Check that notifications are on in Settings, Notifications, Ethos.";
 
-/** The FAQ as this phone reads it: inside the app, the reminder's answer names no Home Screen (#570). */
+/**
+ * Cancelling inside the app (plan C1): Premium there is an App Store
+ * plan, which Apple's own subscriptions sheet cancels; Manage plan's one
+ * row opens it (components/premium/ManageSheet.tsx, lib/native-store.ts
+ * `manageSubscriptions`). Premium runs to the end of the paid month
+ * because Apple's row stays active to its `expires_at` (lib/apple-plan.ts).
+ */
+export const NATIVE_CANCEL_ANSWER =
+  "Settings, Plan, Manage plan, then Manage subscription, which opens Apple's subscriptions. Cancel there. Premium runs to the end of the month you paid for.";
+
+/** The FAQ as this phone reads it: inside the app, the reminder's answer names no Home Screen (#570), and cancelling is Apple's (C1). */
 export function faqFor(native: boolean): readonly { q: string; a: string }[] {
   if (!native) return FAQ;
-  return FAQ.map((f) => (f.q === "Why didn't my reminder come?" ? { ...f, a: NATIVE_REMINDER_ANSWER } : f));
+  return FAQ.map((f) =>
+    f.q === "Why didn't my reminder come?"
+      ? { ...f, a: NATIVE_REMINDER_ANSWER }
+      : f.q === "How do I cancel Premium?"
+        ? { ...f, a: NATIVE_CANCEL_ANSWER }
+        : f
+  );
 }
 
 export const FAQ: readonly { q: string; a: string }[] = [
@@ -99,7 +115,9 @@ export const STORED: {
     { label: "Supabase", note: "Your account, the database and the audio." },
     { label: "OpenAI", note: "Turns your audio into words." },
     { label: "Anthropic", note: "Writes the feedback." },
-    { label: "Stripe", note: "Takes payments. Ethos never sees your card." },
+    { label: "Stripe", note: "Takes payments on the web. Ethos never sees your card." },
+    // lib/native-store.ts (in-app purchase) and lib/apple-auth.ts (Sign in with Apple, plan C2); the privacy page's Payments and Who touches the data.
+    { label: "Apple", note: "Takes payments in the app and runs Sign in with Apple." },
     { label: "Vercel", note: "Runs the app." },
   ],
 };

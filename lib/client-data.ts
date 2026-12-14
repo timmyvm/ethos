@@ -19,6 +19,7 @@ import type { DeliveryMoment } from "./presence";
 import type { CaptureMode } from "./prefs";
 import type { GameRound } from "./round";
 import { xpToday } from "./xp";
+import { APPLE_ROW_COLUMNS, currentAppleRow, type AppleSubscriptionRow } from "./apple-plan";
 import { SUBSTANCE_SELECT, missingSubstanceColumn, withTranscripts, type SubstanceColumns } from "./rep-substance";
 
 /**
@@ -220,6 +221,8 @@ async function readReps(limit = 90): Promise<RepRow[]> {
  */
 const repsKey = (limit: number) => `reps:${limit}`;
 const ROUNDS_KEY = "rounds";
+/** The App Store plan's row (`fetchApplePlan`): a first frame only, like the billing row. */
+const APPLE_KEY = "billing:apple";
 const XP_KEY = "xp";
 const lexiconKey = (limit: number) => `lexicon:${limit}`;
 
@@ -669,6 +672,56 @@ export async function fetchBilling(): Promise<BillingRow | null> {
     .maybeSingle();
   if (error) throw error;
   return hold(BILLING_KEY, (data as BillingRow | null) ?? null, mark);
+}
+
+/**
+ * The account's App Store plan (migration 0042, `apple_subscriptions`),
+ * the row a plan surface draws (lib/apple-plan.ts `currentAppleRow`: the
+ * running one that runs longest, else the one that ended last). The
+ * browser reads its own rows and writes none.
+ *
+ * Never throws, because the App Store row only ever adds to a plan
+ * surface: null is "no App Store plan"; undefined is "couldn't tell" (a
+ * failed read, or the table not there yet on a database before 0042);
+ * "billed" is a failed read on an account whose Premium the App Store
+ * wrote (`profiles.premium_source`, asked only then), so a plan surface
+ * still says "billed by Apple" and never "from a code". A failed read
+ * never fails the page. Held for a first frame only, like the billing
+ * row (#468): `usePlan` reads it on every mount.
+ */
+export type AppleRow = Pick<
+  AppleSubscriptionRow,
+  | "original_transaction_id"
+  | "product_id"
+  | "environment"
+  | "status"
+  | "expires_at"
+  | "grace_until"
+  | "auto_renew"
+  | "billing_retry"
+  | "revoked_at"
+  | "updated_at"
+>;
+
+export type AppleRead = AppleRow | null | "billed";
+
+export const heldApplePlan = (): AppleRead | undefined => held<AppleRead>(APPLE_KEY);
+
+export async function fetchApplePlan(now: Date = new Date()): Promise<AppleRead | undefined> {
+  const db = supabaseBrowser();
+  if (!db) return null;
+  const mark = heldMark();
+  try {
+    const { data, error } = await db.from("apple_subscriptions").select(APPLE_ROW_COLUMNS).limit(20);
+    if (!error) {
+      const rows = Array.isArray(data) ? (data as unknown as AppleRow[]) : [];
+      return hold(APPLE_KEY, currentAppleRow(rows, now), mark);
+    }
+    const { data: p } = await db.from("profiles").select("premium_source").maybeSingle();
+    return (p as { premium_source?: unknown } | null)?.premium_source === "apple" ? "billed" : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /**

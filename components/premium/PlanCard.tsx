@@ -38,6 +38,8 @@ import { Stair, stepHeight } from "./Stair";
  * the card and the row there say no price, no month of the ladder and no
  * stair: the mark and "Monthly", when the plan renews or ends, and where
  * it came from (lib/plan-view.ts `appPlanWords`). Same card, same door.
+ * An App Store plan (plan C1) draws that card on the web too: Apple bills
+ * it, so it has no ladder anywhere, and the row says "Billed by Apple".
  */
 
 /**
@@ -126,7 +128,8 @@ function cardLabel(view: PlanView, today: Date): string {
  */
 export function PlanCard({ view, today, onOpen }: { view: PlanView; today: Date; onOpen: () => void }) {
   const native = useNativeApp();
-  if (!ladderHere(native)) return <AppPlanCard view={view} today={today} onOpen={onOpen} />;
+  // An App Store plan has no ladder anywhere: Apple bills it (design.md A11).
+  if (!ladderHere(native) || view.kind === "apple") return <AppPlanCard view={view} today={today} onOpen={onOpen} />;
   const w = cardWords(view, today);
   if (!w) return null;
   return (

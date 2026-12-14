@@ -1,5 +1,5 @@
 /**
- * The App Store, from the page (plan C1, C2; design.md A3, A4, A10).
+ * The App Store, from the page (plan C1, C2, C15; design.md A3, A4, A10).
  *
  * Inside the iPhone app Premium is bought through Apple's in-app
  * purchase, on @capgo/native-purchases (its plugin is `NativePurchases`
@@ -7,24 +7,35 @@
  * Settings, Plan and the shell (lib/native-shell.ts) never touch the
  * plugin themselves.
  *
- * This is the contract, ahead of the code (Wave 0): every call answers
- * `{ status: "unavailable" }` and `storeAvailable()` is false, so no
- * purchase UI shows anywhere yet (C7: purchase UI shows only where
- * `storeAvailable()` is true). C1 fills it in, with these signatures:
- *
- *   - imported dynamically, inside the app only, as lib/native-oauth.ts
- *     is, and the plugin too, so a browser downloads no native code;
- *   - `purchase` is made with the account's id as the transaction's
- *     `appAccountToken` (a Supabase id is a UUID);
- *   - a purchased transaction is finished only after
- *     /api/billing/apple/verify has answered 200 (`autoFinishTransactions`
- *     off), so one the server never heard of comes back on the next start;
+ *   - The plugin is imported dynamically, inside the app only, as
+ *     lib/native-oauth.ts is, so a browser downloads no native code; and
+ *     only on a build that carries it (`storeAvailable`: the bridge lists
+ *     its class), so builds 5.1 and 7 on TestFlight, which have none,
+ *     never draw a purchase they cannot make (C7).
+ *   - A purchase is made with the account's id as the transaction's
+ *     `appAccountToken` (a Supabase id is a UUID), so the server binds it
+ *     to the account that bought it.
+ *   - A purchased transaction is finished only after
+ *     /api/billing/apple/verify has answered 200 (capacitor.config.ts sets
+ *     `autoFinishTransactions` off), so one the server never heard of
+ *     (offline, a 503) stays unfinished and is sent again by the shell on
+ *     the next start (`startStore`, StoreKit's unfinished list). A 409
+ *     (the plan is another Ethos account's) also stays unfinished, so
+ *     signing in to the account that owns it confirms it then. A 422 is
+ *     finished: nothing it carries is Premium, and it would come back on
+ *     every start.
  *   - `restore()` (AppStore.sync, which can ask for the Apple Account
- *     password) runs only from a Restore tap, never from the shell or the
- *     daily check, which read `entitlements()`;
- *   - nothing here throws: a missing plugin, an old build or a refusal
- *     is an answer.
+ *     password) runs only from a Restore tap, the paywall's and Settings,
+ *     Plan's. The shell's start and its once-a-day check read
+ *     `entitlements()` (Transaction.currentEntitlements), which asks for
+ *     nothing.
+ *   - Nothing here throws: a missing plugin, an old build, the store's
+ *     refusal or the server's is an answer.
  */
+import type { NativePurchasesPlugin, PURCHASE_TYPE, Transaction as CapgoTransaction } from "@capgo/native-purchases";
+import { forgetProfile } from "./held";
+import { isNativeApp, nativePlatform } from "./native";
+import { supabaseBrowser } from "./supabase-browser";
 
 /** The one product: Premium, monthly (App Store Connect, the "Premium" group). */
 export const PREMIUM_PRODUCT_ID = "com.speakethos.app.premium.monthly";
@@ -32,7 +43,10 @@ export const PREMIUM_PRODUCT_ID = "com.speakethos.app.premium.monthly";
 /** The capgo plugin's name on the bridge (`registerPlugin("NativePurchases")`). */
 export const STORE_PLUGIN = "NativePurchases";
 
-/** No store here: the web, a build without the plugin, or not yet built (this stub). */
+/** Capgo's subscription type ("subs"). Android reads it; iOS ignores it. Said as the string so no enum is loaded. */
+const SUBS = "subs" as PURCHASE_TYPE;
+
+/** No store here: the web, a build without the plugin, or fallback B. */
 export type StoreUnavailable = { status: "unavailable" };
 
 /** The store answered with an error. `message` is for the log, never shown as it is. */
@@ -79,50 +93,483 @@ export type EntitlementsResult = { status: "ok"; transactions: StoreTransaction[
 export type ManageResult = { status: "shown" } | StoreFailed | StoreUnavailable;
 
 const unavailable = (): StoreUnavailable => ({ status: "unavailable" });
+const failed = (e: unknown): StoreFailed => ({ status: "failed", message: messageOf(e) });
+
+function messageOf(e: unknown): string {
+  if (typeof e === "string") return e;
+  const m = (e as { message?: unknown } | null)?.message;
+  return typeof m === "string" && m ? m : "store error";
+}
+
+/* ---- the plugin ---------------------------------------------------------- */
+
+type BridgeWithHeaders = {
+  Capacitor?: {
+    PluginHeaders?: { name?: string }[];
+    isPluginAvailable?: (name: string) => boolean;
+  };
+};
+
+/** Whether the bridge this page runs under carries `name`'s native class. */
+function bridgeHas(name: string, w: unknown): boolean {
+  try {
+    const cap = (w as BridgeWithHeaders | null | undefined)?.Capacitor;
+    if (Array.isArray(cap?.PluginHeaders)) return cap.PluginHeaders.some((h) => h?.name === name);
+    return cap?.isPluginAvailable?.(name) === true;
+  } catch {
+    return false;
+  }
+}
 
 /**
- * Whether this page can buy: inside the app, on a build that carries the
- * store plugin. Read after mount, never during render.
+ * Whether this page can buy: inside the iPhone app, on a build whose
+ * bridge carries the store plugin. Read after mount, never during render.
+ * Fallback B (lib/app-money.ts `premiumOffered`) is the paywall's and
+ * Settings' own question, asked beside this one.
  */
-export function storeAvailable(): boolean {
-  return false;
+export function storeAvailable(w?: unknown): boolean {
+  const host = w === undefined ? (typeof window === "undefined" ? null : window) : w;
+  if (!host) return false;
+  const bridge = host as Parameters<typeof isNativeApp>[0];
+  return isNativeApp(bridge) && nativePlatform(bridge) === "ios" && bridgeHas(STORE_PLUGIN, host);
 }
+
+/*
+ * Held in a box, never handed to a promise bare: a Capacitor plugin is a
+ * proxy that answers every property, `then` included, so a promise
+ * resolved with it calls `then` on the plugin and never settles
+ * (lib/native-reminders.ts found it first).
+ */
+let loading: Promise<{ plugin: NativePurchasesPlugin } | null> | null = null;
+
+function loadPlugin(): Promise<{ plugin: NativePurchasesPlugin } | null> {
+  if (!storeAvailable()) return Promise.resolve(null);
+  if (!loading) {
+    loading = import("@capgo/native-purchases").then(
+      (m) => ({ plugin: m.NativePurchases }),
+      () => null
+    );
+  }
+  return loading;
+}
+
+/** For tests: forget the loaded plugin. */
+export function resetStoreForTests(): void {
+  loading = null;
+  shellStarted = false;
+  inFlight.clear();
+}
+
+/** "P1M" from StoreKit's period, or null. */
+export function isoPeriod(p: { numberOfUnits?: number; unit?: number; unitString?: string } | null | undefined): string | null {
+  if (!p || !Number.isFinite(p.numberOfUnits) || (p.numberOfUnits ?? 0) < 1) return null;
+  // StoreKit's Product.SubscriptionPeriod.Unit: 0 day, 1 week, 2 month, 3 year.
+  const byName: Record<string, string> = { day: "D", week: "W", month: "M", year: "Y" };
+  const byNumber = ["D", "W", "M", "Y"];
+  const unit = (p.unitString && byName[p.unitString]) || (typeof p.unit === "number" ? byNumber[p.unit] : undefined);
+  return unit ? `P${p.numberOfUnits}${unit}` : null;
+}
+
+/** Capgo's transaction, as the server takes it; null without a signed payload (nothing to verify). */
+export function toStoreTransaction(t: Partial<CapgoTransaction> | null | undefined): StoreTransaction | null {
+  if (!t || typeof t.transactionId !== "string" || !t.transactionId) return null;
+  if (typeof t.jwsRepresentation !== "string" || !t.jwsRepresentation) return null;
+  return {
+    transactionId: t.transactionId,
+    productId: typeof t.productIdentifier === "string" ? t.productIdentifier : "",
+    jws: t.jwsRepresentation,
+    appAccountToken: typeof t.appAccountToken === "string" && t.appAccountToken ? t.appAccountToken.toLowerCase() : null,
+  };
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Capgo rejects a purchase that did not complete with StoreKit's own
+ * words (NativePurchasesPlugin+PurchaseHandling.swift): "User cancelled"
+ * and "Transaction pending". Anything else is a failure.
+ */
+export function purchaseRefusal(e: unknown): PurchaseResult {
+  const m = messageOf(e);
+  if (/user cancel/i.test(m) || /cancelled|canceled/i.test(m)) return { status: "cancelled" };
+  if (/pending/i.test(m)) return { status: "pending" };
+  return { status: "failed", message: m };
+}
+
+/* ---- the calls ----------------------------------------------------------- */
 
 /** The products for these ids, with StoreKit's prices. */
 export async function products(ids: readonly string[]): Promise<ProductsResult> {
-  return unavailable();
+  const p = (await loadPlugin())?.plugin;
+  if (!p) return unavailable();
+  try {
+    const { products: list } = await p.getProducts({ productIdentifiers: [...ids], productType: SUBS });
+    return {
+      status: "ok",
+      products: (list ?? [])
+        .filter((x) => typeof x?.identifier === "string" && typeof x.priceString === "string" && x.priceString)
+        .map((x) => ({
+          id: x.identifier,
+          title: x.title ?? "",
+          displayPrice: x.priceString,
+          price: Number(x.price) || 0,
+          currencyCode: x.currencyCode ?? "",
+          period: isoPeriod(x.subscriptionPeriod),
+        })),
+    };
+  } catch (e) {
+    return failed(e);
+  }
 }
 
 /** Buy `productId` for the account `accountId` (its id is the transaction's `appAccountToken`). */
 export async function purchase(productId: string, accountId: string): Promise<PurchaseResult> {
-  return unavailable();
+  if (!UUID.test(accountId)) return { status: "failed", message: "account id is not a UUID" };
+  const p = (await loadPlugin())?.plugin;
+  if (!p) return unavailable();
+  try {
+    const t = await p.purchaseProduct({
+      productIdentifier: productId,
+      productType: SUBS,
+      appAccountToken: accountId.toLowerCase(),
+      // Never finished by the plugin: only after the server's 200.
+      autoAcknowledgePurchases: false,
+    });
+    const tx = toStoreTransaction(t);
+    return tx ? { status: "purchased", transaction: tx } : { status: "failed", message: "no signed transaction" };
+  } catch (e) {
+    return purchaseRefusal(e);
+  }
 }
 
 /** Finish a transaction, once the server has answered 200 for it. */
 export async function finish(transactionId: string): Promise<FinishResult> {
-  return unavailable();
+  const p = (await loadPlugin())?.plugin;
+  if (!p) return unavailable();
+  try {
+    await p.finishTransaction({ transactionId });
+    return { status: "finished" };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+/** The current entitlements, without asking for a password (the shell's start and the daily check). */
+export async function entitlements(): Promise<EntitlementsResult> {
+  const p = (await loadPlugin())?.plugin;
+  if (!p) return unavailable();
+  try {
+    const { purchases } = await p.getPurchases({ productType: SUBS, onlyCurrentEntitlements: true });
+    return { status: "ok", transactions: (purchases ?? []).map(toStoreTransaction).filter((t): t is StoreTransaction => !!t) };
+  } catch (e) {
+    return failed(e);
+  }
+}
+
+/** The transactions StoreKit still holds unfinished: bought, never confirmed by the server. */
+export async function unfinished(): Promise<EntitlementsResult> {
+  const p = (await loadPlugin())?.plugin;
+  if (!p) return unavailable();
+  try {
+    const { transactions } = await p.getUnfinishedTransactions();
+    return { status: "ok", transactions: (transactions ?? []).map(toStoreTransaction).filter((t): t is StoreTransaction => !!t) };
+  } catch (e) {
+    return failed(e);
+  }
 }
 
 /** Restore purchases: AppStore.sync, then the entitlements. Only ever from a Restore tap. */
 export async function restore(): Promise<EntitlementsResult> {
-  return unavailable();
-}
-
-/** The current entitlements, without asking for a password (the daily check). */
-export async function entitlements(): Promise<EntitlementsResult> {
-  return unavailable();
+  const p = (await loadPlugin())?.plugin;
+  if (!p) return unavailable();
+  try {
+    await p.restorePurchases();
+  } catch (e) {
+    return failed(e);
+  }
+  return entitlements();
 }
 
 /** Apple's own subscriptions sheet, over the app. */
 export async function manageSubscriptions(): Promise<ManageResult> {
-  return unavailable();
+  const p = (await loadPlugin())?.plugin;
+  if (!p) return unavailable();
+  try {
+    await p.manageSubscriptions();
+    return { status: "shown" };
+  } catch (e) {
+    return failed(e);
+  }
 }
 
 /**
  * Hear every transaction StoreKit hands the app after the purchase call
- * (a renewal, an approved Ask to Buy, one left unfinished last time).
- * Answers the way to stop listening. Started by the shell at launch.
+ * (a renewal, an approved Ask to Buy, a purchase made while the page was
+ * away). Answers the way to stop listening.
  */
 export function onTransaction(cb: (transaction: StoreTransaction) => void): () => void {
-  return () => {};
+  let stopped = false;
+  let handle: { remove: () => Promise<void> } | null = null;
+  void loadPlugin().then(async (box) => {
+    if (!box || stopped) return;
+    try {
+      const h = await box.plugin.addListener("transactionUpdated", (t) => {
+        const tx = toStoreTransaction(t);
+        if (tx && !stopped) cb(tx);
+      });
+      if (stopped) void h.remove().catch(() => {});
+      else handle = h;
+    } catch {
+      /* A build whose plugin cannot listen: the start's unfinished list still catches them. */
+    }
+  });
+  return () => {
+    if (stopped) return;
+    stopped = true;
+    void handle?.remove().catch(() => {});
+  };
+}
+
+/* ---- the server ---------------------------------------------------------- */
+
+/** What /api/billing/apple/verify answered, as the page acts on it. */
+export type VerifyAnswer =
+  /** Checked and kept: the account's Premium as the server now has it. */
+  | { status: "ok"; premium: boolean }
+  /** The plan is on another Ethos account (409); `account` its masked address. */
+  | { status: "other"; account: string | null }
+  /** No session, or an anonymous one: a plan needs an account. */
+  | { status: "needsAccount" }
+  /** Nothing sent was a verified Ethos purchase (422): never will be. */
+  | { status: "refused" }
+  /** The server, Apple or the network didn't answer (0, 429, 5xx): try again later. */
+  | { status: "retry"; error: string | null };
+
+/** A request that has not answered by now is reported, not waited on. */
+const VERIFY_TIMEOUT_MS = 25_000;
+
+async function bearer(): Promise<string | null> {
+  try {
+    const db = supabaseBrowser();
+    if (!db) return null;
+    const { data } = await db.auth.getSession();
+    const s = data.session;
+    if (!s || s.user?.is_anonymous) return null;
+    return s.access_token ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** The signed-in account's id, or null with no session or an anonymous one. */
+export async function accountId(): Promise<string | null> {
+  try {
+    const db = supabaseBrowser();
+    if (!db) return null;
+    const { data } = await db.auth.getSession();
+    const u = data.session?.user;
+    return u && !u.is_anonymous ? u.id : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Send StoreKit's signed transactions to the server, which checks them with Apple's root and binds them. */
+export async function verifyTransactions(list: readonly StoreTransaction[]): Promise<VerifyAnswer> {
+  const jws = [...new Set(list.map((t) => t.jws))].slice(0, 10);
+  if (jws.length === 0) return { status: "refused" };
+  const token = await bearer();
+  if (!token) return { status: "needsAccount" };
+  const controller = typeof AbortController === "function" ? new AbortController() : null;
+  const timer = controller ? setTimeout(() => controller.abort(), VERIFY_TIMEOUT_MS) : null;
+  let res: Response;
+  try {
+    res = await fetch("/api/billing/apple/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ transactions: jws }),
+      signal: controller?.signal,
+    });
+  } catch {
+    return { status: "retry", error: null };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+  const body = ((await res.json().catch(() => null)) ?? {}) as Record<string, unknown>;
+  if (res.ok) return { status: "ok", premium: body.premium === true };
+  if (res.status === 409) return { status: "other", account: typeof body.otherAccount === "string" ? body.otherAccount : null };
+  if (res.status === 401 || res.status === 403) return { status: "needsAccount" };
+  if (res.status === 400 || res.status === 422) return { status: "refused" };
+  // The route's own sentence for "couldn't confirm yet" (503) is written to be shown; anything else gets ours.
+  return { status: "retry", error: res.status === 503 && typeof body.error === "string" ? body.error : null };
+}
+
+/* ---- the flows the screens run ------------------------------------------- */
+
+/** What a purchase or a restore came to, as the paywall and Settings, Plan say it. */
+export type PlanOutcome =
+  /** Checked by the server: Premium is on this account. */
+  | { status: "on" }
+  /** Restore: no running App Store plan on this Apple Account. */
+  | { status: "none" }
+  /** The plan is on another Ethos account (409). */
+  | { status: "other"; account: string | null }
+  | { status: "needsAccount" }
+  /** Ask to Buy, or a bank's check: Premium comes when it is approved. */
+  | { status: "pending" }
+  | { status: "cancelled" }
+  /** Bought, and not confirmed yet (offline, a 503): kept unfinished, and sent again on the next start. */
+  | { status: "kept"; error: string | null }
+  /** The store refused or failed: nothing was bought. */
+  | { status: "failed"; message: string }
+  | StoreUnavailable;
+
+/** Transactions whose verify is out now, so the shell's listener and the paywall never send one twice at once. */
+const inFlight = new Set<string>();
+
+/**
+ * Verify, then finish what the server kept. Finished on a 200, and on a
+ * 422 (it will never be Premium); kept on a 409, a missing session and a
+ * failure to answer, so it comes back.
+ */
+async function confirm(list: readonly StoreTransaction[], finishable: ReadonlySet<string>): Promise<VerifyAnswer> {
+  const fresh = list.filter((t) => !inFlight.has(t.transactionId));
+  if (fresh.length === 0) return { status: "retry", error: null };
+  for (const t of fresh) inFlight.add(t.transactionId);
+  try {
+    const answer = await verifyTransactions(fresh);
+    if (answer.status === "ok" || answer.status === "refused") {
+      for (const t of fresh) if (finishable.has(t.transactionId)) await finish(t.transactionId);
+    }
+    return answer;
+  } finally {
+    for (const t of fresh) inFlight.delete(t.transactionId);
+  }
+}
+
+/** Buy Premium for the signed-in account: StoreKit's sheet, then the server, then finish. */
+export async function buyPremium(account: string): Promise<PlanOutcome> {
+  const bought = await purchase(PREMIUM_PRODUCT_ID, account);
+  if (bought.status !== "purchased") return bought;
+  const tx = bought.transaction;
+  const answer = await confirm([tx], new Set([tx.transactionId]));
+  if (answer.status === "ok") return { status: "on" };
+  if (answer.status === "other") return { status: "other", account: answer.account };
+  if (answer.status === "needsAccount") return { status: "needsAccount" };
+  if (answer.status === "refused") return { status: "failed", message: "server refused the transaction" };
+  return { status: "kept", error: answer.error };
+}
+
+/**
+ * Restore purchases, from a tap: Apple's sync (it may ask for the Apple
+ * Account's password), then every current entitlement and every
+ * unfinished transaction to the server. Between two guest accounts the
+ * server moves the plan to this one (C15); a real account's plan stays
+ * where it is and the answer names it.
+ */
+export async function restorePlan(): Promise<PlanOutcome> {
+  if (!(await accountId())) return { status: "needsAccount" };
+  const synced = await restore();
+  if (synced.status === "unavailable") return synced;
+  if (synced.status === "failed") {
+    return purchaseRefusal(synced.message).status === "cancelled"
+      ? { status: "cancelled" }
+      : { status: "failed", message: synced.message };
+  }
+  const open = await unfinished();
+  const openIds = new Set(open.status === "ok" ? open.transactions.map((t) => t.transactionId) : []);
+  const all = [...synced.transactions, ...(open.status === "ok" ? open.transactions : [])];
+  const byId = new Map(all.map((t) => [t.transactionId, t]));
+  const list = [...byId.values()].filter((t) => t.productId === "" || t.productId === PREMIUM_PRODUCT_ID);
+  if (list.length === 0) return { status: "none" };
+  const answer = await confirm(list, openIds);
+  if (answer.status === "ok") return answer.premium ? { status: "on" } : { status: "none" };
+  if (answer.status === "other") return { status: "other", account: answer.account };
+  if (answer.status === "needsAccount") return { status: "needsAccount" };
+  if (answer.status === "refused") return { status: "none" };
+  return { status: "kept", error: answer.error };
+}
+
+/* ---- the shell's part ------------------------------------------------------ */
+
+/** The device's last daily check, as a local date. A convenience, never state anyone relies on. */
+export const DAILY_KEY = "ethos.store.checked";
+
+function today(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+function readDaily(): string | null {
+  try {
+    return localStorage.getItem(DAILY_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeDaily(v: string): void {
+  try {
+    localStorage.setItem(DAILY_KEY, v);
+  } catch {
+    /* Private mode: the check runs again next start, which costs one request. */
+  }
+}
+
+/** Told when the server confirmed a purchase the page didn't start (a renewal, Ask to Buy, last time's). */
+export const STORE_CONFIRMED_EVENT = "ethos:store-confirmed";
+
+let shellStarted = false;
+
+/**
+ * Started once per page by the shell (lib/native-shell.ts):
+ *   - every transaction StoreKit hands over from now on is confirmed and
+ *     finished (`transactionUpdated`): capgo's own listener starts with
+ *     the app, before any page, so the page also asks
+ *   - StoreKit's unfinished list once: a purchase whose confirm never
+ *     reached the server (offline, a 503, the app closed) is confirmed now;
+ *   - once a day per device, the account's own current entitlement goes
+ *     to the server, which heals a lost notification before the 3-day
+ *     backstop runs out (design.md A4 step 7). Only a transaction made
+ *     for this account: moving a plan between accounts waits for a
+ *     Restore tap.
+ * Never `restore()`: that can ask for a password, and only a tap may.
+ */
+export function startStore(): void {
+  if (shellStarted || !storeAvailable()) return;
+  shellStarted = true;
+  const told = () => {
+    // The profile's Premium moved: the next read asks the server again.
+    forgetProfile();
+    try {
+      window.dispatchEvent(new Event(STORE_CONFIRMED_EVENT));
+    } catch {}
+  };
+  onTransaction((tx) => {
+    void accountId().then(async (me) => {
+      if (!me) return;
+      const a = await confirm([tx], new Set([tx.transactionId]));
+      if (a.status === "ok") told();
+    });
+  });
+  void (async () => {
+    const me = await accountId();
+    if (!me) return;
+    const open = await unfinished();
+    if (open.status === "ok" && open.transactions.length > 0) {
+      const ids = new Set(open.transactions.map((t) => t.transactionId));
+      const a = await confirm(open.transactions, ids);
+      if (a.status === "ok") told();
+    }
+    const day = today();
+    if (readDaily() === day) return;
+    const now = await entitlements();
+    if (now.status !== "ok") return;
+    const mine = now.transactions.filter((t) => t.appAccountToken === me.toLowerCase());
+    if (mine.length > 0) {
+      const a = await verifyTransactions(mine);
+      if (a.status === "retry") return;
+    }
+    writeDaily(day);
+  })();
 }

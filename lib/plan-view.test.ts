@@ -1,9 +1,18 @@
 import { describe, expect, it } from "vitest";
-import type { BillingRow, ProfileRow } from "./client-data";
+import type { AppleRow, BillingRow, ProfileRow } from "./client-data";
 import { FIRST_PRICE_CENTS, formatAud } from "./pricing";
 import {
+  APPLE_COPY,
+  APPLE_EULA_URL,
+  APPLE_SUBSCRIPTIONS_URL,
   APP_DECLINED,
   APP_PAYWALL_COPY,
+  STORE_COPY,
+  appleDeleteLine,
+  applePlanWords,
+  appleSettingsLine,
+  otherAccountLine,
+  storeTerms,
   APP_PLAN_PERIOD,
   APP_WEB_PLAN,
   CHECKOUT_COPY,
@@ -720,5 +729,151 @@ describe("the app's words", () => {
     expect(PAYWALL_COPY.head).toBe("Your price drops every month you stay");
     expect(PAYWALL_COPY.codeSoon).toBe("Checkout opens soon. Right now Premium is by invite code.");
     expect(settingsLine(view(ROWS.active3), TODAY)).toBe("Month 3, A$9.99 from 24 Nov");
+  });
+});
+
+/*
+ * An App Store plan (plan C1; design.md A8): Apple bills it and Apple's
+ * sheet manages it, so its words name no price of ours, no ladder month,
+ * no card, and say when it renews or ends and that Apple bills it. Every
+ * status Apple has, the grace period, auto-renew off, a row that couldn't
+ * be read, and the delete confirm's line.
+ */
+describe("an App Store plan", () => {
+  function apple(over: Partial<AppleRow> = {}): AppleRow {
+    return {
+      original_transaction_id: "2000000999000001",
+      product_id: "com.speakethos.app.premium.monthly",
+      environment: "Sandbox",
+      status: 1,
+      expires_at: iso(2026, 11, 14),
+      grace_until: null,
+      auto_renew: true,
+      billing_retry: false,
+      revoked_at: null,
+      updated_at: iso(2026, 10, 14),
+      ...over,
+    };
+  }
+  const APPLE_PROFILE: ProfileRow = PAID_PROFILE;
+  const APPLE = {
+    renews: apple(),
+    ending: apple({ auto_renew: false }),
+    grace: apple({ status: 4, expires_at: iso(2026, 10, 23), billing_retry: true, grace_until: iso(2026, 11, 8) }),
+    retry: apple({ status: 3, expires_at: iso(2026, 10, 1), billing_retry: true, grace_until: iso(2026, 10, 17) }),
+    expired: apple({ status: 2, expires_at: iso(2026, 10, 1), auto_renew: false }),
+    refunded: apple({ revoked_at: iso(2026, 10, 20) }),
+  } satisfies Record<string, AppleRow>;
+  const av = (row: AppleRow | null | undefined | "billed", profile: ProfileRow | null | undefined = APPLE_PROFILE, billing: BillingRow | null = null) =>
+    planView(profile, billing, TODAY, row);
+
+  it("draws each of Apple's statuses as its state, the clock deciding over the stored status", () => {
+    expect(av(APPLE.renews).apple).toEqual({ state: "renews", until: new Date(iso(2026, 11, 14)) });
+    expect(av(APPLE.ending).apple?.state).toBe("ending");
+    expect(av(APPLE.grace).apple).toEqual({ state: "grace", until: new Date(iso(2026, 11, 8)) });
+    expect(av(APPLE.retry, FREE_PROFILE).apple).toEqual({ state: "retry", until: null });
+    // A row stored as active whose period has passed with no renewal is expired, not running.
+    expect(av(apple({ expires_at: iso(2026, 10, 20) }), FREE_PROFILE).kind).toBe("ended");
+    for (const k of ["renews", "ending", "grace", "retry"] as const) {
+      const v = av(APPLE[k], k === "retry" ? FREE_PROFILE : APPLE_PROFILE);
+      expect(v.kind, k).toBe("apple");
+      expect(hasPlan(v), k).toBe(true);
+      expect(v.month, k).toBe(0);
+      expect(v.calendar, k).toBeNull();
+    }
+    expect(av(APPLE.grace).declined).toBe(true);
+    expect(av(APPLE.ending).cancelling).toBe(true);
+    expect(av(APPLE.retry, FREE_PROFILE).live).toBe(false);
+  });
+
+  it("draws an expired or refunded plan as ended, and never as a code", () => {
+    expect(av(APPLE.expired, FREE_PROFILE).kind).toBe("ended");
+    expect(av(APPLE.refunded, FREE_PROFILE).kind).toBe("ended");
+    expect(hasPlan(av(APPLE.expired, FREE_PROFILE))).toBe(false);
+    // Premium written by Apple and the row couldn't be read: billed by Apple, with no date.
+    expect(av("billed", APPLE_PROFILE)).toMatchObject({ kind: "apple", apple: { state: "on", until: null } });
+    expect(av("billed", FREE_PROFILE).kind).toBe("free");
+    // Couldn't tell at all: the profile's own word, as before the App Store.
+    expect(av(undefined, PAID_PROFILE).kind).toBe("code");
+    // A code's Premium stays a code, whatever the App Store holds.
+    expect(av(null, PAID_PROFILE).kind).toBe("code");
+    expect(av(APPLE.expired, PAID_PROFILE).kind).toBe("code");
+  });
+
+  it("lets a live Stripe plan decide first, and waits for the billing read", () => {
+    expect(av(APPLE.renews, APPLE_PROFILE, ROWS.active3).kind).toBe("active");
+    expect(planView(APPLE_PROFILE, undefined, TODAY, APPLE.renews).kind).toBe("unknown");
+    // An ended Stripe row beside a running App Store plan: the App Store plan.
+    expect(av(APPLE.renews, APPLE_PROFILE, ROWS.ended).kind).toBe("apple");
+  });
+
+  it("says when it renews or ends, and that Apple bills it", () => {
+    expect(applePlanWords(av(APPLE.renews), TODAY)).toEqual({ title: "Renews 14 Nov", line: "Billed by Apple.", declined: false });
+    expect(applePlanWords(av(APPLE.ending), TODAY)).toEqual({ title: "Premium until 14 Nov", line: "Then the plan ends.", declined: false });
+    expect(applePlanWords(av(APPLE.grace), TODAY)).toEqual({
+      title: "Payment declined",
+      line: "Premium stays on while Apple retries, until 8 Nov.",
+      declined: true,
+    });
+    expect(applePlanWords(av(APPLE.retry, FREE_PROFILE), TODAY)).toEqual({
+      title: "Payment declined",
+      line: "Premium is off until Apple renews it. Update the payment method in your Apple Account.",
+      declined: true,
+    });
+    expect(applePlanWords(av("billed"), TODAY)).toEqual({ title: "Premium", line: "Billed by Apple.", declined: false });
+    // The app's card and the web's draw the same words for it.
+    expect(appPlanWords(av(APPLE.renews), TODAY)).toEqual(applePlanWords(av(APPLE.renews), TODAY));
+    expect(cardWords(av(APPLE.renews), TODAY)).toBeNull();
+    expect(appCardLabel(av(APPLE.renews), TODAY)).toBe("Premium plan. Renews 14 Nov. Billed by Apple. Manage plan.");
+  });
+
+  it("gives Settings' row the same line in the app and on the web", () => {
+    expect(appleSettingsLine(av(APPLE.renews), TODAY)).toBe("Billed by Apple, renews 14 Nov");
+    expect(appleSettingsLine(av(APPLE.ending), TODAY)).toBe("Ends 14 Nov");
+    expect(appleSettingsLine(av(APPLE.grace), TODAY)).toBe("Payment declined");
+    expect(appleSettingsLine(av("billed"), TODAY)).toBe("Billed by Apple");
+    for (const k of ["renews", "ending", "grace"] as const) {
+      expect(settingsLine(av(APPLE[k]), TODAY)).toBe(appleSettingsLine(av(APPLE[k]), TODAY));
+      expect(appSettingsLine(av(APPLE[k]), TODAY)).toBe(appleSettingsLine(av(APPLE[k]), TODAY));
+    }
+  });
+
+  it("warns before deleting that Apple keeps billing until it is cancelled with Apple (C10)", () => {
+    const keeps = "Your App Store plan keeps billing until you cancel it with Apple.";
+    for (const k of ["renews", "grace"] as const) {
+      expect(deletePlanLine(av(APPLE[k]), TODAY)).toBe(keeps);
+      expect(appDeletePlanLine(av(APPLE[k]), TODAY)).toBe(keeps);
+    }
+    expect(deletePlanLine(av(APPLE.retry, FREE_PROFILE), TODAY)).toBe(keeps);
+    expect(deletePlanLine(av(APPLE.ending), TODAY)).toBe("Your App Store plan already ends on 14 Nov.");
+    expect(appleDeleteLine(av("billed"), TODAY)).toBe(keeps);
+    expect(deletePlanLine(av(APPLE.expired, FREE_PROFILE), TODAY)).toBeNull();
+  });
+
+  it("never says a price of ours, a ladder month, a card or a code, in any state", () => {
+    const all = [
+      ...Object.values(APPLE_COPY),
+      ...Object.values(STORE_COPY),
+      storeTerms("US$9.99"),
+      otherAccountLine("t•••@gmail.com"),
+      otherAccountLine(null),
+      ...Object.values(APPLE).flatMap((r) => {
+        const v = av(r, r === APPLE.retry ? FREE_PROFILE : APPLE_PROFILE);
+        const w = applePlanWords(v, TODAY);
+        return [w?.title ?? "", w?.line ?? "", appleSettingsLine(v, TODAY) ?? "", appleDeleteLine(v, TODAY) ?? "", appCardLabel(v, TODAY) ?? ""];
+      }),
+    ];
+    const priced = /A\$|\d\.\d\d(?! a month)|\bdrop|\bcode\b|\bsoon\b|\bcard\b|stripe|month \d|ladder|lowest price/i;
+    expect(all.filter((s) => priced.test(s.replace("US$9.99", "")))).toEqual([]);
+    const banned = /\b(gyms?|workouts?|drills?|training|train(?:s|ed)?|reps?)\b/i;
+    expect(all.filter((s) => s.includes("—") || banned.test(s) || /NaN|undefined|null/.test(s))).toEqual([]);
+  });
+
+  it("says the sheet's terms at StoreKit's own price, and names whose plan it is", () => {
+    expect(storeTerms("US$9.99")).toBe("Renews monthly at US$9.99 until you cancel. Billed to your Apple Account.");
+    expect(otherAccountLine("t•••@gmail.com")).toBe("This plan is on another Ethos account, t•••@gmail.com.");
+    expect(STORE_COPY.name).toBe("Ethos Premium, monthly");
+    expect(APPLE_EULA_URL).toBe("https://www.apple.com/legal/internet-services/itunes/dev/stdeula/");
+    expect(APPLE_SUBSCRIPTIONS_URL).toBe("https://apps.apple.com/account/subscriptions");
   });
 });

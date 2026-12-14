@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ladderHere, portalHere } from "./app-money";
 import { syncPlan } from "./billing-client";
-import { fetchBilling, heldBilling, type BillingRow, type ProfileRow } from "./client-data";
+import { fetchApplePlan, fetchBilling, heldApplePlan, heldBilling, type AppleRead, type BillingRow, type ProfileRow } from "./client-data";
 import { BILLING_KEY, hold } from "./held";
 import { withTimeout, READ_TIMEOUT_MS } from "./load";
 import { isNativeApp } from "./native";
+import { STORE_CONFIRMED_EVENT } from "./native-store";
 import { planView, type PlanView } from "./plan-view";
 import { markCheckoutSeen, takeDrop } from "./price-drop";
 import { checkoutOutcome, readReturn, withoutReturn, type Arrival, type StripeReturn } from "./plan-return";
@@ -23,6 +24,12 @@ import { checkoutOutcome, readReturn, withoutReturn, type Arrival, type StripeRe
  * reads it for the name): "loading" until it lands, "failed" if it did
  * not. A page that only needs a live plan (Settings' row, Today's drop)
  * passes nothing: a live billing row decides alone.
+ *
+ * An App Store plan (plan C1) is read beside the billing row, in the same
+ * read, so the two land together: Apple's row never throws (a failed read
+ * is "couldn't tell", or "billed" when the profile says the App Store
+ * wrote its Premium), and a purchase the app's shell confirms while the
+ * page is open (`STORE_CONFIRMED_EVENT`) reads both again.
  */
 export type ProfileRead = ProfileRow | null | "loading" | "failed";
 
@@ -63,6 +70,14 @@ export function readBilling(
   return withTimeout(read(), ms);
 }
 
+/** The App Store row with the same ceiling; a read that fails or hangs is "couldn't tell" (undefined), never a failure. */
+export function readApple(
+  read: () => Promise<AppleRead | undefined> = fetchApplePlan,
+  ms: number = READ_TIMEOUT_MS
+): Promise<AppleRead | undefined> {
+  return withTimeout(read(), ms).catch(() => undefined);
+}
+
 /**
  * Whether the plan has failed: only while it is still unknown. A live
  * billing row decides alone (planView), so a profile that failed never
@@ -97,6 +112,7 @@ export function usePlan(profile: ProfileRead = null): Plan {
      cold load holds nothing, so the server's render and the first
      client one agree (the React #418 guard on "today"). */
   const [billing, setBilling] = useState<BillingRow | null | undefined>(() => heldBilling());
+  const [apple, setApple] = useState<AppleRead | undefined>(() => heldApplePlan());
   const [today, setToday] = useState<Date | null>(() => (heldBilling() === undefined ? null : new Date()));
   const [failed, setFailed] = useState(false);
   /** A billing route's word on Premium, and the profile read it overrides. */
@@ -109,9 +125,10 @@ export function usePlan(profile: ProfileRead = null): Plan {
   const reread = useCallback(async () => {
     const n = ++seq.current;
     try {
-      const row = await readBilling();
+      const [row, appleRow] = await Promise.all([readBilling(), readApple()]);
       if (n === seq.current) {
         setBilling(row);
+        setApple(appleRow);
         setFailed(false);
       }
       return row;
@@ -140,12 +157,20 @@ export function usePlan(profile: ProfileRead = null): Plan {
     void reread();
   }, [reread]);
 
+  // The app's shell confirmed a purchase this page didn't start (a
+  // renewal, an approved Ask to Buy, one left from last time).
+  useEffect(() => {
+    const again = () => void reread();
+    window.addEventListener(STORE_CONFIRMED_EVENT, again);
+    return () => window.removeEventListener(STORE_CONFIRMED_EVENT, again);
+  }, [reread]);
+
   // A fresh profile read is newer than any route's earlier word.
   const premiumNow = said && said.over === profile ? said.premium : undefined;
   const profileRow = useMemo(() => planProfile(profile, premiumNow), [profile, premiumNow]);
   const view = useMemo(
-    () => planView(profileRow, today ? billing : undefined, today ?? new Date(0)),
-    [profileRow, billing, today]
+    () => planView(profileRow, today ? billing : undefined, today ?? new Date(0), today ? apple : undefined),
+    [profileRow, billing, today, apple]
   );
 
   return { view, today, failed: planFailed(view, failed, billing, profile), retry, reread, adopt };

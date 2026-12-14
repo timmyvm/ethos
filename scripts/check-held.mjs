@@ -65,7 +65,8 @@ async function open(theme = "light") {
       asked.n += 1;
       // Rows only: the session check (/auth) and the plan are asked every time.
       const url = route.request().url();
-      if (url.includes("/rest/v1/") && !url.includes("/rest/v1/billing")) asked.data += 1;
+      // The plan (the billing row and, since plan C1, the App Store row) is read on every mount by design (#468).
+      if (url.includes("/rest/v1/") && !url.includes("/rest/v1/billing") && !url.includes("/rest/v1/apple_subscriptions")) asked.data += 1;
     }
     await sleep(LATENCY);
     return supabaseRoute(route);

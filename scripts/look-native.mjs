@@ -85,13 +85,10 @@ for (const theme of ["light", "dark"]) {
 
   await page.goto(`${BASE}/settings/plan`, { waitUntil: "networkidle" });
   await settle(page);
+  // This stand-in carries no store plugin, as builds 5.1 and 7 do not: Restore purchases is offered only
+  // where the App Store sells (plan C1; scripts/check-app-money.mjs walks it with capgo's plugin).
   const restore = page.getByRole("button", { name: /Restore purchases/ });
-  ok(`${theme}: Plan offers Restore purchases in the app`, (await restore.count()) === 1);
-  if (await restore.count()) {
-    await restore.click();
-    await sleep(400);
-    ok(`${theme}: Restore purchases is answered and gives the row back`, /Restore purchases/.test(await restore.innerText()));
-  }
+  ok(`${theme}: Plan offers no Restore purchases on a build without the App Store`, (await restore.count()) === 0);
   ok(`${theme}: no page errors in the app`, errors.length === 0, errors.join(" | "));
   await context.close();
 }

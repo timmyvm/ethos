@@ -390,7 +390,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const since = async (page, from) => (await vib(page)).slice(from);
 {
   /* A day not yet spoken, so the take makes today count and the way out
-     plays the streak's moment (#480): the reps table starts empty and
+     plays the streak's moment (#480): the recordings table starts empty and
      takes this recording when it is scored. */
   const walk = [];
   repsMode.rows = walk;

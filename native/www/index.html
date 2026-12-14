@@ -1,0 +1,167 @@
+<!doctype html>
+<!--
+  The iPhone app's one local page (#570, capacitor.config.ts webDir and
+  server.errorPath). The app loads https://speakethos.com; this shows only
+  when that cannot load: no connection, or the site down. It is the web
+  splash's room (components/Splash.tsx): the same ground, the same Demos at
+  128 at the launch screen's place, then the ledger's words and one ink tap. Lexend is the app's face,
+  its latin cut carried here (OFL, OFL-Lexend.txt) so the page needs nothing
+  from the network.
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <title>Ethos</title>
+    <style>
+      @font-face {
+        font-family: Lexend;
+        font-style: normal;
+        font-weight: 100 900;
+        src: url("lexend-latin.woff2") format("woff2");
+      }
+      :root {
+        --ground: #ffffff;
+        --ink: #201e1d;
+        --muted: rgba(32, 30, 29, 0.72);
+        --veil: rgb(255 255 255 / 0.16);
+        color-scheme: light;
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --ground: #121212;
+          --ink: #f2f2f2;
+          --muted: rgba(242, 242, 242, 0.72);
+          --veil: rgb(18 18 18 / 0.1);
+          color-scheme: dark;
+        }
+      }
+      @media (prefers-contrast: more) {
+        :root {
+          --muted: rgba(32, 30, 29, 0.86);
+        }
+        @media (prefers-color-scheme: dark) {
+          :root {
+            --muted: rgba(242, 242, 242, 0.86);
+          }
+        }
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      html,
+      body {
+        height: 100%;
+        background: var(--ground);
+        color: var(--ink);
+        font-family: Lexend, -apple-system, system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+        -webkit-text-size-adjust: 100%;
+      }
+      main {
+        min-height: 100%;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+        /* Demos stands where the launch screen put him (his centre at 47%
+           of the height less 23.5px, LaunchScreen.storyboard), so the
+           hand-over from the splash does not move him; the words hang
+           under him. */
+        padding: max(calc(47dvh - 87.5px), calc(env(safe-area-inset-top) + 16px)) 20px
+          calc(env(safe-area-inset-bottom) + 24px);
+      }
+      img {
+        width: 128px;
+        height: 128px;
+        display: block;
+      }
+      h1 {
+        margin-top: 20px;
+        font-size: 26px;
+        line-height: 1.2;
+        font-weight: 700;
+        letter-spacing: -0.012em;
+        text-wrap: balance;
+      }
+      p {
+        margin-top: 12px;
+        max-width: 300px;
+        font-size: 15px;
+        line-height: 1.5;
+        color: var(--muted);
+        text-wrap: pretty;
+      }
+      button {
+        margin-top: 28px;
+        width: 100%;
+        max-width: 320px;
+        min-height: 48px;
+        padding: 14px 24px;
+        border: 0;
+        border-radius: 999px;
+        background: var(--ink);
+        color: var(--ground);
+        font: 700 15px/20px Lexend, -apple-system, system-ui, sans-serif;
+        position: relative;
+        overflow: hidden;
+        -webkit-tap-highlight-color: transparent;
+        transition: transform 200ms ease-out;
+      }
+      button::after {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: var(--veil);
+        opacity: 0;
+        transition: opacity 200ms ease-out;
+      }
+      button:active {
+        transform: scale(0.97);
+      }
+      button:active::after {
+        opacity: 1;
+      }
+      button:focus-visible {
+        outline: 2px solid #c67139;
+        outline-offset: 3px;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        button,
+        button::after {
+          transition: none;
+        }
+        button:active {
+          transform: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="demos.webp" alt="" />
+      <h1>You're offline</h1>
+      <p>Ethos needs the internet to open. Connect, then try again.</p>
+      <button type="button" id="again">Try again</button>
+    </main>
+    <script>
+      (function () {
+        var site = "https://speakethos.com/";
+        var cap = window.Capacitor;
+        // The native splash waits for the page to say it has painted.
+        try {
+          if (cap && cap.nativePromise) cap.nativePromise("SplashScreen", "hide", {});
+        } catch (e) {}
+        document.getElementById("again").addEventListener("click", function () {
+          location.replace(site);
+        });
+        // Back on a connection, go straight back.
+        window.addEventListener("online", function () {
+          location.replace(site);
+        });
+      })();
+    </script>
+  </body>
+</html>

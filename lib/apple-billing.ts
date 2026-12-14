@@ -39,6 +39,15 @@
  *     Restore on the iPad's ends with one plan, on the iPad;
  *   - any other account: 409, with that account's address masked
  *     ("t•••@gmail.com"), and nothing moves (#383: one account, one plan).
+ *     Except a new purchase: once that account's plan has ended, the same
+ *     Apple Account can subscribe again on another Ethos account, and
+ *     Apple keeps the original transaction id. A transaction the person
+ *     bought (Apple's `transactionReason` PURCHASE, never a renewal) for
+ *     the caller, at a moment the row's plan had ended, binds to the
+ *     caller (review fix F1: StoreKit charged for it).
+ *
+ * Sandbox plans give Premium only on accounts meant to test with
+ * (lib/apple-sandbox.ts): a sandbox purchase is free.
  *
  * The rows keep facts with the date Apple signed them, and the status is
  * worked out from the facts (lib/apple-plan.ts), so a notification that
@@ -69,6 +78,7 @@ import {
   APPLE_APP_APPLE_ID,
   APPLE_BUNDLE_ID,
   APPLE_PRODUCTS,
+  appleEntitledUntil,
   appleEntitlement,
   appleStatusAt,
   currentAppleRow,
@@ -78,6 +88,7 @@ import {
   type AppleSubscriptionRow,
 } from "./apple-plan";
 import { appleRootCertificates } from "./apple-roots";
+import { rowsThatCount, sandboxGrant, type SandboxGrant } from "./apple-sandbox";
 import { pemFromEnv } from "./apple-siwa";
 import { writePaidPremium } from "./billing";
 import { isGuestAccount } from "./guest-address";
@@ -248,6 +259,10 @@ export interface TransactionFacts {
   /** The account the purchase was made for, lower case; null when it names none. */
   appAccountToken: string | null;
   signedAt: number;
+  /** When the person paid for this period (Apple's `purchaseDate`). */
+  purchasedAt: number | null;
+  /** The person bought it (`transactionReason` PURCHASE), as against a renewal. */
+  bought: boolean;
   expiresAt: number | null;
   revokedAt: number | null;
 }
@@ -288,6 +303,8 @@ export function transactionFacts(t: JWSTransactionDecodedPayload): TransactionFa
     environment,
     appAccountToken: token,
     signedAt: t.signedDate,
+    purchasedAt: typeof t.purchaseDate === "number" ? t.purchaseDate : null,
+    bought: t.transactionReason === "PURCHASE",
     expiresAt: typeof t.expiresDate === "number" ? t.expiresDate : null,
     revokedAt: typeof t.revocationDate === "number" ? t.revocationDate : null,
   };
@@ -491,7 +508,12 @@ export async function writeAppleEntitlement(
   userId: string,
   now: Date
 ): Promise<boolean> {
-  const rows = await rowsFor(db, userId);
+  let rows: AppleSubscriptionRow[];
+  try {
+    rows = await rowsThatCount(db, userId, await rowsFor(db, userId));
+  } catch (e) {
+    throw e instanceof AppleRetry ? e : new AppleRetry(explain(e));
+  }
   const until = appleEntitlement(rows, now);
   return writePaidPremium(db, userId, "apple", until !== null, until, now);
 }
@@ -523,7 +545,7 @@ export async function applePlanFor(db: SupabaseClient, userId: string, now: Date
 type Account =
   | { kind: "gone" }
   | { kind: "guest" }
-  | { kind: "account"; email: string | null };
+  | { kind: "account"; email: string | null; sandbox: SandboxGrant | null };
 
 /**
  * The guest login made this account: the server's flag in app_metadata
@@ -541,7 +563,25 @@ async function accountOf(db: SupabaseClient, id: string): Promise<Account> {
     throw new AppleRetry(`account read failed: ${error?.message ?? "no user"}`);
   }
   if (isGuestUser(user)) return { kind: "guest" };
-  return { kind: "account", email: user.email ?? null };
+  return { kind: "account", email: user.email ?? null, sandbox: sandboxGrant(user) };
+}
+
+/** Whether a Sandbox plan may be bound to this account (lib/apple-sandbox.ts): guests always. */
+function takesSandbox(account: Account): boolean {
+  return account.kind === "guest" || (account.kind === "account" && account.sandbox !== null);
+}
+
+/**
+ * A new purchase, not the row's: the person bought it (never a renewal,
+ * whose token may still name an account a plan moved away from), and the
+ * row's plan had ended when they did. StoreKit sells a plan only to an
+ * Apple Account that holds none running, so this is that Apple Account
+ * subscribing again, for the account the purchase names.
+ */
+function boughtAfterEnd(row: AppleSubscriptionRow, t: TransactionFacts): boolean {
+  if (!t.bought || t.purchasedAt === null) return false;
+  if (t.transactionId === row.last_transaction_id) return false;
+  return appleEntitledUntil(row, new Date(t.purchasedAt)) === null;
 }
 
 type Binding =
@@ -559,6 +599,9 @@ async function bindingFor(
   const owner = existing?.user_id?.toLowerCase() ?? facts.appAccountToken;
   const tokenIsCaller = facts.appAccountToken === caller;
   if (!owner || owner === caller) return { kind: "caller", setToken: !tokenIsCaller, movedFrom: null };
+  if (existing && tokenIsCaller && boughtAfterEnd(existing, facts)) {
+    return { kind: "caller", setToken: false, movedFrom: existing.user_id };
+  }
   const account = await accountOf(db, owner);
   if (account.kind === "gone") return { kind: "caller", setToken: true, movedFrom: null };
   if (account.kind === "guest") {
@@ -586,6 +629,8 @@ export type VerifyOutcome =
   | { kind: "ok"; premium: boolean; plan: ApplePlan | null }
   /** The plan is on another account; `account` is its address, masked. */
   | { kind: "other_account"; account: string | null }
+  /** A sandbox purchase on an account not meant to test with (lib/apple-sandbox.ts). */
+  | { kind: "test_only" }
   /** Nothing sent was a verified Premium purchase. */
   | { kind: "refused" };
 
@@ -602,11 +647,13 @@ export async function verifyForAccount(
   const now = deps.now?.() ?? new Date();
   const verifier = deps.verifier ?? defaultAppleVerifier();
   const apiFor = deps.api ?? appleApiFor;
-  const tally = { bound: 0, moved: 0, other: 0, refused: 0, skipped: 0, token: "none" as string };
+  const tally = { bound: 0, moved: 0, other: 0, sandbox: 0, refused: 0, skipped: 0, token: "none" as string };
   const refs: string[] = [];
   let other: string | null | undefined;
   let env: AppleEnvironment | null = null;
   const touched = new Set<string>();
+  /** The caller, read once and only for a sandbox purchase. */
+  let me: Account | undefined;
 
   for (const jws of jwsList) {
     let facts: TransactionFacts | null;
@@ -633,6 +680,14 @@ export async function verifyForAccount(
       tally.other++;
       if (other === undefined) other = binding.account;
       continue;
+    }
+    if (facts.environment === "Sandbox") {
+      me ??= await accountOf(deps.db, callerId);
+      if (!takesSandbox(me)) {
+        tally.sandbox++;
+        note("apple.sandbox_refused", { ref: ref(facts.originalTransactionId), from: "verify" });
+        continue;
+      }
     }
 
     // Apple's current truth, when the key lets us ask: the newest
@@ -684,6 +739,8 @@ export async function verifyForAccount(
   const outcome: VerifyOutcome =
     tally.bound === 0 && tally.other > 0
       ? { kind: "other_account", account: other ?? null }
+      : tally.bound === 0 && tally.sandbox > 0
+        ? { kind: "test_only" }
       : tally.bound === 0 && tally.refused > 0
         ? { kind: "refused" }
         : {
@@ -714,7 +771,9 @@ export type NotifyOutcome =
   /** The purchase names no account and no row holds it yet: the app binds it on its next verify. */
   | "unbound"
   /** The account it names is gone (deleted, or a guest wiped). Apple, not us, refunds. */
-  | "orphan";
+  | "orphan"
+  /** A sandbox purchase for an account not meant to test with (lib/apple-sandbox.ts): not written. */
+  | "test_only";
 
 /**
  * One App Store Server Notification V2. Throws AppleRefused for a payload
@@ -761,18 +820,37 @@ export async function handleNotification(deps: AppleDeps, signedPayload: string)
 
   const existing = await rowById(deps.db, facts.originalTransactionId);
   let owner = existing?.user_id ?? null;
-  if (!owner) {
+  /** Set when this notification binds the plan to an account: a new row, or a new purchase for another account. */
+  let bindTo: string | null = null;
+  if (
+    existing &&
+    facts.appAccountToken &&
+    facts.appAccountToken !== existing.user_id.toLowerCase() &&
+    boughtAfterEnd(existing, facts)
+  ) {
+    // The same Apple Account subscribed again on another Ethos account
+    // after this plan ended (review fix F1): the purchase is that account's.
+    bindTo = facts.appAccountToken;
+  } else if (!owner) {
     if (!facts.appAccountToken) return done("unbound");
-    const account = await accountOf(deps.db, facts.appAccountToken);
+    bindTo = facts.appAccountToken;
+  }
+  if (bindTo) {
+    const account = await accountOf(deps.db, bindTo);
     if (account.kind === "gone") return done("orphan");
-    owner = facts.appAccountToken;
+    if (facts.environment === "Sandbox" && !takesSandbox(account)) {
+      note("apple.sandbox_refused", { ref: line.ref, from: "notify" });
+      return done("test_only");
+    }
+    owner = bindTo;
   }
 
   const renewals = renewal && renewal.originalTransactionId === facts.originalTransactionId ? [renewal] : [];
-  const row = await writeRow(deps, { keep: owner }, [facts], renewals, now);
+  const row = await writeRow(deps, bindTo ? { bind: bindTo } : { keep: owner as string }, [facts], renewals, now);
   if (!row) return done("orphan");
   await writeAppleEntitlement(deps.db, row.user_id, now);
-  return done("synced", { status: row.status });
+  if (existing && existing.user_id !== row.user_id) await writeAppleEntitlement(deps.db, existing.user_id, now);
+  return done("synced", { status: row.status, ...(existing && existing.user_id !== row.user_id ? { moved: 1 } : {}) });
 }
 
 function explain(e: unknown): string {

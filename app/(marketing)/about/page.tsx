@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import { DemosArt } from "@/components/DemosArt";
-import { MarketingBack, MarketingLink } from "@/components/MarketingBack";
+import { MarketingBack, MarketingLink, StrangerOnly } from "@/components/MarketingBack";
 import { PauseBar } from "@/components/PauseBar";
 import { LogStage } from "@/components/log/LogStage";
 import type { Pause } from "@/lib/metrics";
@@ -95,12 +95,16 @@ export default function About() {
         talking, and every second of it measured.
       </p>
 
-      <Link href="/welcome" className={`${ACTION_CLASS} mt-6`}>
-        Take the floor
-      </Link>
-      <p className="mt-3 text-center text-caption text-stone-500">
-        One quick account, then you&apos;re speaking.
-      </p>
+      {/* The way in, for a stranger only: from Settings the reader has
+          an account already (F3). */}
+      <StrangerOnly>
+        <Link href="/welcome" className={`${ACTION_CLASS} mt-6`}>
+          Take the floor
+        </Link>
+        <p className="mt-3 text-center text-caption text-stone-500">
+          One quick account, then you&apos;re speaking.
+        </p>
+      </StrangerOnly>
 
       <section className="card elev-2 mt-12 p-5">
         <h2 className="font-display text-lead font-bold">The daily loop</h2>
@@ -159,21 +163,28 @@ export default function About() {
        * language would be false and checkable, which is the fastest way
        * to lose the one thing this product sells.
        */}
-      <h2 className="font-display mt-12 text-title">Daily, with video</h2>
-      <p className="mt-3 text-read text-stone-800">
-        Yoodli is a strong rehearsal tool: it reads your body language
-        before a big talk. Ethos is for the days in between: five minutes,
-        every day, with a streak to keep and video if you want it.
-      </p>
+      {/* Video is the web's, on a computer: the iPhone app never offers
+          it (lib/pose-client.ts videoOffered), so inside the app
+          (`<html data-shell="app">`, lib/native-shell.ts) these two
+          sections are not drawn, and the app names no other product
+          (review fix F3, 2.3.1(a)). */}
+      <div className="[[data-shell=app]_&]:hidden">
+        <h2 className="font-display mt-12 text-title">Daily, with video</h2>
+        <p className="mt-3 text-read text-stone-800">
+          Yoodli is a strong rehearsal tool: it reads your body language
+          before a big talk. Ethos is for the days in between: five minutes,
+          every day, with a streak to keep and video if you want it.
+        </p>
 
-      <h2 className="font-display mt-12 text-title">
-        The camera is optional, and it stays here
-      </h2>
-      <p className="mt-3 text-read text-stone-800">
-        With video on, your posture, gestures and eye line are read{" "}
-        <span className="font-semibold text-ink">on your device</span>. Only
-        the numbers worked out from it are uploaded, never a frame.
-      </p>
+        <h2 className="font-display mt-12 text-title">
+          The camera is optional, and it stays here
+        </h2>
+        <p className="mt-3 text-read text-stone-800">
+          With video on, your posture, gestures and eye line are read{" "}
+          <span className="font-semibold text-ink">on your device</span>. Only
+          the numbers worked out from it are uploaded, never a frame.
+        </p>
+      </div>
 
       <h2 className="font-display mt-12 text-title">What you can count on</h2>
       <ul className="mt-3 list-disc space-y-2 pl-5 text-read text-stone-800 marker:text-stone-300">
@@ -182,9 +193,11 @@ export default function About() {
         <li>Five minutes a day.</li>
       </ul>
 
-      <Link href="/welcome" className={`${ACTION_CLASS} mt-10`}>
-        Take the floor
-      </Link>
+      <StrangerOnly>
+        <Link href="/welcome" className={`${ACTION_CLASS} mt-10`}>
+          Take the floor
+        </Link>
+      </StrangerOnly>
 
       <footer className="mt-12 border-t border-hairline pt-6 text-center text-caption text-stone-400">
         <p>

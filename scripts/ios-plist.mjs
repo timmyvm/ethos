@@ -17,12 +17,13 @@
  * both), so the ask says it is sent (5.1.1(ii): "clearly and completely").
  */
 export const MIC_USE = "Ethos records your voice and sends each recording to be transcribed and scored for pauses, pace and fillers.";
-/* Every path to the camera (the review of #570): Video on the recorder,
-   whose picture never leaves the phone; Settings' profile photo
-   (components/picture/usePicture.tsx) and Upload's Take Video
-   (app/upload/page.tsx), both of which are uploaded. */
-export const CAMERA_USE =
-  "Ethos uses the camera when you choose Video, take a profile photo, or record a video to upload. The recorder's video stays on your iPhone.";
+/* Every path to the camera in the app (the review of #570): Settings'
+   profile photo (components/picture/usePicture.tsx) and Upload's Take
+   Video (app/upload/page.tsx), both uploaded. The recorder's Video is
+   never offered on an iPhone or iPad (lib/pose-client.ts videoOffered),
+   so the ask names no Video choice the app doesn't have (5.1.1(ii),
+   review fix F9). */
+export const CAMERA_USE = "Ethos uses the camera when you take a profile photo or record a video to upload.";
 
 /** The app's own scheme: Google's sign-in comes back on it (lib/native-oauth.ts APP_SCHEME). */
 export const URL_SCHEME = "com.speakethos.app";

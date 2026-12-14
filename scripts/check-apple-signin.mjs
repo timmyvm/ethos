@@ -381,14 +381,16 @@ for (const size of [[390, 844], [320, 568]]) {
   await context.close();
 }
 
-// A browser, and an app build whose plugin cannot sign in with Apple.
-for (const [label, opts] of [["a browser", { native: false }], ["a ping-only build", { methods: ["ping"] }]]) {
+// A browser keeps Google; an app build whose plugin cannot sign in with
+// Apple draws neither, since Google without Apple is 4.8 (review fix F5).
+for (const [label, opts, google] of [["a browser", { native: false }, 1], ["a ping-only build", { methods: ["ping"] }, 0]]) {
+  const kept = google ? "Google kept" : "no Google either (4.8)";
   for (const s of SCREENS) {
     const { context, page } = await open({ ...opts, who: s.who, seed: s.seed });
     await page.goto(`${BASE}${s.path}`, { waitUntil: "load" });
     await settle(page);
-    if (s.name === "account") ok(`${label}, account: no Link Apple, Link Google kept`, (await appleRow(page).count()) === 0 && (await googleRow(page).count()) === 1);
-    else ok(`${label}, ${s.name}: no Apple button, Google kept`, (await appleBtn(page).count()) === 0 && (await googleBtn(page).count()) === 1);
+    if (s.name === "account") ok(`${label}, account: no Link Apple, ${kept}`, (await appleRow(page).count()) === 0 && (await googleRow(page).count()) === google);
+    else ok(`${label}, ${s.name}: no Apple button, ${kept}`, (await appleBtn(page).count()) === 0 && (await googleBtn(page).count()) === google);
     await context.close();
   }
 }

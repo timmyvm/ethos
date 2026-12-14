@@ -29,7 +29,10 @@
  *
  * Every plugin call is a dynamic import, so a browser never downloads it,
  * and every call is caught: a build without the plugin (TestFlight 5.1
- * and 7) reads as "unavailable", and the page says what that build can do.
+ * and 7, or a 1.0 that left it out at D2's cut-off) reads as
+ * "unavailable", and the reminder is gone from that build: no Settings
+ * row, no Help answer, and the page goes back to Settings
+ * (`remindersOffered`, review fix F6; COPY-RULES "True or gone").
  */
 
 import { fetchReps } from "./client-data";
@@ -143,6 +146,27 @@ export function tapGoesTo(extra: unknown): string | null {
 export type Permission = "granted" | "denied" | "prompt" | "unavailable";
 
 type Plugin = (typeof import("@capacitor/local-notifications"))["LocalNotifications"];
+
+/** The plugin's name on the bridge (its `jsName`). */
+export const REMINDER_PLUGIN = "LocalNotifications";
+
+/**
+ * Whether this build can ring a reminder, read from the bridge's list of
+ * plugins without a call, so a row can be left out before it is drawn:
+ * "no" when the bridge lists its plugins and this one is not among them,
+ * "unknown" when it lists nothing (never on Capacitor's own bridge, which
+ * lists every plugin before the page's first script).
+ */
+export function remindersOffered(host?: unknown): "yes" | "no" | "unknown" {
+  try {
+    const w = host === undefined ? (typeof window === "undefined" ? null : window) : host;
+    const headers = (w as { Capacitor?: { PluginHeaders?: { name?: string }[] } } | null)?.Capacitor?.PluginHeaders;
+    if (!Array.isArray(headers)) return "unknown";
+    return headers.some((h) => h?.name === REMINDER_PLUGIN) ? "yes" : "no";
+  } catch {
+    return "unknown";
+  }
+}
 
 /*
  * Held in a box, never handed to a promise bare (nor returned from an

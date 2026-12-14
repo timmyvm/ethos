@@ -208,9 +208,21 @@ describe("fallback A's switch (plan 3.6)", () => {
   });
 
   it("off, takes Google out of the app and leaves it in a browser", () => {
+    inApp();
     expect(googleOffered(true, "off")).toBe(false);
     expect(googleOffered(false, "off")).toBe(true);
     expect(googleOffered(true, undefined)).toBe(true);
+  });
+
+  it("never draws Google in the app on a build that can't sign in with Apple (4.8, review fix F5)", () => {
+    inApp([{ name: "ping" }]);
+    expect(googleOffered(true, undefined)).toBe(false);
+    inApp(null);
+    expect(googleOffered(true, undefined)).toBe(false);
+    vi.stubGlobal("window", { Capacitor: { isNativePlatform: () => true, PluginHeaders: [{ name: "EthosHaptics", methods: [] }] } });
+    expect(googleOffered(true, undefined)).toBe(false);
+    // A browser keeps Google whatever the bridge says.
+    expect(googleOffered(false, undefined)).toBe(true);
   });
 });
 

@@ -344,8 +344,15 @@ describe("resolveAuthHeader", () => {
     getUser = async () => ({ data: { user }, error: null });
     expect(await resolveAuthHeader("Bearer t")).toEqual({
       kind: "user",
-      user: { id: "u1", anonymous: false, email: "t@x.co" },
+      user: { id: "u1", anonymous: false, email: "t@x.co", metadata: null },
     });
+  });
+
+  it("carries the account's user_metadata as GoTrue holds it now, for the AI consent (security F1)", async () => {
+    const consent = { ai_consent: { v: 1, at: "2026-12-15T09:00:00.000Z" } };
+    getUser = async () => ({ data: { user: { ...user, user_metadata: consent } }, error: null });
+    const got = await resolveAuthHeader("Bearer t");
+    expect(got).toEqual({ kind: "user", user: { id: "u1", anonymous: false, email: "t@x.co", metadata: consent } });
   });
 
   it("calls an expired or forged token rejected", async () => {

@@ -191,6 +191,30 @@ describe("DELETE /api/account revokes Sign in with Apple, and never waits on App
     expect(line && JSON.parse(line)).toEqual({ evt: "apple.revoke_no_token", key: "set" });
   });
 
+  it("logs apple.revoke_unknown when the account can't be read to tell, and still deletes it (security F4)", async () => {
+    withKey();
+    db.state.fail.push({ table: "auth.users", op: "get", error: { code: "500", message: "auth down" } });
+    const calls = apple([]);
+
+    expect(await deleteAccount()).toEqual({ status: 200, body: { ok: true } });
+    expect(calls).toHaveLength(0);
+    expect(db.state.deletedUsers).toEqual([USER]);
+    const line = logs.find((l) => l.includes("apple.revoke_unknown"));
+    expect(line && JSON.parse(line)).toEqual({ evt: "apple.revoke_unknown", key: "set" });
+  });
+
+  it("logs apple.revoke_unknown when the read throws", async () => {
+    const admin = (db.client.auth as unknown as { admin: { getUserById: (id: string) => Promise<unknown> } }).admin;
+    admin.getUserById = async () => {
+      throw new Error("socket hang up");
+    };
+    apple([]);
+
+    expect((await deleteAccount()).status).toBe(200);
+    expect(db.state.deletedUsers).toEqual([USER]);
+    expect(events()).toContain("apple.revoke_unknown");
+  });
+
   it("says nothing about Apple for an account that never used it", async () => {
     withKey();
     const calls = apple([]);

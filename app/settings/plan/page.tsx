@@ -41,6 +41,8 @@ function restoreLine(out: PlanOutcome): string | null {
       return STORE_COPY.have;
     case "none":
       return STORE_COPY.none;
+    case "testOnly":
+      return STORE_COPY.testOnly;
     case "other":
       return otherAccountLine(out.account);
     case "needsAccount":

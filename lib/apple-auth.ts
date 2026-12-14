@@ -80,9 +80,17 @@ export function appSocialSignIn(flag: string | undefined = process.env.NEXT_PUBL
   return (flag ?? "").trim().toLowerCase() !== "off";
 }
 
-/** Whether a Google button or Link Google is drawn: always in a browser; in the app, unless fallback A is on. */
+/**
+ * Whether a Google button or Link Google is drawn: always in a browser.
+ * In the app, only beside Apple's (4.8: a third-party sign-in needs Sign
+ * in with Apple as an equal option): never under fallback A, and never
+ * on a build whose bridge does not list `signInWithApple`, such as a
+ * binary that lost Ethos's plugin from its class list (review fix F5).
+ */
 export function googleOffered(native: boolean, flag?: string): boolean {
-  return !native || appSocialSignIn(flag);
+  if (!native) return true;
+  if (!appSocialSignIn(flag)) return false;
+  return pluginOffers(globalHost()) === "yes";
 }
 
 /* ------------------------------------------------------------------ */

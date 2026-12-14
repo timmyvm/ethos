@@ -17,7 +17,10 @@
  *   409 { error, otherAccount } the plan is on another Ethos account, its
  *                               address masked ("t•••@gmail.com"); nothing
  *                               moved. The app keeps the transaction open.
- *   422                         nothing sent was a verified Ethos purchase
+ *   422                         nothing sent was a verified Ethos purchase;
+ *                               `{ testOnly: true }` when it was a sandbox
+ *                               purchase on an account not meant to test
+ *                               with (lib/apple-sandbox.ts)
  *   429                         too many tries
  *   503                         Apple's check or the database didn't answer;
  *                               the app keeps the transaction and asks again
@@ -37,6 +40,7 @@ const MAX_JWS = 16_384;
 const MAX_TRANSACTIONS = 10;
 
 const OTHER_ACCOUNT = "This plan is on another Ethos account.";
+const TEST_ONLY = "Test purchases unlock Premium on test accounts only.";
 
 export async function POST(req: NextRequest) {
   const gate = await guardAccountRoute(req, { rate: "apple-verify", needsAccount: true });
@@ -69,6 +73,9 @@ export async function POST(req: NextRequest) {
         },
         { status: 409 }
       );
+    }
+    if (out.kind === "test_only") {
+      return NextResponse.json({ error: TEST_ONLY, testOnly: true }, { status: 422 });
     }
     if (out.kind === "refused") {
       return NextResponse.json({ error: "That purchase couldn't be checked." }, { status: 422 });

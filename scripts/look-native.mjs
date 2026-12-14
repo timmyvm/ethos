@@ -71,7 +71,8 @@ for (const theme of ["light", "dark"]) {
   const body = await page.locator("main").innerText();
   // This stand-in bridge carries no notification plugin, as builds 5.1 and 7 do not: no switch that
   // could not ring, and no "later update" (scripts/check-native-reminders.mjs walks the plugin's own).
-  ok(`${theme}: Notifications without the plugin is one row, and offers no switch`, !/later update|Not yet/.test(body) && /Daily reminder/.test(body) && (await page.locator('[role="switch"], input[type="checkbox"]').count()) === 0, body.replace(/\s+/g, " ").slice(0, 120));
+  // This bridge lists nothing, so the page asks the plugin, which isn't there: the reminder is gone and the page goes back (F6).
+  ok(`${theme}: Notifications without the plugin offers no switch and no placeholder`, !/later update|Not yet|can't set one/.test(body) && (await page.locator('[role="switch"], input[type="checkbox"]').count()) === 0, body.replace(/\s+/g, " ").slice(0, 120));
   ok(`${theme}: no Home Screen line in the app`, !/Home Screen|home screen/.test(body));
   await page.screenshot({ path: `${OUT}/notifications-${theme}.png` });
 

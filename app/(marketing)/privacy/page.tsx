@@ -135,15 +135,15 @@ export default function Privacy() {
       <div className="card elev-2 mt-7 p-5">
         <h2 className="font-display text-lead font-bold">Your camera never uploads</h2>
         <p className="mt-3 text-read text-stone-800">
-          Body-language analysis runs entirely on your device, using MediaPipe
-          in the app or in your browser. Video frames never leave it, are never
+          Body-language analysis runs entirely on your device, using MediaPipe.
+          Video frames never leave it, are never
           uploaded and are never stored by us. What we keep is seven numbers worked out
           from them (gesture rate, posture drift, head steadiness, eye line,
           head lift, neck gap and the Presence score) and short timestamped
           notes like &ldquo;0:42 · hands still for 9s&rdquo;. None of it
           can identify your face or body.
-          The optional local replay clip lives only on your device, in the
-          app or the browser tab it was made in.
+          The optional local replay clip lives only on the device it was
+          made on.
         </p>
       </div>
 
@@ -205,9 +205,9 @@ export default function Privacy() {
           your Apple Account.
         </li>
         <li>
-          <Lead>Reminders.</Lead> If you turn them on: the address your
-          browser gives us to send them to, the hour you chose, and your
-          time zone.
+          <Lead>Reminders.</Lead> On the web, if you turn them on: the
+          address we send them to, the hour you chose, and your time zone.
+          A reminder set in the iPhone app stays on the phone.
         </li>
         <li>
           <Lead>Abuse protection.</Lead> Request timestamps keyed to your
@@ -256,9 +256,8 @@ export default function Privacy() {
       <p className={READ}>
         Ethos runs no advertising trackers and sets no third-party cookies.
         Vercel Speed Insights measures how fast each page loads, without
-        cookies. Your sign-in session is kept on your device, in the
-        app&apos;s or your browser&apos;s own storage, by Supabase, our
-        database and login provider. Testers also
+        cookies. Your sign-in session is kept in your device&apos;s own
+        storage by Supabase, our database and login provider. Testers also
         send their usage, device and error details to our own server, as
         the Testers section says.
       </p>
@@ -304,8 +303,8 @@ export default function Privacy() {
       <h2 className={HEAD}>Before you have an account</h2>
       <p className={READ}>
         The introduction asks its questions before you have an account.
-        Your answers stay on your device, in the app or your browser, until
-        you make one, then they are saved to it. Ethos asks for the account before your first recording.
+        Your answers stay on your device until you make one, then they are
+        saved to it. Ethos asks for the account before your first recording.
       </p>
       <p className={READ}>
         A few people have a guest session in their browser from before

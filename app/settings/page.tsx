@@ -19,6 +19,7 @@ import { useAccount } from "@/lib/use-account";
 import { useWindowLabel } from "@/lib/time-label";
 import { planWord, reminderValue, testerDoor, themeWord, type Testing } from "@/lib/settings-index";
 import { useNativeApp } from "@/lib/use-native";
+import { remindersOffered } from "@/lib/native-reminders";
 import { SIGNED_OUT_HOME } from "@/lib/account-gate";
 import { isCurrentTester } from "@/lib/tester";
 import { testDay, zoneDayKey } from "@/lib/tester-days";
@@ -150,7 +151,10 @@ export default function SettingsPage() {
           label="Account"
           value={account === undefined ? null : signedIn ? undefined : "Not saved"}
         />
-        <LinkRow href="/settings/notifications" label="Notifications" value={reminderValue(prefs.reminderHour, hour, native)} />
+        {/* A build that can't ring a reminder has no row for one (review fix F6). */}
+        {(!native || remindersOffered() !== "no") && (
+          <LinkRow href="/settings/notifications" label="Notifications" value={reminderValue(prefs.reminderHour, hour, native)} />
+        )}
         <LinkRow href="/settings/plan" label="Plan" value={planValue} />
       </Section>
 

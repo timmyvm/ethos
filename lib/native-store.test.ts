@@ -236,6 +236,12 @@ describe("a purchase, end to end (design.md A4)", () => {
     expect(finished()).toEqual(["2000000001"]);
   });
 
+  it("finishes a test purchase the server gives no Premium to, and says why (security F2)", async () => {
+    answers = [{ status: 422, body: { error: "Test purchases unlock Premium on test accounts only.", testOnly: true } }];
+    expect(await buyPremium(ACCOUNT)).toEqual({ status: "testOnly" });
+    expect(finished()).toEqual(["2000000001"]);
+  });
+
   it("sends nothing to the server for a pending or cancelled purchase", async () => {
     h.state.purchase = "pending";
     expect(await buyPremium(ACCOUNT)).toEqual({ status: "pending" });

@@ -499,6 +499,9 @@ export function Paywall({
       case "none":
         setStoreLine({ text: STORE_COPY.none, alert: false });
         return;
+      case "testOnly":
+        setStoreLine({ text: STORE_COPY.testOnly, alert: false });
+        return;
       case "pending":
         setStoreLine({ text: STORE_COPY.pending, alert: false });
         return;

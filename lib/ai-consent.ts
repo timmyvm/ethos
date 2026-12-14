@@ -105,7 +105,8 @@ export const AI_CONSENT_COPY = {
 /**
  * Whether an account's metadata holds a yes to the current version. Pure,
  * so the page and the server read it the same way (the server from the
- * token's verified claims). Anything else, a missing record, an older or
+ * account's record as GoTrue holds it now, never a token's claims).
+ * Anything else, a missing record, an older or
  * newer version, a malformed one, is no.
  */
 export function hasAiConsent(meta: unknown): boolean {

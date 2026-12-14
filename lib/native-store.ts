@@ -342,6 +342,8 @@ export type VerifyAnswer =
   | { status: "needsAccount" }
   /** Nothing sent was a verified Ethos purchase (422): never will be. */
   | { status: "refused" }
+  /** A sandbox purchase on an account not meant to test with (422 `testOnly`). */
+  | { status: "testOnly" }
   /** The server, Apple or the network didn't answer (0, 429, 5xx): try again later. */
   | { status: "retry"; error: string | null };
 
@@ -399,6 +401,7 @@ export async function verifyTransactions(list: readonly StoreTransaction[]): Pro
   if (res.ok) return { status: "ok", premium: body.premium === true };
   if (res.status === 409) return { status: "other", account: typeof body.otherAccount === "string" ? body.otherAccount : null };
   if (res.status === 401 || res.status === 403) return { status: "needsAccount" };
+  if (res.status === 422 && body.testOnly === true) return { status: "testOnly" };
   if (res.status === 400 || res.status === 422) return { status: "refused" };
   // The route's own sentence for "couldn't confirm yet" (503) is written to be shown; anything else gets ours.
   return { status: "retry", error: res.status === 503 && typeof body.error === "string" ? body.error : null };
@@ -422,6 +425,8 @@ export type PlanOutcome =
   | { status: "kept"; error: string | null }
   /** The store refused or failed: nothing was bought. */
   | { status: "failed"; message: string }
+  /** A test purchase, on an account the server doesn't give test Premium to. */
+  | { status: "testOnly" }
   | StoreUnavailable;
 
 /** Transactions whose verify is out now, so the shell's listener and the paywall never send one twice at once. */
@@ -438,7 +443,7 @@ async function confirm(list: readonly StoreTransaction[], finishable: ReadonlySe
   for (const t of fresh) inFlight.add(t.transactionId);
   try {
     const answer = await verifyTransactions(fresh);
-    if (answer.status === "ok" || answer.status === "refused") {
+    if (answer.status === "ok" || answer.status === "refused" || answer.status === "testOnly") {
       for (const t of fresh) if (finishable.has(t.transactionId)) await finish(t.transactionId);
     }
     return answer;
@@ -457,6 +462,7 @@ export async function buyPremium(account: string): Promise<PlanOutcome> {
   if (answer.status === "other") return { status: "other", account: answer.account };
   if (answer.status === "needsAccount") return { status: "needsAccount" };
   if (answer.status === "refused") return { status: "failed", message: "server refused the transaction" };
+  if (answer.status === "testOnly") return answer;
   return { status: "kept", error: answer.error };
 }
 
@@ -487,6 +493,7 @@ export async function restorePlan(): Promise<PlanOutcome> {
   if (answer.status === "other") return { status: "other", account: answer.account };
   if (answer.status === "needsAccount") return { status: "needsAccount" };
   if (answer.status === "refused") return { status: "none" };
+  if (answer.status === "testOnly") return answer;
   return { status: "kept", error: answer.error };
 }
 

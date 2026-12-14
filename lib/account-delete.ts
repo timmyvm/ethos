@@ -45,9 +45,10 @@
  *      `apple.revoke_failed` in the log, and on to step 4, whose cascade
  *      takes the row. Without the server's key (Timothy's T8) it logs
  *      `apple.revoke_unconfigured`, and an account that signed in with
- *      Apple while no token could be kept logs `apple.revoke_no_token`,
- *      so a deletion Apple asked to revoke and that revoked nothing is
- *      always in the log. An App Store subscription is not ours to
+ *      Apple while no token could be kept logs `apple.revoke_no_token`
+ *      (or `apple.revoke_unknown` when the account couldn't be read to
+ *      tell), so a deletion Apple asked to revoke and that revoked
+ *      nothing is always in the log. An App Store subscription is not ours to
  *      cancel: Privacy and data says so before the confirm, and the
  *      deletion goes on (C10).
  *   4. The auth user, last. Every table references auth.users with
@@ -208,15 +209,20 @@ async function revokeApple(db: SupabaseClient, userId: string): Promise<void> {
   const outcome = await revokeAppleTokens(db, userId);
   if (outcome === "revoked") console.info(JSON.stringify({ evt: "apple.revoked" }));
   if (outcome !== "none") return;
+  /* Whether the account signs in with Apple; null when it couldn't be read. */
+  let used: boolean | null = null;
   try {
     const { data } = await db.auth.admin.getUserById(userId);
-    const user = data?.user;
-    if (user && usedApple(user)) {
-      console.error(JSON.stringify({ evt: "apple.revoke_no_token", key: siwaConfig() ? "set" : "missing" }));
-    }
+    if (data?.user) used = usedApple(data.user);
   } catch {
-    // A read that fails says nothing; the deletion goes on.
+    used = null;
   }
+  const key = siwaConfig() ? "set" : "missing";
+  // A read that fails still leaves a line (review fix, security F4): this
+  // may be an Apple account whose token was never kept, and the deletion
+  // goes on either way.
+  if (used === null) console.error(JSON.stringify({ evt: "apple.revoke_unknown", key }));
+  else if (used) console.error(JSON.stringify({ evt: "apple.revoke_no_token", key }));
 }
 
 /** Whether an auth user signs in with Apple: an Apple identity, or Apple among its providers. */

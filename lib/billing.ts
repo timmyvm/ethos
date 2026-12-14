@@ -45,6 +45,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
 import { appleEntitlement, type AppleSubscriptionRow } from "./apple-plan";
+import { rowsThatCount } from "./apple-sandbox";
 import type { BillingRow } from "./client-data";
 import { getUserFromAuthHeader, supabaseAdmin, type AuthedUser } from "./db";
 import { inEthosShell } from "./native";
@@ -610,7 +611,8 @@ function missingTable(error: { code?: string } | null): boolean {
 /**
  * When the account's App Store Premium runs to (lib/apple-plan.ts), or
  * null when no App Store plan is running. Before migration 0042 is
- * applied there is no table, and so no App Store plan.
+ * applied there is no table, and so no App Store plan. A sandbox plan
+ * counts only on an account meant to test with (lib/apple-sandbox.ts).
  */
 export async function appleRunsTo(
   db: SupabaseClient,
@@ -619,13 +621,13 @@ export async function appleRunsTo(
 ): Promise<Date | null> {
   const { data, error } = await db
     .from("apple_subscriptions")
-    .select("expires_at, grace_until, billing_retry, revoked_at")
+    .select("environment, expires_at, grace_until, billing_retry, revoked_at")
     .eq("user_id", userId);
   if (error) {
     if (missingTable(error)) return null;
     throw new Error(`apple plan read failed: ${error.message}`);
   }
-  return appleEntitlement((data ?? []) as AppleSubscriptionRow[], now);
+  return appleEntitlement(await rowsThatCount(db, userId, (data ?? []) as AppleSubscriptionRow[]), now);
 }
 
 /**

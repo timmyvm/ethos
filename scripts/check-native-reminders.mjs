@@ -263,15 +263,21 @@ for (const theme of ["light", "dark"]) {
   await context.close();
 }
 
-/* A build without the plugin (TestFlight 5.1 and 7). */
+/* A build without the plugin (TestFlight 5.1 and 7, or a 1.0 cut without it at D2): the reminder is gone (review fix F6). */
 {
   const { context, page } = await open({ perm: "missing", hour: 18 });
-  await page.goto(`${BASE}/settings/notifications`, { waitUntil: "networkidle" });
+  await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
   await settle(page);
-  await sleep(600);
+  ok("a build without the plugin: Settings has no Notifications row", (await page.locator('a[href="/settings/notifications"]').count()) === 0 && (await page.locator('a[href="/settings/plan"]').count()) === 1);
+  await shot(page, "settings-old-build-light-390");
+  await page.goto(`${BASE}/settings/help`, { waitUntil: "networkidle" });
+  await settle(page);
+  ok("a build without the plugin: Help asks no reminder question", (await page.getByText("Why didn't my reminder come?").count()) === 0);
+  await page.goto(`${BASE}/settings/notifications`, { waitUntil: "networkidle" });
+  await page.waitForURL((u) => u.pathname === "/settings", { timeout: 5000 }).catch(() => {});
+  await settle(page);
   const body = await page.locator("main").innerText();
-  ok("a build without the plugin draws no switch and no placeholder", (await page.getByRole("switch").count()) === 0 && !placeholder(body) && /Daily reminder/.test(body), body.replace(/\s+/g, " ").slice(0, 120));
-  await shot(page, "notifications-old-build-light-390");
+  ok("a build without the plugin: an old link to Notifications goes back to Settings, with no switch and no placeholder", new URL(page.url()).pathname === "/settings" && (await page.getByRole("switch").count()) === 0 && !placeholder(body) && !/can't set one/.test(body), page.url());
   await context.close();
 }
 

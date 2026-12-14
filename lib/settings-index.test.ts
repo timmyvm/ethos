@@ -140,6 +140,13 @@ describe("Help's words", () => {
     expect(NATIVE_REMINDER_ANSWER.split(/\s+/).length).toBeLessThanOrEqual(30);
   });
 
+  it("drops the reminder question in a build that can't ring one, and only there (review fix F6)", () => {
+    const without = faqFor(true, false);
+    expect(without.map((f) => f.q)).toEqual(FAQ.map((f) => f.q).filter((q) => q !== "Why didn't my reminder come?"));
+    expect(without.map((f) => f.a).join(" ")).not.toMatch(/reminder/i);
+    expect(faqFor(false, false)).toBe(FAQ);
+  });
+
   it("keeps the FAQ short and what's new to a few lines", () => {
     expect(FAQ.length).toBeLessThanOrEqual(6);
     expect(WHATS_NEW.length).toBeLessThanOrEqual(5);

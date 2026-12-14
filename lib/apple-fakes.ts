@@ -133,6 +133,8 @@ export interface TransactionShape {
   productId?: string;
   type?: string;
   bundleId?: string;
+  /** Apple's `transactionReason`: PURCHASE (the default) or RENEWAL. */
+  transactionReason?: "PURCHASE" | "RENEWAL";
 }
 
 /** A transaction's payload (JWSTransactionDecodedPayload), a month long from `purchaseDate`. */
@@ -153,7 +155,7 @@ export function transaction(t: TransactionShape): Record<string, unknown> {
     inAppOwnershipType: "PURCHASED",
     signedDate: t.signedDate,
     environment: t.environment ?? "Sandbox",
-    transactionReason: "PURCHASE",
+    transactionReason: t.transactionReason ?? "PURCHASE",
     storefront: "AUS",
     storefrontId: "143460",
     price: 12990,

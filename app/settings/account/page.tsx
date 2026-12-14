@@ -204,13 +204,13 @@ export default function AccountPage() {
               <ActionRow
                 buttonRef={door}
                 label="Sign out of all devices"
-                note="Every phone and browser, this one too."
+                note="Every device, this one too."
                 onClick={ask}
               />
             ) : (
               <div ref={confirmCard} className="group-row scroll-mb-[var(--nav-clear)] scroll-mt-16 py-4">
                 <p className="text-read text-pretty text-stone-800">
-                  Every phone and browser signed in to <span className="font-semibold text-ink [overflow-wrap:anywhere]">{account.email}</span> signs out, this one too. Your recordings stay on your account.
+                  Every device signed in to <span className="font-semibold text-ink [overflow-wrap:anywhere]">{account.email}</span> signs out, this one too. Your recordings stay on your account.
                 </p>
                 {leaveError && (
                   <p role="alert" className="mt-2 text-caption font-semibold text-rust">

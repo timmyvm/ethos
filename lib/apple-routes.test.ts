@@ -44,7 +44,7 @@ vi.mock("@/lib/apple-billing", async (importOriginal) => ({
   defaultAppleVerifier: () => h.verifier,
 }));
 
-import { POST as token } from "@/app/api/auth/apple/token/route";
+import { GET as tokenKey, POST as token } from "@/app/api/auth/apple/token/route";
 import { POST as notify } from "@/app/api/billing/apple/notify/route";
 import { POST as verify } from "@/app/api/billing/apple/verify/route";
 import { appleVerifier } from "./apple-billing";
@@ -73,6 +73,9 @@ beforeEach(() => {
   for (const k of ["APPLE_IAP_KEY_ID", "APPLE_IAP_ISSUER_ID", "APPLE_IAP_KEY_P8", "APPLE_TEAM_ID", "APPLE_SIWA_KEY_ID", "APPLE_SIWA_KEY_P8"]) {
     vi.stubEnv(k, "");
   }
+  // Both real accounts test with sandbox purchases (lib/apple-sandbox.ts).
+  vi.stubEnv("APPLE_SANDBOX_ACCOUNTS", "me@example.com tim@gmail.com");
+  vi.stubEnv("APPLE_SANDBOX_OPEN", "");
   vi.spyOn(console, "error").mockImplementation(() => {});
   vi.spyOn(console, "info").mockImplementation(() => {});
 });
@@ -144,6 +147,14 @@ describe("POST /api/billing/apple/verify", () => {
     expect((await call(verify, { body: { transactions: [forged] } })).status).toBe(422);
   });
 
+  it("422 testOnly for a sandbox purchase on an account not meant to test with (security F2)", async () => {
+    vi.stubEnv("APPLE_SANDBOX_ACCOUNTS", "tim@gmail.com");
+    const out = await call(verify, { body: { transactions: [purchase(ME)] } });
+    expect(out.status).toBe(422);
+    expect(out.body).toEqual({ error: "Test purchases unlock Premium on test accounts only.", testOnly: true });
+    expect(db.row("profiles", ME)).toBeUndefined();
+  });
+
   it("503 when the database can't be read, so the app keeps the transaction", async () => {
     db.state.fail.push({ table: "apple_subscriptions", op: "select", error: { code: "08006", message: "down" } });
     expect((await call(verify, { body: { transactions: [purchase(ME)] } })).status).toBe(503);
@@ -198,6 +209,17 @@ describe("POST /api/auth/apple/token", () => {
     vi.stubGlobal("fetch", fetch);
     return fetch;
   }
+
+  it("GET says whether the key is set, so the submission check can read it (F7)", async () => {
+    const before = await tokenKey();
+    expect(before.headers.get("cache-control")).toBe("no-store");
+    expect(await before.json()).toEqual({ configured: false });
+    configured();
+    const after = await tokenKey();
+    const text = await after.text();
+    expect(JSON.parse(text)).toEqual({ configured: true });
+    expect(text).not.toContain("TEAM");
+  });
 
   it("keeps nothing, says so in the log, and answers 200 while the key isn't set (T8)", async () => {
     const fetch = appleAnswers("001234.me");

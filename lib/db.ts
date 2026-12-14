@@ -52,6 +52,10 @@ export interface AuthedUser {
   /** The account's email, when it has one: checkout hands it to Stripe
    *  so receipts reach the inbox the account signs in with. */
   email?: string | null;
+  /** The account's `user_metadata` as GoTrue holds it now, not as the
+   *  token carried it when it was minted: the AI consent is read here,
+   *  so a Withdraw holds on every device at once (lib/ai-consent-server.ts). */
+  metadata?: Record<string, unknown> | null;
 }
 
 /**
@@ -83,6 +87,7 @@ export async function resolveAuthHeader(
           id: data.user.id,
           anonymous: data.user.is_anonymous ?? false,
           email: data.user.email || null,
+          metadata: data.user.user_metadata ?? null,
         },
       };
     }

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { ErrorLine } from "@/components/ui/ErrorState";
 import { InfoRow, PAGE_CLASS, PickerMark, Section, Toggle } from "@/components/settings/Rows";
@@ -33,6 +34,7 @@ import { useNativeApp } from "@/lib/use-native";
 import {
   askPermission,
   permission,
+  remindersOffered,
   reschedule,
   sendNativeTest,
   TEST_DELAY_S,
@@ -66,6 +68,17 @@ const DEFAULT_HOUR = 20;
 export default function NotificationsPage() {
   const native = useNativeApp();
   return native ? <NativeNotifications /> : <WebNotifications />;
+}
+
+/** A build that can't ring a reminder: back to Settings, which has no row for it. */
+function NoReminder() {
+  const router = useRouter();
+  useEffect(() => router.replace("/settings"), [router]);
+  return (
+    <main className={PAGE_CLASS}>
+      <ScreenHeader title="Notifications" back={{ href: "/settings", label: "Settings" }} />
+    </main>
+  );
 }
 
 /** The section's footer, the same promise on the web and in the app. */
@@ -146,17 +159,12 @@ function NativeNotifications() {
     });
   }
 
-  if (perm === "unavailable") {
-    /* A build without the plugin (TestFlight 5.1 and 7): no switch that
-       could not ring (COPY-RULES, "True or gone"). */
-    return (
-      <main className={PAGE_CLASS}>
-        <ScreenHeader title="Notifications" back={{ href: "/settings", label: "Settings" }} />
-        <Section title="Reminders" className="mt-5">
-          <InfoRow label="Daily reminder" value="Off" note="This version of the app can't set one." />
-        </Section>
-      </main>
-    );
+  if (perm === "unavailable" || remindersOffered() === "no") {
+    /* A build without the plugin (TestFlight 5.1 and 7, or a 1.0 cut
+       without it at D2): the reminder is gone, not "can't" (COPY-RULES,
+       "True or gone"; review fix F6). Settings draws no row for it, so
+       only an old link lands here, and it goes back. */
+    return <NoReminder />;
   }
 
   const reminderOn = prefs.reminderHour !== null;

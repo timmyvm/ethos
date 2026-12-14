@@ -51,6 +51,8 @@ const OTHER = "0b7d4c1a-5e2f-4a3b-8c9d-1e2f3a4b5c6d";
 const G1 = "a1a1a1a1-1111-4111-8111-111111111111";
 const G2 = "b2b2b2b2-2222-4222-8222-222222222222";
 const GONE = "c3c3c3c3-3333-4333-8333-333333333333";
+/** A real account nobody listed for test purchases (lib/apple-sandbox.ts). */
+const STRANGER = "d4d4d4d4-4444-4444-8444-444444444444";
 
 const DAY = 86_400_000;
 const BACKSTOP = 3 * DAY;
@@ -81,10 +83,11 @@ function guestEmail(id: string) {
 }
 
 function world(opts: { api?: boolean } = {}) {
-  const db = fakeDb([ME, OTHER, G1, G2]);
+  const db = fakeDb([ME, OTHER, G1, G2, STRANGER]);
   const people: Record<string, Record<string, unknown>> = {
     [ME]: { email: "me@example.com", app_metadata: { provider: "email" } },
     [OTHER]: { email: "tim@gmail.com", app_metadata: { provider: "google" } },
+    [STRANGER]: { email: "new@example.com", app_metadata: { provider: "apple" } },
     [G1]: { email: guestEmail(G1), app_metadata: { guest_login: true } },
     [G2]: { email: guestEmail(G2), app_metadata: { guest_login: true } },
   };
@@ -135,9 +138,15 @@ let info: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
   info = vi.spyOn(console, "info").mockImplementation(() => {});
   vi.spyOn(console, "error").mockImplementation(() => {});
+  // The two real accounts below test with sandbox purchases, as the
+  // review notes' second account and Timothy's own do; STRANGER is not
+  // listed (lib/apple-sandbox.ts).
+  vi.stubEnv("APPLE_SANDBOX_ACCOUNTS", "Me@Example.com, tim@gmail.com");
+  vi.stubEnv("APPLE_SANDBOX_OPEN", "");
 });
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
 });
 
 function lines(evt: string): Record<string, unknown>[] {
@@ -229,6 +238,8 @@ function facts(t: Partial<TransactionFacts> & { signedAt: number }): Transaction
     productId: APPLE_PREMIUM_PRODUCT,
     environment: "Sandbox",
     appAccountToken: ME,
+    purchasedAt: t.signedAt,
+    bought: true,
     expiresAt: t.signedAt + 30 * DAY,
     revokedAt: null,
     ...t,
@@ -422,6 +433,7 @@ describe("Stripe's checkout beside the App Store", () => {
   function checkoutWorld() {
     const stripe = fakeStripe();
     const db = fakeDb([ME]);
+    db.state.accounts.set(ME, { email: "me@example.com" });
     return { stripe, db, deps: { stripe: stripe.asStripe(), db: db.asClient(), now: () => new Date(T0) } };
   }
   const opts = { userId: ME, email: null, site: "https://speakethos.com", returnTo: "/you" };
@@ -567,6 +579,155 @@ describe("verify: binding a purchase to the account", () => {
 
 // ---------------------------------------------------------------------
 
+describe("a new purchase after a plan ended (review fix F1)", () => {
+  /** The same Apple Account subscribes again: Apple keeps the original transaction id; the token is the new account. */
+  const again = (token: string, at: number, t: Partial<Parameters<typeof transaction>[0]> = {}) =>
+    purchase(token, { transactionId: "2000000003", signedDate: at, purchaseDate: at, ...t });
+
+  it("binds to the account that bought it once the other real account's plan has ended", async () => {
+    const w = world();
+    await verifyForAccount(w.deps, OTHER, [purchase(OTHER)]);
+    w.at(T0 + 40 * DAY);
+    const out = await verifyForAccount(w.deps, ME, [again(ME, T0 + 40 * DAY)]);
+    expect(out).toMatchObject({ kind: "ok", premium: true, plan: { status: 1 } });
+    expect(w.row()).toMatchObject({ user_id: ME, last_transaction_id: "2000000003" });
+    expect(w.profile(ME)).toMatchObject({ premium: true, premium_source: "apple" });
+    expect(w.profile(OTHER)?.premium).toBe(false);
+    // The token already names the buyer: nothing to write at Apple.
+    expect(w.api.calls.filter((c) => c.op === "setAppAccountToken")).toEqual([]);
+    expect(lines("apple.verify").at(-1)).toMatchObject({ moved: 1, outcome: "ok" });
+  });
+
+  it("then answers the old account's Restore with the new one, masked", async () => {
+    const w = world();
+    await verifyForAccount(w.deps, OTHER, [purchase(OTHER)]);
+    w.at(T0 + 40 * DAY);
+    await verifyForAccount(w.deps, ME, [again(ME, T0 + 40 * DAY)]);
+    expect(await verifyForAccount(w.deps, OTHER, [again(ME, T0 + 40 * DAY)])).toEqual({
+      kind: "other_account",
+      account: "m•••@example.com",
+    });
+  });
+
+  it("binds there when Apple's notification arrives before the app's verify", async () => {
+    const w = world();
+    await verifyForAccount(w.deps, OTHER, [purchase(OTHER)]);
+    w.at(T0 + 40 * DAY);
+    const n = notification(chain, {
+      type: "SUBSCRIBED",
+      subtype: "RESUBSCRIBE",
+      signedDate: T0 + 40 * DAY,
+      transaction: transaction({ signedDate: T0 + 40 * DAY, purchaseDate: T0 + 40 * DAY, transactionId: "2000000003", appAccountToken: ME }),
+    });
+    expect(await notify(w, n)).toBe("synced");
+    expect(w.row()?.user_id).toBe(ME);
+    expect(w.profile(ME)?.premium).toBe(true);
+    expect(w.profile(OTHER)?.premium).toBe(false);
+    expect((await verifyForAccount(w.deps, ME, [again(ME, T0 + 40 * DAY)])).kind).toBe("ok");
+  });
+
+  it("never takes a plan that is still running", async () => {
+    const w = world();
+    await verifyForAccount(w.deps, OTHER, [purchase(OTHER)]);
+    w.at(T0 + 10 * DAY);
+    const out = await verifyForAccount(w.deps, ME, [again(ME, T0 + 10 * DAY)]);
+    expect(out).toEqual({ kind: "other_account", account: "t•••@gmail.com" });
+    expect(w.row()?.user_id).toBe(OTHER);
+  });
+
+  it("never moves a plan on a renewal, whatever its token says", async () => {
+    const w = world();
+    await verifyForAccount(w.deps, OTHER, [purchase(OTHER)]);
+    w.at(T0 + 40 * DAY);
+    const renewal = again(ME, T0 + 40 * DAY, { transactionReason: "RENEWAL" });
+    expect((await verifyForAccount(w.deps, ME, [renewal])).kind).toBe("other_account");
+    expect(w.row()?.user_id).toBe(OTHER);
+  });
+
+  it("never lets an old purchase take back a plan that moved on and still runs", async () => {
+    const w = world();
+    await verifyForAccount(w.deps, G1, [purchase(G1)]);
+    await verifyForAccount(w.deps, ME, [purchase(G1)]);
+    w.at(T0 + 31 * DAY);
+    const renewed = purchase(G1, { transactionId: "2000000002", signedDate: T0 + 30 * DAY, purchaseDate: T0 + 30 * DAY, transactionReason: "RENEWAL" });
+    await verifyForAccount(w.deps, ME, [renewed]);
+    // G1's phone still holds the first purchase, made for G1.
+    expect((await verifyForAccount(w.deps, G1, [purchase(G1)])).kind).toBe("other_account");
+    expect(w.row()?.user_id).toBe(ME);
+  });
+});
+
+describe("sandbox purchases count only on accounts meant to test with (review fix, security F2)", () => {
+  it("give an unlisted real account nothing: no row, no Premium, and the log says so", async () => {
+    const w = world();
+    const out = await verifyForAccount(w.deps, STRANGER, [purchase(STRANGER)]);
+    expect(out).toEqual({ kind: "test_only" });
+    expect(w.row()).toBeUndefined();
+    expect(w.profile(STRANGER)).toBeUndefined();
+    expect(lines("apple.sandbox_refused")).toEqual([{ evt: "apple.sandbox_refused", ref: ref("2000000001"), from: "verify" }]);
+    expect(lines("apple.verify").at(-1)).toMatchObject({ sandbox: 1, outcome: "test_only" });
+  });
+
+  it("count on a guest account, App Review's demo sign-in, with nothing listed", async () => {
+    vi.stubEnv("APPLE_SANDBOX_ACCOUNTS", "");
+    const w = world();
+    expect(await verifyForAccount(w.deps, G1, [purchase(G1)])).toMatchObject({ kind: "ok", premium: true });
+  });
+
+  it("count on any account while APPLE_SANDBOX_OPEN is on (a build in review)", async () => {
+    vi.stubEnv("APPLE_SANDBOX_OPEN", "1");
+    const w = world();
+    expect(await verifyForAccount(w.deps, STRANGER, [purchase(STRANGER)])).toMatchObject({ kind: "ok", premium: true });
+  });
+
+  it("stop counting once the door closes: the plan bought while it was open ends at its next write", async () => {
+    vi.stubEnv("APPLE_SANDBOX_OPEN", "1");
+    const w = world();
+    await verifyForAccount(w.deps, STRANGER, [purchase(STRANGER)]);
+    vi.stubEnv("APPLE_SANDBOX_OPEN", "");
+    w.at(T0 + DAY);
+    expect(await writeAppleEntitlement(w.deps.db, STRANGER, new Date(T0 + DAY))).toBe(false);
+    expect(w.profile(STRANGER)?.premium).toBe(false);
+  });
+
+  it("a production purchase counts on every account", async () => {
+    const w = world();
+    const out = await verifyForAccount(w.deps, STRANGER, [purchase(STRANGER, { environment: "Production" })]);
+    expect(out).toMatchObject({ kind: "ok", premium: true, plan: { environment: "Production" } });
+  });
+
+  it("a guest's sandbox plan does not move to an unlisted real account on Restore", async () => {
+    const w = world();
+    await verifyForAccount(w.deps, G1, [purchase(G1)]);
+    expect(await verifyForAccount(w.deps, STRANGER, [purchase(G1)])).toEqual({ kind: "test_only" });
+    expect(w.row()?.user_id).toBe(G1);
+    expect(w.profile(G1)?.premium).toBe(true);
+  });
+
+  it("a notification for an unlisted account writes nothing", async () => {
+    const w = world();
+    const n = notification(chain, { type: "SUBSCRIBED", signedDate: T0, transaction: transaction({ signedDate: T0, appAccountToken: STRANGER }) });
+    expect(await notify(w, n)).toBe("test_only");
+    expect(w.row()).toBeUndefined();
+    expect(w.profile(STRANGER)).toBeUndefined();
+  });
+
+  it("is not handed Premium by Stripe's writer either", async () => {
+    vi.stubEnv("APPLE_SANDBOX_OPEN", "1");
+    const w = world();
+    await verifyForAccount(w.deps, STRANGER, [purchase(STRANGER)]);
+    vi.stubEnv("APPLE_SANDBOX_OPEN", "");
+    // A web plan wrote Premium since (its own writer, lib/billing.ts), and now ends.
+    Object.assign(w.db.row("profiles", STRANGER) as Record<string, unknown>, {
+      premium: true,
+      premium_source: "stripe",
+      premium_until: new Date(T0 + 2 * DAY).toISOString(),
+    });
+    expect(await writePaidPremium(w.deps.db, STRANGER, "stripe", false, null, new Date(T0 + DAY))).toBe(false);
+    expect(w.profile(STRANGER)).toMatchObject({ premium: false, premium_source: null });
+  });
+});
+
 describe("notifications (V2)", () => {
   const sub = (signedDate: number, t: Partial<Parameters<typeof transaction>[0]> = {}) =>
     transaction({ signedDate, appAccountToken: ME, ...t });
@@ -703,7 +864,13 @@ describe("notifications (V2)", () => {
     await verifyForAccount(w.deps, G1, [purchase(G1)]);
     await verifyForAccount(w.deps, G2, [purchase(G1)]);
     w.at(T0 + 30 * DAY);
-    const renewed = transaction({ signedDate: T0 + 30 * DAY, transactionId: "2000000002", purchaseDate: T0 + 30 * DAY, appAccountToken: G1 });
+    const renewed = transaction({
+      signedDate: T0 + 30 * DAY,
+      transactionId: "2000000002",
+      purchaseDate: T0 + 30 * DAY,
+      appAccountToken: G1,
+      transactionReason: "RENEWAL",
+    });
     await notify(w, notification(chain, { type: "DID_RENEW", signedDate: T0 + 30 * DAY, transaction: renewed }));
     expect(w.row()?.user_id).toBe(G2);
     expect(w.profile(G2)?.premium).toBe(true);

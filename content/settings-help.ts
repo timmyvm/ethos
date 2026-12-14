@@ -33,9 +33,11 @@ export const NATIVE_CANCEL_ANSWER =
   "Settings, Plan, Manage plan, then Manage subscription, which opens Apple's subscriptions. Cancel there. Premium runs to the end of the month you paid for.";
 
 /** The FAQ as this phone reads it: inside the app, the reminder's answer names no Home Screen (#570), and cancelling is Apple's (C1). */
-export function faqFor(native: boolean): readonly { q: string; a: string }[] {
+export function faqFor(native: boolean, reminders = true): readonly { q: string; a: string }[] {
   if (!native) return FAQ;
-  return FAQ.map((f) =>
+  /* A build that can't ring a reminder has no reminder to answer for (review fix F6). */
+  const asked = reminders ? FAQ : FAQ.filter((f) => f.q !== "Why didn't my reminder come?");
+  return asked.map((f) =>
     f.q === "Why didn't my reminder come?"
       ? { ...f, a: NATIVE_REMINDER_ANSWER }
       : f.q === "How do I cancel Premium?"

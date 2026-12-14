@@ -79,10 +79,10 @@ When a run fails, the red step has the reason:
 10. On the iPhone, check:
     - The launch screen shows Demos on white (on black-grey in dark mode), then the wordmark rises under him without him moving.
     - Record works, and the mic ask reads "Ethos records your voice and sends each recording to be transcribed and scored for pauses, pace and fillers."
-    - Choose Video on the recorder: the camera ask reads "Ethos uses the camera when you choose Video, take a profile photo, or record a video to upload. The recorder's video stays on your iPhone."
+    - Settings, Profile, take a photo: the camera ask reads "Ethos uses the camera when you take a profile photo or record a video to upload." (the recorder offers no Video on an iPhone).
     - Settings, Appearance, Dark: the status bar's clock turns light. Light: dark.
     - Sign in with Google opens a sheet over the app and comes back signed in (needs step 11 first).
-    - Settings, Notifications reads "Daily reminder, Not yet".
+    - Settings, Notifications holds the daily reminder's switch; a build without the notification plugin draws no Notifications row.
     - Airplane mode, then force-quit and open the app: it opens on what it last saw (the service worker) or on "You're offline" with Try again.
 
 ## Supabase: let Google come back to the app

@@ -21,6 +21,13 @@
  *
  * The page never waits on this: a failure here costs only the revoke at
  * deletion, which never blocks deleting anyway (C10).
+ *
+ * GET answers `{ configured }`: whether this server holds the Sign in
+ * with Apple key (T8). Without it no token is kept at sign-in, and
+ * deleting an Apple account revokes nothing, which App Review checks
+ * (5.1.1(v)). The submission checklist reads it before every submission
+ * (docs/native/app-review.md, review fix F7). Nothing secret: no key, no
+ * id, no account.
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -41,6 +48,10 @@ const CODE = /^[A-Za-z0-9._-]{1,1024}$/;
 
 function log(evt: string, fields: Record<string, unknown> = {}, level: "info" | "error" = "info") {
   (level === "error" ? console.error : console.info)(JSON.stringify({ evt, ...fields }));
+}
+
+export async function GET() {
+  return NextResponse.json({ configured: siwaConfig() !== null }, { headers: { "Cache-Control": "no-store" } });
 }
 
 export async function POST(req: NextRequest) {

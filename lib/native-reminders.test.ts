@@ -62,6 +62,7 @@ import {
   cancelNative,
   permission,
   planReminders,
+  remindersOffered,
   reschedule,
   sendNativeTest,
   tapGoesTo,
@@ -79,6 +80,18 @@ beforeEach(() => {
 afterEach(() => {
   if (was === undefined) delete process.env.TZ;
   else process.env.TZ = was;
+});
+
+describe("whether this build can ring one (review fix F6)", () => {
+  it("reads the bridge's list without a call", () => {
+    const bridge = (names: string[]) => ({ Capacitor: { PluginHeaders: names.map((name) => ({ name, methods: [] })) } });
+    expect(remindersOffered(bridge(["EthosNative", "LocalNotifications"]))).toBe("yes");
+    // TestFlight 5.1 and 7, or a 1.0 cut without it at D2: the row, the answer and the page go.
+    expect(remindersOffered(bridge(["EthosNative", "NativePurchases"]))).toBe("no");
+    expect(remindersOffered(bridge([]))).toBe("no");
+    expect(remindersOffered({ Capacitor: {} })).toBe("unknown");
+    expect(remindersOffered(null)).toBe("unknown");
+  });
 });
 
 describe("what is booked", () => {

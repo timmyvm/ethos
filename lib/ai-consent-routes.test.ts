@@ -6,20 +6,30 @@ import type { NextRequest } from "next/server";
  * each of the four routes that reach OpenAI or Anthropic answers 428
  * without the current version, before a limiter slot or Whisper; with it,
  * the route goes on (here to its limiter, set to refuse, so nothing past
- * the gate needs faking). A session's yes is read from its verified
- * token; a caller with no session needs the device's header. Local mode
- * (no service key) asks for nothing.
+ * the gate needs faking). A session's yes is read from the account's
+ * record as GoTrue holds it now, never from the token's claims; a caller
+ * with no session needs the device's header. Local mode (no service key)
+ * asks for nothing.
  */
 
-const h = vi.hoisted(() => ({ limited: 0, transcribed: 0 }));
+const h = vi.hoisted(() => ({
+  limited: 0,
+  transcribed: 0,
+  /** GoTrue's current user_metadata by account, where it differs from what the token was minted with. */
+  records: new Map<string, Record<string, unknown>>(),
+}));
 
 vi.mock("@/lib/db", () => {
-  /* A JWT's subject is the verified user, as GoTrue would answer for it. */
+  /* A JWT's subject is the verified user, as GoTrue would answer for it:
+     its current record, which is what the token was minted with unless
+     the account changed since (h.records). */
   const userOf = (header: string | null) => {
     if (!header?.startsWith("Bearer ")) return null;
     try {
       const claims = JSON.parse(Buffer.from(header.slice(7).split(".")[1], "base64url").toString("utf8"));
-      return typeof claims.sub === "string" ? { id: claims.sub, anonymous: false, email: null } : null;
+      if (typeof claims.sub !== "string") return null;
+      const metadata = h.records.get(claims.sub) ?? claims.user_metadata ?? null;
+      return { id: claims.sub, anonymous: false, email: null, metadata };
     } catch {
       return null;
     }
@@ -76,7 +86,7 @@ import { POST as say } from "@/app/api/say/route";
 import { POST as words } from "@/app/api/words/route";
 import { GET as status } from "@/app/api/ai-consent/route";
 import { AI_CONSENT_COPY, AI_CONSENT_HEADER, AI_CONSENT_VERSION, isAiConsentRefusal } from "@/lib/ai-consent";
-import { aiConsentEnforced, aiConsentGiven, verifiedClaims } from "@/lib/ai-consent-server";
+import { aiConsentEnforced, aiConsentGiven } from "@/lib/ai-consent-server";
 import { HOSTILE_PROMPTS } from "@/lib/hostile";
 
 const ME = "6f1c2b9e-0d4a-4c1e-9a77-3b2f5e8d1c40";
@@ -153,6 +163,7 @@ function enforce() {
 beforeEach(() => {
   h.limited = 0;
   h.transcribed = 0;
+  h.records.clear();
   vi.spyOn(console, "info").mockImplementation(() => {});
 });
 afterEach(() => {
@@ -185,6 +196,23 @@ describe("the four AI routes and the yes", () => {
         const res = await route.call({ bearer: token(AGREED) });
         expect(res.status).toBe(429);
         expect(h.limited).toBeGreaterThan(0);
+      });
+
+      it("answers 428 to a token minted with the yes after the account withdrew it on another device (security F1)", async () => {
+        enforce();
+        const minted = token(AGREED);
+        h.records.set(ME, { ai_consent: null });
+        const res = await route.call({ bearer: minted });
+        expect(res.status).toBe(428);
+        expect(h.limited).toBe(0);
+        expect(h.transcribed).toBe(0);
+      });
+
+      it("goes on with a token minted before the yes, once the account holds it", async () => {
+        enforce();
+        const minted = token();
+        h.records.set(ME, AGREED);
+        expect((await route.call({ bearer: minted })).status).toBe(429);
       });
 
       it("never takes the device's header for a session's own record", async () => {
@@ -236,17 +264,13 @@ describe("lib/ai-consent-server", () => {
     expect(aiConsentEnforced()).toBe(true);
   });
 
-  it("trusts a token's claims only for the subject the route verified", () => {
-    expect(verifiedClaims(`Bearer ${token(AGREED)}`, ME)?.user_metadata).toEqual(AGREED);
-    expect(verifiedClaims(`Bearer ${token(AGREED)}`, "someone-else")).toBeNull();
-    expect(verifiedClaims("Bearer nope", ME)).toBeNull();
-    expect(verifiedClaims(null, ME)).toBeNull();
-  });
-
-  it("reads a session's record and a sessionless device's header, never one for the other", () => {
+  it("reads a session's current record and a sessionless device's header, never one for the other", () => {
     const req = (c: Caller) => new Request("http://test.local/x", { headers: headers(c) });
-    expect(aiConsentGiven(req({ bearer: token(AGREED) }), { id: ME })).toBe(true);
-    expect(aiConsentGiven(req({ bearer: token(), device: true }), { id: ME })).toBe(false);
+    expect(aiConsentGiven(req({ bearer: token() }), { id: ME, metadata: AGREED })).toBe(true);
+    // The token's claims never count: only the record GoTrue answered with.
+    expect(aiConsentGiven(req({ bearer: token(AGREED) }), { id: ME, metadata: {} })).toBe(false);
+    expect(aiConsentGiven(req({ bearer: token(AGREED) }), { id: ME })).toBe(false);
+    expect(aiConsentGiven(req({ bearer: token(), device: true }), { id: ME, metadata: {} })).toBe(false);
     expect(aiConsentGiven(req({ device: true }), null)).toBe(true);
     expect(aiConsentGiven(req({}), null)).toBe(false);
   });

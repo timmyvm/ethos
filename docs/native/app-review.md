@@ -27,7 +27,7 @@ Sign in: on the first screen tap Sign in at the top and use the demo account abo
 
 To see a score: on Today tap Start, then Record, allow the microphone, talk for 30 to 60 seconds and tap Stop. The result shows the Ethos score out of 1000, up to three stars and one line from Demos tied to a number or a moment in the recording. A free account gets 3 scored recordings a day; after that a recording is still measured and reads "Ethos score back tomorrow".
 
-Third-party AI (5.1.2(i)): when a new account's first recording stops, before anything leaves the phone, a sheet names both services and asks: OpenAI turns the audio into words, and Anthropic writes the feedback from those words and the numbers. Agree sends it. Not now sends nothing and keeps the recording on the phone. Hostile Q&A, Say it better and Upload ask on first open. Withdraw in Settings, Privacy and data. AI feedback is labelled, with Report this under it.
+Third-party AI (5.1.2(i)): when a new account's first recording stops, it goes to Ethos's own server, which passes nothing to either AI service and answers with a sheet naming both: OpenAI turns the audio into words, and Anthropic writes the feedback from those words and the numbers. Agree sends it on. Not now keeps the recording on the phone, and the server keeps nothing. Hostile Q&A, Say it better and Upload ask on first open. Withdraw in Settings, Privacy and data. AI feedback is labelled, with Report this under it.
 
 In-app purchase: Ethos Premium is one auto-renewable subscription (com.speakethos.app.premium.monthly, 1 month). Open Practice and tap Unlock, or open You and tap Premium. The sheet shows the App Store price, the renewal terms, Subscribe, Restore, Terms of Use (Apple's standard EULA) and Privacy. Restore is also in Settings, Plan. A plan bought on a demo sign-in moves to the demo sign-in that restores it; one bought on the second account stays there, and Restore elsewhere names that account. The app offers no other way to pay.
 
@@ -38,7 +38,7 @@ Account (5.1.1(v)): recordings, scores, the streak and Premium are kept on the a
 Ethos is for people 16 and over. Choosing Under 16 in the introduction locks sign-up on that device by design; delete and reinstall the app to start again. The app is available in Australia. Tested on IPHONE_MODEL (iOS IOS_VERSION) and IPAD_MODEL (iPadOS IPADOS_VERSION). Services: Supabase (accounts and storage), OpenAI and Anthropic (above), Vercel (hosting). The interface is Ethos's own phone-first web app shown in WebKit; new features come with a new build and are named in its notes.
 ```
 
-As written: 3,849 bytes with the placeholders, about 3,860 filled in (an email of 25 characters, "iPhone 16 Pro", "iPad Air 11-inch (M3)", two versions like "26.2"). Every variant below only removes words.
+As written: 3,904 bytes with the placeholders, about 3,915 filled in (an email of 25 characters, "iPhone 16 Pro", "iPad Air 11-inch (M3)", two versions like "26.2"). Every variant below only removes words.
 
 ### Variants, applied before pasting
 
@@ -50,7 +50,7 @@ As written: 3,849 bytes with the placeholders, about 3,860 filled in (an email o
 | Download your data has no share sheet in the app (P2b) | Drop "the share sheet for Download your data, ". |
 | Settings, Privacy and data has no AI scoring row (P2b) | Drop "Withdraw in Settings, Privacy and data. " |
 | Report this is not rendered under the labels (Wave 3) | Drop ", with Report this under it". |
-| The Sign in with Apple key is not in Vercel (T8) | Drop "revokes Sign in with Apple, ". Better: do T8 before submitting. Apple requires the revoke at deletion, and without the key no token is kept at sign-in, so deletion goes ahead, revokes nothing and logs `apple.revoke_no_token` with `"key":"missing"`. |
+| The Sign in with Apple key is not in Vercel (T8) | **Do not submit.** Apple requires the revoke at deletion (5.1.1(v)), and without the key no token is kept at sign-in, so deleting an Apple account revokes nothing and logs `apple.revoke_no_token` with `"key":"missing"`: a reviewer who checks the Apple Account's list still finds Ethos. `curl https://speakethos.com/api/auth/apple/token` must answer `{"configured":true}` first (review fix F7). |
 | The second account never agreed to the AI sheet | Drop "It has already agreed to the AI sheet below." |
 
 ### Every sentence, traced
@@ -69,7 +69,7 @@ As written: 3,849 bytes with the placeholders, about 3,860 filled in (an email o
 | Each guest sign-in makes a new account, at the introduction; sign-out deletes it | `docs/guest-login.md`, What it does and Wiped; `app/api/guest/route.ts` |
 | Today, Start, Record, Stop; score out of 1000, three stars, one line from Demos | `lib/home.ts` `todayHref`; `components/RepResult.tsx`; `lib/glance.ts` `glanceLine`; `lib/metrics.ts` `starsFor` |
 | 3 scored a day, then "Ethos score back tomorrow" | `lib/metering.ts` `DAILY_GRANT`; `lib/allowance-copy.ts` `CAPPED_LINE` |
-| The AI sheet after Stop, both services named, Agree and Not now | `lib/ai-consent.ts` `AI_PROCESSORS`, `AI_CONSENT_COPY`; `components/AiConsentGate.tsx`; the recorder's outbox keeps the take on Not now and Today says "Recording kept until you agree" |
+| The recording reaches Ethos's server, which passes nothing on before the yes; the sheet names both services, Agree and Not now | `app/api/analyze/route.ts` answers 428 before Whisper, Claude or storing anything (`lib/ai-consent-server.ts`, read from the account's current record); `lib/ai-consent.ts` `AI_PROCESSORS`, `AI_CONSENT_COPY`; `components/AiConsentGate.tsx`; the recorder's outbox keeps the take on Not now and Today says "Recording kept until you agree" |
 | Hostile Q&A, Say it better and Upload ask on first open | `app/hostile/layout.tsx`, `app/say/layout.tsx`, `app/upload/layout.tsx` (P2a) |
 | Withdraw in Settings, Privacy and data | `app/settings/data/page.tsx`, the AI scoring row (P2b) |
 | AI feedback labelled, Report this under it | "AI-generated feedback" in `components/RepResult.tsx`, "AI-generated question" in `app/hostile/page.tsx`; `components/AiReport.tsx` (rendered at Wave 3) |
@@ -108,16 +108,17 @@ What a reviewer sees on it: Today, its recordings in the Log, and Settings, Plan
 
 Two rules decide the order of the video, the phone matrix and the second account's plan, all bought with Timothy's own Apple Account on TestFlight:
 - **Apple:** a TestFlight plan renews daily. Cancelled, it runs to the end of its day, and while it runs the same Apple Account cannot buy it again.
-- **Our server:** a plan stays on the Ethos account it is bound to while that account exists, ended or not (`lib/apple-billing.ts` `bindingFor`; one Apple Account keeps one original transaction id in the group). From a guest account it moves, from a deleted one it binds anew, and from a live real account it answers "This plan is on another Ethos account". So once the second account holds Timothy's plan, that Apple Account can buy or restore on no other Ethos account.
+- **Our server:** a running plan stays on the Ethos account it is bound to (`lib/apple-billing.ts` `bindingFor`; one Apple Account keeps one original transaction id in the group). From a guest account it moves, from a deleted one it binds anew, and from a live real account Restore answers "This plan is on another Ethos account". Once that plan has ended, the same Apple Account can subscribe again on any Ethos account: Apple signs the new purchase for the account that bought it, and the server binds it there (review fix F1).
+- **Test purchases:** a sandbox purchase (TestFlight and App Review buy in the sandbox, for nothing) gives Premium only on a guest account, on an account listed in Vercel's `APPLE_SANDBOX_ACCOUNTS` (addresses or account ids, comma-separated), or on any account while `APPLE_SANDBOX_OPEN=1` (`lib/apple-sandbox.ts`). Anywhere else it is refused with "Test purchases unlock Premium on test accounts only." and an `apple.sandbox_refused` line. So list the second account's address (and your own, for tests on it) before T26, and set `APPLE_SANDBOX_OPEN=1` from submission until approval, since a reviewer may buy on an account they made with Sign in with Apple. Remove it once approved.
 
 The order that works with both:
 1. **T27, the video** (Wed evening, after push 2; section 4). Its account buys on camera; once the camera stops, the plan is cancelled in Apple's sheet and the account deleted, which deletes the plan's row. This is also D3's verified sandbox purchase.
 2. **Wait for that plan to end**, about a day after the purchase. A guest account's Settings, Plan, Restore purchases then reads "No App Store plan is running on this Apple Account." T19's legs without a purchase can run meanwhile.
 3. **T19's purchase legs** (section 5, legs 5 to 8). One fresh purchase on a guest account, moved by Restore, ending on an iPad guest account that is deleted.
-4. **T26, straight after, and before that plan's first renewal a day later.** Until then, sign in on the phones only to guest accounts, the accounts the matrix deletes, and the second account: StoreKit hands a renewal to whichever account is signed in when it lands (`lib/native-store.ts` `startStore`), and the server binds it there if the plan's last account is gone. Then, in the TestFlight app, sign in to the second account and open Settings, Plan, **Restore purchases** (not Subscribe: the plan from step 3 is still running). The server binds it to the second account, because the account it was last on is gone. Then Settings, Plan, Manage plan, **Manage subscription**, and cancel it in Apple's sheet. It ends within a day; a reviewer who signs in before then sees Premium until that date and can still buy on a guest sign-in.
-5. **After T26**, Timothy's Apple Account buys on no other Ethos account. If a later test needs one, delete the second account and make it again (T25).
+4. **T26, straight after, and before that plan's first renewal a day later.** Until then, sign in on the phones only to guest accounts, the accounts the matrix deletes, and the second account: StoreKit hands a renewal to whichever account is signed in when it lands (`lib/native-store.ts` `startStore`), and the server binds it there if the plan's last account is gone. Then, in the TestFlight app, sign in to the second account and open Settings, Plan, **Restore purchases** (not Subscribe: the plan from step 3 is still running). The server binds it to the second account, because the account it was last on is gone; it reads "Test purchases unlock Premium on test accounts only." instead if the second account is not in `APPLE_SANDBOX_ACCOUNTS` yet. Then Settings, Plan, Manage plan, **Manage subscription**, and cancel it in Apple's sheet. It ends within a day; a reviewer who signs in before then sees Premium until that date and can still buy on a guest sign-in.
+5. **After T26**, once the second account's plan has ended (about a day after the cancel), Timothy's Apple Account can subscribe again on any other Ethos account, and that purchase binds where it was made. Restore elsewhere still names the second account while its plan runs.
 
-If push 2 slips, keep the order and move every step by the same amount. If the binding rule changes so that an ended plan moves to whoever buys it again (open with the integrator), step 5 goes away; the Apple rule still keeps one fresh purchase a day.
+If push 2 slips, keep the order and move every step by the same amount. The Apple rule still keeps one fresh purchase a day.
 
 **Before every submission and resubmission** (T23): sign in to the second account once on the phone. It lands on Today, Settings, Plan reads Free, and Settings, Privacy and data shows the AI scoring row allowed. If a reviewer deleted it, make it again (T25, fifteen minutes plus the recordings) and update the notes.
 
@@ -160,7 +161,7 @@ Attached in App Review Information (T20). It shows, in one take, what a reviewer
 | 0:00 | From the Home Screen, tap Ethos | The native launch screen handing over to the first screen |
 | 0:03 | Tap Sign in at the top, Continue with Apple, approve in Apple's sheet | Sign in with Apple as the system sheet; landing on Today with no question after it |
 | 0:11 | Today: Start, Record. iOS asks for the microphone: Allow. Talk about 20 seconds, then Stop | The system permission with nothing of ours before it (5.1.1(iv)); the take's wave |
-| 0:38 | "Before Ethos scores this" names OpenAI and Anthropic: Agree. Wait for the result and hold on it 3 seconds | The consent before anything leaves the phone (5.1.2(i)); the score out of 1000, the stars, Demos's line with its moment |
+| 0:38 | "Before Ethos scores this" names OpenAI and Anthropic: Agree. Wait for the result and hold on it 3 seconds | The consent before anything reaches OpenAI or Anthropic (5.1.2(i)); the score out of 1000, the stars, Demos's line with its moment |
 | 0:52 | Practice tab, Unlock: the sheet with the App Store price. Subscribe, confirm in Apple's sheet, "You're in" | StoreKit's own purchase sheet; Terms of Use and Privacy on the sheet |
 | 1:04 | Settings, Plan: "Billed by Apple". Tap Restore purchases and let its line show | Restore (3.1.1) |
 | 1:09 | Settings, Notifications, Daily reminder on, Allow in iOS's prompt | Local notifications (skip if D2 hid the reminder) |
@@ -232,7 +233,8 @@ On TestFlight 1.0.0 once push 2 is live (so the guest limit is 50), on Timothy's
 
 **Binary and server**
 - [ ] 1.0.0 with the Sign in with Apple entitlement verified by the workflow, no ITMS-91053 or ITMS-91061 mail, portrait, the new mic string, link previews off
-- [ ] T8: `APPLE_TEAM_ID`, `APPLE_SIWA_KEY_ID`, `APPLE_SIWA_KEY_P8` in Vercel production (the revoke at deletion)
+- [ ] T8: `APPLE_TEAM_ID`, `APPLE_SIWA_KEY_ID`, `APPLE_SIWA_KEY_P8` in Vercel production (the revoke at deletion), and `curl https://speakethos.com/api/auth/apple/token` answers `{"configured":true}`. A blocker: without it deleting an Apple account revokes nothing (5.1.1(v)), and leg 14 must be run on an account made after it
+- [ ] `APPLE_SANDBOX_ACCOUNTS` in Vercel production lists the second account's address (before T26); `APPLE_SANDBOX_OPEN=1` from submission to approval, then removed (section 2)
 - [ ] T9: the relay registration, and one mail to a Hide My Email address arrives (leg 10)
 - [ ] Vercel Pro, so a failure seen in review can still be read in the logs the next day (T28); the firewall exemptions (T21)
 - [ ] Freeze from submission to approval (T23)

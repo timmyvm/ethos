@@ -120,15 +120,15 @@ describe("ethosPlist", () => {
     expect(ethosPlist(out)).toBe(out);
   });
 
-  it("says every use of the camera, and claims only the recorder's video stays (review, #570)", () => {
-    // Three paths reach the camera: Video on the recorder, Settings'
-    // profile photo (components/picture/usePicture.tsx, uploaded) and
-    // Upload's Take Video (app/upload/page.tsx, sent as it is).
-    expect(CAMERA_USE).toMatch(/\bVideo\b/);
+  it("says every use of the camera the app has, and no Video choice it doesn't (review, #570; F9)", () => {
+    // Two paths reach the camera in the app: Settings' profile photo
+    // (components/picture/usePicture.tsx, uploaded) and Upload's Take
+    // Video (app/upload/page.tsx, sent as it is). The recorder's Video is
+    // never offered on an iPhone or iPad (lib/pose-client.ts videoOffered).
     expect(CAMERA_USE).toMatch(/profile photo/);
     expect(CAMERA_USE).toMatch(/upload/);
+    expect(CAMERA_USE).not.toMatch(/\bVideo\b|choose|recorder/);
     expect(CAMERA_USE).not.toMatch(/\bonly\b/);
-    expect(CAMERA_USE).toMatch(/recorder's video stays on your iPhone/);
   });
 
   it("says the mic's recording leaves the phone to be scored (5.1.1(ii))", () => {

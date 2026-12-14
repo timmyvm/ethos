@@ -845,6 +845,8 @@ export const STORE_COPY = {
   failed: "The purchase didn't go through. Try again.",
   restoreFailed: "Restore didn't finish. Try again.",
   none: "No App Store plan is running on this Apple Account.",
+  /** A sandbox purchase on an account the server gives no test Premium (lib/apple-sandbox.ts): only TestFlight and review reach it. */
+  testOnly: "Test purchases unlock Premium on test accounts only.",
   signInToIt: "Sign in to it",
   notNow: "Not now",
   /** Already unlocked when the sheet opens: no Subscribe (3.1.2(b)). */

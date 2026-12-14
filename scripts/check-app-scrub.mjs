@@ -20,13 +20,19 @@
  *              P5 lands, by design).
  *   sweep      every tab, every Settings page and Help's answers hold no
  *              placeholder, roadmap or developer words in the app.
+ *   about      Help's "What Ethos is" in the app opens About with no
+ *              sign-up ask (the reader has an account), no Video section
+ *              and no other product named (the app offers no Video); a
+ *              stranger's browser keeps all three (review fix F3).
+ *   browser    in the app, Privacy and Settings, Account say where data
+ *              lives without "your browser" or a browser tab (F8).
  *
  *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local NEXT_PUBLIC_SUPABASE_ANON_KEY=anon \
  *     NEXT_DIST_DIR=.next-build npx next build && NEXT_DIST_DIR=.next-build npx next start -p 3124
  *   PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs \
  *     LOOK_BASE=http://localhost:3124 node scripts/check-app-scrub.mjs
  *
- * ONLY=bench,workbench,reminders,sweep runs a subset.
+ * ONLY=bench,workbench,reminders,sweep,about,browser runs a subset.
  */
 import { readdirSync, statSync } from "node:fs";
 import path from "node:path";
@@ -196,6 +202,58 @@ if (want("sweep")) {
     ok(`app: ${where} reads as finished`, !hit || p5, detail);
   }
   ok("app: the sweep threw nothing", errors.length === 0, errors.join(" | "));
+  await context.close();
+}
+
+// ---- about (F3) ---------------------------------------------------------------
+if (want("about")) {
+  const SIGNUP = /Take the floor|One quick account/;
+  const VIDEO = /video|Yoodli|camera/i;
+  {
+    const { context, page, errors } = await open({ app: true, ua: IPHONE });
+    await page.goto(`${BASE}/settings/help`, { waitUntil: "networkidle" });
+    await settle(page);
+    await page.locator('main a[href="/about?from=settings-help"]').click();
+    await page.waitForURL((u) => u.pathname === "/about", { timeout: 8000 }).catch(() => {});
+    await settle(page);
+    const text = await mainText(page);
+    ok("app: Help's What Ethos is opens About", new URL(page.url()).pathname === "/about", page.url());
+    ok("app, About from Help: no sign-up ask for someone with an account", !SIGNUP.test(text), text.match(SIGNUP)?.[0] ?? "");
+    const shown = await page.evaluate(() =>
+      [...document.querySelectorAll("main h2, main p")]
+        .filter((el) => el.getBoundingClientRect().height > 0)
+        .map((el) => el.textContent ?? "")
+        .join(" ")
+    );
+    ok("app, About: no Video section and no other product named", !VIDEO.test(shown), shown.match(VIDEO)?.[0] ?? "");
+    ok("app, About: the back goes to Help", (await page.locator('main a[href="/settings/help"]').count()) === 1);
+    ok("app: About threw nothing", errors.length === 0, errors.join(" | "));
+    await context.close();
+  }
+  {
+    const { context, page } = await open({ app: false });
+    await page.goto(`${BASE}/about`, { waitUntil: "networkidle" });
+    await settle(page);
+    const text = await mainText(page);
+    ok("browser, a stranger's About: the sign-up ask and the Video section stay", SIGNUP.test(text) && /Daily, with video/.test(text));
+    await page.goto(`${BASE}/about?from=settings-help`, { waitUntil: "networkidle" });
+    await settle(page);
+    ok("browser, About from Settings: no sign-up ask", !SIGNUP.test(await mainText(page)));
+    await context.close();
+  }
+}
+
+// ---- browser (F8) -------------------------------------------------------------
+if (want("browser")) {
+  const { context, page } = await open({ app: true, ua: IPHONE });
+  const BROWSERISH = /in your browser|browser tab|your browser gives|browser&apos;s own storage|your browser's own storage|in the app or (in )?your browser|phone and browser/i;
+  for (const where of ["/privacy?from=settings-data", "/settings/account"]) {
+    await page.goto(`${BASE}${where}`, { waitUntil: "networkidle" });
+    await settle(page);
+    const text = await mainText(page);
+    const hit = text.match(BROWSERISH);
+    ok(`app: ${where} says where data lives without a browser`, !hit, hit ? `"${text.slice(Math.max(0, hit.index - 50), hit.index + 30)}"` : "");
+  }
   await context.close();
 }
 

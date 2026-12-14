@@ -117,6 +117,36 @@ export function resentLink(search: string | null | undefined): boolean {
   }
 }
 
+/**
+ * A confirmation link sent from the iPhone app (audit S2, plan C2). Mail
+ * opens it in Safari, never in the app (there are no Universal Links
+ * before 1.1), so the link carries `from=app` and /auth/callback, opened
+ * outside the app, confirms and then says to open the app and sign in
+ * there, instead of carrying on in Safari.
+ */
+export const FROM_APP = "from=app";
+
+/** `path` marked as sent from the app, when it was (`native`). */
+export function markFromApp(path: string, native: boolean): string {
+  if (!native) return path;
+  return `${path}${path.includes("?") ? "&" : "?"}${FROM_APP}`;
+}
+
+/** True when the callback was opened from a link the app sent. */
+export function fromAppLink(search: string | null | undefined): boolean {
+  try {
+    return new URLSearchParams(search ?? "").get("from") === "app";
+  } catch {
+    return false;
+  }
+}
+
+/** What Safari says once a link the app sent has confirmed the account. */
+export const FROM_APP_COPY = {
+  title: "You're confirmed",
+  line: "Now open the Ethos app and sign in.",
+} as const;
+
 /** Settings' account page, where its round trips come back to (#479). */
 export const SETTINGS_ACCOUNT = "/settings/account";
 
@@ -521,7 +551,8 @@ export async function createAccount(
   const { data: signedUp, error } = await db.auth.signUp({
     email: email.trim(),
     password,
-    options: { emailRedirectTo: `${siteUrl()}${withNext("/auth/callback", next)}` },
+    /* From the app, the link says so: Mail opens it in Safari (FROM_APP). */
+    options: { emailRedirectTo: `${siteUrl()}${markFromApp(withNext("/auth/callback", next), isNativeApp())}` },
   });
   if (error) {
     if (emailTimedOut(error.message)) {
@@ -593,7 +624,7 @@ export async function signInExisting(
     const sent = await db.auth.resend({
       type: "signup",
       email: email.trim(),
-      options: { emailRedirectTo: `${siteUrl()}${withNext(RESENT_LANDING, next)}` },
+      options: { emailRedirectTo: `${siteUrl()}${markFromApp(withNext(RESENT_LANDING, next), isNativeApp())}` },
     });
     if (!sent.error || linkJustSent(sent.error)) {
       keepCarryForLink(carry);
@@ -1226,13 +1257,49 @@ export async function deleteAccount({ plan = false }: { plan?: boolean } = {}): 
 }
 
 /**
+ * What Sign in with Apple's failures say (plan C2; lib/apple-auth.ts).
+ * The ledger's register: what happened, then the way on.
+ */
+export const APPLE_LINES = {
+  /** That Apple Account is another Ethos account's way in. */
+  taken: "That Apple Account already belongs to another Ethos account. Sign in with it instead.",
+  /** linkIdentity needs the dashboard's manual-linking toggle (a guest's sign-up). */
+  manualLinking: "Apple can't attach to this device's recordings yet. Save with your email instead.",
+  /** The auth server has no Apple provider for this app (Supabase, T10). */
+  notSetUp: "Sign in with Apple isn't ready yet. Use your email for now.",
+  /** The server never answered. */
+  offline: "The server didn't answer. Try again.",
+  /** Anything else Apple's token met on the way in. */
+  failed: "Apple didn't sign you in. Try again.",
+} as const;
+
+/**
  * Supabase's messages are written for developers. These are the ones a
  * user can actually hit, in the register the rest of the app uses:
  * short, specific, no apology, no blame. Settings' account page reads
- * it too (lib/account-settings.ts, #479).
+ * it too (lib/account-settings.ts, #479). `provider` is the identity the
+ * message is about where it names one: Google's round trip, or Apple's
+ * identity token (lib/apple-auth.ts).
  */
-export function humanise(message: string): string {
+export function humanise(message: string, provider: "google" | "apple" = "google"): string {
   const m = message.toLowerCase();
+  if (provider === "apple") {
+    if (m.includes("identity is already linked") || m.includes("identity_already_exists") || m.includes("already linked")) {
+      return APPLE_LINES.taken;
+    }
+    if (m.includes("manual linking")) return APPLE_LINES.manualLinking;
+    if (
+      m.includes("provider is not enabled") ||
+      m.includes("unsupported provider") ||
+      m.includes("unacceptable audience") ||
+      m.includes("custom oidc provider")
+    ) {
+      return APPLE_LINES.notSetUp;
+    }
+    if (m.includes("failed to fetch") || m.includes("network") || m.includes("load failed")) return APPLE_LINES.offline;
+    if (m.includes("rate limit") || m.includes("too many")) return "Too many tries in a row. Give it a minute.";
+    return APPLE_LINES.failed;
+  }
   if (m.includes("different from the old password")) {
     return "That's the password you have now. Pick a new one.";
   }

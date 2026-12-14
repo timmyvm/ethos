@@ -4,6 +4,8 @@ import Link from "next/link";
 import { DemosArt } from "@/components/DemosArt";
 import { useEffect, useState } from "react";
 import { GOOGLE_BUTTON, GoogleMark } from "@/components/AuthForm";
+import { AppleButton, useAppleSignIn } from "@/components/AppleButton";
+import { isNativeApp } from "@/lib/native";
 import { ACTION_CLASS } from "@/components/LessonScreen";
 import { carryKeptForLink, carryStashed } from "@/lib/tester-client";
 import { useGoogleSignIn } from "@/lib/use-oauth-return";
@@ -15,6 +17,8 @@ import {
   callbackWelcome,
   forgetOAuthAttempt,
   freshAccount,
+  fromAppLink,
+  FROM_APP_COPY,
   readOAuthAttempt,
   resentLink,
   settingsLanding,
@@ -72,6 +76,12 @@ export default function CallbackPage() {
   const [landing, setLanding] = useState<SettingsLanding>(null);
   /** A Google sign-up switched to that account's sign-in (#414). */
   const [switched, setSwitched] = useState(false);
+  /**
+   * A confirmation link the iPhone app sent, opened outside it (plan C2,
+   * audit S2): Mail opens it in Safari, so once it confirms, the way on
+   * is the app, not this tab.
+   */
+  const [outsideApp, setOutsideApp] = useState(false);
 
   useEffect(() => {
     let live = true;
@@ -82,6 +92,7 @@ export default function CallbackPage() {
     setAttempt(tried);
     setResent(again);
     setLanding(fromSettings);
+    setOutsideApp(fromAppLink(window.location.search) && !isNativeApp());
     try {
       setSwitched(sessionStorage.getItem(SWITCHED_KEY) !== null);
     } catch {}
@@ -153,7 +164,17 @@ export default function CallbackPage() {
         </p>
       )}
 
-      {state.at === "ok" && (
+      {state.at === "ok" && outsideApp && !landing && (
+        /* Confirmed in Safari from a link the app sent: say so, and that
+           the app is where to sign in. No tap: the way on is the app. */
+        <>
+          <DemosArt pose="celebrate" size={140} />
+          <h1 className="font-display mt-6 text-title">{FROM_APP_COPY.title}</h1>
+          <p className="mt-3 max-w-[300px] text-body leading-relaxed text-stone-500 text-pretty">{FROM_APP_COPY.line}</p>
+        </>
+      )}
+
+      {state.at === "ok" && !(outsideApp && !landing) && (
         <>
           {/* B10, principle 9: DemosArt's celebrate pose, so at 140px
               his idle clip plays like every other Demos of that size. */}
@@ -268,6 +289,10 @@ export default function CallbackPage() {
  */
 function Taken({ attempt, next }: { attempt: OAuthAttempt | null; next: string | null }) {
   const google = useGoogleSignIn("signin", next, attempt?.from ?? "/signin");
+  /* Sign in with Apple stands where Google's does (4.8), in the app. Here
+     it stands under Google's: this screen is that Google account's own
+     sign-in, and its line says so. */
+  const apple = useAppleSignIn("signin", next);
   /* A pre-#410 guest's recordings stay on the guest when it signs in
      (#414): said here, before the sign-in, as the email path says it
      before its own (#426, review). GoogleTakenSwitch waits for this. */
@@ -297,10 +322,14 @@ function Taken({ attempt, next }: { attempt: OAuthAttempt | null; next: string |
         <GoogleMark />
         {google.pending ? "Opening Google…" : "Continue with Google"}
       </button>
-      {google.error && (
-        <p role="alert" className="mt-3 max-w-[300px] text-caption text-rust">
-          {google.error}
-        </p>
+      {apple.here && <AppleButton pending={apple.pending} onPress={() => void apple.start()} className="mt-3 max-w-[320px]" />}
+      {[google.error, apple.error].map(
+        (line) =>
+          line && (
+            <p key={line} role="alert" className="mt-3 max-w-[300px] text-caption text-rust">
+              {line}
+            </p>
+          )
       )}
       {/* The email form itself, coming back to the same page: where a
           guest's recordings attach to an email new to Ethos. */}

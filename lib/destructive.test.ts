@@ -42,9 +42,13 @@ describe("the delete red", () => {
   it("stands only where a tap deletes or cancels something kept", () => {
     const users = [...files("app"), ...files("components")].filter((f) => RED.test(readFileSync(f, "utf8"))).sort();
     expect(users).toEqual([
+      /* Settings, Account's Delete account, the door to the confirm (plan C2). */
+      "app/settings/account/page.tsx",
       "app/settings/data/page.tsx",
       "components/picture/PictureChoices.tsx",
       "components/premium/ManageSheet.tsx",
+      /* A guest login's confirm, whose tap deletes the account (plan C2). */
+      "components/settings/GuestSignOut.tsx",
       "components/settings/Rows.tsx",
     ]);
     // Every red row says what it deletes or cancels.
@@ -56,6 +60,12 @@ describe("the delete red", () => {
     expect(data.match(/text-destructive/g)?.length).toBe(3);
     for (const words of ["Delete recordings", "Delete my account", "Delete everything"]) expect(data).toContain(words);
     expect(readFileSync("components/premium/ManageSheet.tsx", "utf8").match(/text-destructive/g)?.length).toBe(1);
+    const account = readFileSync("app/settings/account/page.tsx", "utf8");
+    expect(account.match(/text-destructive/g)?.length).toBe(1);
+    expect(account).toContain("Delete account");
+    const guest = readFileSync("components/settings/GuestSignOut.tsx", "utf8");
+    expect(guest.match(/text-destructive/g)?.length).toBe(1);
+    expect(guest).toContain("Delete and sign out");
   });
 
   it("is a word's colour, never a fill", () => {

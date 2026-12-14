@@ -8,7 +8,8 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { ActionRow, LinkRow, PAGE_CLASS, Section } from "@/components/settings/Rows";
 import { PictureCoin } from "@/components/picture/PictureCoin";
 import { usePicture } from "@/components/picture/usePicture";
-import { GUEST_SIGN_OUT_LINE, signOut, signOutGuest } from "@/lib/auth";
+import { signOut, signOutGuest } from "@/lib/auth";
+import { GuestSignOut } from "@/components/settings/GuestSignOut";
 import { fetchProfile, heldProfile } from "@/lib/client-data";
 import { cleanName, readOnboarding } from "@/lib/answers";
 import { DEFAULT_PREFS, readPrefs, type Prefs } from "@/lib/prefs";
@@ -171,11 +172,16 @@ export default function SettingsPage() {
       {/* Sign out alone, the way every phone's Settings ends: a guest has
           nothing to sign out of that would not lose its recordings, so
           its way is the Account page's ask. A guest login's account says
-          under it, before the tap, that signing out deletes it. */}
-      {signedIn && (
-        <Section footer={guestLogin ? GUEST_SIGN_OUT_LINE : undefined}>
-          <ActionRow label={leaving ? "Signing out…" : "Sign out"} onClick={() => void leave()} disabled={leaving} center />
-        </Section>
+          under it, before the tap, that signing out deletes it, and, with
+          an App Store plan, that the plan keeps billing (plan C2). */}
+      {signedIn && guestLogin ? (
+        <GuestSignOut onLeave={leave} />
+      ) : (
+        signedIn && (
+          <Section>
+            <ActionRow label={leaving ? "Signing out…" : "Sign out"} onClick={() => void leave()} disabled={leaving} center />
+          </Section>
+        )
       )}
 
       <nav aria-label="Legal" className="mt-5 flex justify-center gap-1">

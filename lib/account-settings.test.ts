@@ -52,6 +52,8 @@ vi.mock("./supabase-browser", () => {
 
 import {
   accountView,
+  appleStillBills,
+  setPasswordLine,
   changeEmail,
   changePassword,
   linkGoogle,
@@ -98,7 +100,23 @@ const GOOGLE_USER = {
 
 describe("what the account holds", () => {
   it("reads an email account: a password, no Google", () => {
-    expect(accountView(EMAIL_USER)).toEqual({ kind: "account", email: "tim@example.com", pendingEmail: null, google: false, password: true, guestLogin: false });
+    expect(accountView(EMAIL_USER)).toEqual({ kind: "account", email: "tim@example.com", pendingEmail: null, google: false, apple: false, password: true, guestLogin: false });
+  });
+
+  it("reads an account made with Apple as having no password until one is set (plan C2)", () => {
+    const apple = { email: "x7@privaterelay.appleid.com", is_anonymous: false, identities: [{ provider: "apple" }], app_metadata: { provider: "apple", providers: ["apple"] }, user_metadata: {} };
+    expect(accountView(apple)).toMatchObject({ kind: "account", apple: true, google: false, password: false });
+    expect(accountView({ ...apple, user_metadata: { password_set: true } })).toMatchObject({ apple: true, password: true });
+    // Apple linked to an email account: both ways in.
+    expect(accountView({ ...EMAIL_USER, identities: [{ provider: "email" }, { provider: "apple" }] })).toMatchObject({ apple: true, password: true });
+    // Known from the provider list alone, as Google is.
+    expect(accountView({ email: "a@b.co", is_anonymous: false, identities: [], app_metadata: { providers: ["apple"] } })).toMatchObject({ apple: true, password: false });
+  });
+
+  it("names the ways in on the set-a-password line", () => {
+    expect(setPasswordLine({ google: true, apple: false })).toBe("Set a password to sign in with your email as well as Google.");
+    expect(setPasswordLine({ google: false, apple: true })).toBe("Set a password to sign in with your email as well as Apple.");
+    expect(setPasswordLine({ google: true, apple: true })).toBe("Set a password to sign in with your email as well as Apple and Google.");
   });
 
   it("knows an account the guest login made, by the server's flag and its own address (docs/guest-login.md)", () => {
@@ -294,5 +312,36 @@ describe("where a Settings round trip lands", () => {
     expect(settingsLanding("https://speakethos.com/auth/callback?linked=google")).toEqual({ kind: "google" });
     expect(settingsLanding("https://speakethos.com/auth/callback?resent=1")).toBeNull();
     expect(settingsLanding("not a url")).toBeNull();
+  });
+});
+
+describe("an App Store plan that still bills (plan C2, C10)", () => {
+  const now = new Date("2026-12-20T00:00:00Z");
+  const day = 86400_000;
+  const row = (patch: Record<string, unknown> = {}) => ({
+    expires_at: new Date(now.getTime() + 10 * day).toISOString(),
+    grace_until: null,
+    billing_retry: false,
+    revoked_at: null,
+    auto_renew: true,
+    ...patch,
+  });
+
+  it("bills while it renews: running, in its grace period, or retrying a declined renewal", () => {
+    expect(appleStillBills([row()], now)).toBe(true);
+    const lapsed = new Date(now.getTime() - day).toISOString();
+    expect(appleStillBills([row({ expires_at: lapsed, billing_retry: true, grace_until: new Date(now.getTime() + 5 * day).toISOString() })], now)).toBe(true);
+    expect(appleStillBills([row({ expires_at: lapsed, billing_retry: true })], now)).toBe(true);
+  });
+
+  it("bills no more once it is set not to renew, refunded or expired", () => {
+    expect(appleStillBills([row({ auto_renew: false })], now)).toBe(false);
+    expect(appleStillBills([row({ revoked_at: now.toISOString() })], now)).toBe(false);
+    expect(appleStillBills([row({ expires_at: new Date(now.getTime() - day).toISOString() })], now)).toBe(false);
+    expect(appleStillBills([], now)).toBe(false);
+  });
+
+  it("is one plan among several: an expired one beside a running one still bills", () => {
+    expect(appleStillBills([row({ expires_at: new Date(now.getTime() - 30 * day).toISOString(), auto_renew: false }), row()], now)).toBe(true);
   });
 });

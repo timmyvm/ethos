@@ -321,10 +321,12 @@ export default function GamesPage() {
              this week" in sage once it is taken, so the stage, the tile
              and /boss are one face. Its slot is always there, so the
              eyebrow and the topic hold one y from the first frame to the
-             week's read (#486 review): a no-break space while unknown. */
+             week's read (#486 review): a no-break space while unknown.
+             It stands 12 under the box, the stage's gap over a foot line
+             (#567: at 4 a three-line topic's last line sat on it). */
           line={
             <p
-              className={`practice-week font-display mt-1 text-link font-bold ${bossDone !== null ? "arrive" : ""}`}
+              className={`practice-week font-display mt-3 text-link font-bold ${bossDone !== null ? "arrive" : ""}`}
               data-done={bossDone || undefined}
               aria-hidden={bossDone === null ? true : undefined}
             >

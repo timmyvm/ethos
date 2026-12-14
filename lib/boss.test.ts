@@ -103,7 +103,9 @@ describe("the boss card says the boss, not its clocks", () => {
     const stage = practice.slice(practice.indexOf("<HeroStage"), practice.indexOf("/>", practice.indexOf("artSize={BOSS_ART}")));
     expect(stage).toContain("center");
     expect(stage).toContain('{bossDone === null ? "\\u00a0" : bossDone ? BOSS_DONE_LINE : BOSS_ASK_LINE}');
-    expect(stage).toContain("practice-week font-display mt-1 text-link");
+    // 12 under the topic's box (#567): at 4 a three-line topic sat on it.
+    expect(stage).toContain("practice-week font-display mt-3 text-link");
+    expect(readFileSync("app/boss/page.tsx", "utf8")).toContain("practice-week font-display mt-3 text-link");
     expect(stage).not.toMatch(/className=[^>]*mt-auto/);
     expect(stage).not.toMatch(/line=\{\s*bossDone \?/);
     // The house stage puts a centred stage's line in the group, never at the foot.

@@ -1628,19 +1628,26 @@ function Glance({
         </div>
       ) : beside ? (
         /* A tester's glance on a phone under 700pt: Demos beside his line
-           at 112 (the Log's layout), so the match question fits under it. */
-        <div className="mt-5 flex w-full flex-col [@media(max-height:700px)]:mt-3">
-          <div className="flex w-full items-start gap-3 text-left">
-            <div className="relative shrink-0">
-              {demos(112, false)}
-              {burst}
+           at 112 (the Log's layout), so the match question fits under it.
+           The spare height splits over and under his row as the room's
+           bands split it (#567): all of it under the row left 70pt of
+           bare ground over the door at 375x667 on a one-line line. */
+        <>
+          <div aria-hidden data-glance-band className="min-h-3 max-h-14 flex-1 basis-0" />
+          <div className="flex w-full shrink-0 flex-col">
+            <div className="flex w-full items-start gap-3 text-left">
+              <div className="relative shrink-0">
+                {demos(112, false)}
+                {burst}
+              </div>
+              <div className={`min-w-0 flex-1 ${arrival}`} style={arrivalStyle}>
+                <SpeechBubble tail="left">{spoken}</SpeechBubble>
+              </div>
             </div>
-            <div className={`min-w-0 flex-1 ${arrival}`} style={arrivalStyle}>
-              <SpeechBubble tail="left">{spoken}</SpeechBubble>
-            </div>
+            {under}
           </div>
-          {under}
-        </div>
+          <div aria-hidden data-glance-band className="max-h-12 flex-1 basis-0" />
+        </>
       ) : (
         <>
           {/* The band from the score to his line: 12 to 56, so with the

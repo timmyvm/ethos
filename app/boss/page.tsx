@@ -272,7 +272,7 @@ export default function BossPage() {
             center
             line={
               <p
-                className={`practice-week font-display mt-1 text-link font-bold ${taken !== null ? "arrive" : ""}`}
+                className={`practice-week font-display mt-3 text-link font-bold ${taken !== null ? "arrive" : ""}`}
                 data-done={takenThisWeek || undefined}
                 aria-hidden={taken === null ? true : undefined}
               >

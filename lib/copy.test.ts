@@ -578,3 +578,38 @@ describe("the sound workbench's words (YAY, WP1)", () => {
     expect(lines.filter((t) => /coin/i.test(t) && !/day's coin|A coin|coins for coming back|coin credited/i.test(t))).toEqual([]);
   });
 });
+
+/*
+ * The YAY wave, WP6: the streak moment's new words, under the guardrails
+ * (plan section 4). Demos's voice for the cheers on the days the streak
+ * changes shape, the ledger for the best run's line and the freeze's
+ * chip: cite the number where there is one, understate, no "!" (the
+ * count is the celebration), no em dash, no hype, no gym, no promise
+ * about who you are (#561), never a word about losing it.
+ */
+describe("the streak moment's words (YAY, WP6)", async () => {
+  const { bestLine, FREEZE_CHIP, streakCheer } = await import("./streak-moment");
+  const cheers = [50, 100, 200, 365, 730].map(streakCheer);
+  const lines = [...cheers, bestLine(12), FREEZE_CHIP];
+  const banned = /\b(gyms?|workouts?|drills?|reps?|training|unstoppable|beast|grind|discipline|legend|crushing|savage|alpha|hustle)\b|—|!/i;
+
+  it("has a line for every new day, each its own", () => {
+    expect(new Set(cheers).size).toBe(cheers.length);
+    expect(bestLine(12)).toBe("Longest run yet, past your 12.");
+    expect(FREEZE_CHIP).toBe("+1 streak freeze");
+  });
+
+  it("keeps hype, the gym, the em dash and the exclamation mark out", () => {
+    expect(lines.filter((t) => banned.test(t))).toEqual([]);
+  });
+
+  it("promises nothing about who you are and never mentions losing it", () => {
+    expect(lines.filter((t) => /\byou('| a)re\b|\bspeaker\b|\bconfiden|\blose|\blost|\bbreak|\bmiss|\balive|\brisk/i.test(t))).toEqual([]);
+  });
+
+  it("cites the number where one is said, and never restates the count in a cheer", () => {
+    expect(bestLine(12)).toMatch(/\b12\b/);
+    expect(FREEZE_CHIP).toMatch(/^\+1 /);
+    expect(cheers.filter((t) => /\d/.test(t))).toEqual([]);
+  });
+});

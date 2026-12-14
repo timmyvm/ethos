@@ -26,14 +26,25 @@
  * and named under the line. A first day, or a day after a break, goes 0 to
  * 1. On a day nothing carried the run, Demos says one line under the week
  * instead (`streakCheer`, #560). No line here ever mentions losing it.
+ *
+ * Its size is the day's (the YAY wave, plan S4 and S5; `streakTier`): the
+ * daily chime; a best run, on the one day the count passes the longest
+ * run that ended before this one began; the milestone's run to D7 at 7,
+ * 14 and 30; 50, 100 and 200 with `air`; 365 and each year with brass.
+ * Fixed, public days, never drawn. A streak freeze the take earned (the
+ * balance rose, below the cap) lands as a chip under the week. A loss has
+ * no tier: a run broken, a freeze spent or none left is never a moment.
  */
 
 import { celebratesStreak } from "./rep-screen";
 import { weekStart } from "./level";
-import { STREAK_LAND_S } from "./sound-recipes";
+import { SOUND_HITS, STREAK_SOUND, streakTier, type SoundId, type StreakTier } from "./sound-recipes";
+import type { Moment } from "./haptics";
 import { SPRING, springMs } from "./spring";
 import { DURATION } from "./motion";
-import { computeStreak, type RepairState, type StreakState } from "./streak";
+import { computeStreak, freezeBalance, type RepairState, type StreakState } from "./streak";
+
+export type { StreakTier };
 
 export type DayMark = "spoken" | "frozen" | "kept" | "open";
 
@@ -58,8 +69,14 @@ export interface StreakMomentView {
   kept: Date | null;
   /** The local day it belongs to (`dayKey`), for once a day. */
   day: string;
-  /** 7, 14 and 30 days: the sound is the milestone's (#140, #505). */
+  /** The day's size (`streakTier`): its sound, its haptic, its shape. Never a loss. */
+  tier: StreakTier;
+  /** 7 and up (a milestone, a century, a year): the roll waits for the run's D7 (#140, #505). */
   milestone: boolean;
+  /** On a best day, the longest earlier run this one just passed ("past your 12"); null otherwise. */
+  pastRun: number | null;
+  /** This take earned a streak freeze: the balance rose, below the cap. */
+  freezeEarned: boolean;
 }
 
 const LABELS = ["M", "T", "W", "T", "F", "S", "S"];
@@ -99,6 +116,23 @@ export function streakMoment(p: {
   now: Date;
   /** The day this phone last showed the moment (`momentShownOn`). */
   shownOn: string | null;
+  /**
+   * The longest run that ended before this run began (`longestEarlierRun`,
+   * counted from every day the account holds). Omitted: no best, ever, so
+   * a caller holding part of the history never claims one.
+   */
+  longestEarlierRun?: number;
+  /**
+   * The longest run as it stood before this take. Omitted: counted here,
+   * from the same days as yesterday's count.
+   */
+  longestBefore?: number;
+  /**
+   * The freeze balance's other inputs (lib/streak.ts `freezeBalance`):
+   * freezes bought, and spent (the frozen days, when omitted). Omitted:
+   * no chip, since the balance cannot be told.
+   */
+  freezes?: { purchased: number; spent?: number };
 }): StreakMomentView | null {
   if (p.repair) return null;
   const kept = p.keptDays ?? [];
@@ -119,8 +153,10 @@ export function streakMoment(p: {
      one under today's; the clamp keeps a torn read from rolling down.
      The take that kept yesterday rolls from the run it kept. */
   const earlier = p.repDates.filter((d) => dayKey(d) !== day && d.getTime() <= p.now.getTime());
-  const before = keptNow && opened ? opened.run : computeStreak(earlier, p.now, [...p.frozenDays, ...kept]).current;
+  const yesterday = computeStreak(earlier, p.now, [...p.frozenDays, ...kept]);
+  const before = keptNow && opened ? opened.run : yesterday.current;
   const from = Math.max(0, Math.min(before, to - 1));
+  const tier = streakTier(to, { best: passesBest(from, to, p.longestEarlierRun) });
   return {
     from,
     to,
@@ -128,8 +164,67 @@ export function streakMoment(p: {
     bridged: from > 0 && !keptNow ? bridgedDays(p.frozenDays, p.now, p.repDates) : [],
     kept: keptNow,
     day,
-    milestone: to === 7 || to === 14 || to === 30,
+    tier,
+    milestone: tier === "milestone" || tier === "century" || tier === "year",
+    pastRun: tier === "best" ? (p.longestEarlierRun ?? null) : null,
+    freezeEarned: p.freezes
+      ? earnsFreeze(p.longestBefore ?? yesterday.longest, p.streak.longest, p.freezes.spent ?? p.frozenDays.length, p.freezes.purchased)
+      : false,
   };
+}
+
+/**
+ * The best-run rule (plan row 27): the count passes the longest run that
+ * ended before this one began, by exactly the day it adds. Yesterday's
+ * count was that run, today's is one more; never on a first run (no
+ * earlier run), so never on the days after (yesterday's count is past
+ * it), and a milestone on the same day outranks it (`streakTier`).
+ */
+export function passesBest(from: number, to: number, longestEarlierRun: number | undefined): boolean {
+  if (longestEarlierRun === undefined || !(longestEarlierRun > 0)) return false;
+  return from === longestEarlierRun && to === longestEarlierRun + 1;
+}
+
+/**
+ * A freeze earned by this take: the balance rose (lib/streak.ts
+ * `freezeBalance`, the run's longest before the take and after it, the
+ * same freezes spent and bought). A full cap earns nothing, and a run
+ * shorter than the longest moves nothing.
+ */
+export function earnsFreeze(longestBefore: number, longestAfter: number, spent: number, purchased: number): boolean {
+  return freezeBalance(longestAfter, spent, purchased) > freezeBalance(longestBefore, spent, purchased);
+}
+
+/**
+ * The longest run that ended before the current run began: the run the
+ * best rule measures against. Days are covered by a recording or bridged
+ * (a freeze, a kept day, `bridges`), and runs count spoken days only, as
+ * `computeStreak` does. The current run is the one reaching today, or
+ * yesterday when today is not spoken yet; with none, every run is earlier.
+ */
+export function longestEarlierRun(repDates: Date[], bridges: Date[], now: Date): number {
+  const spoken = repDates.filter((d) => d.getTime() <= now.getTime());
+  const covered = new Set([...spoken, ...bridges].map(dayKey));
+  let n = covered.has(dayKey(now)) ? 0 : 1;
+  if (!covered.has(dayKey(dayBefore(now, n)))) return computeStreak(spoken, now, bridges).longest;
+  while (covered.has(dayKey(dayBefore(now, n + 1)))) n += 1;
+  const start = dayBefore(now, n).getTime();
+  const before = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime() < start;
+  return computeStreak(spoken.filter(before), now, bridges.filter(before)).longest;
+}
+
+/** The streak's haptic at each tier (lib/haptics.ts), one pattern from the flame's light. */
+export const STREAK_HAPTIC: Record<StreakTier, Moment> = {
+  daily: "streakDay",
+  best: "streakBest",
+  milestone: "streakMilestone",
+  century: "streakCentury",
+  year: "streakYear",
+};
+
+/** The tier's sound and its haptic. */
+export function tierCues(tier: StreakTier): { sound: SoundId; haptic: Moment } {
+  return { sound: STREAK_SOUND[tier], haptic: STREAK_HAPTIC[tier] };
 }
 
 /** This week, Monday first: each day spoken, frozen, kept or open, today spoken. */
@@ -200,13 +295,28 @@ export function keptLine(kept: Date | null): string | null {
 }
 
 /**
+ * Under the week, on the day the count passes the longest run before it
+ * (plan row 27): the number it passed, in the glance's grammar ("Best
+ * yet, past your 690"). The day's news, so it takes the slot from the
+ * freeze's line and the cheer; the week's row still draws a frozen or
+ * kept day in its own shape.
+ */
+export function bestLine(pastRun: number): string {
+  return `Longest run yet, past your ${pastRun}.`;
+}
+
+/** The chip a streak freeze earned lands with, under the week: the ledger's "+1", its unit named. */
+export const FREEZE_CHIP = "+1 streak freeze";
+
+/**
  * Under the week when no freeze and no kept day needs naming there:
  * Demos's one line (COPY-RULES, two registers, #560). The count is the
  * ledger; this is the frame round it, so it never restates or bends the
- * number. The first day and the 7, 14 and 30 milestones each get their
- * own; every other day takes one of five picked by the count, so the
- * line seen most often turns over. One line at 320, never a word about
- * losing it.
+ * number. The first day and every day the streak changes shape (7, 14,
+ * 30, 50, 100, 200, a year and each year after) get their own; every
+ * other day takes one of five picked by the count, so the line seen most
+ * often turns over. One line at 320, never a word about losing it, never
+ * hype or a promise about who you are (#561).
  */
 const STREAK_CHEERS = [
   "Today's spoken for.",
@@ -216,34 +326,124 @@ const STREAK_CHEERS = [
   "Somewhere, an um is nervous.",
 ];
 
+const TIER_CHEERS: Record<number, string> = {
+  7: "A whole week of talking on purpose.",
+  14: "Demos is quietly impressed.",
+  /* A red panda has twenty toes. */
+  30: "Demos ran out of toes to count on.",
+  50: "Demos needs a bigger notebook.",
+  /* The odometer just grew a place. */
+  100: "Three digits. Demos counted twice.",
+  200: "Demos framed this one.",
+  365: "A whole year of talking on purpose.",
+};
+
 export function streakCheer(to: number): string {
   if (to <= 1) return "A flame has to start somewhere.";
-  if (to === 7) return "A whole week of talking on purpose.";
-  if (to === 14) return "Demos is quietly impressed.";
-  /* A red panda has twenty toes. */
-  if (to === 30) return "Demos ran out of toes to count on.";
+  if (TIER_CHEERS[to]) return TIER_CHEERS[to];
+  if (to > 365 && to % 365 === 0) return "Another year of talking on purpose.";
   return STREAK_CHEERS[to % STREAK_CHEERS.length];
 }
 
-/**
- * The moment's clock, in ms from its first frame. The screen arrives,
- * the flame lights as its sound starts, and the count rolls on the
- * sound's landing note (#226, #505: `STREAK_LAND_S`), with today's day
- * filling under it; the line comes in once the count has turned.
- * Reduced motion draws the end.
- */
-export function momentTimeline(milestone: boolean): {
+/** A flat flame step: 80 ms ease-out on each of the figure's first three hits (plan S4). */
+export const FLAME_STEP_MS = 80;
+/** The steps' scales: flat, no glow, shadow or bloom (#480). */
+export const FLAME_STEPS = [1.02, 1.04, 1.06] as const;
+/** 50 and up: the flame grows to this on the roll and holds. */
+export const FLAME_HOLD = 1.12;
+/** A year's second burst, after the first. */
+export const SECOND_BURST_MS = 240;
+
+export type MomentClock = {
   lightAt: number;
   rollAt: number;
   rollMs: number;
   lineAt: number;
   end: number;
-} {
+  /** The flame's three flat steps, on the figure's first three hits: 360, 450, 540 (a day), 360, 490, 620 (7 up). */
+  steps: number[];
+  /** Bursts round the flame: none for a day or a best, one on the roll from 7, 24 pieces from 50, a second for a year. */
+  bursts: { at: number; pieces: number }[];
+  /** The scale the flame keeps after the roll: 1, or `FLAME_HOLD` from 50. */
+  hold: number;
+  /** A freeze earned: its chip lands here, under the week. */
+  chipAt: number;
+  /** The chip's spring, 0.6 to 1. */
+  chipMs: number;
+};
+
+/**
+ * The moment's clock, in ms from its first frame. The screen arrives,
+ * the flame lights as its sound starts, steps up flat on the figure's
+ * first three notes, and the count rolls on the sound's landing note
+ * (#226, #505: `STREAK_LAND_S`, one length for every tier from 7), with
+ * today's day filling under it (and from 7 a burst round the flame); the
+ * line comes in once the count has turned, the settle click with it, and
+ * a freeze earned lands 200 ms after the line. Reduced motion draws the
+ * end. `true` and `false` are the milestone and the day, as before tiers.
+ */
+export function momentTimeline(tier: StreakTier | boolean): MomentClock {
+  const t: StreakTier = tier === true ? "milestone" : tier === false ? "daily" : tier;
+  const hits = SOUND_HITS[STREAK_SOUND[t]];
   const lightAt = DURATION.max;
-  const rollAt = lightAt + Math.round((milestone ? STREAK_LAND_S.milestone : STREAK_LAND_S.daily) * 1000);
+  const rollAt = lightAt + Math.round(hits.land * 1000);
   const rollMs = springMs(SPRING.base);
   const lineAt = rollAt + DURATION.base;
-  return { lightAt, rollAt, rollMs, lineAt, end: Math.max(rollAt + rollMs, lineAt + DURATION.base) };
+  const steps = hits.hits.slice(0, FLAME_STEPS.length).map((h) => lightAt + Math.round(h * 1000));
+  const bursts =
+    t === "year"
+      ? [
+          { at: rollAt, pieces: 24 },
+          { at: rollAt + SECOND_BURST_MS, pieces: 12 },
+        ]
+      : t === "century"
+        ? [{ at: rollAt, pieces: 24 }]
+        : t === "milestone"
+          ? [{ at: rollAt, pieces: 12 }]
+          : [];
+  const chipAt = lineAt + DURATION.base;
+  const chipMs = springMs(SPRING.snappy);
+  const end = Math.max(rollAt + rollMs, lineAt + DURATION.base, ...bursts.map((b) => b.at + DURATION.celebrate));
+  return {
+    lightAt,
+    rollAt,
+    rollMs,
+    lineAt,
+    end,
+    steps,
+    bursts,
+    hold: t === "century" || t === "year" ? FLAME_HOLD : 1,
+    chipAt,
+    chipMs,
+  };
+}
+
+/* A burst's pieces in the streak's own colours: the flame, its rim, earned gold. */
+const BURST_COLOURS = ["var(--color-streak)", "var(--earned-gold)", "var(--streak-rim)"];
+/** The burst's fan, in degrees either side of straight up: the top and the sides, never down over the count. */
+export const BURST_FAN = 130;
+
+/**
+ * Where each piece of a burst flies, as fractions of the flame's square
+ * from its centre: a fan over the top and the sides, never down over the
+ * count (#480: the count is the event), alternately near and far. A
+ * second burst sits half a step round from the first, so it reads as an
+ * echo, not a repeat. Fixed, so every phone draws the same burst.
+ */
+export function burstPieces(pieces: number, echo = false): { x: number; y: number; r: number; delay: number; colour: string }[] {
+  const step = (2 * BURST_FAN) / pieces;
+  return Array.from({ length: pieces }, (_, i) => {
+    const deg = -BURST_FAN + step * (i + (echo ? 1 : 0.5));
+    const rad = (deg * Math.PI) / 180;
+    const far = i % 2 === 0 ? 1 : 0.84;
+    return {
+      x: Math.sin(rad) * 0.5 * far,
+      y: -Math.cos(rad) * 0.56 * far,
+      r: (i % 3 === 0 ? -1 : 1) * (30 + ((i * 17) % 40)),
+      delay: (i * 7) % 50,
+      colour: BURST_COLOURS[i % BURST_COLOURS.length],
+    };
+  });
 }
 
 /**

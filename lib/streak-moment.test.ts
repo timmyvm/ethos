@@ -1,19 +1,36 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
-import { RECIPES, STREAK_LAND_S } from "./sound-recipes";
-import { computeStreak, keptDays, repairState } from "./streak";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { StreakMoment } from "@/components/StreakMoment";
+import { haptic, MOMENTS, renderingFor, resetHapticsForTests } from "./haptics";
+import { RECIPES, SOUND_HITS, STREAK_LAND_S, STREAK_SOUND, streakTier, type StreakTier } from "./sound-recipes";
+import { computeStreak, freezeBalance, keptDays, MAX_EQUIPPED_FREEZES, repairState } from "./streak";
 import {
+  bestLine,
+  BURST_FAN,
+  burstPieces,
   bridgedDays,
   dayKey,
+  earnsFreeze,
+  FLAME_HOLD,
+  FLAME_STEP_MS,
+  FLAME_STEPS,
+  FREEZE_CHIP,
   freezeLine,
   keptLine,
+  longestEarlierRun,
   momentTimeline,
   momentWeek,
   odometer,
+  passesBest,
+  STREAK_HAPTIC,
   streakCheer,
   streakLabel,
   streakLine,
   streakMoment,
+  tierCues,
+  type StreakMomentView,
 } from "./streak-moment";
 
 /* Thursday 19 November 2026, 19:30 local: the week runs Monday 16 to Sunday 22. */
@@ -119,7 +136,9 @@ describe("when the streak's moment shows", () => {
 
   it("marks the milestones the chime escalates on", () => {
     expect(moment({ spoke: [1, 2, 3, 4, 5, 6] })!.milestone).toBe(true);
+    expect(moment({ spoke: [1, 2, 3, 4, 5, 6] })!.tier).toBe("milestone");
     expect(moment({ spoke: [1, 2, 3] })!.milestone).toBe(false);
+    expect(moment({ spoke: [1, 2, 3] })!.tier).toBe("daily");
   });
 });
 
@@ -293,22 +312,31 @@ describe("the moment's words", () => {
 describe("the moment's cheer", () => {
   const days = Array.from({ length: 400 }, (_, i) => i + 1);
 
-  it("gives the first day and the milestones their own line", () => {
+  const SHAPED = [1, 7, 14, 30, 50, 100, 200, 365];
+
+  it("gives the first day and every day the streak changes shape their own line", () => {
     expect(streakCheer(1)).toBe("A flame has to start somewhere.");
     expect(streakCheer(7)).toBe("A whole week of talking on purpose.");
     expect(streakCheer(14)).toBe("Demos is quietly impressed.");
     expect(streakCheer(30)).toBe("Demos ran out of toes to count on.");
+    expect(streakCheer(50)).toBe("Demos needs a bigger notebook.");
+    expect(streakCheer(100)).toBe("Three digits. Demos counted twice.");
+    expect(streakCheer(200)).toBe("Demos framed this one.");
+    expect(streakCheer(365)).toBe("A whole year of talking on purpose.");
+    expect(streakCheer(730)).toBe("Another year of talking on purpose.");
+    expect(streakCheer(1095)).toBe(streakCheer(730));
+    expect(new Set(SHAPED.map(streakCheer)).size).toBe(SHAPED.length);
   });
 
   it("turns over day to day, the same count always the same line", () => {
     expect(streakCheer(4)).not.toBe(streakCheer(5));
     expect(streakCheer(9)).toBe(streakCheer(9));
-    const daily = new Set(days.filter((d) => ![1, 7, 14, 30].includes(d)).map(streakCheer));
+    const daily = new Set(days.filter((d) => !SHAPED.includes(d)).map(streakCheer));
     expect(daily.size).toBe(5);
   });
 
   it("is speech in one short line: a full stop, no dash, no number, no shout, no loss", () => {
-    for (const l of new Set(days.map(streakCheer))) {
+    for (const l of new Set([...days, 730, 1095].map(streakCheer))) {
       expect(l).toMatch(/^[A-Z].*\.$/);
       expect(l.length, l).toBeLessThanOrEqual(36);
       expect(l).not.toMatch(/[—–!\d]/);
@@ -357,6 +385,281 @@ describe("the moment's clock", () => {
     expect(t.lineAt).toBeGreaterThan(t.rollAt);
     expect(t.end).toBeGreaterThanOrEqual(t.rollAt + t.rollMs);
     expect(t.end).toBeLessThanOrEqual(1500);
+  });
+
+  it("keeps the plan's frames: a day lights at 300, rolls at 680, says its line at 880; 7 up rolls at 750 and speaks at 950", () => {
+    const day = momentTimeline("daily");
+    expect([day.lightAt, day.rollAt, day.lineAt]).toEqual([300, 680, 880]);
+    expect(momentTimeline("best")).toEqual(day);
+    for (const tier of ["milestone", "century", "year"] as const) {
+      const t = momentTimeline(tier);
+      expect([t.lightAt, t.rollAt, t.lineAt], tier).toEqual([300, 750, 950]);
+    }
+    // The old two-way call still means what it meant.
+    expect(momentTimeline(true).rollAt).toBe(750);
+    expect(momentTimeline(false).rollAt).toBe(680);
+  });
+
+  it("rolls every tier on its own sound's landing, the one its haptic lands on", () => {
+    for (const tier of ["daily", "best", "milestone", "century", "year"] as const) {
+      const t = momentTimeline(tier);
+      const land = SOUND_HITS[STREAK_SOUND[tier]].land;
+      expect(t.rollAt - t.lightAt, tier).toBe(Math.round(land * 1000));
+      const landing = renderingFor(STREAK_HAPTIC[tier]).score!.transients.find((x) => "land" in x && x.land);
+      // The roll's transient is the hit plus the note's attack (6 ms), never another frame.
+      expect(Math.abs(landing!.at - (t.rollAt - t.lightAt)), tier).toBeLessThanOrEqual(10);
+    }
+  });
+
+  it("steps the flame flat on the figure's first three notes, each felt, 80 ms each, never past 1.06 before the roll", () => {
+    expect(momentTimeline("daily").steps).toEqual([360, 450, 540]);
+    expect(momentTimeline("milestone").steps).toEqual([360, 490, 620]);
+    expect(FLAME_STEPS).toEqual([1.02, 1.04, 1.06]);
+    expect(FLAME_STEP_MS).toBe(80);
+    for (const tier of ["daily", "best", "milestone", "century", "year"] as const) {
+      const t = momentTimeline(tier);
+      const felt = renderingFor(STREAK_HAPTIC[tier]).score!.transients.map((x) => x.at + t.lightAt);
+      for (const step of t.steps) expect(felt.some((f) => Math.abs(f - step) <= 10), `${tier} ${step}`).toBe(true);
+      // Each step reaches its scale before the next one starts.
+      t.steps.slice(1).forEach((next, i) => expect(next - t.steps[i], tier).toBeGreaterThanOrEqual(FLAME_STEP_MS));
+      expect(t.steps[t.steps.length - 1] + FLAME_STEP_MS, tier).toBeLessThanOrEqual(t.rollAt);
+    }
+  });
+
+  it("bursts only from 7: 12 pieces, 24 from 50, and a year bursts twice; the flame holds at 1.12 from 50", () => {
+    expect(momentTimeline("daily").bursts).toEqual([]);
+    expect(momentTimeline("best").bursts).toEqual([]);
+    expect(momentTimeline("milestone").bursts).toEqual([{ at: 750, pieces: 12 }]);
+    expect(momentTimeline("century").bursts).toEqual([{ at: 750, pieces: 24 }]);
+    expect(momentTimeline("year").bursts).toEqual([
+      { at: 750, pieces: 24 },
+      { at: 990, pieces: 12 },
+    ]);
+    expect(["daily", "best", "milestone"].map((t) => momentTimeline(t as StreakTier).hold)).toEqual([1, 1, 1]);
+    expect(momentTimeline("century").hold).toBe(FLAME_HOLD);
+    expect(momentTimeline("year").hold).toBe(1.12);
+  });
+
+  it("lands a freeze's chip 200 ms after the line, clear of the tier's pattern, and every tier is over inside 1.7 s", () => {
+    for (const tier of ["daily", "best", "milestone", "century", "year"] as const) {
+      const t = momentTimeline(tier);
+      expect(t.chipAt, tier).toBe(t.lineAt + 200);
+      const pattern = renderingFor(STREAK_HAPTIC[tier]).score!;
+      const lastTap = t.lightAt + Math.max(...pattern.transients.map((x) => x.at));
+      const boomEnd = pattern.continuous ? t.lightAt + pattern.continuous.at + pattern.continuous.ms : 0;
+      // The chip's first tap is the budget's 80 ms past the pattern's last, and after its boom.
+      expect(t.chipAt - lastTap, tier).toBeGreaterThanOrEqual(80);
+      expect(t.chipAt, tier).toBeGreaterThanOrEqual(boomEnd);
+      expect(Math.max(t.end, t.chipAt + t.chipMs), tier).toBeLessThanOrEqual(1700);
+    }
+  });
+
+  it("earns a freeze only on a day a week ends, so never on 50, 100 or 200, and on a year only every seventh", () => {
+    const weeks = (d: number) => d % 7 === 0;
+    expect([7, 14, 30, 50, 100, 200, 365].filter(weeks)).toEqual([7, 14]);
+    expect(Array.from({ length: 7 }, (_, i) => 365 * (i + 1)).filter(weeks)).toEqual([2555]);
+  });
+
+  it("flies every burst over the top and the sides, never down over the count", () => {
+    expect(BURST_FAN).toBeLessThan(180);
+    for (const [n, echo] of [[12, false], [24, false], [12, true]] as const) {
+      const pieces = burstPieces(n, echo);
+      expect(pieces).toHaveLength(n);
+      for (const p of pieces) {
+        // The flat flame is 88u of its 96u square, centred: its base is 0.46 under the centre, and the count under that.
+        expect(p.y).toBeLessThan(0.4);
+        // Out past the flame's own outline, so a piece is seen leaving it.
+        expect(Math.hypot(p.x, p.y)).toBeGreaterThan(0.38);
+      }
+    }
+    // The echo is half a step round, not the same burst again.
+    expect(burstPieces(12, true)[0].x).not.toBeCloseTo(burstPieces(12)[0].x);
+  });
+});
+
+/*
+ * The tiers (the YAY wave, plan S4, S5, rows 22 to 27): fixed, public
+ * days; a best run by the longestEarlierRun rule; a freeze earned only
+ * when the balance rose. A loss is never a tier.
+ */
+describe("the streak's tiers", () => {
+  it("changes shape at 7, 14, 30, 50, 100, 200, 365 and each year, nowhere else", () => {
+    const shaped = Array.from({ length: 1500 }, (_, i) => i + 1).filter((d) => streakTier(d, { best: false }) !== "daily");
+    expect(shaped).toEqual([7, 14, 30, 50, 100, 200, 365, 730, 1095, 1460]);
+    expect([7, 14, 30].map((d) => streakTier(d, { best: false }))).toEqual(["milestone", "milestone", "milestone"]);
+    expect([50, 100, 200].map((d) => streakTier(d, { best: false }))).toEqual(["century", "century", "century"]);
+    expect([365, 730].map((d) => streakTier(d, { best: false }))).toEqual(["year", "year"]);
+  });
+
+  it("plays the tier's own sound and haptic, and the haptic is that sound's", () => {
+    for (const tier of ["daily", "best", "milestone", "century", "year"] as const) {
+      const { sound, haptic: h } = tierCues(tier);
+      expect(sound).toBe(STREAK_SOUND[tier]);
+      expect((MOMENTS[h] as { sound?: string }).sound, tier).toBe(sound);
+    }
+    expect(Object.values(STREAK_HAPTIC)).toEqual(["streakDay", "streakBest", "streakMilestone", "streakCentury", "streakYear"]);
+  });
+
+  it("has no loss tier: every tier is a day spoken, and nothing on the screen asks for a warning or an error", () => {
+    const tiers = new Set(Array.from({ length: 800 }, (_, i) => streakTier(i, { best: i % 2 === 0 })));
+    expect([...tiers].sort()).toEqual(["best", "century", "daily", "milestone", "year"]);
+    const tsx = readFileSync("components/StreakMoment.tsx", "utf8");
+    expect(tsx).not.toMatch(/"(warning|error|nearMiss|scoreSettle|streakFlame|weekFill)"/);
+    // A break, a freeze spent, freezes at nothing: the moment is never owed at all.
+    expect(moment({ spoke: [3, 4, 5, 6, 7] })!.tier).toBe("daily");
+  });
+
+  it("is told on the moment: the view carries its tier, the milestone flag from 7 up", () => {
+    const big = (spoke: number) => moment({ spoke: Array.from({ length: spoke }, (_, i) => i + 1) })!;
+    expect([big(6).tier, big(13).tier, big(29).tier]).toEqual(["milestone", "milestone", "milestone"]);
+    expect([big(49).tier, big(99).tier, big(199).tier]).toEqual(["century", "century", "century"]);
+    expect(big(364).tier).toBe("year");
+    expect([big(49).milestone, big(364).milestone, big(10).milestone]).toEqual([true, true, false]);
+  });
+});
+
+/*
+ * The best-run rule (plan row 27): longestEarlierRun is the longest run
+ * that ended before this one began. It fires only when it is above 0,
+ * yesterday's count was it, today's is one more, and today is no
+ * milestone: once per record, never on the days after, never on a first run.
+ */
+describe("the best run", () => {
+  /* An earlier run of 5 (14 to 18 days ago), a gap, and this run's days. */
+  const EARLIER = [14, 15, 16, 17, 18];
+  const withEarlier = (run: number[], shownOn: string | null = null) => {
+    const earlier = [...EARLIER, ...run].map((n) => ago(n));
+    const repDates = [...earlier, TODAY];
+    const streak = computeStreak(repDates, NOW, []);
+    return streakMoment({
+      streak,
+      before: { didToday: false },
+      repDates,
+      frozenDays: [],
+      now: NOW,
+      shownOn,
+      longestEarlierRun: longestEarlierRun(repDates, [], NOW),
+    });
+  };
+
+  it("measures the longest run that ended before this one began, never this run itself", () => {
+    expect(longestEarlierRun([...EARLIER, 1, 2, 3, 4, 5].map((n) => ago(n)).concat(TODAY), [], NOW)).toBe(5);
+    // Before today's take: this run reaches yesterday, and is still not counted.
+    expect(longestEarlierRun([...EARLIER, 1, 2, 3].map((n) => ago(n)), [], NOW)).toBe(5);
+    // A first run: nothing ended before it.
+    expect(longestEarlierRun([1, 2, 3, 4].map((n) => ago(n)).concat(TODAY), [], NOW)).toBe(0);
+    // The longest of several earlier runs, counted in spoken days, a freeze bridging and adding nothing.
+    expect(longestEarlierRun([30, 31, 33, 34, 35, 20, 21, 2, 1].map((n) => ago(n)), [ago(32, 0)], NOW)).toBe(5);
+    // A freeze inside this run keeps it one run.
+    expect(longestEarlierRun([...EARLIER, 1, 3, 4].map((n) => ago(n)).concat(TODAY), [ago(2, 0)], NOW)).toBe(5);
+  });
+
+  it("fires on the one day the count passes it: 5 to 6 past an earlier 5", () => {
+    const m = withEarlier([1, 2, 3, 4, 5])!;
+    expect([m.from, m.to, m.tier, m.pastRun]).toEqual([5, 6, "best", 5]);
+    expect(bestLine(m.pastRun!)).toBe("Longest run yet, past your 5.");
+    expect(passesBest(5, 6, 5)).toBe(true);
+  });
+
+  it("never on the days after it: 6 to 7 is past it already (and 7 is the milestone anyway), 7 to 8 is a plain day", () => {
+    expect(withEarlier([1, 2, 3, 4, 5, 6])!.tier).toBe("milestone");
+    expect(withEarlier([1, 2, 3, 4, 5, 6, 7])!.tier).toBe("daily");
+    expect(withEarlier([1, 2, 3, 4, 5, 6, 7])!.pastRun).toBeNull();
+    expect(passesBest(6, 7, 5)).toBe(false);
+  });
+
+  it("never before it, and never on a first run", () => {
+    expect(withEarlier([1, 2, 3])!.tier).toBe("daily");
+    expect(passesBest(0, 1, 0)).toBe(false);
+    const first = moment({ spoke: [1, 2, 3, 4, 5] })!;
+    expect(first.tier).toBe("daily");
+    expect(passesBest(5, 6, 0)).toBe(false);
+  });
+
+  it("never on a milestone day: 7 is the milestone's, not the best's, and says the milestone's line", () => {
+    // An earlier run of 6, this one 6 to 7.
+    const earlier = [9, 10, 11, 12, 13, 14, 1, 2, 3, 4, 5, 6].map((n) => ago(n));
+    const repDates = [...earlier, TODAY];
+    const m = streakMoment({
+      streak: computeStreak(repDates, NOW),
+      before: { didToday: false },
+      repDates,
+      frozenDays: [],
+      now: NOW,
+      shownOn: null,
+      longestEarlierRun: longestEarlierRun(repDates, [], NOW),
+    })!;
+    expect(passesBest(m.from, m.to, 6)).toBe(true);
+    expect(m.tier).toBe("milestone");
+    expect(m.pastRun).toBeNull();
+  });
+
+  it("without the earlier run told, never fires: a caller with part of the history claims nothing", () => {
+    const earlier = [...EARLIER, 1, 2, 3, 4, 5].map((n) => ago(n));
+    const repDates = [...earlier, TODAY];
+    const m = streakMoment({ streak: computeStreak(repDates, NOW), before: { didToday: false }, repDates, frozenDays: [], now: NOW, shownOn: null })!;
+    expect(m.tier).toBe("daily");
+    expect(m.pastRun).toBeNull();
+  });
+
+  it("is still once a day on this phone", () => {
+    expect(withEarlier([1, 2, 3, 4, 5], dayKey(NOW))).toBeNull();
+  });
+});
+
+/*
+ * A freeze earned (plan row 26): the take raised the balance,
+ * freezeBalance(longestAfter, spent, purchased) > freezeBalance(longestBefore,
+ * spent, purchased). A full cap earns nothing.
+ */
+describe("a streak freeze earned", () => {
+  const run = (days: number, freezes?: { purchased: number; spent?: number }, frozen: number[] = []) => {
+    const earlier = Array.from({ length: days }, (_, i) => ago(i + 1));
+    const repDates = [...earlier, TODAY];
+    const frozenDays = frozen.map((n) => ago(n, 0));
+    return streakMoment({
+      streak: computeStreak(repDates, NOW, frozenDays),
+      before: { didToday: false },
+      repDates,
+      frozenDays,
+      now: NOW,
+      shownOn: null,
+      freezes,
+    })!;
+  };
+
+  it("lands on the day the longest run reaches a full week: 7, 14, 21", () => {
+    expect(run(6, { purchased: 0 }).freezeEarned).toBe(true);
+    expect(run(13, { purchased: 0 }).freezeEarned).toBe(true);
+    expect(run(20, { purchased: 0 }).freezeEarned).toBe(true);
+    expect(earnsFreeze(6, 7, 0, 0)).toBe(true);
+  });
+
+  it("only when the balance rose: never on the days between, never on a run shorter than the longest", () => {
+    for (const d of [1, 2, 5, 7, 8, 12]) expect(run(d, { purchased: 0 }).freezeEarned, `day ${d + 1}`).toBe(false);
+    // The longest was 30 long ago: a new run reaching 7 raises nothing.
+    expect(earnsFreeze(30, 30, 0, 0)).toBe(false);
+  });
+
+  it("never at the cap: three held, a fourth week earns nothing", () => {
+    expect(freezeBalance(21, 0, 0)).toBe(MAX_EQUIPPED_FREEZES);
+    expect(earnsFreeze(27, 28, 0, 0)).toBe(false);
+    // Bought freezes fill the cap too.
+    expect(earnsFreeze(6, 7, 0, 3)).toBe(false);
+    expect(run(20, { purchased: 1 }).freezeEarned).toBe(false);
+    expect(run(20, { purchased: 1, spent: 1 }).freezeEarned).toBe(true);
+  });
+
+  it("counts a freeze spent as spent: the frozen days, unless the caller says", () => {
+    // One bought, two earned by 20 days: the cap. A freeze spent leaves room, so the third week earns.
+    expect(run(20, { purchased: 1 }).freezeEarned).toBe(false);
+    expect(run(20, { purchased: 1 }, [25]).freezeEarned).toBe(true);
+    expect(run(20, { purchased: 1, spent: 0 }, [25]).freezeEarned).toBe(false);
+    expect(earnsFreeze(20, 21, 2, 0)).toBe(true);
+  });
+
+  it("without the freeze inputs, never: no chip on a balance nobody can tell", () => {
+    expect(run(6).freezeEarned).toBe(false);
   });
 });
 
@@ -461,5 +764,122 @@ describe("the moment's room", () => {
     const calm = tsx.slice(tsx.indexOf("{calm ? ("), tsx.indexOf(") : (", tsx.indexOf("{calm ? (")));
     expect(calm).toMatch(/className="streak-place"/);
     expect(calm).toMatch(/String\(moment\.to\)/);
+  });
+});
+
+/* The screen, drawn (server markup: what the first frame holds, before any effect runs). */
+describe("the moment's screen", () => {
+  const view = (over: Partial<StreakMomentView> = {}): StreakMomentView => ({
+    from: 3,
+    to: 4,
+    week: momentWeek([ago(1), ago(2), ago(3)], [], NOW),
+    bridged: [],
+    kept: null,
+    day: dayKey(NOW),
+    tier: "daily",
+    milestone: false,
+    pastRun: null,
+    freezeEarned: false,
+    ...over,
+  });
+  const draw = (v: StreakMomentView) => renderToStaticMarkup(createElement(StreakMoment, { moment: v, onContinue: () => {} }));
+  const burst = (html: string, k: number) => (html.match(new RegExp(`data-burst="${k}"[^>]*>((?:<i [^>]*></i>)*)`))?.[1].match(/<i /g) ?? []).length;
+
+  it("names its tier and its frames for the cameras", () => {
+    const html = draw(view({ tier: "milestone", milestone: true, from: 6, to: 7 }));
+    expect(html).toContain('data-tier="milestone"');
+    expect(html).toContain('data-steps="360,490,620"');
+    expect(html).toContain('data-bursts="750:12"');
+    expect(html).toContain('data-roll-at="750"');
+    expect(html).toContain('data-line-at="950"');
+  });
+
+  it("draws the bursts' pieces from the first frame, invisible, behind the flame: 12 at 7, 24 at 50, 24 and 12 for a year, none on a day", () => {
+    expect(burst(draw(view()), 0)).toBe(0);
+    expect(burst(draw(view({ tier: "milestone", milestone: true })), 0)).toBe(12);
+    expect(burst(draw(view({ tier: "century", milestone: true })), 0)).toBe(24);
+    const year = draw(view({ tier: "year", milestone: true }));
+    expect([burst(year, 0), burst(year, 1)]).toEqual([24, 12]);
+    expect(year.indexOf('data-burst="0"')).toBeLessThan(year.indexOf('class="streak-flame"'));
+    expect(year).not.toMatch(/data-burst[^>]*>[^]*?<i [^>]*opacity:1/);
+  });
+
+  it("puts a chip under the week only when a freeze was earned, in the freeze's sky with its snowflake", () => {
+    expect(draw(view())).not.toContain("data-freeze-chip");
+    const html = draw(view({ freezeEarned: true, to: 7, from: 6, tier: "milestone", milestone: true }));
+    expect(html).toContain("data-freeze-chip");
+    expect(html).toContain(FREEZE_CHIP);
+    expect(html).toContain('data-chip-at="1150"');
+    const chip = html.slice(html.indexOf("data-freeze-chip"));
+    expect(chip).toMatch(/var\(--pop-sky-wash\)/);
+    expect(chip.slice(0, chip.indexOf("</span>"))).toMatch(/<svg/);
+    // Under the week and its line, over Continue.
+    expect(html.indexOf("data-freeze-chip")).toBeGreaterThan(html.indexOf("data-under-week"));
+    expect(html.indexOf("data-freeze-chip")).toBeLessThan(html.indexOf("data-continue"));
+  });
+
+  it("says the best run in the line's slot, ahead of what carried the run, and the row still draws the freeze", () => {
+    const html = draw(view({ tier: "best", pastRun: 12, from: 12, to: 13, bridged: [ago(1)], week: momentWeek([ago(2), ago(3)], [ago(1, 0)], NOW) }));
+    expect(html).toContain('data-under-week="best"');
+    expect(html).toContain("Longest run yet, past your 12.");
+    expect(html).not.toContain("A freeze covered");
+    expect(html).toContain('data-day="frozen"');
+    // One line under the row, never two.
+    expect(html.match(/data-under-week=/g)).toHaveLength(1);
+  });
+
+  it("cuts its sound and its haptics on Continue's press, before Continue's own tap is felt", () => {
+    const tsx = readFileSync("components/StreakMoment.tsx", "utf8");
+    expect(tsx).toMatch(/onClickCapture=\{cut\}\s+onClick=\{onContinue\}/);
+    const cut = tsx.slice(tsx.indexOf("const cut = () => {"), tsx.indexOf("};", tsx.indexOf("const cut = () => {")));
+    expect(cut).toMatch(/ring\.current\?\.drop\(\)/);
+    expect(cut).toMatch(/ring\.current\?\.stop\(\)/);
+    expect(cut).toMatch(/felt\.current\.forEach\(\(off\) => off\(\)\)/);
+    // One pattern from the light, a freeze on its chip, both built as the screen opens.
+    expect(tsx).toMatch(/preloadHaptics\(names\)/);
+    expect(tsx).toMatch(/hapticAt\(cues\.haptic, time\.lightAt - shift\)/);
+    expect(tsx).toMatch(/hapticAt\("freezeEarned", time\.chipAt - shift\)/);
+  });
+});
+
+/*
+ * Why the cut comes first (Android, one vibrator): Continue's tap is rank
+ * 0, and a rank-0 moment inside a running pattern is dropped by the
+ * guard. Called off first, the pattern stops and the tap is felt.
+ */
+describe("Continue against the running pattern", () => {
+  let now = 0;
+  let vibrated: (number | number[])[] = [];
+  const android = () => {
+    now = 10_000;
+    vibrated = [];
+    resetHapticsForTests(() => now);
+    vi.stubGlobal("localStorage", { getItem: () => JSON.stringify({ haptics: true }), setItem: () => {}, removeItem: () => {} });
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36",
+      audioSession: { type: "auto" },
+      vibrate: (p: number | number[]) => (vibrated.push(p), true),
+    });
+  };
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    resetHapticsForTests();
+  });
+
+  it("swallows the tap when the pattern is left running", () => {
+    android();
+    haptic("streakDay");
+    now += 250;
+    haptic("primary");
+    expect(vibrated).toEqual([renderingFor("streakDay").vibrate]);
+  });
+
+  it("feels the tap once the moment's haptic is called off, and silences what was left", () => {
+    android();
+    const off = haptic("streakDay");
+    now += 250;
+    off();
+    haptic("primary");
+    expect(vibrated).toEqual([renderingFor("streakDay").vibrate, 0, renderingFor("primary").vibrate]);
   });
 });

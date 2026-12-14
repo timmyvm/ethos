@@ -21,7 +21,8 @@ How to use this file: read it top to bottom. Sections and the lines inside them 
 - [Timothy] S. **Supabase Auth settings.**
   - Raise the JWT expiry from 1 h to 1 day (speed fix 9). It takes about 970 ms off the day's first open, which is 2.6 s today. No code assumes a one-hour token (checked 18 Nov). Trade-off: a stolen token lives longer. **Claude: yes.**
   - Email sign-ups stop at about 30 an hour ("Too many tries in a row"). Raise the limit to about 500 an hour and send through Resend, Postmark or SES with SPF and DKIM.
-- [Timothy] M. **Apple Developer account.** It blocks signing, TestFlight and the App Store for the iPhone app (see Roadmap). Then the first sitting on a Mac: docs/native/ios.md steps 1 to 11, the Supabase redirect URL (step 11) included.
+- [Timothy] S. **TestFlight, no Mac (#572).** The developer account is approved (14 Dec) and GitHub's Mac already builds the app. Left, once: register the App ID `com.speakethos.app`; make the app in App Store Connect; an **Admin** App Store Connect API key; four GitHub secrets (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, `APPLE_TEAM_ID`); the Supabase redirect URL `com.speakethos.app://auth/callback`. Then "push", and Claude starts the first upload. Steps: docs/native/ios.md, TestFlight from GitHub.
+- [Claude] M. **Before the App Store.** Sign in with Apple (Guideline 4.8, needs the capability on the App ID and the Apple provider in Supabase), in-app purchase (3.1.1), native push (APNs key). docs/native/ios.md steps 16 to 19.
 - [Timothy] S. **One sitting with your iPhone**, on the account /active lets in:
   1. docs/reminders-ops.md step 6: Home Screen, record, Remind me, Allow, then Send a test with the app closed.
   2. Playback: is it still silent (12 Nov, #458)? If so, Claude switches Apple devices to MP4, once one take proves Whisper reads MP4 (lib/speech-recorder.ts:23 records WebM Opus).

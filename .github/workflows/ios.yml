@@ -1,0 +1,139 @@
+name: iOS
+
+# The iPhone app (#570), built on GitHub's Mac so nobody needs one at hand.
+#
+# Every push that touches the app's native side makes the Xcode project
+# (`npx cap add ios`, then scripts/ios-setup.mjs) and archives it unsigned:
+# proof that it still compiles. On main, and from the Run workflow button,
+# it then signs the archive with the App Store Connect key (Apple's cloud
+# signing, no certificate on the runner) and uploads it to TestFlight.
+# docs/native/ios.md, "TestFlight from GitHub".
+#
+# Web changes need no build here: the app loads https://speakethos.com, so
+# they are in the app the moment Vercel deploys them.
+
+on:
+  push:
+    paths:
+      - capacitor.config.ts
+      - native/**
+      - scripts/ios-*.mjs
+      - .github/workflows/ios.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The version the App Store shows. Raise it for a release; each upload's
+  # build number is this workflow's run number and attempt (12.1, then 12.2
+  # on a re-run), so it always climbs.
+  APP_VERSION: "1.0.0"
+
+jobs:
+  app:
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      ARCHIVE: ${{ github.workspace }}/../Ethos.xcarchive
+      # Upload only from main or the button, and only once the key exists.
+      UPLOAD: ${{ (github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch') && secrets.ASC_KEY_P8 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          # Capacitor 9's command line refuses anything older.
+          node-version: 24
+          cache: npm
+
+      - name: Pick the newest Xcode
+        run: |
+          ls -d /Applications/Xcode*.app
+          XCODE=$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|candidate' | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+          MAJOR=$(xcodebuild -version | awk 'NR==1 { split($2, v, "."); print v[1] }')
+          # Apple takes uploads built with Xcode 26 or newer (the iOS 26 SDK);
+          # Capacitor 9's packages need Swift 6, which any Xcode 26 has.
+          if [ "$MAJOR" -lt 26 ]; then
+            echo "::error::App Store uploads need Xcode 26 or newer; the newest here is $XCODE."
+            exit 1
+          fi
+
+      - run: npm ci
+
+      - name: Make the Xcode project
+        run: |
+          if [ ! -d ios ]; then npx cap add ios; fi
+          node scripts/ios-setup.mjs
+          npx cap sync ios
+          node scripts/ios-setup.mjs
+
+      - name: Archive, unsigned
+        run: |
+          xcodebuild archive \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$ARCHIVE" \
+            -derivedDataPath "$RUNNER_TEMP/derived" \
+            -skipPackagePluginValidation \
+            -quiet \
+            CODE_SIGNING_ALLOWED=NO \
+            MARKETING_VERSION="$APP_VERSION" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}.${{ github.run_attempt }}"
+          PLIST="$ARCHIVE/Products/Applications/App.app/Info.plist"
+          for KEY in CFBundleIdentifier CFBundleDisplayName CFBundleShortVersionString CFBundleVersion; do
+            echo "$KEY: $(/usr/libexec/PlistBuddy -c "Print :$KEY" "$PLIST")"
+          done
+
+      - name: Sign and upload to TestFlight
+        if: env.UPLOAD == 'true'
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          KEY="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          trap 'rm -f "$KEY"' EXIT
+          printf '%s\n' "$ASC_KEY_P8" > "$KEY"
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
+          </dict>
+          </plist>
+          PLIST
+          xcodebuild -exportArchive \
+            -archivePath "$ARCHIVE" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+
+      - name: Say what happened
+        if: always()
+        run: |
+          if [ "${{ job.status }}" != "success" ]; then
+            echo "The build stopped. The step marked red above has the reason." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$UPLOAD" = "true" ]; then
+            echo "Build ${{ github.run_number }}.${{ github.run_attempt }} (version $APP_VERSION) is uploaded. It appears in TestFlight once Apple has processed it, usually 10 to 30 minutes." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "The app compiles (archived unsigned). Nothing was uploaded: uploads run on main or from the Run workflow button, once the App Store Connect key is saved." >> "$GITHUB_STEP_SUMMARY"
+          fi

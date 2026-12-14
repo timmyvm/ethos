@@ -173,24 +173,6 @@ export function takeRewards(p: {
 }
 
 /**
- * The round's landing (F5, #140): the buzz when the reveal lands the
- * game's one thing (Q&A held, Speed rush or Interview landed). Never on
- * a miss and never twice in a round. Its sound is the glance's since
- * #505 (`glanceCues`' "round", after the stars), and the streak's moment
- * on the way out keeps its own: one take no longer has one sound, each
- * moment has its own. The mic is torn down by the results, so neither
- * can reach a recording.
- */
-export function roundChimes(p: {
-  /** The reveal landed a win (`roundWon`). */
-  win: boolean;
-  /** This round's reveal already landed (a step back to the score). */
-  played: boolean;
-}): boolean {
-  return p.win && !p.played;
-}
-
-/**
  * Think time (DECISIONS #35) opens before a take, once. When it runs out
  * the screen goes back to Record, and that Record starts the take: it
  * used to open another thirty seconds, so only "I'm ready" could ever

@@ -12,7 +12,6 @@ import {
   defaultBack,
   exitBeat,
   recordCue,
-  roundChimes,
   takeRewards,
   thinksFirst,
   underRecord,
@@ -272,18 +271,6 @@ describe("takeRewards, a game round's best (M4)", () => {
     expect(takeRewards({ ...base, scorable: true, gameBest: { game: "rush", level: 1, before: 4, now: 4 } }).bests).toEqual([]);
     expect(takeRewards({ ...base, scorable: false, gameBest: { game: "qa", level: 1, before: 10, now: 30 } }).bests).toEqual([]);
   });
-});
-
-describe("roundChimes (F5)", () => {
-  it("plays on the round's real win, once", () => {
-    expect(roundChimes({ win: true, played: false })).toBe(true);
-    expect(roundChimes({ win: true, played: true })).toBe(false);
-  });
-
-  it("never on a miss", () => {
-    expect(roundChimes({ win: false, played: false })).toBe(false);
-  });
-
 });
 
 describe("thinksFirst", () => {

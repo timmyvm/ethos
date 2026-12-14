@@ -140,8 +140,9 @@ export function HomeHero({
   const cardRef = useRef<HTMLDivElement>(null);
   const start = (e: MouseEvent<HTMLAnchorElement>) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-    /* Today's one tap is a link, which holds no TapTick: felt on the press where a moment can be asked for (#571). */
-    haptic("primary");
+    /* Today's one tap is a link, which holds no TapTick: felt on the press where a moment can be asked for (#571),
+       and, as TapTick does, never on a keyboard's or a screen reader's press (`detail` 0). */
+    if (e.detail !== 0) haptic("primary");
     const el = cardRef.current;
     /* Only the recording has a topic card to land on (a unit intro has
        its own stage). */

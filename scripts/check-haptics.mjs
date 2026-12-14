@@ -30,9 +30,14 @@
  *      sheet rising under its tap and let go from its scrim, the
  *      streak's flame and its day on their marks, Continue, a tab swipe
  *      landing; a press draws no switch there;
- *   9. in the iPhone app (Capacitor's bridge stood in for) no switch is
- *      drawn and a press goes through the Haptics plugin, which in a
- *      browser answers with its own web patterns: the route, proved;
+ *      a won game round is felt once, as the glance's top cue after its
+ *      stars; a keyboard's press on a link that asks for its moment
+ *      (Today's Start, Lessons' Up next) plays nothing;
+ *   9. in the iPhone app (Capacitor's bridge stood in for as the shell
+ *      shapes it: webkit's message handler, the Haptics plugin's header,
+ *      and a native promise that logs each call with its time) no switch
+ *      is drawn and a press goes through the Haptics plugin to the
+ *      bridge, its take's start a guard later;
  *  10. Safari is asked for nothing beyond its tick.
  *
  * On a real iPhone, the thing to feel: Record, Stop, Settings' switches;
@@ -46,7 +51,7 @@
  */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
 import { mkdirSync } from "node:fs";
-import { analyzeBody, json, reps, repsMode, seed, session, supabaseRoute } from "./look-fixtures.mjs";
+import { analyzeBody, json, reps, repsMode, resetPlan, seed, session, supabaseRoute } from "./look-fixtures.mjs";
 
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
 const SHOTS = process.env.SHOTS ? process.env.SHOTS.replace(/\/?$/, "/") : null;
@@ -127,7 +132,29 @@ async function open({ userAgent = IPHONE, vibrates = false, haptics = true, app 
         return true;
       };
     }
-    if (app) window.Capacitor = { isNativePlatform: () => true };
+    if (app) {
+      /* The shell's bridge, as Capacitor's native-bridge.js leaves it
+         before any script runs: webkit's message handler (which
+         @capacitor/core reads to call the platform "ios"), the Haptics
+         plugin's header, and a native promise that answers at once and
+         logs each call with its time, as the bridge hands it to Swift. */
+      window.__native = [];
+      window.webkit = { messageHandlers: { bridge: { postMessage: () => {} } } };
+      const promise = (name) => ({ name, rtype: "promise" });
+      window.Capacitor = {
+        isNativePlatform: () => true,
+        getPlatform: () => "ios",
+        PluginHeaders: [
+          { name: "Haptics", methods: ["impact", "notification", "vibrate", "selectionStart", "selectionChanged", "selectionEnd"].map(promise) },
+        ],
+        nativePromise: (plugin, method, options) => {
+          window.__native.push({ t: performance.now(), call: `${plugin}.${method}`, options: options ?? null });
+          return Promise.resolve();
+        },
+        nativeCallback: () => "0",
+      };
+    }
+    /* Logged in the app too (a WKWebView has none): to prove it is never asked there. */
   }, { vibrates: vibrates || app, app });
   const page = await context.newPage();
   const errors = [];
@@ -504,6 +531,83 @@ const since = async (page, from) => (await vib(page)).slice(from);
   await context.close();
 }
 
+{
+  /* A won game round (the review of #571): a Q&A round whose cut-in was
+     held. Its haptic rides the glance's top cue, after the stars, once;
+     Results' own timer played it too, 600 ms in, before any star. */
+  resetPlan("code");
+  const won = {
+    ...analyzeBody,
+    mode: "game",
+    round: {
+      game: "qa", v: 1, level: 1, cap: 90, durationS: 62, stoppedBy: "you", lastWord: 61.4, stars: 2, scorable: true, counted: true, best: 22,
+      cutIns: [{ at: 17.2, line: "Says who?", gap: 1.2, gapFrom: 17.4, gapTo: 18.6, verdict: "held", fillerAt: null, fillerWord: null, cleanAfter: 22, spokeAfter: 30 }],
+    },
+  };
+  const { context, page, errors } = await open({ userAgent: null, vibrates: true });
+  await context.route("**/api/analyze", async (route) => {
+    await sleep(400);
+    return route.fulfill(json(won));
+  });
+  await page.goto(`${BASE}/rep?game=qa&q=qa2`);
+  await page.waitForSelector(RECORD, { timeout: 20000 });
+  await sleep(900);
+  await page.locator(RECORD).tap({ force: true });
+  await page.waitForSelector(STOP, { timeout: 15000 });
+  await sleep(2400);
+  const at = (await vib(page)).length;
+  await page.locator(STOP).tap({ force: true });
+  await page.waitForSelector("main .arrive-x", { timeout: 20000 });
+  await sleep(4800);
+  const felt = await since(page, at);
+  const rounds = felt.filter((v) => same(v.p, [12, 40, 18]));
+  const stars = felt.filter((v) => v.p === 10 || v.p === 14 || v.p === 18);
+  ok("a won round is felt once (roundWon, 12, 40, 18)", rounds.length === 1, JSON.stringify(felt));
+  ok("and after its stars, as the glance's top cue", rounds.length === 1 && stars.length > 0 && stars.every((v) => v.t < rounds[0].t), JSON.stringify({ stars, rounds }));
+  ok("the round threw nothing", errors.length === 0, errors.join(" | "));
+  resetPlan();
+  await context.close();
+}
+{
+  /* A keyboard's or a screen reader's press plays nothing, as the
+     system's own buttons do (docs/haptics.md): the links that ask for
+     `primary` in their own onClick, as TapTick does. */
+  const { context, page, errors } = await open({ userAgent: null, vibrates: true });
+  await page.goto(`${BASE}/`);
+  await page.waitForSelector("main a.home-start", { timeout: 20000 });
+  await settle(page);
+  await sleep(2600);
+  let at = (await vib(page)).length;
+  await page.focus("main a.home-start");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => location.pathname === "/rep", null, { timeout: 8000 }).catch(() => {});
+  await sleep(500);
+  let felt = await since(page, at);
+  ok("Today's Start pressed from a keyboard plays nothing", (await page.evaluate(() => location.pathname)) === "/rep" && felt.length === 0, JSON.stringify(felt));
+  await page.goto(`${BASE}/lessons`);
+  await page.waitForSelector("main a[data-up-next]", { timeout: 20000 });
+  await settle(page);
+  await sleep(800);
+  at = (await vib(page)).length;
+  await page.focus("main a[data-up-next]");
+  await page.keyboard.press("Enter");
+  await page.waitForFunction(() => location.pathname === "/rep", null, { timeout: 8000 }).catch(() => {});
+  await sleep(500);
+  felt = await since(page, at);
+  ok("Lessons' Up next pressed from a keyboard plays nothing", (await page.evaluate(() => location.pathname)) === "/rep" && felt.length === 0, JSON.stringify(felt));
+  await page.goto(`${BASE}/`);
+  await page.waitForSelector("main a.home-start", { timeout: 20000 });
+  await settle(page);
+  await sleep(2600);
+  at = (await vib(page)).length;
+  await page.locator("main a.home-start").tap();
+  await sleep(300);
+  felt = await since(page, at);
+  ok("and the same Start tapped is felt (primary, 8)", felt[0]?.p === 8, JSON.stringify(felt));
+  ok("the keyboard walk threw nothing", errors.length === 0, errors.join(" | "));
+  await context.close();
+}
+
 // ---- 9. the iPhone app: no switch, and a press through the plugin ----------------
 {
   const { context, page, errors } = await open({ userAgent: IPHONE_APP, app: true });
@@ -511,13 +615,15 @@ const since = async (page, from) => (await vib(page)).slice(from);
   await page.waitForSelector(RECORD, { timeout: 20000 });
   await sleep(900);
   ok("the app draws no switch over Record: the Taptic Engine is asked instead", (await ticks(page)) === 0 && (await page.locator(`${RECORD} > [data-tap-haptic="primary"]`).count()) === 1);
-  const at = (await vib(page)).length;
+  const native = () => page.evaluate(() => window.__native.map((c) => ({ ...c, t: Math.round(c.t) })));
+  const at = (await native()).length;
   await page.locator(RECORD).tap({ force: true });
   await page.waitForSelector(STOP, { timeout: 15000 });
   await sleep(500);
-  /* In a browser the plugin answers with its web patterns: medium [43], heavy [61]. */
-  const felt = await since(page, at);
-  ok("Record's press goes through the Haptics plugin (impact medium), then the take's start (impact heavy)", same(felt.map((v) => v.p), [[43], [61]]), JSON.stringify(felt));
+  const felt = (await native()).slice(at);
+  ok("Record's press goes through the Haptics plugin to the bridge (impact medium), then the take's start (impact heavy)", same(felt.map((c) => `${c.call}:${c.options?.style}`), ["Haptics.impact:MEDIUM", "Haptics.impact:HEAVY"]), JSON.stringify(felt));
+  ok("and the take's start waits out the 60 ms guard, as on Android", felt.length === 2 && felt[1].t - felt[0].t >= 59, JSON.stringify(felt));
+  ok("the Vibration API is never asked in the app", (await vib(page)).length === 0, JSON.stringify(await vib(page)));
   await page.goto(`${BASE}/settings/accessibility`);
   await settle(page);
   const note = await page.evaluate(() => [...document.querySelectorAll('main button[role="switch"]')].find((b) => b.textContent.trim().startsWith("Haptics"))?.textContent ?? "");

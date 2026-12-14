@@ -149,7 +149,6 @@ import {
   defaultBack,
   exitBeat,
   recordCue,
-  roundChimes,
   takeRewards,
   thinksFirst,
   underRecord,
@@ -3624,28 +3623,20 @@ function Results({
   };
 
   /*
-   * The round's own reveal (F3) and its haptic (F5, `roundWon`). Nothing rises over
-   * the glance since #480 (the streak's moment comes on the way out), so
-   * the reveal no longer waits for a celebration. The round won has its
-   * own sound since #505, on the glance's clock after its stars
-   * (`glanceCues`), and the streak's moment keeps its own.
+   * The round's own reveal (F3). Nothing rises over the glance since #480
+   * (the streak's moment comes on the way out), so the reveal no longer
+   * waits for a celebration. The round won has its own sound since #505,
+   * on the glance's clock after its stars (`glanceCues`), and its haptic
+   * rides that same cue (`glanceHaptics`, roundWon at the top slot), so it
+   * is felt once, after the stars (the review of #571: a timer here
+   * played it too, before any star). The streak's moment keeps its own.
    */
-  const chimed = useRef(false);
   const [revealed, setRevealed] = useState(false);
   const reveal =
     game && gameRound
       ? roundReveal(game, gameRound, gameRound.game === "qa" && roundRows ? heldInARow(roundRows) : 0)
       : null;
-  const landed = () => {
-    setRevealed(true);
-    if (
-      reveal &&
-      roundChimes({ win: reveal.win, played: chimed.current })
-    ) {
-      chimed.current = true;
-      haptic("roundWon");
-    }
-  };
+  const landed = () => setRevealed(true);
   /* What the round paid, as the server says it (#510): none for a round
      that earned no star, and then the card carries no XP line. */
   const xp =
@@ -3677,8 +3668,8 @@ function Results({
         played
       />
     ) : null;
-  /* The round's haptic (F5) rides the glance's count now the card is
-     behind the door: once the Index has counted, never twice. */
+  /* The round's reveal state lands once the Index has counted, now the
+     card is behind the door. */
   const landedRef = useRef(landed);
   landedRef.current = landed;
   const hasReveal = !!reveal;

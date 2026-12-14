@@ -273,7 +273,10 @@ export function UpNextCard({ lesson, done }: { lesson: Lesson; done: number }) {
           back: `/lessons/${lesson.id}`,
         })}
         data-up-next={lesson.id}
-        onClick={() => haptic("primary")}
+        onClick={(e) => {
+          // Felt under a finger, never on a keyboard's or a screen reader's press (`detail` 0), as TapTick.
+          if (e.detail !== 0) haptic("primary");
+        }}
         aria-label={`${verb} ${lesson.title}, practice ${next} of ${total}`}
         className={`${ACTION_ARROW_CLASS} mt-3`}
       >

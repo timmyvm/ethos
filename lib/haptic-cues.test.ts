@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { GUARD_MS, MOMENTS } from "./haptics";
+import { readFileSync } from "node:fs";
+import { GUARD_MS, MOMENTS, renderingFor, spanOf, vibrateSpanOf } from "./haptics";
 import { glanceHaptics, hapticsForCues, NEAR_MISS_POINTS, SOUND_HAPTIC, type HapticCue } from "./haptic-cues";
 import { glanceCues, PAYOUT_LEAD_MS, STAR_HIT_MS, type GlanceClock, type SoundId } from "./sound-recipes";
 import { HapticRunner } from "./use-haptic-cues";
@@ -70,17 +71,37 @@ describe("the glance is felt as it sounds (#505, #571)", () => {
     ]);
   });
 
-  it("no two of the glance's haptics land inside the guard", () => {
-    for (const stars of [0, 1, 2, 3]) {
-      for (const win of [{}, { level: true }, { best: true }, { roundWon: true }]) {
-        const felt = glanceHaptics({ ...win, stars }, { ...CLOCK, crossAt: 700 }, { score: 598, line: 600, comeback: true });
-        let last = -Infinity;
-        for (const c of felt) {
-          expect(c.atMs - last, JSON.stringify(felt)).toBeGreaterThanOrEqual(GUARD_MS);
-          last = c.atMs + Math.max(...MOMENTS[c.moment].native.map((s) => s.at));
+  it("no two of the glance's haptics land inside the guard, in the app; on Android one waits, and none is dropped", () => {
+    const inside: string[] = [];
+    for (const span of [spanOf, vibrateSpanOf]) {
+      for (const stars of [0, 1, 2, 3]) {
+        for (const win of [{}, { level: true }, { best: true }, { roundWon: true }]) {
+          const felt = glanceHaptics({ ...win, stars }, { ...CLOCK, crossAt: 700 }, { score: 598, line: 600, comeback: true });
+          let last: HapticCue | null = null;
+          let lastAt = -Infinity;
+          for (const c of felt) {
+            if (c.atMs - lastAt < GUARD_MS) {
+              // Inside the guard it must outrank the one before, so it waits instead of being lost.
+              expect(span, JSON.stringify(felt)).toBe(vibrateSpanOf);
+              expect(MOMENTS[c.moment].rank, JSON.stringify(felt)).toBeGreaterThan(MOMENTS[last!.moment].rank);
+              inside.push(`${last!.moment}>${c.moment}`);
+            }
+            last = c;
+            lastAt = c.atMs + span(renderingFor(c.moment, c.step));
+          }
         }
       }
     }
+    // The near miss's double (6, 30, 6) ends 36 ms in, so on Android the first star waits 36 ms for it.
+    expect([...new Set(inside)]).toEqual(["nearMiss>starLand"]);
+  });
+
+  it("a won round is felt once, as the glance's top cue after its stars: the recorder never asks for it itself (review, #571)", () => {
+    const felt = glanceHaptics({ roundWon: true, stars: 2 }, CLOCK, { score: 640, line: 600 });
+    const rounds = felt.filter((c) => c.moment === "roundWon");
+    expect(rounds).toHaveLength(1);
+    for (const star of at(felt, "starLand")) expect(star).toBeLessThan(rounds[0].atMs);
+    expect(readFileSync("app/rep/page.tsx", "utf8")).not.toMatch(/haptic(At)?\(\s*"roundWon"/);
   });
 
   it("maps sound cues slot for slot", () => {

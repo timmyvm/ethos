@@ -589,8 +589,11 @@ export function LessonScreen({
       }
     : { stage: "", body: "", foot: "" };
 
-  /* A link holds no TapTick: its press asks for the moment itself (#571). */
-  const feltPress = () => haptic("primary");
+  /* A link holds no TapTick: its press asks for the moment itself (#571),
+     and, as TapTick does, not on a keyboard's or a screen reader's press (`detail` 0). */
+  const feltPress = (e: { detail: number }) => {
+    if (e.detail !== 0) haptic("primary");
+  };
   const tap =
     action.href !== undefined ? (
       action.arrow ? (

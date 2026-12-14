@@ -422,6 +422,10 @@ export function momentTimeline(tier: StreakTier | boolean): MomentClock {
 const BURST_COLOURS = ["var(--color-streak)", "var(--earned-gold)", "var(--streak-rim)"];
 /** The burst's fan, in degrees either side of straight up: the top and the sides, never down over the count. */
 export const BURST_FAN = 130;
+/** A burst piece's side, from the flame's square: about a fortieth of it, 6 to 10 px, so it reads at every size. */
+export function burstPieceSize(flame: number): number {
+  return Math.max(6, Math.min(10, Math.round(flame / 40)));
+}
 
 /**
  * Where each piece of a burst flies, as fractions of the flame's square
@@ -435,10 +439,11 @@ export function burstPieces(pieces: number, echo = false): { x: number; y: numbe
   return Array.from({ length: pieces }, (_, i) => {
     const deg = -BURST_FAN + step * (i + (echo ? 1 : 0.5));
     const rad = (deg * Math.PI) / 180;
-    const far = i % 2 === 0 ? 1 : 0.84;
+    /* Clear of the flame's outline, which from 50 has grown to 1.12: the echo flies wider still. */
+    const far = (i % 2 === 0 ? 1 : 0.84) * (echo ? 1.12 : 1);
     return {
-      x: Math.sin(rad) * 0.5 * far,
-      y: -Math.cos(rad) * 0.56 * far,
+      x: Math.sin(rad) * 0.56 * far,
+      y: -Math.cos(rad) * 0.62 * far,
       r: (i % 3 === 0 ? -1 : 1) * (30 + ((i * 17) % 40)),
       delay: (i * 7) % 50,
       colour: BURST_COLOURS[i % BURST_COLOURS.length],

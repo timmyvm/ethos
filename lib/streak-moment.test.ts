@@ -9,6 +9,7 @@ import { computeStreak, freezeBalance, keptDays, MAX_EQUIPPED_FREEZES, repairSta
 import {
   bestLine,
   BURST_FAN,
+  burstPieceSize,
   burstPieces,
   bridgedDays,
   dayKey,
@@ -472,8 +473,12 @@ describe("the moment's clock", () => {
         expect(Math.hypot(p.x, p.y)).toBeGreaterThan(0.38);
       }
     }
-    // The echo is half a step round, not the same burst again.
+    // The echo is half a step round and wider, not the same burst again.
     expect(burstPieces(12, true)[0].x).not.toBeCloseTo(burstPieces(12)[0].x);
+    const reach = (ps: { x: number; y: number }[]) => Math.max(...ps.map((p) => Math.hypot(p.x, p.y)));
+    expect(reach(burstPieces(12, true))).toBeGreaterThan(reach(burstPieces(12)));
+    // Each piece a fortieth of the flame, so it reads at 112 and at 380.
+    expect([112, 220, 360, 380, 600].map(burstPieceSize)).toEqual([6, 6, 9, 10, 10]);
   });
 });
 
@@ -837,8 +842,10 @@ describe("the moment's screen", () => {
     expect(cut).toMatch(/felt\.current\.forEach\(\(off\) => off\(\)\)/);
     // One pattern from the light, a freeze on its chip, both built as the screen opens.
     expect(tsx).toMatch(/preloadHaptics\(names\)/);
-    expect(tsx).toMatch(/hapticAt\(cues\.haptic, time\.lightAt - shift\)/);
-    expect(tsx).toMatch(/hapticAt\("freezeEarned", time\.chipAt - shift\)/);
+    expect(tsx).toMatch(/hapticAt\(cues\.haptic, time\.lightAt\)/);
+    expect(tsx).toMatch(/hapticAt\("freezeEarned", time\.chipAt\)/);
+    // Reduced motion stills the picture only: the sound keeps the light's time too.
+    expect(tsx).toMatch(/playSound\(cues\.sound, \{ delayS: time\.lightAt \/ 1000 \}\)/);
   });
 });
 
@@ -881,5 +888,20 @@ describe("Continue against the running pattern", () => {
     off();
     haptic("primary");
     expect(vibrated).toEqual([renderingFor("streakDay").vibrate, 0, renderingFor("primary").vibrate]);
+  });
+
+  it("calls each haptic off once: Continue and the unmount both reach it, and a second off would stop the tap", () => {
+    android();
+    const off = haptic("streakDay");
+    now += 250;
+    off();
+    haptic("primary");
+    now += 30;
+    off();
+    // What a second call does: another vibrate(0), over whatever plays then.
+    expect(vibrated.slice(-1)).toEqual([0]);
+    const tsx = readFileSync("components/StreakMoment.tsx", "utf8");
+    expect(tsx).toMatch(/once\(hapticAt\(cues\.haptic,/);
+    expect(tsx).toMatch(/once\(hapticAt\("freezeEarned",/);
   });
 });

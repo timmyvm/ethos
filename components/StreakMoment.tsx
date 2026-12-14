@@ -11,6 +11,7 @@ import { playSound, type Playing } from "@/lib/sound";
 import { SPRING, springEasing, springMs } from "@/lib/spring";
 import {
   bestLine,
+  burstPieceSize,
   burstPieces,
   FLAME_STEP_MS,
   FLAME_STEPS,
@@ -30,6 +31,19 @@ import { ACTION_CLASS } from "@/lib/ui";
 import { StatIcon } from "@/components/StatIcon";
 
 const WEEKDAY = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+
+/* A haptic's cancel, called at most once: Continue's cut and the unmount
+   both reach it, and a second cancel of a running Android pattern would
+   send another vibrate(0), stopping whatever plays by then (Continue's
+   own tap, or the next screen's). */
+const once = (off: () => void) => {
+  let done = false;
+  return () => {
+    if (done) return;
+    done = true;
+    off();
+  };
+};
 
 /**
  * The streak's moment (DECISIONS #480): one full screen between the
@@ -60,8 +74,8 @@ const WEEKDAY = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturd
  *
  * Reduced motion draws the end (the flame lit, today's count, the day
  * filled, the chip there, no roll, no steps, no bursts); the sound and
- * the haptic keep their own clock from the first frame (plan section 3:
- * reduced motion stills the picture only). Each has its own switch.
+ * the haptic keep their clock (plan section 3: reduced motion stills the
+ * picture only). Each has its own switch.
  *
  * Nothing waits on it: Continue is live from the first frame, and its
  * press cuts the sound and the haptic at once, before its own tap is felt.
@@ -108,9 +122,12 @@ export function StreakMoment({
   /* The tier's sound starts as the flame lights (#505: each moment has
      one, whatever else the take played), laid on the audio clock in the
      commit, where the flame's own clock starts, so a busy first frame
-     cannot pull them apart. Mount only: a re-render never rings it again. */
+     cannot pull them apart. Reduced motion keeps the clock: the flame is
+     lit from the first frame, and the sound and its haptic still come at
+     300, together, each laid ahead on its own clock. Mount only: a
+     re-render never rings it again. */
   useLayoutEffect(() => {
-    const r = playSound(cues.sound, { delayS: calm ? 0 : time.lightAt / 1000 });
+    const r = playSound(cues.sound, { delayS: time.lightAt / 1000 });
     ring.current = r;
     return () => r?.drop();
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -118,15 +135,15 @@ export function StreakMoment({
   /* The tier's haptic is one pattern from the flame's light: the chime's
      three steps, the roll, the settle (`streakDay`, or its tier's), so no
      stray buzz lands after the roll. A freeze earned is felt on its chip.
-     Both are timed from this screen's clock, never the sound's. Under
-     reduced motion they keep their clock from the first frame, as the
-     sound does. The app's patterns are built as the screen opens. */
+     Both are timed from this screen's clock, never the sound's, and keep
+     it under reduced motion, as the sound does (plan section 3: reduced
+     motion stills the picture only). The app's patterns are built as the
+     screen opens. */
   useEffect(() => {
     const names: Moment[] = moment.freezeEarned ? [cues.haptic, "freezeEarned"] : [cues.haptic];
     preloadHaptics(names);
-    const shift = calm ? time.lightAt : 0;
-    const offs = [hapticAt(cues.haptic, time.lightAt - shift)];
-    if (moment.freezeEarned) offs.push(hapticAt("freezeEarned", time.chipAt - shift));
+    const offs = [once(hapticAt(cues.haptic, time.lightAt))];
+    if (moment.freezeEarned) offs.push(once(hapticAt("freezeEarned", time.chipAt)));
     felt.current = offs;
     return () => offs.forEach((off) => off());
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -219,6 +236,7 @@ export function StreakMoment({
        piece fades in, flies, and falls a little as it goes (the glance's
        `earned-burst`, laid on this clock so a camera can seek it). */
     const size = el.querySelector<HTMLElement>(".streak-flame")?.offsetHeight ?? 0;
+    const grow = burstPieceSize(size) / 6;
     time.bursts.forEach((b, k) => {
       const pieces = el.querySelectorAll<HTMLElement>(`[data-burst="${k}"] > i`);
       burstPieces(b.pieces, k > 0).forEach((p, i) => {
@@ -229,10 +247,10 @@ export function StreakMoment({
         playing.push(
           n.animate(
             [
-              { opacity: 0, transform: `translate(${x * 0.3}px, ${y * 0.3}px) rotate(0deg) scale(0.6)` },
+              { opacity: 0, transform: `translate(${x * 0.3}px, ${y * 0.3}px) rotate(0deg) scale(${0.6 * grow})` },
               { offset: 0.15, opacity: 1 },
-              { offset: 0.6, opacity: 1, transform: `translate(${x * 0.9}px, ${y * 0.9 - 8}px) rotate(${p.r}deg) scale(1)` },
-              { opacity: 0, transform: `translate(${x}px, ${y + 8}px) rotate(${p.r * 2}deg) scale(0.8)` },
+              { offset: 0.6, opacity: 1, transform: `translate(${x * 0.9}px, ${y * 0.9 - 8}px) rotate(${p.r}deg) scale(${grow})` },
+              { opacity: 0, transform: `translate(${x}px, ${y + 8}px) rotate(${p.r * 2}deg) scale(${0.8 * grow})` },
             ],
             { delay: b.at + p.delay, duration: DURATION.celebrate, easing: EASE_OUT, fill: "backwards" }
           )
@@ -293,7 +311,8 @@ export function StreakMoment({
         <span aria-hidden className="streak-gap" data-gap="top" />
         {/* The flat flame, drawn inline at the slot's size: the unlit one
             (the same drawing in its grey tones) fades as the lit one
-            springs in over it. Its steps scale both from the flame's base.
+            springs in over it. Its steps scale both from the drawing's
+            middle, so a flame grown to 1.12 keeps its air over and under.
             The bursts stand behind it, so each piece comes out from under
             the flame. */}
         <div aria-hidden className="streak-flame-slot">
@@ -312,7 +331,7 @@ export function StreakMoment({
           <div
             className="streak-flame"
             data-flame-steps=""
-            style={{ transformOrigin: "50% 92%", transform: calm ? `scale(${time.hold})` : undefined }}
+            style={{ transformOrigin: "50% 55%", transform: calm ? `scale(${time.hold})` : undefined }}
           >
             {!calm && (
               <span data-flame="unlit">

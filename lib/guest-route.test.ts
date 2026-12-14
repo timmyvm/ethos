@@ -226,15 +226,16 @@ describe("guesses from one IPv6 /48", () => {
 });
 
 describe("the ceilings on making accounts", () => {
-  it("allow ten a day on one IPv6 /48, however many /64s, then say so", async () => {
-    for (let i = 0; i < 10; i++) expect((await signIn(PASSWORD, { ip: inSite(i) })).status, `account ${i}`).toBe(200);
-    const eleventh = await signIn(PASSWORD, { ip: inSite(10) });
-    expect(eleventh.status).toBe(429);
-    expect((await eleventh.json()).error).toBe("That's 10 guest accounts today on this network. It resets in about 9 hours.");
-    expect(guests()).toHaveLength(10);
+  it("allow fifty a day on one IPv6 /48, however many /64s, then say so (plan S2: one network, as App Review is)", async () => {
+    await setRow({ daily_cap: 100 });
+    for (let i = 0; i < 50; i++) expect((await signIn(PASSWORD, { ip: inSite(i) })).status, `account ${i}`).toBe(200);
+    const next = await signIn(PASSWORD, { ip: inSite(50) });
+    expect(next.status).toBe(429);
+    expect((await next.json()).error).toBe("That's 50 guest accounts today on this network. It resets in about 9 hours.");
+    expect(guests()).toHaveLength(50);
     // The refused one took no slot from the /64 it came from, or from everyone's ceiling.
-    expect(h.slots.get("guestmade:ip:2001:db8:7:a::/64") ?? 0).toBe(0);
-    expect(h.slots.get("guestlogin:all")).toBe(10);
+    expect(h.slots.get("guestmade:ip:2001:db8:7:32::/64") ?? 0).toBe(0);
+    expect(h.slots.get("guestlogin:all")).toBe(50);
     expect((await signIn(PASSWORD, { ip: inSite(0, "2001:db8:8") })).status).toBe(200);
   });
 
@@ -250,13 +251,27 @@ describe("the ceilings on making accounts", () => {
     expect(String(warn.mock.calls[0][0])).not.toContain("198.51.100");
   });
 
-  it("allow five a day on one address, then say so", async () => {
-    for (let i = 0; i < 5; i++) expect((await signIn()).status).toBe(200);
-    const sixth = await signIn();
-    expect(sixth.status).toBe(429);
-    expect((await sixth.json()).error).toBe("That's 5 guest accounts today on this network. It resets in about 9 hours.");
-    expect(guests()).toHaveLength(5);
+  it("allow fifty a day on one address, the fiftieth too, then say so (plan S2: App Review shares one network)", async () => {
+    await setRow({ daily_cap: 100 });
+    for (let i = 0; i < 50; i++) expect((await signIn()).status, `account ${i + 1}`).toBe(200);
+    const fiftyFirst = await signIn();
+    expect(fiftyFirst.status).toBe(429);
+    expect((await fiftyFirst.json()).error).toBe("That's 50 guest accounts today on this network. It resets in about 9 hours.");
+    expect(guests()).toHaveLength(50);
     expect((await signIn(PASSWORD, { ip: "198.51.100.3" })).status).toBe(200);
+  });
+
+  it("let a review sign in, out and in again past the old five on one network", async () => {
+    for (let i = 0; i < 6; i++) {
+      const res = await signIn();
+      expect(res.status, `sign-in ${i + 1}`).toBe(200);
+      const { session } = (await res.json()) as { session: { access_token: string } };
+      const [id] = guests();
+      h.sessions.set(session.access_token, { id, anonymous: false, email: guestAddressFor(id) });
+      expect((await signOut(session.access_token)).status, `sign-out ${i + 1}`).toBe(200);
+    }
+    expect(guests()).toEqual([]);
+    expect(h.slots.get("guestmade:ip:203.0.113.7")).toBe(6);
   });
 
   it("allow daily_cap across everyone, and give the address its slot back when full", async () => {

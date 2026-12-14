@@ -3,9 +3,11 @@
  *
  * The session names the account; lib/account-delete.ts deletes it, in
  * the order that can never strand data or a charge (the plan first, then
- * the files, the rate-limit rows, the sessions a tester carried in, and
- * the auth user last, whose cascade takes every row). The guest login's
- * wipe and its 7-day sweep go through the same function
+ * the files, the rate-limit rows, the sessions a tester carried in, the
+ * Sign in with Apple token revoked at Apple, which never blocks (plan
+ * C10), and the auth user last, whose cascade takes every row). An App
+ * Store subscription is Apple's to cancel and never stops it. The guest
+ * login's wipe and its 7-day sweep go through the same function
  * (lib/guest-accounts.ts, docs/guest-login.md).
  *
  * Works identically for anonymous-first accounts: they are real auth

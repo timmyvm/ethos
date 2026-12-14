@@ -50,8 +50,13 @@ is the server's, the password nobody's, and it links nothing.
   `DELETE /api/guest`. The server deletes the account that session names
   only when the auth server says the guest login made it (flag and
   address), through Delete my account's own path (`lib/account-delete.ts`):
-  the plan if one was bought, the photo and the stored audio, the
-  rate-limit rows, then the auth user, whose cascade takes every row.
+  the plan if one was bought on the web, the photo and the stored audio,
+  the rate-limit rows, a Sign in with Apple token revoked at Apple (never
+  a reason to stop), then the auth user, whose cascade takes every row.
+  An App Store plan is Apple's to cancel, so when the guest account has
+  one that still bills, the line under Sign out says so, Manage
+  subscription stands beside it, and Sign out asks once before it
+  deletes (plan C2, C10).
   Any other account answers 409 with nothing deleted, and the phone only
   signs it out. The phone is emptied as after Delete my account
   (`lib/device-empty.ts`). A delete that does not go through still signs
@@ -79,32 +84,45 @@ is the server's, the password nobody's, and it links nothing.
 
 - Per address (an IPv4 address, or an IPv6 /64): 10 wrong guesses an
   hour and 30 a day (`guestGuess`; a right guess gives its slot back),
-  and 5 guest accounts a day (`guestMade`).
+  and 50 guest accounts a day (`guestMade`).
 - Per IPv6 /48, beside its /64s: 20 wrong guesses an hour and 60 a day
-  (`guestGuessSite`), and 10 guest accounts a day (`guestMadeSite`). A
-  /48 is free from a tunnel broker and holds 65,536 /64s, so without
-  these one sign-up could guess about two million times a day, or fill
-  the daily cap from eight of its /64s.
+  (`guestGuessSite`), and the same 50 guest accounts a day
+  (`guestMadeSite`). A /48 is free from a tunnel broker and holds 65,536
+  /64s, so without these one sign-up could guess about two million times
+  a day, or make 50 accounts on each of its /64s.
 - Across everyone: `daily_cap` new guest accounts a day (40 by default),
   counted under `guestlogin:all`. Each sign-in it turns away logs one
   line, `{"evt":"limit.guestlogin",...}`, in Vercel's logs.
 - The limiter failing refuses, as it does for every secret.
+
+**Why 50 accounts a network (plan S2, C12).** It was 5. App Review
+signs in from one network, on an iPhone and an iPad, and every sign-out
+deletes the account, so one review signs in more than five times: the
+sixth read "That's 5 guest accounts today on this network", which a
+reviewer files as a broken demo account (Guideline 2.1(a)). A /48 counts
+as one network, as one IPv4 address does, so a reviewer on IPv6 gets the
+same 50. The hour's room is the day's, as it was, because the refusal
+says "today". It stays at 50 through 1.1's review in January; take it
+back to 5 only once no build is waiting on App Review. The password is
+what keeps strangers out; the limits only slow someone who has it.
 
 The limits slow guessing; the password is what stops it. It is
 generated (below), about 79 bits, so even a full day of every limit's
 room never comes close.
 
 A refusal reads like the app's other limit lines: "Too many tries in a
-row. Try again in about 40 minutes.", "That's 5 guest accounts today on
+row. Try again in about 40 minutes.", "That's 50 guest accounts today on
 this network. It resets in about 9 hours.", "The guest login is full for
 today. It resets in about 3 hours."
 
 ## While App Review has a build
 
 Everyone who holds the password can make guest accounts, and the daily
-cap is everyone's together: someone with eight IPv4 addresses (or four
-IPv6 /48s) can fill it for 24 hours, and App Review's demo sign-in then reads "The guest login is
-full for today." So, while a build is in review:
+cap is everyone's together. At 50 a network, one network can fill the
+default cap of 40 by itself, App Review's included, and someone with
+four networks can fill a cap of 200 for 24 hours; App Review's demo
+sign-in then reads "The guest login is full for today." So, while a
+build is in review:
 
 1. Raise the cap, and put it back once the review is done:
 

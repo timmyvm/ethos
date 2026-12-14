@@ -37,6 +37,19 @@
  *      auth user, once the auth service confirms it is still anonymous.
  *      A failure stops before the account goes, and a retry finds the
  *      ones already gone and carries on.
+ *   3c. Sign in with Apple (plan C10; design.md B7 step 4; Apple's
+ *      "offering account deletion in your app"): the refresh token kept
+ *      at sign-in (`apple_tokens`, lib/apple-siwa.ts) is revoked at
+ *      Apple, so Ethos leaves the Apple Account's list of apps using
+ *      Sign in with Apple. It never stops the deletion: one retry, then
+ *      `apple.revoke_failed` in the log, and on to step 4, whose cascade
+ *      takes the row. Without the server's key (Timothy's T8) it logs
+ *      `apple.revoke_unconfigured`, and an account that signed in with
+ *      Apple while no token could be kept logs `apple.revoke_no_token`,
+ *      so a deletion Apple asked to revoke and that revoked nothing is
+ *      always in the log. An App Store subscription is not ours to
+ *      cancel: Privacy and data says so before the confirm, and the
+ *      deletion goes on (C10).
  *   4. The auth user, last. Every table references auth.users with
  *      on delete cascade (migrations 0001 to 0004, billing in 0012, and
  *      the testers and tester_feedback rows in 0020), so this one call
@@ -52,6 +65,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { removeAvatars } from "./avatar-server";
 import { deleteCustomer, endEveryPlan, hasEnded, voidEndedInvoices } from "./billing";
+import { appleSubsOf, revokeAppleTokens, siwaConfig } from "./apple-siwa";
 import { readAccountRecordings } from "./recordings-read";
 import { stripeClient, stripeLivemode } from "./stripe";
 
@@ -170,6 +184,10 @@ export async function deleteAccountEverything(db: SupabaseClient, userId: string
 
   if (await removeCarried(db, userId)) return fail(502, accountLeft);
 
+  // Last before the account goes, so a step that can still stop the
+  // deletion never leaves an account whose Apple sign-in was revoked.
+  await revokeApple(db, userId);
+
   const del = await db.auth.admin.deleteUser(userId);
   if (del.error) {
     console.error("account delete: auth deletion failed", del.error.message);
@@ -177,6 +195,39 @@ export async function deleteAccountEverything(db: SupabaseClient, userId: string
   }
 
   return { ok: true };
+}
+
+/**
+ * Step 3c: the account's Sign in with Apple token, revoked at Apple
+ * (lib/apple-siwa.ts `revokeAppleTokens`, which never throws and logs
+ * its own failures). One line for a revoke that went through, and one
+ * for an account that used Apple with no token kept, which is the gap
+ * a missing key (T8) leaves. Nothing personal in either.
+ */
+async function revokeApple(db: SupabaseClient, userId: string): Promise<void> {
+  const outcome = await revokeAppleTokens(db, userId);
+  if (outcome === "revoked") console.info(JSON.stringify({ evt: "apple.revoked" }));
+  if (outcome !== "none") return;
+  try {
+    const { data } = await db.auth.admin.getUserById(userId);
+    const user = data?.user;
+    if (user && usedApple(user)) {
+      console.error(JSON.stringify({ evt: "apple.revoke_no_token", key: siwaConfig() ? "set" : "missing" }));
+    }
+  } catch {
+    // A read that fails says nothing; the deletion goes on.
+  }
+}
+
+/** Whether an auth user signs in with Apple: an Apple identity, or Apple among its providers. */
+function usedApple(user: {
+  identities?: { provider?: string; id?: string; identity_data?: Record<string, unknown> }[] | null;
+  app_metadata?: Record<string, unknown> | null;
+}): boolean {
+  if (appleSubsOf(user).length > 0) return true;
+  const meta = user.app_metadata ?? {};
+  const providers = Array.isArray(meta.providers) ? meta.providers : [];
+  return meta.provider === "apple" || providers.includes("apple");
 }
 
 /**

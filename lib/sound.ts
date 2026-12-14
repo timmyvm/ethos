@@ -214,10 +214,24 @@ export function canSound(): boolean {
 /* The chain                                                           */
 /* ------------------------------------------------------------------ */
 
-/** The master's level after the limiter. */
-export const MASTER_OUT = 0.89;
-/** The limiter: everything over -3 dBFS is held there. */
-export const LIMIT = { threshold: -3, knee: 0, ratio: 20, attack: 0.001, release: 0.12 } as const;
+/**
+ * The master's level after the limiter. With the limiter's own make-up
+ * gain (about +2.9 dB at its threshold) it sets how loud the kit is.
+ *
+ * Louder since Timothy's TestFlight read (14 Dec, on main's kit): "sounds
+ * arent loud enough. very very quiet". The limiter came down from -3 to
+ * -5 dBFS, MASTER_OUT from 0.89 to 0.88, and every recipe was retuned
+ * onto a ladder about 4 to 5 dB higher (lib/sound-recipes.ts
+ * LOUDNESS_TARGET): the huge tier at -9.0 LUFS-M, the big tops at -9.6,
+ * the stars at -16.6, -15.6 and -14.1. The top of it is held by the
+ * limiter with every true peak at -1.2 dBTP or lower; the bottom cannot
+ * go further while the glance still climbs to its top moment (three
+ * stars in one 400 ms window add about 4 dB, and the top has to clear
+ * them by a dB under the same ceiling).
+ */
+export const MASTER_OUT = 0.88;
+/** The limiter: everything over -5 dBFS is held there (ratio 20, no knee). */
+export const LIMIT = { threshold: -5, knee: 0, ratio: 20, attack: 0.001, release: 0.12 } as const;
 /** The room: seconds of tail, and how fast it dies. */
 export const ROOM = { seconds: 1.5, decay: 4.6, seed: 505 } as const;
 
@@ -227,11 +241,12 @@ export const ROOM = { seconds: 1.5, decay: 4.6, seed: 505 } as const;
  * a pile of sounds started together still rises past it: eleven of the
  * kit's sounds at once rendered at +0.6 dBFS and ten payouts at +1.6
  * (the #505 review). Under `knee` the curve is the signal itself, so no
- * sound the app plays alone is touched (the loudest, the payout, peaks
- * at 0.82); over it the curve bends into `top`, -0.5 dBFS, and an input
- * past full scale is held at the curve's end. Nothing can clip.
+ * sound the app plays alone is touched (the loudest, the boss beaten,
+ * peaks at 0.87 since the ladder went up); over it the curve bends into
+ * `top`, -0.5 dBFS, and an input past full scale is held at the curve's
+ * end. Nothing can clip.
  */
-export const CEILING = { knee: 0.84, top: 0.944 } as const;
+export const CEILING = { knee: 0.88, top: 0.944 } as const;
 
 /** The ceiling's curve for a WaveShaper: odd length, so silence maps to silence. */
 export function ceilingCurve(points = 2049): Float32Array<ArrayBuffer> {

@@ -29,10 +29,11 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # The version the App Store shows. Raise it for a release; each upload's
-  # build number is this workflow's run number and attempt (12.1, then 12.2
-  # on a re-run), so it always climbs.
-  APP_VERSION: "1.0.0"
+  # The version TestFlight and the App Store show (#573): 0.5.1 now, then
+  # 0.6, 0.7 for each big step, and 1.0.0 for the first complete, tested
+  # build real people use. Each upload's build number is this workflow's run
+  # number (12; a re-run of it is 12.2), so it always climbs.
+  APP_VERSION: "0.5.1"
 
 jobs:
   app:
@@ -76,6 +77,9 @@ jobs:
 
       - name: Archive, unsigned
         run: |
+          BUILD="${{ github.run_number }}"
+          if [ "${{ github.run_attempt }}" != "1" ]; then BUILD="$BUILD.${{ github.run_attempt }}"; fi
+          echo "BUILD=$BUILD" >> "$GITHUB_ENV"
           xcodebuild archive \
             -project ios/App/App.xcodeproj \
             -scheme App \
@@ -87,7 +91,7 @@ jobs:
             -quiet \
             CODE_SIGNING_ALLOWED=NO \
             MARKETING_VERSION="$APP_VERSION" \
-            CURRENT_PROJECT_VERSION="${{ github.run_number }}.${{ github.run_attempt }}"
+            CURRENT_PROJECT_VERSION="$BUILD"
           PLIST="$ARCHIVE/Products/Applications/App.app/Info.plist"
           for KEY in CFBundleIdentifier CFBundleDisplayName CFBundleShortVersionString CFBundleVersion; do
             echo "$KEY: $(/usr/libexec/PlistBuddy -c "Print :$KEY" "$PLIST")"
@@ -133,7 +137,7 @@ jobs:
           if [ "${{ job.status }}" != "success" ]; then
             echo "The build stopped. The step marked red above has the reason." >> "$GITHUB_STEP_SUMMARY"
           elif [ "$UPLOAD" = "true" ]; then
-            echo "Build ${{ github.run_number }}.${{ github.run_attempt }} (version $APP_VERSION) is uploaded. It appears in TestFlight once Apple has processed it, usually 10 to 30 minutes." >> "$GITHUB_STEP_SUMMARY"
+            echo "Ethos $APP_VERSION ($BUILD) is uploaded. It appears in TestFlight once Apple has processed it, usually 10 to 30 minutes." >> "$GITHUB_STEP_SUMMARY"
           else
             echo "The app compiles (archived unsigned). Nothing was uploaded: uploads run on main or from the Run workflow button, once the App Store Connect key is saved." >> "$GITHUB_STEP_SUMMARY"
           fi

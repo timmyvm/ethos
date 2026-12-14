@@ -10,7 +10,7 @@ There are two ways to get the app onto an iPhone:
 
 ## TestFlight from GitHub (no Mac)
 
-`.github/workflows/ios.yml` runs on GitHub's Mac. Every push that touches the app's native side (`capacitor.config.ts`, `native/`, `scripts/ios-*.mjs`) makes the Xcode project and archives it unsigned, which proves it still compiles. On main, and from the Run workflow button, it then signs the archive with Apple's cloud signing and uploads it to TestFlight. The build number is the workflow's run number and attempt (`12.1`, then `12.2` on a re-run), so it always climbs; the version is `APP_VERSION` at the top of the workflow. Web changes need no new build: the app loads the live site.
+`.github/workflows/ios.yml` runs on GitHub's Mac. Every push that touches the app's native side (`capacitor.config.ts`, `native/`, `scripts/ios-*.mjs`) makes the Xcode project and archives it unsigned, which proves it still compiles. On main, and from the Run workflow button, it then signs the archive with Apple's cloud signing and uploads it to TestFlight. The version is `APP_VERSION` at the top of the workflow (#573): 0.5.1 now, 0.6 and 0.7 for each big step, 1.0.0 for the first complete, tested build real people use. The build number is the workflow's run number (`12`; a re-run of it is `12.2`), so it always climbs. Web changes need no new build: the app loads the live site.
 
 Once, in this order:
 

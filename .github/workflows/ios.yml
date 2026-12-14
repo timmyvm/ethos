@@ -58,8 +58,10 @@ jobs:
           sudo xcode-select -s "$XCODE"
           xcodebuild -version
           MAJOR=$(xcodebuild -version | awk 'NR==1 { split($2, v, "."); print v[1] }')
-          if [ "$MAJOR" -lt 27 ]; then
-            echo "::error::Capacitor 9 needs Xcode 27 or newer; the newest here is $XCODE."
+          # Apple takes uploads built with Xcode 26 or newer (the iOS 26 SDK);
+          # Capacitor 9's packages need Swift 6, which any Xcode 26 has.
+          if [ "$MAJOR" -lt 26 ]; then
+            echo "::error::App Store uploads need Xcode 26 or newer; the newest here is $XCODE."
             exit 1
           fi
 

@@ -31,11 +31,11 @@ When a run fails, the red step has the reason:
 - "Cloud signing permission error": the key is not Admin (step 3).
 - "No suitable application records were found": step 2 is missing, or its bundle ID is not `com.speakethos.app`.
 - "The bundle version must be higher": nothing to raise by hand. Start a new run; the number climbs by itself.
-- "Capacitor 9 needs Xcode 27": GitHub's Mac image is behind; the `runs-on` line in the workflow names the image.
+- "App Store uploads need Xcode 26": GitHub's Mac image is behind Apple's minimum; the `runs-on` line in the workflow names the image.
 
 ## On a Mac: what you need
 
-- A Mac with **Xcode 27** or newer (Capacitor 9's minimum), from the App Store.
+- A Mac with **Xcode 26** or newer, from the App Store. Apple takes uploads built with Xcode 26 or newer, and Capacitor 9's packages need its Swift 6.
 - **Node 24** or newer. Capacitor 9's command line refuses older versions. Check with `node -v`; install from nodejs.org if it says 22 or lower.
 - Your iPhone and its cable.
 - The **Apple Developer account** (A$149 a year). You can run the app on your own iPhone without it for 7 days at a time; TestFlight and the App Store need it.

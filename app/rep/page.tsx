@@ -14,7 +14,7 @@ import {
   useState,
 } from "react";
 import { TapTick } from "@/components/ui/TapTick";
-import { haptic } from "@/lib/haptics";
+import { haptic, warmHaptics } from "@/lib/haptics";
 import { AudioScrubber } from "@/components/AudioScrubber";
 import { useTakeAudio } from "@/components/TakeAudio";
 import { BestPlaque } from "@/components/rep/BestPlaque";
@@ -34,7 +34,7 @@ import type { PaywallAsk } from "@/components/Paywall";
 import { PermissionHelp } from "@/components/PermissionHelp";
 import { PoseSkeleton } from "@/components/PoseSkeleton";
 import { PresenceDetail, PresenceScore } from "@/components/PresenceCard";
-import { RepResult, type GlanceView } from "@/components/RepResult";
+import { RepResult, useGlanceBeats, useGlanceFrame, type GlanceTimeline, type GlanceView } from "@/components/RepResult";
 import { CutInPill } from "@/components/rep/CutInPill";
 import { DemosHears } from "@/components/rep/DemosHears";
 import { LevelControl } from "@/components/rep/LevelControl";
@@ -82,7 +82,7 @@ import { bossWeekField } from "@/lib/boss";
 import { dropKept, keepable, keepTake, keptTakes, keptToday } from "@/lib/kept-take";
 import { recordingName } from "@/lib/log";
 import { syncCoins } from "@/lib/coin-sync";
-import { COIN_PER_STREAK_DAY, COMEBACK_BONUS, COMEBACK_LINE, isComebackTake } from "@/lib/coins";
+import { COIN_PER_STREAK_DAY, COMEBACK_BONUS, COMEBACK_COINS, COMEBACK_LINE, isComebackTake } from "@/lib/coins";
 import { markOffered, offeredOn, rideOffer, rideTarget, type RideTo } from "@/lib/ride-win";
 import { firstOf, plateauLine, type FirstId, type TakeNow } from "@/lib/firsts";
 import {
@@ -154,7 +154,7 @@ import {
   underRecord,
 } from "@/lib/rep-screen";
 import { yourLine, lineWords } from "@/lib/your-line";
-import { unlockSound } from "@/lib/sound";
+import { silenceAll, unlockSound } from "@/lib/sound";
 import { holdAwake } from "@/lib/wake-lock";
 import { speechRecorder } from "@/lib/speech-recorder";
 import { computeStreak, repairAfterTake, repairState, type RepairState } from "@/lib/streak";
@@ -174,9 +174,14 @@ import {
 } from "@/lib/games";
 import { dayKey } from "@/lib/challenge";
 import {
+  BOSS_AGAINST,
+  FIRST_BOSS,
+  bossBeaten,
   comeBackLine,
   cueLead,
   earnedLine,
+  glanceWinOf,
+  lastBossIndex,
   fittedEarned,
   fitGlanceProof,
   askBudget,
@@ -773,6 +778,10 @@ function RepScreen() {
   /* The first recording after a day without one (#535), read from the
      recordings before it at the glance's first frame. */
   const [cameBackNow, setCameBackNow] = useState(false);
+  /* The weekly boss's comparison (the YAY wave, plan row 13): your most
+     recent earlier boss's Ethos, read from the recordings before the
+     take; null for none, undefined when they could not be read. */
+  const [bossBefore, setBossBefore] = useState<number | null | undefined>(undefined);
   /* Where a win would point (#536), read from the recordings before the take. */
   const [rideTo, setRideTo] = useState<RideTo | null>(null);
   /* This take's first and the plateau's line (#538), read from the recordings before it. */
@@ -1164,6 +1173,7 @@ function RepScreen() {
       setLineBefore(lineFor(baselineRef.current?.reps ?? []));
       setTakesBefore(takenToday(baselineRef.current?.reps ?? [], new Date()));
       setCameBackNow(isComebackTake(baselineRef.current?.reps ?? [], new Date()));
+      setBossBefore(lastBossIndex(baselineRef.current?.reps, (data as AnalyzeResponse).repId));
       setRideTo(rideTarget(baselineRef.current?.reps ?? [], premiumRef.current, new Date()));
       {
         const landed = data as AnalyzeResponse;
@@ -1472,6 +1482,10 @@ function RepScreen() {
     const spokenAt = Date.now();
     testerRecord("record_stop", { seconds: ranFor(takeStartedAt.current, spokenAt) });
     haptic("recordStop");
+    /* The app's haptic engine, started now (plan 5.4): the record session
+       or its idle shutdown can have stopped it, and a cold start makes the
+       glance's first star late or lost. */
+    warmHaptics();
     waitRef.current = { cutIns: firedCutIns(r.cutPlan).map((c) => c.at), stoppedBy: by };
     setPhase("analyzing");
     setWait(WAIT_START);
@@ -1656,6 +1670,13 @@ function RepScreen() {
     // session: the stars' sounds minutes from now ride on it (#505).
     // No sound ever plays while the mic is hot (lib/sound.ts).
     unlockSound();
+    /* The mic rule (the YAY wave, plan section 4): nothing sounds or
+       buzzes between Record's press and the take's end. Whatever a
+       glance or a moment still has waiting is called off here, and the
+       take's start is felt now, on the press, before the mic opens, so
+       its motor never lands in the take's first frames. */
+    silenceAll();
+    haptic("recordStart");
     const cfg = configRef.current;
     let wantsVideo = captureModeRef.current === "voice_video";
     /* What this start has opened so far (#412): a throw after the device
@@ -1886,7 +1907,6 @@ function RepScreen() {
         }
       }
 
-      haptic("recordStart");
       /* The take starts here, with the screen's clock (games review,
          finding 1). It used to start before the camera's model loaded,
          so a Voice + Video take carried seconds of audio the screen's
@@ -2302,6 +2322,7 @@ function RepScreen() {
           premium={premium}
           coined={coined}
           comeback={cameBackNow}
+          bossBefore={config.kind === "boss" ? bossBefore : undefined}
           rideTo={rideTo}
           first={firstNow}
           plateau={plateauNow}
@@ -3187,6 +3208,48 @@ function eyebrowOf(unit: string): string {
  * Nothing is lost: the sheet holds every number and every word, and the
  * Log renders the same component with section="all".
  */
+/**
+ * The coins the ledger credited, in the results' header (the YAY wave,
+ * plan row 21): "+1" pops on its ping, a comeback's "+3" counts +1, +2,
+ * +3 on its three, and on a glance with no star it stands, silent. Its
+ * own component, so a coin's beat re-renders the header's chip alone.
+ */
+function HeaderCoins({ timeline, coined }: { timeline: GlanceTimeline; coined: number }) {
+  useGlanceFrame(timeline);
+  const shown = timeline.beats.coins ? timeline.pings() : coined;
+  /* Drawn, unseen, from the moment the ledger credits it, so the coin's
+     picture is loaded and decoded before its ping: mounted on the ping,
+     the "+1" popped a frame or three before its coin did. */
+  return (
+    <span
+      key={shown}
+      data-coins-shown={shown}
+      aria-hidden={shown <= 0 || undefined}
+      className={`flex shrink-0 items-center gap-1.5 text-link text-sage-700 ${shown <= 0 ? "invisible" : timeline.beats.coins ? "chip-pop" : ""}`}
+    >
+      <Coin size={18} /> +{Math.max(shown, 1)}
+    </span>
+  );
+}
+
+/**
+ * A lesson practice's place in its lesson (M10), this take's segment
+ * landing on the glance (plan rows 10 and 11): it fills as the take's
+ * stars are done, or, on the lesson's last, fills from the lesson's
+ * moment and flashes sage on its chord.
+ */
+function LessonBar({ timeline, total, done }: { timeline: GlanceTimeline; total: number; done: number }) {
+  useGlanceFrame(timeline);
+  const last = !timeline.has("done")
+    ? "wait"
+    : timeline.beats.top?.sound === "lesson"
+      ? timeline.has("top")
+        ? "done"
+        : "wait"
+      : "fill";
+  return <SegmentBar className="mt-2" total={total} done={done} last={last} />;
+}
+
 function Results({
   result,
   config,
@@ -3205,6 +3268,7 @@ function Results({
   premium,
   coined,
   comeback,
+  bossBefore,
   rideTo,
   first,
   plateau,
@@ -3254,6 +3318,8 @@ function Results({
   coined: number;
   /** The first recording after a day without one (#535). */
   comeback: boolean;
+  /** The weekly boss's: your most recent earlier boss's Ethos, null for your first, undefined unread or not a boss (plan row 13). */
+  bossBefore?: number | null;
   /** Where a win would point (#536): the week's boss, Hostile Q&A, or nowhere. */
   rideTo: RideTo | null;
   /** This take's first (#538), or null. */
@@ -3434,7 +3500,11 @@ function Results({
    * continues to exactly the destination that was tapped — a wall that
    * eats the tap it intercepted reads as a bait-and-switch.
    */
-  const [gateTo, setGateTo] = useState<string | null>(null);
+  /* Latched with its moment when an exit routes through it: the wall marks
+     itself shown as it mounts, so a moment read again on a later render
+     (the glance's beats still landing under it) was null, and the wall
+     fell away to the glance it had just covered. */
+  const [gateTo, setGateTo] = useState<{ href: string; moment: NonNullable<typeof gate> } | null>(null);
   const gate = gateMoment({
     anonymous,
     repCountBefore,
@@ -3548,7 +3618,7 @@ function Results({
       afterStreak,
     });
     if (beat === "streak" && owedStreak) setStreakTo({ href, moment: owedStreak });
-    else if (beat === "gate") setGateTo(href);
+    else if (beat === "gate" && gate !== null) setGateTo({ href, moment: gate });
     else if (beat === "taste") openTaste(href);
     else if (beat === "pro") setProTo(href);
     else go(href);
@@ -3913,13 +3983,20 @@ function Results({
      the repair's glance, the same slot says what the second recording does. */
   const comeBack = repairWay ? repairWay.line : lessonEnd && missingPractice === null ? comeBackLine(streakNow) : null;
 
-  /* Against your line (#532), the honest fifty-fifty; the boss against last week's. */
+  /* Against your line (#532), the honest fifty-fifty; the boss against
+     your last boss, whenever it was (plan row 13), or last week's where
+     the recordings before it could not be read. */
+  const bossKnown = config.kind === "boss" && bossBefore !== undefined;
   const delta =
     result.ethosIndex !== null && line !== null
       ? result.ethosIndex - line
-      : result.ethosIndex !== null && result.previousIndex !== null
-        ? result.ethosIndex - result.previousIndex
-        : null;
+      : result.ethosIndex !== null && bossKnown
+        ? bossBefore === null
+          ? null
+          : result.ethosIndex - bossBefore
+        : result.ethosIndex !== null && result.previousIndex !== null
+          ? result.ethosIndex - result.previousIndex
+          : null;
   const baseline = repCountBefore === 0;
   /* A moment: Demos takes his share of the glance's height first. */
   const bigMoment = earned || baseline || comeback || !!lessonLine || !!ladder?.moment;
@@ -3927,24 +4004,38 @@ function Results({
      done, a level (a game's rung, or a trait's #498 level-up, which
      lands after the stored row and swaps into the waiting top slot), a
      best, a round won, the week's boss. The stars are the take's own. */
-  const sounds = {
+  /* Worked out from what the glance shows (lib/glance.ts glanceWinOf),
+     so a sound never claims what the screen does not: a best is a best
+     Ethos, a record the earned line's, the comeback once its coins are
+     credited, the boss once beaten (the YAY wave). */
+  const sounds = glanceWinOf({
+    bests,
+    trait,
+    scorable,
     lessonDone: !!lessonLine,
-    level: !!ladder?.moment || !!levelUp,
-    best: scorable && bests.length > 0,
+    levelUp: !!levelUp,
+    ladder: ladder?.moment?.headline ?? null,
     roundWon: !!reveal?.win,
-    boss: config.kind === "boss" && scorable,
+    boss:
+      config.kind === "boss" &&
+      bossBeaten({ index: result.ethosIndex, stars: result.metrics.stars, last: bossBefore }),
     first: !!earnedNow && earnedNow.text === first?.text,
-  };
+    comeback,
+    coins: coined,
+    comebackCoins: COMEBACK_COINS,
+  });
   const scoreWords =
     result.ethosIndex !== null
       ? [
           String(result.ethosIndex),
           "/1000",
           delta !== null && delta !== 0
-            ? `▲ ${Math.abs(delta)} ${line !== null ? lineWords(delta) : config.kind === "boss" ? "on last week's boss" : "since last time"}`
-            : delta === null && baseline
-              ? "Day 0. Everything after this has a number to beat."
-              : "",
+            ? `▲ ${Math.abs(delta)} ${line !== null ? lineWords(delta) : bossKnown ? BOSS_AGAINST : config.kind === "boss" ? "on last week's boss" : "since last time"}`
+            : delta === null && bossKnown
+              ? FIRST_BOSS
+              : delta === null && baseline
+                ? "Day 0. Everything after this has a number to beat."
+                : "",
         ]
       : !scorable
         ? ["Not scored."]
@@ -4084,6 +4175,30 @@ function Results({
   /* Its sound and Demos's cheer wait for the take's other rewards: a
      level-up read after the stars keeps its fanfare (the #509 review). */
   const win = withProof(sounds, !!token, rewardsIn);
+  /* A lesson's ending is a moment too: he celebrates it. So is a swap
+     proved, when no bigger moment owns the glance (#509, proofLeads): the
+     same rank its sound plays at. */
+  /* Three stars are known from the first frame (lib/rewards celebrates):
+     his pose comes on three's chord, never a read later. */
+  const celebrateNow =
+    earned || (scorable && result.metrics.stars >= 3) || !!lessonLine || proofLeads({ ...win, stars: result.metrics.stars });
+  /* The glance's clock (the YAY wave, plan section 3), kept here so the
+     header's coins and the lesson's bar land on the glance's own frames:
+     the coins pop and ping when the ledger has credited them, after the
+     take's last land; the lesson's segment fills as its stars are done. */
+  const [glanceCounted, setGlanceCounted] = useState(false);
+  /* The clock stops when an exit covers the glance (the save wall, the
+     progress moment, the streak's): nothing lands under it. */
+  const timeline = useGlanceBeats({
+    go: !askingFelt && glanceCounted && gateTo === null && proTo === null && streakTo === null,
+    live: true,
+    win: { ...win, stars: result.metrics.stars },
+    ethosIndex: result.ethosIndex,
+    line,
+    coins: coined,
+    celebrate: celebrateNow,
+    settled: rewardsIn,
+  });
   const shown = fit.short && cueSaid && !plateauSaid ? cueSaid.lineShort : said;
   const glance: GlanceView = {
     parts: shown.parts,
@@ -4276,15 +4391,15 @@ function Results({
       />
     ) : null;
 
-  if (gateTo !== null && gate !== null) {
+  if (gateTo !== null) {
     return (
       <SaveGate
-        moment={gate}
+        moment={gateTo.moment}
         index={result.ethosIndex}
         metrics={result.metrics}
         scorable={result.scorable !== false}
         streak={streakNow}
-        onSkip={() => go(gateTo)}
+        onSkip={() => go(gateTo.href)}
       />
     );
   }
@@ -4353,11 +4468,10 @@ function Results({
               </span>
             </button>
           )}
-          {coined > 0 && !askingFelt && (
-            <span className="flex shrink-0 items-center gap-1.5 text-link text-sage-700">
-              <Coin size={18} /> +{coined}
-            </span>
-          )}
+          {/* The coins the ledger credited (plan row 21): "+1" pops on its
+              ping, a comeback's "+3" counts +1, +2, +3 on its three; on a
+              glance with no star it stands, silent. */}
+          {coined > 0 && !askingFelt && <HeaderCoins timeline={timeline} coined={coined} />}
         </div>
 
         {take.element}
@@ -4365,11 +4479,7 @@ function Results({
         {/* A lesson practice's place in its lesson: sage on the sand,
             the practices done with this one (M10). */}
         {lesson && practiceOf && !askingFelt && (
-          <SegmentBar
-            className="mt-2"
-            total={lesson.practices.length}
-            done={Math.min(practiceOf.practice, lesson.practices.length)}
-          />
+          <LessonBar timeline={timeline} total={lesson.practices.length} done={Math.min(practiceOf.practice, lesson.practices.length)} />
         )}
 
         <div
@@ -4410,15 +4520,15 @@ function Results({
                 baseline={baseline}
                 comeback={comeback}
                 live
-                /* A lesson's ending is a moment too: he celebrates it. So
-                   is a swap proved, when no bigger moment owns the glance
-                   (#509, proofLeads): the same rank its sound plays at. */
-                celebrate={earned || !!lessonLine || proofLeads({ ...win, stars: result.metrics.stars })}
+                celebrate={celebrateNow}
                 /* The token's height comes from the bands, never from
                    Demos (#509): he takes his share first beside it. */
                 moment={bigMoment || !!token}
                 take={take}
                 sounds={win}
+                timeline={timeline}
+                onCount={() => setGlanceCounted(true)}
+                bossLast={bossKnown ? bossBefore : undefined}
               />
             </div>
           )}

@@ -19,12 +19,15 @@
  *   - Restore purchases (app/settings/plan) is answered: until the App
  *     Store sells Premium there is nothing at Apple to restore, so the
  *     answer is at once and the page reads the account's plan again,
- *     which is where a plan bought on the web lives.
+ *     which is where a plan bought on the web lives;
+ *   - the daily reminder is booked on the phone again, at launch and on
+ *     each return, and a tap on it opens Today (lib/native-reminders.ts).
  */
 
 import { SHEET_CLOSED_EVENT } from "./native";
 import { linkAction, statusBarStyleFor } from "./native-rules";
 import { landNativeReturn, nativeAuthClient, takeNativeReturn } from "./native-oauth";
+import { startNativeReminders } from "./native-reminders";
 
 let started = false;
 
@@ -36,6 +39,7 @@ export function startNativeShell(): void {
   void listenForReturns();
   catchLinks();
   answerRestore();
+  startNativeReminders();
 }
 
 /** The status bar's text, dark on the light ground and light on the dark one. */

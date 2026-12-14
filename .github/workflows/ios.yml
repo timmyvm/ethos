@@ -9,9 +9,9 @@ name: iOS
 # the archive. On main, and from the Run workflow button, it then signs the
 # archive with the App Store Connect key (Apple's cloud signing, no
 # certificate on the runner), checks the entitlement survived the signing,
-# and uploads it to TestFlight. Every build also opens on an iPad simulator,
-# and the pictures are kept with the run. docs/native/ios.md, "TestFlight
-# from GitHub".
+# and uploads it to TestFlight. Beside it, on its own Mac, every build opens
+# on an iPad simulator, and the pictures are kept with the run.
+# docs/native/ios.md, "TestFlight from GitHub".
 #
 # Web changes need no build here: the app loads https://speakethos.com, so
 # they are in the app the moment Vercel deploys them.
@@ -51,7 +51,7 @@ env:
 jobs:
   app:
     runs-on: macos-26
-    timeout-minutes: 60
+    timeout-minutes: 45
     env:
       ARCHIVE: ${{ github.workspace }}/../Ethos.xcarchive
       # Upload only from main or the button, and only once the key exists.
@@ -244,13 +244,61 @@ jobs:
           # An upload leaves nothing in the export path; the signed app this
           # sent was read in the step above.
 
+      - name: Say what happened
+        if: always()
+        run: |
+          if [ "${{ job.status }}" != "success" ]; then
+            echo "The build stopped. The step marked red above has the reason." >> "$GITHUB_STEP_SUMMARY"
+          elif [ "$UPLOAD" = "true" ]; then
+            echo "Ethos $APP_VERSION ($BUILD) is uploaded. It appears in TestFlight once Apple has processed it, usually 10 to 30 minutes." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "The app compiles (archived unsigned, with the entitlement). Nothing was uploaded: uploads run on main or from the Run workflow button, once the App Store Connect key is saved." >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  ipad:
+    # The App Store lets an iPad run this iPhone-only app in its
+    # compatibility frame, and App Review often reviews on one (2.4.1). Its
+    # own Mac, beside the build: twice a simulator stalled the runner, and
+    # here it can never hold up an upload or lose the build's log.
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The native side is all this job reads.
+          sparse-checkout: |
+            native
+            scripts
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Pick the newest Xcode
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_*.app | grep -viE 'beta|candidate' | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - run: npm ci
+
+      - name: Make the Xcode project
+        run: |
+          npx cap add ios
+          node scripts/ios-setup.mjs
+          npx cap sync ios
+          node scripts/ios-setup.mjs
+
+      - name: The simulators this Mac has
+        timeout-minutes: 5
+        run: |
+          xcrun simctl list runtimes
+          xcrun simctl list devices available | grep -i ipad || true
+
       - name: Build it for the simulator
         timeout-minutes: 15
         run: |
-          # The App Store lets an iPad run this iPhone-only app in its
-          # compatibility frame, and App Review often reviews on one (2.4.1).
-          # The same project, built for the simulator.
-          echo "$(date -u +%T) building"
           xcodebuild build \
             -project ios/App/App.xcodeproj \
             -scheme App \
@@ -263,38 +311,44 @@ jobs:
             ARCHS=arm64 \
             CODE_SIGNING_ALLOWED=NO \
             MARKETING_VERSION="$APP_VERSION" \
-            CURRENT_PROJECT_VERSION="$BUILD"
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}"
           SIMAPP="$RUNNER_TEMP/derived-sim/Build/Products/Release-iphonesimulator/App.app"
           codesign --force --deep --sign - --timestamp=none "$SIMAPP"
           echo "SIMAPP=$SIMAPP" >> "$GITHUB_ENV"
-          echo "$(date -u +%T) built"
 
-      - name: Open it on an iPad (simulator)
+      - name: Open it on an iPad
         timeout-minutes: 12
         run: |
-          # Opened on an iPad, at launch and once the first screen has
-          # painted, light and dark. Each line says the time, so a step that
-          # runs out of time shows where it stood.
+          # At launch, and once the first screen has painted, light and dark.
+          # Each line says the time, so a step that runs out of time shows
+          # where it stood.
           say() { echo "$(date -u +%T) $*"; }
-          xcrun simctl list runtimes
+          # An iPad on the newest runtime before iOS 26 where there is one.
+          # Twice the runner stalled with no log once the simulator started;
+          # iOS 26's simulator on a Mac without a GPU is the likeliest cause
+          # (my reading, unproven).
           PICK=$(xcrun simctl list devices available --json | node -e '
             let s = "";
             process.stdin.on("data", (d) => (s += d)).on("end", () => {
               const ver = (rt) => (rt.match(/iOS-(\d+)-(\d+)/) || [0, 0, 0]).slice(1).map(Number);
               const pads = Object.entries(JSON.parse(s).devices)
                 .filter(([rt]) => /SimRuntime\.iOS-/.test(rt))
-                .flatMap(([rt, ds]) => ds.map((d) => ({ ...d, rt })))
-                .filter((d) => d.name.startsWith("iPad"))
-                .sort((a, b) => { const [x, y] = ver(a.rt), [u, w] = ver(b.rt); return u - x || w - y; });
+                .flatMap(([rt, ds]) => ds.map((d) => ({ ...d, rt, v: ver(rt) })))
+                .filter((d) => d.name.startsWith("iPad") && d.v[0] >= 16)
+                .sort((a, b) => (a.v[0] >= 26) - (b.v[0] >= 26) || b.v[0] - a.v[0] || b.v[1] - a.v[1]);
               if (pads.length) console.log(pads[0].udid + " " + pads[0].name + " (" + pads[0].rt.split(".").pop() + ")");
             });')
           if [ -z "$PICK" ]; then echo "::error::No iPad simulator on this Mac image."; exit 1; fi
           UDID="${PICK%% *}"
           say "iPad: ${PICK#* }"
-          xcrun simctl boot "$UDID"
-          say "booting"
-          xcrun simctl bootstatus "$UDID"
+          xcrun simctl boot "$UDID" &
+          for i in $(seq 1 60); do
+            if xcrun simctl list devices | grep "$UDID" | grep -q Booted; then break; fi
+            sleep 5
+          done
           say "booted"
+          xcrun simctl bootstatus "$UDID"
+          say "ready"
           xcrun simctl ui "$UDID" appearance light
           xcrun simctl install "$UDID" "$SIMAPP"
           say "installed"
@@ -320,7 +374,7 @@ jobs:
           say "dark shot"
           xcrun simctl shutdown "$UDID"
           ls -l "$SHOTS"
-          echo "- It opens on an iPad (${PICK#* }); the pictures are this run's ipad artifact." >> "$GITHUB_STEP_SUMMARY"
+          echo "It opens on an iPad (${PICK#* }); the pictures are this run's ipad artifact." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Keep the iPad pictures
         if: always()
@@ -330,14 +384,3 @@ jobs:
           path: ${{ runner.temp }}/ipad/*.png
           if-no-files-found: warn
           retention-days: 30
-
-      - name: Say what happened
-        if: always()
-        run: |
-          if [ "${{ job.status }}" != "success" ]; then
-            echo "The build stopped. The step marked red above has the reason." >> "$GITHUB_STEP_SUMMARY"
-          elif [ "$UPLOAD" = "true" ]; then
-            echo "Ethos $APP_VERSION ($BUILD) is uploaded. It appears in TestFlight once Apple has processed it, usually 10 to 30 minutes." >> "$GITHUB_STEP_SUMMARY"
-          else
-            echo "The app compiles (archived unsigned, with the entitlement). Nothing was uploaded: uploads run on main or from the Run workflow button, once the App Store Connect key is saved." >> "$GITHUB_STEP_SUMMARY"
-          fi

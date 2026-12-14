@@ -395,10 +395,14 @@ describe("ios.yml", () => {
     for (const key of ["ios.allowsLinkPreview", "ios.zoomEnabled", "plugins.NativePurchases.autoFinishTransactions"]) expect(yml).toContain(`"${key}"`);
   });
 
-  it("opens every build on an iPad and keeps the pictures", () => {
-    expect(step("Build it for the simulator")).toBeGreaterThan(step("Upload to TestFlight"));
-    expect(step("Open it on an iPad (simulator)")).toBeGreaterThan(step("Build it for the simulator"));
-    expect(yml).toContain("xcrun simctl io \"$UDID\" screenshot \"$SHOTS/1-launch.png\"");
+  it("opens every build on an iPad, in a job of its own that can never hold up an upload", () => {
+    const ipad = yml.indexOf("\n  ipad:\n");
+    expect(ipad).toBeGreaterThan(step("Upload to TestFlight"));
+    expect(yml.slice(ipad)).not.toContain("needs:");
+    expect(yml.slice(ipad)).toMatch(/runs-on: macos-26\n\s+timeout-minutes: 30/);
+    expect(step("Open it on an iPad")).toBeGreaterThan(step("Build it for the simulator"));
+    expect(step("Build it for the simulator")).toBeGreaterThan(ipad);
+    expect(yml).toContain('xcrun simctl io "$UDID" screenshot "$SHOTS/1-launch.png"');
     expect(yml).toContain("uses: actions/upload-artifact@v4");
   });
 

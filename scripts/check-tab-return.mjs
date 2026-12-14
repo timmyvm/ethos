@@ -2,7 +2,8 @@
  * Coming back to a tab costs nothing it already paid for (DECISIONS #467):
  * its numbers do not count up again, its rows do not fade in again, and
  * tab to tab within a minute asks the database for nothing but the plan
- * (the billing row is read, never remembered: #353, lib/held.ts rule 3).
+ * (the billing row and the App Store row are read, never remembered:
+ * #353, lib/held.ts rule 3, plan C1).
  *
  * Against a build (see scripts/check-swipe.mjs for the commands):
  *   PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs \
@@ -27,7 +28,8 @@ const context = await browser.newContext({
 let reads = 0;
 await context.route("http://supabase.local/**", (route) => {
   const url = route.request().url();
-  if (url.includes("/rest/") && !url.includes("/rest/v1/billing")) reads += 1;
+  // The plan is the billing row and, since plan C1, the App Store row: both read on every mount (#468).
+  if (url.includes("/rest/") && !url.includes("/rest/v1/billing") && !url.includes("/rest/v1/apple_subscriptions")) reads += 1;
   return supabaseRoute(route);
 });
 await context.addInitScript(seed, { theme: "light", session });

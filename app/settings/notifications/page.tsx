@@ -29,6 +29,7 @@ import { inAppBrowser } from "@/lib/in-app";
 import { computeStreak } from "@/lib/streak";
 import { useHourLabel, useWindowLabel } from "@/lib/time-label";
 import { ACTION_CLASS } from "@/lib/ui";
+import { useNativeApp } from "@/lib/use-native";
 
 /** Where the switch lands when it goes on: the evening, after the day. */
 const DEFAULT_HOUR = 20;
@@ -47,8 +48,28 @@ const DEFAULT_HOUR = 20;
  * TTL; a streak-at-risk nudge or the week's boss would each need its own
  * claim, copy and schedule on the server, so their switches wait for
  * that, rather than stand here doing nothing.
+ *
+ * Inside the iPhone app (#570) the page is one row: its web view has no
+ * Web Push and native push waits on the Apple account, so no switch is
+ * drawn that could not ring (COPY-RULES, "True or gone").
  */
 export default function NotificationsPage() {
+  const native = useNativeApp();
+  if (native) {
+    return (
+      <main className={PAGE_CLASS}>
+        <ScreenHeader title="Notifications" back={{ href: "/settings", label: "Settings" }} />
+        <Section title="Reminders" className="mt-5">
+          <InfoRow label="Daily reminder" value="Not yet" note={ASK_COPY.native} />
+        </Section>
+      </main>
+    );
+  }
+  return <WebNotifications />;
+}
+
+/** The reminder as a browser holds it (#430, #479). */
+function WebNotifications() {
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   const [perm, setPerm] = useState<string>("default");
   const [canNotify, setCanNotify] = useState(true);

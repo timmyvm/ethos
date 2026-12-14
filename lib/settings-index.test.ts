@@ -12,7 +12,7 @@ import {
   themeWord,
   withFocus,
 } from "./settings-index";
-import { FAQ, STORED, WHATS_NEW, problemMailto } from "@/content/settings-help";
+import { FAQ, NATIVE_REMINDER_ANSWER, STORED, WHATS_NEW, faqFor, problemMailto } from "@/content/settings-help";
 import { BANNED_PHRASES, HYPE_PHRASES, gymWord } from "./register";
 
 /* Settings, done properly (#479): the index's values, the shared rules,
@@ -24,6 +24,9 @@ describe("what the index's rows say", () => {
   it("names the reminder's hour, or Off", () => {
     expect(reminderValue(18, label)).toBe("6 pm");
     expect(reminderValue(null, label)).toBe("Off");
+    // Inside the iPhone app no reminder rings yet (#570), whatever hour was kept.
+    expect(reminderValue(18, label, true)).toBe("Not yet");
+    expect(reminderValue(null, label, true)).toBe("Not yet");
   });
 
   it("names the plan as Premium or Free, and never guesses an unknown one", () => {
@@ -111,6 +114,17 @@ describe("Help's words", () => {
       expect(gymWord(line), line).toBeNull();
       for (const word of [...BANNED_PHRASES, ...HYPE_PHRASES]) expect(line.toLowerCase(), line).not.toContain(word);
     }
+  });
+
+  it("inside the iPhone app, answers the reminder question with no Home Screen in it (#570)", () => {
+    expect(faqFor(false)).toBe(FAQ);
+    const app = faqFor(true);
+    expect(app.map((f) => f.q)).toEqual(FAQ.map((f) => f.q));
+    const reminder = app.find((f) => f.q === "Why didn't my reminder come?");
+    expect(reminder?.a).toBe(NATIVE_REMINDER_ANSWER);
+    expect(app.map((f) => f.a).join(" ")).not.toMatch(/Home Screen/);
+    expect(NATIVE_REMINDER_ANSWER).not.toMatch(/—/);
+    expect(NATIVE_REMINDER_ANSWER.split(/\s+/).length).toBeLessThanOrEqual(30);
   });
 
   it("keeps the FAQ short and what's new to a few lines", () => {

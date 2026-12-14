@@ -11,6 +11,9 @@ export type BrowserFamily =
      button, no Website Settings. The iPhone asks again each time the
      app is opened, so the fix is to open it again. */
   | "ios-installed"
+  /* The iPhone app (#570): the mic is the app's own permission, set in
+     the phone's Settings under Ethos, not Safari's. */
+  | "ios-app"
   | "safari"
   | "firefox"
   | "chromium"
@@ -23,7 +26,11 @@ export function browserFamily(ua: string, standalone = false): BrowserFamily {
     // iPadOS reports itself as a Mac with touch; Macs don't have touch.
     (u.includes("macintosh") && typeof navigator !== "undefined" &&
       (navigator.maxTouchPoints ?? 0) > 1);
-  if (apple) return standalone ? "ios-installed" : "ios-safari";
+  if (apple) {
+    // The app names itself in its user agent (capacitor.config.ts).
+    if (/\bethosapp\//.test(u)) return "ios-app";
+    return standalone ? "ios-installed" : "ios-safari";
+  }
   if (u.includes("firefox")) return "firefox";
   if (u.includes("safari") && !u.includes("chrome") && !u.includes("chromium")) {
     return "safari";
@@ -57,6 +64,13 @@ export function permissionSteps(
         `Open Ethos again and tap Record`,
         `Tap Allow when your iPhone asks for the ${device.toLowerCase()}`,
         `If it never asks: Settings app → Apps → Safari → ${video ? "Microphone, then Camera" : "Microphone"}, and choose Ask`,
+      ];
+    case "ios-app":
+      return [
+        `Open the Settings app`,
+        `Tap Apps, then Ethos`,
+        `Turn on ${video ? "Microphone and Camera" : "Microphone"}`,
+        `Come back to Ethos and check again`,
       ];
     case "safari":
       return [

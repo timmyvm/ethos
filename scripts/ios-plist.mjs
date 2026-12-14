@@ -1,0 +1,125 @@
+/**
+ * What the iPhone app's Info.plist and Xcode project must say (DECISIONS
+ * #570), and the small XML edits that make them say it. Pure functions:
+ * scripts/ios-setup.mjs reads and writes the files, lib/ios-plist.test.ts
+ * holds these to a template-shaped plist.
+ *
+ * The plist is Apple's XML property list. The edits work on its text and
+ * touch only the keys named here, so everything Capacitor or Xcode wrote
+ * stays as it was. Every value is written in full each run, so running
+ * the setup twice changes nothing the second time.
+ */
+
+/** The words iOS shows when the app first asks (COPY-RULES: the ledger, plain and true). */
+export const MIC_USE = "Ethos records your voice to measure your pauses, pace and fillers.";
+export const CAMERA_USE = "Ethos uses the camera only when you choose Video. The video stays on your iPhone.";
+
+/** The app's own scheme: Google's sign-in comes back on it (lib/native-oauth.ts APP_SCHEME). */
+export const URL_SCHEME = "com.speakethos.app";
+
+/**
+ * App-bound domains: WKWebView runs a service worker only for these, and
+ * with `limitsNavigationsToAppBoundDomains` the web view loads nothing
+ * else. `localhost` is the app's own offline page (capacitor://localhost,
+ * server.errorPath). At most 10.
+ */
+export const APP_BOUND_DOMAINS = ["speakethos.com", "www.speakethos.com", "localhost"];
+
+const esc = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+/** A JS value as plist XML: string, boolean, array or plain object. */
+export function plistValue(v, indent = "\t") {
+  const inner = indent + "\t";
+  if (typeof v === "boolean") return v ? "<true/>" : "<false/>";
+  if (typeof v === "string") return `<string>${esc(v)}</string>`;
+  if (Array.isArray(v)) {
+    if (v.length === 0) return "<array/>";
+    return `<array>\n${v.map((x) => `${inner}${plistValue(x, inner)}`).join("\n")}\n${indent}</array>`;
+  }
+  if (v && typeof v === "object") {
+    const rows = Object.entries(v).map(([k, x]) => `${inner}<key>${esc(k)}</key>\n${inner}${plistValue(x, inner)}`);
+    return rows.length ? `<dict>\n${rows.join("\n")}\n${indent}</dict>` : "<dict/>";
+  }
+  throw new Error(`plistValue: unsupported ${typeof v}`);
+}
+
+/**
+ * The end index of the element that starts at `start` (a `<string>`,
+ * `<true/>`, `<array>…</array>` with anything nested, and so on).
+ */
+function elementEnd(xml, start) {
+  const open = /^<([A-Za-z]+)(\s*\/)?>/.exec(xml.slice(start));
+  if (!open) throw new Error(`plist: no element at ${start}`);
+  if (open[2]) return start + open[0].length;
+  const name = open[1];
+  let depth = 0;
+  const tag = new RegExp(`<(/?)${name}(\\s*/)?>`, "g");
+  tag.lastIndex = start;
+  for (let m = tag.exec(xml); m; m = tag.exec(xml)) {
+    if (m[2]) continue; // a self-closed one of the same name opens nothing
+    depth += m[1] ? -1 : 1;
+    if (depth === 0) return m.index + m[0].length;
+  }
+  throw new Error(`plist: <${name}> at ${start} never closes`);
+}
+
+/** The top-level dict's own keys, so a key inside a nested dict is never mistaken for one. */
+function topKeyAt(xml, key) {
+  const root = xml.indexOf("<dict>");
+  if (root < 0) throw new Error("plist: no top-level <dict>");
+  let i = root + "<dict>".length;
+  for (;;) {
+    const next = xml.indexOf("<", i);
+    if (next < 0 || xml.startsWith("</dict>", next)) return null;
+    if (!xml.startsWith("<key>", next)) {
+      i = elementEnd(xml, next);
+      continue;
+    }
+    const close = xml.indexOf("</key>", next);
+    const name = xml.slice(next + 5, close);
+    const valueStart = xml.indexOf("<", close + 6);
+    const valueEnd = elementEnd(xml, valueStart);
+    if (name === esc(key)) return { keyStart: next, valueStart, valueEnd };
+    i = valueEnd;
+  }
+}
+
+/** Set one top-level key, replacing its value or adding it before the dict closes. */
+export function setPlistKey(xml, key, value) {
+  const at = topKeyAt(xml, key);
+  const v = plistValue(value);
+  if (at) return xml.slice(0, at.valueStart) + v + xml.slice(at.valueEnd);
+  const end = xml.lastIndexOf("</dict>");
+  if (end < 0) throw new Error("plist: no closing </dict>");
+  return `${xml.slice(0, end)}\t<key>${esc(key)}</key>\n\t${v}\n${xml.slice(end)}`;
+}
+
+/** Read one top-level key's raw XML value, or null. */
+export function plistKeyXml(xml, key) {
+  const at = topKeyAt(xml, key);
+  return at ? xml.slice(at.valueStart, at.valueEnd) : null;
+}
+
+/** Everything Ethos's Info.plist holds beyond Capacitor's template. */
+export const ETHOS_PLIST = {
+  CFBundleDisplayName: "Ethos",
+  NSMicrophoneUsageDescription: MIC_USE,
+  NSCameraUsageDescription: CAMERA_USE,
+  CFBundleURLTypes: [{ CFBundleURLName: URL_SCHEME, CFBundleURLSchemes: [URL_SCHEME] }],
+  WKAppBoundDomains: APP_BOUND_DOMAINS,
+  // HTTPS only, which is exempt: TestFlight stops asking about export rules.
+  ITSAppUsesNonExemptEncryption: false,
+};
+
+export function ethosPlist(xml) {
+  return Object.entries(ETHOS_PLIST).reduce((x, [k, v]) => setPlistKey(x, k, v), xml);
+}
+
+/**
+ * The Xcode project: iPhone only (TARGETED_DEVICE_FAMILY 1; the template
+ * says "1,2"). The web app is a 430pt column; an iPad runs the iPhone
+ * build in its compatibility frame, and the store asks no iPad pictures.
+ */
+export function ethosProject(pbxproj) {
+  return pbxproj.replace(/TARGETED_DEVICE_FAMILY = "?[0-9,]+"?;/g, "TARGETED_DEVICE_FAMILY = 1;");
+}

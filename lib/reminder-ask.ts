@@ -23,6 +23,11 @@
  *   denied   notifications blocked: where to turn them on, once. Never
  *            asked again on this phone.
  *
+ * Never inside the iPhone app (#570): its web view has no Web Push and
+ * native push waits on the Apple account, so nothing there could ring.
+ * The app says so once, in Settings (`ASK_COPY.native`), and the glance
+ * never asks or shows the Home Screen steps.
+ *
  * Never where a reminder is on here, where the person turned it off in
  * Settings or answered Off in the introduction, on a take too short to
  * score, or on a later take the same day.
@@ -79,8 +84,11 @@ export function reminderAsk(p: {
   deniedTold: boolean;
   /** Inside another app's browser (lib/in-app.ts): no reminder can live there. */
   inApp?: boolean;
+  /** Inside the iPhone app (lib/native.ts): no reminder can ring there yet (#570). */
+  native?: boolean;
 }): AskKind | null {
   if (!p.scored || !p.firstToday) return null;
+  if (p.native) return null;
   if (p.armed || p.declined) return null;
   if (p.inApp) return null;
   if (p.askedOn === p.today) return null;
@@ -169,6 +177,9 @@ export const ASK_COPY = {
   /* The first ask, its own sheet (#554): the hour as the field, one tap. */
   momentChosen: "Your reminder isn't on yet",
   momentLine: "One a day, only on days you haven't practised yet.",
+  /* Inside the iPhone app (#570): no Web Push in its web view, and native
+     push waits on the Apple account. Said once, in Settings, never asked. */
+  native: "Reminders come to the app in a later update.",
   remind: "Remind me",
   done: "Done",
 } as const;

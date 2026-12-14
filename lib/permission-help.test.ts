@@ -72,3 +72,21 @@ describe("permissionSteps", () => {
     expect(permissionSteps("chromium", true).join(" ")).toContain("Camera");
   });
 });
+
+describe("the iPhone app (#570)", () => {
+  const app = `${UA.iphone.replace(/ Version\/[\d.]+| Safari\/[\d.]+/g, "")} EthosApp/1.0`;
+
+  it("is its own family, read off the app's user agent, Home Screen or not", () => {
+    expect(browserFamily(app)).toBe("ios-app");
+    expect(browserFamily(app, true)).toBe("ios-app");
+    expect(browserFamily(UA.iphone)).toBe("ios-safari");
+  });
+
+  it("is sent to the phone's Settings under Ethos, never to Safari's", () => {
+    const voice = permissionSteps("ios-app", false);
+    expect(voice.join(" ")).toMatch(/Settings app/);
+    expect(voice.join(" ")).toMatch(/Apps, then Ethos/);
+    expect(voice.join(" ")).not.toMatch(/Safari|address bar|aA/);
+    expect(permissionSteps("ios-app", true).join(" ")).toMatch(/Microphone and Camera/);
+  });
+});

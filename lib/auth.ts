@@ -30,6 +30,7 @@ import { forget as forgetHeld } from "./held";
 import { forgetSayCopy } from "./say-keys";
 import { forgetScoredLeft } from "./scored-left";
 import { supabaseBrowser } from "./supabase-browser";
+import { isNativeApp } from "./native";
 import { carryTesting, keepCarryForLink, stashTesterCarry, testerCarryToken } from "./tester-client";
 import { safeNextPath } from "./use-paywall-return";
 import { COMMON_LINE, MIN_PASSWORD, commonPassword } from "./password";
@@ -612,6 +613,9 @@ async function passwordSignIn(email: string, password: string): Promise<AuthErro
   return null;
 }
 
+/** The app's sign-in sheet would not open (#570); the line Settings' Link Google already says. */
+export const GOOGLE_DIDNT_OPEN = "Google didn't open. Try again.";
+
 /**
  * Google, both jobs. On /signup an anonymous session with progress
  * LINKS the Google identity to the user its reps already point at —
@@ -653,15 +657,32 @@ export async function signInWithGoogle(
     return { ok: false, error: humanise(message) };
   };
   const redirectTo = `${siteUrl()}${withNext("/auth/callback", next)}`;
+  /* Inside the iPhone app Google opens in the system browser's sheet and
+     comes back to the app's scheme (#570, lib/native-oauth.ts, loaded in
+     the app only); a browser gets exactly the options it always had. */
+  const native = isNativeApp();
+  const app = native ? await import("./native-oauth").catch(() => null) : null;
+  if (native && !app) return failed(GOOGLE_DIDNT_OPEN);
+  const options = app ? app.oauthOptions(redirectTo, true) : { redirectTo };
+  /** The app's sheet, opened on the address Supabase made; null once it is up. */
+  const sheet = async (url: string | null | undefined): Promise<AuthResult | null> => {
+    try {
+      await app?.openOAuthSheet(url, redirectTo);
+      return null;
+    } catch {
+      return failed(GOOGLE_DIDNT_OPEN);
+    }
+  };
   try {
     if (mode === "signup") {
       const { data } = await db.auth.getUser();
       if (data.user?.is_anonymous) {
-        const { error } = await db.auth.linkIdentity({
+        const { data: link, error } = await db.auth.linkIdentity({
           provider: "google",
-          options: { redirectTo },
+          options,
         });
         if (error) return failed(error.message);
+        if (native) return (await sheet(link?.url)) ?? { ok: true };
         return { ok: true };
       }
     }
@@ -669,13 +690,20 @@ export async function signInWithGoogle(
     // A plain sign-in swaps the session: testing joined on it rides the
     // round trip and /auth/callback hands it to the account.
     stashTesterCarry(await testerCarryToken());
-    const { error } = await db.auth.signInWithOAuth({
+    const { data: started, error } = await db.auth.signInWithOAuth({
       provider: "google",
-      options: { redirectTo },
+      options,
     });
     if (error) {
       stashTesterCarry(null);
       return failed(error.message);
+    }
+    if (native) {
+      const stuck = await sheet(started?.url);
+      if (stuck) {
+        stashTesterCarry(null);
+        return stuck;
+      }
     }
     return { ok: true };
   } catch (e) {

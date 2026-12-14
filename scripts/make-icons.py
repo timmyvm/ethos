@@ -153,46 +153,52 @@ def rounded(im):
     return out
 
 
-# The home-screen framing: the head fills about three quarters of the
-# width, ears clear of the top, chest running off the bottom.
-full = tile(1024, 0.76, 0.117)
-rounded(full.resize((512, 512), Image.LANCZOS)).save("public/icon-512.png", optimize=True)
-rounded(full.resize((192, 192), Image.LANCZOS)).save("public/icon-192.png", optimize=True)
-rounded(full.resize((256, 256), Image.LANCZOS)).save("app/icon.png", optimize=True)
-full.resize((180, 180), Image.LANCZOS).convert("RGB").save(
-    "public/apple-touch-icon.png", optimize=True
-)
+def main():
+    # The home-screen framing: the head fills about three quarters of the
+    # width, ears clear of the top, chest running off the bottom.
+    full = tile(1024, 0.76, 0.117)
+    rounded(full.resize((512, 512), Image.LANCZOS)).save("public/icon-512.png", optimize=True)
+    rounded(full.resize((192, 192), Image.LANCZOS)).save("public/icon-192.png", optimize=True)
+    rounded(full.resize((256, 256), Image.LANCZOS)).save("app/icon.png", optimize=True)
+    full.resize((180, 180), Image.LANCZOS).convert("RGB").save(
+        "public/apple-touch-icon.png", optimize=True
+    )
 
-# Maskable: the same picture pulled into the 80% safe circle.
-tile(1024, 0.6, 0.2).resize((512, 512), Image.LANCZOS).save(
-    "public/icon-maskable-512.png", optimize=True
-)
+    # Maskable: the same picture pulled into the 80% safe circle.
+    tile(1024, 0.6, 0.2).resize((512, 512), Image.LANCZOS).save(
+        "public/icon-maskable-512.png", optimize=True
+    )
 
-# The favicon: tighter, because at 16px the ears and eyes are all there is.
-fav = rounded(tile(1024, 0.9, 0.06))
-fav.save(
-    "app/favicon.ico",
-    sizes=[(16, 16), (32, 32), (48, 48)],
-)
-# The splash: the head alone, the chest fading to nothing (#296's rule
-# for a bust on a plain ground), centred in a square.
-im, cx, span = head()
-s = 384 * 0.86 / span
-im = im.resize((round(im.size[0] * s), round(im.size[1] * s)), Image.LANCZOS)
-x = round(192 - cx * s)
-canvas = Image.new("RGBA", (384, 384), (0, 0, 0, 0))
-# auth-13: alpha_composite keeps the fur's own colour and alpha at its
-# soft edge. paste(im, pos, im) onto transparent black mixed every edge
-# pixel toward black and squared its alpha, which drew a dark rim round
-# the ears and crown on the white ground.
-canvas.alpha_composite(im, (x, 14))
-a = np.array(canvas).astype(np.float32)
-fade_from, fade_to = 250, 372
-ramp = np.clip((fade_to - np.arange(384)) / (fade_to - fade_from), 0, 1)
-ramp = ramp * ramp * (3 - 2 * ramp)
-a[..., 3] *= ramp[:, None]
-Image.fromarray(a.round().astype(np.uint8)).save(
-    "public/splash-demos.webp", "WEBP", quality=90, method=6
-)
-print("icons and splash written")
+    # The favicon: tighter, because at 16px the ears and eyes are all there is.
+    fav = rounded(tile(1024, 0.9, 0.06))
+    fav.save(
+        "app/favicon.ico",
+        sizes=[(16, 16), (32, 32), (48, 48)],
+    )
+    # The splash: the head alone, the chest fading to nothing (#296's rule
+    # for a bust on a plain ground), centred in a square.
+    im, cx, span = head()
+    s = 384 * 0.86 / span
+    im = im.resize((round(im.size[0] * s), round(im.size[1] * s)), Image.LANCZOS)
+    x = round(192 - cx * s)
+    canvas = Image.new("RGBA", (384, 384), (0, 0, 0, 0))
+    # auth-13: alpha_composite keeps the fur's own colour and alpha at its
+    # soft edge. paste(im, pos, im) onto transparent black mixed every edge
+    # pixel toward black and squared its alpha, which drew a dark rim round
+    # the ears and crown on the white ground.
+    canvas.alpha_composite(im, (x, 14))
+    a = np.array(canvas).astype(np.float32)
+    fade_from, fade_to = 250, 372
+    ramp = np.clip((fade_to - np.arange(384)) / (fade_to - fade_from), 0, 1)
+    ramp = ramp * ramp * (3 - 2 * ramp)
+    a[..., 3] *= ramp[:, None]
+    Image.fromarray(a.round().astype(np.uint8)).save(
+        "public/splash-demos.webp", "WEBP", quality=90, method=6
+    )
+    print("icons and splash written")
+
+
+# scripts/make-ios-assets.py imports tile() and head() without writing these.
+if __name__ == "__main__":
+    main()
 

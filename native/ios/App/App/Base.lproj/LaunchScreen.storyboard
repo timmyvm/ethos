@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Ethos's launch screen (DECISIONS #570), shown by iOS at launch and held by
+  the SplashScreen plugin until the page has painted (lib/native-shell.ts).
+  It is the web splash's first frame (components/Splash.tsx): the ground,
+  #ffffff light and #121212 dark (SplashGround), and Demos's face at 128pt
+  where the web draws it, its centre at 0.47 of the screen's height less
+  23.5pt (the splash column's padding-bottom of 6dvh, the 128 face, the
+  14 gap and the 33 wordmark), measured at 320x568, 375x667, 390x844 and
+  430x932. The wordmark is left to the web, which rises it in.
+  Copied into ios/ by scripts/ios-setup.mjs.
+-->
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="17132" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" launchScreen="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES" initialViewController="01J-lp-oVM">
+    <device id="retina6_12" orientation="portrait" appearance="light"/>
+    <dependencies>
+        <deployment identifier="iOS"/>
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="17105"/>
+        <capability name="Named colors" minToolsVersion="9.0"/>
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
+    </dependencies>
+    <scenes>
+        <!--View Controller-->
+        <scene sceneID="EHf-IW-A2E">
+            <objects>
+                <viewController id="01J-lp-oVM" sceneMemberID="viewController">
+                    <view key="view" contentMode="scaleToFill" id="Ze5-6b-2t3">
+                        <rect key="frame" x="0.0" y="0.0" width="393" height="852"/>
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                        <subviews>
+                            <imageView userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" image="SplashFace" translatesAutoresizingMaskIntoConstraints="NO" id="Fce-Dm-0s1">
+                                <rect key="frame" x="132.5" y="312.5" width="128" height="128"/>
+                                <constraints>
+                                    <constraint firstAttribute="width" constant="128" id="Fw1-Dm-0s1"/>
+                                    <constraint firstAttribute="height" constant="128" id="Fh1-Dm-0s1"/>
+                                </constraints>
+                            </imageView>
+                        </subviews>
+                        <color key="backgroundColor" name="SplashGround"/>
+                        <constraints>
+                            <constraint firstItem="Fce-Dm-0s1" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="Fcx-Dm-0s1"/>
+                            <constraint firstItem="Fce-Dm-0s1" firstAttribute="centerY" secondItem="Ze5-6b-2t3" secondAttribute="centerY" multiplier="0.94" constant="-23.5" id="Fcy-Dm-0s1"/>
+                        </constraints>
+                    </view>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="iYj-Kq-Ea1" userLabel="First Responder" sceneMemberID="firstResponder"/>
+            </objects>
+            <point key="canvasLocation" x="53" y="375"/>
+        </scene>
+    </scenes>
+    <resources>
+        <image name="SplashFace" width="128" height="128"/>
+        <namedColor name="SplashGround">
+            <color red="1" green="1" blue="1" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+        </namedColor>
+    </resources>
+</document>

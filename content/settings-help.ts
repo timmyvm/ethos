@@ -14,6 +14,16 @@ export function problemMailto(where: string): string {
   return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
+/** The reminder's answer inside the iPhone app (#570, ASK_COPY.native): no Home Screen there. */
+export const NATIVE_REMINDER_ANSWER =
+  "It skips a day you've already practised and never comes in quiet hours. Reminders come to the app in a later update.";
+
+/** The FAQ as this phone reads it: inside the app, the reminder's answer names no Home Screen (#570). */
+export function faqFor(native: boolean): readonly { q: string; a: string }[] {
+  if (!native) return FAQ;
+  return FAQ.map((f) => (f.q === "Why didn't my reminder come?" ? { ...f, a: NATIVE_REMINDER_ANSWER } : f));
+}
+
 export const FAQ: readonly { q: string; a: string }[] = [
   {
     // lib/dimension-rows.ts (#471): rows out of 100, the Index out of 1000; the glance's door (#427).

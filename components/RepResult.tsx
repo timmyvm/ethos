@@ -1691,7 +1691,6 @@ function Glance({
   /* Demos's line waits for the take's last land (plan section 3), so he
      never talks over its moment: the bubble arrives on its beat. */
   const arrival = waiting ? "invisible" : timed ? (has("demos") ? "arrive" : "invisible") : "";
-  const arrivalStyle = undefined;
   /* His pose and the 12-piece burst: on `three`'s chord with three stars,
      else on the top moment's land (a best's strike, a lesson's chord). */
   const celebrating = celebrate && has("celebrate");
@@ -1992,7 +1991,6 @@ function Glance({
         /* Under 600pt: no room for him; his line stays, plain, the chip in it. */
         <div
           className={`mt-3 flex flex-1 flex-col justify-center text-left font-body text-detail leading-[24px] font-normal text-ink ${arrival}`}
-          style={arrivalStyle}
         >
           <div className="text-center">{spoken}</div>
           {under}
@@ -2011,7 +2009,7 @@ function Glance({
                 {demos(112, false)}
                 {burst}
               </div>
-              <div className={`min-w-0 flex-1 ${arrival}`} style={arrivalStyle}>
+              <div className={`min-w-0 flex-1 ${arrival}`}>
                 <SpeechBubble tail="left">{spoken}</SpeechBubble>
               </div>
             </div>
@@ -2028,7 +2026,7 @@ function Glance({
               introduction's 20px (the review: at 17 regular it was the
               faintest thing on the screen and the only one that traces to
               a moment). */}
-          <div data-coach-room className={`shrink-0 ${arrival}`} style={arrivalStyle}>
+          <div data-coach-room className={`shrink-0 ${arrival}`}>
             <SpeechBubble tail="down" voice="lead" className="text-center">
               {spoken}
             </SpeechBubble>
@@ -2093,7 +2091,7 @@ function LevelUpWords({ pieces, pops = null }: { pieces: LevelUpPiece[]; pops?: 
             <span
               aria-hidden
               data-trait={toned ? p.key : undefined}
-              className={`mr-1.5 inline-flex align-[0.08em] ${at !== undefined ? "dot-pop" : ""}`}
+              className={`mr-1.5 inline-flex align-[0.08em]${at !== undefined ? " dot-pop" : ""}`}
               style={at !== undefined ? ({ "--pop-at": `${at}ms` } as CSSProperties) : undefined}
             >
               <span className={toned ? "trait-dot" : "size-2 shrink-0 rounded-[2px] bg-stone-200"} />

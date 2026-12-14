@@ -3458,7 +3458,11 @@ function Results({
    * continues to exactly the destination that was tapped — a wall that
    * eats the tap it intercepted reads as a bait-and-switch.
    */
-  const [gateTo, setGateTo] = useState<string | null>(null);
+  /* Latched with its moment when an exit routes through it: the wall marks
+     itself shown as it mounts, so a moment read again on a later render
+     (the glance's beats still landing under it) was null, and the wall
+     fell away to the glance it had just covered. */
+  const [gateTo, setGateTo] = useState<{ href: string; moment: NonNullable<typeof gate> } | null>(null);
   const gate = gateMoment({
     anonymous,
     repCountBefore,
@@ -3572,7 +3576,7 @@ function Results({
       afterStreak,
     });
     if (beat === "streak" && owedStreak) setStreakTo({ href, moment: owedStreak });
-    else if (beat === "gate") setGateTo(href);
+    else if (beat === "gate" && gate !== null) setGateTo({ href, moment: gate });
     else if (beat === "taste") openTaste(href);
     else if (beat === "pro") setProTo(href);
     else go(href);
@@ -4141,8 +4145,10 @@ function Results({
      the coins pop and ping when the ledger has credited them, after the
      take's last land; the lesson's segment fills as its stars are done. */
   const [glanceCounted, setGlanceCounted] = useState(false);
+  /* The clock stops when an exit covers the glance (the save wall, the
+     progress moment, the streak's): nothing lands under it. */
   const timeline = useGlanceBeats({
-    go: !askingFelt && glanceCounted,
+    go: !askingFelt && glanceCounted && gateTo === null && proTo === null && streakTo === null,
     live: true,
     win: { ...win, stars: result.metrics.stars },
     ethosIndex: result.ethosIndex,
@@ -4351,15 +4357,15 @@ function Results({
       />
     ) : null;
 
-  if (gateTo !== null && gate !== null) {
+  if (gateTo !== null) {
     return (
       <SaveGate
-        moment={gate}
+        moment={gateTo.moment}
         index={result.ethosIndex}
         metrics={result.metrics}
         scorable={result.scorable !== false}
         streak={streakNow}
-        onSkip={() => go(gateTo)}
+        onSkip={() => go(gateTo.href)}
       />
     );
   }

@@ -5,7 +5,7 @@ Locked means locked. Reopen only with user data or Timothy's explicit call.
 
 ## Locked
 
-1. 2026-08-08 · Product = daily speech gym (skill trait), not deadline prep · founder is user zero; persona-wedge over context-wedge
+1. 2026-08-08 · Product = daily speaking practice (skill trait), not deadline prep · founder is user zero; persona-wedge over context-wedge
 2. 2026-08-08 · Persona: ambitious 16–28 self-improvement demographic · founder-identical; reachable via content channels
 3. 2026-08-08 · Freemium, monthly + annual (annual pushed) · Duolingo/Elevate pattern; capture the year while motivation is high
 4. 2026-08-08 · Palette: terracotta #E76F51 CTA, amber earned-only, stone/cream room · brand.md; one orange per screen
@@ -1172,15 +1172,289 @@ The build had a critic and a fix round of 16 items. It passed 2478 tests and the
 
 623. 2026-12-14 · **WordSheet's Save and Settings' switches say what they do** · Save has TapTick primary under the finger, `saved` when the server keeps the word and `error` when it fails. Settings › Accessibility: turning Haptics on demos itself, `toggle` then `starLand` step 1 at +300 ms, and the notes are rewritten in the same commit: Sound "For what you earn: stars, coins, levels and your streak.", Haptics "For your taps, and everything you earn.", Safari "A tick when you tap.", held by lib/copy.test.ts (WP7, plan C, COPY-RULES "True or gone").
 
+624. 2026-12-14 · **The App Store approval build lands: one submission for 1.0.0** · wt-approval joins the session branch by a real merge. It holds the guest login; Wave 1: N (the native build), S (the Apple server), P1 (the app's guard for money), P2a (AI consent), P3/P6 (the app's scrub and the room's mic) and P5 (reminders in the app); Wave 2: C1 (the App Store purchase), C2 (Sign in with Apple), S2/P2b (the guest login's limits, deleting an account, Privacy and data) and R (the review kit); then the fixes from the app review and the security review of 14 Dec. The plan, its design and the audit it answers (cited below as plan, design.md and audit) live in the session's scratchpad and are not committed; the submission kit that is committed is docs/native/app-review.md. The entries from here to #760 are its decisions: the plan's calls (#625 to #640), Wave 1 (N #641, S #650, P1 #658, P2a #665, P3/P6 #676, P5 #680, its integration #689), Wave 2 (C1 #693, C2 #705, S2/P2b #720, R #729), Wave 3's integration (#738) and the review fixes (#748 to #760). Numbers such as 3.1.1 or 5.1.1(iv) are Apple's App Review Guidelines; T and D numbers are the plan's steps for Timothy and its deadlines; F numbers are the reviews' findings.
+
+625. 2026-12-14 · **One submission at 1.0.0; TestFlight builds stay 0.6** · One submission, version 1.0.0, carrying in-app purchase, Sign in with Apple, the AI consent and the scrub; TestFlight builds are 0.6 until then, and the App Store build is cut from the Run workflow button with "The App Store build" ticked (#573; plan C1).
+
+626. 2026-12-14 · **capgo runs the store; our own Swift does Apple sign-in** · The store half of the app runs on `@capgo/native-purchases` 9.0.1; Ethos's own Swift (native/ethos-native) does Sign in with Apple only. This breaks design.md A1 (our own StoreKit plugin): with no Mac, every Swift error costs a 15-minute CI round. Our own StoreKit code can replace capgo after approval (plan C2).
+
+627. 2026-12-14 · **Australia first, with the subscription in every territory** · The first release is in Australia only; the subscription itself is available in every territory, so a reviewer's sandbox account on another storefront still loads it (plan C3).
+
+628. 2026-12-14 · **AI consent is one versioned record on the account** · AI consent is one versioned record in the account's `user_metadata` (`ai_consent: { v, at }`), asked everywhere, the web included, and enforced by the server's four AI routes with a 428. It needs no migration. The version rises when a processor changes, as it will when whisper-1 retires on 26 Feb (plan C4, 5.1.2(i)).
+
+629. 2026-12-14 · **The app's reminder is local, cut off on 16 Dec** · The daily reminder in the app is a local notification the phone books itself, cut off at Wed 16 Dec 18:00 (D2): if it is not ringing on TestFlight by then, the row and the help answer leave the app and the plugin leaves the 1.0 binary (plan C5).
+
+630. 2026-12-14 · **The App Store's migration is 0042; the guest login's 0041** · The App Store's migration is `0042_apple.sql`; the guest login holds `0041_guest_login.sql` (plan C6).
+
+631. 2026-12-14 · **After approval, new web features ship hidden in the app** · After approval, a web change that adds a feature ships with `inApp: false` until a build whose review notes name it, because every deploy is the app and 2.5.19 bans features added after approval (plan C7).
+
+632. 2026-12-14 · **The age rating's Unrestricted Web Access stays No** · The age rating's Unrestricted Web Access stays No: the web view is limited to app-bound domains and every other site opens in the system browser's sheet (plan C8).
+
+633. 2026-12-14 · **The review notes lead with what is native** · The review notes lead with the native list, and the sentence that says the interface is Ethos's web app in WebKit is their last (plan C9, 2.5.19, 4.2).
+
+634. 2026-12-14 · **Deleting an account never waits on Apple** · Deleting an account never waits on Apple: the Sign in with Apple revoke retries once, then logs and goes on; an App Store subscription is warned about before DELETE is typed, never cancelled (plan C10, Apple's account deletion guidance).
+
+635. 2026-12-14 · **Nothing of ours stands right before iOS's mic prompt** · Nothing of ours stands right before iOS's mic prompt: the room asks at "Your turn", the recorder's consent sheet comes after Stop, and Hostile and Say it better's test open the mic before their sheet in the app. No screen says "Allow" (plan C11, 5.1.1(iv)).
+
+636. 2026-12-14 · **Two demo accounts: the guest login and a kept one** · Two demo accounts: the guest login in the sign-in fields (it makes a fresh account on every sign-in), and a second, kept account in the notes with recordings and an ended App Store plan (plan C12, Apple's "a demo account with an expired subscription").
+
+637. 2026-12-14 · **The listing's Terms of Use is Apple's standard EULA** · The listing's Terms of Use link is Apple's standard EULA, the terms that govern an App Store purchase; our /terms is the web's deal (plan C13, 3.1.1(a)).
+
+638. 2026-12-14 · **Pinch zoom stays off, with no maximum-scale** · Pinch zoom stays off by Capacitor's own default, written down as `zoomEnabled: false`; there is no `maximum-scale`, which would clamp the Dynamic Type zoom the head script writes (#451; plan C14).
+
+639. 2026-12-14 · **Restore moves a guest's plan and names a real holder** · Restore between two guest accounts moves the plan; between two real accounts it names the account that holds it, masked (plan C15).
+
+640. 2026-12-14 · **The app's Apple ID is a constant in code** · `APPLE_APP_APPLE_ID` is a constant in code, 6846986914, not an optional variable: the App Store Server Library refuses Production without it, and review runs in the sandbox, so a missing value would pass review and break the first real purchase (plan C16).
+
+641. 2026-12-14 · **Sign in with Apple is our own Swift plugin** · Sign in with Apple is Ethos's own Swift in the local plugin native/ethos-native (`signInWithApple`, capabilities version 2). A cancel resolves `{ cancelled: true }`; every failure rejects with a named code, and `apple_unknown` is ASAuthorizationError 1000, the sign of a lost entitlement. native/ethos-native/README.md is the page's contract. Fallback C was not needed: the package route compiled in the first CI round (design.md B1, plan C2).
+
+642. 2026-12-14 · **CI proves the entitlement before every upload** · CI proves the entitlement before every upload: the unsigned archive is signed ad hoc with App.entitlements and read back, then exported once to a file with Apple's cloud signing and the signed app and its profile read, and only then does the upload export run. App Store Connect reads `com.apple.developer.applesignin` on 0.6 (9.2) and 0.6 (14) (#572, design.md B4).
+
+643. 2026-12-14 · **The App Store build is one box on Run workflow** · The App Store build is cut from the Run workflow button with "The App Store build" ticked (APP_VERSION 1.0.0); every push and every other dispatch builds 0.6, so no commit is needed on submission day (#573, plan C1).
+
+644. 2026-12-14 · **The iPad simulator check runs as its own job** · The iPad simulator check is its own job beside the build, with a 30-minute limit, fixed waits and the smallest iPad: inside the build job, GitHub's GPU-less Macs stalled the runner twice with no log (plan N, runs 10, 11 and 14).
+
+645. 2026-12-14 · **Portrait only, on iPhone and in the iPad window** · Portrait only, on iPhone and in the iPad window. This reverses #570's "not locked to portrait": every screen is laid out and gated as a portrait phone (audit I2).
+
+646. 2026-12-14 · **The mic ask says the recording leaves the phone** · The mic ask reads "Ethos records your voice and sends each recording to be transcribed and scored for pauses, pace and fillers.", because a recording leaves the phone (5.1.1(ii), audit P2).
+
+647. 2026-12-14 · **No long-press link previews, and pinch zoom written off** · Long-press link previews are off and pinch zoom is written off in capacitor.config.ts (`allowsLinkPreview: false`, `zoomEnabled: false`); the page has no `maximum-scale` (C14, 4.2).
+
+648. 2026-12-14 · **A purchase is finished only after our server answers** · `@capgo/native-purchases` runs with `autoFinishTransactions: false`, so a purchase is finished only after /api/billing/apple/verify answers (design.md A4).
+
+649. 2026-12-14 · **Our plugin ships its own privacy manifest** · native/ethos-native ships PrivacyInfo.xcprivacy (no tracking, nothing collected, no required-reason API) as a Swift package resource; the archive carries it as EthosNative_EthosNativePlugin.bundle beside Capacitor's.
+
+650. 2026-12-14 · **Purchases are verified offline against Apple Root CA G3** · Purchases are verified offline with Apple's own library against Apple Root CA G3 only; the root's bytes are written into lib/apple-roots/index.ts, so a serverless bundle never reads a file at run time. Online revocation checks are on in production, and both routes allow 30 s (design.md A5).
+
+651. 2026-12-14 · **An App Store row keeps signed facts, not copied statuses** · An App Store row keeps facts, each with the date Apple signed it; the status (Apple's 1 to 5) is worked out from those facts and the clock, never copied from one event. Facts Apple signed earlier never replace later ones, and a transaction from an earlier month never replaces the current month's, so a refund of last month leaves this month running (#379's rule, design.md A9).
+
+652. 2026-12-14 · **A guest's plan moves to whoever restores it** (amended by #748) · C15 extended: when the row or token names a guest account, the plan moves to whoever restores it, guest or real account; a live real account gets a 409 with its address masked (plan C15).
+
+653. 2026-12-14 · **Premium from Stripe and from Apple has one writer** · Premium from Stripe and from Apple has one writer, `writePaidPremium` in lib/billing.ts: the plan that runs longer writes Premium, and when the one that wrote it ends the other takes over in the same write. An Apple notification never calls Stripe; a code's Premium is never touched (design.md A8).
+
+654. 2026-12-14 · **Stripe checkout refuses the app and an App Store plan** · Stripe checkout refuses the iPhone app's request with a 403 ("Checkout isn't open in the app.") and answers `{ manage: "apple" }` while an App Store plan runs, both before Stripe is asked anything (design.md A8).
+
+655. 2026-12-14 · **Migration 0042 follows the connector rule** · Migration 0042 follows the connector rule (lib/migrations.test.ts: no "drop" or "delete" from 0020 on): 0012's premium_source check is replaced at run time by `profiles_premium_source_known` (code, stripe, apple), and it adds `billing_retry`, `transaction_signed_at`, `renewal_signed_at` and `created_at` beyond design.md A7's SQL.
+
+656. 2026-12-14 · **Only the account's own Apple identity keeps a refresh token** · /api/auth/apple/token keeps a refresh token only when the token's Apple user is one of the account's own Apple identities; one that isn't kept is left alone, not revoked, because it may be someone else's Apple Account. The client secret is made per call and lives five minutes (design.md B7).
+
+657. 2026-12-14 · **The Apple log lines carry nothing personal** · The log's Apple lines (`apple.verify`, `apple.notify`) carry a ref (12 hex characters of a SHA-256 of the original transaction id), counts, type, environment and outcome, never an account id or address. Failure lines: `apple.status_failed`, `apple.set_token_failed`, `apple.notify_refused`, `apple.siwa_unconfigured`, `apple.revoke_unconfigured`, `apple.revoke_failed`.
+
+658. 2026-12-14 · **No A$ figure or ladder anywhere in the app** · Inside the iPhone app no plan surface shows an A$ figure or the stair, a web plan's current price included: the card reads "Renews 13 Jan" and "Bought on the web." with "Monthly" at its top right. check-app-money holds "no A$ anywhere in the app" (3.1.1(a); audit M6, design.md A11).
+
+659. 2026-12-14 · **A build without the store says Premium can't be bought** · A build without the App Store's plugin shows Premium's benefits, "Premium can't be bought in this version of the app." and Done as its one tap; Not yet and the closing honesty line are dropped there, since with nothing for sale the line would be the screen's second negation (COPY-RULES budgets).
+
+660. 2026-12-14 · **In the app, a web plan's sheet keeps Cancel plan** · In the app, a web plan's manage sheet keeps where the plan stands and Cancel plan; Card and receipts, Update card, Receipts and Keep my plan are hidden, and lib/billing-client refuses checkout, portal and resume there before any request (design.md A11, 3.1.3).
+
+661. 2026-12-14 · **A declined web renewal reads "Payment declined" in the app** · A declined web renewal reads "Payment declined" in the app ("Card declined" on the web), and its line names "the renewal", never a month's price.
+
+662. 2026-12-14 · **/api/redeem refuses the app before reading anything** · /api/redeem refuses a user agent with `EthosApp/` first, with 403 "Codes can't be used in the app.", before it reads the session or spends a guess; a code already redeemed keeps its Premium in the app (3.1.1).
+
+663. 2026-12-14 · **Terms' billing section is drawn on the client** · Terms' "Premium and billing" is a client component (components/TermsBilling.tsx) because the page is static: the server HTML says only that the core loop is free and that coins, stars, streaks and scores are never for sale; the web's ladder appears after hydration, and the app gets the App Store's section with no frame of the ladder.
+
+664. 2026-12-14 · **A Stripe return neither syncs nor celebrates in the app** · In the app a Stripe return (`?checkout=done`, `?portal=1`) neither syncs nor celebrates, and the month's price drop never opens there (lib/use-plan.ts `stripeReturnIn`, `priceDropAllowed`).
+
+665. 2026-12-14 · **The server's 428 decides when the consent sheet rises** · The server decides and the page asks on its answer: /api/analyze answers 428 without the yes, and only then does the sheet rise over the scoring screen, so nothing reaches OpenAI or Anthropic before Agree; the take's one upload reaches our server and is discarded (plan C4, C11; 5.1.2(i)).
+
+666. 2026-12-14 · **Local mode asks for no yes** · Local mode asks for no yes: with no Supabase service key there is no account to hold one, so the four routes skip the check and GET /api/ai-consent answers `required: false`. Production always has the key, and every gate's fixture build is local mode.
+
+667. 2026-12-14 · **GET /api/ai-consent runs the routes' own check** · GET /api/ai-consent runs the four routes' own check, so the entry sheet on Hostile, Say it better's test and Upload shows exactly when a round would be refused.
+
+668. 2026-12-14 · **The 428 carries a sentence, never a code word** · The 428's body is `{ error: <a sentence>, aiConsent: true, version }`, so a screen that shows a route's error as it comes never shows a code word.
+
+669. 2026-12-14 · **A session's yes is read from its verified token** (superseded by #750) · A session's yes is read from its verified token's `user_metadata` claim; the device's `x-ethos-ai-consent` header counts only with no session, so Withdraw holds. Agree and Withdraw refresh the session, and a send that meets a 428 while the page holds the yes gets a fresh token and is sent once more (lib/ai-consent-server.ts, lib/rep-outbox.ts).
+
+670. 2026-12-14 · **A stored recording asks only when a word is tapped** · A stored recording asks when a word is tapped, not on entry: opening an old take sends nothing until a word is tapped.
+
+671. 2026-12-14 · **Mic first in the app, the sheet first in browsers** · Mic first, in the app only: Hostile and Say it better's test open and close the mic before the sheet when iOS has not asked yet; in a browser the sheet comes at once and the browser asks at Record (C11).
+
+672. 2026-12-14 · **Not now keeps the take until the next Agree** · Not now on the recorder keeps the take in the outbox, goes to Today, and Today shows one toast over the tab bar, "Recording kept until you agree", so Today's card never moves on mount (DESIGN principle 8). The next Agree sends the kept take beside the new one.
+
+673. 2026-12-14 · **A 428 is never a final reject** · A 428 is never a final reject: the background flush stops at it and counts no try, so the 5-tries-and-7-days rule never drops a take waiting for the yes (lib/outbox-flush.ts).
+
+674. 2026-12-14 · **Report this mails its own subject** · Report this mails hello@speakethos.com with its own subject, "Report AI feedback", and the recording's id, not "Something broke in Ethos": a report of what the AI said is not a breakage (1.2).
+
+675. 2026-12-14 · **Privacy's two app sentences are now both true** · Privacy is dated 14 December 2026; its two app sentences (Withdraw in Settings, Privacy and data; "in the iPhone app, a reminder is set on the phone itself and nothing about it is sent") are now both true, since P2b and P5 shipped.
+
+676. 2026-12-14 · **No camera bench row or workbench board in the app** · In the iPhone app, Settings, Practice never draws the camera bench row, and every /workbench board answers 404 to the shell's agent from a server layout; browsers keep the boards (2.1(a); audit U3, U4).
+
+677. 2026-12-14 · **The workbench renders on demand and is never cached** · The workbench renders on demand, because its layout reads the user agent, and is served with `Cache-Control: no-store`, so the app's 404 and a browser's board are never cached together.
+
+678. 2026-12-14 · **The app's room asks for the mic at "Your turn"** · In the app, the room asks for the mic at the first "Your turn", 320 ms after its bar rises, not on the door's lift, so iOS's prompt stands over the line that says why and never right after the door's Not now; the door's hold still unlocks the sound and asks for motion; the web keeps its order (5.1.1(iv), C11).
+
+679. 2026-12-14 · **"Your turn" shows before the mic is asked for** · "Your turn" now shows before the mic is asked for; until now it appeared only once the mic was open. Done is live during the ask and ends that turn without opening the mic (components/room/Room.tsx, scripts/check-room-mic.mjs).
+
+680. 2026-12-14 · **The app's daily reminder is a local notification** · The app's daily reminder is a local notification booked on the phone (`@capacitor/local-notifications` 9.0.0, lib/native-reminders.ts). Settings has the web's switch and hour; iOS is asked only from the tap, and nothing is booked until it says yes. It rings at the window's hour from the same `sendHour` as the server (#529), and today is dropped once a recording lands (C5).
+
+681. 2026-12-14 · **A landed recording is read through armReminder, not KEPT_EVENT** · A recording landing is detected through `armReminder`, not `KEPT_EVENT`, which fires when an unfinished take is kept for later scoring and is not counted as practised by the server (lib/kept-take.ts). The plan was wrong here; the code showed it.
+
+682. 2026-12-14 · **Reminders are booked 28 days ahead** · 28 days are booked ahead, not one: a local notification cannot check anything when it rings, so booking one at a time would stop after a single ring for anyone who doesn't open the app. iOS allows 64 pending (COPY-RULES, true or gone).
+
+683. 2026-12-14 · **The app's reminder hour never leaves the phone** · The app's reminder never leaves the phone: its hour is not saved to the account as the web's is, so Privacy's line stays true, and What Ethos keeps lists the app's hour under On this phone only.
+
+684. 2026-12-14 · **A tap on the app's reminder opens Today** · A tap on the app's reminder opens Today, not the server's `/rep?...&ready=1`, which needs history the server reads at send time; Start is one tap from Today.
+
+685. 2026-12-14 · **Each reminder names the default sound** · Each reminder names the sound "default"; left out, the plugin rings silently. TestFlight confirms it.
+
+686. 2026-12-14 · **A Capacitor plugin is never resolved through a promise** · A Capacitor plugin object is never resolved through a promise or returned from an async function: it answers every property, `then` included, so the promise never settles on iOS. lib/native-reminders.ts holds it in a box, as lib/native-haptics.ts does.
+
+687. 2026-12-14 · **A build without the plugin says it can't set one** (superseded by #754) · A build without the notification plugin (TestFlight 5.1 and 7) shows "Daily reminder, Off" with "This version of the app can't set one." and no switch.
+
+688. 2026-12-14 · **The results never ask for a reminder in the app** · The results screen still never asks for a reminder inside the app; for 1.0 the reminder is turned on in Settings, Notifications.
+
+689. 2026-12-14 · **Wave 1 lands on wt-approval in the plan's order** · Wave 1 landed on wt-approval in the plan's order: the guest login with its security fixes, then N, S, P1, P2a, P3/P6 and P5, each `--no-ff`, with no text conflicts (plan 3.4).
+
+690. 2026-12-14 · **The iOS workflow fails without LocalNotificationsPlugin listed** · The iOS workflow fails if LocalNotificationsPlugin is not in `packageClassList`, beside EthosNativePlugin and NativePurchasesPlugin; lib/ios-plist.test.ts reads the class names the Capacitor CLI will list (C5).
+
+691. 2026-12-14 · **One rule decides who is a guest** · lib/apple-billing.ts's guest rule is the guest login's own `isGuestAccount` (lib/guest-address.ts), so one rule decides who is a guest (C15).
+
+692. 2026-12-14 · **The runbook's native pictures are redrawn on the merged build** · docs/native/look's Settings, Notifications and Help pictures were redrawn by scripts/look-native.mjs on the merged build (#570's runbook pictures).
+
+693. 2026-12-14 · **A transaction is finished only on 200 or 422** · The store bridge sits on capgo (lib/native-store.ts): the account id is the `appAccountToken`; a transaction is finished only after /api/billing/apple/verify answers 200, or 422 (never Premium, and it would come back at every start); a 409, no session or no answer leaves it unfinished. The shell (`startStore`) sends StoreKit's unfinished list at every start, because capgo's `transactionUpdated` listener starts in the plugin's native load() before any page listens, and its events are not kept (design.md A4, plan C2).
+
+694. 2026-12-14 · **Restore runs only from a tap** · Restore runs only from a tap (the Premium sheet's Restore and Settings, Plan's row). The shell's once-a-day check reads `currentEntitlements` and posts only transactions whose `appAccountToken` is this account, so a plan moves between two guest accounts only on a Restore tap (C15, design.md A10).
+
+695. 2026-12-14 · **Purchase screens show only where the build can sell** · Purchase UI, Terms' App Store section and Settings, Plan's Restore purchases show only where `storeAvailable()` (the bridge lists NativePurchases) and `premiumOffered()`; builds 5.1 and 7 keep "Premium can't be bought in this version of the app.", and Restore no longer shows there (plan C7, fallback B).
+
+696. 2026-12-14 · **The Premium sheet's Terms of Use is Apple's EULA** · The Premium sheet's "Terms of Use" is Apple's standard EULA, not our in-app /terms (breaks design.md A13), and Terms of Use and Privacy open in the browser sheet over the app, so the Premium sheet is still there when they close. The in-app /terms still leads its billing section with the App Store's terms and links the EULA (C13).
+
+697. 2026-12-14 · **The App Store price sits in the sheet's shelf** · The App Store price sits in the sheet's shelf, not the scroll body: at 320x568 it scrolled under the shelf, and 3.1.2 wants the billed amount to be the most prominent price. The price, Subscribe and the Restore, Terms of Use, Privacy and Not yet row share the first screen at 320x568, 375x667, 390x844 and 430x932 (check-app-money).
+
+698. 2026-12-14 · **Presence on video shows only where it can be recorded** · "Presence on video" shows only where `videoOffered(false)` (`benefitsFor`): never in the app, and not in an iPhone or iPad browser either, since neither can record Voice + Video (2.3.1(a); lib/pose-client.ts).
+
+699. 2026-12-14 · **An App Store plan is plan kind apple everywhere** · PlanKind `apple` on every plan surface, the web included (renews, ending, grace, retry, and "on" when the row can't be read): You's card draws the app's card, Settings, Plan reads "Billed by Apple, renews 14 Jan", "Ends 14 Jan" or "Payment declined", and the manage sheet's one row, "Manage subscription", opens Apple's sheet (on the web, apps.apple.com/account/subscriptions), with no Cancel plan of ours. An expired or refunded App Store plan draws as ended (design.md A8, A11).
+
+700. 2026-12-14 · **The App Store row is read beside the billing row** · The App Store row is read beside the billing row on every mount (#468). A failed read falls back to `profiles.premium_source` ("billed"), so an App Store plan never reads "Premium, from a code"; `premium_source` stayed out of `ProfileRow`, which would need a KEPT_VERSION bump in lib/held.ts.
+
+701. 2026-12-14 · **Deleting the account warns about an App Store plan first** · Deleting the account says what happens to an App Store plan before DELETE is typed: "Your App Store plan keeps billing until you cancel it with Apple." or "already ends on 14 Jan". Privacy, Terms' App Store section and Help say the same (C10).
+
+702. 2026-12-14 · **The App Store sheet's shelf glides between its states** · The App Store sheet's shelf glides between Subscribe, "You're in", the other account and the account ask, with the manage sheet's Morph (now exported), so the sheet's top edge never jumps (DESIGN "Nothing teleports").
+
+703. 2026-12-14 · **The restore event between page and shell is gone** · The `ethos:restore-purchases` event between the page and the shell is gone: Settings, Plan calls `restorePlan()` and says under the row what it found.
+
+704. 2026-12-14 · **The shell marks the page as the app** · The shell marks `<html data-shell="app">` for styles that differ inside the app.
+
+705. 2026-12-14 · **Sign in with Apple, app only, stands above Google** · Sign in with Apple is in the app only, above Google on the welcome's account ask, the sign-up and sign-in card and Settings, Account. A browser, or a build whose plugin lacks `signInWithApple`, draws none, read from the bridge's PluginHeaders with no call, so nothing shifts in (plan C2, HIG Sign in with Apple).
+
+706. 2026-12-14 · **Apple's button keeps the proportions Apple asks for** · Apple's button keeps the proportion Apple says custom buttons need: a 20px title on the 48 pill (Apple's 43%), the logo file at full height, beside Google's 15px title, with Apple's small logo file under 260 px so the title stays on one line in the 320 card (HIG custom buttons; logo files from appleid.auth.js).
+
+707. 2026-12-14 · **Google's pill side padding goes from 24 to 16** · Google's pill side padding went from 24 to 16, so "Continue with Google" fits one line in the 238 px sign-in card on a 320 phone.
+
+708. 2026-12-14 · **On the taken screen Apple's button stands under Google's** · On the callback's taken screen Apple's button stands under Google's, not above as the plan said: that screen is that Google account's own sign-in (breaks plan C2's "above Google on all four").
+
+709. 2026-12-14 · **Link Apple carries no Apple logo** · Settings, Account's Link Apple row carries no Apple logo; Apple's mark belongs in Apple's button (HIG: never use the Apple logo as a button).
+
+710. 2026-12-14 · **A named Apple account skips "What do I call you?"** · The introduction skips "What do I call you?" going forward and back when the stored session is an Apple account with a given or full name, and prefills the name where the device has none; with no name from Apple the step stays with its Skip. You's `?step=name` still opens it (4.8).
+
+711. 2026-12-14 · **A name the person typed always beats Apple's** · Apple's name is saved to `user_metadata` full_name and given_name, to `profiles.display_name` only when empty, and to the introduction's answer only when empty, so a name the person typed always wins (design.md B6).
+
+712. 2026-12-14 · **A taken Apple Account signs in to its own account** · An Apple Account that already belongs to another Ethos account gets "That Apple Account already belongs to another Ethos account. Sign in with it instead.", and the same button's next tap signs in to it (design.md B6, #414).
+
+713. 2026-12-14 · **Apple's authorization code goes to the server right after sign-in** · The authorization code goes to /api/auth/apple/token right after sign-in (keepalive; the page waits at most 3 s). Without T8's key the server stores nothing and logs `apple.siwa_unconfigured`, and sign-in is unaffected (C10, design.md B7).
+
+714. 2026-12-14 · **Fallback A takes social sign-in out of the app** · Fallback A's switch is `NEXT_PUBLIC_APP_SOCIAL_SIGNIN=off` (a Vercel variable and a deploy): Apple, Google, Link Google and Link Apple leave the app, and the welcome's button becomes "Continue with email"; the web keeps Google (plan 3.6 A).
+
+715. 2026-12-14 · **Delete account sits at the foot of Settings, Account** · Delete account sits at the foot of Settings, Account, for guest-login accounts too, because App Review signs in with one; it opens /settings/data?delete=1, and when an App Store plan still bills the line under it says so (C10).
+
+716. 2026-12-14 · **A guest's Sign out asks once while a plan bills** · A guest login with an App Store plan that still bills gets the plan line under Sign out, a Manage subscription row, and Sign out asks once (Keep signed in, Delete and sign out), on Settings and on Settings, Account (C10).
+
+717. 2026-12-14 · **An Apple-made account has no password until it sets one** · An account made with Apple has no password until it sets one; it read "Email and password: On" before. The Set a password line names the ways in: Apple, Google, or Apple and Google (#561, true or gone).
+
+718. 2026-12-14 · **Confirming an app sign-up in Safari says open the app** · An email sign-up from the app, and its resent link, carry `from=app`; /auth/callback opened outside the app confirms and says "You're confirmed" and "Now open the Ethos app and sign in." with no button (audit S2).
+
+719. 2026-12-14 · **Two new delete reds join the list** · lib/destructive.test.ts lists two new delete reds: Settings, Account's Delete account and the guest confirm's "Delete and sign out" (#496).
+
+720. 2026-12-14 · **The guest login allows 50 accounts a day per address** · The guest login's limit is 50 an hour and 50 a day per address, not the plan's 20 an hour: the refusal is built from the day's number ("That's 50 guest accounts today on this network"), so a 20-an-hour limit would refuse at 20 with a false sentence. The real ceiling across everyone is still `daily_cap` (C12; lib/guest-login.ts).
+
+721. 2026-12-14 · **The IPv6 /48 limit rises from 10 to 50** · The IPv6 /48 limit rises from 10 to 50, the same as one address: a /48 is one network, as one IPv4 address is (lib/rate-limit.ts).
+
+722. 2026-12-14 · **The Apple revoke is the last step before deletion** · The Apple revoke is step 3c of lib/account-delete.ts, the last step before the auth user is deleted, so a step that can still stop the deletion never leaves a live account whose Apple sign-in was already revoked (C10; design.md B7 step 4).
+
+723. 2026-12-14 · **Deletion logs a missing Apple key or token** · Account deletion also logs `apple.revoke_unconfigured` (T8's key is missing) and `apple.revoke_no_token` (the account used Apple but no token was kept, with whether the key is set), with nothing personal in either (C10).
+
+724. 2026-12-14 · **The goodbye screen holds while an App Store plan bills** · With an App Store plan that still bills, the goodbye screen keeps the warning and Manage subscription on screen instead of moving on to /about after 3.5 seconds, and never says "Plan ended" (Apple's account deletion guidance).
+
+725. 2026-12-14 · **Download your data takes two taps in the app** · In the app, Download your data takes two taps, build then "Save your file", because the share sheet opens only from a fresh tap; where the web view can't share files the row is not drawn (#440).
+
+726. 2026-12-14 · **The consent row names OpenAI and Anthropic** · The consent row names the two services, "OpenAI and Anthropic", Allowed or Not allowed, under an "AI scoring" heading, with Withdraw, because the services are what is agreed to (C4, 5.1.1(ii)).
+
+727. 2026-12-14 · **Privacy and data gets its own gate** · Privacy and data's checks are a new gate, scripts/check-privacy-data.mjs (52 checks), which re-runs the recorder after Withdraw to prove the consent sheet comes back.
+
+728. 2026-12-14 · **The delete confirm's buttons fit one line at 390** · The delete confirm's two buttons use px-3, so "Delete everything" fits one line at 390.
+
+729. 2026-12-14 · **App Review's three purchases go in one order** · App Review's three purchases on Timothy's one Apple Account go in one order: the video's, then the phone matrix's, then the second account's ended plan, taken with Restore purchases rather than Subscribe (docs/native/app-review.md section 2). lib/apple-billing.ts keeps a plan on a live real account even after it ends, so buying first on the second account would make every later purchase on that Apple Account answer "This plan is on another Ethos account" (C12).
+
+730. 2026-12-14 · **The review notes name Core Haptics** · The review notes name Core Haptics, which the binary uses (native/ios/App/App/CapacitorView.swift).
+
+731. 2026-12-14 · **The notes drop the web plan sentence** · The notes drop "A plan bought on speakethos.com also works in the app": web checkout is off, so no reviewer can meet a web plan, and the sentence would point at another way to pay (#561, 3.1.1).
+
+732. 2026-12-14 · **The second account's recordings are "from several days"** · The notes describe the second account as holding recordings "from several days", not "two weeks" (#561).
+
+733. 2026-12-14 · **The listing's Premium paragraph says "opens", never "keeps"** · The listing's Premium paragraph says "opens your whole history", never "keeps", leaves out the free allowance (the free paragraph has it) and Presence on video (2.3.2, 3.1.1(a)).
+
+734. 2026-12-14 · **The description links Apple's EULA and names no price** · The description's Terms of Use line is Apple's standard EULA, the same address as lib/plan-view.ts `APPLE_EULA_URL`, and no price or "drops" appears in the listing (C13).
+
+735. 2026-12-14 · **The listing build reads the review notes from the repository** · The listing build reads the review notes from docs/native/app-review.md section 1, so App Store Connect's text and the repository cannot drift apart; placeholders are filled only in App Store Connect and no password is written anywhere.
+
+736. 2026-12-14 · **The medium-display screenshots are the large frames resampled** · The required medium-display screenshots (1206x2622) are the eight 1320x2868 frames resampled.
+
+737. 2026-12-14 · **Without T8's key a deletion logs revoke_no_token** · Without T8's key, a deletion logs `apple.revoke_no_token` with the key missing, not `apple.revoke_failed`, because no token is kept at sign-in without the key; the runbook says so.
+
+738. 2026-12-14 · **Wave 2 lands on wt-approval in two joins** · Wave 2 landed on wt-approval in the order C1, C2, S2/P2b, R, each `--no-ff`, with no text conflicts; the joins are two commits, ea17e2b7 and 33983a97 (plan 3.4).
+
+739. 2026-12-14 · **One rule says whether an App Store plan still bills** · One rule says whether an App Store plan still bills: lib/account-settings.ts `appleStillBills` and `readAppleBilling` serve Settings, Account's Delete row, the guest's Sign out and Privacy and data, whose own copy of the rule is gone. Privacy and data also counts the plan view's App Store kind, in any state but ending, so when the row can't be read and the profile says Apple, the confirm shows the warning with Manage subscription, never C1's line alone (S2/P2b's open item). Apple's subscriptions page has one address, lib/plan-view.ts `APPLE_SUBSCRIPTIONS_URL`.
+
+740. 2026-12-14 · **The delete confirm scrolls back when its warning arrives** · The delete confirm opened from Account (`?delete=1`) comes back into view when the App Store warning arrives after it opened: the card grows by two lines and its foot sat 4px over the tab bar at 390 and 320; it now clears it by 28 (look loop).
+
+741. 2026-12-14 · **Settings' Plan row reads "Payment declined" in grace or retry** · Settings' Plan row reads "Payment declined" for an App Store plan in grace or billing retry, as Settings, Plan does; it read "Premium" while Premium was off (C1's open item; lib/settings-index.ts `planWord`).
+
+742. 2026-12-14 · **Terms says an App Store plan outlives the account** · Terms' "Your account" paragraph says deleting the account ends a web plan at once and that an App Store plan keeps billing until it is cancelled with Apple; it said "ends any plan" (C10).
+
+743. 2026-12-14 · **What Premium gives you lists video only where it records** · What Premium gives you (You, components/premium/PremiumHave.tsx) lists Presence on video only where it can be recorded, as the paywall does (`benefitsFor`; 2.3.1(a), C1's open item).
+
+744. 2026-12-14 · **The web's Premium sheet says when Apple bills the plan** · The web's Premium sheet says "Your plan is billed by Apple. Manage it in your Apple Account's subscriptions." when checkout answers `{ manage: "apple" }`; it fell through to the generic failure (lib/billing-client.ts `APPLE_MANAGED`). The checkout route's comment lists the app's 403 and that answer (S's open items).
+
+745. 2026-12-14 · **The long-press callout on a link stays web only** · A link inside a paragraph keeps the browser's long-press callout on the web only: app/globals.css keys the rule on `:where(:root:not([data-shell="app"]))`, so its specificity stays zero and a utility still wins; lib/touch.test.ts holds it. With link previews off as well, a long press in the app shows no web page's menu (plan 3.4, 4.2).
+
+746. 2026-12-14 · **Report this stands on its own line under AI labels** · Report this stands on its own line under the four "AI-generated feedback" labels: Demos's read, the glance and Tomorrow on the results, and Hostile's verdict, whose line covers its "AI-generated question". Set inline, it wrapped in the bubble's column at 390 and its 8px margin pushed the wrapped line off the label's left edge. lib/ai-report.test.ts holds the four places (1.2; P2a's open item, plan 3.4). These two files are the sound wave's; the trial join with c8cd4f8c merged them cleanly.
+
+747. 2026-12-14 · **The runbook and the room's media header say what shipped** · docs/native/ios.md's Restore and reminder lines say what shipped (`restorePlan` on a tap; the local-notification reminder), and lib/room-media.ts's header says the app asks for the mic at "Your turn".
+
+748. 2026-12-14 · **A new purchase follows the account that bought it** · A new purchase follows the account that bought it: once an App Store plan has ended, the same Apple Account can subscribe again on any Ethos account, and Apple keeps the original transaction id, so a transaction Apple signed as a PURCHASE (never a RENEWAL) for the caller, bought at a moment the row's plan had ended, binds to the caller in a verify and in a notification alike. A running plan still answers 409 on another real account, and an old purchase can't take back a plan that moved on. Before this, the second account's ended plan locked Timothy's Apple Account, and a reviewer or a returning person was charged with nothing unlocked (2.1, 3.1.1; lib/apple-billing.ts `boughtAfterEnd`). This changes plan 3.2 S's binding rule (#652); docs/native/app-review.md section 2's step 5 is gone.
+
+749. 2026-12-14 · **A sandbox purchase gives Premium only on test accounts** · A sandbox purchase gives Premium only on an account meant to test with: a guest login account, an account listed in `APPLE_SANDBOX_ACCOUNTS` (addresses or ids), or any account while `APPLE_SANDBOX_OPEN=1`; elsewhere the verify answers 422 `testOnly` ("Test purchases unlock Premium on test accounts only."), nothing is written and `apple.sandbox_refused` is logged. The rule runs where a row is bound and again where Premium is worked out (`writeAppleEntitlement`, `appleRunsTo`), so closing the door ends a plan bought while it was open at its next write. TestFlight's free daily-renewing plans gave any tester's real account Premium for nothing (lib/apple-sandbox.ts; security review F2). Nothing set means guests only: Timothy lists the second account before T26, whose Restore says so if he hasn't, and opens the door from submission to approval, since a reviewer may buy on an account made with Sign in with Apple.
+
+750. 2026-12-14 · **AI consent is read from the account's current record** · The AI consent is read from the account's record as GoTrue holds it now (lib/db.ts `resolveAuthHeader` carries `user_metadata` as `metadata`), never from the bearer token's claims, which kept a withdrawn yes alive on every other device until the token expired (up to an hour). This replaces P2a's (#669) "A session's yes is read from its verified token's `user_metadata` claim" and plan C4's "no edit to lib/db.ts" (security review F1).
+
+751. 2026-12-14 · **A deletion that can't read the account logs revoke_unknown** · Deleting an account logs `apple.revoke_unknown` when the account can't be read to tell whether it signs in with Apple, so a deletion that revoked nothing is always in the log (lib/account-delete.ts; security review F4).
+
+752. 2026-12-14 · **T8, the Sign in with Apple key, blocks submission** · T8 is a blocker for submission, not a variant: without the key no token is kept at sign-in and deleting an Apple account revokes nothing (5.1.1(v)). GET /api/auth/apple/token answers `{ configured }` so the checklist can read it with one curl; nothing secret in it (app review F7). Revoking an account made before T8, by asking Apple's sheet again at deletion, waits for 1.1.
+
+753. 2026-12-14 · **In the app, Google is offered only beside Apple** · In the app, Google is offered only beside Apple: a build whose bridge doesn't list `signInWithApple` draws neither Continue with Google nor Link Google, so a binary that lost Ethos's plugin can't show Google alone (4.8; lib/apple-auth.ts `googleOffered`; app review F5). check-apple-signin's ping-only leg now expects no Google.
+
+754. 2026-12-14 · **A build without the notification plugin has no reminder** · A build without the notification plugin has no reminder: no Notifications row in Settings, no reminder question in Help, and an old link to Notifications goes back to Settings. "This version of the app can't set one." (#687) is gone (2.1(a), COPY-RULES "True or gone"; lib/native-reminders.ts `remindersOffered`; app review F6). D2's fallback needs no code change now, only the plugin out of the binary.
+
+755. 2026-12-14 · **About, opened from Settings, asks no one to sign up** · About, opened from Settings (Help's What Ethos is), asks no one to sign up, and inside the app it draws neither the Video section nor the camera paragraph, so the app names no other product and promises no Video it never offers (2.1, 2.3.1(a); components/MarketingBack.tsx `StrangerOnly`, `[[data-shell=app]_&]:hidden`; app review F3). A stranger's About on the web is unchanged.
+
+756. 2026-12-14 · **Privacy and Account say where data lives, without "your browser"** · Privacy and Settings, Account say where data lives without "your browser" or a browser tab: the camera's numbers and the replay clip are "on your device", the reminder's address is the web's and the app's reminder stays on the phone, and Sign out of all devices reads "Every device, this one too." Stripe stays in Payments and among the processors: the policy is one document for the web and the app, a processor is not a way to pay, and 3.1.3(b) lets an app honour a plan bought elsewhere (app review F8).
+
+757. 2026-12-14 · **The camera's purpose string names only what the app does** · The camera's purpose string names only what the app does with it: "Ethos uses the camera when you take a profile photo or record a video to upload." The recorder's Video is never offered on an iPhone or iPad (5.1.1(ii); scripts/ios-plist.mjs; app review F9).
+
+758. 2026-12-14 · **The review notes say what happens before the yes** · The review notes say what happens to a recording before the yes: it reaches Ethos's own server, which passes nothing to OpenAI or Anthropic and answers with the sheet; Not now keeps it on the phone and the server keeps nothing. They said "before anything leaves the phone", which a reviewer watching the network would see is untrue (app review F4). The scoring screen behind the sheet still reads Sending while it waits; it is app/rep/page.tsx, the sound wave's file, for the main loop.
+
+759. 2026-12-14 · **Guideline 4.2 stays the plan's judgement call** · 4.2 stays the judgement call plan section 0 names: the notes keep C9's order and its last sentence, the 60-second video and section 7's held answer (native recording in Swift) are the replies, and F3 and F8 took the website's tells out of About and Privacy (app review F2, not closed by code).
+
+760. 2026-12-14 · **wt-approval lands by a real merge, never a reset** · wt-approval lands by a real merge with the session branch, never by a reset, a force-push or a squash of its tree, and is reviewed with a three-dot diff: it does not hold 299d5f4a (the YAY review fixes) or e5f7785f, and a two-dot diff reads as deleting their tests (security review F3). `git merge-tree` of wt-approval and claude/compassionate-ptolemy-xp1v8x is clean.
+
 ## Open queue (research-once, decide, move up)
 - **From the Apple HIG pass (#440 to #448), Timothy's calls.** Each touches a call already logged, needs an account only he has, or is a taste decision; none is built.
-  - Sign in with Apple beside Google: Timothy, 11 Nov, "ill add a sign in with apple once we move to native". With the native build, not before (it needs the Apple developer setup, and App Review asks for it there).
+  - ~~Sign in with Apple beside Google~~: **BUILT 14 Dec (#705)**, in the app only, above Google. Timothy, 11 Nov, "ill add a sign in with apple once we move to native".
   - On an iPhone, with the text two steps up (#451): is the gap over the first row deeper than at the default size? If so Safari gives the page its safe-area insets undivided by the scale, and the top padding wants dividing by it. And while recording on a phone with a Dynamic Island, at any text size, the clock stands 4px under the card: the wave's height rule (`WAVE_H`) does not count the inset. Both measured in emulation, neither seen on a phone.
   - From the unslop pass (#454), drawn and not built (`docs/look/unslop/options-not-taken.png`): Today's title as "Today" in place of the greeting, and cards filled with no outline. Both reverse a pick of Timothy's (#393) or restyle every card, so they wait for his word. And the skill: `npx skills add LemonFace0309/charles-skills --skill charles-unslop` puts it in `.claude/skills` beside the other seven.
   - A sentence under the account asks that claims agreement to the Terms; the links are there (#446), the claim is not.
   - Still open from the same read: an account before the first recording (#410), the paywall's tap while checkout is off (#171), the splash's 900ms floor (#295), "Start over" 16px from Stop (#407), no confirm on a Shop buy, the results' back label (#427), "Done" against a close mark (D15), the score's name (#18), the word sheet over "Every number" (#411, #427), AI labels on the judged dimensions (#293), a waiting indicator inside buttons, Quiet hours as a row that cannot be set.
 - ~~Elephant mascot~~: **DECIDED 30 Nov (#527)**: Demos is the elephant, made on Higgsfield. A Rive rig (Eugene's quote) would give him moving ears; still open.
-- Native iPhone build: after 20 November (Timothy), one in-app price through Apple and the ladder on the web (#401). **Started 14 Dec (#570)**: the Capacitor shell; the rest waits on the Apple account (future.md).
+- Native iPhone build: after 20 November (Timothy), one in-app price through Apple and the ladder on the web (#401). **Started 14 Dec (#570)**: the Capacitor shell. **Built 14 Dec (#624)**: Sign in with Apple, the App Store subscription with Restore, the AI consent and local reminders; submission of 1.0.0 is planned for Fri 18 Dec (future.md).
 
 - Currency name — after launch copywriting pass
 - ~~The shop~~ — **SHIPPED 11 Aug** (#125–126, #131). The freeze

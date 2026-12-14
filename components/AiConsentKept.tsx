@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { IconMic } from "@/components/Icon";
 import { UNDO_MS } from "@/components/ui/Toast";
 import { AI_CONSENT_COPY, takeKeptMark } from "@/lib/ai-consent";
 import { DURATION } from "@/lib/motion";
@@ -28,7 +29,20 @@ export function AiConsentKeptToast() {
   if (!shown) return null;
   return (
     <div className="toast-dock">
-      <div role="status" data-ai-consent-kept className="toast pr-[18px]" data-leaving={leaving || undefined}>
+      {/* The mic marks it a note about the take, not a tap: the undo
+          toast's capsule with no action in it read as a second button.
+          Its padding is set here because `.toast` (unlayered, globals.css)
+          outranks a utility, and its own leaves room for Undo. */}
+      <div
+        role="status"
+        data-ai-consent-kept
+        className="toast"
+        style={{ gap: 8, padding: "6px 18px 6px 14px" }}
+        data-leaving={leaving || undefined}
+      >
+        <span aria-hidden className="flex shrink-0 opacity-70">
+          <IconMic size={18} />
+        </span>
         <span className="toast-text">{AI_CONSENT_COPY.kept}</span>
       </div>
     </div>

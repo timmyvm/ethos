@@ -267,6 +267,7 @@ for (const theme of ["light", "dark"]) {
   const line = (await toast.count()) ? await toast.innerText() : "";
   ok("Not now goes back to Today, which says the recording is kept", new URL(page.url()).pathname === "/" && line === "Recording kept until you agree", `${page.url()} "${line}"`);
   if (SHOTS) {
+    await sleep(900);
     await page.screenshot({ path: `${SHOTS}today-kept-light.png` });
   }
   ok("the take stays in the outbox and nothing more is sent", (await outboxCount(page)) === 1 && wire.length === 1 && !wire[0].yes, `${await outboxCount(page)} held, ${wire.length} sends`);
@@ -350,6 +351,15 @@ for (const theme of ["light", "dark"]) {
   await page.click("[data-ai-consent-agree]");
   await page.waitForSelector(SHEET, { state: "detached", timeout: 10000 }).catch(() => {});
   ok("Agree there closes the sheet and stays on the test", new URL(page.url()).pathname === "/say/test" && account.writes.length === 1);
+  /* The session as Supabase left it after Agree's refresh, kept across the
+     reloads below (the fixtures' seed writes the first session on every load). */
+  const kept = await page.evaluate(() => localStorage.getItem("sb-supabase-auth-token") ?? localStorage.getItem("sb-supabase.local-auth-token"));
+  ok("the refreshed session on this phone carries the yes", /"ai_consent":\{"v":1/.test(kept ?? ""), (kept ?? "").slice(0, 80));
+  await context.addInitScript((v) => {
+    if (!v) return;
+    localStorage.setItem("sb-supabase-auth-token", v);
+    localStorage.setItem("sb-supabase.local-auth-token", v);
+  }, kept);
   for (const path of ["/say/test", "/hostile", "/upload"]) {
     await page.goto(`${BASE}${path}`);
     await sleep(2500);
@@ -364,7 +374,7 @@ for (const theme of ["light", "dark"]) {
   await page.goto(`${BASE}/rep/rep-22`);
   await page.waitForSelector("main", { timeout: 15000 });
   await sleep(1500);
-  const word = page.locator("[data-transcript] button, [data-word]").first();
+  const word = page.locator('.tw[data-word-key="habits"]').first();
   if (await word.count()) {
     await word.click({ force: true });
     await page.waitForSelector(SHEET, { timeout: 10000 }).catch(() => {});

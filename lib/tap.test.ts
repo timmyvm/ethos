@@ -149,7 +149,9 @@ describe("the tap on a coloured card is cut from the card", () => {
     expect(ratio(ink!, tint!)).toBeGreaterThanOrEqual(7);
     const paywall = code("components/Paywall.tsx");
     expect(paywall).not.toMatch(/\bACTION_CLASS\b/);
-    expect(paywall.match(/ACTION_TONAL_CLASS\}/g)).toHaveLength(2);
+    // Create an account, Start, and the app's Done while a build sells
+    // nothing (plan P1): each the sheet's one tap in its own state.
+    expect(paywall.match(/ACTION_TONAL_CLASS\}/g)).toHaveLength(3);
     // The code's Unlock is the same tap at its own width.
     expect(paywall).toMatch(/className="press font-display tap-tonal min-h-12 shrink-0 rounded-tap/);
   });

@@ -722,6 +722,119 @@ export function settingsLine(view: PlanView, today: Date): string | null {
   }
 }
 
+// In the app ---------------------------------------------------------------
+//
+// Inside the iPhone app the web's ladder is not for sale (3.1.1(a), #401),
+// so no plan surface there says a price, a month of the ladder, a drop, a
+// code or a card (lib/app-money.ts). A plan bought on the web still unlocks
+// the app; these are its words there, and the in-app sheet's while this
+// build sells nothing. Every one is held free of "A$", "drop", "code",
+// "soon" and "card" by lib/plan-view.test.ts, and in a production build by
+// scripts/check-app-money.mjs. The App Store plan's own words come with it
+// (plan C1).
+
+export const APP_PAYWALL_COPY = {
+  // In place of the ladder, Start and the code: the one fact, said once.
+  // Builds without the App Store's purchase (5.1 and 7 on TestFlight)
+  // only ever reach this; the sheet then closes like an information sheet.
+  unavailable: "Premium can't be bought in this version of the app.",
+  done: "Done",
+} as const;
+
+/** The plan card's top right in the app, where the web says the ladder's month. */
+export const APP_PLAN_PERIOD = "Monthly";
+/** Where a plan the app cannot manage in full came from. */
+export const APP_WEB_PLAN = "Bought on the web.";
+/** A declined renewal in the app: the web's "Card declined" names a card the app never takes. */
+export const APP_DECLINED = "Payment declined";
+
+/** What the app says about a plan: the card's and the manage sheet's title, and the line under it. */
+export interface AppPlanWords {
+  title: string;
+  line: string;
+  /** Draw the declined glyph beside the title. */
+  declined: boolean;
+}
+
+/** "Renews 24 Nov", or "Renews monthly" with no date. */
+function renews(view: PlanView, today: Date): string {
+  const end = endOf(view, today);
+  return end ? `Renews ${end}` : "Renews monthly";
+}
+
+/** A declined renewal, priced nowhere: the web names the charge, the app names the renewal. */
+const RETRIED_APP = "Premium stays on while the renewal is retried.";
+const unpaidApp = (view: PlanView, today: Date) => {
+  const off = "Premium is off until the renewal goes through";
+  return view.cancelling ? `${off}, and the plan ends ${endsOn(view, today)}.` : `${off}.`;
+};
+const declinedEndingApp = (view: PlanView, today: Date) =>
+  `The plan is set to end. Premium runs to ${endOf(view, today) ?? "the end of this month"} if the renewal goes through.`;
+
+/**
+ * You's plan card and the manage sheet's head, in the app, per state;
+ * null for the states that draw no card (free, ended, code, unknown).
+ * The web's card says this month's price, the next with its date, the
+ * stair and the months to the floor; the app's says when the plan renews
+ * or ends, and where it came from.
+ */
+export function appPlanWords(view: PlanView, today: Date): AppPlanWords | null {
+  switch (view.kind) {
+    case "active":
+    case "floor":
+      return { title: renews(view, today), line: APP_WEB_PLAN, declined: false };
+    case "ending":
+      if (view.declined) return { title: APP_DECLINED, line: declinedEndingApp(view, today), declined: true };
+      return { title: premiumUntil(view, today), line: "Then the plan ends.", declined: false };
+    case "pastDue":
+      return { title: APP_DECLINED, line: RETRIED_APP, declined: true };
+    case "unpaid":
+      return { title: APP_DECLINED, line: unpaidApp(view, today), declined: true };
+    case "incomplete":
+      return { title: PENDING, line: PENDING_LINE, declined: false };
+    default:
+      return null;
+  }
+}
+
+/**
+ * Settings' "Manage plan" row in the app: a renewing plan says when it
+ * renews; the other states say what the web's row says (none of it is
+ * priced), with the payment declined rather than the card.
+ */
+export function appSettingsLine(view: PlanView, today: Date): string | null {
+  if (view.kind === "active" || view.kind === "floor") return renews(view, today);
+  return settingsLine(view, today)?.replace(DECLINED, APP_DECLINED) ?? null;
+}
+
+/** The cancel's confirm in the app: what ends and when, without the next plan's price. */
+export function appConfirmBody(view: PlanView, today: Date): string {
+  if (view.kind === "pastDue" || view.kind === "unpaid") return DECLINED_CANCEL;
+  return runsTo(view, today);
+}
+
+/** After the cancel, in the app. */
+export function appCancelledStatus(view: PlanView, today: Date): string {
+  if (view.declined && view.kind !== "unpaid" && view.kind !== "ended") {
+    return `Cancelled. Premium runs to ${endOf(view, today) ?? "the end of this month"} if the renewal goes through.`;
+  }
+  return cancelledStatus(view, today);
+}
+
+/** The delete confirm's plan line in the app: the declined renewal unpriced. */
+export function appDeletePlanLine(view: PlanView, today: Date): string | null {
+  if (hasPlan(view) && view.kind !== "incomplete" && view.declined) {
+    return "Your plan ends now too, and the declined renewal is never charged.";
+  }
+  return deletePlanLine(view, today);
+}
+
+/** What a screen reader hears for the app's card: the state and the door. */
+export function appCardLabel(view: PlanView, today: Date): string | null {
+  const w = appPlanWords(view, today);
+  return w ? `Premium plan. ${w.title}. ${w.line} ${MANAGE_COPY.manage}.` : null;
+}
+
 // The checkout return ------------------------------------------------------
 
 export const CHECKOUT_COPY = {

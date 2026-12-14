@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import type { BillingRow, ProfileRow } from "./client-data";
 import { FIRST_PRICE_CENTS, formatAud } from "./pricing";
 import {
+  APP_DECLINED,
+  APP_PAYWALL_COPY,
+  APP_PLAN_PERIOD,
+  APP_WEB_PLAN,
   CHECKOUT_COPY,
   CODE_EXPLORE,
   CODE_LINE,
@@ -9,6 +13,12 @@ import {
   MANAGE_COPY,
   PAYWALL_COPY,
   addMonths,
+  appCancelledStatus,
+  appCardLabel,
+  appConfirmBody,
+  appDeletePlanLine,
+  appPlanWords,
+  appSettingsLine,
   calendarFromBilling,
   calendarFromToday,
   cancelledStatus,
@@ -624,5 +634,91 @@ describe("every string", () => {
 
   it("never prints NaN, undefined, null or a zero price", () => {
     expect(strings.filter((s) => /NaN|undefined|null|A\$0\.00/.test(s))).toEqual([]);
+  });
+});
+
+/*
+ * Inside the iPhone app (lib/app-money.ts, plan P1): every plan surface's
+ * words, for every state, say no price, no ladder month, no drop, no code,
+ * nothing "soon" and no card. The web's words above are unchanged.
+ */
+describe("the app's words", () => {
+  const states: [string, PlanView][] = [
+    ...Object.entries(ROWS).map(([k, r]) => [k, view(r, FREE_PROFILE)] as [string, PlanView]),
+    ...Object.entries(ROWS).map(([k, r]) => [`${k}, no date`, view({ ...r, current_period_end: null }, FREE_PROFILE)] as [string, PlanView]),
+    ["pastDue, ending", view(row({ status: "past_due", cancel_at_period_end: true, next_price_cents: null }))],
+    ["unpaid, ending", view(row({ status: "unpaid", cancel_at_period_end: true, next_price_cents: null }), FREE_PROFILE)],
+    ["free", view(null, FREE_PROFILE)],
+    ["code", view(null, PAID_PROFILE)],
+    ["unknown", view(undefined)],
+  ];
+  const appStrings = (v: PlanView): string[] => {
+    const w = appPlanWords(v, TODAY);
+    return [
+      ...(w ? [w.title, w.line] : []),
+      appCardLabel(v, TODAY) ?? "",
+      appSettingsLine(v, TODAY) ?? "",
+      appConfirmBody(v, TODAY),
+      appCancelledStatus(v, TODAY),
+      appDeletePlanLine(v, TODAY) ?? "",
+    ];
+  };
+  const all = [
+    ...Object.values(APP_PAYWALL_COPY),
+    APP_PLAN_PERIOD,
+    APP_WEB_PLAN,
+    APP_DECLINED,
+    ...states.flatMap(([, v]) => appStrings(v)),
+  ];
+
+  it("never says a price, the ladder, a code, a card or soon", () => {
+    const priced = /A\$|\$\d|\d\.\d\d|\bdrop|\bcode\b|\bsoon\b|\bcard\b|stripe|month \d|ladder|lowest price/i;
+    expect(all.filter((s) => priced.test(s))).toEqual([]);
+  });
+
+  it("keeps the house rules: no em dash, no banned word, nothing unfilled", () => {
+    const banned = /\b(gyms?|workouts?|drills?|training|train(?:s|ed)?|reps?)\b/i;
+    expect(all.filter((s) => s.includes("—") || banned.test(s) || /NaN|undefined|null/.test(s))).toEqual([]);
+  });
+
+  it("says when a renewing plan renews, and where it came from", () => {
+    expect(appPlanWords(view(ROWS.active3), TODAY)).toEqual({ title: "Renews 24 Nov", line: "Bought on the web.", declined: false });
+    expect(appPlanWords(view(ROWS.floor), TODAY)?.title).toBe("Renews 24 Nov");
+    expect(appPlanWords(view({ ...ROWS.active3, current_period_end: null }), TODAY)?.title).toBe("Renews monthly");
+    expect(appSettingsLine(view(ROWS.active3), TODAY)).toBe("Renews 24 Nov");
+  });
+
+  it("says a plan set to end, and a declined one, without the charge's price", () => {
+    expect(appPlanWords(view(ROWS.ending), TODAY)).toEqual({ title: "Premium until 24 Nov", line: "Then the plan ends.", declined: false });
+    expect(appPlanWords(view(ROWS.pastDue), TODAY)).toEqual({
+      title: "Payment declined",
+      line: "Premium stays on while the renewal is retried.",
+      declined: true,
+    });
+    expect(appPlanWords(view(ROWS.unpaid, FREE_PROFILE), TODAY)?.line).toBe("Premium is off until the renewal goes through.");
+    expect(appSettingsLine(view(ROWS.pastDue), TODAY)).toBe("Payment declined");
+    expect(appSettingsLine(view(ROWS.ending), TODAY)).toBe(settingsLine(view(ROWS.ending), TODAY));
+  });
+
+  it("draws no card for free, code, ended or unknown", () => {
+    for (const v of [view(null, FREE_PROFILE), view(null, PAID_PROFILE), view(ROWS.ended, FREE_PROFILE), view(undefined)]) {
+      expect(appPlanWords(v, TODAY)).toBeNull();
+      expect(appCardLabel(v, TODAY)).toBeNull();
+    }
+  });
+
+  it("confirms a cancel with what ends and when, and nothing about the next plan", () => {
+    expect(appConfirmBody(view(ROWS.active3), TODAY)).toBe("Premium runs to 24 Nov.");
+    expect(appConfirmBody(view(ROWS.pastDue), TODAY)).toBe("Your plan ends now, and the declined charge is cancelled.");
+    expect(appCancelledStatus(view(ROWS.ending), TODAY)).toBe("Cancelled. Premium runs to 24 Nov.");
+    expect(appDeletePlanLine(view(ROWS.pastDue), TODAY)).toBe("Your plan ends now too, and the declined renewal is never charged.");
+    expect(appDeletePlanLine(view(ROWS.active3), TODAY)).toBe(deletePlanLine(view(ROWS.active3), TODAY));
+  });
+
+  it("leaves the web's words as they were", () => {
+    expect(PAYWALL_COPY.start).toBe(`Start at ${formatAud(FIRST_PRICE_CENTS)} a month`);
+    expect(PAYWALL_COPY.head).toBe("Your price drops every month you stay");
+    expect(PAYWALL_COPY.codeSoon).toBe("Checkout opens soon. Right now Premium is by invite code.");
+    expect(settingsLine(view(ROWS.active3), TODAY)).toBe("Month 3, A$9.99 from 24 Nov");
   });
 });

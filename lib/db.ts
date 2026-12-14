@@ -28,6 +28,22 @@ export function supabaseAdmin(): SupabaseClient | null {
   return createClient(url, key, { auth: { persistSession: false } });
 }
 
+/**
+ * A client on the public key that holds one session in memory and
+ * nothing else: app/api/guest signs the account it just made in with
+ * it, so the session it hands the device is the auth server's own. Never
+ * the service role's client, whose later calls would then go out as that
+ * user. A fresh one each call.
+ */
+export function supabaseServerAnon(): SupabaseClient | null {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const key = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  if (!url || !key) return null;
+  return createClient(url, key, {
+    auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  });
+}
+
 export interface AuthedUser {
   id: string;
   /** Anonymous-first sessions are real users on a shorter leash: the

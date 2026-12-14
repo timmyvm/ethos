@@ -30,14 +30,16 @@ import { forgetSayCopy } from "./say-keys";
 import { forgetScoredLeft } from "./scored-left";
 import { supabaseBrowser } from "./supabase-browser";
 import { isNativeApp } from "./native";
+import { RESERVED_LINE, isGuestAccount, reservedEmail } from "./guest-address";
 
 /** The parts of an auth user this page reads (Supabase's `User`). */
 export interface AccountUser {
+  id?: string | null;
   email?: string | null;
   new_email?: string | null;
   is_anonymous?: boolean | null;
   identities?: { provider?: string | null }[] | null;
-  app_metadata?: { provider?: string | null; providers?: unknown } | null;
+  app_metadata?: { provider?: string | null; providers?: unknown; guest_login?: unknown } | null;
   user_metadata?: Record<string, unknown> | null;
 }
 
@@ -51,6 +53,12 @@ export interface AccountView {
   google: boolean;
   /** A password is a way in. */
   password: boolean;
+  /**
+   * The guest login made this account for this device
+   * (docs/guest-login.md): signing out deletes it, and it has no email,
+   * password or Google of its own to change.
+   */
+  guestLogin: boolean;
 }
 
 /**
@@ -60,8 +68,10 @@ export interface AccountView {
  * at all, since a password is then the only way the account signs in.
  */
 export function accountView(user: AccountUser | null | undefined): AccountView {
-  if (!user) return { kind: "none", email: null, pendingEmail: null, google: false, password: false };
-  if (user.is_anonymous) return { kind: "guest", email: null, pendingEmail: null, google: false, password: false };
+  if (!user) return { kind: "none", email: null, pendingEmail: null, google: false, password: false, guestLogin: false };
+  if (user.is_anonymous) {
+    return { kind: "guest", email: null, pendingEmail: null, google: false, password: false, guestLogin: false };
+  }
   const providers = new Set<string>();
   for (const i of user.identities ?? []) if (i?.provider) providers.add(i.provider);
   const listed = user.app_metadata?.providers;
@@ -75,6 +85,7 @@ export function accountView(user: AccountUser | null | undefined): AccountView {
     pendingEmail: user.new_email && user.new_email !== user.email ? user.new_email : null,
     google,
     password,
+    guestLogin: isGuestAccount(user),
   };
 }
 
@@ -104,6 +115,8 @@ export async function changeEmail(next: string, current: string | null): Promise
   const problem = emailProblem(next);
   if (problem) return { ok: false, error: problem, field: "email" };
   const email = next.trim();
+  // The guest login's addresses are no account's to move to (docs/guest-login.md).
+  if (reservedEmail(email)) return { ok: false, error: RESERVED_LINE, field: "email" };
   if (current && email.toLowerCase() === current.toLowerCase()) {
     return { ok: false, error: "That's the email you have now.", field: "email" };
   }

@@ -25,7 +25,10 @@ const STUBS = `
   create role authenticated nologin;
   create role service_role nologin bypassrls;
   create schema auth;
-  create table auth.users (id uuid primary key, email text, is_anonymous boolean default false);
+  create table auth.users (id uuid primary key, email text, is_anonymous boolean default false,
+    email_change text, raw_app_meta_data jsonb not null default '{}', created_at timestamptz not null default now());
+  create table auth.identities (id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references auth.users on delete cascade, provider text not null, identity_data jsonb not null default '{}');
   create function auth.uid() returns uuid language sql stable as $$
     select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   create function auth.role() returns text language sql stable as $$
@@ -767,6 +770,103 @@ for (const role of ["anon", "authenticated"]) {
     return r;
   }));
 }
+// The guest login (0041, docs/guest-login.md). Its one row: the service
+// role reads it, a browser neither reads nor writes it, and only a hash
+// in the one format, once, goes in.
+{
+  const HASH = `scrypt:${"ab".repeat(16)}:${"cd".repeat(32)}`;
+  await expectOk("the guest login's row goes in by hand", () =>
+    q(`insert into public.guest_login (email, pass_hash) values ('guest@speakethos.com', '${HASH}') returning daily_cap, enabled`)
+      .then((r) => { if (r.rows[0]?.daily_cap !== 40 || r.rows[0]?.enabled !== true) throw new Error(JSON.stringify(r.rows)); return "cap 40, on"; }));
+  await expectRefused("a second guest login row", () =>
+    q(`insert into public.guest_login (email, pass_hash) values ('other@speakethos.com', '${HASH}')`));
+  await expectRefused("a guest login password in the clear", () =>
+    q("update public.guest_login set pass_hash = 'hunter2hunter2' returning email"));
+  await expectRefused("a guest login hash in another format", () =>
+    q(`update public.guest_login set pass_hash = 'scrypt:${"ab".repeat(16)}:${"cd".repeat(16)}' returning email`));
+  await expectOk("the service role reads the guest login", async () => {
+    await ex("set role service_role;");
+    try {
+      const r = await q("select pass_hash, daily_cap, enabled from public.guest_login");
+      if (r.rows.length !== 1 || r.rows[0].pass_hash !== HASH) throw new Error(JSON.stringify(r.rows));
+    } finally {
+      await ex("reset role;");
+    }
+  });
+  for (const role of ["anon", "authenticated"]) {
+    await expectRefused(`${role} reads the guest login`, () => as(role, role === "anon" ? null : B, () =>
+      q("select pass_hash from public.guest_login")));
+    await expectRefused(`${role} turns the guest login off`, () => as(role, role === "anon" ? null : B, () =>
+      q("update public.guest_login set enabled = false returning email").then((r) => { if (r.rows.length === 0) throw new Error("0 rows"); return r; })));
+    await expectRefused(`${role} lists the guest accounts`, () => as(role, role === "anon" ? null : B, () =>
+      q("select * from public.guest_accounts(0, 10)")));
+    await expectRefused(`${role} pages through the guest accounts`, () => as(role, role === "anon" ? null : B, () =>
+      q("select * from public.guest_account_page()")));
+  }
+
+  // Reserved addresses: nobody holds or moves to one but a guest account
+  // the server made, whose address names its own id.
+  const G1 = "0e5b1d3c-4a2f-4c6e-9b8a-7d1e2f3a4b01";
+  const G2 = "0e5b1d3c-4a2f-4c6e-9b8a-7d1e2f3a4b02";
+  const R1 = "0e5b1d3c-4a2f-4c6e-9b8a-7d1e2f3a4b03";
+  const guestOf = (id) => `guest-${id}@guest.speakethos.com`;
+  await expectOk("the server makes a guest account under its own id's address", () =>
+    q(`insert into auth.users (id, email) values ('${G1}', '${guestOf(G1)}')`));
+  await expectOk("and flags it, as the admin API does in the same transaction", () =>
+    q(`update auth.users set raw_app_meta_data = '{"provider":"email","guest_login":true}' where id = '${G1}' returning id`)
+      .then((r) => { if (r.rows.length !== 1) throw new Error("0 rows"); return "flagged"; }));
+  await expectOk("its email identity goes in", () =>
+    q(`insert into auth.identities (user_id, provider, identity_data) values ('${G1}', 'email', '{"email":"${guestOf(G1)}"}')`));
+  await expectOk("a write to another column of a guest row passes", () =>
+    q(`update auth.users set email = email, is_anonymous = false where id = '${G1}' returning id`));
+  await expectRefused("a sign-up as the guest login itself", () =>
+    q(`insert into auth.users (id, email) values ('${R1}', 'guest@speakethos.com')`));
+  await expectRefused("a sign-up as the guest login, in capitals", () =>
+    q(`insert into auth.users (id, email) values ('${R1}', 'Guest@SpeakEthos.com')`));
+  await expectRefused("a sign-up with another account's guest address", () =>
+    q(`insert into auth.users (id, email) values ('${R1}', '${guestOf(G2)}')`));
+  await expectRefused("a sign-up with any guest-domain address", () =>
+    q(`insert into auth.users (id, email) values ('${R1}', 'anyone@guest.speakethos.com')`));
+  await expectOk("a sign-up with an ordinary address", () =>
+    q(`insert into auth.users (id, email) values ('${R1}', 'r@x.test')`));
+  await expectRefused("an account moving to a guest address", () =>
+    q(`update auth.users set email = '${guestOf(R1)}' where id = '${R1}' returning id`));
+  await expectRefused("an account asking to move to the guest login", () =>
+    q(`update auth.users set email_change = 'guest@speakethos.com' where id = '${R1}' returning id`));
+  await expectOk("an account asking to move to an ordinary address", () =>
+    q(`update auth.users set email_change = 'r2@x.test' where id = '${R1}' returning id`));
+  await expectRefused("a guest account asking for another address", () =>
+    q(`update auth.users set email_change = 'mine@x.test' where id = '${G1}' returning id`));
+  await expectRefused("a Google account holding the guest login", () =>
+    q(`insert into auth.identities (user_id, provider, identity_data) values ('${R1}', 'google', '{"email":"guest@speakethos.com"}')`));
+  await expectRefused("a guest account linking Google", () =>
+    q(`insert into auth.identities (user_id, provider, identity_data) values ('${G1}', 'google', '{"email":"g@x.test"}')`));
+  await expectOk("an ordinary account linking Google", () =>
+    q(`insert into auth.identities (user_id, provider, identity_data) values ('${R1}', 'google', '{"email":"r@x.test"}')`));
+
+  // public.guest_accounts(): the flag and the address both, by age.
+  await ex(`insert into auth.users (id, email, raw_app_meta_data, created_at) values
+    ('${G2}', '${guestOf(G2)}', '{"guest_login":true}', now() - interval '8 days')`);
+  // An ordinary account whose metadata claims to be a guest is not one.
+  await ex(`update auth.users set raw_app_meta_data = '{"guest_login":true}' where id = '${R1}'`);
+  await expectOk("guest_accounts lists the flagged guest addresses only", async () => {
+    await ex("set role service_role;");
+    try {
+      const all = await q("select id from public.guest_accounts(0, 100)");
+      const ids = all.rows.map((r) => r.id).sort();
+      if (JSON.stringify(ids) !== JSON.stringify([G1, G2].sort())) throw new Error(JSON.stringify(ids));
+      const stale = await q("select id from public.guest_accounts(168, 100)");
+      if (stale.rows.length !== 1 || stale.rows[0].id !== G2) throw new Error(JSON.stringify(stale.rows));
+      const paged = await q("select id from public.guest_account_page()");
+      if (JSON.stringify(paged.rows.map((r) => r.id).sort()) !== JSON.stringify([G1, G2].sort())) throw new Error(JSON.stringify(paged.rows));
+      return "2 guests, 1 past 7 days";
+    } finally {
+      await ex("reset role;");
+    }
+  });
+  await expectOk("0041 applies again over its own rows", () => ex(readFileSync(`${DIR}/0041_guest_login.sql`, "utf8")));
+}
+
 const policies = await q("select tablename, policyname, cmd from pg_policies where tablename in ('testers','tester_feedback','tester_events','saved_words','say_better') order by 1, 2");
 console.log(policies.rows);
 console.log(fails ? `${fails} FAILED` : "all passed");

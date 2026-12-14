@@ -274,6 +274,15 @@ vi.mock("web-push", () => ({
   },
 }));
 
+/* The guest login's 7-day sweep (lib/guest-accounts.ts, its own tests): here, only whether a tick runs it. */
+const sweep = vi.hoisted(() => ({ calls: 0 }));
+vi.mock("@/lib/guest-accounts", () => ({
+  sweepGuestAccounts: async () => {
+    sweep.calls++;
+    return { read: true, swept: 2, failed: 0 };
+  },
+}));
+
 /* Secrets of the length the sender takes (32 or more, lib/cron-auth.ts). */
 const GH = "s".repeat(40);
 const DB = "t0k".repeat(12);
@@ -327,6 +336,38 @@ beforeEach(() => {
   asked.length = 0;
   cueRead = { data: null, error: null };
   cueAsked.length = 0;
+  sweep.calls = 0;
+});
+
+describe("the guest login's sweep on the tick", () => {
+  it("runs on every authorised tick, and the answer says what it swept", async () => {
+    const res = await tick();
+    expect(res.status).toBe(200);
+    expect(sweep.calls).toBe(1);
+    expect((await res.json()).guests).toEqual({ swept: 2, failed: 0 });
+  });
+
+  it("runs on a deployment without the push keys, which sends no reminder", async () => {
+    const keys = { pub: process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY, priv: process.env.VAPID_PRIVATE_KEY };
+    delete process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+    delete process.env.VAPID_PRIVATE_KEY;
+    try {
+      subs = [due(1)];
+      const res = await tick();
+      expect(res.status).toBe(503);
+      expect(sweep.calls).toBe(1);
+      expect(await res.json()).toEqual({ error: "VAPID keys aren't configured.", guests: { swept: 2, failed: 0 } });
+      expect(sent).toEqual([]);
+    } finally {
+      process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY = keys.pub;
+      process.env.VAPID_PRIVATE_KEY = keys.priv;
+    }
+  });
+
+  it("never runs for a caller without the secret", async () => {
+    expect((await tick("x".repeat(40))).status).toBe(401);
+    expect(sweep.calls).toBe(0);
+  });
 });
 
 describe("the reminder cron", () => {

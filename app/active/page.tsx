@@ -10,6 +10,7 @@ import type { ActiveRow, ActiveView, DayMark } from "@/lib/active";
 import { OUTCOME_NAMES, type OutcomeReturn } from "@/lib/outcomes";
 import type { TakeDay } from "@/lib/take-log";
 import type { StarWeek } from "@/lib/north-star";
+import { GUESTS_UNREAD_LINE } from "@/lib/guest-address";
 import type { ClockSource, ClockView } from "@/lib/push-clock";
 import { readFailure } from "@/lib/load";
 import { sessionToken } from "@/lib/supabase-browser";
@@ -31,7 +32,15 @@ import { useHourLabel } from "@/lib/time-label";
 
 type Load =
   | { kind: "loading" }
-  | { kind: "ok"; view: ActiveView; clock: ClockView | null; takes: TakeDay[] | null; star: StarWeek[] | null }
+  | {
+      kind: "ok";
+      view: ActiveView;
+      clock: ClockView | null;
+      takes: TakeDay[] | null;
+      star: StarWeek[] | null;
+      /** The guest login's accounts could not be read, so the counts may hold them. */
+      guestsUnread: boolean;
+    }
   | { kind: "none" }
   | { kind: "failed" };
 
@@ -57,10 +66,23 @@ export default function ActivePage() {
       });
       if (res.status === 401 || res.status === 404) return setLoad({ kind: "none" });
       if (!res.ok) return setLoad({ kind: "failed" });
-      const body = (await res.json()) as { view?: ActiveView; clock?: ClockView | null; takes?: TakeDay[] | null; star?: StarWeek[] | null };
+      const body = (await res.json()) as {
+        view?: ActiveView;
+        clock?: ClockView | null;
+        takes?: TakeDay[] | null;
+        star?: StarWeek[] | null;
+        guests?: "left-out" | "unread";
+      };
       setLoad(
         body.view
-          ? { kind: "ok", view: body.view, clock: body.clock ?? null, takes: body.takes ?? null, star: body.star ?? null }
+          ? {
+              kind: "ok",
+              view: body.view,
+              clock: body.clock ?? null,
+              takes: body.takes ?? null,
+              star: body.star ?? null,
+              guestsUnread: body.guests === "unread",
+            }
           : { kind: "failed" }
       );
     } catch {
@@ -88,7 +110,7 @@ export default function ActivePage() {
       ) : load.kind === "loading" ? (
         <ActiveSkeleton />
       ) : (
-        <Active view={load.view} clock={load.clock} takes={load.takes} star={load.star} />
+        <Active view={load.view} clock={load.clock} takes={load.takes} star={load.star} guestsUnread={load.guestsUnread} />
       )}
     </main>
   );
@@ -99,11 +121,13 @@ function Active({
   clock,
   takes,
   star,
+  guestsUnread,
 }: {
   view: ActiveView;
   clock: ClockView | null;
   takes: TakeDay[] | null;
   star: StarWeek[] | null;
+  guestsUnread: boolean;
 }) {
   const watched = view.rows.filter((r) => !r.you).length;
   const today = view.totals[view.totals.length - 1];
@@ -120,6 +144,14 @@ function Active({
         </div>
         <Totals view={view} scale={Math.max(1, ...view.totals.map((t) => t.recorded + t.opened))} />
       </section>
+
+      {/* The guest login's accounts are left out of every count here; when
+          their list did not load, the counts may hold them, and that is said. */}
+      {guestsUnread && (
+        <p data-guests-unread className="mt-3 text-caption text-stone-500">
+          {GUESTS_UNREAD_LINE}
+        </p>
+      )}
 
       <NorthStar weeks={star} />
 

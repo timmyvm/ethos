@@ -7,7 +7,7 @@ import { ActionRow, InfoRow, InfoRowSkeleton, LinkRow, PAGE_CLASS, Section } fro
 import { SaveProgress } from "@/components/settings/SaveProgress";
 import { GoogleMark } from "@/components/AuthForm";
 import { linkGoogle, signOutEverywhere } from "@/lib/account-settings";
-import { GOOGLE_PENDING_MS, SETTINGS_ACCOUNT } from "@/lib/auth";
+import { GOOGLE_PENDING_MS, GUEST_SIGN_OUT_LINE, SETTINGS_ACCOUNT, signOutGuest } from "@/lib/auth";
 import { onBackWithoutFinishing } from "@/lib/google-taken";
 import { SIGNED_OUT_HOME } from "@/lib/account-gate";
 import { forgetPlanHint } from "@/lib/plan-hint";
@@ -20,6 +20,11 @@ import { useAccount } from "@/lib/use-account";
  * of every device. Each is Supabase Auth's own (lib/account-settings.ts)
  * and each needs an account with an email; a guest session sees the
  * account ask instead, the way You asks.
+ *
+ * An account the guest login made for this device (docs/guest-login.md)
+ * has none of those to change: its address is the server's, its password
+ * nobody's, and it links nothing. It says what it is, and its Sign out
+ * says first that signing out deletes it.
  */
 export default function AccountPage() {
   const { account } = useAccount();
@@ -80,6 +85,15 @@ export default function AccountPage() {
     window.location.href = SIGNED_OUT_HOME;
   }
 
+  /* A guest login's account: signing out is deleting it (lib/auth.ts `signOutGuest`). */
+  async function leaveGuest() {
+    setLeaving(true);
+    await signOutGuest();
+    forgetPlanHint();
+    forgetTesterHint();
+    window.location.href = SIGNED_OUT_HOME;
+  }
+
   return (
     <main className={PAGE_CLASS}>
       <ScreenHeader title="Account" back={{ href: "/settings", label: "Settings" }} />
@@ -91,6 +105,20 @@ export default function AccountPage() {
         </Section>
       ) : account.kind !== "account" ? (
         <SaveProgress next={SETTINGS_ACCOUNT} />
+      ) : account.guestLogin ? (
+        <>
+          <Section className="mt-5">
+            <InfoRow label="Signed in with" value="Guest login" />
+          </Section>
+          <Section footer={GUEST_SIGN_OUT_LINE}>
+            <ActionRow
+              label={leaving ? "Signing out…" : "Sign out"}
+              onClick={() => void leaveGuest()}
+              disabled={leaving}
+              center
+            />
+          </Section>
+        </>
       ) : (
         <>
           {/* The two things you type to sign in, as Duolingo's Profile

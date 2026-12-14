@@ -8,7 +8,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { ActionRow, LinkRow, PAGE_CLASS, Section } from "@/components/settings/Rows";
 import { PictureCoin } from "@/components/picture/PictureCoin";
 import { usePicture } from "@/components/picture/usePicture";
-import { signOut } from "@/lib/auth";
+import { GUEST_SIGN_OUT_LINE, signOut, signOutGuest } from "@/lib/auth";
 import { fetchProfile, heldProfile } from "@/lib/client-data";
 import { cleanName, readOnboarding } from "@/lib/answers";
 import { DEFAULT_PREFS, readPrefs, type Prefs } from "@/lib/prefs";
@@ -87,7 +87,10 @@ export default function SettingsPage() {
 
   async function leave() {
     setLeaving(true);
-    await signOut();
+    /* A guest login's account is deleted as it signs out, the line under
+       the row said so first (docs/guest-login.md); any other just signs out. */
+    if (account?.kind === "account" && account.guestLogin) await signOutGuest();
+    else await signOut();
     // The next account on this device is someone else's.
     forgetPlanHint();
     forgetTesterHint();
@@ -99,6 +102,9 @@ export default function SettingsPage() {
   const { picture } = usePicture({ name: name ?? null, nameKnown: name !== undefined });
 
   const signedIn = account?.kind === "account";
+  /* The guest login made this account for this device: its address is
+     nobody's to read, and signing out deletes it. */
+  const guestLogin = signedIn && account.guestLogin;
   const door = clock === null ? null : testerDoor({ testing, day: testDayNow, now: clock });
   const planValue = plan.failed ? "Didn't load" : plan.today ? planWord(plan.view.kind) : null;
 
@@ -124,6 +130,8 @@ export default function SettingsPage() {
             <span className="mt-0.5 block truncate text-caption text-stone-500">
               {account === undefined ? (
                 <Skeleton className="mt-1 h-3.5 w-40" />
+              ) : guestLogin ? (
+                "Guest account"
               ) : signedIn ? (
                 account.email
               ) : (
@@ -162,11 +170,12 @@ export default function SettingsPage() {
 
       {/* Sign out alone, the way every phone's Settings ends: a guest has
           nothing to sign out of that would not lose its recordings, so
-          its way is the Account page's ask. */}
+          its way is the Account page's ask. A guest login's account says
+          under it, before the tap, that signing out deletes it. */}
       {signedIn && (
-        <div className="inset-group mt-7">
+        <Section footer={guestLogin ? GUEST_SIGN_OUT_LINE : undefined}>
           <ActionRow label={leaving ? "Signing out…" : "Sign out"} onClick={() => void leave()} disabled={leaving} center />
-        </div>
+        </Section>
       )}
 
       <nav aria-label="Legal" className="mt-5 flex justify-center gap-1">

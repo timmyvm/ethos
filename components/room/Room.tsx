@@ -21,6 +21,7 @@ import { DOOR_COPY } from "@/content/tester";
 import { setAudioSession } from "@/lib/audio-session";
 import { testOver } from "@/lib/tester";
 import { haptic } from "@/lib/haptics";
+import { isNativeApp } from "@/lib/native";
 import { askMic, askMotion, openMic, whenVisible, type Ask } from "@/lib/room-media";
 import {
   INTERVIEW,
@@ -45,6 +46,8 @@ import RoomArt, { type RoomArtProps } from "./RoomArt";
  *
  *   door      the room behind frosted glass, "Hold to step in", Not now
  *   scene     his lines stream into his bubble; your turns open the mic
+ *             (in the iPhone app the mic is first asked for here, at
+ *             "Your turn", not on the door: see `enter`)
  *   ending    Demos rises in on a sheet: alright or horrible, then
  *             "What if that was real?", then Next into the questions
  *
@@ -65,6 +68,13 @@ const ENTER_MS = 900;
 const AFTER_TURN_MS = 650;
 /** Where a turn would be, when there is no mic to hear it. */
 const NO_MIC_BEAT_MS = 900;
+/**
+ * In the app, "Your turn" standing before the mic is asked for: most of
+ * its rise (`room-rise`, the sheet spring's 562ms) and all of reduced
+ * motion's fade, so iOS's prompt comes up over the bar that says why,
+ * not over a bar still arriving.
+ */
+const TURN_ASK_MS = 320;
 /** The sheet rising and Demos arriving on it, before he speaks. */
 const DEMOS_IN_MS = 700;
 /** The door's words fading once the room opens. */
@@ -759,20 +769,28 @@ export function Room({
       () => null
     );
 
-  /** The scene, beat by beat, then Demos. */
-  const direct = async (micAnswer: Promise<Ask>, signal: AbortSignal) => {
+  /**
+   * The scene, beat by beat, then Demos. `doorAsk` is the mic asked on
+   * the door's lift (the web); null in the app, where the first turn
+   * asks for it.
+   */
+  const direct = async (doorAsk: Promise<Ask> | null, signal: AbortSignal) => {
     await sleep(reduced ? 300 : ENTER_MS, signal);
     const traces: TurnTrace[] = [];
     let heard = true;
     /* The mic's answer, when it comes: the first line streams while the
        phone is still asking, and only a turn waits for it. */
-    const asked: { answer: Ask | null } = { answer: null };
-    void micAnswer.then((a) => {
-      asked.answer = a;
-      setMic(a);
-      /* The prompt's stream is let go: the pops follow the switch again. */
-      setAudioSession("ambient");
-    });
+    const asked: { answer: Ask | null; pending: Promise<Ask> | null } = { answer: null, pending: null };
+    const ask = (p: Promise<Ask>) => {
+      asked.pending = p;
+      void p.then((a) => {
+        asked.answer = a;
+        setMic(a);
+        /* The prompt's stream is let go: the pops follow the switch again. */
+        setAudioSession("ambient");
+      });
+    };
+    if (doorAsk) ask(doorAsk);
     for (const b of script.beats) {
       /* A phone put away waits here: nothing streams to a pocket. */
       await whenVisible(document, signal);
@@ -789,15 +807,45 @@ export function Room({
         continue;
       }
       setMood(b.mood);
-      const a = asked.answer ?? (await micAnswer);
+      /*
+       * The app's first turn (C11 of the App Store plan; App Review
+       * 5.1.1(iv)): "Your turn" rises, then the mic is asked for, so
+       * iOS's prompt stands over the bar that says why and nothing of
+       * ours with a way out (the door's Not now) comes right before it.
+       * Done pressed while it asks ends the turn before it begins.
+       */
+      const early = { done: false };
+      if (!asked.pending) {
+        setWho("you");
+        setTurn(b.id);
+        setSaid(ROOM_COPY.yourTurn);
+        endTurn.current = (why) => {
+          if (why !== "hidden") early.done = true;
+        };
+        await sleep(TURN_ASK_MS, signal);
+        await whenVisible(document, signal);
+        if (signal.aborted) return;
+        setMic("asking");
+        ask(askMic());
+      }
+      const a = asked.answer ?? (await asked.pending!);
       if (signal.aborted) return;
+      endTurn.current = null;
       if (a !== "granted" || !heard) {
         heard = false;
+        setTurn(null);
+        setWho(null);
         await sleep(NO_MIC_BEAT_MS, signal);
         continue;
       }
       setWho("you");
-      let got = await listen(b, signal);
+      let got: Heard | null;
+      if (early.done) {
+        setTurn(null);
+        got = { trace: { samples: [] }, cut: false };
+      } else {
+        got = await listen(b, signal);
+      }
       /* Put away mid-turn: the mic closed with the page, and the turn is
          asked again, whole, once the page is back. */
       while (got?.cut && !signal.aborted) {
@@ -846,16 +894,24 @@ export function Room({
     setReady(true);
   };
 
-  /** Inside the lift: the sound, the mic and motion asked, then the scene. */
+  /**
+   * Inside the lift: the sound and motion asked, the mic on the web, then
+   * the scene. In the iPhone app the mic waits for "Your turn" (`direct`):
+   * on the door, the last thing of ours before iOS's prompt would be Not
+   * now, and App Review rejects a custom screen with an exit right before
+   * the permission request (5.1.1(iv)). Motion still needs this lift, and
+   * the app grants it without a prompt (Capacitor answers WebKit's ask);
+   * the mic needs no gesture in WebKit, and its prompt is iOS's own.
+   */
   const enter = (viaKeys: boolean) => {
     fromKeys.current = viaKeys;
     /* The walk's one context (lib/intro-sound.ts), unlocked by this same
        lift and left open when the room ends, so the questions after it
        talk without another tap. */
     popper.current = createPopper(unlockIntroSound());
-    const micAnswer = askMic();
+    const micAnswer = isNativeApp() ? null : askMic();
     void askMotion();
-    setMic("asking");
+    if (micAnswer) setMic("asking");
     abort.current?.abort();
     const ctl = new AbortController();
     abort.current = ctl;

@@ -311,6 +311,17 @@ describe("the local plugin package (native/ethos-native)", () => {
     expect(await cli.iosplugin.findPluginClasses(files)).toEqual(["EthosNativePlugin"]);
   });
 
+  it("names the store's and the reminder's classes as cap sync will list them", async () => {
+    for (const [name, cls] of [
+      ["@capgo/native-purchases", "NativePurchasesPlugin"],
+      ["@capacitor/local-notifications", "LocalNotificationsPlugin"],
+    ] as const) {
+      const found = await cli.ios.resolvePlugin((await cli.plugin.resolvePlugin({ app: { rootDir: process.cwd() } }, name))!);
+      const files = await cli.iosplugin.getPluginFiles([found!]);
+      expect(await cli.iosplugin.findPluginClasses(files)).toContain(cls);
+    }
+  });
+
   it("depends on Capacitor in the form cap sync points at the app's own copy", () => {
     expect(cli.pkg.findCapacitorDependencyVersion(swiftPackage)).toBe("9.0.0");
     const out = cli.pkg.rewriteCapacitorDependency(swiftPackage, "/x/ios/App/CapApp-SPM/symlinks/capacitor-ios", "/x/native/ethos-native");
@@ -391,7 +402,7 @@ describe("ios.yml", () => {
   it("checks both plugins are registered for the bridge, and the web view's settings", () => {
     const check = step("Check the project is Ethos's");
     expect(check).toBeLessThan(step("Archive, unsigned"));
-    expect(yml).toContain("for CLASS in EthosNativePlugin NativePurchasesPlugin; do");
+    expect(yml).toContain("for CLASS in EthosNativePlugin NativePurchasesPlugin LocalNotificationsPlugin; do");
     for (const key of ["ios.allowsLinkPreview", "ios.zoomEnabled", "plugins.NativePurchases.autoFinishTransactions"]) expect(yml).toContain(`"${key}"`);
   });
 

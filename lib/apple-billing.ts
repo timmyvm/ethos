@@ -80,6 +80,7 @@ import {
 import { appleRootCertificates } from "./apple-roots";
 import { pemFromEnv } from "./apple-siwa";
 import { writePaidPremium } from "./billing";
+import { isGuestAccount } from "./guest-address";
 
 // ---------------------------------------------------------------------
 // Errors
@@ -524,26 +525,12 @@ type Account =
   | { kind: "guest" }
   | { kind: "account"; email: string | null };
 
-/** The address a guest account holds (docs/guest-login.md; lib/guest-address.ts once the guest login merges). */
-const GUEST_DOMAIN = "guest.speakethos.com";
-
 /**
  * The guest login made this account: the server's flag in app_metadata
- * (a person can write user_metadata, never app_metadata) and the address
- * naming the account's own id, the same test as the guest login's
- * `isGuestAccount`.
+ * and the address naming the account's own id (lib/guest-address.ts,
+ * the guest login's own test).
  */
-export function isGuestUser(user: {
-  id?: string | null;
-  email?: string | null;
-  app_metadata?: Record<string, unknown> | null;
-}): boolean {
-  if (!user.id || !user.email) return false;
-  return (
-    user.app_metadata?.guest_login === true &&
-    user.email.trim().toLowerCase() === `guest-${user.id.toLowerCase()}@${GUEST_DOMAIN}`
-  );
-}
+export const isGuestUser = isGuestAccount;
 
 async function accountOf(db: SupabaseClient, id: string): Promise<Account> {
   const { data, error } = await db.auth.admin.getUserById(id);

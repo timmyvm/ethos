@@ -578,3 +578,26 @@ describe("the sound workbench's words (YAY, WP1)", () => {
     expect(lines.filter((t) => /coin/i.test(t) && !/day's coin|A coin|coins for coming back|coin credited/i.test(t))).toEqual([]);
   });
 });
+
+describe("the glance's choreography words (YAY, WP5)", () => {
+  /* The weekly boss's comparison and a first boss (plan row 13), read from
+     where they are written, held to COPY-RULES and the wave's guardrails. */
+  const glance = readFileSync("lib/glance.ts", "utf8");
+  const said = (name: string) => new RegExp(`export const ${name} = "([^"]+)";`).exec(glance)?.[1] ?? "";
+  const lines = [said("BOSS_AGAINST"), said("FIRST_BOSS")];
+
+  it("has its lines", () => {
+    expect(lines).toEqual(["on your last boss", "Your first weekly boss"]);
+  });
+
+  it("keeps hype, the gym, the em dash, the exclamation mark and a title's full stop out", () => {
+    const banned = /\b(gyms?|workouts?|drills?|reps?|training|unstoppable|beast|grind|discipline|crush(ed)?|smash(ed)?|destroy(ed)?)\b|—|!|\.$/i;
+    expect(lines.filter((t) => banned.test(t))).toEqual([]);
+  });
+
+  it("names what the boss is against, never last week alone, where the glance knows your last", () => {
+    const page = readFileSync("app/rep/page.tsx", "utf8");
+    expect(page).toMatch(/bossKnown \? BOSS_AGAINST/);
+    expect(readFileSync("components/RepResult.tsx", "utf8")).toMatch(/bossAgainst \? BOSS_AGAINST/);
+  });
+});

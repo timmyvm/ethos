@@ -4132,13 +4132,17 @@ function Results({
   /* A lesson's ending is a moment too: he celebrates it. So is a swap
      proved, when no bigger moment owns the glance (#509, proofLeads): the
      same rank its sound plays at. */
-  const celebrateNow = earned || !!lessonLine || proofLeads({ ...win, stars: result.metrics.stars });
+  /* Three stars are known from the first frame (lib/rewards celebrates):
+     his pose comes on three's chord, never a read later. */
+  const celebrateNow =
+    earned || (scorable && result.metrics.stars >= 3) || !!lessonLine || proofLeads({ ...win, stars: result.metrics.stars });
   /* The glance's clock (the YAY wave, plan section 3), kept here so the
      header's coins and the lesson's bar land on the glance's own frames:
      the coins pop and ping when the ledger has credited them, after the
      take's last land; the lesson's segment fills as its stars are done. */
+  const [glanceCounted, setGlanceCounted] = useState(false);
   const timeline = useGlanceBeats({
-    go: !askingFelt,
+    go: !askingFelt && glanceCounted,
     live: true,
     win: { ...win, stars: result.metrics.stars },
     ethosIndex: result.ethosIndex,
@@ -4490,9 +4494,6 @@ function Results({
                 baseline={baseline}
                 comeback={comeback}
                 live
-                /* A lesson's ending is a moment too: he celebrates it. So
-                   is a swap proved, when no bigger moment owns the glance
-                   (#509, proofLeads): the same rank its sound plays at. */
                 celebrate={celebrateNow}
                 /* The token's height comes from the bands, never from
                    Demos (#509): he takes his share first beside it. */
@@ -4500,6 +4501,7 @@ function Results({
                 take={take}
                 sounds={win}
                 timeline={timeline}
+                onCount={() => setGlanceCounted(true)}
                 bossLast={bossKnown ? bossBefore : undefined}
               />
             </div>

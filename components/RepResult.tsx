@@ -196,6 +196,11 @@ export function glanceClockFor(p: { ethosIndex: number | null; line: number | nu
   };
 }
 
+/** A frame, at 60 Hz: a class set now is drawn on the next one. */
+const FRAME_MS = 16;
+/** Where `.chip-pop` peaks (20% of its 200 ms): the header's "+N" is at its largest on the coin's ping. */
+const CHIP_PEAK_MS = 40;
+
 /** A beat the glance draws on: its frame comes once the glance's clock reaches it, and stays. */
 export type GlanceBeat = "count" | "done" | "top" | "celebrate" | "huge" | "stamp" | "demos";
 
@@ -207,6 +212,10 @@ export type GlanceTimeline = {
   has: (beat: GlanceBeat) => boolean;
   /** How many of the credited coins' pings have come: the header counts on them. */
   pings: number;
+  /** When the clock started (`performance.now()`, the commit after the count began), or null before it runs. */
+  startedAt: () => number | null;
+  /** The clock runs: the glance is on screen and its count has begun. */
+  going: boolean;
 };
 
 /** The moments a glance can play, built before its first star (plan 5.4): the app's patterns, nowhere else. */
@@ -286,7 +295,8 @@ export function useGlanceBeats(p: {
     stamp: beats.stampAt,
     demos: beats.demosAt,
     top: beats.top?.at ?? null,
-    ...Object.fromEntries((beats.coins?.pings ?? []).map((t, k) => [`ping${k}`, t])),
+    /* The header's "+N" pops to its peak (40 ms into `.chip-pop`) on each ping. */
+    ...Object.fromEntries((beats.coins?.pings ?? []).map((t, k) => [`ping${k}`, t - CHIP_PEAK_MS])),
   };
   const key = Object.entries(times)
     .map(([k, t]) => `${k}:${t}`)
@@ -300,13 +310,16 @@ export function useGlanceBeats(p: {
     const now = elapsed();
     /* Under reduced motion every frame is drawn at once; the top's start
        still waits for its time, since it holds which sound has played. */
-    const ready = due.filter(([k, t]) => (reduced && k !== "top") || t <= now);
+    /* A frame's class is drawn on the frame after it is set: each visual
+       beat is set one frame early, so it is seen on its own time. */
+    const lead = (k: string) => (k === "top" ? 0 : FRAME_MS);
+    const ready = due.filter(([k, t]) => (reduced && k !== "top") || t - lead(k) <= now);
     if (ready.length) {
       if (ready.some(([k]) => k === "top")) played.current = beats.top?.sound ?? null;
       setFired((f) => new Set([...f, ...ready.map(([k]) => k)]));
       return;
     }
-    const next = Math.min(...due.map(([, t]) => t)) - now;
+    const next = Math.min(...due.map(([k, t]) => t - lead(k))) - now;
     const id = setTimeout(() => setTick((n) => n + 1), Math.max(0, next));
     return () => clearTimeout(id);
     // The key is the times.
@@ -316,6 +329,8 @@ export function useGlanceBeats(p: {
   return {
     beats,
     clock,
+    startedAt: () => start.current,
+    going: p.go,
     has: (b) => still || fired.has(b),
     pings: still ? (beats.coins?.pings.length ?? 0) : (beats.coins?.pings ?? []).filter((_, k) => fired.has(`ping${k}`)).length,
   };
@@ -356,6 +371,7 @@ export function RepResult({
   sayDoor = null,
   timeline = null,
   bossLast,
+  onCount,
 }: {
   result: ResultView;
   topic?: ColdTopic | null;
@@ -499,6 +515,12 @@ export function RepResult({
    * unset where it is not known: then the server's last week's boss.
    */
   bossLast?: number | null;
+  /**
+   * The glance's count has begun (or there is none to wait for): the
+   * screen that keeps the glance's clock starts it here, so the sounds,
+   * haptics and frames keep the digits' time.
+   */
+  onCount?: () => void;
 }) {
   const show = (s: ResultSection) => section === "all" || section === s;
   const debrief = section === "score";
@@ -579,13 +601,35 @@ export function RepResult({
     const t = setTimeout(() => setCounting(true), lead);
     return () => clearTimeout(t);
   }, [waiting, counting, lead]);
+  /* The glance's clock starts with its count (the YAY wave): the digits
+     start in a passive effect, which a busy mount puts 50 to 100 ms after
+     the commit (measured on the fixture build), and the turn's note, the
+     notch's dot and the stars are all timed from the count. A glance with
+     no number has none to wait for. */
+  const [countGo, setCountGo] = useState(false);
+  const countStarted = () => {
+    setCountGo(true);
+    onCount?.();
+  };
+  const startsAtOnce = ethosIndex === null || reduced;
+  useEffect(() => {
+    if (!glancing || !timed || waiting || countGo) return;
+    if (startsAtOnce) {
+      countStarted();
+      return;
+    }
+    /* A count that never reports (it cannot, but a clock must not hang on it). */
+    const t = setTimeout(countStarted, 300);
+    return () => clearTimeout(t);
+    // `countStarted` only sets state and tells the screen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [glancing, timed, waiting, countGo, startsAtOnce]);
   /* The glance's sounds (#505), on the stars' own clock, once they go. */
-  const glanceGoes = glancing && timed && !waiting && !!sounds;
   const glanceWin = { ...sounds, stars: m.stars };
   /* The glance's beats (the YAY wave): the screen's, when it keeps the
      clock for its header and lesson bar too, else the glance's own. */
   const ownBeats = useGlanceBeats({
-    go: glancing && timed && !waiting && !timeline,
+    go: glancing && timed && !waiting && !timeline && countGo,
     live: timed,
     win: glanceWin,
     ethosIndex,
@@ -595,6 +639,7 @@ export function RepResult({
   });
   const beats = timeline ?? ownBeats;
   const glanceClock = beats.clock;
+  const glanceGoes = glancing && timed && !waiting && !!sounds && beats.going;
   /* The coins the ledger credited (plan row 21), one ping a coin when the
      header's "+N" pops: never on a glance with no star, and not again
      where the comeback in the top slot is their sound. */
@@ -699,6 +744,7 @@ export function RepResult({
         lead={lead}
         celebrate={celebrate}
         timeline={beats}
+        onCount={countGo ? undefined : countStarted}
         bossAgainst={bossAgainst}
         starSize={starSize}
         take={take}
@@ -1340,7 +1386,9 @@ function Delta({
   /* Small is under a 56 hero, the Log stage's change line: 13/700. */
   const size = small ? "font-display text-link font-bold" : "font-display text-body font-bold";
   if (delta !== null && delta !== 0) {
-    const tone = delta > 0 ? "text-sage-700" : line ? "text-ink" : "text-rust";
+    /* Under your line, or under your last boss, is plain ink as #532 has
+       it: a comparison you set yourself is a number, never a warning. */
+    const tone = delta > 0 ? "text-sage-700" : line || against ? "text-ink" : "text-rust";
     return (
       <p className={`${size} tabular-nums ${tone} ${className}`}>
         <Trend delta={delta} against={line ? lineWords(delta) : (against ?? (boss ? "on last week's boss" : "since last time"))} />
@@ -1490,6 +1538,7 @@ function Glance({
   lead,
   celebrate,
   timeline,
+  onCount,
   bossAgainst,
   starSize,
   take,
@@ -1523,6 +1572,8 @@ function Glance({
   celebrate: boolean;
   /** The glance's beats as they come (`useGlanceBeats`): every frame below lands on one. */
   timeline: GlanceTimeline;
+  /** The count has begun: the glance's clock starts. */
+  onCount?: () => void;
   /** The boss's Delta is against your last boss, or names your first (plan row 13). */
   bossAgainst: boolean;
   starSize: number;
@@ -1743,8 +1794,48 @@ function Glance({
   const deltaLanded = deltaStamps ? has("stamp") : has("count");
   const earnedLanded = view.earned ? (ethosIndex !== null && stamped(view.earned.tone) ? has("stamp") : has("count")) : false;
   const announce = [deltaLanded ? deltaSaid : null, earnedLanded ? view.earned?.text : null].filter(Boolean).join(". ");
+  /* One clock (plan section 3): the sounds and haptics count from the
+     count's start, while a CSS animation counts from the first frame the
+     glance drew, 50 to 100 ms before it on a busy mount (measured on the
+     fixture build). The glance's CSS delays take that gap
+     (`--glance-skew`, negative when the frame came first), so a star's
+     stamp lands on its ding. */
+  const root = useRef<HTMLDivElement>(null);
+  const startedAt = timeline.startedAt;
+  const going = timeline.going;
+  useEffect(() => {
+    if (!timed || waiting || !going) return;
+    let raf = 0;
+    let tries = 0;
+    /* Two anchors: what started with the glance's first frame (the stars,
+       the Delta's fade) and what started with the count (the turn's
+       hairline and dot), each given its own gap back. */
+    const startOf = (el: HTMLElement, sel: string) => {
+      const at = el.querySelector(sel)?.getAnimations?.()[0]?.startTime;
+      return at === null || at === undefined ? null : Number(at);
+    };
+    let first: number | null = null;
+    let turn: number | null = null;
+    const measure = () => {
+      const el = root.current;
+      const from = startedAt();
+      if (!el || from === null) return;
+      first ??= startOf(el, "[data-star-goals] .star-land, .turn-after, .goal-land");
+      turn ??= startOf(el, ".turn-fill[data-turning]");
+      const set = (name: string, at: number | null) => {
+        const skew = at === null ? null : Math.round(at - from);
+        if (skew !== null && Math.abs(skew) < 400) el.style.setProperty(name, `${skew}ms`);
+      };
+      set("--glance-skew", first);
+      set("--turn-skew", turn);
+      const wantsTurn = !!el.querySelector(".turn-fill[data-turning]");
+      if ((first === null || (wantsTurn && turn === null)) && ++tries < 30) raf = requestAnimationFrame(measure);
+    };
+    raf = requestAnimationFrame(measure);
+    return () => cancelAnimationFrame(raf);
+  }, [timed, waiting, going, startedAt]);
   return (
-    <div data-glance className="flex w-full flex-1 flex-col">
+    <div ref={root} data-glance className="flex w-full flex-1 flex-col">
       <p data-glance-said aria-live="polite" className="sr-only">
         {timed ? announce : ""}
       </p>
@@ -1767,6 +1858,7 @@ function Glance({
               from={0}
               line={lineScore}
               crossAt={live ? beats.crossAt : null}
+              onCount={onCount}
               srLabel="Your Ethos"
               className={`mt-4 justify-center [@media(max-height:700px)]:mt-2 ${counting ? "" : "invisible"}`}
             />

@@ -1780,10 +1780,26 @@ body::after {
   animation-name: star-stamp;
   animation-duration: 260ms;
   animation-timing-function: linear;
+  animation-delay: calc(var(--land-after, 0ms) + var(--i, 0) * 120ms - var(--glance-skew, 0ms));
 }
 [data-glance] .goal-land {
   animation-duration: 60ms;
-  animation-delay: calc(var(--land-after, 0ms) + var(--i, 0) * 120ms + 110ms);
+  animation-delay: calc(var(--land-after, 0ms) + var(--i, 0) * 120ms + 110ms - var(--glance-skew, 0ms));
+}
+/*
+ * The glance's sounds and haptics count from the commit after its count
+ * began; its CSS from the frame each animation was first drawn in: the
+ * stars and the Delta from the glance's first frame (`--glance-skew`,
+ * negative, since that frame came before the count), the turn's hairline
+ * and dot from the count's (`--turn-skew`). RepResult measures both once
+ * drawn, and every delay on the glance's clock gives its gap back, so the
+ * frames land where the sounds do.
+ */
+[data-glance] .turn-fill[data-turning] {
+  animation-delay: calc(0ms - var(--turn-skew, 0ms));
+}
+[data-glance] .turn-after {
+  animation-delay: calc(var(--duration-turn) - var(--glance-skew, 0ms));
 }
 
 /*
@@ -1814,7 +1830,7 @@ body::after {
   /* A ring of the page's own colour, as the notch has, so the dot reads over the fill. */
   box-shadow: 0 0 0 2px var(--color-ground);
   animation: notch-pop 180ms var(--ease-out) backwards;
-  animation-delay: var(--pop-at, 0ms);
+  animation-delay: calc(var(--pop-at, 0ms) - var(--turn-skew, 0ms));
 }
 
 /*

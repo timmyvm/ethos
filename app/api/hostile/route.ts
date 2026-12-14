@@ -52,6 +52,7 @@ import {
   analyzeTier,
   clientIp,
   consumeRateLimit,
+  addressLimitMessage,
   limitMessage,
   noteGuestFull,
   refundRateLimit,
@@ -246,7 +247,7 @@ async function handle(req: NextRequest, spend: Spend) {
     const shared = await consumeRateLimit(guestIp, "guestip");
     if (!shared.allowed) {
       return NextResponse.json(
-        { error: limitMessage(shared), retryAfterS: shared.retryAfterS },
+        { error: addressLimitMessage(shared), retryAfterS: shared.retryAfterS },
         { status: 429, headers: { "Retry-After": String(shared.retryAfterS) } }
       );
     }

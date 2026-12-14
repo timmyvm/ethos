@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { analyzeTier, clientIp, limitMessage } from "./rate-limit";
+import { addressLimitMessage, analyzeTier, clientIp, GUEST_FULL_COPY, limitMessage } from "./rate-limit";
 
 describe("analyzeTier (#408, #409)", () => {
   it("gives any session, guest or account, an account's room", () => {
@@ -42,6 +42,23 @@ describe("limitMessage", () => {
     expect(
       limitMessage({ allowed: false, window: "hour", retryAfterS: 5 })
     ).toContain("a minute");
+  });
+});
+
+describe("addressLimitMessage", () => {
+  it("tells guests sharing one address that an account keeps them going (M15)", () => {
+    expect(addressLimitMessage({ allowed: false, window: "hour", retryAfterS: 1200 })).toBe(
+      "That's a lot of practice in one hour. The floor reopens in about 20 minutes. Create an account to keep going."
+    );
+    expect(addressLimitMessage({ allowed: false, window: "day", retryAfterS: 6 * 3600 })).toBe(
+      "That's the practice limit for today. It resets in about 6 hours. Create an account to keep going."
+    );
+  });
+
+  it("ends on the same words as the full guest ceiling", () => {
+    const tail = "Create an account to keep going.";
+    expect(GUEST_FULL_COPY.endsWith(tail)).toBe(true);
+    expect(addressLimitMessage({ allowed: false, window: "hour", retryAfterS: 60 }).endsWith(tail)).toBe(true);
   });
 });
 

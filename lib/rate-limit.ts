@@ -238,13 +238,15 @@ export function clientIp(headers: Headers): string {
   return ipv6Block(first) ?? first;
 }
 
+/** What a guest can do about a shared limit: an account counts on its own (#409). */
+const ACCOUNT_WAY = "Create an account to keep going.";
+
 /**
  * What a guest reads when the ceiling every guest shares is reached
  * (`guestall`). Their own practice did nothing to cause it, so it names
  * the way on, which the ceiling never closes.
  */
-export const GUEST_FULL_COPY =
-  "Recording without an account is full for now. Create an account to keep going.";
+export const GUEST_FULL_COPY = `Recording without an account is full for now. ${ACCOUNT_WAY}`;
 
 /**
  * One line each time the shared guest ceiling turns someone away
@@ -268,4 +270,14 @@ export function limitMessage(v: RateVerdict): string {
   return v.window === "day"
     ? `That's the practice limit for today. It resets in ${when}.`
     : `That's a lot of practice in one hour. The floor reopens in ${when}.`;
+}
+
+/**
+ * The refusal when every guest on one address together has used theirs
+ * (`guestip`, docs/scale/audit.md M15). A class on one Wi-Fi reaches it
+ * through no practice of their own, and an account counts on its own, so
+ * the line ends on the way to keep going.
+ */
+export function addressLimitMessage(v: RateVerdict): string {
+  return `${limitMessage(v)} ${ACCOUNT_WAY}`;
 }

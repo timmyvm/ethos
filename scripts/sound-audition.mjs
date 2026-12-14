@@ -466,6 +466,10 @@ async function glanceCuesFor(win, crossAt, coins = 0, late = null) {
 }
 
 const BIG = new Set(K.ids.filter((id) => K.tier[id] === "big" || K.tier[id] === "huge"));
+/* The loudest a glance may get (LUFS-M): the huge tier's line plus its layer, under the -1 dBTP ceiling.
+   -12.0 in the plan; Timothy's TestFlight read, 14 Dec ("sounds arent loud enough. very very quiet"),
+   raised the ladder about 4 to 5 dB and the top of it to the limiter. */
+const GLANCE_MAX = -8.5;
 const glances = [];
 console.log("\nGLANCE                   M max  cluster  three   top          climb  gap   TP     status");
 for (const [id, label, win, crossAt, coins = 0, late = null] of GLANCES) {
@@ -500,7 +504,7 @@ for (const [id, label, win, crossAt, coins = 0, late = null] of GLANCES) {
   }
   if (row.wait.length) row.wait.forEach((w) => waits.add(`${id}: ${w}`));
   else {
-    if (row.Mmax > -12.0) fail(`glance ${id}: M max ${row.Mmax}`);
+    if (row.Mmax > GLANCE_MAX) fail(`glance ${id}: M max ${row.Mmax}`);
     if (!(row.TP <= -1)) fail(`glance ${id}: true peak ${row.TP} dBTP`);
     if (row.climb != null && row.climb < 1.0) fail(`climb ${id}: ${row.top} is ${row.climb} dB over the stars`);
     if (row.gapMs != null && row.gapMs > 200) fail(`gap ${id}: ${row.gapMs} ms more than 6 dB under the stars`);

@@ -176,7 +176,8 @@ describe("the kit is musical by construction", () => {
     expect(SOUND_IDS).toHaveLength(23);
     for (const id of SOUND_IDS) {
       expect(SOUND_TIER[id], id).toBeDefined();
-      expect(LOUDNESS_TARGET[id], id).toBeLessThan(-12);
+      /* Under the glance's ceiling (scripts/sound-audition.mjs GLANCE_MAX, -8.5 since Timothy's 14 Dec read). */
+      expect(LOUDNESS_TARGET[id], id).toBeLessThan(-8.5);
     }
   });
 });
@@ -235,10 +236,14 @@ describe("scaled to how big the win is", () => {
     expect(t["star-1"] - t.line).toBeGreaterThanOrEqual(2.5);
   });
 
-  it("tracks the measured ladder on paper, within 2.5 dB, so a recipe edited without a render cannot drift far unseen", () => {
+  /* Within 3.5 dB since the ladder went up (Timothy, 14 Dec: "very very quiet"): the master's
+     limiter now holds the top of it, which paper knows nothing of, so the loudest sounds read up
+     to about 3 dB hot on paper and the quiet ones about 3 dB cool (the limiter's make-up gain).
+     The audition holds every render to 0.5 dB. */
+  it("tracks the measured ladder on paper, within 3.5 dB, so a recipe edited without a render cannot drift far unseen", () => {
     for (const id of SOUND_IDS) {
       if (recipe(id).layers) continue; // a layer's loudness is the sample's: the audition measures it
-      expect(Math.abs(paperLoudness(recipe(id)) - LOUDNESS_TARGET[id]), id).toBeLessThan(2.5);
+      expect(Math.abs(paperLoudness(recipe(id)) - LOUDNESS_TARGET[id]), id).toBeLessThan(3.5);
     }
   });
 

@@ -242,8 +242,13 @@ self.addEventListener("fetch", (e) => {
   // Network-first for pages so a deploy is picked up immediately;
   // cache-first for static assets.
   const isAsset = /\.(webp|png|svg|woff2?|css|js)$/.test(url.pathname);
+  // The kit's one sampled layer (public/sound/air.<hash8>.mp3, plan
+  // 5.4) is an asset too: its path carries its content hash, so a
+  // re-cut is a new path and needs no CACHE bump. Never in SHELL: a
+  // phone with Sound off fetches nothing.
+  const isSound = /^\/sound\/[\w.-]+\.mp3$/.test(url.pathname);
 
-  if (isAsset) {
+  if (isAsset || isSound) {
     e.respondWith(
       caches.match(e.request).then(
         (hit) =>

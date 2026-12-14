@@ -6,6 +6,9 @@ import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type 
 import { preloadPose, type Pose, type Tone } from "@/components/DemosArt";
 import { IntroDemos } from "@/components/IntroDemos";
 import { GOOGLE_BUTTON, GoogleMark } from "@/components/AuthForm";
+import { AppleButton, useAppleSignIn } from "@/components/AppleButton";
+import { googleOffered, storedAppleName } from "@/lib/apple-auth";
+import { useNativeApp } from "@/lib/use-native";
 import { LessonGlyph } from "@/components/lessons/LessonGlyph";
 import { heroObject, objectSrc } from "@/lib/home";
 import {
@@ -309,6 +312,13 @@ function Walk() {
   /* An account's session (#497): its door has no Sign in or Tester code. */
   const [signedIn, setSignedIn] = useState(false);
   /*
+   * An account that signed in with Apple, which gave its name (plan C2,
+   * 4.8: never ask for what Apple gave). The name is its answer already
+   * (lib/apple-auth.ts saved it), so the walk steps past "What do I call
+   * you?" both ways. Apple gave none: the step stays, with its Skip.
+   */
+  const [nameGiven, setNameGiven] = useState(false);
+  /*
    * The pact (#528): the plan's tap opens it once, then goes where the
    * tap went (the account ask, or the floor). Since #552 it has no "Not
    * now": the walk ends on the promise.
@@ -362,17 +372,28 @@ function Walk() {
     const room = roomDue({ asked, done: saved.done, step: saved.step });
     setRoomOn(room);
     setSignedIn(storedAccount());
-    setI(
-      resumeAccount
-        ? LAST
-        : deep >= 0
-          ? deep
-          : saved.done
-            ? PLAN
-            : room
-              ? 0
-              : Math.min(Math.max(saved.step, FIRST_QUESTION), PLAN)
-    );
+    /* Apple's name, unless the walk was opened on the name itself (You's
+       row, to change it). Prefilled where the device has none. */
+    const appleName = asked === "name" ? null : storedAppleName();
+    if (appleName) {
+      setNameGiven(true);
+      if (!saved.answers.name) {
+        const named = { ...saved.answers, name: appleName };
+        setAnswers(named);
+        setHeardName(appleName);
+        writeOnboarding({ answers: named });
+      }
+    }
+    const opening = resumeAccount
+      ? LAST
+      : deep >= 0
+        ? deep
+        : saved.done
+          ? PLAN
+          : room
+            ? 0
+            : Math.min(Math.max(saved.step, FIRST_QUESTION), PLAN);
+    setI(appleName && opening === FIRST_QUESTION ? FIRST_QUESTION + 1 : opening);
     setFloor(firstRep(readPrefs().skipIntros));
     setStopped(readUnderAge());
     setReady(true);
@@ -467,8 +488,13 @@ function Walk() {
   /* Ethos is for 16 and up (#561): the walk ends here, every visit. */
   if (stopped) return <AgeStop />;
 
+  /* The walk's first question: the age when Apple gave the name. */
+  const firstQuestion = nameGiven ? FIRST_QUESTION + 1 : FIRST_QUESTION;
   const go = (n: number) => {
-    const next = Math.max(0, Math.min(n, LAST));
+    let next = Math.max(0, Math.min(n, LAST));
+    /* The name Apple gave is never asked (plan C2): forward steps past
+       it, back goes to the room where there was one. */
+    if (nameGiven && next === FIRST_QUESTION) next = next < i ? (roomOn ? 0 : firstQuestion) : FIRST_QUESTION + 1;
     // Leaving a question settles it, so the name he says back is the
     // one that was finished rather than the one mid-word.
     setHeardName(answers.name);
@@ -519,8 +545,9 @@ function Walk() {
       }
       go(i + 1);
     };
-    /* The name goes back to the room only where the room was (#475). */
-    const back = i > FIRST_QUESTION || roomOn ? () => go(i - 1) : undefined;
+    /* The name goes back to the room only where the room was (#475);
+       so does the age, when Apple gave the name. */
+    const back = i > firstQuestion || roomOn ? () => go(i - 1) : undefined;
     return (
       <LessonScreen
         speech="beside"
@@ -767,6 +794,13 @@ function AccountStep({
      whether or not Google finished (lib/use-oauth-return.ts). */
   // Back from Google to the first recording (#410).
   const { pending, error, start: google } = useGoogleSignIn("signup", floor);
+  /* Sign in with Apple, in the app (plan C2, 4.8): over Google's, the
+     same pill. Fallback A takes both out of the app, and the email door
+     is then the one tap. */
+  const apple = useAppleSignIn("signup", floor);
+  const native = useNativeApp();
+  const showGoogle = googleOffered(native);
+  const lines = [apple.error, error].filter((l): l is string => !!l);
 
   return (
     <LessonScreen
@@ -809,18 +843,29 @@ function AccountStep({
          and #e3e3e3 in dark, the unmodified G), a pill like every tap.
          So this screen has no main tap, by design: the one thing
          to press is a brand's. */
-      action={{
-        label: pending ? "Opening Google…" : "Continue with Google",
-        brand: { className: GOOGLE_BUTTON, mark: <GoogleMark size={18} /> },
-        onPress: () => {
-          if (!pending) void google();
-        },
-      }}
+      action={
+        showGoogle
+          ? {
+              label: pending ? "Opening Google…" : "Continue with Google",
+              brand: { className: GOOGLE_BUTTON, mark: <GoogleMark size={18} /> },
+              onPress: () => {
+                if (!pending) void google();
+              },
+            }
+          : /* Fallback A in the app: email is the way in, and the tap. */
+            { label: "Continue with email", href: authHref("signup", floor) }
+      }
       aside={
-        error ? (
-          <p role="alert" className="text-caption text-rust">
-            {error}
-          </p>
+        lines.length > 0 || apple.here ? (
+          <div className="flex flex-col gap-3">
+            {lines.map((l) => (
+              <p key={l} role="alert" className="text-caption text-rust">
+                {l}
+              </p>
+            ))}
+            {/* Apple's pill over Google's, 12 between, as on the cards. */}
+            {apple.here && <AppleButton pending={apple.pending} onPress={() => void apple.start()} />}
+          </div>
         ) : undefined
       }
       /*
@@ -837,16 +882,18 @@ function AccountStep({
               door is the edge alone, so Google's darker edge and its G
               lead. Email comes back to the first recording once the inbox
               link is on its way (#410). */}
-          <Link
-            href={authHref("signup", floor)}
-            /* A link holds no TapTick: its press asks for the moment itself (#571). */
-            onClick={(e) => {
-              if (e.detail !== 0) haptic("tap");
-            }}
-            className="press font-display mt-3 flex min-h-12 w-full items-center justify-center rounded-tap border border-edge bg-transparent px-6 py-3.5 text-body font-bold"
-          >
-            Use an email instead
-          </Link>
+          {showGoogle && (
+            <Link
+              href={authHref("signup", floor)}
+              /* A link holds no TapTick: its press asks for the moment itself (#571). */
+              onClick={(e) => {
+                if (e.detail !== 0) haptic("tap");
+              }}
+              className="press font-display mt-3 flex min-h-12 w-full items-center justify-center rounded-tap border border-edge bg-transparent px-6 py-3.5 text-body font-bold"
+            >
+              Use an email instead
+            </Link>
+          )}
           {/* No "Not now" since #410: an account comes before the first
               recording. The one place inside the product where somebody
               deciding whether to sign up can read what it is (#277). */}

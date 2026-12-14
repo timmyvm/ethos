@@ -21,6 +21,9 @@ import {
 } from "@/lib/auth";
 import { NewPasswordField, ShowPassword, useHidOnSubmit } from "@/components/NewPassword";
 import { useGoogleSignIn } from "@/lib/use-oauth-return";
+import { AppleButton, useAppleSignIn } from "@/components/AppleButton";
+import { googleOffered } from "@/lib/apple-auth";
+import { useNativeApp } from "@/lib/use-native";
 import { landAfterAuth, noteFor } from "@/lib/auth-landing";
 import { asksForPaywall, authHref, useNextPath } from "@/lib/use-paywall-return";
 import { AGE_STOP, readUnderAge } from "@/lib/age-gate";
@@ -140,6 +143,17 @@ export function AuthForm({
     undefined,
     carrying && mode === "signup" ? progress.recordings : undefined
   );
+  /*
+   * Sign in with Apple (plan C2, 4.8): inside the iPhone app, above
+   * Google's, the same pill. Its own state, as Google's is: it never
+   * touches the email form. A guest's sign-up links it to the guest, as
+   * Google's does. Fallback A (lib/apple-auth.ts `appSocialSignIn`) takes
+   * both out of the app; a browser keeps Google's alone.
+   */
+  const apple = useAppleSignIn(mode, next);
+  const native = useNativeApp();
+  const showGoogle = googleOffered(native);
+  const social = apple.here || showGoogle;
   /*
    * The way back, read after mount as `next` is: localStorage has no
    * server answer. A stranger (firstRun) goes back to the introduction,
@@ -290,13 +304,20 @@ export function AuthForm({
   }
 
   if (!ready) {
-    return (
-      <AuthLoading
-        label="Loading"
-        card={mode === "signup" ? "h-[407px]" : "h-[382px]"}
-        back={back}
-      />
-    );
+    /* The card's height as it will draw: Apple's pill and its 12 over
+       Google's; with neither (fallback A in the app), no divider either. */
+    const card = !social
+      ? mode === "signup"
+        ? "h-[305px]"
+        : "h-[279px]"
+      : apple.here
+        ? mode === "signup"
+          ? "h-[467px]"
+          : "h-[442px]"
+        : mode === "signup"
+          ? "h-[407px]"
+          : "h-[382px]";
+    return <AuthLoading label="Loading" card={card} back={back} />;
   }
 
   if (underAge && mode === "signup") {
@@ -425,44 +446,59 @@ export function AuthForm({
          * because it is the hero (auth-25).
          */}
         <div className={`card elev-2 ${carrying ? "mt-3" : "mt-6"} p-5`}>
-          <button
-            type="button"
-            /* Held, not greyed, while the browser leaves: a faded button
-               is what read as dead when somebody came back (25 Sep). */
-            onClick={() => {
-              if (!google.pending) void google.start();
-            }}
-            disabled={busy}
-            aria-disabled={google.pending || undefined}
-            aria-busy={google.pending || undefined}
-            /* Google's own button, the same one the introduction's
-               account ask wears (D49): its edge is Google's, with the G
-               and the words in it, so it is not an empty outline (#218)
-               and not a third field (auth-6). No hover fill; .press
-               answers the pointer. */
-            className={`${GOOGLE_BUTTON} transition-colors dur-base ease-out ${DISABLED_ONLY}`}
-          >
-            <GoogleMark />
-            {google.pending ? "Opening Google…" : "Continue with Google"}
-          </button>
+          {/* Apple's first, Google's 12 under it, the same pill (4.8,
+              design.md B5): in the app only. */}
+          {apple.here && (
+            <AppleButton
+              pending={apple.pending}
+              disabled={busy}
+              onPress={() => void apple.start()}
+              describedBy={apple.error ? "apple-error" : undefined}
+            />
+          )}
+          {apple.error && <FormError id="apple-error">{apple.error}</FormError>}
+          {showGoogle && (
+            <button
+              type="button"
+              /* Held, not greyed, while the browser leaves: a faded button
+                 is what read as dead when somebody came back (25 Sep). */
+              onClick={() => {
+                if (!google.pending) void google.start();
+              }}
+              disabled={busy}
+              aria-disabled={google.pending || undefined}
+              aria-busy={google.pending || undefined}
+              /* Google's own button, the same one the introduction's
+                 account ask wears (D49): its edge is Google's, with the G
+                 and the words in it, so it is not an empty outline (#218)
+                 and not a third field (auth-6). No hover fill; .press
+                 answers the pointer. */
+              className={`${GOOGLE_BUTTON} transition-colors dur-base ease-out ${DISABLED_ONLY} ${apple.here ? "mt-3" : ""}`}
+            >
+              <GoogleMark />
+              {google.pending ? "Opening Google…" : "Continue with Google"}
+            </button>
+          )}
           {google.error && (
             <FormError id="google-error">{google.error}</FormError>
           )}
           {/* Not while the form signs in to an account: the tile above
               says then what that leaves behind. */}
-          {carrying && mode === "signup" && !signingIn && (
+          {social && carrying && mode === "signup" && !signingIn && (
             <p className="mt-2 text-center text-caption text-stone-400">
-              Your recordings attach to it the same way.
+              {apple.here && showGoogle ? "Your recordings attach to either the same way." : "Your recordings attach to it the same way."}
             </p>
           )}
 
-          <div className="mt-5 flex items-center gap-3" aria-hidden>
-            <span className="h-px flex-1 bg-edge" />
-            <span className="text-caption text-stone-400">or with email</span>
-            <span className="h-px flex-1 bg-edge" />
-          </div>
+          {social && (
+            <div className="mt-5 flex items-center gap-3" aria-hidden>
+              <span className="h-px flex-1 bg-edge" />
+              <span className="text-caption text-stone-400">or with email</span>
+              <span className="h-px flex-1 bg-edge" />
+            </div>
+          )}
 
-          <form onSubmit={submit} noValidate className="mt-4">
+          <form onSubmit={submit} noValidate className={social ? "mt-4" : ""}>
             <label className={LABEL_CLASS} htmlFor="email">
               Email
             </label>
@@ -610,10 +646,12 @@ function Address({ children }: { children: React.ReactNode }) {
  * Google's button (D49, Google's sign-in branding): white, a 1px #747775
  * edge and #1f1f1f words in light; #131314, #8e918f and #e3e3e3 in dark;
  * the unmodified 18px G before the words. A pill, as every tap is. The
- * introduction's account ask and /signin wear the same one.
+ * introduction's account ask and /signin wear the same one. 16 at the
+ * sides, so its words hold one line in the sign-in card on a 320 phone
+ * (238 wide), where 24 broke them over two (plan C2's look loop).
  */
 export const GOOGLE_BUTTON =
-  "press font-display flex min-h-12 w-full items-center justify-center gap-3 rounded-tap border border-[#747775] bg-white px-6 text-body font-bold text-[#1f1f1f] dark:border-[#8e918f] dark:bg-[#131314] dark:text-[#e3e3e3]";
+  "press font-display flex min-h-12 w-full items-center justify-center gap-3 rounded-tap border border-[#747775] bg-white px-4 text-body font-bold text-[#1f1f1f] dark:border-[#8e918f] dark:bg-[#131314] dark:text-[#e3e3e3]";
 
 /** Google's four-colour G, a brand mark and not an app icon, so it lives
     outside components/Icon.tsx (the one-set rule covers our own marks). */

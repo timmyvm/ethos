@@ -43,20 +43,40 @@ export const GUEST_COPY = {
   off: "The guest login is off.",
   /** Anything on the server's side. */
   failed: "That didn't go through. Try again.",
+  /**
+   * A guest sign-out (DELETE /api/guest) whose session is not a guest
+   * account: another tab or a refresh put a real one there. The phone
+   * then only signs out, and never shows this.
+   */
+  notGuest: "That isn't a guest account, so nothing was deleted.",
 } as const;
 
 /**
  * A limit's refusal, said as the app's other limit lines say theirs
  * (lib/rate-limit.ts `limitMessage`, lib/auth.ts `humanise`): what was
- * reached, then when it reopens.
+ * reached, then when it reopens. `made` is the room of the network
+ * bucket that refused: an address's, or an IPv6 /48's.
  */
-export function guestRefusal(kind: "guesses" | "address" | "full", v: RateVerdict): string {
+export function guestRefusal(
+  kind: "guesses" | "address" | "full",
+  v: RateVerdict,
+  made: number = LIMITS.guestMade.day
+): string {
   const when = retryWhen(v);
   if (kind === "guesses") return `Too many tries in a row. Try again in ${when}.`;
-  if (kind === "address") {
-    return `That's ${LIMITS.guestMade.day} guest accounts today on this network. It resets in ${when}.`;
-  }
+  if (kind === "address") return `That's ${made} guest accounts today on this network. It resets in ${when}.`;
   return `The guest login is full for today. It resets in ${when}.`;
+}
+
+/**
+ * One line each time `daily_cap` turns a guest sign-in away (the route's
+ * ceiling across everyone): the password is shared with every tester and
+ * with App Review, so a full day is either a busy one or someone burning
+ * it, and docs/guest-login.md says what to do about each. Nothing
+ * personal, no address.
+ */
+export function noteGuestLoginFull(v: RateVerdict, cap: number): void {
+  console.warn(JSON.stringify({ evt: "limit.guestlogin", cap, window: v.window, retry_after_s: v.retryAfterS }));
 }
 
 const HASH = /^scrypt:((?:[0-9a-f]{2}){8,}):([0-9a-f]{64})$/;

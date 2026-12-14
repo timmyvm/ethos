@@ -190,3 +190,23 @@ describe("ipv6Block", () => {
     expect(clientIp(new Headers({ "x-forwarded-for": "203.0.113.7, 10.0.0.1" }))).toBe("203.0.113.7");
   });
 });
+
+describe("ipv6Site", () => {
+  it("is the /48 an IPv6 caller's /64 stands in, so its 65,536 /64s count together", async () => {
+    const { clientIp, ipv6Site } = await import("./rate-limit");
+    const key = (ip: string) => clientIp(new Headers({ "x-forwarded-for": ip }));
+    const site = ipv6Site(key("2001:db8:abcd:12::1"));
+    expect(site).toBe("2001:db8:abcd::/48");
+    expect(ipv6Site(key("2001:0db8:abcd:ffff:1:2:3:4"))).toBe(site);
+    expect(ipv6Site(key("2001:db8:abce:12::1"))).not.toBe(site);
+    expect(ipv6Site(key("::1"))).toBe("0:0:0::/48");
+  });
+
+  it("is null for an IPv4 address, mapped or not, and for anything else", async () => {
+    const { clientIp, ipv6Site } = await import("./rate-limit");
+    expect(ipv6Site(clientIp(new Headers({ "x-forwarded-for": "203.0.113.9" })))).toBeNull();
+    expect(ipv6Site(clientIp(new Headers({ "x-forwarded-for": "::ffff:203.0.113.9" })))).toBeNull();
+    expect(ipv6Site("unknown")).toBeNull();
+    expect(ipv6Site("2001:db8::/48")).toBeNull();
+  });
+});

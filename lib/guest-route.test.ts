@@ -68,7 +68,7 @@ vi.mock("@/lib/rate-limit", async (importOriginal) => {
   };
 });
 
-import { POST } from "@/app/api/guest/route";
+import { DELETE, POST } from "@/app/api/guest/route";
 import { GUEST_COPY, hashGuestPassword } from "./guest-login";
 import { guestAddressFor, isGuestAccount } from "./guest-address";
 
@@ -96,6 +96,18 @@ function post(body: unknown, { ip = "203.0.113.7", token }: { ip?: string; token
 
 const signIn = (password = PASSWORD, opts?: { ip?: string; token?: string }) =>
   post({ email: "guest@speakethos.com", password }, opts);
+
+/** A guest's sign-out: DELETE /api/guest with this session, or none. */
+function signOut(token?: string) {
+  const req = new Request("http://test.local/api/guest", {
+    method: "DELETE",
+    headers: token ? { authorization: `Bearer ${token}` } : {},
+  });
+  return DELETE(req as unknown as NextRequest);
+}
+
+/** The i-th /64 inside one IPv6 /48. */
+const inSite = (i: number, site = "2001:db8:7") => `${site}:${i.toString(16)}::1`;
 
 /** The guest accounts that exist now. */
 function guests(): string[] {
@@ -186,7 +198,58 @@ describe("a wrong password", () => {
   });
 });
 
+describe("guesses from one IPv6 /48", () => {
+  it("stop at twenty an hour however many /64s they spread over, and not on another /48", async () => {
+    for (let i = 0; i < 20; i++) expect((await signIn(`guess ${i}`, { ip: inSite(i) })).status, `guess ${i}`).toBe(401);
+    const stopped = await signIn(PASSWORD, { ip: inSite(20) });
+    expect(stopped.status).toBe(429);
+    expect((await stopped.json()).error).toBe("Too many tries in a row. Try again in about 40 minutes.");
+    expect(db.state.created).toEqual([]);
+    // A refused guess counts nowhere: the /64 it came from keeps its room.
+    expect(h.slots.get("guestguess:ip:2001:db8:7:14::/64") ?? 0).toBe(0);
+    expect((await signIn(PASSWORD, { ip: inSite(0, "2001:db8:8") })).status).toBe(200);
+  });
+
+  it("are counted on the /64 and the /48 both, and a right one gives both back", async () => {
+    expect((await signIn(PASSWORD, { ip: inSite(1) })).status).toBe(200);
+    expect(h.slots.get("guestguess:ip:2001:db8:7:1::/64")).toBe(0);
+    expect(h.slots.get("guestguess:site:2001:db8:7::/48")).toBe(0);
+    expect((await signIn("a guess", { ip: inSite(1) })).status).toBe(401);
+    expect(h.slots.get("guestguess:ip:2001:db8:7:1::/64")).toBe(1);
+    expect(h.slots.get("guestguess:site:2001:db8:7::/48")).toBe(1);
+  });
+
+  it("leave an IPv4 address on its own bucket alone", async () => {
+    await signIn("a guess", { ip: "198.51.100.4" });
+    expect([...h.slots.keys()].filter((k) => k.includes(":site:"))).toEqual([]);
+  });
+});
+
 describe("the ceilings on making accounts", () => {
+  it("allow ten a day on one IPv6 /48, however many /64s, then say so", async () => {
+    for (let i = 0; i < 10; i++) expect((await signIn(PASSWORD, { ip: inSite(i) })).status, `account ${i}`).toBe(200);
+    const eleventh = await signIn(PASSWORD, { ip: inSite(10) });
+    expect(eleventh.status).toBe(429);
+    expect((await eleventh.json()).error).toBe("That's 10 guest accounts today on this network. It resets in about 9 hours.");
+    expect(guests()).toHaveLength(10);
+    // The refused one took no slot from the /64 it came from, or from everyone's ceiling.
+    expect(h.slots.get("guestmade:ip:2001:db8:7:a::/64") ?? 0).toBe(0);
+    expect(h.slots.get("guestlogin:all")).toBe(10);
+    expect((await signIn(PASSWORD, { ip: inSite(0, "2001:db8:8") })).status).toBe(200);
+  });
+
+  it("log one line, with nothing personal in it, each time daily_cap turns someone away", async () => {
+    await setRow({ daily_cap: 1 });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    expect((await signIn(PASSWORD, { ip: "198.51.100.1" })).status).toBe(200);
+    expect(warn).not.toHaveBeenCalled();
+    expect((await signIn(PASSWORD, { ip: "198.51.100.2" })).status).toBe(429);
+    expect(warn).toHaveBeenCalledTimes(1);
+    const line = JSON.parse(String(warn.mock.calls[0][0]));
+    expect(line).toEqual({ evt: "limit.guestlogin", cap: 1, window: "day", retry_after_s: 9 * 3600 });
+    expect(String(warn.mock.calls[0][0])).not.toContain("198.51.100");
+  });
+
   it("allow five a day on one address, then say so", async () => {
     for (let i = 0; i < 5; i++) expect((await signIn()).status).toBe(200);
     const sixth = await signIn();
@@ -287,5 +350,59 @@ describe("a device already in an account", () => {
     h.sessions.set("tok_guest", { id: first, anonymous: false, email: guestAddressFor(first) });
     expect((await signIn("a guess", { token: "tok_guest" })).status).toBe(401);
     expect(db.state.deletedUsers).toEqual([]);
+  });
+});
+
+describe("signing out of a guest account (DELETE)", () => {
+  async function aGuest(): Promise<string> {
+    await signIn(PASSWORD, { ip: "198.51.100.20" });
+    const [id] = guests();
+    db.put("reps", { id: "take-guest", user_id: id, audio_path: `${id}/take.webm` });
+    h.sessions.set("tok_guest", { id, anonymous: false, email: guestAddressFor(id) });
+    return id;
+  }
+
+  it("deletes the session's guest account and everything in it", async () => {
+    const id = await aGuest();
+    const res = await signOut("tok_guest");
+    expect(res.status).toBe(200);
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(db.state.deletedUsers).toEqual([id]);
+    expect(db.state.removedAudio).toEqual([`${id}/take.webm`]);
+    expect(db.row("reps", id)).toBeUndefined();
+  });
+
+  it("answers 409 for a real account, deleting nothing, even when its user_metadata claims to be a guest", async () => {
+    const res = await signOut("tok_real");
+    expect(res.status).toBe(409);
+    expect((await res.json()).error).toBe(GUEST_COPY.notGuest);
+    expect(db.state.deletedUsers).toEqual([]);
+    expect(db.state.removedAudio).toEqual([]);
+    expect(db.state.users.has(REAL)).toBe(true);
+    expect(db.row("reps", REAL)).toBeDefined();
+  });
+
+  it("asks for a session, and deletes nothing without one", async () => {
+    expect((await signOut()).status).toBe(401);
+    expect((await signOut("tok_forged")).status).toBe(401);
+    expect(db.state.deletedUsers).toEqual([]);
+  });
+
+  it("calls an account already gone done", async () => {
+    const id = await aGuest();
+    expect((await signOut("tok_guest")).status).toBe(200);
+    expect((await signOut("tok_guest")).status).toBe(200);
+    expect(db.state.deletedUsers).toEqual([id]);
+  });
+
+  it("says so when the deletion stops part way, the account still there", async () => {
+    const id = await aGuest();
+    db.state.fail.push({ table: "storage:audio", op: "remove", error: { code: "XX000", message: "storage down" } });
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    const res = await signOut("tok_guest");
+    expect(res.status).toBe(502);
+    expect((await res.json()).error).toBe(GUEST_COPY.failed);
+    expect(err).toHaveBeenCalled();
+    expect(db.state.users.has(id)).toBe(true);
   });
 });

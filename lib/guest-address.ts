@@ -76,3 +76,10 @@ export function withoutGuestAccounts<T extends { user_id: string | null }>(
   if (!guests || guests.size === 0) return rows;
   return rows.filter((r) => r.user_id === null || !guests.has(r.user_id));
 }
+
+/**
+ * What /active says when the guest list could not be read
+ * (lib/guest-accounts.ts `guestAccountIds` null): its testers and north
+ * star may then hold guest accounts.
+ */
+export const GUESTS_UNREAD_LINE = "Guest accounts didn't load, so these counts may include them.";

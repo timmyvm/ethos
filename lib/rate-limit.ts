@@ -104,12 +104,26 @@ export const LIMITS = {
    */
   guestGuess: { hour: 10, day: 30 },
   /**
+   * The same wrong guesses across an IPv6 caller's whole /48
+   * (`ipv6Site`). A tunnel broker or a host hands one customer a /48 for
+   * free, which is 65,536 /64s, each a fresh `guestGuess` bucket: about
+   * two million guesses a day from one sign-up. Counted beside the /64's
+   * own, a /48 gets twice one /64's room and no more.
+   */
+  guestGuessSite: { hour: 20, day: 60 },
+  /**
    * Guest accounts the guest login makes, per address: five a day. A
    * tester signs in on a phone or two; past five it is a script making
    * accounts. Across everyone the ceiling is the guest_login row's
    * `daily_cap` (40 by default), passed as `limits`.
    */
   guestMade: { hour: 5, day: 5 },
+  /**
+   * And per IPv6 /48 (`ipv6Site`): ten a day. Without it, one free /48
+   * made eight /64s of five each and filled the default `daily_cap` of
+   * 40 for everyone, App Review's demo sign-in included.
+   */
+  guestMadeSite: { hour: 10, day: 10 },
 } as const;
 
 /** Every guest account the guest login makes, everywhere, together: its `daily_cap`. */
@@ -248,6 +262,18 @@ export function ipv6Block(ip: string): string | null {
   const groups = [...head, ...Array<string>(gap).fill("0"), ...tail];
   if (groups.length !== 8 || groups.some((g) => !/^[0-9a-f]{1,4}$/.test(g))) return null;
   return `${groups.slice(0, 4).map((g) => g.replace(/^0+(?=.)/, "")).join(":")}::/64`;
+}
+
+/**
+ * The /48 an IPv6 caller's /64 stands in (`clientIp`'s key, "a:b:c:d::/64"),
+ * or null for an IPv4 address or anything else. A /48 is what one
+ * customer of a tunnel broker or a host is given, so a limit that has to
+ * hold against one customer (the guest login's, docs/guest-login.md)
+ * counts here as well as on the /64.
+ */
+export function ipv6Site(key: string): string | null {
+  const m = /^([0-9a-f]{1,4}):([0-9a-f]{1,4}):([0-9a-f]{1,4}):[0-9a-f]{1,4}::\/64$/.exec(key);
+  return m ? `${m[1]}:${m[2]}:${m[3]}::/48` : null;
 }
 
 /**

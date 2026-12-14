@@ -1019,16 +1019,24 @@ export async function signIn(
  * refreshes it as it refreshes every other.
  *
  * A device already in a guest account sends that session along, and the
- * server deletes that account first; the phone is then emptied of it as
- * a sign-out would (`emptyDevice`). Any other session is left as every
- * sign-in leaves it, and is never sent.
+ * server deletes that account first. Any other session is never sent,
+ * and its account is left on the server as every sign-in leaves it.
+ *
+ * Whatever account the device was in, it now belongs to a fresh one, so
+ * the phone is emptied of the last one before the new session is set
+ * (`forgetAccountCopies`, `emptyDevice`): its held numbers, carried cue
+ * (a sentence of that person's own words), answers and settings are
+ * never the new guest account's to show. Only a guest's held recordings
+ * go with it, since its account is gone; any other account's stay
+ * parked for it (lib/rep-outbox.ts `ownedBy`), never sent as the guest.
  */
 export async function guestSignIn(password: string): Promise<AuthResult> {
   if (!password) return { ok: false, error: "Enter your password.", field: "password" };
   const db = supabaseBrowser();
   if (!db) return { ok: false, error: "Accounts aren't configured yet." };
   const { data: held } = await db.auth.getSession().catch(() => ({ data: { session: null } }));
-  const prior = held.session && isGuestAccount(held.session.user) ? held.session : null;
+  const replacing = held.session ?? null;
+  const prior = replacing && isGuestAccount(replacing.user) ? replacing : null;
   let res: Response;
   try {
     res = await fetch("/api/guest", {
@@ -1054,9 +1062,9 @@ export async function guestSignIn(password: string): Promise<AuthResult> {
       ...(res.status === 401 ? { field: "password" as const } : {}),
     };
   }
-  if (prior) {
+  if (replacing) {
     forgetAccountCopies();
-    emptyDevice();
+    emptyDevice({ keepOutbox: !prior });
   }
   const set = await db.auth.setSession({
     access_token: tokens.access_token,
@@ -1123,15 +1131,45 @@ export const GUEST_SIGN_OUT_LINE = "Signing out deletes this guest account and i
 
 /**
  * Signing out of a guest login's account is deleting it (docs/guest-login.md):
- * Delete my account's own path (DELETE /api/account), its rows, its
- * stored audio and the account, then this phone emptied as it is after
- * that (`emptyDevice`). A delete that does not go through still signs
- * out: nobody can sign in to that account again, and the hourly sweep
- * deletes it within 7 days.
+ * DELETE /api/guest, which deletes the account its session names, rows,
+ * stored audio and all, through Delete my account's path, and only when
+ * the auth server says the guest login made it. Then this phone is
+ * emptied as it is after Delete my account (`emptyDevice`).
+ *
+ * The session is the one this browser holds at the tap, never the one a
+ * page drew: another tab's sign-in, a refresh or an OAuth return can have
+ * put a real account here since. A real account is only signed out,
+ * whether this phone sees it first or the server answers 409, and its
+ * phone is left as a sign-out leaves it. A delete that does not go
+ * through still signs the guest account out: nobody can sign in to it
+ * again, and the hourly sweep deletes it within 7 days.
  */
 export async function signOutGuest(): Promise<void> {
-  const gone = await deleteAccount().catch(() => ({ ok: false }) as AuthResult);
-  if (!gone.ok) await signOut().catch(() => {});
+  const db = supabaseBrowser();
+  if (!db) return;
+  const { data } = await db.auth.getSession().catch(() => ({ data: { session: null } }));
+  const held = data.session;
+  if (!held || !isGuestAccount(held.user)) {
+    await signOut().catch(() => {});
+    return;
+  }
+  let status = 0;
+  try {
+    const res = await fetch("/api/guest", {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${held.access_token}` },
+    });
+    status = res.status;
+  } catch {}
+  if (status === 409) {
+    await signOut().catch(() => {});
+    return;
+  }
+  /* Only the guest account's own session is ended here: one another tab
+     signed in to in the meantime is that tab's, and is left be. */
+  const { data: now } = await db.auth.getSession().catch(() => ({ data: { session: null } }));
+  if (now.session && now.session.user.id !== held.user.id) return;
+  await db.auth.signOut().catch(() => {});
   forgetAccountCopies();
   emptyDevice();
 }

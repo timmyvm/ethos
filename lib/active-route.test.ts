@@ -15,8 +15,10 @@ const reads: { table: string; columns: string }[] = [];
 let dbFounders: string[] = [];
 const rpcs: [string, Record<string, unknown>][] = [];
 const T1 = "0b5e7a21-6c3d-4f8e-8a1b-2d9c4e6f7a10";
-/* The guest login's accounts (docs/guest-login.md), as guest_accounts() lists them. */
+/* The guest login's accounts (docs/guest-login.md), as guest_account_page() lists them. */
 let guestIds: string[] = [];
+/* What guest_account_page() fails with, or null: PGRST202 is a database before 0041. */
+let guestError: { code: string; message: string } | null = null;
 const ME = "c0a013e2-0000-4000-8000-000000000000";
 
 const TABLES: Record<string, unknown[]> = {
@@ -58,7 +60,10 @@ vi.mock("@/lib/db", () => ({
     rpc: async (fn: string, args: Record<string, unknown>) => {
       rpcs.push([fn, args]);
       if (fn === "is_founder_email") return { data: dbFounders.includes(String(args.addr)), error: null };
-      if (fn === "guest_accounts" && guestIds.length) return { data: guestIds.map((id) => ({ id })), error: null };
+      if (fn === "guest_account_page") {
+        if (guestError) return { data: null, error: guestError };
+        return { data: guestIds.map((id) => ({ id, created_at: "2026-10-31T03:00:00Z" })), error: null };
+      }
       return { data: null, error: { message: "no such function" } };
     },
   }),
@@ -78,6 +83,7 @@ beforeEach(() => {
   reads.length = 0;
   rpcs.length = 0;
   dbFounders = [];
+  guestError = null;
   process.env.ADMIN_EMAILS = "timothy@example.com";
 });
 
@@ -113,7 +119,7 @@ describe("GET /api/active", () => {
     // The gate's one question, then, once in, the guest accounts the counts leave out.
     expect(rpcs).toEqual([
       ["is_founder_email", { addr: "timothy@example.com" }],
-      ["guest_accounts", { p_older_than_hours: 0, p_limit: 1000 }],
+      ["guest_account_page", {}],
     ]);
   });
 
@@ -164,6 +170,20 @@ describe("GET /api/active", () => {
       TABLES.reps.pop();
       guestIds = [];
     }
+  });
+
+  it("says the guest accounts were left out, and says so when their list did not load", async () => {
+    user = { id: ME, email: "Timothy@Example.com", email_confirmed_at: "2026-10-01T00:00:00Z" };
+    expect(((await (await get()).json()) as { guests: string }).guests).toBe("left-out");
+    // A database before 0041 holds no guest account to leave out.
+    guestError = { code: "PGRST202", message: "Could not find the function" };
+    expect(((await (await get()).json()) as { guests: string }).guests).toBe("left-out");
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    guestError = { code: "57014", message: "statement timeout" };
+    const res = await get();
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { guests: string }).guests).toBe("unread");
+    err.mockRestore();
   });
 
   it("shows whether the reminder clock is ticking, and which secret it carries", async () => {

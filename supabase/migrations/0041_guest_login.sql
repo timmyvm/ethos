@@ -18,11 +18,16 @@
 --    linked, and a guest account links no other way in and never changes
 --    its address. The app refuses all of these before they reach the
 --    auth server too (lib/guest-address.ts); this is the part a script
---    calling the auth server directly cannot get past.
+--    calling the auth server directly cannot get past. It holds writes
+--    only: mail the auth server sends without writing an address (a
+--    reset or magic link asked for an existing guest address) or before
+--    the write these triggers refuse (an email change to a reserved
+--    address) still goes, so docs/guest-login.md's Going live makes
+--    guest.speakethos.com unable to take mail.
 --
--- 3. public.guest_accounts(): the guest accounts the server made, flag
---    and address both, oldest first: what the 7-day sweep and /active's
---    counts read (service role only).
+-- 3. public.guest_accounts() and public.guest_account_page(): the guest
+--    accounts the server made, flag and address both, oldest first: what
+--    the 7-day sweep and /active's counts read (service role only).
 --
 -- Safe to run twice.
 
@@ -140,21 +145,20 @@ begin
 end
 $$;
 
--- A host that refuses triggers on its auth tables still gets the table
--- and the function below: the notice says the database holds no
--- reservation, and the app's own checks stand alone.
-do $$
-begin
-  create or replace trigger guard_reserved_email
-    before insert or update of email, email_change on auth.users
-    for each row execute function private.guard_user_email();
-  create or replace trigger guard_reserved_email
-    before insert or update of identity_data, provider on auth.identities
-    for each row execute function private.guard_identity_email();
-exception when insufficient_privilege then
-  raise notice 'guest_login: no trigger on the auth tables (%); reserved addresses are held by the app alone', sqlerrm;
-end
-$$;
+-- A host that refuses triggers on its auth tables fails this whole file,
+-- loudly, rather than leaving a notice to scroll past: without them a
+-- script calling the auth server with the public key signs up as a
+-- reserved address, and the app's own checks are only a form's. Nothing
+-- here is applied then (the SQL editor and `supabase db push` both run a
+-- file as one transaction), so the guest login stays off: with no row,
+-- every guest sign-in reads "The guest login is off." docs/guest-login.md's
+-- Going live checks both triggers are there.
+create or replace trigger guard_reserved_email
+  before insert or update of email, email_change on auth.users
+  for each row execute function private.guard_user_email();
+create or replace trigger guard_reserved_email
+  before insert or update of identity_data, provider on auth.identities
+  for each row execute function private.guard_identity_email();
 
 -- An account that already holds a reserved address and is not a guest
 -- the server made: the guest login can never reach it. Said here, never
@@ -173,7 +177,8 @@ $$;
 
 -- The guest accounts the server made: the flag in app_metadata, which
 -- only the service role can set, and the address naming the account's
--- own id. Oldest first; `p_older_than_hours` 0 is all of them.
+-- own id. Oldest first; `p_older_than_hours` 0 is all of them. What the
+-- 7-day sweep reads.
 create or replace function public.guest_accounts(p_older_than_hours integer default 0, p_limit integer default 1000)
 returns table (id uuid, created_at timestamptz)
 language sql
@@ -191,3 +196,26 @@ as $$
 $$;
 revoke all on function public.guest_accounts(integer, integer) from public, anon, authenticated;
 grant execute on function public.guest_accounts(integer, integer) to service_role;
+
+-- The same accounts, every one, a page of 1000 (PostgREST's max_rows) at
+-- a time: each page starts after the last row's (created_at, id), so
+-- /active leaves out every guest account however many a stalled sweep
+-- has left (lib/guest-accounts.ts `guestAccountIds`).
+create or replace function public.guest_account_page(p_after_created timestamptz default null, p_after_id uuid default null)
+returns table (id uuid, created_at timestamptz)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select u.id, u.created_at
+    from auth.users u
+   where u.raw_app_meta_data ->> 'guest_login' = 'true'
+     and lower(u.email) = private.guest_address(u.id)
+     and (p_after_created is null
+          or (u.created_at, u.id) > (p_after_created, coalesce(p_after_id, '00000000-0000-0000-0000-000000000000'::uuid)))
+   order by u.created_at, u.id
+   limit 1000
+$$;
+revoke all on function public.guest_account_page(timestamptz, uuid) from public, anon, authenticated;
+grant execute on function public.guest_account_page(timestamptz, uuid) to service_role;

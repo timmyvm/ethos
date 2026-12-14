@@ -22,8 +22,10 @@
  * The answer is the aggregate (lib/active.ts `activeView`) and is never
  * cached. The guest login's accounts (docs/guest-login.md) are in none
  * of it: its testers and its north star are real people
- * (lib/guest-accounts.ts `guestAccountIds`). The take log keeps their
- * takes, since it times the server's work and holds no account.
+ * (lib/guest-accounts.ts `guestAccountIds`, every page of them). When
+ * that list cannot be read, `guests` says "unread" and the page says its
+ * counts may hold guest accounts. The take log keeps their takes, since
+ * it times the server's work and holds no account.
  */
 
 import { northStar, type StarWeek } from "@/lib/north-star";
@@ -97,7 +99,9 @@ export async function GET(req: NextRequest) {
       readTakes(db, now),
       readNorthStar(db, user.id, now, guests),
     ]);
-    return json({ view, clock, takes, star });
+    /* "unread": the guest list could not be read, so the counts may hold
+       guest accounts, and the page says so (lib/guest-accounts.ts). */
+    return json({ view, clock, takes, star, guests: guests === null ? "unread" : "left-out" });
   } catch (e) {
     console.error("active: read failed", (e as { message?: string })?.message);
     return json({ error: "Read failed." }, 502);

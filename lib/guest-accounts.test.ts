@@ -9,7 +9,7 @@ vi.mock("@/lib/stripe", () => ({
   stripeLivemode: () => false,
 }));
 
-import { GUEST_KEEP_DAYS, guestAccountIds, sweepGuestAccounts, wipeGuestAccount } from "./guest-accounts";
+import { GUEST_IDS_PAGE, GUEST_KEEP_DAYS, guestAccountIds, sweepGuestAccounts, wipeGuestAccount } from "./guest-accounts";
 
 /*
  * The guest login's accounts, removed (docs/guest-login.md): the wipe a
@@ -165,11 +165,68 @@ describe("the sweep", () => {
   });
 });
 
+/** guest_account_page() over these rows, as 0041 answers it: oldest first, a thousand after the cursor. */
+function pages(rows: { id: string; created_at: string }[], asked: unknown[] = []) {
+  const sorted = [...rows].sort((a, b) => (a.created_at === b.created_at ? (a.id < b.id ? -1 : 1) : a.created_at < b.created_at ? -1 : 1));
+  return (args: Record<string, unknown>) => {
+    asked.push(args);
+    const at = args.p_after_created as string | undefined;
+    const id = (args.p_after_id as string | undefined) ?? "";
+    const after = at ? sorted.filter((r) => r.created_at > at || (r.created_at === at && r.id > id)) : sorted;
+    return after.slice(0, GUEST_IDS_PAGE);
+  };
+}
+
 describe("the guest ids /active leaves out", () => {
-  it("come from the database's list, or null when it cannot be read", async () => {
+  it("come from the database's list", async () => {
     const db = world();
-    expect(await guestAccountIds(db.asClient())).toBeNull();
-    db.state.rpc.guest_accounts = [{ id: GUEST }, { id: OLD_GUEST }];
+    db.state.rpc.guest_account_page = pages([
+      { id: GUEST, created_at: daysAgo(1) },
+      { id: OLD_GUEST, created_at: daysAgo(8) },
+    ]);
     expect(await guestAccountIds(db.asClient())).toEqual(new Set([GUEST, OLD_GUEST]));
+  });
+
+  it("are every one of them, past a thousand: a sweep that fell behind never lets guests into the counts", async () => {
+    const db = world();
+    const many = Array.from({ length: 2345 }, (_, i) => ({
+      id: `0e5b1d3c-4a2f-4c6e-9b8a-${String(i).padStart(12, "0")}`,
+      // Some share a second, so the cursor needs the id as well as the time.
+      created_at: new Date(NOW.getTime() - 30 * 86_400_000 + Math.floor(i / 3) * 1000).toISOString(),
+    }));
+    const asked: unknown[] = [];
+    db.state.rpc.guest_account_page = pages(many, asked);
+    const ids = await guestAccountIds(db.asClient());
+    expect(ids?.size).toBe(2345);
+    expect(asked).toHaveLength(3);
+    expect(asked[0]).toEqual({});
+    expect(asked[1]).toEqual({ p_after_created: many[999].created_at, p_after_id: many[999].id });
+  });
+
+  it("are none on a database before 0041, where no guest account can exist", async () => {
+    const db = world();
+    db.state.rpc.guest_account_page = [];
+    db.state.fail.push({ table: "rpc:guest_account_page", op: "call", error: { code: "PGRST202", message: "Could not find the function" } });
+    expect(await guestAccountIds(db.asClient())).toEqual(new Set());
+  });
+
+  it("are null, and logged, when the list fails any other way, so the page can say its counts may hold guests", async () => {
+    const db = world();
+    const err = vi.spyOn(console, "error").mockImplementation(() => {});
+    db.state.rpc.guest_account_page = [];
+    db.state.fail.push({ table: "rpc:guest_account_page", op: "call", error: { code: "57014", message: "statement timeout" } });
+    expect(await guestAccountIds(db.asClient())).toBeNull();
+    // A later page failing is no better than the first.
+    db.state.rpc.guest_account_page = pages(
+      Array.from({ length: GUEST_IDS_PAGE + 5 }, (_, i) => ({ id: `id-${String(i).padStart(5, "0")}`, created_at: daysAgo(2) }))
+    );
+    const client = db.asClient();
+    const rpc = client.rpc.bind(client);
+    let calls = 0;
+    (client as unknown as { rpc: (n: string, a: unknown) => unknown }).rpc = (name: string, args: unknown) =>
+      ++calls === 2 ? Promise.resolve({ data: null, error: { code: "57014", message: "statement timeout" } }) : rpc(name as never, args as never);
+    expect(await guestAccountIds(client)).toBeNull();
+    expect(err).toHaveBeenCalled();
+    err.mockRestore();
   });
 });

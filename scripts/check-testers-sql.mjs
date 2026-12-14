@@ -800,6 +800,8 @@ for (const role of ["anon", "authenticated"]) {
       q("update public.guest_login set enabled = false returning email").then((r) => { if (r.rows.length === 0) throw new Error("0 rows"); return r; })));
     await expectRefused(`${role} lists the guest accounts`, () => as(role, role === "anon" ? null : B, () =>
       q("select * from public.guest_accounts(0, 10)")));
+    await expectRefused(`${role} pages through the guest accounts`, () => as(role, role === "anon" ? null : B, () =>
+      q("select * from public.guest_account_page()")));
   }
 
   // Reserved addresses: nobody holds or moves to one but a guest account
@@ -855,6 +857,8 @@ for (const role of ["anon", "authenticated"]) {
       if (JSON.stringify(ids) !== JSON.stringify([G1, G2].sort())) throw new Error(JSON.stringify(ids));
       const stale = await q("select id from public.guest_accounts(168, 100)");
       if (stale.rows.length !== 1 || stale.rows[0].id !== G2) throw new Error(JSON.stringify(stale.rows));
+      const paged = await q("select id from public.guest_account_page()");
+      if (JSON.stringify(paged.rows.map((r) => r.id).sort()) !== JSON.stringify([G1, G2].sort())) throw new Error(JSON.stringify(paged.rows));
       return "2 guests, 1 past 7 days";
     } finally {
       await ex("reset role;");

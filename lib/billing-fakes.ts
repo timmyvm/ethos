@@ -754,7 +754,11 @@ export function fakeDb(users: string[]) {
     accounts: new Map<string, { email?: string; app_metadata?: Row; user_metadata?: Row; created_at?: string }>(),
     /** Every auth.admin.createUser call, as it was asked. */
     created: [] as Row[],
-    /** Database functions by name and what they return (client.rpc). Any other name throws, as before. */
+    /**
+     * Database functions by name and what they return (client.rpc), or a
+     * function of the call's arguments that returns it. Any other name
+     * throws, as before.
+     */
     rpc: {} as Record<string, unknown>,
     /** Fail the next `op` on `table` with this error. */
     fail: [] as { table: string; op: string; error: DbError }[],
@@ -956,11 +960,14 @@ export function fakeDb(users: string[]) {
     from(table: string) {
       return new Query(table);
     },
-    rpc(name: string) {
+    rpc(name: string, args: Record<string, unknown> = {}) {
       if (!Object.hasOwn(state.rpc, name)) throw new TypeError("db.rpc is not a function");
       const injected = failure(`rpc:${name}`, "call");
       if (injected) return Promise.resolve({ data: null, error: injected });
-      return Promise.resolve({ data: clone(state.rpc[name]), error: null });
+      const answer = state.rpc[name];
+      // A function answers from the call's arguments, as a database function does.
+      const data = typeof answer === "function" ? (answer as (a: Record<string, unknown>) => unknown)(args) : answer;
+      return Promise.resolve({ data: clone(data), error: null });
     },
     storage: {
       from(bucket: string) {

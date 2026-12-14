@@ -2,8 +2,8 @@
  * The guest login's accounts, removed (docs/guest-login.md): the one a
  * device is in when it signs in with the guest login again, and every
  * one past 7 days, swept on the hourly reminder tick
- * (app/api/push/cron). Signing out of one is Delete my account itself,
- * asked by the phone (lib/auth.ts `signOutGuest`).
+ * (app/api/push/cron), and the one a guest signs out of (DELETE
+ * /api/guest, asked by lib/auth.ts `signOutGuest`).
  *
  * Each goes through Delete my account's own path
  * (lib/account-delete.ts): the rows, the stored audio and the photo, a
@@ -115,18 +115,56 @@ export async function sweepGuestAccounts(
   return report;
 }
 
+/** A page of guest ids: guest_account_page()'s own size, and PostgREST's max_rows. */
+export const GUEST_IDS_PAGE = 1000;
+
+/** More pages than this is a list that never ends: a hundred thousand guest accounts. */
+const GUEST_IDS_MAX_PAGES = 100;
+
+/** The database has no guest_account_page() (0041 not applied): PostgREST's PGRST202, Postgres's 42883. */
+function noSuchFunction(error: { code?: string } | null): boolean {
+  return error?.code === "PGRST202" || error?.code === "42883";
+}
+
 /**
  * The ids of every guest account, for the counts that leave them out
- * (/active's testers and north star). Null when the list cannot be read.
+ * (/active's testers and north star): every page of them, keyset on the
+ * list's own order (0041 `guest_account_page`: created_at, then id), so a
+ * sweep that fell behind never lets the thousand-and-first into the
+ * counts. A database before 0041 has no guest accounts, so its missing
+ * function is an empty list. Null for anything else, logged: the page
+ * then says its counts may hold guest accounts.
  */
 export async function guestAccountIds(db: SupabaseClient): Promise<Set<string> | null> {
+  type Row = { id?: unknown; created_at?: unknown };
+  const ids = new Set<string>();
+  /** The last row of the page before: the next page starts after it. */
+  let afterAt: string | null = null;
+  let afterId: string | null = null;
   try {
-    const { data, error } = await db.rpc("guest_accounts", { p_older_than_hours: 0, p_limit: 1000 });
-    if (error) return null;
-    return new Set(
-      ((data as { id?: unknown }[] | null) ?? []).map((r) => r?.id).filter((id): id is string => typeof id === "string")
-    );
-  } catch {
+    for (let page = 0; page < GUEST_IDS_MAX_PAGES; page++) {
+      const args: Record<string, string> = afterAt && afterId ? { p_after_created: afterAt, p_after_id: afterId } : {};
+      const read: { data: unknown; error: { code?: string; message: string } | null } = await db.rpc("guest_account_page", args);
+      if (read.error) {
+        if (page === 0 && noSuchFunction(read.error)) return ids;
+        console.error("guest ids: list unread", read.error.code ?? read.error.message);
+        return null;
+      }
+      const rows: Row[] = (read.data as Row[] | null) ?? [];
+      for (const r of rows) if (typeof r?.id === "string") ids.add(r.id);
+      if (rows.length < GUEST_IDS_PAGE) return ids;
+      const last: Row = rows[rows.length - 1];
+      if (typeof last?.id !== "string" || typeof last.created_at !== "string" || last.id === afterId) {
+        console.error("guest ids: a full page with no way past it");
+        return null;
+      }
+      afterAt = last.created_at;
+      afterId = last.id;
+    }
+    console.error("guest ids: more pages than", GUEST_IDS_MAX_PAGES);
+    return null;
+  } catch (e) {
+    console.error("guest ids: list unread", (e as Error).message);
     return null;
   }
 }

@@ -1,9 +1,10 @@
 # The guest login
 
 One shared email and password for TestFlight testers and App Review:
-**guest@speakethos.com** and a password that lives only in the
+**guest@speakethos.com** and a generated password that lives only in the
 `public.guest_login` row (as a hash), in App Store Connect and in
-Timothy's head. It is never written in this repository, which is public.
+Timothy's password manager. It is never written in this repository,
+which is public.
 
 The same credentials are **App Review's demo account** (App Store
 Connect, the app's version page, App Review Information, Sign-in
@@ -43,38 +44,78 @@ is the server's, the password nobody's, and it links nothing.
 
 - **Signing out deletes it.** Settings' Sign out, and the Account page's,
   say so first, in one line under the row: "Signing out deletes this
-  guest account and its recordings." The phone then asks `DELETE
-  /api/account`, Delete my account's own path (`lib/account-delete.ts`):
+  guest account and its recordings." The phone reads the session it
+  holds at the tap (never what the page drew: another tab, a refresh or
+  an OAuth return can have put a real account there since) and asks
+  `DELETE /api/guest`. The server deletes the account that session names
+  only when the auth server says the guest login made it (flag and
+  address), through Delete my account's own path (`lib/account-delete.ts`):
   the plan if one was bought, the photo and the stored audio, the
   rate-limit rows, then the auth user, whose cascade takes every row.
-  The phone is emptied as after Delete my account (`lib/device-empty.ts`).
-  A delete that does not go through still signs out; nobody can sign in
-  to that account again, and the sweep removes it.
-- **Signing in with the guest login again** on a device that is in a
-  guest account deletes that one first, on the server, before the new
-  one is made.
+  Any other account answers 409 with nothing deleted, and the phone only
+  signs it out. The phone is emptied as after Delete my account
+  (`lib/device-empty.ts`). A delete that does not go through still signs
+  out; nobody can sign in to that account again, and the sweep removes it.
+- **Signing in with the guest login** on a device that is already in an
+  account puts the device in a fresh one. A guest account is deleted
+  first, on the server, before the new one is made. Any other account is
+  left on the server as every sign-in leaves it. Either way the phone is
+  emptied of the last account before the new session is set: its held
+  numbers, carried cue, answers and settings. Only a guest's held
+  recordings go with it; any other account's stay parked for it and are
+  never sent as the guest.
 - **The sweep.** Every hourly reminder tick (`app/api/push/cron`, the
   database's pg_cron job and its backups) deletes up to ten guest
-  accounts older than 7 days, through the same path. The list comes from
+  accounts older than 7 days, through the same path. It starts as soon
+  as the tick's secret matches, before the push keys are checked, so a
+  deployment without them still sweeps. The list comes from
   `public.guest_accounts()` (0041: the flag and the address both, oldest
   first), and each account is checked again against the auth server
   before it goes: flag, address and age. An account whose user_metadata
   claims to be a guest is never touched. The tick's answer says
-  `guests: { swept, failed }`.
+  `guests: { swept, failed }`, on a 503 too.
 
 ## Limits
 
-- Per address: 10 wrong guesses an hour and 30 a day (`guestGuess`; a
-  right guess gives its slot back), and 5 guest accounts a day
-  (`guestMade`).
+- Per address (an IPv4 address, or an IPv6 /64): 10 wrong guesses an
+  hour and 30 a day (`guestGuess`; a right guess gives its slot back),
+  and 5 guest accounts a day (`guestMade`).
+- Per IPv6 /48, beside its /64s: 20 wrong guesses an hour and 60 a day
+  (`guestGuessSite`), and 10 guest accounts a day (`guestMadeSite`). A
+  /48 is free from a tunnel broker and holds 65,536 /64s, so without
+  these one sign-up could guess about two million times a day, or fill
+  the daily cap from eight of its /64s.
 - Across everyone: `daily_cap` new guest accounts a day (40 by default),
-  counted under `guestlogin:all`.
+  counted under `guestlogin:all`. Each sign-in it turns away logs one
+  line, `{"evt":"limit.guestlogin",...}`, in Vercel's logs.
 - The limiter failing refuses, as it does for every secret.
+
+The limits slow guessing; the password is what stops it. It is
+generated (below), about 79 bits, so even a full day of every limit's
+room never comes close.
 
 A refusal reads like the app's other limit lines: "Too many tries in a
 row. Try again in about 40 minutes.", "That's 5 guest accounts today on
 this network. It resets in about 9 hours.", "The guest login is full for
 today. It resets in about 3 hours."
+
+## While App Review has a build
+
+Everyone who holds the password can make guest accounts, and the daily
+cap is everyone's together: someone with eight IPv4 addresses (or four
+IPv6 /48s) can fill it for 24 hours, and App Review's demo sign-in then reads "The guest login is
+full for today." So, while a build is in review:
+
+1. Raise the cap, and put it back once the review is done:
+
+   ```sql
+   update public.guest_login set daily_cap = 200, updated_at = now();
+   ```
+
+2. Search Vercel's logs for `limit.guestlogin` now and then. A full day
+   while only a few testers are signing in means someone is burning it:
+   change the password (below), which shuts them out at once, and put
+   the new one in App Store Connect before the reviewer next signs in.
 
 ## Reserved addresses
 
@@ -86,19 +127,28 @@ account to one or links Google with one.
   guest's email-only save, Forgot?, and Settings' email change
   (`lib/guest-address.ts` `reservedEmail`, "That address is reserved. Use
   another email.").
-- The database refuses them for anything that asks the auth server
-  directly (0041's triggers on `auth.users` and `auth.identities`): no
-  user is made or moved to a reserved address except a guest account the
-  server made under its own id, a Google identity with one cannot be made
-  or linked, and a guest account links no other way in and never changes
-  its address. A sign-up with one fails before its confirmation mail.
-- No mail goes to a guest address: guest accounts are made confirmed,
-  the app never asks for a reset, link or confirmation to one, and
-  Checkout is given no email for a guest account, so Stripe asks the
-  buyer for theirs. A reset asked of the auth server directly for a
-  guest account's address could only go to a mailbox that does not
-  exist; a null MX record on guest.speakethos.com (`MX 0 .`) makes any
-  such send fail at once.
+- The database refuses every write of one, for anything that asks the
+  auth server directly (0041's triggers on `auth.users` and
+  `auth.identities`): no user is made or moved to a reserved address
+  except a guest account the server made under its own id, a Google
+  identity with one cannot be made or linked, and a guest account links
+  no other way in and never changes its address. A sign-up with one
+  fails before its confirmation mail.
+- The app sends no mail to a guest address: guest accounts are made
+  confirmed, the app never asks for a reset, link or confirmation to
+  one, and Checkout is given no email for a guest account, so Stripe
+  asks the buyer for theirs.
+- The database cannot stop every mail, though. The triggers hold writes
+  of an address, and the auth server sends some mail without one, or
+  before one: a reset or magic link asked with the public key for an
+  existing `guest-<id>@guest.speakethos.com` (it writes only its token
+  columns), and the email-change mail for a move to a reserved address
+  (sent before the write the trigger refuses). Each such mail bounces,
+  and bounces count against the sending mailbox (hello@speakethos.com,
+  docs/email.md). So Going live makes guest.speakethos.com refuse mail
+  at once (a null MX record), and makes guest@speakethos.com a real
+  address that takes mail. The full fix, for later, is a Send Email
+  auth hook that drops every reserved address before anything is sent.
 
 ## Left out of the counts
 
@@ -111,37 +161,56 @@ views never see one.
 ## Going live
 
 1. Apply `supabase/migrations/0041_guest_login.sql` in the SQL editor.
-   It is safe to run twice. Its notice says if the host refused the
-   triggers on the auth tables (then the app's own checks stand alone).
+   It is safe to run twice. If the host refuses its triggers on the
+   auth tables, the whole file fails and nothing is applied: the guest
+   login stays off until that is sorted. Then check both triggers are
+   there; this must return two rows, `auth.users` and `auth.identities`:
+
+   ```sql
+   select tgrelid::regclass from pg_trigger where tgname = 'guard_reserved_email';
+   ```
+
 2. **Delete the account that already holds guest@speakethos.com**
    (Authentication, Users): Timothy tried the normal sign-up before this
    shipped, and that unconfirmed account is never signed into, since the
    guest login is answered before the auth server. 0041's notice counts
    it.
-3. Pick the password (12 characters or more; it is shared with App
-   Review) and make its hash, below. Put the row in:
+3. **Make guest.speakethos.com refuse mail.** Required. In the
+   speakethos.com DNS, add a null MX record (RFC 7505): host `guest`,
+   type MX, priority 0, value `.` (`guest.speakethos.com. MX 0 .`), and
+   no other MX record on `guest`. A send to a guest account's address
+   then fails at once instead of being tried.
+4. **Make guest@speakethos.com take mail**: an alias of
+   hello@speakethos.com at the mail provider. An email-change mail to it
+   then lands in a real inbox and never bounces.
+5. Make the password and its hash with the command below, put the
+   password in Timothy's password manager, and put the row in:
 
    ```sql
    insert into public.guest_login (email, pass_hash)
    values ('guest@speakethos.com', '<the hash>');
    ```
 
-4. Put the email and password in App Store Connect: App Review
+6. Put the email and password in App Store Connect: App Review
    Information's sign-in, and TestFlight's test information.
-5. Optional: a null MX record on guest.speakethos.com.
 
-## Making the hash
+## Making the password and its hash
 
-One line, the password typed at a hidden prompt (never on the command
-line, where the shell keeps it):
+The password is generated, never chosen: a person's choice is the one
+thing the limits cannot make safe. One line makes both:
 
 ```sh
-read -rs P && printf %s "$P" | node -e 'const c=require("crypto"),s=c.randomBytes(16);let p="";process.stdin.on("data",d=>p+=d).on("end",()=>console.log("scrypt:"+s.toString("hex")+":"+c.scryptSync(p,s,32,{N:16384,r:8,p:1}).toString("hex")))'; unset P
+node -e 'const c=require("crypto"),a="abcdefghjkmnpqrstuvwxyz23456789",w=()=>Array.from({length:4},()=>a[c.randomInt(a.length)]).join(""),p=[w(),w(),w(),w()].join("-"),s=c.randomBytes(16);console.log(p);console.log("scrypt:"+s.toString("hex")+":"+c.scryptSync(p,s,32,{N:16384,r:8,p:1}).toString("hex"))'
 ```
 
-It prints `scrypt:<saltHex>:<hashHex>`. The row refuses anything else.
+It prints two lines, once: the password, four groups of four lowercase
+letters and digits with nothing that reads as another (no l, 1, o, 0 or
+i), easy to type on a phone, about 79 bits; then its hash,
+`scrypt:<saltHex>:<hashHex>`, which goes in the row. The row refuses
+anything else. Nothing is kept: the command line holds no secret, and
+the password is in the terminal only until it is closed.
 `lib/guest-login.test.ts` runs this exact line and checks the route
-accepts what it prints.
+accepts the password it prints.
 
 ## Turning it off
 
@@ -155,7 +224,7 @@ turns it back on.
 
 ## Changing the password
 
-Make a new hash (above), then:
+Make a new password and hash (above), then:
 
 ```sql
 update public.guest_login set pass_hash = '<the new hash>', updated_at = now();
@@ -170,16 +239,21 @@ signed in to their own accounts.
 update public.guest_login set daily_cap = 80, updated_at = now();
 ```
 
+Raise it while a build is in review (above).
+
 ## Code
 
 - `lib/guest-address.ts`: the addresses, `reservedEmail`,
   `isGuestAccount`, `withoutGuestAccounts`. No secrets; the browser reads it.
 - `lib/guest-login.ts`: the hash, the check, the refusals, the account.
-- `lib/guest-accounts.ts`: the wipe, the sweep, the guest ids.
+- `lib/guest-accounts.ts`: the wipe, the sweep, the guest ids (every
+  page of them; when they cannot be read, /active says its counts may
+  include guest accounts).
 - `lib/account-delete.ts`: Delete my account's path, shared.
-- `app/api/guest/route.ts`: the route.
+- `app/api/guest/route.ts`: the route. POST signs in, DELETE signs a
+  guest account out.
 - `supabase/migrations/0041_guest_login.sql`: the row, the reservation,
-  `guest_accounts()`.
+  `guest_accounts()` and `guest_account_page()`.
 - Tests: `lib/guest-login.test.ts`, `lib/guest-route.test.ts`,
   `lib/guest-accounts.test.ts`, `lib/guest-address.test.ts`;
   `scripts/check-testers-sql.mjs` tries 0041 on a real Postgres.

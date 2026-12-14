@@ -26,6 +26,8 @@
  * The same tick sweeps the guest login's accounts older than 7 days
  * (lib/guest-accounts.ts, docs/guest-login.md), up to ten a tick, each
  * through Delete my account's path; `guests` in the answer says how many.
+ * It starts as soon as the secret matches, before the push keys are
+ * checked, so a deployment without them still sweeps.
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -96,11 +98,23 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Not authorised." }, { status: 401 });
   }
 
+  const db = supabaseAdmin();
+  /* The guest login's accounts past 7 days (docs/guest-login.md), first
+     and beside the sends: it needs no push keys, so a deployment without
+     them still sweeps, and the hour's reminders never wait on it. Every
+     caller's tick sweeps; an account two ticks reach at once is simply
+     gone for the second. Every answer below waits for it. */
+  const sweeping = db ? sweepGuestAccounts(db).catch(() => null) : Promise.resolve(null);
+  const guests = async () => {
+    const swept = await sweeping;
+    return swept && { swept: swept.swept, failed: swept.failed };
+  };
+
   const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const priv = process.env.VAPID_PRIVATE_KEY;
   if (!pub || !priv) {
     return NextResponse.json(
-      { error: "VAPID keys aren't configured." },
+      { error: "VAPID keys aren't configured.", guests: await guests() },
       { status: 503 }
     );
   }
@@ -110,16 +124,10 @@ export async function GET(req: NextRequest) {
     priv
   );
 
-  const db = supabaseAdmin();
   if (!db) {
     return NextResponse.json({ error: "No database." }, { status: 503 });
   }
   await noteTick(db, secret, tickCaller(req.headers.get("user-agent")), new Date());
-  /* The guest login's accounts past 7 days (docs/guest-login.md), beside
-     the sends, so the hour's reminders never wait on it. Every caller's
-     tick sweeps; an account two ticks reach at once is simply gone for
-     the second. */
-  const sweeping = sweepGuestAccounts(db).catch(() => null);
 
   /*
    * Every subscription, paged. One read answered at most PostgREST's
@@ -139,7 +147,7 @@ export async function GET(req: NextRequest) {
     const { data, error } = await q;
     if (error) {
       console.error("push cron: read failed", error.message);
-      return NextResponse.json({ error: "Read failed." }, { status: 502 });
+      return NextResponse.json({ error: "Read failed.", guests: await guests() }, { status: 502 });
     }
     const page = (data ?? []) as SubRow[];
     subs.push(...page);
@@ -323,8 +331,7 @@ export async function GET(req: NextRequest) {
     }
   });
 
-  const swept = await sweeping;
-  return NextResponse.json({ ok: true, ...report, guests: swept && { swept: swept.swept, failed: swept.failed } });
+  return NextResponse.json({ ok: true, ...report, guests: await guests() });
 }
 
 /**

@@ -116,6 +116,12 @@ const guestSession = () => ({
   user: { id: GUEST_ID, email: guestAddressFor(GUEST_ID), app_metadata: { guest_login: true } },
 });
 
+/** A real account; its own user_metadata claims to be a guest, which the person can write. */
+const realSession = () => ({
+  access_token: "at-real",
+  user: { id: "real", email: "tim@example.com", app_metadata: {}, user_metadata: { guest_login: true } },
+});
+
 describe("signing in with the guest login", () => {
   it("goes to /api/guest, never the auth server, and sets the session it is given", async () => {
     const r = await signIn("Guest@SpeakEthos.com", "the phrase");
@@ -142,10 +148,37 @@ describe("signing in with the guest login", () => {
     expect(fake.calls).toContain("deleteDatabase:ethos-outbox");
   });
 
-  it("from any other account: sends no session, and leaves the phone as a sign-in does", async () => {
-    fake.session = { access_token: "at-real", user: { id: "real", email: "tim@example.com", app_metadata: {}, user_metadata: { guest_login: true } } };
+  it("from a real account: sends no session, and empties the phone of it, its held recordings kept for it", async () => {
+    fake.session = realSession();
+    store.set("ethos.held", '{"numbers":"the last person\'s"}');
+    store.set("ethos.cue", '{"cue":"a sentence of their own words"}');
     expect((await signIn("guest@speakethos.com", "the phrase")).ok).toBe(true);
     expect(sent[0].headers.Authorization).toBeUndefined();
+    // Nothing of the last account is the new guest account's to show.
+    expect([...store.keys()]).toEqual(["sb-supabase-auth-token"]);
+    // Its recordings still waiting to send are parked for it (rep-outbox `ownedBy`), never sent as the guest.
+    expect(fake.calls).not.toContain("deleteDatabase:ethos-outbox");
+    expect(fake.calls.indexOf("setSession")).toBeGreaterThan(-1);
+  });
+
+  it("from an anonymous session: the same, before the new session is set", async () => {
+    fake.session = { access_token: "at-anon", user: { id: "anon", email: null, is_anonymous: true, app_metadata: {} } };
+    store.set("ethos.scored.left", "2");
+    const removeItem = globalThis.localStorage.removeItem.bind(globalThis.localStorage);
+    globalThis.localStorage.removeItem = (k: string) => {
+      fake.calls.push(`remove:${k}`);
+      removeItem(k);
+    };
+    expect((await signIn("guest@speakethos.com", "the phrase")).ok).toBe(true);
+    expect(sent[0].headers.Authorization).toBeUndefined();
+    expect([...store.keys()]).toEqual(["sb-supabase-auth-token"]);
+    const lastRemoved = fake.calls.findLastIndex((c) => c.startsWith("remove:"));
+    expect(lastRemoved).toBeGreaterThan(-1);
+    expect(lastRemoved).toBeLessThan(fake.calls.indexOf("setSession"));
+  });
+
+  it("from no session: leaves the phone as a sign-in does", async () => {
+    expect((await signIn("guest@speakethos.com", "the phrase")).ok).toBe(true);
     expect(store.has("ethos.prefs")).toBe(true);
   });
 
@@ -224,19 +257,49 @@ describe("signing out of a guest account", () => {
     expect(GUEST_SIGN_OUT_LINE).not.toMatch(/—/);
   });
 
-  it("is Delete my account's own call, then the phone emptied", async () => {
+  it("asks the guest-only route to delete the session's account, then empties the phone", async () => {
     fake.session = guestSession();
     await signOutGuest();
-    expect(sent).toEqual([{ url: "/api/account", method: "DELETE", headers: { Authorization: "Bearer at-guest" }, body: null }]);
+    expect(sent).toEqual([{ url: "/api/guest", method: "DELETE", headers: { Authorization: "Bearer at-guest" }, body: null }]);
+    expect(fake.calls).toContain("signOut");
     expect([...store.keys()]).toEqual(["sb-supabase-auth-token"]);
     expect(fake.calls).toContain("deleteDatabase:ethos-outbox");
   });
 
+  it("only signs out a real account the session holds at the tap: nothing is asked to be deleted", async () => {
+    // Settings drew a guest account; another tab has since signed in to a real one.
+    fake.session = realSession();
+    await signOutGuest();
+    expect(sent).toEqual([]);
+    expect(sent.some((r) => r.url === "/api/account")).toBe(false);
+    expect(fake.calls).toContain("signOut");
+    expect(store.has("ethos.prefs")).toBe(true);
+    expect(fake.calls).not.toContain("deleteDatabase:ethos-outbox");
+  });
+
+  it("only signs out when the server says the account is not a guest (409), the phone kept", async () => {
+    fake.session = guestSession();
+    answers["/api/guest"] = { status: 409, body: { error: "That isn't a guest account, so nothing was deleted." } };
+    await signOutGuest();
+    expect(sent.map((r) => `${r.method} ${r.url}`)).toEqual(["DELETE /api/guest"]);
+    expect(fake.calls).toContain("signOut");
+    expect(store.has("ethos.prefs")).toBe(true);
+    expect(fake.calls).not.toContain("deleteDatabase:ethos-outbox");
+  });
+
   it("still signs out when the delete does not go through, leaving the account to the sweep", async () => {
     fake.session = guestSession();
-    answers["/api/account"] = { status: 502, body: { error: "The account didn't delete. Try again in a minute." } };
+    answers["/api/guest"] = { status: 502, body: { error: "That didn't go through. Try again." } };
     await signOutGuest();
     expect(fake.calls).toContain("signOut");
     expect([...store.keys()]).toEqual(["sb-supabase-auth-token"]);
+  });
+
+  it("never calls Delete my account's route, whose session check is the only one it has", async () => {
+    for (const session of [guestSession(), realSession(), null]) {
+      fake.session = session;
+      await signOutGuest();
+    }
+    expect(sent.some((r) => r.url === "/api/account")).toBe(false);
   });
 });

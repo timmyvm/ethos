@@ -1,7 +1,10 @@
 "use client";
 
+import type { ComponentProps } from "react";
 import dynamic from "next/dynamic";
+import { ladderHere } from "@/lib/app-money";
 import { afterFirstScreen } from "@/lib/first-draw";
+import { useNativeApp } from "@/lib/use-native";
 
 /*
  * The paywall and the month's price-drop sheet, loaded when first asked
@@ -13,12 +16,22 @@ import { afterFirstScreen } from "@/lib/first-draw";
  * the screen's numbers are drawn and the phone is idle, so the first tap
  * still opens the sheet at once; a tap before that waits on its fetch.
  * Their props are the components' own.
+ *
+ * The price drop narrates the web's ladder, so inside the iPhone app it
+ * is never drawn (lib/app-money.ts `ladderHere`): lib/use-plan.ts
+ * `usePriceDrop` already keeps it shut there, and this holds even a page
+ * that opens it some other way.
  */
 const loadPaywall = () => import("@/components/Paywall").then((m) => m.Paywall);
 const loadDrop = () => import("@/components/premium/Moments").then((m) => m.PriceDropSheet);
 
 export const Paywall = dynamic(loadPaywall, { ssr: false });
-export const PriceDropSheet = dynamic(loadDrop, { ssr: false });
+const DropSheet = dynamic(loadDrop, { ssr: false });
+
+export function PriceDropSheet(props: ComponentProps<typeof DropSheet>) {
+  const native = useNativeApp();
+  return ladderHere(native) ? <DropSheet {...props} /> : null;
+}
 
 if (typeof window !== "undefined") {
   afterFirstScreen(() => {

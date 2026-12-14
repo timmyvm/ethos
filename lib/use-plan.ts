@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ladderHere, portalHere } from "./app-money";
 import { syncPlan } from "./billing-client";
 import { fetchBilling, heldBilling, type BillingRow, type ProfileRow } from "./client-data";
 import { BILLING_KEY, hold } from "./held";
 import { withTimeout, READ_TIMEOUT_MS } from "./load";
+import { isNativeApp } from "./native";
 import { planView, type PlanView } from "./plan-view";
 import { markCheckoutSeen, takeDrop } from "./price-drop";
 import { checkoutOutcome, readReturn, withoutReturn, type Arrival, type StripeReturn } from "./plan-return";
@@ -150,9 +152,30 @@ export function usePlan(profile: ProfileRead = null): Plan {
 }
 
 /**
+ * A return from Stripe as a page takes it: inside the iPhone app there is
+ * none (Checkout and the portal never open there, lib/app-money.ts), so a
+ * `?checkout=done` or `?portal=1` typed or linked into the app neither
+ * syncs nor celebrates the first month's price.
+ */
+export function stripeReturnIn(native: boolean, read: StripeReturn): StripeReturn {
+  return portalHere(native) ? read : null;
+}
+
+/**
+ * Whether the month's price drop may open: on the web, while nothing
+ * holds it back. Never in the app, where the ladder is not for sale
+ * (lib/app-money.ts `ladderHere`); Today's and You's drop sheets stay
+ * shut there without either page asking.
+ */
+export function priceDropAllowed(native: boolean, enabled: boolean): boolean {
+  return enabled && ladderHere(native);
+}
+
+/**
  * Which return from Stripe this visit is, read once after mount and
  * taken out of the address straight away, so a reload never syncs or
- * celebrates twice. Undefined until read.
+ * celebrates twice. Undefined until read; null in the app
+ * (`stripeReturnIn`).
  */
 export function useStripeReturn(): StripeReturn | undefined {
   const [kind, setKind] = useState<StripeReturn | undefined>(undefined);
@@ -162,8 +185,9 @@ export function useStripeReturn(): StripeReturn | undefined {
   useEffect(() => {
     if (got.current === undefined) {
       const here = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-      got.current = readReturn(here);
-      if (got.current) {
+      const read = readReturn(here);
+      got.current = stripeReturnIn(isNativeApp(), read);
+      if (read) {
         try {
           window.history.replaceState(window.history.state, "", withoutReturn(here));
         } catch {
@@ -257,7 +281,7 @@ export function usePriceDrop(
   const [from, setFrom] = useState<number | null>(null);
   const decided = useRef<number | null>(null);
   useEffect(() => {
-    if (!enabled || view.kind === "unknown") return;
+    if (!priceDropAllowed(isNativeApp(), enabled) || view.kind === "unknown") return;
     if (decided.current === view.month) return;
     decided.current = view.month;
     // Only ever opens it: the development double effect must not close it.

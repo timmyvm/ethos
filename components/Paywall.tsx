@@ -8,9 +8,11 @@ import { Price } from "@/components/premium/PlanCard";
 import { Stair } from "@/components/premium/Stair";
 import { Overlay, useOverlayClose } from "@/components/ui/Overlay";
 import { FREE_ALLOWANCE, SCORED_BENEFIT } from "@/lib/allowance-copy";
+import { checkoutHere, codeHere, ladderHere, portalHere } from "@/lib/app-money";
 import { useAttempts } from "@/lib/attempt";
 import { currentPath, openPortal, startCheckout } from "@/lib/billing-client";
 import {
+  APP_PAYWALL_COPY,
   MANAGE_COPY,
   PAYWALL_COPY,
   PENDING_LINE,
@@ -24,6 +26,7 @@ import {
   type PlanView,
 } from "@/lib/plan-view";
 import { forgetProfile } from "@/lib/held";
+import { isNativeApp } from "@/lib/native";
 import { usePaywallHeadStays } from "@/lib/paywall-head";
 import { withPortalReturn } from "@/lib/plan-return";
 import { prefersReducedMotion } from "@/lib/prefs";
@@ -59,6 +62,13 @@ import { readBilling } from "@/lib/use-plan";
  * portal); an anonymous session is asked for an account first, through
  * doors that bring it back to this sheet (paywall=1,
  * lib/use-paywall-return.ts), and the code moves to a secondary.
+ *
+ * Inside the iPhone app none of that is drawn (lib/app-money.ts, plan
+ * P1): no ladder, no Start, no code, no Stripe, whatever the flag says,
+ * because the App Store sells Premium there or nothing does (3.1.1). Until
+ * the App Store's purchase is in the build, the app's sheet is the
+ * benefits and one line, "Premium can't be bought in this version of the
+ * app.", closed with Done.
  */
 
 /** What a surface asks the sheet to say: its name, and what continues. */
@@ -180,6 +190,12 @@ export function Paywall({
   // Dates are this device's, read once when the sheet opens: the sheet
   // only ever renders on the client, after a tap.
   const [today] = useState(() => new Date());
+  // Inside the iPhone app, read once as the sheet opens. The sheet is only
+  // ever drawn on the client after a tap or a return (LazyPaywall loads it
+  // with ssr off), so there is no server render to agree with, and the
+  // ladder is never drawn in the app for even one frame.
+  const [native] = useState(isNativeApp);
+  const checkout = checkoutHere(native, CHECKOUT_OPEN);
   const [step, setStep] = useState(1);
   const [phase, setPhase] = useState<Phase>("ready");
   const [error, setError] = useState<string | null>(null);
@@ -222,7 +238,7 @@ export function Paywall({
   const phaseNow = useRef(phase);
   phaseNow.current = phase;
   useEffect(() => {
-    if (!CHECKOUT_OPEN) return;
+    if (!checkout) return;
     let live = true;
     readBilling()
       .then((row) => {
@@ -236,7 +252,7 @@ export function Paywall({
     return () => {
       live = false;
     };
-  }, [today]);
+  }, [today, checkout]);
   // The scrolling part fades at its foot while there is more under it.
   const scroller = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
@@ -311,8 +327,11 @@ export function Paywall({
   }
 
   async function start() {
-    if (!CHECKOUT_OPEN) {
-      openCode();
+    // Asked again at the tap: the app never reaches Stripe or the code,
+    // whatever drew the button.
+    const inApp = native || isNativeApp();
+    if (!checkoutHere(inApp, CHECKOUT_OPEN)) {
+      if (codeHere(inApp)) openCode();
       return;
     }
     if (phase === "busy") return;
@@ -354,7 +373,7 @@ export function Paywall({
 
   /** A held plan's tap: straight to its card and receipts. */
   async function openCard() {
-    if (phase === "busy") return;
+    if (phase === "busy" || !portalHere(native || isNativeApp())) return;
     const id = attempts.start();
     setPhase("busy");
     setError(null);
@@ -370,7 +389,7 @@ export function Paywall({
 
   async function redeem(e: React.FormEvent) {
     e.preventDefault();
-    if (!code.trim() || redeeming) return;
+    if (!code.trim() || redeeming || !codeHere(native || isNativeApp())) return;
     setRedeeming(true);
     setCodeError(null);
     try {
@@ -405,7 +424,7 @@ export function Paywall({
 
   // With checkout live, a second row under the shelf: the code (or, in
   // the code's own form, the way back to Start) beside "Not yet".
-  const twoUp = CHECKOUT_OPEN && !unlocked && phase !== "needsAccount";
+  const twoUp = checkout && !unlocked && phase !== "needsAccount";
 
   // The tier's own mark, once, then what was tapped. The reason never
   // says "premium" again (reasonLine). Above the scroll where the screen
@@ -478,9 +497,10 @@ export function Paywall({
             ))}
           </ul>
 
-          {!unlocked && (
+          {!unlocked && ladderHere(native) && (
             /* The ladder: a head, the readout the stair drives, the
-               stair. The facts stand over the tap, in the shelf (D40). */
+               stair. The facts stand over the tap, in the shelf (D40).
+               Never in the app (lib/app-money.ts). */
             <section aria-labelledby="paywall-ladder-head" className="mt-4 border-t border-cream/15 pt-4">
               <h3 id="paywall-ladder-head" className="detail-head text-cream">
                 {PAYWALL_COPY.head}
@@ -535,18 +555,30 @@ export function Paywall({
           <p role="status" className="sr-only">
             {spoken}
           </p>
-          {unlocked ? (
+          {native ? (
+            /* The app, while this build sells nothing: the one fact where
+               the renewal terms stand on the web, and the sheet's way out
+               as its one tap, the way an information sheet closes. No
+               closing line under it: with nothing for sale it would be
+               the screen's second negation (COPY-RULES.md). */
+            <>
+              <p data-look="paywall-app-line" className="mb-3 text-body leading-snug text-balance text-cream/85">
+                {APP_PAYWALL_COPY.unavailable}
+              </p>
+              <SheetDone onClose={onClose} />
+            </>
+          ) : unlocked ? (
             <div role="status" className="arrive rounded-card bg-cream/10 p-5 text-center">
               <div className="font-display text-title">{PAYWALL_COPY.unlockedTitle}</div>
               <p className="mt-1 text-caption text-cream/70">{PAYWALL_COPY.unlockedLine}</p>
             </div>
           ) : phase === "code" ? (
             <form onSubmit={redeem} className="reveal">
-              {!CHECKOUT_OPEN && <p className="text-caption leading-relaxed text-cream/70">{PAYWALL_COPY.codeSoon}</p>}
+              {!checkout && <p className="text-caption leading-relaxed text-cream/70">{PAYWALL_COPY.codeSoon}</p>}
               <label className="sr-only" htmlFor="premium-code">
                 Invite code
               </label>
-              <div className={`${CHECKOUT_OPEN ? "" : "mt-2.5 "}flex gap-2`}>
+              <div className={`${checkout ? "" : "mt-2.5 "}flex gap-2`}>
                 <input
                   id="premium-code"
                   name="invite-code"
@@ -672,14 +704,16 @@ export function Paywall({
             </>
           )}
 
-          {!twoUp && !unlocked && (
+          {!twoUp && !unlocked && !native && (
             <NotYet onClose={onClose} className="font-display mt-1 min-h-11 w-full text-link text-cream/70" />
           )}
           {/* 2px under "Not yet"'s 44px hit area, whose own air already
               parts them: the caption read at 13 (E08) took a pixel from
               the scroll over this shelf, and on a 375x667 phone the
               stair's columns stand right at its edge. */}
-          <p className={`${unlocked ? "mt-3" : "mt-0.5"} text-center text-caption text-balance text-cream/60`}>{PAYWALL_COPY.closing}</p>
+          {!native && (
+            <p className={`${unlocked ? "mt-3" : "mt-0.5"} text-center text-caption text-balance text-cream/60`}>{PAYWALL_COPY.closing}</p>
+          )}
         </div>
       </div>
     </Overlay>
@@ -697,6 +731,16 @@ function NotYet({ onClose, className }: { onClose: () => void; className: string
   return (
     <button type="button" onClick={close} className={className}>
       {PAYWALL_COPY.notYet}
+    </button>
+  );
+}
+
+/** The app's sheet, while this build sells nothing, closes as an information sheet does: Done, the way Not yet leaves. */
+function SheetDone({ onClose }: { onClose: () => void }) {
+  const close = useOverlayClose(onClose);
+  return (
+    <button type="button" onClick={close} data-look="paywall-done" className={ACTION_TONAL_CLASS}>
+      {APP_PAYWALL_COPY.done}
     </button>
   );
 }

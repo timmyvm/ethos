@@ -5,12 +5,16 @@ import { PremiumMark } from "@/components/PremiumMark";
 import { Disclosure } from "@/components/ui/Disclosure";
 import { Overlay, useOverlayClose } from "@/components/ui/Overlay";
 import { SheetHead } from "@/components/ui/SheetHead";
+import { ladderHere, portalHere } from "@/lib/app-money";
 import { useAttempts, type Attempts } from "@/lib/attempt";
 import { cancelPlan, currentPath, openPortal, resumePlan, syncPlan } from "@/lib/billing-client";
 import type { BillingRow } from "@/lib/client-data";
 import {
   MANAGE_COPY,
   PENDING_LINE,
+  appCancelledStatus,
+  appConfirmBody,
+  appPlanWords,
   cancelledStatus,
   confirmBody,
   endingBody,
@@ -29,6 +33,7 @@ import { withPortalReturn } from "@/lib/plan-return";
 import { prefersReducedMotion } from "@/lib/prefs";
 import { FIRST_PRICE_CENTS, formatAud } from "@/lib/pricing";
 import { ACTION_CLASS } from "@/lib/ui";
+import { useNativeApp } from "@/lib/use-native";
 import { IconDeclined, Price } from "./PlanCard";
 import { Stair } from "./Stair";
 
@@ -48,6 +53,11 @@ import { Stair } from "./Stair";
  *
  * Every call answers through `onPlan`, so the card or row behind the
  * sheet changes with it.
+ *
+ * Inside the iPhone app (lib/app-money.ts) the sheet keeps where the plan
+ * stands and Cancel plan, and draws no price, no stair, no Card and
+ * receipts, no Update card and no Keep my plan: each of those pays, or
+ * agrees to pay, outside the App Store (3.1.1, 3.1.3; design.md A11).
  */
 
 /** How long a result's line holds before the sheet settles into the new state. */
@@ -97,6 +107,13 @@ function ManageBody({
   attempts: Attempts;
 }) {
   const close = useOverlayClose(onClose);
+  /* The app's sheet: where the plan stands and Cancel plan, nothing that
+     pays (lib/app-money.ts). Read after mount like every app branch; the
+     sheet only opens on a tap, so its first painted frame is the app's. */
+  const native = useNativeApp();
+  const ladder = ladderHere(native);
+  const payments = portalHere(native);
+  const appWords = ladder ? null : appPlanWords(view, today);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
@@ -146,7 +163,7 @@ function ManageBody({
         onPlan(s.billing, s.premium);
         setConfirming(false);
         setBusy(null);
-        setSaid(`${ENDED_TITLE}. ${ENDED_LINE}`);
+        setSaid(ladder ? `${ENDED_TITLE}. ${ENDED_LINE}` : `${ENDED_TITLE}.`);
         return;
       }
       settle(s.billing, s.premium, sentence);
@@ -161,7 +178,10 @@ function ManageBody({
     setBusy("cancel");
     setError(null);
     const r = await cancelPlan();
-    if (r.ok) settle(r.billing, r.premium, cancelledStatus(planView(null, r.billing, today), today));
+    if (r.ok) {
+      const after = planView(null, r.billing, today);
+      settle(r.billing, r.premium, ladder ? cancelledStatus(after, today) : appCancelledStatus(after, today));
+    }
     else if (r.status === 409) await resync(r.error);
     else {
       setError(r.error);
@@ -231,7 +251,7 @@ function ManageBody({
      chevron, so it reads as the action it is, never as a door. One tap
      still opens the confirm in place (#386). */
   const cancelGroup = (
-    <div className={`${GROUP} mt-4`}>
+    <div className={`${GROUP} ${payments ? "mt-4" : ""}`}>
       <button
         type="button"
         onClick={() => {
@@ -261,7 +281,20 @@ function ManageBody({
 
       {/* Where the plan stands. */}
       <Morph id={head} className="mt-2">
-        {head === "price" ? (
+        {!ladder ? (
+          /* The app: the state and one line, never a price (lib/plan-view.ts appPlanWords). */
+          appWords && head !== "ended" ? (
+            <>
+              <h2 className="font-display flex items-center gap-2 text-title">
+                {appWords.declined && <IconDeclined size={22} />}
+                {appWords.title}
+              </h2>
+              <p className="mt-1.5 text-body text-pretty text-stone-500">{appWords.line}</p>
+            </>
+          ) : (
+            <h2 className="font-display text-title">{ENDED_TITLE}</h2>
+          )
+        ) : head === "price" ? (
           <>
             <p className="flex items-baseline">
               <Price cents={view.priceCents} size="l" />
@@ -299,7 +332,7 @@ function ManageBody({
         )}
       </Morph>
 
-      {head !== "ended" && (
+      {head !== "ended" && ladder && (
         <Stair
           tone="neutral"
           size="md"
@@ -325,7 +358,9 @@ function ManageBody({
             <h3 id="manage-confirm-head" className="detail-head">
               {MANAGE_COPY.confirmTitle}
             </h3>
-            <p className="mt-1 text-body text-pretty text-stone-500">{confirmBody(view, today)}</p>
+            <p className="mt-1 text-body text-pretty text-stone-500">
+              {ladder ? confirmBody(view, today) : appConfirmBody(view, today)}
+            </p>
             <div className="mt-4 grid grid-cols-2 gap-3">
               {/* Backing out takes the failed cancel's line with it: an
                   alert about an action nobody is taking any more. */}
@@ -352,6 +387,11 @@ function ManageBody({
               </button>
             </div>
           </div>
+        ) : !payments ? (
+          /* The app: a plan that renews, or one whose renewal was declined,
+             can be cancelled here; nothing in the app pays for it, so a
+             plan set to end, pending or ended has nothing to tap. */
+          panel === "price" || panel === "declined" ? cancelGroup : null
         ) : panel === "ending" ? (
           <>
             <button

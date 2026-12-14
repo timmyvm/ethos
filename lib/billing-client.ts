@@ -12,9 +12,18 @@
  * return from Checkout or the portal.
  *
  * Client only. Never import lib/billing.ts (the server's) from a page.
+ *
+ * Inside the iPhone app Checkout and the portal are refused here, before
+ * any request leaves (lib/app-money.ts): the screens never offer them
+ * there, and this holds whatever a screen does. Resume is refused too:
+ * keeping a web plan agrees to its next payment. Cancel stays (a server
+ * call that sells nothing); sync reads the row.
  */
+import { checkoutHere, portalHere } from "./app-money";
 import type { BillingRow } from "./client-data";
 import { forgetProfile } from "./held";
+import { isNativeApp } from "./native";
+import { APP_PAYWALL_COPY } from "./plan-view";
 import { supabaseBrowser } from "./supabase-browser";
 
 /** A request that has not answered by now is reported, not waited on. */
@@ -46,6 +55,10 @@ export type PlanResult = { ok: true; billing: BillingRow | null; premium: boolea
 export const OFFLINE = "The server didn't answer. Check your connection and try again.";
 export const NO_SESSION = "That session has expired. Sign in and try again.";
 export const NEEDS_ACCOUNT = "Premium needs an account. Make one and everything you've practised stays.";
+/** Checkout asked for inside the app: refused before any request. */
+export const CHECKOUT_NOT_IN_APP = APP_PAYWALL_COPY.unavailable;
+/** The portal, or resuming a plan set to end, asked for inside the app: refused before any request. */
+export const PAYMENTS_NOT_IN_APP = "Your plan's payments can't be changed in the app.";
 
 /** The server's own fallbacks, for an answer that carries no sentence. */
 const FALLBACK = {
@@ -137,6 +150,8 @@ const malformed = (route: Route, status: number): BillingFailure => ({ ok: false
  * lands (a same-origin path; the server sends anything else to /you).
  */
 export async function startCheckout(opts: { returnTo?: string } = {}): Promise<CheckoutResult> {
+  // The flag is the caller's to read; here only the app is refused.
+  if (!checkoutHere(isNativeApp(), true)) return { ok: false, status: 403, error: CHECKOUT_NOT_IN_APP };
   const a = await post("checkout", { returnTo: opts.returnTo ?? currentPath() });
   if (!a.ok) return a;
   if (a.body.manage === true) return { ok: true, kind: "manage" };
@@ -146,6 +161,7 @@ export async function startCheckout(opts: { returnTo?: string } = {}): Promise<C
 
 /** POST /api/billing/portal: Stripe's page for the card, the receipts and cancelling. */
 export async function openPortal(opts: { returnTo?: string } = {}): Promise<PortalResult> {
+  if (!portalHere(isNativeApp())) return { ok: false, status: 403, error: PAYMENTS_NOT_IN_APP };
   const a = await post("portal", { returnTo: opts.returnTo ?? currentPath() });
   if (!a.ok) return a;
   const url = sendable(a.body.url);
@@ -172,5 +188,7 @@ export async function cancelPlan(): Promise<PlanResult> {
 
 /** POST /api/billing/resume: undo a cancel that has not taken effect. 409 once the plan has ended. */
 export async function resumePlan(): Promise<PlanResult> {
+  // Keeping a web plan agrees to its next payment, outside the App Store.
+  if (!portalHere(isNativeApp())) return { ok: false, status: 403, error: PAYMENTS_NOT_IN_APP };
   return plan("resume", await post("resume"));
 }

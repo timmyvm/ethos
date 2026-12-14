@@ -10,9 +10,18 @@
  *
  * Each answer takes `native` (lib/native.ts `isNativeApp`, or
  * lib/use-native.ts after mount), so the same component draws the web or
- * the app from one place, and a test holds both. P1 owns this file and
- * wires it in.
+ * the app from one place, and a test holds both. The server asks the
+ * same questions of a request's user agent (`codeAccepted`), since the
+ * shell names itself there (lib/native.ts `inEthosShell`).
+ *
+ * Wired in by P1: the paywall (components/Paywall.tsx), the plan card,
+ * Settings' row and the manage sheet (components/premium/), the price
+ * drop and the Stripe returns (lib/use-plan.ts, components/LazyPaywall.tsx),
+ * the browser's billing calls (lib/billing-client.ts), the code's route
+ * (app/api/redeem/route.ts) and Terms (components/TermsBilling.tsx).
+ * scripts/check-app-money.mjs walks them in a production build.
  */
+import { inEthosShell } from "./native";
 
 /**
  * Whether Premium is offered in the app at all. True on the target path.
@@ -38,6 +47,24 @@ export function codeHere(native: boolean): boolean {
 /** The price ladder (the staircase, its readout, "price drops", any A$ figure from lib/pricing.ts): on the web only. */
 export function ladderHere(native: boolean): boolean {
   return !native;
+}
+
+/**
+ * Stripe's portal (a web plan's card and receipts, "Update card") and
+ * Keep my plan (resuming a web plan set to end): on the web only. Each
+ * pays, or agrees to pay, outside the App Store (3.1.1, 3.1.3). Cancel
+ * plan stays in the app: it is a server call that sells nothing.
+ */
+export function portalHere(native: boolean): boolean {
+  return !native;
+}
+
+/**
+ * The server's half of `codeHere`: /api/redeem takes a code from a
+ * browser, never from the app's shell, whose user agent names it.
+ */
+export function codeAccepted(userAgent: string | null | undefined): boolean {
+  return !inEthosShell(userAgent);
 }
 
 /** Any way to Premium (the paywall's doors, See Premium, Restore purchases): always on the web; in the app unless fallback B. */

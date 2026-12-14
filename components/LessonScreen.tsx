@@ -30,6 +30,8 @@ import {
 import { useKeyboardUp } from "@/lib/keyboard-up";
 import { ACTION_ARROW_CLASS, ACTION_CLASS, DISABLED_CLASS } from "@/lib/ui";
 import { TapArrow } from "@/components/ui/TapArrow";
+import { TapTick } from "@/components/ui/TapTick";
+import { haptic } from "@/lib/haptics";
 
 /*
  * The speed a swipe left the last screen with, for the screen it brings
@@ -587,15 +589,17 @@ export function LessonScreen({
       }
     : { stage: "", body: "", foot: "" };
 
+  /* A link holds no TapTick: its press asks for the moment itself (#571). */
+  const feltPress = () => haptic("primary");
   const tap =
     action.href !== undefined ? (
       action.arrow ? (
-        <Link href={action.href} className={ACTION_ARROW_CLASS}>
+        <Link href={action.href} onClick={feltPress} className={ACTION_ARROW_CLASS}>
           <span className="min-w-0">{action.label}</span>
           <TapArrow />
         </Link>
       ) : (
-        <Link href={action.href} className={ACTION_CLASS}>
+        <Link href={action.href} onClick={feltPress} className={ACTION_CLASS}>
           {action.label}
         </Link>
       )
@@ -608,6 +612,10 @@ export function LessonScreen({
       >
         {action.brand?.mark}
         {action.label}
+        {/* The walk's Next and every flow's tap are felt (#571). A link
+            cannot hold a TapTick, so the links above ask for it on the
+            press: the app and Android feel it, Safari stays as it was. */}
+        {!action.disabled && <TapTick moment="primary" />}
       </button>
     );
 

@@ -6,14 +6,14 @@ import { InfoRow, PAGE_CLASS, Section, Toggle } from "@/components/settings/Rows
 import { applyMotion } from "@/components/Theme";
 import { DEFAULT_PREFS, readPrefs, writePrefs, type Prefs } from "@/lib/prefs";
 import { playSound, unlockSound } from "@/lib/sound";
-import { hapticsHere } from "@/lib/tap-tick";
+import { haptic, hapticEnv, hapticsHere } from "@/lib/haptics";
 import { askedTextZoom } from "@/lib/text-size";
 
 /**
  * Accessibility (#479): what helps someone read Ethos and hold the
  * phone. Each row is drawn only where the phone can do it (#446): Larger
  * text where the phone's text is set larger (#451), Haptics where it can
- * give one (#449). Increase Contrast is the phone's own switch, which
+ * give one (#449, #571), its note saying what it plays on this phone. Increase Contrast is the phone's own switch, which
  * Ethos follows (#448), so it is a fact here, not a second switch.
  * Captions on playback wait for playback to have them.
  */
@@ -21,10 +21,13 @@ export default function AccessibilityPage() {
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   /* What this phone can do, read before paint, so no row is drawn and then taken away. */
   const [canBuzz, setCanBuzz] = useState(false);
+  /* An iPhone's Safari ticks only under a tap (#449); the app and Android feel every moment (#571). */
+  const [tapOnly, setTapOnly] = useState(false);
   const [canGrow, setCanGrow] = useState(false);
   const [contrast, setContrast] = useState<boolean | null>(null);
   useLayoutEffect(() => {
     setCanBuzz(hapticsHere());
+    setTapOnly(hapticEnv() === "tick");
     setCanGrow(askedTextZoom() > 1);
   }, []);
   useEffect(() => {
@@ -97,9 +100,13 @@ export default function AccessibilityPage() {
         {canBuzz && (
           <Toggle
             label="Haptics"
-            note="A tap when recording starts and stops."
+            note={tapOnly ? "A tick when you tap Record, Stop or a switch." : "For taps, recording, stars and your streak."}
             on={prefs.haptics}
-            onChange={(v) => update({ haptics: v })}
+            onChange={(v) => {
+              update({ haptics: v });
+              /* Turned on, it plays the switch's own moment, so the switch says what it switched. */
+              if (v) haptic("toggle");
+            }}
           />
         )}
       </Section>

@@ -68,6 +68,7 @@
  * | comeback      | a glance after a break, when no bigger moment owns it       | impact medium, light at 120             | 14, 60, 14           |
  * | hop           | the Paw landing on its step (the price ladder)              | impact medium                           | 8, 40, 8             |
  * | purchaseDone  | the Shop's buy landing                                      | notification success                    | 20, 40, 20           |
+ * | saved         | a thing asked for is kept: the reminder's hour saved        | notification success                    | 12, 40, 12           |
  * | error         | a failure after an act: mic blocked, a take refused, a buy  | notification error                      | 30, 40, 30, 40, 30   |
  * | warning       | a take kept but not scored (offline, too short)             | notification warning                    | 20, 60, 20           |
  * | pactShake     | each shake (or hold step) of the pact                       | impact light / medium / heavy           | 18                   |
@@ -227,6 +228,7 @@ export const MOMENTS = {
   },
   hop: { where: "the Paw landing on its step", native: at0("medium"), vibrate: [8, 40, 8], safari: "none", rank: 1 },
   purchaseDone: { where: "the Shop's buy landing", native: notice("success"), vibrate: [20, 40, 20], safari: "none", rank: 2 },
+  saved: { where: "a thing asked for is kept: the reminder's hour saved", native: notice("success"), vibrate: [12, 40, 12], safari: "none", rank: 2 },
   error: { where: "a failure after an act", native: notice("error"), vibrate: [30, 40, 30, 40, 30], safari: "none", rank: 2 },
   warning: { where: "a take kept but not scored", native: notice("warning"), vibrate: [20, 60, 20], safari: "none", rank: 2 },
   pactShake: {

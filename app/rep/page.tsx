@@ -1129,6 +1129,8 @@ function RepScreen() {
         if (!live()) return;
         pendingRef.current = null;
         const unheardTake = (outcome.data as { unheard?: boolean } | null)?.unheard === true;
+        /* Refused for good: felt as the error it is (#571). */
+        haptic("error");
         setError(unheardTake ? UNHEARD_COPY : "The audio couldn't be read. Record it again.");
         setPhase("error");
         return;
@@ -1420,6 +1422,8 @@ function RepScreen() {
         : e instanceof ScoringFailure
           ? e.message
           : "The scoring server didn't answer.";
+      /* Kept on the phone, not scored yet: a warning, not an error (#571). */
+      haptic("warning");
       setError(
         offline
           ? `${lead} Your recording is safe on this device and sends itself when you're back.`
@@ -1535,6 +1539,7 @@ function RepScreen() {
     if (spokenAt - takeStartedAt.current < MIN_TAKE_MS) {
       if (!live()) return;
       pendingRef.current = null;
+      haptic("warning");
       setError(TOO_SHORT_COPY);
       setPhase("error");
       return;
@@ -1958,6 +1963,8 @@ function RepScreen() {
       // A start the mic refused, for tester collection (#412): iOS 26 can
       // refuse with Allow set until Safari is quit (webkit 319706).
       testerRecord("record_start", { video: captureModeRef.current === "voice_video", blocked: name || "unknown" });
+      /* The mic refused the tap that asked for it (#571). */
+      haptic("error");
       setError(null);
       setPhase("error");
     } finally {
@@ -2161,6 +2168,11 @@ function RepScreen() {
     }, 1000);
     return () => clearInterval(t);
   }, [phase]);
+  /* Its last three seconds are felt as each one shows (#571): the
+     phone in a hand that is not looking knows the floor is coming. */
+  useEffect(() => {
+    if (phase === "frame" && frameLeft > 0 && frameLeft <= 3) haptic("countdownTick");
+  }, [phase, frameLeft]);
 
   /**
    * How long the ring has been clean, in seconds.
@@ -4244,6 +4256,8 @@ function Results({
             which take two lines: one line is still the 48px pill. */}
         <span className="min-w-0 py-1 text-balance">{primaryLabel}</span>
         <TapArrow />
+        {/* The way on is felt (#571; #449 left it to the phone in the hand). */}
+        <TapTick moment="primary" />
       </button>
     );
   };

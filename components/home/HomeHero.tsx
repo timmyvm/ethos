@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type MouseEvent } from "react";
 import { TapTick } from "@/components/ui/TapTick";
+import { haptic } from "@/lib/haptics";
 import { IconBack, IconShuffle, IconSliders } from "@/components/Icon";
 import { Reel, useReel } from "@/components/Reel";
 import { CARD_FROM_KEY, topicCardArrival, type CardFrom } from "@/components/rep/TopicCard";
@@ -139,6 +140,8 @@ export function HomeHero({
   const cardRef = useRef<HTMLDivElement>(null);
   const start = (e: MouseEvent<HTMLAnchorElement>) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    /* Today's one tap is a link, which holds no TapTick: felt on the press where a moment can be asked for (#571). */
+    haptic("primary");
     const el = cardRef.current;
     /* Only the recording has a topic card to land on (a unit intro has
        its own stage). */

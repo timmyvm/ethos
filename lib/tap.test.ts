@@ -203,7 +203,8 @@ describe("the tap that moves you on carries its arrow", () => {
 
   it("is the one-lesson page's Start, where the results' Next lesson lands (#544)", () => {
     const screen = code("components/LessonScreen.tsx");
-    expect(screen).toMatch(/action\.arrow \? \(\s*<Link href=\{action\.href\} className=\{ACTION_ARROW_CLASS\}>\s*<span className="min-w-0">\{action\.label\}<\/span>\s*<TapArrow \/>/);
+    // The press is felt where a moment can be asked for (#571): an onClick may stand beside the class.
+    expect(screen).toMatch(/action\.arrow \? \(\s*<Link href=\{action\.href\}[^>]*className=\{ACTION_ARROW_CLASS\}[^>]*>\s*<span className="min-w-0">\{action\.label\}<\/span>\s*<TapArrow \/>/);
     const unit = code("app/lesson/[unit]/page.tsx");
     expect(unit).toMatch(/label: "Start",\s*arrow: true,/);
   });

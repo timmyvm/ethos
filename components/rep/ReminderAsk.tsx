@@ -7,6 +7,7 @@ import { Overlay, useOverlayClose } from "@/components/ui/Overlay";
 import { TapTick } from "@/components/ui/TapTick";
 import { dayKey } from "@/lib/challenge";
 import { inAppBrowser } from "@/lib/in-app";
+import { isNativeApp } from "@/lib/native";
 import { prefersReducedMotion, readPrefs } from "@/lib/prefs";
 import { saveAccountHour } from "@/lib/reminder-account";
 import {
@@ -144,6 +145,8 @@ export function useGlanceReminder({
       installTold: installTold(),
       deniedTold: deniedTold(),
       inApp: inAppBrowser(navigator.userAgent) !== null,
+      // The iPhone app has no reminder to arm yet (#570).
+      native: isNativeApp(),
     });
     if (!kind) return;
     const h = askHour(new Date(startedAt || Date.now()), prefs.reminderHour, prefs);

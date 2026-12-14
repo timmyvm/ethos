@@ -3,7 +3,8 @@
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Disclosure } from "@/components/ui/Disclosure";
 import { LinkRow, PAGE_CLASS, Section } from "@/components/settings/Rows";
-import { FAQ, SUPPORT_EMAIL, WHATS_NEW, problemMailto } from "@/content/settings-help";
+import { SUPPORT_EMAIL, WHATS_NEW, faqFor, problemMailto } from "@/content/settings-help";
+import { useNativeApp } from "@/lib/use-native";
 
 /**
  * Help (#479): a person, a short FAQ, a way to report a problem, and
@@ -12,6 +13,8 @@ import { FAQ, SUPPORT_EMAIL, WHATS_NEW, problemMailto } from "@/content/settings
  * its answer is a sentence or two.
  */
 export default function HelpPage() {
+  /* Inside the iPhone app the reminder's answer names no Home Screen (#570). */
+  const native = useNativeApp();
   return (
     <main className={PAGE_CLASS}>
       <ScreenHeader title="Help" back={{ href: "/settings", label: "Settings" }} />
@@ -22,7 +25,7 @@ export default function HelpPage() {
       </Section>
 
       <Section title="Questions">
-        {FAQ.map((f) => (
+        {faqFor(native).map((f) => (
           <details key={f.q} className="group/faq group-row !p-0">
             <summary className="press-row flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
               <span className="font-display min-w-0 flex-1 text-row">{f.q}</span>

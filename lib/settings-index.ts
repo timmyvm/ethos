@@ -39,8 +39,12 @@ export const SETTINGS_SUBPAGES = [
   { href: "/settings/data/stored", title: "What Ethos keeps", parent: "/settings/data" },
 ] as const;
 
-/** The reminder's row: its hour, or Off. */
-export function reminderValue(hour: number | null, label: (h: number) => string): string {
+/**
+ * The reminder's row: its hour, or Off. Inside the iPhone app, where no
+ * reminder can ring yet (#570), "Not yet", whatever hour this phone kept.
+ */
+export function reminderValue(hour: number | null, label: (h: number) => string, native = false): string {
+  if (native) return "Not yet";
   return hour === null ? "Off" : label(hour);
 }
 

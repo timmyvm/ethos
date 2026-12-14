@@ -90,6 +90,18 @@ describe("reminderAsk", () => {
     expect(ask({ inApp: true })).toBeNull();
   });
 
+  it("never inside the iPhone app, where nothing can ring yet, and never its Home Screen steps (#570)", () => {
+    // The app's web view: an iPhone, no Notification API, no PushManager, not "standalone".
+    const app = { native: true, notifications: "unsupported" as const, push: false, standalone: false };
+    expect(ask(app)).toBeNull();
+    expect(ask({ native: true })).toBeNull();
+    expect(ask({ native: true, notifications: "denied" })).toBeNull();
+    // The same phone in Safari still gets the steps once.
+    expect(ask({ ...app, native: false })).toBe("install");
+    expect(ASK_COPY.native).toBe("Reminders come to the app in a later update.");
+    expect(ASK_COPY.native).not.toMatch(/Home Screen|Share/);
+  });
+
   it("where notifications are blocked, says where to turn them on, once, and never asks", () => {
     expect(ask({ notifications: "denied" })).toBe("denied");
     expect(ask({ notifications: "denied", deniedTold: true })).toBeNull();

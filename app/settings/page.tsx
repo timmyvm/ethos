@@ -17,6 +17,7 @@ import { usePlan, type ProfileRead } from "@/lib/use-plan";
 import { useAccount } from "@/lib/use-account";
 import { useWindowLabel } from "@/lib/time-label";
 import { planWord, reminderValue, testerDoor, themeWord, type Testing } from "@/lib/settings-index";
+import { useNativeApp } from "@/lib/use-native";
 import { SIGNED_OUT_HOME } from "@/lib/account-gate";
 import { isCurrentTester } from "@/lib/tester";
 import { testDay, zoneDayKey } from "@/lib/tester-days";
@@ -38,6 +39,8 @@ import { fetchTester, forgetTesterHint, readTesterHint, testZoneHere } from "@/l
 export default function SettingsPage() {
   const { account } = useAccount();
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
+  /* Inside the iPhone app no reminder rings yet (#570): the row says so. */
+  const native = useNativeApp();
   /* The name: the account's as this visit last read it, else the
      introduction's, before paint; the account's own when it lands. */
   const [name, setName] = useState<string | null | undefined>(undefined);
@@ -138,7 +141,7 @@ export default function SettingsPage() {
           label="Account"
           value={account === undefined ? null : signedIn ? undefined : "Not saved"}
         />
-        <LinkRow href="/settings/notifications" label="Notifications" value={reminderValue(prefs.reminderHour, hour)} />
+        <LinkRow href="/settings/notifications" label="Notifications" value={reminderValue(prefs.reminderHour, hour, native)} />
         <LinkRow href="/settings/plan" label="Plan" value={planValue} />
       </Section>
 

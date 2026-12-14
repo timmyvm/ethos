@@ -578,3 +578,44 @@ describe("the sound workbench's words (YAY, WP1)", () => {
     expect(lines.filter((t) => /coin/i.test(t) && !/day's coin|A coin|coins for coming back|coin credited/i.test(t))).toEqual([]);
   });
 });
+
+/*
+ * The YAY wave, WP7: Settings' Sound and Haptics notes, rewritten with
+ * the code they describe (COPY-RULES "True or gone": a setting does
+ * what its label and note say). Ledger register: plain, no hype, no em
+ * dash, no "!", no gym word. The kit now plays for what is earned
+ * (stars, coins where credited, levels, the streak), every win is felt
+ * in the app and on Android, and an iPhone's Safari ticks only under a
+ * tap, so the notes say exactly that.
+ */
+describe("Settings' Sound and Haptics notes (YAY, WP7)", () => {
+  const page = readFileSync("app/settings/accessibility/page.tsx", "utf8");
+  const note = (name: string) => page.match(new RegExp(`const ${name} = "([^"]+)";`))?.[1] ?? "";
+  const notes = { sound: note("SOUND_NOTE"), haptics: note("HAPTICS_NOTE"), tick: note("TICK_NOTE") };
+
+  it("has its three notes, each a sentence", () => {
+    expect(notes).toEqual({
+      sound: "For what you earn: stars, coins, levels and your streak.",
+      haptics: "For your taps, and everything you earn.",
+      tick: "A tick when you tap.",
+    });
+    for (const n of Object.values(notes)) expect(n).toMatch(/^[A-Z].*\.$/);
+  });
+
+  it("keeps hype, the gym, the em dash and the exclamation mark out", () => {
+    const banned = /\b(gyms?|workouts?|drills?|reps?|training|unstoppable|beast|grind|discipline|dopamine|jackpot)\b|—|!/i;
+    expect(Object.values(notes).filter((t) => banned.test(t))).toEqual([]);
+  });
+
+  it("says only what the kit plays: every sound it names is one the kit has", () => {
+    const recipes = readFileSync("lib/sound-recipes.ts", "utf8");
+    for (const id of ["star-1", "coin", "level", "streak"]) expect(recipes, id).toContain(`"${id}"`);
+  });
+
+  it("tells Safari its tick is under a tap, and nobody else", () => {
+    expect(notes.tick).toMatch(/tick when you tap/i);
+    expect(notes.haptics).not.toMatch(/tick/i);
+    expect(page).toMatch(/note=\{tapOnly \? TICK_NOTE : HAPTICS_NOTE\}/);
+    expect(page).toMatch(/note=\{SOUND_NOTE\}/);
+  });
+});

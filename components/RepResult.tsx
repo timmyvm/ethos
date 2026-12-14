@@ -269,24 +269,28 @@ export function useGlanceBeats(p: {
   const start = useRef<number | null>(null);
   const elapsed = () => (start.current === null ? 0 : Math.round(performance.now() - start.current));
   const top = p.win.stars > 0 ? topMoment(p.win) : null;
-  const [topFrom, setTopFrom] = useState<{ sound: SoundId | null; at: number }>({ sound: null, at: 0 });
-  const [coinsFrom, setCoinsFrom] = useState<number | null>(null);
   const played = useRef<SoundId | null>(null);
   const coins = p.coins ?? 0;
+  /* When the top moment and the credited coins became known, on the
+     glance's clock, noted in the render that first sees them: a state set
+     after the commit left one render laying the late top in its passed
+     slot, and its beats (Demos's line, the stamp) fired from it. */
+  const arrival = useRef<{ top: SoundId | null; topAt: number; coinsAt: number | null }>({ top: null, topAt: 0, coinsAt: null });
+  const known = arrival.current;
+  if (top !== known.top) {
+    known.top = top;
+    known.topAt = elapsed();
+  }
+  if (coins > 0 && known.coinsAt === null) known.coinsAt = elapsed();
   useLayoutEffect(() => {
-    if (!p.go) return;
-    if (start.current === null) start.current = performance.now();
-    if (top !== topFrom.sound) setTopFrom({ sound: top, at: elapsed() });
-    if (coins > 0 && coinsFrom === null) setCoinsFrom(elapsed());
-    // `elapsed` reads a ref.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.go, top, coins, coinsFrom, topFrom.sound]);
+    if (p.go && start.current === null) start.current = performance.now();
+  }, [p.go]);
   const beats = glanceBeats({
     win: p.win,
     clock,
-    topFrom: topFrom.sound === top ? topFrom.at : undefined,
+    topFrom: known.topAt,
     playedTop: played.current,
-    coins: coins > 0 && coinsFrom !== null ? { n: coins, from: coinsFrom } : null,
+    coins: coins > 0 && known.coinsAt !== null ? { n: coins, from: known.coinsAt } : null,
     celebrate: p.celebrate,
     settled: p.settled,
   });

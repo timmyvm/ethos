@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
@@ -50,7 +50,7 @@ describe("tapTickOffered (#449)", () => {
     expect(tapTickOffered({ ua: IPAD_DESKTOP, vibrates: false })).toBe(false);
   });
 
-  it("never where the Vibration API exists: buzz() does it there, patterns and all", () => {
+  it("never where the Vibration API exists: a moment is asked for there, patterns and all", () => {
     expect(tapTickOffered({ ua: ANDROID, vibrates: true })).toBe(false);
     expect(tapTickOffered({ ua: iphone("18_6"), vibrates: true })).toBe(false);
   });
@@ -96,22 +96,18 @@ describe("TapTick, as the server and the stylesheet see it (#449)", () => {
   });
 
   it("only buttons carry one: a label inside a link keeps the link from going anywhere", () => {
-    const files = [
-      "app/rep/page.tsx",
-      "app/hostile/page.tsx",
-      "app/shop/page.tsx",
-      "app/boss/page.tsx",
-      "components/settings/Rows.tsx",
-      "app/settings/profile/page.tsx",
-      "components/home/HomeHero.tsx",
-      "components/TopicRoulette.tsx",
-    ];
+    /* Every file that draws one (#571 put them on more controls). */
+    const walk = (dir: string): string[] =>
+      readdirSync(dir, { withFileTypes: true }).flatMap((e) =>
+        e.isDirectory() ? walk(`${dir}/${e.name}`) : /\.tsx$/.test(e.name) ? [`${dir}/${e.name}`] : []
+      );
+    const files = [...walk("app"), ...walk("components")].filter((f) => readFileSync(f, "utf8").includes("<TapTick"));
     let seen = 0;
     for (const file of files) {
       const src = readFileSync(file, "utf8");
       let from = 0;
       for (;;) {
-        const at = src.indexOf("<TapTick />", from);
+        const at = src.indexOf("<TapTick", from);
         if (at < 0) break;
         seen += 1;
         // The nearest element still open above it is a <button>.
@@ -121,6 +117,6 @@ describe("TapTick, as the server and the stylesheet see it (#449)", () => {
         from = at + 1;
       }
     }
-    expect(seen).toBeGreaterThanOrEqual(10);
+    expect(seen).toBeGreaterThanOrEqual(20);
   });
 });

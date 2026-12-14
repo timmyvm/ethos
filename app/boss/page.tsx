@@ -19,6 +19,7 @@ import { fetchProfile, fetchReps } from "@/lib/client-data";
 import { BOSS_ASK_LINE, BOSS_TOPIC_KEY } from "@/lib/home-modes";
 import { COLD_TOPICS, weeklyTopic, type ColdTopic } from "@/lib/cold-topics";
 import { weekStart } from "@/lib/level";
+import { haptic } from "@/lib/haptics";
 import { prefersReducedMotion } from "@/lib/prefs";
 import { holdAwake } from "@/lib/wake-lock";
 import { repHref } from "@/lib/rep-config";
@@ -195,6 +196,10 @@ export default function BossPage() {
   useEffect(() => {
     if (phase === "research" && left === 0) takeTheFloor();
   }, [phase, left, takeTheFloor]);
+  /* The reading's last three seconds are felt as each one shows (#571). */
+  useEffect(() => {
+    if (phase === "research" && left > 0 && left <= 3) haptic("countdownTick");
+  }, [phase, left]);
 
   const mins = Math.floor(left / 60);
   const secs = String(left % 60).padStart(2, "0");
@@ -320,7 +325,7 @@ export default function BossPage() {
                   className={`press font-display min-h-11 shrink-0 rounded-tap border border-edge bg-surface px-5 text-row ${DISABLED_CLASS}`}
                 >
                   Spin
-                  {!(reel.rolling || !topic) && <TapTick />}
+                  {!(reel.rolling || !topic) && <TapTick moment="spin" />}
                 </button>
                 {premium === false && spinsUsed !== null && (
                   <span className="text-link tabular-nums text-stone-500">

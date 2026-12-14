@@ -2,6 +2,7 @@
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { openLayer } from "@/lib/overlay-layers";
+import { haptic } from "@/lib/haptics";
 import { prefersReducedMotion } from "@/lib/prefs";
 import {
   MOMENTUM_REST_PX_S,
@@ -402,6 +403,10 @@ export function Overlay({
     openSheets.push(me);
     // Up over the page, so what moves for its own sake under it rests.
     const closeLayer = panel.current ? openLayer(panel.current) : () => {};
+    /* A sheet rising under the tap that asked for it is felt as it
+       starts (#571). One that opens by itself (the price drop, the
+       reminder's ask) rises unfelt: nobody touched anything. */
+    if (variant === "sheet") haptic("sheetOpen", { fromTap: true });
 
     function onKey(e: KeyboardEvent) {
       // A sheet under another one leaves the key to the top one.
@@ -832,9 +837,12 @@ export function Overlay({
         run: d.yNow - d.y0,
       })
     ) {
+      haptic("sheetSnap");
       leave(velocity);
       return;
     }
+    /* Let go short of closing: it snaps home, felt as the finger lifts (#571). */
+    haptic("sheetSnap");
     home(el, d.y, velocity);
   }
 
@@ -869,10 +877,12 @@ export function Overlay({
       return;
     }
     if (end === "close") {
+      haptic("sheetSnap");
       leave(velocity);
       return;
     }
     if (end === "home") {
+      haptic("sheetSnap");
       home(el, under.at.sheet, velocity);
       return;
     }
@@ -946,7 +956,10 @@ export function Overlay({
         downOnScrim.current = e.target === e.currentTarget;
       }}
       onClick={(e) => {
-        if (e.target === e.currentTarget && downOnScrim.current) requestClose();
+        if (e.target === e.currentTarget && downOnScrim.current) {
+          if (sheet) haptic("sheetSnap");
+          requestClose();
+        }
       }}
       role="dialog"
       aria-modal="true"

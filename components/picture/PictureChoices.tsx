@@ -48,7 +48,7 @@ export function PictureChoices({ state, onPicked }: { state: PictureState; onPic
                 words, so "No picture" never flashes before "Your initial". */}
             <span className="font-display min-w-0 flex-1 text-row">{rowName(row, state.nameKnown ? letter : "?")}</span>
             {shown === row && <CheckMark />}
-            <TapTick />
+            <TapTick moment="select" />
           </button>
         ))}
       </div>

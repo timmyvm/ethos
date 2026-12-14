@@ -10,6 +10,7 @@ import type { Lesson } from "@/content/lessons";
 import { nextPractice } from "@/lib/lesson-progress";
 import { repHref } from "@/lib/rep-config";
 import { ACTION_ARROW_CLASS } from "@/lib/ui";
+import { haptic } from "@/lib/haptics";
 
 /**
  * A lesson, as a row you move through rather than a tile you buy.
@@ -272,6 +273,7 @@ export function UpNextCard({ lesson, done }: { lesson: Lesson; done: number }) {
           back: `/lessons/${lesson.id}`,
         })}
         data-up-next={lesson.id}
+        onClick={() => haptic("primary")}
         aria-label={`${verb} ${lesson.title}, practice ${next} of ${total}`}
         className={`${ACTION_ARROW_CLASS} mt-3`}
       >

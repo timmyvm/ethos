@@ -8,7 +8,8 @@ import {
   type ReactNode,
 } from "react";
 import { EASE_IN_OUT, EASE_OUT, SPIN, spinAt, spinStop, spinTicks } from "@/lib/motion";
-import { buzz, prefersReducedMotion } from "@/lib/prefs";
+import { haptic } from "@/lib/haptics";
+import { prefersReducedMotion } from "@/lib/prefs";
 import { SPRING, springEasing, springMs } from "@/lib/spring";
 
 /**
@@ -108,7 +109,7 @@ export function useReel<T extends { id: string }>({
 
   function spin() {
     if (strip) return;
-    buzz(20);
+    haptic("spin");
     const landed = draw(current.id);
     if (prefersReducedMotion()) {
       onLand(landed);
@@ -144,9 +145,9 @@ export function useReel<T extends { id: string }>({
     const ticks = spinTicks(next.length - 2);
     const stop = spinStop();
     timers.current = [
-      ...ticks.map((at) => setTimeout(() => buzz(6), at)),
+      ...ticks.map((at) => setTimeout(() => haptic("reelTick"), at)),
       setTimeout(() => {
-        buzz([10, 30, 10]);
+        haptic("reelLand");
         if (drawn.current) drawn.current.handed = true;
         onLand(landed);
       }, stop),
@@ -167,7 +168,7 @@ export function useReel<T extends { id: string }>({
     }
     settlingNow.current = true;
     for (const t of timers.current) clearTimeout(t);
-    buzz([10, 30, 10]);
+    haptic("reelLand");
     if (!d.handed) {
       d.handed = true;
       onLand(d.item);

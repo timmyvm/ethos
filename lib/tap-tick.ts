@@ -1,87 +1,52 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { hapticEnv } from "./haptics";
 import { PREFS_CHANGED, readPrefs } from "./prefs";
 
 /**
- * The tap's tick, on an iPhone (#449).
+ * The tap's haptic, on the controls that carry a TapTick (#449, #571).
  *
- * An iPhone gives a page no vibration to ask for: `navigator.vibrate`
- * has never shipped there, so every `buzz()` in the app is silent on the
- * phone most of its people hold. The one haptic a page can reach is the
- * tick iOS plays when a native switch (`<input type="checkbox" switch>`)
- * is toggled, and since iOS 26.5 only a person's own tap may toggle it:
- * a click made in script is not trusted, and WebKit plays nothing for
- * it. So the tick cannot be asked for. It can only be stood under a
- * finger: a transparent label over a button, wired to a hidden switch,
- * forwards the real tap to the switch as a trusted click, and the phone
- * ticks (components/ui/TapTick.tsx; the technique is ios-haptics', MIT,
- * as it has shipped since its September 2026 rewrite).
+ * In an iPhone's Safari a page gets no vibration to ask for:
+ * `navigator.vibrate` has never shipped there. The one haptic it can
+ * reach is the tick iOS plays when a native switch (`<input
+ * type="checkbox" switch>`) is toggled, and since iOS 26.5 only a
+ * person's own tap may toggle it: a click made in script is not trusted,
+ * and WebKit plays nothing for it. So the tick cannot be asked for. It
+ * can only be stood under a finger: a transparent label over a button,
+ * wired to a hidden switch, forwards the real tap to the switch as a
+ * trusted click, and the phone ticks (components/ui/TapTick.tsx; the
+ * technique is ios-haptics', MIT, as it has shipped since its September
+ * 2026 rewrite). One fixed tick, at the tap: Safari still lives by that.
  *
- * What that means for the product: one fixed tick, at the tap, on the
- * controls that carry a TapTick. No patterns, nothing after an `await`,
- * nothing for a moment that is not a tap (the streak's landing, a ring
- * closing). Android and anything else with a Vibration API keeps
- * `buzz()`, patterns and all, and never draws a TapTick.
+ * Everywhere a moment can be asked for (#571, lib/haptics.ts) the same
+ * TapTick draws no switch: in the iPhone app and wherever the Vibration
+ * API exists, it plays its control's named moment on the press itself,
+ * before any `await` in the control's own handler. That is "press".
  */
 
-export type TickEnv = {
-  ua: string;
-  /** `navigator.vibrate` exists: the Vibration API does the work, and better. */
-  vibrates: boolean;
-};
+export { hapticsHere, iosMajor, tapTickOffered, type TickEnv } from "./haptics";
 
-/**
- * iOS's major version as a Safari user agent states it ("CPU iPhone OS
- * 18_6 like Mac OS X"), or null. Since iOS 26 the string is frozen at
- * 18_6, which is still the answer wanted here: 18 or later.
- */
-export function iosMajor(ua: string): number | null {
-  const m = /\bOS (\d+)[._]\d+/.exec(ua);
-  return m ? Number(m[1]) : null;
-}
-
-/**
- * Whether a tap can tick on this device: an iPhone on iOS 18 or later
- * with no vibration to ask for. Not an iPad (no Taptic Engine), not
- * iOS 17 (the switch is there from 17.4 and its haptic from 18), and
- * never where `navigator.vibrate` exists.
- */
-export function tapTickOffered(env: TickEnv): boolean {
-  if (env.vibrates) return false;
-  if (!/\b(iPhone|iPod)\b/.test(env.ua)) return false;
-  const major = iosMajor(env.ua);
-  return major !== null && major >= 18;
-}
-
-/** This device, asked once: a phone does not change what it is mid-visit. */
-let here: boolean | null = null;
+/** Whether this device's tap haptic is the switch under a finger (an iPhone's Safari). */
 export function tapTickHere(): boolean {
-  if (here !== null) return here;
-  if (typeof navigator === "undefined") return false;
-  try {
-    here = tapTickOffered({ ua: navigator.userAgent, vibrates: typeof navigator.vibrate === "function" });
-  } catch {
-    here = false;
-  }
-  return here;
+  return hapticEnv() === "tick";
 }
 
-/** Whether this device can give any haptic at all: a vibration, or the tap's tick. Settings' row asks. */
-export function hapticsHere(): boolean {
-  if (typeof navigator === "undefined") return false;
-  return typeof navigator.vibrate === "function" || tapTickHere();
-}
+/** What a TapTick draws: the switch ("tick"), a press that plays its moment ("press"), or nothing. */
+export type TapMode = "tick" | "press" | null;
 
 /* The switch in Settings, read once and again whenever it changes. */
-let on: boolean | null = null;
-const read = (): boolean => {
-  if (on === null) on = tapTickHere() && readPrefs().haptics;
-  return on;
+let mode: TapMode | undefined;
+const read = (): TapMode => {
+  if (mode === undefined) {
+    const env = hapticEnv();
+    mode = !readPrefs().haptics ? null : env === "tick" ? "tick" : env === "native" || env === "vibrate" ? "press" : null;
+  }
+  return mode;
 };
 function subscribe(changed: () => void): () => void {
   const heard = () => {
-    on = null;
+    mode = undefined;
     changed();
   };
   window.addEventListener(PREFS_CHANGED, heard);
@@ -93,16 +58,20 @@ function subscribe(changed: () => void): () => void {
 }
 
 /**
- * True where a TapTick should be drawn: this phone can tick and Haptics
- * is on. False on the server and while the server's page hydrates, so
- * the markup always agrees; the overlay arrives a frame later.
+ * What a TapTick should draw on this device with Haptics as it is. Null
+ * on the server and while the server's page hydrates, so the markup
+ * always agrees; the overlay or the press arrives a frame later.
  */
+export function useTapMode(): TapMode {
+  return useSyncExternalStore(subscribe, read, () => null);
+}
+
+/** True where the switch should be drawn: an iPhone's Safari with Haptics on. */
 export function useTapTick(): boolean {
-  return useSyncExternalStore(subscribe, read, () => false);
+  return useTapMode() === "tick";
 }
 
 /** Tests only. */
 export function resetTapTick(): void {
-  here = null;
-  on = null;
+  mode = undefined;
 }

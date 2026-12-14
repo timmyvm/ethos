@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { FLOOR_MONTH, formatAud, formatBare } from "@/lib/pricing";
-import { buzz } from "@/lib/prefs";
+import { haptic } from "@/lib/haptics";
 import { RollNumber } from "./RollNumber";
 import { dayMonth, monthLabel, monthName, rungOf, rungs, when, whenSpoken, type Rung } from "./ladder";
 
@@ -134,7 +134,7 @@ export function Timeline({
   const go = (m: number, tick: boolean) => {
     const next = Math.min(Math.max(m, 1), FLOOR_MONTH);
     if (next === selected || !onSelect) return;
-    if (tick) buzz(6);
+    if (tick) haptic("detent");
     onSelect(next);
   };
 

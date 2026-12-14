@@ -51,7 +51,8 @@ export function Section({
 /**
  * One preference, as a row. `role="switch"` sits on the button, so the
  * state is announced on the thing that takes the focus. Ink, never a
- * colour: a switch is a state, not an action. It ticks when thrown (#449).
+ * colour: a switch is a state, not an action. It ticks when thrown (#449),
+ * and plays `toggle` wherever a moment can be asked for (#571).
  */
 export function Toggle({
   label,
@@ -79,7 +80,7 @@ export function Toggle({
       <span aria-hidden className="switch" data-on={on || undefined}>
         <span className="switch-knob" />
       </span>
-      <TapTick />
+      <TapTick moment="toggle" />
     </button>
   );
 }

@@ -10,6 +10,7 @@ import {
   IconToday,
   IconYou,
 } from "@/components/Icon";
+import { haptic } from "@/lib/haptics";
 import { prefersReducedMotion } from "@/lib/prefs";
 import {
   SPRING,
@@ -157,6 +158,8 @@ export function Nav() {
     from: number;
     x: number;
     moved: boolean;
+    /** The tab under the well now: passing into another is a detent (#571). */
+    over: number;
     samples: { t: number; y: number }[];
   } | null>(null);
   const suppressClick = useRef(false);
@@ -284,6 +287,7 @@ export function Nav() {
       from,
       x: from,
       moved: false,
+      over: current,
       samples: [{ t: e.timeStamp, y: from }],
     };
     setPressed(true);
@@ -314,6 +318,13 @@ export function Nav() {
     l.samples.push({ t: e.timeStamp, y: l.x });
     if (l.samples.length > 8) l.samples.shift();
     el.style.transform = `translateX(${l.x}px)`;
+    /* Felt as the well passes into each tab, as a picker's detents are. */
+    const w = step();
+    const over = w > 0 ? Math.max(0, Math.min(TABS.length - 1, Math.round(l.x / w))) : l.over;
+    if (over !== l.over) {
+      l.over = over;
+      haptic("detent");
+    }
   }
 
   function onPointerUp(e: React.PointerEvent<HTMLDivElement>) {
@@ -407,7 +418,13 @@ export function Nav() {
                  above; the router leaves the scroll alone. */
               scroll={false}
               onClick={(e) => {
-                if (path !== t.href || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                /* Another tab, tapped: felt as a selection (#571). */
+                if (path !== t.href) {
+                  /* Not the release that ended a slide (already felt as its detents). */
+                  if (e.detail !== 0 && !e.defaultPrevented) haptic("select");
+                  return;
+                }
                 e.preventDefault();
                 toTop();
               }}

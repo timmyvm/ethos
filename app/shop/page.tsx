@@ -33,7 +33,7 @@ import {
 import { DURATION } from "@/lib/motion";
 import { MAX_EQUIPPED_FREEZES } from "@/lib/streak";
 import { adoptAccountPose, wearPose } from "@/lib/pose-save";
-import { buzz } from "@/lib/prefs";
+import { haptic } from "@/lib/haptics";
 import { PICTURE_COPY } from "@/lib/picture";
 import { deviceChoice } from "@/lib/picture-client";
 import { DISABLED_CLASS } from "@/lib/ui";
@@ -133,7 +133,7 @@ export default function ShopPage() {
    */
   function equip(id: string | null) {
     setPose(id);
-    buzz(15);
+    haptic("toggle");
     const turn = ++wearing.current;
     void wearPose(id, updateEquippedPose).then((saved) => {
       if (saved || turn !== wearing.current) return;
@@ -155,7 +155,7 @@ export default function ShopPage() {
     setNote(null);
     const res = await spendCoins(reasonFor(item), item.price);
     if (res.ok) {
-      buzz([20, 40, 20]);
+      haptic("purchaseDone");
       setBought(item.id);
       // A cosmetic that changes nothing until you find a second switch
       // is a cosmetic that reads as broken. Buying wears it as your
@@ -176,6 +176,7 @@ export default function ShopPage() {
       );
       await refresh();
     } else {
+      haptic("error");
       // The server's own words used to land here verbatim ("PGRST301",
       // "JWT expired"), which is a stack trace with better manners.
       setNote(
@@ -356,7 +357,7 @@ export default function ShopPage() {
                   >
                     {pose === item.id && <IconCheck size={16} />}
                     {pose === item.id ? SHOP_PICTURE.worn : SHOP_PICTURE.wear}
-                    <TapTick />
+                    <TapTick moment="toggle" />
                   </button>
                 ) : state.ok ? (
                   /*
@@ -376,6 +377,7 @@ export default function ShopPage() {
                     }${DISABLED_CLASS}`}
                   >
                     {busy === item.id ? "Buying…" : "Buy"}
+                    {busy === null && <TapTick moment="primary" />}
                   </button>
                 ) : short ? (
                   /* Short of the price: how far along, as a measurement

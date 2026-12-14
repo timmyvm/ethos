@@ -71,6 +71,7 @@ import { closeIntroSound, playPick, unlockIntroSound } from "@/lib/intro-sound";
 import { introDue, introHref, nextLesson, UNITS } from "@/lib/path";
 import { Room } from "@/components/room/Room";
 import { buildPortfolio } from "@/lib/portfolio";
+import { haptic } from "@/lib/haptics";
 import { readPrefs, writePrefs } from "@/lib/prefs";
 import { dayOneFamily } from "@/lib/practice-family";
 import { repHref } from "@/lib/rep-config";
@@ -1375,7 +1376,11 @@ function Row({
       disabled={disabled}
       tabIndex={tabIndex}
       onKeyDown={onKeyDown}
-      onClick={onPress}
+      onClick={(e) => {
+        /* An answer picked is felt as a selection (#571), on a finger's press only. */
+        if (e.detail !== 0) haptic("select");
+        onPress();
+      }}
       className={`press font-display flex min-h-14 w-full items-center gap-3 rounded-control border-2 border-b-4 px-4 py-2 text-left text-detail font-bold transition-colors active:translate-y-0.5 active:border-b-2 active:[transform:scale(0.985)]! [[data-motion=reduce]_&]:active:[transform:none]! ${
         on ? PICKED_ROW : "border-edge bg-surface"
       } ${disabled ? "text-stone-400" : on ? "" : "text-ink"}`}

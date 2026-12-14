@@ -20,7 +20,7 @@ import { TapTick } from "@/components/ui/TapTick";
 import { DOOR_COPY } from "@/content/tester";
 import { setAudioSession } from "@/lib/audio-session";
 import { testOver } from "@/lib/tester";
-import { buzz } from "@/lib/prefs";
+import { haptic } from "@/lib/haptics";
 import { askMic, askMotion, openMic, whenVisible, type Ask } from "@/lib/room-media";
 import {
   INTERVIEW,
@@ -344,8 +344,9 @@ function HisBubble({ line }: { line: Line }) {
  * reader presses it like any button: their press is the gesture, and
  * there is no hold to ask of them.
  *
- * On an iPhone the tick (TapTick) comes at the lift, the one moment a
- * page can have one; with a Vibration API, a short buzz when it fills.
+ * In an iPhone's Safari the tick (TapTick) comes at the lift, the one
+ * moment a page can have one; in the app and with a Vibration API the
+ * hold is felt as it fills (`longPress`, #571).
  */
 function HoldToStep({ label, onComplete }: { label: string; onComplete: (keys: boolean) => void }) {
   const btn = useRef<HTMLButtonElement>(null);
@@ -418,7 +419,7 @@ function HoldToStep({ label, onComplete }: { label: string; onComplete: (keys: b
       if (p >= 1) {
         s.full = true;
         setFull(true);
-        buzz(12);
+        haptic("longPress");
         return;
       }
       s.raf = requestAnimationFrame(fill);
@@ -995,7 +996,7 @@ export function Room({
               onClick={() => endTurn.current?.()}
             >
               {ROOM_COPY.done}
-              <TapTick />
+              <TapTick moment="primary" />
             </button>
           </div>
         </div>

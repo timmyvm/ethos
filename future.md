@@ -25,7 +25,7 @@ How to use this file: read it top to bottom. Sections and the lines inside them 
 - [Timothy] S. **One sitting with your iPhone**, on the account /active lets in:
   1. docs/reminders-ops.md step 6: Home Screen, record, Remind me, Allow, then Send a test with the app closed.
   2. Playback: is it still silent (12 Nov, #458)? If so, Claude switches Apple devices to MP4, once one take proves Whisper reads MP4 (lib/speech-recorder.ts:23 records WebM Opus).
-  3. Feel the tap tick (#449). Then decide whether a walk's Next and the results' way on should tick too.
+  3. Feel the haptics: in Safari, the tick under Record, Stop, a switch, the walk's Next and the results' way on (#449, #571); in the app once it is on the phone, the glance's stars, the streak's moment, a sheet, a tab swipe (docs/haptics.md). Say which one is too much.
   4. Turn text size up two steps (#451). Is the gap over the first row deeper than at the default size? On a Dynamic Island phone, does the recording clock sit 4px under the card (`WAVE_H`)?
   5. Check the tab swipe no longer jumps under the finger (#465, #466).
   6. Read the Home Screen mic-help wording.
@@ -57,6 +57,7 @@ How to use this file: read it top to bottom. Sections and the lines inside them 
 - Left: the shell; the App Store product and its in-app purchase; a server path that turns Apple's notifications into Premium (`premium_source` allows only 'code' or 'stripe', supabase/migrations/0012_price_ladder.sql:41); the Apple provider in Supabase; native push for reminders (Web Push today); the App Store page.
 - The shell question (Swift or Capacitor): the web app already expects a web-view shell. Restore purchases shows for an `EthosApp/` user agent (lib/settings-index.ts:125) and talks to the shell through `ethos:restore-purchases` events. A wrap keeps every screen; a Swift app redraws them all. **Claude leans wrap.**
 - Blocked by: the Apple Developer account. A link inside the app to the cheaper web price also waits until 1 Mar 2027 (see Deadlines).
+- Haptics are ready for the shell (#571, docs/haptics.md). Left for it: iOS mutes the Taptic Engine while audio records, so the take's start and stop are felt only if the app sets `AVAudioSession.setAllowHapticsAndSystemSoundsDuringRecording(true)`; decide that with the recorder's audio in hand.
 
 **Marketing site** (build order step 5, after payments). [either] L
 - Today: /about, /privacy and /terms live in app/(marketing) (#283). There is no App Store page.

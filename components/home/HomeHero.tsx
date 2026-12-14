@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useRef, useState, type MouseEvent } from "react";
 import { TapTick } from "@/components/ui/TapTick";
+import { haptic } from "@/lib/haptics";
 import { IconBack, IconShuffle, IconSliders } from "@/components/Icon";
 import { Reel, useReel } from "@/components/Reel";
 import { CARD_FROM_KEY, topicCardArrival, type CardFrom } from "@/components/rep/TopicCard";
@@ -139,6 +140,8 @@ export function HomeHero({
   const cardRef = useRef<HTMLDivElement>(null);
   const start = (e: MouseEvent<HTMLAnchorElement>) => {
     if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    /* Today's one tap is a link, which holds no TapTick: felt on the press where a moment can be asked for (#571). */
+    haptic("primary");
     const el = cardRef.current;
     /* Only the recording has a topic card to land on (a unit intro has
        its own stage). */
@@ -293,7 +296,7 @@ export function HomeHero({
                   className="home-glyph press"
                 >
                   <IconShuffle size={20} />
-                  <TapTick />
+                  <TapTick moment="spin" />
                 </button>
               )}
               {face.mods && (
@@ -317,7 +320,7 @@ export function HomeHero({
             {face.spin === "link" && (
               <button ref={spinRef} type="button" onClick={onSpin} className="home-another press">
                 Another topic
-                <TapTick />
+                <TapTick moment="spin" />
               </button>
             )}
           </>
@@ -387,6 +390,7 @@ function RouletteBody({ topic, onSpin, onTake, headRef, back }: HeroRoulette) {
       <div className="relative mt-5 flex items-center gap-2">
         <button type="button" onClick={take} className="home-start press">
           Take this one
+          <TapTick moment="primary" />
         </button>
         <button
           type="button"
@@ -397,7 +401,7 @@ function RouletteBody({ topic, onSpin, onTake, headRef, back }: HeroRoulette) {
         >
           <IconShuffle size={20} />
           {/* Not while it rolls: a control that does nothing must not tick. */}
-          {!reel.rolling && <TapTick />}
+          {!reel.rolling && <TapTick moment="spin" />}
         </button>
       </div>
       {back && (

@@ -10,6 +10,7 @@ import {
 } from "react";
 import { DURATION } from "@/lib/motion";
 import { finishEntrances } from "@/lib/entrances";
+import { haptic } from "@/lib/haptics";
 import { prefersReducedMotion } from "@/lib/prefs";
 import { SPRING, animateSpring, releaseVelocity, rubberband } from "@/lib/spring";
 import { tabPlace } from "@/lib/tab-places";
@@ -303,6 +304,8 @@ export function useTabSwipe(path: string, page: RefObject<HTMLDivElement | null>
          it, and the old page, parked off-screen, goes when the route
          does. */
       const href = TAB_HREFS[to];
+      /* Felt on the frame it lands (#571), as the app moves. */
+      haptic("swipeLand");
       swipeArrival.path = href;
       swipeArrival.landed = false;
       leaving.current = true;
@@ -465,7 +468,10 @@ export function useTabSwipe(path: string, page: RefObject<HTMLDivElement | null>
     if (s.reduced) {
       // Reduced motion: no travel to land, so the app simply moves, and
       // the page arrives with the fade every other change gets.
-      if (commit) router.push(TAB_HREFS[toward], { scroll: false });
+      if (commit) {
+        haptic("swipeLand");
+        router.push(TAB_HREFS[toward], { scroll: false });
+      }
       return;
     }
     settle(s, commit ? toward : null, velocity);

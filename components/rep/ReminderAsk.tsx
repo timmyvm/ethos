@@ -7,6 +7,7 @@ import { Overlay, useOverlayClose } from "@/components/ui/Overlay";
 import { TapTick } from "@/components/ui/TapTick";
 import { dayKey } from "@/lib/challenge";
 import { inAppBrowser } from "@/lib/in-app";
+import { haptic } from "@/lib/haptics";
 import { prefersReducedMotion, readPrefs } from "@/lib/prefs";
 import { saveAccountHour } from "@/lib/reminder-account";
 import {
@@ -198,6 +199,8 @@ export function useGlanceReminder({
     if (r.ok) {
       clearNotNow();
       markSwitchedOff(false);
+      /* Saved is felt as done (#571); a reminder that did not save, as the error. */
+      haptic("saved");
       setStatus("saved");
       testerNote(`Reminder: saved for ${h}:00`);
     } else if (r.why === "denied") {
@@ -208,6 +211,7 @@ export function useGlanceReminder({
       setStatus("ask");
       testerNote("Reminder: prompt dismissed");
     } else {
+      haptic("error");
       setStatus("failed");
       testerNote(`Reminder: failed, ${r.why}${r.status ? ` ${r.status}` : ""}`);
     }
@@ -501,7 +505,7 @@ function ReminderMoment({
         ) : denied ? (
           <button type="button" onClick={close} className={`${ACTION_CLASS} relative`}>
             {ASK_COPY.done}
-            <TapTick />
+            <TapTick moment="primary" />
           </button>
         ) : (
           <button
@@ -513,7 +517,7 @@ function ReminderMoment({
             className={`${ACTION_CLASS} relative ${saving ? "opacity-60" : ""}`}
           >
             {status === "failed" ? ASK_COPY.retry : ASK_COPY.remind}
-            {!saving && <TapTick />}
+            {!saving && <TapTick moment="primary" />}
           </button>
         )}
         {/* Not now's row is held when it goes, so the sheet never shrinks under a finger. */}

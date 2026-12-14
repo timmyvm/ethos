@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, type ReactNode } from "react";
+import { haptic } from "@/lib/haptics";
 import { useRovingRadio } from "@/lib/use-roving-radio";
 
 /**
@@ -83,8 +84,13 @@ export function Segmented<T extends string | number>({
           role="radio"
           aria-checked={o.value === value}
           aria-disabled={o.disabled || undefined}
-          onClick={() => {
-            if (!o.disabled) onChange(o.value);
+          onClick={(e) => {
+            if (o.disabled) return;
+            /* A finger's change is felt as a selection (#571): the Log
+               switch, the theme, Voice or Video. The arrow keys choose
+               through useRovingRadio, unfelt, as a keyboard is. */
+            if (o.value !== value && e.detail !== 0) haptic("select");
+            onChange(o.value);
           }}
           {...getItemProps(o.value, i)}
           className="segmented-option aria-disabled:cursor-default aria-disabled:!text-stone-300"

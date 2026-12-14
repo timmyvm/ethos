@@ -42,6 +42,7 @@ export interface Prefs {
   reminderHour: number | null;
   quietFrom: number;
   quietTo: number;
+  /** Haptics (lib/haptics.ts, #571): the one opt-out for every moment, on every device. */
   haptics: boolean;
   /**
    * Whether Ethos follows the phone's text size (#451, lib/text-size.ts).
@@ -117,7 +118,7 @@ export function readPrefs(): Prefs {
 
 /**
  * Said on the window each time a preference is written, for the few
- * things on screen that read one while they stand (the tap's tick,
+ * things on screen that read one while they stand (the tap's haptic,
  * lib/tap-tick.ts: Haptics switched off stops it at once, on the screen
  * that switched it).
  */
@@ -168,20 +169,6 @@ export function writeCaptureMode(
  */
 export function captureModeFor(kind: "daily" | "boss"): CaptureMode {
   return readCaptureMode(kind);
-}
-
-/**
- * Haptics, where the browser has a Vibration API. The opt-out lives in
- * Settings; it is silently absent on a desktop. An iPhone has no such
- * API: there the haptic is the tick under a tap, which cannot be asked
- * for and is drawn into the controls that carry it (lib/tap-tick.ts,
- * #449), under the same switch.
- */
-export function buzz(pattern: number | number[]): void {
-  try {
-    if (!readPrefs().haptics) return;
-    navigator.vibrate?.(pattern);
-  } catch {}
 }
 
 /**

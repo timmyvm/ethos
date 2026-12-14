@@ -14,6 +14,8 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.116.0",
+    "@capacitor/core": "^9.2.0",
+    "@capacitor/haptics": "^9.0.0",
     "@mediapipe/tasks-vision": "^1.0.1",
     "@supabase/supabase-js": "^2.49.0",
     "@vercel/speed-insights": "^2.0.0",

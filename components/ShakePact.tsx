@@ -6,7 +6,8 @@ import { TapTick } from "@/components/ui/TapTick";
 import { playPick } from "@/lib/intro-sound";
 import { DURATION } from "@/lib/motion";
 import { PACT_COPY } from "@/lib/onboarding";
-import { buzz, prefersReducedMotion } from "@/lib/prefs";
+import { haptic } from "@/lib/haptics";
+import { prefersReducedMotion } from "@/lib/prefs";
 import { drain, onReading, START, type ShakeState } from "@/lib/shake";
 import { playBlips } from "@/lib/sound";
 import { SPRING, springEasing, springMs } from "@/lib/spring";
@@ -60,9 +61,10 @@ const LIT_AT = 0.42;
 /**
  * The pact (#528, after Bump's shake): the person shakes the phone and an
  * orange oval swells smoothly out of the middle of the screen with each
- * shake (#553), a rising note and, where the phone can (Android), a buzz;
- * still, it sinks back. At the top it fills the screen and says "You
- * promised". Safari has no vibration, and
+ * shake (#553), a rising note and, where the phone can (the iPhone app,
+ * Android), a haptic that grows with it (`pactShake`, #571); still, it
+ * sinks back. At the top it fills the screen and says "You promised"
+ * (`pactKept`). Safari has no vibration, and
  * an iPhone's tick only answers a real tap (#449), so there the tap that
  * opened this ticks and the shake is sound and sight. Press and hold does
  * the same on a laptop, or with motion refused.
@@ -87,14 +89,15 @@ export function ShakePact({ onDone, onSkip }: { onDone: () => void; onSkip?: () 
     if (done) return;
     const landed = () => {
       setDone(true);
-      buzz([30, 50, 90]);
+      haptic("pactKept");
       playPick();
       try {
         localStorage.setItem(PACT_KEY, new Date().toISOString());
       } catch {}
     };
     const jolted = (progress: number) => {
-      buzz(18);
+      /* Each shake a little heavier as the promise fills (#571). */
+      haptic("pactShake", { step: progress * 2 });
       const f = 330 * 2 ** progress;
       playBlips([{ type: "triangle", freq: f, endFreq: f, peak: 0.03, attackS: 0.004, decayS: 0.09, at: 0 }]);
       if (prefersReducedMotion()) return;
@@ -130,7 +133,7 @@ export function ShakePact({ onDone, onSkip }: { onDone: () => void; onSkip?: () 
       last = now;
       const s = state.current;
       let progress = holding.current ? Math.min(1, s.progress + dt / HOLD_MS) : drain(s.progress, dt);
-      // A hold buzzes and sounds in steps, as a shake would.
+      // A hold is felt and sounds in steps, as a shake would.
       if (holding.current && Math.floor(progress * 7) > held) {
         held = Math.floor(progress * 7);
         jolted(progress);
@@ -224,7 +227,8 @@ export function ShakePact({ onDone, onSkip }: { onDone: () => void; onSkip?: () 
              press is the promise, there being no hold to give. */
           onClick={(e) => e.detail === 0 && (state.current = { ...state.current, progress: 1 })}
         >
-          <TapTick />
+          {/* Safari's tick at the tap; elsewhere the hold plays its own steps (`pactShake`). */}
+          <TapTick moment={null} />
         </button>
       )}
       <div
@@ -257,7 +261,7 @@ export function ShakePact({ onDone, onSkip }: { onDone: () => void; onSkip?: () 
             style={{ "--tap-tint": "#ffffff", "--tap-tint-ink": "#a83c00" } as React.CSSProperties}
           >
             {PACT_COPY.next}
-            <TapTick />
+            <TapTick moment="primary" />
           </button>
         </div>
       ) : onSkip ? (

@@ -244,12 +244,13 @@ jobs:
           # An upload leaves nothing in the export path; the signed app this
           # sent was read in the step above.
 
-      - name: Open it on an iPad (simulator)
+      - name: Build it for the simulator
+        timeout-minutes: 15
         run: |
           # The App Store lets an iPad run this iPhone-only app in its
           # compatibility frame, and App Review often reviews on one (2.4.1).
-          # A simulator build of the same project, opened on an iPad, at
-          # launch and once the first screen has painted, light and dark.
+          # The same project, built for the simulator.
+          echo "$(date -u +%T) building"
           xcodebuild build \
             -project ios/App/App.xcodeproj \
             -scheme App \
@@ -265,6 +266,17 @@ jobs:
             CURRENT_PROJECT_VERSION="$BUILD"
           SIMAPP="$RUNNER_TEMP/derived-sim/Build/Products/Release-iphonesimulator/App.app"
           codesign --force --deep --sign - --timestamp=none "$SIMAPP"
+          echo "SIMAPP=$SIMAPP" >> "$GITHUB_ENV"
+          echo "$(date -u +%T) built"
+
+      - name: Open it on an iPad (simulator)
+        timeout-minutes: 12
+        run: |
+          # Opened on an iPad, at launch and once the first screen has
+          # painted, light and dark. Each line says the time, so a step that
+          # runs out of time shows where it stood.
+          say() { echo "$(date -u +%T) $*"; }
+          xcrun simctl list runtimes
           PICK=$(xcrun simctl list devices available --json | node -e '
             let s = "";
             process.stdin.on("data", (d) => (s += d)).on("end", () => {
@@ -278,28 +290,34 @@ jobs:
             });')
           if [ -z "$PICK" ]; then echo "::error::No iPad simulator on this Mac image."; exit 1; fi
           UDID="${PICK%% *}"
-          echo "iPad: ${PICK#* }"
-          xcrun simctl bootstatus "$UDID" -b
+          say "iPad: ${PICK#* }"
+          xcrun simctl boot "$UDID"
+          say "booting"
+          xcrun simctl bootstatus "$UDID"
+          say "booted"
           xcrun simctl ui "$UDID" appearance light
           xcrun simctl install "$UDID" "$SIMAPP"
+          say "installed"
           SHOTS="$RUNNER_TEMP/ipad"
           mkdir -p "$SHOTS"
           xcrun simctl launch "$UDID" com.speakethos.app
           sleep 2
           xcrun simctl io "$UDID" screenshot "$SHOTS/1-launch.png"
+          say "launch shot"
           # Painted once a shot outweighs the launch screen's (Demos on the
           # ground) by a quarter: the door's words and Demos's bubble.
           BASE=$(stat -f%z "$SHOTS/1-launch.png")
           for i in $(seq 1 30); do
             sleep 2
             xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/now.png" > /dev/null 2>&1 || continue
-            if [ "$(stat -f%z "$RUNNER_TEMP/now.png")" -gt $((BASE * 5 / 4)) ]; then echo "Painted after about $((2 + i * 2)) s."; break; fi
+            if [ "$(stat -f%z "$RUNNER_TEMP/now.png")" -gt $((BASE * 5 / 4)) ]; then say "painted"; break; fi
           done
           sleep 3
           xcrun simctl io "$UDID" screenshot "$SHOTS/2-painted-light.png"
           xcrun simctl ui "$UDID" appearance dark
           sleep 4
           xcrun simctl io "$UDID" screenshot "$SHOTS/3-painted-dark.png"
+          say "dark shot"
           xcrun simctl shutdown "$UDID"
           ls -l "$SHOTS"
           echo "- It opens on an iPad (${PICK#* }); the pictures are this run's ipad artifact." >> "$GITHUB_STEP_SUMMARY"

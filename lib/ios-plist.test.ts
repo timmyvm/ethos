@@ -396,7 +396,8 @@ describe("ios.yml", () => {
   });
 
   it("opens every build on an iPad and keeps the pictures", () => {
-    expect(step("Open it on an iPad (simulator)")).toBeGreaterThan(step("Upload to TestFlight"));
+    expect(step("Build it for the simulator")).toBeGreaterThan(step("Upload to TestFlight"));
+    expect(step("Open it on an iPad (simulator)")).toBeGreaterThan(step("Build it for the simulator"));
     expect(yml).toContain("xcrun simctl io \"$UDID\" screenshot \"$SHOTS/1-launch.png\"");
     expect(yml).toContain("uses: actions/upload-artifact@v4");
   });

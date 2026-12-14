@@ -13,6 +13,7 @@
  * rides along as it does for every sign-in (lib/tester-client.ts).
  */
 import type { CallbackProblem, OAuthAttempt } from "./auth";
+import { SHEET_CLOSED_EVENT } from "./native";
 
 /** Set by the boot script when the page opened carrying the error. */
 export const TAKEN_KEY = "ethos.google-taken";
@@ -71,11 +72,13 @@ export function markGoogleSwitching(on: boolean): void {
 
 /**
  * Calls `release` once, at the first sign the person is back on this
- * page without having finished at Google, the same signs the Google
- * button reads (lib/use-oauth-return.ts): the page restored from the
+ * page without having finished at Google: the page restored from the
  * back/forward cache, shown again, refocused after a dismissed sheet,
- * or `ms` gone by. The switch's cover used to stay up for good after
- * any of them, with nothing on it to tap. Returns the cleanup.
+ * the app's sign-in sheet closed (`SHEET_CLOSED_EVENT`, which neither
+ * shows nor focuses the web view), or `ms` gone by. The switch's cover
+ * used to stay up for good after any of them, with nothing on it to tap.
+ * The Google buttons (lib/use-oauth-return.ts) and Settings' Link Google
+ * read the same signs. Returns the cleanup.
  */
 export function onBackWithoutFinishing(release: () => void, ms: number): () => void {
   const onPageShow = (e: Event) => {
@@ -88,6 +91,7 @@ export function onBackWithoutFinishing(release: () => void, ms: number): () => v
     window.removeEventListener("pageshow", onPageShow);
     document.removeEventListener("visibilitychange", onVisibility);
     window.removeEventListener("focus", fire);
+    window.removeEventListener(SHEET_CLOSED_EVENT, fire);
     window.clearTimeout(timer);
   };
   function fire() {
@@ -97,6 +101,7 @@ export function onBackWithoutFinishing(release: () => void, ms: number): () => v
   window.addEventListener("pageshow", onPageShow);
   document.addEventListener("visibilitychange", onVisibility);
   window.addEventListener("focus", fire);
+  window.addEventListener(SHEET_CLOSED_EVENT, fire);
   const timer = window.setTimeout(fire, ms);
   return stop;
 }

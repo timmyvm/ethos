@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { GOOGLE_PENDING_MS, signInWithGoogle } from "@/lib/auth";
+import { onBackWithoutFinishing } from "@/lib/google-taken";
 
 /**
  * The Google button's state, shared by /signup, /signin and the
@@ -11,8 +12,10 @@ import { GOOGLE_PENDING_MS, signInWithGoogle } from "@/lib/auth";
  * the person is back on this page without having finished gives it
  * back: the page restored from the back/forward cache (`pageshow` with
  * `persisted`), the tab or app shown again (`visibilitychange`), the
- * window refocused after an OAuth sheet is dismissed (`focus`), or, if
- * none of those ever fires, a bounded timeout. Before this, only an
+ * window refocused after an OAuth sheet is dismissed (`focus`), the
+ * app's sign-in sheet closed (`ethos:sheet-closed`), or, if none of
+ * those ever fires, a bounded timeout (lib/google-taken.ts
+ * `onBackWithoutFinishing`, the one copy of those signs). Before this, only an
  * error returned from the call released it, and a person who backed out
  * of Google came back to a dead button (Timothy's partner, 25 Sep).
  *
@@ -33,23 +36,7 @@ export function useGoogleSignIn(
 
   useEffect(() => {
     if (!pending) return;
-    const release = () => setPending(false);
-    const onPageShow = (e: PageTransitionEvent) => {
-      if (e.persisted) release();
-    };
-    const onVisibility = () => {
-      if (document.visibilityState === "visible") release();
-    };
-    window.addEventListener("pageshow", onPageShow);
-    document.addEventListener("visibilitychange", onVisibility);
-    window.addEventListener("focus", release);
-    const timer = window.setTimeout(release, GOOGLE_PENDING_MS);
-    return () => {
-      window.removeEventListener("pageshow", onPageShow);
-      document.removeEventListener("visibilitychange", onVisibility);
-      window.removeEventListener("focus", release);
-      window.clearTimeout(timer);
-    };
+    return onBackWithoutFinishing(() => setPending(false), GOOGLE_PENDING_MS);
   }, [pending]);
 
   const start = useCallback(async () => {

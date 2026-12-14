@@ -138,6 +138,12 @@ describe("the switch lets go when the person is back without finishing", () => {
     expect(release).toHaveBeenCalledTimes(1);
   });
 
+  it("when the app's sign-in sheet is closed, which neither focuses nor shows the page (review, #570)", () => {
+    const { win, release } = install();
+    win.dispatchEvent(new Event("ethos:sheet-closed"));
+    expect(release).toHaveBeenCalledTimes(1);
+  });
+
   it("not at all once stopped", () => {
     const { win, release, stop } = install();
     stop();

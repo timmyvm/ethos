@@ -1,13 +1,14 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { ActionRow, InfoRow, InfoRowSkeleton, LinkRow, PAGE_CLASS, Section } from "@/components/settings/Rows";
 import { SaveProgress } from "@/components/settings/SaveProgress";
 import { GoogleMark } from "@/components/AuthForm";
 import { linkGoogle, signOutEverywhere } from "@/lib/account-settings";
-import { SETTINGS_ACCOUNT } from "@/lib/auth";
+import { GOOGLE_PENDING_MS, SETTINGS_ACCOUNT } from "@/lib/auth";
+import { onBackWithoutFinishing } from "@/lib/google-taken";
 import { SIGNED_OUT_HOME } from "@/lib/account-gate";
 import { forgetPlanHint } from "@/lib/plan-hint";
 import { forgetTesterHint } from "@/lib/tester-client";
@@ -31,12 +32,22 @@ export default function AccountPage() {
   const confirmCard = useRef<HTMLDivElement>(null);
   const keep = useRef<HTMLButtonElement>(null);
 
+  /* The row gives itself back at the first sign the person is here
+     without having finished at Google, as the sign-in buttons do: in the
+     app, the sign-in sheet closed; anywhere, the page shown or refocused,
+     or GOOGLE_PENDING_MS gone by (review, #570). */
+  const stopWaiting = useRef<(() => void) | null>(null);
+  useEffect(() => () => stopWaiting.current?.(), []);
   async function link() {
     setLinking(true);
     setLinkError(null);
+    stopWaiting.current?.();
+    stopWaiting.current = onBackWithoutFinishing(() => setLinking(false), GOOGLE_PENDING_MS);
     const r = await linkGoogle();
-    // On success the browser is already on its way to Google.
+    // On success the browser is already on its way to Google, or the
+    // app's sheet is up over this page.
     if (!r.ok) {
+      stopWaiting.current?.();
       setLinking(false);
       setLinkError(r.error ?? "Google didn't open. Try again.");
     }

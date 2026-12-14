@@ -44,8 +44,10 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
+import { appleEntitlement, type AppleSubscriptionRow } from "./apple-plan";
 import type { BillingRow } from "./client-data";
 import { getUserFromAuthHeader, supabaseAdmin, type AuthedUser } from "./db";
+import { inEthosShell } from "./native";
 import {
   CURRENCY,
   FLOOR_MONTH,
@@ -137,10 +139,10 @@ const USER_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /** An answer for the person, with the status it travels on. */
 export class BillingError extends Error {
-  readonly status: 404 | 409 | 502;
+  readonly status: 403 | 404 | 409 | 502;
   /** For the server log only. */
   readonly detail: string | null;
-  constructor(status: 404 | 409 | 502, message: string, detail?: string) {
+  constructor(status: 403 | 404 | 409 | 502, message: string, detail?: string) {
     super(message);
     this.name = "BillingError";
     this.status = status;
@@ -153,6 +155,12 @@ const ENDED = "This plan has ended. A new one starts at month 1.";
 const ALREADY_ENDING = "This plan is already set to end.";
 const PRICES_WRONG =
   "Premium's prices aren't set up right on this server, so nothing was charged. Try again later.";
+/**
+ * Stripe's checkout asked for from inside the iPhone app. The app buys
+ * through the App Store (3.1.1); its paywall never asks (lib/app-money.ts),
+ * so only a build that forgot would read this.
+ */
+const IN_APP_CHECKOUT = "Checkout isn't open in the app.";
 
 export interface BillingDeps {
   stripe: Stripe;
@@ -165,6 +173,11 @@ export interface BillingDeps {
    * is a customer it can't see forgotten; on a test key it fails closed.
    */
   livemode?: boolean;
+  /**
+   * The caller's user agent, for a route's request (guardBillingRoute).
+   * Checkout refuses the iPhone app's (`EthosApp/`, lib/native.ts).
+   */
+  userAgent?: string | null;
 }
 
 export interface SyncResult {
@@ -586,15 +599,76 @@ async function userForCustomer(
   return claimed;
 }
 
+/** Who writes a paid plan's Premium. A code's Premium ('code') is given, and never written here. */
+export type PaidSource = "stripe" | "apple";
+
+/** A table this server's database does not have yet (a migration not applied): PostgREST's two answers. */
+function missingTable(error: { code?: string } | null): boolean {
+  return error?.code === "42P01" || error?.code === "PGRST205";
+}
+
 /**
- * Premium on the profile. A paid plan writes premium with source
- * 'stripe' and a backstop expiry; an ended one clears ONLY a premium
- * this module wrote. A premium given by code is never touched.
- * Returns the account's premium afterwards.
+ * When the account's App Store Premium runs to (lib/apple-plan.ts), or
+ * null when no App Store plan is running. Before migration 0042 is
+ * applied there is no table, and so no App Store plan.
  */
-async function writeEntitlement(
+export async function appleRunsTo(
   db: SupabaseClient,
   userId: string,
+  now: Date
+): Promise<Date | null> {
+  const { data, error } = await db
+    .from("apple_subscriptions")
+    .select("expires_at, grace_until, billing_retry, revoked_at")
+    .eq("user_id", userId);
+  if (error) {
+    if (missingTable(error)) return null;
+    throw new Error(`apple plan read failed: ${error.message}`);
+  }
+  return appleEntitlement((data ?? []) as AppleSubscriptionRow[], now);
+}
+
+/**
+ * When the account's Stripe plan runs to, from the billing row the last
+ * sync wrote, or null when no plan there gives Premium. Its period's end
+ * is the date that sync gave Premium (`paidTo` in syncPass).
+ */
+async function stripeRunsTo(db: SupabaseClient, userId: string, now: Date): Promise<Date | null> {
+  const { data, error } = await db
+    .from("billing")
+    .select("status, current_period_end")
+    .eq("user_id", userId)
+    .maybeSingle();
+  if (error) {
+    if (missingTable(error)) return null;
+    throw new Error(`billing read failed: ${error.message}`);
+  }
+  const row = data as { status: string | null; current_period_end: string | null } | null;
+  if (!row || !isEntitled(row.status)) return null;
+  return row.current_period_end ? new Date(row.current_period_end) : now;
+}
+
+/**
+ * Premium on the profile, for one paid source: Stripe's sync and the App
+ * Store's (lib/apple-billing.ts) both write through here (design.md A8).
+ * A running plan writes premium with its source and a backstop expiry
+ * (its paid time plus BACKSTOP_MS, so a lost ending still ends it); an
+ * ended one clears ONLY a premium its own source wrote. A premium given
+ * by code is never touched. Returns the account's premium afterwards.
+ *
+ * Two paid plans at once (bought on the web, then through the App Store
+ * outside the app) hand Premium between them, both ways:
+ *   - the source writing stands back while the other's Premium runs
+ *     longer, and takes over when its own runs longer, so a lost event on
+ *     one never ends Premium while the other is paid;
+ *   - when the source that wrote Premium ends, the other, if it is still
+ *     running, takes it over in the same write. It stood back while the
+ *     first ran, so nothing else would ever write it.
+ */
+export async function writePaidPremium(
+  db: SupabaseClient,
+  userId: string,
+  source: PaidSource,
   entitled: boolean,
   paidUntil: Date | null,
   now: Date
@@ -610,21 +684,28 @@ async function writeEntitlement(
     premium_until: string | null;
     premium_source: string | null;
   } | null;
-  // A premium this module did not write, still running. A code's premium
+  // A premium this source did not write, still running. A code's premium
   // has no end; one that somehow ran out is no reason to withhold a paid one.
   const given =
     Boolean(profile?.premium) &&
-    profile?.premium_source !== "stripe" &&
+    profile?.premium_source !== source &&
     (!profile?.premium_until || new Date(profile.premium_until) > now);
+  const other: PaidSource = source === "stripe" ? "apple" : "stripe";
 
   if (entitled) {
-    if (given) return true;
     const until = new Date((paidUntil ?? now).getTime() + BACKSTOP_MS);
+    // The other paid plan wrote it and runs at least as long: leave it.
+    // A code, or anything else, is left whatever its date.
+    const outlasted =
+      profile?.premium_source === other &&
+      profile.premium_until != null &&
+      new Date(profile.premium_until) < until;
+    if (given && !outlasted) return true;
     const { error: writeError } = await db.from("profiles").upsert(
       {
         user_id: userId,
         premium: true,
-        premium_source: "stripe",
+        premium_source: source,
         premium_until: until.toISOString(),
       },
       { onConflict: "user_id" }
@@ -633,16 +714,36 @@ async function writeEntitlement(
     return true;
   }
 
-  if (profile?.premium_source === "stripe") {
+  if (profile?.premium_source === source) {
+    const otherUntil =
+      other === "apple" ? await appleRunsTo(db, userId, now) : await stripeRunsTo(db, userId, now);
+    const patch = otherUntil
+      ? {
+          premium: true,
+          premium_source: other,
+          premium_until: new Date(otherUntil.getTime() + BACKSTOP_MS).toISOString(),
+        }
+      : { premium: false, premium_until: null, premium_source: null };
     const { error: clearError } = await db
       .from("profiles")
-      .update({ premium: false, premium_until: null, premium_source: null })
+      .update(patch)
       .eq("user_id", userId)
-      .eq("premium_source", "stripe");
+      .eq("premium_source", source);
     if (clearError) throw new Error(`premium clear failed: ${clearError.message}`);
-    return false;
+    return otherUntil != null;
   }
   return given;
+}
+
+/** Stripe's Premium: the sync's own call into writePaidPremium. */
+function writeEntitlement(
+  db: SupabaseClient,
+  userId: string,
+  entitled: boolean,
+  paidUntil: Date | null,
+  now: Date
+): Promise<boolean> {
+  return writePaidPremium(db, userId, "stripe", entitled, paidUntil, now);
 }
 
 /**
@@ -1273,12 +1374,18 @@ export function hasPlanToManage(status: string | null | undefined): boolean {
   return status != null && CANDIDATE_STATUSES.includes(status);
 }
 
-export type CheckoutOutcome = { url: string } | { manage: true };
+export type CheckoutOutcome = { url: string } | { manage: true } | { manage: "apple" };
 
 /**
  * A Checkout Session for a NEW plan on month 1's price: its URL, or
  * `{ manage: true }` when a plan turned up while the older Checkouts were
  * being closed.
+ *
+ * Never a second plan beside an App Store one: an account whose App Store
+ * plan is running answers `{ manage: "apple" }` (its plan is managed in
+ * the Apple Account), and the iPhone app's own request is refused with a
+ * 403, since the app buys only through the App Store (3.1.1, design.md
+ * A8). Both are answered before Stripe is asked anything.
  *
  * Two open Checkouts would be two plans, both billed every month: a
  * second tap (another tab, phone then laptop) makes a new session while
@@ -1291,6 +1398,10 @@ export async function createCheckout(
   deps: BillingDeps,
   opts: { userId: string; email: string | null; site: string; returnTo: string }
 ): Promise<CheckoutOutcome> {
+  if (inEthosShell(deps.userAgent)) throw new BillingError(403, IN_APP_CHECKOUT);
+  if (await appleRunsTo(deps.db, opts.userId, deps.now?.() ?? new Date())) {
+    return { manage: "apple" };
+  }
   // Verify the ladder before anything is made, so a wrong price stops here.
   const first = rungFor(await ladderPrices(deps.stripe), 1);
   const customer = await ensureCustomer(deps, opts.userId, opts.email);
@@ -1529,7 +1640,60 @@ export async function guardBillingRoute(
     };
   }
 
-  return { ok: true, auth, deps: { stripe, db, livemode: stripeLivemode() } };
+  return {
+    ok: true,
+    auth,
+    deps: { stripe, db, livemode: stripeLivemode(), userAgent: req.headers.get("user-agent") },
+  };
+}
+
+export type AccountGuarded =
+  | { ok: true; auth: AuthedUser; db: SupabaseClient }
+  | { ok: false; res: NextResponse };
+
+/**
+ * The same front door for a route that needs no Stripe (the App Store's
+ * and Sign in with Apple's, plan 3.2 S): guardBillingRoute's order and
+ * answers, without its Stripe check. 401 no session, 503 no database,
+ * 403 an anonymous session where a real account is needed, 429 too many
+ * tries on the user tier (`rate` names the route's limiter key).
+ */
+export async function guardAccountRoute(
+  req: Request,
+  opts: { rate: string; needsAccount?: boolean }
+): Promise<AccountGuarded> {
+  const auth = await getUserFromAuthHeader(req.headers.get("authorization")).catch(
+    () => null
+  );
+  if (!auth) {
+    return { ok: false, res: jsonError(401, "That session has expired. Sign in and try again.") };
+  }
+  const db = supabaseAdmin();
+  if (!db) {
+    return { ok: false, res: jsonError(503, "Accounts aren't configured on this server.") };
+  }
+  if (opts.needsAccount && auth.anonymous) {
+    return {
+      ok: false,
+      res: jsonError(403, "Premium needs an account. Make one and everything you've practised stays.", {
+        needsAccount: true,
+      }),
+    };
+  }
+  const verdict = await consumeRateLimit(`${opts.rate}:u:${auth.id}`, auth.anonymous ? "anon" : "user");
+  if (!verdict.allowed) {
+    return {
+      ok: false,
+      res: jsonError(
+        429,
+        verdict.window === "day"
+          ? "That's the limit for today. Try again tomorrow."
+          : "Too many tries. Give it an hour.",
+        { retryAfterS: verdict.retryAfterS }
+      ),
+    };
+  }
+  return { ok: true, auth, db };
 }
 
 /** A failed billing call as the person reads it; the detail goes to the log. */

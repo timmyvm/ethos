@@ -1,8 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { haptic } from "@/lib/haptics";
+import { hapticAt } from "@/lib/haptics";
 import { prefersReducedMotion } from "@/lib/prefs";
+import { playSound } from "@/lib/sound";
+import { SOUND_HITS } from "@/lib/sound-recipes";
+
+/**
+ * When a closing arc reads as closed, ms after its fill starts: the
+ * dash's 900ms ease-out (globals.css, `.ring-loop .ring-arc`) has done
+ * 90% of its travel by 400, and the round caps meet over what is left.
+ */
+export const CLOSE_LANDS_MS = 400;
 
 /**
  * The ring (DECISIONS #252). One closed loop, used everywhere a number
@@ -24,8 +33,9 @@ import { prefersReducedMotion } from "@/lib/prefs";
  *
  *  - It animates FROM WHERE IT WAS. The dash is a CSS transition, so a
  *    re-render with a new value travels; it never cuts.
- *  - Closure is a moment: the loop buzzes on the EDGE of completing,
- *    once, and never on arrival at a ring that was already full.
+ *  - Closure is a moment: on the EDGE of completing, once, the loop
+ *    plays `close` and is felt (`ringClose`) as its arc meets, and never
+ *    on arrival at a ring that was already full.
  *  - Reduced motion puts the value there with no travel (globals.css).
  *  - It is `aria-hidden` and always sits with its number in text,
  *    because a ring is a picture of a value and never the value.
@@ -81,6 +91,7 @@ export function Ring({
   className = "",
   delay = 0,
   track,
+  closeCue = true,
 }: {
   /**
    * 0 to 1. Clamped, because a percentile of 1.02 is a bug, not a
@@ -117,6 +128,11 @@ export function Ring({
    * so that one surface passes its own.
    */
   track?: string;
+  /**
+   * Off where the caller's own moment carries the closing (the trait
+   * page's ding as its ring rises): one moment, one sound.
+   */
+  closeCue?: boolean;
 }) {
   const known = value !== null && Number.isFinite(value);
   const clamped = known ? Math.max(0, Math.min(1, value)) : 0;
@@ -143,7 +159,7 @@ export function Ring({
   }, [clamped, delay]);
 
   /*
-   * The buzz fires on the EDGE, once. A ring that is already full when
+   * The close fires on the EDGE, once. A ring that is already full when
    * the screen opens has not just closed, and a phone that buzzes on
    * arrival is a phone that buzzes for nothing.
    *
@@ -156,15 +172,33 @@ export function Ring({
    * visit to Today after closing it would have buzzed again.
    *
    * The first value is a reading, not an edge: it seeds and returns.
+   *
+   * On the edge (plan A36): the `close` sound, its second note (its
+   * land) on the frame the arc meets, `CLOSE_LANDS_MS` into the fill,
+   * and `ringClose` felt on that same note. Under reduced motion the arc
+   * is full at once, and so is the moment.
    */
+  const cue = useRef(closeCue);
+  cue.current = closeCue;
   useEffect(() => {
     const isClosed = clamped >= 0.999;
     if (closed.current === null) {
       closed.current = isClosed;
       return;
     }
-    if (isClosed && !closed.current) haptic("ringClose");
+    const edge = isClosed && !closed.current;
     closed.current = isClosed;
+    if (!edge || !cue.current) return;
+    const meets = prefersReducedMotion() ? 0 : Math.max(16, delay) + CLOSE_LANDS_MS;
+    const at = Math.max(0, meets - SOUND_HITS.close.land * 1000);
+    const sound = playSound("close", { delayS: at / 1000 });
+    const felt = hapticAt("ringClose", at);
+    return () => {
+      sound?.drop();
+      felt();
+    };
+    // The edge is the value's; `delay` is read as it closes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clamped]);
 
   return (

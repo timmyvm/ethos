@@ -24,12 +24,16 @@ import { Paw } from "./Paw";
  *  - **slider** (the paywall, with `onSelect`): one `role="slider"` a
  *    finger scrubs or the arrow keys step. The selected step lights, the
  *    step under the finger presses in like a key, the steps behind it
- *    press flat, and a 6ms tick fires per step crossed. The paywall
+ *    press flat, and a `detent` is felt per step crossed, under the
+ *    person's own drag, tap or key. The paywall
  *    draws it without the Paw (`paw={false}`, notes1): the lit step and
  *    the readout carry the selection on their own.
  *  - **stage** (the monthly drop, with `hop`): the Paw hops one step down
  *    on an arc, the step takes its weight and a sheen crosses it, and
  *    `onLand` fires on that frame so the parent's digits roll with it.
+ *    Unfelt: the stage plays after Checkout or on a page's own load, not
+ *    under anyone's touch, and paying gets a confirmation, never a
+ *    payoff (the YAY wave, plan A38, A39).
  *
  * Every first render rises in: the steps lift 12px and fade, 30ms apart,
  * on the base spring, and the Paw drops onto its step. Reduced motion is
@@ -181,7 +185,7 @@ export function Stair({
     const land = () => {
       setFlight((f) => (f.key === key ? { ...f, phase: "landed" } : f));
       setDip(to);
-      haptic("hop");
+      /* Seen, not felt: nobody's finger moved the Paw here. */
       onLandRef.current?.();
     };
     const el = token.current;

@@ -950,8 +950,10 @@ export function Room({
               </div>
             </div>
             <HoldToStep label={ROOM_COPY.hold} onComplete={enter} />
-            <button type="button" className="room-link room-not-now" onClick={() => leave(onSkip)}>
+            <button type="button" className="room-link room-not-now relative" onClick={() => leave(onSkip)}>
               {ROOM_COPY.notNow}
+              {/* Every step of the introduction is felt (Timothy, TestFlight, 14 Dec). */}
+              <TapTick />
             </button>
           </div>
         </div>
@@ -964,12 +966,13 @@ export function Room({
         <div className="room-top room-top-end" data-gone={beat === lastBeat ? "" : undefined}>
           <button
             type="button"
-            className="room-link"
+            className="room-link relative"
             tabIndex={beat === lastBeat ? -1 : undefined}
             aria-hidden={beat === lastBeat ? true : undefined}
             onClick={() => leave(onSkip)}
           >
             {ROOM_COPY.skip}
+            {beat !== lastBeat && <TapTick />}
           </button>
         </div>
       )}
@@ -1059,7 +1062,7 @@ export function Room({
             <button
               ref={nextBtn}
               type="button"
-              className={`${ACTION_CLASS} ${ready ? "arrive" : "invisible"}`}
+              className={`${ACTION_CLASS} relative ${ready ? "arrive" : "invisible"}`}
               disabled={!ready}
               onClick={() => {
                 if (handOff !== null) return;
@@ -1074,6 +1077,8 @@ export function Room({
               }}
             >
               {ROOM_COPY.next}
+              {/* The room's one tap, felt as every Next in the walk is. */}
+              {ready && <TapTick moment="primary" />}
             </button>
           </div>
         </div>

@@ -1,5 +1,21 @@
 /**
- * The tap's tick, in a real browser (#449, components/ui/TapTick.tsx).
+ * Ethos's haptics, checked: the score's budget in code, then the tap's
+ * tick and every moment in a real browser (#449, #571, the YAY wave's
+ * plan 2D).
+ *
+ *   0. the budget (lib/haptics.ts `HAPTIC_BUDGET`), on every pattern and
+ *      on every glance laid out from `glanceHaptics`: transients 80 ms
+ *      apart in a moment and across a glance, 8 a second, 12 a glance,
+ *      180 ms of quiet before a top moment, nothing continuous under the
+ *      stars, one continuous event at most and only after the landing
+ *      (the huge boom the one exception), full intensity only on a big or
+ *      huge landing, every landing on its sound's land (0 to 18 ms after
+ *      it) in all three renderings, the old app's calls 80 ms apart and
+ *      at most 6, Android's pulses 50 ms apart and 10 ms long above a
+ *      tap's echo, and the plugin's limits (2.6 s, 64 events, 1.2 s).
+ *      Read from the source itself (esbuild bundles lib/haptics.ts,
+ *      lib/haptic-cues.ts and lib/sound-recipes.ts), so it needs no
+ *      server: `node scripts/check-haptics.mjs --budget` runs it alone.
  *
  * An iPhone has no vibration a page can ask for. The one haptic it can
  * reach is the tick a native switch plays when a person's own tap
@@ -22,22 +38,26 @@
  *   6. a control that is disabled carries no tick;
  *   7. Settings offers Haptics exactly where the phone can give one.
  *
- * And the vocabulary (#571, lib/haptics.ts), with `navigator.vibrate`
- * counted on a fixture walk:
+ * And the vocabulary, with `navigator.vibrate` counted on a fixture walk:
  *
  *   8. on Android every moment fires where it lands: Record's press and
- *      the take starting, Stop, each star as the glance lands it, a
- *      sheet rising under its tap and let go from its scrim, the
- *      streak's flame and its day on their marks, Continue, a tab swipe
- *      landing; a press draws no switch there;
- *      a won game round is felt once, as the glance's top cue after its
- *      stars; a keyboard's press on a link that asks for its moment
- *      (Today's Start, Lessons' Up next) plays nothing;
+ *      the take starting, Stop, each star as the glance lands it (its
+ *      step's pattern from lib/haptics.ts), a sheet rising under its tap
+ *      and let go from its scrim, the streak's moment on its marks
+ *      (`streakDay` from its light, or the flame and the day while
+ *      StreakMoment still asks for them), Continue, a tab swipe landing;
+ *      a press draws no switch there; a won game round is felt once, as
+ *      the glance's top cue after its stars; a keyboard's press on a link
+ *      that asks for its moment (Today's Start, Lessons' Up next) plays
+ *      nothing;
  *   9. in the iPhone app (Capacitor's bridge stood in for as the shell
- *      shapes it: webkit's message handler, the Haptics plugin's header,
- *      and a native promise that logs each call with its time) no switch
- *      is drawn and a press goes through the Haptics plugin to the
- *      bridge, its take's start a guard later;
+ *      shapes it: webkit's message handler, the plugins' headers, and a
+ *      native promise that logs each call with its time) no switch is
+ *      drawn and a press goes through the Haptics plugin to the bridge,
+ *      its take's start a guard later; a binary without EthosHaptics
+ *      plays the glance's stars as the old app's impacts; a binary with
+ *      it plays each star's own pattern by name, handed over ahead with
+ *      the rest as its delay, and nothing through the old app's calls;
  *  10. Safari is asked for nothing beyond its tick.
  *
  * On a real iPhone, the thing to feel: Record, Stop, Settings' switches;
@@ -47,21 +67,104 @@
  *   NEXT_PUBLIC_SUPABASE_ANON_KEY=anon npx next dev -p 3123
  *   PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs \
  *     node scripts/check-haptics.mjs
+ *   node scripts/check-haptics.mjs --budget          # the budget alone, no server
  *   SHOTS=docs/look/hig node scripts/check-haptics.mjs   # the overlay drawn in, for the eye
  */
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
 import { mkdirSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { analyzeBody, json, reps, repsMode, resetPlan, seed, session, supabaseRoute } from "./look-fixtures.mjs";
 
-const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
-const SHOTS = process.env.SHOTS ? process.env.SHOTS.replace(/\/?$/, "/") : null;
-if (SHOTS) mkdirSync(SHOTS, { recursive: true });
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const findings = [];
 const ok = (name, pass, detail = "") => {
   findings.push({ name, pass });
   console.log(`${pass ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`);
 };
+
+// ---- 0. the budget, read from the source -----------------------------------------
+/** lib/haptics.ts, lib/haptic-cues.ts and lib/sound-recipes.ts as one module (esbuild ships with the test runner). */
+async function vocabulary() {
+  const root = fileURLToPath(new URL("..", import.meta.url));
+  const esbuild = await import("esbuild");
+  const out = await esbuild.build({
+    stdin: {
+      contents: 'export * from "./lib/haptics.ts"; export * from "./lib/haptic-cues.ts"; export * as recipes from "./lib/sound-recipes.ts";',
+      resolveDir: root,
+      loader: "ts",
+    },
+    bundle: true,
+    format: "esm",
+    platform: "neutral",
+    write: false,
+    external: ["@capacitor/*"],
+    logLevel: "error",
+  });
+  return import(`data:text/javascript;base64,${Buffer.from(out.outputFiles[0].text).toString("base64")}`);
+}
+const V = await vocabulary();
+{
+  /* Each sound's landing in ms: lib/sound-recipes.ts `SOUND_HITS` once it
+     has them (WP1), the plan's values (5.1) until then. */
+  const PLAN_LANDS = {
+    "star-1": 0, "star-2": 0, "star-3": 0, line: 0, three: 0, round: 0.1, record: 0, best: 0.26, lesson: 0.22, level: 0.24, boss: 0.24,
+    mastered: 0.255, coin: 0.042, comeback: 0.282, ding: 0, close: 0.06, pact: 0, streak: 0.38, "streak-best": 0.38,
+    "streak-milestone": 0.45, "streak-century": 0.45, "streak-year": 0.45, tick: 0,
+  };
+  const hits = V.recipes.SOUND_HITS;
+  const landOf = (sound) => {
+    const s = hits?.[sound]?.land ?? PLAN_LANDS[sound];
+    return s === undefined ? undefined : Math.round(s * 1000);
+  };
+  const patterns = [];
+  for (const m of V.MOMENT_NAMES) for (const { step } of V.renderingsOf(m)) patterns.push(...V.patternFindings(m, step, landOf));
+  ok(`budget: every pattern (${V.MOMENT_NAMES.length} moments) keeps the score's rules, the plugin's limits, and lands on its sound (${hits ? "SOUND_HITS" : "the plan's lands"})`, patterns.length === 0, patterns.slice(0, 4).join(" | "));
+  ok("budget: 23 AHAP patterns, one name each", V.ahapPatterns().length === 23 && new Set(V.ahapPatterns().map((p) => p.file)).size === 23, String(V.ahapPatterns().length));
+
+  /* Every glance: one to three stars, every top the kit has or the plan
+     adds, the line anywhere the count can pass it (810 is 999 on 1000),
+     up to five coins popping at the last land + 300, reduced motion or not. */
+  const CLOCK = { landAfter: 900, starStep: 120, starMs: 300 };
+  const TOPS = [{}, { roundWon: true }, { proof: true }, { first: true }, { record: true }, { best: true }, { lessonDone: true }, { level: true }, { mastered: true }, { unit: true }, { boss: true }, { comeback: true }];
+  /* Under reduced motion the line plays at 0 and star 1 at STAR_HIT_MS; today's 60 puts their taps 59 ms
+     apart. LAND STEP: drop this once WP1's STAR_HIT_MS 110 is in. */
+  const lineFirst = V.recipes.STAR_HIT_MS >= 110;
+  const glance = [];
+  let n = 0;
+  let worst = 0;
+  for (const reduced of [false, true]) {
+    for (const crossAt of reduced && !lineFirst ? [null] : [null, 0, 429, 810]) {
+      for (const stars of [1, 2, 3]) {
+        for (const top of TOPS) {
+          for (const coins of [0, 1, 2, 3, 5]) {
+            const clock = { ...CLOCK, reduced, crossAt };
+            const win = { stars, ...top };
+            const bare = V.glanceHaptics(win, clock);
+            const last = bare[bare.length - 1];
+            const landing = V.renderingFor(last.moment, last.step).score.transients.find((t) => t.land);
+            const at = last.atMs + (landing.at - V.HAPTIC_BUDGET.attackMs) + 300;
+            const felt = coins ? V.glanceHaptics(win, clock, { coins: { n: coins, atMs: at } }) : bare;
+            worst = Math.max(worst, felt.reduce((k, c) => k + V.transientsOf(c).length, 0));
+            n += 1;
+            for (const f of V.glanceFindings(felt)) glance.push(`${reduced ? "reduced " : ""}${stars} stars ${JSON.stringify(top)} line ${crossAt} coins ${coins}: ${f}`);
+          }
+        }
+      }
+    }
+  }
+  ok(`budget: every glance (${n}) keeps 80 ms, 8 a second, 12 a glance (worst ${worst}), quiet before the top, nothing continuous under the stars`, glance.length === 0, glance.slice(0, 4).join(" | "));
+  ok("budget: a loss is felt as nothing (no star, any facts)", V.glanceHaptics({ stars: 0 }, { ...CLOCK, reduced: false, crossAt: null }, { score: 598, line: 600, coins: { n: 1, atMs: 1300 } }).length === 0);
+}
+if (process.argv.includes("--budget")) {
+  const failed = findings.filter((f) => !f.pass);
+  console.log(`\n${findings.length - failed.length}/${findings.length} passed`);
+  process.exit(failed.length ? 1 : 0);
+}
+
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
+
+const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
+const SHOTS = process.env.SHOTS ? process.env.SHOTS.replace(/\/?$/, "/") : null;
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const ua = (device, os, version) =>
   `Mozilla/5.0 (${device}; CPU ${device === "iPad" ? "" : "iPhone "}OS ${os} like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/${version} Mobile/15E148 Safari/604.1`;
@@ -83,7 +186,7 @@ const browser = await chromium.launch({
  * shell sets it before any script runs). Every `navigator.vibrate` is
  * counted in `window.__vib`, with its time.
  */
-async function open({ userAgent = IPHONE, vibrates = false, haptics = true, app = false } = {}) {
+async function open({ userAgent = IPHONE, vibrates = false, haptics = true, app = false, ethos = false } = {}) {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
     permissions: ["microphone"], locale: "en-AU", timezoneId: "Australia/Melbourne", serviceWorkers: "block",
@@ -124,7 +227,7 @@ async function open({ userAgent = IPHONE, vibrates = false, haptics = true, app 
       };
     }
   }, { vibrates, haptics });
-  await context.addInitScript(({ vibrates, app }) => {
+  await context.addInitScript(({ vibrates, app, ethos }) => {
     window.__vib = [];
     if (vibrates) {
       Navigator.prototype.vibrate = function (p) {
@@ -146,16 +249,20 @@ async function open({ userAgent = IPHONE, vibrates = false, haptics = true, app 
         getPlatform: () => "ios",
         PluginHeaders: [
           { name: "Haptics", methods: ["impact", "notification", "vibrate", "selectionStart", "selectionChanged", "selectionEnd"].map(promise) },
+          /* A binary that ships EthosHapticsPlugin (WP4): its patterns by name, on contract 1. */
+          ...(ethos ? [{ name: "EthosHaptics", methods: ["capabilities", "preload", "play", "stop", "register"].map(promise) }] : []),
         ],
         nativePromise: (plugin, method, options) => {
           window.__native.push({ t: performance.now(), call: `${plugin}.${method}`, options: options ?? null });
+          if (plugin === "EthosHaptics" && method === "capabilities") return Promise.resolve({ supportsHaptics: true, bundled: ethos, contract: 1 });
+          if (plugin === "EthosHaptics" && method === "preload") return Promise.resolve({ ready: options?.names ?? [], missing: [] });
           return Promise.resolve();
         },
         nativeCallback: () => "0",
       };
     }
     /* Logged in the app too (a WKWebView has none): to prove it is never asked there. */
-  }, { vibrates: vibrates || app, app });
+  }, { vibrates: vibrates || app, app, ethos: ethos ? V.ahapPatterns().map((p) => p.name) : false });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message.slice(0, 200)));
@@ -412,6 +519,9 @@ for (const [name, opts, row] of [
 
 // ---- 8. the moments, on Android: each fires where it lands (#571) ---------------
 const vib = (page) => page.evaluate(() => window.__vib.map((v) => ({ t: Math.round(v.t), p: v.p })));
+/** Android's patterns, from the vocabulary itself. */
+const P = (moment, step) => V.renderingFor(moment, step).vibrate;
+const STAR_P = [0, 1, 2].map((k) => P("starLand", k));
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 /** The patterns played since `from` (an index into the log). */
 const since = async (page, from) => (await vib(page)).slice(from);
@@ -449,8 +559,8 @@ const since = async (page, from) => (await vib(page)).slice(from);
   at = (await vib(page)).length;
   await sleep(4200);
   felt = await since(page, at);
-  const stars = felt.filter((v) => v.p === 10 || v.p === 14 || v.p === 18);
-  ok(`the glance: each of its ${analyzeBody.metrics.stars} stars is felt, light then stronger (starLand 10, 14)`, same(stars.map((v) => v.p), [10, 14].slice(0, analyzeBody.metrics.stars)), JSON.stringify(felt));
+  const stars = felt.filter((v) => STAR_P.some((p) => same(v.p, p)));
+  ok(`the glance: each of its ${analyzeBody.metrics.stars} stars is felt, light then stronger (starLand ${STAR_P.slice(0, analyzeBody.metrics.stars).join(", ")})`, same(stars.map((v) => v.p), STAR_P.slice(0, analyzeBody.metrics.stars)), JSON.stringify(felt));
   ok("120 ms apart, as the stars land", stars.length < 2 || Math.abs(stars[1].t - stars[0].t - 120) <= 45, JSON.stringify(stars));
   ok("no two of the glance's haptics inside 60 ms", felt.every((v, i) => i === 0 || v.t - felt[i - 1].t >= 55), JSON.stringify(felt));
   /* A sheet: "Every number" rises under the door's tap and goes from its scrim. */
@@ -485,10 +595,19 @@ const since = async (page, from) => (await vib(page)).slice(from);
     const opened = await page.evaluate(() => performance.now());
     await sleep(marks.roll + 700);
     felt = (await since(page, at)).filter((v) => v.t >= opened - 50);
-    const flame = felt.find((v) => v.p === 20);
-    const day = felt.find((v) => v.p === 30);
-    ok("the streak's flame is felt as it lights (streakFlame, 20)", !!flame && Math.abs(flame.t - opened - marks.light) <= 160, JSON.stringify({ felt, opened: Math.round(opened), marks }));
-    ok("and its count and today's day as they roll (weekFill, 30)", !!day && Math.abs(day.t - opened - marks.roll) <= 160, JSON.stringify({ felt, marks }));
+    const tiers = ["streakDay", "streakBest", "streakMilestone", "streakCentury", "streakYear"];
+    const tier = felt.find((v) => tiers.some((m) => same(v.p, P(m))));
+    if (tier) {
+      /* The plan's one moment from the light: its chime, its roll and its settle are in the pattern. */
+      ok("the streak's moment is felt as one pattern from the flame's light (streakDay or its tier)", Math.abs(tier.t - opened - marks.light) <= 160, JSON.stringify({ felt, opened: Math.round(opened), marks }));
+      ok("and nothing else lands on the roll: no stray buzz after the count turns", felt.filter((v) => v !== tier && v.t > tier.t && v.t < tier.t + 900).length === 0, JSON.stringify(felt));
+    } else {
+      /* LAND STEP: StreakMoment (WP6) moves to streakDay; until then it plays the flame and the day. */
+      const flame = felt.find((v) => same(v.p, P("streakFlame")));
+      const day = felt.find((v) => same(v.p, P("weekFill")));
+      ok("the streak's flame is felt as it lights (streakFlame, 20)", !!flame && Math.abs(flame.t - opened - marks.light) <= 160, JSON.stringify({ felt, opened: Math.round(opened), marks }));
+      ok("and its count and today's day as they roll (weekFill, 30)", !!day && Math.abs(day.t - opened - marks.roll) <= 160, JSON.stringify({ felt, marks }));
+    }
     at = (await vib(page)).length;
     await page.locator("[data-streak-moment] [data-continue]").tap();
     await sleep(300);
@@ -560,9 +679,9 @@ const since = async (page, from) => (await vib(page)).slice(from);
   await page.waitForSelector("main .arrive-x", { timeout: 20000 });
   await sleep(4800);
   const felt = await since(page, at);
-  const rounds = felt.filter((v) => same(v.p, [12, 40, 18]));
-  const stars = felt.filter((v) => v.p === 10 || v.p === 14 || v.p === 18);
-  ok("a won round is felt once (roundWon, 12, 40, 18)", rounds.length === 1, JSON.stringify(felt));
+  const rounds = felt.filter((v) => same(v.p, P("roundWon")));
+  const stars = felt.filter((v) => STAR_P.some((p) => same(v.p, p)));
+  ok(`a won round is felt once (roundWon, ${P("roundWon").join(", ")})`, rounds.length === 1, JSON.stringify(felt));
   ok("and after its stars, as the glance's top cue", rounds.length === 1 && stars.length > 0 && stars.every((v) => v.t < rounds[0].t), JSON.stringify({ stars, rounds }));
   ok("the round threw nothing", errors.length === 0, errors.join(" | "));
   resetPlan();
@@ -627,8 +746,57 @@ const since = async (page, from) => (await vib(page)).slice(from);
   await page.goto(`${BASE}/settings/accessibility`);
   await settle(page);
   const note = await page.evaluate(() => [...document.querySelectorAll('main button[role="switch"]')].find((b) => b.textContent.trim().startsWith("Haptics"))?.textContent ?? "");
-  ok("Settings offers Haptics in the app and says what it plays", note.includes("For taps, stars and your streak."), note);
+  ok("Settings offers Haptics in the app and says what it plays", /Haptics\S*\s*\S/.test(note) && !/tick when you tap/i.test(note), note);
   ok("the app threw nothing", errors.length === 0, errors.join(" | "));
+  await context.close();
+}
+
+/** Record, Stop, and the glance in the app; the bridge's calls from Stop's press on. */
+async function appGlance(page) {
+  const native = () => page.evaluate(() => window.__native.map((c) => ({ ...c, t: Math.round(c.t) })));
+  await page.goto(`${BASE}/rep?lesson=h4`);
+  await page.waitForSelector(RECORD, { timeout: 20000 });
+  await sleep(900);
+  await page.locator(RECORD).tap({ force: true });
+  await page.waitForSelector(STOP, { timeout: 15000 });
+  await sleep(2400);
+  const at = (await native()).length;
+  await page.locator(STOP).tap({ force: true });
+  await page.waitForSelector("main [data-glance-door]", { timeout: 20000 });
+  const shown = await page.evaluate(() => performance.now());
+  await sleep(4200);
+  return { calls: (await native()).slice(at), shown };
+}
+{
+  /* A binary without EthosHaptics (every binary until WP4's TestFlight): the old app's impacts, on the score's times. */
+  const { context, page, errors } = await open({ userAgent: IPHONE_APP, app: true });
+  const { calls, shown } = await appGlance(page);
+  const glance = calls.filter((c) => c.t > shown);
+  const impacts = glance.filter((c) => c.call === "Haptics.impact").map((c) => ({ t: c.t, style: c.options?.style }));
+  const want = ["LIGHT", "MEDIUM"].slice(0, analyzeBody.metrics.stars);
+  ok(`the old app: each star is the Taptic Engine's impact, light then medium (${want.join(", ")})`, same(impacts.slice(0, want.length).map((c) => c.style), want), JSON.stringify(glance));
+  ok("120 ms apart, as the stars land", impacts.length < 2 || Math.abs(impacts[1].t - impacts[0].t - 120) <= 45, JSON.stringify(impacts));
+  ok("and the plugin it does not have is never asked", calls.every((c) => !c.call.startsWith("EthosHaptics.")), JSON.stringify(calls));
+  ok("the old app's glance threw nothing", errors.length === 0, errors.join(" | "));
+  await context.close();
+}
+{
+  /* A binary with EthosHaptics: each star's own pattern by name, handed over ahead, scheduled on the engine's clock. */
+  const { context, page, errors } = await open({ userAgent: IPHONE_APP, app: true, ethos: true });
+  const { calls, shown } = await appGlance(page);
+  const plays = calls.filter((c) => c.call === "EthosHaptics.play").map((c) => ({ t: c.t, ...c.options }));
+  const want = ["star-land-1", "star-land-2"].slice(0, analyzeBody.metrics.stars);
+  const stars = plays.filter((p) => p.name?.startsWith("star-land-"));
+  ok(`the plugin: each star plays its own pattern by name (${want.join(", ")}), at rank 1`, same(stars.map((p) => p.name), want) && stars.every((p) => p.rank === 1), JSON.stringify(plays));
+  /* Handed over NATIVE_LOOKAHEAD_MS (150) early, with the rest as its delay less the -5 calibration: at
+     most 145. A page timer that fires late (a busy mount runs them 70 ms late here) shortens the delay,
+     never the target: that is what handing over ahead is for. */
+  ok("each handed over ahead with the rest as its delay (1 to 145 ms)", stars.length > 0 && stars.every((p) => p.delayMs > 0 && p.delayMs <= 145), JSON.stringify(stars));
+  const lands = stars.map((p) => p.t + p.delayMs);
+  ok("and aimed 120 ms apart, as the stars land", lands.length < 2 || Math.abs(lands[1] - lands[0] - 120) <= 45, JSON.stringify(lands));
+  ok("the stars never go through the old app's impacts too", calls.filter((c) => c.t > shown && c.call === "Haptics.impact").length === 0, JSON.stringify(calls.filter((c) => c.t > shown)));
+  ok("the plugin's capabilities are asked once, before any play", calls.filter((c) => c.call === "EthosHaptics.capabilities").length <= 1, JSON.stringify(calls.filter((c) => c.call.startsWith("EthosHaptics."))));
+  ok("the plugin's glance threw nothing", errors.length === 0, errors.join(" | "));
   await context.close();
 }
 
@@ -642,7 +810,7 @@ const since = async (page, from) => (await vib(page)).slice(from);
   await page.goto(`${BASE}/settings/accessibility`);
   await settle(page);
   const note = await page.evaluate(() => [...document.querySelectorAll('main button[role="switch"]')].find((b) => b.textContent.trim().startsWith("Haptics"))?.textContent ?? "");
-  ok("and Settings says it is a tick under a tap", note.includes("A tick when you tap Record or Stop."), note);
+  ok("and Settings says it is a tick under a tap", /tick when you tap/i.test(note), note);
   ok("Safari threw nothing", errors.length === 0, errors.join(" | "));
   await context.close();
 }

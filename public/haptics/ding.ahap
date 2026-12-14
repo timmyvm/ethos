@@ -1,0 +1,33 @@
+{
+ "Version": 1.0,
+ "Metadata": {
+  "Project": "Ethos",
+  "Description": "Ethos ding, felt with the ding sound: 1 transient, the landing at 7 ms.",
+  "EthosPattern": "ding",
+  "EthosMoment": "ding",
+  "EthosRank": 1,
+  "EthosGuardSpanMs": 0,
+  "EthosContract": 1,
+  "EthosSource": "lib/haptics.ts, written by scripts/haptics/make_ahap.py: edit the score, not this file",
+  "EthosSound": "ding",
+  "EthosSize": "medium"
+ },
+ "Pattern": [
+  {
+   "Event": {
+    "Time": 0.007,
+    "EventType": "HapticTransient",
+    "EventParameters": [
+     {
+      "ParameterID": "HapticIntensity",
+      "ParameterValue": 0.8
+     },
+     {
+      "ParameterID": "HapticSharpness",
+      "ParameterValue": 0.6
+     }
+    ]
+   }
+  }
+ ]
+}

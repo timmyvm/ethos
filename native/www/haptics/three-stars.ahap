@@ -1,0 +1,33 @@
+{
+ "Version": 1.0,
+ "Metadata": {
+  "Project": "Ethos",
+  "Description": "Ethos threeStars, felt with the three sound: 1 transient, the landing at 14 ms.",
+  "EthosPattern": "three-stars",
+  "EthosMoment": "threeStars",
+  "EthosRank": 1,
+  "EthosGuardSpanMs": 0,
+  "EthosContract": 1,
+  "EthosSource": "lib/haptics.ts, written by scripts/haptics/make_ahap.py: edit the score, not this file",
+  "EthosSound": "three",
+  "EthosSize": "big"
+ },
+ "Pattern": [
+  {
+   "Event": {
+    "Time": 0.014,
+    "EventType": "HapticTransient",
+    "EventParameters": [
+     {
+      "ParameterID": "HapticIntensity",
+      "ParameterValue": 1.0
+     },
+     {
+      "ParameterID": "HapticSharpness",
+      "ParameterValue": 0.5
+     }
+    ]
+   }
+  }
+ ]
+}

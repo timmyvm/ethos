@@ -36,6 +36,6 @@ describe("the plugin is never handed to a promise (#571)", () => {
     for (let i = 0; i < 10; i++) await Promise.resolve();
     now += 100;
     haptic("error");
-    expect(calls).toEqual(["impact:LIGHT", "notification:ERROR"]);
+    expect(calls).toEqual(["impact:MEDIUM", "notification:ERROR"]);
   });
 });

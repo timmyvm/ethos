@@ -10,9 +10,12 @@
  *    continuous event after the landing. Only the moments a win owns
  *    have one;
  *  - native: the "old app" rendering, the Taptic Engine's own impacts
- *    (light, medium, heavy), notifications (success, warning, error) and
- *    selection ticks through `@capacitor/haptics`, at the score's times.
- *    Every binary has it, so it plays wherever the plugin does not;
+ *    and notifications through `@capacitor/haptics`, at the score's
+ *    times. Every binary has it, so it plays wherever the plugin does
+ *    not. Since the first TestFlight (14 Dec: "haptics are very subtle i
+ *    didnt even notice them") nothing is a light impact or a selection
+ *    tick: a tap is medium, the screen's filled tap heavy, and every call
+ *    of a win heavy or a success;
  *  - vibrate: anything with the Vibration API (Android's browsers): on,
  *    off, on in ms, a leading 0 being a silent lead-in to the hit;
  *  - safari: an iPhone's Safari has none of these and gets nothing
@@ -60,52 +63,52 @@
  *
  * | moment          | where                                                         | app (plugin \| old app)                                            | vibrate (ms)                       | rank |
  * |-----------------|---------------------------------------------------------------|--------------------------------------------------------------------|------------------------------------|------|
- * | tap             | a control that does something (spins, Shop, picture, Hostile) | light                                                              | 6                                  | 0    |
- * | primary         | the screen's filled tap (Record, Continue, Remind me, Next)   | medium                                                             | 8                                  | 0    |
- * | toggle          | Settings' switches, the Shop's wear                           | selection                                                          | 12                                 | 0    |
- * | select          | a segmented control, a tab bar tap, a picture row             | selection                                                          | 6                                  | 0    |
- * | sheetOpen       | a sheet rising under the tap that asked for it                | light                                                              | 8                                  | 0    |
- * | sheetSnap       | a sheet let go after a drag, or closed from its scrim         | light                                                              | 6                                  | 0    |
- * | swipeLand       | a tab swipe landing on its neighbour                          | selection                                                          | 6                                  | 0    |
- * | detent          | the tab bar's well or the price stair passing a step          | selection                                                          | 6                                  | 0    |
- * | longPress       | the room's door hold filling                                  | heavy                                                              | 12                                 | 1    |
- * | countdownTick   | the last three seconds of think time and the boss's reading   | light                                                              | 6                                  | 0    |
+ * | tap             | a control that does something (spins, Shop, picture, Hostile) | medium                                                             | 20                                 | 0    |
+ * | primary         | the screen's filled tap (Record, Continue, Next, Start)       | heavy                                                              | 30                                 | 0    |
+ * | toggle          | Settings' switches, the Shop's wear                           | medium                                                             | 20                                 | 0    |
+ * | select          | a segmented control, a tab bar tap, an answer chosen          | medium                                                             | 20                                 | 0    |
+ * | sheetOpen       | a sheet rising under the tap that asked for it                | medium                                                             | 20                                 | 0    |
+ * | sheetSnap       | a sheet let go after a drag, or closed from its scrim         | medium                                                             | 20                                 | 0    |
+ * | swipeLand       | a tab swipe landing on its neighbour                          | medium                                                             | 20                                 | 0    |
+ * | detent          | the tab bar's well or the price stair passing a step          | medium                                                             | 20                                 | 0    |
+ * | longPress       | the room's door hold filling                                  | heavy                                                              | 30                                 | 1    |
+ * | countdownTick   | the last three seconds of think time and the boss's reading   | medium                                                             | 20                                 | 0    |
  * | recordStart     | the take starts: the mic is open and the clock runs           | heavy                                                              | 30                                 | 1    |
- * | recordStop      | Stop claims the take                                          | medium, light at 100                                               | 20, 40, 20                         | 1    |
+ * | recordStop      | Stop claims the take                                          | heavy, medium at 100                                               | 30, 40, 20                         | 1    |
  * | spin            | a reel starts, as the spin tap's TapTick                      | medium                                                             | 20                                 | 0    |
- * | reelTick        | removed (#306): kept while components/Reel.tsx still calls it | selection                                                          | 6                                  | 0    |
- * | reelLand        | the reel's stop: one selection tick                           | selection                                                          | 6                                  | 0    |
- * | cutIn           | Hostile Q&A's next question arrives                           | heavy, light at 90                                                 | 10, 40, 10                         | 1    |
- * | lineCross       | the glance's count passes your line (#537)                    | 7: .25/.50 \| selection 7                                          | 10                                 | 1    |
- * | starLand        | each star on the glance, as its ding plays                    | 6: .40/.40; 5: .55/.55; 10: .70/.70, 96: .35/.70 \| light, medium, heavy | 15 / 25 / 40                 | 1    |
- * | threeStars      | three stars: the chord that resolves them                     | 14: .60/.45 \| medium 14                                           | 20                                 | 1    |
- * | coinsCredited   | a coin the ledger credited, as the header's +1 pops           | 48: .35/.80 \| light 48                                            | 0, 48, 10                          | 1    |
- * | comeback        | the header's +3 after a day without a recording               | 48, 168, 288: .35/.80 \| light x3                                  | 0, 48, 10, 110, 10, 110, 10        | 2    |
- * | ding            | a trait's reading risen, a badge landing, a better line said  | 7: .55/.55 \| medium 7                                             | 25                                 | 1    |
- * | ringClose       | a ring closing on screen                                      | 66: .40/.60 \| light 66                                            | 0, 66, 15                          | 1    |
- * | freezeEarned    | a streak freeze earned: the chip lands under the week         | 0, 90: .35/.60 \| light 0, light 90                                | 10, 80, 10                         | 1    |
- * | pactKept        | the pact's promise                                            | 7: .55/.40 \| medium 7                                             | 25                                 | 2    |
- * | roundWon        | a round won, a swap proved, a first, a claim held             | 6: .35/.50, 106: .75/.70 \| light 6, success 106                   | 0, 6, 10, 90, 30                   | 2    |
- * | recordSet       | a trait's record, a game's best round                         | 6: .75/.60, 86: .35/.70 \| medium 6, light 86                      | 0, 6, 30, 50, 10                   | 2    |
- * | newBest         | a new best Ethos number                                       | 266: 1/.80, 346: .45/.60, ~346 to 646 \| success 266, light 346    | 0, 266, 45, 35, 15                 | 2    |
- * | lessonDone      | a lesson's last practice                                      | 14, 124, 226: 1/.80, ~226 to 526 \| light, light, success 226      | 0, 14, 12, 98, 15, 87, 45          | 2    |
- * | levelUp         | a level reached: a trait's, a game's rung, the account's      | 6, 86, 166, 246: 1/.85, ~246 to 546 \| light, light, medium, success | 0, 6, 10, 70, 12, 68, 15, 65, 45 | 2    |
- * | bossBeaten      | the week's boss beaten (your last boss's number passed)       | 6, 246: 1/.60, 336: 1/.60, boom 336 to 516 \| medium, heavy, success | 0, 6, 15, 225, 50, 40, 50        | 2    |
- * | mastered        | a game mastered, a unit done                                  | 6, 166, 261: 1/.80, 351: 1/.80, boom 351 to 531 \| light, medium, heavy, success | 0, 6, 15, 145, 20, 75, 50, 40, 50 | 2 |
- * | streakDay       | the take that made today count                                | 66, 156, 246, 386: .90/.70, 586 \| light, light, medium, heavy, light | 0, 66, 10, 80, 12, 78, 15, 125, 35, 165, 10 | 2 |
- * | streakBest      | the longest run yet, passed                                   | as streakDay, the roll .95/.80, ~386 to 586 \| success at 386      | as streakDay, the roll 40          | 2    |
- * | streakMilestone | the streak on 7, 14 or 30 days                                | 66, 196, 326, 456: 1/.80, 536: 1/.80, 656, boom 536 to 716         | 0, 66, 10, 120, 12, 118, 15, 115, 50, 30, 50, 70, 10 | 2 |
- * | streakCentury   | the streak on 50, 100 or 200 days                             | as streakMilestone, boom 536 to 776                                | as streakMilestone, the second pulse 80 | 2 |
- * | streakYear      | the streak on 365 days, and each year                         | as streakMilestone, boom 536 to 836                                | as streakMilestone, the second pulse 100 | 2 |
- * | scoreSettle     | removed: kept while app/practice/[trait]/page.tsx calls it    | light                                                              | 14                                 | 0    |
+ * | reelTick        | removed (#306): kept while components/Reel.tsx still calls it | medium                                                             | 20                                 | 0    |
+ * | reelLand        | the reel's stop: one tick                                     | medium                                                             | 20                                 | 0    |
+ * | cutIn           | Hostile Q&A's next question arrives                           | heavy, medium at 90                                                | 20, 40, 20                         | 1    |
+ * | lineCross       | the glance's count passes your line (#537)                    | 7: .50/.50 \| heavy 7                                              | 20                                 | 1    |
+ * | starLand        | each star on the glance, as its ding plays                    | 6: .60/.45; 5: .80/.60; 10: 1/.75, 96: .50/.70 \| heavy; heavy; heavy, heavy 96 | 20 / 30 / 45, 51, 20               | 1    |
+ * | threeStars      | three stars: the chord that resolves them                     | 14: 1/.50 \| success 14                                            | 40                                 | 1    |
+ * | coinsCredited   | a coin the ledger credited, as the header's +1 pops           | 48: .55/.80 \| heavy 48                                            | 0, 48, 20                          | 1    |
+ * | comeback        | the header's +3 after a day without a recording               | 48, 168: .60/.80, 288: .70/.80 \| heavy x3                         | 0, 48, 20, 100, 20, 100, 20        | 2    |
+ * | ding            | a trait's reading risen, a badge landing, a better line said  | 7: .80/.60 \| heavy 7                                              | 30                                 | 1    |
+ * | ringClose       | a ring closing on screen                                      | 66: .60/.60 \| heavy 66                                            | 0, 66, 20                          | 1    |
+ * | freezeEarned    | a streak freeze earned: the chip lands under the week         | 0: .70/.60, 90: .60/.60 \| heavy 0, heavy 90                       | 20, 70, 20                         | 1    |
+ * | pactKept        | the pact's promise                                            | 7: .75/.45 \| heavy 7                                              | 35                                 | 2    |
+ * | roundWon        | a round won, a swap proved, a first, a claim held             | 6: .50/.50, 106: .90/.70 \| heavy 6, success 106                   | 0, 6, 20, 80, 35                   | 2    |
+ * | recordSet       | a trait's record, a game's best round                         | 6: .90/.60, 86: .50/.70 \| heavy 6, heavy 86                       | 0, 6, 35, 45, 20                   | 2    |
+ * | newBest         | a new best Ethos number                                       | 266: 1/.80, 346: .55/.60, ~346 to 646 \| success 266, heavy 346    | 0, 266, 50, 30, 20                 | 2    |
+ * | lessonDone      | a lesson's last practice                                      | 14: .60, 124: .70, 226: 1/.80, ~226 to 526 \| heavy, heavy, success 226 | 0, 14, 20, 90, 20, 82, 50          | 2    |
+ * | levelUp         | a level reached: a trait's, a game's rung, the account's      | 6: .50, 86: .60, 166: .75, 246: 1/.85, ~246 to 546 \| heavy x3, success | 0, 6, 20, 60, 20, 60, 20, 60, 50   | 2    |
+ * | bossBeaten      | the week's boss beaten (your last boss's number passed)       | 6: .60, 246: 1/.60, 336: 1/.60, boom 336 to 516 \| heavy, heavy, success | 0, 6, 20, 220, 50, 40, 60          | 2    |
+ * | mastered        | a game mastered, a unit done                                  | 6: .50, 166: .70, 261: 1/.80, 351: 1/.80, boom 351 to 531 \| heavy x3, success | 0, 6, 20, 140, 20, 75, 50, 40, 60  | 2    |
+ * | streakDay       | the take that made today count                                | 66: .50, 156: .60, 246: .75, 386: 1/.70, 586: .50 \| heavy x5      | 0, 66, 20, 70, 20, 70, 20, 120, 40, 160, 20 | 2    |
+ * | streakBest      | the longest run yet, passed                                   | as streakDay, the roll 1/.80, ~386 to 586 \| success at 386        | as streakDay, the roll 50          | 2    |
+ * | streakMilestone | the streak on 7, 14 or 30 days                                | 66: .50, 196: .60, 326: .75, 456: 1/.80, 536: 1/.80, 656: .50, boom 536 to 716 \| heavy x4, success, heavy | 0, 66, 20, 110, 20, 110, 20, 110, 50, 30, 50, 70, 20 | 2    |
+ * | streakCentury   | the streak on 50, 100 or 200 days                             | as streakMilestone, boom 536 to 776                                | as streakMilestone, the second pulse 80 | 2    |
+ * | streakYear      | the streak on 365 days, and each year                         | as streakMilestone, boom 536 to 836                                | as streakMilestone, the second pulse 100 | 2    |
+ * | scoreSettle     | removed: kept while app/practice/[trait]/page.tsx calls it    | medium                                                             | 20                                 | 0    |
  * | streakFlame     | removed: kept while components/StreakMoment.tsx calls it      | heavy                                                              | 20                                 | 1    |
  * | weekFill        | removed: kept while components/StreakMoment.tsx calls it      | success                                                            | 30                                 | 2    |
- * | hop             | the Paw landing on its step, only under a person's own touch  | medium                                                             | 10, 40, 10                         | 1    |
- * | purchaseDone    | the Shop's buy landing: a confirmation                        | light                                                              | 10                                 | 0    |
- * | saved           | a thing asked for is kept: the reminder's hour, a word saved  | light                                                              | 10                                 | 0    |
+ * | hop             | the Paw landing on its step, only under a person's own touch  | medium                                                             | 20, 40, 20                         | 1    |
+ * | purchaseDone    | the Shop's buy landing: a confirmation                        | medium                                                             | 20                                 | 0    |
+ * | saved           | a thing asked for is kept: the reminder's hour, a word saved  | medium                                                             | 20                                 | 0    |
  * | error           | a failure after an act: mic blocked, a take refused, a buy    | error                                                              | 30, 40, 30, 40, 30                 | 2    |
  * | warning         | a take kept but not scored (offline, too short)               | warning                                                            | 20, 60, 20                         | 2    |
- * | pactShake       | each shake (or hold step) of the pact                         | light / medium / heavy                                             | 18                                 | 1    |
+ * | pactShake       | each shake (or hold step) of the pact, rising                 | medium / heavy / heavy, heavy 80                                   | 20 / 30 / 40, 40, 20               | 1    |
  *
  * Silent on purpose, in every channel: a loss (a take with no star, a
  * take under your line, a close finish: no near miss, no settle), a
@@ -190,8 +193,6 @@ export type MomentDef = Rendering & {
 
 const at0 = (impact: Impact): NativeStep[] => [{ at: 0, impact }];
 const notice = (notification: Notice): NativeStep[] => [{ at: 0, notification }];
-const SELECTION: NativeStep[] = [{ at: 0, selection: true }];
-const light = (at: number): NativeStep => ({ at, impact: "light" });
 const medium = (at: number): NativeStep => ({ at, impact: "medium" });
 const heavy = (at: number): NativeStep => ({ at, impact: "heavy" });
 const success = (at: number): NativeStep => ({ at, notification: "success" });
@@ -215,61 +216,63 @@ function scored<const R extends Omit<Step, "ahap"> & { score: Score } & Partial<
 }
 
 /* The streak's chime (plan S4): three taps on the run, the roll, the settle click. */
-const CHIME = [tr(66, 0.3, 0.5), tr(156, 0.4, 0.5), tr(246, 0.5, 0.6)];
-const CHIME_OLD = [light(66), light(156), medium(246)];
+const CHIME = [tr(66, 0.5, 0.5), tr(156, 0.6, 0.5), tr(246, 0.75, 0.6)];
+const CHIME_OLD = [heavy(66), heavy(156), heavy(246)];
 /* The milestone's run (S5): every other note, to keep 80 ms between taps, then the double strike. */
-const RUN = [tr(66, 0.3, 0.5), tr(196, 0.4, 0.5), tr(326, 0.5, 0.6), land(456, 1, 0.8), tr(536, 1, 0.8), tr(656, 0.35, 0.95)];
-const RUN_OLD = [light(66), light(196), medium(326), heavy(456), success(536), light(656)];
-const runVibrate = (second: number, after: number) => [0, 66, 10, 120, 12, 118, 15, 115, 50, 30, second, after, 10];
+const RUN = [tr(66, 0.5, 0.5), tr(196, 0.6, 0.5), tr(326, 0.75, 0.6), land(456, 1, 0.8), tr(536, 1, 0.8), tr(656, 0.5, 0.95)];
+const RUN_OLD = [heavy(66), heavy(196), heavy(326), heavy(456), success(536), heavy(656)];
+const runVibrate = (second: number, after: number) => [0, 66, 20, 110, 20, 110, 20, 110, 50, 30, second, after, 20];
 const BOOM = (ms: number): Continuous => ({ at: 536, ms, i: 0.4, s: 0.1 });
 
 export const MOMENTS = {
-  tap: { where: "a control that does something", native: at0("light"), vibrate: 6, safari: "tick", rank: 0 },
-  primary: { where: "the screen's filled tap", native: at0("medium"), vibrate: 8, safari: "tick", rank: 0 },
-  toggle: { where: "Settings' switches, the Shop's wear", native: SELECTION, vibrate: 12, safari: "tick", rank: 0 },
-  select: { where: "a segmented control, a tab bar tap, a picture row", native: SELECTION, vibrate: 6, safari: "tick", rank: 0 },
-  sheetOpen: { where: "a sheet rising under the tap that asked for it", native: at0("light"), vibrate: 8, safari: "none", rank: 0 },
-  sheetSnap: { where: "a sheet let go after a drag, or closed from its scrim", native: at0("light"), vibrate: 6, safari: "none", rank: 0 },
-  swipeLand: { where: "a tab swipe landing on its neighbour", native: SELECTION, vibrate: 6, safari: "none", rank: 0 },
-  detent: { where: "the tab bar's well or the price stair passing a step", native: SELECTION, vibrate: 6, safari: "none", rank: 0 },
-  longPress: { where: "the room's door hold filling", native: at0("heavy"), vibrate: 12, safari: "none", rank: 1 },
-  countdownTick: { where: "the last three seconds of think time and the boss's reading", native: at0("light"), vibrate: 6, safari: "none", rank: 0 },
+  tap: { where: "a control that does something", native: at0("medium"), vibrate: 20, safari: "tick", rank: 0 },
+  primary: { where: "the screen's filled tap", native: at0("heavy"), vibrate: 30, safari: "tick", rank: 0 },
+  toggle: { where: "Settings' switches, the Shop's wear", native: at0("medium"), vibrate: 20, safari: "tick", rank: 0 },
+  select: { where: "a segmented control, a tab bar tap, a picture row, an answer chosen", native: at0("medium"), vibrate: 20, safari: "tick", rank: 0 },
+  sheetOpen: { where: "a sheet rising under the tap that asked for it", native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
+  sheetSnap: { where: "a sheet let go after a drag, or closed from its scrim", native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
+  swipeLand: { where: "a tab swipe landing on its neighbour", native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
+  detent: { where: "the tab bar's well or the price stair passing a step", native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
+  longPress: { where: "the room's door hold filling", native: at0("heavy"), vibrate: 30, safari: "none", rank: 1 },
+  countdownTick: { where: "the last three seconds of think time and the boss's reading", native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
   recordStart: { where: "the take starts", native: at0("heavy"), vibrate: 30, safari: "none", rank: 1 },
-  recordStop: { where: "Stop claims the take", native: [medium(0), light(100)], vibrate: [20, 40, 20], safari: "tick", rank: 1 },
+  recordStop: { where: "Stop claims the take", native: [heavy(0), medium(100)], vibrate: [30, 40, 20], safari: "tick", rank: 1 },
   spin: { where: "a reel starts, as the spin tap's TapTick", native: at0("medium"), vibrate: 20, safari: "tick", rank: 0 },
   reelTick: {
     where: "each candidate taking the reel's window, 68 ms apart at least",
-    native: SELECTION,
-    vibrate: 6,
+    native: at0("medium"),
+    vibrate: 20,
     safari: "none",
     rank: 0,
     removed: "components/Reel.tsx (the reel loses its per-cell ticks, #306; WP7)",
   },
-  reelLand: { where: "the reel's stop: one selection tick", native: SELECTION, vibrate: 6, safari: "none", rank: 0 },
-  cutIn: { where: "Hostile Q&A's next question arrives", native: [heavy(0), light(90)], vibrate: [10, 40, 10], safari: "none", rank: 1 },
+  reelLand: { where: "the reel's stop: one tick", native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
+  cutIn: { where: "Hostile Q&A's next question arrives", native: [heavy(0), medium(90)], vibrate: [20, 40, 20], safari: "none", rank: 1 },
 
-  /* ---- the wins: the score in plan 2D, each on its sound's hit ---- */
+  /* ---- the wins: the score in plan 2D, raised so it is felt (TestFlight, 14 Dec): every
+     transient 0.5 or more, the big and huge landings 1.0, every old app call heavy or success,
+     every Android pulse 20 ms or more. Each on its sound's hit. ---- */
   lineCross: scored("lineCross", {
     where: "the glance's count passes your line",
     sound: "line",
     size: "medium",
-    score: { transients: [land(7, 0.25, 0.5)] },
-    native: [{ at: 7, selection: true }],
-    vibrate: 10,
+    score: { transients: [land(7, 0.5, 0.5)] },
+    native: [heavy(7)],
+    vibrate: 20,
     safari: "none",
     rank: 1,
   }),
   starLand: {
-    ...scored("starLand", { sound: "star-1", size: "small", score: { transients: [land(6, 0.4, 0.4)] }, native: [light(6)], vibrate: 15 }, 0),
+    ...scored("starLand", { sound: "star-1", size: "small", score: { transients: [land(6, 0.6, 0.45)] }, native: [heavy(6)], vibrate: 20 }, 0),
     where: "each star on the glance, as its ding plays",
     safari: "none",
     rank: 1,
     steps: [
-      scored("starLand", { sound: "star-1", size: "small", score: { transients: [land(6, 0.4, 0.4)] }, native: [light(6)], vibrate: 15 }, 0),
-      scored("starLand", { sound: "star-2", size: "medium", score: { transients: [land(5, 0.55, 0.55)] }, native: [medium(5)], vibrate: 25 }, 1),
+      scored("starLand", { sound: "star-1", size: "small", score: { transients: [land(6, 0.6, 0.45)] }, native: [heavy(6)], vibrate: 20 }, 0),
+      scored("starLand", { sound: "star-2", size: "medium", score: { transients: [land(5, 0.8, 0.6)] }, native: [heavy(5)], vibrate: 30 }, 1),
       scored(
         "starLand",
-        { sound: "star-3", size: "big", score: { transients: [land(10, 0.7, 0.7), tr(96, 0.35, 0.7)] }, native: [heavy(10)], vibrate: 40 },
+        { sound: "star-3", size: "big", score: { transients: [land(10, 1, 0.75), tr(96, 0.5, 0.7)] }, native: [heavy(10), heavy(96)], vibrate: [45, 51, 20] },
         2
       ),
     ],
@@ -278,9 +281,9 @@ export const MOMENTS = {
     where: "three stars: the chord that resolves them",
     sound: "three",
     size: "big",
-    score: { transients: [land(14, 0.6, 0.45)] },
-    native: [medium(14)],
-    vibrate: 20,
+    score: { transients: [land(14, 1, 0.5)] },
+    native: [success(14)],
+    vibrate: 40,
     safari: "none",
     rank: 1,
   }),
@@ -288,9 +291,9 @@ export const MOMENTS = {
     where: "a coin the ledger credited, as the header's +1 pops",
     sound: "coin",
     size: "small",
-    score: { transients: [land(48, 0.35, 0.8)] },
-    native: [light(48)],
-    vibrate: [0, 48, 10],
+    score: { transients: [land(48, 0.55, 0.8)] },
+    native: [heavy(48)],
+    vibrate: [0, 48, 20],
     safari: "none",
     rank: 1,
   }),
@@ -298,9 +301,9 @@ export const MOMENTS = {
     where: "the header's +3 after a day without a recording",
     sound: "comeback",
     size: "medium",
-    score: { transients: [tr(48, 0.35, 0.8), tr(168, 0.35, 0.8), land(288, 0.35, 0.8)] },
-    native: [light(48), light(168), light(288)],
-    vibrate: [0, 48, 10, 110, 10, 110, 10],
+    score: { transients: [tr(48, 0.6, 0.8), tr(168, 0.6, 0.8), land(288, 0.7, 0.8)] },
+    native: [heavy(48), heavy(168), heavy(288)],
+    vibrate: [0, 48, 20, 100, 20, 100, 20],
     safari: "none",
     rank: 2,
   }),
@@ -308,9 +311,9 @@ export const MOMENTS = {
     where: "a trait's reading risen, a badge landing, a better line said",
     sound: "ding",
     size: "medium",
-    score: { transients: [land(7, 0.55, 0.55)] },
-    native: [medium(7)],
-    vibrate: 25,
+    score: { transients: [land(7, 0.8, 0.6)] },
+    native: [heavy(7)],
+    vibrate: 30,
     safari: "none",
     rank: 1,
   }),
@@ -318,18 +321,18 @@ export const MOMENTS = {
     where: "a ring closing on screen, open to full",
     sound: "close",
     size: "small",
-    score: { transients: [land(66, 0.4, 0.6)] },
-    native: [light(66)],
-    vibrate: [0, 66, 15],
+    score: { transients: [land(66, 0.6, 0.6)] },
+    native: [heavy(66)],
+    vibrate: [0, 66, 20],
     safari: "none",
     rank: 1,
   }),
   freezeEarned: scored("freezeEarned", {
     where: "a streak freeze earned: its chip lands under the week",
     size: "medium",
-    score: { transients: [land(0, 0.35, 0.6), tr(90, 0.35, 0.6)] },
-    native: [light(0), light(90)],
-    vibrate: [10, 80, 10],
+    score: { transients: [land(0, 0.7, 0.6), tr(90, 0.6, 0.6)] },
+    native: [heavy(0), heavy(90)],
+    vibrate: [20, 70, 20],
     safari: "none",
     rank: 1,
   }),
@@ -337,9 +340,9 @@ export const MOMENTS = {
     where: "the pact's promise",
     sound: "pact",
     size: "small",
-    score: { transients: [land(7, 0.55, 0.4)] },
-    native: [medium(7)],
-    vibrate: 25,
+    score: { transients: [land(7, 0.75, 0.45)] },
+    native: [heavy(7)],
+    vibrate: 35,
     safari: "none",
     rank: 2,
   }),
@@ -347,9 +350,9 @@ export const MOMENTS = {
     where: "a round won, a swap proved, a first, a claim held",
     sound: "round",
     size: "medium",
-    score: { transients: [tr(6, 0.35, 0.5), land(106, 0.75, 0.7)] },
-    native: [light(6), success(106)],
-    vibrate: [0, 6, 10, 90, 30],
+    score: { transients: [tr(6, 0.5, 0.5), land(106, 0.9, 0.7)] },
+    native: [heavy(6), success(106)],
+    vibrate: [0, 6, 20, 80, 35],
     safari: "none",
     rank: 2,
   }),
@@ -357,9 +360,9 @@ export const MOMENTS = {
     where: "a trait's record broken, a game's best round",
     sound: "record",
     size: "medium",
-    score: { transients: [land(6, 0.75, 0.6), tr(86, 0.35, 0.7)] },
-    native: [medium(6), light(86)],
-    vibrate: [0, 6, 30, 50, 10],
+    score: { transients: [land(6, 0.9, 0.6), tr(86, 0.5, 0.7)] },
+    native: [heavy(6), heavy(86)],
+    vibrate: [0, 6, 35, 45, 20],
     safari: "none",
     rank: 2,
   }),
@@ -367,9 +370,9 @@ export const MOMENTS = {
     where: "a new best Ethos number, past every earlier one",
     sound: "best",
     size: "big",
-    score: { transients: [land(266, 1, 0.8), tr(346, 0.45, 0.6)], continuous: { at: 346, ms: 300, i: 0.25, s: 0.3 } },
-    native: [success(266), light(346)],
-    vibrate: [0, 266, 45, 35, 15],
+    score: { transients: [land(266, 1, 0.8), tr(346, 0.55, 0.6)], continuous: { at: 346, ms: 300, i: 0.3, s: 0.3 } },
+    native: [success(266), heavy(346)],
+    vibrate: [0, 266, 50, 30, 20],
     safari: "none",
     rank: 2,
   }),
@@ -377,9 +380,9 @@ export const MOMENTS = {
     where: "a lesson's last practice",
     sound: "lesson",
     size: "big",
-    score: { transients: [tr(14, 0.45, 0.5), tr(124, 0.5, 0.5), land(226, 1, 0.8)], continuous: { at: 226, ms: 300, i: 0.3, s: 0.2 } },
-    native: [light(14), light(124), success(226)],
-    vibrate: [0, 14, 12, 98, 15, 87, 45],
+    score: { transients: [tr(14, 0.6, 0.5), tr(124, 0.7, 0.5), land(226, 1, 0.8)], continuous: { at: 226, ms: 300, i: 0.3, s: 0.2 } },
+    native: [heavy(14), heavy(124), success(226)],
+    vibrate: [0, 14, 20, 90, 20, 82, 50],
     safari: "none",
     rank: 2,
   }),
@@ -388,11 +391,11 @@ export const MOMENTS = {
     sound: "level",
     size: "big",
     score: {
-      transients: [tr(6, 0.35, 0.6), tr(86, 0.45, 0.6), tr(166, 0.55, 0.7), land(246, 1, 0.85)],
-      continuous: { at: 246, ms: 300, i: 0.25, s: 0.4 },
+      transients: [tr(6, 0.5, 0.6), tr(86, 0.6, 0.6), tr(166, 0.75, 0.7), land(246, 1, 0.85)],
+      continuous: { at: 246, ms: 300, i: 0.3, s: 0.4 },
     },
-    native: [light(6), light(86), medium(166), success(246)],
-    vibrate: [0, 6, 10, 70, 12, 68, 15, 65, 45],
+    native: [heavy(6), heavy(86), heavy(166), success(246)],
+    vibrate: [0, 6, 20, 60, 20, 60, 20, 60, 50],
     safari: "none",
     rank: 2,
   }),
@@ -400,9 +403,9 @@ export const MOMENTS = {
     where: "the week's boss beaten: your last boss's number passed",
     sound: "boss",
     size: "huge",
-    score: { transients: [tr(6, 0.4, 0.2), land(246, 1, 0.6), tr(336, 1, 0.6)], continuous: { at: 336, ms: 180, i: 0.4, s: 0.1 } },
-    native: [medium(6), heavy(246), success(336)],
-    vibrate: [0, 6, 15, 225, 50, 40, 50],
+    score: { transients: [tr(6, 0.6, 0.2), land(246, 1, 0.6), tr(336, 1, 0.6)], continuous: { at: 336, ms: 180, i: 0.4, s: 0.1 } },
+    native: [heavy(6), heavy(246), success(336)],
+    vibrate: [0, 6, 20, 220, 50, 40, 60],
     safari: "none",
     rank: 2,
   }),
@@ -411,11 +414,11 @@ export const MOMENTS = {
     sound: "mastered",
     size: "huge",
     score: {
-      transients: [tr(6, 0.4, 0.6), tr(166, 0.5, 0.6), land(261, 1, 0.8), tr(351, 1, 0.8)],
+      transients: [tr(6, 0.5, 0.6), tr(166, 0.7, 0.6), land(261, 1, 0.8), tr(351, 1, 0.8)],
       continuous: { at: 351, ms: 180, i: 0.4, s: 0.1 },
     },
-    native: [light(6), medium(166), heavy(261), success(351)],
-    vibrate: [0, 6, 15, 145, 20, 75, 50, 40, 50],
+    native: [heavy(6), heavy(166), heavy(261), success(351)],
+    vibrate: [0, 6, 20, 140, 20, 75, 50, 40, 60],
     safari: "none",
     rank: 2,
   }),
@@ -423,9 +426,9 @@ export const MOMENTS = {
     where: "the take that made today count, once a day",
     sound: "streak",
     size: "big",
-    score: { transients: [...CHIME, land(386, 0.9, 0.7), tr(586, 0.35, 0.95)] },
-    native: [...CHIME_OLD, heavy(386), light(586)],
-    vibrate: [0, 66, 10, 80, 12, 78, 15, 125, 35, 165, 10],
+    score: { transients: [...CHIME, land(386, 1, 0.7), tr(586, 0.5, 0.95)] },
+    native: [...CHIME_OLD, heavy(386), heavy(586)],
+    vibrate: [0, 66, 20, 70, 20, 70, 20, 120, 40, 160, 20],
     safari: "none",
     rank: 2,
   }),
@@ -433,9 +436,9 @@ export const MOMENTS = {
     where: "the longest run yet, passed by a day",
     sound: "streak-best",
     size: "big",
-    score: { transients: [...CHIME, land(386, 0.95, 0.8), tr(586, 0.35, 0.95)], continuous: { at: 386, ms: 200, i: 0.25, s: 0.3 } },
-    native: [...CHIME_OLD, success(386), light(586)],
-    vibrate: [0, 66, 10, 80, 12, 78, 15, 125, 40, 160, 10],
+    score: { transients: [...CHIME, land(386, 1, 0.8), tr(586, 0.5, 0.95)], continuous: { at: 386, ms: 200, i: 0.3, s: 0.3 } },
+    native: [...CHIME_OLD, success(386), heavy(586)],
+    vibrate: [0, 66, 20, 70, 20, 70, 20, 120, 50, 150, 20],
     safari: "none",
     rank: 2,
   }),
@@ -473,8 +476,8 @@ export const MOMENTS = {
   /* ---- out of the plan, kept while a call site still asks ---- */
   scoreSettle: {
     where: "a trait ring's real rise",
-    native: at0("light"),
-    vibrate: 14,
+    native: at0("medium"),
+    vibrate: 20,
     safari: "none",
     rank: 0,
     removed: "app/practice/[trait]/page.tsx (the rise becomes `ding`; WP7)",
@@ -497,21 +500,21 @@ export const MOMENTS = {
   },
 
   /* ---- confirmations and the rest ---- */
-  hop: { where: "the Paw landing on its step, under a person's own touch", native: at0("medium"), vibrate: [10, 40, 10], safari: "none", rank: 1, gesture: true },
-  purchaseDone: { where: "the Shop's buy landing", native: at0("light"), vibrate: 10, safari: "none", rank: 0 },
-  saved: { where: "a thing asked for is kept: the reminder's hour, a word saved", native: at0("light"), vibrate: 10, safari: "none", rank: 0 },
+  hop: { where: "the Paw landing on its step, under a person's own touch", native: at0("medium"), vibrate: [20, 40, 20], safari: "none", rank: 1, gesture: true },
+  purchaseDone: { where: "the Shop's buy landing", native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
+  saved: { where: "a thing asked for is kept: the reminder's hour, a word saved", native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
   error: { where: "a failure after an act", native: notice("error"), vibrate: [30, 40, 30, 40, 30], safari: "none", rank: 2 },
   warning: { where: "a take kept but not scored", native: notice("warning"), vibrate: [20, 60, 20], safari: "none", rank: 2 },
   pactShake: {
-    where: "each shake of the pact",
-    native: at0("light"),
-    vibrate: 18,
+    where: "each shake of the pact, rising as it fills",
+    native: at0("medium"),
+    vibrate: 20,
     safari: "none",
     rank: 1,
     steps: [
-      { native: at0("light"), vibrate: 18 },
-      { native: at0("medium"), vibrate: 18 },
-      { native: at0("heavy"), vibrate: 18 },
+      { native: at0("medium"), vibrate: 20 },
+      { native: at0("heavy"), vibrate: 30 },
+      { native: [heavy(0), heavy(80)], vibrate: [40, 40, 20] },
     ],
   },
 } as const satisfies Record<string, MomentDef>;
@@ -638,19 +641,29 @@ export const HAPTIC_BUDGET = {
   perGlance: 12,
   /** Haptic silence between the moment before and a top moment's first transient (its own pickups belong to it). */
   quietBeforeTopMs: 180,
-  /** Every felt transient at least this strong; full intensity only on a big or huge landing. */
-  minIntensity: 0.25,
+  /**
+   * Every felt transient at least this strong; full intensity on every big
+   * or huge landing and only there. Raised from 0.25 after the first
+   * TestFlight (14 Dec, "haptics are very subtle i didnt even notice them").
+   */
+  minIntensity: 0.5,
   /** One continuous event at most, from the landing on, this long and this soft. */
   continuousMs: 300,
   continuousMax: 0.3,
   /** The huge tier's boom, the one exception. */
   boom: { minMs: 180, maxMs: 300, i: 0.4, s: 0.1 },
-  /** The old app: primitives this far apart, at most this many calls. */
+  /**
+   * The old app: primitives this far apart, at most this many calls. No
+   * light impact and no selection tick anywhere (too faint to notice on
+   * the first TestFlight): a tap is a medium impact at least, and every
+   * call of a win is a heavy impact or a success.
+   */
   oldAppGapMs: 80,
   oldAppCalls: 6,
-  /** Android: pulse starts this far apart; a pulse at least this long, for every moment above a tap's echo (an ERM motor's floor). */
+  oldAppWin: ["heavy", "success"],
+  /** Android: pulse starts this far apart; every pulse at least this long, a tap's echo included (felt on a cheap ERM motor). */
   androidGapMs: 50,
-  androidPulseMs: 10,
+  androidPulseMs: 20,
   /** A landing sits on its sound's land, within the landing's attack (section 1: every landing attacks in 5 to 18 ms). */
   attackMs: 18,
 } as const;
@@ -669,8 +682,13 @@ export function patternFindings(moment: Moment, step: number | undefined, soundL
   for (let i = 1; i < pulses.length; i++) {
     if (pulses[i][0] - pulses[i - 1][0] < B.androidGapMs) out.push(`${name}: Android pulses ${pulses[i - 1][0]} and ${pulses[i][0]} closer than ${B.androidGapMs} ms`);
   }
-  if (r.rank > 0) for (const [at, ms] of pulses) if (ms < B.androidPulseMs) out.push(`${name}: Android pulse at ${at} is ${ms} ms, under ${B.androidPulseMs}`);
+  for (const [at, ms] of pulses) if (ms < B.androidPulseMs) out.push(`${name}: Android pulse at ${at} is ${ms} ms, under ${B.androidPulseMs}`);
   const steps = [...r.native].sort((a, b) => a.at - b.at);
+  for (const s of steps) {
+    const kind = "impact" in s ? s.impact : "notification" in s ? s.notification : "selection";
+    if (kind === "light" || kind === "selection") out.push(`${name}: old app ${kind} at ${s.at}, too faint to feel`);
+    if (r.score && !(B.oldAppWin as readonly string[]).includes(kind)) out.push(`${name}: old app ${kind} at ${s.at}, a win's call is heavy or a success`);
+  }
   for (let i = 1; i < steps.length; i++) {
     if (steps[i].at - steps[i - 1].at < B.oldAppGapMs) out.push(`${name}: old app calls at ${steps[i - 1].at} and ${steps[i].at} closer than ${B.oldAppGapMs} ms`);
   }
@@ -681,6 +699,7 @@ export function patternFindings(moment: Moment, step: number | undefined, soundL
   const marked = ts.filter((t) => t.land);
   if (marked.length !== 1) out.push(`${name}: ${marked.length} landings marked, not 1`);
   const landing = marked[0] ?? ts[0];
+  if ((r.size === "big" || r.size === "huge") && landing.i < 1) out.push(`${name}: a ${r.size} landing at ${landing.i}, not full intensity`);
   for (let i = 1; i < ts.length; i++) if (ts[i].at - ts[i - 1].at < B.gapMs) out.push(`${name}: transients ${ts[i - 1].at} and ${ts[i].at} closer than ${B.gapMs} ms`);
   for (const t of ts) {
     if (t.i < B.minIntensity) out.push(`${name}: transient at ${t.at} at ${t.i}, under ${B.minIntensity}`);

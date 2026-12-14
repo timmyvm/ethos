@@ -213,14 +213,44 @@ describe("the vocabulary (#571, plan 2D)", () => {
     }
   });
 
-  it("Android: pulse starts at least 50 ms apart, and every pulse above a tap's echo at least 10 ms (an ERM motor's floor)", () => {
+  it("Android: pulse starts at least 50 ms apart, and every pulse at least 20 ms, a tap's echo included (felt on a cheap ERM motor)", () => {
     for (const name of MOMENT_NAMES) {
       for (const { r } of renderingsOf(name)) {
         const pulses = pulsesOf(r);
         for (let i = 1; i < pulses.length; i++) expect(pulses[i][0] - pulses[i - 1][0], name).toBeGreaterThanOrEqual(50);
-        if (r.rank > 0) for (const [, ms] of pulses) expect(ms, name).toBeGreaterThanOrEqual(10);
+        for (const [, ms] of pulses) expect(ms, name).toBeGreaterThanOrEqual(20);
       }
     }
+  });
+
+  it("haptics you feel (TestFlight, 14 Dec): no light impact and no selection tick anywhere; a tap medium at least, the filled tap heavy, every call of a win heavy or a success", () => {
+    const kind = (s: (typeof MOMENTS)[Moment]["native"][number]) => ("impact" in s ? s.impact : "notification" in s ? s.notification : "selection");
+    for (const name of MOMENT_NAMES) {
+      for (const { step, r } of renderingsOf(name)) {
+        for (const s of r.native) {
+          expect(["light", "selection"], `${name} ${step ?? ""}`).not.toContain(kind(s));
+          if (r.score) expect(["heavy", "success"], `${name} ${step ?? ""} at ${s.at}`).toContain(kind(s));
+        }
+      }
+    }
+    for (const m of ["primary", "recordStart", "longPress"] as const) expect(renderingFor(m).native, m).toEqual([{ at: 0, impact: "heavy" }]);
+    expect(renderingFor("recordStop").native[0]).toEqual({ at: 0, impact: "heavy" });
+    for (const m of ["tap", "select", "toggle", "sheetOpen", "sheetSnap", "swipeLand", "detent", "countdownTick", "reelLand", "spin"] as const) {
+      expect(renderingFor(m).native, m).toEqual([{ at: 0, impact: "medium" }]);
+    }
+  });
+
+  it("every app transient at 0.5 or more, every big and huge landing at full intensity", () => {
+    for (const m of SCORED) {
+      for (const { step, r } of renderingsOf(m)) {
+        for (const t of r.score!.transients) expect(t.i, `${m} ${step ?? ""} at ${t.at}`).toBeGreaterThanOrEqual(0.5);
+        const landing = r.score!.transients.find((t) => t.land)!;
+        if (r.size === "big" || r.size === "huge") expect(landing.i, `${m} ${step ?? ""}`).toBe(1);
+        else expect(landing.i, `${m} ${step ?? ""}`).toBeLessThan(1);
+      }
+    }
+    expect(HAPTIC_BUDGET.minIntensity).toBe(0.5);
+    expect(HAPTIC_BUDGET.androidPulseMs).toBe(20);
   });
 
   it("paying and saving are confirmations: never heavier than the first star, in any rendering", () => {
@@ -267,13 +297,13 @@ describe("the vocabulary (#571, plan 2D)", () => {
     for (const name of MOMENT_NAMES) if (MOMENTS[name].safari === "tick") expect(carried.has(name), name).toBe(true);
   });
 
-  it("stars climb in the hand as their dings rise: .40, .55, .70, light to heavy, 15 to 40 ms", () => {
-    expect([0, 1, 2].map((k) => renderingFor("starLand", k).score!.transients[0].i)).toEqual([0.4, 0.55, 0.7]);
-    expect(renderingFor("starLand", 0).native).toEqual([{ at: 6, impact: "light" }]);
-    expect(renderingFor("starLand", 1).native).toEqual([{ at: 5, impact: "medium" }]);
-    expect(renderingFor("starLand", 2).native).toEqual([{ at: 10, impact: "heavy" }]);
-    expect(renderingFor("starLand", 9).native).toEqual([{ at: 10, impact: "heavy" }]);
-    expect([0, 1, 2].map((k) => renderingFor("starLand", k).vibrate)).toEqual([15, 25, 40]);
+  it("stars climb in the hand as their dings rise: .60, .80, 1; heavy, heavy, a double heavy; 20 to 45 ms", () => {
+    expect([0, 1, 2].map((k) => renderingFor("starLand", k).score!.transients[0].i)).toEqual([0.6, 0.8, 1]);
+    expect(renderingFor("starLand", 0).native).toEqual([{ at: 6, impact: "heavy" }]);
+    expect(renderingFor("starLand", 1).native).toEqual([{ at: 5, impact: "heavy" }]);
+    expect(renderingFor("starLand", 2).native).toEqual([{ at: 10, impact: "heavy" }, { at: 96, impact: "heavy" }]);
+    expect(renderingFor("starLand", 9).native).toEqual([{ at: 10, impact: "heavy" }, { at: 96, impact: "heavy" }]);
+    expect([0, 1, 2].map((k) => renderingFor("starLand", k).vibrate)).toEqual([20, 30, [45, 51, 20]]);
     expect(spanOf(renderingFor("levelUp"))).toBe(246);
   });
 
@@ -315,16 +345,16 @@ describe("where a moment plays", () => {
     expect(nativeHapticsStateForTests()).toBe("absent");
     haptic("tap");
     await settle();
-    expect(calls).toEqual(["impact:LIGHT"]);
+    expect(calls).toEqual(["impact:MEDIUM"]);
     now += 100;
     haptic("select");
     await settle();
-    expect(calls).toEqual(["impact:LIGHT", "selectionStart", "selectionChanged", "selectionEnd"]);
+    expect(calls).toEqual(["impact:MEDIUM", "impact:MEDIUM"]);
     expect(vibrated).toEqual([]);
     expect(ethos).toEqual([]);
   });
 
-  it("the old app plays a big moment at the score's times: a level up is light, light, medium, success on its bells and its glass", async () => {
+  it("the old app plays a big moment at the score's times: a level up is heavy, heavy, heavy, success on its bells and its glass", async () => {
     await warmApp();
     haptic("levelUp");
     const at = async (ms: number) => {
@@ -332,13 +362,13 @@ describe("where a moment plays", () => {
       await settle();
     };
     await at(6);
-    expect(calls).toEqual(["impact:LIGHT"]);
+    expect(calls).toEqual(["impact:HEAVY"]);
     await at(80);
-    expect(calls).toEqual(["impact:LIGHT", "impact:LIGHT"]);
+    expect(calls).toEqual(["impact:HEAVY", "impact:HEAVY"]);
     await at(80);
-    expect(calls).toEqual(["impact:LIGHT", "impact:LIGHT", "impact:MEDIUM"]);
+    expect(calls).toEqual(["impact:HEAVY", "impact:HEAVY", "impact:HEAVY"]);
     await at(80);
-    expect(calls).toEqual(["impact:LIGHT", "impact:LIGHT", "impact:MEDIUM", "notification:SUCCESS"]);
+    expect(calls).toEqual(["impact:HEAVY", "impact:HEAVY", "impact:HEAVY", "notification:SUCCESS"]);
   });
 
   it("a binary with the plugin plays a win's own pattern by name, and a tap still through @capacitor/haptics", async () => {
@@ -349,7 +379,7 @@ describe("where a moment plays", () => {
     haptic("tap");
     await settle();
     expect(ethos).toEqual(["play:star-land-3:1"]);
-    expect(calls).toEqual(["impact:LIGHT"]);
+    expect(calls).toEqual(["impact:MEDIUM"]);
   });
 
   it("a delayed moment is scheduled on the engine's clock, the calibration offset added", async () => {
@@ -378,7 +408,7 @@ describe("where a moment plays", () => {
     now += 300;
     await vi.advanceTimersByTimeAsync(1);
     await settle();
-    expect(calls).toEqual(["impact:LIGHT"]);
+    expect(calls).toEqual(["impact:MEDIUM"]);
   });
 
   it("an older binary without a pattern, or on another contract, or an iPad, falls back to the old app's primitives", async () => {
@@ -388,7 +418,7 @@ describe("where a moment plays", () => {
     await vi.advanceTimersByTimeAsync(10);
     await settle();
     expect(ethos).toEqual([]);
-    expect(calls).toEqual(["impact:MEDIUM"]);
+    expect(calls).toEqual(["impact:HEAVY"]);
     for (const c of [{ contract: 2 }, { supportsHaptics: false }]) {
       caps = { ...caps, ...c, bundled: ahapPatterns().map((p) => p.name) };
       await warmApp({ ethosPlugin: true });
@@ -397,7 +427,7 @@ describe("where a moment plays", () => {
       await vi.advanceTimersByTimeAsync(10);
       await settle();
       expect(ethos).toEqual([]);
-      expect(calls).toEqual(["impact:MEDIUM"]);
+      expect(calls).toEqual(["impact:HEAVY"]);
     }
   });
 
@@ -427,7 +457,7 @@ describe("where a moment plays", () => {
     now += 200;
     haptic("roundWon");
     await settle();
-    expect(vibrated).toEqual([[20, 40, 20], 30, 6, [0, 6, 10, 90, 30]]);
+    expect(vibrated).toEqual([[30, 40, 20], 30, 20, [0, 6, 20, 80, 35]]);
     expect(calls).toEqual([]);
   });
 
@@ -466,7 +496,7 @@ describe("where a moment plays", () => {
     haptic("levelUp");
     now += 600;
     haptic("tap");
-    expect(vibrated).toEqual([6]);
+    expect(vibrated).toEqual([20]);
     await warmApp({ ethosPlugin: true, session: "playback" });
     haptic("starLand");
     haptic("streakDay");
@@ -502,31 +532,31 @@ describe("the guard: never two pulses within 60 ms", () => {
     haptic("tap");
     now += 30;
     haptic("select");
-    expect(vibrated).toEqual([6, 6]);
+    expect(vibrated).toEqual([20, 20]);
   });
 
   it("counts from a sequence's last pulse: nothing lands inside Stop's double", async () => {
-    // The app: Stop is medium, then light at 100, so the guard runs to 160.
+    // The app: Stop is heavy, then medium at 100, so the guard runs to 160.
     await warmApp();
     haptic("recordStop");
     now += 159;
     haptic("tap");
     await vi.advanceTimersByTimeAsync(100);
     await settle();
-    expect(calls).toEqual(["impact:MEDIUM", "impact:LIGHT"]);
+    expect(calls).toEqual(["impact:HEAVY", "impact:MEDIUM"]);
     now += 1;
     haptic("tap");
     await settle();
-    expect(calls).toEqual(["impact:MEDIUM", "impact:LIGHT", "impact:LIGHT"]);
-    // Android: Stop is 20, 40, 20, its last pulse at 60, so the guard runs to 120.
+    expect(calls).toEqual(["impact:HEAVY", "impact:MEDIUM", "impact:MEDIUM"]);
+    // Android: Stop is 30, 40, 20, its last pulse at 70, so the guard runs to 130.
     device();
     haptic("recordStop");
-    now += 119;
+    now += 129;
     haptic("tap");
-    expect(vibrated).toEqual([[20, 40, 20]]);
+    expect(vibrated).toEqual([[30, 40, 20]]);
     now += 1;
     haptic("tap");
-    expect(vibrated).toEqual([[20, 40, 20], 6]);
+    expect(vibrated).toEqual([[30, 40, 20], 20]);
   });
 
   it("on Android the vibrator is one: a tap 70 ms into error, or inside a best's silent lead-in, is dropped (review, #571)", () => {
@@ -541,13 +571,13 @@ describe("the guard: never two pulses within 60 ms", () => {
     expect(vibrated).toEqual([[30, 40, 30, 40, 30]]);
     now += 1;
     haptic("tap");
-    expect(vibrated).toEqual([[30, 40, 30, 40, 30], 6]);
+    expect(vibrated).toEqual([[30, 40, 30, 40, 30], 20]);
     // The best's pattern waits 266 ms for its strike: a tap in the swell would cut it.
     now += 1000;
     haptic("newBest");
     now += 120;
     haptic("tap");
-    expect(vibrated.slice(2)).toEqual([[0, 266, 45, 35, 15]]);
+    expect(vibrated.slice(2)).toEqual([[0, 266, 50, 30, 20]]);
   });
 
   it("an AHAP moment holds the guard only over its transients, never its fading tail", async () => {
@@ -565,7 +595,7 @@ describe("the guard: never two pulses within 60 ms", () => {
     haptic("tap");
     await settle();
     expect(ethos).toEqual(["play:new-best:2"]);
-    expect(calls).toEqual(["impact:LIGHT", "impact:LIGHT"]);
+    expect(calls).toEqual(["impact:MEDIUM", "impact:MEDIUM"]);
   });
 
   it("the rank cut is on time: a higher moment inside a lower pattern plays at its own time and cuts the rest", async () => {
@@ -576,7 +606,7 @@ describe("the guard: never two pulses within 60 ms", () => {
     haptic("levelUp");
     await settle();
     expect(ethos).toEqual(["play:star-land-3:1", "play:level-up:2"]);
-    // The old app: Stop (0, 100), then error at 70: error plays at 70 and Stop's light at 100 never does.
+    // The old app: Stop (0, 100), then error at 70: error plays at 70 and Stop's medium at 100 never does.
     await warmApp();
     haptic("recordStop");
     now += 70;
@@ -584,19 +614,19 @@ describe("the guard: never two pulses within 60 ms", () => {
     haptic("error");
     await vi.advanceTimersByTimeAsync(200);
     await settle();
-    expect(calls).toEqual(["impact:MEDIUM", "notification:ERROR"]);
+    expect(calls).toEqual(["impact:HEAVY", "notification:ERROR"]);
     // Android: Stop, then error 30 ms in: error waits only for 60 after Stop's first pulse, and its call cuts Stop's second.
     device();
     haptic("recordStop");
     now += 30;
     haptic("error");
-    expect(vibrated).toEqual([[20, 40, 20]]);
+    expect(vibrated).toEqual([[30, 40, 20]]);
     now += 29;
     vi.advanceTimersByTime(29);
-    expect(vibrated).toEqual([[20, 40, 20]]);
+    expect(vibrated).toEqual([[30, 40, 20]]);
     now += 1;
     vi.advanceTimersByTime(1);
-    expect(vibrated).toEqual([[20, 40, 20], [30, 40, 30, 40, 30]]);
+    expect(vibrated).toEqual([[30, 40, 20], [30, 40, 30, 40, 30]]);
   });
 
   it("equal ranks layer in the app, and on Android the later waits for the earlier's end", async () => {
@@ -610,14 +640,14 @@ describe("the guard: never two pulses within 60 ms", () => {
     haptic("roundWon");
     now += 50;
     haptic("recordSet");
-    expect(vibrated).toEqual([[0, 6, 10, 90, 30]]);
+    expect(vibrated).toEqual([[0, 6, 20, 80, 35]]);
     // roundWon's last pulse starts at 106: recordSet waits to 166.
     now += 115;
     vi.advanceTimersByTime(115);
-    expect(vibrated).toEqual([[0, 6, 10, 90, 30]]);
+    expect(vibrated).toEqual([[0, 6, 20, 80, 35]]);
     now += 1;
     vi.advanceTimersByTime(1);
-    expect(vibrated).toEqual([[0, 6, 10, 90, 30], [0, 6, 30, 50, 10]]);
+    expect(vibrated).toEqual([[0, 6, 20, 80, 35], [0, 6, 35, 45, 20]]);
   });
 
   it("a reel's every tick plays, its timers a few ms late, after the spin that started it (review, #571)", () => {
@@ -629,7 +659,7 @@ describe("the guard: never two pulses within 60 ms", () => {
       now = 10_000 + at + (i % 2 === 0 ? 3 : 0);
       haptic("reelTick");
     });
-    expect(vibrated).toEqual([20, ...ticks.map(() => 6)]);
+    expect(vibrated).toEqual([20, ...ticks.map(() => 20)]);
   });
 
   it("a moment that outranks a tap's echo waits out the guard instead of being lost: Record's press, then the take", () => {
@@ -637,10 +667,10 @@ describe("the guard: never two pulses within 60 ms", () => {
     haptic("primary");
     now += 10;
     haptic("recordStart");
-    expect(vibrated).toEqual([8]);
+    expect(vibrated).toEqual([30]);
     now += 50;
     vi.advanceTimersByTime(50);
-    expect(vibrated).toEqual([8, 30]);
+    expect(vibrated).toEqual([30, 30]);
   });
 
   it("a tap's echo never outranks: the press and its handler play once", () => {
@@ -657,11 +687,11 @@ describe("the guard: never two pulses within 60 ms", () => {
     const lit = hapticAt("threeStars", 100);
     now += 100;
     vi.advanceTimersByTime(100);
-    expect(vibrated).toEqual([20]);
+    expect(vibrated).toEqual([40]);
     cancel();
     lit();
     vi.advanceTimersByTime(400);
-    expect(vibrated).toEqual([20]);
+    expect(vibrated).toEqual([40]);
   });
 
   it("stopHaptics calls off a moment laid on a clock that has not landed yet", () => {
@@ -683,19 +713,19 @@ describe("the guard: never two pulses within 60 ms", () => {
     stopHaptics();
     await vi.advanceTimersByTimeAsync(600);
     await settle();
-    expect(calls).toEqual(["impact:LIGHT"]);
+    expect(calls).toEqual(["impact:HEAVY"]);
     device();
     haptic("streakDay");
     now += 100;
     stopHaptics();
-    expect(vibrated).toEqual([[0, 66, 10, 80, 12, 78, 15, 125, 35, 165, 10], 0]);
+    expect(vibrated).toEqual([[0, 66, 20, 70, 20, 70, 20, 120, 40, 160, 20], 0]);
     now += 1000;
     haptic("primary");
     stopHaptics();
     now += 10;
     haptic("recordStart");
     vi.advanceTimersByTime(60);
-    expect(vibrated.slice(2)).toEqual([8, 30]);
+    expect(vibrated.slice(2)).toEqual([30, 30]);
   });
 
   it("a moment's cancel stops what of it has not played", async () => {
@@ -706,7 +736,7 @@ describe("the guard: never two pulses within 60 ms", () => {
     cancel();
     await vi.advanceTimersByTimeAsync(400);
     await settle();
-    expect(calls).toEqual(["impact:LIGHT", "impact:MEDIUM"]);
+    expect(calls).toEqual(["impact:HEAVY", "impact:HEAVY"]);
   });
 });
 
@@ -718,10 +748,10 @@ describe("options", () => {
     markGestureForTests();
     now += 200;
     haptic("sheetOpen", { fromTap: true });
-    expect(vibrated).toEqual([8]);
+    expect(vibrated).toEqual([20]);
     now += 1500;
     haptic("sheetOpen", { fromTap: true });
-    expect(vibrated).toEqual([8]);
+    expect(vibrated).toEqual([20]);
   });
 
   it("the Paw's hop is felt only under a person's own touch: never on a landing after Checkout or a page load", () => {
@@ -731,25 +761,25 @@ describe("options", () => {
     markGestureForTests();
     now += 300;
     haptic("hop");
-    expect(vibrated).toEqual([[10, 40, 10]]);
+    expect(vibrated).toEqual([[20, 40, 20]]);
   });
 
   it("times: a stair dragged past three steps is three detents, 50 ms apart on Android and a guard apart in the app", async () => {
     device();
     haptic("detent", { times: 3 });
-    expect(vibrated).toEqual([[6, 44, 6, 44, 6]]);
+    expect(vibrated).toEqual([[20, 30, 20, 30, 20]]);
     await warmApp();
     haptic("detent", { times: 3 });
     await settle();
-    expect(calls.filter((c) => c === "selectionChanged")).toHaveLength(1);
+    expect(calls.filter((c) => c === "impact:MEDIUM")).toHaveLength(1);
     await vi.advanceTimersByTimeAsync(GUARD_MS);
     await settle();
     await vi.advanceTimersByTimeAsync(GUARD_MS);
     await settle();
-    expect(calls.filter((c) => c === "selectionChanged"), JSON.stringify(calls)).toHaveLength(3);
+    expect(calls.filter((c) => c === "impact:MEDIUM"), JSON.stringify(calls)).toHaveLength(3);
   });
 
-  it("step: a shake grows heavier as the pact fills", async () => {
+  it("step: a shake grows heavier as the pact fills, the last a double strike", async () => {
     await warmApp();
     haptic("pactShake", { step: 0 });
     now += 200;
@@ -757,7 +787,16 @@ describe("options", () => {
     now += 200;
     haptic("pactShake", { step: 2 });
     await settle();
-    expect(calls).toEqual(["impact:LIGHT", "impact:MEDIUM", "impact:HEAVY"]);
+    expect(calls).toEqual(["impact:MEDIUM", "impact:HEAVY", "impact:HEAVY"]);
+    await vi.advanceTimersByTimeAsync(80);
+    await settle();
+    expect(calls).toEqual(["impact:MEDIUM", "impact:HEAVY", "impact:HEAVY", "impact:HEAVY"]);
+    device();
+    for (const step of [0, 1, 2]) {
+      now += 300;
+      haptic("pactShake", { step });
+    }
+    expect(vibrated).toEqual([20, 30, [40, 40, 20]]);
   });
 });
 

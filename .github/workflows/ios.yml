@@ -241,7 +241,8 @@ jobs:
             -authenticationKeyPath "$KEY" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
-          ls "$RUNNER_TEMP/export"
+          # An upload leaves nothing in the export path; the signed app this
+          # sent was read in the step above.
 
       - name: Open it on an iPad (simulator)
         run: |

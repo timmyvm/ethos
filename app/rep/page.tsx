@@ -34,7 +34,7 @@ import type { PaywallAsk } from "@/components/Paywall";
 import { PermissionHelp } from "@/components/PermissionHelp";
 import { PoseSkeleton } from "@/components/PoseSkeleton";
 import { PresenceDetail, PresenceScore } from "@/components/PresenceCard";
-import { RepResult, useGlanceBeats, type GlanceView } from "@/components/RepResult";
+import { RepResult, useGlanceBeats, useGlanceFrame, type GlanceTimeline, type GlanceView } from "@/components/RepResult";
 import { CutInPill } from "@/components/rep/CutInPill";
 import { DemosHears } from "@/components/rep/DemosHears";
 import { LevelControl } from "@/components/rep/LevelControl";
@@ -3208,6 +3208,45 @@ function eyebrowOf(unit: string): string {
  * Nothing is lost: the sheet holds every number and every word, and the
  * Log renders the same component with section="all".
  */
+/**
+ * The coins the ledger credited, in the results' header (the YAY wave,
+ * plan row 21): "+1" pops on its ping, a comeback's "+3" counts +1, +2,
+ * +3 on its three, and on a glance with no star it stands, silent. Its
+ * own component, so a coin's beat re-renders the header's chip alone.
+ */
+function HeaderCoins({ timeline, coined }: { timeline: GlanceTimeline; coined: number }) {
+  useGlanceFrame(timeline);
+  const shown = timeline.beats.coins ? timeline.pings() : coined;
+  if (shown <= 0) return null;
+  return (
+    <span
+      key={shown}
+      data-coins-shown={shown}
+      className={`flex shrink-0 items-center gap-1.5 text-link text-sage-700 ${timeline.beats.coins ? "chip-pop" : ""}`}
+    >
+      <Coin size={18} /> +{shown}
+    </span>
+  );
+}
+
+/**
+ * A lesson practice's place in its lesson (M10), this take's segment
+ * landing on the glance (plan rows 10 and 11): it fills as the take's
+ * stars are done, or, on the lesson's last, fills from the lesson's
+ * moment and flashes sage on its chord.
+ */
+function LessonBar({ timeline, total, done }: { timeline: GlanceTimeline; total: number; done: number }) {
+  useGlanceFrame(timeline);
+  const last = !timeline.has("done")
+    ? "wait"
+    : timeline.beats.top?.sound === "lesson"
+      ? timeline.has("top")
+        ? "done"
+        : "wait"
+      : "fill";
+  return <SegmentBar className="mt-2" total={total} done={done} last={last} />;
+}
+
 function Results({
   result,
   config,
@@ -4157,14 +4196,6 @@ function Results({
     celebrate: celebrateNow,
     settled: rewardsIn,
   });
-  const coinsShown = timeline.beats.coins ? timeline.pings : coined;
-  const segmentLast = !timeline.has("done")
-    ? "wait"
-    : timeline.beats.top?.sound === "lesson"
-      ? timeline.has("top")
-        ? "done"
-        : "wait"
-      : "fill";
   const shown = fit.short && cueSaid && !plateauSaid ? cueSaid.lineShort : said;
   const glance: GlanceView = {
     parts: shown.parts,
@@ -4437,15 +4468,7 @@ function Results({
           {/* The coins the ledger credited (plan row 21): "+1" pops on its
               ping, a comeback's "+3" counts +1, +2, +3 on its three; on a
               glance with no star it stands, silent. */}
-          {coined > 0 && !askingFelt && coinsShown > 0 && (
-            <span
-              key={coinsShown}
-              data-coins-shown={coinsShown}
-              className={`flex shrink-0 items-center gap-1.5 text-link text-sage-700 ${timeline.beats.coins ? "chip-pop" : ""}`}
-            >
-              <Coin size={18} /> +{coinsShown}
-            </span>
-          )}
+          {coined > 0 && !askingFelt && <HeaderCoins timeline={timeline} coined={coined} />}
         </div>
 
         {take.element}
@@ -4453,13 +4476,7 @@ function Results({
         {/* A lesson practice's place in its lesson: sage on the sand,
             the practices done with this one (M10). */}
         {lesson && practiceOf && !askingFelt && (
-          <SegmentBar
-            className="mt-2"
-            total={lesson.practices.length}
-            done={Math.min(practiceOf.practice, lesson.practices.length)}
-            /* This take's segment lands on the glance (plan rows 10 and 11). */
-            last={segmentLast}
-          />
+          <LessonBar timeline={timeline} total={lesson.practices.length} done={Math.min(practiceOf.practice, lesson.practices.length)} />
         )}
 
         <div

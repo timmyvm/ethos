@@ -211,7 +211,10 @@ export type GlanceTimeline = {
   /** The beat has come (or the picture is still: reduced motion, a glance that does not run). */
   has: (beat: GlanceBeat) => boolean;
   /** How many of the credited coins' pings have come: the header counts on them. */
-  pings: number;
+  pings: () => number;
+  /** For `useGlanceFrame`: a beat has come. */
+  subscribe: (fn: () => void) => () => void;
+  version: () => number;
   /** When the clock started (`performance.now()`, the commit after the count began), or null before it runs. */
   startedAt: () => number | null;
   /** The clock runs: the glance is on screen and its count has begun. */
@@ -301,39 +304,70 @@ export function useGlanceBeats(p: {
   const key = Object.entries(times)
     .map(([k, t]) => `${k}:${t}`)
     .join("|");
-  const [fired, setFired] = useState<ReadonlySet<string>>(() => new Set());
-  const [tick, setTick] = useState(0);
+  /* The beats that have come, kept outside React's state: a beat
+     re-renders only what reads it (`useGlanceFrame`: the glance, the
+     header's coins, the lesson's bar), never the whole results screen,
+     whose render on a beat ran into the haptic timers due on that beat. */
+  const store = useRef<{ fired: Set<string>; version: number; listeners: Set<() => void> }>(null);
+  store.current ??= { fired: new Set(), version: 0, listeners: new Set() };
+  const box = store.current;
+  const latest = useRef({ times, top: beats.top });
+  latest.current = { times, top: beats.top };
   useEffect(() => {
     if (!p.go) return;
-    const due = Object.entries(times).filter((e): e is [string, number] => e[1] !== null && !fired.has(e[0]));
-    if (due.length === 0) return;
-    const now = elapsed();
-    /* Under reduced motion every frame is drawn at once; the top's start
-       still waits for its time, since it holds which sound has played. */
+    let timer: ReturnType<typeof setTimeout> | null = null;
     /* A frame's class is drawn on the frame after it is set: each visual
-       beat is set one frame early, so it is seen on its own time. */
+       beat is set one frame early, so it is seen on its own time. The
+       top's start sets no frame: it holds which sound has played. */
     const lead = (k: string) => (k === "top" ? 0 : FRAME_MS);
-    const ready = due.filter(([k, t]) => (reduced && k !== "top") || t - lead(k) <= now);
-    if (ready.length) {
-      if (ready.some(([k]) => k === "top")) played.current = beats.top?.sound ?? null;
-      setFired((f) => new Set([...f, ...ready.map(([k]) => k)]));
-      return;
-    }
-    const next = Math.min(...due.map(([k, t]) => t - lead(k))) - now;
-    const id = setTimeout(() => setTick((n) => n + 1), Math.max(0, next));
-    return () => clearTimeout(id);
-    // The key is the times.
+    const step = () => {
+      timer = null;
+      const due = Object.entries(latest.current.times).filter((e): e is [string, number] => e[1] !== null && !box.fired.has(e[0]));
+      if (due.length === 0) return;
+      const now = elapsed();
+      /* Under reduced motion every frame is drawn at once. */
+      const ready = due.filter(([k, t]) => (reduced && k !== "top") || t - lead(k) <= now);
+      if (ready.length) {
+        if (ready.some(([k]) => k === "top")) played.current = latest.current.top?.sound ?? null;
+        for (const [k] of ready) box.fired.add(k);
+        box.version++;
+        for (const f of box.listeners) f();
+      }
+      const rest = due.filter(([k]) => !box.fired.has(k));
+      if (rest.length) timer = setTimeout(step, Math.max(0, Math.min(...rest.map(([k, t]) => t - lead(k))) - now));
+    };
+    step();
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+    // The key is the times; `elapsed` reads a ref.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [p.go, key, fired, tick, reduced]);
+  }, [p.go, key, reduced]);
   const still = !p.live;
+  const subscribe = useRef((fn: () => void) => {
+    box.listeners.add(fn);
+    return () => {
+      box.listeners.delete(fn);
+    };
+  }).current;
   return {
     beats,
     clock,
     startedAt: () => start.current,
     going: p.go,
-    has: (b) => still || fired.has(b),
-    pings: still ? (beats.coins?.pings.length ?? 0) : (beats.coins?.pings ?? []).filter((_, k) => fired.has(`ping${k}`)).length,
+    subscribe,
+    version: () => box.version,
+    has: (b) => still || box.fired.has(b),
+    pings: () => (still ? (beats.coins?.pings.length ?? 0) : (beats.coins?.pings ?? []).filter((_, k) => box.fired.has(`ping${k}`)).length),
   };
+}
+
+/**
+ * Re-renders its caller on each of the glance's beats, so what it draws
+ * from `has` and `pings` lands on its frame.
+ */
+export function useGlanceFrame(t: GlanceTimeline): void {
+  useSyncExternalStore(t.subscribe, t.version, t.version);
 }
 
 /**
@@ -1686,6 +1720,7 @@ function Glance({
         ))}
     </>
   );
+  useGlanceFrame(timeline);
   const { beats } = timeline;
   const has = timeline.has;
   /* Demos's line waits for the take's last land (plan section 3), so he
@@ -1776,7 +1811,7 @@ function Glance({
     : "";
   /* The comeback's line comes with its first coin's ping (plan row 20). */
   const comebackPings = beats.coins && beats.coins.n === 3;
-  const comebackClass = comebackPings ? (timeline.pings > 0 ? "chip-pop" : "invisible") : counting ? "turn-after" : "invisible";
+  const comebackClass = comebackPings ? (timeline.pings() > 0 ? "chip-pop" : "invisible") : counting ? "turn-after" : "invisible";
   /* The polite live region (plan section 4): the Delta and the earned line
      said once each, as each lands. Focus never moves. */
   const against = bossAgainst ? BOSS_AGAINST : againstLine && delta !== null ? lineWords(delta) : boss ? "on last week's boss" : "since last time";

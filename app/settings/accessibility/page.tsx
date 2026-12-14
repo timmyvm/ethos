@@ -100,7 +100,7 @@ export default function AccessibilityPage() {
         {canBuzz && (
           <Toggle
             label="Haptics"
-            note={tapOnly ? "A tick when you tap Record, Stop or a switch." : "For taps, recording, stars and your streak."}
+            note={tapOnly ? "A tick when you tap Record or Stop." : "For taps, stars and your streak."}
             on={prefs.haptics}
             onChange={(v) => {
               update({ haptics: v });

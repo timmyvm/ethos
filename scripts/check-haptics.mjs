@@ -521,7 +521,7 @@ const since = async (page, from) => (await vib(page)).slice(from);
   await page.goto(`${BASE}/settings/accessibility`);
   await settle(page);
   const note = await page.evaluate(() => [...document.querySelectorAll('main button[role="switch"]')].find((b) => b.textContent.trim().startsWith("Haptics"))?.textContent ?? "");
-  ok("Settings offers Haptics in the app and says what it plays", note.includes("For taps, recording, stars and your streak."), note);
+  ok("Settings offers Haptics in the app and says what it plays", note.includes("For taps, stars and your streak."), note);
   ok("the app threw nothing", errors.length === 0, errors.join(" | "));
   await context.close();
 }
@@ -536,7 +536,7 @@ const since = async (page, from) => (await vib(page)).slice(from);
   await page.goto(`${BASE}/settings/accessibility`);
   await settle(page);
   const note = await page.evaluate(() => [...document.querySelectorAll('main button[role="switch"]')].find((b) => b.textContent.trim().startsWith("Haptics"))?.textContent ?? "");
-  ok("and Settings says it is a tick under a tap", note.includes("A tick when you tap Record, Stop or a switch."), note);
+  ok("and Settings says it is a tick under a tap", note.includes("A tick when you tap Record or Stop."), note);
   ok("Safari threw nothing", errors.length === 0, errors.join(" | "));
   await context.close();
 }

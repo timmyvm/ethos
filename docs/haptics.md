@@ -8,7 +8,7 @@ What Ethos plays under a finger, and where (#571, superseding #449's limits insi
 - **Android** and anything with the Vibration API: a millisecond pattern, the values the old `buzz()` calls played.
 - **An iPhone's Safari**: no vibration exists there. The only haptic is the tick a native switch plays under a person's own tap (#449), so Safari feels a moment only on a control that carries a `TapTick` (Record, Stop, spins, Settings' switches, the Shop, the picture rows, the results' way on, every flow's tap). Everything else is silent there, as it was.
 
-One switch turns all of it off: Settings, Accessibility, Haptics (`prefs.haptics`). Its note says what this phone plays: "A tick when you tap Record, Stop or a switch." in Safari, "For taps, recording, stars and your streak." in the app and on Android. A phone with no Taptic Engine (the app on an iPad) is respected silently: the row is not offered and every call is caught.
+One switch turns all of it off: Settings, Accessibility, Haptics (`prefs.haptics`). Its note says what this phone plays: "A tick when you tap Record or Stop." in Safari, "For taps, stars and your streak." in the app and on Android. A phone with no Taptic Engine (the app on an iPad) is respected silently: the row is not offered and every call is caught.
 
 ## Rules every moment lives by
 

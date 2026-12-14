@@ -8,8 +8,12 @@
  *   200 { manage: true } the account already has a live plan, or one whose
  *                        first payment is still pending; open the portal
  *                        (/api/billing/portal), never a second plan
+ *   200 { manage: "apple" } an App Store plan runs on this account: Apple
+ *                        bills it and Apple's subscriptions manage it
  *   401                  no session
  *   503                  Stripe isn't configured on this server
+ *   403                  asked from the iPhone app, which buys only through
+ *                        the App Store (3.1.1); Stripe is never asked
  *   403 { needsAccount } an anonymous-first session: a paid plan needs an
  *                        account it can follow to another device
  *   429                  too many tries

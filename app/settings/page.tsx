@@ -107,7 +107,7 @@ export default function SettingsPage() {
      nobody's to read, and signing out deletes it. */
   const guestLogin = signedIn && account.guestLogin;
   const door = clock === null ? null : testerDoor({ testing, day: testDayNow, now: clock });
-  const planValue = plan.failed ? "Didn't load" : plan.today ? planWord(plan.view.kind) : null;
+  const planValue = plan.failed ? "Didn't load" : plan.today ? planWord(plan.view.kind, plan.view.apple) : null;
 
   return (
     <main className={PAGE_CLASS}>

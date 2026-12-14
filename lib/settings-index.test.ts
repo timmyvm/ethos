@@ -44,6 +44,16 @@ describe("what the index's rows say", () => {
     expect(planWord(null)).toBeNull();
   });
 
+  it("names an App Store plan Apple is retrying as Settings, Plan does", () => {
+    const day = new Date("2027-01-14T00:00:00Z");
+    expect(planWord("apple", { state: "renews", until: day })).toBe("Premium");
+    expect(planWord("apple", { state: "ending", until: day })).toBe("Premium");
+    expect(planWord("apple", { state: "on", until: null })).toBe("Premium");
+    expect(planWord("apple", { state: "grace", until: day })).toBe("Payment declined");
+    expect(planWord("apple", { state: "retry", until: null })).toBe("Payment declined");
+    expect(planWord("apple")).toBe("Premium");
+  });
+
   it("names the theme as its segment does", () => {
     expect(themeWord("system")).toBe("System");
     expect(themeWord("dark")).toBe("Dark");

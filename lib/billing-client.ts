@@ -55,6 +55,8 @@ export type PlanResult = { ok: true; billing: BillingRow | null; premium: boolea
 export const OFFLINE = "The server didn't answer. Check your connection and try again.";
 export const NO_SESSION = "That session has expired. Sign in and try again.";
 export const NEEDS_ACCOUNT = "Premium needs an account. Make one and everything you've practised stays.";
+/** Checkout's `{ manage: "apple" }`: the account's plan is the App Store's. */
+export const APPLE_MANAGED = "Your plan is billed by Apple. Manage it in your Apple Account's subscriptions.";
 /** Checkout asked for inside the app: refused before any request. */
 export const CHECKOUT_NOT_IN_APP = APP_PAYWALL_COPY.unavailable;
 /** The portal, or resuming a plan set to end, asked for inside the app: refused before any request. */
@@ -155,6 +157,10 @@ export async function startCheckout(opts: { returnTo?: string } = {}): Promise<C
   const a = await post("checkout", { returnTo: opts.returnTo ?? currentPath() });
   if (!a.ok) return a;
   if (a.body.manage === true) return { ok: true, kind: "manage" };
+  /* An App Store plan is running on this account (lib/billing.ts
+     createCheckout): Apple bills it and only Apple's subscriptions manage
+     it, so there is no second plan and no Stripe page to open. */
+  if (a.body.manage === "apple") return { ok: false, status: 409, error: APPLE_MANAGED };
   const url = sendable(a.body.url);
   return url ? { ok: true, kind: "checkout", url } : malformed("checkout", a.status);
 }

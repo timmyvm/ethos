@@ -1,5 +1,6 @@
 "use client";
 
+import { AiReport } from "@/components/AiReport";
 import { lineWords } from "@/lib/your-line";
 import { COMEBACK_LINE } from "@/lib/coins";
 import { Coin } from "@/components/Coin";
@@ -834,7 +835,11 @@ export function RepResult({
           return coach && (coach.strength || coach.supply) ? (
             <section>
               <h2 className="section-head">Demos&apos;s read</h2>
-              <p className="mt-1 text-caption text-stone-400">AI-generated feedback</p>
+              <p className="mt-1 text-caption text-stone-400">
+                AI-generated feedback
+                <br />
+                <AiReport where="Results, Demos's read" id={result.repId} />
+              </p>
               {coach.strength && (
                 <div className="mt-3">
                   <h3 className="detail-head">{WENT_WELL}</h3>
@@ -1169,6 +1174,8 @@ export function RepResult({
               style={timed && !waiting ? ({ animationDelay: `${bubbleAt}ms` } as CSSProperties) : undefined}
             >
               AI-generated feedback
+              <br />
+              <AiReport where="Results, the glance" id={result.repId} />
             </p>
           )}
         </div>
@@ -1240,6 +1247,8 @@ export function RepResult({
             {coach && (
               <p className="mt-2 pl-1 text-caption text-stone-400">
                 AI-generated feedback
+                <br />
+                <AiReport where="Results, Tomorrow" id={result.repId} />
               </p>
             )}
           </div>

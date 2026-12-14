@@ -19,6 +19,7 @@ vi.mock("./supabase-browser", () => ({
 }));
 
 import {
+  APPLE_MANAGED,
   CHECKOUT_NOT_IN_APP,
   NEEDS_ACCOUNT,
   NO_SESSION,
@@ -79,6 +80,11 @@ describe("startCheckout", () => {
   it("answers manage for an account already on a plan", async () => {
     answer(200, { manage: true });
     expect(await startCheckout()).toEqual({ ok: true, kind: "manage" });
+  });
+
+  it("says an App Store plan is Apple's to manage, and opens no Stripe page", async () => {
+    answer(200, { manage: "apple" });
+    expect(await startCheckout()).toEqual({ ok: false, status: 409, error: APPLE_MANAGED });
   });
 
   it("says a plan needs an account on the 403, and without any session at all", async () => {

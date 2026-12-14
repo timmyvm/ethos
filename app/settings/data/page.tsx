@@ -8,7 +8,7 @@ import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { ErrorLine } from "@/components/ui/ErrorState";
 import { ActionRow, InfoRowSkeleton, LinkRow, PAGE_CLASS, Section } from "@/components/settings/Rows";
 import { aiConsentHere, withdrawAiConsent } from "@/lib/ai-consent";
-import { APPLE_ROW_COLUMNS, APPLE_STATUS, appleStatusAt, type AppleSubscriptionRow } from "@/lib/apple-plan";
+import { APPLE_BILLING, readAppleBilling } from "@/lib/account-settings";
 import { deleteAccount } from "@/lib/auth";
 import { fetchAllLexicon, fetchAllReps } from "@/lib/client-data";
 import { fetchSavedWords } from "@/lib/saved-words";
@@ -18,9 +18,8 @@ import { readable } from "@/lib/load";
 import { prefersReducedMotion } from "@/lib/prefs";
 import { emptyDevice } from "@/lib/device-empty";
 import { deleteAllRecordings } from "@/lib/recordings-delete";
-import { DELETE_ANY_PLAN, appDeletePlanLine, deletePlanLine, type PlanKind } from "@/lib/plan-view";
+import { APPLE_SUBSCRIPTIONS_URL, DELETE_ANY_PLAN, appDeletePlanLine, deletePlanLine, type PlanKind } from "@/lib/plan-view";
 import { manageSubscriptions } from "@/lib/native-store";
-import { supabaseBrowser } from "@/lib/supabase-browser";
 import { usePlan } from "@/lib/use-plan";
 import { useAccount } from "@/lib/use-account";
 import { useNativeApp } from "@/lib/use-native";
@@ -53,8 +52,8 @@ const DATA_COPY = {
   },
   apple: {
     /** Deleting never cancels an App Store plan ([DEL]: "notify them that billing will continue through Apple"). */
-    bills: "Your App Store plan keeps billing until you cancel it with Apple.",
-    manage: "Manage subscription",
+    bills: APPLE_BILLING.account,
+    manage: APPLE_BILLING.manage,
   },
 } as const;
 
@@ -70,36 +69,8 @@ const FOOT_IN = "delay-(--duration-fast)";
 /** The back from Settings, Account's Delete account (`?delete=1`): it retraces to Account (#442). */
 const ACCOUNT_BACK = { href: "/settings/account", label: "Account" };
 
-/** Apple's own subscriptions page, where the store's sheet cannot open (Apple names it, [DEL]). */
-const APPLE_SUBSCRIPTIONS_URL = "https://apps.apple.com/account/subscriptions";
-
 /** The plans Stripe bills, which deleting the account ends (lib/account-delete.ts step 1). */
 const WEB_PLAN_KINDS: readonly PlanKind[] = ["active", "floor", "ending", "pastDue", "unpaid", "incomplete"];
-
-/**
- * Whether the account signed in here has an App Store plan that still
- * bills: it renews, and Apple has not ended it (running, in its grace
- * period, or retrying a declined renewal). Migration 0042 lets a session
- * read its own rows. False with none, with no table yet, or unreadable:
- * the line only ever adds a warning, and its absence blocks nothing.
- */
-async function readAppStoreBills(): Promise<boolean> {
-  const db = supabaseBrowser();
-  if (!db) return false;
-  try {
-    const { data: s } = await db.auth.getSession();
-    if (!s.session) return false;
-    const { data, error } = await db.from("apple_subscriptions").select(APPLE_ROW_COLUMNS);
-    if (error || !Array.isArray(data)) return false;
-    const now = new Date();
-    const billing: number[] = [APPLE_STATUS.active, APPLE_STATUS.gracePeriod, APPLE_STATUS.billingRetry];
-    return (data as unknown as AppleSubscriptionRow[]).some(
-      (r) => r.auto_renew === true && !r.revoked_at && billing.includes(appleStatusAt(r, now))
-    );
-  } catch {
-    return false;
-  }
-}
 
 /**
  * Whether this web view can hand a file to the share sheet. Inside the
@@ -188,6 +159,11 @@ export default function DataPage() {
   const lineFor = native ? appDeletePlanLine : deletePlanLine;
   const viewLine = planKnown ? lineFor(plan.view, plan.today as Date) : signedIn ? DELETE_ANY_PLAN : null;
   const deleteLine = bills && !webPlan ? null : viewLine;
+  /* The plan view says an App Store plan still bills even where its row
+     could not be read (lib/plan-view.ts, state "on"): the warning and
+     Manage subscription then show from the view, never C1's line alone. */
+  const viewBills =
+    planKnown && plan.view.kind === "apple" && plan.view.apple !== null && plan.view.apple.state !== "ending";
 
   useLayoutEffect(() => {
     setShareable(filesShareable());
@@ -201,11 +177,17 @@ export default function DataPage() {
   useEffect(() => {
     let live = true;
     void aiConsentHere().then((c) => live && setConsent(c));
-    void readAppStoreBills().then((b) => live && setBills(b));
+    void readAppleBilling().then((b) => live && setBills((was) => was === true || b));
     return () => {
       live = false;
     };
   }, []);
+
+  /* Once the plan view says an App Store plan bills, the page says so (sticky:
+     the goodbye keeps its line after the account is gone). */
+  useEffect(() => {
+    if (viewBills) setBills(true);
+  }, [viewBills]);
 
   /* `?delete=1`: the confirm opens as the page does, once, on the frame
      after the first paint (its flushSync never runs inside React's own
@@ -220,6 +202,14 @@ export default function DataPage() {
     return () => cancelAnimationFrame(frame);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fromAccount]);
+
+  /* The App Store warning can arrive after the confirm opened (its rows
+     are read once the page is up): the card grows by two lines, so it is
+     brought whole into view again, clear of the tab bar. */
+  useEffect(() => {
+    if (!bills || !arming) return;
+    confirmCard.current?.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" });
+  }, [bills, arming]);
 
   /**
    * Everything the app knows about you, as one JSON file. Every row,

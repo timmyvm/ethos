@@ -119,8 +119,8 @@ export const APPLE_BILLING = {
   manage: "Manage subscription",
 } as const;
 
-/** Apple's subscriptions page, for a phone where the store's own sheet cannot open. */
-export const APPLE_SUBSCRIPTIONS_URL = "https://apps.apple.com/account/subscriptions";
+/** Apple's subscriptions page, for a phone where the store's own sheet cannot open (one address, lib/plan-view.ts). */
+export { APPLE_SUBSCRIPTIONS_URL } from "./plan-view";
 
 /**
  * Whether one of these App Store plans still bills: it renews, and Apple

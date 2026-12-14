@@ -10,7 +10,7 @@
  */
 
 import type { Theme } from "./prefs";
-import { DECLINED, PENDING, type PlanKind } from "./plan-view";
+import { APP_DECLINED, DECLINED, PENDING, type PlanKind, type PlanView } from "./plan-view";
 import type { PainId } from "./answers";
 import { MAX_PAINS } from "./answers";
 import { GOALS, PAINS } from "@/content/portfolio";
@@ -56,13 +56,21 @@ export function reminderValue(hour: number | null, label: (h: number) => string,
  * what its own row on the Plan page says (#479 review): a declined
  * card (Premium may be off, as it is once the retries run out) and a
  * first payment still pending (Premium is not on yet) never read as
- * "Premium".
+ * "Premium". An App Store plan passes its `apple` state, so one Apple is
+ * retrying reads "Payment declined".
  */
-export function planWord(kind: PlanKind | null): "Premium" | "Free" | typeof DECLINED | typeof PENDING | null {
+export function planWord(
+  kind: PlanKind | null,
+  apple: PlanView["apple"] = null
+): "Premium" | "Free" | typeof DECLINED | typeof APP_DECLINED | typeof PENDING | null {
   if (kind === null || kind === "unknown") return null;
   if (kind === "free" || kind === "ended") return "Free";
   if (kind === "pastDue" || kind === "unpaid") return DECLINED;
   if (kind === "incomplete") return PENDING;
+  /* An App Store renewal Apple is retrying says what Settings, Plan says
+     (lib/plan-view.ts appleSettingsLine), never Premium: in billing retry
+     Premium is off. */
+  if (kind === "apple" && (apple?.state === "grace" || apple?.state === "retry")) return APP_DECLINED;
   return "Premium";
 }
 

@@ -78,10 +78,11 @@ export default function Terms() {
       <h2 className={HEAD}>Your account</h2>
       <p className={READ}>
         Keep your sign-in to yourself; what happens under it is yours. You
-        can delete the account at any time from Settings. That ends any plan
-        at once, with no refund for the rest of its month unless the
+        can delete the account at any time from Settings. That ends a web
+        plan at once, with no refund for the rest of its month unless the
         Australian Consumer Law gives you one, then removes your data as the
-        privacy policy describes.
+        privacy policy describes. An App Store plan keeps billing until you
+        cancel it with Apple.
       </p>
 
       <h2 className={HEAD}>Fair use</h2>

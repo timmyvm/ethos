@@ -38,4 +38,10 @@ describe("touch and hold", () => {
     expect(block).toMatch(/:where\(\.tw\),\s*:where\(p\) :where\(a\)\s*\{\s*-webkit-user-select: text;\s*user-select: text;/);
     expect(block).toMatch(/:where\(p\) :where\(a\),\s*:where\(img\[data-keeps\]\)\s*\{\s*-webkit-touch-callout: default;/);
   });
+
+  it("gives a link in a sentence the browser's long press in a browser only, never in the iPhone app (plan 3.4)", () => {
+    expect(block).toMatch(
+      /:where\(:root:not\(\[data-shell="app"\]\)\) :where\(p\) :where\(a\),\s*:where\(img\[data-keeps\]\)\s*\{\s*-webkit-touch-callout: default;/
+    );
+  });
 });

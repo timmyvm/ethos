@@ -175,8 +175,10 @@ describe("Premium by code", () => {
 
   it("opens the paywall's own list, on a sheet that sells nothing", () => {
     const have = strip(readFileSync("components/premium/PremiumHave.tsx", "utf8"));
-    expect(have).toMatch(/import \{ BENEFITS \} from "@\/components\/Paywall"/);
-    expect(have).toMatch(/BENEFITS\.map/);
+    // The paywall's rows for this device: Presence on video only where video is offered (C1).
+    expect(have).toMatch(/import \{ benefitsFor \} from "@\/components\/Paywall"/);
+    expect(have).toMatch(/benefitsFor\(!isNativeApp\(\) && videoOffered\(false\)\)/);
+    expect(have).toMatch(/benefits\.map/);
     expect(have).not.toMatch(/card-premium|Start at|PAYWALL_COPY|Stair/);
   });
 });

@@ -215,9 +215,9 @@ describe("the switch (Settings, Sound)", () => {
     unlockSound();
     soundOff();
     const before = ctx().of("osc").length;
-    expect(playSound("payout")).toBeNull();
+    expect(playSound("three")).toBeNull();
     expect(ctx().of("osc").length).toBe(before);
-    expect(playSound("payout", { force: true })).not.toBeNull();
+    expect(playSound("three", { force: true })).not.toBeNull();
   });
 
   it("plays nothing through a context the phone paused, and asks it to wake", () => {
@@ -297,7 +297,7 @@ describe("playing a sound", () => {
 
   it("stops a sound in a 40ms fade", () => {
     const c = unlockSound() as unknown as FakeContext;
-    const p = playSound("payout")!;
+    const p = playSound("three")!;
     c.currentTime = 11;
     p.stop();
     const stops = c.of("osc").map((o) => (o as Source).stopped);
@@ -385,7 +385,7 @@ describe("CueRunner: a moment's sounds on its clock", () => {
     const c = clock();
     const played: string[] = [];
     const r = new CueRunner(scheduleOn(c, played), c.now);
-    r.run([cue("star-1", 100), cue("payout", 1000)]);
+    r.run([cue("star-1", 100), cue("three", 1000)]);
     c.advance(150);
     r.cancel();
     c.advance(2000);
@@ -439,7 +439,7 @@ describe("a moment's cues on the audio clock", () => {
     let now = 0;
     const r = new CueRunner(undefined, () => now);
     const before = c.of("osc").length;
-    r.run([{ sound: "payout", atMs: 1000, slot: "payout" }]);
+    r.run([{ sound: "three", atMs: 1000, slot: "payout" }]);
     now = 200;
     r.cancel();
     const oscs = c.of("osc").slice(before) as Source[];

@@ -545,3 +545,36 @@ describe("no deferred reveal", () => {
     });
   }
 });
+
+/*
+ * The YAY wave, WP1: the sound workbench's names and notes (and the
+ * audition page's), under COPY-RULES. Ledger register: what each sound
+ * is, the number it plays at, no hype, no em dash, no gym word, at most
+ * one "!" (none here: a workbench is not a celebration).
+ */
+describe("the sound workbench's words (YAY, WP1)", () => {
+  const sources = ["app/workbench/sound/page.tsx", "scripts/sound-audition.mjs"].map((f) => readFileSync(f, "utf8"));
+  /* The quoted strings a person reads: a space in them, no path, no code. */
+  const lines = sources.flatMap((s) =>
+    [...copyOnly(s).matchAll(/"((?:[^"\\\n]|\\.)*)"/g)].map((m) => m[1]).filter((t) => /\s/.test(t) && /^[A-Z0-9]/.test(t) && !/[{}=;<>/\\]|\$\{/.test(t))
+  );
+
+  it("has lines to check", () => {
+    expect(lines.length).toBeGreaterThan(40);
+    expect(lines).toContain("Three stars and the boss beaten");
+    expect(lines).toContain("A glass layer under the boss, mastered, and the streak at 50, 100 and 200 days and each year.");
+  });
+
+  it("keeps hype, the gym, the em dash and the exclamation mark out", () => {
+    const banned = /\b(gyms?|workouts?|drills?|reps?|training|unstoppable|beast|grind|discipline|payout|jackpot|casino)\b|—|!/i;
+    expect(lines.filter((t) => banned.test(t))).toEqual([]);
+  });
+
+  it("names every sound once on the workbench, and never says coin where no coin is credited", () => {
+    const page = sources[0];
+    for (const id of ["line", "star-1", "star-2", "star-3", "three", "round", "record", "best", "lesson", "level", "boss", "mastered", "coin", "comeback", "streak", "streak-best", "streak-milestone", "streak-century", "streak-year", "tick", "close", "pact", "ding"]) {
+      expect(page.match(new RegExp(`id: "${id}"`, "g"))?.length ?? 0, id).toBe(1);
+    }
+    expect(lines.filter((t) => /coin/i.test(t) && !/day's coin|A coin|coins for coming back|coin credited/i.test(t))).toEqual([]);
+  });
+});

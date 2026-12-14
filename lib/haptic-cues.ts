@@ -28,7 +28,7 @@ export const SOUND_HAPTIC: Partial<Record<SoundId, { moment: Moment; step?: numb
   "star-1": { moment: "starLand", step: 0 },
   "star-2": { moment: "starLand", step: 1 },
   "star-3": { moment: "starLand", step: 2 },
-  payout: { moment: "coinsPaid" },
+  three: { moment: "coinsPaid" },
   boss: { moment: "levelUp" },
   level: { moment: "levelUp" },
   lesson: { moment: "lessonDone" },

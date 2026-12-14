@@ -19,6 +19,41 @@ const MIN_BOX = 72;
  *  object at, so Start carries it over without shrinking it, and the
  *  card's room holds the object rather than bare colour. */
 const DISPLAY_BOX = 160;
+/** On a tall card the box grows with its band (#566): about the share of
+ *  it the 160 box holds on a 390x844 ready card (160 of 249), so a
+ *  430x932 card's extra height is glyph, not 233pt of bare gradient. It
+ *  never stands smaller than the boxes above, and never wider than the
+ *  room right of the eyebrow. */
+const BAND_SHARE = 0.64;
+const GROWN_MAX = 240;
+
+/**
+ * The object's box on the card, from the room it has (#566): `band` is
+ * the height from the box's top to 8 over the topic's first line, `room`
+ * the width from 8 right of the eyebrow to the box's right edge. The box
+ * starts at its base (112, 96 under 360; ready's 160, 112 under 360),
+ * grows to about 64% of a tall band up to 240, never stands taller than
+ * the band, and a grown or ready box stays right of the eyebrow; a grown
+ * idle box never steps under its base for it (the fit check decides).
+ */
+export function objectBoxSize({
+  display,
+  narrow,
+  band,
+  room,
+}: {
+  display: boolean;
+  narrow: boolean;
+  band: number;
+  room: number;
+}): { size: number; base: number } {
+  const base = display ? (narrow ? 112 : DISPLAY_BOX) : narrow ? 96 : 112;
+  const full = narrow ? base : Math.max(base, Math.min(GROWN_MAX, Math.round(band * BAND_SHARE)));
+  let size = Math.min(full, band);
+  if (display) size = Math.min(size, room);
+  else if (size > base) size = Math.max(base, Math.min(size, room));
+  return { size, base };
+}
 
 /*
  * Start carries the card (E51, B02). Today's Start runs its navigation
@@ -84,7 +119,8 @@ function fromRect(el: Element, r: CardFrom["card"]) {
  *
  * Its top band holds the lesson glyph Today's card held (E51,
  * `recordingObject`), at the card's top right, 16px in, in a 112px box
- * (96 under 360), in the card's ink (#559), and it stands only where
+ * (96 under 360; ready's 160), growing with a tall card's band up to 240
+ * (#566, `objectBoxSize`), in the card's ink (#559), and it stands only where
  * the band has the room: the box clears the eyebrow's words and
  * the topic's first line by 8px, stepping down to as little as 72px
  * where the band is short (a 375x667 phone), or it is not drawn. On
@@ -142,24 +178,39 @@ export function TopicCard({
        cut it. */
     if (!art || compact) return;
     const el = card.current;
+    /* Read in the card's own layout (offsets), not on screen: a card
+       arriving without view transitions is mid-flight under a scale
+       when this first runs, and since the box grows with its band
+       (#566) a scaled read stood it at 172 of its 239 at 430x932, and
+       nothing measured it again once the transform ended. */
+    const box = (node: HTMLElement | null) => {
+      if (!node || !el) return null;
+      let x = 0;
+      let y = 0;
+      for (let n: HTMLElement | null = node; n && n !== el; n = n.offsetParent as HTMLElement | null) {
+        x += n.offsetLeft;
+        y += n.offsetTop;
+      }
+      return { top: y, left: x, right: x + node.offsetWidth, width: node.offsetWidth };
+    };
     const measure = () => {
-      const z = zone.current?.getBoundingClientRect();
-      const h = head.current?.getBoundingClientRect();
-      const e = brow.current?.getBoundingClientRect();
+      const z = box(zone.current);
+      const h = box(head.current);
+      const e = box(brow.current);
       if (!z || !h || !e || z.width === 0) return;
       /* The box the band holds: the full box, or what is left over the
          topic's first line (the box is pinned top right, so its top and
          right edges never move). */
-      const narrow = window.matchMedia("(max-width: 359px)").matches;
-      const full = display ? (narrow ? 112 : DISPLAY_BOX) : narrow ? 96 : 112;
-      let size = Math.min(full, Math.floor(h.top - CLEAR - z.top));
-      /* Ready's larger box also keeps clear of the eyebrow across: the
-         widest box that stands 8px right of its words. */
-      if (display) size = Math.min(size, Math.floor(z.right - e.right - CLEAR));
+      const { size, base } = objectBoxSize({
+        display,
+        narrow: window.matchMedia("(max-width: 359px)").matches,
+        band: Math.floor(h.top - CLEAR - z.top),
+        room: Math.floor(z.right - e.right - CLEAR),
+      });
       /* What shows is the glyph, the box's whole width. */
       const left = z.right - size;
       setFits(size >= MIN_BOX && e.right + CLEAR <= left);
-      setBoxPx(display || size < full ? size : null);
+      setBoxPx(display || size !== base ? size : null);
       setMeasured(true);
     };
     measure();
@@ -349,7 +400,8 @@ export function TopicCard({
       {art && (
         /* The object's box: 112px, 16px in from the top and the right
            (96 under 360), the lesson's glyph in the card's ink (#559),
-           as Today's card stands it. */
+           as Today's card stands it; measured sizes (ready's, a short
+           band's, a tall card's, #566) are set on it inline. */
         <span
           ref={zone}
           aria-hidden

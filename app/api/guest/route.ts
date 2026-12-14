@@ -14,8 +14,9 @@
  *      password is hashed, and a right one gives them back. The limiter
  *      failing refuses, as it does for every secret.
  *   3. The password against the row's scrypt hash, constant-time.
- *   4. The ceilings on making accounts: five a day on this address
- *      (`guestMade`), ten on an IPv6 /48 (`guestMadeSite`), and
+ *   4. The ceilings on making accounts: fifty a day on this address
+ *      (`guestMade`), the same fifty on an IPv6 /48 (`guestMadeSite`;
+ *      App Review signs in from one network, plan S2), and
  *      `daily_cap` across everyone (40 by default), which logs a line
  *      each time it is full (`noteGuestLoginFull`).
  *   5. The guest account this device is in now, if it is one, is

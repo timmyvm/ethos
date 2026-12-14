@@ -112,18 +112,26 @@ export const LIMITS = {
    */
   guestGuessSite: { hour: 20, day: 60 },
   /**
-   * Guest accounts the guest login makes, per address: five a day. A
-   * tester signs in on a phone or two; past five it is a script making
-   * accounts. Across everyone the ceiling is the guest_login row's
-   * `daily_cap` (40 by default), passed as `limits`.
+   * Guest accounts the guest login makes, per address: fifty a day (plan
+   * S2, C12; it was five). App Review signs in from one network, on an
+   * iPhone and an iPad, and every sign-out deletes the account, so a
+   * review that signs in, out and in again more than five times met "That's
+   * 5 guest accounts today on this network" (Guideline 2.1(a)). The hour's
+   * room is the day's, as it was: the refusal says "today", which is true
+   * only of the day's window. It stays at fifty through 1.1's review in
+   * January. The password is what keeps strangers out; across everyone the
+   * ceiling is the guest_login row's `daily_cap` (40 by default, raised
+   * while a build is in review), passed as `limits`.
    */
-  guestMade: { hour: 5, day: 5 },
+  guestMade: { hour: 50, day: 50 },
   /**
-   * And per IPv6 /48 (`ipv6Site`): ten a day. Without it, one free /48
-   * made eight /64s of five each and filled the default `daily_cap` of
-   * 40 for everyone, App Review's demo sign-in included.
+   * And per IPv6 /48 (`ipv6Site`): the same fifty. A /48 is one network,
+   * as one IPv4 address is, so a reviewer's network on IPv6 gets the room
+   * it gets on IPv4 however many /64s its devices use; at ten, the /48
+   * would have refused App Review before the address did. It still stops
+   * one free /48 from making fifty on each of its /64s.
    */
-  guestMadeSite: { hour: 10, day: 10 },
+  guestMadeSite: { hour: 50, day: 50 },
 } as const;
 
 /** Every guest account the guest login makes, everywhere, together: its `daily_cap`. */

@@ -1,0 +1,97 @@
+{
+ "Version": 1.0,
+ "Metadata": {
+  "Project": "Ethos",
+  "Description": "Ethos streakDay, felt with the streak sound: 5 transients, the landing at 386 ms.",
+  "EthosPattern": "streak-day",
+  "EthosMoment": "streakDay",
+  "EthosRank": 2,
+  "EthosGuardSpanMs": 520,
+  "EthosContract": 1,
+  "EthosSource": "lib/haptics.ts, written by scripts/haptics/make_ahap.py: edit the score, not this file",
+  "EthosSound": "streak",
+  "EthosSize": "big"
+ },
+ "Pattern": [
+  {
+   "Event": {
+    "Time": 0.066,
+    "EventType": "HapticTransient",
+    "EventParameters": [
+     {
+      "ParameterID": "HapticIntensity",
+      "ParameterValue": 0.5
+     },
+     {
+      "ParameterID": "HapticSharpness",
+      "ParameterValue": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "Event": {
+    "Time": 0.156,
+    "EventType": "HapticTransient",
+    "EventParameters": [
+     {
+      "ParameterID": "HapticIntensity",
+      "ParameterValue": 0.6
+     },
+     {
+      "ParameterID": "HapticSharpness",
+      "ParameterValue": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "Event": {
+    "Time": 0.246,
+    "EventType": "HapticTransient",
+    "EventParameters": [
+     {
+      "ParameterID": "HapticIntensity",
+      "ParameterValue": 0.75
+     },
+     {
+      "ParameterID": "HapticSharpness",
+      "ParameterValue": 0.6
+     }
+    ]
+   }
+  },
+  {
+   "Event": {
+    "Time": 0.386,
+    "EventType": "HapticTransient",
+    "EventParameters": [
+     {
+      "ParameterID": "HapticIntensity",
+      "ParameterValue": 1.0
+     },
+     {
+      "ParameterID": "HapticSharpness",
+      "ParameterValue": 0.7
+     }
+    ]
+   }
+  },
+  {
+   "Event": {
+    "Time": 0.586,
+    "EventType": "HapticTransient",
+    "EventParameters": [
+     {
+      "ParameterID": "HapticIntensity",
+      "ParameterValue": 0.5
+     },
+     {
+      "ParameterID": "HapticSharpness",
+      "ParameterValue": 0.95
+     }
+    ]
+   }
+  }
+ ]
+}

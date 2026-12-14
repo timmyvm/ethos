@@ -1,0 +1,50 @@
+{
+ "Version": 1.0,
+ "Metadata": {
+  "Project": "Ethos",
+  "Description": "Ethos starLand step 2, felt with the star-3 sound: 2 transients, the landing at 10 ms.",
+  "EthosPattern": "star-land-3",
+  "EthosMoment": "starLand",
+  "EthosRank": 1,
+  "EthosGuardSpanMs": 86,
+  "EthosContract": 1,
+  "EthosSource": "lib/haptics.ts, written by scripts/haptics/make_ahap.py: edit the score, not this file",
+  "EthosStep": 2,
+  "EthosSound": "star-3",
+  "EthosSize": "big"
+ },
+ "Pattern": [
+  {
+   "Event": {
+    "Time": 0.01,
+    "EventType": "HapticTransient",
+    "EventParameters": [
+     {
+      "ParameterID": "HapticIntensity",
+      "ParameterValue": 1.0
+     },
+     {
+      "ParameterID": "HapticSharpness",
+      "ParameterValue": 0.75
+     }
+    ]
+   }
+  },
+  {
+   "Event": {
+    "Time": 0.096,
+    "EventType": "HapticTransient",
+    "EventParameters": [
+     {
+      "ParameterID": "HapticIntensity",
+      "ParameterValue": 0.5
+     },
+     {
+      "ParameterID": "HapticSharpness",
+      "ParameterValue": 0.7
+     }
+    ]
+   }
+  }
+ ]
+}

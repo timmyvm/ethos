@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DemosArt } from "@/components/DemosArt";
 import { PermissionHelp } from "@/components/PermissionHelp";
 import { SpeechBubble } from "@/components/SpeechBubble";
@@ -12,6 +12,9 @@ import { TapTick } from "@/components/ui/TapTick";
 import { MarkedSentence, SayArt, SwapPair } from "@/components/say/parts";
 import { SayChip, useMoments } from "@/components/say/useMoments";
 import { setAudioSession } from "@/lib/audio-session";
+import { haptic, hapticAt } from "@/lib/haptics";
+import { prefersReducedMotion } from "@/lib/prefs";
+import { playSound, silenceAll, unlockSound } from "@/lib/sound";
 import { heldReps } from "@/lib/client-data";
 import { todayHref } from "@/lib/home";
 import { readable } from "@/lib/load";
@@ -37,6 +40,15 @@ import { holdAwake } from "@/lib/wake-lock";
 
 /** A line is a sentence: fifteen seconds is room for one said slowly. */
 const LINE_MAX_S = 15;
+/**
+ * A line said (plan A41): the check stamps in, 0.6 to full size on an
+ * ease-in, and the ding (one glass D6, its attack its land) and its tap
+ * come as it reaches full size, then it settles.
+ */
+const CHECK_HIT_MS = 100;
+const CHECK_MS = 200;
+/** WP5's stamp curve (the star's): falls onto its hit. */
+const STAMP_EASE = "cubic-bezier(0.55, 0, 0.85, 0.35)";
 /** The ring around Stop, as the recorder draws its own (D51). */
 const RING_R = 56;
 const RING_C = 2 * Math.PI * RING_R;
@@ -63,6 +75,13 @@ const ANSWERED: ReadonlySet<Phase> = new Set(["said", "missed", "shown"]);
  *
  * The end is a moment: Demos, what was said out loud, the pairs with sage
  * checks, then "Next, say one in today's practice." and the tap there.
+ * It stays silent: each line said already had its ding.
+ *
+ * A line said out loud is a win (plan A41): the phrase lands in sage,
+ * the segment turns sage, and the check stamps on a `ding`, felt as one.
+ * Record's press calls off anything of the kit still sounding and makes
+ * the kit's context in the tap (`unlockSound`), so the ding can play on
+ * a screen opened cold; nothing sounds while the mic is open.
  */
 export default function SayTest() {
   const [queue, setQueue] = useState<SayItem[] | null>(() => {
@@ -80,6 +99,8 @@ export default function SayTest() {
   const [words, setWords] = useState<Map<string, TimedWord[] | null>>(new Map());
   const [line, setLine] = useState<string | null>(null);
   const lineAudio = useRef<HTMLAudioElement | null>(null);
+  /** The check beside "Said it": it stamps on the line's ding. */
+  const saidCheck = useRef<HTMLSpanElement>(null);
   const player = useMoments();
   const rec = useRef<{ stream: MediaStream; recorder: MediaRecorder; started: number; timer: number } | null>(null);
   /** The queue is fixed at the first read: answering never reshuffles the walk. */
@@ -127,6 +148,34 @@ export default function SayTest() {
 
   const item = queue?.[i] ?? null;
   const today = dayOf(new Date());
+
+  /* A line said: the check stamps and the ding lands on it, in the
+     commit that draws "Said it", so the sound and the frame share a
+     clock. Under reduced motion the check is simply there, and the ding
+     and its tap keep their time. A miss is silent. */
+  const saidKey = phase === "said" ? (item?.swap.key ?? null) : null;
+  useLayoutEffect(() => {
+    if (saidKey === null) return;
+    const ding = playSound("ding", { delayS: CHECK_HIT_MS / 1000 });
+    const felt = hapticAt("ding", CHECK_HIT_MS);
+    const stamp = prefersReducedMotion()
+      ? undefined
+      : saidCheck.current?.animate?.(
+          [
+            { transform: "scale(0.6)", opacity: 0, easing: STAMP_EASE },
+            { transform: "scale(1)", opacity: 1, offset: CHECK_HIT_MS / CHECK_MS, easing: "ease-out" },
+            { transform: "scale(0.94)", opacity: 1, offset: 0.75, easing: "ease-in-out" },
+            { transform: "scale(1)", opacity: 1 },
+          ],
+          { duration: CHECK_MS, fill: "backwards" }
+        );
+    return () => {
+      /* Moved on before it sounded (Next, Back): it never does. */
+      ding?.drop();
+      felt();
+      stamp?.cancel();
+    };
+  }, [saidKey]);
 
   const answer = useCallback(
     (result: TestResult) => {
@@ -288,7 +337,14 @@ export default function SayTest() {
         <FooterShelf hairline={false}>
           <p className="mb-3 text-center text-body text-stone-500">Next, say one in today&apos;s practice.</p>
           {/* One tap. The way back to the list is the back row above. */}
-          <Link href={practice()} className={ACTION_CLASS}>
+          <Link
+            href={practice()}
+            className={ACTION_CLASS}
+            /* A link holds no TapTick: its press asks for the moment itself (#571). */
+            onClick={(e) => {
+              if (e.detail !== 0) haptic("primary");
+            }}
+          >
             Today&apos;s practice
           </Link>
         </FooterShelf>
@@ -397,9 +453,11 @@ export default function SayTest() {
         {phase === "said" ? (
           <>
             <p className="font-display flex items-center justify-center gap-2 text-detail text-sage-700" data-say-result="said">
-              <svg aria-hidden width="18" height="18" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M3 7.4l2.6 2.6L11 4.4" />
-              </svg>
+              <span ref={saidCheck} aria-hidden className="inline-flex">
+                <svg width="18" height="18" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M3 7.4l2.6 2.6L11 4.4" />
+                </svg>
+              </span>
               Said it
             </p>
             {line && (
@@ -412,9 +470,10 @@ export default function SayTest() {
                   a.currentTime = 0;
                   void a.play().catch(() => {});
                 }}
-                className="press mt-1 min-h-11 rounded-tap px-3 text-link text-stone-500"
+                className="press relative mt-1 min-h-11 rounded-tap px-3 text-link text-stone-500"
               >
                 Hear it back
+                <TapTick />
               </button>
             )}
           </>
@@ -460,12 +519,14 @@ export default function SayTest() {
           way out after it, rather than under a shelf that cuts it. */}
       <FooterShelf hairline={false} sticky={phase !== "blocked"} className="flex flex-col items-center">
         {answered ? (
-          <button type="button" onClick={next} className={`${ACTION_CLASS} w-full`} data-say-next>
+          <button type="button" onClick={next} className={`${ACTION_CLASS} relative w-full`} data-say-next>
             {i + 1 >= total ? "See how you did" : "Next"}
+            <TapTick moment="primary" />
           </button>
         ) : phase === "blocked" ? (
-          <button type="button" onClick={() => answer("shown")} className="press min-h-11 rounded-tap px-4 text-link text-stone-500">
+          <button type="button" onClick={() => answer("shown")} className="press relative min-h-11 rounded-tap px-4 text-link text-stone-500">
             Show it instead
+            <TapTick />
           </button>
         ) : (
           <>
@@ -487,7 +548,18 @@ export default function SayTest() {
               <button
                 type="button"
                 disabled={phase === "checking" || !item}
-                onClick={phase === "recording" ? stop : () => void start()}
+                onClick={
+                  phase === "recording"
+                    ? stop
+                    : () => {
+                        /* In the tap, before the mic: whatever of the kit
+                           still sounds is called off, and the context is
+                           made so the line's ding can play (plan A41). */
+                        silenceAll();
+                        unlockSound();
+                        void start();
+                      }
+                }
                 aria-label={phase === "recording" ? "Stop and check this line" : undefined}
                 data-record={phase === "recording" ? "stop" : "start"}
                 className={`press font-display elev-3 relative h-24 w-24 rounded-full text-body font-bold transition-colors dur-base ${
@@ -502,9 +574,10 @@ export default function SayTest() {
               type="button"
               disabled={phase === "recording" || phase === "checking" || !item}
               onClick={() => answer("shown")}
-              className="press mt-2 min-h-11 rounded-tap px-4 text-link text-stone-500 disabled:opacity-0"
+              className="press relative mt-2 min-h-11 rounded-tap px-4 text-link text-stone-500 disabled:opacity-0"
             >
               Show it instead
+              {!(phase === "recording" || phase === "checking" || !item) && <TapTick />}
             </button>
           </>
         )}

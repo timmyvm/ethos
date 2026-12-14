@@ -578,3 +578,102 @@ describe("the sound workbench's words (YAY, WP1)", () => {
     expect(lines.filter((t) => /coin/i.test(t) && !/day's coin|A coin|coins for coming back|coin credited/i.test(t))).toEqual([]);
   });
 });
+
+describe("the glance's choreography words (YAY, WP5)", () => {
+  /* The weekly boss's comparison and a first boss (plan row 13), read from
+     where they are written, held to COPY-RULES and the wave's guardrails. */
+  const glance = readFileSync("lib/glance.ts", "utf8");
+  const said = (name: string) => new RegExp(`export const ${name} = "([^"]+)";`).exec(glance)?.[1] ?? "";
+  const lines = [said("BOSS_AGAINST"), said("FIRST_BOSS")];
+
+  it("has its lines", () => {
+    expect(lines).toEqual(["on your last boss", "Your first weekly boss"]);
+  });
+
+  it("keeps hype, the gym, the em dash, the exclamation mark and a title's full stop out", () => {
+    const banned = /\b(gyms?|workouts?|drills?|reps?|training|unstoppable|beast|grind|discipline|crush(ed)?|smash(ed)?|destroy(ed)?)\b|—|!|\.$/i;
+    expect(lines.filter((t) => banned.test(t))).toEqual([]);
+  });
+
+  it("names what the boss is against, never last week alone, where the glance knows your last", () => {
+    const page = readFileSync("app/rep/page.tsx", "utf8");
+    expect(page).toMatch(/bossKnown \? BOSS_AGAINST/);
+    expect(readFileSync("components/RepResult.tsx", "utf8")).toMatch(/bossAgainst \? BOSS_AGAINST/);
+  });
+});
+
+/*
+ * The YAY wave, WP6: the streak moment's new words, under the guardrails
+ * (plan section 4). Demos's voice for the cheers on the days the streak
+ * changes shape, the ledger for the best run's line and the freeze's
+ * chip: cite the number where there is one, understate, no "!" (the
+ * count is the celebration), no em dash, no hype, no gym, no promise
+ * about who you are (#561), never a word about losing it.
+ */
+describe("the streak moment's words (YAY, WP6)", async () => {
+  const { bestLine, FREEZE_CHIP, streakCheer } = await import("./streak-moment");
+  const cheers = [50, 100, 200, 365, 730].map(streakCheer);
+  const lines = [...cheers, bestLine(12), FREEZE_CHIP];
+  const banned = /\b(gyms?|workouts?|drills?|reps?|training|unstoppable|beast|grind|discipline|legend|crushing|savage|alpha|hustle)\b|—|!/i;
+
+  it("has a line for every new day, each its own", () => {
+    expect(new Set(cheers).size).toBe(cheers.length);
+    expect(bestLine(12)).toBe("Longest run yet, past your 12.");
+    expect(FREEZE_CHIP).toBe("+1 streak freeze");
+  });
+
+  it("keeps hype, the gym, the em dash and the exclamation mark out", () => {
+    expect(lines.filter((t) => banned.test(t))).toEqual([]);
+  });
+
+  it("promises nothing about who you are and never mentions losing it", () => {
+    expect(lines.filter((t) => /\byou('| a)re\b|\bspeaker\b|\bconfiden|\blose|\blost|\bbreak|\bmiss|\balive|\brisk/i.test(t))).toEqual([]);
+  });
+
+  it("cites the number where one is said, and never restates the count in a cheer", () => {
+    expect(bestLine(12)).toMatch(/\b12\b/);
+    expect(FREEZE_CHIP).toMatch(/^\+1 /);
+    expect(cheers.filter((t) => /\d/.test(t))).toEqual([]);
+  });
+});
+
+/*
+ * The YAY wave, WP7: Settings' Sound and Haptics notes, rewritten with
+ * the code they describe (COPY-RULES "True or gone": a setting does
+ * what its label and note say). Ledger register: plain, no hype, no em
+ * dash, no "!", no gym word. The kit now plays for what is earned
+ * (stars, coins where credited, levels, the streak), every win is felt
+ * in the app and on Android, and an iPhone's Safari ticks only under a
+ * tap, so the notes say exactly that.
+ */
+describe("Settings' Sound and Haptics notes (YAY, WP7)", () => {
+  const page = readFileSync("app/settings/accessibility/page.tsx", "utf8");
+  const note = (name: string) => page.match(new RegExp(`const ${name} = "([^"]+)";`))?.[1] ?? "";
+  const notes = { sound: note("SOUND_NOTE"), haptics: note("HAPTICS_NOTE"), tick: note("TICK_NOTE") };
+
+  it("has its three notes, each a sentence", () => {
+    expect(notes).toEqual({
+      sound: "For what you earn: stars, coins, levels and your streak.",
+      haptics: "For your taps, and everything you earn.",
+      tick: "A tick when you tap.",
+    });
+    for (const n of Object.values(notes)) expect(n).toMatch(/^[A-Z].*\.$/);
+  });
+
+  it("keeps hype, the gym, the em dash and the exclamation mark out", () => {
+    const banned = /\b(gyms?|workouts?|drills?|reps?|training|unstoppable|beast|grind|discipline|dopamine|jackpot)\b|—|!/i;
+    expect(Object.values(notes).filter((t) => banned.test(t))).toEqual([]);
+  });
+
+  it("says only what the kit plays: every sound it names is one the kit has", () => {
+    const recipes = readFileSync("lib/sound-recipes.ts", "utf8");
+    for (const id of ["star-1", "coin", "level", "streak"]) expect(recipes, id).toContain(`"${id}"`);
+  });
+
+  it("tells Safari its tick is under a tap, and nobody else", () => {
+    expect(notes.tick).toMatch(/tick when you tap/i);
+    expect(notes.haptics).not.toMatch(/tick/i);
+    expect(page).toMatch(/note=\{tapOnly \? TICK_NOTE : HAPTICS_NOTE\}/);
+    expect(page).toMatch(/note=\{SOUND_NOTE\}/);
+  });
+});

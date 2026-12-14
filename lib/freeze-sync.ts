@@ -61,6 +61,12 @@ export interface FreezeSync {
    * run the person sees, kept days bridging it.
    */
   keptDays: Date[];
+  /**
+   * The freezes bought, as this sync read them; absent on a copy held
+   * from an earlier read, so the streak's moment never claims a freeze
+   * earned from numbers it did not read (lib/streak-moment.ts `freezes`).
+   */
+  purchased?: number;
 }
 
 /**
@@ -178,5 +184,5 @@ async function runFreezeSync(
   }
 
   hold(FREEZES_KEY, { streak, frozenDays, equipped, rescued: [], keptDays: kept }, mark);
-  return { streak, frozenDays, equipped, rescued, keptDays: kept };
+  return { streak, frozenDays, equipped, rescued, keptDays: kept, purchased };
 }

@@ -74,6 +74,11 @@ import { usePaywallReturn } from "@/lib/use-paywall-return";
 import { asTitle } from "@/lib/title";
 import { dayKey } from "@/lib/streak-moment";
 import { claimXpTicks, tickClimb } from "@/lib/use-sound-cues";
+import { canDeliver, claimBadge, claimLevel, heardLevel, owedBadge, owedLevelFrom, seenBadges } from "@/lib/owed-once";
+import { hapticAt, haptic } from "@/lib/haptics";
+import { playSound } from "@/lib/sound";
+import { SOUND_HITS } from "@/lib/sound-recipes";
+import { SPRING, springEasing, springMs } from "@/lib/spring";
 
 /** The nine rows the Traits list always draws (lib/traits.ts TRAITS). */
 const TRAIT_ROWS_FREE = 5;
@@ -120,6 +125,45 @@ const DOOR_CLASS =
    heard it (#505): XP earned is a win, opening You is not. */
 function xpClimb(from: number, to: number, durationMs: number): (() => void) | void {
   return claimXpTicks(to, dayKey(new Date())) ? tickClimb(from, to, durationMs) : undefined;
+}
+
+/**
+ * The account's level, risen since this phone last heard it (plan A8,
+ * S6, owed once: `ethos.level.heard`, lib/owed-once.ts): "Level N"
+ * counts up from the level heard over 300ms, `level` starts so its last
+ * note (its D7, `SOUND_HITS.level.land`) lands as the count does, and
+ * `levelUp` is felt with it; the numeral lifts and stamps down on that
+ * landing. Under reduced motion the number is simply there, and the
+ * sound and the haptic keep their time.
+ */
+const LEVEL_LIFT = 1.16;
+/** The numeral's stamp: up off the page, down onto the count's landing, a small settle. */
+function levelStamp(el: HTMLElement | null, landMs: number): Animation | undefined {
+  if (!el || typeof el.animate !== "function") return undefined;
+  const total = landMs + 150;
+  return el.animate(
+    [
+      { transform: "scale(1)", easing: "cubic-bezier(0.25, 1, 0.5, 1)" },
+      { transform: `scale(${LEVEL_LIFT})`, offset: (landMs * 0.6) / total, easing: "cubic-bezier(0.55, 0, 0.85, 0.35)" },
+      { transform: "scale(1)", offset: landMs / total, easing: "ease-out" },
+      { transform: "scale(0.96)", offset: (landMs + 60) / total, easing: "ease-in-out" },
+      { transform: "scale(1)" },
+    ],
+    { duration: total }
+  );
+}
+
+/** A badge's moment (plan A34): it scales in on the ding, on a spring. */
+function badgeIn(el: HTMLElement | null): Animation | undefined {
+  if (!el || typeof el.animate !== "function") return undefined;
+  if (prefersReducedMotion()) return el.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DURATION.base, fill: "backwards" });
+  return el.animate(
+    [
+      { transform: "scale(0.6)", opacity: 0 },
+      { transform: "scale(1)", opacity: 1 },
+    ],
+    { duration: springMs(SPRING.thrown), easing: springEasing(SPRING.thrown), fill: "backwards" }
+  );
 }
 
 export default function YouPage() {
@@ -443,6 +487,87 @@ export default function YouPage() {
   })();
   const foldedBadges = badges.length - shownBadges.length;
 
+  /*
+   * Owed once (plan section 4, lib/owed-once.ts): the level and the
+   * badges this phone last heard, read once when they are first known,
+   * so a rise since then is this visit's moment. An empty store is
+   * seeded with what is there now, silently: only a rise after the seed
+   * plays.
+   */
+  const levelKnown = xp !== null && !xpFailed;
+  const heardAtRef = useRef<number | null | undefined>(undefined);
+  if (levelKnown && heardAtRef.current === undefined && typeof window !== "undefined") heardAtRef.current = heardLevel();
+  const levelFrom =
+    levelKnown && typeof heardAtRef.current === "number" && standing.level > heardAtRef.current ? heardAtRef.current : null;
+  useEffect(() => {
+    if (levelKnown) owedLevelFrom(standing.level);
+  }, [levelKnown, standing.level]);
+  const levelNumber = useRef<HTMLSpanElement>(null);
+  const levelClimb = (_from: number, to: number, durationMs: number): (() => void) | void => {
+    if (!claimLevel(to)) return;
+    const land = Math.round(SOUND_HITS.level.land * 1000);
+    const lead = Math.max(0, durationMs - land);
+    const sound = playSound("level", { delayS: lead / 1000 });
+    const felt = hapticAt("levelUp", lead);
+    const stamp = durationMs > 0 ? levelStamp(levelNumber.current, durationMs) : undefined;
+    return () => {
+      sound?.drop();
+      felt();
+      stamp?.cancel();
+    };
+  };
+
+  const earnedIds = loading ? null : badges.filter((b) => b.earned).map((b) => b.id);
+  const earnedKey = earnedIds?.join(",") ?? "";
+  const seenAtRef = useRef<string[] | null | undefined>(undefined);
+  if (earnedIds && seenAtRef.current === undefined && typeof window !== "undefined") seenAtRef.current = seenBadges();
+  /* One badge a visit gets the moment: the first earned that this phone had not seen, while one can land. */
+  const freshBadge = (() => {
+    const seen = seenAtRef.current;
+    if (!earnedIds || !seen) return null;
+    return earnedIds.find((id) => !seen.includes(id)) ?? null;
+  })();
+  const [badgeOwed, setBadgeOwed] = useState(false);
+  useEffect(() => {
+    if (earnedIds) owedBadge(earnedIds);
+    // The earned set is the key.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [earnedKey]);
+  const freshMark = useRef<HTMLSpanElement>(null);
+  /*
+   * The badge lands where it can be seen (plan A34): when its row is in
+   * view, the ding plays and its mark scales in on it, felt as `ding`.
+   * Until then the mark waits unseen, so it never pops from full size;
+   * a visit that cannot sound or be felt shows it as it is, and it
+   * stays owed.
+   */
+  useEffect(() => {
+    if (!freshBadge || !earnedIds) return;
+    setBadgeOwed(canDeliver());
+    const row = freshMark.current?.closest("a") ?? freshMark.current;
+    if (!row || typeof IntersectionObserver === "undefined") return;
+    const ids = earnedIds;
+    let done = false;
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (done || !entries.some((e) => e.isIntersecting)) return;
+        done = true;
+        io.disconnect();
+        if (claimBadge(freshBadge, ids)) {
+          playSound("ding");
+          haptic("ding");
+          badgeIn(freshMark.current);
+        }
+        setBadgeOwed(false);
+      },
+      { threshold: 0.6 }
+    );
+    io.observe(row);
+    return () => io.disconnect();
+    // The badge and the earned set are the key.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [freshBadge, earnedKey]);
+
   // "Save your progress" gate: appears only after there IS progress
   // (DECISIONS #15: never before the first recording).
   const showGate = anon === true && lifetime.length >= 1;
@@ -590,7 +715,18 @@ export default function YouPage() {
                 ) : (
                   <h2 className="font-display text-title font-extrabold tabular-nums">
                     Level{" "}
-                    {xpFailed ? "–" : <CountUp value={standing.level} durationMs={DURATION.max} />}
+                    {xpFailed ? (
+                      "–"
+                    ) : (
+                      <span ref={levelNumber} className="inline-block origin-center">
+                        <CountUp
+                          value={standing.level}
+                          durationMs={DURATION.max}
+                          from={levelFrom ?? undefined}
+                          onClimb={levelFrom !== null ? levelClimb : undefined}
+                        />
+                      </span>
+                    )}
                   </h2>
                 )}
               </>
@@ -848,10 +984,11 @@ export default function YouPage() {
                 {/* The bare mark at 24 (E11): sage when earned, the
                     accent rule's one colour for it; stone while not. */}
                 <span
+                  ref={a.id === freshBadge ? freshMark : undefined}
                   aria-hidden
                   className={`flex size-6 shrink-0 items-center justify-center ${
                     earned ? "text-sage-600" : "text-stone-400"
-                  }`}
+                  } ${a.id === freshBadge && badgeOwed ? "opacity-0" : ""}`}
                 >
                   <AchievementMark name={a.icon} size={24} />
                 </span>

@@ -2,13 +2,13 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties, type Ref } from "react";
 import { TapTick } from "@/components/ui/TapTick";
 import { DemosFigure } from "@/components/DemosClip";
 import { RollNumber } from "@/components/premium/RollNumber";
 import { Says } from "@/components/Says";
 import { SpeechBubble } from "@/components/SpeechBubble";
-import { IconShuffle } from "@/components/Icon";
+import { IconCheck, IconShuffle } from "@/components/Icon";
 import { Disclosure } from "@/components/ui/Disclosure";
 import { FooterShelf } from "@/components/ui/FooterShelf";
 import { BackLink } from "@/components/ui/ScreenHeader";
@@ -38,8 +38,9 @@ import { WPM_ZONE } from "@/lib/log";
 import { PermissionHelp } from "@/components/PermissionHelp";
 import { haptic, hapticAt } from "@/lib/haptics";
 import { prefersReducedMotion } from "@/lib/prefs";
-import { playSound, unlockSound } from "@/lib/sound";
+import { playSound, silenceAll, unlockSound } from "@/lib/sound";
 import { hostileWon } from "@/lib/sound-recipes";
+import { BAND_WORD } from "@/lib/dimension-rows";
 import { holdAwake } from "@/lib/wake-lock";
 import { speechRecorder } from "@/lib/speech-recorder";
 import { SupportSheet } from "@/components/SupportSheet";
@@ -82,6 +83,16 @@ const SAYS_LINE_MS = 220;
 const BEAT_MS = 300;
 /** The verdict's first row, after the screen arrives. */
 const ROW_LEAD_MS = 250;
+/**
+ * A held claim's check (plan S9): it stamps in with its row, 0.6 to
+ * full size on an ease-in, reaching it this long after the row lands,
+ * on the round's DING (its glass D6, `SOUND_HITS.round.land`), then
+ * settles. The stamp's whole run.
+ */
+const CHECK_HIT_MS = 100;
+const CHECK_MS = 200;
+/** WP5's stamp curve (the star's): falls onto its hit. */
+const STAMP_EASE = "cubic-bezier(0.55, 0, 0.85, 0.35)";
 
 type Phase =
   | "intro"
@@ -447,8 +458,11 @@ export default function HostilePage() {
     // The take is the counted part; an answer mid-session never is.
     if (take.current === null && capped) return;
     try {
-      // The tap licenses the verdict's sound later (#505); then the
-      // browser's own audio session, which has a microphone (lib/audio-session.ts).
+      // Nothing of the kit plays into the mic (plan section 4): what is
+      // still ringing or waiting is called off on the press. Then the
+      // tap licenses the verdict's sound later (#505), and the browser's
+      // own audio session, which has a microphone (lib/audio-session.ts).
+      silenceAll();
       unlockSound();
       setAudioSession("auto");
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -534,35 +548,48 @@ export default function HostilePage() {
   /* The verdict lands in order: each row 300ms after the last, its
      number rolling, then Demos's line. Reduced motion shows the end, and
      keeps the sound: the switch silences, motion does not. A held claim
-     wins the round, and "Held the claim" lands on its sound (#505). */
+     wins the round (#505): "Held the claim" lands as the round's sound
+     starts, laid on the audio clock so it holds its time whatever the
+     page is drawing, and its check stamps on the sound's DING, 100ms on,
+     where the round is felt (plan S9). */
+  const heldCheck = useRef<HTMLSpanElement>(null);
   useEffect(() => {
     if (phase !== "verdict" || !verdict) return;
     const won = hostileWon(verdict.held.score);
-    if (prefersReducedMotion()) {
+    const reduced = prefersReducedMotion();
+    if (reduced) {
       setStill(true);
       setLanded(4);
-      /* On a timer the cleanup clears, as the moving path's is: an effect
-         run twice (React's development double run) still sounds once. */
-      const ring = won ? setTimeout(() => playSound("round"), 0) : null;
-      /* Felt only where it sounds (#571): the rows are a model's read (F8). */
-      const felt = won ? hapticAt("roundWon", 0) : null;
-      return () => {
-        if (ring) clearTimeout(ring);
-        felt?.();
-      };
-    }
-    setLanded(0);
-    const timers = [1, 2, 3, 4].map((n) =>
-      setTimeout(() => setLanded(n), ROW_LEAD_MS + (n - 1) * BEAT_MS)
-    );
-    if (won) timers.push(setTimeout(() => playSound("round"), ROW_LEAD_MS));
-    /* "Held the claim" is felt with the round's sound when the claim
-       held (#571); otherwise the rows land unfelt, as they land unheard:
-       they are a model's read (F8). */
-    const felt = won ? hapticAt("roundWon", ROW_LEAD_MS) : null;
+    } else setLanded(0);
+    const lead = reduced ? 0 : ROW_LEAD_MS;
+    const timers = reduced
+      ? []
+      : [1, 2, 3, 4].map((n) => setTimeout(() => setLanded(n), ROW_LEAD_MS + (n - 1) * BEAT_MS));
+    /* The sound and the haptic go with a held claim only: the rows are a
+       model's read (F8), and a claim that did not hold lands unheard and
+       unfelt, never a buzzer. */
+    const ring = won ? playSound("round", { delayS: lead / 1000 }) : null;
+    const felt = won ? hapticAt("roundWon", lead) : null;
+    /* The stamp runs on the same clock as the sound, from this same
+       moment, rather than a render later. */
+    const stamp =
+      won && !reduced
+        ? heldCheck.current?.animate?.(
+            [
+              { transform: "scale(0.6)", opacity: 0, easing: STAMP_EASE },
+              { transform: "scale(1)", opacity: 1, offset: CHECK_HIT_MS / CHECK_MS, easing: "ease-out" },
+              { transform: "scale(0.94)", opacity: 1, offset: 0.75, easing: "ease-in-out" },
+              { transform: "scale(1)", opacity: 1 },
+            ],
+            { duration: CHECK_MS, delay: lead, fill: "backwards" }
+          )
+        : undefined;
     return () => {
       timers.forEach(clearTimeout);
+      /* Left before it started (Another claim, Back): it never sounds. */
+      ring?.drop();
       felt?.();
+      stamp?.cancel();
     };
   }, [phase, verdict]);
 
@@ -955,7 +982,14 @@ export default function HostilePage() {
               each number rolling up from zero. */}
           <p className="mt-7 text-caption text-stone-500">Demos&apos;s read, out of 100</p>
           <div className="card mt-2 px-4 py-1">
-            <VerdictRow name="Held the claim" dim={verdict.held} shown={landed >= 1} still={still} />
+            <VerdictRow
+              name="Held the claim"
+              dim={verdict.held}
+              shown={landed >= 1}
+              still={still}
+              held={hostileWon(verdict.held.score)}
+              checkRef={heldCheck}
+            />
             <VerdictRow name="Answered the question" dim={verdict.answered} shown={landed >= 2} still={still} />
             <VerdictRow name="Stayed steady" dim={verdict.composed} shown={landed >= 3} still={still} />
           </div>
@@ -1152,6 +1186,8 @@ function VerdictRow({
   dim,
   shown,
   still = false,
+  held = false,
+  checkRef,
 }: {
   name: string;
   dim: VerdictDim;
@@ -1159,13 +1195,31 @@ function VerdictRow({
   shown: boolean;
   /** Reduced motion: the number is simply there. */
   still?: boolean;
+  /** The claim held, at the Strong band: the round is won, and the row says so with a sage check. */
+  held?: boolean;
+  /** The check, which the verdict's clock stamps on the round's DING. */
+  checkRef?: Ref<HTMLSpanElement>;
 }) {
   return (
     <div
       className={`border-b border-hairline py-3 last:border-b-0 ${shown ? "arrive" : "opacity-0"}`}
     >
       <div className="flex items-baseline justify-between gap-3">
-        <div className="font-display text-row leading-tight">{name}</div>
+        <div className="flex min-w-0 items-center gap-2">
+          <div className="font-display text-row leading-tight">{name}</div>
+          {held && (
+            /* Earned, so sage (DESIGN principle 2), and said in words
+               too: a shape is never the whole message (principle 10). */
+            <span
+              ref={checkRef}
+              role="img"
+              aria-label={BAND_WORD.strong}
+              className="flex size-5 shrink-0 items-center justify-center self-center rounded-full bg-sage-600 text-white"
+            >
+              <IconCheck size={13} />
+            </span>
+          )}
+        </div>
         <div className="font-display shrink-0 text-num-m leading-none tabular-nums">
           <RollNumber text={shown ? String(dim.score) : "0"} value={shown ? dim.score : 0} instant={still} />
         </div>

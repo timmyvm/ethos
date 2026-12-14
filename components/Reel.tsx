@@ -26,8 +26,13 @@ import { SPRING, springEasing, springMs } from "@/lib/spring";
  * about twenty candidates, fast off the mark and braking steadily, so
  * the last few tick past late; it arrives still moving, bounces a few
  * pixels past and back, and the landed prompt lifts from dim to full
- * and pops. Haptic ticks follow the same curve, so they space out as
- * it slows, and a thunk marks the stop. `transform` and `opacity` only.
+ * and pops. `transform` and `opacity` only.
+ *
+ * In the hand it is two touches, no more (#306, the YAY wave's plan C):
+ * the spin tap's own TapTick (`spin`, drawn by the caller's button) and
+ * one tick at the stop (`reelLand`). No tick per candidate: a reel that
+ * buzzes as each cell passes is a slot machine in the hand, and the reel
+ * only picks a topic.
  *
  * The bounce is why there is a frame AFTER the one it settles on.
  * Without something under the landing frame the swing shows the empty
@@ -109,7 +114,7 @@ export function useReel<T extends { id: string }>({
 
   function spin() {
     if (strip) return;
-    haptic("spin");
+    /* Felt as the spin tap's TapTick, under the finger: nothing here. */
     const landed = draw(current.id);
     if (prefersReducedMotion()) {
       onLand(landed);
@@ -137,15 +142,12 @@ export function useReel<T extends { id: string }>({
     drawn.current = { item: landed, handed: false };
     setStrip(next);
 
-    /* A tick as each candidate takes the window, and on the stop the
-       thunk and the hand-back together, so the screen's labels (the
-       shape, "The wheel says") change as it lands rather than a beat
-       after. The buttons wait for the settle: `rolling` holds until the
-       strip clears. */
-    const ticks = spinTicks(next.length - 2);
+    /* On the stop, its one tick and the hand-back together, so the
+       screen's labels (the shape, "The wheel says") change as it lands
+       rather than a beat after. The buttons wait for the settle:
+       `rolling` holds until the strip clears. */
     const stop = spinStop();
     timers.current = [
-      ...ticks.map((at) => setTimeout(() => haptic("reelTick"), at)),
       setTimeout(() => {
         haptic("reelLand");
         if (drawn.current) drawn.current.handed = true;

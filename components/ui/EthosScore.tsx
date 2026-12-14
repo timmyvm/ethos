@@ -1,4 +1,6 @@
-import type { CSSProperties } from "react";
+"use client";
+
+import { useState, type CSSProperties } from "react";
 import { CountUp } from "@/components/CountUp";
 
 /**
@@ -37,6 +39,8 @@ export function EthosScore({
   durationMs,
   from,
   line,
+  crossAt = null,
+  onCount,
   onStage = false,
   srLabel,
   className = "",
@@ -53,12 +57,32 @@ export function EthosScore({
    * a notch at this line; its fill runs with the count. Unset, no track.
    */
   line?: number | null;
+  /**
+   * When the count passes the line, in ms from its start (lib/turn.ts
+   * `turnCross`; the YAY wave, plan row 4): a 10 px sage dot pops at the
+   * notch on that frame, with the line's note. Unset or null, the notch
+   * stays the ink tick: a take under its line, or a number drawn still.
+   */
+  crossAt?: number | null;
+  /**
+   * Told when the count starts (CountUp's `onClimb`): the glance's clock
+   * starts there, so its sounds, haptics and frames keep the digits' time.
+   */
+  onCount?: () => void;
   /** On a HeroStage: "/1000" takes the stage's ink. */
   onStage?: boolean;
   /** Words a screen reader hears before the number where no eyebrow says them. */
   srLabel?: string;
   className?: string;
 }) {
+  /* The turn's hairline and its dot start with the digits (the YAY wave):
+     a count held back (the splash, a busy mount) holds them too. */
+  const [turning, setTurning] = useState(false);
+  const counting = count && line != null;
+  const climb = counting || onCount ? () => {
+    setTurning(true);
+    onCount?.();
+  } : undefined;
   return (
     <span data-ethos-score className={`flex items-baseline gap-1 ${className}`}>
       {srLabel && <span className="sr-only">{srLabel}</span>}
@@ -66,15 +90,22 @@ export function EthosScore({
         <span className={`font-display ${SIZE[size]} font-extrabold tabular-nums`}>{"—"}</span>
       ) : (
         <span data-score className={`font-display ${SIZE[size]} ${line != null ? "relative " : ""}font-extrabold tabular-nums`}>
-          {count ? <CountUp value={value} durationMs={durationMs} from={from} /> : value}
+          {count ? <CountUp value={value} durationMs={durationMs} from={from} onClimb={climb} /> : value}
           {line != null && (
             <span aria-hidden data-turn className="turn-track">
               <span
                 className="turn-fill"
-                data-turning={count ? "" : undefined}
-                style={{ "--to": Math.min(1, value / 1000) } as CSSProperties}
+                data-turning={counting && turning ? "" : undefined}
+                style={{ "--to": counting && !turning ? 0 : Math.min(1, value / 1000) } as CSSProperties}
               />
               <span className="turn-notch" style={{ left: `${Math.min(100, Math.max(0, line / 10))}%` }} />
+              {crossAt != null && (!counting || turning) && (
+                <span
+                  data-notch-dot
+                  className="notch-dot"
+                  style={{ left: `${Math.min(100, Math.max(0, line / 10))}%`, "--pop-at": `${Math.max(0, crossAt)}ms` } as CSSProperties}
+                />
+              )}
             </span>
           )}
         </span>

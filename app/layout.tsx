@@ -21,6 +21,7 @@ import { testerBootScript } from "@/lib/tester-boot";
 import { firstRunBootScript, walkBootScript } from "@/lib/walk-boot";
 import { SplashLift } from "@/components/SplashLift";
 import { NativeShell } from "@/components/NativeShell";
+import { SoundUnlock } from "@/components/SoundUnlock";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 
@@ -150,6 +151,10 @@ export default function RootLayout({
       >
         {/* First in the body, so it is in the very first paint. */}
         <Splash />
+        {/* The kit's app-wide tap, route and hidden page (plan 5.2):
+            before the page, so a route change silences the last screen
+            before the new one lays its first sound. Renders nothing. */}
+        <SoundUnlock />
         <div className="mx-auto min-h-dvh max-w-[430px]">
           <PageTransition>{children}</PageTransition>
         </div>

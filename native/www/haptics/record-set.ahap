@@ -1,0 +1,49 @@
+{
+ "Version": 1.0,
+ "Metadata": {
+  "Project": "Ethos",
+  "Description": "Ethos recordSet, felt with the record sound: 2 transients, the landing at 6 ms.",
+  "EthosPattern": "record-set",
+  "EthosMoment": "recordSet",
+  "EthosRank": 2,
+  "EthosGuardSpanMs": 80,
+  "EthosContract": 1,
+  "EthosSource": "lib/haptics.ts, written by scripts/haptics/make_ahap.py: edit the score, not this file",
+  "EthosSound": "record",
+  "EthosSize": "medium"
+ },
+ "Pattern": [
+  {
+   "Event": {
+    "Time": 0.006,
+    "EventType": "HapticTransient",
+    "EventParameters": [
+     {
+      "ParameterID": "HapticIntensity",
+      "ParameterValue": 0.9
+     },
+     {
+      "ParameterID": "HapticSharpness",
+      "ParameterValue": 0.6
+     }
+    ]
+   }
+  },
+  {
+   "Event": {
+    "Time": 0.086,
+    "EventType": "HapticTransient",
+    "EventParameters": [
+     {
+      "ParameterID": "HapticIntensity",
+      "ParameterValue": 0.5
+     },
+     {
+      "ParameterID": "HapticSharpness",
+      "ParameterValue": 0.7
+     }
+    ]
+   }
+  }
+ ]
+}

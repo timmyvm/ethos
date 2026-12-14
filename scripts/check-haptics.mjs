@@ -9,10 +9,13 @@
  *      180 ms of quiet before a top moment, nothing continuous under the
  *      stars, one continuous event at most and only after the landing
  *      (the huge boom the one exception), full intensity only on a big or
- *      huge landing, every landing on its sound's land (0 to 18 ms after
- *      it) in all three renderings, the old app's calls 80 ms apart and
- *      at most 6, Android's pulses 50 ms apart and 10 ms long above a
- *      tap's echo, and the plugin's limits (2.6 s, 64 events, 1.2 s).
+ *      huge landing (and every big or huge landing at it), every
+ *      transient 0.5 or more, every landing on its sound's land (0 to 18
+ *      ms after it) in all three renderings, the old app's calls 80 ms
+ *      apart and at most 6 with no light impact or selection tick (a
+ *      win's every call heavy or a success), Android's pulses 50 ms apart
+ *      and every one 20 ms or longer, and the plugin's limits (2.6 s, 64
+ *      events, 1.2 s). The AHAP files themselves are scripts/haptics'.
  *      Read from the source itself (esbuild bundles lib/haptics.ts,
  *      lib/haptic-cues.ts and lib/sound-recipes.ts), so it needs no
  *      server: `node scripts/check-haptics.mjs --budget` runs it alone.
@@ -241,7 +244,7 @@ async function open({ userAgent = IPHONE, vibrates = false, haptics = true, app 
         PluginHeaders: [
           { name: "Haptics", methods: ["impact", "notification", "vibrate", "selectionStart", "selectionChanged", "selectionEnd"].map(promise) },
           /* A binary that ships EthosHapticsPlugin (WP4): its patterns by name, on contract 1. */
-          ...(ethos ? [{ name: "EthosHaptics", methods: ["capabilities", "preload", "play", "stop", "register"].map(promise) }] : []),
+          ...(ethos ? [{ name: "EthosHaptics", methods: ["capabilities", "preload", "play", "stop"].map(promise) }] : []),
         ],
         nativePromise: (plugin, method, options) => {
           window.__native.push({ t: performance.now(), call: `${plugin}.${method}`, options: options ?? null });
@@ -513,6 +516,11 @@ const vib = (page) => page.evaluate(() => window.__vib.map((v) => ({ t: Math.rou
 /** Android's patterns, from the vocabulary itself. */
 const P = (moment, step) => V.renderingFor(moment, step).vibrate;
 const STAR_P = [0, 1, 2].map((k) => P("starLand", k));
+/** The old app's first call for a moment, as the bridge receives it ("HEAVY", or "SUCCESS" for a notification). */
+const OLD = (moment, step) => {
+  const s = V.renderingFor(moment, step).native[0];
+  return ("impact" in s ? s.impact : "notification" in s ? s.notification : "selection").toUpperCase();
+};
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 /** The patterns played since `from` (an index into the log). */
 const since = async (page, from) => (await vib(page)).slice(from);
@@ -537,21 +545,21 @@ const since = async (page, from) => (await vib(page)).slice(from);
   await page.waitForSelector(STOP, { timeout: 15000 });
   await sleep(400);
   let felt = await since(page, at);
-  ok("Record: the press (primary, 8) and the take starting (recordStart, 30), in that order", same(felt.map((v) => v.p), [8, 30]), JSON.stringify(felt));
+  ok(`Record: the press (primary, ${P("primary")}) and the take starting (recordStart, ${P("recordStart")}), in that order`, same(felt.map((v) => v.p), [P("primary"), P("recordStart")]), JSON.stringify(felt));
   ok("and the take's start waits out the 60 ms guard", felt.length === 2 && felt[1].t - felt[0].t >= 59, JSON.stringify(felt));
   await sleep(2400);
   at = (await vib(page)).length;
   await page.locator(STOP).tap({ force: true });
   await sleep(200);
   felt = await since(page, at);
-  ok("Stop: recordStop once (20, 40, 20), with no press besides", same(felt.map((v) => v.p), [[20, 40, 20]]), JSON.stringify(felt));
+  ok(`Stop: recordStop once (${P("recordStop")}), with no press besides`, same(felt.map((v) => v.p), [P("recordStop")]), JSON.stringify(felt));
   /* The glance: a ding and a haptic as each star lands, 120 ms apart. */
   await page.waitForSelector("main [data-glance-door]", { timeout: 20000 });
   at = (await vib(page)).length;
   await sleep(4200);
   felt = await since(page, at);
   const stars = felt.filter((v) => STAR_P.some((p) => same(v.p, p)));
-  ok(`the glance: each of its ${analyzeBody.metrics.stars} stars is felt, light then stronger (starLand ${STAR_P.slice(0, analyzeBody.metrics.stars).join(", ")})`, same(stars.map((v) => v.p), STAR_P.slice(0, analyzeBody.metrics.stars)), JSON.stringify(felt));
+  ok(`the glance: each of its ${analyzeBody.metrics.stars} stars is felt, each stronger than the last (starLand ${STAR_P.slice(0, analyzeBody.metrics.stars).join(", ")})`, same(stars.map((v) => v.p), STAR_P.slice(0, analyzeBody.metrics.stars)), JSON.stringify(felt));
   ok("120 ms apart, as the stars land", stars.length < 2 || Math.abs(stars[1].t - stars[0].t - 120) <= 45, JSON.stringify(stars));
   ok("no two of the glance's haptics inside 60 ms", felt.every((v, i) => i === 0 || v.t - felt[i - 1].t >= 55), JSON.stringify(felt));
   /* A sheet: "Every number" rises under the door's tap and goes from its scrim. */
@@ -561,7 +569,7 @@ const since = async (page, from) => (await vib(page)).slice(from);
   await page.waitForSelector(SHEET, { timeout: 3000 });
   await sleep(700);
   felt = await since(page, at);
-  ok("a sheet rising under its tap is felt (sheetOpen, 8)", same(felt.map((v) => v.p), [8]), JSON.stringify(felt));
+  ok(`a sheet rising under its tap is felt (sheetOpen, ${P("sheetOpen")})`, same(felt.map((v) => v.p), [P("sheetOpen")]), JSON.stringify(felt));
   /* Thrown down from its head by a finger: it goes, felt as the finger lets go. */
   const top = await page.$eval(`${SHEET} > .sheet-panel`, (el) => el.getBoundingClientRect().top);
   const cdp = await context.newCDPSession(page);
@@ -575,7 +583,7 @@ const since = async (page, from) => (await vib(page)).slice(from);
   await touch("touchEnd", 0, 0);
   await page.waitForSelector(SHEET, { state: "detached", timeout: 3000 }).catch(() => {});
   felt = await since(page, at);
-  ok("and thrown away by a finger, felt as it lets go (sheetSnap, 6)", same(felt.map((v) => v.p), [6]) && (await page.locator(SHEET).count()) === 0, JSON.stringify(felt));
+  ok(`and thrown away by a finger, felt as it lets go (sheetSnap, ${P("sheetSnap")})`, same(felt.map((v) => v.p), [P("sheetSnap")]) && (await page.locator(SHEET).count()) === 0, JSON.stringify(felt));
   await sleep(400);
   /* The way out plays the streak's moment: the flame on its light, the day on its roll. */
   at = (await vib(page)).length;
@@ -588,22 +596,14 @@ const since = async (page, from) => (await vib(page)).slice(from);
     felt = (await since(page, at)).filter((v) => v.t >= opened - 50);
     const tiers = ["streakDay", "streakBest", "streakMilestone", "streakCentury", "streakYear"];
     const tier = felt.find((v) => tiers.some((m) => same(v.p, P(m))));
-    if (tier) {
-      /* The plan's one moment from the light: its chime, its roll and its settle are in the pattern. */
-      ok("the streak's moment is felt as one pattern from the flame's light (streakDay or its tier)", Math.abs(tier.t - opened - marks.light) <= 160, JSON.stringify({ felt, opened: Math.round(opened), marks }));
-      ok("and nothing else lands on the roll: no stray buzz after the count turns", felt.filter((v) => v !== tier && v.t > tier.t && v.t < tier.t + 900).length === 0, JSON.stringify(felt));
-    } else {
-      /* LAND STEP: StreakMoment (WP6) moves to streakDay; until then it plays the flame and the day. */
-      const flame = felt.find((v) => same(v.p, P("streakFlame")));
-      const day = felt.find((v) => same(v.p, P("weekFill")));
-      ok("the streak's flame is felt as it lights (streakFlame, 20)", !!flame && Math.abs(flame.t - opened - marks.light) <= 160, JSON.stringify({ felt, opened: Math.round(opened), marks }));
-      ok("and its count and today's day as they roll (weekFill, 30)", !!day && Math.abs(day.t - opened - marks.roll) <= 160, JSON.stringify({ felt, marks }));
-    }
+    /* The plan's one moment from the light: its chime, its roll and its settle are in the pattern. */
+    ok("the streak's moment is felt as one pattern from the flame's light (streakDay or its tier)", !!tier && Math.abs(tier.t - opened - marks.light) <= 160, JSON.stringify({ felt, opened: Math.round(opened), marks }));
+    ok("and nothing else lands on the roll: no stray buzz after the count turns", !!tier && felt.filter((v) => v !== tier && v.t > tier.t && v.t < tier.t + 900).length === 0, JSON.stringify(felt));
     at = (await vib(page)).length;
     await page.locator("[data-streak-moment] [data-continue]").tap();
     await sleep(300);
     felt = await since(page, at);
-    ok("Continue: the screen's filled tap (primary, 8)", felt[0]?.p === 8, JSON.stringify(felt));
+    ok(`Continue: the screen's filled tap (primary, ${P("primary")})`, same(felt[0]?.p, P("primary")), JSON.stringify(felt));
   } else {
     ok("the streak's moment opened on the way out", false, "no [data-streak-moment]");
   }
@@ -630,13 +630,13 @@ const since = async (page, from) => (await vib(page)).slice(from);
   await page.waitForFunction(() => location.pathname === "/lessons", null, { timeout: 5000 }).catch(() => {});
   await sleep(500);
   const felt = await since(page, at);
-  ok("a tab swipe landing on its neighbour is felt (swipeLand, 6), once", (await page.evaluate(() => location.pathname)) === "/lessons" && same(felt.map((v) => v.p), [6]), JSON.stringify(felt));
+  ok(`a tab swipe landing on its neighbour is felt (swipeLand, ${P("swipeLand")}), once`, (await page.evaluate(() => location.pathname)) === "/lessons" && same(felt.map((v) => v.p), [P("swipeLand")]), JSON.stringify(felt));
   /* The tab bar: another tab tapped is a selection. */
   const back = (await vib(page)).length;
   await page.locator('nav[aria-label="Sections"] a[href="/"]').tap();
   await page.waitForFunction(() => location.pathname === "/", null, { timeout: 5000 }).catch(() => {});
   await sleep(300);
-  ok("a tab tapped on the bar is a selection (select, 6)", same((await since(page, back)).map((v) => v.p), [6]), JSON.stringify(await since(page, back)));
+  ok(`a tab tapped on the bar is felt (select, ${P("select")})`, same((await since(page, back)).map((v) => v.p), [P("select")]), JSON.stringify(await since(page, back)));
   ok("the swipe threw nothing", errors.length === 0, errors.join(" | "));
   await context.close();
 }
@@ -713,7 +713,7 @@ const since = async (page, from) => (await vib(page)).slice(from);
   await page.locator("main a.home-start").tap();
   await sleep(300);
   felt = await since(page, at);
-  ok("and the same Start tapped is felt (primary, 8)", felt[0]?.p === 8, JSON.stringify(felt));
+  ok(`and the same Start tapped is felt (primary, ${P("primary")})`, same(felt[0]?.p, P("primary")), JSON.stringify(felt));
   ok("the keyboard walk threw nothing", errors.length === 0, errors.join(" | "));
   await context.close();
 }
@@ -731,7 +731,8 @@ const since = async (page, from) => (await vib(page)).slice(from);
   await page.waitForSelector(STOP, { timeout: 15000 });
   await sleep(500);
   const felt = (await native()).slice(at);
-  ok("Record's press goes through the Haptics plugin to the bridge (impact medium), then the take's start (impact heavy)", same(felt.map((c) => `${c.call}:${c.options?.style}`), ["Haptics.impact:MEDIUM", "Haptics.impact:HEAVY"]), JSON.stringify(felt));
+  const pressed = ["primary", "recordStart"].map((m) => `Haptics.impact:${OLD(m)}`);
+  ok(`Record's press goes through the Haptics plugin to the bridge (${pressed.join(", ")}): the press and the take's start`, same(felt.map((c) => `${c.call}:${c.options?.style}`), pressed), JSON.stringify(felt));
   ok("and the take's start waits out the 60 ms guard, as on Android", felt.length === 2 && felt[1].t - felt[0].t >= 59, JSON.stringify(felt));
   ok("the Vibration API is never asked in the app", (await vib(page)).length === 0, JSON.stringify(await vib(page)));
   await page.goto(`${BASE}/settings/accessibility`);
@@ -764,9 +765,12 @@ async function appGlance(page) {
   const { calls, shown } = await appGlance(page);
   const glance = calls.filter((c) => c.t > shown);
   const impacts = glance.filter((c) => c.call === "Haptics.impact").map((c) => ({ t: c.t, style: c.options?.style }));
-  const want = ["LIGHT", "MEDIUM"].slice(0, analyzeBody.metrics.stars);
-  ok(`the old app: each star is the Taptic Engine's impact, light then medium (${want.join(", ")})`, same(impacts.slice(0, want.length).map((c) => c.style), want), JSON.stringify(glance));
-  ok("120 ms apart, as the stars land", impacts.length < 2 || Math.abs(impacts[1].t - impacts[0].t - 120) <= 45, JSON.stringify(impacts));
+  /* The stars are the run of impacts 120 ms apart (the line's, if the count passed it, lands 500 ms or more before star 1). */
+  const want = [0, 1, 2].slice(0, analyzeBody.metrics.stars).map((k) => OLD("starLand", k));
+  const run = impacts.findIndex((c, i) => want.length < 2 || (impacts[i + 1] && Math.abs(impacts[i + 1].t - c.t - 120) <= 45));
+  const starImpacts = run < 0 ? [] : impacts.slice(run, run + want.length);
+  ok(`the old app: each star is the Taptic Engine's impact (${want.join(", ")}): nothing light, nothing a selection`, same(starImpacts.map((c) => c.style), want) && glance.every((c) => c.call !== "Haptics.selectionChanged" && c.options?.style !== "LIGHT"), JSON.stringify(glance));
+  ok("120 ms apart, as the stars land", starImpacts.length < 2 || Math.abs(starImpacts[1].t - starImpacts[0].t - 120) <= 45, JSON.stringify(impacts));
   ok("and the plugin it does not have is never asked", calls.every((c) => !c.call.startsWith("EthosHaptics.")), JSON.stringify(calls));
   ok("the old app's glance threw nothing", errors.length === 0, errors.join(" | "));
   await context.close();

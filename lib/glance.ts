@@ -28,6 +28,20 @@ import type { RepairState } from "./streak";
 import { clockTenth, decidingCutIn, secs as tenths, type RoundReveal } from "./round-copy";
 import type { LevelUpPiece, LevelUpView } from "./traits";
 import { transcriptPieces, type TranscriptUnit } from "./transcript-words";
+import {
+  COIN_PINGS,
+  coinCues,
+  glanceCues,
+  hitsMs,
+  landMs,
+  PAYOUT_LEAD_MS,
+  SOUND_TIER,
+  topMoment,
+  type GlanceClock,
+  type GlanceWin,
+  type SoundId,
+  type SoundTier,
+} from "./sound-recipes";
 
 /** The glance's ceiling, in words as `countWords` counts them. */
 export const GLANCE_WORDS = 25;
@@ -930,4 +944,223 @@ export function sheetSections(p: {
   if (p.closing) out.push("closing");
   if (p.ladder) out.push("ladder");
   return out;
+}
+
+/* ------------------------------------------------------------------ */
+/* The glance's choreography (the YAY wave, plan sections 2 and 3)     */
+/* ------------------------------------------------------------------ */
+
+/**
+ * The weekly boss's comparison (plan row 13): this boss against your
+ * most recent earlier boss, whenever it was. Last week's alone (the
+ * server's `previousIndex`) let a skipped week turn any boss into a
+ * fresh "beaten", and a boss after a gap into no comparison at all.
+ */
+export const BOSS_AGAINST = "on your last boss";
+/** The Delta's slot on a first boss with a star (plan row 13): nothing earlier to beat, so it says so. */
+export const FIRST_BOSS = "Your first weekly boss";
+
+/**
+ * Your most recent earlier boss's Ethos, from the recordings before this
+ * take: a number, null for none ever scored, or undefined when the
+ * history could not be read (then nothing is claimed beaten).
+ */
+export function lastBossIndex(
+  before: readonly { mode?: string | null; ethos_index: number | null; created_at: string; id?: string }[] | null | undefined,
+  takeId?: string | null
+): number | null | undefined {
+  if (!before) return undefined;
+  let last: { at: number; index: number } | null = null;
+  for (const r of before) {
+    if (r.mode !== "boss" || typeof r.ethos_index !== "number") continue;
+    if (takeId && r.id === takeId) continue;
+    const at = Date.parse(r.created_at);
+    if (!last || at > last.at) last = { at, index: r.ethos_index };
+  }
+  return last ? last.index : null;
+}
+
+/**
+ * The boss is beaten (plan row 13, decision 8): its Ethos over your most
+ * recent earlier boss's, or the first boss ever with a star. A boss with
+ * no star, no number, or a history that could not be read beats nothing.
+ */
+export function bossBeaten(p: { index: number | null; stars: number; last: number | null | undefined }): boolean {
+  if (p.index === null || p.stars < 1 || p.last === undefined) return false;
+  return p.last === null || p.index > p.last;
+}
+
+/**
+ * What the take won beyond its stars, as its sounds and haptics need it
+ * (lib/sound-recipes.ts `GlanceWin`), worked out from what the glance
+ * shows, so a sound never claims what the screen does not: `best` is a
+ * new best Ethos only (any record used to sound the best, on a take
+ * under its line with no best on screen), `record` is the practice's own
+ * trait record or a game's best round (the earned line's records), the
+ * comeback sounds only once the ledger has credited its coins, and the
+ * boss only when beaten.
+ */
+export function glanceWinOf(p: {
+  bests: readonly Pick<RewardMoment, "headline">[];
+  trait: TraitId;
+  scorable: boolean;
+  lessonDone: boolean;
+  levelUp: boolean;
+  /** A game's ladder moment, by its headline: "Level 2 is open", "Speed rush mastered". */
+  ladder: string | null;
+  roundWon: boolean;
+  boss: boolean;
+  first: boolean;
+  /** The first recording after a day without one, and the coins the sync credited. */
+  comeback: boolean;
+  coins: number;
+  comebackCoins: number;
+}): Omit<GlanceWin, "stars" | "proof"> {
+  const record = TRAIT_RECORD[p.trait];
+  const mastered = !!p.ladder && / mastered$/.test(p.ladder);
+  return {
+    lessonDone: p.lessonDone,
+    level: (!!p.ladder && !mastered) || p.levelUp,
+    mastered,
+    best: p.scorable && p.bests.some((b) => b.headline === "Best Ethos yet"),
+    record:
+      p.scorable &&
+      ((!!record && p.bests.some((b) => b.headline === record)) || p.bests.some((b) => b.headline === "Best round yet")),
+    roundWon: p.roundWon,
+    boss: p.boss && p.scorable,
+    first: p.first,
+    comeback: p.comeback && p.coins >= p.comebackCoins,
+  };
+}
+
+/** Demos's line comes this long after the glance's last land (plan section 3). */
+export const DEMOS_AFTER_LAND_MS = 240;
+/** The credited coins ping this long after the glance's last land. */
+export const COIN_AFTER_LAND_MS = 300;
+/** Demos's line comes this long after the last coin's ping. */
+export const DEMOS_AFTER_COIN_MS = 200;
+/** The earned line's stamp: it falls from 1.25 and reaches 1.0 on its moment's land, this long after it starts. */
+export const STAMP_MS = 100;
+/**
+ * How long past stars done Demos's line and the coins wait for the
+ * take's rewards read (the level-up and the bests, read off the stored
+ * row): what lands after it lands on its own, without them waiting.
+ */
+export const SETTLE_CAP_MS = 1500;
+
+/** The top moment as the glance plays it: its sound, when it starts, its land and its beats. */
+export type GlanceTop = { sound: SoundId; at: number; land: number; hits: number[]; tier: SoundTier };
+
+/**
+ * The glance's beats, in ms from its first frame (plan section 3): every
+ * sound's frame, so a hit is seen, heard and felt on one frame.
+ */
+export type GlanceBeats = {
+  /** The count passes your line: the notch's sage dot pops, `line` sounds. Null under or without a line. */
+  crossAt: number | null;
+  /** Each earned star's stamp reaches 1.0 here, on its ding and its tap. */
+  starHits: number[];
+  /** The last star has landed: `three` on three stars, Demos's pose. */
+  starsDone: number;
+  /** `three`'s chord, on three stars. */
+  three: number | null;
+  top: GlanceTop | null;
+  /** Demos's celebrate pose and the 12-piece burst (stars done on three stars, else the top's land). */
+  celebrateAt: number | null;
+  /** The huge tier's land: the card's thump and the 24-piece burst. */
+  huge: number | null;
+  /** The earned line (and a beaten boss's Delta) starts its stamp; a level's line starts to enter. */
+  stampAt: number | null;
+  /** The credited coins: the header's "+N" counts on `pings`. `carried`: the top moment is their sound (the comeback). */
+  coins: { n: number; at: number; pings: number[]; carried: boolean } | null;
+  /** Demos's line arrives. */
+  demosAt: number;
+};
+
+/**
+ * The glance's choreography (plan section 3), pure. The sounds are
+ * `glanceCues`; this lays every frame on them:
+ *
+ * - a top moment read after its slot (a level-up off the stored row)
+ *   plays at once from `topFrom`, as `CueRunner` plays a late cue, and
+ *   one that has already started (`playedTop`) keeps its sound, as a
+ *   played slot never plays again;
+ * - the coins ping at the last land + 300 (or once credited, if later),
+ *   one ping a coin; on a glance with no star they are shown, not
+ *   sounded (null here); a comeback in the top slot carries its own;
+ * - Demos's line waits for the last land + 240 and the last ping + 200,
+ *   so his line never talks over the take's own moment; while the
+ *   rewards read is out (`settled` false) both wait, up to
+ *   `SETTLE_CAP_MS` past stars done.
+ */
+export function glanceBeats(p: {
+  win: GlanceWin;
+  clock: GlanceClock;
+  /** When the top moment became known, ms on the glance's clock: it plays from here if its slot has passed. */
+  topFrom?: number;
+  /** The top that already started: it stays, whatever the win now says. */
+  playedTop?: SoundId | null;
+  /** The coins the ledger credited, and when that was known. */
+  coins?: { n: number; from: number } | null;
+  /** Demos celebrates this take (D52: three stars or a best, a lesson's ending, a swap proved). */
+  celebrate?: boolean;
+  /** The rewards read is in (or failed). */
+  settled?: boolean;
+}): GlanceBeats {
+  const { win, clock } = p;
+  const stars = Math.max(0, Math.min(3, Math.round(win.stars)));
+  const cues = glanceCues(win, clock);
+  const land = clock.reduced ? 0 : clock.landAfter;
+  const starsDone = land + Math.max(0, stars - 1) * clock.starStep + clock.starMs;
+  const crossAt = cues.find((c) => c.slot === "line")?.atMs ?? null;
+  const starHits = cues.filter((c) => c.slot.startsWith("star-")).map(landMs);
+  const threeCue = cues.find((c) => c.slot === "three");
+  const sound = stars > 0 ? (p.playedTop ?? topMoment(win)) : null;
+  let top: GlanceTop | null = null;
+  if (sound) {
+    const slot = starsDone + (stars === 3 ? PAYOUT_LEAD_MS : 0);
+    const at = Math.max(slot, p.topFrom ?? 0);
+    const cue = { sound, atMs: at, slot: "top" };
+    top = { sound, at, land: landMs(cue), hits: hitsMs(cue), tier: SOUND_TIER[sound] };
+  }
+  const lands = [...cues.filter((c) => c.slot !== "top").map(landMs), ...(top ? [top.land] : [])];
+  const lastLand = lands.length ? Math.max(...lands) : null;
+  const settled = p.settled ?? true;
+  const hold = settled ? 0 : starsDone + SETTLE_CAP_MS;
+  let coins: GlanceBeats["coins"] = null;
+  if (stars > 0 && top?.sound === "comeback") {
+    coins = { n: COIN_PINGS.comeback ?? 3, at: top.at, pings: top.hits, carried: true };
+  } else if (stars > 0 && p.coins && p.coins.n > 0 && lastLand !== null) {
+    const at = Math.max(lastLand + COIN_AFTER_LAND_MS, p.coins.from, hold);
+    coins = { n: p.coins.n, at, pings: coinCues(p.coins.n, at).flatMap(hitsMs), carried: false };
+  }
+  const celebrateAt = !p.celebrate ? null : stars === 3 || !top ? starsDone : top.land;
+  const huge = top && top.tier === "huge" ? top.land : null;
+  const stampAt = top ? (top.sound === "level" ? top.at : top.land - STAMP_MS) : null;
+  let demosAt = starsDone;
+  if (clock.reduced) demosAt = 0;
+  else if (lastLand !== null) {
+    demosAt = Math.max(
+      lastLand + DEMOS_AFTER_LAND_MS,
+      coins ? Math.max(...coins.pings) + DEMOS_AFTER_COIN_MS : 0,
+      hold
+    );
+  }
+  return {
+    crossAt,
+    starHits,
+    starsDone,
+    three: threeCue ? threeCue.atMs : null,
+    top,
+    celebrateAt,
+    huge,
+    stampAt,
+    coins,
+    demosAt,
+  };
+}
+
+/** The level-up line's dots (#498) pop on its first three bells (plan S6): at most three, by the beats given. */
+export function levelDots(top: GlanceTop | null): number[] {
+  return top && top.sound === "level" ? top.hits.slice(0, 3) : [];
 }

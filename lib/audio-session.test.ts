@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { setAudioSession } from "./audio-session";
+import { onTakePlaying, resetAudioSessionForTests, setAudioSession, takePlaying } from "./audio-session";
 
 /* The playback bug (#458): an iPhone that has just recorded plays a take
    through the earpiece until the page asks for the speaker. */
@@ -44,5 +44,44 @@ describe("the room's session", () => {
     expect(nav.audioSession.type).toBe("ambient");
     expect(setAudioSession("auto", nav)).toBe(true);
     expect(nav.audioSession.type).toBe("auto");
+  });
+});
+
+/* The YAY wave (plan.md section 4): the kit never plays over the person's voice. */
+describe("takePlaying", () => {
+  it("is true while a take asked for the speaker, on a browser with no session too", () => {
+    resetAudioSessionForTests();
+    expect(takePlaying(undefined)).toBe(false);
+    setAudioSession("playback");
+    expect(takePlaying(undefined)).toBe(true);
+    setAudioSession("auto");
+    expect(takePlaying(undefined)).toBe(false);
+  });
+
+  it("is true while any page <audio> or <video> sounds, and never for a muted, paused, ended or silent one", () => {
+    resetAudioSessionForTests();
+    const media = [
+      { paused: false, ended: false, muted: true, volume: 1 },
+      { paused: true, ended: false, muted: false, volume: 1 },
+      { paused: false, ended: true, muted: false, volume: 1 },
+      { paused: false, ended: false, muted: false, volume: 0 },
+    ];
+    const doc = { querySelectorAll: () => media };
+    expect(takePlaying(doc)).toBe(false);
+    media.push({ paused: false, ended: false, muted: false, volume: 0.5 });
+    expect(takePlaying(doc)).toBe(true);
+  });
+
+  it("tells its listeners when a take asks for the speaker, until they leave", () => {
+    resetAudioSessionForTests();
+    let told = 0;
+    const off = onTakePlaying(() => told++);
+    setAudioSession("playback");
+    setAudioSession("auto");
+    expect(told).toBe(1);
+    off();
+    setAudioSession("playback");
+    expect(told).toBe(1);
+    resetAudioSessionForTests();
   });
 });

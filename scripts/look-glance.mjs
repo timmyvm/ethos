@@ -69,7 +69,16 @@
  * token stands (#509). Every lit goal must be one the served take meets and
  * every open one one it misses (#504 review). LOOK_SOUND=1 logs the
  * notes the glance starts (#505); LOOK_SOUND=off does it with Settings'
- * Sound off and fails on any note; both fail a note before the Record tap.
+ * Sound off and fails on any note; both fail a note before the Record tap,
+ * and (the YAY wave, the mic rule) any note between Record's press and
+ * Stop's. Buffers are counted too (the hiss's noise, `air`'s layer; the
+ * one-sample primer is not a sound).
+ * LOOK_HAPTIC=1 (the YAY wave) turns Haptics on, logs every vibration an
+ * Android phone would feel against the glance's first frame, and fails a
+ * pulse more than 20 ms from the onset of a note as the ear gets it (the
+ * kit's output-latency lead put back), or any pulse between Record's own
+ * press and Stop's; each pulse's nearest star landing frame is printed
+ * beside it. LOOK_HAPTIC=off does it with Haptics off and fails on any.
  */
 import { createRequire } from "node:module";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -119,11 +128,18 @@ const LAND = process.env.LOOK_LAND === "1";
    after the glance the sounds it played are printed as clusters (when,
    after the glance's first frame, and the notes' fundamentals), so the
    stars' dings, the payout and the moment can be checked on the clock. */
-const SOUND = process.env.LOOK_SOUND === "1" || process.env.LOOK_SOUND === "off";
+const SOUND = process.env.LOOK_SOUND === "1" || process.env.LOOK_SOUND === "off" || process.env.LOOK_HAPTIC === "1" || process.env.LOOK_HAPTIC === "off";
 /* LOOK_SOUND=off (#505 review): the same log with Settings' Sound off,
    which must start no note at all; either way no note may start before
    the Record tap, the first gesture the page is given. */
 const SOUND_OFF = process.env.LOOK_SOUND === "off";
+/* LOOK_HAPTIC=1 / off: every vibration logged (Haptics on, or off and
+   none allowed). Haptics are felt on the sounds' clock, so it logs the
+   notes too. */
+const HAPTIC = process.env.LOOK_HAPTIC === "1" || process.env.LOOK_HAPTIC === "off";
+const HAPTIC_OFF = process.env.LOOK_HAPTIC === "off";
+/** A haptic lands within this of its sound's onset (plan.md 5.5). */
+const HAPTIC_SYNC_MS = 20;
 mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const failures = [];
@@ -528,18 +544,44 @@ for (const size of SIZES) {
         if (this.__first === undefined) this.__first = v;
         return set.apply(this, arguments);
       };
+      /* The kit leaves early by the output's lag (lib/sound.ts playSound): the ear gets it that much later. */
+      const lagOf = (c) => Math.min(0.15, (c.baseLatency || 0) + (c.outputLatency || 0)) * 1000;
       const start = OscillatorNode.prototype.start;
       OscillatorNode.prototype.start = function (when) {
         const lead = Math.max(0, (when ?? 0) - this.context.currentTime);
         const f = this.frequency.__first ?? this.frequency.value;
-        log.push({ t: performance.now() + lead * 1000, f: Math.round(f * 100) / 100 });
+        log.push({ t: performance.now() + lead * 1000, f: Math.round(f * 100) / 100, lag: lagOf(this.context) });
         return start.apply(this, arguments);
       };
-      /* When each star's landing starts, on the same clock. */
+      /* Buffers too (the YAY wave): the hiss's looped noise and a sampled layer. The one-sample primer an
+         older iPhone needs is not a sound. */
+      const play = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (when) {
+        if (this.buffer && this.buffer.length > 1) {
+          const lead = Math.max(0, (when ?? 0) - this.context.currentTime);
+          log.push({ t: performance.now() + lead * 1000, f: 0, buf: this.loop ? "hiss" : `layer ${Math.round(this.buffer.duration * 100) / 100}s`, lag: lagOf(this.context) });
+        }
+        return play.apply(this, arguments);
+      };
+      /* When each star's landing starts, on the same clock (star-land; the stamp, star-stamp, since the YAY wave). */
       document.addEventListener("animationstart", (e) => {
-        if (e.animationName === "star-land") lands.push(Math.round(performance.now()));
+        if (e.animationName === "star-land" || e.animationName === "star-stamp") lands.push(Math.round(performance.now()));
       });
     });
+  }
+  if (HAPTIC) {
+    /* After the fixture's seed, which writes Haptics off on every load. */
+    await context.addInitScript((on) => {
+      try {
+        const p = JSON.parse(localStorage.getItem("ethos.prefs") ?? "{}");
+        localStorage.setItem("ethos.prefs", JSON.stringify({ ...p, haptics: on }));
+      } catch {}
+      window.__vib = [];
+      Navigator.prototype.vibrate = function (p) {
+        window.__vib.push({ t: performance.now(), p: Array.isArray(p) ? [...p] : [p] });
+        return true;
+      };
+    }, !HAPTIC_OFF);
   }
   if (VARIANT === "video") {
     await context.addInitScript(() => {
@@ -732,6 +774,7 @@ for (const size of SIZES) {
     const before = await page.evaluate(() => window.__sounds.length);
     if (before > 0) fail(`${at}: ${before} note(s) started before the Record tap`);
   }
+  const recordAt = SOUND ? await page.evaluate(() => performance.now()) : 0;
   await page.click('button[data-record="start"]', { force: true });
   await page.waitForSelector('button[aria-label="Stop and score this recording"]', { timeout: 20000 });
   /* Five seconds of the fake mic, so the glance's first moment (0:01.7
@@ -740,7 +783,18 @@ for (const size of SIZES) {
   await sleep(2500);
   await page.screenshot({ path: `${OUT}${TAG}-${VARIANT}-${size.name}-recording.png` });
   await sleep(2500);
+  const stopAt = SOUND ? await page.evaluate(() => performance.now()) : 0;
   await page.click('button[aria-label="Stop and score this recording"]', { force: true });
+  /* The mic rule (plan.md section 4): nothing sounds or buzzes between Record's press and the take's end.
+     Record's own press and Stop's own are felt (recordStart, recordStop), before the mic opens and as it closes. */
+  if (SOUND) {
+    const during = await page.evaluate(([a, b]) => window.__sounds.filter((n) => n.t > a + 150 && n.t < b - 10).length, [recordAt, stopAt]);
+    if (during > 0) fail(`${at}: ${during} note(s) started while the mic was open`);
+  }
+  if (HAPTIC) {
+    const during = await page.evaluate(([a, b]) => (window.__vib ?? []).filter((v) => v.t > a + 150 && v.t < b - 10), [recordAt, stopAt]);
+    if (during.length > 0) fail(`${at}: ${during.length} vibration(s) while the mic was open: ${JSON.stringify(during.map((v) => v.p))}`);
+  }
 
   if (VARIANT === "tester") {
     await page.waitForSelector("text=How did that feel?", { timeout: 20000 });
@@ -771,6 +825,9 @@ for (const size of SIZES) {
   if (SOUND) {
     await sleep(1500);
     const notes = await page.evaluate((t0) => window.__sounds.filter((n) => n.t >= t0 - 50).map((n) => ({ ...n, t: Math.round(n.t - t0) })), soundT0);
+    if (SOUND_OFF && notes.some((n) => n.buf)) fail(`${at}: Sound is off and the glance started ${notes.filter((n) => n.buf).length} buffer(s)`);
+    const bufs = notes.filter((n) => n.buf);
+    if (bufs.length) console.log(`${at} sound: buffers ${bufs.map((n) => `${n.buf}@${n.t}`).join(", ")}`);
     /* A sound's notes start together or within a few ms; a cluster is a gap of 25ms or more. */
     const clusters = [];
     for (const n of notes.sort((a, b) => a.t - b.t)) {
@@ -783,6 +840,30 @@ for (const size of SIZES) {
     const met = await page.locator('main [data-star-goal="met"]').count();
     const lands = await page.evaluate((t0) => window.__lands.map((t) => t - Math.round(t0)), soundT0);
     console.log(`${at} sound: the stars start to land at ${lands.join(", ")}ms`);
+    if (HAPTIC) {
+      /* Each vibration's pulses: a leading off is a silent lead-in, so a pulse starts where its on does. */
+      const vib = await page.evaluate((t0) => (window.__vib ?? []).filter((v) => v.t >= t0 - 50).map((v) => ({ t: Math.round(v.t - t0), p: v.p })), soundT0);
+      const pulses = [];
+      for (const v of vib) {
+        let at = v.t;
+        v.p.forEach((ms, i) => {
+          if (i % 2 === 0 && ms > 0) pulses.push({ t: at, ms, from: v.t });
+          at += ms;
+        });
+      }
+      /* The ear's onsets: each note's start plus the lead the kit took off it. */
+      const heard = notes.filter((n) => !n.buf).map((n) => n.t + (n.lag ?? 0));
+      entry.haptics = pulses;
+      console.log(`${at} haptic: ${vib.length} vibration(s), ${pulses.length} pulse(s) after the glance's first frame`);
+      if (HAPTIC_OFF && vib.length) fail(`${at}: Haptics is off and the glance vibrated ${vib.length} time(s)`);
+      for (const q of pulses) {
+        const near = heard.length ? heard.reduce((a, b) => (Math.abs(b - q.t) < Math.abs(a - q.t) ? b : a)) : null;
+        const frame = lands.length ? lands.reduce((a, b) => (Math.abs(b - q.t) < Math.abs(a - q.t) ? b : a)) : null;
+        const off = near === null ? null : Math.round(q.t - near);
+        console.log(`  ${String(q.t).padStart(5)}ms  ${q.ms}ms pulse  nearest note ${near === null ? "none" : `${Math.round(near)} (${off >= 0 ? "+" : ""}${off})`}  nearest landing frame ${frame ?? "none"}`);
+        if (!HAPTIC_OFF && (off === null || Math.abs(off) > HAPTIC_SYNC_MS)) fail(`${at}: a ${q.ms} ms pulse at ${q.t} ms is ${off === null ? "with no note" : `${off} ms from its nearest note`}`);
+      }
+    }
     entry.sounds = clusters.map((c) => ({ atMs: c.t, hz: [...c.f].sort((a, b) => a - b) }));
     entry.starsMet = met;
     console.log(`${at} sound: ${met} star(s) met; ${clusters.length} note cluster(s) after the glance's first frame`);

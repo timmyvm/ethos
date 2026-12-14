@@ -338,7 +338,7 @@ export const STREAK_LAND_S = {
 export const TICK_SCALE = [1760.0, 1975.53, 2217.46, 2349.32, 2637.02, 2959.96] as const;
 export function tickRecipe(step = 0): Recipe {
   const freq = TICK_SCALE[Math.max(0, Math.min(TICK_SCALE.length - 1, Math.floor(step)))];
-  return { gain: 2.656, wet: 0.04, notes: [note("tick", freq, 0, 0.2, 0.035, { attack: 0.001 })], hiss: [] };
+  return { gain: 3.542, wet: 0.04, notes: [note("tick", freq, 0, 0.2, 0.035, { attack: 0.001 })], hiss: [] };
 }
 
 /** The flame catching: a breath of noise swept up, three sparks in it. */
@@ -391,21 +391,21 @@ function streak(tier: StreakTier, gain: number): Recipe {
 export const RECIPES: Record<Exclude<SoundId, "tick">, Recipe> = {
   /** One star: a warm mallet D5, a bell over it, and the strike a phone can play. A real answer, said. */
   "star-1": {
-    gain: 0.483,
+    gain: 0.715,
     wet: 0.14,
     notes: [note("mallet", PITCH.D5, 0, 0.5, 0.55), note("bell", PITCH.A5, 0.004, 0.09, 0.35), note("strike", PITCH.D7, 0, 0.33, 0.35)],
     hiss: [],
   },
   /** Two stars: the third of the chord, a bell now, its strike on F#7. */
   "star-2": {
-    gain: 0.524,
+    gain: 0.83,
     wet: 0.18,
     notes: [note("bell", PITCH["F#5"], 0, 0.48, 0.6), note("mallet", PITCH.D5, 0, 0.14, 0.4), note("strike", PITCH["F#7"], 0, 0.29, 0.3)],
     hiss: [],
   },
   /** Three stars: the fifth on glass, its octave, and two glass pings. No coin: none was paid. */
   "star-3": {
-    gain: 0.542,
+    gain: 0.792,
     wet: 0.24,
     notes: [note("glass", PITCH.A5, 0, 0.44, 0.8), note("bell", PITCH.D6, 0.012, 0.18, 0.6), ...PINGS(0.05, 0.44)],
     hiss: [],
@@ -417,7 +417,7 @@ export const RECIPES: Record<Exclude<SoundId, "tick">, Recipe> = {
    * that beat its line. It lands on the tonic when star 1 follows.
    */
   line: {
-    gain: 0.35,
+    gain: 0.512,
     wet: 0.2,
     notes: [note("glass", PITCH.B5, 0, 0.42, 0.7), note("bell", PITCH.E6, 0.01, 0.1, 0.45)],
     hiss: [],
@@ -428,7 +428,7 @@ export const RECIPES: Record<Exclude<SoundId, "tick">, Recipe> = {
    * coin was paid for a third star, so no coin sounds (plan.md 0.2).
    */
   three: {
-    gain: 0.964,
+    gain: 1.923,
     wet: 0.2,
     notes: [
       ...chord("pad", [PITCH.D4, PITCH["F#4"], PITCH.A4], 0, 0.09, 0.5),
@@ -440,14 +440,14 @@ export const RECIPES: Record<Exclude<SoundId, "tick">, Recipe> = {
   },
   /** A round won (a game's, Hostile's claim held, a swap proved, a first): ding, DING, two glass pings. */
   round: {
-    gain: 0.784,
+    gain: 1.187,
     wet: 0.22,
     notes: [note("bell", PITCH.A5, 0, 0.3, 0.35), note("glass", PITCH.D6, 0.1, 0.34, 0.9), ...PINGS(0.18, 0.34)],
     hiss: [],
   },
   /** A trait record, a game's best round: the record's bells without best's swell. */
   record: {
-    gain: 0.775,
+    gain: 1.228,
     wet: 0.24,
     notes: [note("glass", PITCH.D6, 0, 0.3, 0.8), note("glass", PITCH.A6, 0.03, 0.18, 0.7), note("bell", PITCH["F#6"], 0.08, 0.14, 0.6)],
     hiss: [SHIMMER(0, 0.5, 0.02)],
@@ -458,7 +458,7 @@ export const RECIPES: Record<Exclude<SoundId, "tick">, Recipe> = {
    * 80 ms on. The swell is the beat before; the strike is the land.
    */
   best: {
-    gain: 0.911,
+    gain: 1.478,
     wet: 0.3,
     notes: [
       note("glass", PITCH.D6, 0, 0.14, 0.015, { attack: 0.245, env: "reverse" }),
@@ -470,7 +470,7 @@ export const RECIPES: Record<Exclude<SoundId, "tick">, Recipe> = {
   },
   /** A lesson done: ta-ta-daaa. Two pickups on the fifth below, then the chord and two pings. */
   lesson: {
-    gain: 1.105,
+    gain: 2.446,
     wet: 0.25,
     notes: [
       note("brass", PITCH.A4, 0, 0.2, 0.12),
@@ -484,7 +484,7 @@ export const RECIPES: Record<Exclude<SoundId, "tick">, Recipe> = {
   },
   /** A level reached: the triad run up on bells at 80 ms steps, landing on glass D7 with air over it. The kit's only arpeggio. */
   level: {
-    gain: 0.911,
+    gain: 1.243,
     wet: 0.24,
     notes: [
       note("bell", PITCH.D6, 0, 0.24, 0.35),
@@ -501,7 +501,7 @@ export const RECIPES: Record<Exclude<SoundId, "tick">, Recipe> = {
    * strike, and `air` on the home chord.
    */
   boss: {
-    gain: 1.133,
+    gain: 2.781,
     wet: 0.3,
     notes: [
       note("mallet", PITCH.D4, 0, 0.3, 0.4),
@@ -521,7 +521,7 @@ export const RECIPES: Record<Exclude<SoundId, "tick">, Recipe> = {
    * level's arpeggio.
    */
   mastered: {
-    gain: 0.953,
+    gain: 1.528,
     wet: 0.28,
     notes: [
       note("glass", PITCH.D6, 0, 0.2, 0.5),
@@ -536,35 +536,35 @@ export const RECIPES: Record<Exclude<SoundId, "tick">, Recipe> = {
     layers: [{ sample: "air", at: 0.245, gainDb: -6 }],
   },
   /** One coin credited (the header's +1): A6, then D7 a fourth up, 42 ms on. */
-  coin: { gain: 1.12, wet: 0.12, notes: COIN(0, 0.22), hiss: [] },
+  coin: { gain: 1.969, wet: 0.12, notes: COIN(0, 0.22), hiss: [] },
   /** A comeback: three coins credited (the header's +3), three identical pings 120 ms apart, counted. */
   comeback: {
-    gain: 1.01,
+    gain: 1.546,
     wet: 0.12,
     notes: [...COIN(0, 0.22), ...COIN(COIN_STEP_MS / 1000, 0.22), ...COIN((2 * COIN_STEP_MS) / 1000, 0.22)],
     hiss: [],
   },
   /** A trait's ring rising, a badge landing, a better line said: one glass D6 with its octave. A ding, not a tune. */
-  ding: { gain: 0.645, wet: 0.18, notes: [note("glass", PITCH.D6, 0, 0.3, 0.9), note("glass", PITCH.D7, 0, 0.075, 0.6)], hiss: [] },
+  ding: { gain: 1.071, wet: 0.18, notes: [note("glass", PITCH.D6, 0, 0.3, 0.9), note("glass", PITCH.D7, 0, 0.075, 0.6)], hiss: [] },
   /** A ring closing live: the sixth up to the tonic. */
-  close: { gain: 0.574, wet: 0.18, notes: [note("glass", PITCH.B5, 0, 0.26, 0.5), note("glass", PITCH.D6, 0.06, 0.3, 0.7)], hiss: [] },
+  close: { gain: 0.953, wet: 0.18, notes: [note("glass", PITCH.B5, 0, 0.26, 0.5), note("glass", PITCH.D6, 0.06, 0.3, 0.7)], hiss: [] },
   /** The pact's promise: one soft D major landing, no brass, no pickups. A promise, nothing earned yet. */
   pact: {
-    gain: 0.608,
+    gain: 0.899,
     wet: 0.22,
     notes: [note("glass", PITCH.D6, 0, 0.26, 1.0), note("mallet", PITCH.D5, 0, 0.3, 0.6), ...chord("pad", [PITCH.D4, PITCH["F#4"], PITCH.A4], 0, 0.06, 0.9)],
     hiss: [],
   },
   /** The flame catching, the chime climbing to the count's roll, the odometer's clicks. */
-  streak: streak("daily", 1.082),
+  streak: streak("daily", 1.696),
   /** A run longer than any before it: the daily figure, its landing doubled on glass. */
-  "streak-best": streak("best", 0.732),
+  "streak-best": streak("best", 1.427),
   /** 7, 14 and 30 days: the seven-note run to D7, a chord, two pings. */
-  "streak-milestone": streak("milestone", 1.07),
+  "streak-milestone": streak("milestone", 1.619),
   /** 50, 100 and 200 days: the milestone with `air` at the roll. */
-  "streak-century": streak("century", 1.045),
+  "streak-century": streak("century", 1.715),
   /** 365 days and each year after: the century with brass on the roll. */
-  "streak-year": streak("year", 0.986),
+  "streak-year": streak("year", 1.858),
 };
 
 /** Every sound id, in the ladder's order (quietest tier first). */
@@ -646,31 +646,38 @@ export const SOUND_TIER: Record<SoundId, SoundTier> = {
  * (`lib/sound.ts` `master()`), rendered in Chromium's Web Audio. The
  * recipe gains above were tuned onto these, and `scripts/sound-audition.mjs`
  * fails a render more than 0.5 dB off its line.
+ *
+ * Raised about 4 to 5 dB over the plan's ladder on Timothy's TestFlight
+ * read (14 Dec: "sounds arent loud enough. very very quiet"), its order
+ * and its rules kept: the huge tier at -9.0 (the most the limiter holds
+ * under -1 dBTP), the big tops at -9.6, the stars 3 dB and more under
+ * their tiers so three of them in one window still leave the top moment
+ * a dB to climb, the line 2.5 dB under star 1, the pact under three.
  */
 export const LOUDNESS_TARGET: Record<SoundId, number> = {
-  tick: -26.0,
-  line: -23.5,
-  "star-1": -21.0,
-  coin: -21.0,
-  close: -20.0,
-  pact: -18.5,
-  "star-2": -19.5,
-  ding: -18.5,
-  comeback: -17.0,
-  record: -16.5,
-  round: -16.0,
-  "star-3": -18.5,
-  three: -16.5,
-  streak: -15.0,
-  "streak-best": -14.5,
-  best: -13.3,
-  lesson: -13.3,
-  level: -13.3,
-  "streak-milestone": -13.5,
-  "streak-century": -13.0,
-  boss: -12.5,
-  mastered: -12.5,
-  "streak-year": -12.5,
+  tick: -23.6,
+  line: -19.1,
+  "star-1": -16.6,
+  coin: -15.1,
+  close: -14.6,
+  pact: -14.1,
+  "star-2": -15.6,
+  ding: -13.1,
+  comeback: -12.4,
+  record: -11.9,
+  round: -11.4,
+  "star-3": -14.1,
+  three: -13.6,
+  streak: -10.9,
+  "streak-best": -10.5,
+  best: -9.6,
+  lesson: -9.6,
+  level: -9.6,
+  "streak-milestone": -9.5,
+  "streak-century": -9.2,
+  boss: -9.0,
+  mastered: -9.0,
+  "streak-year": -9.0,
 };
 
 /* ------------------------------------------------------------------ */

@@ -20,6 +20,7 @@ import { Splash, splashBootScript } from "@/components/Splash";
 import { testerBootScript } from "@/lib/tester-boot";
 import { firstRunBootScript, walkBootScript } from "@/lib/walk-boot";
 import { SplashLift } from "@/components/SplashLift";
+import { NativeShell } from "@/components/NativeShell";
 import { SpeedInsights } from "@vercel/speed-insights/next";
 import "./globals.css";
 
@@ -159,6 +160,8 @@ export default function RootLayout({
         <ServiceWorker />
         <ThemeSync />
         <SplashLift />
+        {/* The iPhone app's wiring (#570); nothing in a browser. */}
+        <NativeShell />
         <OutboxRetry />
         {/* Testers on consent version 3 only (docs/testers.md): renders
             nothing, and on any other device reads nothing. */}

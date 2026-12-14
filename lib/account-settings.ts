@@ -15,6 +15,7 @@ import {
   SLOW_EMAIL_NOTE,
   emailProblem,
   emailTimedOut,
+  GOOGLE_DIDNT_OPEN,
   forgetOAuthAttempt,
   humanise,
   passwordProblem,
@@ -28,6 +29,7 @@ import { forget as forgetHeld } from "./held";
 import { forgetSayCopy } from "./say-keys";
 import { forgetScoredLeft } from "./scored-left";
 import { supabaseBrowser } from "./supabase-browser";
+import { isNativeApp } from "./native";
 
 /** The parts of an auth user this page reads (Supabase's `User`). */
 export interface AccountUser {
@@ -174,10 +176,19 @@ export async function linkGoogle(): Promise<AuthResult> {
   const db = supabaseBrowser();
   if (!db) return NOT_SET_UP;
   rememberOAuthAttempt("signin", SETTINGS_ACCOUNT);
+  const redirectTo = `${siteUrl()}${withNext("/auth/callback?linked=google", SETTINGS_ACCOUNT)}`;
+  // The iPhone app opens Google in the system browser's sheet (#570,
+  // lib/native-oauth.ts, loaded in the app only).
+  const native = isNativeApp();
+  const app = native ? await import("./native-oauth").catch(() => null) : null;
+  if (native && !app) {
+    forgetOAuthAttempt();
+    return { ok: false, error: GOOGLE_DIDNT_OPEN };
+  }
   try {
-    const { error } = await db.auth.linkIdentity({
+    const { data, error } = await db.auth.linkIdentity({
       provider: "google",
-      options: { redirectTo: `${siteUrl()}${withNext("/auth/callback?linked=google", SETTINGS_ACCOUNT)}` },
+      options: app ? app.oauthOptions(redirectTo, true) : { redirectTo },
     });
     if (error) {
       forgetOAuthAttempt();
@@ -188,10 +199,11 @@ export async function linkGoogle(): Promise<AuthResult> {
         error: /manual linking/i.test(error.message) ? "Ethos can't link Google yet." : humanise(error.message),
       };
     }
+    if (app) await app.openOAuthSheet(data?.url, redirectTo);
     return { ok: true };
   } catch {
     forgetOAuthAttempt();
-    return { ok: false, error: "Google didn't open. Try again." };
+    return { ok: false, error: GOOGLE_DIDNT_OPEN };
   }
 }
 

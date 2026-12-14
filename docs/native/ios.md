@@ -1,10 +1,39 @@
-# The iPhone app, on a Mac
+# The iPhone app
 
 Ethos for iPhone is a Capacitor 9 shell around the live site (DECISIONS #570). The app opens https://speakethos.com in a web view, so every deploy is in the app the moment it ships. What the app adds: Google sign-in through the system browser's sheet, the mic and camera asks in our words, a launch screen that hands over to the web splash without moving, a status bar that follows the app's theme, an offline page, and native haptics (built beside this, #571).
 
-The repo holds the setup: `capacitor.config.ts`, `native/` (the offline page and the iOS pictures and launch screen), `scripts/ios-setup.mjs`. The `ios/` folder is generated on the Mac in step 2, because Capacitor's tools need macOS. Once it exists, it is committed and changes like any other code.
+The repo holds the setup: `capacitor.config.ts`, `native/` (the offline page and the iOS pictures and launch screen), `scripts/ios-setup.mjs`. The `ios/` folder is generated, because Capacitor's tools need macOS: GitHub's Mac makes it on every build (`.github/workflows/ios.yml`), and a Mac makes it in step 2 below.
 
-## What you need
+There are two ways to get the app onto an iPhone:
+- **TestFlight from GitHub.** No Mac. GitHub builds, signs and uploads the app; you install it from the TestFlight app. This is the everyday way.
+- **On a Mac with Xcode.** For running a build straight from Xcode and for the web inspector. Steps 1 to 15 below.
+
+## TestFlight from GitHub (no Mac)
+
+`.github/workflows/ios.yml` runs on GitHub's Mac. Every push that touches the app's native side (`capacitor.config.ts`, `native/`, `scripts/ios-*.mjs`) makes the Xcode project and archives it unsigned, which proves it still compiles. On main, and from the Run workflow button, it then signs the archive with Apple's cloud signing and uploads it to TestFlight. The build number is the workflow's run number and attempt (`12.1`, then `12.2` on a re-run), so it always climbs; the version is `APP_VERSION` at the top of the workflow. Web changes need no new build: the app loads the live site.
+
+Once, in this order:
+
+1. **Register the app's ID.** developer.apple.com, Account, **Certificates, Identifiers & Profiles**, **Identifiers**, **+**, App IDs, App. Description `Ethos`, Bundle ID **Explicit** `com.speakethos.app`. Leave the capabilities as they are, then Continue and Register.
+2. **Make the app in App Store Connect.** appstoreconnect.apple.com, **Apps**, **+**, New App: platform iOS, name **Ethos**, primary language English (Australia), bundle ID `com.speakethos.app`, SKU `ethos-ios`, user access Full Access. If the name is taken, add a few words (for example "Ethos: Speak Clearly"); the name under the icon on the phone stays Ethos, because the app itself sets it.
+3. **Make the API key.** App Store Connect, **Users and Access**, **Integrations**, **App Store Connect API**, **Team Keys**, **+** (the first time, Request Access, then +). Name `GitHub`, access **Admin**: cloud signing refuses a Developer key. Download the `.p8` file: Apple lets you download it once. Note the **Key ID** (in the key's row) and the **Issuer ID** (above the table).
+4. **Find the Team ID.** developer.apple.com, Account, **Membership details**, Team ID.
+5. **Save four secrets on GitHub.** github.com/timmyvm/ethos, **Settings**, **Secrets and variables**, **Actions**, **New repository secret**, once for each:
+   - `ASC_KEY_ID`: the Key ID
+   - `ASC_ISSUER_ID`: the Issuer ID
+   - `ASC_KEY_P8`: the whole `.p8` file, opened in Notepad or TextEdit, from `-----BEGIN PRIVATE KEY-----` to `-----END PRIVATE KEY-----`
+   - `APPLE_TEAM_ID`: the Team ID
+6. **Run it.** GitHub, **Actions**, **iOS**, **Run workflow**, branch main. About 15 minutes later the run's summary says the build is uploaded.
+7. **Install it.** After Apple's processing (10 to 30 minutes), App Store Connect, the app, **TestFlight**, **Internal Testing**, **+** to make a group, and add yourself. Install **TestFlight** from the App Store on the iPhone, open the invite, install Ethos. Each later upload arrives in TestFlight by itself.
+8. **The Supabase redirect URL** (step 11 below), so Google sign-in comes back to the app.
+
+When a run fails, the red step has the reason:
+- "Cloud signing permission error": the key is not Admin (step 3).
+- "No suitable application records were found": step 2 is missing, or its bundle ID is not `com.speakethos.app`.
+- "The bundle version must be higher": nothing to raise by hand. Start a new run; the number climbs by itself.
+- "Capacitor 9 needs Xcode 27": GitHub's Mac image is behind; the `runs-on` line in the workflow names the image.
+
+## On a Mac: what you need
 
 - A Mac with **Xcode 27** or newer (Capacitor 9's minimum), from the App Store.
 - **Node 24** or newer. Capacitor 9's command line refuses older versions. Check with `node -v`; install from nodejs.org if it says 22 or lower.
@@ -57,7 +86,7 @@ The repo holds the setup: `capacitor.config.ts`, `native/` (the offline page and
     ```
     Save. Without this Supabase refuses the app's sign-in and sends people to the site instead. The web's own entries stay as they are.
 
-## TestFlight
+## TestFlight from a Mac
 
 12. App Store Connect (appstoreconnect.apple.com), **Apps**, **+**, New App: platform iOS, name **Ethos**, language English (Australia), bundle ID `com.speakethos.app`, SKU `ethos-ios`.
 13. In Xcode: set the destination to **Any iOS Device**, then **Product**, **Archive**. When the Organizer opens, **Distribute App**, **App Store Connect**, **Upload**.

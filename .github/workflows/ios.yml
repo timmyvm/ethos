@@ -257,9 +257,11 @@ jobs:
 
   ipad:
     # The App Store lets an iPad run this iPhone-only app in its
-    # compatibility frame, and App Review often reviews on one (2.4.1). Its
-    # own Mac, beside the build: twice a simulator stalled the runner, and
-    # here it can never hold up an upload or lose the build's log.
+    # compatibility frame (a window on iPadOS 26), and App Review often
+    # reviews on one (2.4.1). Its own Mac, beside the build: the simulator is
+    # slow on these Macs, and here it can never hold up an upload or the
+    # build's log. GitHub is short of these Macs: a job "not acquired by a
+    # runner" is theirs, and Re-run failed jobs runs it again.
     runs-on: macos-26
     timeout-minutes: 30
     steps:
@@ -317,62 +319,50 @@ jobs:
           echo "SIMAPP=$SIMAPP" >> "$GITHUB_ENV"
 
       - name: Open it on an iPad
-        timeout-minutes: 12
+        timeout-minutes: 15
         run: |
-          # At launch, and once the first screen has painted, light and dark.
-          # Each line says the time, so a step that runs out of time shows
-          # where it stood.
+          # At launch, a minute later once the first screen has painted, and
+          # in dark. These Macs have no GPU, so the simulator is slow (run 14:
+          # boot 2.5 minutes, install 80 seconds, 15 seconds a picture): the
+          # waits are fixed, never a loop of pictures. Each line says the
+          # time, so a step that runs out shows where it stood.
           say() { echo "$(date -u +%T) $*"; }
-          # An iPad on the newest runtime before iOS 26 where there is one.
-          # Twice the runner stalled with no log once the simulator started;
-          # iOS 26's simulator on a Mac without a GPU is the likeliest cause
-          # (my reading, unproven).
+          # The smallest iPad draws the fewest pixels: an iPad mini, then
+          # the plain iPad, on the newest iOS this Mac has.
           PICK=$(xcrun simctl list devices available --json | node -e '
             let s = "";
             process.stdin.on("data", (d) => (s += d)).on("end", () => {
               const ver = (rt) => (rt.match(/iOS-(\d+)-(\d+)/) || [0, 0, 0]).slice(1).map(Number);
+              const rank = (n) => (/^iPad mini/.test(n) ? 0 : /^iPad \(/.test(n) ? 1 : 2);
               const pads = Object.entries(JSON.parse(s).devices)
                 .filter(([rt]) => /SimRuntime\.iOS-/.test(rt))
                 .flatMap(([rt, ds]) => ds.map((d) => ({ ...d, rt, v: ver(rt) })))
-                .filter((d) => d.name.startsWith("iPad") && d.v[0] >= 16)
-                .sort((a, b) => (a.v[0] >= 26) - (b.v[0] >= 26) || b.v[0] - a.v[0] || b.v[1] - a.v[1]);
+                .filter((d) => d.name.startsWith("iPad"))
+                .sort((a, b) => rank(a.name) - rank(b.name) || b.v[0] - a.v[0] || b.v[1] - a.v[1]);
               if (pads.length) console.log(pads[0].udid + " " + pads[0].name + " (" + pads[0].rt.split(".").pop() + ")");
             });')
           if [ -z "$PICK" ]; then echo "::error::No iPad simulator on this Mac image."; exit 1; fi
           UDID="${PICK%% *}"
           say "iPad: ${PICK#* }"
-          xcrun simctl boot "$UDID" &
-          for i in $(seq 1 60); do
-            if xcrun simctl list devices | grep "$UDID" | grep -q Booted; then break; fi
-            sleep 5
-          done
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" > /dev/null
           say "booted"
-          xcrun simctl bootstatus "$UDID"
-          say "ready"
           xcrun simctl ui "$UDID" appearance light
           xcrun simctl install "$UDID" "$SIMAPP"
           say "installed"
           SHOTS="$RUNNER_TEMP/ipad"
           mkdir -p "$SHOTS"
           xcrun simctl launch "$UDID" com.speakethos.app
-          sleep 2
-          xcrun simctl io "$UDID" screenshot "$SHOTS/1-launch.png"
-          say "launch shot"
-          # Painted once a shot outweighs the launch screen's (Demos on the
-          # ground) by a quarter: the door's words and Demos's bubble.
-          BASE=$(stat -f%z "$SHOTS/1-launch.png")
-          for i in $(seq 1 30); do
-            sleep 2
-            xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/now.png" > /dev/null 2>&1 || continue
-            if [ "$(stat -f%z "$RUNNER_TEMP/now.png")" -gt $((BASE * 5 / 4)) ]; then say "painted"; break; fi
-          done
           sleep 3
-          xcrun simctl io "$UDID" screenshot "$SHOTS/2-painted-light.png"
+          xcrun simctl io "$UDID" screenshot "$SHOTS/1-launch.png" > /dev/null
+          say "launch"
+          sleep 60
+          xcrun simctl io "$UDID" screenshot "$SHOTS/2-painted-light.png" > /dev/null
+          say "painted, light"
           xcrun simctl ui "$UDID" appearance dark
-          sleep 4
-          xcrun simctl io "$UDID" screenshot "$SHOTS/3-painted-dark.png"
-          say "dark shot"
-          xcrun simctl shutdown "$UDID"
+          sleep 15
+          xcrun simctl io "$UDID" screenshot "$SHOTS/3-painted-dark.png" > /dev/null
+          say "dark"
           ls -l "$SHOTS"
           echo "It opens on an iPad (${PICK#* }); the pictures are this run's ipad artifact." >> "$GITHUB_STEP_SUMMARY"
 

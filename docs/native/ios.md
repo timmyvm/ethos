@@ -10,7 +10,7 @@ There are two ways to get the app onto an iPhone:
 
 ## TestFlight from GitHub (no Mac)
 
-`.github/workflows/ios.yml` runs on GitHub's Mac. Every push that touches the app's native side (`capacitor.config.ts`, `native/`, `scripts/ios-*.mjs`) makes the Xcode project, checks it is Ethos's (both plugins registered for the bridge, link previews and zoom off, portrait, the entitlements file named), archives it unsigned, which proves it still compiles, and puts Sign in with Apple's entitlement on the archive. On main, and from the Run workflow button, it then signs the archive with Apple's cloud signing, checks the signed app still holds the entitlement, and uploads it to TestFlight. Every run also opens the app on an iPad simulator and keeps three pictures with the run (the `ipad-…` artifact on the run's page): at launch, painted in light, and in dark.
+`.github/workflows/ios.yml` runs on GitHub's Mac. Every push that touches the app's native side (`capacitor.config.ts`, `native/`, `scripts/ios-*.mjs`) makes the Xcode project, checks it is Ethos's (both plugins registered for the bridge, link previews and zoom off, portrait, the entitlements file named), archives it unsigned, which proves it still compiles, and puts Sign in with Apple's entitlement on the archive. On main, and from the Run workflow button, it then signs the archive with Apple's cloud signing, checks the signed app still holds the entitlement, and uploads it to TestFlight. Every run also opens the app on an iPad simulator, in a job of its own beside the build, and keeps three pictures with the run (the `ipad-…` artifact on the run's page): at launch, painted in light, and in dark. On iPadOS 26 the iPhone app shows as a window over the wallpaper. The simulator is slow on GitHub's Macs, so the job takes about 20 minutes, and it never holds up an upload.
 
 The version is `APP_VERSION` at the top of the workflow (#573): every TestFlight build is **0.6** until the App Store build, which is **1.0.0**. To make it: Actions, iOS, **Run workflow**, tick **The App Store build: version 1.0.0 instead of 0.6**, Run. The build number is the workflow's run number (`12`; a re-run of it is `12.2`), so it always climbs, and every new 1.0.0 build is numbered above the 5.1 uploaded before #573. Web changes need no new build: the app loads the live site.
 
@@ -36,7 +36,8 @@ When a run fails, the red step has the reason:
 - "App Store uploads need Xcode 26": GitHub's Mac image is behind Apple's minimum; the `runs-on` line in the workflow names the image.
 - "… is not in packageClassList": `npx cap sync ios` did not find a plugin. For `EthosNativePlugin`, check `native/ethos-native/package.json` still has its `capacitor.ios` key and the root `package.json` still lists `ethos-native`.
 - "Apple's signing dropped Sign in with Apple's entitlement": the App ID lost the Sign in with Apple capability (developer.apple.com, Identifiers, `com.speakethos.app`). The log above the line prints the profile Apple made, with its entitlements.
-- "No iPad simulator on this Mac image": GitHub's image changed; the step picks any iPad on the newest iOS runtime it has.
+- "No iPad simulator on this Mac image": GitHub's image changed; the step picks an iPad mini, then a plain iPad, then any iPad, on the newest iOS runtime it has.
+- "The job was not acquired by Runner of type hosted": GitHub had no Mac free (it says it is short of them). Nothing is wrong with the app: on the run's page, **Re-run failed jobs**.
 
 ## On a Mac: what you need
 

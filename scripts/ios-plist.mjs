@@ -10,8 +10,13 @@
  * the setup twice changes nothing the second time.
  */
 
-/** The words iOS shows when the app first asks (COPY-RULES: the ledger, plain and true). */
-export const MIC_USE = "Ethos records your voice to measure your pauses, pace and fillers.";
+/**
+ * The words iOS shows when the app first asks (COPY-RULES: the ledger,
+ * plain and true). A recording leaves the phone to be scored (OpenAI turns
+ * it into words, Anthropic writes the feedback; the AI consent sheet names
+ * both), so the ask says it is sent (5.1.1(ii): "clearly and completely").
+ */
+export const MIC_USE = "Ethos records your voice and sends each recording to be transcribed and scored for pauses, pace and fillers.";
 /* Every path to the camera (the review of #570): Video on the recorder,
    whose picture never leaves the phone; Settings' profile photo
    (components/picture/usePicture.tsx) and Upload's Take Video
@@ -105,6 +110,14 @@ export function plistKeyXml(xml, key) {
   return at ? xml.slice(at.valueStart, at.valueEnd) : null;
 }
 
+/**
+ * Portrait only, on an iPhone and on an iPad's compatibility frame (audit
+ * I2): every screen is laid out and checked as a portrait phone (the 33
+ * gates, STATE.md Checks), and a landscape phone would put the recorder,
+ * the tab bar and the sheets in 390pt of height.
+ */
+export const ORIENTATIONS = ["UIInterfaceOrientationPortrait"];
+
 /** Everything Ethos's Info.plist holds beyond Capacitor's template. */
 export const ETHOS_PLIST = {
   CFBundleDisplayName: "Ethos",
@@ -112,6 +125,8 @@ export const ETHOS_PLIST = {
   NSCameraUsageDescription: CAMERA_USE,
   CFBundleURLTypes: [{ CFBundleURLName: URL_SCHEME, CFBundleURLSchemes: [URL_SCHEME] }],
   WKAppBoundDomains: APP_BOUND_DOMAINS,
+  UISupportedInterfaceOrientations: ORIENTATIONS,
+  "UISupportedInterfaceOrientations~ipad": ORIENTATIONS,
   // HTTPS only, which is exempt: TestFlight stops asking about export rules.
   ITSAppUsesNonExemptEncryption: false,
 };
@@ -121,10 +136,27 @@ export function ethosPlist(xml) {
 }
 
 /**
- * The Xcode project: iPhone only (TARGETED_DEVICE_FAMILY 1; the template
- * says "1,2"). The web app is a 430pt column; an iPad runs the iPhone
- * build in its compatibility frame, and the store asks no iPad pictures.
+ * The app's entitlements (native/ios/App/App/App.entitlements, copied in by
+ * scripts/ios-setup.mjs): Sign in with Apple. Relative to ios/App, as Xcode
+ * reads CODE_SIGN_ENTITLEMENTS.
+ */
+export const ENTITLEMENTS = "App/App.entitlements";
+
+/**
+ * The Xcode project:
+ *   - iPhone only (TARGETED_DEVICE_FAMILY 1; the template says "1,2"). The
+ *     web app is a 430pt column; an iPad runs the iPhone build in its
+ *     compatibility frame, and the store asks no iPad pictures.
+ *   - The entitlements file on the App target's Debug and Release builds,
+ *     after each of its `INFOPLIST_FILE` lines (design.md B4). That is what
+ *     a Mac's Xcode signs with; CI archives unsigned and ios.yml puts the
+ *     same file on the archive before Apple's cloud signing.
+ * Any CODE_SIGN_ENTITLEMENTS already there goes first, so a second run
+ * leaves the file as the first one did.
  */
 export function ethosProject(pbxproj) {
-  return pbxproj.replace(/TARGETED_DEVICE_FAMILY = "?[0-9,]+"?;/g, "TARGETED_DEVICE_FAMILY = 1;");
+  return pbxproj
+    .replace(/TARGETED_DEVICE_FAMILY = "?[0-9,]+"?;/g, "TARGETED_DEVICE_FAMILY = 1;")
+    .replace(/^[ \t]*CODE_SIGN_ENTITLEMENTS = [^;\n]*;\n/gm, "")
+    .replace(/^([ \t]*)INFOPLIST_FILE = App\/Info\.plist;\n/gm, (line, indent) => `${line}${indent}CODE_SIGN_ENTITLEMENTS = ${ENTITLEMENTS};\n`);
 }

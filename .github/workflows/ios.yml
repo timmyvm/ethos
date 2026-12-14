@@ -3,11 +3,15 @@ name: iOS
 # The iPhone app (#570), built on GitHub's Mac so nobody needs one at hand.
 #
 # Every push that touches the app's native side makes the Xcode project
-# (`npx cap add ios`, then scripts/ios-setup.mjs) and archives it unsigned:
-# proof that it still compiles. On main, and from the Run workflow button,
-# it then signs the archive with the App Store Connect key (Apple's cloud
-# signing, no certificate on the runner) and uploads it to TestFlight.
-# docs/native/ios.md, "TestFlight from GitHub".
+# (`npx cap add ios`, then scripts/ios-setup.mjs), checks it is Ethos's (the
+# plugins the bridge loads, the web view's settings, portrait, the mic
+# words), archives it unsigned, and puts Sign in with Apple's entitlement on
+# the archive. On main, and from the Run workflow button, it then signs the
+# archive with the App Store Connect key (Apple's cloud signing, no
+# certificate on the runner), checks the entitlement survived the signing,
+# and uploads it to TestFlight. Every build also opens on an iPad simulator,
+# and the pictures are kept with the run. docs/native/ios.md, "TestFlight
+# from GitHub".
 #
 # Web changes need no build here: the app loads https://speakethos.com, so
 # they are in the app the moment Vercel deploys them.
@@ -20,6 +24,11 @@ on:
       - scripts/ios-*.mjs
       - .github/workflows/ios.yml
   workflow_dispatch:
+    inputs:
+      release:
+        description: "The App Store build: version 1.0.0 instead of 0.6"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -29,16 +38,20 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # The version TestFlight and the App Store show (#573): 0.5.1 now, then
-  # 0.6, 0.7 for each big step, and 1.0.0 for the first complete, tested
-  # build real people use. Each upload's build number is this workflow's run
-  # number (12; a re-run of it is 12.2), so it always climbs.
-  APP_VERSION: "0.5.1"
+  # The version TestFlight and the App Store show (#573): TestFlight builds
+  # are 0.6 until the App Store build, which is 1.0.0, made from the Run
+  # workflow button with "The App Store build" ticked. Each upload's build
+  # number is this workflow's run number (12; a re-run of it is 12.2), so it
+  # always climbs, past the 5.1 an earlier 1.0.0 carried.
+  APP_VERSION: ${{ inputs.release && '1.0.0' || '0.6' }}
+  # Sign in with Apple (design.md B4). The capability is on the App ID, so the
+  # profile Apple's cloud signing makes allows it.
+  ENTITLEMENTS: native/ios/App/App/App.entitlements
 
 jobs:
   app:
     runs-on: macos-26
-    timeout-minutes: 45
+    timeout-minutes: 60
     env:
       ARCHIVE: ${{ github.workspace }}/../Ethos.xcarchive
       # Upload only from main or the button, and only once the key exists.
@@ -75,6 +88,34 @@ jobs:
           npx cap sync ios
           node scripts/ios-setup.mjs
 
+      - name: Check the project is Ethos's
+        run: |
+          # The bridge loads only the classes cap sync listed (design.md C):
+          # Ethos's own plugin (Sign in with Apple) and the App Store's.
+          for CLASS in EthosNativePlugin NativePurchasesPlugin; do
+            grep -q "\"$CLASS\"" ios/App/App/capacitor.config.json \
+              || { echo "::error::$CLASS is not in packageClassList (ios/App/App/capacitor.config.json), so the bridge would never load it."; exit 1; }
+          done
+          grep -q '.package(name: "EthosNative"' ios/App/CapApp-SPM/Package.swift \
+            || { echo "::error::cap sync did not write native/ethos-native into ios/App/CapApp-SPM/Package.swift."; exit 1; }
+          # The web view's settings as the app reads them: no link previews,
+          # no pinch zoom, and purchases finished only after our server answers.
+          node -e '
+            const c = require("./ios/App/App/capacitor.config.json");
+            const want = {
+              "ios.allowsLinkPreview": c.ios?.allowsLinkPreview,
+              "ios.zoomEnabled": c.ios?.zoomEnabled,
+              "plugins.NativePurchases.autoFinishTransactions": c.plugins?.NativePurchases?.autoFinishTransactions,
+            };
+            for (const [k, v] of Object.entries(want)) console.log(k + ": " + v);
+            const bad = Object.keys(want).filter((k) => want[k] !== false);
+            if (bad.length) { console.log("::error::capacitor.config.json should say false for " + bad.join(", ")); process.exit(1); }
+            console.log("packageClassList: " + c.packageClassList.join(", "));'
+          # What a Mac's Xcode signs with (scripts/ios-plist.mjs ethosProject).
+          test -f ios/App/App/App.entitlements
+          test "$(grep -c 'CODE_SIGN_ENTITLEMENTS = App/App.entitlements;' ios/App/App.xcodeproj/project.pbxproj)" = 2 \
+            || { echo "::error::The App target should name App/App.entitlements in Debug and Release."; exit 1; }
+
       - name: Archive, unsigned
         run: |
           BUILD="${{ github.run_number }}"
@@ -92,12 +133,44 @@ jobs:
             CODE_SIGNING_ALLOWED=NO \
             MARKETING_VERSION="$APP_VERSION" \
             CURRENT_PROJECT_VERSION="$BUILD"
-          PLIST="$ARCHIVE/Products/Applications/App.app/Info.plist"
-          for KEY in CFBundleIdentifier CFBundleDisplayName CFBundleShortVersionString CFBundleVersion; do
+          APP="$ARCHIVE/Products/Applications/App.app"
+          PLIST="$APP/Info.plist"
+          for KEY in CFBundleIdentifier CFBundleDisplayName CFBundleShortVersionString CFBundleVersion NSMicrophoneUsageDescription; do
             echo "$KEY: $(/usr/libexec/PlistBuddy -c "Print :$KEY" "$PLIST")"
           done
+          # Portrait only, on an iPhone and in an iPad's frame (audit I2).
+          for KEY in UISupportedInterfaceOrientations 'UISupportedInterfaceOrientations~ipad'; do
+            ORIENT=$(/usr/libexec/PlistBuddy -c "Print :$KEY" "$PLIST" | tr -s ' \n' ' ')
+            echo "$KEY: $ORIENT"
+            case "$ORIENT" in
+              *Landscape*|*UpsideDown*) echo "::error::$KEY should be portrait only."; exit 1 ;;
+            esac
+          done
+          echo "Privacy manifests in the app:"
+          find "$APP" -name PrivacyInfo.xcprivacy | sed "s|$APP/||"
 
-      - name: Sign and upload to TestFlight
+      - name: Put the entitlements on the archive
+        run: |
+          # The archive is unsigned (CODE_SIGNING_ALLOWED=NO) and so carries no
+          # entitlements, and Apple's cloud signing at export keeps the ones
+          # the archive's signature holds (#572, design.md B4). Sign it ad hoc
+          # with App.entitlements first. Nested code first, or the outer
+          # signature refuses.
+          APP="$ARCHIVE/Products/Applications/App.app"
+          for DIR in "$APP/Frameworks" "$APP/PlugIns"; do
+            if [ -d "$DIR" ]; then
+              find "$DIR" -mindepth 1 -maxdepth 1 \( -name '*.framework' -o -name '*.dylib' -o -name '*.appex' \) \
+                -exec codesign --force --sign - --timestamp=none {} \;
+            fi
+          done
+          codesign --force --sign - --timestamp=none --entitlements "$ENTITLEMENTS" "$APP"
+          codesign -d --entitlements - --xml "$APP" > "$RUNNER_TEMP/ent-archive.plist"
+          plutil -p "$RUNNER_TEMP/ent-archive.plist"
+          grep -q com.apple.developer.applesignin "$RUNNER_TEMP/ent-archive.plist" \
+            || { echo "::error::Sign in with Apple is missing from the archive's entitlements."; exit 1; }
+          echo "- The archive carries Sign in with Apple's entitlement." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Sign for the App Store, and check the entitlement survived
         if: env.UPLOAD == 'true'
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
@@ -105,16 +178,19 @@ jobs:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: |
+          # The same signing the upload does, exported to a file first, so the
+          # signed app can be read before anything reaches TestFlight.
           KEY="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
           trap 'rm -f "$KEY"' EXIT
           printf '%s\n' "$ASC_KEY_P8" > "$KEY"
-          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          for DEST in export upload; do
+            cat > "$RUNNER_TEMP/ExportOptions-$DEST.plist" <<PLIST
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0">
           <dict>
             <key>method</key><string>app-store-connect</string>
-            <key>destination</key><string>upload</string>
+            <key>destination</key><string>$DEST</string>
             <key>teamID</key><string>$APPLE_TEAM_ID</string>
             <key>signingStyle</key><string>automatic</string>
             <key>manageAppVersionAndBuildNumber</key><false/>
@@ -122,14 +198,119 @@ jobs:
           </dict>
           </plist>
           PLIST
+          done
           xcodebuild -exportArchive \
             -archivePath "$ARCHIVE" \
-            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions-export.plist" \
+            -exportPath "$RUNNER_TEMP/signed" \
+            -allowProvisioningUpdates \
+            -authenticationKeyPath "$KEY" \
+            -authenticationKeyID "$ASC_KEY_ID" \
+            -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          IPA=$(ls "$RUNNER_TEMP"/signed/*.ipa | head -1)
+          rm -rf "$RUNNER_TEMP/payload"
+          unzip -q "$IPA" -d "$RUNNER_TEMP/payload"
+          SIGNED="$RUNNER_TEMP/payload/Payload/App.app"
+          echo "The signed app's entitlements:"
+          codesign -d --entitlements - --xml "$SIGNED" > "$RUNNER_TEMP/ent-signed.plist"
+          plutil -p "$RUNNER_TEMP/ent-signed.plist"
+          echo "The profile Apple's signing made:"
+          security cms -D -i "$SIGNED/embedded.mobileprovision" > "$RUNNER_TEMP/profile.plist"
+          for KEY_NAME in Name ExpirationDate Entitlements; do
+            echo "$KEY_NAME: $(/usr/libexec/PlistBuddy -c "Print :$KEY_NAME" "$RUNNER_TEMP/profile.plist")"
+          done
+          grep -q com.apple.developer.applesignin "$RUNNER_TEMP/ent-signed.plist" \
+            || { echo "::error::Apple's signing dropped Sign in with Apple's entitlement: the sheet would fail with ASAuthorizationError 1000. Is the capability on the App ID?"; exit 1; }
+          echo "- Apple's signing kept Sign in with Apple's entitlement in the exported app." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload to TestFlight
+        if: env.UPLOAD == 'true'
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+        run: |
+          KEY="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          trap 'rm -f "$KEY"' EXIT
+          printf '%s\n' "$ASC_KEY_P8" > "$KEY"
+          xcodebuild -exportArchive \
+            -archivePath "$ARCHIVE" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions-upload.plist" \
             -exportPath "$RUNNER_TEMP/export" \
             -allowProvisioningUpdates \
             -authenticationKeyPath "$KEY" \
             -authenticationKeyID "$ASC_KEY_ID" \
             -authenticationKeyIssuerID "$ASC_ISSUER_ID"
+          ls "$RUNNER_TEMP/export"
+
+      - name: Open it on an iPad (simulator)
+        run: |
+          # The App Store lets an iPad run this iPhone-only app in its
+          # compatibility frame, and App Review often reviews on one (2.4.1).
+          # A simulator build of the same project, opened on an iPad, at
+          # launch and once the first screen has painted, light and dark.
+          xcodebuild build \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/derived-sim" \
+            -skipPackagePluginValidation \
+            -quiet \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            MARKETING_VERSION="$APP_VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD"
+          SIMAPP="$RUNNER_TEMP/derived-sim/Build/Products/Release-iphonesimulator/App.app"
+          codesign --force --deep --sign - --timestamp=none "$SIMAPP"
+          PICK=$(xcrun simctl list devices available --json | node -e '
+            let s = "";
+            process.stdin.on("data", (d) => (s += d)).on("end", () => {
+              const ver = (rt) => (rt.match(/iOS-(\d+)-(\d+)/) || [0, 0, 0]).slice(1).map(Number);
+              const pads = Object.entries(JSON.parse(s).devices)
+                .filter(([rt]) => /SimRuntime\.iOS-/.test(rt))
+                .flatMap(([rt, ds]) => ds.map((d) => ({ ...d, rt })))
+                .filter((d) => d.name.startsWith("iPad"))
+                .sort((a, b) => { const [x, y] = ver(a.rt), [u, w] = ver(b.rt); return u - x || w - y; });
+              if (pads.length) console.log(pads[0].udid + " " + pads[0].name + " (" + pads[0].rt.split(".").pop() + ")");
+            });')
+          if [ -z "$PICK" ]; then echo "::error::No iPad simulator on this Mac image."; exit 1; fi
+          UDID="${PICK%% *}"
+          echo "iPad: ${PICK#* }"
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl ui "$UDID" appearance light
+          xcrun simctl install "$UDID" "$SIMAPP"
+          SHOTS="$RUNNER_TEMP/ipad"
+          mkdir -p "$SHOTS"
+          xcrun simctl launch "$UDID" com.speakethos.app
+          sleep 2
+          xcrun simctl io "$UDID" screenshot "$SHOTS/1-launch.png"
+          # Painted once a shot outweighs the launch screen's (Demos on the
+          # ground) by a quarter: the door's words and Demos's bubble.
+          BASE=$(stat -f%z "$SHOTS/1-launch.png")
+          for i in $(seq 1 30); do
+            sleep 2
+            xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/now.png" > /dev/null 2>&1 || continue
+            if [ "$(stat -f%z "$RUNNER_TEMP/now.png")" -gt $((BASE * 5 / 4)) ]; then echo "Painted after about $((2 + i * 2)) s."; break; fi
+          done
+          sleep 3
+          xcrun simctl io "$UDID" screenshot "$SHOTS/2-painted-light.png"
+          xcrun simctl ui "$UDID" appearance dark
+          sleep 4
+          xcrun simctl io "$UDID" screenshot "$SHOTS/3-painted-dark.png"
+          xcrun simctl shutdown "$UDID"
+          ls -l "$SHOTS"
+          echo "- It opens on an iPad (${PICK#* }); the pictures are this run's ipad artifact." >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Keep the iPad pictures
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ipad-${{ github.run_number }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/ipad/*.png
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Say what happened
         if: always()
@@ -139,5 +320,5 @@ jobs:
           elif [ "$UPLOAD" = "true" ]; then
             echo "Ethos $APP_VERSION ($BUILD) is uploaded. It appears in TestFlight once Apple has processed it, usually 10 to 30 minutes." >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "The app compiles (archived unsigned). Nothing was uploaded: uploads run on main or from the Run workflow button, once the App Store Connect key is saved." >> "$GITHUB_STEP_SUMMARY"
+            echo "The app compiles (archived unsigned, with the entitlement). Nothing was uploaded: uploads run on main or from the Run workflow button, once the App Store Connect key is saved." >> "$GITHUB_STEP_SUMMARY"
           fi

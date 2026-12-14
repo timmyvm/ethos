@@ -268,15 +268,67 @@ describe("the guard: never two haptics within 60 ms", () => {
     expect(vibrated).toEqual([6, 6]);
   });
 
-  it("counts from a sequence's last pulse: nothing lands inside Stop's double", () => {
+  it("counts from a sequence's last pulse: nothing lands inside Stop's double", async () => {
+    // The app: Stop is medium, then light at 100, so the guard runs to 160.
+    await warmApp();
+    haptic("recordStop");
+    now += 159;
+    haptic("tap");
+    await vi.advanceTimersByTimeAsync(100);
+    await settle();
+    expect(calls).toEqual(["impact:MEDIUM", "impact:LIGHT"]);
+    now += 1;
+    haptic("tap");
+    await settle();
+    expect(calls).toEqual(["impact:MEDIUM", "impact:LIGHT", "impact:LIGHT"]);
+    // Android: Stop is 20, 40, 20, its last pulse at 60, so the guard runs to 120.
     device();
     haptic("recordStop");
-    now += 120;
+    now += 119;
     haptic("tap");
     expect(vibrated).toEqual([[20, 40, 20]]);
-    now += 40;
+    now += 1;
     haptic("tap");
     expect(vibrated).toEqual([[20, 40, 20], 6]);
+  });
+
+  it("on Android counts from the pattern's own last pulse: a tap 70 ms into error is dropped (review, #571)", () => {
+    device();
+    haptic("error");
+    now += 70;
+    haptic("tap");
+    // A second vibrate() would cancel the rest of error's pattern.
+    expect(vibrated).toEqual([[30, 40, 30, 40, 30]]);
+    now += 129;
+    haptic("tap");
+    expect(vibrated).toEqual([[30, 40, 30, 40, 30]]);
+    now += 1;
+    haptic("tap");
+    expect(vibrated).toEqual([[30, 40, 30, 40, 30], 6]);
+  });
+
+  it("never cuts a vibration off: a long last pulse holds the guard to its end", () => {
+    device();
+    haptic("pactKept");
+    now += 169;
+    haptic("tap");
+    expect(vibrated).toEqual([[30, 50, 90]]);
+    now += 1;
+    haptic("tap");
+    expect(vibrated).toEqual([[30, 50, 90], 6]);
+  });
+
+  it("an outranking moment waits for the pattern too, on Android", () => {
+    device();
+    haptic("recordStop");
+    now += 10;
+    haptic("error");
+    expect(vibrated).toEqual([[20, 40, 20]]);
+    // Stop's last pulse starts at 60: error waits to 120, not to the app's 160.
+    vi.advanceTimersByTime(109);
+    expect(vibrated).toEqual([[20, 40, 20]]);
+    vi.advanceTimersByTime(1);
+    expect(vibrated).toEqual([[20, 40, 20], [30, 40, 30, 40, 30]]);
   });
 
   it("a moment that outranks the one before waits out the guard instead of being lost", () => {

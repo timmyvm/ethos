@@ -18,7 +18,9 @@
  *  - the Settings switch (Accessibility, Haptics: `prefs.haptics`) is the
  *    one opt-out, read at every call;
  *  - never two haptics within 60 ms (`GUARD_MS`, counted from the last
- *    pulse of the one before): a moment that comes inside the guard is
+ *    pulse of the one before, on the rendering this device played: the
+ *    native steps in the app, the pattern on Android, held to a long
+ *    pulse's end so a vibration is never cut off): a moment that comes inside the guard is
  *    dropped, unless it outranks the one before (a recording starting
  *    over the tap that asked for it), which waits out the guard instead;
  *  - a phone with no Taptic Engine (an iPad) is respected silently: every
@@ -272,6 +274,32 @@ export function spanOf(r: Pick<Rendering, "native">): number {
   return Math.max(0, ...r.native.map((s) => s.at));
 }
 
+/**
+ * The last pulse of a vibration pattern (on, off, on), ms from its
+ * start, held late enough that the guard runs to the pattern's end: a
+ * second `navigator.vibrate` cancels whatever of the first is left, so
+ * a pulse longer than the guard (the pact's 90) is never cut off.
+ */
+export function vibrateSpanOf(r: Pick<Rendering, "vibrate">): number {
+  const p = typeof r.vibrate === "number" ? [r.vibrate] : [...r.vibrate];
+  let at = 0;
+  let lastOn = 0;
+  let end = 0;
+  p.forEach((ms, i) => {
+    if (i % 2 === 0 && ms > 0) {
+      lastOn = at;
+      end = at + ms;
+    }
+    at += Math.max(0, ms);
+  });
+  return Math.max(lastOn, end - GUARD_MS);
+}
+
+/** The span the guard counts from, on the rendering this device plays (the review of #571). */
+export function spanOn(env: "native" | "vibrate", r: Rendering): number {
+  return env === "vibrate" ? vibrateSpanOf(r) : spanOf(r);
+}
+
 /* ------------------------------------------------------------------ */
 /* Where we are                                                        */
 /* ------------------------------------------------------------------ */
@@ -493,7 +521,7 @@ export function haptic(moment: Moment, opts: HapticOptions = {}): void {
               .flatMap((p, i) => (i === 0 ? p : [24, ...p])),
             safari: one.safari,
           };
-    const wait = admit(one.rank, spanOf(r));
+    const wait = admit(one.rank, spanOn(env, r));
     if (wait === null) return;
     const play = () => (env === "native" ? playNative(r) : playVibrate(r));
     if (wait > 0) setTimeout(play, wait);

@@ -2,7 +2,7 @@
 
 Ethos has been live on speakethos.com since 28 Nov 2026 (main 5fb7b47). The engine, the daily loop, and streaks and progress have shipped. The paywall is built, but checkout is switched off, so nobody can pay yet.
 
-How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #570). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
+How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #571). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
 
 ## Waiting on Timothy
 
@@ -21,7 +21,7 @@ How to use this file: read it top to bottom. Sections and the lines inside them 
 - [Timothy] S. **Supabase Auth settings.**
   - Raise the JWT expiry from 1 h to 1 day (speed fix 9). It takes about 970 ms off the day's first open, which is 2.6 s today. No code assumes a one-hour token (checked 18 Nov). Trade-off: a stolen token lives longer. **Claude: yes.**
   - Email sign-ups stop at about 30 an hour ("Too many tries in a row"). Raise the limit to about 500 an hour and send through Resend, Postmark or SES with SPF and DKIM.
-- [Timothy] M. **Apple Developer account.** It blocks the native iPhone app (see Roadmap). Also answer: Swift rewrite or Capacitor wrap.
+- [Timothy] M. **Apple Developer account.** It blocks signing, TestFlight and the App Store for the iPhone app (see Roadmap). Then the first sitting on a Mac: docs/native/ios.md steps 1 to 11, the Supabase redirect URL (step 11) included.
 - [Timothy] S. **One sitting with your iPhone**, on the account /active lets in:
   1. docs/reminders-ops.md step 6: Home Screen, record, Remind me, Allow, then Send a test with the app closed.
   2. Playback: is it still silent (12 Nov, #458)? If so, Claude switches Apple devices to MP4, once one take proves Whisper reads MP4 (lib/speech-recorder.ts:23 records WebM Opus).
@@ -52,10 +52,10 @@ How to use this file: read it top to bottom. Sections and the lines inside them 
 - Known manual step: a plan paid for an account deleted in the gap is refunded by hand.
 - Blocked by: Vercel Pro and the Premium cost call. (The Terms line shipped as #543.)
 
-**Native iPhone app** (#401). [either] L
-- Decided: Ethos goes native (Timothy, 31 Oct). The App Store sells one monthly price through Apple, A$12.99 (the ladder's first step), so the web is never dearer. Premium belongs to the account, so a web plan works in the app (Guideline 3.1.3(b)). Sign in with Apple ships with this build.
-- Left: the shell; the App Store product and its in-app purchase; a server path that turns Apple's notifications into Premium (`premium_source` allows only 'code' or 'stripe', supabase/migrations/0012_price_ladder.sql:41); the Apple provider in Supabase; native push for reminders (Web Push today); the App Store page.
-- The shell question (Swift or Capacitor): the web app already expects a web-view shell. Restore purchases shows for an `EthosApp/` user agent (lib/settings-index.ts:125) and talks to the shell through `ethos:restore-purchases` events. A wrap keeps every screen; a Swift app redraws them all. **Claude leans wrap.**
+**Native iPhone app** (#401, #570). [either] L
+- Built (#570): the Capacitor shell around the live site, Google sign-in through the system sheet, reminders said as not in the app yet, the icon, launch screen and offline page. `ios/` is generated on the Mac (docs/native/ios.md).
+- Left, on Timothy: the Mac sitting (runbook steps 1 to 11) and the Apple Developer account.
+- Left, once the account exists: Sign in with Apple (Guideline 4.8, Timothy 11 Nov: "ill add a sign in with apple once we move to native"); the App Store product at A$12.99 and its in-app purchase (3.1.1), with StoreKit's restore answering `ethos:restore-purchases` (the shell answers at once today); a server path that turns Apple's notifications into Premium (`premium_source` allows only 'code' or 'stripe', supabase/migrations/0012_price_ladder.sql:41); native push for reminders (@capacitor/push-notifications and an APNs key; the web view has no Web Push); the App Store page and the review notes (runbook step 19).
 - Blocked by: the Apple Developer account. A link inside the app to the cheaper web price also waits until 1 Mar 2027 (see Deadlines).
 
 **Marketing site** (build order step 5, after payments). [either] L

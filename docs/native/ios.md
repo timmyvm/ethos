@@ -1,0 +1,99 @@
+# The iPhone app, on a Mac
+
+Ethos for iPhone is a Capacitor 9 shell around the live site (DECISIONS #570). The app opens https://speakethos.com in a web view, so every deploy is in the app the moment it ships. What the app adds: Google sign-in through the system browser's sheet, the mic and camera asks in our words, a launch screen that hands over to the web splash without moving, a status bar that follows the app's theme, an offline page, and native haptics (built beside this, #571).
+
+The repo holds the setup: `capacitor.config.ts`, `native/` (the offline page and the iOS pictures and launch screen), `scripts/ios-setup.mjs`. The `ios/` folder is generated on the Mac in step 2, because Capacitor's tools need macOS. Once it exists, it is committed and changes like any other code.
+
+## What you need
+
+- A Mac with **Xcode 27** or newer (Capacitor 9's minimum), from the App Store.
+- **Node 24** or newer. Capacitor 9's command line refuses older versions. Check with `node -v`; install from nodejs.org if it says 22 or lower.
+- Your iPhone and its cable.
+- The **Apple Developer account** (A$149 a year). You can run the app on your own iPhone without it for 7 days at a time; TestFlight and the App Store need it.
+- No CocoaPods. The project uses Swift Package Manager, which Xcode already has.
+
+## Build it and run it on your iPhone
+
+1. Get the code and install it:
+   ```
+   git pull
+   npm ci
+   ```
+2. Make the iOS project (first time only):
+   ```
+   npx cap add ios
+   ```
+3. Make it Ethos's: the icon, the launch screen, the mic and camera words, the sign-in scheme, the app-bound domains, iPhone only.
+   ```
+   node scripts/ios-setup.mjs
+   ```
+   Run this again after every `npx cap sync ios`. It is safe to run twice.
+4. Copy the config and plugins into the project:
+   ```
+   npx cap sync ios
+   node scripts/ios-setup.mjs
+   ```
+5. Commit the new `ios/` folder (`git add ios && git commit`), so the project is tracked from now on.
+6. Open it in Xcode:
+   ```
+   npx cap open ios
+   ```
+7. In Xcode, click **App** in the left column, then the **App** target, then **Signing & Capabilities**. Tick **Automatically manage signing** and pick your team (your Apple ID works before the developer account exists). The bundle identifier must read `com.speakethos.app`.
+8. Plug in the iPhone and unlock it. On the iPhone: Settings, Privacy & Security, **Developer Mode**, on (it restarts). Tap Trust when it asks about the Mac.
+9. In Xcode's top bar, pick your iPhone as the destination and press **Run** (the triangle). The first build takes a few minutes while Swift Package Manager fetches Capacitor.
+10. On the iPhone, check:
+    - The launch screen shows Demos on white (on black-grey in dark mode), then the wordmark rises under him without him moving.
+    - Record works, and the mic ask reads "Ethos records your voice to measure your pauses, pace and fillers."
+    - Settings, Appearance, Dark: the status bar's clock turns light. Light: dark.
+    - Sign in with Google opens a sheet over the app and comes back signed in (needs step 11 first).
+    - Settings, Notifications reads "Daily reminder, Not yet".
+    - Airplane mode, then force-quit and open the app: it opens on what it last saw (the service worker) or on "You're offline" with Try again.
+
+## Supabase: let Google come back to the app
+
+11. Supabase dashboard, your project, **Authentication**, **URL Configuration**, **Redirect URLs**, Add URL:
+    ```
+    com.speakethos.app://auth/callback
+    ```
+    Save. Without this Supabase refuses the app's sign-in and sends people to the site instead. The web's own entries stay as they are.
+
+## TestFlight
+
+12. App Store Connect (appstoreconnect.apple.com), **Apps**, **+**, New App: platform iOS, name **Ethos**, language English (Australia), bundle ID `com.speakethos.app`, SKU `ethos-ios`.
+13. In Xcode: set the destination to **Any iOS Device**, then **Product**, **Archive**. When the Organizer opens, **Distribute App**, **App Store Connect**, **Upload**.
+14. In App Store Connect, the build appears under **TestFlight** after 10 to 30 minutes of processing. Add yourself under **Internal Testing**, install **TestFlight** on the iPhone, and install Ethos from there.
+15. Each new build: raise the **Build** number in Xcode (App target, General, Identity) and archive again. Web changes need no new build: they are live in the app as soon as Vercel deploys.
+
+## Before the App Store: what Apple will ask for
+
+These wait on the developer account. Claude builds each one once you say the account exists.
+
+16. **Sign in with Apple (Guideline 4.8).** An app that offers Google sign-in must also offer an equivalent option that keeps the email private, and in practice that is Sign in with Apple. Needed: the Sign in with Apple capability on the App ID; a Services ID, a key and your Team ID entered in Supabase, Authentication, Providers, Apple; then the button on the sign-in and sign-up screens (iOS app first, the web after).
+17. **In-app purchase (Guideline 3.1.1).** Premium bought inside the app must go through Apple. The plan (#401): one monthly subscription at **A$12.99**, the ladder's first step, so the web is never dearer; a plan bought on the web keeps working in the app (3.1.3(b)). Needed:
+    - App Store Connect: Agreements, Tax and Banking signed; a subscription group "Premium" with one product, `com.speakethos.app.premium.monthly`, A$12.99.
+    - A server path that turns Apple's App Store Server Notifications into Premium on the account. The database allows only 'code' and 'stripe' as Premium's source today (`supabase/migrations/0012_price_ladder.sql:41`), so this is a migration too.
+    - **Restore purchases.** Settings, Plan shows the row only inside the app (its user agent says `EthosApp/`). The page sends `ethos:restore-purchases` and waits for `ethos:restore-purchases-done` before reading the plan again. Today the app answers at once (`lib/native-shell.ts`), so the row brings back whatever plan the account holds, a web plan included. With in-app purchase, the app will ask StoreKit to restore, send the transactions to the server to check, and answer when the server has the plan.
+    - A link from the app to the cheaper web price waits for the Federal Court order to take effect in Australia, 1 March 2027 at the latest (future.md, Deadlines).
+18. **Native push for reminders.** The app's web view has no Web Push, so the app says "Reminders come to the app in a later update." and never asks. Needed: an APNs key (.p8) from the developer account, `@capacitor/push-notifications`, a device-token table and a sender path beside the Web Push one (`app/api/push/cron`).
+19. **App Review notes.** Paste into App Store Connect, App Review Information:
+    - A **demo account** (email and password) with a few recordings on it, made for review only.
+    - "Ethos measures how you speak. Tap Record on Today, speak for a minute, and the app scores your pauses, pace and fillers."
+    - Guideline 4.2 (minimum functionality, the rule apps that load a website get rejected under): name what is native. The mic is the app's own permission, sign-in runs in the system browser's sheet, taps and results play the iPhone's own haptics (#571), and the launch screen, the status bar that follows the theme and the offline page are native.
+    - Guideline 5.1.1(v), account deletion: Settings, Privacy and data, **Delete my account** deletes the account and everything in it.
+    - The privacy policy URL: https://speakethos.com/privacy.
+
+## Decisions baked in (DECISIONS #570)
+
+- **The app loads the live site** (`server.url`). Capacitor calls this "not intended for production" because the app needs the network to open, and Apple can reject a thin website wrapper (4.2). The native pieces above are the answer to 4.2; the offline page and the service worker are the answer to the network.
+- **App-bound domains are on** (Info.plist `WKAppBoundDomains`: speakethos.com, www.speakethos.com, localhost; `limitsNavigationsToAppBoundDomains`). WKWebView runs a service worker only for app-bound domains, and the worker is what lets the app open offline and keep the lesson pictures cached. The cost: the web view can load only those domains. Every other site already opens in the system browser (the shell sends it there), but a Vercel preview URL will not load inside the app unless its host is added to the list, and the list holds at most 10.
+- **Google opens in the system browser's sheet.** Google refuses sign-in inside an embedded web view (`disallowed_useragent`). If iOS asks "Open in Ethos?" when the sheet hands back, that is iOS confirming the app's own link; a later change can move the sheet to Apple's dedicated sign-in session, which does not ask.
+- **The keyboard is the web's.** The Capacitor keyboard plugin is not installed: when it loads it removes WebKit's own keyboard handling, and the web app is built for that handling (the keyboard covers the page, the visual viewport shrinks, `lib/keyboard-up.ts` keeps the tap above it).
+- **iPhone only, not locked to portrait.** The web app is a 430pt column with no orientation lock, so the app keeps the template's portrait and landscape. iPads run the iPhone build.
+- **Android is out of scope** for now.
+
+## When something goes wrong
+
+- `npx cap` says it needs Node 24: install Node 24 and run `npm ci` again.
+- A white screen with no offline page: in Safari on the Mac, **Develop**, your iPhone, **Ethos** opens the web inspector for the app's web view (debug builds only).
+- Sign-in comes back to the site instead of the app: step 11 is missing or has a typo.
+- The icon or launch screen is Capacitor's: step 3 did not run after the last `npx cap sync ios`.

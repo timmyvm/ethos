@@ -49,16 +49,31 @@ const HEARD = "ethos.xp.heard";
  * XP today's ticks are owed once per climb this phone has not heard
  * (`xpTicksOwed`): read and marked in one go, so a second visit to You
  * with the same XP is quiet.
+ *
+ * An empty store is seeded silently with today's number (plan.md
+ * section 4, owed once): the first visit after this shipped, cleared
+ * storage, a private window and the iPhone app's first launch (its
+ * storage is not Safari's) hear nothing; only a rise after the seed
+ * plays. The key is marked heard only when a sound could play: a visit
+ * before any tap, or with Sound off, leaves the climb owed.
  */
 export function claimXpTicks(today: number, day: string): boolean {
+  let raw: string | null = null;
+  let heard: { day: string; xp: number } | null = null;
+  try {
+    raw = localStorage.getItem(HEARD);
+    const parsed = raw ? (JSON.parse(raw) as { day?: unknown; xp?: unknown }) : null;
+    heard = parsed && typeof parsed.day === "string" && typeof parsed.xp === "number" ? { day: parsed.day, xp: parsed.xp } : null;
+  } catch {}
+  if (!heard) {
+    try {
+      localStorage.setItem(HEARD, JSON.stringify({ day, xp: today }));
+    } catch {}
+    return false;
+  }
   /* Nothing can sound yet (no tap this visit, or Sound off): the climb
      stays owed for a visit that can hear it. */
   if (!canSound()) return false;
-  let heard: { day: string; xp: number } | null = null;
-  try {
-    const raw = localStorage.getItem(HEARD);
-    heard = raw ? (JSON.parse(raw) as { day: string; xp: number }) : null;
-  } catch {}
   const owed = xpTicksOwed(today, day, heard);
   if (owed) {
     try {

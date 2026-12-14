@@ -596,17 +596,9 @@ const since = async (page, from) => (await vib(page)).slice(from);
     felt = (await since(page, at)).filter((v) => v.t >= opened - 50);
     const tiers = ["streakDay", "streakBest", "streakMilestone", "streakCentury", "streakYear"];
     const tier = felt.find((v) => tiers.some((m) => same(v.p, P(m))));
-    if (tier) {
-      /* The plan's one moment from the light: its chime, its roll and its settle are in the pattern. */
-      ok("the streak's moment is felt as one pattern from the flame's light (streakDay or its tier)", Math.abs(tier.t - opened - marks.light) <= 160, JSON.stringify({ felt, opened: Math.round(opened), marks }));
-      ok("and nothing else lands on the roll: no stray buzz after the count turns", felt.filter((v) => v !== tier && v.t > tier.t && v.t < tier.t + 900).length === 0, JSON.stringify(felt));
-    } else {
-      /* LAND STEP: StreakMoment (WP6) moves to streakDay; until then it plays the flame and the day. */
-      const flame = felt.find((v) => same(v.p, P("streakFlame")));
-      const day = felt.find((v) => same(v.p, P("weekFill")));
-      ok(`the streak's flame is felt as it lights (streakFlame, ${P("streakFlame")})`, !!flame && Math.abs(flame.t - opened - marks.light) <= 160, JSON.stringify({ felt, opened: Math.round(opened), marks }));
-      ok(`and its count and today's day as they roll (weekFill, ${P("weekFill")})`, !!day && Math.abs(day.t - opened - marks.roll) <= 160, JSON.stringify({ felt, marks }));
-    }
+    /* The plan's one moment from the light: its chime, its roll and its settle are in the pattern. */
+    ok("the streak's moment is felt as one pattern from the flame's light (streakDay or its tier)", !!tier && Math.abs(tier.t - opened - marks.light) <= 160, JSON.stringify({ felt, opened: Math.round(opened), marks }));
+    ok("and nothing else lands on the roll: no stray buzz after the count turns", !!tier && felt.filter((v) => v !== tier && v.t > tier.t && v.t < tier.t + 900).length === 0, JSON.stringify(felt));
     at = (await vib(page)).length;
     await page.locator("[data-streak-moment] [data-continue]").tap();
     await sleep(300);

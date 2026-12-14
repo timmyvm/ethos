@@ -59,7 +59,6 @@ Every pattern, and every glance laid out from `glanceHaptics`, keeps `HAPTIC_BUD
 | `recordStart` | the take starts: the mic open, the clock running (the recorder, Hostile Q&A) | heavy | 30 | 1 |
 | `recordStop` | Stop claims the take (the recorder); Done, once the mic is closed (Hostile Q&A); Stop on the say test | heavy, medium at 100 | 30, 40, 20 | 1 |
 | `spin` | a reel starts (Today's topic, the roulette, the boss wheel), as the spin tap's TapTick | medium | 20 | 0 |
-| `reelTick` | removed (#306): each candidate taking the reel's window, at least 68 ms apart (the guard and 8 for a late timer, `SPIN.tickGap`), kept while components/Reel.tsx calls it | medium | 20 | 0 |
 | `reelLand` | the reel's stop, or a tap that lands it early: one tick | medium | 20 | 0 |
 | `cutIn` | Hostile Q&A's next question arrives | heavy, medium at 90 | 20, 40, 20 | 1 |
 | `lineCross` | the glance's count passes your line, with its note (#537) | 7: .50/.50 \| heavy 7 | 20 | 1 |
@@ -83,9 +82,6 @@ Every pattern, and every glance laid out from `glanceHaptics`, keeps `HAPTIC_BUD
 | `streakMilestone` | the streak on 7, 14 or 30 days | 66: .50, 196: .60, 326: .75, 456: 1/.80, 536: 1/.80, 656: .50/.95, boom 536 to 716 \| heavy x4, success, heavy | 0, 66, 20, 110, 20, 110, 20, 110, 50, 30, 50, 70, 20 | 2 |
 | `streakCentury` | the streak on 50, 100 or 200 days | as `streakMilestone`, boom 536 to 776 | as `streakMilestone`, the second pulse 80 then 40 | 2 |
 | `streakYear` | the streak on 365 days, and each year after | as `streakMilestone`, boom 536 to 836 | as `streakMilestone`, the second pulse 100 then 20 | 2 |
-| `scoreSettle` | removed: the trait ring's real rise, kept while app/practice/[trait]/page.tsx calls it (it becomes `ding`) | medium | 20 | 0 |
-| `streakFlame` | removed: the streak's flame lighting, kept while components/StreakMoment.tsx calls it | heavy | 20 | 1 |
-| `weekFill` | removed: the streak's count rolling, kept while components/StreakMoment.tsx calls it | success | 30 | 2 |
 | `hop` | the Paw landing on its step on the price ladder, only under a person's own tap or drag | medium | 20, 40, 20 | 1 |
 | `purchaseDone` | the Shop's buy landing: a confirmation, never a payoff | medium | 20 | 0 |
 | `saved` | a thing asked for is kept: the reminder's hour, a word saved | medium | 20 | 0 |

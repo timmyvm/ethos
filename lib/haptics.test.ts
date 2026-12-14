@@ -54,8 +54,8 @@ import {
   type Moment,
 } from "./haptics";
 import { nativeHapticsStateForTests, resetNativeHapticsForTests, NATIVE_HAPTIC_OFFSET_MS, NATIVE_LOOKAHEAD_MS } from "./native-haptics";
-import { SPIN, spinTicks } from "./motion";
 import { SOUND_HITS } from "./sound-recipes";
+import { resetAudioSessionForTests, setAudioSession } from "./audio-session";
 
 /* Each sound's landing (plan 5.1): the score's own table, so a pattern moves when its sound does. */
 const SOUND_LANDS: Record<string, number> = Object.fromEntries(Object.entries(SOUND_HITS).map(([id, h]) => [id, h.land]));
@@ -130,6 +130,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   resetHapticsForTests();
   resetNativeHapticsForTests();
+  resetAudioSessionForTests();
 });
 
 describe("the vocabulary (#571, plan 2D)", () => {
@@ -143,9 +144,9 @@ describe("the vocabulary (#571, plan 2D)", () => {
 
   it("a moment out of the plan stays only while the call site it names still asks for it", () => {
     const left = MOMENT_NAMES.filter((m) => "removed" in MOMENTS[m]);
-    expect(left.sort()).toEqual(["reelTick", "scoreSettle", "streakFlame", "weekFill"]);
+    expect(left.sort()).toEqual([]);
     for (const m of left) {
-      const file = (MOMENTS[m] as { removed: string }).removed.split(" ")[0];
+      const file = (MOMENTS[m] as unknown as { removed: string }).removed.split(" ")[0];
       // When this fails, the call site has moved on: delete the moment, its rows in the tables and this name.
       expect(readFileSync(file, "utf8"), `${m} in ${file}`).toContain(`"${m}"`);
     }
@@ -540,6 +541,20 @@ describe("where a moment plays", () => {
     expect(ethos).toEqual([]);
   });
 
+  it("Chrome on Android has no session to read: a take's own playback (lib/audio-session.ts) still drops every moment", () => {
+    device();
+    vi.stubGlobal("navigator", { userAgent: ANDROID, vibrate: (p: number | number[]) => (vibrated.push(p), true) });
+    setAudioSession("playback");
+    haptic("starLand");
+    now += 600;
+    haptic("tap");
+    expect(vibrated).toEqual([20]);
+    setAudioSession("auto");
+    now += 600;
+    haptic("starLand");
+    expect(vibrated.length).toBe(2);
+  });
+
   it("Settings offers the row on the app's phone, not its iPad, which has no Taptic Engine", () => {
     device({ ua: IPHONE_APP, vibrates: false, app: true });
     expect(hapticsHere()).toBe(true);
@@ -684,18 +699,6 @@ describe("the guard: never two pulses within 60 ms", () => {
     now += 1;
     vi.advanceTimersByTime(1);
     expect(vibrated).toEqual([[0, 6, 20, 80, 35], [0, 6, 35, 45, 20]]);
-  });
-
-  it("a reel's every tick plays, its timers a few ms late, after the spin that started it (review, #571)", () => {
-    device();
-    const ticks = spinTicks(SPIN.lead + 1);
-    haptic("spin");
-    // Each timer fires late, alternately 3 ms and on time, as a busy phone's do.
-    ticks.forEach((at, i) => {
-      now = 10_000 + at + (i % 2 === 0 ? 3 : 0);
-      haptic("reelTick");
-    });
-    expect(vibrated).toEqual([20, ...ticks.map(() => 20)]);
   });
 
   it("a moment that outranks a tap's echo waits out the guard instead of being lost: Record's press, then the take", () => {

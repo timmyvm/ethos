@@ -76,7 +76,6 @@
  * | recordStart     | the take starts: the mic is open and the clock runs           | heavy                                                              | 30                                 | 1    |
  * | recordStop      | Stop claims the take                                          | heavy, medium at 100                                               | 30, 40, 20                         | 1    |
  * | spin            | a reel starts, as the spin tap's TapTick                      | medium                                                             | 20                                 | 0    |
- * | reelTick        | removed (#306): kept while components/Reel.tsx still calls it | medium                                                             | 20                                 | 0    |
  * | reelLand        | the reel's stop: one tick                                     | medium                                                             | 20                                 | 0    |
  * | cutIn           | Hostile Q&A's next question arrives                           | heavy, medium at 90                                                | 20, 40, 20                         | 1    |
  * | lineCross       | the glance's count passes your line (#537)                    | 7: .50/.50 \| heavy 7                                              | 20                                 | 1    |
@@ -100,9 +99,6 @@
  * | streakMilestone | the streak on 7, 14 or 30 days                                | 66: .50, 196: .60, 326: .75, 456: 1/.80, 536: 1/.80, 656: .50, boom 536 to 716 \| heavy x4, success, heavy | 0, 66, 20, 110, 20, 110, 20, 110, 50, 30, 50, 70, 20 | 2    |
  * | streakCentury   | the streak on 50, 100 or 200 days                             | as streakMilestone, boom 536 to 776                                | as streakMilestone, the second pulse 80 | 2    |
  * | streakYear      | the streak on 365 days, and each year                         | as streakMilestone, boom 536 to 836                                | as streakMilestone, the second pulse 100 | 2    |
- * | scoreSettle     | removed: kept while app/practice/[trait]/page.tsx calls it    | medium                                                             | 20                                 | 0    |
- * | streakFlame     | removed: kept while components/StreakMoment.tsx calls it      | heavy                                                              | 20                                 | 1    |
- * | weekFill        | removed: kept while components/StreakMoment.tsx calls it      | success                                                            | 30                                 | 2    |
  * | hop             | the Paw landing on its step, only under a person's own touch  | medium                                                             | 20, 40, 20                         | 1    |
  * | purchaseDone    | the Shop's buy landing: a confirmation                        | medium                                                             | 20                                 | 0    |
  * | saved           | a thing asked for is kept: the reminder's hour, a word saved  | medium                                                             | 20                                 | 0    |
@@ -120,6 +116,7 @@
  * nobody touched.
  */
 
+import { takePlaying } from "./audio-session";
 import { isNativeApp } from "./native";
 import {
   loadNativeHaptics,
@@ -238,14 +235,6 @@ export const MOMENTS = {
   recordStart: { where: "the take starts", native: at0("heavy"), vibrate: 30, safari: "none", rank: 1 },
   recordStop: { where: "Stop claims the take", native: [heavy(0), medium(100)], vibrate: [30, 40, 20], safari: "tick", rank: 1 },
   spin: { where: "a reel starts, as the spin tap's TapTick", native: at0("medium"), vibrate: 20, safari: "tick", rank: 0 },
-  reelTick: {
-    where: "each candidate taking the reel's window, 68 ms apart at least",
-    native: at0("medium"),
-    vibrate: 20,
-    safari: "none",
-    rank: 0,
-    removed: "components/Reel.tsx (the reel loses its per-cell ticks, #306; WP7)",
-  },
   reelLand: { where: "the reel's stop: one tick", native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
   cutIn: { where: "Hostile Q&A's next question arrives", native: [heavy(0), medium(90)], vibrate: [20, 40, 20], safari: "none", rank: 1 },
 
@@ -472,32 +461,6 @@ export const MOMENTS = {
     safari: "none",
     rank: 2,
   }),
-
-  /* ---- out of the plan, kept while a call site still asks ---- */
-  scoreSettle: {
-    where: "a trait ring's real rise",
-    native: at0("medium"),
-    vibrate: 20,
-    safari: "none",
-    rank: 0,
-    removed: "app/practice/[trait]/page.tsx (the rise becomes `ding`; WP7)",
-  },
-  streakFlame: {
-    where: "the streak's flame lighting",
-    native: at0("heavy"),
-    vibrate: 20,
-    safari: "none",
-    rank: 1,
-    removed: "components/StreakMoment.tsx (replaced by `streakDay` and the tiers; WP6)",
-  },
-  weekFill: {
-    where: "the streak's count rolling and today's day filling",
-    native: notice("success"),
-    vibrate: 30,
-    safari: "none",
-    rank: 2,
-    removed: "components/StreakMoment.tsx (replaced by `streakDay` and the tiers; WP6)",
-  },
 
   /* ---- confirmations and the rest ---- */
   hop: { where: "the Paw landing on its step, under a person's own touch", native: at0("medium"), vibrate: [20, 40, 20], safari: "none", rank: 1, gesture: true },
@@ -815,14 +778,14 @@ export function hapticsHere(): boolean {
 /**
  * A take playing back: the kit never plays over the person's voice.
  * WebKit states it on `navigator.audioSession` (components/TakeAudio.tsx
- * asks for "playback" while a take sounds, lib/audio-session.ts).
- * LAND STEP: read lib/audio-session.ts's own report once WP2 adds it,
- * which also covers Chrome, where the session has no state to read.
+ * asks for "playback" while a take sounds); lib/audio-session.ts's
+ * `takePlaying` also counts that ask where the browser has no session
+ * to read (Chrome, Android) and any unmuted <audio> or <video> sounding.
  */
 function playingBack(): boolean {
   try {
     const s = (navigator as { audioSession?: { type?: string } } | undefined)?.audioSession;
-    return s?.type === "playback";
+    return s?.type === "playback" || takePlaying();
   } catch {
     return false;
   }

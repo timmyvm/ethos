@@ -43,7 +43,7 @@ import { TipLine, TipStrip } from "@/components/rep/TipStrip";
 import { splitPrompt } from "@/lib/tip-labels";
 import { TopicCard } from "@/components/rep/TopicCard";
 import { StreakMoment } from "@/components/StreakMoment";
-import { momentShownOn, streakMoment, type StreakMomentView } from "@/lib/streak-moment";
+import { longestEarlierRun, momentShownOn, streakMoment, type StreakMomentView } from "@/lib/streak-moment";
 import { FeltCheck, FeltStage } from "@/components/tester/FeltCheck";
 import { MatchCheck } from "@/components/tester/MatchCheck";
 import { TesterPaused } from "@/components/tester/TesterPaused";
@@ -154,7 +154,7 @@ import {
   underRecord,
 } from "@/lib/rep-screen";
 import { yourLine, lineWords } from "@/lib/your-line";
-import { silenceAll, unlockSound } from "@/lib/sound";
+import { holdAwake as holdSoundAwake, silenceAll, unlockSound } from "@/lib/sound";
 import { holdAwake } from "@/lib/wake-lock";
 import { speechRecorder } from "@/lib/speech-recorder";
 import { computeStreak, repairAfterTake, repairState, type RepairState } from "@/lib/streak";
@@ -619,6 +619,12 @@ function RepScreen() {
      end missing. A recorder holds the screen for its take. */
   const takeLive = phase === "recording" || phase === "analyzing";
   useEffect(() => (takeLive ? holdAwake() : undefined), [takeLive]);
+  /* The sound kit stays awake from Stop's press while the take is scored
+     (lib/sound.ts holdAwake, plan section 4): an iPhone does not promise
+     to wake a context outside a tap, and a long analysis would outlast
+     the kit's 10 s idle. Released as the results land, the idle clock
+     then runs 10 s from there, past the glance's last cue. */
+  useEffect(() => (phase === "analyzing" ? holdSoundAwake() : undefined), [phase]);
 
   /* The snapshot of the best (M4): retaken whenever the rows or the
      level change before the take is stored, held from Stop until the
@@ -1290,6 +1296,11 @@ function RepScreen() {
             repair: repairAfter,
             now: new Date(),
             shownOn: momentShownOn(),
+            /* The best run and the freeze chip (WP6) only from a sync that
+               read the freezes: without its bridges a run can look shorter
+               than it was, and a best would be claimed that is not one. */
+            ...(synced ? { longestEarlierRun: longestEarlierRun(dates, [...frozenDays, ...kept], new Date()) } : {}),
+            ...(synced?.purchased !== undefined ? { freezes: { purchased: synced.purchased } } : {}),
           });
           if (owed) setOwedMoment(owed);
           setStreakNow(streak.current);

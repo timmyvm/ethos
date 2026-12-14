@@ -7,7 +7,7 @@ import { TapTick } from "@/components/ui/TapTick";
 import { DURATION, EASE_OUT } from "@/lib/motion";
 import { hapticAt, preloadHaptics, type Moment } from "@/lib/haptics";
 import { prefersReducedMotion } from "@/lib/prefs";
-import { playSound, type Playing } from "@/lib/sound";
+import { holdAwake, playSound, type Playing } from "@/lib/sound";
 import { SPRING, springEasing, springMs } from "@/lib/spring";
 import {
   bestLine,
@@ -126,6 +126,9 @@ export function StreakMoment({
      lit from the first frame, and the sound and its haptic still come at
      300, together, each laid ahead on its own clock. Mount only: a
      re-render never rings it again. */
+  /* The kit stays awake while the moment is open (lib/sound.ts
+     holdAwake): its sound is laid ahead, and the kit never sleeps under it. */
+  useEffect(() => holdAwake(), []);
   useLayoutEffect(() => {
     const r = playSound(cues.sound, { delayS: time.lightAt / 1000 });
     ring.current = r;

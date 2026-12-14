@@ -63,3 +63,11 @@ export function nativePlatform(w?: BridgeHost): NativePlatform {
 export function inEthosShell(userAgent: string | null | undefined): boolean {
   return /\bEthosApp\//.test(userAgent ?? "");
 }
+
+/**
+ * Sent on `window` when the person closes the system browser's sheet
+ * (Done, or a swipe down) in the app (lib/native-shell.ts). A Google
+ * button held while the sign-in sheet was up gives itself back on it
+ * (lib/use-oauth-return.ts, lib/google-taken.ts `onBackWithoutFinishing`).
+ */
+export const SHEET_CLOSED_EVENT = "ethos:sheet-closed";

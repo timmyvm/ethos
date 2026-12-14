@@ -181,12 +181,15 @@ export async function linkGoogle(): Promise<AuthResult> {
   // lib/native-oauth.ts, loaded in the app only).
   const native = isNativeApp();
   const app = native ? await import("./native-oauth").catch(() => null) : null;
-  if (native && !app) {
+  // In the app, on its own PKCE client: the return carries a code only
+  // this web view can use (lib/native-oauth.ts).
+  const oauth = app ? app.nativeAuthClient() : native ? null : db;
+  if (!oauth) {
     forgetOAuthAttempt();
     return { ok: false, error: GOOGLE_DIDNT_OPEN };
   }
   try {
-    const { data, error } = await db.auth.linkIdentity({
+    const { data, error } = await oauth.auth.linkIdentity({
       provider: "google",
       options: app ? app.oauthOptions(redirectTo, true) : { redirectTo },
     });

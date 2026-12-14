@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createClient } from "@supabase/supabase-js";
 import {
   APP_SCHEME,
+  NATIVE_AUTH_OPTIONS,
   NATIVE_CALLBACK,
   NATIVE_RETURN_KEY,
   keepNativeReturn,
@@ -52,61 +54,68 @@ describe("webCallbackPath", () => {
 });
 
 describe("parseNativeReturn", () => {
-  it("takes both tokens from the fragment (the implicit flow)", () => {
+  const CODE = "5f0c2b8e-8a8e-4c55-9d3f-0c7f6a1e2b3c";
+
+  it("takes the PKCE code from the query", () => {
+    expect(parseNativeReturn(`com.speakethos.app://auth/callback?code=${CODE}`)).toEqual({ code: CODE, error: null });
+  });
+
+  it("reads the fragment too, the query winning, as Supabase does", () => {
+    expect(parseNativeReturn(`com.speakethos.app://auth/callback/?code=${CODE}#code=old`)?.code).toBe(CODE);
+    expect(parseNativeReturn(`com.speakethos.app://auth/callback#code=${CODE}`)?.code).toBe(CODE);
+  });
+
+  it("never reads tokens: the app signs in on PKCE, so tokens came from somewhere else (review, #570)", () => {
     const r = parseNativeReturn(
-      `com.speakethos.app://auth/callback#access_token=${ACCESS}&expires_at=1765700000&expires_in=3600&provider_token=ya29.x&refresh_token=${REFRESH}&token_type=bearer`
+      `com.speakethos.app://auth/callback#access_token=${ACCESS}&expires_in=3600&refresh_token=${REFRESH}&token_type=bearer`
     );
-    expect(r).toEqual({ tokens: { access_token: ACCESS, refresh_token: REFRESH }, error: null });
+    expect(r).toEqual({ code: null, error: null });
+    expect(JSON.stringify(r)).not.toContain(ACCESS);
   });
 
-  it("reads the query too, the query winning, as Supabase does", () => {
-    const r = parseNativeReturn(`com.speakethos.app://auth/callback/?refresh_token=${REFRESH}#access_token=${ACCESS}&refresh_token=old`);
-    expect(r?.tokens).toEqual({ access_token: ACCESS, refresh_token: REFRESH });
-  });
-
-  it("carries Supabase's error and no tokens: a cancel at Google, a Google account that is taken", () => {
+  it("carries Supabase's error and no code: a cancel at Google, a Google account that is taken", () => {
     const denied = parseNativeReturn(
       "com.speakethos.app://auth/callback?error=access_denied&error_code=access_denied&error_description=The+user+denied"
     );
     expect(denied).toEqual({
-      tokens: null,
+      code: null,
       error: { error: "access_denied", error_code: "access_denied", error_description: "The user denied" },
     });
     const taken = parseNativeReturn(
       "com.speakethos.app://auth/callback#error=server_error&error_code=identity_already_exists&error_description=Identity+is+already+linked+to+another+user"
     );
-    expect(taken?.tokens).toBeNull();
+    expect(taken?.code).toBeNull();
     expect(taken?.error?.error_code).toBe("identity_already_exists");
-    // An error beside tokens is still an error: nothing is signed in on it.
-    expect(parseNativeReturn(`com.speakethos.app://auth/callback#access_token=${ACCESS}&refresh_token=${REFRESH}&error=x`)?.tokens).toBeNull();
+    // An error beside a code is still an error: nothing is exchanged on it.
+    expect(parseNativeReturn(`com.speakethos.app://auth/callback?code=${CODE}&error=x`)?.code).toBeNull();
   });
 
-  it("holds half a pair, or a token that is not one, as no tokens", () => {
-    expect(parseNativeReturn(`com.speakethos.app://auth/callback#access_token=${ACCESS}`)).toEqual({ tokens: null, error: null });
-    expect(parseNativeReturn(`com.speakethos.app://auth/callback#access_token=a%20b&refresh_token=${REFRESH}`)?.tokens).toBeNull();
-    expect(parseNativeReturn(`com.speakethos.app://auth/callback#access_token=${"a".repeat(9000)}&refresh_token=${REFRESH}`)?.tokens).toBeNull();
+  it("holds a code that is not one as no code", () => {
+    expect(parseNativeReturn("com.speakethos.app://auth/callback?code=a%20b")?.code).toBeNull();
+    expect(parseNativeReturn(`com.speakethos.app://auth/callback?code=${"a".repeat(300)}`)?.code).toBeNull();
+    expect(parseNativeReturn("com.speakethos.app://auth/callback?code=")?.code).toBeNull();
   });
 
   it("leaves every other address alone", () => {
-    expect(parseNativeReturn(`https://speakethos.com/auth/callback#access_token=${ACCESS}&refresh_token=${REFRESH}`)).toBeNull();
-    expect(parseNativeReturn(`com.speakethos.app://auth/other#access_token=${ACCESS}&refresh_token=${REFRESH}`)).toBeNull();
-    expect(parseNativeReturn(`com.speakethos.app://evil/callback#access_token=${ACCESS}&refresh_token=${REFRESH}`)).toBeNull();
-    expect(parseNativeReturn(`com.speakethos.app://auth@evil/callback#access_token=${ACCESS}&refresh_token=${REFRESH}`)).toBeNull();
-    expect(parseNativeReturn(`com.evil.app://auth/callback#access_token=${ACCESS}&refresh_token=${REFRESH}`)).toBeNull();
+    expect(parseNativeReturn(`https://speakethos.com/auth/callback?code=${CODE}`)).toBeNull();
+    expect(parseNativeReturn(`com.speakethos.app://auth/other?code=${CODE}`)).toBeNull();
+    expect(parseNativeReturn(`com.speakethos.app://evil/callback?code=${CODE}`)).toBeNull();
+    expect(parseNativeReturn(`com.speakethos.app://auth@evil/callback?code=${CODE}`)).toBeNull();
+    expect(parseNativeReturn(`com.evil.app://auth/callback?code=${CODE}`)).toBeNull();
     expect(parseNativeReturn("not a url")).toBeNull();
     expect(parseNativeReturn("")).toBeNull();
   });
 });
 
 describe("landingHref", () => {
-  const ok = { tokens: { access_token: ACCESS, refresh_token: REFRESH }, error: null };
+  const ok = { code: "5f0c2b8e-8a8e-4c55-9d3f-0c7f6a1e2b3c", error: null };
 
-  it("lands where the web flow lands, with its query, and never puts the tokens in the address", () => {
+  it("lands where the web flow lands, with its query, and never puts the code in the address", () => {
     expect(landingHref(ok, "/auth/callback?next=%2Fyou%3Fpaywall%3D1")).toBe("/auth/callback?next=%2Fyou%3Fpaywall%3D1");
     expect(landingHref(ok, "/auth/callback?linked=google&next=%2Fsettings%2Faccount")).toBe(
       "/auth/callback?linked=google&next=%2Fsettings%2Faccount"
     );
-    expect(landingHref(ok, "/auth/callback")).not.toContain(ACCESS);
+    expect(landingHref(ok, "/auth/callback")).not.toContain(ok.code);
   });
 
   it("falls back to the bare callback when nothing was kept, or something odd was", () => {
@@ -166,5 +175,78 @@ describe("keepNativeReturn and takeNativeReturn", () => {
     });
     expect(() => keepNativeReturn("https://speakethos.com/auth/callback")).not.toThrow();
     expect(takeNativeReturn()).toBeNull();
+  });
+});
+
+describe("the app's sign-in client, on PKCE (review, #570)", () => {
+  /** supabase-js with the app's options, a store standing in for the web view's, and the network recorded. */
+  function client(store = new Map<string, string>()) {
+    const calls: string[] = [];
+    const db = createClient("http://supabase.local", "anon", {
+      auth: {
+        ...NATIVE_AUTH_OPTIONS,
+        storageKey: "sb-test-auth-token",
+        storage: {
+          getItem: (k: string) => store.get(k) ?? null,
+          setItem: (k: string, v: string) => void store.set(k, v),
+          removeItem: (k: string) => void store.delete(k),
+        },
+      },
+      global: {
+        fetch: (async (input: RequestInfo | URL) => {
+          calls.push(String(input));
+          return new Response(JSON.stringify({ url: "https://accounts.google.com/o/oauth2/v2/auth?x=1" }), {
+            status: 200,
+            headers: { "content-type": "application/json" },
+          });
+        }) as typeof fetch,
+      },
+    });
+    return { db, calls, store };
+  }
+
+  it("asks Google with a code challenge, sends the person back to the scheme exactly, and keeps the verifier here", async () => {
+    const { db, store } = client();
+    const { data, error } = await db.auth.signInWithOAuth({
+      provider: "google",
+      options: oauthOptions("https://speakethos.com/auth/callback?next=%2Fyou", true),
+    });
+    expect(error).toBeNull();
+    const url = new URL(data.url!);
+    expect(url.searchParams.get("redirect_to")).toBe(NATIVE_CALLBACK);
+    expect(url.searchParams.get("code_challenge")).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(url.searchParams.get("code_challenge_method")).toBe("s256");
+    expect([...store.keys()].some((k) => k.endsWith("-code-verifier"))).toBe(true);
+  });
+
+  it("links a guest's Google on PKCE too, reading the guest's session the page stored", async () => {
+    const store = new Map<string, string>();
+    const user = { id: "guest-1", aud: "authenticated", role: "authenticated", is_anonymous: true, app_metadata: {}, user_metadata: {}, created_at: "2026-12-14T00:00:00Z" };
+    store.set(
+      "sb-test-auth-token",
+      JSON.stringify({ access_token: ACCESS, refresh_token: REFRESH, token_type: "bearer", expires_in: 3600, expires_at: Math.floor(Date.now() / 1000) + 3600, user })
+    );
+    const { db, calls } = client(store);
+    const { error } = await db.auth.linkIdentity({
+      provider: "google",
+      options: oauthOptions("https://speakethos.com/auth/callback?next=%2Fyou", true),
+    });
+    expect(error).toBeNull();
+    const asked = new URL(calls.find((c) => c.includes("/user/identities/authorize"))!);
+    expect(asked.searchParams.get("redirect_to")).toBe(NATIVE_CALLBACK);
+    expect(asked.searchParams.get("code_challenge")).toMatch(/^[A-Za-z0-9_-]{43}$/);
+  });
+
+  it("refuses a code this web view holds no verifier for, before asking the server", async () => {
+    const { db, calls } = client();
+    const { data, error } = await db.auth.exchangeCodeForSession("5f0c2b8e-8a8e-4c55-9d3f-0c7f6a1e2b3c");
+    expect(error).not.toBeNull();
+    expect(data.session).toBeNull();
+    expect(calls.filter((c) => c.includes("/token"))).toEqual([]);
+  });
+
+  it("never reads a session from the web view's own address", () => {
+    expect(NATIVE_AUTH_OPTIONS.flowType).toBe("pkce");
+    expect(NATIVE_AUTH_OPTIONS.detectSessionInUrl).toBe(false);
   });
 });

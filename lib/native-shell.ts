@@ -9,9 +9,11 @@
  *   - the native splash goes once the page is drawn under it, handing
  *     over to the web's own splash (components/Splash.tsx), the same face
  *     at the same place;
- *   - a sign-in coming back from the system browser's sheet is set on
- *     this web view's session and lands on /auth/callback
- *     (lib/native-oauth.ts);
+ *   - a sign-in coming back from the system browser's sheet, one this
+ *     web view started, has its code exchanged for this web view's
+ *     session and lands on /auth/callback (lib/native-oauth.ts); the
+ *     sheet closed by the person tells the page (`SHEET_CLOSED_EVENT`)
+ *     and ends the attempt;
  *   - a link to another site opens in the system browser's sheet over
  *     the app; mail and phone links go to iOS (lib/native-rules.ts `linkAction`);
  *   - Restore purchases (app/settings/plan) is answered: until the App
@@ -20,8 +22,9 @@
  *     which is where a plan bought on the web lives.
  */
 
+import { SHEET_CLOSED_EVENT } from "./native";
 import { linkAction, statusBarStyleFor } from "./native-rules";
-import { landingHref, parseNativeReturn, takeNativeReturn } from "./native-oauth";
+import { landNativeReturn, nativeAuthClient, takeNativeReturn } from "./native-oauth";
 
 let started = false;
 
@@ -75,38 +78,42 @@ async function hideSplash(): Promise<void> {
  * Sign-in returns, while the app runs. Not the launch address: the sheet
  * lives inside the app, so a return never cold-starts it, and the launch
  * address is the same on every page load of the process, so reading it
- * would sign in again on each one.
+ * would sign in again on each one. And the sheet closed by the person:
+ * the attempt is over, so a return after it is nobody's, and a Google
+ * button held for it gives itself back.
  */
 async function listenForReturns(): Promise<void> {
   try {
     const { App } = await import("@capacitor/app");
     await App.addListener("appUrlOpen", ({ url }) => void land(url));
   } catch {}
+  try {
+    const { Browser } = await import("@capacitor/browser");
+    await Browser.addListener("browserFinished", () => {
+      takeNativeReturn();
+      window.dispatchEvent(new Event(SHEET_CLOSED_EVENT));
+    });
+  } catch {}
 }
 
 let landing = false;
 
 async function land(href: string): Promise<void> {
-  const ret = parseNativeReturn(href);
-  if (!ret || landing) return;
+  if (landing) return;
   landing = true;
-  try {
-    const { Browser } = await import("@capacitor/browser");
-    void Browser.close().catch(() => {});
-  } catch {}
-  if (ret.tokens) {
-    try {
-      const { supabaseBrowser } = await import("./supabase-browser");
-      const { error } = (await supabaseBrowser()?.auth.setSession(ret.tokens)) ?? { error: null };
-      if (error) {
-        // A session the server would not take is a sign-in that did not
-        // finish: the callback says so, as the web's does.
-        window.location.assign(landingHref({ tokens: null, error: { error: "server_error" } }, takeNativeReturn()));
-        return;
-      }
-    } catch {}
-  }
-  window.location.assign(landingHref(ret, takeNativeReturn()));
+  const went = await landNativeReturn(href, {
+    closeSheet: () => {
+      void import("@capacitor/browser").then(({ Browser }) => Browser.close()).catch(() => {});
+    },
+    exchange: async (code) => {
+      const client = nativeAuthClient();
+      if (!client) return { error: true };
+      return client.auth.exchangeCodeForSession(code);
+    },
+    go: (to) => window.location.assign(to),
+  }).catch(() => null);
+  // Nothing landed (not a return, or nobody's): the next one may be.
+  if (!went) landing = false;
 }
 
 /** Another site's link opens over the app; mail and phone go to iOS. */

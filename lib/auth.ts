@@ -662,7 +662,10 @@ export async function signInWithGoogle(
      the app only); a browser gets exactly the options it always had. */
   const native = isNativeApp();
   const app = native ? await import("./native-oauth").catch(() => null) : null;
-  if (native && !app) return failed(GOOGLE_DIDNT_OPEN);
+  /* The app starts Google on its own client, on PKCE, so the address
+     that comes back carries a code only this web view can use. */
+  const oauth = app ? app.nativeAuthClient() : native ? null : db;
+  if (!oauth) return failed(GOOGLE_DIDNT_OPEN);
   const options = app ? app.oauthOptions(redirectTo, true) : { redirectTo };
   /** The app's sheet, opened on the address Supabase made; null once it is up. */
   const sheet = async (url: string | null | undefined): Promise<AuthResult | null> => {
@@ -677,7 +680,7 @@ export async function signInWithGoogle(
     if (mode === "signup") {
       const { data } = await db.auth.getUser();
       if (data.user?.is_anonymous) {
-        const { data: link, error } = await db.auth.linkIdentity({
+        const { data: link, error } = await oauth.auth.linkIdentity({
           provider: "google",
           options,
         });
@@ -690,7 +693,7 @@ export async function signInWithGoogle(
     // A plain sign-in swaps the session: testing joined on it rides the
     // round trip and /auth/callback hands it to the account.
     stashTesterCarry(await testerCarryToken());
-    const { data: started, error } = await db.auth.signInWithOAuth({
+    const { data: started, error } = await oauth.auth.signInWithOAuth({
       provider: "google",
       options,
     });

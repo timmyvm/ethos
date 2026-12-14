@@ -67,6 +67,7 @@ import {
   GUEST_FULL_COPY,
   clientIp,
   consumeRateLimit,
+  addressLimitMessage,
   limitMessage,
   noteGuestFull,
   refundRateLimit,
@@ -524,7 +525,7 @@ async function handleTake(
   }
   if (shared && !shared.allowed) {
     return NextResponse.json(
-      { error: limitMessage(shared), rateLimited: true, retryAfterS: shared.retryAfterS },
+      { error: addressLimitMessage(shared), rateLimited: true, retryAfterS: shared.retryAfterS },
       { status: 429, headers: { "Retry-After": String(shared.retryAfterS) } }
     );
   }

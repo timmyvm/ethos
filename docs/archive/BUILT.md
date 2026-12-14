@@ -233,9 +233,9 @@ four are now closed and struck through.
   27 Aug (Timothy).** The client-side timeout handling in `lib/auth.ts`
   (route a 504 to check-inbox with the slow-mail caveat) stays, because
   it is the honest handling of any future SMTP wobble.
-- **The Supabase secret key needs rotating.** It transited chat during the
-  10 Aug session. It lives only in `.env.local` (gitignored) and Vercel env
-  settings, but it should be rolled.
+- **The Supabase secret key was rotated** after it transited chat during the
+  10 Aug session (Timothy confirmed, 14 Dec). It lives only in `.env.local`
+  (gitignored) and Vercel env settings.
 
 ## Traps — read this before debugging
 

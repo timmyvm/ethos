@@ -18,7 +18,7 @@ One rotation item exists, and it did not come through git — see (a).
 
 ## Findings
 
-### (a) Real secret exposure — rotate (came through chat, not git)
+### (a) Real secret exposure — rotate (came through chat, not git) — done: Timothy confirmed the rotation on 14 Dec
 
 - `BUILT.md` (public, in-tree since commit `9f71325`) records:
   *"The Supabase secret key needs rotating. It transited chat during the

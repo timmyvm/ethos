@@ -631,7 +631,7 @@ describe("variation never reorders the ladder", () => {
     return { min: Math.min(...all), max: Math.max(...all) };
   };
 
-  it("draws inside its limits: cents within 6, gain within 0.2 dB a sound, balance within 8%", () => {
+  it("draws inside its limits: cents within 6, gain within 0.1 dB a sound, balance within 4%", () => {
     const rand = seeded(7);
     for (let i = 0; i < 500; i++) {
       const v = drawVariation(rand);
@@ -642,25 +642,25 @@ describe("variation never reorders the ladder", () => {
   });
 
   it("moves pitch, gain and balance only: never a note's time, and the layer follows the transposition", () => {
-    const v: Variation = { cents: 6, bright: 0.08, db: () => 0.2 };
+    const v: Variation = { cents: 6, bright: 0.04, db: () => 0.1 };
     for (const id of SOUND_IDS) {
       const r = recipe(id);
       const w = varyRecipe(r, id, v);
       expect(w.notes.map((n) => n.at), id).toEqual(r.notes.map((n) => n.at));
       expect(w.hiss, id).toEqual(r.hiss);
-      expect(w.gain / r.gain).toBeCloseTo(Math.pow(10, 0.2 / 20), 9);
+      expect(w.gain / r.gain).toBeCloseTo(Math.pow(10, 0.1 / 20), 9);
       for (let i = 0; i < r.notes.length; i++) expect(cents(w.notes[i].freq, r.notes[i].freq)).toBeCloseTo(6, 6);
       for (const l of w.layers ?? []) expect(l.cents).toBe(6);
-      expect(w.bright).toBe(0.08);
+      expect(w.bright).toBe(0.04);
     }
     expect(varyRecipe(RECIPES.boss, "boss", NO_VARIATION)).toEqual(RECIPES.boss);
     const wild: Variation = { cents: 40, bright: 1, db: () => 3 };
     const held = varyRecipe(RECIPES["star-1"], "star-1", wild);
-    expect(held.gain / RECIPES["star-1"].gain).toBeCloseTo(Math.pow(10, 0.2 / 20), 9);
-    expect(held.bright).toBe(0.08);
+    expect(held.gain / RECIPES["star-1"].gain).toBeCloseTo(Math.pow(10, 0.1 / 20), 9);
+    expect(held.bright).toBe(0.04);
   });
 
-  it("plays the quietest of each star louder than the loudest of the star before it, the line under star 1 by 1.8 dB or more", () => {
+  it("plays the quietest of each star louder than the loudest of the star before it, the line under star 1 by 1.9 dB or more", () => {
     const vs = variations();
     const ladder: SoundId[] = ["line", "star-1", "star-2", "star-3"];
     for (let i = 1; i < ladder.length; i++) {
@@ -668,8 +668,8 @@ describe("variation never reorders the ladder", () => {
       const upper = range([ladder[i]], vs);
       expect(upper.min, `${ladder[i]} over ${ladder[i - 1]}`).toBeGreaterThan(lower.max);
     }
-    /* The gain alone leaves 2.1 dB; the balance lifts the line's glass more than star 1's strike. */
-    expect(range(["star-1"], vs).min - range(["line"], vs).max).toBeGreaterThanOrEqual(1.8);
+    /* The gain alone leaves 2.3 dB; the balance lifts the line's glass more than star 1's strike (rendered: 2.0). */
+    expect(range(["star-1"], vs).min - range(["line"], vs).max).toBeGreaterThanOrEqual(1.9);
   });
 
   it("keeps the huge tier over the big, for the glance's tops and for the streak", () => {

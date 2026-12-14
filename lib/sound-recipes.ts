@@ -458,7 +458,7 @@ export const RECIPES: Record<Exclude<SoundId, "tick">, Recipe> = {
    * 80 ms on. The swell is the beat before; the strike is the land.
    */
   best: {
-    gain: 0.89,
+    gain: 0.911,
     wet: 0.3,
     notes: [
       note("glass", PITCH.D6, 0, 0.14, 0.015, { attack: 0.245, env: "reverse" }),
@@ -470,7 +470,7 @@ export const RECIPES: Record<Exclude<SoundId, "tick">, Recipe> = {
   },
   /** A lesson done: ta-ta-daaa. Two pickups on the fifth below, then the chord and two pings. */
   lesson: {
-    gain: 1.08,
+    gain: 1.105,
     wet: 0.25,
     notes: [
       note("brass", PITCH.A4, 0, 0.2, 0.12),
@@ -484,7 +484,7 @@ export const RECIPES: Record<Exclude<SoundId, "tick">, Recipe> = {
   },
   /** A level reached: the triad run up on bells at 80 ms steps, landing on glass D7 with air over it. The kit's only arpeggio. */
   level: {
-    gain: 0.89,
+    gain: 0.911,
     wet: 0.24,
     notes: [
       note("bell", PITCH.D6, 0, 0.24, 0.35),
@@ -663,9 +663,9 @@ export const LOUDNESS_TARGET: Record<SoundId, number> = {
   three: -16.5,
   streak: -15.0,
   "streak-best": -14.5,
-  best: -13.5,
-  lesson: -13.5,
-  level: -13.5,
+  best: -13.3,
+  lesson: -13.3,
+  level: -13.3,
   "streak-milestone": -13.5,
   "streak-century": -13.0,
   boss: -12.5,
@@ -966,20 +966,28 @@ export function hostileWon(held: number | null | undefined): boolean {
  * One glance's variation. Every cue in a glance shares one transposition
  * (`cents`, `air` included through its buffer source's detune) and one
  * upper-partial balance (`bright`); each sound gets its own small gain
- * (`db`). Timing never varies. Shared transposition and balance cannot
- * reorder the ladder; per sound, only 0.2 dB moves, and the star steps
- * are 1.5 and 1.0 dB.
+ * (`db`). Timing never varies.
+ *
+ * The limits were set by ear, through the master (scripts/sound-audition.mjs,
+ * the corners): at the plan's 0.2 dB a sound and 8% balance, star 3 at its
+ * quietest played 0.1 dB under star 2 at its loudest, and on a phone the
+ * line came within 0.4 dB of star 1. Six cents alone move star 3 by a
+ * quarter of a dB, because its pings beat against its own partials. The
+ * transposition is the variation an ear can hear, so it keeps its 6 cents;
+ * the gain and the balance, which mostly move loudness, are halved. The
+ * corners now hold star 3 0.3 dB over star 2, star 2 1.3 over star 1, and
+ * the line 2.0 under star 1 (0.8 on a phone).
  */
 export type Variation = {
   /** Cents, one for the whole glance: within +-6. */
   cents: number;
-  /** dB for each sound: within +-0.2. */
+  /** dB for each sound: within +-0.1. */
   db: (id: SoundId) => number;
-  /** The upper partials' balance, one for the glance: within +-0.08. */
+  /** The upper partials' balance, one for the glance: within +-0.04. */
   bright: number;
 };
 
-export const VARIATION_LIMITS = { cents: 6, db: 0.2, bright: 0.08 } as const;
+export const VARIATION_LIMITS = { cents: 6, db: 0.1, bright: 0.04 } as const;
 
 /** No variation: what the audition renders by default and what a test expects. */
 export const NO_VARIATION: Variation = { cents: 0, db: () => 0, bright: 0 };

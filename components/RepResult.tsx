@@ -3,7 +3,7 @@
 import { lineWords } from "@/lib/your-line";
 import { COMEBACK_LINE } from "@/lib/coins";
 import { Coin } from "@/components/Coin";
-import { Fragment, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { SwapFrom, SwapTo, Trend } from "@/components/ui/TrendMark";
 import { EthosScore } from "@/components/ui/EthosScore";
 import { AccuracyCard } from "@/components/AccuracyCard";
@@ -13,10 +13,11 @@ import { InteractiveTranscript } from "@/components/InteractiveTranscript";
 import { CAPPED_PAST, CAPPED_SHEET } from "@/lib/allowance-copy";
 import { DURATION, EASE_OUT, TURN } from "@/lib/motion";
 import { turnCross } from "@/lib/turn";
-import { glanceCues, PAYOUT_LEAD_MS, type GlanceWin } from "@/lib/sound-recipes";
+import { coinCues, glanceCues, topMoment, type GlanceClock, type GlanceWin, type SoundId } from "@/lib/sound-recipes";
 import { useSoundCues } from "@/lib/use-sound-cues";
 import { glanceHaptics } from "@/lib/haptic-cues";
 import { useHapticCues } from "@/lib/use-haptic-cues";
+import { preloadHaptics, type Moment } from "@/lib/haptics";
 import { MomentChip } from "@/components/rep/MomentChip";
 import { Says, SAID_AFTER_MS } from "@/components/Says";
 import { SpeechBubble } from "@/components/SpeechBubble";
@@ -28,7 +29,18 @@ import type { AccuracyResult } from "@/lib/accuracy";
 import type { CoachOutput } from "@/lib/coach";
 import type { ColdTopic } from "@/lib/cold-topics";
 import type { Tier1Scores, Tier2Anchors } from "@/lib/index-score";
-import { OUTSIDE_CEILING, type GlanceMoment, type GlancePart, type ProofToken, type SheetSection } from "@/lib/glance";
+import {
+  BOSS_AGAINST,
+  FIRST_BOSS,
+  glanceBeats,
+  levelDots,
+  OUTSIDE_CEILING,
+  type GlanceBeats,
+  type GlanceMoment,
+  type GlancePart,
+  type ProofToken,
+  type SheetSection,
+} from "@/lib/glance";
 import type { LevelUpPiece } from "@/lib/traits";
 import { isTraitKey } from "@/lib/dimension-rows";
 import { closeGoals, MIN_WORDS_TO_SCORE, type FillerHit, type RepMetrics, type Word } from "@/lib/metrics";
@@ -166,6 +178,203 @@ const STAR_MS = DURATION.max;
 const STAR_STEP_MS = 120;
 
 /**
+ * The glance's clock (#537, the YAY wave): the count over `TURN.ms` from
+ * the glance's first frame (after a round card's `lead`), the stars from
+ * its landing, 120 ms apart, and the turn where the count passes your
+ * line. Shared by the glance's sounds, haptics and frames, and by the
+ * results' header (its coins) and lesson bar, so all of them keep one time.
+ */
+export function glanceClockFor(p: { ethosIndex: number | null; line: number | null; reduced: boolean; lead?: number }): GlanceClock {
+  const lead = p.reduced ? 0 : (p.lead ?? 0);
+  const cross = turnCross(p.ethosIndex, p.line);
+  return {
+    landAfter: (p.ethosIndex !== null ? TURN.ms : 0) + lead,
+    starStep: STAR_STEP_MS,
+    starMs: STAR_MS,
+    reduced: p.reduced,
+    crossAt: cross === null ? null : lead + cross,
+  };
+}
+
+/** A frame, at 60 Hz: a class set now is drawn on the next one. */
+const FRAME_MS = 16;
+/** Where `.chip-pop` peaks (20% of its 200 ms): the header's "+N" is at its largest on the coin's ping. */
+const CHIP_PEAK_MS = 40;
+
+/** A beat the glance draws on: its frame comes once the glance's clock reaches it, and stays. */
+export type GlanceBeat = "count" | "done" | "top" | "celebrate" | "huge" | "stamp" | "demos";
+
+/** The glance's choreography as it runs (lib/glance.ts `glanceBeats`, on the glance's own clock). */
+export type GlanceTimeline = {
+  beats: GlanceBeats;
+  clock: GlanceClock;
+  /** The beat has come (or the picture is still: reduced motion, a glance that does not run). */
+  has: (beat: GlanceBeat) => boolean;
+  /** How many of the credited coins' pings have come: the header counts on them. */
+  pings: () => number;
+  /** For `useGlanceFrame`: a beat has come. */
+  subscribe: (fn: () => void) => () => void;
+  version: () => number;
+  /** When the clock started (`performance.now()`, the commit after the count began), or null before it runs. */
+  startedAt: () => number | null;
+  /** The clock runs: the glance is on screen and its count has begun. */
+  going: boolean;
+};
+
+/** The moments a glance can play, built before its first star (plan 5.4): the app's patterns, nowhere else. */
+const GLANCE_MOMENTS: readonly Moment[] = [
+  "lineCross",
+  "starLand",
+  "threeStars",
+  "roundWon",
+  "recordSet",
+  "newBest",
+  "lessonDone",
+  "levelUp",
+  "bossBeaten",
+  "mastered",
+  "coinsCredited",
+  "comeback",
+];
+
+/**
+ * The glance's beats as they come (the YAY wave, plan section 3): the
+ * clock starts on the glance's first frame, in the commit, as its sounds'
+ * and haptics' do (lib/use-sound-cues.ts); a top moment read after its
+ * slot plays from when it was read, and one that has started keeps its
+ * sound; the credited coins ping from when the ledger said so. Each beat,
+ * once come, stays (a later read never takes a frame back). Under reduced
+ * motion, and on a glance that does not run, every frame is drawn at
+ * once; the sounds and haptics keep their times either way.
+ */
+export function useGlanceBeats(p: {
+  /** The glance is on screen and its clock runs. */
+  go: boolean;
+  /** The glance runs at all (a live take); a still one draws its end state. */
+  live: boolean;
+  win: GlanceWin;
+  ethosIndex: number | null;
+  line: number | null;
+  lead?: number;
+  /** The coins the ledger credited this take (0 until read). */
+  coins?: number;
+  celebrate?: boolean;
+  /** The take's rewards read is in, or failed. */
+  settled?: boolean;
+}): GlanceTimeline {
+  const [reduced] = useState(
+    () => typeof document !== "undefined" && document.documentElement.dataset.motion === "reduce"
+  );
+  const clock = glanceClockFor({ ethosIndex: p.ethosIndex, line: p.line, reduced, lead: p.lead });
+  const start = useRef<number | null>(null);
+  const elapsed = () => (start.current === null ? 0 : Math.round(performance.now() - start.current));
+  const top = p.win.stars > 0 ? topMoment(p.win) : null;
+  const played = useRef<SoundId | null>(null);
+  const coins = p.coins ?? 0;
+  /* When the top moment and the credited coins became known, on the
+     glance's clock, noted in the render that first sees them: a state set
+     after the commit left one render laying the late top in its passed
+     slot, and its beats (Demos's line, the stamp) fired from it. */
+  const arrival = useRef<{ top: SoundId | null; topAt: number; coinsAt: number | null }>({ top: null, topAt: 0, coinsAt: null });
+  const known = arrival.current;
+  if (top !== known.top) {
+    known.top = top;
+    known.topAt = elapsed();
+  }
+  if (coins > 0 && known.coinsAt === null) known.coinsAt = elapsed();
+  useLayoutEffect(() => {
+    if (p.go && start.current === null) start.current = performance.now();
+  }, [p.go]);
+  const beats = glanceBeats({
+    win: p.win,
+    clock,
+    topFrom: known.topAt,
+    playedTop: played.current,
+    coins: coins > 0 && known.coinsAt !== null ? { n: coins, from: known.coinsAt } : null,
+    celebrate: p.celebrate,
+    settled: p.settled,
+  });
+  const times: Record<string, number | null> = {
+    count: clock.landAfter,
+    done: beats.starsDone,
+    celebrate: beats.celebrateAt,
+    huge: beats.huge,
+    stamp: beats.stampAt,
+    demos: beats.demosAt,
+    top: beats.top?.at ?? null,
+    /* The header's "+N" pops to its peak (40 ms into `.chip-pop`) on each ping. */
+    ...Object.fromEntries((beats.coins?.pings ?? []).map((t, k) => [`ping${k}`, t - CHIP_PEAK_MS])),
+  };
+  const key = Object.entries(times)
+    .map(([k, t]) => `${k}:${t}`)
+    .join("|");
+  /* The beats that have come, kept outside React's state: a beat
+     re-renders only what reads it (`useGlanceFrame`: the glance, the
+     header's coins, the lesson's bar), never the whole results screen,
+     whose render on a beat ran into the haptic timers due on that beat. */
+  const store = useRef<{ fired: Set<string>; version: number; listeners: Set<() => void> }>(null);
+  store.current ??= { fired: new Set(), version: 0, listeners: new Set() };
+  const box = store.current;
+  const latest = useRef({ times, top: beats.top });
+  latest.current = { times, top: beats.top };
+  useEffect(() => {
+    if (!p.go) return;
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    /* A frame's class is drawn on the frame after it is set: each visual
+       beat is set one frame early, so it is seen on its own time. The
+       top's start sets no frame: it holds which sound has played. */
+    const lead = (k: string) => (k === "top" ? 0 : FRAME_MS);
+    const step = () => {
+      timer = null;
+      const due = Object.entries(latest.current.times).filter((e): e is [string, number] => e[1] !== null && !box.fired.has(e[0]));
+      if (due.length === 0) return;
+      const now = elapsed();
+      /* Under reduced motion every frame is drawn at once. */
+      const ready = due.filter(([k, t]) => (reduced && k !== "top") || t - lead(k) <= now);
+      if (ready.length) {
+        if (ready.some(([k]) => k === "top")) played.current = latest.current.top?.sound ?? null;
+        for (const [k] of ready) box.fired.add(k);
+        box.version++;
+        for (const f of box.listeners) f();
+      }
+      const rest = due.filter(([k]) => !box.fired.has(k));
+      if (rest.length) timer = setTimeout(step, Math.max(0, Math.min(...rest.map(([k, t]) => t - lead(k))) - now));
+    };
+    step();
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
+    // The key is the times; `elapsed` reads a ref.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.go, key, reduced]);
+  const still = !p.live;
+  const subscribe = useRef((fn: () => void) => {
+    box.listeners.add(fn);
+    return () => {
+      box.listeners.delete(fn);
+    };
+  }).current;
+  return {
+    beats,
+    clock,
+    startedAt: () => start.current,
+    going: p.go,
+    subscribe,
+    version: () => box.version,
+    has: (b) => still || box.fired.has(b),
+    pings: () => (still ? (beats.coins?.pings.length ?? 0) : (beats.coins?.pings ?? []).filter((_, k) => box.fired.has(`ping${k}`)).length),
+  };
+}
+
+/**
+ * Re-renders its caller on each of the glance's beats, so what it draws
+ * from `has` and `pings` lands on its frame.
+ */
+export function useGlanceFrame(t: GlanceTimeline): void {
+  useSyncExternalStore(t.subscribe, t.version, t.version);
+}
+
+/**
  * The results view, shared by a just-finished rep and any row in the
  * log. Leads with the Index delta and the ONE focus (mechanics.md
  * display rules) — never a wall of eight numbers.
@@ -198,6 +407,9 @@ export function RepResult({
   rulesNote = null,
   sounds = null,
   sayDoor = null,
+  timeline = null,
+  bossLast,
+  onCount,
 }: {
   result: ResultView;
   topic?: ColdTopic | null;
@@ -328,17 +540,41 @@ export function RepResult({
    * The live glance passes it; the Log and the weekly boss do not.
    */
   line?: number | null;
+  /**
+   * The live glance's beats (`useGlanceBeats`), when the screen keeps the
+   * clock itself so its header's coins and its lesson bar land on the same
+   * frames; without it the glance keeps its own.
+   */
+  timeline?: GlanceTimeline | null;
+  /**
+   * The weekly boss's comparison (the YAY wave, plan row 13): your most
+   * recent earlier boss's Ethos, whenever it was ("▲ 34 on your last
+   * boss"), null when this is your first ("Your first weekly boss"), and
+   * unset where it is not known: then the server's last week's boss.
+   */
+  bossLast?: number | null;
+  /**
+   * The glance's count has begun (or there is none to wait for): the
+   * screen that keeps the glance's clock starts it here, so the sounds,
+   * haptics and frames keep the digits' time.
+   */
+  onCount?: () => void;
 }) {
   const show = (s: ResultSection) => section === "all" || section === s;
   const debrief = section === "score";
   const { metrics: m, coach, tier1, anchors, ethosIndex, previousIndex } =
     result;
+  const bossAgainst = topic !== null && bossLast !== undefined;
   const delta =
     ethosIndex !== null && lineScore !== null
       ? ethosIndex - lineScore
-      : ethosIndex !== null && previousIndex !== null
-        ? ethosIndex - previousIndex
-        : null;
+      : ethosIndex !== null && bossAgainst
+        ? bossLast === null
+          ? null
+          : ethosIndex - bossLast
+        : ethosIndex !== null && previousIndex !== null
+          ? ethosIndex - previousIndex
+          : null;
 
   /*
    * What Demos says, one line, about THIS take (E54, E34): tomorrow is
@@ -403,31 +639,75 @@ export function RepResult({
     const t = setTimeout(() => setCounting(true), lead);
     return () => clearTimeout(t);
   }, [waiting, counting, lead]);
+  /* The glance's clock starts with its count (the YAY wave): the digits
+     start in a passive effect, which a busy mount puts 50 to 100 ms after
+     the commit (measured on the fixture build), and the turn's note, the
+     notch's dot and the stars are all timed from the count. A glance with
+     no number has none to wait for. */
+  const [countGo, setCountGo] = useState(false);
+  const countStarted = () => {
+    setCountGo(true);
+    onCount?.();
+  };
+  const startsAtOnce = ethosIndex === null || reduced;
+  useEffect(() => {
+    if (!glancing || !timed || waiting || countGo) return;
+    if (startsAtOnce) {
+      countStarted();
+      return;
+    }
+    /* A count that never reports (it cannot, but a clock must not hang on it). */
+    const t = setTimeout(countStarted, 300);
+    return () => clearTimeout(t);
+    // `countStarted` only sets state and tells the screen.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [glancing, timed, waiting, countGo, startsAtOnce]);
   /* The glance's sounds (#505), on the stars' own clock, once they go. */
-  const glanceGoes = glancing && timed && !waiting && !!sounds;
   const glanceWin = { ...sounds, stars: m.stars };
-  const glanceClock = { landAfter, starStep: STAR_STEP_MS, starMs: STAR_MS, reduced, crossAt: cross === null ? null : lead + cross };
-  useSoundCues(glanceGoes ? glanceCues(glanceWin, glanceClock) : null);
+  /* The glance's beats (the YAY wave): the screen's, when it keeps the
+     clock for its header and lesson bar too, else the glance's own. */
+  const ownBeats = useGlanceBeats({
+    go: glancing && timed && !waiting && !timeline && countGo,
+    live: timed,
+    win: glanceWin,
+    ethosIndex,
+    line: lineScore,
+    lead: leadMs,
+    celebrate,
+  });
+  const beats = timeline ?? ownBeats;
+  const glanceClock = beats.clock;
+  const glanceGoes = glancing && timed && !waiting && !!sounds && beats.going;
+  /* The coins the ledger credited (plan row 21), one ping a coin when the
+     header's "+N" pops: never on a glance with no star, and not again
+     where the comeback in the top slot is their sound. */
+  const credited = beats.beats.coins && !beats.beats.coins.carried ? beats.beats.coins : null;
+  useSoundCues(glanceGoes ? [...glanceCues(glanceWin, glanceClock), ...(credited ? coinCues(credited.n, credited.at) : [])] : null);
   /* And felt (#571, lib/haptic-cues.ts): each sound's moment at its ms,
-     a star as its ding plays; Say it better's proof token (#509) lands
-     on the take's top moment, felt as that moment. A starless take's
-     count is felt as it stops, a count just under your line as the near
-     miss it is (#49), and a comeback (#535) where nothing bigger plays. */
+     a star as its ding plays, the top moment on its own hits, the coins
+     on their pings. Nothing on a loss (plan section 4): no near miss, no
+     settle on a starless take. */
   useHapticCues(
-    glanceGoes ? glanceHaptics(glanceWin, glanceClock, { score: ethosIndex, line: lineScore, comeback }) : null
+    glanceGoes ? glanceHaptics(glanceWin, glanceClock, { coins: credited ? { n: credited.n, atMs: credited.at } : null }) : null
   );
-  /* When the take's own moment sounds (lib/sound-recipes.ts glanceCues):
-     the stars done, after the payout on three. Say it better's proof
-     token lands on it (#509). */
-  const momentAt = reduced ? 0 : starsDone + (m.stars === 3 ? PAYOUT_LEAD_MS : 0);
+  /* The app builds the glance's patterns before its first star (plan 5.4). */
+  useEffect(() => {
+    if (glancing && live) preloadHaptics(GLANCE_MOMENTS);
+    // Once, on the glance's mount.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  /* When the take's own moment sounds: the top slot, after `three` on
+     three stars. Say it better's proof token lands on it (#509). */
+  const momentAt = reduced ? 0 : (beats.beats.top?.at ?? beats.beats.starsDone);
   const bubbleAt = timed && !reduced ? starsDone + (celebrate ? 240 : 0) : 0;
   const [celebrating, setCelebrating] = useState(false);
   useEffect(() => {
     if (!celebrate || !timed || waiting) return;
     preloadPose("celebrate");
+    if (glancing) return;
     const t = setTimeout(() => setCelebrating(true), starsDone);
     return () => clearTimeout(t);
-  }, [celebrate, timed, waiting, starsDone]);
+  }, [celebrate, timed, waiting, starsDone, glancing]);
 
   /* Balanced, not pretty: his line is one or two short sentences, and
      balance breaks "4 fillers in 62s. / Tomorrow: kill ‘um’." where
@@ -500,9 +780,10 @@ export function RepResult({
         counting={counting}
         landAfter={landAfter}
         lead={lead}
-        bubbleAt={bubbleAt}
         celebrate={celebrate}
-        celebrating={celebrating}
+        timeline={beats}
+        onCount={countGo ? undefined : countStarted}
+        bossAgainst={bossAgainst}
         starSize={starSize}
         take={take}
         cappedNote={cappedNote}
@@ -1115,10 +1396,15 @@ export function RepResult({
  * compares with last week's boss (the games plan, item 16): the server
  * sends that Index as `previousIndex`, and none on a first boss.
  */
+/** The baseline's line in the Delta's slot (#135): the first score is the floor. */
+const DAY_ZERO = "Day 0. Everything after this has a number to beat.";
+
 function Delta({
   delta,
   baseline,
   boss = false,
+  against,
+  first = false,
   line = false,
   small = false,
   className = "",
@@ -1126,6 +1412,10 @@ function Delta({
   delta: number | null;
   baseline: boolean;
   boss?: boolean;
+  /** What the change is against, where the caller names it (the boss's "on your last boss", plan row 13). */
+  against?: string;
+  /** A first weekly boss: nothing earlier to beat, and the slot says so. */
+  first?: boolean;
   /** Against your line (#532): over it in sage, under it in plain ink, never rust. */
   line?: boolean;
   small?: boolean;
@@ -1134,19 +1424,20 @@ function Delta({
   /* Small is under a 56 hero, the Log stage's change line: 13/700. */
   const size = small ? "font-display text-link font-bold" : "font-display text-body font-bold";
   if (delta !== null && delta !== 0) {
-    const tone = delta > 0 ? "text-sage-700" : line ? "text-ink" : "text-rust";
+    /* Under your line, or under your last boss, is plain ink as #532 has
+       it: a comparison you set yourself is a number, never a warning. */
+    const tone = delta > 0 ? "text-sage-700" : line || against ? "text-ink" : "text-rust";
     return (
       <p className={`${size} tabular-nums ${tone} ${className}`}>
-        <Trend delta={delta} against={line ? lineWords(delta) : boss ? "on last week's boss" : "since last time"} />
+        <Trend delta={delta} against={line ? lineWords(delta) : (against ?? (boss ? "on last week's boss" : "since last time"))} />
       </p>
     );
   }
+  if (delta === null && first) {
+    return <p className={`${size} text-sage-700 ${className}`}>{FIRST_BOSS}</p>;
+  }
   if (delta === null && baseline) {
-    return (
-      <p className={`${size} text-stone-500 ${className}`}>
-        Day 0. Everything after this has a number to beat.
-      </p>
-    );
+    return <p className={`${size} text-stone-500 ${className}`}>{DAY_ZERO}</p>;
   }
   return null;
 }
@@ -1283,9 +1574,10 @@ function Glance({
   counting,
   landAfter,
   lead,
-  bubbleAt,
   celebrate,
-  celebrating,
+  timeline,
+  onCount,
+  bossAgainst,
   starSize,
   take,
   cappedNote,
@@ -1315,9 +1607,13 @@ function Glance({
   counting: boolean;
   landAfter: number;
   lead: number;
-  bubbleAt: number;
   celebrate: boolean;
-  celebrating: boolean;
+  /** The glance's beats as they come (`useGlanceBeats`): every frame below lands on one. */
+  timeline: GlanceTimeline;
+  /** The count has begun: the glance's clock starts. */
+  onCount?: () => void;
+  /** The boss's Delta is against your last boss, or names your first (plan row 13). */
+  bossAgainst: boolean;
   starSize: number;
   take: TakeAudio | null;
   cappedNote: ReactNode;
@@ -1428,16 +1724,33 @@ function Glance({
         ))}
     </>
   );
-  const arrival = waiting ? "invisible" : timed ? "arrive" : "";
-  const arrivalStyle = timed && !waiting ? ({ animationDelay: `${bubbleAt}ms` } as CSSProperties) : undefined;
-  const burst = celebrating ? (
-    <span aria-hidden className="earned-burst">
-      {Array.from({ length: 12 }, (_, i) => (
+  useGlanceFrame(timeline);
+  const { beats } = timeline;
+  const has = timeline.has;
+  /* Demos's line waits for the take's last land (plan section 3), so he
+     never talks over its moment: the bubble arrives on its beat. */
+  const arrival = waiting ? "invisible" : timed ? (has("demos") ? "arrive" : "invisible") : "";
+  /* His pose and the 12-piece burst: on `three`'s chord with three stars,
+     else on the top moment's land (a best's strike, a lesson's chord). */
+  const celebrating = celebrate && has("celebrate");
+  /* The huge tier (the boss beaten, a game mastered): the score's block is
+     struck and 24 pieces burst on its land, a second burst after three's. */
+  const huge = beats.huge !== null && has("huge");
+  const both = beats.huge !== null && beats.celebrateAt === beats.huge;
+  const pieces = (n: number, key: string) => (
+    <span key={key} aria-hidden className="earned-burst" data-pieces={n}>
+      {Array.from({ length: n }, (_, i) => (
         <i key={i} />
       ))}
     </span>
-  ) : null;
-  const greet = timed && !celebrate && !waiting ? bubbleAt + SAID_AFTER_MS : undefined;
+  );
+  const burst = (
+    <>
+      {celebrating && !both && pieces(12, "twelve")}
+      {huge && pieces(24, "huge")}
+    </>
+  );
+  const greet = timed && !celebrate && !waiting && has("demos") ? SAID_AFTER_MS : undefined;
   const demos = (size: number, fit: boolean) => (
     <div ref={react} data-demos-react={reaction ?? undefined} className={fit ? "h-full w-full" : "inline-block"} style={{ transformOrigin: "50% 100%" }}>
       {demosPose(size, fit)}
@@ -1479,13 +1792,99 @@ function Glance({
      scrolled by 21 to 45pt with him in his room). */
   const plain = short || (!tall && !!view.proof && (!!under || !!ask));
   const beside = !plain && !tall && (!!under || !!view.proof);
+  /* What is earned beyond the stars lands with the take's top moment
+     (plan rows 5 to 13): hidden until its land, then it stamps. A level's
+     line enters on its first bell and reaches 1.0 on its D7, its dots
+     popping on the bells. A line that is not earned (Presence, Accuracy)
+     answers the count as the Delta does. */
+  const top = beats.top;
+  const stamped = (tone: "earned" | "plain") => !!top && tone === "earned";
+  const stampClass = has("stamp") ? (top?.sound === "level" ? "earned-enter" : "earned-stamp") : "invisible";
+  const dots = levelDots(top).map((t) => t - (top?.at ?? 0));
+  /* A beaten boss's Delta is its line (plan row 13): it stamps on the home chord. */
+  const deltaStamps = boss && top?.sound === "boss";
+  const deltaClass = deltaStamps ? stampClass : counting ? "turn-after" : "invisible";
+  const earnedClass = view.earned
+    ? ethosIndex === null
+      ? ""
+      : stamped(view.earned.tone)
+        ? stampClass
+        : counting
+          ? "turn-after"
+          : "invisible"
+    : "";
+  /* The comeback's line comes with its first coin's ping (plan row 20). */
+  const comebackPings = beats.coins && beats.coins.n === 3;
+  const comebackClass = comebackPings ? (timeline.pings() > 0 ? "chip-pop" : "invisible") : counting ? "turn-after" : "invisible";
+  /* The polite live region (plan section 4): the Delta and the earned line
+     said once each, as each lands. Focus never moves. */
+  const against = bossAgainst ? BOSS_AGAINST : againstLine && delta !== null ? lineWords(delta) : boss ? "on last week's boss" : "since last time";
+  const deltaSaid =
+    ethosIndex === null
+      ? null
+      : delta !== null && delta !== 0
+        ? `${delta > 0 ? "Up" : "Down"} ${Math.abs(delta)} ${against}`
+        : bossAgainst && boss && delta === null
+          ? FIRST_BOSS
+          : delta === null && baseline
+            ? DAY_ZERO
+            : null;
+  const deltaLanded = deltaStamps ? has("stamp") : has("count");
+  const earnedLanded = view.earned ? (ethosIndex !== null && stamped(view.earned.tone) ? has("stamp") : has("count")) : false;
+  const announce = [deltaLanded ? deltaSaid : null, earnedLanded ? view.earned?.text : null].filter(Boolean).join(". ");
+  /* One clock (plan section 3): the sounds and haptics count from the
+     count's start, while a CSS animation counts from the first frame the
+     glance drew, 50 to 100 ms before it on a busy mount (measured on the
+     fixture build). The glance's CSS delays take that gap
+     (`--glance-skew`, negative when the frame came first), so a star's
+     stamp lands on its ding. */
+  const root = useRef<HTMLDivElement>(null);
+  const startedAt = timeline.startedAt;
+  const going = timeline.going;
+  useEffect(() => {
+    if (!timed || waiting || !going) return;
+    let raf = 0;
+    let tries = 0;
+    /* Two anchors: what started with the glance's first frame (the stars,
+       the Delta's fade) and what started with the count (the turn's
+       hairline and dot), each given its own gap back. */
+    const startOf = (el: HTMLElement, sel: string) => {
+      const at = el.querySelector(sel)?.getAnimations?.()[0]?.startTime;
+      return at === null || at === undefined ? null : Number(at);
+    };
+    let first: number | null = null;
+    let turn: number | null = null;
+    const measure = () => {
+      const el = root.current;
+      const from = startedAt();
+      if (!el || from === null) return;
+      first ??= startOf(el, "[data-star-goals] .star-land, .turn-after, .goal-land");
+      turn ??= startOf(el, ".turn-fill[data-turning]");
+      const set = (name: string, at: number | null) => {
+        const skew = at === null ? null : Math.round(at - from);
+        if (skew !== null && Math.abs(skew) < 400) el.style.setProperty(name, `${skew}ms`);
+      };
+      set("--glance-skew", first);
+      set("--turn-skew", turn);
+      const wantsTurn = !!el.querySelector(".turn-fill[data-turning]");
+      if ((first === null || (wantsTurn && turn === null)) && ++tries < 30) raf = requestAnimationFrame(measure);
+    };
+    raf = requestAnimationFrame(measure);
+    return () => cancelAnimationFrame(raf);
+  }, [timed, waiting, going, startedAt]);
   return (
-    <div data-glance className="flex w-full flex-1 flex-col">
+    <div ref={root} data-glance className="flex w-full flex-1 flex-col">
+      <p data-glance-said aria-live="polite" className="sr-only">
+        {timed ? announce : ""}
+      </p>
       {/* Up to 24pt over the stars, so the header's back to the stars
           stays near 48 under a lesson's bar and under 64 without one (the
           review: the old 32pt spacer left a 70pt band under the header). */}
       {!plain && !beside && <div aria-hidden className="max-h-6 flex-1 basis-0" />}
-      <div className="mt-5 flex flex-col items-center text-center [@media(max-height:700px)]:mt-3">
+      <div
+        data-glance-score
+        className={`mt-5 flex flex-col items-center text-center [@media(max-height:700px)]:mt-3 ${huge ? "card-thump" : ""}`}
+      >
         {ethosIndex !== null ? (
           <>
             {stars(m.stars, landAfter)}
@@ -1496,13 +1895,23 @@ function Glance({
               durationMs={TURN.ms}
               from={0}
               line={lineScore}
+              crossAt={live ? beats.crossAt : null}
+              onCount={onCount}
               srLabel="Your Ethos"
               className={`mt-4 justify-center [@media(max-height:700px)]:mt-2 ${counting ? "" : "invisible"}`}
             />
             {/* "▲ 3 since last time", the words on the screen (the review:
                 a bare "▲ 3" said nothing about what it was against). */}
             {/* The answer waits for the count to land (#537): the turn is the window before it. */}
-            <Delta delta={delta} baseline={baseline} boss={boss} line={againstLine} className={`mt-1 ${counting ? "turn-after" : "invisible"}`} />
+            <Delta
+              delta={delta}
+              baseline={baseline}
+              boss={boss}
+              against={bossAgainst ? BOSS_AGAINST : undefined}
+              first={bossAgainst && boss && delta === null}
+              line={againstLine}
+              className={`mt-1 ${deltaClass}`}
+            />
           </>
         ) : !scorable ? (
           <>
@@ -1528,7 +1937,7 @@ function Glance({
         {comeback && !view.earned && ethosIndex !== null && (
           <p
             data-comeback
-            className={`mt-1 flex items-center gap-1.5 text-body font-semibold text-sage-700 ${counting ? "turn-after" : "invisible"}`}
+            className={`mt-1 flex items-center gap-1.5 text-body font-semibold text-sage-700 ${comebackClass}`}
           >
             <Coin size={18} /> {COMEBACK_LINE}
           </p>
@@ -1536,11 +1945,13 @@ function Glance({
         {view.earned && (
           <p
             data-earned
-            className={`mt-1 text-body font-semibold text-balance ${view.earned.tone === "earned" ? "text-sage-700" : "text-ink"} ${
-              ethosIndex === null ? "" : counting ? "turn-after" : "invisible"
-            }`}
+            className={`mt-1 text-body font-semibold text-balance ${view.earned.tone === "earned" ? "text-sage-700" : "text-ink"} ${earnedClass}`}
           >
-            {view.earned.levelUp ? <LevelUpWords pieces={view.earned.levelUp.pieces} /> : view.earned.text}
+            {view.earned.levelUp ? (
+              <LevelUpWords pieces={view.earned.levelUp.pieces} pops={timed && has("stamp") ? dots : null} />
+            ) : (
+              view.earned.text
+            )}
             {view.earned.delta ? (
               <span className={view.earned.delta > 0 ? "text-sage-700" : "text-rust"}>
                 {" "}
@@ -1619,7 +2030,6 @@ function Glance({
         /* Under 600pt: no room for him; his line stays, plain, the chip in it. */
         <div
           className={`mt-3 flex flex-1 flex-col justify-center text-left font-body text-detail leading-[24px] font-normal text-ink ${arrival}`}
-          style={arrivalStyle}
         >
           <div className="text-center">{spoken}</div>
           {under}
@@ -1638,7 +2048,7 @@ function Glance({
                 {demos(112, false)}
                 {burst}
               </div>
-              <div className={`min-w-0 flex-1 ${arrival}`} style={arrivalStyle}>
+              <div className={`min-w-0 flex-1 ${arrival}`}>
                 <SpeechBubble tail="left">{spoken}</SpeechBubble>
               </div>
             </div>
@@ -1655,7 +2065,7 @@ function Glance({
               introduction's 20px (the review: at 17 regular it was the
               faintest thing on the screen and the only one that traces to
               a moment). */}
-          <div data-coach-room className={`shrink-0 ${arrival}`} style={arrivalStyle}>
+          <div data-coach-room className={`shrink-0 ${arrival}`}>
             <SpeechBubble tail="down" voice="lead" className="text-center">
               {spoken}
             </SpeechBubble>
@@ -1704,15 +2114,25 @@ function Glance({
  * the four the Index only reads. The marks are drawn, never read: the
  * words say it all.
  */
-function LevelUpWords({ pieces }: { pieces: LevelUpPiece[] }) {
+function LevelUpWords({ pieces, pops = null }: { pieces: LevelUpPiece[]; pops?: readonly number[] | null }) {
+  /* On the glance (plan S6) the named traits' dots pop on the level's
+     first three bells, `pops` ms after the line starts to enter. */
+  let dot = 0;
   return (
     <>
       {pieces.map((p, i) => {
         if (typeof p === "string") return <Fragment key={i}>{p}</Fragment>;
         const toned = isTraitKey(p.key);
+        const at = pops ? pops[dot] : undefined;
+        dot++;
         return (
           <span key={i} className="whitespace-nowrap">
-            <span aria-hidden data-trait={toned ? p.key : undefined} className="mr-1.5 inline-flex align-[0.08em]">
+            <span
+              aria-hidden
+              data-trait={toned ? p.key : undefined}
+              className={`mr-1.5 inline-flex align-[0.08em]${at !== undefined ? " dot-pop" : ""}`}
+              style={at !== undefined ? ({ "--pop-at": `${at}ms` } as CSSProperties) : undefined}
+            >
               <span className={toned ? "trait-dot" : "size-2 shrink-0 rounded-[2px] bg-stone-200"} />
             </span>
             {p.name}

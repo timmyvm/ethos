@@ -1,15 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { TapTick } from "@/components/ui/TapTick";
-import { playPick } from "@/lib/intro-sound";
 import { DURATION } from "@/lib/motion";
 import { PACT_COPY } from "@/lib/onboarding";
 import { haptic } from "@/lib/haptics";
 import { prefersReducedMotion } from "@/lib/prefs";
 import { drain, onReading, START, type ShakeState } from "@/lib/shake";
-import { playBlips } from "@/lib/sound";
+import { playBlips, playSound } from "@/lib/sound";
 import { SPRING, springEasing, springMs } from "@/lib/spring";
 import { ACTION_TONAL_CLASS } from "@/lib/ui";
 
@@ -63,8 +62,10 @@ const LIT_AT = 0.42;
  * orange oval swells smoothly out of the middle of the screen with each
  * shake (#553), a rising note and, where the phone can (the iPhone app,
  * Android), a haptic that grows with it (`pactShake`, #571); still, it
- * sinks back. At the top it fills the screen and says "You promised"
- * (`pactKept`). Safari has no vibration, and
+ * sinks back. At the top it fills the screen and says "You promised",
+ * with the pact's one soft landing (`pact`, through the kit's master)
+ * and one tap (`pactKept`) on that frame: small, because nothing is
+ * earned yet (plan S10). Safari has no vibration, and
  * an iPhone's tick only answers a real tap (#449), so there the tap that
  * opened this ticks and the shake is sound and sight. Press and hold does
  * the same on a laptop, or with motion refused.
@@ -89,8 +90,6 @@ export function ShakePact({ onDone, onSkip }: { onDone: () => void; onSkip?: () 
     if (done) return;
     const landed = () => {
       setDone(true);
-      haptic("pactKept");
-      playPick();
       try {
         localStorage.setItem(PACT_KEY, new Date().toISOString());
       } catch {}
@@ -176,7 +175,16 @@ export function ShakePact({ onDone, onSkip }: { onDone: () => void; onSkip?: () 
     return () => cancelAnimationFrame(raf);
   }, []);
 
-  /* The promise lands: its words spring in over the full orange. */
+  /* The promise lands: "You promised", the pact's sound and its one tap,
+     in the commit that draws the words, so all three share a frame. No
+     pickups, no lead, no bloom: a promise, nothing earned yet. */
+  useLayoutEffect(() => {
+    if (!done) return;
+    playSound("pact");
+    haptic("pactKept");
+  }, [done]);
+
+  /* Its words spring in over the full orange. */
   useEffect(() => {
     if (!done) return;
     next.current?.focus();

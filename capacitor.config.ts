@@ -33,11 +33,27 @@ const config: CapacitorConfig = {
     // the shell and the lesson cuts as it does on the web. The cost: the web
     // view navigates nowhere else, which the shell already sends to Safari.
     limitsNavigationsToAppBoundDomains: true,
+    // No long-press link preview. Capacitor's default is on
+    // (CAPInstanceDescriptor.m), and a preview is Safari's card with
+    // speakethos.com and Safari's menu: the clearest "this is a website"
+    // an app can show (4.2). A long press on a link gives iOS's plain menu.
+    allowsLinkPreview: false,
+    // No pinch zoom. Already Capacitor 9's default (zoom off, and a pinch
+    // stopped as it begins), written here so a later default cannot turn
+    // it on. Never `maximum-scale=1` in the page: that would clamp the text
+    // size zoom lib/text-size.ts writes as `initial-scale` (#451).
+    zoomEnabled: false,
     // No backgroundColor: one colour cannot be both grounds. The web view's
     // ground is set natively, #ffffff light and #121212 dark
     // (native/ios/CapacitorView.swift, copied in by scripts/ios-setup.mjs).
   },
   plugins: {
+    NativePurchases: {
+      // A purchase is finished only after /api/billing/apple/verify has
+      // answered (lib/native-store.ts, design.md A4): one the server never
+      // heard of stays unfinished and comes back on the next start.
+      autoFinishTransactions: false,
+    },
     SplashScreen: {
       // Hidden by the page once it has painted (lib/native-shell.ts); this
       // is only the cap, so a page that never loads is never stuck behind it.

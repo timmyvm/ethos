@@ -30,6 +30,9 @@ let package = Package(
             dependencies: [
                 .product(name: "Capacitor", package: "capacitor")
             ],
-            path: "ios/Sources/EthosNativePlugin")
+            path: "ios/Sources/EthosNativePlugin",
+            // No tracking and no required-reason API (no UserDefaults, file
+            // dates, disk space or boot time): Apple reads it at upload.
+            resources: [.copy("PrivacyInfo.xcprivacy")])
     ]
 )

@@ -6,7 +6,7 @@ import { InfoRow, PAGE_CLASS, Section, Toggle } from "@/components/settings/Rows
 import { applyMotion } from "@/components/Theme";
 import { DEFAULT_PREFS, readPrefs, writePrefs, type Prefs } from "@/lib/prefs";
 import { playSound, unlockSound } from "@/lib/sound";
-import { haptic, hapticEnv, hapticsHere } from "@/lib/haptics";
+import { haptic, hapticAt, hapticEnv, hapticsHere } from "@/lib/haptics";
 import { askedTextZoom } from "@/lib/text-size";
 
 /**
@@ -16,7 +16,19 @@ import { askedTextZoom } from "@/lib/text-size";
  * give one (#449, #571), its note saying what it plays on this phone. Increase Contrast is the phone's own switch, which
  * Ethos follows (#448), so it is a fact here, not a second switch.
  * Captions on playback wait for playback to have them.
+ *
+ * Each switch says what it switched as it is turned on: Sound plays the
+ * one-star sound, and Haptics is felt as the switch, then as star 2 lands
+ * 300ms on (the YAY wave, plan C). Their notes say what each plays, true
+ * to the code (COPY-RULES, "True or gone"): Sound is the kit, which plays
+ * for what you earn; Haptics in the app and on Android is felt on taps
+ * and on every win; an iPhone's Safari ticks only under a tap.
  */
+/** Haptics turned on: star 2's tap this long after the switch's own. */
+const DEMO_STAR_MS = 300;
+const SOUND_NOTE = "For what you earn: stars, coins, levels and your streak.";
+const HAPTICS_NOTE = "For your taps, and everything you earn.";
+const TICK_NOTE = "A tick when you tap.";
 export default function AccessibilityPage() {
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
   /* What this phone can do, read before paint, so no row is drawn and then taken away. */
@@ -85,7 +97,7 @@ export default function AccessibilityPage() {
       <Section title={canBuzz ? "Sound and haptics" : "Sound"}>
         <Toggle
           label="Sound"
-          note="For stars, lessons and your streak."
+          note={SOUND_NOTE}
           on={prefs.sound}
           onChange={(v) => {
             update({ sound: v });
@@ -100,12 +112,17 @@ export default function AccessibilityPage() {
         {canBuzz && (
           <Toggle
             label="Haptics"
-            note={tapOnly ? "A tick when you tap Record or Stop." : "For taps, stars and your streak."}
+            note={tapOnly ? TICK_NOTE : HAPTICS_NOTE}
             on={prefs.haptics}
             onChange={(v) => {
               update({ haptics: v });
-              /* Turned on, it plays the switch's own moment, so the switch says what it switched. */
-              if (v) haptic("toggle");
+              /* Turned on, it says what it switched: the switch's own
+                 moment, then a star landing (star 2's tap), as a win is
+                 felt. Safari's tick is the switch's TapTick alone. */
+              if (v) {
+                haptic("toggle");
+                hapticAt("starLand", DEMO_STAR_MS, { step: 1 });
+              }
             }}
           />
         )}

@@ -1,6 +1,17 @@
 import { describe, expect, it } from "vitest";
 import type { TraitId } from "@/content/traits";
+import { glanceFindings, glanceHaptics } from "./haptic-cues";
+import type { GlanceClock, GlanceWin } from "./sound-recipes";
 import {
+  BOSS_AGAINST,
+  FIRST_BOSS,
+  SETTLE_CAP_MS,
+  STAMP_MS,
+  bossBeaten,
+  glanceBeats,
+  glanceWinOf,
+  lastBossIndex,
+  levelDots,
   clock,
   comeBackLine,
   countWords,
@@ -1067,5 +1078,193 @@ describe("the proof token (#509)", () => {
     expect(playsOnAfterSheet({ from: 1.68, until: 4.18 }, demos, proof)).toBe(true);
     expect(playsOnAfterSheet({ from: 19, until: 21.9 }, demos, proof)).toBe(false);
     expect(playsOnAfterSheet({ from: proof.from, until: proof.until }, demos, null)).toBe(false);
+  });
+});
+
+/* ------------------------------------------------------------------ */
+/* The glance's choreography (the YAY wave, plan sections 2 and 3)     */
+/* ------------------------------------------------------------------ */
+
+describe("glanceBeats: every hit has a frame, on the plan's clock", () => {
+  const clock = (over: Partial<GlanceClock> = {}): GlanceClock => ({ landAfter: 900, starStep: 120, starMs: 300, reduced: false, crossAt: null, ...over });
+
+  it("S1: 3 stars, a new best, over the line, the day's coin", () => {
+    const b = glanceBeats({ win: { stars: 3, best: true }, clock: clock({ crossAt: 429 }), coins: { n: 1, from: 0 }, celebrate: true });
+    expect(b.crossAt).toBe(429);
+    expect(b.starHits).toEqual([1010, 1130, 1250]);
+    expect(b.starsDone).toBe(1440);
+    expect(b.three).toBe(1440);
+    expect(b.top).toMatchObject({ sound: "best", at: 1890, land: 2150, tier: "big" });
+    /* Demos's pose and the burst on three's chord; the best's line stamps onto its strike. */
+    expect(b.celebrateAt).toBe(1440);
+    expect(b.stampAt).toBe(2150 - STAMP_MS);
+    expect(b.huge).toBeNull();
+    /* The coin 300 after the strike, its ping 42 in; Demos 200 after it. */
+    expect(b.coins).toEqual({ n: 1, at: 2450, pings: [2492], carried: false });
+    expect(b.demosAt).toBe(2692);
+    /* Without the coin, 240 after the strike. */
+    expect(glanceBeats({ win: { stars: 3, best: true }, clock: clock({ crossAt: 429 }), celebrate: true }).demosAt).toBe(2390);
+  });
+
+  it("S3: 1 star under the line, the coin at 1310 and nothing else", () => {
+    const b = glanceBeats({ win: { stars: 1 }, clock: clock(), coins: { n: 1, from: 0 } });
+    expect(b.crossAt).toBeNull();
+    expect(b.starHits).toEqual([1010]);
+    expect(b.top).toBeNull();
+    expect(b.celebrateAt).toBeNull();
+    expect(b.coins).toEqual({ n: 1, at: 1310, pings: [1352], carried: false });
+    expect(b.demosAt).toBe(1552);
+  });
+
+  it("S2: a level up read late plays from when it was read; its line enters on the first bell, Demos after its D7", () => {
+    const b = glanceBeats({ win: { stars: 2, level: true }, clock: clock(), topFrom: 1900 });
+    expect(b.starsDone).toBe(1320);
+    expect(b.top).toMatchObject({ sound: "level", at: 1900, land: 2140 });
+    expect(levelDots(b.top)).toEqual([1900, 1980, 2060]);
+    expect(b.stampAt).toBe(1900);
+    expect(b.demosAt).toBe(1900 + 480);
+    /* Read before its slot, it keeps its slot. */
+    expect(glanceBeats({ win: { stars: 2, level: true }, clock: clock(), topFrom: 600 }).top?.at).toBe(1320);
+  });
+
+  it("S8: the boss beaten on three stars: the pose on three, the thump and the 24 on the home chord", () => {
+    const b = glanceBeats({ win: { stars: 3, boss: true }, clock: clock(), celebrate: true });
+    expect(b.top).toMatchObject({ sound: "boss", at: 1890, land: 2130, tier: "huge" });
+    expect(b.celebrateAt).toBe(1440);
+    expect(b.huge).toBe(2130);
+    expect(b.stampAt).toBe(2030);
+    expect(b.demosAt).toBe(2370);
+  });
+
+  it("S7: a lesson's chord at 2110 on three stars; under three, Demos celebrates on it", () => {
+    expect(glanceBeats({ win: { stars: 3, lessonDone: true }, clock: clock() }).top?.land).toBe(2110);
+    const two = glanceBeats({ win: { stars: 2, lessonDone: true }, clock: clock(), celebrate: true });
+    expect(two.top).toMatchObject({ at: 1320, land: 1540 });
+    expect(two.celebrateAt).toBe(1540);
+  });
+
+  it("a comeback in the top slot carries its three coins: the header counts on its own pings", () => {
+    const b = glanceBeats({ win: { stars: 2, comeback: true }, clock: clock(), coins: { n: 3, from: 0 } });
+    expect(b.top?.sound).toBe("comeback");
+    expect(b.coins).toEqual({ n: 3, at: 1320, pings: [1362, 1482, 1602], carried: true });
+    expect(b.demosAt).toBe(1602 + 240);
+  });
+
+  it("a coin credited after its slot pings when the ledger says so", () => {
+    const b = glanceBeats({ win: { stars: 1 }, clock: clock(), coins: { n: 1, from: 2000 } });
+    expect(b.coins?.at).toBe(2000);
+  });
+
+  it("a starless take is silent: no top, no coin pinged (the +1 stands unsounded), Demos at stars done", () => {
+    const b = glanceBeats({ win: { stars: 0, best: true }, clock: clock(), coins: { n: 1, from: 0 }, celebrate: true });
+    expect(b.top).toBeNull();
+    expect(b.coins).toBeNull();
+    expect(b.starHits).toEqual([]);
+    expect(b.demosAt).toBe(b.starsDone);
+  });
+
+  it("a top that has started keeps its sound, as a played slot never plays again", () => {
+    const b = glanceBeats({ win: { stars: 3, level: true }, clock: clock(), playedTop: "best" });
+    expect(b.top?.sound).toBe("best");
+  });
+
+  it("while the rewards read is out, Demos and the coins wait, up to the cap", () => {
+    const b = glanceBeats({ win: { stars: 2 }, clock: clock(), coins: { n: 1, from: 0 }, settled: false });
+    expect(b.coins?.at).toBe(1320 + SETTLE_CAP_MS);
+    expect(b.demosAt).toBe(1320 + SETTLE_CAP_MS + 42 + 200);
+    const settled = glanceBeats({ win: { stars: 2 }, clock: clock(), coins: { n: 1, from: 0 } });
+    expect(settled.coins?.at).toBe(1130 + 300);
+  });
+
+  it("reduced motion stills the picture only: the stars still sound at 110, 230, 350, and Demos speaks at once", () => {
+    const b = glanceBeats({ win: { stars: 3 }, clock: clock({ reduced: true }) });
+    expect(b.starHits).toEqual([110, 230, 350]);
+    expect(b.demosAt).toBe(0);
+  });
+
+  it("keeps the haptic budget with the coin laid on (plan 2D)", () => {
+    for (const win of [{ stars: 3, best: true }, { stars: 3, boss: true }, { stars: 3, mastered: true }, { stars: 2, level: true }, { stars: 1 }] as GlanceWin[]) {
+      const c = clock({ crossAt: 429 });
+      const b = glanceBeats({ win, clock: c, coins: { n: 1, from: 0 } });
+      const felt = glanceHaptics(win, c, { coins: b.coins && !b.coins.carried ? { n: b.coins.n, atMs: b.coins.at } : null });
+      expect(glanceFindings(felt), JSON.stringify(win)).toEqual([]);
+    }
+  });
+});
+
+describe("the boss is beaten only against your most recent earlier boss (plan row 13)", () => {
+  const row = (mode: string, index: number | null, daysAgo: number, id = `r${daysAgo}`) => ({
+    id,
+    mode,
+    ethos_index: index,
+    created_at: new Date(Date.UTC(2026, 11, 14 - daysAgo, 9)).toISOString(),
+  });
+
+  it("reads the most recent earlier boss, whenever it was", () => {
+    expect(lastBossIndex([row("boss", 640, 30), row("daily", 700, 2), row("boss", 666, 12)])).toBe(666);
+    expect(lastBossIndex([row("daily", 700, 2)])).toBeNull();
+    expect(lastBossIndex([row("boss", null, 3), row("boss", 610, 20)])).toBe(610);
+    expect(lastBossIndex(null)).toBeUndefined();
+    /* The take itself, if the history already holds it, is not its own last boss. */
+    expect(lastBossIndex([row("boss", 700, 0, "live"), row("boss", 666, 12)], "live")).toBe(666);
+  });
+
+  it("beats it only by beating it; the first boss with a star counts; an unread history claims nothing", () => {
+    expect(bossBeaten({ index: 700, stars: 3, last: 666 })).toBe(true);
+    expect(bossBeaten({ index: 650, stars: 3, last: 666 })).toBe(false);
+    expect(bossBeaten({ index: 666, stars: 3, last: 666 })).toBe(false);
+    expect(bossBeaten({ index: 600, stars: 1, last: null })).toBe(true);
+    expect(bossBeaten({ index: 600, stars: 0, last: null })).toBe(false);
+    expect(bossBeaten({ index: 700, stars: 3, last: undefined })).toBe(false);
+    expect(bossBeaten({ index: null, stars: 2, last: 500 })).toBe(false);
+  });
+
+  it("names the comparison under the copy rules", () => {
+    for (const line of [BOSS_AGAINST, FIRST_BOSS]) {
+      expect(line).not.toMatch(/—|!|\.$|\b(beast|grind|unstoppable|discipline|gym|workout|drill|rep|training)\b/i);
+    }
+  });
+});
+
+describe("glanceWinOf: a sound never claims what the screen does not", () => {
+  const base = {
+    bests: [] as { headline: string }[],
+    trait: "fillers" as TraitId,
+    scorable: true,
+    lessonDone: false,
+    levelUp: false,
+    ladder: null,
+    roundWon: false,
+    boss: false,
+    first: false,
+    comeback: false,
+    coins: 0,
+    comebackCoins: 3,
+  };
+
+  it("sounds a best only for a best Ethos; any other record is the earned line's record or nothing", () => {
+    expect(glanceWinOf({ ...base, bests: [{ headline: "Best Ethos yet" }] }).best).toBe(true);
+    expect(glanceWinOf({ ...base, bests: [{ headline: "Most pauses yet" }] })).toMatchObject({ best: false, record: false });
+    expect(glanceWinOf({ ...base, bests: [{ headline: "Cleanest recording yet" }] })).toMatchObject({ best: false, record: true });
+    expect(glanceWinOf({ ...base, trait: "pause", bests: [{ headline: MOST_PAUSES }] }).record).toBe(true);
+    expect(glanceWinOf({ ...base, bests: [{ headline: "Best round yet" }] }).record).toBe(true);
+    expect(glanceWinOf({ ...base, scorable: false, bests: [{ headline: "Best Ethos yet" }] }).best).toBe(false);
+  });
+
+  it("plays the comeback only once its coins are credited", () => {
+    expect(glanceWinOf({ ...base, comeback: true, coins: 0 }).comeback).toBe(false);
+    expect(glanceWinOf({ ...base, comeback: true, coins: 1 }).comeback).toBe(false);
+    expect(glanceWinOf({ ...base, comeback: true, coins: 3 }).comeback).toBe(true);
+  });
+
+  it("tells a game mastered from a rung opened", () => {
+    expect(glanceWinOf({ ...base, ladder: "Speed rush mastered" })).toMatchObject({ mastered: true, level: false });
+    expect(glanceWinOf({ ...base, ladder: "Level 2 is open" })).toMatchObject({ mastered: false, level: true });
+    expect(glanceWinOf({ ...base, levelUp: true }).level).toBe(true);
+  });
+
+  it("passes the boss beaten through only on a scored take", () => {
+    expect(glanceWinOf({ ...base, boss: true }).boss).toBe(true);
+    expect(glanceWinOf({ ...base, boss: true, scorable: false }).boss).toBe(false);
   });
 });

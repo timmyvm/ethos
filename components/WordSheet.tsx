@@ -7,6 +7,8 @@ import { IconSwap } from "@/components/ui/IconSwap";
 import { Disclosure } from "@/components/ui/Disclosure";
 import { Overlay, useOverlayClose } from "@/components/ui/Overlay";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { TapTick } from "@/components/ui/TapTick";
+import { haptic } from "@/lib/haptics";
 import type { FillerHit } from "@/lib/metrics";
 import {
   knownSaved,
@@ -215,10 +217,14 @@ function Body({
       const row = await saveWord({ word: savedAs, instead, sentence: unit.sentence, repId });
       noteSaved(row);
       setSaved((now) => (now[key] ? { ...now, [key]: { id: row.id, busy: false } } : now));
+      /* Kept: felt as done (plan C), as the reminder's hour is; the tap's
+         own TapTick was the press. A light confirmation, never a payoff. */
+      haptic("saved");
     } catch {
       setSaved(({ [key]: _gone, ...rest }) => rest);
       setDoor("failed");
       setSaid("That didn't save.");
+      haptic("error");
     }
   };
 
@@ -379,12 +385,14 @@ function Body({
                             onClick={() => void toggle(alt)}
                             aria-pressed={!!s}
                             aria-label={s ? `Saved: ${alt} instead of ${swap.replaces}` : `Save ${alt} instead of ${swap.replaces}`}
-                            className={`press inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-control border px-3.5 text-link ${
+                            className={`press relative inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-control border px-3.5 text-link ${
                               s ? "border-transparent bg-surface text-ink" : "border-edge bg-raised text-ink"
                             }`}
                           >
                             <IconSwap swapped={!!s} from={<IconPlus size={15} />} to={<IconCheck size={15} />} />
                             {s ? "Saved" : "Save"}
+                            {/* The sheet's one act, felt under the finger (plan C). */}
+                            <TapTick moment="primary" />
                           </button>
                         </li>
                       );

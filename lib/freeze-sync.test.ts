@@ -124,6 +124,12 @@ describe("syncFreezes and the database's cap of two", () => {
     expect(out.equipped).toBe(3);
   });
 
+  it("hands back the freezes it read as bought, for the streak moment's chip (YAY, WP6)", async () => {
+    db.purchased = 2;
+    const out = await syncFreezes(takes(run(0, 3)), day(4, 8));
+    expect(out.purchased).toBe(2);
+  });
+
   it("never asks the database to store more than it allows", async () => {
     db.purchased = 1;
     await syncFreezes(takes(run(0, 27)), day(28, 8));

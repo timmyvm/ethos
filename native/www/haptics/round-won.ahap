@@ -1,0 +1,49 @@
+{
+ "Version": 1.0,
+ "Metadata": {
+  "Project": "Ethos",
+  "Description": "Ethos roundWon, felt with the round sound: 2 transients, the landing at 106 ms.",
+  "EthosPattern": "round-won",
+  "EthosMoment": "roundWon",
+  "EthosRank": 2,
+  "EthosGuardSpanMs": 100,
+  "EthosContract": 1,
+  "EthosSource": "lib/haptics.ts, written by scripts/haptics/make_ahap.py: edit the score, not this file",
+  "EthosSound": "round",
+  "EthosSize": "medium"
+ },
+ "Pattern": [
+  {
+   "Event": {
+    "Time": 0.006,
+    "EventType": "HapticTransient",
+    "EventParameters": [
+     {
+      "ParameterID": "HapticIntensity",
+      "ParameterValue": 0.5
+     },
+     {
+      "ParameterID": "HapticSharpness",
+      "ParameterValue": 0.5
+     }
+    ]
+   }
+  },
+  {
+   "Event": {
+    "Time": 0.106,
+    "EventType": "HapticTransient",
+    "EventParameters": [
+     {
+      "ParameterID": "HapticIntensity",
+      "ParameterValue": 0.9
+     },
+     {
+      "ParameterID": "HapticSharpness",
+      "ParameterValue": 0.7
+     }
+    ]
+   }
+  }
+ ]
+}

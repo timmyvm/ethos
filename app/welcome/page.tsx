@@ -72,6 +72,7 @@ import { introDue, introHref, nextLesson, UNITS } from "@/lib/path";
 import { Room } from "@/components/room/Room";
 import { buildPortfolio } from "@/lib/portfolio";
 import { haptic } from "@/lib/haptics";
+import { TapTick } from "@/components/ui/TapTick";
 import { readPrefs, writePrefs } from "@/lib/prefs";
 import { dayOneFamily } from "@/lib/practice-family";
 import { repHref } from "@/lib/rep-config";
@@ -838,6 +839,10 @@ function AccountStep({
               link is on its way (#410). */}
           <Link
             href={authHref("signup", floor)}
+            /* A link holds no TapTick: its press asks for the moment itself (#571). */
+            onClick={(e) => {
+              if (e.detail !== 0) haptic("tap");
+            }}
             className="press font-display mt-3 flex min-h-12 w-full items-center justify-center rounded-tap border border-edge bg-transparent px-6 py-3.5 text-body font-bold"
           >
             Use an email instead
@@ -1039,8 +1044,10 @@ function WalkBar({ n, of, onSkip }: { n: number; of: number; onSkip?: () => void
     <div className="flex items-center gap-4">
       <Progress n={n} of={of} />
       {onSkip ? (
-        <button type="button" onClick={onSkip} className="text-link flex min-h-11 shrink-0 items-center">
+        <button type="button" onClick={onSkip} className="text-link relative flex min-h-11 shrink-0 items-center">
           Skip
+          {/* Every step of the introduction is felt (Timothy, TestFlight, 14 Dec). */}
+          <TapTick />
         </button>
       ) : (
         <span aria-hidden className="text-link invisible flex min-h-11 shrink-0 items-center">
@@ -1376,12 +1383,11 @@ function Row({
       disabled={disabled}
       tabIndex={tabIndex}
       onKeyDown={onKeyDown}
-      onClick={(e) => {
-        /* An answer picked is felt as a selection (#571), on a finger's press only. */
-        if (e.detail !== 0) haptic("select");
-        onPress();
-      }}
-      className={`press font-display flex min-h-14 w-full items-center gap-3 rounded-control border-2 border-b-4 px-4 py-2 text-left text-detail font-bold transition-colors active:translate-y-0.5 active:border-b-2 active:[transform:scale(0.985)]! [[data-motion=reduce]_&]:active:[transform:none]! ${
+      /* An answer picked is felt (#571; every step of the introduction,
+         Timothy on TestFlight, 14 Dec): its TapTick plays `select` on a
+         finger's press, and in an iPhone's Safari ticks under it. */
+      onClick={onPress}
+      className={`press relative font-display flex min-h-14 w-full items-center gap-3 rounded-control border-2 border-b-4 px-4 py-2 text-left text-detail font-bold transition-colors active:translate-y-0.5 active:border-b-2 active:[transform:scale(0.985)]! [[data-motion=reduce]_&]:active:[transform:none]! ${
         on ? PICKED_ROW : "border-edge bg-surface"
       } ${disabled ? "text-stone-400" : on ? "" : "text-ink"}`}
     >
@@ -1404,6 +1410,7 @@ function Row({
           {detail}
         </span>
       )}
+      {!disabled && <TapTick moment="select" />}
       {/* The check's slot is held on every row, so a label never
           rewraps under the finger when its row is picked. */}
       <span aria-hidden className={`flex size-5 shrink-0 text-ink ${on ? "" : "invisible"}`}>

@@ -16,26 +16,44 @@
  *     and ends the attempt;
  *   - a link to another site opens in the system browser's sheet over
  *     the app; mail and phone links go to iOS (lib/native-rules.ts `linkAction`);
- *   - Restore purchases (app/settings/plan) is answered: until the App
- *     Store sells Premium there is nothing at Apple to restore, so the
- *     answer is at once and the page reads the account's plan again,
- *     which is where a plan bought on the web lives.
+ *   - the App Store (lib/native-store.ts `startStore`): every transaction
+ *     StoreKit hands the app is sent to the server and finished once it
+ *     answers, and a purchase whose confirm never landed is sent again;
+ *     Restore itself runs only from a tap (the paywall, Settings, Plan),
+ *     never from here;
+ *   - `<html data-shell="app">`, for the few styles that differ inside the
+ *     app (the paragraph links' callout, app/globals.css, plan 3.4);
+ *   - the daily reminder is booked on the phone again, at launch and on
+ *     each return, and a tap on it opens Today (lib/native-reminders.ts).
  */
 
 import { SHEET_CLOSED_EVENT } from "./native";
 import { linkAction, statusBarStyleFor } from "./native-rules";
 import { landNativeReturn, nativeAuthClient, takeNativeReturn } from "./native-oauth";
+import { startNativeReminders } from "./native-reminders";
+import { startStore } from "./native-store";
 
 let started = false;
 
 export function startNativeShell(): void {
   if (started || typeof window === "undefined") return;
   started = true;
+  markShell();
   void followTheme();
   void hideSplash();
   void listenForReturns();
   catchLinks();
-  answerRestore();
+  startStore();
+  startNativeReminders();
+}
+
+/** `<html data-shell="app">`: the app's own styles key on it (plan 3.4). */
+function markShell(): void {
+  try {
+    document.documentElement.setAttribute("data-shell", "app");
+  } catch {
+    /* No document to mark: nothing styles on it. */
+  }
 }
 
 /** The status bar's text, dark on the light ground and light on the dark one. */
@@ -132,11 +150,4 @@ function catchLinks(): void {
     },
     true
   );
-}
-
-/** Restore purchases, answered until the App Store sells Premium (docs/native/ios.md). */
-function answerRestore(): void {
-  window.addEventListener("ethos:restore-purchases", () => {
-    window.setTimeout(() => window.dispatchEvent(new CustomEvent("ethos:restore-purchases-done")), 0);
-  });
 }

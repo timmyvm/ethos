@@ -14,7 +14,8 @@
  * The spec's strings are here verbatim, as functions of the data. A
  * surface never writes its own copy of one.
  */
-import type { BillingRow, ProfileRow } from "./client-data";
+import { APPLE_STATUS, appleStatusAt } from "./apple-plan";
+import type { AppleRead, AppleRow, BillingRow, ProfileRow } from "./client-data";
 import {
   FIRST_PRICE_CENTS,
   FLOOR_MONTH,
@@ -157,6 +158,11 @@ function parseDate(iso: string | null | undefined): Date | null {
  *   keeps its place, but Premium is off. One can be cancelled too
  *   (`cancelling`), and then ends at the period's end.
  * - `incomplete`: the first payment is pending.
+ * - `apple`: an App Store plan (plan C1; design.md A8): renewing, set to
+ *   end, in Apple's grace period or Apple retrying a declined renewal
+ *   (`view.apple` says which). Apple bills it and Apple's own sheet
+ *   manages it, so it has no month on the ladder and no price of ours. An
+ *   App Store plan that ended draws as `ended`.
  */
 export type PlanKind =
   | "unknown"
@@ -168,7 +174,20 @@ export type PlanKind =
   | "pastDue"
   | "unpaid"
   | "incomplete"
-  | "ended";
+  | "ended"
+  | "apple";
+
+/**
+ * An App Store plan's state (Apple's statuses 1, 3 and 4,
+ * developer.apple.com/documentation/appstoreserverapi/status):
+ * - `renews`: active, renewing on `until`;
+ * - `ending`: active, auto-renew off, Premium to `until`;
+ * - `grace`: a renewal declined, Premium on while Apple retries, to `until`;
+ * - `retry`: a renewal declined past the grace period, Premium off;
+ * - `on`: the profile says Apple wrote Premium and the row couldn't be
+ *   read, so no date is said.
+ */
+export type AppleState = "renews" | "ending" | "grace" | "retry" | "on";
 
 export interface PlanView {
   kind: PlanKind;
@@ -190,6 +209,8 @@ export interface PlanView {
   declined: boolean;
   /** Cancelled at the period's end and not yet ended. */
   cancelling: boolean;
+  /** An App Store plan's state and its date (kind `apple`); null otherwise. */
+  apple: { state: AppleState; until: Date | null } | null;
 }
 
 /** Stripe's statuses a plan surface draws as a plan; any other ends it. */
@@ -207,11 +228,19 @@ const STATUS_KIND = new Map<string, PlanKind>([
  * that answered "none". A billing row with a live status decides alone;
  * otherwise the profile says code or free, and an ended row says ended.
  * `today` places a free account's month 1.
+ *
+ * `apple` is the account's App Store row (lib/client-data.ts
+ * `fetchApplePlan`): null for none, undefined when it couldn't be read,
+ * "billed" when it couldn't be read and the App Store wrote the account's
+ * Premium. A running or retried one decides after a live Stripe plan; an
+ * ended one draws as `ended`; "billed" with Premium on is billed by
+ * Apple, with no date.
  */
 export function planView(
   profile: ProfileRow | null | undefined,
   billing: BillingRow | null | undefined,
-  today: Date
+  today: Date,
+  apple?: AppleRead
 ): PlanView {
   if (billing === undefined) return unknownView();
   const status = billing?.status ?? null;
@@ -244,11 +273,20 @@ export function planView(
       live: kind !== "incomplete",
       declined,
       cancelling,
+      apple: null,
     };
   }
 
+  // An App Store plan that runs, or that Apple is still retrying, decides
+  // next: no live Stripe plan stands beside it (checkout refuses one).
+  const fromApple = apple === "billed" ? null : appleView(apple, today);
+  if (fromApple) return fromApple;
+
   if (profile === undefined) return unknownView();
-  const ended = Boolean(billing && status != null);
+  // The App Store wrote Premium and its row couldn't be read: billed by
+  // Apple, with no date, never "from a code".
+  if (profile?.premium && apple === "billed") return appleKind("on", null);
+  const ended = Boolean(billing && status != null) || (Boolean(apple) && apple !== "billed");
   const kind: PlanKind = profile?.premium ? "code" : ended ? "ended" : "free";
   return {
     kind,
@@ -261,6 +299,41 @@ export function planView(
     live: false,
     declined: false,
     cancelling: false,
+    apple: null,
+  };
+}
+
+/**
+ * The App Store row as a plan, or null when it gives none to draw: no
+ * row, a row that couldn't be read (undefined), or one that ended
+ * (expired or refunded), which draws as `ended` with the rest.
+ */
+function appleView(row: AppleRow | null | undefined, today: Date): PlanView | null {
+  if (!row) return null;
+  const status = appleStatusAt(row, today);
+  const date = (iso: string | null) => {
+    const d = iso ? new Date(iso) : null;
+    return d && !Number.isNaN(d.getTime()) ? d : null;
+  };
+  if (status === APPLE_STATUS.active) return appleKind(row.auto_renew ? "renews" : "ending", date(row.expires_at));
+  if (status === APPLE_STATUS.gracePeriod) return appleKind("grace", date(row.grace_until));
+  if (status === APPLE_STATUS.billingRetry) return appleKind("retry", null);
+  return null;
+}
+
+function appleKind(state: AppleState, until: Date | null): PlanView {
+  return {
+    kind: "apple",
+    month: 0,
+    step: 1,
+    priceCents: FIRST_PRICE_CENTS,
+    nextPriceCents: null,
+    periodEnd: until,
+    calendar: null,
+    live: state !== "retry",
+    declined: state === "grace" || state === "retry",
+    cancelling: state === "ending",
+    apple: { state, until },
   };
 }
 
@@ -294,6 +367,7 @@ function unknownView(): PlanView {
     live: false,
     declined: false,
     cancelling: false,
+    apple: null,
   };
 }
 
@@ -310,7 +384,7 @@ export function monthsToFloor(month: number): number {
 
 /** A plan surface that draws a card (You) or a row (Settings) rather than the Premium door. */
 export function hasPlan(view: PlanView): boolean {
-  return ["active", "floor", "ending", "pastDue", "unpaid", "incomplete"].includes(view.kind);
+  return ["active", "floor", "ending", "pastDue", "unpaid", "incomplete", "apple"].includes(view.kind);
 }
 
 // ---------------------------------------------------------------------
@@ -682,6 +756,7 @@ export function resumedStatus(view: PlanView, today: Date): string {
  */
 export function deletePlanLine(view: PlanView, today: Date): string | null {
   if (!hasPlan(view)) return null;
+  if (view.kind === "apple") return appleDeleteLine(view, today);
   if (view.kind === "incomplete") return "Your plan ends now too, and its first payment is never taken.";
   if (view.declined) return `Your plan ends now too, and the declined ${aud(nextCents(view))} is never charged.`;
   const end = endOf(view, today);
@@ -697,6 +772,8 @@ export const DELETE_ANY_PLAN = "Any plan on it ends now too, with no refund for 
 export function settingsLine(view: PlanView, today: Date): string | null {
   const month = monthWord(view.month);
   switch (view.kind) {
+    case "apple":
+      return appleSettingsLine(view, today);
     case "active": {
       const day = dayOf(view, view.month + 1, today);
       return `${month}, ${aud(nextCents(view))} ${day ? `from ${day}` : "next month"}`;
@@ -720,6 +797,250 @@ export function settingsLine(view: PlanView, today: Date): string | null {
     default:
       return null;
   }
+}
+
+// In the app ---------------------------------------------------------------
+//
+// Inside the iPhone app the web's ladder is not for sale (3.1.1(a), #401),
+// so no plan surface there says a price, a month of the ladder, a drop, a
+// code or a card (lib/app-money.ts). A plan bought on the web still unlocks
+// the app; these are its words there, and the in-app sheet's while this
+// build sells nothing. Every one is held free of "A$", "drop", "code",
+// "soon" and "card" by lib/plan-view.test.ts, and in a production build by
+// scripts/check-app-money.mjs. The App Store plan's own words come with it
+// (plan C1).
+
+export const APP_PAYWALL_COPY = {
+  // In place of the ladder, Start and the code: the one fact, said once.
+  // Builds without the App Store's purchase (5.1 and 7 on TestFlight)
+  // only ever reach this; the sheet then closes like an information sheet.
+  unavailable: "Premium can't be bought in this version of the app.",
+  done: "Done",
+} as const;
+
+/**
+ * The App Store's sheet (plan C1; design.md A13; App Review 3.1.2): the
+ * subscription's name and length, StoreKit's price as the largest figure,
+ * the renewal in the shelf over the tap that agrees to it, then Restore,
+ * the Terms of Use, Privacy and Not yet. The price is always StoreKit's,
+ * in the shopper's storefront, and never one of lib/pricing.ts's.
+ */
+export const STORE_COPY = {
+  /** Over the price: what is sold, and for how long. */
+  name: "Ethos Premium, monthly",
+  /** After the price. */
+  perMonth: "a month",
+  subscribe: "Subscribe",
+  busy: "One moment…",
+  restore: "Restore",
+  restoring: "Restoring…",
+  /** Apple's standard licence, which the App Store listing names as its terms (plan C13). */
+  termsOfUse: "Terms of Use",
+  privacy: "Privacy",
+  noProduct: "Premium didn't load from the App Store.",
+  tryAgain: "Try again",
+  pending: "Waiting for approval. Premium switches on once the purchase is approved.",
+  /** Bought, and the server couldn't confirm it (offline, a 503): the transaction is kept. */
+  kept: "Ethos couldn't confirm the purchase yet. It's kept, and checked again when Ethos next opens.",
+  failed: "The purchase didn't go through. Try again.",
+  restoreFailed: "Restore didn't finish. Try again.",
+  none: "No App Store plan is running on this Apple Account.",
+  /** A sandbox purchase on an account the server gives no test Premium (lib/apple-sandbox.ts): only TestFlight and review reach it. */
+  testOnly: "Test purchases unlock Premium on test accounts only.",
+  signInToIt: "Sign in to it",
+  notNow: "Not now",
+  /** Already unlocked when the sheet opens: no Subscribe (3.1.2(b)). */
+  have: "Premium is on this account.",
+} as const;
+
+/** The renewal, said over the tap: "Renews monthly at A$12.99 until you cancel. Billed to your Apple Account." */
+export function storeTerms(displayPrice: string): string {
+  return `Renews monthly at ${displayPrice} until you cancel. Billed to your Apple Account.`;
+}
+
+/** A 409 from the server: the plan belongs to another Ethos account, its address masked. */
+export function otherAccountLine(account: string | null): string {
+  return account ? `This plan is on another Ethos account, ${account}.` : "This plan is on another Ethos account.";
+}
+
+/** Apple's standard licence agreement (the License Agreement field's default; plan C13). */
+export const APPLE_EULA_URL = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/";
+
+/** The plan card's top right in the app, where the web says the ladder's month. */
+export const APP_PLAN_PERIOD = "Monthly";
+/** Where a plan the app cannot manage in full came from. */
+export const APP_WEB_PLAN = "Bought on the web.";
+/** A declined renewal in the app: the web's "Card declined" names a card the app never takes. */
+export const APP_DECLINED = "Payment declined";
+
+/** What the app says about a plan: the card's and the manage sheet's title, and the line under it. */
+export interface AppPlanWords {
+  title: string;
+  line: string;
+  /** Draw the declined glyph beside the title. */
+  declined: boolean;
+}
+
+/** "Renews 24 Nov", or "Renews monthly" with no date. */
+function renews(view: PlanView, today: Date): string {
+  const end = endOf(view, today);
+  return end ? `Renews ${end}` : "Renews monthly";
+}
+
+/** A declined renewal, priced nowhere: the web names the charge, the app names the renewal. */
+const RETRIED_APP = "Premium stays on while the renewal is retried.";
+const unpaidApp = (view: PlanView, today: Date) => {
+  const off = "Premium is off until the renewal goes through";
+  return view.cancelling ? `${off}, and the plan ends ${endsOn(view, today)}.` : `${off}.`;
+};
+const declinedEndingApp = (view: PlanView, today: Date) =>
+  `The plan is set to end. Premium runs to ${endOf(view, today) ?? "the end of this month"} if the renewal goes through.`;
+
+/**
+ * You's plan card and the manage sheet's head, in the app, per state;
+ * null for the states that draw no card (free, ended, code, unknown).
+ * The web's card says this month's price, the next with its date, the
+ * stair and the months to the floor; the app's says when the plan renews
+ * or ends, and where it came from.
+ */
+export function appPlanWords(view: PlanView, today: Date): AppPlanWords | null {
+  switch (view.kind) {
+    case "apple":
+      return applePlanWords(view, today);
+    case "active":
+    case "floor":
+      return { title: renews(view, today), line: APP_WEB_PLAN, declined: false };
+    case "ending":
+      if (view.declined) return { title: APP_DECLINED, line: declinedEndingApp(view, today), declined: true };
+      return { title: premiumUntil(view, today), line: "Then the plan ends.", declined: false };
+    case "pastDue":
+      return { title: APP_DECLINED, line: RETRIED_APP, declined: true };
+    case "unpaid":
+      return { title: APP_DECLINED, line: unpaidApp(view, today), declined: true };
+    case "incomplete":
+      return { title: PENDING, line: PENDING_LINE, declined: false };
+    default:
+      return null;
+  }
+}
+
+/**
+ * Settings' "Manage plan" row in the app: a renewing plan says when it
+ * renews; the other states say what the web's row says (none of it is
+ * priced), with the payment declined rather than the card.
+ */
+export function appSettingsLine(view: PlanView, today: Date): string | null {
+  if (view.kind === "apple") return appleSettingsLine(view, today);
+  if (view.kind === "active" || view.kind === "floor") return renews(view, today);
+  return settingsLine(view, today)?.replace(DECLINED, APP_DECLINED) ?? null;
+}
+
+/** The cancel's confirm in the app: what ends and when, without the next plan's price. */
+export function appConfirmBody(view: PlanView, today: Date): string {
+  if (view.kind === "pastDue" || view.kind === "unpaid") return DECLINED_CANCEL;
+  return runsTo(view, today);
+}
+
+/** After the cancel, in the app. */
+export function appCancelledStatus(view: PlanView, today: Date): string {
+  if (view.declined && view.kind !== "unpaid" && view.kind !== "ended") {
+    return `Cancelled. Premium runs to ${endOf(view, today) ?? "the end of this month"} if the renewal goes through.`;
+  }
+  return cancelledStatus(view, today);
+}
+
+/** The delete confirm's plan line in the app: the declined renewal unpriced. */
+export function appDeletePlanLine(view: PlanView, today: Date): string | null {
+  if (view.kind === "apple") return appleDeleteLine(view, today);
+  if (hasPlan(view) && view.kind !== "incomplete" && view.declined) {
+    return "Your plan ends now too, and the declined renewal is never charged.";
+  }
+  return deletePlanLine(view, today);
+}
+
+/** What a screen reader hears for the app's card: the state and the door. */
+export function appCardLabel(view: PlanView, today: Date): string | null {
+  const w = appPlanWords(view, today);
+  return w ? `Premium plan. ${w.title}. ${w.line} ${MANAGE_COPY.manage}.` : null;
+}
+
+// The App Store's plan -------------------------------------------------------
+//
+// Premium bought in the iPhone app (plan C1; design.md A8). Apple bills it
+// and Apple's own subscriptions sheet manages it, so every plan surface,
+// in the app and on the web, says when it renews or ends and that Apple
+// bills it, never a price of ours and never a ladder month. Held free of
+// "A$", "drop", "code", "soon" and "card" by lib/plan-view.test.ts.
+
+export const APPLE_COPY = {
+  billed: "Billed by Apple.",
+  /** The manage sheet's one row: Apple's sheet in the app, Apple's page on the web. */
+  manage: "Manage subscription",
+  manageNote: "Cancel or change it in Apple's subscriptions.",
+} as const;
+
+/** Apple's own subscriptions page, for an App Store plan seen in a browser (Apple names it, [DEL]). */
+export const APPLE_SUBSCRIPTIONS_URL = "https://apps.apple.com/account/subscriptions";
+
+/** "14 Jan", or null with no date. */
+const appleDay = (view: PlanView, today: Date) => (view.apple?.until ? shortDate(view.apple.until, today) : null);
+
+/** You's card and the manage sheet's head for an App Store plan; null for any other plan. */
+export function applePlanWords(view: PlanView, today: Date): AppPlanWords | null {
+  if (view.kind !== "apple" || !view.apple) return null;
+  const day = appleDay(view, today);
+  switch (view.apple.state) {
+    case "renews":
+      return { title: day ? `Renews ${day}` : "Renews monthly", line: APPLE_COPY.billed, declined: false };
+    case "ending":
+      return { title: day ? `Premium until ${day}` : "Premium until this month ends", line: "Then the plan ends.", declined: false };
+    case "grace":
+      return {
+        title: APP_DECLINED,
+        line: day ? `Premium stays on while Apple retries, until ${day}.` : "Premium stays on while Apple retries.",
+        declined: true,
+      };
+    case "retry":
+      return {
+        title: APP_DECLINED,
+        line: "Premium is off until Apple renews it. Update the payment method in your Apple Account.",
+        declined: true,
+      };
+    default:
+      return { title: "Premium", line: APPLE_COPY.billed, declined: false };
+  }
+}
+
+/** Settings' "Manage plan" row for an App Store plan, in the app and on the web. */
+export function appleSettingsLine(view: PlanView, today: Date): string | null {
+  if (view.kind !== "apple" || !view.apple) return null;
+  const day = appleDay(view, today);
+  switch (view.apple.state) {
+    case "renews":
+      return day ? `Billed by Apple, renews ${day}` : "Billed by Apple";
+    case "ending":
+      return day ? `Ends ${day}` : "Ends this month";
+    case "grace":
+    case "retry":
+      return APP_DECLINED;
+    default:
+      return "Billed by Apple";
+  }
+}
+
+/**
+ * The delete confirm's line for an App Store plan. Deleting the account
+ * never cancels it (plan C10): Apple bills it, so only Apple's sheet can
+ * stop it, and the confirm says so before anyone types DELETE ([DEL]:
+ * "notify them that billing will continue through Apple").
+ */
+export function appleDeleteLine(view: PlanView, today: Date): string | null {
+  if (view.kind !== "apple" || !view.apple) return null;
+  if (view.apple.state === "ending") {
+    const day = appleDay(view, today);
+    return day ? `Your App Store plan already ends on ${day}.` : "Your App Store plan is already set to end.";
+  }
+  return "Your App Store plan keeps billing until you cancel it with Apple.";
 }
 
 // The checkout return ------------------------------------------------------

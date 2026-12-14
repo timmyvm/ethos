@@ -3,8 +3,22 @@
 import { PremiumMark } from "@/components/PremiumMark";
 import { Disclosure } from "@/components/ui/Disclosure";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { cardWords, DECLINED, pictureLabel, settingsLine, MANAGE_COPY, type PlanView } from "@/lib/plan-view";
+import { ladderHere } from "@/lib/app-money";
+import {
+  APP_PLAN_PERIOD,
+  APP_WEB_PLAN,
+  appCardLabel,
+  appPlanWords,
+  appSettingsLine,
+  cardWords,
+  DECLINED,
+  pictureLabel,
+  settingsLine,
+  MANAGE_COPY,
+  type PlanView,
+} from "@/lib/plan-view";
 import { LADDER_CENTS, formatBare } from "@/lib/pricing";
+import { useNativeApp } from "@/lib/use-native";
 import { RollNumber } from "./RollNumber";
 import { Stair, stepHeight } from "./Stair";
 
@@ -19,6 +33,13 @@ import { Stair, stepHeight } from "./Stair";
  * the right, the stair under them with the Paw on your month, and one
  * caption that says how far the floor is. Every state keeps that
  * grammar and changes only what the spec says it changes.
+ *
+ * Inside the iPhone app the ladder is not for sale (lib/app-money.ts), so
+ * the card and the row there say no price, no month of the ladder and no
+ * stair: the mark and "Monthly", when the plan renews or ends, and where
+ * it came from (lib/plan-view.ts `appPlanWords`). Same card, same door.
+ * An App Store plan (plan C1) draws that card on the web too: Apple bills
+ * it, so it has no ladder anywhere, and the row says "Billed by Apple".
  */
 
 /**
@@ -106,6 +127,9 @@ function cardLabel(view: PlanView, today: Date): string {
  * it yet). Free, code and ended draw no card; unknown is the skeleton.
  */
 export function PlanCard({ view, today, onOpen }: { view: PlanView; today: Date; onOpen: () => void }) {
+  const native = useNativeApp();
+  // An App Store plan has no ladder anywhere: Apple bills it (design.md A11).
+  if (!ladderHere(native) || view.kind === "apple") return <AppPlanCard view={view} today={today} onOpen={onOpen} />;
   const w = cardWords(view, today);
   if (!w) return null;
   return (
@@ -153,13 +177,66 @@ export function PlanCard({ view, today, onOpen }: { view: PlanView; today: Date;
 }
 
 /**
+ * You's plan card in the app: the mark and the period, the state as its
+ * title (the declined sign beside it, in stone), and one line under it.
+ * The web card's grammar less the board and the stair; it opens the
+ * same manage sheet.
+ */
+function AppPlanCard({ view, today, onOpen }: { view: PlanView; today: Date; onOpen: () => void }) {
+  const w = appPlanWords(view, today);
+  if (!w) return null;
+  return (
+    <button
+      type="button"
+      data-look="plan-card"
+      aria-haspopup="dialog"
+      aria-label={appCardLabel(view, today) ?? undefined}
+      onClick={onOpen}
+      className="card press block w-full overflow-hidden p-4 text-left"
+    >
+      <span className="flex min-h-6 items-center gap-2">
+        <PremiumMark variant="chip" />
+        <span className="font-display ml-auto text-row text-stone-500">{APP_PLAN_PERIOD}</span>
+      </span>
+      <span className="font-display mt-3 flex items-center gap-2 text-detail">
+        {w.declined && <IconDeclined size={18} />}
+        {w.title}
+      </span>
+      <span className="mt-1 block text-caption text-pretty text-stone-500">{w.line}</span>
+    </button>
+  );
+}
+
+/**
  * The card while the plan is unknown (loading, or a checkout return's
  * sync still out): the active card's own lines with their words hidden,
  * and the stair drawn in skeleton at its real step heights, so nothing
  * shifts when the card lands. Never the free door, never A$0.00.
  * `status` takes the foot's place, said aloud by the slot's live region.
+ * In the app it holds the app's card instead, which has no board or stair.
  */
 export function PlanCardSkeleton({ status }: { status?: string }) {
+  const native = useNativeApp();
+  if (!ladderHere(native)) {
+    return (
+      <div aria-hidden className="card overflow-hidden p-4">
+        <div className="flex min-h-6 items-center gap-2">
+          <Bar className="label-micro rounded-full border border-transparent px-2 py-0.5" text="Premium" />
+          <Bar className="font-display ml-auto text-row" text={APP_PLAN_PERIOD} />
+        </div>
+        <div className="mt-3 flex">
+          <Bar className="font-display text-detail" text="Renews 24 Nov" />
+        </div>
+        {status ? (
+          <p className="mt-1 text-caption text-stone-500">{status}</p>
+        ) : (
+          <span className="mt-1 block text-caption">
+            <SkeletonText text={APP_WEB_PLAN} />
+          </span>
+        )}
+      </div>
+    );
+  }
   return (
     <div aria-hidden className="card overflow-hidden p-4">
       <div className="flex min-h-6 items-center gap-2">
@@ -244,7 +321,8 @@ export function SettingsPlanRow({
   onOpen: () => void;
   arrive?: "row" | "line";
 }) {
-  const line = settingsLine(view, today);
+  const native = useNativeApp();
+  const line = ladderHere(native) ? settingsLine(view, today) : appSettingsLine(view, today);
   if (line === null) return null;
   const declined = view.declined;
   return (
@@ -277,13 +355,14 @@ export function SettingsPlanRow({
  * rows under it never move when it lands.
  */
 export function SettingsPlanRowSkeleton() {
+  const native = useNativeApp();
   return (
     <div aria-hidden data-look="manage-plan-skeleton" className="group-row flex w-full items-center gap-3 text-left">
       <span className="min-w-0 flex-1">
         <span className="font-display block text-row">{MANAGE_COPY.manage}</span>
         <span className="mt-0.5 flex items-start gap-1.5 text-caption tabular-nums">
           <span className="min-w-0 text-balance">
-            <SkeletonText text={keepDate("Month 3, A$9.99 from 24 Nov")} />
+            <SkeletonText text={keepDate(ladderHere(native) ? "Month 3, A$9.99 from 24 Nov" : "Renews 24 Nov")} />
           </span>
         </span>
       </span>

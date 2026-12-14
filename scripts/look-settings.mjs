@@ -13,7 +13,9 @@
  * Shots: LOOK_OUT (default docs/look/settings/) as
  * <tag>-<page>-<w>x<h>-<theme>.png, viewport only (LOOK_FULL=1 adds a
  * full-page shot of each). LOOK_SIZES defaults to 390x844 light and
- * dark and 375x667 light.
+ * dark and 375x667 light. LOOK_GUEST=1 shoots every page as an account
+ * the guest login made (docs/guest-login.md): "Guest account" on the
+ * profile row, the line under Sign out, the Account page's own view.
  *
  * Pages: index, profile, goal, account, account-google (a Google-only
  * account), email, password, notifications, practice, focus,
@@ -61,17 +63,23 @@ const PAGES = {
 };
 
 const iso = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
+/** LOOK_GUEST=1: every page as the guest login's account (scripts/look-fixtures.mjs `GUEST`). */
+const EMAIL = F.GUEST ? "guest-u1@guest.speakethos.com" : "tim@example.com";
 function userFor(p) {
   const identities = p.google
-    ? [{ id: "g1", provider: "google", identity_id: "g1", user_id: "u1", identity_data: { email: "tim@example.com" } }]
-    : [{ id: "e1", provider: "email", identity_id: "e1", user_id: "u1", identity_data: { email: "tim@example.com" } }];
+    ? [{ id: "g1", provider: "google", identity_id: "g1", user_id: "u1", identity_data: { email: EMAIL } }]
+    : [{ id: "e1", provider: "email", identity_id: "e1", user_id: "u1", identity_data: { email: EMAIL } }];
   return {
     id: "u1",
     aud: "authenticated",
     role: "authenticated",
-    email: "tim@example.com",
+    email: EMAIL,
     is_anonymous: false,
-    app_metadata: { provider: p.google ? "google" : "email", providers: [p.google ? "google" : "email"] },
+    app_metadata: {
+      provider: p.google ? "google" : "email",
+      providers: [p.google ? "google" : "email"],
+      ...(F.GUEST ? { guest_login: true } : {}),
+    },
     user_metadata: {},
     identities,
     created_at: iso(30),

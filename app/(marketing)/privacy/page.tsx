@@ -65,9 +65,20 @@ function Lead({ children }: { children: React.ReactNode }) {
  *    theirs; lib/auth.ts attaches either to the account, same user id
  *  - Google: lib/auth.ts signInWithGoogle asks Supabase's Google
  *    provider for nothing beyond its defaults (email and profile), and
- *    no screen reads the profile (the one user_metadata the app touches
- *    is its own `password_set` flag, written by Settings when a Google
- *    account sets a password, lib/account-settings.ts, #479)
+ *    no screen reads the profile (the user_metadata the app touches is
+ *    its own: `password_set`, written by Settings when a Google account
+ *    sets a password, lib/account-settings.ts, #479; and `ai_consent`)
+ *  - the yes to the AI services (App Review 5.1.2(i)): lib/ai-consent.ts
+ *    (`ai_consent: { v, at }` in user_metadata, AI_CONSENT_VERSION; this
+ *    device's own yes in localStorage only for a send with no session),
+ *    lib/ai-consent-server.ts (/api/analyze, /api/hostile, /api/say and
+ *    /api/words answer 428 without it, before Whisper or Claude),
+ *    components/AiConsentGate.tsx (asked after Stop, or on entry to
+ *    Hostile Q&A, Say it better's test and Upload; Not now keeps the take
+ *    in lib/rep-outbox.ts), withdrawn in Settings, Privacy and data
+ *    (withdrawAiConsent, plan P2b)
+ *  - "the same or equal protection" (App Review 5.1.1(i)): the API terms
+ *    of each processor, as the Where your data goes paragraph says
  *  - Settings' "What Ethos keeps" (app/settings/data/stored,
  *    content/settings-help.ts STORED) repeats "What we store" as rows:
  *    change one and the other together
@@ -83,9 +94,24 @@ function Lead({ children }: { children: React.ReactNode }) {
  *    billing row in supabase/migrations/0012_price_ladder.sql (ids,
  *    status, ladder_month, price_cents, next_price_cents,
  *    current_period_end, cancel_at_period_end), and
- *    app/api/account/route.ts (every plan cancelled and the Stripe
+ *    app/api/account/route.ts (every Stripe plan cancelled and the Stripe
  *    customer, with its email and saved card, deleted before anything
  *    else is; Stripe keeps its own records of the payments)
+ *  - payments in the iPhone app (plan C1, S): lib/native-store.ts buys
+ *    through StoreKit with the account id as the transaction's
+ *    appAccountToken (and lib/apple-billing.ts may set it again through
+ *    Apple's Set App Account Token); Apple holds the payment; the server
+ *    keeps apple_subscriptions (supabase/migrations/0042_apple.sql: the
+ *    original and last transaction ids, the product, Sandbox or
+ *    Production, the status, the period's end, the grace period's end,
+ *    auto-renew, billing retry, a refund's date) and profiles'
+ *    premium_source 'apple'; deleting the account never cancels an App
+ *    Store plan (plan C10), it keeps billing until cancelled with Apple
+ *  - Sign in with Apple (plan C2, S): lib/apple-auth.ts saves the name
+ *    Apple gives on the first sign-in as the account's name; Apple gives
+ *    an email or a private relay address; lib/apple-siwa.ts keeps the
+ *    refresh token in apple_tokens (0042) only to revoke it when the
+ *    account is deleted (Apple's rule), and only once the key is set
  */
 export default function Privacy() {
   return (
@@ -99,7 +125,7 @@ export default function Privacy() {
       >
         <MarketingHeader title="Privacy" />
       </Suspense>
-      <p className="mt-2 text-caption text-stone-400">Last updated 10 December 2026</p>
+      <p className="mt-2 text-caption text-stone-400">Last updated 14 December 2026</p>
 
       <p className="mt-5 text-read text-stone-800">
         You record yourself, the recording gets measured, you get feedback.
@@ -109,14 +135,15 @@ export default function Privacy() {
       <div className="card elev-2 mt-7 p-5">
         <h2 className="font-display text-lead font-bold">Your camera never uploads</h2>
         <p className="mt-3 text-read text-stone-800">
-          Body-language analysis runs entirely on your device, using MediaPipe
-          in your browser. Video frames never leave it, are never uploaded and
-          are never stored by us. What we keep is seven numbers worked out
+          Body-language analysis runs entirely on your device, using MediaPipe.
+          Video frames never leave it, are never
+          uploaded and are never stored by us. What we keep is seven numbers worked out
           from them (gesture rate, posture drift, head steadiness, eye line,
           head lift, neck gap and the Presence score) and short timestamped
           notes like &ldquo;0:42 · hands still for 9s&rdquo;. None of it
           can identify your face or body.
-          The optional local replay clip lives only in that browser tab.
+          The optional local replay clip lives only on the device it was
+          made on.
         </p>
       </div>
 
@@ -132,6 +159,16 @@ export default function Privacy() {
         Ethos is AI-generated, and Demos, the interviewer and every other
         character in the app are AI or scripted, never a person. A file you
         upload goes the same way, as it is, video included.
+      </p>
+      <p className={READ}>
+        Ethos asks before anything goes to either service: a screen names
+        both and what each does, and nothing is sent to them until you tap
+        Agree. Not now after a recording keeps it on your device, unscored. Your yes is kept with your
+        account, with the date and the version of that screen, or on your
+        device if you are not signed in. If either service changes, Ethos
+        asks again. You can withdraw it in Settings, under Privacy and data:
+        Ethos then sends nothing more to either service until you agree
+        again, and keeps the recordings and scores you already have.
       </p>
 
       <h2 className={HEAD}>What we store</h2>
@@ -160,12 +197,17 @@ export default function Privacy() {
           if you gave one, your profile photo if you add one (kept private,
           shown only to you), and your plan, detailed under Payments. If you
           sign in with Google, Google also passes on the name and profile
-          picture address on your Google account. Ethos uses neither.
+          picture address on your Google account. Ethos uses neither. If you
+          sign in with Apple, Apple passes on your name the first time, which
+          becomes your name in Ethos, and an email address, which can be a
+          private relay address that forwards to yours. Ethos keeps a token
+          from Apple so that deleting your account also signs Ethos out of
+          your Apple Account.
         </li>
         <li>
-          <Lead>Reminders.</Lead> If you turn them on: the address your
-          browser gives us to send them to, the hour you chose, and your
-          time zone.
+          <Lead>Reminders.</Lead> On the web, if you turn them on: the
+          address we send them to, the hour you chose, and your time zone.
+          A reminder set in the iPhone app stays on the phone.
         </li>
         <li>
           <Lead>Abuse protection.</Lead> Request timestamps keyed to your
@@ -179,20 +221,34 @@ export default function Privacy() {
       </p>
 
       <h2 className={HEAD}>Payments</h2>
+      <p className={READ}>
+        Premium bought in the iPhone app is paid to Apple. Premium bought on
+        the web is paid through Stripe.
+      </p>
       <ul className="mt-3 list-disc space-y-2 pl-5 text-read text-stone-800 marker:text-stone-300">
         <li>
+          <Lead>What Apple holds.</Lead> Your Apple Account and how it pays.
+          Apple takes each payment for Premium bought in the app.
+        </li>
+        <li>
+          <Lead>What Apple gets from us.</Lead> Your account id, attached to
+          the purchase so the plan reaches your account.
+        </li>
+        <li>
           <Lead>What Stripe holds.</Lead> Your card. Stripe takes each payment
-          for Premium, and Ethos never sees the card number.
+          for Premium on the web, and Ethos never sees the card number.
         </li>
         <li>
           <Lead>What Stripe gets from us.</Lead> Your email address and
           account id, so the plan and its receipts reach you.
         </li>
         <li>
-          <Lead>What we keep.</Lead> Stripe&apos;s ids for you and your plan,
-          the plan&apos;s status, the months paid in a row, this month&apos;s
-          and next month&apos;s price, the renewal date, and whether the plan
-          is set to end.
+          <Lead>What we keep.</Lead> For an App Store plan: Apple&apos;s ids
+          for it, its status, when it renews or ends, whether it renews, and
+          whether it was a test purchase. For a Stripe plan: Stripe&apos;s ids
+          for you and your plan, the plan&apos;s status, the months paid in a
+          row, this month&apos;s and next month&apos;s price, the renewal
+          date, and whether the plan is set to end.
         </li>
       </ul>
 
@@ -200,7 +256,7 @@ export default function Privacy() {
       <p className={READ}>
         Ethos runs no advertising trackers and sets no third-party cookies.
         Vercel Speed Insights measures how fast each page loads, without
-        cookies. Your sign-in session is kept in your browser&apos;s own
+        cookies. Your sign-in session is kept in your device&apos;s own
         storage by Supabase, our database and login provider. Testers also
         send their usage, device and error details to our own server, as
         the Testers section says.
@@ -211,12 +267,15 @@ export default function Privacy() {
         Five processors, each doing one job: Supabase (accounts, database and
         audio storage), OpenAI (transcription), Anthropic (feedback), Stripe
         (payments), and Vercel (hosting, with standard server logs and page
-        load timings). Two more take part only if you use them. Google, when
+        load timings). Three more take part only if you use them. Apple, in
+        the iPhone app, takes payment for Premium and, if you sign in with
+        Apple, confirms who you are. Google, when
         you sign in with it, confirms who you are and learns that you use
-        Ethos. Your browser maker&apos;s push service (Apple, Google or
-        Mozilla) delivers a reminder, encrypted so that only your browser can
-        read it. We never sell your data and never share it beyond these
-        services.
+        Ethos. On the web, your browser maker&apos;s push service (Apple,
+        Google or Mozilla) delivers a reminder, encrypted so that only your
+        browser can read it; in the iPhone app, a reminder is set on the
+        phone itself and nothing about it is sent. We never sell your data
+        and never share it beyond these services.
       </p>
 
       {/* APP 1.4(f) and (g), APP 8: say whether data goes overseas and
@@ -229,10 +288,13 @@ export default function Privacy() {
         account, recordings and numbers are stored in South Korea (Supabase,
         Seoul), and the app&apos;s server runs there too (Vercel, Seoul). The
         audio and transcripts are processed in the United States by OpenAI
-        and Anthropic, and Stripe handles payments from the United States.
+        and Anthropic. Stripe handles payments on the web, and Apple handles
+        payments and Sign in with Apple in the app, both from the United
+        States.
         Pages may be served from the Vercel location nearest you. We choose
-        these services for how they protect data, and each is bound by its
-        terms to use it only to do its job for Ethos.
+        these services for how they protect data. Each is bound by its terms
+        to use your data only to do its job for Ethos, and to give it the
+        same or equal protection as this policy does.
       </p>
 
       {/* #452. Until 4 November a person could practise first and sign
@@ -241,7 +303,7 @@ export default function Privacy() {
       <h2 className={HEAD}>Before you have an account</h2>
       <p className={READ}>
         The introduction asks its questions before you have an account.
-        Your answers stay in your browser until you make one, then they are
+        Your answers stay on your device until you make one, then they are
         saved to it. Ethos asks for the account before your first recording.
       </p>
       <p className={READ}>
@@ -336,11 +398,14 @@ export default function Privacy() {
         recordings keeps your progress, including the words you saved and
         the upgrades pulled from them, until you delete those or the
         account.
-        Deleting the account ends any plan at once, then removes
+        Deleting the account ends a Stripe plan at once, then removes
         everything: recordings, transcripts, scores, progress, plan details,
         and the account itself. Your email and saved card are deleted at
         Stripe too. Stripe keeps its records of the payments already made,
-        which the law requires it to hold. You can also write to{" "}
+        which the law requires it to hold. An App Store plan is Apple&apos;s
+        to stop: deleting the account removes Premium, and the subscription
+        keeps billing until you cancel it in your Apple Account&apos;s
+        subscriptions. You can also write to{" "}
         <a href="mailto:hello@speakethos.com" className={INLINE_LINK}>
           hello@speakethos.com
         </a>{" "}

@@ -120,15 +120,15 @@ describe("ethosPlist", () => {
     expect(ethosPlist(out)).toBe(out);
   });
 
-  it("says every use of the camera, and claims only the recorder's video stays (review, #570)", () => {
-    // Three paths reach the camera: Video on the recorder, Settings'
-    // profile photo (components/picture/usePicture.tsx, uploaded) and
-    // Upload's Take Video (app/upload/page.tsx, sent as it is).
-    expect(CAMERA_USE).toMatch(/\bVideo\b/);
+  it("says every use of the camera the app has, and no Video choice it doesn't (review, #570; F9)", () => {
+    // Two paths reach the camera in the app: Settings' profile photo
+    // (components/picture/usePicture.tsx, uploaded) and Upload's Take
+    // Video (app/upload/page.tsx, sent as it is). The recorder's Video is
+    // never offered on an iPhone or iPad (lib/pose-client.ts videoOffered).
     expect(CAMERA_USE).toMatch(/profile photo/);
     expect(CAMERA_USE).toMatch(/upload/);
+    expect(CAMERA_USE).not.toMatch(/\bVideo\b|choose|recorder/);
     expect(CAMERA_USE).not.toMatch(/\bonly\b/);
-    expect(CAMERA_USE).toMatch(/recorder's video stays on your iPhone/);
   });
 
   it("says the mic's recording leaves the phone to be scored (5.1.1(ii))", () => {
@@ -311,6 +311,17 @@ describe("the local plugin package (native/ethos-native)", () => {
     expect(await cli.iosplugin.findPluginClasses(files)).toEqual(["EthosNativePlugin"]);
   });
 
+  it("names the store's and the reminder's classes as cap sync will list them", async () => {
+    for (const [name, cls] of [
+      ["@capgo/native-purchases", "NativePurchasesPlugin"],
+      ["@capacitor/local-notifications", "LocalNotificationsPlugin"],
+    ] as const) {
+      const found = await cli.ios.resolvePlugin((await cli.plugin.resolvePlugin({ app: { rootDir: process.cwd() } }, name))!);
+      const files = await cli.iosplugin.getPluginFiles([found!]);
+      expect(await cli.iosplugin.findPluginClasses(files)).toContain(cls);
+    }
+  });
+
   it("depends on Capacitor in the form cap sync points at the app's own copy", () => {
     expect(cli.pkg.findCapacitorDependencyVersion(swiftPackage)).toBe("9.0.0");
     const out = cli.pkg.rewriteCapacitorDependency(swiftPackage, "/x/ios/App/CapApp-SPM/symlinks/capacitor-ios", "/x/native/ethos-native");
@@ -391,7 +402,7 @@ describe("ios.yml", () => {
   it("checks both plugins are registered for the bridge, and the web view's settings", () => {
     const check = step("Check the project is Ethos's");
     expect(check).toBeLessThan(step("Archive, unsigned"));
-    expect(yml).toContain("for CLASS in EthosNativePlugin NativePurchasesPlugin; do");
+    expect(yml).toContain("for CLASS in EthosNativePlugin NativePurchasesPlugin LocalNotificationsPlugin; do");
     for (const key of ["ios.allowsLinkPreview", "ios.zoomEnabled", "plugins.NativePurchases.autoFinishTransactions"]) expect(yml).toContain(`"${key}"`);
   });
 

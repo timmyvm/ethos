@@ -661,9 +661,11 @@ body {
  * bars). What a person wrote or said, and what Ethos says about it,
  * stays text they can select and copy: the transcript's words, Demos's
  * read, an error, a number, a policy. A link set inside a paragraph is
- * a web link and keeps the browser's manners, and the progress card is
- * a picture made to be saved. In the base layer, so one utility on one
- * element can still say otherwise.
+ * a web link and keeps the browser's manners in a browser; inside the
+ * iPhone app (`<html data-shell="app">`, lib/native-shell.ts) it has
+ * none, so a long press never offers a web page's menu (plan 3.4, 4.2).
+ * The progress card is a picture made to be saved. In the base layer,
+ * so one utility on one element can still say otherwise.
  */
 @layer base {
   :where(a, button, summary, label, img, svg, video, [role="button"], [role="radio"], [role="switch"], [role="option"], [role="tab"]) {
@@ -680,7 +682,7 @@ body {
     -webkit-user-select: text;
     user-select: text;
   }
-  :where(p) :where(a),
+  :where(:root:not([data-shell="app"])) :where(p) :where(a),
   :where(img[data-keeps]) {
     -webkit-touch-callout: default;
   }

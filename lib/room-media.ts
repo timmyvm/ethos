@@ -3,9 +3,12 @@
  *
  * The asks ride the hold that opens the room. An iPhone only asks for
  * motion inside a person's own tap (DeviceOrientationEvent's
- * requestPermission must be called in a click or a touchend), so both
+ * requestPermission must be called in a click or a touchend), so the
  * asks are made synchronously in the lift that completes the hold,
- * before anything is awaited, and answered afterwards.
+ * before anything is awaited, and answered afterwards. Inside the
+ * iPhone app the mic is the exception: it is asked at the first "Your
+ * turn", once its bar stands, so iOS's prompt never follows the door's
+ * Not now (App Review 5.1.1(iv), components/room/Room.tsx).
  *
  * The mic is open only for your turns (`openMic`), and closed between
  * them: a line never streams over an open mic, and the pops under it

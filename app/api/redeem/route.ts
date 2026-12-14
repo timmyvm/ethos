@@ -19,10 +19,17 @@
  * Anonymous-first sessions qualify: premium attaches to the same auth
  * user their reps already point at, so saving progress later loses
  * nothing (the same no-migration property lib/auth.ts documents).
+ *
+ * Never from the iPhone app (lib/app-money.ts `codeAccepted`): App Review
+ * 3.1.1 refuses an app's own way to unlock what it sells, so a request
+ * whose user agent names the shell is refused first, before it spends a
+ * guess or reads the session. A code already redeemed keeps working
+ * there, because Premium belongs to the account.
  */
 
 import { createHash, timingSafeEqual } from "node:crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { codeAccepted } from "@/lib/app-money";
 import { getUserFromAuthHeader, supabaseAdmin } from "@/lib/db";
 import { clientIp, consumeRateLimit } from "@/lib/rate-limit";
 
@@ -36,7 +43,14 @@ function codesMatch(given: string, expected: string): boolean {
   return timingSafeEqual(a, b);
 }
 
+/** What the app is told if it ever sends a code. */
+const CODE_NOT_IN_APP = "Codes can't be used in the app.";
+
 export async function POST(req: NextRequest) {
+  if (!codeAccepted(req.headers.get("user-agent"))) {
+    return NextResponse.json({ error: CODE_NOT_IN_APP }, { status: 403 });
+  }
+
   const auth = await getUserFromAuthHeader(
     req.headers.get("authorization")
   ).catch(() => null);

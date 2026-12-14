@@ -2,7 +2,7 @@
  * The iPhone app's screens, as the app's web view would draw them
  * (DECISIONS #570): Chromium at 390x844 with the shell's user agent and a
  * stand-in for the bridge it injects (`window.Capacitor` and WebKit's
- * message handler), against the look fixtures. Shoots, light and dark:
+ * message handler, with no plugin behind it), against the look fixtures. Shoots, light and dark:
  * Settings, Notifications, Help with the reminder answer open, the mic
  * help card's steps, and the offline page (native/www/index.html, served
  * from disk). Also checks, in the same browser, that the stand-in turns
@@ -62,13 +62,17 @@ for (const theme of ["light", "dark"]) {
   await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
   await settle(page);
   const row = await page.locator('a[href="/settings/notifications"]').innerText();
-  ok(`${theme}: Settings' Notifications row says Not yet in the app`, /Not yet/.test(row), row.replace(/\s+/g, " "));
+  // C5: the app rings its own reminder; the row names the hour or Off, never #570's "Not yet".
+  ok(`${theme}: Settings' Notifications row holds no placeholder in the app`, !/Not yet/.test(row) && /Off|\d/.test(row), row.replace(/\s+/g, " "));
   await page.screenshot({ path: `${OUT}/settings-${theme}.png` });
 
   await page.goto(`${BASE}/settings/notifications`, { waitUntil: "networkidle" });
   await settle(page);
   const body = await page.locator("main").innerText();
-  ok(`${theme}: Notifications is one row, and offers no switch`, /Reminders come to the app in a later update\./.test(body) && (await page.locator('[role="switch"], input[type="checkbox"]').count()) === 0, body.replace(/\s+/g, " ").slice(0, 120));
+  // This stand-in bridge carries no notification plugin, as builds 5.1 and 7 do not: no switch that
+  // could not ring, and no "later update" (scripts/check-native-reminders.mjs walks the plugin's own).
+  // This bridge lists nothing, so the page asks the plugin, which isn't there: the reminder is gone and the page goes back (F6).
+  ok(`${theme}: Notifications without the plugin offers no switch and no placeholder`, !/later update|Not yet|can't set one/.test(body) && (await page.locator('[role="switch"], input[type="checkbox"]').count()) === 0, body.replace(/\s+/g, " ").slice(0, 120));
   ok(`${theme}: no Home Screen line in the app`, !/Home Screen|home screen/.test(body));
   await page.screenshot({ path: `${OUT}/notifications-${theme}.png` });
 
@@ -77,18 +81,15 @@ for (const theme of ["light", "dark"]) {
   await page.getByText("Why didn't my reminder come?").click();
   await sleep(300);
   const help = await page.locator("main").innerText();
-  ok(`${theme}: Help's reminder answer names no Home Screen`, /later update/.test(help) && !/Home Screen/.test(help));
+  ok(`${theme}: Help's reminder answer names no Home Screen and no later update`, !/later update/.test(help) && !/Home Screen/.test(help) && /Settings, Notifications, Ethos/.test(help));
   await page.screenshot({ path: `${OUT}/help-${theme}.png` });
 
   await page.goto(`${BASE}/settings/plan`, { waitUntil: "networkidle" });
   await settle(page);
+  // This stand-in carries no store plugin, as builds 5.1 and 7 do not: Restore purchases is offered only
+  // where the App Store sells (plan C1; scripts/check-app-money.mjs walks it with capgo's plugin).
   const restore = page.getByRole("button", { name: /Restore purchases/ });
-  ok(`${theme}: Plan offers Restore purchases in the app`, (await restore.count()) === 1);
-  if (await restore.count()) {
-    await restore.click();
-    await sleep(400);
-    ok(`${theme}: Restore purchases is answered and gives the row back`, /Restore purchases/.test(await restore.innerText()));
-  }
+  ok(`${theme}: Plan offers no Restore purchases on a build without the App Store`, (await restore.count()) === 0);
   ok(`${theme}: no page errors in the app`, errors.length === 0, errors.join(" | "));
   await context.close();
 }

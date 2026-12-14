@@ -8,6 +8,7 @@ import { liteGraphics } from "@/lib/graphics";
 import { videoOffered } from "@/lib/pose-client";
 import { DEFAULT_PREFS, readCaptureMode, readPrefs, writeCaptureMode, writePrefs, type Prefs } from "@/lib/prefs";
 import { focusWord } from "@/lib/settings-index";
+import { useNativeApp } from "@/lib/use-native";
 
 /**
  * Practice (#479): what changes how a recording runs, and only what the
@@ -18,6 +19,13 @@ import { focusWord } from "@/lib/settings-index";
  * `captureMode`), offered only where a take can be Video at all (#446);
  * think time is the frame step, thirty seconds before the clock (#35).
  * There is no recording length here: the recorder has none to set.
+ *
+ * The camera bench (/calibrate) is a developer's tool: it ends in
+ * "Proposed constants" and a button that copies them for
+ * lib/presence.ts. The web keeps its row where Video is offered; the
+ * iPhone app never draws it, so App Review never opens an unfinished
+ * screen (2.1(a)). Video is not offered on an iPhone or iPad today
+ * either, and the app's rule holds when it is.
  */
 export default function PracticeSettingsPage() {
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
@@ -26,6 +34,7 @@ export default function PracticeSettingsPage() {
   /* Read before paint, so the Video row is never drawn and then taken away. */
   const [canVideo, setCanVideo] = useState(false);
   useLayoutEffect(() => setCanVideo(videoOffered(liteGraphics())), []);
+  const native = useNativeApp();
   useEffect(() => {
     setPrefs(readPrefs());
     setVideo(readCaptureMode("daily") === "voice_video");
@@ -65,8 +74,8 @@ export default function PracticeSettingsPage() {
             happened: a setting that does nothing is a false statement. */}
         {/* The Presence bench (#187): four labeled takes tune the camera
             score's thresholds to a real body. Only where a take can be
-            Video at all (#446). */}
-        {canVideo && (
+            Video at all (#446), and never in the app. */}
+        {canVideo && !native && (
           <LinkRow href="/calibrate" label="Calibrate the camera score" note="Four short takes tune it to your body." />
         )}
       </Section>

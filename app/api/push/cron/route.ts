@@ -22,6 +22,12 @@
  * hourly clock is alive; a dead clock used to be silent (#430 review).
  * Each push carries a TTL that runs out at quiet hours or midnight, so a
  * phone that was off never gets yesterday's reminder at 2 am.
+ *
+ * The same tick sweeps the guest login's accounts older than 7 days
+ * (lib/guest-accounts.ts, docs/guest-login.md), up to ten a tick, each
+ * through Delete my account's path; `guests` in the answer says how many.
+ * It starts as soon as the secret matches, before the push keys are
+ * checked, so a deployment without them still sweeps.
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -47,6 +53,7 @@ import { missingCueColumn, parseCueState, reminderCue, type CueState } from "@/l
 import { todayHrefOn, type PracticeRow } from "@/lib/home";
 import { poolForRow } from "@/lib/pool";
 import { inLanes } from "@/lib/lanes";
+import { sweepGuestAccounts } from "@/lib/guest-accounts";
 import type { Pool } from "@/content/portfolio";
 
 export const runtime = "nodejs";
@@ -91,11 +98,23 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "Not authorised." }, { status: 401 });
   }
 
+  const db = supabaseAdmin();
+  /* The guest login's accounts past 7 days (docs/guest-login.md), first
+     and beside the sends: it needs no push keys, so a deployment without
+     them still sweeps, and the hour's reminders never wait on it. Every
+     caller's tick sweeps; an account two ticks reach at once is simply
+     gone for the second. Every answer below waits for it. */
+  const sweeping = db ? sweepGuestAccounts(db).catch(() => null) : Promise.resolve(null);
+  const guests = async () => {
+    const swept = await sweeping;
+    return swept && { swept: swept.swept, failed: swept.failed };
+  };
+
   const pub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const priv = process.env.VAPID_PRIVATE_KEY;
   if (!pub || !priv) {
     return NextResponse.json(
-      { error: "VAPID keys aren't configured." },
+      { error: "VAPID keys aren't configured.", guests: await guests() },
       { status: 503 }
     );
   }
@@ -105,7 +124,6 @@ export async function GET(req: NextRequest) {
     priv
   );
 
-  const db = supabaseAdmin();
   if (!db) {
     return NextResponse.json({ error: "No database." }, { status: 503 });
   }
@@ -129,7 +147,7 @@ export async function GET(req: NextRequest) {
     const { data, error } = await q;
     if (error) {
       console.error("push cron: read failed", error.message);
-      return NextResponse.json({ error: "Read failed." }, { status: 502 });
+      return NextResponse.json({ error: "Read failed.", guests: await guests() }, { status: 502 });
     }
     const page = (data ?? []) as SubRow[];
     subs.push(...page);
@@ -313,7 +331,7 @@ export async function GET(req: NextRequest) {
     }
   });
 
-  return NextResponse.json({ ok: true, ...report });
+  return NextResponse.json({ ok: true, ...report, guests: await guests() });
 }
 
 /**

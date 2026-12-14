@@ -13,6 +13,7 @@
  *   1. The size: a line is a few seconds, so a megabyte at most.
  *   2. A session, guests' included (resolveAuthHeader): a stranger gets
  *      401 and Whisper is never asked.
+ *   2b. The yes to the AI services (lib/ai-consent-server.ts): 428 without it.
  *   3. The form: `audio` (the line), `better` (the phrase listened for)
  *      and `said` (the phrase it replaces, so a miss can say "You said
  *      'the thing is'"), each phrase 120 characters at most (SAY_PHRASE_CHARS).
@@ -32,6 +33,7 @@ import { resolveAuthHeader } from "@/lib/db";
 import { GUEST_CEILING, clientIp, consumeRateLimit, noteGuestFull } from "@/lib/rate-limit";
 import { SAY_AUDIO_BYTES, SAY_LIMITED, checkLine, cleanPhrase } from "@/lib/say";
 import { transcribe } from "@/lib/transcribe";
+import { aiConsentRefusal } from "@/lib/ai-consent-server";
 
 export const runtime = "nodejs";
 /*
@@ -60,6 +62,9 @@ export async function POST(req: NextRequest) {
   );
   if (auth.kind === "unavailable") return json({ error: "Try again." }, 503);
   if (auth.kind !== "user") return json({ error: "Sign in again." }, 401);
+  /* The yes to the AI services (lib/ai-consent-server.ts), before the limiter and Whisper. */
+  const noConsent = aiConsentRefusal(req, auth.user, "say");
+  if (noConsent) return noConsent;
 
   let form: FormData;
   try {

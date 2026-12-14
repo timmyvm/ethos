@@ -14,14 +14,36 @@ export function problemMailto(where: string): string {
   return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
-/** The reminder's answer inside the iPhone app (#570, ASK_COPY.native): no Home Screen there. */
+/**
+ * The reminder's answer inside the iPhone app (C5): no Home Screen there.
+ * The phone rings it (lib/native-reminders.ts), so what can stop it is
+ * the phone's own Notifications setting (lib/reminder-ask.ts deniedIos).
+ */
 export const NATIVE_REMINDER_ANSWER =
-  "It skips a day you've already practised and never comes in quiet hours. Reminders come to the app in a later update.";
+  "It skips a day you've already practised and never comes in quiet hours. Check that notifications are on in Settings, Notifications, Ethos.";
 
-/** The FAQ as this phone reads it: inside the app, the reminder's answer names no Home Screen (#570). */
-export function faqFor(native: boolean): readonly { q: string; a: string }[] {
+/**
+ * Cancelling inside the app (plan C1): Premium there is an App Store
+ * plan, which Apple's own subscriptions sheet cancels; Manage plan's one
+ * row opens it (components/premium/ManageSheet.tsx, lib/native-store.ts
+ * `manageSubscriptions`). Premium runs to the end of the paid month
+ * because Apple's row stays active to its `expires_at` (lib/apple-plan.ts).
+ */
+export const NATIVE_CANCEL_ANSWER =
+  "Settings, Plan, Manage plan, then Manage subscription, which opens Apple's subscriptions. Cancel there. Premium runs to the end of the month you paid for.";
+
+/** The FAQ as this phone reads it: inside the app, the reminder's answer names no Home Screen (#570), and cancelling is Apple's (C1). */
+export function faqFor(native: boolean, reminders = true): readonly { q: string; a: string }[] {
   if (!native) return FAQ;
-  return FAQ.map((f) => (f.q === "Why didn't my reminder come?" ? { ...f, a: NATIVE_REMINDER_ANSWER } : f));
+  /* A build that can't ring a reminder has no reminder to answer for (review fix F6). */
+  const asked = reminders ? FAQ : FAQ.filter((f) => f.q !== "Why didn't my reminder come?");
+  return asked.map((f) =>
+    f.q === "Why didn't my reminder come?"
+      ? { ...f, a: NATIVE_REMINDER_ANSWER }
+      : f.q === "How do I cancel Premium?"
+        ? { ...f, a: NATIVE_CANCEL_ANSWER }
+        : f
+  );
 }
 
 export const FAQ: readonly { q: string; a: string }[] = [
@@ -81,19 +103,23 @@ export const STORED: {
     { label: "Your answers", note: "What you told the introduction, and the plan built from it." },
     // "Your picture", not "the pose you wear": since #488 it is a photo or a pose, and a photo is kept in the private avatars bucket (app/api/avatar).
     { label: "Your account", note: "Your email, your name, your picture and your plan." },
-    { label: "Reminders", note: "If they're on: where to send them, the hour and your time zone." },
+    // The web's push (app/api/push). The app's reminder is booked on the phone (lib/native-reminders.ts), below.
+    { label: "Reminders", note: "On the web, if they're on: where to send them, the hour and your time zone." },
     { label: "Request times", note: "Kept two days, to stop abuse." },
   ],
   phone: [
     { label: "These settings", note: "Theme, sound, text size and the rest." },
     { label: "Your sign-in", note: "The session that keeps you signed in." },
     { label: "A recording still sending", note: "Until it reaches the server." },
+    { label: "Reminders in the iPhone app", note: "The hour they ring at." },
   ],
   services: [
     { label: "Supabase", note: "Your account, the database and the audio." },
     { label: "OpenAI", note: "Turns your audio into words." },
     { label: "Anthropic", note: "Writes the feedback." },
-    { label: "Stripe", note: "Takes payments. Ethos never sees your card." },
+    { label: "Stripe", note: "Takes payments on the web. Ethos never sees your card." },
+    // lib/native-store.ts (in-app purchase) and lib/apple-auth.ts (Sign in with Apple, plan C2); the privacy page's Payments and Who touches the data.
+    { label: "Apple", note: "Takes payments in the app and runs Sign in with Apple." },
     { label: "Vercel", note: "Runs the app." },
   ],
 };

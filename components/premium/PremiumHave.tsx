@@ -1,9 +1,12 @@
 "use client";
 
-import { BENEFITS } from "@/components/Paywall";
+import { useState } from "react";
+import { benefitsFor } from "@/components/Paywall";
 import { PremiumMark } from "@/components/PremiumMark";
 import { Overlay } from "@/components/ui/Overlay";
 import { SheetHead } from "@/components/ui/SheetHead";
+import { isNativeApp } from "@/lib/native";
+import { videoOffered } from "@/lib/pose-client";
 
 /** The sheet's head, a title with no full stop (COPY-RULES). */
 export const HAVE_TITLE = "What Premium gives you";
@@ -16,9 +19,12 @@ export const HAVE_TITLE = "What Premium gives you";
  * has the tier is not being sold it, so the sheet is raised neutral, the
  * plum only in the mark that names the tier and the glyphs of what it
  * gives, and there is no price and no tap. It informs, so
- * it closes with Done at its top right (D15).
+ * it closes with Done at its top right (D15). Presence on video is
+ * listed only where this device can record it (`benefitsFor`, as the
+ * paywall does): never on an iPhone or iPad, in the app or Safari.
  */
 export function PremiumHave({ onClose }: { onClose: () => void }) {
+  const [benefits] = useState(() => benefitsFor(!isNativeApp() && videoOffered(false)));
   return (
     <Overlay label={HAVE_TITLE} onClose={onClose} className="w-full max-w-[430px]">
       <div
@@ -29,7 +35,7 @@ export function PremiumHave({ onClose }: { onClose: () => void }) {
         <PremiumMark variant="chip" />
         <h2 className="font-display mt-2 text-title font-extrabold text-balance">{HAVE_TITLE}</h2>
         <ul className="mt-4 space-y-3 text-body leading-snug">
-          {BENEFITS.map(({ Glyph, text }, i) => (
+          {benefits.map(({ Glyph, text }, i) => (
             <li key={i} className="flex items-start gap-3">
               <span aria-hidden className="mt-px shrink-0 text-plum-700">
                 <Glyph size={18} />

@@ -25,6 +25,7 @@ import { reminderCopy, takeLine, type LastTake } from "./reminder-copy";
 import { localDayKey } from "./scored-left";
 import { deviceZone, PUSH_ACK_KEY } from "./reminders-zone";
 import { ensureSession } from "./supabase-browser";
+import { isNativeApp } from "./native";
 
 /**
  * "push" (DECISIONS #186) outranks them all: the server sends it, so it
@@ -534,6 +535,12 @@ export function cancelReminder(): void {
     clearTimeout(openTabTimer);
     openTabTimer = null;
   }
+  // Inside the iPhone app the phone itself holds the booking (C5): an
+  // account deleted or a guest wiped takes it too (lib/device-empty.ts).
+  if (isNativeApp()) {
+    void import("./native-reminders").then((m) => m.cancelNative()).catch(() => {});
+    return;
+  }
   if (typeof navigator === "undefined" || !("serviceWorker" in navigator)) {
     return;
   }
@@ -558,6 +565,19 @@ export async function armReminder(
   ctx: ReminderContext,
   now = new Date()
 ): Promise<ReminderTier | null> {
+  /* Inside the iPhone app there is no Web Push: the phone books it
+     (lib/native-reminders.ts, C5). The recorder calls this when a take
+     lands and Today when its read does, so `didToday` moves today's off
+     the moment there is a recording. */
+  if (isNativeApp()) {
+    try {
+      const { reschedule } = await import("./native-reminders");
+      const r = await reschedule({ didToday: ctx.didToday, now });
+      return r.state === "set" ? "scheduled" : null;
+    } catch {
+      return null;
+    }
+  }
   const prefs = readPrefs();
   cancelReminder();
   if (prefs.reminderHour === null) {

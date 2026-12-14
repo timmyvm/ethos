@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BillingRow, ProfileRow } from "./client-data";
 import { ReadTimeout } from "./load";
 import { planView } from "./plan-view";
-import { planFailed, planProfile, readBilling } from "./use-plan";
+import { planFailed, planProfile, priceDropAllowed, readBilling, stripeReturnIn } from "./use-plan";
 
 /**
  * The plan as a page holds it: when it has failed, and which profile it
@@ -81,5 +81,24 @@ describe("readBilling", () => {
   it("hands back a read that answers", async () => {
     await expect(readBilling(async () => LIVE)).resolves.toBe(LIVE);
     await expect(readBilling(async () => null)).resolves.toBeNull();
+  });
+});
+
+/* Inside the iPhone app (lib/app-money.ts, plan P1): no price drop and no
+   return from Stripe, whatever the page or the address asks. */
+describe("the app", () => {
+  it("never opens the price drop there; on the web it follows the page", () => {
+    expect(priceDropAllowed(true, true)).toBe(false);
+    expect(priceDropAllowed(true, false)).toBe(false);
+    expect(priceDropAllowed(false, true)).toBe(true);
+    expect(priceDropAllowed(false, false)).toBe(false);
+  });
+
+  it("takes no return from Checkout or the portal there", () => {
+    expect(stripeReturnIn(true, "checkout")).toBeNull();
+    expect(stripeReturnIn(true, "portal")).toBeNull();
+    expect(stripeReturnIn(false, "checkout")).toBe("checkout");
+    expect(stripeReturnIn(false, "portal")).toBe("portal");
+    expect(stripeReturnIn(false, null)).toBeNull();
   });
 });

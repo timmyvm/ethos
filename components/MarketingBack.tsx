@@ -73,6 +73,24 @@ export function MarketingBack({ stranger }: { stranger: ReactNode }) {
   );
 }
 
+/**
+ * What only a stranger reads: About's sign-up asks ("Take the floor").
+ * Somebody who opened About from Settings already has an account, so
+ * the page asks them for none (review fix F3). Under Suspense with the
+ * stranger's version as its fallback, as MarketingBack is.
+ */
+export function StrangerOnly({ children }: { children: ReactNode }) {
+  return (
+    <Suspense fallback={children}>
+      <WhenStranger>{children}</WhenStranger>
+    </Suspense>
+  );
+}
+
+function WhenStranger({ children }: { children: ReactNode }) {
+  return useFromSettings() ? null : <>{children}</>;
+}
+
 /** The legal pages' header: back to Settings from inside the app,
     back to the landing page for everyone else. */
 export function MarketingHeader({ title }: { title: string }) {

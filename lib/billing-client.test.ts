@@ -19,8 +19,11 @@ vi.mock("./supabase-browser", () => ({
 }));
 
 import {
+  APPLE_MANAGED,
+  CHECKOUT_NOT_IN_APP,
   NEEDS_ACCOUNT,
   NO_SESSION,
+  PAYMENTS_NOT_IN_APP,
   OFFLINE,
   cancelPlan,
   openPortal,
@@ -77,6 +80,11 @@ describe("startCheckout", () => {
   it("answers manage for an account already on a plan", async () => {
     answer(200, { manage: true });
     expect(await startCheckout()).toEqual({ ok: true, kind: "manage" });
+  });
+
+  it("says an App Store plan is Apple's to manage, and opens no Stripe page", async () => {
+    answer(200, { manage: "apple" });
+    expect(await startCheckout()).toEqual({ ok: false, status: 409, error: APPLE_MANAGED });
   });
 
   it("says a plan needs an account on the 403, and without any session at all", async () => {
@@ -182,5 +190,37 @@ describe("sync, cancel and resume", () => {
     expect(await syncPlan()).toMatchObject({ ok: false, error: "Your plan didn't load. Try again in a minute." });
     answer(200, { premium: true });
     expect(await syncPlan()).toMatchObject({ ok: false });
+  });
+});
+
+/*
+ * Inside the iPhone app (lib/app-money.ts, plan P1): Checkout, the portal
+ * and resume are refused here, before a token is read or a request sent,
+ * whatever a screen does. Cancel and sync still reach the server.
+ */
+describe("inside the app", () => {
+  beforeEach(() => {
+    vi.stubGlobal("window", { Capacitor: { isNativePlatform: () => true, getPlatform: () => "ios" } });
+  });
+
+  it("refuses Checkout, the portal and resume without a request", async () => {
+    expect(await startCheckout({ returnTo: "/you" })).toEqual({ ok: false, status: 403, error: CHECKOUT_NOT_IN_APP });
+    expect(await openPortal({ returnTo: "/you" })).toEqual({ ok: false, status: 403, error: PAYMENTS_NOT_IN_APP });
+    expect(await resumePlan()).toEqual({ ok: false, status: 403, error: PAYMENTS_NOT_IN_APP });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("still cancels and syncs", async () => {
+    answer(200, { billing: { ...ROW, cancel_at_period_end: true, next_price_cents: null }, premium: true });
+    expect(await cancelPlan()).toMatchObject({ ok: true });
+    answer(200, { billing: ROW, premium: true });
+    expect(await syncPlan()).toMatchObject({ ok: true });
+    expect(fetchMock.mock.calls.map((c) => c[0])).toEqual(["/api/billing/cancel", "/api/billing/sync"]);
+  });
+
+  it("says nothing priced and nothing about a card", () => {
+    for (const line of [CHECKOUT_NOT_IN_APP, PAYMENTS_NOT_IN_APP]) {
+      expect(line).not.toMatch(/A\$|\bcard\b|stripe|\bsoon\b|\bcode\b/i);
+    }
   });
 });

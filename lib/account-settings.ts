@@ -30,14 +30,17 @@ import { forgetSayCopy } from "./say-keys";
 import { forgetScoredLeft } from "./scored-left";
 import { supabaseBrowser } from "./supabase-browser";
 import { isNativeApp } from "./native";
+import { RESERVED_LINE, isGuestAccount, reservedEmail } from "./guest-address";
+import { APPLE_ROW_COLUMNS, APPLE_STATUS, appleStatusAt, type AppleSubscriptionRow } from "./apple-plan";
 
 /** The parts of an auth user this page reads (Supabase's `User`). */
 export interface AccountUser {
+  id?: string | null;
   email?: string | null;
   new_email?: string | null;
   is_anonymous?: boolean | null;
   identities?: { provider?: string | null }[] | null;
-  app_metadata?: { provider?: string | null; providers?: unknown } | null;
+  app_metadata?: { provider?: string | null; providers?: unknown; guest_login?: unknown } | null;
   user_metadata?: Record<string, unknown> | null;
 }
 
@@ -49,33 +52,108 @@ export interface AccountView {
   pendingEmail: string | null;
   /** Google is a way in. */
   google: boolean;
+  /** Sign in with Apple is a way in (plan C2). */
+  apple: boolean;
   /** A password is a way in. */
   password: boolean;
+  /**
+   * The guest login made this account for this device
+   * (docs/guest-login.md): signing out deletes it, and it has no email,
+   * password or Google of its own to change.
+   */
+  guestLogin: boolean;
 }
 
 /**
  * What the account holds, read off the auth user. A password is known
  * three ways: the email identity (a sign-up with one), the flag this page
- * sets when it gives a Google account one (`password_set`), or no Google
- * at all, since a password is then the only way the account signs in.
+ * sets when it gives a Google or Apple account one (`password_set`), or
+ * neither Google nor Apple, since a password is then the only way the
+ * account signs in. An account made with Apple has no password until it
+ * sets one (plan C2): it read "On" before Apple was counted.
  */
 export function accountView(user: AccountUser | null | undefined): AccountView {
-  if (!user) return { kind: "none", email: null, pendingEmail: null, google: false, password: false };
-  if (user.is_anonymous) return { kind: "guest", email: null, pendingEmail: null, google: false, password: false };
+  if (!user) return { kind: "none", email: null, pendingEmail: null, google: false, apple: false, password: false, guestLogin: false };
+  if (user.is_anonymous) {
+    return { kind: "guest", email: null, pendingEmail: null, google: false, apple: false, password: false, guestLogin: false };
+  }
   const providers = new Set<string>();
   for (const i of user.identities ?? []) if (i?.provider) providers.add(i.provider);
   const listed = user.app_metadata?.providers;
   if (Array.isArray(listed)) for (const p of listed) if (typeof p === "string") providers.add(p);
   if (user.app_metadata?.provider) providers.add(user.app_metadata.provider);
   const google = providers.has("google");
-  const password = providers.has("email") || user.user_metadata?.password_set === true || !google;
+  const apple = providers.has("apple");
+  const password = providers.has("email") || user.user_metadata?.password_set === true || (!google && !apple);
   return {
     kind: user.email ? "account" : "guest",
     email: user.email ?? null,
     pendingEmail: user.new_email && user.new_email !== user.email ? user.new_email : null,
     google,
+    apple,
     password,
+    guestLogin: isGuestAccount(user),
   };
+}
+
+/**
+ * Settings, Account's line under the email and password when the account
+ * has no password: the ways it signs in now, by name.
+ */
+export function setPasswordLine(view: Pick<AccountView, "google" | "apple">): string {
+  const ways = view.apple && view.google ? "Apple and Google" : view.apple ? "Apple" : "Google";
+  return `Set a password to sign in with your email as well as ${ways}.`;
+}
+
+/**
+ * What an App Store plan means for leaving (plan C10; [DEL]: "notify
+ * them that billing will continue through Apple"). Ethos cannot cancel
+ * it: only the Apple Account's own subscriptions can.
+ */
+export const APPLE_BILLING = {
+  /** Under a guest login's Sign out, after its own line. */
+  guest: "Its App Store plan keeps billing until you cancel it with Apple.",
+  /** Under Settings, Account's Delete account. */
+  account: "Your App Store plan keeps billing until you cancel it with Apple.",
+  /** Apple's own subscriptions, where the plan is cancelled. */
+  manage: "Manage subscription",
+} as const;
+
+/** Apple's subscriptions page, for a phone where the store's own sheet cannot open (one address, lib/plan-view.ts). */
+export { APPLE_SUBSCRIPTIONS_URL } from "./plan-view";
+
+/**
+ * Whether one of these App Store plans still bills: it renews, and Apple
+ * has not ended it (running, in its grace period, or retrying a declined
+ * renewal). Refunded, expired or set not to renew, it bills no more.
+ */
+export function appleStillBills(
+  rows: readonly Pick<AppleSubscriptionRow, "expires_at" | "grace_until" | "billing_retry" | "revoked_at" | "auto_renew">[],
+  now: Date = new Date()
+): boolean {
+  return rows.some((r) => {
+    if (r.auto_renew !== true || r.revoked_at) return false;
+    const status = appleStatusAt(r, now);
+    return status === APPLE_STATUS.active || status === APPLE_STATUS.gracePeriod || status === APPLE_STATUS.billingRetry;
+  });
+}
+
+/**
+ * Whether the account signed in here has an App Store plan that still
+ * bills (migration 0042 lets a session read its own rows). False when it
+ * has none, when the table is not there yet, or when it cannot be read:
+ * the line only ever adds a warning, and its absence blocks nothing.
+ */
+export async function readAppleBilling(): Promise<boolean> {
+  const db = supabaseBrowser();
+  if (!db) return false;
+  try {
+    const { data, error } = await db.from("apple_subscriptions").select(APPLE_ROW_COLUMNS);
+    if (error || !Array.isArray(data)) return false;
+    return appleStillBills(data as unknown as AppleSubscriptionRow[]);
+  } catch {
+    return false;
+  }
 }
 
 /** The account as the server has it now; null when it cannot be read. */
@@ -104,6 +182,8 @@ export async function changeEmail(next: string, current: string | null): Promise
   const problem = emailProblem(next);
   if (problem) return { ok: false, error: problem, field: "email" };
   const email = next.trim();
+  // The guest login's addresses are no account's to move to (docs/guest-login.md).
+  if (reservedEmail(email)) return { ok: false, error: RESERVED_LINE, field: "email" };
   if (current && email.toLowerCase() === current.toLowerCase()) {
     return { ok: false, error: "That's the email you have now.", field: "email" };
   }

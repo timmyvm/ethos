@@ -1213,3 +1213,99 @@ describe("0038 scale", () => {
     await db.close();
   }, 120_000);
 });
+
+/**
+ * The guest login (0041, docs/guest-login.md). Its reserved addresses
+ * rest on two triggers on the auth tables, so a host that refuses them
+ * must fail the file where it is applied, never pass with a notice that
+ * scrolls by. And /active's list of guest accounts pages past a
+ * thousand. Run on Postgres (PGlite), the auth tables stubbed as
+ * scripts/check-testers-sql.mjs stubs them.
+ */
+describe("0041 guest login", () => {
+  const raw = readFileSync(path.join(DIR, "0041_guest_login.sql"), "utf8");
+  const AUTH = `
+    create role anon nologin;
+    create role authenticated nologin;
+    create role service_role nologin bypassrls;
+    create schema auth;
+    create table auth.users (id uuid primary key, email text, is_anonymous boolean default false,
+      email_change text, raw_app_meta_data jsonb not null default '{}', created_at timestamptz not null default now());
+    create table auth.identities (id uuid primary key default gen_random_uuid(),
+      user_id uuid not null references auth.users on delete cascade, provider text not null, identity_data jsonb not null default '{}');
+  `;
+
+  it("swallows no refusal on the auth tables", () => {
+    expect(code("0041_guest_login.sql")).not.toMatch(/exception\s+when\s+insufficient_privilege/i);
+  });
+
+  it("fails whole, applying nothing, where the auth tables refuse its triggers", async () => {
+    const { PGlite } = await import("@electric-sql/pglite");
+    const db = new PGlite();
+    await db.exec(AUTH);
+    const name = (await db.query<{ d: string }>("select current_database() as d")).rows[0].d;
+    // A role that may build the rest of the file, but owns neither auth table.
+    await db.exec(`
+      create role migrator nologin;
+      grant create on database "${name}" to migrator;
+      grant create, usage on schema public to migrator;
+      grant usage on schema auth to migrator;
+      grant select on auth.users, auth.identities to migrator;
+      set role migrator;
+    `);
+    await expect(db.exec(raw)).rejects.toThrow(/permission denied|must be owner/i);
+    await db.exec("reset role;");
+    const left = await db.query<{ t: string | null; s: string | null }>(
+      "select to_regclass('public.guest_login')::text as t, to_regnamespace('private')::text as s"
+    );
+    expect(left.rows).toEqual([{ t: null, s: null }]);
+    await db.close();
+  }, 60_000);
+
+  it("applies twice where it may, with both triggers", async () => {
+    const { PGlite } = await import("@electric-sql/pglite");
+    const db = new PGlite();
+    await db.exec(AUTH);
+    await db.exec(raw);
+    await db.exec(raw);
+    const triggers = await db.query<{ t: string }>(
+      "select tgrelid::regclass::text as t from pg_trigger where tgname = 'guard_reserved_email' order by 1"
+    );
+    expect(triggers.rows.map((r) => r.t)).toEqual(["auth.identities", "auth.users"]);
+    await db.close();
+  }, 60_000);
+
+  it("lists every guest account a thousand at a time, after the last one's time and id", async () => {
+    const { PGlite } = await import("@electric-sql/pglite");
+    const db = new PGlite();
+    await db.exec(AUTH);
+    await db.exec(raw);
+    // 1,005 guest accounts made in one statement share one created_at: the id breaks the tie.
+    await db.exec(`
+      insert into auth.users (id, email, raw_app_meta_data, created_at)
+      select g.id, 'guest-' || g.id || '@guest.speakethos.com', '{"guest_login":true}', now() - interval '1 day'
+        from (select gen_random_uuid() as id from generate_series(1, 1005)) g;
+      insert into auth.users (id, email, raw_app_meta_data)
+      values (gen_random_uuid(), 'tim@example.com', '{"guest_login":true}');
+    `);
+    await db.exec("set role service_role;");
+    const first = await db.query<{ id: string; created_at: string }>("select id, created_at::text from public.guest_account_page()");
+    expect(first.rows).toHaveLength(1000);
+    const last = first.rows[999];
+    const rest = await db.query<{ id: string }>("select id from public.guest_account_page($1::timestamptz, $2::uuid)", [
+      last.created_at,
+      last.id,
+    ]);
+    expect(rest.rows).toHaveLength(5);
+    const all = new Set([...first.rows, ...rest.rows].map((r) => r.id));
+    expect(all.size).toBe(1005);
+    const after = await db.query("select id from public.guest_account_page($1::timestamptz, $2::uuid)", [
+      last.created_at,
+      rest.rows[4].id,
+    ]);
+    expect(after.rows).toEqual([]);
+    await db.exec("reset role; set role authenticated;");
+    await expect(db.query("select * from public.guest_account_page()")).rejects.toThrow(/permission denied/);
+    await db.close();
+  }, 60_000);
+});

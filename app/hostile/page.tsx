@@ -1,5 +1,6 @@
 "use client";
 
+import { AiReport } from "@/components/AiReport";
 import Image from "next/image";
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useRef, useState, type CSSProperties, type Ref } from "react";
@@ -1019,6 +1020,8 @@ export default function HostilePage() {
               </SpeechBubble>
               <p className="mt-2 pl-1 text-caption text-stone-400">
                 AI-generated feedback
+                <br />
+                <AiReport where="Hostile Q&A, the verdict" id={takeResult?.repId} />
               </p>
             </div>
           </div>

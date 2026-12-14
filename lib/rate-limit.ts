@@ -95,7 +95,47 @@ export const LIMITS = {
    * script. Never stored, so a slot is never given back.
    */
   say: { hour: 30, day: 90 },
+  /**
+   * Wrong guesses at the guest login's password (app/api/guest,
+   * docs/guest-login.md), per address. A guess takes a slot and a right
+   * one gives it back, so this counts wrong ones: ten an hour, thirty a
+   * day. The password is shared with App Review, so this is what keeps it
+   * from being guessed.
+   */
+  guestGuess: { hour: 10, day: 30 },
+  /**
+   * The same wrong guesses across an IPv6 caller's whole /48
+   * (`ipv6Site`). A tunnel broker or a host hands one customer a /48 for
+   * free, which is 65,536 /64s, each a fresh `guestGuess` bucket: about
+   * two million guesses a day from one sign-up. Counted beside the /64's
+   * own, a /48 gets twice one /64's room and no more.
+   */
+  guestGuessSite: { hour: 20, day: 60 },
+  /**
+   * Guest accounts the guest login makes, per address: fifty a day (plan
+   * S2, C12; it was five). App Review signs in from one network, on an
+   * iPhone and an iPad, and every sign-out deletes the account, so a
+   * review that signs in, out and in again more than five times met "That's
+   * 5 guest accounts today on this network" (Guideline 2.1(a)). The hour's
+   * room is the day's, as it was: the refusal says "today", which is true
+   * only of the day's window. It stays at fifty through 1.1's review in
+   * January. The password is what keeps strangers out; across everyone the
+   * ceiling is the guest_login row's `daily_cap` (40 by default, raised
+   * while a build is in review), passed as `limits`.
+   */
+  guestMade: { hour: 50, day: 50 },
+  /**
+   * And per IPv6 /48 (`ipv6Site`): the same fifty. A /48 is one network,
+   * as one IPv4 address is, so a reviewer's network on IPv6 gets the room
+   * it gets on IPv4 however many /64s its devices use; at ten, the /48
+   * would have refused App Review before the address did. It still stops
+   * one free /48 from making fifty on each of its /64s.
+   */
+  guestMadeSite: { hour: 50, day: 50 },
 } as const;
+
+/** Every guest account the guest login makes, everywhere, together: its `daily_cap`. */
+export const GUEST_LOGIN_CEILING = "guestlogin:all";
 
 /** The one subject every guest's paid call counts against (`guestall`). */
 export const GUEST_CEILING = "guest:all";
@@ -133,16 +173,21 @@ const SHUT: RateVerdict = { allowed: false, window: "hour", retryAfterS: 300 };
 export async function consumeRateLimit(
   subject: string,
   tier: LimitTier,
-  opts: { failClosed?: boolean } = {}
+  opts: {
+    failClosed?: boolean;
+    /** In place of the tier's own: a ceiling read at run time (the guest login's `daily_cap`). */
+    limits?: { hour: number; day: number };
+  } = {}
 ): Promise<RateVerdict> {
   const broken = opts.failClosed ? SHUT : OPEN;
+  const limits = opts.limits ?? LIMITS[tier];
   try {
     const db = supabaseAdmin();
     if (!db) return broken;
     const { data, error } = await db.rpc("consume_rate_limit", {
       p_subject: subject,
-      p_hour_limit: LIMITS[tier].hour,
-      p_day_limit: LIMITS[tier].day,
+      p_hour_limit: limits.hour,
+      p_day_limit: limits.day,
     });
     if (error || !data) {
       console.error("rate-limit check failed", error?.message);
@@ -228,6 +273,18 @@ export function ipv6Block(ip: string): string | null {
 }
 
 /**
+ * The /48 an IPv6 caller's /64 stands in (`clientIp`'s key, "a:b:c:d::/64"),
+ * or null for an IPv4 address or anything else. A /48 is what one
+ * customer of a tunnel broker or a host is given, so a limit that has to
+ * hold against one customer (the guest login's, docs/guest-login.md)
+ * counts here as well as on the /64.
+ */
+export function ipv6Site(key: string): string | null {
+  const m = /^([0-9a-f]{1,4}):([0-9a-f]{1,4}):([0-9a-f]{1,4}):[0-9a-f]{1,4}::\/64$/.exec(key);
+  return m ? `${m[1]}:${m[2]}:${m[3]}::/48` : null;
+}
+
+/**
  * First hop of x-forwarded-for; Vercel sets it on every request. This is
  * the key a per-address limit counts under, so IPv6 is cut to its block.
  */
@@ -258,15 +315,19 @@ export function noteGuestFull(route: "analyze" | "hostile" | "say", v: RateVerdi
   console.warn(JSON.stringify({ evt: "limit.guestall", route, window: v.window, retry_after_s: v.retryAfterS }));
 }
 
+/** How long until a refused window reopens, as the limit lines say it: "about 3 hours". */
+export function retryWhen(v: RateVerdict): string {
+  const mins = Math.max(1, Math.ceil(v.retryAfterS / 60));
+  return mins >= 90
+    ? `about ${Math.ceil(mins / 60)} hours`
+    : mins > 1
+      ? `about ${mins} minutes`
+      : "a minute";
+}
+
 /** The sentence the recording screen shows on a 429. */
 export function limitMessage(v: RateVerdict): string {
-  const mins = Math.max(1, Math.ceil(v.retryAfterS / 60));
-  const when =
-    mins >= 90
-      ? `about ${Math.ceil(mins / 60)} hours`
-      : mins > 1
-        ? `about ${mins} minutes`
-        : "a minute";
+  const when = retryWhen(v);
   return v.window === "day"
     ? `That's the practice limit for today. It resets in ${when}.`
     : `That's a lot of practice in one hour. The floor reopens in ${when}.`;

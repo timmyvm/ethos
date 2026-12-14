@@ -363,7 +363,10 @@ const STUBS = `
   create role authenticated nologin;
   create role service_role nologin bypassrls;
   create schema auth;
-  create table auth.users (id uuid primary key, email text, is_anonymous boolean default false);
+  create table auth.users (id uuid primary key, email text, is_anonymous boolean default false,
+    email_change text, raw_app_meta_data jsonb not null default '{}', created_at timestamptz not null default now());
+  create table auth.identities (id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references auth.users on delete cascade, provider text not null, identity_data jsonb not null default '{}');
   create function auth.uid() returns uuid language sql stable as $$
     select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   create function auth.role() returns text language sql stable as $$

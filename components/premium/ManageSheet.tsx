@@ -5,12 +5,20 @@ import { PremiumMark } from "@/components/PremiumMark";
 import { Disclosure } from "@/components/ui/Disclosure";
 import { Overlay, useOverlayClose } from "@/components/ui/Overlay";
 import { SheetHead } from "@/components/ui/SheetHead";
+import { ladderHere, portalHere } from "@/lib/app-money";
+import { isNativeApp } from "@/lib/native";
+import { manageSubscriptions, storeAvailable } from "@/lib/native-store";
 import { useAttempts, type Attempts } from "@/lib/attempt";
 import { cancelPlan, currentPath, openPortal, resumePlan, syncPlan } from "@/lib/billing-client";
 import type { BillingRow } from "@/lib/client-data";
 import {
+  APPLE_COPY,
+  APPLE_SUBSCRIPTIONS_URL,
   MANAGE_COPY,
   PENDING_LINE,
+  appCancelledStatus,
+  appConfirmBody,
+  appPlanWords,
   cancelledStatus,
   confirmBody,
   endingBody,
@@ -29,6 +37,7 @@ import { withPortalReturn } from "@/lib/plan-return";
 import { prefersReducedMotion } from "@/lib/prefs";
 import { FIRST_PRICE_CENTS, formatAud } from "@/lib/pricing";
 import { ACTION_CLASS } from "@/lib/ui";
+import { useNativeApp } from "@/lib/use-native";
 import { IconDeclined, Price } from "./PlanCard";
 import { Stair } from "./Stair";
 
@@ -48,6 +57,17 @@ import { Stair } from "./Stair";
  *
  * Every call answers through `onPlan`, so the card or row behind the
  * sheet changes with it.
+ *
+ * Inside the iPhone app (lib/app-money.ts) the sheet keeps where the plan
+ * stands and Cancel plan, and draws no price, no stair, no Card and
+ * receipts, no Update card and no Keep my plan: each of those pays, or
+ * agrees to pay, outside the App Store (3.1.1, 3.1.3; design.md A11).
+ *
+ * An App Store plan (plan C1; design.md A8) is Apple's to change: the
+ * sheet says where it stands, as the app's card does, and its one row,
+ * Manage subscription, opens Apple's own subscriptions sheet over the app
+ * (or Apple's page, from a browser), where it is cancelled. No Cancel
+ * plan of ours, which could not reach it.
  */
 
 /** How long a result's line holds before the sheet settles into the new state. */
@@ -56,7 +76,7 @@ const BEAT_MS = 1600;
 /** The fills a group takes on the raised sheet: in dark it steps up a layer, as iOS's cells do. */
 const GROUP = "inset-group dark:bg-[color-mix(in_srgb,var(--color-raised),#fff_5.5%)]!";
 
-type Busy = "cancel" | "resume" | "portal-tap" | "portal-row" | null;
+type Busy = "cancel" | "resume" | "portal-tap" | "portal-row" | "apple" | null;
 
 export function ManageSheet({
   view,
@@ -97,6 +117,14 @@ function ManageBody({
   attempts: Attempts;
 }) {
   const close = useOverlayClose(onClose);
+  /* The app's sheet: where the plan stands and Cancel plan, nothing that
+     pays (lib/app-money.ts). Read after mount like every app branch; the
+     sheet only opens on a tap, so its first painted frame is the app's. */
+  const native = useNativeApp();
+  const apple = view.kind === "apple";
+  const ladder = ladderHere(native) && !apple;
+  const payments = portalHere(native) && !apple;
+  const appWords = ladder ? null : appPlanWords(view, today);
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);
@@ -146,7 +174,7 @@ function ManageBody({
         onPlan(s.billing, s.premium);
         setConfirming(false);
         setBusy(null);
-        setSaid(`${ENDED_TITLE}. ${ENDED_LINE}`);
+        setSaid(ladder ? `${ENDED_TITLE}. ${ENDED_LINE}` : `${ENDED_TITLE}.`);
         return;
       }
       settle(s.billing, s.premium, sentence);
@@ -161,7 +189,10 @@ function ManageBody({
     setBusy("cancel");
     setError(null);
     const r = await cancelPlan();
-    if (r.ok) settle(r.billing, r.premium, cancelledStatus(planView(null, r.billing, today), today));
+    if (r.ok) {
+      const after = planView(null, r.billing, today);
+      settle(r.billing, r.premium, ladder ? cancelledStatus(after, today) : appCancelledStatus(after, today));
+    }
     else if (r.status === 409) await resync(r.error);
     else {
       setError(r.error);
@@ -199,13 +230,29 @@ function ManageBody({
     setBusy(null);
   }
 
+  /** Apple's subscriptions, where an App Store plan is changed or cancelled. */
+  async function manageApple() {
+    if (busy) return;
+    if (!isNativeApp() || !storeAvailable()) {
+      // A browser, or a build without the store: Apple's own page.
+      window.open(APPLE_SUBSCRIPTIONS_URL, "_blank", "noopener,noreferrer");
+      return;
+    }
+    setBusy("apple");
+    setError(null);
+    const r = await manageSubscriptions();
+    setBusy(null);
+    if (r.status !== "shown") window.open(APPLE_SUBSCRIPTIONS_URL, "_blank", "noopener,noreferrer");
+  }
+
   const kind = view.kind;
   // A declined plan keeps its decline in the head even once it is set
   // to end (the charge still being retried is the thing to fix), and a
   // plan set to end, declined or not, offers "Keep my plan" rather than
   // a cancel the server would answer with a 409.
-  const head =
-    kind === "active" || kind === "floor"
+  const head = apple
+    ? "apple"
+    : kind === "active" || kind === "floor"
       ? "price"
       : view.declined && (kind === "ending" || kind === "pastDue" || kind === "unpaid")
         ? "declined"
@@ -231,7 +278,7 @@ function ManageBody({
      chevron, so it reads as the action it is, never as a door. One tap
      still opens the confirm in place (#386). */
   const cancelGroup = (
-    <div className={`${GROUP} mt-4`}>
+    <div className={`${GROUP} ${payments ? "mt-4" : ""}`}>
       <button
         type="button"
         onClick={() => {
@@ -261,7 +308,20 @@ function ManageBody({
 
       {/* Where the plan stands. */}
       <Morph id={head} className="mt-2">
-        {head === "price" ? (
+        {!ladder ? (
+          /* The app: the state and one line, never a price (lib/plan-view.ts appPlanWords). */
+          appWords && head !== "ended" ? (
+            <>
+              <h2 className="font-display flex items-center gap-2 text-title">
+                {appWords.declined && <IconDeclined size={22} />}
+                {appWords.title}
+              </h2>
+              <p className="mt-1.5 text-body text-pretty text-stone-500">{appWords.line}</p>
+            </>
+          ) : (
+            <h2 className="font-display text-title">{ENDED_TITLE}</h2>
+          )
+        ) : head === "price" ? (
           <>
             <p className="flex items-baseline">
               <Price cents={view.priceCents} size="l" />
@@ -299,7 +359,7 @@ function ManageBody({
         )}
       </Morph>
 
-      {head !== "ended" && (
+      {head !== "ended" && head !== "apple" && ladder && (
         <Stair
           tone="neutral"
           size="md"
@@ -325,7 +385,9 @@ function ManageBody({
             <h3 id="manage-confirm-head" className="detail-head">
               {MANAGE_COPY.confirmTitle}
             </h3>
-            <p className="mt-1 text-body text-pretty text-stone-500">{confirmBody(view, today)}</p>
+            <p className="mt-1 text-body text-pretty text-stone-500">
+              {ladder ? confirmBody(view, today) : appConfirmBody(view, today)}
+            </p>
             <div className="mt-4 grid grid-cols-2 gap-3">
               {/* Backing out takes the failed cancel's line with it: an
                   alert about an action nobody is taking any more. */}
@@ -352,6 +414,21 @@ function ManageBody({
               </button>
             </div>
           </div>
+        ) : panel === "apple" ? (
+          <div className={GROUP}>
+            <Row
+              label={APPLE_COPY.manage}
+              note={APPLE_COPY.manageNote}
+              busy={busy === "apple"}
+              disabled={locked}
+              onClick={() => void manageApple()}
+            />
+          </div>
+        ) : !payments ? (
+          /* The app: a plan that renews, or one whose renewal was declined,
+             can be cancelled here; nothing in the app pays for it, so a
+             plan set to end, pending or ended has nothing to tap. */
+          panel === "price" || panel === "declined" ? cancelGroup : null
         ) : panel === "ending" ? (
           <>
             <button
@@ -483,8 +560,11 @@ function IconCheck() {
  * The box pads 4px inside its clip so a focus ring is never cut; it
  * gives the sides and the foot back, and the caller's top margin is the
  * visual gap less those 4px.
+ *
+ * The App Store's sheet uses it for its shelf too (components/Paywall.tsx,
+ * plan C1), so Subscribe becoming "You're in" glides rather than cuts.
  */
-function Morph({ id, className = "", children }: { id: string; className?: string; children: ReactNode }) {
+export function Morph({ id, className = "", children }: { id: string; className?: string; children: ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const inner = useRef<HTMLDivElement>(null);
   const [height, setHeight] = useState<number | null>(null);

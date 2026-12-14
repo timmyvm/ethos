@@ -66,9 +66,11 @@ export async function flushOutbox(): Promise<void> {
         await outboxDelete(rep.id);
         continue;
       }
-      // Offline, rate-limited or scoring switched off: every recording
-      // behind this one would get the same answer. Stop for now.
-      if (outcome.status === 0 || outcome.status === 429 || outcome.status === 503) break;
+      // Offline, rate-limited, scoring switched off, or no yes yet to the
+      // AI services (428, lib/ai-consent.ts): every recording behind this
+      // one would get the same answer. Stop for now, and count no try, so
+      // a take waiting for that yes is never let go for waiting.
+      if (outcome.status === 0 || outcome.status === 428 || outcome.status === 429 || outcome.status === 503) break;
       // Anything else (a 5xx, or stored-but-unconfirmed) is this
       // recording's own trouble: note the try and move on to the next,
       // so one bad recording never holds the rest back.

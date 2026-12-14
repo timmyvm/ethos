@@ -15,6 +15,7 @@
  * product's floor is the old behavior, never a crash.
  */
 
+import { aiConsentHere, askAiConsent, deviceConsentHeaders, isAiConsentRefusal } from "./ai-consent";
 import { STREAM_TYPE, readAnalyze, type AnalyzeEvent } from "./analyze-stream";
 import { forgetRecordings } from "./held";
 
@@ -40,7 +41,9 @@ export interface OutboxRep {
 /**
  * Answers no resend can change: an empty or unreadable file (400, 422)
  * or one over the size limit (413). The outbox lets these go rather than
- * sending them on every visit for ever.
+ * sending them on every visit for ever. A 428 is never one: it means the
+ * yes to the AI services is missing (lib/ai-consent.ts), and the take
+ * waits on the phone until it is given, however long that is.
  */
 export function isFinalReject(status: number): boolean {
   return status === 400 || status === 413 || status === 422;
@@ -197,7 +200,8 @@ async function post(
   token: string | null,
   onEvent?: (event: AnalyzeEvent) => void
 ): Promise<{ status: number; ok: boolean; data: unknown }> {
-  const headers: Record<string, string> = {};
+  // With no session, this device's yes to the AI services rides along (lib/ai-consent.ts).
+  const headers: Record<string, string> = token ? {} : deviceConsentHeaders();
   if (token) headers.Authorization = `Bearer ${token}`;
   if (onEvent) headers.Accept = `${STREAM_TYPE}, application/json`;
   const res = await fetch("/api/analyze", {
@@ -230,7 +234,15 @@ export type TokenSource = (force?: boolean) => Promise<string | null>;
  * One upload attempt with the retry ladder. Retries only what waiting
  * can fix: network failures and gateway 5xx. A 4xx (including the rate
  * limiter's 429) is an answer, not an outage, except a 401 for a lapsed
- * sign-in, which is refreshed once and sent again.
+ * sign-in, which is refreshed once and sent again, and a 428 for the
+ * missing yes to the AI services (lib/ai-consent.ts), answered once:
+ *  - the page already holds the yes (agreed on another screen, a token
+ *    from before Agree): a refreshed token, and the take goes again;
+ *  - the recorder (the one caller that watches the stages, `onEvent`):
+ *    the gate asks, after Stop. Agree sends it again; Not now leaves the
+ *    428 as the answer, which keeps the take in the outbox, never final;
+ *  - anyone else (the background flush, a round's banking, an upload):
+ *    no sheet of their own; the 428 is the answer, and the take waits.
  */
 export async function sendWithRetry(
   form: FormData,
@@ -246,6 +258,7 @@ export async function sendWithRetry(
   const source: TokenSource =
     typeof token === "function" ? token : async () => token;
   let refreshed = false;
+  let consentAsked = false;
   let last: SendOutcome = { ok: false, status: 0, settled: false, data: null };
   for (let i = 0; i < attempts; i++) {
     onAttempt?.(i);
@@ -260,6 +273,21 @@ export async function sendWithRetry(
         if (fresh) {
           sent = fresh;
           res = await post(form, sent, onEvent);
+        }
+      }
+      // The yes to the AI services is missing on the server (428): once.
+      if (isAiConsentRefusal(res.status, res.data) && !consentAsked) {
+        consentAsked = true;
+        const held = await aiConsentHere();
+        const yes = held || (onEvent !== undefined && (await askAiConsent("recorder")));
+        if (yes) {
+          // Held already: the token predates it, so a fresh one. Just
+          // agreed: Agree refreshed the session, and the source reads it.
+          const next = await source(held);
+          if (next || !sent) {
+            sent = next;
+            res = await post(form, sent, onEvent);
+          }
         }
       }
       const data = res.data;

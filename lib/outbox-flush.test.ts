@@ -164,3 +164,24 @@ describe("the outbox flush and a recording the server refuses", () => {
     expect(store).toHaveLength(0);
   });
 });
+
+describe("the outbox flush and the yes to the AI services", () => {
+  it("stops at a 428, counts no try and keeps every take, however old", async () => {
+    me = { userId: "user-a", token: "token-a" };
+    const old = 30 * 86_400_000;
+    store = [{ ...held("a", "user-a", old), attempts: 9 }, held("b", "user-a", old)];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: RequestInit) => {
+        const h = (init.headers ?? {}) as Record<string, string>;
+        calls.push({ auth: h.Authorization ?? null });
+        return new Response(JSON.stringify({ error: "Ethos needs your yes before it scores this.", aiConsent: true }), { status: 428 });
+      })
+    );
+    await flushOutbox();
+    expect(calls).toHaveLength(1);
+    expect(store.map((r) => r.id).sort()).toEqual(["a", "b"]);
+    expect(store.find((r) => r.id === "a")?.attempts).toBe(9);
+    expect(store.find((r) => r.id === "a")?.lastTriedAt).toBeUndefined();
+  });
+});

@@ -106,6 +106,7 @@ import { transcribe } from "@/lib/transcribe";
 import { isFileFault } from "@/lib/whisper-fault";
 import { UNHEARD_COPY, unheard } from "@/lib/unheard";
 import { needsSupport } from "@/lib/support-line";
+import { aiConsentRefusal } from "@/lib/ai-consent-server";
 
 export const runtime = "nodejs";
 /*
@@ -474,6 +475,16 @@ async function handleTake(
       return NextResponse.json({ repId: stored, duplicate: true });
     }
   }
+
+  /*
+   * The yes to the AI services (lib/ai-consent-server.ts, plan C4): a
+   * caller without it is answered 428 here, before a limiter slot, Whisper
+   * or Claude. The audio came this far and goes no further; the page keeps
+   * its copy and asks (lib/rep-outbox.ts). A resend of a take already
+   * stored is answered above, since it reaches neither service.
+   */
+  const noConsent = aiConsentRefusal(req, auth, "analyze");
+  if (noConsent) return noConsent;
 
   /*
    * The throttle, BEFORE anything that costs money (Whisper runs on

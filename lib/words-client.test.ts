@@ -161,3 +161,37 @@ describe("the pages a phone cached before #428", () => {
     expect(sw).toMatch(/keys\.filter\(\(k\) => k !== CACHE\)\.map\(\(k\) => caches\.delete\(k\)\)/);
   });
 });
+
+/*
+ * The sentence goes to Claude, so /api/words asks for the yes to the AI
+ * services (428, lib/ai-consent.ts). The gate on screen asks once; Agree
+ * looks the word up again, Not now is the sheet's own failure.
+ */
+describe("answerFor and the yes to the AI services", () => {
+  const refuse = () => reply({ error: "Ethos needs your yes before it scores this.", aiConsent: true }, 428);
+
+  it("asks through the gate on screen, and Agree looks the word up again", async () => {
+    const { onAiConsentAsk } = await import("./ai-consent");
+    const asked: string[] = [];
+    const off = onAiConsentAsk(async (where) => {
+      asked.push(where);
+      return true;
+    });
+    refuse();
+    reply(PHRASE);
+    const answer = await answerFor(things());
+    off();
+    expect(asked).toEqual(["words"]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(answer.verdict).toBe("swap");
+  });
+
+  it("Not now is the sheet's failure with its retry, and nothing is sent again", async () => {
+    const { onAiConsentAsk } = await import("./ai-consent");
+    const off = onAiConsentAsk(async () => false);
+    refuse();
+    await expect(answerFor(things())).rejects.toMatchObject({ name: "WordsUnavailable", status: 428 });
+    off();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});

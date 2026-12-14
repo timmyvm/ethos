@@ -833,6 +833,16 @@ describe("the moment's screen", () => {
     expect(html.match(/data-under-week=/g)).toHaveLength(1);
   });
 
+  it("keeps the slot's old order on a day with no best: what carried the run, else Demos", () => {
+    const kept = draw(view({ kept: ago(1), week: momentWeek([ago(2), ago(3)], [], NOW, [ago(1)]) }));
+    expect(kept).toContain('data-under-week="kept"');
+    expect(kept).toContain("Two recordings covered Wednesday.");
+    const frozen = draw(view({ bridged: [ago(1)] }));
+    expect(frozen).toContain('data-under-week="freeze"');
+    expect(frozen).toContain("A freeze covered Wednesday.");
+    expect(draw(view())).toContain('data-under-week="cheer"');
+  });
+
   it("cuts its sound and its haptics on Continue's press, before Continue's own tap is felt", () => {
     const tsx = readFileSync("components/StreakMoment.tsx", "utf8");
     expect(tsx).toMatch(/onClickCapture=\{cut\}\s+onClick=\{onContinue\}/);

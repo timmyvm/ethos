@@ -65,9 +65,20 @@ function Lead({ children }: { children: React.ReactNode }) {
  *    theirs; lib/auth.ts attaches either to the account, same user id
  *  - Google: lib/auth.ts signInWithGoogle asks Supabase's Google
  *    provider for nothing beyond its defaults (email and profile), and
- *    no screen reads the profile (the one user_metadata the app touches
- *    is its own `password_set` flag, written by Settings when a Google
- *    account sets a password, lib/account-settings.ts, #479)
+ *    no screen reads the profile (the user_metadata the app touches is
+ *    its own: `password_set`, written by Settings when a Google account
+ *    sets a password, lib/account-settings.ts, #479; and `ai_consent`)
+ *  - the yes to the AI services (App Review 5.1.2(i)): lib/ai-consent.ts
+ *    (`ai_consent: { v, at }` in user_metadata, AI_CONSENT_VERSION; this
+ *    device's own yes in localStorage only for a send with no session),
+ *    lib/ai-consent-server.ts (/api/analyze, /api/hostile, /api/say and
+ *    /api/words answer 428 without it, before Whisper or Claude),
+ *    components/AiConsentGate.tsx (asked after Stop, or on entry to
+ *    Hostile Q&A, Say it better's test and Upload; Not now keeps the take
+ *    in lib/rep-outbox.ts), withdrawn in Settings, Privacy and data
+ *    (withdrawAiConsent, plan P2b)
+ *  - "the same or equal protection" (App Review 5.1.1(i)): the API terms
+ *    of each processor, as the Where your data goes paragraph says
  *  - Settings' "What Ethos keeps" (app/settings/data/stored,
  *    content/settings-help.ts STORED) repeats "What we store" as rows:
  *    change one and the other together
@@ -99,7 +110,7 @@ export default function Privacy() {
       >
         <MarketingHeader title="Privacy" />
       </Suspense>
-      <p className="mt-2 text-caption text-stone-400">Last updated 10 December 2026</p>
+      <p className="mt-2 text-caption text-stone-400">Last updated 14 December 2026</p>
 
       <p className="mt-5 text-read text-stone-800">
         You record yourself, the recording gets measured, you get feedback.
@@ -110,13 +121,14 @@ export default function Privacy() {
         <h2 className="font-display text-lead font-bold">Your camera never uploads</h2>
         <p className="mt-3 text-read text-stone-800">
           Body-language analysis runs entirely on your device, using MediaPipe
-          in your browser. Video frames never leave it, are never uploaded and
-          are never stored by us. What we keep is seven numbers worked out
+          in the app or in your browser. Video frames never leave it, are never
+          uploaded and are never stored by us. What we keep is seven numbers worked out
           from them (gesture rate, posture drift, head steadiness, eye line,
           head lift, neck gap and the Presence score) and short timestamped
           notes like &ldquo;0:42 · hands still for 9s&rdquo;. None of it
           can identify your face or body.
-          The optional local replay clip lives only in that browser tab.
+          The optional local replay clip lives only on your device, in the
+          app or the browser tab it was made in.
         </p>
       </div>
 
@@ -132,6 +144,16 @@ export default function Privacy() {
         Ethos is AI-generated, and Demos, the interviewer and every other
         character in the app are AI or scripted, never a person. A file you
         upload goes the same way, as it is, video included.
+      </p>
+      <p className={READ}>
+        Ethos asks before anything goes to either service: a screen names
+        both and what each does, and nothing is sent to them until you tap
+        Agree. Not now after a recording keeps it on your device, unscored. Your yes is kept with your
+        account, with the date and the version of that screen, or on your
+        device if you are not signed in. If either service changes, Ethos
+        asks again. You can withdraw it in Settings, under Privacy and data:
+        Ethos then sends nothing more to either service until you agree
+        again, and keeps the recordings and scores you already have.
       </p>
 
       <h2 className={HEAD}>What we store</h2>
@@ -200,8 +222,9 @@ export default function Privacy() {
       <p className={READ}>
         Ethos runs no advertising trackers and sets no third-party cookies.
         Vercel Speed Insights measures how fast each page loads, without
-        cookies. Your sign-in session is kept in your browser&apos;s own
-        storage by Supabase, our database and login provider. Testers also
+        cookies. Your sign-in session is kept on your device, in the
+        app&apos;s or your browser&apos;s own storage, by Supabase, our
+        database and login provider. Testers also
         send their usage, device and error details to our own server, as
         the Testers section says.
       </p>
@@ -213,10 +236,11 @@ export default function Privacy() {
         (payments), and Vercel (hosting, with standard server logs and page
         load timings). Two more take part only if you use them. Google, when
         you sign in with it, confirms who you are and learns that you use
-        Ethos. Your browser maker&apos;s push service (Apple, Google or
-        Mozilla) delivers a reminder, encrypted so that only your browser can
-        read it. We never sell your data and never share it beyond these
-        services.
+        Ethos. On the web, your browser maker&apos;s push service (Apple,
+        Google or Mozilla) delivers a reminder, encrypted so that only your
+        browser can read it; in the iPhone app, a reminder is set on the
+        phone itself and nothing about it is sent. We never sell your data
+        and never share it beyond these services.
       </p>
 
       {/* APP 1.4(f) and (g), APP 8: say whether data goes overseas and
@@ -231,8 +255,9 @@ export default function Privacy() {
         audio and transcripts are processed in the United States by OpenAI
         and Anthropic, and Stripe handles payments from the United States.
         Pages may be served from the Vercel location nearest you. We choose
-        these services for how they protect data, and each is bound by its
-        terms to use it only to do its job for Ethos.
+        these services for how they protect data. Each is bound by its terms
+        to use your data only to do its job for Ethos, and to give it the
+        same or equal protection as this policy does.
       </p>
 
       {/* #452. Until 4 November a person could practise first and sign
@@ -241,8 +266,8 @@ export default function Privacy() {
       <h2 className={HEAD}>Before you have an account</h2>
       <p className={READ}>
         The introduction asks its questions before you have an account.
-        Your answers stay in your browser until you make one, then they are
-        saved to it. Ethos asks for the account before your first recording.
+        Your answers stay on your device, in the app or your browser, until
+        you make one, then they are saved to it. Ethos asks for the account before your first recording.
       </p>
       <p className={READ}>
         A few people have a guest session in their browser from before

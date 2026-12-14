@@ -11,6 +11,7 @@
  *      phrase standing in its sentence (lib/words.ts cleanWordAsk).
  *   2. A session, guests' included (resolveAuthHeader): a stranger gets
  *      401 and the model is never asked.
+ *   2b. The yes to the AI services (lib/ai-consent-server.ts): 428 without it.
  *   3. This instance's memory, by version, word, place and sentence: an
  *      answer already held costs nothing. No list answers before the
  *      sentence is read (the curated map left in #428).
@@ -24,6 +25,7 @@ import { resolveAuthHeader } from "@/lib/db";
 import { GUEST_WORDS_CEILING, clientIp, consumeRateLimit } from "@/lib/rate-limit";
 import { WORDS_VERSION, cleanWordAsk, wordCacheKey } from "@/lib/words";
 import { recallAnswer, rememberAnswer, suggestAnswer } from "@/lib/words-server";
+import { aiConsentRefusal } from "@/lib/ai-consent-server";
 
 export const runtime = "nodejs";
 /** A lookup is one Haiku call cut off at 20 seconds (lib/words-server.ts); the default was Fluid's 300. */
@@ -53,6 +55,9 @@ export async function POST(req: NextRequest) {
   );
   if (auth.kind === "unavailable") return json({ error: "Try again." }, 503);
   if (auth.kind !== "user") return json({ error: "Sign in again." }, 401);
+  /* The yes to the AI services (lib/ai-consent-server.ts): the sentence goes to Claude. */
+  const noConsent = aiConsentRefusal(req, auth.user, "words");
+  if (noConsent) return noConsent;
 
   const key = wordCacheKey(ask);
   const held = recallAnswer(key);

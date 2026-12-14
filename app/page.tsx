@@ -7,6 +7,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { AvatarCoin } from "@/components/home/AvatarCoin";
 import { HomeHero } from "@/components/home/HomeHero";
 import { ModeRows } from "@/components/home/ModeRows";
+import { AiConsentKeptToast } from "@/components/AiConsentKept";
 import { TodayFoot, TodayFootSkeleton } from "@/components/home/TodayFoot";
 import { ModPicker } from "@/components/ModPicker";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -802,6 +803,9 @@ export default function Home() {
         </p>
       )}
 
+      {/* Not now on the AI services' yes, after Stop (components/AiConsentGate.tsx):
+          one line over the tab bar, once, and the take waits in the outbox. */}
+      <AiConsentKeptToast />
       {paywall && <Paywall reason={paywall} onClose={() => setPaywall(null)} />}
       {dropOpen && plan.today && (
         <PriceDropSheet view={plan.view} today={plan.today} from={drop.from} onClose={drop.close} />

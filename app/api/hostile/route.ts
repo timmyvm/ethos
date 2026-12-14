@@ -61,6 +61,7 @@ import {
 import { transcribe } from "@/lib/transcribe";
 import { isFileFault } from "@/lib/whisper-fault";
 import { needsSupport } from "@/lib/support-line";
+import { aiConsentRefusal } from "@/lib/ai-consent-server";
 
 export const runtime = "nodejs";
 export const maxDuration = 120;
@@ -220,6 +221,12 @@ async function handle(req: NextRequest, spend: Spend) {
   const auth = await getUserFromAuthHeader(
     req.headers.get("authorization")
   ).catch(() => null);
+
+  /* The yes to the AI services (lib/ai-consent-server.ts, plan C4), before
+     the plan read, a limiter slot, Whisper or Claude: both phases send the
+     person's words to one or the other. */
+  const noConsent = aiConsentRefusal(req, auth, "hostile");
+  if (noConsent) return noConsent;
 
   /* The plan, once (#478): Premium has its own room and claims no
      rounds; every other session, a guest's included, is the free plan.

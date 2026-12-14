@@ -19,6 +19,7 @@
  * labelled "You're offline" when the phone knows it is, with its retry.
  */
 
+import { aiConsentHere, askAiConsent, isAiConsentRefusal } from "./ai-consent";
 import { sessionToken } from "./supabase-browser";
 import { WORDS_VERSION, cleanAnswer, sentenceAround, wordCacheKey, type WordAnswer, type WordAsk } from "./words";
 
@@ -118,21 +119,35 @@ export async function answerFor(ask: WordAsk, signal?: AbortSignal): Promise<Wor
   const held = heldAnswer(ask);
   if (held) return held;
   if (phoneIsOffline()) throw new WordsUnavailable(0, true);
-  const token = await sessionToken();
-  let res: Response;
-  try {
-    res = await fetch("/api/words", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-      body: JSON.stringify(ask),
-      signal,
-    });
-  } catch (e) {
-    if (signal?.aborted) throw e;
-    throw new WordsUnavailable(0, phoneIsOffline());
+  const send = async (token: string | null): Promise<Response> => {
+    try {
+      return await fetch("/api/words", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify(ask),
+        signal,
+      });
+    } catch (e) {
+      if (signal?.aborted) throw e;
+      throw new WordsUnavailable(0, phoneIsOffline());
+    }
+  };
+  let res = await send(await sessionToken());
+  /* The sentence goes to Claude, so the route asks for the yes to the AI
+     services first (428, lib/ai-consent.ts): held already, a fresh token;
+     otherwise the gate on screen asks, once. Not now is the sheet's own
+     failure, with its retry. */
+  if (res.status === 428) {
+    const body = await res.clone().json().catch(() => null);
+    if (isAiConsentRefusal(res.status, body)) {
+      const held = await aiConsentHere();
+      if ((held || (await askAiConsent("words"))) && !signal?.aborted) {
+        res = await send(await sessionToken(held));
+      }
+    }
   }
   if (!res.ok) throw new WordsUnavailable(res.status);
   const body = (await res.json().catch(() => null)) as ({ v?: unknown } & Record<string, unknown>) | null;

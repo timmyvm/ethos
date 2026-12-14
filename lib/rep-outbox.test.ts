@@ -332,3 +332,101 @@ describe("sendWithRetry and a lapsed sign-in", () => {
     expect(out.status).toBe(401);
   });
 });
+
+/*
+ * The yes to the AI services (lib/ai-consent.ts, plan C4): the server
+ * answers 428 without it. The recorder (the caller that watches the
+ * stages) has the gate ask; anyone else takes the 428 as the answer. A
+ * 428 is never final: the take stays in the outbox, however long.
+ */
+describe("sendWithRetry and the yes to the AI services", () => {
+  const refused = () => jsonResponse(428, { error: "Ethos needs your yes before it scores this.", aiConsent: true });
+  const memory = () => {
+    const m = new Map<string, string>();
+    return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
+  };
+  let offAsk: (() => void) | null = null;
+  afterEach(() => {
+    offAsk?.();
+    offAsk = null;
+    vi.unstubAllGlobals();
+  });
+
+  it("is never a final reject, so the outbox keeps the take", () => {
+    expect(isFinalReject(428)).toBe(false);
+  });
+
+  it("asks through the gate after Stop, and Agree sends the same take again", async () => {
+    const { onAiConsentAsk } = await import("./ai-consent");
+    const asked: string[] = [];
+    offAsk = onAiConsentAsk(async (where) => {
+      asked.push(where);
+      return true;
+    });
+    const fetchMock = vi.fn().mockResolvedValueOnce(refused()).mockResolvedValueOnce(jsonResponse(200, { repId: "r1" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const form = replayForm(rep());
+    const out = await sendWithRetry(form, async () => "token", undefined, undefined, () => {});
+    expect(asked).toEqual(["recorder"]);
+    expect(out.ok && out.settled).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][1].body).toBe(form);
+  });
+
+  it("Not now leaves the 428 as the answer: one send, nothing more, the take unsettled", async () => {
+    const { onAiConsentAsk } = await import("./ai-consent");
+    offAsk = onAiConsentAsk(async () => false);
+    const fetchMock = vi.fn().mockResolvedValue(refused());
+    vi.stubGlobal("fetch", fetchMock);
+    const out = await sendWithRetry(replayForm(rep()), async () => "token", undefined, undefined, () => {});
+    expect(out).toMatchObject({ ok: false, status: 428, settled: false });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("never asks for a caller that is not the recorder (the flush, a round's banking, an upload)", async () => {
+    const { onAiConsentAsk } = await import("./ai-consent");
+    const ask = vi.fn(async () => true);
+    offAsk = onAiConsentAsk(ask);
+    const fetchMock = vi.fn().mockResolvedValue(refused());
+    vi.stubGlobal("fetch", fetchMock);
+    const out = await sendWithRetry(replayForm(rep()), async () => "token", undefined, 1);
+    expect(ask).not.toHaveBeenCalled();
+    expect(out.status).toBe(428);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("with no gate on screen, nothing is asked and nothing sent again", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(refused());
+    vi.stubGlobal("fetch", fetchMock);
+    const out = await sendWithRetry(replayForm(rep()), async () => "token", undefined, undefined, () => {});
+    expect(out.status).toBe(428);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("a page that already holds the yes (no session: this device's) sends again once, with its header", async () => {
+    vi.stubGlobal("window", { localStorage: memory(), sessionStorage: memory() });
+    window.localStorage.setItem("ethos.aiConsent", "1");
+    const fetchMock = vi.fn().mockResolvedValueOnce(refused()).mockResolvedValueOnce(jsonResponse(200, { repId: null }));
+    vi.stubGlobal("fetch", fetchMock);
+    const out = await sendWithRetry(replayForm(rep()), null);
+    expect(out.ok).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    const sent = fetchMock.mock.calls.map((c) => (c[1].headers as Record<string, string> | undefined)?.["x-ethos-ai-consent"]);
+    expect(sent).toEqual(["1", "1"]);
+  });
+
+  it("a session that holds the yes but whose token predates it gets a fresh token, once", async () => {
+    const forced: boolean[] = [];
+    const tokens = async (force?: boolean) => {
+      forced.push(!!force);
+      return force ? "fresh" : "stale";
+    };
+    vi.stubGlobal("window", { localStorage: memory(), sessionStorage: memory() });
+    window.localStorage.setItem("ethos.aiConsent", "1");
+    const fetchMock = vi.fn().mockResolvedValueOnce(refused()).mockResolvedValueOnce(jsonResponse(200, { repId: "r1" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const out = await sendWithRetry(replayForm(rep()), tokens);
+    expect(out.ok && out.settled).toBe(true);
+    expect(forced).toEqual([false, true]);
+  });
+});

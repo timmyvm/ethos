@@ -104,6 +104,17 @@ describe("ethosPlist", () => {
     expect(ethosPlist(out)).toBe(out);
   });
 
+  it("says every use of the camera, and claims only the recorder's video stays (review, #570)", () => {
+    // Three paths reach the camera: Video on the recorder, Settings'
+    // profile photo (components/picture/usePicture.tsx, uploaded) and
+    // Upload's Take Video (app/upload/page.tsx, sent as it is).
+    expect(CAMERA_USE).toMatch(/\bVideo\b/);
+    expect(CAMERA_USE).toMatch(/profile photo/);
+    expect(CAMERA_USE).toMatch(/upload/);
+    expect(CAMERA_USE).not.toMatch(/\bonly\b/);
+    expect(CAMERA_USE).toMatch(/recorder's video stays on your iPhone/);
+  });
+
   it("words the permission asks by COPY-RULES: no em dash, no banned word", () => {
     for (const line of [MIC_USE, CAMERA_USE]) {
       expect(line).not.toMatch(/—/);

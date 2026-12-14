@@ -44,6 +44,7 @@ The repo holds the setup: `capacitor.config.ts`, `native/` (the offline page and
 10. On the iPhone, check:
     - The launch screen shows Demos on white (on black-grey in dark mode), then the wordmark rises under him without him moving.
     - Record works, and the mic ask reads "Ethos records your voice to measure your pauses, pace and fillers."
+    - Choose Video on the recorder: the camera ask reads "Ethos uses the camera when you choose Video, take a profile photo, or record a video to upload. The recorder's video stays on your iPhone."
     - Settings, Appearance, Dark: the status bar's clock turns light. Light: dark.
     - Sign in with Google opens a sheet over the app and comes back signed in (needs step 11 first).
     - Settings, Notifications reads "Daily reminder, Not yet".

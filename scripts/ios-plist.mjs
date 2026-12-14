@@ -12,7 +12,12 @@
 
 /** The words iOS shows when the app first asks (COPY-RULES: the ledger, plain and true). */
 export const MIC_USE = "Ethos records your voice to measure your pauses, pace and fillers.";
-export const CAMERA_USE = "Ethos uses the camera only when you choose Video. The video stays on your iPhone.";
+/* Every path to the camera (the review of #570): Video on the recorder,
+   whose picture never leaves the phone; Settings' profile photo
+   (components/picture/usePicture.tsx) and Upload's Take Video
+   (app/upload/page.tsx), both of which are uploaded. */
+export const CAMERA_USE =
+  "Ethos uses the camera when you choose Video, take a profile photo, or record a video to upload. The recorder's video stays on your iPhone.";
 
 /** The app's own scheme: Google's sign-in comes back on it (lib/native-oauth.ts APP_SCHEME). */
 export const URL_SCHEME = "com.speakethos.app";

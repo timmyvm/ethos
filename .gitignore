@@ -46,3 +46,6 @@ docs/devibe/motion-check/
 
 # check-apple writes these on every run (the nav label checks).
 docs/look/apple/nav-labels-*.png
+
+# Agent worktrees: per-task checkouts, never committed
+.claude/worktrees/

@@ -11,7 +11,7 @@ const at = (cues: HapticCue[], moment: string) => cues.filter((c) => c.moment ==
 
 describe("the glance is felt as it sounds (#505, #571)", () => {
   it("every sound the glance can play has its moment", () => {
-    const glanceSounds: SoundId[] = ["line", "star-1", "star-2", "star-3", "payout", "boss", "level", "lesson", "best", "round"];
+    const glanceSounds: SoundId[] = ["line", "star-1", "star-2", "star-3", "three", "boss", "level", "lesson", "best", "round"];
     for (const s of glanceSounds) expect(MOMENTS[SOUND_HAPTIC[s]!.moment], s).toBeDefined();
   });
 
@@ -92,8 +92,8 @@ describe("the glance is felt as it sounds (#505, #571)", () => {
         }
       }
     }
-    // The near miss's double (6, 30, 6) ends 36 ms in, so on Android the first star waits 36 ms for it.
-    expect([...new Set(inside)]).toEqual(["nearMiss>starLand"]);
+    // The near miss's double (6, 30, 6) ends 36 ms in; the first star's stamp hits 110 ms after the count stops (STAR_HIT_MS), clear of it.
+    expect([...new Set(inside)]).toEqual([]);
   });
 
   it("a won round is felt once, as the glance's top cue after its stars: the recorder never asks for it itself (review, #571)", () => {
@@ -105,7 +105,7 @@ describe("the glance is felt as it sounds (#505, #571)", () => {
   });
 
   it("maps sound cues slot for slot", () => {
-    expect(hapticsForCues([{ sound: "payout", atMs: 5, slot: "payout" }, { sound: "tick", atMs: 9, slot: "tick-1" }])).toEqual([
+    expect(hapticsForCues([{ sound: "three", atMs: 5, slot: "payout" }, { sound: "tick", atMs: 9, slot: "tick-1" }])).toEqual([
       { moment: "coinsPaid", atMs: 5, slot: "payout" },
     ]);
   });

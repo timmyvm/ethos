@@ -40,11 +40,13 @@ export const SETTINGS_SUBPAGES = [
 ] as const;
 
 /**
- * The reminder's row: its hour, or Off. Inside the iPhone app, where no
- * reminder can ring yet (#570), "Not yet", whatever hour this phone kept.
+ * The reminder's row: its hour, or Off, in a browser and in the iPhone
+ * app alike, since the app rings its own (C5, lib/native-reminders.ts).
+ * Settings still passes `native` (#570's "Not yet"), which no longer
+ * changes the row.
  */
 export function reminderValue(hour: number | null, label: (h: number) => string, native = false): string {
-  if (native) return "Not yet";
+  void native;
   return hour === null ? "Off" : label(hour);
 }
 

@@ -14,9 +14,13 @@ export function problemMailto(where: string): string {
   return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
-/** The reminder's answer inside the iPhone app (#570, ASK_COPY.native): no Home Screen there. */
+/**
+ * The reminder's answer inside the iPhone app (C5): no Home Screen there.
+ * The phone rings it (lib/native-reminders.ts), so what can stop it is
+ * the phone's own Notifications setting (lib/reminder-ask.ts deniedIos).
+ */
 export const NATIVE_REMINDER_ANSWER =
-  "It skips a day you've already practised and never comes in quiet hours. Reminders come to the app in a later update.";
+  "It skips a day you've already practised and never comes in quiet hours. Check that notifications are on in Settings, Notifications, Ethos.";
 
 /** The FAQ as this phone reads it: inside the app, the reminder's answer names no Home Screen (#570). */
 export function faqFor(native: boolean): readonly { q: string; a: string }[] {
@@ -81,13 +85,15 @@ export const STORED: {
     { label: "Your answers", note: "What you told the introduction, and the plan built from it." },
     // "Your picture", not "the pose you wear": since #488 it is a photo or a pose, and a photo is kept in the private avatars bucket (app/api/avatar).
     { label: "Your account", note: "Your email, your name, your picture and your plan." },
-    { label: "Reminders", note: "If they're on: where to send them, the hour and your time zone." },
+    // The web's push (app/api/push). The app's reminder is booked on the phone (lib/native-reminders.ts), below.
+    { label: "Reminders", note: "On the web, if they're on: where to send them, the hour and your time zone." },
     { label: "Request times", note: "Kept two days, to stop abuse." },
   ],
   phone: [
     { label: "These settings", note: "Theme, sound, text size and the rest." },
     { label: "Your sign-in", note: "The session that keeps you signed in." },
     { label: "A recording still sending", note: "Until it reaches the server." },
+    { label: "Reminders in the iPhone app", note: "The hour they ring at." },
   ],
   services: [
     { label: "Supabase", note: "Your account, the database and the audio." },

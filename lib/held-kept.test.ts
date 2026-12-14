@@ -347,7 +347,11 @@ describe("Today draws what was kept on a fresh open, and only then", () => {
 
   it("sign-out and account deletion clear the phone's copy", () => {
     const auth = readFileSync(path.join(__dirname, "auth.ts"), "utf8");
-    expect(auth).toMatch(/forgetCarriedCue\(\);\s*\/\*[^*]*\*\/\s*forgetHeld\(\);/);
-    expect(auth).toMatch(/await db\.auth\.signOut\(\)\.catch\(\(\) => \{\}\);\s*forgetHeld\(\);/);
+    // One list of what the phone keeps for an account (lib/auth.ts `forgetAccountCopies`)...
+    expect(auth).toMatch(/function forgetAccountCopies\(\): void \{[^]*?forgetCarriedCue\(\);\s*\/\*[^*]*\*\/\s*forgetHeld\(\);/);
+    // ...forgotten on a sign-out, after Delete my account, and as a guest login's account is wiped.
+    expect(auth).toMatch(/await supabaseBrowser\(\)\?\.auth\.signOut\(\);\s*forgetAccountCopies\(\);/);
+    expect(auth).toMatch(/await db\.auth\.signOut\(\)\.catch\(\(\) => \{\}\);\s*(?:\/\*[^]*?\*\/\s*)?forgetAccountCopies\(\);/);
+    expect(auth).toMatch(/export async function signOutGuest\(\)[^]*?forgetAccountCopies\(\);\s*emptyDevice\(\);/);
   });
 });

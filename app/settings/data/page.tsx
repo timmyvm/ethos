@@ -14,7 +14,7 @@ import { fetchStates } from "@/lib/say-store";
 import { avatarForExport } from "@/lib/avatar-client";
 import { readable } from "@/lib/load";
 import { prefersReducedMotion } from "@/lib/prefs";
-import { cancelReminder } from "@/lib/reminders";
+import { emptyDevice } from "@/lib/device-empty";
 import { deleteAllRecordings } from "@/lib/recordings-delete";
 import { DELETE_ANY_PLAN, deletePlanLine, hasPlan } from "@/lib/plan-view";
 import { usePlan } from "@/lib/use-plan";
@@ -152,15 +152,7 @@ export default function DataPage() {
       return;
     }
     // The server side is gone; empty the device to match.
-    cancelReminder();
-    try {
-      Object.keys(localStorage)
-        .filter((k) => k.startsWith("ethos"))
-        .forEach((k) => localStorage.removeItem(k));
-    } catch {}
-    try {
-      indexedDB.deleteDatabase("ethos-outbox");
-    } catch {}
+    emptyDevice();
     setDeleted(true);
     setTimeout(() => {
       window.location.href = "/about";

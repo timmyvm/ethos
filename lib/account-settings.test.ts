@@ -98,7 +98,16 @@ const GOOGLE_USER = {
 
 describe("what the account holds", () => {
   it("reads an email account: a password, no Google", () => {
-    expect(accountView(EMAIL_USER)).toEqual({ kind: "account", email: "tim@example.com", pendingEmail: null, google: false, password: true });
+    expect(accountView(EMAIL_USER)).toEqual({ kind: "account", email: "tim@example.com", pendingEmail: null, google: false, password: true, guestLogin: false });
+  });
+
+  it("knows an account the guest login made, by the server's flag and its own address (docs/guest-login.md)", () => {
+    const id = "0e5b1d3c-4a2f-4c6e-9b8a-7d1e2f3a4b01";
+    const guest = { ...EMAIL_USER, id, email: `guest-${id}@guest.speakethos.com`, app_metadata: { provider: "email", guest_login: true } };
+    expect(accountView(guest)).toMatchObject({ kind: "account", guestLogin: true });
+    // user_metadata is the person's to write: it never makes an account a guest.
+    expect(accountView({ ...EMAIL_USER, id, user_metadata: { guest_login: true } }).guestLogin).toBe(false);
+    expect(accountView({ is_anonymous: true }).guestLogin).toBe(false);
   });
 
   it("reads a Google-only account as having no password until one is set", () => {

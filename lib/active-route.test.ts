@@ -15,6 +15,8 @@ const reads: { table: string; columns: string }[] = [];
 let dbFounders: string[] = [];
 const rpcs: [string, Record<string, unknown>][] = [];
 const T1 = "0b5e7a21-6c3d-4f8e-8a1b-2d9c4e6f7a10";
+/* The guest login's accounts (docs/guest-login.md), as guest_accounts() lists them. */
+let guestIds: string[] = [];
 const ME = "c0a013e2-0000-4000-8000-000000000000";
 
 const TABLES: Record<string, unknown[]> = {
@@ -38,6 +40,7 @@ function query(table: string) {
     },
     in: () => q,
     like: () => q,
+    not: () => q,
     gte: () => q,
     or: () => q,
     order: () => q,
@@ -55,6 +58,7 @@ vi.mock("@/lib/db", () => ({
     rpc: async (fn: string, args: Record<string, unknown>) => {
       rpcs.push([fn, args]);
       if (fn === "is_founder_email") return { data: dbFounders.includes(String(args.addr)), error: null };
+      if (fn === "guest_accounts" && guestIds.length) return { data: guestIds.map((id) => ({ id })), error: null };
       return { data: null, error: { message: "no such function" } };
     },
   }),
@@ -106,7 +110,11 @@ describe("GET /api/active", () => {
     dbFounders = ["timothy@example.com"];
     user = { id: ME, email: "Timothy@Example.com", email_confirmed_at: "2026-10-01T00:00:00Z" };
     expect((await get()).status).toBe(200);
-    expect(rpcs).toEqual([["is_founder_email", { addr: "timothy@example.com" }]]);
+    // The gate's one question, then, once in, the guest accounts the counts leave out.
+    expect(rpcs).toEqual([
+      ["is_founder_email", { addr: "timothy@example.com" }],
+      ["guest_accounts", { p_older_than_hours: 0, p_limit: 1000 }],
+    ]);
   });
 
   it("never asks the database for an anonymous or unconfirmed account, and a listed stranger stays out", async () => {
@@ -134,6 +142,28 @@ describe("GET /api/active", () => {
     expect(view.rows[0].reminder).toBe(18);
     expect(view.rows[0].days[13]).toBe("opened");
     expect(view.totals).toHaveLength(14);
+  });
+
+  it("leaves the guest login's accounts out of the testers and the north star", async () => {
+    user = { id: ME, email: "Timothy@Example.com", email_confirmed_at: "2026-10-01T00:00:00Z" };
+    const G = "0e5b1d3c-4a2f-4c6e-9b8a-7d1e2f3a4b01";
+    const before = (await (await get()).json()) as { star: { started: number }[] };
+    const startedBefore = before.star.reduce((n, w) => n + w.started, 0);
+    TABLES.testers.push({ user_id: G, created_at: "2026-10-31T03:00:00Z", stopped_at: null, carried_from: [] });
+    TABLES.reps.push({ user_id: G, created_at: new Date(Date.now() - 3 * 86_400_000).toISOString() });
+    guestIds = [G];
+    try {
+      const { view, star } = (await (await get()).json()) as {
+        view: { rows: { label: string }[] };
+        star: { started: number }[];
+      };
+      expect(view.rows.map((r) => r.label)).toEqual(["Tester 1", "You"]);
+      expect(star.reduce((n, w) => n + w.started, 0)).toBe(startedBefore);
+    } finally {
+      TABLES.testers.pop();
+      TABLES.reps.pop();
+      guestIds = [];
+    }
   });
 
   it("shows whether the reminder clock is ticking, and which secret it carries", async () => {

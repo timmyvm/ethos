@@ -29,6 +29,8 @@ export const AUTH_NOTE = {
   existing: "That email already has an account, so you're signed in.",
   /** A sign-up that made the account and is signed in to it. */
   created: "Account created.",
+  /** The guest login: a new account, this device's own (docs/guest-login.md). */
+  guest: "Signed in to a new guest account.",
 } as const;
 
 export type AuthNote = keyof typeof AUTH_NOTE;
@@ -45,7 +47,8 @@ export const INTRO_PATH = "/welcome";
 export const FINISHED_CAP_MS = 2500;
 
 /** What the form's own sign-in told it, as the note to leave. */
-export function noteFor(mode: "signup" | "signin", account: "existing" | "new" | undefined): AuthNote {
+export function noteFor(mode: "signup" | "signin", account: "existing" | "new" | "guest" | undefined): AuthNote {
+  if (account === "guest") return "guest";
   if (mode === "signin") return "signedIn";
   return account === "new" ? "created" : "existing";
 }

@@ -746,6 +746,14 @@ export function fakeDb(users: string[]) {
     deletedUsers: [] as string[],
     /** Auth users that are anonymous (auth.admin.getUserById's is_anonymous). */
     anonymous: new Set<string>(),
+    /**
+     * What auth.admin.getUserById adds for a user: its email, its two
+     * metadata objects and when it was made (the guest login reads them,
+     * docs/guest-login.md). createUser fills it.
+     */
+    accounts: new Map<string, { email?: string; app_metadata?: Row; user_metadata?: Row; created_at?: string }>(),
+    /** Every auth.admin.createUser call, as it was asked. */
+    created: [] as Row[],
     /** Database functions by name and what they return (client.rpc). Any other name throws, as before. */
     rpc: {} as Record<string, unknown>,
     /** Fail the next `op` on `table` with this error. */
@@ -1004,13 +1012,47 @@ export function fakeDb(users: string[]) {
     auth: {
       admin: {
         async getUserById(id: string) {
-          if (!state.users.has(id)) return { data: { user: null }, error: { message: "User not found" } };
-          return { data: { user: { id, is_anonymous: state.anonymous.has(id) } }, error: null };
+          const injected = failure("auth.users", "get");
+          if (injected) return { data: { user: null }, error: injected };
+          if (!state.users.has(id)) return { data: { user: null }, error: { message: "User not found", status: 404 } };
+          const extra = state.accounts.get(id) ?? {};
+          return {
+            data: {
+              user: {
+                id,
+                is_anonymous: state.anonymous.has(id),
+                app_metadata: {},
+                user_metadata: {},
+                created_at: new Date(0).toISOString(),
+                ...extra,
+              },
+            },
+            error: null,
+          };
+        },
+        async createUser(attrs: { id?: string; email?: string; app_metadata?: Row; user_metadata?: Row } & Row) {
+          state.created.push({ ...attrs });
+          const injected = failure("auth.users", "create");
+          if (injected) return { data: { user: null }, error: injected };
+          const id = attrs.id ?? crypto.randomUUID();
+          if (state.users.has(id)) {
+            return { data: { user: null }, error: { message: "A user with this email address has already been registered", status: 422 } };
+          }
+          state.users.add(id);
+          const account = {
+            email: attrs.email,
+            app_metadata: { provider: "email", providers: ["email"], ...(attrs.app_metadata ?? {}) },
+            user_metadata: attrs.user_metadata ?? {},
+            created_at: new Date().toISOString(),
+          };
+          state.accounts.set(id, account);
+          return { data: { user: { id, is_anonymous: false, ...account } }, error: null };
         },
         async deleteUser(id: string) {
           const injected = failure("auth.users", "delete");
           if (injected) return { data: { user: null }, error: injected };
           state.users.delete(id);
+          state.accounts.delete(id);
           state.deletedUsers.push(id);
           for (const table of OWNED) {
             state.tables[table] = rows(table).filter((r) => r.user_id !== id);

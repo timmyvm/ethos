@@ -20,7 +20,10 @@
  *      read of it is null, never the page's failure.
  *
  * The answer is the aggregate (lib/active.ts `activeView`) and is never
- * cached.
+ * cached. The guest login's accounts (docs/guest-login.md) are in none
+ * of it: its testers and its north star are real people
+ * (lib/guest-accounts.ts `guestAccountIds`). The take log keeps their
+ * takes, since it times the server's work and holds no account.
  */
 
 import { northStar, type StarWeek } from "@/lib/north-star";
@@ -30,6 +33,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { supabaseAdmin } from "@/lib/db";
 import { ACTIVE_DAYS, activeView, isFounder, type ActiveInput } from "@/lib/active";
 import { clockView, TICK_KEEP_HOURS, TICK_PREFIX, type ClockView } from "@/lib/push-clock";
+import { guestAccountIds } from "@/lib/guest-accounts";
+import { withoutGuestAccounts } from "@/lib/guest-address";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -85,11 +90,12 @@ export async function GET(req: NextRequest) {
 
   try {
     const now = new Date();
+    const guests = await guestAccountIds(db);
     const [view, clock, takes, star] = await Promise.all([
-      read(db, user.id, now),
+      read(db, user.id, now, guests),
       readClock(db, now),
       readTakes(db, now),
-      readNorthStar(db, user.id, now),
+      readNorthStar(db, user.id, now, guests),
     ]);
     return json({ view, clock, takes, star });
   } catch (e) {
@@ -110,14 +116,17 @@ async function founderInDb(db: Db, email: string): Promise<boolean> {
   }
 }
 
-async function read(db: Db, viewerId: string, now: Date) {
-  const testers = await paged<ActiveInput["testers"][number]>((from, to) =>
-    db
-      .from("testers")
-      .select("user_id, created_at, stopped_at, carried_from")
-      .order("created_at", { ascending: true })
-      .order("user_id", { ascending: true })
-      .range(from, to)
+async function read(db: Db, viewerId: string, now: Date, guests: ReadonlySet<string> | null) {
+  const testers = withoutGuestAccounts(
+    await paged<ActiveInput["testers"][number]>((from, to) =>
+      db
+        .from("testers")
+        .select("user_id, created_at, stopped_at, carried_from")
+        .order("created_at", { ascending: true })
+        .order("user_id", { ascending: true })
+        .range(from, to)
+    ),
+    guests
   );
   const current = testers.filter((t) => t.stopped_at === null).map((t) => t.user_id);
   const owners = [
@@ -211,7 +220,12 @@ async function readTakes(db: Db, now: Date): Promise<TakeDay[] | null> {
  * pages. Past about 50,000 recordings it belongs in one SQL aggregate.
  * A failed read says so on the page and never fails the rest of it.
  */
-async function readNorthStar(db: Db, viewerId: string, now: Date): Promise<StarWeek[] | null> {
+async function readNorthStar(
+  db: Db,
+  viewerId: string,
+  now: Date,
+  guests: ReadonlySet<string> | null
+): Promise<StarWeek[] | null> {
   try {
     const rows = await paged<{ user_id: string; created_at: string }>((from, to) =>
       db
@@ -221,7 +235,7 @@ async function readNorthStar(db: Db, viewerId: string, now: Date): Promise<StarW
         .order("id", { ascending: true })
         .range(from, to)
     );
-    return northStar(rows, now, TEST.zone, { viewerId });
+    return northStar(withoutGuestAccounts(rows, guests), now, TEST.zone, { viewerId });
   } catch (e) {
     console.error("active: north star read failed", (e as { code?: string })?.code ?? "unknown");
     return null;

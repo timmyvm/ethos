@@ -22,6 +22,10 @@
  * hourly clock is alive; a dead clock used to be silent (#430 review).
  * Each push carries a TTL that runs out at quiet hours or midnight, so a
  * phone that was off never gets yesterday's reminder at 2 am.
+ *
+ * The same tick sweeps the guest login's accounts older than 7 days
+ * (lib/guest-accounts.ts, docs/guest-login.md), up to ten a tick, each
+ * through Delete my account's path; `guests` in the answer says how many.
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -47,6 +51,7 @@ import { missingCueColumn, parseCueState, reminderCue, type CueState } from "@/l
 import { todayHrefOn, type PracticeRow } from "@/lib/home";
 import { poolForRow } from "@/lib/pool";
 import { inLanes } from "@/lib/lanes";
+import { sweepGuestAccounts } from "@/lib/guest-accounts";
 import type { Pool } from "@/content/portfolio";
 
 export const runtime = "nodejs";
@@ -110,6 +115,11 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: "No database." }, { status: 503 });
   }
   await noteTick(db, secret, tickCaller(req.headers.get("user-agent")), new Date());
+  /* The guest login's accounts past 7 days (docs/guest-login.md), beside
+     the sends, so the hour's reminders never wait on it. Every caller's
+     tick sweeps; an account two ticks reach at once is simply gone for
+     the second. */
+  const sweeping = sweepGuestAccounts(db).catch(() => null);
 
   /*
    * Every subscription, paged. One read answered at most PostgREST's
@@ -313,7 +323,8 @@ export async function GET(req: NextRequest) {
     }
   });
 
-  return NextResponse.json({ ok: true, ...report });
+  const swept = await sweeping;
+  return NextResponse.json({ ok: true, ...report, guests: swept && { swept: swept.swept, failed: swept.failed } });
 }
 
 /**

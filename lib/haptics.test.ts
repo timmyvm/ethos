@@ -54,17 +54,10 @@ import {
 } from "./haptics";
 import { nativeHapticsStateForTests, resetNativeHapticsForTests, NATIVE_HAPTIC_OFFSET_MS, NATIVE_LOOKAHEAD_MS } from "./native-haptics";
 import { SPIN, spinTicks } from "./motion";
+import { SOUND_HITS } from "./sound-recipes";
 
-/**
- * Each sound's landing, in seconds from its start (plan 5.1).
- * LAND STEP: swap for `import { SOUND_HITS } from "./sound-recipes"` (WP1)
- * and read `SOUND_HITS[id].land`; the values are the plan's.
- */
-const SOUND_LANDS: Record<string, number> = {
-  "star-1": 0, "star-2": 0, "star-3": 0, line: 0, three: 0, round: 0.1, record: 0, best: 0.26, lesson: 0.22,
-  level: 0.24, boss: 0.24, mastered: 0.255, coin: 0.042, comeback: 0.282, ding: 0, close: 0.06, pact: 0,
-  streak: 0.38, "streak-best": 0.38, "streak-milestone": 0.45, "streak-century": 0.45, "streak-year": 0.45, tick: 0,
-};
+/* Each sound's landing (plan 5.1): the score's own table, so a pattern moves when its sound does. */
+const SOUND_LANDS: Record<string, number> = Object.fromEntries(Object.entries(SOUND_HITS).map(([id, h]) => [id, h.land]));
 const landMs = (sound: string) => (sound in SOUND_LANDS ? Math.round(SOUND_LANDS[sound] * 1000) : undefined);
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1";
@@ -669,6 +662,16 @@ describe("the guard: never two pulses within 60 ms", () => {
     lit();
     vi.advanceTimersByTime(400);
     expect(vibrated).toEqual([20]);
+  });
+
+  it("stopHaptics calls off a moment laid on a clock that has not landed yet", () => {
+    device();
+    hapticAt("ding", 400);
+    hapticAt("tap", 200);
+    stopHaptics();
+    now += 400;
+    vi.advanceTimersByTime(400);
+    expect(vibrated).toEqual([]);
   });
 
   it("stopHaptics silences every moment playing or waiting, and leaves a tap's echo and its guard alone (Record's press)", async () => {

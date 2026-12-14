@@ -1133,13 +1133,35 @@ export function hapticAt(moment: Moment, ms: number, opts: HapticOptions = {}): 
   const lead = Math.min(ms, hapticLead(moment, opts.step));
   const due = clock() + ms;
   let cancel: () => void = NOOP;
-  const t = setTimeout(() => {
+  const off = hapticLater(() => {
     cancel = haptic(moment, { ...opts, delayMs: Math.max(0, due - clock()) });
   }, ms - lead);
   return () => {
-    clearTimeout(t);
+    off();
     cancel();
   };
+}
+
+/* Moments laid on a clock and not yet handed over: `stopHaptics` calls them off. */
+const waiting = new Set<() => void>();
+
+/**
+ * A timer for a moment still to come (`hapticAt`, the screen's
+ * HapticRunner), which `stopHaptics` calls off with everything playing,
+ * so Record's press leaves nothing waiting to land on the take. Returns
+ * its cancel.
+ */
+export function hapticLater(fn: () => void, ms: number): () => void {
+  const off = () => {
+    clearTimeout(t);
+    waiting.delete(off);
+  };
+  const t = setTimeout(() => {
+    waiting.delete(off);
+    fn();
+  }, ms);
+  waiting.add(off);
+  return off;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1182,6 +1204,7 @@ export function preloadHaptics(names: readonly Moment[]): void {
  */
 export function stopHaptics(): void {
   try {
+    for (const off of [...waiting]) off();
     for (const h of held) if (h.rank > 0) h.stop();
     held = held.filter((h) => h.rank === 0);
     stopPatterns();
@@ -1204,6 +1227,7 @@ export function resetHapticsForTests(now?: () => number, load?: Loader): void {
   generation += 1;
   loader = load ?? importPlugin;
   held = [];
+  for (const off of [...waiting]) off();
   lastGesture = -Infinity;
   clock = now ?? realNow;
 }

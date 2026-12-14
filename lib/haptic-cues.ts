@@ -22,7 +22,7 @@
  */
 
 import { HAPTIC_BUDGET, renderingFor, type Moment } from "./haptics";
-import { glanceCues, type GlanceClock, type GlanceWin } from "./sound-recipes";
+import { coinCues, glanceCues, type GlanceClock, type GlanceWin } from "./sound-recipes";
 
 export type HapticCue = { moment: Moment; atMs: number; slot: string; step?: number };
 
@@ -65,21 +65,6 @@ export function hapticsForCues(cues: readonly SoundCue[]): HapticCue[] {
   return out;
 }
 
-/** The ms between two coin pings (plan 5.1 `coinCues`). */
-export const COIN_STEP_MS = 120;
-
-/**
- * The header's "+N" as sound cues: one ping per coin the ledger wrote,
- * 120 ms apart, and the comeback's three as its own sound.
- * LAND STEP: swap for `coinCues` from lib/sound-recipes.ts (WP1, plan 5.1),
- * which this mirrors.
- */
-export function coinPings(n: number, atMs: number): SoundCue[] {
-  const count = Math.max(0, Math.floor(n));
-  if (count === 3) return [{ sound: "comeback", atMs, slot: "coin-1" }];
-  return Array.from({ length: count }, (_, k) => ({ sound: "coin", atMs: atMs + k * COIN_STEP_MS, slot: `coin-${k + 1}` }));
-}
-
 export type GlanceFacts = {
   /**
    * The coins the ledger credited on this glance that its sounds do not
@@ -115,7 +100,7 @@ export function glanceHaptics(win: GlanceWin, clock: GlanceClock, facts: GlanceF
   const out = hapticsForCues(glanceCues(win, clock));
   const coins = facts.coins;
   if (coins && coins.n > 0) {
-    const felt = hapticsForCues(coinPings(coins.n, coins.atMs));
+    const felt = hapticsForCues(coinCues(coins.n, coins.atMs));
     if (felt.length && countTransients(out) + countTransients(felt) > HAPTIC_BUDGET.perGlance) {
       out.push({ moment: "coinsCredited", atMs: felt[0].atMs, slot: "coin-1" });
     } else out.push(...felt);

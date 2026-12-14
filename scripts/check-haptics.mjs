@@ -102,21 +102,15 @@ async function vocabulary() {
 }
 const V = await vocabulary();
 {
-  /* Each sound's landing in ms: lib/sound-recipes.ts `SOUND_HITS` once it
-     has them (WP1), the plan's values (5.1) until then. */
-  const PLAN_LANDS = {
-    "star-1": 0, "star-2": 0, "star-3": 0, line: 0, three: 0, round: 0.1, record: 0, best: 0.26, lesson: 0.22, level: 0.24, boss: 0.24,
-    mastered: 0.255, coin: 0.042, comeback: 0.282, ding: 0, close: 0.06, pact: 0, streak: 0.38, "streak-best": 0.38,
-    "streak-milestone": 0.45, "streak-century": 0.45, "streak-year": 0.45, tick: 0,
-  };
+  /* Each sound's landing in ms, from lib/sound-recipes.ts `SOUND_HITS`. */
   const hits = V.recipes.SOUND_HITS;
   const landOf = (sound) => {
-    const s = hits?.[sound]?.land ?? PLAN_LANDS[sound];
+    const s = hits[sound]?.land;
     return s === undefined ? undefined : Math.round(s * 1000);
   };
   const patterns = [];
   for (const m of V.MOMENT_NAMES) for (const { step } of V.renderingsOf(m)) patterns.push(...V.patternFindings(m, step, landOf));
-  ok(`budget: every pattern (${V.MOMENT_NAMES.length} moments) keeps the score's rules, the plugin's limits, and lands on its sound (${hits ? "SOUND_HITS" : "the plan's lands"})`, patterns.length === 0, patterns.slice(0, 4).join(" | "));
+  ok(`budget: every pattern (${V.MOMENT_NAMES.length} moments) keeps the score's rules, the plugin's limits, and lands on its sound (SOUND_HITS)`, patterns.length === 0, patterns.slice(0, 4).join(" | "));
   ok("budget: 23 AHAP patterns, one name each", V.ahapPatterns().length === 23 && new Set(V.ahapPatterns().map((p) => p.file)).size === 23, String(V.ahapPatterns().length));
 
   /* Every glance: one to three stars, every top the kit has or the plan
@@ -124,14 +118,11 @@ const V = await vocabulary();
      up to five coins popping at the last land + 300, reduced motion or not. */
   const CLOCK = { landAfter: 900, starStep: 120, starMs: 300 };
   const TOPS = [{}, { roundWon: true }, { proof: true }, { first: true }, { record: true }, { best: true }, { lessonDone: true }, { level: true }, { mastered: true }, { unit: true }, { boss: true }, { comeback: true }];
-  /* Under reduced motion the line plays at 0 and star 1 at STAR_HIT_MS; today's 60 puts their taps 59 ms
-     apart. LAND STEP: drop this once WP1's STAR_HIT_MS 110 is in. */
-  const lineFirst = V.recipes.STAR_HIT_MS >= 110;
   const glance = [];
   let n = 0;
   let worst = 0;
   for (const reduced of [false, true]) {
-    for (const crossAt of reduced && !lineFirst ? [null] : [null, 0, 429, 810]) {
+    for (const crossAt of [null, 0, 429, 810]) {
       for (const stars of [1, 2, 3]) {
         for (const top of TOPS) {
           for (const coins of [0, 1, 2, 3, 5]) {

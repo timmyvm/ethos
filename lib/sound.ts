@@ -40,6 +40,7 @@
  */
 
 import { setAudioSession } from "./audio-session";
+import { stopHaptics } from "./haptics";
 import { readPrefs } from "./prefs";
 import { BRASS_FILTER, VOICES, recipe, recipeLength, seeded, type Hiss, type Note, type Recipe, type SoundId } from "./sound-recipes";
 
@@ -179,7 +180,16 @@ export function ceilingCurve(points = 2049): Float32Array<ArrayBuffer> {
   return curve;
 }
 
-type Master = { input: GainNode; room: ConvolverNode; noise: AudioBuffer; born: number };
+type Master = {
+  input: GainNode;
+  room: ConvolverNode;
+  noise: AudioBuffer;
+  born: number;
+  /** The master's level stage: `silenceAll` fades it to nothing, the next sound brings it back. */
+  out: GainNode;
+  /** Set by `silenceAll`: the context time the master went quiet, until a sound brings it back. */
+  quietAt: number | null;
+};
 /** The limiter's own settling: a sound asked for sooner waits for it. */
 export const SETTLE_S = 0.5;
 const masters = new WeakMap<BaseAudioContext, Master>();
@@ -244,7 +254,7 @@ export function master(c: BaseAudioContext): Master {
   const roomOut = c.createGain();
   roomOut.gain.value = 0.9;
   room.connect(roomOut).connect(input);
-  const m = { input, room, noise: noiseBuffer(c), born: c.currentTime };
+  const m: Master = { input, room, noise: noiseBuffer(c), born: c.currentTime, out, quietAt: null };
   masters.set(c, m);
   return m;
 }
@@ -413,11 +423,60 @@ export function playSound(id: SoundId, opts: PlayOptions = {}): Playing | null {
        own lag, so it reaches the ear with the frame it belongs to. */
     const lag = Math.min(0.15, (c.baseLatency || 0) + ((c as { outputLatency?: number }).outputLatency || 0));
     const delay = Math.max(0, (opts.delayS ?? 0) - (opts.delayS ? lag : 0));
-    const t0 = Math.max(c.currentTime + 0.01, master(c).born + SETTLE_S) + delay;
-    return renderRecipe(c, recipe(id, opts.step ?? 0), t0);
+    const m = master(c);
+    const t0 = Math.max(c.currentTime + 0.01, m.born + SETTLE_S) + delay;
+    if (m.quietAt !== null) {
+      /* Back from `silenceAll`: the level returns as this sound starts, once the fade is done. */
+      const back = Math.max(t0, m.quietAt + SILENCE_S);
+      m.out.gain.setValueAtTime(MASTER_OUT, back);
+      m.quietAt = null;
+    }
+    const p = renderRecipe(c, recipe(id, opts.step ?? 0), t0);
+    for (const q of sounding) if (q.endsAt <= c.currentTime) sounding.delete(q);
+    sounding.add(p);
+    return p;
   } catch {
     return null;
   }
+}
+
+/* Every sound laid on the live context that may still sound: `silenceAll` reaches each. */
+const sounding = new Set<Playing>();
+/* Every moment's runner with cues still waiting. */
+const runners = new Set<CueRunner>();
+
+/** How long `silenceAll` takes to bring the master to nothing. */
+export const SILENCE_S = 0.025;
+
+/**
+ * Everything off, now (Record's press, plan 5.1): every cue still
+ * waiting called off, the master faded to nothing within 30 ms (what is
+ * sounding stops with it, what has not started never does), and every
+ * haptic stopped (`stopHaptics`). The next sound brings the level back
+ * as it starts. Safe with no context, and before any tap.
+ */
+export function silenceAll(): void {
+  for (const r of [...runners]) r.cancel();
+  const c = soundContext();
+  const m = c ? masters.get(c) : undefined;
+  if (c && m) {
+    const now = c.currentTime;
+    try {
+      m.out.gain.cancelScheduledValues(now);
+      m.out.gain.setValueAtTime(m.out.gain.value, now);
+      m.out.gain.linearRampToValueAtTime(0, now + SILENCE_S);
+      m.quietAt = now;
+    } catch {}
+    for (const p of sounding) {
+      if (p.endsAt <= now) continue;
+      if (p.startsAt > now) p.drop();
+      else p.stop();
+    }
+  }
+  sounding.clear();
+  try {
+    stopHaptics();
+  } catch {}
 }
 
 /**
@@ -515,6 +574,7 @@ export class CueRunner {
   }
 
   run(cues: readonly CueLike[]): void {
+    runners.add(this);
     const elapsed = this.elapsed();
     this.settle(elapsed);
     const keyOf = (c: CueLike) => `${c.sound}@${c.atMs}`;
@@ -538,10 +598,13 @@ export class CueRunner {
     this.settle(this.elapsed());
     for (const w of this.waiting.values()) w.cancel();
     this.waiting.clear();
+    runners.delete(this);
   }
 }
 
 /** Tests only. */
 export function resetSoundForTests(): void {
   ctx = null;
+  sounding.clear();
+  runners.clear();
 }

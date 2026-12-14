@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { HAPTIC_BUDGET, MOMENTS, MOMENT_NAMES, renderingFor } from "./haptics";
-import { coinPings, COIN_STEP_MS, glanceFindings, glanceHaptics, hapticsForCues, SOUND_HAPTIC, transientsOf, type HapticCue } from "./haptic-cues";
-import { glanceCues, STAR_HIT_MS, topMoment, type GlanceClock, type GlanceWin } from "./sound-recipes";
+import { glanceFindings, glanceHaptics, hapticsForCues, SOUND_HAPTIC, transientsOf, type HapticCue } from "./haptic-cues";
+import { coinCues, COIN_STEP_MS, glanceCues, STAR_HIT_MS, topMoment, type GlanceClock, type GlanceWin } from "./sound-recipes";
 import { HapticRunner } from "./use-haptic-cues";
 
 /* The glance's clock in the plan (section 3): the count lands at 900, a star every 120 ms, each 300 ms long. */
@@ -110,7 +110,8 @@ describe("the glance is felt as it sounds (#505, #571, plan 2 and 3)", () => {
     expect(felt.filter((c) => c.moment === "coinsCredited")).toEqual([{ moment: "coinsCredited", atMs: 1310, slot: "coin-1" }]);
     expect(at(glanceHaptics({ stars: 2 }, CLOCK, { coins: { n: 2, atMs: 1700 } }), "coinsCredited")).toEqual([1700, 1700 + COIN_STEP_MS]);
     expect(at(glanceHaptics({ stars: 2 }, CLOCK, { coins: { n: 3, atMs: 1700 } }), "comeback")).toEqual([1700]);
-    expect(coinPings(0, 0)).toEqual([]);
+    expect(glanceHaptics({ stars: 2 }, CLOCK, { coins: { n: 0, atMs: 1700 } })).toEqual(glanceHaptics({ stars: 2 }, CLOCK));
+    expect(coinCues(0, 0)).toEqual([]);
   });
 
   it("a glance never passes 12 taps: three stars, a huge top and a comeback's coins feel the coins as one tap", () => {
@@ -126,11 +127,8 @@ describe("the glance is felt as it sounds (#505, #571, plan 2 and 3)", () => {
   it("every glance keeps the budget: 80 ms between taps, 8 a second, 12 a glance, quiet before the top, nothing continuous under the stars", () => {
     const found: string[] = [];
     let glances = 0;
-    /* Under reduced motion the line plays at 0 and star 1 at STAR_HIT_MS: today's 60 puts their taps
-       59 ms apart. LAND STEP: drop this once WP1's STAR_HIT_MS 110 (plan 5.1) is in. */
-    const lineFirst = STAR_HIT_MS >= 110;
     for (const reduced of [false, true]) {
-      for (const crossAt of reduced && !lineFirst ? [null] : [null, 0, 429, 810]) {
+      for (const crossAt of [null, 0, 429, 810]) {
         for (const stars of [1, 2, 3]) {
           for (const top of Object.keys(TOPS)) {
             for (const coins of [0, 1, 2, 3, 5]) {

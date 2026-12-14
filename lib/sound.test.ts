@@ -3,12 +3,15 @@ import {
   CEILING,
   CueRunner,
   LIMIT,
+  MASTER_OUT,
   SETTLE_S,
+  SILENCE_S,
   ceilingCurve,
   closeSound,
   playBlips,
   playSound,
   resetSoundForTests,
+  silenceAll,
   soundContext,
   unlockSound,
 } from "./sound";
@@ -445,6 +448,47 @@ describe("a moment's cues on the audio clock", () => {
     const oscs = c.of("osc").slice(before) as Source[];
     /* Stopped before its start: it never sounds. */
     for (const o of oscs) expect(o.stopped!).toBeLessThan(o.started!);
+  });
+});
+
+describe("silenceAll: everything off at Record's press (plan 5.1)", () => {
+  it("calls off every waiting cue, fades the master to nothing within 30 ms, and the next sound brings it back", () => {
+    const c = unlockSound() as unknown as FakeContext;
+    c.currentTime = 50;
+    const [shaper] = c.of("shaper");
+    const out = (c.of("gain") as unknown as { gain: Param; outs: unknown[] }[]).find((g) => g.outs[0] === shaper)!;
+    let now = 0;
+    const r = new CueRunner(undefined, () => now);
+    const before = c.of("osc").length;
+    r.run([{ sound: "star-1", atMs: 800, slot: "star-1" }]);
+    const waiting = c.of("osc").slice(before) as Source[];
+    const ringing = playSound("three")!;
+    const rung = c.of("osc").slice(before + waiting.length) as Source[];
+    c.currentTime = 50.1;
+    now = 100;
+    expect(ringing.startsAt).toBeLessThan(50.1);
+    silenceAll();
+    /* The waiting star never sounds. */
+    for (const o of waiting) expect(o.stopped!).toBeLessThan(o.started!);
+    /* The master is at nothing by 30 ms, and what was sounding stops with it. */
+    const fade = out.gain.calls.filter((k) => k[0] === "lin").at(-1)!;
+    expect(fade[1]).toBe(0);
+    expect(fade[2]! - 50.1).toBeLessThanOrEqual(0.03 + 1e-9);
+    expect(SILENCE_S).toBeLessThanOrEqual(0.03);
+    for (const o of rung) expect(o.stopped!).toBeLessThanOrEqual(50.1 + 0.05 + 1e-9);
+    /* A later run of the same runner plays again; the next sound brings the master back as it starts. */
+    const p = playSound("star-2")!;
+    const back = out.gain.calls.at(-1)!;
+    expect(back[0]).toBe("set");
+    expect(back[1]).toBe(MASTER_OUT);
+    expect(back[2]!).toBeGreaterThanOrEqual(50.1 + SILENCE_S - 1e-9);
+    expect(back[2]!).toBeLessThanOrEqual(Math.max(p.startsAt, 50.1 + SILENCE_S) + 1e-9);
+  });
+
+  it("is safe before any tap, and with nothing playing", () => {
+    expect(() => silenceAll()).not.toThrow();
+    unlockSound();
+    expect(() => silenceAll()).not.toThrow();
   });
 });
 

@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useRef } from "react";
 import type { HapticCue } from "./haptic-cues";
-import { haptic, hapticLead } from "./haptics";
+import { haptic, hapticLater, hapticLead } from "./haptics";
 
 /**
  * A moment's haptics on its clock (#571), the way `useSoundCues` plays
@@ -28,10 +28,8 @@ export class HapticRunner {
   constructor(
     private play: (c: HapticCue, delayMs: number) => (() => void) | void = (c, delayMs) => haptic(c.moment, { step: c.step, delayMs }),
     private now: () => number = () => (typeof performance !== "undefined" ? performance.now() : Date.now()),
-    private later: (fn: () => void, ms: number) => () => void = (fn, ms) => {
-      const t = setTimeout(fn, ms);
-      return () => clearTimeout(t);
-    },
+    /* Through haptics' own timer, so stopHaptics (Record's press) calls off what is still waiting. */
+    private later: (fn: () => void, ms: number) => () => void = hapticLater,
     private lead: (c: HapticCue) => number = (c) => hapticLead(c.moment, c.step)
   ) {}
 

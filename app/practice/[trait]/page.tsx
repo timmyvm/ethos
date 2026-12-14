@@ -15,6 +15,8 @@ import { ErrorLine } from "@/components/ui/ErrorState";
 import { DURATION } from "@/lib/motion";
 import { backFrom, fromParam, withFrom } from "@/lib/back-from";
 import { haptic } from "@/lib/haptics";
+import { claimTrait, seedTraits } from "@/lib/owed-once";
+import { playSound } from "@/lib/sound";
 import { repHref } from "@/lib/rep-config";
 import {
   fmtRaw,
@@ -121,6 +123,10 @@ function Lesson() {
         if (reps.length > 0) {
           const last = readTraitsFromRow(reps[reps.length - 1]);
           setReadings(last);
+          /* The ring's rise is owed once (plan section 4): a trait this
+             phone has no reading for is kept as it is now, silently, so
+             only a rise after this can sound (lib/owed-once.ts). */
+          seedTraits(Object.fromEntries(last.map((r) => [r.id, r.fraction])));
           /*
            * The comparison is against the recording BEFORE this one, not
            * against a stored snapshot: a snapshot would go stale the
@@ -471,6 +477,8 @@ function Lesson() {
 /** The ring's drawn size (its viewBox and stroke, M18); the stage
  *  scales it to the room it is given. */
 const RING = 168;
+/** The beat before the ring travels from the old reading to the new: the arrival, then the change. */
+const RISE_AT_MS = 650;
 /*
  * R3, D29: the ring as an object on its stage, a disc of the ground
  * behind the trough so the number stays on plain ground, scaled to the
@@ -569,16 +577,20 @@ function MovingRing({
     const t = setTimeout(() => {
       setValue(to);
       setShown({ raw, percentile });
-      /* A lift and a haptic only for a real rise from a real reading: a
-         drop is never drawn as a gain, and a first reading has nothing
-         to rise from. */
-      if (to > from && from > 0) {
-        setClosing(true);
-        haptic("scoreSettle");
+      /* A lift only for a real rise from a real reading: a drop is never
+         drawn as a gain, and a first reading has nothing to rise from. */
+      if (to > from && from > 0) setClosing(true);
+      /* And the ding with it (plan A35), heard and felt once per rise on
+         this phone (`ethos.trait.heard`): the lift and the sound start in
+         this one task, so the glass lands as the ring starts to lift. A
+         drop, a first reading, a rise already heard are silent. */
+      if (claimTrait(id, from, to)) {
+        playSound("ding");
+        haptic("ding");
       }
-    }, 650);
+    }, RISE_AT_MS);
     return () => clearTimeout(t);
-  }, [from, to, raw, percentile]);
+  }, [id, from, to, raw, percentile]);
 
   return (
     <Ring
@@ -589,6 +601,9 @@ function MovingRing({
       delay={0}
       provisional={provisional}
       className={COIN}
+      /* The ding carries this ring's moment; a ring that also closes at
+         the top of the scale does not ring twice. */
+      closeCue={false}
     >
       {/* The value and its percentile travel with the arc. */}
       <RingCentre id={id} raw={shown.raw} percentile={shown.percentile} />

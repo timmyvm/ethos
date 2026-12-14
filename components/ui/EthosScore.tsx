@@ -37,6 +37,7 @@ export function EthosScore({
   durationMs,
   from,
   line,
+  crossAt = null,
   onStage = false,
   srLabel,
   className = "",
@@ -53,6 +54,13 @@ export function EthosScore({
    * a notch at this line; its fill runs with the count. Unset, no track.
    */
   line?: number | null;
+  /**
+   * When the count passes the line, in ms from its start (lib/turn.ts
+   * `turnCross`; the YAY wave, plan row 4): a 10 px sage dot pops at the
+   * notch on that frame, with the line's note. Unset or null, the notch
+   * stays the ink tick: a take under its line, or a number drawn still.
+   */
+  crossAt?: number | null;
   /** On a HeroStage: "/1000" takes the stage's ink. */
   onStage?: boolean;
   /** Words a screen reader hears before the number where no eyebrow says them. */
@@ -75,6 +83,13 @@ export function EthosScore({
                 style={{ "--to": Math.min(1, value / 1000) } as CSSProperties}
               />
               <span className="turn-notch" style={{ left: `${Math.min(100, Math.max(0, line / 10))}%` }} />
+              {crossAt != null && (
+                <span
+                  data-notch-dot
+                  className="notch-dot"
+                  style={{ left: `${Math.min(100, Math.max(0, line / 10))}%`, "--pop-at": `${Math.max(0, crossAt)}ms` } as CSSProperties}
+                />
+              )}
             </span>
           )}
         </span>

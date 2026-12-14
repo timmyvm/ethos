@@ -1737,6 +1737,237 @@ body::after {
 }
 
 /*
+ * The glance's choreography (the YAY wave, plan sections 2 and 3): every
+ * hit has a frame, so a win is seen, heard and felt on one frame. The
+ * times come from lib/glance.ts `glanceBeats`, on the glance's clock;
+ * what lands late (a top moment read off the stored row, the coins the
+ * sync credits) gets its class when its beat comes (RepResult's
+ * `useGlanceBeats`), so each animation below runs from its own start.
+ *
+ * Reduced motion stills the picture only (plan section 3): every end
+ * state draws at once, a stamp is one 200 ms fade, and nothing thumps,
+ * pops or bursts; the sounds and haptics keep their times.
+ */
+
+/*
+ * The star stamp (plan row 1). On the glance a star falls onto its slot
+ * from 1.5x, opacity 0 to 1, ease-in, reaching 1.0 110 ms in, the frame
+ * its ding plays and its tap is felt (STAR_HIT_MS), then gives under the
+ * hit (0.94) and is still by 260. Its goal turns sage on that frame. The
+ * same `.star-land` hook and delays as the Log's stars, which keep their
+ * scale-in: the stamp is the moment a star is earned, not every star drawn.
+ */
+@keyframes star-stamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.5);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.85, 0.35);
+  }
+  42.3% {
+    opacity: 1;
+    transform: scale(1);
+    animation-timing-function: var(--ease-out);
+  }
+  65.4% {
+    transform: scale(0.94);
+    animation-timing-function: var(--ease-out);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+[data-glance] [data-star-goals] .star-land {
+  animation-name: star-stamp;
+  animation-duration: 260ms;
+  animation-timing-function: linear;
+}
+[data-glance] .goal-land {
+  animation-duration: 60ms;
+  animation-delay: calc(var(--land-after, 0ms) + var(--i, 0) * 120ms + 110ms);
+}
+
+/*
+ * The turn's dot (plan row 4): a 10 px sage dot at your line's notch,
+ * popping 0 to 1.3 to 1 over 180 ms the frame the count passes it, with
+ * the line's note. Only a take over its line has one: under it the
+ * notch stays the plain ink tick.
+ */
+@keyframes notch-pop {
+  0% {
+    transform: scale(0);
+  }
+  55% {
+    transform: scale(1.3);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.notch-dot {
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  margin: -5px 0 0 -5px;
+  border-radius: 999px;
+  background: var(--color-sage-600);
+  /* A ring of the page's own colour, as the notch has, so the dot reads over the fill. */
+  box-shadow: 0 0 0 2px var(--color-ground);
+  animation: notch-pop 180ms var(--ease-out) backwards;
+  animation-delay: var(--pop-at, 0ms);
+}
+
+/*
+ * The earned line's stamp (plan rows 5, 6, 10, 13): hidden until its
+ * moment lands, then it falls from 1.25 to 1.0 in 100 ms, ease-in,
+ * reaching 1.0 on the land (a best's strike, a lesson's chord, the boss's
+ * home chord), and gives 3% under it. A beaten boss's Delta stamps the
+ * same way.
+ */
+@keyframes earned-stamp {
+  0% {
+    opacity: 0;
+    transform: scale(1.25);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.85, 0.35);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+    animation-timing-function: var(--ease-out);
+  }
+  70% {
+    transform: scale(0.97);
+    animation-timing-function: var(--ease-out);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.earned-stamp {
+  animation: earned-stamp 200ms linear backwards;
+}
+/*
+ * A level up's line (plan S6): it starts to enter on the first bell and
+ * reaches 1.0 on the D7, 240 ms on, its trait dots popping on the
+ * bells at 0, 80 and 160 (`.dot-pop`, `--pop-at`).
+ */
+@keyframes earned-enter {
+  0% {
+    opacity: 0;
+    transform: scale(1.25);
+    animation-timing-function: cubic-bezier(0.55, 0, 0.85, 0.35);
+  }
+  70.6% {
+    opacity: 1;
+    transform: scale(1);
+    animation-timing-function: var(--ease-out);
+  }
+  85% {
+    transform: scale(0.97);
+    animation-timing-function: var(--ease-out);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.earned-enter {
+  animation: earned-enter 340ms linear backwards;
+}
+@keyframes dot-pop {
+  0% {
+    transform: scale(0);
+  }
+  60% {
+    transform: scale(1.2);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.dot-pop {
+  animation: dot-pop 160ms var(--ease-out) backwards;
+  animation-delay: var(--pop-at, 0ms);
+}
+
+/*
+ * A lesson's place filling (plan rows 10 and 11): this practice's
+ * segment fills over 200 ms as its stars are done, silently; the lesson's
+ * last fills over 220 ms from its moment and flashes sage on the chord.
+ */
+@keyframes segment-fill {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes segment-flash {
+  40% {
+    background-color: var(--color-sage-lit);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-sage-lit) 45%, transparent);
+  }
+}
+.segment-fill {
+  transform-origin: left center;
+  animation: segment-fill var(--duration-base) var(--ease-out) backwards;
+}
+.segment-done {
+  transform-origin: left center;
+  animation:
+    segment-fill 220ms var(--ease-in-out) backwards,
+    segment-flash 360ms var(--ease-out) 220ms;
+}
+
+/*
+ * A credited coin (plan row 21): the header's "+N" pops 0.8 to 1.1 to 1
+ * over 200 ms on its ping, and counts +1, +2, +3 on a comeback's three.
+ */
+@keyframes chip-pop {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  20% {
+    opacity: 1;
+    transform: scale(1.1);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.chip-pop {
+  animation: chip-pop var(--duration-base) var(--ease-out) backwards;
+}
+
+/*
+ * The huge tier's land (plan rows 12 and 13, S8): the score's block is
+ * struck 4 px down and comes back over 160 ms, with the 24-piece burst.
+ */
+@keyframes card-thump {
+  0% {
+    transform: translateY(0);
+  }
+  30% {
+    transform: translateY(4px);
+  }
+  100% {
+    transform: translateY(0);
+  }
+}
+.card-thump {
+  animation: card-thump 160ms var(--ease-out);
+}
+
+:root[data-motion="reduce"] :is(.earned-stamp, .earned-enter) {
+  animation: fade-in var(--duration-base) var(--ease-out) backwards;
+}
+:root[data-motion="reduce"] :is(.notch-dot, .dot-pop, .segment-fill, .segment-done, .chip-pop, .card-thump) {
+  animation: none;
+}
+:root[data-motion="reduce"] [data-glance] [data-star-goals] .star-land {
+  animation-duration: var(--duration-base);
+  animation-timing-function: var(--ease-out);
+}
+
+/*
  * The recording ring (DECISIONS #228). It grows out of the button when
  * the mic opens and shrinks back into it on Stop, so the ring says
  * where recording came from; since D51 it is the take's progress, not
@@ -2260,6 +2491,19 @@ summary::-webkit-details-marker {
 .earned-burst > i:nth-child(10) { --x: -30px; --y: -36px; --r: 70deg; animation-delay: 40ms; }
 .earned-burst > i:nth-child(11) { --x: 32px; --y: -34px; --r: -70deg; animation-delay: 40ms; }
 .earned-burst > i:nth-child(12) { --x: -6px; --y: -50px; --r: 20deg; animation-delay: 50ms; }
+/* The huge tier's 24 (plan rows 12 and 13): twelve more on a wider ring, a beat behind the first twelve. */
+.earned-burst > i:nth-child(13) { --x: -96px; --y: -8px; --r: 55deg; animation-delay: 60ms; }
+.earned-burst > i:nth-child(14) { --x: -88px; --y: -46px; --r: -40deg; animation-delay: 70ms; }
+.earned-burst > i:nth-child(15) { --x: -70px; --y: -80px; --r: 35deg; animation-delay: 60ms; }
+.earned-burst > i:nth-child(16) { --x: -44px; --y: -100px; --r: -65deg; animation-delay: 80ms; }
+.earned-burst > i:nth-child(17) { --x: -14px; --y: -110px; --r: 45deg; animation-delay: 70ms; }
+.earned-burst > i:nth-child(18) { --x: 16px; --y: -108px; --r: -30deg; animation-delay: 60ms; }
+.earned-burst > i:nth-child(19) { --x: 46px; --y: -98px; --r: 60deg; animation-delay: 80ms; }
+.earned-burst > i:nth-child(20) { --x: 72px; --y: -78px; --r: -50deg; animation-delay: 70ms; }
+.earned-burst > i:nth-child(21) { --x: 90px; --y: -48px; --r: 40deg; animation-delay: 60ms; }
+.earned-burst > i:nth-child(22) { --x: 98px; --y: -12px; --r: -55deg; animation-delay: 80ms; }
+.earned-burst > i:nth-child(23) { --x: -56px; --y: -2px; --r: 25deg; animation-delay: 90ms; }
+.earned-burst > i:nth-child(24) { --x: 58px; --y: -4px; --r: -25deg; animation-delay: 90ms; }
 :root[data-motion="reduce"] .earned-burst {
   display: none;
 }

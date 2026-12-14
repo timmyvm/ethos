@@ -492,6 +492,8 @@ const dbGain = (db: number) => Math.pow(10, db / 20);
  */
 export function renderRecipe(c: BaseAudioContext, r: Recipe, t0: number, opts: RenderOptions = {}): Playing {
   const m = master(c);
+  /* After `silenceAll`, the level comes back with this sound, whoever laid it (the workbench lays its own). */
+  comeBack(c, m, t0);
   const bus = c.createGain();
   bus.gain.value = r.gain;
   bus.connect(m.input);
@@ -615,7 +617,6 @@ export function playSound(id: SoundId, opts: PlayOptions = {}): Playing | null {
     const delay = Math.max(0, (opts.delayS ?? 0) - (opts.delayS ? lag : 0));
     const m = master(c);
     const t0 = Math.max(c.currentTime + 0.01, m.born + SETTLE_S) + delay;
-    comeBack(c, m, t0);
     const p = renderRecipe(c, varyRecipe(recipe(id, opts.step ?? 0), id, vary), t0);
     for (const q of sounding) if (q.endsAt <= c.currentTime) sounding.delete(q);
     sounding.add(p);

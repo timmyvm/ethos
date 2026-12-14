@@ -1054,6 +1054,8 @@ The build had a critic and a fix round of 16 items. It passed 2478 tests and the
 
 560. 2026-12-14 · **A guest refused for their shared address hears that an account keeps them going** · Claude's call, closing the scale audit's M15 (docs/scale/audit.md). Every guest on one address shares one room (`guestip`, 30 an hour, 90 a day, #416), so a class on one Wi-Fi reaches it through no practice of its own, and the refusal said only "That's a lot of practice in one hour. The floor reopens in about 20 minutes." An account counts on its own (#409), so `addressLimitMessage` (lib/rate-limit.ts) adds "Create an account to keep going.", the same words the full guest ceiling already ends on (`GUEST_FULL_COPY`), on both /api/analyze and /api/hostile. The per-session and per-account refusals keep the old line, because an account would not help there. Tests in lib/rate-limit.test.ts.
 
+561. 2026-12-14 · **The five recordings from 11 Aug with no owner stay** · Timothy, 14 Dec: "Dont delete the 5 recordings." They are `reps` rows with a null user id, from before accounts were required, with their audio still stored; no account can read them under RLS. This closes step (6) of the security steps owed by hand (#455, #456); nothing removes them.
+
 ## Open queue (research-once, decide, move up)
 - **From the Apple HIG pass (#440 to #448), Timothy's calls.** Each touches a call already logged, needs an account only he has, or is a taste decision; none is built.
   - Sign in with Apple beside Google: Timothy, 11 Nov, "ill add a sign in with apple once we move to native". With the native build, not before (it needs the Apple developer setup, and App Review asks for it there).

@@ -22,7 +22,21 @@
  *   6. a control that is disabled carries no tick;
  *   7. Settings offers Haptics exactly where the phone can give one.
  *
- * On a real iPhone, the thing to feel: Record, Stop, Settings' switches.
+ * And the vocabulary (#571, lib/haptics.ts), with `navigator.vibrate`
+ * counted on a fixture walk:
+ *
+ *   8. on Android every moment fires where it lands: Record's press and
+ *      the take starting, Stop, each star as the glance lands it, a
+ *      sheet rising under its tap and let go from its scrim, the
+ *      streak's flame and its day on their marks, Continue, a tab swipe
+ *      landing; a press draws no switch there;
+ *   9. in the iPhone app (Capacitor's bridge stood in for) no switch is
+ *      drawn and a press goes through the Haptics plugin, which in a
+ *      browser answers with its own web patterns: the route, proved;
+ *  10. Safari is asked for nothing beyond its tick.
+ *
+ * On a real iPhone, the thing to feel: Record, Stop, Settings' switches;
+ * in the app, the glance's stars and the streak's moment.
  *
  *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local \
  *   NEXT_PUBLIC_SUPABASE_ANON_KEY=anon npx next dev -p 3123
@@ -32,7 +46,7 @@
  */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
 import { mkdirSync } from "node:fs";
-import { analyzeBody, json, seed, session, supabaseRoute } from "./look-fixtures.mjs";
+import { analyzeBody, json, reps, repsMode, seed, session, supabaseRoute } from "./look-fixtures.mjs";
 
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
 const SHOTS = process.env.SHOTS ? process.env.SHOTS.replace(/\/?$/, "/") : null;
@@ -50,13 +64,21 @@ const ua = (device, os, version) =>
 const IPHONE = ua("iPhone", "18_6", "26.5");
 const IPHONE_17 = ua("iPhone", "17_4", "17.4");
 const IPAD = ua("iPad", "18_6", "26.5");
+/** The app's own web view: an iPhone, no Safari token, and Capacitor's bridge on the page. */
+const IPHONE_APP = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148";
 
 const browser = await chromium.launch({
   args: ["--font-render-hinting=none", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
 });
 
-/** A phone: its user agent, whether it has the Vibration API, and whether Haptics is on. */
-async function open({ userAgent = IPHONE, vibrates = false, haptics = true } = {}) {
+/**
+ * A phone: its user agent, whether it has the Vibration API, whether
+ * Haptics is on, and whether it is the iPhone app (`app`: Capacitor's
+ * bridge stood in for, `window.Capacitor.isNativePlatform()` true, as the
+ * shell sets it before any script runs). Every `navigator.vibrate` is
+ * counted in `window.__vib`, with its time.
+ */
+async function open({ userAgent = IPHONE, vibrates = false, haptics = true, app = false } = {}) {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
     permissions: ["microphone"], locale: "en-AU", timezoneId: "Australia/Melbourne", serviceWorkers: "block",
@@ -97,6 +119,16 @@ async function open({ userAgent = IPHONE, vibrates = false, haptics = true } = {
       };
     }
   }, { vibrates, haptics });
+  await context.addInitScript(({ vibrates, app }) => {
+    window.__vib = [];
+    if (vibrates) {
+      Navigator.prototype.vibrate = function (p) {
+        window.__vib.push({ t: performance.now(), p: Array.isArray(p) ? [...p] : p });
+        return true;
+      };
+    }
+    if (app) window.Capacitor = { isNativePlatform: () => true };
+  }, { vibrates: vibrates || app, app });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message.slice(0, 200)));
@@ -321,7 +353,9 @@ const STOP = 'button[data-record="stop"]';
     }
   }
   ok("every tick sits in a 44pt button, never a link or a disabled control, fills it inside its border, and holds a native hidden switch", unsound.length === 0, unsound.slice(0, 3).join(" | "));
-  ok("ticks are drawn on Today, the recorder, Hostile, the Shop and Settings", where["/"] >= 1 && where["/rep?lesson=h4"] === 1 && where["/hostile"] >= 1 && where["/settings/accessibility"] >= 3 && where["/settings/practice"] >= 2 && seen >= 10, JSON.stringify(where));
+  /* Practice's page holds one switch on an iPhone since #561 took Verbatim
+     transcripts away (its video switches are never drawn there, #412). */
+  ok("ticks are drawn on Today, the recorder, Hostile, the Shop and Settings", where["/"] >= 1 && where["/rep?lesson=h4"] === 1 && where["/hostile"] >= 1 && where["/shop"] >= 1 && where["/settings/accessibility"] >= 3 && where["/settings/practice"] >= 1 && seen >= 10, JSON.stringify(where));
   ok("the sweep threw nothing", errors.length === 0, errors.join(" | "));
   await context.close();
 }
@@ -346,6 +380,164 @@ for (const [name, opts, row] of [
   ok(`${name}: no tick is drawn`, onRecorder === 0 && onSettings === 0, `${onRecorder} on the recorder, ${onSettings} in Settings`);
   ok(`${name}: Settings ${row ? "offers" : "does not offer"} Haptics`, offered === row, String(offered));
   ok(`${name}: threw nothing`, errors.length === 0, errors.join(" | "));
+  await context.close();
+}
+
+// ---- 8. the moments, on Android: each fires where it lands (#571) ---------------
+const vib = (page) => page.evaluate(() => window.__vib.map((v) => ({ t: Math.round(v.t), p: v.p })));
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+/** The patterns played since `from` (an index into the log). */
+const since = async (page, from) => (await vib(page)).slice(from);
+{
+  /* A day not yet spoken, so the take makes today count and the way out
+     plays the streak's moment (#480): the reps table starts empty and
+     takes this recording when it is scored. */
+  const walk = [];
+  repsMode.rows = walk;
+  const { context, page, errors } = await open({ userAgent: null, vibrates: true });
+  await context.route("**/api/analyze", async (route) => {
+    await sleep(400);
+    walk.push({ ...reps[reps.length - 1], id: "9e1d2c3b-4a5f-4e6d-8c7b-6a5f4e3d2c1b", client_id: "k-walk", created_at: new Date().toISOString(), ethos_index: analyzeBody.ethosIndex, stars: analyzeBody.metrics.stars, lesson_id: "h4" });
+    return route.fulfill(json(analyzeBody));
+  });
+  await page.goto(`${BASE}/rep?lesson=h4`);
+  await page.waitForSelector(RECORD, { timeout: 20000 });
+  await sleep(900);
+  ok("Android: a press draws no switch, only its moment's marker", (await ticks(page)) === 0 && (await page.locator(`${RECORD} > [data-tap-haptic="primary"]`).count()) === 1);
+  let at = (await vib(page)).length;
+  await page.locator(RECORD).tap({ force: true });
+  await page.waitForSelector(STOP, { timeout: 15000 });
+  await sleep(400);
+  let felt = await since(page, at);
+  ok("Record: the press (primary, 8) and the take starting (recordStart, 30), in that order", same(felt.map((v) => v.p), [8, 30]), JSON.stringify(felt));
+  ok("and the take's start waits out the 60 ms guard", felt.length === 2 && felt[1].t - felt[0].t >= 59, JSON.stringify(felt));
+  await sleep(2400);
+  at = (await vib(page)).length;
+  await page.locator(STOP).tap({ force: true });
+  await sleep(200);
+  felt = await since(page, at);
+  ok("Stop: recordStop once (20, 40, 20), with no press besides", same(felt.map((v) => v.p), [[20, 40, 20]]), JSON.stringify(felt));
+  /* The glance: a ding and a haptic as each star lands, 120 ms apart. */
+  await page.waitForSelector("main [data-glance-door]", { timeout: 20000 });
+  at = (await vib(page)).length;
+  await sleep(4200);
+  felt = await since(page, at);
+  const stars = felt.filter((v) => v.p === 10 || v.p === 14 || v.p === 18);
+  ok(`the glance: each of its ${analyzeBody.metrics.stars} stars is felt, light then stronger (starLand 10, 14)`, same(stars.map((v) => v.p), [10, 14].slice(0, analyzeBody.metrics.stars)), JSON.stringify(felt));
+  ok("120 ms apart, as the stars land", stars.length < 2 || Math.abs(stars[1].t - stars[0].t - 120) <= 45, JSON.stringify(stars));
+  ok("no two of the glance's haptics inside 60 ms", felt.every((v, i) => i === 0 || v.t - felt[i - 1].t >= 55), JSON.stringify(felt));
+  /* A sheet: "Every number" rises under the door's tap and goes from its scrim. */
+  at = (await vib(page)).length;
+  await page.locator("main [data-glance-door]").tap();
+  const SHEET = '[role="dialog"][aria-label="Every number"]';
+  await page.waitForSelector(SHEET, { timeout: 3000 });
+  await sleep(700);
+  felt = await since(page, at);
+  ok("a sheet rising under its tap is felt (sheetOpen, 8)", same(felt.map((v) => v.p), [8]), JSON.stringify(felt));
+  /* Thrown down from its head by a finger: it goes, felt as the finger lets go. */
+  const top = await page.$eval(`${SHEET} > .sheet-panel`, (el) => el.getBoundingClientRect().top);
+  const cdp = await context.newCDPSession(page);
+  const touch = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }] });
+  at = (await vib(page)).length;
+  await touch("touchStart", 195, top + 18);
+  for (let i = 1; i <= 10; i++) {
+    await touch("touchMove", 195, top + 18 + 42 * i);
+    await sleep(16);
+  }
+  await touch("touchEnd", 0, 0);
+  await page.waitForSelector(SHEET, { state: "detached", timeout: 3000 }).catch(() => {});
+  felt = await since(page, at);
+  ok("and thrown away by a finger, felt as it lets go (sheetSnap, 6)", same(felt.map((v) => v.p), [6]) && (await page.locator(SHEET).count()) === 0, JSON.stringify(felt));
+  await sleep(400);
+  /* The way out plays the streak's moment: the flame on its light, the day on its roll. */
+  at = (await vib(page)).length;
+  await page.locator("main [data-results-back]").tap();
+  const shown = await page.waitForSelector("[data-streak-moment]", { timeout: 6000 }).then(() => true, () => false);
+  if (shown) {
+    const marks = await page.$eval("[data-streak-moment]", (el) => ({ light: Number(el.getAttribute("data-light-at")), roll: Number(el.getAttribute("data-roll-at")) }));
+    const opened = await page.evaluate(() => performance.now());
+    await sleep(marks.roll + 700);
+    felt = (await since(page, at)).filter((v) => v.t >= opened - 50);
+    const flame = felt.find((v) => v.p === 20);
+    const day = felt.find((v) => v.p === 30);
+    ok("the streak's flame is felt as it lights (streakFlame, 20)", !!flame && Math.abs(flame.t - opened - marks.light) <= 160, JSON.stringify({ felt, opened: Math.round(opened), marks }));
+    ok("and its count and today's day as they roll (weekFill, 30)", !!day && Math.abs(day.t - opened - marks.roll) <= 160, JSON.stringify({ felt, marks }));
+    at = (await vib(page)).length;
+    await page.locator("[data-streak-moment] [data-continue]").tap();
+    await sleep(300);
+    felt = await since(page, at);
+    ok("Continue: the screen's filled tap (primary, 8)", felt[0]?.p === 8, JSON.stringify(felt));
+  } else {
+    ok("the streak's moment opened on the way out", false, "no [data-streak-moment]");
+  }
+  ok("the walk threw nothing", errors.length === 0, errors.join(" | "));
+  repsMode.rows = null;
+  await context.close();
+}
+{
+  /* A tab swipe lands on Lessons: felt as the app moves. */
+  const { context, page, errors } = await open({ userAgent: null, vibrates: true });
+  await page.goto(`${BASE}/`);
+  await page.waitForSelector("main .home-hero", { timeout: 20000 });
+  await settle(page);
+  await sleep(2600);
+  const cdp = await context.newCDPSession(page);
+  const touch = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }] });
+  const at = (await vib(page)).length;
+  await touch("touchStart", 300, 470);
+  for (let i = 1; i <= 10; i++) {
+    await touch("touchMove", 300 - 24 * i, 470);
+    await sleep(16);
+  }
+  await touch("touchEnd", 0, 0);
+  await page.waitForFunction(() => location.pathname === "/lessons", null, { timeout: 5000 }).catch(() => {});
+  await sleep(500);
+  const felt = await since(page, at);
+  ok("a tab swipe landing on its neighbour is felt (swipeLand, 6), once", (await page.evaluate(() => location.pathname)) === "/lessons" && same(felt.map((v) => v.p), [6]), JSON.stringify(felt));
+  /* The tab bar: another tab tapped is a selection. */
+  const back = (await vib(page)).length;
+  await page.locator('nav[aria-label="Sections"] a[href="/"]').tap();
+  await page.waitForFunction(() => location.pathname === "/", null, { timeout: 5000 }).catch(() => {});
+  await sleep(300);
+  ok("a tab tapped on the bar is a selection (select, 6)", same((await since(page, back)).map((v) => v.p), [6]), JSON.stringify(await since(page, back)));
+  ok("the swipe threw nothing", errors.length === 0, errors.join(" | "));
+  await context.close();
+}
+
+// ---- 9. the iPhone app: no switch, and a press through the plugin ----------------
+{
+  const { context, page, errors } = await open({ userAgent: IPHONE_APP, app: true });
+  await page.goto(`${BASE}/rep?lesson=h4`);
+  await page.waitForSelector(RECORD, { timeout: 20000 });
+  await sleep(900);
+  ok("the app draws no switch over Record: the Taptic Engine is asked instead", (await ticks(page)) === 0 && (await page.locator(`${RECORD} > [data-tap-haptic="primary"]`).count()) === 1);
+  const at = (await vib(page)).length;
+  await page.locator(RECORD).tap({ force: true });
+  await page.waitForSelector(STOP, { timeout: 15000 });
+  await sleep(500);
+  /* In a browser the plugin answers with its web patterns: medium [43], heavy [61]. */
+  const felt = await since(page, at);
+  ok("Record's press goes through the Haptics plugin (impact medium), then the take's start (impact heavy)", same(felt.map((v) => v.p), [[43], [61]]), JSON.stringify(felt));
+  await page.goto(`${BASE}/settings/accessibility`);
+  await settle(page);
+  const note = await page.evaluate(() => [...document.querySelectorAll('main button[role="switch"]')].find((b) => b.textContent.trim().startsWith("Haptics"))?.textContent ?? "");
+  ok("Settings offers Haptics in the app and says what it plays", note.includes("For taps, recording, stars and your streak."), note);
+  ok("the app threw nothing", errors.length === 0, errors.join(" | "));
+  await context.close();
+}
+
+// ---- 10. Safari: the tick, and nothing asked for --------------------------------
+{
+  const { context, page, errors } = await open();
+  await page.goto(`${BASE}/rep?lesson=h4`);
+  await page.waitForSelector(RECORD, { timeout: 20000 });
+  await sleep(900);
+  ok("Safari keeps its switch and draws no press marker", (await ticks(page)) === 1 && (await page.locator("[data-tap-haptic]").count()) === 0);
+  await page.goto(`${BASE}/settings/accessibility`);
+  await settle(page);
+  const note = await page.evaluate(() => [...document.querySelectorAll('main button[role="switch"]')].find((b) => b.textContent.trim().startsWith("Haptics"))?.textContent ?? "");
+  ok("and Settings says it is a tick under a tap", note.includes("A tick when you tap Record, Stop or a switch."), note);
+  ok("Safari threw nothing", errors.length === 0, errors.join(" | "));
   await context.close();
 }
 

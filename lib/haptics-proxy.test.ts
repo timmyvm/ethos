@@ -31,7 +31,7 @@ describe("the plugin is never handed to a promise (#571)", () => {
     let now = 1000;
     resetHapticsForTests(() => now, async () => plugin);
     vi.stubGlobal("navigator", { userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148" });
-    vi.stubGlobal("Capacitor", { isNativePlatform: () => true });
+    vi.stubGlobal("window", { Capacitor: { isNativePlatform: () => true } });
     haptic("tap");
     for (let i = 0; i < 10; i++) await Promise.resolve();
     now += 100;

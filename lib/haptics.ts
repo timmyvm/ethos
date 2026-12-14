@@ -80,6 +80,7 @@
  * itself, a count's every step, and anything on a screen nobody touched.
  */
 
+import { isNativeApp } from "./native";
 import { readPrefs } from "./prefs";
 
 /* ------------------------------------------------------------------ */
@@ -276,22 +277,6 @@ export function spanOf(r: Pick<Rendering, "native">): number {
 /* ------------------------------------------------------------------ */
 
 /**
- * The iPhone app, asked the way Capacitor answers it: its native bridge
- * puts `window.Capacitor` on the page before any script runs, with
- * `isNativePlatform()` true. Read from the global, so a browser never
- * loads `@capacitor/core` to be told no. Guarded: anything odd is false.
- * (lib/native.ts, the shell's own helper, answers the same at merge.)
- */
-export function nativeApp(): boolean {
-  try {
-    const cap = (globalThis as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor;
-    return typeof cap?.isNativePlatform === "function" && cap.isNativePlatform() === true;
-  } catch {
-    return false;
-  }
-}
-
-/**
  * iOS's major version as a Safari user agent states it ("CPU iPhone OS
  * 18_6 like Mac OS X"), or null. Since iOS 26 the string is frozen at
  * 18_6, which is still the answer wanted here: 18 or later.
@@ -342,7 +327,7 @@ export function hapticEnv(): HapticEnv {
   if (here !== null) return here;
   if (typeof navigator === "undefined") return "none";
   try {
-    here = envFor({ ua: navigator.userAgent, vibrates: typeof navigator.vibrate === "function", native: nativeApp() });
+    here = envFor({ ua: navigator.userAgent, vibrates: typeof navigator.vibrate === "function", native: isNativeApp() });
   } catch {
     here = "none";
   }

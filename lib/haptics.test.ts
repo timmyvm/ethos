@@ -65,7 +65,8 @@ function device({ ua = ANDROID, vibrates = true, app = false, haptics = true } =
     userAgent: ua,
     ...(vibrates ? { vibrate: (p: number | number[]) => (vibrated.push(p), true) } : {}),
   });
-  vi.stubGlobal("Capacitor", app ? { isNativePlatform: () => true } : undefined);
+  // The shell's bridge, on the window lib/native.ts reads (#570).
+  vi.stubGlobal("window", app ? { Capacitor: { isNativePlatform: () => true } } : undefined);
 }
 
 /** The app with its plugin already imported, as it is after the first answer of `hapticEnv` on a real phone. */
@@ -250,7 +251,7 @@ describe("where a moment plays", () => {
 
   it("a plugin that fails (no Taptic Engine, an old shell) is silent and throws nothing", async () => {
     device({ ua: IPAD_APP, vibrates: false, app: true });
-    vi.stubGlobal("Capacitor", { isNativePlatform: () => { throw new Error("bridge gone"); } });
+    vi.stubGlobal("window", { Capacitor: { isNativePlatform: () => { throw new Error("bridge gone"); } } });
     resetHapticsForTests(() => now, load);
     expect(() => haptic("tap")).not.toThrow();
   });

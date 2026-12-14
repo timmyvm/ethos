@@ -4,7 +4,7 @@ What Ethos plays under a finger, and where (#571, superseding #449's limits insi
 
 ## Three phones, one vocabulary
 
-- **The iPhone app** (Capacitor): the Taptic Engine through `@capacitor/haptics`, imported the first time a moment plays, so a browser never downloads it. Impacts (light, medium, heavy), notifications (success, warning, error), selection ticks, and for a big moment a timed sequence of them. The app is detected by `window.Capacitor.isNativePlatform()`, which the shell's bridge sets before any script runs (`nativeApp()`; `lib/native.ts` answers the same at merge).
+- **The iPhone app** (Capacitor): the Taptic Engine through `@capacitor/haptics`, imported the first time a moment plays, so a browser never downloads it. Impacts (light, medium, heavy), notifications (success, warning, error), selection ticks, and for a big moment a timed sequence of them. The app is detected by `window.Capacitor.isNativePlatform()`, which the shell's bridge sets before any script runs (`isNativeApp()` in `lib/native.ts`, the one check the shell and the haptics share).
 - **Android** and anything with the Vibration API: a millisecond pattern, the values the old `buzz()` calls played.
 - **An iPhone's Safari**: no vibration exists there. The only haptic is the tick a native switch plays under a person's own tap (#449), so Safari feels a moment only on a control that carries a `TapTick` (Record, Stop, spins, Settings' switches, the Shop, the picture rows, the results' way on, every flow's tap). Everything else is silent there, as it was.
 

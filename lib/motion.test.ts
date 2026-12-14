@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { GUARD_MS } from "./haptics";
 import {
   DURATION,
   EASE_IN_OUT,
@@ -149,6 +150,15 @@ describe("the spin", () => {
   /* Replaces "past 60% of the distance by a third of the time", which
      pinned a brake so front-loaded the visible spin ended ~600ms before
      the stop. The eye and the hand have to agree on when it lands. */
+  it("every tick clears the haptic guard, of the spin and of the tick before, with 8 ms for a late timer (review, #571)", () => {
+    const ticks = spinTicks(landing);
+    expect(SPIN.tickGap).toBeGreaterThanOrEqual(GUARD_MS + 8);
+    // The spin's own haptic plays on the tap, at 0.
+    expect(ticks[0]).toBeGreaterThanOrEqual(SPIN.tickGap);
+    const gaps = ticks.slice(1).map((t, i) => t - ticks[i]);
+    for (const g of gaps) expect(g).toBeGreaterThanOrEqual(GUARD_MS + 8);
+  });
+
   it("ticks space out as it brakes, and the last one falls just before the stop", () => {
     const ticks = spinTicks(landing);
     expect(ticks.length).toBeGreaterThan(6);
@@ -158,7 +168,7 @@ describe("the spin", () => {
     const gaps = ticks.slice(1).map((t, i) => t - ticks[i]);
     for (const g of gaps) expect(g).toBeGreaterThanOrEqual(SPIN.tickGap);
     // The last gaps are the longest: the brake is audible in the hand.
-    expect(gaps[gaps.length - 1]).toBeGreaterThan(Math.min(...gaps) * 3);
+    expect(gaps[gaps.length - 1]).toBeGreaterThan(SPIN.tickGap * 3);
     // The last four candidates tick past visibly late, in the final 40%.
     expect(ticks[ticks.length - 4]).toBeGreaterThan(stop * 0.6);
   });

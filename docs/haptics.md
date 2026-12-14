@@ -34,7 +34,7 @@ One switch turns all of it off: Settings, Accessibility, Haptics (`prefs.haptics
 | `recordStart` | the take starts: the mic open, the clock running (the recorder, Hostile Q&A) | impact heavy | 30 |
 | `recordStop` | Stop claims the take (the recorder); Done, once the mic is closed (Hostile Q&A); Stop on the say test | impact medium, light at 100 | 20, 40, 20 |
 | `spin` | a reel starts: Today's topic, the roulette, the boss wheel | impact medium | 20 |
-| `reelTick` | each candidate taking the reel's window, spacing out as it brakes | selection | 6 |
+| `reelTick` | each candidate taking the reel's window, spacing out as it brakes, never closer than 68 ms to the one before or to the spin (the guard, and 8 for a late timer) | selection | 6 |
 | `reelLand` | the reel's stop, or a tap that lands it early | impact medium | 10, 30, 10 |
 | `cutIn` | Hostile Q&A's next question arrives | impact heavy, light at 90 | 10, 30, 10 |
 | `lineCross` | the glance's count passes your line, with its note (#537) | selection | 6 |

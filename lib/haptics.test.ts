@@ -31,6 +31,7 @@ import {
   tapTickOffered,
   type Moment,
 } from "./haptics";
+import { SPIN, spinTicks } from "./motion";
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1";
 /* The app's own web view: an iPhone, no Safari token, no vibration. */
@@ -329,6 +330,18 @@ describe("the guard: never two haptics within 60 ms", () => {
     expect(vibrated).toEqual([[20, 40, 20]]);
     vi.advanceTimersByTime(1);
     expect(vibrated).toEqual([[20, 40, 20], [30, 40, 30, 40, 30]]);
+  });
+
+  it("a reel's every tick plays, its timers a few ms late, after the spin that started it (review, #571)", () => {
+    device();
+    const ticks = spinTicks(SPIN.lead + 1);
+    haptic("spin");
+    // Each timer fires late, alternately 3 ms and on time, as a busy phone's do.
+    ticks.forEach((at, i) => {
+      now = 10_000 + at + (i % 2 === 0 ? 3 : 0);
+      haptic("reelTick");
+    });
+    expect(vibrated).toEqual([20, ...ticks.map(() => 6)]);
   });
 
   it("a moment that outranks the one before waits out the guard instead of being lost", () => {

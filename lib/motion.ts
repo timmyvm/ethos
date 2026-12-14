@@ -121,8 +121,11 @@ export const SPIN = {
   bounce: 140,
   /** The landed prompt's pop, from the stop, in ms. */
   pop: 320,
-  /** Haptic ticks closer together than this merge into a buzz. */
-  tickGap: 60,
+  /** Haptic ticks closer together than this merge into a buzz. It is
+      the haptic guard (GUARD_MS, 60, lib/haptics.ts) and 8 ms for a
+      timer that fires late, and the first tick stands that far from the
+      spin's own haptic on the tap, so the guard drops none of them. */
+  tickGap: 68,
 } as const;
 
 type Spin = { [K in keyof typeof SPIN]: number };
@@ -156,8 +159,9 @@ export function spinAt(t: number, landing: number, spec: Spin = SPIN): number {
 
 /**
  * When the reel crosses each cell, in ms from the tap: a tick as each
- * candidate takes the window (half a cell in), thinned to `tickGap` so
- * the fast start reads as a whirr and the brake as ticks spacing out.
+ * candidate takes the window (half a cell in), thinned to `tickGap`
+ * (from the tap's own haptic too) so the fast start reads as a whirr
+ * and the brake as ticks spacing out.
  * The last entry is the landed prompt taking the window; the thunk
  * belongs at `spinStop()`, when it arrives.
  */
@@ -167,8 +171,9 @@ export function spinTicks(landing: number, spec: Spin = SPIN): number[] {
   let cell = 1;
   for (let t = 0; t <= stop && cell <= landing; t += 4) {
     if (spinAt(t, landing, spec) < cell - 0.5) continue;
-    const last = out[out.length - 1];
-    if (cell === landing || last === undefined || t - last >= spec.tickGap) {
+    // The spin's own haptic plays on the tap, at 0.
+    const last = out.length ? out[out.length - 1] : 0;
+    if (cell === landing || t - last >= spec.tickGap) {
       out.push(t);
     }
     cell++;

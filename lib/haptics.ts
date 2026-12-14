@@ -40,7 +40,7 @@
  * | tap           | a control that does something (spins, Shop, picture, Hostile) | impact light                          | 6                    |
  * | primary       | the screen's filled tap (Record, Continue, Remind me, Next) | impact medium                           | 8                    |
  * | toggle        | Settings' switches, the Shop's wear                         | selection                               | 12                   |
- * | select        | a segmented control (the Log switch), a tab bar tap         | selection                               | 6                    |
+ * | select        | a segmented control (the Log switch), a tab bar, a picture row | selection                            | 6                    |
  * | sheetOpen     | a sheet rising under the tap that asked for it              | impact light                            | 8                    |
  * | sheetSnap     | a sheet let go after a drag, or closed from its scrim       | impact light                            | 6                    |
  * | swipeLand     | a tab swipe landing on its neighbour                        | selection                               | 6                    |
@@ -124,7 +124,7 @@ export const MOMENTS = {
   tap: { where: "a control that does something", native: at0("light"), vibrate: 6, safari: "tick", rank: 0 },
   primary: { where: "the screen's filled tap", native: at0("medium"), vibrate: 8, safari: "tick", rank: 0 },
   toggle: { where: "Settings' switches, the Shop's wear", native: SELECTION, vibrate: 12, safari: "tick", rank: 0 },
-  select: { where: "a segmented control, a tab bar tap", native: SELECTION, vibrate: 6, safari: "none", rank: 0 },
+  select: { where: "a segmented control, a tab bar tap, a picture row", native: SELECTION, vibrate: 6, safari: "tick", rank: 0 },
   sheetOpen: { where: "a sheet rising under the tap that asked for it", native: at0("light"), vibrate: 8, safari: "none", rank: 0 },
   sheetSnap: { where: "a sheet let go after a drag, or closed from its scrim", native: at0("light"), vibrate: 6, safari: "none", rank: 0 },
   swipeLand: { where: "a tab swipe landing on its neighbour", native: SELECTION, vibrate: 6, safari: "none", rank: 0 },
@@ -139,7 +139,7 @@ export const MOMENTS = {
       { at: 100, impact: "light" },
     ],
     vibrate: [20, 40, 20],
-    safari: "none",
+    safari: "tick",
     rank: 1,
   },
   spin: { where: "a reel starts", native: at0("medium"), vibrate: 20, safari: "tick", rank: 0 },
@@ -373,15 +373,31 @@ type HapticsApi = {
   selectionEnd: () => Promise<void>;
 };
 
-let native: Promise<HapticsApi | null> | null = null;
+/* The plugin, once its import lands. Kept in a variable and never handed
+   to a promise: a Capacitor plugin is a proxy that answers every name,
+   `then` included, so resolving a promise with it waits for good on a
+   "then" the bridge does not have. */
+let plugin: HapticsApi | null = null;
+let loading: Promise<void> | null = null;
+/* Which import may set the plugin: a reset (tests) leaves an earlier one's answer unheard. */
+let generation = 0;
+type Loader = () => Promise<{ Haptics: unknown }>;
+const importPlugin: Loader = () => import("@capacitor/haptics");
+let loader: Loader = importPlugin;
 /** The plugin, imported once and only in the app. */
-function loadNative(): Promise<HapticsApi | null> {
-  if (!native) {
-    native = import("@capacitor/haptics")
-      .then((m) => m.Haptics as unknown as HapticsApi)
-      .catch(() => null);
+function loadNative(): Promise<void> {
+  if (!loading) {
+    const mine = generation;
+    loading = loader().then(
+      (m) => {
+        if (mine === generation) plugin = m.Haptics as unknown as HapticsApi;
+      },
+      () => {
+        if (mine === generation) plugin = null;
+      }
+    );
   }
-  return native;
+  return loading;
 }
 
 /** One native pulse. Every failure is silent: no Taptic Engine, an old shell, a plugin missing. */
@@ -399,12 +415,16 @@ function pulse(api: HapticsApi, s: NativeStep): void {
 }
 
 function playNative(r: Rendering): void {
-  const api = loadNative();
   for (const s of r.native) {
-    const go = () =>
-      void api.then((h) => {
-        if (h) pulse(h, s);
-      });
+    const go = () => {
+      /* Loaded (the usual case: `hapticEnv` starts the import on its first
+         answer), the pulse leaves in this same task, on its frame. */
+      if (plugin) pulse(plugin, s);
+      else
+        void loadNative().then(() => {
+          if (plugin) pulse(plugin, s);
+        });
+    };
     if (s.at > 0) setTimeout(go, s.at);
     else go();
   }
@@ -510,12 +530,25 @@ export function hapticAt(moment: Moment, ms: number, opts: HapticOptions = {}): 
 /* Tests only                                                          */
 /* ------------------------------------------------------------------ */
 
-export function resetHapticsForTests(now?: () => number): void {
+/**
+ * Tests only: forget the device and the guard, and optionally stand
+ * something in for the plugin's import (`load`, resolved with the module
+ * as the app's import would be).
+ */
+export function resetHapticsForTests(now?: () => number, load?: Loader): void {
   here = null;
-  native = null;
+  plugin = null;
+  loading = null;
+  generation += 1;
+  loader = load ?? importPlugin;
   last = { at: -Infinity, rank: 0 };
   lastGesture = -Infinity;
   clock = now ?? realNow;
+}
+
+/** Tests only: the plugin's import, landed. */
+export function nativeLoadedForTests(): Promise<void> {
+  return loadNative();
 }
 
 /** Tests only: say a tap just landed. */

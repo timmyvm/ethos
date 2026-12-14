@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { buzz, prefersReducedMotion } from "@/lib/prefs";
+import { haptic } from "@/lib/haptics";
+import { prefersReducedMotion } from "@/lib/prefs";
 import { SPRING, springMs } from "@/lib/spring";
 import { DURATION, EASE_OUT } from "@/lib/motion";
 import { FIRST_PRICE_CENTS } from "@/lib/pricing";
@@ -113,7 +114,7 @@ export function Stair({
     const land = () => {
       setFlight((f) => ({ ...f, lit: hop.to, landed: hop.to, flying: false }));
       // Harmony: the haptic and the parent's roll on the landing frame.
-      buzz([12, 40, 18]);
+      haptic("hop");
       onLandRef.current?.();
     };
     if (prefersReducedMotion() || typeof el.animate !== "function") {
@@ -162,7 +163,7 @@ export function Stair({
 
   function choose(r: number, how: "drag" | "tap" | "key") {
     if (r === selected) return;
-    buzz(6);
+    haptic("detent");
     onSelect?.(r, how);
   }
 

@@ -50,7 +50,7 @@ describe("tapTickOffered (#449)", () => {
     expect(tapTickOffered({ ua: IPAD_DESKTOP, vibrates: false })).toBe(false);
   });
 
-  it("never where the Vibration API exists: buzz() does it there, patterns and all", () => {
+  it("never where the Vibration API exists: a moment is asked for there, patterns and all", () => {
     expect(tapTickOffered({ ua: ANDROID, vibrates: true })).toBe(false);
     expect(tapTickOffered({ ua: iphone("18_6"), vibrates: true })).toBe(false);
   });

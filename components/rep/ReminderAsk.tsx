@@ -501,7 +501,7 @@ function ReminderMoment({
         ) : denied ? (
           <button type="button" onClick={close} className={`${ACTION_CLASS} relative`}>
             {ASK_COPY.done}
-            <TapTick />
+            <TapTick moment="primary" />
           </button>
         ) : (
           <button
@@ -513,7 +513,7 @@ function ReminderMoment({
             className={`${ACTION_CLASS} relative ${saving ? "opacity-60" : ""}`}
           >
             {status === "failed" ? ASK_COPY.retry : ASK_COPY.remind}
-            {!saving && <TapTick />}
+            {!saving && <TapTick moment="primary" />}
           </button>
         )}
         {/* Not now's row is held when it goes, so the sheet never shrinks under a finger. */}

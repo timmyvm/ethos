@@ -36,7 +36,8 @@ import {
 import { ALL_FILLERS, WORDS_A_MINUTE, pausesBetween } from "@/lib/metric-labels";
 import { WPM_ZONE } from "@/lib/log";
 import { PermissionHelp } from "@/components/PermissionHelp";
-import { buzz, prefersReducedMotion } from "@/lib/prefs";
+import { haptic, hapticAt } from "@/lib/haptics";
+import { prefersReducedMotion } from "@/lib/prefs";
 import { playSound, unlockSound } from "@/lib/sound";
 import { hostileWon } from "@/lib/sound-recipes";
 import { holdAwake } from "@/lib/wake-lock";
@@ -340,6 +341,7 @@ export default function HostilePage() {
         }
 
         if (data.tooShort) {
+          haptic("warning");
           setError(
             take.current === null
               ? `Too few words for Demos to argue with. Use more of your ${TAKE_SECONDS} seconds.`
@@ -378,9 +380,10 @@ export default function HostilePage() {
           return;
         }
         setPending(data.question);
-        buzz([10, 30, 10]);
+        haptic("cutIn");
         setPhase("question");
       } catch (e) {
+        haptic("error");
         setError(e instanceof Error ? e.message : "That didn't go through.");
         setPhase("error");
       }
@@ -429,9 +432,10 @@ export default function HostilePage() {
         throw new Error(data?.error ?? "The verdict didn't come back.");
       }
       setVerdict(data.verdict);
-      // No buzz and no sound: the rows are a model's read (F8).
+      // No haptic and no sound here: the rows are a model's read (F8).
       setPhase("verdict");
     } catch (e) {
+      haptic("error");
       setError(e instanceof Error ? e.message : "That didn't go through.");
       setPhase("error");
     }
@@ -499,12 +503,13 @@ export default function HostilePage() {
         // The meter is an affordance; its absence never blocks the boss.
       }
 
-      buzz(20);
+      haptic("recordStart");
       setPhase("recording");
     } catch {
       // The steps for this phone, not a shrug (#440); the screen's own
       // tap is the check.
       setMicBlocked(true);
+      haptic("error");
     }
   }
 
@@ -522,7 +527,7 @@ export default function HostilePage() {
       r.recorder.stop();
     });
     r.stream.getTracks().forEach((t) => t.stop());
-    buzz([20, 40, 20]);
+    haptic("recordStop");
     await submit(blob);
   }
 
@@ -539,8 +544,11 @@ export default function HostilePage() {
       /* On a timer the cleanup clears, as the moving path's is: an effect
          run twice (React's development double run) still sounds once. */
       const ring = won ? setTimeout(() => playSound("round"), 0) : null;
+      /* Felt only where it sounds (#571): the rows are a model's read (F8). */
+      const felt = won ? hapticAt("roundWon", 0) : null;
       return () => {
         if (ring) clearTimeout(ring);
+        felt?.();
       };
     }
     setLanded(0);
@@ -548,7 +556,14 @@ export default function HostilePage() {
       setTimeout(() => setLanded(n), ROW_LEAD_MS + (n - 1) * BEAT_MS)
     );
     if (won) timers.push(setTimeout(() => playSound("round"), ROW_LEAD_MS));
-    return () => timers.forEach(clearTimeout);
+    /* "Held the claim" is felt with the round's sound when the claim
+       held (#571); otherwise the rows land unfelt, as they land unheard:
+       they are a model's read (F8). */
+    const felt = won ? hapticAt("roundWon", ROW_LEAD_MS) : null;
+    return () => {
+      timers.forEach(clearTimeout);
+      felt?.();
+    };
   }, [phase, verdict]);
 
   /* Another claim is offered while a round is left: always on Premium,
@@ -735,7 +750,7 @@ export default function HostilePage() {
               className={`${ACTION_CLASS} ${DISABLED_CLASS}`}
             >
               Record my take
-              {!capped && <TapTick />}
+              {!capped && <TapTick moment="primary" />}
             </button>
           </FooterShelf>
         </>
@@ -801,7 +816,8 @@ export default function HostilePage() {
             className={`${ACTION_CLASS} mt-7`}
           >
             Done
-            <TapTick />
+            {/* Done plays `recordStop` once the mic is closed. */}
+            <TapTick moment={null} />
           </button>
         </div>
       )}
@@ -922,7 +938,7 @@ export default function HostilePage() {
             className={`${ACTION_CLASS} mt-4`}
           >
             Record my answer · {ANSWER_SECONDS}s
-            <TapTick />
+            <TapTick moment="primary" />
           </button>
         </div>
       )}

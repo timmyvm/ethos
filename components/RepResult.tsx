@@ -15,6 +15,8 @@ import { DURATION, EASE_OUT, TURN } from "@/lib/motion";
 import { turnCross } from "@/lib/turn";
 import { glanceCues, PAYOUT_LEAD_MS, type GlanceWin } from "@/lib/sound-recipes";
 import { useSoundCues } from "@/lib/use-sound-cues";
+import { glanceHaptics } from "@/lib/haptic-cues";
+import { useHapticCues } from "@/lib/use-haptic-cues";
 import { MomentChip } from "@/components/rep/MomentChip";
 import { Says, SAID_AFTER_MS } from "@/components/Says";
 import { SpeechBubble } from "@/components/SpeechBubble";
@@ -31,7 +33,7 @@ import type { LevelUpPiece } from "@/lib/traits";
 import { isTraitKey } from "@/lib/dimension-rows";
 import { closeGoals, MIN_WORDS_TO_SCORE, type FillerHit, type RepMetrics, type Word } from "@/lib/metrics";
 import { scoreLine, splitTomorrow } from "@/lib/coach-line";
-import { buzz, prefersReducedMotion } from "@/lib/prefs";
+import { prefersReducedMotion } from "@/lib/prefs";
 import { TapTick } from "@/components/ui/TapTick";
 import { SupportSheet } from "@/components/SupportSheet";
 import { needsSupport } from "@/lib/support-line";
@@ -402,26 +404,22 @@ export function RepResult({
     return () => clearTimeout(t);
   }, [waiting, counting, lead]);
   /* The glance's sounds (#505), on the stars' own clock, once they go. */
-  useSoundCues(
-    glancing && timed && !waiting && sounds
-      ? glanceCues(
-          { ...sounds, stars: m.stars },
-          { landAfter, starStep: STAR_STEP_MS, starMs: STAR_MS, reduced, crossAt: cross === null ? null : lead + cross }
-        )
-      : null
+  const glanceGoes = glancing && timed && !waiting && !!sounds;
+  const glanceWin = { ...sounds, stars: m.stars };
+  const glanceClock = { landAfter, starStep: STAR_STEP_MS, starMs: STAR_MS, reduced, crossAt: cross === null ? null : lead + cross };
+  useSoundCues(glanceGoes ? glanceCues(glanceWin, glanceClock) : null);
+  /* And felt (#571, lib/haptic-cues.ts): each sound's moment at its ms,
+     a star as its ding plays; Say it better's proof token (#509) lands
+     on the take's top moment, felt as that moment. A starless take's
+     count is felt as it stops, a count just under your line as the near
+     miss it is (#49), and a comeback (#535) where nothing bigger plays. */
+  useHapticCues(
+    glanceGoes ? glanceHaptics(glanceWin, glanceClock, { score: ethosIndex, line: lineScore, comeback }) : null
   );
   /* When the take's own moment sounds (lib/sound-recipes.ts glanceCues):
      the stars done, after the payout on three. Say it better's proof
-     token lands on it (#509), with one short pulse where the phone can be
-     asked for one (a Vibration API, Haptics on); an iPhone ticks on the
-     token's tap instead (TapTick). */
+     token lands on it (#509). */
   const momentAt = reduced ? 0 : starsDone + (m.stars === 3 ? PAYOUT_LEAD_MS : 0);
-  const proofPulse = glancing && timed && !waiting && !!glance?.proof;
-  useEffect(() => {
-    if (!proofPulse) return;
-    const t = setTimeout(() => buzz(20), momentAt);
-    return () => clearTimeout(t);
-  }, [proofPulse, momentAt]);
   const bubbleAt = timed && !reduced ? starsDone + (celebrate ? 240 : 0) : 0;
   const [celebrating, setCelebrating] = useState(false);
   useEffect(() => {

@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { buzz, prefersReducedMotion } from "@/lib/prefs";
+import { haptic } from "@/lib/haptics";
+import { prefersReducedMotion } from "@/lib/prefs";
 import { DURATION, EASE_OUT } from "@/lib/motion";
 import { SPRING, animateSpring, springMs, springNow } from "@/lib/spring";
 import { FIRST_PRICE_CENTS, LADDER_CENTS } from "@/lib/pricing";
@@ -180,7 +181,7 @@ export function Stair({
     const land = () => {
       setFlight((f) => (f.key === key ? { ...f, phase: "landed" } : f));
       setDip(to);
-      buzz([8, 40, 8]);
+      haptic("hop");
       onLandRef.current?.();
     };
     const el = token.current;
@@ -332,7 +333,7 @@ export function Stair({
     if (next === now) return;
     // One tick per step crossed, never on release.
     const crossed = Math.min(6, Math.abs(next - now));
-    buzz(crossed === 1 ? 6 : Array.from({ length: crossed * 2 - 1 }, (_, i) => (i % 2 ? 24 : 6)));
+    haptic("detent", { times: crossed });
     onSelect?.(next, how);
   }
 

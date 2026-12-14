@@ -8,7 +8,7 @@ import { SpeechBubble } from "@/components/SpeechBubble";
 import { Disclosure } from "@/components/ui/Disclosure";
 import { FIRST_PRICE_CENTS, FLOOR_MONTH, formatAud, formatBare, priceForMonth } from "@/lib/pricing";
 import { PAYWALL_COPY } from "@/lib/plan-view";
-import { buzz } from "@/lib/prefs";
+import { haptic } from "@/lib/haptics";
 import { ACTION_CLASS } from "@/lib/ui";
 import { Timeline } from "./Timeline";
 import { dayMonth, monthStarts, monthsToFloor, rungOf, type PlanState } from "./ladder";
@@ -420,7 +420,7 @@ export function ManageSheet({
           <button
             type="button"
             onClick={() => {
-              buzz(10);
+              haptic("tap");
               setKind("active");
               setStep("main");
             }}
@@ -464,7 +464,7 @@ export function ManageSheet({
               <button
                 type="button"
                 onClick={() => {
-                  buzz(10);
+                  haptic("tap");
                   setKind("ending");
                   setStep("main");
                 }}
@@ -600,7 +600,7 @@ export function MomentSheet({
     const t = window.setTimeout(() => {
       setShown(month);
       setSheen({ month: rungOf(month), delay: 0, key: Date.now() });
-      buzz([12, 40, 18]);
+      haptic("hop");
     }, stepAfter);
     return () => window.clearTimeout(t);
   }, [stepFrom, month, stepAfter]);

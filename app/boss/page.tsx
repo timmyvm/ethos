@@ -320,7 +320,7 @@ export default function BossPage() {
                   className={`press font-display min-h-11 shrink-0 rounded-tap border border-edge bg-surface px-5 text-row ${DISABLED_CLASS}`}
                 >
                   Spin
-                  {!(reel.rolling || !topic) && <TapTick />}
+                  {!(reel.rolling || !topic) && <TapTick moment="spin" />}
                 </button>
                 {premium === false && spinsUsed !== null && (
                   <span className="text-link tabular-nums text-stone-500">

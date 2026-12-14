@@ -5,7 +5,8 @@ import { IconFreeze, IconMic } from "@/components/Icon";
 import { FooterShelf } from "@/components/ui/FooterShelf";
 import { TapTick } from "@/components/ui/TapTick";
 import { DURATION, EASE_OUT } from "@/lib/motion";
-import { buzz, prefersReducedMotion } from "@/lib/prefs";
+import { hapticAt } from "@/lib/haptics";
+import { prefersReducedMotion } from "@/lib/prefs";
 import { playSound } from "@/lib/sound";
 import { SPRING, springEasing, springMs } from "@/lib/spring";
 import {
@@ -81,7 +82,9 @@ export function StreakMoment({
     head.current?.focus({ preventScroll: true });
   }, []);
 
-  /* The sound starts as the flame lights; the haptic lands with the roll.
+  /* The sound starts as the flame lights; the haptics land with the
+     flame (`streakFlame`) and with the roll (`weekFill`, the count
+     turning and today's day filling, #571).
      Its own sound whatever else the take played (#505: each moment has
      one), laid on the audio clock in the commit, where the flame's own
      clock starts, so a busy first frame cannot pull them apart. Mount
@@ -92,9 +95,13 @@ export function StreakMoment({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   useEffect(() => {
-    const land = calm ? null : setTimeout(() => buzz(30), time.rollAt);
+    /* Reduced motion draws the end at once: one haptic, the day counted. */
+    if (calm) return hapticAt("weekFill", 0);
+    const lit = hapticAt("streakFlame", time.lightAt);
+    const land = hapticAt("weekFill", time.rollAt);
     return () => {
-      if (land) clearTimeout(land);
+      lit();
+      land();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -292,15 +299,12 @@ export function StreakMoment({
         <button
           type="button"
           data-continue=""
-          onClick={() => {
-            buzz(8);
-            onContinue();
-          }}
+          onClick={onContinue}
           className={`${ACTION_CLASS} relative`}
         >
           Continue
-          {/* An iPhone's tick under the tap (#449). */}
-          <TapTick />
+          {/* The tap's haptic (#449, #571). */}
+          <TapTick moment="primary" />
         </button>
       </FooterShelf>
     </main>

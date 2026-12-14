@@ -65,7 +65,7 @@ export function TopicRoulette({
           className={`press font-display min-h-12 shrink-0 rounded-tap border border-edge bg-surface px-5 text-row ${DISABLED_CLASS}`}
         >
           Spin
-          {!reel.rolling && <TapTick />}
+          {!reel.rolling && <TapTick moment="spin" />}
         </button>
         {/* The same one tap the floor and every lesson screen declare. */}
         <button

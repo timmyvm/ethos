@@ -293,7 +293,7 @@ export function HomeHero({
                   className="home-glyph press"
                 >
                   <IconShuffle size={20} />
-                  <TapTick />
+                  <TapTick moment="spin" />
                 </button>
               )}
               {face.mods && (
@@ -317,7 +317,7 @@ export function HomeHero({
             {face.spin === "link" && (
               <button ref={spinRef} type="button" onClick={onSpin} className="home-another press">
                 Another topic
-                <TapTick />
+                <TapTick moment="spin" />
               </button>
             )}
           </>
@@ -387,6 +387,7 @@ function RouletteBody({ topic, onSpin, onTake, headRef, back }: HeroRoulette) {
       <div className="relative mt-5 flex items-center gap-2">
         <button type="button" onClick={take} className="home-start press">
           Take this one
+          <TapTick moment="primary" />
         </button>
         <button
           type="button"
@@ -397,7 +398,7 @@ function RouletteBody({ topic, onSpin, onTake, headRef, back }: HeroRoulette) {
         >
           <IconShuffle size={20} />
           {/* Not while it rolls: a control that does nothing must not tick. */}
-          {!reel.rolling && <TapTick />}
+          {!reel.rolling && <TapTick moment="spin" />}
         </button>
       </div>
       {back && (

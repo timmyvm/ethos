@@ -14,6 +14,7 @@ import {
   useState,
 } from "react";
 import { TapTick } from "@/components/ui/TapTick";
+import { haptic } from "@/lib/haptics";
 import { AudioScrubber } from "@/components/AudioScrubber";
 import { useTakeAudio } from "@/components/TakeAudio";
 import { BestPlaque } from "@/components/rep/BestPlaque";
@@ -127,7 +128,6 @@ import {
   type RingState,
 } from "@/lib/presence";
 import {
-  buzz,
   captureModeFor,
   prefersReducedMotion,
   readPrefs,
@@ -1468,7 +1468,7 @@ function RepScreen() {
     // (`recordedAt`), so a late upload still lands on this day.
     const spokenAt = Date.now();
     testerRecord("record_stop", { seconds: ranFor(takeStartedAt.current, spokenAt) });
-    buzz([20, 40, 20]);
+    haptic("recordStop");
     waitRef.current = { cutIns: firedCutIns(r.cutPlan).map((c) => c.at), stoppedBy: by };
     setPhase("analyzing");
     setWait(WAIT_START);
@@ -1784,7 +1784,7 @@ function RepScreen() {
             if (due) {
               due.at = Math.round(elapsed * 100) / 100;
               due.line = pickLine(r.cutLines, r.cutPlan.map((p) => p.line));
-              /* No buzz: the mic is hot, and a phone's motor in the
+              /* No haptic: the mic is hot, and a phone's motor in the
                  silence he asks for is a sound the envelope hears as
                  yours (F1, F9b: a haptic here waits on the spike). */
               setCutIn(due.line);
@@ -1882,7 +1882,7 @@ function RepScreen() {
         }
       }
 
-      buzz(30);
+      haptic("recordStart");
       /* The take starts here, with the screen's clock (games review,
          finding 1). It used to start before the camera's model loaded,
          so a Voice + Video take carried seconds of audio the screen's
@@ -3043,8 +3043,9 @@ function RepScreen() {
               }`}
             >
               {phase === "recording" ? "Stop" : "Record"}
-              {/* An iPhone's tick under the tap, start and stop (#449). */}
-              <TapTick />
+              {/* The tap's haptic (#449, #571): Record's press is the
+                  screen's filled tap; Stop plays `recordStop` itself. */}
+              <TapTick moment={phase === "recording" ? null : "primary"} />
             </button>
             {/* The way out of a take started by mistake (#407): quiet,
                 beside Stop so the screen's one tap stays Stop. Not under
@@ -3611,7 +3612,7 @@ function Results({
   };
 
   /*
-   * The round's own reveal (F3) and its buzz (F5). Nothing rises over
+   * The round's own reveal (F3) and its haptic (F5, `roundWon`). Nothing rises over
    * the glance since #480 (the streak's moment comes on the way out), so
    * the reveal no longer waits for a celebration. The round won has its
    * own sound since #505, on the glance's clock after its stars
@@ -3630,7 +3631,7 @@ function Results({
       roundChimes({ win: reveal.win, played: chimed.current })
     ) {
       chimed.current = true;
-      buzz([12, 40, 18]);
+      haptic("roundWon");
     }
   };
   /* What the round paid, as the server says it (#510): none for a round
@@ -3664,7 +3665,7 @@ function Results({
         played
       />
     ) : null;
-  /* The round's buzz (F5) rides the glance's count now the card is
+  /* The round's haptic (F5) rides the glance's count now the card is
      behind the door: once the Index has counted, never twice. */
   const landedRef = useRef(landed);
   landedRef.current = landed;

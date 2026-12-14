@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { buzz, prefersReducedMotion } from "@/lib/prefs";
+import { haptic } from "@/lib/haptics";
+import { prefersReducedMotion } from "@/lib/prefs";
 
 /**
  * The ring (DECISIONS #252). One closed loop, used everywhere a number
@@ -162,7 +163,7 @@ export function Ring({
       closed.current = isClosed;
       return;
     }
-    if (isClosed && !closed.current) buzz([12, 40, 18]);
+    if (isClosed && !closed.current) haptic("ringClose");
     closed.current = isClosed;
   }, [clamped]);
 

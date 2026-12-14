@@ -495,7 +495,7 @@ export default function SayTest() {
                 }`}
               >
                 {phase === "recording" ? "Stop" : phase === "checking" ? "Checking" : "Record"}
-                {phase !== "checking" && item && <TapTick />}
+                {phase !== "checking" && item && <TapTick moment={phase === "recording" ? "recordStop" : "primary"} />}
               </button>
             </div>
             <button

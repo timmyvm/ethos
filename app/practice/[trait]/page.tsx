@@ -14,7 +14,7 @@ import { readable } from "@/lib/load";
 import { ErrorLine } from "@/components/ui/ErrorState";
 import { DURATION } from "@/lib/motion";
 import { backFrom, fromParam, withFrom } from "@/lib/back-from";
-import { buzz } from "@/lib/prefs";
+import { haptic } from "@/lib/haptics";
 import { repHref } from "@/lib/rep-config";
 import {
   fmtRaw,
@@ -569,12 +569,12 @@ function MovingRing({
     const t = setTimeout(() => {
       setValue(to);
       setShown({ raw, percentile });
-      /* A lift and a buzz only for a real rise from a real reading: a
+      /* A lift and a haptic only for a real rise from a real reading: a
          drop is never drawn as a gain, and a first reading has nothing
          to rise from. */
       if (to > from && from > 0) {
         setClosing(true);
-        buzz(14);
+        haptic("scoreSettle");
       }
     }, 650);
     return () => clearTimeout(t);

@@ -322,7 +322,7 @@ for (const scene of SCENES) {
       const moment = await page.locator("[data-streak-moment], [data-look='streak-moment']").count();
       await page.screenshot({ path: shot("stopped") });
       console.log(`${at}: results ${results}, moment ${moment}, analyze called ${taken}`);
-      if (results || moment || taken) fail(`${at}: a take inside 1.5s reached results or a moment`);
+      if (results || moment || taken.length) fail(`${at}: a take inside 1.5s reached results or a moment`);
       await context.close();
       continue;
     }

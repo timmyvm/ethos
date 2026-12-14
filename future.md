@@ -2,7 +2,7 @@
 
 Ethos has been live on speakethos.com since 28 Nov 2026 (main 5fb7b47). The engine, the daily loop, and streaks and progress have shipped. The paywall is built, but checkout is switched off, so nobody can pay yet.
 
-How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #572). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
+How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #624). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
 
 ## Waiting on Timothy
 
@@ -26,7 +26,14 @@ How to use this file: read it top to bottom. Sections and the lines inside them 
 - [Timothy] S. **One sitting with your iPhone**, on the account /active lets in:
   1. docs/reminders-ops.md step 6: Home Screen, record, Remind me, Allow, then Send a test with the app closed.
   2. Playback: is it still silent (12 Nov, #458)? If so, Claude switches Apple devices to MP4, once one take proves Whisper reads MP4 (lib/speech-recorder.ts:23 records WebM Opus).
-  3. Feel the haptics: in Safari, the tick under Record, Stop, a switch, the walk's Next and the results' way on (#449, #571); in the app once it is on the phone, the glance's stars, the streak's moment, a sheet, a tab swipe (docs/haptics.md). Say which one is too much.
+  3. Feel and hear the YAY wave (#574 to #623; docs/yay/plan.md 5.5). It reaches TestFlight only once this branch is on main: until then the app plays main's quiet kit. Say what is too much, too little or late.
+     - [Timothy] In the app (TestFlight): is the ladder loud enough now on the speaker at normal media volume (a 1-star take, then a 3-star glance with a lesson, #575, #576)? Are taps strong enough, or too strong, now every call is medium or heavy (#589)? Is every step of the introduction felt: Not now, each answer, Next, Skip, the pact's shakes rising and its promise, the first Record (#617)?
+     - [Timothy] In the app: star 1 is felt right after Stop; the stamp, the ding and the tap feel like one hit; Demos's line at about 2.7 s on a 3-star glance with a coin is not slow; the boss's 4 px thump reads as a hit. Record the phone with a second phone's Voice Memos and send it: Claude sets `NATIVE_HAPTIC_OFFSET_MS` (default -5) so taps land within 20 ms of their sounds.
+     - [Timothy] In the app: Spotify keeps playing under a ding, and a take still records after one; the silent switch mutes the kit; each iOS Haptics play setting, and Accessibility, Touch, Vibration off, silences Ethos; a sound plays after a long analysis (the kit is held awake, #584); the streak's flat steps read, its chime sits on its pattern, the freeze chip lands felt; Hostile's check stamps on the round's ding; the trait ring dings as it lifts; You's level counts up with its stamp and a new badge dings when scrolled to; Settings' Haptics switch demos itself.
+     - [Timothy] A blind listen: does `ding` on a better line said remind you of another app? If yes, it moves to bell or a lower glass.
+     - [Timothy] iPhone Safari: the silent switch on means nothing plays; music keeps playing under a ding; the huge tier's `air` is there on the first boss or mastered of a visit; answer rows tick under the finger and still pick once; with no haptics in Safari, the glance still lands on sound and motion alone, and with reduced motion and sound off you can still count the stars.
+     - [either] Android Chrome, if one is at hand: each pattern lands with its sound; a top moment cuts a lower one; a cheap ERM phone feels the 20 ms pulses and a price stair drag's detents are not too much; Continue on the streak moment is felt as one tap.
+     - [either] Bluetooth headphones: the stars still land on their frames (latency compensation is capped at 150 ms).
   4. Turn text size up two steps (#451). Is the gap over the first row deeper than at the default size? On a Dynamic Island phone, does the recording clock sit 4px under the card (`WAVE_H`)?
   5. Check the tab swipe no longer jumps under the finger (#465, #466).
   6. Read the Home Screen mic-help wording.
@@ -58,7 +65,7 @@ How to use this file: read it top to bottom. Sections and the lines inside them 
 - Left, on Timothy: the Mac sitting (runbook steps 1 to 11) and the Apple Developer account.
 - Left, once the account exists: Sign in with Apple (Guideline 4.8, Timothy 11 Nov: "ill add a sign in with apple once we move to native"); the App Store product at A$12.99 and its in-app purchase (3.1.1), with StoreKit's restore answering `ethos:restore-purchases` (the shell answers at once today); a server path that turns Apple's notifications into Premium (`premium_source` allows only 'code' or 'stripe', supabase/migrations/0012_price_ladder.sql:41); native push for reminders (@capacitor/push-notifications and an APNs key; the web view has no Web Push); the App Store page and the review notes (runbook step 19).
 - Blocked by: the Apple Developer account. A link inside the app to the cheaper web price also waits until 1 Mar 2027 (see Deadlines).
-- Haptics are ready for the shell (#571, docs/haptics.md). Left for it: iOS mutes the Taptic Engine while audio records, so the take's start and stop are felt only if the app sets `AVAudioSession.setAllowHapticsAndSystemSoundsDuringRecording(true)`; decide that with the recorder's audio in hand.
+- Haptics in the shell (#571, #589 to #599): the Ethos plugin plays the 23 AHAP patterns on the engine's clock, the old primitives where it cannot. `setAllowHapticsAndSystemSoundsDuringRecording` stays false (#587): the take's start is felt on Record's press before the mic opens and its stop after it closes. Left: [Claude] add `swift test --package-path native/ios-tests` (Apple's reader over every pattern, #597) to .github/workflows/ios.yml's Mac job once the App Store wave's rewrite of that file has landed; the first push touching native/ proves the plugin compiles, since nothing here ran Xcode.
 
 **Marketing site** (build order step 5, after payments). [either] L
 - Today: /about, /privacy and /terms live in app/(marketing) (#283). There is no App Store page.
@@ -145,6 +152,14 @@ How to use this file: read it top to bottom. Sections and the lines inside them 
 - Badges and /active ignore a day kept by two recordings (#518): lib/achievements.ts:60 and lib/active.ts:138 call computeStreak without kept days. Decide whether badges count bridged days, then pass the kept days in, with tests.
 - On a repair day, Today's chip shows a lit 1 until the second recording turns it to 6, and Today says nothing about the repair (#518).
 - Decide: a 0-star recording earns 0 XP but still lights the streak (lib/streak.ts:53, #510). Either require star 1, as the repair rule does (#518), or keep it as is. Also line up the two word counts.
+
+**Sound and haptics** (the YAY wave, #574 to #623)
+- [Claude] S. If Timothy still calls it quiet after TestFlight: the stars and `three` go louder only by being shorter or less peaky (recipe notes, not gains), or by relaxing the climb gate (#576). Measure the loudest glance against a typical take's playback while there (plan section 4's rule, unmeasured).
+- [Claude] M. Android's haptic timers run late by the glance's own long tasks: the rewards read 530 to 640 ms in runs 50 to 120 ms, and a line crossing inside it (S2's at 543) was felt up to 140 ms late. Cut that read's main-thread work.
+- [Claude] M. "Unit done" (#609) needs a unit model for content/lessons.ts; the glance's `unit` flag waits for it.
+- [Claude] S. The kit's weight: the YAY code adds 3 to 14 kB to a route's first load (the recorder 410 to 424 kB, the say test +13, You +11), from lib/sound.ts, lib/sound-recipes.ts and lib/haptics.ts roughly doubling. Load the AHAP scores and the recipes of the rare tiers on first use if Speed asks for it.
+- [Claude] S. Owed-once values are per phone, not per account (#588): a second account on the same phone could hear a level or badge it earned before. Key them by account if it is ever reported.
+- [Claude] S. Stale gates against today's walk: check-onboarding stops at "When do you want your minute?", check-room still expects the hour question, check-corners seeds the plan's step 6 though the plan's Next opens the pact first (#552). Bring them to the walk as it is.
 
 **Counts, reminders, Say it better**
 - Pick one pause count for the whole app. Today, Since day one counts every pause before a sentence, "Most pauses yet" counts only the ones that landed (#523), and "Held the room" counts any held pause (lib/achievements.ts:130). The change has to respect #422 (nothing stored is rescored).

@@ -6,8 +6,14 @@ import { ErrorLine } from "@/components/ui/ErrorState";
 import { ActionRow, InfoRow, InfoRowSkeleton, LinkRow, PAGE_CLASS, Section } from "@/components/settings/Rows";
 import { ManageSheet } from "@/components/premium/ManageSheet";
 import { SettingsPlanRow, SettingsPlanRowSkeleton } from "@/components/premium/PlanCard";
+import { premiumOffered } from "@/lib/app-money";
+import { NEEDS_ACCOUNT } from "@/lib/billing-client";
 import { fetchProfile } from "@/lib/client-data";
+import { forgetProfile } from "@/lib/held";
+import { isNativeApp } from "@/lib/native";
+import { restorePlan, storeAvailable, type PlanOutcome } from "@/lib/native-store";
 import { keepPlanHint, readPlanHint, settingsRowSlot } from "@/lib/plan-hint";
+import { STORE_COPY, otherAccountLine } from "@/lib/plan-view";
 import { usePlan, useStripeReturn, useStripeReturns, type ProfileRead } from "@/lib/use-plan";
 import { useAccount } from "@/lib/use-account";
 import { restoreOffered } from "@/lib/settings-index";
@@ -18,10 +24,38 @@ import { restoreOffered } from "@/lib/settings-index";
  * receipts; back from the portal, one sync takes the row Stripe has now.
  * A free account sees Free and the way to Premium. Managing a plan is a
  * utility, so the page stays neutral; plum is only the mark (DESIGN).
- * Restore purchases is drawn only inside the native build, where an App
- * Store plan would be restored; on the web Stripe and the account hold
- * the plan on every device.
+ *
+ * Restore purchases is drawn only inside the app, on a build that carries
+ * the App Store's purchase (lib/native-store.ts `storeAvailable`), and not
+ * under fallback B (lib/app-money.ts `premiumOffered`), which takes See
+ * Premium out of the app with it; on the web Stripe and the account hold
+ * the plan on every device. Its tap asks Apple (it may ask for the Apple
+ * Account's password), sends what Apple holds to the server, says what
+ * came of it under the row, and reads the plan again (design.md A10;
+ * between two guest accounts the plan moves to this one, C15).
  */
+/** What a Restore came to, said under its row; null says nothing (a cancel at Apple's prompt). */
+function restoreLine(out: PlanOutcome): string | null {
+  switch (out.status) {
+    case "on":
+      return STORE_COPY.have;
+    case "none":
+      return STORE_COPY.none;
+    case "other":
+      return otherAccountLine(out.account);
+    case "needsAccount":
+      return NEEDS_ACCOUNT;
+    case "pending":
+      return STORE_COPY.pending;
+    case "kept":
+      return out.error ?? STORE_COPY.kept;
+    case "failed":
+      return STORE_COPY.restoreFailed;
+    default:
+      return null;
+  }
+}
+
 export default function PlanPage() {
   const { account } = useAccount();
   const [profileRead, setProfileRead] = useState<ProfileRead>("loading");
@@ -33,10 +67,16 @@ export default function PlanPage() {
      subscriber's row holds its place from the first frame. */
   const [hint, setHint] = useState(false);
   const [native, setNative] = useState(false);
+  /** The App Store sells here: Restore purchases has something to ask. */
+  const [store, setStore] = useState(false);
   const [restoring, setRestoring] = useState(false);
+  /** What the last Restore came to, under its row. */
+  const [restored, setRestored] = useState<string | null>(null);
   useLayoutEffect(() => {
     setHint(readPlanHint());
-    setNative(restoreOffered(navigator.userAgent));
+    const inApp = restoreOffered(navigator.userAgent) || isNativeApp();
+    setNative(inApp);
+    setStore(inApp && storeAvailable() && premiumOffered(true));
   }, []);
   useEffect(() => {
     fetchProfile()
@@ -55,7 +95,17 @@ export default function PlanPage() {
     <main className={PAGE_CLASS}>
       <ScreenHeader title="Plan" back={{ href: "/settings", label: "Settings" }} />
 
-      <Section title="Your plan" className="mt-5">
+      <Section
+        title="Your plan"
+        className="mt-5"
+        footer={
+          store && restored ? (
+            <span role="status" data-look="restore-line" className="arrive block">
+              {restored}
+            </span>
+          ) : undefined
+        }
+      >
         {slot === "error" ? (
           <div className="group-row">
             <ErrorLine onRetry={plan.retry}>Your plan didn&apos;t load.</ErrorLine>
@@ -71,26 +121,22 @@ export default function PlanPage() {
         ) : (
           <>
             <InfoRow label="Plan" value="Free" />
-            <LinkRow href="/you?paywall=1" label="See Premium" />
+            {premiumOffered(native) && <LinkRow href="/you?paywall=1" label="See Premium" />}
           </>
         )}
-        {native && (
+        {store && (
           <ActionRow
-            label={restoring ? "Restoring…" : "Restore purchases"}
+            label={restoring ? STORE_COPY.restoring : "Restore purchases"}
             onClick={() => {
+              if (restoring) return;
               setRestoring(true);
-              // The native shell restores through the App Store and answers
-              // with ethos:restore-purchases-done; a shell that never answers
-              // never leaves the row held (#479 review).
-              const done = () => {
-                window.clearTimeout(timer);
-                window.removeEventListener("ethos:restore-purchases-done", done);
+              setRestored(null);
+              void restorePlan().then((out) => {
                 setRestoring(false);
+                setRestored(restoreLine(out));
+                if (out.status === "on") forgetProfile();
                 plan.retry();
-              };
-              const timer = window.setTimeout(done, 20_000);
-              window.addEventListener("ethos:restore-purchases-done", done);
-              window.dispatchEvent(new CustomEvent("ethos:restore-purchases"));
+              });
             }}
             disabled={restoring}
           />

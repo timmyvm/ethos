@@ -4,29 +4,48 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { IconBoss, IconBubble, IconMic, IconStopwatch, IconTrend } from "@/components/Icon";
 import { PremiumMark } from "@/components/PremiumMark";
+import { Morph } from "@/components/premium/ManageSheet";
 import { Price } from "@/components/premium/PlanCard";
 import { Stair } from "@/components/premium/Stair";
 import { Overlay, useOverlayClose } from "@/components/ui/Overlay";
+import { TapTick } from "@/components/ui/TapTick";
 import { FREE_ALLOWANCE, SCORED_BENEFIT } from "@/lib/allowance-copy";
-import { checkoutHere, codeHere, ladderHere, portalHere } from "@/lib/app-money";
+import { checkoutHere, codeHere, ladderHere, portalHere, premiumOffered } from "@/lib/app-money";
 import { useAttempts } from "@/lib/attempt";
 import { currentPath, openPortal, startCheckout } from "@/lib/billing-client";
 import {
   APP_PAYWALL_COPY,
+  APPLE_EULA_URL,
   MANAGE_COPY,
   PAYWALL_COPY,
   PENDING_LINE,
+  STORE_COPY,
   calendarFromToday,
   heldPlan,
   ladderSentence,
   paywallStep,
   planView,
+  otherAccountLine,
   stepLabels,
+  storeTerms,
   unpaidLine,
   type PlanView,
 } from "@/lib/plan-view";
+import { fetchProfile } from "@/lib/client-data";
+import { haptic } from "@/lib/haptics";
 import { forgetProfile } from "@/lib/held";
 import { isNativeApp } from "@/lib/native";
+import {
+  PREMIUM_PRODUCT_ID,
+  accountId,
+  buyPremium,
+  products,
+  restorePlan,
+  storeAvailable,
+  type PlanOutcome,
+  type StoreProduct,
+} from "@/lib/native-store";
+import { videoOffered } from "@/lib/pose-client";
 import { usePaywallHeadStays } from "@/lib/paywall-head";
 import { withPortalReturn } from "@/lib/plan-return";
 import { prefersReducedMotion } from "@/lib/prefs";
@@ -65,10 +84,21 @@ import { readBilling } from "@/lib/use-plan";
  *
  * Inside the iPhone app none of that is drawn (lib/app-money.ts, plan
  * P1): no ladder, no Start, no code, no Stripe, whatever the flag says,
- * because the App Store sells Premium there or nothing does (3.1.1). Until
- * the App Store's purchase is in the build, the app's sheet is the
- * benefits and one line, "Premium can't be bought in this version of the
- * app.", closed with Done.
+ * because the App Store sells Premium there or nothing does (3.1.1).
+ *
+ * On a build that carries the App Store's purchase (lib/native-store.ts
+ * `storeAvailable`, plan C1; design.md A13; App Review 3.1.2) the sheet
+ * sells it: the benefits, less "Presence on video" (never offered on an
+ * iPhone or iPad), then where the stair stands on the web the
+ * subscription's name and length over StoreKit's price, the sheet's
+ * largest figure; in the shelf the renewal over Subscribe, then Restore,
+ * the Terms of Use (Apple's standard licence, plan C13), Privacy and Not
+ * yet in one row, both legal pages opening over the sheet. An account
+ * already unlocked sees "You're in" and no Subscribe. A plan the server
+ * finds on another Ethos account says whose (masked) with "Sign in to
+ * it". A build without it (5.1 and 7 on TestFlight) keeps the one line,
+ * "Premium can't be bought in this version of the app.", closed with
+ * Done.
  */
 
 /** What a surface asks the sheet to say: its name, and what continues. */
@@ -118,6 +148,19 @@ export const BENEFITS = [
 ];
 
 /**
+ * "Presence on video": only where a take can be Voice + Video at all
+ * (lib/pose-client.ts `videoOffered`), which is never on an iPhone or
+ * iPad and never in the app. The sheet sells nothing the device it is on
+ * cannot give (2.3.1(a), 3.1.1; plan C1), so there it has four rows.
+ */
+export const VIDEO_BENEFIT = BENEFITS[1];
+
+/** The rows this device's sheet shows: all five where video is offered, four elsewhere. */
+export function benefitsFor(video: boolean): typeof BENEFITS {
+  return video ? BENEFITS : BENEFITS.filter((b) => b !== VIDEO_BENEFIT);
+}
+
+/**
  * The line under the mark: what was tapped, without saying "premium" a
  * second time and without a ' · ' compound (PRINCIPLES 4). The surfaces
  * pass strings like "Full history · premium", "Tight timer · premium
@@ -138,6 +181,13 @@ export function reasonLine(reason: string): string {
 }
 
 type Phase = "ready" | "busy" | "error" | "needsAccount" | "code";
+
+/**
+ * The App Store's sheet, inside the app (plan C1): the product loading,
+ * ready, missing; a purchase or a restore out; Ask to Buy waiting; the
+ * plan on another account; an account already unlocked.
+ */
+type StorePhase = "loading" | "ready" | "noProduct" | "busy" | "restoring" | "other" | "have";
 
 /** The paywall's ladder rises once the sheet has nearly settled. */
 const LADDER_RISE_DELAY_MS = 180;
@@ -196,6 +246,17 @@ export function Paywall({
   // ladder is never drawn in the app for even one frame.
   const [native] = useState(isNativeApp);
   const checkout = checkoutHere(native, CHECKOUT_OPEN);
+  // The App Store sells Premium here: the app, on a build that carries the
+  // store's plugin, unless fallback B has taken Premium out of the app.
+  const [sells] = useState(() => native && storeAvailable() && premiumOffered(native));
+  const [benefits] = useState(() => benefitsFor(!native && videoOffered(false)));
+  const [store, setStore] = useState<StorePhase>("loading");
+  const [product, setProduct] = useState<StoreProduct | null>(null);
+  const productRef = useRef<StoreProduct | null>(null);
+  productRef.current = product;
+  /** The shelf's one line about the store: waiting, kept, nothing to restore, a failure. */
+  const [storeLine, setStoreLine] = useState<{ text: string; alert: boolean } | null>(null);
+  const [otherAccount, setOtherAccount] = useState<string | null>(null);
   const [step, setStep] = useState(1);
   const [phase, setPhase] = useState<Phase>("ready");
   const [error, setError] = useState<string | null>(null);
@@ -253,6 +314,31 @@ export function Paywall({
       live = false;
     };
   }, [today, checkout]);
+  /* The App Store's price, and whether this account already has Premium
+     (then "You're in", never Subscribe: 3.1.2(b)). */
+  const loadProduct = useCallback(async () => {
+    setStore("loading");
+    const out = await products([PREMIUM_PRODUCT_ID]);
+    const found = out.status === "ok" ? out.products.find((p) => p.id === PREMIUM_PRODUCT_ID) ?? null : null;
+    setProduct(found);
+    setStore((s) => (s === "loading" ? (found ? "ready" : "noProduct") : s));
+  }, []);
+  useEffect(() => {
+    if (!sells) return;
+    let live = true;
+    void loadProduct();
+    fetchProfile()
+      .then((p) => {
+        if (live && p?.premium) setStore("have");
+      })
+      .catch(() => {
+        // Unread, the sheet sells as it would; the server never sells a second plan.
+      });
+    return () => {
+      live = false;
+    };
+  }, [sells, loadProduct]);
+
   // The scrolling part fades at its foot while there is more under it.
   const scroller = useRef<HTMLDivElement>(null);
   const [more, setMore] = useState(false);
@@ -272,14 +358,14 @@ export function Paywall({
   // a held plan's note) keeps the ladder in sight just above it: the
   // part scrolls to its end.
   useEffect(() => {
-    if (phase !== "code" && phase !== "needsAccount" && phase !== "error" && !held) return;
+    if (phase !== "code" && phase !== "needsAccount" && phase !== "error" && !held && !storeLine && store !== "other") return;
     const el = scroller.current;
     if (!el) return;
     const frame = requestAnimationFrame(() =>
       el.scrollTo({ top: el.scrollHeight, behavior: prefersReducedMotion() ? "auto" : "smooth" })
     );
     return () => cancelAnimationFrame(frame);
-  }, [phase, held]);
+  }, [phase, held, storeLine, store]);
 
   useEffect(() => {
     const el = scroller.current;
@@ -289,7 +375,7 @@ export function Paywall({
     ro.observe(el);
     for (const child of Array.from(el.children)) ro.observe(child);
     return () => ro.disconnect();
-  }, [measure, phase, unlocked]);
+  }, [measure, phase, unlocked, store, storeLine]);
 
   // Back from Stripe through the browser's back/forward cache, the page
   // is restored as it was left: "One moment…" on a sheet nobody is
@@ -387,6 +473,84 @@ export function Paywall({
     setPhase("error");
   }
 
+  /** Premium is on: said in the sheet, felt, then the page behind it reads again. */
+  function landUnlocked() {
+    setUnlocked(true);
+    forgetProfile();
+    haptic("purchaseDone");
+    setTimeout(() => (onUnlocked ? onUnlocked() : window.location.reload()), 900);
+  }
+
+  /** What a purchase or a restore came to, said in the shelf. */
+  function landStore(out: PlanOutcome, from: "buy" | "restore") {
+    // Back to where the product's read left it (a restore can land while it is still out).
+    setStore((s) => (s === "busy" || s === "restoring" ? (productRef.current ? "ready" : "noProduct") : s));
+    switch (out.status) {
+      case "on":
+        landUnlocked();
+        return;
+      case "other":
+        setOtherAccount(out.account);
+        setStore("other");
+        return;
+      case "needsAccount":
+        setPhase("needsAccount");
+        return;
+      case "none":
+        setStoreLine({ text: STORE_COPY.none, alert: false });
+        return;
+      case "pending":
+        setStoreLine({ text: STORE_COPY.pending, alert: false });
+        return;
+      case "kept":
+        setStoreLine({ text: out.error ?? STORE_COPY.kept, alert: false });
+        return;
+      case "cancelled":
+        return;
+      case "unavailable":
+        setStoreLine({ text: APP_PAYWALL_COPY.unavailable, alert: false });
+        return;
+      default:
+        haptic("error");
+        setStoreLine({ text: from === "buy" ? STORE_COPY.failed : STORE_COPY.restoreFailed, alert: true });
+    }
+  }
+
+  /**
+   * Subscribe: StoreKit's sheet, then the server, then the transaction is
+   * finished (lib/native-store.ts `buyPremium`). The purchase runs to its
+   * end whatever happens to this sheet; leaving it only stops the words.
+   */
+  async function subscribe() {
+    if (store === "busy" || store === "restoring") return;
+    if (!product) {
+      if (store === "noProduct") void loadProduct();
+      return;
+    }
+    const me = await accountId();
+    if (!me) {
+      setPhase("needsAccount");
+      return;
+    }
+    const id = attempts.start();
+    setStore("busy");
+    setStoreLine(null);
+    const out = await buyPremium(me);
+    if (!attempts.live(id)) return;
+    landStore(out, "buy");
+  }
+
+  /** Restore, from its tap only: Apple's sync may ask for the Apple Account's password (design.md A10). */
+  async function restoreTap() {
+    if (store === "busy" || store === "restoring") return;
+    const id = attempts.start();
+    setStore("restoring");
+    setStoreLine(null);
+    const out = await restorePlan();
+    if (!attempts.live(id)) return;
+    landStore(out, "restore");
+  }
+
   async function redeem(e: React.FormEvent) {
     e.preventDefault();
     if (!code.trim() || redeeming || !codeHere(native || isNativeApp())) return;
@@ -425,6 +589,9 @@ export function Paywall({
   // With checkout live, a second row under the shelf: the code (or, in
   // the code's own form, the way back to Start) beside "Not yet".
   const twoUp = checkout && !unlocked && phase !== "needsAccount";
+
+  /* What the App Store's shelf holds, so a change glides (ShelfMorph). */
+  const shelfId = unlocked || store === "have" ? "in" : phase === "needsAccount" ? "account" : store === "other" ? "other" : "buy";
 
   // The tier's own mark, once, then what was tapped. The reason never
   // says "premium" again (reasonLine). Above the scroll where the screen
@@ -484,7 +651,7 @@ export function Paywall({
               the top, 8 under the shelf): at 375x667 the stair stands
               where it stood before the move. */}
           <ul className={`${headStays ? "" : "mt-4 "}space-y-2 text-body leading-snug text-cream/85`}>
-            {BENEFITS.map(({ Glyph, text }, i) => (
+            {benefits.map(({ Glyph, text }, i) => (
               <li key={i} className="flex items-start gap-3">
                 <span aria-hidden className="mt-px shrink-0 text-cream/60">
                   <Glyph size={18} />
@@ -555,7 +722,8 @@ export function Paywall({
           <p role="status" className="sr-only">
             {spoken}
           </p>
-          {native ? (
+          <ShelfMorph on={sells} id={shelfId}>
+          {native && !sells ? (
             /* The app, while this build sells nothing: the one fact where
                the renewal terms stand on the web, and the sheet's way out
                as its one tap, the way an information sheet closes. No
@@ -567,11 +735,111 @@ export function Paywall({
               </p>
               <SheetDone onClose={onClose} />
             </>
-          ) : unlocked ? (
-            <div role="status" className="arrive rounded-card bg-cream/10 p-5 text-center">
-              <div className="font-display text-title">{PAYWALL_COPY.unlockedTitle}</div>
-              <p className="mt-1 text-caption text-cream/70">{PAYWALL_COPY.unlockedLine}</p>
-            </div>
+          ) : unlocked || store === "have" ? (
+            <>
+              <div role="status" data-look="paywall-youre-in" className="arrive rounded-card bg-cream/10 p-5 text-center">
+                <div className="font-display text-title">{PAYWALL_COPY.unlockedTitle}</div>
+                <p className="mt-1 text-caption text-cream/70">{unlocked ? PAYWALL_COPY.unlockedLine : STORE_COPY.have}</p>
+              </div>
+              {!unlocked && <SheetDone onClose={onClose} className="mt-3" />}
+            </>
+          ) : sells && phase !== "needsAccount" ? (
+            store === "other" ? (
+              <>
+                {/* The plan is another Ethos account's: whose, masked, and
+                    the way to it, which brings them back to this sheet. */}
+                <p role="status" data-look="paywall-other" className="arrive rounded-control bg-cream/10 p-4 text-body leading-snug text-cream/85">
+                  {otherAccountLine(otherAccount)}
+                </p>
+                <Link href={authHref("signin", here)} className={`${ACTION_TONAL_CLASS} mt-3`}>
+                  {STORE_COPY.signInToIt}
+                </Link>
+                <NotYet onClose={onClose} label={STORE_COPY.notNow} className="font-display mt-1 min-h-11 w-full text-link text-cream/70" />
+              </>
+            ) : (
+              <>
+                {/* The App Store's subscription, in the shelf so the price,
+                    Subscribe and the row under it share the first screen on
+                    the smallest phone: its name and length over StoreKit's
+                    price, the largest figure on the sheet (3.1.2: "the
+                    amount that will be billed must be the most prominent
+                    pricing element"). The price's line is held while
+                    StoreKit answers, so nothing moves. */}
+                <section aria-labelledby="paywall-store-name" className="mb-3">
+                  <h3 id="paywall-store-name" className="detail-head text-cream">
+                    {STORE_COPY.name}
+                  </h3>
+                  {store === "noProduct" ? (
+                    <p role="alert" className="mt-1 text-body leading-snug text-cream/85">
+                      {STORE_COPY.noProduct}
+                    </p>
+                  ) : (
+                    <p data-look="paywall-price" className="mt-1 flex items-baseline gap-2 text-cream">
+                      {product ? (
+                        <span className="font-display text-num-l tabular-nums">{product.displayPrice}</span>
+                      ) : (
+                        <span aria-hidden className="relative font-display text-num-l">
+                          <span className="invisible">A$12.99</span>
+                          <span className="absolute inset-y-[12%] left-0 w-full rounded-[6px] bg-cream/15 motion-safe:animate-pulse" />
+                        </span>
+                      )}
+                      <span className="text-body text-cream/70">{STORE_COPY.perMonth}</span>
+                    </p>
+                  )}
+                </section>
+                {storeLine && (
+                  <p
+                    role={storeLine.alert ? "alert" : "status"}
+                    data-look="paywall-store-line"
+                    className={`arrive mb-3 text-caption leading-relaxed ${storeLine.alert ? "text-terracotta-300" : "text-cream/80"}`}
+                  >
+                    {storeLine.text}
+                  </p>
+                )}
+                {/* The renewal and who bills it, 8px over the tap that
+                    agrees to them, at StoreKit's own price. */}
+                {product && (
+                  <p data-look="paywall-terms" className="mb-2 text-link font-medium text-white/72">
+                    {storeTerms(product.displayPrice)}
+                  </p>
+                )}
+                {/* Busy is aria-disabled, never disabled: a disabled
+                    button drops the keyboard's focus to <body>. */}
+                <button
+                  type="button"
+                  data-look="paywall-subscribe"
+                  onClick={() => void subscribe()}
+                  aria-disabled={store === "loading" || store === "busy" || store === "restoring" || undefined}
+                  aria-busy={store === "busy" || undefined}
+                  className={`${ACTION_TONAL_CLASS} relative`}
+                >
+                  {store === "busy" ? STORE_COPY.busy : store === "noProduct" ? STORE_COPY.tryAgain : STORE_COPY.subscribe}
+                  {store === "ready" && <TapTick moment="primary" />}
+                </button>
+                {/* One row under the tap (design.md A13): Restore (Apple
+                    wants it on the purchase screen), the Terms of Use and
+                    Privacy, which open over the sheet so it stays, and
+                    the sheet's way out. */}
+                <div data-look="paywall-links" className="-mx-1 mt-1 flex items-center justify-between">
+                  <button
+                    type="button"
+                    onClick={() => void restoreTap()}
+                    aria-disabled={store === "busy" || store === "restoring" || undefined}
+                    aria-busy={store === "restoring" || undefined}
+                    className={STORE_LINK}
+                  >
+                    {store === "restoring" ? STORE_COPY.restoring : STORE_COPY.restore}
+                  </button>
+                  <a href={APPLE_EULA_URL} target="_blank" rel="noopener noreferrer" className={STORE_LINK}>
+                    {STORE_COPY.termsOfUse}
+                  </a>
+                  <a href="/privacy" onClick={openOverSheet} className={STORE_LINK}>
+                    {STORE_COPY.privacy}
+                  </a>
+                  <NotYet onClose={onClose} className={STORE_LINK} />
+                </div>
+              </>
+            )
           ) : phase === "code" ? (
             <form onSubmit={redeem} className="reveal">
               {!checkout && <p className="text-caption leading-relaxed text-cream/70">{PAYWALL_COPY.codeSoon}</p>}
@@ -703,16 +971,17 @@ export function Paywall({
               )}
             </>
           )}
+          </ShelfMorph>
 
-          {!twoUp && !unlocked && !native && (
+          {!twoUp && !unlocked && (!native || (sells && phase === "needsAccount")) && (
             <NotYet onClose={onClose} className="font-display mt-1 min-h-11 w-full text-link text-cream/70" />
           )}
           {/* 2px under "Not yet"'s 44px hit area, whose own air already
               parts them: the caption read at 13 (E08) took a pixel from
               the scroll over this shelf, and on a 375x667 phone the
               stair's columns stand right at its edge. */}
-          {!native && (
-            <p className={`${unlocked ? "mt-3" : "mt-0.5"} text-center text-caption text-balance text-cream/60`}>{PAYWALL_COPY.closing}</p>
+          {(!native || sells) && (
+            <p className={`${unlocked || store === "have" ? "mt-3" : "mt-0.5"} text-center text-caption text-balance text-cream/60`}>{PAYWALL_COPY.closing}</p>
           )}
         </div>
       </div>
@@ -726,21 +995,52 @@ export function Paywall({
  * one way out with a name on it was the one that cut to nothing. The
  * sheet's own exit abandons a request in flight (Overlay's `onLeave`).
  */
-function NotYet({ onClose, className }: { onClose: () => void; className: string }) {
+function NotYet({ onClose, className, label = PAYWALL_COPY.notYet }: { onClose: () => void; className: string; label?: string }) {
   const close = useOverlayClose(onClose);
   return (
     <button type="button" onClick={close} className={className}>
-      {PAYWALL_COPY.notYet}
+      {label}
     </button>
   );
 }
 
-/** The app's sheet, while this build sells nothing, closes as an information sheet does: Done, the way Not yet leaves. */
-function SheetDone({ onClose }: { onClose: () => void }) {
+/**
+ * The app's sheet closes as an information sheet does where there is
+ * nothing to buy (this build sells nothing, or the account already has
+ * Premium): Done, the way Not yet leaves.
+ */
+function SheetDone({ onClose, className = "" }: { onClose: () => void; className?: string }) {
   const close = useOverlayClose(onClose);
   return (
-    <button type="button" onClick={close} data-look="paywall-done" className={ACTION_TONAL_CLASS}>
+    <button type="button" onClick={close} data-look="paywall-done" className={`${ACTION_TONAL_CLASS} ${className}`}>
       {APP_PAYWALL_COPY.done}
     </button>
   );
+}
+
+/**
+ * The App Store's shelf changes in place (Subscribe to "You're in", the
+ * plan on another account, the account ask): its height glides and its
+ * contents cross-fade (Morph, the manage sheet's), so the sheet's top
+ * edge never jumps. The web's shelf is as it was.
+ */
+function ShelfMorph({ on, id, children }: { on: boolean; id: string; children: React.ReactNode }) {
+  return on ? <Morph id={id}>{children}</Morph> : <>{children}</>;
+}
+
+/** The App Store sheet's link row: a 44px target each, in the shelf's quiet voice. */
+const STORE_LINK = "font-display inline-flex min-h-11 shrink-0 items-center whitespace-nowrap px-1 text-link text-cream/70 aria-disabled:text-cream/40";
+
+/**
+ * Privacy, from the App Store sheet: in the app it opens in the system
+ * browser's sheet over the app, as the Terms of Use do, so the Premium
+ * sheet is still there when it closes. Anywhere else it is a link.
+ */
+function openOverSheet(e: React.MouseEvent<HTMLAnchorElement>) {
+  if (!isNativeApp() || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+  e.preventDefault();
+  const url = new URL("/privacy", window.location.origin).href;
+  void import("@capacitor/browser")
+    .then(({ Browser }) => Browser.open({ url, presentationStyle: "popover" }))
+    .catch(() => window.location.assign("/privacy"));
 }

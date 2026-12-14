@@ -14,6 +14,21 @@
  * never flashes the ladder; /api/redeem refuses the shell's agent. On the
  * web every one of those is as it was.
  *
+ * Those legs run on the stand-in bridge with no plugin behind it: a build
+ * without the App Store's purchase (5.1 and 7 on TestFlight), whose sheet
+ * says "Premium can't be bought in this version of the app." The App
+ * Store's legs (plan C1) add capgo's NativePurchases to the bridge, priced
+ * "US$9.99" by a fake StoreKit so the price on screen is provably
+ * StoreKit's and never lib/pricing.ts's, and answer
+ * /api/billing/apple/verify per leg: the sheet's disclosures (3.1.2: the
+ * name and length, the price as its largest figure, the renewal, Restore,
+ * the Terms of Use and Privacy), four benefits in the app and five on the
+ * web, a purchase verified before it is finished, an unlocked account's
+ * "You're in", the plan on another account named masked, Restore with
+ * nothing to restore, the 320x568 fit, Terms' App Store section, Settings'
+ * Restore purchases, and an App Store plan on You, the manage sheet and
+ * Settings in each of Apple's states.
+ *
  * Run it on a build with checkout off and again on one with
  * NEXT_PUBLIC_CHECKOUT_OPEN=1 (the web's launch switch, STATE.md): it
  * tells the two apart from the web's Start, and the app's legs must pass
@@ -25,7 +40,7 @@
  *     LOOK_BASE=http://localhost:3124 node scripts/check-app-money.mjs
  */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
-import { billingApiRoute, billingMode, json, resetPlan, seed, session, supabaseRoute } from "./look-fixtures.mjs";
+import { billingApiRoute, billingMode, json, profile, resetPlan, seed, session, supabaseRoute } from "./look-fixtures.mjs";
 
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3124";
 const UA =
@@ -48,7 +63,7 @@ const OUTSIDE = /\/api\/billing\/(checkout|portal|resume)|\/api\/redeem|stripe\.
 
 const browser = await chromium.launch({ args: ["--font-render-hinting=none"] });
 
-async function open({ app, plan = "free", seen = null, w = 390, h = 844, watchMain = false }) {
+async function open({ app, plan = "free", seen = null, w = 390, h = 844, watchMain = false, store = null }) {
   resetPlan(plan);
   billingMode.checkout = "account";
   const context = await browser.newContext({
@@ -60,14 +75,16 @@ async function open({ app, plan = "free", seen = null, w = 390, h = 844, watchMa
   await context.route("**/api/billing/**", billingApiRoute);
   await context.route("**/api/push", (route) => route.fulfill(json({ ok: true })));
   await context.route(/stripe\.(com|test)/, (route) => route.fulfill({ status: 200, body: "stripe" }));
-  await context.addInitScript(seed, { theme: "light", session, seen });
-  if (app) {
+  // A Supabase account id is a UUID, which StoreKit's appAccountToken must be; the fixtures' is "u1".
+  await context.addInitScript(seed, { theme: "light", session: store ? STORE_SESSION : session, seen });
+  if (app && !store) {
     await context.addInitScript(() => {
       // What the shell injects before the page's first script.
       window.webkit = { messageHandlers: { bridge: { postMessage() {} } } };
       window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", Plugins: {} };
     });
   }
+  if (app && store) await withStore(context, store);
   if (watchMain) {
     // Every text main ever held, from the first parse: a ladder drawn for
     // one frame and taken away again is still caught.
@@ -108,6 +125,7 @@ const said = (page, sel) =>
   }, sel);
 
 const SHEET = '[role="dialog"][aria-label="Premium"]';
+const STORE_SESSION = { ...session, user: { ...session.user, id: "6f1d2c3a-0b4e-4f5a-9c8d-7e6f5a4b3c2d" } };
 
 // ---------------------------------------------------------------------------
 // The Premium sheet from every opener
@@ -320,6 +338,293 @@ for (const app of [true, false]) {
   ok(`${shell}, terms: coins, stars, streaks and scores are never for sale`, /never for sale/.test(main));
   ok(`${shell}, terms: no page errors`, errors.length === 0, errors.join(" | "));
   await context.close();
+}
+
+// ---------------------------------------------------------------------------
+// The App Store's sheet (plan C1): capgo's plugin on the bridge, StoreKit faked
+
+const DAY = 86_400_000;
+const isoIn = (d) => new Date(Date.now() + d * DAY).toISOString();
+/** App Store rows as migration 0042 keeps them, by Apple's state. */
+const APPLE_ROWS = {
+  renews: { status: 1, expires_at: isoIn(21), grace_until: null, auto_renew: true, billing_retry: false, revoked_at: null },
+  ending: { status: 1, expires_at: isoIn(21), grace_until: null, auto_renew: false, billing_retry: false, revoked_at: null },
+  grace: { status: 4, expires_at: isoIn(-2), grace_until: isoIn(14), auto_renew: true, billing_retry: true, revoked_at: null },
+  retry: { status: 3, expires_at: isoIn(-20), grace_until: isoIn(-4), auto_renew: true, billing_retry: true, revoked_at: null },
+  ended: { status: 2, expires_at: isoIn(-9), grace_until: null, auto_renew: false, billing_retry: false, revoked_at: null },
+};
+
+/**
+ * The shell's bridge with capgo's NativePurchases on it (its methods as
+ * capacitor's PluginHeaders list them), a fake StoreKit behind it that
+ * records every call, and the server's App Store routes. `store`:
+ * `{ verify: "ok" | "other" | "down", purchase: "ok" | "pending", owned: bool, apple: state | null }`.
+ */
+async function withStore(context, store) {
+  await context.addInitScript((store) => {
+    const methods = ["getProducts", "purchaseProduct", "finishTransaction", "getPurchases", "restorePurchases", "manageSubscriptions", "getUnfinishedTransactions", "removeListener"];
+    const np = (window.__np = { calls: [], listeners: {} });
+    window.webkit = { messageHandlers: { bridge: { postMessage() {} } } };
+    window.Capacitor = {
+      isNativePlatform: () => true,
+      getPlatform: () => "ios",
+      Plugins: {},
+      PluginHeaders: [{ name: "NativePurchases", methods: [...methods.map((name) => ({ name, rtype: "promise" })), { name: "addListener", rtype: "callback" }] }],
+      nativePromise(plugin, method, options) {
+        np.calls.push({ plugin, method, options: JSON.parse(JSON.stringify(options ?? {})), t: performance.now() });
+        if (plugin !== "NativePurchases") return Promise.reject({ code: "UNIMPLEMENTED", message: "not in this stub" });
+        const tx = { transactionId: "2000000999000002", productIdentifier: "com.speakethos.app.premium.monthly", purchaseDate: new Date().toISOString(), jwsRepresentation: "eyJ.check.jws", willCancel: false };
+        if (method === "getProducts") {
+          return Promise.resolve({ products: [{ identifier: "com.speakethos.app.premium.monthly", title: "Ethos Premium", description: "", price: 9.99, priceString: "US$9.99", currencyCode: "USD", currencySymbol: "$", subscriptionPeriod: { numberOfUnits: 1, unit: 2 }, discounts: [], introductoryPrice: null }] });
+        }
+        if (method === "purchaseProduct") {
+          if (store.purchase === "pending") return Promise.reject({ message: "Transaction pending" });
+          return new Promise((r) => setTimeout(() => r({ ...tx, appAccountToken: options.appAccountToken, needsFinish: true }), 200));
+        }
+        if (method === "getPurchases") return Promise.resolve({ purchases: store.owned ? [tx] : [] });
+        if (method === "getUnfinishedTransactions") return Promise.resolve({ transactions: [] });
+        return Promise.resolve({});
+      },
+      nativeCallback(plugin, method, options, cb) {
+        np.calls.push({ plugin, method, options: JSON.parse(JSON.stringify(options ?? {})), t: performance.now() });
+        if (method === "addListener") np.listeners[options.eventName] = cb;
+        return String(np.calls.length);
+      },
+    };
+  }, store);
+  await appleRoutes(context, store);
+}
+
+/** The server's App Store side: verify per leg, and the account's App Store row and profile for `store.apple`. Registered after the fixtures' routes, so these answer first. */
+async function appleRoutes(context, store) {
+  await context.route("**/api/billing/apple/verify", (route) => {
+    const v = store.verify ?? "ok";
+    if (v === "other") return route.fulfill(json({ error: "This plan is on another Ethos account, t•••@gmail.com.", otherAccount: "t•••@gmail.com" }, 409));
+    if (v === "down") return route.fulfill(json({ error: "Ethos couldn't confirm the purchase yet. It's kept, and checked again when Ethos next opens." }, 503));
+    return route.fulfill(json({ premium: true, plan: { status: 1, expiresAt: isoIn(30), graceUntil: null, autoRenew: true, environment: "Sandbox" } }));
+  });
+  await context.route("http://supabase.local/rest/v1/apple_subscriptions**", (route) =>
+    route.fulfill(json(store.apple ? [{ original_transaction_id: "2000000999000001", product_id: "com.speakethos.app.premium.monthly", environment: "Sandbox", updated_at: isoIn(-1), ...APPLE_ROWS[store.apple] }] : []))
+  );
+  if (store.apple) {
+    const on = ["renews", "ending", "grace"].includes(store.apple);
+    await context.route("http://supabase.local/rest/v1/profiles**", (route) => {
+      const single = /vnd\.pgrst\.object/.test(route.request().headers()["accept"] ?? "");
+      const p = { ...profile, premium: on, premium_until: on ? isoIn(24) : null, premium_source: on ? "apple" : null };
+      return route.fulfill(json(single ? p : [p]));
+    });
+  }
+}
+
+const npCalls = (page, method) => page.evaluate((m) => window.__np.calls.filter((c) => c.plugin === "NativePurchases" && (!m || c.method === m)), method);
+const EULA = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/";
+const openSheet = async (page, path = "/you?paywall=1") => {
+  await page.goto(`${BASE}${path}`);
+  await settle(page);
+  const up = await page.waitForSelector(SHEET, { timeout: 12000 }).then(() => true, () => false);
+  await sleep(900);
+  return up;
+};
+const verifies = (page) => {
+  const seen = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/api/billing/apple/verify")) seen.push({ t: Date.now(), body: r.postData() });
+  });
+  return seen;
+};
+
+// The sheet from every opener: the disclosures, StoreKit's price, nothing outside the App Store.
+for (const [name, path, walk] of OPENERS) {
+  const { context, page, errors, outside } = await open({ app: true, store: {} });
+  await page.goto(`${BASE}${path}`);
+  await settle(page);
+  if (walk) await walk(page);
+  const up = await page.waitForSelector(SHEET, { timeout: 12000 }).then(() => true, () => false);
+  ok(`store, ${name}: the Premium sheet opens`, up);
+  if (!up) {
+    await context.close();
+    continue;
+  }
+  await sleep(1100);
+  const text = (await said(page, SHEET)) ?? "";
+  ok(`store, ${name}: StoreKit's price, never ours`, text.includes("US$9.99") && !/A\$/.test(text) && (await page.locator(`${SHEET} .stair`).count()) === 0, text.slice(0, 160));
+  ok(`store, ${name}: the name and length, the renewal and who bills it`, text.includes("Ethos Premium, monthly") && text.includes("Renews monthly at US$9.99 until you cancel. Billed to your Apple Account."));
+  ok(`store, ${name}: no code, nothing soon, no drop`, !CODE.test(text) && !SOON.test(text) && !DROP.test(text) && (await page.locator(`${SHEET} input`).count()) === 0);
+  const taps = (await page.locator(`${SHEET} button, ${SHEET} a`).allInnerTexts()).map((t) => t.trim()).filter(Boolean);
+  ok(`store, ${name}: Subscribe, Restore, Terms of Use, Privacy and Not yet`, ["Subscribe", "Restore", "Terms of Use", "Privacy", "Not yet"].every((t) => taps.includes(t)), taps.join("|"));
+  if (name === "You") {
+    const eula = await page.locator(`${SHEET} a`, { hasText: "Terms of Use" }).getAttribute("href");
+    const privacy = await page.locator(`${SHEET} a`, { hasText: /^Privacy$/ }).getAttribute("href");
+    ok("store: the Terms of Use are Apple's standard licence, and Privacy is ours", eula === EULA && privacy === "/privacy", `${eula} ${privacy}`);
+    const rows = await page.locator(`${SHEET} ul li`).allInnerTexts();
+    ok("store: four benefits in the app, and none of them video", rows.length === 4 && !rows.some((r) => /video/i.test(r)), rows.join(" | "));
+    // The price is the sheet's largest figure (3.1.2).
+    const sizes = await page.evaluate((sel) => {
+      const price = document.querySelector(`${sel} [data-look="paywall-price"] span`);
+      const px = (el) => parseFloat(getComputedStyle(el).fontSize);
+      const others = [...document.querySelectorAll(`${sel} *`)].filter((el) => el !== price && el.childElementCount === 0 && /\$/.test(el.textContent ?? ""));
+      return { price: price ? px(price) : 0, others: others.map(px) };
+    }, SHEET);
+    ok("store: the price is the largest price on the sheet", sizes.price >= 30 && sizes.others.every((s) => s < sizes.price), JSON.stringify(sizes));
+    ok("store: nothing restored or bought on opening", (await npCalls(page, "restorePurchases")).length === 0 && (await npCalls(page, "purchaseProduct")).length === 0);
+  }
+  ok(`store, ${name}: nothing went to Stripe or the code`, outside.length === 0, outside.join(", "));
+  ok(`store, ${name}: no page errors`, errors.length === 0, errors.join(" | "));
+  await context.close();
+}
+
+// The web keeps five benefits, video among them.
+{
+  const { context, page } = await open({ app: false });
+  await openSheet(page);
+  const rows = await page.locator(`${SHEET} ul li`).allInnerTexts();
+  ok("web: five benefits, Presence on video among them", rows.length === 5 && rows.some((r) => /Presence on video/.test(r)), rows.join(" | "));
+  await context.close();
+}
+
+// Subscribe: StoreKit, then the server, then finish; then "You're in".
+{
+  const { context, page, errors, outside } = await open({ app: true, store: {} });
+  const seen = verifies(page);
+  await openSheet(page);
+  await page.locator(`${SHEET} [data-look="paywall-subscribe"]`).click();
+  const inside = await page.waitForSelector(`${SHEET} [data-look="paywall-youre-in"]`, { timeout: 8000 }).then(() => true, () => false);
+  ok("store, Subscribe: You're in", inside && /You're in/.test((await said(page, SHEET)) ?? ""));
+  const buys = await npCalls(page, "purchaseProduct");
+  const fin = await npCalls(page, "finishTransaction");
+  ok("store, Subscribe: bought for the account's id, the plugin left to finish nothing", buys.length === 1 && /^[0-9a-f-]{36}$/.test(buys[0].options.appAccountToken ?? "") && buys[0].options.autoAcknowledgePurchases === false, JSON.stringify(buys[0]?.options));
+  ok("store, Subscribe: verified, then finished", seen.length === 1 && fin.length === 1 && fin[0].options.transactionId === "2000000999000002" && JSON.parse(seen[0].body).transactions[0] === "eyJ.check.jws", `${seen.length} verifies, ${fin.length} finishes`);
+  ok("store, Subscribe: nothing outside the App Store", outside.length === 0, outside.join(", "));
+  ok("store, Subscribe: no page errors", errors.length === 0, errors.join(" | "));
+  await context.close();
+}
+
+// The server couldn't confirm it: kept, not finished, and said.
+{
+  const { context, page } = await open({ app: true, store: { verify: "down" } });
+  await openSheet(page);
+  await page.locator(`${SHEET} [data-look="paywall-subscribe"]`).click();
+  await page.waitForSelector(`${SHEET} [data-look="paywall-store-line"]`, { timeout: 8000 }).catch(() => {});
+  const line = (await page.locator(`${SHEET} [data-look="paywall-store-line"]`).innerText().catch(() => "")) ?? "";
+  ok("store, verify down: kept and said, never finished", /checked again when Ethos next opens/.test(line) && (await npCalls(page, "finishTransaction")).length === 0, line);
+  await context.close();
+}
+
+// The plan is another Ethos account's: named, masked, with the way to it.
+{
+  const { context, page } = await open({ app: true, store: { verify: "other" } });
+  await openSheet(page);
+  await page.locator(`${SHEET} [data-look="paywall-subscribe"]`).click();
+  const shown = await page.waitForSelector(`${SHEET} [data-look="paywall-other"]`, { timeout: 8000 }).then(() => true, () => false);
+  const text = (await said(page, SHEET)) ?? "";
+  ok("store, 409: names the account that holds the plan, masked", shown && text.includes("This plan is on another Ethos account, t•••@gmail.com."), text.slice(0, 200));
+  ok("store, 409: Sign in to it and Not now", (await page.locator(`${SHEET} a`, { hasText: "Sign in to it" }).count()) === 1 && (await page.locator(`${SHEET} button`, { hasText: "Not now" }).count()) === 1);
+  ok("store, 409: kept unfinished", (await npCalls(page, "finishTransaction")).length === 0);
+  await context.close();
+}
+
+// Restore with nothing on the Apple Account.
+{
+  const { context, page } = await open({ app: true, store: { owned: false } });
+  await openSheet(page);
+  await page.locator(`${SHEET} button`, { hasText: /^Restore$/ }).click();
+  await page.waitForSelector(`${SHEET} [data-look="paywall-store-line"]`, { timeout: 8000 }).catch(() => {});
+  const line = (await page.locator(`${SHEET} [data-look="paywall-store-line"]`).innerText().catch(() => "")) ?? "";
+  ok("store, Restore with nothing: says so", line === "No App Store plan is running on this Apple Account.", line);
+  ok("store, Restore: Apple asked, from the tap", (await npCalls(page, "restorePurchases")).length === 1);
+  await context.close();
+}
+
+// An account already unlocked: You're in, and no Subscribe (3.1.2(b)).
+{
+  const { context, page } = await open({ app: true, plan: "code", store: {} });
+  await openSheet(page);
+  const text = (await said(page, SHEET)) ?? "";
+  ok("store, unlocked: You're in and no Subscribe", /You're in/.test(text) && (await page.locator(`${SHEET} [data-look="paywall-subscribe"]`).count()) === 0, text.slice(0, 160));
+  await context.close();
+}
+
+// The smallest phone: the price, Subscribe and the row under it on one screen.
+for (const [w, h] of [[320, 568], [375, 667], [430, 932]]) {
+  const { context, page } = await open({ app: true, w, h, store: {} });
+  await openSheet(page);
+  const box = (sel) => page.locator(`${SHEET} ${sel}`).first().boundingBox({ timeout: 3000 }).catch(() => null);
+  const price = await box('[data-look="paywall-price"]');
+  const sub = await box('[data-look="paywall-subscribe"]');
+  const links = await box('[data-look="paywall-links"]');
+  const whole = (b) => !!b && b.y >= 0 && b.y + b.height <= h;
+  ok(`store ${w}x${h}: the price, Subscribe and the link row on the first screen`, whole(price) && whole(sub) && whole(links), JSON.stringify({ price, sub, links }));
+  ok(`store ${w}x${h}: Subscribe is 48 tall and the link row one line`, !!sub && sub.height >= 48 && !!links && links.height <= 46, JSON.stringify({ sub: sub?.height, links: links?.height }));
+  await context.close();
+}
+
+// Terms in the app: the App Store's section, Apple's licence, no price.
+{
+  const { context, page, errors } = await open({ app: true, store: {}, watchMain: true });
+  await page.goto(`${BASE}/terms`);
+  await settle(page);
+  const kind = await page.getAttribute("[data-terms-billing]", "data-terms-store", { timeout: 3000 }).catch(() => null);
+  const main = (await said(page, "main")) ?? "";
+  const ever = await page.evaluate(() => window.__everSaid ?? "");
+  ok("store, terms: the App Store's section", kind === "app-store" && /sold through the App Store/.test(main) && /cancel it with Apple/.test(main), kind);
+  ok("store, terms: Apple's standard licence is linked", (await page.locator(`main a[href="${EULA}"]`).count()) === 1);
+  ok("store, terms: no price, no drop, never the ladder", !PRICED.test(main) && !/price drops/.test(main) && !/A\$/.test(ever));
+  ok("store, terms: no page errors", errors.length === 0, errors.join(" | "));
+  await context.close();
+}
+
+// Settings, Plan: Restore purchases only where the App Store sells.
+for (const store of [{ owned: true }, null]) {
+  const { context, page } = await open({ app: true, store });
+  await page.goto(`${BASE}/settings/plan`);
+  await settle(page);
+  const rows = await page.locator("main button").allInnerTexts();
+  const has = rows.some((r) => /Restore purchases/.test(r));
+  ok(`${store ? "store" : "app without the store"}, Settings, Plan: Restore purchases ${store ? "offered" : "not offered"}`, store ? has : !has, rows.join("|"));
+  if (store && has) {
+    await page.locator("main button", { hasText: "Restore purchases" }).click();
+    await page.waitForSelector('[data-look="restore-line"]', { timeout: 8000 }).catch(() => {});
+    const line = (await page.locator('[data-look="restore-line"]').innerText().catch(() => "")) ?? "";
+    ok("store, Settings, Plan: Restore says what it found", line === "Premium is on this account.", line);
+  }
+  await context.close();
+}
+
+// An App Store plan on You, the manage sheet and Settings, in each of Apple's states.
+for (const state of ["renews", "ending", "grace", "retry", "ended"]) {
+  for (const app of [true, false]) {
+    const where = app ? "store" : "web";
+    const { context, page, errors, outside } = await open({ app, store: app ? { apple: state } : null });
+    if (!app) await appleRoutes(context, { apple: state });
+    await page.goto(`${BASE}/you`);
+    await settle(page);
+    const card = page.locator('[data-look="plan-card"]');
+    if (state === "ended") {
+      ok(`${where}, apple ${state}: no plan card`, (await card.count()) === 0);
+    } else {
+      const text = (await said(page, '[data-look="plan-card"]')) ?? "";
+      const want = { renews: /Renews \d+ \w{3}.*Billed by Apple/, ending: /Premium until \d+ \w{3}.*Then the plan ends/, grace: /Payment declined.*while Apple retries/, retry: /Payment declined.*Update the payment method/ }[state];
+      ok(`${where}, apple ${state}: You's card says it`, want.test(text) && !PRICED.test(text) && !/Month \d|\bcard\b/i.test(text) && (await card.locator(".stair").count()) === 0, text.slice(0, 160));
+      await card.click();
+      await page.waitForSelector(MANAGE, { timeout: 6000 }).catch(() => {});
+      await sleep(700);
+      const sheet = (await said(page, MANAGE)) ?? "";
+      ok(`${where}, apple ${state}: the manage sheet offers Apple's sheet, never a cancel of ours`, /Manage subscription/.test(sheet) && (await page.locator(`${MANAGE} [data-look="cancel-plan"]`).count()) === 0 && !PAYING.test(sheet) && !PRICED.test(sheet), sheet.slice(0, 160));
+      if (app) {
+        await page.locator(`${MANAGE} button`, { hasText: "Manage subscription" }).click();
+        await sleep(500);
+        ok(`store, apple ${state}: Manage subscription opens Apple's sheet`, (await npCalls(page, "manageSubscriptions")).length === 1);
+      }
+      await page.goto(`${BASE}/settings/plan`);
+      await settle(page);
+      const row = (await page.locator('[data-look="manage-plan"]').innerText().catch(() => "")).replace(/\s+/g, " ");
+      const rowWant = { renews: /Billed by Apple, renews/, ending: /Ends \d+/, grace: /Payment declined/, retry: /Payment declined/ }[state];
+      ok(`${where}, apple ${state}: Settings' row`, rowWant.test(row) && !PRICED.test(row), row);
+    }
+    ok(`${where}, apple ${state}: nothing went to Stripe`, outside.length === 0, outside.join(", "));
+    ok(`${where}, apple ${state}: no page errors`, errors.length === 0, errors.join(" | "));
+    await context.close();
+  }
 }
 
 // ---------------------------------------------------------------------------

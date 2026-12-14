@@ -94,9 +94,24 @@ function Lead({ children }: { children: React.ReactNode }) {
  *    billing row in supabase/migrations/0012_price_ladder.sql (ids,
  *    status, ladder_month, price_cents, next_price_cents,
  *    current_period_end, cancel_at_period_end), and
- *    app/api/account/route.ts (every plan cancelled and the Stripe
+ *    app/api/account/route.ts (every Stripe plan cancelled and the Stripe
  *    customer, with its email and saved card, deleted before anything
  *    else is; Stripe keeps its own records of the payments)
+ *  - payments in the iPhone app (plan C1, S): lib/native-store.ts buys
+ *    through StoreKit with the account id as the transaction's
+ *    appAccountToken (and lib/apple-billing.ts may set it again through
+ *    Apple's Set App Account Token); Apple holds the payment; the server
+ *    keeps apple_subscriptions (supabase/migrations/0042_apple.sql: the
+ *    original and last transaction ids, the product, Sandbox or
+ *    Production, the status, the period's end, the grace period's end,
+ *    auto-renew, billing retry, a refund's date) and profiles'
+ *    premium_source 'apple'; deleting the account never cancels an App
+ *    Store plan (plan C10), it keeps billing until cancelled with Apple
+ *  - Sign in with Apple (plan C2, S): lib/apple-auth.ts saves the name
+ *    Apple gives on the first sign-in as the account's name; Apple gives
+ *    an email or a private relay address; lib/apple-siwa.ts keeps the
+ *    refresh token in apple_tokens (0042) only to revoke it when the
+ *    account is deleted (Apple's rule), and only once the key is set
  */
 export default function Privacy() {
   return (
@@ -182,7 +197,12 @@ export default function Privacy() {
           if you gave one, your profile photo if you add one (kept private,
           shown only to you), and your plan, detailed under Payments. If you
           sign in with Google, Google also passes on the name and profile
-          picture address on your Google account. Ethos uses neither.
+          picture address on your Google account. Ethos uses neither. If you
+          sign in with Apple, Apple passes on your name the first time, which
+          becomes your name in Ethos, and an email address, which can be a
+          private relay address that forwards to yours. Ethos keeps a token
+          from Apple so that deleting your account also signs Ethos out of
+          your Apple Account.
         </li>
         <li>
           <Lead>Reminders.</Lead> If you turn them on: the address your
@@ -201,20 +221,34 @@ export default function Privacy() {
       </p>
 
       <h2 className={HEAD}>Payments</h2>
+      <p className={READ}>
+        Premium bought in the iPhone app is paid to Apple. Premium bought on
+        the web is paid through Stripe.
+      </p>
       <ul className="mt-3 list-disc space-y-2 pl-5 text-read text-stone-800 marker:text-stone-300">
         <li>
+          <Lead>What Apple holds.</Lead> Your Apple Account and how it pays.
+          Apple takes each payment for Premium bought in the app.
+        </li>
+        <li>
+          <Lead>What Apple gets from us.</Lead> Your account id, attached to
+          the purchase so the plan reaches your account.
+        </li>
+        <li>
           <Lead>What Stripe holds.</Lead> Your card. Stripe takes each payment
-          for Premium, and Ethos never sees the card number.
+          for Premium on the web, and Ethos never sees the card number.
         </li>
         <li>
           <Lead>What Stripe gets from us.</Lead> Your email address and
           account id, so the plan and its receipts reach you.
         </li>
         <li>
-          <Lead>What we keep.</Lead> Stripe&apos;s ids for you and your plan,
-          the plan&apos;s status, the months paid in a row, this month&apos;s
-          and next month&apos;s price, the renewal date, and whether the plan
-          is set to end.
+          <Lead>What we keep.</Lead> For an App Store plan: Apple&apos;s ids
+          for it, its status, when it renews or ends, whether it renews, and
+          whether it was a test purchase. For a Stripe plan: Stripe&apos;s ids
+          for you and your plan, the plan&apos;s status, the months paid in a
+          row, this month&apos;s and next month&apos;s price, the renewal
+          date, and whether the plan is set to end.
         </li>
       </ul>
 
@@ -234,7 +268,9 @@ export default function Privacy() {
         Five processors, each doing one job: Supabase (accounts, database and
         audio storage), OpenAI (transcription), Anthropic (feedback), Stripe
         (payments), and Vercel (hosting, with standard server logs and page
-        load timings). Two more take part only if you use them. Google, when
+        load timings). Three more take part only if you use them. Apple, in
+        the iPhone app, takes payment for Premium and, if you sign in with
+        Apple, confirms who you are. Google, when
         you sign in with it, confirms who you are and learns that you use
         Ethos. On the web, your browser maker&apos;s push service (Apple,
         Google or Mozilla) delivers a reminder, encrypted so that only your
@@ -253,7 +289,9 @@ export default function Privacy() {
         account, recordings and numbers are stored in South Korea (Supabase,
         Seoul), and the app&apos;s server runs there too (Vercel, Seoul). The
         audio and transcripts are processed in the United States by OpenAI
-        and Anthropic, and Stripe handles payments from the United States.
+        and Anthropic. Stripe handles payments on the web, and Apple handles
+        payments and Sign in with Apple in the app, both from the United
+        States.
         Pages may be served from the Vercel location nearest you. We choose
         these services for how they protect data. Each is bound by its terms
         to use your data only to do its job for Ethos, and to give it the
@@ -361,11 +399,14 @@ export default function Privacy() {
         recordings keeps your progress, including the words you saved and
         the upgrades pulled from them, until you delete those or the
         account.
-        Deleting the account ends any plan at once, then removes
+        Deleting the account ends a Stripe plan at once, then removes
         everything: recordings, transcripts, scores, progress, plan details,
         and the account itself. Your email and saved card are deleted at
         Stripe too. Stripe keeps its records of the payments already made,
-        which the law requires it to hold. You can also write to{" "}
+        which the law requires it to hold. An App Store plan is Apple&apos;s
+        to stop: deleting the account removes Premium, and the subscription
+        keeps billing until you cancel it in your Apple Account&apos;s
+        subscriptions. You can also write to{" "}
         <a href="mailto:hello@speakethos.com" className={INLINE_LINK}>
           hello@speakethos.com
         </a>{" "}

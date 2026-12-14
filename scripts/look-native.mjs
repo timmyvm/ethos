@@ -1,11 +1,11 @@
 /**
  * The iPhone app's screens, as the app's web view would draw them
  * (DECISIONS #570): Chromium at 390x844 with the shell's user agent and a
- * stand-in for the bridge it injects (`window.Capacitor` and WebKit's
- * message handler, with no plugin behind it), against the look fixtures. Shoots, light and dark:
- * Settings, Notifications, Help with the reminder answer open, the mic
- * help card's steps, and the offline page (native/www/index.html, served
- * from disk). Also checks, in the same browser, that the stand-in turns
+ * stand-in for the bridge it injects (`window.Capacitor` with an empty
+ * PluginHeaders list, as builds 5.1 and 7 carry none of Ethos's plugins,
+ * and WebKit's message handler), against the look fixtures. Shoots, light
+ * and dark: Settings, Help, and the offline page (native/www/index.html,
+ * served from disk). Also checks, in the same browser, that the stand-in turns
  * the app's branches on and that a plain browser keeps the web's.
  *
  *   PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs \
@@ -42,7 +42,8 @@ async function open(theme, native) {
     await context.addInitScript(() => {
       // What the shell injects before the page's first script.
       window.webkit = { messageHandlers: { bridge: { postMessage() {} } } };
-      window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", Plugins: {} };
+      // A real bridge always lists its plugins; builds 5.1 and 7 list none of Ethos's.
+      window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", Plugins: {}, PluginHeaders: [] };
     });
   }
   const page = await context.newPage();
@@ -61,27 +62,19 @@ for (const theme of ["light", "dark"]) {
   const { context, page, errors } = await open(theme, true);
   await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
   await settle(page);
-  const row = await page.locator('a[href="/settings/notifications"]').innerText();
-  // C5: the app rings its own reminder; the row names the hour or Off, never #570's "Not yet".
-  ok(`${theme}: Settings' Notifications row holds no placeholder in the app`, !/Not yet/.test(row) && /Off|\d/.test(row), row.replace(/\s+/g, " "));
+  // A build without the notification plugin has no reminder at all (review fix F6, COPY-RULES "True or gone"):
+  // no Notifications row, an old link to the page goes back to Settings, and Help asks no reminder question.
+  ok(`${theme}: Settings has no Notifications row without the plugin`, (await page.locator('a[href="/settings/notifications"]').count()) === 0);
   await page.screenshot({ path: `${OUT}/settings-${theme}.png` });
 
   await page.goto(`${BASE}/settings/notifications`, { waitUntil: "networkidle" });
-  await settle(page);
-  const body = await page.locator("main").innerText();
-  // This stand-in bridge carries no notification plugin, as builds 5.1 and 7 do not: no switch that
-  // could not ring, and no "later update" (scripts/check-native-reminders.mjs walks the plugin's own).
-  // This bridge lists nothing, so the page asks the plugin, which isn't there: the reminder is gone and the page goes back (F6).
-  ok(`${theme}: Notifications without the plugin offers no switch and no placeholder`, !/later update|Not yet|can't set one/.test(body) && (await page.locator('[role="switch"], input[type="checkbox"]').count()) === 0, body.replace(/\s+/g, " ").slice(0, 120));
-  ok(`${theme}: no Home Screen line in the app`, !/Home Screen|home screen/.test(body));
-  await page.screenshot({ path: `${OUT}/notifications-${theme}.png` });
+  await page.waitForURL((u) => u.pathname === "/settings", { timeout: 8000 }).catch(() => {});
+  ok(`${theme}: an old link to Notifications goes back to Settings`, new URL(page.url()).pathname === "/settings", page.url());
 
   await page.goto(`${BASE}/settings/help`, { waitUntil: "networkidle" });
   await settle(page);
-  await page.getByText("Why didn't my reminder come?").click();
-  await sleep(300);
   const help = await page.locator("main").innerText();
-  ok(`${theme}: Help's reminder answer names no Home Screen and no later update`, !/later update/.test(help) && !/Home Screen/.test(help) && /Settings, Notifications, Ethos/.test(help));
+  ok(`${theme}: Help asks no reminder question and names no Home Screen`, !/reminder come/.test(help) && !/Home Screen/.test(help));
   await page.screenshot({ path: `${OUT}/help-${theme}.png` });
 
   await page.goto(`${BASE}/settings/plan`, { waitUntil: "networkidle" });

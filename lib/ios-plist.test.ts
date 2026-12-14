@@ -1,7 +1,9 @@
+import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 // @ts-expect-error: the setup's plist edits are plain JavaScript, run by node on the Mac.
-import { APP_BOUND_DOMAINS, CAMERA_USE, MIC_USE, URL_SCHEME, ethosPlist, ethosProject, plistKeyXml, plistValue, setPlistKey } from "../scripts/ios-plist.mjs";
+import { APP_BOUND_DOMAINS, CAMERA_USE, ENTITLEMENTS, MIC_USE, ORIENTATIONS, URL_SCHEME, ethosPlist, ethosProject, plistKeyXml, plistValue, setPlistKey } from "../scripts/ios-plist.mjs";
+import capacitorConfig from "../capacitor.config";
 import { APP_SCHEME } from "./native-oauth";
 import { BANNED_PHRASES, gymWord } from "./register";
 
@@ -94,10 +96,24 @@ describe("ethosPlist", () => {
     expect(plistKeyXml(out, "ITSAppUsesNonExemptEncryption")).toBe("<false/>");
   });
 
-  it("keeps the template's own keys and orientations (the web app is not locked to portrait)", () => {
+  it("keeps the template's own keys", () => {
     expect(plistKeyXml(out, "UILaunchStoryboardName")).toBe("<string>LaunchScreen</string>");
     expect(plistKeyXml(out, "UIViewControllerBasedStatusBarAppearance")).toBe("<true/>");
-    expect(plistKeyXml(out, "UISupportedInterfaceOrientations")).toContain("LandscapeLeft");
+  });
+
+  it("is portrait only, on an iPhone and in an iPad's compatibility frame (audit I2)", () => {
+    expect(ORIENTATIONS).toEqual(["UIInterfaceOrientationPortrait"]);
+    const withPad = setPlistKey(TEMPLATE, "UISupportedInterfaceOrientations~ipad", [
+      "UIInterfaceOrientationPortrait",
+      "UIInterfaceOrientationPortraitUpsideDown",
+      "UIInterfaceOrientationLandscapeLeft",
+      "UIInterfaceOrientationLandscapeRight",
+    ]);
+    const locked = ethosPlist(withPad);
+    for (const key of ["UISupportedInterfaceOrientations", "UISupportedInterfaceOrientations~ipad"]) {
+      expect(plistKeyXml(locked, key)).toBe("<array>\n\t\t<string>UIInterfaceOrientationPortrait</string>\n\t</array>");
+    }
+    expect(locked).not.toMatch(/Landscape|UpsideDown/);
   });
 
   it("changes nothing the second time", () => {
@@ -113,6 +129,13 @@ describe("ethosPlist", () => {
     expect(CAMERA_USE).toMatch(/upload/);
     expect(CAMERA_USE).not.toMatch(/\bonly\b/);
     expect(CAMERA_USE).toMatch(/recorder's video stays on your iPhone/);
+  });
+
+  it("says the mic's recording leaves the phone to be scored (5.1.1(ii))", () => {
+    expect(MIC_USE).toMatch(/records your voice/);
+    expect(MIC_USE).toMatch(/\bsends\b/);
+    expect(MIC_USE).toMatch(/transcribed and scored/);
+    expect(plistKeyXml(out, "NSMicrophoneUsageDescription")).toBe(`<string>${MIC_USE}</string>`);
   });
 
   it("words the permission asks by COPY-RULES: no em dash, no banned word", () => {
@@ -131,6 +154,84 @@ describe("ethosProject", () => {
     expect(out).toBe("TARGETED_DEVICE_FAMILY = 1;\n\t\t\t\tSWIFT_VERSION = 5.0;\nTARGETED_DEVICE_FAMILY = 1;");
     expect(ethosProject(out)).toBe(out);
   });
+
+  // The App target's two build configurations, as Capacitor 9's template
+  // has them (ios-spm-template.tar.gz, App/App.xcodeproj/project.pbxproj
+  // lines 290 to 330), less the keys the edit never reads.
+  const block = (name: string) => `\t\t504EC3171FED79650016851F /* ${name} */ = {
+\t\t\tisa = XCBuildConfiguration;
+\t\t\tbuildSettings = {
+\t\t\t\tASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+\t\t\t\tCODE_SIGN_STYLE = Automatic;
+\t\t\t\tCURRENT_PROJECT_VERSION = 1;
+\t\t\t\tINFOPLIST_FILE = App/Info.plist;
+\t\t\t\tIPHONEOS_DEPLOYMENT_TARGET = 16.0;
+\t\t\t\tPRODUCT_BUNDLE_IDENTIFIER = com.speakethos.app;
+\t\t\t\tTARGETED_DEVICE_FAMILY = "1,2";
+\t\t\t};
+\t\t\tname = ${name};
+\t\t};
+`;
+  const template = block("Debug") + block("Release");
+
+  it("signs the App target with the entitlements file, in Debug and Release (design.md B4)", () => {
+    const out = ethosProject(template);
+    const lines = out.split("\n").filter((l: string) => l.includes("CODE_SIGN_ENTITLEMENTS"));
+    expect(lines).toEqual(["\t\t\t\tCODE_SIGN_ENTITLEMENTS = App/App.entitlements;", "\t\t\t\tCODE_SIGN_ENTITLEMENTS = App/App.entitlements;"]);
+    expect(out).toContain("INFOPLIST_FILE = App/Info.plist;\n\t\t\t\tCODE_SIGN_ENTITLEMENTS = App/App.entitlements;\n");
+    expect(ENTITLEMENTS).toBe("App/App.entitlements");
+  });
+
+  it("writes the entitlements line once per configuration however often it runs", () => {
+    const once = ethosProject(template);
+    expect(ethosProject(once)).toBe(once);
+    expect(ethosProject(ethosProject(once))).toBe(once);
+    // One a Mac's Xcode moved (it sorts build settings) is replaced, never doubled.
+    const sorted = once.replace(/\n\t\t\t\tCODE_SIGN_ENTITLEMENTS = App\/App\.entitlements;/g, "").replace(/(\t\t\t\tCODE_SIGN_STYLE)/g, "\t\t\t\tCODE_SIGN_ENTITLEMENTS = App/App.entitlements;\n$1");
+    expect(ethosProject(sorted)).toBe(once);
+  });
+});
+
+/*
+ * Sign in with Apple's entitlement (plan 3.2 N, design.md B4). The file is
+ * copied into ios/ by scripts/ios-setup.mjs, named in the Xcode project by
+ * ethosProject, and put on the unsigned archive by ios.yml before Apple's
+ * cloud signing, which keeps the archive's entitlements (#572).
+ */
+describe("the entitlements", () => {
+  const ent = readFileSync("native/ios/App/App/App.entitlements", "utf8");
+
+  it("ask for Sign in with Apple, Default, and nothing else", () => {
+    expect(plistKeyXml(ent, "com.apple.developer.applesignin")).toBe("<array>\n\t\t<string>Default</string>\n\t</array>");
+    expect(ent.match(/<key>/g)).toHaveLength(1);
+  });
+
+  it("sit where the project setting points once ios-setup copies native/ios over ios/", () => {
+    expect(`native/ios/App/${ENTITLEMENTS}`).toBe("native/ios/App/App/App.entitlements");
+  });
+});
+
+/*
+ * The web view's browser manners and the purchase plugin's setting
+ * (capacitor.config.ts; cap sync copies them into the app's
+ * capacitor.config.json, which ios.yml checks again on the Mac).
+ */
+describe("capacitor.config.ts", () => {
+  it("turns long-press link previews off (4.2: Safari's card with the site's address)", () => {
+    expect(capacitorConfig.ios?.allowsLinkPreview).toBe(false);
+  });
+
+  it("writes pinch zoom off rather than trusting the default (C14)", () => {
+    expect(capacitorConfig.ios?.zoomEnabled).toBe(false);
+  });
+
+  it("leaves finishing a purchase to the page, after the server has answered", () => {
+    expect((capacitorConfig.plugins?.NativePurchases as { autoFinishTransactions?: boolean } | undefined)?.autoFinishTransactions).toBe(false);
+  });
+
+  it("keeps the shell's agent, which every app branch on the page reads", () => {
+    expect(capacitorConfig.ios?.appendUserAgent).toBe("EthosApp/1.0");
+  });
 });
 
 describe("the launch screen", () => {
@@ -145,5 +246,163 @@ describe("the launch screen", () => {
       ["red", "green", "blue"].map((k) => c.color.components[k]).join("");
     expect(hex(ground.colors[0])).toBe("0xFF0xFF0xFF");
     expect(hex(ground.colors[1])).toBe("0x120x120x12");
+  });
+});
+
+/*
+ * Ethos's own Swift joins the build as a local Capacitor plugin package
+ * (plan 3.1; design.md C), never as edits to project.pbxproj. Held with
+ * the Capacitor CLI's own functions, so a rename that `npx cap sync ios`
+ * would no longer wire in fails here, not 15 minutes into CI. (Run once
+ * by hand on 14 Dec: `cap add ios`, ios-setup, `cap sync ios`, ios-setup,
+ * as ios.yml does, wrote `.package(name: "EthosNative", path:
+ * "../../../native/ethos-native")` into CapApp-SPM and listed
+ * EthosNativePlugin in packageClassList.)
+ */
+describe("the local plugin package (native/ethos-native)", () => {
+  const require = createRequire(import.meta.url);
+  type Plugin = { id: string; name: string; rootPath: string; manifest?: { ios?: { src?: string } }; ios?: { name: string; type: number; path: string } };
+  const cli = {
+    plugin: require("@capacitor/cli/dist/plugin") as {
+      fixName: (name: string) => string;
+      getDependencies: (config: { app: { package: Record<string, unknown> } }) => string[];
+      resolvePlugin: (config: { app: { rootDir: string } }, name: string) => Promise<Plugin | null>;
+    },
+    ios: require("@capacitor/cli/dist/ios/common") as { resolvePlugin: (p: Plugin) => Promise<Plugin | null> },
+    iosplugin: require("@capacitor/cli/dist/util/iosplugin") as {
+      getPluginFiles: (plugins: Plugin[]) => Promise<string[]>;
+      findPluginClasses: (files: string[]) => Promise<string[]>;
+    },
+    pkg: require("@capacitor/cli/dist/util/capacitor-package") as {
+      findCapacitorDependencyVersion: (content: string) => string | undefined;
+      rewriteCapacitorDependency: (content: string, capacitorPath: string, fromDir: string) => string;
+      patchPackageSwiftDeploymentTarget: (content: string, ios: string) => { changed: boolean };
+    },
+  };
+  const root = JSON.parse(readFileSync("package.json", "utf8"));
+  const lock = JSON.parse(readFileSync("package-lock.json", "utf8"));
+  const swiftPackage = readFileSync("native/ethos-native/Package.swift", "utf8");
+
+  it("is a devDependency on the folder, linked in the lockfile", () => {
+    expect(root.devDependencies["ethos-native"]).toBe("file:native/ethos-native");
+    expect(lock.packages["node_modules/ethos-native"]).toEqual({ resolved: "native/ethos-native", link: true });
+    expect(cli.plugin.getDependencies({ app: { package: root } })).toContain("ethos-native");
+  });
+
+  it("is a core iOS plugin to the CLI, read from its ios folder", async () => {
+    const found = await cli.plugin.resolvePlugin({ app: { rootDir: process.cwd() } }, "ethos-native");
+    expect(found?.manifest?.ios?.src).toBe("ios");
+    const ios = await cli.ios.resolvePlugin(found!);
+    expect(ios?.ios).toEqual({ name: "EthosNative", type: 0, path: "ios" });
+  });
+
+  it("names its Swift package and product what the CLI writes into CapApp-SPM", () => {
+    // CapApp-SPM gets `.package(name: X, path:)` and `.product(name: X, package: X)`, X = fixName(id).
+    expect(cli.plugin.fixName("ethos-native")).toBe("EthosNative");
+    expect(swiftPackage).toMatch(/Package\(\s*name: "EthosNative"/);
+    expect(swiftPackage).toMatch(/\.library\(\s*name: "EthosNative"/);
+    expect(swiftPackage).toContain('path: "ios/Sources/EthosNativePlugin"');
+  });
+
+  it("registers exactly one class, the plugin, for the bridge", async () => {
+    const found = await cli.ios.resolvePlugin((await cli.plugin.resolvePlugin({ app: { rootDir: process.cwd() } }, "ethos-native"))!);
+    const files = await cli.iosplugin.getPluginFiles([found!]);
+    expect(files.length).toBeGreaterThan(0);
+    expect(await cli.iosplugin.findPluginClasses(files)).toEqual(["EthosNativePlugin"]);
+  });
+
+  it("depends on Capacitor in the form cap sync points at the app's own copy", () => {
+    expect(cli.pkg.findCapacitorDependencyVersion(swiftPackage)).toBe("9.0.0");
+    const out = cli.pkg.rewriteCapacitorDependency(swiftPackage, "/x/ios/App/CapApp-SPM/symlinks/capacitor-ios", "/x/native/ethos-native");
+    expect(out).toContain('.package(name: "capacitor-ios", path: "../../ios/App/CapApp-SPM/symlinks/capacitor-ios")');
+    expect(out).toContain('.product(name: "Capacitor", package: "capacitor-ios")');
+    expect(out).not.toContain("github.com/ionic-team");
+  });
+
+  it("targets the app's iOS (16), so SwiftPM resolves it without a bump", () => {
+    expect(swiftPackage).toContain("platforms: [.iOS(.v16)]");
+    expect(cli.pkg.patchPackageSwiftDeploymentTarget(swiftPackage, "16.0").changed).toBe(false);
+  });
+
+  it("offers the page ping, capabilities and Sign in with Apple, and nothing it does not implement", () => {
+    const swift = readFileSync("native/ethos-native/ios/Sources/EthosNativePlugin/EthosNativePlugin.swift", "utf8");
+    const listed = [...swift.matchAll(/CAPPluginMethod\(name: "(\w+)"/g)].map((m) => m[1]);
+    expect(listed).toEqual(["ping", "capabilities", "signInWithApple"]);
+    for (const name of listed) expect(swift).toMatch(new RegExp(`@objc public func ${name}\\(_ call: CAPPluginCall\\)`));
+    expect(swift).toContain('public let jsName = "EthosNative"');
+    expect(swift).toContain('call.resolve(["appleSignIn": true');
+  });
+
+  it("asks Apple for the name and email, with the page's hashed nonce", () => {
+    const swift = readFileSync("native/ethos-native/ios/Sources/EthosNativePlugin/AppleSignIn.swift", "utf8");
+    expect(swift).toContain("request.requestedScopes = [.fullName, .email]");
+    expect(swift).toContain("request.nonce = nonce");
+    for (const key of ["identityToken", "authorizationCode", "user", "email", "givenName", "familyName"]) expect(swift).toContain(`"${key}"`);
+  });
+
+  it("ships a privacy manifest with no tracking and no required-reason API, as a package resource", () => {
+    const manifest = readFileSync("native/ethos-native/ios/Sources/EthosNativePlugin/PrivacyInfo.xcprivacy", "utf8");
+    expect(plistKeyXml(manifest, "NSPrivacyTracking")).toBe("<false/>");
+    for (const key of ["NSPrivacyTrackingDomains", "NSPrivacyCollectedDataTypes", "NSPrivacyAccessedAPITypes"]) {
+      expect(plistKeyXml(manifest, key)).toBe("<array/>");
+    }
+    expect(swiftPackage).toContain('resources: [.copy("PrivacyInfo.xcprivacy")]');
+  });
+
+  it("pins the native plugins the binary compiles in to exact versions", () => {
+    expect(root.dependencies["@capgo/native-purchases"]).toBe("9.0.1");
+    expect(root.dependencies["@capacitor/local-notifications"]).toBe("9.0.0");
+  });
+});
+
+/*
+ * The build (.github/workflows/ios.yml), held where a test can: the
+ * version scheme (#573), and the order that keeps Sign in with Apple's
+ * entitlement through Apple's cloud signing (#572, design.md B4). The
+ * steps themselves run only on GitHub's Mac.
+ */
+describe("ios.yml", () => {
+  const yml = readFileSync(".github/workflows/ios.yml", "utf8");
+  const step = (name: string) => {
+    const at = yml.indexOf(`- name: ${name}`);
+    expect(at, name).toBeGreaterThan(0);
+    return at;
+  };
+
+  it("builds 0.6 for TestFlight, and 1.0.0 only when the App Store build is asked for", () => {
+    expect(yml).toContain("APP_VERSION: ${{ inputs.release && '1.0.0' || '0.6' }}");
+    expect(yml).toMatch(/release:\n\s+description: "The App Store build: version 1\.0\.0 instead of 0\.6"\n\s+type: boolean\n\s+default: false/);
+  });
+
+  it("signs the unsigned archive with the entitlements, checks them, and only then exports", () => {
+    const archive = step("Archive, unsigned");
+    const ent = step("Put the entitlements on the archive");
+    const sign = step("Sign for the App Store, and check the entitlement survived");
+    const upload = step("Upload to TestFlight");
+    expect(archive).toBeLessThan(ent);
+    expect(ent).toBeLessThan(sign);
+    expect(sign).toBeLessThan(upload);
+    expect(yml).toContain("ENTITLEMENTS: native/ios/App/App/App.entitlements");
+    expect(yml).toContain('codesign --force --sign - --timestamp=none --entitlements "$ENTITLEMENTS" "$APP"');
+    // Read back twice: from the archive, and from the app Apple signed.
+    expect(yml.match(/grep -q com\.apple\.developer\.applesignin/g)).toHaveLength(2);
+  });
+
+  it("checks both plugins are registered for the bridge, and the web view's settings", () => {
+    const check = step("Check the project is Ethos's");
+    expect(check).toBeLessThan(step("Archive, unsigned"));
+    expect(yml).toContain("for CLASS in EthosNativePlugin NativePurchasesPlugin; do");
+    for (const key of ["ios.allowsLinkPreview", "ios.zoomEnabled", "plugins.NativePurchases.autoFinishTransactions"]) expect(yml).toContain(`"${key}"`);
+  });
+
+  it("opens every build on an iPad and keeps the pictures", () => {
+    expect(step("Build it for the simulator")).toBeGreaterThan(step("Upload to TestFlight"));
+    expect(step("Open it on an iPad (simulator)")).toBeGreaterThan(step("Build it for the simulator"));
+    expect(yml).toContain("xcrun simctl io \"$UDID\" screenshot \"$SHOTS/1-launch.png\"");
+    expect(yml).toContain("uses: actions/upload-artifact@v4");
+  });
+
+  it("builds on every change to the entitlements and the plugin", () => {
+    expect(yml).toMatch(/paths:\n\s+- capacitor\.config\.ts\n\s+- native\/\*\*/);
   });
 });

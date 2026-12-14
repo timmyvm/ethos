@@ -6,13 +6,14 @@
  * step 3.
  *
  *   1. Copies native/ios/ over ios/: the app icon, the launch face and its
- *      ground (asset catalogs), the launch screen, and CapacitorView.swift
- *      with Ethos's ground for the web view.
+ *      ground (asset catalogs), the launch screen, CapacitorView.swift
+ *      with Ethos's ground for the web view, and App.entitlements (Sign in
+ *      with Apple).
  *   2. Removes the template's Splash image set, which nothing shows now.
  *   3. Writes Ethos's keys into ios/App/App/Info.plist (scripts/ios-plist.mjs):
  *      the name, the mic and camera words, the sign-in scheme, the
- *      app-bound domains, the export answer.
- *   4. Makes the target iPhone only.
+ *      app-bound domains, portrait only, the export answer.
+ *   4. Makes the target iPhone only and signs it with App.entitlements.
  *
  *     node scripts/ios-setup.mjs
  */
@@ -43,4 +44,4 @@ const proj = readFileSync(pbx, "utf8");
 const projAfter = ethosProject(proj);
 if (projAfter !== proj) writeFileSync(pbx, projAfter);
 
-console.log("ios/ is Ethos's: icon, launch screen, ground, Info.plist keys, iPhone only.");
+console.log("ios/ is Ethos's: icon, launch screen, ground, Info.plist keys, iPhone only, entitlements.");

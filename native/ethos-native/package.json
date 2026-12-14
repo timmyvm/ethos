@@ -1,0 +1,12 @@
+{
+  "name": "ethos-native",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ethos's own iPhone code, a local Capacitor plugin: Sign in with Apple. The App Store half is @capgo/native-purchases.",
+  "license": "UNLICENSED",
+  "capacitor": {
+    "ios": {
+      "src": "ios"
+    }
+  }
+}

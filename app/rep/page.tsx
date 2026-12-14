@@ -3217,14 +3217,17 @@ function eyebrowOf(unit: string): string {
 function HeaderCoins({ timeline, coined }: { timeline: GlanceTimeline; coined: number }) {
   useGlanceFrame(timeline);
   const shown = timeline.beats.coins ? timeline.pings() : coined;
-  if (shown <= 0) return null;
+  /* Drawn, unseen, from the moment the ledger credits it, so the coin's
+     picture is loaded and decoded before its ping: mounted on the ping,
+     the "+1" popped a frame or three before its coin did. */
   return (
     <span
       key={shown}
       data-coins-shown={shown}
-      className={`flex shrink-0 items-center gap-1.5 text-link text-sage-700 ${timeline.beats.coins ? "chip-pop" : ""}`}
+      aria-hidden={shown <= 0 || undefined}
+      className={`flex shrink-0 items-center gap-1.5 text-link text-sage-700 ${shown <= 0 ? "invisible" : timeline.beats.coins ? "chip-pop" : ""}`}
     >
-      <Coin size={18} /> +{shown}
+      <Coin size={18} /> +{Math.max(shown, 1)}
     </span>
   );
 }

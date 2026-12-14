@@ -366,10 +366,10 @@ describe("the ring does not buzz on arrival", () => {
    * nobody had seen, so a ring mounting full read as an edge. The
    * challenge ring mounts full on every evening it was closed.
    */
-  it("seeds the closed ref from the first value it sees", () => {
+  it("seeds the closed ref from the first known value it sees (lib/ring-edge.test.ts walks it)", () => {
     const src = readFileSync("components/Ring.tsx", "utf8");
     expect(src).toContain("useRef<boolean | null>(null)");
-    expect(src).toMatch(/closed\.current === null/);
+    expect(src).toContain("ringEdge(closed.current, known ? clamped : null)");
   });
 });
 

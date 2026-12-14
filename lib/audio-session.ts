@@ -28,9 +28,10 @@
  * once the turn has closed it.
  *
  * And the other way round (the YAY wave, plan.md section 4): the kit
- * never plays over the person's own voice. `takePlaying` says whether a
- * take asked for "playback" or any page <audio> or <video> is sounding,
- * on every browser, the ones with no session included; `onTakePlaying`
+ * never plays over the person's own voice. `takePlaying` says whether
+ * any page <audio> or <video> is sounding, on every browser, the ones
+ * with no session included (the "playback" ask alone only where there
+ * is no page to read); `onTakePlaying`
  * tells lib/sound.ts the moment one starts, and it drops what it has
  * waiting, sound and haptic alike.
  */
@@ -41,7 +42,8 @@ const pageNavigator = (): unknown => (typeof navigator === "undefined" ? undefin
 /**
  * What the page last asked for, whether or not the browser has the API
  * to take it: Chrome and Android have no session, and a take playing
- * there is still a take playing (`takePlaying`).
+ * there is still a take playing (`takePlaying`, where no page can be
+ * read; on a page, what sounds decides, so an ask never outlives it).
  */
 let asked: AudioSessionType | null = null;
 const onPlay = new Set<() => void>();
@@ -80,19 +82,27 @@ export function mediaSounding(m: MediaLike): boolean {
 
 /**
  * Whether the person's own sound is playing (plan.md section 4: the kit
- * drops its cues then, sound and haptic alike): a take that asked for
- * "playback" (components/TakeAudio.tsx), or any <audio> or <video> on
- * the page sounding, as `soundsOver` counts one (the Playback card's
- * video, a round's answer, the say test's line). The camera's self-view
- * and Demos's clips are muted and never count.
+ * drops its cues then, sound and haptic alike): any <audio> or <video> on
+ * the page sounding, as `soundsOver` counts one (a take asking for
+ * "playback" in components/TakeAudio.tsx, the Playback card's video, a
+ * round's answer, the say test's line), from the moment its play() is
+ * asked. The camera's self-view and Demos's clips are muted and never
+ * count.
+ *
+ * The "playback" ask decides alone only where there is no page to read
+ * (a server, a test). On a page, an ask that outlived its sound (a player
+ * with no reset on its end, a page left mid-line) used to hold every
+ * sound and every felt win of the app silent until some later screen
+ * said "auto", while Android's owed moments were marked heard.
  */
 export function takePlaying(doc: unknown = typeof document === "undefined" ? undefined : document): boolean {
-  if (asked === "playback") return true;
   const d = doc as { querySelectorAll?: (q: string) => Iterable<MediaLike> } | undefined;
-  if (!d || typeof d.querySelectorAll !== "function") return false;
+  if (!d || typeof d.querySelectorAll !== "function") return asked === "playback";
   try {
     for (const m of d.querySelectorAll("audio, video")) if (mediaSounding(m)) return true;
-  } catch {}
+  } catch {
+    return asked === "playback";
+  }
   return false;
 }
 

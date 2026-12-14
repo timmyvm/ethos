@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -399,5 +400,15 @@ describe("Demos's line on the scoring wait (#560)", () => {
     expect(game).toContain("Demos cut in at 0:14.");
     expect(said(game)).toBe(0);
     expect(said(text({ levels: [0.2, 0.5], seconds: 62, attempt: 1 }))).toBe(0);
+  });
+});
+
+describe("the glance's exits cut its sound and haptic at once (plan section 4)", () => {
+  it("every exit, a beat that keeps the route included, starts by silencing the glance", () => {
+    const page = readFileSync("app/rep/page.tsx", "utf8");
+    const at = page.indexOf("const exit = (href: string");
+    expect(at).toBeGreaterThan(-1);
+    const body = page.slice(at, page.indexOf("const beat = exitBeat(", at));
+    expect(body).toMatch(/silenceAll\(\);\s*$/);
   });
 });

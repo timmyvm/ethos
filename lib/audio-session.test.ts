@@ -72,6 +72,20 @@ describe("takePlaying", () => {
     expect(takePlaying(doc)).toBe(true);
   });
 
+  it("a page with nothing sounding is not playing, whatever was last asked (the say test's line, ended)", () => {
+    resetAudioSessionForTests();
+    const line = { paused: false, ended: false, muted: false, volume: 1 };
+    const doc = { querySelectorAll: () => [line] };
+    setAudioSession("playback");
+    expect(takePlaying(doc)).toBe(true);
+    line.ended = true;
+    expect(takePlaying(doc)).toBe(false);
+    expect(takePlaying({ querySelectorAll: () => [] })).toBe(false);
+    /* With no page to read, the ask still decides. */
+    expect(takePlaying(undefined)).toBe(true);
+    resetAudioSessionForTests();
+  });
+
   it("tells its listeners when a take asks for the speaker, until they leave", () => {
     resetAudioSessionForTests();
     let told = 0;

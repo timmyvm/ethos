@@ -11,7 +11,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { TapTick } from "@/components/ui/TapTick";
 import { MarkedSentence, SayArt, SwapPair } from "@/components/say/parts";
 import { SayChip, useMoments } from "@/components/say/useMoments";
-import { setAudioSession } from "@/lib/audio-session";
+import { setAudioSession, takePlaying } from "@/lib/audio-session";
 import { haptic, hapticAt } from "@/lib/haptics";
 import { prefersReducedMotion } from "@/lib/prefs";
 import { playSound, silenceAll, unlockSound } from "@/lib/sound";
@@ -102,6 +102,19 @@ export default function SayTest() {
   /** The check beside "Said it": it stamps on the line's ding. */
   const saidCheck = useRef<HTMLSpanElement>(null);
   const player = useMoments();
+  /* The line has stopped sounding (its end, a pause, a moment hushing
+     it): the speaker goes back to the browser's own choice unless
+     something else on the page still sounds (lib/audio-session.ts). */
+  const lineStopped = useCallback(() => {
+    if (!takePlaying()) setAudioSession("auto");
+  }, []);
+  /* And on leaving the page mid-line. */
+  useEffect(
+    () => () => {
+      setAudioSession("auto");
+    },
+    []
+  );
   const rec = useRef<{ stream: MediaStream; recorder: MediaRecorder; started: number; timer: number } | null>(null);
   /** The queue is fixed at the first read: answering never reshuffles the walk. */
   const fixed = useRef(queue !== null);
@@ -385,7 +398,7 @@ export default function SayTest() {
     <main data-trait="range" data-say-walk={phase} className="mx-auto flex min-h-dvh max-w-[430px] flex-col px-5">
       {player.element}
       {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-      {line && <audio ref={lineAudio} src={line} preload="auto" />}
+      {line && <audio ref={lineAudio} src={line} preload="auto" onEnded={lineStopped} onPause={lineStopped} />}
       <div className="flex items-center justify-between pt-[env(safe-area-inset-top)]">
         <BackLink href="/say" label="Say it better" />
         <span className="font-display text-link tabular-nums text-stone-500" aria-live="polite">
@@ -468,7 +481,7 @@ export default function SayTest() {
                   if (!a) return;
                   setAudioSession("playback");
                   a.currentTime = 0;
-                  void a.play().catch(() => {});
+                  void a.play().catch(lineStopped);
                 }}
                 className="press relative mt-1 min-h-11 rounded-tap px-3 text-link text-stone-500"
               >

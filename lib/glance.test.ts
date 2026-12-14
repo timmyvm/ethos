@@ -1207,6 +1207,22 @@ describe("the boss is beaten only against your most recent earlier boss (plan ro
     expect(lastBossIndex(null)).toBeUndefined();
     /* The take itself, if the history already holds it, is not its own last boss. */
     expect(lastBossIndex([row("boss", 700, 0, "live"), row("boss", 666, 12)], "live")).toBe(666);
+    expect(lastBossIndex([row("boss", 700, 0, "live")], "live")).toBeNull();
+  });
+
+  it("an earlier boss that never scored makes this one no first, and beats nothing", () => {
+    /* Was null, so a boss with one star read "Your first weekly boss". */
+    expect(lastBossIndex([row("boss", null, 7), row("daily", 640, 1)])).toBeUndefined();
+    expect(bossBeaten({ index: 650, stars: 1, last: lastBossIndex([row("boss", null, 7)]) })).toBe(false);
+  });
+
+  it("finds a last boss past the newest 90 recordings, as the spine holds it", () => {
+    /* A boss of 720 in September, then 95 daily takes: the newest 90 hold no boss. */
+    const spine = [row("boss", 720, 90), ...Array.from({ length: 95 }, (_, i) => row("daily", 600, 80, `d${i}`))];
+    const newest90 = spine.slice(-90);
+    expect(lastBossIndex(newest90)).toBeNull();
+    expect(lastBossIndex(spine)).toBe(720);
+    expect(bossBeaten({ index: 650, stars: 1, last: lastBossIndex(spine) })).toBe(false);
   });
 
   it("beats it only by beating it; the first boss with a star counts; an unread history claims nothing", () => {

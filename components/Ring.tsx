@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { hapticAt } from "@/lib/haptics";
 import { prefersReducedMotion } from "@/lib/prefs";
+import { ringEdge } from "@/lib/ring-edge";
 import { playSound } from "@/lib/sound";
 import { SOUND_HITS } from "@/lib/sound-recipes";
 
@@ -172,6 +173,9 @@ export function Ring({
    * visit to Today after closing it would have buzzed again.
    *
    * The first value is a reading, not an edge: it seeds and returns.
+   * An unknown one (null while a screen loads) is not even a reading: it
+   * seeded as an open ring, so the trait page's stage, mounting null and
+   * filling to 1, closed on every visit (lib/ring-edge.ts).
    *
    * On the edge (plan A36): the `close` sound, its second note (its
    * land) on the frame the arc meets, `CLOSE_LANDS_MS` into the fill,
@@ -181,14 +185,9 @@ export function Ring({
   const cue = useRef(closeCue);
   cue.current = closeCue;
   useEffect(() => {
-    const isClosed = clamped >= 0.999;
-    if (closed.current === null) {
-      closed.current = isClosed;
-      return;
-    }
-    const edge = isClosed && !closed.current;
-    closed.current = isClosed;
-    if (!edge || !cue.current) return;
+    const step = ringEdge(closed.current, known ? clamped : null);
+    closed.current = step.seen;
+    if (!step.edge || !cue.current) return;
     const meets = prefersReducedMotion() ? 0 : Math.max(16, delay) + CLOSE_LANDS_MS;
     const at = Math.max(0, meets - SOUND_HITS.close.land * 1000);
     const sound = playSound("close", { delayS: at / 1000 });
@@ -199,7 +198,7 @@ export function Ring({
     };
     // The edge is the value's; `delay` is read as it closes.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clamped]);
+  }, [clamped, known]);
 
   return (
     <span

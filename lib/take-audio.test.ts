@@ -75,6 +75,12 @@ describe("one sound on the screen at a time", () => {
     expect(hook).toMatch(/onPause=\{stopped\}\s*onEnded=\{stopped\}/);
     for (const file of ["app/rep/page.tsx", "app/hostile/page.tsx"]) {
       expect(src(file), file).toMatch(/setAudioSession\("auto"\);[\s\S]{0,120}getUserMedia\(/);
+      /* The mic rule (plan section 4): the take's start is felt on the
+         press, before the mic opens, never in the answer's first frames. */
+      const at = src(file).indexOf('haptic("recordStart")');
+      expect(at, file).toBeGreaterThan(-1);
+      expect(src(file).indexOf("getUserMedia(", at), file).toBeGreaterThan(at);
+      expect(src(file).slice(0, at), file).not.toMatch(/getUserMedia\(|\.start\(1000\)/);
     }
     // Media events do not bubble: the document listens in the capture phase.
     expect(hook).toMatch(/document\.addEventListener\("play", onPlay, true\)/);

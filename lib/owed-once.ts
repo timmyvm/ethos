@@ -25,6 +25,7 @@
  * read a store handed to them, so a test runs them on a Map.
  */
 
+import { takePlaying } from "./audio-session";
 import { hapticEnv } from "./haptics";
 import { readPrefs } from "./prefs";
 import { canSound } from "./sound";
@@ -79,13 +80,16 @@ const isReadings = (v: unknown): v is Record<string, number> =>
 /* ------------------------------------------------------------------ */
 
 /**
- * Whether a haptic would be felt now: Haptics on, and the app, or a
- * Vibration API the page may already use (Chrome blocks `vibrate` until
- * the page has had a tap, so a cold open is not a delivery).
+ * Whether a haptic would be felt now: Haptics on, no take of the
+ * person's own playing (lib/haptics.ts drops a win's moment then, as
+ * `canSound` already says for the sound), and the app, or a Vibration
+ * API the page may already use (Chrome blocks `vibrate` until the page
+ * has had a tap, so a cold open is not a delivery).
  */
 export function canFeel(): boolean {
   try {
     if (!readPrefs().haptics) return false;
+    if (takePlaying()) return false;
     const env = hapticEnv();
     if (env === "native") return true;
     if (env !== "vibrate") return false;

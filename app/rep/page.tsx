@@ -890,6 +890,8 @@ function RepScreen() {
    */
   const baselineRef = useRef<{
     reps: RepRow[];
+    /** Every recording's spine, oldest first: the boss's last boss may sit past the newest 90 (`reps`). */
+    spine: RepSpine[];
     /** Today already had a recording before this one. */
     didToday: boolean;
     /** How many recordings came before this one. */
@@ -980,6 +982,7 @@ function RepScreen() {
         const plain = computeStreak(all.map((r) => new Date(r.created_at)));
         const opened = {
           reps: rows,
+          spine: all,
           didToday: plain.didToday,
           count: all.length,
           at: new Date(),
@@ -1179,7 +1182,9 @@ function RepScreen() {
       setLineBefore(lineFor(baselineRef.current?.reps ?? []));
       setTakesBefore(takenToday(baselineRef.current?.reps ?? [], new Date()));
       setCameBackNow(isComebackTake(baselineRef.current?.reps ?? [], new Date()));
-      setBossBefore(lastBossIndex(baselineRef.current?.reps, (data as AnalyzeResponse).repId));
+      /* Over every recording (the spine), not the newest 90: a last boss
+         past them read as none, so any boss with a star was a "first". */
+      setBossBefore(lastBossIndex(baselineRef.current?.spine, (data as AnalyzeResponse).repId));
       setRideTo(rideTarget(baselineRef.current?.reps ?? [], premiumRef.current, new Date()));
       {
         const landed = data as AnalyzeResponse;
@@ -1410,6 +1415,7 @@ function RepScreen() {
           const mapNow = starsByLesson(all);
           baselineRef.current = {
             reps,
+            spine: all,
             // Spoken today, whether or not the row was stored.
             didToday: true,
             count: all.length,
@@ -3620,6 +3626,11 @@ function Results({
    */
   const [streakTo, setStreakTo] = useState<{ href: string; moment: StreakMomentView } | null>(null);
   const exit = (href: string, { leaves }: { leaves: boolean }, afterStreak = false) => {
+    /* Continue and Back cut the glance's sound and haptic at once (plan
+       section 4), a beat that keeps the route included: the streak's
+       moment, the save wall and the sheets otherwise played over a
+       fanfare still ringing and a felt pattern still running. */
+    silenceAll();
     const beat = exitBeat({
       gate: gate !== null,
       tasteDue,

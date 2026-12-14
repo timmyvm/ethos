@@ -1,6 +1,10 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { resetAudioSessionForTests, setAudioSession } from "./audio-session";
+import { resetHapticsForTests } from "./haptics";
 import {
   BADGES_SEEN,
+  canDeliver,
+  canFeel,
   LEVEL_HEARD,
   TRAIT_HEARD,
   badgesOwed,
@@ -168,5 +172,31 @@ describe("a trait's reading", () => {
     const s = store({ [TRAIT_HEARD]: { pause: 0.1, pace: 0.9 } });
     expect(claimTrait("pace", 0.2, 0.5, true, s)).toBe(false);
     expect(claimTrait("pause", 0.2, 0.5, true, s)).toBe(true);
+  });
+});
+
+describe("a moment is not delivered over a take of the person's own (the say test's Hear it back, F3)", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    resetAudioSessionForTests();
+    resetHapticsForTests();
+  });
+
+  it("Android: felt only while nothing of theirs plays, so an owed level stays owed until it can land", () => {
+    const line = { paused: false, ended: false, muted: false, volume: 1 };
+    vi.stubGlobal("navigator", {
+      userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Mobile Safari/537.36",
+      vibrate: () => true,
+      userActivation: { hasBeenActive: true },
+    });
+    vi.stubGlobal("document", { querySelectorAll: () => [line], addEventListener: () => {}, removeEventListener: () => {} });
+    resetHapticsForTests();
+    setAudioSession("playback");
+    expect(canFeel()).toBe(false);
+    expect(canDeliver()).toBe(false);
+    /* The line ends with no reset of its own: the stale ask no longer holds the app silent. */
+    line.ended = true;
+    expect(canFeel()).toBe(true);
+    expect(canDeliver()).toBe(true);
   });
 });

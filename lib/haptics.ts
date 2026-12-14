@@ -779,8 +779,8 @@ export function hapticsHere(): boolean {
  * A take playing back: the kit never plays over the person's voice.
  * WebKit states it on `navigator.audioSession` (components/TakeAudio.tsx
  * asks for "playback" while a take sounds); lib/audio-session.ts's
- * `takePlaying` also counts that ask where the browser has no session
- * to read (Chrome, Android) and any unmuted <audio> or <video> sounding.
+ * `takePlaying` counts any unmuted <audio> or <video> sounding, on
+ * Chrome and Android too, where there is no session to read.
  */
 function playingBack(): boolean {
   try {

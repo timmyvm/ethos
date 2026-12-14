@@ -459,10 +459,14 @@ export default function HostilePage() {
     if (take.current === null && capped) return;
     try {
       // Nothing of the kit plays into the mic (plan section 4): what is
-      // still ringing or waiting is called off on the press. Then the
-      // tap licenses the verdict's sound later (#505), and the browser's
-      // own audio session, which has a microphone (lib/audio-session.ts).
+      // still ringing or waiting is called off on the press, and the
+      // take's start is felt now, before the mic opens, so its motor
+      // never lands in the answer's first frames (the recorder's rule).
+      // Then the tap licenses the verdict's sound later (#505), and the
+      // browser's own audio session, which has a microphone
+      // (lib/audio-session.ts).
       silenceAll();
+      haptic("recordStart");
       unlockSound();
       setAudioSession("auto");
       const stream = await navigator.mediaDevices.getUserMedia({
@@ -517,7 +521,6 @@ export default function HostilePage() {
         // The meter is an affordance; its absence never blocks the boss.
       }
 
-      haptic("recordStart");
       setPhase("recording");
     } catch {
       // The steps for this phone, not a shrug (#440); the screen's own

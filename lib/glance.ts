@@ -961,9 +961,12 @@ export const BOSS_AGAINST = "on your last boss";
 export const FIRST_BOSS = "Your first weekly boss";
 
 /**
- * Your most recent earlier boss's Ethos, from the recordings before this
- * take: a number, null for none ever scored, or undefined when the
- * history could not be read (then nothing is claimed beaten).
+ * Your most recent earlier boss's Ethos, from every recording before this
+ * take (the spine, never the newest 90 alone: a last boss past them read
+ * as none, and a "first"): the most recent one that scored, null when
+ * there was no earlier boss at all, or undefined when the history could
+ * not be read or its only earlier bosses never scored (not a first, and
+ * nothing to beat, so nothing is claimed beaten).
  */
 export function lastBossIndex(
   before: readonly { mode?: string | null; ethos_index: number | null; created_at: string; id?: string }[] | null | undefined,
@@ -971,13 +974,18 @@ export function lastBossIndex(
 ): number | null | undefined {
   if (!before) return undefined;
   let last: { at: number; index: number } | null = null;
+  let unscored = false;
   for (const r of before) {
-    if (r.mode !== "boss" || typeof r.ethos_index !== "number") continue;
+    if (r.mode !== "boss") continue;
     if (takeId && r.id === takeId) continue;
+    if (typeof r.ethos_index !== "number") {
+      unscored = true;
+      continue;
+    }
     const at = Date.parse(r.created_at);
     if (!last || at > last.at) last = { at, index: r.ethos_index };
   }
-  return last ? last.index : null;
+  return last ? last.index : unscored ? undefined : null;
 }
 
 /**

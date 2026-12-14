@@ -1,4 +1,5 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { readFileSync, readdirSync } from "node:fs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /* The plugin, as the app's bridge would answer it: every call counted.
@@ -204,15 +205,49 @@ describe("the vocabulary (#571, plan 2D)", () => {
     for (const p of patterns) expect(p.file).toMatch(/^[a-z0-9-]{1,40}\.ahap$/);
   });
 
-  it.skipIf(!existsSync("public/haptics/manifest.json"))("every AHAP file ships in public/haptics, and its manifest lists it (WP4)", () => {
-    const manifest = JSON.parse(readFileSync("public/haptics/manifest.json", "utf8")) as { patterns?: { file: string }[] };
-    const listed = new Set((manifest.patterns ?? []).map((p) => p.file));
+  it("every AHAP file ships in public/haptics and native/www/haptics, byte for byte, listed in its manifest with its sha256 (WP4)", () => {
+    const manifest = JSON.parse(readFileSync("public/haptics/manifest.json", "utf8")) as {
+      contract: number;
+      patterns: { name: string; file: string; bytes: number; sha256: string }[];
+    };
+    expect(manifest.contract).toBe(1);
+    expect(manifest.patterns.map((p) => p.file).sort()).toEqual(ahapPatterns().map((p) => p.file).sort());
     for (const p of ahapPatterns()) {
-      expect(existsSync(`public/haptics/${p.file}`), p.file).toBe(true);
-      expect(listed.has(p.file), `manifest ${p.file}`).toBe(true);
+      const site = readFileSync(`public/haptics/${p.file}`);
+      expect(readFileSync(`native/www/haptics/${p.file}`).equals(site), `native/www/haptics/${p.file}`).toBe(true);
+      const row = manifest.patterns.find((r) => r.file === p.file)!;
+      expect(row.name, p.file).toBe(p.name);
+      expect(row.bytes, p.file).toBe(site.length);
+      expect(row.sha256, p.file).toBe(createHash("sha256").update(site).digest("hex"));
+    }
+    expect(readFileSync("native/www/haptics/manifest.json").equals(readFileSync("public/haptics/manifest.json"))).toBe(true);
+    for (const dir of ["public/haptics", "native/www/haptics"]) {
+      const shipped = readdirSync(dir).filter((f) => f.endsWith(".ahap")).sort();
+      expect(shipped, dir).toEqual(ahapPatterns().map((p) => p.file).sort());
     }
   });
 
+  it("every AHAP file says what the score says, to the ms and the hundredth: edit lib/haptics.ts, then run scripts/haptics (WP4)", () => {
+    type Ev = { Event: { Time: number; EventType: string; EventDuration?: number; EventParameters: { ParameterID: string; ParameterValue: number }[] } };
+    for (const p of ahapPatterns()) {
+      const doc = JSON.parse(readFileSync(`public/haptics/${p.file}`, "utf8")) as { Version: number; Pattern: Ev[] };
+      expect(doc.Version, p.file).toBe(1);
+      const param = (e: Ev, id: string) => e.Event.EventParameters.find((x) => x.ParameterID === id)?.ParameterValue;
+      const got = doc.Pattern.map((e) => ({
+        kind: e.Event.EventType,
+        at: Math.round(e.Event.Time * 1000),
+        ...(e.Event.EventDuration !== undefined ? { ms: Math.round(e.Event.EventDuration * 1000) } : {}),
+        i: param(e, "HapticIntensity"),
+        s: param(e, "HapticSharpness"),
+      }));
+      const want = [
+        ...p.score.transients.map((t) => ({ kind: "HapticTransient", at: t.at, i: t.i, s: t.s })),
+        ...(p.score.continuous ? [{ kind: "HapticContinuous", at: p.score.continuous.at, ms: p.score.continuous.ms, i: p.score.continuous.i, s: p.score.continuous.s }] : []),
+      ];
+      const order = (a: { at: number; kind: string }, b: { at: number; kind: string }) => a.at - b.at || a.kind.localeCompare(b.kind);
+      expect(got.sort(order), p.file).toEqual(want.sort(order));
+    }
+  });
   it("Android: pulse starts at least 50 ms apart, and every pulse at least 20 ms, a tap's echo included (felt on a cheap ERM motor)", () => {
     for (const name of MOMENT_NAMES) {
       for (const { r } of renderingsOf(name)) {

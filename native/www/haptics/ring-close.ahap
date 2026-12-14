@@ -1,0 +1,33 @@
+{
+ "Version": 1.0,
+ "Metadata": {
+  "Project": "Ethos",
+  "Description": "Ethos ringClose, felt with the close sound: 1 transient, the landing at 66 ms.",
+  "EthosPattern": "ring-close",
+  "EthosMoment": "ringClose",
+  "EthosRank": 1,
+  "EthosGuardSpanMs": 0,
+  "EthosContract": 1,
+  "EthosSource": "lib/haptics.ts, written by scripts/haptics/make_ahap.py: edit the score, not this file",
+  "EthosSound": "close",
+  "EthosSize": "small"
+ },
+ "Pattern": [
+  {
+   "Event": {
+    "Time": 0.066,
+    "EventType": "HapticTransient",
+    "EventParameters": [
+     {
+      "ParameterID": "HapticIntensity",
+      "ParameterValue": 0.6
+     },
+     {
+      "ParameterID": "HapticSharpness",
+      "ParameterValue": 0.6
+     }
+    ]
+   }
+  }
+ ]
+}

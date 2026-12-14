@@ -1,0 +1,66 @@
+{
+ "Version": 1.0,
+ "Metadata": {
+  "Project": "Ethos",
+  "Description": "Ethos newBest, felt with the best sound: 2 transients, the landing at 266 ms, one continuous event 346 to 646 ms.",
+  "EthosPattern": "new-best",
+  "EthosMoment": "newBest",
+  "EthosRank": 2,
+  "EthosGuardSpanMs": 80,
+  "EthosContract": 1,
+  "EthosSource": "lib/haptics.ts, written by scripts/haptics/make_ahap.py: edit the score, not this file",
+  "EthosSound": "best",
+  "EthosSize": "big"
+ },
+ "Pattern": [
+  {
+   "Event": {
+    "Time": 0.266,
+    "EventType": "HapticTransient",
+    "EventParameters": [
+     {
+      "ParameterID": "HapticIntensity",
+      "ParameterValue": 1.0
+     },
+     {
+      "ParameterID": "HapticSharpness",
+      "ParameterValue": 0.8
+     }
+    ]
+   }
+  },
+  {
+   "Event": {
+    "Time": 0.346,
+    "EventType": "HapticTransient",
+    "EventParameters": [
+     {
+      "ParameterID": "HapticIntensity",
+      "ParameterValue": 0.55
+     },
+     {
+      "ParameterID": "HapticSharpness",
+      "ParameterValue": 0.6
+     }
+    ]
+   }
+  },
+  {
+   "Event": {
+    "Time": 0.346,
+    "EventType": "HapticContinuous",
+    "EventDuration": 0.3,
+    "EventParameters": [
+     {
+      "ParameterID": "HapticIntensity",
+      "ParameterValue": 0.3
+     },
+     {
+      "ParameterID": "HapticSharpness",
+      "ParameterValue": 0.3
+     }
+    ]
+   }
+  }
+ ]
+}

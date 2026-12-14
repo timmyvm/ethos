@@ -1,0 +1,430 @@
+{
+ "contract": 1,
+ "about": "Ethos's haptic patterns for EthosHapticsPlugin (native/ios/App/App/CapacitorView.swift). Written from lib/haptics.ts by scripts/haptics/make_ahap.py; checked by scripts/haptics/validate_ahap.py. Times are ms from the pattern's sound's start; each transient sits on a hit of that sound.",
+ "limits": {
+  "patternMs": 2600,
+  "events": 64,
+  "continuousMs": 1200
+ },
+ "patterns": [
+  {
+   "name": "line-cross",
+   "file": "line-cross.ahap",
+   "bytes": 736,
+   "sha256": "bcf4b638f9d5944e674e1eb68bbbef17e68247b057a6cf0f6e8261c05f9c5f78",
+   "moment": "lineCross",
+   "rank": 1,
+   "guardSpanMs": 0,
+   "durationMs": 7,
+   "events": 1,
+   "sync": [
+    "   7 ms  transient  0.50/0.50  <- B5 glass (hit at 0 ms, +7)  the landing"
+   ],
+   "sound": "line",
+   "size": "medium"
+  },
+  {
+   "name": "star-land-1",
+   "file": "star-land-1.ahap",
+   "bytes": 764,
+   "sha256": "b0e05fe76c4cbb74523c12fad91012eef66599a806be521053abc9a27085d913",
+   "moment": "starLand",
+   "rank": 1,
+   "guardSpanMs": 0,
+   "durationMs": 6,
+   "events": 1,
+   "sync": [
+    "   6 ms  transient  0.60/0.45  <- D5 mallet, D7 strike (hit at 0 ms, +6)  the landing"
+   ],
+   "step": 0,
+   "sound": "star-1",
+   "size": "small"
+  },
+  {
+   "name": "star-land-2",
+   "file": "star-land-2.ahap",
+   "bytes": 764,
+   "sha256": "8d34f527ee094c62927df145ebd9255c28e0408c7c4d8043c4b94e1c3659f686",
+   "moment": "starLand",
+   "rank": 1,
+   "guardSpanMs": 0,
+   "durationMs": 5,
+   "events": 1,
+   "sync": [
+    "   5 ms  transient  0.80/0.60  <- D5 mallet, F#5 bell, F#7 strike (hit at 0 ms, +5)  the landing"
+   ],
+   "step": 1,
+   "sound": "star-2",
+   "size": "medium"
+  },
+  {
+   "name": "star-land-3",
+   "file": "star-land-3.ahap",
+   "bytes": 1043,
+   "sha256": "4a9bac2b4926048796d91306bf61c181755f12dd9786e58b2e609764bbd17b34",
+   "moment": "starLand",
+   "rank": 1,
+   "guardSpanMs": 86,
+   "durationMs": 96,
+   "events": 2,
+   "sync": [
+    "  10 ms  transient  1.00/0.75  <- A5 glass (hit at 0 ms, +10)  the landing",
+    "  96 ms  transient  0.50/0.70  <- D7 glass (hit at 90 ms, +6)"
+   ],
+   "step": 2,
+   "sound": "star-3",
+   "size": "big"
+  },
+  {
+   "name": "three-stars",
+   "file": "three-stars.ahap",
+   "bytes": 739,
+   "sha256": "ff0cbe8d6e6137f2b5f84e996851f99a2c37239d220d93d3130d8c24452590c7",
+   "moment": "threeStars",
+   "rank": 1,
+   "guardSpanMs": 0,
+   "durationMs": 14,
+   "events": 1,
+   "sync": [
+    "  14 ms  transient  1.00/0.50  <- D5 brass, F#5 brass, A5 brass, D6 glass (hit at 0 ms, +14)  the landing"
+   ],
+   "sound": "three",
+   "size": "big"
+  },
+  {
+   "name": "coins-credited",
+   "file": "coins-credited.ahap",
+   "bytes": 749,
+   "sha256": "1f027267f0882879a6e2cbf2772c84957f12a345cda7ce8f66ad0a4bb54306fd",
+   "moment": "coinsCredited",
+   "rank": 1,
+   "guardSpanMs": 0,
+   "durationMs": 48,
+   "events": 1,
+   "sync": [
+    "  48 ms  transient  0.55/0.80  <- D7 coin (hit at 42 ms, +6)  the landing"
+   ],
+   "sound": "coin",
+   "size": "small"
+  },
+  {
+   "name": "comeback",
+   "file": "comeback.ahap",
+   "bytes": 1303,
+   "sha256": "1f01a70cc6577cd3d2ebcfdb13b13a0b86bc5d3540ca6c53b1590739deb85b75",
+   "moment": "comeback",
+   "rank": 2,
+   "guardSpanMs": 240,
+   "durationMs": 288,
+   "events": 3,
+   "sync": [
+    "  48 ms  transient  0.60/0.80  <- D7 coin (hit at 42 ms, +6)",
+    " 168 ms  transient  0.60/0.80  <- D7 coin (hit at 162 ms, +6)",
+    " 288 ms  transient  0.70/0.80  <- D7 coin (hit at 282 ms, +6)  the landing"
+   ],
+   "sound": "comeback",
+   "size": "medium"
+  },
+  {
+   "name": "ding",
+   "file": "ding.ahap",
+   "bytes": 720,
+   "sha256": "239fb4924df76ae50d37c59724e591c2348d438223b32c5c6c3e589e13835fef",
+   "moment": "ding",
+   "rank": 1,
+   "guardSpanMs": 0,
+   "durationMs": 7,
+   "events": 1,
+   "sync": [
+    "   7 ms  transient  0.80/0.60  <- D6 glass, D7 glass (hit at 0 ms, +7)  the landing"
+   ],
+   "sound": "ding",
+   "size": "medium"
+  },
+  {
+   "name": "ring-close",
+   "file": "ring-close.ahap",
+   "bytes": 738,
+   "sha256": "a4348d95f1e6fd4a666094466e02e857658dfc70666058f95f5caa935fa4f12b",
+   "moment": "ringClose",
+   "rank": 1,
+   "guardSpanMs": 0,
+   "durationMs": 66,
+   "events": 1,
+   "sync": [
+    "  66 ms  transient  0.60/0.60  <- D6 glass (hit at 60 ms, +6)  the landing"
+   ],
+   "sound": "close",
+   "size": "small"
+  },
+  {
+   "name": "freeze-earned",
+   "file": "freeze-earned.ahap",
+   "bytes": 973,
+   "sha256": "ad45e567b1def01925f0f8b655787cd2da9014a0bca77539916be1078dd751a9",
+   "moment": "freezeEarned",
+   "rank": 1,
+   "guardSpanMs": 90,
+   "durationMs": 90,
+   "events": 2,
+   "sync": [
+    "   0 ms  transient  0.70/0.60  <- no sound: its own beat  the landing",
+    "  90 ms  transient  0.60/0.60  <- no sound: its own beat"
+   ],
+   "size": "medium"
+  },
+  {
+   "name": "pact-kept",
+   "file": "pact-kept.ahap",
+   "bytes": 734,
+   "sha256": "4f08d23d6999165af9ea616dc7154425c46bd03c323b82647a1c1323b8c9e2b6",
+   "moment": "pactKept",
+   "rank": 2,
+   "guardSpanMs": 0,
+   "durationMs": 7,
+   "events": 1,
+   "sync": [
+    "   7 ms  transient  0.75/0.45  <- D5 mallet, D6 glass (hit at 0 ms, +7)  the landing"
+   ],
+   "sound": "pact",
+   "size": "small"
+  },
+  {
+   "name": "round-won",
+   "file": "round-won.ahap",
+   "bytes": 1019,
+   "sha256": "5f47c940ed1589616941ea5234048ea6a97deef68e30feab294b4e6548cb0f67",
+   "moment": "roundWon",
+   "rank": 2,
+   "guardSpanMs": 100,
+   "durationMs": 106,
+   "events": 2,
+   "sync": [
+    "   6 ms  transient  0.50/0.50  <- A5 bell (hit at 0 ms, +6)",
+    " 106 ms  transient  0.90/0.70  <- D6 glass (hit at 100 ms, +6)  the landing"
+   ],
+   "sound": "round",
+   "size": "medium"
+  },
+  {
+   "name": "record-set",
+   "file": "record-set.ahap",
+   "bytes": 1021,
+   "sha256": "766aa6672a9fdb26ced167c9d9aed2b6393c0df770d2c93aa4c126d3f11ec5ff",
+   "moment": "recordSet",
+   "rank": 2,
+   "guardSpanMs": 80,
+   "durationMs": 86,
+   "events": 2,
+   "sync": [
+    "   6 ms  transient  0.90/0.60  <- D6 glass (hit at 0 ms, +6)  the landing",
+    "  86 ms  transient  0.50/0.70  <- F#6 bell (hit at 80 ms, +6)"
+   ],
+   "sound": "record",
+   "size": "medium"
+  },
+  {
+   "name": "new-best",
+   "file": "new-best.ahap",
+   "bytes": 1353,
+   "sha256": "124a17fb3ff07b82e0c7ebe946b8182bcc8ca462b222554dcce63d308914cca3",
+   "moment": "newBest",
+   "rank": 2,
+   "guardSpanMs": 80,
+   "durationMs": 646,
+   "events": 3,
+   "sync": [
+    " 266 ms  transient  1.00/0.80  <- D6 glass (hit at 260 ms, +6)  the landing",
+    " 346 ms  transient  0.55/0.60  <- F#6 bell (hit at 340 ms, +6)",
+    " 346 ms  continuous 300 ms  0.30/0.30, held flat, after the landing"
+   ],
+   "sound": "best",
+   "size": "big"
+  },
+  {
+   "name": "lesson-done",
+   "file": "lesson-done.ahap",
+   "bytes": 1645,
+   "sha256": "a3c8b03a496837ad5b66df3fbd7ffa9876c0327fda8c8763f6500d5aec913859",
+   "moment": "lessonDone",
+   "rank": 2,
+   "guardSpanMs": 212,
+   "durationMs": 526,
+   "events": 4,
+   "sync": [
+    "  14 ms  transient  0.60/0.50  <- A4 brass (hit at 0 ms, +14)",
+    " 124 ms  transient  0.70/0.50  <- A4 brass (hit at 110 ms, +14)",
+    " 226 ms  transient  1.00/0.80  <- D5 brass, F#5 brass, A5 brass, D6 glass (hit at 220 ms, +6)  the landing",
+    " 226 ms  continuous 300 ms  0.30/0.20, held flat, after the landing"
+   ],
+   "sound": "lesson",
+   "size": "big"
+  },
+  {
+   "name": "level-up",
+   "file": "level-up.ahap",
+   "bytes": 1915,
+   "sha256": "57a1ff4ed73f22a5a335169fb55daee771052fa07ca363ef7c328bc6e0bc9a60",
+   "moment": "levelUp",
+   "rank": 2,
+   "guardSpanMs": 240,
+   "durationMs": 546,
+   "events": 5,
+   "sync": [
+    "   6 ms  transient  0.50/0.60  <- D6 bell (hit at 0 ms, +6)",
+    "  86 ms  transient  0.60/0.60  <- F#6 bell (hit at 80 ms, +6)",
+    " 166 ms  transient  0.75/0.70  <- A6 bell (hit at 160 ms, +6)",
+    " 246 ms  transient  1.00/0.85  <- D7 glass (hit at 240 ms, +6)  the landing",
+    " 246 ms  continuous 300 ms  0.30/0.40, held flat, after the landing"
+   ],
+   "sound": "level",
+   "size": "big"
+  },
+  {
+   "name": "boss-beaten",
+   "file": "boss-beaten.ahap",
+   "bytes": 1643,
+   "sha256": "23155ea87402a8448bfeadab63b53e33c9f91d10ca828154aace9df51f45022a",
+   "moment": "bossBeaten",
+   "rank": 2,
+   "guardSpanMs": 330,
+   "durationMs": 516,
+   "events": 4,
+   "sync": [
+    "   6 ms  transient  0.60/0.20  <- D4 mallet, G4 brass, B4 brass, D5 brass (hit at 0 ms, +6)",
+    " 246 ms  transient  1.00/0.60  <- D5 brass, F#5 brass, A5 brass, D6 glass (hit at 240 ms, +6)  the landing",
+    " 336 ms  transient  1.00/0.60  <- A6 glass (hit at 330 ms, +6)",
+    " 336 ms  continuous 180 ms  0.40/0.10, held flat, after the landing"
+   ],
+   "sound": "boss",
+   "size": "huge"
+  },
+  {
+   "name": "mastered",
+   "file": "mastered.ahap",
+   "bytes": 1923,
+   "sha256": "16cb9c9c038df62d2cf66b0b36db8ad0c036ac1236f2c65f804895dc02af8013",
+   "moment": "mastered",
+   "rank": 2,
+   "guardSpanMs": 345,
+   "durationMs": 531,
+   "events": 5,
+   "sync": [
+    "   6 ms  transient  0.50/0.60  <- D6 glass, G6 glass, A6 glass (hit at 0 ms, +6)",
+    " 166 ms  transient  0.70/0.60  <- F#6 glass (hit at 160 ms, +6)",
+    " 261 ms  transient  1.00/0.80  <- D7 glass (hit at 255 ms, +6)  the landing",
+    " 351 ms  transient  1.00/0.80  <- A6 glass (hit at 345 ms, +6)",
+    " 351 ms  continuous 180 ms  0.40/0.10, held flat, after the landing"
+   ],
+   "sound": "mastered",
+   "size": "huge"
+  },
+  {
+   "name": "streak-day",
+   "file": "streak-day.ahap",
+   "bytes": 1860,
+   "sha256": "063ea5c4196bbbdf421e1d2adef583a5fe47337c7071845f92c6f38dec4df015",
+   "moment": "streakDay",
+   "rank": 2,
+   "guardSpanMs": 520,
+   "durationMs": 586,
+   "events": 5,
+   "sync": [
+    "  66 ms  transient  0.50/0.50  <- D5 mallet (hit at 60 ms, +6)",
+    " 156 ms  transient  0.60/0.50  <- F#5 mallet (hit at 150 ms, +6)",
+    " 246 ms  transient  0.75/0.60  <- A5 mallet (hit at 240 ms, +6)",
+    " 386 ms  transient  1.00/0.70  <- D6 mallet, D7 tick (hit at 380 ms, +6)  the landing",
+    " 586 ms  transient  0.50/0.95  <- E7 tick (hit at 580 ms, +6)"
+   ],
+   "sound": "streak",
+   "size": "big"
+  },
+  {
+   "name": "streak-best",
+   "file": "streak-best.ahap",
+   "bytes": 2215,
+   "sha256": "09e2e8c66d4619b5834db83834f057dc71e936e47c080b4cf2a3dfe50bf61836",
+   "moment": "streakBest",
+   "rank": 2,
+   "guardSpanMs": 520,
+   "durationMs": 586,
+   "events": 6,
+   "sync": [
+    "  66 ms  transient  0.50/0.50  <- D5 mallet (hit at 60 ms, +6)",
+    " 156 ms  transient  0.60/0.50  <- F#5 mallet (hit at 150 ms, +6)",
+    " 246 ms  transient  0.75/0.60  <- A5 mallet (hit at 240 ms, +6)",
+    " 386 ms  transient  1.00/0.80  <- D6 mallet, D6 glass, D7 tick (hit at 380 ms, +6)  the landing",
+    " 586 ms  transient  0.50/0.95  <- E7 tick (hit at 580 ms, +6)",
+    " 386 ms  continuous 200 ms  0.30/0.30, held flat, after the landing"
+   ],
+   "sound": "streak-best",
+   "size": "big"
+  },
+  {
+   "name": "streak-milestone",
+   "file": "streak-milestone.ahap",
+   "bytes": 2521,
+   "sha256": "16e8470a774bdb3cdf8cc6bdb837fd8bd06c5d40acc8729ac821c3d5611ca805",
+   "moment": "streakMilestone",
+   "rank": 2,
+   "guardSpanMs": 590,
+   "durationMs": 716,
+   "events": 7,
+   "sync": [
+    "  66 ms  transient  0.50/0.50  <- D5 mallet (hit at 60 ms, +6)",
+    " 196 ms  transient  0.60/0.50  <- A5 mallet (hit at 190 ms, +6)",
+    " 326 ms  transient  0.75/0.60  <- F#6 mallet (hit at 320 ms, +6)",
+    " 456 ms  transient  1.00/0.80  <- D7 mallet, D7 tick (hit at 450 ms, +6)  the landing",
+    " 536 ms  transient  1.00/0.80  <- A6 glass (hit at 530 ms, +6)",
+    " 656 ms  transient  0.50/0.95  <- E7 tick (hit at 650 ms, +6)",
+    " 536 ms  continuous 180 ms  0.40/0.10, held flat, after the landing"
+   ],
+   "sound": "streak-milestone",
+   "size": "huge"
+  },
+  {
+   "name": "streak-century",
+   "file": "streak-century.ahap",
+   "bytes": 2511,
+   "sha256": "d258d6466d0a982f6ba53ac5445326018ebe55bde8ac86578591c198b9fabfdc",
+   "moment": "streakCentury",
+   "rank": 2,
+   "guardSpanMs": 590,
+   "durationMs": 776,
+   "events": 7,
+   "sync": [
+    "  66 ms  transient  0.50/0.50  <- D5 mallet (hit at 60 ms, +6)",
+    " 196 ms  transient  0.60/0.50  <- A5 mallet (hit at 190 ms, +6)",
+    " 326 ms  transient  0.75/0.60  <- F#6 mallet (hit at 320 ms, +6)",
+    " 456 ms  transient  1.00/0.80  <- D7 mallet, D7 tick (hit at 450 ms, +6)  the landing",
+    " 536 ms  transient  1.00/0.80  <- A6 glass (hit at 530 ms, +6)",
+    " 656 ms  transient  0.50/0.95  <- E7 tick (hit at 650 ms, +6)",
+    " 536 ms  continuous 240 ms  0.40/0.10, held flat, after the landing"
+   ],
+   "sound": "streak-century",
+   "size": "huge"
+  },
+  {
+   "name": "streak-year",
+   "file": "streak-year.ahap",
+   "bytes": 2495,
+   "sha256": "806624633a88d2b4fd57ae92a9fcc1513d389541927fecd5ecf3e38824e25784",
+   "moment": "streakYear",
+   "rank": 2,
+   "guardSpanMs": 590,
+   "durationMs": 836,
+   "events": 7,
+   "sync": [
+    "  66 ms  transient  0.50/0.50  <- D5 mallet (hit at 60 ms, +6)",
+    " 196 ms  transient  0.60/0.50  <- A5 mallet (hit at 190 ms, +6)",
+    " 326 ms  transient  0.75/0.60  <- F#6 mallet (hit at 320 ms, +6)",
+    " 456 ms  transient  1.00/0.80  <- D5 brass, F#5 brass, A5 brass, D7 mallet (hit at 450 ms, +6)  the landing",
+    " 536 ms  transient  1.00/0.80  <- A6 glass (hit at 530 ms, +6)",
+    " 656 ms  transient  0.50/0.95  <- E7 tick (hit at 650 ms, +6)",
+    " 536 ms  continuous 300 ms  0.40/0.10, held flat, after the landing"
+   ],
+   "sound": "streak-year",
+   "size": "huge"
+  }
+ ]
+}

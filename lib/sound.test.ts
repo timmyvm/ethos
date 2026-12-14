@@ -152,6 +152,9 @@ class FakeContext {
   createOscillator() {
     return Object.assign(new Source("osc", this), { type: "", frequency: new Param(), detune: new Param() });
   }
+  createMediaStreamSource() {
+    return new Node("mic", this);
+  }
   of(kind: string) {
     return this.nodes.filter((n) => n.kind === kind);
   }
@@ -900,6 +903,22 @@ describe("battery: an idle context sleeps, and wakes for the next tap or sound",
     release();
     release();
     vi.advanceTimersByTime(IDLE_S * 1000 + 100);
+    expect(c.suspends).toBe(1);
+  });
+
+  it("never sleeps while a mic read through it is live (the introduction's room), nor on the introduction", () => {
+    vi.useFakeTimers();
+    const c = unlockSound() as unknown as FakeContext & { createMediaStreamSource: (s: unknown) => unknown };
+    const track = { readyState: "live" };
+    c.createMediaStreamSource({ getAudioTracks: () => [track] });
+    vi.advanceTimersByTime(60_000);
+    expect(c.suspends).toBe(0);
+    track.readyState = "ended";
+    vi.advanceTimersByTime(2_000 + IDLE_S * 1000 + 100);
+    expect(c.suspends).toBe(1);
+    wakeSound();
+    vi.stubGlobal("location", { pathname: "/welcome" });
+    vi.advanceTimersByTime(60_000);
     expect(c.suspends).toBe(1);
   });
 

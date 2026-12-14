@@ -118,7 +118,10 @@ export function wakeSound(): AudioContext | null {
     } catch {
       ctx = null;
     }
-    if (ctx) listenForTakes();
+    if (ctx) {
+      listenForTakes();
+      holdForStreams(ctx);
+    }
   }
   const c = soundContext();
   /* The silent sample and the wake ride on every tap until one takes,
@@ -760,10 +763,42 @@ function idleCheck(): void {
   const c = soundContext();
   if (!c || c.state !== "running" || holds > 0) return;
   for (const p of sounding) if (p.endsAt > c.currentTime) return armIdle();
+  /* The introduction lends the context to its room (pops under Demos's
+     words, the mic's level) and closes it when it is left: it never sleeps there. */
+  if (typeof location !== "undefined" && /^\/welcome(\/|$)/.test(location.pathname)) return armIdle();
   idleSuspended = true;
   void c.suspend().catch(() => {
     idleSuspended = false;
   });
+}
+
+/**
+ * A mic read through the kit's context (the introduction's room measures
+ * its level here, lib/room-media.ts) holds it awake for as long as any of
+ * the stream's audio tracks is live: a context asleep would stop reading.
+ * A stopped track fires no event, so the hold looks every two seconds.
+ */
+function holdForStreams(c: AudioContext): void {
+  const make = typeof c.createMediaStreamSource === "function" ? c.createMediaStreamSource.bind(c) : null;
+  if (!make) return;
+  try {
+    c.createMediaStreamSource = (stream: MediaStream) => {
+      const node = make(stream);
+      try {
+        const tracks = typeof stream.getAudioTracks === "function" ? stream.getAudioTracks() : [];
+        if (tracks.some((t) => t.readyState === "live")) {
+          const release = holdAwake();
+          const look = setInterval(() => {
+            if (tracks.every((t) => t.readyState !== "live") || soundContext() !== c) {
+              clearInterval(look);
+              release();
+            }
+          }, 2000);
+        }
+      } catch {}
+      return node;
+    };
+  } catch {}
 }
 
 /**

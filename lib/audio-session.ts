@@ -26,6 +26,13 @@
  * the silent switch is on. Like "playback" it has no microphone, so the
  * room says "auto" before every turn opens the mic and "ambient" again
  * once the turn has closed it.
+ *
+ * And the other way round (the YAY wave, plan.md section 4): the kit
+ * never plays over the person's own voice. `takePlaying` says whether a
+ * take asked for "playback" or any page <audio> or <video> is sounding,
+ * on every browser, the ones with no session included; `onTakePlaying`
+ * tells lib/sound.ts the moment one starts, and it drops what it has
+ * waiting, sound and haptic alike.
  */
 export type AudioSessionType = "auto" | "playback" | "ambient";
 

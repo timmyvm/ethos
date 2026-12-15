@@ -201,7 +201,7 @@ On TestFlight 1.0.0 once push 2 is live (so the guest limit is 50), on Timothy's
 - [ ] Content Rights: no third-party content (T18)
 - [x] Age rating 16+ by override; Unrestricted Web Access No (C8)
 - [x] License Agreement: Apple's standard EULA; [ ] the description links it (section 3)
-- [ ] App Store Server Notifications V2, production and sandbox: https://speakethos.com/api/billing/apple/notify (T13)
+- [x] App Store Server Notifications V2, production and sandbox: https://speakethos.com/api/billing/apple/notify (T13, set by the API 15 Dec)
 - [x] EU trader status (Timothy, 14 Dec)
 - [x] Sign in with Apple on the App ID (T7, 14 Dec); Supabase's Apple provider with Client ID `com.speakethos.app` and the app's redirect URL (T10, Timothy)
 
@@ -213,7 +213,7 @@ On TestFlight 1.0.0 once push 2 is live (so the guest limit is 50), on Timothy's
 
 **In-app purchase**
 - [x] Paid Apps Agreement, tax and banking (Timothy, 14 Dec); [ ] it reads Active
-- [ ] Group "Premium", `com.speakethos.app.premium.monthly`, 1 month, A$12.99 base, every territory, en-AU name and description without Presence on video, Family Sharing off, review screenshot (leg 5) and note, grace period 16 days (T12)
+- [x] Group "Premium", `com.speakethos.app.premium.monthly`, 1 month, A$12.99 base, every territory, en-AU name and description without Presence on video, Family Sharing off, review note, grace period 16 days (T12, made by the API 15 Dec, #761). The review screenshot is a 1320 x 2868 render of the app's own Premium sheet; [ ] replace it with the phone's from leg 5 if the two differ
 - [ ] One sandbox purchase verified by the server (the video's; an `apple.verify` line in Vercel's log; D3, Fri 12:00)
 - [ ] Added to the same draft submission as 1.0.0 (T22)
 

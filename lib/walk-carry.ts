@@ -108,6 +108,19 @@ export function walkForLink(): string | null {
 }
 
 /**
+ * Whether /auth/callback takes the walk in its address (review R1-3):
+ * only a web confirmation link that brought its own session (`linked`,
+ * lib/auth.ts callbackCarriesSession), never a Google return, and only
+ * for an account made just now (lib/auth.ts freshAccount). A bare
+ * /auth/callback?walk= opened by somebody already signed in, or a link
+ * for an older account, writes nothing, so nobody's answers can be
+ * handed to another account by a link.
+ */
+export function takesCarriedWalk(at: { native: boolean; linked: boolean; google: boolean; fresh: boolean }): boolean {
+  return !at.native && at.linked && !at.google && at.fresh;
+}
+
+/**
  * The walk a confirmation link carries, onto this browser, when this
  * browser has not finished one of its own. True when it was written.
  */

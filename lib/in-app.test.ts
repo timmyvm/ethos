@@ -128,6 +128,26 @@ describe("another app's browser at sign-up (site audit F1)", () => {
     expect(socialBrowser(null, false)).toBeNull();
   });
 
+  it("keeps Google off in the other embedded browsers Google refuses (review R1-7)", () => {
+    const pinterestIos = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 [Pinterest/iOS]";
+    const pinterestAndroid = "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/AP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/122.0 Mobile Safari/537.36 [Pinterest/Android]";
+    const lineIos = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Safari Line/14.10.0";
+    const wechatIos = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 MicroMessenger/8.0.50(0x18003231) NetType/WIFI Language/en";
+    const webView = "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/AP1A; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/122.0 Mobile Safari/537.36";
+    expect(socialBrowser(pinterestIos, false)).toBe("Pinterest");
+    expect(socialBrowser(pinterestAndroid, false)).toBe("Pinterest");
+    expect(socialBrowser(lineIos, false)).toBe("LINE");
+    expect(socialBrowser(wechatIos, false)).toBe("WeChat");
+    expect(socialBrowser(webView, false)).not.toBeNull();
+    // A named app's WebView keeps its own name.
+    expect(socialBrowser(UA.instagramAndroid, false)).toBe("Instagram");
+    // The recording screen and the first touch name only the launch apps.
+    for (const ua of [pinterestIos, lineIos, wechatIos, webView]) expect(inAppBrowser(ua)).toBeNull();
+    // A future Android shell is a WebView too, and stays the shell.
+    expect(socialBrowser(`${webView} EthosApp/2.0`, false)).toBeNull();
+    expect(socialBrowser(webView, true)).toBeNull();
+  });
+
   it("is the same answer the recording screen gets, in a browser", () => {
     for (const ua of [UA.instagramIos, UA.tiktokAndroid, UA.facebookIos, UA.messengerIos, UA.snapchatIos]) {
       expect(socialBrowser(ua, false)).toBe(inAppBrowser(ua));

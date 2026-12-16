@@ -6,6 +6,7 @@ import {
   decodeWalk,
   encodeWalk,
   takeWalkFromLink,
+  takesCarriedWalk,
   walkForLink,
   withWalk,
   withoutWalk,
@@ -115,5 +116,31 @@ describe("the walk in the confirmation link (site audit F2)", () => {
 
   it("marks the pact with the pact's own key", () => {
     expect(PACT_MARK).toBe(PACT_KEY);
+  });
+});
+
+/*
+ * Review R1-3: the callback reached takeWalkFromLink for anybody signed
+ * in, so a bare /auth/callback?walk= could hand a stranger's answers to
+ * an account that never finished the introduction.
+ */
+describe("which callback takes a carried walk (review R1-3)", () => {
+  const ok = { native: false, linked: true, google: false, fresh: true };
+
+  it("takes it from a web sign-up's own link, for the account it just made", () => {
+    expect(takesCarriedWalk(ok)).toBe(true);
+  });
+
+  it("never from an address that brought no session of its own", () => {
+    expect(takesCarriedWalk({ ...ok, linked: false })).toBe(false);
+  });
+
+  it("never for an account made before this link", () => {
+    expect(takesCarriedWalk({ ...ok, fresh: false })).toBe(false);
+  });
+
+  it("never on a Google return, and never in the shell", () => {
+    expect(takesCarriedWalk({ ...ok, google: true })).toBe(false);
+    expect(takesCarriedWalk({ ...ok, native: true })).toBe(false);
   });
 });

@@ -10,7 +10,6 @@ import { AppleButton, useAppleSignIn } from "@/components/AppleButton";
 import { googleOffered, storedAppleName } from "@/lib/apple-auth";
 import { useNativeApp } from "@/lib/use-native";
 import { useSocialBrowser } from "@/lib/use-in-app";
-import { GOOGLE_IN_BROWSER } from "@/lib/in-app";
 import { LessonGlyph } from "@/components/lessons/LessonGlyph";
 import { heroObject, objectSrc } from "@/lib/home";
 import {
@@ -803,7 +802,10 @@ function AccountStep({
   const native = useNativeApp();
   /* Inside TikTok's, Instagram's or another app's browser Google refuses
      to sign in (lib/in-app.ts `socialBrowser`): email is the tap there,
-     and the line under it says where Google works. Never in the shell. */
+     and nothing sends them to their browser for Google. That browser opens
+     this address with none of the walk, so it would start them at the
+     door again (review R1-1); the inbox link carries the walk instead
+     (lib/walk-carry.ts). Never in the shell. */
   const inApp = useSocialBrowser();
   const showGoogle = googleOffered(native) && inApp === null;
   const lines = [apple.error, error].filter((l): l is string => !!l);
@@ -882,9 +884,6 @@ function AccountStep({
        */
       footer={
         <>
-          {inApp !== null && (
-            <p className="mt-3 text-center text-caption text-stone-500 text-pretty">{GOOGLE_IN_BROWSER}</p>
-          )}
           {/* intro-b-14: the second door is Google's size and type, so
               the two read as a pair and only the weight ranks them. Since
               Google wears its own branded pill (S13), white on white with

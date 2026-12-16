@@ -22,7 +22,7 @@ import { firstRunBootScript, walkBootScript } from "@/lib/walk-boot";
 import { SplashLift } from "@/components/SplashLift";
 import { NativeShell } from "@/components/NativeShell";
 import { SoundUnlock } from "@/components/SoundUnlock";
-import { SpeedInsights } from "@vercel/speed-insights/next";
+import { SpeedVitals } from "@/components/SpeedVitals";
 import { WebAttribution } from "@/components/WebAttribution";
 import { OG_BASE, OG_IMAGE } from "@/lib/og";
 import "./globals.css";
@@ -173,8 +173,9 @@ export default function RootLayout({
         {/* What a sign-in just did, once, on the page it landed on (#497). */}
         <AuthNote />
         {/* DESIGN.md: speed is the loudest signal. Vercel's Speed
-            Insights is where the field numbers for that claim land. */}
-        <SpeedInsights />
+            Insights is where the field numbers for that claim land, each
+            address cut to its path and campaign tags first. */}
+        <SpeedVitals />
         {/* Where a web visitor came from, and page visits when the
             switch is on (lib/first-touch.ts, lib/web-analytics.ts). Web
             only: nothing in the iPhone app. */}

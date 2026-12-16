@@ -31,7 +31,7 @@ import { readAccount } from "@/lib/account-settings";
 import { finishedWithin, INTRO_PATH } from "@/lib/auth-landing";
 import { SWITCHED_KEY } from "@/lib/google-taken";
 import { supabaseBrowser } from "@/lib/supabase-browser";
-import { takeWalkFromLink, withoutWalk } from "@/lib/walk-carry";
+import { takeWalkFromLink, takesCarriedWalk, withoutWalk } from "@/lib/walk-carry";
 import { firstTouchForAccount } from "@/lib/first-touch";
 
 /**
@@ -88,19 +88,26 @@ export default function CallbackPage() {
   useEffect(() => {
     let live = true;
     const href = window.location.href;
+    const search = window.location.search;
+    /* A web sign-up's link carries its finished walk (site audit F2):
+       off the address bar at once, before the session is read, so the
+       answers never sit there while it is (review R1-4). Read below
+       from `search`. The session's own hash stays for the client. */
+    const bare = withoutWalk(href);
+    if (bare !== href) window.history.replaceState(window.history.state, "", bare);
     const tried = readOAuthAttempt();
-    const again = resentLink(window.location.search);
+    const again = resentLink(search);
     const fromSettings = settingsLanding(href);
     setAttempt(tried);
     setResent(again);
     setLanding(fromSettings);
-    setOutsideApp(fromAppLink(window.location.search) && !isNativeApp());
+    setOutsideApp(fromAppLink(search) && !isNativeApp());
     try {
       setSwitched(sessionStorage.getItem(SWITCHED_KEY) !== null);
     } catch {}
     // The link or Google's redirect carries it; a redirect that dropped
     // the query still has it in the page the attempt began on.
-    setNext(nextFrom(window.location.search) ?? nextFrom(tried?.from));
+    setNext(nextFrom(search) ?? nextFrom(tried?.from));
     // A sign-up that met an account is covered by GoogleTakenSwitch while
     // it signs in with it (#414); the taken screen is what is under it.
     const screen = callbackScreen(callbackProblem(href));
@@ -115,7 +122,8 @@ export default function CallbackPage() {
       return;
     }
     // Only wait out a slow exchange when something is actually coming.
-    const expecting = callbackCarriesSession(href) || tried !== null;
+    const linked = callbackCarriesSession(href);
+    const expecting = linked || tried !== null;
     waitForAccount(expecting ? 5000 : 0)
       .then((s) => {
         if (!live) return;
@@ -133,24 +141,23 @@ export default function CallbackPage() {
           // Testing joined on the session this sign-in replaced: Google's
           // waits in this tab, a resent link's on this device (lib/auth.ts).
           void (again ? carryKeptForLink() : carryStashed());
-          /* A web sign-up's link carries its finished walk (site audit
-             F2): written here, in the browser Mail opened, before the
-             question below, so its answers go up to the new account and
-             the way on is the first recording. Then off the address bar. */
-          if (!isNativeApp()) {
-            takeWalkFromLink(window.location.search);
-            const bare = withoutWalk(window.location.href);
-            if (bare !== window.location.href) window.history.replaceState(window.history.state, "", bare);
-          }
-          /* Whether this account has done the introduction (#497), and
-             whether it was made just now, before anything is said: the
-             line and the way on are drawn once, right. */
-          void Promise.all([finishedWithin(), signedInUser()]).then(([finished, user]) => {
+          /* Whether the account was made just now, first; then whether it
+             has done the introduction (#497): the line and the way on are
+             drawn once, right. */
+          void signedInUser().then(async (user) => {
             if (!live) return;
             const fresh = freshAccount(user);
+            /* The walk a web sign-up's own link carries (site audit F2),
+               written in the browser Mail opened before the question
+               below, so its answers go up to the new account and the way
+               on is the first recording. Only that link, only for that
+               new account (review R1-3, lib/walk-carry.ts). */
+            if (takesCarriedWalk({ native: isNativeApp(), linked, google: tried !== null, fresh })) takeWalkFromLink(search);
             /* A new Google account keeps where this browser came from,
                as an email sign-up does at signUp (site audit F3). */
             if (fresh && tried !== null && !again) void keepFirstTouch();
+            const finished = await finishedWithin();
+            if (!live) return;
             setState({ at: "ok", email: s.email, onboard: finished === false, fresh });
           });
         } else {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { analyticsUrl, loadsWebAnalytics, webAnalyticsOn } from "./web-analytics";
+import { readFileSync } from "node:fs";
+import { analyticsUrl, loadsWebAnalytics, vitalsEvent, webAnalyticsOn } from "./web-analytics";
 
 const SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_5_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.5 Mobile/15E148 Safari/604.1";
 const SHELL = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_5_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 EthosApp/1.0.1";
@@ -30,5 +31,21 @@ describe("Vercel Web Analytics (site audit F3)", () => {
       "https://speakethos.com/auth/callback"
     );
     expect(analyticsUrl("/about?x=1#top")).toBe("/about");
+  });
+
+  it("cuts Speed Insights' vitals the same way (review R1-4)", () => {
+    expect(vitalsEvent({ type: "vital" as const, url: "https://speakethos.com/auth/callback?walk=eyJ2IjoxfQ&next=%2F", route: "/auth/callback" })).toEqual({
+      type: "vital",
+      url: "https://speakethos.com/auth/callback",
+      route: "/auth/callback",
+    });
+    expect(vitalsEvent({ type: "vital" as const, url: "https://speakethos.com/signin?email=sam%40mail.com&utm_source=tiktok" }).url).toBe(
+      "https://speakethos.com/signin?utm_source=tiktok"
+    );
+    // The layout renders Speed Insights only through the cut.
+    const layout = readFileSync("app/layout.tsx", "utf8");
+    expect(layout).not.toMatch(/<SpeedInsights\b/);
+    expect(layout).toMatch(/<SpeedVitals \/>/);
+    expect(readFileSync("components/SpeedVitals.tsx", "utf8")).toMatch(/<SpeedInsights beforeSend=\{vitalsEvent\} \/>/);
   });
 });

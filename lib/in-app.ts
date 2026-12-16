@@ -54,8 +54,27 @@ export function inAppLine(app: string): string {
  */
 export function socialBrowser(ua: string | null | undefined, native: boolean): string | null {
   if (native || !ua || inEthosShell(ua)) return null;
-  return inAppBrowser(ua);
+  const app = inAppBrowser(ua);
+  if (app) return app;
+  for (const [re, name] of OTHER_VIEWS) if (re.test(ua)) return name;
+  return null;
 }
+
+/**
+ * Embedded browsers Google refuses that the recording screen does not
+ * name (review R1-7): Pinterest, LINE and WeChat by their own marks, and
+ * any other Android app's WebView by the `; wv)` that closes its
+ * agent's platform part (Chrome, Firefox and Samsung Internet carry
+ * none). Sign-up only: inAppLine is about recording, and no one has
+ * measured these there. The shell is ruled out above, before any of
+ * these is read, so a future Android shell stays out.
+ */
+const OTHER_VIEWS: [RegExp, string][] = [
+  [/\[Pinterest\/(?:iOS|Android)\]/, "Pinterest"],
+  [/\bLine\/\d/, "LINE"],
+  [/\bMicroMessenger\//, "WeChat"],
+  [/;\s*wv\)/, "an app"],
+];
 
 /**
  * Under the email tap where Google is not offered, in another app's

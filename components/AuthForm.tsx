@@ -156,8 +156,7 @@ export function AuthForm({
   const native = useNativeApp();
   /* Another app's browser (TikTok, Instagram...): Google refuses to sign
      in there (lib/in-app.ts `socialBrowser`), so no Google key and no
-     divider; one line under the card says where it works. Never in the
-     shell, never in Safari or Chrome. */
+     divider. Never in the shell, never in Safari or Chrome. */
   const inApp = useSocialBrowser();
   const showGoogle = googleOffered(native) && inApp === null;
   const social = apple.here || showGoogle;
@@ -378,12 +377,23 @@ export function AuthForm({
               {note}
             </p>
           )}
+          {/* In another app's browser the way on is the link, so the
+              sign-in here is the quiet second door under the lines, never
+              the screen's one button pointing the other way (review R1-5). */}
+          {thenSignIn && inApp !== null && !resent && (
+            <Link
+              href={withEmail(authHref("signin", next), email)}
+              className="text-link mt-3 inline-flex min-h-11 items-center self-start"
+            >
+              Or sign in here
+            </Link>
+          )}
           {/* Nothing to type here, so the tap sits at the bottom, under
               the thumb (auth-11). With no session on this device the
               floor would only ask for an account again, so the tap is
               the sign-in the confirmed account needs. */}
           <div className="mt-auto pt-8">
-            {thenSignIn ? (
+            {thenSignIn && inApp !== null && !resent ? null : thenSignIn ? (
               <Link href={withEmail(authHref("signin", next), email)} className={ACTION_CLASS}>
                 Sign in
               </Link>
@@ -624,7 +634,12 @@ export function AuthForm({
           </form>
         </div>
 
-        {inApp !== null && (
+        {/* Where Google works, for an account that already exists: the
+            sign-in, or a sign-up that met one. Never under a new account's
+            form: the browser that line opens has none of the walk, so it
+            starts at the door again, and the inbox link carries the walk
+            instead (review R1-1). */}
+        {inApp !== null && (mode === "signin" || signingIn) && (
           <p className="mt-4 text-center text-caption text-stone-500 text-pretty">{GOOGLE_IN_BROWSER}</p>
         )}
 

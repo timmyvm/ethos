@@ -14,7 +14,8 @@
  * goes through `analyticsUrl` first: the address loses its fragment and
  * every query key but a link's campaign tags, so an email (/signin?email=),
  * a carried walk (/auth/callback?walk=) or a sign-in token never reaches
- * the dashboard.
+ * the dashboard. Speed Insights' vitals go through the same cut
+ * (`vitalsEvent`, components/SpeedVitals.tsx).
  */
 import { TAG_PARAMS } from "./first-touch";
 import { inEthosShell } from "./native";
@@ -47,4 +48,9 @@ export function analyticsUrl(href: string): string {
   }
   const q = kept.toString();
   return `${url.origin}${url.pathname}${q ? `?${q}` : ""}`;
+}
+
+/** A Speed Insights vital as it is sent: its address cut by `analyticsUrl`, the rest as it was. */
+export function vitalsEvent<E extends { url: string }>(event: E): E {
+  return { ...event, url: analyticsUrl(event.url) };
 }

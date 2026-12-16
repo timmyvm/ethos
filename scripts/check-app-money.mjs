@@ -56,12 +56,14 @@
  * product read (#793): held to its golden
  * (scripts/golden/terms-app-store-v1.html) where Premium has no
  * introductory offer, from the first frame (held while the read is out,
- * never the trial's lines first, #797), and to the trial's lines where it
- * has one or the read fails or outlives its 4 s ceiling (#785). Help's
- * cancel answer says a trial's last day in both shells (#798). The have
- * shelf's refund and cancel answers follow who took the payment, a
- * declined web plan included (#796). GOLDEN_WRITE writes the Terms golden
- * only from a build with both flags unset.
+ * never the trial's lines first, #797, over bars that carry no word to
+ * find or copy, #801), and to the trial's lines where it has one or the
+ * read fails or outlives its 4 s ceiling (#785). Help's cancel answer
+ * says a trial's last day in both shells (#798), and follows where
+ * Premium came from, in the app and on the web (#800). The have shelf's
+ * refund and cancel answers follow who took the payment, a declined web
+ * plan included (#796). GOLDEN_WRITE writes the Terms golden only from a
+ * build with both flags unset.
  *
  *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local NEXT_PUBLIC_SUPABASE_ANON_KEY=anon \
  *     NEXT_DIST_DIR=.next-build npx next build && NEXT_DIST_DIR=.next-build npx next start -p 3124
@@ -666,15 +668,35 @@ function recordTerms() {
         await page.waitForSelector('[data-look="terms-app-store"]', { timeout: 5000 }).catch(() => {});
         const first = await page
           .locator('[data-look="terms-app-store"]')
-          .evaluate((ul) => ({
-            busy: ul.getAttribute("aria-busy") === "true",
-            leads: [...ul.querySelectorAll('[data-look="terms-held"]')].map((li) => (li.querySelector("span")?.textContent ?? "").trim()),
-            words: [...ul.querySelectorAll('[data-look="terms-held"]')].every((li) => !!li.querySelector(".skeleton-text[aria-hidden]")),
-          }))
+          .evaluate((ul) => {
+            const bars = [...ul.querySelectorAll('[data-look="terms-held"] .skeleton-text')];
+            // Find on Page (Chromium's window.find walks the same rendered text), then select-all and copy.
+            const found = ["free trial", "trial"].filter((w) => {
+              getSelection()?.removeAllRanges();
+              return window.find(w, false, false, true);
+            });
+            getSelection()?.removeAllRanges();
+            const all = document.createRange();
+            all.selectNodeContents(ul);
+            getSelection()?.addRange(all);
+            const copied = getSelection()?.toString() ?? "";
+            getSelection()?.removeAllRanges();
+            return {
+              busy: ul.getAttribute("aria-busy") === "true",
+              leads: [...ul.querySelectorAll('[data-look="terms-held"]')].map((li) => (li.querySelector("span")?.textContent ?? "").trim()),
+              words: [...ul.querySelectorAll('[data-look="terms-held"]')].every((li) => !!li.querySelector(".skeleton-text[aria-hidden]")),
+              letters: bars.map((b) => b.textContent ?? "").join(" ").match(/\p{L}+/gu)?.slice(0, 6) ?? [],
+              select: bars.map((b) => getComputedStyle(b).userSelect || getComputedStyle(b).webkitUserSelect),
+              found,
+              copiedTrial: /trial/i.test(copied),
+            };
+          })
           .catch(() => null);
         const early = Date.now() - t0 < CEILING_MS - 500;
         if (offer.held) {
           ok(`${what}: while StoreKit's read is out, Billing, Renewal and Cancelling are held: their leads, their words as bars, the list busy`, early && !!first && first.busy && JSON.stringify(first.leads) === JSON.stringify(HELD_LEADS) && first.words, `${Date.now() - t0} ms ${JSON.stringify(first)}`);
+          // #801: the bars are sized without the trial's words, so nothing held can be found, selected or copied.
+          ok(`${what}: the held bars carry no words: Find on Page, select-all and copy meet no "trial"`, early && !!first && first.letters.length === 0 && first.found.length === 0 && !first.copiedTrial && first.select.length === 3 && first.select.every((s) => s === "none"), `${Date.now() - t0} ms ${JSON.stringify(first && { letters: first.letters, found: first.found, copiedTrial: first.copiedTrial, select: first.select })}`);
         }
         if (offer.name === "StoreKit failing") {
           ok(`${what}: a failed read holds nothing: the trial's conditional lines stand at once`, early && !!first && !first.busy && first.leads.length === 0, `${Date.now() - t0} ms ${JSON.stringify(first)}`);
@@ -737,7 +759,8 @@ function recordTerms() {
 // Help's "How do I cancel Premium?" (#798): StoreKit gives an eligible
 // buyer the free week whichever sheet sold it, so in every app shell and
 // under every flag Help says what a cancelled trial keeps and what a paid
-// month keeps, never "the month you paid for" alone; the web keeps its own.
+// month keeps, never "the month you paid for" alone, to an account with no
+// plan (#800); the web keeps its own.
 // (GOLDEN_WRITE is declared further down; this runs before it.)
 if (process.env.GOLDEN_WRITE !== "1") {
   const HOW = "Settings, Plan, Manage plan, then Manage subscription, which opens Apple's subscriptions. Cancel there.";
@@ -758,6 +781,51 @@ if (process.env.GOLDEN_WRITE !== "1") {
     }
     ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
     await context.close();
+  }
+}
+
+// Help's "How do I cancel Premium?" by where Premium came from (#800), as
+// the have shelf answers it (#792, #796): Apple's subscriptions only for
+// an App Store plan or no plan in the app, Manage plan's Cancel plan for a
+// plan bought on the web, with what its confirm says for one whose renewal
+// was declined, and no question for a code, which has no plan (Settings,
+// Plan: "Premium, from a code", no Manage plan). Every frame is watched:
+// an answer drawn for one frame inside a closed question is still caught.
+if (process.env.GOLDEN_WRITE !== "1") {
+  const APPLE_WAY = "Settings, Plan, Manage plan, then Manage subscription, which opens Apple's subscriptions. Cancel there. Cancelled in a free trial, Premium runs to the trial's last day. A paid month runs to its end.";
+  const WEB_WAY = "Settings, Plan, Manage plan, then Cancel plan. Premium runs to the end of the month you paid for.";
+  const DECLINED_WAY = "Settings, Plan, Manage plan, then Cancel plan. Your plan ends now, and the declined charge is cancelled.";
+  const SOURCES = [
+    { name: "Premium from a code", plan: "code", want: null },
+    { name: "an App Store plan", plan: "free", apple: "renews", want: APPLE_WAY },
+    { name: "a web plan", plan: "active3", want: WEB_WAY },
+    { name: "a web plan whose renewal was declined", plan: "pastdue", want: DECLINED_WAY },
+  ];
+  for (const app of [true, false]) {
+    for (const source of SOURCES) {
+      const what = `${app ? "store 1.0" : "web"}, Help, ${source.name}`;
+      const store = app ? (source.apple ? { apple: source.apple } : {}) : null;
+      const { context, page, errors } = await open({ app, plan: source.plan, store, watchMain: true });
+      if (!app && source.apple) await appleRoutes(context, { apple: source.apple });
+      await page.goto(`${BASE}/settings/help`);
+      await settle(page);
+      const asked = page.getByText("How do I cancel Premium?").first();
+      if (await asked.count()) await asked.click({ timeout: 3000 }).catch(() => {});
+      await sleep(300);
+      const main = ((await said(page, "main")) ?? "").replace(/[‘’]/g, "'").replace(/\s+/g, " ");
+      const ever = (await page.evaluate(() => window.__everSaid ?? "")).replace(/[‘’]/g, "'").replace(/\s+/g, " ");
+      const at = main.indexOf("How do I cancel Premium?");
+      const answer = at >= 0 ? main.slice(at, at + 260) : "(no How do I cancel Premium?)";
+      const others = [APPLE_WAY, WEB_WAY, DECLINED_WAY].filter((a) => a !== source.want);
+      if (source.want === null) {
+        ok(`${what}: no "How do I cancel Premium?": a code has no plan to cancel`, at < 0 && !/Manage subscription|Cancel plan/.test(main), answer);
+      } else {
+        ok(`${what}: "How do I cancel Premium?" is that source's own answer`, at >= 0 && main.slice(at + "How do I cancel Premium?".length).trimStart().startsWith(source.want), answer);
+      }
+      ok(`${what}: from the first frame, no other source's answer`, !others.some((a) => ever.includes(a)), others.find((a) => ever.includes(a))?.slice(0, 90) ?? "");
+      ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+      await context.close();
+    }
   }
 }
 

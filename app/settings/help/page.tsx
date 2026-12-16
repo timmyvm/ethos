@@ -1,9 +1,13 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Disclosure } from "@/components/ui/Disclosure";
+import { Skeleton } from "@/components/ui/Skeleton";
 import { LinkRow, PAGE_CLASS, Section } from "@/components/settings/Rows";
-import { SUPPORT_EMAIL, WHATS_NEW, faqFor, problemMailto } from "@/content/settings-help";
+import { CANCEL_QUESTION, SUPPORT_EMAIL, WHATS_NEW, faqFor, problemMailto } from "@/content/settings-help";
+import { helpCancelAnswer, readHelpPlan } from "@/lib/paywall-v2-copy";
+import type { PlanView } from "@/lib/plan-view";
 import { useNativeApp } from "@/lib/use-native";
 import { remindersOffered } from "@/lib/native-reminders";
 
@@ -12,12 +16,30 @@ import { remindersOffered } from "@/lib/native-reminders";
  * what changed lately in a few plain lines (content/settings-help.ts).
  * A question opens in place, as the phone's own disclosure rows do, and
  * its answer is a sentence or two.
+ *
+ * How do I cancel Premium? is answered by where this account's Premium
+ * came from (#800), as the have shelf answers it: the plan is read once
+ * at mount, and until it lands the question's row is held as a bar, so
+ * no answer for another source is ever in the page. A code, which has no
+ * plan, has no such question.
  */
 export default function HelpPage() {
   /* Inside the iPhone app the reminder's answer names no Home Screen (#570). */
   const native = useNativeApp();
   /* A build that can't ring one has no reminder question (review fix F6). */
   const reminders = !native || remindersOffered() !== "no";
+  /** Where Premium came from, as Settings, Plan reads it; undefined while it is read. */
+  const [view, setView] = useState<PlanView | undefined>(undefined);
+  useEffect(() => {
+    let live = true;
+    void readHelpPlan().then((v) => {
+      if (live) setView(v);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  const cancel = view ? helpCancelAnswer(view, native) : undefined;
   return (
     <main className={PAGE_CLASS}>
       <ScreenHeader title="Help" back={{ href: "/settings", label: "Settings" }} />
@@ -28,17 +50,23 @@ export default function HelpPage() {
       </Section>
 
       <Section title="Questions">
-        {faqFor(native, reminders).map((f) => (
-          <details key={f.q} className="group/faq group-row !p-0">
-            <summary className="press-row flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
-              <span className="font-display min-w-0 flex-1 text-row">{f.q}</span>
-              <span className="dur-base transition-transform group-open/faq:rotate-90">
-                <Disclosure />
-              </span>
-            </summary>
-            <p className="px-4 pb-3.5 text-body text-pretty text-stone-600">{f.a}</p>
-          </details>
-        ))}
+        {faqFor(native, reminders, cancel).map((f) =>
+          f.q === CANCEL_QUESTION && view === undefined ? (
+            <div key={f.q} aria-hidden data-look="help-q-held" className="group-row flex items-center">
+              <Skeleton className="h-[18px] w-52" />
+            </div>
+          ) : (
+            <details key={f.q} className="group/faq group-row !p-0">
+              <summary className="press-row flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
+                <span className="font-display min-w-0 flex-1 text-row">{f.q}</span>
+                <span className="dur-base transition-transform group-open/faq:rotate-90">
+                  <Disclosure />
+                </span>
+              </summary>
+              <p className="px-4 pb-3.5 text-body text-pretty text-stone-600">{f.a}</p>
+            </details>
+          )
+        )}
       </Section>
 
       <Section title="What's new">

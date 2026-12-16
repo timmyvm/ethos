@@ -45,6 +45,30 @@ export type TermsLines = "held" | "trial" | "v1";
 /** The three leads a held section keeps while its words are bars. */
 export const TERMS_HELD_LEADS = ["Billing.", "Renewal.", "Cancelling."] as const;
 
+const NBSP = "\u00A0";
+/** Narrow in the body face (Lexend): one no-break space. Wide: three. Everything else: two. */
+const NARROW = /[ijlftrI.,:;'’!()]/;
+const WIDE = /[mwMW]/;
+
+/**
+ * A held line's bar (#801): its words with every character swapped for
+ * one, two or three no-break spaces by its width in the body face, and
+ * the spaces between words kept, so the bar breaks where the sentence
+ * would while the page holds no word to find on the page, select or copy.
+ * With components/TermsBilling.tsx's 0.018em tracking, the trial's three
+ * lines take as many lines as their words at 320, 375, 390 and 430 wide
+ * (measured in fix round 3).
+ */
+export function heldShape(text: string): string {
+  return text
+    .split(" ")
+    .map((word) => [...word].map((c) => NBSP.repeat(NARROW.test(c) ? 1 : WIDE.test(c) ? 3 : 2)).join(""))
+    .join(" ");
+}
+
+/** The bars Terms hold: the trial's lines' shapes, the longer answer, so the bars hold the most room either answer takes. */
+export const TERMS_HELD_SHAPES = [APP_STORE_TRIAL_TERMS.billing, APP_STORE_TRIAL_TERMS.renewal, APP_STORE_TRIAL_TERMS.cancelling].map(heldShape);
+
 /**
  * Which lines Terms draw (#793, #797), by StoreKit's read and whether it
  * is still out inside its ceiling (`waiting`, lib/native-store.ts
@@ -59,8 +83,8 @@ export const TERMS_HELD_LEADS = ["Billing.", "Renewal.", "Cancelling."] as const
  * - "v1" where StoreKit says there is none: v1's lines, byte for byte, as
  *   1.0.0 was reviewed with them;
  * - "held" while the read is out inside the ceiling: the three lines'
- *   leads with their words as bars (#783's pattern), so a page that will
- *   say v1's lines never draws the trial's first.
+ *   leads over bars the trial's words' shape (#783's pattern, #801), so a
+ *   page that will say v1's lines never draws or holds the trial's first.
  */
 export function termsLinesFor(read: IntroRead, waiting: boolean): TermsLines {
   if (read === "none") return "v1";

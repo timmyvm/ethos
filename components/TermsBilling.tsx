@@ -5,6 +5,7 @@ import { ladderHere, premiumOffered } from "@/lib/app-money";
 import {
   APP_STORE_TRIAL_TERMS,
   TERMS_HELD_LEADS,
+  TERMS_HELD_SHAPES,
   introReadOf,
   termsLinesFor,
   type IntroRead,
@@ -43,9 +44,10 @@ import {
  *    #785, #793), and once that read has failed or outlived its 4 s
  *    ceiling, Billing, Renewal and Cancelling say what a trial does, in
  *    lines true with or without one; while it is out inside the ceiling
- *    they are held, their leads over bars (#797); where StoreKit says
- *    there is none, the section is the one 1.0.0 was reviewed with, byte
- *    for byte (check-app-money's Terms golden).
+ *    they are held, their leads over bars that carry no words (#797,
+ *    #801); where StoreKit says there is none, the section is the one
+ *    1.0.0 was reviewed with, byte for byte (check-app-money's Terms
+ *    golden).
  *
  * Every App Store claim is checked against the code: the product and its
  * month (lib/native-store.ts PREMIUM_PRODUCT_ID, App Store Connect's
@@ -164,17 +166,16 @@ export function TermsBilling() {
   );
 }
 
-/** The held lines' words: the trial's, the longer of the two, so the bars hold the most room either answer takes. */
-const HELD_WORDS = [APP_STORE_TRIAL_TERMS.billing, APP_STORE_TRIAL_TERMS.renewal, APP_STORE_TRIAL_TERMS.cancelling];
-
 /**
  * Premium bought in the iPhone app: the App Store's terms (plan C1). With
  * `lines` "trial" (an introductory offer exists, or the read failed or
  * outlived its ceiling), Billing, Renewal and Cancelling are the free
  * trial's (lib/app-store-terms.ts); "v1", each line is v1's as it was;
  * "held", while StoreKit's read is out, their leads over bars that keep
- * the words' wrap (`skeleton-text`), the list busy and the words hidden
- * from a screen reader. The other lines never wait.
+ * the trial's words' wrap without their words (`TERMS_HELD_SHAPES`, no-break
+ * spaces at the words' widths, #801): nothing to find, select or copy, the
+ * list busy and the bars hidden from a screen reader. The other lines
+ * never wait.
  */
 function AppStoreTerms({ lines }: { lines: TermsLines }) {
   const trial = lines === "trial";
@@ -188,8 +189,8 @@ function AppStoreTerms({ lines }: { lines: TermsLines }) {
         TERMS_HELD_LEADS.map((lead, i) => (
           <li key={lead} data-look="terms-held">
             <Lead>{lead}</Lead>{" "}
-            <span aria-hidden className="skeleton skeleton-text">
-              {HELD_WORDS[i]}
+            <span aria-hidden className="skeleton skeleton-text select-none tracking-[0.018em]">
+              {TERMS_HELD_SHAPES[i]}
             </span>
           </li>
         ))

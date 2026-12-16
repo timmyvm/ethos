@@ -18,7 +18,7 @@
  */
 import { NATIVE_CANCEL_ANSWER, NATIVE_CANCEL_ANSWER_TRIAL, WEB_CANCEL_ANSWER } from "@/content/settings-help";
 import { FREE_DAYS } from "./allowance-copy";
-import { fetchApplePlan, fetchBilling, fetchRepSpine, heldSpine, type ProfileRow, type RepSpine } from "./client-data";
+import { fetchApplePlan, fetchBilling, fetchProfile, fetchRepSpine, heldSpine, type ProfileRow, type RepSpine } from "./client-data";
 import { READ_TIMEOUT_MS, withTimeout } from "./load";
 import { DAILY_GRANT } from "./metering";
 import { own } from "./own-rows";
@@ -154,17 +154,32 @@ export interface PremiumWay {
 }
 
 /**
+ * The plan as Settings, Plan reads it, once: the profile (as read, or
+ * undefined where it failed), the billing row and the App Store row, each
+ * with the page's read ceiling. A read that fails is unknown to planView.
+ */
+async function planOnce(profile: Promise<ProfileRow | null | undefined>): Promise<PlanView> {
+  const [p, billing, apple] = await Promise.all([
+    profile,
+    withTimeout(fetchBilling(), READ_TIMEOUT_MS).catch(() => undefined),
+    withTimeout(fetchApplePlan(), READ_TIMEOUT_MS).catch(() => undefined),
+  ]);
+  return planView(p, billing, new Date(), apple);
+}
+
+/**
  * Where Premium came from, for the "have" shelf: the billing row and the
  * App Store row with the page's read ceiling, beside the profile that
  * says Premium is on. A read that fails is a source unknown (nulls).
  */
 export async function readPremiumWay(profile: ProfileRow): Promise<PremiumWay> {
-  const [billing, apple] = await Promise.all([
-    withTimeout(fetchBilling(), READ_TIMEOUT_MS).catch(() => undefined),
-    withTimeout(fetchApplePlan(), READ_TIMEOUT_MS).catch(() => undefined),
-  ]);
-  const view = planView(profile, billing, new Date(), apple);
+  const view = await planOnce(Promise.resolve(profile));
   return { source: premiumSourceOf(view), cancel: cancelWayOf(view) };
+}
+
+/** Help's read of where Premium came from (#800): the profile, the billing row and the App Store row, at once. */
+export function readHelpPlan(): Promise<PlanView> {
+  return planOnce(withTimeout(fetchProfile(), READ_TIMEOUT_MS).catch(() => undefined));
 }
 
 /** How a declined web plan is cancelled: the web path, then what its confirm says the cancel does. */
@@ -185,6 +200,25 @@ export function sheetCancelAnswer(kind: ShelfKind, trialShelf: boolean, way?: Ca
   if (way === "apple") return NATIVE_CANCEL_ANSWER_TRIAL;
   if (way === "web") return WEB_CANCEL_ANSWER;
   if (way === "declined") return DECLINED_CANCEL_ANSWER;
+  return null;
+}
+
+/**
+ * Help's "How do I cancel Premium?" (#800, content/settings-help.ts
+ * `faqFor`): the have shelf's answer for the same account, in the app and
+ * on the web, since Manage plan offers the same way in both
+ * (components/premium/ManageSheet.tsx: Apple's subscriptions for an App
+ * Store plan, Cancel plan for a plan bought on the web). With no plan, the
+ * way a plan bought here would be cancelled: Apple's in the app, in the
+ * words true of a trial and a paid month (#798), Cancel plan on the web.
+ * Null leaves the question out: a code (no plan, "Premium, from a code" on
+ * Settings, Plan), a plan already set to end, a first payment pending, or
+ * a read that failed.
+ */
+export function helpCancelAnswer(view: PlanView, native: boolean): string | null {
+  const way = cancelWayOf(view);
+  if (way) return sheetCancelAnswer("have", true, way);
+  if (view.kind === "free" || view.kind === "ended") return native ? NATIVE_CANCEL_ANSWER_TRIAL : WEB_CANCEL_ANSWER;
   return null;
 }
 

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { NATIVE_CANCEL_ANSWER_TRIAL, TRIAL_CANCEL_SENTENCE } from "@/content/settings-help";
 // @ts-expect-error: the gate's App Store stub is plain JavaScript.
 import { termsGoldenWritable } from "../scripts/app-store-stub.mjs";
-import { APP_STORE_TRIAL_TERMS, TERMS_HELD_LEADS, introReadOf, termsLinesFor } from "./app-store-terms";
+import { APP_STORE_TRIAL_TERMS, TERMS_HELD_LEADS, TERMS_HELD_SHAPES, heldShape, introReadOf, termsLinesFor } from "./app-store-terms";
 import { INTRO_READ_TIMEOUT_MS } from "./native-store";
 
 /*
@@ -112,6 +112,34 @@ describe("the trial's lines", () => {
   });
 });
 
+/*
+ * The held bars (#801): sized like the trial's words, the longer answer,
+ * without carrying them, so a page that settles on 1.0.0's lines never
+ * held a trial word to find, select or copy while StoreKit was read.
+ */
+describe("the held bars", () => {
+  const lines = [APP_STORE_TRIAL_TERMS.billing, APP_STORE_TRIAL_TERMS.renewal, APP_STORE_TRIAL_TERMS.cancelling];
+
+  it("carry no letter, digit or mark: only no-break spaces, with the words' own breaks between them", () => {
+    expect(TERMS_HELD_SHAPES).toHaveLength(3);
+    for (const [i, shape] of TERMS_HELD_SHAPES.entries()) {
+      expect(shape).toBe(heldShape(lines[i]));
+      expect(shape).toMatch(/^[\u00A0 ]+$/);
+      expect(shape).not.toMatch(/[\p{L}\p{N}\p{P}]/u);
+      // Word for word: the bar breaks where the sentence would.
+      expect(shape.split(" ").length).toBe(lines[i].split(" ").length);
+      expect(shape.split(" ").every((w) => w.length > 0)).toBe(true);
+    }
+  });
+
+  it("weigh each character by its width in the face: narrow ones one space, most two, wide ones three", () => {
+    expect(heldShape("il")).toBe("\u00A0\u00A0");
+    expect(heldShape("ae")).toBe("\u00A0".repeat(4));
+    expect(heldShape("mW")).toBe("\u00A0".repeat(6));
+    expect(heldShape("a b")).toBe("\u00A0\u00A0 \u00A0\u00A0");
+  });
+});
+
 describe("TermsBilling draws them (components/TermsBilling.tsx)", () => {
   const src = readFileSync("components/TermsBilling.tsx", "utf8");
 
@@ -131,6 +159,10 @@ describe("TermsBilling draws them (components/TermsBilling.tsx)", () => {
     expect(src).toMatch(/aria-busy=\{lines === "held" \|\| undefined\}/);
     expect(src).toMatch(/data-look="terms-held"/);
     expect(src).toMatch(/skeleton skeleton-text/);
+    // #801: the bars are the shapes, unselectable; the trial's words are never drawn under them.
+    expect(src).toMatch(/\{TERMS_HELD_SHAPES\[i\]\}/);
+    expect(src).toMatch(/skeleton skeleton-text select-none/);
+    expect(src).not.toMatch(/HELD_WORDS/);
   });
 
   it("keeps v1's three lines, word for word, for every shell that sells no trial", () => {

@@ -121,7 +121,7 @@ Tokens:
 | Notification body (ledger, no price, no instruction) | `Your free trial of Ethos Premium ends {endShort}.` | |
 | Settings, Plan, trial renewing (behind the switch, 5.3) | Title `Free trial, then renews {endShort}`; line `Cancel by {cancelBy} and it stays free.`; row `Remind me on {cancelBy}`, or once booked `Reminder set for {cancelBy}, {hour}.` with Remove | |
 | Settings, Plan, trial cancelled | Title `Free trial, ends {endShort}`; no line, no row | |
-| Help, cancelling (in every app shell, under every flag, #798) | `NATIVE_CANCEL_ANSWER` with its last sentence replaced: `Cancelled in a free trial, Premium runs to the trial's last day. A paid month runs to its end.` | |
+| Help, cancelling (in every app shell, under every flag, #798; to an App Store plan or no plan, #800) | `NATIVE_CANCEL_ANSWER` with its last sentence replaced: `Cancelled in a free trial, Premium runs to the trial's last day. A paid month runs to its end.` | A web plan gets Cancel plan, a declined one Cancel plan with its confirm's words, a code no question (`helpCancelAnswer`) |
 
 Rules check for the set:
 - No em dash, no full stop on a title, none of the banned words, and no "confidence" (lib/copy.test.ts:44-58).
@@ -301,7 +301,7 @@ POST https://api.appstoreconnect.apple.com/v1/subscriptionIntroductoryOffers
 **What the person sees on Plan during a trial**
 - Only where `paywallV2Here(native, userAgent)` is true, or on the web: "Free trial, then renews {endShort}" while it renews, and "Free trial, ends {endShort}" once cancelled. Today they read "Renews" and "Premium until" (lib/plan-view.ts:993-996), and 1.0.0 shells keep exactly that until `all` (#631, DECISIONS.md:1189).
 - While it renews, Settings, Plan also shows the cancel-by line and the reminder row (3.2; WP5).
-- Help's "Premium runs to the end of the month you paid for" (content/settings-help.ts `NATIVE_CANCEL_ANSWER`) is wrong during a trial. In the app it becomes the trial line in 3.2, in every shell and under every flag, since StoreKit gives the free week whichever sheet sold it (#798). That line is ours to keep: Premium runs to `expires_at` whether or not auto-renew is on, and only a revocation ends it early (lib/apple-plan.ts:99-126). A test pins `appleEntitledUntil` with `auto_renew: false` during a trial.
+- Help's "Premium runs to the end of the month you paid for" (content/settings-help.ts `NATIVE_CANCEL_ANSWER`) is wrong during a trial. In the app it becomes the trial line in 3.2, in every shell and under every flag, since StoreKit gives the free week whichever sheet sold it (#798), to an App Store plan or no plan; Premium from anywhere else gets its own source's answer or none (#800). That line is ours to keep: Premium runs to `expires_at` whether or not auto-renew is on, and only a revocation ends it early (lib/apple-plan.ts:99-126). A test pins `appleEntitledUntil` with `auto_renew: false` during a trial.
 
 **Cancel and expiry**
 - `AUTO_RENEW_DISABLED` sets `auto_renew = false` (lib/apple-billing.ts:313-324, 388-395); `EXPIRED/VOLUNTARY` clears Premium (lib/billing.ts:719-735). If that notification is lost, the backstop gives up to 3 extra days. We accept that.

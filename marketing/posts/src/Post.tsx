@@ -17,6 +17,8 @@ import {C, FPS, groundOf, LAYOUT, SHADOW, Theme, themeOf, W} from './tokens';
 export type PostProps = {id: string; cover?: boolean};
 
 const MOVE = 0.55; // s an element takes to move to its next place
+/** The end pill's arrival after its beat starts, when the picture under it is moving down (it has moved most of the way by then). */
+const PILL_AFTER_MOVE = 0.3;
 
 /** A cue as video seconds; `base` is the element's first scene start. */
 export function cueTime(cue: Cue | undefined, base: number, tl: Timeline): number | null {
@@ -125,6 +127,9 @@ export const PostStage: React.FC<{p: PostT; dir: Direction; tl: Timeline; captio
     if (!prevEl) {
       const cue = cueTime(el.enter, starts[k], tl);
       enterT = cue ?? (k === 0 ? -1 : starts[k]);
+      // the end beat's pill arrives once the picture it stands over has moved down to make room, never on top of it (posts review 3)
+      const making = scenes[k].els.some((e) => e.kind !== 'pill' && has(scenes[k - 1], e.key));
+      if (el.kind === 'pill' && el.enter === undefined && k > 0 && making) enterT = starts[k] + PILL_AFTER_MOVE;
       if (t < enterT) continue;
       const A = el.rise ? arrive(t, enterT, {dur: 0.42, blur: 6, scale: 1, rise: 380}) : arrive(t, enterT, {dur: 0.26, blur: 16, scale: 0.95});
       rise = A.dy;
@@ -152,7 +157,7 @@ export const PostStage: React.FC<{p: PostT; dir: Direction; tl: Timeline; captio
       {live.map((l) => (
         <Element key={`${l.el.key}-${l.k}`} l={l} t={t} tl={tl} scenes={scenes} starts={starts} theme={theme} />
       ))}
-      <ExampleLabel t={t} k={k} on={exampleOn} wasOn={app(scenes[k - 1])} starts={starts} theme={theme} />
+      <ExampleLabel t={t} k={k} on={exampleOn} wasOn={app(scenes[k - 1])} starts={starts} theme={theme} y={layouts[k].exampleY} wasY={layouts[k - 1]?.exampleY} />
       {captions && !cover ? <Captions tl={tl} metrics={metrics} from={hookEnd} theme={theme} /> : null}
       {sound}
       {overlay}
@@ -287,6 +292,8 @@ const Element: React.FC<{l: Live; t: number; tl: Timeline; scenes: Scene[]; star
     );
   }
 
+  if (el.pieces && el.canvas) return <Pieces l={l} t={t} tl={tl} starts={starts} fx={fx} />;
+
   // a card or a phone: a capture under a view; a crop that changes between scenes moves too
   const prevEl = l.prev;
   if (el.scrollTo && el.crop) {
@@ -294,9 +301,11 @@ const Element: React.FC<{l: Live; t: number; tl: Timeline; scenes: Scene[]; star
     const a = el.crop;
     const b = el.scrollTo;
     const crop = {x: lerp(a.x, b.x, q), y: lerp(a.y, b.y, q), w: lerp(a.w, b.w, q), h: lerp(a.h, b.h, q)};
-    // the top edge is masked once the scroll has carried a line under it; the bottom while there is more below
-    const top = clamp01((crop.y - a.y) / 60);
-    const bottom = crop.y + crop.h < el.px![1] - 1 ? 1 : 0;
+    // the top edge is masked once the scroll has carried a line under it; the bottom while there is more below.
+    // A scroll set to stop on whole lines (`settle`) clears both once it is within 0.5% of its end (posts review 3, L2).
+    const settled = el.settle ? 1 - clamp01((q - 0.995) / 0.005) : 1;
+    const top = clamp01((crop.y - a.y) / 60) * settled;
+    const bottom = (crop.y + crop.h < el.px![1] - 1 ? 1 : 0) * settled;
     return <Element l={{...l, el: {...el, crop, scrollTo: undefined, view: undefined, fade: [top, bottom]}, prev: undefined}} t={t} tl={tl} scenes={scenes} starts={starts} theme={theme} />;
   }
   if (prevEl?.crop && el.crop && JSON.stringify(prevEl.crop) !== JSON.stringify(el.crop)) {
@@ -390,6 +399,37 @@ const Element: React.FC<{l: Live; t: number; tl: Timeline; scenes: Scene[]; star
 };
 
 /**
+ * A quote set from the capture's own pixels (posts review 3, M2): each piece
+ * is a region of the capture, a line cut at a word space, placed on a canvas
+ * in source px and drawn at the card's one scale, so the app's own glyphs
+ * stand at 40 px or more. Rings and marks take canvas px.
+ */
+const Pieces: React.FC<{l: Live; t: number; tl: Timeline; starts: number[]; fx: React.CSSProperties}> = ({l, t, tl, starts, fx}) => {
+  const {el, box} = l;
+  const [cw, ch] = el.canvas!;
+  const k = box.w / cw;
+  const flat: El = {...el, px: [cw, ch], crop: {x: 0, y: 0, w: cw, h: ch}};
+  const v = baseView(flat);
+  return (
+    <div style={{position: 'absolute', left: 0, top: 0, width: W, height: '100%', ...fx, transformOrigin: `${box.x + box.w / 2}px ${box.y + box.h / 2}px`}}>
+      <CardFrame box={box} radius={el.radius}>
+        {el.pieces!.map((piece, i) => (
+          <div key={i} style={{position: 'absolute', left: piece.at[0] * k, top: piece.at[1] * k, width: piece.box.w * k, height: piece.box.h * k, overflow: 'hidden'}}>
+            <Img
+              src={staticFile(el.src!)}
+              style={{position: 'absolute', left: -piece.box.x * k, top: -piece.box.y * k, width: el.px![0] * k, height: el.px![1] * k, maxWidth: 'none'}}
+            />
+          </div>
+        ))}
+        {[...(el.ring ? [el.ring] : []), ...(el.rings ?? [])].map((r, i) => (
+          <Ring key={i} el={flat} ring={r} box={box} v={v} t={t} at={cueTime(r.at, starts[l.k], tl) ?? starts[l.k] + 0.3} />
+        ))}
+      </CardFrame>
+    </div>
+  );
+};
+
+/**
  * A scrolling crop is masked at its top and bottom, the capture and its marks
  * (rings, underlines, waves) together: clear for the card's first 10 px, as
  * its padding is, then rising to full over 48 px, most of a line, so a line
@@ -471,18 +511,29 @@ const Arrow: React.FC<{el: El; box: Box; v: View; t: number; at: number}> = ({el
 };
 
 /** "Example numbers": one place, caption size, muted, for every beat whose capture shows a made-up result number (posts.json look.example_rule, review 2, L4). */
-const ExampleLabel: React.FC<{t: number; k: number; on: boolean; wasOn: boolean; starts: number[]; theme: Theme}> = ({t, k, on, wasOn, starts, theme}) => {
+const ExampleLabel: React.FC<{t: number; k: number; on: boolean; wasOn: boolean; starts: number[]; theme: Theme; y: number; wasY?: number}> = ({
+  t,
+  k,
+  on,
+  wasOn,
+  starts,
+  theme,
+  y,
+  wasY,
+}) => {
   let a: number;
   if (on) a = k === 0 || wasOn ? 1 : clamp01((t - starts[k]) / 0.25);
   else a = wasOn ? 1 - clamp01((t - starts[k] + 0.1) / 0.2) : 0;
   if (a <= 0) return null;
+  // On an end beat it moves under the pill with the card it labels (posts review 3, L6); leaving, it stays where it stood.
+  const top = !on ? wasY ?? y : wasOn && wasY !== undefined ? lerp(wasY, y, easeInOutCubic(clamp01((t - starts[k]) / MOVE))) : y;
   return (
     <div
       style={{
         position: 'absolute',
         left: 0,
         width: W,
-        top: LAYOUT.exampleY,
+        top,
         textAlign: 'center',
         fontWeight: 500,
         fontSize: 34,

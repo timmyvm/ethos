@@ -48,17 +48,17 @@ Posting rate: research found 1 a day on TikTok and 3 to 5 a week on Instagram bo
 
 | Day | Post | Format | First frame (hook) | Where | Length | Needs |
 |---|---|---|---|---|---|---|
-| 1 | d01 | Walkthrough | One minute out loud. Your ums, underlined. | TikTok + IG | 23 s | ready |
+| 1 | d01 | Walkthrough | Talk for a minute, see your ums underlined | TikTok + IG | 23 s | ready |
 | 2 | d02 | One number | Is 170 words a minute too fast? | TikTok + IG | 22 s | ready |
 | 3 | d03 | POV | POV: your ums, timestamped | TikTok | 12 s | ready |
 | 4 | d04 | Demos moment | "I'll count every filler. Nothing personal." | TikTok + IG | 20 s | ready |
 | 5 | d05 | Answer this | Answer this in 60 seconds (the most overrated advice) | TikTok | 14 s | ready |
-| 6 | d06 | Walkthrough | Your lowest measured score sets tomorrow's warm-up | TikTok + IG | 24 s | ready |
+| 6 | d06 | Walkthrough | Tomorrow's warm-up: your sentence, minus the um | TikTok + IG | 24 s | ready |
 | 7 | d07 | One number | 8 fillers a minute scores 0 | TikTok + IG | 23 s | ready |
 | 8 | d08 | Day N | Day 8: X fillers a minute. Day 1: Y. | TikTok + IG | 29 s | you |
 | 9 | d09 | POV | POV: the meeting just turned to you | TikTok | 12 s | ready |
 | 10 | d10 | Carousel | 10 topics to answer out loud | IG carousel + TikTok photo | 7 slides | ready |
-| 11 | d11 | Walkthrough | Star three: under 3 slips a minute | TikTok + IG | 25 s | ready |
+| 11 | d11 | Walkthrough | Every recording can earn three stars | TikTok + IG | 25 s | ready |
 | 12 | d12 | Day N | Day 12: X fillers a minute. Day 1: Y. | TikTok + IG | 29 s | you |
 | 13 | d13 | Answer this | Answer this in 60 seconds (pitch a pencil) | TikTok | 14 s | ready |
 | 14 | d14 | Demos moment | Respected or liked? Then: “Says who?” | TikTok + IG | 22 s | capture: Q&A game |
@@ -77,7 +77,7 @@ Posting rate: research found 1 a day on TikTok and 3 to 5 a week on Instagram bo
 | 27 | d27 | POV | POV: day 7 of talking on purpose | TikTok | 12 s | capture: streak moment |
 | 28 | d28 | Day N | Day 28: X fillers a minute. Day 1: Y. | TikTok + IG | 29 s | you |
 | 29 | d29 | Carousel | Pause when a sentence ends. 9 more. | IG carousel + TikTok photo | 7 slides | ready |
-| 30 | d30 | Walkthrough | 90 seconds to read. 90 to speak. | TikTok + IG | 24 s | capture: Weekly boss |
+| 30 | d30 | Walkthrough | Read for 90 seconds, then speak for 90 | TikTok + IG | 24 s | capture: Weekly boss |
 
 In the Day N hooks, X is your fillers a minute that day and Y is your Day 1's: each day's filler count over its recording's length, to one place, the way the app's own day-1 comparison counts it (`lib/since-day-one.ts:82-85`). Recording lengths move: Today suggests 30 to 90 seconds from your own last seven (`lib/home.ts:446-462`), and a take can stop anywhere under the 90-second cap (`lib/rep-config.ts:36`), so two raw counts are never set side by side: 9 fillers in 62 seconds and 4 in 30 are 8.7 and 8.0 a minute. Both come off your own screen recordings; a worse day is posted as it is. The hook runs to 9 words, two over the 7-word rule, because the numbers are the hook. d23's runs to 8, the app's own claim and line.
 

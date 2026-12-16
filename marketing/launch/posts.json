@@ -226,7 +226,7 @@
       "day": 1,
       "format": "walkthrough",
       "platforms": "both",
-      "hook": "One minute out loud. Your ums, underlined.",
+      "hook": "Talk for a minute, see your ums underlined",
       "beats": [
         {
           "t_start": 0,
@@ -236,7 +236,7 @@
             "app:b4-row-fillers"
           ],
           "clip": "b4-wait from frame 92 (the words fully in, the counted fillers underlined, the rows); the Fillers row card lands on \"fillers\"",
-          "on_screen_text": "One minute out loud. Your ums, underlined.",
+          "on_screen_text": "Talk for a minute, see your ums underlined",
           "vo": "Talk for a minute, and Ethos counts your fillers,"
         },
         {
@@ -353,7 +353,7 @@
       ],
       "needs_timothy": false,
       "needs_capture": [],
-      "cover_text": "One minute out loud. Your ums, underlined.",
+      "cover_text": "Talk for a minute, see your ums underlined",
       "note": "Pin this post on both profiles. It opens on the payoff (research.md:44, :104); Today, Start and Record come after it. Demos appears only where the app draws him (the wait's card, listening while you record).",
       "post_type": "video",
       "seconds": 23,
@@ -406,15 +406,16 @@
           "t_start": 12.5,
           "t_end": 16.5,
           "visual": "stage",
-          "draw": "the marker slides to 170, outside the band",
-          "on_screen_text": "170 words a minute, 10 over the 130 to 160 zone. | 10 over: minus 20 | Example",
+          "draw": "the marker slides to 170, outside the band; \"Example\" under the axis",
+          "on_screen_text": "170: Pace 70 before the +10",
           "vo": "Each word a minute outside the zone costs 2 points."
         },
         {
           "t_start": 16.5,
           "t_end": 21.3,
           "visual": "stage",
-          "on_screen_text": "speakethos.com",
+          "draw": "the 170 marker stays, the pill over it (posts review 3, M1: the post ends on its answer)",
+          "on_screen_text": "170: Pace 70 before the +10 | speakethos.com",
           "vo": "Find your number at speakethos.com."
         }
       ],
@@ -429,8 +430,8 @@
       "cta": "speakethos.com",
       "facts": [
         {
-          "claim": "Hook (posts review 2, M2): a question the post answers with the app's own numbers: 170 words a minute is 10 over the 130 to 160 zone, so Pace loses 20",
-          "source": "lib/dimension-rows.ts:222-231 (PACE_ZONE, paceWords); lib/index-score.ts:150-162 (paceScore)"
+          "claim": "Hook (posts review 2, M2) and its answer (posts review 3, M1): 170 words a minute is 10 over the 130 to 160 zone, so Pace is 90 - 2 x 10 = 70 before the +10 for a pace that moves",
+          "source": "lib/index-score.ts:155-156 (distance = wpm - 160; score = 90 - distance * 2), :158-159 (the +10); lib/dimension-rows.ts:222-231 (PACE_ZONE)"
         },
         {
           "claim": "The pace zone is 130 to 160 words a minute",
@@ -443,10 +444,6 @@
         {
           "claim": "Pace is words a minute",
           "source": "lib/metrics.ts:576 (wpm = words / minutes)"
-        },
-        {
-          "claim": "\"170 words a minute, 10 over the 130 to 160 zone.\" is the app's own sentence form for a pace row",
-          "source": "lib/dimension-rows.ts:225-231 (paceWords)"
         },
         {
           "claim": "Numbers on these screens are example numbers from a made-up account",
@@ -712,13 +709,13 @@
       "day": 6,
       "format": "walkthrough",
       "platforms": "both",
-      "hook": "Your lowest measured score sets tomorrow's warm-up",
+      "hook": "Tomorrow's warm-up: your sentence, minus the um",
       "beats": [
         {
           "t_start": 0,
           "t_end": 1.6,
           "visual": "app:b5-score-land",
-          "on_screen_text": "Your lowest measured score sets tomorrow's warm-up",
+          "on_screen_text": "Tomorrow's warm-up: your sentence, minus the um",
           "vo": "After Today's practice,"
         },
         {
@@ -773,7 +770,11 @@
       "cta": "speakethos.com",
       "facts": [
         {
-          "claim": "Hook (posts review 2, M2): of the measured scores, the lowest out of 100 is the thing tomorrow's warm-up carries; a judged score never is",
+          "claim": "Hook (posts review 3, M4): when the ums score lowest, tomorrow's warm-up is the take's own sentence with the um taken out and a pause marked in its place (the card: \"Pause where “um” was\", \"Your words at 0:02\")",
+          "source": "lib/carried-cue.ts:595-634 (warmupFrom: the sentence the filler was first said in, the filler taken out, the pause mark in its place), :569-571 (warmupSentence); lib/cue-words.ts:21-24 (cueTitle \"Pause where “um” was\")"
+        },
+        {
+          "claim": "Of the measured scores, the lowest out of 100 is the thing tomorrow's warm-up carries; a judged score never is",
           "source": "lib/carried-cue.ts:263-292 (chooseCue), :569 (warmupFrom: the warm-up's sentence); components/rep/CueWarmup.tsx:7"
         },
         {
@@ -803,7 +804,7 @@
       ],
       "needs_timothy": false,
       "needs_capture": [],
-      "cover_text": "Your lowest measured score sets tomorrow's warm-up",
+      "cover_text": "Tomorrow's warm-up: your sentence, minus the um",
       "post_type": "video",
       "seconds": 24,
       "vo_full": "After Today's practice, Ethos picks one thing to work on: the measure that scored lowest. Here, it's the ums. Tomorrow, before you speak, it shows you your own sentence with the pause marked. Then your first recording of the day answers it. Three scored recordings a day, free. Try it at speakethos.com.",
@@ -1194,13 +1195,13 @@
       "day": 11,
       "format": "walkthrough",
       "platforms": "both",
-      "hook": "Star three: under 3 slips a minute",
+      "hook": "Every recording can earn three stars",
       "beats": [
         {
           "t_start": 0,
           "t_end": 2.7,
           "visual": "app:b5-score-core",
-          "on_screen_text": "Star three: under 3 slips a minute | Under 4 slips on a 62 second recording",
+          "on_screen_text": "Every recording can earn three stars",
           "vo": "Every recording can earn three stars."
         },
         {
@@ -1224,7 +1225,7 @@
           "t_end": 11.7,
           "visual": "app:b5-score-core",
           "clip": "star 3, \"Under 4 slips\"",
-          "on_screen_text": null,
+          "on_screen_text": "Under 4 slips on a 62 second recording",
           "vo": "The third, fewer than 3 a minute."
         },
         {
@@ -1267,6 +1268,10 @@
       "cta": "speakethos.com",
       "facts": [
         {
+          "claim": "Hook (posts review 3, M4): every recording can earn three stars, the take's own first line; the per-minute rules come in the beats",
+          "source": "lib/metrics.ts:431-441 (starsFor: 0 to 3 stars for any scored take), :447-454 (starGoals)"
+        },
+        {
           "claim": "Three stars: 20+ words, fewer than 11 slips a minute, fewer than 3 a minute; a slip is a filler or a sentence restart",
           "source": "lib/metrics.ts:414-415 (STAR_TWO_SLIPS_PER_MIN = 11, STAR_THREE_SLIPS_PER_MIN = 3), :426-429 (slipLimit), :431-441 (starsFor), :447-454 (starGoals); lib/metrics.ts:533 (MIN_WORDS_TO_SCORE = 20)"
         },
@@ -1285,7 +1290,7 @@
       ],
       "needs_timothy": false,
       "needs_capture": [],
-      "cover_text": "Star three: under 3 slips a minute",
+      "cover_text": "Every recording can earn three stars",
       "post_type": "video",
       "seconds": 25,
       "vo_full": "Every recording can earn three stars. The first needs 20 words or more. The second, fewer than 11 slips a minute. The third, fewer than 3 a minute. A slip is a filler or a sentence restart. Miss a star by one or two slips and it says so. Try it at speakethos.com.",
@@ -3125,7 +3130,7 @@
       "day": 30,
       "format": "walkthrough",
       "platforms": "both",
-      "hook": "90 seconds to read. 90 to speak.",
+      "hook": "Read for 90 seconds, then speak for 90",
       "beats": [
         {
           "t_start": 0,
@@ -3140,7 +3145,7 @@
             }
           },
           "clip": "reading screen",
-          "on_screen_text": "90 seconds to read. 90 to speak.",
+          "on_screen_text": "Read for 90 seconds, then speak for 90",
           "vo": "Every Monday, the Weekly boss in Ethos gets a new topic, like the Jevons paradox."
         },
         {
@@ -3218,7 +3223,7 @@
       "needs_capture": [
         "/boss"
       ],
-      "cover_text": "90 seconds to read. 90 to speak.",
+      "cover_text": "Read for 90 seconds, then speak for 90",
       "post_type": "video",
       "seconds": 24,
       "vo_full": "Every Monday, the Weekly boss in Ethos gets a new topic, like the Jevons paradox. You read about it for 90 seconds. Then the notes are gone, and you explain it for 90 seconds, from memory. Wrong claims stated as fact cost more than saying you're unsure. Free once a week, at speakethos.com.",

@@ -113,33 +113,91 @@ const glance = (key: string, crop: Box, from = 0, more: Partial<El> = {}): El =>
 const R3_IDLE = {src: 'app/r3/glance-idle.mp4', px: [1170, 1650] as [number, number]};
 /** Demos's bubble and Demos under it, at rest and breathing (5 s, played once and held): the bubble in the payoff band, Demos in the bottom band. */
 const IDLE_DEMOS: Box = {x: 0, y: 740, w: 1170, h: 900};
-const IDLE_CHIP: Box = {x: 754, y: 834, w: 192, h: 64};
+/** The 0:02 chip's own outline (742 to 950, 840 to 905): the ring sits on it, its stroke 9 px clear of "first" (posts review 3, L7). */
+const IDLE_CHIP: Box = {x: 745, y: 843, w: 202, h: 59};
 const IDLE_CUE: Box = {x: 165, y: 912, w: 840, h: 70};
 const idle = (more: Partial<El> = {}): El => card('demos', R3_IDLE.src, R3_IDLE.px, {crop: IDLE_DEMOS, video: {keys: [{at: -0.02, clip: 0}], holdFrame: 149}, nums: true, ...more});
 
-/** Today's card at 3x, cut to the topic and Start (the eyebrow and Another topic left out, so the topic stands above y 1248). */
-const TODAY = (more: Partial<El> = {}) => card('today', 'app/r3/today.jpg', [1170, 1300], {crop: {x: 62, y: 340, w: 1086, h: 770}, ...more});
+/** Today's card at 3x, cut to the topic and Start (the eyebrow and Another topic left out, so the topic stands above y 1248). Inside the blue card's edges (x 60 to 1109), so no white shows at either side (posts review 3, L4). */
+const TODAY_X = {x: 62, w: 1046};
+const TODAY = (more: Partial<El> = {}) => card('today', 'app/r3/today.jpg', [1170, 1300], {crop: {...TODAY_X, y: 340, h: 770}, ...more});
 const TODAY_START: [number, number] = [890, 1000];
 
 /** The walk's recorder at 2x: clock, tip, wave, Demos listening (b3-walk, recording from 3.83 s; from 4.15 the topic card has settled above the crop). A picture: the clock on top, the wave and Demos under it. */
 const RECORDER: Box = {x: 0, y: 440, w: 780, h: 860};
 const recorder = (from = 4.15, more: Partial<El> = {}): El => card('recorder', WALK.src, WALK.px, {crop: RECORDER, video: {keys: [{at: -0.02, clip: from}]}, ...more});
 
+/** Q&A's listening screen, full width from 0,990 of the 3x frame (qa-cut.mp4, qa-lines.mp4): the whole wave (bars from x 60, y 66), 44 px clear of the top (about 30 on the post), the bubble and Demos (posts review 3, M3). */
+const QA_WHOLE: Box = {x: 22, y: 22, w: 1126, h: 938};
+
 /** Every number at 3x: Demos's read (it quotes the take) and Hear it back's chips. */
 const EVERY = {src: 'app/r3/every-number.jpg', px: [1170, 2532] as [number, number]};
-const EVERY_READ: Box = {x: 0, y: 250, w: 1170, h: 420};
 const EVERY_CHIPS: Box = {x: 60, y: 1615, w: 1050, h: 500};
 const HEAR_FIRST: Box = {x: 114, y: 1648, w: 278, h: 124};
 const YOUR_SCORES = {src: 'app/r3/your-scores.jpg', px: [1170, 2181] as [number, number]};
 /** One judged row: Structure, Okay, 64. */
 const JUDGED_ROW: Box = {x: 60, y: 1415, w: 1050, h: 165};
 
+/**
+ * The quotes that are a post's proof (posts review 3, M2), set from the
+ * capture's own pixels: each line cut at a word space (the word runs read off
+ * the file) and stacked, so the app's glyphs stand at 40 px or more on the post.
+ * Canvas and boxes in the file's px.
+ */
+const quote = (key: string, src: string, px: [number, number], canvas: [number, number], pieces: El['pieces'], more: Partial<El> = {}): El =>
+  card(key, src, px, {canvas, pieces, ...more});
+/** d21: Demos's read, "What went well" over "Held the pause before / 'they pick a course'." (every-number.jpg: 63 to 449 at 517; 67 to 540 and 557 to 979 at 599). */
+const READ_QUOTE = (more: Partial<El> = {}) =>
+  quote(
+    'read',
+    EVERY.src,
+    EVERY.px,
+    [569, 240],
+    [
+      {box: {x: 51, y: 505, w: 410, h: 62}, at: [36, 22]},
+      {box: {x: 55, y: 588, w: 497, h: 64}, at: [36, 96]},
+      {box: {x: 545, y: 588, w: 446, h: 64}, at: [36, 156]},
+    ],
+    {maxW: 580, ...more},
+  );
+/** d23: the verdict's first row, "Held the claim" and 74 over "“teams lose the hallway / conversation”" (hostile-verdict.jpg: 114 to 500 and 973 to 1056 at 660; 112 to 564 and 578 to 840 at 762). */
+const VERDICT_QUOTE = (more: Partial<El> = {}) =>
+  quote(
+    'verdict',
+    'app/cap/hostile-verdict.jpg',
+    [1170, 2532],
+    [624, 259],
+    [
+      {box: {x: 100, y: 648, w: 412, h: 89}, at: [36, 22]},
+      {box: {x: 960, y: 648, w: 110, h: 89}, at: [478, 22]},
+      {box: {x: 100, y: 750, w: 476, h: 60}, at: [36, 121]},
+      {box: {x: 566, y: 750, w: 286, h: 60}, at: [54, 179]},
+    ],
+    {nums: true, ...more},
+  );
+/** d30: "Unsure beats wrong" over its rule in three lines (boss-rule.jpg: 67 to 610 at 1355; 157 to 569, 585 to 1035 at 1471; 158 to 579 at 1528). */
+const RULE_QUOTE = (more: Partial<El> = {}) =>
+  quote(
+    'rule',
+    'app/cap/boss-rule.jpg',
+    [1170, 2532],
+    [624, 309],
+    [
+      {box: {x: 55, y: 1340, w: 570, h: 75}, at: [24, 22]},
+      {box: {x: 145, y: 1460, w: 432, h: 60}, at: [117, 113]},
+      {box: {x: 576, y: 1460, w: 471, h: 60}, at: [120, 170]},
+      {box: {x: 146, y: 1520, w: 446, h: 60}, at: [117, 227]},
+    ],
+    more,
+  );
+
 /** The one-star take's glance (Run it back), cut below the screen's title so no tail of it shows (review 2, L2). */
 const RUNBACK = {src: 'app/cap/runback.jpg', px: [1170, 2532] as [number, number]};
 const RB_SCORE: Box = {x: 130, y: 240, w: 920, h: 590};
 const RB_STARS: Box = {x: 150, y: 250, w: 880, h: 240};
 const RB_NUM: Box = {x: 230, y: 490, w: 720, h: 330};
-const RB_BUBBLE: Box = {x: 50, y: 958, w: 1070, h: 260};
+/** The bubble and its whole tail (it ends at 1238, Demos's ears start at 1270), so no stub of the tail is cut at the edge (posts review 3, L7). */
+const RB_BUBBLE: Box = {x: 50, y: 958, w: 1070, h: 298};
 const RB_WAY: Box = {x: 0, y: 1980, w: 1170, h: 500};
 /** "1 slip away" and its star, the ring 30 px (file) clear of "Under 4 slips" (review 2, L3). */
 const RB_AWAY: Box = {x: 466, y: 282, w: 238, h: 178};
@@ -155,6 +213,9 @@ const streak = (crop: Box, more: Partial<El> = {}): El => card('streak', STREAK.
 /** A still in a first beat drifts in from frame 0 (review 1, H1): nothing stands still on the first frame. */
 const FIRST = {enter: -0.18, rise: true, drift: 0.05} as const;
 
+/** d30: the recording screen's "Notes are gone. 90 seconds, from memory.", cut under the topic's blue card (posts review 3, L5); 880 wide, so "memory." ends by x 865 on the post. */
+const BOSS_NOTES_GONE: Box = {x: 30, y: 1180, w: 880, h: 228};
+
 export const DIRECTION: Record<string, Direction> = {
   d01: {
     scenes: [
@@ -162,7 +223,8 @@ export const DIRECTION: Record<string, Direction> = {
       {els: [wait('words', WAIT_TEXT)]},
       {els: [ROW_FILLERS(), ROW_PAUSING({enter: {word: 'pauses', dt: -0.1}}), ROW_PACE({enter: {word: 'pace', dt: -0.1}})], gap: 14},
       {els: [glance('score', G_FULL)]},
-      {els: [TODAY({taps: [{at: {word: 'Start', dt: 0.05}, xy: TODAY_START}]})]},
+      // posts review 3, L4: 750 wide as in d09, the topic above y 1248 and Start, which the caption names, under it
+      {els: [TODAY({crop: {...TODAY_X, y: 390, h: 720}, taps: [{at: {word: 'Start', dt: 0.05}, xy: TODAY_START}]})], zone: 'band', align: 'top'},
       {els: [recorder()], zone: 'band'},
       // review 1, H3: one card under the allowance line, never three takes in a row
       {els: [glance('score-end', G_NUM, 3.3)]},
@@ -177,8 +239,10 @@ export const DIRECTION: Record<string, Direction> = {
       // the app's own row says the 90
       {els: [ROW_PACE_SCORE()]},
       {els: [draw('pace', 'pace', [840, 410], {marker: 145, tag: '145', example: true})], noType: true},
-      {els: [draw('pace', 'pace', [840, 380], {marker: 170, tag: '170'})], text: 'example'},
-      {els: [ROW_PACE_SCORE(), PILL]},
+      // posts review 3, M1: one line of type, the answer ("170: Pace 70 before the +10"), over the caption; "Example" under the axis
+      {els: [draw('pace', 'pace', [840, 410], {marker: 170, tag: '170', example: true})]},
+      // the post ends on its answer: the 170 marker under the pill, the line held above the caption
+      {els: [draw('pace', 'pace', [840, 410], {marker: 170, tag: '170', example: true}), PILL]},
     ],
   },
 
@@ -197,7 +261,7 @@ export const DIRECTION: Record<string, Direction> = {
       // review 1, H1: Demos is on screen when his line is; his bubble in the payoff band, Demos under it
       {els: [idle()], text: 'quote', zone: 'band', align: 'top'},
       {els: [recorder(4.2)], zone: 'band', align: 'top'},
-      {els: [idle({drift: 0.06, ring: {box: IDLE_CHIP, at: {word: 'moment', dt: -0.1}, pad: 10}})], zone: 'band', align: 'top'},
+      {els: [idle({drift: 0.06, ring: {box: IDLE_CHIP, at: {word: 'moment', dt: -0.1}, pad: 0}})], zone: 'band', align: 'top'},
       {els: [idle({ring: {box: IDLE_CUE, at: {word: 'tomorrow.', dt: -0.2}, radius: 30, pad: 8}})], zone: 'band', align: 'top'},
       {els: [idle(), PILL], zone: 'band'},
     ],
@@ -216,6 +280,8 @@ export const DIRECTION: Record<string, Direction> = {
       {els: [ANSWER()], zone: 'band', align: 'top'},
       {els: [ANSWER(), PILL], zone: 'band'},
     ],
+    // posts review 3, M4: the cover's hook is the warm-up ("your sentence, minus the um"), so the cover shows that card
+    coverEls: [WARMUP()],
   },
 
   d07: {
@@ -233,8 +299,8 @@ export const DIRECTION: Record<string, Direction> = {
     scenes: [
       // review 1, M7: the recorder, full width, the clock running from frame 0
       {els: [recorder()], zone: 'band', align: 'top'},
-      // the topic is this beat's payoff, above y 1248; Start may run on into the band (d01 keeps both in the payoff band: it taps Start)
-      {els: [TODAY({drift: 0.04, crop: {x: 62, y: 370, w: 1086, h: 900}})], zone: 'band', align: 'top'},
+      // the topic is this beat's payoff, above y 1248; Start may run on into the band (d01 too, posts review 3, L4)
+      {els: [TODAY({drift: 0.04, crop: {...TODAY_X, y: 370, h: 900}})], zone: 'band', align: 'top'},
       {els: [wait('rows', WAIT_ROWS, 0, {maxW: 740, nums: true})]},
       {els: [glance('score', G_NUM, 3.3), PILL]},
     ],
@@ -242,8 +308,9 @@ export const DIRECTION: Record<string, Direction> = {
 
   d11: {
     scenes: [
-      // review 1, M11: frame 0 carries "under 4 slips on a 62 second recording" with the card that says it
-      {els: [glance('score', G_FULL, 0, {ring: {box: G_STAR[2], at: 1.2, radius: 999, pad: 8}})]},
+      // posts review 3, M4: the hook is the take's own first line, "Every recording can earn three stars", over the stars stamping;
+      // "Under 4 slips on a 62 second recording" waits for star three's beat, where the card says it
+      {els: [glance('score', G_FULL)]},
       {els: [glance('score', G_FULL, 0, {ring: {box: G_STAR[0], radius: 999, pad: 8}})]},
       {els: [glance('score', G_FULL, 0, {ring: {box: G_STAR[1], radius: 999, pad: 8}})]},
       {els: [glance('score', G_FULL, 0, {ring: {box: G_STAR[2], radius: 999, pad: 8}})]},
@@ -284,8 +351,16 @@ export const DIRECTION: Record<string, Direction> = {
         els: [draw('split', 'split', [840, 412], {leftLabel: '500 counted', rightLabel: '500 judged', left: weights('d21', 1), right: weights('d21', 2), showLeft: true, showRight: true, dimLeft: true})],
         noType: true,
       },
-      // review 1, M12: the caption says it; the picture shows a judged score and a read that quotes the take
-      {els: [card('judged', YOUR_SCORES.src, YOUR_SCORES.px, {crop: JUDGED_ROW, nums: true}), card('read', EVERY.src, EVERY.px, {crop: EVERY_READ})], noType: true, gap: 16},
+      // review 1, M12: the caption says it; the picture shows a judged score and a read that quotes the take.
+      // Posts review 3, M2: the read is its quote alone, re-broken from the capture's pixels, the quoted words marked on "quote"
+      {
+        els: [
+          card('judged', YOUR_SCORES.src, YOUR_SCORES.px, {crop: JUDGED_ROW, maxW: 640, nums: true}),
+          READ_QUOTE({ring: {box: {x: 46, y: 164, w: 420, h: 48}, at: {word: 'quote', dt: -0.1}, pad: 4, mark: true}}),
+        ],
+        noType: true,
+        gap: 16,
+      },
       {els: [draw('split', 'split', [840, 100], {leftLabel: '500 counted', rightLabel: '500 judged', left: weights('d21', 1), right: weights('d21', 2)}), PILL]},
     ],
   },
@@ -297,9 +372,10 @@ export const DIRECTION: Record<string, Direction> = {
     scenes: [
       // listening at 0:10, then "Says who?" pops in at 0.4 s (Math.random pinned, posts.json d14)
       {els: [card('qa', 'app/cap/qa-cut.mp4', [1170, 970], {video: {keys: [{at: -0.02, clip: 0}], holdFrame: 118}})], zone: 'band', align: 'top'},
-      {els: [card('qa', 'app/cap/qa-cut.mp4', [1170, 970], {crop: {x: 150, y: 290, w: 870, h: 680}, video: {keys: [{at: -0.02, clip: 0}], holdFrame: 118}})], zone: 'band', align: 'top'},
-      // review 1, M13: the three cut-ins in Demos's own bubble, a second each
-      {els: [card('lines', 'app/cap/qa-lines.mp4', [870, 690], {video: {keys: [{at: 0, clip: 0}], holdFrame: 118}})], zone: 'band', align: 'top'},
+      // posts review 3, M3: the whole wave shows, 30 px under the card's top (its bars run y 66 to 425), never cut off by the edge
+      {els: [card('qa', 'app/cap/qa-cut.mp4', [1170, 970], {crop: QA_WHOLE, video: {keys: [{at: -0.02, clip: 0}], holdFrame: 118}})], zone: 'band', align: 'top'},
+      // review 1, M13: the three cut-ins in Demos's own bubble, a second each (qa-lines.mp4 is cut from the same region as qa-cut.mp4)
+      {els: [card('lines', 'app/cap/qa-lines.mp4', [1170, 970], {crop: QA_WHOLE, video: {keys: [{at: 0, clip: 0}], holdFrame: 118}})], zone: 'band', align: 'top'},
       {els: [card('after', 'app/cap/qa-after.jpg', [1170, 970])], zone: 'band', align: 'top'},
       {els: [card('top', 'app/cap/qa-top.jpg', [1170, 780]), PILL], noType: true, zone: 'band'},
     ],
@@ -309,8 +385,10 @@ export const DIRECTION: Record<string, Direction> = {
     scenes: [
       // posts review 2, M2: the hook is every um to the second, so frame 0 is Hear it back's chips
       {els: [card('hear', 'app/cap/sheet-hear.jpg', [1086, 948], {crop: {x: 40, y: 385, w: 960, h: 470}, ...FIRST, nums: true})]},
-      // the marked transcript, scrolled to the vague "really"; the mask takes the marks with the words (review 2, L1)
-      {els: [card('words', 'app/cap/sheet-words.jpg', [1170, 1410], {crop: {x: 0, y: 0, w: 1170, h: 560}, scrollTo: {x: 0, y: 760, w: 1170, h: 560}, nums: true})]},
+      // the marked transcript, scrolled to the vague "really"; the mask takes the marks with the words (review 2, L1).
+      // Posts review 3: both ends are set in the gaps between lines (30 to 540, 855 to 1365 of the file's rows), so once the scroll
+      // stops its masks clear and every line shows whole (L2); a transcript carries no "Example numbers" (L6)
+      {els: [card('words', 'app/cap/sheet-words.jpg', [1170, 1410], {crop: {x: 0, y: 30, w: 1170, h: 510}, scrollTo: {x: 0, y: 855, w: 1170, h: 510}, settle: true})]},
       {
         els: [
           card('scores', 'app/cap/sheet-scores.jpg', [784, 1226], {
@@ -332,20 +410,22 @@ export const DIRECTION: Record<string, Direction> = {
   d23: {
     scenes: [
       // review 1, M12: the hook is the claim, so the first picture is Hostile's door and Demos, not the claim card
-      {els: [card('lobby', 'app/cap/hostile-claim.jpg', [1170, 2532], {crop: {x: 0, y: 170, w: 1170, h: 1120}, ...FIRST})], zone: 'band', align: 'top'},
+      // from 34 px under "Practice": the drift's 5% push keeps the "Hostile Q&A" eyebrow (189 to 221) inside the card (posts review 3, look loop)
+      {els: [card('lobby', 'app/cap/hostile-claim.jpg', [1170, 2532], {crop: {x: 0, y: 120, w: 1170, h: 1170}, ...FIRST})], zone: 'band', align: 'top'},
       {
         els: [
+          // from the claim card's own top line (1531): Demos's feet end at 1530, so none of them shows (posts review 3, L3)
           card('claim', 'app/cap/hostile-claim.jpg', [1170, 2532], {
-            crop: {x: 30, y: 1515, w: 1100, h: 760},
+            crop: {x: 30, y: 1531, w: 1100, h: 744},
             ring: {box: {x: 52, y: 2112, w: 252, h: 140}, at: {word: '60'}, radius: 40, pad: 4},
           }),
         ],
       },
       // review 1, M2: the question with its header, padding round every edge
       {els: [card('question', 'app/cap/hostile-question.jpg', [1170, 2532], {crop: {x: 30, y: 170, w: 1110, h: 790}})]},
-      // the verdict's first two rows, 74 and 61, in the payoff band
-      {els: [card('verdict', 'app/cap/hostile-verdict.jpg', [1170, 2532], {crop: {x: 40, y: 612, w: 1090, h: 600}, nums: true})]},
-      {els: [card('verdict', 'app/cap/hostile-verdict.jpg', [1170, 2532], {crop: {x: 40, y: 612, w: 1090, h: 300}, nums: true}), PILL]},
+      // posts review 3, M2: the verdict's first row and the words it quotes, re-broken so the quote stands at 40 px or more
+      {els: [VERDICT_QUOTE()]},
+      {els: [VERDICT_QUOTE(), PILL]},
     ],
   },
 
@@ -353,7 +433,8 @@ export const DIRECTION: Record<string, Direction> = {
     scenes: [
       {els: [card('lesson', 'app/cap/lesson.jpg', [1170, 2532], {crop: {x: 0, y: 90, w: 1170, h: 990}, ...FIRST})], zone: 'band', align: 'top'},
       // the view pans down the lesson to its three practices
-      {els: [card('lesson', 'app/cap/lesson.jpg', [1170, 2532], {crop: {x: 0, y: 1560, w: 1170, h: 620}})], noType: true},
+      // posts review 3, L1: it ends in the gap above "No notes" (2116 to 2151), so no line is cut at the edge
+      {els: [card('lesson', 'app/cap/lesson.jpg', [1170, 2532], {crop: {x: 0, y: 1556, w: 1170, h: 578}})], noType: true},
       {
         // review 2, M1: the chips have their own row, 24 px under the label, the list 28 px under them
         els: [
@@ -387,15 +468,11 @@ export const DIRECTION: Record<string, Direction> = {
       // the reading clock ticks at 0.4 s, then once a second: Demos and the clock, inside the blue card
       {els: [card('read', 'app/cap/boss-read.mp4', [1170, 1080], {crop: {x: 76, y: 470, w: 1028, h: 572}, video: {keys: [{at: -0.02, clip: 0}], holdFrame: 239}})]},
       {els: [card('notes', 'app/cap/boss-read-full.jpg', [1170, 2532], {crop: {x: 0, y: 700, w: 1170, h: 560}, scrollTo: {x: 0, y: 1255, w: 1170, h: 560}})], noType: true},
-      {els: [card('speak', 'app/cap/boss-speak.jpg', [1170, 2532], {crop: {x: 0, y: 940, w: 1170, h: 560}})], noType: true},
-      // review 1, M12: the rule once, in the app's own words; the caption reads it
-      {
-        els: [
-          card('rule', 'app/cap/boss-rule.jpg', [1170, 2532], {crop: {x: 0, y: 1140, w: 1170, h: 460}, ring: {box: {x: 150, y: 1462, w: 930, h: 116}, at: 0.4, radius: 30, pad: 10}}),
-        ],
-        noType: true,
-      },
-      {els: [card('speak', 'app/cap/boss-speak.jpg', [1170, 2532], {crop: {x: 0, y: 960, w: 1170, h: 420}}), PILL], noType: true},
+      // posts review 3, L5: under the topic's blue card (it ends at 1130), never through it: "Notes are gone. 90 seconds, from memory." (62 to 847, 1224 to 1363)
+      {els: [card('speak', 'app/cap/boss-speak.jpg', [1170, 2532], {crop: BOSS_NOTES_GONE})], noType: true},
+      // review 1, M12: the rule once, in the app's own words; the caption reads it. Posts review 3, M2: re-broken from the capture's pixels at 40 px or more
+      {els: [RULE_QUOTE()], noType: true},
+      {els: [card('speak', 'app/cap/boss-speak.jpg', [1170, 2532], {crop: BOSS_NOTES_GONE}), PILL], noType: true},
     ],
   },
 };

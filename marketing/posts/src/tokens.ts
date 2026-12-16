@@ -111,8 +111,17 @@ export const LAYOUT = {
   gap: 28,
   /** On an end beat the pill stands here, the picture under it (review 2, H1). */
   pillTop: 876,
-  /** "Example numbers": one place on every post, between the type and the picture. */
+  /**
+   * An end beat whose picture carries "Example numbers" lifts the pill to here
+   * and sets the label between the pill and the picture, so it labels the
+   * card rather than the address (posts review 3, L6); the picture keeps its
+   * 240 px above y 1244.
+   */
+  pillTopLabelled: 836,
+  /** "Example numbers": between the type and the picture, or under the pill on an end beat. */
   exampleY: 826,
+  /** The label's gap to the pill above it and the picture below it on an end beat. */
+  exampleGap: 12,
   /** Burned-in captions: in the type's place, centred, two lines at most. */
   captionMaxW: 840,
   captionSize: 78,

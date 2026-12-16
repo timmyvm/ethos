@@ -209,7 +209,8 @@ export const SAMPLE_DAY: DayNProps = {
       excerpt: [2.6, 10.4],
       shots: {
         record: {src: 'app/b3-walk.mp4', size: [780, 1688], at: 4.2, crop: [0, 100, 780, 600]},
-        wait: {at: 1.0, crop: [0, 0, 1170, 700], hold: 4.2},
+        // seven whole lines, ending in the gap above the eighth (posts review 3, L1): a transcript crop ends between lines, never through one
+        wait: {at: 1.0, crop: [0, 30, 1170, 560], hold: 4.2},
         rows: {at: 1.0, crop: [0, 1000, 1170, 560], hold: 4.2},
         score: {src: 'app/r3/glance-land.mp4', size: [1170, 1650], at: 0, crop: [130, 50, 920, 590]},
         bubble: {src: 'app/r3/glance-land.mp4', size: [1170, 1650], at: 3.3, crop: [50, 768, 1070, 270]},

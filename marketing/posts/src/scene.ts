@@ -61,6 +61,17 @@ export type El = {
   size?: [number, number];
   /** Sources of a fan. */
   srcs?: string[];
+  /**
+   * A line of app text set from the capture's own pixels and re-broken at a
+   * word space: each piece is a region of the source (`box`) placed at `at`
+   * on a canvas of `canvas` source px, all at one scale, so a quote the app
+   * sets on one 390 px line stands at 40 px or more (posts review 3, M2).
+   * Rings take canvas px.
+   */
+  pieces?: {box: Box; at: [number, number]}[];
+  canvas?: [number, number];
+  /** A scroll whose end is set on whole lines: once it stops, its edge masks clear (posts review 3, L2). */
+  settle?: boolean;
 };
 
 export type LineStyle = {size: number; weight: number; color: string; track?: number; lh?: number; gapAfter?: number};
@@ -164,6 +175,10 @@ export function natural(el: El): [number, number] {
     const k = Math.min(1, (el.maxW ?? LAYOUT.picMax) / w);
     return [w * k, h * k];
   }
+  if (el.pieces && el.canvas) {
+    const w = Math.min(el.maxW ?? LAYOUT.picMax, LAYOUT.picMax);
+    return [w, (w * el.canvas[1]) / el.canvas[0]];
+  }
   const src = el.crop ? [el.crop.w, el.crop.h] : el.px!;
   if (el.kind === 'phone') {
     const bezel = 14;
@@ -175,7 +190,8 @@ export function natural(el: El): [number, number] {
   return [w, (w * src[1]) / src[0]];
 }
 
-export type Layout = {rows: TextRow[]; boxes: Record<string, Box>; textBottom: number};
+/** `exampleY`: where this scene's "Example numbers" line stands (posts review 3, L6). */
+export type Layout = {rows: TextRow[]; boxes: Record<string, Box>; textBottom: number; exampleY: number};
 
 /** On a voiced post a beat's own lines are a note over the captions: the note ends here, the captions take the rest. */
 const NOTE_BOTTOM = LAYOUT.typeBottom - 200;
@@ -230,13 +246,15 @@ export function layoutScene(
   // The stack: the pill first (an end beat), then the pictures, fitted
   // into the payoff band, or the whole picture band for a 'band' scene.
   const band = scene.zone === 'band';
-  const zoneTop = pill ? LAYOUT.pillTop : LAYOUT.picTop;
+  // an end beat whose picture shows example numbers: the label stands under the pill, over the card it labels (posts review 3, L6)
+  const labelled = !!pill && els.some((e) => e.nums);
+  const zoneTop = pill ? (labelled ? LAYOUT.pillTopLabelled : LAYOUT.pillTop) : LAYOUT.picTop;
   const zoneBottom = band ? LAYOUT.picBottom : LAYOUT.safeBottom;
   const zoneH = zoneBottom - zoneTop;
   const gap = scene.gap ?? LAYOUT.gap;
   const sizes = els.map(natural);
   const gaps = Math.max(0, els.length - 1) * gap;
-  const pillGap = 18;
+  const pillGap = labelled ? 2 * LAYOUT.exampleGap + 34 : 18;
   const pillH = pill ? natural(pill)[1] + (els.length ? pillGap : 0) : 0;
   const sum = sizes.reduce((a, s) => a + s[1], 0);
   const fit = sum > 0 ? Math.min(1, (zoneH - gaps - pillH) / sum) : 1;
@@ -246,9 +264,11 @@ export function layoutScene(
   let top = scene.align === 'top' || pill || total >= room ? zoneTop : zoneTop + (room - total) / 2;
 
   const boxes: Record<string, Box> = {};
+  let exampleY: number = LAYOUT.exampleY;
   if (pill) {
     const [w, h] = natural(pill);
     boxes[pill.key] = {x: (W - w) / 2, y: top, w, h};
+    if (labelled) exampleY = top + h + LAYOUT.exampleGap;
     top += h + (els.length ? pillGap : 0);
   }
   els.forEach((e, i) => {
@@ -256,5 +276,5 @@ export function layoutScene(
     boxes[e.key] = {x: (W - w) / 2, y: top, w, h};
     top += h + gap;
   });
-  return {rows, boxes, textBottom};
+  return {rows, boxes, textBottom, exampleY};
 }

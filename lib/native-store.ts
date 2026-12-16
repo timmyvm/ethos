@@ -52,6 +52,35 @@ export type StoreUnavailable = { status: "unavailable" };
 /** The store answered with an error. `message` is for the log, never shown as it is. */
 export type StoreFailed = { status: "failed"; message: string };
 
+/**
+ * A subscription's introductory offer as StoreKit describes it (paywall v2
+ * plan, 4.4 and 5.2; capgo's `introductoryPrice`). A free trial is price
+ * 0 with the person eligible; `paymentMode` is kept but never trusted,
+ * because capgo's numbering and StoreKit 1's disagree, so the price
+ * decides (plan R5).
+ */
+export interface StoreIntroOffer {
+  /** The offer's price: 0 for a free trial. */
+  price: number;
+  /** StoreKit's formatting of it. Never shown: a trial is said in words, never as "0.00". */
+  priceString: string;
+  /** capgo's payment mode (0 free trial, 1 pay up front, 2 pay as you go, as its iOS mapping numbers them). Recorded, never trusted. */
+  paymentMode: number;
+  /** How many periods the offer runs (1 for a one-week trial). */
+  periods: number;
+  /** One period's length: 1 week for Ethos's trial. */
+  period: { unit: "day" | "week" | "month" | "year"; count: number };
+}
+
+/**
+ * Whether this Apple Account may take the product's introductory offer,
+ * StoreKit's `isEligibleForIntroOffer` as capgo reports it: 0 unknown,
+ * 1 ineligible, 2 eligible. iOS sets it only on a product that has an
+ * offer; it belongs to the Apple Account, never the Ethos account, so the
+ * server is never asked (plan 4.4).
+ */
+export type IntroEligibility = 0 | 1 | 2;
+
 /** A product as StoreKit describes it. Prices are StoreKit's, never lib/pricing.ts's. */
 export interface StoreProduct {
   id: string;
@@ -63,6 +92,10 @@ export interface StoreProduct {
   currencyCode: string;
   /** The renewal period, ISO 8601 ("P1M"), or null when StoreKit gives none. */
   period: string | null;
+  /** The introductory offer on the product, or null with none (paywall v2, WP1). v1's sheet never reads it. */
+  intro: StoreIntroOffer | null;
+  /** StoreKit's answer on the offer for this Apple Account; 0 when it gave none. */
+  introEligibility: IntroEligibility;
 }
 
 /** A transaction, as the page hands it to the server. */
@@ -73,6 +106,40 @@ export interface StoreTransaction {
   jws: string;
   /** The account id the purchase was made for, or null on one made without it. */
   appAccountToken: string | null;
+  /*
+   * What the phone's own entitlement says (capgo's iOS transaction,
+   * TransactionHelpers.swift), for the trial reminder's re-check
+   * (paywall v2, WP3). The server never takes these: it reads the signed
+   * payload. Absent where capgo gives none.
+   */
+  /** When the current period ends, ISO 8601: a trial's last moment, or the paid month's. */
+  expirationDate?: string;
+  /** When this transaction was bought, ISO 8601. */
+  purchaseDate?: string;
+  /** True once auto-renew is off; null when StoreKit could not say, which never cancels anything. */
+  willCancel?: boolean | null;
+  /** "Production", "Sandbox" or "Xcode": sandbox and TestFlight run periods in minutes. */
+  environment?: string;
+}
+
+/**
+ * What the server read off the newest verified Premium transaction in a
+ * verify (paywall v2 plan, 5.3): whether it was a free trial, and its
+ * dates as Apple signed them. From the verified JWS, never from what the
+ * sheet showed before purchase, so "You're in" says a trial only when
+ * there was one.
+ */
+export interface TrialFacts {
+  /** "free_trial" for an introductory free trial (offerType 1, offerDiscountType FREE_TRIAL); "none" for anything else. */
+  offer: "free_trial" | "none";
+  /** The transaction's expiresDate, ISO 8601, or null when it carried none. */
+  expiresAt: string | null;
+  /** Its purchaseDate, ISO 8601, or null. */
+  purchasedAt: string | null;
+  /** The offer's period, ISO 8601 ("P1W"), or null outside an offer. */
+  offerPeriod: string | null;
+  /** Apple's environment: sandbox and TestFlight shorten periods, so dates there are recomputed (plan 4.1). */
+  environment: "Production" | "Sandbox";
 }
 
 export type ProductsResult = { status: "ok"; products: StoreProduct[] } | StoreFailed | StoreUnavailable;
@@ -215,6 +282,10 @@ export async function products(ids: readonly string[]): Promise<ProductsResult> 
           price: Number(x.price) || 0,
           currencyCode: x.currencyCode ?? "",
           period: isoPeriod(x.subscriptionPeriod),
+          // StoreKit's offer and eligibility are read in paywall v2's WP1;
+          // until then every product reads as v1 always took it: no offer.
+          intro: null,
+          introEligibility: 0 as const,
         })),
     };
   } catch (e) {
@@ -334,8 +405,8 @@ export function onTransaction(cb: (transaction: StoreTransaction) => void): () =
 
 /** What /api/billing/apple/verify answered, as the page acts on it. */
 export type VerifyAnswer =
-  /** Checked and kept: the account's Premium as the server now has it. */
-  | { status: "ok"; premium: boolean }
+  /** Checked and kept: the account's Premium as the server now has it, and the trial facts the route answered (paywall v2; v1 ignores them). */
+  | { status: "ok"; premium: boolean; trial?: TrialFacts }
   /** The plan is on another Ethos account (409); `account` its masked address. */
   | { status: "other"; account: string | null }
   /** No session, or an anonymous one: a plan needs an account. */
@@ -411,8 +482,8 @@ export async function verifyTransactions(list: readonly StoreTransaction[]): Pro
 
 /** What a purchase or a restore came to, as the paywall and Settings, Plan say it. */
 export type PlanOutcome =
-  /** Checked by the server: Premium is on this account. */
-  | { status: "on" }
+  /** Checked by the server: Premium is on this account; `trial` what the server read of the purchase (paywall v2; v1 ignores it). */
+  | { status: "on"; trial?: TrialFacts }
   /** Restore: no running App Store plan on this Apple Account. */
   | { status: "none" }
   /** The plan is on another Ethos account (409). */

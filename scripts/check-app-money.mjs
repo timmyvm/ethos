@@ -34,12 +34,22 @@
  * tells the two apart from the web's Start, and the app's legs must pass
  * on both.
  *
+ * The golden (paywall v2 plan, WP4): with NEXT_PUBLIC_APP_PAYWALL_V2
+ * unset, the App Store sheet must be v1's byte for byte. Its normalised
+ * outerHTML in each of v1's twelve states, at 320x568 and 390x844, is
+ * held against scripts/golden/paywall-app-v1/, and so is the ready state
+ * with an introductory offer on the product (v1 ignores it).
+ * GOLDEN_WRITE=1 captures the files again instead of comparing.
+ *
  *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local NEXT_PUBLIC_SUPABASE_ANON_KEY=anon \
  *     NEXT_DIST_DIR=.next-build npx next build && NEXT_DIST_DIR=.next-build npx next start -p 3124
  *   PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs \
  *     LOOK_BASE=http://localhost:3124 node scripts/check-app-money.mjs
  */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import { billingApiRoute, billingMode, json, profile, resetPlan, seed, session, supabaseRoute } from "./look-fixtures.mjs";
 
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3124";
@@ -63,7 +73,7 @@ const OUTSIDE = /\/api\/billing\/(checkout|portal|resume)|\/api\/redeem|stripe\.
 
 const browser = await chromium.launch({ args: ["--font-render-hinting=none"] });
 
-async function open({ app, plan = "free", seen = null, w = 390, h = 844, watchMain = false, store = null }) {
+async function open({ app, plan = "free", seen = null, w = 390, h = 844, watchMain = false, store = null, anon = false }) {
   resetPlan(plan);
   billingMode.checkout = "account";
   const context = await browser.newContext({
@@ -76,7 +86,7 @@ async function open({ app, plan = "free", seen = null, w = 390, h = 844, watchMa
   await context.route("**/api/push", (route) => route.fulfill(json({ ok: true })));
   await context.route(/stripe\.(com|test)/, (route) => route.fulfill({ status: 200, body: "stripe" }));
   // A Supabase account id is a UUID, which StoreKit's appAccountToken must be; the fixtures' is "u1".
-  await context.addInitScript(seed, { theme: "light", session: store ? STORE_SESSION : session, seen });
+  await context.addInitScript(seed, { theme: "light", session: anon ? ANON_SESSION : store ? STORE_SESSION : session, seen });
   if (app && !store) {
     await context.addInitScript(() => {
       // What the shell injects before the page's first script.
@@ -126,6 +136,13 @@ const said = (page, sel) =>
 
 const SHEET = '[role="dialog"][aria-label="Premium"]';
 const STORE_SESSION = { ...session, user: { ...session.user, id: "6f1d2c3a-0b4e-4f5a-9c8d-7e6f5a4b3c2d" } };
+/**
+ * A guest's anonymous session (`open({ anon: true })`) whose email account
+ * is on its way (`new_email`), so the account gate lets it in
+ * (lib/account-gate.ts) and there is still no account a plan can bind to:
+ * Subscribe asks for one.
+ */
+const ANON_SESSION = { ...STORE_SESSION, user: { ...STORE_SESSION.user, email: "", is_anonymous: true, new_email: "guest@example.com" } };
 
 // ---------------------------------------------------------------------------
 // The Premium sheet from every opener
@@ -359,6 +376,19 @@ const APPLE_ROWS = {
  * capacitor's PluginHeaders list them), a fake StoreKit behind it that
  * records every call, and the server's App Store routes. `store`:
  * `{ verify: "ok" | "other" | "down", purchase: "ok" | "pending", owned: bool, apple: state | null }`.
+ *
+ * Modes added for the v1 golden (paywall v2 plan, WP4), each off unless a
+ * leg names it, so every leg above draws what it always drew:
+ *   - `products`: "ok" (the default), "none" (StoreKit knows no such
+ *     product) or "hang" (it never answers: the sheet stays loading);
+ *   - `intro`: null (the default, as StoreKit answers today), or an
+ *     introductory offer on the product: "trial" (a free week, eligible),
+ *     "used" (the same week, ineligible) or "unknown" (eligibility 0);
+ *   - `purchase`: also "fail" (StoreKit refuses with its own error);
+ *   - `verify`: also "testOnly" (422, a sandbox purchase on an account not
+ *     meant to test with);
+ *   - `restore`: "ok" (the default) or "hang" (Apple's sync never answers:
+ *     the sheet stays restoring).
  */
 async function withStore(context, store) {
   await context.addInitScript((store) => {
@@ -375,12 +405,19 @@ async function withStore(context, store) {
         if (plugin !== "NativePurchases") return Promise.reject({ code: "UNIMPLEMENTED", message: "not in this stub" });
         const tx = { transactionId: "2000000999000002", productIdentifier: "com.speakethos.app.premium.monthly", purchaseDate: new Date().toISOString(), jwsRepresentation: "eyJ.check.jws", willCancel: false };
         if (method === "getProducts") {
-          return Promise.resolve({ products: [{ identifier: "com.speakethos.app.premium.monthly", title: "Ethos Premium", description: "", price: 9.99, priceString: "US$9.99", currencyCode: "USD", currencySymbol: "$", subscriptionPeriod: { numberOfUnits: 1, unit: 2 }, discounts: [], introductoryPrice: null }] });
+          if (store.products === "hang") return new Promise(() => {});
+          if (store.products === "none") return Promise.resolve({ products: [] });
+          // capgo's iOS mapping of a StoreKit introductory offer (Product+CapacitorPurchasesPlugin.swift): a free week.
+          const week = { identifier: "", type: 0, price: 0, priceString: "US$0.00", currencySymbol: "$", currencyCode: "USD", paymentMode: 0, numberOfPeriods: 1, subscriptionPeriod: { numberOfUnits: 1, unit: 1, unitString: "week" } };
+          const intro = { trial: [week, 2], used: [week, 1], unknown: [week, 0] }[store.intro];
+          return Promise.resolve({ products: [{ identifier: "com.speakethos.app.premium.monthly", title: "Ethos Premium", description: "", price: 9.99, priceString: "US$9.99", currencyCode: "USD", currencySymbol: "$", subscriptionPeriod: { numberOfUnits: 1, unit: 2 }, discounts: [], introductoryPrice: null, ...(intro ? { introductoryPrice: intro[0], introEligibility: intro[1] } : {}) }] });
         }
         if (method === "purchaseProduct") {
           if (store.purchase === "pending") return Promise.reject({ message: "Transaction pending" });
+          if (store.purchase === "fail") return Promise.reject({ message: "The App Store is unavailable" });
           return new Promise((r) => setTimeout(() => r({ ...tx, appAccountToken: options.appAccountToken, needsFinish: true }), 200));
         }
+        if (method === "restorePurchases" && store.restore === "hang") return new Promise(() => {});
         if (method === "getPurchases") return Promise.resolve({ purchases: store.owned ? [tx] : [] });
         if (method === "getUnfinishedTransactions") return Promise.resolve({ transactions: [] });
         return Promise.resolve({});
@@ -401,6 +438,7 @@ async function appleRoutes(context, store) {
     const v = store.verify ?? "ok";
     if (v === "other") return route.fulfill(json({ error: "This plan is on another Ethos account, t•••@gmail.com.", otherAccount: "t•••@gmail.com" }, 409));
     if (v === "down") return route.fulfill(json({ error: "Ethos couldn't confirm the purchase yet. It's kept, and checked again when Ethos next opens." }, 503));
+    if (v === "testOnly") return route.fulfill(json({ error: "Test purchases unlock Premium on test accounts only.", testOnly: true }, 422));
     return route.fulfill(json({ premium: true, plan: { status: 1, expiresAt: isoIn(30), graceUntil: null, autoRenew: true, environment: "Sandbox" } }));
   });
   await context.route("http://supabase.local/rest/v1/apple_subscriptions**", (route) =>
@@ -625,6 +663,144 @@ for (const state of ["renews", "ending", "grace", "retry", "ended"]) {
     ok(`${where}, apple ${state}: no page errors`, errors.length === 0, errors.join(" | "));
     await context.close();
   }
+}
+
+// ---------------------------------------------------------------------------
+// The v1 App Store sheet, byte for byte (paywall v2 plan, WP4: the golden)
+//
+// Paywall v2 is built behind NEXT_PUBLIC_APP_PAYWALL_V2 (lib/app-money.ts
+// `paywallV2Here`). With it unset, every shell must draw v1's sheet
+// exactly as it was before any v2 work: this leg holds the sheet's
+// normalised outerHTML in every state v1 has, at 320x568 (the head
+// scrolls inside the body) and 390x844 (the head stands fixed), against
+// scripts/golden/paywall-app-v1/, captured on the untouched base
+// (1d9fcc49). Any change to the v1 sheet fails it, whatever it is.
+// GOLDEN_WRITE=1 writes the files instead (each state captured twice, in
+// two fresh pages, and refused unless both agree); only a change Timothy
+// asked of v1 itself is a reason to write them again.
+
+const GOLDEN_DIR = fileURLToPath(new URL("./golden/paywall-app-v1/", import.meta.url));
+const GOLDEN_WRITE = process.env.GOLDEN_WRITE === "1";
+const GOLDEN_SIZES = [[320, 568], [390, 844]];
+const STORE_LINE = '[data-look="paywall-store-line"]';
+/**
+ * Every state v1's App Store sheet has (plan 3.4): what opens it, the tap
+ * that reaches it, and what is on screen once it is there.
+ */
+const GOLDEN_STATES = [
+  { name: "ready", open: { store: {} }, until: '[data-look="paywall-terms"]' },
+  { name: "loading", open: { store: { products: "hang" } }, until: '[data-look="paywall-price"] span[aria-hidden]' },
+  { name: "have", open: { plan: "code", store: {} }, until: '[data-look="paywall-done"]' },
+  { name: "other", open: { store: { verify: "other" } }, tap: "subscribe", until: '[data-look="paywall-other"]' },
+  { name: "noProduct", open: { store: { products: "none" } }, until: 'section [role="alert"]' },
+  { name: "pending", open: { store: { purchase: "pending" } }, tap: "subscribe", until: STORE_LINE },
+  { name: "kept", open: { store: { verify: "down" } }, tap: "subscribe", until: STORE_LINE },
+  { name: "failed", open: { store: { purchase: "fail" } }, tap: "subscribe", until: `${STORE_LINE}[role="alert"]` },
+  { name: "testOnly", open: { store: { verify: "testOnly" } }, tap: "subscribe", until: STORE_LINE },
+  { name: "none", open: { store: { owned: false } }, tap: "restore", until: STORE_LINE },
+  { name: "restoring", open: { store: { restore: "hang" } }, tap: "restore", until: '[data-look="paywall-links"] button[aria-busy="true"]' },
+  { name: "needsAccount", open: { anon: true, store: {} }, tap: "subscribe", until: `a[href*="signup"]` },
+];
+
+/**
+ * The sheet's outerHTML, made comparable: one tag a line, and React's
+ * generated ids (useId) named by their order of appearance. Nothing else
+ * is touched, classes and inline styles included, so a moved pixel in a
+ * class or a measured height still fails.
+ */
+function normalise(html) {
+  const ids = new Map();
+  return `${html
+    .replace(/«[^»]+»|:r[0-9a-z]+:/g, (id) => {
+      if (!ids.has(id)) ids.set(id, `«id${ids.size}»`);
+      return ids.get(id);
+    })
+    .replace(/></g, ">\n<")}\n`;
+}
+
+/**
+ * The sheet in one state at one size, once nothing on it moves: fonts
+ * loaded, and two reads 400ms apart agree. Each read is taken with the
+ * body scrolled to its top. A state that grows the shelf also scrolls
+ * the body to its end, smoothly, while the shelf glides taller; which of
+ * the two finishes first is v1's own timing, and it decides the body's
+ * `data-more`. At the top that attribute says only whether the body
+ * overflows, which the layout alone decides.
+ */
+async function goldenShot(state, w, h) {
+  const { context, page, errors } = await open({ app: true, w, h, ...state.open });
+  try {
+    if (!(await openSheet(page))) return { html: null, errors };
+    if (state.tap) {
+      await page.waitForSelector(`${SHEET} [data-look="paywall-terms"]`, { timeout: 8000 }).catch(() => {});
+      const tap = state.tap === "subscribe" ? page.locator(`${SHEET} [data-look="paywall-subscribe"]`) : page.locator(`${SHEET} button`, { hasText: /^Restore$/ });
+      await tap.click({ timeout: 5000 });
+    }
+    const reached = await page.waitForSelector(`${SHEET} ${state.until}`, { timeout: 8000 }).then(() => true, () => false);
+    if (!reached) return { html: null, errors };
+    await page.evaluate(() => document.fonts.ready);
+    await sleep(1200);
+    const read = async () => {
+      await page.locator(`${SHEET} .paywall-scroll`).evaluate((el) => (el.scrollTop = 0)).catch(() => {});
+      await sleep(400);
+      return page.locator(SHEET).evaluate((el) => el.outerHTML);
+    };
+    let last = await read();
+    for (let i = 0; i < 10; i++) {
+      const next = await read();
+      if (next === last) return { html: normalise(next), errors };
+      last = next;
+    }
+    return { html: null, errors, unsettled: true };
+  } finally {
+    await context.close();
+  }
+}
+
+/** Where two captures first part: the line, and both versions of it. */
+function firstDifference(a, b) {
+  const x = a.split("\n");
+  const y = b.split("\n");
+  const i = x.findIndex((line, n) => line !== y[n]);
+  const at = i === -1 ? x.length : i;
+  return `line ${at + 1}: golden ${JSON.stringify((x[at] ?? "").slice(0, 160))}, now ${JSON.stringify((y[at] ?? "").slice(0, 160))}`;
+}
+
+const goldenFile = (name, w, h) => join(GOLDEN_DIR, `${name}-${w}x${h}.html`);
+const golden = new Map();
+if (GOLDEN_WRITE) mkdirSync(GOLDEN_DIR, { recursive: true });
+for (const state of GOLDEN_STATES) {
+  for (const [w, h] of GOLDEN_SIZES) {
+    const label = `golden, v1 ${state.name} ${w}x${h}`;
+    const shot = await goldenShot(state, w, h);
+    if (!shot.html) {
+      ok(`${label}: reached and settled`, false, shot.unsettled ? "still moving after 4s" : `never showed ${state.until}`);
+      continue;
+    }
+    ok(`${label}: no page errors`, shot.errors.length === 0, shot.errors.join(" | "));
+    golden.set(`${state.name}-${w}x${h}`, shot.html);
+    if (GOLDEN_WRITE) {
+      const again = await goldenShot(state, w, h);
+      const same = again.html === shot.html;
+      ok(`${label}: two captures agree`, same, same ? "" : again.html ? firstDifference(shot.html, again.html) : "the second never settled");
+      if (same) writeFileSync(goldenFile(state.name, w, h), shot.html);
+      continue;
+    }
+    const want = existsSync(goldenFile(state.name, w, h)) ? readFileSync(goldenFile(state.name, w, h), "utf8") : null;
+    ok(`${label}: byte for byte the golden`, want === shot.html, want === null ? "no golden file" : want === shot.html ? "" : firstDifference(want, shot.html));
+  }
+}
+
+// v1 ignores an introductory offer: a free week on the product, the
+// account eligible, and the sheet is the ready golden, with no trial word.
+for (const [w, h] of GOLDEN_SIZES) {
+  const label = `golden, v1 with an intro offer ${w}x${h}`;
+  const shot = await goldenShot({ name: "intro", open: { store: { intro: "trial" } }, until: '[data-look="paywall-terms"]' }, w, h);
+  // Against the file, or in write mode against this run's ready capture.
+  const file = goldenFile("ready", w, h);
+  const want = GOLDEN_WRITE ? golden.get(`ready-${w}x${h}`) ?? null : existsSync(file) ? readFileSync(file, "utf8") : null;
+  ok(`${label}: the ready golden, byte for byte`, !!shot.html && want === shot.html, !shot.html ? "never settled" : want === null ? "no ready golden" : want === shot.html ? "" : firstDifference(want, shot.html));
+  ok(`${label}: no "0.00", no trial and nothing free`, !!shot.html && !/0\.00|\btrial\b|\bfree\b(?!: )/i.test(shot.html.replace(/<[^>]*>/g, " ")), "");
 }
 
 // ---------------------------------------------------------------------------

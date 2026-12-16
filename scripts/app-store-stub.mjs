@@ -81,6 +81,10 @@ export const APPLE_ROWS = {
   grace: { status: 4, expires_at: isoIn(-2), grace_until: isoIn(14), auto_renew: true, billing_retry: true, revoked_at: null },
   retry: { status: 3, expires_at: isoIn(-20), grace_until: isoIn(-4), auto_renew: true, billing_retry: true, revoked_at: null },
   ended: { status: 2, expires_at: isoIn(-9), grace_until: null, auto_renew: false, billing_retry: false, revoked_at: null },
+  /* Set to end, and past its end an hour ago, with Apple's expiry notice still on its way (#805): Premium stays on to the backstop's end. */
+  lapsed: { status: 1, expires_at: isoIn(-1 / 24), grace_until: null, auto_renew: false, billing_retry: false, revoked_at: null },
+  /* Past its end an hour ago with auto-renew on (#809): Apple renewed it, or is retrying the charge, and neither notice has landed. */
+  lapsedRenews: { status: 1, expires_at: isoIn(-1 / 24), grace_until: null, auto_renew: true, billing_retry: false, revoked_at: null },
   /* Paywall v2 (WP2's 0043): a free week started yesterday, renewing, then cancelled in it. Production, so the row's end is the trial's. */
   trialRenews: { status: 1, expires_at: isoIn(6), grace_until: null, auto_renew: true, billing_retry: false, revoked_at: null, in_trial: true, trial_started_at: isoIn(-1), cancelled_in_trial_at: null, environment: "Production" },
   trialEnding: { status: 1, expires_at: isoIn(6), grace_until: null, auto_renew: false, billing_retry: false, revoked_at: null, in_trial: true, trial_started_at: isoIn(-1), cancelled_in_trial_at: isoIn(-0.5), environment: "Production" },
@@ -90,7 +94,9 @@ export const APPLE_ROWS = {
   },
 };
 /** The states in which the account has Premium now. */
-const ON = ["renews", "ending", "grace", "trialRenews", "trialEnding", "trialSandbox"];
+const ON = ["renews", "ending", "grace", "trialRenews", "trialEnding", "trialSandbox", "lapsed", "lapsedRenews"];
+/** Premium's end as lib/billing.ts writePaidPremium writes it: the paid time plus 3 days. */
+const PREMIUM_UNTIL = { lapsed: isoIn(3 - 1 / 24), lapsedRenews: isoIn(3 - 1 / 24) };
 
 /** The store's bridge and the server's App Store routes, on `context`. */
 export async function withStore(context, store) {
@@ -220,7 +226,7 @@ export async function appleRoutes(context, store) {
     const on = ON.includes(store.apple);
     await context.route("http://supabase.local/rest/v1/profiles**", (route) => {
       const single = /vnd\.pgrst\.object/.test(route.request().headers()["accept"] ?? "");
-      const p = { ...profile, premium: on, premium_until: on ? isoIn(24) : null, premium_source: on ? "apple" : null };
+      const p = { ...profile, premium: on, premium_until: on ? (PREMIUM_UNTIL[store.apple] ?? isoIn(24)) : null, premium_source: on ? "apple" : null };
       return route.fulfill(json(single ? p : [p]));
     });
   }

@@ -60,7 +60,15 @@
  * find or copy, #801), and to the trial's lines where it has one or the
  * read fails or outlives its 4 s ceiling (#785). Help's cancel answer
  * says a trial's last day in both shells (#798), and follows where
- * Premium came from, in the app and on the web (#800). The have shelf's
+ * Premium came from, in the app and on the web (#800), its row holding
+ * its place while the plan is read and offering Try again where the read
+ * fails (#802), calling Premium a code's only where it has no end
+ * (#805), sending a declined plan set to end to Manage plan (#806), and
+ * asking for a stalled profile afresh on Try again (#807) while keeping
+ * the profile kept between opens when it fails offline (#808), and giving
+ * an App Store plan past its end that Apple may renew Apple's answer
+ * (#809); Settings, Plan says what Help says for Premium planView reads as
+ * a code (#810). The have shelf's
  * refund and cancel answers follow who took the payment, a declined web
  * plan included (#796). GOLDEN_WRITE writes the Terms golden only from a
  * build with both flags unset.
@@ -788,18 +796,31 @@ if (process.env.GOLDEN_WRITE !== "1") {
 // the have shelf answers it (#792, #796): Apple's subscriptions only for
 // an App Store plan or no plan in the app, Manage plan's Cancel plan for a
 // plan bought on the web, with what its confirm says for one whose renewal
-// was declined, and no question for a code, which has no plan (Settings,
-// Plan: "Premium, from a code", no Manage plan). Every frame is watched:
-// an answer drawn for one frame inside a closed question is still caught.
+// was declined, and for a code, which has no plan (Settings, Plan:
+// "Premium, from a code", no Manage plan), what is true of its Premium
+// (#802). Premium a paid plan wrote, outliving its plan's row while the
+// plan's news is on its way, is never told it is a code's (#805), and an
+// App Store plan past its end that Apple may still renew or be retrying is
+// sent to Apple's subscriptions (#809); a declined plan set to end is sent
+// to Manage plan, where its date is (#806). Every frame is watched: an
+// answer drawn for one frame inside a closed question is still caught.
 if (process.env.GOLDEN_WRITE !== "1") {
   const APPLE_WAY = "Settings, Plan, Manage plan, then Manage subscription, which opens Apple's subscriptions. Cancel there. Cancelled in a free trial, Premium runs to the trial's last day. A paid month runs to its end.";
   const WEB_WAY = "Settings, Plan, Manage plan, then Cancel plan. Premium runs to the end of the month you paid for.";
   const DECLINED_WAY = "Settings, Plan, Manage plan, then Cancel plan. Your plan ends now, and the declined charge is cancelled.";
+  const CODE_WAY = "Premium from a code is free and stays on.";
+  const SETTLING_WAY = "Your plan is being updated. Ask at hello@speakethos.com for help.";
+  const ENDING_WAY = "Your plan is already set to end. Settings, Plan says when.";
+  const DECLINED_ENDING_WAY = "Your plan is already set to end. Settings, Plan, Manage plan says when.";
   const SOURCES = [
-    { name: "Premium from a code", plan: "code", want: null },
+    { name: "Premium from a code", plan: "code", want: CODE_WAY },
     { name: "an App Store plan", plan: "free", apple: "renews", want: APPLE_WAY },
     { name: "a web plan", plan: "active3", want: WEB_WAY },
     { name: "a web plan whose renewal was declined", plan: "pastdue", want: DECLINED_WAY },
+    { name: "an App Store plan past its end, Apple's notice on its way", plan: "free", apple: "lapsed", want: SETTLING_WAY },
+    { name: "an App Store plan past its end that Apple may renew, its notice on its way", plan: "free", apple: "lapsedRenews", want: APPLE_WAY },
+    { name: "a web plan Stripe ended, its Premium not yet cleared", plan: "lapsed", want: SETTLING_WAY },
+    { name: "a declined web plan set to end", plan: "pastdueending", want: DECLINED_ENDING_WAY },
   ];
   for (const app of [true, false]) {
     for (const source of SOURCES) {
@@ -816,13 +837,279 @@ if (process.env.GOLDEN_WRITE !== "1") {
       const ever = (await page.evaluate(() => window.__everSaid ?? "")).replace(/[‘’]/g, "'").replace(/\s+/g, " ");
       const at = main.indexOf("How do I cancel Premium?");
       const answer = at >= 0 ? main.slice(at, at + 260) : "(no How do I cancel Premium?)";
-      const others = [APPLE_WAY, WEB_WAY, DECLINED_WAY].filter((a) => a !== source.want);
-      if (source.want === null) {
-        ok(`${what}: no "How do I cancel Premium?": a code has no plan to cancel`, at < 0 && !/Manage subscription|Cancel plan/.test(main), answer);
-      } else {
-        ok(`${what}: "How do I cancel Premium?" is that source's own answer`, at >= 0 && main.slice(at + "How do I cancel Premium?".length).trimStart().startsWith(source.want), answer);
-      }
+      const others = [APPLE_WAY, WEB_WAY, DECLINED_WAY, CODE_WAY, SETTLING_WAY, ENDING_WAY, DECLINED_ENDING_WAY].filter((a) => a !== source.want);
+      ok(`${what}: "How do I cancel Premium?" is that source's own answer`, at >= 0 && main.slice(at + "How do I cancel Premium?".length).trimStart().startsWith(source.want), answer);
       ok(`${what}: from the first frame, no other source's answer`, !others.some((a) => ever.includes(a)), others.find((a) => ever.includes(a))?.slice(0, 90) ?? "");
+      ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+      await context.close();
+    }
+  }
+}
+
+// Help's cancel row holds its place (#802; the sixth review's N6). While
+// the plan is read the row is a bar (help-q-held); when the read lands it
+// is replaced by a row of the same height for every source, so neither the
+// Questions group nor What's new moves (components/ui/Skeleton.tsx rule 2:
+// a placeholder matches what replaces it). A read that failed puts Try
+// again in the row's place at that height, and Try again reads afresh.
+// Every animation frame is recorded from the first parse: the group's
+// height and What's new's top in the last held frame must be those of
+// every frame after it.
+if (process.env.GOLDEN_WRITE !== "1") {
+  const Q = "How do I cancel Premium?";
+  const APPLE_WAY = "Settings, Plan, Manage plan, then Manage subscription, which opens Apple's subscriptions. Cancel there. Cancelled in a free trial, Premium runs to the trial's last day. A paid month runs to its end.";
+  const WEB_WAY = "Settings, Plan, Manage plan, then Cancel plan. Premium runs to the end of the month you paid for.";
+  const DECLINED_WAY = "Settings, Plan, Manage plan, then Cancel plan. Your plan ends now, and the declined charge is cancelled.";
+  const CODE_WAY = "Premium from a code is free and stays on.";
+  const ENDING_WAY = "Your plan is already set to end. Settings, Plan says when.";
+  const DECLINED_ENDING_WAY = "Your plan is already set to end. Settings, Plan, Manage plan says when.";
+  const SETTLING_WAY = "Your plan is being updated. Ask at hello@speakethos.com for help.";
+  const PENDING_WAY = "Premium switches on once your first payment goes through.";
+  const FAILED = "Your plan failed to load. Try again";
+  const ROWS = [
+    { name: "Premium from a code", plan: "code", want: CODE_WAY },
+    { name: "an App Store plan", plan: "free", apple: "renews", want: APPLE_WAY },
+    { name: "an App Store plan set to end", plan: "free", apple: "ending", want: ENDING_WAY },
+    { name: "an App Store plan past its end, Apple's notice on its way", plan: "free", apple: "lapsed", want: SETTLING_WAY },
+    { name: "an App Store plan past its end that Apple may renew", plan: "free", apple: "lapsedRenews", want: APPLE_WAY },
+    { name: "a web plan", plan: "active3", want: WEB_WAY },
+    { name: "a web plan set to end", plan: "ending", want: ENDING_WAY },
+    { name: "a web plan Stripe ended, its Premium not yet cleared", plan: "lapsed", want: SETTLING_WAY },
+    { name: "a declined web plan", plan: "pastdue", want: DECLINED_WAY },
+    { name: "a declined web plan set to end", plan: "pastdueending", want: DECLINED_ENDING_WAY },
+    { name: "a first payment pending", plan: "incomplete", want: PENDING_WAY },
+    { name: "no plan", plan: "free", want: null },
+    { name: "a plan read that failed", plan: "active3", fail: true, want: WEB_WAY },
+  ];
+  /** The plan's billing read, held 1.2 s; refused while `fail.on`. */
+  const slowPlan = async (context, fail) => {
+    await context.route("http://supabase.local/rest/v1/billing**", async (route) => {
+      await sleep(1200);
+      if (fail.on) return route.fulfill(json({ code: "XX000", message: "look: refused" }, 500));
+      return route.fallback();
+    });
+  };
+  /** Every frame's Questions group height, What's new's top and the row's state, kept when one changes. */
+  const recordRows = (context) =>
+    context.addInitScript(() => {
+      window.__helpRows = [];
+      let last = "";
+      const tick = () => {
+        const sec = (t) => [...document.querySelectorAll("main section")].find((s) => s.querySelector("h2")?.textContent === t);
+        const group = sec("Questions")?.querySelector(".inset-group");
+        const news = sec("What's new");
+        if (group && news) {
+          const row = document.querySelector('[data-look="help-q-held"]') ? "held" : document.querySelector('[data-look="help-q-retry"]') ? "retry" : "settled";
+          const g = Math.round(group.getBoundingClientRect().height * 10) / 10;
+          const top = Math.round((news.getBoundingClientRect().top + scrollY) * 10) / 10;
+          const key = `${row}|${g}|${top}`;
+          if (key !== last) window.__helpRows.push({ t: Math.round(performance.now()), row, group: g, top });
+          last = key;
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+  /** The last held frame against every frame after it: nothing moved. */
+  const heldThenStill = (frames, from = 0) => {
+    const after = frames.slice(from);
+    const lastHeld = after.map((f) => f.row).lastIndexOf("held");
+    if (lastHeld < 0) return { held: null, moved: [], landed: [] };
+    const held = after[lastHeld];
+    const landed = after.slice(lastHeld + 1);
+    return { held, landed, moved: landed.filter((f) => f.group !== held.group || f.top !== held.top) };
+  };
+  const show = (f) => (f ? `${f.row} ${f.group}/${f.top}@${f.t}` : "none");
+  for (const app of [true, false]) {
+    for (const source of ROWS) {
+      const what = `${app ? "store 1.0" : "web"}, Help's row, ${source.name}`;
+      const store = app ? (source.apple ? { apple: source.apple } : {}) : null;
+      const { context, page, errors } = await open({ app, plan: source.plan, store });
+      if (!app && source.apple) await appleRoutes(context, { apple: source.apple });
+      const fail = { on: !!source.fail };
+      await slowPlan(context, fail);
+      await recordRows(context);
+      await page.goto(`${BASE}/settings/help`);
+      await page.waitForSelector('[data-look="help-q-held"]', { state: "detached", timeout: 15000 }).catch(() => {});
+      await sleep(700);
+      let frames = await page.evaluate(() => window.__helpRows ?? []);
+      const first = heldThenStill(frames);
+      ok(`${what}: the row is held while the plan is read`, !!first.held, frames.map(show).join(" > "));
+      ok(`${what}: when the read lands, the Questions group keeps its height and What's new its place`, !!first.held && first.landed.length > 0 && first.moved.length === 0, `held ${show(first.held)}; after ${first.landed.map(show).join(" > ")}`);
+      const want = source.want ?? (app ? APPLE_WAY : WEB_WAY);
+      if (source.fail) {
+        const retry = page.locator('[data-look="help-q-retry"]');
+        const line = ((await retry.innerText().catch(() => "")) ?? "").replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim();
+        ok(`${what}: Try again in the row's place, at the row's height`, line === FAILED && (await retry.locator("button", { hasText: "Try again" }).count()) === 1 && first.landed.every((f) => f.row === "retry"), line);
+        ok(`${what}: no answer for any source while the plan is unknown`, !(((await said(page, "main")) ?? "").includes(Q)));
+        // Try again: the plan answers this time, held then landed, nothing moving.
+        // A page with no Try again fails this leg and goes on, never stalls the gate.
+        fail.on = false;
+        const seen = frames.length;
+        const pressed = await retry
+          .locator("button", { hasText: "Try again" })
+          .click({ timeout: 3000 })
+          .then(() => true, () => false);
+        await page.waitForSelector('[data-look="help-q-held"]', { timeout: 3000 }).catch(() => {});
+        await page.waitForSelector('[data-look="help-q-held"]', { state: "detached", timeout: 15000 }).catch(() => {});
+        await sleep(700);
+        frames = await page.evaluate(() => window.__helpRows ?? []);
+        const again = heldThenStill(frames, seen);
+        ok(`${what}: Try again holds the row and lands the answer with nothing moving`, pressed && !!again.held && again.landed.length > 0 && again.moved.length === 0 && again.landed.every((f) => f.row === "settled"), pressed ? `held ${show(again.held)}; after ${again.landed.map(show).join(" > ")}` : "no Try again to press");
+      }
+      const asked = page.getByText(Q).first();
+      if (await asked.count()) await asked.click({ timeout: 3000 }).catch(() => {});
+      await sleep(300);
+      const main = ((await said(page, "main")) ?? "").replace(/[‘’]/g, "'").replace(/\s+/g, " ");
+      const at = main.indexOf(Q);
+      ok(`${what}: the landed row is that source's answer`, at >= 0 && main.slice(at + Q.length).trimStart().startsWith(want), at >= 0 ? main.slice(at, at + 200) : "(no question)");
+      ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+      await context.close();
+    }
+  }
+}
+
+// Help's Try again after a stalled profile read (#807; the seventh
+// review's F2-3). The phone's connection stalls as Help opens, so the
+// profile's request hangs (WKWebView gives up only after about 60 s) and
+// the row offers Try again at the read's 8 s ceiling. The connection is
+// back before the tap: Try again must ask for the profile afresh and land
+// the answer at once, never share the request still hung and fail again
+// 8 s later. Here every profile request before the tap hangs for good and
+// every one after it answers.
+if (process.env.GOLDEN_WRITE !== "1") {
+  const CODE_WAY = "Premium from a code is free and stays on.";
+  for (const app of [true, false]) {
+    const what = `${app ? "store 1.0" : "web"}, Help's row, a profile read that stalls`;
+    const { context, page, errors } = await open({ app, plan: "code", store: app ? {} : null });
+    const net = { back: false, hung: 0, after: 0 };
+    await context.route("http://supabase.local/rest/v1/profiles**", (route) => {
+      if (!net.back) {
+        net.hung++;
+        return; // never answered: the stalled request
+      }
+      net.after++;
+      return route.fallback();
+    });
+    await page.goto(`${BASE}/settings/help`);
+    const retry = page.locator('[data-look="help-q-retry"]');
+    const failed = await retry.waitFor({ timeout: 15000 }).then(() => true, () => false);
+    ok(`${what}: Try again at the read's ceiling`, failed && net.hung > 0, `retry ${failed}, ${net.hung} hung`);
+    net.back = true;
+    const tapped = Date.now();
+    const pressed = await retry
+      .locator("button", { hasText: "Try again" })
+      .click({ timeout: 3000 })
+      .then(() => true, () => false);
+    const landed = await page
+      .waitForFunction(() => !document.querySelector('[data-look="help-q-held"]') && !document.querySelector('[data-look="help-q-retry"]'), null, { timeout: 15000 })
+      .then(() => Date.now() - tapped, () => null);
+    ok(`${what}: Try again asks afresh and lands the answer inside 3 s, never the hung request's 8 s again`, pressed && landed !== null && landed < 3000 && net.after > 0, `pressed ${pressed}, landed ${landed === null ? "never" : `${landed} ms`}, ${net.after} asked after`);
+    const asked = page.getByText("How do I cancel Premium?").first();
+    if (await asked.count()) await asked.click({ timeout: 3000 }).catch(() => {});
+    await sleep(300);
+    const main = ((await said(page, "main")) ?? "").replace(/[‘’]/g, "'").replace(/\s+/g, " ");
+    const at = main.indexOf("How do I cancel Premium?");
+    ok(`${what}: the landed row is the code's answer`, at >= 0 && main.slice(at + "How do I cancel Premium?".length).trimStart().startsWith(CODE_WAY), at >= 0 ? main.slice(at, at + 120) : "(no question)");
+    ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+    await context.close();
+  }
+}
+
+// Help's Try again offline (#808; the eighth review's F3-1). #807's Try
+// again dropped the profile with lib/held.ts `forgetProfile`, which also
+// deletes the profile from the record kept between opens (rule 4, #508):
+// offline, the new read failed and nothing put it back, so every tab and
+// the next cold open lost the kept name and plan. Try again now lets go
+// of the request still out and nothing else. Help opens online once (the
+// profile is read and kept), then the phone goes offline: a reload fails
+// every read, Try again fails again, and the kept profile must stand.
+if (process.env.GOLDEN_WRITE !== "1") {
+  const kept = (page) =>
+    page.evaluate(() => {
+      try {
+        return JSON.parse(localStorage.getItem("ethos.held") ?? "null")?.items?.profile ?? null;
+      } catch {
+        return null;
+      }
+    });
+  for (const app of [true, false]) {
+    const what = `${app ? "store 1.0" : "web"}, Help's row, Try again offline`;
+    const { context, page, errors } = await open({ app, plan: "code", store: app ? {} : null });
+    const net = { offline: false };
+    await context.route("http://supabase.local/rest/v1/**", (route) => (net.offline ? route.abort("internetdisconnected") : route.fallback()));
+    await page.goto(`${BASE}/settings/help`);
+    await page.waitForSelector('[data-look="help-q-held"]', { state: "detached", timeout: 15000 }).catch(() => {});
+    await sleep(500);
+    const before = await kept(page);
+    ok(`${what}: online, the profile is kept between opens`, before?.premium === true, JSON.stringify(before));
+    net.offline = true;
+    await page.reload();
+    const retry = page.locator('[data-look="help-q-retry"]');
+    const failed = await retry.waitFor({ timeout: 15000 }).then(() => true, () => false);
+    ok(`${what}: offline, the row offers Try again`, failed);
+    const pressed = await retry
+      .locator("button", { hasText: "Try again" })
+      .click({ timeout: 3000 })
+      .then(() => true, () => false);
+    const again = await page
+      .waitForSelector('[data-look="help-q-retry"]', { timeout: 15000 })
+      .then(() => true, () => false);
+    await sleep(300);
+    const after = await kept(page);
+    ok(`${what}: Try again fails again, and the profile kept between opens stands`, pressed && again && after?.premium === true, `pressed ${pressed}, retry ${again}, kept ${JSON.stringify(after)}`);
+    // App errors only: the refused requests are the network's, not the page's.
+    ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+    await context.close();
+  }
+}
+
+// Settings, Plan says what Help says (#809, #810; the eighth review's
+// F3-2 and F3-3). planView reads Premium with no plan that runs as a code,
+// and Settings, Plan said "Premium, from a code" to paid Premium whose
+// row moved on first, while Help said "Your plan is being updated". Both
+// now share lib/plan-view.ts `settledPlan`: a code is "Premium, from a
+// code"; Premium with an end and no plan that runs is "Premium, updating",
+// with nothing to manage; an App Store plan past its end that Apple may
+// still renew is Billed by Apple, and Manage plan opens Apple's
+// subscriptions, the way Help gives. Every frame is watched for "from a
+// code".
+if (process.env.GOLDEN_WRITE !== "1") {
+  const flat = (t) => (t ?? "").replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim();
+  const CODE = "Premium, from a code";
+  const SETTLING = "Premium, updating";
+  const SOURCES = [
+    { name: "Premium from a code", plan: "code", row: CODE, manage: false },
+    { name: "an App Store plan past its end, Apple's notice on its way", plan: "free", apple: "lapsed", row: SETTLING, manage: false },
+    { name: "a web plan Stripe ended, its Premium not yet cleared", plan: "lapsed", row: SETTLING, manage: false },
+    { name: "an App Store plan past its end that Apple may renew", plan: "free", apple: "lapsedRenews", row: "Billed by Apple", manage: true },
+  ];
+  for (const app of [true, false]) {
+    for (const source of SOURCES) {
+      const what = `${app ? "store 1.0" : "web"}, Settings, Plan, ${source.name}`;
+      const store = app ? (source.apple ? { apple: source.apple } : {}) : null;
+      const { context, page, errors } = await open({ app, plan: source.plan, store, watchMain: true });
+      if (!app && source.apple) await appleRoutes(context, { apple: source.apple });
+      await page.goto(`${BASE}/settings/plan`);
+      await settle(page);
+      await sleep(600);
+      const main = flat(await said(page, "main"));
+      const ever = flat(await page.evaluate(() => window.__everSaid ?? ""));
+      const managing = await page.locator('[data-look="manage-plan"]').count();
+      ok(`${what}: the plan row says "${source.row}"`, main.includes(source.row), main.slice(0, 220));
+      if (source.row !== CODE) ok(`${what}: from the first frame, never "${CODE}"`, !ever.includes(CODE), (ever.match(/.{0,60}Premium, from a code.{0,20}/) ?? [""])[0]);
+      ok(`${what}: ${source.manage ? "Manage plan, as Help's answer says" : "nothing to manage"}`, source.manage ? managing === 1 : managing === 0, `${managing} manage-plan rows`);
+      if (source.manage) {
+        await page.locator('[data-look="manage-plan"]').first().click({ timeout: 5000 }).catch(() => {});
+        const opened = await page
+          .getByRole("button", { name: /Manage subscription/ })
+          .first()
+          .waitFor({ timeout: 5000 })
+          .then(() => true, () => false);
+        const sheet = flat(await said(page, "body"));
+        ok(`${what}: Manage plan offers Apple's Manage subscription, never Cancel plan`, opened && !/Cancel plan/.test(sheet), sheet.slice(sheet.indexOf("Manage subscription") - 80, sheet.indexOf("Manage subscription") + 80));
+      }
+      ok(`${what}: no em dash`, !/\u2014|\u2013/.test(main));
       ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
       await context.close();
     }

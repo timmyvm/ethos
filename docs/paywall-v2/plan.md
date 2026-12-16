@@ -121,7 +121,19 @@ Tokens:
 | Notification body (ledger, no price, no instruction) | `Your free trial of Ethos Premium ends {endShort}.` | |
 | Settings, Plan, trial renewing (behind the switch, 5.3) | Title `Free trial, then renews {endShort}`; line `Cancel by {cancelBy} and it stays free.`; row `Remind me on {cancelBy}`, or once booked `Reminder set for {cancelBy}, {hour}.` with Remove | |
 | Settings, Plan, trial cancelled | Title `Free trial, ends {endShort}`; no line, no row | |
-| Help, cancelling (in every app shell, under every flag, #798; to an App Store plan or no plan, #800) | `NATIVE_CANCEL_ANSWER` with its last sentence replaced: `Cancelled in a free trial, Premium runs to the trial's last day. A paid month runs to its end.` | A web plan gets Cancel plan, a declined one Cancel plan with its confirm's words, a code no question (`helpCancelAnswer`) |
+| Help, cancelling (in every app shell, under every flag, #798; to an App Store plan or no plan, #800) | `NATIVE_CANCEL_ANSWER` with its last sentence replaced: `Cancelled in a free trial, Premium runs to the trial's last day. A paid month runs to its end.` | |
+| Help, cancelling, an App Store plan on the web (#800) | The same answer as in the app | |
+| Help, cancelling, an App Store plan past its end that Apple may still renew, its notice not yet landed (#809) | The same Apple answer, in the app and on the web; Settings, Plan reads `Billed by Apple` with Manage plan | `Your plan is being updated. Ask at hello@speakethos.com for help.` Not chosen: Apple may be billing it, and Manage plan opens the subscriptions that cancel it |
+| Help, cancelling, no plan on the web | `Settings, Plan, Manage plan, then Cancel plan. Premium runs to the end of the month you paid for.` (`WEB_CANCEL_ANSWER`) | |
+| Help, cancelling, a web plan, in the app and on the web (#800) | `WEB_CANCEL_ANSWER` | |
+| Help, cancelling, a web plan whose renewal was declined (#800) | `Settings, Plan, Manage plan, then Cancel plan. Your plan ends now, and the declined charge is cancelled.` (`DECLINED_CANCEL_ANSWER`, the confirm's words) | |
+| Help, cancelling, Premium from a code (#802), only where Premium has no end (#805) | `Premium from a code is free and stays on.` | |
+| Help, cancelling, Premium with an end and no plan that runs: a paid plan whose row moved on first (#805) | `Your plan is being updated. Ask at hello@speakethos.com for help.` (`SETTLING_CANCEL_ANSWER`) | `Your plan failed to load.` with `Try again`. Not chosen: the reads answered, and Try again could not succeed until Apple's or Stripe's notice lands |
+| Settings, Plan, the same plan catching up (#810) | Row `Premium, updating` (`SETTLING_ROW`), no Manage plan | `Premium, from a code`, planView's. Not chosen: it names a code to someone who paid, beside Help's "being updated" |
+| Help, cancelling, a plan already set to end (#802) | `Your plan is already set to end. Settings, Plan says when.` | |
+| Help, cancelling, a declined web plan set to end, whose row has no date (#806) | `Your plan is already set to end. Settings, Plan, Manage plan says when.` (`DECLINED_ENDING_CANCEL_ANSWER`) | The date on Settings, Plan's row. Not chosen: the end waits on the retried renewal, which a date alone would not say |
+| Help, cancelling, a first payment pending (#802) | `Premium switches on once your first payment goes through.` (`PENDING_LINE`, Manage plan's own line) | |
+| Help, the plan's read failed (#802) | `Your plan failed to load.` and `Try again`, in the question's place | `Your plan didn't load.` (Settings, Plan's words). Not chosen: Help's visible question "Why didn't my reminder come?" already spends the screen's one negation |
 
 Rules check for the set:
 - No em dash, no full stop on a title, none of the banned words, and no "confidence" (lib/copy.test.ts:44-58).

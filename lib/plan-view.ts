@@ -14,7 +14,7 @@
  * The spec's strings are here verbatim, as functions of the data. A
  * surface never writes its own copy of one.
  */
-import { APPLE_STATUS, appleStatusAt } from "./apple-plan";
+import { APPLE_STATUS, PREMIUM_BACKSTOP_MS, appleStatusAt } from "./apple-plan";
 import { paywallV2Here, type PaywallV2Mode } from "./app-money";
 import { inEthosShell } from "./native";
 import type { AppleRead, AppleRow, BillingRow, ProfileRow } from "./client-data";
@@ -347,6 +347,61 @@ function appleView(row: AppleRow | null | undefined, today: Date, trialShown: Da
   if (status === APPLE_STATUS.gracePeriod) return appleKind("grace", date(row.grace_until));
   if (status === APPLE_STATUS.billingRetry) return appleKind("retry", null);
   return null;
+}
+
+/**
+ * Settings, Plan's row for a plan that is catching up (`settling`, #810):
+ * Premium is on and the plan's record is being updated, which Help says
+ * in full ("Your plan is being updated. Ask at ... for help.", #805).
+ * Never "from a code": a code's Premium has no end.
+ */
+export const SETTLING_ROW = "Premium, updating";
+
+/**
+ * The plan as Help and Settings, Plan say it: planView's, or `settling`,
+ * Premium a paid plan wrote that outlives its plan's row while the plan's
+ * news is on its way (#805).
+ */
+export type SettledPlan = PlanView | { kind: "settling" };
+
+/**
+ * Premium planView reads as a code, said as it is (#805, #809), the one
+ * rule Help and Settings, Plan share. planView calls Premium with no plan
+ * that runs a code, and two kinds of paid Premium read that way for a
+ * while:
+ * - an App Store row past its end with auto-renew on, inside its
+ *   backstop (its end plus `PREMIUM_BACKSTOP_MS`, so it can still be the
+ *   Premium on the profile): Apple renewed it, or is retrying the charge,
+ *   and the notice saying which has not landed (Apple retries a failed
+ *   one for up to 72 h). Apple may be billing it, so it is drawn as Billed
+ *   by Apple with no date, and cancelled in Apple's subscriptions, which
+ *   Manage plan opens (`billedByApple`). Beside a code's Premium too:
+ *   writePaidPremium leaves a code's Premium as it is, so Apple can bill
+ *   alongside one, as it did while the row ran;
+ * - otherwise Premium with an end: every paid source writes one
+ *   (lib/billing.ts writePaidPremium), a code never does (app/api/redeem),
+ *   so it is a paid plan whose row moved on first (an App Store plan set to
+ *   end or refunded, a web plan Stripe ended): `settling`.
+ * Any other code is a code. A refunded row never renews.
+ */
+export function settledPlan(view: PlanView, profile: ProfileRow | null | undefined, apple: AppleRead | undefined, today: Date): SettledPlan {
+  if (view.kind !== "code") return view;
+  if (apple && apple !== "billed" && apple.auto_renew && !apple.revoked_at) {
+    const end = apple.expires_at ? Date.parse(apple.expires_at) : Number.NaN;
+    if (Number.isFinite(end) && end + PREMIUM_BACKSTOP_MS > today.getTime()) return billedByApple();
+  }
+  return profile?.premium_until ? { kind: "settling" } : view;
+}
+
+/**
+ * An App Store plan Apple bills with no date to say: "Billed by Apple",
+ * and Manage plan opens Apple's subscriptions. What planView draws for
+ * "billed" with Premium on, and what Help and Settings, Plan draw for a
+ * row past its end that Apple may still renew (lib/paywall-v2-copy.ts
+ * `settledPlan`, #809).
+ */
+export function billedByApple(): PlanView {
+  return appleKind("on", null);
 }
 
 function appleKind(state: AppleState, until: Date | null, trial = false, sandbox = false): PlanView {

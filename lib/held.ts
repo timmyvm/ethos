@@ -128,6 +128,18 @@ export function once<T>(key: string, run: () => Promise<T>, now: number = Date.n
   return read;
 }
 
+/**
+ * Stop sharing the read out under `key`: the next asker makes its own
+ * request. Nothing else changes: what is held stays held, the record kept
+ * between opens stays, and the epoch is not bumped, so every read in
+ * flight, this one included, is still kept when it lands. For a retry
+ * after a request that may have stalled (Help's Try again, #807, #808),
+ * where nothing was written and nothing held is wrong.
+ */
+export function forgetFlight(key: string): void {
+  flying.delete(key);
+}
+
 /** What was last read under this key this visit, or undefined. */
 export function held<T>(key: string): T | undefined {
   return store.get(key) as T | undefined;

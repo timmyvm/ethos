@@ -44,7 +44,7 @@ import "server-only";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { NextResponse } from "next/server";
 import type Stripe from "stripe";
-import { appleEntitlement, type AppleSubscriptionRow } from "./apple-plan";
+import { PREMIUM_BACKSTOP_MS, appleEntitlement, type AppleSubscriptionRow } from "./apple-plan";
 import { rowsThatCount } from "./apple-sandbox";
 import type { BillingRow } from "./client-data";
 import { getUserFromAuthHeader, supabaseAdmin, type AuthedUser } from "./db";
@@ -122,8 +122,8 @@ export const HANDLED_EVENTS: readonly string[] = [
   "invoice.upcoming",
 ];
 
-/** Premium outlives the paid period by this much, in case the ended webhook is lost. */
-const BACKSTOP_MS = 3 * 24 * 60 * 60 * 1000;
+/** Premium outlives the paid period by this much, in case the ended webhook is lost (lib/apple-plan.ts). */
+const BACKSTOP_MS = PREMIUM_BACKSTOP_MS;
 /**
  * How long a Checkout stays payable: Stripe's minimum is 30 minutes after
  * it makes the session, so a little more, never its default of a day.

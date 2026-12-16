@@ -42,6 +42,14 @@ export const APPLE_PREMIUM_PRODUCT = "com.speakethos.app.premium.monthly";
 /** The products a row may hold. Anything else Apple signs for this app is not Premium. */
 export const APPLE_PRODUCTS: readonly string[] = [APPLE_PREMIUM_PRODUCT];
 
+/**
+ * Premium outlives a paid plan's paid time by this much, in case the
+ * notice that ends it is lost (lib/billing.ts writePaidPremium, for
+ * Stripe and the App Store alike). Here so the browser can tell when an
+ * App Store row could still be the Premium on the profile (#809).
+ */
+export const PREMIUM_BACKSTOP_MS = 3 * 24 * 60 * 60 * 1000;
+
 export type AppleEnvironment = "Production" | "Sandbox";
 
 /** Apple's five: 1 active, 2 expired, 3 billing retry, 4 grace period, 5 revoked. */

@@ -33,9 +33,21 @@
  * "unavailable", and the reminder is gone from that build: no Settings
  * row, no Help answer, and the page goes back to Settings
  * (`remindersOffered`, review fix F6; COPY-RULES "True or gone").
+ *
+ * One more notification lives here, apart from the daily ones: the free
+ * trial's reminder (paywall v2, docs/paywall-v2/plan.md 5.4), id
+ * `TRIAL_ID`, booked only from a tap (`bookTrialReminder`) for 9 am on
+ * the cancel-by date. Nothing that clears the daily reminder touches it
+ * (Off, Delete account, a guest wiped: none of them ends the Apple plan,
+ * so none takes back a reminder Ethos promised); it goes only through
+ * `cancelTrialReminder` (Settings, Plan's Remove) or the re-check
+ * (`checkTrialReminder`), which drops it once StoreKit says the trial
+ * will not renew, has gone, or has already renewed.
  */
 
 import { fetchReps } from "./client-data";
+import type { StoreTransaction } from "./native-store";
+import { shortDate } from "./plan-view";
 import { readPrefs } from "./prefs";
 import { lastTake, reminderCopy, takeLine, TEST_COPY, type LastTake } from "./reminder-copy";
 import { localDayKey } from "./scored-left";
@@ -137,8 +149,150 @@ export function toNotification(r: Planned) {
 /** What a tap on a delivered notification asks of the page, or null. */
 export function tapGoesTo(extra: unknown): string | null {
   const e = extra as { kind?: unknown; url?: unknown } | null | undefined;
-  if (e?.kind !== REMINDER_KIND) return null;
-  return typeof e.url === "string" && e.url.startsWith("/") && !e.url.startsWith("//") ? e.url : REMINDER_URL;
+  const home = e?.kind === REMINDER_KIND ? REMINDER_URL : e?.kind === TRIAL_KIND ? TRIAL_URL : null;
+  if (!e || home === null) return null;
+  return typeof e.url === "string" && e.url.startsWith("/") && !e.url.startsWith("//") ? e.url : home;
+}
+
+/* ---- the free trial's reminder (paywall v2, plan 5.4) -------------------- */
+
+/**
+ * The trial reminder's own id: outside the daily ids (`FIRST_ID` to
+ * `FIRST_ID + DAYS_AHEAD - 1`, 4300 to 4327) and the test's (4399), so
+ * nothing that clears the daily booking reaches it. With it (and Send a
+ * test's), Ethos holds at most 30 of the 64 pending notifications iOS
+ * keeps for an app.
+ */
+export const TRIAL_ID = 4390;
+export const TRIAL_KIND = "ethos-trial";
+/** Where a tap on it lands: Settings, Plan, which says whether the trial renews and how to cancel it. */
+export const TRIAL_URL = "/settings/plan";
+/** The local hour it rings on the cancel-by date (plan 4.1, `reminderAt`). */
+export const TRIAL_REMINDER_HOUR = 9;
+/** A reminder due sooner than this after the tap is not booked: the person sees the date only (plan 4.1). */
+export const TRIAL_MIN_LEAD_MS = 60 * 60_000;
+/** Apple asks for a cancel at least this long before a trial ends (https://support.apple.com/en-us/118428): a reminder later than that is no use. */
+export const TRIAL_CANCEL_NOTICE_MS = 24 * 60 * 60_000;
+/**
+ * How far past the trial's end the phone's entitlement has to run before
+ * it reads as renewed (plan 5.4, the re-check): only a paid month moves
+ * it that far, and a clock change or the calendar-or-absolute question
+ * moves it by hours at most.
+ */
+export const TRIAL_RENEWED_AFTER_MS = 24 * 60 * 60_000;
+
+/**
+ * The trial reminder's words (plan 3.2). The title is Demos's register,
+ * seen once; the body is the ledger: one date and nothing else. No price
+ * and no transaction (DPLA, Attachment 1 §4, warns against transactional
+ * information in a notification), and no instruction, so it is still
+ * true if it rings after a cancel, a renewal or a deleted account.
+ */
+export const TRIAL_COPY = {
+  title: "Demos checked the calendar",
+  body: (endShort: string) => `Your free trial of Ethos Premium ends ${endShort}.`,
+} as const;
+
+const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"] as const;
+
+/** "Sat 19 Dec": the weekday, then `shortDate` (the year added past 300 days), on this phone's calendar. */
+export function trialDayLabel(d: Date, now: Date): string {
+  return `${WEEKDAYS[d.getDay()]} ${shortDate(d, now)}`;
+}
+
+/** What the booking reads: the trial's end, the cancel-by date (any instant on that local day), now, and Apple's environment when known. */
+export interface TrialReminderInput {
+  /** The trial's end as the sheet shows it (lib/trial.ts `shownEnd`). */
+  end: Date;
+  /** The cancel-by date (lib/trial.ts `cancelBy`): its local day is the one that rings. */
+  cancelBy: Date;
+  now: Date;
+  /**
+   * The verify answer's `environment` ("Production" or "Sandbox"). Kept
+   * on the notification, so the re-check knows a Sandbox trial, whose
+   * periods run in minutes, even once the phone holds no entitlement to
+   * say so. Optional: absent reads as Production.
+   */
+  environment?: string;
+}
+
+/** When the reminder rings: 9 am on the cancel-by date, or null when that is under an hour from now or too close to the end to act on. Pure. */
+export function trialReminderAt(p: Pick<TrialReminderInput, "end" | "cancelBy" | "now">): Date | null {
+  const end = p.end.getTime();
+  const now = p.now.getTime();
+  if (!Number.isFinite(end) || !Number.isFinite(now) || !Number.isFinite(p.cancelBy.getTime())) return null;
+  const c = p.cancelBy;
+  const at = new Date(c.getFullYear(), c.getMonth(), c.getDate(), TRIAL_REMINDER_HOUR, 0, 0, 0);
+  if (at.getTime() - now < TRIAL_MIN_LEAD_MS) return null;
+  if (at.getTime() > end - TRIAL_CANCEL_NOTICE_MS) return null;
+  return at;
+}
+
+/** The trial reminder as the plugin's `schedule` takes it, or null when there is nothing to book. Pure. */
+export function trialNotification(p: TrialReminderInput) {
+  const at = trialReminderAt(p);
+  if (!at) return null;
+  return {
+    id: TRIAL_ID,
+    title: TRIAL_COPY.title,
+    body: TRIAL_COPY.body(trialDayLabel(p.end, p.now)),
+    schedule: { at, allowWhileIdle: true },
+    sound: SOUND,
+    threadIdentifier: TRIAL_KIND,
+    extra: {
+      kind: TRIAL_KIND,
+      url: TRIAL_URL,
+      end: p.end.toISOString(),
+      ...(typeof p.environment === "string" && p.environment ? { environment: p.environment } : {}),
+    },
+  };
+}
+
+/** What the trial reminder's notification carries back from iOS's pending list. */
+export interface HeldTrial {
+  /** The trial's end it was booked for, or null when it can't be read. */
+  end: Date | null;
+  environment: string | null;
+}
+
+/** Sandbox (TestFlight and App Review included) and Xcode's StoreKit testing shorten subscription time: a week there runs in minutes, or a day. */
+const fastClock = (environment: string | null | undefined) => environment === "Sandbox" || environment === "Xcode";
+
+/**
+ * Whether a held trial reminder stays, from the phone's own current
+ * entitlements (plan 5.4, the re-check). It goes when StoreKit says the
+ * plan will not renew (`willCancel === true`); outside Sandbox, also when
+ * there is no current entitlement for the product (it ended, or was
+ * refunded) or when its expiry has moved more than a day past the trial's
+ * end (it renewed). In Sandbox only `willCancel === true` takes it, as
+ * periods there run in minutes. `willCancel` null or absent, StoreKit
+ * unable to say, never takes it. Pure.
+ */
+export function trialReminderStays(held: HeldTrial, transactions: readonly StoreTransaction[], productId: string): boolean {
+  const mine = transactions.filter((t) => t.productId === productId);
+  if (mine.some((t) => t.willCancel === true)) return false;
+  if (fastClock(held.environment) || mine.some((t) => fastClock(t.environment))) return true;
+  if (mine.length === 0) return false;
+  const end = held.end?.getTime() ?? NaN;
+  if (!Number.isFinite(end)) return true;
+  return !mine.some((t) => {
+    const expires = t.expirationDate ? Date.parse(t.expirationDate) : NaN;
+    return Number.isFinite(expires) && expires > end + TRIAL_RENEWED_AFTER_MS;
+  });
+}
+
+/** The held trial reminder in iOS's pending list, or null with none. */
+export function heldTrial(pending: unknown): HeldTrial | null {
+  const list = (pending as { notifications?: unknown } | null | undefined)?.notifications;
+  if (!Array.isArray(list)) return null;
+  const n = list.find((x) => Number((x as { id?: unknown } | null)?.id) === TRIAL_ID) as { extra?: unknown } | undefined;
+  if (!n) return null;
+  const extra = (n.extra ?? null) as { end?: unknown; environment?: unknown } | null;
+  const end = typeof extra?.end === "string" ? new Date(extra.end) : null;
+  return {
+    end: end && Number.isFinite(end.getTime()) ? end : null,
+    environment: typeof extra?.environment === "string" ? extra.environment : null,
+  };
 }
 
 /* ---- the phone --------------------------------------------------------- */
@@ -255,6 +409,7 @@ async function history(): Promise<{ spokeOn: string | null; starts: Date[]; last
   }
 }
 
+/** The daily ids only: the trial's reminder (`TRIAL_ID`) is never among them, so Off and `cancelNative` leave it. */
 async function clear(p: Plugin): Promise<void> {
   await p.cancel({ notifications: REMINDER_IDS.map((id) => ({ id })) }).catch(() => {});
 }
@@ -305,7 +460,11 @@ export function reschedule(opts: { didToday?: boolean; now?: Date } = {}): Promi
   });
 }
 
-/** Clear every reminder this phone holds (Delete my account, a guest wiped). */
+/**
+ * Clear the daily reminder this phone holds (Off, Delete my account, a
+ * guest wiped). Never the trial's (`TRIAL_ID`): none of these ends the
+ * Apple plan, so the date it names is still the trial's end.
+ */
 export function cancelNative(): Promise<void> {
   return serial(async () => {
     const p = (await loadPlugin())?.plugin;
@@ -337,6 +496,116 @@ export async function sendNativeTest(): Promise<boolean> {
   }
 }
 
+/* The trial reminder's calls go one at a time on their own line, apart
+   from the daily booking's: a re-check never cancels a booking made while
+   it read StoreKit, and the daily reminder waits on none of it. */
+let trialChain: Promise<unknown> = Promise.resolve();
+function trialSerial<T>(run: () => Promise<T>): Promise<T> {
+  const next = trialChain.then(run, run);
+  trialChain = next.catch(() => {});
+  return next;
+}
+
+/** What a tap on "Remind me on {cancelBy}" came to. */
+export type TrialBooking =
+  /** Booked for 9 am on the cancel-by date. */
+  | "booked"
+  /** iOS says no (now, or when asked from this tap): nothing booked. */
+  | "denied"
+  /** A build without the plugin, or iOS refused the booking: nothing booked, nothing to change on the phone. */
+  | "absent"
+  /** 9 am on the cancel-by date is under an hour away (or the dates don't read): nothing booked, nothing asked. */
+  | "too-late";
+
+/**
+ * Book the trial's reminder, from a tap only ("Remind me on {cancelBy}"
+ * on the trial's "You're in", or Settings, Plan's row): granted, it books;
+ * never asked, it asks iOS from this tap, then books on a yes; denied or
+ * no plugin, it books nothing. A time under an hour away is never booked
+ * and never asked about. Booking again replaces it (one id).
+ */
+export function bookTrialReminder(p: TrialReminderInput): Promise<TrialBooking> {
+  return trialSerial(async (): Promise<TrialBooking> => {
+    if (remindersOffered() === "no") return "absent";
+    const plugin = (await loadPlugin())?.plugin;
+    if (!plugin) return "absent";
+    const notification = trialNotification(p);
+    if (!notification) return "too-late";
+    let perm: Exclude<Permission, "unavailable">;
+    try {
+      perm = asPermission((await plugin.checkPermissions()).display);
+      // Never `schedule` unasked: the plugin would ask iOS by itself.
+      if (perm === "prompt") perm = asPermission((await plugin.requestPermissions()).display);
+    } catch {
+      return "absent";
+    }
+    if (perm !== "granted") return "denied";
+    try {
+      await plugin.schedule({ notifications: [notification] });
+    } catch {
+      return "absent";
+    }
+    return "booked";
+  });
+}
+
+/** Take the trial's reminder off this phone (Settings, Plan's Remove). Nothing else on the phone moves. */
+export function cancelTrialReminder(): Promise<void> {
+  return trialSerial(async () => {
+    const p = (await loadPlugin())?.plugin;
+    if (p) await p.cancel({ notifications: [{ id: TRIAL_ID }] }).catch(() => {});
+  });
+}
+
+/** Whether this phone holds the trial's reminder, still to ring. False without the plugin or when iOS can't say. */
+export function trialReminderPending(): Promise<boolean> {
+  return trialSerial(async () => {
+    const p = (await loadPlugin())?.plugin;
+    if (!p) return false;
+    try {
+      return heldTrial(await p.getPending()) !== null;
+    } catch {
+      return false;
+    }
+  });
+}
+
+/** What a re-check did: nothing held, the reminder kept, or taken off. */
+export type TrialCheck = "none" | "kept" | "cancelled";
+
+/**
+ * The trial reminder's re-check (plan 5.4), at launch and on every return
+ * to the app, in every shell. Its first call is iOS's pending list: with
+ * no trial reminder in it, it ends there, and StoreKit is never asked.
+ * With one, it reads the phone's current entitlements
+ * (lib/native-store.ts `entitlements`, which asks for no password) and
+ * takes the reminder off when `trialReminderStays` says so. A store that
+ * can't answer keeps it.
+ */
+export function checkTrialReminder(): Promise<TrialCheck> {
+  return trialSerial(async (): Promise<TrialCheck> => {
+    const p = (await loadPlugin())?.plugin;
+    if (!p) return "none";
+    let held: HeldTrial | null;
+    try {
+      held = heldTrial(await p.getPending());
+    } catch {
+      return "none";
+    }
+    if (!held) return "none";
+    try {
+      const store = await import("./native-store");
+      const now = await store.entitlements();
+      if (now.status !== "ok") return "kept";
+      if (trialReminderStays(held, now.transactions, store.PREMIUM_PRODUCT_ID)) return "kept";
+      await p.cancel({ notifications: [{ id: TRIAL_ID }] });
+      return "cancelled";
+    } catch {
+      return "kept";
+    }
+  });
+}
+
 /** A return to the app books again, at most this often on the same day. */
 export const RESUME_EVERY_MS = 10 * 60_000;
 
@@ -344,8 +613,9 @@ let started = false;
 
 /**
  * Started once by the shell (lib/native-shell.ts): a tap on the reminder
- * opens Today; the booking is made again at launch and on each return to
- * the app (a new day, a recording made on the web meanwhile).
+ * opens Today (the trial's, Settings, Plan); the booking is made again at
+ * launch and on each return to the app (a new day, a recording made on
+ * the web meanwhile), and the trial's reminder is checked again then too.
  */
 export function startNativeReminders(): void {
   if (started || typeof window === "undefined") return;
@@ -353,6 +623,7 @@ export function startNativeReminders(): void {
   void listenForTaps();
   void listenForReturns();
   void reschedule().catch(() => {});
+  void checkTrialReminder().catch(() => {});
 }
 
 async function listenForTaps(): Promise<void> {
@@ -370,6 +641,8 @@ async function listenForReturns(): Promise<void> {
     const { App } = await import("@capacitor/app");
     await App.addListener("appStateChange", ({ isActive }) => {
       if (!isActive) return;
+      // Every return: a trial cancelled in the phone's Settings meanwhile takes its reminder.
+      void checkTrialReminder().catch(() => {});
       const sameDay = lastBooked > 0 && localDayKey(new Date(lastBooked)) === localDayKey(new Date());
       if (sameDay && Date.now() - lastBooked < RESUME_EVERY_MS) return;
       void reschedule().catch(() => {});

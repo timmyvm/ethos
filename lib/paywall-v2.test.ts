@@ -1,0 +1,201 @@
+import { readFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+
+/*
+ * The app's Premium sheet v2 (docs/paywall-v2/plan.md, WP5), held by its
+ * source: the rules the plan, DESIGN.md and COPY-RULES.md put on every
+ * line of it, the gate that keeps v1 whole, and the contract its cameras
+ * and gates read (scripts/check-app-money.mjs, WP6).
+ */
+
+const read = (f: string) => readFileSync(f, "utf8");
+/** Comments out, so the reasons for a rule can be written beside the code it holds. */
+const code = (f: string) =>
+  read(f)
+    .replace(/\/\*[\s\S]*?\*\//g, "")
+    .replace(/\{\/\*[\s\S]*?\*\/\}/g, "")
+    .replace(/^\s*\/\/.*$/gm, "");
+
+const SHEET = "components/premium/AppSheetV2.tsx";
+const COPY = "lib/paywall-v2-copy.ts";
+const sheet = code(SHEET);
+const copy = code(COPY);
+
+/** The shelf's switch: each state's branch, by its case name. */
+function shelfCases(): Map<string, string> {
+  const body = sheet.slice(sheet.indexOf("function shelf()"), sheet.indexOf("const worth = worthAnswer"));
+  const parts = body.split(/\n\s*case "(\w+)":/);
+  const out = new Map<string, string>();
+  for (let i = 1; i < parts.length; i += 2) out.set(parts[i], parts[i + 1]);
+  return out;
+}
+
+describe("the gate (plan section 6)", () => {
+  const paywall = code("components/Paywall.tsx");
+
+  it("decides once, at mount: the app, a store build, Premium offered, the flag's stage for this shell", () => {
+    expect(paywall).toMatch(
+      /export function Paywall\(p: PaywallProps\) \{\s*const \[v2\] = useState\(\s*\(\) => isNativeApp\(\) && storeAvailable\(\) && premiumOffered\(true\) && paywallV2Here\(true, navigator\.userAgent\)\s*\);\s*return v2 \? <AppSheetV2 \{\.\.\.p\} \/> : <PaywallV1 \{\.\.\.p\} \/>;\s*\}/
+    );
+  });
+
+  it("keeps v1 whole in the same file, renamed, so v1's own source rules still read it", () => {
+    expect(paywall).toMatch(/\nfunction PaywallV1\(\{\n  headline = "Premium opens everything",/);
+    expect(paywall.match(/<AppSheetV2\b/g)).toHaveLength(1);
+    expect(paywall.match(/<PaywallV1\b/g)).toHaveLength(1);
+    // v1's five taps (lib/tap.test.ts) and its plum (lib/premium-mark.test.ts) are where they were.
+    expect(paywall.match(/ACTION_TONAL_CLASS\}/g)).toHaveLength(5);
+    expect(paywall).toContain("card-premium");
+  });
+
+  it("never reaches the web: the sheet is drawn only where the app's store sells", () => {
+    expect(sheet).not.toMatch(/checkoutHere|startCheckout|openPortal|ladderHere|\/api\/redeem|<Stair\b/);
+  });
+});
+
+describe("the sheet's materials (DESIGN.md rules 2 and 9)", () => {
+  it("is plum, marked, and free of sage", () => {
+    expect(sheet).toContain("card-premium");
+    expect(sheet).toMatch(/<PremiumMark\b/);
+    expect(sheet).not.toMatch(/sage-/);
+  });
+
+  it("never draws the page's ink tap: every tap is cut from the plum", () => {
+    expect(sheet).not.toMatch(/\bACTION_CLASS\b/);
+    expect(sheet).not.toMatch(/\bACTION_ARROW_CLASS\b/);
+  });
+
+  it("has exactly one filled tap in every state, kept and pending included; v1's own You're in, which moves on by itself, has none", () => {
+    const cases = shelfCases();
+    expect([...cases.keys()].sort()).toEqual(["account", "have", "inPaid", "inTrial", "other", "sell"]);
+    for (const [kind, branch] of cases) {
+      const taps = (branch.match(/ACTION_TONAL_CLASS/g) ?? []).length;
+      expect(taps, kind).toBe(kind === "inPaid" ? 0 : 1);
+    }
+    // Kept and pending are the sell shelf with its store line: still one tap.
+    expect(cases.get("sell")).toMatch(/storeLine &&/);
+  });
+
+  it("brings Demos once, at the trial's You're in, and nowhere else on the sheet", () => {
+    expect(sheet.match(/<DemosArt\b/g)).toHaveLength(1);
+    const cases = shelfCases();
+    expect(cases.get("inTrial")).toMatch(/<DemosArt pose="hello" size=\{112\}/);
+    expect(cases.get("inTrial")).toMatch(/max-\[359px\]:!h-\[88px\]/);
+    expect(cases.get("inTrial")).toMatch(/material="plum"/);
+  });
+
+  it("steps every other Demos off while the trial's You're in is up", () => {
+    expect(sheet).toMatch(/if \(!trialIn\) return;\s*const root = document\.documentElement;\s*root\.setAttribute\("data-premium-moment", ""\);\s*return \(\) => root\.removeAttribute\("data-premium-moment"\);/);
+    expect(read("components/DemosArt.tsx")).toMatch(/data-demos=""/);
+    const css = read("app/globals.css");
+    expect(css).toMatch(/:root\[data-premium-moment\] :is\(\[data-demos\], \.demos, \[data-clip\]\):not\(\[data-look="paywall-v2"\] \*\) \{\s*opacity: 0;\s*visibility: hidden;/);
+  });
+});
+
+describe("the sheet's words (COPY-RULES.md)", () => {
+  const texts = (src: string) =>
+    [...src.matchAll(/"((?:[^"\\\n]|\\.)*)"|`((?:[^`\\]|\\.)*)`/g)].map((m) => (m[1] ?? m[2]).replace(/\$\{[^}]*\}/g, " "));
+  /** What a person reads off the sheet's own JSX: the text between tags. */
+  const jsxText = [...sheet.matchAll(/>([^<>{}]+)</g)].map((m) => m[1].trim()).filter(Boolean);
+
+  /** Strings a person reads: not an import path, a table or column name, or a class. */
+  const said = (src: string) => texts(src).filter((s) => !/^(\.\/|@\/|[a-z_-]+$|[a-z_]+, )/.test(s));
+
+  it("reads the words it holds to (so a bad pattern can't pass silently)", () => {
+    expect(said(copy)).toContain("Try it free");
+    expect(said(copy)).toContain("Questions");
+    expect(said(copy).length).toBeGreaterThan(20);
+    expect(said(copy)).not.toContain("reps");
+  });
+
+  it("no em dash, no banned word, no confidence", () => {
+    for (const s of [...said(copy), ...jsxText]) {
+      expect(s).not.toMatch(/—/);
+      expect(s).not.toMatch(/\b(gym|workout|drill|reps?|training)\b/i);
+      expect(s).not.toMatch(/confiden/i);
+    }
+  });
+
+  it("no $0 and no 0.00 anywhere in it: a trial is said in words", () => {
+    for (const f of [sheet, copy]) expect(f).not.toMatch(/\$0|0\.00/);
+  });
+
+  it("every number on it comes from a token: no figure typed into a string", () => {
+    for (const s of said(copy)) expect(s, s).not.toMatch(/\d/);
+    for (const s of jsxText) expect(s, s).not.toMatch(/\d/);
+  });
+
+  it("prices only from StoreKit: the sheet types none and reads none of lib/pricing.ts", () => {
+    expect(sheet).not.toMatch(/lib\/pricing|formatAud|FIRST_PRICE|aud\(/);
+    expect(sheet).toMatch(/product\.displayPrice/);
+  });
+
+  it("the headline is a title: the numbers' forms end with no full stop", () => {
+    const fn = copy.slice(copy.indexOf("export function headlineFor"), copy.indexOf("const outsideFreeLog"));
+    for (const t of fn.match(/`[^`]*`/g) ?? []) expect(t).not.toMatch(/\.`$/);
+  });
+});
+
+describe("the trial's lines only on the server's free_trial (plan 3.4)", () => {
+  it("the trial's You're in comes from youreInFor alone, which reads the verified answer", () => {
+    expect(copy).toMatch(/if \(trial\?\.offer !== "free_trial"\) return \{ kind: "plain" \};/);
+    expect(sheet).toMatch(/const youreIn = youreInFor\(out, offer\?\.length \?\? null, new Date\(\)\);/);
+    expect(sheet).not.toMatch(/kind: "trial"/);
+  });
+
+  it("the shelf offers a trial only from StoreKit's offer, behind the rollback switch", () => {
+    expect(sheet).toMatch(/const \[copyOn\] = useState\(\(\) => trialCopyOn\(\)\);/);
+    expect(sheet).toMatch(/const offer = copyOn && product \? trialOffer\(product\) : null;/);
+  });
+
+  it("a purchase still out (Ask to Buy) or kept unconfirmed says no date about it", () => {
+    expect(sheet).toMatch(/const outstanding = !!storeLine\?\.kind;/);
+    expect(sheet).toMatch(/\{trial\?\.cancelBy && !outstanding && \(/);
+    expect(sheet).toMatch(/!outstanding && trial\?\.cancelBy && trial\.endShort && product/);
+  });
+
+  it("the reminder is booked only from a tap", () => {
+    expect(sheet.match(/bookTrialReminder\(/g)).toHaveLength(1);
+    expect(sheet).toMatch(/async function remind\(\)/);
+    const plan = code("app/settings/plan/page.tsx");
+    expect(plan.match(/bookTrialReminder\(/g)).toHaveLength(1);
+    expect(plan).toMatch(/onClick=\{\(\) => \{\s*if \(state === "busy"\) return;\s*setState\("busy"\);\s*void bookTrialReminder\(/);
+  });
+});
+
+describe("the contract the cameras and gates read (plan WP5)", () => {
+  it("names every part", () => {
+    for (const look of [
+      "paywall-v2",
+      "paywall-v2-headline",
+      "paywall-log-line",
+      "paywall-questions",
+      "paywall-price",
+      "paywall-terms",
+      "paywall-subscribe",
+      "paywall-cancel-by",
+      "paywall-links",
+      "paywall-youre-in",
+      "paywall-remind",
+      "paywall-timeline",
+    ]) {
+      expect(read(SHEET), look).toContain(`"${look}"`);
+    }
+    expect(read(SHEET)).toContain("data-look={`paywall-q-${row.look}`}");
+    for (const q of ["worth", "refund", "forget", "cancel"]) expect(read(SHEET)).toContain(`look: "${q}"`);
+    expect(read("app/settings/plan/page.tsx")).toContain('data-look="plan-trial-remind"');
+  });
+
+  it("Settings, Plan stays neutral: no plum and no Premium surface there", () => {
+    expect(code("app/settings/plan/page.tsx")).not.toMatch(/plum|card-premium/);
+  });
+});
+
+describe("FREE_DAYS has one home (plan 3.2)", () => {
+  it("the Log reads it from lib/allowance-copy.ts and keeps no copy of its own", () => {
+    const log = code("app/history/page.tsx");
+    expect(log).toMatch(/import \{ FREE_DAYS \} from "@\/lib\/allowance-copy";/);
+    expect(log).not.toMatch(/const FREE_DAYS\b/);
+    expect(read("lib/allowance-copy.ts")).toMatch(/export const FREE_DAYS = 7;/);
+  });
+});

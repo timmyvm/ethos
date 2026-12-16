@@ -10,6 +10,15 @@ import { DAILY_GRANT } from "./metering";
  * take still has every measured number, and no Ethos score.
  */
 
+/**
+ * How many days back the Log shows a free account (mechanics.md: the free
+ * tier sees the last 7 days). The Log's gate reads it (app/history), and
+ * so does every line that says it (the app's Premium sheet v2, its Log
+ * line and its "Is it worth it?"), so the copy can never say a window the
+ * Log does not keep.
+ */
+export const FREE_DAYS = 7;
+
 /** The allowance, as the paywall's first benefit carries it: "(free: 3 a day)". */
 export const FREE_ALLOWANCE = `(free: ${DAILY_GRANT} a day)`;
 

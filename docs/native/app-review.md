@@ -223,8 +223,8 @@ On TestFlight 1.0.0 once push 2 is live (so the guest limit is 50), on Timothy's
 - [x] Copyright "2026 " and the Seller name (T20, already set in App Store Connect); version string 1.0.0 (set by the API 16 Dec)
 - [x] Build: 1.0.0 (18) attached (16 Dec, run 49705452998 on main 0a761932; VALID, internal TestFlight IN_BETA_TESTING; build 7 detached); [x] 1.0.0 (5.1) expired (T24, 16 Dec)
 - [x] Release: manually release this version (set by the API 16 Dec)
-- [ ] Mac availability off (Timothy's call, 16 Dec, #766): App Store Connect, the app, Pricing and Availability, section "iPhone and iPad Apps on Apple Silicon Mac", untick "Make this app available", Save. App-level, so it decides 1.0.0's reach; the API (spec 4.6.1) has no field for it
-- [ ] Vision Pro availability off (#766): the same page, section "iPhone and iPad Apps on Apple Vision Pro", untick "Make this app available on Apple Vision Pro", Save
+- [x] Mac availability off (done by Timothy 16 Dec, #766; the API cannot read it back): App Store Connect, the app, Pricing and Availability, section "iPhone and iPad Apps on Apple Silicon Mac", untick "Make this app available", Save. App-level, so it decides 1.0.0's reach; the API (spec 4.6.1) has no field for it
+- [x] Vision Pro availability off (done by Timothy 16 Dec, #766): the same page, section "iPhone and iPad Apps on Apple Vision Pro", untick "Make this app available on Apple Vision Pro", Save
 
 **App Review Information**
 - [x] Contact; [x] Sign-in required, the guest login

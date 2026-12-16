@@ -45,13 +45,23 @@ final class WindowProbe: XCTestCase {
         a.press(forDuration: 0.8, thenDragTo: b, withVelocity: .slow, thenHoldForDuration: 0.6)
     }
 
-    func testCornerThenTurn() {
+    // Three tests, run one at a time by the workflow (-only-testing), so a
+    // runner that dies under the simulator still leaves the earlier steps.
+    // Ethos keeps running between them: activate() never relaunches it.
+
+    func test1Open() {
         XCUIDevice.shared.orientation = .portrait
         ethos.activate()
         sleep(60)
-        let screen = board.frame
-        let before = frames("open")
+        frames("open")
         picture("1-open")
+    }
+
+    func test2Corner() {
+        ethos.activate()
+        sleep(5)
+        let screen = board.frame
+        let before = frames("before drag")
 
         // The grip sits just inside the window's bottom right corner. Try
         // the frame's corner when the frame is in screen points, then where
@@ -70,12 +80,15 @@ final class WindowProbe: XCTestCase {
             after = frames("drag \(i + 1) from \(start)")
             if after.size != before.size { break }
         }
-        picture("2-dragged")
         let ratio = { (r: CGRect) in r.height > 0 ? r.width / r.height : 0 }
         note("RESULT width \(before.width) -> \(after.width), height \(before.height) -> \(after.height), shape \(ratio(before)) -> \(ratio(after))")
+        picture("2-dragged")
+    }
 
+    func test3Turn() {
+        ethos.activate()
         XCUIDevice.shared.orientation = .landscapeLeft
-        sleep(10)
+        sleep(15)
         frames("landscape")
         picture("3-landscape")
     }

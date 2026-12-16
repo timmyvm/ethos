@@ -1,0 +1,368 @@
+{
+  "about": "Real Ethos screens used by the 9:16 social video. Paths are relative to marketing/video/public/. Only the captures the video uses are kept here, re-encoded where noted, so the committed media stays small; the full capture set (every still of every screen) was a working set and is not in the repository.",
+  "source": {
+    "branch": "claude/compassionate-ptolemy-xp1v8x",
+    "commit": "f69157a8",
+    "build": "NEXT_PUBLIC_SUPABASE_URL=http://supabase.local NEXT_PUBLIC_SUPABASE_ANON_KEY=anon NEXT_DIST_DIR=.next-video npx next build; next start on port 4460",
+    "data": "scripts/look-fixtures.mjs (three weeks of made-up practice, mocked Supabase), unedited; variants made in the capture scripts only: display name 'Alex', no worn pose (the corner coin is the initial), past takes 56 to 65 s long (so Today says About 60 seconds), the lexicon read empty (LOOK_PROOF=0's switch: no Say it better token, so Demos's moment is the glance's one chip). No tester or production data."
+  },
+  "capture": {
+    "viewport": "390x844 CSS px at deviceScaleFactor 3 (stills 1170x2532 PNG; crops are 3x of their CSS box)",
+    "theme": "light (the shot list's; the app's own default follows the OS, STATE 'Dark')",
+    "device": "iPhone Safari user agent (iOS 18.5), so the recorder is the Voice screen the iPhone draws (lib/pose-client.ts videoOffered); en-AU, Australia/Melbourne, page clock 18:30 on the fixtures' today",
+    "mic": "Chromium's fake mic fed a speech WAV made locally with Kokoro-82M from the take's own transcript, so the wave and Demos's ears move with a voice; never sent anywhere (the take's analysis is answered in the page)",
+    "motion": "Clips named 'Stepped' are frame-exact: Playwright's clock stops the page, every CSS/Web animation and every <video> is held to it and stepped 1/30 s a frame, a 3x screenshot per frame, encoded H.264 CRF 12-14 yuv420p 30 fps. Taps are real pointer input between frames. The live mic keeps real time, so the wave samples the voice faster than the clip's clock.",
+    "marks": "Each clip's 'marks' gives the frame (and second) where a tap or a server line happened; 'tap' boxes are CSS px of the 390x844 screen (multiply by 3 for the PNGs)."
+  },
+  "story": {
+    "day1": "The fixtures' live take with 5 ums (scratch day1-take.mjs): 124 words, 62 s, 7 fillers (um 5, like 1, you know 1), first at 0:02, 6.77 a minute, Filler control 15, Pausing 72, Pace 145 words a minute (93), Ethos 625 /1000, two stars (20+ words, Under 12 slips met; Under 4 slips open). Demos: '“um” 5 times, first ▶0:02' / 'Tomorrow: pause where “um” was.' The delta reads '▼ 37 under your line' (your line 662): b5-score-core.png and the score crops leave it out.",
+    "day2": "look-sticks.mjs's cueOf(5) carried from yesterday; the next day's first take is the fixtures' own (um twice), so Demos answers '“um” 2 times, down from 5.'"
+  },
+  "files": [
+    {
+      "file": "b3-walk.mp4",
+      "from_capture": "b3-walk.mp4",
+      "shows": "Stepped 30 fps at 3x: Today held 1.5 s, Start tapped (the card carries into the recorder), the ready recorder held, Record tapped, the take's first 5 s (clock, tip, wave, Demos listening).",
+      "size": {
+        "px": "780x1688",
+        "fps": 30,
+        "frames": 266,
+        "seconds": 8.867,
+        "bytes": 1132278
+      },
+      "encode": "Scaled to 780x1688 (2x of the 390x844 screen), H.264 CRF 18. Timing unchanged: Start tapped at 1.50 s, Record at 3.83 s.",
+      "marks": {
+        "tap Start": {
+          "frame": 45,
+          "s": 1.5
+        },
+        "ready drawn": {
+          "frame": 46,
+          "s": 1.53
+        },
+        "tap Record": {
+          "frame": 115,
+          "s": 3.83
+        },
+        "recording drawn": {
+          "frame": 116,
+          "s": 3.87
+        }
+      },
+      "tap": {
+        "Start": {
+          "x": 40,
+          "y": 468,
+          "w": 310,
+          "h": 48
+        },
+        "Record": {
+          "x": 146,
+          "y": 680,
+          "w": 98,
+          "h": 98
+        }
+      }
+    },
+    {
+      "file": "b4-wait.mp4",
+      "from_capture": "b4-wait-to-glance.mp4",
+      "shows": "Stepped 30 fps at 3x, one continuous take: Stop tapped, the wait's rows arriving a stage at a time, the words landing with the fillers underlined, Saving, then the glance landing (stars stamping over their goals, the count 0 to 625 past the hairline and its notch, the delta, Demos and his line) and 4 s of the glance at rest with Demos's idle clip.",
+      "size": {
+        "px": "780x1688",
+        "fps": 30,
+        "frames": 225,
+        "seconds": 7.5,
+        "bytes": 978712
+      },
+      "encode": "Its first 7.5 s (Stop, the wait, the words and numbers landing, Saving), scaled to 780x1688, H.264 CRF 18. Stop tapped at 0.30 s, the words land at 2.83 s.",
+      "marks": {
+        "tap Stop": {
+          "frame": 9,
+          "s": 0.3
+        },
+        "received": {
+          "frame": 25,
+          "s": 0.83
+        },
+        "transcribing": {
+          "frame": 43,
+          "s": 1.43
+        },
+        "measured": {
+          "frame": 85,
+          "s": 2.83
+        },
+        "saving": {
+          "frame": 211,
+          "s": 7.03
+        },
+        "done sent": {
+          "frame": 232,
+          "s": 7.73
+        },
+        "glance first frame": {
+          "frame": 232,
+          "s": 7.73
+        },
+        "glance landed": {
+          "frame": 334,
+          "s": 11.13
+        },
+        "end": {
+          "frame": 454,
+          "s": 15.13
+        }
+      },
+      "tap": {
+        "Stop": {
+          "x": 147,
+          "y": 671,
+          "w": 96,
+          "h": 96
+        }
+      },
+      "note": "Frames 247 to 250 (8.23 to 8.33 s): Demos's idle clip takes over from his still and the app fades the clip in over 150 ms after dropping the still, so he dips out for about 4 frames. That is the app as it runs (components/DemosArt.tsx, components/DemosClip.tsx), not the camera. Cut around it, or use b5-glance-land-still.mp4 / b5-score-land.mp4 for the landing."
+    },
+    {
+      "file": "b2-clock.mp4",
+      "from_capture": "b3-recording.mp4",
+      "shows": "Stepped 30 fps at 3x: 5 s of the recording screen, the clock 0:18 to 0:23, the tip 'Point landed? Stop for a second.' arriving, the wave filling and Demos's ears moving with the voice.",
+      "size": {
+        "px": "630x170",
+        "fps": 30,
+        "frames": 150,
+        "seconds": 5,
+        "bytes": 35853
+      },
+      "encode": "Crop of the recorder clock only (630x170 px at x 270, y 684 of the 3x frame: \"0:18\" to \"0:23\" of \"/ 1:30\" ticking), H.264 CRF 16.",
+      "marks": {}
+    },
+    {
+      "file": "b5-score-land.mp4",
+      "from_capture": "b5-score-land.mp4",
+      "shows": "The landing cropped to b5-score-core.png's box (936x498 px): the stars stamping over their goals and the count 0 to 625 under the hairline, its notch at your line (662), '/1000'. No Demos in frame, no delta, white ground.",
+      "size": {
+        "px": "936x498",
+        "fps": 30,
+        "frames": 102,
+        "seconds": 3.4,
+        "bytes": 312665
+      },
+      "encode": "Unchanged.",
+      "crop": {
+        "cssBox": {
+          "x": 39,
+          "y": 76,
+          "w": 312,
+          "h": 166
+        }
+      }
+    },
+    {
+      "file": "b5-score-core.png",
+      "from_capture": "b5-score-core.png",
+      "shows": "Tighter crop, stars with their goals and the Ethos number with its hairline, notch and /1000; no delta line. The two-star card of beat 8.",
+      "size": {
+        "px": "936x498",
+        "bytes": 440938
+      },
+      "encode": "Unchanged. Also the 625 card of the offer.",
+      "crop": {
+        "cssBox": {
+          "x": 39,
+          "y": 76,
+          "w": 312,
+          "h": 166
+        }
+      }
+    },
+    {
+      "file": "b6-demos-idle.mp4",
+      "from_capture": "b6-demos-idle.mp4",
+      "shows": "The same 5 s cropped to Demos and his bubble (b6-demos.png's box).",
+      "size": {
+        "px": "1098x890",
+        "fps": 30,
+        "frames": 150,
+        "seconds": 5,
+        "bytes": 298396
+      },
+      "encode": "Unchanged.",
+      "crop": {
+        "cssBox": {
+          "x": 12,
+          "y": 315,
+          "w": 366,
+          "h": 297
+        }
+      }
+    },
+    {
+      "file": "b6-row-filler-control.png",
+      "from_capture": "b6-row-filler-control.png",
+      "shows": "Element crop of the Every number row 'Filler control': its band word, score out of 100 and bar.",
+      "size": {
+        "px": "1002x162",
+        "bytes": 135931
+      },
+      "encode": "Unchanged.",
+      "text": "Filler control Work on this 15 out of 100",
+      "crop": {
+        "x": 28,
+        "y": 470,
+        "w": 334,
+        "h": 54,
+        "note": "CSS px in the sheet as scrolled to the row"
+      }
+    },
+    {
+      "file": "b4-row-fillers.png",
+      "from_capture": "b4-row-fillers.png",
+      "shows": "Crop of the wait row 'Fillers': its count and the first one's time.",
+      "size": {
+        "px": "1122x126",
+        "bytes": 114081
+      },
+      "encode": "Unchanged.",
+      "text": "Fillers 7, first at 0:02",
+      "crop": {
+        "x": 8,
+        "y": 686,
+        "w": 374,
+        "h": 42
+      }
+    },
+    {
+      "file": "b4-row-pausing.png",
+      "from_capture": "b4-row-pausing.png",
+      "shows": "Element crop of the Every number row 'Pausing': its band word, score out of 100 and bar.",
+      "size": {
+        "px": "1002x162",
+        "bytes": 137090
+      },
+      "encode": "Unchanged.",
+      "text": "Pausing Strong 72 out of 100",
+      "crop": {
+        "x": 28,
+        "y": 378,
+        "w": 334,
+        "h": 54,
+        "note": "CSS px in the sheet as scrolled to the row"
+      }
+    },
+    {
+      "file": "b4-row-pace.png",
+      "from_capture": "b4-row-pace.png",
+      "shows": "Crop of the wait row 'Pace': words a minute.",
+      "size": {
+        "px": "1122x126",
+        "bytes": 117809
+      },
+      "encode": "Unchanged.",
+      "text": "Pace 145 words a minute",
+      "crop": {
+        "x": 8,
+        "y": 716,
+        "w": 374,
+        "h": 42
+      }
+    },
+    {
+      "file": "b7-warmup.png",
+      "from_capture": "b7-warmup.png",
+      "shows": "Crop of the warm-up alone.",
+      "size": {
+        "px": "1098x384",
+        "bytes": 416296
+      },
+      "encode": "Unchanged.",
+      "text": "Last time, “um” 5 times Skip Pause where “um” was “So the thing about habits is they compound.” Your words at 0:02. Say it twice, out loud.",
+      "crop": {
+        "cssBox": {
+          "x": 12,
+          "y": 529,
+          "w": 366,
+          "h": 128
+        }
+      }
+    },
+    {
+      "file": "b7-answer-land.mp4",
+      "from_capture": "b7-answer-bubble-land.mp4",
+      "shows": "The same landing cropped to Demos and the bubble (b7-answer-demos.png's box), so day 2's score stays out of frame.",
+      "size": {
+        "px": "1098x890",
+        "fps": 30,
+        "frames": 60,
+        "seconds": 2,
+        "bytes": 478439
+      },
+      "encode": "1.0 s to 3.0 s of it (the bubble lands 0.40 s in), H.264 CRF 16. Its idle clip hands over at 1.40 s in, so the video crosses to b7-answer-demos.png before then.",
+      "crop": {
+        "cssBox": {
+          "x": 12,
+          "y": 315,
+          "w": 366,
+          "h": 297
+        }
+      }
+    },
+    {
+      "file": "b7-answer-demos.png",
+      "from_capture": "b7-answer-demos.png",
+      "shows": "Crop: Demos and day 2's bubble.",
+      "size": {
+        "px": "1098x891",
+        "bytes": 1074260
+      },
+      "encode": "Unchanged.",
+      "crop": {
+        "cssBox": {
+          "x": 12,
+          "y": 315,
+          "w": 366,
+          "h": 297
+        }
+      }
+    },
+    {
+      "file": "b8-card-one-star.png",
+      "from_capture": "b8-card-one-star.png",
+      "shows": "Score card crop, one star: the stars with their goals and the Ethos number /1000 (no line under it), the same box rule as b5-score-core.png. The fixture variant's filler score is recomputed from its fillers a minute (fillerScore), as the app scores it.",
+      "size": {
+        "px": "936x498",
+        "bytes": 438378
+      },
+      "encode": "Unchanged.",
+      "text": "20+ words , earned 1 slip away , not earned Under 4 slips , not earned Your Ethos 610 /1000 ▼ Down 52 under your line",
+      "crop": {
+        "cssBox": {
+          "x": 39,
+          "y": 76,
+          "w": 312,
+          "h": 166
+        }
+      }
+    },
+    {
+      "file": "b8-card-three-star.png",
+      "from_capture": "b8-card-three-star.png",
+      "shows": "Score card crop, three stars: the stars with their goals and the Ethos number /1000 (no line under it), the same box rule as b5-score-core.png. The fixture variant's filler score is recomputed from its fillers a minute (fillerScore), as the app scores it.",
+      "size": {
+        "px": "936x498",
+        "bytes": 444074
+      },
+      "encode": "Unchanged.",
+      "text": "20+ words , earned Under 12 slips , earned Under 4 slips , earned Your Ethos 837 /1000 ▲ Up 175 over your line Best yet",
+      "crop": {
+        "cssBox": {
+          "x": 39,
+          "y": 76,
+          "w": 312,
+          "h": 166
+        }
+      }
+    }
+  ]
+}

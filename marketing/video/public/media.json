@@ -1,0 +1,101 @@
+{
+  "made": "2026-12-16",
+  "rule": "Ethos's own generations. Nothing here is from the reference ad; no frame or audio of it was uploaded anywhere. Text prompts only, no personal details.",
+  "credits": {
+    "this_step": 47.25,
+    "voice_samples_earlier_step": 4.6,
+    "run_total": 51.85,
+    "cap": 150,
+    "balance_after": 492.42,
+    "log": "scratchpad video/spend.md"
+  },
+  "files": [
+    {
+      "file": "audio/vo-now.wav",
+      "what": "Voiceover, Script A with the NOW ending (\"Try it at speakethos.com.\"), one take",
+      "duration_s": 25.966,
+      "format": "WAV PCM 16-bit, 48 kHz, mono",
+      "loudness": {
+        "integrated_lufs": -16.1,
+        "true_peak_dbtp": -2.5,
+        "lra_lu": 1.4
+      },
+      "model": "elevenlabs_v4 (Eleven v4) via Higgsfield, preset voice Fraser (6705e465-7b52-5915-a1d8-b1222885e01d), stability and similarity at the provider defaults",
+      "credits": 1.84,
+      "tts_text": "Meet Ethos. Talk for a minute, and it measures how you speak. Tap Start, then Record, and answer today's topic. It counts your fillers, times your pauses, clocks your pace, and scores the recording out of a thousand. Then Deemos, the red panda, picks one thing to fix, with the number to beat. Tomorrow, he checks if it held. Three scored recordings a day, free. Try it at speak ethos dot com.",
+      "processing": "decoded to 48 kHz mono; highpass 70 Hz, compressor (threshold -26 dB, ratio 3, attack 5 ms, release 150 ms), +15 dB, limiter at -3.1 dBFS: the same chain on both takes",
+      "words": "src/vo-words-now.json (68 caption words, script text; times from faster-whisper small.en, word_timestamps)",
+      "check": "Whisper: 68 of 68 script words, none missing, none extra; speech 0.00 to 25.72 s, 158 caption words a minute (72 spoken words, 168 a minute); sentence pauses 0.38 to 0.44 s. Phonemes (wav2vec2 espeak): Ethos /iːθoʊs/, Demos /diːmoʊs/ (DEE-mohs; Whisper writes it Deimos). 1000 spoken as \"a thousand\", speakethos.com as \"speak ethos dot com\"."
+    },
+    {
+      "file": "audio/vo-store.wav",
+      "what": "Voiceover, Script A with the AFTER APPROVAL ending (\"Get Ethos on the App Store.\"): the NOW take to 23.56 s (in the pause after \"free.\") spliced to a separate take of the ending line, +0.9 dB to match the line it replaces",
+      "duration_s": 25.519,
+      "format": "WAV PCM 16-bit, 48 kHz, mono",
+      "loudness": {
+        "integrated_lufs": -16,
+        "true_peak_dbtp": -2.5,
+        "lra_lu": 1.4
+      },
+      "model": "elevenlabs_v4 (Eleven v4) via Higgsfield, preset voice Fraser (6705e465-7b52-5915-a1d8-b1222885e01d), stability and similarity at the provider defaults",
+      "credits": 0.23,
+      "credits_note": "0.23 for the ending line; the body is the vo-now take (1.84, counted there)",
+      "tts_text_ending": "Get Ethos on the App Store.",
+      "processing": "decoded to 48 kHz mono; highpass 70 Hz, compressor (threshold -26 dB, ratio 3, attack 5 ms, release 150 ms), +15 dB, limiter at -3.1 dBFS: the same chain on both takes",
+      "words": "src/vo-words-store.json (70 caption words)",
+      "check": "Whisper: 70 of 70 script words, none missing, none extra; the splice pause after \"free.\" measures 0.38 s, as in the NOW take; speech ends 25.14 s. Use only once 1.0.0 is live, and only in Australia (script.md, Endings)."
+    },
+    {
+      "file": "audio/music-bed.wav",
+      "what": "Music bed, instrumental, minimal and warm: felt piano chords and a low pad, a chord change every bar (about 2.6 s), energy below 1.5 kHz, last chord at about 23.6 s decaying to silence by 30 s",
+      "duration_s": 30.041,
+      "format": "WAV PCM 16-bit, 48 kHz, stereo",
+      "loudness": {
+        "integrated_lufs": -20.5,
+        "true_peak_dbtp": -2.2,
+        "lra_lu": 2.5
+      },
+      "model": "elevenlabs_music_v2 (ElevenLabs Music v2) via Higgsfield, 30 s, force_instrumental, batch of 4; variation 2 (job 10658c3d) kept, -1 dB, 48 kHz stereo",
+      "credits": 7.68,
+      "credits_note": "7.68 for the batch of four",
+      "prompt": "Minimal, warm, modern instrumental bed under a calm spoken voiceover: soft felt piano chords, warm sub pad, light brushed shaker, steady 92 bpm, major key, starts on the first beat with no long intro, no vocals, no drops, no risers, sparse in the 1 to 4 kHz range so speech sits on top, gentle resolved ending.",
+      "check": "Whisper finds no words (only its silence hallucination at p 0.03). Steadiest of the four (LRA 2.5 LU; others 10.5, 3.2, 15.7, and one had a 2 s hole at 10 s). Test mix (scratch mix.sh, VO at +0.3 s, 27.5 s): -14.0 LUFS, -2.2 dBTP, Whisper reads every word through it."
+    },
+    {
+      "file": "broll/talk-kitchen.mp4",
+      "what": "B-roll for beat 2: a young adult at a kitchen table talking to a propped phone, selfie view. Kept: its clean first 3.42 s (0.00 to 3.25 s is face only)",
+      "duration_s": 3.417,
+      "format": "h264, 810x1440, 24 fps, yuv420p, no audio track (trimmed from the 1080x1920 5.04 s generation and scaled; shown in a 670x1060 card)",
+      "model": "kling4_0 (Kling 4.0) via Higgsfield, text to video, 1080p, 5 s, 9:16; audio track removed (stream copy, no re-encode)",
+      "credits": 18.75,
+      "credits_note": "a first Kling take (18.75) was rejected: a mug in frame with warped printed text, and it talked for about 1 s only. Veo 3.1 was refused by the plan (Starter), nothing charged.",
+      "prompt": "Vertical 9:16 video from a phone's front camera standing on a kitchen table at eye level, selfie view. A young adult in their early twenties in a plain grey t-shirt sits at the table and talks to the camera the whole time, like recording a one-minute answer: lips moving naturally with speech from the first frame, a brief thoughtful pause, then keeps talking, one small relaxed open-hand gesture low in frame. Calm, focused, friendly expression. Soft natural window daylight from the side, plain home kitchen softly out of focus behind, true-to-life skin texture, static camera, head and shoulders in frame. The table in front is bare. No text anywhere, no printed words, no logos, no brand marks, no mugs or cups, no captions, no on-screen graphics, no phone visible, no earbuds.",
+      "check": "Frames read at 4 fps (and 12 fps over the gesture): talks from the first frame, natural face and teeth, no text, logo, screen or overlay anywhere, plain grey t-shirt, cabinets and a window behind. 0.00 to 3.25 s is clean, face only: the 3.4 s beat fits as 0.00 to 3.25 s played at 0.96x, or cut on the beat's blur at 3.30 s. A two-hand gesture 3.3 to 4.3 s is close to the lens and motion-blurred; fingers read as plausible but it is the weakest stretch. 4.3 to 5.04 s clean again."
+    },
+    {
+      "file": "audio/sfx/glance-2.mp3",
+      "what": "The app's own two-star landing sound (docs/sound-audition/glance-2.mp3, rendered by the app's synth), on the score card",
+      "model": "none: Ethos's own synth",
+      "credits": 0
+    },
+    {
+      "file": "audio/sfx/tick.mp3",
+      "what": "The app's own XP tick (docs/sound-audition/tick.mp3), under each tap",
+      "model": "none: Ethos's own synth",
+      "credits": 0
+    },
+    {
+      "file": "brand/icon-512.png",
+      "what": "Ethos's icon, the 3D head on sky (#310), copied from public/icon-512.png, byte-identical",
+      "model": "none",
+      "credits": 0
+    },
+    {
+      "file": "brand/app-store-badge.svg",
+      "what": "Apple's official Download on the App Store badge (US-UK, black), unaltered, from developer.apple.com/assets/elements/badges/download-on-the-app-store.svg (sha1 2f2fe1cb). STORE ending only: use it per Apple's App Store marketing guidelines once the app is live",
+      "model": "none",
+      "credits": 0
+    }
+  ],
+  "note": "Higgsfield credits for this video: 51.85 of the 150 cap (spend log in the working folder). The edit and render step spent none."
+}

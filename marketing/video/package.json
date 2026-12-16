@@ -1,0 +1,25 @@
+{
+  "name": "ethos-video",
+  "private": true,
+  "description": "Ethos's 9:16 social video, built in Remotion from the app's own screens, art, type and colours.",
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "typecheck": "tsc -p .",
+    "render:now": "remotion render src/index.ts EthosNow out/raw-now.mp4 --license-key=free-license && sh scripts/master.sh out/raw-now.mp4 out/ethos-now.mp4",
+    "render:store": "remotion render src/index.ts EthosStore out/raw-store.mp4 --license-key=free-license && sh scripts/master.sh out/raw-store.mp4 out/ethos-store.mp4",
+    "render": "npm run render:now && npm run render:store",
+    "still": "remotion still src/index.ts EthosNow out/still.png --license-key=free-license"
+  },
+  "dependencies": {
+    "@remotion/cli": "4.0.550",
+    "@remotion/fonts": "4.0.550",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.550"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "typescript": "5.9.3"
+  }
+}

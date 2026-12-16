@@ -33,35 +33,59 @@ export const NATIVE_CANCEL_ANSWER =
   "Settings, Plan, Manage plan, then Manage subscription, which opens Apple's subscriptions. Cancel there. Premium runs to the end of the month you paid for.";
 
 /**
- * The same answer where the app sells a free trial (paywall v2 plan 3.2,
- * behind lib/app-money.ts `paywallV2Here`): "the month you paid for" is
- * wrong during a trial, so the last sentence says both. True from the
- * code: a cancelled App Store plan keeps Premium to its `expires_at`,
- * a trial's last day included, and only a refund ends it sooner
- * (lib/apple-plan.ts `appleEntitledUntil`, pinned with auto-renew off in
- * lib/apple-billing.test.ts).
+ * What cancelling keeps where the app sells a free trial, said once for
+ * Help, the sheet and Terms (lib/app-store-terms.ts), so the app says one
+ * thing. True from the code: a cancelled App Store plan keeps Premium to
+ * its `expires_at`, a trial's last day included, and only a refund ends
+ * it sooner (lib/apple-plan.ts `appleEntitledUntil`, pinned with
+ * auto-renew off in lib/apple-billing.test.ts).
+ */
+export const TRIAL_CANCEL_SENTENCE = "Cancelled in a free trial, Premium runs to the trial's last day. A paid month runs to its end.";
+
+/**
+ * The same answer in the trial's words (paywall v2 plan 3.2): "the month
+ * you paid for" is wrong during a trial, so the last sentence says both,
+ * and is true of a trial and of a paid month alike. Help gives it in
+ * every app shell under every flag (#798) to an App Store plan or no plan
+ * (#800): StoreKit gives an eligible buyer the free week whichever sheet
+ * sold it, a 1.0.0 shell's v1 sheet during R1 included, so no shell can
+ * tell from a flag that its customer paid for a month.
  */
 export const NATIVE_CANCEL_ANSWER_TRIAL = NATIVE_CANCEL_ANSWER.replace(
   "Premium runs to the end of the month you paid for.",
-  "Cancelled in a free trial, Premium runs to the trial's last day. A paid month runs to its end."
+  TRIAL_CANCEL_SENTENCE
 );
 
 /**
- * The FAQ as this phone reads it: inside the app, the reminder's answer
- * names no Home Screen (#570), and cancelling is Apple's (C1), with the
- * trial's sentence where the sheet sells one (`trial`, paywall v2).
+ * Cancelling a plan bought on the web (Stripe): Manage plan's Cancel plan,
+ * on the web and in the app alike (components/premium/ManageSheet.tsx
+ * offers it in the app for a plan that renews or was declined). Premium
+ * runs to the end of the paid month (lib/plan-view.ts confirmBody).
  */
-export function faqFor(native: boolean, reminders = true, trial = false): readonly { q: string; a: string }[] {
-  if (!native) return FAQ;
-  /* A build that can't ring a reminder has no reminder to answer for (review fix F6). */
-  const asked = reminders ? FAQ : FAQ.filter((f) => f.q !== "Why didn't my reminder come?");
-  return asked.map((f) =>
-    f.q === "Why didn't my reminder come?"
-      ? { ...f, a: NATIVE_REMINDER_ANSWER }
-      : f.q === "How do I cancel Premium?"
-        ? { ...f, a: trial ? NATIVE_CANCEL_ANSWER_TRIAL : NATIVE_CANCEL_ANSWER }
-        : f
-  );
+export const WEB_CANCEL_ANSWER = "Settings, Plan, Manage plan, then Cancel plan. Premium runs to the end of the month you paid for.";
+
+/** The cancel question, which Help answers by where Premium came from (#800). */
+export const CANCEL_QUESTION = "How do I cancel Premium?";
+
+/**
+ * The FAQ as this phone reads it: inside the app, the reminder's answer
+ * names no Home Screen (#570). How do I cancel Premium? is answered by
+ * where this account's Premium came from (#800, lib/paywall-v2-copy.ts
+ * `helpCancelAnswer`, the have shelf's own answers): `cancel` is that
+ * answer, null where there is nothing to cancel (a code) or nothing known,
+ * which leaves the question out, and undefined (no read) the shell's own,
+ * Apple's in the app in the words true of a trial and a paid month (C1,
+ * #798), Cancel plan on the web.
+ */
+export function faqFor(native: boolean, reminders = true, cancel?: string | null): readonly { q: string; a: string }[] {
+  if (!native && cancel === undefined) return FAQ;
+  return FAQ.flatMap((f) => {
+    /* A build that can't ring a reminder has no reminder to answer for (review fix F6). */
+    if (native && f.q === "Why didn't my reminder come?") return reminders ? [{ ...f, a: NATIVE_REMINDER_ANSWER }] : [];
+    if (f.q !== CANCEL_QUESTION) return [f];
+    if (cancel === null) return [];
+    return [{ ...f, a: cancel ?? (native ? NATIVE_CANCEL_ANSWER_TRIAL : f.a) }];
+  });
 }
 
 export const FAQ: readonly { q: string; a: string }[] = [
@@ -81,9 +105,9 @@ export const FAQ: readonly { q: string; a: string }[] = [
     a: "It covers one missed day, automatically. You can hold three.",
   },
   {
-    // lib/plan-view.ts confirmBody: Premium runs to the end of the paid month.
-    q: "How do I cancel Premium?",
-    a: "Settings, Plan, Manage plan, then Cancel plan. Premium runs to the end of the month you paid for.",
+    // lib/plan-view.ts confirmBody: Premium runs to the end of the paid month. Answered by source (#800, faqFor).
+    q: CANCEL_QUESTION,
+    a: WEB_CANCEL_ANSWER,
   },
   {
     // The privacy page (#452): OpenAI and Anthropic, under terms that keep it out of training.

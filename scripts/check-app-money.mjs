@@ -51,7 +51,19 @@
  * each notification permission, one Demos at the trial's "You're in",
  * Settings, Plan in a trial. NEXT_PUBLIC_APP_TRIAL_COPY=off on the same
  * build holds v2 to its no-trial shelf; `all` holds 1.0 to v2 as well.
- * One build and one run per combination (STATE.md, Checks).
+ * One build and one run per combination (STATE.md, Checks). In every
+ * combination and both shells Terms' App Store section follows StoreKit's
+ * product read (#793): held to its golden
+ * (scripts/golden/terms-app-store-v1.html) where Premium has no
+ * introductory offer, from the first frame (held while the read is out,
+ * never the trial's lines first, #797, over bars that carry no word to
+ * find or copy, #801), and to the trial's lines where it has one or the
+ * read fails or outlives its 4 s ceiling (#785). Help's cancel answer
+ * says a trial's last day in both shells (#798), and follows where
+ * Premium came from, in the app and on the web (#800). The have shelf's
+ * refund and cancel answers follow who took the payment, a declined web
+ * plan included (#796). GOLDEN_WRITE writes the Terms golden only from a
+ * build with both flags unset.
  *
  *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local NEXT_PUBLIC_SUPABASE_ANON_KEY=anon \
  *     NEXT_DIST_DIR=.next-build npx next build && NEXT_DIST_DIR=.next-build npx next start -p 3124
@@ -82,6 +94,7 @@ import {
   localDate,
   npCalls,
   paywallV2Mode,
+  termsGoldenWritable,
   trialBookings,
   trialCopyOn,
   v2For,
@@ -126,7 +139,7 @@ const browser = await chromium.launch({ args: ["--font-render-hinting=none"] });
  * bottom} in px, set through the devtools protocol as an installed iPhone
  * reports it (DESIGN.md:33).
  */
-async function open({ app, plan = "free", seen = null, w = 390, h = 844, watchMain = false, store = null, anon = false, agent = UA, insets = null }) {
+async function open({ app, plan = "free", seen = null, w = 390, h = 844, watchMain = false, watchPlan = false, store = null, anon = false, agent = UA, insets = null }) {
   resetPlan(plan);
   billingMode.checkout = "account";
   const context = await browser.newContext({
@@ -156,6 +169,23 @@ async function open({ app, plan = "free", seen = null, w = 390, h = 844, watchMa
       const look = () => {
         const m = document.querySelector("main");
         if (m) window.__everSaid += `\n${m.textContent}`;
+      };
+      new MutationObserver(look).observe(document, { subtree: true, childList: true, characterData: true });
+    });
+  }
+  if (watchPlan) {
+    // Every text Settings' plan row and You's card ever held, with when
+    // (the page's clock, StoreKit's calls carry the same): a date drawn
+    // for one frame and replaced is still caught (#783).
+    await context.addInitScript(() => {
+      window.__planSaid = [];
+      const last = {};
+      const look = () => {
+        for (const [key, sel] of [["row", '[data-look="manage-plan"]'], ["card", '[data-look="plan-card"]']]) {
+          const text = (document.querySelector(sel)?.textContent ?? "").replace(/\s+/g, " ").trim();
+          if (text && text !== last[key]) window.__planSaid.push({ key, text, t: performance.now(), path: location.pathname });
+          last[key] = text;
+        }
       };
       new MutationObserver(look).observe(document, { subtree: true, childList: true, characterData: true });
     });
@@ -570,6 +600,235 @@ for (const [w, h] of [[320, 568], [375, 667], [430, 932]]) {
   await context.close();
 }
 
+// Terms' App Store section and the free trial (#785, #793; COPY-RULES, True
+// or gone). StoreKit gives an eligible buyer the free week whichever sheet
+// sold it, so the section follows StoreKit's product read, in every shell
+// and under every flag: where Premium has an introductory offer (eligible
+// or not), and once the read has failed or outlived its 4 s ceiling,
+// Billing, Renewal and Cancelling say what a trial does, Cancelling in
+// Help's own sentence; while the read is out inside the ceiling they are
+// held as a skeleton (#797), so where StoreKit then says there is no offer
+// no frame ever drew the trial's lines, and the section is the one 1.0.0
+// was reviewed with, byte for byte against
+// scripts/golden/terms-app-store-v1.html. GOLDEN_WRITE=1 writes that file
+// from the 1.0 shell with no offer, and only from a flags-unset build whose
+// section says no trial (`termsGoldenWritable`, #794).
+/** Every state Terms' App Store section is drawn in, from its first (#797): "held", or its first three lines' words. */
+function recordTerms() {
+  const frames = (window.__termsFrames = []);
+  const read = () => {
+    const ul = document.querySelector('[data-look="terms-app-store"]');
+    if (!ul) return;
+    const held = ul.getAttribute("aria-busy") === "true" || !!ul.querySelector('[data-look="terms-held"]');
+    const said = held ? "held" : [...ul.children].slice(0, 3).map((li) => (li.textContent ?? "").replace(/\s+/g, " ").trim()).join(" | ");
+    if (frames[frames.length - 1] !== said) frames.push(said);
+  };
+  new MutationObserver(read).observe(document, { subtree: true, childList: true, characterData: true, attributes: true });
+}
+{
+  const TERMS_GOLDEN = fileURLToPath(new URL("./golden/terms-app-store-v1.html", import.meta.url));
+  const writing = process.env.GOLDEN_WRITE === "1";
+  const TRIAL_LINES = [
+    "Billing. Apple charges your Apple Account when you confirm the purchase, or when the free trial ends if you start with one, then again each month on the day it renews.",
+    "Renewal. It renews automatically until you turn renewal off, at least 24 hours before the end of the free trial or the month you've paid for.",
+    "Cancelling. In Ethos, Settings, Plan, Manage plan, then Manage subscription opens your Apple Account's subscriptions, where you cancel. Cancelled in a free trial, Premium runs to the trial's last day. A paid month runs to its end.",
+  ];
+  const items = (html) =>
+    html
+      .split(/<li\b/)
+      .slice(1)
+      .map((li) => li.replace(/^[^>]*>/, "").replace(/<[^>]*>/g, "").replace(/&#x27;|&apos;|&#39;/g, "'").replace(/\s+/g, " ").trim());
+  /**
+   * What StoreKit's product says of the offer in each leg, and what the
+   * section must then say. `held`: the read is still out when the section
+   * is first drawn, so its three lines are held until StoreKit answers or
+   * the ceiling passes.
+   */
+  const OFFERS = [
+    { name: "no offer", store: {}, read: "none", trial: false },
+    { name: "no offer, StoreKit answering at 2.5 s", store: { products: "slow", productsDelay: 2500 }, read: "none", trial: false, held: true },
+    { name: "an offer, eligible", store: { intro: "trial" }, read: "offer", trial: true },
+    { name: "an offer, already used", store: { intro: "used" }, read: "offer", trial: true },
+    { name: "StoreKit not answering", store: { products: "hang" }, read: "unknown", trial: true, held: true },
+    { name: "StoreKit failing", store: { products: "fail" }, read: "unknown", trial: true },
+  ];
+  /** lib/native-store.ts INTRO_READ_TIMEOUT_MS: how long the section holds before the trial's conditional lines stand. */
+  const CEILING_MS = 4000;
+  const HELD_LEADS = ["Billing.", "Renewal.", "Cancelling."];
+  for (const [shell, agent] of [["1.0", UA], ["1.0.1", UA_101]]) {
+    for (const offer of OFFERS) {
+      if (writing && (agent !== UA || offer.read !== "none")) continue;
+      const what = `store ${shell}, terms, ${offer.name}`;
+      const { context, page, errors } = await open({ app: true, agent, store: offer.store });
+      await page.addInitScript(recordTerms);
+      const t0 = Date.now();
+      await page.goto(`${BASE}/terms`);
+      if (!writing) {
+        // The first state the section is drawn in, before the page settles (settle waits out a skeleton).
+        await page.waitForSelector('[data-look="terms-app-store"]', { timeout: 5000 }).catch(() => {});
+        const first = await page
+          .locator('[data-look="terms-app-store"]')
+          .evaluate((ul) => {
+            const bars = [...ul.querySelectorAll('[data-look="terms-held"] .skeleton-text')];
+            // Find on Page (Chromium's window.find walks the same rendered text), then select-all and copy.
+            const found = ["free trial", "trial"].filter((w) => {
+              getSelection()?.removeAllRanges();
+              return window.find(w, false, false, true);
+            });
+            getSelection()?.removeAllRanges();
+            const all = document.createRange();
+            all.selectNodeContents(ul);
+            getSelection()?.addRange(all);
+            const copied = getSelection()?.toString() ?? "";
+            getSelection()?.removeAllRanges();
+            return {
+              busy: ul.getAttribute("aria-busy") === "true",
+              leads: [...ul.querySelectorAll('[data-look="terms-held"]')].map((li) => (li.querySelector("span")?.textContent ?? "").trim()),
+              words: [...ul.querySelectorAll('[data-look="terms-held"]')].every((li) => !!li.querySelector(".skeleton-text[aria-hidden]")),
+              letters: bars.map((b) => b.textContent ?? "").join(" ").match(/\p{L}+/gu)?.slice(0, 6) ?? [],
+              select: bars.map((b) => getComputedStyle(b).userSelect || getComputedStyle(b).webkitUserSelect),
+              found,
+              copiedTrial: /trial/i.test(copied),
+            };
+          })
+          .catch(() => null);
+        const early = Date.now() - t0 < CEILING_MS - 500;
+        if (offer.held) {
+          ok(`${what}: while StoreKit's read is out, Billing, Renewal and Cancelling are held: their leads, their words as bars, the list busy`, early && !!first && first.busy && JSON.stringify(first.leads) === JSON.stringify(HELD_LEADS) && first.words, `${Date.now() - t0} ms ${JSON.stringify(first)}`);
+          // #801: the bars are sized without the trial's words, so nothing held can be found, selected or copied.
+          ok(`${what}: the held bars carry no words: Find on Page, select-all and copy meet no "trial"`, early && !!first && first.letters.length === 0 && first.found.length === 0 && !first.copiedTrial && first.select.length === 3 && first.select.every((s) => s === "none"), `${Date.now() - t0} ms ${JSON.stringify(first && { letters: first.letters, found: first.found, copiedTrial: first.copiedTrial, select: first.select })}`);
+        }
+        if (offer.name === "StoreKit failing") {
+          ok(`${what}: a failed read holds nothing: the trial's conditional lines stand at once`, early && !!first && !first.busy && first.leads.length === 0, `${Date.now() - t0} ms ${JSON.stringify(first)}`);
+        }
+        // Then StoreKit's answer, or the ceiling.
+        await page.waitForSelector('[data-look="terms-app-store"]:not([aria-busy])', { timeout: CEILING_MS + 4000 }).catch(() => {});
+      }
+      await settle(page);
+      await page.waitForFunction((want) => document.querySelector("[data-terms-intro]")?.getAttribute("data-terms-intro") === want, offer.read, { timeout: 5000 }).catch(() => {});
+      const read = await page.getAttribute("[data-terms-intro]", "data-terms-intro").catch(() => null);
+      const html = await page.locator('[data-look="terms-app-store"]').evaluate((el) => el.outerHTML).catch(() => null);
+      if (!html) {
+        ok(`${what}: the App Store's section is drawn`, false);
+        await context.close();
+        continue;
+      }
+      const now = normalise(html);
+      const lines = items(now);
+      if (writing) {
+        const may = termsGoldenWritable({ v2Flag: process.env.NEXT_PUBLIC_APP_PAYWALL_V2, trialCopyFlag: process.env.NEXT_PUBLIC_APP_TRIAL_COPY, lines });
+        if (may) writeFileSync(TERMS_GOLDEN, now);
+        ok(may ? `${what}: golden written` : `${what}: golden NOT written: only a flags-unset build whose section says no trial writes it`, may);
+      } else {
+        ok(`${what}: the product read is "${offer.read}"`, read === offer.read, String(read));
+        const want = existsSync(TERMS_GOLDEN) ? readFileSync(TERMS_GOLDEN, "utf8") : null;
+        const frames = (await page.evaluate(() => window.__termsFrames).catch(() => null)) ?? [];
+        if (!offer.trial) {
+          ok(`${what}: the section as 1.0.0 was reviewed with it, byte for byte`, want === now, want === null ? "no golden file" : want === now ? "" : firstDifference(want, now));
+          ok(`${what}: not a word of the trial`, !lines.some((l) => /\btrial\b/i.test(l)), lines.find((l) => /\btrial\b/i.test(l)) ?? "");
+          // #797: from the first frame drawn, held or 1.0.0's lines, never the trial's first.
+          const golden3 = want ? items(want).slice(0, 3).join(" | ") : null;
+          ok(`${what}: from the first frame, held or 1.0.0's own lines: the trial's lines never drawn first`, frames.length > 0 && frames.every((f) => f === "held" || f === golden3), frames.map((f) => f.slice(0, 90)).join(" || "));
+        } else {
+          ok(`${what}: Billing, Renewal and Cancelling say the free trial`, TRIAL_LINES.every((l) => lines.includes(l)), lines.slice(0, 3).join(" | "));
+          if (offer.held) ok(`${what}: held first, then the trial's lines once the ceiling passed, and never v1's`, frames[0] === "held" && frames.at(-1) === TRIAL_LINES.join(" | ") && !frames.some((f) => /when you confirm the purchase, then again/.test(f)), frames.map((f) => f.slice(0, 90)).join(" || "));
+          ok(`${what}: never "charges ... when you confirm the purchase, then again", never "to the end of the month you've paid for" alone`, !lines.some((l) => /when you confirm the purchase, then again|stays on to the end of the month you've paid for/.test(l)), lines.slice(0, 3).join(" | "));
+          const rest = want ? items(want).slice(3) : null;
+          ok(`${what}: the other four lines as they were`, !!rest && JSON.stringify(lines.slice(3)) === JSON.stringify(rest), JSON.stringify(lines.slice(3)).slice(0, 200));
+          // COPY-RULES (copyRules is defined further down, after this leg runs).
+          const hit = lines.join(" ").match(/\u2014|\b(gym|workouts?|drills?|reps?|training)\b/i);
+          ok(`${what}: no em dash and none of the banned words`, !hit, hit?.[0] ?? "");
+        }
+      }
+      ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+      await context.close();
+    }
+  }
+  // The date line sits above the section, outside the golden: the page says when Terms last changed.
+  if (!writing) {
+    const { context, page } = await open({ app: true, store: {} });
+    await page.goto(`${BASE}/terms`);
+    await settle(page);
+    // `straight` is defined further down; this runs before it.
+    const main = ((await said(page, "main")) ?? "").replace(/\s+/g, " ");
+    ok("store, terms: \"Last updated 16 December 2026\", the day the App Store section's trial lines changed", main.includes("Last updated 16 December 2026"), (main.match(/Last updated [^.]{0,30}/) ?? [""])[0]);
+    await context.close();
+  }
+}
+
+// Help's "How do I cancel Premium?" (#798): StoreKit gives an eligible
+// buyer the free week whichever sheet sold it, so in every app shell and
+// under every flag Help says what a cancelled trial keeps and what a paid
+// month keeps, never "the month you paid for" alone, to an account with no
+// plan (#800); the web keeps its own.
+// (GOLDEN_WRITE is declared further down; this runs before it.)
+if (process.env.GOLDEN_WRITE !== "1") {
+  const HOW = "Settings, Plan, Manage plan, then Manage subscription, which opens Apple's subscriptions. Cancel there.";
+  for (const [shell, agent] of [["1.0", UA], ["1.0.1", UA_101], ["web", null]]) {
+    const what = `${shell === "web" ? "web" : `store ${shell}`}, Help`;
+    const { context, page, errors } = await open(agent ? { app: true, agent, store: { intro: "trial" } } : { app: false });
+    await page.goto(`${BASE}/settings/help`);
+    await settle(page);
+    await page.getByText("How do I cancel Premium?").first().click({ timeout: 3000 }).catch(() => {});
+    await sleep(300);
+    const main = ((await said(page, "main")) ?? "").replace(/[‘’]/g, "'").replace(/\s+/g, " ");
+    const at = main.indexOf("How do I cancel Premium?");
+    const answer = at >= 0 ? main.slice(at, at + 260) : "(no How do I cancel Premium?)";
+    if (agent) {
+      ok(`${what}: "How do I cancel Premium?" says a trial's last day and a paid month's end, never "the month you paid for" alone`, main.includes(`${HOW} Cancelled in a free trial, Premium runs to the trial's last day. A paid month runs to its end.`) && !/the month you paid for/.test(main), answer);
+    } else {
+      ok(`${what}: "How do I cancel Premium?" is the web's Cancel plan, as it was`, main.includes("Settings, Plan, Manage plan, then Cancel plan. Premium runs to the end of the month you paid for.") && !/Apple's subscriptions/.test(main), answer);
+    }
+    ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+    await context.close();
+  }
+}
+
+// Help's "How do I cancel Premium?" by where Premium came from (#800), as
+// the have shelf answers it (#792, #796): Apple's subscriptions only for
+// an App Store plan or no plan in the app, Manage plan's Cancel plan for a
+// plan bought on the web, with what its confirm says for one whose renewal
+// was declined, and no question for a code, which has no plan (Settings,
+// Plan: "Premium, from a code", no Manage plan). Every frame is watched:
+// an answer drawn for one frame inside a closed question is still caught.
+if (process.env.GOLDEN_WRITE !== "1") {
+  const APPLE_WAY = "Settings, Plan, Manage plan, then Manage subscription, which opens Apple's subscriptions. Cancel there. Cancelled in a free trial, Premium runs to the trial's last day. A paid month runs to its end.";
+  const WEB_WAY = "Settings, Plan, Manage plan, then Cancel plan. Premium runs to the end of the month you paid for.";
+  const DECLINED_WAY = "Settings, Plan, Manage plan, then Cancel plan. Your plan ends now, and the declined charge is cancelled.";
+  const SOURCES = [
+    { name: "Premium from a code", plan: "code", want: null },
+    { name: "an App Store plan", plan: "free", apple: "renews", want: APPLE_WAY },
+    { name: "a web plan", plan: "active3", want: WEB_WAY },
+    { name: "a web plan whose renewal was declined", plan: "pastdue", want: DECLINED_WAY },
+  ];
+  for (const app of [true, false]) {
+    for (const source of SOURCES) {
+      const what = `${app ? "store 1.0" : "web"}, Help, ${source.name}`;
+      const store = app ? (source.apple ? { apple: source.apple } : {}) : null;
+      const { context, page, errors } = await open({ app, plan: source.plan, store, watchMain: true });
+      if (!app && source.apple) await appleRoutes(context, { apple: source.apple });
+      await page.goto(`${BASE}/settings/help`);
+      await settle(page);
+      const asked = page.getByText("How do I cancel Premium?").first();
+      if (await asked.count()) await asked.click({ timeout: 3000 }).catch(() => {});
+      await sleep(300);
+      const main = ((await said(page, "main")) ?? "").replace(/[‘’]/g, "'").replace(/\s+/g, " ");
+      const ever = (await page.evaluate(() => window.__everSaid ?? "")).replace(/[‘’]/g, "'").replace(/\s+/g, " ");
+      const at = main.indexOf("How do I cancel Premium?");
+      const answer = at >= 0 ? main.slice(at, at + 260) : "(no How do I cancel Premium?)";
+      const others = [APPLE_WAY, WEB_WAY, DECLINED_WAY].filter((a) => a !== source.want);
+      if (source.want === null) {
+        ok(`${what}: no "How do I cancel Premium?": a code has no plan to cancel`, at < 0 && !/Manage subscription|Cancel plan/.test(main), answer);
+      } else {
+        ok(`${what}: "How do I cancel Premium?" is that source's own answer`, at >= 0 && main.slice(at + "How do I cancel Premium?".length).trimStart().startsWith(source.want), answer);
+      }
+      ok(`${what}: from the first frame, no other source's answer`, !others.some((a) => ever.includes(a)), others.find((a) => ever.includes(a))?.slice(0, 90) ?? "");
+      ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+      await context.close();
+    }
+  }
+}
+
 // Settings, Plan: Restore purchases only where the App Store sells.
 for (const store of [{ owned: true }, null]) {
   const { context, page } = await open({ app: true, store });
@@ -823,6 +1082,9 @@ const HOW_TO_CANCEL = "Settings, Plan, Manage plan, then Manage subscription, wh
 const V1_TERMS = "Renews monthly at US$9.99 until you cancel. Billed to your Apple Account.";
 const TRIAL_TERMS = "7 days free, then renews monthly at US$9.99 until you cancel. Billed to your Apple Account.";
 const MANTRA = "Money never buys stars, streaks, or a higher score.";
+/** lib/paywall-v2-copy.ts SHEET_V2_COPY's two refund answers: Apple's, and the web Terms' rule for a plan bought on the web. */
+const APPLE_REFUND = "Apple takes every payment in the app, so refunds go through Apple: reportaproblem.apple.com, then Request a refund.";
+const WEB_REFUND = "Ethos refunds part of a month only where the Australian Consumer Law says it must. Ask at hello@speakethos.com.";
 /** A date as the sheet writes one ("Mon 21 Dec"). */
 const DATE_WORD = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2}\b/;
 /** CLAUDE.md's banned words, as words. */
@@ -1406,7 +1668,12 @@ if (V2_SHELLS.length > 0 && !GOLDEN_WRITE) {
     { name: "pending", open: { store: { intro: "trial", purchase: "pending", notify: "granted" } }, tap: "subscribe", says: "Waiting for approval. Premium switches on once the purchase is approved.", noRemind: true, noCancelBy: true, noDates: true },
     { name: "kept", open: { store: { intro: "trial", verify: "down", notify: "granted" } }, tap: "subscribe", says: "Ethos couldn't confirm the purchase yet. It's kept, and checked again when Ethos next opens.", noRemind: true, noCancelBy: true, noDates: true, oneTap: true, unfinished: true },
     { name: "other", open: { store: { intro: "trial", verify: "other" } }, tap: "subscribe", says: "This plan is on another Ethos account, t•••@gmail.com.", links: ["Sign in to it"], buttons: ["Not now"], unfinished: true },
-    { name: "have", open: { plan: "code", store: { intro: "trial" } }, says: "Premium is on this account.", noSubscribe: true },
+    // Premium already on, from each source (#792): a code, an App Store plan, a plan bought on the web.
+    { name: "have (a code)", open: { plan: "code", store: { intro: "trial" } }, says: "Premium is on this account.", noSubscribe: true, haveQuestions: true, haveCancel: null },
+    { name: "have (an App Store plan)", open: { store: { intro: "trial", apple: "renews" } }, says: "Premium is on this account.", noSubscribe: true, haveQuestions: true, haveCancel: "apple" },
+    { name: "have (a plan bought on the web)", open: { plan: "active3", store: { intro: "trial" } }, says: "Premium is on this account.", noSubscribe: true, haveQuestions: true, haveCancel: "web" },
+    // A web plan whose renewal was declined: Stripe retries it and Premium stays on, but Cancel plan ends it now (#796).
+    { name: "have (a web plan whose renewal was declined)", open: { plan: "pastdue", store: { intro: "trial" } }, says: "Premium is on this account.", noSubscribe: true, haveQuestions: true, haveCancel: "declined" },
     { name: "failed", open: { store: { intro: "trial", purchase: "fail" } }, tap: "subscribe", says: "The purchase didn't go through. Try again.", alert: true },
     { name: "testOnly", open: { store: { intro: "trial", verify: "testOnly" } }, tap: "subscribe", says: "Test purchases unlock Premium on test accounts only." },
     { name: "none", open: { store: { intro: "trial", owned: false } }, tap: "restore", says: "No App Store plan is running on this Apple Account." },
@@ -1454,12 +1721,67 @@ if (V2_SHELLS.length > 0 && !GOLDEN_WRITE) {
         qs.slice(qs.indexOf("How do I cancel?"), qs.indexOf("How do I cancel?") + 260)
       );
     }
+    if (state.haveQuestions) {
+      // Premium already on (#784): nothing on this sheet starts a trial, so
+      // nothing on it says a trial's date, though StoreKit still offers one.
+      ok(`${what}: no timeline and no cancel-by line`, !(await hasLook(page, "paywall-timeline")) && !(await hasLook(page, "paywall-cancel-by")));
+      const forget = await hasLook(page, "paywall-q-forget");
+      const worth = await ask(page, "worth");
+      const cancel = state.haveCancel ? await ask(page, "cancel") : null;
+      const refund = await ask(page, "refund");
+      const qs = straight(await said(page, inV2("paywall-questions")));
+      ok(`${what}: the Questions say no date and no trial to start, never the forget question`, !forget && !DATE_WORD.test(qs) && !/decide by|books a reminder|Cancel by|After you start/.test(qs), (qs.match(new RegExp(`.{0,60}(${DATE_WORD.source}|decide by|After you start).{0,20}`)) ?? [qs.slice(0, 200)])[0]);
+      const busy = /On \d+ of your last 14 days you went past the free 3 scored recordings\./;
+      ok(`${what}: "Is it worth it?" is the no-trial answer`, !!worth && worth.open && (busy.test(worth.text) || worth.text.includes("Free keeps 3 scored recordings a day and the last 7 days of your Log. The list above is what Premium adds.")), worth?.text.slice(0, 240));
+      const at = qs.indexOf("How do I cancel?");
+      const theCancel = at >= 0 ? qs.slice(at, at + 260) : "(no How do I cancel?)";
+      if (state.haveCancel === "apple") {
+        ok(`${what}: "How do I cancel?" is Help's App Store answer on this shell, true of a trial and a paid month`, !!cancel && cancel.open && qs.includes(`${HOW_TO_CANCEL} Cancelled in a free trial, Premium runs to the trial's last day. A paid month runs to its end.`) && !/the month you paid for/.test(qs), theCancel);
+      } else if (state.haveCancel === "web") {
+        ok(`${what}: "How do I cancel?" is Help's web answer, Manage plan's Cancel plan: never Apple's subscriptions`, !!cancel && cancel.open && qs.includes("Settings, Plan, Manage plan, then Cancel plan. Premium runs to the end of the month you paid for.") && !/Apple's subscriptions|Manage subscription|free trial/.test(qs), theCancel);
+      } else if (state.haveCancel === "declined") {
+        // Cancel plan on a declined plan ends it at once (lib/plan-view.ts appConfirmBody): never "the month you paid for".
+        ok(`${what}: "How do I cancel?" is Cancel plan with what it does to a declined plan, as its confirm says: ends now, never "the month you paid for"`, !!cancel && cancel.open && qs.includes("Settings, Plan, Manage plan, then Cancel plan. Your plan ends now, and the declined charge is cancelled.") && !/the month you paid for|Apple's subscriptions|Manage subscription|free trial/.test(qs), theCancel);
+      } else {
+        ok(`${what}: nothing to cancel, so no "How do I cancel?": no Apple subscription and no plan to cancel`, !(await hasLook(page, "paywall-q-cancel")) && at < 0 && !/Apple's subscriptions|Manage subscription|Cancel plan/.test(qs), theCancel);
+        ok(`${what}: no question held for an answer that never comes`, (await page.locator(inV2("paywall-q-hold")).count()) === 0);
+      }
+      // "Can I get a refund?" by who took the payment (#796): Apple's for an App Store plan, the web Terms' rule for a web plan, none for a code.
+      const r = qs.indexOf("Can I get a refund?");
+      const theRefund = r >= 0 ? qs.slice(r, r + 200) : "(no Can I get a refund?)";
+      if (state.haveCancel === "apple") {
+        ok(`${what}: "Can I get a refund?" is Apple's: Apple took the payment`, !!refund && refund.open && qs.includes(APPLE_REFUND), theRefund);
+      } else if (state.haveCancel === "web" || state.haveCancel === "declined") {
+        ok(`${what}: "Can I get a refund?" is the web Terms' rule, never Apple's page: Ethos took the payment`, !!refund && refund.open && qs.includes(WEB_REFUND) && !/reportaproblem|refunds go through Apple/.test(qs), theRefund);
+      } else {
+        ok(`${what}: no "Can I get a refund?": a code paid nothing`, !(await hasLook(page, "paywall-q-refund")) && r < 0 && !/reportaproblem|Australian Consumer Law/.test(qs), theRefund);
+      }
+    }
     if (state.unfinished) ok(`${what}: kept unfinished`, (await npCalls(page, "finishTransaction")).length === 0);
     const taps = (await measure(page))?.taps ?? [];
     ok(`${what}: ${state.oneTap ? "exactly one" : "at most one"} filled tap`, state.oneTap ? taps.length === 1 : taps.length <= 1, taps.join(" | "));
     ok(`${what}: no Demos on the sheet`, (await demos(page)).inside === 0);
     copyRules(what, text);
     ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+    // Settings, Plan names the same source the have shelf's answer does (#792).
+    if (state.haveCancel === "web" || state.haveCancel === "declined") {
+      await page.goto(`${BASE}/settings/plan`);
+      await settle(page);
+      await page.locator('[data-look="manage-plan"]').first().click({ timeout: 5000 }).catch(() => {});
+      await page.waitForSelector('[data-look="cancel-plan"]', { timeout: 5000 }).catch(() => {});
+      ok(`${what}: and Settings, Plan, Manage plan does offer Cancel plan for it in the app`, (await page.locator('[data-look="cancel-plan"]').count()) === 1);
+      // Its confirm says what the sheet's answer said the cancel does, before the tap.
+      await page.locator('[data-look="cancel-plan"]').first().click({ timeout: 3000 }).catch(() => {});
+      const confirm = straight(await page.locator('[aria-labelledby="manage-confirm-head"]').first().innerText({ timeout: 3000 }).catch(() => ""));
+      const does = state.haveCancel === "declined" ? "Your plan ends now, and the declined charge is cancelled." : "Premium runs to";
+      ok(`${what}: and Cancel plan's confirm says what the sheet said it does ("${does.slice(0, 40)}")`, confirm.includes(does), confirm.slice(0, 160));
+    }
+    if (state.haveCancel === null) {
+      await page.goto(`${BASE}/settings/plan`);
+      await settle(page);
+      const main = straight(await said(page, "main"));
+      ok(`${what}: and Settings, Plan says "Premium, from a code" with no Manage plan`, main.includes("Premium, from a code") && (await page.locator('[data-look="manage-plan"]').count()) === 0, main.slice(0, 200));
+    }
     await context.close();
   }
 
@@ -1576,6 +1898,82 @@ if (V2_SHELLS.length > 0 && !GOLDEN_WRITE) {
     await page.waitForFunction((want) => document.querySelector('[data-look="plan-card"]')?.textContent?.includes(want), `Free trial, then renews ${endShort}`, { timeout: 5000 }).catch(() => {});
     const card = straight(await said(page, '[data-look="plan-card"]'));
     ok(`v2 ${shell}, You's card in a Sandbox trial: "Free trial, then renews ${endShort}"`, card.includes(`Free trial, then renews ${endShort}`), card.slice(0, 160));
+    ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+    await context.close();
+  }
+  // The same Sandbox trial with StoreKit slow to answer (#783): no plan
+  // surface draws Apple's 3-minute end first. Settings, Plan holds its
+  // skeleton until StoreKit has said the offer's period, then draws the
+  // customer's end; a page opened after that (You, by its tab) draws it
+  // from its first frame and asks StoreKit nothing.
+  {
+    const DELAY = 1500;
+    const end = weekFrom(Date.parse(SANDBOX_TRIAL_START));
+    const endShort = dayLabel(localDate(end, ZONE));
+    const apples = dayLabel(localDate(Date.parse(APPLE_ROWS.trialSandbox.expires_at), ZONE));
+    const what = `v2 ${shell}, Settings, Plan in a Sandbox trial, StoreKit ${DELAY}ms slow`;
+    const { context, page, errors } = await v2({ watchPlan: true, store: { apple: "trialSandbox", intro: "used", notify: "granted", products: "slow", productsDelay: DELAY } });
+    await page.goto(`${BASE}/settings/plan`);
+    await page.waitForFunction((want) => document.querySelector('[data-look="manage-plan"]')?.textContent?.includes(want), `Free trial, then renews ${endShort}`, { timeout: 10000 }).catch(() => {});
+    await sleep(600);
+    const saidRow = (await page.evaluate(() => window.__planSaid ?? [])).filter((x) => x.key === "row");
+    const asked = await npCalls(page, "getProducts");
+    ok(`${what}: the first plan line drawn is the customer's, "Free trial, then renews ${endShort}"`, saidRow.length > 0 && saidRow[0].text.includes(`Free trial, then renews ${endShort}`), saidRow.map((x) => x.text).join(" | ").slice(0, 240));
+    ok(`${what}: Apple's ${apples} never drawn, not for a frame`, saidRow.every((x) => !x.text.includes(apples)), saidRow.map((x) => x.text).join(" | ").slice(0, 240));
+    ok(`${what}: held until StoreKit answered: the line comes ${DELAY}ms after the read, never before`, asked.length === 1 && saidRow.length > 0 && saidRow[0].t >= asked[0].t + DELAY - 50, JSON.stringify({ asked: asked.map((c) => Math.round(c.t)), first: saidRow[0] ? Math.round(saidRow[0].t) : null }));
+    const main = straight(await said(page, "main"));
+    ok(`${what}: then the cancel-by line and the reminder row`, main.includes("and it stays free.") && (await page.locator('[data-look="plan-trial-remind"]').count()) === 1, main.slice(0, 240));
+    // You, by its tab: a move inside the app, the period already held.
+    const from = (await page.evaluate(() => window.__planSaid.length)) ?? 0;
+    await page.locator('nav a[href="/you"]').first().click({ timeout: 5000 }).catch(() => {});
+    await page.waitForFunction((want) => document.querySelector('[data-look="plan-card"]')?.textContent?.includes(want), `Free trial, then renews ${endShort}`, { timeout: 10000 }).catch(() => {});
+    await sleep(600);
+    const saidCard = (await page.evaluate(() => window.__planSaid ?? [])).slice(from).filter((x) => x.key === "card");
+    ok(`v2 ${shell}, You's card after it, by its tab: the customer's end from the first frame, with no second StoreKit read`, saidCard.length > 0 && saidCard.every((x) => x.text.includes(`Free trial, then renews ${endShort}`)) && (await npCalls(page, "getProducts")).length === 1, `${saidCard.map((x) => x.text).join(" | ").slice(0, 200)}; ${(await npCalls(page, "getProducts")).length} reads; ${page.url()}`);
+    ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+    await context.close();
+  }
+  // StoreKit never answers: the hold ends at the read's timeout and Apple's
+  // own end stands, as it did before #779; the next page asks again (#783).
+  {
+    const apples = dayLabel(localDate(Date.parse(APPLE_ROWS.trialSandbox.expires_at), ZONE));
+    const what = `v2 ${shell}, Settings, Plan in a Sandbox trial, StoreKit never answering`;
+    const { context, page, errors } = await v2({ watchPlan: true, store: { apple: "trialSandbox", intro: "used", notify: "granted", products: "hang" } });
+    await page.goto(`${BASE}/settings/plan`);
+    await page.waitForFunction(() => !!document.querySelector('[data-look="manage-plan"]')?.textContent?.trim(), null, { timeout: 12000 }).catch(() => {});
+    await sleep(300);
+    const saidRow = (await page.evaluate(() => window.__planSaid ?? [])).filter((x) => x.key === "row");
+    const asked = await npCalls(page, "getProducts");
+    ok(`${what}: the skeleton ends: Apple's own end, "Free trial, then renews ${apples}", after the read gives up (2 to 5s)`, saidRow.length > 0 && saidRow[0].text.includes(`Free trial, then renews ${apples}`) && asked.length === 1 && saidRow[0].t - asked[0].t >= 1900 && saidRow[0].t - asked[0].t <= 6000, JSON.stringify({ first: saidRow[0]?.text.slice(0, 60), after: saidRow[0] && asked[0] ? Math.round(saidRow[0].t - asked[0].t) : null }));
+    await page.locator('nav a[href="/you"]').first().click({ timeout: 5000 }).catch(() => {});
+    await page.waitForFunction(() => /\/you$/.test(location.pathname), null, { timeout: 8000 }).catch(() => {});
+    await sleep(1200);
+    ok(`${what}: the next page asks StoreKit again`, (await npCalls(page, "getProducts")).length === 2, `${(await npCalls(page, "getProducts")).length} reads`);
+    ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+    await context.close();
+  }
+  // StoreKit answers after the read gave up (#791): Apple's end stands at
+  // the timeout, and when the late answer lands the same page switches to
+  // the customer's end, cancel-by line and reminder row, with no move.
+  {
+    const DELAY = 5500;
+    const end = weekFrom(Date.parse(SANDBOX_TRIAL_START));
+    const endShort = dayLabel(localDate(end, ZONE));
+    const cb = dayLabel(cancelByDate(end, ZONE));
+    const apples = dayLabel(localDate(Date.parse(APPLE_ROWS.trialSandbox.expires_at), ZONE));
+    const what = `v2 ${shell}, Settings, Plan in a Sandbox trial, StoreKit answering after the timeout (${DELAY}ms)`;
+    const { context, page, errors } = await v2({ watchPlan: true, store: { apple: "trialSandbox", intro: "used", notify: "granted", products: "slow", productsDelay: DELAY } });
+    await page.goto(`${BASE}/settings/plan`);
+    await page.waitForFunction((want) => document.querySelector('[data-look="manage-plan"]')?.textContent?.includes(want), `Free trial, then renews ${endShort}`, { timeout: 12000 }).catch(() => {});
+    await sleep(600);
+    const saidRow = (await page.evaluate(() => window.__planSaid ?? [])).filter((x) => x.key === "row");
+    const asked = await npCalls(page, "getProducts");
+    const trace = JSON.stringify(saidRow.map((x) => ({ text: x.text.slice(0, 48), after: asked[0] ? Math.round(x.t - asked[0].t) : null, path: x.path })));
+    ok(`${what}: held, then Apple's ${apples} only once the read gives up (2 to 5s), never before`, saidRow.length > 0 && asked.length > 0 && saidRow[0].text.includes(`Free trial, then renews ${apples}`) && saidRow[0].t - asked[0].t >= 1900 && saidRow[0].t - asked[0].t < DELAY - 200, trace.slice(0, 400));
+    const last = saidRow.at(-1);
+    ok(`${what}: then the customer's end, "Free trial, then renews ${endShort}", when StoreKit answers, on the same page`, !!last && last.text.includes(`Free trial, then renews ${endShort}`) && last.t >= asked[0].t + DELAY - 50 && saidRow.every((x) => x.path === "/settings/plan") && asked.length === 1, trace.slice(0, 400));
+    const main = straight(await said(page, "main"));
+    ok(`${what}: with "Cancel by ${cb} and it stays free." and the reminder row`, main.includes(`Cancel by ${cb} and it stays free.`) && (await page.locator('[data-look="plan-trial-remind"]').count()) === 1, main.slice(0, 300));
     ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
     await context.close();
   }

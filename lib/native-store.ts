@@ -39,6 +39,7 @@
  */
 import type { NativePurchasesPlugin, PURCHASE_TYPE, Transaction as CapgoTransaction } from "@capgo/native-purchases";
 import { forgetProfile } from "./held";
+import { withTimeout } from "./load";
 import { isNativeApp, nativePlatform } from "./native";
 import { supabaseBrowser } from "./supabase-browser";
 
@@ -229,6 +230,8 @@ function loadPlugin(): Promise<{ plugin: NativePurchasesPlugin } | null> {
 export function resetStoreForTests(): void {
   loading = null;
   introPeriodRead = null;
+  introPeriodHeld = null;
+  introListeners.clear();
   shellStarted = false;
   inFlight.clear();
 }
@@ -366,28 +369,84 @@ export async function products(ids: readonly string[]): Promise<ProductsResult> 
 }
 
 let introPeriodRead: Promise<StoreIntroOffer["period"] | null> | null = null;
+/** The period once StoreKit has said it, for the rest of the page load (`heldIntroPeriod`). */
+let introPeriodHeld: StoreIntroOffer["period"] | null = null;
+/** Plan surfaces still waiting for the period after their read gave up (`onIntroPeriod`). */
+const introListeners = new Set<(period: StoreIntroOffer["period"]) => void>();
+
+/**
+ * How long a plan surface waits for StoreKit's period before Apple's own
+ * end stands (#783): a Sandbox round trip often takes a second or more,
+ * and a read that never answers must not hold the plan's skeleton for
+ * the rest of the page load.
+ */
+export const INTRO_READ_TIMEOUT_MS = 4000;
 
 /**
  * Premium's introductory offer period as StoreKit gives it to this phone,
- * or null (no store, no offer, a failed read). Only for a free trial in
- * Sandbox, whose App Store row holds Apple's shortened end (a week in 3
- * minutes): the plan surfaces add this period to the trial's start, as the
- * sheet does (lib/trial.ts `rowTrialEnd`, #779). The period is the
- * product's, so it is there after the trial has spent the eligibility.
- * One read a page load; a null is asked again next time.
+ * or null (no store, no offer, a failed read, or no answer within `ms`).
+ * Only for a free trial in Sandbox, whose App Store row holds Apple's
+ * shortened end (a week in 3 minutes): the plan surfaces add this period
+ * to the trial's start, as the sheet does (lib/trial.ts `rowTrialEnd`,
+ * #779). The period is the product's, so it is there after the trial has
+ * spent the eligibility.
+ *
+ * One read a page load. A null is asked again next time, and so is a
+ * read that timed out: its cached promise is cleared, so a later mount
+ * retries. An answer that lands after the timeout is still held for the
+ * next page (`heldIntroPeriod`), and told to every surface still
+ * listening (`onIntroPeriod`), so the page that gave up switches to the
+ * customer's end when it lands (#791).
  */
-export function premiumIntroPeriod(): Promise<StoreIntroOffer["period"] | null> {
+export function premiumIntroPeriod(ms: number = INTRO_READ_TIMEOUT_MS): Promise<StoreIntroOffer["period"] | null> {
+  if (introPeriodHeld) return Promise.resolve(introPeriodHeld);
   if (!introPeriodRead) {
-    const read = products([PREMIUM_PRODUCT_ID]).then(
+    const asked = products([PREMIUM_PRODUCT_ID]).then(
       (r) => (r.status === "ok" ? (r.products.find((p) => p.id === PREMIUM_PRODUCT_ID)?.intro?.period ?? null) : null),
       () => null
     );
+    void asked.then((p) => {
+      if (!p) return;
+      introPeriodHeld = p;
+      for (const hear of [...introListeners]) hear(p);
+      introListeners.clear();
+    });
+    const read = withTimeout(asked, ms).catch(() => null);
     introPeriodRead = read;
     void read.then((p) => {
       if (!p && introPeriodRead === read) introPeriodRead = null;
     });
   }
   return introPeriodRead;
+}
+
+/**
+ * The period, if StoreKit has already said it on this page load; null
+ * otherwise. Read synchronously, so a plan surface mounted after the
+ * first read (a move to You, then Settings) draws the customer's end in
+ * its first frame instead of waiting on StoreKit again (lib/use-plan.ts).
+ */
+export function heldIntroPeriod(): StoreIntroOffer["period"] | null {
+  return introPeriodHeld;
+}
+
+/**
+ * Hear the period when StoreKit says it, however late (#791): a plan
+ * surface whose read gave up at `INTRO_READ_TIMEOUT_MS` draws Apple's end
+ * meanwhile, and switches to the customer's when the answer lands, with
+ * no move to another page. Told at once when it is already held; a late
+ * answer with no offer tells nobody, so Apple's end stands. Returns the
+ * way to stop listening.
+ */
+export function onIntroPeriod(hear: (period: StoreIntroOffer["period"]) => void): () => void {
+  if (introPeriodHeld) {
+    hear(introPeriodHeld);
+    return () => {};
+  }
+  introListeners.add(hear);
+  return () => {
+    introListeners.delete(hear);
+  };
 }
 
 /** Buy `productId` for the account `accountId` (its id is the transaction's `appAccountToken`). */

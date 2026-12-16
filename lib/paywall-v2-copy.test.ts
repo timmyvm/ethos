@@ -2,14 +2,25 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 /* The spine's reads, held or failing, per test (plan 4.2's failed read). */
 const spineRead = vi.hoisted(() => ({ held: null as { created_at: string }[] | null, fetch: (): Promise<{ created_at: string }[]> => Promise.resolve([]) }));
+/* The plan's two reads, per test: the billing row (Stripe) and the App Store row (#792). */
+const planRead = vi.hoisted(() => ({
+  profile: (): Promise<unknown> => Promise.resolve(null),
+  billing: (): Promise<unknown> => Promise.resolve(null),
+  apple: (): Promise<unknown> => Promise.resolve(null),
+}));
 vi.mock("./client-data", () => ({
   heldSpine: () => spineRead.held,
   fetchRepSpine: () => spineRead.fetch(),
+  fetchProfile: () => planRead.profile(),
+  fetchBilling: () => planRead.billing(),
+  fetchApplePlan: () => planRead.apple(),
 }));
 
 import { FREE_DAYS } from "./allowance-copy";
 import { DAILY_GRANT } from "./metering";
-import { NATIVE_CANCEL_ANSWER, NATIVE_CANCEL_ANSWER_TRIAL } from "@/content/settings-help";
+import { FAQ, NATIVE_CANCEL_ANSWER, NATIVE_CANCEL_ANSWER_TRIAL, WEB_CANCEL_ANSWER } from "@/content/settings-help";
+import { appConfirmBody, DECLINED_CANCEL, planView, type PlanView } from "./plan-view";
+import type { AppleRow, BillingRow, ProfileRow } from "./client-data";
 import {
   BUSY_WINDOW_DAYS,
   CANCEL_ANSWER,
@@ -19,14 +30,22 @@ import {
   busyDays,
   busySince,
   cancelByLine,
+  cancelWayOf,
   forgetAnswer,
   headlineFor,
+  helpCancelAnswer,
+  readHelpPlan,
   heldSpineFacts,
   logLine,
   readBusy,
   readSpineFacts,
   remindLabel,
   reminderSetLine,
+  premiumSourceOf,
+  readPremiumWay,
+  sheetCancelAnswer,
+  sheetRefundAnswer,
+  sheetDates,
   spineFacts,
   timelineSteps,
   trialTerms,
@@ -40,6 +59,9 @@ import { shortDate } from "./plan-view";
 afterEach(() => {
   spineRead.held = null;
   spineRead.fetch = () => Promise.resolve([]);
+  planRead.profile = () => Promise.resolve(null);
+  planRead.billing = () => Promise.resolve(null);
+  planRead.apple = () => Promise.resolve(null);
 });
 
 /** Noon on a local day, as the phone reads it. */
@@ -244,6 +266,307 @@ describe("the trial's words (plan 3.2)", () => {
   it("the timeline says no price: the shelf's figure and the terms already say it, twice is enough", () => {
     const steps = timelineSteps({ cancelBy: "Mon 21 Dec", endShort: "Wed 23 Dec", reach: "granted" });
     expect(steps.map((s) => s.what).join(" ")).not.toMatch(/[$€£¥]|\d/);
+  });
+});
+
+describe("which states say the trial's dates", () => {
+  const DATES = { cancelBy: "Mon 21 Dec", endShort: "Wed 23 Dec" };
+
+  it("only while the sheet can still sell the trial: the sell shelf, or the account ask on the way to it", () => {
+    expect(sheetDates({ kind: "sell", outstanding: false, ...DATES })).toEqual(DATES);
+    expect(sheetDates({ kind: "account", outstanding: false, ...DATES })).toEqual(DATES);
+  });
+
+  it("never with Premium already on, another account's plan, or once a purchase is made: nothing there starts a trial", () => {
+    for (const kind of ["have", "other", "inTrial", "inPaid"] as const) {
+      expect(sheetDates({ kind, outstanding: false, ...DATES }), kind).toBeNull();
+    }
+  });
+
+  it("never while a purchase is out (#775), or with no date to say", () => {
+    expect(sheetDates({ kind: "sell", outstanding: true, ...DATES })).toBeNull();
+    expect(sheetDates({ kind: "sell", outstanding: false, cancelBy: null, endShort: "Wed 23 Dec" })).toBeNull();
+    expect(sheetDates({ kind: "sell", outstanding: false, cancelBy: "Mon 21 Dec", endShort: null })).toBeNull();
+  });
+
+  it("Premium already on: the no-trial worth answer", () => {
+    const have = sheetDates({ kind: "have", outstanding: false, ...DATES });
+    expect(worthAnswer({ busy: 0, trial: "7 days", cancelBy: have?.cancelBy ?? null })).toBe(worthAnswer({ busy: 0, trial: null, cancelBy: null }));
+  });
+
+  it("elsewhere How do I cancel? follows the shelf: the trial's words under a trial shelf, v1's otherwise", () => {
+    expect(sheetCancelAnswer("sell", true)).toBe(NATIVE_CANCEL_ANSWER_TRIAL);
+    expect(sheetCancelAnswer("sell", false)).toBe(NATIVE_CANCEL_ANSWER);
+    expect(sheetCancelAnswer("other", false)).toBe(NATIVE_CANCEL_ANSWER);
+  });
+});
+
+/*
+ * "How do I cancel?" with Premium already on (#792): Premium may be an App
+ * Store plan, a plan bought on the web (Stripe) or a code, and only the
+ * first is cancelled in Apple's subscriptions. The answer follows where
+ * it came from, in Help's own words for that source, and the question is
+ * left out where there is nothing to cancel.
+ */
+describe("How do I cancel? with Premium already on, by where Premium came from", () => {
+  const TODAY = new Date(2026, 11, 16, 10);
+  const ON: ProfileRow = { display_name: "Tim", premium: true, premium_until: null, equipped_pose: null };
+  const STRIPE: BillingRow = {
+    status: "active",
+    ladder_month: 3,
+    price_cents: 1099,
+    next_price_cents: 999,
+    current_period_end: new Date(2026, 11, 30).toISOString(),
+    cancel_at_period_end: false,
+  };
+  const APPLE: AppleRow = {
+    original_transaction_id: "2000000999000001",
+    product_id: "com.speakethos.app.premium.monthly",
+    environment: "Production",
+    status: 1,
+    expires_at: new Date(2026, 11, 23).toISOString(),
+    grace_until: null,
+    auto_renew: true,
+    billing_retry: false,
+    revoked_at: null,
+    updated_at: TODAY.toISOString(),
+    in_trial: true,
+    trial_started_at: TODAY.toISOString(),
+    cancelled_in_trial_at: null,
+  };
+
+  it("an App Store plan: Help's App Store answer in its trial words, true of a trial and a paid month", () => {
+    const way = cancelWayOf(planView(ON, null, TODAY, APPLE));
+    expect(way).toBe("apple");
+    expect(sheetCancelAnswer("have", false, way)).toBe(NATIVE_CANCEL_ANSWER_TRIAL);
+    expect(sheetCancelAnswer("have", true, way)).toBe(NATIVE_CANCEL_ANSWER_TRIAL);
+    // Apple wrote Premium and its row couldn't be read: still Apple's.
+    expect(cancelWayOf(planView(ON, null, TODAY, "billed"))).toBe("apple");
+  });
+
+  it("a plan bought on the web: Help's own web answer, Manage plan's Cancel plan, which the app offers for it", () => {
+    const help = FAQ.find((f) => f.q === "How do I cancel Premium?")?.a;
+    expect(WEB_CANCEL_ANSWER).toBe(help);
+    for (const billing of [STRIPE, { ...STRIPE, ladder_month: 9 }]) {
+      const way = cancelWayOf(planView(ON, billing, TODAY, null));
+      expect(way, String(billing.ladder_month)).toBe("web");
+      expect(sheetCancelAnswer("have", true, way)).toBe(WEB_CANCEL_ANSWER);
+    }
+    expect(WEB_CANCEL_ANSWER).not.toMatch(/Apple|Manage subscription/);
+  });
+
+  it("a web plan whose renewal was declined: Cancel plan ends it now and cancels the declined charge, as its confirm says, never 'the month you paid for'", () => {
+    for (const status of ["past_due", "unpaid"]) {
+      const view = planView(ON, { ...STRIPE, status }, TODAY, null);
+      const way = cancelWayOf(view);
+      expect(way, status).toBe("declined");
+      const answer = sheetCancelAnswer("have", true, way);
+      expect(answer).toBe(`Settings, Plan, Manage plan, then Cancel plan. ${DECLINED_CANCEL}`);
+      // The manage sheet's confirm says the same before the tap (lib/plan-view.ts appConfirmBody).
+      expect(answer).toContain(appConfirmBody(view, TODAY));
+      expect(answer).not.toMatch(/the month you paid for|runs to|Apple|Manage subscription/);
+    }
+  });
+
+  it("a code, a plan already set to end, or a source that couldn't be read: nothing true to answer, so the question is left out", () => {
+    expect(cancelWayOf(planView(ON, null, TODAY, null))).toBeNull(); // a code
+    expect(cancelWayOf(planView(ON, { ...STRIPE, cancel_at_period_end: true }, TODAY, null))).toBeNull();
+    expect(cancelWayOf(planView(ON, null, TODAY, { ...APPLE, auto_renew: false }))).toBeNull();
+    expect(cancelWayOf(planView(ON, undefined, TODAY, undefined))).toBeNull();
+    expect(sheetCancelAnswer("have", true, null)).toBeNull();
+    expect(sheetCancelAnswer("have", false, null)).toBeNull();
+  });
+
+  it("never says Apple's subscriptions for Premium that Apple doesn't bill", () => {
+    for (const way of ["web", "declined", null] as const) {
+      expect(sheetCancelAnswer("have", true, way) ?? "").not.toMatch(/Apple|Manage subscription/);
+    }
+  });
+
+  it("reads the source from the billing row and the App Store row, as Settings, Plan does", async () => {
+    planRead.billing = () => Promise.resolve(STRIPE);
+    expect(await readPremiumWay(ON)).toEqual({ source: "web", cancel: "web" });
+    planRead.billing = () => Promise.resolve({ ...STRIPE, status: "past_due" });
+    expect(await readPremiumWay(ON)).toEqual({ source: "web", cancel: "declined" });
+    planRead.billing = () => Promise.resolve(null);
+    planRead.apple = () => Promise.resolve(APPLE);
+    expect(await readPremiumWay(ON)).toEqual({ source: "apple", cancel: "apple" });
+    planRead.apple = () => Promise.resolve(null);
+    expect(await readPremiumWay(ON)).toEqual({ source: null, cancel: null });
+    // A read that fails is a source unknown: left out, never a guess.
+    planRead.billing = () => Promise.reject(new Error("offline"));
+    planRead.apple = () => Promise.resolve(APPLE);
+    expect(await readPremiumWay(ON)).toEqual({ source: null, cancel: null });
+  });
+});
+
+/*
+ * Help's "How do I cancel Premium?" (#800): the same question as the have
+ * shelf's, so the same answer by where Premium came from, in the app and
+ * on the web. Before, Help answered by shell: Apple's subscriptions to
+ * every phone, Cancel plan to every browser, whatever the account held.
+ */
+describe("Help's How do I cancel Premium? by where Premium came from", () => {
+  const TODAY = new Date(2026, 11, 16, 10);
+  const ON: ProfileRow = { display_name: "Tim", premium: true, premium_until: null, equipped_pose: null };
+  const OFF: ProfileRow = { ...ON, premium: false };
+  const STRIPE: BillingRow = {
+    status: "active",
+    ladder_month: 3,
+    price_cents: 1099,
+    next_price_cents: 999,
+    current_period_end: new Date(2026, 11, 30).toISOString(),
+    cancel_at_period_end: false,
+  };
+  const APPLE: AppleRow = {
+    original_transaction_id: "2000000999000001",
+    product_id: "com.speakethos.app.premium.monthly",
+    environment: "Production",
+    status: 1,
+    expires_at: new Date(2026, 11, 23).toISOString(),
+    grace_until: null,
+    auto_renew: true,
+    billing_retry: false,
+    revoked_at: null,
+    updated_at: TODAY.toISOString(),
+    in_trial: false,
+    trial_started_at: null,
+    cancelled_in_trial_at: null,
+  };
+  const both = (view: PlanView) => [helpCancelAnswer(view, true), helpCancelAnswer(view, false)];
+
+  it("an App Store plan: Apple's subscriptions, in words true of a trial and a paid month, in the app and on the web", () => {
+    for (const view of [planView(ON, null, TODAY, APPLE), planView(ON, null, TODAY, { ...APPLE, in_trial: true }), planView(ON, null, TODAY, "billed")]) {
+      expect(both(view)).toEqual([NATIVE_CANCEL_ANSWER_TRIAL, NATIVE_CANCEL_ANSWER_TRIAL]);
+    }
+  });
+
+  it("a plan bought on the web: Manage plan's Cancel plan, in the app too, never Apple's subscriptions", () => {
+    for (const billing of [STRIPE, { ...STRIPE, ladder_month: 9 }]) {
+      const view = planView(ON, billing, TODAY, null);
+      expect(both(view)).toEqual([WEB_CANCEL_ANSWER, WEB_CANCEL_ANSWER]);
+      expect(helpCancelAnswer(view, true)).not.toMatch(/Apple|Manage subscription/);
+    }
+  });
+
+  it("a web plan whose renewal was declined: Cancel plan, and what its confirm says it does", () => {
+    for (const status of ["past_due", "unpaid"]) {
+      const view = planView(ON, { ...STRIPE, status }, TODAY, null);
+      const answer = `Settings, Plan, Manage plan, then Cancel plan. ${DECLINED_CANCEL}`;
+      expect(both(view), status).toEqual([answer, answer]);
+      expect(answer).toContain(appConfirmBody(view, TODAY));
+    }
+  });
+
+  it("no plan: a plan bought in the app is Apple's, one bought on the web is Stripe's, as Help said before", () => {
+    for (const view of [planView(OFF, null, TODAY, null), planView(OFF, { ...STRIPE, status: "canceled" }, TODAY, null), planView(OFF, null, TODAY, { ...APPLE, expires_at: new Date(2026, 11, 1).toISOString() }), planView(null, null, TODAY, null)]) {
+      expect(view.kind === "free" || view.kind === "ended", view.kind).toBe(true);
+      expect(both(view), view.kind).toEqual([NATIVE_CANCEL_ANSWER_TRIAL, WEB_CANCEL_ANSWER]);
+    }
+  });
+
+  it("a code has no plan to cancel, and a plan set to end, a first payment pending or a read that failed say nothing true: no question", () => {
+    const code = planView(ON, null, TODAY, null);
+    expect(code.kind).toBe("code");
+    for (const view of [
+      code,
+      planView(ON, { ...STRIPE, cancel_at_period_end: true }, TODAY, null),
+      planView(ON, null, TODAY, { ...APPLE, auto_renew: false }),
+      planView(OFF, { ...STRIPE, status: "incomplete" }, TODAY, null),
+      planView(undefined, undefined, TODAY, undefined),
+    ]) {
+      expect(both(view), view.kind).toEqual([null, null]);
+    }
+  });
+
+  it("reads the profile, the billing row and the App Store row once, each with the page's ceiling", async () => {
+    planRead.profile = () => Promise.resolve(ON);
+    expect((await readHelpPlan()).kind).toBe("code");
+    planRead.billing = () => Promise.resolve(STRIPE);
+    expect((await readHelpPlan()).kind).toBe("active");
+    planRead.billing = () => Promise.resolve({ ...STRIPE, status: "past_due" });
+    expect((await readHelpPlan()).kind).toBe("pastDue");
+    planRead.billing = () => Promise.resolve(null);
+    planRead.apple = () => Promise.resolve(APPLE);
+    expect((await readHelpPlan()).kind).toBe("apple");
+    // A profile that failed to read, with no plan to decide alone: unknown, so no question, never a guess.
+    planRead.profile = () => Promise.reject(new Error("offline"));
+    planRead.apple = () => Promise.resolve(null);
+    expect((await readHelpPlan()).kind).toBe("unknown");
+    // A live billing row decides without it.
+    planRead.billing = () => Promise.resolve(STRIPE);
+    expect((await readHelpPlan()).kind).toBe("active");
+  });
+});
+
+/*
+ * "Can I get a refund?" (#796): Apple refunds what Apple took, so its
+ * answer is true wherever the sheet can sell or has just sold (an App
+ * Store purchase), and on the have shelf for an App Store plan. A plan
+ * bought on the web was paid to Ethos through Stripe, so it gets the web
+ * Terms' refund rule; a code paid nothing and an unknown source says
+ * nothing true, so the question is left out.
+ */
+describe("Can I get a refund? by who took the payment", () => {
+  const TODAY = new Date(2026, 11, 16, 10);
+  const ON: ProfileRow = { display_name: "Tim", premium: true, premium_until: null, equipped_pose: null };
+  const STRIPE: BillingRow = {
+    status: "active",
+    ladder_month: 3,
+    price_cents: 1099,
+    next_price_cents: 999,
+    current_period_end: new Date(2026, 11, 30).toISOString(),
+    cancel_at_period_end: false,
+  };
+  const APPLE: AppleRow = {
+    original_transaction_id: "2000000999000001",
+    product_id: "com.speakethos.app.premium.monthly",
+    environment: "Production",
+    status: 1,
+    expires_at: new Date(2026, 11, 23).toISOString(),
+    grace_until: null,
+    auto_renew: false,
+    billing_retry: false,
+    revoked_at: null,
+    updated_at: TODAY.toISOString(),
+    in_trial: false,
+    trial_started_at: null,
+    cancelled_in_trial_at: null,
+  };
+
+  it("where the sheet sells, or has just sold, through Apple: Apple's answer", () => {
+    for (const kind of ["sell", "account", "other", "inPaid", "inTrial"] as const) {
+      expect(sheetRefundAnswer(kind), kind).toBe(SHEET_V2_COPY.refundAnswer);
+    }
+  });
+
+  it("Premium already on: Apple's for an App Store plan, set to end or not", () => {
+    for (const view of [planView(ON, null, TODAY, APPLE), planView(ON, null, TODAY, { ...APPLE, auto_renew: true }), planView(ON, null, TODAY, "billed")]) {
+      expect(premiumSourceOf(view)).toBe("apple");
+      expect(sheetRefundAnswer("have", premiumSourceOf(view))).toBe(SHEET_V2_COPY.refundAnswer);
+    }
+  });
+
+  it("a plan bought on the web, in any state: the web Terms' rule, never Apple's page", () => {
+    for (const billing of [STRIPE, { ...STRIPE, cancel_at_period_end: true }, { ...STRIPE, status: "past_due" }, { ...STRIPE, ladder_month: 9 }]) {
+      const source = premiumSourceOf(planView(ON, billing, TODAY, null));
+      expect(source, `${billing.status} ${billing.cancel_at_period_end}`).toBe("web");
+      const answer = sheetRefundAnswer("have", source);
+      expect(answer).toBe(SHEET_V2_COPY.refundWebAnswer);
+      expect(answer).toMatch(/Australian Consumer Law/);
+      expect(answer).not.toMatch(/Apple|reportaproblem/);
+    }
+  });
+
+  it("a code or a source unknown: no refund question", () => {
+    expect(premiumSourceOf(planView(ON, null, TODAY, null))).toBeNull(); // a code
+    expect(premiumSourceOf(planView(ON, undefined, TODAY, undefined))).toBeNull();
+    expect(sheetRefundAnswer("have", null)).toBeNull();
+    expect(sheetRefundAnswer("have", undefined)).toBeNull();
+  });
+
+  it("the web's answer spends no negation: the mantra is the sheet's one", () => {
+    expect(SHEET_V2_COPY.refundWebAnswer).not.toMatch(/\b(not|never|no|don't|doesn't|won't|can't|isn't)\b/i);
   });
 });
 

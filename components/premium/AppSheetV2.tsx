@@ -37,22 +37,27 @@ import {
 import { usePaywallHeadStays } from "@/lib/paywall-head";
 import {
   SHEET_V2_COPY,
-  cancelAnswer,
   cancelByLine,
   forgetAnswer,
   headlineFor,
   heldSpineFacts,
   logLine,
   readBusy,
+  readPremiumWay,
   readSpineFacts,
   remindLabel,
   reminderSetLine,
+  sheetCancelAnswer,
+  sheetDates,
+  sheetRefundAnswer,
   timelineSteps,
   trialTerms,
   trialWords,
   worthAnswer,
   youreInFor,
+  type PremiumWay,
   type ReminderReach,
+  type ShelfKind,
   type SpineFacts,
   type TimelineStep,
   type YoureIn,
@@ -181,12 +186,21 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
     setProduct(found);
     setStore((s) => (s === "loading" ? (found ? "ready" : "noProduct") : s));
   }, []);
+  /* With Premium already on, how it is cancelled and who refunds it
+     depend on where it came from (#792, #796): undefined while that is
+     read; a null in it where there is nothing to cancel, nobody was paid,
+     or nothing is known. */
+  const [way, setWay] = useState<PremiumWay | undefined>(undefined);
   useEffect(() => {
     let live = true;
     void loadProduct();
     fetchProfile()
       .then((p) => {
-        if (live && p?.premium) setStore("have");
+        if (!live || !p?.premium) return;
+        setStore("have");
+        void readPremiumWay(p).then((w) => {
+          if (live) setWay(w);
+        });
       })
       .catch(() => {
         // Unread, the sheet sells as it would; the server never sells a second plan.
@@ -208,13 +222,27 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
         endShort: end ? cancelByLabel(end, now) : null,
       }
     : null;
+  /* What the shelf is showing. Each kind has exactly one filled tap, but
+     v1's own "You're in", which moves on by itself. */
+  const kind: ShelfKind = unlocked
+    ? unlocked.kind === "trial"
+      ? "inTrial"
+      : "inPaid"
+    : store === "have"
+      ? "have"
+      : needsAccount
+        ? "account"
+        : store === "other"
+          ? "other"
+          : "sell";
   /* A purchase waiting on Ask to Buy, or bought and not confirmed: its
      start, and whether it was a trial, are not known, so no date is said
-     about it (plan 3.4, #775), in the shelf or in the Questions. Every
-     date the sell state says comes through `dates`. */
+     about it (plan 3.4, #775), in the shelf or in the Questions. Nor once
+     nothing here can start a trial: Premium already on, another
+     account's plan, a purchase made (#784). Every date the sheet says
+     comes through `dates`. */
   const outstanding = !!storeLine?.kind;
-  const dates =
-    !outstanding && trial?.cancelBy && trial.endShort ? { cancelBy: trial.cancelBy, endShort: trial.endShort } : null;
+  const dates = sheetDates({ kind, outstanding, cancelBy: trial?.cancelBy ?? null, endShort: trial?.endShort ?? null });
   const steps: TimelineStep[] | null = dates && product ? timelineSteps({ ...dates, reach }) : null;
 
   // The scrolling part fades at its foot while there is more under it,
@@ -391,17 +419,6 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
   );
 
   const loading = store === "loading";
-  const kind: ShelfKind = unlocked
-    ? unlocked.kind === "trial"
-      ? "inTrial"
-      : "inPaid"
-    : store === "have"
-      ? "have"
-      : needsAccount
-        ? "account"
-        : store === "other"
-          ? "other"
-          : "sell";
   /* What the shelf holds, so a change glides (Morph): loading to the
      trial's shelf cross-fades, loading to v1's terms stays one shelf. */
   const morphId = kind === "sell" ? (trial ? "trial" : "buy") : kind;
@@ -637,11 +654,25 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
   }
 
   const worth = worthAnswer({ busy, trial: trial?.words ?? null, cancelBy: dates?.cancelBy ?? null });
-  const third: Question | null = loading
+  /* The refund and third questions: held while their answers are read
+     (null), left out where nothing true answers them (undefined: Premium
+     from a code, or from a source that couldn't be read). */
+  const wayHeld = kind === "have" && way === undefined;
+  const cancel = sheetCancelAnswer(kind, !!trial, way?.cancel);
+  const refundSaid = sheetRefundAnswer(kind, way?.source);
+  const refund: Question | null | undefined = wayHeld
     ? null
-    : dates
-      ? { look: "forget", q: SHEET_V2_COPY.forget, a: forgetAnswer(dates.cancelBy, reach) }
-      : { look: "cancel", q: SHEET_V2_COPY.cancel, a: cancelAnswer(!!trial) };
+    : refundSaid
+      ? { look: "refund", q: SHEET_V2_COPY.refund, a: refundSaid }
+      : undefined;
+  const third: Question | null | undefined =
+    loading || wayHeld
+      ? null
+      : dates
+        ? { look: "forget", q: SHEET_V2_COPY.forget, a: forgetAnswer(dates.cancelBy, reach) }
+        : cancel
+          ? { look: "cancel", q: SHEET_V2_COPY.cancel, a: cancel }
+          : undefined;
   const showLog = headStays && spine !== undefined;
 
   return (
@@ -684,7 +715,7 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
               {showLog && <span className={spineLate ? "arrive block" : undefined}>{logLine(spine, now)}</span>}
             </p>
           )}
-          <Questions worth={worth} third={third} />
+          <Questions worth={worth} refund={refund} third={third} />
           {/* The screen's one negation, moved here from v1's shelf. */}
           <p className="mt-5 text-caption text-balance text-cream/60">{PAYWALL_COPY.closing}</p>
         </div>
@@ -707,9 +738,6 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
 /** The App Store's part of the sheet's state, as v1 names it. */
 type StorePhase = "loading" | "ready" | "noProduct" | "busy" | "restoring" | "other" | "have";
 
-/** What the shelf is showing. Each kind has exactly one filled tap, but v1's own "You're in", which moves on by itself. */
-type ShelfKind = "sell" | "other" | "account" | "have" | "inPaid" | "inTrial";
-
 /** After a purchase or a restore: v1's "You're in", or the trial's, with its dates and the reminder's answer. */
 type Unlocked = YoureIn & { booking?: "busy" | TrialBooking };
 
@@ -727,14 +755,17 @@ interface Question {
  * Questions (plan 3.1, row 5): three rows that open in place, each at
  * least 44 tall, the answer dropping out of its row. The third is "What
  * if I forget to cancel?" while a trial shows and "How do I cancel?"
- * otherwise, held as a skeleton until StoreKit says which.
+ * otherwise, held as a skeleton until StoreKit says which. With Premium
+ * already on, the refund and the cancel rows are held until the sheet
+ * knows where it came from, and either is left out (undefined) where
+ * nothing true answers it.
  */
-function Questions({ worth, third }: { worth: string; third: Question | null }) {
+function Questions({ worth, refund, third }: { worth: string; refund: Question | null | undefined; third: Question | null | undefined }) {
   const head = useId();
   const rows: (Question | null)[] = [
     { look: "worth", q: SHEET_V2_COPY.worth, a: worth },
-    { look: "refund", q: SHEET_V2_COPY.refund, a: SHEET_V2_COPY.refundAnswer },
-    third,
+    ...(refund === undefined ? [] : [refund]),
+    ...(third === undefined ? [] : [third]),
   ];
   return (
     <section data-look="paywall-questions" aria-labelledby={head} className="mt-6">

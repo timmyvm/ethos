@@ -13,9 +13,12 @@
  *
  * `store` (each key off unless a leg names it):
  *   - `products`: "ok" (the default), "none" (StoreKit knows no such
- *     product), "hang" (it never answers: the sheet stays loading) or
+ *     product), "hang" (it never answers: the sheet stays loading),
+ *     "fail" (getProducts rejects, as a StoreKit error or no network does),
  *     "held" (it answers when the page calls `window.__np.release()`, so
- *     a camera can shoot the frame before the product lands);
+ *     a camera can shoot the frame before the product lands) or "slow"
+ *     (each call answers `productsDelay` ms later, 1500 by default, as
+ *     Sandbox's StoreKit round trip often does);
  *   - `intro`: the product's introductory offer. Unset or "none": none,
  *     `introductoryPrice: null`, as StoreKit answers today. "trial": a
  *     free week, eligible (2). "used": the same week, ineligible (1).
@@ -156,6 +159,7 @@ export async function withStore(context, store) {
         const tx = { transactionId: "2000000999000002", productIdentifier: "com.speakethos.app.premium.monthly", purchaseDate: new Date().toISOString(), jwsRepresentation: "eyJ.check.jws", willCancel: false };
         if (method === "getProducts") {
           if (store.products === "hang") return new Promise(() => {});
+          if (store.products === "fail") return Promise.reject({ message: "Cannot connect to iTunes Store" });
           if (store.products === "none") return Promise.resolve({ products: [] });
           // capgo's iOS mapping of a StoreKit introductory offer (Product+CapacitorPurchasesPlugin.swift): a free week.
           const week = { identifier: "", type: 0, price: 0, priceString: "US$0.00", currencySymbol: "$", currencyCode: "USD", paymentMode: 0, numberOfPeriods: 1, subscriptionPeriod: { numberOfUnits: 1, unit: 1, unitString: "week" } };
@@ -164,6 +168,7 @@ export async function withStore(context, store) {
           const intro = { trial: [week, 2], used: [week, 1], unknown: [week, 0], paid: [paidWeek, 2] }[store.intro];
           const answer = { products: [{ identifier: "com.speakethos.app.premium.monthly", title: "Ethos Premium", description: "", price: 9.99, priceString: "US$9.99", currencyCode: "USD", currencySymbol: "$", subscriptionPeriod: { numberOfUnits: 1, unit: 2 }, discounts: [], introductoryPrice: null, ...(intro ? { introductoryPrice: intro[0], introEligibility: intro[1] } : {}) }] };
           if (store.products === "held") return new Promise((r) => (np.release = () => r(answer)));
+          if (store.products === "slow") return new Promise((r) => setTimeout(() => r(answer), store.productsDelay ?? 1500));
           return Promise.resolve(answer);
         }
         if (method === "purchaseProduct") {
@@ -258,6 +263,18 @@ export function paywallV2Mode(flag) {
 }
 /** `NEXT_PUBLIC_APP_TRIAL_COPY` as lib/app-money.ts `trialCopyOn` reads it. */
 export const trialCopyOn = (flag) => (flag ?? "").trim().toLowerCase() !== "off";
+/**
+ * Whether GOLDEN_WRITE may write Terms' App Store golden
+ * (scripts/golden/terms-app-store-v1.html, the section 1.0.0 was reviewed
+ * with; #794): only from a build with both paywall v2 flags unset, and
+ * only when the drawn lines say no trial. Any flag set refuses, whatever
+ * is drawn, so the v1 golden can only ever come from a flags-unset build.
+ */
+export function termsGoldenWritable({ v2Flag, trialCopyFlag, lines }) {
+  const set = (f) => (f ?? "").trim() !== "";
+  if (set(v2Flag) || set(trialCopyFlag)) return false;
+  return !lines.some((l) => /\btrial\b/i.test(l));
+}
 /** Whether a shell with agent `ua` draws v2 under `mode` (lib/app-money.ts `paywallV2Here`, in the app). */
 export function v2For(mode, ua) {
   if (mode === "all") return true;

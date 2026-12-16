@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { BillingRow, ProfileRow } from "./client-data";
+import type { AppleRow, BillingRow, ProfileRow } from "./client-data";
 import { ReadTimeout } from "./load";
 import { planView } from "./plan-view";
-import { planFailed, planProfile, priceDropAllowed, readBilling, stripeReturnIn } from "./use-plan";
+import { rowTrialEnd } from "./trial";
+import { asksIntroPeriod, listensForLatePeriod, planFailed, planNow, planProfile, priceDropAllowed, readBilling, stripeReturnIn } from "./use-plan";
 
 /**
  * The plan as a page holds it: when it has failed, and which profile it
@@ -100,5 +101,97 @@ describe("the app", () => {
     expect(stripeReturnIn(false, "checkout")).toBe("checkout");
     expect(stripeReturnIn(false, "portal")).toBe("portal");
     expect(stripeReturnIn(false, null)).toBeNull();
+  });
+});
+
+/*
+ * A free trial in Sandbox (TestFlight, App Review): Apple's row ends it 3
+ * minutes after it starts, and the plan draws the customer's end once
+ * StoreKit has said the offer's period (#779). Until it has, the plan is
+ * held as not ready (the skeleton every surface draws before "today"),
+ * never drawn to Apple's end first.
+ */
+describe("a Sandbox trial's first frame", () => {
+  const SHELL_1_0 = "Mozilla/5.0 (iPhone) Mobile/15E148 EthosApp/1.0";
+  const SHELL_1_0_1 = "Mozilla/5.0 (iPhone) Mobile/15E148 EthosApp/1.0.1";
+  const START = new Date(2026, 11, 16, 9, 28);
+  const NOW = new Date(2026, 11, 16, 9, 29);
+  const SANDBOX: AppleRow = {
+    original_transaction_id: "2000000999000001",
+    product_id: "com.speakethos.app.premium.monthly",
+    environment: "Sandbox",
+    status: 1,
+    expires_at: new Date(START.getTime() + 3 * 60_000).toISOString(),
+    grace_until: null,
+    auto_renew: true,
+    billing_retry: false,
+    revoked_at: null,
+    updated_at: START.toISOString(),
+    in_trial: true,
+    trial_started_at: START.toISOString(),
+    cancelled_in_trial_at: null,
+  };
+  const PRODUCTION: AppleRow = { ...SANDBOX, environment: "Production", expires_at: new Date(START.getTime() + 7 * 86_400_000).toISOString() };
+  const WEEK = { unit: "week", count: 1 } as const;
+
+  it("asks StoreKit only for a Sandbox trial row in a shell that draws v2", () => {
+    expect(asksIntroPeriod(SANDBOX, true, SHELL_1_0_1, "new-shell")).toBe(true);
+    expect(asksIntroPeriod(SANDBOX, true, SHELL_1_0, "all")).toBe(true);
+    // A 1.0.0 shell keeps v1's lines and asks nothing new; the flag unset asks nothing anywhere.
+    expect(asksIntroPeriod(SANDBOX, true, SHELL_1_0, "new-shell")).toBe(false);
+    expect(asksIntroPeriod(SANDBOX, true, SHELL_1_0_1, "off")).toBe(false);
+    // The web, a customer's Production row, no row: never.
+    expect(asksIntroPeriod(SANDBOX, false, "Mozilla/5.0 (iPhone) Safari/604.1", "all")).toBe(false);
+    expect(asksIntroPeriod(PRODUCTION, true, SHELL_1_0_1, "new-shell")).toBe(false);
+    expect(asksIntroPeriod(null, true, SHELL_1_0_1, "new-shell")).toBe(false);
+    expect(asksIntroPeriod(undefined, true, SHELL_1_0_1, "new-shell")).toBe(false);
+    expect(asksIntroPeriod("billed", true, SHELL_1_0_1, "new-shell")).toBe(false);
+  });
+
+  it("holds the plan (unknown, no today) while the period is unread, instead of drawing Apple's 3-minute end", () => {
+    // The view as it would be drawn before StoreKit answers: Apple's end.
+    const early = planView(PROFILE, null, NOW, SANDBOX, null);
+    expect(early.kind).toBe("apple");
+    expect(early.apple?.until?.toISOString()).toBe(SANDBOX.expires_at);
+    const held = planNow(early, NOW, true);
+    expect(held.view.kind).toBe("unknown");
+    expect(held.today).toBeNull();
+  });
+
+  it("draws the customer's end once the period is read, and Apple's own end once the read gave up", () => {
+    const end = rowTrialEnd(SANDBOX, WEEK);
+    expect(end).not.toBeNull();
+    const read = planNow(planView(PROFILE, null, NOW, SANDBOX, end), NOW, false);
+    expect(read.today).toBe(NOW);
+    expect(read.view.apple).toMatchObject({ state: "renews", trial: true, sandbox: true });
+    expect(read.view.apple?.until?.getTime()).toBe(end!.getTime());
+    // No period after the timeout (or no offer): Apple's end stands, drawn.
+    const gaveUp = planNow(planView(PROFILE, null, NOW, SANDBOX, null), NOW, false);
+    expect(gaveUp.view.apple?.until?.toISOString()).toBe(SANDBOX.expires_at);
+    expect(gaveUp.today).toBe(NOW);
+  });
+
+  it("keeps listening for StoreKit's period after the read gave up, so a late answer still lands on the page (no navigation)", () => {
+    // Waiting (unread) and given up (read, none): both listen.
+    expect(listensForLatePeriod(true, undefined)).toBe(true);
+    expect(listensForLatePeriod(true, { period: null })).toBe(true);
+    // Once the period is there, or for a plan that never asks, nothing listens.
+    expect(listensForLatePeriod(true, { period: WEEK })).toBe(false);
+    expect(listensForLatePeriod(false, undefined)).toBe(false);
+    expect(listensForLatePeriod(false, { period: null })).toBe(false);
+    // And the late period, once heard, draws the customer's end over Apple's.
+    const late = rowTrialEnd(SANDBOX, WEEK);
+    const after = planNow(planView(PROFILE, null, NOW, SANDBOX, late), NOW, false);
+    expect(after.view.apple?.until?.getTime()).toBe(late!.getTime());
+    expect(after.view.apple?.until?.toISOString()).not.toBe(SANDBOX.expires_at);
+  });
+
+  it("never holds a plan that is not the trial: a live Stripe plan, a free account, before today", () => {
+    const stripe = planView(PROFILE, LIVE, NOW, SANDBOX, null);
+    expect(planNow(stripe, NOW, true)).toEqual({ view: stripe, today: NOW });
+    const free = planView({ ...PROFILE, premium: false }, null, NOW, null);
+    expect(planNow(free, NOW, true)).toEqual({ view: free, today: NOW });
+    const unknown = planView(PROFILE, undefined, NOW);
+    expect(planNow(unknown, null, true)).toEqual({ view: unknown, today: null });
   });
 });

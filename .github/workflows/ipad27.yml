@@ -166,11 +166,12 @@ jobs:
           echo "### iPadOS ${{ matrix.ios }}: $PAD" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Open it, drag the corner, turn the iPad
-        # One run for all three tests: Xcode spends about 20 minutes
-        # wrapping up after each run on these Macs. The test writes its
-        # notes and pictures to ~/probe-out as it goes, so a timeout here
-        # still leaves them for the steps below.
-        timeout-minutes: 45
+        # One run for all three tests. The test writes its notes and
+        # pictures to ~/probe-out as it goes. Xcode then spends 20 minutes
+        # or more wrapping up on these Macs, long enough to run the job out
+        # of time before the upload (run 49781503831), so once the last
+        # picture is on disk this stops Xcode and the iPad and moves on.
+        timeout-minutes: 50
         run: |
           cd native/ipad-probe
           mkdir -p "$HOME/probe-out"
@@ -183,15 +184,24 @@ jobs:
             -derivedDataPath "$RUNNER_TEMP/probe-dd" \
             -only-testing:ProbeUITests/WindowProbe \
             -resultBundlePath "$RUNNER_TEMP/probe.xcresult" \
-            2>&1 | tee "$HOME/probe-out/xcodebuild.log" | grep --line-buffered -E "PROBE|Test Case|error:"
-          echo "done"
-
-      - name: Notes
-        if: always()
-        run: |
-          cp "$HOME/probe-out/probe.txt" "$HOME/probe-out/notes-$(date -u +%H%M).txt" 2>/dev/null || true
-          { echo '```'; grep -h "PROBE" "$HOME/probe-out/probe.txt" 2>/dev/null | head -40; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          ls -la "$HOME/probe-out" || true
+            > "$HOME/probe-out/xcodebuild.log" 2>&1 &
+          XB=$!
+          SEEN=0
+          for i in $(seq 1 270); do
+            N=$(grep -c PROBE "$HOME/probe-out/probe.txt" 2>/dev/null); N=${N:-0}
+            if [ "$N" -gt "$SEEN" ]; then
+              sed -n "$((SEEN + 1)),${N}p" "$HOME/probe-out/probe.txt"
+              SEEN=$N
+            fi
+            grep -q "picture 5-landscape" "$HOME/probe-out/probe.txt" 2>/dev/null && break
+            kill -0 "$XB" 2>/dev/null || break
+            sleep 10
+          done
+          grep -E "Test Case|error:" "$HOME/probe-out/xcodebuild.log" | tail -20
+          kill "$XB" 2>/dev/null
+          pkill -f xcodebuild 2>/dev/null
+          xcrun simctl shutdown all 2>/dev/null
+          echo "done at $(date -u +%T)"
 
       - name: Keep the notes and pictures
         if: always()
@@ -201,3 +211,9 @@ jobs:
           path: ~/probe-out
           if-no-files-found: warn
           retention-days: 30
+
+      - name: Notes
+        if: always()
+        run: |
+          { echo '```'; grep -h "PROBE" "$HOME/probe-out/probe.txt" 2>/dev/null | head -40; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          ls -la "$HOME/probe-out" || true

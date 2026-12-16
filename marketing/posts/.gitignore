@@ -1,0 +1,6 @@
+# Never committed: installed packages, renders, Remotion cache, and
+# Timothy's own screen recordings (his voice) dropped in for Day N posts.
+node_modules/
+out/
+.remotion/
+inbox/

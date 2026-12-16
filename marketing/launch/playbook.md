@@ -14,23 +14,25 @@ Keep the profile picture and bio you already have on both accounts. The research
 
 > Speaking practice. One topic a day, measured.
 
+If either profile picture shows your face, use the Ethos icon instead: `marketing/video/public/brand/icon-512.png`, the app's own file (`public/icon-512.png`).
+
 ### TikTok: switch to a Business account (recommended)
 
 Why:
 
-- **Music you are allowed to use.** Ethos is a business promoting its own app. Guides from music licensing companies (Soundstripe, Foxi Music, 2026; vendor sources) say TikTok's general sounds are not cleared for promoting a business, even from a personal account. A Business account sees the Commercial Music Library, which is cleared for that.
+- **Music, if you ever want a library track.** Every post in this plan carries Ethos's own sound (`plan.md`, "Our own sound"), so none needs a platform's music. Guides from music licensing companies (Soundstripe, Foxi Music, 2026; vendor sources) say TikTok's general sounds are not cleared for promoting a business, even from a personal account. A Business account sees the Commercial Music Library, which is cleared for that.
 - **The bio link.** TikTok lets you add a website link once you have 1,000 followers, or with a verified Business account (TikTok Support). Verification asks for business registration papers and a tax or business number (your ABN, if you have one) and takes 1 to 5 business days (Linktree, vendor).
 - **Numbers.** TikTok Studio works on Business and Creator accounts. Its Followers tab (when your audience is online) opens at 100 followers.
 
-What it costs: the general sound library (the trending pop songs) disappears. You pick from the Commercial Music Library, which has its own popular list. That only touches the 11 posts marked "add a trending sound in the app, low". The voiced posts and the Day N series carry their own audio.
+What it costs: the general sound library (the trending pop songs) disappears. No post in this plan uses it: the voiced posts carry the voice over Ethos's music bed, the silent ones the bed alone, and the Day N series your own recording.
 
 How: Settings and privacy, Account, "Switch to Business Account", pick a category, then apply for verification if you want the link before 1,000 followers.
 
-If you would rather stay personal: everything still works, because every post says and shows **speakethos.com**. Then add only sounds you are sure you may use for a business, or post the silent ones with the app's original sound off and no music.
+If you would rather stay personal: everything still works, because every post says and shows **speakethos.com** and carries its own sound. Add no other music.
 
 ### Instagram: a professional account
 
-Switch to a professional account (Settings, "Account type and tools", "Switch to professional account"). You need it for the numbers this plan reads: skip rate, the retention graph and "External link taps". Creator or Business both work. The silent posts are TikTok only in this plan, so Instagram's music limits on some business accounts barely matter.
+Switch to a professional account (Settings, "Account type and tools", "Switch to professional account"). You need it for the numbers this plan reads: skip rate, the retention graph and "External link taps". Creator or Business both work. No post uses Instagram's music library, so its limits on some business accounts do not matter.
 
 Instagram allows up to 5 links in the bio for every account, with no follower minimum (Meta, 2023; one 2026 page says one link, so check in the app).
 
@@ -40,6 +42,8 @@ Use these, all lowercase:
 
 - Instagram: `https://speakethos.com/?utm_source=instagram&utm_medium=social&utm_campaign=bio`
 - TikTok, once it lets you: `https://speakethos.com/?utm_source=tiktok&utm_medium=social&utm_campaign=bio`
+
+Use whichever form the site round ships. Its attribution fix, still in progress on 16 Dec, keeps exactly these four `utm_` keys (`utm_source`, `utm_medium`, `utm_campaign`, `utm_content`) and not the short `?s=ig` / `?s=tt` the site audit first sketched, so the links above match it. If its final commit names other keys, Claude updates these two lines.
 
 The tags say where a visit came from. "social" as the medium and "bio" as the campaign is the usual way to tag a free social link, so tools that read tags file it under organic social (research 7.3).
 
@@ -52,7 +56,10 @@ The site round is looking at both. Until they are fixed the links work fine for 
 
 ### Sign-in inside TikTok and Instagram
 
-People who tap through land in TikTok's or Instagram's own browser. Google blocks its sign-in inside those browsers (Google's policy since 2021, research 6.2), so "Continue with Google" fails there; email sign-up works. If someone says sign-in failed, reply: "Open speakethos.com in Safari or Chrome and it works there."
+People who tap through land in TikTok's or Instagram's own browser. Google blocks its sign-in inside those browsers (Google's policy since 2021, research 6.2), so "Continue with Google" fails there. Email sign-up works, with one snag until the site round ships its fix (site audit F2): the confirmation link in the email opens in Safari or Chrome, and the introduction runs again there. Going back to the TikTok or Instagram tab and tapping Sign in skips the repeat.
+
+If someone says sign-in failed, reply: "Open speakethos.com in Safari or Chrome and it works there."
+If someone says the introduction started again after the email link: "Go back to the tab you started in and tap Sign in."
 
 ---
 
@@ -68,8 +75,8 @@ Each post's text (caption, hashtags, cover text, the AI label and the sound) is 
 
 1. **Upload.** The plus button, Upload, pick the video.
 2. **Sound.**
-   - `sound: "vo"`: leave the video's own sound as it is. Add no music.
-   - `sound: "add a trending sound in the app, low"`: the video is silent. Tap "Add sound", pick a sound that is popular in the list your account shows, and turn its volume down so it sits under the text. Skip anything with words that fight the text on screen.
+   - `sound: "vo"`, `"bed"` or `"take"`: the video carries its own sound (the voice over Ethos's music bed, the bed alone, or your recording). Leave it as it is and add no music.
+   - On a Business account you may swap the bed on a `"bed"` post for a Commercial Music Library track: ask Claude for that post without the bed, then add the track in the app, low.
 3. **Cover.** "Edit cover" and pick the first frame (it carries the hook). If TikTok asks for cover text, use the post's `cover_text`.
 4. **Caption.** Paste `caption`, then the `hashtags`.
 5. **More options.**
@@ -84,7 +91,7 @@ Each post's text (caption, hashtags, cover text, the AI label and the sound) is 
 Only the posts marked "TikTok + IG" in `plan.md`.
 
 1. **Upload** the same file from your phone: the plus button, Reel.
-2. **Sound:** as on TikTok. The voiced posts keep their own sound and get no music.
+2. **Sound:** as on TikTok. Every video keeps its own sound and gets no music.
 3. **Cover:** pick the first frame. The grid crops to 4:5, and the cover text sits in the middle, so it survives the crop.
 4. **Caption:** paste `caption_ig` (it says "Link in bio" instead of the address), then the hashtags. Instagram takes 5 at most.
 5. **AI label:** under "Advanced settings", turn on "Add AI label" when `ai_label` is true. Instagram asks for it on realistic AI audio, says the label itself does not reduce reach, and since 2 December 2026 stops recommending undisclosed realistic AI content to new audiences (research 5.1). Demos's art is a stylised cartoon, which Instagram's rule leaves out; the voice is what needs the label.
@@ -93,8 +100,8 @@ Only the posts marked "TikTok + IG" in `plan.md`.
 
 ## 5. Carousels (days 10, 18, 25 and 29)
 
-- **Instagram:** the plus button, Post, select the 7 slides in order, keep 4:5, then `caption_ig` and the hashtags. Music is optional; if you add it, keep it low. AI label off.
-- **TikTok:** the plus button, Upload, Photo, the same 7 slides in order, a sound from the list, low, then `caption` and the hashtags. AI label off.
+- **Instagram:** the plus button, Post, select the 7 slides in order, keep 4:5, then `caption_ig` and the hashtags. No music. AI label off.
+- **TikTok:** the plus button, Upload, Photo, the same 7 slides in order, then the sound: Ethos's own bed. Once d03 is up (day 3), open its sound ("original sound"), add it to Favourites, and pick it from Favourites on each photo post, low. Then `caption` and the hashtags. AI label off.
 
 ## 6. When to post
 
@@ -152,11 +159,11 @@ Your own Ethos recording comes on top of this: a few minutes every day from day 
 
 ## 9. Asking Claude for a Day N post
 
-Days 8, 12, 16, 20, 24 and 28, in the morning. Day 1 is the same steps with the message "Day 1 baseline".
+Days 8, 12, 16, 20, 24 and 28, in the morning. Day 1 is the same steps with the message "Day 1 baseline", on the new free account you make that morning (`plan.md`, "What you do"). Make the account yourself; Claude never makes it.
 
 1. Turn on Do Not Disturb, so no notification lands in the recording.
 2. iPhone: open Control Centre, long-press Screen Recording, set Microphone **off**, and start it.
-3. Open speakethos.com (Safari or the Home Screen icon). Today, **Start**, **Record**, answer the topic out loud for about a minute, **Stop**. Wait until Demos's line and the "Tomorrow" cue are on screen. Stop the screen recording.
+3. Open speakethos.com, signed in to the series account. Today, **Start**, **Record**, answer the topic out loud for about a minute, **Stop**. Wait until Demos's line and the "Tomorrow" cue are on screen. Stop the screen recording.
 4. Start a second screen recording. Tap **Every number**, then **Hear it back**, and let your whole answer play. Stop. (iOS records the page's own sound, so this is how your voice gets into the post.)
 5. Send Claude both recordings with one line:
 
@@ -168,14 +175,15 @@ Days 8, 12, 16, 20, 24 and 28, in the morning. Day 1 is the same steps with the 
 
 Rules for the series:
 
-- Use the first recording of the day, on Today's practice. That is the one the carried cue answers.
+- Use the first recording of the day, on Today's practice, on the series account. That is the one the carried cue answers.
+- Keep out of every recording: email addresses, notifications, other people's names, prices, the paywall, the Tester mark, the invite-code field and anything only Premium shows. Claude crops what slips in.
 - Record on the iPhone: its recorder is voice only and never shows the camera (`lib/pose-client.ts:125-127`).
 - Show the day as it went. A worse day is part of the series, and a broken run is never called a streak.
 - Claude never pulls your recordings from the database. It only uses the files you send.
 
 ## 10. Asking Claude for anything else
 
-- "Render d01 to d07": Claude makes the voiceovers (Fraser), renders, checks every frame and sends the files.
+- "Render d01 to d07": Claude re-reads the voice and music terms if their pages changed since 16 Dec, makes the voiceovers (Fraser), renders, checks every frame and sends the files.
 - "Re-voice d02 with my voice", with a voice memo of its `vo_full`: Claude re-times the captions to you and turns the AI label off.
 - "The posting card for d05": caption, hashtags, cover text, sound and the AI label, ready to paste.
 - "Swap d17 for a walkthrough", or "three new hooks for d11".

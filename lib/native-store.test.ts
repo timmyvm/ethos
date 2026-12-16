@@ -171,7 +171,7 @@ describe("what the store answers, mapped", () => {
     const out = await products([PREMIUM_PRODUCT_ID]);
     expect(out).toEqual({
       status: "ok",
-      products: [{ id: PREMIUM_PRODUCT_ID, title: "Ethos Premium", displayPrice: "US$9.99", price: 9.99, currencyCode: "USD", period: "P1M" }],
+      products: [{ id: PREMIUM_PRODUCT_ID, title: "Ethos Premium", displayPrice: "US$9.99", price: 9.99, currencyCode: "USD", period: "P1M", intro: null, introEligibility: 0 }],
     });
     expect(isoPeriod({ numberOfUnits: 1, unitString: "month" })).toBe("P1M");
     expect(isoPeriod({ numberOfUnits: 1, unit: 3 })).toBe("P1Y");

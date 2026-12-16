@@ -1,5 +1,6 @@
 "use client";
 
+import { AiReport } from "@/components/AiReport";
 import type { AccuracyResult } from "@/lib/accuracy";
 import type { ColdTopic } from "@/lib/cold-topics";
 
@@ -24,13 +25,20 @@ const VERDICT: Record<
  * against their own words (no-horoscope rule). The score is arithmetic
  * over coverage and confident errors, and the card shows both inputs
  * rather than just the output.
+ *
+ * The verdicts are a model's (lib/accuracy.ts), so the card carries the
+ * label every model-written surface carries, with Report this under it
+ * (App Review 1.2; components/AiReport.tsx).
  */
 export function AccuracyCard({
   accuracy,
   topic,
+  id,
 }: {
   accuracy: AccuracyResult;
   topic: ColdTopic | null;
+  /** The stored recording's id, for the report's mail. */
+  id?: string | null;
 }) {
   const coveredCount = accuracy.covered.length;
   const total = topic?.truth.length ?? coveredCount + accuracy.missed.length;
@@ -38,6 +46,11 @@ export function AccuracyCard({
   return (
     <div className="card p-4">
       <div className="eyebrow">Accuracy</div>
+      <p className="mt-1 text-caption text-stone-400">
+        AI-generated feedback
+        <br />
+        <AiReport where="Results, Accuracy" id={id} />
+      </p>
 
       <div className="mt-3 flex items-baseline gap-3">
         <div className="font-display text-num-l tabular-nums">

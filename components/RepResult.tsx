@@ -805,7 +805,7 @@ export function RepResult({
       if (view.slots?.[k] !== undefined) return view.slots[k];
       switch (k) {
         case "accuracy":
-          return result.accuracy ? <AccuracyCard accuracy={result.accuracy} topic={topic} /> : null;
+          return result.accuracy ? <AccuracyCard accuracy={result.accuracy} topic={topic} id={result.repId} /> : null;
         case "hear":
           return player ?? null;
         case "fillers":
@@ -1257,7 +1257,7 @@ export function RepResult({
 
       {show("score") && result.accuracy && (
         <div className="mt-7 w-full text-left">
-          <AccuracyCard accuracy={result.accuracy} topic={topic} />
+          <AccuracyCard accuracy={result.accuracy} topic={topic} id={result.repId} />
         </div>
       )}
 

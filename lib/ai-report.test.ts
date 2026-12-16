@@ -7,10 +7,12 @@ import { AI_REPORT_COPY, aiReportMailto } from "@/components/AiReport";
  * feedback" label on the results and on Hostile Q&A's verdict carries
  * the line that reports what the model wrote, on the line under it.
  * Hostile's "AI-generated question" is covered by its verdict's line.
+ * The Weekly boss's Accuracy card wears its own: its verdicts are a model's.
  */
 const SURFACES: [string, number][] = [
   ["components/RepResult.tsx", 3],
   ["app/hostile/page.tsx", 1],
+  ["components/AccuracyCard.tsx", 1],
 ];
 
 describe("Report this under each AI-generated feedback label", () => {

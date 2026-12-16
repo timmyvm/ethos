@@ -4,14 +4,16 @@ name: iPadOS 27 check
 # (docs/ipad/plan.md 5.9: on 27 "an iPhone-only app running on iPad will be
 # fully resizable", WWDC26-278.) It builds the same shell as 1.0.0 (main at
 # 0a761932, Xcode 26 and the iOS 26 SDK, as ios.yml's ipad job does) for the
-# simulator, then opens it on iPadOS 27 iPads on GitHub's Xcode 27 Mac and
-# keeps the pictures. It never signs, never uploads and reads no secrets.
+# simulator, then opens it on an iPad mini on iPadOS 26 and on iPadOS 27.
+# A UI test (native/ipad-probe) drags the window's corner and turns the iPad,
+# and the job keeps the window's frames and a picture of each step. It never
+# signs, never uploads and reads no secrets.
 
 on:
   workflow_dispatch:
   push:
     branches: [claude/compassionate-ptolemy-xp1v8x]
-    paths: [.github/workflows/ipad27.yml]
+    paths: [.github/workflows/ipad27.yml, native/ipad-probe/**]
 
 permissions:
   contents: read
@@ -81,11 +83,23 @@ jobs:
           path: ${{ runner.temp }}/App.app.zip
           retention-days: 3
 
-  ipados27:
+  probe:
     needs: build
-    runs-on: xcode-27
-    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-26
+            ios: "26"
+          - runner: xcode-27
+            ios: "27"
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 75
     steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: native/ipad-probe
+
       - uses: actions/download-artifact@v4
         with:
           name: simapp
@@ -95,71 +109,90 @@ jobs:
         with:
           node-version: 24
 
-      - name: The simulators this Mac has
-        timeout-minutes: 5
+      - name: Pick Xcode and the iPad
+        timeout-minutes: 10
         run: |
+          if [ "${{ matrix.ios }}" = "26" ]; then
+            XCODE=$(ls -d /Applications/Xcode_26*.app | grep -viE 'beta|candidate' | sort -V | tail -1)
+            sudo xcode-select -s "$XCODE"
+          fi
           xcodebuild -version
-          xcrun simctl list runtimes
-          xcrun simctl list devices available | grep -i ipad || true
-
-      - name: Open it on iPadOS 27
-        timeout-minutes: 35
-        run: |
-          say() { echo "$(date -u +%T) $*"; }
-          ditto -x -k "$RUNNER_TEMP/App.app.zip" "$RUNNER_TEMP/sim"
-          SIMAPP="$RUNNER_TEMP/sim/App.app"
           # The smallest iPad draws the fewest pixels, and these Macs have no
-          # GPU (the first run's runner died under an iPad Air 11-inch): the
-          # iPad mini, then the plain iPad, on the oldest iOS 27 runtime.
-          PICK=$(xcrun simctl list devices available --json | node -e '
+          # GPU (a runner died under an iPad Air 11-inch): the iPad mini, on
+          # the newest iOS 26 runtime or the oldest iOS 27 one (27.0 worked).
+          PICK=$(xcrun simctl list devices available --json | IOS="${{ matrix.ios }}" node -e '
             let s = "";
             process.stdin.on("data", (d) => (s += d)).on("end", () => {
+              const major = process.env.IOS;
               const ver = (rt) => (rt.match(/iOS-(\d+)-(\d+)/) || [0, 0, 0]).slice(1).map(Number);
               const rank = (n) => (/^iPad mini/.test(n) ? 0 : /^iPad \(/.test(n) ? 1 : 2);
+              const dir = major === "26" ? -1 : 1;
               const pads = Object.entries(JSON.parse(s).devices)
-                .filter(([rt]) => /SimRuntime\.iOS-27-/.test(rt))
+                .filter(([rt]) => new RegExp("SimRuntime\\.iOS-" + major + "-").test(rt))
                 .flatMap(([rt, ds]) => ds.map((d) => ({ ...d, rt, v: ver(rt) })))
                 .filter((d) => d.name.startsWith("iPad"))
-                .sort((a, b) => rank(a.name) - rank(b.name) || a.v[0] - b.v[0] || a.v[1] - b.v[1]);
+                .sort((a, b) => rank(a.name) - rank(b.name) || dir * (a.v[1] - b.v[1]));
               if (pads.length) console.log(pads[0].udid + " " + pads[0].name + " (" + pads[0].rt.split(".").pop() + ")");
             });')
-          if [ -z "$PICK" ]; then echo "::error::No iPadOS 27 iPad simulator on this Mac."; exit 1; fi
-          UDID="${PICK%% *}"
-          say "iPad: ${PICK#* }"
-          xcrun simctl boot "$UDID"
-          xcrun simctl bootstatus "$UDID" > /dev/null
-          say "booted"
-          echo "UDID=$UDID" >> "$GITHUB_ENV"
-          xcrun simctl ui "$UDID" appearance light
-          xcrun simctl install "$UDID" "$SIMAPP"
-          say "installed"
-          xcrun simctl launch "$UDID" com.speakethos.app
-          sleep 90
-          mkdir -p "$RUNNER_TEMP/ipad27"
-          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/ipad27/1-open.png" > /dev/null
-          say "open"
-          echo "1.0.0 opened on ${PICK#* }; the pictures are this run's ipad27 artifacts." >> "$GITHUB_STEP_SUMMARY"
+          if [ -z "$PICK" ]; then echo "::error::No iPadOS ${{ matrix.ios }} iPad simulator on this Mac."; exit 1; fi
+          echo "UDID=${PICK%% *}" >> "$GITHUB_ENV"
+          echo "PAD=${PICK#* }" >> "$GITHUB_ENV"
+          echo "iPad: ${PICK#* }"
 
-      # Kept at once, so a runner that dies later still leaves this picture.
-      - name: Keep the first picture
-        uses: actions/upload-artifact@v4
-        with:
-          name: ipad27-${{ github.run_number }}-open
-          path: ${{ runner.temp }}/ipad27/1-open.png
-          retention-days: 30
+      - name: Make the probe project
+        timeout-minutes: 10
+        run: |
+          brew install xcodegen
+          cd native/ipad-probe && xcodegen generate
 
-      - name: A minute later
+      - name: Boot the iPad and install 1.0.0
         timeout-minutes: 15
         run: |
-          sleep 60
-          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/ipad27/2-painted.png" > /dev/null
-          echo "$(date -u +%T) painted"
+          ditto -x -k "$RUNNER_TEMP/App.app.zip" "$RUNNER_TEMP/sim"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" > /dev/null
+          xcrun simctl ui "$UDID" appearance light
+          xcrun simctl install "$UDID" "$RUNNER_TEMP/sim/App.app"
+          echo "$(date -u +%T) installed on $PAD"
 
-      - name: Keep the second picture
+      - name: Drag the corner, then turn the iPad
+        timeout-minutes: 45
+        run: |
+          cd native/ipad-probe
+          set +e
+          xcodebuild test \
+            -project Probe.xcodeproj \
+            -scheme Probe \
+            -destination "id=$UDID" \
+            -resultBundlePath "$RUNNER_TEMP/probe.xcresult" \
+            CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO \
+            > "$RUNNER_TEMP/probe.log" 2>&1
+          CODE=$?
+          set -e
+          grep -E "PROBE|error:|Test Case|failed" "$RUNNER_TEMP/probe.log" | grep -v "^note:" | head -80 || true
+          {
+            echo "### iPadOS ${{ matrix.ios }}: $PAD"
+            echo '```'
+            grep -oE "PROBE .*" "$RUNNER_TEMP/probe.log" | sort -u | head -40 || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          echo "xcodebuild exit $CODE"
+
+      - name: Gather the pictures and the log
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/out"
+          cp "$RUNNER_TEMP/probe.log" "$RUNNER_TEMP/out/" 2>/dev/null || true
+          if [ -d "$RUNNER_TEMP/probe.xcresult" ]; then
+            xcrun xcresulttool export attachments --path "$RUNNER_TEMP/probe.xcresult" --output-path "$RUNNER_TEMP/out/attachments" || true
+          fi
+          ls -la "$RUNNER_TEMP/out" "$RUNNER_TEMP/out/attachments" 2>/dev/null || true
+
+      - name: Keep them
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ipad27-${{ github.run_number }}-painted
-          path: ${{ runner.temp }}/ipad27/2-painted.png
+          name: probe-ios${{ matrix.ios }}-${{ github.run_number }}
+          path: ${{ runner.temp }}/out
           if-no-files-found: warn
           retention-days: 30

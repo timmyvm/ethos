@@ -796,8 +796,10 @@ for (const state of GOLDEN_STATES) {
 for (const [w, h] of GOLDEN_SIZES) {
   const label = `golden, v1 with an intro offer ${w}x${h}`;
   const shot = await goldenShot({ name: "intro", open: { store: { intro: "trial" } }, until: '[data-look="paywall-terms"]' }, w, h);
-  const want = golden.get(`ready-${w}x${h}`) ?? null;
-  ok(`${label}: the ready golden, byte for byte`, !!shot.html && want === shot.html, !shot.html ? "never settled" : want === null ? "no ready capture" : want === shot.html ? "" : firstDifference(want, shot.html));
+  // Against the file, or in write mode against this run's ready capture.
+  const file = goldenFile("ready", w, h);
+  const want = GOLDEN_WRITE ? golden.get(`ready-${w}x${h}`) ?? null : existsSync(file) ? readFileSync(file, "utf8") : null;
+  ok(`${label}: the ready golden, byte for byte`, !!shot.html && want === shot.html, !shot.html ? "never settled" : want === null ? "no ready golden" : want === shot.html ? "" : firstDifference(want, shot.html));
   ok(`${label}: no "0.00", no trial and nothing free`, !!shot.html && !/0\.00|\btrial\b|\bfree\b(?!: )/i.test(shot.html.replace(/<[^>]*>/g, " ")), "");
 }
 

@@ -1,0 +1,3079 @@
+{
+  "version": 1,
+  "made": "2026-12-16",
+  "branch": "wt-launch-posts (from f8e03e9d)",
+  "about": "The 30 posts of the faceless launch, as data for the renderer in marketing/posts. marketing/launch/plan.md is the same calendar in words; marketing/launch/playbook.md is how to post them. Every claim traces to facts (file:line in this branch). Day 1 is whatever date Timothy posts d01.",
+  "schema": {
+    "id": "d01 to d30",
+    "day": "1 to 30, counted from the day d01 goes up",
+    "format": "walkthrough | one_number | pov | answer_this | demos_moment | carousel | day_n",
+    "post_type": "video (1080x1920, 30 fps) | carousel (1080x1350 slides)",
+    "platforms": "tiktok | reels | both. For a carousel, both means an Instagram carousel post plus the same slides as a TikTok photo post",
+    "seconds": "planned length; null for carousels. Voiced posts are planned at about 2.75 spoken words a second and re-timed from the real voiceover's word starts, as the ad is (marketing/video/README.md)",
+    "hook": "on-screen from frame 0, at most 7 words, in the top band of the safe box",
+    "beats": "[{t_start, t_end, visual, on_screen_text, vo, clip?, draw?, audio?}]. visual is an asset id from assets, an array of them (shown together), a {capture} spec for a screen not yet captured, or a {timothy} spec for Timothy's own files. on_screen_text is set on the stage besides the burned-in captions; ' | ' separates lines. The captions are the vo words, word by word, as the ad sets them",
+    "slides": "carousels only: [{n, visual, on_screen_text}]",
+    "vo_full": "the voiceover as captioned, or null",
+    "vo_tts": "the text sent to the voice when it differs from the captions (numbers and names spelled for speech), else null",
+    "caption": "TikTok caption, at most 150 characters. caption_ig: the Instagram one (Link in bio), null when the post is TikTok only",
+    "hashtags": "3 to 5, checked against the banned words",
+    "cta": "speakethos.com (said and shown; TikTok has no bio link under 1,000 followers)",
+    "facts": "[{claim, source file:line}]",
+    "needs_timothy": "true only for day_n",
+    "needs_capture": "routes not in marketing/video/public/app/manifest.json",
+    "ai_label": "true when the post uses the AI voice (research.md 5.1: Instagram requires it for realistic AI audio; TikTok labelled anyway)",
+    "sound": "vo | add a trending sound in the app, low"
+  },
+  "canvas": {
+    "video": {
+      "w": 1080,
+      "h": 1920,
+      "fps": 30
+    },
+    "carousel": {
+      "w": 1080,
+      "h": 1350
+    }
+  },
+  "safe": {
+    "source": "research.md section 4 (TikTok official template and Meta's Reels margins, the stricter of each)",
+    "text_box": {
+      "x": [
+        120,
+        960
+      ],
+      "y": [
+        270,
+        840
+      ]
+    },
+    "lower_box": {
+      "x": [
+        120,
+        780
+      ],
+      "y": [
+        840,
+        1248
+      ]
+    },
+    "nothing_below_y": 1248,
+    "note": "The ad's captions sit at y 0.752 H (about 1444), under the strict line. For these posts put captions inside the lower box, or move the picture down and the captions into the text box. Keep the TikTok caption to one or two lines."
+  },
+  "voice": {
+    "provider": "Higgsfield",
+    "model": "elevenlabs_v4",
+    "voice": "Fraser",
+    "id": "6705e465-7b52-5915-a1d8-b1222885e01d",
+    "as_in": "marketing/video/public/media.json (same chain: highpass 70 Hz, compressor, limiter; mastered to -14 LUFS, true peak -1.5 dBTP by marketing/video/scripts/master.sh)",
+    "spellings": {
+      "1000": "a thousand",
+      "speakethos.com": "speak ethos dot com",
+      "Demos": "Deemos (said DEE-mos)",
+      "Q&A": "Q and A",
+      "130 to 160": "one thirty to one sixty"
+    },
+    "check": "faster-whisper small.en on every take: every caption word present, none extra",
+    "timothy_option": "Timothy can voice any voiced post himself (a phone voice memo of vo_full is enough). Then ai_label is false."
+  },
+  "look": {
+    "tokens": "marketing/video/src/tokens.ts (ground, ink, terracotta-700 accent, sage-600 for an earned word only, radii, shadows)",
+    "type": "Lexend (marketing/video/public/fonts), sentence case",
+    "example_label": "Example numbers",
+    "example_rule": "Any beat showing a number from the made-up account carries the Example numbers line (facts.md section 9, item 20).",
+    "demos_rule": "Demos only where the app itself draws him (recorder, wait, result, Hostile, Q&A cut-in) and never added as decoration. The icon (his head) is the brand mark on carousel end slides only.",
+    "end": "No separate logo end card on videos: the last beat holds the payoff with the speakethos.com pill under it (research.md section 8, Finish)."
+  },
+  "assets": {
+    "app:b2-clock": {
+      "path": "marketing/video/public/app/b2-clock.mp4",
+      "kind": "video",
+      "shows": "Crop of the recorder clock, 0:18 to 0:23 of \"/ 1:30\" ticking",
+      "px": "630x170",
+      "seconds": 5
+    },
+    "app:b3-walk": {
+      "path": "marketing/video/public/app/b3-walk.mp4",
+      "kind": "video",
+      "shows": "Today held 1.5 s (\"Today's practice\", \"About 60 seconds\", topic \"Whether everyone should go to university\", Start, Another topic), Start tapped at 1.50 s, the ready recorder, Record tapped at 3.83 s, the first 5 s of recording (clock, tip \"Start with one beat of silence.\", wave, Demos listening)",
+      "px": "780x1688",
+      "seconds": 8.867,
+      "marks": {
+        "tap Start": 1.5,
+        "tap Record": 3.83
+      }
+    },
+    "app:b4-wait": {
+      "path": "marketing/video/public/app/b4-wait.mp4",
+      "kind": "video",
+      "shows": "Stop at 0.30 s, the wait's rows, the words landing at 2.83 s with fillers underlined (Transcribed 124 words, Fillers 7, first at 0:02, Pace 145 words a minute), Saving at about 7.0 s. Use frames 0 to 8 and from 87 on (manifest note)",
+      "px": "780x1688",
+      "seconds": 7.5,
+      "marks": {
+        "tap Stop": 0.3,
+        "words in": 2.83
+      }
+    },
+    "app:b4-row-fillers": {
+      "path": "marketing/video/public/app/b4-row-fillers.png",
+      "kind": "image",
+      "shows": "Wait row: Fillers 7, first at 0:02",
+      "px": "1122x126"
+    },
+    "app:b4-row-pace": {
+      "path": "marketing/video/public/app/b4-row-pace.png",
+      "kind": "image",
+      "shows": "Wait row: Pace 145 words a minute",
+      "px": "1122x126"
+    },
+    "app:b4-row-pausing": {
+      "path": "marketing/video/public/app/b4-row-pausing.png",
+      "kind": "image",
+      "shows": "Every number row: Pausing, Strong, 72, with its bar",
+      "px": "1002x162 (this branch's cut)"
+    },
+    "app:b5-score-land": {
+      "path": "marketing/video/public/app/b5-score-land.mp4",
+      "kind": "video",
+      "shows": "Two stars stamping over their goals, the count 0 to 625 past the hairline and its notch, /1000",
+      "px": "936x498",
+      "seconds": 3.4
+    },
+    "app:b5-score-core": {
+      "path": "marketing/video/public/app/b5-score-core.png",
+      "kind": "image",
+      "shows": "Two stars (20+ words, Under 12 slips met; Under 4 slips open), 625 /1000",
+      "px": "936x498"
+    },
+    "app:b6-demos-idle": {
+      "path": "marketing/video/public/app/b6-demos-idle.mp4",
+      "kind": "video",
+      "shows": "Demos speaking pose under his bubble: \"“um” 5 times, first ▶0:02\" / \"Tomorrow: pause where “um” was.\"",
+      "px": "1098x890",
+      "seconds": 5
+    },
+    "app:b6-row-filler-control": {
+      "path": "marketing/video/public/app/b6-row-filler-control.png",
+      "kind": "image",
+      "shows": "Every number row: Filler control, Work on this, 15, with its bar",
+      "px": "1002x162"
+    },
+    "app:b7-warmup": {
+      "path": "marketing/video/public/app/b7-warmup.png",
+      "kind": "image",
+      "shows": "Next day's warm-up: \"Last time, “um” 5 times\" / Skip / \"Pause where “um” was\" / \"“So the thing about habits is ‖ they compound.”\" / \"Your words at 0:02. Say it twice, out loud.\"",
+      "px": "1098x384"
+    },
+    "app:b7-answer-land": {
+      "path": "marketing/video/public/app/b7-answer-land.mp4",
+      "kind": "video",
+      "shows": "Day 2: Demos's bubble landing, \"“um” 2, down from 5.\" (cross to b7-answer-demos before 1.40 s)",
+      "px": "1098x890",
+      "seconds": 2
+    },
+    "app:b7-answer-demos": {
+      "path": "marketing/video/public/app/b7-answer-demos.png",
+      "kind": "image",
+      "shows": "Demos speaking pose under \"“um” 2, down from 5.\" / \"Tomorrow: pause, then finish.\"",
+      "px": "1098x891"
+    },
+    "app:b8-card-one-star": {
+      "path": "marketing/video/public/app/b8-card-one-star.png",
+      "kind": "image",
+      "shows": "One star; goals \"20+ words\", \"1 slip away\", \"Under 4 slips\"; 610 /1000",
+      "px": "936x498"
+    },
+    "app:b8-card-three-star": {
+      "path": "marketing/video/public/app/b8-card-three-star.png",
+      "kind": "image",
+      "shows": "Three stars; 837 /1000",
+      "px": "936x498"
+    },
+    "brand:icon": {
+      "path": "marketing/video/public/brand/icon-512.png",
+      "kind": "image",
+      "shows": "The Ethos icon (Demos's 3D head on sky), the app's own file (public/icon-512.png)"
+    },
+    "stage": {
+      "kind": "type",
+      "shows": "Type on the plain Ethos stage (marketing/video/src/tokens.ts GROUND, Lexend, ink #201e1d, accent terracotta-700 #8f4d24, sage-600 #6b7a51 only on an earned word). Diagrams drawn here use the same ink and accent, no new colours."
+    }
+  },
+  "example_numbers_story": "manifest.json story: day 1 is a 62 s, 124-word take, 7 fillers (um 5, like 1, you know 1), first at 0:02, Pace 145, Pausing 72, Filler control 15, Ethos 625; day 2 answers \"“um” 2, down from 5.\" All made up (scripts/look-fixtures.mjs).",
+  "posts": [
+    {
+      "id": "d01",
+      "day": 1,
+      "format": "walkthrough",
+      "platforms": "both",
+      "hook": "A minute of talking, then the numbers",
+      "beats": [
+        {
+          "t_start": 0,
+          "t_end": 2,
+          "visual": "app:b3-walk",
+          "clip": "hold frame 0 (Today)",
+          "on_screen_text": "A minute of talking, then the numbers",
+          "vo": "This is Ethos."
+        },
+        {
+          "t_start": 2,
+          "t_end": 6.3,
+          "visual": "app:b3-walk",
+          "clip": "0.3 to 4.2 s (Start tapped, ready, Record tapped)",
+          "on_screen_text": null,
+          "vo": "Each day it gives you one topic. Tap Start, then Record,"
+        },
+        {
+          "t_start": 6.3,
+          "t_end": 8.8,
+          "visual": "app:b3-walk",
+          "clip": "4.2 to 6.2 s (recording: clock, tip, Demos listening)",
+          "on_screen_text": null,
+          "vo": "and talk for about a minute."
+        },
+        {
+          "t_start": 8.8,
+          "t_end": 12.5,
+          "visual": [
+            "app:b4-wait",
+            "app:b4-row-fillers",
+            "app:b4-row-pausing",
+            "app:b4-row-pace"
+          ],
+          "clip": "b4-wait from frame 87 (words in, fillers underlined); one row card lands on each noun",
+          "on_screen_text": "Example numbers",
+          "vo": "It counts your fillers, times your pauses, clocks your pace,"
+        },
+        {
+          "t_start": 12.5,
+          "t_end": 15.7,
+          "visual": "app:b5-score-land",
+          "on_screen_text": "Example numbers",
+          "vo": "and scores the recording out of 1000."
+        },
+        {
+          "t_start": 15.7,
+          "t_end": 18.3,
+          "visual": [
+            "app:b8-card-one-star",
+            "app:b5-score-core",
+            "app:b8-card-three-star"
+          ],
+          "clip": "three score cards fan out",
+          "on_screen_text": "Example numbers",
+          "vo": "Three scored recordings a day, free."
+        },
+        {
+          "t_start": 18.3,
+          "t_end": 22.8,
+          "visual": [
+            "app:b8-card-one-star",
+            "app:b5-score-core",
+            "app:b8-card-three-star"
+          ],
+          "clip": "cards hold, pill arrives under them",
+          "on_screen_text": "speakethos.com",
+          "vo": "Try it at speakethos.com."
+        }
+      ],
+      "caption": "One topic a day, about a minute out loud, then your fillers, pauses and pace counted. Speaking practice at speakethos.com",
+      "caption_ig": "One topic a day, about a minute out loud, then your fillers, pauses and pace counted. Speaking practice. Link in bio.",
+      "hashtags": [
+        "#publicspeaking",
+        "#speakingtips",
+        "#communicationskills",
+        "#fillerwords"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "Today's card holds one topic a day",
+          "source": "lib/home.ts:423-437 (cardFace, lead \"Today's practice\"); lib/topics.ts:71"
+        },
+        {
+          "claim": "Tap Start, then Record",
+          "source": "components/home/HomeHero.tsx:289 (\"Start\"); app/rep/page.tsx:3094 (\"Record\")"
+        },
+        {
+          "claim": "About a minute of talking",
+          "source": "lib/home.ts:445-466 (aboutSeconds: 60 until three recordings, then your own median, 30 to 90; \"About N seconds\")"
+        },
+        {
+          "claim": "Fillers are counted from the words and their timestamps",
+          "source": "lib/metrics.ts:102-109 (um, uh, erm, basically, actually, literally), :131-135 (you know, sort of, kind of), :241-249 (like)"
+        },
+        {
+          "claim": "Every gap between words is timed; 0.8 s or more is a held pause, between sentences or mid-sentence",
+          "source": "lib/metrics.ts:98-99, :280-296 (detectPauses)"
+        },
+        {
+          "claim": "Pace is words a minute",
+          "source": "lib/metrics.ts:576 (wpm = words / minutes)"
+        },
+        {
+          "claim": "The Ethos score is out of 1000",
+          "source": "components/ui/EthosScore.tsx:24 (OUT_OF = \"/1000\"); lib/index-score.ts:21-44 (INDEX_WEIGHTS sum to 1000)"
+        },
+        {
+          "claim": "3 scored recordings a day, free",
+          "source": "lib/metering.ts:32 (DAILY_GRANT = 3); lib/allowance-copy.ts:29 (\"3 scored recordings a day free\")"
+        },
+        {
+          "claim": "speakethos.com is the app, live on the web",
+          "source": "capacitor.config.ts:18 (server.url https://speakethos.com); facts.md section 6 (GET 200 on 16 Dec 2026)"
+        },
+        {
+          "claim": "Numbers on these screens are example numbers from a made-up account",
+          "source": "marketing/video/public/app/manifest.json (source.data: scripts/look-fixtures.mjs, three weeks of made-up practice); app/(marketing)/about/page.tsx:142 (\"Example numbers\" label precedent)"
+        }
+      ],
+      "needs_timothy": false,
+      "needs_capture": [],
+      "cover_text": "A minute of talking, then the numbers",
+      "note": "Pin this post on both profiles. Demos appears only where the recorder draws him (listening).",
+      "post_type": "video",
+      "seconds": 23,
+      "vo_full": "This is Ethos. Each day it gives you one topic. Tap Start, then Record, and talk for about a minute. It counts your fillers, times your pauses, clocks your pace, and scores the recording out of 1000. Three scored recordings a day, free. Try it at speakethos.com.",
+      "vo_tts": "This is Ethos. Each day it gives you one topic. Tap Start, then Record, and talk for about a minute. It counts your fillers, times your pauses, clocks your pace, and scores the recording out of a thousand. Three scored recordings a day, free. Try it at speak ethos dot com.",
+      "ai_label": true,
+      "sound": "vo"
+    },
+    {
+      "id": "d02",
+      "day": 2,
+      "format": "one_number",
+      "platforms": "both",
+      "hook": "130 to 160 words a minute",
+      "beats": [
+        {
+          "t_start": 0,
+          "t_end": 3.4,
+          "visual": "stage",
+          "on_screen_text": "130 to 160 | words a minute",
+          "vo": "130 to 160 words a minute."
+        },
+        {
+          "t_start": 3.4,
+          "t_end": 6.7,
+          "visual": "stage",
+          "draw": "a pace axis 100 to 200 with the 130 to 160 band shaded",
+          "on_screen_text": null,
+          "vo": "That's the pace zone Ethos measures you against."
+        },
+        {
+          "t_start": 6.7,
+          "t_end": 9.2,
+          "visual": [
+            "app:b4-row-pace",
+            "stage"
+          ],
+          "draw": "a marker drops at 145 inside the band",
+          "on_screen_text": "Example numbers",
+          "vo": "Inside it, your Pace score is 90,"
+        },
+        {
+          "t_start": 9.2,
+          "t_end": 12.5,
+          "visual": "stage",
+          "on_screen_text": "+10 when your speed varies",
+          "vo": "and 100 when your speed varies a little."
+        },
+        {
+          "t_start": 12.5,
+          "t_end": 16.5,
+          "visual": "stage",
+          "draw": "the marker slides to 170, outside the band",
+          "on_screen_text": "170 words a minute, 10 over the 130 to 160 zone. | 10 over: minus 20 | Example",
+          "vo": "Each word a minute outside the zone costs 2 points."
+        },
+        {
+          "t_start": 16.5,
+          "t_end": 21.3,
+          "visual": "stage",
+          "on_screen_text": "speakethos.com",
+          "vo": "Find your number at speakethos.com."
+        }
+      ],
+      "caption": "Pace is counted in words a minute. The zone in Ethos is 130 to 160, and this is how the Pace score works. speakethos.com",
+      "caption_ig": "Pace is counted in words a minute. The zone in Ethos is 130 to 160, and this is how the Pace score works. Link in bio.",
+      "hashtags": [
+        "#publicspeaking",
+        "#speakingtips",
+        "#publicspeakingtips",
+        "#communicationskills"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "The pace zone is 130 to 160 words a minute",
+          "source": "lib/glance.ts:103 (PACE_ZONE); lib/dimension-rows.ts:222-231"
+        },
+        {
+          "claim": "Pace scores 90 inside the zone, minus 2 per word a minute outside it, plus 10 when speed varies",
+          "source": "lib/index-score.ts:150-162 (paceScore)"
+        },
+        {
+          "claim": "Pace is words a minute",
+          "source": "lib/metrics.ts:576 (wpm = words / minutes)"
+        },
+        {
+          "claim": "\"170 words a minute, 10 over the 130 to 160 zone.\" is the app's own sentence form for a pace row",
+          "source": "lib/dimension-rows.ts:225-231 (paceWords)"
+        },
+        {
+          "claim": "Numbers on these screens are example numbers from a made-up account",
+          "source": "marketing/video/public/app/manifest.json (source.data: scripts/look-fixtures.mjs, three weeks of made-up practice); app/(marketing)/about/page.tsx:142 (\"Example numbers\" label precedent)"
+        },
+        {
+          "claim": "speakethos.com is the app, live on the web",
+          "source": "capacitor.config.ts:18 (server.url https://speakethos.com); facts.md section 6 (GET 200 on 16 Dec 2026)"
+        }
+      ],
+      "needs_timothy": false,
+      "needs_capture": [],
+      "cover_text": "130 to 160 words a minute",
+      "post_type": "video",
+      "seconds": 22,
+      "vo_full": "130 to 160 words a minute. That's the pace zone Ethos measures you against. Inside it, your Pace score is 90, and 100 when your speed varies a little. Each word a minute outside the zone costs 2 points. Find your number at speakethos.com.",
+      "vo_tts": "One thirty to one sixty words a minute. That's the pace zone Ethos measures you against. Inside it, your Pace score is 90, and 100 when your speed varies a little. Each word a minute outside the zone costs 2 points. Find your number at speak ethos dot com.",
+      "ai_label": true,
+      "sound": "vo"
+    },
+    {
+      "id": "d03",
+      "day": 3,
+      "format": "pov",
+      "post_type": "video",
+      "platforms": "tiktok",
+      "seconds": 12,
+      "hook": "POV: your ums, timestamped",
+      "beats": [
+        {
+          "t_start": 0,
+          "t_end": 3,
+          "visual": "app:b4-wait",
+          "clip": "from frame 87: the words in, fillers underlined",
+          "on_screen_text": "POV: your ums, timestamped",
+          "vo": null
+        },
+        {
+          "t_start": 3,
+          "t_end": 6,
+          "visual": "app:b4-wait",
+          "clip": "slow push in on the underlined “um” words",
+          "on_screen_text": "every filler underlined",
+          "vo": null
+        },
+        {
+          "t_start": 6,
+          "t_end": 8.5,
+          "visual": "app:b4-row-fillers",
+          "on_screen_text": "7 fillers, the first at 0:02 | Example numbers",
+          "vo": null
+        },
+        {
+          "t_start": 8.5,
+          "t_end": 11.5,
+          "visual": "app:b7-warmup",
+          "on_screen_text": "Tomorrow's warm-up uses your own sentence | speakethos.com",
+          "vo": null
+        }
+      ],
+      "vo_full": null,
+      "vo_tts": null,
+      "caption": "Every um underlined, with the second you said it. Filler words counted in Ethos, a speaking practice app. speakethos.com",
+      "caption_ig": null,
+      "hashtags": [
+        "#fillerwords",
+        "#publicspeaking",
+        "#speakingtips"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "The transcript underlines each counted filler, marks vague words with a wave and dots words said three times or more",
+          "source": "lib/transcript-words.ts:12-20; lib/thesaurus.ts:39-55 (VAGUE)"
+        },
+        {
+          "claim": "The wait row reads \"Fillers 7, first at 0:02\"",
+          "source": "lib/wait.ts:59-64 (fillerValue); manifest b4-row-fillers"
+        },
+        {
+          "claim": "The next day's warm-up shows your own sentence with the pause marked",
+          "source": "lib/cue-words.ts:21-24 (\"Pause where “um” was\"), :43-49 (\"Last time, “um” 5 times\"); manifest b7-warmup text"
+        },
+        {
+          "claim": "Numbers on these screens are example numbers from a made-up account",
+          "source": "marketing/video/public/app/manifest.json (source.data: scripts/look-fixtures.mjs, three weeks of made-up practice); app/(marketing)/about/page.tsx:142 (\"Example numbers\" label precedent)"
+        }
+      ],
+      "needs_timothy": false,
+      "needs_capture": [],
+      "ai_label": false,
+      "cover_text": "POV: your ums, timestamped",
+      "sound": "add a trending sound in the app, low"
+    },
+    {
+      "id": "d04",
+      "day": 4,
+      "format": "demos_moment",
+      "platforms": "both",
+      "hook": "“I'll count every filler. Nothing personal.”",
+      "beats": [
+        {
+          "t_start": 0,
+          "t_end": 3,
+          "visual": [
+            "stage",
+            "app:b6-demos-idle"
+          ],
+          "clip": "the quote in a bubble on the stage, \"Demos, in Ethos\" under it; the result clip rises in",
+          "on_screen_text": "“I'll count every filler. Nothing personal.” | Demos, in Ethos",
+          "vo": "That's Demos, the red panda in Ethos."
+        },
+        {
+          "t_start": 3,
+          "t_end": 5.2,
+          "visual": "app:b6-demos-idle",
+          "on_screen_text": null,
+          "vo": "He listens for a living."
+        },
+        {
+          "t_start": 5.2,
+          "t_end": 11.4,
+          "visual": "app:b6-demos-idle",
+          "clip": "push in on the bubble; a tap ring on the ▶0:02 chip",
+          "on_screen_text": "Example numbers",
+          "vo": "After you speak, he gives you one line about the recording, with the moment to play back,"
+        },
+        {
+          "t_start": 11.4,
+          "t_end": 13.9,
+          "visual": "app:b6-demos-idle",
+          "clip": "the bubble's second line, Tomorrow: pause where “um” was.",
+          "on_screen_text": "Example numbers",
+          "vo": "and one thing to try tomorrow."
+        },
+        {
+          "t_start": 13.9,
+          "t_end": 19.9,
+          "visual": [
+            "app:b6-demos-idle",
+            "stage"
+          ],
+          "clip": "hold, pill arrives",
+          "on_screen_text": "speakethos.com",
+          "vo": "Three scored recordings a day, free, at speakethos.com."
+        }
+      ],
+      "caption": "Demos the red panda counts every filler and points at the second it happened, then gives you one thing for tomorrow. speakethos.com",
+      "caption_ig": "Demos the red panda counts every filler and points at the second it happened, then gives you one thing for tomorrow. Link in bio.",
+      "hashtags": [
+        "#redpanda",
+        "#publicspeaking",
+        "#fillerwords",
+        "#speakingtips"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "Demos's introduction line: \"I'll count every filler. Nothing personal.\"",
+          "source": "content/portfolio.ts:66"
+        },
+        {
+          "claim": "Demos is the red panda in Ethos who listens for a living",
+          "source": "COPY-RULES.md:84 (Voice); STATE.md:38 (Art)"
+        },
+        {
+          "claim": "Demos's line on the result points at a number or a moment in the recording",
+          "source": "lib/glance.ts:14-16 (\"Every digit Demos says here is a field of the take or a time in it\"); lib/glance.ts:349-372 (fillers line)"
+        },
+        {
+          "claim": "The moment chip plays that second of the recording",
+          "source": "lib/glance.ts:100-101 (FILLER_LEAD_S, FILLER_TAIL_S); lib/glance.ts:370 (\"N fillers, first ▶0:02\")"
+        },
+        {
+          "claim": "After Today's practice, Ethos carries one thing to tomorrow: the measure that scored lowest",
+          "source": "lib/carried-cue.ts:263-292 (chooseCue: the trait that scored lowest out of 100)"
+        },
+        {
+          "claim": "3 scored recordings a day, free",
+          "source": "lib/metering.ts:32 (DAILY_GRANT = 3); lib/allowance-copy.ts:29 (\"3 scored recordings a day free\")"
+        },
+        {
+          "claim": "Numbers on these screens are example numbers from a made-up account",
+          "source": "marketing/video/public/app/manifest.json (source.data: scripts/look-fixtures.mjs, three weeks of made-up practice); app/(marketing)/about/page.tsx:142 (\"Example numbers\" label precedent)"
+        }
+      ],
+      "needs_timothy": false,
+      "needs_capture": [],
+      "cover_text": "I'll count every filler",
+      "note": "Demos appears here as the result draws him, once. No other Demos art in this post.",
+      "post_type": "video",
+      "seconds": 20,
+      "vo_full": "That's Demos, the red panda in Ethos. He listens for a living. After you speak, he gives you one line about the recording, with the moment to play back, and one thing to try tomorrow. Three scored recordings a day, free, at speakethos.com.",
+      "vo_tts": "That's Deemos, the red panda in Ethos. He listens for a living. After you speak, he gives you one line about the recording, with the moment to play back, and one thing to try tomorrow. Three scored recordings a day, free, at speak ethos dot com.",
+      "ai_label": true,
+      "sound": "vo"
+    },
+    {
+      "id": "d05",
+      "day": 5,
+      "format": "answer_this",
+      "post_type": "video",
+      "platforms": "tiktok",
+      "seconds": 14,
+      "hook": "Answer this in 60 seconds",
+      "prompt": "The most overrated piece of advice you've been given",
+      "beats": [
+        {
+          "t_start": 0,
+          "t_end": 3,
+          "visual": "stage",
+          "on_screen_text": "Answer this in 60 seconds | “The most overrated piece of advice you've been given”",
+          "vo": null
+        },
+        {
+          "t_start": 3,
+          "t_end": 10,
+          "visual": "stage",
+          "draw": "the prompt card stays; a 1:00 ring starts and runs",
+          "on_screen_text": "Say it out loud, then put your first line in the comments.",
+          "vo": null
+        },
+        {
+          "t_start": 10,
+          "t_end": 14,
+          "visual": "stage",
+          "on_screen_text": "One of 365 topics in Ethos | speakethos.com",
+          "vo": null
+        }
+      ],
+      "vo_full": null,
+      "vo_tts": null,
+      "caption": "60 seconds, out loud: the most overrated piece of advice you've been given. Stitch it or leave your first line below.",
+      "caption_ig": null,
+      "hashtags": [
+        "#publicspeaking",
+        "#impromptuspeaking",
+        "#advice"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "Real Ethos topic: “The most overrated piece of advice you've been given”",
+          "source": "lib/topics.ts:71 (t1)"
+        },
+        {
+          "claim": "365 topics in the pool",
+          "source": "lib/topics.ts:71 onward (365 entries, ids t1 to t365, counted with grep -c)"
+        },
+        {
+          "claim": "About a minute is the daily length (60 s until three recordings; the daily cap is 90 s)",
+          "source": "lib/home.ts:445-466; lib/rep-config.ts:36"
+        }
+      ],
+      "needs_timothy": false,
+      "needs_capture": [],
+      "ai_label": false,
+      "cover_text": "The most overrated piece of advice you've been given",
+      "sound": "add a trending sound in the app, low",
+      "note": "Turn on Stitch and Duet for this post. Reply to answers with a question back, never a score."
+    },
+    {
+      "id": "d06",
+      "day": 6,
+      "format": "walkthrough",
+      "platforms": "both",
+      "hook": "One thing to fix. Checked tomorrow.",
+      "beats": [
+        {
+          "t_start": 0,
+          "t_end": 1.8,
+          "visual": "app:b5-score-land",
+          "on_screen_text": "One thing to fix. Checked tomorrow. | Example numbers",
+          "vo": "After Today's practice,"
+        },
+        {
+          "t_start": 1.8,
+          "t_end": 7.5,
+          "visual": [
+            "app:b6-demos-idle",
+            "app:b6-row-filler-control"
+          ],
+          "clip": "the row card slides under Demos's bubble",
+          "on_screen_text": "Example numbers",
+          "vo": "Ethos picks one thing to work on: whatever scored lowest. Here, it's the ums."
+        },
+        {
+          "t_start": 7.5,
+          "t_end": 13,
+          "visual": "app:b7-warmup",
+          "on_screen_text": null,
+          "vo": "Tomorrow, before you speak, it shows you your own sentence with the pause marked."
+        },
+        {
+          "t_start": 13,
+          "t_end": 16.6,
+          "visual": [
+            "app:b7-answer-land",
+            "app:b7-answer-demos"
+          ],
+          "clip": "cross to the still before 1.40 s",
+          "on_screen_text": "Example numbers",
+          "vo": "Then your first recording of the day answers it."
+        },
+        {
+          "t_start": 16.6,
+          "t_end": 23.6,
+          "visual": [
+            "app:b7-answer-demos",
+            "stage"
+          ],
+          "clip": "hold, pill arrives",
+          "on_screen_text": "speakethos.com",
+          "vo": "Three scored recordings a day, free. Try it at speakethos.com."
+        }
+      ],
+      "caption": "Ethos picks the one thing that scored lowest, warms you up with your own words tomorrow, then checks it. speakethos.com",
+      "caption_ig": "Ethos picks the one thing that scored lowest, warms you up with your own words tomorrow, then checks it. Link in bio.",
+      "hashtags": [
+        "#publicspeaking",
+        "#fillerwords",
+        "#speakingtips",
+        "#communicationskills"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "After Today's practice, Ethos carries one thing to tomorrow: the measure that scored lowest",
+          "source": "lib/carried-cue.ts:263-292 (chooseCue: the trait that scored lowest out of 100)"
+        },
+        {
+          "claim": "Every number rows are out of 100: Strong from 70, Okay from 50, Work on this under 50",
+          "source": "lib/dimension-rows.ts:39-47 (STRONG_AT, OKAY_AT, BAND_WORD)"
+        },
+        {
+          "claim": "The next day's warm-up shows your own sentence with the pause marked",
+          "source": "lib/cue-words.ts:21-24 (\"Pause where “um” was\"), :43-49 (\"Last time, “um” 5 times\"); manifest b7-warmup text"
+        },
+        {
+          "claim": "The next day's first recording answers the cue: \"“um” 2, down from 5.\"",
+          "source": "lib/carried-cue.ts:505-520 (answerLine); manifest b7-answer-demos"
+        },
+        {
+          "claim": "3 scored recordings a day, free",
+          "source": "lib/metering.ts:32 (DAILY_GRANT = 3); lib/allowance-copy.ts:29 (\"3 scored recordings a day free\")"
+        },
+        {
+          "claim": "Numbers on these screens are example numbers from a made-up account",
+          "source": "marketing/video/public/app/manifest.json (source.data: scripts/look-fixtures.mjs, three weeks of made-up practice); app/(marketing)/about/page.tsx:142 (\"Example numbers\" label precedent)"
+        }
+      ],
+      "needs_timothy": false,
+      "needs_capture": [],
+      "cover_text": "One thing to fix. Checked tomorrow.",
+      "post_type": "video",
+      "seconds": 24,
+      "vo_full": "After Today's practice, Ethos picks one thing to work on: whatever scored lowest. Here, it's the ums. Tomorrow, before you speak, it shows you your own sentence with the pause marked. Then your first recording of the day answers it. Three scored recordings a day, free. Try it at speakethos.com.",
+      "vo_tts": "After Today's practice, Ethos picks one thing to work on: whatever scored lowest. Here, it's the ums. Tomorrow, before you speak, it shows you your own sentence with the pause marked. Then your first recording of the day answers it. Three scored recordings a day, free. Try it at speak ethos dot com.",
+      "ai_label": true,
+      "sound": "vo"
+    },
+    {
+      "id": "d07",
+      "day": 7,
+      "format": "one_number",
+      "platforms": "both",
+      "hook": "8 fillers a minute scores 0",
+      "beats": [
+        {
+          "t_start": 0,
+          "t_end": 2,
+          "visual": "stage",
+          "on_screen_text": "8 fillers a minute | Filler control: 0 out of 100",
+          "vo": "8 fillers a minute."
+        },
+        {
+          "t_start": 2,
+          "t_end": 5.9,
+          "visual": "stage",
+          "draw": "a straight line from 100 at 0 fillers a minute to 0 at 8",
+          "on_screen_text": null,
+          "vo": "That's where the Filler control score in Ethos hits 0."
+        },
+        {
+          "t_start": 5.9,
+          "t_end": 11,
+          "visual": "stage",
+          "draw": "the line highlights end to end",
+          "on_screen_text": "0 a minute: 100",
+          "vo": "No fillers scores 100, and it falls in a straight line between."
+        },
+        {
+          "t_start": 11,
+          "t_end": 17.9,
+          "visual": [
+            "app:b4-row-fillers",
+            "app:b6-row-filler-control",
+            "stage"
+          ],
+          "draw": "a point lands on the line at 6.8 a minute, 15",
+          "on_screen_text": "7 fillers in 62 seconds: 6.8 a minute | Example numbers",
+          "vo": "7 fillers in 62 seconds is about 6.8 a minute, so 15 out of 100."
+        },
+        {
+          "t_start": 17.9,
+          "t_end": 22.8,
+          "visual": "stage",
+          "on_screen_text": "speakethos.com",
+          "vo": "Find your number at speakethos.com."
+        }
+      ],
+      "caption": "Filler control scores 100 with no fillers and 0 at 8 a minute, in a straight line between. Count yours at speakethos.com",
+      "caption_ig": "Filler control scores 100 with no fillers and 0 at 8 a minute, in a straight line between. Count yours, link in bio.",
+      "hashtags": [
+        "#fillerwords",
+        "#publicspeaking",
+        "#speakingtips",
+        "#publicspeakingtips"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "Filler control is 100 at no fillers and 0 at 8 or more a minute, a straight line between",
+          "source": "lib/index-score.ts:91-94 (fillerScore)"
+        },
+        {
+          "claim": "7 fillers in 62 s is 6.77 a minute, Filler control 15",
+          "source": "manifest story.day1 (7 fillers, 62 s, 6.77 a minute, Filler control 15); lib/index-score.ts:92-93 (100 x (1 - 6.77/8) = 15)"
+        },
+        {
+          "claim": "Fillers are counted from the words and their timestamps",
+          "source": "lib/metrics.ts:102-109 (um, uh, erm, basically, actually, literally), :131-135 (you know, sort of, kind of), :241-249 (like)"
+        },
+        {
+          "claim": "Numbers on these screens are example numbers from a made-up account",
+          "source": "marketing/video/public/app/manifest.json (source.data: scripts/look-fixtures.mjs, three weeks of made-up practice); app/(marketing)/about/page.tsx:142 (\"Example numbers\" label precedent)"
+        },
+        {
+          "claim": "speakethos.com is the app, live on the web",
+          "source": "capacitor.config.ts:18 (server.url https://speakethos.com); facts.md section 6 (GET 200 on 16 Dec 2026)"
+        }
+      ],
+      "needs_timothy": false,
+      "needs_capture": [],
+      "cover_text": "8 fillers a minute scores 0",
+      "post_type": "video",
+      "seconds": 23,
+      "vo_full": "8 fillers a minute. That's where the Filler control score in Ethos hits 0. No fillers scores 100, and it falls in a straight line between. 7 fillers in 62 seconds is about 6.8 a minute, so 15 out of 100. Find your number at speakethos.com.",
+      "vo_tts": "Eight fillers a minute. That's where the Filler control score in Ethos hits zero. No fillers scores a hundred, and it falls in a straight line between. Seven fillers in sixty-two seconds is about six point eight a minute, so fifteen out of a hundred. Find your number at speak ethos dot com.",
+      "ai_label": true,
+      "sound": "vo"
+    },
+    {
+      "id": "d08",
+      "day": 8,
+      "format": "day_n",
+      "post_type": "video",
+      "platforms": "both",
+      "seconds": 29,
+      "hook": "Day 8. My recording, measured.",
+      "hook_note": "Use Timothy's real day count if it is not 8. Same hook, same cover, same layout every episode (research.md 1.5).",
+      "focus": "the first week: today's result against day 1",
+      "beats": [
+        {
+          "t_start": 0,
+          "t_end": 2.5,
+          "visual": {
+            "timothy": "recording screen: topic card, clock running (no camera, iPhone voice screen)"
+          },
+          "on_screen_text": "Day 8. My recording, measured. | Topic: {topic}",
+          "vo": null,
+          "audio": "Timothy's take from 0:00"
+        },
+        {
+          "t_start": 2.5,
+          "t_end": 10,
+          "visual": [
+            {
+              "timothy": "his take's audio drawn as a sound wave on the stage"
+            },
+            {
+              "timothy": "wait screen: his words landing, fillers underlined"
+            }
+          ],
+          "on_screen_text": null,
+          "vo": null,
+          "audio": "Timothy's take, {excerpt_from} to {excerpt_to} (about 8 s, a whole sentence)"
+        },
+        {
+          "t_start": 10,
+          "t_end": 15,
+          "visual": {
+            "timothy": "wait rows: Transcribed, Fillers, Pace"
+          },
+          "on_screen_text": "Fillers {fillers}, first at {first_filler} | Pace {wpm} words a minute",
+          "vo": null,
+          "audio": "take continues low, or bed"
+        },
+        {
+          "t_start": 15,
+          "t_end": 20,
+          "visual": {
+            "timothy": "result (glance): stars, score counting up, the line under it"
+          },
+          "on_screen_text": "{score} /1000. Day 1: {d1_score}.",
+          "vo": null,
+          "audio": null
+        },
+        {
+          "t_start": 20,
+          "t_end": 25,
+          "visual": {
+            "timothy": "result: Demos's line and the Tomorrow cue"
+          },
+          "on_screen_text": "{demos_line} | {cue}",
+          "vo": null,
+          "audio": null
+        },
+        {
+          "t_start": 25,
+          "t_end": 29,
+          "visual": "stage",
+          "on_screen_text": "I make Ethos. These are my own recordings. | speakethos.com",
+          "vo": null,
+          "audio": null
+        }
+      ],
+      "vo_full": null,
+      "vo_tts": null,
+      "audio": "Timothy's own take (his voice, his choice); the AI voice is not used.",
+      "caption": "Day 8 of my own one-minute recordings in Ethos. I make the app, and these are my real numbers. Speaking practice at speakethos.com",
+      "caption_ig": "Day 8 of my own one-minute recordings in Ethos. I make the app, and these are my real numbers. Link in bio.",
+      "hashtags": [
+        "#buildinpublic",
+        "#publicspeaking",
+        "#speakingpractice",
+        "#fillerwords"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "Every number in this post is read off Timothy's own screen recording of that day and confirmed by him before render",
+          "source": "marketing/launch/day-n/day-08.json (written from his files)"
+        },
+        {
+          "claim": "The screens shown are the app's own (recorder, wait, result, Every number)",
+          "source": "app/rep/page.tsx:3094; lib/wait.ts:91-115; lib/glance.ts:349-372; components/rep/WholeRecording.tsx:14"
+        },
+        {
+          "claim": "The iPhone recorder is voice only, so no face is ever on screen",
+          "source": "lib/pose-client.ts:125-127 (videoOffered)"
+        }
+      ],
+      "needs_timothy": true,
+      "timothy": {
+        "in_app": "On your iPhone, signed in to your own account at speakethos.com, do Today's practice as your first recording of the day: Start, Record, answer the topic out loud for about a minute, Stop. Voice only (the iPhone recorder never uses the camera). This is Day 8 counted from your Day 1.",
+        "screen_record": "Turn on Do Not Disturb. Start iOS Screen Recording (microphone off) before you tap Start and stop it once Demos's line and the Tomorrow cue are on screen. Then open Every number, tap Hear it back and screen-record the playback too, so your answer's sound is captured (iOS records the page's audio).",
+        "send_claude": "Send Claude both screen recordings and one line: \"Day 8 post\". Attach them to your message, or drop them in marketing/posts/inbox/day-08/ (not committed). Claude reads every number off the recordings, writes them to marketing/launch/day-n/day-08.json, shows you the list to confirm, then renders.",
+        "keep_out": "Anything with an email address, a notification, another person's name, prices or the paywall. Claude crops these if they slip in."
+      },
+      "inputs": "marketing/launch/day-n/day-08.json: n, date, topic, seconds, words, fillers, first_filler, wpm, stars, star_goals, score, line_delta, demos_line, cue, answer_line, best_row, worst_row, since_day_one, log_delta, recordings, d1 {score, fillers, wpm}, files {screen, playback}, excerpt {from, to}",
+      "honesty": "Show the numbers as they are, worse days included. Never call a streak that broke a streak. Crop off the Since day one card's foot line (\"Every number measured, none awarded.\", components/ComparisonCard.tsx:98): half the score is judged by Claude (facts.md gap 5).",
+      "needs_capture": [],
+      "ai_label": false,
+      "cover_text": "Day 8",
+      "sound": "vo"
+    },
+    {
+      "id": "d09",
+      "day": 9,
+      "format": "pov",
+      "post_type": "video",
+      "platforms": "tiktok",
+      "seconds": 12,
+      "hook": "POV: the meeting just turned to you",
+      "beats": [
+        {
+          "t_start": 0,
+          "t_end": 3,
+          "visual": "app:b3-walk",
+          "clip": "hold frame 0 (Today)",
+          "on_screen_text": "POV: the meeting just turned to you",
+          "vo": null
+        },
+        {
+          "t_start": 3,
+          "t_end": 6,
+          "visual": "app:b3-walk",
+          "clip": "0.3 to 3.3 s (Start tapped, ready)",
+          "on_screen_text": "and you've said a minute out loud every day",
+          "vo": null
+        },
+        {
+          "t_start": 6,
+          "t_end": 9,
+          "visual": "app:b3-walk",
+          "clip": "3.6 to 6.6 s (Record tapped, clock running)",
+          "on_screen_text": "one topic a day, about a minute",
+          "vo": null
+        },
+        {
+          "t_start": 9,
+          "t_end": 12,
+          "visual": "app:b5-score-core",
+          "on_screen_text": "then your numbers | Example numbers | speakethos.com",
+          "vo": null
+        }
+      ],
+      "vo_full": null,
+      "vo_tts": null,
+      "caption": "One topic a day, about a minute out loud, then your numbers. Speaking practice for when it's your turn. speakethos.com",
+      "caption_ig": null,
+      "hashtags": [
+        "#publicspeaking",
+        "#speakingtips",
+        "#worklife"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "Today's card holds one topic a day",
+          "source": "lib/home.ts:423-437 (cardFace, lead \"Today's practice\"); lib/topics.ts:71"
+        },
+        {
+          "claim": "About a minute of talking",
+          "source": "lib/home.ts:445-466 (aboutSeconds: 60 until three recordings, then your own median, 30 to 90; \"About N seconds\")"
+        },
+        {
+          "claim": "Tap Start, then Record",
+          "source": "components/home/HomeHero.tsx:289 (\"Start\"); app/rep/page.tsx:3094 (\"Record\")"
+        },
+        {
+          "claim": "The Ethos score is out of 1000",
+          "source": "components/ui/EthosScore.tsx:24 (OUT_OF = \"/1000\"); lib/index-score.ts:21-44 (INDEX_WEIGHTS sum to 1000)"
+        },
+        {
+          "claim": "Numbers on these screens are example numbers from a made-up account",
+          "source": "marketing/video/public/app/manifest.json (source.data: scripts/look-fixtures.mjs, three weeks of made-up practice); app/(marketing)/about/page.tsx:142 (\"Example numbers\" label precedent)"
+        }
+      ],
+      "needs_timothy": false,
+      "needs_capture": [],
+      "ai_label": false,
+      "cover_text": "POV: the meeting just turned to you",
+      "sound": "add a trending sound in the app, low"
+    },
+    {
+      "id": "d10",
+      "day": 10,
+      "format": "carousel",
+      "post_type": "carousel",
+      "platforms": "both",
+      "platforms_note": "Instagram carousel post (1080x1350), and the same slides as a TikTok photo post",
+      "seconds": null,
+      "hook": "10 topics to answer out loud",
+      "beats": null,
+      "slides": [
+        {
+          "n": 1,
+          "visual": "stage",
+          "on_screen_text": "10 topics to answer out loud | A minute each, from the 365 in Ethos"
+        },
+        {
+          "n": 2,
+          "visual": "stage",
+          "on_screen_text": "“A rule you think everyone should break” | “Something you changed your mind about this year”"
+        },
+        {
+          "n": 3,
+          "visual": "stage",
+          "on_screen_text": "“Whether being busy is a choice” | “The skill school should teach and doesn't”"
+        },
+        {
+          "n": 4,
+          "visual": "stage",
+          "on_screen_text": "“Explain why the sky changes colour at sunset” | “Explain how to tell if a news story is true”"
+        },
+        {
+          "n": 5,
+          "visual": "stage",
+          "on_screen_text": "“Pitch your city to someone deciding where to move” | “Pitch a four-day week”"
+        },
+        {
+          "n": 6,
+          "visual": "stage",
+          "on_screen_text": "“Pitch the film of your life so far” | “Explain how to start talking to a stranger”"
+        },
+        {
+          "n": 7,
+          "visual": [
+            "brand:icon",
+            "stage"
+          ],
+          "on_screen_text": "Pick one and talk for a minute. Ethos puts one on Today's card each day. | speakethos.com"
+        }
+      ],
+      "vo_full": null,
+      "vo_tts": null,
+      "caption": "Save these 10 topics and answer one out loud for a minute. They're from the 365 in Ethos. speakethos.com",
+      "caption_ig": "Save these 10 topics and answer one out loud for a minute. They're from the 365 in Ethos. Link in bio.",
+      "hashtags": [
+        "#publicspeaking",
+        "#impromptuspeaking",
+        "#speakingtips",
+        "#conversationstarters"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "The ten prompts are real Ethos topics, verbatim",
+          "source": "lib/topics.ts:73 (t3), :72 (t2), :74 (t4), :115 (t29), :83 (t13), :141 (t55), :86 (t16), :138 (t52), :219 (t108), :129 (t43)"
+        },
+        {
+          "claim": "365 topics in the pool",
+          "source": "lib/topics.ts:71 onward (365 entries, ids t1 to t365, counted with grep -c)"
+        },
+        {
+          "claim": "Today's card holds one topic a day",
+          "source": "lib/home.ts:423-437 (cardFace, lead \"Today's practice\"); lib/topics.ts:71"
+        },
+        {
+          "claim": "About a minute of talking",
+          "source": "lib/home.ts:445-466 (aboutSeconds: 60 until three recordings, then your own median, 30 to 90; \"About N seconds\")"
+        }
+      ],
+      "needs_timothy": false,
+      "needs_capture": [],
+      "ai_label": false,
+      "cover_text": "10 topics to answer out loud",
+      "sound": "add a trending sound in the app, low"
+    },
+    {
+      "id": "d11",
+      "day": 11,
+      "format": "walkthrough",
+      "platforms": "both",
+      "hook": "Three stars, three goals",
+      "beats": [
+        {
+          "t_start": 0,
+          "t_end": 2.7,
+          "visual": "app:b5-score-core",
+          "on_screen_text": "Three stars, three goals | Example numbers",
+          "vo": "Every recording can earn three stars."
+        },
+        {
+          "t_start": 2.7,
+          "t_end": 5.6,
+          "visual": "app:b5-score-core",
+          "clip": "push in on star 1, \"20+ words\"",
+          "on_screen_text": null,
+          "vo": "The first needs 20 words or more."
+        },
+        {
+          "t_start": 5.6,
+          "t_end": 8.8,
+          "visual": "app:b5-score-core",
+          "clip": "star 2, \"Under 12 slips\"",
+          "on_screen_text": "Under 12 slips on a 62 second recording",
+          "vo": "The second, fewer than 11 slips a minute."
+        },
+        {
+          "t_start": 8.8,
+          "t_end": 11.7,
+          "visual": "app:b5-score-core",
+          "clip": "star 3, \"Under 4 slips\"",
+          "on_screen_text": null,
+          "vo": "The third, fewer than 3 a minute."
+        },
+        {
+          "t_start": 11.7,
+          "t_end": 15.4,
+          "visual": "stage",
+          "on_screen_text": "slip = a filler or a sentence restart",
+          "vo": "A slip is a filler or a sentence restart."
+        },
+        {
+          "t_start": 15.4,
+          "t_end": 20.1,
+          "visual": "app:b8-card-one-star",
+          "clip": "ring on \"1 slip away\"",
+          "on_screen_text": "Example numbers",
+          "vo": "Miss a star by one or two slips and it says so."
+        },
+        {
+          "t_start": 20.1,
+          "t_end": 24.6,
+          "visual": [
+            "app:b8-card-three-star",
+            "stage"
+          ],
+          "clip": "hold, pill arrives",
+          "on_screen_text": "Example numbers | speakethos.com",
+          "vo": "Try it at speakethos.com."
+        }
+      ],
+      "caption": "Three stars per recording: 20+ words, fewer than 11 slips a minute, then fewer than 3. A slip is a filler or a sentence restart.",
+      "caption_ig": "Three stars per recording: 20+ words, fewer than 11 slips a minute, then fewer than 3. Speaking practice, link in bio.",
+      "hashtags": [
+        "#publicspeaking",
+        "#speakingtips",
+        "#fillerwords",
+        "#communicationskills"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "Three stars: 20+ words, fewer than 11 slips a minute, fewer than 3 a minute; a slip is a filler or a sentence restart",
+          "source": "lib/metrics.ts:414-415, :426-429 (slipLimit), :431-441 (starsFor), :447-454 (starGoals); lib/metrics.ts:533 (MIN_WORDS_TO_SCORE = 20)"
+        },
+        {
+          "claim": "Missing the next star by one or two slips reads \"1 slip away\"",
+          "source": "lib/metrics.ts:464-473 (CLOSE_SLIPS = 2, closeGoals)"
+        },
+        {
+          "claim": "Numbers on these screens are example numbers from a made-up account",
+          "source": "marketing/video/public/app/manifest.json (source.data: scripts/look-fixtures.mjs, three weeks of made-up practice); app/(marketing)/about/page.tsx:142 (\"Example numbers\" label precedent)"
+        },
+        {
+          "claim": "speakethos.com is the app, live on the web",
+          "source": "capacitor.config.ts:18 (server.url https://speakethos.com); facts.md section 6 (GET 200 on 16 Dec 2026)"
+        }
+      ],
+      "needs_timothy": false,
+      "needs_capture": [],
+      "cover_text": "Three stars, three goals",
+      "post_type": "video",
+      "seconds": 25,
+      "vo_full": "Every recording can earn three stars. The first needs 20 words or more. The second, fewer than 11 slips a minute. The third, fewer than 3 a minute. A slip is a filler or a sentence restart. Miss a star by one or two slips and it says so. Try it at speakethos.com.",
+      "vo_tts": "Every recording can earn three stars. The first needs twenty words or more. The second, fewer than eleven slips a minute. The third, fewer than three a minute. A slip is a filler or a sentence restart. Miss a star by one or two slips and it says so. Try it at speak ethos dot com.",
+      "ai_label": true,
+      "sound": "vo"
+    },
+    {
+      "id": "d12",
+      "day": 12,
+      "format": "day_n",
+      "post_type": "video",
+      "platforms": "both",
+      "seconds": 29,
+      "hook": "Day 12. My recording, measured.",
+      "hook_note": "Use Timothy's real day count if it is not 12. Same hook, same cover, same layout every episode (research.md 1.5).",
+      "focus": "the carried cue: yesterday's one thing, and today's answer line",
+      "beats": [
+        {
+          "t_start": 0,
+          "t_end": 2.5,
+          "visual": {
+            "timothy": "recording screen: topic card, clock running (no camera, iPhone voice screen)"
+          },
+          "on_screen_text": "Day 12. My recording, measured. | Topic: {topic}",
+          "vo": null,
+          "audio": "Timothy's take from 0:00"
+        },
+        {
+          "t_start": 2.5,
+          "t_end": 10,
+          "visual": [
+            {
+              "timothy": "his take's audio drawn as a sound wave on the stage"
+            },
+            {
+              "timothy": "wait screen: his words landing, fillers underlined"
+            }
+          ],
+          "on_screen_text": null,
+          "vo": null,
+          "audio": "Timothy's take, {excerpt_from} to {excerpt_to} (about 8 s, a whole sentence)"
+        },
+        {
+          "t_start": 10,
+          "t_end": 15,
+          "visual": {
+            "timothy": "wait rows: Transcribed, Fillers, Pace"
+          },
+          "on_screen_text": "Fillers {fillers}, first at {first_filler} | Pace {wpm} words a minute",
+          "vo": null,
+          "audio": "take continues low, or bed"
+        },
+        {
+          "t_start": 15,
+          "t_end": 20,
+          "visual": {
+            "timothy": "result: Demos's answer line, e.g. \"“um” 2, down from 5.\" or \"... again.\""
+          },
+          "on_screen_text": "Yesterday's one thing: {yesterday_cue}",
+          "vo": null,
+          "audio": null
+        },
+        {
+          "t_start": 20,
+          "t_end": 25,
+          "visual": {
+            "timothy": "result: Demos's line and the Tomorrow cue"
+          },
+          "on_screen_text": "{demos_line} | {cue}",
+          "vo": null,
+          "audio": null
+        },
+        {
+          "t_start": 25,
+          "t_end": 29,
+          "visual": "stage",
+          "on_screen_text": "I make Ethos. These are my own recordings. | speakethos.com",
+          "vo": null,
+          "audio": null
+        }
+      ],
+      "vo_full": null,
+      "vo_tts": null,
+      "audio": "Timothy's own take (his voice, his choice); the AI voice is not used.",
+      "caption": "Day 12 of my own one-minute recordings in Ethos. I make the app, and these are my real numbers. Speaking practice at speakethos.com",
+      "caption_ig": "Day 12 of my own one-minute recordings in Ethos. I make the app, and these are my real numbers. Link in bio.",
+      "hashtags": [
+        "#buildinpublic",
+        "#publicspeaking",
+        "#speakingpractice",
+        "#fillerwords"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "Every number in this post is read off Timothy's own screen recording of that day and confirmed by him before render",
+          "source": "marketing/launch/day-n/day-12.json (written from his files)"
+        },
+        {
+          "claim": "The screens shown are the app's own (recorder, wait, result, Every number)",
+          "source": "app/rep/page.tsx:3094; lib/wait.ts:91-115; lib/glance.ts:349-372; components/rep/WholeRecording.tsx:14"
+        },
+        {
+          "claim": "The iPhone recorder is voice only, so no face is ever on screen",
+          "source": "lib/pose-client.ts:125-127 (videoOffered)"
+        }
+      ],
+      "needs_timothy": true,
+      "timothy": {
+        "in_app": "On your iPhone, signed in to your own account at speakethos.com, do Today's practice as your first recording of the day: Start, Record, answer the topic out loud for about a minute, Stop. Voice only (the iPhone recorder never uses the camera). This is Day 12 counted from your Day 1.",
+        "screen_record": "Turn on Do Not Disturb. Start iOS Screen Recording (microphone off) before you tap Start and stop it once Demos's line and the Tomorrow cue are on screen. Then open Every number, tap Hear it back and screen-record the playback too, so your answer's sound is captured (iOS records the page's audio).",
+        "send_claude": "Send Claude both screen recordings and one line: \"Day 12 post\". Attach them to your message, or drop them in marketing/posts/inbox/day-12/ (not committed). Claude reads every number off the recordings, writes them to marketing/launch/day-n/day-12.json, shows you the list to confirm, then renders.",
+        "keep_out": "Anything with an email address, a notification, another person's name, prices or the paywall. Claude crops these if they slip in."
+      },
+      "inputs": "marketing/launch/day-n/day-12.json: n, date, topic, seconds, words, fillers, first_filler, wpm, stars, star_goals, score, line_delta, demos_line, cue, answer_line, best_row, worst_row, since_day_one, log_delta, recordings, d1 {score, fillers, wpm}, files {screen, playback}, excerpt {from, to}",
+      "honesty": "Show the numbers as they are, worse days included. Never call a streak that broke a streak. Crop off the Since day one card's foot line (\"Every number measured, none awarded.\", components/ComparisonCard.tsx:98): half the score is judged by Claude (facts.md gap 5).",
+      "needs_capture": [],
+      "ai_label": false,
+      "cover_text": "Day 12",
+      "sound": "vo"
+    },
+    {
+      "id": "d13",
+      "day": 13,
+      "format": "answer_this",
+      "post_type": "video",
+      "platforms": "tiktok",
+      "seconds": 14,
+      "hook": "Answer this in 60 seconds",
+      "prompt": "Pitch a pencil like it's the latest phone",
+      "beats": [
+        {
+          "t_start": 0,
+          "t_end": 3,
+          "visual": "stage",
+          "on_screen_text": "Answer this in 60 seconds | “Pitch a pencil like it's the latest phone”",
+          "vo": null
+        },
+        {
+          "t_start": 3,
+          "t_end": 10,
+          "visual": "stage",
+          "draw": "the prompt card stays; a 1:00 ring starts and runs",
+          "on_screen_text": "Say it out loud, then put your first line in the comments.",
+          "vo": null
+        },
+        {
+          "t_start": 10,
+          "t_end": 14,
+          "visual": "stage",
+          "on_screen_text": "One of 365 topics in Ethos | speakethos.com",
+          "vo": null
+        }
+      ],
+      "vo_full": null,
+      "vo_tts": null,
+      "caption": "60 seconds, out loud: pitch a pencil like it's the latest phone. Stitch it or leave your best line below.",
+      "caption_ig": null,
+      "hashtags": [
+        "#publicspeaking",
+        "#pitch",
+        "#impromptuspeaking"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "Real Ethos topic: “Pitch a pencil like it's the latest phone”",
+          "source": "lib/topics.ts:471 (t360)"
+        },
+        {
+          "claim": "365 topics in the pool",
+          "source": "lib/topics.ts:71 onward (365 entries, ids t1 to t365, counted with grep -c)"
+        },
+        {
+          "claim": "About a minute is the daily length (60 s until three recordings; the daily cap is 90 s)",
+          "source": "lib/home.ts:445-466; lib/rep-config.ts:36"
+        }
+      ],
+      "needs_timothy": false,
+      "needs_capture": [],
+      "ai_label": false,
+      "cover_text": "Pitch a pencil like it's the latest phone",
+      "sound": "add a trending sound in the app, low",
+      "note": "Turn on Stitch and Duet for this post. Reply to answers with a question back, never a score."
+    },
+    {
+      "id": "d14",
+      "day": 14,
+      "format": "demos_moment",
+      "platforms": "both",
+      "hook": "Give your take. Demos cuts in.",
+      "beats": [
+        {
+          "t_start": 0,
+          "t_end": 3.8,
+          "visual": {
+            "capture": {
+              "route": "/rep?game=qa&q=qa2",
+              "state": "Q&A game, level 1, about 15 s into a take on \"Would you rather be respected or liked?\", the cut-in pill showing Demos (demos-speaking.webp) and \"Says who?\"; then the pill gone and the clock running",
+              "viewport": "390x844 at 3x, light, iPhone Safari agent",
+              "camera": "new scratch script on scripts/look-fixtures.mjs with Chromium's fake mic (the ad's capture method, manifest.capture); never scripts writing into docs/look",
+              "crop": "full screen; and a crop of the cut-in pill"
+            }
+          },
+          "on_screen_text": "Give your take. Demos cuts in.",
+          "vo": "In the Q&A game, you give your take,"
+        },
+        {
+          "t_start": 3.8,
+          "t_end": 6.7,
+          "visual": {
+            "capture": {
+              "route": "/rep?game=qa&q=qa2",
+              "state": "Q&A game, level 1, about 15 s into a take on \"Would you rather be respected or liked?\", the cut-in pill showing Demos (demos-speaking.webp) and \"Says who?\"; then the pill gone and the clock running",
+              "viewport": "390x844 at 3x, light, iPhone Safari agent",
+              "camera": "new scratch script on scripts/look-fixtures.mjs with Chromium's fake mic (the ad's capture method, manifest.capture); never scripts writing into docs/look",
+              "crop": "full screen; and a crop of the cut-in pill"
+            }
+          },
+          "clip": "the cut-in pill lands",
+          "on_screen_text": null,
+          "vo": "and Demos cuts in with a question."
+        },
+        {
+          "t_start": 6.7,
+          "t_end": 10.6,
+          "visual": "stage",
+          "on_screen_text": "“So what?” | “Says who?” | “Give me an example.”",
+          "vo": "So what? Says who? Give me an example."
+        },
+        {
+          "t_start": 10.6,
+          "t_end": 16.4,
+          "visual": {
+            "capture": {
+              "route": "/rep?game=qa&q=qa2",
+              "state": "Q&A game, level 1, about 15 s into a take on \"Would you rather be respected or liked?\", the cut-in pill showing Demos (demos-speaking.webp) and \"Says who?\"; then the pill gone and the clock running",
+              "viewport": "390x844 at 3x, light, iPhone Safari agent",
+              "camera": "new scratch script on scripts/look-fixtures.mjs with Chromium's fake mic (the ad's capture method, manifest.capture); never scripts writing into docs/look",
+              "crop": "full screen; and a crop of the cut-in pill"
+            }
+          },
+          "clip": "the pill gone, the clock running",
+          "on_screen_text": null,
+          "vo": "The round counts when you hold a pause after each cut-in and keep two stars."
+        },
+        {
+          "t_start": 16.4,
+          "t_end": 22,
+          "visual": [
+            "stage"
+          ],
+          "on_screen_text": "Q&A is free | speakethos.com",
+          "vo": "Q&A is free, at speakethos.com."
+        }
+      ],
+      "caption": "In the Q&A game in Ethos, Demos cuts in with a question while you talk. So what? Says who? Free at speakethos.com",
+      "caption_ig": "In the Q&A game in Ethos, Demos cuts in with a question while you talk. So what? Says who? Free, link in bio.",
+      "hashtags": [
+        "#redpanda",
+        "#publicspeaking",
+        "#impromptuspeaking",
+        "#speakingtips"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "Q&A game: give your take, Demos cuts in with a question; a round counts when you hold 0.8 s after each cut-in and keep two stars; Q&A is the free game",
+          "source": "lib/games.ts:183 (blurb), :187-193 (cut-ins), :194 (countsWhen), :452-454 (Q&A is the free game); components/rep/CutInPill.tsx:48 (Demos art in the cut-in)"
+        }
+      ],
+      "needs_timothy": false,
+      "needs_capture": [
+        "/rep?game=qa&q=qa2"
+      ],
+      "cover_text": "Give your take. Demos cuts in.",
+      "post_type": "video",
+      "seconds": 22,
+      "vo_full": "In the Q&A game, you give your take, and Demos cuts in with a question. So what? Says who? Give me an example. The round counts when you hold a pause after each cut-in and keep two stars. Q&A is free, at speakethos.com.",
+      "vo_tts": "In the Q and A game, you give your take, and Deemos cuts in with a question. So what? Says who? Give me an example. The round counts when you hold a pause after each cut-in and keep two stars. Q and A is free, at speak ethos dot com.",
+      "ai_label": true,
+      "sound": "vo"
+    },
+    {
+      "id": "d15",
+      "day": 15,
+      "format": "one_number",
+      "platforms": "both",
+      "hook": "7 recordings make your line",
+      "beats": [
+        {
+          "t_start": 0,
+          "t_end": 5.6,
+          "visual": "stage",
+          "on_screen_text": "7 recordings make your line",
+          "vo": "Your line in Ethos is the middle score of your last seven scored recordings."
+        },
+        {
+          "t_start": 5.6,
+          "t_end": 8.5,
+          "visual": "app:b5-score-land",
+          "draw": "an arrow to the notch under the number",
+          "on_screen_text": "Example numbers",
+          "vo": "The notch under your score marks it."
+        },
+        {
+          "t_start": 8.5,
+          "t_end": 14.7,
+          "visual": "stage",
+          "on_screen_text": "over your line | under your line",
+          "vo": "Each new score lands over it or under it, and the screen says by how much."
+        },
+        {
+          "t_start": 14.7,
+          "t_end": 19.5,
+          "visual": "stage",
+          "on_screen_text": "speakethos.com",
+          "vo": "Find your line at speakethos.com."
+        }
+      ],
+      "caption": "Your line in Ethos is the middle score of your last 7 scored recordings. Every new score lands over it or under it. speakethos.com",
+      "caption_ig": "Your line in Ethos is the middle score of your last 7 scored recordings. Every new score lands over it or under it. Link in bio.",
+      "hashtags": [
+        "#publicspeaking",
+        "#speakingtips",
+        "#communicationskills"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "Your line is the median of your last 7 scored recordings; a new score reads over or under it",
+          "source": "lib/your-line.ts:17-22 (LINE_TAKES = 7, yourLine), :35-36 (\"over your line\" / \"under your line\")"
+        },
+        {
+          "claim": "The score counts up past a hairline with a notch at your line",
+          "source": "STATE.md:107 (\"The turn\", #537)"
+        },
+        {
+          "claim": "Numbers on these screens are example numbers from a made-up account",
+          "source": "marketing/video/public/app/manifest.json (source.data: scripts/look-fixtures.mjs, three weeks of made-up practice); app/(marketing)/about/page.tsx:142 (\"Example numbers\" label precedent)"
+        }
+      ],
+      "needs_timothy": false,
+      "needs_capture": [],
+      "cover_text": "7 recordings make your line",
+      "post_type": "video",
+      "seconds": 20,
+      "vo_full": "Your line in Ethos is the middle score of your last seven scored recordings. The notch under your score marks it. Each new score lands over it or under it, and the screen says by how much. Find your line at speakethos.com.",
+      "vo_tts": "Your line in Ethos is the middle score of your last seven scored recordings. The notch under your score marks it. Each new score lands over it or under it, and the screen says by how much. Find your line at speak ethos dot com.",
+      "ai_label": true,
+      "sound": "vo"
+    },
+    {
+      "id": "d16",
+      "day": 16,
+      "format": "day_n",
+      "post_type": "video",
+      "platforms": "both",
+      "seconds": 29,
+      "hook": "Day 16. My recording, measured.",
+      "hook_note": "Use Timothy's real day count if it is not 16. Same hook, same cover, same layout every episode (research.md 1.5).",
+      "focus": "Since day one: day 1's number to today's for one measure",
+      "beats": [
+        {
+          "t_start": 0,
+          "t_end": 2.5,
+          "visual": {
+            "timothy": "recording screen: topic card, clock running (no camera, iPhone voice screen)"
+          },
+          "on_screen_text": "Day 16. My recording, measured. | Topic: {topic}",
+          "vo": null,
+          "audio": "Timothy's take from 0:00"
+        },
+        {
+          "t_start": 2.5,
+          "t_end": 10,
+          "visual": [
+            {
+              "timothy": "his take's audio drawn as a sound wave on the stage"
+            },
+            {
+              "timothy": "wait screen: his words landing, fillers underlined"
+            }
+          ],
+          "on_screen_text": null,
+          "vo": null,
+          "audio": "Timothy's take, {excerpt_from} to {excerpt_to} (about 8 s, a whole sentence)"
+        },
+        {
+          "t_start": 10,
+          "t_end": 15,
+          "visual": {
+            "timothy": "wait rows: Transcribed, Fillers, Pace"
+          },
+          "on_screen_text": "Fillers {fillers}, first at {first_filler} | Pace {wpm} words a minute",
+          "vo": null,
+          "audio": "take continues low, or bed"
+        },
+        {
+          "t_start": 15,
+          "t_end": 20,
+          "visual": {
+            "timothy": "Today or You: the Since day one card (crop its foot line off, see notes)"
+          },
+          "on_screen_text": "Since day one: {since_day_one}",
+          "vo": null,
+          "audio": null
+        },
+        {
+          "t_start": 20,
+          "t_end": 25,
+          "visual": {
+            "timothy": "result: Demos's line and the Tomorrow cue"
+          },
+          "on_screen_text": "{demos_line} | {cue}",
+          "vo": null,
+          "audio": null
+        },
+        {
+          "t_start": 25,
+          "t_end": 29,
+          "visual": "stage",
+          "on_screen_text": "I make Ethos. These are my own recordings. | speakethos.com",
+          "vo": null,
+          "audio": null
+        }
+      ],
+      "vo_full": null,
+      "vo_tts": null,
+      "audio": "Timothy's own take (his voice, his choice); the AI voice is not used.",
+      "caption": "Day 16 of my own one-minute recordings in Ethos. I make the app, and these are my real numbers. Speaking practice at speakethos.com",
+      "caption_ig": "Day 16 of my own one-minute recordings in Ethos. I make the app, and these are my real numbers. Link in bio.",
+      "hashtags": [
+        "#buildinpublic",
+        "#publicspeaking",
+        "#speakingpractice",
+        "#fillerwords"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "Every number in this post is read off Timothy's own screen recording of that day and confirmed by him before render",
+          "source": "marketing/launch/day-n/day-16.json (written from his files)"
+        },
+        {
+          "claim": "The screens shown are the app's own (recorder, wait, result, Every number)",
+          "source": "app/rep/page.tsx:3094; lib/wait.ts:91-115; lib/glance.ts:349-372; components/rep/WholeRecording.tsx:14"
+        },
+        {
+          "claim": "The iPhone recorder is voice only, so no face is ever on screen",
+          "source": "lib/pose-client.ts:125-127 (videoOffered)"
+        }
+      ],
+      "needs_timothy": true,
+      "timothy": {
+        "in_app": "On your iPhone, signed in to your own account at speakethos.com, do Today's practice as your first recording of the day: Start, Record, answer the topic out loud for about a minute, Stop. Voice only (the iPhone recorder never uses the camera). This is Day 16 counted from your Day 1.",
+        "screen_record": "Turn on Do Not Disturb. Start iOS Screen Recording (microphone off) before you tap Start and stop it once Demos's line and the Tomorrow cue are on screen. Then open Every number, tap Hear it back and screen-record the playback too, so your answer's sound is captured (iOS records the page's audio).",
+        "send_claude": "Send Claude both screen recordings and one line: \"Day 16 post\". Attach them to your message, or drop them in marketing/posts/inbox/day-16/ (not committed). Claude reads every number off the recordings, writes them to marketing/launch/day-n/day-16.json, shows you the list to confirm, then renders.",
+        "keep_out": "Anything with an email address, a notification, another person's name, prices or the paywall. Claude crops these if they slip in."
+      },
+      "inputs": "marketing/launch/day-n/day-16.json: n, date, topic, seconds, words, fillers, first_filler, wpm, stars, star_goals, score, line_delta, demos_line, cue, answer_line, best_row, worst_row, since_day_one, log_delta, recordings, d1 {score, fillers, wpm}, files {screen, playback}, excerpt {from, to}",
+      "honesty": "Show the numbers as they are, worse days included. Never call a streak that broke a streak. Crop off the Since day one card's foot line (\"Every number measured, none awarded.\", components/ComparisonCard.tsx:98): half the score is judged by Claude (facts.md gap 5).",
+      "needs_capture": [],
+      "ai_label": false,
+      "cover_text": "Day 16",
+      "sound": "vo"
+    },
+    {
+      "id": "d17",
+      "day": 17,
+      "format": "pov",
+      "post_type": "video",
+      "platforms": "tiktok",
+      "seconds": 12,
+      "hook": "POV: one slip away",
+      "beats": [
+        {
+          "t_start": 0,
+          "t_end": 3,
+          "visual": "app:b8-card-one-star",
+          "clip": "stars stamp in (the app's landing order), hold",
+          "on_screen_text": "POV: one slip away | Example numbers",
+          "vo": null
+        },
+        {
+          "t_start": 3,
+          "t_end": 6,
+          "visual": "app:b8-card-one-star",
+          "clip": "push in on \"1 slip away\"",
+          "on_screen_text": "a slip is a filler or a sentence restart",
+          "vo": null
+        },
+        {
+          "t_start": 6,
+          "t_end": 9,
+          "visual": "stage",
+          "on_screen_text": "and the button says: Run it back",
+          "vo": null
+        },
+        {
+          "t_start": 9,
+          "t_end": 11.5,
+          "visual": "stage",
+          "on_screen_text": "speakethos.com",
+          "vo": null
+        }
+      ],
+      "vo_full": null,
+      "vo_tts": null,
+      "caption": "One slip from the next star, and the button says Run it back. Slips are fillers plus sentence restarts. speakethos.com",
+      "caption_ig": null,
+      "hashtags": [
+        "#publicspeaking",
+        "#fillerwords",
+        "#speakingtips"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "Missing the next star by one or two slips reads \"1 slip away\"",
+          "source": "lib/metrics.ts:464-473 (CLOSE_SLIPS = 2, closeGoals)"
+        },
+        {
+          "claim": "After a close finish the tap reads \"Run it back\"",
+          "source": "lib/run-back.ts:1-7"
+        },
+        {
+          "claim": "Three stars: 20+ words, fewer than 11 slips a minute, fewer than 3 a minute; a slip is a filler or a sentence restart",
+          "source": "lib/metrics.ts:414-415, :426-429 (slipLimit), :431-441 (starsFor), :447-454 (starGoals); lib/metrics.ts:533 (MIN_WORDS_TO_SCORE = 20)"
+        },
+        {
+          "claim": "Numbers on these screens are example numbers from a made-up account",
+          "source": "marketing/video/public/app/manifest.json (source.data: scripts/look-fixtures.mjs, three weeks of made-up practice); app/(marketing)/about/page.tsx:142 (\"Example numbers\" label precedent)"
+        }
+      ],
+      "needs_timothy": false,
+      "needs_capture": [],
+      "ai_label": false,
+      "cover_text": "POV: one slip away",
+      "sound": "add a trending sound in the app, low",
+      "note": "Never follow the one-star card with the three-star card here: they are different made-up takes, and in sequence they would read as a retake's result."
+    },
+    {
+      "id": "d18",
+      "day": 18,
+      "format": "carousel",
+      "post_type": "carousel",
+      "platforms": "both",
+      "platforms_note": "Instagram carousel post (1080x1350), and the same slides as a TikTok photo post",
+      "seconds": null,
+      "hook": "What Ethos counts as a filler",
+      "beats": null,
+      "slides": [
+        {
+          "n": 1,
+          "visual": "stage",
+          "on_screen_text": "What Ethos counts as a filler"
+        },
+        {
+          "n": 2,
+          "visual": "stage",
+          "on_screen_text": "um, uh, erm | Each one counted, with the second you said it."
+        },
+        {
+          "n": 3,
+          "visual": "stage",
+          "on_screen_text": "basically, actually, literally | Counted the same way."
+        },
+        {
+          "n": 4,
+          "visual": "stage",
+          "on_screen_text": "you know, sort of, kind of | Counted as pairs."
+        },
+        {
+          "n": 5,
+          "visual": "stage",
+          "on_screen_text": "like | Counted, except in “feels like”, “looks like”, “I'd like”, or before “a”, “the”, “my” or “to”."
+        },
+        {
+          "n": 6,
+          "visual": "stage",
+          "on_screen_text": "Filler control | 100 with none, 0 at 8 a minute"
+        },
+        {
+          "n": 7,
+          "visual": [
+            "brand:icon",
+            "stage"
+          ],
+          "on_screen_text": "See yours underlined. 3 scored recordings a day, free. | speakethos.com"
+        }
+      ],
+      "vo_full": null,
+      "vo_tts": null,
+      "caption": "The filler words Ethos counts in a recording, each with its timestamp. Save it for your next talk. speakethos.com",
+      "caption_ig": "The filler words Ethos counts in a recording, each with its timestamp. Save it for your next talk. Link in bio.",
+      "hashtags": [
+        "#fillerwords",
+        "#publicspeaking",
+        "#publicspeakingtips",
+        "#speakingtips"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "Fillers are counted from the words and their timestamps",
+          "source": "lib/metrics.ts:102-109 (um, uh, erm, basically, actually, literally), :131-135 (you know, sort of, kind of), :241-249 (like)"
+        },
+        {
+          "claim": "\"like\" is skipped after feel/look/sound/seem words, something/anything/nothing, just, much, would, I'd, and before a/an/the/this/that/my/your/... or to",
+          "source": "lib/metrics.ts:137-184 (LIKE_PREV_SKIP, LIKE_NEXT_SKIP), :241-249"
+        },
+        {
+          "claim": "Filler control is 100 at no fillers and 0 at 8 or more a minute, a straight line between",
+          "source": "lib/index-score.ts:91-94 (fillerScore)"
+        },
+        {
+          "claim": "The transcript underlines each counted filler, marks vague words with a wave and dots words said three times or more",
+          "source": "lib/transcript-words.ts:12-20; lib/thesaurus.ts:39-55 (VAGUE)"
+        },
+        {
+          "claim": "3 scored recordings a day, free",
+          "source": "lib/metering.ts:32 (DAILY_GRANT = 3); lib/allowance-copy.ts:29 (\"3 scored recordings a day free\")"
+        }
+      ],
+      "needs_timothy": false,
+      "needs_capture": [],
+      "ai_label": false,
+      "cover_text": "What Ethos counts as a filler",
+      "sound": "add a trending sound in the app, low"
+    },
+    {
+      "id": "d19",
+      "day": 19,
+      "format": "walkthrough",
+      "platforms": "both",
+      "hook": "Every filler, marked in your transcript",
+      "beats": [
+        {
+          "t_start": 0,
+          "t_end": 3.4,
+          "visual": {
+            "capture": {
+              "route": "/rep (Today's practice result) then the Every number sheet",
+              "state": "the ad's day-1 take (5 ums, 124 words, 62 s): transcript with fillers underlined, \"really\" with the vague wave, a repeated word dotted; Your scores rows with band words; Hear it back",
+              "viewport": "390x844 at 3x, light, iPhone Safari agent",
+              "camera": "scripts/look-glance.mjs daily (sheet shots) with LOOK_OUT in scratch, on the ad's day-1 variant (scratch day1-take.mjs)",
+              "crop": "transcript block; the Your scores card; the Hear it back scrubber"
+            }
+          },
+          "clip": "the Every number sheet rising",
+          "on_screen_text": "Every filler, marked in your transcript | Example numbers",
+          "vo": "Tap Every number to see the whole recording."
+        },
+        {
+          "t_start": 3.4,
+          "t_end": 12.5,
+          "visual": {
+            "capture": {
+              "route": "/rep (Today's practice result) then the Every number sheet",
+              "state": "the ad's day-1 take (5 ums, 124 words, 62 s): transcript with fillers underlined, \"really\" with the vague wave, a repeated word dotted; Your scores rows with band words; Hear it back",
+              "viewport": "390x844 at 3x, light, iPhone Safari agent",
+              "camera": "scripts/look-glance.mjs daily (sheet shots) with LOOK_OUT in scratch, on the ad's day-1 variant (scratch day1-take.mjs)",
+              "crop": "transcript block; the Your scores card; the Hear it back scrubber"
+            }
+          },
+          "clip": "transcript crop, slow scroll",
+          "on_screen_text": "Example numbers",
+          "vo": "Your transcript comes back with each filler underlined, vague words like stuff and really marked, and words you said three times or more dotted."
+        },
+        {
+          "t_start": 12.5,
+          "t_end": 17.6,
+          "visual": [
+            {
+              "capture": {
+                "route": "/rep (Today's practice result) then the Every number sheet",
+                "state": "the ad's day-1 take (5 ums, 124 words, 62 s): transcript with fillers underlined, \"really\" with the vague wave, a repeated word dotted; Your scores rows with band words; Hear it back",
+                "viewport": "390x844 at 3x, light, iPhone Safari agent",
+                "camera": "scripts/look-glance.mjs daily (sheet shots) with LOOK_OUT in scratch, on the ad's day-1 variant (scratch day1-take.mjs)",
+                "crop": "transcript block; the Your scores card; the Hear it back scrubber"
+              }
+            },
+            "app:b4-row-pausing",
+            "app:b6-row-filler-control"
+          ],
+          "clip": "Your scores card, two rows lift out",
+          "on_screen_text": "Example numbers",
+          "vo": "Each score is out of 100: Strong, Okay, or Work on this."
+        },
+        {
+          "t_start": 17.6,
+          "t_end": 20.5,
+          "visual": {
+            "capture": {
+              "route": "/rep (Today's practice result) then the Every number sheet",
+              "state": "the ad's day-1 take (5 ums, 124 words, 62 s): transcript with fillers underlined, \"really\" with the vague wave, a repeated word dotted; Your scores rows with band words; Hear it back",
+              "viewport": "390x844 at 3x, light, iPhone Safari agent",
+              "camera": "scripts/look-glance.mjs daily (sheet shots) with LOOK_OUT in scratch, on the ad's day-1 variant (scratch day1-take.mjs)",
+              "crop": "transcript block; the Your scores card; the Hear it back scrubber"
+            }
+          },
+          "clip": "Hear it back scrubber",
+          "on_screen_text": null,
+          "vo": "Hear it back to find the moment."
+        },
+        {
+          "t_start": 20.5,
+          "t_end": 25,
+          "visual": "stage",
+          "on_screen_text": "speakethos.com",
+          "vo": "Try it at speakethos.com."
+        }
+      ],
+      "caption": "Every number in Ethos: your transcript with fillers underlined, vague words marked, repeats dotted, and every score out of 100. speakethos.com",
+      "caption_ig": "Every number in Ethos: your transcript with fillers underlined, vague words marked, repeats dotted, every score out of 100. Link in bio.",
+      "hashtags": [
+        "#publicspeaking",
+        "#fillerwords",
+        "#speakingtips",
+        "#communicationskills"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "The transcript underlines each counted filler, marks vague words with a wave and dots words said three times or more",
+          "source": "lib/transcript-words.ts:12-20; lib/thesaurus.ts:39-55 (VAGUE)"
+        },
+        {
+          "claim": "Vague words marked: thing, things, stuff, really, very, just, a lot, good, bad, nice, big, great, huge, amazing, awesome; set phrases like \"good luck\" stay unmarked",
+          "source": "lib/thesaurus.ts:39-55; lib/transcript-words.ts:16-18 (SET_PHRASES)"
+        },
+        {
+          "claim": "Every number rows are out of 100: Strong from 70, Okay from 50, Work on this under 50",
+          "source": "lib/dimension-rows.ts:39-47 (STRONG_AT, OKAY_AT, BAND_WORD)"
+        },
+        {
+          "claim": "Hear it back plays the recording in Every number",
+          "source": "components/AudioScrubber.tsx:134; components/rep/WholeRecording.tsx:14 (\"Every number\")"
+        },
+        {
+          "claim": "Numbers on these screens are example numbers from a made-up account",
+          "source": "marketing/video/public/app/manifest.json (source.data: scripts/look-fixtures.mjs, three weeks of made-up practice); app/(marketing)/about/page.tsx:142 (\"Example numbers\" label precedent)"
+        }
+      ],
+      "needs_timothy": false,
+      "needs_capture": [
+        "/rep result, Every number sheet (transcript, Your scores, Hear it back)"
+      ],
+      "cover_text": "Every filler, marked in your transcript",
+      "post_type": "video",
+      "seconds": 25,
+      "vo_full": "Tap Every number to see the whole recording. Your transcript comes back with each filler underlined, vague words like stuff and really marked, and words you said three times or more dotted. Each score is out of 100: Strong, Okay, or Work on this. Hear it back to find the moment. Try it at speakethos.com.",
+      "vo_tts": "Tap Every number to see the whole recording. Your transcript comes back with each filler underlined, vague words like stuff and really marked, and words you said three times or more dotted. Each score is out of a hundred: Strong, Okay, or Work on this. Hear it back to find the moment. Try it at speak ethos dot com.",
+      "ai_label": true,
+      "sound": "vo"
+    },
+    {
+      "id": "d20",
+      "day": 20,
+      "format": "day_n",
+      "post_type": "video",
+      "platforms": "both",
+      "seconds": 29,
+      "hook": "Day 20. My recording, measured.",
+      "hook_note": "Use Timothy's real day count if it is not 20. Same hook, same cover, same layout every episode (research.md 1.5).",
+      "focus": "Every number: the strongest and the weakest row",
+      "beats": [
+        {
+          "t_start": 0,
+          "t_end": 2.5,
+          "visual": {
+            "timothy": "recording screen: topic card, clock running (no camera, iPhone voice screen)"
+          },
+          "on_screen_text": "Day 20. My recording, measured. | Topic: {topic}",
+          "vo": null,
+          "audio": "Timothy's take from 0:00"
+        },
+        {
+          "t_start": 2.5,
+          "t_end": 10,
+          "visual": [
+            {
+              "timothy": "his take's audio drawn as a sound wave on the stage"
+            },
+            {
+              "timothy": "wait screen: his words landing, fillers underlined"
+            }
+          ],
+          "on_screen_text": null,
+          "vo": null,
+          "audio": "Timothy's take, {excerpt_from} to {excerpt_to} (about 8 s, a whole sentence)"
+        },
+        {
+          "t_start": 10,
+          "t_end": 15,
+          "visual": {
+            "timothy": "wait rows: Transcribed, Fillers, Pace"
+          },
+          "on_screen_text": "Fillers {fillers}, first at {first_filler} | Pace {wpm} words a minute",
+          "vo": null,
+          "audio": "take continues low, or bed"
+        },
+        {
+          "t_start": 15,
+          "t_end": 20,
+          "visual": {
+            "timothy": "Every number: Your scores rows with band words"
+          },
+          "on_screen_text": "Strongest: {best_row}. Weakest: {worst_row}.",
+          "vo": null,
+          "audio": null
+        },
+        {
+          "t_start": 20,
+          "t_end": 25,
+          "visual": {
+            "timothy": "result: Demos's line and the Tomorrow cue"
+          },
+          "on_screen_text": "{demos_line} | {cue}",
+          "vo": null,
+          "audio": null
+        },
+        {
+          "t_start": 25,
+          "t_end": 29,
+          "visual": "stage",
+          "on_screen_text": "I make Ethos. These are my own recordings. | speakethos.com",
+          "vo": null,
+          "audio": null
+        }
+      ],
+      "vo_full": null,
+      "vo_tts": null,
+      "audio": "Timothy's own take (his voice, his choice); the AI voice is not used.",
+      "caption": "Day 20 of my own one-minute recordings in Ethos. I make the app, and these are my real numbers. Speaking practice at speakethos.com",
+      "caption_ig": "Day 20 of my own one-minute recordings in Ethos. I make the app, and these are my real numbers. Link in bio.",
+      "hashtags": [
+        "#buildinpublic",
+        "#publicspeaking",
+        "#speakingpractice",
+        "#fillerwords"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "Every number in this post is read off Timothy's own screen recording of that day and confirmed by him before render",
+          "source": "marketing/launch/day-n/day-20.json (written from his files)"
+        },
+        {
+          "claim": "The screens shown are the app's own (recorder, wait, result, Every number)",
+          "source": "app/rep/page.tsx:3094; lib/wait.ts:91-115; lib/glance.ts:349-372; components/rep/WholeRecording.tsx:14"
+        },
+        {
+          "claim": "The iPhone recorder is voice only, so no face is ever on screen",
+          "source": "lib/pose-client.ts:125-127 (videoOffered)"
+        }
+      ],
+      "needs_timothy": true,
+      "timothy": {
+        "in_app": "On your iPhone, signed in to your own account at speakethos.com, do Today's practice as your first recording of the day: Start, Record, answer the topic out loud for about a minute, Stop. Voice only (the iPhone recorder never uses the camera). This is Day 20 counted from your Day 1.",
+        "screen_record": "Turn on Do Not Disturb. Start iOS Screen Recording (microphone off) before you tap Start and stop it once Demos's line and the Tomorrow cue are on screen. Then open Every number, tap Hear it back and screen-record the playback too, so your answer's sound is captured (iOS records the page's audio).",
+        "send_claude": "Send Claude both screen recordings and one line: \"Day 20 post\". Attach them to your message, or drop them in marketing/posts/inbox/day-20/ (not committed). Claude reads every number off the recordings, writes them to marketing/launch/day-n/day-20.json, shows you the list to confirm, then renders.",
+        "keep_out": "Anything with an email address, a notification, another person's name, prices or the paywall. Claude crops these if they slip in."
+      },
+      "inputs": "marketing/launch/day-n/day-20.json: n, date, topic, seconds, words, fillers, first_filler, wpm, stars, star_goals, score, line_delta, demos_line, cue, answer_line, best_row, worst_row, since_day_one, log_delta, recordings, d1 {score, fillers, wpm}, files {screen, playback}, excerpt {from, to}",
+      "honesty": "Show the numbers as they are, worse days included. Never call a streak that broke a streak. Crop off the Since day one card's foot line (\"Every number measured, none awarded.\", components/ComparisonCard.tsx:98): half the score is judged by Claude (facts.md gap 5).",
+      "needs_capture": [],
+      "ai_label": false,
+      "cover_text": "Day 20",
+      "sound": "vo"
+    },
+    {
+      "id": "d21",
+      "day": 21,
+      "format": "one_number",
+      "platforms": "both",
+      "hook": "Your score: 500 counted, 500 judged",
+      "beats": [
+        {
+          "t_start": 0,
+          "t_end": 3.4,
+          "visual": "stage",
+          "draw": "a bar of 1000 split in two halves",
+          "on_screen_text": "Your score: 500 counted, 500 judged",
+          "vo": "Your Ethos score is out of 1000."
+        },
+        {
+          "t_start": 3.4,
+          "t_end": 10.7,
+          "visual": [
+            "stage",
+            "app:b4-row-pausing"
+          ],
+          "draw": "left half lists Pausing 150, Filler control 100, Sentence restarts 50, Pace 100, Variety 100",
+          "on_screen_text": "Counted by code | Example numbers",
+          "vo": "500 is counted by code from your words and their timing: pausing, fillers, sentence restarts, pace and variety."
+        },
+        {
+          "t_start": 10.7,
+          "t_end": 15.7,
+          "visual": "stage",
+          "draw": "right half lists Structure 150, Credibility 150, Engagement 100, Steadiness 100",
+          "on_screen_text": "Judged by Claude, an AI",
+          "vo": "500 is judged by Claude, an AI: structure, credibility, engagement and steadiness."
+        },
+        {
+          "t_start": 15.7,
+          "t_end": 20.1,
+          "visual": "stage",
+          "on_screen_text": "Each judged score must quote your words or give a time",
+          "vo": "Each judged score must quote your words or give a time."
+        },
+        {
+          "t_start": 20.1,
+          "t_end": 24.6,
+          "visual": "stage",
+          "on_screen_text": "speakethos.com",
+          "vo": "Try it at speakethos.com."
+        }
+      ],
+      "caption": "How the Ethos score is made: 500 of 1000 counted from your words and timestamps, 500 judged by AI with a quote or a time. speakethos.com",
+      "caption_ig": "How the Ethos score is made: 500 of 1000 counted from your words and timestamps, 500 judged by AI with a quote or a time. Link in bio.",
+      "hashtags": [
+        "#publicspeaking",
+        "#speakingtips",
+        "#communicationskills"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "The Ethos score is out of 1000",
+          "source": "components/ui/EthosScore.tsx:24 (OUT_OF = \"/1000\"); lib/index-score.ts:21-44 (INDEX_WEIGHTS sum to 1000)"
+        },
+        {
+          "claim": "500 of the 1000 is measured by code (Pausing 150, Filler control 100, Sentence restarts 50, Pace 100, Variety 100); 500 is judged by Claude (Structure 150, Credibility 150, Engagement 100, Steadiness 100)",
+          "source": "lib/index-score.ts:21-44 (INDEX_WEIGHTS); lib/metrics.ts:1-7 (no LLM in the measured counts)"
+        },
+        {
+          "claim": "Every judged score must quote the transcript or give a time, or it is rejected",
+          "source": "lib/coach.ts:194 (prompt), :348-354 (citesEvidence)"
+        },
+        {
+          "claim": "The judge is Claude",
+          "source": "lib/coach.ts:615-620 (model call); app/(marketing)/privacy/page.tsx (\"Anthropic writes Demos's feedback\"); lib/ai-consent.ts:47-58"
+        },
+        {
+          "claim": "Numbers on these screens are example numbers from a made-up account",
+          "source": "marketing/video/public/app/manifest.json (source.data: scripts/look-fixtures.mjs, three weeks of made-up practice); app/(marketing)/about/page.tsx:142 (\"Example numbers\" label precedent)"
+        }
+      ],
+      "needs_timothy": false,
+      "needs_capture": [],
+      "cover_text": "500 counted, 500 judged",
+      "post_type": "video",
+      "seconds": 25,
+      "vo_full": "Your Ethos score is out of 1000. 500 is counted by code from your words and their timing: pausing, fillers, sentence restarts, pace and variety. 500 is judged by Claude, an AI: structure, credibility, engagement and steadiness. Each judged score must quote your words or give a time. Try it at speakethos.com.",
+      "vo_tts": "Your Ethos score is out of a thousand. Five hundred is counted by code from your words and their timing: pausing, fillers, sentence restarts, pace and variety. Five hundred is judged by Claude, an AI: structure, credibility, engagement and steadiness. Each judged score must quote your words or give a time. Try it at speak ethos dot com.",
+      "ai_label": true,
+      "sound": "vo"
+    },
+    {
+      "id": "d22",
+      "day": 22,
+      "format": "answer_this",
+      "post_type": "video",
+      "platforms": "tiktok",
+      "seconds": 14,
+      "hook": "Answer this in 60 seconds",
+      "prompt": "Explain the internet to someone from 1900",
+      "beats": [
+        {
+          "t_start": 0,
+          "t_end": 3,
+          "visual": "stage",
+          "on_screen_text": "Answer this in 60 seconds | “Explain the internet to someone from 1900”",
+          "vo": null
+        },
+        {
+          "t_start": 3,
+          "t_end": 10,
+          "visual": "stage",
+          "draw": "the prompt card stays; a 1:00 ring starts and runs",
+          "on_screen_text": "Say it out loud, then put your first line in the comments.",
+          "vo": null
+        },
+        {
+          "t_start": 10,
+          "t_end": 14,
+          "visual": "stage",
+          "on_screen_text": "One of 365 topics in Ethos | speakethos.com",
+          "vo": null
+        }
+      ],
+      "vo_full": null,
+      "vo_tts": null,
+      "caption": "60 seconds, out loud: explain the internet to someone from 1900. Stitch it or leave your first line below.",
+      "caption_ig": null,
+      "hashtags": [
+        "#publicspeaking",
+        "#impromptuspeaking",
+        "#explainlikeimfive"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "Real Ethos topic: “Explain the internet to someone from 1900”",
+          "source": "lib/topics.ts:214 (t103)"
+        },
+        {
+          "claim": "365 topics in the pool",
+          "source": "lib/topics.ts:71 onward (365 entries, ids t1 to t365, counted with grep -c)"
+        },
+        {
+          "claim": "About a minute is the daily length (60 s until three recordings; the daily cap is 90 s)",
+          "source": "lib/home.ts:445-466; lib/rep-config.ts:36"
+        }
+      ],
+      "needs_timothy": false,
+      "needs_capture": [],
+      "ai_label": false,
+      "cover_text": "Explain the internet to someone from 1900",
+      "sound": "add a trending sound in the app, low",
+      "note": "Turn on Stitch and Duet for this post. Reply to answers with a question back, never a score."
+    },
+    {
+      "id": "d23",
+      "day": 23,
+      "format": "demos_moment",
+      "platforms": "both",
+      "hook": "Hold a claim. Demos comes at it.",
+      "beats": [
+        {
+          "t_start": 0,
+          "t_end": 2.7,
+          "visual": {
+            "capture": {
+              "route": "/hostile",
+              "state": "claim \"University is worth the debt\" (uni-debt), the take, Demos's first question with its \"AI-generated question\" label, then the verdict rows Held the claim, Answered the question, Stayed steady",
+              "viewport": "390x844 at 3x, light",
+              "camera": "scripts/look-hostile.mjs with LOOK_OUT in scratch (it answers /api/analyze and /api/hostile itself); if the camera cannot pick uni-debt, use the claim it shows and change the voiceover's example claim to match",
+              "crop": "claim card; question bubble with Demos; verdict rows"
+            }
+          },
+          "clip": "claim card",
+          "on_screen_text": "Hold a claim. Demos comes at it.",
+          "vo": "Hostile Q&A in Ethos."
+        },
+        {
+          "t_start": 2.7,
+          "t_end": 9.2,
+          "visual": {
+            "capture": {
+              "route": "/hostile",
+              "state": "claim \"University is worth the debt\" (uni-debt), the take, Demos's first question with its \"AI-generated question\" label, then the verdict rows Held the claim, Answered the question, Stayed steady",
+              "viewport": "390x844 at 3x, light",
+              "camera": "scripts/look-hostile.mjs with LOOK_OUT in scratch (it answers /api/analyze and /api/hostile itself); if the camera cannot pick uni-debt, use the claim it shows and change the voiceover's example claim to match",
+              "crop": "claim card; question bubble with Demos; verdict rows"
+            }
+          },
+          "clip": "claim card, push in",
+          "on_screen_text": "“University is worth the debt”",
+          "vo": "You get a claim, like university is worth the debt. Take a side for 60 seconds."
+        },
+        {
+          "t_start": 9.2,
+          "t_end": 15.7,
+          "visual": {
+            "capture": {
+              "route": "/hostile",
+              "state": "claim \"University is worth the debt\" (uni-debt), the take, Demos's first question with its \"AI-generated question\" label, then the verdict rows Held the claim, Answered the question, Stayed steady",
+              "viewport": "390x844 at 3x, light",
+              "camera": "scripts/look-hostile.mjs with LOOK_OUT in scratch (it answers /api/analyze and /api/hostile itself); if the camera cannot pick uni-debt, use the claim it shows and change the voiceover's example claim to match",
+              "crop": "claim card; question bubble with Demos; verdict rows"
+            }
+          },
+          "clip": "Demos's question bubble with its \"AI-generated question\" label",
+          "on_screen_text": null,
+          "vo": "Then Demos asks two questions that quote your own words, and you get 45 seconds for each."
+        },
+        {
+          "t_start": 15.7,
+          "t_end": 19,
+          "visual": {
+            "capture": {
+              "route": "/hostile",
+              "state": "claim \"University is worth the debt\" (uni-debt), the take, Demos's first question with its \"AI-generated question\" label, then the verdict rows Held the claim, Answered the question, Stayed steady",
+              "viewport": "390x844 at 3x, light",
+              "camera": "scripts/look-hostile.mjs with LOOK_OUT in scratch (it answers /api/analyze and /api/hostile itself); if the camera cannot pick uni-debt, use the claim it shows and change the voiceover's example claim to match",
+              "crop": "claim card; question bubble with Demos; verdict rows"
+            }
+          },
+          "clip": "verdict rows",
+          "on_screen_text": "Example numbers",
+          "vo": "Three rounds in any 24 hours are free."
+        },
+        {
+          "t_start": 19,
+          "t_end": 23.5,
+          "visual": "stage",
+          "on_screen_text": "speakethos.com",
+          "vo": "Try it at speakethos.com."
+        }
+      ],
+      "caption": "Hostile Q&A in Ethos: take a side for 60 seconds, then Demos asks two questions that quote your words. speakethos.com",
+      "caption_ig": "Hostile Q&A in Ethos: take a side for 60 seconds, then Demos asks two questions that quote your words. Link in bio.",
+      "hashtags": [
+        "#debate",
+        "#publicspeaking",
+        "#redpanda",
+        "#speakingtips"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "Hostile Q&A: take a side for 60 s, Demos asks 2 questions that quote your words, 45 s for each; 3 rounds in any 24 hours free",
+          "source": "lib/hostile.ts:29-41 (claims), :51 (\"Hold a claim while Demos comes at it\"), :70 (HOSTILE_FREE_ROUNDS = 3), :144-146 (2 rounds, 60 s, 45 s)"
+        },
+        {
+          "claim": "Demos's questions are labelled \"AI-generated question\" in the app",
+          "source": "app/hostile/page.tsx:927"
+        },
+        {
+          "claim": "Numbers on these screens are example numbers from a made-up account",
+          "source": "marketing/video/public/app/manifest.json (source.data: scripts/look-fixtures.mjs, three weeks of made-up practice); app/(marketing)/about/page.tsx:142 (\"Example numbers\" label precedent)"
+        }
+      ],
+      "needs_timothy": false,
+      "needs_capture": [
+        "/hostile"
+      ],
+      "cover_text": "Hold a claim. Demos comes at it.",
+      "post_type": "video",
+      "seconds": 24,
+      "vo_full": "Hostile Q&A in Ethos. You get a claim, like university is worth the debt. Take a side for 60 seconds. Then Demos asks two questions that quote your own words, and you get 45 seconds for each. Three rounds in any 24 hours are free. Try it at speakethos.com.",
+      "vo_tts": "Hostile Q and A in Ethos. You get a claim, like university is worth the debt. Take a side for sixty seconds. Then Deemos asks two questions that quote your own words, and you get forty-five seconds for each. Three rounds in any twenty-four hours are free. Try it at speak ethos dot com.",
+      "ai_label": true,
+      "sound": "vo"
+    },
+    {
+      "id": "d24",
+      "day": 24,
+      "format": "day_n",
+      "post_type": "video",
+      "platforms": "both",
+      "seconds": 29,
+      "hook": "Day 24. My recording, measured.",
+      "hook_note": "Use Timothy's real day count if it is not 24. Same hook, same cover, same layout every episode (research.md 1.5).",
+      "focus": "the transcript: where the fillers landed",
+      "beats": [
+        {
+          "t_start": 0,
+          "t_end": 2.5,
+          "visual": {
+            "timothy": "recording screen: topic card, clock running (no camera, iPhone voice screen)"
+          },
+          "on_screen_text": "Day 24. My recording, measured. | Topic: {topic}",
+          "vo": null,
+          "audio": "Timothy's take from 0:00"
+        },
+        {
+          "t_start": 2.5,
+          "t_end": 10,
+          "visual": [
+            {
+              "timothy": "his take's audio drawn as a sound wave on the stage"
+            },
+            {
+              "timothy": "wait screen: his words landing, fillers underlined"
+            }
+          ],
+          "on_screen_text": null,
+          "vo": null,
+          "audio": "Timothy's take, {excerpt_from} to {excerpt_to} (about 8 s, a whole sentence)"
+        },
+        {
+          "t_start": 10,
+          "t_end": 15,
+          "visual": {
+            "timothy": "wait rows: Transcribed, Fillers, Pace"
+          },
+          "on_screen_text": "Fillers {fillers}, first at {first_filler} | Pace {wpm} words a minute",
+          "vo": null,
+          "audio": "take continues low, or bed"
+        },
+        {
+          "t_start": 15,
+          "t_end": 20,
+          "visual": {
+            "timothy": "Every number: transcript with fillers underlined (scroll slowly)"
+          },
+          "on_screen_text": "{fillers} fillers, first at {first_filler}",
+          "vo": null,
+          "audio": null
+        },
+        {
+          "t_start": 20,
+          "t_end": 25,
+          "visual": {
+            "timothy": "result: Demos's line and the Tomorrow cue"
+          },
+          "on_screen_text": "{demos_line} | {cue}",
+          "vo": null,
+          "audio": null
+        },
+        {
+          "t_start": 25,
+          "t_end": 29,
+          "visual": "stage",
+          "on_screen_text": "I make Ethos. These are my own recordings. | speakethos.com",
+          "vo": null,
+          "audio": null
+        }
+      ],
+      "vo_full": null,
+      "vo_tts": null,
+      "audio": "Timothy's own take (his voice, his choice); the AI voice is not used.",
+      "caption": "Day 24 of my own one-minute recordings in Ethos. I make the app, and these are my real numbers. Speaking practice at speakethos.com",
+      "caption_ig": "Day 24 of my own one-minute recordings in Ethos. I make the app, and these are my real numbers. Link in bio.",
+      "hashtags": [
+        "#buildinpublic",
+        "#publicspeaking",
+        "#speakingpractice",
+        "#fillerwords"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "Every number in this post is read off Timothy's own screen recording of that day and confirmed by him before render",
+          "source": "marketing/launch/day-n/day-24.json (written from his files)"
+        },
+        {
+          "claim": "The screens shown are the app's own (recorder, wait, result, Every number)",
+          "source": "app/rep/page.tsx:3094; lib/wait.ts:91-115; lib/glance.ts:349-372; components/rep/WholeRecording.tsx:14"
+        },
+        {
+          "claim": "The iPhone recorder is voice only, so no face is ever on screen",
+          "source": "lib/pose-client.ts:125-127 (videoOffered)"
+        }
+      ],
+      "needs_timothy": true,
+      "timothy": {
+        "in_app": "On your iPhone, signed in to your own account at speakethos.com, do Today's practice as your first recording of the day: Start, Record, answer the topic out loud for about a minute, Stop. Voice only (the iPhone recorder never uses the camera). This is Day 24 counted from your Day 1.",
+        "screen_record": "Turn on Do Not Disturb. Start iOS Screen Recording (microphone off) before you tap Start and stop it once Demos's line and the Tomorrow cue are on screen. Then open Every number, tap Hear it back and screen-record the playback too, so your answer's sound is captured (iOS records the page's audio).",
+        "send_claude": "Send Claude both screen recordings and one line: \"Day 24 post\". Attach them to your message, or drop them in marketing/posts/inbox/day-24/ (not committed). Claude reads every number off the recordings, writes them to marketing/launch/day-n/day-24.json, shows you the list to confirm, then renders.",
+        "keep_out": "Anything with an email address, a notification, another person's name, prices or the paywall. Claude crops these if they slip in."
+      },
+      "inputs": "marketing/launch/day-n/day-24.json: n, date, topic, seconds, words, fillers, first_filler, wpm, stars, star_goals, score, line_delta, demos_line, cue, answer_line, best_row, worst_row, since_day_one, log_delta, recordings, d1 {score, fillers, wpm}, files {screen, playback}, excerpt {from, to}",
+      "honesty": "Show the numbers as they are, worse days included. Never call a streak that broke a streak. Crop off the Since day one card's foot line (\"Every number measured, none awarded.\", components/ComparisonCard.tsx:98): half the score is judged by Claude (facts.md gap 5).",
+      "needs_capture": [],
+      "ai_label": false,
+      "cover_text": "Day 24",
+      "sound": "vo"
+    },
+    {
+      "id": "d25",
+      "day": 25,
+      "format": "carousel",
+      "post_type": "carousel",
+      "platforms": "both",
+      "platforms_note": "Instagram carousel post (1080x1350), and the same slides as a TikTok photo post",
+      "seconds": null,
+      "hook": "Words Ethos marks as vague",
+      "beats": null,
+      "slides": [
+        {
+          "n": 1,
+          "visual": "stage",
+          "on_screen_text": "Words Ethos marks as vague"
+        },
+        {
+          "n": 2,
+          "visual": "stage",
+          "on_screen_text": "thing, things, stuff | Name the actual thing: “my charger”, not “that thing”."
+        },
+        {
+          "n": 3,
+          "visual": "stage",
+          "on_screen_text": "really, very, just, a lot | Skip “really” and “very”. Say the exact word instead."
+        },
+        {
+          "n": 4,
+          "visual": "stage",
+          "on_screen_text": "good, bad, nice, big | great, huge, amazing, awesome"
+        },
+        {
+          "n": 5,
+          "visual": "stage",
+          "on_screen_text": "Set phrases like “good luck” stay unmarked."
+        },
+        {
+          "n": 6,
+          "visual": "stage",
+          "on_screen_text": "In your Ethos transcript, each one gets a wave under it."
+        },
+        {
+          "n": 7,
+          "visual": [
+            "brand:icon",
+            "stage"
+          ],
+          "on_screen_text": "3 scored recordings a day, free. | speakethos.com"
+        }
+      ],
+      "vo_full": null,
+      "vo_tts": null,
+      "caption": "The vague words Ethos marks in your transcript, and the lesson lines for swapping them. Save it before your next talk. speakethos.com",
+      "caption_ig": "The vague words Ethos marks in your transcript, and the lesson lines for swapping them. Save it before your next talk. Link in bio.",
+      "hashtags": [
+        "#publicspeaking",
+        "#communicationskills",
+        "#vocabulary",
+        "#speakingtips"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "Vague words marked: thing, things, stuff, really, very, just, a lot, good, bad, nice, big, great, huge, amazing, awesome; set phrases like \"good luck\" stay unmarked",
+          "source": "lib/thesaurus.ts:39-55; lib/transcript-words.ts:16-18 (SET_PHRASES)"
+        },
+        {
+          "claim": "The transcript underlines each counted filler, marks vague words with a wave and dots words said three times or more",
+          "source": "lib/transcript-words.ts:12-20; lib/thesaurus.ts:39-55 (VAGUE)"
+        },
+        {
+          "claim": "\"Name the actual thing: “my charger”, not “that thing”.\"",
+          "source": "content/lessons.ts:76"
+        },
+        {
+          "claim": "\"Skip “really” and “very”. Say the exact word instead.\"",
+          "source": "content/traits.ts:214"
+        },
+        {
+          "claim": "3 scored recordings a day, free",
+          "source": "lib/metering.ts:32 (DAILY_GRANT = 3); lib/allowance-copy.ts:29 (\"3 scored recordings a day free\")"
+        }
+      ],
+      "needs_timothy": false,
+      "needs_capture": [],
+      "ai_label": false,
+      "cover_text": "Words Ethos marks as vague",
+      "sound": "add a trending sound in the app, low"
+    },
+    {
+      "id": "d26",
+      "day": 26,
+      "format": "walkthrough",
+      "platforms": "both",
+      "hook": "15 lessons, three practices each",
+      "beats": [
+        {
+          "t_start": 0,
+          "t_end": 1.8,
+          "visual": {
+            "capture": {
+              "route": "/lessons and /lessons/the-landing",
+              "state": "Lessons tab with the trait groups and progress; the lesson page for \"Finish, then go quiet\" with its glyph and three practices",
+              "viewport": "390x844 at 3x, light",
+              "camera": "scripts/look.mjs or scripts/check-lessons.mjs pattern, LOOK_OUT in scratch",
+              "crop": "full screen; a slow scroll of the list as a stepped clip"
+            }
+          },
+          "clip": "Lessons tab, slow scroll",
+          "on_screen_text": "15 lessons, three practices each",
+          "vo": "Ethos has 15 lessons,"
+        },
+        {
+          "t_start": 1.8,
+          "t_end": 6.8,
+          "visual": {
+            "capture": {
+              "route": "/lessons and /lessons/the-landing",
+              "state": "Lessons tab with the trait groups and progress; the lesson page for \"Finish, then go quiet\" with its glyph and three practices",
+              "viewport": "390x844 at 3x, light",
+              "camera": "scripts/look.mjs or scripts/check-lessons.mjs pattern, LOOK_OUT in scratch",
+              "crop": "full screen; a slow scroll of the list as a stepped clip"
+            }
+          },
+          "clip": "trait groups pass",
+          "on_screen_text": "pausing | fillers | sentence restarts | pace | variety",
+          "vo": "three for each thing it counts: pausing, fillers, sentence restarts, pace and variety."
+        },
+        {
+          "t_start": 6.8,
+          "t_end": 12.3,
+          "visual": {
+            "capture": {
+              "route": "/lessons and /lessons/the-landing",
+              "state": "Lessons tab with the trait groups and progress; the lesson page for \"Finish, then go quiet\" with its glyph and three practices",
+              "viewport": "390x844 at 3x, light",
+              "camera": "scripts/look.mjs or scripts/check-lessons.mjs pattern, LOOK_OUT in scratch",
+              "crop": "full screen; a slow scroll of the list as a stepped clip"
+            }
+          },
+          "clip": "lesson page, Finish, then go quiet",
+          "on_screen_text": "“Finish, then go quiet”",
+          "vo": "Lessons like Finish, then go quiet, and The closed mouth have three practices each."
+        },
+        {
+          "t_start": 12.3,
+          "t_end": 17.1,
+          "visual": "stage",
+          "on_screen_text": "Lessons are free | speakethos.com",
+          "vo": "Lessons are free, at speakethos.com."
+        }
+      ],
+      "caption": "15 speaking lessons in Ethos, three each for pausing, fillers, sentence restarts, pace and variety. Free at speakethos.com",
+      "caption_ig": "15 speaking lessons in Ethos, three each for pausing, fillers, sentence restarts, pace and variety. Free, link in bio.",
+      "hashtags": [
+        "#publicspeaking",
+        "#publicspeakingtips",
+        "#speakingtips",
+        "#learnontiktok"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "15 lessons, three for each of pausing, fillers, sentence restarts, pace and variety, three practices each",
+          "source": "content/lessons.ts:59-77"
+        },
+        {
+          "claim": "Lessons are free",
+          "source": "facts.md section 5a (\"Also free: lessons\"); app/lessons/[id]/page.tsx has no plan check (its :40 keeps the Premium mods optional)"
+        }
+      ],
+      "needs_timothy": false,
+      "needs_capture": [
+        "/lessons",
+        "/lessons/the-landing"
+      ],
+      "cover_text": "15 lessons, three practices each",
+      "post_type": "video",
+      "seconds": 18,
+      "vo_full": "Ethos has 15 lessons, three for each thing it counts: pausing, fillers, sentence restarts, pace and variety. Lessons like Finish, then go quiet, and The closed mouth have three practices each. Lessons are free, at speakethos.com.",
+      "vo_tts": "Ethos has fifteen lessons, three for each thing it counts: pausing, fillers, sentence restarts, pace and variety. Lessons like Finish, then go quiet, and The closed mouth have three practices each. Lessons are free, at speak ethos dot com.",
+      "ai_label": true,
+      "sound": "vo"
+    },
+    {
+      "id": "d27",
+      "day": 27,
+      "format": "pov",
+      "post_type": "video",
+      "platforms": "tiktok",
+      "seconds": 12,
+      "hook": "POV: day 7 of talking on purpose",
+      "beats": [
+        {
+          "t_start": 0,
+          "t_end": 3.5,
+          "visual": {
+            "capture": {
+              "route": "/rep result, leaving to the streak moment",
+              "state": "streak rolling 6 to 7, the flame lighting, \"7 days running\", the cheer \"A whole week of talking on purpose.\", Continue",
+              "viewport": "390x844 at 3x, light",
+              "camera": "scripts/look-streak.mjs with the count at 7, stepped 30 fps like the ad's clips, LOOK_OUT in scratch",
+              "crop": "full screen"
+            }
+          },
+          "clip": "the flame lights, the count rolls to 7",
+          "on_screen_text": "POV: day 7 of talking on purpose | Example numbers",
+          "vo": null
+        },
+        {
+          "t_start": 3.5,
+          "t_end": 6.5,
+          "visual": {
+            "capture": {
+              "route": "/rep result, leaving to the streak moment",
+              "state": "streak rolling 6 to 7, the flame lighting, \"7 days running\", the cheer \"A whole week of talking on purpose.\", Continue",
+              "viewport": "390x844 at 3x, light",
+              "camera": "scripts/look-streak.mjs with the count at 7, stepped 30 fps like the ad's clips, LOOK_OUT in scratch",
+              "crop": "full screen"
+            }
+          },
+          "clip": "the cheer line",
+          "on_screen_text": "a day counts once it holds a recording",
+          "vo": null
+        },
+        {
+          "t_start": 6.5,
+          "t_end": 9.5,
+          "visual": "stage",
+          "on_screen_text": "missed one? a freeze covers it, earned or bought with coins",
+          "vo": null
+        },
+        {
+          "t_start": 9.5,
+          "t_end": 12,
+          "visual": "stage",
+          "on_screen_text": "speakethos.com",
+          "vo": null
+        }
+      ],
+      "vo_full": null,
+      "vo_tts": null,
+      "caption": "Seven days of one-minute recordings. In Ethos a day counts once it holds a recording. speakethos.com",
+      "caption_ig": null,
+      "hashtags": [
+        "#publicspeaking",
+        "#speakingpractice",
+        "#dailyhabits"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "A day counts once it holds a recording; the 7-day cheer is \"A whole week of talking on purpose.\"",
+          "source": "lib/streak.ts:1-11; lib/streak-moment.ts:330"
+        },
+        {
+          "claim": "A freeze covers one missed day; earned, or bought with coins, never money; hold three",
+          "source": "lib/shop.ts:56-60; lib/streak.ts:16 (MAX_EQUIPPED_FREEZES = 3); facts.md section 4a"
+        },
+        {
+          "claim": "Numbers on these screens are example numbers from a made-up account",
+          "source": "marketing/video/public/app/manifest.json (source.data: scripts/look-fixtures.mjs, three weeks of made-up practice); app/(marketing)/about/page.tsx:142 (\"Example numbers\" label precedent)"
+        }
+      ],
+      "needs_timothy": false,
+      "needs_capture": [
+        "/rep result to the streak moment (7 days)"
+      ],
+      "ai_label": false,
+      "cover_text": "POV: day 7 of talking on purpose",
+      "sound": "add a trending sound in the app, low"
+    },
+    {
+      "id": "d28",
+      "day": 28,
+      "format": "day_n",
+      "post_type": "video",
+      "platforms": "both",
+      "seconds": 29,
+      "hook": "Day 28. My recording, measured.",
+      "hook_note": "Use Timothy's real day count if it is not 28. Same hook, same cover, same layout every episode (research.md 1.5).",
+      "focus": "four weeks: the Log's line",
+      "beats": [
+        {
+          "t_start": 0,
+          "t_end": 2.5,
+          "visual": {
+            "timothy": "recording screen: topic card, clock running (no camera, iPhone voice screen)"
+          },
+          "on_screen_text": "Day 28. My recording, measured. | Topic: {topic}",
+          "vo": null,
+          "audio": "Timothy's take from 0:00"
+        },
+        {
+          "t_start": 2.5,
+          "t_end": 10,
+          "visual": [
+            {
+              "timothy": "his take's audio drawn as a sound wave on the stage"
+            },
+            {
+              "timothy": "wait screen: his words landing, fillers underlined"
+            }
+          ],
+          "on_screen_text": null,
+          "vo": null,
+          "audio": "Timothy's take, {excerpt_from} to {excerpt_to} (about 8 s, a whole sentence)"
+        },
+        {
+          "t_start": 10,
+          "t_end": 15,
+          "visual": {
+            "timothy": "wait rows: Transcribed, Fillers, Pace"
+          },
+          "on_screen_text": "Fillers {fillers}, first at {first_filler} | Pace {wpm} words a minute",
+          "vo": null,
+          "audio": "take continues low, or bed"
+        },
+        {
+          "t_start": 15,
+          "t_end": 20,
+          "visual": {
+            "timothy": "Log tab: the Ethos number with its line and \"since you started\""
+          },
+          "on_screen_text": "Log: {log_delta} since I started. {recordings} recordings.",
+          "vo": null,
+          "audio": null
+        },
+        {
+          "t_start": 20,
+          "t_end": 25,
+          "visual": {
+            "timothy": "result: Demos's line and the Tomorrow cue"
+          },
+          "on_screen_text": "{demos_line} | {cue}",
+          "vo": null,
+          "audio": null
+        },
+        {
+          "t_start": 25,
+          "t_end": 29,
+          "visual": "stage",
+          "on_screen_text": "I make Ethos. These are my own recordings. | speakethos.com",
+          "vo": null,
+          "audio": null
+        }
+      ],
+      "vo_full": null,
+      "vo_tts": null,
+      "audio": "Timothy's own take (his voice, his choice); the AI voice is not used.",
+      "caption": "Day 28 of my own one-minute recordings in Ethos. I make the app, and these are my real numbers. Speaking practice at speakethos.com",
+      "caption_ig": "Day 28 of my own one-minute recordings in Ethos. I make the app, and these are my real numbers. Link in bio.",
+      "hashtags": [
+        "#buildinpublic",
+        "#publicspeaking",
+        "#speakingpractice",
+        "#fillerwords"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "Every number in this post is read off Timothy's own screen recording of that day and confirmed by him before render",
+          "source": "marketing/launch/day-n/day-28.json (written from his files)"
+        },
+        {
+          "claim": "The screens shown are the app's own (recorder, wait, result, Every number)",
+          "source": "app/rep/page.tsx:3094; lib/wait.ts:91-115; lib/glance.ts:349-372; components/rep/WholeRecording.tsx:14"
+        },
+        {
+          "claim": "The iPhone recorder is voice only, so no face is ever on screen",
+          "source": "lib/pose-client.ts:125-127 (videoOffered)"
+        }
+      ],
+      "needs_timothy": true,
+      "timothy": {
+        "in_app": "On your iPhone, signed in to your own account at speakethos.com, do Today's practice as your first recording of the day: Start, Record, answer the topic out loud for about a minute, Stop. Voice only (the iPhone recorder never uses the camera). This is Day 28 counted from your Day 1.",
+        "screen_record": "Turn on Do Not Disturb. Start iOS Screen Recording (microphone off) before you tap Start and stop it once Demos's line and the Tomorrow cue are on screen. Then open Every number, tap Hear it back and screen-record the playback too, so your answer's sound is captured (iOS records the page's audio).",
+        "send_claude": "Send Claude both screen recordings and one line: \"Day 28 post\". Attach them to your message, or drop them in marketing/posts/inbox/day-28/ (not committed). Claude reads every number off the recordings, writes them to marketing/launch/day-n/day-28.json, shows you the list to confirm, then renders.",
+        "keep_out": "Anything with an email address, a notification, another person's name, prices or the paywall. Claude crops these if they slip in."
+      },
+      "inputs": "marketing/launch/day-n/day-28.json: n, date, topic, seconds, words, fillers, first_filler, wpm, stars, star_goals, score, line_delta, demos_line, cue, answer_line, best_row, worst_row, since_day_one, log_delta, recordings, d1 {score, fillers, wpm}, files {screen, playback}, excerpt {from, to}",
+      "honesty": "Show the numbers as they are, worse days included. Never call a streak that broke a streak. Crop off the Since day one card's foot line (\"Every number measured, none awarded.\", components/ComparisonCard.tsx:98): half the score is judged by Claude (facts.md gap 5).",
+      "needs_capture": [],
+      "ai_label": false,
+      "cover_text": "Day 28",
+      "sound": "vo"
+    },
+    {
+      "id": "d29",
+      "day": 29,
+      "format": "carousel",
+      "post_type": "carousel",
+      "platforms": "both",
+      "platforms_note": "Instagram carousel post (1080x1350), and the same slides as a TikTok photo post",
+      "seconds": null,
+      "hook": "10 speaking tactics from Ethos's lessons",
+      "beats": null,
+      "slides": [
+        {
+          "n": 1,
+          "visual": "stage",
+          "on_screen_text": "10 speaking tactics from Ethos's lessons"
+        },
+        {
+          "n": 2,
+          "visual": "stage",
+          "on_screen_text": "Pausing | Pause when a sentence ends, never halfway through it. | Pause long enough to count to two in your head."
+        },
+        {
+          "n": 3,
+          "visual": "stage",
+          "on_screen_text": "Fillers | Close your mouth between sentences. You can't say “um” with it shut. | Take a breath before each sentence. That's where “um” sneaks in."
+        },
+        {
+          "n": 4,
+          "visual": "stage",
+          "on_screen_text": "Sentence restarts | Finish the sentence you started, even if a better one comes to mind. | Said it wrong? Finish the sentence, then say the right version as a new one."
+        },
+        {
+          "n": 5,
+          "visual": "stage",
+          "on_screen_text": "Pace | Say your most important sentence slower than the rest. | Slow down for your last sentence."
+        },
+        {
+          "n": 6,
+          "visual": "stage",
+          "on_screen_text": "Variety | Skip “really” and “very”. Say the exact word instead. | Say exactly what it is: “exams”, not “stuff”."
+        },
+        {
+          "n": 7,
+          "visual": [
+            "brand:icon",
+            "stage"
+          ],
+          "on_screen_text": "Each one has a lesson in Ethos. Lessons are free. | speakethos.com"
+        }
+      ],
+      "vo_full": null,
+      "vo_tts": null,
+      "caption": "10 tactics from the lessons in Ethos: pausing, fillers, sentence restarts, pace and variety. Save it for your next talk. speakethos.com",
+      "caption_ig": "10 tactics from the lessons in Ethos: pausing, fillers, sentence restarts, pace and variety. Save it for your next talk. Link in bio.",
+      "hashtags": [
+        "#publicspeakingtips",
+        "#publicspeaking",
+        "#speakingtips",
+        "#communicationskills"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "The ten tactics, verbatim",
+          "source": "content/traits.ts:103-104 (pausing), :144-145 (fillers), :176-177 (restarts), :193-194 (pace), :214-215 (variety)"
+        },
+        {
+          "claim": "15 lessons, three for each of pausing, fillers, sentence restarts, pace and variety, three practices each",
+          "source": "content/lessons.ts:59-77"
+        },
+        {
+          "claim": "Lessons are free",
+          "source": "facts.md section 5a (\"Also free: lessons\"); app/lessons/[id]/page.tsx has no plan check (its :40 keeps the Premium mods optional)"
+        }
+      ],
+      "needs_timothy": false,
+      "needs_capture": [],
+      "ai_label": false,
+      "cover_text": "10 speaking tactics from Ethos's lessons",
+      "sound": "add a trending sound in the app, low"
+    },
+    {
+      "id": "d30",
+      "day": 30,
+      "format": "walkthrough",
+      "platforms": "both",
+      "hook": "90 seconds to read. 90 to speak.",
+      "beats": [
+        {
+          "t_start": 0,
+          "t_end": 6,
+          "visual": {
+            "capture": {
+              "route": "/boss",
+              "state": "the week's topic \"The Jevons paradox\" on its reading screen with the 90 s clock; then the recording screen with \"Notes are gone. 90 seconds, from memory. Wrong claims stated as fact cost more than saying you're unsure.\"",
+              "viewport": "390x844 at 3x, light",
+              "camera": "scripts/look-boss-log.mjs with LOOK_OUT in scratch; if it cannot set the topic, use the one it shows and change the voiceover's example to match",
+              "crop": "full screen"
+            }
+          },
+          "clip": "reading screen",
+          "on_screen_text": "90 seconds to read. 90 to speak.",
+          "vo": "Every Monday, the Weekly boss in Ethos gets a new topic, like the Jevons paradox."
+        },
+        {
+          "t_start": 6,
+          "t_end": 8.9,
+          "visual": {
+            "capture": {
+              "route": "/boss",
+              "state": "the week's topic \"The Jevons paradox\" on its reading screen with the 90 s clock; then the recording screen with \"Notes are gone. 90 seconds, from memory. Wrong claims stated as fact cost more than saying you're unsure.\"",
+              "viewport": "390x844 at 3x, light",
+              "camera": "scripts/look-boss-log.mjs with LOOK_OUT in scratch; if it cannot set the topic, use the one it shows and change the voiceover's example to match",
+              "crop": "full screen"
+            }
+          },
+          "clip": "reading screen, clock running",
+          "on_screen_text": "Read it",
+          "vo": "You read about it for 90 seconds."
+        },
+        {
+          "t_start": 8.9,
+          "t_end": 14.3,
+          "visual": {
+            "capture": {
+              "route": "/boss",
+              "state": "the week's topic \"The Jevons paradox\" on its reading screen with the 90 s clock; then the recording screen with \"Notes are gone. 90 seconds, from memory. Wrong claims stated as fact cost more than saying you're unsure.\"",
+              "viewport": "390x844 at 3x, light",
+              "camera": "scripts/look-boss-log.mjs with LOOK_OUT in scratch; if it cannot set the topic, use the one it shows and change the voiceover's example to match",
+              "crop": "full screen"
+            }
+          },
+          "clip": "recording screen with \"Notes are gone. 90 seconds, from memory.\"",
+          "on_screen_text": "Explain it",
+          "vo": "Then the notes are gone, and you explain it for 90 seconds, from memory."
+        },
+        {
+          "t_start": 14.3,
+          "t_end": 18.6,
+          "visual": {
+            "capture": {
+              "route": "/boss",
+              "state": "the week's topic \"The Jevons paradox\" on its reading screen with the 90 s clock; then the recording screen with \"Notes are gone. 90 seconds, from memory. Wrong claims stated as fact cost more than saying you're unsure.\"",
+              "viewport": "390x844 at 3x, light",
+              "camera": "scripts/look-boss-log.mjs with LOOK_OUT in scratch; if it cannot set the topic, use the one it shows and change the voiceover's example to match",
+              "crop": "full screen"
+            }
+          },
+          "clip": "the rule line under it",
+          "on_screen_text": "“Wrong claims stated as fact cost more than saying you're unsure.”",
+          "vo": "Wrong claims stated as fact cost more than saying you're unsure."
+        },
+        {
+          "t_start": 18.6,
+          "t_end": 23.9,
+          "visual": "stage",
+          "on_screen_text": "Free once a week | speakethos.com",
+          "vo": "Free once a week, at speakethos.com."
+        }
+      ],
+      "caption": "The Weekly boss in Ethos: read a topic for 90 seconds, then explain it for 90 from memory. Free once a week at speakethos.com",
+      "caption_ig": "The Weekly boss in Ethos: read a topic for 90 seconds, then explain it for 90 from memory. Free once a week, link in bio.",
+      "hashtags": [
+        "#publicspeaking",
+        "#studytok",
+        "#speakingtips",
+        "#learnontiktok"
+      ],
+      "cta": "speakethos.com",
+      "facts": [
+        {
+          "claim": "Weekly boss: read 90 s, then speak 90 s from memory; wrong claims stated as fact cost more; topic turns each Monday; free once a week",
+          "source": "lib/boss.ts:18 (BOSS_RESEARCH_SECONDS = 90); lib/rep-config.ts:123, :130-132 (bossPrompt); lib/cold-topics.ts:56 (The Jevons paradox), :644 (weeklyTopic); app/boss/page.tsx:148-150 (free: locked once taken this week)"
+        }
+      ],
+      "needs_timothy": false,
+      "needs_capture": [
+        "/boss"
+      ],
+      "cover_text": "90 seconds to read. 90 to speak.",
+      "post_type": "video",
+      "seconds": 24,
+      "vo_full": "Every Monday, the Weekly boss in Ethos gets a new topic, like the Jevons paradox. You read about it for 90 seconds. Then the notes are gone, and you explain it for 90 seconds, from memory. Wrong claims stated as fact cost more than saying you're unsure. Free once a week, at speakethos.com.",
+      "vo_tts": "Every Monday, the Weekly boss in Ethos gets a new topic, like the Jevons paradox. You read about it for ninety seconds. Then the notes are gone, and you explain it for ninety seconds, from memory. Wrong claims stated as fact cost more than saying you're unsure. Free once a week, at speak ethos dot com.",
+      "ai_label": true,
+      "sound": "vo"
+    }
+  ]
+}

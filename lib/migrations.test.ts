@@ -1309,3 +1309,40 @@ describe("0041 guest login", () => {
     await db.close();
   }, 60_000);
 });
+
+/**
+ * 0043 (paywall v2 plan 5.3): the free trial's three facts on
+ * apple_subscriptions. Additive and safe twice; the grants, the policy
+ * and the cascade stay 0042's. `scripts/check-apple-sql.mjs` runs it on a
+ * real Postgres, twice, beside a database that stops at 0042.
+ */
+describe("0043 apple trial", () => {
+  const raw = readFileSync(path.join(DIR, "0043_apple_trial.sql"), "utf8");
+  const sql = code("0043_apple_trial.sql");
+
+  it("holds neither of the connector's words, comments included", () => {
+    expect(raw).not.toMatch(/drop|delete/i);
+  });
+
+  it("adds exactly the three columns the server writes, each only if it is not there", () => {
+    const added = [...sql.matchAll(/add column if not exists (\w+) ([^;]+);/g)].map((m) => [m[1], m[2].trim()]);
+    expect(added).toEqual([
+      ["trial_started_at", "timestamptz"],
+      ["in_trial", "boolean not null default false"],
+      ["cancelled_in_trial_at", "timestamptz"],
+    ]);
+    expect(sql).not.toMatch(/add column (?!if not exists)/);
+  });
+
+  it("names the columns lib/apple-plan.ts reads and writes", async () => {
+    const { APPLE_TRIAL_COLUMNS, APPLE_ROW_COLUMNS } = await import("./apple-plan");
+    for (const c of APPLE_TRIAL_COLUMNS) {
+      expect(sql).toContain(`add column if not exists ${c} `);
+      expect(APPLE_ROW_COLUMNS).toContain(c);
+    }
+  });
+
+  it("changes no grant, no policy and no constraint", () => {
+    expect(sql).not.toMatch(/\bgrant\b|\brevoke\b|\bpolicy\b|\bconstraint\b|\btrigger\b/i);
+  });
+});

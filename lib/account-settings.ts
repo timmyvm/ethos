@@ -31,7 +31,7 @@ import { forgetScoredLeft } from "./scored-left";
 import { supabaseBrowser } from "./supabase-browser";
 import { isNativeApp } from "./native";
 import { RESERVED_LINE, isGuestAccount, reservedEmail } from "./guest-address";
-import { APPLE_ROW_COLUMNS, APPLE_STATUS, appleStatusAt, type AppleSubscriptionRow } from "./apple-plan";
+import { APPLE_STATUS, appleStatusAt, type AppleSubscriptionRow } from "./apple-plan";
 
 /** The parts of an auth user this page reads (Supabase's `User`). */
 export interface AccountUser {
@@ -139,6 +139,14 @@ export function appleStillBills(
 }
 
 /**
+ * What `appleStillBills` reads: 0042's columns only. A trial bills once
+ * it renews, which these already say (auto-renew on, a period running),
+ * so the warning never asks for 0043's trial columns, and a database
+ * without them answers it whole (paywall v2 plan 5.3).
+ */
+export const APPLE_BILLING_COLUMNS = "expires_at, grace_until, billing_retry, revoked_at, auto_renew";
+
+/**
  * Whether the account signed in here has an App Store plan that still
  * bills (migration 0042 lets a session read its own rows). False when it
  * has none, when the table is not there yet, or when it cannot be read:
@@ -148,7 +156,7 @@ export async function readAppleBilling(): Promise<boolean> {
   const db = supabaseBrowser();
   if (!db) return false;
   try {
-    const { data, error } = await db.from("apple_subscriptions").select(APPLE_ROW_COLUMNS);
+    const { data, error } = await db.from("apple_subscriptions").select(APPLE_BILLING_COLUMNS);
     if (error || !Array.isArray(data)) return false;
     return appleStillBills(data as unknown as AppleSubscriptionRow[]);
   } catch {

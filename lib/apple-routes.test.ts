@@ -116,6 +116,27 @@ describe("POST /api/billing/apple/verify", () => {
     expect(db.row("profiles", ME)).toMatchObject({ premium: true, premium_source: "apple" });
   });
 
+  it("answers the trial facts Apple signed: a free trial with its period, a paid month as none (paywall v2)", async () => {
+    const trial = signJws(chain, transaction({ signedDate: T0, appAccountToken: ME, freeTrial: true }));
+    const out = await call(verify, { body: { transactions: [trial] } });
+    expect(out.status).toBe(200);
+    expect(out.body.trial).toEqual({
+      offer: "free_trial",
+      expiresAt: new Date(T0 + 7 * 86_400_000).toISOString(),
+      purchasedAt: new Date(T0).toISOString(),
+      offerPeriod: "P1W",
+      environment: "Sandbox",
+    });
+    const paid = await call(verify, { token: "tok_other", body: { transactions: [signJws(chain, transaction({ signedDate: T0, appAccountToken: OTHER, originalTransactionId: "2000000050" }))] } });
+    expect(paid.body).toMatchObject({ premium: true, trial: { offer: "none", offerPeriod: null } });
+  });
+
+  it("leaves `trial` out when nothing sent was kept", async () => {
+    const coins = signJws(chain, transaction({ signedDate: T0, appAccountToken: ME, productId: "com.speakethos.app.coins" }));
+    const out = await call(verify, { body: { transactions: [coins] } });
+    expect(out).toEqual({ status: 200, body: { premium: false, plan: null } });
+  });
+
   it("401 with no session, 403 for an anonymous one, 429 past the limit", async () => {
     expect((await call(verify, { token: null, body: { transactions: [purchase(ME)] } })).status).toBe(401);
     const anon = await call(verify, { token: "tok_anon", body: { transactions: [purchase(ANON)] } });

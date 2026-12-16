@@ -104,7 +104,9 @@ function Lead({ children }: { children: React.ReactNode }) {
  *    keeps apple_subscriptions (supabase/migrations/0042_apple.sql: the
  *    original and last transaction ids, the product, Sandbox or
  *    Production, the status, the period's end, the grace period's end,
- *    auto-renew, billing retry, a refund's date) and profiles'
+ *    auto-renew, billing retry, a refund's date; 0043_apple_trial.sql, paywall
+ *    v2: whether the latest transaction is a free trial, when a trial
+ *    started, when auto-renew went off during one) and profiles'
  *    premium_source 'apple'; deleting the account never cancels an App
  *    Store plan (plan C10), it keeps billing until cancelled with Apple
  *  - Sign in with Apple (plan C2, S): lib/apple-auth.ts saves the name
@@ -244,8 +246,10 @@ export default function Privacy() {
         </li>
         <li>
           <Lead>What we keep.</Lead> For an App Store plan: Apple&apos;s ids
-          for it, its status, when it renews or ends, whether it renews, and
-          whether it was a test purchase. For a Stripe plan: Stripe&apos;s ids
+          for it, its status, when it renews or ends, whether it renews,
+          whether it was a test purchase, and, for a plan that began with a
+          free trial, when the trial started and when the plan was cancelled
+          during it. For a Stripe plan: Stripe&apos;s ids
           for you and your plan, the plan&apos;s status, the months paid in a
           row, this month&apos;s and next month&apos;s price, the renewal
           date, and whether the plan is set to end.

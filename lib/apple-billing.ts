@@ -56,9 +56,21 @@
  * cross-source writer, which hands Premium to a Stripe plan still
  * running when the App Store's ends, and back.
  *
+ * The free trial (paywall v2 plan 5.3). Whether a purchase was a free
+ * trial is read here, from what Apple signed (offerType 1, the
+ * introductory offer, with offerDiscountType FREE_TRIAL), never from what
+ * the sheet showed before purchase. The verify answers it as `trial`, and
+ * the row keeps three facts from migration 0043: `in_trial` follows the
+ * latest transaction, `trial_started_at` is set once, and
+ * `cancelled_in_trial_at` is set when auto-renew goes off during one.
+ * A database before 0043 has none of the three: the write goes again
+ * without them, once a process, and everything else holds (the deploy
+ * order in plan 5.3 keeps that from happening in production).
+ *
  * The log: one `apple.verify` line per verify and one `apple.notify` line
  * per notification, with a short hash of the original transaction id
- * (`ref`) and nothing personal: no account id, no address.
+ * (`ref`), the offer (`free_trial` or `none`) and nothing personal: no
+ * account id, no address.
  */
 
 import "server-only";
@@ -78,11 +90,13 @@ import {
   APPLE_APP_APPLE_ID,
   APPLE_BUNDLE_ID,
   APPLE_PRODUCTS,
+  APPLE_TRIAL_COLUMNS,
   appleEntitledUntil,
   appleEntitlement,
   appleStatusAt,
   currentAppleRow,
   maskEmail,
+  missingTrialColumn,
   type AppleEnvironment,
   type AppleStatus,
   type AppleSubscriptionRow,
@@ -92,6 +106,7 @@ import { rowsThatCount, sandboxGrant, type SandboxGrant } from "./apple-sandbox"
 import { pemFromEnv } from "./apple-siwa";
 import { writePaidPremium } from "./billing";
 import { isGuestAccount } from "./guest-address";
+import type { TrialFacts } from "./native-store";
 
 // ---------------------------------------------------------------------
 // Errors
@@ -265,6 +280,10 @@ export interface TransactionFacts {
   bought: boolean;
   expiresAt: number | null;
   revokedAt: number | null;
+  /** An introductory free trial (offerType 1, FREE_TRIAL, no price), or anything else: a paid month, another offer. */
+  offer: "free_trial" | "none";
+  /** The offer's period as Apple signed it ("P1W"), or null outside an offer. */
+  offerPeriod: string | null;
 }
 
 export interface RenewalFacts {
@@ -280,6 +299,23 @@ const SUBSCRIPTION = "Auto-Renewable Subscription";
 
 function environmentOf(raw: unknown): AppleEnvironment | null {
   return raw === "Production" || raw === "Sandbox" ? raw : null;
+}
+
+/** Apple's offerType for an introductory offer (developer.apple.com/documentation/appstoreserverapi/offertype). */
+const INTRODUCTORY_OFFER = 1;
+/** An ISO 8601 duration as Apple writes an offer's period: "P3D", "P1W", "P1M", "P1Y". */
+const ISO_PERIOD = /^P(?:\d+[YMWD])+$/;
+
+/**
+ * Whether Apple signed this transaction as an introductory free trial:
+ * offerType 1 and offerDiscountType FREE_TRIAL (documentation/appstoreserverapi/
+ * offerdiscounttype). A price above 0 says otherwise, whatever the rest
+ * says. Anything missing reads as no trial: "You're in" then says v1's
+ * words, which are true of a trial too, and never a trial's of a charge.
+ */
+function freeTrial(t: JWSTransactionDecodedPayload): boolean {
+  if (t.offerType !== INTRODUCTORY_OFFER || t.offerDiscountType !== "FREE_TRIAL") return false;
+  return !(typeof t.price === "number" && t.price > 0);
 }
 
 /**
@@ -307,6 +343,23 @@ export function transactionFacts(t: JWSTransactionDecodedPayload): TransactionFa
     bought: t.transactionReason === "PURCHASE",
     expiresAt: typeof t.expiresDate === "number" ? t.expiresDate : null,
     revokedAt: typeof t.revocationDate === "number" ? t.revocationDate : null,
+    offer: freeTrial(t) ? "free_trial" : "none",
+    offerPeriod: typeof t.offerPeriod === "string" && ISO_PERIOD.test(t.offerPeriod) ? t.offerPeriod : null,
+  };
+}
+
+/**
+ * The trial facts the verify answers (paywall v2 plan 5.3; lib/native-store.ts
+ * `TrialFacts`, wave 0's contract): read off a verified transaction, so
+ * the sheet's "You're in" says a trial only when Apple signed one.
+ */
+export function trialFactsOf(t: TransactionFacts): TrialFacts {
+  return {
+    offer: t.offer,
+    expiresAt: iso(t.expiresAt),
+    purchasedAt: iso(t.purchasedAt),
+    offerPeriod: t.offerPeriod,
+    environment: t.environment,
   };
 }
 
@@ -376,7 +429,14 @@ export function mergeAppleRow(
         transaction_signed_at: null,
         renewal_signed_at: null,
       };
+  // A row read from a database before 0043 has no trial columns: no trial yet.
+  row.in_trial = row.in_trial ?? false;
+  row.trial_started_at = row.trial_started_at ?? null;
+  row.cancelled_in_trial_at = row.cancelled_in_trial_at ?? null;
   for (const t of transactions) {
+    // The trial's start, from any free-trial transaction Apple signed,
+    // whenever it arrives: the earliest, so the order never matters.
+    if (t.offer === "free_trial") row.trial_started_at = earliest(row.trial_started_at, t.purchasedAt ?? t.signedAt);
     if (!takesTransaction(row, t)) continue;
     row.product_id = t.productId;
     row.environment = t.environment;
@@ -384,6 +444,7 @@ export function mergeAppleRow(
     row.revoked_at = iso(t.revokedAt);
     row.last_transaction_id = t.transactionId;
     row.transaction_signed_at = iso(t.signedAt);
+    row.in_trial = t.offer === "free_trial";
   }
   for (const r of renewals) {
     const signed = ms(row.renewal_signed_at);
@@ -392,10 +453,19 @@ export function mergeAppleRow(
     row.billing_retry = r.billingRetry;
     row.grace_until = iso(r.graceUntil);
     row.renewal_signed_at = iso(r.signedAt);
+    // Auto-renew off while the trial runs: cancelled in the trial, kept
+    // from the first time it happened (plan section 9 counts these).
+    if (!r.autoRenew && row.in_trial) row.cancelled_in_trial_at = earliest(row.cancelled_in_trial_at, r.signedAt);
   }
   row.status = appleStatusAt(row, now);
   row.updated_at = now.toISOString();
   return row;
+}
+
+/** The earlier of a stored date and an instant, as ISO. */
+function earliest(stored: string | null | undefined, at: number): string {
+  const was = ms(stored);
+  return iso(was !== null && was <= at ? was : at) as string;
 }
 
 /** The facts two rows can differ in. Status and the write's time are worked out from them. */
@@ -411,6 +481,7 @@ const FACT_COLUMNS = [
   "last_transaction_id",
   "transaction_signed_at",
   "renewal_signed_at",
+  ...APPLE_TRIAL_COLUMNS,
 ] as const;
 
 /** Dates: Postgres hands them back in its own format ("+00:00"), so they are compared as instants. */
@@ -420,14 +491,42 @@ const TIME_COLUMNS: ReadonlySet<string> = new Set([
   "revoked_at",
   "transaction_signed_at",
   "renewal_signed_at",
+  "trial_started_at",
+  "cancelled_in_trial_at",
 ]);
 
+const TRIAL_COLUMN_SET: ReadonlySet<string> = new Set(APPLE_TRIAL_COLUMNS);
+
+/**
+ * This server process has heard the database answer for a 0043 column
+ * it lacks: every later write leaves the three out straight away, so the
+ * refused write is paid once a process, never once a purchase. A new
+ * process asks again, so the migration is picked up on the next deploy
+ * or cold start.
+ */
+let before0043 = false;
+
+/** For tests: a fresh process's view of the database. */
+export function resetTrialColumnsForTests(): void {
+  before0043 = false;
+}
+
+/** Same facts; on a database before 0043, only the facts it keeps. */
 function sameFacts(a: AppleSubscriptionRow, b: AppleSubscriptionRow): boolean {
-  return FACT_COLUMNS.every((c) =>
-    TIME_COLUMNS.has(c)
+  return FACT_COLUMNS.every((c) => {
+    if (before0043 && TRIAL_COLUMN_SET.has(c)) return true;
+    return TIME_COLUMNS.has(c)
       ? ms(a[c] as string | null) === ms(b[c] as string | null)
-      : (a[c] ?? null) === (b[c] ?? null)
-  );
+      : (a[c] ?? null) === (b[c] ?? null);
+  });
+}
+
+/** The row as this database can take it: without 0043's columns before it. */
+function writable(row: AppleSubscriptionRow): AppleSubscriptionRow {
+  if (!before0043) return row;
+  const out = { ...row };
+  for (const c of APPLE_TRIAL_COLUMNS) delete out[c];
+  return out;
 }
 
 // ---------------------------------------------------------------------
@@ -485,9 +584,17 @@ async function writeRow(
     const userId = "bind" in owner ? owner.bind : (existing?.user_id ?? owner.keep);
     const row = mergeAppleRow(existing, userId, transactions, renewals, now);
     if (existing && sameFacts(existing, row) && existing.status === row.status) return existing;
-    const { error } = await deps.db
+    let { error } = await deps.db
       .from("apple_subscriptions")
-      .upsert(row, { onConflict: "original_transaction_id" });
+      .upsert(writable(row), { onConflict: "original_transaction_id" });
+    if (error && !before0043 && missingTrialColumn(error)) {
+      // A database before 0043: the same row without its three trial facts.
+      before0043 = true;
+      note("apple.before_0043", { ref: ref(id) });
+      ({ error } = await deps.db
+        .from("apple_subscriptions")
+        .upsert(writable(row), { onConflict: "original_transaction_id" }));
+    }
     if (error) {
       if (error.code === FOREIGN_KEY_VIOLATION) return null;
       throw new AppleRetry(`apple row write failed: ${error.message}`);
@@ -626,7 +733,11 @@ function note(evt: string, fields: Record<string, unknown>): void {
 // Verify (the phone)
 
 export type VerifyOutcome =
-  | { kind: "ok"; premium: boolean; plan: ApplePlan | null }
+  /**
+   * `trial`: the newest Premium transaction the request sent that was
+   * verified and kept, as Apple signed it (plan 5.3); null when none was.
+   */
+  | { kind: "ok"; premium: boolean; plan: ApplePlan | null; trial: TrialFacts | null }
   /** The plan is on another account; `account` is its address, masked. */
   | { kind: "other_account"; account: string | null }
   /** A sandbox purchase on an account not meant to test with (lib/apple-sandbox.ts). */
@@ -654,6 +765,8 @@ export async function verifyForAccount(
   const touched = new Set<string>();
   /** The caller, read once and only for a sandbox purchase. */
   let me: Account | undefined;
+  /** The newest kept transaction the phone sent: what the trial answer is read from. */
+  let newest: TransactionFacts | null = null;
 
   for (const jws of jwsList) {
     let facts: TransactionFacts | null;
@@ -714,6 +827,7 @@ export async function verifyForAccount(
     const row = await writeRow(deps, { bind: callerId }, transactions, renewals, now);
     if (!row) throw new AppleRetry("the account went while its plan was written");
     tally.bound++;
+    if (!newest || newerPurchase(facts, newest)) newest = facts;
     touched.add(callerId);
     if (binding.movedFrom) {
       tally.moved++;
@@ -747,6 +861,7 @@ export async function verifyForAccount(
             kind: "ok",
             premium: await writeAppleEntitlement(deps.db, callerId, now),
             plan: await applePlanFor(deps.db, callerId, now),
+            trial: newest ? trialFactsOf(newest) : null,
           };
   note("apple.verify", {
     n: jwsList.length,
@@ -755,8 +870,16 @@ export async function verifyForAccount(
     refs,
     outcome: outcome.kind,
     premium: outcome.kind === "ok" ? outcome.premium : null,
+    offer: outcome.kind === "ok" && outcome.trial ? outcome.trial.offer : "none",
   });
   return outcome;
+}
+
+/** Whether `a` was bought after `b`: by purchase date, then by Apple's signing date. */
+function newerPurchase(a: TransactionFacts, b: TransactionFacts): boolean {
+  const pa = a.purchasedAt ?? a.signedAt;
+  const pb = b.purchasedAt ?? b.signedAt;
+  return pa !== pb ? pa > pb : a.signedAt > b.signedAt;
 }
 
 // ---------------------------------------------------------------------
@@ -794,6 +917,8 @@ export async function handleNotification(deps: AppleDeps, signedPayload: string)
     type: payload.notificationType ?? null,
     subtype: payload.subtype ?? null,
     env: payload.data?.environment ?? payload.summary?.environment ?? null,
+    // The transaction's offer once it is read; "none" for a notification that carries none.
+    offer: "none",
   };
   const done = (outcome: NotifyOutcome, extra: Record<string, unknown> = {}): NotifyOutcome => {
     note("apple.notify", { ...line, outcome, ...extra });
@@ -816,6 +941,7 @@ export async function handleNotification(deps: AppleDeps, signedPayload: string)
   }
   if (!facts) return done("ignored");
   line.ref = ref(facts.originalTransactionId);
+  line.offer = facts.offer;
   if (typeof data.status === "number") line.apple_status = data.status;
 
   const existing = await rowById(deps.db, facts.originalTransactionId);

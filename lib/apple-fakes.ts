@@ -135,9 +135,20 @@ export interface TransactionShape {
   bundleId?: string;
   /** Apple's `transactionReason`: PURCHASE (the default) or RENEWAL. */
   transactionReason?: "PURCHASE" | "RENEWAL";
+  /**
+   * An offer on it (paywall v2): `freeTrial` is the introductory free
+   * trial as Apple signs one (offerType 1, FREE_TRIAL, price 0, a week
+   * long unless `offerPeriod` says otherwise); or Apple's fields as given.
+   */
+  freeTrial?: boolean;
+  offerType?: number;
+  offerDiscountType?: string;
+  offerPeriod?: string;
+  /** Milliunits; 12990 (A$12.99) unless an offer sets it. */
+  price?: number;
 }
 
-/** A transaction's payload (JWSTransactionDecodedPayload), a month long from `purchaseDate`. */
+/** A transaction's payload (JWSTransactionDecodedPayload), a month long from `purchaseDate` (a free trial's a week). */
 export function transaction(t: TransactionShape): Record<string, unknown> {
   const purchase = t.purchaseDate ?? t.signedDate;
   const out: Record<string, unknown> = {
@@ -158,9 +169,18 @@ export function transaction(t: TransactionShape): Record<string, unknown> {
     transactionReason: t.transactionReason ?? "PURCHASE",
     storefront: "AUS",
     storefrontId: "143460",
-    price: 12990,
+    price: t.price ?? (t.freeTrial ? 0 : 12990),
     currency: "AUD",
   };
+  if (t.freeTrial) {
+    out.offerType = 1;
+    out.offerDiscountType = "FREE_TRIAL";
+    out.offerPeriod = "P1W";
+    if (t.expiresDate === undefined) out.expiresDate = purchase + 7 * DAY;
+  }
+  if (t.offerType !== undefined) out.offerType = t.offerType;
+  if (t.offerDiscountType !== undefined) out.offerDiscountType = t.offerDiscountType;
+  if (t.offerPeriod !== undefined) out.offerPeriod = t.offerPeriod;
   if (t.appAccountToken) out.appAccountToken = t.appAccountToken;
   if (t.revocationDate !== undefined) {
     out.revocationDate = t.revocationDate;

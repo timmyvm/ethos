@@ -9,7 +9,9 @@ import {
   isGuestUser,
   mergeAppleRow,
   ref,
+  resetTrialColumnsForTests,
   transactionFacts,
+  trialFactsOf,
   verifyForAccount,
   writeAppleEntitlement,
   type AppleApi,
@@ -143,6 +145,7 @@ beforeEach(() => {
   // listed (lib/apple-sandbox.ts).
   vi.stubEnv("APPLE_SANDBOX_ACCOUNTS", "Me@Example.com, tim@gmail.com");
   vi.stubEnv("APPLE_SANDBOX_OPEN", "");
+  resetTrialColumnsForTests();
 });
 afterEach(() => {
   vi.restoreAllMocks();
@@ -242,6 +245,8 @@ function facts(t: Partial<TransactionFacts> & { signedAt: number }): Transaction
     bought: true,
     expiresAt: t.signedAt + 30 * DAY,
     revokedAt: null,
+    offer: "none",
+    offerPeriod: null,
     ...t,
   };
 }
@@ -562,14 +567,14 @@ describe("verify: binding a purchase to the account", () => {
     const forged = signJws(testChain(), transaction({ signedDate: T0, appAccountToken: ME }));
     expect(await verifyForAccount(w.deps, ME, [forged])).toEqual({ kind: "refused" });
     const coins = purchase(ME, { productId: "com.speakethos.app.coins" });
-    expect(await verifyForAccount(w.deps, ME, [coins])).toEqual({ kind: "ok", premium: false, plan: null });
+    expect(await verifyForAccount(w.deps, ME, [coins])).toEqual({ kind: "ok", premium: false, plan: null, trial: null });
   });
 
   it("logs one line per verify with nothing personal in it", async () => {
     const w = world();
     await verifyForAccount(w.deps, ME, [purchase(ME)]);
     const [line] = lines("apple.verify");
-    expect(line).toMatchObject({ n: 1, bound: 1, env: "Sandbox", outcome: "ok", premium: true, refs: [ref("2000000001")] });
+    expect(line).toMatchObject({ n: 1, bound: 1, env: "Sandbox", outcome: "ok", premium: true, refs: [ref("2000000001")], offer: "none" });
     const text = JSON.stringify(info.mock.calls);
     expect(text).not.toContain(ME);
     expect(text).not.toContain("me@example.com");
@@ -883,6 +888,267 @@ describe("notifications (V2)", () => {
     const forged = signJws(stranger, notification(stranger, { type: "SUBSCRIBED", signedDate: T0, transaction: sub(T0) }));
     await expect(handleNotification(w.deps, forged)).rejects.toBeInstanceOf(AppleRefused);
     expect(w.row()).toBeUndefined();
+  });
+});
+
+// ---------------------------------------------------------------------
+
+/**
+ * The free trial (paywall v2 plan 5.3, WP2): read off what Apple signed
+ * (offerType 1, FREE_TRIAL), answered by the verify, kept on the row as
+ * 0043's three facts, logged as the line's `offer`, and written whole on
+ * a database that has not had 0043 yet.
+ */
+describe("the free trial (paywall v2)", () => {
+  const WEEK = 7 * DAY;
+  const trial = (token: string | null = ME, t: Partial<Parameters<typeof transaction>[0]> = {}) =>
+    purchase(token, { freeTrial: true, ...t });
+  /** The first paid month after the trial: Apple's renewal, same original id. */
+  const converted = (at = T0 + WEEK) =>
+    transaction({
+      signedDate: at,
+      purchaseDate: at,
+      transactionId: "2000000002",
+      appAccountToken: ME,
+      transactionReason: "RENEWAL",
+    });
+
+  it("reads Apple's introductory free trial, and nothing else, as one", async () => {
+    const read = async (t: Partial<Parameters<typeof transaction>[0]>) =>
+      transactionFacts(await verifier.transaction(purchase(ME, t)));
+    expect(await read({ freeTrial: true })).toMatchObject({ offer: "free_trial", offerPeriod: "P1W", expiresAt: T0 + WEEK });
+    expect(await read({})).toMatchObject({ offer: "none", offerPeriod: null });
+    // An introductory offer that is paid, an offer code's free month, a promotional one: not the trial.
+    expect(await read({ offerType: 1, offerDiscountType: "PAY_AS_YOU_GO", offerPeriod: "P1M", price: 4990 })).toMatchObject({ offer: "none", offerPeriod: "P1M" });
+    expect(await read({ offerType: 3, offerDiscountType: "FREE_TRIAL", offerPeriod: "P1M", price: 0 })).toMatchObject({ offer: "none" });
+    expect(await read({ offerType: 2, offerDiscountType: "FREE_TRIAL", price: 0 })).toMatchObject({ offer: "none" });
+    // A price above 0 says it was charged, whatever else says trial; a missing discount type says nothing.
+    expect(await read({ freeTrial: true, price: 12990 })).toMatchObject({ offer: "none" });
+    expect(await read({ offerType: 1, price: 0 })).toMatchObject({ offer: "none" });
+    // A period that is not an ISO 8601 duration is no period.
+    expect(await read({ freeTrial: true, offerPeriod: "a week" })).toMatchObject({ offer: "free_trial", offerPeriod: null });
+  });
+
+  it("a FREE_TRIAL purchase grants Premium to the trial's end and answers it with its period", async () => {
+    const w = world();
+    const out = await verifyForAccount(w.deps, ME, [trial()]);
+    expect(out).toMatchObject({
+      kind: "ok",
+      premium: true,
+      plan: { status: 1, autoRenew: true, expiresAt: new Date(T0 + WEEK).toISOString() },
+      trial: {
+        offer: "free_trial",
+        expiresAt: new Date(T0 + WEEK).toISOString(),
+        purchasedAt: new Date(T0).toISOString(),
+        offerPeriod: "P1W",
+        environment: "Sandbox",
+      },
+    });
+    expect(w.profile(ME)).toMatchObject({ premium: true, premium_source: "apple", premium_until: new Date(T0 + WEEK + BACKSTOP).toISOString() });
+    expect(w.row()).toMatchObject({ in_trial: true, trial_started_at: new Date(T0).toISOString(), cancelled_in_trial_at: null });
+    expect(lines("apple.verify").at(-1)).toMatchObject({ outcome: "ok", offer: "free_trial" });
+  });
+
+  it("a paid purchase answers offer none, whatever the sheet showed, and keeps no trial", async () => {
+    const w = world();
+    const out = await verifyForAccount(w.deps, ME, [purchase(ME, { environment: "Production" })]);
+    expect(out).toMatchObject({
+      kind: "ok",
+      trial: { offer: "none", offerPeriod: null, environment: "Production", purchasedAt: new Date(T0).toISOString() },
+    });
+    expect(w.row()).toMatchObject({ in_trial: false, trial_started_at: null, cancelled_in_trial_at: null });
+    expect(lines("apple.verify").at(-1)).toMatchObject({ offer: "none" });
+  });
+
+  it("answers no trial when nothing sent was kept, and logs offer none", async () => {
+    const w = world();
+    expect(await verifyForAccount(w.deps, STRANGER, [trial(STRANGER)])).toEqual({ kind: "test_only" });
+    expect(lines("apple.verify").at(-1)).toMatchObject({ outcome: "test_only", offer: "none" });
+  });
+
+  it("reads the trial answer off the newest purchase the phone sent", async () => {
+    const w = world();
+    // A Restore carries an ended plan's old purchase beside today's trial, in either order.
+    const old = purchase(ME, { originalTransactionId: "1000000777", transactionId: "1000000777", signedDate: T0 - 60 * DAY });
+    for (const list of [[old, trial()], [trial(), old]]) {
+      const out = await verifyForAccount(w.deps, ME, list);
+      expect(out).toMatchObject({ kind: "ok", trial: { offer: "free_trial" } });
+    }
+  });
+
+  it("sets trial_started_at once: the same trial again, or late after the renewal, changes nothing", async () => {
+    const w = world();
+    await verifyForAccount(w.deps, ME, [trial()]);
+    const first = structuredClone(w.row());
+    w.at(T0 + DAY);
+    await verifyForAccount(w.deps, ME, [trial()]);
+    expect(w.row()).toEqual(first);
+
+    // Converted, then the trial's own notification arrives late: the start is kept, the renewal stays current.
+    w.at(T0 + WEEK + 1000);
+    await notify(w, notification(chain, { type: "DID_RENEW", signedDate: T0 + WEEK, transaction: converted() }));
+    await notify(w, notification(chain, { type: "SUBSCRIBED", subtype: "INITIAL_BUY", signedDate: T0, transaction: transaction({ signedDate: T0, appAccountToken: ME, freeTrial: true }) }));
+    expect(w.row()).toMatchObject({ in_trial: false, trial_started_at: new Date(T0).toISOString(), last_transaction_id: "2000000002" });
+  });
+
+  it("keeps the trial's start when the renewal arrives first, and the trial after it", () => {
+    const now = new Date(T0 + WEEK);
+    const paid = facts({ transactionId: "2000000002", signedAt: T0 + WEEK, expiresAt: T0 + WEEK + 30 * DAY, bought: false });
+    const free = facts({ signedAt: T0, expiresAt: T0 + WEEK, offer: "free_trial", offerPeriod: "P1W" });
+    const a = mergeAppleRow(mergeAppleRow(null, ME, [paid], [], now), ME, [free], [], now);
+    const b = mergeAppleRow(mergeAppleRow(null, ME, [free], [], now), ME, [paid], [], now);
+    for (const row of [a, b]) expect(row).toMatchObject({ in_trial: false, trial_started_at: new Date(T0).toISOString(), last_transaction_id: "2000000002" });
+  });
+
+  it("DID_RENEW clears in_trial and keeps trial_started_at", async () => {
+    const w = world();
+    await verifyForAccount(w.deps, ME, [trial()]);
+    w.at(T0 + WEEK + 1000);
+    await notify(w, notification(chain, {
+      type: "DID_RENEW", signedDate: T0 + WEEK, transaction: converted(), renewal: renewal({ signedDate: T0 + WEEK }),
+    }));
+    expect(w.row()).toMatchObject({
+      status: 1,
+      in_trial: false,
+      trial_started_at: new Date(T0).toISOString(),
+      cancelled_in_trial_at: null,
+      expires_at: new Date(T0 + WEEK + 30 * DAY).toISOString(),
+    });
+    expect(w.profile(ME)?.premium).toBe(true);
+    expect(lines("apple.notify").at(-1)).toMatchObject({ type: "DID_RENEW", outcome: "synced", offer: "none" });
+  });
+
+  it("AUTO_RENEW_DISABLED during the trial sets cancelled_in_trial_at; Premium runs to the trial's last day, then EXPIRED/VOLUNTARY ends it", async () => {
+    const w = world();
+    await notify(w, notification(chain, {
+      type: "SUBSCRIBED", subtype: "INITIAL_BUY", signedDate: T0,
+      transaction: transaction({ signedDate: T0, appAccountToken: ME, freeTrial: true }), renewal: renewal({ signedDate: T0 }),
+    }));
+    expect(lines("apple.notify").at(-1)).toMatchObject({ type: "SUBSCRIBED", offer: "free_trial" });
+    expect(w.row()).toMatchObject({ in_trial: true, trial_started_at: new Date(T0).toISOString() });
+
+    w.at(T0 + 2 * DAY);
+    await notify(w, notification(chain, {
+      type: "DID_CHANGE_RENEWAL_STATUS", subtype: "AUTO_RENEW_DISABLED", signedDate: T0 + 2 * DAY,
+      transaction: transaction({ signedDate: T0, appAccountToken: ME, freeTrial: true }),
+      renewal: renewal({ signedDate: T0 + 2 * DAY, autoRenew: false }),
+    }));
+    expect(w.row()).toMatchObject({ status: 1, auto_renew: false, in_trial: true, cancelled_in_trial_at: new Date(T0 + 2 * DAY).toISOString() });
+    // Cancelled in the trial, Premium still runs to the trial's last day (Help's sentence, plan 3.2).
+    expect(appleEntitledUntil(w.row() as AppleSubscriptionRow, new Date(T0 + 2 * DAY))?.getTime()).toBe(T0 + WEEK);
+    expect(w.profile(ME)).toMatchObject({ premium: true, premium_until: new Date(T0 + WEEK + BACKSTOP).toISOString() });
+
+    // Turned back on and off again: the first cancel is the one kept.
+    w.at(T0 + 3 * DAY);
+    await notify(w, notification(chain, {
+      type: "DID_CHANGE_RENEWAL_STATUS", subtype: "AUTO_RENEW_ENABLED", signedDate: T0 + 3 * DAY,
+      transaction: transaction({ signedDate: T0, appAccountToken: ME, freeTrial: true }), renewal: renewal({ signedDate: T0 + 3 * DAY }),
+    }));
+    w.at(T0 + 4 * DAY);
+    await notify(w, notification(chain, {
+      type: "DID_CHANGE_RENEWAL_STATUS", subtype: "AUTO_RENEW_DISABLED", signedDate: T0 + 4 * DAY,
+      transaction: transaction({ signedDate: T0, appAccountToken: ME, freeTrial: true }),
+      renewal: renewal({ signedDate: T0 + 4 * DAY, autoRenew: false }),
+    }));
+    expect(w.row()?.cancelled_in_trial_at).toBe(new Date(T0 + 2 * DAY).toISOString());
+
+    w.at(T0 + WEEK + 1000);
+    await notify(w, notification(chain, {
+      type: "EXPIRED", subtype: "VOLUNTARY", signedDate: T0 + WEEK + 1000, status: 2,
+      transaction: transaction({ signedDate: T0 + WEEK + 1000, purchaseDate: T0, appAccountToken: ME, freeTrial: true }),
+      renewal: renewal({ signedDate: T0 + WEEK + 1000, autoRenew: false }),
+    }));
+    expect(w.row()).toMatchObject({
+      status: APPLE_STATUS.expired,
+      in_trial: true,
+      trial_started_at: new Date(T0).toISOString(),
+      cancelled_in_trial_at: new Date(T0 + 2 * DAY).toISOString(),
+    });
+    expect(w.profile(ME)).toMatchObject({ premium: false, premium_source: null });
+  });
+
+  it("a cancel after the trial converted is no cancel in the trial", async () => {
+    const w = world();
+    await verifyForAccount(w.deps, ME, [trial()]);
+    w.at(T0 + WEEK + DAY);
+    await notify(w, notification(chain, { type: "DID_RENEW", signedDate: T0 + WEEK, transaction: converted() }));
+    await notify(w, notification(chain, {
+      type: "DID_CHANGE_RENEWAL_STATUS", subtype: "AUTO_RENEW_DISABLED", signedDate: T0 + WEEK + DAY,
+      transaction: converted(), renewal: renewal({ signedDate: T0 + WEEK + DAY, autoRenew: false }),
+    }));
+    expect(w.row()).toMatchObject({ auto_renew: false, in_trial: false, cancelled_in_trial_at: null });
+  });
+
+  it("states the trial facts as wave 0's TrialFacts", () => {
+    const f = facts({ signedAt: T0, expiresAt: T0 + WEEK, offer: "free_trial", offerPeriod: "P1W" });
+    expect(trialFactsOf(f)).toEqual({
+      offer: "free_trial",
+      expiresAt: new Date(T0 + WEEK).toISOString(),
+      purchasedAt: new Date(T0).toISOString(),
+      offerPeriod: "P1W",
+      environment: "Sandbox",
+    });
+    expect(trialFactsOf(facts({ signedAt: T0, purchasedAt: null, expiresAt: null }))).toMatchObject({ offer: "none", expiresAt: null, purchasedAt: null });
+  });
+});
+
+describe("a database before 0043 (paywall v2 plan 5.3, the deploy order)", () => {
+  function before0043() {
+    const w = world();
+    w.db.state.missingColumns.apple_subscriptions = ["in_trial", "trial_started_at", "cancelled_in_trial_at"];
+    return w;
+  }
+  const writes = (w: World) => w.db.state.log.filter((l) => l.table === "apple_subscriptions" && l.op === "upsert").length;
+
+  it("still verifies a trial: Premium on, the answer from the signature, the row written without the three", async () => {
+    const w = before0043();
+    const out = await verifyForAccount(w.deps, ME, [purchase(ME, { freeTrial: true })]);
+    expect(out).toMatchObject({ kind: "ok", premium: true, trial: { offer: "free_trial", offerPeriod: "P1W" } });
+    expect(w.row()).toMatchObject({ user_id: ME, status: 1 });
+    expect(w.row()).not.toHaveProperty("in_trial");
+    expect(lines("apple.before_0043")).toHaveLength(1);
+    // One refused write, then the row without them.
+    expect(writes(w)).toBe(2);
+  });
+
+  it("pays the refused write once a process: the next verify and a notification write once each", async () => {
+    const w = before0043();
+    await verifyForAccount(w.deps, ME, [purchase(ME, { freeTrial: true })]);
+    const after = writes(w);
+    w.at(T0 + 2 * DAY);
+    await notify(w, notification(chain, {
+      type: "DID_CHANGE_RENEWAL_STATUS", subtype: "AUTO_RENEW_DISABLED", signedDate: T0 + 2 * DAY,
+      transaction: transaction({ signedDate: T0, appAccountToken: ME, freeTrial: true }),
+      renewal: renewal({ signedDate: T0 + 2 * DAY, autoRenew: false }),
+    }));
+    expect(writes(w)).toBe(after + 1);
+    expect(w.row()).toMatchObject({ auto_renew: false, status: 1 });
+    expect(lines("apple.before_0043")).toHaveLength(1);
+    // Nothing new to say: no write at all.
+    await verifyForAccount(w.deps, ME, [purchase(ME, { freeTrial: true })]);
+    expect(writes(w)).toBe(after + 1);
+  });
+
+  it("a paid purchase and the plan's whole life still sync", async () => {
+    const w = before0043();
+    expect(await verifyForAccount(w.deps, ME, [purchase(ME)])).toMatchObject({ kind: "ok", premium: true, trial: { offer: "none" } });
+    w.at(T0 + 31 * DAY);
+    await notify(w, notification(chain, {
+      type: "EXPIRED", subtype: "VOLUNTARY", signedDate: T0 + 31 * DAY, status: 2,
+      transaction: transaction({ signedDate: T0 + 31 * DAY, purchaseDate: T0, appAccountToken: ME }),
+      renewal: renewal({ signedDate: T0 + 31 * DAY, autoRenew: false }),
+    }));
+    expect(w.row()?.status).toBe(APPLE_STATUS.expired);
+    expect(w.profile(ME)?.premium).toBe(false);
+  });
+
+  it("any other write error is still a retry, and a database with the columns never takes the fallback", async () => {
+    const w = world();
+    w.db.state.fail.push({ table: "apple_subscriptions", op: "upsert", error: { code: "08006", message: "connection lost" } });
+    await expect(verifyForAccount(w.deps, ME, [purchase(ME)])).rejects.toThrow(/apple row write failed/);
+    expect(lines("apple.before_0043")).toEqual([]);
+    expect((await verifyForAccount(w.deps, ME, [purchase(ME, { freeTrial: true })])).kind).toBe("ok");
+    expect(w.row()).toMatchObject({ in_trial: true });
   });
 });
 

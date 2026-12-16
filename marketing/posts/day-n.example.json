@@ -1,0 +1,32 @@
+{
+  "_about": "The shape of marketing/launch/day-n/day-NN.json, which Claude writes from Timothy's two screen recordings (README, \"Day N\"). Every value below is a placeholder to replace, never a number to post.",
+  "n": 8,
+  "account": "series",
+  "date": "YYYY-MM-DD",
+  "topic": "Today's topic, as the card shows it",
+  "seconds": 0,
+  "words": 0,
+  "fillers": 0,
+  "first_filler": "0:00",
+  "wpm": 0,
+  "score": 0,
+  "demos_line": "Demos's line, as the bubble shows it",
+  "cue": "Tomorrow: the cue, as the bubble shows it",
+  "log_delta": "d28 only: the Log's number since you started, as it shows it",
+  "recordings": 0,
+  "files": {"screen": "screen.mp4", "playback": "playback.mp4"},
+  "media": {
+    "size": [1179, 2556],
+    "take_offset": 0,
+    "excerpt": [0, 7.5],
+    "shots": {
+      "record": {"at": 0, "crop": [0, 0, 1179, 900]},
+      "wait": {"at": 0, "crop": [0, 0, 1179, 1100]},
+      "rows": {"at": 0, "crop": [0, 0, 1179, 400]},
+      "score": {"at": 0, "crop": [0, 0, 1179, 700]},
+      "bubble": {"at": 0, "crop": [0, 0, 1179, 400]},
+      "log": {"at": 0, "crop": [0, 0, 1179, 700]}
+    }
+  },
+  "take_words": [{"text": "So", "start": 0.42, "end": 0.6}]
+}

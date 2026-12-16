@@ -1,0 +1,278 @@
+{
+ "id": "d02",
+ "file": "audio/vo/d02.m4a",
+ "seconds": 17.183,
+ "text": "130 to 160 words a minute. That's the pace zone Ethos measures you against. Inside it, your Pace score is 90, and 100 when your speed changes as you go. Each word a minute outside the zone costs 2 points. Find your number at speakethos.com.",
+ "words": [
+  {
+   "i": 0,
+   "text": "130",
+   "start": 0.0,
+   "end": 0.64
+  },
+  {
+   "i": 1,
+   "text": "to",
+   "start": 0.64,
+   "end": 0.9
+  },
+  {
+   "i": 2,
+   "text": "160",
+   "start": 0.9,
+   "end": 1.48
+  },
+  {
+   "i": 3,
+   "text": "words",
+   "start": 1.48,
+   "end": 1.86
+  },
+  {
+   "i": 4,
+   "text": "a",
+   "start": 1.86,
+   "end": 2.1
+  },
+  {
+   "i": 5,
+   "text": "minute.",
+   "start": 2.1,
+   "end": 2.34
+  },
+  {
+   "i": 6,
+   "text": "That's",
+   "start": 2.86,
+   "end": 3.16
+  },
+  {
+   "i": 7,
+   "text": "the",
+   "start": 3.16,
+   "end": 3.38
+  },
+  {
+   "i": 8,
+   "text": "pace",
+   "start": 3.38,
+   "end": 3.54
+  },
+  {
+   "i": 9,
+   "text": "zone",
+   "start": 3.54,
+   "end": 3.88
+  },
+  {
+   "i": 10,
+   "text": "Ethos",
+   "start": 3.88,
+   "end": 4.3
+  },
+  {
+   "i": 11,
+   "text": "measures",
+   "start": 4.3,
+   "end": 4.6
+  },
+  {
+   "i": 12,
+   "text": "you",
+   "start": 4.6,
+   "end": 4.86
+  },
+  {
+   "i": 13,
+   "text": "against.",
+   "start": 4.86,
+   "end": 5.18
+  },
+  {
+   "i": 14,
+   "text": "Inside",
+   "start": 5.74,
+   "end": 6.14
+  },
+  {
+   "i": 15,
+   "text": "it,",
+   "start": 6.14,
+   "end": 6.4
+  },
+  {
+   "i": 16,
+   "text": "your",
+   "start": 6.535,
+   "end": 6.7
+  },
+  {
+   "i": 17,
+   "text": "Pace",
+   "start": 6.7,
+   "end": 6.94
+  },
+  {
+   "i": 18,
+   "text": "score",
+   "start": 6.94,
+   "end": 7.26
+  },
+  {
+   "i": 19,
+   "text": "is",
+   "start": 7.26,
+   "end": 7.48
+  },
+  {
+   "i": 20,
+   "text": "90,",
+   "start": 7.48,
+   "end": 7.84
+  },
+  {
+   "i": 21,
+   "text": "and",
+   "start": 7.84,
+   "end": 8.4
+  },
+  {
+   "i": 22,
+   "text": "100",
+   "start": 8.4,
+   "end": 8.92
+  },
+  {
+   "i": 23,
+   "text": "when",
+   "start": 8.92,
+   "end": 9.14
+  },
+  {
+   "i": 24,
+   "text": "your",
+   "start": 9.14,
+   "end": 9.28
+  },
+  {
+   "i": 25,
+   "text": "speed",
+   "start": 9.28,
+   "end": 9.56
+  },
+  {
+   "i": 26,
+   "text": "changes",
+   "start": 9.56,
+   "end": 9.94
+  },
+  {
+   "i": 27,
+   "text": "as",
+   "start": 9.94,
+   "end": 10.14
+  },
+  {
+   "i": 28,
+   "text": "you",
+   "start": 10.14,
+   "end": 10.26
+  },
+  {
+   "i": 29,
+   "text": "go.",
+   "start": 10.26,
+   "end": 10.52
+  },
+  {
+   "i": 30,
+   "text": "Each",
+   "start": 10.98,
+   "end": 11.16
+  },
+  {
+   "i": 31,
+   "text": "word",
+   "start": 11.16,
+   "end": 11.4
+  },
+  {
+   "i": 32,
+   "text": "a",
+   "start": 11.4,
+   "end": 11.54
+  },
+  {
+   "i": 33,
+   "text": "minute",
+   "start": 11.54,
+   "end": 11.68
+  },
+  {
+   "i": 34,
+   "text": "outside",
+   "start": 11.68,
+   "end": 12.14
+  },
+  {
+   "i": 35,
+   "text": "the",
+   "start": 12.14,
+   "end": 12.44
+  },
+  {
+   "i": 36,
+   "text": "zone",
+   "start": 12.44,
+   "end": 12.66
+  },
+  {
+   "i": 37,
+   "text": "costs",
+   "start": 12.66,
+   "end": 13.02
+  },
+  {
+   "i": 38,
+   "text": "2",
+   "start": 13.02,
+   "end": 13.46
+  },
+  {
+   "i": 39,
+   "text": "points.",
+   "start": 13.46,
+   "end": 13.88
+  },
+  {
+   "i": 40,
+   "text": "Find",
+   "start": 14.43,
+   "end": 14.58
+  },
+  {
+   "i": 41,
+   "text": "your",
+   "start": 14.58,
+   "end": 14.8
+  },
+  {
+   "i": 42,
+   "text": "number",
+   "start": 14.8,
+   "end": 15.14
+  },
+  {
+   "i": 43,
+   "text": "at",
+   "start": 15.14,
+   "end": 15.46
+  },
+  {
+   "i": 44,
+   "text": "speakethos.com.",
+   "start": 16.3,
+   "end": 16.94
+  }
+ ]
+}

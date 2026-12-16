@@ -1,0 +1,284 @@
+{
+ "id": "d07",
+ "file": "audio/vo/d07.m4a",
+ "seconds": 18.762,
+ "text": "8 fillers a minute. That's where the Filler control score in Ethos hits 0. No fillers scores 100, and it falls in a straight line between. 7 fillers in 62 seconds is about 6.8 a minute, so 15 out of 100. Find your number at speakethos.com.",
+ "words": [
+  {
+   "i": 0,
+   "text": "8",
+   "start": 0.0,
+   "end": 0.28
+  },
+  {
+   "i": 1,
+   "text": "fillers",
+   "start": 0.28,
+   "end": 0.74
+  },
+  {
+   "i": 2,
+   "text": "a",
+   "start": 0.74,
+   "end": 0.94
+  },
+  {
+   "i": 3,
+   "text": "minute.",
+   "start": 0.94,
+   "end": 1.26
+  },
+  {
+   "i": 4,
+   "text": "That's",
+   "start": 1.92,
+   "end": 2.16
+  },
+  {
+   "i": 5,
+   "text": "where",
+   "start": 2.16,
+   "end": 2.28
+  },
+  {
+   "i": 6,
+   "text": "the",
+   "start": 2.28,
+   "end": 2.46
+  },
+  {
+   "i": 7,
+   "text": "Filler",
+   "start": 2.46,
+   "end": 2.68
+  },
+  {
+   "i": 8,
+   "text": "control",
+   "start": 2.68,
+   "end": 3.12
+  },
+  {
+   "i": 9,
+   "text": "score",
+   "start": 3.12,
+   "end": 3.48
+  },
+  {
+   "i": 10,
+   "text": "in",
+   "start": 3.48,
+   "end": 3.68
+  },
+  {
+   "i": 11,
+   "text": "Ethos",
+   "start": 3.68,
+   "end": 4.12
+  },
+  {
+   "i": 12,
+   "text": "hits",
+   "start": 4.12,
+   "end": 4.36
+  },
+  {
+   "i": 13,
+   "text": "0.",
+   "start": 4.36,
+   "end": 4.78
+  },
+  {
+   "i": 14,
+   "text": "No",
+   "start": 5.34,
+   "end": 5.66
+  },
+  {
+   "i": 15,
+   "text": "fillers",
+   "start": 5.66,
+   "end": 6.1
+  },
+  {
+   "i": 16,
+   "text": "scores",
+   "start": 6.1,
+   "end": 6.48
+  },
+  {
+   "i": 17,
+   "text": "100,",
+   "start": 6.48,
+   "end": 6.84
+  },
+  {
+   "i": 18,
+   "text": "and",
+   "start": 7.3,
+   "end": 7.42
+  },
+  {
+   "i": 19,
+   "text": "it",
+   "start": 7.42,
+   "end": 7.54
+  },
+  {
+   "i": 20,
+   "text": "falls",
+   "start": 7.54,
+   "end": 7.78
+  },
+  {
+   "i": 21,
+   "text": "in",
+   "start": 7.78,
+   "end": 7.98
+  },
+  {
+   "i": 22,
+   "text": "a",
+   "start": 7.98,
+   "end": 8.14
+  },
+  {
+   "i": 23,
+   "text": "straight",
+   "start": 8.14,
+   "end": 8.4
+  },
+  {
+   "i": 24,
+   "text": "line",
+   "start": 8.4,
+   "end": 8.7
+  },
+  {
+   "i": 25,
+   "text": "between.",
+   "start": 8.7,
+   "end": 9.1
+  },
+  {
+   "i": 26,
+   "text": "7",
+   "start": 9.7,
+   "end": 10.04
+  },
+  {
+   "i": 27,
+   "text": "fillers",
+   "start": 10.04,
+   "end": 10.44
+  },
+  {
+   "i": 28,
+   "text": "in",
+   "start": 10.44,
+   "end": 10.6
+  },
+  {
+   "i": 29,
+   "text": "62",
+   "start": 10.6,
+   "end": 11.14
+  },
+  {
+   "i": 30,
+   "text": "seconds",
+   "start": 11.14,
+   "end": 11.64
+  },
+  {
+   "i": 31,
+   "text": "is",
+   "start": 11.64,
+   "end": 11.88
+  },
+  {
+   "i": 32,
+   "text": "about",
+   "start": 11.88,
+   "end": 12.12
+  },
+  {
+   "i": 33,
+   "text": "6.8",
+   "start": 12.12,
+   "end": 12.98
+  },
+  {
+   "i": 34,
+   "text": "a",
+   "start": 12.98,
+   "end": 13.12
+  },
+  {
+   "i": 35,
+   "text": "minute,",
+   "start": 13.12,
+   "end": 13.36
+  },
+  {
+   "i": 36,
+   "text": "so",
+   "start": 13.68,
+   "end": 13.98
+  },
+  {
+   "i": 37,
+   "text": "15",
+   "start": 13.98,
+   "end": 14.6
+  },
+  {
+   "i": 38,
+   "text": "out",
+   "start": 14.6,
+   "end": 14.86
+  },
+  {
+   "i": 39,
+   "text": "of",
+   "start": 14.86,
+   "end": 14.98
+  },
+  {
+   "i": 40,
+   "text": "100.",
+   "start": 14.98,
+   "end": 15.34
+  },
+  {
+   "i": 41,
+   "text": "Find",
+   "start": 15.9,
+   "end": 16.12
+  },
+  {
+   "i": 42,
+   "text": "your",
+   "start": 16.12,
+   "end": 16.36
+  },
+  {
+   "i": 43,
+   "text": "number",
+   "start": 16.36,
+   "end": 16.66
+  },
+  {
+   "i": 44,
+   "text": "at",
+   "start": 16.66,
+   "end": 17.0
+  },
+  {
+   "i": 45,
+   "text": "speakethos.com.",
+   "start": 17.88,
+   "end": 18.56
+  }
+ ]
+}

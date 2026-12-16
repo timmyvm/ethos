@@ -103,23 +103,24 @@ jobs:
           xcrun simctl list devices available | grep -i ipad || true
 
       - name: Open it on iPadOS 27
-        timeout-minutes: 50
+        timeout-minutes: 35
         run: |
           say() { echo "$(date -u +%T) $*"; }
           ditto -x -k "$RUNNER_TEMP/App.app.zip" "$RUNNER_TEMP/sim"
           SIMAPP="$RUNNER_TEMP/sim/App.app"
-          # The 11-inch iPad Air is the device App Review was reported to use;
-          # then the plain iPad, on the newest iOS 27 runtime.
+          # The smallest iPad draws the fewest pixels, and these Macs have no
+          # GPU (the first run's runner died under an iPad Air 11-inch): the
+          # iPad mini, then the plain iPad, on the oldest iOS 27 runtime.
           PICK=$(xcrun simctl list devices available --json | node -e '
             let s = "";
             process.stdin.on("data", (d) => (s += d)).on("end", () => {
               const ver = (rt) => (rt.match(/iOS-(\d+)-(\d+)/) || [0, 0, 0]).slice(1).map(Number);
-              const rank = (n) => (/^iPad Air 11/.test(n) ? 0 : /^iPad \(/.test(n) ? 1 : 2);
+              const rank = (n) => (/^iPad mini/.test(n) ? 0 : /^iPad \(/.test(n) ? 1 : 2);
               const pads = Object.entries(JSON.parse(s).devices)
                 .filter(([rt]) => /SimRuntime\.iOS-27-/.test(rt))
                 .flatMap(([rt, ds]) => ds.map((d) => ({ ...d, rt, v: ver(rt) })))
                 .filter((d) => d.name.startsWith("iPad"))
-                .sort((a, b) => rank(a.name) - rank(b.name) || b.v[0] - a.v[0] || b.v[1] - a.v[1]);
+                .sort((a, b) => rank(a.name) - rank(b.name) || a.v[0] - b.v[0] || a.v[1] - b.v[1]);
               if (pads.length) console.log(pads[0].udid + " " + pads[0].name + " (" + pads[0].rt.split(".").pop() + ")");
             });')
           if [ -z "$PICK" ]; then echo "::error::No iPadOS 27 iPad simulator on this Mac."; exit 1; fi
@@ -128,28 +129,37 @@ jobs:
           xcrun simctl boot "$UDID"
           xcrun simctl bootstatus "$UDID" > /dev/null
           say "booted"
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl ui "$UDID" appearance light
-          SHOTS="$RUNNER_TEMP/ipad27"
-          mkdir -p "$SHOTS"
-          xcrun simctl io "$UDID" screenshot "$SHOTS/0-home.png" > /dev/null
-          say "home"
           xcrun simctl install "$UDID" "$SIMAPP"
           say "installed"
           xcrun simctl launch "$UDID" com.speakethos.app
           sleep 90
-          xcrun simctl io "$UDID" screenshot "$SHOTS/1-open.png" > /dev/null
+          mkdir -p "$RUNNER_TEMP/ipad27"
+          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/ipad27/1-open.png" > /dev/null
           say "open"
-          sleep 60
-          xcrun simctl io "$UDID" screenshot "$SHOTS/2-painted.png" > /dev/null
-          say "painted"
-          ls -l "$SHOTS"
-          echo "1.0.0 opened on ${PICK#* }; the pictures are this run's ipad27 artifact." >> "$GITHUB_STEP_SUMMARY"
+          echo "1.0.0 opened on ${PICK#* }; the pictures are this run's ipad27 artifacts." >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Keep the pictures
+      # Kept at once, so a runner that dies later still leaves this picture.
+      - name: Keep the first picture
+        uses: actions/upload-artifact@v4
+        with:
+          name: ipad27-${{ github.run_number }}-open
+          path: ${{ runner.temp }}/ipad27/1-open.png
+          retention-days: 30
+
+      - name: A minute later
+        timeout-minutes: 15
+        run: |
+          sleep 60
+          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/ipad27/2-painted.png" > /dev/null
+          echo "$(date -u +%T) painted"
+
+      - name: Keep the second picture
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: ipad27-${{ github.run_number }}
-          path: ${{ runner.temp }}/ipad27/*.png
+          name: ipad27-${{ github.run_number }}-painted
+          path: ${{ runner.temp }}/ipad27/2-painted.png
           if-no-files-found: warn
           retention-days: 30

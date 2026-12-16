@@ -3,7 +3,8 @@ import { describe, expect, it } from "vitest";
 import { NATIVE_CANCEL_ANSWER_TRIAL, TRIAL_CANCEL_SENTENCE } from "@/content/settings-help";
 // @ts-expect-error: the gate's App Store stub is plain JavaScript.
 import { termsGoldenWritable } from "../scripts/app-store-stub.mjs";
-import { APP_STORE_TRIAL_TERMS, introReadOf, trialTermsFor } from "./app-store-terms";
+import { APP_STORE_TRIAL_TERMS, TERMS_HELD_LEADS, introReadOf, termsLinesFor } from "./app-store-terms";
+import { INTRO_READ_TIMEOUT_MS } from "./native-store";
 
 /*
  * Terms' App Store section during the free trial (paywall v2; COPY-RULES,
@@ -19,27 +20,35 @@ import { APP_STORE_TRIAL_TERMS, introReadOf, trialTermsFor } from "./app-store-t
  * gives an eligible buyer the free week whichever sheet sold it (a 1.0.0
  * shell's v1 sheet during R1 included: the same capgo 9.0.1 reports the
  * offer in both shells). The trial's lines are conditional ("if you start
- * with one"), so they are true with or without an offer, and stand while
- * the read is out or failed. Where StoreKit says there is none, v1's
- * lines, byte for byte (check-app-money's Terms golden).
+ * with one"), so they are true with or without an offer, and stand once
+ * the read has failed or outlived its ceiling; while it is out inside the
+ * ceiling the three lines are held as a skeleton (#797, #783's pattern),
+ * so a page that will draw v1's lines never paints the trial's first.
+ * Where StoreKit says there is none, v1's lines, byte for byte
+ * (check-app-money's Terms golden).
  */
 describe("where Terms say the trial", () => {
   const WEEK = { price: 0, priceString: "A$0.00", paymentMode: 0, periods: 1, period: { unit: "week", count: 1 } } as const;
 
   it("when the product read says Premium has an introductory offer, eligible or not", () => {
     expect(introReadOf({ intro: WEEK })).toBe("offer");
-    expect(trialTermsFor("offer")).toBe(true);
+    for (const waiting of [true, false]) expect(termsLinesFor("offer", waiting)).toBe("trial");
   });
 
   it("v1's lines when the read says it has none, or StoreKit knows no such product", () => {
     expect(introReadOf({ intro: null })).toBe("none");
     expect(introReadOf(null)).toBe("none");
-    expect(trialTermsFor("none")).toBe(false);
+    for (const waiting of [true, false]) expect(termsLinesFor("none", waiting)).toBe("v1");
   });
 
-  it("the trial's conditional lines while the read is out or failed: true either way", () => {
+  it("while the read is out inside its ceiling: Billing, Renewal and Cancelling held, never the trial's lines first", () => {
     expect(introReadOf(undefined)).toBe("unknown");
-    expect(trialTermsFor("unknown")).toBe(true);
+    expect(termsLinesFor("unknown", true)).toBe("held");
+    expect(TERMS_HELD_LEADS).toEqual(["Billing.", "Renewal.", "Cancelling."]);
+  });
+
+  it("once the read has failed or outlived its ceiling: the trial's conditional lines, true either way", () => {
+    expect(termsLinesFor("unknown", false)).toBe("trial");
   });
 });
 
@@ -109,9 +118,19 @@ describe("TermsBilling draws them (components/TermsBilling.tsx)", () => {
   it("reads StoreKit's product once the shell sells, and draws by what it says of the offer, in any shell, under any flag", () => {
     expect(src).toMatch(/products\(\[PREMIUM_PRODUCT_ID\]\)/);
     expect(src).toMatch(/setIntro\(introReadOf\(/);
-    expect(src).toMatch(/<AppStoreTerms trial=\{trialTermsFor\(intro\)\} \/>/);
+    expect(src).toMatch(/<AppStoreTerms lines=\{termsLinesFor\(intro, waiting\)\} \/>/);
     // No flag decides it: the shell's version and the switches are not read here.
     expect(src).not.toMatch(/trialTermsHere|paywallV2Here|trialCopyOn|navigator\.userAgent/);
+  });
+
+  it("holds the three lines while the read is out, for the read's own ceiling, then lets the answer or the trial's lines stand", () => {
+    // The plan surfaces' ceiling (#783): one tempo for every StoreKit read on the page.
+    expect(src).toMatch(/setTimeout\([\s\S]{0,80}setWaiting\(false\)[\s\S]{0,20}INTRO_READ_TIMEOUT_MS\)/);
+    expect(INTRO_READ_TIMEOUT_MS).toBeLessThanOrEqual(5000);
+    // Held: a busy list whose leads stand and whose words are bars that hold their wrap.
+    expect(src).toMatch(/aria-busy=\{lines === "held" \|\| undefined\}/);
+    expect(src).toMatch(/data-look="terms-held"/);
+    expect(src).toMatch(/skeleton skeleton-text/);
   });
 
   it("keeps v1's three lines, word for word, for every shell that sells no trial", () => {

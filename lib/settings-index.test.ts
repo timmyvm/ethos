@@ -147,24 +147,26 @@ describe("Help's words", () => {
     expect(faqFor(false, false)).toBe(FAQ);
   });
 
-  it("says what a cancelled free trial keeps where the app sells one, and only there (paywall v2 plan 3.2)", () => {
+  it("says what a cancelled free trial keeps in every app shell, true of a trial and of a paid month (paywall v2 plan 3.2, #798)", () => {
     const cancel = (faq: readonly { q: string; a: string }[]) => faq.find((f) => f.q === "How do I cancel Premium?")?.a;
-    expect(cancel(faqFor(true))).toBe(NATIVE_CANCEL_ANSWER);
-    expect(cancel(faqFor(true, true, false))).toBe(NATIVE_CANCEL_ANSWER);
-    expect(cancel(faqFor(true, true, true))).toBe(NATIVE_CANCEL_ANSWER_TRIAL);
-    expect(cancel(faqFor(true, false, true))).toBe(NATIVE_CANCEL_ANSWER_TRIAL);
-    // The web's answer is the web's, whatever is asked.
-    expect(faqFor(false, true, true)).toBe(FAQ);
+    // StoreKit gives an eligible buyer the free week whichever sheet sold it, a
+    // 1.0.0 shell's v1 sheet during R1 included, so no shell can tell from a
+    // flag that its customer paid for a month: the answer says both, always.
+    expect(cancel(faqFor(true))).toBe(NATIVE_CANCEL_ANSWER_TRIAL);
+    expect(cancel(faqFor(true, false))).toBe(NATIVE_CANCEL_ANSWER_TRIAL);
+    expect(faqFor(true).map((f) => f.a)).not.toContain(NATIVE_CANCEL_ANSWER);
+    // The web's answer is the web's.
+    expect(faqFor(false)).toBe(FAQ);
     expect(NATIVE_CANCEL_ANSWER_TRIAL).toBe(
       "Settings, Plan, Manage plan, then Manage subscription, which opens Apple's subscriptions. Cancel there. Cancelled in a free trial, Premium runs to the trial's last day. A paid month runs to its end."
     );
     expect(NATIVE_CANCEL_ANSWER_TRIAL).not.toContain("\u2014");
     expect(gymWord(NATIVE_CANCEL_ANSWER_TRIAL)).toBeNull();
     for (const word of [...BANNED_PHRASES, ...HYPE_PHRASES]) expect(NATIVE_CANCEL_ANSWER_TRIAL.toLowerCase()).not.toContain(word);
-    // Settings' Help page asks the switch, with the shell's agent, once the bridge has said native.
+    // No flag decides it: Help reads no switch and no shell version.
     const page = readFileSync("app/settings/help/page.tsx", "utf8");
-    expect(page).toMatch(/native && paywallV2Here\(native, navigator\.userAgent\)/);
-    expect(page).toMatch(/faqFor\(native, reminders, trial\)/);
+    expect(page).not.toMatch(/paywallV2Here|trialCopyOn|navigator\.userAgent/);
+    expect(page).toMatch(/faqFor\(native, reminders\)/);
   });
 
   it("keeps the FAQ short and what's new to a few lines", () => {

@@ -424,7 +424,7 @@ The 1.1 note (2.3.1(a) wants new features named "with specificity"):
 
 > New in 1.1: Ethos runs as an iPad app, in every orientation and at any window size. On iPad the tab bar is at the top, landscape shows two panes, and sheets open in the centre. Ethos plays no haptics on iPad, so on iPad Settings, Accessibility shows Sound only. To see it: on an iPad, sign in with the demo account, record once from Today, then rotate the iPad on the results.
 
-Also edit `docs/native/app-review.md`: `:24` ("the iPhone's microphone" becomes "the microphone"; Core Haptics "on iPhone"), `:65` and `:250` mark Core Haptics iPhone only, `:38`'s test line names the iPad model and iPadOS version, and `:186-187`'s iPad legs become rotation on Today, the recorder and the results, a window at half and at a third, and the purchase sheet.
+Also edit `docs/native/app-review.md`: section 1's native paragraph ("Native on iPhone (4.2)": "the iPhone's microphone" becomes "the microphone"; Core Haptics "on iPhone"), the Core Haptics row of section 1's "Every sentence, traced" table and section 7's 4.2 reply ("4.2, a repackaged website") mark Core Haptics iPhone only, section 1's test line ("Tested on IPHONE_MODEL") names the iPad model and iPadOS version, and section 5's iPad legs, 8 ("Restore, two devices, and delete with a plan") and 9 ("The iPad's frame"), become rotation on Today, the recorder and the results, a window at half and at a third, and the purchase sheet.
 
 ### 6.5 App Store screenshots
 
@@ -545,7 +545,7 @@ Also edit `docs/native/app-review.md`: `:24` ("the iPhone's microphone" becomes 
 - **Gates:** every existing gate at phone sizes with the flag unset and with `all` (about 82 runs, one at a time), the golden, every iPad leg, `tsc`, `npm test`, `next build`.
 - **Look:** a contact sheet of every screen in section 4, before and after, at 820x1180 and 1180x820.
 - **The store set:** `scripts/look-ipad-store.mjs` (5.8, D5), compared with the simulator shots.
-- **Docs:** STATE.md ("The iPhone app" becomes "The app", with an iPad paragraph; :211 retired); DESIGN.md (rule 7's sizes, a short regular-width section from section 3); DECISIONS lines; `docs/native/app-review.md` (6.4).
+- **Docs:** STATE.md ("The iPhone app" becomes "The app", with an iPad paragraph; the "Desktop shell" line under "Open, with the leaning answer" retired); DESIGN.md (rule 7's sizes, a short regular-width section from section 3); DECISIONS lines; `docs/native/app-review.md` (6.4).
 - **Release prep:** 6.3 written out as Timothy's checklist.
 - **Done:** every gate at its base count, the 4.0 proxy holding, WebKit shots seen, the store set rendered, and the branch ready to merge after 1.0.1's approval.
 
@@ -563,7 +563,7 @@ Also edit `docs/native/app-review.md`: `:24` ("the iPhone's microphone" becomes 
 | R8 | 4.2 notes claiming Core Haptics on iPad | A false claim | 5.6 and 6.4 |
 | R9 | 2.3.3: iPad screenshots that misrepresent the app | Metadata rejection | Renders of the iPad layout checked against simulator shots (5.8) |
 | R10 | Macs or Vision Pro running an untested build | Faults there, from 1.0.0 on | D7, before Friday |
-| R11 | Paywall v2 and iPad in the same files: `components/Paywall.tsx`, `components/premium/AppSheetV2.tsx`, `app/history/page.tsx`, `app/settings/plan/page.tsx`, `components/DemosArt.tsx`, `app/globals.css`, `capacitor.config.ts`, `lib/native.ts`, `.github/workflows/ios.yml:46` (docs/paywall-v2/plan.md section 7, the **Files:** lines of WP5 and WP6) | Conflicts, a wrong version | Cut from `wt-pv2` wave 0; rebase after paywall v2 merges (WP7); WP2 merges after paywall v2's step 3 |
+| R11 | Paywall v2 and iPad in the same files: `components/Paywall.tsx`, `components/premium/AppSheetV2.tsx`, `app/history/page.tsx`, `app/settings/plan/page.tsx`, `components/DemosArt.tsx`, `app/globals.css`, `capacitor.config.ts`, `lib/native.ts`, `.github/workflows/ios.yml:46` (docs/paywall-v2/plan.md section 7, the **Files:** lines of WP4, WP5 and WP6) | Conflicts, a wrong version | Cut from `wt-pv2` wave 0; rebase after paywall v2 merges (WP7); WP2 merges after paywall v2's step 3 |
 | R12 | 1.0 iPad users updating to 1.1 | A lost session, or Lite and reduced motion kept | WP6's re-check; the install-over leg in 6.3 step 4 |
 | R13 | The text zoom fixed at boot while windows resize | Layout under 320 | The screen-only clamp (3.9); 320 windows best effort |
 | R14 | A floating keyboard over a centred card or a docked tap | A hidden tap | Centring in `visualViewport`; the device pass |

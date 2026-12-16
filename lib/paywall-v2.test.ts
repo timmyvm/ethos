@@ -158,10 +158,16 @@ describe("the trial's lines only on the server's free_trial (plan 3.4)", () => {
     expect(sheet).toMatch(/worthAnswer\(\{ busy, trial: trial\?\.words \?\? null, cancelBy: dates\?\.cancelBy \?\? null \}\)/);
     expect(sheet).toMatch(/: dates\s*\? \{ look: "forget", q: SHEET_V2_COPY\.forget, a: forgetAnswer\(dates\.cancelBy, reach\) \}/);
     // Its place taken by "How do I cancel?" in the trial's words while the shelf offered one,
-    // and with Premium already on, by where it came from (#792), held while that is read.
-    expect(sheet).toMatch(/const cancel = sheetCancelAnswer\(kind, !!trial, way\);/);
-    expect(sheet).toMatch(/loading \|\| \(kind === "have" && way === undefined\)\s*\? null/);
+    // and with Premium already on, by where it came from (#792, #796), held while that is read;
+    // "Can I get a refund?" likewise, by who took the payment (#796).
+    expect(sheet).toMatch(/const wayHeld = kind === "have" && way === undefined;/);
+    expect(sheet).toMatch(/const cancel = sheetCancelAnswer\(kind, !!trial, way\?\.cancel\);/);
+    expect(sheet).toMatch(/const refundSaid = sheetRefundAnswer\(kind, way\?\.source\);/);
+    expect(sheet).toMatch(/loading \|\| wayHeld\s*\? null/);
     expect(sheet).toMatch(/: cancel\s*\? \{ look: "cancel", q: SHEET_V2_COPY\.cancel, a: cancel \}\s*: undefined;/);
+    expect(sheet).toMatch(/: refundSaid\s*\? \{ look: "refund", q: SHEET_V2_COPY\.refund, a: refundSaid \}\s*: undefined;/);
+    // The refund row never says Apple's answer on its own any more.
+    expect(sheet).not.toMatch(/a: SHEET_V2_COPY\.refundAnswer/);
   });
 
   it("the reminder is booked only from a tap", () => {

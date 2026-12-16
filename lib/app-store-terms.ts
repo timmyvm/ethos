@@ -39,16 +39,31 @@ export function introReadOf(product: Pick<StoreProduct, "intro"> | null | undefi
   return product?.intro ? "offer" : "none";
 }
 
+/** What Terms draw for Billing, Renewal and Cancelling (components/TermsBilling.tsx). */
+export type TermsLines = "held" | "trial" | "v1";
+
+/** The three leads a held section keeps while its words are bars. */
+export const TERMS_HELD_LEADS = ["Billing.", "Renewal.", "Cancelling."] as const;
+
 /**
- * Whether Terms say the trial (#793): wherever an offer exists, in any app
- * shell and under any flag, because StoreKit gives an eligible buyer the
- * free week whichever sheet sold it, a 1.0.0 shell's v1 sheet during R1
- * included (the same capgo 9.0.1 reports `introductoryPrice` in both
- * shells, and Apple applies the offer at purchase). The trial's lines are
- * conditional ("if you start with one"), so they are true with or without
- * an offer and stand while the read is unknown; where StoreKit says there
- * is none, v1's lines, byte for byte, as 1.0.0 was reviewed with them.
+ * Which lines Terms draw (#793, #797), by StoreKit's read and whether it
+ * is still out inside its ceiling (`waiting`, lib/native-store.ts
+ * `INTRO_READ_TIMEOUT_MS`):
+ * - "trial" wherever an offer exists, in any app shell and under any
+ *   flag, because StoreKit gives an eligible buyer the free week
+ *   whichever sheet sold it, a 1.0.0 shell's v1 sheet during R1 included
+ *   (the same capgo 9.0.1 reports `introductoryPrice` in both shells, and
+ *   Apple applies the offer at purchase); and once a read has failed or
+ *   outlived its ceiling, since the trial's lines are conditional ("if you
+ *   start with one") and true with or without an offer;
+ * - "v1" where StoreKit says there is none: v1's lines, byte for byte, as
+ *   1.0.0 was reviewed with them;
+ * - "held" while the read is out inside the ceiling: the three lines'
+ *   leads with their words as bars (#783's pattern), so a page that will
+ *   say v1's lines never draws the trial's first.
  */
-export function trialTermsFor(read: IntroRead): boolean {
-  return read !== "none";
+export function termsLinesFor(read: IntroRead, waiting: boolean): TermsLines {
+  if (read === "none") return "v1";
+  if (read === "offer") return "trial";
+  return waiting ? "held" : "trial";
 }

@@ -43,9 +43,13 @@ export const NATIVE_CANCEL_ANSWER =
 export const TRIAL_CANCEL_SENTENCE = "Cancelled in a free trial, Premium runs to the trial's last day. A paid month runs to its end.";
 
 /**
- * The same answer where the app sells a free trial (paywall v2 plan 3.2,
- * behind lib/app-money.ts `paywallV2Here`): "the month you paid for" is
- * wrong during a trial, so the last sentence says both.
+ * The same answer in the trial's words (paywall v2 plan 3.2): "the month
+ * you paid for" is wrong during a trial, so the last sentence says both,
+ * and is true of a trial and of a paid month alike. Help gives it in
+ * every app shell under every flag (#798): StoreKit gives an eligible
+ * buyer the free week whichever sheet sold it, a 1.0.0 shell's v1 sheet
+ * during R1 included, so no shell can tell from a flag that its customer
+ * paid for a month.
  */
 export const NATIVE_CANCEL_ANSWER_TRIAL = NATIVE_CANCEL_ANSWER.replace(
   "Premium runs to the end of the month you paid for.",
@@ -62,10 +66,10 @@ export const WEB_CANCEL_ANSWER = "Settings, Plan, Manage plan, then Cancel plan.
 
 /**
  * The FAQ as this phone reads it: inside the app, the reminder's answer
- * names no Home Screen (#570), and cancelling is Apple's (C1), with the
- * trial's sentence where the sheet sells one (`trial`, paywall v2).
+ * names no Home Screen (#570), and cancelling is Apple's (C1), in the
+ * words true of a trial and a paid month (#798).
  */
-export function faqFor(native: boolean, reminders = true, trial = false): readonly { q: string; a: string }[] {
+export function faqFor(native: boolean, reminders = true): readonly { q: string; a: string }[] {
   if (!native) return FAQ;
   /* A build that can't ring a reminder has no reminder to answer for (review fix F6). */
   const asked = reminders ? FAQ : FAQ.filter((f) => f.q !== "Why didn't my reminder come?");
@@ -73,7 +77,7 @@ export function faqFor(native: boolean, reminders = true, trial = false): readon
     f.q === "Why didn't my reminder come?"
       ? { ...f, a: NATIVE_REMINDER_ANSWER }
       : f.q === "How do I cancel Premium?"
-        ? { ...f, a: trial ? NATIVE_CANCEL_ANSWER_TRIAL : NATIVE_CANCEL_ANSWER }
+        ? { ...f, a: NATIVE_CANCEL_ANSWER_TRIAL }
         : f
   );
 }

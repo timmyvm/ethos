@@ -43,18 +43,19 @@ import {
   heldSpineFacts,
   logLine,
   readBusy,
-  readCancelWay,
+  readPremiumWay,
   readSpineFacts,
   remindLabel,
   reminderSetLine,
   sheetCancelAnswer,
   sheetDates,
+  sheetRefundAnswer,
   timelineSteps,
   trialTerms,
   trialWords,
   worthAnswer,
   youreInFor,
-  type CancelWay,
+  type PremiumWay,
   type ReminderReach,
   type ShelfKind,
   type SpineFacts,
@@ -185,10 +186,11 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
     setProduct(found);
     setStore((s) => (s === "loading" ? (found ? "ready" : "noProduct") : s));
   }, []);
-  /* With Premium already on, how it is cancelled depends on where it
-     came from (#792): undefined while that is read, null where there is
-     nothing to cancel or nothing known. */
-  const [way, setWay] = useState<CancelWay | null | undefined>(undefined);
+  /* With Premium already on, how it is cancelled and who refunds it
+     depend on where it came from (#792, #796): undefined while that is
+     read; a null in it where there is nothing to cancel, nobody was paid,
+     or nothing is known. */
+  const [way, setWay] = useState<PremiumWay | undefined>(undefined);
   useEffect(() => {
     let live = true;
     void loadProduct();
@@ -196,7 +198,7 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
       .then((p) => {
         if (!live || !p?.premium) return;
         setStore("have");
-        void readCancelWay(p).then((w) => {
+        void readPremiumWay(p).then((w) => {
           if (live) setWay(w);
         });
       })
@@ -652,11 +654,19 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
   }
 
   const worth = worthAnswer({ busy, trial: trial?.words ?? null, cancelBy: dates?.cancelBy ?? null });
-  /* The third question: held while its answer is read (null), left out
-     where nothing true answers it (undefined: Premium from a code). */
-  const cancel = sheetCancelAnswer(kind, !!trial, way);
+  /* The refund and third questions: held while their answers are read
+     (null), left out where nothing true answers them (undefined: Premium
+     from a code, or from a source that couldn't be read). */
+  const wayHeld = kind === "have" && way === undefined;
+  const cancel = sheetCancelAnswer(kind, !!trial, way?.cancel);
+  const refundSaid = sheetRefundAnswer(kind, way?.source);
+  const refund: Question | null | undefined = wayHeld
+    ? null
+    : refundSaid
+      ? { look: "refund", q: SHEET_V2_COPY.refund, a: refundSaid }
+      : undefined;
   const third: Question | null | undefined =
-    loading || (kind === "have" && way === undefined)
+    loading || wayHeld
       ? null
       : dates
         ? { look: "forget", q: SHEET_V2_COPY.forget, a: forgetAnswer(dates.cancelBy, reach) }
@@ -705,7 +715,7 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
               {showLog && <span className={spineLate ? "arrive block" : undefined}>{logLine(spine, now)}</span>}
             </p>
           )}
-          <Questions worth={worth} third={third} />
+          <Questions worth={worth} refund={refund} third={third} />
           {/* The screen's one negation, moved here from v1's shelf. */}
           <p className="mt-5 text-caption text-balance text-cream/60">{PAYWALL_COPY.closing}</p>
         </div>
@@ -745,13 +755,16 @@ interface Question {
  * Questions (plan 3.1, row 5): three rows that open in place, each at
  * least 44 tall, the answer dropping out of its row. The third is "What
  * if I forget to cancel?" while a trial shows and "How do I cancel?"
- * otherwise, held as a skeleton until StoreKit says which.
+ * otherwise, held as a skeleton until StoreKit says which. With Premium
+ * already on, the refund and the cancel rows are held until the sheet
+ * knows where it came from, and either is left out (undefined) where
+ * nothing true answers it.
  */
-function Questions({ worth, third }: { worth: string; third: Question | null | undefined }) {
+function Questions({ worth, refund, third }: { worth: string; refund: Question | null | undefined; third: Question | null | undefined }) {
   const head = useId();
   const rows: (Question | null)[] = [
     { look: "worth", q: SHEET_V2_COPY.worth, a: worth },
-    { look: "refund", q: SHEET_V2_COPY.refund, a: SHEET_V2_COPY.refundAnswer },
+    ...(refund === undefined ? [] : [refund]),
     ...(third === undefined ? [] : [third]),
   ];
   return (

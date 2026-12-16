@@ -14,6 +14,7 @@
  * `store` (each key off unless a leg names it):
  *   - `products`: "ok" (the default), "none" (StoreKit knows no such
  *     product), "hang" (it never answers: the sheet stays loading),
+ *     "fail" (getProducts rejects, as a StoreKit error or no network does),
  *     "held" (it answers when the page calls `window.__np.release()`, so
  *     a camera can shoot the frame before the product lands) or "slow"
  *     (each call answers `productsDelay` ms later, 1500 by default, as
@@ -158,6 +159,7 @@ export async function withStore(context, store) {
         const tx = { transactionId: "2000000999000002", productIdentifier: "com.speakethos.app.premium.monthly", purchaseDate: new Date().toISOString(), jwsRepresentation: "eyJ.check.jws", willCancel: false };
         if (method === "getProducts") {
           if (store.products === "hang") return new Promise(() => {});
+          if (store.products === "fail") return Promise.reject({ message: "Cannot connect to iTunes Store" });
           if (store.products === "none") return Promise.resolve({ products: [] });
           // capgo's iOS mapping of a StoreKit introductory offer (Product+CapacitorPurchasesPlugin.swift): a free week.
           const week = { identifier: "", type: 0, price: 0, priceString: "US$0.00", currencySymbol: "$", currencyCode: "USD", paymentMode: 0, numberOfPeriods: 1, subscriptionPeriod: { numberOfUnits: 1, unit: 1, unitString: "week" } };

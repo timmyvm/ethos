@@ -233,7 +233,7 @@ On TestFlight 1.0.0 once push 2 is live (so the guest limit is 50), on Timothy's
 
 **Binary and server**
 - [ ] 1.0.0 with the Sign in with Apple entitlement verified by the workflow, no ITMS-91053 or ITMS-91061 mail, portrait, the new mic string, link previews off
-- [ ] T8: `APPLE_TEAM_ID`, `APPLE_SIWA_KEY_ID`, `APPLE_SIWA_KEY_P8` in Vercel production (the revoke at deletion), and `curl https://speakethos.com/api/auth/apple/token` answers `{"configured":true}`. A blocker: without it deleting an Apple account revokes nothing (5.1.1(v)), and leg 14 must be run on an account made after it
+- [x] T8 (16 Dec, `{"configured":true}`): `APPLE_TEAM_ID`, `APPLE_SIWA_KEY_ID`, `APPLE_SIWA_KEY_P8` in Vercel production (the revoke at deletion), and `curl https://speakethos.com/api/auth/apple/token` answers `{"configured":true}`. A blocker: without it deleting an Apple account revokes nothing (5.1.1(v)), and leg 14 must be run on an account made after it
 - [ ] `APPLE_SANDBOX_ACCOUNTS` in Vercel production lists the second account's address (before T26); `APPLE_SANDBOX_OPEN=1` from submission to approval, then removed (section 2)
 - [ ] T9: the relay registration, and one mail to a Hide My Email address arrives (leg 10)
 - [ ] Vercel Pro, so a failure seen in review can still be read in the logs the next day (T28); the firewall exemptions (T21)

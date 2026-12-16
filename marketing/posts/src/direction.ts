@@ -7,59 +7,23 @@ import {TONE} from './tokens';
 // of a clip, which part of a picture, where a push goes). The words on
 // screen are never here: they are read from posts.json.
 //
-// Source px of the captures (public/app, copied from marketing/video/public/
-// app, the ad's round 3 set of 16 Dec): b3-walk and b4-wait are 780x1688
-// (2x of the 390x844 screen); the stills are 3x crops.
-
-const FPS = 30;
+// Source px of the captures: b3-walk is 780x1688 (2x of the 390x844
+// screen, public/app, the ad's round 3 set of 16 Dec); public/app/r3 and
+// public/app/cap are 3x (1170 wide), README "Captures".
 
 // ---- the captures -------------------------------------------------------
 
 const WALK = {src: 'app/b3-walk.mp4', px: [780, 1688] as [number, number]};
-/** b3-walk taps, centres in source px (manifest tap boxes x2; Start pressed at 80% across, as the ad does). */
-const TAP_START: [number, number] = [2 * (40 + 310 * 0.8), 2 * (468 + 24)];
-const TAP_RECORD: [number, number] = [2 * (146 + 49), 2 * (680 + 49)];
-
-const WAIT = {src: 'app/b4-wait.mp4', px: [780, 1688] as [number, number]};
-/** The wait's transcript: lines 1 to 6 (both ums and the like), and 1 to 9 (to "You know"). */
-const T6: Box = {x: 8, y: 588, w: 764, h: 342};
-const T9: Box = {x: 8, y: 588, w: 764, h: 492};
-/** The lines with the first two ums and the like, for the push (d03). */
-const T_UMS: Box = {x: 8, y: 588, w: 764, h: 342};
-/** Words are fully in from frame 92; "Saving" lights at 211, so never past 200 (posts.json assets). */
-const WAIT_IN = 92;
-const WAIT_HOLD = 200;
-
 const card = (key: string, src: string, px: [number, number], more: Partial<El> = {}): El => ({key, kind: 'card', app: true, src, px, ...more});
 
 const ROW_FILLERS = (more: Partial<El> = {}) => card('row-fillers', 'app/b4-row-fillers.png', [1022, 126], more);
 const ROW_PACE = (more: Partial<El> = {}) => card('row-pace', 'app/b4-row-pace.png', [1022, 126], more);
 const ROW_PAUSING = (more: Partial<El> = {}) => card('row-pausing', 'app/b4-row-pausing.png', [1038, 228], more);
 const ROW_FILLER_CONTROL = (more: Partial<El> = {}) => card('row-fc', 'app/b6-row-filler-control.png', [920, 162], more);
-const SCORE = (more: Partial<El> = {}) => card('score', 'app/b5-score-core.png', [936, 498], more);
-/** The score's landing (3.4 s): stars stamp at about 0.95 s, the count lands by about 3.2 s. `from` skips into it. */
-const SCORE_LAND = (more: Partial<El> = {}, from = 0) =>
-  card('score-land', 'app/b5-score-land.mp4', [936, 498], {video: {keys: [{at: -0.3, clip: from}], holdFrame: 101}, ...more});
-const ONE_STAR = (more: Partial<El> = {}) => card('one-star', 'app/b8-card-one-star.png', [936, 498], more);
-const THREE_STAR = (more: Partial<El> = {}) => card('three-star', 'app/b8-card-three-star.png', [936, 498], more);
 const WARMUP = (more: Partial<El> = {}) => card('warmup', 'app/b7-warmup.png', [1098, 384], {maxW: 840, ...more});
-/** Demos's result: plays once, then holds its last frame (149); never loops (the seam jumps). */
-const DEMOS = (more: Partial<El> = {}) =>
-  card('demos', 'app/b6-demos-idle.mp4', [1098, 890], {video: {keys: [{at: 0, clip: 0}], holdFrame: 149}, ...more});
 /** Day 2's answer landing, crossing to its still before 1.40 s. */
 const ANSWER = (more: Partial<El> = {}) =>
   card('answer', 'app/b7-answer-land.mp4', [1098, 890], {video: {keys: [{at: 0, clip: 0}], then: {src: 'app/b7-answer-demos.png', at: 1.3}}, ...more});
-
-/** Regions of the stills (source px), measured on grids of each file. */
-const SCORE_STAR: Box[] = [
-  {x: 58, y: 34, w: 262, h: 214},
-  {x: 330, y: 34, w: 290, h: 214},
-  {x: 628, y: 34, w: 270, h: 214},
-];
-const SCORE_NOTCH: [number, number] = [465, 482];
-const ONE_STAR_AWAY: Box = {x: 345, y: 168, w: 245, h: 66};
-const DEMOS_BUBBLE = {cx: 552, cy: 150};
-const DEMOS_CHIP: Box = {x: 712, y: 92, w: 204, h: 62};
 
 const PILL: El = {key: 'pill', kind: 'pill'};
 const draw = (key: string, name: string, size: [number, number], props: Record<string, unknown> = {}): El => ({key, kind: 'draw', draw: name, size, props});
@@ -83,101 +47,135 @@ const promptOf = (id: string) => (post(id).beats![0].on_screen_text ?? '').split
 
 function answerThis(id: string): Direction {
   const prompt = promptOf(id);
+  // The clock runs from frame 0 (review 1, H1) and the last beat sweeps it back to a full 1:00, so the loop starts where it ends (L8).
   return {
     scenes: [
-      {els: [draw('prompt', 'prompt', [840, 300], {prompt})], skipLines: [1]},
-      {els: [draw('prompt', 'prompt', [840, 600], {prompt, ringAt: 3})], text: 'ask', align: 'top'},
-      {els: [draw('prompt', 'prompt', [840, 600], {prompt, ringAt: 3}), PILL], text: 'ask', align: 'top'},
+      {els: [draw('prompt', 'prompt', [840, 720], {prompt, ringAt: 0})], skipLines: [1]},
+      {els: [draw('prompt', 'prompt', [840, 720], {prompt, ringAt: 0})], text: 'ask'},
+      {els: [draw('prompt', 'prompt', [840, 720], {prompt, ringAt: 0, refillAt: 0.4}), PILL], text: 'ask'},
     ],
+    // The cover carries the prompt as its type, so its picture is the clock alone.
+    coverEls: [draw('prompt', 'prompt', [840, 720], {prompt, ringAt: 0, ringOnly: true, full: true})],
   };
 }
 
-/** d23's claim card without the sliver of Demos above it. */
-const CLAIM: Box = {x: 0, y: 36, w: 1086, h: 744};
+
+// ---- review 1 (H1, M8): full-width screens, in motion on frame 0 --------
+//
+// Round 3's own screens of the 646 take at 3x (1170 wide), cut by
+// launch/rv1fix/assets.sh, and this round's captures of the fixture build.
+// Every crop is shown at 920 wide (x 80 to 1000) or wider; a region given
+// in source px is the file's own, so rings land on the app's own pixels.
+
+const R3_WAIT = {src: 'app/r3/wait.mp4', px: [1170, 1560] as [number, number]};
+/** The wait's transcript (fillers underlined), and its rows: Transcribed, Fillers, Pace, Demos reads it. */
+const WAIT_TEXT: Box = {x: 0, y: 0, w: 1170, h: 970};
+const WAIT_ROWS: Box = {x: 0, y: 1000, w: 1170, h: 560};
+/** The four fillers the transcript underlines (um, like, um, You know), file px. */
+const WAIT_FILLERS: Box[] = [
+  {x: 756, y: 72, w: 94, h: 52},
+  {x: 612, y: 296, w: 98, h: 52},
+  {x: 512, y: 452, w: 94, h: 52},
+  {x: 172, y: 682, w: 252, h: 52},
+];
+/** From 0.17 s the words are fading in and the rows ticking: in motion on frame 0, never a blank card. Held at frame 128, before Saving lights (131) and the glance (152). */
+const wait = (key: string, crop: Box, from = 0.17, more: Partial<El> = {}): El =>
+  card(key, R3_WAIT.src, R3_WAIT.px, {crop, video: {keys: [{at: -0.02, clip: from}], holdFrame: 128}, ...more});
+
+const R3_GLANCE = {src: 'app/r3/glance-land.mp4', px: [1170, 1650] as [number, number]};
+/** The glance's score block: stars and their goals, the count to 646, the line under it. */
+const GLANCE_SCORE: Box = {x: 0, y: 20, w: 1170, h: 630};
+/** The score and Demos's bubble ("um" 5 times, first 0:02 / Tomorrow: pause where "um" was.). */
+const GLANCE_BUBBLE: Box = {x: 0, y: 20, w: 1170, h: 1040};
+/** Star regions (icon and goal) in the glance, file px. */
+const G_STAR: Box[] = [
+  {x: 186, y: 72, w: 224, h: 200},
+  {x: 440, y: 72, w: 286, h: 200},
+  {x: 742, y: 72, w: 268, h: 200},
+];
+const G_NOTCH: [number, number] = [578, 520];
+const G_LINE: Box = {x: 350, y: 548, w: 480, h: 64};
+/** The count lands by 1.0 s and the bubble by 1.7 s; held at its last frame (101). */
+const glance = (key: string, crop: Box, from = 0, more: Partial<El> = {}): El =>
+  card(key, R3_GLANCE.src, R3_GLANCE.px, {crop, video: {keys: [{at: -0.02, clip: from}], holdFrame: 101}, ...more});
+
+const R3_IDLE = {src: 'app/r3/glance-idle.mp4', px: [1170, 1650] as [number, number]};
+/** Demos's bubble and Demos under it, at rest and breathing (5 s, played once and held). */
+const IDLE_DEMOS: Box = {x: 0, y: 740, w: 1170, h: 900};
+const IDLE_CHIP: Box = {x: 754, y: 834, w: 192, h: 64};
+const IDLE_CUE: Box = {x: 165, y: 912, w: 840, h: 70};
+const idle = (more: Partial<El> = {}): El => card('demos', R3_IDLE.src, R3_IDLE.px, {crop: IDLE_DEMOS, video: {keys: [{at: -0.02, clip: 0}], holdFrame: 149}, ...more});
+
+/** Today's card at 3x: the topic and Start (its centre, file px). */
+const TODAY = (more: Partial<El> = {}) => card('today', 'app/r3/today.jpg', [1170, 1300], {crop: {x: 62, y: 22, w: 1086, h: 1242}, radius: 62, ...more});
+const TODAY_START: [number, number] = [890, 1000];
+
+/** The walk's recorder at 2x: clock, tip, wave, Demos listening (b3-walk, recording from 3.83 s; from 4.15 the topic card has settled above the crop). */
+const RECORDER: Box = {x: 0, y: 440, w: 780, h: 860};
+const recorder = (from = 4.15, more: Partial<El> = {}): El => card('recorder', WALK.src, WALK.px, {crop: RECORDER, video: {keys: [{at: -0.02, clip: from}]}, ...more});
+
+/** Every number at 3x: Demos's read (it quotes the take) and Hear it back's chips. */
+const EVERY = {src: 'app/r3/every-number.jpg', px: [1170, 2532] as [number, number]};
+const EVERY_READ: Box = {x: 0, y: 220, w: 1170, h: 440};
+const EVERY_HEAR: Box = {x: 0, y: 1250, w: 1170, h: 880};
+const HEAR_FIRST: Box = {x: 112, y: 1652, w: 290, h: 116};
+const YOUR_SCORES = {src: 'app/r3/your-scores.jpg', px: [1170, 2181] as [number, number]};
+const JUDGED: Box = {x: 0, y: 1400, w: 1170, h: 600};
+
+/** The one-star take's glance (Run it back): stars, 610, 52 under the line; Demos's bubble; the way on. */
+const RUNBACK = {src: 'app/cap/runback.jpg', px: [1170, 2532] as [number, number]};
+const RB_SCORE: Box = {x: 0, y: 90, w: 1170, h: 740};
+const RB_BUBBLE: Box = {x: 0, y: 90, w: 1170, h: 1150};
+const RB_WAY: Box = {x: 0, y: 1980, w: 1170, h: 500};
+const RB_AWAY: Box = {x: 470, y: 270, w: 250, h: 195};
+const RB_BUTTON: Box = {x: 70, y: 2204, w: 1046, h: 144};
+
+/** A still in a first beat drifts in from frame 0 (review 1, H1): nothing stands still on the first frame. */
+const FIRST = {enter: -0.18, rise: true, drift: 0.05} as const;
 
 export const DIRECTION: Record<string, Direction> = {
   d01: {
     scenes: [
-      {els: [card('wait', WAIT.src, WAIT.px, {crop: T6, video: {keys: [{at: -1, clip: WAIT_IN / FPS}], holdFrame: WAIT_HOLD}}), ROW_FILLERS({enter: {word: 'fillers', dt: -0.1}})]},
-      {
-        els: [
-          card('wait', WAIT.src, WAIT.px, {crop: T6, video: {keys: [{at: -1, clip: WAIT_IN / FPS}], holdFrame: WAIT_HOLD}}),
-          ROW_FILLERS(),
-          ROW_PAUSING({enter: {word: 'pauses', dt: -0.1}}),
-          ROW_PACE({enter: {word: 'pace', dt: -0.1}}),
-        ],
-      },
-      {els: [SCORE_LAND({}, 1.0)]},
-      {
-        els: [
-          {
-            key: 'walk',
-            kind: 'phone',
-            app: true,
-            ...WALK,
-            video: {
-              keys: [
-                {at: 0, clip: 0},
-                {at: {word: 'Start', dt: 0.05}, clip: 1.47, tap: TAP_START},
-                {at: {word: 'Record', dt: 0.05}, clip: 3.8, tap: TAP_RECORD},
-              ],
-            },
-          },
-        ],
-      },
-      {
-        els: [
-          {
-            key: 'walk',
-            kind: 'phone',
-            app: true,
-            ...WALK,
-            video: {
-              keys: [
-                {at: 0, clip: 0},
-                {at: {word: 'Start', dt: 0.05}, clip: 1.47, tap: TAP_START},
-                {at: {word: 'Record', dt: 0.05}, clip: 3.8, tap: TAP_RECORD},
-              ],
-            },
-          },
-        ],
-      },
-      {els: [{key: 'fan', kind: 'fan', app: true, size: [840, 820], srcs: ['app/b8-card-one-star.png', 'app/b5-score-core.png', 'app/b8-card-three-star.png']}]},
-      {els: [{key: 'fan', kind: 'fan', app: true, size: [840, 820], srcs: ['app/b8-card-one-star.png', 'app/b5-score-core.png', 'app/b8-card-three-star.png']}, PILL]},
+      {els: [wait('words', WAIT_TEXT), ROW_FILLERS({enter: {word: 'fillers', dt: -0.1}})]},
+      {els: [ROW_FILLERS(), ROW_PAUSING({enter: {word: 'pauses', dt: -0.1}}), ROW_PACE({enter: {word: 'pace', dt: -0.1}})]},
+      {els: [glance('score', GLANCE_SCORE)]},
+      {els: [TODAY({taps: [{at: {word: 'Start', dt: 0.05}, xy: TODAY_START}]})]},
+      {els: [recorder()]},
+      // review 1, H3: one card under the allowance line, never three takes in a row
+      {els: [glance('score-end', GLANCE_SCORE, 3.3)]},
+      {els: [glance('score-end', GLANCE_SCORE, 3.3), PILL]},
     ],
   },
 
   d02: {
     scenes: [
-      {els: [], text: 'big'},
-      {els: [draw('pace', 'pace', [840, 330], {drawIn: true})]},
-      {els: [ROW_PACE(), draw('pace', 'pace', [840, 330], {marker: 145, tag: '145'})]},
-      {els: [draw('pace', 'pace', [840, 330], {marker: 145, tag: '145'})]},
-      {els: [draw('pace', 'pace', [840, 330], {marker: 170, tag: '170'})], text: 'example'},
-      {els: [draw('pace', 'pace', [840, 330], {marker: 145, tag: '145'}), PILL]},
+      {els: [draw('pace', 'pace', [840, 330], {drawIn: true})], text: 'big'},
+      {els: [draw('pace', 'pace', [840, 330], {})]},
+      {els: [card('row-pace-score', 'app/r3/row-pace-score.png', [1002, 162], {enter: {word: '90,', dt: -0.15}}), draw('pace', 'pace', [840, 380], {marker: 145, tag: '145', example: true})]},
+      {els: [draw('pace', 'pace', [840, 380], {marker: 145, tag: '145', example: true})], noType: true},
+      {els: [draw('pace', 'pace', [840, 380], {marker: 170, tag: '170'})], text: 'example'},
+      {els: [draw('pace', 'pace', [840, 380], {marker: 145, tag: '145', example: true}), PILL]},
     ],
   },
 
   d03: {
     scenes: [
-      {els: [card('wait', WAIT.src, WAIT.px, {crop: T9, video: {keys: [{at: -1, clip: WAIT_IN / FPS}], holdFrame: WAIT_HOLD}})]},
-      {
-        els: [
-          card('wait', WAIT.src, WAIT.px, {crop: T_UMS, maxW: 840, video: {keys: [{at: -1, clip: WAIT_IN / FPS}], holdFrame: WAIT_HOLD}}),
-        ],
-      },
-      {els: [card('wait', WAIT.src, WAIT.px, {crop: T_UMS, maxW: 840, video: {keys: [{at: -1, clip: WAIT_IN / FPS}], holdFrame: WAIT_HOLD}}), ROW_FILLERS({maxW: 840})]},
-      {els: [WARMUP({maxW: 840}), PILL]},
+      {els: [wait('words', WAIT_TEXT)]},
+      {els: [wait('words', WAIT_TEXT, 0, {rings: WAIT_FILLERS.map((box, i) => ({box, at: 0.3 + 0.35 * i, radius: 999, pad: 8}))})]},
+      // review 1, M6: the timestamps, one chip a filler
+      {els: [card('hear', EVERY.src, EVERY.px, {crop: EVERY_HEAR, ring: {box: HEAR_FIRST, at: 0.5, radius: 999}})]},
+      {els: [WARMUP({maxW: 920}), PILL]},
     ],
   },
 
   d04: {
     scenes: [
-      {els: [], text: 'quote'},
-      {els: [{key: 'walk', kind: 'phone', app: true, ...WALK, video: {keys: [{at: 0, clip: 4.2}]}}]},
-      {els: [DEMOS({maxW: 840, view: {cx: DEMOS_BUBBLE.cx, cy: 420, zoom: 1}, drift: 0.12, ring: {box: DEMOS_CHIP, at: {word: 'moment', dt: -0.1}}})]},
-      {els: [DEMOS({maxW: 840, view: {cx: DEMOS_BUBBLE.cx, cy: 300, zoom: 1.12}, ring: {box: DEMOS_CHIP, at: -10}})]},
-      {els: [DEMOS({maxW: 840, view: {cx: DEMOS_BUBBLE.cx, cy: 300, zoom: 1.12}}), PILL]},
+      // review 1, H1: Demos is on screen when his line is
+      {els: [idle()], text: 'quote'},
+      {els: [recorder(4.2)]},
+      {els: [idle({drift: 0.06, ring: {box: IDLE_CHIP, at: {word: 'moment', dt: -0.1}, pad: 10}})]},
+      {els: [idle({ring: {box: IDLE_CUE, at: {word: 'tomorrow.', dt: -0.2}, radius: 30, pad: 8}})]},
+      {els: [idle(), PILL]},
     ],
   },
 
@@ -187,148 +185,109 @@ export const DIRECTION: Record<string, Direction> = {
 
   d06: {
     scenes: [
-      {els: [SCORE_LAND({}, 1.7)]},
-      {els: [DEMOS(), ROW_FILLER_CONTROL({enter: {word: 'lowest.', dt: -0.1}})]},
-      {els: [WARMUP()]},
-      {els: [ANSWER()]},
-      {els: [ANSWER(), PILL]},
+      {els: [glance('glance', GLANCE_SCORE)]},
+      {els: [glance('glance', GLANCE_BUBBLE), ROW_FILLER_CONTROL({maxW: 920, enter: {word: 'lowest.', dt: -0.1}})]},
+      {els: [WARMUP({maxW: 920})]},
+      {els: [ANSWER({maxW: 920})]},
+      {els: [ANSWER({maxW: 920}), PILL]},
     ],
   },
 
   d07: {
     scenes: [
-      {els: [], text: 'big'},
-      {els: [draw('line', 'fillerLine', [840, 480], {drawIn: true})]},
+      {els: [draw('line', 'fillerLine', [840, 480], {drawIn: true})], text: 'big'},
       {els: [draw('line', 'fillerLine', [840, 480], {highlight: true})]},
+      {els: [draw('line', 'fillerLine', [840, 480], {lit: true})], noType: true},
       {
-        els: [
-          ROW_FILLERS(),
-          ROW_FILLER_CONTROL(),
-          draw('line', 'fillerLine', [840, 400], {lit: true, point: [6.8, 15], pointAt: 1.6}),
-        ],
+        els: [ROW_FILLERS({maxW: 920}), ROW_FILLER_CONTROL({maxW: 920}), draw('line', 'fillerLine', [840, 420], {lit: true, point: [6.8, 15], pointAt: 1.6})],
+        noType: true,
       },
       {els: [draw('line', 'fillerLine', [840, 480], {lit: true}), PILL]},
     ],
   },
 
   d09: {
-    scenes: [0, 1, 2]
-      .map(() => ({
-        els: [
-          {
-            key: 'walk',
-            kind: 'phone' as const,
-            app: true,
-            ...WALK,
-            // hold Today 3 s; then 0.3 to 3.3 s (Start tapped, ready); then 3.6 to 6.6 s (Record tapped, clock running)
-            video: {
-              keys: [
-                {at: 0, clip: 0},
-                {at: 3, clip: 0},
-                {at: 3, clip: 0.3},
-                {at: 4.17, clip: 1.47, tap: TAP_START},
-                {at: 6, clip: 3.6},
-                {at: 6.2, clip: 3.8, tap: TAP_RECORD},
-              ],
-            },
-          } as El,
-        ],
-      }))
-      .concat([{els: [SCORE(), PILL]}]),
+    scenes: [
+      // review 1, M7: the recorder, full width, the clock running from frame 0
+      {els: [recorder()]},
+      {els: [TODAY({drift: 0.04})]},
+      {els: [wait('rows', WAIT_ROWS, 0)]},
+      {els: [glance('score', GLANCE_SCORE, 3.3), PILL]},
+    ],
   },
 
   d11: {
     scenes: [
-      {els: [SCORE()]},
-      {els: [SCORE({maxW: 840, ring: {box: SCORE_STAR[0], radius: 34}})]},
-      {els: [SCORE({maxW: 840, ring: {box: SCORE_STAR[1], radius: 34}})]},
-      {els: [SCORE({maxW: 840, ring: {box: SCORE_STAR[2], radius: 34}})]},
-      {els: [], centreText: true},
-      {els: [ONE_STAR({ring: {box: ONE_STAR_AWAY, at: {word: 'one', n: 1, dt: 0}}})]},
-      {els: [THREE_STAR(), PILL]},
+      // review 1, M11: frame 0 carries "under 4 slips on a 62 second recording" with the card that says it
+      {els: [glance('score', GLANCE_SCORE, 0, {ring: {box: G_STAR[2], at: 1.2, radius: 40, pad: 4}})]},
+      {els: [glance('score', GLANCE_SCORE, 0, {ring: {box: G_STAR[0], radius: 40, pad: 4}})]},
+      {els: [glance('score', GLANCE_SCORE, 0, {ring: {box: G_STAR[1], radius: 40, pad: 4}})]},
+      {els: [glance('score', GLANCE_SCORE, 0, {ring: {box: G_STAR[2], radius: 40, pad: 4}})]},
+      {els: [wait('words', WAIT_TEXT, 1.0)], noType: true},
+      {els: [card('one-star', RUNBACK.src, RUNBACK.px, {crop: RB_SCORE, ring: {box: RB_AWAY, at: {word: 'one', n: 1, dt: 0}, radius: 40}})]},
+      // review 1, H3: the post ends on the 646 card, never on a different take's three stars
+      {els: [glance('score', GLANCE_SCORE, 3.3), PILL]},
     ],
   },
 
   d15: {
     scenes: [
-      {els: [draw('seven', 'seven', [840, 400], {scores: [640, 662, 701, 615, 688, 650, 671]})]},
-      {els: [SCORE_LAND({arrow: {to: SCORE_NOTCH, at: {word: 'notch', dt: -0.05}}})]},
-      {els: [], text: 'list', centreText: true},
-      {els: [SCORE_LAND(), PILL]},
+      {els: [draw('seven', 'seven', [840, 440], {scores: [640, 662, 701, 615, 688, 650, 671]})]},
+      {els: [glance('score', GLANCE_SCORE, 0.6, {arrow: {to: G_NOTCH, at: {word: 'notch', dt: -0.05}}})]},
+      // review 1, M5: the screen's own "by how much"
+      {els: [glance('score', GLANCE_SCORE, 0.6, {ring: {box: G_LINE, at: {word: 'much.', dt: -0.3}, radius: 999}})], noType: true},
+      {els: [glance('score', GLANCE_SCORE, 0.6), PILL]},
     ],
   },
 
   d17: {
     scenes: [
-      {els: [ONE_STAR()]},
-      {els: [ONE_STAR({maxW: 840, ring: {box: ONE_STAR_AWAY, at: 0.4}})]},
-      {els: [], centreText: true},
-      {els: [ONE_STAR(), PILL]},
+      {els: [card('rb', RUNBACK.src, RUNBACK.px, {crop: RB_SCORE, ...FIRST, ring: {box: RB_AWAY, at: 0.5, radius: 40}})]},
+      {els: [card('rb', RUNBACK.src, RUNBACK.px, {crop: RB_BUBBLE, ring: {box: RB_AWAY, at: -10, radius: 40}})]},
+      // review 1, M13: the button itself
+      {els: [card('rb-way', RUNBACK.src, RUNBACK.px, {crop: RB_WAY, ring: {box: RB_BUTTON, at: 0.5, radius: 999}})]},
+      {els: [card('rb', RUNBACK.src, RUNBACK.px, {crop: RB_SCORE}), PILL]},
     ],
   },
 
   d21: {
     scenes: [
+      {els: [draw('split', 'split', [840, 170], {leftLabel: '500 counted', rightLabel: '500 judged', left: weights('d21', 1), right: weights('d21', 2)})]},
+      // review 1, M3: the weights alone; no card with a second number for Pausing
+      {els: [draw('split', 'split', [840, 560], {leftLabel: '500 counted', rightLabel: '500 judged', left: weights('d21', 1), right: weights('d21', 2), showLeft: true})], noType: true},
       {
-        els: [
-          draw('split', 'split', [840, 140], {
-            leftLabel: '500 counted',
-            rightLabel: '500 judged',
-            left: weights('d21', 1),
-            right: weights('d21', 2),
-          }),
-        ],
+        els: [draw('split', 'split', [840, 560], {leftLabel: '500 counted', rightLabel: '500 judged', left: weights('d21', 1), right: weights('d21', 2), showLeft: true, showRight: true, dimLeft: true})],
+        noType: true,
       },
-      {
-        els: [
-          draw('split', 'split', [840, 470], {leftLabel: '500 counted', rightLabel: '500 judged', left: weights('d21', 1), right: weights('d21', 2), showLeft: true}),
-          ROW_PAUSING({maxW: 620, enter: {word: 'pausing,', dt: -0.1}}),
-        ],
-      },
-      {
-        els: [
-          draw('split', 'split', [840, 470], {
-            leftLabel: '500 counted',
-            rightLabel: '500 judged',
-            left: weights('d21', 1),
-            right: weights('d21', 2),
-            showLeft: true,
-            showRight: true,
-            dimLeft: true,
-          }),
-        ],
-      },
-      {els: [], centreText: true},
-      {
-        els: [
-          draw('split', 'split', [840, 470], {leftLabel: '500 counted', rightLabel: '500 judged', left: weights('d21', 1), right: weights('d21', 2), showLeft: true, showRight: true}),
-          PILL,
-        ],
-      },
+      // review 1, M12: the caption says it; the picture shows judged scores and a read that quotes the take
+      {els: [card('judged', YOUR_SCORES.src, YOUR_SCORES.px, {crop: JUDGED}), card('read', EVERY.src, EVERY.px, {crop: EVERY_READ})], noType: true},
+      {els: [draw('split', 'split', [840, 560], {leftLabel: '500 counted', rightLabel: '500 judged', left: weights('d21', 1), right: weights('d21', 2), showLeft: true, showRight: true}), PILL]},
     ],
   },
-    // ---- posts with screens captured for them (public/app/cap, README "Captures") ----
+
+  // ---- posts with screens captured for them (public/app/cap, README "Captures") ----
 
   d14: {
     scenes: [
-      {els: [card('qa-top', 'app/cap/qa-top.jpg', [1086, 720])]},
-      // listening, then the bubble lands: "Says who?" (Math.random pinned, posts.json d14)
-      {els: [card('qa-cut', 'app/cap/qa-cut.mp4', [620, 660], {maxW: 620, video: {keys: [{at: 0, clip: 0}]}})]},
-      {els: [], text: 'list', centreText: true},
-      {els: [card('qa-after', 'app/cap/qa-after.jpg', [728, 1206], {crop: {x: 0, y: 250, w: 728, h: 956}})]},
-      {els: [PILL], centreText: true},
+      // listening at 0:10, then "Says who?" pops in at 0.4 s (Math.random pinned, posts.json d14)
+      {els: [card('qa', 'app/cap/qa-cut.mp4', [1170, 970], {video: {keys: [{at: -0.02, clip: 0}], holdFrame: 118}})]},
+      {els: [card('qa', 'app/cap/qa-cut.mp4', [1170, 970], {crop: {x: 150, y: 290, w: 870, h: 680}, video: {keys: [{at: -0.02, clip: 0}], holdFrame: 118}})]},
+      // review 1, M13: the three cut-ins in Demos's own bubble, a second each
+      {els: [card('lines', 'app/cap/qa-lines.mp4', [870, 690], {video: {keys: [{at: 0, clip: 0}], holdFrame: 118}})]},
+      {els: [card('after', 'app/cap/qa-after.jpg', [1170, 970])]},
+      {els: [card('top', 'app/cap/qa-top.jpg', [1170, 780]), PILL], noType: true},
     ],
   },
 
   d19: {
     scenes: [
-      {els: [card('sheet', 'app/cap/sheet-top.jpg', [784, 1548], {crop: {x: 0, y: 0, w: 784, h: 900}, rise: true})]},
-      {els: [card('words', 'app/cap/sheet-words.jpg', [1170, 1410], {maxW: 840, crop: {x: 0, y: 0, w: 1170, h: 840}, scrollTo: {x: 0, y: 560, w: 1170, h: 840}})]},
+      // review 1, M8: the marked transcript under the hook from frame 0
+      {els: [card('words', 'app/cap/sheet-words.jpg', [1170, 1410], {crop: {x: 0, y: 0, w: 1170, h: 1100}, ...FIRST, fade: true})]},
+      {els: [card('words', 'app/cap/sheet-words.jpg', [1170, 1410], {crop: {x: 0, y: 0, w: 1170, h: 1100}, scrollTo: {x: 0, y: 310, w: 1170, h: 1100}})]},
       {
         els: [
           card('scores', 'app/cap/sheet-scores.jpg', [784, 1226], {
             crop: {x: 0, y: 220, w: 784, h: 560},
-            maxW: 840,
             rings: [
               {box: {x: 478, y: 284, w: 104, h: 46}, at: {word: 'Strong,'}, radius: 999},
               {box: {x: 488, y: 598, w: 94, h: 46}, at: {word: 'Okay,'}, radius: 999},
@@ -344,45 +303,62 @@ export const DIRECTION: Record<string, Direction> = {
 
   d23: {
     scenes: [
-      {els: [card('claim', 'app/cap/hostile-claim.jpg', [1086, 780], {crop: CLAIM})]},
-      {els: [card('claim', 'app/cap/hostile-claim.jpg', [1086, 780], {crop: CLAIM, maxW: 840, ring: {box: {x: 26, y: 578, w: 250, h: 162}, at: {word: '60'}, radius: 40}})]},
-      {els: [card('question', 'app/cap/hostile-question.jpg', [728, 1286], {crop: {x: 0, y: 0, w: 728, h: 1000}})]},
-      {els: [card('verdict', 'app/cap/hostile-verdict.jpg', [728, 965])]},
-      {els: [card('verdict', 'app/cap/hostile-verdict.jpg', [728, 965]), PILL]},
+      // review 1, M12: the hook is the claim, so the first picture is Hostile's door and Demos, not the claim card
+      {els: [card('lobby', 'app/cap/hostile-claim.jpg', [1170, 2532], {crop: {x: 0, y: 170, w: 1170, h: 1120}, ...FIRST})]},
+      {
+        els: [
+          card('claim', 'app/cap/hostile-claim.jpg', [1170, 2532], {
+            crop: {x: 0, y: 1532, w: 1170, h: 760},
+            ring: {box: {x: 60, y: 2110, w: 250, h: 150}, at: {word: '60'}, radius: 40},
+          }),
+        ],
+      },
+      // review 1, M2: recropped with the header inside the picture, padding round every edge
+      {els: [card('question', 'app/cap/hostile-question.jpg', [1170, 2532], {crop: {x: 0, y: 150, w: 1170, h: 840}})]},
+      {els: [card('verdict', 'app/cap/hostile-verdict.jpg', [1170, 2532], {crop: {x: 0, y: 480, w: 1170, h: 1120}})]},
+      {els: [card('verdict', 'app/cap/hostile-verdict.jpg', [1170, 2532], {crop: {x: 0, y: 480, w: 1170, h: 1120}}), PILL]},
     ],
   },
 
   d26: {
     scenes: [
-      {els: [card('lesson-top', 'app/cap/lesson-top.jpg', [784, 663])]},
-      {els: [card('lesson-body', 'app/cap/lesson-body.jpg', [728, 1005])]},
+      {els: [card('lesson', 'app/cap/lesson.jpg', [1170, 2532], {crop: {x: 0, y: 90, w: 1170, h: 990}, ...FIRST})]},
+      {els: [card('lesson', 'app/cap/lesson.jpg', [1170, 2532], {crop: {x: 0, y: 1150, w: 1170, h: 1130}})], noType: true},
       {
         els: [
           draw('chips', 'chips', [840, 190], {names: chipNames('d26', 2), tones: [TONE.pause, TONE.fillers, TONE.repairs, TONE.pace, TONE.range]}),
-          card('list', 'app/cap/lessons-list.jpg', [784, 2211], {crop: {x: 0, y: 0, w: 784, h: 620}, scrollTo: {x: 0, y: 1560, w: 784, h: 620}}),
+          card('list', 'app/cap/lessons-list.jpg', [1170, 5733], {crop: {x: 0, y: 1150, w: 1170, h: 960}, scrollTo: {x: 0, y: 4380, w: 1170, h: 960}}),
         ],
-        skipLines: [1, 2, 3, 4, 5],
+        noType: true,
       },
-      {els: [card('lesson-top', 'app/cap/lesson-top.jpg', [784, 663]), PILL]},
+      {els: [card('lesson', 'app/cap/lesson.jpg', [1170, 2532], {crop: {x: 0, y: 90, w: 1170, h: 990}}), PILL], noType: true},
     ],
   },
 
   d27: {
     scenes: [
-      {els: [card('streak', 'app/cap/streak.mp4', [780, 1400], {video: {keys: [{at: 0.1, clip: 0}], holdFrame: 64}})]},
-      {els: [card('streak', 'app/cap/streak.mp4', [780, 1400], {maxW: 840, crop: {x: 0, y: 1050, w: 780, h: 350}, video: {keys: [{at: 0.1, clip: 0}], holdFrame: 64}})]},
-      {els: [], centreText: true},
-      {els: [card('streak-end', 'app/cap/streak.mp4', [780, 1400], {crop: {x: 0, y: 0, w: 780, h: 1400}, video: {keys: [{at: 0, clip: 2.1}], holdFrame: 64}}), PILL]},
+      // review 1, H2: recaptured on a Sunday, so the week strip lights all seven
+      {els: [card('streak', 'app/cap/streak.mp4', [1170, 2280], {crop: {x: 0, y: 150, w: 1170, h: 1290}, video: {keys: [{at: -0.02, clip: 0}], holdFrame: 64}})]},
+      {els: [card('week', 'app/cap/streak.mp4', [1170, 2280], {crop: {x: 0, y: 1720, w: 1170, h: 460}, video: {keys: [{at: 0, clip: 2.1}], holdFrame: 64}})]},
+      {els: [card('freeze', 'app/cap/streak.mp4', [1170, 2280], {crop: {x: 300, y: 2020, w: 570, h: 160}, maxW: 760, video: {keys: [{at: 0, clip: 2.1}], holdFrame: 64}})]},
+      {els: [card('streak', 'app/cap/streak.mp4', [1170, 2280], {crop: {x: 0, y: 150, w: 1170, h: 1290}, video: {keys: [{at: 0, clip: 2.1}], holdFrame: 64}}), PILL]},
     ],
   },
 
   d30: {
     scenes: [
-      {els: [card('read', 'app/cap/boss-read.mp4', [780, 1120], {crop: {x: 0, y: 0, w: 780, h: 700}, maxW: 840, video: {keys: [{at: 0, clip: 0}], holdFrame: 239}})]},
-      {els: [card('read', 'app/cap/boss-read.mp4', [780, 1120], {crop: {x: 0, y: 0, w: 780, h: 1120}, video: {keys: [{at: 0, clip: 0}], holdFrame: 239}})]},
-      {els: [card('speak', 'app/cap/boss-speak.jpg', [784, 945], {crop: {x: 0, y: 260, w: 784, h: 685}})]},
-      {els: [card('rule', 'app/cap/boss-rule.jpg', [1086, 450], {maxW: 840})]},
-      {els: [card('speak', 'app/cap/boss-speak.jpg', [784, 945]), PILL]},
+      // the reading clock ticks at 0.4 s, then once a second
+      {els: [card('read', 'app/cap/boss-read.mp4', [1170, 1080], {crop: {x: 0, y: 100, w: 1170, h: 980}, video: {keys: [{at: -0.02, clip: 0}], holdFrame: 239}})]},
+      {els: [card('notes', 'app/cap/boss-read-full.jpg', [1170, 2532], {crop: {x: 0, y: 170, w: 1170, h: 1000}, scrollTo: {x: 0, y: 1160, w: 1170, h: 1000}})], noType: true},
+      {els: [card('speak', 'app/cap/boss-speak.jpg', [1170, 2532], {crop: {x: 0, y: 940, w: 1170, h: 560}})], noType: true},
+      // review 1, M12: the rule once, in the app's own words; the caption reads it
+      {
+        els: [
+          card('rule', 'app/cap/boss-rule.jpg', [1170, 2532], {crop: {x: 0, y: 1140, w: 1170, h: 460}, ring: {box: {x: 150, y: 1462, w: 930, h: 116}, at: 0.4, radius: 30, pad: 10}}),
+        ],
+        noType: true,
+      },
+      {els: [card('speak', 'app/cap/boss-speak.jpg', [1170, 2532], {crop: {x: 0, y: 940, w: 1170, h: 560}}), PILL], noType: true},
     ],
   },
 };

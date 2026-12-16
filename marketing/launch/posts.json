@@ -22,7 +22,8 @@
     "needs_timothy": "true only for day_n",
     "needs_capture": "routes not in marketing/video/public/app/manifest.json",
     "ai_label": "true when the post uses the AI voice (research.md 5.1: Instagram requires it for realistic AI audio; TikTok labelled anyway)",
-    "sound": "vo | bed | take | photo_bed. vo: the voiceover, with Ethos's own music bed under it as the ad mixes them. bed: no voice; the video carries the bed alone, low under the text. take: Timothy's own recording is the sound (Day N). photo_bed: carousels; Instagram gets no music, and TikTok's photo post uses the account's own bed (d03's original sound, saved to Favourites). No post uses a platform's music library (audio.policy)"
+    "sound": "vo | bed | take | photo_bed. vo: the voiceover, with Ethos's own music bed under it as the ad mixes them. bed: no voice; the video carries the bed alone, low under the text. take: Timothy's own recording is the sound (Day N). photo_bed: carousels; Instagram gets no music, and TikTok's photo post uses the account's own bed (d03's original sound, saved to Favourites). No post uses a platform's music library (audio.policy)",
+    "hashtags_ig": "Instagram's list where it differs from TikTok's (no TikTok-only tags such as #learnontiktok or #studytok); absent means the same list (review 1, L7)"
   },
   "canvas": {
     "video": {
@@ -197,9 +198,28 @@
     "stage": {
       "kind": "type",
       "shows": "Type on the plain Ethos stage (marketing/video/src/tokens.ts GROUND, Lexend, ink #201e1d, accent terracotta-700 #8f4d24, sage-600 #6b7a51 only on an earned word). Diagrams drawn here use the same ink and accent, no new colours."
+    },
+    "app:r3-glance-land": {
+      "path": "marketing/posts/public/app/r3/glance-land.mp4",
+      "kind": "video",
+      "shows": "The ad's round 3 glance landing at 3x: stars stamping, the count to 646, \"16 under your line\", Demos's bubble (\"um\" 5 times, first 0:02 / Tomorrow: pause where \"um\" was.)",
+      "px": "1170x1650",
+      "seconds": 3.4
+    },
+    "app:r3-every-number": {
+      "path": "marketing/posts/public/app/r3/every-number.jpg",
+      "kind": "image",
+      "shows": "Every number at 3x: Demos's read (\"Held the pause before 'they pick a course'\"), Hear it back with one chip a filler (um 0:02, like 0:12, um 0:18, you know 0:28, um 0:41, um 0:46, um 0:51)",
+      "px": "1170x2532"
+    },
+    "app:r3-your-scores": {
+      "path": "marketing/posts/public/app/r3/your-scores.jpg",
+      "kind": "image",
+      "shows": "Your scores at 3x: the counted rows with their band words and the judged rows (Structure 64, Credibility 58, Engagement 61)",
+      "px": "1170x2181"
     }
   },
-  "example_numbers_story": "manifest.json story: day 1 is a 62 s, 124-word take, 7 fillers (um 5, like 1, you know 1), first at 0:02, Pace 145, Pausing 72, Filler control 15, Ethos 625; day 2 answers \"“um” 2, down from 5.\" All made up (scripts/look-fixtures.mjs).",
+  "example_numbers_story": "The ad's round 3 story (marketing/video/README.md): day 1 is a 62 s, 150-word take answering \"Whether everyone should go to university\", 7 fillers (um 5, like 1, you know 1), the first at 0:02, Pace 145, Pausing 75, Filler control 15, Ethos 646, 16 under the fixtures' line; day 2 answers \"“um” 2, down from 5.\" The one-star take (d11, d17) is the fixtures' LOOK_ONE_STAR variant: 610, \"1 slip away\", 52 under the line. d19 alone uses the ad's round 1 Every number sheet (124 words, Pausing 72), the one take whose transcript carries all three marks. All made up (scripts/look-fixtures.mjs).",
   "posts": [
     {
       "id": "d01",
@@ -258,11 +278,9 @@
           "t_start": 15.8,
           "t_end": 18.4,
           "visual": [
-            "app:b8-card-one-star",
-            "app:b5-score-core",
-            "app:b8-card-three-star"
+            "app:r3-glance-land"
           ],
-          "clip": "three score cards fan out",
+          "clip": "the 646 card alone, settled (review 1, H3: never three different takes in a row)",
           "on_screen_text": null,
           "vo": "Three scored recordings a day, free."
         },
@@ -270,11 +288,10 @@
           "t_start": 18.4,
           "t_end": 22.8,
           "visual": [
-            "app:b8-card-one-star",
-            "app:b5-score-core",
-            "app:b8-card-three-star"
+            "app:r3-glance-land",
+            "stage"
           ],
-          "clip": "cards hold, pill arrives under them",
+          "clip": "the 646 card holds, the pill arrives over it",
           "on_screen_text": "speakethos.com",
           "vo": "Try it at speakethos.com."
         }
@@ -474,9 +491,10 @@
         {
           "t_start": 6,
           "t_end": 8.5,
-          "visual": "app:b4-row-fillers",
+          "visual": "app:r3-every-number",
           "on_screen_text": "7 fillers, the first at 0:02",
-          "vo": null
+          "vo": null,
+          "clip": "Hear it back's chips, one a filler with its second (um 0:02, like 0:12, um 0:18, you know 0:28, um 0:41, um 0:46, um 0:51), the first ringed"
         },
         {
           "t_start": 8.5,
@@ -516,7 +534,7 @@
       ],
       "needs_timothy": false,
       "needs_capture": [],
-      "ai_label": false,
+      "ai_label": true,
       "cover_text": "POV: your ums, timestamped",
       "sound": "bed"
     },
@@ -680,7 +698,7 @@
       ],
       "needs_timothy": false,
       "needs_capture": [],
-      "ai_label": false,
+      "ai_label": true,
       "cover_text": "The most overrated piece of advice you've been given",
       "sound": "bed",
       "note": "Turn on Stitch and Duet for this post. Reply to answers with a question back, never a score."
@@ -928,7 +946,7 @@
           "visual": {
             "timothy": "result (glance): stars, score counting up, the line under it, cropped to the score card (plan review 2, L6)"
           },
-          "on_screen_text": "{score} /1000. Day 1: {d1_score}.",
+          "on_screen_text": "{score}/1000. Day 1: {d1_score}.",
           "vo": null,
           "audio": null
         },
@@ -1012,7 +1030,7 @@
           "t_start": 0,
           "t_end": 3,
           "visual": "app:b3-walk",
-          "clip": "hold frame 0 (Today)",
+          "clip": "the recorder, full width, from 4.15 s: the clock running from 0:00, the wave, Demos listening (review 1, M7)",
           "on_screen_text": "POV: the meeting just turned to you",
           "vo": null
         },
@@ -1074,7 +1092,7 @@
       ],
       "needs_timothy": false,
       "needs_capture": [],
-      "ai_label": false,
+      "ai_label": true,
       "cover_text": "POV: the meeting just turned to you",
       "sound": "bed"
     },
@@ -1174,7 +1192,7 @@
           "t_start": 0,
           "t_end": 2.7,
           "visual": "app:b5-score-core",
-          "on_screen_text": "Star three: under 3 slips a minute",
+          "on_screen_text": "Star three: under 3 slips a minute | Under 4 slips on a 62 second recording",
           "vo": "Every recording can earn three stars."
         },
         {
@@ -1211,7 +1229,9 @@
         {
           "t_start": 15.4,
           "t_end": 20.1,
-          "visual": "app:b8-card-one-star",
+          "visual": {
+            "capture": "the one-star take's glance (cap/runback.jpg): 610, \"1 slip away\", 52 under the line"
+          },
           "clip": "ring on \"1 slip away\"",
           "on_screen_text": null,
           "vo": "Miss a star by one or two slips and it says so."
@@ -1220,10 +1240,10 @@
           "t_start": 20.1,
           "t_end": 24.6,
           "visual": [
-            "app:b8-card-three-star",
+            "app:r3-glance-land",
             "stage"
           ],
-          "clip": "hold, pill arrives",
+          "clip": "the 646 card again, the pill over it (review 1, H3: never a one-star card followed by a three-star one)",
           "on_screen_text": "speakethos.com",
           "vo": "Try it at speakethos.com."
         }
@@ -1447,7 +1467,7 @@
       ],
       "needs_timothy": false,
       "needs_capture": [],
-      "ai_label": false,
+      "ai_label": true,
       "cover_text": "Pitch a pencil like it's the latest phone",
       "sound": "bed",
       "note": "Turn on Stitch and Duet for this post. Reply to answers with a question back, never a score."
@@ -1495,8 +1515,10 @@
         {
           "t_start": 8.6,
           "t_end": 11.6,
-          "visual": "stage",
-          "on_screen_text": "“So what?” | “Says who?” | “Give me an example.”",
+          "visual": {
+            "capture": "Demos's bubble with three of the five cut-ins, a second each (Math.random 0.05, 0.3, 0.45; lib/games.ts:187-193)"
+          },
+          "on_screen_text": "3 of his 5 cut-ins",
           "vo": null,
           "audio": "the bed alone: in the app a cut-in is text in his bubble, and nothing in the app code gives Demos a voice (components/rep/DemosHears.tsx:28-36; app/rep/page.tsx:3176-3179 hands the line to a screen reader only)"
         },
@@ -1544,6 +1566,10 @@
         {
           "claim": "The hook is the capture's own question and its pinned cut-in",
           "source": "lib/games.ts:197 (qa2, \"Would you rather be respected or liked?\"), :189 (\"Says who?\")"
+        },
+        {
+          "claim": "Q&A has five cut-in lines; the post shows three",
+          "source": "lib/games.ts:187-193 (cutInLines)"
         }
       ],
       "needs_timothy": false,
@@ -1583,9 +1609,10 @@
         {
           "t_start": 8.5,
           "t_end": 14.7,
-          "visual": "stage",
+          "visual": "app:r3-glance-land",
           "on_screen_text": "over your line | under your line",
-          "vo": "Each new score lands over it or under it, and the screen says by how much."
+          "vo": "Each new score lands over it or under it, and the screen says by how much.",
+          "clip": "the 646 card, its own line ringed: \"16 under your line\" (lib/your-line.ts)"
         },
         {
           "t_start": 14.7,
@@ -1781,7 +1808,9 @@
         {
           "t_start": 6,
           "t_end": 9,
-          "visual": "stage",
+          "visual": {
+            "capture": "the one-star take's glance (cap/runback.jpg): the Run it back button, ringed"
+          },
           "on_screen_text": "And the button can say: Run it back",
           "vo": null
         },
@@ -1827,7 +1856,7 @@
       ],
       "needs_timothy": false,
       "needs_capture": [],
-      "ai_label": false,
+      "ai_label": true,
       "cover_text": "POV: one filler from the next star",
       "sound": "bed",
       "note": "Never follow the one-star card with the three-star card here: they are different made-up takes, and in sequence they would read as a retake's result."
@@ -2193,10 +2222,7 @@
         {
           "t_start": 3.4,
           "t_end": 10.7,
-          "visual": [
-            "stage",
-            "app:b4-row-pausing"
-          ],
+          "visual": "stage",
           "draw": "left half lists Pausing 150, Filler control 100, Sentence restarts 50, Pace 100, Variety 100",
           "on_screen_text": "Counted by code",
           "vo": "500 is counted by code from your words and their timing: pausing, fillers, sentence restarts, pace and variety."
@@ -2212,9 +2238,13 @@
         {
           "t_start": 15.7,
           "t_end": 20.1,
-          "visual": "stage",
+          "visual": [
+            "app:r3-your-scores",
+            "app:r3-every-number"
+          ],
           "on_screen_text": "Each judged score must quote your words or give a time",
-          "vo": "Each judged score must quote your words or give a time."
+          "vo": "Each judged score must quote your words or give a time.",
+          "clip": "the judged rows (Structure, Credibility, Engagement) and Demos's read quoting the take (\"Held the pause before 'they pick a course'\")"
         },
         {
           "t_start": 20.1,
@@ -2323,7 +2353,7 @@
       ],
       "needs_timothy": false,
       "needs_capture": [],
-      "ai_label": false,
+      "ai_label": true,
       "cover_text": "Explain the internet to someone from 1900",
       "sound": "bed",
       "note": "Turn on Stitch and Duet for this post. Reply to answers with a question back, never a score."
@@ -2764,7 +2794,12 @@
       "vo_full": "Close your mouth between sentences. That's The closed mouth, a lesson in Ethos with three practices. It's one of 15, three for each thing Ethos counts: pausing, fillers, sentence restarts, pace and variety. Lessons are free, at speakethos.com.",
       "vo_tts": "Close your mouth between sentences. That's The closed mouth, a lesson in Ethos with three practices. It's one of fifteen, three for each thing Ethos counts: pausing, fillers, sentence restarts, pace and variety. Lessons are free, at speak ethos dot com.",
       "ai_label": true,
-      "sound": "vo"
+      "sound": "vo",
+      "hashtags_ig": [
+        "#publicspeaking",
+        "#publicspeakingtips",
+        "#speakingtips"
+      ]
     },
     {
       "id": "d27",
@@ -2788,7 +2823,7 @@
               "crop": "full screen"
             }
           },
-          "clip": "the flame lights, the count rolls to 7",
+          "clip": "the flame lights, the count rolls 6 to 7; recaptured with today a Sunday, so the week strip lights all seven (review 1, H2)",
           "on_screen_text": "POV: day 7 of talking on purpose",
           "vo": null
         },
@@ -2852,7 +2887,7 @@
       "needs_capture": [
         "/rep result to the streak moment (7 days)"
       ],
-      "ai_label": false,
+      "ai_label": true,
       "cover_text": "POV: day 7 of talking on purpose",
       "sound": "bed"
     },
@@ -3173,20 +3208,25 @@
       "vo_full": "Every Monday, the Weekly boss in Ethos gets a new topic, like the Jevons paradox. You read about it for 90 seconds. Then the notes are gone, and you explain it for 90 seconds, from memory. Wrong claims stated as fact cost more than saying you're unsure. Free once a week, at speakethos.com.",
       "vo_tts": "Every Monday, the Weekly boss in Ethos gets a new topic, like the Jevons paradox. You read about it for ninety seconds. Then the notes are gone, and you explain it for ninety seconds, from memory. Wrong claims stated as fact cost more than saying you're unsure. Free once a week, at speak ethos dot com.",
       "ai_label": true,
-      "sound": "vo"
+      "sound": "vo",
+      "hashtags_ig": [
+        "#publicspeaking",
+        "#speakingtips"
+      ]
     }
   ],
   "audio": {
-    "policy": "Original audio only (research.md 5.3): the ad's voice, Ethos's own bed, or Timothy's own take. No trending sound, no platform library, no other app's music. Plan review 1, F5. The bed is AI-made music (ElevenLabs Music v2), so it rides only on posts that carry the AI label (the 13 voiced posts) or on TikTok-only posts (d03, d05, d09, d13, d17, d22, d27, and the TikTok photo posts of d10, d18, d25 and d29). Day N posts go to Instagram with ai_label false, so they carry Timothy's take and nothing else (plan review 2, L7; research.md 5.1).",
+    "policy": "Original audio only (research.md 5.3): the ad's voice, Ethos's own bed, or Timothy's own take. No trending sound, no platform library, no other app's music. Plan review 1, F5. The bed is AI-made music (ElevenLabs Music v2), so every post whose sound includes it carries the AI label, the same call as the AI voice (posts review 1, L13): the 13 voiced posts, the 7 TikTok-only bed posts (d03, d05, d09, d13, d17, d22, d27, posted as <id>-bed.mp4), and the TikTok photo posts of d10, d18, d25 and d29. Instagram carousels carry no sound and no label. Day N posts carry Timothy's take and nothing else, label off (plan review 2, L7; research.md 5.1).",
     "bed": {
       "path": "marketing/video/public/audio/music-bed.wav",
       "what": "Ethos's own instrumental bed: felt piano chords and a low pad, 30.04 s, -20.5 LUFS integrated (marketing/video/public/media.json). Made with ElevenLabs Music v2 through Higgsfield. The ad's later commits keep the same samples as music-bed.flac.",
-      "silent_videos": "d03, d05, d09, d13, d17, d22 and d27 carry the bed at its own level from frame 0, faded out over the last 1.5 s. Nothing else on the track.",
+      "silent_videos": "d03, d05, d09, d13, d17, d22 and d27 are posted as <id>-bed.mp4: the bed at its own level from frame 0, lifted through a limiter and mastered to about -14.5 LUFS, near the voiced posts, faded out over the last 1.5 s and before any chord that would start in them (posts review 1, L5, M10). <id>.mp4 is the same picture with a silent track, kept only for audio.bed.swap.",
       "voiced_videos": "Under the voice as the ad mixes them (marketing/video/src/Sound.tsx, marketing/video/scripts/master.sh): -14 LUFS, true peak -1.5 dBTP.",
-      "carousels": "d10, d18, d25 and d29 are slides, so the bed cannot ride in the file. Instagram: no music. TikTok photo post: after d03 is up, open its sound (\"original sound\"), add it to Favourites, and pick it from Favourites on each photo post, low.",
+      "carousels": "d10, d18, d25 and d29 are slides, so the bed cannot ride in the file. Instagram: no music, AI label off. TikTok photo post: after d03 is up, open its sound (\"original sound\"), add it to Favourites, and pick it from Favourites on each photo post, low; AI label on, since the bed is AI-made music.",
       "swap": "If the TikTok account moves to Business, Timothy may use a Commercial Music Library track on a silent post instead: Claude renders that post without the bed and he adds the track in the app, low."
     },
     "terms_checked": "16 Dec 2026, before any render. Higgsfield Terms (higgsfield.ai/terms, last updated 16 Dec 2026): 4.4 Higgsfield claims no ownership of Outputs and does not restrict their commercial use; 8 the model provider's own use policy also applies, the stricter one governing; 5.5 disclose AI output where the law requires and keep Higgsfield's provenance marks. No plan tier changes 4.4. ElevenLabs Use Policy (elevenlabs.io/use-policy, updated 9 Oct 2026): no deceptive ads or false endorsement; no commercial use on an ElevenLabs free plan (Ethos generated through Higgsfield's Starter plan, media.json); disclose AI where the law requires. So the Fraser voice and the bed may be used in organic posts, with the AI label on every Fraser post. Claude reads both pages again before rendering d01 to d07 if either date has changed, and before any paid boost."
   },
-  "series_account": "The Day N series runs on a fresh free account Timothy makes himself on Day 1 (Claude never makes it), so the post's day and the Log's \"since you started\" (components/log/LogStage.tsx:105-115; app/history/page.tsx:214, :242) count from the same first recording, and the posts show the free plan they offer. Since day one is never filmed: the app draws it only on the one-time Premium screen (app/rep/page.tsx:4832-4878; lib/pro-moment.ts:7-17, :46-52), so d16 sets Day 1 against Day 16 on the stage from day-n/day-01.json, with the card's own arithmetic (lib/since-day-one.ts:82-85, :95-97, :130-131). If he runs the series on his own account, d28 uses its if_own_account beat (no Log stage, labelled \"Day 1 of this series\"); every Day N compares with day-n/day-01.json either way (plan review 1, F2; plan review 2, H1)."
+  "series_account": "The Day N series runs on a fresh free account Timothy makes himself on Day 1 (Claude never makes it), so the post's day and the Log's \"since you started\" (components/log/LogStage.tsx:105-115; app/history/page.tsx:214, :242) count from the same first recording, and the posts show the free plan they offer. Since day one is never filmed: the app draws it only on the one-time Premium screen (app/rep/page.tsx:4832-4878; lib/pro-moment.ts:7-17, :46-52), so d16 sets Day 1 against Day 16 on the stage from day-n/day-01.json, with the card's own arithmetic (lib/since-day-one.ts:82-85, :95-97, :130-131). If he runs the series on his own account, d28 uses its if_own_account beat (no Log stage, labelled \"Day 1 of this series\"); every Day N compares with day-n/day-01.json either way (plan review 1, F2; plan review 2, H1).",
+  "ai_label_rule": "On wherever the post's sound holds AI audio: the Fraser voice or the AI-made bed (posts review 1, L13). Off for Day N (Timothy's take) and Instagram carousels (no sound)."
 }

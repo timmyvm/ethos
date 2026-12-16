@@ -133,7 +133,7 @@
   {
    "i": 21,
    "text": "and",
-   "start": 7.84,
+   "start": 8.295,
    "end": 8.4
   },
   {
@@ -211,7 +211,7 @@
   {
    "i": 34,
    "text": "outside",
-   "start": 11.68,
+   "start": 11.86,
    "end": 12.14
   },
   {
@@ -265,13 +265,13 @@
   {
    "i": 43,
    "text": "at",
-   "start": 15.14,
+   "start": 15.335,
    "end": 15.46
   },
   {
    "i": 44,
    "text": "speakethos.com.",
-   "start": 16.3,
+   "start": 15.46,
    "end": 16.94
   }
  ]

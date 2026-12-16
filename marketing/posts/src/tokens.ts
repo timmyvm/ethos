@@ -63,12 +63,11 @@ export const GROUND = `radial-gradient(ellipse 78% 62% at 50% 40%, ${C.ground} 0
 export const TRACK = -0.012;
 
 /**
- * Where things may stand on a 1080x1920 post (launch/research.md section 4,
+ * Where type may stand on a 1080x1920 post (launch/research.md section 4,
  * the stricter of TikTok's template and Meta's Reels margins; posts.json
- * `safe`). Every line of type stays in TEXT above y 840 and in LOWER below
- * it; nothing that matters goes under y 1248. Pictures may reach x 900
- * below y 840: TikTok's 180 px rail measured from the frame's edge
- * (DECISIONS proposal, see README "Safe zones").
+ * `safe`): in TEXT above y 840 and in LOWER below it. Since review 1 (H1)
+ * only type keeps to these boxes; the app's screens may use the bottom
+ * band (LAYOUT below), their numbers kept high in it.
  */
 export const SAFE = {
   text: {x0: 120, x1: 960, y0: 270, y1: 840},
@@ -77,22 +76,85 @@ export const SAFE = {
   pictureRight: 900,
 };
 
-/** The layout every video post shares. */
+/**
+ * The layout every video post shares (review 1, H1): the type stands big in
+ * the middle third, bottom-anchored at `typeBottom` inside the text box;
+ * the app's own screens stand under it at full width and may use the
+ * bottom band (only type needs the safe box). On a voiced post the
+ * captions take the type's place once the hook has been read.
+ */
 export const LAYOUT = {
-  /** Top of the first line of stage type (the hook from frame 0). */
+  /** Top of the text box: nothing typed above it. */
   textTop: 300,
-  /** Pictures stand between the type and this line (a voiced post; a silent one has no captions under it). */
-  zoneBottom: 1030,
-  zoneBottomSilent: 1172,
-  /** The widest app capture: x 180 to 900, centred. */
-  cardMax: 720,
-  /** The widest stage drawing: the text box, x 120 to 960. */
+  /** The type block's last line ends here (inside the text box, y 270 to 840). */
+  typeBottom: 800,
+  /** Pictures stand between these lines, at least 900 wide (review 1, H1). */
+  picTop: 884,
+  picBottom: 1880,
+  /** The safer part of the picture band: a small stack centres in it. */
+  picCalm: 1500,
+  /** An app capture's width: x 80 to 1000. */
+  cardMax: 920,
+  /** A stage drawing's width: the text box, x 120 to 960. */
   stageMax: 840,
-  gap: 26,
-  /** "Example numbers": one place on every post, the foot of the lower box. */
-  exampleY: 1204,
-  /** Burned-in captions: centred in x 300 to 780 (the lower box, centred on the frame). */
-  captionTop: 1060,
-  captionMaxW: 480,
-  captionSize: 56,
+  gap: 28,
+  /** "Example numbers": one place on every post, between the type and the picture. */
+  exampleY: 826,
+  /** Burned-in captions: in the type's place, centred, two lines at most. */
+  captionMaxW: 840,
+  captionSize: 78,
+  /** The hook leaves for the captions by this second at the latest. */
+  hookHold: 3.0,
 };
+
+/**
+ * Each format stands on its own ground, in the app's tones (review 1, H1):
+ * the walkthrough on the app's white, one number on the dark theme's
+ * ground (app/globals.css dark --color-ground #121212, --color-ink
+ * #f2f2f2, --color-terracotta-700 #e6b48c), and the three "pop" washes the
+ * app keeps for illustration (app/globals.css --pop-sky-wash, --pop-sun-wash,
+ * --pop-mint-wash): POV on sky, Answer this on sun, Demos's moments on mint,
+ * the room the app gives him.
+ */
+export type Theme = {
+  name: string;
+  /** The stage's fill: a soft radial from `centre` to `edge`. */
+  centre: string;
+  edge: string;
+  ink: string;
+  /** Secondary type: notes, "Example numbers". */
+  muted: string;
+  /** Numbers in type and captions. */
+  accent: string;
+  /** A word the format leads with ("POV:"), in the tone's own ink. */
+  lead: string;
+  /** The pill's fill and type. */
+  pill: string;
+  pillInk: string;
+  dark: boolean;
+};
+
+const light = {ink: C.ink, muted: C.stone400, accent: C.terracotta700, pill: C.ink, pillInk: '#ffffff', dark: false};
+
+export const THEMES: Record<string, Theme> = {
+  walkthrough: {name: 'white', centre: C.ground, edge: C.surface, lead: C.ink, ...light},
+  day_n: {name: 'white', centre: C.ground, edge: C.surface, lead: C.ink, ...light},
+  pov: {name: 'sky', centre: '#e9f6fd', edge: '#cde9f8', lead: '#1d6e9e', ...light},
+  answer_this: {name: 'sun', centre: '#fff6dc', edge: '#ffe7a3', lead: '#9a6400', ...light},
+  demos_moment: {name: 'mint', centre: '#e7f8f1', edge: '#c6ecdf', lead: '#177a62', ...light},
+  one_number: {
+    name: 'dark',
+    centre: '#1f1d1c',
+    edge: '#121212',
+    ink: '#f2f2f2',
+    muted: 'rgba(242, 242, 242, 0.62)',
+    accent: '#e6b48c',
+    lead: '#e6b48c',
+    pill: '#f2f2f2',
+    pillInk: C.ink,
+    dark: true,
+  },
+};
+
+export const themeOf = (format: string): Theme => THEMES[format] ?? THEMES.walkthrough;
+export const groundOf = (th: Theme) => `radial-gradient(ellipse 80% 64% at 50% 42%, ${th.centre} 0%, ${th.centre} 34%, ${th.edge} 100%)`;

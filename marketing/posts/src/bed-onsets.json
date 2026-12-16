@@ -1,0 +1,5 @@
+{
+  "_about": "Chord onsets of public/audio/music-bed.flac in seconds (a rise of 6 dB or more over 50 ms, 10 ms windows; launch scratch rv1fix/onsets.py). A post's bed fades out before the last onset in its final second, so no chord starts and is cut (posts review 1, L5).",
+  "seconds": 30.04,
+  "onsets": [0.15, 1.35, 2.59, 3.35, 5.19, 5.88, 6.53, 7.8, 10.41, 11.7, 13.02, 13.95, 15.63, 18.24, 20.85, 22.2, 23.46, 27.09]
+}

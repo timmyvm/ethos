@@ -73,14 +73,14 @@ Each post's text (caption, hashtags, cover text, the AI label and the sound) is 
 
 ## 3. Posting a video on TikTok (about 3 minutes)
 
-1. **Upload.** The plus button, Upload, pick the video.
+1. **Upload.** The plus button, Upload, pick the video: `<id>.mp4`, or `<id>-bed.mp4` for a `"bed"` post (its `cover.txt` names the file).
 2. **Sound.**
    - `sound: "vo"`, `"bed"` or `"take"`: the video carries its own sound (the voice over Ethos's music bed, the bed alone, or your recording). Leave it as it is and add no music.
    - On a Business account you may swap the bed on a `"bed"` post for a Commercial Music Library track: ask Claude for that post without the bed, then add the track in the app, low.
-3. **Cover.** "Edit cover" and pick the first frame (it carries the hook). If TikTok asks for cover text, use the post's `cover_text`.
+3. **Cover.** "Edit cover", then upload `<id>-cover.png` from your camera roll where TikTok offers it; otherwise pick the frame about 1 second in (frame 0 is mid-motion on purpose). The cover already carries its text, so add none; if TikTok insists, use the post's `cover_text`.
 4. **Caption.** Paste `caption`, then the `hashtags`.
 5. **More options.**
-   - "AI-generated content": **on** when the post's `ai_label` is true (every post with the Fraser voice). Off for the rest.
+   - "AI-generated content": **on** when the post's `ai_label` is true: every post whose sound holds the Fraser voice or Ethos's AI-made bed (posts.json `ai_label_rule`). Off for the Day N series.
    - Comments, Duet and Stitch: on. They matter most on the "Answer this" posts.
    - "Disclose post content", "Your brand": an open question in `plan.md`. Decide once and keep it the same for every post.
 6. **Post** at your fixed time (section 6).
@@ -92,8 +92,8 @@ Only the posts marked "TikTok + IG" in `plan.md`.
 
 1. **Upload** the same file from your phone: the plus button, Reel.
 2. **Sound:** as on TikTok. Every video keeps its own sound and gets no music.
-3. **Cover:** pick the first frame. The grid crops to 4:5, and the cover text sits in the middle, so it survives the crop.
-4. **Caption:** paste `caption_ig` (it says "Link in bio" instead of the address), then the hashtags. Instagram takes 5 at most.
+3. **Cover:** "Add from camera roll", `<id>-cover.png`. The grid crops to 3:4, and the cover's type sits in the middle third at 100 px, so it survives the crop.
+4. **Caption:** paste `caption_ig` (it says "Link in bio" instead of the address), then `hashtags_ig` where the post has one, else the hashtags (`cover.txt` gives Instagram's list). Instagram takes 5 at most.
 5. **AI label:** under "Advanced settings", turn on "Add AI label" when `ai_label` is true. Instagram asks for it on realistic AI audio, says the label itself does not reduce reach, and since 2 December 2026 stops recommending undisclosed realistic AI content to new audiences (research 5.1). Demos's art is a stylised cartoon, which Instagram's rule leaves out; the voice is what needs the label.
 6. "Also share to Feed": on.
 7. Optional: "Trial" for a post whose hook you want to test. Instagram shows a Trial Reel to non-followers first.
@@ -101,7 +101,7 @@ Only the posts marked "TikTok + IG" in `plan.md`.
 ## 5. Carousels (days 10, 18, 25 and 29)
 
 - **Instagram:** the plus button, Post, select the 7 slides in order, keep 4:5, then `caption_ig` and the hashtags. No music. AI label off.
-- **TikTok:** the plus button, Upload, Photo, the same 7 slides in order, then the sound: Ethos's own bed. Once d03 is up (day 3), open its sound ("original sound"), add it to Favourites, and pick it from Favourites on each photo post, low. Then `caption` and the hashtags. AI label off.
+- **TikTok:** the plus button, Upload, Photo, the same 7 slides in order, then the sound: Ethos's own bed. Once d03 is up (day 3), open its sound ("original sound"), add it to Favourites, and pick it from Favourites on each photo post, low. Then `caption` and the hashtags. AI label on: the bed is AI-made music.
 
 ## 6. When to post
 

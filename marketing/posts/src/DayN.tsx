@@ -19,7 +19,8 @@ import {C, FPS, W} from './tokens';
 // nothing else (posts.json audio.policy): no voice, no bed. His beats are
 // his own numbers, so no "Example numbers" line stands under them.
 
-export type Shot = {at: number; crop: [number, number, number, number]; src?: string; size?: [number, number]};
+/** `hold`: the clip second to stop on (a stand-in clip that runs out before its beat does). */
+export type Shot = {at: number; crop: [number, number, number, number]; src?: string; size?: [number, number]; hold?: number};
 
 export type DayData = {
   n: number;
@@ -96,7 +97,7 @@ const shotEl = (key: string, s: Shot, screen: string, size: [number, number]): E
   src: s.src ?? screen,
   px: s.size ?? size,
   crop: {x: s.crop[0], y: s.crop[1], w: s.crop[2], h: s.crop[3]},
-  video: {keys: [{at: 0, clip: s.at}]},
+  video: {keys: [{at: 0, clip: s.at}], ...(s.hold !== undefined ? {holdFrame: Math.round(s.hold * FPS)} : {})},
 });
 
 export const DayNVideo: React.FC<DayNProps> = ({id, day, sample}) => {
@@ -120,13 +121,15 @@ export const DayNVideo: React.FC<DayNProps> = ({id, day, sample}) => {
     else if (JSON.stringify(beat4.visual).includes('Log tab')) fourth = {els: [shot('log', 'log')]};
     else fourth = {els: [shot('score', 'score')]};
     return {
+      // review 1, M12: the recorder card names the topic, the rows card and the bubble say their own lines,
+      // so those beats set none of them as type again
       scenes: [
-        {els: [shot('record', 'record')], text: 'stage'},
+        {els: [shot('record', 'record')], skipLines: [1]},
         {els: [{key: 'wave', kind: 'draw', draw: 'wave', size: [840, 170], props: {peaks: day.wave ?? []}}, shot('wait', 'wait')]},
-        {els: [shot('rows', 'rows')]},
+        {els: [shot('rows', 'rows')], noType: true},
         fourth,
-        {els: [shot('bubble', 'bubble')]},
-        {els: [{key: 'pill', kind: 'pill'}], text: 'list', centreText: true},
+        {els: [shot('bubble', 'bubble')], noType: true},
+        {els: [{key: 'pill', kind: 'pill'}], text: 'list'},
       ],
     };
   }, [p, m, day.wave]);
@@ -197,17 +200,17 @@ export const SAMPLE_DAY: DayNProps = {
     cue: 'Tomorrow: pause where “um” was.',
     d1: {seconds: 62, score: 646, fillers: 7, wpm: 145},
     media: {
-      screen: 'app/b4-wait.mp4',
-      size: [780, 1688],
+      screen: 'app/r3/wait.mp4',
+      size: [1170, 1560],
       playback: 'audio/vo/d01.m4a',
       take_offset: 0,
       excerpt: [2.6, 10.4],
       shots: {
-        record: {src: 'app/b3-walk.mp4', at: 4.2, crop: [24, 220, 732, 380]},
-        wait: {at: 92 / 30, crop: [24, 612, 732, 322]},
-        rows: {at: 6.5, crop: [80, 1325, 670, 180]},
-        score: {src: 'app/b5-score-land.mp4', size: [936, 498], at: 0, crop: [0, 0, 936, 498]},
-        bubble: {src: 'app/b6-demos-idle.mp4', size: [1098, 890], at: 4.9, crop: [0, 0, 1098, 300]},
+        record: {src: 'app/b3-walk.mp4', size: [780, 1688], at: 4.2, crop: [0, 100, 780, 600]},
+        wait: {at: 1.0, crop: [0, 0, 1170, 700], hold: 4.2},
+        rows: {at: 1.0, crop: [0, 1000, 1170, 560], hold: 4.2},
+        score: {src: 'app/r3/glance-land.mp4', size: [1170, 1650], at: 0, crop: [0, 20, 1170, 630]},
+        bubble: {src: 'app/r3/glance-land.mp4', size: [1170, 1650], at: 3.3, crop: [0, 750, 1170, 300]},
       },
     },
     take_words: VO.d01.words.map((w) => ({text: w.text, start: w.start, end: w.end})),

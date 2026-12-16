@@ -2,6 +2,7 @@ import React from 'react';
 import {Audio, Sequence, staticFile, useVideoConfig} from 'remotion';
 import type {Post} from './data';
 import {Timeline} from './timeline';
+import bedOnsets from './bed-onsets.json';
 import {FPS} from './tokens';
 
 // The mix, as the ad makes it (marketing/video/src/Sound.tsx): the voice on
@@ -38,10 +39,13 @@ export const Sound: React.FC<{tl: Timeline; p: Post}> = ({tl, p}) => {
     }
     return d;
   };
+  // The bed ends on a fade, before a chord that would start in the last second and be cut (review 1, L5).
+  const lastOnset = bedOnsets.onsets.filter((o) => o > end - 1.0 && o < end).pop();
+  const fadeEnd = lastOnset !== undefined ? lastOnset - 0.05 : end;
   const bed = (f: number) => {
     const t = f / FPS;
     const fadeIn = Math.min(1, t / 0.25);
-    const fadeOut = Math.max(0, Math.min(1, (end - t) / 0.8));
+    const fadeOut = Math.max(0, Math.min(1, (fadeEnd - t) / 0.8));
     return (BED_OPEN + (BED_UNDER - BED_OPEN) * duck(t)) * fadeIn * fadeOut;
   };
   return (

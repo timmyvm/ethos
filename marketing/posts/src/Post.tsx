@@ -11,7 +11,7 @@ import {baseView, CardFrame, clampView, Media, Pill, project, TapDisc} from './p
 import {Box, Cue, Direction, El, Layout, layoutScene, Ring as RingT, Scene, View} from './scene';
 import {Sound} from './Sound';
 import {Timeline, timeline, wordTime} from './timeline';
-import {C, FPS, GROUND, LAYOUT, SHADOW, W} from './tokens';
+import {C, FPS, groundOf, LAYOUT, SHADOW, Theme, themeOf, W} from './tokens';
 
 /** `cover`: the still for the post's cover, drawn without captions. */
 export type PostProps = {id: string; cover?: boolean};
@@ -50,7 +50,7 @@ export const PostVideo: React.FC<PostProps> = ({id, cover}) => {
   const dir = DIRECTION[id];
   if (!dir) throw new Error(`No direction for ${id} in src/direction.ts`);
   const tl = useMemo(() => timeline(p), [p]);
-  return <PostStage p={p} dir={dir} tl={tl} captions={p.sound === 'vo'} hideCaptions={!!cover} sound={<Sound tl={tl} p={p} />} />;
+  return <PostStage p={p} dir={dir} tl={tl} captions={p.sound === 'vo'} cover={!!cover} sound={<Sound tl={tl} p={p} />} />;
 };
 
 /**
@@ -58,12 +58,12 @@ export const PostVideo: React.FC<PostProps> = ({id, cover}) => {
  * Example numbers line, the captions and the sound. Day N uses it too, with
  * a post filled from Timothy's numbers (src/DayN.tsx).
  */
-export const PostStage: React.FC<{p: PostT; dir: Direction; tl: Timeline; captions: boolean; hideCaptions?: boolean; sound?: React.ReactNode; overlay?: React.ReactNode}> = ({
+export const PostStage: React.FC<{p: PostT; dir: Direction; tl: Timeline; captions: boolean; cover?: boolean; sound?: React.ReactNode; overlay?: React.ReactNode}> = ({
   p,
   dir,
   tl,
   captions,
-  hideCaptions,
+  cover,
   sound,
   overlay,
 }) => {
@@ -71,11 +71,12 @@ export const PostStage: React.FC<{p: PostT; dir: Direction; tl: Timeline; captio
   const frame = useCurrentFrame();
   const t = frame / FPS;
   const metrics = useMetrics();
-  const scenes = dir.scenes;
+  const scenes = useMemo(() => (cover && dir.coverEls ? [{...dir.scenes[0], els: dir.coverEls}, ...dir.scenes.slice(1)] : dir.scenes), [cover, dir]);
   if (scenes.length !== (p.beats ?? []).length) throw new Error(`${id}: ${scenes.length} scenes for ${(p.beats ?? []).length} beats`);
+  const theme = themeOf(p.format);
   const layouts: Layout[] | null = useMemo(
-    () => (metrics ? scenes.map((s, k) => layoutScene(p, k, s, metrics, {captions})) : null),
-    [metrics, scenes, p, captions],
+    () => (metrics ? scenes.map((s, k) => layoutScene(p, k, s, metrics, {captions, cover, theme})) : null),
+    [metrics, scenes, p, captions, cover, theme],
   );
   // the scene each element's run of scenes starts in
   const runStart = useMemo(() => {
@@ -90,7 +91,7 @@ export const PostStage: React.FC<{p: PostT; dir: Direction; tl: Timeline; captio
     });
   }, [scenes]);
 
-  if (!metrics || !layouts) return <AbsoluteFill style={{background: GROUND}} />;
+  if (!metrics || !layouts) return <AbsoluteFill style={{background: groundOf(theme)}} />;
 
   const starts = tl.starts;
   const last = scenes.length - 1;
@@ -141,26 +142,48 @@ export const PostStage: React.FC<{p: PostT; dir: Direction; tl: Timeline; captio
 
   const app = (s: Scene | undefined) => !!s?.els.some((e) => e.app);
   const exampleOn = app(scenes[k]);
+  // A voiced post's hook is read first, then the captions take its place (review 1, H1).
+  const hookEnd = captions && !cover ? Math.min(starts[1] ?? Infinity, LAYOUT.hookHold) : Infinity;
 
   return (
-    <AbsoluteFill style={{background: GROUND, fontFamily: FONT, color: C.ink, overflow: 'hidden'}}>
-      <StageText t={t} k={k} scenes={scenes} layouts={layouts} starts={starts} p={p} />
+    <AbsoluteFill style={{background: groundOf(theme), fontFamily: FONT, color: theme.ink, overflow: 'hidden'}}>
+      <StageText t={t} k={k} scenes={scenes} layouts={layouts} starts={starts} p={p} theme={theme} hookEnd={hookEnd} />
       {live.map((l) => (
-        <Element key={`${l.el.key}-${l.k}`} l={l} t={t} tl={tl} scenes={scenes} starts={starts} />
+        <Element key={`${l.el.key}-${l.k}`} l={l} t={t} tl={tl} scenes={scenes} starts={starts} theme={theme} />
       ))}
-      <ExampleLabel t={t} k={k} on={exampleOn} wasOn={app(scenes[k - 1])} starts={starts} />
-      {captions && !hideCaptions ? <Captions tl={tl} metrics={metrics} /> : null}
+      <ExampleLabel t={t} k={k} on={exampleOn} wasOn={app(scenes[k - 1])} starts={starts} theme={theme} />
+      {captions && !cover ? <Captions tl={tl} metrics={metrics} from={hookEnd} theme={theme} /> : null}
       {sound}
       {overlay}
     </AbsoluteFill>
   );
 };
 
-/** The beat's on_screen_text as type: the hook is on screen from frame 0. */
-const StageText: React.FC<{t: number; k: number; scenes: Scene[]; layouts: Layout[]; starts: number[]; p: PostT}> = ({t, k, scenes, layouts, starts, p}) => {
+/** A row of type with its numbers in the accent and a leading "POV:" in the format's tone. */
+function richRow(text: string, base: string, theme: Theme): React.ReactNode {
+  const parts = text.split(/(\s+)/);
+  return parts.map((w, i) => {
+    if (/^\s+$/.test(w) || !w) return w;
+    if (i === 0 && w === 'POV:') return <span key={i} style={{color: theme.lead}}>{w}</span>;
+    if (/\d/.test(w) && base !== theme.accent && base !== theme.muted) return <span key={i} style={{color: theme.accent}}>{w}</span>;
+    return w;
+  });
+}
+
+/** The beat's on_screen_text as type: the hook is on screen from frame 0; on a voiced post it leaves at `hookEnd` for the captions. */
+const StageText: React.FC<{t: number; k: number; scenes: Scene[]; layouts: Layout[]; starts: number[]; p: PostT; theme: Theme; hookEnd: number}> = ({
+  t,
+  k,
+  scenes,
+  layouts,
+  starts,
+  p,
+  theme,
+  hookEnd,
+}) => {
   const beats = p.beats!;
-  const same = (a: number, b: number) =>
-    a >= 0 && b < beats.length && beats[a].on_screen_text === beats[b].on_screen_text && (scenes[a].text ?? (a === 0 ? 'hook' : 'stage')) === (scenes[b].text ?? 'stage');
+  const textOf = (j: number) => layouts[j].rows.map((r) => r.text).join('|');
+  const same = (a: number, b: number) => a >= 0 && b < beats.length && textOf(a) === textOf(b) && a !== 0 && b !== 0;
   const blocks: {j: number; style: React.CSSProperties}[] = [];
   const at = (j: number) => {
     // the first scene of a run of scenes with this same type
@@ -169,7 +192,8 @@ const StageText: React.FC<{t: number; k: number; scenes: Scene[]; layouts: Layou
     let e = j;
     while (e < beats.length - 1 && same(e + 1, j)) e++;
     const t0 = s === 0 ? -1 : starts[s];
-    const t1 = e === beats.length - 1 ? Infinity : starts[e + 1] - 0.1;
+    let t1 = e === beats.length - 1 ? Infinity : starts[e + 1] - 0.1;
+    if (j === 0) t1 = Math.min(t1, hookEnd - 0.1);
     const A = arrive(t, t0, {dur: 0.26, blur: 14, scale: 0.97});
     const L = leave(t, t1);
     const blur = A.blur + L.blur;
@@ -180,7 +204,7 @@ const StageText: React.FC<{t: number; k: number; scenes: Scene[]; layouts: Layou
   return (
     <>
       {blocks.map(({j, style}) => (
-        <div key={j} style={{position: 'absolute', inset: 0, transformOrigin: '50% 20%', ...style}}>
+        <div key={j} style={{position: 'absolute', inset: 0, transformOrigin: '50% 38%', ...style}}>
           {layouts[j].rows.map((r, i) => (
             <div
               key={i}
@@ -198,7 +222,7 @@ const StageText: React.FC<{t: number; k: number; scenes: Scene[]; layouts: Layou
                 whiteSpace: 'pre',
               }}
             >
-              {r.text}
+              {richRow(r.text, r.style.color, theme)}
             </div>
           ))}
         </div>
@@ -207,7 +231,7 @@ const StageText: React.FC<{t: number; k: number; scenes: Scene[]; layouts: Layou
   );
 };
 
-const Element: React.FC<{l: Live; t: number; tl: Timeline; scenes: Scene[]; starts: number[]}> = ({l, t, tl, scenes, starts}) => {
+const Element: React.FC<{l: Live; t: number; tl: Timeline; scenes: Scene[]; starts: number[]; theme: Theme}> = ({l, t, tl, scenes, starts, theme}) => {
   const {el, box} = l;
   const fx: React.CSSProperties = {
     opacity: l.opacity,
@@ -218,7 +242,7 @@ const Element: React.FC<{l: Live; t: number; tl: Timeline; scenes: Scene[]; star
   const sceneT = t - starts[l.k];
   const sceneLen = starts[l.k + 1] - starts[l.k];
 
-  if (el.kind === 'pill') return <Pill box={box} style={fx} />;
+  if (el.kind === 'pill') return <Pill box={box} style={fx} theme={theme} />;
   if (el.kind === 'icon') {
     return (
       <Img
@@ -233,7 +257,7 @@ const Element: React.FC<{l: Live; t: number; tl: Timeline; scenes: Scene[]; star
     const p = clamp01((t - starts[l.k]) / 0.7);
     return (
       <div style={{position: 'absolute', left: box.x, top: box.y, width: box.w, height: box.h, ...fx}}>
-        <Draw w={box.w} h={box.h} props={el.props ?? {}} prev={l.prev?.props} p={easeInOutCubic(p)} t={sceneT} len={sceneLen} since={t - l.base} age={t - l.enterT} />
+        <Draw w={box.w} h={box.h} props={el.props ?? {}} prev={l.prev?.props} p={easeInOutCubic(p)} t={sceneT} len={sceneLen} since={t - l.base} age={t - l.enterT} theme={theme} />
       </div>
     );
   }
@@ -269,14 +293,14 @@ const Element: React.FC<{l: Live; t: number; tl: Timeline; scenes: Scene[]; star
     const a = el.crop;
     const b = el.scrollTo;
     const crop = {x: lerp(a.x, b.x, q), y: lerp(a.y, b.y, q), w: lerp(a.w, b.w, q), h: lerp(a.h, b.h, q)};
-    return <Element l={{...l, el: {...el, crop, scrollTo: undefined, view: undefined}, prev: undefined}} t={t} tl={tl} scenes={scenes} starts={starts} />;
+    return <Element l={{...l, el: {...el, crop, scrollTo: undefined, view: undefined, fade: true}, prev: undefined}} t={t} tl={tl} scenes={scenes} starts={starts} theme={theme} />;
   }
   if (prevEl?.crop && el.crop && JSON.stringify(prevEl.crop) !== JSON.stringify(el.crop)) {
     const q = easeInOutCubic((t - starts[l.k]) / 0.75);
     const a = prevEl.crop;
     const b = el.crop;
     const crop = {x: lerp(a.x, b.x, q), y: lerp(a.y, b.y, q), w: lerp(a.w, b.w, q), h: lerp(a.h, b.h, q)};
-    return <Element l={{...l, el: {...el, crop, view: undefined}, prev: {...prevEl, crop, view: undefined}}} t={t} tl={tl} scenes={scenes} starts={starts} />;
+    return <Element l={{...l, el: {...el, crop, view: undefined}, prev: {...prevEl, crop, view: undefined}}} t={t} tl={tl} scenes={scenes} starts={starts} theme={theme} />;
   }
   const viewOf = (e: El, atEnd: boolean): View => {
     const v = e.view ?? baseView(e);
@@ -307,13 +331,14 @@ const Element: React.FC<{l: Live; t: number; tl: Timeline; scenes: Scene[]; star
       ))}
     </>
   );
-  const taps = (el.video?.keys ?? [])
-    .filter((key) => key.tap)
-    .map((key, i) => {
-      const press = cueTime(key.at, l.base, tl)!;
-      const pt = project(el, box, v, key.tap![0], key.tap![1]);
-      return <TapDisc key={i} t={t} x={pt.x} y={pt.y} press={press} />;
-    });
+  const taps = [
+    ...(el.video?.keys ?? []).filter((key) => key.tap).map((key) => ({at: key.at, xy: key.tap!})),
+    ...(el.taps ?? []),
+  ].map((tap, i) => {
+    const press = cueTime(tap.at, l.base, tl)!;
+    const pt = project(el, box, v, tap.xy[0], tap.xy[1]);
+    return <TapDisc key={i} t={t} x={pt.x} y={pt.y} press={press} />;
+  });
   if (el.kind === 'phone') {
     const bezel = 14;
     const r = box.w * 0.13;
@@ -347,8 +372,8 @@ const Element: React.FC<{l: Live; t: number; tl: Timeline; scenes: Scene[]; star
   }
   return (
     <div style={{position: 'absolute', left: 0, top: 0, width: W, height: '100%', ...fx, transformOrigin: `${box.x + box.w / 2}px ${box.y + box.h / 2}px`}}>
-      <CardFrame box={box}>
-        {inner}
+      <CardFrame box={box} radius={el.radius}>
+        <div style={{position: 'absolute', inset: 0, ...(el.fade ? FADE : {})}}>{inner}</div>
         <div style={{position: 'absolute', inset: 0}}>{taps}</div>
       </CardFrame>
       {el.arrow ? (
@@ -360,6 +385,12 @@ const Element: React.FC<{l: Live; t: number; tl: Timeline; scenes: Scene[]; star
   );
 };
 
+/** A scrolling crop fades out over 40 px at its top and bottom, so no line is cut mid-glyph (review 1, L3). */
+const FADE: React.CSSProperties = {
+  WebkitMaskImage: 'linear-gradient(to bottom, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%)',
+  maskImage: 'linear-gradient(to bottom, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%)',
+};
+
 /** A ring on a region of a card: the app's moment mark, terracotta-500. */
 const Ring: React.FC<{el: El; ring: RingT; box: Box; v: View; t: number; at: number}> = ({el, ring, box, v, t, at}) => {
   if (t < at) return null;
@@ -368,7 +399,7 @@ const Ring: React.FC<{el: El; ring: RingT; box: Box; v: View; t: number; at: num
   const b = project(el, box, v, r.x + r.w, r.y + r.h);
   const q = clamp01((t - at) / 0.3);
   const s = lerp(1.12, 1, easeInOutCubic(q));
-  const pad = 10;
+  const pad = ring.pad ?? 14;
   return (
     <div
       style={{
@@ -403,7 +434,7 @@ const Arrow: React.FC<{el: El; box: Box; v: View; t: number; at: number}> = ({el
 };
 
 /** "Example numbers": one place, caption size, muted, for every beat that shows a capture (posts.json look.example_rule). */
-const ExampleLabel: React.FC<{t: number; k: number; on: boolean; wasOn: boolean; starts: number[]}> = ({t, k, on, wasOn, starts}) => {
+const ExampleLabel: React.FC<{t: number; k: number; on: boolean; wasOn: boolean; starts: number[]; theme: Theme}> = ({t, k, on, wasOn, starts, theme}) => {
   let a: number;
   if (on) a = k === 0 || wasOn ? 1 : clamp01((t - starts[k]) / 0.25);
   else a = wasOn ? 1 - clamp01((t - starts[k] + 0.1) / 0.2) : 0;
@@ -419,7 +450,7 @@ const ExampleLabel: React.FC<{t: number; k: number; on: boolean; wasOn: boolean;
         fontWeight: 500,
         fontSize: 34,
         lineHeight: 1,
-        color: C.stone400,
+        color: theme.muted,
         opacity: a,
       }}
     >

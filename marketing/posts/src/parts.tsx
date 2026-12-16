@@ -2,7 +2,7 @@ import React from 'react';
 import {Freeze, Img, OffthreadVideo, staticFile} from 'remotion';
 import {FONT} from './fonts';
 import {Box, El, View} from './scene';
-import {C, EDGE, FPS, R, SHADOW} from './tokens';
+import {C, EDGE, FPS, R, SHADOW, Theme, THEMES} from './tokens';
 
 /** The view that shows a card's whole crop. */
 export function baseView(el: El): View {
@@ -57,8 +57,12 @@ export const CardFrame: React.FC<{box: Box; radius?: number; style?: React.CSSPr
   </div>
 );
 
-/** The ink pill the ad ends on: speakethos.com. */
-export const Pill: React.FC<{box: Box; style?: React.CSSProperties}> = ({box, style}) => (
+/**
+ * The ink pill the ad ends on: speakethos.com. It stands in the picture band,
+ * so it keeps to the lower box (x 120 to 780): 46 px type, about 460 wide.
+ * On the dark ground it turns light.
+ */
+export const Pill: React.FC<{box: Box; style?: React.CSSProperties; theme?: Theme}> = ({box, style, theme = THEMES.walkthrough}) => (
   <div
     style={{
       position: 'absolute',
@@ -74,13 +78,13 @@ export const Pill: React.FC<{box: Box; style?: React.CSSProperties}> = ({box, st
   >
     <div
       style={{
-        background: C.ink,
-        color: '#ffffff',
+        background: theme.pill,
+        color: theme.pillInk,
         borderRadius: 999,
-        padding: '28px 58px',
+        padding: '32px 46px',
         fontFamily: FONT,
-        fontWeight: 600,
-        fontSize: 48,
+        fontWeight: 700,
+        fontSize: 46,
         lineHeight: 1,
         letterSpacing: '-0.005em',
         boxShadow: SHADOW.card,

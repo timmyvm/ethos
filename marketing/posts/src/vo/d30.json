@@ -7,7 +7,7 @@
   {
    "i": 0,
    "text": "Every",
-   "start": 0.0,
+   "start": 0.105,
    "end": 0.36
   },
   {
@@ -253,7 +253,7 @@
   {
    "i": 41,
    "text": "cost",
-   "start": 14.48,
+   "start": 14.785,
    "end": 14.92
   },
   {
@@ -313,13 +313,13 @@
   {
    "i": 51,
    "text": "at",
-   "start": 18.16,
+   "start": 18.46,
    "end": 18.6
   },
   {
    "i": 52,
    "text": "speakethos.com.",
-   "start": 19.42,
+   "start": 18.6,
    "end": 20.06
   }
  ]

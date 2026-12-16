@@ -15,7 +15,7 @@ Day 1 is whatever day you post d01. The plan counts from there.
 - **No face, no AI people.** Allowed: real app screens, type on the plain Ethos stage, sound waves, Demos where the app itself draws him, your voice, and the ad's AI voice (Fraser).
 - **Your voice is in the Day N series.** Its sound is your own answer, played back from the app, so the six Day N posts carry your voice. Every other post goes out without it unless you choose to voice one. If you want the series without your voice, say so before Day 8, and Claude sets your words as captions with no sound.
 - **Demos at moments.** He appears where the app shows him (listening while you record, his line on the result, the Q&A cut-in, Hostile Q&A). He is never pasted into a post as decoration. In the Day N series the recorder is cropped to the topic card and clock, the wait to the transcript and rows, and the result to the score card or the bubble's text, so his own moments stay with d04, d14 and d23.
-- **Our own sound.** Every video carries Ethos's own audio: the AI voice over Ethos's music bed, the bed alone, or your own recording. No trending sounds and no platform music library, so no post waits on a music licence (research 5.3). The bed is AI music, so it rides only on posts with the AI label or on TikTok-only posts; the Day N series carries your take alone.
+- **Our own sound.** Every video carries Ethos's own audio: the AI voice over Ethos's music bed, the bed alone, or your own recording. No trending sounds and no platform music library, so no post waits on a music licence (research 5.3). The bed is AI music, so every post that carries it gets the AI label, as the voice does; the Day N series carries your take alone.
 - **Words.** Practice, lesson, recording, session, the floor. No em dashes. No promised outcomes. No price, no trial, no App Store, no "no sign-up".
 - **The offer is the free plan:** "3 scored recordings a day, free" (`lib/metering.ts:32`, `lib/allowance-copy.ts:29`).
 
@@ -26,10 +26,10 @@ Day 1 is whatever day you post d01. The plan counts from there.
 | App walkthrough (one feature, voiceover and captions) | 6 | 18 to 25 s | AI voice over Ethos's bed | on | Claude |
 | One number explained | 4 | 20 to 25 s | AI voice over Ethos's bed | on | Claude |
 | Day N, measured (your own recordings) | 6 | about 29 s | your take | off | you record, Claude renders |
-| Text POV over an app screen | 4 | 12 s | Ethos's bed | off | Claude |
-| Instagram carousel (7 slides, also a TikTok photo post) | 4 | 7 slides | TikTok: Ethos's bed (d03's sound); Instagram: none | off | Claude |
+| Text POV over an app screen | 4 | 12 s | Ethos's bed | on (AI-made music) | Claude |
+| Instagram carousel (7 slides, also a TikTok photo post) | 4 | 7 slides | TikTok: Ethos's bed (d03's sound); Instagram: none | TikTok on, Instagram off | Claude |
 | Demos moment | 3 | 20 to 24 s | AI voice over Ethos's bed | on | Claude |
-| Answer this in 60 seconds | 3 | 14 s | Ethos's bed | off | Claude |
+| Answer this in 60 seconds | 3 | 14 s | Ethos's bed | on (AI-made music) | Claude |
 
 Why this mix (sources in the research notes, `research.md` in the launch scratch folder):
 
@@ -130,7 +130,7 @@ The 13 voiceovers (Fraser, through Higgsfield) should cost about 15 to 25 credit
 
 ## What the example numbers are
 
-The made-up account's day-1 recording: 62 seconds, 124 words, 7 fillers (um 5, like 1, you know 1), the first at 0:02, pace 145 words a minute, Pausing 72, Filler control 15, Ethos 625. Its day-2 answer: "“um” 2, down from 5." These come from `scripts/look-fixtures.mjs` through the ad's captures (`marketing/video/public/app/manifest.json`). They are never presented as anyone's result, and every frame of them carries "Example numbers". d23's Hostile question is the camera script's stand-in (`scripts/look-hostile.mjs:58-61`), covered by the same line.
+The made-up account's day-1 recording: 62 seconds, 150 words, 7 fillers (um 5, like 1, you know 1), the first at 0:02, pace 145 words a minute, Pausing 75, Filler control 15, Ethos 646, 16 under its line. Its day-2 answer: "“um” 2, down from 5." d19 alone shows the ad's earlier sheet of a 124-word take (Pausing 72), the one transcript that carries all three marks. These come from `scripts/look-fixtures.mjs` through the ad's captures (`marketing/video/public/app/manifest.json`). They are never presented as anyone's result, and every frame of them carries "Example numbers". d23's Hostile question is the camera script's stand-in (`scripts/look-hostile.mjs:58-61`), covered by the same line.
 
 ## Open questions
 

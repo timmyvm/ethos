@@ -17,7 +17,7 @@ export type Cue = number | {word: string; n?: number; dt?: number} | {scene: num
 export type View = {cx: number; cy: number; zoom: number};
 
 export type ClipKey = {at: Cue; clip: number; tap?: [number, number]};
-export type Ring = {box: Box; at?: Cue; radius?: number};
+export type Ring = {box: Box; at?: Cue; radius?: number; pad?: number};
 
 export type El = {
   key: string;
@@ -40,7 +40,13 @@ export type El = {
   rise?: boolean;
   /** The crop moves to this box over the scene: a slow scroll down a screen. */
   scrollTo?: Box;
+  /** Fade the picture's top and bottom 40 px (a scroll's edges, review 1, L3). */
+  fade?: boolean;
   arrow?: {to: [number, number]; at?: Cue};
+  /** Corner radius in video px, for a crop that is itself a card (its own corners). */
+  radius?: number;
+  /** Taps on a still, at a point in source px. */
+  taps?: {at: Cue; xy: [number, number]}[];
   /** The element arrives here (its first scene only); the scene start by default. */
   enter?: Cue;
   /** Width cap in video px. */
@@ -55,47 +61,53 @@ export type El = {
 };
 
 export type LineStyle = {size: number; weight: number; color: string; track?: number; lh?: number; gapAfter?: number};
-export type TextStyle = 'hook' | 'stage' | 'big' | 'list' | 'quote' | 'example' | 'quiet' | 'since' | 'ask';
+export type TextStyle = 'hook' | 'stage' | 'big' | 'list' | 'quote' | 'example' | 'quiet' | 'since' | 'ask' | 'note';
 
 export type Scene = {
   els: El[];
-  /** The type style; 'hook' for the first scene, 'stage' after. */
+  /** The type style; 'hook' for the first scene, 'stage' after (a note on a voiced post). */
   text?: TextStyle;
-  /** Lines of on_screen_text this scene does not set as type (they are drawn instead). */
+  /** Lines of on_screen_text this scene does not set as type (they are drawn instead, or the captions say them). */
   skipLines?: number[];
-  /** Stack the elements under the type (top) or centred in the room left (centre, the default). */
+  /** Set none of the beat's lines: the caption or a card already says them (review 1, M12). */
+  noType?: boolean;
+  /** Stack the elements from the top of the picture band, or centred in its calm part (the default). */
   align?: 'top' | 'centre';
-  /** Centre the type itself in the stage when nothing else stands with it. */
+  /** Kept for old directions: type alone now stands where all type stands. */
   centreText?: boolean;
 };
 
-export type Direction = {scenes: Scene[]; cover?: number};
+/** `coverEls`: the first scene's pictures on the cover still, when its type already says what they say. */
+export type Direction = {scenes: Scene[]; cover?: number; coverEls?: El[]};
 
-export function styleOf(kind: TextStyle, n: number, count: number): LineStyle {
-  const ink = C.ink;
+/** Sizes in video px (review 1, H1: the hook at 90 to 110 px in the middle third). `ink`, `muted`, `accent` come from the format's theme. */
+export function styleOf(kind: TextStyle, n: number, count: number, th: {ink: string; muted: string; accent: string} = {ink: C.ink, muted: C.stone400, accent: C.terracotta700}): LineStyle {
+  const ink = th.ink;
   switch (kind) {
     case 'hook':
-      return {size: 70, weight: 700, color: ink, lh: 1.14, gapAfter: 20};
+      return n === 0 ? {size: 100, weight: 800, color: ink, lh: 1.06, gapAfter: 26} : {size: 50, weight: 600, color: th.muted, lh: 1.2, gapAfter: 12};
     case 'big':
       return n === 0
-        ? {size: 128, weight: 800, color: C.terracotta700, track: -0.005, lh: 1.0, gapAfter: 22}
-        : {size: 58, weight: 600, color: ink, lh: 1.15, gapAfter: 16};
+        ? {size: 168, weight: 800, color: th.accent, track: -0.005, lh: 1.0, gapAfter: 18}
+        : {size: 62, weight: 700, color: ink, lh: 1.12, gapAfter: 14};
     case 'list':
-      return {size: 58, weight: 700, color: ink, lh: 1.15, gapAfter: 26};
+      return {size: 76, weight: 800, color: ink, lh: 1.1, gapAfter: 26};
     case 'quote':
-      return n === 0 ? {size: 78, weight: 700, color: ink, lh: 1.14, gapAfter: 30} : {size: 40, weight: 500, color: C.stone400, lh: 1.2};
+      return n === 0 ? {size: 96, weight: 800, color: ink, lh: 1.06, gapAfter: 26} : {size: 50, weight: 600, color: th.muted, lh: 1.2};
     case 'example':
-      if (n === count - 1) return {size: 34, weight: 500, color: C.stone400, lh: 1.2};
-      return n === 0 ? {size: 52, weight: 600, color: ink, lh: 1.18, gapAfter: 22} : {size: 64, weight: 700, color: C.terracotta700, lh: 1.12, gapAfter: 22};
+      if (n === count - 1) return {size: 38, weight: 500, color: th.muted, lh: 1.2};
+      return n === 0 ? {size: 50, weight: 600, color: ink, lh: 1.18, gapAfter: 16} : {size: 72, weight: 800, color: th.accent, lh: 1.08, gapAfter: 14};
     case 'ask':
-      return {size: 54, weight: 700, color: ink, lh: 1.16, gapAfter: 18};
+      return {size: 80, weight: 800, color: ink, lh: 1.08, gapAfter: 18};
     case 'since':
-      return n === 0 ? {size: 46, weight: 600, color: C.stone500, lh: 1.2, gapAfter: 30} : {size: 60, weight: 700, color: ink, lh: 1.15, gapAfter: 26};
+      return n === 0 ? {size: 50, weight: 600, color: th.muted, lh: 1.2, gapAfter: 26} : {size: 72, weight: 800, color: ink, lh: 1.1, gapAfter: 22};
     case 'quiet':
-      return {size: 46, weight: 500, color: C.stone500, lh: 1.2, gapAfter: 14};
+      return {size: 50, weight: 500, color: th.muted, lh: 1.2, gapAfter: 14};
+    case 'note':
+      return n === 0 ? {size: 56, weight: 700, color: ink, lh: 1.14, gapAfter: 14} : {size: 48, weight: 500, color: th.muted, lh: 1.2, gapAfter: 12};
     case 'stage':
     default:
-      return n === 0 ? {size: 62, weight: 700, color: ink, lh: 1.14, gapAfter: 22} : {size: 48, weight: 500, color: C.stone500, lh: 1.2, gapAfter: 14};
+      return n === 0 ? {size: 86, weight: 800, color: ink, lh: 1.08, gapAfter: 22} : {size: 54, weight: 600, color: th.muted, lh: 1.18, gapAfter: 14};
   }
 }
 
@@ -132,7 +144,7 @@ function greedy(text: string, style: LineStyle, maxW: number, m: Metrics): strin
 
 /** Size of an element at full width, before the stack fits it into the room. */
 export function natural(el: El): [number, number] {
-  if (el.kind === 'pill') return [430, 108];
+  if (el.kind === 'pill') return [520, 124];
   if (el.kind === 'icon') return [260, 260];
   if (el.kind === 'draw' || el.kind === 'fan') return el.size ?? [LAYOUT.stageMax, 400];
   const src = el.crop ? [el.crop.w, el.crop.h] : el.px!;
@@ -142,25 +154,45 @@ export function natural(el: El): [number, number] {
     const sw = ((h - 2 * bezel) * src[0]) / src[1];
     return [sw + 2 * bezel, h];
   }
-  const w = Math.min(el.maxW ?? LAYOUT.cardMax, LAYOUT.stageMax);
+  const w = Math.min(el.maxW ?? LAYOUT.cardMax, 1000);
   return [w, (w * src[1]) / src[0]];
 }
 
 export type Layout = {rows: TextRow[]; boxes: Record<string, Box>; textBottom: number};
 
-export function layoutScene(p: Post, k: number, scene: Scene, m: Metrics, opts: {captions: boolean}): Layout {
+/** On a voiced post a beat's own lines are a note over the captions: the note ends here, the captions take the rest. */
+const NOTE_BOTTOM = LAYOUT.typeBottom - 200;
+
+export function layoutScene(
+  p: Post,
+  k: number,
+  scene: Scene,
+  m: Metrics,
+  opts: {captions: boolean; cover?: boolean; theme?: {ink: string; muted: string; accent: string}},
+): Layout {
   const beat = p.beats![k];
-  const kind: TextStyle = scene.text ?? (k === 0 ? 'hook' : 'stage');
+  let kind: TextStyle = scene.text ?? (k === 0 ? 'hook' : 'stage');
   const all = lines(beat.on_screen_text);
-  const typeLines = all.filter((l, i) => l !== URL_LINE && !(scene.skipLines ?? []).includes(i));
+  let typeLines = scene.noType ? [] : all.filter((l, i) => l !== URL_LINE && !(scene.skipLines ?? []).includes(i));
+  // The cover carries the post's cover text as its hook (review 1, M9).
+  if (opts.cover && k === 0) {
+    // a hook that is the cover text keeps its own second line, which tells what the picture shows (d11)
+    typeLines = typeLines[0] === p.cover_text ? typeLines : [p.cover_text];
+    kind = 'hook';
+  }
+  // A voiced post's later lines stand as a note above the captions.
+  // (a beat with no voice of its own, d14's cut-ins, keeps its type full size: no caption stands under it)
+  const note = opts.captions && k > 0 && !opts.cover && !!beat.vo;
+  if (note && (kind === 'stage' || kind === 'quiet' || kind === 'list' || kind === 'ask')) kind = 'note';
   const rows: TextRow[] = [];
-  let y = LAYOUT.textTop;
+  let y = 0;
   typeLines.forEach((line, n) => {
-    let style = styleOf(kind, n, typeLines.length);
-    if (kind === 'big' && n === 0) {
-      // the number line stands on one line: fitted down, never wrapped
+    let style = styleOf(kind, n, typeLines.length, opts.theme);
+    if ((kind === 'big' || kind === 'hook') && n === 0) {
+      // the number line stands on one line: fitted down, never wrapped; a hook keeps 90 px at least
       const w = m.width(line, style.size, style.weight, style.track ?? -0.012);
-      if (w > LAYOUT.stageMax) style = {...style, size: Math.max(72, (style.size * LAYOUT.stageMax) / w)};
+      if (kind === 'big' && w > LAYOUT.stageMax) style = {...style, size: Math.max(96, (style.size * LAYOUT.stageMax) / w)};
+      if (kind === 'hook' && wrap(line, style, LAYOUT.stageMax, m).length > 3) style = {...style, size: 90};
     }
     const lh = style.size * (style.lh ?? 1.15);
     for (const r of wrap(line, style, LAYOUT.stageMax, m)) {
@@ -170,39 +202,35 @@ export function layoutScene(p: Post, k: number, scene: Scene, m: Metrics, opts: 
     }
     y += n < typeLines.length - 1 ? style.gapAfter ?? 16 : 0;
   });
-  const textBottom = rows.length ? y : LAYOUT.textTop;
-  const bottom = opts.captions ? LAYOUT.zoneBottom : LAYOUT.zoneBottomSilent;
+  // The block is bottom-anchored: its last line ends at the type line, in the middle third.
+  const bottom = note ? NOTE_BOTTOM : LAYOUT.typeBottom;
+  const shift = Math.max(LAYOUT.textTop, bottom - y);
+  rows.forEach((r) => (r.y += shift));
+  const textBottom = rows.length ? shift + y : LAYOUT.typeBottom;
 
   const els = scene.els.filter((e) => e.kind !== 'pill');
   const pill = scene.els.find((e) => e.kind === 'pill');
-  const zoneTop = rows.length ? textBottom + 44 : LAYOUT.textTop;
-  const zoneH = bottom - zoneTop;
+  const zoneTop = LAYOUT.picTop;
+  const zoneH = LAYOUT.picBottom - zoneTop;
   const sizes = els.map(natural);
   const gaps = Math.max(0, els.length - 1) * LAYOUT.gap;
-  const pillH = pill ? natural(pill)[1] + (els.length ? 34 : 0) : 0;
+  const pillH = pill ? natural(pill)[1] + (els.length ? 30 : 0) : 0;
   const sum = sizes.reduce((a, s) => a + s[1], 0);
   const fit = sum > 0 ? Math.min(1, (zoneH - gaps - pillH) / sum) : 1;
   const total = sum * fit + gaps + pillH;
-  let top = scene.align === 'top' ? zoneTop : zoneTop + Math.max(0, (zoneH - total) / 2);
-
-  // Type alone on the stage, away from the hook's place: centre it in the stage.
-  if (!els.length && scene.centreText && rows.length) {
-    const block = textBottom - LAYOUT.textTop + (pill ? pillH + 40 : 0);
-    const shift = Math.max(0, (bottom - LAYOUT.textTop - block) / 2);
-    rows.forEach((r) => (r.y += shift));
-    top = textBottom + shift + 40;
-  }
+  const calm = LAYOUT.picCalm - zoneTop;
+  let top = scene.align === 'top' || total >= calm ? zoneTop : zoneTop + (calm - total) / 2;
 
   const boxes: Record<string, Box> = {};
+  if (pill) {
+    const [w, h] = natural(pill);
+    boxes[pill.key] = {x: (W - w) / 2, y: top, w, h};
+    top += h + (els.length ? 30 : 0);
+  }
   els.forEach((e, i) => {
     const [w, h] = [sizes[i][0] * fit, sizes[i][1] * fit];
     boxes[e.key] = {x: (W - w) / 2, y: top, w, h};
     top += h + LAYOUT.gap;
   });
-  if (pill) {
-    const [w, h] = natural(pill);
-    const py = els.length ? top - LAYOUT.gap + 34 : top;
-    boxes[pill.key] = {x: (W - w) / 2, y: py, w, h};
-  }
   return {rows, boxes, textBottom};
 }

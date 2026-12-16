@@ -31,7 +31,7 @@ const COMP = {walkthrough: 'Walkthrough', one_number: 'OneNumber', pov: 'Pov', a
 const FPS = 30;
 const CONCURRENCY = Number(process.env.RENDER_CONCURRENCY ?? 3);
 /** Cover frames, in seconds, where the first beat is fully in (default 1.0). */
-const COVER = {d04: 1.2, d15: 2.2, d21: 1.6};
+const COVER = {d04: 1.2, d06: 1.45, d11: 1.6, d15: 2.2, d21: 1.6};
 
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
@@ -44,7 +44,8 @@ async function serve() {
   return serveUrl;
 }
 
-const common = {chromeMode: 'headless-shell', logLevel: 'error'};
+// Remotion's static server takes this port, inside this workflow's range for the posts (review 1, L1).
+const common = {chromeMode: 'headless-shell', logLevel: 'error', port: Number(process.env.RENDER_PORT ?? 4476)};
 
 async function still(compId, inputProps, frame, out) {
   const url = await serve();
@@ -58,26 +59,68 @@ function seconds(file) {
 }
 
 function coverText(p, extra) {
+  const both = p.platforms === 'both';
+  const tags = (list) => (list ?? []).join(' ');
   const lines = [
-    `${p.id}, day ${p.day}: ${p.format.replace('_', ' ')} (${p.platforms === 'both' ? 'TikTok and Instagram' : p.platforms === 'tiktok' ? 'TikTok only' : 'Instagram only'})`,
+    `${p.id}, day ${p.day}: ${p.format.replace('_', ' ')} (${both ? 'TikTok and Instagram' : p.platforms === 'tiktok' ? 'TikTok only' : 'Instagram only'})`,
     '',
-    `Cover text: ${p.cover_text}`,
+    p.post_type === 'carousel'
+      ? `Cover: slide 1. Cover text, if asked: ${p.cover_text}`
+      : `Cover: upload ${p.id}-cover.png where the app lets you; otherwise pick the frame at about 1 s. Cover text, if asked: ${p.cover_text}`,
     `TikTok caption: ${p.caption}`,
-    p.caption_ig ? `Instagram caption: ${p.caption_ig}` : 'Instagram: not posted there',
-    `Hashtags: ${(p.hashtags ?? []).join(' ')}`,
-    `AI label: ${p.ai_label ? "on (the voice is generated: TikTok's AI-generated content setting, Instagram's AI info)" : 'off'}`,
+    `TikTok hashtags: ${tags(p.hashtags)}`,
   ];
-  if (p.sound === 'vo') lines.push('Sound: the voiceover and Ethos\'s own bed, mastered. Post as is.');
-  if (p.sound === 'bed')
+  if (p.caption_ig) lines.push(`Instagram caption: ${p.caption_ig}`, `Instagram hashtags: ${tags(p.hashtags_ig ?? p.hashtags)}`);
+  else lines.push('Instagram: not posted there');
+  // posts.json ai_label_rule (review 1, L13): on wherever the sound holds AI audio, the voice or the bed
+  if (p.sound === 'vo') {
     lines.push(
-      'Sound: SILENT ON PURPOSE. This file has no music: add the sound in the app before posting.',
-      `  The plan's audio policy (posts.json audio.policy; research.md 5.3) keeps a promoted post to original audio or TikTok's Commercial Music Library.`,
-      `  If you would rather not pick one, post ${p.id}-bed.mp4 instead: the same video with Ethos's own bed (original sound).`,
+      "AI label: on (the voice and the bed are generated: TikTok's AI-generated content setting, Instagram's AI info)",
+      `Sound: the voiceover and Ethos's own bed, mastered. Post ${p.id}.mp4 as is.`,
     );
-  if (p.sound === 'photo_bed') lines.push("Sound: Instagram, none. TikTok photo post: d03's original sound from Favourites, low (posts.json audio.carousels).");
+  } else if (p.sound === 'bed') {
+    // posts.json audio.policy: original audio only, so the file to post is the one with Ethos's own bed (review 1, M10)
+    lines.push(
+      "AI label: on (the bed is AI-made music: TikTok's AI-generated content setting)",
+      `Sound: post ${p.id}-bed.mp4, the video with Ethos's own bed (original sound, AI-made music). Add no other sound: the plan's audio policy is original audio only (posts.json audio.policy).`,
+      `  ${p.id}.mp4 is the same picture with a silent track, kept only for posts.json audio.bed.swap.`,
+    );
+  } else if (p.sound === 'photo_bed') {
+    lines.push(
+      'AI label: Instagram off (no sound); TikTok photo post on (the bed is AI-made music).',
+      "Sound: Instagram, none. TikTok photo post: d03's original sound from Favourites, low (posts.json audio.bed.carousels).",
+    );
+  } else {
+    lines.push('AI label: off (your own voice).', 'Sound: your own take, as rendered.');
+  }
   if (p.note) lines.push('', `Note: ${p.note}`);
   if (extra) lines.push('', extra);
   return lines.join('\n') + '\n';
+}
+
+/**
+ * A bed post's file to post (posts.json audio.policy): the silent render with
+ * Ethos's own bed under it, faded out before any chord that would start in
+ * the last 1.5 s, lifted through a limiter and mastered as the voiced posts
+ * are, so it lands at about -14.5 LUFS instead of the bed's own -20.5
+ * (review 1, L5).
+ */
+function makeBed(p, final) {
+  mkdirSync(join(OUT, 'raw'), {recursive: true});
+  const len = seconds(final);
+  const bedRaw = join(OUT, 'raw', `${p.id}-bed.mp4`);
+  // fade out before a chord that would start in the last 1.5 s and be cut (src/bed-onsets.json)
+  const onsets = JSON.parse(readFileSync(join(ROOT, 'src/bed-onsets.json'), 'utf8')).onsets;
+  const last = onsets.filter((o) => o > len - 1.5 && o < len).pop();
+  const fadeEnd = last !== undefined ? last - 0.05 : len;
+  execFileSync('ffmpeg', [
+    '-hide_banner', '-loglevel', 'error', '-y', '-i', final, '-i', join(ROOT, 'public/audio/music-bed.flac'),
+    '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy',
+    '-af', `atrim=0:${len.toFixed(3)},afade=t=in:d=0.25,afade=t=out:st=${(fadeEnd - 1.5).toFixed(3)}:d=1.5,volume=5dB,alimiter=limit=0.6:attack=5:release=80:level=false,aresample=48000`,
+    '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', bedRaw,
+  ]);
+  execFileSync('sh', [join(ROOT, 'scripts/master.sh'), bedRaw, join(OUT, `${p.id}-bed.mp4`)], {stdio: 'inherit'});
+  rmSync(bedRaw, {force: true});
 }
 
 async function renderVideo(p) {
@@ -111,15 +154,10 @@ async function renderVideo(p) {
   } else {
     // silent: the picture and a silent AAC track, faststart
     execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', raw, '-c', 'copy', '-movflags', '+faststart', final]);
-    const len = seconds(final);
-    execFileSync('ffmpeg', [
-      '-hide_banner', '-loglevel', 'error', '-y', '-i', final, '-i', join(ROOT, 'public/audio/music-bed.flac'),
-      '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy',
-      '-af', `atrim=0:${len.toFixed(3)},afade=t=in:d=0.25,afade=t=out:st=${(len - 1.5).toFixed(3)}:d=1.5,aresample=48000`,
-      '-c:a', 'aac', '-b:a', '192k', '-shortest', '-movflags', '+faststart', join(OUT, `${p.id}-bed.mp4`),
-    ]);
+    makeBed(p, final);
   }
   rmSync(raw, {force: true});
+  rmSync(join(OUT, 'raw'), {recursive: true, force: true});
   const cover = join(OUT, `${p.id}-cover.png`);
   await still(compId, {...inputProps, cover: true}, Math.round((COVER[p.id] ?? 1.0) * FPS), cover);
   writeFileSync(join(OUT, `${p.id}-cover.txt`), coverText(p));
@@ -180,6 +218,7 @@ async function renderDay(id) {
   await renderMedia({composition, serveUrl: url, inputProps, codec: 'h264', crf: 18, pixelFormat: 'yuv420p', imageFormat: 'jpeg', jpegQuality: 92, audioCodec: 'aac', audioBitrate: '192k', enforceAudioTrack: true, concurrency: CONCURRENCY, outputLocation: raw, overwrite: true, ...common});
   execFileSync('sh', [join(ROOT, 'scripts/master.sh'), raw, join(OUT, `${id}.mp4`)], {stdio: 'inherit'});
   rmSync(raw, {force: true});
+  rmSync(join(OUT, 'raw'), {recursive: true, force: true});
   await still('DayN', inputProps, 30, join(OUT, `${id}-cover.png`));
   writeFileSync(join(OUT, `${id}-cover.txt`), coverText(p, `Day ${day.n}, Timothy's own recordings and numbers (marketing/launch/day-n/day-${nn}.json).`));
   log(`${id}: ${seconds(join(OUT, `${id}.mp4`)).toFixed(2)} s`);
@@ -210,6 +249,21 @@ async function main() {
     const comp = id === 'sample-day' ? 'DayN' : COMP[p.format];
     const props = id === 'sample-day' ? undefined : {id};
     for (const t of times) await still(comp, props, Math.round(Number(t) * FPS), join(OUT, 'stills', `${id}-${t}.png`));
+  } else if (mode === 'bed') {
+    // rebuild <id>-bed.mp4 from an existing out/<id>.mp4
+    for (const id of args) makeBed(posts.find((x) => x.id === id), join(OUT, `${id}.mp4`));
+    rmSync(join(OUT, 'raw'), {recursive: true, force: true});
+  } else if (mode === 'covers') {
+    // every video's cover still and the grid a profile shows (review 1, M9): out/stills/covers-grid.jpg
+    const files = [];
+    for (const p of posts) {
+      if (p.needs_timothy || p.post_type !== 'video') continue;
+      const out = join(OUT, 'stills', `${p.id}-cover.png`);
+      await still(COMP[p.format], {id: p.id, cover: true}, Math.round((COVER[p.id] ?? 1.0) * FPS), out);
+      files.push(out);
+    }
+    execFileSync('montage', [...files, '-tile', '10x2', '-geometry', '216x384+4+4', '-background', '#888', join(OUT, 'stills', 'covers-grid.jpg')]);
+    log('out/stills/covers-grid.jpg');
   } else if (mode === 'sheet') {
     // dev: eight stills across each post, one contact sheet per post (out/stills/<id>-sheet.jpg)
     for (const id of args) {

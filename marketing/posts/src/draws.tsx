@@ -1,7 +1,7 @@
 import React from 'react';
 import {FONT} from './fonts';
 import {clamp01, easeInOutCubic, easeOutCubic, lerp} from './motion';
-import {C, EDGE, R, SHADOW} from './tokens';
+import {C, EDGE, R, SHADOW, Theme, THEMES} from './tokens';
 
 // Drawings on the stage, in the app's ink and accent and nothing else
 // (posts.json assets.stage): a pace axis (d02), the Filler control line
@@ -21,9 +21,23 @@ export type DrawProps = {
   len: number;
   /** Seconds since the drawing's first scene started. */
   since: number;
-  /** Seconds since it arrived (a first scene's drawing is already in on frame 0). */
+  /** Seconds since it arrived (a first scene's drawing starts on frame 0, review 1, H1). */
   age: number;
+  /** The format's ground and inks. */
+  theme?: Theme;
 };
+
+/** The drawing's inks on its format's ground: the dark ground takes the dark theme's (app/globals.css dark). */
+const inks = (th: Theme = THEMES.walkthrough) => ({
+  ink: th.ink,
+  muted: th.muted,
+  accent: th.accent,
+  mark: C.terracotta500,
+  track: th.dark ? 'rgba(242, 242, 242, 0.16)' : C.stone200,
+  ground: th.dark ? '#151414' : '#ffffff',
+  zone: th.dark ? 'rgba(230, 180, 140, 0.16)' : 'rgba(198, 113, 57, 0.14)',
+  dim: th.dark ? 'rgba(242, 242, 242, 0.2)' : 'rgba(32, 30, 29, 0.18)',
+});
 
 const label = (size: number, weight = 500, color: string = C.stone500): React.CSSProperties => ({
   fontFamily: FONT,
@@ -36,7 +50,8 @@ const label = (size: number, weight = 500, color: string = C.stone500): React.CS
 });
 
 /** d02: words a minute from 100 to 200, the 130 to 160 zone shaded, a marker. Natural size 840x330. */
-const PaceAxis: React.FC<DrawProps> = ({w, h, props, prev, p, t}) => {
+const PaceAxis: React.FC<DrawProps> = ({w, h, props, prev, p, t, theme}) => {
+  const K = inks(theme);
   const s = w / 840;
   const lo = 100;
   const hi = 200;
@@ -52,38 +67,44 @@ const PaceAxis: React.FC<DrawProps> = ({w, h, props, prev, p, t}) => {
   const tag = props.tag as string | undefined;
   return (
     <svg width={w} height={h} style={{overflow: 'visible'}}>
-      <rect x={x(b0)} y={axisY - 120 * s} width={(x(b1) - x(b0)) * drawIn} height={120 * s} rx={10 * s} fill="rgba(198, 113, 57, 0.14)" />
-      <line x1={x(b0)} x2={x(b0)} y1={axisY - 120 * s} y2={axisY} stroke={C.terracotta500} strokeWidth={4 * s} opacity={drawIn} />
-      <line x1={x(b1)} x2={x(b1)} y1={axisY - 120 * s} y2={axisY} stroke={C.terracotta500} strokeWidth={4 * s} opacity={drawIn} />
-      <line x1={x(lo)} x2={lerp(x(lo), x(hi), drawIn)} y1={axisY} y2={axisY} stroke={C.ink} strokeWidth={6 * s} strokeLinecap="round" />
+      <rect x={x(b0)} y={axisY - 120 * s} width={(x(b1) - x(b0)) * drawIn} height={120 * s} rx={10 * s} fill={K.zone} />
+      <line x1={x(b0)} x2={x(b0)} y1={axisY - 120 * s} y2={axisY} stroke={K.mark} strokeWidth={4 * s} opacity={drawIn} />
+      <line x1={x(b1)} x2={x(b1)} y1={axisY - 120 * s} y2={axisY} stroke={K.mark} strokeWidth={4 * s} opacity={drawIn} />
+      <line x1={x(lo)} x2={lerp(x(lo), x(hi), drawIn)} y1={axisY} y2={axisY} stroke={K.ink} strokeWidth={6 * s} strokeLinecap="round" />
       {[lo, b0, b1, hi].map((v) => (
-        <g key={v} opacity={clamp01(drawIn * 1.4 - (v - lo) / (hi - lo))}>
-          <line x1={x(v)} x2={x(v)} y1={axisY} y2={axisY + 18 * s} stroke={C.ink} strokeWidth={4 * s} />
+        <g key={v} opacity={clamp01((drawIn - ((v - lo) / (hi - lo)) * 0.6) / 0.4)}>
+          <line x1={x(v)} x2={x(v)} y1={axisY} y2={axisY + 18 * s} stroke={K.ink} strokeWidth={4 * s} />
           <foreignObject x={x(v) - 80 * s} y={axisY + 30 * s} width={160 * s} height={60 * s}>
-            <div style={{...label(38 * s, v === b0 || v === b1 ? 700 : 500, v === b0 || v === b1 ? C.terracotta700 : C.stone500), textAlign: 'center'}}>{v}</div>
+            <div style={{...label(40 * s, v === b0 || v === b1 ? 800 : 600, v === b0 || v === b1 ? K.accent : K.ink), textAlign: 'center'}}>{v}</div>
           </foreignObject>
         </g>
       ))}
       {mv !== undefined ? (
         <g transform={`translate(${x(mv)}, ${lerp(-40 * s, 0, drop)})`} opacity={drop}>
-          <line x1={0} x2={0} y1={axisY - 150 * s} y2={axisY - 14 * s} stroke={inside ? C.ink : C.terracotta700} strokeWidth={5 * s} />
-          <circle cx={0} cy={axisY} r={16 * s} fill={inside ? C.ink : C.terracotta700} stroke="#fff" strokeWidth={5 * s} />
+          <line x1={0} x2={0} y1={axisY - 150 * s} y2={axisY - 14 * s} stroke={inside ? K.ink : K.accent} strokeWidth={5 * s} />
+          <circle cx={0} cy={axisY} r={16 * s} fill={inside ? K.ink : K.accent} stroke={K.ground} strokeWidth={5 * s} />
           {tag ? (
             <foreignObject x={-160 * s} y={axisY - 222 * s} width={320 * s} height={70 * s}>
-              <div style={{...label(52 * s, 800, inside ? C.ink : C.terracotta700), textAlign: 'center'}}>{tag}</div>
+              <div style={{...label(56 * s, 800, inside ? K.ink : K.accent), textAlign: 'center'}}>{tag}</div>
             </foreignObject>
           ) : null}
         </g>
       ) : null}
       <foreignObject x={0} y={axisY + 92 * s} width={w} height={50 * s}>
-        <div style={{...label(34 * s, 500, C.stone400), textAlign: 'center'}}>words a minute</div>
+        <div style={{...label(36 * s, 600, K.muted), textAlign: 'center'}}>words a minute</div>
       </foreignObject>
+      {props.example ? (
+        <foreignObject x={0} y={axisY + 146 * s} width={w} height={50 * s}>
+          <div style={{...label(34 * s, 500, K.muted), textAlign: 'center'}}>Example</div>
+        </foreignObject>
+      ) : null}
     </svg>
   );
 };
 
 /** d07: Filler control against fillers a minute, 100 at 0 falling straight to 0 at 8. Natural size 840x480. */
-const FillerLine: React.FC<DrawProps> = ({w, h, props, t, len}) => {
+const FillerLine: React.FC<DrawProps> = ({w, h, props, t, len, theme}) => {
+  const K = inks(theme);
   const s = Math.min(w / 840, h / 480);
   const ox = (w - 840 * s) / 2;
   const X = (v: number) => ox + (120 + (v / 8) * 660) * s;
@@ -96,33 +117,33 @@ const FillerLine: React.FC<DrawProps> = ({w, h, props, t, len}) => {
   const y1 = lerp(Y(100), Y(0), drawIn);
   return (
     <svg width={w} height={h} style={{overflow: 'visible'}}>
-      <line x1={X(0)} x2={X(8)} y1={Y(0)} y2={Y(0)} stroke={C.stone200} strokeWidth={4 * s} />
-      <line x1={X(0)} x2={X(0)} y1={Y(0)} y2={Y(100)} stroke={C.stone200} strokeWidth={4 * s} />
+      <line x1={X(0)} x2={X(8)} y1={Y(0)} y2={Y(0)} stroke={K.track} strokeWidth={4 * s} />
+      <line x1={X(0)} x2={X(0)} y1={Y(0)} y2={Y(100)} stroke={K.track} strokeWidth={4 * s} />
       {[0, 2, 4, 6, 8].map((v) => (
         <foreignObject key={v} x={X(v) - 50 * s} y={Y(0) + 16 * s} width={100 * s} height={50 * s}>
-          <div style={{...label(36 * s), textAlign: 'center'}}>{v}</div>
+          <div style={{...label(38 * s, 600, K.muted), textAlign: 'center'}}>{v}</div>
         </foreignObject>
       ))}
       {[100, 0].map((v) => (
         <foreignObject key={v} x={X(0) - 120 * s} y={Y(v) - 20 * s} width={100 * s} height={50 * s}>
-          <div style={{...label(36 * s), textAlign: 'right'}}>{v}</div>
+          <div style={{...label(38 * s, 600, K.muted), textAlign: 'right'}}>{v}</div>
         </foreignObject>
       ))}
-      <line x1={X(0)} y1={Y(100)} x2={x1} y2={y1} stroke={C.ink} strokeWidth={9 * s} strokeLinecap="round" />
+      <line x1={X(0)} y1={Y(100)} x2={x1} y2={y1} stroke={K.ink} strokeWidth={9 * s} strokeLinecap="round" />
       {hl > 0 ? (
-        <line x1={X(0)} y1={Y(100)} x2={lerp(X(0), X(8), hl)} y2={lerp(Y(100), Y(0), hl)} stroke={C.terracotta500} strokeWidth={13 * s} strokeLinecap="round" />
+        <line x1={X(0)} y1={Y(100)} x2={lerp(X(0), X(8), hl)} y2={lerp(Y(100), Y(0), hl)} stroke={K.mark} strokeWidth={13 * s} strokeLinecap="round" />
       ) : null}
       {point ? (
         <g opacity={drop} transform={`translate(${X(point[0])}, ${Y(point[1]) - (1 - drop) * 50 * s})`}>
-          <line x1={0} x2={0} y1={0} y2={Y(0) - Y(point[1])} stroke={C.terracotta700} strokeWidth={4 * s} strokeDasharray={`${10 * s} ${8 * s}`} />
-          <circle cx={0} cy={0} r={20 * s} fill={C.terracotta700} stroke="#fff" strokeWidth={6 * s} />
+          <line x1={0} x2={0} y1={0} y2={Y(0) - Y(point[1])} stroke={K.accent} strokeWidth={4 * s} strokeDasharray={`${10 * s} ${8 * s}`} />
+          <circle cx={0} cy={0} r={20 * s} fill={K.accent} stroke={K.ground} strokeWidth={6 * s} />
           <foreignObject x={-240 * s} y={-96 * s} width={260 * s} height={70 * s}>
-            <div style={{...label(56 * s, 800, C.terracotta700), textAlign: 'right'}}>{String(point[1])}</div>
+            <div style={{...label(60 * s, 800, K.accent), textAlign: 'right'}}>{String(point[1])}</div>
           </foreignObject>
         </g>
       ) : null}
       <foreignObject x={X(0)} y={Y(0) + 74 * s} width={X(8) - X(0)} height={50 * s}>
-        <div style={{...label(34 * s, 500, C.stone400), textAlign: 'center'}}>fillers a minute</div>
+        <div style={{...label(36 * s, 600, K.muted), textAlign: 'center'}}>fillers a minute</div>
       </foreignObject>
     </svg>
   );
@@ -131,7 +152,8 @@ const FillerLine: React.FC<DrawProps> = ({w, h, props, t, len}) => {
 type Row = [string, number];
 
 /** d21: the score's 1000 as two halves, each with its parts. Natural size 840x500. */
-const ScoreSplit: React.FC<DrawProps> = ({w, props, t, age}) => {
+const ScoreSplit: React.FC<DrawProps> = ({w, props, t, age, theme}) => {
+  const K = inks(theme);
   const s = w / 840;
   const half = (w - 14 * s) / 2;
   const barH = 112 * s;
@@ -153,13 +175,13 @@ const ScoreSplit: React.FC<DrawProps> = ({w, props, t, age}) => {
               justifyContent: 'space-between',
               alignItems: 'baseline',
               padding: `${12 * s}px ${10 * s}px`,
-              borderBottom: `${2 * s}px solid ${C.stone200}`,
+              borderBottom: `${2 * s}px solid ${K.track}`,
               opacity: a * (dim ? 0.42 : 1),
               transform: `translateY(${(1 - a) * 14 * s}px)`,
             }}
           >
-            <span style={label(34 * s, 500, C.ink)}>{name}</span>
-            <span style={label(36 * s, 800, C.ink)}>{n}</span>
+            <span style={label(38 * s, 500, K.ink)}>{name}</span>
+            <span style={label(40 * s, 800, K.ink)}>{n}</span>
           </div>
         );
       })}
@@ -184,12 +206,12 @@ const ScoreSplit: React.FC<DrawProps> = ({w, props, t, age}) => {
         boxShadow: SHADOW.card,
       }}
     >
-      <span style={label(46 * s, 700, '#ffffff')}>{text}</span>
+      <span style={label(50 * s, 800, '#ffffff')}>{text}</span>
     </div>
   );
   return (
     <div style={{position: 'absolute', inset: 0}}>
-      {bar(0, C.ink, (props.leftLabel as string) ?? '', dimL)}
+      {bar(0, theme?.dark ? '#3a3735' : C.ink, (props.leftLabel as string) ?? '', dimL)}
       {bar(half + 14 * s, C.terracotta700, (props.rightLabel as string) ?? '', false)}
       {list(left, 0, showL, dimL)}
       {list(right, half + 14 * s, showR, false)}
@@ -198,17 +220,26 @@ const ScoreSplit: React.FC<DrawProps> = ({w, props, t, age}) => {
 };
 
 /** answer_this: the topic on a card, and a 1:00 ring that runs down. Natural size 840x700. */
-const PromptCard: React.FC<DrawProps> = ({w, props, since}) => {
+const PromptCard: React.FC<DrawProps> = ({w, props, since, t}) => {
   const s = w / 840;
   const ringAt = props.ringAt as number | undefined;
-  const cardH = 300 * s;
-  const elapsed = ringAt === undefined ? 0 : Math.max(0, since - ringAt);
-  const left = Math.max(0, 60 - elapsed);
-  const shown = Math.ceil(left - 1e-6);
-  const ringIn = ringAt === undefined ? 0 : easeOutCubic(clamp01(elapsed / 0.35));
-  const d = 240 * s;
-  const r = d / 2 - 12 * s;
+  const cardH = 330 * s;
+  // `full`: the cover's clock, a full 1:00 at rest
+  const elapsed = ringAt === undefined || props.full ? 0 : Math.max(0, since - ringAt);
+  let left = Math.max(0, 60 - elapsed);
+  // The last beat sweeps the ring back to a full 1:00 and holds it, so the loop starts where it ends (review 1, L8).
+  const refillAt = props.refillAt as number | undefined;
+  if (refillAt !== undefined && t >= refillAt) {
+    const from = Math.max(0, 60 - Math.max(0, since - t + refillAt - (ringAt ?? 0)));
+    left = lerp(from, 60, easeInOutCubic(clamp01((t - refillAt) / 0.7)));
+  }
+  const shown = Math.min(60, Math.ceil(left - 1e-6));
+  const ringIn = ringAt === undefined ? 0 : ringAt <= 0 || props.full ? 1 : easeOutCubic(clamp01(elapsed / 0.35));
+  const d = 320 * s;
+  const r = d / 2 - 14 * s;
   const circ = 2 * Math.PI * r;
+  const ringOnly = !!props.ringOnly;
+  const ringTop = ringOnly ? 40 * s : cardH + 60 * s;
   return (
     <div style={{position: 'absolute', inset: 0}}>
       <div
@@ -221,28 +252,28 @@ const PromptCard: React.FC<DrawProps> = ({w, props, since}) => {
           borderRadius: R.card * s,
           background: C.raised,
           boxShadow: `${SHADOW.card}, ${EDGE}`,
-          display: 'flex',
+          display: ringOnly ? 'none' : 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           padding: `0 ${56 * s}px`,
           boxSizing: 'border-box',
         }}
       >
-        <div style={{fontFamily: FONT, fontSize: 60 * s, fontWeight: 700, lineHeight: 1.16, letterSpacing: '-0.012em', color: C.ink, textAlign: 'center'}}>
+        <div style={{fontFamily: FONT, fontSize: 64 * s, fontWeight: 800, lineHeight: 1.12, letterSpacing: '-0.012em', color: C.ink, textAlign: 'center'}}>
           {props.prompt as string}
         </div>
       </div>
       {ringAt !== undefined ? (
-        <div style={{position: 'absolute', left: (w - d) / 2, top: cardH + 50 * s, width: d, height: d, opacity: ringIn, transform: `scale(${lerp(0.9, 1, ringIn)})`}}>
+        <div style={{position: 'absolute', left: (w - d) / 2, top: ringTop, width: d, height: d, opacity: ringIn, transform: `scale(${lerp(0.9, 1, ringIn)})`}}>
           <svg width={d} height={d}>
-            <circle cx={d / 2} cy={d / 2} r={r} fill="none" stroke={C.stone200} strokeWidth={14 * s} />
+            <circle cx={d / 2} cy={d / 2} r={r} fill="none" stroke={C.stone200} strokeWidth={18 * s} />
             <circle
               cx={d / 2}
               cy={d / 2}
               r={r}
               fill="none"
               stroke={C.terracotta500}
-              strokeWidth={14 * s}
+              strokeWidth={18 * s}
               strokeLinecap="round"
               strokeDasharray={`${circ} ${circ}`}
               strokeDashoffset={circ * (1 - left / 60)}
@@ -256,7 +287,7 @@ const PromptCard: React.FC<DrawProps> = ({w, props, since}) => {
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              ...label(78 * s, 800, C.ink),
+              ...label(96 * s, 800, C.ink),
               fontVariantNumeric: 'tabular-nums',
             }}
           >
@@ -269,7 +300,8 @@ const PromptCard: React.FC<DrawProps> = ({w, props, since}) => {
 };
 
 /** d15: seven recordings' scores and the middle one, "your line". Natural size 840x430. */
-const SevenBars: React.FC<DrawProps> = ({w, h, props, age}) => {
+const SevenBars: React.FC<DrawProps> = ({w, h, props, age, theme}) => {
+  const K = inks(theme);
   const s = w / 840;
   const scores = (props.scores as number[]) ?? [];
   const sorted = [...scores].sort((a, b) => a - b);
@@ -289,12 +321,12 @@ const SevenBars: React.FC<DrawProps> = ({w, h, props, age}) => {
           const a = easeOutCubic(clamp01((age - 0.1 - i * 0.08) / 0.4));
           const x = 60 * s + i * (bw + gap);
           const y = lerp(base, Y(v), a);
-          return <rect key={i} x={x} y={y} width={bw} height={base - y} rx={14 * s} fill={v === line ? C.ink : 'rgba(32, 30, 29, 0.18)'} />;
+          return <rect key={i} x={x} y={y} width={bw} height={base - y} rx={14 * s} fill={v === line ? K.ink : K.dim} />;
         })}
-        <line x1={30 * s} x2={lerp(30 * s, w - 30 * s, lineIn)} y1={Y(line)} y2={Y(line)} stroke={C.terracotta500} strokeWidth={6 * s} strokeDasharray={`${18 * s} ${12 * s}`} />
+        <line x1={30 * s} x2={lerp(30 * s, w - 30 * s, lineIn)} y1={Y(line)} y2={Y(line)} stroke={K.mark} strokeWidth={6 * s} strokeDasharray={`${18 * s} ${12 * s}`} />
       </svg>
-      <div style={{position: 'absolute', right: 30 * s, top: Y(line) - 64 * s, ...label(40 * s, 700, C.terracotta700), opacity: lineIn}}>your line</div>
-      <div style={{position: 'absolute', left: 0, width: w, top: base + 28 * s, textAlign: 'center', ...label(32 * s, 500, C.stone400)}}>Example</div>
+      <div style={{position: 'absolute', right: 30 * s, top: Y(line) - 64 * s, ...label(44 * s, 800, K.accent), opacity: lineIn}}>your line</div>
+      <div style={{position: 'absolute', left: 0, width: w, top: base + 28 * s, textAlign: 'center', ...label(34 * s, 500, K.muted)}}>Example</div>
     </div>
   );
 };

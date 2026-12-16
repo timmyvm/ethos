@@ -16,6 +16,10 @@ from vo_tts ("a thousand", "speak ethos dot com", "Deemos").
    video/README.md). After a pause (90 ms or more under -45 dBFS, 5 ms
    windows) a word starts at the energy onset, the first window at or over
    -30 dBFS, when that comes before Whisper's start.
+3. Whisper's start can also lead the voice: it puts a word's start at the
+   end of the word before, ahead of the pause between them (review 1, L4).
+   When a word's own span holds a pause (90 ms or more under -45 dBFS)
+   within 0.9 s of its start, it starts at the onset after that pause.
 
 Writes src/vo/<id>.json: {id, file, seconds, text, words: [{i, text, start,
 end}]} and prints any caption word that matched nothing.
@@ -61,8 +65,14 @@ def spoken(token: str) -> list:
     """A written token as the words a voice says for it, lowercase."""
     t = token.lower().strip()
     t = t.replace("’", "'").replace("‘", "'").replace("“", "").replace("”", "")
-    if t.strip(".,:;!?\"'") == "speakethos.com":
+    bare = t.strip(".,:;!?\"' ")
+    if bare == "speakethos.com":
         return ["speak", "ethos", "dot", "com"]
+    # Whisper splits the address into " speakethos" and ".com." (review 1, M1): each half keeps its own spoken words
+    if bare == "speakethos":
+        return ["speak", "ethos"]
+    if bare == "com" and t.lstrip().startswith("."):
+        return ["dot", "com"]
     t = t.replace("q&a", "q and a")
     out = []
     for part in re.split(r"[\s\-]+", t):
@@ -176,6 +186,7 @@ def main():
         db, seconds = energy(audio)
         ON, SIL, PAUSE = -30.0, -45.0, 18
         moved = 0
+        moved_later = 0
         for i in range(len(caption)):
             lo = int((ends[i - 1] if i else 0.0) / 0.005)
             hi = int((starts[i] + 0.05) / 0.005)
@@ -193,6 +204,27 @@ def main():
             if onset is not None and onset < starts[i] and starts[i] - onset < 0.3:
                 starts[i] = round(onset, 3)
                 moved += 1
+                continue
+            # rule 3: a start that Whisper put before a pause (in the last word's tail or in the
+            # silence) moves later, to the onset after that pause
+            k0 = int(starts[i] / 0.005)
+            stop = min(len(db) - 1, k0 + 180, int(ends[i] / 0.005) - 10)
+            run = 0
+            paused = False
+            later = None
+            for k in range(k0, max(k0, stop)):
+                if db[k] < SIL:
+                    run += 1
+                    continue
+                paused = paused or run >= PAUSE
+                if paused and db[k] >= ON:
+                    later = k * 0.005
+                    break
+                if not paused:
+                    run = 0
+            if later is not None and later - starts[i] > 0.05:
+                starts[i] = round(later, 3)
+                moved_later += 1
         words = [{"i": i, "text": caption[i], "start": round(float(starts[i]), 3), "end": round(float(max(ends[i], starts[i] + 0.04)), 3)}
                  for i in range(len(caption))]
         out = {"id": pid, "file": f"audio/vo/{pid}.m4a", "seconds": round(seconds, 3), "text": post["vo_full"], "words": words}
@@ -200,7 +232,7 @@ def main():
             json.dump(out, f, indent=1)
             f.write("\n")
         heard_text = " ".join(w.word.strip() for w in heard)
-        print(f"{pid}: {len(words)} words, {seconds:.2f} s, onsets moved {moved}, missed {missed}")
+        print(f"{pid}: {len(words)} words, {seconds:.2f} s, onsets moved earlier {moved}, later {moved_later}, missed {missed}")
         print(f"   heard: {heard_text}")
 
 

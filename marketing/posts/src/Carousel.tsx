@@ -63,8 +63,9 @@ const Head: React.FC<{text: string; kind: Kind}> = ({text, kind}) => {
               textDecorationColor: tone,
               textDecorationThickness: kind === 'vague' ? 6 : 9,
               textDecorationStyle: kind === 'vague' ? 'wavy' : 'solid',
-              textDecorationSkipInk: kind === 'vague' ? 'none' : 'auto',
-              textUnderlineOffset: kind === 'vague' ? '0.3em' : '0.16em',
+              // drawn whole, clear of the descenders: on the slide about the underline it never breaks (review 1, M4)
+              textDecorationSkipInk: 'none',
+              textUnderlineOffset: kind === 'vague' ? '0.32em' : '0.3em',
               whiteSpace: 'nowrap',
             }}
           >

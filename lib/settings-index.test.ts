@@ -12,7 +12,7 @@ import {
   themeWord,
   withFocus,
 } from "./settings-index";
-import { FAQ, NATIVE_REMINDER_ANSWER, STORED, WHATS_NEW, faqFor, problemMailto } from "@/content/settings-help";
+import { FAQ, NATIVE_CANCEL_ANSWER, NATIVE_CANCEL_ANSWER_TRIAL, NATIVE_REMINDER_ANSWER, STORED, WHATS_NEW, faqFor, problemMailto } from "@/content/settings-help";
 import { BANNED_PHRASES, HYPE_PHRASES, gymWord } from "./register";
 
 /* Settings, done properly (#479): the index's values, the shared rules,
@@ -145,6 +145,26 @@ describe("Help's words", () => {
     expect(without.map((f) => f.q)).toEqual(FAQ.map((f) => f.q).filter((q) => q !== "Why didn't my reminder come?"));
     expect(without.map((f) => f.a).join(" ")).not.toMatch(/reminder/i);
     expect(faqFor(false, false)).toBe(FAQ);
+  });
+
+  it("says what a cancelled free trial keeps where the app sells one, and only there (paywall v2 plan 3.2)", () => {
+    const cancel = (faq: readonly { q: string; a: string }[]) => faq.find((f) => f.q === "How do I cancel Premium?")?.a;
+    expect(cancel(faqFor(true))).toBe(NATIVE_CANCEL_ANSWER);
+    expect(cancel(faqFor(true, true, false))).toBe(NATIVE_CANCEL_ANSWER);
+    expect(cancel(faqFor(true, true, true))).toBe(NATIVE_CANCEL_ANSWER_TRIAL);
+    expect(cancel(faqFor(true, false, true))).toBe(NATIVE_CANCEL_ANSWER_TRIAL);
+    // The web's answer is the web's, whatever is asked.
+    expect(faqFor(false, true, true)).toBe(FAQ);
+    expect(NATIVE_CANCEL_ANSWER_TRIAL).toBe(
+      "Settings, Plan, Manage plan, then Manage subscription, which opens Apple's subscriptions. Cancel there. Cancelled in a free trial, Premium runs to the trial's last day. A paid month runs to its end."
+    );
+    expect(NATIVE_CANCEL_ANSWER_TRIAL).not.toContain("\u2014");
+    expect(gymWord(NATIVE_CANCEL_ANSWER_TRIAL)).toBeNull();
+    for (const word of [...BANNED_PHRASES, ...HYPE_PHRASES]) expect(NATIVE_CANCEL_ANSWER_TRIAL.toLowerCase()).not.toContain(word);
+    // Settings' Help page asks the switch, with the shell's agent, once the bridge has said native.
+    const page = readFileSync("app/settings/help/page.tsx", "utf8");
+    expect(page).toMatch(/native && paywallV2Here\(native, navigator\.userAgent\)/);
+    expect(page).toMatch(/faqFor\(native, reminders, trial\)/);
   });
 
   it("keeps the FAQ short and what's new to a few lines", () => {

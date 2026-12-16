@@ -32,8 +32,26 @@ export const NATIVE_REMINDER_ANSWER =
 export const NATIVE_CANCEL_ANSWER =
   "Settings, Plan, Manage plan, then Manage subscription, which opens Apple's subscriptions. Cancel there. Premium runs to the end of the month you paid for.";
 
-/** The FAQ as this phone reads it: inside the app, the reminder's answer names no Home Screen (#570), and cancelling is Apple's (C1). */
-export function faqFor(native: boolean, reminders = true): readonly { q: string; a: string }[] {
+/**
+ * The same answer where the app sells a free trial (paywall v2 plan 3.2,
+ * behind lib/app-money.ts `paywallV2Here`): "the month you paid for" is
+ * wrong during a trial, so the last sentence says both. True from the
+ * code: a cancelled App Store plan keeps Premium to its `expires_at`,
+ * a trial's last day included, and only a refund ends it sooner
+ * (lib/apple-plan.ts `appleEntitledUntil`, pinned with auto-renew off in
+ * lib/apple-billing.test.ts).
+ */
+export const NATIVE_CANCEL_ANSWER_TRIAL = NATIVE_CANCEL_ANSWER.replace(
+  "Premium runs to the end of the month you paid for.",
+  "Cancelled in a free trial, Premium runs to the trial's last day. A paid month runs to its end."
+);
+
+/**
+ * The FAQ as this phone reads it: inside the app, the reminder's answer
+ * names no Home Screen (#570), and cancelling is Apple's (C1), with the
+ * trial's sentence where the sheet sells one (`trial`, paywall v2).
+ */
+export function faqFor(native: boolean, reminders = true, trial = false): readonly { q: string; a: string }[] {
   if (!native) return FAQ;
   /* A build that can't ring a reminder has no reminder to answer for (review fix F6). */
   const asked = reminders ? FAQ : FAQ.filter((f) => f.q !== "Why didn't my reminder come?");
@@ -41,7 +59,7 @@ export function faqFor(native: boolean, reminders = true): readonly { q: string;
     f.q === "Why didn't my reminder come?"
       ? { ...f, a: NATIVE_REMINDER_ANSWER }
       : f.q === "How do I cancel Premium?"
-        ? { ...f, a: NATIVE_CANCEL_ANSWER }
+        ? { ...f, a: trial ? NATIVE_CANCEL_ANSWER_TRIAL : NATIVE_CANCEL_ANSWER }
         : f
   );
 }
@@ -111,7 +129,8 @@ export const STORED: {
     { label: "These settings", note: "Theme, sound, text size and the rest." },
     { label: "Your sign-in", note: "The session that keeps you signed in." },
     { label: "A recording still sending", note: "Until it reaches the server." },
-    { label: "Reminders in the iPhone app", note: "The hour they ring at." },
+    // A free trial's reminder (paywall v2, lib/native-reminders.ts TRIAL_ID) holds its day and the trial's end, and outlives Off and account deletion: the privacy page says so.
+    { label: "Reminders in the iPhone app", note: "The hour they ring at, and a free trial's dates if you ask for its reminder." },
   ],
   services: [
     { label: "Supabase", note: "Your account, the database and the audio." },

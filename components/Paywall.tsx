@@ -10,7 +10,8 @@ import { Stair } from "@/components/premium/Stair";
 import { Overlay, useOverlayClose } from "@/components/ui/Overlay";
 import { TapTick } from "@/components/ui/TapTick";
 import { FREE_ALLOWANCE, SCORED_BENEFIT } from "@/lib/allowance-copy";
-import { checkoutHere, codeHere, ladderHere, portalHere, premiumOffered } from "@/lib/app-money";
+import { AppSheetV2 } from "@/components/premium/AppSheetV2";
+import { checkoutHere, codeHere, ladderHere, paywallV2Here, portalHere, premiumOffered } from "@/lib/app-money";
 import { useAttempts } from "@/lib/attempt";
 import { currentPath, openPortal, startCheckout } from "@/lib/billing-client";
 import {
@@ -195,13 +196,8 @@ const LADDER_RISE_DELAY_MS = 180;
 /** A code typed into the sheet and not yet sent. Memory only: a reload starts clean. */
 let keptCode = "";
 
-export function Paywall({
-  headline = "Premium opens everything",
-  taste,
-  onClose,
-  onUnlocked,
-  returnTo,
-}: {
+/** What every opener hands the sheet, v1 or v2. */
+export interface PaywallProps {
   /**
    * What was tapped ("Premium games", "Full history · premium"). The
    * sheet no longer prints it under the mark (D40); every opener still
@@ -236,7 +232,34 @@ export function Paywall({
    * on /rep) names one that does: the stored recording, or You.
    */
   returnTo?: string;
-}) {
+}
+
+/**
+ * The gate (paywall v2 plan, section 6): the app's Premium sheet v2
+ * (components/premium/AppSheetV2.tsx) where `NEXT_PUBLIC_APP_PAYWALL_V2`
+ * draws it (lib/app-money.ts `paywallV2Here`: the app, a build that
+ * carries the App Store's purchase, Premium offered, and the flag's stage
+ * for this shell's version); v1, below and unchanged, everywhere else,
+ * the web included. Decided once, when the sheet mounts, as v1 decides
+ * `native` and `sells`: the sheet only ever renders on the client, after
+ * a tap or a return (LazyPaywall, ssr off). With the flag unset this
+ * draws v1 byte for byte (scripts/check-app-money.mjs, the golden).
+ */
+export function Paywall(p: PaywallProps) {
+  const [v2] = useState(
+    () => isNativeApp() && storeAvailable() && premiumOffered(true) && paywallV2Here(true, navigator.userAgent)
+  );
+  return v2 ? <AppSheetV2 {...p} /> : <PaywallV1 {...p} />;
+}
+
+/** The Premium sheet as it was before v2: the web's, and the app's wherever v2 is not drawn. */
+function PaywallV1({
+  headline = "Premium opens everything",
+  taste,
+  onClose,
+  onUnlocked,
+  returnTo,
+}: PaywallProps) {
   // Dates are this device's, read once when the sheet opens: the sheet
   // only ever renders on the client, after a tap.
   const [today] = useState(() => new Date());

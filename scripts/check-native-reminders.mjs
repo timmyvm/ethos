@@ -15,7 +15,13 @@
  *   - launch with it on: booked again without a prompt; a tap on a
  *     reminder opens Today;
  *   - a build without the plugin: no switch;
- *   - a browser keeps the web's page.
+ *   - a browser keeps the web's page;
+ *   - the free trial's reminder (paywall v2, plan 5.4): the re-check at
+ *     launch and on a return asks iOS's pending list and never StoreKit
+ *     while no trial reminder is held; with one held it reads the phone's
+ *     entitlements and takes it when the plan will not renew, has gone or
+ *     has renewed (in Sandbox only when it will not renew); the daily
+ *     booking and its Off leave it; a tap on it opens Settings, Plan.
  *
  * Shots (LOOK_OUT=dir): Settings, Notifications (off, on, denied, the
  * kept hour) and Help's answer, 390x844 and 320x568, light and dark.
@@ -45,8 +51,15 @@ const browser = await chromium.launch({ args: ["--font-render-hinting=none"] });
  * `perm: "missing"` for a build without the plugin. `hour` seeds the
  * reminder's hour on the phone. Seeded once a tab, so a page's own writes
  * survive its navigations.
+ *
+ * For the trial's legs: `pending` is what iOS already holds to ring (a
+ * trial reminder booked on an earlier visit), kept as iOS keeps it across
+ * navigations; `store` puts capgo's NativePurchases and Capacitor's App on
+ * the bridge, with `store.purchases` as StoreKit's current entitlements
+ * (`window.__ln.purchases`, changeable mid-leg) and the shell's daily
+ * store check already made today, so every getPurchases is the re-check's.
  */
-async function open({ theme = "light", native = true, perm = "prompt", answer = "granted", hour = null, size = [390, 844] }) {
+async function open({ theme = "light", native = true, perm = "prompt", answer = "granted", hour = null, size = [390, 844], pending = [], store = null }) {
   const context = await browser.newContext({
     viewport: { width: size[0], height: size[1] }, deviceScaleFactor: 1, isMobile: true, hasTouch: true,
     locale: "en-AU", timezoneId: "Australia/Melbourne", colorScheme: theme, serviceWorkers: "block",
@@ -57,27 +70,45 @@ async function open({ theme = "light", native = true, perm = "prompt", answer = 
     content: `if (!sessionStorage.getItem("p5.seeded")) {
       (${seed.toString()})(${JSON.stringify({ theme, session })});
       ${hour === null ? "" : `{ const p = JSON.parse(localStorage.getItem("ethos.prefs") || "{}"); p.reminderHour = ${hour}; localStorage.setItem("ethos.prefs", JSON.stringify(p)); }`}
+      ${store ? `{ const d = new Date(); localStorage.setItem("ethos.store.checked", d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0")); }` : ""}
       sessionStorage.setItem("p5.seeded", "1");
     }`,
   });
   if (native) {
     await context.addInitScript(
-      ({ perm, answer }) => {
-        const ln = (window.__ln = { calls: [], listeners: {}, perm: sessionStorage.getItem("p5.perm") ?? perm });
+      ({ perm, answer, pending, store }) => {
+        const ln = (window.__ln = { calls: [], listeners: {}, app: {}, perm: sessionStorage.getItem("p5.perm") ?? perm });
         const methods = ["checkPermissions", "requestPermissions", "schedule", "cancel", "getPending", "removeListener"];
+        // What iOS holds to ring, by id, as getPending hands it back (dates as strings); kept across the tab's navigations.
+        ln.pending = JSON.parse(sessionStorage.getItem("p5.pending") ?? JSON.stringify(pending));
+        const keep = () => sessionStorage.setItem("p5.pending", JSON.stringify(ln.pending));
+        ln.purchases = JSON.parse(sessionStorage.getItem("p5.purchases") ?? JSON.stringify(store?.purchases ?? []));
+        const npMethods = ["getProducts", "purchaseProduct", "finishTransaction", "getPurchases", "restorePurchases", "manageSubscriptions", "getUnfinishedTransactions", "removeListener"];
+        const callback = { name: "addListener", rtype: "callback" };
         // What the shell injects before the page's first script.
         window.webkit = { messageHandlers: { bridge: { postMessage() {} } } };
         window.Capacitor = {
           isNativePlatform: () => true,
           getPlatform: () => "ios",
           Plugins: {},
-          PluginHeaders:
-            perm === "missing"
-              ? []
-              : [{ name: "LocalNotifications", methods: [...methods.map((name) => ({ name, rtype: "promise" })), { name: "addListener", rtype: "callback" }] }],
+          PluginHeaders: [
+            ...(perm === "missing" ? [] : [{ name: "LocalNotifications", methods: [...methods.map((name) => ({ name, rtype: "promise" })), callback] }]),
+            ...(store
+              ? [
+                  { name: "NativePurchases", methods: [...npMethods.map((name) => ({ name, rtype: "promise" })), callback] },
+                  { name: "App", methods: [{ name: "removeListener", rtype: "promise" }, callback] },
+                ]
+              : []),
+          ],
           nativePromise(plugin, method, options) {
             const shown = JSON.parse(JSON.stringify(options ?? {}));
             ln.calls.push({ plugin, method, options: shown, t: performance.now(), path: location.pathname });
+            if (store && plugin === "NativePurchases") {
+              if (method === "getPurchases") return Promise.resolve({ purchases: ln.purchases });
+              if (method === "getUnfinishedTransactions") return Promise.resolve({ transactions: [] });
+              return Promise.resolve({});
+            }
+            if (store && plugin === "App") return Promise.resolve({});
             if (plugin !== "LocalNotifications") return Promise.reject({ code: "UNIMPLEMENTED" });
             if (method === "checkPermissions") return Promise.resolve({ display: ln.perm });
             if (method === "requestPermissions") {
@@ -85,17 +116,30 @@ async function open({ theme = "light", native = true, perm = "prompt", answer = 
               sessionStorage.setItem("p5.perm", ln.perm);
               return Promise.resolve({ display: ln.perm });
             }
-            if (method === "schedule") return Promise.resolve({ notifications: (options.notifications ?? []).map((n) => ({ id: n.id })) });
+            if (method === "schedule") {
+              // iOS replaces a pending request with the same id.
+              for (const n of shown.notifications ?? []) ln.pending = [...ln.pending.filter((p) => p.id !== n.id), n];
+              keep();
+              return Promise.resolve({ notifications: (options.notifications ?? []).map((n) => ({ id: n.id })) });
+            }
+            if (method === "cancel") {
+              const ids = new Set((shown.notifications ?? []).map((n) => n.id));
+              ln.pending = ln.pending.filter((p) => !ids.has(p.id));
+              keep();
+              return Promise.resolve({});
+            }
+            if (method === "getPending") return Promise.resolve({ notifications: ln.pending });
             return Promise.resolve({});
           },
           nativeCallback(plugin, method, options, cb) {
             ln.calls.push({ plugin, method, options: JSON.parse(JSON.stringify(options ?? {})), path: location.pathname });
             if (plugin === "LocalNotifications" && method === "addListener") ln.listeners[options.eventName] = cb;
+            if (plugin === "App" && method === "addListener") ln.app[options.eventName] = cb;
             return String(ln.calls.length);
           },
         };
       },
-      { perm, answer }
+      { perm, answer, pending, store }
     );
   }
   const page = await context.newPage();
@@ -110,7 +154,7 @@ const settle = async (page) => {
   await sleep(700);
 };
 const calls = (page, method) => page.evaluate((m) => window.__ln.calls.filter((c) => c.plugin === "LocalNotifications" && (!m || c.method === m)), method);
-const lastBooking = async (page) => (await calls(page, "schedule")).filter((c) => c.options.notifications?.[0]?.id !== 4399).at(-1)?.options.notifications ?? [];
+const lastBooking = async (page) => (await calls(page, "schedule")).filter((c) => ![4399, 4390].includes(c.options.notifications?.[0]?.id)).at(-1)?.options.notifications ?? [];
 const shot = async (page, name) => {
   if (OUT) await page.screenshot({ path: `${OUT}/${name}.png` });
 };
@@ -290,6 +334,138 @@ for (const theme of ["light", "dark"]) {
   ok("browser: Notifications keeps its switch and says nothing of the phone", (await page.getByRole("switch", { name: /Daily reminder/ }).count()) === 1 && !/on this phone with Ethos closed|later update/.test(body));
   await shot(page, "notifications-web-light-390");
   await context.close();
+}
+
+/*
+ * The free trial's reminder (paywall v2, plan 5.4). Booked on an earlier
+ * visit (the trial's "You're in" or Settings, Plan, from a tap), so iOS
+ * holds it when the app opens; the re-check is what these legs walk.
+ */
+{
+  const DAY = 86_400_000;
+  const PRODUCT = "com.speakethos.app.premium.monthly";
+  const end = new Date(Date.now() + 5 * DAY + 3_600_000);
+  const at = new Date(end.getTime() - 2 * DAY);
+  at.setHours(9, 0, 0, 0);
+  const trial = (environment) => ({
+    id: 4390,
+    title: "Demos checked the calendar",
+    body: `Your free trial of Ethos Premium ends ${end.toLocaleDateString("en-AU", { weekday: "short", day: "numeric", month: "short", timeZone: "Australia/Melbourne" }).replace(",", "")}.`,
+    schedule: { at: at.toISOString(), allowWhileIdle: true },
+    sound: "default",
+    threadIdentifier: "ethos-trial",
+    extra: { kind: "ethos-trial", url: "/settings/plan", end: end.toISOString(), ...(environment ? { environment } : {}) },
+  });
+  /** capgo's iOS transaction for the plan (TransactionHelpers.swift): the trial, renewing unless `over` says otherwise. */
+  const plan = (over = {}) => ({
+    transactionId: "2000000999000002",
+    productIdentifier: PRODUCT,
+    jwsRepresentation: "eyJ.check.jws",
+    purchaseDate: new Date(end.getTime() - 7 * DAY).toISOString(),
+    expirationDate: end.toISOString(),
+    environment: "Production",
+    willCancel: false,
+    ...over,
+  });
+  const held = (page) => page.evaluate(() => window.__ln.pending.some((p) => p.id === 4390));
+  const storeAsked = async (page) => (await page.evaluate(() => window.__ln.calls.filter((c) => c.plugin === "NativePurchases" && c.method === "getPurchases"))).length;
+  const trialCancels = async (page) => (await calls(page, "cancel")).filter((c) => (c.options.notifications ?? []).some((n) => n.id === 4390));
+  const looks = async (page) => (await calls(page, "getPending")).length;
+  const back = async (page) => {
+    await page.evaluate(() => window.__ln.app.appStateChange?.({ isActive: true }));
+    await sleep(900);
+  };
+  const launch = async (opts) => {
+    const run = await open({ perm: "granted", store: { purchases: [] }, ...opts });
+    await run.page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
+    await settle(run.page);
+    await sleep(1200);
+    return run;
+  };
+
+  /* No trial reminder held: one look at iOS's list, never StoreKit, at launch and on a return. */
+  {
+    const { context, page, errors } = await launch({ store: { purchases: [plan()] } });
+    ok("trial: with none held, launch looks at iOS's pending list and never asks StoreKit", (await looks(page)) >= 1 && (await storeAsked(page)) === 0, `${await looks(page)} looks, ${await storeAsked(page)} StoreKit reads`);
+    const listening = await page.evaluate(() => typeof window.__ln.app.appStateChange === "function");
+    ok("trial: the shell listens for a return to the app", listening);
+    const before = await looks(page);
+    await back(page);
+    ok("trial: with none held, a return looks again and still never asks StoreKit", (await looks(page)) === before + 1 && (await storeAsked(page)) === 0, `${(await looks(page)) - before} looks, ${await storeAsked(page)} StoreKit reads`);
+    ok("trial: no page errors with the store on the bridge", errors.length === 0, errors.join(" | "));
+    await context.close();
+  }
+
+  /* Held, the trial running and renewing: kept, StoreKit read once. */
+  {
+    const { context, page } = await launch({ pending: [trial()], store: { purchases: [plan()] } });
+    ok("trial: held while the trial will renew: launch reads StoreKit once and keeps it", (await storeAsked(page)) === 1 && (await held(page)) && (await trialCancels(page)).length === 0, `${await storeAsked(page)} reads`);
+    // Cancelled in the phone's Settings meanwhile, and gone from the entitlements: the return takes it, and only it.
+    await page.evaluate(() => {
+      window.__ln.purchases = [];
+    });
+    await back(page);
+    const gone = await trialCancels(page);
+    ok("trial: a return after the plan has gone takes it, and only it", !(await held(page)) && gone.length === 1 && gone[0].options.notifications.length === 1, JSON.stringify(gone.map((c) => c.options)));
+    await context.close();
+  }
+
+  /* Held, StoreKit says the plan will not renew (needs the phone's fields: WP1's toStoreTransaction). */
+  {
+    const { context, page } = await launch({ pending: [trial()], store: { purchases: [plan({ willCancel: true })] } });
+    ok("trial: held, and the plan will not renew (willCancel true): launch takes it", !(await held(page)) && (await trialCancels(page)).length === 1);
+    await context.close();
+  }
+
+  /* Held, StoreKit cannot say (willCancel null): kept. */
+  {
+    const { context, page } = await launch({ pending: [trial()], store: { purchases: [plan({ willCancel: null })] } });
+    ok("trial: held, and StoreKit can't say whether it renews (willCancel null): kept", (await held(page)) && (await storeAsked(page)) === 1);
+    await context.close();
+  }
+
+  /* Held, no current entitlement: taken. */
+  {
+    const { context, page } = await launch({ pending: [trial()], store: { purchases: [] } });
+    ok("trial: held, and no current entitlement for the plan: launch takes it", !(await held(page)) && (await trialCancels(page)).length === 1);
+    await context.close();
+  }
+
+  /* Held, the plan already renewed past the trial's end (needs the phone's fields: WP1's toStoreTransaction). */
+  {
+    const renewed = new Date(end.getTime() + 30 * DAY).toISOString();
+    const { context, page } = await launch({ pending: [trial()], store: { purchases: [plan({ expirationDate: renewed })] } });
+    ok("trial: held, and the plan has renewed past the trial's end: launch takes it", !(await held(page)) && (await trialCancels(page)).length === 1);
+    await context.close();
+  }
+
+  /* Sandbox, where a week runs in minutes: no entitlement keeps it; only willCancel true takes it. */
+  {
+    const { context, page } = await launch({ pending: [trial("Sandbox")], store: { purchases: [] } });
+    ok("trial: Sandbox, and no current entitlement: kept (periods there run in minutes)", (await held(page)) && (await storeAsked(page)) === 1);
+    await context.close();
+  }
+
+  /* Beside the daily reminder: booked and switched Off around it. */
+  {
+    const { context, page, errors } = await launch({ pending: [trial()], store: { purchases: [plan()] }, hour: 18 });
+    judge("trial held: the daily reminder at launch, 6 pm", await lastBooking(page), [18, 19, 20]);
+    const dailyCancels = (await calls(page, "cancel")).filter((c) => (c.options.notifications ?? []).length === 28);
+    ok("trial: the daily booking clears only the 28 daily ids and leaves it", (await held(page)) && dailyCancels.length >= 1 && dailyCancels.every((c) => !c.options.notifications.some((n) => n.id === 4390)) && (await trialCancels(page)).length === 0);
+    ok("trial: iOS holds the daily ones and the trial's, at most 29 of its 64", (await page.evaluate(() => window.__ln.pending.length)) >= 28 && (await page.evaluate(() => window.__ln.pending.length)) <= 29, `${await page.evaluate(() => window.__ln.pending.length)} held`);
+    await page.goto(`${BASE}/settings/notifications`, { waitUntil: "networkidle" });
+    await settle(page);
+    await page.getByRole("switch", { name: /Daily reminder/ }).click({ timeout: 3000 }).catch(() => {});
+    await sleep(900);
+    const ids = await page.evaluate(() => window.__ln.pending.map((p) => p.id));
+    ok("trial: the daily reminder Off clears every daily id and leaves the trial's", ids.length === 1 && ids[0] === 4390 && (await trialCancels(page)).length === 0, JSON.stringify(ids));
+    // A tap on the trial's reminder opens Settings, Plan.
+    await page.evaluate(() => window.__ln.listeners.localNotificationActionPerformed?.({ actionId: "tap", notification: { id: 4390, extra: { kind: "ethos-trial", url: "/settings/plan" } } }));
+    await page.waitForURL((u) => u.pathname === "/settings/plan", { timeout: 8000 }).catch(() => {});
+    ok("trial: a tap on its reminder opens Settings, Plan", new URL(page.url()).pathname === "/settings/plan", page.url());
+    ok("trial: no page errors beside the daily reminder", errors.length === 0, errors.join(" | "));
+    await context.close();
+  }
 }
 
 await browser.close();

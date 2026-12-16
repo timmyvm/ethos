@@ -87,6 +87,8 @@ import {
   isoPeriod,
   manageSubscriptions,
   onTransaction,
+  periodOf,
+  premiumIntroPeriod,
   products,
   purchase,
   purchaseRefusal,
@@ -95,7 +97,10 @@ import {
   restorePlan,
   startStore,
   storeAvailable,
+  toIntroOffer,
   toStoreTransaction,
+  toTrialFacts,
+  verifyTransactions,
 } from "./native-store";
 
 type Answer = { status: number; body?: Record<string, unknown> } | "offline";
@@ -171,7 +176,7 @@ describe("what the store answers, mapped", () => {
     const out = await products([PREMIUM_PRODUCT_ID]);
     expect(out).toEqual({
       status: "ok",
-      products: [{ id: PREMIUM_PRODUCT_ID, title: "Ethos Premium", displayPrice: "US$9.99", price: 9.99, currencyCode: "USD", period: "P1M" }],
+      products: [{ id: PREMIUM_PRODUCT_ID, title: "Ethos Premium", displayPrice: "US$9.99", price: 9.99, currencyCode: "USD", period: "P1M", intro: null, introEligibility: 0 }],
     });
     expect(isoPeriod({ numberOfUnits: 1, unitString: "month" })).toBe("P1M");
     expect(isoPeriod({ numberOfUnits: 1, unit: 3 })).toBe("P1Y");
@@ -198,9 +203,278 @@ describe("what the store answers, mapped", () => {
   });
 
   it("hands the server only a signed transaction, its account token in lower case", () => {
-    expect(toStoreTransaction(h.tx("1"))).toEqual({ transactionId: "1", productId: PREMIUM_PRODUCT_ID, jws: "jws.1", appAccountToken: ACCOUNT });
+    expect(toStoreTransaction(h.tx("1"))).toEqual({
+      transactionId: "1",
+      productId: PREMIUM_PRODUCT_ID,
+      jws: "jws.1",
+      appAccountToken: ACCOUNT,
+      purchaseDate: "2026-12-16T00:00:00Z",
+      willCancel: null,
+    });
     expect(toStoreTransaction({ ...h.tx("2"), jwsRepresentation: undefined })).toBeNull();
     expect(toStoreTransaction(null)).toBeNull();
+  });
+});
+
+/*
+ * Paywall v2, WP1: what StoreKit says about the free trial before a
+ * purchase (plan 4.4, 5.2), what the phone says after it, and what the
+ * server read (5.3).
+ */
+const TRIAL_WEEK = {
+  identifier: "",
+  type: 0,
+  price: 0,
+  priceString: "A$0.00",
+  currencySymbol: "$",
+  currencyCode: "AUD",
+  paymentMode: 0,
+  numberOfPeriods: 1,
+  subscriptionPeriod: { numberOfUnits: 1, unit: 1, unitString: "week" },
+};
+
+function productsAnswer(extra: Record<string, unknown>) {
+  h.plugin.getProducts.mockImplementationOnce(async () => ({
+    products: [
+      {
+        identifier: PREMIUM_PRODUCT_ID,
+        title: "Ethos Premium",
+        priceString: "A$12.99",
+        price: 12.99,
+        currencyCode: "AUD",
+        subscriptionPeriod: { numberOfUnits: 1, unit: 2 },
+        ...extra,
+      },
+    ],
+  }));
+}
+
+async function oneProduct(extra: Record<string, unknown>) {
+  productsAnswer(extra);
+  const out = await products([PREMIUM_PRODUCT_ID]);
+  if (out.status !== "ok") throw new Error(out.status);
+  return out.products[0];
+}
+
+describe("premiumIntroPeriod: the offer's period for a Sandbox trial on a plan surface (#779)", () => {
+  it("reads Premium's offer period from StoreKit, once a page load", async () => {
+    const before = h.plugin.getProducts.mock.calls.length;
+    productsAnswer({ introductoryPrice: TRIAL_WEEK, introEligibility: 1 });
+    // Eligibility is spent once the trial is taken; the offer's period is still the product's.
+    expect(await premiumIntroPeriod()).toEqual({ unit: "week", count: 1 });
+    expect(await premiumIntroPeriod()).toEqual({ unit: "week", count: 1 });
+    expect(h.plugin.getProducts.mock.calls.length - before).toBe(1);
+  });
+
+  it("is null with no offer, and asks again next time rather than holding the null", async () => {
+    productsAnswer({ introductoryPrice: null });
+    expect(await premiumIntroPeriod()).toBeNull();
+    productsAnswer({ introductoryPrice: TRIAL_WEEK, introEligibility: 1 });
+    expect(await premiumIntroPeriod()).toEqual({ unit: "week", count: 1 });
+  });
+
+  it("is null outside the app, with no StoreKit call", async () => {
+    vi.stubGlobal("window", { ...bridge(false), dispatchEvent: () => true });
+    const before = h.plugin.getProducts.mock.calls.length;
+    expect(await premiumIntroPeriod()).toBeNull();
+    expect(h.plugin.getProducts.mock.calls.length).toBe(before);
+  });
+});
+
+describe("the introductory offer, as StoreKit describes it (paywall v2)", () => {
+  it("reads a one-week free trial and the Apple Account's eligibility for it", async () => {
+    const p = await oneProduct({ introductoryPrice: TRIAL_WEEK, introEligibility: 2 });
+    expect(p.intro).toEqual({ price: 0, priceString: "A$0.00", paymentMode: 0, periods: 1, period: { unit: "week", count: 1 } });
+    expect(p.introEligibility).toBe(2);
+    // The month's own price and period are untouched.
+    expect(p.displayPrice).toBe("A$12.99");
+    expect(p.period).toBe("P1M");
+  });
+
+  it("reads each eligibility StoreKit can answer, and nothing else", async () => {
+    for (const e of [0, 1, 2] as const) {
+      expect((await oneProduct({ introductoryPrice: TRIAL_WEEK, introEligibility: e })).introEligibility).toBe(e);
+    }
+    // Missing (an older capgo, or Android), or anything else: unknown.
+    for (const e of [undefined, null, 3, -1, "2", true]) {
+      expect((await oneProduct({ introductoryPrice: TRIAL_WEEK, introEligibility: e })).introEligibility).toBe(0);
+    }
+  });
+
+  it("has no offer when StoreKit gives none (capgo sends null), as v1 always took it", async () => {
+    const p = await oneProduct({ introductoryPrice: null, introEligibility: 0 });
+    expect(p.intro).toBeNull();
+    expect(p.introEligibility).toBe(0);
+    expect((await oneProduct({})).intro).toBeNull();
+  });
+
+  it("reads every unit, by name or by StoreKit's number", () => {
+    const at = (subscriptionPeriod: unknown) => toIntroOffer({ ...TRIAL_WEEK, subscriptionPeriod })?.period ?? null;
+    expect(at({ numberOfUnits: 3, unit: 0 })).toEqual({ unit: "day", count: 3 });
+    expect(at({ numberOfUnits: 1, unit: 1 })).toEqual({ unit: "week", count: 1 });
+    expect(at({ numberOfUnits: 2, unitString: "week" })).toEqual({ unit: "week", count: 2 });
+    expect(at({ numberOfUnits: 1, unit: 2 })).toEqual({ unit: "month", count: 1 });
+    expect(at({ numberOfUnits: 1, unitString: "year", unit: 3 })).toEqual({ unit: "year", count: 1 });
+    // "unknown" falls back to the number, as isoPeriod always has.
+    expect(at({ numberOfUnits: 1, unitString: "unknown", unit: 1 })).toEqual({ unit: "week", count: 1 });
+    expect(periodOf({ numberOfUnits: 7, unitString: "day" })).toEqual({ unit: "day", count: 7 });
+  });
+
+  it("drops an offer it can't describe, so no trial is ever sold on a guess (plan 4.1, Fallbacks)", () => {
+    expect(toIntroOffer({ ...TRIAL_WEEK, subscriptionPeriod: { numberOfUnits: 1, unit: -1 } })).toBeNull();
+    expect(toIntroOffer({ ...TRIAL_WEEK, subscriptionPeriod: { numberOfUnits: 1, unit: 4 } })).toBeNull();
+    expect(toIntroOffer({ ...TRIAL_WEEK, subscriptionPeriod: { numberOfUnits: 0, unit: 1 } })).toBeNull();
+    expect(toIntroOffer({ ...TRIAL_WEEK, subscriptionPeriod: null })).toBeNull();
+    expect(toIntroOffer({ ...TRIAL_WEEK, numberOfPeriods: 0 })).toBeNull();
+    expect(toIntroOffer({ ...TRIAL_WEEK, numberOfPeriods: undefined })).toBeNull();
+    expect(toIntroOffer({ ...TRIAL_WEEK, price: undefined })).toBeNull();
+    expect(toIntroOffer({ ...TRIAL_WEEK, price: "free" })).toBeNull();
+    expect(toIntroOffer({ ...TRIAL_WEEK, price: -1 })).toBeNull();
+    expect(toIntroOffer(null)).toBeNull();
+    expect(toIntroOffer("P1W")).toBeNull();
+  });
+
+  it("records the payment mode and never decides by it (plan R5)", () => {
+    expect(toIntroOffer({ ...TRIAL_WEEK, paymentMode: 2 })?.paymentMode).toBe(2);
+    expect(toIntroOffer({ ...TRIAL_WEEK, paymentMode: undefined })?.paymentMode).toBe(-1);
+    // A paid introductory price is read as it is: whether it is a trial is lib/trial.ts's call, on the price.
+    expect(toIntroOffer({ ...TRIAL_WEEK, price: 1.99, priceString: "A$1.99", paymentMode: 2 })).toMatchObject({ price: 1.99, paymentMode: 2 });
+  });
+
+  it("keeps isoPeriod's answers for the month the plan renews on", () => {
+    expect(isoPeriod({ numberOfUnits: 1, unit: 2 })).toBe("P1M");
+    expect(isoPeriod({ numberOfUnits: 1, unitString: "week" })).toBe("P1W");
+    expect(isoPeriod({ numberOfUnits: 3, unit: 0 })).toBe("P3D");
+    expect(isoPeriod({ numberOfUnits: 1, unit: 9 })).toBeNull();
+    expect(isoPeriod({ numberOfUnits: 0, unit: 2 })).toBeNull();
+  });
+});
+
+describe("the phone's own view of a transaction, kept for the trial reminder (paywall v2, WP3)", () => {
+  it("keeps the expiry, the purchase date, willCancel and the environment", () => {
+    const t = toStoreTransaction(
+      h.tx("3", { expirationDate: "2026-12-23T00:00:00Z", willCancel: true, environment: "Sandbox", isTrialPeriod: undefined })
+    );
+    expect(t).toEqual({
+      transactionId: "3",
+      productId: PREMIUM_PRODUCT_ID,
+      jws: "jws.3",
+      appAccountToken: ACCOUNT,
+      expirationDate: "2026-12-23T00:00:00Z",
+      purchaseDate: "2026-12-16T00:00:00Z",
+      willCancel: true,
+      environment: "Sandbox",
+    });
+  });
+
+  it("keeps a null willCancel as null (it never cancels), and leaves out what capgo didn't send", () => {
+    const t = toStoreTransaction({ transactionId: "4", jwsRepresentation: "jws.4", willCancel: null });
+    expect(t).toEqual({ transactionId: "4", productId: "", jws: "jws.4", appAccountToken: null, willCancel: null });
+    expect("willCancel" in t!).toBe(true);
+    const bare = toStoreTransaction({ transactionId: "5", jwsRepresentation: "jws.5" });
+    expect(bare).toEqual({ transactionId: "5", productId: "", jws: "jws.5", appAccountToken: null });
+    expect(Object.keys(bare!)).toEqual(["transactionId", "productId", "jws", "appAccountToken"]);
+  });
+
+  it("entitlements carry them to the re-check", async () => {
+    h.state.owned = [h.tx("2000000012", { expirationDate: "2026-12-23T00:00:00Z", willCancel: false, environment: "Production" })];
+    const out = await entitlements();
+    expect(out.status === "ok" && out.transactions[0]).toMatchObject({ expirationDate: "2026-12-23T00:00:00Z", willCancel: false, environment: "Production" });
+  });
+
+  it("still sends the server only the signed payloads", async () => {
+    h.state.purchase = "ok";
+    await buyPremium(ACCOUNT);
+    expect(posted[0].body).toEqual({ transactions: ["jws.2000000001"] });
+  });
+});
+
+const FREE_TRIAL = {
+  offer: "free_trial",
+  expiresAt: "2026-12-23T00:00:00.000Z",
+  purchasedAt: "2026-12-16T00:00:00.000Z",
+  offerPeriod: "P1W",
+  environment: "Production",
+} as const;
+
+describe("what the server read of the purchase (plan 5.3)", () => {
+  it("a verified free trial: buyPremium's on carries the route's trial facts", async () => {
+    answers = [{ status: 200, body: { premium: true, plan: null, trial: FREE_TRIAL } }];
+    expect(await buyPremium(ACCOUNT)).toEqual({ status: "on", trial: FREE_TRIAL });
+    expect(finished()).toEqual(["2000000001"]);
+  });
+
+  it("a paid purchase answers v1's { status: on } plus fields v1 ignores", async () => {
+    const paid = { offer: "none", expiresAt: "2027-01-16T00:00:00.000Z", purchasedAt: "2026-12-16T00:00:00.000Z", offerPeriod: null, environment: "Production" };
+    answers = [{ status: 200, body: { premium: true, plan: null, trial: paid } }];
+    const out = await buyPremium(ACCOUNT);
+    expect(out.status).toBe("on");
+    expect(out).toEqual({ status: "on", trial: paid });
+  });
+
+  it("a route that sends no trial (v1's server, or before WP2) answers exactly v1's { status: on }", async () => {
+    answers = [{ status: 200, body: { premium: true, plan: null } }];
+    const out = await buyPremium(ACCOUNT);
+    expect(out).toEqual({ status: "on" });
+    expect(Object.keys(out)).toEqual(["status"]);
+  });
+
+  it("follows the server, never the shelf: eligible on the shelf and paid at Apple is no trial; a trial the shelf never showed is one", async () => {
+    // The shelf read eligibility 2; Apple charged at once.
+    answers = [{ status: 200, body: { premium: true, trial: { ...FREE_TRIAL, offer: "none", offerPeriod: null } } }];
+    const paid = await buyPremium(ACCOUNT);
+    expect(paid.status === "on" && paid.trial?.offer).toBe("none");
+    // The shelf read eligibility 0 (unknown); Apple gave the free week.
+    answers = [{ status: 200, body: { premium: true, trial: FREE_TRIAL } }];
+    const free = await buyPremium(ACCOUNT);
+    expect(free.status === "on" && free.trial?.offer).toBe("free_trial");
+  });
+
+  it("a Sandbox trial's facts come through as Apple signed them (lib/trial.ts recomputes the dates)", async () => {
+    const sandbox = { ...FREE_TRIAL, expiresAt: "2026-12-16T00:03:00.000Z", environment: "Sandbox" };
+    answers = [{ status: 200, body: { premium: true, trial: sandbox } }];
+    expect(await buyPremium(ACCOUNT)).toEqual({ status: "on", trial: sandbox });
+  });
+
+  it("Restore hands on what the server read, and still says none without Premium", async () => {
+    h.state.owned = [h.tx("2000000007")];
+    answers = [{ status: 200, body: { premium: true, trial: FREE_TRIAL } }];
+    expect(await restorePlan()).toEqual({ status: "on", trial: FREE_TRIAL });
+    answers = [{ status: 200, body: { premium: false, trial: { ...FREE_TRIAL, offer: "none" } } }];
+    expect(await restorePlan()).toEqual({ status: "none" });
+  });
+
+  it("a malformed trial is no trial at all: the sheet says what v1 says", () => {
+    expect(toTrialFacts(FREE_TRIAL)).toEqual(FREE_TRIAL);
+    expect(toTrialFacts({ ...FREE_TRIAL, expiresAt: null, purchasedAt: null, offerPeriod: null })).toEqual({
+      ...FREE_TRIAL,
+      expiresAt: null,
+      purchasedAt: null,
+      offerPeriod: null,
+    });
+    expect(toTrialFacts({ ...FREE_TRIAL, offerPeriod: undefined })?.offerPeriod).toBeNull();
+    expect(toTrialFacts({ ...FREE_TRIAL, offer: "intro" })).toBeUndefined();
+    expect(toTrialFacts({ ...FREE_TRIAL, offer: undefined })).toBeUndefined();
+    expect(toTrialFacts({ ...FREE_TRIAL, environment: "Xcode" })).toBeUndefined();
+    expect(toTrialFacts({ ...FREE_TRIAL, environment: undefined })).toBeUndefined();
+    expect(toTrialFacts({ ...FREE_TRIAL, expiresAt: "next week" })).toBeUndefined();
+    expect(toTrialFacts({ ...FREE_TRIAL, purchasedAt: 1765843200000 })).toBeUndefined();
+    expect(toTrialFacts(null)).toBeUndefined();
+    expect(toTrialFacts("free_trial")).toBeUndefined();
+  });
+
+  it("verify passes the trial on, and leaves the key out when there is none", async () => {
+    answers = [{ status: 200, body: { premium: true, trial: { offer: "free_trial" } } }];
+    expect(await verifyTransactions([{ transactionId: "1", productId: PREMIUM_PRODUCT_ID, jws: "jws.1", appAccountToken: ACCOUNT }])).toEqual({
+      status: "ok",
+      premium: true,
+    });
+    answers = [{ status: 200, body: { premium: true, trial: FREE_TRIAL } }];
+    expect(await verifyTransactions([{ transactionId: "1", productId: PREMIUM_PRODUCT_ID, jws: "jws.1", appAccountToken: ACCOUNT }])).toEqual({
+      status: "ok",
+      premium: true,
+      trial: FREE_TRIAL,
+    });
   });
 });
 

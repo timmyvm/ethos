@@ -183,14 +183,18 @@ export function PlanCard({ view, today, onOpen }: { view: PlanView; today: Date;
  * same manage sheet.
  */
 function AppPlanCard({ view, today, onOpen }: { view: PlanView; today: Date; onOpen: () => void }) {
-  const w = appPlanWords(view, today);
+  // Where an App Store plan's free trial may be said (lib/plan-view.ts
+  // `trialWordsHere`): read off the bridge and the shell's own agent.
+  const native = useNativeApp();
+  const ua = agent();
+  const w = appPlanWords(view, today, native, ua);
   if (!w) return null;
   return (
     <button
       type="button"
       data-look="plan-card"
       aria-haspopup="dialog"
-      aria-label={appCardLabel(view, today) ?? undefined}
+      aria-label={appCardLabel(view, today, native, ua) ?? undefined}
       onClick={onOpen}
       className="card press block w-full overflow-hidden p-4 text-left"
     >
@@ -322,7 +326,8 @@ export function SettingsPlanRow({
   arrive?: "row" | "line";
 }) {
   const native = useNativeApp();
-  const line = ladderHere(native) ? settingsLine(view, today) : appSettingsLine(view, today);
+  const ua = agent();
+  const line = ladderHere(native) ? settingsLine(view, today, native, ua) : appSettingsLine(view, today, native, ua);
   if (line === null) return null;
   const declined = view.declined;
   return (
@@ -370,4 +375,14 @@ export function SettingsPlanRowSkeleton() {
       <Disclosure />
     </div>
   );
+}
+
+/**
+ * The browser's user agent, which the shell signs with its version
+ * (lib/native.ts `shellVersion`), read as the row draws: a plan's trial
+ * words follow it from the first frame, before the bridge has answered
+ * (lib/plan-view.ts `trialWordsHere`). Empty on the server.
+ */
+export function agent(): string {
+  return typeof navigator === "undefined" ? "" : navigator.userAgent;
 }

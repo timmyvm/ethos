@@ -7,10 +7,11 @@ import { fetchApplePlan, fetchBilling, heldApplePlan, heldBilling, type AppleRea
 import { BILLING_KEY, hold } from "./held";
 import { withTimeout, READ_TIMEOUT_MS } from "./load";
 import { isNativeApp } from "./native";
-import { STORE_CONFIRMED_EVENT } from "./native-store";
-import { planView, type PlanView } from "./plan-view";
+import { STORE_CONFIRMED_EVENT, premiumIntroPeriod } from "./native-store";
+import { planView, trialWordsHere, type PlanView } from "./plan-view";
 import { markCheckoutSeen, takeDrop } from "./price-drop";
 import { checkoutOutcome, readReturn, withoutReturn, type Arrival, type StripeReturn } from "./plan-return";
+import { rowTrialEnd, sandboxTrialRow, type PeriodLike } from "./trial";
 
 /**
  * The plan as a page holds it (docs/ladder-spec.md, surfaces 2 to 5):
@@ -165,12 +166,32 @@ export function usePlan(profile: ProfileRead = null): Plan {
     return () => window.removeEventListener(STORE_CONFIRMED_EVENT, again);
   }, [reread]);
 
+  // A free trial in Sandbox (TestFlight, App Review): Apple's row ends it
+  // in minutes, so the plan draws the customer's end, the trial's start
+  // plus StoreKit's period, as the sheet's "You're in" did (#779). Only
+  // such a row asks StoreKit, and only in a shell that draws v2 (a 1.0.0
+  // shell keeps v1's lines and asks nothing new); a customer's phone
+  // never does here.
+  const [introPeriod, setIntroPeriod] = useState<PeriodLike | null>(null);
+  const sandboxTrial = sandboxTrialRow(apple);
+  useEffect(() => {
+    if (!sandboxTrial || !isNativeApp() || !trialWordsHere(true, navigator.userAgent)) return;
+    let live = true;
+    void premiumIntroPeriod().then((p) => {
+      if (live && p) setIntroPeriod(p);
+    });
+    return () => {
+      live = false;
+    };
+  }, [sandboxTrial]);
+  const trialShown = useMemo(() => (today ? rowTrialEnd(apple, introPeriod) : null), [apple, introPeriod, today]);
+
   // A fresh profile read is newer than any route's earlier word.
   const premiumNow = said && said.over === profile ? said.premium : undefined;
   const profileRow = useMemo(() => planProfile(profile, premiumNow), [profile, premiumNow]);
   const view = useMemo(
-    () => planView(profileRow, today ? billing : undefined, today ?? new Date(0), today ? apple : undefined),
-    [profileRow, billing, today, apple]
+    () => planView(profileRow, today ? billing : undefined, today ?? new Date(0), today ? apple : undefined, trialShown),
+    [profileRow, billing, today, apple, trialShown]
   );
 
   return { view, today, failed: planFailed(view, failed, billing, profile), retry, reread, adopt };

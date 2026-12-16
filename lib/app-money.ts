@@ -21,7 +21,7 @@
  * (app/api/redeem/route.ts) and Terms (components/TermsBilling.tsx).
  * scripts/check-app-money.mjs walks them in a production build.
  */
-import { inEthosShell } from "./native";
+import { inEthosShell, shellVersion, versionAtLeast } from "./native";
 
 /**
  * Whether Premium is offered in the app at all. True on the target path.
@@ -70,4 +70,55 @@ export function codeAccepted(userAgent: string | null | undefined): boolean {
 /** Any way to Premium (the paywall's doors, See Premium, Restore purchases): always on the web; in the app unless fallback B. */
 export function premiumOffered(native: boolean): boolean {
   return !native || PREMIUM_IN_APP;
+}
+
+/* ---- Paywall v2 (docs/paywall-v2/plan.md, section 6) ---------------------- */
+
+/**
+ * Where the app's Premium sheet v2 is drawn, from
+ * `NEXT_PUBLIC_APP_PAYWALL_V2`: unset (or anything it doesn't name) is
+ * "off", v1 in every shell; "new-shell" is v2 only in a shell that names
+ * itself 1.0.1 or later (`V2_SHELL`), the build whose review notes
+ * describe it (DECISIONS #631); "all" is v2 in every app shell, once
+ * 1.0.1 is approved. Never on the web. Inlined at build time, read once
+ * here as CHECKOUT_OPEN is in the paywall: a change is a Vercel variable
+ * plus a deploy.
+ */
+export type PaywallV2Mode = "off" | "new-shell" | "all";
+
+/** The first shell version that may draw v2 under "new-shell". */
+export const V2_SHELL = "1.0.1";
+
+/** A flag's value as a mode: whitespace and case forgiven, anything unknown "off". */
+export function paywallV2Mode(flag: string | null | undefined): PaywallV2Mode {
+  const v = (flag ?? "").trim().toLowerCase();
+  return v === "new-shell" || v === "all" ? v : "off";
+}
+
+const PAYWALL_V2 = paywallV2Mode(process.env.NEXT_PUBLIC_APP_PAYWALL_V2);
+
+/**
+ * Whether the Premium sheet here is v2: in the app (`native`), on the
+ * flag's stage, for the shell `userAgent` names. `mode` is the build's
+ * flag; a test passes its own.
+ */
+export function paywallV2Here(native: boolean, userAgent: string, mode: PaywallV2Mode = PAYWALL_V2): boolean {
+  if (!native) return false;
+  if (mode === "all") return true;
+  if (mode === "new-shell") return versionAtLeast(shellVersion(userAgent), V2_SHELL);
+  return false;
+}
+
+const TRIAL_COPY = process.env.NEXT_PUBLIC_APP_TRIAL_COPY;
+
+/**
+ * Whether v2's shelf may offer the free trial StoreKit says the person is
+ * eligible for. `NEXT_PUBLIC_APP_TRIAL_COPY=off` is the rollback: v2 shows
+ * its no-trial shelf whatever StoreKit says, set and deployed before an
+ * offer is deleted (plan section 6, Rollback). A purchase the server
+ * verifies as a free trial is still said as one: that is true. Unset, or
+ * any other value, is on. `flag` is the build's; a test passes its own.
+ */
+export function trialCopyOn(flag: string | null | undefined = TRIAL_COPY): boolean {
+  return (flag ?? "").trim().toLowerCase() !== "off";
 }

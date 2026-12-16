@@ -19,7 +19,13 @@ import type { DeliveryMoment } from "./presence";
 import type { CaptureMode } from "./prefs";
 import type { GameRound } from "./round";
 import { xpToday } from "./xp";
-import { APPLE_ROW_COLUMNS, currentAppleRow, type AppleSubscriptionRow } from "./apple-plan";
+import {
+  APPLE_ROW_COLUMNS,
+  APPLE_ROW_COLUMNS_BEFORE_0043,
+  currentAppleRow,
+  missingTrialColumn,
+  type AppleSubscriptionRow,
+} from "./apple-plan";
 import { SUBSTANCE_SELECT, missingSubstanceColumn, withTranscripts, type SubstanceColumns } from "./rep-substance";
 
 /**
@@ -688,6 +694,11 @@ export async function fetchBilling(): Promise<BillingRow | null> {
  * still says "billed by Apple" and never "from a code". A failed read
  * never fails the page. Held for a first frame only, like the billing
  * row (#468): `usePlan` reads it on every mount.
+ *
+ * The row says whether a free trial runs (migration 0043, paywall v2
+ * plan 5.3). A database before 0043 answers 42703 for those columns, and
+ * the row is read again without them, once a page load (`before0043`):
+ * a row without them is a plan with no trial, never an unknown one.
  */
 export type AppleRow = Pick<
   AppleSubscriptionRow,
@@ -701,18 +712,38 @@ export type AppleRow = Pick<
   | "billing_retry"
   | "revoked_at"
   | "updated_at"
+  | "in_trial"
+  | "trial_started_at"
+  | "cancelled_in_trial_at"
 >;
 
 export type AppleRead = AppleRow | null | "billed";
 
 export const heldApplePlan = (): AppleRead | undefined => held<AppleRead>(APPLE_KEY);
 
+/**
+ * This page load has heard the database answer 42703 for a 0043 column:
+ * later reads ask the select from before it straight away. A reload asks
+ * again, so the migration is picked up the next time the app opens.
+ */
+let before0043 = false;
+
+/** For tests: a fresh page load's view of the database. */
+export function resetAppleColumnsForTests(): void {
+  before0043 = false;
+}
+
 export async function fetchApplePlan(now: Date = new Date()): Promise<AppleRead | undefined> {
   const db = supabaseBrowser();
   if (!db) return null;
   const mark = heldMark();
   try {
-    const { data, error } = await db.from("apple_subscriptions").select(APPLE_ROW_COLUMNS).limit(20);
+    const read = (columns: string) => db.from("apple_subscriptions").select(columns).limit(20);
+    let { data, error } = await read(before0043 ? APPLE_ROW_COLUMNS_BEFORE_0043 : APPLE_ROW_COLUMNS);
+    if (error && !before0043 && missingTrialColumn(error)) {
+      before0043 = true;
+      ({ data, error } = await read(APPLE_ROW_COLUMNS_BEFORE_0043));
+    }
     if (!error) {
       const rows = Array.isArray(data) ? (data as unknown as AppleRow[]) : [];
       return hold(APPLE_KEY, currentAppleRow(rows, now), mark);

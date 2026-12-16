@@ -26,6 +26,10 @@ import type { RepMetrics, Word } from "./metrics";
  * and the rows' foot are gone, the coach's strength is headed "What
  * went well", not "Kept", and the rows' head is "Your scores" (the
  * #484 review: "dimension" is a word a first-time reader stops on).
+ *
+ * The markup moved once more without anything a person sees moving
+ * (paywall v2, WP5): DemosArt's root carries `data-demos`, the mark the
+ * Premium sheet's step-off finds every other Demos by (app/globals.css).
  */
 const TRANSCRIPT =
   "So the thing about habits is, um, they compound. You do the small version every day and, like, it builds on its own. Um, the mistake people make is waiting to feel ready. You know, ready is a feeling that shows up after you start.";

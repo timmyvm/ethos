@@ -105,7 +105,7 @@ Tokens:
 | Tap, no trial | `Subscribe` | |
 | Cancel-by | `Cancel by {cancelBy} and it stays free.` | `Cancel by {cancelBy} and you pay nothing.` (the reel's wording; it spends the screen's one negation) |
 | Q: Is it worth it? (busy 1 or more) | `On {busy} of your last 14 days you went past the free 3 scored recordings.` | |
-| Q: Is it worth it? (busy 0 or unknown, trial) | `Use it for {trial} the way you practise now, then decide by {cancelBy}. Your recordings stay on your account either way.` | |
+| Q: Is it worth it? (busy 0 or unknown, trial) | `Use it the way you practise now, then decide by {cancelBy}. Your recordings stay on your account either way.` (review of 16 Dec, #778: no length, which would outrun a date two days before the end) | |
 | Q: Is it worth it? (busy 0 or unknown, no trial) | `Free keeps 3 scored recordings a day and the last 7 days of your Log. The list above is what Premium adds.` | |
 | Q: Can I get a refund? | `Apple takes every payment in the app, so refunds go through Apple: reportaproblem.apple.com, then Request a refund.` | |
 | Q: What if I forget to cancel? (reminders on, or never asked) | `After you start, one tap books a reminder for {cancelBy}, on the next screen or in Settings, Plan. To cancel: Settings, Plan, Manage plan, then Manage subscription.` | |
@@ -235,7 +235,7 @@ POST https://api.appstoreconnect.apple.com/v1/subscriptionIntroductoryOffers
                   "startDate": "<the day 1.0.1 is submitted>" },
   "relationships": {
     "subscription": { "data": { "type": "subscriptions", "id": "<ASC resource id of com.speakethos.app.premium.monthly>" } },
-    "territory":    { "data": { "type": "territories", "id": "AUS" } } } } }
+    "territory":    { "data": { "type": "territories", "id": "<each territory it is sold in, one POST each: AUS, USA, ...>" } } } } }
 ```
 
 **Sources**
@@ -246,11 +246,11 @@ POST https://api.appstoreconnect.apple.com/v1/subscriptionIntroductoryOffers
 **How Claude makes it**
 - The key is the Admin key already used for #761 (`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`, docs/native/ios.md:24-26). Where Claude reads it on the day is for Timothy to supply.
 - None of the ids are in the repo. In order: `GET /v1/apps?filter[bundleId]=com.speakethos.app`, then `GET /v1/apps/{appId}/subscriptionGroups`, then `GET /v1/subscriptionGroups/{groupId}/subscriptions`.
-- Afterwards, `GET /v1/subscriptions/{id}/introductoryOffers` confirms the offer. Claude logs the offer id in DECISIONS, as #761 did.
+- Afterwards, `GET /v1/subscriptions/{id}/introductoryOffers` confirms the offers. Claude logs their count in DECISIONS, as #761 did, with the ids in a file beside this plan.
 
-**Territories**
-- AUS only, because the app ships in Australia only (docs/native/app-review.md:38). The subscription itself is on sale in all 175 territories (DECISIONS.md:1449). Each new country the app reaches needs its own offer.
-- The schema allows leaving `territory` out; what that does is untested, so we send AUS explicitly.
+**Territories** (changed by the review of 16 Dec, #780)
+- Every territory the subscription is sold in (all 175, DECISIONS.md:1449), one POST each with its `territory`, scripted, each id logged. The app ships in Australia only (docs/native/app-review.md:38), so customers elsewhere can't reach the offer, but App Review's own sandbox account may be on any storefront: an AUS-only offer would show that reviewer Subscribe and v1's terms under a review screenshot of the trial.
+- The schema allows leaving `territory` out; what that does is untested, so we send each territory explicitly. Rolling back deletes every one of them, by the same script.
 
 **Timing**
 - Never before 1.0.0 is approved. The offer appears for eligible users as soon as it exists (ASC Help URL in D1), and StoreKit applies it at purchase. Earlier, it would start trials through a v1 sheet that never mentions one: a 3.1.2(c) gap during review.
@@ -294,7 +294,7 @@ POST https://api.appstoreconnect.apple.com/v1/subscriptionIntroductoryOffers
 - The `apple.verify` and `apple.notify` log lines gain `offer`: `free_trial` or `none`. Still no user id (lib/apple-billing.ts:751-758, 793-801).
 
 **Deploy order, a hard rule.** `mergeAppleRow` builds the whole row (lib/apple-billing.ts:351-397) and upserts it; any error throws `AppleRetry` (:488-494), so a row carrying columns the database lacks fails every verify and every notification (503, the purchase left "kept"). The browser reads (lib/client-data.ts:710-730; lib/account-settings.ts:147-157) would fail too: the plan reads as unknown, and Delete account loses its warning that an App Store plan still bills. So:
-1. WP2 never merges to main before 1.0.0 is approved **and** 0043 is applied in production with check-apple-sql run against it twice.
+1. WP2 never merges to main before 1.0.0 is approved **and** 0043 is applied in production, PostgREST's schema reloaded, and the three columns read back from `information_schema` (release step 1). check-apple-sql runs the migrations on an in-memory PGlite only: it proves the migration, never production.
 2. WP2 still carries a fallback for a database without the columns, the way the spine does for 0037 (lib/client-data.ts:451-461) and the carried cue for 0034 (lib/carried-cue.ts:700-701): on 42703 or PGRST204, the write and the reads go again without the three columns, once per process or page load.
 3. Tests: a write and both reads against a table without the columns still succeed, and `readAppleBilling` still warns.
 
@@ -365,25 +365,25 @@ export function Paywall(p: PaywallProps) {
 
 | When | Flags and server | App Store Connect | Who sees what |
 |---|---|---|---|
-| Now until 1.0.0 is approved | v2 only on the session branch; main untouched | No offer | v1 everywhere, unchanged |
-| 1.0.0 approved | 0043 applied; v2 merged to main with both flags unset | Nothing | v1 everywhere |
+| Now until 1.0.0 is approved and released | v2 only on the session branch; main untouched | No offer | v1 everywhere, unchanged |
+| 1.0.0 approved and released | 0043 applied, schema reloaded; v2 merged to main with both flags unset | Nothing | v1 everywhere |
 | TestFlight 1.0.1 | `new-shell` | Nothing | v2's no-trial shelf in TestFlight 1.0.1 only |
-| 1.0.1 submission day | `new-shell`; `APPLE_SANDBOX_OPEN=1` | Offer created; gate passed; review screenshot replaced | Reviewer: v2 with the trial. 1.0.0 users: v1, while the offer is live (R1) |
-| 1.0.1 rejected | `TRIAL_COPY=off`, then the offer deleted | Offer deleted the same day | v1 in 1.0.0; R1 ends |
-| 1.0.1 approved | `all`; `APPLE_SANDBOX_OPEN` removed | Nothing | v2 in every shell |
+| 1.0.1 submission day | `new-shell`; `APPLE_SANDBOX_OPEN=1`; `TRIAL_COPY` unset | Offers created in every territory; gate passed; review screenshot replaced | Reviewer: v2 with the trial. 1.0.0 users: v1, while the offer is live (R1) |
+| 1.0.1 rejected | `TRIAL_COPY=off` and `APPLE_SANDBOX_OPEN` removed in one deploy, then the offers deleted an hour later | Offers deleted the same day | v1 in 1.0.0; R1 ends |
+| 1.0.1 approved | `all` and `APPLE_SANDBOX_OPEN` removed in one deploy | Nothing | v2 in every shell |
 
-**Release steps (Claude, each on Timothy's go; WP6 prepares them)**
-1. 1.0.0 is approved. Apply 0043 in production; run check-apple-sql against it twice (5.3).
-2. Merge the integrated session branch to main with both flags unset, and deploy. v1 stays byte-identical in every shell (the golden).
-3. Merge WP4's agent change, bump `APP_VERSION` to 1.0.1 (.github/workflows/ios.yml:46) and build 1.0.1.
+**Release steps (Claude, each on Timothy's go; WP6 prepares them; corrected by the review of 16 Dec, #782).** future.md holds the working copy, with the exact SQL and the gate counts.
+1. 1.0.0 is approved **and released** (App Store Connect starts version 1.0.1 only once 1.0.0 is Ready for Distribution). Apply 0043 in production, run `notify pgrst, 'reload schema';`, and read the three columns back from `information_schema.columns` (`in_trial` boolean, not null, default false; `trial_started_at` and `cancelled_in_trial_at` timestamptz, null). check-apple-sql is local (PGlite) and proves the migration only.
+2. Merge the integrated session branch to main with both flags unset, and deploy. v1's sheet stays byte-identical in every shell (the golden). No `apple.before_0043` line in the logs afterwards.
+3. Replace the agent with "EthosApp/1.0.1" in capacitor.config.ts and lib/native.ts `SHELL_AGENT`, with lib/ios-plist.test.ts:233 and lib/native.test.ts; npm test; `APP_VERSION` 1.0.1 (.github/workflows/ios.yml:46); build 1.0.1. The iPad plan's agent from `APP_VERSION` waits for 1.1, after `all`.
 4. Set `NEXT_PUBLIC_APP_PAYWALL_V2=new-shell` and deploy. TestFlight 1.0.1 shows v2's no-trial shelf.
-5. Submission day: set `APPLE_SANDBOX_OPEN=1` in Vercel production and redeploy. A reviewer may buy on an account they made, and without it they get "Test purchases unlock Premium on test accounts only." and never reach the trial's "You're in" (docs/native/app-review.md:112, 237; lib/native-store.ts:404).
-6. Create the offer, `startDate` today. R1 starts here.
+5. Submission day: set `APPLE_SANDBOX_OPEN=1` in Vercel production, check `NEXT_PUBLIC_APP_TRIAL_COPY` is unset, and redeploy. A reviewer may buy on an account they made, and without it they get "Test purchases unlock Premium on test accounts only." and never reach the trial's "You're in" (docs/native/app-review.md:112, 237; lib/native-store.ts:404).
+6. Create the offers, `startDate` today, in every territory the subscription is sold in (5.1). R1 starts here.
 7. Wait until TestFlight 1.0.1 on a Sandbox Apple Account shows the trial (up to an hour).
-8. **Hard gate.** An eligible sandbox account sees the trial shelf, buys, and gets the trial's "You're in" with a cancel-by date about a week out; the same account after Clear Purchase History gets it again (Apple's page doesn't say that clearing resets eligibility; if it doesn't, a new sandbox account); a used account gets v1's terms. If the gate fails: `TRIAL_COPY=off`, deploy, delete the offer within the hour, and stop.
-9. Replace the subscription's review screenshot with v2's trial sheet, rendered as #761's was (the C1 look script at 440x956, scale 3); submit with the note below.
-10. If 1.0.1 is rejected: `TRIAL_COPY=off` and deploy, delete the offer the same day, put back the v1 screenshot, remove `APPLE_SANDBOX_OPEN`. On resubmission, repeat from step 5 with a new offer.
-11. On approval: set `all` and deploy, then remove `APPLE_SANDBOX_OPEN` (docs/native/app-review.md:237).
+8. **Hard gate.** Eligible sandbox accounts on the Australian and the United States storefronts each see the trial shelf, buy, and get the trial's "You're in" with a cancel-by date about a week out, and Settings, Plan says the same dates; the same account after Clear Purchase History gets it again (Apple's page doesn't say that clearing resets eligibility; if it doesn't, a new sandbox account); a used account gets v1's terms. The rollback build (`new-shell`, `TRIAL_COPY=off`) has been gated by check-app-money. If the gate fails: `TRIAL_COPY=off` and deploy; an hour after that deploy (same day), delete every offer; stop.
+9. Replace the subscription's review screenshot with v2's trial sheet, rendered as #761's was (the C1 look script at 440x956, scale 3); fill What's New; submit with the notes in docs/native/app-review.md section 8.
+10. If 1.0.1 is rejected: remove `APPLE_SANDBOX_OPEN` and set `TRIAL_COPY=off`, then deploy once; an hour after that deploy (same day), delete every offer; put back the v1 screenshot. On resubmission: unset `TRIAL_COPY` in the same deploy as step 5's `APPLE_SANDBOX_OPEN=1` (safe: with no offer StoreKit reports none, and v2 shows v1's terms), then steps 6 to 9 with new offers.
+11. On approval: remove `APPLE_SANDBOX_OPEN` and set `all`, then deploy once (docs/native/app-review.md:237). A server variable changes only with a deploy.
 
 **Review note for 1.0.1**
 
@@ -394,7 +394,7 @@ Eligibility belongs to the reviewer's own sandbox Apple Account, which is not on
 **The App Review screenshot.** Today it is a 1320x2868 render of the v1 sheet (docs/native/app-review.md:216; DECISIONS #761). The listing's eight screenshots are all of a free account (docs/native/app-review.md:144); whether any shows the sheet is unknown, because `listing.md` isn't in this checkout. Check before submitting.
 
 **Rollback**
-- To pull the trial: set `NEXT_PUBLIC_APP_TRIAL_COPY=off` and deploy; wait an hour (sandbox's lag; production's is unknown); then `DELETE /v1/subscriptionIntroductoryOffers/{id}`. Deleting first would let a sheet that read eligibility before the change say "7 days free" over a purchase that charges at once, which is "promoting a false price" (2.3.1(a), same URL). In the order above, the only gap is R1's: v1's terms while StoreKit may still give a free week.
+- To pull the trial: set `NEXT_PUBLIC_APP_TRIAL_COPY=off` and deploy; wait an hour (sandbox's lag; production's is unknown); then `DELETE /v1/subscriptionIntroductoryOffers/{id}` for every territory's offer. Nothing forces a page to reload after a deploy (public/sw.js is network-first for pages only, and there is no build-id check), so a sheet opened from an app kept in memory can hold the old bundle past the hour; the hour is the floor, not a guarantee. Deleting first would let a sheet that read eligibility before the change say "7 days free" over a purchase that charges at once, which is "promoting a false price" (2.3.1(a), same URL). In the order above, the only gap is R1's: v1's terms while StoreKit may still give a free week.
 - To pull v2: pull the trial first, then unset `NEXT_PUBLIC_APP_PAYWALL_V2` and deploy. Never unset it while the offer is live, or v1 sells undisclosed trials again.
 - Trials already started run to their end, and booked reminders stay true (one date, 5.4).
 

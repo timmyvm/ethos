@@ -65,6 +65,35 @@ export function inEthosShell(userAgent: string | null | undefined): boolean {
 }
 
 /**
+ * The shell's version, read off its user agent: "1.0" from today's
+ * "EthosApp/1.0", "1.0.1" once 1.0.1's shell names itself that way
+ * (paywall v2 plan, section 6). Null outside the shell, and inside one
+ * whose name carries no version: a feature waiting for a newer shell
+ * stays off there. Synchronous and plugin-free, so a page can ask it
+ * before the bridge answers anything.
+ */
+export function shellVersion(userAgent: string | null | undefined): string | null {
+  return /\bEthosApp\/(\d+(?:\.\d+)*)/.exec(userAgent ?? "")?.[1] ?? null;
+}
+
+/**
+ * Whether dotted version `v` is `min` or later, part by part as numbers,
+ * a missing part counting as 0: "1.0" is before "1.0.1", "1.0.10" after
+ * it, "1.1" and "2" after both. Null is never late enough.
+ */
+export function versionAtLeast(v: string | null, min: string): boolean {
+  if (v === null) return false;
+  const a = v.split(".").map(Number);
+  const b = min.split(".").map(Number);
+  for (let i = 0; i < Math.max(a.length, b.length); i++) {
+    const x = a[i] ?? 0;
+    const y = b[i] ?? 0;
+    if (x !== y) return x > y;
+  }
+  return true;
+}
+
+/**
  * Sent on `window` when the person closes the system browser's sheet
  * (Done, or a swipe down) in the app (lib/native-shell.ts). A Google
  * button held while the sign-in sheet was up gives itself back on it

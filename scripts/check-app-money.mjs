@@ -34,17 +34,74 @@
  * tells the two apart from the web's Start, and the app's legs must pass
  * on both.
  *
+ * The golden (paywall v2 plan, WP4): with NEXT_PUBLIC_APP_PAYWALL_V2
+ * unset, the App Store sheet must be v1's byte for byte. Its normalised
+ * outerHTML in each of v1's twelve states, at 320x568 and 390x844, is
+ * held against scripts/golden/paywall-app-v1/, and so is the ready state
+ * with an introductory offer on the product (v1 ignores it).
+ * GOLDEN_WRITE=1 captures the files again instead of comparing.
+ *
+ * Paywall v2 (plan WP6): the gate reads the build's two flags from the
+ * same variables `next build` read, so run it with them set as they were
+ * for the build. Unset (the default), every shell holds the golden, the
+ * 1.0.1 shell included, and the trial's facts change nothing v1 draws.
+ * With NEXT_PUBLIC_APP_PAYWALL_V2=new-shell, the 1.0 shell still holds
+ * the golden and v1's Plan lines, and the 1.0.1 shell is held to the v2
+ * sheet: the fit rule at five sizes, every state, the purchase legs under
+ * each notification permission, one Demos at the trial's "You're in",
+ * Settings, Plan in a trial. NEXT_PUBLIC_APP_TRIAL_COPY=off on the same
+ * build holds v2 to its no-trial shelf; `all` holds 1.0 to v2 as well.
+ * One build and one run per combination (STATE.md, Checks).
+ *
  *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local NEXT_PUBLIC_SUPABASE_ANON_KEY=anon \
  *     NEXT_DIST_DIR=.next-build npx next build && NEXT_DIST_DIR=.next-build npx next start -p 3124
  *   PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs \
  *     LOOK_BASE=http://localhost:3124 node scripts/check-app-money.mjs
+ *
+ *   # the v2 run: the same flag for the build and the gate
+ *   export NEXT_PUBLIC_APP_PAYWALL_V2=new-shell   # and NEXT_PUBLIC_APP_TRIAL_COPY=off for the rollback run
+ *   (build and start as above) && node scripts/check-app-money.mjs
  */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
-import { billingApiRoute, billingMode, json, profile, resetPlan, seed, session, supabaseRoute } from "./look-fixtures.mjs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { billingApiRoute, billingMode, json, resetPlan, seed, session, supabaseRoute } from "./look-fixtures.mjs";
+import {
+  ANON_SESSION,
+  APPLE_ROWS,
+  SANDBOX_TRIAL_START,
+  STORE_SESSION,
+  UA,
+  UA_101,
+  appleRoutes,
+  cancelByDate,
+  clockAt,
+  dayLabel,
+  lnLog,
+  localDate,
+  npCalls,
+  paywallV2Mode,
+  trialBookings,
+  trialCopyOn,
+  v2For,
+  weekFrom,
+  withStore,
+} from "./app-store-stub.mjs";
 
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3124";
-const UA =
-  "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 EthosApp/1.0";
+/**
+ * Paywall v2's flags as this build was given them (plan section 6), read
+ * from the same variables `next build` read, so run the gate with them
+ * set as they were for the build. Each mode's legs also prove the build
+ * agrees: unset, the 1.0.1 shell must still draw v1's golden; with
+ * `new-shell`, the 1.0 shell must and the 1.0.1 shell must not.
+ */
+const MODE = paywallV2Mode(process.env.NEXT_PUBLIC_APP_PAYWALL_V2);
+const TRIAL_COPY = trialCopyOn(process.env.NEXT_PUBLIC_APP_TRIAL_COPY);
+/** The fixtures' time zone, the one every context runs in. */
+const ZONE = "Australia/Melbourne";
+console.log(`(paywall v2: ${MODE}; trial copy ${TRIAL_COPY ? "on" : "off"})`);
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0;
 const ok = (name, pass, detail = "") => {
@@ -63,20 +120,26 @@ const OUTSIDE = /\/api\/billing\/(checkout|portal|resume)|\/api\/redeem|stripe\.
 
 const browser = await chromium.launch({ args: ["--font-render-hinting=none"] });
 
-async function open({ app, plan = "free", seen = null, w = 390, h = 844, watchMain = false, store = null }) {
+/**
+ * A fresh context and page. `agent` is the shell's user agent (1.0's
+ * unless a leg names 1.0.1's); `insets` an iPhone's safe area, {top,
+ * bottom} in px, set through the devtools protocol as an installed iPhone
+ * reports it (DESIGN.md:33).
+ */
+async function open({ app, plan = "free", seen = null, w = 390, h = 844, watchMain = false, store = null, anon = false, agent = UA, insets = null }) {
   resetPlan(plan);
   billingMode.checkout = "account";
   const context = await browser.newContext({
     viewport: { width: w, height: h }, deviceScaleFactor: 1, isMobile: true, hasTouch: true,
-    locale: "en-AU", timezoneId: "Australia/Melbourne", colorScheme: "light", serviceWorkers: "block",
-    ...(app ? { userAgent: UA } : {}),
+    locale: "en-AU", timezoneId: ZONE, colorScheme: "light", serviceWorkers: "block",
+    ...(app ? { userAgent: agent } : {}),
   });
   await context.route("http://supabase.local/**", supabaseRoute);
   await context.route("**/api/billing/**", billingApiRoute);
   await context.route("**/api/push", (route) => route.fulfill(json({ ok: true })));
   await context.route(/stripe\.(com|test)/, (route) => route.fulfill({ status: 200, body: "stripe" }));
   // A Supabase account id is a UUID, which StoreKit's appAccountToken must be; the fixtures' is "u1".
-  await context.addInitScript(seed, { theme: "light", session: store ? STORE_SESSION : session, seen });
+  await context.addInitScript(seed, { theme: "light", session: anon ? ANON_SESSION : store ? STORE_SESSION : session, seen });
   if (app && !store) {
     await context.addInitScript(() => {
       // What the shell injects before the page's first script.
@@ -98,6 +161,10 @@ async function open({ app, plan = "free", seen = null, w = 390, h = 844, watchMa
     });
   }
   const page = await context.newPage();
+  if (insets) {
+    const cdp = await context.newCDPSession(page);
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: insets.top ?? 0, bottom: insets.bottom ?? 0, left: 0, right: 0 } });
+  }
   const errors = [];
   const outside = [];
   page.on("pageerror", (e) => errors.push(e.message.slice(0, 160)));
@@ -125,7 +192,9 @@ const said = (page, sel) =>
   }, sel);
 
 const SHEET = '[role="dialog"][aria-label="Premium"]';
-const STORE_SESSION = { ...session, user: { ...session.user, id: "6f1d2c3a-0b4e-4f5a-9c8d-7e6f5a4b3c2d" } };
+// STORE_SESSION (a UUID account id, as StoreKit's appAccountToken needs) and
+// ANON_SESSION (`open({ anon: true })`, a guest whose email account is on
+// its way, so Subscribe asks for one) come from scripts/app-store-stub.mjs.
 
 // ---------------------------------------------------------------------------
 // The Premium sheet from every opener
@@ -342,81 +411,8 @@ for (const app of [true, false]) {
 
 // ---------------------------------------------------------------------------
 // The App Store's sheet (plan C1): capgo's plugin on the bridge, StoreKit faked
+// (`withStore`, scripts/app-store-stub.mjs, which lists every mode it has)
 
-const DAY = 86_400_000;
-const isoIn = (d) => new Date(Date.now() + d * DAY).toISOString();
-/** App Store rows as migration 0042 keeps them, by Apple's state. */
-const APPLE_ROWS = {
-  renews: { status: 1, expires_at: isoIn(21), grace_until: null, auto_renew: true, billing_retry: false, revoked_at: null },
-  ending: { status: 1, expires_at: isoIn(21), grace_until: null, auto_renew: false, billing_retry: false, revoked_at: null },
-  grace: { status: 4, expires_at: isoIn(-2), grace_until: isoIn(14), auto_renew: true, billing_retry: true, revoked_at: null },
-  retry: { status: 3, expires_at: isoIn(-20), grace_until: isoIn(-4), auto_renew: true, billing_retry: true, revoked_at: null },
-  ended: { status: 2, expires_at: isoIn(-9), grace_until: null, auto_renew: false, billing_retry: false, revoked_at: null },
-};
-
-/**
- * The shell's bridge with capgo's NativePurchases on it (its methods as
- * capacitor's PluginHeaders list them), a fake StoreKit behind it that
- * records every call, and the server's App Store routes. `store`:
- * `{ verify: "ok" | "other" | "down", purchase: "ok" | "pending", owned: bool, apple: state | null }`.
- */
-async function withStore(context, store) {
-  await context.addInitScript((store) => {
-    const methods = ["getProducts", "purchaseProduct", "finishTransaction", "getPurchases", "restorePurchases", "manageSubscriptions", "getUnfinishedTransactions", "removeListener"];
-    const np = (window.__np = { calls: [], listeners: {} });
-    window.webkit = { messageHandlers: { bridge: { postMessage() {} } } };
-    window.Capacitor = {
-      isNativePlatform: () => true,
-      getPlatform: () => "ios",
-      Plugins: {},
-      PluginHeaders: [{ name: "NativePurchases", methods: [...methods.map((name) => ({ name, rtype: "promise" })), { name: "addListener", rtype: "callback" }] }],
-      nativePromise(plugin, method, options) {
-        np.calls.push({ plugin, method, options: JSON.parse(JSON.stringify(options ?? {})), t: performance.now() });
-        if (plugin !== "NativePurchases") return Promise.reject({ code: "UNIMPLEMENTED", message: "not in this stub" });
-        const tx = { transactionId: "2000000999000002", productIdentifier: "com.speakethos.app.premium.monthly", purchaseDate: new Date().toISOString(), jwsRepresentation: "eyJ.check.jws", willCancel: false };
-        if (method === "getProducts") {
-          return Promise.resolve({ products: [{ identifier: "com.speakethos.app.premium.monthly", title: "Ethos Premium", description: "", price: 9.99, priceString: "US$9.99", currencyCode: "USD", currencySymbol: "$", subscriptionPeriod: { numberOfUnits: 1, unit: 2 }, discounts: [], introductoryPrice: null }] });
-        }
-        if (method === "purchaseProduct") {
-          if (store.purchase === "pending") return Promise.reject({ message: "Transaction pending" });
-          return new Promise((r) => setTimeout(() => r({ ...tx, appAccountToken: options.appAccountToken, needsFinish: true }), 200));
-        }
-        if (method === "getPurchases") return Promise.resolve({ purchases: store.owned ? [tx] : [] });
-        if (method === "getUnfinishedTransactions") return Promise.resolve({ transactions: [] });
-        return Promise.resolve({});
-      },
-      nativeCallback(plugin, method, options, cb) {
-        np.calls.push({ plugin, method, options: JSON.parse(JSON.stringify(options ?? {})), t: performance.now() });
-        if (method === "addListener") np.listeners[options.eventName] = cb;
-        return String(np.calls.length);
-      },
-    };
-  }, store);
-  await appleRoutes(context, store);
-}
-
-/** The server's App Store side: verify per leg, and the account's App Store row and profile for `store.apple`. Registered after the fixtures' routes, so these answer first. */
-async function appleRoutes(context, store) {
-  await context.route("**/api/billing/apple/verify", (route) => {
-    const v = store.verify ?? "ok";
-    if (v === "other") return route.fulfill(json({ error: "This plan is on another Ethos account, t•••@gmail.com.", otherAccount: "t•••@gmail.com" }, 409));
-    if (v === "down") return route.fulfill(json({ error: "Ethos couldn't confirm the purchase yet. It's kept, and checked again when Ethos next opens." }, 503));
-    return route.fulfill(json({ premium: true, plan: { status: 1, expiresAt: isoIn(30), graceUntil: null, autoRenew: true, environment: "Sandbox" } }));
-  });
-  await context.route("http://supabase.local/rest/v1/apple_subscriptions**", (route) =>
-    route.fulfill(json(store.apple ? [{ original_transaction_id: "2000000999000001", product_id: "com.speakethos.app.premium.monthly", environment: "Sandbox", updated_at: isoIn(-1), ...APPLE_ROWS[store.apple] }] : []))
-  );
-  if (store.apple) {
-    const on = ["renews", "ending", "grace"].includes(store.apple);
-    await context.route("http://supabase.local/rest/v1/profiles**", (route) => {
-      const single = /vnd\.pgrst\.object/.test(route.request().headers()["accept"] ?? "");
-      const p = { ...profile, premium: on, premium_until: on ? isoIn(24) : null, premium_source: on ? "apple" : null };
-      return route.fulfill(json(single ? p : [p]));
-    });
-  }
-}
-
-const npCalls = (page, method) => page.evaluate((m) => window.__np.calls.filter((c) => c.plugin === "NativePurchases" && (!m || c.method === m)), method);
 const EULA = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/";
 const openSheet = async (page, path = "/you?paywall=1") => {
   await page.goto(`${BASE}${path}`);
@@ -456,7 +452,8 @@ for (const [name, path, walk] of OPENERS) {
     const eula = await page.locator(`${SHEET} a`, { hasText: "Terms of Use" }).getAttribute("href");
     const privacy = await page.locator(`${SHEET} a`, { hasText: /^Privacy$/ }).getAttribute("href");
     ok("store: the Terms of Use are Apple's standard licence, and Privacy is ours", eula === EULA && privacy === "/privacy", `${eula} ${privacy}`);
-    const rows = await page.locator(`${SHEET} ul li`).allInnerTexts();
+    // The benefits' rows; v2's Questions are a list of their own (data-look paywall-q-*).
+    const rows = await page.locator(`${SHEET} ul li:not([data-look^="paywall-q-"])`).allInnerTexts();
     ok("store: four benefits in the app, and none of them video", rows.length === 4 && !rows.some((r) => /video/i.test(r)), rows.join(" | "));
     // The price is the sheet's largest figure (3.1.2).
     const sizes = await page.evaluate((sel) => {
@@ -624,6 +621,998 @@ for (const state of ["renews", "ending", "grace", "retry", "ended"]) {
     ok(`${where}, apple ${state}: nothing went to Stripe`, outside.length === 0, outside.join(", "));
     ok(`${where}, apple ${state}: no page errors`, errors.length === 0, errors.join(" | "));
     await context.close();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// The v1 App Store sheet, byte for byte (paywall v2 plan, WP4: the golden)
+//
+// Paywall v2 is built behind NEXT_PUBLIC_APP_PAYWALL_V2 (lib/app-money.ts
+// `paywallV2Here`). With it unset, every shell must draw v1's sheet
+// exactly as it was before any v2 work: this leg holds the sheet's
+// normalised outerHTML in every state v1 has, at 320x568 (the head
+// scrolls inside the body) and 390x844 (the head stands fixed), against
+// scripts/golden/paywall-app-v1/, captured on the untouched base
+// (1d9fcc49). Any change to the v1 sheet fails it, whatever it is.
+// GOLDEN_WRITE=1 writes the files instead (each state captured twice, in
+// two fresh pages, and refused unless both agree); only a change Timothy
+// asked of v1 itself is a reason to write them again.
+
+const GOLDEN_DIR = fileURLToPath(new URL("./golden/paywall-app-v1/", import.meta.url));
+const GOLDEN_WRITE = process.env.GOLDEN_WRITE === "1";
+const GOLDEN_SIZES = [[320, 568], [390, 844]];
+const STORE_LINE = '[data-look="paywall-store-line"]';
+/**
+ * Every state v1's App Store sheet has (plan 3.4): what opens it, the tap
+ * that reaches it, and what is on screen once it is there.
+ */
+const GOLDEN_STATES = [
+  { name: "ready", open: { store: {} }, until: '[data-look="paywall-terms"]' },
+  { name: "loading", open: { store: { products: "hang" } }, until: '[data-look="paywall-price"] span[aria-hidden]' },
+  { name: "have", open: { plan: "code", store: {} }, until: '[data-look="paywall-done"]' },
+  { name: "other", open: { store: { verify: "other" } }, tap: "subscribe", until: '[data-look="paywall-other"]' },
+  { name: "noProduct", open: { store: { products: "none" } }, until: 'section [role="alert"]' },
+  { name: "pending", open: { store: { purchase: "pending" } }, tap: "subscribe", until: STORE_LINE },
+  { name: "kept", open: { store: { verify: "down" } }, tap: "subscribe", until: STORE_LINE },
+  { name: "failed", open: { store: { purchase: "fail" } }, tap: "subscribe", until: `${STORE_LINE}[role="alert"]` },
+  { name: "testOnly", open: { store: { verify: "testOnly" } }, tap: "subscribe", until: STORE_LINE },
+  { name: "none", open: { store: { owned: false } }, tap: "restore", until: STORE_LINE },
+  { name: "restoring", open: { store: { restore: "hang" } }, tap: "restore", until: '[data-look="paywall-links"] button[aria-busy="true"]' },
+  { name: "needsAccount", open: { anon: true, store: {} }, tap: "subscribe", until: `a[href*="signup"]` },
+];
+
+/**
+ * The sheet's outerHTML, made comparable: one tag a line, and React's
+ * generated ids (useId) named by their order of appearance. Nothing else
+ * is touched, classes and inline styles included, so a moved pixel in a
+ * class or a measured height still fails.
+ */
+function normalise(html) {
+  const ids = new Map();
+  return `${html
+    .replace(/«[^»]+»|:r[0-9a-z]+:/g, (id) => {
+      if (!ids.has(id)) ids.set(id, `«id${ids.size}»`);
+      return ids.get(id);
+    })
+    .replace(/></g, ">\n<")}\n`;
+}
+
+/**
+ * The sheet in one state at one size, once nothing on it moves: fonts
+ * loaded, and two reads 400ms apart agree. Each read is taken with the
+ * body scrolled to its top. A state that grows the shelf also scrolls
+ * the body to its end, smoothly, while the shelf glides taller; which of
+ * the two finishes first is v1's own timing, and it decides the body's
+ * `data-more`. At the top that attribute says only whether the body
+ * overflows, which the layout alone decides.
+ */
+async function goldenShot(state, w, h) {
+  const { context, page, errors } = await open({ app: true, w, h, ...state.open });
+  try {
+    if (!(await openSheet(page))) return { html: null, errors };
+    if (state.tap) {
+      await page.waitForSelector(`${SHEET} [data-look="paywall-terms"]`, { timeout: 8000 }).catch(() => {});
+      const tap = state.tap === "subscribe" ? page.locator(`${SHEET} [data-look="paywall-subscribe"]`) : page.locator(`${SHEET} button`, { hasText: /^Restore$/ });
+      await tap.click({ timeout: 5000 });
+    }
+    const reached = await page.waitForSelector(`${SHEET} ${state.until}`, { timeout: 8000 }).then(() => true, () => false);
+    if (!reached) return { html: null, errors };
+    await page.evaluate(() => document.fonts.ready);
+    await sleep(1200);
+    const read = async () => {
+      await page.locator(`${SHEET} .paywall-scroll`).evaluate((el) => (el.scrollTop = 0)).catch(() => {});
+      await sleep(400);
+      return page.locator(SHEET).evaluate((el) => el.outerHTML);
+    };
+    let last = await read();
+    for (let i = 0; i < 10; i++) {
+      const next = await read();
+      if (next === last) return { html: normalise(next), errors };
+      last = next;
+    }
+    return { html: null, errors, unsettled: true };
+  } finally {
+    await context.close();
+  }
+}
+
+/** Where two captures first part: the line, and both versions of it. */
+function firstDifference(a, b) {
+  const x = a.split("\n");
+  const y = b.split("\n");
+  const i = x.findIndex((line, n) => line !== y[n]);
+  const at = i === -1 ? x.length : i;
+  return `line ${at + 1}: golden ${JSON.stringify((x[at] ?? "").slice(0, 160))}, now ${JSON.stringify((y[at] ?? "").slice(0, 160))}`;
+}
+
+const goldenFile = (name, w, h) => join(GOLDEN_DIR, `${name}-${w}x${h}.html`);
+const golden = new Map();
+if (GOLDEN_WRITE) mkdirSync(GOLDEN_DIR, { recursive: true });
+
+/**
+ * Which shells draw v1 on this build (plan section 6): every shell with
+ * the flag unset; under `new-shell` only those before 1.0.1; under `all`
+ * none. The golden is held in each, and `GOLDEN_WRITE` captures in 1.0's
+ * only, the shell the files were made in.
+ */
+const V1_SHELLS = [
+  ["1.0", UA],
+  ["1.0.1", UA_101],
+].filter(([, agent]) => !v2For(MODE, agent));
+if (V1_SHELLS.length === 0) console.log("(golden: no shell draws v1 under NEXT_PUBLIC_APP_PAYWALL_V2=all; the v2 legs below hold 1.0's sheet instead)");
+
+for (const [shell, agent] of V1_SHELLS) {
+  if (GOLDEN_WRITE && agent !== UA) continue;
+  // 1.0's labels stay as they always read; another shell's name it.
+  const at = agent === UA ? "" : ` in the ${shell} shell`;
+  for (const state of GOLDEN_STATES) {
+    for (const [w, h] of GOLDEN_SIZES) {
+      const label = `golden, v1 ${state.name}${at} ${w}x${h}`;
+      const shot = await goldenShot({ ...state, open: { ...state.open, agent } }, w, h);
+      if (!shot.html) {
+        ok(`${label}: reached and settled`, false, shot.unsettled ? "still moving after 4s" : `never showed ${state.until}`);
+        continue;
+      }
+      ok(`${label}: no page errors`, shot.errors.length === 0, shot.errors.join(" | "));
+      golden.set(`${state.name}-${w}x${h}`, shot.html);
+      if (GOLDEN_WRITE) {
+        const again = await goldenShot({ ...state, open: { ...state.open, agent } }, w, h);
+        const same = again.html === shot.html;
+        ok(`${label}: two captures agree`, same, same ? "" : again.html ? firstDifference(shot.html, again.html) : "the second never settled");
+        if (same) writeFileSync(goldenFile(state.name, w, h), shot.html);
+        continue;
+      }
+      const want = existsSync(goldenFile(state.name, w, h)) ? readFileSync(goldenFile(state.name, w, h), "utf8") : null;
+      const hint = want !== shot.html && /data-look="paywall-v2"/.test(shot.html) ? " (this build draws v2 here: was it built with NEXT_PUBLIC_APP_PAYWALL_V2 set? Run the gate with the build's flags)" : "";
+      ok(`${label}: byte for byte the golden`, want === shot.html, want === null ? "no golden file" : want === shot.html ? "" : firstDifference(want, shot.html) + hint);
+    }
+  }
+
+  // v1 ignores an introductory offer: a free week on the product, the
+  // account eligible, and the sheet is the ready golden, with no trial word.
+  // Paywall v2 (WP6) adds the other offers StoreKit can answer: the week
+  // already used, eligibility unknown, and a paid introductory week.
+  const INTROS = [
+    ["trial", "an intro offer", GOLDEN_SIZES],
+    ["used", "a used intro offer", [[390, 844]]],
+    ["unknown", "an intro offer of unknown eligibility", [[390, 844]]],
+    ["paid", "a paid intro offer", [[390, 844]]],
+  ];
+  for (const [intro, what, sizes] of INTROS) {
+    if (GOLDEN_WRITE && intro !== "trial") continue;
+    for (const [w, h] of sizes) {
+      const label = `golden, v1 with ${what}${at} ${w}x${h}`;
+      const shot = await goldenShot({ name: "intro", open: { agent, store: { intro } }, until: '[data-look="paywall-terms"]' }, w, h);
+      // Against the file, or in write mode against this run's ready capture.
+      const file = goldenFile("ready", w, h);
+      const want = GOLDEN_WRITE ? golden.get(`ready-${w}x${h}`) ?? null : existsSync(file) ? readFileSync(file, "utf8") : null;
+      ok(`${label}: the ready golden, byte for byte`, !!shot.html && want === shot.html, !shot.html ? "never settled" : want === null ? "no ready golden" : want === shot.html ? "" : firstDifference(want, shot.html));
+      ok(`${label}: no "0.00", no trial and nothing free`, !!shot.html && !/0\.00|4\.99|\btrial\b|\bfree\b(?!: )/i.test(shot.html.replace(/<[^>]*>/g, " ")), "");
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Paywall v2 (docs/paywall-v2/plan.md, WP6's legs, written against WP5's
+// contract in plan section 7: its `data-look` names and the states of 3.4)
+//
+// Two parts. First, every shell this build draws v1 in (all of them with
+// the flag unset; 1.0 under `new-shell`) keeps v1 whatever the trial's
+// facts say: a purchase the server read as a free trial gets v1's
+// "You're in" and carries on, iOS is never asked, and Settings, Plan and
+// You's card say v1's lines during a trial (plan 5.3: 1.0.0 shells keep
+// them until `all`). These pass on any build.
+//
+// Second, wherever the build draws v2 (the 1.0.1 shell under `new-shell`,
+// every shell under `all`): the sheet from every opener; its shelf for
+// each introductory offer StoreKit can answer (trial, used, unknown, none,
+// and a paid week) and with NEXT_PUBLIC_APP_TRIAL_COPY=off; its numbers,
+// questions and rules; the first-screen fit rule (3.3) at the five sizes;
+// every state in 3.4; the purchase with a free-trial answer under each
+// notification permission (granted, prompt, denied, no plugin) and with a
+// paid or unknown answer under a trial shelf; one Demos on the trial's
+// "You're in", opened from /boss and on Hostile Q&A; and Settings, Plan
+// during a trial. These fail until WP5's sheet lands, and are skipped on a
+// build with the flag unset.
+
+const V2 = '[data-look="paywall-v2"]';
+const inV2 = (name) => `${V2} [data-look="${name}"]`;
+const CANCEL_PATH = "Settings, Plan, Manage plan, then Manage subscription";
+/** content/settings-help.ts NATIVE_CANCEL_ANSWER's first two sentences: the way to cancel, the same in either last sentence. */
+const HOW_TO_CANCEL = "Settings, Plan, Manage plan, then Manage subscription, which opens Apple's subscriptions. Cancel there.";
+const V1_TERMS = "Renews monthly at US$9.99 until you cancel. Billed to your Apple Account.";
+const TRIAL_TERMS = "7 days free, then renews monthly at US$9.99 until you cancel. Billed to your Apple Account.";
+const MANTRA = "Money never buys stars, streaks, or a higher score.";
+/** A date as the sheet writes one ("Mon 21 Dec"). */
+const DATE_WORD = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2}\b/;
+/** CLAUDE.md's banned words, as words. */
+const BANNED = /\b(gym|workouts?|drills?|reps?|training)\b/i;
+/** Text as a person reads it: curly apostrophes straightened, spaces collapsed. */
+const straight = (s) => (s ?? "").replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim();
+/** The labels a date computed between `t0` and `t1` can read: one, or two either side of a midnight. */
+const labelsAt = (f, t0, t1) => [...new Set([t0, t1].map(f))];
+/** The cancel-by date of a free week bought at `t`, and its end, as the sheet labels them. */
+const cancelByOf = (t) => dayLabel(cancelByDate(weekFrom(t), ZONE));
+const endOf = (t) => dayLabel(localDate(weekFrom(t), ZONE));
+
+/** v1's four benefits, from the golden's ready sheet: v2 draws them byte for byte (plan 3.1, row 3). */
+const V1_BENEFITS = (() => {
+  const file = goldenFile("ready", 390, 844);
+  if (!existsSync(file)) return null;
+  const html = readFileSync(file, "utf8");
+  const list = html.slice(html.indexOf("<ul"), html.indexOf("</ul>"));
+  return list
+    .split(/<li\b/)
+    .slice(1)
+    .map((li) =>
+      li
+        .replace(/^[^>]*>/, "")
+        .replace(/<[^>]*>/g, "")
+        .replace(/&(amp|lt|gt|quot|#39|#x27|nbsp);/g, (_, e) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", "#x27": "'", nbsp: " " })[e])
+        .replace(/\s+/g, " ")
+        .trim()
+    );
+})();
+
+/** Open the sheet at `path` and wait for v2's root; once the shelf has its product (`until`), let it settle. */
+async function openV2(page, path = "/?paywall=1", until = "paywall-terms") {
+  await page.goto(`${BASE}${path}`);
+  await settle(page);
+  const up = await page.waitForSelector(V2, { timeout: 12000 }).then(() => true, () => false);
+  if (up) {
+    if (until) await page.waitForSelector(inV2(until), { timeout: 8000 }).catch(() => {});
+    await page.evaluate(() => document.fonts.ready);
+    await sleep(1100);
+  }
+  return up;
+}
+
+/** `openV2` for a leg: false when the sheet never opened, said once as the leg's failure so the rest of the leg can be skipped. */
+async function upOr(what, page, path = "/?paywall=1", until = "paywall-terms") {
+  const up = await openV2(page, path, until);
+  if (!up) ok(`${what}: the v2 sheet opens`, false);
+  return up;
+}
+
+/** Every full page load from now on (v1 reloads 900ms after "You're in"; the trial's waits for an answer). */
+function loadsOf(page) {
+  const loads = [];
+  page.on("load", () => loads.push(Date.now()));
+  return loads;
+}
+
+/**
+ * The sheet measured as the fit rule (plan 3.3) reads it, with nothing
+ * scrolled. "Whole" is inside the screen less the iPhone's `insets` and
+ * inside every clipping or scrolling box around it: a benefit under the
+ * fixed shelf is not on the first screen.
+ */
+function measure(page, insets = null) {
+  return page.evaluate(
+    ({ V2, top0, bottom0 }) => {
+      const root = document.querySelector(V2);
+      if (!root) return null;
+      const q = (n) => root.querySelector(`[data-look="${n}"]`);
+      const visible = (el) => !!el && el.getBoundingClientRect().height > 0 && el.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+      const whole = (el) => {
+        if (!visible(el)) return false;
+        let top = top0;
+        let bottom = innerHeight - bottom0;
+        for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+          if (getComputedStyle(a).overflowY === "visible") continue;
+          const r = a.getBoundingClientRect();
+          top = Math.max(top, r.top);
+          bottom = Math.min(bottom, r.bottom);
+        }
+        const r = el.getBoundingClientRect();
+        return r.top >= top - 0.5 && r.bottom <= bottom + 0.5;
+      };
+      const box = (el) => {
+        if (!el) return null;
+        const r = el.getBoundingClientRect();
+        return { top: Math.round(r.top), bottom: Math.round(r.bottom), h: Math.round(r.height) };
+      };
+      const px = (el) => (el ? parseFloat(getComputedStyle(el).fontSize) : 0);
+      const leaves = (el) => [...el.querySelectorAll("*")].filter((e) => e.childElementCount === 0);
+      const lists = [...root.querySelectorAll("ul")].filter((u) => !u.closest('[data-look="paywall-questions"]'));
+      const benefits = lists.length ? [...lists[0].children].filter((c) => c.tagName === "LI") : [];
+      // The price may be drawn in one span or a span a figure (a rolling number): its size is its largest figure's.
+      const price = q("paywall-price");
+      const figures = price ? leaves(price).filter((e) => /\d/.test(e.textContent ?? "")) : [];
+      const money = leaves(root).filter((e) => !price?.contains(e) && visible(e) && /\$\s?\d|\d\.\d\d\b/.test(e.textContent ?? ""));
+      const taps = [...root.querySelectorAll(".tap, .tap-tonal")].filter((e) => visible(e) && !e.disabled && e.getAttribute("aria-disabled") !== "true");
+      const log = q("paywall-log-line");
+      const buttons = [...root.querySelectorAll("button, a")];
+      const notNow = buttons.find((b) => /^Not now$/.test((b.textContent ?? "").trim()));
+      const classes = [root, ...root.querySelectorAll("*")].map((e) => e.getAttribute("class") ?? "").join(" ");
+      const head = q("paywall-v2-headline");
+      const lines = head ? Math.round(head.getBoundingClientRect().height / (parseFloat(getComputedStyle(head).lineHeight) || px(head) * 1.2)) : 0;
+      const SHELF = ["paywall-price", "paywall-terms", "paywall-subscribe", "paywall-cancel-by", "paywall-links"];
+      return {
+        shelf: Object.fromEntries(SHELF.map((n) => [n, q(n) ? whole(q(n)) : null])),
+        boxes: Object.fromEntries(SHELF.map((n) => [n, box(q(n))])),
+        benefits: benefits.map((li) => ({ text: (li.textContent ?? "").replace(/\s+/g, " ").trim(), whole: whole(li) })),
+        log: log ? { shown: visible(log), whole: whole(log) } : null,
+        headLines: lines,
+        price: { px: Math.max(0, ...figures.map(px)), text: (price?.textContent ?? "").replace(/\s+/g, " ").trim() },
+        money: money.map((e) => ({ px: px(e), text: (e.textContent ?? "").trim().slice(0, 40) })),
+        tapPx: px(q("paywall-subscribe")),
+        taps: taps.map((t) => (t.textContent ?? "").trim()),
+        remind: q("paywall-remind") ? { whole: whole(q("paywall-remind")), h: Math.round(q("paywall-remind").getBoundingClientRect().height) } : null,
+        notNow: notNow ? { whole: whole(notNow) } : null,
+        sage: /(^|[\s:-])sage-/.test(classes),
+        premium: /\bcard-premium\b/.test(classes) || !!root.closest(".card-premium"),
+      };
+    },
+    { V2, top0: insets?.top ?? 0, bottom0: insets?.bottom ?? 0 }
+  );
+}
+
+/**
+ * Every Demos on screen (DESIGN.md rule 9: one per screen), and how many
+ * of them stand inside the v2 sheet. A Demos is DemosArt's root
+ * (`data-demos`, WP5) or any picture of him drawn without it (DemosFigure,
+ * a plain image of a pose), counted once; on screen means inside the
+ * viewport and not hidden, faded to nothing or display:none, the step-off
+ * included. His bust in a picture coin is product art, not a Demos
+ * (DESIGN.md rule 9), and the splash is not a screen.
+ */
+function demos(page) {
+  return page.evaluate((V2) => {
+    const art = /\/(demos[-.]|demos-(512|768)\/)/;
+    const figures = new Set(document.querySelectorAll("[data-demos]"));
+    for (const img of document.querySelectorAll("img")) {
+      let src = img.currentSrc || img.src || "";
+      try {
+        src = decodeURIComponent(src);
+      } catch {}
+      if (!art.test(src) || /demos-bust|splash-demos/.test(src)) continue;
+      const fig = img.closest("[data-demos]") ?? img.parentElement;
+      if (fig) figures.add(fig);
+    }
+    const list = [...figures].filter((f) => ![...figures].some((g) => g !== f && g.contains(f)));
+    const shown = list.filter((f) => {
+      const r = f.getBoundingClientRect();
+      const onScreen = r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth;
+      return onScreen && f.checkVisibility({ checkOpacity: true, checkVisibilityCSS: true });
+    });
+    return { total: shown.length, inside: shown.filter((f) => !!f.closest(V2)).length };
+  }, V2);
+}
+
+const hasLook = async (page, name) => (await page.locator(inV2(name)).count()) > 0;
+const lookText = async (page, name) => straight(await page.locator(inV2(name)).first().innerText({ timeout: 2000 }).catch(() => ""));
+const moment = (page) => page.evaluate(() => document.documentElement.hasAttribute("data-premium-moment"));
+
+/** The ledger's rules on whatever the sheet says (plan 3.2, Rules check; CLAUDE.md; COPY-RULES.md). */
+function copyRules(label, text) {
+  const hit = text.match(/\u2014/) ?? text.match(BANNED);
+  ok(`${label}: no em dash and none of the banned words`, !hit, hit?.[0] ?? "");
+  ok(`${label}: no "0.00" and no "$0"`, !/0\.00|\$\s?0(?![\d.])/.test(text), (text.match(/\S*0\.00\S*|\$\s?0\b/) ?? [""])[0]);
+}
+
+/** Tap a question's row and read what opened under it (plan 3.1, row 5: rows that open in place, each 44 tall or more). */
+async function ask(page, which) {
+  const row = page.locator(inV2(`paywall-q-${which}`)).first();
+  if ((await row.count()) === 0) return null;
+  const own = await row.evaluate((el) => el.matches("button, summary, [role=button]"));
+  const tap = own ? row : row.locator("button, summary, [role=button]").first();
+  const h = (await tap.boundingBox().catch(() => null))?.height ?? 0;
+  await tap.click({ timeout: 3000 }).catch(() => {});
+  await sleep(600);
+  const open = await tap.evaluate((el) => el.getAttribute("aria-expanded") === "true" || !!el.closest("details")?.open).catch(() => false);
+  return { h, open, text: straight(await said(page, inV2("paywall-questions"))) };
+}
+
+// -- Part one: v1's shells, whatever the trial's facts say ------------------
+
+if (!GOLDEN_WRITE) {
+  for (const [shell, agent] of V1_SHELLS) {
+    // A purchase the server read as a free trial (or a paid month), on a
+    // sheet that never offered one: v1's "You're in", then on, as v1 does.
+    for (const [trial, notify] of [["free_trial", "prompt"], ["none", "granted"]]) {
+      const what = `v1 in the ${shell} shell, a ${trial === "free_trial" ? "free-trial" : "paid"} answer`;
+      const { context, page, errors } = await open({ app: true, agent, store: { intro: "trial", trial, notify } });
+      await openSheet(page);
+      const loads = loadsOf(page);
+      await page.locator(`${SHEET} [data-look="paywall-subscribe"]`).click({ timeout: 5000 }).catch(() => {});
+      const inside = await page.waitForSelector(`${SHEET} [data-look="paywall-youre-in"]`, { timeout: 8000 }).then(() => true, () => false);
+      const at = Date.now();
+      const text = straight(await said(page, SHEET));
+      ok(`${what}: v1's You're in, with no trial line`, inside && text.includes("You're in") && text.includes("Premium is on this account now.") && !/\btrial\b|stays free|Cancel by|Remind me|listening/i.test(text) && (await page.locator(`${SHEET} [data-look="paywall-remind"]`).count()) === 0, text.slice(0, 160));
+      await sleep(3000);
+      ok(`${what}: it carries on after 900ms, as v1 does`, loads.some((t) => t >= at - 100), `${loads.length} loads`);
+      const log = await lnLog(page);
+      ok(`${what}: iOS never asked, no trial reminder booked`, !log.some((c) => c.method === "requestPermissions") && trialBookings(log).length === 0, log.map((c) => c.method).join(","));
+      ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+      await context.close();
+    }
+
+    // A free trial running: v1's plan lines, no trial words, no reminder row.
+    // A Sandbox one too: Apple's own end, and StoreKit never asked for the offer (#779 reads it only where v2 is drawn).
+    for (const state of ["trialRenews", "trialEnding", "trialSandbox"]) {
+      const what = `v1 in the ${shell} shell, apple ${state}`;
+      const { context, page, errors } = await open({ app: true, agent, store: { apple: state, intro: state === "trialSandbox" ? "used" : undefined, notify: "granted" } });
+      await page.goto(`${BASE}/settings/plan`);
+      await settle(page);
+      const main = straight(await said(page, "main"));
+      const row = straight(await page.locator('[data-look="manage-plan"]').innerText().catch(() => ""));
+      ok(`${what}: Settings, Plan keeps v1's line, with no trial and no reminder row`, (state === "trialEnding" ? /Ends \d+/ : /Billed by Apple, renews/).test(row) && !/Free trial|Cancel by|stays free|Remind me/.test(main) && (await page.locator('[data-look="plan-trial-remind"]').count()) === 0, row);
+      if (state === "trialSandbox") {
+        const apples = dayLabel(localDate(Date.parse(APPLE_ROWS.trialSandbox.expires_at), ZONE)).replace(/^\w+ /, "");
+        ok(`${what}: Apple's own end (${apples}), and no StoreKit read on the plan page`, row.includes(`renews ${apples}`) && (await npCalls(page, "getProducts")).length === 0, row);
+      }
+      await page.goto(`${BASE}/you`);
+      await settle(page);
+      const card = straight(await said(page, '[data-look="plan-card"]'));
+      ok(`${what}: You's card keeps v1's words`, (state === "trialEnding" ? /Premium until \d+ \w{3}/ : /Renews \d+ \w{3}/).test(card) && !/Free trial/.test(card), card.slice(0, 120));
+      ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+      await context.close();
+    }
+  }
+}
+
+// -- Part two: the v2 sheet, wherever this build draws it -------------------
+
+const V2_SHELLS = [
+  ["1.0.1", UA_101],
+  ["1.0", UA],
+].filter(([, agent]) => v2For(MODE, agent));
+if (V2_SHELLS.length === 0) console.log("(paywall v2: no shell draws v2 on this build, NEXT_PUBLIC_APP_PAYWALL_V2 unset; build with new-shell and run the gate again with it set)");
+
+if (V2_SHELLS.length > 0 && !GOLDEN_WRITE) {
+  // The whole of it in the first shell that draws v2 (1.0.1); under `all`, 1.0 again in brief at the end.
+  const [shell, A] = V2_SHELLS[0];
+  const v2 = (rest) => open({ app: true, agent: A, ...rest });
+  const trialOffered = TRIAL_COPY;
+
+  // The sheet from every opener: v2, StoreKit's price, nothing outside the App Store.
+  for (const [name, path, walk] of OPENERS) {
+    const { context, page, errors, outside } = await v2({ store: { intro: "trial" } });
+    await page.goto(`${BASE}${path}`);
+    await settle(page);
+    if (walk) await walk(page);
+    const up = await page.waitForSelector(V2, { timeout: 12000 }).then(() => true, () => false);
+    ok(`v2 ${shell}, ${name}: the v2 sheet opens`, up);
+    if (up) {
+      await page.waitForSelector(inV2("paywall-terms"), { timeout: 8000 }).catch(() => {});
+      await sleep(900);
+      const text = straight(await said(page, V2));
+      ok(`v2 ${shell}, ${name}: StoreKit's price, never ours; no ladder, code, drop or field`, text.includes("US$9.99") && !/A\$/.test(text) && !CODE.test(text) && !SOON.test(text) && !DROP.test(text) && (await page.locator(`${V2} .stair`).count()) === 0 && (await page.locator(`${V2} input`).count()) === 0, text.slice(0, 160));
+      ok(`v2 ${shell}, ${name}: nothing restored or bought on opening`, (await npCalls(page, "restorePurchases")).length === 0 && (await npCalls(page, "purchaseProduct")).length === 0);
+    }
+    ok(`v2 ${shell}, ${name}: nothing outside the App Store`, outside.length === 0, outside.join(", "));
+    ok(`v2 ${shell}, ${name}: no page errors`, errors.length === 0, errors.join(" | "));
+    await context.close();
+  }
+
+  // The shelf for every introductory offer StoreKit can answer, from Today (whose opener brings no headline of its own).
+  for (const intro of ["trial", "used", "unknown", "none", "paid"]) {
+    const trialShown = intro === "trial" && trialOffered;
+    const what = `v2 ${shell}, intro ${intro}${intro === "trial" && !trialOffered ? " with trial copy off" : ""}`;
+    const t0 = Date.now();
+    const { context, page, errors } = await v2({ store: { intro, notify: "granted" } });
+    const up = await openV2(page);
+    const cbs = labelsAt(cancelByOf, t0, Date.now());
+    ok(`${what}: the v2 sheet opens`, up);
+    if (!up) {
+      await context.close();
+      continue;
+    }
+    const text = straight(await said(page, V2));
+    const terms = await lookText(page, "paywall-terms");
+    const tap = await lookText(page, "paywall-subscribe");
+    const cancelBy = await lookText(page, "paywall-cancel-by");
+    if (trialShown) {
+      ok(`${what}: the trial's terms`, terms === TRIAL_TERMS, terms);
+      ok(`${what}: the tap says Try it free`, tap === "Try it free", tap);
+      ok(`${what}: Cancel by a week on, less 25 hours, under the tap`, cbs.some((d) => cancelBy === `Cancel by ${d} and it stays free.`), `${cancelBy} | want ${cbs.join(" or ")}`);
+      ok(`${what}: "What if I forget to cancel?", not "How do I cancel?"`, (await hasLook(page, "paywall-q-forget")) && !(await hasLook(page, "paywall-q-cancel")));
+      // The charge timeline, 640 tall and over (#774): true dates, and no price of its own.
+      const tl = await lookText(page, "paywall-timeline");
+      const ends = labelsAt(endOf, t0, Date.now());
+      ok(
+        `${what}: the timeline: today, the cancel-by date with the reminder, the day billing starts`,
+        tl.startsWith("Today Premium opens") && cbs.some((d) => tl.includes(`${d} Reminder, if you set one`)) && ends.some((e) => tl.endsWith(`${e} Monthly billing starts`)),
+        `${tl} | want ${cbs.join(" or ")}, ${ends.join(" or ")}`
+      );
+      ok(`${what}: the timeline says no price: the figure and the terms say it`, !!tl && !/\$|US|A\$/.test(tl), tl);
+    } else {
+      ok(`${what}: v1's terms, exactly`, terms === V1_TERMS, terms);
+      ok(`${what}: the tap says Subscribe`, tap === "Subscribe", tap);
+      ok(`${what}: no cancel-by line and no trial word`, !(await hasLook(page, "paywall-cancel-by")) && !/\btrial\b|Try it free|stays free|Cancel by/i.test(text), (text.match(/.{0,40}(\btrial\b|Try it free|stays free|Cancel by).{0,40}/i) ?? [""])[0]);
+      ok(`${what}: "How do I cancel?", not the forget question`, (await hasLook(page, "paywall-q-cancel")) && !(await hasLook(page, "paywall-q-forget")));
+    }
+    ok(`${what}: "Is it worth it?" and the refund asked`, (await hasLook(page, "paywall-q-worth")) && (await hasLook(page, "paywall-q-refund")));
+    ok(`${what}: never the introductory offer's own price`, !/4\.99/.test(text));
+    copyRules(what, text);
+    const m = (await measure(page)) ?? { taps: [], money: [], price: { px: 0, text: "" }, benefits: [], headLines: 0 };
+    ok(`${what}: one filled tap`, m.taps.length === 1, m.taps.join(" | "));
+    ok(`${what}: plum, never sage`, m.premium && !m.sage);
+    ok(`${what}: StoreKit's price is the largest money on the sheet, 30px or more, over the tap's label`, m.price.text.includes("US$9.99") && m.price.px >= 30 && m.money.every((x) => x.px < m.price.px) && m.tapPx < m.price.px, JSON.stringify({ price: m.price, money: m.money, tap: m.tapPx }));
+    if (intro === "trial") {
+      // The parts every shelf shares, read once.
+      const head = await lookText(page, "paywall-v2-headline");
+      const hm = /^(\d+) recordings since (\d{1,2} [A-Z][a-z]{2})$/.exec(head);
+      ok(`${what}: the headline is the person's own record`, !!hm && Number(hm[1]) >= 2 && m.headLines <= 2, `${head} (${m.headLines} lines)`);
+      const logLine = await lookText(page, "paywall-log-line");
+      const lm = /^Your Log on free shows the last 7 days\. Premium shows all (\d+), back to (\d{1,2} [A-Z][a-z]{2})\.$/.exec(logLine);
+      ok(`${what}: the Log line counts the same recordings back to the same day`, !!lm && !!hm && lm[1] === hm[1] && lm[2] === hm[2], logLine);
+      ok(`${what}: v1's four benefits, byte for byte`, !!V1_BENEFITS && m.benefits.length === 4 && m.benefits.every((b, i) => b.text === V1_BENEFITS[i]), JSON.stringify(m.benefits.map((b) => b.text)));
+      ok(`${what}: the questions under "Questions"`, /^Questions\b/.test(await lookText(page, "paywall-questions")), (await lookText(page, "paywall-questions")).slice(0, 40));
+      ok(`${what}: the mantra once, in the body`, text.split(MANTRA).length === 2, `${text.split(MANTRA).length - 1} times`);
+      ok(`${what}: no Demos on the sell state`, (await demos(page)).inside === 0);
+    }
+    ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+    await context.close();
+  }
+
+  // The questions open in place, and each answer is the one plan 3.2 gives its state.
+  for (const notify of ["granted", "prompt", "denied", "absent"]) {
+    const what = `v2 ${shell}, questions with notifications ${notify}`;
+    const t0 = Date.now();
+    const { context, page, errors } = await v2({ store: { intro: "trial", notify } });
+    if (!(await openV2(page))) {
+      ok(`${what}: the v2 sheet opens`, false);
+      await context.close();
+      continue;
+    }
+    const cbs = labelsAt(cancelByOf, t0, Date.now());
+    const refund = await ask(page, "refund");
+    ok(`${what}: the refund goes through Apple, and opens in place, 44 tall or more`, !!refund && refund.open && refund.h >= 44 && refund.text.includes("Apple takes every payment in the app, so refunds go through Apple: reportaproblem.apple.com, then Request a refund."), refund?.text.slice(0, 200));
+    const worth = await ask(page, "worth");
+    const busy = /On \d+ of your last 14 days you went past the free 3 scored recordings\./;
+    const quiet = trialOffered
+      ? cbs.map((d) => `Use it the way you practise now, then decide by ${d}. Your recordings stay on your account either way.`)
+      : ["Free keeps 3 scored recordings a day and the last 7 days of your Log. The list above is what Premium adds."];
+    ok(`${what}: "Is it worth it?" says the busy days, or the plain answer`, !!worth && worth.open && worth.h >= 44 && (busy.test(worth.text) || quiet.some((a) => worth.text.includes(a))), worth?.text.slice(0, 240));
+    if (trialOffered) {
+      const forget = await ask(page, "forget");
+      const want = (d) =>
+        notify === "denied"
+          ? `Notifications are off for Ethos on this phone, so keep the date: cancel by ${d} in ${CANCEL_PATH}.`
+          : notify === "absent"
+            ? `Keep the date: cancel by ${d} in ${CANCEL_PATH}.`
+            : `After you start, one tap books a reminder for ${d}, on the next screen or in Settings, Plan. To cancel: ${CANCEL_PATH}.`;
+      ok(`${what}: "What if I forget to cancel?" answers for this phone`, !!forget && forget.open && forget.h >= 44 && cbs.some((d) => forget.text.includes(want(d))), forget?.text.slice(0, 300));
+      // The timeline's middle step names a reminder only where one can ring, and never calls the date the last safe day.
+      const tl = await lookText(page, "paywall-timeline");
+      const step = notify === "denied" || notify === "absent" ? "Cancel by this date" : "Reminder, if you set one";
+      ok(`${what}: the timeline's cancel-by step says "${step}", never "last day"`, cbs.some((d) => tl.includes(`${d} ${step}`)) && !/last day/i.test(tl), tl);
+    } else {
+      const cancel = await ask(page, "cancel");
+      ok(`${what}: "How do I cancel?" is Settings, Plan's way`, !!cancel && cancel.open && cancel.h >= 44 && cancel.text.includes(HOW_TO_CANCEL), cancel?.text.slice(0, 240));
+    }
+    const log = await lnLog(page);
+    ok(`${what}: reading the questions asks iOS nothing`, !log.some((c) => c.method === "requestPermissions" || c.method === "schedule"), log.map((c) => c.method).join(","));
+    copyRules(what, straight(await said(page, V2)));
+    ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+    await context.close();
+  }
+  // How do I cancel, on a shelf with no trial.
+  {
+    const what = `v2 ${shell}, questions with the week used`;
+    const { context, page } = await v2({ store: { intro: "used", notify: "granted" } });
+    if (await upOr(what, page)) {
+      const cancel = await ask(page, "cancel");
+      ok(`${what}: "How do I cancel?" is Settings, Plan's way`, !!cancel && cancel.open && cancel.h >= 44 && cancel.text.includes(HOW_TO_CANCEL), cancel?.text.slice(0, 240));
+    }
+    await context.close();
+  }
+
+  // Loading: v1's loading shelf, and no trial word before StoreKit answers.
+  {
+    const what = `v2 ${shell}, loading`;
+    const { context, page, errors } = await v2({ store: { intro: "trial", products: "hang" } });
+    if (await upOr(what, page, "/?paywall=1", null)) {
+      await sleep(1200);
+      const text = straight(await said(page, V2));
+      const sub = page.locator(inV2("paywall-subscribe"));
+      const disabled = (await sub.count()) === 1 && (await sub.evaluate((b) => b.disabled || b.getAttribute("aria-disabled") === "true"));
+      ok(`${what}: the price held and Subscribe disabled`, (await hasLook(page, "paywall-price")) && disabled && (await lookText(page, "paywall-subscribe")) === "Subscribe");
+      ok(`${what}: no trial word before StoreKit answers`, !/\btrial\b|Try it free|stays free|Cancel by/i.test(text) && !(await hasLook(page, "paywall-cancel-by")), text.slice(0, 160));
+      ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+    }
+    await context.close();
+  }
+  // No product: v1's line and Try again.
+  {
+    const what = `v2 ${shell}, no product`;
+    const { context, page } = await v2({ store: { intro: "trial", products: "none" } });
+    if (await upOr(what, page, "/?paywall=1", null)) {
+      await sleep(1500);
+      const text = straight(await said(page, V2));
+      ok(`${what}: "Premium didn't load from the App Store." and Try again`, text.includes("Premium didn't load from the App Store.") && (await page.locator(`${V2} button`, { hasText: /^Try again$/ }).count()) === 1, text.slice(0, 160));
+    }
+    await context.close();
+  }
+
+  // The first-screen fit rule (plan 3.3), at the five sizes, trial and no trial.
+  const FIT = [
+    { w: 320, h: 568 },
+    { w: 375, h: 667 },
+    { w: 390, h: 844 },
+    { w: 430, h: 932 },
+    { w: 320, h: 692, insets: { top: 59, bottom: 34 } },
+  ];
+  for (const size of FIT) {
+    const tag = `${size.w}x${size.h}${size.insets ? " under 59/34 insets" : ""}`;
+    for (const intro of trialOffered ? ["trial", "used"] : ["used"]) {
+      const what = `v2 fit ${tag}, ${intro === "trial" ? "the trial's shelf" : "no trial"}`;
+      const { context, page } = await v2({ w: size.w, h: size.h, insets: size.insets, store: { intro, notify: "granted" } });
+      if (!(await openV2(page))) {
+        ok(`${what}: the v2 sheet opens`, false);
+        await context.close();
+        continue;
+      }
+      const m = (await measure(page, size.insets)) ?? { shelf: {}, boxes: {}, benefits: [], money: [], price: { px: 0 }, log: null };
+      const want = ["paywall-price", "paywall-terms", "paywall-subscribe", "paywall-links", ...(intro === "trial" ? ["paywall-cancel-by"] : [])];
+      ok(`${what}: the price, terms, tap${intro === "trial" ? ", cancel-by" : ""} and link row whole on the first screen`, want.every((n) => m.shelf[n] === true), JSON.stringify(Object.fromEntries(want.map((n) => [n, m.boxes[n]]))));
+      const need = size.w === 320 ? 2 : 4;
+      ok(`${what}: the first ${need === 4 ? "four benefits" : "two benefits"} whole on the first screen`, m.benefits.length === 4 && m.benefits.slice(0, need).every((b) => b.whole), m.benefits.map((b) => b.whole).join(","));
+      if (size.h < 640) ok(`${what}: under 640 tall the Log line gives way before a benefit does`, m.benefits.every((b) => b.whole) || !m.log?.shown, JSON.stringify({ log: m.log, benefits: m.benefits.map((b) => b.whole) }));
+      ok(`${what}: the tap 48 tall, the link row one line`, (m.boxes["paywall-subscribe"]?.h ?? 0) >= 48 && (m.boxes["paywall-links"]?.h ?? 99) <= 46, JSON.stringify({ tap: m.boxes["paywall-subscribe"]?.h, links: m.boxes["paywall-links"]?.h }));
+      ok(`${what}: the price the largest money, 30px or more, over the tap's label`, m.price.px >= 30 && m.money.every((x) => x.px < m.price.px) && m.tapPx < m.price.px, JSON.stringify({ price: m.price.px, tap: m.tapPx, money: m.money }));
+      ok(`${what}: no "0.00" on the sheet`, !/0\.00/.test(straight(await said(page, V2))));
+      await context.close();
+    }
+  }
+
+  // The trial's "You're in" on the first screen at the five sizes: the reminder's tap and Not now whole; Not now ends the moment.
+  for (const size of FIT) {
+    const tag = `${size.w}x${size.h}${size.insets ? " under 59/34 insets" : ""}`;
+    const what = `v2 fit ${tag}, the trial's You're in`;
+    const { context, page } = await v2({ w: size.w, h: size.h, insets: size.insets, store: { intro: "trial", trial: "free_trial", notify: "granted" } });
+    if (!(await upOr(what, page))) {
+      await context.close();
+      continue;
+    }
+    await page.locator(inV2("paywall-subscribe")).click({ timeout: 5000 }).catch(() => {});
+    const inside = await page.waitForSelector(inV2("paywall-remind"), { timeout: 10000 }).then(() => true, () => false);
+    await sleep(900);
+    const m = inside ? await measure(page, size.insets) : null;
+    ok(`${what}: Remind me and Not now whole on the first screen, the tap 48 tall`, !!m?.remind?.whole && !!m?.notNow?.whole && (m?.remind?.h ?? 0) >= 48, JSON.stringify({ remind: m?.remind, notNow: m?.notNow }));
+    // Demos as the price drop stands him (plan 3.4): pose hello, 112, or 88 under 360 wide.
+    const fig = await page.evaluate((V2) => {
+      const root = document.querySelector(V2);
+      const src = (i) => decodeURIComponent(i.currentSrc || i.src || "");
+      const el = root?.querySelector("[data-demos]") ?? [...(root?.querySelectorAll("img") ?? [])].find((i) => /\/demos[-.]|demos-(512|768)\//.test(src(i)))?.parentElement;
+      if (!el) return null;
+      const r = el.getBoundingClientRect();
+      const img = el.querySelector("img");
+      return { w: Math.round(r.width), src: img ? src(img).slice(-40) : "" };
+    }, V2);
+    const tall = size.w < 360 ? 88 : 112;
+    ok(`${what}: Demos says hello at ${tall}`, !!fig && fig.w === tall && /hello/.test(fig.src), JSON.stringify(fig));
+    await page.locator(`${V2} button`, { hasText: /^Not now$/ }).first().click({ timeout: 3000 }).catch(() => {});
+    const over = await page.waitForFunction(() => !document.documentElement.hasAttribute("data-premium-moment"), null, { timeout: 5000 }).then(() => true, () => false);
+    ok(`${what}: Not now ends the moment`, inside && over);
+    await context.close();
+  }
+
+  // The purchase with a free-trial answer, under each notification permission (plan 3.4, D4, 5.4).
+  for (const notify of ["granted", "prompt", "denied", "absent"]) {
+    const what = `v2 ${shell}, a free trial bought, notifications ${notify}`;
+    const { context, page, errors, outside } = await v2({ store: { intro: "trial", trial: "free_trial", notify } });
+    const seen = verifies(page);
+    if (!(await openV2(page))) {
+      ok(`${what}: the v2 sheet opens`, false);
+      await context.close();
+      continue;
+    }
+    const loads = loadsOf(page);
+    const t0 = Date.now();
+    await page.locator(inV2("paywall-subscribe")).click({ timeout: 5000 }).catch(() => {});
+    const inside = await page.waitForSelector(inV2("paywall-youre-in"), { timeout: 10000 }).then(() => true, () => false);
+    const t1 = Date.now();
+    await sleep(700);
+    const cbs = labelsAt(cancelByOf, t0, t1);
+    const ends = labelsAt(endOf, t0, t1);
+    const text = straight(await said(page, V2));
+    const cb = cbs.find((d) => text.includes(`Cancel by ${d} and it stays free.`)) ?? null;
+    const buys = await npCalls(page, "purchaseProduct");
+    const fin = await npCalls(page, "finishTransaction");
+    ok(`${what}: bought for the account, verified, then finished`, buys.length === 1 && /^[0-9a-f-]{36}$/.test(buys[0].options.appAccountToken ?? "") && seen.length === 1 && fin.length === 1, `${buys.length} buys, ${seen.length} verifies, ${fin.length} finishes`);
+    ok(`${what}: the trial's You're in, in Demos's words`, inside && text.includes("You're in. I'll be listening."), text.slice(0, 200));
+    ok(`${what}: Cancel by the date a customer would read (Sandbox's 3 minutes never shown)`, !!cb, `want ${cbs.join(" or ")}`);
+    const d = await demos(page);
+    ok(`${what}: one Demos on screen, his in the sheet`, d.total === 1 && d.inside === 1, JSON.stringify(d));
+    ok(`${what}: <html data-premium-moment> while it is up`, await moment(page));
+    await sleep(2500);
+    ok(`${what}: nothing reloads until it is answered`, loads.length === 0 && (await hasLook(page, "paywall-youre-in")), `${loads.length} loads`);
+    const before = await lnLog(page);
+    const notNow = page.locator(`${V2} button`, { hasText: /^Not now$/ });
+    const done = page.locator(`${V2} button`, { hasText: /^Done$/ });
+    if (notify === "granted" || notify === "prompt") {
+      const label = await lookText(page, "paywall-remind");
+      ok(`${what}: Remind me on ${cb ?? "the date"}, and Not now`, !!cb && label === `Remind me on ${cb}` && (await notNow.count()) === 1, label);
+      ok(`${what}: iOS not asked before the tap`, !before.some((c) => c.method === "requestPermissions" || c.method === "schedule"), before.map((c) => c.method).join(","));
+      ok(`${what}: one filled tap`, (await measure(page))?.taps.length === 1);
+      await page.locator(inV2("paywall-remind")).click({ timeout: 3000 }).catch(() => {});
+      await page.waitForFunction((V2) => /Reminder set for/.test(document.querySelector(V2)?.textContent ?? ""), V2, { timeout: 5000 }).catch(() => {});
+      await sleep(400);
+      const after = straight(await said(page, V2));
+      const log = await lnLog(page);
+      const booked = trialBookings(log);
+      const at = booked[0] ? Date.parse(booked[0].schedule?.at) : NaN;
+      const asks = log.filter((c) => c.method === "requestPermissions").length;
+      const askedFirst = notify === "prompt" ? asks === 1 && log.findIndex((c) => c.method === "requestPermissions") < log.findIndex((c) => c.method === "schedule") : asks === 0;
+      ok(`${what}: ${notify === "prompt" ? "iOS asked from the tap, then" : "nothing asked, and"} booked for 9 am on the cancel-by date`, booked.length === 1 && askedFirst && clockAt(at, ZONE) === "09:00" && dayLabel(localDate(at, ZONE)) === cb, JSON.stringify({ at: booked[0]?.schedule?.at, asks }));
+      ok(`${what}: the notification says one date and nothing else`, booked.length === 1 && booked[0].title === "Demos checked the calendar" && ends.some((e) => booked[0].body === `Your free trial of Ethos Premium ends ${e}.`) && booked[0].extra?.kind === "ethos-trial", JSON.stringify({ title: booked[0]?.title, body: booked[0]?.body }));
+      ok(`${what}: "Reminder set for" the date, 9 am`, !!cb && after.includes(`Reminder set for ${cb}, 9 am.`), after.slice(0, 240));
+    } else {
+      const line = notify === "denied" ? `Notifications are off for Ethos on this phone. To cancel: ${CANCEL_PATH}.` : `To cancel: ${CANCEL_PATH}.`;
+      ok(`${what}: no reminder tap; ${notify === "denied" ? "notifications are off, the way to cancel" : "the way to cancel"}, and Done`, !(await hasLook(page, "paywall-remind")) && text.includes(line) && (notify === "denied" || !/Notifications are off/.test(text)) && (await done.count()) === 1, text.slice(0, 240));
+      ok(`${what}: iOS asked nothing, nothing booked`, notify === "absent" ? before.length === 0 : !before.some((c) => c.method === "requestPermissions" || c.method === "schedule"), before.map((c) => c.method).join(","));
+      ok(`${what}: at most one filled tap`, ((await measure(page))?.taps.length ?? 0) <= 1);
+      await done.first().click({ timeout: 3000 }).catch(() => {});
+      const over = await page.waitForFunction(() => !document.documentElement.hasAttribute("data-premium-moment"), null, { timeout: 5000 }).then(() => true, () => false);
+      ok(`${what}: Done ends the moment`, over);
+    }
+    copyRules(what, text);
+    ok(`${what}: nothing outside the App Store`, outside.length === 0, outside.join(", "));
+    ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+    await context.close();
+  }
+
+  // The same, on a production trial (its end is Apple's), and on a shelf that offered none (the server says it was one: it is true, plan 6).
+  for (const [store, what] of [
+    [{ intro: "trial", trial: "free_trial", trialEnv: "Production", notify: "granted" }, "a production trial"],
+    [{ intro: "used", trial: "free_trial", notify: "granted" }, "a free trial under the no-trial shelf"],
+  ]) {
+    const label = `v2 ${shell}, ${what}`;
+    const { context, page } = await v2({ store });
+    if (!(await upOr(label, page))) {
+      await context.close();
+      continue;
+    }
+    const t0 = Date.now();
+    await page.locator(inV2("paywall-subscribe")).click({ timeout: 5000 }).catch(() => {});
+    const inside = await page.waitForSelector(inV2("paywall-youre-in"), { timeout: 10000 }).then(() => true, () => false);
+    await sleep(700);
+    const cbs = labelsAt(cancelByOf, t0, Date.now());
+    const text = straight(await said(page, V2));
+    ok(`${label}: the trial's You're in with its cancel-by date`, inside && text.includes("You're in. I'll be listening.") && cbs.some((d) => text.includes(`Cancel by ${d} and it stays free.`)), text.slice(0, 200));
+    await context.close();
+  }
+
+  // A paid month, or an answer that says nothing of a trial, under the trial's shelf: v1's "You're in", no trial lines, and on.
+  for (const trial of ["none", undefined]) {
+    const what = `v2 ${shell}, ${trial ? "a paid answer" : "an answer with no trial facts"} under the trial's shelf`;
+    const { context, page, errors } = await v2({ store: { intro: "trial", trial, notify: "granted" } });
+    if (!(await upOr(what, page))) {
+      await context.close();
+      continue;
+    }
+    const loads = loadsOf(page);
+    await page.locator(inV2("paywall-subscribe")).click({ timeout: 5000 }).catch(() => {});
+    const inside = await page.waitForSelector(inV2("paywall-youre-in"), { timeout: 10000 }).then(() => true, () => false);
+    const at = Date.now();
+    // The shelf cross-fades (Morph): the outgoing sell state stays, inert and
+    // aria-hidden, for its fade. Read the sheet once it has gone.
+    await page.waitForFunction((V2) => !document.querySelector(`${V2} [inert]`), V2, { timeout: 600 }).catch(() => {});
+    const text = straight(await said(page, V2));
+    ok(`${what}: v1's You're in`, inside && text.includes("You're in") && text.includes("Premium is on this account now."), text.slice(0, 200));
+    ok(`${what}: no trial line, no reminder, no Demos`, !/stays free|Cancel by|Remind me|listening|\btrial\b/i.test(text) && !(await hasLook(page, "paywall-remind")) && (await demos(page)).inside === 0, (text.match(/.{0,40}(stays free|Cancel by|Remind me|listening|\btrial\b).{0,40}/i) ?? [""])[0]);
+    await sleep(3000);
+    ok(`${what}: it carries on after 900ms, as v1 does`, loads.some((t) => t >= at - 100), `${loads.length} loads`);
+    ok(`${what}: nothing asked of iOS`, !(await lnLog(page)).some((c) => c.method === "requestPermissions" || c.method === "schedule"));
+    ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+    await context.close();
+  }
+
+  // The other states (plan 3.4), each as v1 says it, under the trial's shelf where a trial could be offered.
+  const STATES = [
+    { name: "pending", open: { store: { intro: "trial", purchase: "pending", notify: "granted" } }, tap: "subscribe", says: "Waiting for approval. Premium switches on once the purchase is approved.", noRemind: true, noCancelBy: true, noDates: true },
+    { name: "kept", open: { store: { intro: "trial", verify: "down", notify: "granted" } }, tap: "subscribe", says: "Ethos couldn't confirm the purchase yet. It's kept, and checked again when Ethos next opens.", noRemind: true, noCancelBy: true, noDates: true, oneTap: true, unfinished: true },
+    { name: "other", open: { store: { intro: "trial", verify: "other" } }, tap: "subscribe", says: "This plan is on another Ethos account, t•••@gmail.com.", links: ["Sign in to it"], buttons: ["Not now"], unfinished: true },
+    { name: "have", open: { plan: "code", store: { intro: "trial" } }, says: "Premium is on this account.", noSubscribe: true },
+    { name: "failed", open: { store: { intro: "trial", purchase: "fail" } }, tap: "subscribe", says: "The purchase didn't go through. Try again.", alert: true },
+    { name: "testOnly", open: { store: { intro: "trial", verify: "testOnly" } }, tap: "subscribe", says: "Test purchases unlock Premium on test accounts only." },
+    { name: "none", open: { store: { intro: "trial", owned: false } }, tap: "restore", says: "No App Store plan is running on this Apple Account." },
+    { name: "restoring", open: { store: { intro: "trial", restore: "hang" } }, tap: "restore", busy: true },
+    { name: "needsAccount", open: { anon: true, store: { intro: "trial" } }, tap: "subscribe", signup: true },
+  ];
+  for (const state of STATES) {
+    const what = `v2 ${shell}, ${state.name}`;
+    const { context, page, errors } = await v2(state.open);
+    const up = await openV2(page, "/?paywall=1", state.noSubscribe ? null : "paywall-terms");
+    if (!up) {
+      ok(`${what}: the v2 sheet opens`, false);
+      await context.close();
+      continue;
+    }
+    if (state.tap === "subscribe") await page.locator(inV2("paywall-subscribe")).click({ timeout: 5000 }).catch(() => {});
+    if (state.tap === "restore") await page.locator(`${V2} button`, { hasText: /^Restore$/ }).click({ timeout: 5000 }).catch(() => {});
+    await sleep(2200);
+    const text = straight(await said(page, V2));
+    if (state.says) ok(`${what}: says "${state.says.slice(0, 48)}"`, text.includes(state.says), text.slice(0, 200));
+    if (state.alert) ok(`${what}: said as an alert`, (await page.locator(`${V2} [role="alert"]`, { hasText: state.says }).count()) >= 1);
+    if (state.busy) ok(`${what}: Restore busy`, (await page.locator(`${V2} button[aria-busy="true"]`).count()) >= 1 || text.includes("Restoring…"), text.slice(0, 160));
+    if (state.signup) ok(`${what}: the way to an account`, (await page.locator(`${V2} a[href*="signup"]`).count()) >= 1);
+    for (const l of state.links ?? []) ok(`${what}: ${l}`, (await page.locator(`${V2} a`, { hasText: l }).count()) === 1);
+    for (const b of state.buttons ?? []) ok(`${what}: ${b}`, (await page.locator(`${V2} button`, { hasText: new RegExp(`^${b}$`) }).count()) === 1);
+    if (state.noRemind) ok(`${what}: no reminder tap: no transaction is confirmed yet`, !(await hasLook(page, "paywall-remind")) && !/Remind me/.test(text));
+    if (state.noCancelBy) ok(`${what}: no cancel-by line: whether it was a trial is not verified yet`, !(await hasLook(page, "paywall-cancel-by")) && !/Cancel by|stays free/.test(text), text.slice(0, 200));
+    if (state.noSubscribe) ok(`${what}: no Subscribe`, !(await hasLook(page, "paywall-subscribe")));
+    if (state.noDates) {
+      // #775: the purchase's start is not known, so no date is said about it, in the shelf or the Questions.
+      ok(`${what}: no timeline`, !(await hasLook(page, "paywall-timeline")));
+      const forget = await hasLook(page, "paywall-q-forget");
+      await ask(page, "worth");
+      await ask(page, "cancel");
+      const qs = straight(await said(page, inV2("paywall-questions")));
+      ok(`${what}: the Questions say no date: "How do I cancel?" in place of the forget question`, !forget && (await hasLook(page, "paywall-q-cancel")) && !DATE_WORD.test(qs), (qs.match(new RegExp(`.{0,60}${DATE_WORD.source}.{0,20}`)) ?? [qs.slice(0, 200)])[0]);
+      // Under the trial's shelf the purchase may be a free trial: Help's trial words. With the trial copy off, v1's answer, no trial word.
+      ok(
+        trialOffered
+          ? `${what}: "How do I cancel?" in the trial's words, since it may be one: never "the month you paid for"`
+          : `${what}: "How do I cancel?" is v1's answer, with the trial copy off`,
+        trialOffered
+          ? qs.includes("Cancelled in a free trial, Premium runs to the trial's last day.") && !/the month you paid for/.test(qs)
+          : qs.includes(`${HOW_TO_CANCEL} Premium runs to the end of the month you paid for.`) && !/\btrial\b/i.test(qs),
+        qs.slice(qs.indexOf("How do I cancel?"), qs.indexOf("How do I cancel?") + 260)
+      );
+    }
+    if (state.unfinished) ok(`${what}: kept unfinished`, (await npCalls(page, "finishTransaction")).length === 0);
+    const taps = (await measure(page))?.taps ?? [];
+    ok(`${what}: ${state.oneTap ? "exactly one" : "at most one"} filled tap`, state.oneTap ? taps.length === 1 : taps.length <= 1, taps.join(" | "));
+    ok(`${what}: no Demos on the sheet`, (await demos(page)).inside === 0);
+    copyRules(what, text);
+    ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+    await context.close();
+  }
+
+  // One Demos at the trial's "You're in": opened from /boss, whose stage brings its own.
+  {
+    const what = `v2 ${shell}, the trial's You're in over /boss`;
+    const { context, page, errors } = await v2({ store: { intro: "trial", trial: "free_trial", notify: "granted" } });
+    if (await upOr(what, page, "/boss?paywall=1")) {
+      const under = await demos(page);
+      await page.locator(inV2("paywall-subscribe")).click({ timeout: 5000 }).catch(() => {});
+      const inside = await page.waitForSelector(inV2("paywall-youre-in"), { timeout: 10000 }).then(() => true, () => false);
+      await sleep(900);
+      const d = await demos(page);
+      ok(`${what}: the page's own Demos stood under the sheet`, under.total - under.inside >= 1, JSON.stringify(under));
+      ok(`${what}: one Demos on screen, his in the sheet: the stage's stepped off`, inside && d.total === 1 && d.inside === 1, JSON.stringify(d));
+      await page.locator(`${V2} button`, { hasText: /^Not now$/ }).first().click({ timeout: 3000 }).catch(() => {});
+      await page.waitForFunction(() => !document.documentElement.hasAttribute("data-premium-moment"), null, { timeout: 5000 }).catch(() => {});
+      await sleep(600);
+      const back = await demos(page);
+      ok(`${what}: once answered, the stage's Demos is back`, back.total >= 1, JSON.stringify(back));
+      ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+    }
+    await context.close();
+  }
+  // Hostile Q&A, whose Demos fills its stage. It has no door to the sheet
+  // today (nothing on /hostile opens it), so when `?paywall=1` opens
+  // nothing the leg sets <html data-premium-moment> as AppSheetV2 does and
+  // holds the step-off rule to Hostile's own Demos.
+  {
+    const what = `v2 ${shell}, Hostile Q&A during the trial's You're in`;
+    const { context, page, errors } = await v2({ store: { intro: "trial", trial: "free_trial", notify: "granted" } });
+    await page.goto(`${BASE}/hostile?paywall=1`);
+    await settle(page);
+    await sleep(1200);
+    const door = await page.waitForSelector(V2, { timeout: 4000 }).then(() => true, () => false);
+    const under = await demos(page);
+    if (door) {
+      await page.locator(inV2("paywall-subscribe")).click({ timeout: 5000 }).catch(() => {});
+      const inside = await page.waitForSelector(inV2("paywall-youre-in"), { timeout: 10000 }).then(() => true, () => false);
+      await sleep(900);
+      const d = await demos(page);
+      ok(`${what}: one Demos on screen, his in the sheet`, under.total - under.inside >= 1 && inside && d.total === 1 && d.inside === 1, JSON.stringify({ under, d }));
+    } else {
+      await page.evaluate(() => document.documentElement.setAttribute("data-premium-moment", ""));
+      await sleep(500);
+      const d = await demos(page);
+      ok(`${what}: Hostile's Demos steps off under the moment (no door to the sheet here; the moment set as AppSheetV2 sets it)`, under.total >= 1 && d.total === 0, JSON.stringify({ before: under.total, during: d.total }));
+      await page.evaluate(() => document.documentElement.removeAttribute("data-premium-moment"));
+      await sleep(300);
+      ok(`${what}: and is back after it`, (await demos(page)).total === under.total);
+    }
+    ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+    await context.close();
+  }
+
+  // Settings, Plan and You's card during a free trial (plan 3.2, 5.3; WP5's row).
+  {
+    const end = Date.parse(APPLE_ROWS.trialRenews.expires_at);
+    const endShort = dayLabel(localDate(end, ZONE));
+    const cb = dayLabel(cancelByDate(end, ZONE));
+    const what = `v2 ${shell}, Settings, Plan in a renewing trial`;
+    const { context, page, errors } = await v2({ store: { apple: "trialRenews", notify: "granted" } });
+    await page.goto(`${BASE}/settings/plan`);
+    await settle(page);
+    const main = straight(await said(page, "main"));
+    ok(`${what}: "Free trial, then renews ${endShort}"`, main.includes(`Free trial, then renews ${endShort}`), main.slice(0, 200));
+    ok(`${what}: "Cancel by ${cb} and it stays free."`, main.includes(`Cancel by ${cb} and it stays free.`), main.slice(0, 300));
+    const row = page.locator('[data-look="plan-trial-remind"]');
+    const rowText = straight(await row.innerText().catch(() => ""));
+    ok(`${what}: the row "Remind me on ${cb}"`, rowText.includes(`Remind me on ${cb}`), rowText);
+    const tap = (await row.evaluate((el) => el.matches("button, a, [role=button]")).catch(() => false)) ? row : row.locator("button, [role=button]").first();
+    await tap.click({ timeout: 3000 }).catch(() => {});
+    await page.waitForFunction(() => /Reminder set for/.test(document.querySelector('[data-look="plan-trial-remind"]')?.textContent ?? ""), null, { timeout: 5000 }).catch(() => {});
+    const booked = trialBookings(await lnLog(page));
+    const at = booked[0] ? Date.parse(booked[0].schedule?.at) : NaN;
+    const set = straight(await row.innerText().catch(() => ""));
+    ok(`${what}: booked for 9 am on ${cb}, from the tap`, booked.length === 1 && clockAt(at, ZONE) === "09:00" && dayLabel(localDate(at, ZONE)) === cb, booked[0]?.schedule?.at);
+    ok(`${what}: "Reminder set for ${cb}, 9 am." with Remove`, set.includes(`Reminder set for ${cb}, 9 am.`) && (await row.locator("button, a", { hasText: /^Remove$/ }).count()) === 1, set);
+    await row.locator("button, a", { hasText: /^Remove$/ }).first().click({ timeout: 3000 }).catch(() => {});
+    await sleep(900);
+    const log = await lnLog(page);
+    ok(`${what}: Remove takes it off the phone, and the row offers it again`, log.some((c) => c.method === "cancel" && (c.options?.notifications ?? []).some((n) => n.id === 4390)) && straight(await row.innerText().catch(() => "")).includes(`Remind me on ${cb}`));
+    await page.goto(`${BASE}/you`);
+    await settle(page);
+    const card = straight(await said(page, '[data-look="plan-card"]'));
+    ok(`v2 ${shell}, You's card in a renewing trial: "Free trial, then renews ${endShort}"`, card.includes(`Free trial, then renews ${endShort}`), card.slice(0, 160));
+    ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+    await context.close();
+  }
+  // A Sandbox trial (TestFlight, App Review), 3 minutes on Apple's clock: the plan surfaces say the customer's dates, as the sheet did (#779).
+  {
+    const end = weekFrom(Date.parse(SANDBOX_TRIAL_START));
+    const endShort = dayLabel(localDate(end, ZONE));
+    const cb = dayLabel(cancelByDate(end, ZONE));
+    const apples = dayLabel(localDate(Date.parse(APPLE_ROWS.trialSandbox.expires_at), ZONE));
+    const what = `v2 ${shell}, Settings, Plan in a Sandbox trial`;
+    const { context, page, errors } = await v2({ store: { apple: "trialSandbox", intro: "used", notify: "granted" } });
+    await page.goto(`${BASE}/settings/plan`);
+    await settle(page);
+    await page.waitForFunction((want) => document.querySelector("main")?.textContent?.includes(want), `Free trial, then renews ${endShort}`, { timeout: 5000 }).catch(() => {});
+    const main = straight(await said(page, "main"));
+    ok(`${what}: "Free trial, then renews ${endShort}", the purchase plus a week, not Apple's ${apples}`, main.includes(`Free trial, then renews ${endShort}`), main.slice(0, 200));
+    ok(`${what}: "Cancel by ${cb} and it stays free.", the sheet's date`, main.includes(`Cancel by ${cb} and it stays free.`), main.slice(0, 300));
+    const row = page.locator('[data-look="plan-trial-remind"]');
+    const rowText = straight(await row.innerText().catch(() => ""));
+    ok(`${what}: the reminder row the sheet promised, "Remind me on ${cb}"`, rowText.includes(`Remind me on ${cb}`), rowText);
+    const tap = (await row.evaluate((el) => el.matches("button, a, [role=button]")).catch(() => false)) ? row : row.locator("button, [role=button]").first();
+    await tap.click({ timeout: 3000 }).catch(() => {});
+    await page.waitForFunction(() => /Reminder set for/.test(document.querySelector('[data-look="plan-trial-remind"]')?.textContent ?? ""), null, { timeout: 5000 }).catch(() => {});
+    const booked = trialBookings(await lnLog(page));
+    ok(`${what}: booked as a Sandbox trial, so the re-check takes it only on willCancel`, booked.length === 1 && booked[0]?.extra?.environment === "Sandbox", JSON.stringify(booked[0]?.extra ?? null));
+    await page.goto(`${BASE}/you`);
+    await settle(page);
+    await page.waitForFunction((want) => document.querySelector('[data-look="plan-card"]')?.textContent?.includes(want), `Free trial, then renews ${endShort}`, { timeout: 5000 }).catch(() => {});
+    const card = straight(await said(page, '[data-look="plan-card"]'));
+    ok(`v2 ${shell}, You's card in a Sandbox trial: "Free trial, then renews ${endShort}"`, card.includes(`Free trial, then renews ${endShort}`), card.slice(0, 160));
+    ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+    await context.close();
+  }
+  {
+    const endShort = dayLabel(localDate(Date.parse(APPLE_ROWS.trialEnding.expires_at), ZONE));
+    const what = `v2 ${shell}, Settings, Plan in a cancelled trial`;
+    const { context, page } = await v2({ store: { apple: "trialEnding", notify: "granted" } });
+    await page.goto(`${BASE}/settings/plan`);
+    await settle(page);
+    const main = straight(await said(page, "main"));
+    ok(`${what}: "Free trial, ends ${endShort}", no cancel-by line and no reminder row`, main.includes(`Free trial, ends ${endShort}`) && !/Cancel by|stays free/.test(main) && (await page.locator('[data-look="plan-trial-remind"]').count()) === 0, main.slice(0, 200));
+    await context.close();
+  }
+  // The web says the trial on its plan lines whatever the flag (plan 5.3: "or on the web").
+  {
+    const endShort = dayLabel(localDate(Date.parse(APPLE_ROWS.trialRenews.expires_at), ZONE));
+    const { context, page } = await open({ app: false });
+    await appleRoutes(context, { apple: "trialRenews" });
+    await page.goto(`${BASE}/settings/plan`);
+    await settle(page);
+    const row = straight(await page.locator('[data-look="manage-plan"]').innerText().catch(() => ""));
+    ok(`web, a renewing trial: Settings' row says "Free trial, then renews ${endShort}"`, row.includes(`Free trial, then renews ${endShort}`), row);
+    await context.close();
+  }
+
+  // Under `all`, the 1.0 shell draws v2 too: the sheet and the plan lines, in brief.
+  for (const [other, agent] of V2_SHELLS.slice(1)) {
+    const { context, page } = await open({ app: true, agent, store: { intro: "trial", apple: null } });
+    const up = await openV2(page);
+    const terms = await lookText(page, "paywall-terms");
+    ok(`v2 ${other} (all): the v2 sheet, ${trialOffered ? "the trial's" : "v1's"} terms`, up && terms === (trialOffered ? TRIAL_TERMS : V1_TERMS), terms);
+    await context.close();
+    const plan = await open({ app: true, agent, store: { apple: "trialRenews", notify: "granted" } });
+    await plan.page.goto(`${BASE}/settings/plan`);
+    await settle(plan.page);
+    ok(`v2 ${other} (all): Settings, Plan says the trial`, /Free trial, then renews/.test(straight(await said(plan.page, "main"))));
+    await plan.context.close();
   }
 }
 

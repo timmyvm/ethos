@@ -11,6 +11,7 @@ What is here, in the order Timothy needs it:
 5. The phone matrix on TestFlight
 6. The submission checklist
 7. If App Review rejects: the replies and the fixes held ready
+8. Version 1.0.1: the Premium sheet v2 and its free trial (notes, variants, checklist)
 
 No password is written in this file: the repository is public. The guest login's password lives in App Store Connect and Timothy's password manager (`docs/guest-login.md`); the second account's is typed straight into App Store Connect.
 
@@ -268,3 +269,84 @@ Designed here, built only on this rejection; about a day.
 ### Any other guideline
 
 2.1, 1.2, 2.3, 3.1.1, 3.1.2, 4.8, 5.1.1 and 5.1.2 each have a fix inside a day: the package that owns the screen fixes it, and Timothy resubmits with notes that name the change.
+
+## 8. Version 1.0.1: the Premium sheet v2 and its free trial
+
+Written 16 Dec 2026 for paywall v2 (docs/paywall-v2/plan.md, DECISIONS #764, #767 to #782). 1.0.1 is the first build whose shell says `EthosApp/1.0.1`, the only shell `NEXT_PUBLIC_APP_PAYWALL_V2=new-shell` draws v2 in, so the build App Review reads these notes for is the only one that shows it (#631, 2.3.1(a), 2.5.19). The steps around the submission, each on Timothy's go, are in `future.md` (Waiting on Timothy, Paywall v2) and plan section 6.
+
+### The notes
+
+The 1.0.0 notes (section 1) with the plan's paragraph put first, as the change this version makes, and four cuts so the whole stays under App Store Connect's 4000 bytes: the video sentence (none is attached to 1.0.1 unless one is shot again), the free plan's after-the-third line, the email sign-up's Safari line and the demo accounts' Link Apple aside. 3,947 bytes with the placeholders, about 3,956 filled in. Section 1's placeholders and variants still apply.
+
+```text
+New in 1.0.1, the Premium sheet (com.speakethos.app.premium.monthly, auto-renewable, 1 month): Practice, Unlock, or You, Premium. If your sandbox Apple Account has not used an introductory offer for the Premium group, it offers a 7-day free trial with its length and the monthly price after it; otherwise Subscribe and the monthly terms. Both show the App Store price, Restore, Terms of Use (Apple's EULA) and Privacy. After a trial purchase, an optional reminder on a day it is still safe to cancel (a local notification, asked for from a tap), also offered in Settings, Plan during the trial. Sandbox runs time fast: the dates shown are a customer's; Settings, Plan shows them until the sandbox ends the trial, minutes in. Restore is also in Settings, Plan; a plan bought on a demo sign-in moves to the demo sign-in that restores it. The app offers no other way to pay.
+
+Ethos measures how you speak. Native on iPhone (4.2): the core task is recording your voice with the iPhone's microphone and measuring its pauses, pace, fillers and sentence restarts from the word timings. The app uses the system microphone permission, Sign in with Apple, StoreKit with Apple's purchase and subscription sheets, local notifications for the daily reminder (Settings, Notifications), Core Haptics on results and controls (Settings, Accessibility turns them off), the share sheet for Download your data, a native launch screen and an offline screen.
+
+Sign in: on the first screen tap Sign in at the top and use the demo account above. Each sign-in with it makes a new, empty free account, which starts with a one-minute introduction (pick any age 16 or over). Signing out deletes that account, so it is the one to test deletion with. A second account has finished the introduction, holds recordings from several days and has an expired subscription: SECOND_EMAIL / SECOND_PASSWORD. It has already agreed to the AI sheet below.
+
+To see a score: on Today tap Start, then Record, allow the microphone, talk for 30 to 60 seconds and tap Stop. The result shows the Ethos score out of 1000, up to three stars and one line from Demos tied to a number or a moment in the recording. A free account gets 3 scored recordings a day.
+
+Third-party AI (5.1.2(i)): when a new account's first recording stops, it goes to Ethos's own server, which passes nothing to either AI service and answers with a sheet naming both: OpenAI turns the audio into words, and Anthropic writes the feedback from those words and the numbers. Agree sends it on. Not now keeps the recording on the phone, and the server keeps nothing. Hostile Q&A, Say it better and Upload ask on first open. Withdraw in Settings, Privacy and data. AI feedback is labelled, with Report this under it.
+
+Sign in with Apple (4.8): Continue with Apple is above Google on the sign-in and sign-up screens and on the introduction's account step, and nothing asks for a name or an email after it. Settings, Account links Apple to an account made another way.
+
+Account (5.1.1(v)): recordings, scores, the streak and Premium are kept on the account and follow the person to their other devices, so an account comes before the first recording. To delete: Settings, Account, Delete account (also in Settings, Privacy and data). It deletes the account and every recording at once, revokes Sign in with Apple, and tells an App Store subscriber that billing continues until they cancel it with Apple, with Manage subscription beside it.
+
+Ethos is for people 16 and over. Choosing Under 16 in the introduction locks sign-up on that device by design; delete and reinstall the app to start again. The app is available in Australia. Tested on IPHONE_MODEL (iOS IOS_VERSION) and IPAD_MODEL (iPadOS IPADOS_VERSION). Services: Supabase (accounts and storage), OpenAI and Anthropic (above), Vercel (hosting). The interface is Ethos's own phone-first web app shown in WebKit; new features come with a new build and are named in its notes.
+```
+
+Where it departs from the plan's paragraph (plan section 6, "Review note for 1.0.1"), and why:
+- **Every storefront** (review of 16 Dec, #780). The draft named the Australian storefront, because the offer was to be made for AUS only, so a reviewer's sandbox account on another storefront would have seen Subscribe and the monthly terms under a review screenshot of the trial. The offer is now made in every territory the subscription is sold in (plan 5.1), so the notes name the account's history only, as the plan's sentence did.
+- **"The monthly price after it", not "A$12.99 a month".** The sheet shows StoreKit's price in the reviewer's own storefront, and a typed price in the notes could disagree with it.
+- **Settings, Plan in Sandbox** (review of 16 Dec, #779). The draft said Settings, Plan "shows the sandbox's own" dates: it read the end from the App Store row, which in Sandbox is Apple's shortened one (a 1-week trial runs about 3 minutes), so it showed no cancel-by line and no reminder row while the sheet had just promised one "in Settings, Plan". Now, in a shell that draws v2, a Sandbox trial row is drawn to its start plus StoreKit's period (lib/trial.ts `rowTrialEnd`, lib/use-plan.ts), so Settings, Plan, You's card and the manage sheet say the sheet's dates and offer the reminder, until the sandbox ends the trial a few minutes in. The notes say that.
+- **"On a day it is still safe to cancel", not "the last day"** (#778). The cancel-by date is 25 hours and a midnight before the end, so Apple's own limit (24 hours before) falls a day or more later: it is a safe day, never the last one.
+- **"The demo account above".** Section 1 says above: App Store Connect puts the Sign-In Information over the Notes.
+- **The purchase paragraph folded in.** The 1.0.0 "In-app purchase" paragraph and the plan's paragraph said the same things twice; the product id, the doors, Restore and the demo sign-in's move are kept once, in the new paragraph.
+
+### Variants, applied before pasting
+
+| When | Change |
+|---|---|
+| The trial is pulled before submission (plan step 8's gate failed: `TRIAL_COPY=off`, the offer deleted) | Do not submit with these notes: plan step 8 says stop. If v2 still ships without a trial, the second sentence becomes "It shows Subscribe and the monthly terms." and the reminder and Sandbox sentences go. |
+| D2 took LocalNotifications out of the binary (plan R6) | "After a trial purchase, an optional reminder ... during the trial." becomes "After a trial purchase, the sheet shows a day it is still safe to cancel by." The native paragraph drops "local notifications for the daily reminder (Settings, Notifications), " as section 1's D2 variant does. |
+| Fallback B from 1.0.0 still holds (Premium not offered in the app) | Not 1.0.1: v2 is the Premium sheet, so there is nothing to note. Submit 1.0.1 only with Premium offered. |
+| A screen recording is attached to 1.0.1 | Put back "A one-minute screen recording is attached." at the end of the native paragraph (43 bytes; there is room). |
+
+### Every sentence of the new paragraph, traced
+
+| Claim | Where it is true |
+|---|---|
+| One auto-renewable subscription, 1 month, the id | `lib/native-store.ts` `PREMIUM_PRODUCT_ID`; #761 |
+| Practice, Unlock, or You, Premium | the openers pass to `components/Paywall.tsx`, whose root gate draws `components/premium/AppSheetV2.tsx` in a 1.0.1 shell (`lib/app-money.ts` `paywallV2Here`) |
+| The trial only on an eligible account, with its length and the price after it | `lib/trial.ts` `trialOffer` (intro price 0 and `introEligibility` 2), `lib/paywall-v2-copy.ts` (the trial terms, StoreKit's `displayPrice`); check-app-money's intro legs (trial, used, unknown, none, paid) |
+| Otherwise Subscribe and the monthly terms | v1's `storeTerms`, byte for byte (check-app-money, "v1's terms, exactly") |
+| The App Store price, Restore, Terms of Use and Privacy on both | the shelf's link row (`paywall-links`), every intro leg |
+| An optional reminder on a day it is still safe to cancel, asked for from a tap | `lib/trial.ts` `cancelBy` (25 hours before the end, absolute time), `lib/native-reminders.ts` `bookTrialReminder` (id 4390, permission read first, asked only from the tap); check-app-money's four permission legs, check-native-reminders |
+| Also offered in Settings, Plan during the trial | `app/settings/plan/page.tsx` `TrialReminderRow`, behind `trialWordsHere`; in Sandbox too, from `rowTrialEnd` (check-app-money, "Settings, Plan in a Sandbox trial") |
+| The dates shown are a customer's in Sandbox | the sheet: `lib/trial.ts` `shownEnd`, purchase plus the offer's period when the environment is Sandbox or the expiry is shorter (check-app-money, "Sandbox's 3 minutes never shown"); the plan surfaces: `rowTrialEnd` with StoreKit's period (`lib/native-store.ts` `premiumIntroPeriod`), read only for a running Sandbox trial in a v2 shell |
+| Settings, Plan shows them until the sandbox ends the trial | `lib/plan-view.ts` draws the trial lines while the row's `in_trial` holds; Apple's renewal (DID_RENEW) clears it, and the status is always Apple's |
+| Restore in Settings, Plan; the demo sign-in's move | as section 1 (`lib/apple-billing.ts` `bindingFor`) |
+| No other way to pay | check-app-money: no ladder, no code, no Stripe in any shell |
+
+### The 1.0.1 checklist
+
+In the order of the release steps (future.md, Paywall v2; plan section 6, corrected by the review of 16 Dec, #782); every step waits for Timothy's go.
+- [ ] 1.0.0 approved **and released**: App Store Connect starts version 1.0.1 only once 1.0.0 is Ready for Distribution, never while it is Pending Developer Release (step 1)
+- [ ] 0043 applied in production; `notify pgrst, 'reload schema';`; the read-only `information_schema.columns` check in future.md step 1 returns its three rows (`in_trial` boolean, NO, false; `trial_started_at` and `cancelled_in_trial_at` timestamp with time zone, YES, null). check-apple-sql is PGlite only: it proves the migration, not production (step 1)
+- [ ] The session branch merged to main with both flags unset, deployed; the golden holds; no `apple.before_0043` line in the logs (step 2)
+- [ ] The agent **replaced** by "EthosApp/1.0.1", not appended to "EthosApp/1.0" (`shellVersion` reads the first match), in `capacitor.config.ts:26` and `lib/native.ts:27` `SHELL_AGENT`; `lib/ios-plist.test.ts:233` and `lib/native.test.ts` (:69 now 1.0.1, a literal "EthosApp/1.0" case kept) move with it; npm test passes; `APP_VERSION` 1.0.1 (.github/workflows/ios.yml:46); 1.0.1 built. The iPad plan's agent from `APP_VERSION` waits for 1.1 (step 3)
+- [ ] `NEXT_PUBLIC_APP_PAYWALL_V2=new-shell` in Vercel production, deployed; TestFlight 1.0.1 shows v2's no-trial shelf (step 4)
+- [ ] Submission day: `APPLE_SANDBOX_OPEN=1` in Vercel production, redeployed (step 5)
+- [ ] `NEXT_PUBLIC_APP_TRIAL_COPY` unset, in that same deploy (step 5)
+- [ ] `APPLE_SANDBOX_ACCOUNTS` still lists the second account (section 2)
+- [ ] The guest login's `daily_cap` at 200 for the review, back to 40 after step 11 (section 2)
+- [ ] The introductory offers created by the API, one week, free, `startDate` today, in every territory the subscription is sold in, their count logged in DECISIONS (step 6, plan 5.1, #780)
+- [ ] The sandbox gate passed on TestFlight 1.0.1: eligible accounts on the Australian and the United States storefronts see the trial, buy, and get the trial's "You're in" with a cancel-by date about a week out, and Settings, Plan says the same dates; the same account again after Clear Purchase History, or a new one; a used account gets v1's terms (steps 7 and 8)
+- [ ] The rollback build gated: check-app-money on `new-shell` with `NEXT_PUBLIC_APP_TRIAL_COPY=off` (702/702, 16 Dec; again on the merged head if the code changed) and on `all` (660/660) (steps 8, 10, 11)
+- [ ] The subscription's review screenshot replaced with v2's trial sheet, a 1320 x 2868 render as #761's was (step 9)
+- [ ] What's New in This Version for 1.0.1, true and with no price: "A redesigned Premium sheet. Where you are eligible, a 7-day free trial, with a reminder before it ends if you ask for one." (step 9)
+- [ ] The listing's Premium paragraph (section 3) unchanged: it promises no trial, which stays true for every account
+- [ ] Notes from this section, placeholders filled, variants applied; submitted (step 9)
+- [ ] Rejected: `APPLE_SANDBOX_OPEN` removed and `NEXT_PUBLIC_APP_TRIAL_COPY=off`, in one deploy; an hour after it (same day) every offer deleted; the v1 screenshot back. On resubmission, `NEXT_PUBLIC_APP_TRIAL_COPY` unset in the same deploy as step 5's `APPLE_SANDBOX_OPEN=1`, then steps 6 to 9 with new offers (step 10)
+- [ ] Approved: `APPLE_SANDBOX_OPEN` removed and `NEXT_PUBLIC_APP_PAYWALL_V2=all`, in one deploy (step 11)

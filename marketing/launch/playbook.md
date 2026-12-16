@@ -159,7 +159,17 @@ Your own Ethos recording comes on top of this: a few minutes every day from day 
 
 ## 9. Asking Claude for a Day N post
 
-Days 8, 12, 16, 20, 24 and 28, in the morning. Day 1 is the same steps with the message "Day 1 baseline", on the new free account you make that morning (`plan.md`, "What you do"). Make the account yourself; Claude never makes it.
+Days 8, 12, 16, 20, 24 and 28, in the morning.
+
+**Day 1 is different.** It runs on the new free account you make that morning (`plan.md`, "What you do"). Make the account yourself; Claude never makes it.
+
+- Turn on Do Not Disturb (step 1 below).
+- Make the account and finish the introduction without screen recording, so no email address is in it.
+- Start the screen recording (step 2 below) once the recorder is on screen. On a new account the first recording comes straight after the account step ("Save your plan, then you speak for 60 seconds.", `lib/onboarding.ts:150`), and Today's card calls it "Your first recording" (`lib/home.ts:423-425`), not "Today's practice".
+- Record, answer out loud, Stop, and wait for Demos's line and the "Tomorrow" cue, as in step 3. That first recording is the baseline, whatever the screen calls it. Nothing from Day 1 is posted, so step 4 can wait.
+- Send it as in step 5, with the message "Day 1 baseline".
+
+**Days 8 to 28:**
 
 1. Turn on Do Not Disturb, so no notification lands in the recording.
 2. iPhone: open Control Centre, long-press Screen Recording, set Microphone **off**, and start it.
@@ -170,12 +180,13 @@ Days 8, 12, 16, 20, 24 and 28, in the morning. Day 1 is the same steps with the 
    > Day 8 post. Two screen recordings attached.
 
    Or drop them in `marketing/posts/inbox/day-08/` and say "Day 8 post, files in the inbox".
-6. Claude reads every number off your recordings (topic, fillers and the first one's time, pace, stars, the score and your line, Demos's line, the cue, and your day-1 numbers to compare with) and lists them. Check the list and reply "go", or correct it.
+6. Claude reads every number off your recordings (topic, the recording's length, fillers and the first one's time, pace, stars, the score and your line, Demos's line, the cue, and your day-1 numbers to compare with) and lists them. The hook compares fillers a minute, so the length matters as much as the count. Check the list and reply "go", or correct it.
 7. Claude writes them to `marketing/launch/day-n/day-08.json`, renders d08 and gives you the file. Post it as usual: sound is the video's own, AI label off.
 
 Rules for the series:
 
 - Use the first recording of the day, on Today's practice, on the series account. That is the one the carried cue answers.
+- From the series account's third day of recording, leaving a result can pass a "Since day one" screen with See Premium, at most once in that browser (`lib/pro-moment.ts:7-17`). Tap Not now. Nothing from that screen is posted, and Day 3 is never a post.
 - Keep out of every recording: email addresses, notifications, other people's names, prices, the paywall, the Tester mark, the invite-code field and anything only Premium shows. Claude crops what slips in.
 - Record on the iPhone: its recorder is voice only and never shows the camera (`lib/pose-client.ts:125-127`).
 - Show the day as it went. A worse day is part of the series, and a broken run is never called a streak.

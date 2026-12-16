@@ -12,9 +12,10 @@ Day 1 is whatever day you post d01. The plan counts from there.
 
 - **Every claim traces to the code.** Each post in `posts.json` lists its facts with a file and line. If a line could not be traced, it was cut.
 - **Made-up numbers say so.** The app screens come from a made-up account (the ad's captures and the new captures). The renderer puts one line, "Example numbers", on every beat whose picture is one of those screens, for the whole beat and from its first frame, so covers carry it too. Your own numbers appear only in the Day N series, and never carry it.
-- **No face, no AI people.** Allowed: real app screens, type on the plain Ethos stage, sound waves, Demos where the app itself draws him, your voice if you choose, and the ad's AI voice (Fraser).
-- **Demos at moments.** He appears where the app shows him (listening while you record, his line on the result, the Q&A cut-in, Hostile Q&A). He is never pasted into a post as decoration. In the Day N series his result line is cropped to the bubble's text, so his own moments stay with d04, d14 and d23.
-- **Our own sound.** Every video carries Ethos's own audio: the AI voice over Ethos's music bed, the bed alone, or your own recording. No trending sounds and no platform music library, so no post waits on a music licence (research 5.3).
+- **No face, no AI people.** Allowed: real app screens, type on the plain Ethos stage, sound waves, Demos where the app itself draws him, your voice, and the ad's AI voice (Fraser).
+- **Your voice is in the Day N series.** Its sound is your own answer, played back from the app, so the six Day N posts carry your voice. Every other post goes out without it unless you choose to voice one. If you want the series without your voice, say so before Day 8, and Claude sets your words as captions with no sound.
+- **Demos at moments.** He appears where the app shows him (listening while you record, his line on the result, the Q&A cut-in, Hostile Q&A). He is never pasted into a post as decoration. In the Day N series the recorder is cropped to the topic card and clock, the wait to the transcript and rows, and the result to the score card or the bubble's text, so his own moments stay with d04, d14 and d23.
+- **Our own sound.** Every video carries Ethos's own audio: the AI voice over Ethos's music bed, the bed alone, or your own recording. No trending sounds and no platform music library, so no post waits on a music licence (research 5.3). The bed is AI music, so it rides only on posts with the AI label or on TikTok-only posts; the Day N series carries your take alone.
 - **Words.** Practice, lesson, recording, session, the floor. No em dashes. No promised outcomes. No price, no trial, no App Store, no "no sign-up".
 - **The offer is the free plan:** "3 scored recordings a day, free" (`lib/metering.ts:32`, `lib/allowance-copy.ts:29`).
 
@@ -47,40 +48,40 @@ Posting rate: research found 1 a day on TikTok and 3 to 5 a week on Instagram bo
 
 | Day | Post | Format | First frame (hook) | Where | Length | Needs |
 |---|---|---|---|---|---|---|
-| 1 | d01 | Walkthrough | One minute out loud. Every um underlined. | TikTok + IG | 23 s | ready |
+| 1 | d01 | Walkthrough | One minute out loud. Your ums, underlined. | TikTok + IG | 23 s | ready |
 | 2 | d02 | One number | 130 to 160 words a minute | TikTok + IG | 22 s | ready |
 | 3 | d03 | POV | POV: your ums, timestamped | TikTok | 12 s | ready |
 | 4 | d04 | Demos moment | "I'll count every filler. Nothing personal." | TikTok + IG | 20 s | ready |
 | 5 | d05 | Answer this | Answer this in 60 seconds (the most overrated advice) | TikTok | 14 s | ready |
 | 6 | d06 | Walkthrough | One thing to fix. Checked tomorrow. | TikTok + IG | 24 s | ready |
 | 7 | d07 | One number | 8 fillers a minute scores 0 | TikTok + IG | 23 s | ready |
-| 8 | d08 | Day N | Day 8: X fillers. Day 1: Y. | TikTok + IG | 29 s | you |
+| 8 | d08 | Day N | Day 8: X fillers a minute. Day 1: Y. | TikTok + IG | 29 s | you |
 | 9 | d09 | POV | POV: the meeting just turned to you | TikTok | 12 s | ready |
 | 10 | d10 | Carousel | 10 topics to answer out loud | IG carousel + TikTok photo | 7 slides | ready |
 | 11 | d11 | Walkthrough | Star three: under 3 slips a minute | TikTok + IG | 25 s | ready |
-| 12 | d12 | Day N | Day 12: X fillers. Day 1: Y. | TikTok + IG | 29 s | you |
+| 12 | d12 | Day N | Day 12: X fillers a minute. Day 1: Y. | TikTok + IG | 29 s | you |
 | 13 | d13 | Answer this | Answer this in 60 seconds (pitch a pencil) | TikTok | 14 s | ready |
-| 14 | d14 | Demos moment | Give your take. Demos cuts in. | TikTok + IG | 22 s | capture: Q&A game |
+| 14 | d14 | Demos moment | Respected or liked? Then: “Says who?” | TikTok + IG | 22 s | capture: Q&A game |
 | 15 | d15 | One number | You against your last 7 recordings | TikTok + IG | 20 s | ready |
-| 16 | d16 | Day N | Day 16: X fillers. Day 1: Y. | TikTok + IG | 29 s | you |
+| 16 | d16 | Day N | Day 16: X fillers a minute. Day 1: Y. | TikTok + IG | 29 s | you |
 | 17 | d17 | POV | POV: one filler from the next star | TikTok | 12 s | ready |
-| 18 | d18 | Carousel | What Ethos counts as a filler | IG carousel + TikTok photo | 7 slides | ready |
-| 19 | d19 | Walkthrough | Every filler, marked in your transcript | TikTok + IG | 25 s | capture: Every number |
-| 20 | d20 | Day N | Day 20: X fillers. Day 1: Y. | TikTok + IG | 29 s | you |
+| 18 | d18 | Carousel | Is “like” a filler? Sometimes. | IG carousel + TikTok photo | 7 slides | ready |
+| 19 | d19 | Walkthrough | Your transcript, marked three ways | TikTok + IG | 25 s | capture: Every number |
+| 20 | d20 | Day N | Day 20: X fillers a minute. Day 1: Y. | TikTok + IG | 29 s | you |
 | 21 | d21 | One number | Your score: 500 counted, 500 judged | TikTok + IG | 25 s | ready |
 | 22 | d22 | Answer this | Answer this in 60 seconds (the internet in 1900) | TikTok | 14 s | ready |
-| 23 | d23 | Demos moment | Hold a claim. Demos comes at it. | TikTok + IG | 24 s | capture: Hostile Q&A |
-| 24 | d24 | Day N | Day 24: X fillers. Day 1: Y. | TikTok + IG | 29 s | you |
-| 25 | d25 | Carousel | Words Ethos marks as vague | IG carousel + TikTok photo | 7 slides | ready |
+| 23 | d23 | Demos moment | Remote work makes teams worse. Argue either side. | TikTok + IG | 24 s | capture: Hostile Q&A |
+| 24 | d24 | Day N | Day 24: X fillers a minute. Day 1: Y. | TikTok + IG | 29 s | you |
+| 25 | d25 | Carousel | Stuff, things, really: 15 words marked vague | IG carousel + TikTok photo | 7 slides | ready |
 | 26 | d26 | Walkthrough | Close your mouth between sentences | TikTok + IG | 18 s | capture: Lessons |
 | 27 | d27 | POV | POV: day 7 of talking on purpose | TikTok | 12 s | capture: streak moment |
-| 28 | d28 | Day N | Day 28: X fillers. Day 1: Y. | TikTok + IG | 29 s | you |
-| 29 | d29 | Carousel | 10 speaking tactics from Ethos | IG carousel + TikTok photo | 7 slides | ready |
+| 28 | d28 | Day N | Day 28: X fillers a minute. Day 1: Y. | TikTok + IG | 29 s | you |
+| 29 | d29 | Carousel | Pause when a sentence ends. 9 more. | IG carousel + TikTok photo | 7 slides | ready |
 | 30 | d30 | Walkthrough | 90 seconds to read. 90 to speak. | TikTok + IG | 24 s | capture: Weekly boss |
 
-In the Day N hooks, X is your filler count that day and Y is your Day 1 count, both read off your own screen recordings; a worse day is posted as it is.
+In the Day N hooks, X is your fillers a minute that day and Y is your Day 1's: each day's filler count over its recording's length, to one place, the way the app's own day-1 comparison counts it (`lib/since-day-one.ts:82-85`). Recording lengths move: Today suggests 30 to 90 seconds from your own last seven (`lib/home.ts:446-462`), and a take can stop anywhere under the 90-second cap (`lib/rep-config.ts:36`), so two raw counts are never set side by side: 9 fillers in 62 seconds and 4 in 30 are 8.7 and 8.0 a minute. Both come off your own screen recordings; a worse day is posted as it is. The hook runs to 9 words, two over the 7-word rule, because the numbers are the hook. d23's runs to 8, the app's own claim and line.
 
-No format runs two days in a row. The first 7 days need nothing from you and no new captures: they use the ad's screens, type, the ad's voice and Ethos's music bed. Claude checked the terms for the voice and the bed on 16 Dec (Open questions, 3), so nothing in week 1 waits on a decision of yours.
+No format runs two days in a row. The first 7 posts need nothing from you and no new captures: they use the ad's screens, type, the ad's voice and Ethos's music bed. Your only week-1 job is the series account's Day 1 recording, then one recording a day. Claude checked the terms for the voice and the bed on 16 Dec (Open questions, 3), so nothing in week 1 waits on a decision of yours.
 
 ## Week by week
 
@@ -88,15 +89,15 @@ No format runs two days in a row. The first 7 days need nothing from you and no 
 
 **Week 2 (days 8 to 14): your series starts.** Day 8 is the first "Day N, measured". The first carousel goes up on day 10. Stars and the Q&A game fill the rest.
 
-**Week 3 (days 15 to 21): how the score works.** Your line, every number in the transcript, and the honest split of the score (500 counted by code, 500 judged by Claude). Day 16 shows the series account's "Since day one" card.
+**Week 3 (days 15 to 21): how the score works.** Your line, every number in the transcript, and the honest split of the score (500 counted by code, 500 judged by Claude). Day 16 sets your Day 1 against Day 16 on the stage: fillers a minute and words a minute, from your own recordings.
 
 **Weeks 4 and 5 (days 22 to 30): the rest of the app.** Hostile Q&A, lessons, the streak, the weekly boss, and Day 28 with the series account's Log over four weeks.
 
 ## What you do
 
-**Day 1 (the day d01 goes up): a new free account, then your baseline.** Make a new free account at speakethos.com on your iPhone, with an email address that has never had an Ethos account. Make it yourself; Claude never makes accounts. Its first recording is the series' Day 1, so the post's day, the app's own "Since day one" card (which draws its own "Day N" from the account's first recording) and the Log's "since you started" all count from the same morning, and nothing shows your tester history or Premium. Do Today's practice as that account's first recording, with the screen recording running (steps in `playbook.md`, "Asking Claude for a Day N post"). Send it to Claude with "Day 1 baseline". Claude saves your day-1 numbers to `day-n/day-01.json`. Nothing is posted from it.
+**Day 1 (the day d01 goes up): a new free account, then your baseline.** Make a new free account at speakethos.com on your iPhone, with an email address that has never had an Ethos account. Make it yourself; Claude never makes accounts. Its first recording is the series' Day 1, so the post's day and the Log's "since you started" count from the same morning, the posts show the free plan they offer, and nothing shows your tester history or Premium. Make the account and finish the introduction without screen recording, so no email is in it. Start the screen recording when the recorder is on screen: on a new account the first recording comes straight after the introduction's "Save your plan, then you speak for 60 seconds." (`lib/onboarding.ts:150`), and Today's card calls it "Your first recording" (`lib/home.ts:423-425`). Whatever the screen calls it, that first recording is the baseline (steps in `playbook.md`, "Asking Claude for a Day N post"). Send it to Claude with "Day 1 baseline". Claude saves your day-1 numbers to `day-n/day-01.json`. Nothing is posted from it.
 
-If you keep your own account for the series instead, say so on Day 1. Claude then cuts the Since day one beat (d16) and the Log beat (d28), and compares every Day N only with `day-n/day-01.json`, labelled "Day 1 of this series" (each Day N post's `if_own_account` beat).
+If you keep your own account for the series instead, say so on Day 1. Claude then swaps d28's Log beat for its `if_own_account` beat, labelled "Day 1 of this series". Every Day N compares with `day-n/day-01.json` either way, and d16 draws its Day 1 rows on the stage from that file, because the app shows its own Since day one card only once, as the Premium screen (`app/rep/page.tsx:4832-4878`).
 
 Keep the two accounts apart, for example the series account in Safari and your own in another browser, so no series day is recorded on the wrong one.
 
@@ -114,14 +115,18 @@ All from the test build with the made-up account (`scripts/look-fixtures.mjs`), 
 
 | Post | Day | Screen | Camera |
 |---|---|---|---|
-| d14 | 14 | Q&A game with a cut-in, pinned to "Says who?" (the line is picked at random from five, `lib/games.ts:187-193`) | new script on the fixtures, fake mic, like the ad's clips |
-| d19 | 19 | Every number: transcript marks, Your scores, Hear it back | `scripts/look-glance.mjs daily`, ad's day-1 take |
-| d23 | 23 | Hostile Q&A on "Remote work makes teams worse": claim, question with its "AI-generated question" label, verdict | `scripts/look-hostile.mjs` (its answers are written for that claim, `:31-36`, `:58-63`) |
+| d14 | 14 | Q&A game with Demos's cut-in bubble, pinned to "Says who?" (the line is picked at random from five, `lib/games.ts:187-193`) | new script on the fixtures, fake mic, like the ad's clips |
+| d19 | 19 | Every number: transcript marks, Your scores, Hear it back | `scripts/look-glance.mjs daily` on the ad's round-1 take (`video/capture/day1-take.mjs` in the session scratch, the one whose transcript shows all three marks) |
+| d23 | 23 | Hostile Q&A on "Remote work makes teams worse": claim, question with its "AI-generated question" label, verdict | a scratch copy of `scripts/look-hostile.mjs` (its answers are written for that claim, `:31-36`, `:58-63`), fed the ad's speech WAV as its fake mic so the wave is a voice |
 | d26 | 26 | "The closed mouth" lesson page, then the Lessons tab | a scratch copy of `scripts/look.mjs`'s lessons scenes (`:238-239`) |
 | d27 | 27 | Streak moment rolling 6 to 7 | a new scratch scene from `scripts/look-streak.mjs`'s roll scene, which only rolls 3 to 4 (`:12-30`) |
-| d30 | 30 | Weekly boss: reading screen and "Notes are gone" | `scripts/look-boss-log.mjs` |
+| d30 | 30 | Weekly boss: reading screen with its clock, then "Notes are gone" | a new scratch scene from `scripts/look-boss-log.mjs`'s boss scene, which only photographs the lobby (`:116-119`): page clock in the week of Monday 25 January 2027, whose topic is the Jevons paradox (`lib/cold-topics.ts:644-647`), then Start reading, 3 s of the clock, I'm ready early |
 
 Best done in one sitting before day 10, so nothing in weeks 2 to 5 waits on a build.
+
+## Voice credits
+
+The 13 voiceovers (Fraser, through Higgsfield) should cost about 15 to 25 credits with retakes; the cap is 30. The ad's 30-second voiceover cost 1.84 credits (row 11 of the ad's spend log). Claude logs every call in `spend.md` in the launch scratch folder, and stops to ask before passing the cap.
 
 ## What the example numbers are
 
@@ -138,5 +143,5 @@ The made-up account's day-1 recording: 62 seconds, 124 words, 7 fillers (um 5, l
 ## Sent to other rounds
 
 - **App, filler counting.** "I'd like" is counted as a filler today: the word is kept as `i'd` (`lib/metrics.ts:187-192`) and the skip list holds `d` and `would` but not `i'd` (`:164-165`). Add `i'd` to `LIKE_PREV_SKIP` with a test. d18 leaves "I'd like" out until that ships.
-- **App, true or gone.** Since day one's foot line "Every number measured, none awarded." (`components/ComparisonCard.tsx:98`) is cropped out of d16 because half the Ethos number is judged by Claude. If it is untrue in a post, it is untrue in the app.
+- **App, true or gone.** Since day one's foot line "Every number measured, none awarded." (`components/ComparisonCard.tsx:98`) stands under rows that lead with the Ethos number whenever both recordings have one (`lib/since-day-one.ts:134-138`), and half the Ethos number is judged by Claude (`lib/index-score.ts:21-44`). No post shows the card, so nothing here waits on it; the line is still the app's to fix.
 - **Site, sign-up from TikTok or Instagram.** An email sign-up's confirmation link opens in Safari or Chrome and the introduction runs again there (site audit F2). The playbook's reply line says so until the site round ships its fix.

@@ -250,6 +250,41 @@ export function freshAccount(
   return recent(user.created_at);
 }
 
+/**
+ * The kind of email link the callback opened from, as the auth server's
+ * redirect names it in the hash (`signup`, `magiclink`, `recovery`,
+ * `invite`, `email_change`), or null where it names none: a Google
+ * return, a code exchange, a bare address.
+ */
+export function linkType(href: string): string | null {
+  try {
+    return new URLSearchParams(new URL(href).hash.replace(/^#/, "")).get("type");
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * This link has just confirmed a sign-up (review R2-1). The redirect
+ * says `type=signup`; or, where it names no type, the account's email
+ * was confirmed within FRESH_MS of now, which the auth server sets at
+ * the moment the link is opened. Never the account's age
+ * (`freshAccount`): an email identity is made at sign-up, and its link
+ * can be opened an hour later from a slow inbox. A link of another kind
+ * (a magic link, a recovery, an email change) is never a sign-up's.
+ */
+export function confirmsSignUp(
+  href: string,
+  user: { email_confirmed_at?: string | null; confirmed_at?: string | null } | null | undefined,
+  now = Date.now()
+): boolean {
+  const type = linkType(href);
+  if (type !== null) return type === "signup";
+  const at = user?.email_confirmed_at ?? user?.confirmed_at;
+  const t = at ? Date.parse(at) : NaN;
+  return Number.isFinite(t) && Math.abs(now - t) < FRESH_MS;
+}
+
 export interface AuthResult {
   ok: boolean;
   /** Shown to the user verbatim. Plain, never blaming. */

@@ -108,6 +108,17 @@ describe("another app's browser at sign-up (site audit F1)", () => {
     expect(inAppBrowser(UA.xIos)).toBe("X");
   });
 
+  it("names X's Android browser, whose agent ends in TwitterAndroid (review R2-3)", () => {
+    const xAndroid =
+      "Mozilla/5.0 (Linux; Android 14; Pixel 8 Build/AP2A.240805.005; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/127.0.6533.103 Mobile Safari/537.36 TwitterAndroid";
+    expect(inAppBrowser(xAndroid)).toBe("X");
+    expect(socialBrowser(xAndroid, false)).toBe("X");
+    expect(inAppLine(inAppBrowser(xAndroid)!)).toMatch(/inside X\./);
+    // The link previewer is still nobody's browser.
+    expect(inAppBrowser("Twitterbot/1.0")).toBeNull();
+    expect(inAppBrowser(UA.twitterbot)).toBeNull();
+  });
+
   it("never catches the iPhone shell, 1.0 or 1.0.1", () => {
     expect(inAppBrowser(UA.shell10)).toBeNull();
     expect(inAppBrowser(UA.shell101)).toBeNull();

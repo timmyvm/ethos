@@ -23,10 +23,25 @@
  *     already signed in here, and a link for an account made before it,
  *     write no walk and send no answers (R1-3);
  *   - Speed Insights hears every address cut to its path and campaign
- *     tags (R1-4).
+ *     tags (R1-4);
+ *   - the link opened 20 minutes after sign-up still carries the walk:
+ *     what counts is that it just confirmed the email, not the account's
+ *     age (R2-1);
+ *   - /signin in Instagram keeps quiet about Google when this browser's
+ *     own new walk reached it (R2-4);
+ *   - a new Google account in Safari keeps the first touch with one
+ *     write, an older one gets none (R2-2);
+ *   - the door's wordmark is hidden in the shell before any bridge, and
+ *     the shell notes no first touch (R2-2);
+ *   - Vercel Web Analytics: with WEB_ANALYTICS=1 (a build made with
+ *     NEXT_PUBLIC_WEB_ANALYTICS=1) one script in a browser, its queue
+ *     cutting every address, none in the shell by agent or bridge, and
+ *     Privacy and What Ethos keeps saying so; without it, none anywhere
+ *     and neither page names it (R2-2). Run it on both builds.
  *
  *   PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs \
  *     BASE=http://localhost:4474 node scripts/check-social-signup.mjs
+ *   WEB_ANALYTICS=1  the build under test has the switch on
  *   SHOTS=<dir>   also writes the look loop's pictures there, both themes
  */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
@@ -34,6 +49,9 @@ import { mkdirSync } from "node:fs";
 
 const BASE = process.env.BASE ?? process.env.LOOK_BASE ?? "http://localhost:3123";
 const SHOTS = process.env.SHOTS ?? "";
+/** The build under test was made with NEXT_PUBLIC_WEB_ANALYTICS=1. */
+const COUNTED = process.env.WEB_ANALYTICS === "1";
+console.log(`Web Analytics switch on this build: ${COUNTED ? "on" : "off"}`);
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
 let failed = 0;
@@ -58,12 +76,19 @@ const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const exp = Math.floor(Date.now() / 1000) + 3600 * 24;
 const now = () => new Date().toISOString();
 const old = new Date(Date.now() - 40 * 86400_000).toISOString();
+const late = new Date(Date.now() - 20 * 60_000).toISOString();
 const token = (sub) => `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub, aud: "authenticated", role: "authenticated", exp, is_anonymous: false, session_id: `s-${sub}` })}.sig`;
 const USERS = {
   /** The account a sign-up's link has just made. */
   fresh: () => ({ id: "u-new", aud: "authenticated", role: "authenticated", email: "new@example.com", is_anonymous: false, app_metadata: { provider: "email", providers: ["email"] }, user_metadata: {}, identities: [{ id: "i-new", provider: "email", created_at: now() }], created_at: now(), updated_at: now(), email_confirmed_at: now() }),
   /** An account made weeks ago that never finished the introduction. */
   old: () => ({ id: "u-old", aud: "authenticated", role: "authenticated", email: "old@example.com", is_anonymous: false, app_metadata: { provider: "email", providers: ["email"] }, user_metadata: {}, identities: [{ id: "i-old", provider: "email", created_at: old }], created_at: old, updated_at: old, email_confirmed_at: old }),
+  /** Signed up 20 minutes ago; its link, opened now, confirms it now (R2-1). */
+  late: () => ({ id: "u-late", aud: "authenticated", role: "authenticated", email: "late@example.com", is_anonymous: false, app_metadata: { provider: "email", providers: ["email"] }, user_metadata: {}, identities: [{ id: "i-late", provider: "email", created_at: late }], created_at: late, updated_at: now(), email_confirmed_at: now() }),
+  /** A Google account this return has just made. */
+  gnew: () => ({ id: "u-g-new", aud: "authenticated", role: "authenticated", email: "gnew@example.com", is_anonymous: false, app_metadata: { provider: "google", providers: ["google"] }, user_metadata: { full_name: "Sam" }, identities: [{ id: "g-new", provider: "google", created_at: now() }], created_at: now(), updated_at: now(), email_confirmed_at: now() }),
+  /** A Google account made weeks ago, signing in. */
+  gold: () => ({ id: "u-g-old", aud: "authenticated", role: "authenticated", email: "gold@example.com", is_anonymous: false, app_metadata: { provider: "google", providers: ["google"] }, user_metadata: { full_name: "Sam" }, identities: [{ id: "g-old", provider: "google", created_at: old }], created_at: old, updated_at: now(), email_confirmed_at: old }),
 };
 const sessionFor = (user) => ({ access_token: token(user.id), token_type: "bearer", expires_in: 3600 * 24, expires_at: exp, refresh_token: "r1", user });
 
@@ -136,7 +161,7 @@ const TOUCH = { source: "instagram", medium: "social", campaign: "p01", content:
  * A phone in `agent`'s browser. `walked`: the introduction finished on it,
  * from a tagged post. `who`: a session already stored ("old"), or none.
  */
-async function open({ agent, theme = "light", walked = false, who = null, ...hostOpts }) {
+async function open({ agent, theme = "light", walked = false, who = null, bridge = agent === "shell", oauth = null, touch = TOUCH, ...hostOpts }) {
   const context = await browser.newContext({
     viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
     userAgent: AGENT[agent], locale: "en-AU", timezoneId: "Australia/Melbourne", colorScheme: theme, serviceWorkers: "block",
@@ -144,9 +169,12 @@ async function open({ agent, theme = "light", walked = false, who = null, ...hos
   const h = host(hostOpts);
   await context.route("http://supabase.local/**", h.handler);
   await context.addInitScript(
-    ({ theme, walked, touch, session }) => {
+    ({ theme, walked, touch, session, oauth }) => {
       if (sessionStorage.getItem("social.seeded")) return;
       sessionStorage.setItem("social.seeded", "1");
+      // A Google attempt begun in this tab, as the sign-up's Google key leaves it.
+      if (oauth) sessionStorage.setItem("ethos.oauth", JSON.stringify({ ...oauth, at: Date.now() }));
+      if (oauth && touch) localStorage.setItem("ethos.first-touch", JSON.stringify(touch));
       const css = document.createElement("style");
       css.textContent = "nextjs-portal{display:none!important}";
       document.addEventListener("DOMContentLoaded", () => document.head.appendChild(css));
@@ -160,9 +188,9 @@ async function open({ agent, theme = "light", walked = false, who = null, ...hos
       }
       if (session) localStorage.setItem("sb-supabase-auth-token", JSON.stringify(session));
     },
-    { theme, walked: walked ? WALKED : null, touch: TOUCH, session: who ? sessionFor(USERS[who]()) : null }
+    { theme, walked: walked ? WALKED : null, touch, session: who ? sessionFor(USERS[who]()) : null, oauth }
   );
-  if (agent === "shell") {
+  if (bridge) {
     await context.addInitScript(() => {
       const methods = ["ping", "capabilities", "signInWithApple"];
       window.webkit = { messageHandlers: { bridge: { postMessage() {} } } };
@@ -213,10 +241,12 @@ const SCREENS = [
   { name: "account-ask", path: "/welcome", walked: true, ready: (page) => page.getByText("Keep this").first().waitFor({ timeout: 12000 }) },
   { name: "signup", path: "/signup", ready: (page) => page.locator("form").waitFor() },
   { name: "signin", path: "/signin", ready: (page) => page.locator("form").waitFor() },
+  // The door's Sign in, or "Already have one?", after this browser's own new walk (R2-4).
+  { name: "signin-walked", path: "/signin", walked: true, ready: (page) => page.locator("form").waitFor() },
   { name: "settings-account", path: "/settings/account", who: "old", ready: (page) => page.getByText("Ways to sign in").waitFor({ timeout: 12000 }) },
 ];
-/** Where the line belongs in Instagram: an account that exists. */
-const LINE_IN_APP = { "account-ask": false, signup: false, signin: true, "settings-account": true };
+/** Where the line belongs in Instagram: an account that exists, never a new walk's. */
+const LINE_IN_APP = { "account-ask": false, signup: false, signin: true, "signin-walked": false, "settings-account": true };
 
 for (const agent of ["instagram", "safari", "shell"]) {
   for (const s of SCREENS) {
@@ -345,6 +375,27 @@ if (link) {
   await context.close();
 }
 
+// The same link opened 20 minutes after sign-up (R2-1): the email identity
+// is 20 minutes old, the confirmation is now. Once as the auth server sends
+// it (type=signup), once with no type, read by the confirmation's time.
+if (link) {
+  for (const [label, type] of [["type=signup", "&type=signup"], ["no type", ""]]) {
+    const { context, page, seen } = await open({ agent: "safari" });
+    const later = sessionFor(USERS.late());
+    await page.goto(`${link.redirect}#access_token=${later.access_token}&expires_at=${exp}&expires_in=86400&refresh_token=r1&token_type=bearer${type}`, { waitUntil: "load" });
+    await page.getByRole("heading", { name: /You.re in/ }).waitFor({ timeout: 15000 }).catch(() => {});
+    await sleep(800);
+    const onward = await page.locator("main a").first().getAttribute("href", { timeout: 3000 }).catch(() => null);
+    const label2 = await page.locator("main a").first().innerText({ timeout: 3000 }).catch(() => "");
+    const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("ethos.onboarding") ?? "null"));
+    ok(`late link (${label}): the walk is written`, stored?.done === true && stored?.answers?.name === "Zoë", JSON.stringify(stored).slice(0, 120));
+    ok(`late link (${label}): its answers go up to that account`, seen.writes.some((w) => /^POST \/rest\/v1\/onboarding /.test(w) && w.includes('"u-late"')), seen.writes.map((w) => w.slice(0, 60)).join(" ; "));
+    ok(`late link (${label}): the way on is next, not the door`, onward === link.next && label2.trim() !== "Next", `onward ${onward} (${label2.trim()}), next ${link.next}`);
+    if (type) await shot(page, "safari-callback-late-light");
+    await context.close();
+  }
+}
+
 // ---- 4. A link that is not a sign-up's own (R1-3) ---------------------------
 const forged = Buffer.from(JSON.stringify({ v: 1, n: "Mallory", g: "18_24", p: ["rushing"], l: "some", k: 1 })).toString("base64url");
 {
@@ -385,10 +436,80 @@ const forged = Buffer.from(JSON.stringify({ v: 1, n: "Mallory", g: "18_24", p: [
   await context.close();
 }
 
-// ---- 6. Pictures of the changed screens in dark -----------------------------
+// ---- 6. A Google return keeps the first touch for a new account only (R2-2)
+for (const [label, who, puts] of [["a new Google account", "gnew", 1], ["an older Google account", "gold", 0]]) {
+  const touch = { source: "tiktok", medium: "social", campaign: "p03" };
+  const { context, page, seen } = await open({ agent: "safari", oauth: { from: "/signup", mode: "signup" }, touch });
+  const session = sessionFor(USERS[who]());
+  await page.goto(`${BASE}/auth/callback#access_token=${session.access_token}&expires_at=${exp}&expires_in=86400&refresh_token=r1&token_type=bearer`, { waitUntil: "load" });
+  await page.getByRole("heading").first().waitFor({ timeout: 15000 });
+  await sleep(2500);
+  const kept = seen.userPuts.filter((b) => b?.data?.first_touch);
+  ok(`google return, ${label}: ${puts ? "one write of the first touch" : "no first touch written"}`, kept.length === puts && seen.userPuts.length === puts && (puts === 0 || JSON.stringify(kept[0].data) === JSON.stringify({ first_touch: touch })), JSON.stringify(seen.userPuts));
+  ok(`google return, ${label}: no walk taken`, (await page.evaluate(() => localStorage.getItem("ethos.onboarding"))) === null);
+  await context.close();
+}
+
+// ---- 7. The shell: no wordmark before the bridge, no first touch (R2-2) -----
+for (const [label, agent, bridge, shown] of [["shell by agent, before any bridge", "shell", false, false], ["Instagram", "instagram", false, true]]) {
+  const { context, page } = await open({ agent, bridge, touch: null });
+  await page.goto(`${BASE}/welcome?utm_source=tiktok&utm_campaign=p02`, { waitUntil: "commit" });
+  await page.waitForSelector(".room-wordmark", { state: "attached", timeout: 15000 });
+  const early = await page.evaluate(() => getComputedStyle(document.querySelector(".room-wordmark")).display !== "none");
+  await sleep(1500);
+  const touch = await page.evaluate(() => localStorage.getItem("ethos.first-touch"));
+  ok(`door, ${label}: the wordmark is ${shown ? "drawn" : "hidden from the first paint"}`, early === shown, `shown ${early}`);
+  ok(`door, ${label}: ${shown ? "notes the first touch" : "notes no first touch"}`, shown ? JSON.parse(touch ?? "{}").campaign === "p02" : touch === null, touch ?? "none");
+  await context.close();
+}
+
+// ---- 8. Vercel Web Analytics, by the build's switch (R2-2) ------------------
+{
+  const SRC = "/_vercel/insights/script.js";
+  for (const [label, agent, bridge, loads] of [
+    ["Instagram", "instagram", false, COUNTED],
+    ["Safari", "safari", false, COUNTED],
+    ["the shell by agent", "shell", false, false],
+    ["the shell by agent and bridge", "shell", true, false],
+    ["Safari's agent in the shell by bridge", "safari", true, false],
+  ]) {
+    const { context, page } = await open({ agent, bridge, touch: null });
+    await page.goto(`${BASE}/welcome?utm_source=instagram&utm_medium=social&utm_campaign=p01`, { waitUntil: "load" });
+    await settle(page);
+    const got = await page.evaluate((src) => {
+      const entry = (window.vaq ?? [])[0];
+      return {
+        scripts: document.querySelectorAll(`script[src="${src}"]`).length,
+        queued: (window.vaq ?? []).length,
+        first: entry ? entry[0] : null,
+        cut: entry && entry[0] === "beforeSend" ? entry[1]({ type: "pageview", url: `${location.origin}/signin?email=sam%40mail.com&utm_source=tiktok` }).url : null,
+      };
+    }, SRC);
+    if (loads) {
+      ok(`web analytics, ${label}: one script, beforeSend first, every address cut`, got.scripts === 1 && got.first === "beforeSend" && got.cut === `${BASE}/signin?utm_source=tiktok`, JSON.stringify(got));
+    } else {
+      ok(`web analytics, ${label}: no script and no queue`, got.scripts === 0 && got.queued === 0, JSON.stringify(got));
+    }
+    await context.close();
+  }
+  for (const [path, says, ready] of [
+    ["/privacy", "Vercel Web Analytics counts visits to each page", "Who touches the data"],
+    ["/settings/data/stored", "Runs the app, and counts page visits on the web.", "Who handles it"],
+  ]) {
+    const { context, page } = await open({ agent: "safari", who: path.startsWith("/settings") ? "old" : null });
+    await page.goto(`${BASE}${path}`, { waitUntil: "load" });
+    await page.getByText(ready).first().waitFor({ timeout: 12000 }).catch(() => {});
+    await settle(page);
+    const t = await text(page);
+    ok(`${path}: ${COUNTED ? "names" : "never names"} Web Analytics`, t.includes(says) === COUNTED && (COUNTED || !/Web Analytics|counts page visits|visit counts/.test(t)), t.slice(0, 80));
+    await context.close();
+  }
+}
+
+// ---- 9. Pictures of the changed screens in dark -----------------------------
 if (SHOTS) {
-  for (const s of [SCREENS[2], SCREENS[3]]) {
-    const { context, page } = await open({ agent: "instagram", theme: "dark", who: s.who });
+  for (const s of [SCREENS[2], SCREENS[3], SCREENS[4]]) {
+    const { context, page } = await open({ agent: "instagram", theme: "dark", who: s.who, walked: s.walked });
     await page.goto(`${BASE}${s.path}`, { waitUntil: "load" });
     await s.ready(page).catch(() => {});
     await settle(page);

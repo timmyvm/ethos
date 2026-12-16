@@ -4,16 +4,19 @@ import {
   PACT_MARK,
   WALK_PARAM,
   decodeWalk,
+  dropWalkFromAddress,
   encodeWalk,
   takeWalkFromLink,
   takesCarriedWalk,
   walkForLink,
+  walkOnlyHere,
   withWalk,
   withoutWalk,
 } from "./walk-carry";
 import { EMPTY_ANSWERS, readOnboarding, writeOnboarding, type Answers } from "./answers";
 import { WELCOMED_KEY } from "./onboarding";
 import { PACT_KEY } from "@/components/ShakePact";
+import { FRESH_MS, callbackCarriesSession, confirmsSignUp, freshAccount, linkType } from "./auth";
 
 /** A localStorage for node. */
 function fakeStorage() {
@@ -117,6 +120,17 @@ describe("the walk in the confirmation link (site audit F2)", () => {
   it("marks the pact with the pact's own key", () => {
     expect(PACT_MARK).toBe(PACT_KEY);
   });
+
+  it("knows a new visitor's walk: finished here, heard by no account (review R2-4)", () => {
+    expect(walkOnlyHere()).toBe(false);
+    writeOnboarding({ answers: SAM, step: 4 });
+    expect(walkOnlyHere()).toBe(false);
+    writeOnboarding({ done: true, step: 7 });
+    expect(walkOnlyHere()).toBe(true);
+    // Settled with an account: this browser has met one, so /signin is for it.
+    writeOnboarding({ synced: true, syncedTo: ["u-1"] });
+    expect(walkOnlyHere()).toBe(false);
+  });
 });
 
 /*
@@ -125,9 +139,9 @@ describe("the walk in the confirmation link (site audit F2)", () => {
  * an account that never finished the introduction.
  */
 describe("which callback takes a carried walk (review R1-3)", () => {
-  const ok = { native: false, linked: true, google: false, fresh: true };
+  const ok = { native: false, linked: true, google: false, confirmed: true };
 
-  it("takes it from a web sign-up's own link, for the account it just made", () => {
+  it("takes it from a web sign-up's own link, the one that just confirmed it", () => {
     expect(takesCarriedWalk(ok)).toBe(true);
   });
 
@@ -135,12 +149,117 @@ describe("which callback takes a carried walk (review R1-3)", () => {
     expect(takesCarriedWalk({ ...ok, linked: false })).toBe(false);
   });
 
-  it("never for an account made before this link", () => {
-    expect(takesCarriedWalk({ ...ok, fresh: false })).toBe(false);
+  it("never from a link that did not just confirm a sign-up", () => {
+    expect(takesCarriedWalk({ ...ok, confirmed: false })).toBe(false);
   });
 
   it("never on a Google return, and never in the shell", () => {
     expect(takesCarriedWalk({ ...ok, google: true })).toBe(false);
     expect(takesCarriedWalk({ ...ok, native: true })).toBe(false);
+  });
+});
+
+/*
+ * Review R2-1: the walk was taken only for an account made in the last
+ * 15 minutes, by the age of its email identity, which is made at sign-up.
+ * A link opened 20 minutes after Create my account sent Safari back to
+ * the door and all four questions. What counts is whether this link has
+ * just confirmed the sign-up.
+ */
+describe("a sign-up's link opened late still carries the walk (review R2-1)", () => {
+  const now = Date.parse("2026-12-16T09:00:00Z");
+  const ago = (min: number) => new Date(now - min * 60_000).toISOString();
+  const hash = (type: string | null) =>
+    `#access_token=t&expires_in=3600&refresh_token=r&token_type=bearer${type ? `&type=${type}` : ""}`;
+  const link = (type: string | null) => `https://speakethos.com/auth/callback?next=%2Flesson%2Ffiller&walk=abc${hash(type)}`;
+  /** Signed up `made` minutes ago, its email confirmed `confirmed` minutes ago. */
+  const user = (made: number, confirmed: number | null) => ({
+    created_at: ago(made),
+    identities: [{ created_at: ago(made) }],
+    email_confirmed_at: confirmed === null ? null : ago(confirmed),
+  });
+  const takes = (href: string, u: ReturnType<typeof user>, at = now) =>
+    takesCarriedWalk({ native: false, linked: callbackCarriesSession(href), google: false, confirmed: confirmsSignUp(href, u, at) });
+
+  it("takes it for an identity made 20 minutes ago and confirmed now", () => {
+    const late = user(20, 0);
+    // What the round 1 rule asked, and why it failed.
+    expect(freshAccount(late, now)).toBe(false);
+    expect(takes(link("signup"), late)).toBe(true);
+    // A link that names no type (a code exchange) is read by the confirmation's own time.
+    expect(takes(link(null), late)).toBe(true);
+    // An hour, or the rest of the day, is the same link.
+    expect(takes(link("signup"), user(60 * 23, 0))).toBe(true);
+  });
+
+  it("never for an email confirmed 40 days ago", () => {
+    const old = user(60 * 24 * 40, 60 * 24 * 40);
+    expect(takes(link(null), old)).toBe(false);
+    expect(takes(link("magiclink"), old)).toBe(false);
+    expect(takes(link("recovery"), old)).toBe(false);
+  });
+
+  it("never from a link of another kind, however recent its confirmation", () => {
+    for (const type of ["magiclink", "recovery", "invite", "email_change"]) {
+      expect(takes(link(type), user(0, 0)), type).toBe(false);
+    }
+  });
+
+  it("reads the confirmation either way of the device's clock, inside the window only", () => {
+    expect(confirmsSignUp(link(null), user(20, -10), now)).toBe(true);
+    expect(confirmsSignUp(link(null), { email_confirmed_at: new Date(now - FRESH_MS + 1000).toISOString() }, now)).toBe(true);
+    expect(confirmsSignUp(link(null), { email_confirmed_at: new Date(now - FRESH_MS - 1000).toISOString() }, now)).toBe(false);
+    // The older field, where email_confirmed_at is absent.
+    expect(confirmsSignUp(link(null), { confirmed_at: ago(1) }, now)).toBe(true);
+    // Never confirmed, or no user to read.
+    expect(confirmsSignUp(link(null), user(0, null), now)).toBe(false);
+    expect(confirmsSignUp(link(null), null, now)).toBe(false);
+  });
+
+  it("takes type=signup at its word when the device's clock is far off", () => {
+    expect(takes(link("signup"), user(0, 0), now + 6 * 3_600_000)).toBe(true);
+  });
+
+  it("still never from a bare address, whatever its hash says without a session", () => {
+    const bare = "https://speakethos.com/auth/callback?walk=abc#type=signup";
+    expect(linkType(bare)).toBe("signup");
+    expect(takes(bare, user(0, 0))).toBe(false);
+  });
+
+  it("reads the link's kind from the hash only", () => {
+    expect(linkType("https://speakethos.com/auth/callback?type=signup")).toBeNull();
+    expect(linkType("https://speakethos.com/auth/callback#access_token=t&type=recovery")).toBe("recovery");
+    expect(linkType("not a url")).toBeNull();
+  });
+});
+
+/* Review R1-4, R2-2: the walk leaves the address bar, and only the walk. */
+describe("the walk off the address bar (review R1-4)", () => {
+  function stubWindow(href: string) {
+    const calls: { state: unknown; url: string }[] = [];
+    const w = {
+      location: { href },
+      history: {
+        state: { key: "k1" },
+        replaceState(state: unknown, _unused: string, url: string) {
+          calls.push({ state, url });
+          w.location.href = url;
+        },
+      },
+    };
+    return { w, calls };
+  }
+
+  it("takes it off, keeping the query's rest, the session's hash and history's state", () => {
+    const { w, calls } = stubWindow(`https://speakethos.com/auth/callback?next=%2F&walk=${encodeWalk({ answers: SAM, promised: true })}#access_token=t&type=signup`);
+    expect(dropWalkFromAddress(w)).toBe(true);
+    expect(calls).toEqual([{ state: { key: "k1" }, url: "https://speakethos.com/auth/callback?next=%2F#access_token=t&type=signup" }]);
+    expect(w.location.href).not.toMatch(/[?&]walk=/);
+  });
+
+  it("leaves an address with no walk alone", () => {
+    const { w, calls } = stubWindow("https://speakethos.com/auth/callback?next=%2F#access_token=t");
+    expect(dropWalkFromAddress(w)).toBe(false);
+    expect(calls).toEqual([]);
   });
 });

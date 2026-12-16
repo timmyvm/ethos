@@ -114,3 +114,14 @@ export function firstTouchForAccount(ua: string | null | undefined, native: bool
   const touch = readFirstTouch();
   return touch ? { first_touch: touch } : {};
 }
+
+/**
+ * Whether /auth/callback writes the first touch onto the account it just
+ * signed in to (review R2-2): a Google return (`google`) that made the
+ * account just now (`fresh`, lib/auth.ts freshAccount), as an email
+ * sign-up keeps it at signUp. Never an older account's Google sign-in,
+ * whose first touch was another visit's, and never a resent link's.
+ */
+export function keepsGoogleTouch(at: { fresh: boolean; google: boolean; resent: boolean }): boolean {
+  return at.google && at.fresh && !at.resent;
+}

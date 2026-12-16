@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Skeleton, SkeletonRegion } from "@/components/ui/Skeleton";
 import { ACTION_CLASS, DISABLED_CLASS, INPUT_CLASS } from "@/lib/ui";
@@ -26,6 +26,7 @@ import { googleOffered } from "@/lib/apple-auth";
 import { useNativeApp } from "@/lib/use-native";
 import { useSocialBrowser } from "@/lib/use-in-app";
 import { GOOGLE_IN_BROWSER } from "@/lib/in-app";
+import { walkOnlyHere } from "@/lib/walk-carry";
 import { landAfterAuth, noteFor } from "@/lib/auth-landing";
 import { asksForPaywall, authHref, useNextPath } from "@/lib/use-paywall-return";
 import { AGE_STOP, readUnderAge } from "@/lib/age-gate";
@@ -160,6 +161,11 @@ export function AuthForm({
   const inApp = useSocialBrowser();
   const showGoogle = googleOffered(native) && inApp === null;
   const social = apple.here || showGoogle;
+  /* A walk finished here that no account has heard: a new visitor
+     (lib/walk-carry.ts `walkOnlyHere`, review R2-4). Read before paint,
+     with `inApp`, so the Google line below never shows and then goes. */
+  const [walkHere, setWalkHere] = useState(false);
+  useLayoutEffect(() => setWalkHere(walkOnlyHere()), []);
   /*
    * The way back, read after mount as `next` is: localStorage has no
    * server answer. A stranger (firstRun) goes back to the introduction,
@@ -636,10 +642,12 @@ export function AuthForm({
 
         {/* Where Google works, for an account that already exists: the
             sign-in, or a sign-up that met one. Never under a new account's
-            form: the browser that line opens has none of the walk, so it
-            starts at the door again, and the inbox link carries the walk
-            instead (review R1-1). */}
-        {inApp !== null && (mode === "signin" || signingIn) && (
+            form, and never on a sign-in this browser's own new walk
+            reached (the door's Sign in, "Already have one?"): the browser
+            that line opens has none of the walk, so a new Google account
+            there starts at the door again, and the inbox link carries the
+            walk instead (review R1-1, R2-4). */}
+        {inApp !== null && ((mode === "signin" && !walkHere) || signingIn) && (
           <p className="mt-4 text-center text-caption text-stone-500 text-pretty">{GOOGLE_IN_BROWSER}</p>
         )}
 

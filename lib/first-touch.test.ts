@@ -5,6 +5,7 @@ import {
   cleanTag,
   cleanTouch,
   firstTouchForAccount,
+  keepsGoogleTouch,
   noteFirstTouch,
   readFirstTouch,
   touchFrom,
@@ -80,5 +81,31 @@ describe("where a web visitor came from (site audit F3)", () => {
     expect(firstTouchForAccount(SAFARI, false)).toEqual({});
     localStorage.setItem(FIRST_TOUCH_KEY, "{broken");
     expect(firstTouchForAccount(SAFARI, false)).toEqual({});
+  });
+});
+
+/*
+ * Review R2-2: a Google sign-up keeps the first touch through one write
+ * at /auth/callback. Only a Google account made by that return: an older
+ * account's Google sign-in is another visit, and its first touch was
+ * kept (or not) when it was made.
+ */
+describe("which Google return keeps the first touch (review R2-2)", () => {
+  const made = { fresh: true, google: true, resent: false };
+
+  it("a Google account made just now", () => {
+    expect(keepsGoogleTouch(made)).toBe(true);
+  });
+
+  it("never an older account's Google sign-in", () => {
+    expect(keepsGoogleTouch({ ...made, fresh: false })).toBe(false);
+  });
+
+  it("never an email link: its sign-up kept the touch at signUp", () => {
+    expect(keepsGoogleTouch({ ...made, google: false })).toBe(false);
+  });
+
+  it("never a resent link opened in Google's tab", () => {
+    expect(keepsGoogleTouch({ ...made, resent: true })).toBe(false);
   });
 });

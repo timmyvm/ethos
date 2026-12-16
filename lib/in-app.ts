@@ -29,8 +29,10 @@ const APPS: [RegExp, string][] = [
   [/musical_ly|BytedanceWebview|\bAppName\/ultralite\b|\bTikTok\b/, "TikTok"],
   [/\bSnapchat\b/, "Snapchat"],
   [/\bLinkedInApp\b/, "LinkedIn"],
-  // X's own browser; Twitterbot, the link previewer, has no word break.
-  [/\bTwitter\b/, "X"],
+  // X's own browser: "Twitter for iPhone" on iOS, a closing
+  // "TwitterAndroid" on Android (review R2-3). Twitterbot, the link
+  // previewer, matches neither.
+  [/\bTwitter(?:Android)?\b/, "X"],
 ];
 
 /** The app whose browser this is, or null in a real browser. */

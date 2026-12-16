@@ -15,6 +15,7 @@ import {
   callbackProblem,
   callbackScreen,
   callbackWelcome,
+  confirmsSignUp,
   forgetOAuthAttempt,
   freshAccount,
   fromAppLink,
@@ -31,8 +32,8 @@ import { readAccount } from "@/lib/account-settings";
 import { finishedWithin, INTRO_PATH } from "@/lib/auth-landing";
 import { SWITCHED_KEY } from "@/lib/google-taken";
 import { supabaseBrowser } from "@/lib/supabase-browser";
-import { takeWalkFromLink, takesCarriedWalk, withoutWalk } from "@/lib/walk-carry";
-import { firstTouchForAccount } from "@/lib/first-touch";
+import { dropWalkFromAddress, takeWalkFromLink, takesCarriedWalk } from "@/lib/walk-carry";
+import { firstTouchForAccount, keepsGoogleTouch } from "@/lib/first-touch";
 
 /**
  * Where an email-confirmation link and a Google round trip land.
@@ -93,8 +94,7 @@ export default function CallbackPage() {
        off the address bar at once, before the session is read, so the
        answers never sit there while it is (review R1-4). Read below
        from `search`. The session's own hash stays for the client. */
-    const bare = withoutWalk(href);
-    if (bare !== href) window.history.replaceState(window.history.state, "", bare);
+    dropWalkFromAddress(window);
     const tried = readOAuthAttempt();
     const again = resentLink(search);
     const fromSettings = settingsLanding(href);
@@ -150,12 +150,14 @@ export default function CallbackPage() {
             /* The walk a web sign-up's own link carries (site audit F2),
                written in the browser Mail opened before the question
                below, so its answers go up to the new account and the way
-               on is the first recording. Only that link, only for that
-               new account (review R1-3, lib/walk-carry.ts). */
-            if (takesCarriedWalk({ native: isNativeApp(), linked, google: tried !== null, fresh })) takeWalkFromLink(search);
+               on is the first recording. Only that link, and only when it
+               has just confirmed the sign-up, however long the mail took
+               (review R1-3, R2-1, lib/walk-carry.ts). */
+            const confirmed = confirmsSignUp(href, user);
+            if (takesCarriedWalk({ native: isNativeApp(), linked, google: tried !== null, confirmed })) takeWalkFromLink(search);
             /* A new Google account keeps where this browser came from,
                as an email sign-up does at signUp (site audit F3). */
-            if (fresh && tried !== null && !again) void keepFirstTouch();
+            if (keepsGoogleTouch({ fresh, google: tried !== null, resent: again })) void keepFirstTouch();
             const finished = await finishedWithin();
             if (!live) return;
             setState({ at: "ok", email: s.email, onboard: finished === false, fresh });

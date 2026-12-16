@@ -96,6 +96,18 @@ export function withWalk(path: string, encoded: string | null): string {
   return `${path}${path.includes("?") ? "&" : "?"}${WALK_PARAM}=${encoded}`;
 }
 
+/**
+ * This browser holds a finished walk that no account has heard yet: a
+ * new visitor's, whose answers live only here (review R2-4). /signin in
+ * another app's browser then keeps quiet about Google in the phone's own
+ * browser, which would make a new Google account there without the walk;
+ * email is the way that carries it.
+ */
+export function walkOnlyHere(): boolean {
+  const local = readOnboarding();
+  return local.done && local.syncedTo.length === 0;
+}
+
 /** This browser's finished walk, encoded for a confirmation link; null when it is not finished. */
 export function walkForLink(): string | null {
   const local = readOnboarding();
@@ -108,16 +120,35 @@ export function walkForLink(): string | null {
 }
 
 /**
- * Whether /auth/callback takes the walk in its address (review R1-3):
- * only a web confirmation link that brought its own session (`linked`,
- * lib/auth.ts callbackCarriesSession), never a Google return, and only
- * for an account made just now (lib/auth.ts freshAccount). A bare
- * /auth/callback?walk= opened by somebody already signed in, or a link
- * for an older account, writes nothing, so nobody's answers can be
- * handed to another account by a link.
+ * Whether /auth/callback takes the walk in its address (review R1-3,
+ * R2-1): only a web confirmation link that brought its own session
+ * (`linked`, lib/auth.ts callbackCarriesSession), never a Google return,
+ * and only when that link has just confirmed a sign-up (`confirmed`,
+ * lib/auth.ts confirmsSignUp), however long ago the account was made: a
+ * link opened an hour after Create my account still carries on. A bare
+ * /auth/callback?walk= opened by somebody already signed in, or an older
+ * account's own link, writes nothing, so nobody's answers can be handed
+ * to another account by a link.
  */
-export function takesCarriedWalk(at: { native: boolean; linked: boolean; google: boolean; fresh: boolean }): boolean {
-  return !at.native && at.linked && !at.google && at.fresh;
+export function takesCarriedWalk(at: { native: boolean; linked: boolean; google: boolean; confirmed: boolean }): boolean {
+  return !at.native && at.linked && !at.google && at.confirmed;
+}
+
+/**
+ * Takes the carried walk off the address bar at once, keeping the rest
+ * (the session's own hash included, for the client to read), so the
+ * answers never sit in the address while the session is read (review
+ * R1-4). True when there was one to take off.
+ */
+export function dropWalkFromAddress(w: {
+  location: { href: string };
+  history: { state: unknown; replaceState(data: unknown, unused: string, url: string): void };
+}): boolean {
+  const href = w.location.href;
+  const bare = withoutWalk(href);
+  if (bare === href) return false;
+  w.history.replaceState(w.history.state, "", bare);
+  return true;
 }
 
 /**

@@ -29,7 +29,14 @@ describe("Google's key in another app's browser (site audit F1)", () => {
     const form = flat(read("components/AuthForm.tsx"));
     const shown = form.match(/\{([^{}]*)&& \(\s*<p[^>]*>\{GOOGLE_IN_BROWSER\}<\/p>/g) ?? [];
     expect(shown).toHaveLength(1);
-    expect(shown[0]).toMatch(/inApp !== null && \(mode === "signin" \|\| signingIn\)/);
+    expect(shown[0]).toMatch(/inApp !== null && \(\(mode === "signin" && !walkHere\) \|\| signingIn\)/);
+  });
+
+  it("keeps it off a sign-in this browser's own new walk reached (review R2-4)", () => {
+    const form = flat(read("components/AuthForm.tsx"));
+    expect(form).toMatch(/const \[walkHere, setWalkHere\] = useState\(false\);/);
+    // Read before paint with inApp (lib/use-in-app.ts), so the line never shows and goes.
+    expect(form).toMatch(/useLayoutEffect\(\(\) => setWalkHere\(walkOnlyHere\(\)\), \[\]\);/);
   });
 
   it("puts the line in Settings' ways in where the Google row would be (review R1-6)", () => {
@@ -44,24 +51,35 @@ describe("Google's key in another app's browser (site audit F1)", () => {
   });
 });
 
-describe("the callback and the carried walk (site audit F2, review R1-3, R1-4)", () => {
+describe("the callback and the carried walk (site audit F2, review R1-3, R1-4, R2-1)", () => {
   const src = flat(read("app/auth/callback/page.tsx"));
 
   it("takes the walk off the address before it waits for the session", () => {
-    const strip = src.indexOf("const bare = withoutWalk(href);");
+    // What the call does is lib/walk-carry.test.ts's; here, that it is made, first.
+    const strip = src.indexOf("dropWalkFromAddress(window);");
     expect(strip).toBeGreaterThan(-1);
-    expect(src.indexOf("window.history.replaceState(window.history.state, \"\", bare)")).toBeGreaterThan(strip);
+    expect(strip).toBeLessThan(src.indexOf("const tried = readOAuthAttempt();"));
     expect(strip).toBeLessThan(src.indexOf("waitForAccount("));
+    expect(src).not.toMatch(/history\.replaceState/);
   });
 
-  it("writes it only through takesCarriedWalk, for a fresh account's own link", () => {
+  it("writes it only through takesCarriedWalk, for the link that just confirmed the sign-up", () => {
     const calls = src.match(/takeWalkFromLink\([^)]*\)/g) ?? [];
     expect(calls).toEqual(["takeWalkFromLink(search)"]);
+    expect(src).toMatch(/const confirmed = confirmsSignUp\(href, user\);/);
     expect(src).toMatch(
-      /if \(takesCarriedWalk\(\{ native: isNativeApp\(\), linked, google: tried !== null, fresh \}\)\) takeWalkFromLink\(search\);/
+      /if \(takesCarriedWalk\(\{ native: isNativeApp\(\), linked, google: tried !== null, confirmed \}\)\) takeWalkFromLink\(search\);/
     );
     expect(src).toMatch(/const linked = callbackCarriesSession\(href\);/);
+    // `href` is the address as it opened, the session's hash in it.
+    expect(src.indexOf("const href = window.location.href;")).toBeLessThan(src.indexOf("dropWalkFromAddress(window);"));
     // Written before the question whose answer it changes.
     expect(src.indexOf("takeWalkFromLink(search)")).toBeLessThan(src.indexOf("await finishedWithin()"));
+  });
+
+  it("keeps a new Google account's first touch through keepsGoogleTouch alone (review R2-2)", () => {
+    const calls = src.match(/void keepFirstTouch\(\)/g) ?? [];
+    expect(calls).toHaveLength(1);
+    expect(src).toMatch(/if \(keepsGoogleTouch\(\{ fresh, google: tried !== null, resent: again \}\)\) void keepFirstTouch\(\);/);
   });
 });

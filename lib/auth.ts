@@ -36,6 +36,8 @@ import { safeNextPath } from "./use-paywall-return";
 import { COMMON_LINE, MIN_PASSWORD, commonPassword } from "./password";
 import { GUEST_LOGIN_EMAIL, RESERVED_LINE, isGuestAccount, isGuestLoginEmail, reservedEmail } from "./guest-address";
 import { emptyDevice } from "./device-empty";
+import { walkForLink, withWalk } from "./walk-carry";
+import { firstTouchForAccount } from "./first-touch";
 
 /** Where confirmation and reset links come back to. */
 export function siteUrl(): string {
@@ -548,11 +550,20 @@ export async function createAccount(
     return { ok: false, error: passwordWrong, field: "password" };
   }
 
+  const native = isNativeApp();
   const { data: signedUp, error } = await db.auth.signUp({
     email: email.trim(),
     password,
-    /* From the app, the link says so: Mail opens it in Safari (FROM_APP). */
-    options: { emailRedirectTo: `${siteUrl()}${markFromApp(withNext("/auth/callback", next), isNativeApp())}` },
+    options: {
+      /* From the app, the link says so: Mail opens it in Safari (FROM_APP).
+         From a browser it carries the finished walk, so the browser that
+         opens it lands on the first recording, not the room again
+         (lib/walk-carry.ts, site audit F2). */
+      emailRedirectTo: `${siteUrl()}${withWalk(markFromApp(withNext("/auth/callback", next), native), native ? null : walkForLink())}`,
+      /* Where this browser came from, kept with the account: web only,
+         never in the shell (lib/first-touch.ts, site audit F3). */
+      data: firstTouchForAccount(typeof navigator === "undefined" ? null : navigator.userAgent, native),
+    },
   });
   if (error) {
     if (emailTimedOut(error.message)) {

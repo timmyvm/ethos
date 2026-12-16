@@ -14,7 +14,7 @@ import { ALIVE_KEY } from "./graphics";
  */
 const root = path.resolve(__dirname, "..");
 
-function page(pathname: string, search = "", store: Record<string, string> = {}, splash: string | null = null) {
+function page(pathname: string, search = "", store: Record<string, string> = {}, splash: string | null = null, ua = "Mozilla/5.0 (iPhone) Version/26.5 Mobile/15E148 Safari/604.1") {
   const attrs = new Map<string, string>();
   if (splash !== null) attrs.set("data-splash", splash);
   const disk = new Map(Object.entries(store));
@@ -46,6 +46,7 @@ function page(pathname: string, search = "", store: Record<string, string> = {},
       },
     },
     performance: { now: () => clock },
+    navigator: { userAgent: ua },
     setTimeout,
     Promise,
   };
@@ -313,5 +314,48 @@ describe("the page", () => {
     expect(a).toBeGreaterThan(0);
     expect(a).toBeLessThan(b);
     expect(b).toBeLessThan(c);
+  });
+});
+
+/*
+ * Visitors from a post (the launch round, site audit F3 and F4): a bio
+ * link's campaign tags survive the first-run redirect, and the shell is
+ * marked before paint on every page, so the door's wordmark never shows
+ * in the iPhone app.
+ */
+describe("a tagged link and the shell's mark", () => {
+  it("carries a link's campaign tags to the room, and nothing else", () => {
+    const p = page("/", "?utm_source=tiktok&utm_medium=social&utm_campaign=p01&utm_content=hook2&fbclid=xyz&email=a%40b.com");
+    p.run(firstRunBootScript);
+    expect(p.replaced).toEqual(["/welcome?utm_source=tiktok&utm_medium=social&utm_campaign=p01&utm_content=hook2"]);
+  });
+
+  it("keeps ?splash beside them, and goes bare when there is nothing to keep", () => {
+    const a = page("/", "?splash&utm_source=instagram");
+    a.run(firstRunBootScript);
+    expect(a.replaced).toEqual(["/welcome?splash&utm_source=instagram"]);
+    const b = page("/", "?ref=abc");
+    b.run(firstRunBootScript);
+    expect(b.replaced).toEqual(["/welcome"]);
+  });
+
+  it("drops a tag too long to be one", () => {
+    const p = page("/", `?utm_source=${"x".repeat(300)}&utm_campaign=bio`);
+    p.run(firstRunBootScript);
+    expect(p.replaced).toEqual(["/welcome?utm_campaign=bio"]);
+  });
+
+  it("marks the shell on every page before paint, 1.0 and 1.0.1, and nothing else", () => {
+    for (const v of ["1.0", "1.0.1"]) {
+      for (const path of ["/welcome", "/", "/signin"]) {
+        const p = page(path, "", {}, null, `Mozilla/5.0 (iPhone; CPU iPhone OS 26_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 EthosApp/${v}`);
+        p.run(walkBootScript);
+        expect(p.attrs.has("data-ua-shell")).toBe(true);
+      }
+    }
+    const ig = page("/welcome", "", {}, null, "Mozilla/5.0 (iPhone) Mobile/23F84 Instagram 444.0.0.31.65 (iPhone18,3; iOS 26_5_2) NW/7 Safari/604.1");
+    ig.run(walkBootScript);
+    expect(ig.attrs.has("data-ua-shell")).toBe(false);
+    expect(ig.attrs.get("data-walk")).toBe("room");
   });
 });

@@ -8274,6 +8274,26 @@ html[data-test-tile] .test-tile-slot {
   gap: 16px;
   padding: env(safe-area-inset-top) 20px 0;
 }
+/* The wordmark, a stranger's first sight of the name (site audit F4):
+   About's own (lead size, 800), on the room's white ink. It takes the
+   row's slack, so Sign in and the tester's door keep to the right. The
+   iPhone app never draws it: the shell is marked before paint by agent
+   (lib/walk-boot.ts) and by its bridge after mount (lib/native-shell.ts),
+   and the row is then exactly what it was. */
+.room-wordmark {
+  margin-right: auto;
+  font-family: var(--font-display-face), sans-serif;
+  font-size: 20px;
+  line-height: 1;
+  font-weight: 800;
+  letter-spacing: -0.012em;
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+}
+:root[data-ua-shell] .room-wordmark,
+:root[data-shell="app"] .room-wordmark {
+  display: none;
+}
 .room-top-end {
   justify-content: flex-end;
   transition: opacity var(--duration-base) var(--ease-out);

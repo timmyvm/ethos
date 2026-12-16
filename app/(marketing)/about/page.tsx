@@ -8,6 +8,7 @@ import { LogStage } from "@/components/log/LogStage";
 import type { Pause } from "@/lib/metrics";
 import type { PauseVerdict } from "@/lib/pause-quality";
 import { ACTION_CLASS } from "@/lib/ui";
+import { OG_BASE } from "@/lib/og";
 
 export const metadata: Metadata = {
   title: "Ethos: practice being worth listening to",
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
   // names the thing being built without dragging in fear of the podium.
   description:
     "Practice being worth listening to. Five minutes of practice a day, measured against timestamps, not vibes.",
-  openGraph: {
+  openGraph: { ...OG_BASE,
     title: "Ethos: practice being worth listening to",
     description:
       "Courses teach theory. Ethos is daily practice: one prompt, 60 seconds, every number measured.",

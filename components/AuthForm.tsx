@@ -24,6 +24,8 @@ import { useGoogleSignIn } from "@/lib/use-oauth-return";
 import { AppleButton, useAppleSignIn } from "@/components/AppleButton";
 import { googleOffered } from "@/lib/apple-auth";
 import { useNativeApp } from "@/lib/use-native";
+import { useSocialBrowser } from "@/lib/use-in-app";
+import { GOOGLE_IN_BROWSER } from "@/lib/in-app";
 import { landAfterAuth, noteFor } from "@/lib/auth-landing";
 import { asksForPaywall, authHref, useNextPath } from "@/lib/use-paywall-return";
 import { AGE_STOP, readUnderAge } from "@/lib/age-gate";
@@ -152,7 +154,12 @@ export function AuthForm({
    */
   const apple = useAppleSignIn(mode, next);
   const native = useNativeApp();
-  const showGoogle = googleOffered(native);
+  /* Another app's browser (TikTok, Instagram...): Google refuses to sign
+     in there (lib/in-app.ts `socialBrowser`), so no Google key and no
+     divider; one line under the card says where it works. Never in the
+     shell, never in Safari or Chrome. */
+  const inApp = useSocialBrowser();
+  const showGoogle = googleOffered(native) && inApp === null;
   const social = apple.here || showGoogle;
   /*
    * The way back, read after mount as `next` is: localStorage has no
@@ -350,7 +357,12 @@ export function AuthForm({
               {emailOnly
                 ? " Open it, set your password, and the account is live."
                 : thenSignIn
-                  ? " Open it, then sign in."
+                  ? /* Inside another app's browser, Mail opens the link
+                       in the phone's own, and the walk rides in it
+                       (lib/walk-carry.ts): that is where they carry on. */
+                    inApp !== null
+                    ? " Open it and you carry on in your browser."
+                    : " Open it, then sign in."
                   : " Open it and your account is live."}
             </p>
           )}
@@ -611,6 +623,10 @@ export function AuthForm({
             </button>
           </form>
         </div>
+
+        {inApp !== null && (
+          <p className="mt-4 text-center text-caption text-stone-500 text-pretty">{GOOGLE_IN_BROWSER}</p>
+        )}
 
         {/* "Already have one? Sign in" is what the form has become, so
             it goes while it is that; another email brings it back. */}

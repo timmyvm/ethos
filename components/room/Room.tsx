@@ -962,6 +962,13 @@ export function Room({
               introduction meets the door too (#497): neither door is
               theirs to use, so the row stands empty at its height. */}
           <div className="room-top">
+            {/* A stranger from a post meets the name before anything else
+                (site audit F4): About's wordmark, on the web only. The
+                shell is marked before paint and never draws it
+                (lib/walk-boot.ts `data-ua-shell`, app/globals.css). */}
+            <span className="room-wordmark" translate="no">
+              ethos
+            </span>
             {!signedIn && (
               <>
                 <Link href="/signin" className="room-link">

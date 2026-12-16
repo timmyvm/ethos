@@ -45,9 +45,20 @@
  * components/SplashLift.tsx does (the floor, the fonts, then `out` and
  * gone), since nothing under it waits for React any more. SplashLift does
  * nothing on a splash that is no longer `on`.
+ *
+ * Two more for visitors from a post (the launch round, site audit F3, F4):
+ *
+ *  - the first-run redirect carries a link's campaign tags (lib/first-touch.ts
+ *    `TAG_PARAMS`) to /welcome, where that file notes them; anything else
+ *    in the query is still dropped, as it always was;
+ *  - `walkBootScript` marks `<html data-ua-shell>` on every page when the
+ *    agent names the iPhone shell (`EthosApp/`), before paint, so CSS can
+ *    keep a stranger's mark (the door's wordmark) out of the app from the
+ *    first frame; `data-shell` comes only after mount (lib/native-shell.ts).
  */
 
 import { ALIVE_KEY } from "./graphics";
+import { TAG_PARAMS } from "./first-touch";
 import { WELCOMED_KEY } from "./onboarding";
 import { SPLASH_FLOOR_MS } from "./splash-timing";
 
@@ -62,14 +73,21 @@ export const firstRunBootScript = `
   if (keys.indexOf(${JSON.stringify(WELCOMED_KEY)}) >= 0) return;
   for (var j = 0; j < keys.length; j++) if (/^sb-.+-auth-token$/.test(keys[j] || '')) return;
   localStorage.removeItem(${JSON.stringify(ALIVE_KEY)});
-  location.replace('/welcome' + (/[?&]splash\\b/.test(location.search) ? '?splash' : ''));
+  var carry = /[?&]splash\\b/.test(location.search) ? ['splash'] : [];
+  var pairs = location.search.replace(/^\\?/, '').split('&');
+  for (var p = 0; p < pairs.length; p++) {
+    var name = pairs[p].split('=')[0];
+    if (${JSON.stringify(TAG_PARAMS)}.indexOf(name) >= 0 && pairs[p].length <= 200) carry.push(pairs[p]);
+  }
+  location.replace('/welcome' + (carry.length ? '?' + carry.join('&') : ''));
 }catch(e){}})();
 `;
 
 export const walkBootScript = `
 (function(){try{
-  if (location.pathname !== '/welcome') return;
   var root = document.documentElement;
+  if (typeof navigator !== 'undefined' && /\\bEthosApp\\//.test(navigator.userAgent || '')) root.setAttribute('data-ua-shell', '');
+  if (location.pathname !== '/welcome') return;
   var due = !/[?&]step=/.test(location.search);
   if (due) {
     var raw = localStorage.getItem(${JSON.stringify(ONBOARDING_KEY)});

@@ -31,6 +31,8 @@ import { readAccount } from "@/lib/account-settings";
 import { finishedWithin, INTRO_PATH } from "@/lib/auth-landing";
 import { SWITCHED_KEY } from "@/lib/google-taken";
 import { supabaseBrowser } from "@/lib/supabase-browser";
+import { takeWalkFromLink, withoutWalk } from "@/lib/walk-carry";
+import { firstTouchForAccount } from "@/lib/first-touch";
 
 /**
  * Where an email-confirmation link and a Google round trip land.
@@ -131,12 +133,25 @@ export default function CallbackPage() {
           // Testing joined on the session this sign-in replaced: Google's
           // waits in this tab, a resent link's on this device (lib/auth.ts).
           void (again ? carryKeptForLink() : carryStashed());
+          /* A web sign-up's link carries its finished walk (site audit
+             F2): written here, in the browser Mail opened, before the
+             question below, so its answers go up to the new account and
+             the way on is the first recording. Then off the address bar. */
+          if (!isNativeApp()) {
+            takeWalkFromLink(window.location.search);
+            const bare = withoutWalk(window.location.href);
+            if (bare !== window.location.href) window.history.replaceState(window.history.state, "", bare);
+          }
           /* Whether this account has done the introduction (#497), and
              whether it was made just now, before anything is said: the
              line and the way on are drawn once, right. */
           void Promise.all([finishedWithin(), signedInUser()]).then(([finished, user]) => {
             if (!live) return;
-            setState({ at: "ok", email: s.email, onboard: finished === false, fresh: freshAccount(user) });
+            const fresh = freshAccount(user);
+            /* A new Google account keeps where this browser came from,
+               as an email sign-up does at signUp (site audit F3). */
+            if (fresh && tried !== null && !again) void keepFirstTouch();
+            setState({ at: "ok", email: s.email, onboard: finished === false, fresh });
           });
         } else {
           // Back from Google with nothing to show for it is a Google
@@ -354,6 +369,19 @@ function GoogleTile() {
       <GoogleMark size={26} />
     </span>
   );
+}
+
+/**
+ * Where this browser came from, onto a Google account made just now: one
+ * write of the account's own metadata, web only, and only when this
+ * browser noted a first touch (lib/first-touch.ts).
+ */
+async function keepFirstTouch() {
+  const keep = firstTouchForAccount(navigator.userAgent, isNativeApp());
+  if (!("first_touch" in keep)) return;
+  const db = supabaseBrowser();
+  if (!db) return;
+  await db.auth.updateUser({ data: keep }).catch(() => undefined);
 }
 
 /** The signed-in user as the session holds it, identities included. */

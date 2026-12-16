@@ -9,6 +9,8 @@ import { GOOGLE_BUTTON, GoogleMark } from "@/components/AuthForm";
 import { AppleButton, useAppleSignIn } from "@/components/AppleButton";
 import { googleOffered, storedAppleName } from "@/lib/apple-auth";
 import { useNativeApp } from "@/lib/use-native";
+import { useSocialBrowser } from "@/lib/use-in-app";
+import { GOOGLE_IN_BROWSER } from "@/lib/in-app";
 import { LessonGlyph } from "@/components/lessons/LessonGlyph";
 import { heroObject, objectSrc } from "@/lib/home";
 import {
@@ -799,7 +801,11 @@ function AccountStep({
      is then the one tap. */
   const apple = useAppleSignIn("signup", floor);
   const native = useNativeApp();
-  const showGoogle = googleOffered(native);
+  /* Inside TikTok's, Instagram's or another app's browser Google refuses
+     to sign in (lib/in-app.ts `socialBrowser`): email is the tap there,
+     and the line under it says where Google works. Never in the shell. */
+  const inApp = useSocialBrowser();
+  const showGoogle = googleOffered(native) && inApp === null;
   const lines = [apple.error, error].filter((l): l is string => !!l);
 
   return (
@@ -852,7 +858,8 @@ function AccountStep({
                 if (!pending) void google();
               },
             }
-          : /* Fallback A in the app: email is the way in, and the tap. */
+          : /* Fallback A in the app, or another app's browser: email is
+               the way in, and the tap. */
             { label: "Continue with email", href: authHref("signup", floor) }
       }
       aside={
@@ -875,6 +882,9 @@ function AccountStep({
        */
       footer={
         <>
+          {inApp !== null && (
+            <p className="mt-3 text-center text-caption text-stone-500 text-pretty">{GOOGLE_IN_BROWSER}</p>
+          )}
           {/* intro-b-14: the second door is Google's size and type, so
               the two read as a pair and only the weight ranks them. Since
               Google wears its own branded pill (S13), white on white with

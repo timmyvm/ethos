@@ -124,7 +124,10 @@ export default function DataPage() {
   const [withdrawing, setWithdrawing] = useState(false);
   const [withdrawFailed, setWithdrawFailed] = useState(false);
 
-  /* An App Store plan that still bills (null until read). */
+  /* An App Store plan that still bills (null until read): one Apple may
+     renew (lib/apple-plan.ts `appleMayRenew`), the rule Settings, Plan
+     and Help read, so a plan an hour past its end with auto-renew on,
+     its renewal's notice on its way, is said here as there (#811). */
   const [bills, setBills] = useState<boolean | null>(null);
   /* Opened from Settings, Account's Delete account (`?delete=1`). */
   const [fromAccount, setFromAccount] = useState(false);

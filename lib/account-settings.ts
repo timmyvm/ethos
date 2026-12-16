@@ -31,7 +31,7 @@ import { forgetScoredLeft } from "./scored-left";
 import { supabaseBrowser } from "./supabase-browser";
 import { isNativeApp } from "./native";
 import { RESERVED_LINE, isGuestAccount, reservedEmail } from "./guest-address";
-import { APPLE_STATUS, appleStatusAt, type AppleSubscriptionRow } from "./apple-plan";
+import { appleMayRenew, type AppleSubscriptionRow } from "./apple-plan";
 
 /** The parts of an auth user this page reads (Supabase's `User`). */
 export interface AccountUser {
@@ -123,19 +123,19 @@ export const APPLE_BILLING = {
 export { APPLE_SUBSCRIPTIONS_URL } from "./plan-view";
 
 /**
- * Whether one of these App Store plans still bills: it renews, and Apple
- * has not ended it (running, in its grace period, or retrying a declined
- * renewal). Refunded, expired or set not to renew, it bills no more.
+ * Whether one of these App Store plans still bills: Apple may renew it
+ * (lib/apple-plan.ts `appleMayRenew`, #811). It renews, and Apple runs
+ * it (running, in its grace period, or retrying a declined renewal), or
+ * it is past its end inside its backstop with the renewal's notice on
+ * its way, which Settings, Plan draws as Billed by Apple (#809).
+ * Refunded, set not to renew, or expired past its backstop, it bills no
+ * more.
  */
 export function appleStillBills(
   rows: readonly Pick<AppleSubscriptionRow, "expires_at" | "grace_until" | "billing_retry" | "revoked_at" | "auto_renew">[],
   now: Date = new Date()
 ): boolean {
-  return rows.some((r) => {
-    if (r.auto_renew !== true || r.revoked_at) return false;
-    const status = appleStatusAt(r, now);
-    return status === APPLE_STATUS.active || status === APPLE_STATUS.gracePeriod || status === APPLE_STATUS.billingRetry;
-  });
+  return rows.some((r) => appleMayRenew(r, now));
 }
 
 /**

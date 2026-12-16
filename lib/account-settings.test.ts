@@ -61,6 +61,8 @@ import {
   signOutEverywhere,
 } from "./account-settings";
 import { OAUTH_KEY, settingsLanding } from "./auth";
+import { planView, settledPlan } from "./plan-view";
+import type { AppleRow, ProfileRow } from "./client-data";
 
 const store = new Map<string, string>();
 beforeEach(() => {
@@ -337,8 +339,65 @@ describe("an App Store plan that still bills (plan C2, C10)", () => {
   it("bills no more once it is set not to renew, refunded or expired", () => {
     expect(appleStillBills([row({ auto_renew: false })], now)).toBe(false);
     expect(appleStillBills([row({ revoked_at: now.toISOString() })], now)).toBe(false);
-    expect(appleStillBills([row({ expires_at: new Date(now.getTime() - day).toISOString() })], now)).toBe(false);
+    // Expired: past its end and past the backstop's 3 days (lib/apple-plan.ts PREMIUM_BACKSTOP_MS) with no retry.
+    expect(appleStillBills([row({ expires_at: new Date(now.getTime() - 3 * day - 3_600_000).toISOString() })], now)).toBe(false);
+    expect(appleStillBills([row({ expires_at: new Date(now.getTime() - 30 * day).toISOString() })], now)).toBe(false);
     expect(appleStillBills([], now)).toBe(false);
+  });
+
+  /*
+   * #809's row (app-store-stub's `lapsedRenews`): an hour past its end
+   * with auto-renew on and no retry, because the notice saying Apple
+   * renewed it, or is retrying the charge, has not landed. Settings, Plan
+   * says Billed by Apple and Help says cancel with Apple, so it still
+   * bills here too (#811), for as long as its backstop runs.
+   */
+  it("bills an hour past its end with auto-renew on, while the renewal's notice is on its way", () => {
+    const hour = 3_600_000;
+    expect(appleStillBills([row({ expires_at: new Date(now.getTime() - hour).toISOString() })], now)).toBe(true);
+    expect(appleStillBills([row({ expires_at: new Date(now.getTime() - day).toISOString() })], now)).toBe(true);
+    expect(appleStillBills([row({ expires_at: new Date(now.getTime() - 3 * day + hour).toISOString() })], now)).toBe(true);
+    // Not once it is set to end, or refunded, in the same hour.
+    expect(appleStillBills([row({ expires_at: new Date(now.getTime() - hour).toISOString(), auto_renew: false })], now)).toBe(false);
+    expect(appleStillBills([row({ expires_at: new Date(now.getTime() - hour).toISOString(), revoked_at: now.toISOString() })], now)).toBe(false);
+  });
+
+  /*
+   * Privacy and data's line and Manage subscription (C10) against Settings,
+   * Plan's and Help's plan (lib/plan-view.ts `settledPlan`, #809, #810),
+   * for the account each row belongs to: Premium the App Store wrote, to
+   * the row's end plus the backstop. Wherever those two name Apple as
+   * billing (an App Store plan that is not set to end), the delete
+   * confirm says it keeps billing, and nowhere else.
+   */
+  it("says it keeps billing exactly where Settings, Plan and Help name a plan Apple bills", () => {
+    const hour = 3_600_000;
+    const ago = (ms: number) => new Date(now.getTime() - ms).toISOString();
+    const rows: [string, Partial<AppleRow>][] = [
+      ["running", {}],
+      ["set to end", { auto_renew: false }],
+      ["in its grace period", { expires_at: ago(2 * day), billing_retry: true, grace_until: new Date(now.getTime() + 5 * day).toISOString() }],
+      ["retried without grace", { expires_at: ago(20 * day), billing_retry: true, grace_until: ago(4 * day) }],
+      ["an hour past its end, renewing", { expires_at: ago(hour) }],
+      ["a day past its end, renewing", { expires_at: ago(day) }],
+      ["past its backstop, renewing", { expires_at: ago(3 * day + hour) }],
+      ["an hour past its end, set to end", { expires_at: ago(hour), auto_renew: false }],
+      ["refunded", { revoked_at: ago(hour) }],
+      ["refunded past its end", { expires_at: ago(hour), revoked_at: ago(hour) }],
+    ];
+    let billed = 0;
+    for (const [name, patch] of rows) {
+      const r = { ...row(), ...patch } as AppleRow;
+      const end = Date.parse(r.expires_at as string);
+      const profile: ProfileRow = { display_name: "Tim", premium: true, premium_until: new Date(end + 3 * day).toISOString(), equipped_pose: null };
+      const plan = settledPlan(planView(profile, null, now, r), profile, r, now);
+      const apple = plan.kind === "apple" && plan.apple !== null && plan.apple.state !== "ending";
+      expect(appleStillBills([r], now), name).toBe(apple);
+      billed += apple ? 1 : 0;
+    }
+    // Both sides were reached.
+    expect(billed).toBeGreaterThan(0);
+    expect(billed).toBeLessThan(rows.length);
   });
 
   it("is one plan among several: an expired one beside a running one still bills", () => {

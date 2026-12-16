@@ -16,6 +16,11 @@
  *      web). No web plan's "ends now" line beside it. A plan set to end
  *      draws no warning. Deleting goes ahead, and the goodbye keeps the
  *      line and Manage subscription on screen without "Plan ended.".
+ *      A plan an hour past its end with auto-renew on, whose renewal
+ *      notice has not landed (#809's row), still bills: Settings, Plan
+ *      says Billed by Apple, and the confirm says the line over Manage
+ *      subscription, in the app and on the web (#811). Past its
+ *      backstop (its end plus 3 days) nothing is said.
  *   3. `?delete=1` opens the page with the confirm open and in view, its
  *      field focused, and its back is Account.
  *   4. Download your data in the app goes through the share sheet: the
@@ -60,6 +65,8 @@ const claimsOf = (header) => {
 };
 const consented = (header) => claimsOf(header)?.user_metadata?.ai_consent?.v === VERSION;
 const days = (n) => new Date(Date.now() + n * 86_400_000).toISOString();
+/** Premium's end as lib/billing.ts writePaidPremium writes it for an App Store row: its end plus 3 days. */
+const BACKSTOP_DAYS = 3;
 
 /** An App Store row as migration 0042 keeps it; `auto_renew` false is a plan set to end. */
 const appleRow = (over = {}) => ({
@@ -85,7 +92,7 @@ const browser = await chromium.launch({
  * App Store rows. `share`: in the app, whether the web view has a share
  * sheet that takes files ("files"), one without files ("text"), or none.
  */
-async function open({ native = false, theme = "light", consent = true, apple = [], share = "files", size = [390, 844] } = {}) {
+async function open({ native = false, theme = "light", consent = true, apple = [], premium = null, share = "files", size = [390, 844] } = {}) {
   resetPlan("free");
   const account = { meta: consent ? { ai_consent: { v: VERSION, at: days(-3) } } : {}, writes: [], refreshes: 0 };
   const wire = { analyze: [], deletes: 0, appleOpened: [] };
@@ -120,6 +127,11 @@ async function open({ native = false, theme = "light", consent = true, apple = [
       return route.fulfill(json({ ...session, access_token: tokenFor(account.meta, account.refreshes), refresh_token: `r${account.refreshes + 1}`, user: user() }));
     }
     if (url.pathname.startsWith("/rest/v1/apple_subscriptions")) return route.fulfill(json(apple));
+    // `premium`: Premium the App Store wrote, to its end (writePaidPremium), as app-store-stub's `apple` does.
+    if (premium && url.pathname.startsWith("/rest/v1/profiles") && req.method() === "GET") {
+      const p = { display_name: "Timothy", premium: true, premium_until: premium, premium_source: "apple", equipped_pose: null };
+      return route.fulfill(json(/vnd\.pgrst\.object/.test(req.headers()["accept"] ?? "") ? p : [p]));
+    }
     return supabaseRoute(route);
   });
   await context.route("**/api/push", (r) => r.fulfill(json({ ok: true })));
@@ -302,6 +314,47 @@ for (const [native, theme] of [[true, "light"], [true, "dark"], [false, "light"]
   await openData(page);
   ok("a plan in Apple's grace period still bills: the warning shows", (await mainText(page)).includes(APPLE_LINE));
   ok("no page errors (grace)", errors.length === 0, errors.join(" | "));
+  await context.close();
+}
+/*
+ * An App Store plan an hour past its end with auto-renew on (#809's row,
+ * app-store-stub's `lapsedRenews`): Apple renewed it, or is retrying the
+ * charge, and the notice saying which has not landed. Settings, Plan says
+ * Billed by Apple with Manage plan, Help says cancel with Apple, so the
+ * delete confirm says the plan keeps billing, over Manage subscription
+ * (#811). Before, the confirm read the row as ended and said neither.
+ */
+const lapsedRenews = () => appleRow({ expires_at: days(-1 / 24) });
+for (const [native, theme] of [[true, "light"], [true, "dark"], [false, "light"], [false, "dark"]]) {
+  const where = native ? "app" : "web";
+  const { context, page, errors } = await open({ native, theme, apple: [lapsedRenews()], premium: days(BACKSTOP_DAYS - 1 / 24) });
+  await page.goto(`${BASE}/settings/plan`, { waitUntil: "networkidle" });
+  await page.waitForFunction(() => /Billed by Apple|from a code|updating|Free/.test(document.querySelector("main")?.textContent ?? ""), null, { timeout: 10000 }).catch(() => {});
+  const planText = await mainText(page);
+  ok(`${where} ${theme}: an hour past its end with auto-renew on, Settings, Plan says Billed by Apple`, /Billed by Apple/.test(planText), planText.slice(0, 200));
+  await openData(page);
+  const text = await mainText(page);
+  ok(`${where} ${theme}: and Privacy and data says it keeps billing under Delete my account`, count(text, APPLE_LINE) === 1, text.slice(-200));
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await sleep(700);
+  const card = (await page.locator("#delete-confirm").locator("xpath=ancestor::div[contains(@class,'card')]").innerText()).replace(/\s+/g, " ");
+  ok(`${where} ${theme}: its confirm says it once, over Manage subscription, before DELETE is typed`,
+    count(card, APPLE_LINE) === 1 && card.indexOf(APPLE_LINE) < card.indexOf("Manage subscription") && card.indexOf("Manage subscription") < card.indexOf("Type DELETE"),
+    card.slice(0, 260));
+  ok(`${where} ${theme}: with no "ends now" line and no "Plan ended" beside it`, !/ends now too|ended/i.test(card), card.slice(0, 200));
+  await shot(page, `${where}-lapsedrenews-confirm-${theme}`);
+  ok(`${where} ${theme}: no page errors (an hour past its end)`, errors.length === 0, errors.join(" | "));
+  await context.close();
+}
+{
+  // Past its backstop, Apple has had its 72 hours of notices: nothing bills, and nothing is said.
+  const { context, page, errors } = await open({ native: true, apple: [appleRow({ expires_at: days(-(BACKSTOP_DAYS + 1 / 24)) })] });
+  await openData(page);
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await sleep(600);
+  const text = await mainText(page);
+  ok("a renewing plan past its backstop bills no more: no warning and no Manage subscription", !text.includes(APPLE_LINE) && (await page.getByRole("button", { name: "Manage subscription" }).count()) === 0, text.slice(-260));
+  ok("no page errors (past its backstop)", errors.length === 0, errors.join(" | "));
   await context.close();
 }
 {

@@ -221,7 +221,7 @@ On TestFlight 1.0.0 once push 2 is live (so the guest limit is 50), on Timothy's
 - [x] Eight screenshots at 1320 x 2868 and eight at 1206 x 2622 uploaded, the v6 set that leads with Hostile Q&A, the Q&A cut-in and the Weekly boss (#762, 16 Dec); [x] every frame on a free account
 - [ ] Description with the Premium paragraph and the two links (section 3)
 - [x] Copyright "2026 " and the Seller name (T20, already set in App Store Connect); version string 1.0.0 (set by the API 16 Dec)
-- [ ] Build: the new 1.0.0 by its number from the workflow's summary, never 5.1 (build 7 is attached until then); [x] 1.0.0 (5.1) expired (T24, 16 Dec)
+- [x] Build: 1.0.0 (18) attached (16 Dec, run 49705452998 on main 0a761932; VALID, internal TestFlight IN_BETA_TESTING; build 7 detached); [x] 1.0.0 (5.1) expired (T24, 16 Dec)
 - [x] Release: manually release this version (set by the API 16 Dec)
 
 **App Review Information**

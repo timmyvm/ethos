@@ -124,8 +124,10 @@ export const DayNVideo: React.FC<DayNProps> = ({id, day, sample}) => {
       // review 1, M12: the recorder card names the topic, the rows card and the bubble say their own lines,
       // so those beats set none of them as type again
       scenes: [
-        {els: [shot('record', 'record')], skipLines: [1]},
-        {els: [{key: 'wave', kind: 'draw', draw: 'wave', size: [840, 170], props: {peaks: day.wave ?? []}}, shot('wait', 'wait')]},
+        // the recorder and the wait under his wave are pictures that may run on into the bottom band;
+        // the rows, the score and the bubble fit the payoff band (review 2, H1): crop them to what they say
+        {els: [shot('record', 'record')], skipLines: [1], zone: 'band', align: 'top'},
+        {els: [{key: 'wave', kind: 'draw', draw: 'wave', size: [840, 170], props: {peaks: day.wave ?? []}}, shot('wait', 'wait')], zone: 'band', align: 'top'},
         {els: [shot('rows', 'rows')], noType: true},
         fourth,
         {els: [shot('bubble', 'bubble')], noType: true},
@@ -209,8 +211,8 @@ export const SAMPLE_DAY: DayNProps = {
         record: {src: 'app/b3-walk.mp4', size: [780, 1688], at: 4.2, crop: [0, 100, 780, 600]},
         wait: {at: 1.0, crop: [0, 0, 1170, 700], hold: 4.2},
         rows: {at: 1.0, crop: [0, 1000, 1170, 560], hold: 4.2},
-        score: {src: 'app/r3/glance-land.mp4', size: [1170, 1650], at: 0, crop: [0, 20, 1170, 630]},
-        bubble: {src: 'app/r3/glance-land.mp4', size: [1170, 1650], at: 3.3, crop: [0, 750, 1170, 300]},
+        score: {src: 'app/r3/glance-land.mp4', size: [1170, 1650], at: 0, crop: [130, 50, 920, 590]},
+        bubble: {src: 'app/r3/glance-land.mp4', size: [1170, 1650], at: 3.3, crop: [50, 768, 1070, 270]},
       },
     },
     take_words: VO.d01.words.map((w) => ({text: w.text, start: w.start, end: w.end})),

@@ -54,7 +54,8 @@ const Head: React.FC<{text: string; kind: Kind}> = ({text, kind}) => {
   // the words of a list are marked one by one, as the transcript marks them
   const parts = text.split(', ');
   return (
-    <div style={{fontSize: 80, fontWeight: 800, letterSpacing: '-0.012em', lineHeight: 1.32, textAlign: 'center', textWrap: 'balance'}}>
+    // one line gap inside a list and between two lists (review 2, L7): 1.55 leaves the mark 20 px clear of the next line's ascenders
+    <div style={{fontSize: 80, fontWeight: 800, letterSpacing: '-0.012em', lineHeight: 1.55, textAlign: 'center', textWrap: 'balance'}}>
       {parts.map((w, i) => (
         <React.Fragment key={i}>
           <span
@@ -63,9 +64,10 @@ const Head: React.FC<{text: string; kind: Kind}> = ({text, kind}) => {
               textDecorationColor: tone,
               textDecorationThickness: kind === 'vague' ? 6 : 9,
               textDecorationStyle: kind === 'vague' ? 'wavy' : 'solid',
-              // drawn whole, clear of the descenders: on the slide about the underline it never breaks (review 1, M4)
+              // drawn whole, clear of the descenders: on the slide about the underline it never breaks (review 1, M4);
+              // the wave stands 0.44em under the baseline, below the tail of a g (review 2, L7)
               textDecorationSkipInk: 'none',
-              textUnderlineOffset: kind === 'vague' ? '0.32em' : '0.3em',
+              textUnderlineOffset: kind === 'vague' ? '0.44em' : '0.3em',
               whiteSpace: 'nowrap',
             }}
           >
@@ -158,9 +160,7 @@ export const CarouselSlide: React.FC<CarouselProps> = ({id, n}) => {
       <>
         <Head text={head} kind={kind} />
         {restIsWords ? (
-          <div style={{marginTop: 54}}>
-            <Head text={rest[0]} kind={kind} />
-          </div>
+          <Head text={rest[0]} kind={kind} />
         ) : kind === 'tips' ? (
           <div style={{display: 'flex', flexDirection: 'column', gap: 36, marginTop: 64}}>
             {rest.map((l) => (

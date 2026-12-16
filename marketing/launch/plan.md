@@ -11,7 +11,7 @@ Day 1 is whatever day you post d01. The plan counts from there.
 ## What every post keeps to
 
 - **Every claim traces to the code.** Each post in `posts.json` lists its facts with a file and line. If a line could not be traced, it was cut.
-- **Made-up numbers say so.** The app screens come from a made-up account (the ad's captures and the new captures). The renderer puts one line, "Example numbers", on every beat whose picture is one of those screens, for the whole beat and from its first frame, so covers carry it too. Your own numbers appear only in the Day N series, and never carry it.
+- **Made-up numbers say so.** The app screens come from a made-up account (the ad's captures and the new captures). The renderer puts one line, "Example numbers", on every beat whose picture shows one of their numbers (a score, a count, a pace, a filler's time), for the whole beat and from its first frame, so covers carry it too. A screen with no such number (Q&A, Hostile's door and question, a lesson, the Weekly boss, the recorder) carries none, where it would read as a disclaimer (posts review 2, L4). Your own numbers appear only in the Day N series, and never carry it.
 - **No face, no AI people.** Allowed: real app screens, type on the plain Ethos stage, sound waves, Demos where the app itself draws him, your voice, and the ad's AI voice (Fraser).
 - **Your voice is in the Day N series.** Its sound is your own answer, played back from the app, so the six Day N posts carry your voice. Every other post goes out without it unless you choose to voice one. If you want the series without your voice, say so before Day 8, and Claude sets your words as captions with no sound.
 - **Demos at moments.** He appears where the app shows him (listening while you record, his line on the result, the Q&A cut-in, Hostile Q&A). He is never pasted into a post as decoration. In the Day N series the recorder is cropped to the topic card and clock, the wait to the transcript and rows, and the result to the score card or the bubble's text, so his own moments stay with d04, d14 and d23.
@@ -49,11 +49,11 @@ Posting rate: research found 1 a day on TikTok and 3 to 5 a week on Instagram bo
 | Day | Post | Format | First frame (hook) | Where | Length | Needs |
 |---|---|---|---|---|---|---|
 | 1 | d01 | Walkthrough | One minute out loud. Your ums, underlined. | TikTok + IG | 23 s | ready |
-| 2 | d02 | One number | 130 to 160 words a minute | TikTok + IG | 22 s | ready |
+| 2 | d02 | One number | Is 170 words a minute too fast? | TikTok + IG | 22 s | ready |
 | 3 | d03 | POV | POV: your ums, timestamped | TikTok | 12 s | ready |
 | 4 | d04 | Demos moment | "I'll count every filler. Nothing personal." | TikTok + IG | 20 s | ready |
 | 5 | d05 | Answer this | Answer this in 60 seconds (the most overrated advice) | TikTok | 14 s | ready |
-| 6 | d06 | Walkthrough | One thing to fix. Checked tomorrow. | TikTok + IG | 24 s | ready |
+| 6 | d06 | Walkthrough | Your lowest measured score sets tomorrow's warm-up | TikTok + IG | 24 s | ready |
 | 7 | d07 | One number | 8 fillers a minute scores 0 | TikTok + IG | 23 s | ready |
 | 8 | d08 | Day N | Day 8: X fillers a minute. Day 1: Y. | TikTok + IG | 29 s | you |
 | 9 | d09 | POV | POV: the meeting just turned to you | TikTok | 12 s | ready |
@@ -66,9 +66,9 @@ Posting rate: research found 1 a day on TikTok and 3 to 5 a week on Instagram bo
 | 16 | d16 | Day N | Day 16: X fillers a minute. Day 1: Y. | TikTok + IG | 29 s | you |
 | 17 | d17 | POV | POV: one filler from the next star | TikTok | 12 s | ready |
 | 18 | d18 | Carousel | Is “like” a filler? Sometimes. | IG carousel + TikTok photo | 7 slides | ready |
-| 19 | d19 | Walkthrough | Your transcript, marked three ways | TikTok + IG | 25 s | capture: Every number |
+| 19 | d19 | Walkthrough | Every um you said, to the second | TikTok + IG | 25 s | capture: Every number |
 | 20 | d20 | Day N | Day 20: X fillers a minute. Day 1: Y. | TikTok + IG | 29 s | you |
-| 21 | d21 | One number | Your score: 500 counted, 500 judged | TikTok + IG | 25 s | ready |
+| 21 | d21 | One number | Half your score is judged by AI | TikTok + IG | 25 s | ready |
 | 22 | d22 | Answer this | Answer this in 60 seconds (the internet in 1900) | TikTok | 14 s | ready |
 | 23 | d23 | Demos moment | Remote work makes teams worse. Argue either side. | TikTok + IG | 24 s | capture: Hostile Q&A |
 | 24 | d24 | Day N | Day 24: X fillers a minute. Day 1: Y. | TikTok + IG | 29 s | you |
@@ -130,7 +130,7 @@ The 13 voiceovers (Fraser, through Higgsfield) should cost about 15 to 25 credit
 
 ## What the example numbers are
 
-The made-up account's day-1 recording: 62 seconds, 150 words, 7 fillers (um 5, like 1, you know 1), the first at 0:02, pace 145 words a minute, Pausing 75, Filler control 15, Ethos 646, 16 under its line. Its day-2 answer: "“um” 2, down from 5." d19 alone shows the ad's earlier sheet of a 124-word take (Pausing 72), the one transcript that carries all three marks. These come from `scripts/look-fixtures.mjs` through the ad's captures (`marketing/video/public/app/manifest.json`). They are never presented as anyone's result, and every frame of them carries "Example numbers". d23's Hostile question is the camera script's stand-in (`scripts/look-hostile.mjs:58-61`), covered by the same line.
+The made-up account's day-1 recording: 62 seconds, 150 words, 7 fillers (um 5, like 1, you know 1), the first at 0:02, pace 145 words a minute, Pausing 75, Filler control 15, Ethos 646, 16 under its line. Its day-2 answer: "“um” 2, down from 5." d19 alone shows the ad's earlier sheet of a 124-word take (Pausing 72), the one transcript that carries all three marks. These come from `scripts/look-fixtures.mjs` through the ad's captures (`marketing/video/public/app/manifest.json`). They are never presented as anyone's result, and every frame that shows one of their numbers carries "Example numbers". d23's Hostile question is the camera script's stand-in (`scripts/look-hostile.mjs:58-61`), shown with the app's own "AI-generated question" label.
 
 ## Open questions
 

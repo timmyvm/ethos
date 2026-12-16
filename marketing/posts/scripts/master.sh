@@ -8,9 +8,10 @@ set -eu
 IN="$1"
 OUT="$2"
 I=-14
-# -2.2 into the AAC encoder so the file itself measures -1.5 dBTP or under
-# (the encode adds up to about 0.4 dB of true peak; marketing/posts README).
-TP=-2.2
+# -2.5 into the AAC encoder so the file itself measures -1.5 dBTP or under:
+# the encode adds up to about 0.8 dB of true peak (-2.2 gave d02 -1.4,
+# posts review 2, L8; marketing/posts README).
+TP=-2.5
 LRA=11
 
 # Pass 1: measure.

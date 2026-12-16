@@ -140,7 +140,8 @@ export const PostStage: React.FC<{p: PostT; dir: Direction; tl: Timeline; captio
     live.push({el, prev: prevEl, box: rise ? {...box, y: box.y + rise} : box, opacity, blur, scale, k, base, enterT});
   }
 
-  const app = (s: Scene | undefined) => !!s?.els.some((e) => e.app);
+  // "Example numbers" stands over a beat whose capture shows a made-up result number, and only there (review 2, L4).
+  const app = (s: Scene | undefined) => !!s?.els.some((e) => e.nums);
   const exampleOn = app(scenes[k]);
   // A voiced post's hook is read first, then the captions take its place (review 1, H1).
   const hookEnd = captions && !cover ? Math.min(starts[1] ?? Infinity, LAYOUT.hookHold) : Infinity;
@@ -293,7 +294,10 @@ const Element: React.FC<{l: Live; t: number; tl: Timeline; scenes: Scene[]; star
     const a = el.crop;
     const b = el.scrollTo;
     const crop = {x: lerp(a.x, b.x, q), y: lerp(a.y, b.y, q), w: lerp(a.w, b.w, q), h: lerp(a.h, b.h, q)};
-    return <Element l={{...l, el: {...el, crop, scrollTo: undefined, view: undefined, fade: true}, prev: undefined}} t={t} tl={tl} scenes={scenes} starts={starts} theme={theme} />;
+    // the top edge is masked once the scroll has carried a line under it; the bottom while there is more below
+    const top = clamp01((crop.y - a.y) / 60);
+    const bottom = crop.y + crop.h < el.px![1] - 1 ? 1 : 0;
+    return <Element l={{...l, el: {...el, crop, scrollTo: undefined, view: undefined, fade: [top, bottom]}, prev: undefined}} t={t} tl={tl} scenes={scenes} starts={starts} theme={theme} />;
   }
   if (prevEl?.crop && el.crop && JSON.stringify(prevEl.crop) !== JSON.stringify(el.crop)) {
     const q = easeInOutCubic((t - starts[l.k]) / 0.75);
@@ -373,7 +377,7 @@ const Element: React.FC<{l: Live; t: number; tl: Timeline; scenes: Scene[]; star
   return (
     <div style={{position: 'absolute', left: 0, top: 0, width: W, height: '100%', ...fx, transformOrigin: `${box.x + box.w / 2}px ${box.y + box.h / 2}px`}}>
       <CardFrame box={box} radius={el.radius}>
-        <div style={{position: 'absolute', inset: 0, ...(el.fade ? FADE : {})}}>{inner}</div>
+        <div style={{position: 'absolute', inset: 0, ...(el.fade ? fadeMask(el.fade === true ? [1, 1] : el.fade) : {})}}>{inner}</div>
         <div style={{position: 'absolute', inset: 0}}>{taps}</div>
       </CardFrame>
       {el.arrow ? (
@@ -385,11 +389,24 @@ const Element: React.FC<{l: Live; t: number; tl: Timeline; scenes: Scene[]; star
   );
 };
 
-/** A scrolling crop fades out over 40 px at its top and bottom, so no line is cut mid-glyph (review 1, L3). */
-const FADE: React.CSSProperties = {
-  WebkitMaskImage: 'linear-gradient(to bottom, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%)',
-  maskImage: 'linear-gradient(to bottom, transparent 0, #000 40px, #000 calc(100% - 40px), transparent 100%)',
-};
+/**
+ * A scrolling crop is masked at its top and bottom, the capture and its marks
+ * (rings, underlines, waves) together: clear for the card's first 10 px, as
+ * its padding is, then rising to full over 48 px, most of a line, so a line
+ * half out of the crop is gone, never cut mid-glyph with its mark still
+ * showing (review 2, L1). `[top, bottom]` scale each edge: the top comes in
+ * as the scroll starts, so the first lines stand whole until they move.
+ */
+const EDGE_CLEAR = 10;
+const EDGE_RAMP = 48;
+function fadeMask([top, bottom]: [number, number]): React.CSSProperties {
+  const a = EDGE_CLEAR * top;
+  const b = (EDGE_CLEAR + EDGE_RAMP) * top;
+  const c = (EDGE_CLEAR + EDGE_RAMP) * bottom;
+  const d = EDGE_CLEAR * bottom;
+  const mask = `linear-gradient(to bottom, transparent 0, transparent ${a}px, #000 ${b}px, #000 calc(100% - ${c}px), transparent calc(100% - ${d}px), transparent 100%)`;
+  return {WebkitMaskImage: mask, maskImage: mask};
+}
 
 /** A ring on a region of a card: the app's moment mark, terracotta-500. */
 const Ring: React.FC<{el: El; ring: RingT; box: Box; v: View; t: number; at: number}> = ({el, ring, box, v, t, at}) => {
@@ -400,6 +417,26 @@ const Ring: React.FC<{el: El; ring: RingT; box: Box; v: View; t: number; at: num
   const q = clamp01((t - at) / 0.3);
   const s = lerp(1.12, 1, easeInOutCubic(q));
   const pad = ring.pad ?? 14;
+  if (ring.mark) {
+    // a highlighter wash on the words themselves: multiplied, so the ink stays black
+    return (
+      <div
+        style={{
+          position: 'absolute',
+          left: a.x - pad,
+          top: a.y - pad,
+          width: b.x - a.x + 2 * pad,
+          height: b.y - a.y + 2 * pad,
+          borderRadius: 10,
+          background: 'rgba(198, 113, 57, 0.30)',
+          mixBlendMode: 'multiply',
+          opacity: q,
+          transform: `scaleX(${lerp(0.4, 1, easeInOutCubic(q))})`,
+          transformOrigin: '0% 50%',
+        }}
+      />
+    );
+  }
   return (
     <div
       style={{
@@ -433,7 +470,7 @@ const Arrow: React.FC<{el: El; box: Box; v: View; t: number; at: number}> = ({el
   );
 };
 
-/** "Example numbers": one place, caption size, muted, for every beat that shows a capture (posts.json look.example_rule). */
+/** "Example numbers": one place, caption size, muted, for every beat whose capture shows a made-up result number (posts.json look.example_rule, review 2, L4). */
 const ExampleLabel: React.FC<{t: number; k: number; on: boolean; wasOn: boolean; starts: number[]; theme: Theme}> = ({t, k, on, wasOn, starts, theme}) => {
   let a: number;
   if (on) a = k === 0 || wasOn ? 1 : clamp01((t - starts[k]) / 0.25);

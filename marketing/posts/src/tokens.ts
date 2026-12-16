@@ -63,41 +63,54 @@ export const GROUND = `radial-gradient(ellipse 78% 62% at 50% 40%, ${C.ground} 0
 export const TRACK = -0.012;
 
 /**
- * Where type may stand on a 1080x1920 post (launch/research.md section 4,
- * the stricter of TikTok's template and Meta's Reels margins; posts.json
- * `safe`): in TEXT above y 840 and in LOWER below it. Since review 1 (H1)
- * only type keeps to these boxes; the app's screens may use the bottom
- * band (LAYOUT below), their numbers kept high in it.
+ * Where type and anything a viewer must read may stand on a 1080x1920 post
+ * (launch/research.md section 4, the stricter of TikTok's template and
+ * Meta's Reels margins; posts.json `safe`): in TEXT above y 840 and, below
+ * it, left of TikTok's right rail (x 900 to 1080 from y 840) and above
+ * `floor`, where both apps draw the username and caption. Posts review 2
+ * (H1): a beat's payoff (a score, a row's value, a verdict, a rule) lands
+ * in x 120 to 900, y 884 to 1248, its last glyph by x 880 (`readRight`).
+ * Only a picture with nothing to read (Demos, a wave, the flame, the
+ * recorder) may run on into the bottom band.
  */
 export const SAFE = {
   text: {x0: 120, x1: 960, y0: 270, y1: 840},
   lower: {x0: 120, x1: 780, y0: 840, y1: 1248},
   floor: 1248,
   pictureRight: 900,
+  readRight: 880,
 };
 
 /**
- * The layout every video post shares (review 1, H1): the type stands big in
- * the middle third, bottom-anchored at `typeBottom` inside the text box;
- * the app's own screens stand under it at full width and may use the
- * bottom band (only type needs the safe box). On a voiced post the
- * captions take the type's place once the hook has been read.
+ * The layout every video post shares (review 1, H1; review 2, H1): the type
+ * stands big in the middle third, bottom-anchored at `typeBottom` inside the
+ * text box; the app's own screens stand under it, 750 wide and centred
+ * (x 165 to 915), so a right-aligned value in a full-width capture ends by
+ * x 880. A scene's stack fits the payoff band, y 884 to 1244 (`safeBottom`),
+ * unless the scene is marked `zone: 'band'`: a picture with nothing to read
+ * that may run on to y 1880. On a voiced post the captions take the type's
+ * place once the hook has been read.
  */
 export const LAYOUT = {
   /** Top of the text box: nothing typed above it. */
   textTop: 300,
   /** The type block's last line ends here (inside the text box, y 270 to 840). */
   typeBottom: 800,
-  /** Pictures stand between these lines, at least 900 wide (review 1, H1). */
+  /** Pictures stand from here. */
   picTop: 884,
+  /** A scene's stack ends here: the payoff band, above SAFE.floor (review 2, H1). */
+  safeBottom: 1244,
+  /** A `band` scene's picture may run on to here (nothing to read below SAFE.floor). */
   picBottom: 1880,
-  /** The safer part of the picture band: a small stack centres in it. */
+  /** The calmer part of the band: a small `band` stack centres in it. */
   picCalm: 1500,
-  /** An app capture's width: x 80 to 1000. */
-  cardMax: 920,
-  /** A stage drawing's width: the text box, x 120 to 960. */
+  /** A picture's width: an app capture or a stage drawing, x 165 to 915 (review 2, H1). */
+  picMax: 750,
+  /** The type's measure: the text box, x 120 to 960. */
   stageMax: 840,
   gap: 28,
+  /** On an end beat the pill stands here, the picture under it (review 2, H1). */
+  pillTop: 876,
   /** "Example numbers": one place on every post, between the type and the picture. */
   exampleY: 826,
   /** Burned-in captions: in the type's place, centred, two lines at most. */

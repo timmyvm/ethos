@@ -6,6 +6,7 @@
  *   npm run render:one -- d07           one post (a video or a carousel)
  *   npm run render:day -- d08           a Day N post from marketing/launch/day-n/day-08.json (README, "Day N")
  *   node scripts/render.mjs stills d07 0.2 5 12     stills at those seconds, to out/stills/
+ *   node scripts/render.mjs safe d07                a still a second with the safe zones drawn on, out/stills/d07-safe.jpg
  *
  * A video goes to out/<id>.mp4 (1080x1920, 30 fps, H.264, AAC) with
  * out/<id>-cover.png and out/<id>-cover.txt (what to type when posting).
@@ -102,7 +103,7 @@ function coverText(p, extra) {
  * A bed post's file to post (posts.json audio.policy): the silent render with
  * Ethos's own bed under it, faded out before any chord that would start in
  * the last 1.5 s, lifted through a limiter and mastered as the voiced posts
- * are, so it lands at about -14.5 LUFS instead of the bed's own -20.5
+ * are, so it lands at about -14.8 LUFS instead of the bed's own -20.5
  * (review 1, L5).
  */
 function makeBed(p, final) {
@@ -283,8 +284,40 @@ async function main() {
       files.forEach((f) => rmSync(f, {force: true}));
       log(`${id}: out/stills/${id}-sheet.jpg`);
     }
+  } else if (mode === 'safe') {
+    // look loop (review 2, H1): a still every second and the last frame, each with the safe zones drawn on it,
+    // TikTok's right rail red (x 900 on, from y 840), the bottom caption block blue (from y 1248), the payoff
+    // band's edges green (y 884, y 1248, x 880). One strip per post: out/stills/<id>-safe.jpg
+    for (const id of args) {
+      const p = posts.find((x) => x.id === id);
+      const comp = id === 'sample-day' ? 'DayN' : COMP[p.format];
+      const props = id === 'sample-day' ? undefined : {id};
+      const url = await serve();
+      const c = await selectComposition({serveUrl: url, id: comp, inputProps: props, ...common});
+      const frames = [];
+      for (let f = 0; f < c.durationInFrames - 1; f += FPS) frames.push(f);
+      frames.push(c.durationInFrames - 1);
+      const files = [];
+      for (const frame of frames) {
+        const raw = join(OUT, 'stills', `${id}-s${frame}.png`);
+        await still(comp, props, frame, raw);
+        execFileSync('convert', [
+          raw,
+          '-fill', 'rgba(255,0,0,0.22)', '-draw', 'rectangle 900,840 1080,1920',
+          '-fill', 'rgba(0,80,255,0.16)', '-draw', 'rectangle 0,1248 1080,1920',
+          '-stroke', 'rgba(0,170,0,0.9)', '-strokewidth', '3', '-fill', 'none',
+          '-draw', 'line 0,884 1080,884', '-draw', 'line 0,1248 1080,1248', '-draw', 'line 880,840 880,1248',
+          '-stroke', 'none', '-fill', 'rgba(0,0,0,0.75)', '-pointsize', '44', '-draw', `text 24,1900 '${(frame / FPS).toFixed(1)} s'`,
+          raw,
+        ]);
+        files.push(raw);
+      }
+      execFileSync('montage', [...files, '-tile', `${Math.min(files.length, 12)}x`, '-geometry', '270x480+3+3', '-background', '#888', join(OUT, 'stills', `${id}-safe.jpg`)]);
+      files.forEach((f) => rmSync(f, {force: true}));
+      log(`${id}: out/stills/${id}-safe.jpg`);
+    }
   } else {
-    console.log('usage: node scripts/render.mjs all | one <id...> | day <id...> | stills <id> <seconds...>');
+    console.log('usage: node scripts/render.mjs all | one <id...> | day <id...> | stills <id> <seconds...> | sheet <id...> | safe <id...> | covers');
     process.exit(1);
   }
 }

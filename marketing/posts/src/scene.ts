@@ -17,13 +17,16 @@ export type Cue = number | {word: string; n?: number; dt?: number} | {scene: num
 export type View = {cx: number; cy: number; zoom: number};
 
 export type ClipKey = {at: Cue; clip: number; tap?: [number, number]};
-export type Ring = {box: Box; at?: Cue; radius?: number; pad?: number};
+/** A ring on a region of a capture; `mark` draws a highlighter wash on the words instead (no edge to cut a neighbour, review 2, L3). */
+export type Ring = {box: Box; at?: Cue; radius?: number; pad?: number; mark?: boolean};
 
 export type El = {
   key: string;
   kind: 'card' | 'phone' | 'draw' | 'fan' | 'pill' | 'icon';
-  /** A real capture of the app: its scene carries "Example numbers". */
+  /** A real capture of the app. */
   app?: boolean;
+  /** The capture's visible part shows a made-up result number (a score, a count, a time): its scene carries "Example numbers" (review 2, L4). */
+  nums?: boolean;
   src?: string;
   /** Source size in px. */
   px?: [number, number];
@@ -40,8 +43,8 @@ export type El = {
   rise?: boolean;
   /** The crop moves to this box over the scene: a slow scroll down a screen. */
   scrollTo?: Box;
-  /** Fade the picture's top and bottom 40 px (a scroll's edges, review 1, L3). */
-  fade?: boolean;
+  /** Mask the picture's top and bottom edges, marks included (a scroll's edges, review 2, L1). */
+  fade?: boolean | [number, number];
   arrow?: {to: [number, number]; at?: Cue};
   /** Corner radius in video px, for a crop that is itself a card (its own corners). */
   radius?: number;
@@ -71,8 +74,17 @@ export type Scene = {
   skipLines?: number[];
   /** Set none of the beat's lines: the caption or a card already says them (review 1, M12). */
   noType?: boolean;
-  /** Stack the elements from the top of the picture band, or centred in its calm part (the default). */
+  /** Stack the elements from the top of the picture band, or centred in it (the default). */
   align?: 'top' | 'centre';
+  /**
+   * 'safe' (the default): the stack fits the payoff band, y 884 to 1244, so
+   * every number it shows is clear of both apps' buttons and caption block
+   * (review 2, H1). 'band': a picture with nothing to read below y 1248
+   * (Demos, a wave, the flame, the recorder) may run on to y 1880.
+   */
+  zone?: 'safe' | 'band';
+  /** Space between the stack's elements, px (LAYOUT.gap by default). */
+  gap?: number;
   /** Kept for old directions: type alone now stands where all type stands. */
   centreText?: boolean;
 };
@@ -144,9 +156,14 @@ function greedy(text: string, style: LineStyle, maxW: number, m: Metrics): strin
 
 /** Size of an element at full width, before the stack fits it into the room. */
 export function natural(el: El): [number, number] {
-  if (el.kind === 'pill') return [520, 124];
+  if (el.kind === 'pill') return [520, 110];
   if (el.kind === 'icon') return [260, 260];
-  if (el.kind === 'draw' || el.kind === 'fan') return el.size ?? [LAYOUT.stageMax, 400];
+  if (el.kind === 'draw' || el.kind === 'fan') {
+    // drawings are drawn on an 840 grid and stand at the pictures' width at most
+    const [w, h] = el.size ?? [840, 400];
+    const k = Math.min(1, (el.maxW ?? LAYOUT.picMax) / w);
+    return [w * k, h * k];
+  }
   const src = el.crop ? [el.crop.w, el.crop.h] : el.px!;
   if (el.kind === 'phone') {
     const bezel = 14;
@@ -154,7 +171,7 @@ export function natural(el: El): [number, number] {
     const sw = ((h - 2 * bezel) * src[0]) / src[1];
     return [sw + 2 * bezel, h];
   }
-  const w = Math.min(el.maxW ?? LAYOUT.cardMax, 1000);
+  const w = Math.min(el.maxW ?? LAYOUT.picMax, LAYOUT.picMax);
   return [w, (w * src[1]) / src[0]];
 }
 
@@ -210,27 +227,34 @@ export function layoutScene(
 
   const els = scene.els.filter((e) => e.kind !== 'pill');
   const pill = scene.els.find((e) => e.kind === 'pill');
-  const zoneTop = LAYOUT.picTop;
-  const zoneH = LAYOUT.picBottom - zoneTop;
+  // The stack: the pill first (an end beat), then the pictures, fitted
+  // into the payoff band, or the whole picture band for a 'band' scene.
+  const band = scene.zone === 'band';
+  const zoneTop = pill ? LAYOUT.pillTop : LAYOUT.picTop;
+  const zoneBottom = band ? LAYOUT.picBottom : LAYOUT.safeBottom;
+  const zoneH = zoneBottom - zoneTop;
+  const gap = scene.gap ?? LAYOUT.gap;
   const sizes = els.map(natural);
-  const gaps = Math.max(0, els.length - 1) * LAYOUT.gap;
-  const pillH = pill ? natural(pill)[1] + (els.length ? 30 : 0) : 0;
+  const gaps = Math.max(0, els.length - 1) * gap;
+  const pillGap = 18;
+  const pillH = pill ? natural(pill)[1] + (els.length ? pillGap : 0) : 0;
   const sum = sizes.reduce((a, s) => a + s[1], 0);
   const fit = sum > 0 ? Math.min(1, (zoneH - gaps - pillH) / sum) : 1;
   const total = sum * fit + gaps + pillH;
-  const calm = LAYOUT.picCalm - zoneTop;
-  let top = scene.align === 'top' || total >= calm ? zoneTop : zoneTop + (calm - total) / 2;
+  // A small stack centres: a 'safe' one in the payoff band, a 'band' one in its calmer part. An end beat's pill stays at its line.
+  const room = band ? LAYOUT.picCalm - zoneTop : zoneH;
+  let top = scene.align === 'top' || pill || total >= room ? zoneTop : zoneTop + (room - total) / 2;
 
   const boxes: Record<string, Box> = {};
   if (pill) {
     const [w, h] = natural(pill);
     boxes[pill.key] = {x: (W - w) / 2, y: top, w, h};
-    top += h + (els.length ? 30 : 0);
+    top += h + (els.length ? pillGap : 0);
   }
   els.forEach((e, i) => {
     const [w, h] = [sizes[i][0] * fit, sizes[i][1] * fit];
     boxes[e.key] = {x: (W - w) / 2, y: top, w, h};
-    top += h + LAYOUT.gap;
+    top += h + gap;
   });
   return {rows, boxes, textBottom};
 }

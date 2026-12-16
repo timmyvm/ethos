@@ -59,7 +59,7 @@
       ]
     },
     "nothing_below_y": 1248,
-    "note": "Captions sit in the lower box on every voiced post: x 120 to 780, y 840 to 1248, one or two lines, never under y 1248 (plan review 2, L13). The ad's captions sit at y 0.752 H (about 1444), under the strict line, so the posts do not copy that position. Hooks and stage lines stay in the text box."
+    "note": "Posts review 2 (H1): captions and a voiced post's notes stand in the text box, centred and bottom-anchored at y 800, two lines at most; hooks and stage lines stay there too. Below y 840 only the pill (x 120 to 780) and pictures stand. A beat's payoff, the score, row value, verdict or rule it is there to show, lands in x 120 to 900, y 884 to 1248, its last glyph by x 880, clear of TikTok's right rail and both apps' caption block. A picture with nothing to read (Demos, a wave, the flame, the recorder) may run on into the bottom band. The ad's captions sit at y 0.752 H (about 1444), under the strict line, so the posts do not copy that position."
   },
   "voice": {
     "provider": "Higgsfield",
@@ -81,7 +81,7 @@
     "tokens": "marketing/video/src/tokens.ts (ground, ink, terracotta-700 accent, sage-600 for an earned word only, radii, shadows)",
     "type": "Lexend (marketing/video/public/fonts), sentence case: every line starts with a capital, after a question mark too (plan review 2, L10). The exceptions are words that are not a sentence: a unit continuing a number (d02's \"words a minute\"), the app's own lowercase labels quoted as they appear (d15's \"over your line\"), the word lists of d18 and d25, and speakethos.com",
     "example_label": "Example numbers",
-    "example_rule": "Renderer rule (plan review 1, F4): every beat whose visual is an app:* asset or a {capture}, alone or in a list, carries one persistent line, \"Example numbers\", for its whole span, from its first frame (so the cover carries it too), caption size, muted ink, in the same place on every post inside the safe box. on_screen_text never repeats it. Beats built from Timothy's files ({timothy}) are his own numbers and never carry it. A stage beat that draws a worked example carries its own \"Example\" (d02). Precedent: app/(marketing)/about/page.tsx:142.",
+    "example_rule": "Renderer rule (plan review 1, F4; posts review 2, L4): a beat whose capture shows a made-up result number (a score, a count, a pace, a filler's time) carries one persistent line, \"Example numbers\", for its whole span, from its first frame (so the cover carries it too), caption size, muted ink, in the same place on every post inside the safe box. A capture with no such number on it (Q&A's wave and cut-ins, Hostile's door, claim and question, a lesson's page, the Weekly boss, the recorder, Today's card, a transcript) carries none: there the line read as a disclaimer. on_screen_text never repeats it. Beats built from Timothy's files ({timothy}) are his own numbers and never carry it. A stage beat that draws a worked example carries its own \"Example\" (d02, d15). Precedent: app/(marketing)/about/page.tsx:142.",
     "demos_rule": "Demos only where the app itself draws him (recorder, wait, result, Hostile, Q&A cut-in) and never added as decoration. The icon (his head) is the brand mark on carousel end slides only. In the Day N series the recorder is cropped to the topic card and clock, the wait to the transcript and rows, the result to the score card or to the bubble's text, so his full moments stay with d04, d14 and d23 (plan review 1, F20; plan review 2, L6: b3-walk frame 150 and b4-wait frame 92 both draw him large).",
     "end": "No separate logo end card on videos: the last beat holds the payoff with the speakethos.com pill under it (research.md section 8, Finish)."
   },
@@ -367,13 +367,13 @@
       "day": 2,
       "format": "one_number",
       "platforms": "both",
-      "hook": "130 to 160 words a minute",
+      "hook": "Is 170 words a minute too fast?",
       "beats": [
         {
           "t_start": 0,
           "t_end": 3.4,
           "visual": "stage",
-          "on_screen_text": "130 to 160 | words a minute",
+          "on_screen_text": "Is 170 words a minute too fast?",
           "vo": "130 to 160 words a minute."
         },
         {
@@ -429,6 +429,10 @@
       "cta": "speakethos.com",
       "facts": [
         {
+          "claim": "Hook (posts review 2, M2): a question the post answers with the app's own numbers: 170 words a minute is 10 over the 130 to 160 zone, so Pace loses 20",
+          "source": "lib/dimension-rows.ts:222-231 (PACE_ZONE, paceWords); lib/index-score.ts:150-162 (paceScore)"
+        },
+        {
           "claim": "The pace zone is 130 to 160 words a minute",
           "source": "lib/glance.ts:103 (PACE_ZONE); lib/dimension-rows.ts:222-231"
         },
@@ -455,7 +459,7 @@
       ],
       "needs_timothy": false,
       "needs_capture": [],
-      "cover_text": "130 to 160 words a minute",
+      "cover_text": "Is 170 words a minute too fast?",
       "post_type": "video",
       "seconds": 22,
       "vo_full": "130 to 160 words a minute. That's the pace zone Ethos measures you against. Inside it, your Pace score is 90, and 100 when your speed changes as you go. Each word a minute outside the zone costs 2 points. Find your number at speakethos.com.",
@@ -708,13 +712,13 @@
       "day": 6,
       "format": "walkthrough",
       "platforms": "both",
-      "hook": "One thing to fix. Checked tomorrow.",
+      "hook": "Your lowest measured score sets tomorrow's warm-up",
       "beats": [
         {
           "t_start": 0,
           "t_end": 1.6,
           "visual": "app:b5-score-land",
-          "on_screen_text": "One thing to fix. Checked tomorrow.",
+          "on_screen_text": "Your lowest measured score sets tomorrow's warm-up",
           "vo": "After Today's practice,"
         },
         {
@@ -769,6 +773,10 @@
       "cta": "speakethos.com",
       "facts": [
         {
+          "claim": "Hook (posts review 2, M2): of the measured scores, the lowest out of 100 is the thing tomorrow's warm-up carries; a judged score never is",
+          "source": "lib/carried-cue.ts:263-292 (chooseCue), :569 (warmupFrom: the warm-up's sentence); components/rep/CueWarmup.tsx:7"
+        },
+        {
           "claim": "After Today's practice, Ethos carries one thing to tomorrow: the measure that scored lowest",
           "source": "lib/carried-cue.ts:263-292 (chooseCue: of the measured things, the one whose trait scored lowest out of 100; never a judged score)"
         },
@@ -795,7 +803,7 @@
       ],
       "needs_timothy": false,
       "needs_capture": [],
-      "cover_text": "One thing to fix. Checked tomorrow.",
+      "cover_text": "Your lowest measured score sets tomorrow's warm-up",
       "post_type": "video",
       "seconds": 24,
       "vo_full": "After Today's practice, Ethos picks one thing to work on: the measure that scored lowest. Here, it's the ums. Tomorrow, before you speak, it shows you your own sentence with the pause marked. Then your first recording of the day answers it. Three scored recordings a day, free. Try it at speakethos.com.",
@@ -1956,7 +1964,7 @@
       "day": 19,
       "format": "walkthrough",
       "platforms": "both",
-      "hook": "Your transcript, marked three ways",
+      "hook": "Every um you said, to the second",
       "beats": [
         {
           "t_start": 0,
@@ -1971,7 +1979,7 @@
             }
           },
           "clip": "the Every number sheet rising",
-          "on_screen_text": "Your transcript, marked three ways",
+          "on_screen_text": "Every um you said, to the second",
           "vo": "Tap Every number to see the whole recording."
         },
         {
@@ -2045,6 +2053,10 @@
       "cta": "speakethos.com",
       "facts": [
         {
+          "claim": "Hook (posts review 2, M2): Hear it back gives every counted filler its own chip with the second it was said (um 0:02, like 0:07, ...)",
+          "source": "components/AudioScrubber.tsx:267-283 (fillers.map: the word and m:ss)"
+        },
+        {
           "claim": "Three marks in the transcript: fillers underlined, vague words waved, words said three times or more dotted",
           "source": "lib/transcript-words.ts:12-20"
         },
@@ -2073,7 +2085,7 @@
       "needs_capture": [
         "/rep result, Every number sheet (transcript, Your scores, Hear it back)"
       ],
-      "cover_text": "Your transcript, marked three ways",
+      "cover_text": "Every um you said, to the second",
       "post_type": "video",
       "seconds": 25,
       "vo_full": "Tap Every number to see the whole recording. Your transcript comes back with each filler underlined, vague words like stuff and really marked, and words you said three times or more dotted. Each score is out of 100: Strong, Okay, or Work on this. Hear it back to find the moment. Try it at speakethos.com.",
@@ -2209,14 +2221,14 @@
       "day": 21,
       "format": "one_number",
       "platforms": "both",
-      "hook": "Your score: 500 counted, 500 judged",
+      "hook": "Half your score is judged by AI",
       "beats": [
         {
           "t_start": 0,
           "t_end": 3.4,
           "visual": "stage",
           "draw": "a bar of 1000 split in two halves",
-          "on_screen_text": "Your score: 500 counted, 500 judged",
+          "on_screen_text": "Half your score is judged by AI | It has to quote you or give a time",
           "vo": "Your Ethos score is out of 1000."
         },
         {
@@ -2264,6 +2276,10 @@
       "cta": "speakethos.com",
       "facts": [
         {
+          "claim": "Hook (posts review 2, M2): half the score, 500 of 1000, is judged by Claude, and a judged score without a transcript quote or a time is rejected",
+          "source": "lib/index-score.ts:21-44 (INDEX_WEIGHTS: Tier 2, 500); lib/coach.ts:194 (prompt), :348-354 (citesEvidence), :548-552 (rejected)"
+        },
+        {
           "claim": "The Ethos score is out of 1000",
           "source": "components/ui/EthosScore.tsx:24 (OUT_OF = \"/1000\"); lib/index-score.ts:21-44 (INDEX_WEIGHTS sum to 1000)"
         },
@@ -2286,7 +2302,7 @@
       ],
       "needs_timothy": false,
       "needs_capture": [],
-      "cover_text": "500 counted, 500 judged",
+      "cover_text": "Half your score is judged by AI",
       "post_type": "video",
       "seconds": 25,
       "vo_full": "Your Ethos score is out of 1000. 500 is counted by code from your words and their timing: pausing, fillers, sentence restarts, pace and variety. 500 is judged by Claude, an AI: structure, credibility, engagement and steadiness. Each judged score must quote your words or give a time. Try it at speakethos.com.",
@@ -2397,7 +2413,7 @@
           },
           "clip": "claim card, push in",
           "on_screen_text": null,
-          "vo": "You get a claim, like remote work makes teams worse. Take a side for 60 seconds."
+          "vo": "You get a claim, such as remote work makes teams worse. Take a side for 60 seconds."
         },
         {
           "t_start": 9.2,
@@ -2475,11 +2491,11 @@
       "cover_text": "Remote work makes teams worse. Argue either side.",
       "post_type": "video",
       "seconds": 24,
-      "vo_full": "Hostile Q&A in Ethos. You get a claim, like remote work makes teams worse. Take a side for 60 seconds. Then Demos asks two questions that quote your own words, and you get 45 seconds for each. Three rounds in any 24 hours are free. Try it at speakethos.com.",
-      "vo_tts": "Hostile Q and A in Ethos. You get a claim, like remote work makes teams worse. Take a side for sixty seconds. Then Deemos asks two questions that quote your own words, and you get forty-five seconds for each. Three rounds in any twenty-four hours are free. Try it at speak ethos dot com.",
+      "vo_full": "Hostile Q&A in Ethos. You get a claim, such as remote work makes teams worse. Take a side for 60 seconds. Then Demos asks two questions that quote your own words, and you get 45 seconds for each. Three rounds in any 24 hours are free. Try it at speakethos.com.",
+      "vo_tts": "Hostile Q and A in Ethos. You get a claim, such as remote work makes teams worse. Take a side for sixty seconds. Then Deemos asks two questions that quote your own words, and you get forty-five seconds for each. Three rounds in any twenty-four hours are free. Try it at speak ethos dot com.",
       "ai_label": true,
       "sound": "vo",
-      "note": "The question on screen is the camera's stand-in (scripts/look-hostile.mjs:58-61), written as the app's model would; the Example numbers line covers every capture beat. In the app the questions are written by the model and labelled \"AI-generated question\" (app/hostile/page.tsx:927)."
+      "note": "The question on screen is the camera's stand-in (scripts/look-hostile.mjs:58-61), written as the app's model would, and labelled in the capture as the app labels it, \"AI-generated question\" (app/hostile/page.tsx:927). The verdict's scores are the made-up account's and carry \"Example numbers\"; the door, the claim and the question show no result number and carry none (posts review 2, L4)."
     },
     {
       "id": "d24",
@@ -3220,7 +3236,7 @@
     "bed": {
       "path": "marketing/video/public/audio/music-bed.wav",
       "what": "Ethos's own instrumental bed: felt piano chords and a low pad, 30.04 s, -20.5 LUFS integrated (marketing/video/public/media.json). Made with ElevenLabs Music v2 through Higgsfield. The ad's later commits keep the same samples as music-bed.flac.",
-      "silent_videos": "d03, d05, d09, d13, d17, d22 and d27 are posted as <id>-bed.mp4: the bed at its own level from frame 0, lifted through a limiter and mastered to about -14.5 LUFS, near the voiced posts, faded out over the last 1.5 s and before any chord that would start in them (posts review 1, L5, M10). <id>.mp4 is the same picture with a silent track, kept only for audio.bed.swap.",
+      "silent_videos": "d03, d05, d09, d13, d17, d22 and d27 are posted as <id>-bed.mp4: the bed at its own level from frame 0, lifted through a limiter and mastered to about -14.8 LUFS, near the voiced posts, faded out over the last 1.5 s and before any chord that would start in them (posts review 1, L5, M10). <id>.mp4 is the same picture with a silent track, kept only for audio.bed.swap.",
       "voiced_videos": "Under the voice as the ad mixes them (marketing/video/src/Sound.tsx, marketing/video/scripts/master.sh): -14 LUFS, true peak -1.5 dBTP.",
       "carousels": "d10, d18, d25 and d29 are slides, so the bed cannot ride in the file. Instagram: no music, AI label off. TikTok photo post: after d03 is up, open its sound (\"original sound\"), add it to Favourites, and pick it from Favourites on each photo post, low; AI label on, since the bed is AI-made music.",
       "swap": "If the TikTok account moves to Business, Timothy may use a Commercial Music Library track on a silent post instead: Claude renders that post without the bed and he adds the track in the app, low."

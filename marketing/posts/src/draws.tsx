@@ -49,14 +49,14 @@ const label = (size: number, weight = 500, color: string = C.stone500): React.CS
   whiteSpace: 'pre',
 });
 
-/** d02: words a minute from 100 to 200, the 130 to 160 zone shaded, a marker. Natural size 840x330. */
+/** d02: words a minute from 100 to 200, the 130 to 160 zone shaded, a marker. Natural size 840x330 (840x410 with "Example"). The axis runs x 80 to 760, so 200's label ends by x 880 on the post (review 2, H1). */
 const PaceAxis: React.FC<DrawProps> = ({w, h, props, prev, p, t, theme}) => {
   const K = inks(theme);
   const s = w / 840;
   const lo = 100;
   const hi = 200;
   const [b0, b1] = (props.band as [number, number]) ?? [130, 160];
-  const x = (v: number) => (40 + ((v - lo) / (hi - lo)) * 760) * s;
+  const x = (v: number) => (80 + ((v - lo) / (hi - lo)) * 680) * s;
   const axisY = 230 * s;
   const drawIn = props.drawIn ? easeOutCubic(clamp01(t / 0.8)) : 1;
   const marker = props.marker as number | undefined;
@@ -102,13 +102,20 @@ const PaceAxis: React.FC<DrawProps> = ({w, h, props, prev, p, t, theme}) => {
   );
 };
 
-/** d07: Filler control against fillers a minute, 100 at 0 falling straight to 0 at 8. Natural size 840x480. */
+/**
+ * d07: Filler control against fillers a minute, 100 at 0 falling straight
+ * to 0 at 8. Drawn on an 840 grid, natural size 840x420; any height: the
+ * plot takes what the axis labels leave, so a short box (under a row card,
+ * review 2, H1) gives a flatter line. The axis ends at x 730, so its "8"
+ * ends by x 880 on the post.
+ */
 const FillerLine: React.FC<DrawProps> = ({w, h, props, t, len, theme}) => {
   const K = inks(theme);
-  const s = Math.min(w / 840, h / 480);
-  const ox = (w - 840 * s) / 2;
-  const X = (v: number) => ox + (120 + (v / 8) * 660) * s;
-  const Y = (v: number) => (40 + ((100 - v) / 100) * 330) * s;
+  const s = w / 840;
+  const X = (v: number) => (110 + (v / 8) * 620) * s;
+  const top = 34 * s;
+  const base = h - 118 * s;
+  const Y = (v: number) => top + ((100 - v) / 100) * (base - top);
   const drawIn = props.drawIn ? easeInOutCubic(clamp01(t / 1.2)) : 1;
   const hl = props.highlight ? easeInOutCubic(clamp01((t - 0.2) / Math.max(0.8, Math.min(2.2, len - 0.6)))) : props.lit ? 1 : 0;
   const point = props.point as [number, number] | undefined;
@@ -151,20 +158,25 @@ const FillerLine: React.FC<DrawProps> = ({w, h, props, t, len, theme}) => {
 
 type Row = [string, number];
 
-/** d21: the score's 1000 as two halves, each with its parts. Natural size 840x500. */
+/**
+ * d21: the score's 1000 as two halves, each with its parts. Natural size
+ * 840x412 with both lists, 840x100 for the bars alone. The judged
+ * column's numbers stand 40 in from the drawing's edge, so they end by
+ * x 880 on the post (review 2, H1).
+ */
 const ScoreSplit: React.FC<DrawProps> = ({w, props, t, age, theme}) => {
   const K = inks(theme);
   const s = w / 840;
   const half = (w - 14 * s) / 2;
-  const barH = 112 * s;
+  const barH = 100 * s;
   const left = (props.left as Row[]) ?? [];
   const right = (props.right as Row[]) ?? [];
   const showL = !!props.showLeft;
   const showR = !!props.showRight;
   const dimL = !!props.dimLeft;
   const grow = easeOutCubic(clamp01(age / 0.6));
-  const list = (rows: Row[], x0: number, on: boolean, dim: boolean) => (
-    <div style={{position: 'absolute', left: x0, top: barH + 34 * s, width: half}}>
+  const list = (rows: Row[], x0: number, on: boolean, dim: boolean, inset: number) => (
+    <div style={{position: 'absolute', left: x0, top: barH + 22 * s, width: half}}>
       {rows.map(([name, n], i) => {
         const a = on ? easeOutCubic(clamp01((t - 0.15 - i * 0.12) / 0.3)) : 0;
         return (
@@ -174,14 +186,14 @@ const ScoreSplit: React.FC<DrawProps> = ({w, props, t, age, theme}) => {
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'baseline',
-              padding: `${12 * s}px ${10 * s}px`,
+              padding: `${9 * s}px ${inset * s}px ${9 * s}px ${14 * s}px`,
               borderBottom: `${2 * s}px solid ${K.track}`,
               opacity: a * (dim ? 0.42 : 1),
               transform: `translateY(${(1 - a) * 14 * s}px)`,
             }}
           >
-            <span style={label(38 * s, 500, K.ink)}>{name}</span>
-            <span style={label(40 * s, 800, K.ink)}>{n}</span>
+            <span style={label(36 * s, 500, K.ink)}>{name}</span>
+            <span style={label(38 * s, 800, K.ink)}>{n}</span>
           </div>
         );
       })}
@@ -213,17 +225,17 @@ const ScoreSplit: React.FC<DrawProps> = ({w, props, t, age, theme}) => {
     <div style={{position: 'absolute', inset: 0}}>
       {bar(0, theme?.dark ? '#3a3735' : C.ink, (props.leftLabel as string) ?? '', dimL)}
       {bar(half + 14 * s, C.terracotta700, (props.rightLabel as string) ?? '', false)}
-      {list(left, 0, showL, dimL)}
-      {list(right, half + 14 * s, showR, false)}
+      {list(left, 0, showL, dimL, 14)}
+      {list(right, half + 14 * s, showR, false, 40)}
     </div>
   );
 };
 
-/** answer_this: the topic on a card, and a 1:00 ring that runs down. Natural size 840x700. */
+/** answer_this: the topic on a card, and a 1:00 ring that runs down. Natural size 840x670: the card 280, so under an end beat's pill the prompt still ends above y 1248 (review 2, H1). */
 const PromptCard: React.FC<DrawProps> = ({w, props, since, t}) => {
   const s = w / 840;
   const ringAt = props.ringAt as number | undefined;
-  const cardH = 330 * s;
+  const cardH = 280 * s;
   // `full`: the cover's clock, a full 1:00 at rest
   const elapsed = ringAt === undefined || props.full ? 0 : Math.max(0, since - ringAt);
   let left = Math.max(0, 60 - elapsed);
@@ -259,7 +271,7 @@ const PromptCard: React.FC<DrawProps> = ({w, props, since, t}) => {
           boxSizing: 'border-box',
         }}
       >
-        <div style={{fontFamily: FONT, fontSize: 64 * s, fontWeight: 800, lineHeight: 1.12, letterSpacing: '-0.012em', color: C.ink, textAlign: 'center'}}>
+        <div style={{fontFamily: FONT, fontSize: 60 * s, fontWeight: 800, lineHeight: 1.1, letterSpacing: '-0.012em', color: C.ink, textAlign: 'center'}}>
           {props.prompt as string}
         </div>
       </div>
@@ -312,20 +324,20 @@ const SevenBars: React.FC<DrawProps> = ({w, h, props, age, theme}) => {
   const base = 330 * s;
   const Y = (v: number) => lerp(base, top, (v - lo) / (hi - lo));
   const bw = 74 * s;
-  const gap = (w - 120 * s - scores.length * bw) / (scores.length - 1);
+  const gap = (w - 160 * s - scores.length * bw) / (scores.length - 1);
   const lineIn = easeOutCubic(clamp01((age - 0.9) / 0.5));
   return (
     <div style={{position: 'absolute', inset: 0}}>
       <svg width={w} height={h} style={{overflow: 'visible'}}>
         {scores.map((v, i) => {
           const a = easeOutCubic(clamp01((age - 0.1 - i * 0.08) / 0.4));
-          const x = 60 * s + i * (bw + gap);
+          const x = 80 * s + i * (bw + gap);
           const y = lerp(base, Y(v), a);
           return <rect key={i} x={x} y={y} width={bw} height={base - y} rx={14 * s} fill={v === line ? K.ink : K.dim} />;
         })}
-        <line x1={30 * s} x2={lerp(30 * s, w - 30 * s, lineIn)} y1={Y(line)} y2={Y(line)} stroke={K.mark} strokeWidth={6 * s} strokeDasharray={`${18 * s} ${12 * s}`} />
+        <line x1={50 * s} x2={lerp(50 * s, w - 50 * s, lineIn)} y1={Y(line)} y2={Y(line)} stroke={K.mark} strokeWidth={6 * s} strokeDasharray={`${18 * s} ${12 * s}`} />
       </svg>
-      <div style={{position: 'absolute', right: 30 * s, top: Y(line) - 64 * s, ...label(44 * s, 800, K.accent), opacity: lineIn}}>your line</div>
+      <div style={{position: 'absolute', right: 64 * s, top: Y(line) - 64 * s, ...label(44 * s, 800, K.accent), opacity: lineIn}}>your line</div>
       <div style={{position: 'absolute', left: 0, width: w, top: base + 28 * s, textAlign: 'center', ...label(34 * s, 500, K.muted)}}>Example</div>
     </div>
   );
@@ -348,7 +360,7 @@ const Wave: React.FC<DrawProps> = ({w, h, props, t, len}) => {
   );
 };
 
-/** d26: the five things Ethos counts, each after its tone's square, as the lessons list heads them. Natural size 840x170. */
+/** d26: the five things Ethos counts, each after its tone's square, as the lessons list heads them. They wrap to three rows: natural size 840x260 holds them all (review 2, M1). */
 const Chips: React.FC<DrawProps> = ({w, props, age}) => {
   const s = w / 840;
   const names = (props.names as string[]) ?? [];

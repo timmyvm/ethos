@@ -22,6 +22,7 @@ import {
   FROM_APP_COPY,
   readOAuthAttempt,
   resentLink,
+  sessionFromLink,
   settingsLanding,
   waitForAccount,
   SETTINGS_ACCOUNT,
@@ -122,8 +123,7 @@ export default function CallbackPage() {
       return;
     }
     // Only wait out a slow exchange when something is actually coming.
-    const linked = callbackCarriesSession(href);
-    const expecting = linked || tried !== null;
+    const expecting = callbackCarriesSession(href) || tried !== null;
     waitForAccount(expecting ? 5000 : 0)
       .then((s) => {
         if (!live) return;
@@ -144,17 +144,21 @@ export default function CallbackPage() {
           /* Whether the account was made just now, first; then whether it
              has done the introduction (#497): the line and the way on are
              drawn once, right. */
-          void signedInUser().then(async (user) => {
+          void signedInSession().then(async (session) => {
             if (!live) return;
+            const user = session?.user ?? null;
             const fresh = freshAccount(user);
             /* The walk a web sign-up's own link carries (site audit F2),
                written in the browser Mail opened before the question
                below, so its answers go up to the new account and the way
-               on is the first recording. Only that link, and only when it
-               has just confirmed the sign-up, however long the mail took
-               (review R1-3, R2-1, lib/walk-carry.ts). */
+               on is the first recording. Only when the session in use is
+               the one that link brought, never one already signed in here,
+               and only when it has just confirmed the sign-up, however
+               long the mail took (review R1-3, R2-1, R3-1,
+               lib/walk-carry.ts). */
+            const fromLink = sessionFromLink(href, session);
             const confirmed = confirmsSignUp(href, user);
-            if (takesCarriedWalk({ native: isNativeApp(), linked, google: tried !== null, confirmed })) takeWalkFromLink(search);
+            if (takesCarriedWalk({ native: isNativeApp(), fromLink, google: tried !== null, confirmed })) takeWalkFromLink(search);
             /* A new Google account keeps where this browser came from,
                as an email sign-up does at signUp (site audit F3). */
             if (keepsGoogleTouch({ fresh, google: tried !== null, resent: again })) void keepFirstTouch();
@@ -393,10 +397,10 @@ async function keepFirstTouch() {
   await db.auth.updateUser({ data: keep }).catch(() => undefined);
 }
 
-/** The signed-in user as the session holds it, identities included. */
-async function signedInUser() {
+/** The session in use, its token and its user (identities included). */
+async function signedInSession() {
   const db = supabaseBrowser();
   if (!db) return null;
   const { data } = await db.auth.getSession().catch(() => ({ data: { session: null } }));
-  return data.session?.user ?? null;
+  return data.session ?? null;
 }

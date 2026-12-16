@@ -265,24 +265,73 @@ export function linkType(href: string): string | null {
 }
 
 /**
- * This link has just confirmed a sign-up (review R2-1). The redirect
- * says `type=signup`; or, where it names no type, the account's email
- * was confirmed within FRESH_MS of now, which the auth server sets at
- * the moment the link is opened. Never the account's age
+ * The access token an email link's redirect puts in the hash (the
+ * implicit flow this web client uses), or null where there is none: a
+ * code exchange, a bare address.
+ */
+export function linkAccessToken(href: string): string | null {
+  try {
+    return new URLSearchParams(new URL(href).hash.replace(/^#/, "")).get("access_token") || null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The session in use is the one this link brought (review R3-1): its
+ * access token is the hash's own. Anything else in the address proves
+ * nothing: auth-js keeps the session already stored when the token in
+ * the address fails, and reads no address with `?code=` and no verifier
+ * of its own, so a crafted link would run against whoever is signed in.
+ * A session refreshed before this read (a device clock an hour or more
+ * ahead of the auth server's) has another token and counts as not the
+ * link's, which only costs that browser the carried walk.
+ */
+export function sessionFromLink(href: string, session: { access_token?: string | null } | null | undefined): boolean {
+  const token = linkAccessToken(href);
+  return token !== null && session?.access_token === token;
+}
+
+/**
+ * When the auth server issued a JWT (its `iat`, in ms), read without
+ * checking the signature, or null. Only for a token the session already
+ * holds (`sessionFromLink`), which the auth server has accepted.
+ */
+export function tokenIssuedAt(token: string | null | undefined): number | null {
+  const part = token?.split(".")[1];
+  if (!part) return null;
+  try {
+    const b64 = part.replace(/-/g, "+").replace(/_/g, "/");
+    const claims: unknown = JSON.parse(atob(b64 + "=".repeat((4 - (b64.length % 4)) % 4)));
+    const iat = claims && typeof claims === "object" ? (claims as { iat?: unknown }).iat : undefined;
+    return typeof iat === "number" && Number.isFinite(iat) ? iat * 1000 : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * This link has just confirmed a sign-up (review R2-1, R3-1). The
+ * redirect says `type=signup`; or, where it names no type, the account's
+ * email was confirmed within FRESH_MS of the moment the auth server
+ * issued the link's token, both stamped by the auth server's clock, so
+ * the device's own clock plays no part. Never the account's age
  * (`freshAccount`): an email identity is made at sign-up, and its link
  * can be opened an hour later from a slow inbox. A link of another kind
  * (a magic link, a recovery, an email change) is never a sign-up's.
+ * The address says all of this, so it counts only beside
+ * `sessionFromLink`, which says the session is that link's.
  */
 export function confirmsSignUp(
   href: string,
-  user: { email_confirmed_at?: string | null; confirmed_at?: string | null } | null | undefined,
-  now = Date.now()
+  user: { email_confirmed_at?: string | null; confirmed_at?: string | null } | null | undefined
 ): boolean {
   const type = linkType(href);
   if (type !== null) return type === "signup";
   const at = user?.email_confirmed_at ?? user?.confirmed_at;
   const t = at ? Date.parse(at) : NaN;
-  return Number.isFinite(t) && Math.abs(now - t) < FRESH_MS;
+  const issued = tokenIssuedAt(linkAccessToken(href));
+  return Number.isFinite(t) && issued !== null && Math.abs(issued - t) < FRESH_MS;
 }
 
 export interface AuthResult {
@@ -341,6 +390,26 @@ export const EXISTING_COPY = {
   ask: "That email has an account. Sign in with its password or Google.",
   mismatch: "This password doesn't match that account. Try Google if you used it.",
 } as const;
+
+/**
+ * The same two lines in another app's browser (review R3-2), where the
+ * card has no Google key (lib/in-app.ts) and GOOGLE_IN_BROWSER under it
+ * says where Google works: without their own Google clause, which would
+ * point at a key that is not there. The shell under fallback A keeps
+ * EXISTING_COPY as it was.
+ */
+export const EXISTING_IN_APP = {
+  ask: "That email has an account. Sign in with its password.",
+  mismatch: "This password doesn't match that account.",
+} as const;
+
+/** The line a sign-up that met an account shows: EXISTING_IN_APP's in another app's browser, else as given. */
+export function existingLine(line: string, inAnotherApp: boolean): string {
+  if (!inAnotherApp) return line;
+  if (line === EXISTING_COPY.ask) return EXISTING_IN_APP.ask;
+  if (line === EXISTING_COPY.mismatch) return EXISTING_IN_APP.mismatch;
+  return line;
+}
 
 /** What the auth server answered with, as much of it as these checks read. */
 type AuthError = { message: string; code?: string; status?: number };

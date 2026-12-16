@@ -294,7 +294,7 @@ export default function Privacy() {
         Vercel Speed Insights measures how fast each page loads, without
         cookies.
         {counted &&
-          " On the web, Vercel Web Analytics counts visits to each page, with the site that sent you, your country, browser, operating system and device type, also without cookies."}{" "}
+          " On the web, Vercel Web Analytics counts visits to each page, with the site and campaign tag that sent you, your country, browser, operating system and device type, also without cookies."}{" "}
         Your sign-in session is kept in your device&apos;s own
         storage by Supabase, our database and login provider. Testers also
         send their usage, device and error details to our own server, as

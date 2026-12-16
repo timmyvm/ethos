@@ -121,17 +121,18 @@ export function walkForLink(): string | null {
 
 /**
  * Whether /auth/callback takes the walk in its address (review R1-3,
- * R2-1): only a web confirmation link that brought its own session
- * (`linked`, lib/auth.ts callbackCarriesSession), never a Google return,
- * and only when that link has just confirmed a sign-up (`confirmed`,
- * lib/auth.ts confirmsSignUp), however long ago the account was made: a
- * link opened an hour after Create my account still carries on. A bare
- * /auth/callback?walk= opened by somebody already signed in, or an older
- * account's own link, writes nothing, so nobody's answers can be handed
- * to another account by a link.
+ * R2-1, R3-1): only on the web, only when the session in use is the one
+ * the link's own token brought (`fromLink`, lib/auth.ts sessionFromLink),
+ * never on a Google return, and only when that link has just confirmed
+ * a sign-up (`confirmed`, lib/auth.ts confirmsSignUp), however long ago
+ * the account was made: a link opened an hour after Create my account
+ * still carries on. Whatever an address says about itself (a token that
+ * fails, a code no verifier goes with, `type=signup`), the session that
+ * was already signed in here is not the link's, so a crafted link writes
+ * nothing into it.
  */
-export function takesCarriedWalk(at: { native: boolean; linked: boolean; google: boolean; confirmed: boolean }): boolean {
-  return !at.native && at.linked && !at.google && at.confirmed;
+export function takesCarriedWalk(at: { native: boolean; fromLink: boolean; google: boolean; confirmed: boolean }): boolean {
+  return !at.native && at.fromLink && !at.google && at.confirmed;
 }
 
 /**

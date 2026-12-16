@@ -1,6 +1,7 @@
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { analyticsUrl } from "./web-analytics";
 
 /*
  * Review R2-2: Privacy and What Ethos keeps name Vercel Web Analytics
@@ -56,9 +57,11 @@ describe("Web Analytics named only where it runs (site audit F3, review R2-2)", 
   });
 
   it("switch on: both say so, Privacy twice and the Vercel row once", async () => {
+    // Every address it hears keeps the link's campaign tag (lib/web-analytics.ts analyticsUrl), so the sentence names it (review R3-3).
+    expect(analyticsUrl("https://speakethos.com/welcome?utm_campaign=p01&email=a%40b.co")).toBe("https://speakethos.com/welcome?utm_campaign=p01");
     const { privacy, stored, vercel } = await drawn("1");
     expect(privacy).toContain(
-      `${VISITS}, with the site that sent you, your country, browser, operating system and device type, also without cookies.`
+      `${VISITS}, with the site and campaign tag that sent you, your country, browser, operating system and device type, also without cookies.`
     );
     expect(privacy).toContain("page load timings, and visit counts on the web).");
     expect(vercel).toBe("Runs the app, and counts page visits on the web.");

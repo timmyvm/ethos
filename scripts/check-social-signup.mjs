@@ -10,7 +10,9 @@
  *     Settings, Account; "Google sign-in works in your browser" only on
  *     /signin, on a sign-up that met an account, and in Settings, never
  *     under a new account's form (the browser that line opens has none of
- *     the walk, R1-1). Safari and the shell: Google, and no line;
+ *     the walk, R1-1). Safari and the shell: Google, and no line. A
+ *     sign-up that met an account says its wrong password without
+ *     "Try Google" in Instagram, and with it in Safari (R3-2);
  *   - a web sign-up's link carries the finished walk and the account
  *     keeps the first touch; the shell's link says from=app and carries
  *     no walk and no first touch;
@@ -21,7 +23,9 @@
  *     on is the page the sign-up came from, not the introduction;
  *   - /auth/callback?walk= with no session of its own, for an account
  *     already signed in here, and a link for an account made before it,
- *     write no walk and send no answers (R1-3);
+ *     write no walk and send no answers (R1-3); nor do the two crafted
+ *     links that say type=signup, a code with no verifier and a token
+ *     that fails, which leave that account signed in (R3-1);
  *   - Speed Insights hears every address cut to its path and campaign
  *     tags (R1-4);
  *   - the link opened 20 minutes after sign-up still carries the walk:
@@ -74,10 +78,12 @@ const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 const json = (body, status = 200) => ({ status, headers: { ...cors, "Content-Type": "application/json" }, body: JSON.stringify(body) });
 const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
 const exp = Math.floor(Date.now() / 1000) + 3600 * 24;
+/** When the stub auth server issued every token, by its own clock (R3-1 reads a link with no type by it). */
+const iat = Math.floor(Date.now() / 1000);
 const now = () => new Date().toISOString();
 const old = new Date(Date.now() - 40 * 86400_000).toISOString();
 const late = new Date(Date.now() - 20 * 60_000).toISOString();
-const token = (sub) => `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub, aud: "authenticated", role: "authenticated", exp, is_anonymous: false, session_id: `s-${sub}` })}.sig`;
+const token = (sub) => `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub, aud: "authenticated", role: "authenticated", iat, exp, is_anonymous: false, session_id: `s-${sub}` })}.sig`;
 const USERS = {
   /** The account a sign-up's link has just made. */
   fresh: () => ({ id: "u-new", aud: "authenticated", role: "authenticated", email: "new@example.com", is_anonymous: false, app_metadata: { provider: "email", providers: ["email"] }, user_metadata: {}, identities: [{ id: "i-new", provider: "email", created_at: now() }], created_at: now(), updated_at: now(), email_confirmed_at: now() }),
@@ -270,8 +276,11 @@ for (const agent of ["instagram", "safari", "shell"]) {
 }
 
 // ---- 2. A sign-up that meets an account, in Instagram -----------------------
-{
-  const { context, page } = await open({ agent: "instagram" });
+// Its wrong password says so without "Try Google": there is no Google key
+// on this card, and the line under it says where Google works (R3-2).
+// Safari, whose card has the key, keeps the line as it was.
+for (const agent of ["instagram", "safari"]) {
+  const { context, page } = await open({ agent });
   await page.goto(`${BASE}/signup`, { waitUntil: "load" });
   await page.locator("form").waitFor();
   await settle(page);
@@ -280,8 +289,15 @@ for (const agent of ["instagram", "safari", "shell"]) {
   await page.getByRole("button", { name: "Create my account", exact: true }).click();
   await page.getByRole("heading", { name: "Welcome back" }).waitFor({ timeout: 10000 }).catch(() => {});
   await sleep(600);
-  ok("instagram signup meeting an account: says where Google works", (await lines(page)) === 1 && (await googleKeys(page)) === 0, (await text(page)).slice(0, 220));
-  await shot(page, "instagram-signup-existing-light");
+  const said = await text(page);
+  const alert = ((await page.locator("#form-error").allInnerTexts().catch(() => [])).join(" ")).replace(/\s+/g, " ").trim();
+  if (agent === "instagram") {
+    ok("instagram signup meeting an account: says where Google works", (await lines(page)) === 1 && (await googleKeys(page)) === 0, said.slice(0, 220));
+    ok("instagram signup meeting an account: the wrong password names no Google", alert === "This password doesn't match that account." && !/Try Google|or Google/.test(said), alert || said.slice(0, 220));
+    await shot(page, "instagram-signup-existing-light");
+  } else {
+    ok("safari signup meeting an account: Google on the card, the line as it was", (await googleKeys(page)) === 1 && (await lines(page)) === 0 && alert === "This password doesn't match that account. Try Google if you used it.", alert || said.slice(0, 220));
+  }
   await context.close();
 }
 
@@ -420,6 +436,26 @@ const forged = Buffer.from(JSON.stringify({ v: 1, n: "Mallory", g: "18_24", p: [
   const stored = await page.evaluate(() => localStorage.getItem("ethos.onboarding"));
   ok("an older account's link: no walk written", stored === null || JSON.parse(stored).done !== true, stored ?? "none");
   ok("an older account's link: no answers sent", !seen.writes.some((w) => /onboarding|Mallory/.test(w)), seen.writes.map((w) => w.slice(0, 80)).join(" ; "));
+  await context.close();
+}
+// Crafted links that say type=signup while an older account is signed in
+// here (R3-1). auth-js keeps that session when the address's token fails,
+// and reads no address whose code has no verifier here, so the session
+// in use is never the link's own.
+for (const [label, path] of [
+  ["a code with no verifier, type=signup", `/auth/callback?walk=${forged}&code=x#type=signup`],
+  ["a token that fails, type=signup", `/auth/callback?walk=${forged}#access_token=junk&expires_at=${exp}&expires_in=3600&refresh_token=x&token_type=bearer&type=signup`],
+]) {
+  const { context, page, seen } = await open({ agent: "safari", who: "old" });
+  await page.goto(`${BASE}${path}`, { waitUntil: "load" });
+  await page.getByRole("heading").first().waitFor({ timeout: 12000 });
+  await sleep(2500);
+  const stored = await page.evaluate(() => localStorage.getItem("ethos.onboarding"));
+  const signedIn = await page.evaluate(() => JSON.parse(localStorage.getItem("sb-supabase-auth-token") ?? "null")?.user?.id ?? null);
+  ok(`crafted link (${label}) while signed in: no walk written`, stored === null || JSON.parse(stored).done !== true, stored ?? "none");
+  ok(`crafted link (${label}) while signed in: no answers sent`, !seen.writes.some((w) => /onboarding|profiles|Mallory/.test(w)), seen.writes.map((w) => w.slice(0, 80)).join(" ; "));
+  ok(`crafted link (${label}) while signed in: the account signed in is still that one`, signedIn === "u-old", String(signedIn));
+  if (label.startsWith("a code")) await shot(page, "safari-callback-crafted-light");
   await context.close();
 }
 

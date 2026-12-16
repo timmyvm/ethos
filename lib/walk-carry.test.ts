@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   MAX_WALK_CHARS,
   PACT_MARK,
@@ -16,7 +16,7 @@ import {
 import { EMPTY_ANSWERS, readOnboarding, writeOnboarding, type Answers } from "./answers";
 import { WELCOMED_KEY } from "./onboarding";
 import { PACT_KEY } from "@/components/ShakePact";
-import { FRESH_MS, callbackCarriesSession, confirmsSignUp, freshAccount, linkType } from "./auth";
+import { FRESH_MS, confirmsSignUp, freshAccount, linkAccessToken, linkType, sessionFromLink, tokenIssuedAt } from "./auth";
 
 /** A localStorage for node. */
 function fakeStorage() {
@@ -139,14 +139,14 @@ describe("the walk in the confirmation link (site audit F2)", () => {
  * an account that never finished the introduction.
  */
 describe("which callback takes a carried walk (review R1-3)", () => {
-  const ok = { native: false, linked: true, google: false, confirmed: true };
+  const ok = { native: false, fromLink: true, google: false, confirmed: true };
 
   it("takes it from a web sign-up's own link, the one that just confirmed it", () => {
     expect(takesCarriedWalk(ok)).toBe(true);
   });
 
-  it("never from an address that brought no session of its own", () => {
-    expect(takesCarriedWalk({ ...ok, linked: false })).toBe(false);
+  it("never when the session in use is not the one the link brought", () => {
+    expect(takesCarriedWalk({ ...ok, fromLink: false })).toBe(false);
   });
 
   it("never from a link that did not just confirm a sign-up", () => {
@@ -165,71 +165,125 @@ describe("which callback takes a carried walk (review R1-3)", () => {
  * A link opened 20 minutes after Create my account sent Safari back to
  * the door and all four questions. What counts is whether this link has
  * just confirmed the sign-up.
+ *
+ * Review R3-1: round 2 then took `type=signup` from the address at its
+ * word, beside a test that only asked whether the address had a token or
+ * a code in it. auth-js keeps the session already stored when the
+ * address's token fails, so `?walk=<forged>&code=x#type=signup` wrote a
+ * stranger's walk into whoever was signed in. The session in use must be
+ * the one the link's own token brought.
  */
-describe("a sign-up's link opened late still carries the walk (review R2-1)", () => {
+describe("a sign-up's link opened late still carries the walk (review R2-1, R3-1)", () => {
   const now = Date.parse("2026-12-16T09:00:00Z");
   const ago = (min: number) => new Date(now - min * 60_000).toISOString();
-  const hash = (type: string | null) =>
-    `#access_token=t&expires_in=3600&refresh_token=r&token_type=bearer${type ? `&type=${type}` : ""}`;
-  const link = (type: string | null) => `https://speakethos.com/auth/callback?next=%2Flesson%2Ffiller&walk=abc${hash(type)}`;
+  const b64url = (o: object) => Buffer.from(JSON.stringify(o)).toString("base64url");
+  /** An access token as the auth server issues it, `issued` minutes ago by its clock. */
+  const jwt = (sub: string, issued = 0) =>
+    `${b64url({ alg: "HS256", typ: "JWT" })}.${b64url({ sub, iat: Math.floor((now - issued * 60_000) / 1000), exp: Math.floor(now / 1000) + 3600 })}.sig`;
+  const hash = (token: string, type: string | null) =>
+    `#access_token=${token}&expires_in=3600&refresh_token=r&token_type=bearer${type ? `&type=${type}` : ""}`;
+  const link = (type: string | null, token = jwt("u-new")) => `https://speakethos.com/auth/callback?next=%2Flesson%2Ffiller&walk=abc${hash(token, type)}`;
   /** Signed up `made` minutes ago, its email confirmed `confirmed` minutes ago. */
   const user = (made: number, confirmed: number | null) => ({
     created_at: ago(made),
     identities: [{ created_at: ago(made) }],
     email_confirmed_at: confirmed === null ? null : ago(confirmed),
   });
-  const takes = (href: string, u: ReturnType<typeof user>, at = now) =>
-    takesCarriedWalk({ native: false, linked: callbackCarriesSession(href), google: false, confirmed: confirmsSignUp(href, u, at) });
+  /** The session the client holds once the address is read: the link's own, unless given another. */
+  const session = (u: ReturnType<typeof user>, token = jwt("u-new")) => ({ access_token: token, user: u });
+  const takes = (href: string, s: ReturnType<typeof session> | null) =>
+    takesCarriedWalk({ native: false, fromLink: sessionFromLink(href, s), google: false, confirmed: confirmsSignUp(href, s?.user) });
 
   it("takes it for an identity made 20 minutes ago and confirmed now", () => {
     const late = user(20, 0);
     // What the round 1 rule asked, and why it failed.
     expect(freshAccount(late, now)).toBe(false);
-    expect(takes(link("signup"), late)).toBe(true);
-    // A link that names no type (a code exchange) is read by the confirmation's own time.
-    expect(takes(link(null), late)).toBe(true);
+    expect(takes(link("signup"), session(late))).toBe(true);
+    // A link that names no type is read by the confirmation's time beside its token's.
+    expect(takes(link(null), session(late))).toBe(true);
     // An hour, or the rest of the day, is the same link.
-    expect(takes(link("signup"), user(60 * 23, 0))).toBe(true);
+    expect(takes(link("signup"), session(user(60 * 23, 0)))).toBe(true);
   });
 
   it("never for an email confirmed 40 days ago", () => {
     const old = user(60 * 24 * 40, 60 * 24 * 40);
-    expect(takes(link(null), old)).toBe(false);
-    expect(takes(link("magiclink"), old)).toBe(false);
-    expect(takes(link("recovery"), old)).toBe(false);
+    expect(takes(link(null), session(old))).toBe(false);
+    expect(takes(link("magiclink"), session(old))).toBe(false);
+    expect(takes(link("recovery"), session(old))).toBe(false);
   });
 
   it("never from a link of another kind, however recent its confirmation", () => {
     for (const type of ["magiclink", "recovery", "invite", "email_change"]) {
-      expect(takes(link(type), user(0, 0)), type).toBe(false);
+      expect(takes(link(type), session(user(0, 0))), type).toBe(false);
     }
   });
 
-  it("reads the confirmation either way of the device's clock, inside the window only", () => {
-    expect(confirmsSignUp(link(null), user(20, -10), now)).toBe(true);
-    expect(confirmsSignUp(link(null), { email_confirmed_at: new Date(now - FRESH_MS + 1000).toISOString() }, now)).toBe(true);
-    expect(confirmsSignUp(link(null), { email_confirmed_at: new Date(now - FRESH_MS - 1000).toISOString() }, now)).toBe(false);
+  it("never when the session in use is not the link's, whatever its hash says (review R3-1)", () => {
+    // Somebody signed in here 40 days ago, with no finished introduction.
+    const victim = session(user(60 * 24 * 40, 60 * 24 * 40), jwt("u-victim", 60));
+    const forged = "https://speakethos.com/auth/callback?walk=abc";
+    // The two links review 3 saw taken: a code with no verifier, and a token that fails.
+    expect(takes(`${forged}&code=x#type=signup`, victim)).toBe(false);
+    expect(takes(`${forged}#access_token=junk&expires_in=3600&refresh_token=x&token_type=bearer&type=signup`, victim)).toBe(false);
+    // Another account's real token, the session still the one stored here.
+    expect(takes(link("signup", jwt("u-other")), victim)).toBe(false);
+    expect(takes(link(null, jwt("u-other")), victim)).toBe(false);
+    // The bare address, with or without a type, and no session at all.
+    expect(takes(`${forged}#type=signup`, victim)).toBe(false);
+    expect(takes(forged, victim)).toBe(false);
+    expect(takes(link("signup"), null)).toBe(false);
+    // The same link, once its own token is the session: taken.
+    const own = jwt("u-new");
+    expect(takes(link("signup", own), session(user(20, 0), own))).toBe(true);
+  });
+
+  it("reads a link with no type by the auth server's clock alone, inside the window", () => {
+    const at = (confirmedMs: number) => ({ email_confirmed_at: new Date(confirmedMs).toISOString() });
+    expect(confirmsSignUp(link(null), user(20, 0))).toBe(true);
+    // Either side of the token's issue, inside FRESH_MS only.
+    expect(confirmsSignUp(link(null), at(now - FRESH_MS + 1000))).toBe(true);
+    expect(confirmsSignUp(link(null), at(now + FRESH_MS - 1000))).toBe(true);
+    expect(confirmsSignUp(link(null), at(now - FRESH_MS - 1000))).toBe(false);
+    // A token issued an hour after the confirmation: an older account's later sign-in.
+    expect(confirmsSignUp(link(null, jwt("u-new", -60)), user(20, 0))).toBe(false);
     // The older field, where email_confirmed_at is absent.
-    expect(confirmsSignUp(link(null), { confirmed_at: ago(1) }, now)).toBe(true);
-    // Never confirmed, or no user to read.
-    expect(confirmsSignUp(link(null), user(0, null), now)).toBe(false);
-    expect(confirmsSignUp(link(null), null, now)).toBe(false);
+    expect(confirmsSignUp(link(null), { confirmed_at: ago(1) })).toBe(true);
+    // Never confirmed, no user to read, or no token time to read it by.
+    expect(confirmsSignUp(link(null), user(0, null))).toBe(false);
+    expect(confirmsSignUp(link(null), null)).toBe(false);
+    expect(confirmsSignUp(link(null, "junk"), user(0, 0))).toBe(false);
+    expect(confirmsSignUp("https://speakethos.com/auth/callback?code=x", user(0, 0))).toBe(false);
   });
 
-  it("takes type=signup at its word when the device's clock is far off", () => {
-    expect(takes(link("signup"), user(0, 0), now + 6 * 3_600_000)).toBe(true);
+  it("gives the same answer whatever the device's clock says", () => {
+    vi.useFakeTimers();
+    try {
+      for (const off of [-6, 0, 6, 24 * 40]) {
+        vi.setSystemTime(now + off * 3_600_000);
+        expect(takes(link("signup"), session(user(20, 0))), `${off}h`).toBe(true);
+        expect(takes(link(null), session(user(20, 0))), `${off}h`).toBe(true);
+        expect(takes(link(null), session(user(60 * 24 * 40, 60 * 24 * 40))), `${off}h`).toBe(false);
+      }
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
-  it("still never from a bare address, whatever its hash says without a session", () => {
-    const bare = "https://speakethos.com/auth/callback?walk=abc#type=signup";
-    expect(linkType(bare)).toBe("signup");
-    expect(takes(bare, user(0, 0))).toBe(false);
-  });
-
-  it("reads the link's kind from the hash only", () => {
+  it("reads the link's kind and token from the hash only", () => {
     expect(linkType("https://speakethos.com/auth/callback?type=signup")).toBeNull();
     expect(linkType("https://speakethos.com/auth/callback#access_token=t&type=recovery")).toBe("recovery");
     expect(linkType("not a url")).toBeNull();
+    expect(linkAccessToken("https://speakethos.com/auth/callback?access_token=t")).toBeNull();
+    expect(linkAccessToken("https://speakethos.com/auth/callback#access_token=")).toBeNull();
+    expect(linkAccessToken("https://speakethos.com/auth/callback#access_token=t&type=signup")).toBe("t");
+    expect(sessionFromLink("https://speakethos.com/auth/callback#access_token=", { access_token: "" })).toBe(false);
+  });
+
+  it("reads a token's issue time, and nothing from what is not one", () => {
+    expect(tokenIssuedAt(jwt("u-new", 5))).toBe(Math.floor((now - 5 * 60_000) / 1000) * 1000);
+    for (const bad of [null, undefined, "", "junk", "a.b.c", `${b64url({})}.${b64url({ iat: "soon" })}.s`, `x.${b64url({ sub: "u" })}.s`]) {
+      expect(tokenIssuedAt(bad), String(bad)).toBeNull();
+    }
   });
 });
 

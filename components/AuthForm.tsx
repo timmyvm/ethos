@@ -11,6 +11,7 @@ import { firstRun } from "@/lib/onboarding";
 import { computeStreak } from "@/lib/streak";
 import {
   EXISTING_COPY,
+  existingLine,
   MIN_PASSWORD,
   carriedEmail,
   sessionState,
@@ -616,10 +617,13 @@ export function AuthForm({
               </p>
             )}
 
+            {/* In another app's browser, without the Google clause: there
+                is no Google key here, and the line under the card says
+                where Google works (review R3-2). */}
             {error ? (
-              <FormError>{error}</FormError>
+              <FormError>{existingLine(error, inApp !== null)}</FormError>
             ) : (
-              signingIn && <FormNote>{EXISTING_COPY.ask}</FormNote>
+              signingIn && <FormNote>{existingLine(EXISTING_COPY.ask, inApp !== null)}</FormNote>
             )}
 
             <button

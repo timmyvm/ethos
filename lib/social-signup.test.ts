@@ -39,6 +39,13 @@ describe("Google's key in another app's browser (site audit F1)", () => {
     expect(form).toMatch(/useLayoutEffect\(\(\) => setWalkHere\(walkOnlyHere\(\)\), \[\]\);/);
   });
 
+  it("says a met account's lines without Google where the card has no Google key (review R3-2)", () => {
+    const form = flat(read("components/AuthForm.tsx"));
+    expect(form).toMatch(/<FormError>\{existingLine\(error, inApp !== null\)\}<\/FormError>/);
+    expect(form).toMatch(/signingIn && <FormNote>\{existingLine\(EXISTING_COPY\.ask, inApp !== null\)\}<\/FormNote>/);
+    expect(form).not.toMatch(/\{EXISTING_COPY\.(ask|mismatch)\}/);
+  });
+
   it("puts the line in Settings' ways in where the Google row would be (review R1-6)", () => {
     const src = flat(read("app/settings/account/page.tsx"));
     expect(src).toMatch(/footer=\{!account\.google && googleOffered\(native\) && inApp !== null \? GOOGLE_IN_BROWSER : undefined\}/);
@@ -51,7 +58,7 @@ describe("Google's key in another app's browser (site audit F1)", () => {
   });
 });
 
-describe("the callback and the carried walk (site audit F2, review R1-3, R1-4, R2-1)", () => {
+describe("the callback and the carried walk (site audit F2, review R1-3, R1-4, R2-1, R3-1)", () => {
   const src = flat(read("app/auth/callback/page.tsx"));
 
   it("takes the walk off the address before it waits for the session", () => {
@@ -68,9 +75,15 @@ describe("the callback and the carried walk (site audit F2, review R1-3, R1-4, R
     expect(calls).toEqual(["takeWalkFromLink(search)"]);
     expect(src).toMatch(/const confirmed = confirmsSignUp\(href, user\);/);
     expect(src).toMatch(
-      /if \(takesCarriedWalk\(\{ native: isNativeApp\(\), linked, google: tried !== null, confirmed \}\)\) takeWalkFromLink\(search\);/
+      /if \(takesCarriedWalk\(\{ native: isNativeApp\(\), fromLink, google: tried !== null, confirmed \}\)\) takeWalkFromLink\(search\);/
     );
-    expect(src).toMatch(/const linked = callbackCarriesSession\(href\);/);
+    // Review R3-1: by the session in use, read after the wait, never by what the address holds.
+    expect(src).toMatch(/const fromLink = sessionFromLink\(href, session\);/);
+    expect(src).toMatch(/void signedInSession\(\)\.then\(async \(session\) => \{ if \(!live\) return; const user = session\?\.user \?\? null;/);
+    expect(src).toMatch(
+      /async function signedInSession\(\) \{ const db = supabaseBrowser\(\); if \(!db\) return null; const \{ data \} = await db\.auth\.getSession\(\)\.catch\(\(\) => \(\{ data: \{ session: null \} \}\)\); return data\.session \?\? null; \}/
+    );
+    expect(src).not.toMatch(/const linked =/);
     // `href` is the address as it opened, the session's hash in it.
     expect(src.indexOf("const href = window.location.href;")).toBeLessThan(src.indexOf("dropWalkFromAddress(window);"));
     // Written before the question whose answer it changes.

@@ -71,6 +71,8 @@ vi.mock("./supabase-browser", () => {
 
 import {
   EXISTING_COPY,
+  EXISTING_IN_APP,
+  existingLine,
   OAUTH_KEY,
   callbackWelcome,
   carriedEmail,
@@ -228,6 +230,17 @@ describe("a sign-up with no session meets a confirmed account", () => {
     expect(called("resend")).toHaveLength(0);
   });
 
+  it("drops the Google clause in another app's browser, where the card has no Google key (review R3-2)", () => {
+    expect(existingLine(EXISTING_COPY.mismatch, true)).toBe("This password doesn't match that account.");
+    expect(existingLine(EXISTING_COPY.ask, true)).toBe("That email has an account. Sign in with its password.");
+    for (const line of Object.values(EXISTING_IN_APP)) expect(line).not.toMatch(/Google/);
+    // Where the key is on the card (a browser, the shell), as it was.
+    expect(existingLine(EXISTING_COPY.mismatch, false)).toBe(EXISTING_COPY.mismatch);
+    expect(existingLine(EXISTING_COPY.ask, false)).toBe(EXISTING_COPY.ask);
+    // Any other line is the server's or the form's own, and stays.
+    expect(existingLine("Enter your password.", true)).toBe("Enter your password.");
+  });
+
   it("checks the password rule first, as any sign-up does", async () => {
     expect(await createAccount(EMAIL, "short", NEXT)).toMatchObject({ ok: false, field: "password" });
     expect(fake.calls).toHaveLength(0);
@@ -331,7 +344,7 @@ describe("the sign-in itself", () => {
   });
 
   it("says copy within the rules: no em dash, short", () => {
-    for (const line of Object.values(EXISTING_COPY)) {
+    for (const line of [...Object.values(EXISTING_COPY), ...Object.values(EXISTING_IN_APP)]) {
       expect(line).not.toMatch(/—/);
       expect(line.split(/\s+/).length).toBeLessThanOrEqual(12);
     }

@@ -765,6 +765,12 @@ export function fakeDb(users: string[]) {
     log: [] as { table: string; op: string }[],
     /** PostgREST's max_rows: a select answers at most this many rows (Supabase's is 1000). */
     maxRows: Infinity,
+    /**
+     * Columns a table does not have yet (a migration not applied): a
+     * select naming one answers 42703 as Postgres does, a write carrying
+     * one PGRST204 as PostgREST's schema cache does, and `*` leaves it out.
+     */
+    missingColumns: {} as Record<string, string[]>,
   };
 
   function rows(table: string): Row[] {
@@ -859,6 +865,10 @@ export function fakeDb(users: string[]) {
       this.window = { from, to };
       return this;
     }
+    limit(n: number) {
+      this.window = { from: 0, to: n - 1 };
+      return this;
+    }
     like(column: string, pattern: string) {
       const re = new RegExp(`^${pattern.split("%").map(escapeRegex).join(".*")}$`);
       this.filters.push((r) => typeof r[column] === "string" && re.test(r[column] as string));
@@ -886,11 +896,28 @@ export function fakeDb(users: string[]) {
       return this.filters.every((f) => f(r));
     }
 
+    private missing(): DbError | null {
+      const gone = state.missingColumns[this.table] ?? [];
+      if (gone.length === 0) return null;
+      if (this.op === "select") {
+        const named = this.columns.trim() === "*" ? [] : this.columns.split(",").map((c) => c.trim());
+        const col = named.find((c) => gone.includes(c));
+        return col ? { code: "42703", message: `column ${this.table}.${col} does not exist` } : null;
+      }
+      const keys = [this.payload, ...(this.many ?? [])].flatMap((r) => Object.keys(r));
+      const col = keys.find((c) => gone.includes(c));
+      return col
+        ? { code: "PGRST204", message: `Could not find the '${col}' column of '${this.table}' in the schema cache` }
+        : null;
+    }
+
     private run(): Result {
       state.log.push({ table: this.table, op: this.op });
       const injected = failure(this.table, this.op);
       if (injected) return { data: null, error: injected };
       if (this.typeError) return { data: null, error: this.typeError };
+      const absent = this.missing();
+      if (absent) return { data: null, error: absent };
       const table = rows(this.table);
 
       if (this.op === "select" && this.counting) {
@@ -924,7 +951,12 @@ export function fakeDb(users: string[]) {
         if (this.window) found = found.slice(this.window.from, this.window.to + 1);
         // PostgREST never answers more than max_rows, whatever was asked.
         found = found.slice(0, state.maxRows);
-        const out = found.map((r) => (cols ? Object.fromEntries(cols.map((c) => [c, r[c] ?? null])) : { ...r }));
+        const gone = state.missingColumns[this.table] ?? [];
+        const out = found.map((r) =>
+          cols
+            ? Object.fromEntries(cols.map((c) => [c, r[c] ?? null]))
+            : Object.fromEntries(Object.entries(r).filter(([c]) => !gone.includes(c)))
+        );
         return { data: clone(out), error: null };
       }
 

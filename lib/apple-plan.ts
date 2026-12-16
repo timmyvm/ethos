@@ -78,11 +78,46 @@ export interface AppleSubscriptionRow {
   /** The `signedDate` of the renewal info these facts came from. */
   renewal_signed_at: string | null;
   updated_at?: string | null;
+  /*
+   * The free trial (migration 0043, paywall v2 plan 5.3), from the
+   * verified transaction's offer (offerType 1, FREE_TRIAL). Absent on a
+   * database before 0043, which every reader takes as no trial.
+   */
+  /** The latest transaction this row holds was a free trial's. Follows that transaction, so a renewal clears it. */
+  in_trial?: boolean;
+  /** When the trial was bought: set once, never cleared. */
+  trial_started_at?: string | null;
+  /** When auto-renew first went off while `in_trial` was true. For counting (plan section 9); nothing reads it back. */
+  cancelled_in_trial_at?: string | null;
 }
 
-/** What the plan surfaces read (C1): the row's facts, never its keys. */
-export const APPLE_ROW_COLUMNS =
+/** 0043's three columns: what a database before it does not have. */
+export const APPLE_TRIAL_COLUMNS = ["in_trial", "trial_started_at", "cancelled_in_trial_at"] as const;
+
+/** What the plan surfaces read from a database before 0043 (C1): the row's facts, never its keys. */
+export const APPLE_ROW_COLUMNS_BEFORE_0043 =
   "original_transaction_id, product_id, environment, status, expires_at, grace_until, auto_renew, billing_retry, revoked_at, updated_at";
+
+/** What the plan surfaces read (C1): the row's facts, never its keys, and whether a free trial runs (0043). */
+export const APPLE_ROW_COLUMNS = `${APPLE_ROW_COLUMNS_BEFORE_0043}, ${APPLE_TRIAL_COLUMNS.join(", ")}`;
+
+/**
+ * Postgres's and PostgREST's answer for a read or a write that names a
+ * column 0043 adds, on a database that has not had it (applied by hand,
+ * plan 5.3): 42703 ("column apple_subscriptions.in_trial does not
+ * exist") or PGRST204 ("Could not find the 'in_trial' column ... in the
+ * schema cache"), naming one of the three. The reads and the write then
+ * go again without them, once a page load or a server process, as the
+ * spine does for 0037 (lib/client-data.ts).
+ */
+export function missingTrialColumn(error: { code?: string; message?: string } | null | undefined): boolean {
+  if (!error) return false;
+  const message = error.message ?? "";
+  return (
+    (error.code === "42703" || error.code === "PGRST204" || /column/i.test(message)) &&
+    /\b(in_trial|trial_started_at|cancelled_in_trial_at)\b/.test(message)
+  );
+}
 
 type Facts = Pick<
   AppleSubscriptionRow,

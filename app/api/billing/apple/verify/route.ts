@@ -8,8 +8,14 @@
  * verified against Apple's root, bound to the caller's account and synced
  * (lib/apple-billing.ts). Answers:
  *
- *   200 { premium, plan }       synced; `plan` is the account's current
+ *   200 { premium, plan, trial } synced; `plan` is the account's current
  *                               App Store plan (status, dates) or null.
+ *                               `trial` (paywall v2 plan 5.3) is read off
+ *                               the newest transaction sent that was kept:
+ *                               { offer: "free_trial" | "none", expiresAt,
+ *                               purchasedAt, offerPeriod, environment },
+ *                               from Apple's signature, never the sheet;
+ *                               absent when none was kept. v1 ignores it.
  *                               The app finishes the transaction only now.
  *   400                         no transactions, or not strings
  *   401                         no session
@@ -80,7 +86,7 @@ export async function POST(req: NextRequest) {
     if (out.kind === "refused") {
       return NextResponse.json({ error: "That purchase couldn't be checked." }, { status: 422 });
     }
-    return NextResponse.json({ premium: out.premium, plan: out.plan });
+    return NextResponse.json({ premium: out.premium, plan: out.plan, ...(out.trial ? { trial: out.trial } : {}) });
   } catch (e) {
     console.error(
       JSON.stringify({

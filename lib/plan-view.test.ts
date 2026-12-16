@@ -1,6 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppleRow, BillingRow, ProfileRow } from "./client-data";
 import { FIRST_PRICE_CENTS, formatAud } from "./pricing";
+import { gymWord } from "./register";
 import {
   APPLE_COPY,
   APPLE_EULA_URL,
@@ -32,6 +33,9 @@ import {
   calendarFromToday,
   cancelledStatus,
   cardWords,
+  dayAndDate,
+  TRIAL_PLAN_COPY,
+  trialWordsHere,
   checkoutReturnWords,
   confirmBody,
   daysBetween,
@@ -875,5 +879,140 @@ describe("an App Store plan", () => {
     expect(STORE_COPY.name).toBe("Ethos Premium, monthly");
     expect(APPLE_EULA_URL).toBe("https://www.apple.com/legal/internet-services/itunes/dev/stdeula/");
     expect(APPLE_SUBSCRIPTIONS_URL).toBe("https://apps.apple.com/account/subscriptions");
+  });
+});
+
+/**
+ * The App Store plan's free trial on the plan surfaces (paywall v2 plan
+ * 5.3, 3.2): "Free trial, then renews Wed 23 Dec" while it renews, "Free
+ * trial, ends Wed 23 Dec" once cancelled, only on the web and in a shell
+ * that draws v2. A 1.0 shell keeps v1's "Renews" and "Premium until"
+ * whatever the flag says, until `all`; a caller that never says where it
+ * draws gets v1's words.
+ */
+describe("an App Store plan's free trial", () => {
+  const SHELL_1_0 = "Mozilla/5.0 (iPhone) Mobile/15E148 EthosApp/1.0";
+  const SHELL_1_0_1 = "Mozilla/5.0 (iPhone) Mobile/15E148 EthosApp/1.0.1";
+  const BROWSER = "Mozilla/5.0 (iPhone) Mobile/15E148 Safari/604.1";
+  /** Today is Sun 25 Oct; the trial ends on Wednesday 28 Oct. */
+  const END = iso(2026, 10, 28);
+  const trialRow = (over: Partial<AppleRow> = {}): AppleRow => ({
+    original_transaction_id: "2000000999000001",
+    product_id: "com.speakethos.app.premium.monthly",
+    environment: "Production",
+    status: 1,
+    expires_at: END,
+    grace_until: null,
+    auto_renew: true,
+    billing_retry: false,
+    revoked_at: null,
+    updated_at: iso(2026, 10, 21),
+    in_trial: true,
+    trial_started_at: iso(2026, 10, 21),
+    cancelled_in_trial_at: null,
+    ...over,
+  });
+  const renewing = () => planView(PAID_PROFILE, null, TODAY, trialRow());
+  const cancelled = () => planView(PAID_PROFILE, null, TODAY, trialRow({ auto_renew: false, cancelled_in_trial_at: iso(2026, 10, 23) }));
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.resetModules();
+  });
+
+  it("knows a running trial from the row, and only a running one", () => {
+    expect(renewing().apple).toEqual({ state: "renews", until: new Date(END), trial: true });
+    expect(cancelled().apple).toEqual({ state: "ending", until: new Date(END), trial: true });
+    // No trial column (a database before 0043), or false: v1's view exactly.
+    expect(planView(PAID_PROFILE, null, TODAY, trialRow({ in_trial: undefined })).apple).toEqual({ state: "renews", until: new Date(END) });
+    expect(planView(PAID_PROFILE, null, TODAY, trialRow({ in_trial: false })).apple).toEqual({ state: "renews", until: new Date(END) });
+    // A renewal declined after the trial: Apple's retry, never a trial.
+    const retry = planView(FREE_PROFILE, null, TODAY, trialRow({ status: 3, expires_at: iso(2026, 10, 20), billing_retry: true }));
+    expect(retry.apple).toEqual({ state: "retry", until: null });
+    // A trial that ended without a renewal draws as ended.
+    expect(planView(FREE_PROFILE, null, TODAY, trialRow({ expires_at: iso(2026, 10, 24), auto_renew: false })).kind).toBe("ended");
+  });
+
+  it("says the trial where it may: on the web, and in a shell that draws v2", () => {
+    expect(trialWordsHere(false, BROWSER, "off")).toBe(true);
+    expect(trialWordsHere(false, "", "off")).toBe(true);
+    expect(trialWordsHere(true, SHELL_1_0, "off")).toBe(false);
+    expect(trialWordsHere(true, SHELL_1_0_1, "off")).toBe(false);
+    expect(trialWordsHere(true, SHELL_1_0, "new-shell")).toBe(false);
+    expect(trialWordsHere(true, SHELL_1_0_1, "new-shell")).toBe(true);
+    expect(trialWordsHere(true, SHELL_1_0, "all")).toBe(true);
+    // The bridge not asked yet (a first frame): the agent alone says it is the app.
+    expect(trialWordsHere(false, SHELL_1_0, "new-shell")).toBe(false);
+    expect(trialWordsHere(false, SHELL_1_0_1, "new-shell")).toBe(true);
+  });
+
+  it("renewing and cancelled, on the web: the trial and its end, on the card, the sheet's head and Settings' row", () => {
+    expect(dayAndDate(new Date(END), TODAY)).toBe("Wed 28 Oct");
+    expect(applePlanWords(renewing(), TODAY, false, BROWSER)).toEqual({ title: "Free trial, then renews Wed 28 Oct", line: "Billed by Apple.", declined: false });
+    expect(applePlanWords(cancelled(), TODAY, false, BROWSER)).toEqual({ title: "Free trial, ends Wed 28 Oct", line: "Then the plan ends.", declined: false });
+    expect(appPlanWords(renewing(), TODAY, false, BROWSER)?.title).toBe(TRIAL_PLAN_COPY.renews("Wed 28 Oct"));
+    expect(appleSettingsLine(renewing(), TODAY, false, BROWSER)).toBe("Free trial, then renews Wed 28 Oct");
+    expect(appleSettingsLine(cancelled(), TODAY, false, BROWSER)).toBe("Free trial, ends Wed 28 Oct");
+    expect(settingsLine(cancelled(), TODAY, false, BROWSER)).toBe("Free trial, ends Wed 28 Oct");
+    expect(appSettingsLine(renewing(), TODAY, false, BROWSER)).toBe("Free trial, then renews Wed 28 Oct");
+    expect(appCardLabel(renewing(), TODAY, false, BROWSER)).toBe("Premium plan. Free trial, then renews Wed 28 Oct. Billed by Apple. Manage plan.");
+  });
+
+  it("renewing and cancelled, in a 1.0 shell with the switch off: v1's lines, word for word", () => {
+    for (const [v, title, row] of [
+      [renewing(), "Renews 28 Oct", "Billed by Apple, renews 28 Oct"],
+      [cancelled(), "Premium until 28 Oct", "Ends 28 Oct"],
+    ] as const) {
+      expect(applePlanWords(v, TODAY, true, SHELL_1_0)?.title).toBe(title);
+      expect(appleSettingsLine(v, TODAY, true, SHELL_1_0)).toBe(row);
+      // A caller that never says where it draws: v1's, the same.
+      expect(applePlanWords(v, TODAY)).toEqual(applePlanWords(v, TODAY, true, SHELL_1_0));
+      expect(appSettingsLine(v, TODAY)).toBe(row);
+      expect(settingsLine(v, TODAY)).toBe(row);
+      expect(appCardLabel(v, TODAY)).toBe(appCardLabel(v, TODAY, true, SHELL_1_0));
+    }
+    // And a 1.0.1 shell while the build's switch is off.
+    expect(applePlanWords(renewing(), TODAY, true, SHELL_1_0_1)?.title).toBe("Renews 28 Oct");
+  });
+
+  it("all four in a build with new-shell: 1.0.1 says the trial, 1.0 keeps v1's; with all, every shell says it", async () => {
+    const load = async (mode: string) => {
+      vi.stubEnv("NEXT_PUBLIC_APP_PAYWALL_V2", mode);
+      vi.resetModules();
+      return import("./plan-view");
+    };
+    const m = await load("new-shell");
+    const r = m.planView(PAID_PROFILE, null, TODAY, trialRow());
+    const c = m.planView(PAID_PROFILE, null, TODAY, trialRow({ auto_renew: false }));
+    expect(m.applePlanWords(r, TODAY, true, SHELL_1_0_1)?.title).toBe("Free trial, then renews Wed 28 Oct");
+    expect(m.applePlanWords(c, TODAY, true, SHELL_1_0_1)?.title).toBe("Free trial, ends Wed 28 Oct");
+    expect(m.appleSettingsLine(r, TODAY, true, SHELL_1_0_1)).toBe("Free trial, then renews Wed 28 Oct");
+    expect(m.applePlanWords(r, TODAY, true, SHELL_1_0)?.title).toBe("Renews 28 Oct");
+    expect(m.applePlanWords(c, TODAY, true, SHELL_1_0)?.title).toBe("Premium until 28 Oct");
+    expect(m.appleSettingsLine(c, TODAY, true, SHELL_1_0)).toBe("Ends 28 Oct");
+
+    const all = await load("all");
+    const ra = all.planView(PAID_PROFILE, null, TODAY, trialRow());
+    expect(all.applePlanWords(ra, TODAY, true, SHELL_1_0)?.title).toBe("Free trial, then renews Wed 28 Oct");
+  });
+
+  it("a plan that is no trial reads as before everywhere, the trial's words in none of them", () => {
+    const paid = planView(PAID_PROFILE, null, TODAY, trialRow({ in_trial: false }));
+    expect(applePlanWords(paid, TODAY, false, BROWSER)?.title).toBe("Renews 28 Oct");
+    expect(appleSettingsLine(paid, TODAY, true, SHELL_1_0_1)).toBe("Billed by Apple, renews 28 Oct");
+  });
+
+  it("keeps COPY-RULES: no em dash, no full stop on a title, no banned word, no price", () => {
+    const all = [renewing(), cancelled()].flatMap((v) => {
+      const w = applePlanWords(v, TODAY, false, BROWSER);
+      return [w?.title ?? "", w?.line ?? "", appleSettingsLine(v, TODAY, false, BROWSER) ?? ""];
+    });
+    expect(all.filter((x) => x.includes("\u2014"))).toEqual([]);
+    expect(all.filter((x) => gymWord(x) !== null || /A\$|\d\.\d\d|NaN|undefined|null/.test(x))).toEqual([]);
+    expect([TRIAL_PLAN_COPY.renews("Wed 28 Oct"), TRIAL_PLAN_COPY.ends("Wed 28 Oct")].filter((t) => t.endsWith("."))).toEqual([]);
+  });
+
+  it("dates the trial's end with its year past 300 days, as every plan date does", () => {
+    expect(dayAndDate(d(2027, 12, 1), TODAY)).toBe("Wed 1 Dec 2027");
   });
 });

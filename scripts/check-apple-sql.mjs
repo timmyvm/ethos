@@ -1,6 +1,7 @@
 /**
- * Migration 0042 on a real Postgres (plan 3.2 S, 3.4): the App Store's
- * plans and Sign in with Apple's token are the server's to write.
+ * Migrations 0042 and 0043 on a real Postgres (plan 3.2 S, 3.4; paywall
+ * v2 plan 5.3): the App Store's plans and Sign in with Apple's token are
+ * the server's to write, and so is the free trial's three facts.
  *
  * Applies every migration to PGlite (Postgres compiled to wasm) with
  * Supabase's three roles, auth.users, auth.identities and auth.uid()
@@ -9,7 +10,13 @@
  * a browser could: as anon, as a signed-in account and as the service
  * role. A browser session reads its own App Store rows and nothing else,
  * writes neither table, and cannot make its Premium 'apple'; the rows go
- * with the account. PGlite is a dev dependency (package.json):
+ * with the account. 0043 runs twice too: a row from before it reads as no
+ * trial, the server writes and moves the trial's facts, a session reads
+ * its own and changes none. A second database stops at 0042, as
+ * production is until 0043 is applied by hand: a read naming a trial
+ * column answers 42703 there, naming it (the answer lib/apple-plan.ts
+ * `missingTrialColumn` takes for "read again without them"), and the
+ * columns from before still read. PGlite is a dev dependency (package.json):
  *
  *   node scripts/check-apple-sql.mjs
  *
@@ -21,6 +28,7 @@ import { readdirSync, readFileSync } from "node:fs";
 const DIR = new URL("../supabase/migrations", import.meta.url).pathname;
 const FILES = readdirSync(DIR).filter((f) => f.endsWith(".sql")).sort();
 const MIGRATION = "0042_apple.sql";
+const TRIAL = "0043_apple_trial.sql";
 const STUBS = `
   create role anon nologin;
   create role authenticated nologin;
@@ -45,9 +53,11 @@ const STUBS = `
 /** What only the host has (pg_cron, pg_net, Vault), as in check-testers-sql.mjs. */
 const HOST_ONLY = new Set(["0027_push_tick.sql", "0028_db_held_secrets.sql"]);
 
-if (!FILES.includes(MIGRATION)) {
-  console.log(`FAIL  ${MIGRATION} is missing`);
-  process.exit(1);
+for (const f of [MIGRATION, TRIAL]) {
+  if (!FILES.includes(f)) {
+    console.log(`FAIL  ${f} is missing`);
+    process.exit(1);
+  }
 }
 
 const db = new PGlite();
@@ -61,9 +71,11 @@ for (const f of FILES) {
     process.exit(1);
   }
 }
-console.log(`applied ${FILES.length - HOST_ONLY.size} migrations, ${MIGRATION} last`);
+console.log(`applied ${FILES.length - HOST_ONLY.size} migrations, ${FILES.at(-1)} last`);
 await db.exec(readFileSync(`${DIR}/${MIGRATION}`, "utf8"));
 console.log(`applied ${MIGRATION} again`);
+await db.exec(readFileSync(`${DIR}/${TRIAL}`, "utf8"));
+console.log(`applied ${TRIAL} again`);
 
 const q = (sql) => db.query(sql);
 const ex = (sql) => db.exec(sql);
@@ -202,6 +214,63 @@ await expectOk("A's own update can't end or move its App Store Premium", () =>
     if (r.rows[0].premium !== true || r.rows[0].premium_source !== "apple") throw new Error(JSON.stringify(r.rows[0]));
   }));
 
+// The free trial (0043): the server's three facts, a session's to read.
+const TRIAL_COLS = "in_trial, trial_started_at, cancelled_in_trial_at";
+await expectOk("0043's three columns, each once: in_trial false by default and never null, two dates that may be null", async () => {
+  const r = await q(`select column_name, data_type, is_nullable, column_default from information_schema.columns
+    where table_schema = 'public' and table_name = 'apple_subscriptions'
+      and column_name in ('in_trial', 'trial_started_at', 'cancelled_in_trial_at') order by column_name`);
+  const by = Object.fromEntries(r.rows.map((c) => [c.column_name, c]));
+  const ok =
+    r.rows.length === 3 &&
+    by.in_trial?.data_type === "boolean" && by.in_trial.is_nullable === "NO" && by.in_trial.column_default === "false" &&
+    by.trial_started_at?.data_type === "timestamp with time zone" && by.trial_started_at.is_nullable === "YES" &&
+    by.cancelled_in_trial_at?.data_type === "timestamp with time zone" && by.cancelled_in_trial_at.is_nullable === "YES";
+  if (!ok) throw new Error(JSON.stringify(r.rows));
+});
+await expectOk("a row written before 0043 reads as no trial", async () => {
+  const r = await q(`select ${TRIAL_COLS} from public.apple_subscriptions where original_transaction_id = '2000000002'`);
+  const [t] = r.rows;
+  if (!t || t.in_trial !== false || t.trial_started_at !== null || t.cancelled_in_trial_at !== null) throw new Error(JSON.stringify(r.rows));
+});
+await expectOk("the server writes a trial's start, then its cancel in the trial, then the paid renewal clears in_trial and keeps the start", () =>
+  as("service_role", null, async () => {
+    await q(`insert into public.apple_subscriptions ${COLS} values ${row("2000000020", A)}`);
+    await q(`update public.apple_subscriptions set in_trial = true, trial_started_at = now() - interval '2 days',
+      expires_at = now() + interval '5 days' where original_transaction_id = '2000000020'`);
+    await q(`update public.apple_subscriptions set auto_renew = false, cancelled_in_trial_at = now()
+      where original_transaction_id = '2000000020'`);
+    await q(`update public.apple_subscriptions set in_trial = false, auto_renew = true, expires_at = now() + interval '35 days',
+      last_transaction_id = '2000000021' where original_transaction_id = '2000000020'`);
+    const r = await q(`select ${TRIAL_COLS} from public.apple_subscriptions where original_transaction_id = '2000000020'`);
+    const [t] = r.rows;
+    if (!t || t.in_trial !== false || !t.trial_started_at || !t.cancelled_in_trial_at) throw new Error(JSON.stringify(r.rows));
+  }));
+await expectOk("the server writes a whole trial row in one upsert, as lib/apple-billing.ts does", () =>
+  as("service_role", null, async () => {
+    await q(`insert into public.apple_subscriptions ${COLS.replace(")", `, ${TRIAL_COLS})`)}
+      values ${row("2000000022", A).replace(/\)\s*$/, ", true, now(), null)")}
+      on conflict (original_transaction_id) do update set in_trial = excluded.in_trial, trial_started_at = excluded.trial_started_at`);
+    const r = await q(`select in_trial from public.apple_subscriptions where original_transaction_id = '2000000022'`);
+    if (r.rows[0]?.in_trial !== true) throw new Error(JSON.stringify(r.rows));
+  }));
+await expectRefused("in_trial set to null", () =>
+  as("service_role", null, () => q(`update public.apple_subscriptions set in_trial = null where original_transaction_id = '2000000022'`)));
+await expectOk("A reads the trial facts of its own rows, and not B's", () =>
+  as("authenticated", A, async () => {
+    const r = await q(`select original_transaction_id, ${TRIAL_COLS} from public.apple_subscriptions order by 1`);
+    if (r.rows.some((x) => x.original_transaction_id === "2000000002")) throw new Error(JSON.stringify(r.rows));
+    const mine = r.rows.find((x) => x.original_transaction_id === "2000000022");
+    if (!mine || mine.in_trial !== true) throw new Error(JSON.stringify(r.rows));
+    return r.rows.length;
+  }));
+await expectRefused("A starts a trial on its own row", () =>
+  as("authenticated", A, () =>
+    q(`update public.apple_subscriptions set in_trial = true, trial_started_at = now() where original_transaction_id = '2000000001' returning 1`).then(touched)));
+await expectRefused("A clears its own cancel in the trial", () =>
+  as("authenticated", A, () =>
+    q(`update public.apple_subscriptions set cancelled_in_trial_at = null where original_transaction_id = '2000000020' returning 1`).then(touched)));
+
 // The cascade: the rows go with the account.
 await expectOk("deleting A removes its App Store rows and its token, and leaves B's", async () => {
   await ex(`delete from auth.users where id = '${A}'`);
@@ -213,5 +282,44 @@ await expectOk("deleting A removes its App Store rows and its token, and leaves 
 });
 
 await db.close();
+
+// A database before 0043, as production is until it is applied by hand.
+const old = new PGlite();
+await old.exec(STUBS);
+for (const f of FILES) {
+  if (HOST_ONLY.has(f) || f >= TRIAL) continue;
+  await old.exec(readFileSync(`${DIR}/${f}`, "utf8"));
+}
+await old.exec(`insert into auth.users (id, email) values ('${A}', 'a@x.test');`);
+await old.exec(`insert into public.apple_subscriptions ${COLS} values ${row("2000000030", A)}`);
+const BEFORE_0043 = "original_transaction_id, product_id, environment, status, expires_at, grace_until, auto_renew, billing_retry, revoked_at, updated_at";
+await expectOk("before 0043, a read naming a trial column answers 42703, naming the column", async () => {
+  try {
+    await old.query(`select ${BEFORE_0043}, ${TRIAL_COLS} from public.apple_subscriptions`);
+  } catch (e) {
+    if (e.code === "42703" && /\b(in_trial|trial_started_at|cancelled_in_trial_at)\b/.test(e.message)) return e.message;
+    throw e;
+  }
+  throw new Error("the read went through");
+});
+await expectOk("before 0043, the columns from before still read the plan", async () => {
+  const r = await old.query(`select ${BEFORE_0043} from public.apple_subscriptions`);
+  if (r.rows.length !== 1 || r.rows[0].status !== 1) throw new Error(JSON.stringify(r.rows));
+});
+await expectOk("before 0043, the server's write without the three columns still lands", async () => {
+  await old.query(`insert into public.apple_subscriptions ${COLS} values ${row("2000000030", A)}
+    on conflict (original_transaction_id) do update set auto_renew = false`);
+  const r = await old.query(`select auto_renew from public.apple_subscriptions`);
+  if (r.rows[0]?.auto_renew !== false) throw new Error(JSON.stringify(r.rows));
+});
+await expectOk("0043 applies on top of it, twice, and the row from before reads as no trial", async () => {
+  await old.exec(readFileSync(`${DIR}/${TRIAL}`, "utf8"));
+  await old.exec(readFileSync(`${DIR}/${TRIAL}`, "utf8"));
+  const r = await old.query(`select ${TRIAL_COLS} from public.apple_subscriptions`);
+  const [t] = r.rows;
+  if (!t || t.in_trial !== false || t.trial_started_at !== null || t.cancelled_in_trial_at !== null) throw new Error(JSON.stringify(r.rows));
+});
+await old.close();
+
 console.log(fails === 0 ? `\n${oks} ok` : `\n${fails} FAILED, ${oks} ok`);
 process.exit(fails === 0 ? 0 : 1);

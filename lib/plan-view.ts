@@ -15,6 +15,8 @@
  * surface never writes its own copy of one.
  */
 import { APPLE_STATUS, appleStatusAt } from "./apple-plan";
+import { paywallV2Here, type PaywallV2Mode } from "./app-money";
+import { inEthosShell } from "./native";
 import type { AppleRead, AppleRow, BillingRow, ProfileRow } from "./client-data";
 import {
   FIRST_PRICE_CENTS,
@@ -113,6 +115,13 @@ export function longDate(d: Date, today: Date): string {
   return withYear(d, today) ? `${s} ${d.getFullYear()}` : s;
 }
 
+const SHORT_DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
+/** "Wed 23 Dec": a weekday before `shortDate`, three letters always (paywall v2 plan 3.2, `{endShort}`). */
+export function dayAndDate(d: Date, today: Date): string {
+  return `${SHORT_DAYS[d.getDay()]} ${shortDate(d, today)}`;
+}
+
 /** "Oct": the label under a step. */
 export const monthName = (d: Date) => SHORT_MONTHS[d.getMonth()];
 
@@ -186,6 +195,10 @@ export type PlanKind =
  * - `retry`: a renewal declined past the grace period, Premium off;
  * - `on`: the profile says Apple wrote Premium and the row couldn't be
  *   read, so no date is said.
+ *
+ * `trial` (paywall v2 plan 5.3, migration 0043): the running period is a
+ * free trial (`renews` or `ending` only); `until` is then the trial's
+ * last moment. Absent for anything else, and on a database before 0043.
  */
 export type AppleState = "renews" | "ending" | "grace" | "retry" | "on";
 
@@ -210,7 +223,7 @@ export interface PlanView {
   /** Cancelled at the period's end and not yet ended. */
   cancelling: boolean;
   /** An App Store plan's state and its date (kind `apple`); null otherwise. */
-  apple: { state: AppleState; until: Date | null } | null;
+  apple: { state: AppleState; until: Date | null; trial?: true } | null;
 }
 
 /** Stripe's statuses a plan surface draws as a plan; any other ends it. */
@@ -315,13 +328,15 @@ function appleView(row: AppleRow | null | undefined, today: Date): PlanView | nu
     const d = iso ? new Date(iso) : null;
     return d && !Number.isNaN(d.getTime()) ? d : null;
   };
-  if (status === APPLE_STATUS.active) return appleKind(row.auto_renew ? "renews" : "ending", date(row.expires_at));
+  if (status === APPLE_STATUS.active) {
+    return appleKind(row.auto_renew ? "renews" : "ending", date(row.expires_at), row.in_trial === true);
+  }
   if (status === APPLE_STATUS.gracePeriod) return appleKind("grace", date(row.grace_until));
   if (status === APPLE_STATUS.billingRetry) return appleKind("retry", null);
   return null;
 }
 
-function appleKind(state: AppleState, until: Date | null): PlanView {
+function appleKind(state: AppleState, until: Date | null, trial = false): PlanView {
   return {
     kind: "apple",
     month: 0,
@@ -333,7 +348,7 @@ function appleKind(state: AppleState, until: Date | null): PlanView {
     live: state !== "retry",
     declined: state === "grace" || state === "retry",
     cancelling: state === "ending",
-    apple: { state, until },
+    apple: trial ? { state, until, trial: true } : { state, until },
   };
 }
 
@@ -768,12 +783,16 @@ export const DELETE_ANY_PLAN = "Any plan on it ends now too, with no refund for 
 
 // Settings ---------------------------------------------------------------
 
-/** The secondary line on Settings' "Manage plan" row; null when there is no row. */
-export function settingsLine(view: PlanView, today: Date): string | null {
+/**
+ * The secondary line on Settings' "Manage plan" row; null when there is no
+ * row. `native` and `userAgent` say where it is drawn, for an App Store
+ * plan's free trial (`trialWordsHere`); without them, no trial is said.
+ */
+export function settingsLine(view: PlanView, today: Date, native?: boolean, userAgent?: string): string | null {
   const month = monthWord(view.month);
   switch (view.kind) {
     case "apple":
-      return appleSettingsLine(view, today);
+      return appleSettingsLine(view, today, native, userAgent);
     case "active": {
       const day = dayOf(view, view.month + 1, today);
       return `${month}, ${aud(nextCents(view))} ${day ? `from ${day}` : "next month"}`;
@@ -903,10 +922,10 @@ const declinedEndingApp = (view: PlanView, today: Date) =>
  * stair and the months to the floor; the app's says when the plan renews
  * or ends, and where it came from.
  */
-export function appPlanWords(view: PlanView, today: Date): AppPlanWords | null {
+export function appPlanWords(view: PlanView, today: Date, native?: boolean, userAgent?: string): AppPlanWords | null {
   switch (view.kind) {
     case "apple":
-      return applePlanWords(view, today);
+      return applePlanWords(view, today, native, userAgent);
     case "active":
     case "floor":
       return { title: renews(view, today), line: APP_WEB_PLAN, declined: false };
@@ -929,8 +948,8 @@ export function appPlanWords(view: PlanView, today: Date): AppPlanWords | null {
  * renews; the other states say what the web's row says (none of it is
  * priced), with the payment declined rather than the card.
  */
-export function appSettingsLine(view: PlanView, today: Date): string | null {
-  if (view.kind === "apple") return appleSettingsLine(view, today);
+export function appSettingsLine(view: PlanView, today: Date, native?: boolean, userAgent?: string): string | null {
+  if (view.kind === "apple") return appleSettingsLine(view, today, native, userAgent);
   if (view.kind === "active" || view.kind === "floor") return renews(view, today);
   return settingsLine(view, today)?.replace(DECLINED, APP_DECLINED) ?? null;
 }
@@ -959,8 +978,8 @@ export function appDeletePlanLine(view: PlanView, today: Date): string | null {
 }
 
 /** What a screen reader hears for the app's card: the state and the door. */
-export function appCardLabel(view: PlanView, today: Date): string | null {
-  const w = appPlanWords(view, today);
+export function appCardLabel(view: PlanView, today: Date, native?: boolean, userAgent?: string): string | null {
+  const w = appPlanWords(view, today, native, userAgent);
   return w ? `Premium plan. ${w.title}. ${w.line} ${MANAGE_COPY.manage}.` : null;
 }
 
@@ -985,10 +1004,49 @@ export const APPLE_SUBSCRIPTIONS_URL = "https://apps.apple.com/account/subscript
 /** "14 Jan", or null with no date. */
 const appleDay = (view: PlanView, today: Date) => (view.apple?.until ? shortDate(view.apple.until, today) : null);
 
-/** You's card and the manage sheet's head for an App Store plan; null for any other plan. */
-export function applePlanWords(view: PlanView, today: Date): AppPlanWords | null {
+/**
+ * Where an App Store plan's free trial is said on a plan surface (paywall
+ * v2 plan 5.3): on the web, and in a shell that draws v2
+ * (lib/app-money.ts `paywallV2Here`). A shell before 1.0.1 keeps v1's
+ * "Renews" and "Premium until" whatever the flag says, until `all`
+ * (#631): it was approved without them. The shell is read off the user
+ * agent as well as the bridge, so a first frame drawn before the bridge
+ * answers never says the trial in a shell that may not. `mode` is the
+ * build's flag; a test passes its own.
+ */
+export function trialWordsHere(native: boolean, userAgent: string, mode?: PaywallV2Mode): boolean {
+  const inApp = native || inEthosShell(userAgent);
+  return inApp ? paywallV2Here(true, userAgent, mode) : true;
+}
+
+/**
+ * The trial's end as the plan says it ("Wed 23 Dec"), when this plan is
+ * a free trial and the surface may say so; null otherwise, and then the
+ * v1 words stand. `native` undefined is a caller that never asked: v1.
+ */
+function trialEnd(view: PlanView, today: Date, native: boolean | undefined, userAgent: string | undefined): string | null {
+  if (native === undefined || !view.apple?.trial || !view.apple.until) return null;
+  if (!trialWordsHere(native, userAgent ?? "")) return null;
+  return dayAndDate(view.apple.until, today);
+}
+
+/** The trial plan lines (plan 3.2): renewing, then cancelled. Titles, so no full stop. */
+export const TRIAL_PLAN_COPY = {
+  renews: (end: string) => `Free trial, then renews ${end}`,
+  ends: (end: string) => `Free trial, ends ${end}`,
+} as const;
+
+/**
+ * You's card and the manage sheet's head for an App Store plan; null for
+ * any other plan. During a free trial, where `trialWordsHere` allows, the
+ * title says the trial and its end; the line under it stays v1's.
+ */
+export function applePlanWords(view: PlanView, today: Date, native?: boolean, userAgent?: string): AppPlanWords | null {
   if (view.kind !== "apple" || !view.apple) return null;
   const day = appleDay(view, today);
+  const trial = trialEnd(view, today, native, userAgent);
+  if (trial && view.apple.state === "renews") return { title: TRIAL_PLAN_COPY.renews(trial), line: APPLE_COPY.billed, declined: false };
+  if (trial && view.apple.state === "ending") return { title: TRIAL_PLAN_COPY.ends(trial), line: "Then the plan ends.", declined: false };
   switch (view.apple.state) {
     case "renews":
       return { title: day ? `Renews ${day}` : "Renews monthly", line: APPLE_COPY.billed, declined: false };
@@ -1011,10 +1069,13 @@ export function applePlanWords(view: PlanView, today: Date): AppPlanWords | null
   }
 }
 
-/** Settings' "Manage plan" row for an App Store plan, in the app and on the web. */
-export function appleSettingsLine(view: PlanView, today: Date): string | null {
+/** Settings' "Manage plan" row for an App Store plan, in the app and on the web; a free trial's where `trialWordsHere` allows. */
+export function appleSettingsLine(view: PlanView, today: Date, native?: boolean, userAgent?: string): string | null {
   if (view.kind !== "apple" || !view.apple) return null;
   const day = appleDay(view, today);
+  const trial = trialEnd(view, today, native, userAgent);
+  if (trial && view.apple.state === "renews") return TRIAL_PLAN_COPY.renews(trial);
+  if (trial && view.apple.state === "ending") return TRIAL_PLAN_COPY.ends(trial);
   switch (view.apple.state) {
     case "renews":
       return day ? `Billed by Apple, renews ${day}` : "Billed by Apple";

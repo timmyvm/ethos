@@ -5,8 +5,9 @@ name: iPadOS 27 check
 # fully resizable", WWDC26-278.) It builds the same shell as 1.0.0 (main at
 # 0a761932, Xcode 26 and the iOS 26 SDK, as ios.yml's ipad job does) for the
 # simulator, then opens it on an iPad mini on iPadOS 26 and on iPadOS 27.
-# A UI test (native/ipad-probe) drags the window's corner and turns the iPad,
-# and the job keeps the window's frames and a picture of each step. It never
+# A UI test (native/ipad-probe) drags the window's corner in and then out,
+# and turns the iPad; the job keeps the window's and the app's frames and a
+# picture of each step. It never
 # signs, never uploads and reads no secrets.
 
 on:
@@ -94,7 +95,7 @@ jobs:
           - runner: xcode-27
             ios: "27"
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: 75
+    timeout-minutes: 80
     steps:
       - uses: actions/checkout@v4
         with:
@@ -164,86 +165,38 @@ jobs:
           echo "$(date -u +%T) installed on $PAD"
           echo "### iPadOS ${{ matrix.ios }}: $PAD" >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Open 1.0.0
-        timeout-minutes: 25
+      - name: Open it, drag the corner, turn the iPad
+        # One run for all three tests: Xcode spends about 20 minutes
+        # wrapping up after each run on these Macs. The test writes its
+        # notes and pictures to ~/probe-out as it goes, so a timeout here
+        # still leaves them for the steps below.
+        timeout-minutes: 45
         run: |
           cd native/ipad-probe
+          mkdir -p "$HOME/probe-out"
           set +e
           xcodebuild test-without-building \
             -project Probe.xcodeproj \
             -scheme Probe \
             -destination "id=$UDID" \
             -derivedDataPath "$RUNNER_TEMP/probe-dd" \
-            -only-testing:ProbeUITests/WindowProbe/test1Open \
-            -resultBundlePath "$RUNNER_TEMP/open.xcresult" \
-            > "$RUNNER_TEMP/out/open.log" 2>&1
-          echo "xcodebuild exit $?"
-          set -e
-          grep -E "PROBE|error:|Test Case" "$RUNNER_TEMP/out/open.log" | head -40 || true
-          { echo '```'; grep -oE "PROBE .*" "$RUNNER_TEMP/out/open.log" | sort -u | head -20; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/open.xcresult" --output-path "$RUNNER_TEMP/out/open" || true
+            -only-testing:ProbeUITests/WindowProbe \
+            -resultBundlePath "$RUNNER_TEMP/probe.xcresult" \
+            2>&1 | tee "$HOME/probe-out/xcodebuild.log" | grep --line-buffered -E "PROBE|Test Case|error:"
+          echo "done"
 
-      - name: Keep open
+      - name: Notes
         if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: probe-ios${{ matrix.ios }}-${{ github.run_number }}-open
-          path: ${{ runner.temp }}/out
-          if-no-files-found: warn
-          retention-days: 30
-
-      - name: Drag the corner
-        timeout-minutes: 25
         run: |
-          cd native/ipad-probe
-          set +e
-          xcodebuild test-without-building \
-            -project Probe.xcodeproj \
-            -scheme Probe \
-            -destination "id=$UDID" \
-            -derivedDataPath "$RUNNER_TEMP/probe-dd" \
-            -only-testing:ProbeUITests/WindowProbe/test2Corner \
-            -resultBundlePath "$RUNNER_TEMP/corner.xcresult" \
-            > "$RUNNER_TEMP/out/corner.log" 2>&1
-          echo "xcodebuild exit $?"
-          set -e
-          grep -E "PROBE|error:|Test Case" "$RUNNER_TEMP/out/corner.log" | head -40 || true
-          { echo '```'; grep -oE "PROBE .*" "$RUNNER_TEMP/out/corner.log" | sort -u | head -20; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/corner.xcresult" --output-path "$RUNNER_TEMP/out/corner" || true
+          cp "$HOME/probe-out/probe.txt" "$HOME/probe-out/notes-$(date -u +%H%M).txt" 2>/dev/null || true
+          { echo '```'; grep -h "PROBE" "$HOME/probe-out/probe.txt" 2>/dev/null | head -40; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+          ls -la "$HOME/probe-out" || true
 
-      - name: Keep corner
+      - name: Keep the notes and pictures
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: probe-ios${{ matrix.ios }}-${{ github.run_number }}-corner
-          path: ${{ runner.temp }}/out
-          if-no-files-found: warn
-          retention-days: 30
-
-      - name: Turn the iPad
-        timeout-minutes: 25
-        run: |
-          cd native/ipad-probe
-          set +e
-          xcodebuild test-without-building \
-            -project Probe.xcodeproj \
-            -scheme Probe \
-            -destination "id=$UDID" \
-            -derivedDataPath "$RUNNER_TEMP/probe-dd" \
-            -only-testing:ProbeUITests/WindowProbe/test3Turn \
-            -resultBundlePath "$RUNNER_TEMP/turn.xcresult" \
-            > "$RUNNER_TEMP/out/turn.log" 2>&1
-          echo "xcodebuild exit $?"
-          set -e
-          grep -E "PROBE|error:|Test Case" "$RUNNER_TEMP/out/turn.log" | head -40 || true
-          { echo '```'; grep -oE "PROBE .*" "$RUNNER_TEMP/out/turn.log" | sort -u | head -20; echo '```'; } >> "$GITHUB_STEP_SUMMARY" || true
-          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/turn.xcresult" --output-path "$RUNNER_TEMP/out/turn" || true
-
-      - name: Keep turn
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: probe-ios${{ matrix.ios }}-${{ github.run_number }}-turn
-          path: ${{ runner.temp }}/out
+          name: probe-ios${{ matrix.ios }}-${{ github.run_number }}
+          path: ~/probe-out
           if-no-files-found: warn
           retention-days: 30

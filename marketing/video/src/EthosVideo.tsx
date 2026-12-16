@@ -196,11 +196,18 @@ const Phone: React.FC<{t: number; b: Beats}> = ({t, b}) => {
 
 /**
  * The phone's screen: two real recordings cut on still moments so the taps
- * land on the words. The walk (b3-walk.mp4): Start tapped at 1.50 s of the
- * clip, Record at 3.83 s. The wait (b4-wait.mp4): its frame 8 is the last
- * with Stop on screen (the app blanks it on frame 9, then draws the wait a
- * stage at a time); the words land on frame 85 and are fully in by 89.
+ * land on the words. The walk (b3-walk.mp4): Start tapped on its frame 45,
+ * Record on 115. Each tap's own frame is the stepped camera's in-between:
+ * the new screen's final layout, drawn once before its transition's first
+ * frame (46, 116), so on screen it flickered the finished layout for a frame
+ * (review 2, D1). Neither is ever shown: the phone holds the frame before
+ * the tap (44, 114) until the tap's frame, which is the transition's first.
+ * The wait (b4-wait.mp4): its frame 8 is the last with Stop on screen (the
+ * app blanks it on frame 9, then draws the wait a stage at a time); the
+ * words land on frame 85 and are fully in by 89.
  */
+const WALK_START_TAP = 45;
+const WALK_RECORD_TAP = 115;
 const WAIT_LAST_STOP_FRAME = 8;
 const WAIT_FILLED_FRAME = 87;
 
@@ -212,10 +219,18 @@ const PhoneScreen: React.FC<{t: number; b: Beats; w: number; h: number}> = ({t, 
   const fIn = frameAt(b.waitIn);
   const fFilled = frameAt(b.waitFilled);
   const stopClipAt = (WAIT_LAST_STOP_FRAME - (fFilled - 1 - fIn)) / FPS;
+  // the walk in four pieces: up to each tap (its last frame the one before
+  // the tap's), then from the transition's first frame on the tap's frame
+  const fPhone = frameAt(b.phoneIn);
+  const fStart = frameAt(b.startPress);
+  const fCut = frameAt(b.walkCut);
+  const fRecord = frameAt(b.recordPress);
   return (
     <>
-      <Clip src="app/b3-walk.mp4" from={b.phoneIn} to={b.walkCut} clipAt={1.5 - (b.startPress - b.phoneIn)} w={w} h={h} />
-      <Clip src="app/b3-walk.mp4" from={b.walkCut} to={b.waitIn} clipAt={3.83 - (b.recordPress - b.walkCut)} w={w} h={h} />
+      <Clip src="app/b3-walk.mp4" from={b.phoneIn} to={b.startPress} clipAt={(WALK_START_TAP - (fStart - fPhone)) / FPS} w={w} h={h} />
+      <Clip src="app/b3-walk.mp4" from={b.startPress} to={b.walkCut} clipAt={(WALK_START_TAP + 1) / FPS} w={w} h={h} />
+      <Clip src="app/b3-walk.mp4" from={b.walkCut} to={b.recordPress} clipAt={(WALK_RECORD_TAP - (fRecord - fCut)) / FPS} w={w} h={h} />
+      <Clip src="app/b3-walk.mp4" from={b.recordPress} to={b.waitIn} clipAt={(WALK_RECORD_TAP + 1) / FPS} w={w} h={h} />
       <Clip src="app/b4-wait.mp4" from={b.waitIn} to={b.waitFilled} clipAt={stopClipAt} w={w} h={h} style={{filter: cutBlur > 0.05 ? `blur(${cutBlur}px)` : undefined}} />
       <Clip src="app/b4-wait.mp4" from={b.waitFilled} to={b.score + 0.3} clipAt={WAIT_FILLED_FRAME / FPS} w={w} h={h} style={{filter: fillBlur > 0.05 ? `blur(${fillBlur}px)` : undefined}} />
     </>
@@ -227,15 +242,18 @@ const PhoneScreen: React.FC<{t: number; b: Beats; w: number; h: number}> = ({t, 
  * Fillers and Pace are the wait's own rows; Pausing is the Every number row
  * with its own measured line ("3 pauses between sentences."), cropped short
  * of its chevron so no control shows (review D9). One card style for all
- * three: the same width, padding and scale, the leading mark (a check, the
- * trait dot) on one left edge.
+ * three: the same width, padding and scale, the three labels on one left
+ * edge. The wait's rows are cropped after their check mark (review 2, D5):
+ * in the wait a check says a stage is done, but lifted into a card in a list
+ * it reads as "passed", and fillers are this take's weakest trait. Pausing
+ * keeps its trait dot, hung in the margin to the left of the labels.
  */
-const MEASURE = {w: 864, s: 0.74, padY: 16, gap: 18, top: 872, inset: 46};
+const MEASURE = {w: 864, s: 0.74, padY: 16, gap: 18, top: 872, inset: 84};
 const MEASURE_ROWS = [
-  // px: the capture's size; mark: x of its leading mark in capture px
-  {src: 'app/b4-row-fillers.png', px: [1122, 126] as [number, number], mark: 43, beat: 'cardFillers' as const},
-  {src: 'app/b4-row-pausing.png', px: [914, 228] as [number, number], mark: 24, beat: 'cardPausing' as const},
-  {src: 'app/b4-row-pace.png', px: [1122, 126] as [number, number], mark: 43, beat: 'cardPace' as const},
+  // px: the capture's size; label: x where its label starts, in capture px
+  {src: 'app/b4-row-fillers.png', px: [1022, 126] as [number, number], label: 25, beat: 'cardFillers' as const},
+  {src: 'app/b4-row-pausing.png', px: [914, 228] as [number, number], label: 76, beat: 'cardPausing' as const},
+  {src: 'app/b4-row-pace.png', px: [1022, 126] as [number, number], label: 25, beat: 'cardPace' as const},
 ];
 
 const MeasureCards: React.FC<{t: number; b: Beats}> = ({t, b}) => {
@@ -252,7 +270,7 @@ const MeasureCards: React.FC<{t: number; b: Beats}> = ({t, b}) => {
         return (
           <div key={r.src} style={{position: 'absolute', left: x, top, width: MEASURE.w, height: h, ...style}}>
             <Card x={0} y={0} w={MEASURE.w} h={h}>
-              <Shot src={r.src} px={r.px} scale={MEASURE.s} x={MEASURE.inset - r.mark * MEASURE.s} y={MEASURE.padY} />
+              <Shot src={r.src} px={r.px} scale={MEASURE.s} x={MEASURE.inset - r.label * MEASURE.s} y={MEASURE.padY} />
             </Card>
           </div>
         );
@@ -370,6 +388,12 @@ const Tomorrow: React.FC<{t: number; b: Beats}> = ({t, b}) => {
   const warmCardH = wH + 40;
   const top = 290;
   const ansY = top + warmCardH + 24;
+  // Alone, the warm-up stands where the pair's middle will be, not at the
+  // top over 1000 px of white (review 2, D10); it rises to its place on the
+  // sheet spring just before his answer comes in under it, far enough ahead
+  // (0.2 s, 89% of the way) that the two never overlap.
+  const aloneTop = (top + ansY + demosH) / 2 - warmCardH / 2;
+  const warmTop = lerp(aloneTop, top, sheet(t - (b.answer - 0.2)));
   const cw = DEMOS.px[0] * DEMOS.s;
   const ch = DEMOS.px[1] * DEMOS.s;
   // The clip's bubble lands 0.40 s in (b7-answer-land.mp4 starts 1.0 s into
@@ -387,7 +411,7 @@ const Tomorrow: React.FC<{t: number; b: Beats}> = ({t, b}) => {
   return (
     <>
       {warm.visible ? (
-        <div style={{position: 'absolute', left: (W - 831) / 2, top, width: 831, height: warmCardH, ...warm.style}}>
+        <div style={{position: 'absolute', left: (W - 831) / 2, top: warmTop, width: 831, height: warmCardH, ...warm.style}}>
           <Card x={0} y={0} w={831} h={warmCardH}>
             <Shot src="app/b7-warmup.png" px={[1098, 384]} scale={ws} x={(831 - wW) / 2} y={20} />
           </Card>

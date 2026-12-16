@@ -18,8 +18,13 @@ export const VO_FILE: Record<Ending, string> = {now: 'audio/vo-now.flac', store:
 
 /** Seconds of picture before the first word, so the icon lands as "Meet" starts. */
 export const LEAD = 0.1;
-/** The end card holds this long after the last word. */
-export const TAIL = 1.3;
+/**
+ * The end card holds this long after the last word. The store cut's badge
+ * comes in on "App", late in its line, so it holds longer: 2.0 s gives the
+ * badge about 2.35 s fully in, the reference's end card held 2.3 s (review 2,
+ * D6). The NOW pill comes in on "at" and holds 2.9 s with 1.3 s.
+ */
+export const TAIL: Record<Ending, number> = {now: 1.3, store: 2.0};
 /**
  * A caption word shows this long after its start. The starts are measured
  * onsets now (review D1: Whisper's starts plus 80 ms put phrase starts up
@@ -157,5 +162,5 @@ export function lineWords(ending: Ending, l: Line) {
 
 export function durationSeconds(ending: Ending) {
   const words = WORDS[ending];
-  return LEAD + words[words.length - 1].end + TAIL;
+  return LEAD + words[words.length - 1].end + TAIL[ending];
 }

@@ -12,6 +12,16 @@ word's start from three measures of the take:
    Whisper's and the aligner's start, the word starts there. Otherwise the
    start is the median of Whisper's start, the aligner's, and the rise after
    that window (to -30 dBFS after a closure, 10 dB over a dip).
+3. A word that begins with s, f or th begins with its hiss, which carries
+   little of the broadband energy the rules above read: "speak" has its
+   hiss at 3.32 s and its stop closure after it, so rule 2 put the start
+   inside the hiss, 2.4 frames late (review 2, D2). For these words the
+   start moves back to the hiss onset when there is one: the 4 to 11 kHz
+   band in 1024-sample windows, the start of the run that stays within
+   12 dB of the band's peak around the word, where that peak stands at
+   least 10 dB over the 80 to 1500 Hz band (a fricative, not a vowel). It
+   only ever moves a start earlier, by at most 150 ms, and never before
+   the previous word's start.
 
 usage: python3 word-starts.py VO.wav WORDS.json ALIGN.json [SAME.json UNTIL]
 With SAME.json and UNTIL (seconds), words that start before UNTIL are copied
@@ -22,6 +32,7 @@ start + 0.04 if it fell before), and prints each word's source.
 Needs ffmpeg and numpy.
 """
 import json
+import re
 import subprocess
 import sys
 
@@ -71,6 +82,40 @@ def pause_onset(i):
     return on if abs(on - s) < 0.25 else None
 
 
+FRICATIVE = re.compile(r"^[^a-z]*(s|f|th)", re.I)
+FFT = 1024
+
+
+def band_db(k, f0, f1):
+    """Energy (dB) in f0..f1 Hz of a Hann window of FFT samples centred on 5 ms window k."""
+    c = k * HOP + HOP // 2
+    seg = x[max(0, c - FFT // 2): c + FFT // 2]
+    if len(seg) < FFT:
+        seg = np.pad(seg, (0, FFT - len(seg)))
+    p = np.abs(np.fft.rfft(seg * np.hanning(FFT))) ** 2
+    f = np.fft.rfftfreq(FFT, 1 / SR)
+    return 10 * np.log10(p[(f >= f0) & (f <= f1)].sum() + 1e-12)
+
+
+def hiss_onset(start, floor):
+    """The onset of the hiss a word starts with, earlier than `start`, or None."""
+    k0 = int(start / 0.005)
+    lo_k = max(int(floor / 0.005), k0 - 30)
+    ks = range(max(lo_k, k0 - 10), min(n, k0 + 21))
+    hi = {k: band_db(k, 4000, 11000) for k in range(lo_k, min(n, k0 + 21))}
+    peak = max(ks, key=lambda k: hi[k])
+    if hi[peak] - band_db(peak, 80, 1500) < 10:
+        return None  # no fricative at the word's start
+    thr = hi[peak] - 12
+    k = k0
+    while k < peak and hi[k] < thr:
+        k += 1
+    while k - 1 >= lo_k and hi[k - 1] >= thr:
+        k -= 1
+    on = k * 0.005
+    return on if on < start and start - on <= 0.15 else None
+
+
 out = []
 for i, (w, a) in enumerate(zip(words, align)):
     whisper, s = w["start"], a["align"]
@@ -92,6 +137,11 @@ for i, (w, a) in enumerate(zip(words, align)):
             start, why = r, "closure onset"
         else:
             start, why = float(np.median([whisper, s, r])), "median"
+    if FRICATIVE.match(w["word"]):
+        floor = out[-1]["start"] + 0.04 if out else 0.0
+        h = hiss_onset(start, floor)
+        if h is not None:
+            start, why = h, f"hiss ({why})"
     start = round(start, 3)
     out.append({**w, "start": start, "end": round(max(w["end"], start + 0.04), 3)})
     print(f"{i:3d} {w['word']:16s} {start:7.3f}  {why:13s} whisper {whisper:6.2f}  align {s:6.3f}")

@@ -4,19 +4,20 @@
     "branch": "claude/compassionate-ptolemy-xp1v8x",
     "commit": "f69157a8",
     "build": "NEXT_PUBLIC_SUPABASE_URL=http://supabase.local NEXT_PUBLIC_SUPABASE_ANON_KEY=anon NEXT_DIST_DIR=.next-video npx next build; next start on port 4460",
-    "data": "scripts/look-fixtures.mjs (three weeks of made-up practice, mocked Supabase), unedited; variants made in the capture scripts only: display name 'Alex', no worn pose (the corner coin is the initial), past takes 56 to 65 s long (so Today says About 60 seconds), the lexicon read empty (LOOK_PROOF=0's switch: no Say it better token, so Demos's moment is the glance's one chip). No tester or production data."
+    "data": "scripts/look-fixtures.mjs (three weeks of made-up practice, mocked Supabase), unedited; variants made in the capture scripts only: display name 'Alex', no worn pose (the corner coin is the initial), past takes 56 to 65 s long (so Today says About 60 seconds), the lexicon read empty (LOOK_PROOF=0's switch: no Say it better token, so Demos's moment is the glance's one chip). No tester or production data.",
+    "round2": "b4-wait.mp4, b4-row-fillers.png, b4-row-pace.png and b7-warmup.png were captured again on 16 Dec (review 2, D3 to D5) from a fixture build of 64eb8de1 (the app code is f69157a8's; only marketing/video changed between them), with the same scripts and data and one change, the day-1 take (story.day1). The walk, the glance, the score, Demos and the answer were not captured again: none of them shows the take's words."
   },
   "capture": {
     "viewport": "390x844 CSS px at deviceScaleFactor 3 (stills 1170x2532 PNG; crops are 3x of their CSS box)",
     "theme": "light (the shot list's; the app's own default follows the OS, STATE 'Dark')",
     "device": "iPhone Safari user agent (iOS 18.5), so the recorder is the Voice screen the iPhone draws (lib/pose-client.ts videoOffered); en-AU, Australia/Melbourne, page clock 18:30 on the fixtures' today",
-    "mic": "Chromium's fake mic fed a speech WAV made locally with Kokoro-82M from the take's own transcript, so the wave and Demos's ears move with a voice; never sent anywhere (the take's analysis is answered in the page)",
+    "mic": "Chromium's fake mic fed a speech WAV made locally with Kokoro-82M from the take's own transcript, so the wave and Demos's ears move with a voice; never sent anywhere (the take's analysis is answered in the page). b3-walk.mp4 was shot with the first take's speech; its wave shows no words.",
     "motion": "Clips named 'Stepped' are frame-exact: Playwright's clock stops the page, every CSS/Web animation and every <video> is held to it and stepped 1/30 s a frame, a 3x screenshot per frame, encoded H.264 CRF 12-14 yuv420p 30 fps. Taps are real pointer input between frames. The live mic keeps real time, so the wave samples the voice faster than the clip's clock.",
     "marks": "Each clip's 'marks' gives the frame (and second) where a tap or a server line happened; 'tap' boxes are CSS px of the 390x844 screen (multiply by 3 for the PNGs)."
   },
   "story": {
-    "day1": "The fixtures' live take with 5 ums (scratch day1-take.mjs): 124 words, 62 s, 7 fillers (um 5, like 1, you know 1), first at 0:02, 6.77 a minute, Filler control 15, Pausing 72, Pace 145 words a minute (93), Ethos 625 /1000, two stars (20+ words, Under 12 slips met; Under 4 slips open). Demos: '“um” 5 times, first ▶0:02' / 'Tomorrow: pause where “um” was.' The delta reads '▼ 37 under your line' (your line 662): b5-score-core.png and the score crops leave it out.",
-    "day2": "look-sticks.mjs's cueOf(5) carried from yesterday; the next day's first take is the fixtures' own (um twice), so Demos answers '“um” 2 times, down from 5.'"
+    "day1": "The fixtures' live take with 5 ums (scratch day1-take.mjs), answering Today's topic 'Whether everyone should go to university' (review 2, D3): 150 words in 62 s, so Pace is 145 words a minute by the app's own formula (lib/metrics.ts computeMetrics: Math.round(150 / (62 / 60)) = 145; review 2, D4), 7 fillers (um 5, like 1, you know 1), first at 0:02, 6.77 a minute, Filler control 15, Pausing 72, Pace score 93, Ethos 625 /1000, two stars (20+ words, Under 12 slips met; Under 4 slips open). Demos: '“um” 5 times, first ▶0:02' / 'Tomorrow: pause where “um” was.' The delta reads '▼ 37 under your line' (your line 662): b5-score-core.png and the score crops leave it out. The transcript: 'So my take on university is, um, it depends what you want from it. If you want to be a nurse or an engineer, you need the degree, and, like, it is worth it, but plenty of people go because their friends are going. Um, they pick a course in a week and spend three years and a lot of money finding out it was the wrong one. You know, there are other ways in, an apprenticeship, a job where you learn as you go, or a cheaper course while you work. My cousin did an apprenticeship and, um, she was earning from the first week, then went to uni part time, um, once she knew what she wanted to study. So I think, um, uni is great when you have a reason to go, and if you are still working that out, it is fine to wait a year.'",
+    "day2": "The cue is the app's own pick on day 1's take (lib/carried-cue.ts chooseCue: filler 'um', from 5), and its warm-up line is warmupFrom's: 'So my take on university is ‖ it depends what you want from it.' at 0:02. The next day's first take is the fixtures' own (um twice), so Demos answers '“um” 2, down from 5.' (answerLine)."
   },
   "files": [
     {
@@ -73,9 +74,9 @@
         "fps": 30,
         "frames": 225,
         "seconds": 7.5,
-        "bytes": 978712
+        "bytes": 975850
       },
-      "encode": "Its first 7.5 s (Stop, the wait, the words and numbers landing, Saving), scaled to 780x1688, H.264 CRF 18. Stop tapped at 0.30 s, the words land at 2.83 s.",
+      "encode": "Its first 7.5 s (Stop, the wait, the words and numbers landing, Saving), scaled to 780x1688 (lanczos), H.264 CRF 18. Stop tapped at 0.30 s, the words land at 2.83 s. Captured again in round 2 with the university take: the same marks, frame for frame.",
       "marks": {
         "tap Stop": {
           "frame": 9,
@@ -208,16 +209,17 @@
       "from_capture": "b4-row-fillers.png",
       "shows": "Crop of the wait row 'Fillers': its count and the first one's time.",
       "size": {
-        "px": "1122x126",
-        "bytes": 114081
+        "px": "1022x126",
+        "bytes": 55913
       },
-      "encode": "Unchanged.",
+      "encode": "The wait row's 1122x126 crop, its left 100 px cut off: the check mark goes (review 2, D5; in the wait it says a stage is done, on a card it would read as passed), the label starts at x 25.",
       "text": "Fillers 7, first at 0:02",
       "crop": {
-        "x": 8,
+        "x": 41.33,
         "y": 686,
-        "w": 374,
-        "h": 42
+        "w": 340.67,
+        "h": 42,
+        "note": "CSS px"
       }
     },
     {
@@ -236,16 +238,17 @@
       "from_capture": "b4-row-pace.png",
       "shows": "Crop of the wait row 'Pace': words a minute.",
       "size": {
-        "px": "1122x126",
-        "bytes": 117809
+        "px": "1022x126",
+        "bytes": 59282
       },
-      "encode": "Unchanged.",
+      "encode": "The wait row's 1122x126 crop, its left 100 px cut off: the check mark goes (review 2, D5; in the wait it says a stage is done, on a card it would read as passed), the label starts at x 25.",
       "text": "Pace 145 words a minute",
       "crop": {
-        "x": 8,
+        "x": 41.33,
         "y": 716,
-        "w": 374,
-        "h": 42
+        "w": 340.67,
+        "h": 42,
+        "note": "CSS px"
       }
     },
     {
@@ -254,10 +257,10 @@
       "shows": "Crop of the warm-up alone, lifted off the ready screen without the topic card's blue shadow.",
       "size": {
         "px": "1098x384",
-        "bytes": 235797
+        "bytes": 252161
       },
-      "encode": "Crop 1098x384 at x 36, y 1587 of b7-ready-warmup.png (3x), then the topic card's shadow taken out: per row, the ground colour is read off a clear column (x 870 to 950 of the crop) and each pixel re-set from that ground to the capture's own white, p' = W - (B - p)(W - T)/(B - T) with T the darkest ink, so the text keeps its own coverage. Text keeps its place and its coverage.",
-      "text": "Last time, “um” 5 times Skip Pause where “um” was “So the thing about habits is they compound.” Your words at 0:02. Say it twice, out loud.",
+      "encode": "Crop 1098x384 at x 36, y 1587 of b7-ready-warmup.png (3x), then the topic card's shadow taken out: the ground is modelled as B(x, y) = W - (W - M(y)) h(x), M(y) the row's mean over a clear middle band (x 620 to 860) and h(x) the shadow's horizontal shape read off the text-free rows 2 to 30, and each pixel re-set from that ground to the capture's own white W = 253, p' = W - (B - p)(W - T)/(B - T) with T the darkest ink, per channel, so the text keeps its own coverage (scratch fix2/tools/unglow.py; round 1 read the ground per row only, which left the shadow's falling sides).",
+      "text": "Last time, “um” 5 times Skip Pause where “um” was “So my take on university is ‖ it depends what you want from it.” Your words at 0:02. Say it twice, out loud.",
       "crop": {
         "cssBox": {
           "x": 12,

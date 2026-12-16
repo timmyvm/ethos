@@ -1,0 +1,165 @@
+name: iPadOS 27 check
+
+# Does the iPhone-only 1.0.0 fill a whole iPad screen on iPadOS 27?
+# (docs/ipad/plan.md 5.9: on 27 "an iPhone-only app running on iPad will be
+# fully resizable", WWDC26-278.) It builds the same shell as 1.0.0 (main at
+# 0a761932, Xcode 26 and the iOS 26 SDK, as ios.yml's ipad job does) for the
+# simulator, then opens it on iPadOS 27 iPads on GitHub's Xcode 27 Mac and
+# keeps the pictures. It never signs, never uploads and reads no secrets.
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [claude/compassionate-ptolemy-xp1v8x]
+    paths: [.github/workflows/ipad27.yml]
+
+permissions:
+  contents: read
+
+env:
+  APP_VERSION: 1.0.0
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0a76193280ed260c87803131a04879be609ad4db
+          sparse-checkout: |
+            native
+            scripts
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Pick the newest Xcode 26
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_26*.app | grep -viE 'beta|candidate' | sort -V | tail -1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
+
+      - run: npm ci
+
+      - name: Make the Xcode project
+        run: |
+          npx cap add ios
+          node scripts/ios-setup.mjs
+          npx cap sync ios
+          node scripts/ios-setup.mjs
+
+      - name: Build it for the simulator
+        timeout-minutes: 15
+        run: |
+          xcodebuild build \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/derived-sim" \
+            -skipPackagePluginValidation \
+            -quiet \
+            ARCHS=arm64 \
+            CODE_SIGNING_ALLOWED=NO \
+            MARKETING_VERSION="$APP_VERSION" \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}"
+          SIMAPP="$RUNNER_TEMP/derived-sim/Build/Products/Release-iphonesimulator/App.app"
+          codesign --force --deep --sign - --timestamp=none "$SIMAPP"
+          PLIST="$SIMAPP/Info.plist"
+          for KEY in UIDeviceFamily UISupportedInterfaceOrientations "UISupportedInterfaceOrientations~ipad" UIRequiresFullScreen DTSDKName; do
+            echo "$KEY: $(/usr/libexec/PlistBuddy -c "Print :$KEY" "$PLIST" 2>&1 | tr '\n' ' ')"
+          done
+          ditto -c -k --keepParent "$SIMAPP" "$RUNNER_TEMP/App.app.zip"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simapp
+          path: ${{ runner.temp }}/App.app.zip
+          retention-days: 3
+
+  ipados27:
+    needs: build
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: simapp
+          path: ${{ runner.temp }}
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: The simulators this Mac has
+        timeout-minutes: 5
+        run: |
+          xcodebuild -version
+          xcrun simctl list runtimes
+          xcrun simctl list devices available | grep -i ipad || true
+
+      - name: Open it on iPadOS 27
+        timeout-minutes: 35
+        run: |
+          say() { echo "$(date -u +%T) $*"; }
+          ditto -x -k "$RUNNER_TEMP/App.app.zip" "$RUNNER_TEMP/sim"
+          SIMAPP="$RUNNER_TEMP/sim/App.app"
+          # The smallest iPad draws the fewest pixels, and these Macs have no
+          # GPU (the first run's runner died under an iPad Air 11-inch): the
+          # iPad mini, then the plain iPad, on the oldest iOS 27 runtime.
+          PICK=$(xcrun simctl list devices available --json | node -e '
+            let s = "";
+            process.stdin.on("data", (d) => (s += d)).on("end", () => {
+              const ver = (rt) => (rt.match(/iOS-(\d+)-(\d+)/) || [0, 0, 0]).slice(1).map(Number);
+              const rank = (n) => (/^iPad mini/.test(n) ? 0 : /^iPad \(/.test(n) ? 1 : 2);
+              const pads = Object.entries(JSON.parse(s).devices)
+                .filter(([rt]) => /SimRuntime\.iOS-27-/.test(rt))
+                .flatMap(([rt, ds]) => ds.map((d) => ({ ...d, rt, v: ver(rt) })))
+                .filter((d) => d.name.startsWith("iPad"))
+                .sort((a, b) => rank(a.name) - rank(b.name) || a.v[0] - b.v[0] || a.v[1] - b.v[1]);
+              if (pads.length) console.log(pads[0].udid + " " + pads[0].name + " (" + pads[0].rt.split(".").pop() + ")");
+            });')
+          if [ -z "$PICK" ]; then echo "::error::No iPadOS 27 iPad simulator on this Mac."; exit 1; fi
+          UDID="${PICK%% *}"
+          say "iPad: ${PICK#* }"
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID" > /dev/null
+          say "booted"
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
+          xcrun simctl ui "$UDID" appearance light
+          xcrun simctl install "$UDID" "$SIMAPP"
+          say "installed"
+          xcrun simctl launch "$UDID" com.speakethos.app
+          sleep 90
+          mkdir -p "$RUNNER_TEMP/ipad27"
+          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/ipad27/1-open.png" > /dev/null
+          say "open"
+          echo "1.0.0 opened on ${PICK#* }; the pictures are this run's ipad27 artifacts." >> "$GITHUB_STEP_SUMMARY"
+
+      # Kept at once, so a runner that dies later still leaves this picture.
+      - name: Keep the first picture
+        uses: actions/upload-artifact@v4
+        with:
+          name: ipad27-${{ github.run_number }}-open
+          path: ${{ runner.temp }}/ipad27/1-open.png
+          retention-days: 30
+
+      - name: A minute later
+        timeout-minutes: 15
+        run: |
+          sleep 60
+          xcrun simctl io "$UDID" screenshot "$RUNNER_TEMP/ipad27/2-painted.png" > /dev/null
+          echo "$(date -u +%T) painted"
+
+      - name: Keep the second picture
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ipad27-${{ github.run_number }}-painted
+          path: ${{ runner.temp }}/ipad27/2-painted.png
+          if-no-files-found: warn
+          retention-days: 30

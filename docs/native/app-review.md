@@ -199,7 +199,7 @@ On TestFlight 1.0.0 once push 2 is live (so the guest limit is 50), on Timothy's
 ## 6. The submission checklist
 
 **App information**
-- [ ] Content Rights: no third-party content (T18)
+- [x] Content Rights: no third-party content (T18, set by the API 16 Dec)
 - [x] Age rating 16+ by override; Unrestricted Web Access No (C8)
 - [x] License Agreement: Apple's standard EULA; [ ] the description links it (section 3)
 - [x] App Store Server Notifications V2, production and sandbox: https://speakethos.com/api/billing/apple/notify (T13, set by the API 15 Dec)
@@ -207,7 +207,7 @@ On TestFlight 1.0.0 once push 2 is live (so the guest limit is 50), on Timothy's
 - [x] Sign in with Apple on the App ID (T7, 14 Dec); Supabase's Apple provider with Client ID `com.speakethos.app` and the app's redirect URL (T10, Timothy)
 
 **Pricing and availability**
-- [ ] Free, Australia only (T14, C3)
+- [x] Free, Australia only (T14, C3; set by the API 16 Dec: price Free with Australia as the base, available in Australia only, new territories off)
 
 **App Privacy**
 - [ ] The listing's answers plus Purchase History (linked, App Functionality, not tracking), published (T17). The store folder's older `app-store-steps.md` step 1 says to leave Purchase History unticked; T17 replaces it.
@@ -221,20 +221,22 @@ On TestFlight 1.0.0 once push 2 is live (so the guest limit is 50), on Timothy's
 **Version 1.0.0**
 - [x] Eight screenshots at 1320 x 2868 and eight at 1206 x 2622 uploaded, the v6 set that leads with Hostile Q&A, the Q&A cut-in and the Weekly boss (#762, 16 Dec); [x] every frame on a free account
 - [ ] Description with the Premium paragraph and the two links (section 3)
-- [ ] Copyright "2026 " and the Seller name (T20)
-- [ ] Build: the new 1.0.0 by its number from the workflow's summary, never 5.1; 1.0.0 (5.1) expired (T24)
-- [ ] Release: manually release this version
+- [x] Copyright "2026 " and the Seller name (T20, already set in App Store Connect); version string 1.0.0 (set by the API 16 Dec)
+- [x] Build: 1.0.0 (18) attached (16 Dec, run 49705452998 on main 0a761932; VALID, internal TestFlight IN_BETA_TESTING; build 7 detached); [x] 1.0.0 (5.1) expired (T24, 16 Dec)
+- [x] Release: manually release this version (set by the API 16 Dec)
+- [x] Mac availability off (done by Timothy 16 Dec, #766; the API cannot read it back): App Store Connect, the app, Pricing and Availability, section "iPhone and iPad Apps on Apple Silicon Mac", untick "Make this app available", Save. App-level, so it decides 1.0.0's reach; the API (spec 4.6.1) has no field for it
+- [x] Vision Pro availability off (done by Timothy 16 Dec, #766): the same page, section "iPhone and iPad Apps on Apple Vision Pro", untick "Make this app available on Apple Vision Pro", Save
 
 **App Review Information**
 - [x] Contact; [x] Sign-in required, the guest login
-- [ ] The guest login live with S2's limit and the raised cap (section 2)
+- [x] The guest login live with S2's limit and the raised cap (section 2; live 15 Dec, cap 200, password in the Sign-In fields 16 Dec)
 - [ ] The second account ready (section 2), its email and password in the notes
-- [ ] Notes from section 1, placeholders filled, variants applied
+- [ ] Notes from section 1 pasted by the API 16 Dec with the six capitalised placeholders still in: SECOND_EMAIL, SECOND_PASSWORD, IPHONE_MODEL, IOS_VERSION, IPAD_MODEL, IPADOS_VERSION; fill them and apply any variant before submitting
 - [ ] The video attached (section 4)
 
 **Binary and server**
 - [ ] 1.0.0 with the Sign in with Apple entitlement verified by the workflow, no ITMS-91053 or ITMS-91061 mail, portrait, the new mic string, link previews off
-- [ ] T8: `APPLE_TEAM_ID`, `APPLE_SIWA_KEY_ID`, `APPLE_SIWA_KEY_P8` in Vercel production (the revoke at deletion), and `curl https://speakethos.com/api/auth/apple/token` answers `{"configured":true}`. A blocker: without it deleting an Apple account revokes nothing (5.1.1(v)), and leg 14 must be run on an account made after it
+- [x] T8 (16 Dec, `{"configured":true}`): `APPLE_TEAM_ID`, `APPLE_SIWA_KEY_ID`, `APPLE_SIWA_KEY_P8` in Vercel production (the revoke at deletion), and `curl https://speakethos.com/api/auth/apple/token` answers `{"configured":true}`. A blocker: without it deleting an Apple account revokes nothing (5.1.1(v)), and leg 14 must be run on an account made after it
 - [ ] `APPLE_SANDBOX_ACCOUNTS` in Vercel production lists the second account's address (before T26); `APPLE_SANDBOX_OPEN=1` from submission to approval, then removed (section 2)
 - [ ] T9: the relay registration, and one mail to a Hide My Email address arrives (leg 10)
 - [ ] Vercel Pro, so a failure seen in review can still be read in the logs the next day (T28); the firewall exemptions (T21)
@@ -270,7 +272,7 @@ Designed here, built only on this rejection; about a day.
 
 ## 8. Version 1.0.1: the Premium sheet v2 and its free trial
 
-Written 16 Dec 2026 for paywall v2 (docs/paywall-v2/plan.md, DECISIONS #764 to #775). 1.0.1 is the first build whose shell says `EthosApp/1.0.1`, the only shell `NEXT_PUBLIC_APP_PAYWALL_V2=new-shell` draws v2 in, so the build App Review reads these notes for is the only one that shows it (#631, 2.3.1(a), 2.5.19). The steps around the submission, each on Timothy's go, are in `future.md` (Waiting on Timothy, Paywall v2) and plan section 6.
+Written 16 Dec 2026 for paywall v2 (docs/paywall-v2/plan.md, DECISIONS #764, #767 to #777). 1.0.1 is the first build whose shell says `EthosApp/1.0.1`, the only shell `NEXT_PUBLIC_APP_PAYWALL_V2=new-shell` draws v2 in, so the build App Review reads these notes for is the only one that shows it (#631, 2.3.1(a), 2.5.19). The steps around the submission, each on Timothy's go, are in `future.md` (Waiting on Timothy, Paywall v2) and plan section 6.
 
 ### The notes
 

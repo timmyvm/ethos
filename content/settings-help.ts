@@ -90,21 +90,26 @@ export const ENDING_CANCEL_ANSWER = "Your plan is already set to end. Settings, 
  * The same for a web plan whose renewal was declined and which was then
  * cancelled (#806): its row says "Card declined, set to end" ("Payment
  * declined" in the app) with no date, since the end waits on the retried
- * renewal. Manage plan has the date and what it waits on
- * (lib/plan-view.ts declinedEndingLine: "Premium runs to 26 Dec if the
- * renewal goes through").
+ * renewal. Manage plan has the date and what it waits on, on the web
+ * (lib/plan-view.ts `declinedEndingLine`: "Premium runs to 26 Dec if
+ * month 4's A$9.99 goes through") and in the app (`appPlanWords`, through
+ * `declinedEndingApp`: "Premium runs to 26 Dec if the renewal goes
+ * through").
  */
 export const DECLINED_ENDING_CANCEL_ANSWER = "Your plan is already set to end. Settings, Plan, Manage plan says when.";
 
 /**
  * Help's answer while Premium a paid plan wrote outlives its plan's row
- * (#805): an App Store plan past its end whose expiry notice from Apple is
- * late or being retried, or a refund or a web plan Stripe ended whose
+ * (#805): an App Store plan set to end and past it, whose expiry notice
+ * from Apple is late or being retried, or a refund or a web plan Stripe ended whose
  * Premium clear failed. The profile still says Premium, with the end every
  * paid source writes (lib/billing.ts writePaidPremium: the paid time plus 3
  * days), so it is never a code's, which has no end (app/api/redeem), and
- * never "free". Settings, Plan has no Manage plan for it then, so the true
- * answer is that the record is catching up and where to ask.
+ * never "free". Settings, Plan has no Manage plan for it then and reads
+ * "Premium, updating" (lib/plan-view.ts `SETTLING_ROW`, #810), so the true
+ * answer is that the record is catching up and where to ask. An App Store
+ * plan past its end that Apple may still renew is not this: it is Apple's
+ * (lib/plan-view.ts `settledPlan`, #809).
  */
 export const SETTLING_CANCEL_ANSWER = `Your plan is being updated. Ask at ${SUPPORT_EMAIL} for help.`;
 

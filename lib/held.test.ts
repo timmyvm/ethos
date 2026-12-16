@@ -5,12 +5,14 @@ import {
   PROFILE_KEY,
   forget,
   forgetBalance,
+  forgetFlight,
   forgetProfile,
   forgetRecordings,
   held,
   heldFor,
   heldMark,
   hold,
+  once,
   resetHeld,
 } from "./held";
 import { REVALIDATE_GAP_MS, revalidateDue } from "./use-revalidate";
@@ -91,6 +93,25 @@ describe("what this visit last read", () => {
     forgetProfile();
     expect(held(PROFILE_KEY)).toBeUndefined();
     expect(held("spine")).toEqual([1]);
+  });
+
+  it("a retry lets go of the request out under a key and nothing else (#808)", async () => {
+    hold(PROFILE_KEY, { premium: true }, heldMark());
+    const mark = heldMark();
+    let asked = 0;
+    const stalled = once(PROFILE_KEY, () => {
+      asked++;
+      return new Promise<unknown>(() => {});
+    });
+    expect(once(PROFILE_KEY, () => Promise.resolve("shared?"))).toBe(stalled);
+    forgetFlight(PROFILE_KEY);
+    // The next asker makes its own request.
+    expect(await once(PROFILE_KEY, () => Promise.resolve("fresh"))).toBe("fresh");
+    expect(asked).toBe(1);
+    // What was held stands, and a read begun before still lands.
+    expect(held(PROFILE_KEY)).toEqual({ premium: true });
+    hold("lexicon:100", ["before"], mark);
+    expect(held("lexicon:100")).toEqual(["before"]);
   });
 
   it("coins spent drop the balance and the freezes it may have bought", () => {

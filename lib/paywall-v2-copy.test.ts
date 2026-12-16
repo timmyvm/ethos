@@ -29,8 +29,9 @@ import {
   SETTLING_CANCEL_ANSWER,
   WEB_CANCEL_ANSWER,
 } from "@/content/settings-help";
-import { appConfirmBody, appPlanWords, appSettingsLine, DECLINED_CANCEL, declinedEndingLine, PENDING_LINE, planView, settingsLine, type PlanView } from "./plan-view";
+import { appConfirmBody, appPlanWords, appSettingsLine, billedByApple, DECLINED_CANCEL, declinedEndingLine, PENDING_LINE, planView, settingsLine, settledPlan, SETTLING_ROW, type PlanView } from "./plan-view";
 import type { AppleRow, BillingRow, ProfileRow } from "./client-data";
+import { APPLE_STATUS, PREMIUM_BACKSTOP_MS, appleStatusAt } from "./apple-plan";
 import {
   BUSY_WINDOW_DAYS,
   CANCEL_ANSWER,
@@ -561,8 +562,8 @@ describe("Help's How do I cancel Premium? by where Premium came from", () => {
     const past = new Date(now - 3_600_000).toISOString();
     const rows: [string, BillingRow | null, AppleRow | null][] = [
       ["an App Store plan past its end", null, { ...APPLE, expires_at: past, auto_renew: false }],
-      ["an App Store plan past its end that would renew", null, { ...APPLE, expires_at: past }],
       ["an App Store plan refunded", null, { ...APPLE, revoked_at: past }],
+      ["an App Store plan refunded that would have renewed", null, { ...APPLE, expires_at: past, revoked_at: past }],
       ["a web plan Stripe ended", { ...STRIPE, status: "canceled", current_period_end: past, next_price_cents: null }, null],
       ["no plan row at all", null, null],
     ];
@@ -588,6 +589,48 @@ describe("Help's How do I cancel Premium? by where Premium came from", () => {
     planRead.apple = () => Promise.resolve(APPLE);
     expect((await readHelpPlan()).kind).toBe("apple");
     expect(SETTLING_CANCEL_ANSWER).toBe("Your plan is being updated. Ask at hello@speakethos.com for help.");
+  });
+
+  /*
+   * An App Store plan past its end with auto-renew on (the eighth review's
+   * F3-2, #809): Apple renewed it a day before, or is retrying the charge,
+   * and the notice saying so has not landed. It is live and billing through
+   * Apple, so it is cancelled in Apple's subscriptions, which Settings,
+   * Plan's Manage plan opens: Billed by Apple, with no date. Only while the
+   * row's own backstop runs (its end plus the 3 days every paid source
+   * adds, lib/billing.ts writePaidPremium), so an App Store plan that ended
+   * long ago never speaks for Premium from a code or a web plan. Beside a
+   * code's Premium the same: Apple bills it alongside (writePaidPremium
+   * leaves a code's Premium as it is), as it did while the row ran.
+   */
+  it("an App Store plan past its end that would renew is Apple's, in Apple's words, never 'being updated'", async () => {
+    const now = Date.now();
+    const PAID: ProfileRow = { ...ON, premium_until: new Date(now + 2 * 86_400_000).toISOString() };
+    const past = new Date(now - 3_600_000).toISOString();
+    for (const row of [{ ...APPLE, expires_at: past }, { ...APPLE, expires_at: past, in_trial: true }, { ...APPLE, expires_at: new Date(now - 2.9 * 86_400_000).toISOString() }]) {
+      planRead.profile = () => Promise.resolve(PAID);
+      planRead.billing = () => Promise.resolve(null);
+      planRead.apple = () => Promise.resolve(row);
+      const view = await readHelpPlan();
+      expect([view.kind, view.kind === "apple" ? view.apple?.state : null]).toEqual(["apple", "on"]);
+      expect(both(view)).toEqual([NATIVE_CANCEL_ANSWER_TRIAL, NATIVE_CANCEL_ANSWER_TRIAL]);
+      expect(view.kind === "apple" && appSettingsLine(view, new Date(now), true)).toBe("Billed by Apple");
+    }
+    // A web plan Stripe ended beside it is still Apple's: the App Store row may renew.
+    planRead.billing = () => Promise.resolve({ ...STRIPE, status: "canceled", current_period_end: past });
+    expect((await readHelpPlan()).kind).toBe("apple");
+    // An App Store row that ended before its backstop could cover today speaks for nothing.
+    const long = { ...APPLE, expires_at: new Date(now - 3.1 * 86_400_000).toISOString() };
+    planRead.billing = () => Promise.resolve(null);
+    planRead.apple = () => Promise.resolve(long);
+    expect((await readHelpPlan()).kind).toBe("settling");
+    planRead.profile = () => Promise.resolve(ON);
+    expect((await readHelpPlan()).kind).toBe("code");
+    // A code's Premium beside a row that would renew: Apple may still be charging, so Apple's way, as while the row ran.
+    planRead.apple = () => Promise.resolve({ ...APPLE, expires_at: past });
+    expect((await readHelpPlan()).kind).toBe("apple");
+    planRead.apple = () => Promise.resolve({ ...APPLE });
+    expect((await readHelpPlan()).kind).toBe("apple");
   });
 
   it("every plan Settings, Plan can draw gets a line, so Help's held row is always replaced by a row: only unknown is null", () => {
@@ -617,7 +660,7 @@ describe("Help's How do I cancel Premium? by where Premium came from", () => {
     for (const native of [true, false]) expect(helpCancelAnswer({ kind: "settling" }, native)).toBe(SETTLING_CANCEL_ANSWER);
   });
 
-  it("Premium with an end never hears the code's line, whatever rows stand beside it; Premium with none hears it only where no plan runs", async () => {
+  it("Premium with an end never hears the code's line, whatever rows stand beside it; Premium with none hears it exactly where no plan runs", async () => {
     const now = Date.now();
     const PAID: ProfileRow = { ...ON, premium_until: new Date(now + 2 * 86_400_000).toISOString() };
     const past = new Date(now - 3_600_000).toISOString();
@@ -638,7 +681,12 @@ describe("Help's How do I cancel Premium? by where Premium came from", () => {
       { ...APPLE, revoked_at: past },
       { ...APPLE, status: 3, expires_at: past, billing_retry: true, grace_until: new Date(now + 86_400_000).toISOString() },
       { ...APPLE, status: 3, expires_at: past, billing_retry: true },
+      { ...APPLE, expires_at: new Date(now - 30 * 86_400_000).toISOString() },
     ];
+    /* Stripe's statuses a plan surface draws as a plan (lib/plan-view.ts STATUS_KIND), said here on their own. */
+    const LIVE_STRIPE = ["active", "trialing", "past_due", "unpaid", "incomplete"];
+    let codes = 0;
+    let others = 0;
     for (const billing of billings) {
       for (const apple of apples) {
         const name = `${billing?.status ?? "no billing"}${billing?.cancel_at_period_end ? " set to end" : ""}, ${apple === null ? "no App Store row" : apple === "billed" ? "billed" : `App Store ${apple.expires_at === past ? "past its end" : "running"}${apple.revoked_at ? " refunded" : ""}`}`;
@@ -647,11 +695,62 @@ describe("Help's How do I cancel Premium? by where Premium came from", () => {
         planRead.profile = () => Promise.resolve(PAID);
         const paid = await readHelpPlan();
         for (const native of [true, false]) expect(helpCancelAnswer(paid, native), name).not.toBe(CODE_CANCEL_ANSWER);
+        // Premium with no end (a code's) is a code exactly where no plan runs
+        // or may still renew, by an oracle of its own (the eighth review's
+        // F3-4): no Stripe status a plan surface draws, an App Store row that
+        // is neither active, nor in grace, nor being retried, nor "billed",
+        // and none past its end that Apple may still renew inside its
+        // backstop (#809). The kind and the code's line are both held to it.
         planRead.profile = () => Promise.resolve(ON);
         const given = await readHelpPlan();
-        if (helpCancelAnswer(given, true) === CODE_CANCEL_ANSWER) expect(given.kind, name).toBe("code");
+        const stripeRuns = billing !== null && LIVE_STRIPE.includes(String(billing.status));
+        const appleRuns =
+          apple === "billed" ||
+          (apple !== null && [APPLE_STATUS.active, APPLE_STATUS.gracePeriod, APPLE_STATUS.billingRetry].includes(appleStatusAt(apple, new Date(now)) as 1 | 3 | 4));
+        const mayRenew = apple !== null && apple !== "billed" && apple.auto_renew && !apple.revoked_at && Date.parse(apple.expires_at as string) + PREMIUM_BACKSTOP_MS > now;
+        const code = !stripeRuns && !appleRuns && !mayRenew;
+        expect(given.kind === "code", name).toBe(code);
+        for (const native of [true, false]) expect(helpCancelAnswer(given, native) === CODE_CANCEL_ANSWER, `${name} ${native}`).toBe(code);
+        codes += code ? 1 : 0;
+        others += code ? 0 : 1;
       }
     }
+    // Both sides of the rule were reached.
+    expect(codes).toBeGreaterThan(0);
+    expect(others).toBeGreaterThan(0);
+  });
+
+  /*
+   * Settings, Plan says what Help says (the eighth review's F3-3, #810):
+   * both read planView through lib/plan-view.ts `settledPlan`, so for every
+   * profile, billing row and App Store row that answered, the page's plan
+   * and Help's are the same, and Settings, Plan reads "Premium, from a
+   * code" only beside the code's answer.
+   */
+  it("Settings, Plan's plan is Help's for every row that answered, and 'from a code' only beside the code's answer", async () => {
+    const now = Date.now();
+    const today = new Date(now);
+    const past = new Date(now - 3_600_000).toISOString();
+    const PAID: ProfileRow = { ...ON, premium_until: new Date(now + 2 * 86_400_000).toISOString() };
+    const billings: (BillingRow | null)[] = [null, STRIPE, { ...STRIPE, status: "canceled", current_period_end: past }];
+    const apples: (AppleRow | null | "billed")[] = [null, "billed", APPLE, { ...APPLE, expires_at: past }, { ...APPLE, expires_at: past, auto_renew: false }, { ...APPLE, revoked_at: past }];
+    for (const profile of [ON, PAID, OFF]) {
+      for (const billing of billings) {
+        for (const apple of apples) {
+          planRead.profile = () => Promise.resolve(profile);
+          planRead.billing = () => Promise.resolve(billing);
+          planRead.apple = () => Promise.resolve(apple);
+          const help = await readHelpPlan();
+          const page = settledPlan(planView(profile, billing, today, apple), profile, apple, today);
+          const name = `${profile.premium_until ? "paid" : profile.premium ? "code" : "free"}, ${billing?.status ?? "no billing"}, ${apple === null ? "no App Store row" : apple === "billed" ? "billed" : JSON.stringify([apple.expires_at === past, apple.auto_renew, !!apple.revoked_at])}`;
+          expect(page.kind, name).toBe(help.kind);
+          expect(page.kind === "code", name).toBe(helpCancelAnswer(help, true) === CODE_CANCEL_ANSWER);
+        }
+      }
+    }
+    expect(SETTLING_ROW).toBe("Premium, updating");
+    expect(appSettingsLine(billedByApple(), today, true)).toBe("Billed by Apple");
+    expect(settingsLine(billedByApple(), today)).toBe("Billed by Apple");
   });
 
   it("calls Premium a code only once the App Store's row has answered: a failed App Store read leaves it unknown", async () => {

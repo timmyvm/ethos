@@ -27,11 +27,11 @@ import {
 } from "@/content/settings-help";
 import { FREE_DAYS } from "./allowance-copy";
 import { fetchApplePlan, fetchBilling, fetchProfile, fetchRepSpine, heldSpine, type ProfileRow, type RepSpine } from "./client-data";
-import { forgetProfile } from "./held";
+import { PROFILE_KEY, forgetFlight } from "./held";
 import { READ_TIMEOUT_MS, withTimeout } from "./load";
 import { DAILY_GRANT } from "./metering";
 import { own } from "./own-rows";
-import { DECLINED_CANCEL, PENDING_LINE, planView, shortDate, type PlanView } from "./plan-view";
+import { DECLINED_CANCEL, PENDING_LINE, planView, settledPlan, shortDate, type PlanView, type SettledPlan } from "./plan-view";
 import { currentSession, supabaseBrowser } from "./supabase-browser";
 import type { TrialFacts } from "./native-store";
 import { cancelBy, shownEnd, type PeriodLike, type TrialLength } from "./trial";
@@ -194,11 +194,12 @@ export async function readPremiumWay(profile: ProfileRow): Promise<PremiumWay> {
 }
 
 /**
- * The plan as Help reads it: as Settings, Plan does, or `settling`, Premium
- * a paid plan wrote that outlives its plan's row while the plan's news is
- * on its way (#805), which planView alone would call a code.
+ * The plan as Help reads it: as Settings, Plan does (lib/plan-view.ts
+ * `settledPlan`), or `settling`, Premium a paid plan wrote that outlives
+ * its plan's row while the plan's news is on its way (#805), which
+ * planView alone would call a code.
  */
-export type HelpPlan = PlanView | { kind: "settling" };
+export type HelpPlan = SettledPlan;
 
 /**
  * Help's read of where Premium came from (#800): the profile, the billing
@@ -207,27 +208,28 @@ export type HelpPlan = PlanView | { kind: "settling" };
  * code its Premium is free, so an App Store row that couldn't be read
  * (undefined, lib/client-data.ts `fetchApplePlan`) leaves it unknown,
  * and Help offers the read again rather than call a subscription free.
- * And only where Premium has no end (#805): app/api/redeem writes a code's
- * with none, and every paid source writes its paid time plus 3 days
- * (lib/billing.ts writePaidPremium), so Premium with an end and no plan
- * that runs is a paid plan whose row has moved on first (Apple's expiry
- * notice late, or the Premium clear after a refund or Stripe's end
- * failed): `settling`.
+ * And only as Settings, Plan says it (lib/plan-view.ts `settledPlan`):
+ * an App Store row past its end that Apple may still renew is Apple's
+ * (#809), and Premium with an end and no plan that runs is a paid plan
+ * whose row has moved on first: `settling` (#805).
  *
- * `again` is Try again's read (#807): the profile's read still out is
- * dropped first (lib/held.ts `forgetProfile`), so a request that stalled
- * when the connection did is asked afresh rather than shared, and the row
- * lands as soon as the connection is back. Help's first read shares
- * whatever read is already out.
+ * `again` is Try again's read (#807): the profile's request still out is
+ * no longer shared (lib/held.ts `forgetFlight`), so a request that stalled
+ * when the connection did is asked afresh, and the row lands as soon as
+ * the connection is back. Only that request is let go (#808): the held
+ * profile, the record kept between opens and every other read in flight
+ * stay, so a Try again that fails offline takes nothing from the other
+ * screens. Help's first read shares whatever read is already out.
  */
 export async function readHelpPlan(again = false): Promise<HelpPlan> {
-  if (again) forgetProfile();
+  if (again) forgetFlight(PROFILE_KEY);
   const { p, billing, apple } = await planReads(withTimeout(fetchProfile(), READ_TIMEOUT_MS).catch(() => undefined));
-  const view = planView(p, billing, new Date(), apple);
+  const now = new Date();
+  const view = planView(p, billing, now, apple);
   if (view.kind !== "code") return view;
   /* An unread billing row is planView's unknown. */
-  if (apple === undefined) return planView(p, undefined, new Date(), apple);
-  return p?.premium_until ? { kind: "settling" } : view;
+  if (apple === undefined) return planView(p, undefined, now, apple);
+  return settledPlan(view, p, apple, now);
 }
 
 /** How a declined web plan is cancelled: the web path, then what its confirm says the cancel does. */

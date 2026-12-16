@@ -21,10 +21,11 @@ import { remindersOffered } from "@/lib/native-reminders";
  * came from (#800), as the have shelf answers it: the plan is read once
  * at mount, and until it lands the question's row is held as a bar, so
  * no answer for another source is ever in the page. Every source has an
- * answer (#802, #805, #806), so the held row is always replaced by a row
- * of its height and nothing under it moves; a read that failed puts Try
- * again in the row's place, at the same height, and Try again asks for the
- * profile afresh, never sharing a request that stalled (#807).
+ * answer (#802, #805, #806, #809), so the held row is always replaced by a
+ * row of its height and nothing under it moves; a read that failed puts
+ * Try again in the row's place, at the same height, and Try again asks for
+ * the profile afresh, never sharing a request that stalled (#807), and
+ * lets go of nothing else (#808).
  */
 export default function HelpPage() {
   /* Inside the iPhone app the reminder's answer names no Home Screen (#570). */
@@ -33,7 +34,7 @@ export default function HelpPage() {
   const reminders = !native || remindersOffered() !== "no";
   /** Where Premium came from, as Settings, Plan reads it; undefined while it is read. */
   const [view, setView] = useState<HelpPlan | undefined>(undefined);
-  /** Each Try again reads the plan afresh, a profile read still out included (#807). */
+  /** Each Try again reads the plan afresh, past a profile request still out (#807, #808). */
   const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;

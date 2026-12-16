@@ -64,7 +64,11 @@
  * its place while the plan is read and offering Try again where the read
  * fails (#802), calling Premium a code's only where it has no end
  * (#805), sending a declined plan set to end to Manage plan (#806), and
- * asking for a stalled profile afresh on Try again (#807). The have shelf's
+ * asking for a stalled profile afresh on Try again (#807) while keeping
+ * the profile kept between opens when it fails offline (#808), and giving
+ * an App Store plan past its end that Apple may renew Apple's answer
+ * (#809); Settings, Plan says what Help says for Premium planView reads as
+ * a code (#810). The have shelf's
  * refund and cancel answers follow who took the payment, a declined web
  * plan included (#796). GOLDEN_WRITE writes the Terms golden only from a
  * build with both flags unset.
@@ -795,10 +799,11 @@ if (process.env.GOLDEN_WRITE !== "1") {
 // was declined, and for a code, which has no plan (Settings, Plan:
 // "Premium, from a code", no Manage plan), what is true of its Premium
 // (#802). Premium a paid plan wrote, outliving its plan's row while the
-// plan's news is on its way, is never told it is a code's (#805), and a
-// declined plan set to end is sent to Manage plan, where its date is
-// (#806). Every frame is watched: an answer drawn for one frame inside a
-// closed question is still caught.
+// plan's news is on its way, is never told it is a code's (#805), and an
+// App Store plan past its end that Apple may still renew or be retrying is
+// sent to Apple's subscriptions (#809); a declined plan set to end is sent
+// to Manage plan, where its date is (#806). Every frame is watched: an
+// answer drawn for one frame inside a closed question is still caught.
 if (process.env.GOLDEN_WRITE !== "1") {
   const APPLE_WAY = "Settings, Plan, Manage plan, then Manage subscription, which opens Apple's subscriptions. Cancel there. Cancelled in a free trial, Premium runs to the trial's last day. A paid month runs to its end.";
   const WEB_WAY = "Settings, Plan, Manage plan, then Cancel plan. Premium runs to the end of the month you paid for.";
@@ -813,6 +818,7 @@ if (process.env.GOLDEN_WRITE !== "1") {
     { name: "a web plan", plan: "active3", want: WEB_WAY },
     { name: "a web plan whose renewal was declined", plan: "pastdue", want: DECLINED_WAY },
     { name: "an App Store plan past its end, Apple's notice on its way", plan: "free", apple: "lapsed", want: SETTLING_WAY },
+    { name: "an App Store plan past its end that Apple may renew, its notice on its way", plan: "free", apple: "lapsedRenews", want: APPLE_WAY },
     { name: "a web plan Stripe ended, its Premium not yet cleared", plan: "lapsed", want: SETTLING_WAY },
     { name: "a declined web plan set to end", plan: "pastdueending", want: DECLINED_ENDING_WAY },
   ];
@@ -865,6 +871,7 @@ if (process.env.GOLDEN_WRITE !== "1") {
     { name: "an App Store plan", plan: "free", apple: "renews", want: APPLE_WAY },
     { name: "an App Store plan set to end", plan: "free", apple: "ending", want: ENDING_WAY },
     { name: "an App Store plan past its end, Apple's notice on its way", plan: "free", apple: "lapsed", want: SETTLING_WAY },
+    { name: "an App Store plan past its end that Apple may renew", plan: "free", apple: "lapsedRenews", want: APPLE_WAY },
     { name: "a web plan", plan: "active3", want: WEB_WAY },
     { name: "a web plan set to end", plan: "ending", want: ENDING_WAY },
     { name: "a web plan Stripe ended, its Premium not yet cleared", plan: "lapsed", want: SETTLING_WAY },
@@ -1006,6 +1013,106 @@ if (process.env.GOLDEN_WRITE !== "1") {
     ok(`${what}: the landed row is the code's answer`, at >= 0 && main.slice(at + "How do I cancel Premium?".length).trimStart().startsWith(CODE_WAY), at >= 0 ? main.slice(at, at + 120) : "(no question)");
     ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
     await context.close();
+  }
+}
+
+// Help's Try again offline (#808; the eighth review's F3-1). #807's Try
+// again dropped the profile with lib/held.ts `forgetProfile`, which also
+// deletes the profile from the record kept between opens (rule 4, #508):
+// offline, the new read failed and nothing put it back, so every tab and
+// the next cold open lost the kept name and plan. Try again now lets go
+// of the request still out and nothing else. Help opens online once (the
+// profile is read and kept), then the phone goes offline: a reload fails
+// every read, Try again fails again, and the kept profile must stand.
+if (process.env.GOLDEN_WRITE !== "1") {
+  const kept = (page) =>
+    page.evaluate(() => {
+      try {
+        return JSON.parse(localStorage.getItem("ethos.held") ?? "null")?.items?.profile ?? null;
+      } catch {
+        return null;
+      }
+    });
+  for (const app of [true, false]) {
+    const what = `${app ? "store 1.0" : "web"}, Help's row, Try again offline`;
+    const { context, page, errors } = await open({ app, plan: "code", store: app ? {} : null });
+    const net = { offline: false };
+    await context.route("http://supabase.local/rest/v1/**", (route) => (net.offline ? route.abort("internetdisconnected") : route.fallback()));
+    await page.goto(`${BASE}/settings/help`);
+    await page.waitForSelector('[data-look="help-q-held"]', { state: "detached", timeout: 15000 }).catch(() => {});
+    await sleep(500);
+    const before = await kept(page);
+    ok(`${what}: online, the profile is kept between opens`, before?.premium === true, JSON.stringify(before));
+    net.offline = true;
+    await page.reload();
+    const retry = page.locator('[data-look="help-q-retry"]');
+    const failed = await retry.waitFor({ timeout: 15000 }).then(() => true, () => false);
+    ok(`${what}: offline, the row offers Try again`, failed);
+    const pressed = await retry
+      .locator("button", { hasText: "Try again" })
+      .click({ timeout: 3000 })
+      .then(() => true, () => false);
+    const again = await page
+      .waitForSelector('[data-look="help-q-retry"]', { timeout: 15000 })
+      .then(() => true, () => false);
+    await sleep(300);
+    const after = await kept(page);
+    ok(`${what}: Try again fails again, and the profile kept between opens stands`, pressed && again && after?.premium === true, `pressed ${pressed}, retry ${again}, kept ${JSON.stringify(after)}`);
+    // App errors only: the refused requests are the network's, not the page's.
+    ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+    await context.close();
+  }
+}
+
+// Settings, Plan says what Help says (#809, #810; the eighth review's
+// F3-2 and F3-3). planView reads Premium with no plan that runs as a code,
+// and Settings, Plan said "Premium, from a code" to paid Premium whose
+// row moved on first, while Help said "Your plan is being updated". Both
+// now share lib/plan-view.ts `settledPlan`: a code is "Premium, from a
+// code"; Premium with an end and no plan that runs is "Premium, updating",
+// with nothing to manage; an App Store plan past its end that Apple may
+// still renew is Billed by Apple, and Manage plan opens Apple's
+// subscriptions, the way Help gives. Every frame is watched for "from a
+// code".
+if (process.env.GOLDEN_WRITE !== "1") {
+  const flat = (t) => (t ?? "").replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim();
+  const CODE = "Premium, from a code";
+  const SETTLING = "Premium, updating";
+  const SOURCES = [
+    { name: "Premium from a code", plan: "code", row: CODE, manage: false },
+    { name: "an App Store plan past its end, Apple's notice on its way", plan: "free", apple: "lapsed", row: SETTLING, manage: false },
+    { name: "a web plan Stripe ended, its Premium not yet cleared", plan: "lapsed", row: SETTLING, manage: false },
+    { name: "an App Store plan past its end that Apple may renew", plan: "free", apple: "lapsedRenews", row: "Billed by Apple", manage: true },
+  ];
+  for (const app of [true, false]) {
+    for (const source of SOURCES) {
+      const what = `${app ? "store 1.0" : "web"}, Settings, Plan, ${source.name}`;
+      const store = app ? (source.apple ? { apple: source.apple } : {}) : null;
+      const { context, page, errors } = await open({ app, plan: source.plan, store, watchMain: true });
+      if (!app && source.apple) await appleRoutes(context, { apple: source.apple });
+      await page.goto(`${BASE}/settings/plan`);
+      await settle(page);
+      await sleep(600);
+      const main = flat(await said(page, "main"));
+      const ever = flat(await page.evaluate(() => window.__everSaid ?? ""));
+      const managing = await page.locator('[data-look="manage-plan"]').count();
+      ok(`${what}: the plan row says "${source.row}"`, main.includes(source.row), main.slice(0, 220));
+      if (source.row !== CODE) ok(`${what}: from the first frame, never "${CODE}"`, !ever.includes(CODE), (ever.match(/.{0,60}Premium, from a code.{0,20}/) ?? [""])[0]);
+      ok(`${what}: ${source.manage ? "Manage plan, as Help's answer says" : "nothing to manage"}`, source.manage ? managing === 1 : managing === 0, `${managing} manage-plan rows`);
+      if (source.manage) {
+        await page.locator('[data-look="manage-plan"]').first().click({ timeout: 5000 }).catch(() => {});
+        const opened = await page
+          .getByRole("button", { name: /Manage subscription/ })
+          .first()
+          .waitFor({ timeout: 5000 })
+          .then(() => true, () => false);
+        const sheet = flat(await said(page, "body"));
+        ok(`${what}: Manage plan offers Apple's Manage subscription, never Cancel plan`, opened && !/Cancel plan/.test(sheet), sheet.slice(sheet.indexOf("Manage subscription") - 80, sheet.indexOf("Manage subscription") + 80));
+      }
+      ok(`${what}: no em dash`, !/\u2014|\u2013/.test(main));
+      ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+      await context.close();
+    }
   }
 }
 

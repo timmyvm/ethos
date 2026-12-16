@@ -8,7 +8,7 @@ import { BILLING_KEY, hold } from "./held";
 import { withTimeout, READ_TIMEOUT_MS } from "./load";
 import { isNativeApp } from "./native";
 import { STORE_CONFIRMED_EVENT, heldIntroPeriod, onIntroPeriod, premiumIntroPeriod } from "./native-store";
-import { planView, trialWordsHere, type PlanView } from "./plan-view";
+import { planView, settledPlan, trialWordsHere, type PlanView, type SettledPlan } from "./plan-view";
 import { markCheckoutSeen, takeDrop } from "./price-drop";
 import { checkoutOutcome, readReturn, withoutReturn, type Arrival, type StripeReturn } from "./plan-return";
 import { rowTrialEnd, sandboxTrialRow, type PeriodLike } from "./trial";
@@ -39,6 +39,14 @@ export const REREAD_AFTER_MS = 4000;
 
 export interface Plan {
   view: PlanView;
+  /**
+   * The plan as Settings, Plan says it (lib/plan-view.ts `settledPlan`,
+   * #809, #810): `view`, except where planView reads a code: an App Store
+   * plan past its end that Apple may still renew is Billed by Apple, and
+   * Premium with an end and no plan that runs is `settling`, so the page
+   * and Help say the same for the same account.
+   */
+  settled: SettledPlan;
   /** This device's today, from the first effect on; null on the server render. */
   today: Date | null;
   /**
@@ -251,9 +259,13 @@ export function usePlan(profile: ProfileRead = null): Plan {
     [profileRow, billing, today, apple, trialShown]
   );
   const now = useMemo(() => planNow(drawn, today, waiting), [drawn, today, waiting]);
+  const settled = useMemo(
+    () => (now.today ? settledPlan(now.view, profileRow, apple, now.today) : now.view),
+    [now, profileRow, apple]
+  );
 
   // Failed is the drawn plan's: a trial held for its period has been read.
-  return { view: now.view, today: now.today, failed: planFailed(drawn, failed, billing, profile), retry, reread, adopt };
+  return { view: now.view, settled, today: now.today, failed: planFailed(drawn, failed, billing, profile), retry, reread, adopt };
 }
 
 /**

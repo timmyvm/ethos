@@ -24,7 +24,7 @@ import {
 } from "@/lib/native-reminders";
 import { SHEET_V2_COPY, cancelByLine, remindLabel, reminderSetLine } from "@/lib/paywall-v2-copy";
 import { keepPlanHint, readPlanHint, settingsRowSlot } from "@/lib/plan-hint";
-import { STORE_COPY, otherAccountLine, trialWordsHere, type PlanView } from "@/lib/plan-view";
+import { SETTLING_ROW, STORE_COPY, otherAccountLine, trialWordsHere, type PlanView } from "@/lib/plan-view";
 import { formatHour } from "@/lib/time-label";
 import { cancelBy, cancelByLabel } from "@/lib/trial";
 import { usePlan, useStripeReturn, useStripeReturns, type ProfileRead } from "@/lib/use-plan";
@@ -106,9 +106,14 @@ export default function PlanPage() {
       .then(setProfileRead)
       .catch(() => setProfileRead("failed"));
   }, []);
+  /* What the page draws: Help's rule where planView reads a code
+     (lib/plan-view.ts `settledPlan`, #809, #810). A plan that is
+     catching up keeps planView's view for everything it decides. */
+  const settled = plan.settled;
+  const view = settled.kind === "settling" ? plan.view : settled;
   useEffect(() => {
-    if (plan.today) keepPlanHint(plan.view, plan.failed);
-  }, [plan.view, plan.failed, plan.today]);
+    if (plan.today) keepPlanHint(view, plan.failed);
+  }, [view, plan.failed, plan.today]);
 
   /* The trial that renews, on a surface that may say it: its end (the
      row's period end, Apple's signed expiry; in Sandbox the customer's,
@@ -118,7 +123,7 @@ export default function PlanPage() {
   const trialBy = trial && plan.today ? cancelBy(trial, plan.today) : null;
 
   const signedIn = account?.kind === "account";
-  const slot = settingsRowSlot({ view: plan.view, ready: plan.today !== null, failed: plan.failed, hint, signedIn });
+  const slot = settingsRowSlot({ view, ready: plan.today !== null, failed: plan.failed, hint, signedIn });
   const known = plan.today !== null && plan.view.kind !== "unknown";
 
   return (
@@ -153,13 +158,17 @@ export default function PlanPage() {
           <SettingsPlanRowSkeleton />
         ) : slot === "row" && plan.today ? (
           <>
-            <SettingsPlanRow view={plan.view} today={plan.today} onOpen={() => setManaging(true)} arrive={hint ? "line" : "row"} />
+            <SettingsPlanRow view={view} today={plan.today} onOpen={() => setManaging(true)} arrive={hint ? "line" : "row"} />
             {native && trial && trialBy && (
               <TrialReminderRow end={trial} by={trialBy} environment={plan.view.apple?.sandbox ? "Sandbox" : undefined} />
             )}
           </>
         ) : !known ? (
           <InfoRowSkeleton />
+        ) : settled.kind === "settling" ? (
+          /* Paid Premium whose plan's row moved on first (#805): never a
+             code's. Help says "Your plan is being updated" beside it. */
+          <InfoRow label="Plan" value={SETTLING_ROW} />
         ) : plan.view.kind === "code" ? (
           <InfoRow label="Plan" value="Premium, from a code" />
         ) : (
@@ -189,7 +198,7 @@ export default function PlanPage() {
 
       {managing && plan.today && (
         <ManageSheet
-          view={plan.view}
+          view={view}
           today={plan.today}
           onClose={() => setManaging(false)}
           onPlan={(row, premium) => plan.adopt(row, premium)}

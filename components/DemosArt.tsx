@@ -199,6 +199,10 @@ export function DemosArt({
   const loop = LOOP[pose];
   return (
     <div
+      /* Every Demos on a page is found by this, so one rule can step him
+         off where another moment has him (app/globals.css,
+         `data-premium-moment`: the Premium sheet's trial "You're in"). */
+      data-demos=""
       className={`relative mx-auto shrink-0 ${halo ? `tone-${halo.tone}` : ""} ${className}`}
       style={
         fit

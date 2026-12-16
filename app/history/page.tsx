@@ -20,6 +20,7 @@ import {
 } from "@/lib/client-data";
 import { useRevalidate } from "@/lib/use-revalidate";
 import { useStill, useWarm } from "@/lib/use-warm";
+import { FREE_DAYS } from "@/lib/allowance-copy";
 import { limit } from "@/lib/entitlement";
 import { readable, readFailure } from "@/lib/load";
 import { bestRecording, dayWords, logList, recordingTopic } from "@/lib/log";
@@ -31,7 +32,6 @@ import { LogSwitch, useLogView } from "@/components/log/LogSwitch";
 import { LogRow, LogRowSkeleton } from "@/components/log/LogRow";
 import { LogStage } from "@/components/log/LogStage";
 
-const FREE_DAYS = 7; // mechanics.md: free tier sees the last 7 days
 /** Rows whose number counts in as it lands: more than a first screen holds. */
 const COUNTED_ROWS = 8;
 

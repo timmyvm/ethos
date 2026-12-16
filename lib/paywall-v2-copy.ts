@@ -1,0 +1,283 @@
+/**
+ * The app's Premium sheet v2 in words (docs/paywall-v2/plan.md, 3.2 and
+ * 4.2): every string components/premium/AppSheetV2.tsx and the trial's
+ * rows on Settings, Plan say, every token in them, and the two reads the
+ * numbers come from.
+ *
+ * Every number is a token, never typed: the person's own count and first
+ * date from the spine, `busy` from their own capped takes, the allowance
+ * from `DAILY_GRANT` and the Log's window from `FREE_DAYS`
+ * (lib/allowance-copy.ts), the price from StoreKit's `displayPrice`, the
+ * trial's length from StoreKit's offer and its dates from lib/trial.ts.
+ *
+ * Two registers (COPY-RULES.md): the ledger everywhere, and Demos once,
+ * at the trial's "You're in". The sell state's one negation is the
+ * mantra (`PAYWALL_COPY.closing`, kept where v1 keeps it); nothing here
+ * adds another. No outcome promise, no urgency: the cancel-by date is a
+ * fact, never a countdown.
+ */
+import { NATIVE_CANCEL_ANSWER } from "@/content/settings-help";
+import { FREE_DAYS } from "./allowance-copy";
+import { fetchRepSpine, heldSpine, type RepSpine } from "./client-data";
+import { DAILY_GRANT } from "./metering";
+import { own } from "./own-rows";
+import { shortDate } from "./plan-view";
+import { currentSession, supabaseBrowser } from "./supabase-browser";
+import type { TrialFacts } from "./native-store";
+import { cancelBy, shownEnd, type PeriodLike, type TrialLength } from "./trial";
+
+/** The cancel path, always whole (content/settings-help.ts). */
+export const CANCEL_PATH = "Settings, Plan, Manage plan, then Manage subscription";
+
+/** Said where the phone has said no to Ethos's notifications. */
+const NOTIFICATIONS_OFF = "Notifications are off for Ethos on this phone.";
+
+export const SHEET_V2_COPY = {
+  /** v1's own default (Paywall.tsx), for N of 0 or a failed read with no opener's headline. Never a 0. */
+  defaultHeadline: "Premium opens everything",
+  questions: "Questions",
+  worth: "Is it worth it?",
+  refund: "Can I get a refund?",
+  forget: "What if I forget to cancel?",
+  cancel: "How do I cancel?",
+  refundAnswer: "Apple takes every payment in the app, so refunds go through Apple: reportaproblem.apple.com, then Request a refund.",
+  /** The trial's tap: the wording of Apple's own HIG example. Never the length, never "$0.00" (plan R2). */
+  tryFree: "Try it free",
+  /** Demos, once, at the trial's "You're in": speech, so it keeps its stop. */
+  demos: "You're in. I'll be listening.",
+  notificationsOff: NOTIFICATIONS_OFF,
+  deniedLine: `${NOTIFICATIONS_OFF} To cancel: ${CANCEL_PATH}.`,
+  absentLine: `To cancel: ${CANCEL_PATH}.`,
+  remove: "Remove",
+  /** The charge timeline's head, for a screen reader (the steps say the rest). */
+  timelineLabel: "How the free trial runs",
+  today: "Today",
+  opens: "Premium opens",
+  /** The cancel-by step where the phone can ring a reminder. */
+  reminderStep: "Reminder, if you set one",
+  /** The same step where it can't (notifications off, or no plugin). */
+  lastFreeDay: "Last day to cancel free",
+} as const;
+
+/** "How do I cancel?" where no trial is offered: the Help answer, as it stands. */
+export const CANCEL_ANSWER = NATIVE_CANCEL_ANSWER;
+
+/* ---- the trial in words -------------------------------------------------- */
+
+/** `{trial}`: the intro period in words, "7 days", "1 month", "2 years". */
+export function trialWords(length: TrialLength): string {
+  const unit = length.unit === "day" ? "day" : length.unit === "month" ? "month" : "year";
+  return `${length.count} ${unit}${length.count === 1 ? "" : "s"}`;
+}
+
+/** The trial's terms, over the tap: its length, then the renewal at StoreKit's price and who bills it. */
+export function trialTerms(trial: string, price: string): string {
+  return `${trial} free, then renews monthly at ${price} until you cancel. Billed to your Apple Account.`;
+}
+
+/** Under the tap, and on the trial's "You're in" and Settings, Plan. */
+export function cancelByLine(cancelBy: string): string {
+  return `Cancel by ${cancelBy} and it stays free.`;
+}
+
+/** The reminder's tap. */
+export function remindLabel(cancelBy: string): string {
+  return `Remind me on ${cancelBy}`;
+}
+
+/** Once booked. `hour` is the shared hour formatter's 9:00 ("9 am" in Melbourne). */
+export function reminderSetLine(cancelBy: string, hour: string): string {
+  return `Reminder set for ${cancelBy}, ${hour}.`;
+}
+
+/**
+ * What the phone can do about a reminder: ring one (iOS said yes),
+ * ask (never asked), nothing (said no), or nothing at all (a build
+ * without the plugin, or one that can't read it).
+ */
+export type ReminderReach = "granted" | "prompt" | "denied" | "absent";
+
+/** "What if I forget to cancel?", by what the phone can do. */
+export function forgetAnswer(cancelBy: string, reach: ReminderReach): string {
+  if (reach === "denied") {
+    return `Notifications are off for Ethos on this phone, so keep the date: cancel by ${cancelBy} in ${CANCEL_PATH}.`;
+  }
+  if (reach === "absent") return `Keep the date: cancel by ${cancelBy} in ${CANCEL_PATH}.`;
+  return `After you start, one tap books a reminder for ${cancelBy}, on the next screen or in Settings, Plan. To cancel: ${CANCEL_PATH}.`;
+}
+
+/**
+ * "Is it worth it?": their own busy days when there are any (a figure
+ * of theirs, from their own capped takes); otherwise, with a trial, the
+ * week and its date; otherwise what free keeps. `busy` null is a read
+ * that failed: the busy-0 answer, which states no figure of theirs.
+ */
+export function worthAnswer(p: { busy: number | null; trial: string | null; cancelBy: string | null }): string {
+  if (p.busy !== null && p.busy > 0) {
+    return `On ${p.busy} of your last ${BUSY_WINDOW_DAYS} days you went past the free ${DAILY_GRANT} scored recordings.`;
+  }
+  if (p.trial && p.cancelBy) {
+    return `Use it for ${p.trial} the way you practise now, then decide by ${p.cancelBy}. Your recordings stay on your account either way.`;
+  }
+  return `Free keeps ${DAILY_GRANT} scored recordings a day and the last ${FREE_DAYS} days of your Log. The list above is what Premium adds.`;
+}
+
+/** One step of the trial's charge timeline. */
+export interface TimelineStep {
+  key: "start" | "cancel" | "charge";
+  when: string;
+  what: string;
+}
+
+/**
+ * The charge timeline (Timothy's latest reference, a paywall built from
+ * RevenueCat's subscription data): today, the cancel-by date, the day the
+ * price starts. Only true dates (lib/trial.ts), only StoreKit's price, and
+ * the reminder named only where the phone can ring one.
+ */
+export function timelineSteps(p: { cancelBy: string; endShort: string; price: string; reach: ReminderReach }): TimelineStep[] {
+  const canRing = p.reach === "granted" || p.reach === "prompt";
+  return [
+    { key: "start", when: SHEET_V2_COPY.today, what: SHEET_V2_COPY.opens },
+    { key: "cancel", when: p.cancelBy, what: canRing ? SHEET_V2_COPY.reminderStep : SHEET_V2_COPY.lastFreeDay },
+    { key: "charge", when: p.endShort, what: `${p.price} a month starts` },
+  ];
+}
+
+/* ---- which "You're in" ---------------------------------------------------- */
+
+/** v1's "You're in", or the trial's with its dates (null where they can't be known). */
+export type YoureIn =
+  | { kind: "plain" }
+  | { kind: "trial"; end: Date | null; cancelBy: Date | null; environment: TrialFacts["environment"] };
+
+/**
+ * Which "You're in" a purchase or a restore that turned Premium on gets
+ * (plan 3.4). The trial's only when the server's verified answer says
+ * `offer: "free_trial"`: never from what the shelf showed before the
+ * purchase, so a paid answer under a trial shelf says no trial line.
+ * Its end is `shownEnd` (Sandbox and a shortened period read as the
+ * customer's date), with `introPeriod` the offer StoreKit showed, and
+ * its cancel-by date null once it would be before today.
+ */
+export function youreInFor(out: { trial?: TrialFacts }, introPeriod: PeriodLike | null, now: Date, timeZone?: string): YoureIn {
+  const trial = out.trial;
+  if (trial?.offer !== "free_trial") return { kind: "plain" };
+  const end = shownEnd(trial, introPeriod, timeZone);
+  return { kind: "trial", end, cancelBy: end ? cancelBy(end, now, timeZone) : null, environment: trial.environment };
+}
+
+/* ---- the person's own numbers (plan 4.2) ---------------------------------- */
+
+/** What the headline and the Log line read off the spine: how many recordings, and the first one's date. */
+export interface SpineFacts {
+  n: number;
+  first: Date | null;
+}
+
+/** The spine's count and its earliest row. */
+export function spineFacts(rows: readonly Pick<RepSpine, "created_at">[]): SpineFacts {
+  let first = Infinity;
+  for (const r of rows) {
+    const t = Date.parse(r.created_at);
+    if (Number.isFinite(t) && t < first) first = t;
+  }
+  return { n: rows.length, first: Number.isFinite(first) ? new Date(first) : null };
+}
+
+/**
+ * The headline. An opener's own headline wins (the Log's, You's, a
+ * game's taste); then the person's count since their first recording;
+ * then the default. Never a 0, and never a full stop: it is a title.
+ */
+export function headlineFor(p: { opener?: string | null; spine: SpineFacts | null; today: Date }): string {
+  if (p.opener) return p.opener;
+  const s = p.spine;
+  if (!s || s.n < 1 || !s.first) return SHEET_V2_COPY.defaultHeadline;
+  const first = shortDate(s.first, p.today);
+  return s.n === 1 ? `Your first recording, ${first}` : `${s.n} recordings since ${first}`;
+}
+
+/** Older than the free Log's window, the Log's own cut (app/history: `FREE_DAYS` times 24 hours back from now). */
+const outsideFreeLog = (first: Date, now: Date) => first.getTime() < now.getTime() - FREE_DAYS * 86_400_000;
+
+/** The Log line: what the free Log shows, and what Premium shows, in their own figures where they have them. */
+export function logLine(spine: SpineFacts | null, now: Date): string {
+  const head = `Your Log on free shows the last ${FREE_DAYS} days.`;
+  if (spine && spine.n > 0 && spine.first && outsideFreeLog(spine.first, now)) {
+    return `${head} Premium shows all ${spine.n}, back to ${shortDate(spine.first, now)}.`;
+  }
+  return `${head} Premium shows every day, from your first recording on.`;
+}
+
+/** The spine as this visit already holds it, or null when no screen has read it yet. */
+export function heldSpineFacts(): SpineFacts | null {
+  const rows = heldSpine();
+  return rows ? spineFacts(rows) : null;
+}
+
+/** The spine's facts, read; null when the read failed (then the opener's headline or the default). */
+export async function readSpineFacts(): Promise<SpineFacts | null> {
+  try {
+    return spineFacts(heldSpine() ?? (await fetchRepSpine()));
+  } catch {
+    return null;
+  }
+}
+
+/* ---- busy days ------------------------------------------------------------ */
+
+/** "Your last 14 days": today and the 13 before it, on this phone's calendar. */
+export const BUSY_WINDOW_DAYS = 14;
+
+const localDay = (d: Date) => `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+
+/** The first moment of the window: midnight, 13 local days before today. */
+export function busySince(now: Date): Date {
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate() - (BUSY_WINDOW_DAYS - 1));
+}
+
+/**
+ * How many distinct local days in the window hold a capped take: one
+ * stored past the day's scored recordings (`dimensions.capped`, #524).
+ * Never a count of rows: a take with no substance never spends a scored
+ * recording, a failed coach hands it back, and Premium days are never
+ * metered, so "more than 3 rows" is not "past 3 scored" (plan 4.2).
+ */
+export function busyDays(rows: readonly { created_at: string; capped?: unknown }[], now: Date): number {
+  const since = busySince(now).getTime();
+  const end = now.getTime();
+  const days = new Set<string>();
+  for (const r of rows) {
+    if (r.capped !== true) continue;
+    const t = Date.parse(r.created_at);
+    if (!Number.isFinite(t) || t < since || t > end) continue;
+    days.add(localDay(new Date(t)));
+  }
+  return days.size;
+}
+
+/** Rows a 14-day window could hold, with room: more than any day's takes would reach. */
+const BUSY_READ_LIMIT = 1000;
+
+/**
+ * The narrow read behind `busy`: the person's own takes from the window,
+ * the date and the meter's mark only, under the same row security as
+ * the spine. Null when it fails or there is no session: unknown, never 0.
+ */
+export async function readBusy(now: Date): Promise<number | null> {
+  const db = supabaseBrowser();
+  if (!db) return null;
+  try {
+    const me = (await currentSession())?.userId ?? null;
+    if (!me) return null;
+    const { data, error } = await own(db.from("reps").select("created_at, capped:dimensions->capped"), me)
+      .gte("created_at", busySince(now).toISOString())
+      .order("created_at", { ascending: false })
+      .limit(BUSY_READ_LIMIT);
+    if (error) return null;
+    return busyDays((data as { created_at: string; capped?: unknown }[] | null) ?? [], now);
+  } catch {
+    return null;
+  }
+}

@@ -6311,6 +6311,21 @@ summary::-webkit-details-marker {
   scroll-padding-bottom: 32px;
 }
 
+/* -- The step-off (paywall v2, components/premium/AppSheetV2.tsx) -------- */
+/* While the trial's "You're in" is up, Demos is on the sheet, and one
+   Demos per screen (DESIGN rule 9): every other one on the page fades
+   off for it, whichever opener brought him (/boss's stage, Hostile Q&A,
+   the Log at day zero, the results). DemosArt marks its root
+   (`data-demos`); the screens that draw him as a plain picture or a clip
+   wear `.demos` and `data-clip`. Back as the sheet goes. */
+:root[data-premium-moment] :is([data-demos], .demos, [data-clip]):not([data-look="paywall-v2"] *) {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity var(--duration-base) var(--ease-out),
+    visibility 0s linear var(--duration-base);
+}
+
 /* -- A skeleton's words, a bar per line (PlanCard.tsx) ------------------- */
 /* The words hold their own wrap and height; each line they take draws
    its own bar (box-decoration-break), so a sentence that wraps at 320

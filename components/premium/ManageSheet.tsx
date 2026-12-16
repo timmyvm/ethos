@@ -38,7 +38,7 @@ import { prefersReducedMotion } from "@/lib/prefs";
 import { FIRST_PRICE_CENTS, formatAud } from "@/lib/pricing";
 import { ACTION_CLASS } from "@/lib/ui";
 import { useNativeApp } from "@/lib/use-native";
-import { IconDeclined, Price } from "./PlanCard";
+import { IconDeclined, Price, agent } from "./PlanCard";
 import { Stair } from "./Stair";
 
 /**
@@ -124,7 +124,7 @@ function ManageBody({
   const apple = view.kind === "apple";
   const ladder = ladderHere(native) && !apple;
   const payments = portalHere(native) && !apple;
-  const appWords = ladder ? null : appPlanWords(view, today);
+  const appWords = ladder ? null : appPlanWords(view, today, native, agent());
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState<Busy>(null);
   const [error, setError] = useState<string | null>(null);

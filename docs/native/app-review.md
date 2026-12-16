@@ -218,7 +218,7 @@ On TestFlight 1.0.0 once push 2 is live (so the guest limit is 50), on Timothy's
 - [ ] Added to the same draft submission as 1.0.0 (T22)
 
 **Version 1.0.0**
-- [x] Eight screenshots at 1320 x 2868; [ ] eight at 1206 x 2622 uploaded (required); [x] every frame on a free account
+- [x] Eight screenshots at 1320 x 2868 and eight at 1206 x 2622 uploaded, the v6 set that leads with Hostile Q&A, the Q&A cut-in and the Weekly boss (#762, 16 Dec); [x] every frame on a free account
 - [ ] Description with the Premium paragraph and the two links (section 3)
 - [ ] Copyright "2026 " and the Seller name (T20)
 - [ ] Build: the new 1.0.0 by its number from the workflow's summary, never 5.1; 1.0.0 (5.1) expired (T24)

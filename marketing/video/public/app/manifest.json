@@ -122,21 +122,8 @@
           "h": 96
         }
       },
-      "note": "Frames 247 to 250 (8.23 to 8.33 s): Demos's idle clip takes over from his still and the app fades the clip in over 150 ms after dropping the still, so he dips out for about 4 frames. That is the app as it runs (components/DemosArt.tsx, components/DemosClip.tsx), not the camera. Cut around it, or use b5-glance-land-still.mp4 / b5-score-land.mp4 for the landing."
-    },
-    {
-      "file": "b2-clock.mp4",
-      "from_capture": "b3-recording.mp4",
-      "shows": "Stepped 30 fps at 3x: 5 s of the recording screen, the clock 0:18 to 0:23, the tip 'Point landed? Stop for a second.' arriving, the wave filling and Demos's ears moving with the voice.",
-      "size": {
-        "px": "630x170",
-        "fps": 30,
-        "frames": 150,
-        "seconds": 5,
-        "bytes": 35853
-      },
-      "encode": "Crop of the recorder clock only (630x170 px at x 270, y 684 of the 3x frame: \"0:18\" to \"0:23\" of \"/ 1:30\" ticking), H.264 CRF 16.",
-      "marks": {}
+      "note": "Frames 247 to 250 (8.23 to 8.33 s): Demos's idle clip takes over from his still and the app fades the clip in over 150 ms after dropping the still, so he dips out for about 4 frames. That is the app as it runs (components/DemosArt.tsx, components/DemosClip.tsx), not the camera. Cut around it, or use b5-glance-land-still.mp4 / b5-score-land.mp4 for the landing.",
+      "use": "The video shows its frames 0 to 8 (the take at 1:02 with Stop) and from frame 87 on (the words in, fillers underlined, the rows' numbers). Frames 9 to 86 (the blank screen and the stages before the words) are never on screen."
     },
     {
       "file": "b5-score-land.mp4",
@@ -201,12 +188,12 @@
     {
       "file": "b6-row-filler-control.png",
       "from_capture": "b6-row-filler-control.png",
-      "shows": "Element crop of the Every number row 'Filler control': its band word, score out of 100 and bar.",
+      "shows": "Element crop of the Every number row 'Filler control': its band word, score out of 100 and bar, cropped short of the row's chevron so no control shows.",
       "size": {
-        "px": "1002x162",
-        "bytes": 135931
+        "px": "920x162",
+        "bytes": 70131
       },
-      "encode": "Unchanged.",
+      "encode": "The 1002x162 element crop, its right 82 px (the chevron) cut off.",
       "text": "Filler control Work on this 15 out of 100",
       "crop": {
         "x": 28,
@@ -235,21 +222,14 @@
     },
     {
       "file": "b4-row-pausing.png",
-      "from_capture": "b4-row-pausing.png",
-      "shows": "Element crop of the Every number row 'Pausing': its band word, score out of 100 and bar.",
+      "from_capture": "b4-your-scores.png",
+      "shows": "Crop of the Every number row 'Pausing' as the sheet expands it: its trait dot, band word, score out of 100, bar, and its measured line. Cropped short of the row's chevron, so no control shows.",
       "size": {
-        "px": "1002x162",
-        "bytes": 137090
+        "px": "914x228",
+        "bytes": 108030
       },
-      "encode": "Unchanged.",
-      "text": "Pausing Strong 72 out of 100",
-      "crop": {
-        "x": 28,
-        "y": 378,
-        "w": 334,
-        "h": 54,
-        "note": "CSS px in the sheet as scrolled to the row"
-      }
+      "encode": "Crop 914x228 at x 51, y 60 of b4-your-scores.png (the scores card at 3x), unchanged pixels.",
+      "text": "Pausing Strong 72 3 pauses between sentences."
     },
     {
       "file": "b4-row-pace.png",
@@ -271,12 +251,12 @@
     {
       "file": "b7-warmup.png",
       "from_capture": "b7-warmup.png",
-      "shows": "Crop of the warm-up alone.",
+      "shows": "Crop of the warm-up alone, lifted off the ready screen without the topic card's blue shadow.",
       "size": {
         "px": "1098x384",
-        "bytes": 416296
+        "bytes": 235797
       },
-      "encode": "Unchanged.",
+      "encode": "Crop 1098x384 at x 36, y 1587 of b7-ready-warmup.png (3x), then the topic card's shadow taken out: per row, the ground colour is read off a clear column (x 870 to 950 of the crop) and each pixel re-set from that ground to the capture's own white, p' = W - (B - p)(W - T)/(B - T) with T the darkest ink, so the text keeps its own coverage. Text keeps its place and its coverage.",
       "text": "Last time, “um” 5 times Skip Pause where “um” was “So the thing about habits is they compound.” Your words at 0:02. Say it twice, out loud.",
       "crop": {
         "cssBox": {

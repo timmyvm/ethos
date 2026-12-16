@@ -84,14 +84,18 @@ export const Clip: React.FC<{
 
 /**
  * The tap the reference draws: a translucent white disc with a thin ring,
- * held on the target, pressing on the action.
+ * on the target just before the action, pressing down into it, and gone
+ * within 0.1 s of the screen changing (review D7), so it never sits over
+ * the next screen. `gone` is when the screen changes: by default the press
+ * itself, as the app redraws on the tap's frame (b3-walk.mp4).
  */
-export const TapDisc: React.FC<{t: number; x: number; y: number; press: number}> = ({t, x, y, press}) => {
-  const appear = press - 0.28;
-  if (t < appear || t > press + 0.45) return null;
+export const TapDisc: React.FC<{t: number; x: number; y: number; press: number; gone?: number}> = ({t, x, y, press, gone = press}) => {
+  const appear = press - 0.22;
+  if (t < appear || t > gone + 0.1) return null;
   const a = Math.min(1, (t - appear) / 0.1);
-  const down = t >= press ? Math.max(0, 1 - Math.abs(t - press - 0.07) / 0.12) : 0;
-  const out = t > press + 0.22 ? Math.max(0, 1 - (t - press - 0.22) / 0.2) : 1;
+  // pressed in the frames before the tap lands
+  const down = Math.max(0, 1 - Math.abs(t - (press - 0.03)) / 0.08);
+  const out = 1 - Math.min(1, Math.max(0, (t - gone) / 0.08));
   const scale = (1.15 - 0.15 * a) * (1 - 0.16 * down);
   const d = 84;
   return (

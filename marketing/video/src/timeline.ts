@@ -1,25 +1,31 @@
 import nowWords from './vo-words-now.json';
 import storeWords from './vo-words-store.json';
 
-// Everything on screen is timed from the voiceover's own word starts
-// (faster-whisper small.en, word timestamps), never typed by hand. A new
-// take: transcribe it into src/vo-words-<ending>.json (same script, same
-// word count) and every beat, caption and tap follows. A changed script
-// line: change its words in the JSON and in LINES below; `cue()` stops the
+// Everything on screen is timed from the voiceover's own word starts, never
+// typed by hand. The words come from faster-whisper small.en; their starts
+// are then set from the voice itself (scripts/word-starts.py: the energy
+// onset after a pause, otherwise the median of Whisper, a wav2vec2 forced
+// alignment and the rise after the dip between words). A new take: run
+// both, and every beat, caption and tap follows. A changed script line:
+// change its words in the JSON and in LINES below; `cue()` stops the
 // render if an index no longer holds the word it expects.
 
 export type Ending = 'now' | 'store';
 export type Word = {word: string; start: number; end: number};
 
 export const WORDS: Record<Ending, Word[]> = {now: nowWords, store: storeWords};
-export const VO_FILE: Record<Ending, string> = {now: 'audio/vo-now.wav', store: 'audio/vo-store.wav'};
+export const VO_FILE: Record<Ending, string> = {now: 'audio/vo-now.flac', store: 'audio/vo-store.flac'};
 
 /** Seconds of picture before the first word, so the icon lands as "Meet" starts. */
 export const LEAD = 0.1;
 /** The end card holds this long after the last word. */
 export const TAIL = 1.3;
-/** A caption word shows this long after its transcribed start: on the audible onset. */
-export const WORD_DELAY = 0.08;
+/**
+ * A caption word shows this long after its start. The starts are measured
+ * onsets now (review D1: Whisper's starts plus 80 ms put phrase starts up
+ * to 7 frames late), so a word shows on the frame its sound begins.
+ */
+export const WORD_DELAY = 0;
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9']/g, '');
 
@@ -72,35 +78,39 @@ export function beats(ending: Ending) {
   const show = (i: number, w: string) => cue(i, w) + WORD_DELAY;
   const last = words[words.length - 1];
 
+  const phoneIn = cue(12, 'Tap') - 0.4;
   const startPress = show(13, 'Start');
   const recordPress = show(15, 'Record');
   const stopPress = cue(20, 'It') - 0.2;
-  const wordsLand = show(23, 'fillers');
+  // the wait comes in already filled, two frames after Stop (review D3: no
+  // white frame, no skeleton): the words with their fillers underlined
+  const waitFilled = stopPress + 2 / 30;
   const end = cue(64, ending === 'now' ? 'Try' : 'Get') - 0.22;
+  const park = cue(37, 'Then') - 0.05;
 
   return {
-    // 1. Name: the icon, then a tap on it under the pause after the name.
-    iconTap: cue(2, 'Talk') - 0.35,
-    // 2. Talk: the icon opens into the footage; the clock chip on "minute".
-    morph1: cue(2, 'Talk') - 0.2,
-    clockChip: show(5, 'minute'),
-    // 3. Start, Record: the card becomes the phone, picture before words.
-    morph2: cue(12, 'Tap') - 0.4,
+    // 1. Name: the icon arrives on "Meet" and holds.
+    // 2. Talk: the world outside the app, its own scene (review D5: the
+    //    icon never opens into the footage, no app UI rides on it).
+    footageIn: cue(2, 'Talk') - 0.2,
+    // 3. Start, Record: the phone arrives as the footage leaves, picture before words.
+    phoneIn,
     startPress,
     recordPress,
     pushIn: cue(16, 'and'),
     pullOut: cue(20, 'It') - 0.9,
     // 4. Counts, times, clocks: Stop, the wait, one card per noun.
     stopPress,
-    wordsLand,
-    cardFillers: wordsLand,
+    waitFilled,
+    cardFillers: show(23, 'fillers'),
     cardPausing: show(26, 'pauses'),
     cardPace: show(29, 'pace'),
     // 5. The score: the glance's own landing, counted 0 to 625.
     score: cue(30, 'and') - 0.1,
-    // 6. Demos's moment: the score parks, his line, the one thing.
-    park: cue(37, 'Then') - 0.05,
-    demos: cue(38, 'Demos') - 0.1,
+    // 6. Demos's moment: the score parks, and his card comes in on "Then"
+    //    while it settles (review D12: no empty stage before "Demos").
+    park,
+    demos: park + 0.12,
     oneThing: show(43, 'one'),
     number: show(49, 'number'),
     // 7. Tomorrow: the warm-up, then his answer.
@@ -114,10 +124,9 @@ export function beats(ending: Ending) {
     end,
     cta: ending === 'now' ? show(66, 'at') : show(68, 'App'),
     lastWord: last.end,
-    // walk clip cut points (see EthosVideo's Phone scene)
+    // walk clip cut points (see EthosVideo's PhoneScreen)
     walkCut: startPress + 0.7,
     waitIn: stopPress - 0.15,
-    waitCut: wordsLand - 0.28,
   };
 }
 

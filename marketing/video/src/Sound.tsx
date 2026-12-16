@@ -7,7 +7,8 @@ import {FPS} from './tokens';
 // The mix: the voice on top, the bed under it and ducked further while
 // words are spoken, two of the app's own sounds at moments (docs/
 // sound-audition: the app's synth, nothing licensed). scripts/master.sh
-// then sets the whole mix to -14 LUFS with true peaks under -1 dBTP.
+// then sets the whole mix to -14 LUFS with true peaks at or under -1.5 dBTP.
+// The voice and the bed are FLAC, sample for sample the WAVs they were made as.
 
 const BED_OPEN = 0.5; // about -6 dB: between sentences and at the ends
 const BED_UNDER = 0.27; // about -11 dB: under the voice
@@ -53,8 +54,8 @@ export const Sound: React.FC<{ending: Ending; b: Beats}> = ({ending, b}) => {
       <Sequence from={frameAt(0)} layout="none">
         <Audio src={staticFile(VO_FILE[ending])} />
       </Sequence>
-      <Audio src={staticFile('audio/music-bed.wav')} volume={bed} />
-      {[b.iconTap, b.startPress, b.recordPress, b.stopPress].map((at) => (
+      <Audio src={staticFile('audio/music-bed.flac')} volume={bed} />
+      {[b.startPress, b.recordPress, b.stopPress].map((at) => (
         <Sequence key={at} from={frameAt(at - 0.03)} durationInFrames={24} layout="none">
           <Audio src={staticFile('audio/sfx/tick.mp3')} volume={tick} />
         </Sequence>

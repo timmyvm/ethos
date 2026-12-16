@@ -53,10 +53,13 @@ export const GROUND = `radial-gradient(ellipse 78% 62% at 50% 40%, ${C.ground} 0
 
 /**
  * Where things may stand. TikTok and Reels draw their own caption and
- * buttons over the bottom 20% and a button rail over the right 12%:
- * nothing that must be read goes there.
+ * buttons over the bottom 20%, a button rail over the right 12%, and their
+ * header (Following / For You, Reels) over the top 14%, which the Reels ad
+ * guides keep free of text: nothing that must be read goes there, and every
+ * disclosure and payload stands below SAFE.top (review D4, D6).
  */
 export const SAFE = {
+  top: H * 0.14, // 269
   right: W * 0.88, // 950
   bottom: H * 0.8, // 1536
   bandTop: H * 0.115, // the visual band, as the reference measured it

@@ -11,10 +11,10 @@
   },
   "files": [
     {
-      "file": "audio/vo-now.wav",
+      "file": "audio/vo-now.flac",
       "what": "Voiceover, Script A with the NOW ending (\"Try it at speakethos.com.\"), one take",
       "duration_s": 25.966,
-      "format": "WAV PCM 16-bit, 48 kHz, mono",
+      "format": "FLAC, 16-bit, 48 kHz, mono (lossless: the same samples as the WAV it was made as)",
       "loudness": {
         "integrated_lufs": -16.1,
         "true_peak_dbtp": -2.5,
@@ -24,14 +24,14 @@
       "credits": 1.84,
       "tts_text": "Meet Ethos. Talk for a minute, and it measures how you speak. Tap Start, then Record, and answer today's topic. It counts your fillers, times your pauses, clocks your pace, and scores the recording out of a thousand. Then Deemos, the red panda, picks one thing to fix, with the number to beat. Tomorrow, he checks if it held. Three scored recordings a day, free. Try it at speak ethos dot com.",
       "processing": "decoded to 48 kHz mono; highpass 70 Hz, compressor (threshold -26 dB, ratio 3, attack 5 ms, release 150 ms), +15 dB, limiter at -3.1 dBFS: the same chain on both takes",
-      "words": "src/vo-words-now.json (68 caption words, script text; times from faster-whisper small.en, word_timestamps)",
+      "words": "src/vo-words-now.json (68 caption words, script text; starts from the voice by scripts/word-starts.py: the energy onset after a pause, otherwise the median of faster-whisper small.en, a wav2vec2-base-960h forced alignment (scripts/align.py) and the rise after the dip between words)",
       "check": "Whisper: 68 of 68 script words, none missing, none extra; speech 0.00 to 25.72 s, 158 caption words a minute (72 spoken words, 168 a minute); sentence pauses 0.38 to 0.44 s. Phonemes (wav2vec2 espeak): Ethos /iːθoʊs/, Demos /diːmoʊs/ (DEE-mohs; Whisper writes it Deimos). 1000 spoken as \"a thousand\", speakethos.com as \"speak ethos dot com\"."
     },
     {
-      "file": "audio/vo-store.wav",
+      "file": "audio/vo-store.flac",
       "what": "Voiceover, Script A with the AFTER APPROVAL ending (\"Get Ethos on the App Store.\"): the NOW take to 23.56 s (in the pause after \"free.\") spliced to a separate take of the ending line, +0.9 dB to match the line it replaces",
       "duration_s": 25.519,
-      "format": "WAV PCM 16-bit, 48 kHz, mono",
+      "format": "FLAC, 16-bit, 48 kHz, mono (lossless: the same samples as the WAV it was made as)",
       "loudness": {
         "integrated_lufs": -16,
         "true_peak_dbtp": -2.5,
@@ -42,14 +42,14 @@
       "credits_note": "0.23 for the ending line; the body is the vo-now take (1.84, counted there)",
       "tts_text_ending": "Get Ethos on the App Store.",
       "processing": "decoded to 48 kHz mono; highpass 70 Hz, compressor (threshold -26 dB, ratio 3, attack 5 ms, release 150 ms), +15 dB, limiter at -3.1 dBFS: the same chain on both takes",
-      "words": "src/vo-words-store.json (70 caption words)",
+      "words": "src/vo-words-store.json (70 caption words; the 64 it shares with the now take, sample for sample up to 23.56 s, keep the now take's starts; the ending's by the same rules)",
       "check": "Whisper: 70 of 70 script words, none missing, none extra; the splice pause after \"free.\" measures 0.38 s, as in the NOW take; speech ends 25.14 s. Use only once 1.0.0 is live, and only in Australia (script.md, Endings)."
     },
     {
-      "file": "audio/music-bed.wav",
+      "file": "audio/music-bed.flac",
       "what": "Music bed, instrumental, minimal and warm: felt piano chords and a low pad, a chord change every bar (about 2.6 s), energy below 1.5 kHz, last chord at about 23.6 s decaying to silence by 30 s",
       "duration_s": 30.041,
-      "format": "WAV PCM 16-bit, 48 kHz, stereo",
+      "format": "FLAC, 16-bit, 48 kHz, stereo (lossless: the same samples as the WAV it was made as)",
       "loudness": {
         "integrated_lufs": -20.5,
         "true_peak_dbtp": -2.2,
@@ -63,9 +63,9 @@
     },
     {
       "file": "broll/talk-kitchen.mp4",
-      "what": "B-roll for beat 2: a young adult at a kitchen table talking to a propped phone, selfie view. Kept: its clean first 3.42 s (0.00 to 3.25 s is face only)",
-      "duration_s": 3.417,
-      "format": "h264, 810x1440, 24 fps, yuv420p, no audio track (trimmed from the 1080x1920 5.04 s generation and scaled; shown in a 670x1060 card)",
+      "what": "B-roll for beat 2: a young adult at a kitchen table talking to a propped phone, the world outside the app, shown as its own scene with nothing of the app on it. Kept: its clean first 3.4 s (0.00 to 3.25 s is face only)",
+      "duration_s": 3.367,
+      "format": "h264, 810x1440, 30 fps, yuv420p, no audio track (trimmed from the 1080x1920 5.04 s generation and scaled; conformed from 24 to 30 fps with ffmpeg minterpolate (mci, aobmc, bidir), so no frame repeats in the 30 fps video; shown in a 670x1060 card)",
       "model": "kling4_0 (Kling 4.0) via Higgsfield, text to video, 1080p, 5 s, 9:16; audio track removed (stream copy, no re-encode)",
       "credits": 18.75,
       "credits_note": "a first Kling take (18.75) was rejected: a mug in frame with warped printed text, and it talked for about 1 s only. Veo 3.1 was refused by the plan (Starter), nothing charged.",
@@ -97,5 +97,6 @@
       "credits": 0
     }
   ],
-  "note": "Higgsfield credits for this video: 51.85 of the 150 cap (spend log in the working folder). The edit and render step spent none."
+  "note": "Higgsfield credits for this video: 51.85 of the 150 cap (spend log in the working folder). The edit and render step spent none.",
+  "ai_label": "Both cuts carry a realistic AI-generated person (the Kling 4.0 b-roll) and an AI voice (Eleven v4). Turn on the platform's AI-generated content label when posting either cut (TikTok: \"AI-generated content\" in the post settings; Instagram and Facebook: the \"AI info\" label)."
 }

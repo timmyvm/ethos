@@ -7,7 +7,7 @@ import {arrive, clamp01, easeInOutCubic, easeOutCubic, inOut, leave, lerp, sheet
 import {Card, Clip, frameAt, Shot, TapDisc} from './parts';
 import {Sound} from './Sound';
 import {beats, Beats, Ending, LEAD} from './timeline';
-import {C, FPS, GROUND, H, PX, R, SHADOW, W} from './tokens';
+import {C, FPS, GROUND, PX, R, SAFE, SHADOW, W} from './tokens';
 
 export type EthosProps = {ending: Ending};
 
@@ -15,7 +15,7 @@ export type EthosProps = {ending: Ending};
 // voiceover seconds from src/timeline.ts; every picture is a real capture
 // from public/app (see public/app/manifest.json for what each one is).
 
-/** Rects the hero element travels through: the icon, the footage card, the phone. */
+/** Where the three opening scenes stand: the icon, the footage card, the phone. */
 type Rect = {x: number; y: number; w: number; h: number; r: number};
 const ICON: Rect = {x: 390, y: 730, w: 300, h: 300, r: 300 * 0.2237};
 const FOOTAGE: Rect = {x: 205, y: 270, w: 670, h: 1060, r: R.sheet};
@@ -25,25 +25,27 @@ const SCREEN_K = SCREEN_W / 390; // video px per CSS px inside the phone
 const SCREEN_H = 844 * SCREEN_K;
 const PHONE: Rect = {
   x: 540 - SCREEN_W / 2 - BEZEL,
-  y: 242,
+  y: 230,
   w: SCREEN_W + 2 * BEZEL,
   h: SCREEN_H + 2 * BEZEL,
   r: SCREEN_W * 0.12 + BEZEL,
 };
-const lerpRect = (a: Rect, b: Rect, p: number): Rect => ({
-  x: lerp(a.x, b.x, p),
-  y: lerp(a.y, b.y, p),
-  w: lerp(a.w, b.w, p),
-  h: lerp(a.h, b.h, p),
-  r: lerp(a.r, b.r, p),
-});
 /** A point on the phone's screen (CSS px of the 390x844 capture) in video px. */
 const onScreen = (cx: number, cy: number) => ({x: PHONE.x + BEZEL + cx * SCREEN_K, y: PHONE.y + BEZEL + cy * SCREEN_K});
 
-// Tap targets, from public/app/manifest.json (CSS px of the capture).
-const START = onScreen(40 + 310 / 2, 468 + 48 / 2);
+// Tap targets, from public/app/manifest.json (CSS px of the capture). Start
+// is tapped on the button's right side, so its label stays readable while
+// the voice says it (review D7); Record and Stop are round, tapped centre.
+const START = onScreen(40 + 310 * 0.8, 468 + 48 / 2);
 const RECORD = onScreen(146 + 98 / 2, 680 + 98 / 2);
 const STOP = onScreen(147 + 96 / 2, 671 + 96 / 2);
+
+/**
+ * The push-in on "and answer today's topic": small enough that the topic
+ * card (its top at about CSS y 74 on the recorder) stays under SAFE.top and
+ * the phone's foot stays over the captions (review D6).
+ */
+const PUSH = {zoom: 1.08, lift: 4};
 
 export const EthosVideo: React.FC<EthosProps> = ({ending}) => {
   const frame = useCurrentFrame();
@@ -53,12 +55,12 @@ export const EthosVideo: React.FC<EthosProps> = ({ending}) => {
 
   return (
     <AbsoluteFill style={{background: GROUND, fontFamily: FONT, color: C.ink}}>
-      <Hero t={t} b={b} />
-      <ClockChip t={t} b={b} />
-      <TapDisc t={t} x={ICON.x + ICON.w / 2} y={ICON.y + ICON.h / 2} press={b.iconTap} />
+      <Icon t={t} b={b} />
+      <Footage t={t} b={b} />
+      <Phone t={t} b={b} />
       <TapDisc t={t} x={START.x} y={START.y} press={b.startPress} />
       <TapDisc t={t} x={RECORD.x} y={RECORD.y} press={b.recordPress} />
-      <TapDisc t={t} x={STOP.x} y={STOP.y} press={b.stopPress} />
+      <TapDisc t={t} x={STOP.x} y={STOP.y} press={b.stopPress} gone={b.waitFilled} />
       <MeasureCards t={t} b={b} />
       <ScoreCard t={t} b={b} />
       <DemosMoment t={t} b={b} />
@@ -72,83 +74,121 @@ export const EthosVideo: React.FC<EthosProps> = ({ending}) => {
   );
 };
 
+/** Beat 1: the icon, alone, on "Meet Ethos". It is not tapped and opens nothing. */
+const Icon: React.FC<{t: number; b: Beats}> = ({t, b}) => {
+  if (t > b.footageIn + 0.2) return null;
+  const A = arrive(t, -LEAD, {dur: 0.27, blur: 22, scale: 0.92, rise: 0});
+  const L = leave(t, b.footageIn - 0.08, {dur: 0.16, blur: 24});
+  const blur = A.blur + L.blur;
+  return (
+    <Img
+      src={staticFile('brand/icon-512.png')}
+      style={{
+        position: 'absolute',
+        left: ICON.x,
+        top: ICON.y,
+        width: ICON.w,
+        height: ICON.h,
+        borderRadius: ICON.r,
+        boxShadow: SHADOW.card,
+        opacity: A.opacity * L.opacity,
+        filter: blur > 0.05 ? `blur(${blur}px)` : undefined,
+        transform: `scale(${A.scale})`,
+      }}
+    />
+  );
+};
+
 /**
- * Beats 1 to 4: one element the whole way. The icon arrives, is tapped,
- * opens into the footage (the app launching), and the footage card becomes
- * the phone, which then plays the real walk: Today, Start, Record, the take,
- * Stop and the wait.
+ * Beat 2: the world outside the app, a person talking to a propped phone,
+ * as its own scene with nothing of the app on it (review D5). It leaves in
+ * a blur before the phone comes, so no face ever shows inside the bezel.
  */
-const Hero: React.FC<{t: number; b: Beats}> = ({t, b}) => {
-  if (t > b.score + 0.3) return null;
-  const inA = arrive(t, -LEAD, {dur: 0.27, blur: 22, scale: 0.92, rise: 0});
-  const p1 = sheet(t - b.morph1);
-  const p2 = sheet(t - b.morph2);
-  let rect = lerpRect(ICON, FOOTAGE, p1);
-  rect = lerpRect(rect, PHONE, p2);
-
-  // the icon presses under the tap
-  const press = t >= b.iconTap ? Math.max(0, 1 - Math.abs(t - b.iconTap - 0.06) / 0.12) : 0;
-  // a slow drift on the footage, then the push-in on the take and back out
-  const drift = t > b.morph1 && t < b.morph2 + 0.5 ? 0.03 * clamp01((t - b.morph1) / (b.morph2 - b.morph1)) * (1 - p2) : 0;
-  const zoomIn = easeInOutCubic((t - b.pushIn) / 0.47) - easeInOutCubic((t - b.pullOut) / 0.27);
-  const zoom = 1 + 0.22 * zoomIn;
-  const lift = -124 * zoomIn;
-  const L = leave(t, b.score - 0.05, {dur: 0.17, blur: 26});
-  // beat 4: once the rows stand over it, the phone steps back as a ghost
-  // (the reference's pop-out leaves the device behind, faded)
-  const ghost = easeOutCubic((t - b.cardPausing) / 0.3);
-
-  const bezel = BEZEL * p2;
-  const iconOn = 1 - clamp01((t - b.morph1) / 0.13);
-  const footageOn = clamp01((t - b.morph1) / 0.13) * (1 - clamp01((t - b.morph2) / 0.15));
-  const screenOn = clamp01((t - b.morph2) / 0.15);
-  const innerW = rect.w - 2 * bezel;
-  const innerH = rect.h - 2 * bezel;
-  const vidH = innerW * (844 / 390);
-  const blur = inA.blur + L.blur + 5 * ghost;
-
+const Footage: React.FC<{t: number; b: Beats}> = ({t, b}) => {
+  const from = b.footageIn;
+  const to = b.phoneIn - 0.1;
+  if (t < from || t > to + 0.2) return null;
+  const A = arrive(t, from, {dur: 0.27, blur: 22, scale: 0.94, rise: 0});
+  const L = leave(t, to, {dur: 0.16, blur: 26});
+  const blur = A.blur + L.blur;
+  // a slow push on the footage itself while it holds
+  const drift = 1 + 0.04 * clamp01((t - from) / (to - from));
   return (
     <div
       style={{
         position: 'absolute',
-        left: rect.x,
-        top: rect.y,
-        width: rect.w,
-        height: rect.h,
-        borderRadius: rect.r,
-        background: p2 > 0 ? C.ink : C.raised,
-        boxShadow: p2 > 0.5 ? SHADOW.lifted : SHADOW.card,
-        opacity: inA.opacity * L.opacity * (1 - 0.5 * ghost),
+        left: FOOTAGE.x,
+        top: FOOTAGE.y,
+        width: FOOTAGE.w,
+        height: FOOTAGE.h,
+        borderRadius: FOOTAGE.r,
+        overflow: 'hidden',
+        background: C.ink,
+        boxShadow: SHADOW.card,
+        opacity: A.opacity * L.opacity,
         filter: blur > 0.05 ? `blur(${blur}px)` : undefined,
-        transform: `translateY(${lift}px) scale(${inA.scale * (1 - 0.06 * press) * (1 + drift) * zoom * (1 - 0.03 * ghost)})`,
+        transform: `scale(${A.scale})`,
+      }}
+    >
+      <Sequence from={frameAt(from)} durationInFrames={frameAt(to + 0.2) - frameAt(from)} layout="none">
+        <OffthreadVideo
+          src={staticFile('broll/talk-kitchen.mp4')}
+          muted
+          style={{position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', transform: `scale(${drift})`}}
+        />
+      </Sequence>
+    </div>
+  );
+};
+
+/**
+ * Beats 3 and 4: the phone, which plays the real walk (Today, Start, Record,
+ * the take, Stop and the wait), pushes in on the topic, and steps back as a
+ * ghost once the rows stand over it.
+ */
+const Phone: React.FC<{t: number; b: Beats}> = ({t, b}) => {
+  if (t < b.phoneIn || t > b.score + 0.3) return null;
+  const A = arrive(t, b.phoneIn + 0.02, {dur: 0.3, blur: 22, scale: 0.94, rise: 0});
+  const L = leave(t, b.score - 0.05, {dur: 0.17, blur: 26});
+  const zoomIn = easeInOutCubic((t - b.pushIn) / 0.47) - easeInOutCubic((t - b.pullOut) / 0.27);
+  const zoom = 1 + (PUSH.zoom - 1) * zoomIn;
+  const lift = PUSH.lift * zoomIn;
+  // the reference's pop-out leaves the device behind, faded: far enough back
+  // that its bezel does not show between the cards (review D9)
+  const ghost = easeOutCubic((t - b.cardPausing) / 0.3);
+  const blur = A.blur + L.blur + 14 * ghost;
+  const innerW = PHONE.w - 2 * BEZEL;
+  const innerH = PHONE.h - 2 * BEZEL;
+  return (
+    <div
+      style={{
+        position: 'absolute',
+        left: PHONE.x,
+        top: PHONE.y,
+        width: PHONE.w,
+        height: PHONE.h,
+        borderRadius: PHONE.r,
+        background: C.ink,
+        boxShadow: SHADOW.lifted,
+        opacity: A.opacity * L.opacity * (1 - 0.88 * ghost),
+        filter: blur > 0.05 ? `blur(${blur}px)` : undefined,
+        transform: `translateY(${lift}px) scale(${A.scale * zoom * (1 - 0.07 * ghost)})`,
         transformOrigin: '50% 50%',
       }}
     >
       <div
         style={{
           position: 'absolute',
-          left: bezel,
-          top: bezel,
+          left: BEZEL,
+          top: BEZEL,
           width: innerW,
           height: innerH,
-          borderRadius: Math.max(0, rect.r - bezel),
+          borderRadius: PHONE.r - BEZEL,
           overflow: 'hidden',
           background: C.raised,
         }}
       >
-        {iconOn > 0 ? (
-          <Img src={staticFile('brand/icon-512.png')} style={{position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: iconOn}} />
-        ) : null}
-        <Sequence from={frameAt(b.morph1 - 0.05)} durationInFrames={frameAt(b.morph2 + 0.2) - frameAt(b.morph1 - 0.05)} layout="none">
-          <OffthreadVideo
-            src={staticFile('broll/talk-kitchen.mp4')}
-            muted
-            style={{position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', opacity: footageOn}}
-          />
-        </Sequence>
-        <div style={{position: 'absolute', left: 0, top: 0, width: innerW, height: vidH, opacity: screenOn}}>
-          <PhoneScreen t={t} b={b} w={innerW} h={vidH} />
-        </div>
+        <PhoneScreen t={t} b={b} w={innerW} h={innerW * (844 / 390)} />
       </div>
     </div>
   );
@@ -157,61 +197,62 @@ const Hero: React.FC<{t: number; b: Beats}> = ({t, b}) => {
 /**
  * The phone's screen: two real recordings cut on still moments so the taps
  * land on the words. The walk (b3-walk.mp4): Start tapped at 1.50 s of the
- * clip, Record at 3.83 s. The wait (b4-wait.mp4): Stop at 0.30 s, the words
- * and their numbers land at 2.83 s.
+ * clip, Record at 3.83 s. The wait (b4-wait.mp4): its frame 8 is the last
+ * with Stop on screen (the app blanks it on frame 9, then draws the wait a
+ * stage at a time); the words land on frame 85 and are fully in by 89.
  */
+const WAIT_LAST_STOP_FRAME = 8;
+const WAIT_FILLED_FRAME = 87;
+
 const PhoneScreen: React.FC<{t: number; b: Beats; w: number; h: number}> = ({t, b, w, h}) => {
   // a cut a minute later in the take, softened by a three-frame blur
   const cutBlur = 6 * (1 - clamp01((t - b.waitIn) / 0.1));
+  // Stop, then straight to the wait already filled, on the same blur
+  const fillBlur = 6 * (1 - clamp01((t - b.waitFilled) / 0.1));
+  const fIn = frameAt(b.waitIn);
+  const fFilled = frameAt(b.waitFilled);
+  const stopClipAt = (WAIT_LAST_STOP_FRAME - (fFilled - 1 - fIn)) / FPS;
   return (
     <>
-      <Clip src="app/b3-walk.mp4" from={b.morph2} to={b.walkCut} clipAt={1.5 - (b.startPress - b.morph2)} w={w} h={h} />
-      <Clip src="app/b3-walk.mp4" from={b.walkCut} to={b.waitIn + 0.15} clipAt={3.83 - (b.recordPress - b.walkCut)} w={w} h={h} />
-      <Clip src="app/b4-wait.mp4" from={b.waitIn} to={b.waitCut} clipAt={0.3 - (b.stopPress - b.waitIn)} w={w} h={h} style={{filter: cutBlur > 0.05 ? `blur(${cutBlur}px)` : undefined}} />
-      <Clip src="app/b4-wait.mp4" from={b.waitCut} to={b.score + 0.3} clipAt={2.83 - (b.wordsLand - b.waitCut)} w={w} h={h} />
+      <Clip src="app/b3-walk.mp4" from={b.phoneIn} to={b.walkCut} clipAt={1.5 - (b.startPress - b.phoneIn)} w={w} h={h} />
+      <Clip src="app/b3-walk.mp4" from={b.walkCut} to={b.waitIn} clipAt={3.83 - (b.recordPress - b.walkCut)} w={w} h={h} />
+      <Clip src="app/b4-wait.mp4" from={b.waitIn} to={b.waitFilled} clipAt={stopClipAt} w={w} h={h} style={{filter: cutBlur > 0.05 ? `blur(${cutBlur}px)` : undefined}} />
+      <Clip src="app/b4-wait.mp4" from={b.waitFilled} to={b.score + 0.3} clipAt={WAIT_FILLED_FRAME / FPS} w={w} h={h} style={{filter: fillBlur > 0.05 ? `blur(${fillBlur}px)` : undefined}} />
     </>
   );
 };
 
-/** Beat 2: the recorder's real clock, ticking, as a callout off the footage's edge. */
-const ClockChip: React.FC<{t: number; b: Beats}> = ({t, b}) => {
-  const {style, visible} = inOut(t, b.clockChip, b.morph2 - 0.05, {dur: 0.12, blur: 10, scale: 0.94});
-  if (!visible) return null;
-  const s = 400 / 630;
-  const w = 630 * s;
-  const h = 170 * s;
-  const pad = 18;
-  return (
-    <div style={{position: 'absolute', left: 935 - w - 2 * pad, top: 1110, width: w + 2 * pad, height: h + 2 * pad, ...style}}>
-      <Card x={0} y={0} w={w + 2 * pad} h={h + 2 * pad}>
-        <Clip src="app/b2-clock.mp4" from={b.clockChip - 0.1} to={b.morph2 + 0.2} clipAt={0.6} w={w} h={h} x={pad} y={pad} />
-      </Card>
-    </div>
-  );
-};
+/**
+ * Beat 4: one real row per noun, lifted out over the phone as it says it.
+ * Fillers and Pace are the wait's own rows; Pausing is the Every number row
+ * with its own measured line ("3 pauses between sentences."), cropped short
+ * of its chevron so no control shows (review D9). One card style for all
+ * three: the same width, padding and scale, the leading mark (a check, the
+ * trait dot) on one left edge.
+ */
+const MEASURE = {w: 864, s: 0.74, padY: 16, gap: 18, top: 872, inset: 46};
+const MEASURE_ROWS = [
+  // px: the capture's size; mark: x of its leading mark in capture px
+  {src: 'app/b4-row-fillers.png', px: [1122, 126] as [number, number], mark: 43, beat: 'cardFillers' as const},
+  {src: 'app/b4-row-pausing.png', px: [914, 228] as [number, number], mark: 24, beat: 'cardPausing' as const},
+  {src: 'app/b4-row-pace.png', px: [1122, 126] as [number, number], mark: 43, beat: 'cardPace' as const},
+];
 
-/** Beat 4: one real row per noun, lifted out over the phone as it says it. */
 const MeasureCards: React.FC<{t: number; b: Beats}> = ({t, b}) => {
-  const W_CARD = 864;
-  const x = (W - W_CARD) / 2;
-  const s = 0.74;
-  const rows = [
-    {src: 'app/b4-row-fillers.png', px: [1122, 126] as [number, number], at: b.cardFillers, y: 925},
-    {src: 'app/b4-row-pausing.png', px: [1002, 162] as [number, number], at: b.cardPausing, y: 1062},
-    {src: 'app/b4-row-pace.png', px: [1122, 126] as [number, number], at: b.cardPace, y: 1226},
-  ];
+  const x = (W - MEASURE.w) / 2;
+  let y = MEASURE.top;
   return (
     <>
-      {rows.map((r, i) => {
-        const {style, visible} = inOut(t, r.at, b.score - 0.08 + i * (2 / FPS), {dur: 0.22, blur: 12});
+      {MEASURE_ROWS.map((r, i) => {
+        const h = r.px[1] * MEASURE.s + 2 * MEASURE.padY;
+        const top = y;
+        y += h + MEASURE.gap;
+        const {style, visible} = inOut(t, b[r.beat], b.score - 0.08 + i * (2 / FPS), {dur: 0.22, blur: 12});
         if (!visible) return null;
-        const w = r.px[0] * s;
-        const h = r.px[1] * s;
-        const padY = 14;
         return (
-          <div key={r.src} style={{position: 'absolute', left: x, top: r.y, width: W_CARD, height: h + 2 * padY, ...style}}>
-            <Card x={0} y={0} w={W_CARD} h={h + 2 * padY}>
-              <Shot src={r.src} px={r.px} scale={s} x={(W_CARD - w) / 2} y={padY} />
+          <div key={r.src} style={{position: 'absolute', left: x, top, width: MEASURE.w, height: h, ...style}}>
+            <Card x={0} y={0} w={MEASURE.w} h={h}>
+              <Shot src={r.src} px={r.px} scale={MEASURE.s} x={MEASURE.inset - r.mark * MEASURE.s} y={MEASURE.padY} />
             </Card>
           </div>
         );
@@ -230,8 +271,9 @@ const ScoreCard: React.FC<{t: number; b: Beats}> = ({t, b}) => {
   const L = leave(t, b.day2, {dur: 0.16, blur: 24});
   const p = sheet(t - b.park);
   const restY = 812;
-  const parkScale = 0.44;
-  const parkY = 250 + (scoreCardH * parkScale) / 2;
+  // parked, the card's top edge stays under the platforms' header (SAFE.top)
+  const parkScale = 0.4;
+  const parkY = SAFE.top + 12 + (scoreCardH * parkScale) / 2;
   const cy = lerp(restY, parkY, p);
   const scale = lerp(1, parkScale, p) * A.scale;
   const blur = A.blur + L.blur;
@@ -267,10 +309,18 @@ const DemosMoment: React.FC<{t: number; b: Beats}> = ({t, b}) => {
   const card = inOut(t, b.demos, b.day2, {dur: 0.26, blur: 16});
   const row = inOut(t, b.oneThing, b.day2 + 2 / FPS, {dur: 0.22, blur: 12});
   const x = (W - DEMOS.w) / 2;
-  const y = 498;
+  const y = 500;
   const cw = DEMOS.px[0] * DEMOS.s;
-  // the terracotta ring: Ethos's mark for a moment, around the line's count and time
+  // The terracotta ring: Ethos's mark for a moment, round the line's count
+  // and its time chip. Its box is the capture's own (b6-demos-idle.mp4 at
+  // 1098x890, 3x of CSS): line 1 from x 184 (the open quote) to 915 (the
+  // chip's right edge), y 83 to 151 (the chip), padded 8 px evenly, so it
+  // stays inside the bubble (its top at y 25, line 2 at y 170). Its corners
+  // are rounder than a pill's ends so the open quote, high on the line,
+  // keeps its clearance. Capture px to video px is DEMOS.s (CSS px times
+  // 2.1). Review D10.
   const ringP = easeOutCubic((t - b.number) / 0.3);
+  const RING = {x0: 184, x1: 915, y0: 83, y1: 151, pad: 8, radius: 28, stroke: 4};
   const rs = 0.74;
   const rowW = 1002 * rs;
   const rowH = 162 * rs;
@@ -285,14 +335,14 @@ const DemosMoment: React.FC<{t: number; b: Beats}> = ({t, b}) => {
             <div
               style={{
                 position: 'absolute',
-                left: DEMOS.pad + 56 * 2.1 - 10,
-                top: DEMOS.pad + 10 * 2.1 - 6,
-                width: (318 - 56) * 2.1 + 20,
-                height: (48 - 10) * 2.1 + 12,
-                borderRadius: 999,
-                boxShadow: `0 0 0 ${5 * ringP}px ${C.terracotta500}`,
+                left: DEMOS.pad + (RING.x0 - RING.pad) * DEMOS.s,
+                top: DEMOS.pad + (RING.y0 - RING.pad) * DEMOS.s,
+                width: (RING.x1 - RING.x0 + 2 * RING.pad) * DEMOS.s,
+                height: (RING.y1 - RING.y0 + 2 * RING.pad) * DEMOS.s,
+                borderRadius: RING.radius * DEMOS.s,
+                boxShadow: `0 0 0 ${RING.stroke * ringP}px ${C.terracotta500}`,
                 opacity: ringP,
-                transform: `scale(${lerp(1.08, 1, ringP)})`,
+                transform: `scale(${lerp(1.04, 1, ringP)})`,
               }}
             />
           ) : null}
@@ -301,7 +351,8 @@ const DemosMoment: React.FC<{t: number; b: Beats}> = ({t, b}) => {
       {row.visible ? (
         <div style={{position: 'absolute', left: x, top: y + demosH + 22, width: DEMOS.w, height: rowH + 24, ...row.style}}>
           <Card x={0} y={0} w={DEMOS.w} h={rowH + 24}>
-            <Shot src="app/b6-row-filler-control.png" px={[1002, 162]} scale={rs} x={(DEMOS.w - rowW) / 2} y={12} />
+            {/* the row as the sheet draws it, 1002 px wide, cropped at 920 short of its chevron */}
+            <Shot src="app/b6-row-filler-control.png" px={[920, 162]} scale={rs} x={(DEMOS.w - rowW) / 2} y={12} />
           </Card>
         </div>
       ) : null}
@@ -321,10 +372,17 @@ const Tomorrow: React.FC<{t: number; b: Beats}> = ({t, b}) => {
   const ansY = top + warmCardH + 24;
   const cw = DEMOS.px[0] * DEMOS.s;
   const ch = DEMOS.px[1] * DEMOS.s;
-  // the clip's bubble lands 0.40 s in (b7-answer-land.mp4 starts 1.0 s into
-  // the capture); its idle clip hands over at 1.40 s, so the still takes over first
+  // The clip's bubble lands 0.40 s in (b7-answer-land.mp4 starts 1.0 s into
+  // the capture), and at 1.40 s of the clip the app hands Demos over to his
+  // idle clip, which drops him for a few frames. The clip plays from 0.25 s,
+  // so 1.40 s of it is clipFrom + 1.15: the still is fully in by clipFrom +
+  // 1.03 (clip time 1.28) and the clip ends at clipFrom + 1.1 (1.35), so
+  // one of the two always shows him whole (review D2).
+  const CLIP_AT = 0.25;
+  const HANDOVER = 1.4;
   const clipFrom = b.answer - 0.02;
-  const stillAt = clipFrom + 1.15;
+  const stillAt = clipFrom + 0.93;
+  const clipTo = clipFrom + (HANDOVER - CLIP_AT) - 0.05;
   const stillOn = clamp01((t - stillAt) / 0.1);
   return (
     <>
@@ -338,7 +396,7 @@ const Tomorrow: React.FC<{t: number; b: Beats}> = ({t, b}) => {
       {ans.visible ? (
         <div style={{position: 'absolute', left: (W - DEMOS.w) / 2, top: ansY, width: DEMOS.w, height: demosH, ...ans.style}}>
           <Card x={0} y={0} w={DEMOS.w} h={demosH} radius={R.sheet}>
-            <Clip src="app/b7-answer-land.mp4" from={clipFrom} to={stillAt + 0.12} clipAt={0.25} w={cw} h={ch} x={DEMOS.pad} y={DEMOS.pad} />
+            <Clip src="app/b7-answer-land.mp4" from={clipFrom} to={clipTo} clipAt={CLIP_AT} w={cw} h={ch} x={DEMOS.pad} y={DEMOS.pad} />
             {stillOn > 0 ? (
               <Shot src="app/b7-answer-demos.png" px={[1098, 891]} scale={DEMOS.s} x={DEMOS.pad} y={DEMOS.pad} style={{opacity: stillOn}} />
             ) : null}
@@ -359,9 +417,9 @@ const Offer: React.FC<{t: number; b: Beats}> = ({t, b}) => {
   const w = cw + 2 * pad;
   const h = ch + 2 * pad;
   const cards = [
-    {src: 'app/b5-score-core.png', cx: 522, cy: 440, rot: -3},
-    {src: 'app/b8-card-one-star.png', cx: 560, cy: 790, rot: 2.5},
-    {src: 'app/b8-card-three-star.png', cx: 528, cy: 1140, rot: -1.5},
+    {src: 'app/b5-score-core.png', cx: 522, cy: 456, rot: -3},
+    {src: 'app/b8-card-one-star.png', cx: 560, cy: 804, rot: 2.5},
+    {src: 'app/b8-card-three-star.png', cx: 528, cy: 1152, rot: -1.5},
   ];
   const settle = easeOutCubic((t - (b.end - 0.25)) / 0.25);
   const groupScale = 1 - 0.04 * settle;
@@ -476,11 +534,15 @@ const EndCard: React.FC<{t: number; b: Beats; ending: Ending}> = ({t, b, ending}
 
 /**
  * The numbers are a made-up account's, as About says of its own sample
- * (app/(marketing)/about/page.tsx: "Example numbers: ..."). Quiet, above
- * the band, while numbers are on screen.
+ * (app/(marketing)/about/page.tsx: "Example numbers: ..."). A quiet line
+ * under the pictures and over the captions, while numbers are on screen:
+ * clear of the platforms' header, where it would be covered (review D4),
+ * and of their caption band (SAFE.bottom).
  */
+const EXAMPLE_TOP = 1380;
+
 const ExampleLabel: React.FC<{t: number; b: Beats}> = ({t, b}) => {
-  const a = clamp01((t - b.wordsLand) / 0.25) * (1 - clamp01((t - b.end) / 0.16));
+  const a = clamp01((t - b.waitFilled) / 0.25) * (1 - clamp01((t - b.end) / 0.16));
   if (a <= 0) return null;
   return (
     <div
@@ -488,7 +550,7 @@ const ExampleLabel: React.FC<{t: number; b: Beats}> = ({t, b}) => {
         position: 'absolute',
         left: 0,
         width: W,
-        top: H * 0.097,
+        top: EXAMPLE_TOP,
         textAlign: 'center',
         fontWeight: 500,
         fontSize: 13 * PX,

@@ -111,8 +111,9 @@ export default function PlanPage() {
   }, [plan.view, plan.failed, plan.today]);
 
   /* The trial that renews, on a surface that may say it: its end (the
-     row's period end, Apple's signed expiry) and the last day to cancel
-     and pay nothing (lib/trial.ts), none once that day has gone. */
+     row's period end, Apple's signed expiry; in Sandbox the customer's,
+     the trial's start plus StoreKit's period, #779) and the date to cancel
+     by and pay nothing (lib/trial.ts), none once that day has gone. */
   const trial = renewingTrial(plan.view, plan.today, native);
   const trialBy = trial && plan.today ? cancelBy(trial, plan.today) : null;
 
@@ -153,7 +154,9 @@ export default function PlanPage() {
         ) : slot === "row" && plan.today ? (
           <>
             <SettingsPlanRow view={plan.view} today={plan.today} onOpen={() => setManaging(true)} arrive={hint ? "line" : "row"} />
-            {native && trial && trialBy && <TrialReminderRow end={trial} by={trialBy} />}
+            {native && trial && trialBy && (
+              <TrialReminderRow end={trial} by={trialBy} environment={plan.view.apple?.sandbox ? "Sandbox" : undefined} />
+            )}
           </>
         ) : !known ? (
           <InfoRowSkeleton />
@@ -212,7 +215,7 @@ type Reminder = "reading" | "ask" | "busy" | "set" | "off" | "none";
  * {hour}." with Remove. iOS said no: says so. No plugin, or a reminder
  * time already under an hour away: no row.
  */
-function TrialReminderRow({ end, by }: { end: Date; by: Date }) {
+function TrialReminderRow({ end, by, environment }: { end: Date; by: Date; environment?: "Sandbox" }) {
   const [state, setState] = useState<Reminder>(() => (remindersOffered() === "no" ? "none" : "reading"));
   const [now] = useState(() => new Date());
   const day = cancelByLabel(by, now);
@@ -273,7 +276,7 @@ function TrialReminderRow({ end, by }: { end: Date; by: Date }) {
       onClick={() => {
         if (state === "busy") return;
         setState("busy");
-        void bookTrialReminder({ end, cancelBy: by, now: new Date() }).then((out) =>
+        void bookTrialReminder({ end, cancelBy: by, now: new Date(), environment }).then((out) =>
           setState(out === "booked" ? "set" : out === "denied" ? "off" : out === "absent" || out === "too-late" ? "none" : "ask")
         );
       }}

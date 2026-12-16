@@ -228,6 +228,7 @@ function loadPlugin(): Promise<{ plugin: NativePurchasesPlugin } | null> {
 /** For tests: forget the loaded plugin. */
 export function resetStoreForTests(): void {
   loading = null;
+  introPeriodRead = null;
   shellStarted = false;
   inFlight.clear();
 }
@@ -362,6 +363,31 @@ export async function products(ids: readonly string[]): Promise<ProductsResult> 
   } catch (e) {
     return failed(e);
   }
+}
+
+let introPeriodRead: Promise<StoreIntroOffer["period"] | null> | null = null;
+
+/**
+ * Premium's introductory offer period as StoreKit gives it to this phone,
+ * or null (no store, no offer, a failed read). Only for a free trial in
+ * Sandbox, whose App Store row holds Apple's shortened end (a week in 3
+ * minutes): the plan surfaces add this period to the trial's start, as the
+ * sheet does (lib/trial.ts `rowTrialEnd`, #779). The period is the
+ * product's, so it is there after the trial has spent the eligibility.
+ * One read a page load; a null is asked again next time.
+ */
+export function premiumIntroPeriod(): Promise<StoreIntroOffer["period"] | null> {
+  if (!introPeriodRead) {
+    const read = products([PREMIUM_PRODUCT_ID]).then(
+      (r) => (r.status === "ok" ? (r.products.find((p) => p.id === PREMIUM_PRODUCT_ID)?.intro?.period ?? null) : null),
+      () => null
+    );
+    introPeriodRead = read;
+    void read.then((p) => {
+      if (!p && introPeriodRead === read) introPeriodRead = null;
+    });
+  }
+  return introPeriodRead;
 }
 
 /** Buy `productId` for the account `accountId` (its id is the transaction's `appAccountToken`). */

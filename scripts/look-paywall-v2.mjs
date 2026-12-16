@@ -179,6 +179,26 @@ const SCENES = {
       },
     },
     "plan-trial-cancelled": { store: { apple: "trialEnding", notify: "granted" }, page: true, go: settingsPlan },
+    /* The review of 16 Dec: the timeline where no reminder can ring, the Questions while a purchase is out, and a Sandbox trial on Settings, Plan (#778, #779). */
+    "trial-denied": { store: { intro: "trial", notify: "denied" }, go: (p) => sheetAt(p, "/?paywall=1") },
+    "pending-questions": {
+      store: { intro: "trial", purchase: "pending" },
+      go: async (p) => {
+        if (!(await sheetAt(p, "/?paywall=1"))) return false;
+        await tapSubscribe(p);
+        await sleep(1800);
+        for (const which of ["worth", "cancel"]) {
+          const row = p.locator(look(`paywall-q-${which}`)).first();
+          const own = await row.evaluate((el) => el.matches("button, summary, [role=button]")).catch(() => false);
+          await (own ? row : row.locator("button, summary, [role=button]").first()).click({ timeout: 3000 }).catch(() => {});
+          await sleep(500);
+        }
+        await p.locator(look("paywall-questions")).scrollIntoViewIfNeeded().catch(() => {});
+        await sleep(400);
+        return true;
+      },
+    },
+    "plan-trial-sandbox": { store: { apple: "trialSandbox", intro: "used", notify: "granted" }, page: true, go: settingsPlan },
   },
 };
 

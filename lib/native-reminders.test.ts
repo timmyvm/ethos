@@ -395,7 +395,7 @@ describe("lib/reminders.ts inside the app", () => {
 /* ---- the free trial's reminder (paywall v2, plan 5.4) -------------------- */
 
 const PRODUCT = "com.speakethos.app.premium.monthly";
-/** A trial bought Sat 19 Dec 2026, 10:00 in Melbourne: it ends Sat 26 Dec, 10:00; the last day to cancel is Thu 24 Dec. */
+/** A trial bought Sat 19 Dec 2026, 10:00 in Melbourne: it ends Sat 26 Dec, 10:00; the cancel-by date is Thu 24 Dec. */
 const END = () => new Date(2026, 11, 26, 10, 0);
 const CANCEL_BY = () => new Date(2026, 11, 24, 0, 0);
 const BOUGHT = () => new Date(2026, 11, 19, 10, 0);

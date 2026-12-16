@@ -222,8 +222,13 @@ export interface PlanView {
   declined: boolean;
   /** Cancelled at the period's end and not yet ended. */
   cancelling: boolean;
-  /** An App Store plan's state and its date (kind `apple`); null otherwise. */
-  apple: { state: AppleState; until: Date | null; trial?: true } | null;
+  /**
+   * An App Store plan's state and its end (kind `apple`); null otherwise.
+   * `trial` while a free trial runs; `sandbox` when that end is a
+   * customer's, handed in for a Sandbox trial whose own end Apple
+   * shortened (lib/trial.ts `rowTrialEnd`, #779).
+   */
+  apple: { state: AppleState; until: Date | null; trial?: true; sandbox?: true } | null;
 }
 
 /** Stripe's statuses a plan surface draws as a plan; any other ends it. */
@@ -253,7 +258,8 @@ export function planView(
   profile: ProfileRow | null | undefined,
   billing: BillingRow | null | undefined,
   today: Date,
-  apple?: AppleRead
+  apple?: AppleRead,
+  trialShown?: Date | null
 ): PlanView {
   if (billing === undefined) return unknownView();
   const status = billing?.status ?? null;
@@ -292,7 +298,7 @@ export function planView(
 
   // An App Store plan that runs, or that Apple is still retrying, decides
   // next: no live Stripe plan stands beside it (checkout refuses one).
-  const fromApple = apple === "billed" ? null : appleView(apple, today);
+  const fromApple = apple === "billed" ? null : appleView(apple, today, trialShown ?? null);
   if (fromApple) return fromApple;
 
   if (profile === undefined) return unknownView();
@@ -320,8 +326,13 @@ export function planView(
  * The App Store row as a plan, or null when it gives none to draw: no
  * row, a row that couldn't be read (undefined), or one that ended
  * (expired or refunded), which draws as `ended` with the rest.
+ *
+ * `trialShown` is a Sandbox trial's end as a customer's (lib/trial.ts
+ * `rowTrialEnd`, read by lib/use-plan.ts with StoreKit's period): a
+ * running trial draws to it instead of Apple's shortened end, so TestFlight
+ * and App Review read the dates the sheet said. The status stays Apple's.
  */
-function appleView(row: AppleRow | null | undefined, today: Date): PlanView | null {
+function appleView(row: AppleRow | null | undefined, today: Date, trialShown: Date | null): PlanView | null {
   if (!row) return null;
   const status = appleStatusAt(row, today);
   const date = (iso: string | null) => {
@@ -329,14 +340,16 @@ function appleView(row: AppleRow | null | undefined, today: Date): PlanView | nu
     return d && !Number.isNaN(d.getTime()) ? d : null;
   };
   if (status === APPLE_STATUS.active) {
-    return appleKind(row.auto_renew ? "renews" : "ending", date(row.expires_at), row.in_trial === true);
+    const trial = row.in_trial === true;
+    const customers = trial && trialShown && !Number.isNaN(trialShown.getTime()) ? trialShown : null;
+    return appleKind(row.auto_renew ? "renews" : "ending", customers ?? date(row.expires_at), trial, !!customers);
   }
   if (status === APPLE_STATUS.gracePeriod) return appleKind("grace", date(row.grace_until));
   if (status === APPLE_STATUS.billingRetry) return appleKind("retry", null);
   return null;
 }
 
-function appleKind(state: AppleState, until: Date | null, trial = false): PlanView {
+function appleKind(state: AppleState, until: Date | null, trial = false, sandbox = false): PlanView {
   return {
     kind: "apple",
     month: 0,
@@ -348,7 +361,7 @@ function appleKind(state: AppleState, until: Date | null, trial = false): PlanVi
     live: state !== "retry",
     declined: state === "grace" || state === "retry",
     cancelling: state === "ending",
-    apple: trial ? { state, until, trial: true } : { state, until },
+    apple: trial ? { state, until, trial: true, ...(sandbox ? { sandbox: true as const } : {}) } : { state, until },
   };
 }
 

@@ -36,8 +36,8 @@ import {
 } from "@/lib/native-store";
 import { usePaywallHeadStays } from "@/lib/paywall-head";
 import {
-  CANCEL_ANSWER,
   SHEET_V2_COPY,
+  cancelAnswer,
   cancelByLine,
   forgetAnswer,
   headlineFor,
@@ -210,12 +210,12 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
     : null;
   /* A purchase waiting on Ask to Buy, or bought and not confirmed: its
      start, and whether it was a trial, are not known, so no date is said
-     about it (plan 3.4). */
+     about it (plan 3.4, #775), in the shelf or in the Questions. Every
+     date the sell state says comes through `dates`. */
   const outstanding = !!storeLine?.kind;
-  const steps: TimelineStep[] | null =
-    !outstanding && trial?.cancelBy && trial.endShort && product
-      ? timelineSteps({ cancelBy: trial.cancelBy, endShort: trial.endShort, price: product.displayPrice, reach })
-      : null;
+  const dates =
+    !outstanding && trial?.cancelBy && trial.endShort ? { cancelBy: trial.cancelBy, endShort: trial.endShort } : null;
+  const steps: TimelineStep[] | null = dates && product ? timelineSteps({ ...dates, reach }) : null;
 
   // The scrolling part fades at its foot while there is more under it,
   // and at its top once it has been scrolled under the head.
@@ -533,10 +533,10 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
       case "sell":
         return (
           <>
-            {/* The trial's charge timeline: today, the last day to cancel
-                and pay nothing, the day the price starts. Only true dates
-                (lib/trial.ts) and StoreKit's price, and only where the
-                first-screen fit holds with it (plan 3.3): not under 640 tall. */}
+            {/* The trial's charge timeline: today, the cancel-by date, the
+                day billing starts. Only true dates (lib/trial.ts), no price,
+                and only where the first-screen fit holds with it (plan 3.3):
+                not under 640 tall. */}
             {steps && <Timeline steps={steps} />}
             {/* The subscription's name and length over StoreKit's price, the
                 sheet's largest figure (3.1.2), held while StoreKit answers. */}
@@ -606,9 +606,9 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
                     : STORE_COPY.subscribe}
               {store === "ready" && <TapTick moment="primary" />}
             </button>
-            {trial?.cancelBy && !outstanding && (
+            {dates && (
               <p data-look="paywall-cancel-by" className="mt-2 text-center text-link text-cream/80">
-                {cancelByLine(trial.cancelBy)}
+                {cancelByLine(dates.cancelBy)}
               </p>
             )}
             {/* Restore (Apple wants it on the purchase screen), the Terms of
@@ -636,12 +636,12 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
     }
   }
 
-  const worth = worthAnswer({ busy, trial: trial?.words ?? null, cancelBy: trial?.cancelBy ?? null });
+  const worth = worthAnswer({ busy, trial: trial?.words ?? null, cancelBy: dates?.cancelBy ?? null });
   const third: Question | null = loading
     ? null
-    : trial?.cancelBy
-      ? { look: "forget", q: SHEET_V2_COPY.forget, a: forgetAnswer(trial.cancelBy, reach) }
-      : { look: "cancel", q: SHEET_V2_COPY.cancel, a: CANCEL_ANSWER };
+    : dates
+      ? { look: "forget", q: SHEET_V2_COPY.forget, a: forgetAnswer(dates.cancelBy, reach) }
+      : { look: "cancel", q: SHEET_V2_COPY.cancel, a: cancelAnswer(!!trial) };
   const showLog = headStays && spine !== undefined;
 
   return (
@@ -783,10 +783,10 @@ function QuestionRow({ row }: { row: Question }) {
 }
 
 /**
- * The trial's charge timeline (Timothy's reference, a paywall built from
- * RevenueCat's subscription data): three steps on a rail, the date in the
- * ledger's weight and what happens beside it. Left out under 640 tall:
- * at 320x568 it would push the second benefit off the first screen.
+ * The trial's charge timeline (Claude's addition to the plan, #774): three
+ * steps on a rail, the date in the ledger's weight and what happens
+ * beside it, no price. Left out under 640 tall: at 320x568 it would push
+ * the second benefit off the first screen.
  */
 function Timeline({ steps }: { steps: TimelineStep[] }) {
   return (

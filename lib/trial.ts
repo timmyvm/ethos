@@ -16,6 +16,8 @@
  *     Sandbox (TestFlight and App Review too) or when the period plainly
  *     ran short: then `purchasedAt` plus the offer's period, so a reviewer
  *     reads the date a customer would.
+ *   - `rowTrialEnd`: the same for a plan surface's App Store row in
+ *     Sandbox, from the trial's start (0043) and StoreKit's period.
  *   - `cancelBy`: the latest local date whose next midnight is at or
  *     before the end less 25 hours. Apple asks for 24
  *     (https://support.apple.com/en-us/118428); the 25th covers a 25-hour
@@ -269,8 +271,48 @@ export function shownEnd(trial: TrialFacts | null | undefined, introPeriod?: Per
   return Number.isFinite(expires) ? new Date(expires) : customers;
 }
 
+/** What a plan surface holds of an App Store row's free trial (0042's environment and end, 0043's two trial columns). */
+type TrialRowLike = {
+  environment?: string | null;
+  expires_at?: string | null;
+  in_trial?: boolean | null;
+  trial_started_at?: string | null;
+};
+
 /**
- * The last date to cancel on and pay nothing, as the start of that local
+ * A running free trial in Sandbox (TestFlight and App Review), with its
+ * start: the one row whose end a plan surface can't take from Apple,
+ * which runs a week there in 3 minutes, and the only row for which it
+ * asks StoreKit for the offer's period (#779). A customer's phone never
+ * asks. Anything else (no row, "billed", a paid or Production row) is false.
+ */
+export function sandboxTrialRow(row: TrialRowLike | string | null | undefined): row is TrialRowLike & { trial_started_at: string } {
+  return !!row && typeof row === "object" && row.in_trial === true && row.environment === "Sandbox" && !!row.trial_started_at;
+}
+
+/**
+ * A Sandbox trial row's end as a customer's: its start plus the offer's
+ * period, through `shownEnd`, so Settings, Plan, You's card and the manage
+ * sheet say the date the sheet's "You're in" said. Null for any other row,
+ * or with no period (the offer gone, or StoreKit unread): then Apple's own
+ * end stands, as it always has.
+ */
+export function rowTrialEnd(
+  row: TrialRowLike | string | null | undefined,
+  introPeriod: PeriodLike | null | undefined,
+  timeZone?: string
+): Date | null {
+  if (!sandboxTrialRow(row) || !introPeriod) return null;
+  return shownEnd(
+    { offer: "free_trial", expiresAt: row.expires_at ?? null, purchasedAt: row.trial_started_at, offerPeriod: null, environment: "Sandbox" },
+    introPeriod,
+    timeZone
+  );
+}
+
+/**
+ * The date to cancel by and pay nothing (a safe day, not the last one:
+ * Apple's limit is 24 hours before the end), as the start of that local
  * day: the latest date D whose next local midnight is at or before
  * `end` less 25 hours, so anyone who acts on any part of D acts more than
  * 24 hours before the end. Null when D would be before today (`now`'s

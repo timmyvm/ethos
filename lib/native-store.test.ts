@@ -88,6 +88,7 @@ import {
   manageSubscriptions,
   onTransaction,
   periodOf,
+  premiumIntroPeriod,
   products,
   purchase,
   purchaseRefusal,
@@ -254,6 +255,31 @@ async function oneProduct(extra: Record<string, unknown>) {
   if (out.status !== "ok") throw new Error(out.status);
   return out.products[0];
 }
+
+describe("premiumIntroPeriod: the offer's period for a Sandbox trial on a plan surface (#779)", () => {
+  it("reads Premium's offer period from StoreKit, once a page load", async () => {
+    const before = h.plugin.getProducts.mock.calls.length;
+    productsAnswer({ introductoryPrice: TRIAL_WEEK, introEligibility: 1 });
+    // Eligibility is spent once the trial is taken; the offer's period is still the product's.
+    expect(await premiumIntroPeriod()).toEqual({ unit: "week", count: 1 });
+    expect(await premiumIntroPeriod()).toEqual({ unit: "week", count: 1 });
+    expect(h.plugin.getProducts.mock.calls.length - before).toBe(1);
+  });
+
+  it("is null with no offer, and asks again next time rather than holding the null", async () => {
+    productsAnswer({ introductoryPrice: null });
+    expect(await premiumIntroPeriod()).toBeNull();
+    productsAnswer({ introductoryPrice: TRIAL_WEEK, introEligibility: 1 });
+    expect(await premiumIntroPeriod()).toEqual({ unit: "week", count: 1 });
+  });
+
+  it("is null outside the app, with no StoreKit call", async () => {
+    vi.stubGlobal("window", { ...bridge(false), dispatchEvent: () => true });
+    const before = h.plugin.getProducts.mock.calls.length;
+    expect(await premiumIntroPeriod()).toBeNull();
+    expect(h.plugin.getProducts.mock.calls.length).toBe(before);
+  });
+});
 
 describe("the introductory offer, as StoreKit describes it (paywall v2)", () => {
   it("reads a one-week free trial and the Apple Account's eligibility for it", async () => {

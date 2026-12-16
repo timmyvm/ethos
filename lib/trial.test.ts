@@ -9,6 +9,8 @@ import {
   lengthOf,
   parseIsoPeriod,
   reminderAt,
+  rowTrialEnd,
+  sandboxTrialRow,
   shownEnd,
   trialEnd,
   trialOffer,
@@ -439,6 +441,44 @@ function rng(seed: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
 }
+
+describe("rowTrialEnd: a Sandbox trial row on a plan surface reads a customer's end, as the sheet does (#779)", () => {
+  const row = (over: Record<string, unknown> = {}) => ({
+    environment: "Sandbox",
+    in_trial: true,
+    trial_started_at: new Date(PURCHASED).toISOString(),
+    // Apple's own end in Sandbox: a week run in 3 minutes.
+    expires_at: new Date(PURCHASED + 3 * 60_000).toISOString(),
+    ...over,
+  });
+
+  it("is the trial's start plus the offer's period, so Settings, Plan says the date the sheet said", () => {
+    const end = rowTrialEnd(row(), { unit: "week", count: 1 }, MEL)!;
+    expect(end.getTime()).toBe(PURCHASED + 7 * D);
+    const now = PURCHASED + 2 * 60_000;
+    expect(cancelByLabel(cancelBy(end, now, MEL)!, now, MEL)).toBe("Mon 21 Dec");
+    // The same date the sheet's "You're in" reads from the verify answer.
+    const sheet = shownEnd(trialFacts({ environment: "Sandbox", expiresAt: "2026-12-15T23:03:00.000Z", offerPeriod: null }), { unit: "week", count: 1 }, MEL)!;
+    expect(end.getTime()).toBe(sheet.getTime());
+  });
+
+  it("asks for the period only for a running Sandbox trial with its start", () => {
+    expect(sandboxTrialRow(row())).toBe(true);
+    expect(sandboxTrialRow(row({ environment: "Production" }))).toBe(false);
+    expect(sandboxTrialRow(row({ in_trial: false }))).toBe(false);
+    expect(sandboxTrialRow(row({ in_trial: undefined }))).toBe(false);
+    expect(sandboxTrialRow(row({ trial_started_at: null }))).toBe(false);
+    for (const r of [null, undefined, "billed"] as const) expect(sandboxTrialRow(r)).toBe(false);
+  });
+
+  it("is null for any other row, or with no period: then Apple's own end stands", () => {
+    expect(rowTrialEnd(row({ environment: "Production" }), { unit: "week", count: 1 }, MEL)).toBeNull();
+    expect(rowTrialEnd(row({ in_trial: false }), { unit: "week", count: 1 }, MEL)).toBeNull();
+    expect(rowTrialEnd(row(), null, MEL)).toBeNull();
+    expect(rowTrialEnd("billed", { unit: "week", count: 1 }, MEL)).toBeNull();
+    expect(rowTrialEnd(undefined, { unit: "week", count: 1 }, MEL)).toBeNull();
+  });
+});
 
 describe("the property: the next local midnight after cancelBy is at or before the end less 24 hours", () => {
   it("has a model that agrees with Intl, over every zone that changes its clocks", () => {

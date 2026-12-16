@@ -9,10 +9,11 @@ vi.mock("./client-data", () => ({
 
 import { FREE_DAYS } from "./allowance-copy";
 import { DAILY_GRANT } from "./metering";
-import { NATIVE_CANCEL_ANSWER } from "@/content/settings-help";
+import { NATIVE_CANCEL_ANSWER, NATIVE_CANCEL_ANSWER_TRIAL } from "@/content/settings-help";
 import {
   BUSY_WINDOW_DAYS,
   CANCEL_ANSWER,
+  cancelAnswer,
   CANCEL_PATH,
   SHEET_V2_COPY,
   busyDays,
@@ -156,10 +157,17 @@ describe("Is it worth it?", () => {
     );
   });
 
-  it("busy 0, or a failed read, with a trial: the week and its date", () => {
-    const want = "Use it for 7 days the way you practise now, then decide by Tue 22 Dec. Your recordings stay on your account either way.";
-    expect(worthAnswer({ busy: 0, trial: "7 days", cancelBy: "Tue 22 Dec" })).toBe(want);
-    expect(worthAnswer({ busy: null, trial: "7 days", cancelBy: "Tue 22 Dec" })).toBe(want);
+  it("busy 0, or a failed read, with a trial: its cancel-by date, and no length to outrun it", () => {
+    // The cancel-by date comes about two days before the trial's end, so
+    // "use it for 7 days, then decide by" that date said two things at once.
+    const want = "Use it the way you practise now, then decide by Mon 21 Dec. Your recordings stay on your account either way.";
+    expect(worthAnswer({ busy: 0, trial: "7 days", cancelBy: "Mon 21 Dec" })).toBe(want);
+    expect(worthAnswer({ busy: null, trial: "7 days", cancelBy: "Mon 21 Dec" })).toBe(want);
+    expect(worthAnswer({ busy: 0, trial: "7 days", cancelBy: "Mon 21 Dec" })).not.toMatch(/\d+ days?\b.*decide by/);
+  });
+
+  it("a trial with no cancel-by date to say (a purchase still out) is the no-trial answer", () => {
+    expect(worthAnswer({ busy: 0, trial: "7 days", cancelBy: null })).toBe(worthAnswer({ busy: 0, trial: null, cancelBy: null }));
   });
 
   it("busy 0, or a failed read, with no trial: what free keeps, from the meter's and the Log's own numbers", () => {
@@ -203,18 +211,39 @@ describe("the trial's words (plan 3.2)", () => {
 
   it("How do I cancel? is Help's own answer", () => {
     expect(CANCEL_ANSWER).toBe(NATIVE_CANCEL_ANSWER);
+    expect(cancelAnswer(false)).toBe(NATIVE_CANCEL_ANSWER);
   });
 
-  it("the charge timeline: today, the cancel-by date, the day the price starts; the reminder named only where it can ring", () => {
-    expect(timelineSteps({ cancelBy: "Tue 22 Dec", endShort: "Wed 23 Dec", price: "A$12.99", reach: "granted" })).toEqual([
+  it("How do I cancel? under a trial shelf (a purchase still out, maybe a trial) never says the month was paid for", () => {
+    expect(cancelAnswer(true)).toBe(NATIVE_CANCEL_ANSWER_TRIAL);
+    expect(cancelAnswer(true)).not.toMatch(/the month you paid for/);
+    expect(cancelAnswer(true)).toMatch(/^Settings, Plan, Manage plan, then Manage subscription/);
+  });
+
+  it("the charge timeline: today, the cancel-by date, the day billing starts; the reminder named only where it can ring", () => {
+    expect(timelineSteps({ cancelBy: "Mon 21 Dec", endShort: "Wed 23 Dec", reach: "granted" })).toEqual([
       { key: "start", when: "Today", what: "Premium opens" },
-      { key: "cancel", when: "Tue 22 Dec", what: "Reminder, if you set one" },
-      { key: "charge", when: "Wed 23 Dec", what: "A$12.99 a month starts" },
+      { key: "cancel", when: "Mon 21 Dec", what: "Reminder, if you set one" },
+      { key: "charge", when: "Wed 23 Dec", what: "Monthly billing starts" },
     ]);
-    expect(timelineSteps({ cancelBy: "Tue 22 Dec", endShort: "Wed 23 Dec", price: "A$12.99", reach: "prompt" })[1].what).toBe(SHEET_V2_COPY.reminderStep);
+    expect(timelineSteps({ cancelBy: "Mon 21 Dec", endShort: "Wed 23 Dec", reach: "prompt" })[1].what).toBe(SHEET_V2_COPY.reminderStep);
     for (const reach of ["denied", "absent"] as const) {
-      expect(timelineSteps({ cancelBy: "Tue 22 Dec", endShort: "Wed 23 Dec", price: "A$12.99", reach })[1].what).toBe("Last day to cancel free");
+      expect(timelineSteps({ cancelBy: "Mon 21 Dec", endShort: "Wed 23 Dec", reach })[1].what).toBe("Cancel by this date");
     }
+  });
+
+  it("the timeline never calls the cancel-by date the last safe day: Apple's own limit is 24 hours before the end, a day or more later", () => {
+    for (const reach of ["granted", "prompt", "denied", "absent"] as const) {
+      const words = timelineSteps({ cancelBy: "Mon 21 Dec", endShort: "Wed 23 Dec", reach })
+        .map((s) => s.what)
+        .join(" ");
+      expect(words).not.toMatch(/last day|last safe|final day/i);
+    }
+  });
+
+  it("the timeline says no price: the shelf's figure and the terms already say it, twice is enough", () => {
+    const steps = timelineSteps({ cancelBy: "Mon 21 Dec", endShort: "Wed 23 Dec", reach: "granted" });
+    expect(steps.map((s) => s.what).join(" ")).not.toMatch(/[$€£¥]|\d/);
   });
 });
 

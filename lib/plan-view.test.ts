@@ -996,6 +996,24 @@ describe("an App Store plan's free trial", () => {
     expect(all.applePlanWords(ra, TODAY, true, SHELL_1_0)?.title).toBe("Free trial, then renews Wed 28 Oct");
   });
 
+  it("a Sandbox trial (TestFlight, App Review) draws the customer's end it is handed, never Apple's 3 minutes (#779)", () => {
+    // Bought at 9:28 today; Apple's Sandbox end is 3 minutes later.
+    const APPLES = new Date(2026, 9, 25, 9, 31).toISOString();
+    const sandboxRow = trialRow({ environment: "Sandbox", trial_started_at: new Date(2026, 9, 25, 9, 28).toISOString(), expires_at: APPLES });
+    const customers = new Date(END);
+    // Handed the customer's end: the trial lines and their date, marked Sandbox for the reminder's re-check.
+    const v = planView(PAID_PROFILE, null, TODAY, sandboxRow, customers);
+    expect(v.apple).toEqual({ state: "renews", until: customers, trial: true, sandbox: true });
+    expect(applePlanWords(v, TODAY, false, BROWSER)?.title).toBe("Free trial, then renews Wed 28 Oct");
+    expect(appleSettingsLine(v, TODAY, false, BROWSER)).toBe("Free trial, then renews Wed 28 Oct");
+    // Not handed one (no StoreKit period yet, or none at all): Apple's own end, as before.
+    expect(planView(PAID_PROFILE, null, TODAY, sandboxRow).apple).toEqual({ state: "renews", until: new Date(APPLES), trial: true });
+    // A row that is no trial never takes it.
+    expect(planView(PAID_PROFILE, null, TODAY, trialRow({ environment: "Sandbox", in_trial: false }), customers).apple).toEqual({ state: "renews", until: new Date(END) });
+    // The status is still Apple's: a Sandbox row past its own end draws as ended, whatever it is handed.
+    expect(planView(FREE_PROFILE, null, TODAY, trialRow({ environment: "Sandbox", expires_at: iso(2026, 10, 24) }), customers).kind).toBe("ended");
+  });
+
   it("a plan that is no trial reads as before everywhere, the trial's words in none of them", () => {
     const paid = planView(PAID_PROFILE, null, TODAY, trialRow({ in_trial: false }));
     expect(applePlanWords(paid, TODAY, false, BROWSER)?.title).toBe("Renews 28 Oct");

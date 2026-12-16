@@ -70,6 +70,7 @@ import { billingApiRoute, billingMode, json, resetPlan, seed, session, supabaseR
 import {
   ANON_SESSION,
   APPLE_ROWS,
+  SANDBOX_TRIAL_START,
   STORE_SESSION,
   UA,
   UA_101,
@@ -822,6 +823,8 @@ const HOW_TO_CANCEL = "Settings, Plan, Manage plan, then Manage subscription, wh
 const V1_TERMS = "Renews monthly at US$9.99 until you cancel. Billed to your Apple Account.";
 const TRIAL_TERMS = "7 days free, then renews monthly at US$9.99 until you cancel. Billed to your Apple Account.";
 const MANTRA = "Money never buys stars, streaks, or a higher score.";
+/** A date as the sheet writes one ("Mon 21 Dec"). */
+const DATE_WORD = /\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]{2}\b/;
 /** CLAUDE.md's banned words, as words. */
 const BANNED = /\b(gym|workouts?|drills?|reps?|training)\b/i;
 /** Text as a person reads it: curly apostrophes straightened, spaces collapsed. */
@@ -1026,18 +1029,23 @@ if (!GOLDEN_WRITE) {
     }
 
     // A free trial running: v1's plan lines, no trial words, no reminder row.
-    for (const state of ["trialRenews", "trialEnding"]) {
+    // A Sandbox one too: Apple's own end, and StoreKit never asked for the offer (#779 reads it only where v2 is drawn).
+    for (const state of ["trialRenews", "trialEnding", "trialSandbox"]) {
       const what = `v1 in the ${shell} shell, apple ${state}`;
-      const { context, page, errors } = await open({ app: true, agent, store: { apple: state, notify: "granted" } });
+      const { context, page, errors } = await open({ app: true, agent, store: { apple: state, intro: state === "trialSandbox" ? "used" : undefined, notify: "granted" } });
       await page.goto(`${BASE}/settings/plan`);
       await settle(page);
       const main = straight(await said(page, "main"));
       const row = straight(await page.locator('[data-look="manage-plan"]').innerText().catch(() => ""));
-      ok(`${what}: Settings, Plan keeps v1's line, with no trial and no reminder row`, (state === "trialRenews" ? /Billed by Apple, renews/ : /Ends \d+/).test(row) && !/Free trial|Cancel by|stays free|Remind me/.test(main) && (await page.locator('[data-look="plan-trial-remind"]').count()) === 0, row);
+      ok(`${what}: Settings, Plan keeps v1's line, with no trial and no reminder row`, (state === "trialEnding" ? /Ends \d+/ : /Billed by Apple, renews/).test(row) && !/Free trial|Cancel by|stays free|Remind me/.test(main) && (await page.locator('[data-look="plan-trial-remind"]').count()) === 0, row);
+      if (state === "trialSandbox") {
+        const apples = dayLabel(localDate(Date.parse(APPLE_ROWS.trialSandbox.expires_at), ZONE)).replace(/^\w+ /, "");
+        ok(`${what}: Apple's own end (${apples}), and no StoreKit read on the plan page`, row.includes(`renews ${apples}`) && (await npCalls(page, "getProducts")).length === 0, row);
+      }
       await page.goto(`${BASE}/you`);
       await settle(page);
       const card = straight(await said(page, '[data-look="plan-card"]'));
-      ok(`${what}: You's card keeps v1's words`, (state === "trialRenews" ? /Renews \d+ \w{3}/ : /Premium until \d+ \w{3}/).test(card) && !/Free trial/.test(card), card.slice(0, 120));
+      ok(`${what}: You's card keeps v1's words`, (state === "trialEnding" ? /Premium until \d+ \w{3}/ : /Renews \d+ \w{3}/).test(card) && !/Free trial/.test(card), card.slice(0, 120));
       ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
       await context.close();
     }
@@ -1100,6 +1108,15 @@ if (V2_SHELLS.length > 0 && !GOLDEN_WRITE) {
       ok(`${what}: the tap says Try it free`, tap === "Try it free", tap);
       ok(`${what}: Cancel by a week on, less 25 hours, under the tap`, cbs.some((d) => cancelBy === `Cancel by ${d} and it stays free.`), `${cancelBy} | want ${cbs.join(" or ")}`);
       ok(`${what}: "What if I forget to cancel?", not "How do I cancel?"`, (await hasLook(page, "paywall-q-forget")) && !(await hasLook(page, "paywall-q-cancel")));
+      // The charge timeline, 640 tall and over (#774): true dates, and no price of its own.
+      const tl = await lookText(page, "paywall-timeline");
+      const ends = labelsAt(endOf, t0, Date.now());
+      ok(
+        `${what}: the timeline: today, the cancel-by date with the reminder, the day billing starts`,
+        tl.startsWith("Today Premium opens") && cbs.some((d) => tl.includes(`${d} Reminder, if you set one`)) && ends.some((e) => tl.endsWith(`${e} Monthly billing starts`)),
+        `${tl} | want ${cbs.join(" or ")}, ${ends.join(" or ")}`
+      );
+      ok(`${what}: the timeline says no price: the figure and the terms say it`, !!tl && !/\$|US|A\$/.test(tl), tl);
     } else {
       ok(`${what}: v1's terms, exactly`, terms === V1_TERMS, terms);
       ok(`${what}: the tap says Subscribe`, tap === "Subscribe", tap);
@@ -1146,7 +1163,7 @@ if (V2_SHELLS.length > 0 && !GOLDEN_WRITE) {
     const worth = await ask(page, "worth");
     const busy = /On \d+ of your last 14 days you went past the free 3 scored recordings\./;
     const quiet = trialOffered
-      ? cbs.map((d) => `Use it for 7 days the way you practise now, then decide by ${d}. Your recordings stay on your account either way.`)
+      ? cbs.map((d) => `Use it the way you practise now, then decide by ${d}. Your recordings stay on your account either way.`)
       : ["Free keeps 3 scored recordings a day and the last 7 days of your Log. The list above is what Premium adds."];
     ok(`${what}: "Is it worth it?" says the busy days, or the plain answer`, !!worth && worth.open && worth.h >= 44 && (busy.test(worth.text) || quiet.some((a) => worth.text.includes(a))), worth?.text.slice(0, 240));
     if (trialOffered) {
@@ -1158,6 +1175,10 @@ if (V2_SHELLS.length > 0 && !GOLDEN_WRITE) {
             ? `Keep the date: cancel by ${d} in ${CANCEL_PATH}.`
             : `After you start, one tap books a reminder for ${d}, on the next screen or in Settings, Plan. To cancel: ${CANCEL_PATH}.`;
       ok(`${what}: "What if I forget to cancel?" answers for this phone`, !!forget && forget.open && forget.h >= 44 && cbs.some((d) => forget.text.includes(want(d))), forget?.text.slice(0, 300));
+      // The timeline's middle step names a reminder only where one can ring, and never calls the date the last safe day.
+      const tl = await lookText(page, "paywall-timeline");
+      const step = notify === "denied" || notify === "absent" ? "Cancel by this date" : "Reminder, if you set one";
+      ok(`${what}: the timeline's cancel-by step says "${step}", never "last day"`, cbs.some((d) => tl.includes(`${d} ${step}`)) && !/last day/i.test(tl), tl);
     } else {
       const cancel = await ask(page, "cancel");
       ok(`${what}: "How do I cancel?" is Settings, Plan's way`, !!cancel && cancel.open && cancel.h >= 44 && cancel.text.includes(HOW_TO_CANCEL), cancel?.text.slice(0, 240));
@@ -1382,8 +1403,8 @@ if (V2_SHELLS.length > 0 && !GOLDEN_WRITE) {
 
   // The other states (plan 3.4), each as v1 says it, under the trial's shelf where a trial could be offered.
   const STATES = [
-    { name: "pending", open: { store: { intro: "trial", purchase: "pending", notify: "granted" } }, tap: "subscribe", says: "Waiting for approval. Premium switches on once the purchase is approved.", noRemind: true },
-    { name: "kept", open: { store: { intro: "trial", verify: "down", notify: "granted" } }, tap: "subscribe", says: "Ethos couldn't confirm the purchase yet. It's kept, and checked again when Ethos next opens.", noRemind: true, noCancelBy: true, oneTap: true, unfinished: true },
+    { name: "pending", open: { store: { intro: "trial", purchase: "pending", notify: "granted" } }, tap: "subscribe", says: "Waiting for approval. Premium switches on once the purchase is approved.", noRemind: true, noCancelBy: true, noDates: true },
+    { name: "kept", open: { store: { intro: "trial", verify: "down", notify: "granted" } }, tap: "subscribe", says: "Ethos couldn't confirm the purchase yet. It's kept, and checked again when Ethos next opens.", noRemind: true, noCancelBy: true, noDates: true, oneTap: true, unfinished: true },
     { name: "other", open: { store: { intro: "trial", verify: "other" } }, tap: "subscribe", says: "This plan is on another Ethos account, t•••@gmail.com.", links: ["Sign in to it"], buttons: ["Not now"], unfinished: true },
     { name: "have", open: { plan: "code", store: { intro: "trial" } }, says: "Premium is on this account.", noSubscribe: true },
     { name: "failed", open: { store: { intro: "trial", purchase: "fail" } }, tap: "subscribe", says: "The purchase didn't go through. Try again.", alert: true },
@@ -1414,6 +1435,25 @@ if (V2_SHELLS.length > 0 && !GOLDEN_WRITE) {
     if (state.noRemind) ok(`${what}: no reminder tap: no transaction is confirmed yet`, !(await hasLook(page, "paywall-remind")) && !/Remind me/.test(text));
     if (state.noCancelBy) ok(`${what}: no cancel-by line: whether it was a trial is not verified yet`, !(await hasLook(page, "paywall-cancel-by")) && !/Cancel by|stays free/.test(text), text.slice(0, 200));
     if (state.noSubscribe) ok(`${what}: no Subscribe`, !(await hasLook(page, "paywall-subscribe")));
+    if (state.noDates) {
+      // #775: the purchase's start is not known, so no date is said about it, in the shelf or the Questions.
+      ok(`${what}: no timeline`, !(await hasLook(page, "paywall-timeline")));
+      const forget = await hasLook(page, "paywall-q-forget");
+      await ask(page, "worth");
+      await ask(page, "cancel");
+      const qs = straight(await said(page, inV2("paywall-questions")));
+      ok(`${what}: the Questions say no date: "How do I cancel?" in place of the forget question`, !forget && (await hasLook(page, "paywall-q-cancel")) && !DATE_WORD.test(qs), (qs.match(new RegExp(`.{0,60}${DATE_WORD.source}.{0,20}`)) ?? [qs.slice(0, 200)])[0]);
+      // Under the trial's shelf the purchase may be a free trial: Help's trial words. With the trial copy off, v1's answer, no trial word.
+      ok(
+        trialOffered
+          ? `${what}: "How do I cancel?" in the trial's words, since it may be one: never "the month you paid for"`
+          : `${what}: "How do I cancel?" is v1's answer, with the trial copy off`,
+        trialOffered
+          ? qs.includes("Cancelled in a free trial, Premium runs to the trial's last day.") && !/the month you paid for/.test(qs)
+          : qs.includes(`${HOW_TO_CANCEL} Premium runs to the end of the month you paid for.`) && !/\btrial\b/i.test(qs),
+        qs.slice(qs.indexOf("How do I cancel?"), qs.indexOf("How do I cancel?") + 260)
+      );
+    }
     if (state.unfinished) ok(`${what}: kept unfinished`, (await npCalls(page, "finishTransaction")).length === 0);
     const taps = (await measure(page))?.taps ?? [];
     ok(`${what}: ${state.oneTap ? "exactly one" : "at most one"} filled tap`, state.oneTap ? taps.length === 1 : taps.length <= 1, taps.join(" | "));
@@ -1506,6 +1546,36 @@ if (V2_SHELLS.length > 0 && !GOLDEN_WRITE) {
     await settle(page);
     const card = straight(await said(page, '[data-look="plan-card"]'));
     ok(`v2 ${shell}, You's card in a renewing trial: "Free trial, then renews ${endShort}"`, card.includes(`Free trial, then renews ${endShort}`), card.slice(0, 160));
+    ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+    await context.close();
+  }
+  // A Sandbox trial (TestFlight, App Review), 3 minutes on Apple's clock: the plan surfaces say the customer's dates, as the sheet did (#779).
+  {
+    const end = weekFrom(Date.parse(SANDBOX_TRIAL_START));
+    const endShort = dayLabel(localDate(end, ZONE));
+    const cb = dayLabel(cancelByDate(end, ZONE));
+    const apples = dayLabel(localDate(Date.parse(APPLE_ROWS.trialSandbox.expires_at), ZONE));
+    const what = `v2 ${shell}, Settings, Plan in a Sandbox trial`;
+    const { context, page, errors } = await v2({ store: { apple: "trialSandbox", intro: "used", notify: "granted" } });
+    await page.goto(`${BASE}/settings/plan`);
+    await settle(page);
+    await page.waitForFunction((want) => document.querySelector("main")?.textContent?.includes(want), `Free trial, then renews ${endShort}`, { timeout: 5000 }).catch(() => {});
+    const main = straight(await said(page, "main"));
+    ok(`${what}: "Free trial, then renews ${endShort}", the purchase plus a week, not Apple's ${apples}`, main.includes(`Free trial, then renews ${endShort}`), main.slice(0, 200));
+    ok(`${what}: "Cancel by ${cb} and it stays free.", the sheet's date`, main.includes(`Cancel by ${cb} and it stays free.`), main.slice(0, 300));
+    const row = page.locator('[data-look="plan-trial-remind"]');
+    const rowText = straight(await row.innerText().catch(() => ""));
+    ok(`${what}: the reminder row the sheet promised, "Remind me on ${cb}"`, rowText.includes(`Remind me on ${cb}`), rowText);
+    const tap = (await row.evaluate((el) => el.matches("button, a, [role=button]")).catch(() => false)) ? row : row.locator("button, [role=button]").first();
+    await tap.click({ timeout: 3000 }).catch(() => {});
+    await page.waitForFunction(() => /Reminder set for/.test(document.querySelector('[data-look="plan-trial-remind"]')?.textContent ?? ""), null, { timeout: 5000 }).catch(() => {});
+    const booked = trialBookings(await lnLog(page));
+    ok(`${what}: booked as a Sandbox trial, so the re-check takes it only on willCancel`, booked.length === 1 && booked[0]?.extra?.environment === "Sandbox", JSON.stringify(booked[0]?.extra ?? null));
+    await page.goto(`${BASE}/you`);
+    await settle(page);
+    await page.waitForFunction((want) => document.querySelector('[data-look="plan-card"]')?.textContent?.includes(want), `Free trial, then renews ${endShort}`, { timeout: 5000 }).catch(() => {});
+    const card = straight(await said(page, '[data-look="plan-card"]'));
+    ok(`v2 ${shell}, You's card in a Sandbox trial: "Free trial, then renews ${endShort}"`, card.includes(`Free trial, then renews ${endShort}`), card.slice(0, 160));
     ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
     await context.close();
   }

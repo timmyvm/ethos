@@ -68,6 +68,9 @@ export const ANON_SESSION = { ...STORE_SESSION, user: { ...STORE_SESSION.user, e
 const DAY = 86_400_000;
 export const isoIn = (d) => new Date(Date.now() + d * DAY).toISOString();
 
+/** When `trialSandbox`'s free week started: a minute before this module loaded. */
+export const SANDBOX_TRIAL_START = new Date(Date.now() - 60_000).toISOString();
+
 /** App Store rows as migrations 0042 and 0043 keep them, by Apple's state. */
 export const APPLE_ROWS = {
   renews: { status: 1, expires_at: isoIn(21), grace_until: null, auto_renew: true, billing_retry: false, revoked_at: null },
@@ -78,9 +81,13 @@ export const APPLE_ROWS = {
   /* Paywall v2 (WP2's 0043): a free week started yesterday, renewing, then cancelled in it. Production, so the row's end is the trial's. */
   trialRenews: { status: 1, expires_at: isoIn(6), grace_until: null, auto_renew: true, billing_retry: false, revoked_at: null, in_trial: true, trial_started_at: isoIn(-1), cancelled_in_trial_at: null, environment: "Production" },
   trialEnding: { status: 1, expires_at: isoIn(6), grace_until: null, auto_renew: false, billing_retry: false, revoked_at: null, in_trial: true, trial_started_at: isoIn(-1), cancelled_in_trial_at: isoIn(-0.5), environment: "Production" },
+  /* A free week bought a minute before the gate started, in Sandbox (TestFlight, App Review): Apple's row ends it 3 minutes on, so its end is read fresh each time. The plan surfaces draw the customer's end, the start plus StoreKit's week (#779). */
+  get trialSandbox() {
+    return { status: 1, expires_at: new Date(Date.now() + 3 * 60_000).toISOString(), grace_until: null, auto_renew: true, billing_retry: false, revoked_at: null, in_trial: true, trial_started_at: SANDBOX_TRIAL_START, cancelled_in_trial_at: null, environment: "Sandbox" };
+  },
 };
 /** The states in which the account has Premium now. */
-const ON = ["renews", "ending", "grace", "trialRenews", "trialEnding"];
+const ON = ["renews", "ending", "grace", "trialRenews", "trialEnding", "trialSandbox"];
 
 /** The store's bridge and the server's App Store routes, on `context`. */
 export async function withStore(context, store) {

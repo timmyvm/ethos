@@ -16,7 +16,7 @@
  * adds another. No outcome promise, no urgency: the cancel-by date is a
  * fact, never a countdown.
  */
-import { NATIVE_CANCEL_ANSWER } from "@/content/settings-help";
+import { NATIVE_CANCEL_ANSWER, NATIVE_CANCEL_ANSWER_TRIAL } from "@/content/settings-help";
 import { FREE_DAYS } from "./allowance-copy";
 import { fetchRepSpine, heldSpine, type RepSpine } from "./client-data";
 import { DAILY_GRANT } from "./metering";
@@ -55,12 +55,28 @@ export const SHEET_V2_COPY = {
   opens: "Premium opens",
   /** The cancel-by step where the phone can ring a reminder. */
   reminderStep: "Reminder, if you set one",
-  /** The same step where it can't (notifications off, or no plugin). */
-  lastFreeDay: "Last day to cancel free",
+  /**
+   * The same step where it can't (notifications off, or no plugin). Never
+   * "the last day": Apple's own limit is 24 hours before the end, a day or
+   * more after the date shown, so only "by this date" is true.
+   */
+  cancelStep: "Cancel by this date",
+  /** The day the trial ends: no price here, the shelf's figure and the terms say it. */
+  chargeStep: "Monthly billing starts",
 } as const;
 
 /** "How do I cancel?" where no trial is offered: the Help answer, as it stands. */
 export const CANCEL_ANSWER = NATIVE_CANCEL_ANSWER;
+
+/**
+ * "How do I cancel?" as the sheet asks it: the Help answer, in its trial
+ * words when the shelf offered a trial. That is only while a purchase is
+ * still out (Ask to Buy, or kept unconfirmed), which may turn out to be a
+ * free trial, so "the month you paid for" may be false (#775).
+ */
+export function cancelAnswer(trialOffered: boolean): string {
+  return trialOffered ? NATIVE_CANCEL_ANSWER_TRIAL : NATIVE_CANCEL_ANSWER;
+}
 
 /* ---- the trial in words -------------------------------------------------- */
 
@@ -108,16 +124,20 @@ export function forgetAnswer(cancelBy: string, reach: ReminderReach): string {
 
 /**
  * "Is it worth it?": their own busy days when there are any (a figure
- * of theirs, from their own capped takes); otherwise, with a trial, the
- * week and its date; otherwise what free keeps. `busy` null is a read
- * that failed: the busy-0 answer, which states no figure of theirs.
+ * of theirs, from their own capped takes); otherwise, with a trial, its
+ * cancel-by date; otherwise what free keeps. `busy` null is a read that
+ * failed: the busy-0 answer, which states no figure of theirs. The trial
+ * answer names no length: the cancel-by date comes about two days before
+ * the end (lib/trial.ts), so "use it for 7 days, then decide by" it
+ * would say two things at once. `cancelBy` null (a purchase still out)
+ * is the no-trial answer.
  */
 export function worthAnswer(p: { busy: number | null; trial: string | null; cancelBy: string | null }): string {
   if (p.busy !== null && p.busy > 0) {
     return `On ${p.busy} of your last ${BUSY_WINDOW_DAYS} days you went past the free ${DAILY_GRANT} scored recordings.`;
   }
   if (p.trial && p.cancelBy) {
-    return `Use it for ${p.trial} the way you practise now, then decide by ${p.cancelBy}. Your recordings stay on your account either way.`;
+    return `Use it the way you practise now, then decide by ${p.cancelBy}. Your recordings stay on your account either way.`;
   }
   return `Free keeps ${DAILY_GRANT} scored recordings a day and the last ${FREE_DAYS} days of your Log. The list above is what Premium adds.`;
 }
@@ -130,17 +150,17 @@ export interface TimelineStep {
 }
 
 /**
- * The charge timeline (Timothy's latest reference, a paywall built from
- * RevenueCat's subscription data): today, the cancel-by date, the day the
- * price starts. Only true dates (lib/trial.ts), only StoreKit's price, and
- * the reminder named only where the phone can ring one.
+ * The charge timeline (Claude's addition to the plan, #774): today, the
+ * cancel-by date, the day billing starts. Only true dates (lib/trial.ts),
+ * no price (the shelf's figure and the terms say it), and the reminder
+ * named only where the phone can ring one.
  */
-export function timelineSteps(p: { cancelBy: string; endShort: string; price: string; reach: ReminderReach }): TimelineStep[] {
+export function timelineSteps(p: { cancelBy: string; endShort: string; reach: ReminderReach }): TimelineStep[] {
   const canRing = p.reach === "granted" || p.reach === "prompt";
   return [
     { key: "start", when: SHEET_V2_COPY.today, what: SHEET_V2_COPY.opens },
-    { key: "cancel", when: p.cancelBy, what: canRing ? SHEET_V2_COPY.reminderStep : SHEET_V2_COPY.lastFreeDay },
-    { key: "charge", when: p.endShort, what: `${p.price} a month starts` },
+    { key: "cancel", when: p.cancelBy, what: canRing ? SHEET_V2_COPY.reminderStep : SHEET_V2_COPY.cancelStep },
+    { key: "charge", when: p.endShort, what: SHEET_V2_COPY.chargeStep },
   ];
 }
 

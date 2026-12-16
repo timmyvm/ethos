@@ -17,9 +17,10 @@ vi.mock("./client-data", () => ({
 }));
 
 import { FREE_DAYS } from "./allowance-copy";
+import { READ_TIMEOUT_MS } from "./load";
 import { DAILY_GRANT } from "./metering";
-import { FAQ, NATIVE_CANCEL_ANSWER, NATIVE_CANCEL_ANSWER_TRIAL, WEB_CANCEL_ANSWER } from "@/content/settings-help";
-import { appConfirmBody, DECLINED_CANCEL, planView, type PlanView } from "./plan-view";
+import { CODE_CANCEL_ANSWER, ENDING_CANCEL_ANSWER, FAQ, NATIVE_CANCEL_ANSWER, NATIVE_CANCEL_ANSWER_TRIAL, WEB_CANCEL_ANSWER } from "@/content/settings-help";
+import { appConfirmBody, DECLINED_CANCEL, PENDING_LINE, planView, type PlanView } from "./plan-view";
 import type { AppleRow, BillingRow, ProfileRow } from "./client-data";
 import {
   BUSY_WINDOW_DAYS,
@@ -465,18 +466,75 @@ describe("Help's How do I cancel Premium? by where Premium came from", () => {
     }
   });
 
-  it("a code has no plan to cancel, and a plan set to end, a first payment pending or a read that failed say nothing true: no question", () => {
+  /*
+   * Where the have shelf leaves the question out, Help says what is true,
+   * so the row it held while the plan was read always lands at its height
+   * (#802, the sixth review's N6): a code is free and stays on, a plan
+   * already set to end says so, a first payment pending says when Premium
+   * switches on. A read that failed is the one null: Help offers it again.
+   */
+  it("a code, a plan set to end and a first payment pending each get a true line in both shells, and only a failed read gets none", () => {
     const code = planView(ON, null, TODAY, null);
     expect(code.kind).toBe("code");
+    expect(both(code)).toEqual([CODE_CANCEL_ANSWER, CODE_CANCEL_ANSWER]);
     for (const view of [
-      code,
       planView(ON, { ...STRIPE, cancel_at_period_end: true }, TODAY, null),
+      planView(ON, { ...STRIPE, status: "past_due", cancel_at_period_end: true }, TODAY, null),
+      planView(OFF, { ...STRIPE, status: "unpaid", cancel_at_period_end: true }, TODAY, null),
       planView(ON, null, TODAY, { ...APPLE, auto_renew: false }),
-      planView(OFF, { ...STRIPE, status: "incomplete" }, TODAY, null),
-      planView(undefined, undefined, TODAY, undefined),
+      planView(ON, null, TODAY, { ...APPLE, auto_renew: false, in_trial: true, cancelled_in_trial_at: TODAY.toISOString() }),
     ]) {
-      expect(both(view), view.kind).toEqual([null, null]);
+      expect(view.cancelling, view.kind).toBe(true);
+      expect(both(view), view.kind).toEqual([ENDING_CANCEL_ANSWER, ENDING_CANCEL_ANSWER]);
     }
+    const pending = planView(OFF, { ...STRIPE, status: "incomplete" }, TODAY, null);
+    expect(both(pending)).toEqual([PENDING_LINE, PENDING_LINE]);
+    // A pending plan set to end still has no end date on Settings, Plan: its line, never "says when".
+    expect(both(planView(OFF, { ...STRIPE, status: "incomplete", cancel_at_period_end: true }, TODAY, null))).toEqual([PENDING_LINE, PENDING_LINE]);
+    expect(both(planView(undefined, undefined, TODAY, undefined))).toEqual([null, null]);
+  });
+
+  it("every plan Settings, Plan can draw gets a line, so Help's held row is always replaced by a row: only unknown is null", () => {
+    const views = [
+      planView(OFF, null, TODAY, null),
+      planView(ON, null, TODAY, null),
+      planView(ON, null, TODAY, "billed"),
+      ...["active", "past_due", "unpaid", "incomplete", "canceled"].flatMap((status) =>
+        [false, true].map((cancel_at_period_end) => planView(ON, { ...STRIPE, status, cancel_at_period_end }, TODAY, null))
+      ),
+      planView(ON, { ...STRIPE, ladder_month: 9 }, TODAY, null),
+      ...[true, false].map((auto_renew) => planView(ON, null, TODAY, { ...APPLE, auto_renew })),
+      planView(ON, null, TODAY, { ...APPLE, status: 3, grace_until: new Date(2026, 11, 20).toISOString() }),
+      planView(ON, null, TODAY, { ...APPLE, status: 3 }),
+      planView(OFF, null, TODAY, { ...APPLE, status: 2, expires_at: new Date(2026, 11, 1).toISOString() }),
+    ];
+    for (const view of views) {
+      expect(view.kind, view.kind).not.toBe("unknown");
+      for (const native of [true, false]) {
+        const line = helpCancelAnswer(view, native);
+        expect(typeof line, `${view.kind} ${native}`).toBe("string");
+        expect(line, view.kind).not.toMatch(/\u2014|\u2013/);
+      }
+    }
+    expect(helpCancelAnswer(planView(ON, undefined, TODAY, null), true)).toBeNull();
+  });
+
+  it("calls Premium a code only once the App Store's row has answered: a failed App Store read leaves it unknown", async () => {
+    planRead.profile = () => Promise.resolve(ON);
+    planRead.apple = () => Promise.resolve(undefined);
+    expect((await readHelpPlan()).kind).toBe("unknown");
+    planRead.apple = () => Promise.reject(new Error("offline"));
+    expect((await readHelpPlan()).kind).toBe("unknown");
+    // Answered with no App Store plan: a code.
+    planRead.apple = () => Promise.resolve(null);
+    expect((await readHelpPlan()).kind).toBe("code");
+    // Billed by Apple with the row unread: Apple's, never a code.
+    planRead.apple = () => Promise.resolve("billed");
+    expect((await readHelpPlan()).kind).toBe("apple");
+    // A free account with the App Store unread: the no-plan answer, true either way.
+    planRead.profile = () => Promise.resolve(OFF);
+    planRead.apple = () => Promise.resolve(undefined);
+    expect((await readHelpPlan()).kind).toBe("free");
   });
 
   it("reads the profile, the billing row and the App Store row once, each with the page's ceiling", async () => {
@@ -489,13 +547,75 @@ describe("Help's How do I cancel Premium? by where Premium came from", () => {
     planRead.billing = () => Promise.resolve(null);
     planRead.apple = () => Promise.resolve(APPLE);
     expect((await readHelpPlan()).kind).toBe("apple");
-    // A profile that failed to read, with no plan to decide alone: unknown, so no question, never a guess.
+    // A profile that failed to read, with no plan to decide alone: unknown, so Try again (#802), never a guess.
     planRead.profile = () => Promise.reject(new Error("offline"));
     planRead.apple = () => Promise.resolve(null);
     expect((await readHelpPlan()).kind).toBe("unknown");
     // A live billing row decides without it.
     planRead.billing = () => Promise.resolve(STRIPE);
     expect((await readHelpPlan()).kind).toBe("active");
+  });
+
+  /*
+   * The name above promises a ceiling and one read each; the kinds alone
+   * can't show either (the sixth review of 16 Dec, N8). A profile read
+   * that never answers must end at READ_TIMEOUT_MS as unknown, never hold
+   * Help's row for good, and each of the three reads is made once.
+   */
+  it("a profile read that never answers ends at the page's ceiling as unknown, and each read is made once", async () => {
+    vi.useFakeTimers();
+    try {
+      const calls = { profile: 0, billing: 0, apple: 0 };
+      planRead.profile = () => {
+        calls.profile++;
+        return new Promise(() => {});
+      };
+      planRead.billing = () => {
+        calls.billing++;
+        return Promise.resolve(null);
+      };
+      planRead.apple = () => {
+        calls.apple++;
+        return Promise.resolve(null);
+      };
+      let landed: PlanView | undefined;
+      void readHelpPlan().then((v) => {
+        landed = v;
+      });
+      await vi.advanceTimersByTimeAsync(READ_TIMEOUT_MS - 1);
+      expect(landed, "still inside the ceiling").toBeUndefined();
+      await vi.advanceTimersByTimeAsync(1);
+      expect(landed?.kind).toBe("unknown");
+      expect(calls).toEqual({ profile: 1, billing: 1, apple: 1 });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("billing and App Store reads that never answer end at the same ceiling, each made once", async () => {
+    vi.useFakeTimers();
+    try {
+      const calls = { profile: 0, billing: 0, apple: 0 };
+      const never = (key: keyof typeof calls) => () => {
+        calls[key]++;
+        return new Promise(() => {});
+      };
+      planRead.profile = () => {
+        calls.profile++;
+        return Promise.resolve(ON);
+      };
+      planRead.billing = never("billing");
+      planRead.apple = never("apple");
+      let landed: PlanView | undefined;
+      void readHelpPlan().then((v) => {
+        landed = v;
+      });
+      await vi.advanceTimersByTimeAsync(READ_TIMEOUT_MS);
+      expect(landed?.kind).toBe("unknown");
+      expect(calls).toEqual({ profile: 1, billing: 1, apple: 1 });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 

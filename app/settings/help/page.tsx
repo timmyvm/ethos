@@ -4,8 +4,9 @@ import { useEffect, useState } from "react";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Disclosure } from "@/components/ui/Disclosure";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { ErrorLine } from "@/components/ui/ErrorState";
 import { LinkRow, PAGE_CLASS, Section } from "@/components/settings/Rows";
-import { CANCEL_QUESTION, SUPPORT_EMAIL, WHATS_NEW, faqFor, problemMailto } from "@/content/settings-help";
+import { CANCEL_QUESTION, HELP_PLAN_FAILED, SUPPORT_EMAIL, WHATS_NEW, faqFor, problemMailto } from "@/content/settings-help";
 import { helpCancelAnswer, readHelpPlan } from "@/lib/paywall-v2-copy";
 import type { PlanView } from "@/lib/plan-view";
 import { useNativeApp } from "@/lib/use-native";
@@ -20,8 +21,10 @@ import { remindersOffered } from "@/lib/native-reminders";
  * How do I cancel Premium? is answered by where this account's Premium
  * came from (#800), as the have shelf answers it: the plan is read once
  * at mount, and until it lands the question's row is held as a bar, so
- * no answer for another source is ever in the page. A code, which has no
- * plan, has no such question.
+ * no answer for another source is ever in the page. Every source has an
+ * answer (#802), so the held row is always replaced by a row of its
+ * height and nothing under it moves; a read that failed puts Try again in
+ * the row's place, at the same height.
  */
 export default function HelpPage() {
   /* Inside the iPhone app the reminder's answer names no Home Screen (#570). */
@@ -30,6 +33,8 @@ export default function HelpPage() {
   const reminders = !native || remindersOffered() !== "no";
   /** Where Premium came from, as Settings, Plan reads it; undefined while it is read. */
   const [view, setView] = useState<PlanView | undefined>(undefined);
+  /** Each Try again reads the plan afresh. */
+  const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;
     void readHelpPlan().then((v) => {
@@ -38,7 +43,8 @@ export default function HelpPage() {
     return () => {
       live = false;
     };
-  }, []);
+  }, [tries]);
+  /* The answer for this source; null only where the read failed. */
   const cancel = view ? helpCancelAnswer(view, native) : undefined;
   return (
     <main className={PAGE_CLASS}>
@@ -50,13 +56,24 @@ export default function HelpPage() {
       </Section>
 
       <Section title="Questions">
-        {faqFor(native, reminders, cancel).map((f) =>
+        {faqFor(native, reminders, cancel ?? undefined).map((f) =>
           f.q === CANCEL_QUESTION && view === undefined ? (
             <div key={f.q} aria-hidden data-look="help-q-held" className="group-row flex items-center">
               <Skeleton className="h-[18px] w-52" />
             </div>
+          ) : f.q === CANCEL_QUESTION && cancel === null ? (
+            <div key={f.q} data-look="help-q-retry" className="arrive group-row flex items-center">
+              <ErrorLine
+                onRetry={() => {
+                  setView(undefined);
+                  setTries((n) => n + 1);
+                }}
+              >
+                {HELP_PLAN_FAILED}
+              </ErrorLine>
+            </div>
           ) : (
-            <details key={f.q} className="group/faq group-row !p-0">
+            <details key={f.q} className={`group/faq group-row !p-0 ${f.q === CANCEL_QUESTION ? "arrive" : ""}`}>
               <summary className="press-row flex min-h-12 cursor-pointer list-none items-center gap-3 px-4 py-3 [&::-webkit-details-marker]:hidden">
                 <span className="font-display min-w-0 flex-1 text-row">{f.q}</span>
                 <span className="dur-base transition-transform group-open/faq:rotate-90">

@@ -68,22 +68,50 @@ export const WEB_CANCEL_ANSWER = "Settings, Plan, Manage plan, then Cancel plan.
 export const CANCEL_QUESTION = "How do I cancel Premium?";
 
 /**
+ * Help's answer for Premium from an invite code (#802): a code charges
+ * nothing and its Premium has no end date (app/api/redeem: the route
+ * writes `premium` with source 'code' and no `premium_until`, and the
+ * billing sync never touches it), so the true answer is what it costs and
+ * how long it runs. Settings, Plan says "Premium, from a code" beside it.
+ */
+export const CODE_CANCEL_ANSWER = "Premium from a code is free and stays on.";
+
+/**
+ * Help's answer for a plan already set to end (#802): a web plan cancelled
+ * at the period's end, a declined one cancelled while it is retried, or an
+ * App Store plan with auto-renew off, a cancelled trial included. Each
+ * says when it ends on Settings, Plan (lib/plan-view.ts: "Premium until",
+ * "The plan is set to end", "Cancelled. The plan ends", Apple's end).
+ */
+export const ENDING_CANCEL_ANSWER = "Your plan is already set to end. Settings, Plan says when.";
+
+/**
+ * In the cancel question's place when Help's plan read failed (#802): the
+ * answer depends on the plan, so the row offers the read again, as
+ * Settings, Plan does ("Your plan didn't load."), in words with no
+ * negation: the question above it, "Why didn't my reminder come?", already
+ * spends the screen's one (COPY-RULES), and the answers under the
+ * questions spend more ("never comes in quiet hours", "Neither may use it").
+ */
+export const HELP_PLAN_FAILED = "Your plan failed to load.";
+
+/**
  * The FAQ as this phone reads it: inside the app, the reminder's answer
  * names no Home Screen (#570). How do I cancel Premium? is answered by
- * where this account's Premium came from (#800, lib/paywall-v2-copy.ts
- * `helpCancelAnswer`, the have shelf's own answers): `cancel` is that
- * answer, null where there is nothing to cancel (a code) or nothing known,
- * which leaves the question out, and undefined (no read) the shell's own,
+ * where this account's Premium came from (#800, #802, lib/paywall-v2-copy.ts
+ * `helpCancelAnswer`, the have shelf's own answers where it has one):
+ * `cancel` is that answer, and undefined (no read) the shell's own,
  * Apple's in the app in the words true of a trial and a paid month (C1,
- * #798), Cancel plan on the web.
+ * #798), Cancel plan on the web. The question always keeps its place, so
+ * the row Help holds while the plan is read is replaced by one of its
+ * height (#802).
  */
-export function faqFor(native: boolean, reminders = true, cancel?: string | null): readonly { q: string; a: string }[] {
+export function faqFor(native: boolean, reminders = true, cancel?: string): readonly { q: string; a: string }[] {
   if (!native && cancel === undefined) return FAQ;
   return FAQ.flatMap((f) => {
     /* A build that can't ring a reminder has no reminder to answer for (review fix F6). */
     if (native && f.q === "Why didn't my reminder come?") return reminders ? [{ ...f, a: NATIVE_REMINDER_ANSWER }] : [];
     if (f.q !== CANCEL_QUESTION) return [f];
-    if (cancel === null) return [];
     return [{ ...f, a: cancel ?? (native ? NATIVE_CANCEL_ANSWER_TRIAL : f.a) }];
   });
 }

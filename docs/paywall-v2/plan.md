@@ -121,7 +121,15 @@ Tokens:
 | Notification body (ledger, no price, no instruction) | `Your free trial of Ethos Premium ends {endShort}.` | |
 | Settings, Plan, trial renewing (behind the switch, 5.3) | Title `Free trial, then renews {endShort}`; line `Cancel by {cancelBy} and it stays free.`; row `Remind me on {cancelBy}`, or once booked `Reminder set for {cancelBy}, {hour}.` with Remove | |
 | Settings, Plan, trial cancelled | Title `Free trial, ends {endShort}`; no line, no row | |
-| Help, cancelling (in every app shell, under every flag, #798; to an App Store plan or no plan, #800) | `NATIVE_CANCEL_ANSWER` with its last sentence replaced: `Cancelled in a free trial, Premium runs to the trial's last day. A paid month runs to its end.` | A web plan gets Cancel plan, a declined one Cancel plan with its confirm's words, a code no question (`helpCancelAnswer`) |
+| Help, cancelling (in every app shell, under every flag, #798; to an App Store plan or no plan, #800) | `NATIVE_CANCEL_ANSWER` with its last sentence replaced: `Cancelled in a free trial, Premium runs to the trial's last day. A paid month runs to its end.` | |
+| Help, cancelling, an App Store plan on the web (#800) | The same answer as in the app | |
+| Help, cancelling, no plan on the web | `Settings, Plan, Manage plan, then Cancel plan. Premium runs to the end of the month you paid for.` (`WEB_CANCEL_ANSWER`) | |
+| Help, cancelling, a web plan, in the app and on the web (#800) | `WEB_CANCEL_ANSWER` | |
+| Help, cancelling, a web plan whose renewal was declined (#800) | `Settings, Plan, Manage plan, then Cancel plan. Your plan ends now, and the declined charge is cancelled.` (`DECLINED_CANCEL_ANSWER`, the confirm's words) | |
+| Help, cancelling, Premium from a code (#802) | `Premium from a code is free and stays on.` | |
+| Help, cancelling, a plan already set to end (#802) | `Your plan is already set to end. Settings, Plan says when.` | |
+| Help, cancelling, a first payment pending (#802) | `Premium switches on once your first payment goes through.` (`PENDING_LINE`, Manage plan's own line) | |
+| Help, the plan's read failed (#802) | `Your plan failed to load.` and `Try again`, in the question's place | `Your plan didn't load.` (Settings, Plan's words). Not chosen: Help's visible question "Why didn't my reminder come?" already spends the screen's one negation |
 
 Rules check for the set:
 - No em dash, no full stop on a title, none of the banned words, and no "confidence" (lib/copy.test.ts:44-58).

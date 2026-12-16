@@ -60,7 +60,9 @@
  * find or copy, #801), and to the trial's lines where it has one or the
  * read fails or outlives its 4 s ceiling (#785). Help's cancel answer
  * says a trial's last day in both shells (#798), and follows where
- * Premium came from, in the app and on the web (#800). The have shelf's
+ * Premium came from, in the app and on the web (#800), its row holding
+ * its place while the plan is read and offering Try again where the read
+ * fails (#802). The have shelf's
  * refund and cancel answers follow who took the payment, a declined web
  * plan included (#796). GOLDEN_WRITE writes the Terms golden only from a
  * build with both flags unset.
@@ -788,15 +790,16 @@ if (process.env.GOLDEN_WRITE !== "1") {
 // the have shelf answers it (#792, #796): Apple's subscriptions only for
 // an App Store plan or no plan in the app, Manage plan's Cancel plan for a
 // plan bought on the web, with what its confirm says for one whose renewal
-// was declined, and no question for a code, which has no plan (Settings,
-// Plan: "Premium, from a code", no Manage plan). Every frame is watched:
-// an answer drawn for one frame inside a closed question is still caught.
+// was declined, and for a code, which has no plan (Settings, Plan:
+// "Premium, from a code", no Manage plan), what is true of its Premium
+// (#802). Every frame is watched: an answer drawn for one frame inside a
+// closed question is still caught.
 if (process.env.GOLDEN_WRITE !== "1") {
   const APPLE_WAY = "Settings, Plan, Manage plan, then Manage subscription, which opens Apple's subscriptions. Cancel there. Cancelled in a free trial, Premium runs to the trial's last day. A paid month runs to its end.";
   const WEB_WAY = "Settings, Plan, Manage plan, then Cancel plan. Premium runs to the end of the month you paid for.";
   const DECLINED_WAY = "Settings, Plan, Manage plan, then Cancel plan. Your plan ends now, and the declined charge is cancelled.";
   const SOURCES = [
-    { name: "Premium from a code", plan: "code", want: null },
+    { name: "Premium from a code", plan: "code", want: "Premium from a code is free and stays on." },
     { name: "an App Store plan", plan: "free", apple: "renews", want: APPLE_WAY },
     { name: "a web plan", plan: "active3", want: WEB_WAY },
     { name: "a web plan whose renewal was declined", plan: "pastdue", want: DECLINED_WAY },
@@ -817,12 +820,125 @@ if (process.env.GOLDEN_WRITE !== "1") {
       const at = main.indexOf("How do I cancel Premium?");
       const answer = at >= 0 ? main.slice(at, at + 260) : "(no How do I cancel Premium?)";
       const others = [APPLE_WAY, WEB_WAY, DECLINED_WAY].filter((a) => a !== source.want);
-      if (source.want === null) {
-        ok(`${what}: no "How do I cancel Premium?": a code has no plan to cancel`, at < 0 && !/Manage subscription|Cancel plan/.test(main), answer);
-      } else {
-        ok(`${what}: "How do I cancel Premium?" is that source's own answer`, at >= 0 && main.slice(at + "How do I cancel Premium?".length).trimStart().startsWith(source.want), answer);
-      }
+      ok(`${what}: "How do I cancel Premium?" is that source's own answer`, at >= 0 && main.slice(at + "How do I cancel Premium?".length).trimStart().startsWith(source.want), answer);
       ok(`${what}: from the first frame, no other source's answer`, !others.some((a) => ever.includes(a)), others.find((a) => ever.includes(a))?.slice(0, 90) ?? "");
+      ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+      await context.close();
+    }
+  }
+}
+
+// Help's cancel row holds its place (#802; the sixth review's N6). While
+// the plan is read the row is a bar (help-q-held); when the read lands it
+// is replaced by a row of the same height for every source, so neither the
+// Questions group nor What's new moves (components/ui/Skeleton.tsx rule 2:
+// a placeholder matches what replaces it). A read that failed puts Try
+// again in the row's place at that height, and Try again reads afresh.
+// Every animation frame is recorded from the first parse: the group's
+// height and What's new's top in the last held frame must be those of
+// every frame after it.
+if (process.env.GOLDEN_WRITE !== "1") {
+  const Q = "How do I cancel Premium?";
+  const APPLE_WAY = "Settings, Plan, Manage plan, then Manage subscription, which opens Apple's subscriptions. Cancel there. Cancelled in a free trial, Premium runs to the trial's last day. A paid month runs to its end.";
+  const WEB_WAY = "Settings, Plan, Manage plan, then Cancel plan. Premium runs to the end of the month you paid for.";
+  const DECLINED_WAY = "Settings, Plan, Manage plan, then Cancel plan. Your plan ends now, and the declined charge is cancelled.";
+  const CODE_WAY = "Premium from a code is free and stays on.";
+  const ENDING_WAY = "Your plan is already set to end. Settings, Plan says when.";
+  const PENDING_WAY = "Premium switches on once your first payment goes through.";
+  const FAILED = "Your plan failed to load. Try again";
+  const ROWS = [
+    { name: "Premium from a code", plan: "code", want: CODE_WAY },
+    { name: "an App Store plan", plan: "free", apple: "renews", want: APPLE_WAY },
+    { name: "an App Store plan set to end", plan: "free", apple: "ending", want: ENDING_WAY },
+    { name: "a web plan", plan: "active3", want: WEB_WAY },
+    { name: "a web plan set to end", plan: "ending", want: ENDING_WAY },
+    { name: "a declined web plan", plan: "pastdue", want: DECLINED_WAY },
+    { name: "a first payment pending", plan: "incomplete", want: PENDING_WAY },
+    { name: "no plan", plan: "free", want: null },
+    { name: "a plan read that failed", plan: "active3", fail: true, want: WEB_WAY },
+  ];
+  /** The plan's billing read, held 1.2 s; refused while `fail.on`. */
+  const slowPlan = async (context, fail) => {
+    await context.route("http://supabase.local/rest/v1/billing**", async (route) => {
+      await sleep(1200);
+      if (fail.on) return route.fulfill(json({ code: "XX000", message: "look: refused" }, 500));
+      return route.fallback();
+    });
+  };
+  /** Every frame's Questions group height, What's new's top and the row's state, kept when one changes. */
+  const recordRows = (context) =>
+    context.addInitScript(() => {
+      window.__helpRows = [];
+      let last = "";
+      const tick = () => {
+        const sec = (t) => [...document.querySelectorAll("main section")].find((s) => s.querySelector("h2")?.textContent === t);
+        const group = sec("Questions")?.querySelector(".inset-group");
+        const news = sec("What's new");
+        if (group && news) {
+          const row = document.querySelector('[data-look="help-q-held"]') ? "held" : document.querySelector('[data-look="help-q-retry"]') ? "retry" : "settled";
+          const g = Math.round(group.getBoundingClientRect().height * 10) / 10;
+          const top = Math.round((news.getBoundingClientRect().top + scrollY) * 10) / 10;
+          const key = `${row}|${g}|${top}`;
+          if (key !== last) window.__helpRows.push({ t: Math.round(performance.now()), row, group: g, top });
+          last = key;
+        }
+        requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+  /** The last held frame against every frame after it: nothing moved. */
+  const heldThenStill = (frames, from = 0) => {
+    const after = frames.slice(from);
+    const lastHeld = after.map((f) => f.row).lastIndexOf("held");
+    if (lastHeld < 0) return { held: null, moved: [], landed: [] };
+    const held = after[lastHeld];
+    const landed = after.slice(lastHeld + 1);
+    return { held, landed, moved: landed.filter((f) => f.group !== held.group || f.top !== held.top) };
+  };
+  const show = (f) => (f ? `${f.row} ${f.group}/${f.top}@${f.t}` : "none");
+  for (const app of [true, false]) {
+    for (const source of ROWS) {
+      const what = `${app ? "store 1.0" : "web"}, Help's row, ${source.name}`;
+      const store = app ? (source.apple ? { apple: source.apple } : {}) : null;
+      const { context, page, errors } = await open({ app, plan: source.plan, store });
+      if (!app && source.apple) await appleRoutes(context, { apple: source.apple });
+      const fail = { on: !!source.fail };
+      await slowPlan(context, fail);
+      await recordRows(context);
+      await page.goto(`${BASE}/settings/help`);
+      await page.waitForSelector('[data-look="help-q-held"]', { state: "detached", timeout: 15000 }).catch(() => {});
+      await sleep(700);
+      let frames = await page.evaluate(() => window.__helpRows ?? []);
+      const first = heldThenStill(frames);
+      ok(`${what}: the row is held while the plan is read`, !!first.held, frames.map(show).join(" > "));
+      ok(`${what}: when the read lands, the Questions group keeps its height and What's new its place`, !!first.held && first.landed.length > 0 && first.moved.length === 0, `held ${show(first.held)}; after ${first.landed.map(show).join(" > ")}`);
+      const want = source.want ?? (app ? APPLE_WAY : WEB_WAY);
+      if (source.fail) {
+        const retry = page.locator('[data-look="help-q-retry"]');
+        const line = ((await retry.innerText().catch(() => "")) ?? "").replace(/[‘’]/g, "'").replace(/\s+/g, " ").trim();
+        ok(`${what}: Try again in the row's place, at the row's height`, line === FAILED && (await retry.locator("button", { hasText: "Try again" }).count()) === 1 && first.landed.every((f) => f.row === "retry"), line);
+        ok(`${what}: no answer for any source while the plan is unknown`, !(((await said(page, "main")) ?? "").includes(Q)));
+        // Try again: the plan answers this time, held then landed, nothing moving.
+        // A page with no Try again fails this leg and goes on, never stalls the gate.
+        fail.on = false;
+        const seen = frames.length;
+        const pressed = await retry
+          .locator("button", { hasText: "Try again" })
+          .click({ timeout: 3000 })
+          .then(() => true, () => false);
+        await page.waitForSelector('[data-look="help-q-held"]', { timeout: 3000 }).catch(() => {});
+        await page.waitForSelector('[data-look="help-q-held"]', { state: "detached", timeout: 15000 }).catch(() => {});
+        await sleep(700);
+        frames = await page.evaluate(() => window.__helpRows ?? []);
+        const again = heldThenStill(frames, seen);
+        ok(`${what}: Try again holds the row and lands the answer with nothing moving`, pressed && !!again.held && again.landed.length > 0 && again.moved.length === 0 && again.landed.every((f) => f.row === "settled"), pressed ? `held ${show(again.held)}; after ${again.landed.map(show).join(" > ")}` : "no Try again to press");
+      }
+      const asked = page.getByText(Q).first();
+      if (await asked.count()) await asked.click({ timeout: 3000 }).catch(() => {});
+      await sleep(300);
+      const main = ((await said(page, "main")) ?? "").replace(/[‘’]/g, "'").replace(/\s+/g, " ");
+      const at = main.indexOf(Q);
+      ok(`${what}: the landed row is that source's answer`, at >= 0 && main.slice(at + Q.length).trimStart().startsWith(want), at >= 0 ? main.slice(at, at + 200) : "(no question)");
       ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
       await context.close();
     }

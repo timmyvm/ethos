@@ -129,7 +129,8 @@ export const STORED: {
     { label: "These settings", note: "Theme, sound, text size and the rest." },
     { label: "Your sign-in", note: "The session that keeps you signed in." },
     { label: "A recording still sending", note: "Until it reaches the server." },
-    { label: "Reminders in the iPhone app", note: "The hour they ring at." },
+    // A free trial's reminder (paywall v2, lib/native-reminders.ts TRIAL_ID) holds its day and the trial's end, and outlives Off and account deletion: the privacy page says so.
+    { label: "Reminders in the iPhone app", note: "The hour they ring at, and a free trial's dates if you ask for its reminder." },
   ],
   services: [
     { label: "Supabase", note: "Your account, the database and the audio." },

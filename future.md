@@ -2,7 +2,7 @@
 
 Ethos has been live on speakethos.com since 28 Nov 2026 (main 5fb7b47). The engine, the daily loop, and streaks and progress have shipped. The paywall is built, but checkout is switched off, so nobody can pay yet.
 
-How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #765). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
+How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #776). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
 
 ## Waiting on Timothy
 
@@ -18,6 +18,19 @@ How to use this file: read it top to bottom. Sections and the lines inside them 
 - [Timothy] S. **The Apple double charge** raised this session. The repo has no record of it; check it with Apple.
 
 **Next**
+- [Timothy] M. **Paywall v2 and the 7-day trial: release 1.0.1** (#764 to #775; docs/paywall-v2/plan.md section 6; the notes and checklist in docs/native/app-review.md section 8). Built and gated on the session branch with the switch off; nothing of it reaches main before 1.0.0 is approved. Claude runs each step only on Timothy's go:
+  1. 1.0.0 is approved. Apply 0043 in production; run check-apple-sql against it twice.
+  2. Merge the integrated session branch to main with both flags unset, and deploy. v1 stays byte-identical in every shell (the golden).
+  3. Replace the shell's agent with "EthosApp/1.0.1" (capacitor.config.ts `appendUserAgent`, and lib/ios-plist.test.ts:233), never append it to "EthosApp/1.0"; bump `APP_VERSION` to 1.0.1 (.github/workflows/ios.yml:46) and build 1.0.1.
+  4. Set `NEXT_PUBLIC_APP_PAYWALL_V2=new-shell` and deploy. TestFlight 1.0.1 shows v2's no-trial shelf.
+  5. Submission day: set `APPLE_SANDBOX_OPEN=1` in Vercel production and redeploy, so a reviewer's own account reaches the trial's "You're in".
+  6. Create the introductory offer by the API (one week, free, AUS, `startDate` today; plan 5.1) and log its id in DECISIONS. R1 starts here.
+  7. Wait until TestFlight 1.0.1 on a Sandbox Apple Account shows the trial (up to an hour).
+  8. Hard gate: an eligible sandbox account sees the trial shelf, buys, and gets the trial's "You're in" with a cancel-by date about a week out; the same account after Clear Purchase History (or a new one) gets it again; a used account gets v1's terms. If it fails: `NEXT_PUBLIC_APP_TRIAL_COPY=off`, deploy, delete the offer within the hour, and stop.
+  9. Replace the subscription's review screenshot with v2's trial sheet (1320 x 2868, as #761's was) and submit with the notes in app-review.md section 8.
+  10. If 1.0.1 is rejected: `TRIAL_COPY=off` and deploy, delete the offer the same day, put back the v1 screenshot, remove `APPLE_SANDBOX_OPEN`. On resubmission, repeat from step 5 with a new offer.
+  11. On approval: set `NEXT_PUBLIC_APP_PAYWALL_V2=all` and deploy, then remove `APPLE_SANDBOX_OPEN`.
+- [Claude] S. **Paywall v2, before step 4.** Give Settings, Plan, You's card and ManageSheet `shownEnd` in Sandbox, so TestFlight and App Review read a customer's trial dates and the reminder row there too (#775: the row has the trial's start and environment since 0043, not the offer's period). Then run check-app-money on a `new-shell` build with `NEXT_PUBLIC_APP_TRIAL_COPY=off` and on an `all` build, one build each, the gate with the build's flags. And Timothy's call, drawn in docs/look/paywall-v2/integrated/: the trial shelf says the price three times (the timeline, the figure, the terms); the timeline's third step could drop it (#772).
 - [Timothy] S. **Vercel plan.** Confirm the plan under Settings, Billing; the code still assumes Hobby (app/api/push/cron/route.ts:7). Move to Pro ($20 a month a seat) before submitting 1.0.0 (T28), so review day's logs are still there the next morning; checkout and about 300 daily users need it too. Hobby keeps logs for 1 h, pauses the app at 350 to 450 daily users, and forbids taking money.
 - [Timothy] S. **Once 1.0.0 is approved**: remove `APPLE_SANDBOX_OPEN` from Vercel (beside `daily_cap` back to 40).
 - [Timothy] S. **Supabase Auth settings.**

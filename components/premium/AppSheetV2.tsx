@@ -439,8 +439,11 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
                 {/* A sentence a line, so "I'll" never ends one: "You're in. /
                     I'll be listening." */}
                 <SpeechBubble tail="left" material="plum" className="min-w-0 flex-1 text-pretty">
-                  {SHEET_V2_COPY.demos.split(/(?<=\.) /).map((line) => (
+                  {SHEET_V2_COPY.demos.split(/(?<=\.) /).map((line, i) => (
                     <span key={line} className="block">
+                      {/* The space a line break eats, so the words read as one
+                          line to a screen reader and in the text. */}
+                      {i > 0 && " "}
                       {line}
                     </span>
                   ))}

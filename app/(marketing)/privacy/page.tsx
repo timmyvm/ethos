@@ -88,7 +88,11 @@ function Lead({ children }: { children: React.ReactNode }) {
  *    app/api/push/cron/route.ts sends through web-push, which encrypts
  *    the message to the browser's own keys
  *  - on the device only: lib/prefs.ts (theme, sound, haptics, text
- *    size and the rest), the sign-in session, lib/rep-outbox.ts
+ *    size and the rest), the sign-in session, lib/rep-outbox.ts; the
+ *    app's reminders (lib/native-reminders.ts), the free trial's (id
+ *    4390, paywall v2) among them: its day and the trial's end, booked
+ *    only from a tap, and left by Off and by account deletion
+ *    (emptyDevice), since the subscription is Apple's to stop
  *  - payments: lib/billing.ts (Stripe Checkout holds the card; the
  *    customer is made with the email and metadata.user_id only), the
  *    billing row in supabase/migrations/0012_price_ladder.sql (ids,
@@ -209,7 +213,9 @@ export default function Privacy() {
         <li>
           <Lead>Reminders.</Lead> On the web, if you turn them on: the
           address we send them to, the hour you chose, and your time zone.
-          A reminder set in the iPhone app stays on the phone.
+          A reminder set in the iPhone app stays on the phone, and so does
+          a free trial&apos;s reminder, if you ask for one: the day it
+          rings and the day the trial ends.
         </li>
         <li>
           <Lead>Abuse protection.</Lead> Request timestamps keyed to your
@@ -409,7 +415,8 @@ export default function Privacy() {
         which the law requires it to hold. An App Store plan is Apple&apos;s
         to stop: deleting the account removes Premium, and the subscription
         keeps billing until you cancel it in your Apple Account&apos;s
-        subscriptions. You can also write to{" "}
+        subscriptions. For the same reason, a free trial&apos;s reminder
+        stays on the phone. You can also write to{" "}
         <a href="mailto:hello@speakethos.com" className={INLINE_LINK}>
           hello@speakethos.com
         </a>{" "}

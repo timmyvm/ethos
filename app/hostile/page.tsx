@@ -680,7 +680,7 @@ export default function HostilePage() {
             className="relative mt-3 min-h-[100px] flex-[1000_1_0%] max-h-[calc((min(100vw,430px)-40px)*1.06)] [@media(max-height:600px)]:min-h-[64px]"
           >
             <div className="absolute inset-0 [container-type:size]">
-              <div className="topic-demos pointer-events-none absolute -bottom-3 left-1/2 w-[clamp(76px,calc(100cqh+12px),110cqw)] -translate-x-1/2">
+              <div data-demos="" className="topic-demos pointer-events-none absolute -bottom-3 left-1/2 w-[clamp(76px,calc(100cqh+12px),110cqw)] -translate-x-1/2">
                 <span className="rep-ground" />
                 <DemosFigure
                   pose="speaking"
@@ -947,7 +947,7 @@ export default function HostilePage() {
             className="hostile-q-room relative mt-3 flex-[1000_1_0%] max-h-[calc((min(100vw,430px)-40px)*1.06)]"
           >
             <div className="absolute inset-0 [container-type:size]">
-              <div className="topic-demos pointer-events-none absolute -bottom-3 left-1/2 w-[clamp(116px,calc(100cqh+12px),110cqw)] -translate-x-1/2">
+              <div data-demos="" className="topic-demos pointer-events-none absolute -bottom-3 left-1/2 w-[clamp(116px,calc(100cqh+12px),110cqw)] -translate-x-1/2">
                 <span className="rep-ground" />
                 <DemosFigure
                   pose="speaking"

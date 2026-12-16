@@ -451,7 +451,8 @@ for (const [name, path, walk] of OPENERS) {
     const eula = await page.locator(`${SHEET} a`, { hasText: "Terms of Use" }).getAttribute("href");
     const privacy = await page.locator(`${SHEET} a`, { hasText: /^Privacy$/ }).getAttribute("href");
     ok("store: the Terms of Use are Apple's standard licence, and Privacy is ours", eula === EULA && privacy === "/privacy", `${eula} ${privacy}`);
-    const rows = await page.locator(`${SHEET} ul li`).allInnerTexts();
+    // The benefits' rows; v2's Questions are a list of their own (data-look paywall-q-*).
+    const rows = await page.locator(`${SHEET} ul li:not([data-look^="paywall-q-"])`).allInnerTexts();
     ok("store: four benefits in the app, and none of them video", rows.length === 4 && !rows.some((r) => /video/i.test(r)), rows.join(" | "));
     // The price is the sheet's largest figure (3.1.2).
     const sizes = await page.evaluate((sel) => {
@@ -1121,7 +1122,7 @@ if (V2_SHELLS.length > 0 && !GOLDEN_WRITE) {
       const lm = /^Your Log on free shows the last 7 days\. Premium shows all (\d+), back to (\d{1,2} [A-Z][a-z]{2})\.$/.exec(logLine);
       ok(`${what}: the Log line counts the same recordings back to the same day`, !!lm && !!hm && lm[1] === hm[1] && lm[2] === hm[2], logLine);
       ok(`${what}: v1's four benefits, byte for byte`, !!V1_BENEFITS && m.benefits.length === 4 && m.benefits.every((b, i) => b.text === V1_BENEFITS[i]), JSON.stringify(m.benefits.map((b) => b.text)));
-      ok(`${what}: the questions under "Questions"`, (await hasLook(page, "paywall-questions")) && /\bQuestions\b/.test(text));
+      ok(`${what}: the questions under "Questions"`, /^Questions\b/.test(await lookText(page, "paywall-questions")), (await lookText(page, "paywall-questions")).slice(0, 40));
       ok(`${what}: the mantra once, in the body`, text.split(MANTRA).length === 2, `${text.split(MANTRA).length - 1} times`);
       ok(`${what}: no Demos on the sell state`, (await demos(page)).inside === 0);
     }
@@ -1366,6 +1367,9 @@ if (V2_SHELLS.length > 0 && !GOLDEN_WRITE) {
     await page.locator(inV2("paywall-subscribe")).click({ timeout: 5000 }).catch(() => {});
     const inside = await page.waitForSelector(inV2("paywall-youre-in"), { timeout: 10000 }).then(() => true, () => false);
     const at = Date.now();
+    // The shelf cross-fades (Morph): the outgoing sell state stays, inert and
+    // aria-hidden, for its fade. Read the sheet once it has gone.
+    await page.waitForFunction((V2) => !document.querySelector(`${V2} [inert]`), V2, { timeout: 600 }).catch(() => {});
     const text = straight(await said(page, V2));
     ok(`${what}: v1's You're in`, inside && text.includes("You're in") && text.includes("Premium is on this account now."), text.slice(0, 200));
     ok(`${what}: no trial line, no reminder, no Demos`, !/stays free|Cancel by|Remind me|listening|\btrial\b/i.test(text) && !(await hasLook(page, "paywall-remind")) && (await demos(page)).inside === 0, (text.match(/.{0,40}(stays free|Cancel by|Remind me|listening|\btrial\b).{0,40}/i) ?? [""])[0]);

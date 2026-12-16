@@ -62,7 +62,9 @@
  * says a trial's last day in both shells (#798), and follows where
  * Premium came from, in the app and on the web (#800), its row holding
  * its place while the plan is read and offering Try again where the read
- * fails (#802). The have shelf's
+ * fails (#802), calling Premium a code's only where it has no end
+ * (#805), sending a declined plan set to end to Manage plan (#806), and
+ * asking for a stalled profile afresh on Try again (#807). The have shelf's
  * refund and cancel answers follow who took the payment, a declined web
  * plan included (#796). GOLDEN_WRITE writes the Terms golden only from a
  * build with both flags unset.
@@ -792,17 +794,27 @@ if (process.env.GOLDEN_WRITE !== "1") {
 // plan bought on the web, with what its confirm says for one whose renewal
 // was declined, and for a code, which has no plan (Settings, Plan:
 // "Premium, from a code", no Manage plan), what is true of its Premium
-// (#802). Every frame is watched: an answer drawn for one frame inside a
+// (#802). Premium a paid plan wrote, outliving its plan's row while the
+// plan's news is on its way, is never told it is a code's (#805), and a
+// declined plan set to end is sent to Manage plan, where its date is
+// (#806). Every frame is watched: an answer drawn for one frame inside a
 // closed question is still caught.
 if (process.env.GOLDEN_WRITE !== "1") {
   const APPLE_WAY = "Settings, Plan, Manage plan, then Manage subscription, which opens Apple's subscriptions. Cancel there. Cancelled in a free trial, Premium runs to the trial's last day. A paid month runs to its end.";
   const WEB_WAY = "Settings, Plan, Manage plan, then Cancel plan. Premium runs to the end of the month you paid for.";
   const DECLINED_WAY = "Settings, Plan, Manage plan, then Cancel plan. Your plan ends now, and the declined charge is cancelled.";
+  const CODE_WAY = "Premium from a code is free and stays on.";
+  const SETTLING_WAY = "Your plan is being updated. Ask at hello@speakethos.com for help.";
+  const ENDING_WAY = "Your plan is already set to end. Settings, Plan says when.";
+  const DECLINED_ENDING_WAY = "Your plan is already set to end. Settings, Plan, Manage plan says when.";
   const SOURCES = [
-    { name: "Premium from a code", plan: "code", want: "Premium from a code is free and stays on." },
+    { name: "Premium from a code", plan: "code", want: CODE_WAY },
     { name: "an App Store plan", plan: "free", apple: "renews", want: APPLE_WAY },
     { name: "a web plan", plan: "active3", want: WEB_WAY },
     { name: "a web plan whose renewal was declined", plan: "pastdue", want: DECLINED_WAY },
+    { name: "an App Store plan past its end, Apple's notice on its way", plan: "free", apple: "lapsed", want: SETTLING_WAY },
+    { name: "a web plan Stripe ended, its Premium not yet cleared", plan: "lapsed", want: SETTLING_WAY },
+    { name: "a declined web plan set to end", plan: "pastdueending", want: DECLINED_ENDING_WAY },
   ];
   for (const app of [true, false]) {
     for (const source of SOURCES) {
@@ -819,7 +831,7 @@ if (process.env.GOLDEN_WRITE !== "1") {
       const ever = (await page.evaluate(() => window.__everSaid ?? "")).replace(/[‘’]/g, "'").replace(/\s+/g, " ");
       const at = main.indexOf("How do I cancel Premium?");
       const answer = at >= 0 ? main.slice(at, at + 260) : "(no How do I cancel Premium?)";
-      const others = [APPLE_WAY, WEB_WAY, DECLINED_WAY].filter((a) => a !== source.want);
+      const others = [APPLE_WAY, WEB_WAY, DECLINED_WAY, CODE_WAY, SETTLING_WAY, ENDING_WAY, DECLINED_ENDING_WAY].filter((a) => a !== source.want);
       ok(`${what}: "How do I cancel Premium?" is that source's own answer`, at >= 0 && main.slice(at + "How do I cancel Premium?".length).trimStart().startsWith(source.want), answer);
       ok(`${what}: from the first frame, no other source's answer`, !others.some((a) => ever.includes(a)), others.find((a) => ever.includes(a))?.slice(0, 90) ?? "");
       ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
@@ -844,15 +856,20 @@ if (process.env.GOLDEN_WRITE !== "1") {
   const DECLINED_WAY = "Settings, Plan, Manage plan, then Cancel plan. Your plan ends now, and the declined charge is cancelled.";
   const CODE_WAY = "Premium from a code is free and stays on.";
   const ENDING_WAY = "Your plan is already set to end. Settings, Plan says when.";
+  const DECLINED_ENDING_WAY = "Your plan is already set to end. Settings, Plan, Manage plan says when.";
+  const SETTLING_WAY = "Your plan is being updated. Ask at hello@speakethos.com for help.";
   const PENDING_WAY = "Premium switches on once your first payment goes through.";
   const FAILED = "Your plan failed to load. Try again";
   const ROWS = [
     { name: "Premium from a code", plan: "code", want: CODE_WAY },
     { name: "an App Store plan", plan: "free", apple: "renews", want: APPLE_WAY },
     { name: "an App Store plan set to end", plan: "free", apple: "ending", want: ENDING_WAY },
+    { name: "an App Store plan past its end, Apple's notice on its way", plan: "free", apple: "lapsed", want: SETTLING_WAY },
     { name: "a web plan", plan: "active3", want: WEB_WAY },
     { name: "a web plan set to end", plan: "ending", want: ENDING_WAY },
+    { name: "a web plan Stripe ended, its Premium not yet cleared", plan: "lapsed", want: SETTLING_WAY },
     { name: "a declined web plan", plan: "pastdue", want: DECLINED_WAY },
+    { name: "a declined web plan set to end", plan: "pastdueending", want: DECLINED_ENDING_WAY },
     { name: "a first payment pending", plan: "incomplete", want: PENDING_WAY },
     { name: "no plan", plan: "free", want: null },
     { name: "a plan read that failed", plan: "active3", fail: true, want: WEB_WAY },
@@ -942,6 +959,53 @@ if (process.env.GOLDEN_WRITE !== "1") {
       ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
       await context.close();
     }
+  }
+}
+
+// Help's Try again after a stalled profile read (#807; the seventh
+// review's F2-3). The phone's connection stalls as Help opens, so the
+// profile's request hangs (WKWebView gives up only after about 60 s) and
+// the row offers Try again at the read's 8 s ceiling. The connection is
+// back before the tap: Try again must ask for the profile afresh and land
+// the answer at once, never share the request still hung and fail again
+// 8 s later. Here every profile request before the tap hangs for good and
+// every one after it answers.
+if (process.env.GOLDEN_WRITE !== "1") {
+  const CODE_WAY = "Premium from a code is free and stays on.";
+  for (const app of [true, false]) {
+    const what = `${app ? "store 1.0" : "web"}, Help's row, a profile read that stalls`;
+    const { context, page, errors } = await open({ app, plan: "code", store: app ? {} : null });
+    const net = { back: false, hung: 0, after: 0 };
+    await context.route("http://supabase.local/rest/v1/profiles**", (route) => {
+      if (!net.back) {
+        net.hung++;
+        return; // never answered: the stalled request
+      }
+      net.after++;
+      return route.fallback();
+    });
+    await page.goto(`${BASE}/settings/help`);
+    const retry = page.locator('[data-look="help-q-retry"]');
+    const failed = await retry.waitFor({ timeout: 15000 }).then(() => true, () => false);
+    ok(`${what}: Try again at the read's ceiling`, failed && net.hung > 0, `retry ${failed}, ${net.hung} hung`);
+    net.back = true;
+    const tapped = Date.now();
+    const pressed = await retry
+      .locator("button", { hasText: "Try again" })
+      .click({ timeout: 3000 })
+      .then(() => true, () => false);
+    const landed = await page
+      .waitForFunction(() => !document.querySelector('[data-look="help-q-held"]') && !document.querySelector('[data-look="help-q-retry"]'), null, { timeout: 15000 })
+      .then(() => Date.now() - tapped, () => null);
+    ok(`${what}: Try again asks afresh and lands the answer inside 3 s, never the hung request's 8 s again`, pressed && landed !== null && landed < 3000 && net.after > 0, `pressed ${pressed}, landed ${landed === null ? "never" : `${landed} ms`}, ${net.after} asked after`);
+    const asked = page.getByText("How do I cancel Premium?").first();
+    if (await asked.count()) await asked.click({ timeout: 3000 }).catch(() => {});
+    await sleep(300);
+    const main = ((await said(page, "main")) ?? "").replace(/[‘’]/g, "'").replace(/\s+/g, " ");
+    const at = main.indexOf("How do I cancel Premium?");
+    ok(`${what}: the landed row is the code's answer`, at >= 0 && main.slice(at + "How do I cancel Premium?".length).trimStart().startsWith(CODE_WAY), at >= 0 ? main.slice(at, at + 120) : "(no question)");
+    ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+    await context.close();
   }
 }
 

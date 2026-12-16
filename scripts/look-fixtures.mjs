@@ -231,6 +231,8 @@ const profile = { display_name: "Timothy", premium: false, premium_until: null, 
  *   unpaidending        unpaid, set to end in the portal: at the period end
  *   incomplete          the first payment pending
  *   ended               a plan that ended, premium off
+ *   lapsed              a plan Stripe ended an hour ago whose Premium
+ *                       clear has not landed: premium on to the backstop
  *   month1              month 1, as the checkout return lands
  *   drop4               month 4 starting today (the price drop; seed
  *                       LOOK_SEEN=3 so this device last saw month 3)
@@ -272,6 +274,7 @@ const PLANS = {
     billing: planRow({ status: "incomplete", ladder_month: 0, price_cents: null, next_price_cents: null, current_period_end: inAMonth() }),
   },
   ended: { premium: false, billing: planRow({ status: "canceled", next_price_cents: null, current_period_end: inDays(-20) }) },
+  lapsed: { premium: true, billing: planRow({ status: "canceled", next_price_cents: null, current_period_end: new Date(Date.now() - 3_600_000).toISOString() }) },
   month1: { premium: true, billing: planRow({ ladder_month: 1, price_cents: 1299, next_price_cents: 1199, current_period_end: inAMonth() }) },
   drop4: { premium: true, billing: planRow({ ladder_month: 4, price_cents: 999, next_price_cents: 899, current_period_end: inAMonth() }) },
 };

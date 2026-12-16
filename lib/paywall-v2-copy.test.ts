@@ -19,8 +19,17 @@ vi.mock("./client-data", () => ({
 import { FREE_DAYS } from "./allowance-copy";
 import { READ_TIMEOUT_MS } from "./load";
 import { DAILY_GRANT } from "./metering";
-import { CODE_CANCEL_ANSWER, ENDING_CANCEL_ANSWER, FAQ, NATIVE_CANCEL_ANSWER, NATIVE_CANCEL_ANSWER_TRIAL, WEB_CANCEL_ANSWER } from "@/content/settings-help";
-import { appConfirmBody, DECLINED_CANCEL, PENDING_LINE, planView, type PlanView } from "./plan-view";
+import {
+  CODE_CANCEL_ANSWER,
+  DECLINED_ENDING_CANCEL_ANSWER,
+  ENDING_CANCEL_ANSWER,
+  FAQ,
+  NATIVE_CANCEL_ANSWER,
+  NATIVE_CANCEL_ANSWER_TRIAL,
+  SETTLING_CANCEL_ANSWER,
+  WEB_CANCEL_ANSWER,
+} from "@/content/settings-help";
+import { appConfirmBody, appPlanWords, appSettingsLine, DECLINED_CANCEL, declinedEndingLine, PENDING_LINE, planView, settingsLine, type PlanView } from "./plan-view";
 import type { AppleRow, BillingRow, ProfileRow } from "./client-data";
 import {
   BUSY_WINDOW_DAYS,
@@ -36,6 +45,7 @@ import {
   headlineFor,
   helpCancelAnswer,
   readHelpPlan,
+  type HelpPlan,
   heldSpineFacts,
   logLine,
   readBusy,
@@ -434,7 +444,7 @@ describe("Help's How do I cancel Premium? by where Premium came from", () => {
     trial_started_at: null,
     cancelled_in_trial_at: null,
   };
-  const both = (view: PlanView) => [helpCancelAnswer(view, true), helpCancelAnswer(view, false)];
+  const both = (view: HelpPlan) => [helpCancelAnswer(view, true), helpCancelAnswer(view, false)];
 
   it("an App Store plan: Apple's subscriptions, in words true of a trial and a paid month, in the app and on the web", () => {
     for (const view of [planView(ON, null, TODAY, APPLE), planView(ON, null, TODAY, { ...APPLE, in_trial: true }), planView(ON, null, TODAY, "billed")]) {
@@ -479,7 +489,6 @@ describe("Help's How do I cancel Premium? by where Premium came from", () => {
     expect(both(code)).toEqual([CODE_CANCEL_ANSWER, CODE_CANCEL_ANSWER]);
     for (const view of [
       planView(ON, { ...STRIPE, cancel_at_period_end: true }, TODAY, null),
-      planView(ON, { ...STRIPE, status: "past_due", cancel_at_period_end: true }, TODAY, null),
       planView(OFF, { ...STRIPE, status: "unpaid", cancel_at_period_end: true }, TODAY, null),
       planView(ON, null, TODAY, { ...APPLE, auto_renew: false }),
       planView(ON, null, TODAY, { ...APPLE, auto_renew: false, in_trial: true, cancelled_in_trial_at: TODAY.toISOString() }),
@@ -492,6 +501,93 @@ describe("Help's How do I cancel Premium? by where Premium came from", () => {
     // A pending plan set to end still has no end date on Settings, Plan: its line, never "says when".
     expect(both(planView(OFF, { ...STRIPE, status: "incomplete", cancel_at_period_end: true }, TODAY, null))).toEqual([PENDING_LINE, PENDING_LINE]);
     expect(both(planView(undefined, undefined, TODAY, undefined))).toEqual([null, null]);
+  });
+
+  /*
+   * "Settings, Plan says when" only where its row has a date (the seventh
+   * review's F2-2, #806). A web plan whose renewal was declined and which
+   * was then cancelled reads "Card declined, set to end" on the web and
+   * "Payment declined, set to end" in the app, with no date: the date is
+   * in Manage plan, which says the plan ends then if the renewal goes
+   * through. So Help sends it to Manage plan.
+   */
+  it("a declined web plan set to end: its row has no date, so Help names Manage plan, where the date is", () => {
+    const view = planView(ON, { ...STRIPE, status: "past_due", cancel_at_period_end: true }, TODAY, null);
+    expect([view.kind, view.declined, view.cancelling]).toEqual(["ending", true, true]);
+    expect(settingsLine(view, TODAY)).toBe("Card declined, set to end");
+    expect(appSettingsLine(view, TODAY, true)).toBe("Payment declined, set to end");
+    expect(both(view)).toEqual([DECLINED_ENDING_CANCEL_ANSWER, DECLINED_ENDING_CANCEL_ANSWER]);
+    expect(DECLINED_ENDING_CANCEL_ANSWER).toBe("Your plan is already set to end. Settings, Plan, Manage plan says when.");
+    // Manage plan has the date, on the web and in the app.
+    const end = shortDate(view.periodEnd as Date, TODAY);
+    expect(declinedEndingLine(view, TODAY)).toContain(end);
+    expect(appPlanWords(view, TODAY, true)?.line).toContain(end);
+  });
+
+  it("Help says 'Settings, Plan says when' only where Settings, Plan's row says when, on the web and in the app", () => {
+    const views = [
+      planView(ON, { ...STRIPE, cancel_at_period_end: true }, TODAY, null),
+      planView(ON, { ...STRIPE, status: "past_due", cancel_at_period_end: true }, TODAY, null),
+      planView(OFF, { ...STRIPE, status: "unpaid", cancel_at_period_end: true }, TODAY, null),
+      planView(OFF, { ...STRIPE, status: "unpaid", cancel_at_period_end: true, current_period_end: null }, TODAY, null),
+      planView(ON, { ...STRIPE, cancel_at_period_end: true, current_period_end: null }, TODAY, null),
+      planView(ON, null, TODAY, { ...APPLE, auto_renew: false }),
+    ];
+    for (const view of views) {
+      for (const native of [true, false]) {
+        if (helpCancelAnswer(view, native) !== ENDING_CANCEL_ANSWER) continue;
+        const row = native ? appSettingsLine(view, TODAY, true) : settingsLine(view, TODAY);
+        const when = view.periodEnd ? shortDate(view.periodEnd, TODAY) : "this month";
+        expect(row, `${view.kind} ${native}`).toContain(when);
+      }
+    }
+  });
+
+  /*
+   * Premium a paid plan wrote can outlive its plan's row (the seventh
+   * review's F2-1, #805): an App Store plan past its end whose expiry
+   * notice from Apple is late or being retried, or a refund or a web plan
+   * Stripe ended whose Premium clear failed. The profile
+   * still says Premium, with the end every paid source writes
+   * (lib/billing.ts writePaidPremium: the paid time plus 3 days), so
+   * planView reads a code. A code's Premium never has an end
+   * (app/api/redeem writes none), so Help calls it a code only when
+   * premium_until is null, and otherwise says the plan is being updated
+   * and where to ask: never "free and stays on".
+   */
+  it("Premium with an end and no plan that runs is a paid plan catching up, never a code that is free and stays on", async () => {
+    const now = Date.now();
+    const PAID: ProfileRow = { ...ON, premium_until: new Date(now + 2 * 86_400_000).toISOString() };
+    const past = new Date(now - 3_600_000).toISOString();
+    const rows: [string, BillingRow | null, AppleRow | null][] = [
+      ["an App Store plan past its end", null, { ...APPLE, expires_at: past, auto_renew: false }],
+      ["an App Store plan past its end that would renew", null, { ...APPLE, expires_at: past }],
+      ["an App Store plan refunded", null, { ...APPLE, revoked_at: past }],
+      ["a web plan Stripe ended", { ...STRIPE, status: "canceled", current_period_end: past, next_price_cents: null }, null],
+      ["no plan row at all", null, null],
+    ];
+    for (const [name, billing, apple] of rows) {
+      planRead.profile = () => Promise.resolve(PAID);
+      planRead.billing = () => Promise.resolve(billing);
+      planRead.apple = () => Promise.resolve(apple);
+      const view = await readHelpPlan();
+      expect(view.kind, name).toBe("settling");
+      expect(both(view), name).toEqual([SETTLING_CANCEL_ANSWER, SETTLING_CANCEL_ANSWER]);
+      // The same rows under a code's Premium, which has no end: still a code.
+      planRead.profile = () => Promise.resolve(ON);
+      const code = await readHelpPlan();
+      expect(code.kind, name).toBe("code");
+      expect(both(code), name).toEqual([CODE_CANCEL_ANSWER, CODE_CANCEL_ANSWER]);
+    }
+    // An App Store row that couldn't be read stays unknown (#802), with or without an end.
+    planRead.profile = () => Promise.resolve(PAID);
+    planRead.billing = () => Promise.resolve(null);
+    planRead.apple = () => Promise.resolve(undefined);
+    expect((await readHelpPlan()).kind).toBe("unknown");
+    // A plan that runs decides alone, whatever the profile's end.
+    planRead.apple = () => Promise.resolve(APPLE);
+    expect((await readHelpPlan()).kind).toBe("apple");
+    expect(SETTLING_CANCEL_ANSWER).toBe("Your plan is being updated. Ask at hello@speakethos.com for help.");
   });
 
   it("every plan Settings, Plan can draw gets a line, so Help's held row is always replaced by a row: only unknown is null", () => {
@@ -517,6 +613,45 @@ describe("Help's How do I cancel Premium? by where Premium came from", () => {
       }
     }
     expect(helpCancelAnswer(planView(ON, undefined, TODAY, null), true)).toBeNull();
+    // A paid plan catching up (#805) gets its line too.
+    for (const native of [true, false]) expect(helpCancelAnswer({ kind: "settling" }, native)).toBe(SETTLING_CANCEL_ANSWER);
+  });
+
+  it("Premium with an end never hears the code's line, whatever rows stand beside it; Premium with none hears it only where no plan runs", async () => {
+    const now = Date.now();
+    const PAID: ProfileRow = { ...ON, premium_until: new Date(now + 2 * 86_400_000).toISOString() };
+    const past = new Date(now - 3_600_000).toISOString();
+    const billings: (BillingRow | null)[] = [
+      null,
+      ...["active", "past_due", "unpaid", "incomplete", "canceled"].flatMap((status) =>
+        [false, true].map((cancel_at_period_end) => ({ ...STRIPE, status, cancel_at_period_end }))
+      ),
+      { ...STRIPE, status: "canceled", current_period_end: past },
+    ];
+    const apples: (AppleRow | null | "billed")[] = [
+      null,
+      "billed",
+      APPLE,
+      { ...APPLE, auto_renew: false },
+      { ...APPLE, expires_at: past },
+      { ...APPLE, expires_at: past, auto_renew: false },
+      { ...APPLE, revoked_at: past },
+      { ...APPLE, status: 3, expires_at: past, billing_retry: true, grace_until: new Date(now + 86_400_000).toISOString() },
+      { ...APPLE, status: 3, expires_at: past, billing_retry: true },
+    ];
+    for (const billing of billings) {
+      for (const apple of apples) {
+        const name = `${billing?.status ?? "no billing"}${billing?.cancel_at_period_end ? " set to end" : ""}, ${apple === null ? "no App Store row" : apple === "billed" ? "billed" : `App Store ${apple.expires_at === past ? "past its end" : "running"}${apple.revoked_at ? " refunded" : ""}`}`;
+        planRead.billing = () => Promise.resolve(billing);
+        planRead.apple = () => Promise.resolve(apple);
+        planRead.profile = () => Promise.resolve(PAID);
+        const paid = await readHelpPlan();
+        for (const native of [true, false]) expect(helpCancelAnswer(paid, native), name).not.toBe(CODE_CANCEL_ANSWER);
+        planRead.profile = () => Promise.resolve(ON);
+        const given = await readHelpPlan();
+        if (helpCancelAnswer(given, true) === CODE_CANCEL_ANSWER) expect(given.kind, name).toBe("code");
+      }
+    }
   });
 
   it("calls Premium a code only once the App Store's row has answered: a failed App Store read leaves it unknown", async () => {
@@ -578,7 +713,7 @@ describe("Help's How do I cancel Premium? by where Premium came from", () => {
         calls.apple++;
         return Promise.resolve(null);
       };
-      let landed: PlanView | undefined;
+      let landed: HelpPlan | undefined;
       void readHelpPlan().then((v) => {
         landed = v;
       });
@@ -606,7 +741,7 @@ describe("Help's How do I cancel Premium? by where Premium came from", () => {
       };
       planRead.billing = never("billing");
       planRead.apple = never("apple");
-      let landed: PlanView | undefined;
+      let landed: HelpPlan | undefined;
       void readHelpPlan().then((v) => {
         landed = v;
       });

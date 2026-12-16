@@ -126,8 +126,10 @@ Tokens:
 | Help, cancelling, no plan on the web | `Settings, Plan, Manage plan, then Cancel plan. Premium runs to the end of the month you paid for.` (`WEB_CANCEL_ANSWER`) | |
 | Help, cancelling, a web plan, in the app and on the web (#800) | `WEB_CANCEL_ANSWER` | |
 | Help, cancelling, a web plan whose renewal was declined (#800) | `Settings, Plan, Manage plan, then Cancel plan. Your plan ends now, and the declined charge is cancelled.` (`DECLINED_CANCEL_ANSWER`, the confirm's words) | |
-| Help, cancelling, Premium from a code (#802) | `Premium from a code is free and stays on.` | |
+| Help, cancelling, Premium from a code (#802), only where Premium has no end (#805) | `Premium from a code is free and stays on.` | |
+| Help, cancelling, Premium with an end and no plan that runs: a paid plan whose row moved on first (#805) | `Your plan is being updated. Ask at hello@speakethos.com for help.` (`SETTLING_CANCEL_ANSWER`) | `Your plan failed to load.` with `Try again`. Not chosen: the reads answered, and Try again could not succeed until Apple's or Stripe's notice lands |
 | Help, cancelling, a plan already set to end (#802) | `Your plan is already set to end. Settings, Plan says when.` | |
+| Help, cancelling, a declined web plan set to end, whose row has no date (#806) | `Your plan is already set to end. Settings, Plan, Manage plan says when.` (`DECLINED_ENDING_CANCEL_ANSWER`) | The date on Settings, Plan's row. Not chosen: the end waits on the retried renewal, which a date alone would not say |
 | Help, cancelling, a first payment pending (#802) | `Premium switches on once your first payment goes through.` (`PENDING_LINE`, Manage plan's own line) | |
 | Help, the plan's read failed (#802) | `Your plan failed to load.` and `Try again`, in the question's place | `Your plan didn't load.` (Settings, Plan's words). Not chosen: Help's visible question "Why didn't my reminder come?" already spends the screen's one negation |
 

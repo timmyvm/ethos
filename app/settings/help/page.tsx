@@ -7,8 +7,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { ErrorLine } from "@/components/ui/ErrorState";
 import { LinkRow, PAGE_CLASS, Section } from "@/components/settings/Rows";
 import { CANCEL_QUESTION, HELP_PLAN_FAILED, SUPPORT_EMAIL, WHATS_NEW, faqFor, problemMailto } from "@/content/settings-help";
-import { helpCancelAnswer, readHelpPlan } from "@/lib/paywall-v2-copy";
-import type { PlanView } from "@/lib/plan-view";
+import { helpCancelAnswer, readHelpPlan, type HelpPlan } from "@/lib/paywall-v2-copy";
 import { useNativeApp } from "@/lib/use-native";
 import { remindersOffered } from "@/lib/native-reminders";
 
@@ -22,9 +21,10 @@ import { remindersOffered } from "@/lib/native-reminders";
  * came from (#800), as the have shelf answers it: the plan is read once
  * at mount, and until it lands the question's row is held as a bar, so
  * no answer for another source is ever in the page. Every source has an
- * answer (#802), so the held row is always replaced by a row of its
- * height and nothing under it moves; a read that failed puts Try again in
- * the row's place, at the same height.
+ * answer (#802, #805, #806), so the held row is always replaced by a row
+ * of its height and nothing under it moves; a read that failed puts Try
+ * again in the row's place, at the same height, and Try again asks for the
+ * profile afresh, never sharing a request that stalled (#807).
  */
 export default function HelpPage() {
   /* Inside the iPhone app the reminder's answer names no Home Screen (#570). */
@@ -32,12 +32,12 @@ export default function HelpPage() {
   /* A build that can't ring one has no reminder question (review fix F6). */
   const reminders = !native || remindersOffered() !== "no";
   /** Where Premium came from, as Settings, Plan reads it; undefined while it is read. */
-  const [view, setView] = useState<PlanView | undefined>(undefined);
-  /** Each Try again reads the plan afresh. */
+  const [view, setView] = useState<HelpPlan | undefined>(undefined);
+  /** Each Try again reads the plan afresh, a profile read still out included (#807). */
   const [tries, setTries] = useState(0);
   useEffect(() => {
     let live = true;
-    void readHelpPlan().then((v) => {
+    void readHelpPlan(tries > 0).then((v) => {
       if (live) setView(v);
     });
     return () => {

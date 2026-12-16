@@ -16,9 +16,18 @@
  * adds another. No outcome promise, no urgency: the cancel-by date is a
  * fact, never a countdown.
  */
-import { CODE_CANCEL_ANSWER, ENDING_CANCEL_ANSWER, NATIVE_CANCEL_ANSWER, NATIVE_CANCEL_ANSWER_TRIAL, WEB_CANCEL_ANSWER } from "@/content/settings-help";
+import {
+  CODE_CANCEL_ANSWER,
+  DECLINED_ENDING_CANCEL_ANSWER,
+  ENDING_CANCEL_ANSWER,
+  NATIVE_CANCEL_ANSWER,
+  NATIVE_CANCEL_ANSWER_TRIAL,
+  SETTLING_CANCEL_ANSWER,
+  WEB_CANCEL_ANSWER,
+} from "@/content/settings-help";
 import { FREE_DAYS } from "./allowance-copy";
 import { fetchApplePlan, fetchBilling, fetchProfile, fetchRepSpine, heldSpine, type ProfileRow, type RepSpine } from "./client-data";
+import { forgetProfile } from "./held";
 import { READ_TIMEOUT_MS, withTimeout } from "./load";
 import { DAILY_GRANT } from "./metering";
 import { own } from "./own-rows";
@@ -185,18 +194,40 @@ export async function readPremiumWay(profile: ProfileRow): Promise<PremiumWay> {
 }
 
 /**
+ * The plan as Help reads it: as Settings, Plan does, or `settling`, Premium
+ * a paid plan wrote that outlives its plan's row while the plan's news is
+ * on its way (#805), which planView alone would call a code.
+ */
+export type HelpPlan = PlanView | { kind: "settling" };
+
+/**
  * Help's read of where Premium came from (#800): the profile, the billing
  * row and the App Store row, at once. Premium with no live plan reads as
  * a code only once the App Store's read has answered (#802): Help tells a
  * code its Premium is free, so an App Store row that couldn't be read
  * (undefined, lib/client-data.ts `fetchApplePlan`) leaves it unknown,
  * and Help offers the read again rather than call a subscription free.
+ * And only where Premium has no end (#805): app/api/redeem writes a code's
+ * with none, and every paid source writes its paid time plus 3 days
+ * (lib/billing.ts writePaidPremium), so Premium with an end and no plan
+ * that runs is a paid plan whose row has moved on first (Apple's expiry
+ * notice late, or the Premium clear after a refund or Stripe's end
+ * failed): `settling`.
+ *
+ * `again` is Try again's read (#807): the profile's read still out is
+ * dropped first (lib/held.ts `forgetProfile`), so a request that stalled
+ * when the connection did is asked afresh rather than shared, and the row
+ * lands as soon as the connection is back. Help's first read shares
+ * whatever read is already out.
  */
-export async function readHelpPlan(): Promise<PlanView> {
+export async function readHelpPlan(again = false): Promise<HelpPlan> {
+  if (again) forgetProfile();
   const { p, billing, apple } = await planReads(withTimeout(fetchProfile(), READ_TIMEOUT_MS).catch(() => undefined));
   const view = planView(p, billing, new Date(), apple);
+  if (view.kind !== "code") return view;
   /* An unread billing row is planView's unknown. */
-  return view.kind === "code" && apple === undefined ? planView(p, undefined, new Date(), apple) : view;
+  if (apple === undefined) return planView(p, undefined, new Date(), apple);
+  return p?.premium_until ? { kind: "settling" } : view;
 }
 
 /** How a declined web plan is cancelled: the web path, then what its confirm says the cancel does. */
@@ -230,18 +261,23 @@ export function sheetCancelAnswer(kind: ShelfKind, trialShelf: boolean, way?: Ca
  * words true of a trial and a paid month (#798), Cancel plan on the web.
  * Where the sheet leaves the question out, Help says what is true (#802),
  * so its row always lands at the height of the row it held: a code is
- * free and stays on, a plan already set to end says so, and a first
- * payment pending says when Premium switches on (`PENDING_LINE`, You's
- * card's words). Null only for a read that failed, where Help offers the
- * read again.
+ * free and stays on, a plan already set to end says so and where its date
+ * is (Settings, Plan's row, or Manage plan for a declined one, whose row
+ * has none, #806), a first payment pending says when Premium switches on
+ * (`PENDING_LINE`, You's card's words), and a paid plan whose row has
+ * moved on first says the plan is being updated and where to ask (#805).
+ * Null only for a read that failed, where Help offers the read again.
  */
-export function helpCancelAnswer(view: PlanView, native: boolean): string | null {
+export function helpCancelAnswer(view: HelpPlan, native: boolean): string | null {
+  if (view.kind === "settling") return SETTLING_CANCEL_ANSWER;
   const way = cancelWayOf(view);
   if (way) return sheetCancelAnswer("have", true, way);
   if (view.kind === "free" || view.kind === "ended") return native ? NATIVE_CANCEL_ANSWER_TRIAL : WEB_CANCEL_ANSWER;
   if (view.kind === "code") return CODE_CANCEL_ANSWER;
   /* Before `cancelling`: a pending plan's Settings, Plan says no end date, only that its first payment is pending. */
   if (view.kind === "incomplete") return PENDING_LINE;
+  /* A declined plan set to end: its row says "set to end" with no date; Manage plan has it. */
+  if (view.cancelling && view.declined && view.kind === "ending") return DECLINED_ENDING_CANCEL_ANSWER;
   if (view.cancelling) return ENDING_CANCEL_ANSWER;
   return null;
 }

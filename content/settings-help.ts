@@ -78,12 +78,35 @@ export const CODE_CANCEL_ANSWER = "Premium from a code is free and stays on.";
 
 /**
  * Help's answer for a plan already set to end (#802): a web plan cancelled
- * at the period's end, a declined one cancelled while it is retried, or an
- * App Store plan with auto-renew off, a cancelled trial included. Each
- * says when it ends on Settings, Plan (lib/plan-view.ts: "Premium until",
- * "The plan is set to end", "Cancelled. The plan ends", Apple's end).
+ * at the period's end, an unpaid one cancelled, or an App Store plan with
+ * auto-renew off, a cancelled trial included. Each says when it ends on
+ * Settings, Plan's row (lib/plan-view.ts settingsLine and appSettingsLine:
+ * "Ends 26 Dec", "Card declined, ends 28 Dec", "Ends this month", Apple's
+ * end), on the web and in the app.
  */
 export const ENDING_CANCEL_ANSWER = "Your plan is already set to end. Settings, Plan says when.";
+
+/**
+ * The same for a web plan whose renewal was declined and which was then
+ * cancelled (#806): its row says "Card declined, set to end" ("Payment
+ * declined" in the app) with no date, since the end waits on the retried
+ * renewal. Manage plan has the date and what it waits on
+ * (lib/plan-view.ts declinedEndingLine: "Premium runs to 26 Dec if the
+ * renewal goes through").
+ */
+export const DECLINED_ENDING_CANCEL_ANSWER = "Your plan is already set to end. Settings, Plan, Manage plan says when.";
+
+/**
+ * Help's answer while Premium a paid plan wrote outlives its plan's row
+ * (#805): an App Store plan past its end whose expiry notice from Apple is
+ * late or being retried, or a refund or a web plan Stripe ended whose
+ * Premium clear failed. The profile still says Premium, with the end every
+ * paid source writes (lib/billing.ts writePaidPremium: the paid time plus 3
+ * days), so it is never a code's, which has no end (app/api/redeem), and
+ * never "free". Settings, Plan has no Manage plan for it then, so the true
+ * answer is that the record is catching up and where to ask.
+ */
+export const SETTLING_CANCEL_ANSWER = `Your plan is being updated. Ask at ${SUPPORT_EMAIL} for help.`;
 
 /**
  * In the cancel question's place when Help's plan read failed (#802): the
@@ -98,7 +121,7 @@ export const HELP_PLAN_FAILED = "Your plan failed to load.";
 /**
  * The FAQ as this phone reads it: inside the app, the reminder's answer
  * names no Home Screen (#570). How do I cancel Premium? is answered by
- * where this account's Premium came from (#800, #802, lib/paywall-v2-copy.ts
+ * where this account's Premium came from (#800, #802, #805, lib/paywall-v2-copy.ts
  * `helpCancelAnswer`, the have shelf's own answers where it has one):
  * `cancel` is that answer, and undefined (no read) the shell's own,
  * Apple's in the app in the words true of a trial and a paid month (C1,

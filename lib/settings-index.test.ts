@@ -15,12 +15,14 @@ import {
 import {
   CANCEL_QUESTION,
   CODE_CANCEL_ANSWER,
+  DECLINED_ENDING_CANCEL_ANSWER,
   ENDING_CANCEL_ANSWER,
   FAQ,
   HELP_PLAN_FAILED,
   NATIVE_CANCEL_ANSWER,
   NATIVE_CANCEL_ANSWER_TRIAL,
   NATIVE_REMINDER_ANSWER,
+  SETTLING_CANCEL_ANSWER,
   STORED,
   WEB_CANCEL_ANSWER,
   WHATS_NEW,
@@ -130,6 +132,8 @@ describe("Help's words", () => {
     ...FAQ.flatMap((f) => [f.q, f.a]),
     CODE_CANCEL_ANSWER,
     ENDING_CANCEL_ANSWER,
+    DECLINED_ENDING_CANCEL_ANSWER,
+    SETTLING_CANCEL_ANSWER,
     HELP_PLAN_FAILED,
     ...WHATS_NEW.map((w) => w.line),
     ...[...STORED.account, ...STORED.phone, ...STORED.services].flatMap((s) => [s.label, s.note]),
@@ -190,26 +194,28 @@ describe("Help's words", () => {
     const cancel = (faq: readonly { q: string; a: string }[]) => faq.find((f) => f.q === CANCEL_QUESTION)?.a;
     expect(FAQ.some((f) => f.q === CANCEL_QUESTION)).toBe(true);
     // The answer the read gave, in either shell, in the question's own place.
-    for (const answer of [WEB_CANCEL_ANSWER, NATIVE_CANCEL_ANSWER_TRIAL, CODE_CANCEL_ANSWER, ENDING_CANCEL_ANSWER]) {
+    for (const answer of [WEB_CANCEL_ANSWER, NATIVE_CANCEL_ANSWER_TRIAL, CODE_CANCEL_ANSWER, ENDING_CANCEL_ANSWER, DECLINED_ENDING_CANCEL_ANSWER, SETTLING_CANCEL_ANSWER]) {
       for (const native of [true, false]) {
         const faq = faqFor(native, true, answer);
         expect(cancel(faq)).toBe(answer);
         expect(faq.map((f) => f.q)).toEqual(FAQ.map((f) => f.q));
       }
     }
-    // The page reads where Premium came from, holds the question while it does, and offers the read again where it failed.
+    // The page reads where Premium came from, holds the question while it does, and offers the read again where it failed,
+    // a Try again asking for the profile afresh (#807).
     const page = readFileSync("app/settings/help/page.tsx", "utf8");
-    expect(page).toMatch(/readHelpPlan\(\)/);
+    expect(page).toMatch(/readHelpPlan\(tries > 0\)/);
     expect(page).toMatch(/helpCancelAnswer\(view, native\)/);
     expect(page).toMatch(/data-look="help-q-held"/);
     expect(page).toMatch(/data-look="help-q-retry"/);
     expect(page).toMatch(/HELP_PLAN_FAILED/);
   });
 
-  it("says Help's three new lines with no negation: the page's answers already spend its budget (#802, COPY-RULES)", () => {
-    for (const line of [CODE_CANCEL_ANSWER, ENDING_CANCEL_ANSWER, HELP_PLAN_FAILED]) {
+  it("says Help's own plan lines with no negation: the page's answers already spend its budget (#802, #805, #806, COPY-RULES)", () => {
+    for (const line of [CODE_CANCEL_ANSWER, ENDING_CANCEL_ANSWER, DECLINED_ENDING_CANCEL_ANSWER, SETTLING_CANCEL_ANSWER, HELP_PLAN_FAILED]) {
       expect(line, line).not.toMatch(/\b(no|not|never|nothing|neither|none|nobody)\b|n't\b/i);
-      expect(line.split(/\s+/).length, line).toBeLessThanOrEqual(12);
+      // Two short sentences at most; the path to Manage plan is said whole (CANCEL_PATH), so 13.
+      expect(line.split(/\s+/).length, line).toBeLessThanOrEqual(13);
       expect(line, line).not.toMatch(/\u2014|\u2013/);
     }
   });

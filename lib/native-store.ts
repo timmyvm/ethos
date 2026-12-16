@@ -29,6 +29,11 @@
  *     Plan's. The shell's start and its once-a-day check read
  *     `entitlements()` (Transaction.currentEntitlements), which asks for
  *     nothing.
+ *   - Paywall v2 (docs/paywall-v2/plan.md, 4.4, 5.2, 5.3): a product
+ *     carries StoreKit's introductory offer and this Apple Account's
+ *     eligibility for it, and the server's 200 carries what it read of the
+ *     newest transaction (`trial`), which a purchase and a restore hand on.
+ *     Whether to show a trial is lib/trial.ts's question; v1 reads none of it.
  *   - Nothing here throws: a missing plugin, an old build, the store's
  *     refusal or the server's is an answer.
  */
@@ -227,26 +232,93 @@ export function resetStoreForTests(): void {
   inFlight.clear();
 }
 
+type CapgoPeriod = { numberOfUnits?: number; unit?: number; unitString?: string };
+
+/** StoreKit's Product.SubscriptionPeriod.Unit as capgo numbers it (StoreKitPayloadExtensions.swift): 0 day, 1 week, 2 month, 3 year. */
+const PERIOD_UNITS = ["day", "week", "month", "year"] as const;
+
+/** One period from capgo's shape, or null when its unit or count can't be read. */
+export function periodOf(p: CapgoPeriod | null | undefined): StoreIntroOffer["period"] | null {
+  if (!p || !Number.isInteger(p.numberOfUnits) || (p.numberOfUnits ?? 0) < 1) return null;
+  const named = PERIOD_UNITS.find((u) => u === p.unitString);
+  const unit = named ?? (typeof p.unit === "number" ? PERIOD_UNITS[p.unit] : undefined);
+  return unit ? { unit, count: p.numberOfUnits as number } : null;
+}
+
 /** "P1M" from StoreKit's period, or null. */
-export function isoPeriod(p: { numberOfUnits?: number; unit?: number; unitString?: string } | null | undefined): string | null {
-  if (!p || !Number.isFinite(p.numberOfUnits) || (p.numberOfUnits ?? 0) < 1) return null;
-  // StoreKit's Product.SubscriptionPeriod.Unit: 0 day, 1 week, 2 month, 3 year.
-  const byName: Record<string, string> = { day: "D", week: "W", month: "M", year: "Y" };
-  const byNumber = ["D", "W", "M", "Y"];
-  const unit = (p.unitString && byName[p.unitString]) || (typeof p.unit === "number" ? byNumber[p.unit] : undefined);
-  return unit ? `P${p.numberOfUnits}${unit}` : null;
+export function isoPeriod(p: CapgoPeriod | null | undefined): string | null {
+  const period = periodOf(p);
+  return period ? `P${period.count}${period.unit[0].toUpperCase()}` : null;
+}
+
+/**
+ * Capgo's `introductoryPrice` (Product+CapacitorPurchasesPlugin.swift,
+ * from StoreKit's `subscription.introductoryOffer`), or null with none, or
+ * with a price, period or count that can't be read: an offer we can't
+ * describe is never sold as one (plan 4.1, Fallbacks).
+ */
+export function toIntroOffer(raw: unknown): StoreIntroOffer | null {
+  if (!raw || typeof raw !== "object") return null;
+  const o = raw as { price?: unknown; priceString?: unknown; paymentMode?: unknown; numberOfPeriods?: unknown; subscriptionPeriod?: unknown };
+  const price = typeof o.price === "number" || typeof o.price === "string" ? Number(o.price) : NaN;
+  if (!Number.isFinite(price) || price < 0) return null;
+  const periods = Number(o.numberOfPeriods);
+  if (!Number.isInteger(periods) || periods < 1) return null;
+  const period = periodOf(o.subscriptionPeriod as CapgoPeriod | null | undefined);
+  if (!period) return null;
+  const mode = Number(o.paymentMode);
+  return {
+    price,
+    priceString: typeof o.priceString === "string" ? o.priceString : "",
+    paymentMode: Number.isInteger(mode) ? mode : -1,
+    periods,
+    period,
+  };
+}
+
+/** Capgo's `introEligibility` (IntroEligibilityMapper: 0 unknown, 1 ineligible, 2 eligible); anything else is unknown. */
+export function toIntroEligibility(raw: unknown): IntroEligibility {
+  return raw === 1 || raw === 2 ? raw : 0;
 }
 
 /** Capgo's transaction, as the server takes it; null without a signed payload (nothing to verify). */
 export function toStoreTransaction(t: Partial<CapgoTransaction> | null | undefined): StoreTransaction | null {
   if (!t || typeof t.transactionId !== "string" || !t.transactionId) return null;
   if (typeof t.jwsRepresentation !== "string" || !t.jwsRepresentation) return null;
-  return {
+  const tx: StoreTransaction = {
     transactionId: t.transactionId,
     productId: typeof t.productIdentifier === "string" ? t.productIdentifier : "",
     jws: t.jwsRepresentation,
     appAccountToken: typeof t.appAccountToken === "string" && t.appAccountToken ? t.appAccountToken.toLowerCase() : null,
   };
+  // The phone's own view of the plan (TransactionHelpers.swift), kept for
+  // the trial reminder's re-check. Never sent: the server reads the JWS.
+  if (typeof t.expirationDate === "string" && t.expirationDate) tx.expirationDate = t.expirationDate;
+  if (typeof t.purchaseDate === "string" && t.purchaseDate) tx.purchaseDate = t.purchaseDate;
+  // capgo sends NSNull, read as null, when StoreKit couldn't say: kept as null, which never cancels.
+  if (typeof t.willCancel === "boolean" || t.willCancel === null) tx.willCancel = t.willCancel;
+  if (typeof t.environment === "string" && t.environment) tx.environment = t.environment;
+  return tx;
+}
+
+const ISO_INSTANT = (v: unknown): v is string => typeof v === "string" && v.length > 0 && Number.isFinite(Date.parse(v));
+
+/**
+ * The verify route's `trial` (plan 5.3), or undefined when it sent none or
+ * sent one that doesn't read: then the sheet says what v1 says, because
+ * a trial is only ever said when the server read one.
+ */
+export function toTrialFacts(raw: unknown): TrialFacts | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const t = raw as Record<string, unknown>;
+  if (t.offer !== "free_trial" && t.offer !== "none") return undefined;
+  if (t.environment !== "Production" && t.environment !== "Sandbox") return undefined;
+  const date = (v: unknown): string | null | undefined => (v === null || v === undefined ? null : ISO_INSTANT(v) ? v : undefined);
+  const expiresAt = date(t.expiresAt);
+  const purchasedAt = date(t.purchasedAt);
+  if (expiresAt === undefined || purchasedAt === undefined) return undefined;
+  const offerPeriod = typeof t.offerPeriod === "string" && t.offerPeriod ? t.offerPeriod : null;
+  return { offer: t.offer, expiresAt, purchasedAt, offerPeriod, environment: t.environment };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -282,10 +354,9 @@ export async function products(ids: readonly string[]): Promise<ProductsResult> 
           price: Number(x.price) || 0,
           currencyCode: x.currencyCode ?? "",
           period: isoPeriod(x.subscriptionPeriod),
-          // StoreKit's offer and eligibility are read in paywall v2's WP1;
-          // until then every product reads as v1 always took it: no offer.
-          intro: null,
-          introEligibility: 0 as const,
+          // Paywall v2 reads these (lib/trial.ts `trialOffer`); v1's sheet never does.
+          intro: toIntroOffer(x.introductoryPrice),
+          introEligibility: toIntroEligibility(x.introEligibility),
         })),
     };
   } catch (e) {
@@ -469,7 +540,10 @@ export async function verifyTransactions(list: readonly StoreTransaction[]): Pro
     if (timer) clearTimeout(timer);
   }
   const body = ((await res.json().catch(() => null)) ?? {}) as Record<string, unknown>;
-  if (res.ok) return { status: "ok", premium: body.premium === true };
+  if (res.ok) {
+    const trial = toTrialFacts(body.trial);
+    return trial ? { status: "ok", premium: body.premium === true, trial } : { status: "ok", premium: body.premium === true };
+  }
   if (res.status === 409) return { status: "other", account: typeof body.otherAccount === "string" ? body.otherAccount : null };
   if (res.status === 401 || res.status === 403) return { status: "needsAccount" };
   if (res.status === 422 && body.testOnly === true) return { status: "testOnly" };
@@ -529,7 +603,8 @@ export async function buyPremium(account: string): Promise<PlanOutcome> {
   if (bought.status !== "purchased") return bought;
   const tx = bought.transaction;
   const answer = await confirm([tx], new Set([tx.transactionId]));
-  if (answer.status === "ok") return { status: "on" };
+  // The server's reading of the purchase rides along; v1's sheet reads only the status.
+  if (answer.status === "ok") return answer.trial ? { status: "on", trial: answer.trial } : { status: "on" };
   if (answer.status === "other") return { status: "other", account: answer.account };
   if (answer.status === "needsAccount") return { status: "needsAccount" };
   if (answer.status === "refused") return { status: "failed", message: "server refused the transaction" };
@@ -560,7 +635,10 @@ export async function restorePlan(): Promise<PlanOutcome> {
   const list = [...byId.values()].filter((t) => t.productId === "" || t.productId === PREMIUM_PRODUCT_ID);
   if (list.length === 0) return { status: "none" };
   const answer = await confirm(list, openIds);
-  if (answer.status === "ok") return answer.premium ? { status: "on" } : { status: "none" };
+  if (answer.status === "ok") {
+    if (!answer.premium) return { status: "none" };
+    return answer.trial ? { status: "on", trial: answer.trial } : { status: "on" };
+  }
   if (answer.status === "other") return { status: "other", account: answer.account };
   if (answer.status === "needsAccount") return { status: "needsAccount" };
   if (answer.status === "refused") return { status: "none" };

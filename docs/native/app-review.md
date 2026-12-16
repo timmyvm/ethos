@@ -198,7 +198,7 @@ On TestFlight 1.0.0 once push 2 is live (so the guest limit is 50), on Timothy's
 ## 6. The submission checklist
 
 **App information**
-- [ ] Content Rights: no third-party content (T18)
+- [x] Content Rights: no third-party content (T18, set by the API 16 Dec)
 - [x] Age rating 16+ by override; Unrestricted Web Access No (C8)
 - [x] License Agreement: Apple's standard EULA; [ ] the description links it (section 3)
 - [x] App Store Server Notifications V2, production and sandbox: https://speakethos.com/api/billing/apple/notify (T13, set by the API 15 Dec)
@@ -206,7 +206,7 @@ On TestFlight 1.0.0 once push 2 is live (so the guest limit is 50), on Timothy's
 - [x] Sign in with Apple on the App ID (T7, 14 Dec); Supabase's Apple provider with Client ID `com.speakethos.app` and the app's redirect URL (T10, Timothy)
 
 **Pricing and availability**
-- [ ] Free, Australia only (T14, C3)
+- [x] Free, Australia only (T14, C3; set by the API 16 Dec: price Free with Australia as the base, available in Australia only, new territories off)
 
 **App Privacy**
 - [ ] The listing's answers plus Purchase History (linked, App Functionality, not tracking), published (T17). The store folder's older `app-store-steps.md` step 1 says to leave Purchase History unticked; T17 replaces it.
@@ -220,15 +220,15 @@ On TestFlight 1.0.0 once push 2 is live (so the guest limit is 50), on Timothy's
 **Version 1.0.0**
 - [x] Eight screenshots at 1320 x 2868 and eight at 1206 x 2622 uploaded, the v6 set that leads with Hostile Q&A, the Q&A cut-in and the Weekly boss (#762, 16 Dec); [x] every frame on a free account
 - [ ] Description with the Premium paragraph and the two links (section 3)
-- [ ] Copyright "2026 " and the Seller name (T20)
-- [ ] Build: the new 1.0.0 by its number from the workflow's summary, never 5.1; 1.0.0 (5.1) expired (T24)
-- [ ] Release: manually release this version
+- [x] Copyright "2026 " and the Seller name (T20, already set in App Store Connect); version string 1.0.0 (set by the API 16 Dec)
+- [ ] Build: the new 1.0.0 by its number from the workflow's summary, never 5.1 (build 7 is attached until then); [x] 1.0.0 (5.1) expired (T24, 16 Dec)
+- [x] Release: manually release this version (set by the API 16 Dec)
 
 **App Review Information**
 - [x] Contact; [x] Sign-in required, the guest login
-- [ ] The guest login live with S2's limit and the raised cap (section 2)
+- [x] The guest login live with S2's limit and the raised cap (section 2; live 15 Dec, cap 200, password in the Sign-In fields 16 Dec)
 - [ ] The second account ready (section 2), its email and password in the notes
-- [ ] Notes from section 1, placeholders filled, variants applied
+- [ ] Notes from section 1 pasted by the API 16 Dec with the six capitalised placeholders still in: SECOND_EMAIL, SECOND_PASSWORD, IPHONE_MODEL, IOS_VERSION, IPAD_MODEL, IPADOS_VERSION; fill them and apply any variant before submitting
 - [ ] The video attached (section 4)
 
 **Binary and server**

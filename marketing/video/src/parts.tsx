@@ -82,20 +82,28 @@ export const Clip: React.FC<{
   );
 };
 
+/** Frames the tap disc takes to fade, all of them before the screen changes. */
+const TAP_FADE_FRAMES = 3;
+
 /**
  * The tap the reference draws: a translucent white disc with a thin ring,
- * on the target just before the action, pressing down into it, and gone
- * within 0.1 s of the screen changing (review D7), so it never sits over
- * the next screen. `gone` is when the screen changes: by default the press
- * itself, as the app redraws on the tap's frame (b3-walk.mp4).
+ * on the target just before the action, pressing down into it, then lifting
+ * off: it fades over the three frames before the screen changes and is gone
+ * on the frame the new screen is drawn (review 3, R3-3), so it never sits
+ * over the next screen, not even for a frame. `gone` is when the screen
+ * changes: by default the press itself, as the walk cuts to the tap's
+ * transition on the press frame (b3-walk.mp4); Stop's screen holds two
+ * frames longer, until the wait is drawn.
  */
 export const TapDisc: React.FC<{t: number; x: number; y: number; press: number; gone?: number}> = ({t, x, y, press, gone = press}) => {
-  const appear = press - 0.22;
-  if (t < appear || t > gone + 0.1) return null;
+  const appear = press - 0.33;
+  // frames left before the frame the next screen is drawn on
+  const left = frameAt(gone) - frameAt(t);
+  if (t < appear || left <= 0) return null;
   const a = Math.min(1, (t - appear) / 0.1);
-  // pressed in the frames before the tap lands
-  const down = Math.max(0, 1 - Math.abs(t - (press - 0.03)) / 0.08);
-  const out = 1 - Math.min(1, Math.max(0, (t - gone) / 0.08));
+  // pressed in the frames before the finger lifts
+  const down = Math.max(0, 1 - Math.abs(t - (press - 0.13)) / 0.08);
+  const out = Math.min(1, left / (TAP_FADE_FRAMES + 1));
   const scale = (1.15 - 0.15 * a) * (1 - 0.16 * down);
   const d = 84;
   return (

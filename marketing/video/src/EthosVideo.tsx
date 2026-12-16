@@ -74,10 +74,18 @@ export const EthosVideo: React.FC<EthosProps> = ({ending}) => {
   );
 };
 
-/** Beat 1: the icon, alone, on "Meet Ethos". It is not tapped and opens nothing. */
+/**
+ * Beat 1: the icon, alone, on "Meet Ethos". It is not tapped and opens
+ * nothing. Its arrival starts 0.2 s before the first frame, so frame 0 is
+ * the icon settled (98% of the way, under half a pixel of blur), not a
+ * blank stage: TikTok and Reels take the first frame as the default cover,
+ * and the reference opens on its icon already drawn (review 3, R3-4).
+ */
+const ICON_EARLY = 0.2;
+
 const Icon: React.FC<{t: number; b: Beats}> = ({t, b}) => {
   if (t > b.footageIn + 0.2) return null;
-  const A = arrive(t, -LEAD, {dur: 0.27, blur: 22, scale: 0.92, rise: 0});
+  const A = arrive(t, -LEAD - ICON_EARLY, {dur: 0.27, blur: 22, scale: 0.92, rise: 0});
   const L = leave(t, b.footageIn - 0.08, {dur: 0.16, blur: 24});
   const blur = A.blur + L.blur;
   return (
@@ -242,18 +250,27 @@ const PhoneScreen: React.FC<{t: number; b: Beats; w: number; h: number}> = ({t, 
  * Fillers and Pace are the wait's own rows; Pausing is the Every number row
  * with its own measured line ("3 pauses between sentences."), cropped short
  * of its chevron so no control shows (review D9). One card style for all
- * three: the same width, padding and scale, the three labels on one left
- * edge. The wait's rows are cropped after their check mark (review 2, D5):
- * in the wait a check says a stage is done, but lifted into a card in a list
- * it reads as "passed", and fillers are this take's weakest trait. Pausing
+ * three: the same width and padding, the three labels on one left edge and
+ * the three values on one right edge, so they read as a set (review 3,
+ * R3-2). The wait's rows put a label's first ink 960 capture px from its
+ * value's last (320 CSS px at 390); the Every number sheet is narrower, its
+ * rows capped at 354 CSS px, so its widest row, on a 430 px phone (iPhone
+ * 15 Pro Max; manifest b4-row-pausing.png), puts 930 there, and Pausing is
+ * drawn 3% larger (960 / 930) so its number ends where theirs do. At 390
+ * its row put 812 there, and Pausing ended 110 px short of the others.
+ * The wait's rows are cropped after their check mark (review 2, D5): in the
+ * wait a check says a stage is done, but lifted into a card in a list it
+ * reads as "passed", and fillers are this take's weakest trait. Pausing
  * keeps its trait dot, hung in the margin to the left of the labels.
  */
-const MEASURE = {w: 864, s: 0.74, padY: 16, gap: 18, top: 872, inset: 84};
+const MEASURE = {w: 864, s: 0.74, padY: 16, gap: 18, top: 866, inset: 84};
+/** Capture px from a label's first ink to its value's last, on the wait's rows. */
+const WAIT_SPAN = 985 - 25;
 const MEASURE_ROWS = [
-  // px: the capture's size; label: x where its label starts, in capture px
-  {src: 'app/b4-row-fillers.png', px: [1022, 126] as [number, number], label: 25, beat: 'cardFillers' as const},
-  {src: 'app/b4-row-pausing.png', px: [914, 228] as [number, number], label: 76, beat: 'cardPausing' as const},
-  {src: 'app/b4-row-pace.png', px: [1022, 126] as [number, number], label: 25, beat: 'cardPace' as const},
+  // px: the capture's size; label: x of its label's first ink; end: x of its value's last ink (capture px)
+  {src: 'app/b4-row-fillers.png', px: [1022, 126] as [number, number], label: 25, end: 985, beat: 'cardFillers' as const},
+  {src: 'app/b4-row-pausing.png', px: [1038, 228] as [number, number], label: 80, end: 1010, beat: 'cardPausing' as const},
+  {src: 'app/b4-row-pace.png', px: [1022, 126] as [number, number], label: 25, end: 985, beat: 'cardPace' as const},
 ];
 
 const MeasureCards: React.FC<{t: number; b: Beats}> = ({t, b}) => {
@@ -262,7 +279,9 @@ const MeasureCards: React.FC<{t: number; b: Beats}> = ({t, b}) => {
   return (
     <>
       {MEASURE_ROWS.map((r, i) => {
-        const h = r.px[1] * MEASURE.s + 2 * MEASURE.padY;
+        // every row's label to value spans what the wait's rows span
+        const s = MEASURE.s * (WAIT_SPAN / (r.end - r.label));
+        const h = r.px[1] * s + 2 * MEASURE.padY;
         const top = y;
         y += h + MEASURE.gap;
         const {style, visible} = inOut(t, b[r.beat], b.score - 0.08 + i * (2 / FPS), {dur: 0.22, blur: 12});
@@ -270,7 +289,7 @@ const MeasureCards: React.FC<{t: number; b: Beats}> = ({t, b}) => {
         return (
           <div key={r.src} style={{position: 'absolute', left: x, top, width: MEASURE.w, height: h, ...style}}>
             <Card x={0} y={0} w={MEASURE.w} h={h}>
-              <Shot src={r.src} px={r.px} scale={MEASURE.s} x={MEASURE.inset - r.label * MEASURE.s} y={MEASURE.padY} />
+              <Shot src={r.src} px={r.px} scale={s} x={MEASURE.inset - r.label * s} y={MEASURE.padY} />
             </Card>
           </div>
         );
@@ -332,13 +351,16 @@ const DemosMoment: React.FC<{t: number; b: Beats}> = ({t, b}) => {
   // The terracotta ring: Ethos's mark for a moment, round the line's count
   // and its time chip. Its box is the capture's own (b6-demos-idle.mp4 at
   // 1098x890, 3x of CSS): line 1 from x 184 (the open quote) to 915 (the
-  // chip's right edge), y 83 to 151 (the chip), padded 8 px evenly, so it
-  // stays inside the bubble (its top at y 25, line 2 at y 170). Its corners
-  // are rounder than a pill's ends so the open quote, high on the line,
-  // keeps its clearance. Capture px to video px is DEMOS.s (CSS px times
-  // 2.1). Review D10.
+  // chip's right edge), y 83 to 151 (the chip). Padded 16 px at the sides,
+  // so the open quote and the chip's end have air (review 3, R3-7: at 8 the
+  // ring all but touched the quote), 9 above and 6 below, so with its 4 px
+  // stroke drawn outside the box its lower edge stays 9 px over line 2 (its
+  // cap tops at y 170) and its upper one well inside the bubble (its top at
+  // y 25). Its corners are rounder than a pill's ends so the open quote,
+  // high on the line, keeps its clearance. Capture px to video px is
+  // DEMOS.s (CSS px times 2.1). Review D10.
   const ringP = easeOutCubic((t - b.number) / 0.3);
-  const RING = {x0: 184, x1: 915, y0: 83, y1: 151, pad: 8, radius: 28, stroke: 4};
+  const RING = {x0: 184, x1: 915, y0: 83, y1: 151, padX: 16, padTop: 9, padBottom: 6, radius: 30, stroke: 4};
   const rs = 0.74;
   const rowW = 1002 * rs;
   const rowH = 162 * rs;
@@ -353,10 +375,10 @@ const DemosMoment: React.FC<{t: number; b: Beats}> = ({t, b}) => {
             <div
               style={{
                 position: 'absolute',
-                left: DEMOS.pad + (RING.x0 - RING.pad) * DEMOS.s,
-                top: DEMOS.pad + (RING.y0 - RING.pad) * DEMOS.s,
-                width: (RING.x1 - RING.x0 + 2 * RING.pad) * DEMOS.s,
-                height: (RING.y1 - RING.y0 + 2 * RING.pad) * DEMOS.s,
+                left: DEMOS.pad + (RING.x0 - RING.padX) * DEMOS.s,
+                top: DEMOS.pad + (RING.y0 - RING.padTop) * DEMOS.s,
+                width: (RING.x1 - RING.x0 + 2 * RING.padX) * DEMOS.s,
+                height: (RING.y1 - RING.y0 + RING.padTop + RING.padBottom) * DEMOS.s,
                 borderRadius: RING.radius * DEMOS.s,
                 boxShadow: `0 0 0 ${RING.stroke * ringP}px ${C.terracotta500}`,
                 opacity: ringP,

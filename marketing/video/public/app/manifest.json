@@ -5,7 +5,8 @@
     "commit": "f69157a8",
     "build": "NEXT_PUBLIC_SUPABASE_URL=http://supabase.local NEXT_PUBLIC_SUPABASE_ANON_KEY=anon NEXT_DIST_DIR=.next-video npx next build; next start on port 4460",
     "data": "scripts/look-fixtures.mjs (three weeks of made-up practice, mocked Supabase), unedited; variants made in the capture scripts only: display name 'Alex', no worn pose (the corner coin is the initial), past takes 56 to 65 s long (so Today says About 60 seconds), the lexicon read empty (LOOK_PROOF=0's switch: no Say it better token, so Demos's moment is the glance's one chip). No tester or production data.",
-    "round2": "b4-wait.mp4, b4-row-fillers.png, b4-row-pace.png and b7-warmup.png were captured again on 16 Dec (review 2, D3 to D5) from a fixture build of 64eb8de1 (the app code is f69157a8's; only marketing/video changed between them), with the same scripts and data and one change, the day-1 take (story.day1). The walk, the glance, the score, Demos and the answer were not captured again: none of them shows the take's words."
+    "round2": "b4-wait.mp4, b4-row-fillers.png, b4-row-pace.png and b7-warmup.png were captured again on 16 Dec (review 2, D3 to D5) from a fixture build of 64eb8de1 (the app code is f69157a8's; only marketing/video changed between them), with the same scripts and data and one change, the day-1 take (story.day1). The walk, the glance, the score, Demos and the answer were not captured again: none of them shows the take's words.",
+    "round3": "b4-wait.mp4, b4-row-pausing.png, b5-score-core.png and b5-score-land.mp4 were captured again on 16 Dec (review 3, R3-1, R3-2) from a fixture build of 26d205e5 (its app code differs from f69157a8's only in Settings, Plan, Help and billing, none of them on these screens), with the same scripts and data and one change, the day-1 take (story.day1): every measured number on it is now the app's own read of the take. The fake mic's speech was made again from the new transcript. b4-row-pausing.png is the Every number sheet at 430x932 CSS px (iPhone 15 Pro Max, still 3x), the widest the sheet draws its rows. The wait's Fillers and Pace rows, Filler control, Demos's bubble and day 2 came out identical in content and were kept as committed."
   },
   "capture": {
     "viewport": "390x844 CSS px at deviceScaleFactor 3 (stills 1170x2532 PNG; crops are 3x of their CSS box)",
@@ -16,7 +17,7 @@
     "marks": "Each clip's 'marks' gives the frame (and second) where a tap or a server line happened; 'tap' boxes are CSS px of the 390x844 screen (multiply by 3 for the PNGs)."
   },
   "story": {
-    "day1": "The fixtures' live take with 5 ums (scratch day1-take.mjs), answering Today's topic 'Whether everyone should go to university' (review 2, D3): 150 words in 62 s, so Pace is 145 words a minute by the app's own formula (lib/metrics.ts computeMetrics: Math.round(150 / (62 / 60)) = 145; review 2, D4), 7 fillers (um 5, like 1, you know 1), first at 0:02, 6.77 a minute, Filler control 15, Pausing 72, Pace score 93, Ethos 625 /1000, two stars (20+ words, Under 12 slips met; Under 4 slips open). Demos: '“um” 5 times, first ▶0:02' / 'Tomorrow: pause where “um” was.' The delta reads '▼ 37 under your line' (your line 662): b5-score-core.png and the score crops leave it out. The transcript: 'So my take on university is, um, it depends what you want from it. If you want to be a nurse or an engineer, you need the degree, and, like, it is worth it, but plenty of people go because their friends are going. Um, they pick a course in a week and spend three years and a lot of money finding out it was the wrong one. You know, there are other ways in, an apprenticeship, a job where you learn as you go, or a cheaper course while you work. My cousin did an apprenticeship and, um, she was earning from the first week, then went to uni part time, um, once she knew what she wanted to study. So I think, um, uni is great when you have a reason to go, and if you are still working that out, it is fine to wait a year.'",
+    "day1": "The fixtures' live take with 5 ums (scratch capture2/day1-take.mjs), answering Today's topic 'Whether everyone should go to university' (review 2, D3), in four sentences. Its words are timed by the fixture's rule (0.4 s in, 0.38 s a word, 0.9 s more after a full stop) plus one pause held inside a sentence, 0.9 s after 'as you go,'; Whisper's segments are its sentences. Every measured number is the app's own read of it, as /api/analyze reads a take (review 3, R3-1): lib/metrics.ts computeMetrics, lib/pause-quality.ts pauseReport (the pauses judged once), lib/index-score.ts tier1Scores and ethosIndex, with the four judged dimensions the fixture's (structure 64, credibility 58, engagement 61, confidence 66). It reads: 150 words in 62 s, Pace 145 words a minute (score 90); 7 fillers (um 5, like 1, you know 1), first at 0:02, 6.77 a minute, Filler control 15; 2 sentence restarts by detectRepairs ('it is worth it', 'you learn as you go'), score 35; four held pauses, three between sentences that land (0:05, 0:27, 0:37) and one mid-sentence at 0:34, Pausing 75 with the line '3 pauses between sentences.' (pauseReport's headline); Variety 100; two stars (9 slips: 20+ words and Under 12 slips met, Under 4 slips open; starsFor); Ethos 646 /1000, '▼ 16 under your line' (your line 662), which b5-score-core.png and the score crops leave out. No record broken (its 3 pauses between sentences equal the account's best), so the glance keeps the cue's room: Demos: '“um” 5 times, first ▶0:02' / 'Tomorrow: pause where “um” was.', the cue the app's own chooseCue picks (filler 'um', from 5; Filler control 15 is its lowest trait). Round 2's take, read this way, had six sentences, five pauses between them (a record, 'Most pauses yet', which took the cue's room), an um leaning on a pause, and four restarts (Sentence restarts 0, under fillers, so the cue would have been restarts). The transcript: 'So my take on university is, um, it depends what you want from it. If you want to be a nurse or an engineer, you need the degree, and, like, it is worth it, but plenty of people go because their friends are going, um, they pick a course in days and then spend three years and a lot of money finding out it was the wrong one. You know, there are other ways in, an apprenticeship, a job where you learn as you go, or a cheaper course while you work. My cousin did an apprenticeship and, um, she was earning from the first week, then went to uni part time, um, once she was sure about what to study, so I think, um, uni is great when you have a reason to go, and if you are still working that out, it is fine to wait a year.'",
     "day2": "The cue is the app's own pick on day 1's take (lib/carried-cue.ts chooseCue: filler 'um', from 5), and its warm-up line is warmupFrom's: 'So my take on university is ‖ it depends what you want from it.' at 0:02. The next day's first take is the fixtures' own (um twice), so Demos answers '“um” 2, down from 5.' (answerLine)."
   },
   "files": [
@@ -68,15 +69,15 @@
     {
       "file": "b4-wait.mp4",
       "from_capture": "b4-wait-to-glance.mp4",
-      "shows": "Stepped 30 fps at 3x, one continuous take: Stop tapped, the wait's rows arriving a stage at a time, the words landing with the fillers underlined, Saving, then the glance landing (stars stamping over their goals, the count 0 to 625 past the hairline and its notch, the delta, Demos and his line) and 4 s of the glance at rest with Demos's idle clip.",
+      "shows": "Stepped 30 fps at 3x, one continuous take: Stop tapped, the wait's rows arriving a stage at a time, the words landing with the fillers underlined, Saving, then the glance landing (stars stamping over their goals, the count 0 to 646 past the hairline and its notch, the delta, Demos and his line) and 4 s of the glance at rest with Demos's idle clip.",
       "size": {
         "px": "780x1688",
         "fps": 30,
         "frames": 225,
         "seconds": 7.5,
-        "bytes": 975850
+        "bytes": 981130
       },
-      "encode": "Its first 7.5 s (Stop, the wait, the words and numbers landing, Saving), scaled to 780x1688 (lanczos), H.264 CRF 18. Stop tapped at 0.30 s, the words land at 2.83 s. Captured again in round 2 with the university take: the same marks, frame for frame.",
+      "encode": "Its first 7.5 s (Stop, the wait, the words and numbers landing, Saving), scaled to 780x1688 (lanczos), H.264 CRF 18 (x264 preset slow, yuv420p). Stop tapped at 0.30 s, the words land at 2.83 s. Captured again in round 3 with the four-sentence take (story.day1): the same marks, frame for frame.",
       "marks": {
         "tap Stop": {
           "frame": 9,
@@ -129,15 +130,15 @@
     {
       "file": "b5-score-land.mp4",
       "from_capture": "b5-score-land.mp4",
-      "shows": "The landing cropped to b5-score-core.png's box (936x498 px): the stars stamping over their goals and the count 0 to 625 under the hairline, its notch at your line (662), '/1000'. No Demos in frame, no delta, white ground.",
+      "shows": "The landing cropped to b5-score-core.png's box (936x498 px): the stars stamping over their goals and the count 0 to 646 under the hairline, its notch at your line (662), '/1000'. No Demos in frame, no delta, white ground.",
       "size": {
         "px": "936x498",
         "fps": 30,
         "frames": 102,
         "seconds": 3.4,
-        "bytes": 312665
+        "bytes": 313749
       },
-      "encode": "Unchanged.",
+      "encode": "Captured again in round 3 (story.day1): the stepped frames cropped to the box, as day1.mjs writes it.",
       "crop": {
         "cssBox": {
           "x": 39,
@@ -153,9 +154,9 @@
       "shows": "Tighter crop, stars with their goals and the Ethos number with its hairline, notch and /1000; no delta line. The two-star card of beat 8.",
       "size": {
         "px": "936x498",
-        "bytes": 440938
+        "bytes": 438870
       },
-      "encode": "Unchanged. Also the 625 card of the offer.",
+      "encode": "Captured again in round 3 (story.day1), unchanged pixels. Also the 646 card of the offer.",
       "crop": {
         "cssBox": {
           "x": 39,
@@ -224,14 +225,14 @@
     },
     {
       "file": "b4-row-pausing.png",
-      "from_capture": "b4-your-scores.png",
-      "shows": "Crop of the Every number row 'Pausing' as the sheet expands it: its trait dot, band word, score out of 100, bar, and its measured line. Cropped short of the row's chevron, so no control shows.",
+      "from_capture": "every-430.png (scratch fix3/pausing-wide.mjs)",
+      "shows": "Crop of the Every number row 'Pausing' as the sheet expands it, on a 430 CSS px phone: its trait dot, band word, score out of 100, bar, and its measured line. Cropped short of the row's chevron, so no control shows. At 430 the sheet draws its rows 354 px wide, their widest, so the name sits 310 CSS px from the number's end (272 at 390), near the wait rows' 320; the video draws it 3% larger so the three cards' values end on one edge (review 3, R3-2).",
       "size": {
-        "px": "914x228",
-        "bytes": 108030
+        "px": "1038x228",
+        "bytes": 111337
       },
-      "encode": "Crop 914x228 at x 51, y 60 of b4-your-scores.png (the scores card at 3x), unchanged pixels.",
-      "text": "Pausing Strong 72 3 pauses between sentences."
+      "encode": "Crop 1038x228 at x 86, y 1147 of the 1290x2796 screenshot (3x), unchanged pixels: the label's first ink at x 80, the number's last at x 1010, the bar's top at y 110 as before.",
+      "text": "Pausing Strong 75 3 pauses between sentences."
     },
     {
       "file": "b4-row-pace.png",

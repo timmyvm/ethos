@@ -110,7 +110,7 @@ export function beats(ending: Ending) {
     cardFillers: show(23, 'fillers'),
     cardPausing: show(26, 'pauses'),
     cardPace: show(29, 'pace'),
-    // 5. The score: the glance's own landing, counted 0 to 625.
+    // 5. The score: the glance's own landing, counted 0 to 646.
     score: cue(30, 'and') - 0.1,
     // 6. Demos's moment: the score parks, and his card comes in on "Then"
     //    while it settles (review D12: no empty stage before "Demos").

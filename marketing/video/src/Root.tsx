@@ -7,7 +7,8 @@ import './fonts';
 
 // Two cuts of one video. EthosNow ends on speakethos.com and can run today.
 // EthosStore ends on the App Store: only once 1.0.0 is live, and only in
-// Australia while the app is Australia-only (README.md, "The two endings").
+// Australia while the app is Australia-only (README.md, "Two cuts of one
+// composition").
 export const RemotionRoot: React.FC = () => (
   <>
     <Composition

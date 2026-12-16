@@ -1,7 +1,9 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { NATIVE_CANCEL_ANSWER_TRIAL, TRIAL_CANCEL_SENTENCE } from "@/content/settings-help";
-import { APP_STORE_TRIAL_TERMS, trialTermsHere } from "./app-store-terms";
+// @ts-expect-error: the gate's App Store stub is plain JavaScript.
+import { termsGoldenWritable } from "../scripts/app-store-stub.mjs";
+import { APP_STORE_TRIAL_TERMS, introReadOf, trialTermsFor } from "./app-store-terms";
 
 /*
  * Terms' App Store section during the free trial (paywall v2; COPY-RULES,
@@ -11,26 +13,60 @@ import { APP_STORE_TRIAL_TERMS, trialTermsHere } from "./app-store-terms";
  * (check-app-money's Terms golden holds the drawn page).
  */
 
-const SHELL_1_0 = "Mozilla/5.0 (iPhone) Mobile/15E148 EthosApp/1.0";
-const SHELL_1_0_1 = "Mozilla/5.0 (iPhone) Mobile/15E148 EthosApp/1.0.1";
-const SAFARI = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) Version/18.1 Mobile/15E148 Safari/604.1";
-
+/*
+ * Where Terms say the trial (#793): wherever StoreKit says Premium has an
+ * introductory offer, in any app shell under any flag, because StoreKit
+ * gives an eligible buyer the free week whichever sheet sold it (a 1.0.0
+ * shell's v1 sheet during R1 included: the same capgo 9.0.1 reports the
+ * offer in both shells). The trial's lines are conditional ("if you start
+ * with one"), so they are true with or without an offer, and stand while
+ * the read is out or failed. Where StoreKit says there is none, v1's
+ * lines, byte for byte (check-app-money's Terms golden).
+ */
 describe("where Terms say the trial", () => {
-  it("in a shell that draws v2, with the trial copy on", () => {
-    expect(trialTermsHere(true, SHELL_1_0_1, "new-shell", undefined)).toBe(true);
-    expect(trialTermsHere(true, SHELL_1_0, "all", undefined)).toBe(true);
-    expect(trialTermsHere(true, SHELL_1_0_1, "all", "on")).toBe(true);
+  const WEEK = { price: 0, priceString: "A$0.00", paymentMode: 0, periods: 1, period: { unit: "week", count: 1 } } as const;
+
+  it("when the product read says Premium has an introductory offer, eligible or not", () => {
+    expect(introReadOf({ intro: WEEK })).toBe("offer");
+    expect(trialTermsFor("offer")).toBe(true);
   });
 
-  it("never in a 1.0.0 shell before `all`, with the flag unset, on the rollback, or on the web", () => {
-    expect(trialTermsHere(true, SHELL_1_0, "new-shell", undefined)).toBe(false);
-    expect(trialTermsHere(true, SHELL_1_0_1, "off", undefined)).toBe(false);
-    expect(trialTermsHere(true, SHELL_1_0, "off", undefined)).toBe(false);
-    expect(trialTermsHere(true, SHELL_1_0_1, "new-shell", "off")).toBe(false);
-    expect(trialTermsHere(true, SHELL_1_0, "all", " OFF ")).toBe(false);
-    // The web's Terms have no App Store section to change.
-    expect(trialTermsHere(false, SAFARI, "all", undefined)).toBe(false);
-    expect(trialTermsHere(false, SHELL_1_0_1, "all", undefined)).toBe(false);
+  it("v1's lines when the read says it has none, or StoreKit knows no such product", () => {
+    expect(introReadOf({ intro: null })).toBe("none");
+    expect(introReadOf(null)).toBe("none");
+    expect(trialTermsFor("none")).toBe(false);
+  });
+
+  it("the trial's conditional lines while the read is out or failed: true either way", () => {
+    expect(introReadOf(undefined)).toBe("unknown");
+    expect(trialTermsFor("unknown")).toBe(true);
+  });
+});
+
+/*
+ * The Terms golden (scripts/golden/terms-app-store-v1.html) is the section
+ * 1.0.0 was reviewed with. GOLDEN_WRITE may write it only from a build
+ * with both flags unset, and only when the drawn lines say no trial
+ * (#794), so a run on any other build can never put the trial's lines in it.
+ */
+describe("the Terms golden's writer", () => {
+  const V1 = ["Billing. Apple charges your Apple Account when you confirm the purchase, then again each month on the day it renews."];
+  const TRIAL = [`Billing. ${APP_STORE_TRIAL_TERMS.billing}`];
+
+  it("writes only from a flags-unset build whose section says no trial", () => {
+    expect(termsGoldenWritable({ v2Flag: undefined, trialCopyFlag: undefined, lines: V1 })).toBe(true);
+    expect(termsGoldenWritable({ v2Flag: "", trialCopyFlag: "", lines: V1 })).toBe(true);
+  });
+
+  it("refuses with either flag set, whatever is drawn", () => {
+    for (const v2Flag of ["new-shell", "all", "ALL ", "off"]) {
+      expect(termsGoldenWritable({ v2Flag, trialCopyFlag: undefined, lines: V1 }), v2Flag).toBe(false);
+    }
+    expect(termsGoldenWritable({ v2Flag: undefined, trialCopyFlag: "off", lines: V1 })).toBe(false);
+  });
+
+  it("refuses a section that says the trial, even on a flags-unset build", () => {
+    expect(termsGoldenWritable({ v2Flag: undefined, trialCopyFlag: undefined, lines: TRIAL })).toBe(false);
   });
 });
 
@@ -70,9 +106,12 @@ describe("the trial's lines", () => {
 describe("TermsBilling draws them (components/TermsBilling.tsx)", () => {
   const src = readFileSync("components/TermsBilling.tsx", "utf8");
 
-  it("asks once, in the layout effect that already settles the shell, before the hydrated page paints", () => {
-    expect(src).toMatch(/useLayoutEffect\(\(\) => \{[\s\S]*?setTrial\(native && trialTermsHere\(native, navigator\.userAgent\)\);[\s\S]*?\}, \[\]\);/);
-    expect(src).toMatch(/<AppStoreTerms trial=\{trial\} \/>/);
+  it("reads StoreKit's product once the shell sells, and draws by what it says of the offer, in any shell, under any flag", () => {
+    expect(src).toMatch(/products\(\[PREMIUM_PRODUCT_ID\]\)/);
+    expect(src).toMatch(/setIntro\(introReadOf\(/);
+    expect(src).toMatch(/<AppStoreTerms trial=\{trialTermsFor\(intro\)\} \/>/);
+    // No flag decides it: the shell's version and the switches are not read here.
+    expect(src).not.toMatch(/trialTermsHere|paywallV2Here|trialCopyOn|navigator\.userAgent/);
   });
 
   it("keeps v1's three lines, word for word, for every shell that sells no trial", () => {

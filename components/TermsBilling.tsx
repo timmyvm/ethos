@@ -1,10 +1,10 @@
 "use client";
 
-import { useLayoutEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useState } from "react";
 import { ladderHere, premiumOffered } from "@/lib/app-money";
-import { APP_STORE_TRIAL_TERMS, trialTermsHere } from "@/lib/app-store-terms";
+import { APP_STORE_TRIAL_TERMS, introReadOf, trialTermsFor, type IntroRead } from "@/lib/app-store-terms";
 import { isNativeApp } from "@/lib/native";
-import { storeAvailable } from "@/lib/native-store";
+import { PREMIUM_PRODUCT_ID, products, storeAvailable } from "@/lib/native-store";
 import { APP_PAYWALL_COPY, APPLE_EULA_URL } from "@/lib/plan-view";
 import {
   FIRST_PRICE_CENTS,
@@ -31,11 +31,12 @@ import {
  *    and Apple's standard licence beside ours (C13). A build without the
  *    App Store's purchase (5.1 and 7 on TestFlight), or fallback B, keeps
  *    the one line, "Premium can't be bought in this version of the app."
- *    Where the sheet may sell a free trial (a shell that draws v2, with
- *    the trial copy on: lib/app-store-terms.ts `trialTermsHere`), Billing,
- *    Renewal and Cancelling say what a trial does (#785); everywhere else
- *    the section is the one 1.0.0 was reviewed with, byte for byte
- *    (check-app-money's Terms golden).
+ *    Wherever StoreKit says Premium has an introductory offer, in any
+ *    shell and under any flag (lib/app-store-terms.ts `trialTermsFor`,
+ *    #785, #793), and while that read is out, Billing, Renewal and
+ *    Cancelling say what a trial does, in lines true with or without
+ *    one; where StoreKit says there is none, the section is the one 1.0.0
+ *    was reviewed with, byte for byte (check-app-money's Terms golden).
  *
  * Every App Store claim is checked against the code: the product and its
  * month (lib/native-store.ts PREMIUM_PRODUCT_ID, App Store Connect's
@@ -89,17 +90,30 @@ export function TermsBilling() {
   const [where, setWhere] = useState<Where>("unknown");
   /** The app's build sells Premium through the App Store. */
   const [store, setStore] = useState(false);
-  /** That store may sell a free trial in this shell (paywall v2). */
-  const [trial, setTrial] = useState(false);
+  /** What StoreKit says of Premium's introductory offer, once the store is known to sell. */
+  const [intro, setIntro] = useState<IntroRead>("unknown");
   useLayoutEffect(() => {
     const native = isNativeApp();
     setWhere(ladderHere(native) ? "web" : "app");
     setStore(native && storeAvailable() && premiumOffered(native));
-    setTrial(native && trialTermsHere(native, navigator.userAgent));
   }, []);
+  useEffect(() => {
+    if (!store) return;
+    let live = true;
+    void products([PREMIUM_PRODUCT_ID]).then((r) => {
+      if (live) setIntro(introReadOf(r.status === "ok" ? (r.products.find((p) => p.id === PREMIUM_PRODUCT_ID) ?? null) : undefined));
+    });
+    return () => {
+      live = false;
+    };
+  }, [store]);
 
   return (
-    <section data-terms-billing={where} data-terms-store={where === "app" ? (store ? "app-store" : "none") : undefined}>
+    <section
+      data-terms-billing={where}
+      data-terms-store={where === "app" ? (store ? "app-store" : "none") : undefined}
+      data-terms-intro={where === "app" && store ? intro : undefined}
+    >
       <h2 className={HEAD}>Premium and billing</h2>
       <p className={READ}>
         The core loop is free.
@@ -121,7 +135,7 @@ export function TermsBilling() {
         )}
       </p>
 
-      {where === "app" && store && <AppStoreTerms trial={trial} />}
+      {where === "app" && store && <AppStoreTerms trial={trialTermsFor(intro)} />}
       {where === "web" && <WebLadder />}
 
       <p className={READ}>
@@ -134,7 +148,8 @@ export function TermsBilling() {
 
 /**
  * Premium bought in the iPhone app: the App Store's terms (plan C1). With
- * `trial`, Billing, Renewal and Cancelling are the free trial's
+ * `trial` (an introductory offer exists, or the read is out),
+ * Billing, Renewal and Cancelling are the free trial's
  * (lib/app-store-terms.ts); without it, each line is v1's as it was.
  */
 function AppStoreTerms({ trial }: { trial: boolean }) {

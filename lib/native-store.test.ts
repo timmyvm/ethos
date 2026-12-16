@@ -88,6 +88,7 @@ import {
   heldIntroPeriod,
   isoPeriod,
   manageSubscriptions,
+  onIntroPeriod,
   onTransaction,
   periodOf,
   premiumIntroPeriod,
@@ -319,6 +320,61 @@ describe("premiumIntroPeriod: the offer's period for a Sandbox trial on a plan s
     });
     await flush();
     expect(heldIntroPeriod()).toEqual({ unit: "week", count: 1 });
+  });
+
+  it("tells a page that gave up when the late answer lands, so its plan switches to the customer's end there and then", async () => {
+    let answer: (v: { products: Record<string, unknown>[] }) => void = () => {};
+    h.plugin.getProducts.mockImplementationOnce(() => new Promise((r) => (answer = r as unknown as typeof answer)));
+    expect(await premiumIntroPeriod(20)).toBeNull();
+    const heard: unknown[] = [];
+    const stop = onIntroPeriod((p) => heard.push(p));
+    expect(heard).toEqual([]);
+    answer({
+      products: [
+        { identifier: PREMIUM_PRODUCT_ID, title: "Ethos Premium", priceString: "A$12.99", price: 12.99, currencyCode: "AUD", subscriptionPeriod: { numberOfUnits: 1, unit: 2 }, introductoryPrice: TRIAL_WEEK, introEligibility: 1 },
+      ],
+    });
+    await flush();
+    expect(heard).toEqual([{ unit: "week", count: 1 }]);
+    stop();
+  });
+
+  it("answers a listener at once when the period is already held, and never after it stops listening", async () => {
+    productsAnswer({ introductoryPrice: TRIAL_WEEK, introEligibility: 1 });
+    await premiumIntroPeriod();
+    const now: unknown[] = [];
+    onIntroPeriod((p) => now.push(p))();
+    expect(now).toEqual([{ unit: "week", count: 1 }]);
+    resetStoreForTests();
+    let answer: (v: { products: Record<string, unknown>[] }) => void = () => {};
+    h.plugin.getProducts.mockImplementationOnce(() => new Promise((r) => (answer = r as unknown as typeof answer)));
+    expect(await premiumIntroPeriod(20)).toBeNull();
+    const gone: unknown[] = [];
+    onIntroPeriod((p) => gone.push(p))();
+    answer({
+      products: [
+        { identifier: PREMIUM_PRODUCT_ID, title: "Ethos Premium", priceString: "A$12.99", price: 12.99, currencyCode: "AUD", subscriptionPeriod: { numberOfUnits: 1, unit: 2 }, introductoryPrice: TRIAL_WEEK, introEligibility: 1 },
+      ],
+    });
+    await flush();
+    expect(gone).toEqual([]);
+  });
+
+  it("tells a listener nothing when the late answer has no offer: Apple's end stands", async () => {
+    let answer: (v: { products: Record<string, unknown>[] }) => void = () => {};
+    h.plugin.getProducts.mockImplementationOnce(() => new Promise((r) => (answer = r as unknown as typeof answer)));
+    expect(await premiumIntroPeriod(20)).toBeNull();
+    const heard: unknown[] = [];
+    const stop = onIntroPeriod((p) => heard.push(p));
+    answer({
+      products: [
+        { identifier: PREMIUM_PRODUCT_ID, title: "Ethos Premium", priceString: "A$12.99", price: 12.99, currencyCode: "AUD", subscriptionPeriod: { numberOfUnits: 1, unit: 2 }, introductoryPrice: null },
+      ],
+    });
+    await flush();
+    expect(heard).toEqual([]);
+    expect(heldIntroPeriod()).toBeNull();
+    stop();
   });
 });
 

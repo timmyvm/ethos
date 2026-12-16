@@ -53,6 +53,14 @@ export const NATIVE_CANCEL_ANSWER_TRIAL = NATIVE_CANCEL_ANSWER.replace(
 );
 
 /**
+ * Cancelling a plan bought on the web (Stripe): Manage plan's Cancel plan,
+ * on the web and in the app alike (components/premium/ManageSheet.tsx
+ * offers it in the app for a plan that renews or was declined). Premium
+ * runs to the end of the paid month (lib/plan-view.ts confirmBody).
+ */
+export const WEB_CANCEL_ANSWER = "Settings, Plan, Manage plan, then Cancel plan. Premium runs to the end of the month you paid for.";
+
+/**
  * The FAQ as this phone reads it: inside the app, the reminder's answer
  * names no Home Screen (#570), and cancelling is Apple's (C1), with the
  * trial's sentence where the sheet sells one (`trial`, paywall v2).
@@ -89,7 +97,7 @@ export const FAQ: readonly { q: string; a: string }[] = [
   {
     // lib/plan-view.ts confirmBody: Premium runs to the end of the paid month.
     q: "How do I cancel Premium?",
-    a: "Settings, Plan, Manage plan, then Cancel plan. Premium runs to the end of the month you paid for.",
+    a: WEB_CANCEL_ANSWER,
   },
   {
     // The privacy page (#452): OpenAI and Anthropic, under terms that keep it out of training.

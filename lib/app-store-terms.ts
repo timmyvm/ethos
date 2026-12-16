@@ -1,6 +1,5 @@
-import { trialCopyOn, type PaywallV2Mode } from "./app-money";
-import { trialWordsHere } from "./plan-view";
 import { TRIAL_CANCEL_SENTENCE } from "@/content/settings-help";
+import type { StoreProduct } from "./native-store";
 
 /*
  * Terms' App Store section where the app sells a free trial (paywall v2;
@@ -27,14 +26,29 @@ export const APP_STORE_TRIAL_TERMS = {
 } as const;
 
 /**
- * Whether Terms say the trial here: in the app, where the sheet may sell
- * one, which is a shell that draws v2 (lib/plan-view.ts `trialWordsHere`,
- * the switch Help's trial sentence follows) with the trial copy on
- * (lib/app-money.ts `trialCopyOn`; the rollback says none). A 1.0.0 shell
- * before `all`, and the web, whose Terms have no App Store section, keep
- * theirs as they were. `mode` and `flag` are the build's; a test passes
- * its own.
+ * What StoreKit's product read says of Premium's introductory offer:
+ * "offer" (one exists, whether or not this Apple Account may take it),
+ * "none" (no offer, or no such product: nothing here can start a trial),
+ * or "unknown" (the read is out, or failed). `undefined` is that unknown;
+ * null is a read that found no product.
  */
-export function trialTermsHere(native: boolean, userAgent: string, mode?: PaywallV2Mode, flag?: string | null): boolean {
-  return native && trialWordsHere(native, userAgent, mode) && trialCopyOn(flag);
+export type IntroRead = "offer" | "none" | "unknown";
+
+export function introReadOf(product: Pick<StoreProduct, "intro"> | null | undefined): IntroRead {
+  if (product === undefined) return "unknown";
+  return product?.intro ? "offer" : "none";
+}
+
+/**
+ * Whether Terms say the trial (#793): wherever an offer exists, in any app
+ * shell and under any flag, because StoreKit gives an eligible buyer the
+ * free week whichever sheet sold it, a 1.0.0 shell's v1 sheet during R1
+ * included (the same capgo 9.0.1 reports `introductoryPrice` in both
+ * shells, and Apple applies the offer at purchase). The trial's lines are
+ * conditional ("if you start with one"), so they are true with or without
+ * an offer and stand while the read is unknown; where StoreKit says there
+ * is none, v1's lines, byte for byte, as 1.0.0 was reviewed with them.
+ */
+export function trialTermsFor(read: IntroRead): boolean {
+  return read !== "none";
 }

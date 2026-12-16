@@ -7,7 +7,7 @@ import { fetchApplePlan, fetchBilling, heldApplePlan, heldBilling, type AppleRea
 import { BILLING_KEY, hold } from "./held";
 import { withTimeout, READ_TIMEOUT_MS } from "./load";
 import { isNativeApp } from "./native";
-import { STORE_CONFIRMED_EVENT, heldIntroPeriod, premiumIntroPeriod } from "./native-store";
+import { STORE_CONFIRMED_EVENT, heldIntroPeriod, onIntroPeriod, premiumIntroPeriod } from "./native-store";
 import { planView, trialWordsHere, type PlanView } from "./plan-view";
 import { markCheckoutSeen, takeDrop } from "./price-drop";
 import { checkoutOutcome, readReturn, withoutReturn, type Arrival, type StripeReturn } from "./plan-return";
@@ -135,6 +135,16 @@ export function planNow(drawn: PlanView, today: Date | null, waiting: boolean): 
   return { view: drawn, today };
 }
 
+/**
+ * Whether the plan listens for StoreKit's period beyond its own read
+ * (#791): for as long as it asks and has no period, the read's timeout
+ * included. Apple's end is drawn once the read gives up, and the
+ * customer's replaces it when the late answer lands, on the same page.
+ */
+export function listensForLatePeriod(asks: boolean, intro: { period: PeriodLike | null } | undefined): boolean {
+  return asks && !intro?.period;
+}
+
 export function usePlan(profile: ProfileRead = null): Plan {
   /* A row this visit already read draws in the first frame (#468), and
      the read below still runs. Only ever on a move inside the app: a
@@ -202,7 +212,8 @@ export function usePlan(profile: ProfileRead = null): Plan {
   // never does here. The period StoreKit already said on this page load
   // is there from the first frame (`heldIntroPeriod`); until it is said,
   // the trial is held as not ready (`planNow`, #783), and a read that
-  // answers nothing, or not in time, lets Apple's end stand.
+  // answers nothing, or not in time, lets Apple's end stand until a late
+  // answer lands, when the customer's replaces it on this page (#791).
   // `intro` undefined is unread; `{ period: null }` is read and none.
   const [intro, setIntro] = useState<{ period: PeriodLike | null } | undefined>(() => {
     const p = heldIntroPeriod();
@@ -223,6 +234,12 @@ export function usePlan(profile: ProfileRead = null): Plan {
       live = false;
     };
   }, [waiting]);
+  // StoreKit's answer after the read gave up still lands on this page.
+  const listens = listensForLatePeriod(asks, intro);
+  useEffect(() => {
+    if (!listens) return;
+    return onIntroPeriod((period) => setIntro({ period }));
+  }, [listens]);
   const introPeriod = intro?.period ?? null;
   const trialShown = useMemo(() => (today ? rowTrialEnd(apple, introPeriod) : null), [apple, introPeriod, today]);
 

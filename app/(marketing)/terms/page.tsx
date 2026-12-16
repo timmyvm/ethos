@@ -38,7 +38,7 @@ export default function Terms() {
       >
         <MarketingHeader title="Terms" />
       </Suspense>
-      <p className="mt-2 text-caption text-stone-400">Last updated 10 December 2026</p>
+      <p className="mt-2 text-caption text-stone-400">Last updated 16 December 2026</p>
 
       <p className="mt-5 text-read text-stone-800">
         Ethos is a daily speaking-practice tool. Using it means agreeing to

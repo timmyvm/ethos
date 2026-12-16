@@ -16,12 +16,13 @@
  * adds another. No outcome promise, no urgency: the cancel-by date is a
  * fact, never a countdown.
  */
-import { NATIVE_CANCEL_ANSWER, NATIVE_CANCEL_ANSWER_TRIAL } from "@/content/settings-help";
+import { NATIVE_CANCEL_ANSWER, NATIVE_CANCEL_ANSWER_TRIAL, WEB_CANCEL_ANSWER } from "@/content/settings-help";
 import { FREE_DAYS } from "./allowance-copy";
-import { fetchRepSpine, heldSpine, type RepSpine } from "./client-data";
+import { fetchApplePlan, fetchBilling, fetchRepSpine, heldSpine, type ProfileRow, type RepSpine } from "./client-data";
+import { READ_TIMEOUT_MS, withTimeout } from "./load";
 import { DAILY_GRANT } from "./metering";
 import { own } from "./own-rows";
-import { shortDate } from "./plan-view";
+import { planView, shortDate, type PlanView } from "./plan-view";
 import { currentSession, supabaseBrowser } from "./supabase-browser";
 import type { TrialFacts } from "./native-store";
 import { cancelBy, shownEnd, type PeriodLike, type TrialLength } from "./trial";
@@ -101,13 +102,50 @@ export function sheetDates(p: {
 }
 
 /**
- * "How do I cancel?" by the shelf: in the trial's words under a trial
- * shelf (`cancelAnswer`), and with Premium already on, which may be a
- * free trial running, in Help's answer for a shell that draws v2
- * (app/settings/help/page.tsx): true of a trial and of a paid month (#784).
+ * How Premium already on this account is cancelled, from where it came
+ * (#792), read as Settings, Plan reads it (lib/plan-view.ts `planView`):
+ * - `apple`: an App Store plan, cancelled in Apple's subscriptions;
+ * - `web`: a plan bought on the web that renews or was declined, which
+ *   Manage plan's Cancel plan cancels, in the app too
+ *   (components/premium/ManageSheet.tsx);
+ * - null: nothing to cancel or nothing known: a code (no plan, no end),
+ *   a plan already set to end, one still pending, or a read that failed.
  */
-export function sheetCancelAnswer(kind: ShelfKind, trialShelf: boolean): string {
-  return cancelAnswer(trialShelf || kind === "have");
+export type CancelWay = "apple" | "web";
+
+export function cancelWayOf(view: PlanView): CancelWay | null {
+  if (view.cancelling) return null;
+  if (view.kind === "apple") return "apple";
+  return view.kind === "active" || view.kind === "floor" || view.kind === "pastDue" || view.kind === "unpaid" ? "web" : null;
+}
+
+/**
+ * Where Premium came from, for the "have" shelf: the billing row and the
+ * App Store row with the page's read ceiling, beside the profile that
+ * says Premium is on. A read that fails is a source unknown (null).
+ */
+export async function readCancelWay(profile: ProfileRow): Promise<CancelWay | null> {
+  const [billing, apple] = await Promise.all([
+    withTimeout(fetchBilling(), READ_TIMEOUT_MS).catch(() => undefined),
+    withTimeout(fetchApplePlan(), READ_TIMEOUT_MS).catch(() => undefined),
+  ]);
+  return cancelWayOf(planView(profile, billing, new Date(), apple));
+}
+
+/**
+ * "How do I cancel?" by the shelf: in the trial's words under a trial
+ * shelf (`cancelAnswer`). With Premium already on, by where it came from
+ * (`way`, #792), in Help's own words for that source: an App Store plan
+ * in Help's answer for a shell that draws v2 (true of a trial and of a
+ * paid month, #784), a plan bought on the web in Help's web answer, and
+ * null, the question left out, where there is nothing to cancel or
+ * nothing known.
+ */
+export function sheetCancelAnswer(kind: ShelfKind, trialShelf: boolean, way?: CancelWay | null): string | null {
+  if (kind !== "have") return cancelAnswer(trialShelf);
+  if (way === "apple") return NATIVE_CANCEL_ANSWER_TRIAL;
+  if (way === "web") return WEB_CANCEL_ANSWER;
+  return null;
 }
 
 /* ---- the trial in words -------------------------------------------------- */

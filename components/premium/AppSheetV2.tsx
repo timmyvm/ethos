@@ -43,6 +43,7 @@ import {
   heldSpineFacts,
   logLine,
   readBusy,
+  readCancelWay,
   readSpineFacts,
   remindLabel,
   reminderSetLine,
@@ -53,6 +54,7 @@ import {
   trialWords,
   worthAnswer,
   youreInFor,
+  type CancelWay,
   type ReminderReach,
   type ShelfKind,
   type SpineFacts,
@@ -183,12 +185,20 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
     setProduct(found);
     setStore((s) => (s === "loading" ? (found ? "ready" : "noProduct") : s));
   }, []);
+  /* With Premium already on, how it is cancelled depends on where it
+     came from (#792): undefined while that is read, null where there is
+     nothing to cancel or nothing known. */
+  const [way, setWay] = useState<CancelWay | null | undefined>(undefined);
   useEffect(() => {
     let live = true;
     void loadProduct();
     fetchProfile()
       .then((p) => {
-        if (live && p?.premium) setStore("have");
+        if (!live || !p?.premium) return;
+        setStore("have");
+        void readCancelWay(p).then((w) => {
+          if (live) setWay(w);
+        });
       })
       .catch(() => {
         // Unread, the sheet sells as it would; the server never sells a second plan.
@@ -642,11 +652,17 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
   }
 
   const worth = worthAnswer({ busy, trial: trial?.words ?? null, cancelBy: dates?.cancelBy ?? null });
-  const third: Question | null = loading
-    ? null
-    : dates
-      ? { look: "forget", q: SHEET_V2_COPY.forget, a: forgetAnswer(dates.cancelBy, reach) }
-      : { look: "cancel", q: SHEET_V2_COPY.cancel, a: sheetCancelAnswer(kind, !!trial) };
+  /* The third question: held while its answer is read (null), left out
+     where nothing true answers it (undefined: Premium from a code). */
+  const cancel = sheetCancelAnswer(kind, !!trial, way);
+  const third: Question | null | undefined =
+    loading || (kind === "have" && way === undefined)
+      ? null
+      : dates
+        ? { look: "forget", q: SHEET_V2_COPY.forget, a: forgetAnswer(dates.cancelBy, reach) }
+        : cancel
+          ? { look: "cancel", q: SHEET_V2_COPY.cancel, a: cancel }
+          : undefined;
   const showLog = headStays && spine !== undefined;
 
   return (
@@ -731,12 +747,12 @@ interface Question {
  * if I forget to cancel?" while a trial shows and "How do I cancel?"
  * otherwise, held as a skeleton until StoreKit says which.
  */
-function Questions({ worth, third }: { worth: string; third: Question | null }) {
+function Questions({ worth, third }: { worth: string; third: Question | null | undefined }) {
   const head = useId();
   const rows: (Question | null)[] = [
     { look: "worth", q: SHEET_V2_COPY.worth, a: worth },
     { look: "refund", q: SHEET_V2_COPY.refund, a: SHEET_V2_COPY.refundAnswer },
-    third,
+    ...(third === undefined ? [] : [third]),
   ];
   return (
     <section data-look="paywall-questions" aria-labelledby={head} className="mt-6">

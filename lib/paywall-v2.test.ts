@@ -157,8 +157,11 @@ describe("the trial's lines only on the server's free_trial (plan 3.4)", () => {
     expect(sheet).toMatch(/\{dates && \(/);
     expect(sheet).toMatch(/worthAnswer\(\{ busy, trial: trial\?\.words \?\? null, cancelBy: dates\?\.cancelBy \?\? null \}\)/);
     expect(sheet).toMatch(/: dates\s*\? \{ look: "forget", q: SHEET_V2_COPY\.forget, a: forgetAnswer\(dates\.cancelBy, reach\) \}/);
-    // Its place taken by "How do I cancel?" in the trial's words while the shelf offered one.
-    expect(sheet).toMatch(/: \{ look: "cancel", q: SHEET_V2_COPY\.cancel, a: sheetCancelAnswer\(kind, !!trial\) \};/);
+    // Its place taken by "How do I cancel?" in the trial's words while the shelf offered one,
+    // and with Premium already on, by where it came from (#792), held while that is read.
+    expect(sheet).toMatch(/const cancel = sheetCancelAnswer\(kind, !!trial, way\);/);
+    expect(sheet).toMatch(/loading \|\| \(kind === "have" && way === undefined\)\s*\? null/);
+    expect(sheet).toMatch(/: cancel\s*\? \{ look: "cancel", q: SHEET_V2_COPY\.cancel, a: cancel \}\s*: undefined;/);
   });
 
   it("the reminder is booked only from a tap", () => {

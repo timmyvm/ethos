@@ -261,6 +261,18 @@ export function paywallV2Mode(flag) {
 }
 /** `NEXT_PUBLIC_APP_TRIAL_COPY` as lib/app-money.ts `trialCopyOn` reads it. */
 export const trialCopyOn = (flag) => (flag ?? "").trim().toLowerCase() !== "off";
+/**
+ * Whether GOLDEN_WRITE may write Terms' App Store golden
+ * (scripts/golden/terms-app-store-v1.html, the section 1.0.0 was reviewed
+ * with; #794): only from a build with both paywall v2 flags unset, and
+ * only when the drawn lines say no trial. Any flag set refuses, whatever
+ * is drawn, so the v1 golden can only ever come from a flags-unset build.
+ */
+export function termsGoldenWritable({ v2Flag, trialCopyFlag, lines }) {
+  const set = (f) => (f ?? "").trim() !== "";
+  if (set(v2Flag) || set(trialCopyFlag)) return false;
+  return !lines.some((l) => /\btrial\b/i.test(l));
+}
 /** Whether a shell with agent `ua` draws v2 under `mode` (lib/app-money.ts `paywallV2Here`, in the app). */
 export function v2For(mode, ua) {
   if (mode === "all") return true;

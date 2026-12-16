@@ -18,7 +18,7 @@ Written 15 Dec 2026 from three read-only reports (the code map, the Apple rules 
 | 0/10: a list of features, the price, a small CTA | None, it is the baseline | Today's sheet: four benefits, StoreKit's price as the largest figure, the renewal line, a 48px tap (components/Paywall.tsx:656-668, 780-821) | The start point. The price-and-terms block is already what Apple asks for and stays as it is |
 | 2/10: an outcome headline (a physical result "by April"), a subline, and "Finish your path by Apr 24, 2027" | None given | Headline from their own record: "23 recordings since 12 Nov". Then the four benefits, then the Log line, "Your Log on free shows the last 7 days. Premium shows all 23, back to 12 Nov." The only date on the sheet is the cancel-by date | **Changed.** A promised outcome is banned ("No promise of an outcome", COPY-RULES.md:137). A "finish by" date here would claim Premium moves it, but lessons are free (components/lessons/LessonCard.tsx:29), so it fails True or gone (COPY-RULES.md:130-138). See D5 |
 | 4/10: features rewritten as outcomes; a photo of the coach on top (his spoken reason is cut off) | None given | The four benefits stay concrete, with the free figure in brackets. Demos appears at the moment of purchase ("You're in"), not on the sell screen | **Changed.** 3.1.2(c) asks us to "clearly describe what the user will get for the price" (https://developer.apple.com/app-store/review/guidelines/), so concrete beats outcome. A Demos always on the sheet is furniture (CLAUDE.md; DESIGN.md:17; components/premium/Moments.tsx:17-18) |
-| 6/10: reviews ("5 reviews, 270% more likely to sell", Spiegel); a "What it costs" table against coffee and a coach | Spiegel Research Center, as he quotes it. Not verified | None in v2. "(free: 3 a day)" in the benefits already does the comparison, with numbers and no money | **Skipped.** The app launches with zero ratings. Filtered, incentivized or fake feedback is grounds for removal (guidelines, section 3 intro and 5.6.3, same URL). Typed prices fail check-app-money's no-`A$` rule (scripts/check-app-money.mjs:448), and the reel's comparison words are banned here (CLAUDE.md). Real App Store reviews can come later (section 10) |
+| 6/10: reviews ("5 reviews, 270% more likely to sell", Spiegel); a "What it costs" table against coffee and a coach | Spiegel Research Center, as he quotes it. Not verified | None in v2. "(free: 3 a day)" in the benefits already does the comparison, with numbers and no money | **Skipped.** The app launches with zero ratings. Filtered, incentivized or fake feedback is grounds for removal (guidelines, section 3 intro and 5.6.3, same URL). Typed prices fail check-app-money's no-`A$` rule (scripts/check-app-money.mjs `PRICED`), and the reel's comparison words are banned here (CLAUDE.md). Real App Store reviews can come later (section 10) |
 | 8/10: a Questions FAQ (worth it, refund, forget to cancel); "Cancel before <date> and pay nothing" by the button | Blinkist's reminder, "+23%", as he quotes it. Not verified | Three questions that open in place. "Cancel by Sat 19 Dec and it stays free." under the tap. A reminder booked with one tap after purchase, or later in Settings, Plan | **Kept.** The refund answer points to Apple and never promises a refund (HIG, https://developer.apple.com/design/human-interface-guidelines/in-app-purchase). The reminder answer depends on the phone's notification setting |
 | 10/10: Fitts' law: a huge CTA, one after every section, in the accent colour ("Try for $0.00") | Fitts' law (general) | One tap in the fixed shelf, so it stays under every section as the body scrolls. Full width, 48 tall, the pale plum tint cut from the card. Label "Try it free" | **Changed.** Exactly one filled tap per screen (DESIGN.md:24, pinned at lib/tap.test.ts:156). Green is sage, which means earned, and the sheet may not contain `sage-` (DESIGN.md:10-11; lib/premium-mark.test.ts:184-189). "$0.00" in the largest control is App Review's 3.1.2 rejection pattern (section 8) |
 
@@ -33,7 +33,7 @@ Each decision has a recommendation. Until Timothy answers, the build follows the
 - Cost: it reverses #377's trial line (the build logs the break); each start pays a week later; each Apple Account gets one intro offer per subscription group, ever (same URL), so an unused trial is gone for good; 14 days pushes revenue out and adds nothing the loop needs; 3 days doesn't reach a week of the loop.
 
 **D2. A yearly plan.**
-- Options: (a) **not in v2**, revisit as v2.1 once a month of trial data exists; (b) add it in 1.0.1, in the same "Premium" group (lib/native-store.ts:40-41), at a price Timothy sets.
+- Options: (a) **not in v2**, revisit as v2.1 once a month of trial data exists; (b) add it in 1.0.1, in the same "Premium" group (lib/native-store.ts `PREMIUM_PRODUCT_ID`), at a price Timothy sets.
 - **Recommendation: (a).** #377 dropped the annual plan (DECISIONS.md:609); a plan picker adds two rows to a shelf that is already the tightest part of the 320x568 fit (3.3); and measuring one change at a time is the only way to read the trial.
 - Cost: no annual anchor. When it comes, Apple requires the annual total to be the most prominent figure, with any monthly breakdown smaller and subordinate (https://developer.apple.com/app-store/subscriptions/), and it needs a second product id in the server's allowlist (lib/apple-billing.ts:290-311).
 
@@ -48,7 +48,7 @@ Each decision has a recommendation. Until Timothy answers, the build follows the
   - (b) The system prompt straight after purchase, with no tap.
   - (c) Book only when permission is already granted, and never ask.
   - (d) No reminder.
-- **Recommendation: (a).** The house rule is that the phone is asked only from a tap (lib/native-reminders.ts:17-20; STATE.md:114). (b) would also be cut off: v1 reloads or continues 900ms after "You're in" (Paywall.tsx:477-482). The Settings, Plan row reaches people who tapped Not now, were approved later through Ask to Buy, or restored on another phone.
+- **Recommendation: (a).** The house rule is that the phone is asked only from a tap (lib/native-reminders.ts:17-20; STATE.md, "The iPhone app": "iOS is asked only from Settings, Notifications' switch"). (b) would also be cut off: v1 reloads or continues 900ms after "You're in" (Paywall.tsx:477-482). The Settings, Plan row reaches people who tapped Not now, were approved later through Ask to Buy, or restored on another phone.
 - Cost: the trial's "You're in" waits for an answer instead of moving on after 900ms; this adds two places that ask for permission (today only Settings, Notifications asks, app/settings/notifications/page.tsx:141); some people won't tap and get only the date.
 
 **D5. The reel's "finish by" date.**
@@ -111,7 +111,7 @@ Tokens:
 | Q: What if I forget to cancel? (reminders on, or never asked) | `After you start, one tap books a reminder for {cancelBy}, on the next screen or in Settings, Plan. To cancel: Settings, Plan, Manage plan, then Manage subscription.` | |
 | Q: What if I forget to cancel? (denied) | `Notifications are off for Ethos on this phone, so keep the date: cancel by {cancelBy} in Settings, Plan, Manage plan, then Manage subscription.` | |
 | Q: What if I forget to cancel? (no plugin) | `Keep the date: cancel by {cancelBy} in Settings, Plan, Manage plan, then Manage subscription.` | |
-| Q: How do I cancel? (no trial; it replaces "forget") | `NATIVE_CANCEL_ANSWER` (content/settings-help.ts:32-33) | |
+| Q: How do I cancel? (no trial; it replaces "forget") | `NATIVE_CANCEL_ANSWER` (content/settings-help.ts) | |
 | You're in, Demos (trial only) | `You're in. I'll be listening.` | |
 | You're in, line (trial only) | `Cancel by {cancelBy} and it stays free.` | |
 | You're in, granted or never asked | Tap `Remind me on {cancelBy}`, then `Reminder set for {cancelBy}, {hour}.`; and Not now | |
@@ -143,7 +143,7 @@ Everything Apple requires about the price stays in the shelf, never in the body:
 
 Size checks at every one of those sizes:
 - The tap is at least 48 tall. The link row is one line, at most 46 tall.
-- The price is the largest currency figure and at least 30px (scripts/check-app-money.mjs:461-467). The tap's label is smaller than the price.
+- The price is the largest currency figure and at least 30px (scripts/check-app-money.mjs, the leg "store: the price is the largest price on the sheet"). The tap's label is smaller than the price.
 - No "0.00" appears anywhere on the sheet.
 
 **Heights are not measured yet.**
@@ -161,7 +161,7 @@ AppSheetV2 has every state v1 has. Where a row says "as v1", it uses v1's copy c
 | No product | `STORE_COPY.noProduct` and Try again, as v1 |
 | Trial eligible | Intro price 0 **and** `introEligibility === 2` **and** `NEXT_PUBLIC_APP_TRIAL_COPY` is not `off`: the trial terms, `Try it free`, the cancel-by line, the "forget" question |
 | Not eligible, or unknown (1 or 0), or trial copy off | v1's shelf exactly: `storeTerms`, `Subscribe`, no cancel-by, "How do I cancel?". We never say why |
-| Pending (Ask to Buy) | `STORE_COPY.pending`, as v1 (Paywall.tsx:505-506). No reminder ask: there is no transaction yet. If it is approved later, the shell confirms it with no screen (lib/native-store.ts:545-561) and Settings, Plan carries the trial lines |
+| Pending (Ask to Buy) | `STORE_COPY.pending`, as v1 (Paywall.tsx:505-506). No reminder ask: there is no transaction yet. If it is approved later, the shell confirms it with no screen (lib/native-store.ts `startStore`'s transaction listener) and Settings, Plan carries the trial lines |
 | Purchased, verified free trial | Only when the server's answer says `offer: "free_trial"` (5.3). Demos (pose `hello`, 112, or 88 under 360 wide, plum SpeechBubble, as the price drop does, components/premium/Moments.tsx:158-162), the cancel-by line, then by permission: the reminder tap and Not now, the denied line and Done, or the no-plugin line and Done. Nothing reloads until the person answers. While it is up, `<html data-premium-moment>` is set, and every Demos outside the sheet steps off (DESIGN.md:31, rule 9; WP5) |
 | Purchased, paid or unknown | v1's "You're in" (`PAYWALL_COPY.unlockedTitle`, `unlockedLine`), continuing after 900ms. No trial lines, whatever the shelf showed before |
 | Bought, not confirmed (kept) | `STORE_COPY.kept`, as v1, with no cancel-by and no reminder tap: whether it was a trial is not verified yet, and a second filled tap beside Subscribe would break DESIGN rule 2 (DESIGN.md:24). Once a later verify confirms a trial, Settings, Plan offers the reminder |
@@ -263,7 +263,7 @@ POST https://api.appstoreconnect.apple.com/v1/subscriptionIntroductoryOffers
 
 ### 5.2 StoreKit and capgo
 
-**What we read.** `lib/native-store.ts` maps `introductoryPrice` and `introEligibility` into `StoreProduct`. Today `products()` drops both (lib/native-store.ts:202-223).
+**What we read.** `lib/native-store.ts` maps `introductoryPrice` and `introEligibility` into `StoreProduct`. Before WP1, `products()` dropped both (lib/native-store.ts `products`).
 
 **What counts as a trial on the shelf**
 - `introductoryPrice.price === 0` **and** `introEligibility === 2`.
@@ -272,7 +272,7 @@ POST https://api.appstoreconnect.apple.com/v1/subscriptionIntroductoryOffers
 **At purchase**
 - `purchaseProduct` takes no iOS offer option (definitions.d.ts:1252-1265). StoreKit applies an eligible intro offer by itself, according to capgo's docs (https://capgo.app/docs/plugins/native-purchases/ios-introductory-offer/) and WWDC18 session 704 (https://developer.apple.com/videos/play/wwdc2018/704/). Apple's pages we fetched don't state this, so the sandbox gate in section 6 is a hard gate.
 
-**After purchase, the device can't tell.** capgo's iOS transaction carries ids, dates, `environment` and `willCancel`, and no offer type (node_modules/@capgo/native-purchases/ios/Sources/NativePurchasesPlugin/TransactionHelpers.swift:38-127); `isTrialPeriod` is declared (definitions.d.ts:551) but never filled on iOS. `buyPremium` returns `{ status: "on" }` with no transaction (lib/native-store.ts:456-467). So the server says it (5.3), and the sheet's "You're in" follows the server, not the shelf.
+**After purchase, the device can't tell.** capgo's iOS transaction carries ids, dates, `environment` and `willCancel`, and no offer type (node_modules/@capgo/native-purchases/ios/Sources/NativePurchasesPlugin/TransactionHelpers.swift:38-127); `isTrialPeriod` is declared (definitions.d.ts:551) but never filled on iOS. `buyPremium` returns `{ status: "on" }` with no transaction (lib/native-store.ts `buyPremium`). So the server says it (5.3), and the sheet's "You're in" follows the server, not the shelf.
 
 **No new binary is needed for the trial itself.**
 
@@ -301,7 +301,7 @@ POST https://api.appstoreconnect.apple.com/v1/subscriptionIntroductoryOffers
 **What the person sees on Plan during a trial**
 - Only where `paywallV2Here(native, userAgent)` is true, or on the web: "Free trial, then renews {endShort}" while it renews, and "Free trial, ends {endShort}" once cancelled. Today they read "Renews" and "Premium until" (lib/plan-view.ts:993-996), and 1.0.0 shells keep exactly that until `all` (#631, DECISIONS.md:1189).
 - While it renews, Settings, Plan also shows the cancel-by line and the reminder row (3.2; WP5).
-- Help's "Premium runs to the end of the month you paid for" (content/settings-help.ts:32-33) is wrong during a trial. Behind the switch it becomes the trial line in 3.2. That line is ours to keep: Premium runs to `expires_at` whether or not auto-renew is on, and only a revocation ends it early (lib/apple-plan.ts:99-126). A test pins `appleEntitledUntil` with `auto_renew: false` during a trial.
+- Help's "Premium runs to the end of the month you paid for" (content/settings-help.ts `NATIVE_CANCEL_ANSWER`) is wrong during a trial. Behind the switch it becomes the trial line in 3.2. That line is ours to keep: Premium runs to `expires_at` whether or not auto-renew is on, and only a revocation ends it early (lib/apple-plan.ts:99-126). A test pins `appleEntitledUntil` with `auto_renew: false` during a trial.
 
 **Cancel and expiry**
 - `AUTO_RENEW_DISABLED` sets `auto_renew = false` (lib/apple-billing.ts:313-324, 388-395); `EXPIRED/VOLUNTARY` clears Premium (lib/billing.ts:719-735). If that notification is lost, the backstop gives up to 3 extra days. We accept that.
@@ -329,7 +329,7 @@ POST https://api.appstoreconnect.apple.com/v1/subscriptionIntroductoryOffers
 - In the `Sandbox` environment, where periods run in minutes, only `willCancel === true` cancels.
 
 **What never clears it**
-- `clear()` and `cancelNative` (lib/native-reminders.ts:258-260, 309-314) leave 4390 alone. `cancelNative` runs when the daily reminder is turned Off (app/settings/notifications/page.tsx:296-300, then lib/reminders.ts:533-541) and from every `emptyDevice` (lib/device-empty.ts:18-19): Delete account (app/settings/data/page.tsx:348), the guest wipe and the guest sign-in (lib/auth.ts:1098, 1205). None of these cancels the Apple plan (deleting never does, STATE.md:189), so none removes a reminder Ethos promised.
+- `clear()` and `cancelNative` (lib/native-reminders.ts:258-260, 309-314) leave 4390 alone. `cancelNative` runs when the daily reminder is turned Off (app/settings/notifications/page.tsx:296-300, then lib/reminders.ts:533-541) and from every `emptyDevice` (lib/device-empty.ts:18-19): Delete account (app/settings/data/page.tsx:348), the guest wipe and the guest sign-in (lib/auth.ts:1098, 1205). None of these cancels the Apple plan (deleting never does: STATE.md, "The iPhone app", "deleting never cancels it"), so none removes a reminder Ethos promised.
 - 4390 goes only through the re-check, or the Remove on Settings, Plan's reminder row.
 - iOS holds 64 pending notifications per app; this makes 29.
 
@@ -368,7 +368,7 @@ export function Paywall(p: PaywallProps) {
 | Now until 1.0.0 is approved and released | v2 only on the session branch; main untouched | No offer | v1 everywhere, unchanged |
 | 1.0.0 approved and released | 0043 applied, schema reloaded; v2 merged to main with both flags unset | Nothing | v1 everywhere |
 | TestFlight 1.0.1 | `new-shell` | Nothing | v2's no-trial shelf in TestFlight 1.0.1 only |
-| 1.0.1 submission day | `new-shell`; `APPLE_SANDBOX_OPEN=1`; `TRIAL_COPY` unset | Offers created in every territory; gate passed; review screenshot replaced | Reviewer: v2 with the trial. 1.0.0 users: v1, while the offer is live (R1) |
+| 1.0.1 submission day | `new-shell`; `APPLE_SANDBOX_OPEN=1`; `TRIAL_COPY` unset | Offers created in every territory; gate passed; review screenshot replaced | Reviewer: v2 with the trial. 1.0.0 users: v1's sheet, while the offer is live (R1), and Terms with the trial's lines in every shell (#791) |
 | Gate failed (step 8) | `TRIAL_COPY=off` and `APPLE_SANDBOX_OPEN` removed in one deploy, then the offers deleted an hour later; not submitted | Offers deleted the same day | v2's no-trial shelf in TestFlight 1.0.1; v1 in 1.0.0; R1 ends |
 | 1.0.1 rejected | `TRIAL_COPY=off` and `APPLE_SANDBOX_OPEN` removed in one deploy, then the offers deleted an hour later | Offers deleted the same day | v1 in 1.0.0; R1 ends |
 | 1.0.1 approved | `all` and `APPLE_SANDBOX_OPEN` removed in one deploy | Nothing | v2 in every shell |
@@ -378,10 +378,10 @@ export function Paywall(p: PaywallProps) {
 2. Merge the integrated session branch to main with both flags unset, and deploy. v1's sheet stays byte-identical in every shell (the golden). No `apple.before_0043` line in the logs afterwards.
 3. Replace the agent with "EthosApp/1.0.1" in capacitor.config.ts and lib/native.ts `SHELL_AGENT`, with lib/ios-plist.test.ts:233 and lib/native.test.ts; npm test; `APP_VERSION` 1.0.1 (.github/workflows/ios.yml:46); build 1.0.1. The iPad plan's agent from `APP_VERSION` waits for 1.1, after `all`.
 4. Set `NEXT_PUBLIC_APP_PAYWALL_V2=new-shell` and deploy. TestFlight 1.0.1 shows v2's no-trial shelf.
-5. Submission day: set `APPLE_SANDBOX_OPEN=1` in Vercel production, check `NEXT_PUBLIC_APP_TRIAL_COPY` is unset, and redeploy. A reviewer may buy on an account they made, and without it they get "Test purchases unlock Premium on test accounts only." and never reach the trial's "You're in" (docs/native/app-review.md section 2, "Test purchases", and section 6, "Binary and server"; the route's 422 `testOnly`, read by lib/native-store.ts `verifyTransactions`).
-6. Create the offers, `startDate` today, in every territory the subscription is sold in (5.1). R1 starts here.
+5. Submission day: set `APPLE_SANDBOX_OPEN=1` in Vercel production, check `NEXT_PUBLIC_APP_TRIAL_COPY` is unset (after a rollback, unset it in this same deploy), and redeploy. A reviewer may buy on an account they made, and without it they get "Test purchases unlock Premium on test accounts only." and never reach the trial's "You're in" (docs/native/app-review.md section 2, "Test purchases", and section 6, "Binary and server"; the route's 422 `testOnly`, read by lib/native-store.ts `verifyTransactions`).
+6. Create the offers, `startDate` today, in every territory the subscription is sold in (5.1). R1 starts here. From here Terms' App Store section says the trial in every shell, 1.0.0's included, because it reads the offer from StoreKit (#791); before the offers and after they are deleted, it is 1.0.0's section byte for byte.
 7. Wait until TestFlight 1.0.1 on a Sandbox Apple Account shows the trial (up to an hour).
-8. **Hard gate.** Eligible sandbox accounts on the Australian and the United States storefronts each see the trial shelf, buy, and get the trial's "You're in" with a customer's dates in the phone's time zone: the end 7 days after the purchase, and a cancel-by date 2 days before the end's date, or 3 for a purchase between midnight and 1 am (lib/trial.ts `cancelBy`; bought Wed 16 Dec at 10:00, it ends Wed 23 Dec and says cancel by Mon 21 Dec; #787). Settings, Plan says the same dates; the same account after Clear Purchase History gets it again (Apple's page doesn't say that clearing resets eligibility; if it doesn't, a new sandbox account); a used account gets v1's terms. The rollback build (`new-shell`, `TRIAL_COPY=off`) has been gated by check-app-money. If the gate fails: remove `APPLE_SANDBOX_OPEN` and set `TRIAL_COPY=off`, then deploy once, as step 10 does (#786); an hour after that deploy (same day), delete every offer; stop. A later try starts again at step 5, with new offers.
+8. **Hard gate.** Eligible sandbox accounts on the Australian and the United States storefronts each see the trial shelf, buy, and get the trial's "You're in" with a customer's dates in the phone's time zone: the end 7 days after the purchase, and a cancel-by date 2 days before the end's date, or 3 for a purchase between midnight and 1 am (lib/trial.ts `cancelBy`; bought Wed 16 Dec at 10:00, it ends Wed 23 Dec and says cancel by Mon 21 Dec; #787). Settings, Plan says the same dates; the same account after Clear Purchase History gets it again (Apple's page doesn't say that clearing resets eligibility; if it doesn't, a new sandbox account); a used account gets v1's terms. The rollback build (`new-shell`, `TRIAL_COPY=off`) has been gated by check-app-money. If the gate fails: remove `APPLE_SANDBOX_OPEN` and set `TRIAL_COPY=off`, then deploy once, as step 10 does (#786); an hour after that deploy (same day), delete every offer; stop. A later try starts again at step 5: unset `TRIAL_COPY` in the same deploy as `APPLE_SANDBOX_OPEN=1`, as step 10's resubmission does, then steps 6 to 9 with new offers.
 9. Replace the subscription's review screenshot with v2's trial sheet, rendered as #761's was (the C1 look script at 440x956, scale 3); fill What's New; submit with the notes in docs/native/app-review.md section 8.
 10. If 1.0.1 is rejected: remove `APPLE_SANDBOX_OPEN` and set `TRIAL_COPY=off`, then deploy once; an hour after that deploy (same day), delete every offer; put back the v1 screenshot. On resubmission: unset `TRIAL_COPY` in the same deploy as step 5's `APPLE_SANDBOX_OPEN=1` (safe: with no offer StoreKit reports none, and v2 shows v1's terms), then steps 6 to 9 with new offers.
 11. On approval: remove `APPLE_SANDBOX_OPEN` and set `all`, then deploy once (docs/native/app-review.md section 6, "Binary and server", the `APPLE_SANDBOX_ACCOUNTS` line). A server variable changes only with a deploy.
@@ -395,7 +395,7 @@ Eligibility belongs to the reviewer's own sandbox Apple Account, which is not on
 **The App Review screenshot.** Today it is a 1320x2868 render of the v1 sheet (docs/native/app-review.md section 6, In-app purchase, the Group "Premium" line; DECISIONS #761). The listing's eight screenshots are all of a free account (docs/native/app-review.md section 3, "Screenshots"); whether any shows the sheet is unknown, because `listing.md` isn't in this checkout. Check before submitting.
 
 **Rollback**
-- To pull the trial: set `NEXT_PUBLIC_APP_TRIAL_COPY=off` and deploy; wait an hour (sandbox's lag; production's is unknown); then `DELETE /v1/subscriptionIntroductoryOffers/{id}` for every territory's offer. Nothing forces a page to reload after a deploy (public/sw.js is network-first for pages only, and there is no build-id check), so a sheet opened from an app kept in memory can hold the old bundle past the hour; the hour is the floor, not a guarantee. Deleting first would let a sheet that read eligibility before the change say "7 days free" over a purchase that charges at once, which is "promoting a false price" (2.3.1(a), same URL). In the order above, the only gap is R1's: v1's terms while StoreKit may still give a free week.
+- To pull the trial: set `NEXT_PUBLIC_APP_TRIAL_COPY=off` and deploy; wait an hour (sandbox's lag; production's is unknown); then `DELETE /v1/subscriptionIntroductoryOffers/{id}` for every territory's offer. Nothing forces a page to reload after a deploy (public/sw.js is network-first for pages only, and there is no build-id check), so a sheet opened from an app kept in memory can hold the old bundle past the hour; the hour is the floor, not a guarantee. Deleting first would let a sheet that read eligibility before the change say "7 days free" over a purchase that charges at once, which is "promoting a false price" (2.3.1(a), same URL). In the order above, the only gap is R1's: v1's sheet terms while StoreKit may still give a free week. Terms itself follows the offer, not the switch (#791): its trial lines stand in every shell while StoreKit still reports an offer, and v1's come back once every offer is deleted.
 - To pull v2: pull the trial first, then unset `NEXT_PUBLIC_APP_PAYWALL_V2` and deploy. Never unset it while the offer is live, or v1 sells undisclosed trials again.
 - Trials already started run to their end, and booked reminders stay true (one date, 5.4).
 
@@ -416,7 +416,7 @@ Eligibility belongs to the reviewer's own sandbox Apple Account, which is not on
 - **Files:** lib/native-store.ts, lib/native-store.test.ts, lib/trial.ts (new), lib/trial.test.ts (new).
 - **Contract**
   - `StoreProduct` gains `intro: { price: number; priceString: string; paymentMode: number; periods: number; period: { unit: "day" | "week" | "month" | "year"; count: number } } | null` and `introEligibility: 0 | 1 | 2`.
-  - `StoreTransaction` gains `expirationDate?: string`, `purchaseDate?: string`, `willCancel?: boolean | null` and `environment?: string` (TransactionHelpers.swift:38-127 fills them; `toStoreTransaction` drops them today, lib/native-store.ts:174-183).
+  - `StoreTransaction` gains `expirationDate?: string`, `purchaseDate?: string`, `willCancel?: boolean | null` and `environment?: string` (TransactionHelpers.swift:38-127 fills them; `toStoreTransaction` dropped them before WP1, lib/native-store.ts `toStoreTransaction`).
   - `TrialFacts = { offer: "free_trial" | "none"; expiresAt: string | null; purchasedAt: string | null; offerPeriod: string | null; environment: "Production" | "Sandbox" }`. `verifyTransactions` returns the route's `trial`; `PlanOutcome`'s `on` becomes `{ status: "on"; trial?: TrialFacts }`.
   - lib/trial.ts exports `trialOffer(p)` (non-null only when the price is 0 and eligibility is 2), `trialEnd`, `shownEnd(trial, introPeriod)`, `cancelBy(end)`, `reminderAt(cancelBy, now)`, `cancelByLabel(date)`.
 - **Tests:** the rows in 4.1; each eligibility value; `paymentMode` 0 and 2 give the same answer at price 0; a null intro; a paid answer with eligibility 2 gives no trial facts; a trial answer with eligibility 0 gives them.
@@ -436,7 +436,7 @@ Eligibility belongs to the reviewer's own sandbox Apple Account, which is not on
   - Adds `checkTrialReminder()`, called from `startNativeReminders` and `listenForReturns`, which reads entitlements through native-store's `entitlements()` with wave 0's fields and does not edit native-store.ts.
   - The notification strings live in this file.
 - **Tests:** permission granted, prompt and denied; plugin absent; booking less than an hour ahead skipped; `reschedule` keeps 4390; daily Off keeps 4390; `emptyDevice` keeps 4390; `cancelNative` keeps 4390; no StoreKit call without a pending 4390; the re-check cancels on `willCancel === true`, on no entitlement and on conversion; `willCancel` null keeps it; in Sandbox only `willCancel === true` cancels; `tapGoesTo` routes the kind; the body has no "cancel today" and no price.
-- **Gates:** shared, plus check-native-reminders (46 of 46 today, STATE.md:238) with the new legs.
+- **Gates:** shared, plus check-native-reminders (46 of 46 then; STATE.md, "Checks", the App Store build line, has the count now) with the new legs.
 - **Done:** the daily reminders behave exactly as before.
 
 ### WP4. The switches, the shell version and the golden
@@ -463,7 +463,7 @@ Eligibility belongs to the reviewer's own sandbox Apple Account, which is not on
 - **Files:** scripts/check-app-money.mjs (v2 legs), scripts/look-paywall-v2.mjs (new), docs/native/app-review.md (1.0.1 notes, checklist), DECISIONS.md, STATE.md, .github/workflows/ios.yml (:46, `APP_VERSION` 1.0.1, at release step 3).
 - **check-app-money**
   - Adds to the stub, never replaces it: `introductoryPrice: null` (scripts/check-app-money.mjs:378) stays the default for every existing leg, and each new leg picks its intro variant (trial, used, unknown, none), a verify answer (free trial or paid), and a LocalNotifications stub (granted, prompt, denied, absent).
-  - Two separate gate runs, one build each (STATE.md:240): flags unset, and `new-shell`.
+  - Two separate gate runs, one build each (STATE.md, "Checks", the paragraph after the gate list): flags unset, and `new-shell`.
   - With `new-shell` and agent `EthosApp/1.0`: still the golden, and v1's Plan lines.
   - With agent `EthosApp/1.0.1`: the fit rule in 3.3 at all five sizes; the content of every state; the purchase legs with a free-trial answer and with a paid answer under a trial shelf (no trial lines); pending, kept (no reminder tap, one filled tap), other and have; one Demos on screen at the trial's "You're in", opened from /boss and from Hostile Q&A; `TRIAL_COPY=off` shows v1's terms.
 - **Before merging:** Privacy and "What Ethos keeps" checked for any line the reminder makes false (COPY-RULES.md:130-138).
@@ -475,7 +475,7 @@ Eligibility belongs to the reviewer's own sandbox Apple Account, which is not on
 
 | # | Risk | Mitigation |
 |---|---|---|
-| R1 | Once the offer is live, 1.0.0 users on the v1 sheet get a trial the sheet doesn't mention, from offer creation until `all`, or until the offer is deleted after a rejection | It favours the customer: a free week, then exactly the price and renewal v1 states. 1.0.0 is not reviewed again. A rejection deletes the offer the same day (release step 10), so R1 cannot outlive a failed review. Never create the offer before 1.0.0 is approved |
+| R1 | Once the offer is live, 1.0.0 users on the v1 sheet get a trial the sheet doesn't mention, from offer creation until `all`, or until the offer is deleted after a rejection | It favours the customer: a free week, then exactly the price and renewal v1 states. 1.0.0 is not reviewed again. A rejection deletes the offer the same day (release step 10), so R1 cannot outlive a failed review. Never create the offer before 1.0.0 is approved. Terms are true for them (#791): a 1.0.0 shell carries the same capgo 9.0.1 as 1.0.1, which reports the product's `introductoryPrice`, so Terms' App Store section reads it and says the trial's conditional lines wherever an offer exists; only the sheet stays silent |
 | R2 | A 3.1.2 rejection because the trial is more prominent than the billed amount. A RevenueCat thread (https://community.revenuecat.com/general-questions-7/rejected-due-to-guideline-3-1-2-business-payments-subscriptions-4775) quotes this; the button there was changed to "Continue" | The price is the largest figure and is asserted. No "$0.00". The tap uses Apple's own "Try it free". Fallback ready: the tap reads `Subscribe` and everything else stays |
 | R3 | 2.5.19 or 2.3.1(a): undocumented or dormant features | Nothing merges to main before approval; the `new-shell` stage; the 1.0.1 note; `all` only after approval; the trial Plan lines behind the same switch. A per-account gate would count as dormant, so there is none |
 | R4 | StoreKit doesn't apply the offer, or eligibility reads 0 on a fresh account | The sandbox gate (release step 8). Unknown (0) shows the no-trial terms. After purchase, the trial lines follow the server's verified offer type, never the shelf |

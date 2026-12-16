@@ -3,7 +3,7 @@ import type { AppleRow, BillingRow, ProfileRow } from "./client-data";
 import { ReadTimeout } from "./load";
 import { planView } from "./plan-view";
 import { rowTrialEnd } from "./trial";
-import { asksIntroPeriod, planFailed, planNow, planProfile, priceDropAllowed, readBilling, stripeReturnIn } from "./use-plan";
+import { asksIntroPeriod, listensForLatePeriod, planFailed, planNow, planProfile, priceDropAllowed, readBilling, stripeReturnIn } from "./use-plan";
 
 /**
  * The plan as a page holds it: when it has failed, and which profile it
@@ -169,6 +169,21 @@ describe("a Sandbox trial's first frame", () => {
     const gaveUp = planNow(planView(PROFILE, null, NOW, SANDBOX, null), NOW, false);
     expect(gaveUp.view.apple?.until?.toISOString()).toBe(SANDBOX.expires_at);
     expect(gaveUp.today).toBe(NOW);
+  });
+
+  it("keeps listening for StoreKit's period after the read gave up, so a late answer still lands on the page (no navigation)", () => {
+    // Waiting (unread) and given up (read, none): both listen.
+    expect(listensForLatePeriod(true, undefined)).toBe(true);
+    expect(listensForLatePeriod(true, { period: null })).toBe(true);
+    // Once the period is there, or for a plan that never asks, nothing listens.
+    expect(listensForLatePeriod(true, { period: WEEK })).toBe(false);
+    expect(listensForLatePeriod(false, undefined)).toBe(false);
+    expect(listensForLatePeriod(false, { period: null })).toBe(false);
+    // And the late period, once heard, draws the customer's end over Apple's.
+    const late = rowTrialEnd(SANDBOX, WEEK);
+    const after = planNow(planView(PROFILE, null, NOW, SANDBOX, late), NOW, false);
+    expect(after.view.apple?.until?.getTime()).toBe(late!.getTime());
+    expect(after.view.apple?.until?.toISOString()).not.toBe(SANDBOX.expires_at);
   });
 
   it("never holds a plan that is not the trial: a live Stripe plan, a free account, before today", () => {

@@ -2,14 +2,23 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 /* The spine's reads, held or failing, per test (plan 4.2's failed read). */
 const spineRead = vi.hoisted(() => ({ held: null as { created_at: string }[] | null, fetch: (): Promise<{ created_at: string }[]> => Promise.resolve([]) }));
+/* The plan's two reads, per test: the billing row (Stripe) and the App Store row (#792). */
+const planRead = vi.hoisted(() => ({
+  billing: (): Promise<unknown> => Promise.resolve(null),
+  apple: (): Promise<unknown> => Promise.resolve(null),
+}));
 vi.mock("./client-data", () => ({
   heldSpine: () => spineRead.held,
   fetchRepSpine: () => spineRead.fetch(),
+  fetchBilling: () => planRead.billing(),
+  fetchApplePlan: () => planRead.apple(),
 }));
 
 import { FREE_DAYS } from "./allowance-copy";
 import { DAILY_GRANT } from "./metering";
-import { NATIVE_CANCEL_ANSWER, NATIVE_CANCEL_ANSWER_TRIAL } from "@/content/settings-help";
+import { FAQ, NATIVE_CANCEL_ANSWER, NATIVE_CANCEL_ANSWER_TRIAL, WEB_CANCEL_ANSWER } from "@/content/settings-help";
+import { planView } from "./plan-view";
+import type { AppleRow, BillingRow, ProfileRow } from "./client-data";
 import {
   BUSY_WINDOW_DAYS,
   CANCEL_ANSWER,
@@ -19,6 +28,7 @@ import {
   busyDays,
   busySince,
   cancelByLine,
+  cancelWayOf,
   forgetAnswer,
   headlineFor,
   heldSpineFacts,
@@ -27,6 +37,7 @@ import {
   readSpineFacts,
   remindLabel,
   reminderSetLine,
+  readCancelWay,
   sheetCancelAnswer,
   sheetDates,
   spineFacts,
@@ -42,6 +53,8 @@ import { shortDate } from "./plan-view";
 afterEach(() => {
   spineRead.held = null;
   spineRead.fetch = () => Promise.resolve([]);
+  planRead.billing = () => Promise.resolve(null);
+  planRead.apple = () => Promise.resolve(null);
 });
 
 /** Noon on a local day, as the phone reads it. */
@@ -269,17 +282,99 @@ describe("which states say the trial's dates", () => {
     expect(sheetDates({ kind: "sell", outstanding: false, cancelBy: "Mon 21 Dec", endShort: null })).toBeNull();
   });
 
-  it("Premium already on: the no-trial worth answer, and How do I cancel? in Help's words for this shell, true of a trial and a paid month", () => {
+  it("Premium already on: the no-trial worth answer", () => {
     const have = sheetDates({ kind: "have", outstanding: false, ...DATES });
     expect(worthAnswer({ busy: 0, trial: "7 days", cancelBy: have?.cancelBy ?? null })).toBe(worthAnswer({ busy: 0, trial: null, cancelBy: null }));
-    expect(sheetCancelAnswer("have", false)).toBe(NATIVE_CANCEL_ANSWER_TRIAL);
-    expect(sheetCancelAnswer("have", true)).toBe(NATIVE_CANCEL_ANSWER_TRIAL);
   });
 
   it("elsewhere How do I cancel? follows the shelf: the trial's words under a trial shelf, v1's otherwise", () => {
     expect(sheetCancelAnswer("sell", true)).toBe(NATIVE_CANCEL_ANSWER_TRIAL);
     expect(sheetCancelAnswer("sell", false)).toBe(NATIVE_CANCEL_ANSWER);
     expect(sheetCancelAnswer("other", false)).toBe(NATIVE_CANCEL_ANSWER);
+  });
+});
+
+/*
+ * "How do I cancel?" with Premium already on (#792): Premium may be an App
+ * Store plan, a plan bought on the web (Stripe) or a code, and only the
+ * first is cancelled in Apple's subscriptions. The answer follows where
+ * it came from, in Help's own words for that source, and the question is
+ * left out where there is nothing to cancel.
+ */
+describe("How do I cancel? with Premium already on, by where Premium came from", () => {
+  const TODAY = new Date(2026, 11, 16, 10);
+  const ON: ProfileRow = { display_name: "Tim", premium: true, premium_until: null, equipped_pose: null };
+  const STRIPE: BillingRow = {
+    status: "active",
+    ladder_month: 3,
+    price_cents: 1099,
+    next_price_cents: 999,
+    current_period_end: new Date(2026, 11, 30).toISOString(),
+    cancel_at_period_end: false,
+  };
+  const APPLE: AppleRow = {
+    original_transaction_id: "2000000999000001",
+    product_id: "com.speakethos.app.premium.monthly",
+    environment: "Production",
+    status: 1,
+    expires_at: new Date(2026, 11, 23).toISOString(),
+    grace_until: null,
+    auto_renew: true,
+    billing_retry: false,
+    revoked_at: null,
+    updated_at: TODAY.toISOString(),
+    in_trial: true,
+    trial_started_at: TODAY.toISOString(),
+    cancelled_in_trial_at: null,
+  };
+
+  it("an App Store plan: Help's App Store answer in its trial words, true of a trial and a paid month", () => {
+    const way = cancelWayOf(planView(ON, null, TODAY, APPLE));
+    expect(way).toBe("apple");
+    expect(sheetCancelAnswer("have", false, way)).toBe(NATIVE_CANCEL_ANSWER_TRIAL);
+    expect(sheetCancelAnswer("have", true, way)).toBe(NATIVE_CANCEL_ANSWER_TRIAL);
+    // Apple wrote Premium and its row couldn't be read: still Apple's.
+    expect(cancelWayOf(planView(ON, null, TODAY, "billed"))).toBe("apple");
+  });
+
+  it("a plan bought on the web: Help's own web answer, Manage plan's Cancel plan, which the app offers for it", () => {
+    const help = FAQ.find((f) => f.q === "How do I cancel Premium?")?.a;
+    expect(WEB_CANCEL_ANSWER).toBe(help);
+    for (const billing of [STRIPE, { ...STRIPE, status: "past_due" }, { ...STRIPE, ladder_month: 9 }]) {
+      const way = cancelWayOf(planView(ON, billing, TODAY, null));
+      expect(way, String(billing.status)).toBe("web");
+      expect(sheetCancelAnswer("have", true, way)).toBe(WEB_CANCEL_ANSWER);
+    }
+    expect(WEB_CANCEL_ANSWER).not.toMatch(/Apple|Manage subscription/);
+  });
+
+  it("a code, a plan already set to end, or a source that couldn't be read: nothing true to answer, so the question is left out", () => {
+    expect(cancelWayOf(planView(ON, null, TODAY, null))).toBeNull(); // a code
+    expect(cancelWayOf(planView(ON, { ...STRIPE, cancel_at_period_end: true }, TODAY, null))).toBeNull();
+    expect(cancelWayOf(planView(ON, null, TODAY, { ...APPLE, auto_renew: false }))).toBeNull();
+    expect(cancelWayOf(planView(ON, undefined, TODAY, undefined))).toBeNull();
+    expect(sheetCancelAnswer("have", true, null)).toBeNull();
+    expect(sheetCancelAnswer("have", false, null)).toBeNull();
+  });
+
+  it("never says Apple's subscriptions for Premium that Apple doesn't bill", () => {
+    for (const way of ["web", null] as const) {
+      expect(sheetCancelAnswer("have", true, way) ?? "").not.toMatch(/Apple|Manage subscription/);
+    }
+  });
+
+  it("reads the source from the billing row and the App Store row, as Settings, Plan does", async () => {
+    planRead.billing = () => Promise.resolve(STRIPE);
+    expect(await readCancelWay(ON)).toBe("web");
+    planRead.billing = () => Promise.resolve(null);
+    planRead.apple = () => Promise.resolve(APPLE);
+    expect(await readCancelWay(ON)).toBe("apple");
+    planRead.apple = () => Promise.resolve(null);
+    expect(await readCancelWay(ON)).toBeNull();
+    // A read that fails is a source unknown: left out, never a guess.
+    planRead.billing = () => Promise.reject(new Error("offline"));
+    planRead.apple = () => Promise.resolve(APPLE);
+    expect(await readCancelWay(ON)).toBeNull();
   });
 });
 

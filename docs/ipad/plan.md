@@ -164,7 +164,7 @@ HIG: "Determine layout based on size classes, not device type or orientation" (h
 - **What else changes at regular.** The bottom fade (`.nav-dock::before`) goes. `--nav-clear` becomes 40 plus the bottom safe area (`app/globals.css:1187-1188`). The toast stays bottom-centre (`:7754-7763`). Today's `--rows-end` (734, `:7184`) and `.home-foot` re-anchor.
 - **The window's controls.** `.screen-bar` and the BackLink row add `--window-lead` (0 by default, WP1) to their leading padding, so the native side only writes a value if the probe finds the controls over the chevron (5.3).
 - **Keys.** ⌘K and the digits 1 to 5 stay (`components/CommandMenu.tsx`; `lib/keys.ts:8-11`).
-- **No sidebar in 1.1 (D3).** Demos never stands in a rail; STATE.md:211's "side rail with Demos and the streak" retires.
+- **No sidebar in 1.1 (D3).** Demos never stands in a rail; STATE.md's "Open, with the leaning answer" line "Desktop shell: same stage, constrained, side rail with Demos and the streak." retires.
 
 ### 3.5 Type and Demos
 
@@ -274,7 +274,7 @@ Stage Manager, Split View drags and rotation change the width mid-session, so ev
 | Shop | B: pose grid three to four across | same | `app/shop/page.tsx:192` | low |
 | Upload | B | B | `app/upload/page.tsx:168` | low |
 | Settings and its pages | B: `--col-read` | B | `app/settings/**`, `components/settings/Rows.tsx:19`, `components/settings/SaveProgress.tsx:15` | Delete and Restore unchanged |
-| About, Privacy, Terms | B: 640 reading measure | same | `app/(marketing)/about/page.tsx:81`, `privacy/page.tsx:118`, `terms/page.tsx:31`, `components/TermsBilling.tsx:108, 268` | Privacy changes with the code |
+| About, Privacy, Terms | B: 640 reading measure | same | `app/(marketing)/about/page.tsx:81`, `privacy/page.tsx:118`, `terms/page.tsx` (its `<main>`), `components/TermsBilling.tsx` (`TermsBilling`'s App Store lead, "In the iPhone app, Premium is..."; `WebLadder`'s "Bought in the iPhone app." bullet) | Privacy changes with the code |
 | Every other sheet (word, swap, support, trait, picture, manage, PremiumHave, command) | form sheet | form sheet | `components/WordSheet.tsx`, `say/SwapSheet.tsx`, `SupportSheet.tsx`, `premium/ManageSheet.tsx`, `premium/PremiumHave.tsx`, `picture/PictureChoices.tsx`, `CommandSheet.tsx` | Each restates 430: the token |
 
 ## 5. Native and CI
@@ -341,11 +341,11 @@ Stage Manager, Split View drags and rotation change the width mid-session, so ev
   | "this phone", "On for this iPhone." | `appearance/page.tsx:73-76` | WP5 | `deviceWord()` |
   | "It rings on this phone with Ethos closed." | `app/settings/notifications/page.tsx:214` | WP5 | `deviceWord()` |
   | "On this phone only" | `app/settings/data/stored/page.tsx:21` | WP5 | "On this device only" |
-  | "Video never leaves the phone." | `content/settings-help.ts:99` | WP5 | "the device" |
-  | "On an iPhone ...", "Reminders in the iPhone app" | `content/settings-help.ts:58, 114` | WP5 | "the app" |
+  | "Video never leaves the phone." | `content/settings-help.ts` `STORED.account`, the "Your camera" row | WP5 | "the device" |
+  | "On an iPhone ...", "Reminders in the iPhone app" | `content/settings-help.ts` `FAQ`'s "Why didn't my reminder come?" answer; `STORED.phone`, the "Reminders in the iPhone app" row | WP5 | "the app" |
   | "An account keeps them on any phone." | `components/settings/SaveProgress.tsx:15` | WP5 | "any device" |
   | "the iPhone app ... stays on the phone" | `app/(marketing)/privacy/page.tsx:210, 225, 271, 276-277` | WP5 | "the app", "the device", in the same commit as the code (COPY-RULES.md:132-134) |
-  | "In the iPhone app", "Bought in the iPhone app." | `components/TermsBilling.tsx:108, 268` | WP5 | "In the app" |
+  | "In the iPhone app", "Bought in the iPhone app." | `components/TermsBilling.tsx`: `TermsBilling`'s App Store lead and `WebLadder`'s "Bought in the iPhone app." bullet | WP5 | "In the app" |
   | "Shake to promise", "Shake your phone, or press and hold." | `lib/onboarding.ts:133, 137` | WP3 | on iPad: "Hold to promise", "Press and hold.", and no `askMotion` |
   | "Check this iPhone is signed in to an Apple Account" | `lib/apple-auth.ts:226` | WP3 | `deviceWord()` |
   | "Video is off on iPhone for now." | `app/rep/page.tsx:2986` | WP4 | `deviceWord()` |
@@ -361,7 +361,7 @@ Stage Manager, Split View drags and rotation change the width mid-session, so ev
 - **The image.** GitHub's macos-26 image has Xcode 26.0.1 to 26.6 (26.6 the default) and iOS 26.2, 26.4 and 26.5 runtimes, with iPad (A16), iPad Air 11-inch and 13-inch (M3 on 26.2, M4 on 26.4 and 26.5), iPad mini (A17 Pro), and iPad Pro 11-inch and 13-inch (M5) (https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md). Xcode 27 is a separate image, the `xcode-27` label (https://github.com/actions/runner-images/issues/15397).
 - **`ipad-universal`** (macos-26, 30 minutes, runs when `universal` is on; never uploads):
   - Builds a Debug simulator app with the probe, whose `server.url` comes from an environment variable (`ETHOS_SERVER_URL`, read by `capacitor.config.ts` at `cap sync`).
-  - Starts the fixture server on the runner at `http://localhost:4440`, built with `NEXT_PUBLIC_REGULAR_LAYOUT=all`. `localhost` is already an app-bound domain (STATE.md:189); whether App Transport Security needs `NSAllowsLocalNetworking` in the Debug plist is unknown until the first run.
+  - Starts the fixture server on the runner at `http://localhost:4440`, built with `NEXT_PUBLIC_REGULAR_LAYOUT=all`. `localhost` is already an app-bound domain (STATE.md, "The iPhone app"); whether App Transport Security needs `NSAllowsLocalNetworking` in the Debug plist is unknown until the first run.
   - The look fixtures answer Supabase through Playwright's `page.route` (`scripts/look-fixtures.mjs`), which a simulator cannot use. So a small adapter, `scripts/supabase-standin.mjs`, serves the same answers over HTTP at `localhost:54321`, and a Debug-only document-start `WKUserScript` seeds the fixture account's session. If that slips, the minimum is the signed-out screens (the room's door, sign in, the introduction, About, Privacy, Terms) plus `xcrun simctl openurl` into iPad Safari.
   - Devices: iPad Pro 13-inch (M5), iPad Air 11-inch (M3, the reported review device, on 26.2), iPad mini (A17 Pro).
   - Assertions: the probe's agent holds `iPad` and `EthosApp/1.1`; `innerWidth` equals the window's width in points; `data-regular` is present; the archive's plist matches 5.2.
@@ -377,7 +377,7 @@ Stage Manager, Split View drags and rotation change the width mid-session, so ev
 ### 5.9 iPadOS 27
 
 - **The facts.** TN3192 was revised on 2026-10-09: "Updated content for both iOS 27 and iPadOS 27". WWDC26-278: "an iPhone-only app running on iPad will be fully resizable like any other iPad app"; orientation is a preference "ignored when your app is running in a resizable environment"; "Stop checking the user interface idiom for any layout decisions". Apple on Mirroring: the size class "should update ... as the screen grows larger" (https://developer.apple.com/forums/thread/836088). **Unknown:** whether 27's resizing of iPhone-only apps depends on the SDK the app was built with.
-- **Before Fri 18 Dec (15 minutes).** Open TestFlight 1.0.0 on an iPadOS 27 iPad: Timothy's if it runs 27, else an agent's branch run of today's `ipad` job on the `xcode-27` image (archive only, no upload). Record whether the window widens and whether it rotates. Fill app-review.md's IPAD_MODEL and IPADOS_VERSION truthfully, and if leg 9's "sideways stays portrait" (`docs/native/app-review.md:187`) is false there, the submission agent rewrites that leg.
+- **Before Fri 18 Dec (15 minutes).** Open TestFlight 1.0.0 on an iPadOS 27 iPad: Timothy's if it runs 27, else an agent's branch run of today's `ipad` job on the `xcode-27` image (archive only, no upload). Record whether the window widens and whether it rotates. Fill app-review.md's IPAD_MODEL and IPADOS_VERSION truthfully, and if leg 9's "sideways stays portrait" (docs/native/app-review.md section 5, "The phone matrix", leg 9, "The iPad's frame") is false there, the submission agent rewrites that leg.
 - **Result, 16 Dec (simulator).** `.github/workflows/ipad27.yml` run 49719766375 built 1.0.0's shell (0a761932, `iphonesimulator26.5` SDK, `UIDeviceFamily (1)`, both orientation keys portrait, no `UIRequiresFullScreen`) and opened it on an iPad mini (A17 Pro), iOS 27.0, Xcode 27.1. **It opens in the same iPhone-sized window as on iPadOS 26.5** (run 49705452998), with the window's title "Ethos" in the status bar and a resize grip at its corner: `docs/look/ipad/1.0.0-ipados26-vs-27.jpg`. So at launch a reviewer sees what 26 shows. **Still unknown:** whether dragging the grip widens it past phone width (a simulator cannot be dragged from simctl; it needs an XCUITest or a real iPad), and rotation. The first run (49711226274) lost its runner under an iPad Air 11-inch; the second's later picture timed out waiting for the screen, the simulator's slowness, not the app.
 - **If it widens:** 1.0.0's review carries R2 as it stands (nothing merges during a review), and D9 decides 1.0.1.
 - **For 1.1:** any 1.1 shell at 600 or wider gets regular (3.2). check-ipad adds legs with an iPhone agent plus `EthosApp/1.1` at 700x900 and 1180x820, asserting the layout and that the Haptics row and device words stay right for an iPhone.
@@ -446,7 +446,7 @@ Also edit `docs/native/app-review.md`: `:24` ("the iPhone's microphone" becomes 
 - **Branching.** One iPad session branch, cut from `wt-pv2` at 6f6328c2. Each package works in its own worktree off the session branch and merges only into it. WP6 is the exception: it branches from main. WP7 rebases the session branch on main once paywall v2 has merged.
 - **The phone golden** (WP0): every visible element's box (rounded to 0.5pt), font size and colour, on 28 screens plus Settings, Accessibility in the app shell, at 320x568, 390x844, 430x932 and 440x956, light and dark, reduced motion, with the flag unset and with `all`.
 - **The golden in CI** (WP0). A `phone-golden` job in `.github/workflows/ci.yml` on ubuntu: Playwright Chromium, a fixture build with the Supabase mocks, then the golden. To avoid font-raster drift between machines, the job captures the merge base's golden and the head's on the same runner and compares them. Agents merge to main only on a green run; Timothy can also make it a required check in GitHub's branch protection (one setting).
-- **The existing gates.** Every existing look and check script still passes at phone sizes, with no count worse than the base run the same way (STATE.md:234 lists the twelve older misses). Run them against a production build with `NEXT_DIST_DIR=.next-build` on its own port, one at a time (STATE.md:240).
+- **The existing gates.** Every existing look and check script still passes at phone sizes, with no count worse than the base run the same way (STATE.md, "Checks", the "Forty-one gates" paragraph, lists the older misses). Run them against a production build with `NEXT_DIST_DIR=.next-build` on its own port, one at a time (STATE.md, "Checks", the paragraph after the gate list).
 - **File ownership.** A file belongs to one package per wave. Where a later package edits a file an earlier one owned, it touches only the lines named in its contract. CSS goes only in the package's own marked block of `app/globals.css` (WP0 places the blocks before the corner-shape `@supports` block). check-ipad's legs live in one file per package under `scripts/ipad-legs/`, loaded by `scripts/check-ipad.mjs` (WP0), so no two packages edit one script.
 - **Look loop shots.** 820x1180, 1180x820, 1032x1376, 744x1133, 590x820 and 375x1180 in light and dark, plus 390x844 to show nothing moved, via `scripts/look-ipad.mjs` into `docs/look/ipad/<package>/`. A frame strip (0, 80, 160, 240, 400ms) for anything that moves, and one for each resize crossing.
 
@@ -563,7 +563,7 @@ Also edit `docs/native/app-review.md`: `:24` ("the iPhone's microphone" becomes 
 | R8 | 4.2 notes claiming Core Haptics on iPad | A false claim | 5.6 and 6.4 |
 | R9 | 2.3.3: iPad screenshots that misrepresent the app | Metadata rejection | Renders of the iPad layout checked against simulator shots (5.8) |
 | R10 | Macs or Vision Pro running an untested build | Faults there, from 1.0.0 on | D7, before Friday |
-| R11 | Paywall v2 and iPad in the same files: `components/Paywall.tsx`, `components/premium/AppSheetV2.tsx`, `app/history/page.tsx`, `app/settings/plan/page.tsx`, `components/DemosArt.tsx`, `app/globals.css`, `capacitor.config.ts`, `lib/native.ts`, `.github/workflows/ios.yml:46` (`wt-pv2:docs/paywall-v2/plan.md:449, 462`) | Conflicts, a wrong version | Cut from `wt-pv2` wave 0; rebase after paywall v2 merges (WP7); WP2 merges after paywall v2's step 3 |
+| R11 | Paywall v2 and iPad in the same files: `components/Paywall.tsx`, `components/premium/AppSheetV2.tsx`, `app/history/page.tsx`, `app/settings/plan/page.tsx`, `components/DemosArt.tsx`, `app/globals.css`, `capacitor.config.ts`, `lib/native.ts`, `.github/workflows/ios.yml:46` (docs/paywall-v2/plan.md section 7, the **Files:** lines of WP5 and WP6) | Conflicts, a wrong version | Cut from `wt-pv2` wave 0; rebase after paywall v2 merges (WP7); WP2 merges after paywall v2's step 3 |
 | R12 | 1.0 iPad users updating to 1.1 | A lost session, or Lite and reduced motion kept | WP6's re-check; the install-over leg in 6.3 step 4 |
 | R13 | The text zoom fixed at boot while windows resize | Layout under 320 | The screen-only clamp (3.9); 320 windows best effort |
 | R14 | A floating keyboard over a centred card or a docked tap | A hidden tap | Centring in `visualViewport`; the device pass |

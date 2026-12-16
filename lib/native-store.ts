@@ -231,6 +231,7 @@ export function resetStoreForTests(): void {
   loading = null;
   introPeriodRead = null;
   introPeriodHeld = null;
+  introListeners.clear();
   shellStarted = false;
   inFlight.clear();
 }
@@ -370,6 +371,8 @@ export async function products(ids: readonly string[]): Promise<ProductsResult> 
 let introPeriodRead: Promise<StoreIntroOffer["period"] | null> | null = null;
 /** The period once StoreKit has said it, for the rest of the page load (`heldIntroPeriod`). */
 let introPeriodHeld: StoreIntroOffer["period"] | null = null;
+/** Plan surfaces still waiting for the period after their read gave up (`onIntroPeriod`). */
+const introListeners = new Set<(period: StoreIntroOffer["period"]) => void>();
 
 /**
  * How long a plan surface waits for StoreKit's period before Apple's own
@@ -391,7 +394,9 @@ export const INTRO_READ_TIMEOUT_MS = 4000;
  * One read a page load. A null is asked again next time, and so is a
  * read that timed out: its cached promise is cleared, so a later mount
  * retries. An answer that lands after the timeout is still held for the
- * next page (`heldIntroPeriod`), without changing the one that gave up.
+ * next page (`heldIntroPeriod`), and told to every surface still
+ * listening (`onIntroPeriod`), so the page that gave up switches to the
+ * customer's end when it lands (#791).
  */
 export function premiumIntroPeriod(ms: number = INTRO_READ_TIMEOUT_MS): Promise<StoreIntroOffer["period"] | null> {
   if (introPeriodHeld) return Promise.resolve(introPeriodHeld);
@@ -401,7 +406,10 @@ export function premiumIntroPeriod(ms: number = INTRO_READ_TIMEOUT_MS): Promise<
       () => null
     );
     void asked.then((p) => {
-      if (p) introPeriodHeld = p;
+      if (!p) return;
+      introPeriodHeld = p;
+      for (const hear of [...introListeners]) hear(p);
+      introListeners.clear();
     });
     const read = withTimeout(asked, ms).catch(() => null);
     introPeriodRead = read;
@@ -420,6 +428,25 @@ export function premiumIntroPeriod(ms: number = INTRO_READ_TIMEOUT_MS): Promise<
  */
 export function heldIntroPeriod(): StoreIntroOffer["period"] | null {
   return introPeriodHeld;
+}
+
+/**
+ * Hear the period when StoreKit says it, however late (#791): a plan
+ * surface whose read gave up at `INTRO_READ_TIMEOUT_MS` draws Apple's end
+ * meanwhile, and switches to the customer's when the answer lands, with
+ * no move to another page. Told at once when it is already held; a late
+ * answer with no offer tells nobody, so Apple's end stands. Returns the
+ * way to stop listening.
+ */
+export function onIntroPeriod(hear: (period: StoreIntroOffer["period"]) => void): () => void {
+  if (introPeriodHeld) {
+    hear(introPeriodHeld);
+    return () => {};
+  }
+  introListeners.add(hear);
+  return () => {
+    introListeners.delete(hear);
+  };
 }
 
 /** Buy `productId` for the account `accountId` (its id is the transaction's `appAccountToken`). */

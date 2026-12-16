@@ -27,6 +27,8 @@ import {
   readSpineFacts,
   remindLabel,
   reminderSetLine,
+  sheetCancelAnswer,
+  sheetDates,
   spineFacts,
   timelineSteps,
   trialTerms,
@@ -244,6 +246,40 @@ describe("the trial's words (plan 3.2)", () => {
   it("the timeline says no price: the shelf's figure and the terms already say it, twice is enough", () => {
     const steps = timelineSteps({ cancelBy: "Mon 21 Dec", endShort: "Wed 23 Dec", reach: "granted" });
     expect(steps.map((s) => s.what).join(" ")).not.toMatch(/[$€£¥]|\d/);
+  });
+});
+
+describe("which states say the trial's dates", () => {
+  const DATES = { cancelBy: "Mon 21 Dec", endShort: "Wed 23 Dec" };
+
+  it("only while the sheet can still sell the trial: the sell shelf, or the account ask on the way to it", () => {
+    expect(sheetDates({ kind: "sell", outstanding: false, ...DATES })).toEqual(DATES);
+    expect(sheetDates({ kind: "account", outstanding: false, ...DATES })).toEqual(DATES);
+  });
+
+  it("never with Premium already on, another account's plan, or once a purchase is made: nothing there starts a trial", () => {
+    for (const kind of ["have", "other", "inTrial", "inPaid"] as const) {
+      expect(sheetDates({ kind, outstanding: false, ...DATES }), kind).toBeNull();
+    }
+  });
+
+  it("never while a purchase is out (#775), or with no date to say", () => {
+    expect(sheetDates({ kind: "sell", outstanding: true, ...DATES })).toBeNull();
+    expect(sheetDates({ kind: "sell", outstanding: false, cancelBy: null, endShort: "Wed 23 Dec" })).toBeNull();
+    expect(sheetDates({ kind: "sell", outstanding: false, cancelBy: "Mon 21 Dec", endShort: null })).toBeNull();
+  });
+
+  it("Premium already on: the no-trial worth answer, and How do I cancel? in Help's words for this shell, true of a trial and a paid month", () => {
+    const have = sheetDates({ kind: "have", outstanding: false, ...DATES });
+    expect(worthAnswer({ busy: 0, trial: "7 days", cancelBy: have?.cancelBy ?? null })).toBe(worthAnswer({ busy: 0, trial: null, cancelBy: null }));
+    expect(sheetCancelAnswer("have", false)).toBe(NATIVE_CANCEL_ANSWER_TRIAL);
+    expect(sheetCancelAnswer("have", true)).toBe(NATIVE_CANCEL_ANSWER_TRIAL);
+  });
+
+  it("elsewhere How do I cancel? follows the shelf: the trial's words under a trial shelf, v1's otherwise", () => {
+    expect(sheetCancelAnswer("sell", true)).toBe(NATIVE_CANCEL_ANSWER_TRIAL);
+    expect(sheetCancelAnswer("sell", false)).toBe(NATIVE_CANCEL_ANSWER);
+    expect(sheetCancelAnswer("other", false)).toBe(NATIVE_CANCEL_ANSWER);
   });
 });
 

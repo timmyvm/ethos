@@ -80,10 +80,12 @@ vi.mock("./held", () => ({ forgetProfile: () => {} }));
 
 import {
   PREMIUM_PRODUCT_ID,
+  INTRO_READ_TIMEOUT_MS,
   STORE_PLUGIN,
   buyPremium,
   entitlements,
   finish,
+  heldIntroPeriod,
   isoPeriod,
   manageSubscriptions,
   onTransaction,
@@ -278,6 +280,45 @@ describe("premiumIntroPeriod: the offer's period for a Sandbox trial on a plan s
     const before = h.plugin.getProducts.mock.calls.length;
     expect(await premiumIntroPeriod()).toBeNull();
     expect(h.plugin.getProducts.mock.calls.length).toBe(before);
+  });
+
+  it("holds the period once read, so the next page's first frame has it without asking again", async () => {
+    expect(heldIntroPeriod()).toBeNull();
+    productsAnswer({ introductoryPrice: TRIAL_WEEK, introEligibility: 1 });
+    await premiumIntroPeriod();
+    expect(heldIntroPeriod()).toEqual({ unit: "week", count: 1 });
+    const before = h.plugin.getProducts.mock.calls.length;
+    expect(await premiumIntroPeriod()).toEqual({ unit: "week", count: 1 });
+    expect(h.plugin.getProducts.mock.calls.length).toBe(before);
+    // A test's reset forgets it.
+    resetStoreForTests();
+    expect(heldIntroPeriod()).toBeNull();
+  });
+
+  it("gives up after its timeout: null, so Apple's end stands, and the next read asks StoreKit again", async () => {
+    expect(INTRO_READ_TIMEOUT_MS).toBeGreaterThanOrEqual(2000);
+    expect(INTRO_READ_TIMEOUT_MS).toBeLessThanOrEqual(5000);
+    // StoreKit never answers this page.
+    h.plugin.getProducts.mockImplementationOnce(() => new Promise(() => {}));
+    expect(await premiumIntroPeriod(20)).toBeNull();
+    expect(heldIntroPeriod()).toBeNull();
+    const before = h.plugin.getProducts.mock.calls.length;
+    productsAnswer({ introductoryPrice: TRIAL_WEEK, introEligibility: 1 });
+    expect(await premiumIntroPeriod(20)).toEqual({ unit: "week", count: 1 });
+    expect(h.plugin.getProducts.mock.calls.length).toBe(before + 1);
+  });
+
+  it("keeps an answer that lands after the timeout for the next page, without changing the one that gave up", async () => {
+    let answer: (v: { products: Record<string, unknown>[] }) => void = () => {};
+    h.plugin.getProducts.mockImplementationOnce(() => new Promise((r) => (answer = r as unknown as typeof answer)));
+    expect(await premiumIntroPeriod(20)).toBeNull();
+    answer({
+      products: [
+        { identifier: PREMIUM_PRODUCT_ID, title: "Ethos Premium", priceString: "A$12.99", price: 12.99, currencyCode: "AUD", subscriptionPeriod: { numberOfUnits: 1, unit: 2 }, introductoryPrice: TRIAL_WEEK, introEligibility: 1 },
+      ],
+    });
+    await flush();
+    expect(heldIntroPeriod()).toEqual({ unit: "week", count: 1 });
   });
 });
 

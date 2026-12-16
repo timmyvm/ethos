@@ -33,17 +33,23 @@ export const NATIVE_CANCEL_ANSWER =
   "Settings, Plan, Manage plan, then Manage subscription, which opens Apple's subscriptions. Cancel there. Premium runs to the end of the month you paid for.";
 
 /**
+ * What cancelling keeps where the app sells a free trial, said once for
+ * Help, the sheet and Terms (lib/app-store-terms.ts), so the app says one
+ * thing. True from the code: a cancelled App Store plan keeps Premium to
+ * its `expires_at`, a trial's last day included, and only a refund ends
+ * it sooner (lib/apple-plan.ts `appleEntitledUntil`, pinned with
+ * auto-renew off in lib/apple-billing.test.ts).
+ */
+export const TRIAL_CANCEL_SENTENCE = "Cancelled in a free trial, Premium runs to the trial's last day. A paid month runs to its end.";
+
+/**
  * The same answer where the app sells a free trial (paywall v2 plan 3.2,
  * behind lib/app-money.ts `paywallV2Here`): "the month you paid for" is
- * wrong during a trial, so the last sentence says both. True from the
- * code: a cancelled App Store plan keeps Premium to its `expires_at`,
- * a trial's last day included, and only a refund ends it sooner
- * (lib/apple-plan.ts `appleEntitledUntil`, pinned with auto-renew off in
- * lib/apple-billing.test.ts).
+ * wrong during a trial, so the last sentence says both.
  */
 export const NATIVE_CANCEL_ANSWER_TRIAL = NATIVE_CANCEL_ANSWER.replace(
   "Premium runs to the end of the month you paid for.",
-  "Cancelled in a free trial, Premium runs to the trial's last day. A paid month runs to its end."
+  TRIAL_CANCEL_SENTENCE
 );
 
 /**

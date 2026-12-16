@@ -1,13 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ladderHere, portalHere } from "./app-money";
+import { ladderHere, portalHere, type PaywallV2Mode } from "./app-money";
 import { syncPlan } from "./billing-client";
 import { fetchApplePlan, fetchBilling, heldApplePlan, heldBilling, type AppleRead, type BillingRow, type ProfileRow } from "./client-data";
 import { BILLING_KEY, hold } from "./held";
 import { withTimeout, READ_TIMEOUT_MS } from "./load";
 import { isNativeApp } from "./native";
-import { STORE_CONFIRMED_EVENT, premiumIntroPeriod } from "./native-store";
+import { STORE_CONFIRMED_EVENT, heldIntroPeriod, premiumIntroPeriod } from "./native-store";
 import { planView, trialWordsHere, type PlanView } from "./plan-view";
 import { markCheckoutSeen, takeDrop } from "./price-drop";
 import { checkoutOutcome, readReturn, withoutReturn, type Arrival, type StripeReturn } from "./plan-return";
@@ -107,6 +107,34 @@ export function planProfile(profile: ProfileRead, premium: boolean | undefined):
   return base && premium !== undefined ? { ...base, premium } : base;
 }
 
+/**
+ * Whether this plan asks StoreKit for the offer's period (#779): a free
+ * trial running in Sandbox, in a shell that draws v2. A 1.0.0 shell keeps
+ * v1's lines and asks nothing new; the web, a customer's Production row
+ * and every other row never ask. `mode` is the build's flag; a test
+ * passes its own.
+ */
+export function asksIntroPeriod(row: AppleRead | undefined, native: boolean, userAgent: string, mode?: PaywallV2Mode): boolean {
+  return sandboxTrialRow(row) && native && trialWordsHere(true, userAgent, mode);
+}
+
+/** The plan held as not ready: what every surface draws before "today" (its skeleton). */
+const HELD_VIEW: PlanView = planView(null, undefined, new Date(0));
+
+/**
+ * The plan as a surface may draw it now (#783). While a Sandbox trial
+ * that asks StoreKit for its period is still `waiting` for it, a plan
+ * that would draw that trial is held as not ready, the unknown view with
+ * no "today", so Settings, Plan, You's card and the manage sheet hold
+ * their skeleton instead of drawing Apple's 3-minute end first. Any other
+ * plan, and the trial once the period is read (or the read gave up, when
+ * Apple's end stands), is drawn as it is.
+ */
+export function planNow(drawn: PlanView, today: Date | null, waiting: boolean): { view: PlanView; today: Date | null } {
+  if (waiting && drawn.kind === "apple" && drawn.apple?.trial) return { view: HELD_VIEW, today: null };
+  return { view: drawn, today };
+}
+
 export function usePlan(profile: ProfileRead = null): Plan {
   /* A row this visit already read draws in the first frame (#468), and
      the read below still runs. Only ever on a move inside the app: a
@@ -171,30 +199,44 @@ export function usePlan(profile: ProfileRead = null): Plan {
   // plus StoreKit's period, as the sheet's "You're in" did (#779). Only
   // such a row asks StoreKit, and only in a shell that draws v2 (a 1.0.0
   // shell keeps v1's lines and asks nothing new); a customer's phone
-  // never does here.
-  const [introPeriod, setIntroPeriod] = useState<PeriodLike | null>(null);
-  const sandboxTrial = sandboxTrialRow(apple);
+  // never does here. The period StoreKit already said on this page load
+  // is there from the first frame (`heldIntroPeriod`); until it is said,
+  // the trial is held as not ready (`planNow`, #783), and a read that
+  // answers nothing, or not in time, lets Apple's end stand.
+  // `intro` undefined is unread; `{ period: null }` is read and none.
+  const [intro, setIntro] = useState<{ period: PeriodLike | null } | undefined>(() => {
+    const p = heldIntroPeriod();
+    return p ? { period: p } : undefined;
+  });
+  // A Sandbox trial row is never there in the server render or the
+  // hydrating one (a cold load holds no row), so the bridge and the agent
+  // are read only after mount, or on a move inside the app.
+  const asks = sandboxTrialRow(apple) && asksIntroPeriod(apple, isNativeApp(), navigator.userAgent);
+  const waiting = asks && intro === undefined;
   useEffect(() => {
-    if (!sandboxTrial || !isNativeApp() || !trialWordsHere(true, navigator.userAgent)) return;
+    if (!waiting) return;
     let live = true;
-    void premiumIntroPeriod().then((p) => {
-      if (live && p) setIntroPeriod(p);
+    void premiumIntroPeriod().then((period) => {
+      if (live) setIntro({ period });
     });
     return () => {
       live = false;
     };
-  }, [sandboxTrial]);
+  }, [waiting]);
+  const introPeriod = intro?.period ?? null;
   const trialShown = useMemo(() => (today ? rowTrialEnd(apple, introPeriod) : null), [apple, introPeriod, today]);
 
   // A fresh profile read is newer than any route's earlier word.
   const premiumNow = said && said.over === profile ? said.premium : undefined;
   const profileRow = useMemo(() => planProfile(profile, premiumNow), [profile, premiumNow]);
-  const view = useMemo(
+  const drawn = useMemo(
     () => planView(profileRow, today ? billing : undefined, today ?? new Date(0), today ? apple : undefined, trialShown),
     [profileRow, billing, today, apple, trialShown]
   );
+  const now = useMemo(() => planNow(drawn, today, waiting), [drawn, today, waiting]);
 
-  return { view, today, failed: planFailed(view, failed, billing, profile), retry, reread, adopt };
+  // Failed is the drawn plan's: a trial held for its period has been read.
+  return { view: now.view, today: now.today, failed: planFailed(drawn, failed, billing, profile), retry, reread, adopt };
 }
 
 /**

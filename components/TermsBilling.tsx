@@ -2,6 +2,7 @@
 
 import { useLayoutEffect, useState } from "react";
 import { ladderHere, premiumOffered } from "@/lib/app-money";
+import { APP_STORE_TRIAL_TERMS, trialTermsHere } from "@/lib/app-store-terms";
 import { isNativeApp } from "@/lib/native";
 import { storeAvailable } from "@/lib/native-store";
 import { APP_PAYWALL_COPY, APPLE_EULA_URL } from "@/lib/plan-view";
@@ -30,6 +31,11 @@ import {
  *    and Apple's standard licence beside ours (C13). A build without the
  *    App Store's purchase (5.1 and 7 on TestFlight), or fallback B, keeps
  *    the one line, "Premium can't be bought in this version of the app."
+ *    Where the sheet may sell a free trial (a shell that draws v2, with
+ *    the trial copy on: lib/app-store-terms.ts `trialTermsHere`), Billing,
+ *    Renewal and Cancelling say what a trial does (#783); everywhere else
+ *    the section is the one 1.0.0 was reviewed with, byte for byte
+ *    (check-app-money's Terms golden).
  *
  * Every App Store claim is checked against the code: the product and its
  * month (lib/native-store.ts PREMIUM_PRODUCT_ID, App Store Connect's
@@ -83,10 +89,13 @@ export function TermsBilling() {
   const [where, setWhere] = useState<Where>("unknown");
   /** The app's build sells Premium through the App Store. */
   const [store, setStore] = useState(false);
+  /** That store may sell a free trial in this shell (paywall v2). */
+  const [trial, setTrial] = useState(false);
   useLayoutEffect(() => {
     const native = isNativeApp();
     setWhere(ladderHere(native) ? "web" : "app");
     setStore(native && storeAvailable() && premiumOffered(native));
+    setTrial(native && trialTermsHere(native, navigator.userAgent));
   }, []);
 
   return (
@@ -112,7 +121,7 @@ export function TermsBilling() {
         )}
       </p>
 
-      {where === "app" && store && <AppStoreTerms />}
+      {where === "app" && store && <AppStoreTerms trial={trial} />}
       {where === "web" && <WebLadder />}
 
       <p className={READ}>
@@ -123,25 +132,47 @@ export function TermsBilling() {
   );
 }
 
-/** Premium bought in the iPhone app: the App Store's terms (plan C1). */
-function AppStoreTerms() {
+/**
+ * Premium bought in the iPhone app: the App Store's terms (plan C1). With
+ * `trial`, Billing, Renewal and Cancelling are the free trial's
+ * (lib/app-store-terms.ts); without it, each line is v1's as it was.
+ */
+function AppStoreTerms({ trial }: { trial: boolean }) {
   return (
     <ul data-look="terms-app-store" className="mt-5 list-disc space-y-2 pl-5 text-read text-stone-800 marker:text-stone-300">
-      <li>
-        <Lead>Billing.</Lead> Apple charges your Apple Account when you
-        confirm the purchase, then again each month on the day it renews.
-      </li>
-      <li>
-        <Lead>Renewal.</Lead> It renews automatically until you turn renewal
-        off, at least 24 hours before the end of the month you&apos;ve paid
-        for.
-      </li>
-      <li>
-        <Lead>Cancelling.</Lead> In Ethos, Settings, Plan, Manage plan, then
-        Manage subscription opens your Apple Account&apos;s subscriptions,
-        where you cancel. Premium stays on to the end of the month
-        you&apos;ve paid for.
-      </li>
+      {trial ? (
+        <li>
+          <Lead>Billing.</Lead> {APP_STORE_TRIAL_TERMS.billing}
+        </li>
+      ) : (
+        <li>
+          <Lead>Billing.</Lead> Apple charges your Apple Account when you
+          confirm the purchase, then again each month on the day it renews.
+        </li>
+      )}
+      {trial ? (
+        <li>
+          <Lead>Renewal.</Lead> {APP_STORE_TRIAL_TERMS.renewal}
+        </li>
+      ) : (
+        <li>
+          <Lead>Renewal.</Lead> It renews automatically until you turn renewal
+          off, at least 24 hours before the end of the month you&apos;ve paid
+          for.
+        </li>
+      )}
+      {trial ? (
+        <li>
+          <Lead>Cancelling.</Lead> {APP_STORE_TRIAL_TERMS.cancelling}
+        </li>
+      ) : (
+        <li>
+          <Lead>Cancelling.</Lead> In Ethos, Settings, Plan, Manage plan, then
+          Manage subscription opens your Apple Account&apos;s subscriptions,
+          where you cancel. Premium stays on to the end of the month
+          you&apos;ve paid for.
+        </li>
+      )}
       <li>
         <Lead>A declined payment.</Lead> Apple retries it, and Premium stays
         on through Apple&apos;s grace period while it does.

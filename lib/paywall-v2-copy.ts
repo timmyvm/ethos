@@ -78,6 +78,38 @@ export function cancelAnswer(trialOffered: boolean): string {
   return trialOffered ? NATIVE_CANCEL_ANSWER_TRIAL : NATIVE_CANCEL_ANSWER;
 }
 
+/** What the sheet's shelf is showing (components/premium/AppSheetV2.tsx). */
+export type ShelfKind = "sell" | "other" | "account" | "have" | "inPaid" | "inTrial";
+
+/**
+ * The trial's dates as the sheet says them (the timeline, the line under
+ * the tap, "Is it worth it?" and "What if I forget to cancel?"): only
+ * while the sheet can still sell the trial, on the sell shelf or the
+ * account ask on the way to it, and never while a purchase is out (#775).
+ * With Premium already on ("have"), the plan on another account, or a
+ * purchase made, nothing on the sheet can start a trial, so it says no
+ * date about one (#783), whatever StoreKit still offers.
+ */
+export function sheetDates(p: {
+  kind: ShelfKind;
+  outstanding: boolean;
+  cancelBy: string | null;
+  endShort: string | null;
+}): { cancelBy: string; endShort: string } | null {
+  if (p.outstanding || !p.cancelBy || !p.endShort) return null;
+  return p.kind === "sell" || p.kind === "account" ? { cancelBy: p.cancelBy, endShort: p.endShort } : null;
+}
+
+/**
+ * "How do I cancel?" by the shelf: in the trial's words under a trial
+ * shelf (`cancelAnswer`), and with Premium already on, which may be a
+ * free trial running, in Help's answer for a shell that draws v2
+ * (app/settings/help/page.tsx): true of a trial and of a paid month (#783).
+ */
+export function sheetCancelAnswer(kind: ShelfKind, trialShelf: boolean): string {
+  return cancelAnswer(trialShelf || kind === "have");
+}
+
 /* ---- the trial in words -------------------------------------------------- */
 
 /** `{trial}`: the intro period in words, "7 days", "1 month", "2 years". */

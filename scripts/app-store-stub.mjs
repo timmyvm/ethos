@@ -13,9 +13,11 @@
  *
  * `store` (each key off unless a leg names it):
  *   - `products`: "ok" (the default), "none" (StoreKit knows no such
- *     product), "hang" (it never answers: the sheet stays loading) or
+ *     product), "hang" (it never answers: the sheet stays loading),
  *     "held" (it answers when the page calls `window.__np.release()`, so
- *     a camera can shoot the frame before the product lands);
+ *     a camera can shoot the frame before the product lands) or "slow"
+ *     (each call answers `productsDelay` ms later, 1500 by default, as
+ *     Sandbox's StoreKit round trip often does);
  *   - `intro`: the product's introductory offer. Unset or "none": none,
  *     `introductoryPrice: null`, as StoreKit answers today. "trial": a
  *     free week, eligible (2). "used": the same week, ineligible (1).
@@ -164,6 +166,7 @@ export async function withStore(context, store) {
           const intro = { trial: [week, 2], used: [week, 1], unknown: [week, 0], paid: [paidWeek, 2] }[store.intro];
           const answer = { products: [{ identifier: "com.speakethos.app.premium.monthly", title: "Ethos Premium", description: "", price: 9.99, priceString: "US$9.99", currencyCode: "USD", currencySymbol: "$", subscriptionPeriod: { numberOfUnits: 1, unit: 2 }, discounts: [], introductoryPrice: null, ...(intro ? { introductoryPrice: intro[0], introEligibility: intro[1] } : {}) }] };
           if (store.products === "held") return new Promise((r) => (np.release = () => r(answer)));
+          if (store.products === "slow") return new Promise((r) => setTimeout(() => r(answer), store.productsDelay ?? 1500));
           return Promise.resolve(answer);
         }
         if (method === "purchaseProduct") {

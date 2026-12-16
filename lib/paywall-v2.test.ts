@@ -150,14 +150,15 @@ describe("the trial's lines only on the server's free_trial (plan 3.4)", () => {
 
   it("a purchase still out (Ask to Buy) or kept unconfirmed says no date about it, in the shelf or the Questions", () => {
     expect(sheet).toMatch(/const outstanding = !!storeLine\?\.kind;/);
-    // Every date the sell state says comes through `dates`, which is null while a purchase is out.
-    expect(sheet).toMatch(/const dates =\s*!outstanding && trial\?\.cancelBy && trial\.endShort \? \{ cancelBy: trial\.cancelBy, endShort: trial\.endShort \} : null;/);
-    expect(sheet.match(/trial\??\.(cancelBy|endShort)/g)).toHaveLength(4);
+    // Every date the sheet says comes through `dates`, which is null while a purchase is out,
+    // and wherever nothing on the sheet can start a trial (lib/paywall-v2-copy.ts `sheetDates`, #783).
+    expect(sheet).toMatch(/const dates = sheetDates\(\{ kind, outstanding, cancelBy: trial\?\.cancelBy \?\? null, endShort: trial\?\.endShort \?\? null \}\);/);
+    expect(sheet.match(/trial\??\.(cancelBy|endShort)/g)).toHaveLength(2);
     expect(sheet).toMatch(/\{dates && \(/);
     expect(sheet).toMatch(/worthAnswer\(\{ busy, trial: trial\?\.words \?\? null, cancelBy: dates\?\.cancelBy \?\? null \}\)/);
     expect(sheet).toMatch(/: dates\s*\? \{ look: "forget", q: SHEET_V2_COPY\.forget, a: forgetAnswer\(dates\.cancelBy, reach\) \}/);
     // Its place taken by "How do I cancel?" in the trial's words while the shelf offered one.
-    expect(sheet).toMatch(/: \{ look: "cancel", q: SHEET_V2_COPY\.cancel, a: cancelAnswer\(!!trial\) \};/);
+    expect(sheet).toMatch(/: \{ look: "cancel", q: SHEET_V2_COPY\.cancel, a: sheetCancelAnswer\(kind, !!trial\) \};/);
   });
 
   it("the reminder is booked only from a tap", () => {

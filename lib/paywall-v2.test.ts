@@ -151,7 +151,7 @@ describe("the trial's lines only on the server's free_trial (plan 3.4)", () => {
   it("a purchase still out (Ask to Buy) or kept unconfirmed says no date about it, in the shelf or the Questions", () => {
     expect(sheet).toMatch(/const outstanding = !!storeLine\?\.kind;/);
     // Every date the sheet says comes through `dates`, which is null while a purchase is out,
-    // and wherever nothing on the sheet can start a trial (lib/paywall-v2-copy.ts `sheetDates`, #783).
+    // and wherever nothing on the sheet can start a trial (lib/paywall-v2-copy.ts `sheetDates`, #784).
     expect(sheet).toMatch(/const dates = sheetDates\(\{ kind, outstanding, cancelBy: trial\?\.cancelBy \?\? null, endShort: trial\?\.endShort \?\? null \}\);/);
     expect(sheet.match(/trial\??\.(cancelBy|endShort)/g)).toHaveLength(2);
     expect(sheet).toMatch(/\{dates && \(/);

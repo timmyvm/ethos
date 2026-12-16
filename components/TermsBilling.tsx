@@ -33,7 +33,7 @@ import {
  *    the one line, "Premium can't be bought in this version of the app."
  *    Where the sheet may sell a free trial (a shell that draws v2, with
  *    the trial copy on: lib/app-store-terms.ts `trialTermsHere`), Billing,
- *    Renewal and Cancelling say what a trial does (#783); everywhere else
+ *    Renewal and Cancelling say what a trial does (#785); everywhere else
  *    the section is the one 1.0.0 was reviewed with, byte for byte
  *    (check-app-money's Terms golden).
  *

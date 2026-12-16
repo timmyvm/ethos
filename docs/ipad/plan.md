@@ -351,7 +351,7 @@ Stage Manager, Split View drags and rotation change the width mid-session, so ev
   | "Video is off on iPhone for now." | `app/rep/page.tsx:2986` | WP4 | `deviceWord()` |
   | "Tap Allow when your iPhone asks" | `lib/permission-help.ts:65` | WP4 | `deviceWord()` |
   | "stays on your phone" | `content/tester.ts:46` | none | **kept**: it is the versioned consent, and a word change bumps `CONSENT_VERSION`, needs a migration and asks every tester again (COPY-RULES.md:176-182). Logged in DECISIONS; revisited only if an iPad tester exists |
-  | Core Haptics, "the iPhone's microphone", the iPad leg | `docs/native/app-review.md:24, 65, 186-187, 250` | WP7 | 6.4 |
+  | Core Haptics, "the iPhone's microphone", the iPad leg | `docs/native/app-review.md`: section 1 (the notes' native paragraph, and the Core Haptics row of "Every sentence, traced"), section 5 (legs 8 and 9, the iPad's) and section 7 (the 4.2 reply) | WP7 | 6.4 |
 
 - **The sweep.** About 80 string literals in `app/`, `components/`, `content/` and `lib/` mention phone or iPhone. Topics and lessons about phones in general stay. Each package sorts its own; `lib/device-word.test.ts` lists each one kept, and check-ipad's copy leg (WP7) scans Settings, Privacy and the introduction with an iPad agent for "phone" and "iPhone" against those lists.
 

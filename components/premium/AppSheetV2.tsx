@@ -227,7 +227,7 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
      start, and whether it was a trial, are not known, so no date is said
      about it (plan 3.4, #775), in the shelf or in the Questions. Nor once
      nothing here can start a trial: Premium already on, another
-     account's plan, a purchase made (#783). Every date the sheet says
+     account's plan, a purchase made (#784). Every date the sheet says
      comes through `dates`. */
   const outstanding = !!storeLine?.kind;
   const dates = sheetDates({ kind, outstanding, cancelBy: trial?.cancelBy ?? null, endShort: trial?.endShort ?? null });

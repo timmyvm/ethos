@@ -249,7 +249,7 @@ POST https://api.appstoreconnect.apple.com/v1/subscriptionIntroductoryOffers
 - Afterwards, `GET /v1/subscriptions/{id}/introductoryOffers` confirms the offers. Claude logs their count in DECISIONS, as #761 did, with the ids in a file beside this plan.
 
 **Territories** (changed by the review of 16 Dec, #780)
-- Every territory the subscription is sold in (all 175, DECISIONS.md:1449), one POST each with its `territory`, scripted, each id logged. The app ships in Australia only (docs/native/app-review.md:38), so customers elsewhere can't reach the offer, but App Review's own sandbox account may be on any storefront: an AUS-only offer would show that reviewer Subscribe and v1's terms under a review screenshot of the trial.
+- Every territory the subscription is sold in (all 175, DECISIONS.md:1449), one POST each with its `territory`, scripted, each id logged. The app ships in Australia only (docs/native/app-review.md section 6, Pricing and availability), so customers elsewhere can't reach the offer, but App Review's own sandbox account may be on any storefront: an AUS-only offer would show that reviewer Subscribe and v1's terms under a review screenshot of the trial.
 - The schema allows leaving `territory` out; what that does is untested, so we send each territory explicitly. Rolling back deletes every one of them, by the same script.
 
 **Timing**
@@ -369,6 +369,7 @@ export function Paywall(p: PaywallProps) {
 | 1.0.0 approved and released | 0043 applied, schema reloaded; v2 merged to main with both flags unset | Nothing | v1 everywhere |
 | TestFlight 1.0.1 | `new-shell` | Nothing | v2's no-trial shelf in TestFlight 1.0.1 only |
 | 1.0.1 submission day | `new-shell`; `APPLE_SANDBOX_OPEN=1`; `TRIAL_COPY` unset | Offers created in every territory; gate passed; review screenshot replaced | Reviewer: v2 with the trial. 1.0.0 users: v1, while the offer is live (R1) |
+| Gate failed (step 8) | `TRIAL_COPY=off` and `APPLE_SANDBOX_OPEN` removed in one deploy, then the offers deleted an hour later; not submitted | Offers deleted the same day | v2's no-trial shelf in TestFlight 1.0.1; v1 in 1.0.0; R1 ends |
 | 1.0.1 rejected | `TRIAL_COPY=off` and `APPLE_SANDBOX_OPEN` removed in one deploy, then the offers deleted an hour later | Offers deleted the same day | v1 in 1.0.0; R1 ends |
 | 1.0.1 approved | `all` and `APPLE_SANDBOX_OPEN` removed in one deploy | Nothing | v2 in every shell |
 
@@ -377,21 +378,21 @@ export function Paywall(p: PaywallProps) {
 2. Merge the integrated session branch to main with both flags unset, and deploy. v1's sheet stays byte-identical in every shell (the golden). No `apple.before_0043` line in the logs afterwards.
 3. Replace the agent with "EthosApp/1.0.1" in capacitor.config.ts and lib/native.ts `SHELL_AGENT`, with lib/ios-plist.test.ts:233 and lib/native.test.ts; npm test; `APP_VERSION` 1.0.1 (.github/workflows/ios.yml:46); build 1.0.1. The iPad plan's agent from `APP_VERSION` waits for 1.1, after `all`.
 4. Set `NEXT_PUBLIC_APP_PAYWALL_V2=new-shell` and deploy. TestFlight 1.0.1 shows v2's no-trial shelf.
-5. Submission day: set `APPLE_SANDBOX_OPEN=1` in Vercel production, check `NEXT_PUBLIC_APP_TRIAL_COPY` is unset, and redeploy. A reviewer may buy on an account they made, and without it they get "Test purchases unlock Premium on test accounts only." and never reach the trial's "You're in" (docs/native/app-review.md:112, 237; lib/native-store.ts:404).
+5. Submission day: set `APPLE_SANDBOX_OPEN=1` in Vercel production, check `NEXT_PUBLIC_APP_TRIAL_COPY` is unset, and redeploy. A reviewer may buy on an account they made, and without it they get "Test purchases unlock Premium on test accounts only." and never reach the trial's "You're in" (docs/native/app-review.md section 2, "Test purchases", and section 6, "Binary and server"; the route's 422 `testOnly`, read by lib/native-store.ts `verifyTransactions`).
 6. Create the offers, `startDate` today, in every territory the subscription is sold in (5.1). R1 starts here.
 7. Wait until TestFlight 1.0.1 on a Sandbox Apple Account shows the trial (up to an hour).
-8. **Hard gate.** Eligible sandbox accounts on the Australian and the United States storefronts each see the trial shelf, buy, and get the trial's "You're in" with a cancel-by date about a week out, and Settings, Plan says the same dates; the same account after Clear Purchase History gets it again (Apple's page doesn't say that clearing resets eligibility; if it doesn't, a new sandbox account); a used account gets v1's terms. The rollback build (`new-shell`, `TRIAL_COPY=off`) has been gated by check-app-money. If the gate fails: `TRIAL_COPY=off` and deploy; an hour after that deploy (same day), delete every offer; stop.
+8. **Hard gate.** Eligible sandbox accounts on the Australian and the United States storefronts each see the trial shelf, buy, and get the trial's "You're in" with a customer's dates in the phone's time zone: the end 7 days after the purchase, and a cancel-by date 2 days before the end's date, or 3 for a purchase between midnight and 1 am (lib/trial.ts `cancelBy`; bought Wed 16 Dec at 10:00, it ends Wed 23 Dec and says cancel by Mon 21 Dec; #787). Settings, Plan says the same dates; the same account after Clear Purchase History gets it again (Apple's page doesn't say that clearing resets eligibility; if it doesn't, a new sandbox account); a used account gets v1's terms. The rollback build (`new-shell`, `TRIAL_COPY=off`) has been gated by check-app-money. If the gate fails: remove `APPLE_SANDBOX_OPEN` and set `TRIAL_COPY=off`, then deploy once, as step 10 does (#786); an hour after that deploy (same day), delete every offer; stop. A later try starts again at step 5, with new offers.
 9. Replace the subscription's review screenshot with v2's trial sheet, rendered as #761's was (the C1 look script at 440x956, scale 3); fill What's New; submit with the notes in docs/native/app-review.md section 8.
 10. If 1.0.1 is rejected: remove `APPLE_SANDBOX_OPEN` and set `TRIAL_COPY=off`, then deploy once; an hour after that deploy (same day), delete every offer; put back the v1 screenshot. On resubmission: unset `TRIAL_COPY` in the same deploy as step 5's `APPLE_SANDBOX_OPEN=1` (safe: with no offer StoreKit reports none, and v2 shows v1's terms), then steps 6 to 9 with new offers.
-11. On approval: remove `APPLE_SANDBOX_OPEN` and set `all`, then deploy once (docs/native/app-review.md:237). A server variable changes only with a deploy.
+11. On approval: remove `APPLE_SANDBOX_OPEN` and set `all`, then deploy once (docs/native/app-review.md section 6, "Binary and server", the `APPLE_SANDBOX_ACCOUNTS` line). A server variable changes only with a deploy.
 
 **Review note for 1.0.1**
 
 > Premium sheet, redesigned in this version. If your sandbox Apple Account has not used an introductory offer for the Premium group, the sheet offers a 7-day free trial, shown with its length and the A$12.99 a month that follows; otherwise it shows the monthly terms. After purchase, an optional reminder on the day it is still safe to cancel (a local notification, asked for from a tap); during the trial, Settings, Plan shows its end date and the same reminder. Sandbox runs subscription time fast, so the dates on screen are the ones a customer would see. To see it: sign in with the demo account below, then Practice, Unlock.
 
-Eligibility belongs to the reviewer's own sandbox Apple Account, which is not one we supply (docs/native/app-review.md:105), so the note promises neither state.
+Eligibility belongs to the reviewer's own sandbox Apple Account, which is not one we supply (docs/native/app-review.md section 2, "What a reviewer sees on it"), so the note promises neither state.
 
-**The App Review screenshot.** Today it is a 1320x2868 render of the v1 sheet (docs/native/app-review.md:216; DECISIONS #761). The listing's eight screenshots are all of a free account (docs/native/app-review.md:144); whether any shows the sheet is unknown, because `listing.md` isn't in this checkout. Check before submitting.
+**The App Review screenshot.** Today it is a 1320x2868 render of the v1 sheet (docs/native/app-review.md section 6, In-app purchase, the Group "Premium" line; DECISIONS #761). The listing's eight screenshots are all of a free account (docs/native/app-review.md section 3, "Screenshots"); whether any shows the sheet is unknown, because `listing.md` isn't in this checkout. Check before submitting.
 
 **Rollback**
 - To pull the trial: set `NEXT_PUBLIC_APP_TRIAL_COPY=off` and deploy; wait an hour (sandbox's lag; production's is unknown); then `DELETE /v1/subscriptionIntroductoryOffers/{id}` for every territory's offer. Nothing forces a page to reload after a deploy (public/sw.js is network-first for pages only, and there is no build-id check), so a sheet opened from an app kept in memory can hold the old bundle past the hour; the hour is the floor, not a guarantee. Deleting first would let a sheet that read eligibility before the change say "7 days free" over a purchase that charges at once, which is "promoting a false price" (2.3.1(a), same URL). In the order above, the only gap is R1's: v1's terms while StoreKit may still give a free week.
@@ -507,7 +508,7 @@ Eligibility belongs to the reviewer's own sandbox Apple Account, which is not on
 | Refunds | Rows with `revoked_at` set | Yes | Yes |
 | Premium from Apple | `profiles.premium_source = 'apple'` count | Yes | Yes |
 
-**What we don't count.** Paywall views. No view event exists. Adding one means changing the Privacy page in the same commit (COPY-RULES.md:133-134; app/(marketing)/privacy/page.tsx:255-262) and likely the App Privacy label (docs/native/app-review.md:211). Tester `tap` events count taps among consenting testers only (lib/tester-events.ts:6-12): a hint, not a rate.
+**What we don't count.** Paywall views. No view event exists. Adding one means changing the Privacy page in the same commit (COPY-RULES.md, True or gone; app/(marketing)/privacy/page.tsx, "Cookies and analytics") and likely the App Privacy label (docs/native/app-review.md section 6, App Privacy). Tester `tap` events count taps among consenting testers only (lib/tester-events.ts:6-12): a hint, not a rate.
 
 **How much this can tell us.** The v1 window will be short; Australia only, small numbers; no view denominator. So the comparison is a direction, not a measured lift. The first trial-to-paid figures arrive 8 days after `all`.
 

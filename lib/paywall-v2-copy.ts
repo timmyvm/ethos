@@ -88,7 +88,7 @@ export type ShelfKind = "sell" | "other" | "account" | "have" | "inPaid" | "inTr
  * account ask on the way to it, and never while a purchase is out (#775).
  * With Premium already on ("have"), the plan on another account, or a
  * purchase made, nothing on the sheet can start a trial, so it says no
- * date about one (#783), whatever StoreKit still offers.
+ * date about one (#784), whatever StoreKit still offers.
  */
 export function sheetDates(p: {
   kind: ShelfKind;
@@ -104,7 +104,7 @@ export function sheetDates(p: {
  * "How do I cancel?" by the shelf: in the trial's words under a trial
  * shelf (`cancelAnswer`), and with Premium already on, which may be a
  * free trial running, in Help's answer for a shell that draws v2
- * (app/settings/help/page.tsx): true of a trial and of a paid month (#783).
+ * (app/settings/help/page.tsx): true of a trial and of a paid month (#784).
  */
 export function sheetCancelAnswer(kind: ShelfKind, trialShelf: boolean): string {
   return cancelAnswer(trialShelf || kind === "have");

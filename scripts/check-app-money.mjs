@@ -54,7 +54,7 @@
  * One build and one run per combination (STATE.md, Checks). In every
  * combination Terms' App Store section is held to its golden
  * (scripts/golden/terms-app-store-v1.html) in each shell that sells no
- * trial, and to the trial's lines in each that does (#783).
+ * trial, and to the trial's lines in each that does (#785).
  *
  *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local NEXT_PUBLIC_SUPABASE_ANON_KEY=anon \
  *     NEXT_DIST_DIR=.next-build npx next build && NEXT_DIST_DIR=.next-build npx next start -p 3124
@@ -590,7 +590,7 @@ for (const [w, h] of [[320, 568], [375, 667], [430, 932]]) {
   await context.close();
 }
 
-// Terms' App Store section during the free trial (#783; COPY-RULES, True
+// Terms' App Store section during the free trial (#785; COPY-RULES, True
 // or gone). Where the build sells a trial in this shell (v2 drawn and the
 // trial copy on), Billing, Renewal and Cancelling say what a trial does,
 // Cancelling in Help's own sentence; everywhere else (a 1.0 shell before
@@ -1533,7 +1533,7 @@ if (V2_SHELLS.length > 0 && !GOLDEN_WRITE) {
       );
     }
     if (state.haveQuestions) {
-      // Premium already on (#783): nothing on this sheet starts a trial, so
+      // Premium already on (#784): nothing on this sheet starts a trial, so
       // nothing on it says a trial's date, though StoreKit still offers one.
       ok(`${what}: no timeline and no cancel-by line`, !(await hasLook(page, "paywall-timeline")) && !(await hasLook(page, "paywall-cancel-by")));
       const forget = await hasLook(page, "paywall-q-forget");

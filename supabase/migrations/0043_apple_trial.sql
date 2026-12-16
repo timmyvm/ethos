@@ -1,11 +1,20 @@
 -- 0043: the App Store plan's free trial (paywall v2 plan 5.3, section 9).
 --
 -- Written for paywall v2's 7-day free trial (DECISIONS #764), an App
--- Store introductory offer. Applied in production by hand, after 1.0.0
--- is approved and before the code that writes these columns reaches
--- main (plan 5.3, the deploy order), then checked with
--- scripts/check-apple-sql.mjs twice. Safe to run twice: every statement
--- looks first, and nothing here removes data.
+-- Store introductory offer. Applied in production by hand once 1.0.0 is
+-- approved and released, before the code that writes these columns
+-- reaches main (future.md, paywall v2 release step 1; plan 5.3, the
+-- deploy order). In production: apply this file, run
+-- `notify pgrst, 'reload schema';` so PostgREST's cache has the three
+-- columns before any code writes them, then read them back with step 1's
+-- read-only information_schema.columns query, which returns three rows
+-- (cancelled_in_trial_at timestamptz, nullable, no default; in_trial
+-- boolean, not null, default false; trial_started_at timestamptz,
+-- nullable, no default). scripts/check-apple-sql.mjs runs every migration
+-- on an in-memory PGlite and never reaches production: it proves this
+-- file, twice over, and is never proof of production (#773, #782, #789).
+-- Safe to run twice: every statement looks first, and nothing here
+-- removes data.
 --
 -- apple_subscriptions (0042) gains three facts, each written only by the
 -- server (lib/apple-billing.ts) from the transaction Apple signed, where

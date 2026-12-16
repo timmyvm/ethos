@@ -178,7 +178,8 @@ jobs:
           xcodebuild test-without-building \
             -project Probe.xcodeproj \
             -scheme Probe \
-            -destination "id=$UDID" \
+            -destination "platform=iOS Simulator,id=$UDID" \
+            -destination-timeout 600 \
             -derivedDataPath "$RUNNER_TEMP/probe-dd" \
             -only-testing:ProbeUITests/WindowProbe \
             -resultBundlePath "$RUNNER_TEMP/probe.xcresult" \

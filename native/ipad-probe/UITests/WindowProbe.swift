@@ -77,54 +77,60 @@ final class WindowProbe: XCTestCase {
         picture("1-open")
     }
 
+    /// The grip as Springboard names it ('resize-grabber', "Resize Ethos").
+    private func grabber() -> CGRect {
+        let g = board.otherElements.matching(identifier: "resize-grabber").firstMatch
+        let f = g.exists ? g.frame : .zero
+        note("grabber \(f)")
+        return f
+    }
+
+    /// A press at the grip's top edge, 2 points in: on 16 Dec a press
+    /// at the grip's middle, 10 points off the screen's bottom edge, did
+    /// nothing, and one just above its corner resized the window.
+    private func grip(_ g: CGRect, fallback: CGPoint) -> CGPoint {
+        g.width > 0 ? CGPoint(x: g.minX + 2, y: g.minY) : fallback
+    }
+
     func test2Corner() {
         ethos.activate()
         sleep(5)
         let screen = board.frame
         let before = frames("before drag")
-
-        // Anything on screen that names a resize grip, and where it is.
-        let tree = board.debugDescription
-        try? tree.write(to: Self.out.appendingPathComponent("springboard-tree.txt"), atomically: true, encoding: .utf8)
-        for line in tree.split(separator: "\n") where line.range(of: "resiz|grabber|handle|corner", options: [.regularExpression, .caseInsensitive]) != nil {
-            note("tree: " + line.trimmingCharacters(in: .whitespaces))
-        }
-
-        // The window opens as tall as the screen, so it cannot grow down.
-        // Drag the grip up and in, then out to the right: a window locked to
-        // the phone's shape keeps width/height the same both times; a
-        // resizable one changes it, and the app's own width leaves 375.
         let w = before.window
-        var grips: [CGPoint] = []
-        if w.width > 0, w.minX >= 0, w.maxX <= screen.width + 1 {
-            grips.append(CGPoint(x: w.maxX - 10, y: w.maxY - 10))
-        }
-        grips.append(CGPoint(x: screen.width * 0.903, y: screen.height * 0.982))
-        grips.append(CGPoint(x: screen.width * 0.915, y: screen.height * 0.99))
 
-        var now = before
-        for (i, grip) in grips.enumerated() {
-            let inward = CGPoint(x: grip.x - w.width * 0.25, y: grip.y - w.height * 0.35)
-            drag(from: grip, to: inward)
+        // In: up and to the left. A window locked to the phone's shape
+        // keeps width/height; a resizable one changes it, and the app's own
+        // width leaves 375.
+        var g = grabber()
+        var from = grip(g, fallback: CGPoint(x: screen.width * 0.903, y: screen.height * 0.982))
+        var small = before
+        for lift in [CGFloat(0), 6, 14] where small.window.size == w.size {
+            let start = CGPoint(x: from.x, y: from.y - lift)
+            drag(from: start, to: CGPoint(x: start.x - w.width * 0.25, y: start.y - w.height * 0.35))
             sleep(8)
-            now = frames("drag in \(i + 1) from \(grip) to \(inward)")
-            if now.window.size != before.window.size || now.app.size != before.app.size { break }
+            small = frames("drag in from \(start)")
         }
-        note("RESULT in: window \(before.window.size) -> \(now.window.size), shape \(shape(before.window)) -> \(shape(now.window)); app \(before.app.size) -> \(now.app.size)")
+        note("RESULT in: window \(w.size) -> \(small.window.size), shape \(shape(w)) -> \(shape(small.window)); app \(before.app.size) -> \(small.app.size)")
         picture("2-smaller")
 
-        // Now out to the right, at the same height.
-        let small = now
-        if small.window.size != before.window.size {
-            let grip = CGPoint(x: small.window.maxX - 10, y: small.window.maxY - 10)
-            drag(from: grip, to: CGPoint(x: screen.width - 3, y: grip.y))
-            sleep(8)
-            now = frames("drag out from \(grip)")
-            note("RESULT out: window \(small.window.size) -> \(now.window.size), shape \(shape(small.window)) -> \(shape(now.window)); app \(small.app.size) -> \(now.app.size)")
-            picture("3-wider")
-        } else {
-            note("RESULT out: skipped, the first drag did not move the window's size")
-        }
+        // Out to the right only, at the same height.
+        g = grabber()
+        from = grip(g, fallback: CGPoint(x: small.window.maxX - 18, y: small.window.maxY - 18))
+        drag(from: from, to: CGPoint(x: screen.width - 3, y: from.y))
+        sleep(8)
+        let side = frames("drag right from \(from)")
+        note("RESULT right: window \(small.window.size) -> \(side.window.size), shape \(shape(small.window)) -> \(shape(side.window)); app \(small.app.size) -> \(side.app.size)")
+        picture("3-right")
+
+        // Out, down and to the right, as far as the screen goes.
+        g = grabber()
+        from = grip(g, fallback: CGPoint(x: side.window.maxX - 18, y: side.window.maxY - 18))
+        drag(from: from, to: CGPoint(x: screen.width - 3, y: screen.height - 24))
+        sleep(8)
+        let big = frames("drag out from \(from)")
+        note("RESULT out: window \(side.window.size) -> \(big.window.size), shape \(shape(side.window)) -> \(shape(big.window)); app \(side.app.size) -> \(big.app.size)")
+        picture("4-out")
     }
 
     func test3Turn() {
@@ -132,6 +138,6 @@ final class WindowProbe: XCTestCase {
         XCUIDevice.shared.orientation = .landscapeLeft
         sleep(15)
         frames("landscape")
-        picture("4-landscape")
+        picture("5-landscape")
     }
 }

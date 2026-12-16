@@ -19,5 +19,8 @@ export default defineConfig({
   },
   test: {
     include: ["lib/**/*.test.ts"],
+    // `ETHOS_TEST_NOW=2027-03-01 npm test`: the suite on that day, its
+    // clock running on from there (lib/test-stubs/clock-shift.ts, #812).
+    setupFiles: process.env.ETHOS_TEST_NOW ? [path.resolve(__dirname, "lib/test-stubs/clock-shift.ts")] : [],
   },
 });

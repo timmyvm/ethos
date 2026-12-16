@@ -379,12 +379,23 @@ describe("the reminder cron", () => {
 
   it("waits inside the window for the hour the rule picks (#529)", async () => {
     const { sendHour } = await import("@/lib/send-time");
-    vi.mocked(sendHour).mockImplementation((hours) => hours[hours.length - 1]);
-    subs = [due(1)];
-    expect((await (await tick()).json()).sent).toBe(0);
-    // An hour the rule picks now rings now.
-    vi.mocked(sendHour).mockImplementation((hours) => hours[0]);
-    expect((await (await tick()).json()).sent).toBe(1);
+    /* A fixed noon (#813): from 23:00 UTC the window is that hour alone
+       (it never runs past midnight), so its last hour is its first and
+       rings at once. The rule's pick is put back however this ends: left
+       on the last hour, it held every later test in the file. */
+    vi.useFakeTimers({ toFake: ["Date"] });
+    try {
+      vi.setSystemTime(new Date(Date.UTC(2026, 10, 16, 12, 5)));
+      vi.mocked(sendHour).mockImplementation((hours) => hours[hours.length - 1]);
+      subs = [due(1)];
+      expect((await (await tick()).json()).sent).toBe(0);
+      // An hour the rule picks now rings now.
+      vi.mocked(sendHour).mockImplementation((hours) => hours[0]);
+      expect((await (await tick()).json()).sent).toBe(1);
+    } finally {
+      vi.mocked(sendHour).mockImplementation((hours) => hours[0]);
+      vi.useRealTimers();
+    }
   });
 
   it("does not ring when the done-today check fails (#143)", async () => {

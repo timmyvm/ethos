@@ -14,7 +14,7 @@
  * The spec's strings are here verbatim, as functions of the data. A
  * surface never writes its own copy of one.
  */
-import { APPLE_STATUS, PREMIUM_BACKSTOP_MS, appleStatusAt } from "./apple-plan";
+import { APPLE_STATUS, appleMayRenew, appleStatusAt } from "./apple-plan";
 import { paywallV2Here, type PaywallV2Mode } from "./app-money";
 import { inEthosShell } from "./native";
 import type { AppleRead, AppleRow, BillingRow, ProfileRow } from "./client-data";
@@ -370,12 +370,14 @@ export type SettledPlan = PlanView | { kind: "settling" };
  * that runs a code, and two kinds of paid Premium read that way for a
  * while:
  * - an App Store row past its end with auto-renew on, inside its
- *   backstop (its end plus `PREMIUM_BACKSTOP_MS`, so it can still be the
- *   Premium on the profile): Apple renewed it, or is retrying the charge,
- *   and the notice saying which has not landed (Apple retries a failed
- *   one for up to 72 h). Apple may be billing it, so it is drawn as Billed
- *   by Apple with no date, and cancelled in Apple's subscriptions, which
- *   Manage plan opens (`billedByApple`). Beside a code's Premium too:
+ *   backstop (its end plus lib/apple-plan.ts `PREMIUM_BACKSTOP_MS`, so it
+ *   can still be the Premium on the profile): Apple renewed it, or is
+ *   retrying the charge, and the notice saying which has not landed
+ *   (Apple retries a failed one for up to 72 h). Apple may be billing it
+ *   (lib/apple-plan.ts `appleMayRenew`, the rule Privacy and data's
+ *   delete confirm reads too, #811), so it is drawn as Billed by Apple
+ *   with no date, and cancelled in Apple's subscriptions, which Manage
+ *   plan opens (`billedByApple`). Beside a code's Premium too:
  *   writePaidPremium leaves a code's Premium as it is, so Apple can bill
  *   alongside one, as it did while the row ran;
  * - otherwise Premium with an end: every paid source writes one
@@ -386,10 +388,7 @@ export type SettledPlan = PlanView | { kind: "settling" };
  */
 export function settledPlan(view: PlanView, profile: ProfileRow | null | undefined, apple: AppleRead | undefined, today: Date): SettledPlan {
   if (view.kind !== "code") return view;
-  if (apple && apple !== "billed" && apple.auto_renew && !apple.revoked_at) {
-    const end = apple.expires_at ? Date.parse(apple.expires_at) : Number.NaN;
-    if (Number.isFinite(end) && end + PREMIUM_BACKSTOP_MS > today.getTime()) return billedByApple();
-  }
+  if (apple && apple !== "billed" && appleMayRenew(apple, today)) return billedByApple();
   return profile?.premium_until ? { kind: "settling" } : view;
 }
 

@@ -22,7 +22,8 @@ vi.mock("./supabase-browser", () => ({ supabaseBrowser: () => h.client }));
 
 import { readAppleBilling } from "./account-settings";
 import { APPLE_TRIAL_COLUMNS } from "./apple-plan";
-import { fetchApplePlan, resetAppleColumnsForTests } from "./client-data";
+import { fetchApplePlan, profileOf, resetAppleColumnsForTests } from "./client-data";
+import { planView, settledPlan } from "./plan-view";
 
 let db: FakeDb;
 
@@ -98,5 +99,40 @@ describe("the delete warning's read", () => {
   it("a trial cancelled in Apple's sheet bills no more", async () => {
     db.put("apple_subscriptions", trialRow({ auto_renew: false, cancelled_in_trial_at: NOW.toISOString() }));
     expect(await readAppleBilling()).toBe(false);
+  });
+
+  /*
+   * The rows can't be read (#813). The plan surfaces then read "billed"
+   * where the App Store wrote the account's Premium (fetchApplePlan), and
+   * Settings, Plan and Help say Billed by Apple while that Premium is on.
+   * The delete warning says the plan keeps billing there too, and only
+   * there: Privacy and data passes no profile to its plan, so its own
+   * plan view never reads "billed" as Apple's.
+   */
+  it("where the rows can't be read, warns exactly where Settings, Plan says Billed by Apple", async () => {
+    const at = (ms: number) => new Date(NOW.getTime() + ms).toISOString();
+    const profiles: [string, Record<string, unknown>][] = [
+      ["the App Store's Premium, on", { premium: true, premium_until: at(2 * DAY), premium_source: "apple" }],
+      ["the App Store's Premium, past its backstop", { premium: true, premium_until: at(-3_600_000), premium_source: "apple" }],
+      ["the App Store's Premium, cleared", { premium: false, premium_until: null, premium_source: null }],
+      ["a web plan's Premium", { premium: true, premium_until: at(20 * DAY), premium_source: "stripe" }],
+      ["a code's Premium", { premium: true, premium_until: null, premium_source: null }],
+    ];
+    let warned = 0;
+    for (const [name, profile] of profiles) {
+      db = fakeDb([ME]);
+      h.client = db.asClient();
+      resetAppleColumnsForTests();
+      db.put("profiles", { user_id: ME, display_name: "Tim", equipped_pose: null, ...profile });
+      const down = { code: "08006", message: "down" };
+      db.state.fail.push({ table: "apple_subscriptions", op: "select", error: down }, { table: "apple_subscriptions", op: "select", error: down });
+      const apple = await fetchApplePlan(NOW);
+      const row = profileOf({ display_name: "Tim", equipped_pose: null, premium: profile.premium, premium_until: profile.premium_until }, NOW);
+      const plan = settledPlan(planView(row, null, NOW, apple), row, apple, NOW);
+      const billedByApple = plan.kind === "apple" && plan.apple?.state === "on";
+      expect(await readAppleBilling(), name).toBe(billedByApple);
+      warned += billedByApple ? 1 : 0;
+    }
+    expect(warned).toBe(1);
   });
 });

@@ -31,7 +31,7 @@ import { forgetScoredLeft } from "./scored-left";
 import { supabaseBrowser } from "./supabase-browser";
 import { isNativeApp } from "./native";
 import { RESERVED_LINE, isGuestAccount, reservedEmail } from "./guest-address";
-import { APPLE_STATUS, appleStatusAt, type AppleSubscriptionRow } from "./apple-plan";
+import { appleMayRenew, type AppleSubscriptionRow } from "./apple-plan";
 
 /** The parts of an auth user this page reads (Supabase's `User`). */
 export interface AccountUser {
@@ -123,19 +123,19 @@ export const APPLE_BILLING = {
 export { APPLE_SUBSCRIPTIONS_URL } from "./plan-view";
 
 /**
- * Whether one of these App Store plans still bills: it renews, and Apple
- * has not ended it (running, in its grace period, or retrying a declined
- * renewal). Refunded, expired or set not to renew, it bills no more.
+ * Whether one of these App Store plans still bills: Apple may renew it
+ * (lib/apple-plan.ts `appleMayRenew`, #811). It renews, and Apple runs
+ * it (running, in its grace period, or retrying a declined renewal), or
+ * it is past its end inside its backstop with the renewal's notice on
+ * its way, which Settings, Plan draws as Billed by Apple (#809).
+ * Refunded, set not to renew, or expired past its backstop, it bills no
+ * more.
  */
 export function appleStillBills(
   rows: readonly Pick<AppleSubscriptionRow, "expires_at" | "grace_until" | "billing_retry" | "revoked_at" | "auto_renew">[],
   now: Date = new Date()
 ): boolean {
-  return rows.some((r) => {
-    if (r.auto_renew !== true || r.revoked_at) return false;
-    const status = appleStatusAt(r, now);
-    return status === APPLE_STATUS.active || status === APPLE_STATUS.gracePeriod || status === APPLE_STATUS.billingRetry;
-  });
+  return rows.some((r) => appleMayRenew(r, now));
 }
 
 /**
@@ -149,15 +149,30 @@ export const APPLE_BILLING_COLUMNS = "expires_at, grace_until, billing_retry, re
 /**
  * Whether the account signed in here has an App Store plan that still
  * bills (migration 0042 lets a session read its own rows). False when it
- * has none, when the table is not there yet, or when it cannot be read:
+ * has none, when the table is not there yet, or when nothing can be read:
  * the line only ever adds a warning, and its absence blocks nothing.
+ *
+ * Rows that cannot be read are asked of the profile, as the plan
+ * surfaces ask it (lib/client-data.ts `fetchApplePlan`'s "billed"):
+ * Premium the App Store wrote, still on, is drawn Billed by Apple on
+ * Settings, Plan and Help, so it bills here too (#813).
  */
 export async function readAppleBilling(): Promise<boolean> {
   const db = supabaseBrowser();
   if (!db) return false;
   try {
     const { data, error } = await db.from("apple_subscriptions").select(APPLE_BILLING_COLUMNS);
-    if (error || !Array.isArray(data)) return false;
+    if (error) {
+      const { data: p, error: profileError } = await db
+        .from("profiles")
+        .select("premium, premium_until, premium_source")
+        .maybeSingle();
+      const wrote = p as { premium?: unknown; premium_until?: unknown; premium_source?: unknown } | null;
+      if (profileError || wrote?.premium_source !== "apple" || wrote.premium !== true) return false;
+      const until = typeof wrote.premium_until === "string" ? Date.parse(wrote.premium_until) : null;
+      return until === null || until > Date.now();
+    }
+    if (!Array.isArray(data)) return false;
     return appleStillBills(data as unknown as AppleSubscriptionRow[]);
   } catch {
     return false;

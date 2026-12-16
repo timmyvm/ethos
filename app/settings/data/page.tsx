@@ -124,7 +124,10 @@ export default function DataPage() {
   const [withdrawing, setWithdrawing] = useState(false);
   const [withdrawFailed, setWithdrawFailed] = useState(false);
 
-  /* An App Store plan that still bills (null until read). */
+  /* An App Store plan that still bills (null until read): one Apple may
+     renew (lib/apple-plan.ts `appleMayRenew`), the rule Settings, Plan
+     and Help read, so a plan an hour past its end with auto-renew on,
+     its renewal's notice on its way, is said here as there (#811). */
   const [bills, setBills] = useState<boolean | null>(null);
   /* Opened from Settings, Account's Delete account (`?delete=1`). */
   const [fromAccount, setFromAccount] = useState(false);
@@ -159,9 +162,12 @@ export default function DataPage() {
   const lineFor = native ? appDeletePlanLine : deletePlanLine;
   const viewLine = planKnown ? lineFor(plan.view, plan.today as Date) : signedIn ? DELETE_ANY_PLAN : null;
   const deleteLine = bills && !webPlan ? null : viewLine;
-  /* The plan view says an App Store plan still bills even where its row
-     could not be read (lib/plan-view.ts, state "on"): the warning and
-     Manage subscription then show from the view, never C1's line alone. */
+  /* The plan view says a running, grace or retried App Store plan bills
+     as soon as it lands, whichever read answers first: the warning and
+     Manage subscription then show from the view, never C1's line alone.
+     This page's plan passes no profile, so its view never reads rows that
+     could not be read ("billed") as Apple's; readAppleBilling asks the
+     profile for those, as Settings, Plan does (#813). */
   const viewBills =
     planKnown && plan.view.kind === "apple" && plan.view.apple !== null && plan.view.apple.state !== "ending";
 

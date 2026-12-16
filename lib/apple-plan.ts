@@ -46,7 +46,8 @@ export const APPLE_PRODUCTS: readonly string[] = [APPLE_PREMIUM_PRODUCT];
  * Premium outlives a paid plan's paid time by this much, in case the
  * notice that ends it is lost (lib/billing.ts writePaidPremium, for
  * Stripe and the App Store alike). Here so the browser can tell when an
- * App Store row could still be the Premium on the profile (#809).
+ * App Store row could still be the Premium on the profile (#809), and
+ * when Apple may still bill one past its end (`appleMayRenew`, #811).
  */
 export const PREMIUM_BACKSTOP_MS = 3 * 24 * 60 * 60 * 1000;
 
@@ -166,6 +167,24 @@ export function appleEntitledUntil(row: Facts, now: Date): Date | null {
   }
   if (status === APPLE_STATUS.gracePeriod) return new Date(at(row.grace_until) as number);
   return null;
+}
+
+/**
+ * Whether Apple may still bill this App Store plan (#811): it renews
+ * (auto-renew on, never refunded), and Apple runs it now (active, in its
+ * grace period, or retrying a declined renewal), or it is past its end
+ * inside its backstop (its end plus `PREMIUM_BACKSTOP_MS`), Apple's
+ * notice that it renewed or is retrying the charge not yet landed (#809).
+ * The one rule for Settings, Plan and Help (lib/plan-view.ts
+ * `settledPlan`) and for the delete confirm's warning that the plan
+ * keeps billing (lib/account-settings.ts `appleStillBills`), so the
+ * three say the same of the same row.
+ */
+export function appleMayRenew(row: Facts & Pick<AppleSubscriptionRow, "auto_renew">, now: Date): boolean {
+  if (row.auto_renew !== true || row.revoked_at) return false;
+  if (appleStatusAt(row, now) !== APPLE_STATUS.expired) return true;
+  const end = at(row.expires_at);
+  return end !== null && end + PREMIUM_BACKSTOP_MS > now.getTime();
 }
 
 /** The account's App Store Premium across its rows: the latest end among the running ones, or null. */

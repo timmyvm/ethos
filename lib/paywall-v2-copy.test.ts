@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /* The spine's reads, held or failing, per test (plan 4.2's failed read). */
 const spineRead = vi.hoisted(() => ({ held: null as { created_at: string }[] | null, fetch: (): Promise<{ created_at: string }[]> => Promise.resolve([]) }));
@@ -78,6 +78,26 @@ afterEach(() => {
 
 /** Noon on a local day, as the phone reads it. */
 const at = (y: number, m: number, d: number, h = 12) => new Date(y, m - 1, d, h);
+
+/**
+ * The clock held at `day` for each test in the describe that calls it
+ * (#812). readHelpPlan and readPremiumWay read `new Date()`, and the
+ * fixtures here are dated against TODAY: on the real clock the App Store
+ * row "a week from today" ended on 23 Dec 2026, and from its backstop's
+ * end, three days on, these tests failed. Date alone: timers stay real,
+ * so the reads' ceilings run as they do. A test that fakes the timers
+ * takes this down first and starts its own clock at `day`.
+ */
+function pinClock(day: Date) {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(day);
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+}
+
 const NOW = at(2026, 12, 16, 10);
 const rows = (dates: Date[]) => dates.map((d) => ({ created_at: d.toISOString() }));
 
@@ -322,6 +342,7 @@ describe("which states say the trial's dates", () => {
  */
 describe("How do I cancel? with Premium already on, by where Premium came from", () => {
   const TODAY = new Date(2026, 11, 16, 10);
+  pinClock(TODAY);
   const ON: ProfileRow = { display_name: "Tim", premium: true, premium_until: null, equipped_pose: null };
   const STRIPE: BillingRow = {
     status: "active",
@@ -420,6 +441,7 @@ describe("How do I cancel? with Premium already on, by where Premium came from",
  */
 describe("Help's How do I cancel Premium? by where Premium came from", () => {
   const TODAY = new Date(2026, 11, 16, 10);
+  pinClock(TODAY);
   const ON: ProfileRow = { display_name: "Tim", premium: true, premium_until: null, equipped_pose: null };
   const OFF: ProfileRow = { ...ON, premium: false };
   const STRIPE: BillingRow = {
@@ -797,7 +819,8 @@ describe("Help's How do I cancel Premium? by where Premium came from", () => {
    * Help's row for good, and each of the three reads is made once.
    */
   it("a profile read that never answers ends at the page's ceiling as unknown, and each read is made once", async () => {
-    vi.useFakeTimers();
+    vi.useRealTimers();
+    vi.useFakeTimers({ now: TODAY });
     try {
       const calls = { profile: 0, billing: 0, apple: 0 };
       planRead.profile = () => {
@@ -827,7 +850,8 @@ describe("Help's How do I cancel Premium? by where Premium came from", () => {
   });
 
   it("billing and App Store reads that never answer end at the same ceiling, each made once", async () => {
-    vi.useFakeTimers();
+    vi.useRealTimers();
+    vi.useFakeTimers({ now: TODAY });
     try {
       const calls = { profile: 0, billing: 0, apple: 0 };
       const never = (key: keyof typeof calls) => () => {

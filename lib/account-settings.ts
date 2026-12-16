@@ -149,15 +149,30 @@ export const APPLE_BILLING_COLUMNS = "expires_at, grace_until, billing_retry, re
 /**
  * Whether the account signed in here has an App Store plan that still
  * bills (migration 0042 lets a session read its own rows). False when it
- * has none, when the table is not there yet, or when it cannot be read:
+ * has none, when the table is not there yet, or when nothing can be read:
  * the line only ever adds a warning, and its absence blocks nothing.
+ *
+ * Rows that cannot be read are asked of the profile, as the plan
+ * surfaces ask it (lib/client-data.ts `fetchApplePlan`'s "billed"):
+ * Premium the App Store wrote, still on, is drawn Billed by Apple on
+ * Settings, Plan and Help, so it bills here too (#813).
  */
 export async function readAppleBilling(): Promise<boolean> {
   const db = supabaseBrowser();
   if (!db) return false;
   try {
     const { data, error } = await db.from("apple_subscriptions").select(APPLE_BILLING_COLUMNS);
-    if (error || !Array.isArray(data)) return false;
+    if (error) {
+      const { data: p, error: profileError } = await db
+        .from("profiles")
+        .select("premium, premium_until, premium_source")
+        .maybeSingle();
+      const wrote = p as { premium?: unknown; premium_until?: unknown; premium_source?: unknown } | null;
+      if (profileError || wrote?.premium_source !== "apple" || wrote.premium !== true) return false;
+      const until = typeof wrote.premium_until === "string" ? Date.parse(wrote.premium_until) : null;
+      return until === null || until > Date.now();
+    }
+    if (!Array.isArray(data)) return false;
     return appleStillBills(data as unknown as AppleSubscriptionRow[]);
   } catch {
     return false;

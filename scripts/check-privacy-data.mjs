@@ -20,7 +20,10 @@
  *      notice has not landed (#809's row), still bills: Settings, Plan
  *      says Billed by Apple, and the confirm says the line over Manage
  *      subscription, in the app and on the web (#811). Past its
- *      backstop (its end plus 3 days) nothing is said.
+ *      backstop (its end plus 3 days) nothing is said. Where the rows
+ *      can't be read, Premium the App Store wrote is Billed by Apple on
+ *      Settings, Plan and keeps billing in the confirm; a web plan's
+ *      Premium says neither (#813).
  *   3. `?delete=1` opens the page with the confirm open and in view, its
  *      field focused, and its back is Account.
  *   4. Download your data in the app goes through the share sheet: the
@@ -92,7 +95,7 @@ const browser = await chromium.launch({
  * App Store rows. `share`: in the app, whether the web view has a share
  * sheet that takes files ("files"), one without files ("text"), or none.
  */
-async function open({ native = false, theme = "light", consent = true, apple = [], premium = null, share = "files", size = [390, 844] } = {}) {
+async function open({ native = false, theme = "light", consent = true, apple = [], appleDown = false, premium = null, source = "apple", share = "files", size = [390, 844] } = {}) {
   resetPlan("free");
   const account = { meta: consent ? { ai_consent: { v: VERSION, at: days(-3) } } : {}, writes: [], refreshes: 0 };
   const wire = { analyze: [], deletes: 0, appleOpened: [] };
@@ -126,10 +129,13 @@ async function open({ native = false, theme = "light", consent = true, apple = [
       account.refreshes += 1;
       return route.fulfill(json({ ...session, access_token: tokenFor(account.meta, account.refreshes), refresh_token: `r${account.refreshes + 1}`, user: user() }));
     }
-    if (url.pathname.startsWith("/rest/v1/apple_subscriptions")) return route.fulfill(json(apple));
-    // `premium`: Premium the App Store wrote, to its end (writePaidPremium), as app-store-stub's `apple` does.
+    // `appleDown`: the App Store rows can't be read (#813); a 500, which supabase-js does not retry (a 503 it retries for seconds).
+    if (url.pathname.startsWith("/rest/v1/apple_subscriptions")) {
+      return route.fulfill(appleDown ? json({ code: "08006", message: "down" }, 500) : json(apple));
+    }
+    // `premium`: Premium a paid plan wrote, to its end (writePaidPremium), as app-store-stub's `apple` does; `source` names the plan.
     if (premium && url.pathname.startsWith("/rest/v1/profiles") && req.method() === "GET") {
-      const p = { display_name: "Timothy", premium: true, premium_until: premium, premium_source: "apple", equipped_pose: null };
+      const p = { display_name: "Timothy", premium: true, premium_until: premium, premium_source: source, equipped_pose: null };
       return route.fulfill(json(/vnd\.pgrst\.object/.test(req.headers()["accept"] ?? "") ? p : [p]));
     }
     return supabaseRoute(route);
@@ -344,6 +350,43 @@ for (const [native, theme] of [[true, "light"], [true, "dark"], [false, "light"]
   ok(`${where} ${theme}: with no "ends now" line and no "Plan ended" beside it`, !/ends now too|ended/i.test(card), card.slice(0, 200));
   await shot(page, `${where}-lapsedrenews-confirm-${theme}`);
   ok(`${where} ${theme}: no page errors (an hour past its end)`, errors.length === 0, errors.join(" | "));
+  await context.close();
+}
+/*
+ * The App Store rows can't be read (#813). Settings, Plan reads "billed"
+ * where the App Store wrote the Premium that is on (lib/client-data.ts
+ * `fetchApplePlan`) and says Billed by Apple, so the delete confirm says
+ * the plan keeps billing, over Manage subscription. Before, the page's
+ * plan, read with no profile, never read "billed" as Apple's, and the
+ * warning's own read gave up: neither was said.
+ */
+for (const [native, theme] of [[true, "light"], [false, "dark"]]) {
+  const where = native ? "app" : "web";
+  const { context, page, errors } = await open({ native, theme, appleDown: true, premium: days(2) });
+  await page.goto(`${BASE}/settings/plan`, { waitUntil: "networkidle" });
+  await page.waitForFunction(() => /Billed by Apple|from a code|updating|Free/.test(document.querySelector("main")?.textContent ?? ""), null, { timeout: 10000 }).catch(() => {});
+  const planText = await mainText(page);
+  ok(`${where} ${theme}: the App Store rows unreadable, Settings, Plan says Billed by Apple`, /Billed by Apple/.test(planText), planText.slice(0, 200));
+  await openData(page);
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await sleep(700);
+  const card = (await page.locator("#delete-confirm").locator("xpath=ancestor::div[contains(@class,'card')]").innerText()).replace(/\s+/g, " ");
+  ok(`${where} ${theme}: and the delete confirm says it keeps billing once, over Manage subscription, before DELETE is typed`,
+    count(card, APPLE_LINE) === 1 && card.indexOf(APPLE_LINE) < card.indexOf("Manage subscription") && card.indexOf("Manage subscription") < card.indexOf("Type DELETE"),
+    card.slice(0, 260));
+  await shot(page, `${where}-rowsdown-confirm-${theme}`);
+  ok(`${where} ${theme}: no page errors (rows unreadable)`, errors.length === 0, errors.join(" | "));
+  await context.close();
+}
+{
+  // The rows unreadable and Premium a web plan wrote: Apple bills nothing, and nothing is said.
+  const { context, page, errors } = await open({ native: false, appleDown: true, premium: days(20), source: "stripe" });
+  await openData(page);
+  await page.getByRole("button", { name: "Delete my account" }).click();
+  await sleep(600);
+  const text = await mainText(page);
+  ok("the App Store rows unreadable beside a web plan's Premium: no warning and no Manage subscription", !text.includes(APPLE_LINE) && (await page.getByRole("button", { name: "Manage subscription" }).count()) === 0, text.slice(-260));
+  ok("no page errors (rows unreadable, a web plan)", errors.length === 0, errors.join(" | "));
   await context.close();
 }
 {

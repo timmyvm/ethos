@@ -162,9 +162,12 @@ export default function DataPage() {
   const lineFor = native ? appDeletePlanLine : deletePlanLine;
   const viewLine = planKnown ? lineFor(plan.view, plan.today as Date) : signedIn ? DELETE_ANY_PLAN : null;
   const deleteLine = bills && !webPlan ? null : viewLine;
-  /* The plan view says an App Store plan still bills even where its row
-     could not be read (lib/plan-view.ts, state "on"): the warning and
-     Manage subscription then show from the view, never C1's line alone. */
+  /* The plan view says a running, grace or retried App Store plan bills
+     as soon as it lands, whichever read answers first: the warning and
+     Manage subscription then show from the view, never C1's line alone.
+     This page's plan passes no profile, so its view never reads rows that
+     could not be read ("billed") as Apple's; readAppleBilling asks the
+     profile for those, as Settings, Plan does (#813). */
   const viewBills =
     planKnown && plan.view.kind === "apple" && plan.view.apple !== null && plan.view.apple.state !== "ending";
 

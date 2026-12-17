@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Skeleton, SkeletonRegion } from "@/components/ui/Skeleton";
 import { ACTION_CLASS, DISABLED_CLASS, INPUT_CLASS } from "@/lib/ui";
@@ -11,6 +11,7 @@ import { firstRun } from "@/lib/onboarding";
 import { computeStreak } from "@/lib/streak";
 import {
   EXISTING_COPY,
+  existingLine,
   MIN_PASSWORD,
   carriedEmail,
   sessionState,
@@ -24,6 +25,9 @@ import { useGoogleSignIn } from "@/lib/use-oauth-return";
 import { AppleButton, useAppleSignIn } from "@/components/AppleButton";
 import { googleOffered } from "@/lib/apple-auth";
 import { useNativeApp } from "@/lib/use-native";
+import { useSocialBrowser } from "@/lib/use-in-app";
+import { GOOGLE_IN_BROWSER } from "@/lib/in-app";
+import { walkOnlyHere } from "@/lib/walk-carry";
 import { landAfterAuth, noteFor } from "@/lib/auth-landing";
 import { asksForPaywall, authHref, useNextPath } from "@/lib/use-paywall-return";
 import { AGE_STOP, readUnderAge } from "@/lib/age-gate";
@@ -152,8 +156,17 @@ export function AuthForm({
    */
   const apple = useAppleSignIn(mode, next);
   const native = useNativeApp();
-  const showGoogle = googleOffered(native);
+  /* Another app's browser (TikTok, Instagram...): Google refuses to sign
+     in there (lib/in-app.ts `socialBrowser`), so no Google key and no
+     divider. Never in the shell, never in Safari or Chrome. */
+  const inApp = useSocialBrowser();
+  const showGoogle = googleOffered(native) && inApp === null;
   const social = apple.here || showGoogle;
+  /* A walk finished here that no account has heard: a new visitor
+     (lib/walk-carry.ts `walkOnlyHere`, review R2-4). Read before paint,
+     with `inApp`, so the Google line below never shows and then goes. */
+  const [walkHere, setWalkHere] = useState(false);
+  useLayoutEffect(() => setWalkHere(walkOnlyHere()), []);
   /*
    * The way back, read after mount as `next` is: localStorage has no
    * server answer. A stranger (firstRun) goes back to the introduction,
@@ -350,7 +363,12 @@ export function AuthForm({
               {emailOnly
                 ? " Open it, set your password, and the account is live."
                 : thenSignIn
-                  ? " Open it, then sign in."
+                  ? /* Inside another app's browser, Mail opens the link
+                       in the phone's own, and the walk rides in it
+                       (lib/walk-carry.ts): that is where they carry on. */
+                    inApp !== null
+                    ? " Open it and you carry on in your browser."
+                    : " Open it, then sign in."
                   : " Open it and your account is live."}
             </p>
           )}
@@ -366,12 +384,23 @@ export function AuthForm({
               {note}
             </p>
           )}
+          {/* In another app's browser the way on is the link, so the
+              sign-in here is the quiet second door under the lines, never
+              the screen's one button pointing the other way (review R1-5). */}
+          {thenSignIn && inApp !== null && !resent && (
+            <Link
+              href={withEmail(authHref("signin", next), email)}
+              className="text-link mt-3 inline-flex min-h-11 items-center self-start"
+            >
+              Or sign in here
+            </Link>
+          )}
           {/* Nothing to type here, so the tap sits at the bottom, under
               the thumb (auth-11). With no session on this device the
               floor would only ask for an account again, so the tap is
               the sign-in the confirmed account needs. */}
           <div className="mt-auto pt-8">
-            {thenSignIn ? (
+            {thenSignIn && inApp !== null && !resent ? null : thenSignIn ? (
               <Link href={withEmail(authHref("signin", next), email)} className={ACTION_CLASS}>
                 Sign in
               </Link>
@@ -588,10 +617,13 @@ export function AuthForm({
               </p>
             )}
 
+            {/* In another app's browser, without the Google clause: there
+                is no Google key here, and the line under the card says
+                where Google works (review R3-2). */}
             {error ? (
-              <FormError>{error}</FormError>
+              <FormError>{existingLine(error, inApp !== null)}</FormError>
             ) : (
-              signingIn && <FormNote>{EXISTING_COPY.ask}</FormNote>
+              signingIn && <FormNote>{existingLine(EXISTING_COPY.ask, inApp !== null)}</FormNote>
             )}
 
             <button
@@ -611,6 +643,17 @@ export function AuthForm({
             </button>
           </form>
         </div>
+
+        {/* Where Google works, for an account that already exists: the
+            sign-in, or a sign-up that met one. Never under a new account's
+            form, and never on a sign-in this browser's own new walk
+            reached (the door's Sign in, "Already have one?"): the browser
+            that line opens has none of the walk, so a new Google account
+            there starts at the door again, and the inbox link carries the
+            walk instead (review R1-1, R2-4). */}
+        {inApp !== null && ((mode === "signin" && !walkHere) || signingIn) && (
+          <p className="mt-4 text-center text-caption text-stone-500 text-pretty">{GOOGLE_IN_BROWSER}</p>
+        )}
 
         {/* "Already have one? Sign in" is what the form has become, so
             it goes while it is that; another email brings it back. */}

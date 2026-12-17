@@ -1,3 +1,5 @@
+import { webAnalyticsOn } from "@/lib/web-analytics";
+
 /**
  * Settings' Help page (#479): a short FAQ and what changed lately, in
  * plain words. Every answer is checked against the code that makes it
@@ -201,6 +203,8 @@ export const STORED: {
     { label: "Your answers", note: "What you told the introduction, and the plan built from it." },
     // "Your picture", not "the pose you wear": since #488 it is a photo or a pose, and a photo is kept in the private avatars bucket (app/api/avatar).
     { label: "Your account", note: "Your email, your name, your picture and your plan." },
+    // lib/first-touch.ts: the utm_ tags and the in-app browser's name, kept by a web sign-up (user_metadata.first_touch). The privacy page's What we store.
+    { label: "Where you came from", note: "On the web: the tag on the link that brought you, and the app it opened in." },
     // The web's push (app/api/push). The app's reminder is booked on the phone (lib/native-reminders.ts), below.
     { label: "Reminders", note: "On the web, if they're on: where to send them, the hour and your time zone." },
     { label: "Request times", note: "Kept two days, to stop abuse." },
@@ -219,6 +223,7 @@ export const STORED: {
     { label: "Stripe", note: "Takes payments on the web. Ethos never sees your card." },
     // lib/native-store.ts (in-app purchase) and lib/apple-auth.ts (Sign in with Apple, plan C2); the privacy page's Payments and Who touches the data.
     { label: "Apple", note: "Takes payments in the app and runs Sign in with Apple." },
-    { label: "Vercel", note: "Runs the app." },
+    // lib/web-analytics.ts: visit counts only on a build with NEXT_PUBLIC_WEB_ANALYTICS=1, and only on the web.
+    { label: "Vercel", note: webAnalyticsOn() ? "Runs the app, and counts page visits on the web." : "Runs the app." },
   ],
 };

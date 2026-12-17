@@ -15,12 +15,14 @@ import {
   callbackProblem,
   callbackScreen,
   callbackWelcome,
+  confirmsSignUp,
   forgetOAuthAttempt,
   freshAccount,
   fromAppLink,
   FROM_APP_COPY,
   readOAuthAttempt,
   resentLink,
+  sessionFromLink,
   settingsLanding,
   waitForAccount,
   SETTINGS_ACCOUNT,
@@ -31,6 +33,8 @@ import { readAccount } from "@/lib/account-settings";
 import { finishedWithin, INTRO_PATH } from "@/lib/auth-landing";
 import { SWITCHED_KEY } from "@/lib/google-taken";
 import { supabaseBrowser } from "@/lib/supabase-browser";
+import { dropWalkFromAddress, takeWalkFromLink, takesCarriedWalk } from "@/lib/walk-carry";
+import { firstTouchForAccount, keepsGoogleTouch } from "@/lib/first-touch";
 
 /**
  * Where an email-confirmation link and a Google round trip land.
@@ -86,19 +90,25 @@ export default function CallbackPage() {
   useEffect(() => {
     let live = true;
     const href = window.location.href;
+    const search = window.location.search;
+    /* A web sign-up's link carries its finished walk (site audit F2):
+       off the address bar at once, before the session is read, so the
+       answers never sit there while it is (review R1-4). Read below
+       from `search`. The session's own hash stays for the client. */
+    dropWalkFromAddress(window);
     const tried = readOAuthAttempt();
-    const again = resentLink(window.location.search);
+    const again = resentLink(search);
     const fromSettings = settingsLanding(href);
     setAttempt(tried);
     setResent(again);
     setLanding(fromSettings);
-    setOutsideApp(fromAppLink(window.location.search) && !isNativeApp());
+    setOutsideApp(fromAppLink(search) && !isNativeApp());
     try {
       setSwitched(sessionStorage.getItem(SWITCHED_KEY) !== null);
     } catch {}
     // The link or Google's redirect carries it; a redirect that dropped
     // the query still has it in the page the attempt began on.
-    setNext(nextFrom(window.location.search) ?? nextFrom(tried?.from));
+    setNext(nextFrom(search) ?? nextFrom(tried?.from));
     // A sign-up that met an account is covered by GoogleTakenSwitch while
     // it signs in with it (#414); the taken screen is what is under it.
     const screen = callbackScreen(callbackProblem(href));
@@ -131,12 +141,30 @@ export default function CallbackPage() {
           // Testing joined on the session this sign-in replaced: Google's
           // waits in this tab, a resent link's on this device (lib/auth.ts).
           void (again ? carryKeptForLink() : carryStashed());
-          /* Whether this account has done the introduction (#497), and
-             whether it was made just now, before anything is said: the
-             line and the way on are drawn once, right. */
-          void Promise.all([finishedWithin(), signedInUser()]).then(([finished, user]) => {
+          /* Whether the account was made just now, first; then whether it
+             has done the introduction (#497): the line and the way on are
+             drawn once, right. */
+          void signedInSession().then(async (session) => {
             if (!live) return;
-            setState({ at: "ok", email: s.email, onboard: finished === false, fresh: freshAccount(user) });
+            const user = session?.user ?? null;
+            const fresh = freshAccount(user);
+            /* The walk a web sign-up's own link carries (site audit F2),
+               written in the browser Mail opened before the question
+               below, so its answers go up to the new account and the way
+               on is the first recording. Only when the session in use is
+               the one that link brought, never one already signed in here,
+               and only when it has just confirmed the sign-up, however
+               long the mail took (review R1-3, R2-1, R3-1,
+               lib/walk-carry.ts). */
+            const fromLink = sessionFromLink(href, session);
+            const confirmed = confirmsSignUp(href, user);
+            if (takesCarriedWalk({ native: isNativeApp(), fromLink, google: tried !== null, confirmed })) takeWalkFromLink(search);
+            /* A new Google account keeps where this browser came from,
+               as an email sign-up does at signUp (site audit F3). */
+            if (keepsGoogleTouch({ fresh, google: tried !== null, resent: again })) void keepFirstTouch();
+            const finished = await finishedWithin();
+            if (!live) return;
+            setState({ at: "ok", email: s.email, onboard: finished === false, fresh });
           });
         } else {
           // Back from Google with nothing to show for it is a Google
@@ -356,10 +384,23 @@ function GoogleTile() {
   );
 }
 
-/** The signed-in user as the session holds it, identities included. */
-async function signedInUser() {
+/**
+ * Where this browser came from, onto a Google account made just now: one
+ * write of the account's own metadata, web only, and only when this
+ * browser noted a first touch (lib/first-touch.ts).
+ */
+async function keepFirstTouch() {
+  const keep = firstTouchForAccount(navigator.userAgent, isNativeApp());
+  if (!("first_touch" in keep)) return;
+  const db = supabaseBrowser();
+  if (!db) return;
+  await db.auth.updateUser({ data: keep }).catch(() => undefined);
+}
+
+/** The session in use, its token and its user (identities included). */
+async function signedInSession() {
   const db = supabaseBrowser();
   if (!db) return null;
   const { data } = await db.auth.getSession().catch(() => ({ data: { session: null } }));
-  return data.session?.user ?? null;
+  return data.session ?? null;
 }

@@ -3,11 +3,12 @@ import type { Metadata } from "next";
 import { MarketingHeader, MarketingLink } from "@/components/MarketingBack";
 import { TermsBilling } from "@/components/TermsBilling";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { OG_BASE } from "@/lib/og";
 
 export const metadata: Metadata = {
   title: "Terms · Ethos",
   description: "The deal between you and Ethos, in plain words.",
-  openGraph: {
+  openGraph: { ...OG_BASE,
     title: "Terms · Ethos",
     description: "The deal between you and Ethos, in plain words.",
   },

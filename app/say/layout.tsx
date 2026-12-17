@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AiConsentGate } from "@/components/AiConsentGate";
+import { OG_BASE } from "@/lib/og";
 
 /* Metadata for a client page: the segment layout is the App Router's
  * place to declare it. Its one thing of its own is the gate that asks
@@ -8,7 +9,7 @@ import { AiConsentGate } from "@/components/AiConsentGate";
 export const metadata: Metadata = {
   title: "Say it better · Ethos",
   description: "Better ways to say what you said in your recordings, and how many you now say on your own.",
-  openGraph: {
+  openGraph: { ...OG_BASE,
     title: "Say it better · Ethos",
     description: "Better ways to say what you said in your recordings, and how many you now say on your own.",
   },

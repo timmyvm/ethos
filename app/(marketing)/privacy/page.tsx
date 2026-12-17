@@ -2,12 +2,14 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { MarketingHeader, MarketingLink } from "@/components/MarketingBack";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { webAnalyticsOn } from "@/lib/web-analytics";
+import { OG_BASE } from "@/lib/og";
 
 export const metadata: Metadata = {
   title: "Privacy · Ethos",
   description:
     "What Ethos records, where it goes, and what never leaves your device.",
-  openGraph: {
+  openGraph: { ...OG_BASE,
     title: "Privacy · Ethos",
     description:
       "What Ethos records, where it goes, and what never leaves your device.",
@@ -53,6 +55,20 @@ function Lead({ children }: { children: React.ReactNode }) {
  *  - no advertising trackers or third-party cookies; Vercel Speed
  *    Insights (app/layout.tsx, @vercel/speed-insights) times page loads
  *    without cookies
+ *  - Vercel Web Analytics (lib/web-analytics.ts, components/WebAttribution.tsx):
+ *    loaded only when NEXT_PUBLIC_WEB_ANALYTICS=1 was set for the build,
+ *    only in a browser, never in the shell; every page address cut to its
+ *    path and utm_ tags before it is sent. Its sentences below are drawn
+ *    only when that switch is on (`counted`)
+ *  - where a web visit came from (lib/first-touch.ts): the four utm_ tags
+ *    and the in-app browser's name (lib/in-app.ts), noted once in
+ *    localStorage `ethos.first-touch`, kept as user_metadata.first_touch
+ *    by createAccount's signUp (lib/auth.ts) and, for a new Google
+ *    account, by app/auth/callback updateUser; never in the shell
+ *  - the walk in the confirmation link (lib/walk-carry.ts): a web
+ *    sign-up's emailRedirectTo carries the seven answers and the pact as
+ *    `walk=`, written to the browser that opens it, then taken off the
+ *    address
  *  - the introduction's answers: supabase/migrations/0009_onboarding.sql
  *    and 0010 (age band, goal, up to three pains, level, context, the
  *    reminder hour, the plan built from them), moved from the device to
@@ -120,6 +136,8 @@ function Lead({ children }: { children: React.ReactNode }) {
  *    account is deleted (Apple's rule), and only once the key is set
  */
 export default function Privacy() {
+  /* Vercel Web Analytics is named only on a build that loads it. */
+  const counted = webAnalyticsOn();
   return (
     <main className="px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-7">
       {/* Static for a stranger (back to the landing page); back to
@@ -131,7 +149,7 @@ export default function Privacy() {
       >
         <MarketingHeader title="Privacy" />
       </Suspense>
-      <p className="mt-2 text-caption text-stone-400">Last updated 14 December 2026</p>
+      <p className="mt-2 text-caption text-stone-400">Last updated 16 December 2026</p>
 
       <p className="mt-5 text-read text-stone-800">
         You record yourself, the recording gets measured, you get feedback.
@@ -211,6 +229,14 @@ export default function Privacy() {
           your Apple Account.
         </li>
         <li>
+          <Lead>Where you came from.</Lead> On the web only: the campaign
+          tag on the link that first brought you (the utm part of the
+          address), and the app whose browser opened it, such as Instagram
+          or TikTok. Your device notes it once, and an account made there
+          keeps it, so we can count which posts bring people to Ethos. The
+          iPhone app notes neither.
+        </li>
+        <li>
           <Lead>Reminders.</Lead> On the web, if you turn them on: the
           address we send them to, the hour you chose, and your time zone.
           A reminder set in the iPhone app stays on the phone, and so does
@@ -266,7 +292,10 @@ export default function Privacy() {
       <p className={READ}>
         Ethos runs no advertising trackers and sets no third-party cookies.
         Vercel Speed Insights measures how fast each page loads, without
-        cookies. Your sign-in session is kept in your device&apos;s own
+        cookies.
+        {counted &&
+          " On the web, Vercel Web Analytics counts visits to each page, with the site and campaign tag that sent you, your country, browser, operating system and device type, also without cookies."}{" "}
+        Your sign-in session is kept in your device&apos;s own
         storage by Supabase, our database and login provider. Testers also
         send their usage, device and error details to our own server, as
         the Testers section says.
@@ -277,7 +306,7 @@ export default function Privacy() {
         Five processors, each doing one job: Supabase (accounts, database and
         audio storage), OpenAI (transcription), Anthropic (feedback), Stripe
         (payments), and Vercel (hosting, with standard server logs and page
-        load timings). Three more take part only if you use them. Apple, in
+        load timings{counted ? ", and visit counts on the web" : ""}). Three more take part only if you use them. Apple, in
         the iPhone app, takes payment for Premium and, if you sign in with
         Apple, confirms who you are. Google, when
         you sign in with it, confirms who you are and learns that you use
@@ -314,7 +343,10 @@ export default function Privacy() {
       <p className={READ}>
         The introduction asks its questions before you have an account.
         Your answers stay on your device until you make one, then they are
-        saved to it. Ethos asks for the account before your first recording.
+        saved to it. On the web, the email that confirms a new account
+        carries them in its link, so they reach the account in whichever
+        browser opens it. Ethos asks for the account before your first
+        recording.
       </p>
       <p className={READ}>
         A few people have a guest session in their browser from before

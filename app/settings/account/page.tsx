@@ -14,6 +14,8 @@ import { useAppleSignInHere } from "@/components/AppleButton";
 import { GuestSignOut, useAppleBilling } from "@/components/settings/GuestSignOut";
 import { haptic } from "@/lib/haptics";
 import { useNativeApp } from "@/lib/use-native";
+import { useSocialBrowser } from "@/lib/use-in-app";
+import { GOOGLE_IN_BROWSER } from "@/lib/in-app";
 import { onBackWithoutFinishing } from "@/lib/google-taken";
 import { SIGNED_OUT_HOME } from "@/lib/account-gate";
 import { forgetPlanHint } from "@/lib/plan-hint";
@@ -43,7 +45,11 @@ export default function AccountPage() {
   const { account, reread } = useAccount();
   const native = useNativeApp();
   const appleHere = useAppleSignInHere();
-  const showGoogle = googleOffered(native);
+  /* Another app's browser refuses Google (lib/in-app.ts `socialBrowser`),
+     so its row would open a refusal: the line under the ways in says
+     where Google works instead (review R1-6). Never in the shell. */
+  const inApp = useSocialBrowser();
+  const showGoogle = googleOffered(native) && inApp === null;
   const bills = useAppleBilling();
   const [linkingApple, setLinkingApple] = useState(false);
   const [appleError, setAppleError] = useState<string | null>(null);
@@ -166,7 +172,10 @@ export default function AccountPage() {
             <LinkRow href="/settings/account/password" label={account.password ? "Change password" : "Set a password"} />
           </Section>
 
-          <Section title="Ways to sign in">
+          <Section
+            title="Ways to sign in"
+            footer={!account.google && googleOffered(native) && inApp !== null ? GOOGLE_IN_BROWSER : undefined}
+          >
             <InfoRow label="Email and password" value={account.password ? "On" : "Not set"} />
             {/* Apple over Google, as on the sign-in screens (plan C2). Its
                 row carries no logo: Apple's mark is for Apple's button. */}

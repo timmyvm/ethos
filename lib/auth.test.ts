@@ -9,6 +9,8 @@ const fake = vi.hoisted(() => ({
   updateError: null as null | { message: string },
   /** Where each call asked the auth server to send the person back. */
   redirects: [] as { call: string; to: string | undefined }[],
+  /** The user metadata each sign-up asked to keep. */
+  signUpData: [] as unknown[],
 }));
 vi.mock("./supabase-browser", () => ({
   supabaseBrowser: () => ({
@@ -26,8 +28,9 @@ vi.mock("./supabase-browser", () => ({
         fake.redirects.push({ call: "updateUser", to: o?.emailRedirectTo });
         return { error: fake.updateError };
       },
-      signUp: async (a: { options?: { emailRedirectTo?: string } }) => {
+      signUp: async (a: { options?: { emailRedirectTo?: string; data?: unknown } }) => {
         fake.redirects.push({ call: "signUp", to: a.options?.emailRedirectTo });
+        fake.signUpData.push(a.options?.data);
         return { error: null };
       },
       getSession: async () => ({ data: { session: { access_token: "tok" } } }),
@@ -60,6 +63,9 @@ import { EMAIL_ASKED_KEY, emailAskedFor } from "./account-gate";
 import { CUE_KEY, WARMUP_SKIPPED_KEY } from "./cue-keys";
 import { KEPT_STORE } from "./held";
 import { SAY_KEY } from "./say-keys";
+import { EMPTY_ANSWERS, writeOnboarding, type Answers } from "./answers";
+import { PACT_MARK, WALK_PARAM, decodeWalk } from "./walk-carry";
+import { FIRST_TOUCH_KEY } from "./first-touch";
 
 describe("password rules", () => {
   it("asks for length, and no composition rule", () => {
@@ -442,5 +448,71 @@ describe("the password page, after a save link", () => {
     expect(resetReady(anon, false, fine)).toBe(false);
     expect(resetReady(real, false, fine)).toBe(true);
     expect(resetReady(out, true, fine)).toBe(false);
+  });
+});
+
+/*
+ * Review R1-2: the walk in a web sign-up's link (site audit F2) and the
+ * first touch it keeps (F3) had no test that could fail; the redirect
+ * test above holds only because its storage has no finished walk. These
+ * run createAccount itself, on the web and in the shell.
+ */
+describe("a sign-up's link and metadata, web and shell (site audit F2, F3)", () => {
+  const IG =
+    "Mozilla/5.0 (iPhone; CPU iPhone OS 26_5_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/23F84 Instagram 444.0.0.31.65 (iPhone18,3; iOS 26_5_2; en_US; en; scale=3.00; 1206x2622; IABMV/1; 1047335181) NW/7 Safari/604.1";
+  const SHELL = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_5_2 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 EthosApp/1.0.1";
+  const ZOE: Answers = { ...EMPTY_ANSWERS, name: "Zoë", ageBand: "18_24", pains: ["rushing", "fillers"], level: "some" };
+  const TOUCH = { source: "instagram", medium: "social", campaign: "p01", content: "hook2", app: "Instagram" };
+  const disk = new Map<string, string>();
+  /** A browser that walked the introduction to the end, pact made, from a tagged post. */
+  const walked = (ua: string, native: boolean) => {
+    disk.clear();
+    fake.redirects = [];
+    fake.signUpData = [];
+    vi.stubGlobal("localStorage", {
+      getItem: (k: string) => disk.get(k) ?? null,
+      setItem: (k: string, v: string) => void disk.set(k, v),
+      removeItem: (k: string) => void disk.delete(k),
+    });
+    vi.stubGlobal("sessionStorage", { getItem: () => null, setItem: () => {}, removeItem: () => {} });
+    vi.stubGlobal("navigator", { userAgent: ua });
+    vi.stubGlobal("window", {
+      location: { pathname: "/signup", search: "", origin: "https://speakethos.com" },
+      ...(native ? { Capacitor: { isNativePlatform: () => true, getPlatform: () => "ios" } } : {}),
+    });
+    writeOnboarding({ answers: ZOE, step: 7, done: true });
+    disk.set(PACT_MARK, "2026-12-16T09:00:00.000Z");
+    disk.set(FIRST_TOUCH_KEY, JSON.stringify(TOUCH));
+  };
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    fake.redirects = [];
+    fake.signUpData = [];
+  });
+
+  it("on the web, the link carries the finished walk and the account keeps the first touch", async () => {
+    walked(IG, false);
+    expect(await createAccount("zoe@example.com", "correct horse 42")).toMatchObject({ ok: true, checkInbox: true });
+    const to = new URL(fake.redirects[0].to!);
+    expect(to.pathname).toBe("/auth/callback");
+    expect(to.searchParams.get("from")).toBeNull();
+    expect(decodeWalk(to.searchParams.get(WALK_PARAM))).toEqual({ answers: ZOE, promised: true });
+    expect(fake.signUpData[0]).toEqual({ first_touch: TOUCH });
+  });
+
+  it("in the shell, the link says from=app, carries no walk, and the account keeps nothing", async () => {
+    walked(SHELL, true);
+    expect(await createAccount("zoe@example.com", "correct horse 42")).toMatchObject({ ok: true, checkInbox: true });
+    const to = new URL(fake.redirects[0].to!);
+    expect(to.searchParams.get("from")).toBe("app");
+    expect(to.searchParams.has(WALK_PARAM)).toBe(false);
+    expect(fake.signUpData[0]).toEqual({});
+  });
+
+  it("by the bridge alone, whatever the agent says", async () => {
+    walked(IG, true);
+    await createAccount("zoe@example.com", "correct horse 42");
+    expect(new URL(fake.redirects[0].to!).searchParams.has(WALK_PARAM)).toBe(false);
+    expect(fake.signUpData[0]).toEqual({});
   });
 });

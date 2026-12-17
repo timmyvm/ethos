@@ -22,7 +22,9 @@ import { firstRunBootScript, walkBootScript } from "@/lib/walk-boot";
 import { SplashLift } from "@/components/SplashLift";
 import { NativeShell } from "@/components/NativeShell";
 import { SoundUnlock } from "@/components/SoundUnlock";
-import { SpeedInsights } from "@vercel/speed-insights/next";
+import { SpeedVitals } from "@/components/SpeedVitals";
+import { WebAttribution } from "@/components/WebAttribution";
+import { OG_BASE, OG_IMAGE } from "@/lib/og";
 import "./globals.css";
 
 /*
@@ -68,28 +70,21 @@ export const metadata: Metadata = {
   description:
     "Practice being worth listening to. Five minutes of practice a day, measured against timestamps, not vibes.",
   icons: { apple: "/apple-touch-icon.png" },
+  /* Every segment spreads the same base under its own title (lib/og.ts),
+     so each page's link card keeps the picture. */
   openGraph: {
-    siteName: "Ethos",
-    type: "website",
+    ...OG_BASE,
     url: "/",
     title: "Ethos: practice being worth listening to",
     description:
       "Five minutes of practice a day, measured against timestamps, not vibes.",
-    images: [
-      {
-        url: "/og.png",
-        width: 1200,
-        height: 630,
-        alt: "Ethos. Practice being worth listening to.",
-      },
-    ],
   },
   twitter: {
     card: "summary_large_image",
     title: "Ethos: practice being worth listening to",
     description:
       "Five minutes of practice a day, measured against timestamps, not vibes.",
-    images: ["/og.png"],
+    images: [{ url: OG_IMAGE.url, alt: OG_IMAGE.alt }],
   },
 };
 
@@ -178,8 +173,13 @@ export default function RootLayout({
         {/* What a sign-in just did, once, on the page it landed on (#497). */}
         <AuthNote />
         {/* DESIGN.md: speed is the loudest signal. Vercel's Speed
-            Insights is where the field numbers for that claim land. */}
-        <SpeedInsights />
+            Insights is where the field numbers for that claim land, each
+            address cut to its path and campaign tags first. */}
+        <SpeedVitals />
+        {/* Where a web visitor came from, and page visits when the
+            switch is on (lib/first-touch.ts, lib/web-analytics.ts). Web
+            only: nothing in the iPhone app. */}
+        <WebAttribution />
       </body>
     </html>
   );

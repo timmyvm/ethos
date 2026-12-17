@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { AiConsentGate } from "@/components/AiConsentGate";
+import { OG_BASE } from "@/lib/og";
 
 /* Metadata for a client page: the segment layout is the App Router's
  * place to declare it. Its one thing of its own is the gate that asks
@@ -11,7 +12,7 @@ const description = "Speak to one prompt for about a minute. Ethos measures your
 export const metadata: Metadata = {
   title: "Take the floor · Ethos",
   description,
-  openGraph: { title: "Take the floor · Ethos", description },
+  openGraph: { ...OG_BASE, title: "Take the floor · Ethos", description },
 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {

@@ -9,6 +9,7 @@ import { GOOGLE_BUTTON, GoogleMark } from "@/components/AuthForm";
 import { AppleButton, useAppleSignIn } from "@/components/AppleButton";
 import { googleOffered, storedAppleName } from "@/lib/apple-auth";
 import { useNativeApp } from "@/lib/use-native";
+import { useSocialBrowser } from "@/lib/use-in-app";
 import { LessonGlyph } from "@/components/lessons/LessonGlyph";
 import { heroObject, objectSrc } from "@/lib/home";
 import {
@@ -799,7 +800,14 @@ function AccountStep({
      is then the one tap. */
   const apple = useAppleSignIn("signup", floor);
   const native = useNativeApp();
-  const showGoogle = googleOffered(native);
+  /* Inside TikTok's, Instagram's or another app's browser Google refuses
+     to sign in (lib/in-app.ts `socialBrowser`): email is the tap there,
+     and nothing sends them to their browser for Google. That browser opens
+     this address with none of the walk, so it would start them at the
+     door again (review R1-1); the inbox link carries the walk instead
+     (lib/walk-carry.ts). Never in the shell. */
+  const inApp = useSocialBrowser();
+  const showGoogle = googleOffered(native) && inApp === null;
   const lines = [apple.error, error].filter((l): l is string => !!l);
 
   return (
@@ -852,7 +860,8 @@ function AccountStep({
                 if (!pending) void google();
               },
             }
-          : /* Fallback A in the app: email is the way in, and the tap. */
+          : /* Fallback A in the app, or another app's browser: email is
+               the way in, and the tap. */
             { label: "Continue with email", href: authHref("signup", floor) }
       }
       aside={

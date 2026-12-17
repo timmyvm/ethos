@@ -149,7 +149,7 @@ export default function Privacy() {
       >
         <MarketingHeader title="Privacy" />
       </Suspense>
-      <p className="mt-2 text-caption text-stone-400">Last updated 16 December 2026</p>
+      <p className="mt-2 text-caption text-stone-400">Last updated 17 December 2026</p>
 
       <p className="mt-5 text-read text-stone-800">
         You record yourself, the recording gets measured, you get feedback.
@@ -228,13 +228,16 @@ export default function Privacy() {
           from Apple so that deleting your account also signs Ethos out of
           your Apple Account.
         </li>
+        {/* lib/first-touch.ts noteFirstTouch keeps the first page load
+            that has a tag or an app's browser, which is not always the
+            first visit (site review final F3). */}
         <li>
           <Lead>Where you came from.</Lead> On the web only: the campaign
-          tag on the link that first brought you (the utm part of the
-          address), and the app whose browser opened it, such as Instagram
-          or TikTok. Your device notes it once, and an account made there
-          keeps it, so we can count which posts bring people to Ethos. The
-          iPhone app notes neither.
+          tag on the link that brought you (the utm part of the address),
+          and the app whose browser opened it, such as Instagram or TikTok.
+          Your device notes them the first time it sees either, and an
+          account made there keeps them, so we can count which posts bring
+          people to Ethos. The iPhone app notes neither.
         </li>
         <li>
           <Lead>Reminders.</Lead> On the web, if you turn them on: the

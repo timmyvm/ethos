@@ -82,6 +82,24 @@ describe("where a web visitor came from (site audit F3)", () => {
     localStorage.setItem(FIRST_TOUCH_KEY, "{broken");
     expect(firstTouchForAccount(SAFARI, false)).toEqual({});
   });
+
+  /*
+   * Site review final F3: what Privacy's "Where you came from" has to
+   * describe. The visit kept is the first that has a tag or an app's
+   * browser, which is not always the first visit (an untagged one in
+   * Safari notes nothing) and not always the first tagged one (an
+   * untagged one inside Instagram is noted, and holds).
+   */
+  it("keeps the first visit that has a tag or an app's browser, and only that one", () => {
+    noteFirstTouch("", SAFARI, false);
+    noteFirstTouch("?utm_source=tiktok&utm_content=p07", SAFARI, false);
+    expect(readFirstTouch()).toEqual({ source: "tiktok", content: "p07" });
+
+    localStorage.clear();
+    noteFirstTouch("", IG, false);
+    noteFirstTouch("?utm_source=tiktok&utm_content=p07", SAFARI, false);
+    expect(readFirstTouch()).toEqual({ app: "Instagram" });
+  });
 });
 
 /*

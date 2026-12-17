@@ -226,7 +226,7 @@
       "day": 1,
       "format": "walkthrough",
       "platforms": "both",
-      "hook": "Talk for a minute, see your ums underlined",
+      "hook": "Talk a minute, see your ums underlined",
       "beats": [
         {
           "t_start": 0,
@@ -235,8 +235,8 @@
             "app:b4-wait",
             "app:b4-row-fillers"
           ],
-          "clip": "b4-wait from frame 92 (the words fully in, the counted fillers underlined, the rows); the Fillers row card lands on \"fillers\"",
-          "on_screen_text": "Talk for a minute, see your ums underlined",
+          "clip": "the take's first sentence from the wait, re-set at about 53 px, its rows rising in from frame 0 and the \"um\" underline drawing itself at 0.3 s (posts review final, H1); the rows come with the next beat",
+          "on_screen_text": "Talk a minute, see your ums underlined",
           "vo": "Talk for a minute, and Ethos counts your fillers,"
         },
         {
@@ -353,7 +353,7 @@
       ],
       "needs_timothy": false,
       "needs_capture": [],
-      "cover_text": "Talk for a minute, see your ums underlined",
+      "cover_text": "Talk a minute, see your ums underlined",
       "note": "Pin this post on both profiles. It opens on the payoff (research.md:44, :104); Today, Start and Record come after it. Demos appears only where the app draws him (the wait's card, listening while you record).",
       "post_type": "video",
       "seconds": 23,
@@ -476,8 +476,8 @@
         {
           "t_start": 0,
           "t_end": 3,
-          "visual": "app:b4-wait",
-          "clip": "frames 92 to 182: the words fully in, fillers underlined",
+          "visual": "app:r3-every-number",
+          "clip": "Hear it back's chips, one a filler with its second (um 0:02, like 0:12, um 0:18, you know 0:28, um 0:41, um 0:46, um 0:51), rising in from frame 0, the first ringed at 0.4 s (posts review final, H1: the timestamps the hook names, never d01's opener)",
           "on_screen_text": "POV: your ums, timestamped",
           "vo": null
         },
@@ -485,22 +485,23 @@
           "t_start": 3,
           "t_end": 6,
           "visual": "app:b4-wait",
-          "clip": "frames 182 to 200, then hold frame 200 (never past it: \"Saving\" lights at 211) under a slow push-in on the underlined \"um\" words",
+          "clip": "the words landing, then held before \"Saving\" lights; the three underlined fillers marked one after another",
           "on_screen_text": "Fillers underlined",
           "vo": null
         },
         {
           "t_start": 6,
           "t_end": 8.5,
-          "visual": "app:r3-every-number",
+          "visual": "app:b4-wait",
           "on_screen_text": "7 fillers, the first at 0:02",
           "vo": null,
-          "clip": "Hear it back's chips, one a filler with its second (um 0:02, like 0:12, um 0:18, you know 0:28, um 0:41, um 0:46, um 0:51), the first ringed"
+          "clip": "the wait's own rows, Transcribed, Fillers and Pace, with \"7, first at 0:02\" ringed"
         },
         {
           "t_start": 8.5,
           "t_end": 11.5,
           "visual": "app:b7-warmup",
+          "clip": "the warm-up's head and the sentence it quotes, at about 46 px, under the pill (posts review final, M2)",
           "on_screen_text": "Tomorrow's warm-up uses your own sentence | speakethos.com",
           "vo": null
         }
@@ -714,7 +715,8 @@
         {
           "t_start": 0,
           "t_end": 1.6,
-          "visual": "app:b5-score-land",
+          "visual": "app:b7-warmup",
+          "clip": "the warm-up's head and the sentence it quotes, at about 46 px, rising in from frame 0, the pause mark washed at 0.5 s (posts review final, M2: frame 0 shows what the hook names, as the cover does)",
           "on_screen_text": "Tomorrow's warm-up: your sentence, minus the um",
           "vo": "After Today's practice,"
         },
@@ -722,10 +724,10 @@
           "t_start": 1.6,
           "t_end": 7.5,
           "visual": [
-            "app:b6-demos-idle",
+            "app:r3-glance-land",
             "app:b6-row-filler-control"
           ],
-          "clip": "b6-demos-idle plays once (5 s), then holds its last frame (never loop, the seam jumps); the row card slides under Demos's bubble",
+          "clip": "the score counting to 646 as Ethos picks; the Filler control row lands under it on \"the measure that scored lowest\"",
           "on_screen_text": null,
           "vo": "Ethos picks one thing to work on: the measure that scored lowest. Here, it's the ums."
         },
@@ -733,6 +735,7 @@
           "t_start": 7.5,
           "t_end": 13,
           "visual": "app:b7-warmup",
+          "clip": "the warm-up again, its pause mark washed on \"pause\"",
           "on_screen_text": null,
           "vo": "Tomorrow, before you speak, it shows you your own sentence with the pause marked."
         },
@@ -3130,7 +3133,7 @@
       "day": 30,
       "format": "walkthrough",
       "platforms": "both",
-      "hook": "Read for 90 seconds, then speak for 90",
+      "hook": "Read for 90 seconds, speak for 90",
       "beats": [
         {
           "t_start": 0,
@@ -3145,7 +3148,7 @@
             }
           },
           "clip": "reading screen",
-          "on_screen_text": "Read for 90 seconds, then speak for 90",
+          "on_screen_text": "Read for 90 seconds, speak for 90",
           "vo": "Every Monday, the Weekly boss in Ethos gets a new topic, like the Jevons paradox."
         },
         {
@@ -3223,7 +3226,7 @@
       "needs_capture": [
         "/boss"
       ],
-      "cover_text": "Read for 90 seconds, then speak for 90",
+      "cover_text": "Read for 90 seconds, speak for 90",
       "post_type": "video",
       "seconds": 24,
       "vo_full": "Every Monday, the Weekly boss in Ethos gets a new topic, like the Jevons paradox. You read about it for 90 seconds. Then the notes are gone, and you explain it for 90 seconds, from memory. Wrong claims stated as fact cost more than saying you're unsure. Free once a week, at speakethos.com.",

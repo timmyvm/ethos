@@ -11,14 +11,20 @@ import {baseView, CardFrame, clampView, Media, Pill, project, TapDisc} from './p
 import {Box, Cue, Direction, El, Layout, layoutScene, Ring as RingT, Scene, View} from './scene';
 import {Sound} from './Sound';
 import {Timeline, timeline, wordTime} from './timeline';
-import {C, FPS, groundOf, LAYOUT, SHADOW, Theme, themeOf, W} from './tokens';
+import {C, EDGE, FPS, groundOf, LAYOUT, SHADOW, Theme, themeOf, TONE, W} from './tokens';
 
 /** `cover`: the still for the post's cover, drawn without captions. */
 export type PostProps = {id: string; cover?: boolean};
 
 const MOVE = 0.55; // s an element takes to move to its next place
-/** The end pill's arrival after its beat starts, when the picture under it is moving down (it has moved most of the way by then). */
-const PILL_AFTER_MOVE = 0.3;
+/**
+ * The end pill's arrival after its beat starts, when the picture under it is
+ * moving down or "Example numbers" is moving under it: once both have landed,
+ * so the pill never lands on top of either (posts review final, M1).
+ */
+const PILL_AFTER_MOVE = MOVE + 0.05;
+/** Two crops of one capture with no line in common cross-dissolve over this long (posts review final, L5). */
+const DISSOLVE = 0.45;
 
 /** A cue as video seconds; `base` is the element's first scene start. */
 export function cueTime(cue: Cue | undefined, base: number, tl: Timeline): number | null {
@@ -127,9 +133,11 @@ export const PostStage: React.FC<{p: PostT; dir: Direction; tl: Timeline; captio
     if (!prevEl) {
       const cue = cueTime(el.enter, starts[k], tl);
       enterT = cue ?? (k === 0 ? -1 : starts[k]);
-      // the end beat's pill arrives once the picture it stands over has moved down to make room, never on top of it (posts review 3)
+      // the end beat's pill arrives once the picture it stands over has moved down to make room, and once "Example numbers"
+      // has moved under it, never on top of either (posts review 3; posts review final, M1)
       const making = scenes[k].els.some((e) => e.kind !== 'pill' && has(scenes[k - 1], e.key));
-      if (el.kind === 'pill' && el.enter === undefined && k > 0 && making) enterT = starts[k] + PILL_AFTER_MOVE;
+      const labelled = scenes[k].els.some((e) => e.kind !== 'pill' && e.nums);
+      if (el.kind === 'pill' && el.enter === undefined && k > 0 && (making || labelled)) enterT = starts[k] + PILL_AFTER_MOVE;
       if (t < enterT) continue;
       const A = el.rise ? arrive(t, enterT, {dur: 0.42, blur: 6, scale: 1, rise: 380}) : arrive(t, enterT, {dur: 0.26, blur: 16, scale: 0.95});
       rise = A.dy;
@@ -237,7 +245,8 @@ const StageText: React.FC<{t: number; k: number; scenes: Scene[]; layouts: Layou
   );
 };
 
-const Element: React.FC<{l: Live; t: number; tl: Timeline; scenes: Scene[]; starts: number[]; theme: Theme}> = ({l, t, tl, scenes, starts, theme}) => {
+/** `flat`: drawn without its shadow, over a copy of itself (a dissolve's outgoing crop). */
+const Element: React.FC<{l: Live; t: number; tl: Timeline; scenes: Scene[]; starts: number[]; theme: Theme; flat?: boolean}> = ({l, t, tl, scenes, starts, theme, flat}) => {
   const {el, box} = l;
   const fx: React.CSSProperties = {
     opacity: l.opacity,
@@ -292,7 +301,7 @@ const Element: React.FC<{l: Live; t: number; tl: Timeline; scenes: Scene[]; star
     );
   }
 
-  if (el.pieces && el.canvas) return <Pieces l={l} t={t} tl={tl} starts={starts} fx={fx} />;
+  if (el.pieces && el.canvas) return <Pieces l={l} t={t} tl={tl} starts={starts} fx={fx} sceneT={sceneT} sceneLen={sceneLen} />;
 
   // a card or a phone: a capture under a view; a crop that changes between scenes moves too
   const prevEl = l.prev;
@@ -309,11 +318,33 @@ const Element: React.FC<{l: Live; t: number; tl: Timeline; scenes: Scene[]; star
     return <Element l={{...l, el: {...el, crop, scrollTo: undefined, view: undefined, fade: [top, bottom]}, prev: undefined}} t={t} tl={tl} scenes={scenes} starts={starts} theme={theme} />;
   }
   if (prevEl?.crop && el.crop && JSON.stringify(prevEl.crop) !== JSON.stringify(el.crop)) {
-    const q = easeInOutCubic((t - starts[l.k]) / 0.75);
     const a = prevEl.crop;
     const b = el.crop;
+    if (a.y >= b.y + b.h || b.y >= a.y + a.h) {
+      // Posts review final, L5: two crops with no line in common cross-dissolve in the moving card. A pan between them
+      // slid half-cut lines through it, and whatever lay between them, an example number among them (d26), unlabelled.
+      const q = easeInOutCubic(clamp01((t - starts[l.k]) / DISSOLVE));
+      // while the card is still changing size it shows more than its crop: those edges are masked until it lands
+      const m = 1 - clamp01((t - starts[l.k]) / MOVE);
+      const next = <Element l={{...l, el: {...el, fade: m > 0 ? [m, m] : el.fade}, prev: undefined}} t={t} tl={tl} scenes={scenes} starts={starts} theme={theme} />;
+      if (q >= 1) return next;
+      const end = prevEl.drift ? {...baseView(prevEl), zoom: 1 + prevEl.drift} : prevEl.view;
+      const keep = (r: RingT): RingT => ({...r, at: -1000});
+      const mo = clamp01((t - starts[l.k]) / 0.12);
+      const old: El = {...prevEl, view: end, drift: undefined, fade: [mo, mo], ring: prevEl.ring ? keep(prevEl.ring) : undefined, rings: prevEl.rings?.map(keep), taps: undefined};
+      return (
+        <>
+          {next}
+          <Element l={{...l, el: old, prev: undefined, opacity: l.opacity * (1 - q)}} t={t} tl={tl} scenes={scenes} starts={starts} theme={theme} flat />
+        </>
+      );
+    }
+    // a pan through lines the two crops share: its edges masked while it moves, as a scroll's are (posts review final, L5)
+    const q = easeInOutCubic((t - starts[l.k]) / 0.75);
     const crop = {x: lerp(a.x, b.x, q), y: lerp(a.y, b.y, q), w: lerp(a.w, b.w, q), h: lerp(a.h, b.h, q)};
-    return <Element l={{...l, el: {...el, crop, view: undefined}, prev: {...prevEl, crop, view: undefined}}} t={t} tl={tl} scenes={scenes} starts={starts} theme={theme} />;
+    const m = clamp01(Math.min(q, 1 - q) * 12);
+    const fade: El['fade'] = m > 0 ? [m, m] : el.fade;
+    return <Element l={{...l, el: {...el, crop, view: undefined, fade}, prev: {...prevEl, crop, view: undefined}}} t={t} tl={tl} scenes={scenes} starts={starts} theme={theme} />;
   }
   const viewOf = (e: El, atEnd: boolean): View => {
     const v = e.view ?? baseView(e);
@@ -330,15 +361,20 @@ const Element: React.FC<{l: Live; t: number; tl: Timeline; scenes: Scene[]; star
   const origin = project(el, box, v, 0, 0);
   const media: React.CSSProperties = {left: origin.x, top: origin.y, transformOrigin: '0 0', transform: `scale(${origin.k})`};
   let frameNo: number | null = null;
-  let still: string | null = null;
+  let src = el.src!;
   if (el.video) {
     const c = clipAt(el, t, l.base, tl);
     frameNo = c * FPS;
-    if (el.video.then && c >= el.video.then.at) still = el.video.then.src;
+    const then = el.video.then;
+    if (then && c >= then.at) {
+      // a still, or a clip that plays on from its first frame (posts review final, H1)
+      src = then.src;
+      frameNo = /\.png$|\.jpg$/.test(then.src) ? null : Math.min((c - then.at) * FPS, then.hold ?? Infinity);
+    }
   }
   const inner = (
     <>
-      <Media src={still ?? el.src!} px={el.px!} frame={still ? null : frameNo} style={media} />
+      <Media src={src} px={el.px!} frame={frameNo} style={media} />
       {[...(el.ring ? [el.ring] : []), ...(el.rings ?? [])].map((r, i) => (
         <Ring key={i} el={el} ring={r} box={box} v={v} t={t} at={cueTime(r.at, starts[l.k], tl) ?? starts[l.k] + 0.3} />
       ))}
@@ -385,7 +421,7 @@ const Element: React.FC<{l: Live; t: number; tl: Timeline; scenes: Scene[]; star
   }
   return (
     <div style={{position: 'absolute', left: 0, top: 0, width: W, height: '100%', ...fx, transformOrigin: `${box.x + box.w / 2}px ${box.y + box.h / 2}px`}}>
-      <CardFrame box={box} radius={el.radius}>
+      <CardFrame box={box} radius={el.radius} style={flat ? {boxShadow: EDGE} : undefined}>
         <div style={{position: 'absolute', inset: 0, ...(el.fade ? fadeMask(el.fade === true ? [1, 1] : el.fade) : {})}}>{inner}</div>
         <div style={{position: 'absolute', inset: 0}}>{taps}</div>
       </CardFrame>
@@ -404,26 +440,40 @@ const Element: React.FC<{l: Live; t: number; tl: Timeline; scenes: Scene[]; star
  * in source px and drawn at the card's one scale, so the app's own glyphs
  * stand at 40 px or more. Rings and marks take canvas px.
  */
-const Pieces: React.FC<{l: Live; t: number; tl: Timeline; starts: number[]; fx: React.CSSProperties}> = ({l, t, tl, starts, fx}) => {
+const Pieces: React.FC<{l: Live; t: number; tl: Timeline; starts: number[]; fx: React.CSSProperties; sceneT: number; sceneLen: number}> = ({l, t, tl, starts, fx, sceneT, sceneLen}) => {
   const {el, box} = l;
   const [cw, ch] = el.canvas!;
   const k = box.w / cw;
   const flat: El = {...el, px: [cw, ch], crop: {x: 0, y: 0, w: cw, h: ch}};
   const v = baseView(flat);
+  // the rows of pieces (one `at` y each), which may rise in one after another from frame 0 (posts review final, H1)
+  const rows = [...new Set(el.pieces!.map((piece) => piece.at[1]))].sort((a, b) => a - b);
+  const rowFx = (y: number): React.CSSProperties => {
+    if (!el.rowsIn) return {};
+    const A = arrive(t, l.base + el.rowsIn.at + el.rowsIn.step * rows.indexOf(y), {dur: el.rowsIn.dur ?? 0.36, blur: 8, scale: 1, rise: 30});
+    return {opacity: A.opacity, transform: `translateY(${A.dy}px)`, filter: A.blur > 0.05 ? `blur(${A.blur}px)` : undefined};
+  };
+  // a slow push over the scene, as a still's drift is
+  const zoom = el.drift ? 1 + el.drift * easeInOutCubic(clamp01(sceneT / sceneLen)) : 1;
   return (
     <div style={{position: 'absolute', left: 0, top: 0, width: W, height: '100%', ...fx, transformOrigin: `${box.x + box.w / 2}px ${box.y + box.h / 2}px`}}>
       <CardFrame box={box} radius={el.radius}>
-        {el.pieces!.map((piece, i) => (
-          <div key={i} style={{position: 'absolute', left: piece.at[0] * k, top: piece.at[1] * k, width: piece.box.w * k, height: piece.box.h * k, overflow: 'hidden'}}>
-            <Img
-              src={staticFile(el.src!)}
-              style={{position: 'absolute', left: -piece.box.x * k, top: -piece.box.y * k, width: el.px![0] * k, height: el.px![1] * k, maxWidth: 'none'}}
-            />
-          </div>
-        ))}
-        {[...(el.ring ? [el.ring] : []), ...(el.rings ?? [])].map((r, i) => (
-          <Ring key={i} el={flat} ring={r} box={box} v={v} t={t} at={cueTime(r.at, starts[l.k], tl) ?? starts[l.k] + 0.3} />
-        ))}
+        <div style={{position: 'absolute', inset: 0, transform: zoom !== 1 ? `scale(${zoom})` : undefined, transformOrigin: '50% 50%'}}>
+          {el.pieces!.map((piece, i) => (
+            <div
+              key={i}
+              style={{position: 'absolute', left: piece.at[0] * k, top: piece.at[1] * k, width: piece.box.w * k, height: piece.box.h * k, overflow: 'hidden', ...rowFx(piece.at[1])}}
+            >
+              <Img
+                src={staticFile(el.src!)}
+                style={{position: 'absolute', left: -piece.box.x * k, top: -piece.box.y * k, width: el.px![0] * k, height: el.px![1] * k, maxWidth: 'none'}}
+              />
+            </div>
+          ))}
+          {[...(el.ring ? [el.ring] : []), ...(el.rings ?? [])].map((r, i) => (
+            <Ring key={i} el={flat} ring={r} box={box} v={v} t={t} at={cueTime(r.at, starts[l.k], tl) ?? starts[l.k] + 0.3} />
+          ))}
+        </div>
       </CardFrame>
     </div>
   );
@@ -457,6 +507,25 @@ const Ring: React.FC<{el: El; ring: RingT; box: Box; v: View; t: number; at: num
   const q = clamp01((t - at) / 0.3);
   const s = lerp(1.12, 1, easeInOutCubic(q));
   const pad = ring.pad ?? 14;
+  if (ring.underline) {
+    // the transcript's own filler mark, drawn left to right under the word (posts review final, H1)
+    const d = easeInOutCubic(clamp01((t - at) / 0.4));
+    return (
+      <div
+        style={{
+          position: 'absolute',
+          left: a.x,
+          top: a.y,
+          width: b.x - a.x,
+          height: b.y - a.y,
+          borderRadius: (b.y - a.y) * 0.3,
+          background: ring.color ?? TONE.fillers,
+          transform: `scaleX(${d})`,
+          transformOrigin: '0% 50%',
+        }}
+      />
+    );
+  }
   if (ring.mark) {
     // a highlighter wash on the words themselves: multiplied, so the ink stays black
     return (

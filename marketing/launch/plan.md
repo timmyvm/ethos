@@ -48,7 +48,7 @@ Posting rate: research found 1 a day on TikTok and 3 to 5 a week on Instagram bo
 
 | Day | Post | Format | First frame (hook) | Where | Length | Needs |
 |---|---|---|---|---|---|---|
-| 1 | d01 | Walkthrough | Talk for a minute, see your ums underlined | TikTok + IG | 23 s | ready |
+| 1 | d01 | Walkthrough | Talk a minute, see your ums underlined | TikTok + IG | 23 s | ready |
 | 2 | d02 | One number | Is 170 words a minute too fast? | TikTok + IG | 22 s | ready |
 | 3 | d03 | POV | POV: your ums, timestamped | TikTok | 12 s | ready |
 | 4 | d04 | Demos moment | "I'll count every filler. Nothing personal." | TikTok + IG | 20 s | ready |
@@ -77,7 +77,7 @@ Posting rate: research found 1 a day on TikTok and 3 to 5 a week on Instagram bo
 | 27 | d27 | POV | POV: day 7 of talking on purpose | TikTok | 12 s | capture: streak moment |
 | 28 | d28 | Day N | Day 28: X fillers a minute. Day 1: Y. | TikTok + IG | 29 s | you |
 | 29 | d29 | Carousel | Pause when a sentence ends. 9 more. | IG carousel + TikTok photo | 7 slides | ready |
-| 30 | d30 | Walkthrough | Read for 90 seconds, then speak for 90 | TikTok + IG | 24 s | capture: Weekly boss |
+| 30 | d30 | Walkthrough | Read for 90 seconds, speak for 90 | TikTok + IG | 24 s | capture: Weekly boss |
 
 In the Day N hooks, X is your fillers a minute that day and Y is your Day 1's: each day's filler count over its recording's length, to one place, the way the app's own day-1 comparison counts it (`lib/since-day-one.ts:82-85`). Recording lengths move: Today suggests 30 to 90 seconds from your own last seven (`lib/home.ts:446-462`), and a take can stop anywhere under the 90-second cap (`lib/rep-config.ts:36`), so two raw counts are never set side by side: 9 fillers in 62 seconds and 4 in 30 are 8.7 and 8.0 a minute. Both come off your own screen recordings; a worse day is posted as it is. The hook runs to 9 words, two over the 7-word rule, because the numbers are the hook. d23's runs to 8, the app's own claim and line.
 

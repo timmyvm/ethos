@@ -32,7 +32,7 @@ const COMP = {walkthrough: 'Walkthrough', one_number: 'OneNumber', pov: 'Pov', a
 const FPS = 30;
 const CONCURRENCY = Number(process.env.RENDER_CONCURRENCY ?? 3);
 /** Cover frames, in seconds, where the first beat is fully in (default 1.0). */
-const COVER = {d04: 1.2, d06: 1.45, d11: 1.6, d15: 2.2, d21: 1.6};
+const COVER = {d04: 1.2, d11: 1.6, d15: 2.2, d21: 1.6};
 
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 

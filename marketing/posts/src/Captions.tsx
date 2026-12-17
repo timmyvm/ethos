@@ -54,6 +54,8 @@ const GLUE: string[][] = [
   ['your', 'line'],
   ['pace', 'zone'],
   ['24', 'hours'],
+  // a verb and its object: never a page that opens on "it out of 1000." (posts review final, L10)
+  ['scores', 'it'],
 ];
 
 /** glued[i]: word i and word i+1 belong together. */

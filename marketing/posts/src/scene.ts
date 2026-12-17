@@ -17,8 +17,12 @@ export type Cue = number | {word: string; n?: number; dt?: number} | {scene: num
 export type View = {cx: number; cy: number; zoom: number};
 
 export type ClipKey = {at: Cue; clip: number; tap?: [number, number]};
-/** A ring on a region of a capture; `mark` draws a highlighter wash on the words instead (no edge to cut a neighbour, review 2, L3). */
-export type Ring = {box: Box; at?: Cue; radius?: number; pad?: number; mark?: boolean};
+/**
+ * A ring on a region of a capture; `mark` draws a highlighter wash on the words instead (no edge to cut a neighbour, review 2, L3).
+ * `underline` draws the box itself as the transcript's filler mark, growing left to right in `color` (Fillers' tone by default),
+ * as components/InteractiveTranscript.tsx draws it (posts review final, H1).
+ */
+export type Ring = {box: Box; at?: Cue; radius?: number; pad?: number; mark?: boolean; underline?: boolean; color?: string};
 
 export type El = {
   key: string;
@@ -32,7 +36,11 @@ export type El = {
   px?: [number, number];
   /** The region of the source the card shows (source px); the whole source by default. */
   crop?: Box;
-  video?: {keys: ClipKey[]; holdFrame?: number; then?: {src: string; at: number}};
+  /**
+   * `then`: once the clip reaches `at` (clip seconds), the card shows `src` instead: a still, or a clip that plays
+   * on from its first frame and holds at `hold` (d04's glance landing running into Demos at rest, posts review final, H1).
+   */
+  video?: {keys: ClipKey[]; holdFrame?: number; then?: {src: string; at: number; hold?: number}};
   view?: View;
   /** Slow push inside the scene: the zoom grows by this much over the scene. */
   drift?: number;
@@ -70,6 +78,8 @@ export type El = {
    */
   pieces?: {box: Box; at: [number, number]}[];
   canvas?: [number, number];
+  /** Pieces only: each row of pieces (one `at` y) rises in on its own, from `at` seconds after the element's first scene, `step` apart (posts review final, H1). */
+  rowsIn?: {at: number; step: number; dur?: number};
   /** A scroll whose end is set on whole lines: once it stops, its edge masks clear (posts review 3, L2). */
   settle?: boolean;
 };

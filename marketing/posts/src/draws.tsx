@@ -49,7 +49,12 @@ const label = (size: number, weight = 500, color: string = C.stone500): React.CS
   whiteSpace: 'pre',
 });
 
-/** d02: words a minute from 100 to 200, the 130 to 160 zone shaded, a marker. Natural size 840x330 (840x410 with "Example"). The axis runs x 80 to 760, so 200's label ends by x 880 on the post (review 2, H1). */
+/**
+ * d02: words a minute from 100 to 200, the 130 to 160 zone shaded, a marker. Natural size 840x330 (840x410 with "Example").
+ * The axis runs x 80 to 760, so 200's label ends by x 880 on the post (review 2, H1). `compact: 1` (840x290) is the end
+ * card's form: the tag beside the marker, "Example" at 40 in the unit line's place, so under the pill it keeps about 700
+ * wide instead of shrinking to 490 (posts review final, L3). It folds over the scene's first 0.7 s.
+ */
 const PaceAxis: React.FC<DrawProps> = ({w, h, props, prev, p, t, theme}) => {
   const K = inks(theme);
   const s = w / 840;
@@ -57,7 +62,8 @@ const PaceAxis: React.FC<DrawProps> = ({w, h, props, prev, p, t, theme}) => {
   const hi = 200;
   const [b0, b1] = (props.band as [number, number]) ?? [130, 160];
   const x = (v: number) => (80 + ((v - lo) / (hi - lo)) * 680) * s;
-  const axisY = 230 * s;
+  const cmp = lerp((prev?.compact as number) ?? 0, (props.compact as number) ?? 0, prev ? p : 1);
+  const axisY = lerp(230, 150, cmp) * s;
   const drawIn = props.drawIn ? easeOutCubic(clamp01(t / 0.8)) : 1;
   const marker = props.marker as number | undefined;
   const prevMarker = prev?.marker as number | undefined;
@@ -84,18 +90,20 @@ const PaceAxis: React.FC<DrawProps> = ({w, h, props, prev, p, t, theme}) => {
           <line x1={0} x2={0} y1={axisY - 150 * s} y2={axisY - 14 * s} stroke={inside ? K.ink : K.accent} strokeWidth={5 * s} />
           <circle cx={0} cy={axisY} r={16 * s} fill={inside ? K.ink : K.accent} stroke={K.ground} strokeWidth={5 * s} />
           {tag ? (
-            <foreignObject x={-160 * s} y={axisY - 222 * s} width={320 * s} height={70 * s}>
+            <foreignObject x={(lerp(0, 76, cmp) - 160) * s} y={axisY - lerp(222, 146, cmp) * s} width={320 * s} height={70 * s}>
               <div style={{...label(56 * s, 800, inside ? K.ink : K.accent), textAlign: 'center'}}>{tag}</div>
             </foreignObject>
           ) : null}
         </g>
       ) : null}
-      <foreignObject x={0} y={axisY + 92 * s} width={w} height={50 * s}>
-        <div style={{...label(36 * s, 600, K.muted), textAlign: 'center'}}>words a minute</div>
-      </foreignObject>
+      {cmp < 1 ? (
+        <foreignObject x={0} y={axisY + 92 * s} width={w} height={50 * s} opacity={1 - cmp}>
+          <div style={{...label(36 * s, 600, K.muted), textAlign: 'center'}}>words a minute</div>
+        </foreignObject>
+      ) : null}
       {props.example ? (
-        <foreignObject x={0} y={axisY + 146 * s} width={w} height={50 * s}>
-          <div style={{...label(34 * s, 500, K.muted), textAlign: 'center'}}>Example</div>
+        <foreignObject x={0} y={axisY + lerp(146, 92, cmp) * s} width={w} height={56 * s}>
+          <div style={{...label(lerp(34, 40, cmp) * s, 500, K.muted), textAlign: 'center'}}>Example</div>
         </foreignObject>
       ) : null}
     </svg>
@@ -164,7 +172,7 @@ type Row = [string, number];
  * column's numbers stand 40 in from the drawing's edge, so they end by
  * x 880 on the post (review 2, H1).
  */
-const ScoreSplit: React.FC<DrawProps> = ({w, props, t, age, theme}) => {
+const ScoreSplit: React.FC<DrawProps> = ({w, props, prev, p, t, age, theme}) => {
   const K = inks(theme);
   const s = w / 840;
   const half = (w - 14 * s) / 2;
@@ -174,11 +182,15 @@ const ScoreSplit: React.FC<DrawProps> = ({w, props, t, age, theme}) => {
   const showL = !!props.showLeft;
   const showR = !!props.showRight;
   const dimL = !!props.dimLeft;
-  const grow = easeOutCubic(clamp01(age / 0.6));
-  const list = (rows: Row[], x0: number, on: boolean, dim: boolean, inset: number) => (
+  // posts review final, L4: on the first beat the halves draw themselves from frame 0 (the left from 0, the right from 0.2 s)
+  const grow = (i: number) => (props.drawIn ? easeOutCubic(clamp01((t + 0.1 - 0.2 * i) / 0.7)) : easeOutCubic(clamp01(age / 0.6)));
+  // a dim that comes in with its scene fades over the scene's first 0.7 s
+  const dimAmt = dimL ? (prev?.dimLeft ? 1 : p) : 0;
+  const list = (rows: Row[], x0: number, on: boolean, was: boolean, dim: number, inset: number) => (
     <div style={{position: 'absolute', left: x0, top: barH + 22 * s, width: half}}>
       {rows.map(([name, n], i) => {
-        const a = on ? easeOutCubic(clamp01((t - 0.15 - i * 0.12) / 0.3)) : 0;
+        // a column already drawn in the scene before stays put across the cut, never retyped (posts review final, L4)
+        const a = on ? (was ? 1 : easeOutCubic(clamp01((t - 0.15 - i * 0.12) / 0.3))) : 0;
         return (
           <div
             key={name}
@@ -188,7 +200,7 @@ const ScoreSplit: React.FC<DrawProps> = ({w, props, t, age, theme}) => {
               alignItems: 'baseline',
               padding: `${9 * s}px ${inset * s}px ${9 * s}px ${14 * s}px`,
               borderBottom: `${2 * s}px solid ${K.track}`,
-              opacity: a * (dim ? 0.42 : 1),
+              opacity: a * (1 - 0.58 * dim),
               transform: `translateY(${(1 - a) * 14 * s}px)`,
             }}
           >
@@ -199,7 +211,7 @@ const ScoreSplit: React.FC<DrawProps> = ({w, props, t, age, theme}) => {
       })}
     </div>
   );
-  const bar = (x0: number, fill: string, text: string, dim: boolean) => (
+  const bar = (x0: number, fill: string, text: string, dim: number, g: number) => (
     <div
       style={{
         position: 'absolute',
@@ -212,39 +224,35 @@ const ScoreSplit: React.FC<DrawProps> = ({w, props, t, age, theme}) => {
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
-        opacity: dim ? 0.42 : 1,
-        transform: `scaleX(${grow})`,
+        opacity: 1 - 0.58 * dim,
+        transform: `scaleX(${g})`,
         transformOrigin: x0 === 0 ? '100% 50%' : '0% 50%',
         boxShadow: SHADOW.card,
       }}
     >
-      <span style={label(50 * s, 800, '#ffffff')}>{text}</span>
+      {/* the label shows once the bar has mostly grown, never squeezed by it */}
+      <span style={{...label(50 * s, 800, '#ffffff'), opacity: clamp01((g - 0.7) / 0.3)}}>{text}</span>
     </div>
   );
   return (
     <div style={{position: 'absolute', inset: 0}}>
-      {bar(0, theme?.dark ? '#3a3735' : C.ink, (props.leftLabel as string) ?? '', dimL)}
-      {bar(half + 14 * s, C.terracotta700, (props.rightLabel as string) ?? '', false)}
-      {list(left, 0, showL, dimL, 14)}
-      {list(right, half + 14 * s, showR, false, 40)}
+      {bar(0, theme?.dark ? '#3a3735' : C.ink, (props.leftLabel as string) ?? '', dimAmt, grow(0))}
+      {bar(half + 14 * s, C.terracotta700, (props.rightLabel as string) ?? '', 0, grow(1))}
+      {list(left, 0, showL, !!prev?.showLeft, dimAmt, 14)}
+      {list(right, half + 14 * s, showR, !!prev?.showRight, 0, 40)}
     </div>
   );
 };
 
 /** answer_this: the topic on a card, and a 1:00 ring that runs down. Natural size 840x670: the card 280, so under an end beat's pill the prompt still ends above y 1248 (review 2, H1). */
-const PromptCard: React.FC<DrawProps> = ({w, props, since, t}) => {
+const PromptCard: React.FC<DrawProps> = ({w, props, since}) => {
   const s = w / 840;
   const ringAt = props.ringAt as number | undefined;
   const cardH = 280 * s;
   // `full`: the cover's clock, a full 1:00 at rest
   const elapsed = ringAt === undefined || props.full ? 0 : Math.max(0, since - ringAt);
-  let left = Math.max(0, 60 - elapsed);
-  // The last beat sweeps the ring back to a full 1:00 and holds it, so the loop starts where it ends (review 1, L8).
-  const refillAt = props.refillAt as number | undefined;
-  if (refillAt !== undefined && t >= refillAt) {
-    const from = Math.max(0, 60 - Math.max(0, since - t + refillAt - (ringAt ?? 0)));
-    left = lerp(from, 60, easeInOutCubic(clamp01((t - refillAt) / 0.7)));
-  }
+  // it keeps counting under the end card: a sweep back to 1:00 there read as the clock jumping (posts review final, L8)
+  const left = Math.max(0, 60 - elapsed);
   const shown = Math.min(60, Math.ceil(left - 1e-6));
   const ringIn = ringAt === undefined ? 0 : ringAt <= 0 || props.full ? 1 : easeOutCubic(clamp01(elapsed / 0.35));
   const d = 320 * s;

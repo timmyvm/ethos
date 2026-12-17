@@ -40,8 +40,10 @@ const config: CapacitorConfig = {
     allowsLinkPreview: false,
     // No pinch zoom. Already Capacitor 9's default (zoom off, and a pinch
     // stopped as it begins), written here so a later default cannot turn
-    // it on. Never `maximum-scale=1` in the page: that would clamp the text
-    // size zoom lib/text-size.ts writes as `initial-scale` (#451).
+    // it on. A double tap and a tap into a field are held by the page
+    // instead: in this agent lib/text-size.ts locks the viewport at the
+    // scale the text size set (#832). Never `maximum-scale=1` in the page:
+    // that would clamp the text size zoom it writes as `initial-scale` (#451).
     zoomEnabled: false,
     // No backgroundColor: one colour cannot be both grounds. The web view's
     // ground is set natively, #ffffff light and #121212 dark

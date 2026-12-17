@@ -33,6 +33,15 @@
  *    viewport of a running page is the part of this that iOS has broken
  *    before, and it is not needed.
  *
+ * In the iPhone app the scale is locked where it lands (Timothy, 17 Dec,
+ * #832): the tag adds `maximum-scale` at the same scale and
+ * `user-scalable=no`, so a pinch, a double tap and a tap into a field
+ * with small type zoom nothing, and a phone with its text up still gets
+ * Ethos at the size it asks for. The web view honours both (WKWebView
+ * keeps `ignoresViewportScaleLimits` off), and capacitor.config.ts
+ * `zoomEnabled: false` stops a pinch natively as well. In a browser the
+ * page never locks: zooming a website is the reader's (#451).
+ *
  * A plain module, never a "use client" one: the root layout inlines the
  * script as a string (see lib/theme-boot.ts for why that matters).
  */
@@ -67,9 +76,18 @@ export function textZoom(bodyPx: number, deviceWidth: number): number {
   return width === deviceWidth ? 1 : Math.round((deviceWidth / width) * 100000) / 100000;
 }
 
-/** The viewport tag's content for a zoom. */
-export function viewportFor(zoom: number): string {
-  return zoom > 1 ? `initial-scale=${zoom}, viewport-fit=cover` : VIEWPORT_PLAIN;
+/** The iPhone app's user agent, as lib/native.ts `inEthosShell` reads it. */
+export const APP_AGENT = /\bEthosApp\//;
+
+/** What the app adds to the tag: the scale held where the text size put it. */
+export function zoomLock(zoom: number): string {
+  return `, maximum-scale=${zoom}, user-scalable=no`;
+}
+
+/** The viewport tag's content for a zoom; `app` locks the scale (the iPhone app only). */
+export function viewportFor(zoom: number, app = false): string {
+  const base = zoom > 1 ? `initial-scale=${zoom}, viewport-fit=cover` : VIEWPORT_PLAIN;
+  return app ? base + zoomLock(zoom > 1 ? zoom : 1) : base;
 }
 
 /**
@@ -85,7 +103,8 @@ export function viewportFor(zoom: number): string {
 export const textSizeBootScript = `
 (function(){
   var plain = '${VIEWPORT_PLAIN}';
-  var content = plain, zoom = 1;
+  var content = plain, zoom = 1, app = false;
+  try { app = ${APP_AGENT}.test((window.navigator && window.navigator.userAgent) || ''); } catch (e) {}
   try {
     var p = JSON.parse(localStorage.getItem('ethos.prefs')||'{}');
     if (p.followTextSize !== false && window.CSS && CSS.supports && CSS.supports('font','-apple-system-body')) {
@@ -105,6 +124,7 @@ export const textSizeBootScript = `
       }
     }
   } catch (e) { content = plain; zoom = 1; }
+  if (app) content += ', maximum-scale=' + zoom + ', user-scalable=no';
   try {
     if (zoom > 1) document.documentElement.setAttribute('data-text-zoom', String(zoom));
     if (document.readyState === 'loading') {

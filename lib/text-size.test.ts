@@ -101,12 +101,20 @@ describe("the viewport tag", () => {
     expect(content).not.toMatch(/width/);
   });
 
-  it("never locks the pinch: no maximum scale, no user-scalable", () => {
-    for (const content of [VIEWPORT_PLAIN, viewportFor(1.2), textSizeBootScript]) {
+  it("on the web never locks the pinch: no maximum scale, no user-scalable", () => {
+    for (const content of [VIEWPORT_PLAIN, viewportFor(1), viewportFor(1.2)]) {
       expect(content).not.toMatch(/maximum-scale|minimum-scale|user-scalable/);
     }
   });
+
+  it("in the app holds the scale where the text size put it, and no lower bound changes the width", () => {
+    expect(viewportFor(1, true)).toBe(`${VIEWPORT_PLAIN}, maximum-scale=1, user-scalable=no`);
+    expect(viewportFor(1.21875, true)).toBe("initial-scale=1.21875, viewport-fit=cover, maximum-scale=1.21875, user-scalable=no");
+    expect(viewportFor(1.21875, true)).not.toMatch(/width|minimum-scale/);
+  });
 });
+
+const APP_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 EthosApp/1.0";
 
 /** The boot script, run against a stood-in page. */
 function boot({
@@ -117,6 +125,7 @@ function boot({
   readyState = "loading",
   existing = false,
   broken = false,
+  ua = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148",
 }: {
   prefs?: unknown;
   supports?: boolean;
@@ -125,6 +134,7 @@ function boot({
   readyState?: string;
   existing?: boolean;
   broken?: boolean;
+  ua?: string | null;
 } = {}) {
   const written: string[] = [];
   const html: Record<string, string> = {};
@@ -184,7 +194,8 @@ function boot({
     },
   };
   const run = new Function("document", "window", "localStorage", "CSS", "getComputedStyle", "screen", textSizeBootScript);
-  run(document, { CSS: css }, storage, css, () => ({ fontSize: typeof body === "number" ? `${body}px` : body }), screen);
+  const win = ua === null ? { CSS: css } : { CSS: css, navigator: { userAgent: ua } };
+  run(document, win, storage, css, () => ({ fontSize: typeof body === "number" ? `${body}px` : body }), screen);
   const tag = written.join("");
   const content = /content="([^"]*)"/.exec(tag)?.[1] ?? null;
   return { written, tag, content, html, probes, attached, made, appended, kept };
@@ -275,6 +286,35 @@ describe("the boot script", () => {
       expect(again.written).toHaveLength(0);
       expect(again.appended).toHaveLength(0);
       expect(again.kept?.attrs.content).toBe("initial-scale=1.21875, viewport-fit=cover");
+    }
+  });
+
+  it("in the iPhone app locks the scale at the default size", () => {
+    const page = boot({ ua: APP_UA });
+    expect(page.content).toBe(viewportFor(1, true));
+    expect(page.content).toMatch(/maximum-scale=1, user-scalable=no$/);
+  });
+
+  it("in the iPhone app locks the scale at the text size's zoom, at every size and width", () => {
+    for (const device of [320, 375, 390, 430]) {
+      for (const body of [17, 19, 21, 23, 28, 53]) {
+        const zoom = textZoom(body, device);
+        const page = boot({ ua: APP_UA, body, screen: { width: device, height: 844 } });
+        expect(page.content, `${body}px on ${device}`).toBe(viewportFor(zoom, true));
+      }
+    }
+  });
+
+  it("in the app locks even when the text size is switched off, the storage is closed or the probe fails", () => {
+    expect(boot({ ua: APP_UA, body: 21, prefs: { followTextSize: false } }).content).toBe(viewportFor(1, true));
+    expect(boot({ ua: APP_UA, body: 21, broken: true }).content).toBe(viewportFor(1, true));
+    expect(boot({ ua: APP_UA, body: "medium" }).content).toBe(viewportFor(1, true));
+  });
+
+  it("in a browser, Safari or with no agent at all, never locks", () => {
+    for (const ua of [undefined, null, "", "Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15", "EthosAppish/1.0"]) {
+      const page = boot(ua === undefined ? { body: 21 } : { body: 21, ua });
+      expect(page.content, String(ua)).not.toMatch(/maximum-scale|user-scalable/);
     }
   });
 

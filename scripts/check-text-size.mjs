@@ -26,7 +26,10 @@
  *      it is at the default text size, as Today's is;
  *   7. Settings offers "Larger text" exactly where the phone asks for
  *      it, the switch turns it off and on again, and the choice holds;
- *   8. no page error and no hydration trouble on the way.
+ *   8. no page error and no hydration trouble on the way;
+ *   9. in the iPhone app (its agent) the tag also holds the scale where
+ *      it lands, maximum-scale at the same scale and user-scalable=no,
+ *      and the page is laid out as wide as in a browser (#832).
  *
  * On a real iPhone, the thing to do: Settings, Display and Brightness,
  * Text Size, two steps up, then open Ethos again.
@@ -62,9 +65,10 @@ const browser = await chromium.launch({
  * null is a browser with no text size to follow, which is every browser
  * on this machine as it comes.
  */
-async function open({ body = null, width = 390, height = 844, theme = "light", insets = null } = {}) {
+async function open({ body = null, width = 390, height = 844, theme = "light", insets = null, ua = null } = {}) {
   const context = await browser.newContext({
     viewport: { width, height }, screen: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
+    ...(ua ? { userAgent: ua } : {}),
     /* This machine's own zone, which is the server's: the dev server
        renders the recorder's topic of the day on its clock, and a phone
        on another day hydrates a different one there (a production build
@@ -177,6 +181,22 @@ for (const [what, body] of [["a browser with no text size", null], ["an iPhone a
   await settle(page);
   ok(`${what}: Settings offers no Larger text switch`, (await page.getByRole("switch", { name: /Larger text/ }).count()) === 0);
   ok(`${what}: no page error, no hydration trouble`, errors.length === 0, errors.join(" | "));
+  await context.close();
+}
+
+/* ---- 2b. The iPhone app: the scale is held where it lands (#832) ---- */
+const APP_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 EthosApp/1.0";
+for (const { body, width, height, layout, zoom, tag, name } of [
+  { body: 17, width: 390, height: 844, layout: 390, zoom: null, tag: `${PLAIN}, maximum-scale=1, user-scalable=no`, name: "the app at the default size" },
+  { body: 21, width: 390, height: 844, layout: 320, zoom: "1.21875", tag: "initial-scale=1.21875, viewport-fit=cover, maximum-scale=1.21875, user-scalable=no", name: "the app two steps up on a 390pt iPhone" },
+]) {
+  const { context, page, errors } = await open({ body, width, height, ua: APP_UA });
+  await page.goto(`${BASE}/history`);
+  await settle(page);
+  const a = await read(page);
+  ok(`${name}: one tag, the scale locked at ${zoom ?? 1}`, a.tags.length === 1 && a.owned === 1 && a.tags[0] === tag, JSON.stringify(a.tags));
+  ok(`${name}: laid out ${layout} wide, as in a browser`, near(a.width, layout) && a.zoom === zoom && a.sideways === 0, JSON.stringify(a));
+  ok(`${name}: no page error, no hydration trouble`, errors.length === 0, errors.join(" | "));
   await context.close();
 }
 

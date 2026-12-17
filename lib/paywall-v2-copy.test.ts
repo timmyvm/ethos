@@ -51,8 +51,12 @@ import {
   logLine,
   readBusy,
   readSpineFacts,
-  remindLabel,
+  periodOfProduct,
+  perMonthLine,
+  planTerms,
+  priceLike,
   reminderSetLine,
+  saveLine,
   premiumSourceOf,
   readPremiumWay,
   sheetCancelAnswer,
@@ -60,9 +64,10 @@ import {
   sheetDates,
   spineFacts,
   timelineSteps,
-  trialTerms,
+  trialTap,
   trialWords,
   worthAnswer,
+  yearlySaving,
   youreInFor,
 } from "./paywall-v2-copy";
 import type { TrialFacts } from "./native-store";
@@ -232,35 +237,52 @@ describe("Is it worth it?", () => {
   });
 });
 
-describe("the trial's words (plan 3.2)", () => {
-  it("says the length in words", () => {
-    expect(trialWords({ unit: "day", count: 7 })).toBe("7 days");
+describe("the trial's words (plan 3.2; Timothy, 17 Dec)", () => {
+  it("says the length in words, whole weeks as weeks", () => {
+    expect(trialWords({ unit: "day", count: 14 })).toBe("2 weeks");
+    expect(trialWords({ unit: "day", count: 7 })).toBe("1 week");
     expect(trialWords({ unit: "day", count: 3 })).toBe("3 days");
     expect(trialWords({ unit: "month", count: 1 })).toBe("1 month");
     expect(trialWords({ unit: "year", count: 1 })).toBe("1 year");
   });
 
-  it("the terms: the length, then the renewal at StoreKit's price and who bills it", () => {
-    expect(trialTerms("7 days", "A$12.99")).toBe("7 days free, then renews monthly at A$12.99 until you cancel. Billed to your Apple Account.");
+  it("the tap: Start 2-week free trial, its length StoreKit's", () => {
+    expect(trialTap({ unit: "day", count: 14 })).toBe("Start 2-week free trial");
+    expect(trialTap({ unit: "day", count: 7 })).toBe("Start 1-week free trial");
+    expect(trialTap({ unit: "day", count: 3 })).toBe("Start 3-day free trial");
+    expect(trialTap({ unit: "month", count: 1 })).toBe("Start 1-month free trial");
   });
 
-  it("the cancel-by line, the reminder's tap and its confirmation", () => {
+  it("the terms under the tap (3.1.2): the trial and what it renews into, the plan's price and period, auto-renewal, where to cancel", () => {
+    expect(planTerms({ trial: "2 weeks", price: "A$79.99", period: "year" })).toBe(
+      "2 weeks free, then A$79.99 a year. Renews automatically until you cancel in Settings, Plan."
+    );
+    expect(planTerms({ trial: null, price: "A$12.99", period: "month" })).toBe(
+      "A$12.99 a month. Renews automatically until you cancel in Settings, Plan."
+    );
+    expect(planTerms({ trial: null, price: "A$4.99", period: "week" })).toBe(
+      "A$4.99 a week. Renews automatically until you cancel in Settings, Plan."
+    );
+    expect(planTerms({ trial: null, price: "A$4.99", period: "week" })).not.toMatch(/free|trial/i);
+  });
+
+  it("the cancel-by line and the reminder's confirmation", () => {
     expect(cancelByLine("Sat 19 Dec")).toBe("Cancel by Sat 19 Dec and it stays free.");
-    expect(remindLabel("Sat 19 Dec")).toBe("Remind me on Sat 19 Dec");
     expect(reminderSetLine("Sat 19 Dec", "9 am")).toBe("Reminder set for Sat 19 Dec, 9 am.");
   });
 
-  it("What if I forget to cancel? by what the phone can do, the cancel path always whole", () => {
+  it("What if I forget to cancel? by what the phone can do, the reminder booked by itself, the cancel path always whole", () => {
     expect(CANCEL_PATH).toBe("Settings, Plan, Manage plan, then Manage subscription");
-    for (const reach of ["granted", "prompt"] as const) {
-      expect(forgetAnswer("Sat 19 Dec", reach)).toBe(
-        "After you start, one tap books a reminder for Sat 19 Dec, on the next screen or in Settings, Plan. To cancel: Settings, Plan, Manage plan, then Manage subscription."
-      );
-    }
-    expect(forgetAnswer("Sat 19 Dec", "denied")).toBe(
+    expect(forgetAnswer("Sat 19 Dec", "granted", "9 am")).toBe(
+      "Ethos reminds you at 9 am on Sat 19 Dec. To cancel: Settings, Plan, Manage plan, then Manage subscription."
+    );
+    expect(forgetAnswer("Sat 19 Dec", "prompt", "9 am")).toBe(
+      "Once you start, Ethos asks to send you notifications, then reminds you at 9 am on Sat 19 Dec. To cancel: Settings, Plan, Manage plan, then Manage subscription."
+    );
+    expect(forgetAnswer("Sat 19 Dec", "denied", "9 am")).toBe(
       "Notifications are off for Ethos on this phone, so keep the date: cancel by Sat 19 Dec in Settings, Plan, Manage plan, then Manage subscription."
     );
-    expect(forgetAnswer("Sat 19 Dec", "absent")).toBe("Keep the date: cancel by Sat 19 Dec in Settings, Plan, Manage plan, then Manage subscription.");
+    expect(forgetAnswer("Sat 19 Dec", "absent", "9 am")).toBe("Keep the date: cancel by Sat 19 Dec in Settings, Plan, Manage plan, then Manage subscription.");
   });
 
   it("How do I cancel? is Help's own answer", () => {
@@ -268,36 +290,85 @@ describe("the trial's words (plan 3.2)", () => {
     expect(cancelAnswer(false)).toBe(NATIVE_CANCEL_ANSWER);
   });
 
-  it("How do I cancel? under a trial shelf (a purchase still out, maybe a trial) never says the month was paid for", () => {
+  it("How do I cancel? never says a month alone: three plans, a week, a month or a year", () => {
     expect(cancelAnswer(true)).toBe(NATIVE_CANCEL_ANSWER_TRIAL);
     expect(cancelAnswer(true)).not.toMatch(/the month you paid for/);
+    expect(cancelAnswer(false)).toMatch(/week, month or year you paid for\.$/);
     expect(cancelAnswer(true)).toMatch(/^Settings, Plan, Manage plan, then Manage subscription/);
   });
 
-  it("the charge timeline: today, the cancel-by date, the day billing starts; the reminder named only where it can ring", () => {
-    expect(timelineSteps({ cancelBy: "Mon 21 Dec", endShort: "Wed 23 Dec", reach: "granted" })).toEqual([
-      { key: "start", when: "Today", what: "Premium opens" },
-      { key: "cancel", when: "Mon 21 Dec", what: "Reminder, if you set one" },
-      { key: "charge", when: "Wed 23 Dec", what: "Monthly billing starts" },
+  const STEP = { cancelDay: 12, cancelBy: "Tue 29 Dec", endDay: 14, endShort: "Thu 31 Dec", price: "A$79.99" };
+
+  it("the timeline in Timothy's three lines: Today full access, Day 12 we remind you, Day 14 the plan's price", () => {
+    expect(timelineSteps({ ...STEP, reach: "granted" })).toEqual([
+      { key: "start", when: "Today", what: "Full access to Premium" },
+      { key: "cancel", when: "Day 12, Tue 29 Dec", what: "We remind you" },
+      { key: "charge", when: "Day 14, Thu 31 Dec", what: "You're charged A$79.99" },
     ]);
-    expect(timelineSteps({ cancelBy: "Mon 21 Dec", endShort: "Wed 23 Dec", reach: "prompt" })[1].what).toBe(SHEET_V2_COPY.reminderStep);
-    for (const reach of ["denied", "absent"] as const) {
-      expect(timelineSteps({ cancelBy: "Mon 21 Dec", endShort: "Wed 23 Dec", reach })[1].what).toBe("Cancel by this date");
-    }
+  });
+
+  it("the reminder named as it will be: asked for where iOS never was; the date to keep where nothing can ring", () => {
+    expect(timelineSteps({ ...STEP, reach: "prompt" })[1].what).toBe("We remind you, once you allow notifications");
+    expect(timelineSteps({ ...STEP, reach: "denied" })[1].what).toBe("Notifications are off. Cancel by this date and it stays free");
+    expect(timelineSteps({ ...STEP, reach: "absent" })[1].what).toBe("Cancel by this date and it stays free");
+  });
+
+  it("the days are the ones handed in (lib/trial.ts trialDay): 11 when the cancel-by date comes a day early", () => {
+    expect(timelineSteps({ ...STEP, cancelDay: 11, cancelBy: "Mon 28 Dec", reach: "granted" })[1].when).toBe("Day 11, Mon 28 Dec");
   });
 
   it("the timeline never calls the cancel-by date the last safe day: Apple's own limit is 24 hours before the end, a day or more later", () => {
     for (const reach of ["granted", "prompt", "denied", "absent"] as const) {
-      const words = timelineSteps({ cancelBy: "Mon 21 Dec", endShort: "Wed 23 Dec", reach })
+      const words = timelineSteps({ ...STEP, reach })
         .map((s) => s.what)
         .join(" ");
       expect(words).not.toMatch(/last day|last safe|final day/i);
     }
   });
 
-  it("the timeline says no price: the shelf's figure and the terms already say it, twice is enough", () => {
-    const steps = timelineSteps({ cancelBy: "Mon 21 Dec", endShort: "Wed 23 Dec", reach: "granted" });
-    expect(steps.map((s) => s.what).join(" ")).not.toMatch(/[$€£¥]|\d/);
+  it("the only price in the timeline is the plan's, on the day it is charged", () => {
+    const steps = timelineSteps({ ...STEP, reach: "granted" });
+    expect(steps[0].what + steps[1].what).not.toMatch(/[$€£¥]|\d/);
+    expect(steps[2].what).toBe("You're charged A$79.99");
+  });
+});
+
+describe("the three plans' prices (StoreKit's, never ours)", () => {
+  const AU = { yearly: { price: 79.99, displayPrice: "A$79.99", currencyCode: "AUD" }, monthly: { price: 12.99, displayPrice: "A$12.99", currencyCode: "AUD" } };
+
+  it("Yearly saves 48% against twelve months of Monthly, rounded down", () => {
+    expect(yearlySaving(AU.yearly, AU.monthly)).toBe(48);
+    expect(saveLine(48)).toBe("Save 48%");
+    expect(yearlySaving({ price: 49.99, currencyCode: "USD" }, { price: 9.99, currencyCode: "USD" })).toBe(58);
+  });
+
+  it("no saving said unless both prices are known, in one currency, and it saves", () => {
+    expect(yearlySaving(AU.yearly, null)).toBeNull();
+    expect(yearlySaving(null, AU.monthly)).toBeNull();
+    expect(yearlySaving(AU.yearly, { price: 12.99, currencyCode: "USD" })).toBeNull();
+    expect(yearlySaving(AU.yearly, { price: 0, currencyCode: "AUD" })).toBeNull();
+    expect(yearlySaving({ price: 200, currencyCode: "AUD" }, AU.monthly)).toBeNull();
+  });
+
+  it("Yearly a month, in StoreKit's own format", () => {
+    expect(perMonthLine(AU.yearly)).toBe("A$6.67 a month");
+    expect(perMonthLine({ price: 49.99, displayPrice: "US$49.99" })).toBe("US$4.17 a month");
+    expect(perMonthLine({ price: 0, displayPrice: "A$0.00" })).toBeNull();
+  });
+
+  it("follows the template's symbol, place, decimal mark and grouping", () => {
+    expect(priceLike("79,99 €", 79.99 / 12)).toBe("6,67 €");
+    expect(priceLike("¥12,000", 1000)).toBe("¥1,000");
+    expect(priceLike("¥1200", 100)).toBe("¥100");
+    expect(priceLike("CHF 99.00", 8.25)).toBe("CHF 8.25");
+    expect(priceLike("free", 1)).toBeNull();
+  });
+
+  it("a product's period from its id first, then StoreKit's, then a month", () => {
+    expect(periodOfProduct({ id: "com.speakethos.app.premium.yearly", period: "P1M" })).toBe("year");
+    expect(periodOfProduct({ id: "com.speakethos.app.premium.weekly", period: null })).toBe("week");
+    expect(periodOfProduct({ id: "other", period: "P1Y" })).toBe("year");
+    expect(periodOfProduct({ id: "other", period: null })).toBe("month");
   });
 });
 
@@ -469,10 +540,18 @@ describe("Help's How do I cancel Premium? by where Premium came from", () => {
   };
   const both = (view: HelpPlan) => [helpCancelAnswer(view, true), helpCancelAnswer(view, false)];
 
-  it("an App Store plan: Apple's subscriptions, in words true of a trial and a paid month, in the app and on the web", () => {
-    for (const view of [planView(ON, null, TODAY, APPLE), planView(ON, null, TODAY, { ...APPLE, in_trial: true }), planView(ON, null, TODAY, "billed")]) {
-      expect(both(view)).toEqual([NATIVE_CANCEL_ANSWER_TRIAL, NATIVE_CANCEL_ANSWER_TRIAL]);
+  it("an App Store plan: Apple's subscriptions, in words true of a trial and of the plan's own period, in the app and on the web", () => {
+    const paid = (noun: string) => NATIVE_CANCEL_ANSWER_TRIAL.replace("A paid week, month or year runs to its end.", `A paid ${noun} runs to its end.`);
+    for (const view of [planView(ON, null, TODAY, APPLE), planView(ON, null, TODAY, { ...APPLE, in_trial: true })]) {
+      expect(both(view)).toEqual([paid("month"), paid("month")]);
     }
+    expect(both(planView(ON, null, TODAY, { ...APPLE, product_id: "com.speakethos.app.premium.yearly" }))).toEqual([paid("year"), paid("year")]);
+    expect(both(planView(ON, null, TODAY, { ...APPLE, product_id: "com.speakethos.app.premium.weekly" }))).toEqual([paid("week"), paid("week")]);
+    expect(paid("year")).toBe(
+      "Settings, Plan, Manage plan, then Manage subscription, which opens Apple's subscriptions. Cancel there. Cancelled in a free trial, Premium runs to the trial's last day. A paid year runs to its end."
+    );
+    // No row to name its period (Billed by Apple): all three, each true.
+    expect(both(planView(ON, null, TODAY, "billed"))).toEqual([NATIVE_CANCEL_ANSWER_TRIAL, NATIVE_CANCEL_ANSWER_TRIAL]);
   });
 
   it("a plan bought on the web: Manage plan's Cancel plan, in the app too, never Apple's subscriptions", () => {
@@ -987,11 +1066,16 @@ describe("which You're in (plan 3.4): the trial's only on the server's free_tria
 describe("the copy's rules (COPY-RULES.md)", () => {
   const all = [
     ...Object.values(SHEET_V2_COPY),
-    trialTerms("7 days", "A$12.99"),
+    planTerms({ trial: "2 weeks", price: "A$79.99", period: "year" }),
+    planTerms({ trial: null, price: "A$4.99", period: "week" }),
+    trialTap({ unit: "day", count: 14 }),
+    saveLine(48),
     cancelByLine("Sat 19 Dec"),
-    remindLabel("Sat 19 Dec"),
     reminderSetLine("Sat 19 Dec", "9 am"),
-    ...(["granted", "prompt", "denied", "absent"] as const).map((r) => forgetAnswer("Sat 19 Dec", r)),
+    ...(["granted", "prompt", "denied", "absent"] as const).map((r) => forgetAnswer("Sat 19 Dec", r, "9 am")),
+    ...(["granted", "prompt", "denied", "absent"] as const).flatMap((reach) =>
+      timelineSteps({ cancelDay: 12, cancelBy: "Tue 29 Dec", endDay: 14, endShort: "Thu 31 Dec", price: "A$79.99", reach }).flatMap((x) => [x.when, x.what])
+    ),
     worthAnswer({ busy: 2, trial: null, cancelBy: null }),
     worthAnswer({ busy: 0, trial: "7 days", cancelBy: "Sat 19 Dec" }),
     worthAnswer({ busy: 0, trial: null, cancelBy: null }),
@@ -1014,9 +1098,8 @@ describe("the copy's rules (COPY-RULES.md)", () => {
     }
   });
 
-  it("the tap never names the trial's length (plan R2)", () => {
-    expect(SHEET_V2_COPY.tryFree).toBe("Try it free");
-    expect(SHEET_V2_COPY.tryFree).not.toMatch(/\d/);
+  it("the tap names the trial's length, Timothy's call of 17 Dec over plan R2: StoreKit's, never typed", () => {
+    expect(trialTap({ unit: "day", count: 14 })).toBe("Start 2-week free trial");
   });
 
   it("Demos's line is his one laugh, at the moment of purchase, and speaks no score", () => {

@@ -224,6 +224,13 @@ describe("checking what Apple signed", () => {
     await expect(verifier.notification(signJws(chain, wrong))).rejects.toThrow();
   });
 
+  it("takes each of Premium's three plans (lib/premium-plans.ts): yearly, monthly, weekly", async () => {
+    for (const productId of ["com.speakethos.app.premium.yearly", "com.speakethos.app.premium.monthly", "com.speakethos.app.premium.weekly"]) {
+      const t = await verifier.transaction(purchase(ME, { productId }));
+      expect(transactionFacts(t)?.productId, productId).toBe(productId);
+    }
+  });
+
   it("takes only Premium: another product or a one-off purchase is not a plan", async () => {
     const other = await verifier.transaction(purchase(ME, { productId: "com.speakethos.app.coins" }));
     expect(transactionFacts(other)).toBeNull();
@@ -473,6 +480,16 @@ describe("Stripe's checkout beside the App Store", () => {
 // ---------------------------------------------------------------------
 
 describe("verify: binding a purchase to the account", () => {
+  it("a yearly or a weekly purchase is Premium too, and its row keeps the plan's own product", async () => {
+    for (const productId of ["com.speakethos.app.premium.yearly", "com.speakethos.app.premium.weekly"]) {
+      const w = world();
+      const out = await verifyForAccount(w.deps, ME, [purchase(ME, { productId })]);
+      expect(out).toMatchObject({ kind: "ok", premium: true });
+      expect(w.row()?.product_id).toBe(productId);
+      expect(w.profile(ME)?.premium).toBe(true);
+    }
+  });
+
   it("binds a purchase made for the caller, and asks Apple for nothing more", async () => {
     const w = world();
     const out = await verifyForAccount(w.deps, ME, [purchase(ME)]);

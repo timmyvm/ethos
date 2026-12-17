@@ -1,6 +1,24 @@
 import { TRIAL_CANCEL_SENTENCE } from "@/content/settings-help";
 import type { StoreProduct } from "./native-store";
 
+/**
+ * Terms' App Store lines where StoreKit says there is no offer (Billing,
+ * Renewal, Cancelling, components/TermsBilling.tsx), for the three plans
+ * (lib/premium-plans.ts): each says the week, month or year a plan runs,
+ * never a month alone.
+ */
+export const APP_STORE_PLAN_TERMS = {
+  billing: "Apple charges your Apple Account when you confirm the purchase, then again each time your weekly, monthly or yearly plan renews.",
+  renewal: "It renews automatically until you turn renewal off, at least 24 hours before the end of the week, month or year you've paid for.",
+  cancelling:
+    "In Ethos, Settings, Plan, Manage plan, then Manage subscription opens your Apple Account's subscriptions, where you cancel. Premium stays on to the end of the week, month or year you've paid for.",
+} as const;
+
+/** Whichever of StoreKit's Premium products says the most about the offer: the first, in the sheet's order, that carries one, else the first; null for none. */
+export function offerProduct<T extends Pick<StoreProduct, "intro">>(list: readonly T[]): T | null {
+  return list.find((p) => p.intro) ?? list[0] ?? null;
+}
+
 /*
  * Terms' App Store section where the app sells a free trial (paywall v2;
  * COPY-RULES, True or gone: Terms change in the same commit as the code).
@@ -19,9 +37,9 @@ import type { StoreProduct } from "./native-store";
  */
 export const APP_STORE_TRIAL_TERMS = {
   billing:
-    "Apple charges your Apple Account when you confirm the purchase, or when the free trial ends if you start with one, then again each month on the day it renews.",
+    "Apple charges your Apple Account when you confirm the purchase, or when the free trial ends if you start with one, then again each time your weekly, monthly or yearly plan renews.",
   renewal:
-    "It renews automatically until you turn renewal off, at least 24 hours before the end of the free trial or the month you've paid for.",
+    "It renews automatically until you turn renewal off, at least 24 hours before the end of the free trial or the week, month or year you've paid for.",
   cancelling: `In Ethos, Settings, Plan, Manage plan, then Manage subscription opens your Apple Account's subscriptions, where you cancel. ${TRIAL_CANCEL_SENTENCE}`,
 } as const;
 

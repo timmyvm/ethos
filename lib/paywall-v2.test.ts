@@ -102,7 +102,7 @@ describe("the sheet's words (COPY-RULES.md)", () => {
   const said = (src: string) => texts(src).filter((s) => !/^(\.\/|@\/|[a-z_-]+$|[a-z_]+, )/.test(s));
 
   it("reads the words it holds to (so a bad pattern can't pass silently)", () => {
-    expect(said(copy)).toContain("Try it free");
+    expect(said(copy)).toContain("Full access to Premium");
     expect(said(copy)).toContain("Questions");
     expect(said(copy).length).toBeGreaterThan(20);
     expect(said(copy)).not.toContain("reps");
@@ -154,9 +154,9 @@ describe("the trial's lines only on the server's free_trial (plan 3.4)", () => {
     // and wherever nothing on the sheet can start a trial (lib/paywall-v2-copy.ts `sheetDates`, #784).
     expect(sheet).toMatch(/const dates = sheetDates\(\{ kind, outstanding, cancelBy: trial\?\.cancelBy \?\? null, endShort: trial\?\.endShort \?\? null \}\);/);
     expect(sheet.match(/trial\??\.(cancelBy|endShort)/g)).toHaveLength(2);
-    expect(sheet).toMatch(/\{dates && \(/);
+    expect(sheet).toMatch(/dates && product && trial\s*\? timelineSteps\(\{ \.\.\.dates,/);
     expect(sheet).toMatch(/worthAnswer\(\{ busy, trial: trial\?\.words \?\? null, cancelBy: dates\?\.cancelBy \?\? null \}\)/);
-    expect(sheet).toMatch(/: dates\s*\? \{ look: "forget", q: SHEET_V2_COPY\.forget, a: forgetAnswer\(dates\.cancelBy, reach\) \}/);
+    expect(sheet).toMatch(/: dates\s*\? \{ look: "forget", q: SHEET_V2_COPY\.forget, a: forgetAnswer\(dates\.cancelBy, reach, formatHour\(TRIAL_REMINDER_HOUR\)\) \}/);
     // Its place taken by "How do I cancel?" in the trial's words while the shelf offered one,
     // and with Premium already on, by where it came from (#792, #796), held while that is read;
     // "Can I get a refund?" likewise, by who took the payment (#796).
@@ -170,9 +170,19 @@ describe("the trial's lines only on the server's free_trial (plan 3.4)", () => {
     expect(sheet).not.toMatch(/a: SHEET_V2_COPY\.refundAnswer/);
   });
 
-  it("the reminder is booked only from a tap", () => {
+  it("the day-12 reminder books itself once the server verified a free trial (Timothy, 17 Dec), once, where iOS allows or may be asked", () => {
     expect(sheet.match(/bookTrialReminder\(/g)).toHaveLength(1);
-    expect(sheet).toMatch(/async function remind\(\)/);
+    expect(sheet).not.toMatch(/async function remind\(\)/);
+    const effect = sheet.slice(sheet.indexOf("const booking = useRef(false);"), sheet.indexOf("}, [unlocked, reach]);"));
+    // Only on the trial's You're in (the server's free_trial, youreInFor), with its dates, once.
+    expect(effect).toMatch(/if \(unlocked\?\.kind !== "trial" \|\| !unlocked\.end \|\| !unlocked\.cancelBy \|\| unlocked\.booking \|\| booking\.current\) return;/);
+    // Denied or no plugin: nothing asked, nothing booked; the line says the date to keep.
+    expect(effect).toMatch(/if \(reach !== "granted" && reach !== "prompt"\) return;/);
+    // Too late to ring (under an hour, or inside Apple's 24 hours): nothing booked.
+    expect(effect).toMatch(/trialReminderAt\(\{ end, cancelBy: by, now: new Date\(\) \}\) === null\) return;/);
+    expect(effect).toMatch(/void bookTrialReminder\(\{ end, cancelBy: by, now: new Date\(\), environment \}\)/);
+    // The trial's You're in has one tap, Done; no Remind me, no Not now.
+    expect(sheet).not.toMatch(/paywall-remind"/);
     const plan = code("app/settings/plan/page.tsx");
     expect(plan.match(/bookTrialReminder\(/g)).toHaveLength(1);
     expect(plan).toMatch(/onClick=\{\(\) => \{\s*if \(state === "busy"\) return;\s*setState\("busy"\);\s*void bookTrialReminder\(/);
@@ -186,13 +196,17 @@ describe("the contract the cameras and gates read (plan WP5)", () => {
       "paywall-v2-headline",
       "paywall-log-line",
       "paywall-questions",
-      "paywall-price",
+      "paywall-plans",
+      "paywall-plan-price",
+      "paywall-per-month",
+      "paywall-save",
       "paywall-terms",
       "paywall-subscribe",
       "paywall-cancel-by",
       "paywall-links",
       "paywall-youre-in",
-      "paywall-remind",
+      "paywall-done",
+      "paywall-reminder-set",
       "paywall-timeline",
     ]) {
       expect(read(SHEET), look).toContain(`"${look}"`);

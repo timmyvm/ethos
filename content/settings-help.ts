@@ -28,11 +28,12 @@ export const NATIVE_REMINDER_ANSWER =
  * Cancelling inside the app (plan C1): Premium there is an App Store
  * plan, which Apple's own subscriptions sheet cancels; Manage plan's one
  * row opens it (components/premium/ManageSheet.tsx, lib/native-store.ts
- * `manageSubscriptions`). Premium runs to the end of the paid month
- * because Apple's row stays active to its `expires_at` (lib/apple-plan.ts).
+ * `manageSubscriptions`). Premium runs to the end of the paid week, month
+ * or year (the three plans, lib/premium-plans.ts) because Apple's row stays
+ * active to its `expires_at` (lib/apple-plan.ts).
  */
 export const NATIVE_CANCEL_ANSWER =
-  "Settings, Plan, Manage plan, then Manage subscription, which opens Apple's subscriptions. Cancel there. Premium runs to the end of the month you paid for.";
+  "Settings, Plan, Manage plan, then Manage subscription, which opens Apple's subscriptions. Cancel there. Premium runs to the end of the week, month or year you paid for.";
 
 /**
  * What cancelling keeps where the app sells a free trial, said once for
@@ -42,7 +43,12 @@ export const NATIVE_CANCEL_ANSWER =
  * it sooner (lib/apple-plan.ts `appleEntitledUntil`, pinned with
  * auto-renew off in lib/apple-billing.test.ts).
  */
-export const TRIAL_CANCEL_SENTENCE = "Cancelled in a free trial, Premium runs to the trial's last day. A paid month runs to its end.";
+export const TRIAL_CANCEL_SENTENCE = "Cancelled in a free trial, Premium runs to the trial's last day. A paid week, month or year runs to its end.";
+
+/** The same, for a plan whose period is known ("A paid year runs to its end."), so Help says the plan's own. */
+export function trialCancelSentence(noun?: string | null): string {
+  return noun ? TRIAL_CANCEL_SENTENCE.replace("A paid week, month or year", `A paid ${noun}`) : TRIAL_CANCEL_SENTENCE;
+}
 
 /**
  * The same answer in the trial's words (paywall v2 plan 3.2): "the month
@@ -54,7 +60,7 @@ export const TRIAL_CANCEL_SENTENCE = "Cancelled in a free trial, Premium runs to
  * tell from a flag that its customer paid for a month.
  */
 export const NATIVE_CANCEL_ANSWER_TRIAL = NATIVE_CANCEL_ANSWER.replace(
-  "Premium runs to the end of the month you paid for.",
+  "Premium runs to the end of the week, month or year you paid for.",
   TRIAL_CANCEL_SENTENCE
 );
 
@@ -214,7 +220,7 @@ export const STORED: {
     { label: "Your sign-in", note: "The session that keeps you signed in." },
     { label: "A recording still sending", note: "Until it reaches the server." },
     // A free trial's reminder (paywall v2, lib/native-reminders.ts TRIAL_ID) holds its day and the trial's end, and outlives Off and account deletion: the privacy page says so.
-    { label: "Reminders in the iPhone app", note: "The hour they ring at, and a free trial's dates if you ask for its reminder." },
+    { label: "Reminders in the iPhone app", note: "The hour they ring at, and a free trial's dates once its reminder is set." },
   ],
   services: [
     { label: "Supabase", note: "Your account, the database and the audio." },

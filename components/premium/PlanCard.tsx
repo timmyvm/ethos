@@ -6,6 +6,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { ladderHere } from "@/lib/app-money";
 import {
   APP_PLAN_PERIOD,
+  appPlanPeriod,
   APP_WEB_PLAN,
   appCardLabel,
   appPlanWords,
@@ -200,7 +201,7 @@ function AppPlanCard({ view, today, onOpen }: { view: PlanView; today: Date; onO
     >
       <span className="flex min-h-6 items-center gap-2">
         <PremiumMark variant="chip" />
-        <span className="font-display ml-auto text-row text-stone-500">{APP_PLAN_PERIOD}</span>
+        {appPlanPeriod(view) && <span className="font-display ml-auto text-row text-stone-500">{appPlanPeriod(view)}</span>}
       </span>
       <span className="font-display mt-3 flex items-center gap-2 text-detail">
         {w.declined && <IconDeclined size={18} />}

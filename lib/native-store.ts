@@ -39,12 +39,16 @@
  */
 import type { NativePurchasesPlugin, PURCHASE_TYPE, Transaction as CapgoTransaction } from "@capgo/native-purchases";
 import { forgetProfile } from "./held";
+import { PREMIUM_MONTHLY, PREMIUM_PRODUCT_IDS, isPremiumProduct } from "./premium-plans";
 import { withTimeout } from "./load";
 import { isNativeApp, nativePlatform } from "./native";
 import { supabaseBrowser } from "./supabase-browser";
 
-/** The one product: Premium, monthly (App Store Connect, the "Premium" group). */
-export const PREMIUM_PRODUCT_ID = "com.speakethos.app.premium.monthly";
+/** Premium, monthly: the plan v1's sheet sells, and `buyPremium`'s default (App Store Connect, the "Premium" group). */
+export const PREMIUM_PRODUCT_ID = PREMIUM_MONTHLY;
+
+/** Premium's three plans, yearly, monthly, weekly (lib/premium-plans.ts): the server's `APPLE_PRODUCTS` too. */
+export { PREMIUM_PRODUCT_IDS };
 
 /** The capgo plugin's name on the bridge (`registerPlugin("NativePurchases")`). */
 export const STORE_PLUGIN = "NativePurchases";
@@ -401,8 +405,9 @@ export const INTRO_READ_TIMEOUT_MS = 4000;
 export function premiumIntroPeriod(ms: number = INTRO_READ_TIMEOUT_MS): Promise<StoreIntroOffer["period"] | null> {
   if (introPeriodHeld) return Promise.resolve(introPeriodHeld);
   if (!introPeriodRead) {
-    const asked = products([PREMIUM_PRODUCT_ID]).then(
-      (r) => (r.status === "ok" ? (r.products.find((p) => p.id === PREMIUM_PRODUCT_ID)?.intro?.period ?? null) : null),
+    // One offer across the group: the first plan, in the sheet's order, that carries one.
+    const asked = products(PREMIUM_PRODUCT_IDS).then(
+      (r) => (r.status === "ok" ? (premiumOrder(r.products).find((p) => p.intro)?.intro?.period ?? null) : null),
       () => null
     );
     void asked.then((p) => {
@@ -447,6 +452,11 @@ export function onIntroPeriod(hear: (period: StoreIntroOffer["period"]) => void)
   return () => {
     introListeners.delete(hear);
   };
+}
+
+/** StoreKit's products in the sheet's order (yearly, monthly, weekly), anything not Premium's left out. */
+export function premiumOrder(list: readonly StoreProduct[]): StoreProduct[] {
+  return PREMIUM_PRODUCT_IDS.flatMap((id) => list.filter((p) => p.id === id).slice(0, 1));
 }
 
 /** Buy `productId` for the account `accountId` (its id is the transaction's `appAccountToken`). */
@@ -682,9 +692,14 @@ async function confirm(list: readonly StoreTransaction[], finishable: ReadonlySe
   }
 }
 
-/** Buy Premium for the signed-in account: StoreKit's sheet, then the server, then finish. */
-export async function buyPremium(account: string): Promise<PlanOutcome> {
-  const bought = await purchase(PREMIUM_PRODUCT_ID, account);
+/**
+ * Buy Premium for the signed-in account: StoreKit's sheet, then the
+ * server, then finish. `productId` is one of Premium's plans (v1's sheet
+ * passes none: monthly); any other id is refused before StoreKit is asked.
+ */
+export async function buyPremium(account: string, productId: string = PREMIUM_PRODUCT_ID): Promise<PlanOutcome> {
+  if (!isPremiumProduct(productId)) return { status: "failed", message: "not a Premium product" };
+  const bought = await purchase(productId, account);
   if (bought.status !== "purchased") return bought;
   const tx = bought.transaction;
   const answer = await confirm([tx], new Set([tx.transactionId]));
@@ -717,7 +732,7 @@ export async function restorePlan(): Promise<PlanOutcome> {
   const openIds = new Set(open.status === "ok" ? open.transactions.map((t) => t.transactionId) : []);
   const all = [...synced.transactions, ...(open.status === "ok" ? open.transactions : [])];
   const byId = new Map(all.map((t) => [t.transactionId, t]));
-  const list = [...byId.values()].filter((t) => t.productId === "" || t.productId === PREMIUM_PRODUCT_ID);
+  const list = [...byId.values()].filter((t) => t.productId === "" || isPremiumProduct(t.productId));
   if (list.length === 0) return { status: "none" };
   const answer = await confirm(list, openIds);
   if (answer.status === "ok") {

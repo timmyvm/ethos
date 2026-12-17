@@ -243,8 +243,8 @@ export default function Privacy() {
           <Lead>Reminders.</Lead> On the web, if you turn them on: the
           address we send them to, the hour you chose, and your time zone.
           A reminder set in the iPhone app stays on the phone, and so does
-          a free trial&apos;s reminder, if you ask for one: the day it
-          rings and the day the trial ends.
+          the reminder the app sets when you start a free trial with
+          notifications on: the day it rings and the day the trial ends.
         </li>
         <li>
           <Lead>Abuse protection.</Lead> Request timestamps keyed to your

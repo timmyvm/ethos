@@ -24,6 +24,8 @@
  * same row (#379's rule: current truth, never the event).
  */
 
+import { PREMIUM_MONTHLY, PREMIUM_PRODUCT_IDS } from "./premium-plans";
+
 /** The app's bundle id: StoreKit's, Sign in with Apple's client id, App Store Connect's. */
 export const APPLE_BUNDLE_ID = "com.speakethos.app";
 
@@ -36,11 +38,17 @@ export const APPLE_BUNDLE_ID = "com.speakethos.app";
  */
 export const APPLE_APP_APPLE_ID = 6846986914;
 
-/** Premium, monthly: the one product (App Store Connect, the "Premium" group). */
-export const APPLE_PREMIUM_PRODUCT = "com.speakethos.app.premium.monthly";
+/** Premium, monthly: the plan 1.0.0 was built on (App Store Connect, the "Premium" group). */
+export const APPLE_PREMIUM_PRODUCT = PREMIUM_MONTHLY;
 
-/** The products a row may hold. Anything else Apple signs for this app is not Premium. */
-export const APPLE_PRODUCTS: readonly string[] = [APPLE_PREMIUM_PRODUCT];
+/**
+ * The products a row may hold: Premium's three plans (lib/premium-plans.ts,
+ * the list the phone asks StoreKit for), yearly, monthly and weekly. A
+ * verify, a notification and the entitlement take any of them, and a row
+ * keeps the one Apple signed last, so a change of plan inside the group
+ * lands on the same row. Anything else Apple signs for this app is not Premium.
+ */
+export const APPLE_PRODUCTS: readonly string[] = PREMIUM_PRODUCT_IDS;
 
 /**
  * Premium outlives a paid plan's paid time by this much, in case the

@@ -1,0 +1,290 @@
+{
+ "id": "d01",
+ "file": "audio/vo/d01.m4a",
+ "seconds": 18.065,
+ "text": "Talk for a minute, and Ethos counts your fillers, times your pauses, clocks your pace, and scores it out of 1000. Each day it gives you one topic. Tap Start, then Record, and answer it out loud. Three scored recordings a day, free. Try it at speakethos.com.",
+ "words": [
+  {
+   "i": 0,
+   "text": "Talk",
+   "start": 0.0,
+   "end": 0.28
+  },
+  {
+   "i": 1,
+   "text": "for",
+   "start": 0.28,
+   "end": 0.48
+  },
+  {
+   "i": 2,
+   "text": "a",
+   "start": 0.48,
+   "end": 0.6
+  },
+  {
+   "i": 3,
+   "text": "minute,",
+   "start": 0.6,
+   "end": 0.78
+  },
+  {
+   "i": 4,
+   "text": "and",
+   "start": 1.095,
+   "end": 1.28
+  },
+  {
+   "i": 5,
+   "text": "Ethos",
+   "start": 1.28,
+   "end": 1.68
+  },
+  {
+   "i": 6,
+   "text": "counts",
+   "start": 1.68,
+   "end": 1.98
+  },
+  {
+   "i": 7,
+   "text": "your",
+   "start": 1.98,
+   "end": 2.22
+  },
+  {
+   "i": 8,
+   "text": "fillers,",
+   "start": 2.22,
+   "end": 2.64
+  },
+  {
+   "i": 9,
+   "text": "times",
+   "start": 2.98,
+   "end": 3.16
+  },
+  {
+   "i": 10,
+   "text": "your",
+   "start": 3.16,
+   "end": 3.38
+  },
+  {
+   "i": 11,
+   "text": "pauses,",
+   "start": 3.38,
+   "end": 3.78
+  },
+  {
+   "i": 12,
+   "text": "clocks",
+   "start": 4.24,
+   "end": 4.46
+  },
+  {
+   "i": 13,
+   "text": "your",
+   "start": 4.46,
+   "end": 4.7
+  },
+  {
+   "i": 14,
+   "text": "pace,",
+   "start": 4.7,
+   "end": 4.96
+  },
+  {
+   "i": 15,
+   "text": "and",
+   "start": 5.28,
+   "end": 5.42
+  },
+  {
+   "i": 16,
+   "text": "scores",
+   "start": 5.42,
+   "end": 5.78
+  },
+  {
+   "i": 17,
+   "text": "it",
+   "start": 5.78,
+   "end": 6.0
+  },
+  {
+   "i": 18,
+   "text": "out",
+   "start": 6.095,
+   "end": 6.22
+  },
+  {
+   "i": 19,
+   "text": "of",
+   "start": 6.22,
+   "end": 6.34
+  },
+  {
+   "i": 20,
+   "text": "1000.",
+   "start": 6.535,
+   "end": 6.8
+  },
+  {
+   "i": 21,
+   "text": "Each",
+   "start": 7.42,
+   "end": 7.62
+  },
+  {
+   "i": 22,
+   "text": "day",
+   "start": 7.62,
+   "end": 7.88
+  },
+  {
+   "i": 23,
+   "text": "it",
+   "start": 7.88,
+   "end": 8.08
+  },
+  {
+   "i": 24,
+   "text": "gives",
+   "start": 8.08,
+   "end": 8.26
+  },
+  {
+   "i": 25,
+   "text": "you",
+   "start": 8.26,
+   "end": 8.48
+  },
+  {
+   "i": 26,
+   "text": "one",
+   "start": 8.48,
+   "end": 8.7
+  },
+  {
+   "i": 27,
+   "text": "topic.",
+   "start": 8.7,
+   "end": 9.14
+  },
+  {
+   "i": 28,
+   "text": "Tap",
+   "start": 9.61,
+   "end": 9.8
+  },
+  {
+   "i": 29,
+   "text": "Start,",
+   "start": 9.8,
+   "end": 10.16
+  },
+  {
+   "i": 30,
+   "text": "then",
+   "start": 10.5,
+   "end": 10.72
+  },
+  {
+   "i": 31,
+   "text": "Record,",
+   "start": 10.72,
+   "end": 11.08
+  },
+  {
+   "i": 32,
+   "text": "and",
+   "start": 11.42,
+   "end": 11.54
+  },
+  {
+   "i": 33,
+   "text": "answer",
+   "start": 11.54,
+   "end": 11.88
+  },
+  {
+   "i": 34,
+   "text": "it",
+   "start": 11.88,
+   "end": 12.02
+  },
+  {
+   "i": 35,
+   "text": "out",
+   "start": 12.02,
+   "end": 12.16
+  },
+  {
+   "i": 36,
+   "text": "loud.",
+   "start": 12.16,
+   "end": 12.44
+  },
+  {
+   "i": 37,
+   "text": "Three",
+   "start": 12.97,
+   "end": 13.18
+  },
+  {
+   "i": 38,
+   "text": "scored",
+   "start": 13.18,
+   "end": 13.52
+  },
+  {
+   "i": 39,
+   "text": "recordings",
+   "start": 13.52,
+   "end": 13.96
+  },
+  {
+   "i": 40,
+   "text": "a",
+   "start": 13.96,
+   "end": 14.16
+  },
+  {
+   "i": 41,
+   "text": "day,",
+   "start": 14.16,
+   "end": 14.44
+  },
+  {
+   "i": 42,
+   "text": "free.",
+   "start": 14.96,
+   "end": 15.14
+  },
+  {
+   "i": 43,
+   "text": "Try",
+   "start": 15.645,
+   "end": 15.84
+  },
+  {
+   "i": 44,
+   "text": "it",
+   "start": 15.84,
+   "end": 16.06
+  },
+  {
+   "i": 45,
+   "text": "at",
+   "start": 16.18,
+   "end": 16.32
+  },
+  {
+   "i": 46,
+   "text": "speakethos.com.",
+   "start": 16.32,
+   "end": 17.82
+  }
+ ]
+}

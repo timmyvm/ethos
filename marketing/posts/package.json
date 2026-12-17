@@ -1,0 +1,27 @@
+{
+  "name": "ethos-posts",
+  "private": true,
+  "description": "Ethos's faceless launch posts: every post in marketing/launch/posts.json rendered as 9:16 video or 4:5 carousel slides, in Remotion, from the app's own screens, type and colours.",
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "typecheck": "tsc -p .",
+    "render:all": "node scripts/render.mjs all",
+    "render:one": "node scripts/render.mjs one",
+    "render:day": "node scripts/render.mjs day",
+    "words": "${FW_PYTHON:-python3} -I scripts/words.py"
+  },
+  "dependencies": {
+    "@remotion/bundler": "4.0.550",
+    "@remotion/cli": "4.0.550",
+    "@remotion/fonts": "4.0.550",
+    "@remotion/renderer": "4.0.550",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.550"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "typescript": "5.9.3"
+  }
+}

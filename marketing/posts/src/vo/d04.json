@@ -1,0 +1,266 @@
+{
+ "id": "d04",
+ "file": "audio/vo/d04.m4a",
+ "seconds": 16.208,
+ "text": "That's Demos, the red panda in Ethos. He listens while you talk. After you speak, he gives you one line about the recording, with the moment to play back, and one thing to try tomorrow. Three scored recordings a day, free, at speakethos.com.",
+ "words": [
+  {
+   "i": 0,
+   "text": "That's",
+   "start": 0.0,
+   "end": 0.38
+  },
+  {
+   "i": 1,
+   "text": "Demos,",
+   "start": 0.38,
+   "end": 0.88
+  },
+  {
+   "i": 2,
+   "text": "the",
+   "start": 1.28,
+   "end": 1.4
+  },
+  {
+   "i": 3,
+   "text": "red",
+   "start": 1.4,
+   "end": 1.62
+  },
+  {
+   "i": 4,
+   "text": "panda",
+   "start": 1.62,
+   "end": 1.98
+  },
+  {
+   "i": 5,
+   "text": "in",
+   "start": 1.98,
+   "end": 2.28
+  },
+  {
+   "i": 6,
+   "text": "Ethos.",
+   "start": 2.28,
+   "end": 2.72
+  },
+  {
+   "i": 7,
+   "text": "He",
+   "start": 3.2,
+   "end": 3.36
+  },
+  {
+   "i": 8,
+   "text": "listens",
+   "start": 3.36,
+   "end": 3.72
+  },
+  {
+   "i": 9,
+   "text": "while",
+   "start": 3.72,
+   "end": 4.04
+  },
+  {
+   "i": 10,
+   "text": "you",
+   "start": 4.04,
+   "end": 4.22
+  },
+  {
+   "i": 11,
+   "text": "talk.",
+   "start": 4.22,
+   "end": 4.52
+  },
+  {
+   "i": 12,
+   "text": "After",
+   "start": 5.09,
+   "end": 5.3
+  },
+  {
+   "i": 13,
+   "text": "you",
+   "start": 5.3,
+   "end": 5.5
+  },
+  {
+   "i": 14,
+   "text": "speak,",
+   "start": 5.5,
+   "end": 5.8
+  },
+  {
+   "i": 15,
+   "text": "he",
+   "start": 6.14,
+   "end": 6.28
+  },
+  {
+   "i": 16,
+   "text": "gives",
+   "start": 6.28,
+   "end": 6.44
+  },
+  {
+   "i": 17,
+   "text": "you",
+   "start": 6.44,
+   "end": 6.64
+  },
+  {
+   "i": 18,
+   "text": "one",
+   "start": 6.64,
+   "end": 6.92
+  },
+  {
+   "i": 19,
+   "text": "line",
+   "start": 6.92,
+   "end": 7.18
+  },
+  {
+   "i": 20,
+   "text": "about",
+   "start": 7.18,
+   "end": 7.42
+  },
+  {
+   "i": 21,
+   "text": "the",
+   "start": 7.42,
+   "end": 7.58
+  },
+  {
+   "i": 22,
+   "text": "recording,",
+   "start": 7.58,
+   "end": 8.02
+  },
+  {
+   "i": 23,
+   "text": "with",
+   "start": 8.32,
+   "end": 8.44
+  },
+  {
+   "i": 24,
+   "text": "the",
+   "start": 8.44,
+   "end": 8.6
+  },
+  {
+   "i": 25,
+   "text": "moment",
+   "start": 8.6,
+   "end": 8.78
+  },
+  {
+   "i": 26,
+   "text": "to",
+   "start": 8.78,
+   "end": 8.98
+  },
+  {
+   "i": 27,
+   "text": "play",
+   "start": 8.98,
+   "end": 9.16
+  },
+  {
+   "i": 28,
+   "text": "back,",
+   "start": 9.16,
+   "end": 9.44
+  },
+  {
+   "i": 29,
+   "text": "and",
+   "start": 9.765,
+   "end": 9.86
+  },
+  {
+   "i": 30,
+   "text": "one",
+   "start": 9.86,
+   "end": 10.12
+  },
+  {
+   "i": 31,
+   "text": "thing",
+   "start": 10.12,
+   "end": 10.36
+  },
+  {
+   "i": 32,
+   "text": "to",
+   "start": 10.36,
+   "end": 10.54
+  },
+  {
+   "i": 33,
+   "text": "try",
+   "start": 10.54,
+   "end": 10.8
+  },
+  {
+   "i": 34,
+   "text": "tomorrow.",
+   "start": 10.8,
+   "end": 11.14
+  },
+  {
+   "i": 35,
+   "text": "Three",
+   "start": 11.68,
+   "end": 12.02
+  },
+  {
+   "i": 36,
+   "text": "scored",
+   "start": 12.02,
+   "end": 12.44
+  },
+  {
+   "i": 37,
+   "text": "recordings",
+   "start": 12.44,
+   "end": 12.92
+  },
+  {
+   "i": 38,
+   "text": "a",
+   "start": 12.92,
+   "end": 13.12
+  },
+  {
+   "i": 39,
+   "text": "day,",
+   "start": 13.12,
+   "end": 13.38
+  },
+  {
+   "i": 40,
+   "text": "free,",
+   "start": 13.66,
+   "end": 14.0
+  },
+  {
+   "i": 41,
+   "text": "at",
+   "start": 14.38,
+   "end": 14.5
+  },
+  {
+   "i": 42,
+   "text": "speakethos.com.",
+   "start": 14.5,
+   "end": 15.96
+  }
+ ]
+}

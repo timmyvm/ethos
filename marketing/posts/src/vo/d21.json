@@ -1,0 +1,320 @@
+{
+ "id": "d21",
+ "file": "audio/vo/d21.m4a",
+ "seconds": 24.033,
+ "text": "Your Ethos score is out of 1000. 500 is counted by code from your words and their timing: pausing, fillers, sentence restarts, pace and variety. 500 is judged by Claude, an AI: structure, credibility, engagement and steadiness. Each judged score must quote your words or give a time. Try it at speakethos.com.",
+ "words": [
+  {
+   "i": 0,
+   "text": "Your",
+   "start": 0.0,
+   "end": 0.28
+  },
+  {
+   "i": 1,
+   "text": "Ethos",
+   "start": 0.28,
+   "end": 0.72
+  },
+  {
+   "i": 2,
+   "text": "score",
+   "start": 0.72,
+   "end": 1.02
+  },
+  {
+   "i": 3,
+   "text": "is",
+   "start": 1.02,
+   "end": 1.28
+  },
+  {
+   "i": 4,
+   "text": "out",
+   "start": 1.28,
+   "end": 1.48
+  },
+  {
+   "i": 5,
+   "text": "of",
+   "start": 1.48,
+   "end": 1.6
+  },
+  {
+   "i": 6,
+   "text": "1000.",
+   "start": 1.82,
+   "end": 2.14
+  },
+  {
+   "i": 7,
+   "text": "500",
+   "start": 2.825,
+   "end": 3.1
+  },
+  {
+   "i": 8,
+   "text": "is",
+   "start": 3.1,
+   "end": 3.56
+  },
+  {
+   "i": 9,
+   "text": "counted",
+   "start": 3.56,
+   "end": 3.84
+  },
+  {
+   "i": 10,
+   "text": "by",
+   "start": 3.84,
+   "end": 4.14
+  },
+  {
+   "i": 11,
+   "text": "code",
+   "start": 4.14,
+   "end": 4.44
+  },
+  {
+   "i": 12,
+   "text": "from",
+   "start": 4.44,
+   "end": 4.7
+  },
+  {
+   "i": 13,
+   "text": "your",
+   "start": 4.7,
+   "end": 4.88
+  },
+  {
+   "i": 14,
+   "text": "words",
+   "start": 4.88,
+   "end": 5.2
+  },
+  {
+   "i": 15,
+   "text": "and",
+   "start": 5.2,
+   "end": 5.52
+  },
+  {
+   "i": 16,
+   "text": "their",
+   "start": 5.52,
+   "end": 5.66
+  },
+  {
+   "i": 17,
+   "text": "timing:",
+   "start": 5.66,
+   "end": 6.06
+  },
+  {
+   "i": 18,
+   "text": "pausing,",
+   "start": 6.58,
+   "end": 7.0
+  },
+  {
+   "i": 19,
+   "text": "fillers,",
+   "start": 7.22,
+   "end": 7.7
+  },
+  {
+   "i": 20,
+   "text": "sentence",
+   "start": 8.01,
+   "end": 8.4
+  },
+  {
+   "i": 21,
+   "text": "restarts,",
+   "start": 8.4,
+   "end": 8.94
+  },
+  {
+   "i": 22,
+   "text": "pace",
+   "start": 9.25,
+   "end": 9.46
+  },
+  {
+   "i": 23,
+   "text": "and",
+   "start": 9.76,
+   "end": 10.26
+  },
+  {
+   "i": 24,
+   "text": "variety.",
+   "start": 10.26,
+   "end": 10.3
+  },
+  {
+   "i": 25,
+   "text": "500",
+   "start": 10.945,
+   "end": 11.4
+  },
+  {
+   "i": 26,
+   "text": "is",
+   "start": 11.4,
+   "end": 11.74
+  },
+  {
+   "i": 27,
+   "text": "judged",
+   "start": 11.74,
+   "end": 11.98
+  },
+  {
+   "i": 28,
+   "text": "by",
+   "start": 11.98,
+   "end": 12.28
+  },
+  {
+   "i": 29,
+   "text": "Claude,",
+   "start": 12.28,
+   "end": 12.64
+  },
+  {
+   "i": 30,
+   "text": "an",
+   "start": 12.965,
+   "end": 13.06
+  },
+  {
+   "i": 31,
+   "text": "AI:",
+   "start": 13.06,
+   "end": 13.4
+  },
+  {
+   "i": 32,
+   "text": "structure,",
+   "start": 14.105,
+   "end": 14.4
+  },
+  {
+   "i": 33,
+   "text": "credibility,",
+   "start": 14.915,
+   "end": 15.36
+  },
+  {
+   "i": 34,
+   "text": "engagement",
+   "start": 15.76,
+   "end": 16.24
+  },
+  {
+   "i": 35,
+   "text": "and",
+   "start": 16.62,
+   "end": 16.72
+  },
+  {
+   "i": 36,
+   "text": "steadiness.",
+   "start": 16.72,
+   "end": 17.26
+  },
+  {
+   "i": 37,
+   "text": "Each",
+   "start": 17.865,
+   "end": 18.1
+  },
+  {
+   "i": 38,
+   "text": "judged",
+   "start": 18.1,
+   "end": 18.44
+  },
+  {
+   "i": 39,
+   "text": "score",
+   "start": 18.44,
+   "end": 18.88
+  },
+  {
+   "i": 40,
+   "text": "must",
+   "start": 18.88,
+   "end": 19.24
+  },
+  {
+   "i": 41,
+   "text": "quote",
+   "start": 19.24,
+   "end": 19.56
+  },
+  {
+   "i": 42,
+   "text": "your",
+   "start": 19.56,
+   "end": 19.82
+  },
+  {
+   "i": 43,
+   "text": "words",
+   "start": 19.82,
+   "end": 20.16
+  },
+  {
+   "i": 44,
+   "text": "or",
+   "start": 20.16,
+   "end": 20.52
+  },
+  {
+   "i": 45,
+   "text": "give",
+   "start": 20.52,
+   "end": 20.7
+  },
+  {
+   "i": 46,
+   "text": "a",
+   "start": 20.7,
+   "end": 20.84
+  },
+  {
+   "i": 47,
+   "text": "time.",
+   "start": 20.84,
+   "end": 21.18
+  },
+  {
+   "i": 48,
+   "text": "Try",
+   "start": 21.645,
+   "end": 21.82
+  },
+  {
+   "i": 49,
+   "text": "it",
+   "start": 21.82,
+   "end": 22.04
+  },
+  {
+   "i": 50,
+   "text": "at",
+   "start": 22.15,
+   "end": 22.32
+  },
+  {
+   "i": 51,
+   "text": "speakethos.com.",
+   "start": 22.32,
+   "end": 23.76
+  }
+ ]
+}

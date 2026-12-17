@@ -1,0 +1,320 @@
+{
+ "id": "d06",
+ "file": "audio/vo/d06.m4a",
+ "seconds": 20.364,
+ "text": "After Today's practice, Ethos picks one thing to work on: the measure that scored lowest. Here, it's the ums. Tomorrow, before you speak, it shows you your own sentence with the pause marked. Then your first recording of the day answers it. Three scored recordings a day, free. Try it at speakethos.com.",
+ "words": [
+  {
+   "i": 0,
+   "text": "After",
+   "start": 0.0,
+   "end": 0.36
+  },
+  {
+   "i": 1,
+   "text": "Today's",
+   "start": 0.36,
+   "end": 0.76
+  },
+  {
+   "i": 2,
+   "text": "practice,",
+   "start": 0.76,
+   "end": 1.22
+  },
+  {
+   "i": 3,
+   "text": "Ethos",
+   "start": 1.595,
+   "end": 1.9
+  },
+  {
+   "i": 4,
+   "text": "picks",
+   "start": 1.9,
+   "end": 2.14
+  },
+  {
+   "i": 5,
+   "text": "one",
+   "start": 2.14,
+   "end": 2.56
+  },
+  {
+   "i": 6,
+   "text": "thing",
+   "start": 2.56,
+   "end": 2.82
+  },
+  {
+   "i": 7,
+   "text": "to",
+   "start": 2.82,
+   "end": 3.02
+  },
+  {
+   "i": 8,
+   "text": "work",
+   "start": 3.02,
+   "end": 3.22
+  },
+  {
+   "i": 9,
+   "text": "on:",
+   "start": 3.22,
+   "end": 3.5
+  },
+  {
+   "i": 10,
+   "text": "the",
+   "start": 3.965,
+   "end": 4.04
+  },
+  {
+   "i": 11,
+   "text": "measure",
+   "start": 4.04,
+   "end": 4.34
+  },
+  {
+   "i": 12,
+   "text": "that",
+   "start": 4.34,
+   "end": 4.58
+  },
+  {
+   "i": 13,
+   "text": "scored",
+   "start": 4.58,
+   "end": 4.9
+  },
+  {
+   "i": 14,
+   "text": "lowest.",
+   "start": 4.9,
+   "end": 5.28
+  },
+  {
+   "i": 15,
+   "text": "Here,",
+   "start": 5.9,
+   "end": 6.1
+  },
+  {
+   "i": 16,
+   "text": "it's",
+   "start": 6.38,
+   "end": 6.6
+  },
+  {
+   "i": 17,
+   "text": "the",
+   "start": 6.6,
+   "end": 6.7
+  },
+  {
+   "i": 18,
+   "text": "ums.",
+   "start": 6.805,
+   "end": 7.18
+  },
+  {
+   "i": 19,
+   "text": "Tomorrow,",
+   "start": 7.785,
+   "end": 8.16
+  },
+  {
+   "i": 20,
+   "text": "before",
+   "start": 8.44,
+   "end": 8.7
+  },
+  {
+   "i": 21,
+   "text": "you",
+   "start": 8.7,
+   "end": 8.9
+  },
+  {
+   "i": 22,
+   "text": "speak,",
+   "start": 8.9,
+   "end": 9.2
+  },
+  {
+   "i": 23,
+   "text": "it",
+   "start": 9.52,
+   "end": 9.64
+  },
+  {
+   "i": 24,
+   "text": "shows",
+   "start": 9.64,
+   "end": 9.9
+  },
+  {
+   "i": 25,
+   "text": "you",
+   "start": 9.9,
+   "end": 10.12
+  },
+  {
+   "i": 26,
+   "text": "your",
+   "start": 10.12,
+   "end": 10.28
+  },
+  {
+   "i": 27,
+   "text": "own",
+   "start": 10.28,
+   "end": 10.54
+  },
+  {
+   "i": 28,
+   "text": "sentence",
+   "start": 10.54,
+   "end": 10.94
+  },
+  {
+   "i": 29,
+   "text": "with",
+   "start": 10.94,
+   "end": 11.22
+  },
+  {
+   "i": 30,
+   "text": "the",
+   "start": 11.22,
+   "end": 11.36
+  },
+  {
+   "i": 31,
+   "text": "pause",
+   "start": 11.36,
+   "end": 11.62
+  },
+  {
+   "i": 32,
+   "text": "marked.",
+   "start": 11.62,
+   "end": 12.02
+  },
+  {
+   "i": 33,
+   "text": "Then",
+   "start": 12.43,
+   "end": 12.7
+  },
+  {
+   "i": 34,
+   "text": "your",
+   "start": 12.8,
+   "end": 13.02
+  },
+  {
+   "i": 35,
+   "text": "first",
+   "start": 13.02,
+   "end": 13.34
+  },
+  {
+   "i": 36,
+   "text": "recording",
+   "start": 13.34,
+   "end": 13.74
+  },
+  {
+   "i": 37,
+   "text": "of",
+   "start": 13.74,
+   "end": 13.92
+  },
+  {
+   "i": 38,
+   "text": "the",
+   "start": 13.92,
+   "end": 14.06
+  },
+  {
+   "i": 39,
+   "text": "day",
+   "start": 14.06,
+   "end": 14.26
+  },
+  {
+   "i": 40,
+   "text": "answers",
+   "start": 14.26,
+   "end": 14.62
+  },
+  {
+   "i": 41,
+   "text": "it.",
+   "start": 14.62,
+   "end": 14.98
+  },
+  {
+   "i": 42,
+   "text": "Three",
+   "start": 15.43,
+   "end": 15.64
+  },
+  {
+   "i": 43,
+   "text": "scored",
+   "start": 15.64,
+   "end": 15.98
+  },
+  {
+   "i": 44,
+   "text": "recordings",
+   "start": 15.98,
+   "end": 16.42
+  },
+  {
+   "i": 45,
+   "text": "a",
+   "start": 16.42,
+   "end": 16.62
+  },
+  {
+   "i": 46,
+   "text": "day,",
+   "start": 16.62,
+   "end": 16.86
+  },
+  {
+   "i": 47,
+   "text": "free.",
+   "start": 17.345,
+   "end": 17.52
+  },
+  {
+   "i": 48,
+   "text": "Try",
+   "start": 18.025,
+   "end": 18.22
+  },
+  {
+   "i": 49,
+   "text": "it",
+   "start": 18.22,
+   "end": 18.44
+  },
+  {
+   "i": 50,
+   "text": "at",
+   "start": 18.535,
+   "end": 18.7
+  },
+  {
+   "i": 51,
+   "text": "speakethos.com.",
+   "start": 18.7,
+   "end": 20.14
+  }
+ ]
+}

@@ -1,0 +1,236 @@
+{
+ "id": "d26",
+ "file": "audio/vo/d26.m4a",
+ "seconds": 18.228,
+ "text": "Close your mouth between sentences. That's The closed mouth, a lesson in Ethos with three practices. It's one of 15, three for each thing Ethos counts: pausing, fillers, sentence restarts, pace and variety. Lessons are free, at speakethos.com.",
+ "words": [
+  {
+   "i": 0,
+   "text": "Close",
+   "start": 0.0,
+   "end": 0.3
+  },
+  {
+   "i": 1,
+   "text": "your",
+   "start": 0.3,
+   "end": 0.5
+  },
+  {
+   "i": 2,
+   "text": "mouth",
+   "start": 0.5,
+   "end": 0.8
+  },
+  {
+   "i": 3,
+   "text": "between",
+   "start": 0.8,
+   "end": 1.26
+  },
+  {
+   "i": 4,
+   "text": "sentences.",
+   "start": 1.26,
+   "end": 1.86
+  },
+  {
+   "i": 5,
+   "text": "That's",
+   "start": 2.645,
+   "end": 2.96
+  },
+  {
+   "i": 6,
+   "text": "The",
+   "start": 2.96,
+   "end": 3.08
+  },
+  {
+   "i": 7,
+   "text": "closed",
+   "start": 3.08,
+   "end": 3.44
+  },
+  {
+   "i": 8,
+   "text": "mouth,",
+   "start": 3.44,
+   "end": 3.74
+  },
+  {
+   "i": 9,
+   "text": "a",
+   "start": 4.205,
+   "end": 4.32
+  },
+  {
+   "i": 10,
+   "text": "lesson",
+   "start": 4.32,
+   "end": 4.52
+  },
+  {
+   "i": 11,
+   "text": "in",
+   "start": 4.52,
+   "end": 4.84
+  },
+  {
+   "i": 12,
+   "text": "Ethos",
+   "start": 4.84,
+   "end": 5.24
+  },
+  {
+   "i": 13,
+   "text": "with",
+   "start": 5.24,
+   "end": 5.5
+  },
+  {
+   "i": 14,
+   "text": "three",
+   "start": 5.5,
+   "end": 5.84
+  },
+  {
+   "i": 15,
+   "text": "practices.",
+   "start": 5.84,
+   "end": 6.3
+  },
+  {
+   "i": 16,
+   "text": "It's",
+   "start": 6.905,
+   "end": 7.06
+  },
+  {
+   "i": 17,
+   "text": "one",
+   "start": 7.06,
+   "end": 7.22
+  },
+  {
+   "i": 18,
+   "text": "of",
+   "start": 7.22,
+   "end": 7.4
+  },
+  {
+   "i": 19,
+   "text": "15,",
+   "start": 7.4,
+   "end": 7.88
+  },
+  {
+   "i": 20,
+   "text": "three",
+   "start": 8.42,
+   "end": 8.6
+  },
+  {
+   "i": 21,
+   "text": "for",
+   "start": 8.6,
+   "end": 8.84
+  },
+  {
+   "i": 22,
+   "text": "each",
+   "start": 8.975,
+   "end": 9.16
+  },
+  {
+   "i": 23,
+   "text": "thing",
+   "start": 9.16,
+   "end": 9.42
+  },
+  {
+   "i": 24,
+   "text": "Ethos",
+   "start": 9.42,
+   "end": 9.9
+  },
+  {
+   "i": 25,
+   "text": "counts:",
+   "start": 9.9,
+   "end": 10.18
+  },
+  {
+   "i": 26,
+   "text": "pausing,",
+   "start": 10.83,
+   "end": 11.2
+  },
+  {
+   "i": 27,
+   "text": "fillers,",
+   "start": 11.56,
+   "end": 11.98
+  },
+  {
+   "i": 28,
+   "text": "sentence",
+   "start": 12.4,
+   "end": 12.84
+  },
+  {
+   "i": 29,
+   "text": "restarts,",
+   "start": 12.84,
+   "end": 13.34
+  },
+  {
+   "i": 30,
+   "text": "pace",
+   "start": 13.72,
+   "end": 13.92
+  },
+  {
+   "i": 31,
+   "text": "and",
+   "start": 14.185,
+   "end": 14.3
+  },
+  {
+   "i": 32,
+   "text": "variety.",
+   "start": 14.3,
+   "end": 14.78
+  },
+  {
+   "i": 33,
+   "text": "Lessons",
+   "start": 15.29,
+   "end": 15.52
+  },
+  {
+   "i": 34,
+   "text": "are",
+   "start": 15.52,
+   "end": 15.78
+  },
+  {
+   "i": 35,
+   "text": "free,",
+   "start": 15.78,
+   "end": 16.06
+  },
+  {
+   "i": 36,
+   "text": "at",
+   "start": 16.395,
+   "end": 16.52
+  },
+  {
+   "i": 37,
+   "text": "speakethos.com.",
+   "start": 16.52,
+   "end": 18.0
+  }
+ ]
+}

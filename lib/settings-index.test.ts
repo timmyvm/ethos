@@ -179,7 +179,7 @@ describe("Help's words", () => {
     // The web's answer is the web's.
     expect(faqFor(false)).toBe(FAQ);
     expect(NATIVE_CANCEL_ANSWER_TRIAL).toBe(
-      "Settings, Plan, Manage plan, then Manage subscription, which opens Apple's subscriptions. Cancel there. Cancelled in a free trial, Premium runs to the trial's last day. A paid month runs to its end."
+      "Settings, Plan, Manage plan, then Manage subscription, which opens Apple's subscriptions. Cancel there. Cancelled in a free trial, Premium runs to the trial's last day. A paid week, month or year runs to its end."
     );
     expect(NATIVE_CANCEL_ANSWER_TRIAL).not.toContain("\u2014");
     expect(gymWord(NATIVE_CANCEL_ANSWER_TRIAL)).toBeNull();

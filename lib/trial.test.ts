@@ -12,8 +12,10 @@ import {
   rowTrialEnd,
   sandboxTrialRow,
   shownEnd,
+  trialDay,
   trialEnd,
   trialOffer,
+  trialSpan,
   type TrialLength,
 } from "./trial";
 
@@ -546,5 +548,55 @@ describe("the property: the next local midnight after cancelBy is at or before t
       if (f) faults.push(f);
     }
     expect(faults.slice(0, 5)).toEqual([]);
+  });
+});
+
+/* The 2-week trial (Timothy, 17 Dec): "Day 12 we remind you; Day 14 we charge you". */
+describe("a free 14 days: Day 12 and Day 14", () => {
+  const ZONE = "Australia/Melbourne";
+  const FOURTEEN = { unit: "week" as const, count: 2 };
+  const at = (d: number, h: number, m = 0) => {
+    // A wall time in Melbourne (AEDT, UTC+11, in December), as an instant.
+    return new Date(Date.UTC(2026, 11, d, h - 11, m));
+  };
+
+  it("bought at any hour but the first after midnight, the cancel-by date is day 12 and the end day 14", () => {
+    for (const hour of [1, 9, 12, 18, 23]) {
+      const now = at(17, hour, 30);
+      const end = trialEnd(FOURTEEN, now, ZONE) as Date;
+      const by = cancelBy(end, now, ZONE) as Date;
+      expect(trialDay(by, now, ZONE), `bought ${hour}:30`).toBe(12);
+      expect(trialDay(end, now, ZONE), `bought ${hour}:30`).toBe(14);
+    }
+  });
+
+  it("bought in the hour after midnight, day 11: its end less 25 hours falls on day 12's own early hours, and the timeline says 11", () => {
+    const now = at(17, 0, 30);
+    const end = trialEnd(FOURTEEN, now, ZONE) as Date;
+    const by = cancelBy(end, now, ZONE) as Date;
+    expect(trialDay(by, now, ZONE)).toBe(11);
+    expect(trialDay(end, now, ZONE)).toBe(14);
+  });
+
+  it("the reminder rings at 9 am on the cancel-by day, more than 24 hours before the end", () => {
+    const now = at(17, 15);
+    const end = trialEnd(FOURTEEN, now, ZONE) as Date;
+    const ring = reminderAt(cancelBy(end, now, ZONE) as Date, now, ZONE) as Date;
+    expect(ring.toISOString()).toBe(at(29, 9).toISOString());
+    expect(end.getTime() - ring.getTime()).toBeGreaterThan(24 * 3_600_000);
+  });
+
+  it("trialDay counts local dates from today, never below 0", () => {
+    expect(trialDay(at(17, 23), at(17, 1), ZONE)).toBe(0);
+    expect(trialDay(at(18, 0, 5), at(17, 23, 55), ZONE)).toBe(1);
+    expect(trialDay(at(10, 9), at(17, 9), ZONE)).toBe(0);
+  });
+
+  it("trialSpan: whole weeks as weeks, the rest as StoreKit gave it", () => {
+    expect(trialSpan({ unit: "day", count: 14 })).toEqual({ noun: "2 weeks", adjective: "2-week" });
+    expect(trialSpan({ unit: "day", count: 7 })).toEqual({ noun: "1 week", adjective: "1-week" });
+    expect(trialSpan({ unit: "day", count: 3 })).toEqual({ noun: "3 days", adjective: "3-day" });
+    expect(trialSpan({ unit: "month", count: 1 })).toEqual({ noun: "1 month", adjective: "1-month" });
+    expect(trialSpan(lengthOf(FOURTEEN) as TrialLength)).toEqual({ noun: "2 weeks", adjective: "2-week" });
   });
 });

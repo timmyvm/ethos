@@ -36,8 +36,10 @@
  *
  * One more notification lives here, apart from the daily ones: the free
  * trial's reminder (paywall v2, docs/paywall-v2/plan.md 5.4), id
- * `TRIAL_ID`, booked only from a tap (`bookTrialReminder`) for 9 am on
- * the cancel-by date. Nothing that clears the daily reminder touches it
+ * `TRIAL_ID`, booked (`bookTrialReminder`) for 9 am on the cancel-by
+ * date: by itself on the trial's "You're in" once the server has verified
+ * the free trial (Timothy, 17 Dec; iOS asked there if it never was), or
+ * from Settings, Plan's row. Nothing that clears the daily reminder touches it
  * (Off, Delete account, a guest wiped: none of them ends the Apple plan,
  * so none takes back a reminder Ethos promised); it goes only through
  * `cancelTrialReminder` (Settings, Plan's Remove) or the re-check
@@ -268,8 +270,9 @@ const fastClock = (environment: string | null | undefined) => environment === "S
  * periods there run in minutes. `willCancel` null or absent, StoreKit
  * unable to say, never takes it. Pure.
  */
-export function trialReminderStays(held: HeldTrial, transactions: readonly StoreTransaction[], productId: string): boolean {
-  const mine = transactions.filter((t) => t.productId === productId);
+export function trialReminderStays(held: HeldTrial, transactions: readonly StoreTransaction[], productId: string | readonly string[]): boolean {
+  const ids: readonly string[] = typeof productId === "string" ? [productId] : productId;
+  const mine = transactions.filter((t) => ids.includes(t.productId));
   if (mine.some((t) => t.willCancel === true)) return false;
   if (fastClock(held.environment) || mine.some((t) => fastClock(t.environment))) return true;
   if (mine.length === 0) return false;
@@ -518,10 +521,11 @@ export type TrialBooking =
   | "too-late";
 
 /**
- * Book the trial's reminder, from a tap only ("Remind me on {cancelBy}"
- * on the trial's "You're in", or Settings, Plan's row): granted, it books;
- * never asked, it asks iOS from this tap, then books on a yes; denied or
- * no plugin, it books nothing. A time under an hour away is never booked
+ * Book the trial's reminder: by itself on the trial's "You're in", once
+ * the server has verified a free trial (components/premium/AppSheetV2.tsx),
+ * or from Settings, Plan's "Remind me on {cancelBy}": granted, it books;
+ * never asked, it asks iOS there, then books on a yes; denied or no
+ * plugin, it books nothing. A time under an hour away is never booked
  * and never asked about. Booking again replaces it (one id).
  */
 export function bookTrialReminder(p: TrialReminderInput): Promise<TrialBooking> {
@@ -597,7 +601,7 @@ export function checkTrialReminder(): Promise<TrialCheck> {
       const store = await import("./native-store");
       const now = await store.entitlements();
       if (now.status !== "ok") return "kept";
-      if (trialReminderStays(held, now.transactions, store.PREMIUM_PRODUCT_ID)) return "kept";
+      if (trialReminderStays(held, now.transactions, store.PREMIUM_PRODUCT_IDS)) return "kept";
       await p.cancel({ notifications: [{ id: TRIAL_ID }] });
       return "cancelled";
     } catch {

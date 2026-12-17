@@ -746,3 +746,58 @@ describe("the names the store answers to", () => {
     expect(src).toMatch(/import\("@capgo\/native-purchases"\)/);
   });
 });
+
+/* Premium's three plans (lib/premium-plans.ts; Timothy, 17 Dec). */
+describe("three plans: yearly, monthly, weekly", () => {
+  const YEARLY = "com.speakethos.app.premium.yearly";
+  const WEEKLY = "com.speakethos.app.premium.weekly";
+
+  it("one list, shared with the server, in the sheet's order", async () => {
+    const { PREMIUM_PRODUCT_IDS } = await import("./native-store");
+    const { APPLE_PRODUCTS } = await import("./apple-plan");
+    expect(PREMIUM_PRODUCT_IDS).toEqual([YEARLY, PREMIUM_PRODUCT_ID, WEEKLY]);
+    expect(APPLE_PRODUCTS).toBe(PREMIUM_PRODUCT_IDS);
+    expect(PREMIUM_PRODUCT_ID).toBe(`${APP_SCHEME}.premium.monthly`);
+  });
+
+  it("premiumOrder sorts StoreKit's answer into the sheet's order and drops anything not Premium's", async () => {
+    const { premiumOrder } = await import("./native-store");
+    const p = (id: string) => ({ id, title: "", displayPrice: "x", price: 1, currencyCode: "AUD", period: null, intro: null, introEligibility: 0 as const });
+    expect(premiumOrder([p(WEEKLY), p("other"), p(PREMIUM_PRODUCT_ID), p(YEARLY), p(WEEKLY)]).map((x) => x.id)).toEqual([YEARLY, PREMIUM_PRODUCT_ID, WEEKLY]);
+  });
+
+  it("buyPremium buys the plan it is handed, monthly when handed none (v1's sheet)", async () => {
+    await buyPremium(ACCOUNT, YEARLY);
+    await buyPremium(ACCOUNT, WEEKLY);
+    await buyPremium(ACCOUNT);
+    const bought = h.calls.filter((c) => c.method === "purchaseProduct").map((c) => (c.options as { productIdentifier: string }).productIdentifier);
+    expect(bought).toEqual([YEARLY, WEEKLY, PREMIUM_PRODUCT_ID]);
+  });
+
+  it("buyPremium refuses an id that isn't Premium's before StoreKit is asked", async () => {
+    expect(await buyPremium(ACCOUNT, "com.speakethos.app.coins")).toEqual({ status: "failed", message: "not a Premium product" });
+    expect(methods()).not.toContain("purchaseProduct");
+  });
+
+  it("Restore sends every Premium plan the Apple Account holds, and nothing else", async () => {
+    h.state.owned = [h.tx("1", { productIdentifier: YEARLY }), h.tx("2", { productIdentifier: WEEKLY }), h.tx("3", { productIdentifier: "com.other.app.thing" })];
+    expect(await restorePlan()).toEqual({ status: "on" });
+    expect(posted[0].body.transactions).toEqual(["jws.1", "jws.2"]);
+  });
+
+  it("premiumIntroPeriod reads the group's one offer off whichever plan carries it, asking for all three", async () => {
+    const TWO_WEEKS = { price: 0, priceString: "A$0.00", paymentMode: 0, numberOfPeriods: 1, subscriptionPeriod: { numberOfUnits: 2, unit: 1 } };
+    h.plugin.getProducts.mockImplementationOnce(async (o: unknown) => {
+      h.calls.push({ method: "getProducts", options: o });
+      return {
+        products: [
+          { identifier: WEEKLY, title: "Ethos Premium", priceString: "A$4.99", price: 4.99, currencyCode: "AUD", subscriptionPeriod: { numberOfUnits: 1, unit: 1 }, introductoryPrice: TWO_WEEKS, introEligibility: 2 },
+          { identifier: YEARLY, title: "Ethos Premium", priceString: "A$79.99", price: 79.99, currencyCode: "AUD", subscriptionPeriod: { numberOfUnits: 1, unit: 3 }, introductoryPrice: TWO_WEEKS, introEligibility: 2 },
+        ],
+      } as never;
+    });
+    expect(await premiumIntroPeriod()).toEqual({ unit: "week", count: 2 });
+    const asked = h.calls.find((c) => c.method === "getProducts")?.options as { productIdentifiers: string[] };
+    expect(asked.productIdentifiers).toEqual([YEARLY, PREMIUM_PRODUCT_ID, WEEKLY]);
+  });
+});

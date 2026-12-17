@@ -9,12 +9,15 @@
  *
  *   before  v1, in the 1.0 shell: the ready sheet, the free-trial offer it
  *           ignores, and its "You're in". Shoot it on the untouched base.
- *   after   v2, in the 1.0.1 shell (a build with NEXT_PUBLIC_APP_PAYWALL_V2
- *           set): every state in plan 3.4, the trial's "You're in" under
- *           each notification permission and once its reminder is set, a
- *           paid "You're in", one question open, the trial's "You're in"
- *           over /boss, and Settings, Plan during a trial and after its
- *           cancel.
+ *   after   v2, in the 1.0 shell (17 Dec: v2 is the default, NEXT_PUBLIC_APP_PAYWALL_V2
+ *           unset): the three plans with Yearly, Monthly and Weekly picked,
+ *           an Apple Account past its trial, every state in plan 3.4, the
+ *           trial's "You're in" under each notification permission with
+ *           its reminder booked by itself, a paid "You're in", one
+ *           question open, the trial's "You're in" over /boss, and
+ *           Settings, Plan during a trial and after its cancel. StoreKit
+ *           prices it in Australia's storefront (Timothy's prices) unless
+ *           LOOK_STOREFRONT=US.
  *   strip   frame strips (0, 80, 160, 240 and 400 ms after the moment,
  *           frame 0 the frame before it): the product landing on the
  *           trial's shelf (the loading-to-trial morph) and the purchase
@@ -34,7 +37,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { billingApiRoute, billingMode, json, resetPlan, seed, supabaseRoute } from "./look-fixtures.mjs";
-import { ANON_SESSION, STORE_SESSION, UA, UA_101, withStore } from "./app-store-stub.mjs";
+import { ANON_SESSION, STORE_SESSION, UA, withStore } from "./app-store-stub.mjs";
 
 const BASE = process.env.LOOK_BASE ?? "http://localhost:4457";
 const OUT = process.env.LOOK_OUT ?? "docs/look/paywall-v2";
@@ -59,11 +62,12 @@ const look = (name) => `${ROOT} [data-look="${name}"]`;
 mkdirSync(OUT, { recursive: true });
 const browser = await chromium.launch({ args: ["--font-render-hinting=none"] });
 
-async function open({ size, theme, store = {}, plan = "free", anon = false, agent = mode === "before" ? UA : UA_101 }) {
+/** LOOK_SCALE=3 at 393x852 is an iPhone's own 1179x2556 (App Store review screenshots). */
+async function open({ size, theme, store = {}, plan = "free", anon = false, agent = UA, scale = Number(process.env.LOOK_SCALE ?? 2) }) {
   resetPlan(plan);
   billingMode.checkout = "account";
   const context = await browser.newContext({
-    viewport: { width: size.w, height: size.h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
+    viewport: { width: size.w, height: size.h }, deviceScaleFactor: scale, isMobile: true, hasTouch: true,
     locale: "en-AU", timezoneId: "Australia/Melbourne", colorScheme: theme, serviceWorkers: "block", userAgent: agent,
   });
   await context.route("http://supabase.local/**", supabaseRoute);
@@ -76,7 +80,7 @@ async function open({ size, theme, store = {}, plan = "free", anon = false, agen
     css.textContent = "nextjs-portal{display:none!important}";
     document.addEventListener("DOMContentLoaded", () => document.head.appendChild(css));
   });
-  await withStore(context, store);
+  await withStore(context, { storefront: process.env.LOOK_STOREFRONT ?? "AU", ...store });
   const page = await context.newPage();
   if (size.insets) {
     const cdp = await context.newCDPSession(page);
@@ -98,6 +102,13 @@ async function sheetAt(page, path, until = "paywall-terms") {
   return up;
 }
 const tapSubscribe = (page) => page.locator(look("paywall-subscribe")).click({ timeout: 5000 });
+/** Pick a plan by its period ("year", "month", "week"). */
+const pick = (period) => async (page) => {
+  if (!(await sheetAt(page, "/?paywall=1"))) return false;
+  await page.locator(look(`paywall-plan-${period}`)).click({ timeout: 5000 });
+  await sleep(500);
+  return true;
+};
 const tapRestore = (page) => page.locator(`${ROOT} button`, { hasText: /^Restore$/ }).click({ timeout: 5000 });
 /** "You're in", shot once it has landed: v1's carries on 900ms after it, so it is shot at 300. */
 const youreIn = (page, after = 1200) => page.waitForSelector(look("paywall-youre-in"), { timeout: 10000 }).then(() => sleep(after));
@@ -134,6 +145,20 @@ const SCENES = {
     "youre-in": { store: { trial: "free_trial", notify: "granted" }, go: youreInFrom("/?paywall=1", 300) },
   },
   after: {
+    /* The three plans (17 Dec): Yearly picked on open, then Monthly, then Weekly; and an Apple Account past its trial. */
+    "plans-yearly": { store: { intro: "trial", notify: "granted" }, go: (p) => sheetAt(p, "/?paywall=1") },
+    "plans-monthly": { store: { intro: "trial", notify: "granted" }, go: pick("month") },
+    "plans-weekly": { store: { intro: "trial", notify: "granted" }, go: pick("week") },
+    "plans-ineligible": { store: { intro: "used", notify: "granted" }, go: (p) => sheetAt(p, "/?paywall=1") },
+    "plans-youre-in": {
+      store: { intro: "trial", trial: "free_trial", trialEnv: "Production", notify: "granted" },
+      go: async (p) => {
+        if (!(await youreInFrom()(p))) return false;
+        await p.waitForFunction((root) => /Reminder set for/.test(document.querySelector(root)?.textContent ?? ""), ROOT, { timeout: 5000 }).catch(() => {});
+        await sleep(600);
+        return true;
+      },
+    },
     trial: { store: { intro: "trial", notify: "granted" }, go: (p) => sheetAt(p, "/?paywall=1") },
     "no-trial": { store: { intro: "used", notify: "granted" }, go: (p) => sheetAt(p, "/?paywall=1") },
     loading: { store: { intro: "trial", products: "hang" }, go: (p) => sheetAt(p, "/?paywall=1", null) },
@@ -154,8 +179,8 @@ const SCENES = {
     "youre-in-set": {
       store: { intro: "trial", trial: "free_trial", notify: "granted" },
       go: async (p) => {
+        // Booked by itself once the trial is verified (17 Dec): no tap.
         if (!(await youreInFrom()(p))) return false;
-        await p.locator(look("paywall-remind")).click({ timeout: 3000 });
         await p.waitForFunction((root) => /Reminder set for/.test(document.querySelector(root)?.textContent ?? ""), ROOT, { timeout: 5000 }).catch(() => {});
         await sleep(500);
         return true;

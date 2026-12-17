@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { NATIVE_CANCEL_ANSWER_TRIAL, TRIAL_CANCEL_SENTENCE } from "@/content/settings-help";
 // @ts-expect-error: the gate's App Store stub is plain JavaScript.
 import { termsGoldenWritable } from "../scripts/app-store-stub.mjs";
-import { APP_STORE_TRIAL_TERMS, TERMS_HELD_LEADS, TERMS_HELD_SHAPES, heldShape, introReadOf, termsLinesFor } from "./app-store-terms";
+import { APP_STORE_PLAN_TERMS, APP_STORE_TRIAL_TERMS, TERMS_HELD_LEADS, TERMS_HELD_SHAPES, heldShape, introReadOf, offerProduct, termsLinesFor } from "./app-store-terms";
 import { INTRO_READ_TIMEOUT_MS } from "./native-store";
 
 /*
@@ -84,14 +84,14 @@ describe("the trial's lines", () => {
 
   it("Billing: nothing charged on confirming a free trial; the first charge when it ends", () => {
     expect(billing).toBe(
-      "Apple charges your Apple Account when you confirm the purchase, or when the free trial ends if you start with one, then again each month on the day it renews."
+      "Apple charges your Apple Account when you confirm the purchase, or when the free trial ends if you start with one, then again each time your weekly, monthly or yearly plan renews."
     );
     expect(billing).not.toMatch(/when you confirm the purchase, then again/);
   });
 
   it("Renewal: Apple's 24 hours, before the trial's end or the paid month's", () => {
     expect(renewal).toBe(
-      "It renews automatically until you turn renewal off, at least 24 hours before the end of the free trial or the month you've paid for."
+      "It renews automatically until you turn renewal off, at least 24 hours before the end of the free trial or the week, month or year you've paid for."
     );
   });
 
@@ -144,7 +144,9 @@ describe("TermsBilling draws them (components/TermsBilling.tsx)", () => {
   const src = readFileSync("components/TermsBilling.tsx", "utf8");
 
   it("reads StoreKit's product once the shell sells, and draws by what it says of the offer, in any shell, under any flag", () => {
-    expect(src).toMatch(/products\(\[PREMIUM_PRODUCT_ID\]\)/);
+    // All three plans (lib/premium-plans.ts): one offer across the group, read off whichever carries it.
+    expect(src).toMatch(/products\(PREMIUM_PRODUCT_IDS\)/);
+    expect(src).toMatch(/offerProduct\(premiumOrder\(r\.products\)\)/);
     expect(src).toMatch(/setIntro\(introReadOf\(/);
     expect(src).toMatch(/<AppStoreTerms lines=\{termsLinesFor\(intro, waiting\)\} \/>/);
     // No flag decides it: the shell's version and the switches are not read here.
@@ -165,16 +167,22 @@ describe("TermsBilling draws them (components/TermsBilling.tsx)", () => {
     expect(src).not.toMatch(/HELD_WORDS/);
   });
 
-  it("keeps v1's three lines, word for word, for every shell that sells no trial", () => {
+  it("where StoreKit says no offer: the three plans' lines, each the week, month or year a plan runs, never a month alone", () => {
     const flat = src.replace(/\s+/g, " ");
-    expect(flat).toContain(
-      "<Lead>Billing.</Lead> Apple charges your Apple Account when you confirm the purchase, then again each month on the day it renews."
-    );
-    expect(flat).toContain(
-      "<Lead>Renewal.</Lead> It renews automatically until you turn renewal off, at least 24 hours before the end of the month you&apos;ve paid for."
-    );
-    expect(flat).toContain(
-      "where you cancel. Premium stays on to the end of the month you&apos;ve paid for."
-    );
+    expect(flat).toContain("<Lead>Billing.</Lead> {APP_STORE_PLAN_TERMS.billing}");
+    expect(flat).toContain("<Lead>Renewal.</Lead> {APP_STORE_PLAN_TERMS.renewal}");
+    expect(flat).toContain("<Lead>Cancelling.</Lead> {APP_STORE_PLAN_TERMS.cancelling}");
+    expect(APP_STORE_PLAN_TERMS.billing).toBe("Apple charges your Apple Account when you confirm the purchase, then again each time your weekly, monthly or yearly plan renews.");
+    expect(APP_STORE_PLAN_TERMS.renewal).toBe("It renews automatically until you turn renewal off, at least 24 hours before the end of the week, month or year you've paid for.");
+    expect(APP_STORE_PLAN_TERMS.cancelling).toMatch(/stays on to the end of the week, month or year you've paid for\.$/);
+    expect(flat).toContain("Premium is an auto-renewing subscription sold through the App Store, weekly, monthly or yearly");
+    expect(flat).not.toMatch(/Premium is a monthly subscription/);
+    for (const line of Object.values(APP_STORE_PLAN_TERMS)) expect(line).not.toMatch(/\btrial\b|\u2014|\$|\d+\.\d\d/);
+  });
+
+  it("offerProduct: the first plan that carries the offer, else the first, else none", () => {
+    expect(offerProduct([{ intro: null }, { intro: { price: 0 } as never }])).toEqual({ intro: { price: 0 } });
+    expect(offerProduct([{ intro: null, id: "a" } as never, { intro: null, id: "b" } as never])).toEqual({ intro: null, id: "a" });
+    expect(offerProduct([])).toBeNull();
   });
 });

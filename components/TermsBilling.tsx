@@ -3,16 +3,18 @@
 import { useEffect, useLayoutEffect, useState } from "react";
 import { ladderHere, premiumOffered } from "@/lib/app-money";
 import {
+  APP_STORE_PLAN_TERMS,
   APP_STORE_TRIAL_TERMS,
   TERMS_HELD_LEADS,
   TERMS_HELD_SHAPES,
   introReadOf,
+  offerProduct,
   termsLinesFor,
   type IntroRead,
   type TermsLines,
 } from "@/lib/app-store-terms";
 import { isNativeApp } from "@/lib/native";
-import { INTRO_READ_TIMEOUT_MS, PREMIUM_PRODUCT_ID, products, storeAvailable } from "@/lib/native-store";
+import { INTRO_READ_TIMEOUT_MS, PREMIUM_PRODUCT_IDS, premiumOrder, products, storeAvailable } from "@/lib/native-store";
 import { APP_PAYWALL_COPY, APPLE_EULA_URL } from "@/lib/plan-view";
 import {
   FIRST_PRICE_CENTS,
@@ -33,7 +35,8 @@ import {
  *  - on the web, the ladder and its terms, as Stripe charges them;
  *  - in the iPhone app, where the ladder is not for sale (lib/app-money.ts,
  *    App Review 3.1.1(a)), the App Store's terms (plan C1; audit M7): an
- *    auto-renewing monthly subscription at the price the App Store shows,
+ *    auto-renewing subscription, weekly, monthly or yearly
+ *    (lib/premium-plans.ts), at the price the App Store shows,
  *    billed, renewed, cancelled and refunded by Apple, deleting the
  *    account leaving it billing until it is cancelled with Apple (C10),
  *    and Apple's standard licence beside ours (C13). A build without the
@@ -117,9 +120,9 @@ export function TermsBilling() {
     const ceiling = setTimeout(() => {
       if (live) setWaiting(false);
     }, INTRO_READ_TIMEOUT_MS);
-    void products([PREMIUM_PRODUCT_ID]).then((r) => {
+    void products(PREMIUM_PRODUCT_IDS).then((r) => {
       if (!live) return;
-      setIntro(introReadOf(r.status === "ok" ? (r.products.find((p) => p.id === PREMIUM_PRODUCT_ID) ?? null) : undefined));
+      setIntro(introReadOf(r.status === "ok" ? offerProduct(premiumOrder(r.products)) : undefined));
       setWaiting(false);
     });
     return () => {
@@ -148,9 +151,9 @@ export function TermsBilling() {
         {where === "app" && store && (
           <>
             {" "}
-            In the iPhone app, Premium is a monthly subscription sold through
-            the App Store, at the price the App Store shows before you
-            subscribe.
+            In the iPhone app, Premium is an auto-renewing subscription sold
+            through the App Store, weekly, monthly or yearly, at the price the
+            App Store shows before you subscribe.
           </>
         )}
       </p>
@@ -202,8 +205,7 @@ function AppStoreTerms({ lines }: { lines: TermsLines }) {
             </li>
           ) : (
             <li>
-              <Lead>Billing.</Lead> Apple charges your Apple Account when you
-              confirm the purchase, then again each month on the day it renews.
+              <Lead>Billing.</Lead> {APP_STORE_PLAN_TERMS.billing}
             </li>
           )}
           {trial ? (
@@ -212,9 +214,7 @@ function AppStoreTerms({ lines }: { lines: TermsLines }) {
             </li>
           ) : (
             <li>
-              <Lead>Renewal.</Lead> It renews automatically until you turn renewal
-              off, at least 24 hours before the end of the month you&apos;ve paid
-              for.
+              <Lead>Renewal.</Lead> {APP_STORE_PLAN_TERMS.renewal}
             </li>
           )}
           {trial ? (
@@ -223,10 +223,7 @@ function AppStoreTerms({ lines }: { lines: TermsLines }) {
             </li>
           ) : (
             <li>
-              <Lead>Cancelling.</Lead> In Ethos, Settings, Plan, Manage plan, then
-              Manage subscription opens your Apple Account&apos;s subscriptions,
-              where you cancel. Premium stays on to the end of the month
-              you&apos;ve paid for.
+              <Lead>Cancelling.</Lead> {APP_STORE_PLAN_TERMS.cancelling}
             </li>
           )}
         </>

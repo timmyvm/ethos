@@ -76,23 +76,28 @@ export function premiumOffered(native: boolean): boolean {
 
 /**
  * Where the app's Premium sheet v2 is drawn, from
- * `NEXT_PUBLIC_APP_PAYWALL_V2`: unset (or anything it doesn't name) is
- * "off", v1 in every shell; "new-shell" is v2 only in a shell that names
- * itself 1.0.1 or later (`V2_SHELL`), the build whose review notes
- * describe it (DECISIONS #631); "all" is v2 in every app shell, once
- * 1.0.1 is approved. Never on the web. Inlined at build time, read once
- * here as CHECKOUT_OPEN is in the paywall: a change is a Vercel variable
- * plus a deploy.
+ * `NEXT_PUBLIC_APP_PAYWALL_V2` (Timothy, 17 Dec 2026: v2 is the sheet in
+ * the 1.0.0 shell, which replaces #631's staging). Unset, or anything it
+ * doesn't name, is "all": v2 in every app shell. "off" (or "v1", "false",
+ * "0", "no") is the rollback, v1 in every shell, byte for byte as 1.0.0
+ * was built with it (check-app-money's golden). "new-shell" keeps v2 to
+ * a shell that names itself 1.0.1 or later (`V2_SHELL`). Never on the
+ * web. Inlined at build time, read once here as CHECKOUT_OPEN is in the
+ * paywall: a change is a Vercel variable plus a deploy.
  */
 export type PaywallV2Mode = "off" | "new-shell" | "all";
 
 /** The first shell version that may draw v2 under "new-shell". */
 export const V2_SHELL = "1.0.1";
 
-/** A flag's value as a mode: whitespace and case forgiven, anything unknown "off". */
+/** The values that roll the sheet back to v1. */
+const ROLLBACK = new Set(["off", "v1", "false", "0", "no"]);
+
+/** A flag's value as a mode: whitespace and case forgiven; a rollback value "off"; "new-shell" itself; anything else, unset included, "all". */
 export function paywallV2Mode(flag: string | null | undefined): PaywallV2Mode {
   const v = (flag ?? "").trim().toLowerCase();
-  return v === "new-shell" || v === "all" ? v : "off";
+  if (ROLLBACK.has(v)) return "off";
+  return v === "new-shell" ? "new-shell" : "all";
 }
 
 const PAYWALL_V2 = paywallV2Mode(process.env.NEXT_PUBLIC_APP_PAYWALL_V2);

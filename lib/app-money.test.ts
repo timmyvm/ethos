@@ -77,14 +77,21 @@ describe("paywallV2Here", () => {
   const shell = (v: string) => `${IPHONE} EthosApp/${v}`;
   const SAFARI = `${IPHONE} Safari/604.1`;
 
-  it("is off everywhere with the flag unset, as this build has it", () => {
+  it("is v2 in every app shell with the flag unset, as this build has it, and never on the web (17 Dec: the 1.0.0 shell's sheet)", () => {
     // Under vitest NEXT_PUBLIC_APP_PAYWALL_V2 is unset: the build's own reading.
-    for (const ua of [shell("1.0"), shell("1.0.1"), shell("2.0"), SAFARI, ""]) {
-      expect(paywallV2Here(true, ua)).toBe(false);
-      expect(paywallV2Here(false, ua)).toBe(false);
+    for (const ua of [shell("1.0"), shell("1.0.1"), shell("2.0"), IPHONE, ""]) expect(paywallV2Here(true, ua)).toBe(true);
+    for (const ua of [shell("1.0"), shell("1.0.1"), SAFARI, ""]) expect(paywallV2Here(false, ua)).toBe(false);
+    expect(paywallV2Mode(undefined)).toBe("all");
+    expect(paywallV2Mode(null)).toBe("all");
+    expect(paywallV2Mode("")).toBe("all");
+  });
+
+  it("the rollback values give v1 in every shell", () => {
+    for (const v of ["off", "OFF", " v1 ", "V1", "false", "0", "no"]) {
+      expect(paywallV2Mode(v)).toBe("off");
+      expect(paywallV2Here(true, shell("1.0"), paywallV2Mode(v))).toBe(false);
+      expect(paywallV2Here(true, shell("1.0.1"), paywallV2Mode(v))).toBe(false);
     }
-    expect(paywallV2Mode(undefined)).toBe("off");
-    expect(paywallV2Mode("")).toBe("off");
   });
 
   it("new-shell: off in the 1.0 shell, on in 1.0.1 and every later one", () => {
@@ -112,11 +119,11 @@ describe("paywallV2Here", () => {
     }
   });
 
-  it("reads the flag's two stages forgivingly and anything else as off", () => {
+  it("reads new-shell forgivingly, a rollback value as off, and anything else as the default, all", () => {
     expect(paywallV2Mode("new-shell")).toBe("new-shell");
     expect(paywallV2Mode(" ALL ")).toBe("all");
     expect(paywallV2Mode("New-Shell")).toBe("new-shell");
-    for (const typo of ["on", "1", "true", "newshell", "new_shell", "al", "off"]) expect(paywallV2Mode(typo)).toBe("off");
+    for (const other of ["on", "1", "true", "v2", "newshell", "new_shell", "al"]) expect(paywallV2Mode(other)).toBe("all");
   });
 });
 
@@ -147,6 +154,23 @@ describe("the switches as a build inlines them", () => {
   };
   const SHELL_1_0 = "Mozilla/5.0 (iPhone) Mobile/15E148 EthosApp/1.0";
   const SHELL_1_0_1 = "Mozilla/5.0 (iPhone) Mobile/15E148 EthosApp/1.0.1";
+
+  it("NEXT_PUBLIC_APP_PAYWALL_V2 unset: v2 in every app shell, v1 on the web", async () => {
+    const m = await load({});
+    expect(m.paywallV2Here(true, SHELL_1_0)).toBe(true);
+    expect(m.paywallV2Here(true, SHELL_1_0_1)).toBe(true);
+    expect(m.paywallV2Here(false, SHELL_1_0)).toBe(false);
+    expect(m.trialCopyOn()).toBe(true);
+  });
+
+  it("NEXT_PUBLIC_APP_PAYWALL_V2=off or v1: v1 in every shell, the rollback", async () => {
+    for (const flag of ["off", "v1"]) {
+      const m = await load({ NEXT_PUBLIC_APP_PAYWALL_V2: flag });
+      expect(m.paywallV2Here(true, SHELL_1_0)).toBe(false);
+      expect(m.paywallV2Here(true, SHELL_1_0_1)).toBe(false);
+      expect(m.paywallV2Here(false, SHELL_1_0)).toBe(false);
+    }
+  });
 
   it("NEXT_PUBLIC_APP_PAYWALL_V2=new-shell: v2 in 1.0.1, v1 in 1.0 and on the web", async () => {
     const m = await load({ NEXT_PUBLIC_APP_PAYWALL_V2: "new-shell" });

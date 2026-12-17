@@ -19,27 +19,37 @@
  *     a camera can shoot the frame before the product lands) or "slow"
  *     (each call answers `productsDelay` ms later, 1500 by default, as
  *     Sandbox's StoreKit round trip often does);
- *   - `intro`: the product's introductory offer. Unset or "none": none,
- *     `introductoryPrice: null`, as StoreKit answers today. "trial": a
- *     free week, eligible (2). "used": the same week, ineligible (1).
- *     "unknown": the same week, eligibility 0. "paid": a pay-up-front
- *     week at US$4.99, eligible, which is no free trial;
+ *   - `getProducts` answers Premium's three plans (lib/premium-plans.ts),
+ *     each StoreKit product the ids asked name, in StoreKit's own order
+ *     (weekly, monthly, yearly: never the sheet's), priced by `storefront`:
+ *     "US" (the default: US$2.99 a week, US$9.99 a month, v1's golden
+ *     price, US$49.99 a year) or "AU" (Timothy's: A$4.99, A$12.99,
+ *     A$79.99, for the camera; the gate never asks it, since the app may
+ *     never type "A$");
+ *   - `intro`: the introductory offer on every plan (one group, one
+ *     offer). Unset or "none": none, `introductoryPrice: null`, as
+ *     StoreKit answers a product with no offer. "trial": a free 2 weeks,
+ *     eligible (2). "used": the same 2 weeks, ineligible (1). "unknown":
+ *     the same, eligibility 0. "paid": a pay-up-front week at US$1.99,
+ *     eligible, which is no free trial. `introOn`, a list of product ids,
+ *     puts it on those plans only;
  *   - `purchase`: "ok" (the default), "pending" (Ask to Buy) or "fail"
  *     (StoreKit refuses with its own error);
  *   - `verify`: "ok" (the default), "other" (409, another Ethos account),
  *     "down" (503, kept) or "testOnly" (422);
  *   - `trial`: what an "ok" verify says of the purchase (plan 5.3). Unset:
  *     no `trial` field, as v1's route answered. "free_trial": Apple's
- *     signed transaction was an introductory free trial of one week.
- *     "none": it was a paid month;
+ *     signed transaction was an introductory free trial of 2 weeks
+ *     (P2W). "none": it was a paid period;
  *   - `trialEnv`: that answer's environment, "Sandbox" (the default: a
- *     week that expires in 3 minutes, as sandbox runs it, so the dates on
+ *     trial that expires in 3 minutes, as sandbox runs it, so the dates on
  *     screen must come from the purchase and the period) or "Production"
- *     (it expires a week after the purchase);
+ *     (it expires 14 days after the purchase);
  *   - `restore`: "ok" (the default) or "hang" (Apple's sync never answers);
  *   - `owned`: StoreKit's current entitlements hold the plan;
  *   - `apple`: the account's App Store row and profile, by state
- *     (`APPLE_ROWS`), or null for none;
+ *     (`APPLE_ROWS`), or null for none; `appleProduct` its product id
+ *     (monthly unless named);
  *   - `notify`: @capacitor/local-notifications on the bridge. Unset or
  *     "absent": not listed, as every leg before v2 ran (a build without
  *     the plugin). "granted", "prompt" or "denied": listed, with iOS's
@@ -70,6 +80,13 @@ export const ANON_SESSION = { ...STORE_SESSION, user: { ...STORE_SESSION.user, e
 
 const DAY = 86_400_000;
 export const isoIn = (d) => new Date(Date.now() + d * DAY).toISOString();
+
+/** Premium's three plans (lib/premium-plans.ts), in the sheet's order. */
+export const YEARLY = "com.speakethos.app.premium.yearly";
+export const MONTHLY = "com.speakethos.app.premium.monthly";
+export const WEEKLY = "com.speakethos.app.premium.weekly";
+/** The free trial's length on every plan (App Store Connect: FREE_TRIAL, TWO_WEEKS). */
+export const TRIAL_DAYS = 14;
 
 /** When `trialSandbox`'s free week started: a minute before this module loaded. */
 export const SANDBOX_TRIAL_START = new Date(Date.now() - 60_000).toISOString();
@@ -162,17 +179,43 @@ export async function withStore(context, store) {
           return Promise.resolve({});
         }
         if (plugin !== "NativePurchases") return Promise.reject({ code: "UNIMPLEMENTED", message: "not in this stub" });
-        const tx = { transactionId: "2000000999000002", productIdentifier: "com.speakethos.app.premium.monthly", purchaseDate: new Date().toISOString(), jwsRepresentation: "eyJ.check.jws", willCancel: false };
+        const bought = (options && options.productIdentifier) || "com.speakethos.app.premium.monthly";
+        const tx = { transactionId: "2000000999000002", productIdentifier: bought, purchaseDate: new Date().toISOString(), jwsRepresentation: "eyJ.check.jws", willCancel: false };
         if (method === "getProducts") {
           if (store.products === "hang") return new Promise(() => {});
           if (store.products === "fail") return Promise.reject({ message: "Cannot connect to iTunes Store" });
           if (store.products === "none") return Promise.resolve({ products: [] });
-          // capgo's iOS mapping of a StoreKit introductory offer (Product+CapacitorPurchasesPlugin.swift): a free week.
-          const week = { identifier: "", type: 0, price: 0, priceString: "US$0.00", currencySymbol: "$", currencyCode: "USD", paymentMode: 0, numberOfPeriods: 1, subscriptionPeriod: { numberOfUnits: 1, unit: 1, unitString: "week" } };
+          const au = store.storefront === "AU";
+          const money = au ? { currencyCode: "AUD", currencySymbol: "$", sign: "A$" } : { currencyCode: "USD", currencySymbol: "$", sign: "US$" };
+          // capgo's iOS mapping of a StoreKit introductory offer (Product+CapacitorPurchasesPlugin.swift): a free 2 weeks.
+          const free = { identifier: "", type: 0, price: 0, priceString: `${money.sign}0.00`, currencySymbol: "$", currencyCode: money.currencyCode, paymentMode: 0, numberOfPeriods: 1, subscriptionPeriod: { numberOfUnits: 2, unit: 1, unitString: "week" } };
           // A pay-up-front week: an introductory offer that is not a free trial (plan 4.1, Fallbacks).
-          const paidWeek = { ...week, price: 4.99, priceString: "US$4.99", paymentMode: 1 };
-          const intro = { trial: [week, 2], used: [week, 1], unknown: [week, 0], paid: [paidWeek, 2] }[store.intro];
-          const answer = { products: [{ identifier: "com.speakethos.app.premium.monthly", title: "Ethos Premium", description: "", price: 9.99, priceString: "US$9.99", currencyCode: "USD", currencySymbol: "$", subscriptionPeriod: { numberOfUnits: 1, unit: 2 }, discounts: [], introductoryPrice: null, ...(intro ? { introductoryPrice: intro[0], introEligibility: intro[1] } : {}) }] };
+          const paidWeek = { ...free, price: 1.99, priceString: `${money.sign}1.99`, paymentMode: 1, subscriptionPeriod: { numberOfUnits: 1, unit: 1, unitString: "week" } };
+          const intro = { trial: [free, 2], used: [free, 1], unknown: [free, 0], paid: [paidWeek, 2] }[store.intro];
+          // StoreKit's own order, never the sheet's: the page sorts them.
+          const plans = [
+            { identifier: "com.speakethos.app.premium.weekly", price: au ? 4.99 : 2.99, unit: 1 },
+            { identifier: "com.speakethos.app.premium.monthly", price: au ? 12.99 : 9.99, unit: 2 },
+            { identifier: "com.speakethos.app.premium.yearly", price: au ? 79.99 : 49.99, unit: 3 },
+          ];
+          const asked = new Set((options && options.productIdentifiers) || []);
+          const answer = {
+            products: plans
+              .filter((p) => asked.has(p.identifier))
+              .map((p) => ({
+                identifier: p.identifier,
+                title: "Ethos Premium",
+                description: "",
+                price: p.price,
+                priceString: `${money.sign}${p.price.toFixed(2)}`,
+                currencyCode: money.currencyCode,
+                currencySymbol: money.currencySymbol,
+                subscriptionPeriod: { numberOfUnits: 1, unit: p.unit },
+                discounts: [],
+                introductoryPrice: null,
+                ...(intro && (!store.introOn || store.introOn.includes(p.identifier)) ? { introductoryPrice: intro[0], introEligibility: intro[1] } : {}),
+              })),
+          };
           if (store.products === "held") return new Promise((r) => (np.release = () => r(answer)));
           if (store.products === "slow") return new Promise((r) => setTimeout(() => r(answer), store.productsDelay ?? 1500));
           return Promise.resolve(answer);
@@ -202,7 +245,7 @@ function trialAnswer(store, now) {
   const purchasedAt = new Date(now).toISOString();
   if (store.trial === "free_trial") {
     const sandbox = (store.trialEnv ?? "Sandbox") === "Sandbox";
-    return { offer: "free_trial", expiresAt: new Date(now + (sandbox ? 3 * 60_000 : 7 * DAY)).toISOString(), purchasedAt, offerPeriod: "P1W", environment: sandbox ? "Sandbox" : "Production" };
+    return { offer: "free_trial", expiresAt: new Date(now + (sandbox ? 3 * 60_000 : TRIAL_DAYS * DAY)).toISOString(), purchasedAt, offerPeriod: "P2W", environment: sandbox ? "Sandbox" : "Production" };
   }
   if (store.trial === "none") return { offer: "none", expiresAt: new Date(now + 30 * DAY).toISOString(), purchasedAt, offerPeriod: null, environment: store.trialEnv === "Production" ? "Production" : "Sandbox" };
   return undefined;
@@ -220,7 +263,7 @@ export async function appleRoutes(context, store) {
     return route.fulfill(json({ premium: true, plan: { status: 1, expiresAt: trial.expiresAt, graceUntil: null, autoRenew: true, environment: trial.environment }, trial }));
   });
   await context.route("http://supabase.local/rest/v1/apple_subscriptions**", (route) =>
-    route.fulfill(json(store.apple ? [{ original_transaction_id: "2000000999000001", product_id: "com.speakethos.app.premium.monthly", environment: "Sandbox", updated_at: isoIn(-1), ...APPLE_ROWS[store.apple] }] : []))
+    route.fulfill(json(store.apple ? [{ original_transaction_id: "2000000999000001", product_id: store.appleProduct ?? MONTHLY, environment: "Sandbox", updated_at: isoIn(-1), ...APPLE_ROWS[store.apple] }] : []))
   );
   if (store.apple) {
     const on = ON.includes(store.apple);
@@ -265,7 +308,8 @@ export const trialBookings = (log) =>
  */
 export function paywallV2Mode(flag) {
   const v = (flag ?? "").trim().toLowerCase();
-  return v === "new-shell" || v === "all" ? v : "off";
+  if (["off", "v1", "false", "0", "no"].includes(v)) return "off";
+  return v === "new-shell" ? "new-shell" : "all";
 }
 /** `NEXT_PUBLIC_APP_TRIAL_COPY` as lib/app-money.ts `trialCopyOn` reads it. */
 export const trialCopyOn = (flag) => (flag ?? "").trim().toLowerCase() !== "off";
@@ -325,6 +369,14 @@ export const dayLabel = (x) => `${WD[new Date(Date.UTC(x.y, x.m - 1, x.d)).getUT
 export const cancelByDate = (end, zone) => plusDays(localDate(end - 25 * HOUR, zone), -1);
 /** A free week bought at `t`: its end, 168 hours on (plan 4.1). */
 export const weekFrom = (t) => t + 7 * DAY;
+/** The free trial (2 weeks) bought at `t`: its end, 336 hours on. */
+export const trialFrom = (t) => t + TRIAL_DAYS * DAY;
+/** How many local days from `t`'s date to `end`'s, in `zone`: the timeline's "Day N". */
+export const dayNumber = (t, end, zone) => {
+  const a = localDate(t, zone);
+  const b = localDate(end, zone);
+  return Math.round((Date.UTC(b.y, b.m - 1, b.d) - Date.UTC(a.y, a.m - 1, a.d)) / DAY);
+};
 /** The local wall clock of `t` in `zone`, "HH:MM". */
 export const clockAt = (t, zone) =>
   new Intl.DateTimeFormat("en-GB", { timeZone: zone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(t);

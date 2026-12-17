@@ -12,6 +12,8 @@ import {
   appleDeleteLine,
   applePlanWords,
   appleSettingsLine,
+  appPlanPeriod,
+  billedByApple,
   otherAccountLine,
   storeTerms,
   APP_PLAN_PERIOD,
@@ -772,10 +774,10 @@ describe("an App Store plan", () => {
     planView(profile, billing, TODAY, row);
 
   it("draws each of Apple's statuses as its state, the clock deciding over the stored status", () => {
-    expect(av(APPLE.renews).apple).toEqual({ state: "renews", until: new Date(iso(2026, 11, 14)) });
+    expect(av(APPLE.renews).apple).toEqual({ state: "renews", until: new Date(iso(2026, 11, 14)), period: "month" });
     expect(av(APPLE.ending).apple?.state).toBe("ending");
-    expect(av(APPLE.grace).apple).toEqual({ state: "grace", until: new Date(iso(2026, 11, 8)) });
-    expect(av(APPLE.retry, FREE_PROFILE).apple).toEqual({ state: "retry", until: null });
+    expect(av(APPLE.grace).apple).toEqual({ state: "grace", until: new Date(iso(2026, 11, 8)), period: "month" });
+    expect(av(APPLE.retry, FREE_PROFILE).apple).toEqual({ state: "retry", until: null, period: "month" });
     // A row stored as active whose period has passed with no renewal is expired, not running.
     expect(av(apple({ expires_at: iso(2026, 10, 20) }), FREE_PROFILE).kind).toBe("ended");
     for (const k of ["renews", "ending", "grace", "retry"] as const) {
@@ -921,14 +923,14 @@ describe("an App Store plan's free trial", () => {
   });
 
   it("knows a running trial from the row, and only a running one", () => {
-    expect(renewing().apple).toEqual({ state: "renews", until: new Date(END), trial: true });
-    expect(cancelled().apple).toEqual({ state: "ending", until: new Date(END), trial: true });
+    expect(renewing().apple).toEqual({ state: "renews", until: new Date(END), trial: true, period: "month" });
+    expect(cancelled().apple).toEqual({ state: "ending", until: new Date(END), trial: true, period: "month" });
     // No trial column (a database before 0043), or false: v1's view exactly.
-    expect(planView(PAID_PROFILE, null, TODAY, trialRow({ in_trial: undefined })).apple).toEqual({ state: "renews", until: new Date(END) });
-    expect(planView(PAID_PROFILE, null, TODAY, trialRow({ in_trial: false })).apple).toEqual({ state: "renews", until: new Date(END) });
+    expect(planView(PAID_PROFILE, null, TODAY, trialRow({ in_trial: undefined })).apple).toEqual({ state: "renews", until: new Date(END), period: "month" });
+    expect(planView(PAID_PROFILE, null, TODAY, trialRow({ in_trial: false })).apple).toEqual({ state: "renews", until: new Date(END), period: "month" });
     // A renewal declined after the trial: Apple's retry, never a trial.
     const retry = planView(FREE_PROFILE, null, TODAY, trialRow({ status: 3, expires_at: iso(2026, 10, 20), billing_retry: true }));
-    expect(retry.apple).toEqual({ state: "retry", until: null });
+    expect(retry.apple).toEqual({ state: "retry", until: null, period: "month" });
     // A trial that ended without a renewal draws as ended.
     expect(planView(FREE_PROFILE, null, TODAY, trialRow({ expires_at: iso(2026, 10, 24), auto_renew: false })).kind).toBe("ended");
   });
@@ -958,21 +960,62 @@ describe("an App Store plan's free trial", () => {
     expect(appCardLabel(renewing(), TODAY, false, BROWSER)).toBe("Premium plan. Free trial, then renews Wed 28 Oct. Billed by Apple. Manage plan.");
   });
 
-  it("renewing and cancelled, in a 1.0 shell with the switch off: v1's lines, word for word", () => {
-    for (const [v, title, row] of [
-      [renewing(), "Renews 28 Oct", "Billed by Apple, renews 28 Oct"],
-      [cancelled(), "Premium until 28 Oct", "Ends 28 Oct"],
-    ] as const) {
-      expect(applePlanWords(v, TODAY, true, SHELL_1_0)?.title).toBe(title);
-      expect(appleSettingsLine(v, TODAY, true, SHELL_1_0)).toBe(row);
-      // A caller that never says where it draws: v1's, the same.
-      expect(applePlanWords(v, TODAY)).toEqual(applePlanWords(v, TODAY, true, SHELL_1_0));
-      expect(appSettingsLine(v, TODAY)).toBe(row);
-      expect(settingsLine(v, TODAY)).toBe(row);
-      expect(appCardLabel(v, TODAY)).toBe(appCardLabel(v, TODAY, true, SHELL_1_0));
+  it("unset (17 Dec: v2 is the 1.0.0 shell's sheet): every app shell says the trial", () => {
+    for (const shell of [SHELL_1_0, SHELL_1_0_1]) {
+      expect(applePlanWords(renewing(), TODAY, true, shell)?.title).toBe("Free trial, then renews Wed 28 Oct");
+      expect(appleSettingsLine(cancelled(), TODAY, true, shell)).toBe("Free trial, ends Wed 28 Oct");
     }
-    // And a 1.0.1 shell while the build's switch is off.
-    expect(applePlanWords(renewing(), TODAY, true, SHELL_1_0_1)?.title).toBe("Renews 28 Oct");
+    // A caller that never says where it draws: v1's words, as before.
+    expect(applePlanWords(renewing(), TODAY)?.title).toBe("Renews 28 Oct");
+  });
+
+  it("renewing and cancelled, in a build rolled back to v1 (off): v1's lines, word for word, in every shell", async () => {
+    vi.stubEnv("NEXT_PUBLIC_APP_PAYWALL_V2", "off");
+    vi.resetModules();
+    const m = await import("./plan-view");
+    const r = m.planView(PAID_PROFILE, null, TODAY, trialRow());
+    const c = m.planView(PAID_PROFILE, null, TODAY, trialRow({ auto_renew: false, cancelled_in_trial_at: iso(2026, 10, 23) }));
+    for (const [v, title, row] of [
+      [r, "Renews 28 Oct", "Billed by Apple, renews 28 Oct"],
+      [c, "Premium until 28 Oct", "Ends 28 Oct"],
+    ] as const) {
+      for (const shell of [SHELL_1_0, SHELL_1_0_1]) {
+        expect(m.applePlanWords(v, TODAY, true, shell)?.title).toBe(title);
+        expect(m.appleSettingsLine(v, TODAY, true, shell)).toBe(row);
+      }
+      // A caller that never says where it draws: v1's, the same.
+      expect(m.applePlanWords(v, TODAY)).toEqual(m.applePlanWords(v, TODAY, true, SHELL_1_0));
+      expect(m.appSettingsLine(v, TODAY)).toBe(row);
+      expect(m.settingsLine(v, TODAY)).toBe(row);
+      expect(m.appCardLabel(v, TODAY)).toBe(m.appCardLabel(v, TODAY, true, SHELL_1_0));
+    }
+  });
+
+  it("an App Store plan says its own period where no date stands (lib/premium-plans.ts), never a month alone", () => {
+    const at = (product_id: string, over: Partial<AppleRow> = {}) => planView(PAID_PROFILE, null, TODAY, trialRow({ in_trial: false, product_id, ...over }));
+    const Y = "com.speakethos.app.premium.yearly";
+    const W = "com.speakethos.app.premium.weekly";
+    const M = "com.speakethos.app.premium.monthly";
+    expect(at(Y).apple?.period).toBe("year");
+    expect(at(W).apple?.period).toBe("week");
+    expect(at(M).apple?.period).toBe("month");
+    expect(appPlanPeriod(at(Y))).toBe("Yearly");
+    expect(appPlanPeriod(at(W))).toBe("Weekly");
+    expect(appPlanPeriod(at(M))).toBe("Monthly");
+    // Billed by Apple with no row: no period to say, so none.
+    expect(appPlanPeriod(billedByApple())).toBeNull();
+    // With no date, the words follow the plan.
+    const undated = (id: string, auto_renew: boolean) => {
+      const v = at(id, { auto_renew });
+      return { ...v, apple: v.apple ? { ...v.apple, until: null } : null };
+    };
+    expect(applePlanWords(undated(Y, true), TODAY)?.title).toBe("Renews yearly");
+    expect(applePlanWords(undated(W, true), TODAY)?.title).toBe("Renews weekly");
+    expect(applePlanWords(undated(Y, false), TODAY)?.title).toBe("Premium until the paid year ends");
+    expect(appleSettingsLine(undated(Y, false), TODAY)).toBe("Ends with the paid year");
+    expect(appleSettingsLine(undated(W, false), TODAY)).toBe("Ends with the paid week");
+    const none = { ...billedByApple(), apple: { state: "renews" as const, until: null } };
+    expect(applePlanWords(none, TODAY)?.title).toBe("Renews automatically");
   });
 
   it("all four in a build with new-shell: 1.0.1 says the trial, 1.0 keeps v1's; with all, every shell says it", async () => {
@@ -1003,13 +1046,13 @@ describe("an App Store plan's free trial", () => {
     const customers = new Date(END);
     // Handed the customer's end: the trial lines and their date, marked Sandbox for the reminder's re-check.
     const v = planView(PAID_PROFILE, null, TODAY, sandboxRow, customers);
-    expect(v.apple).toEqual({ state: "renews", until: customers, trial: true, sandbox: true });
+    expect(v.apple).toEqual({ state: "renews", until: customers, trial: true, sandbox: true, period: "month" });
     expect(applePlanWords(v, TODAY, false, BROWSER)?.title).toBe("Free trial, then renews Wed 28 Oct");
     expect(appleSettingsLine(v, TODAY, false, BROWSER)).toBe("Free trial, then renews Wed 28 Oct");
     // Not handed one (no StoreKit period yet, or none at all): Apple's own end, as before.
-    expect(planView(PAID_PROFILE, null, TODAY, sandboxRow).apple).toEqual({ state: "renews", until: new Date(APPLES), trial: true });
+    expect(planView(PAID_PROFILE, null, TODAY, sandboxRow).apple).toEqual({ state: "renews", until: new Date(APPLES), trial: true, period: "month" });
     // A row that is no trial never takes it.
-    expect(planView(PAID_PROFILE, null, TODAY, trialRow({ environment: "Sandbox", in_trial: false }), customers).apple).toEqual({ state: "renews", until: new Date(END) });
+    expect(planView(PAID_PROFILE, null, TODAY, trialRow({ environment: "Sandbox", in_trial: false }), customers).apple).toEqual({ state: "renews", until: new Date(END), period: "month" });
     // The status is still Apple's: a Sandbox row past its own end draws as ended, whatever it is handed.
     expect(planView(FREE_PROFILE, null, TODAY, trialRow({ environment: "Sandbox", expires_at: iso(2026, 10, 24) }), customers).kind).toBe("ended");
   });

@@ -70,6 +70,7 @@ vi.mock("@capacitor/local-notifications", () => ({
 vi.mock("./client-data", () => ({ fetchReps: () => h.reps() }));
 vi.mock("./native-store", () => ({
   PREMIUM_PRODUCT_ID: "com.speakethos.app.premium.monthly",
+  PREMIUM_PRODUCT_IDS: ["com.speakethos.app.premium.yearly", "com.speakethos.app.premium.monthly", "com.speakethos.app.premium.weekly"],
   entitlements: () => {
     h.storeCalls++;
     return h.entitlements();
@@ -776,5 +777,27 @@ describe("the trial reminder beside the rest of the app", () => {
     await vi.waitFor(() => expect(h.pending.has(TRIAL_ID)).toBe(false));
     expect(h.storeCalls).toBe(1);
     expect(dailyBookings()).toBe(booked + 1);
+  });
+});
+
+/* The three plans (lib/premium-plans.ts): the re-check reads every Premium plan the phone holds. */
+describe("the trial reminder's re-check across the three plans", () => {
+  const held = { end: new Date("2026-12-31T09:00:00Z"), environment: "Production" };
+  const t = (productId: string, extra: Record<string, unknown> = {}) => ({ transactionId: "1", productId, jws: "j", appAccountToken: null, ...extra });
+  const IDS = ["com.speakethos.app.premium.yearly", "com.speakethos.app.premium.monthly", "com.speakethos.app.premium.weekly"];
+
+  it("a yearly or weekly trial still running keeps it; cancelled in any plan takes it", () => {
+    for (const id of [IDS[0], IDS[2]]) {
+      expect(trialReminderStays(held, [t(id, { expirationDate: "2026-12-31T09:00:00Z", willCancel: false })], IDS)).toBe(true);
+      expect(trialReminderStays(held, [t(id, { willCancel: true })], IDS)).toBe(false);
+    }
+  });
+
+  it("an entitlement for another product only is no Premium: it goes", () => {
+    expect(trialReminderStays(held, [t("com.other.app.thing", { willCancel: false })], IDS)).toBe(false);
+  });
+
+  it("one id still reads as before", () => {
+    expect(trialReminderStays(held, [t(IDS[1], { expirationDate: "2026-12-31T09:00:00Z" })], IDS[1])).toBe(true);
   });
 });

@@ -15,6 +15,7 @@
  * surface never writes its own copy of one.
  */
 import { APPLE_STATUS, appleMayRenew, appleStatusAt } from "./apple-plan";
+import { PERIOD_WORDS, planPeriodOf, type PlanPeriod } from "./premium-plans";
 import { paywallV2Here, type PaywallV2Mode } from "./app-money";
 import { inEthosShell } from "./native";
 import type { AppleRead, AppleRow, BillingRow, ProfileRow } from "./client-data";
@@ -228,7 +229,7 @@ export interface PlanView {
    * customer's, handed in for a Sandbox trial whose own end Apple
    * shortened (lib/trial.ts `rowTrialEnd`, #779).
    */
-  apple: { state: AppleState; until: Date | null; trial?: true; sandbox?: true } | null;
+  apple: { state: AppleState; until: Date | null; trial?: true; sandbox?: true; period?: PlanPeriod } | null;
 }
 
 /** Stripe's statuses a plan surface draws as a plan; any other ends it. */
@@ -339,13 +340,16 @@ function appleView(row: AppleRow | null | undefined, today: Date, trialShown: Da
     const d = iso ? new Date(iso) : null;
     return d && !Number.isNaN(d.getTime()) ? d : null;
   };
+  // The plan's own period, from the product id Apple signed last (lib/premium-plans.ts): yearly, monthly or weekly.
+  const period = planPeriodOf(row.product_id);
+  const withPeriod = (v: PlanView): PlanView => (period && v.apple ? { ...v, apple: { ...v.apple, period } } : v);
   if (status === APPLE_STATUS.active) {
     const trial = row.in_trial === true;
     const customers = trial && trialShown && !Number.isNaN(trialShown.getTime()) ? trialShown : null;
-    return appleKind(row.auto_renew ? "renews" : "ending", customers ?? date(row.expires_at), trial, !!customers);
+    return withPeriod(appleKind(row.auto_renew ? "renews" : "ending", customers ?? date(row.expires_at), trial, !!customers));
   }
-  if (status === APPLE_STATUS.gracePeriod) return appleKind("grace", date(row.grace_until));
-  if (status === APPLE_STATUS.billingRetry) return appleKind("retry", null);
+  if (status === APPLE_STATUS.gracePeriod) return withPeriod(appleKind("grace", date(row.grace_until)));
+  if (status === APPLE_STATUS.billingRetry) return withPeriod(appleKind("retry", null));
   return null;
 }
 
@@ -952,8 +956,19 @@ export function otherAccountLine(account: string | null): string {
 /** Apple's standard licence agreement (the License Agreement field's default; plan C13). */
 export const APPLE_EULA_URL = "https://www.apple.com/legal/internet-services/itunes/dev/stdeula/";
 
-/** The plan card's top right in the app, where the web says the ladder's month. */
+/** The plan card's top right in the app, where the web says the ladder's month: a plan bought on the web, which is monthly, and the card held while the plan loads. */
 export const APP_PLAN_PERIOD = "Monthly";
+
+/**
+ * The plan card's top right for this plan: an App Store plan's own period
+ * from its product id ("Yearly", "Monthly", "Weekly"), or null where the
+ * row gave none to read (Billed by Apple with no row); a plan bought on
+ * the web is monthly.
+ */
+export function appPlanPeriod(view: PlanView): string | null {
+  if (view.kind !== "apple") return APP_PLAN_PERIOD;
+  return view.apple?.period ? PERIOD_WORDS[view.apple.period].name : null;
+}
 /** Where a plan the app cannot manage in full came from. */
 export const APP_WEB_PLAN = "Bought on the web.";
 /** A declined renewal in the app: the web's "Card declined" names a card the app never takes. */
@@ -1071,6 +1086,9 @@ export const APPLE_SUBSCRIPTIONS_URL = "https://apps.apple.com/account/subscript
 /** "14 Jan", or null with no date. */
 const appleDay = (view: PlanView, today: Date) => (view.apple?.until ? shortDate(view.apple.until, today) : null);
 
+/** The plan's period as a noun ("year"), or null where the row gave none. */
+const appleNoun = (view: PlanView) => (view.apple?.period ? PERIOD_WORDS[view.apple.period].noun : null);
+
 /**
  * Where an App Store plan's free trial is said on a plan surface (paywall
  * v2 plan 5.3): on the web, and in a shell that draws v2
@@ -1116,9 +1134,17 @@ export function applePlanWords(view: PlanView, today: Date, native?: boolean, us
   if (trial && view.apple.state === "ending") return { title: TRIAL_PLAN_COPY.ends(trial), line: "Then the plan ends.", declined: false };
   switch (view.apple.state) {
     case "renews":
-      return { title: day ? `Renews ${day}` : "Renews monthly", line: APPLE_COPY.billed, declined: false };
+      return {
+        title: day ? `Renews ${day}` : view.apple.period ? `Renews ${PERIOD_WORDS[view.apple.period].adverb}` : "Renews automatically",
+        line: APPLE_COPY.billed,
+        declined: false,
+      };
     case "ending":
-      return { title: day ? `Premium until ${day}` : "Premium until this month ends", line: "Then the plan ends.", declined: false };
+      return {
+        title: day ? `Premium until ${day}` : appleNoun(view) ? `Premium until the paid ${appleNoun(view)} ends` : "Premium until the paid time ends",
+        line: "Then the plan ends.",
+        declined: false,
+      };
     case "grace":
       return {
         title: APP_DECLINED,
@@ -1147,7 +1173,7 @@ export function appleSettingsLine(view: PlanView, today: Date, native?: boolean,
     case "renews":
       return day ? `Billed by Apple, renews ${day}` : "Billed by Apple";
     case "ending":
-      return day ? `Ends ${day}` : "Ends this month";
+      return day ? `Ends ${day}` : appleNoun(view) ? `Ends with the paid ${appleNoun(view)}` : "Ends with the paid time";
     case "grace":
     case "retry":
       return APP_DECLINED;

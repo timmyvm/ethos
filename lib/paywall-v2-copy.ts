@@ -23,7 +23,9 @@ import {
   NATIVE_CANCEL_ANSWER,
   NATIVE_CANCEL_ANSWER_TRIAL,
   SETTLING_CANCEL_ANSWER,
+  TRIAL_CANCEL_SENTENCE,
   WEB_CANCEL_ANSWER,
+  trialCancelSentence,
 } from "@/content/settings-help";
 import { FREE_DAYS } from "./allowance-copy";
 import { fetchApplePlan, fetchBilling, fetchProfile, fetchRepSpine, heldSpine, type ProfileRow, type RepSpine } from "./client-data";
@@ -33,8 +35,9 @@ import { DAILY_GRANT } from "./metering";
 import { own } from "./own-rows";
 import { DECLINED_CANCEL, PENDING_LINE, planView, settledPlan, shortDate, type PlanView, type SettledPlan } from "./plan-view";
 import { currentSession, supabaseBrowser } from "./supabase-browser";
-import type { TrialFacts } from "./native-store";
-import { cancelBy, shownEnd, type PeriodLike, type TrialLength } from "./trial";
+import type { StoreProduct, TrialFacts } from "./native-store";
+import { PERIOD_WORDS, planPeriodOf, periodOfIso, type PlanPeriod } from "./premium-plans";
+import { cancelBy, shownEnd, trialSpan, type PeriodLike, type TrialLength } from "./trial";
 
 /** The cancel path, always whole (content/settings-help.ts). */
 export const CANCEL_PATH = "Settings, Plan, Manage plan, then Manage subscription";
@@ -58,29 +61,86 @@ export const SHEET_V2_COPY = {
    * one, and Terms' own address for questions.
    */
   refundWebAnswer: "Ethos refunds part of a month only where the Australian Consumer Law says it must. Ask at hello@speakethos.com.",
-  /** The trial's tap: the wording of Apple's own HIG example. Never the length, never "$0.00" (plan R2). */
-  tryFree: "Try it free",
   /** Demos, once, at the trial's "You're in": speech, so it keeps its stop. */
   demos: "You're in. I'll be listening.",
   notificationsOff: NOTIFICATIONS_OFF,
   deniedLine: `${NOTIFICATIONS_OFF} To cancel: ${CANCEL_PATH}.`,
   absentLine: `To cancel: ${CANCEL_PATH}.`,
   remove: "Remove",
-  /** The charge timeline's head, for a screen reader (the steps say the rest). */
-  timelineLabel: "How the free trial runs",
+  /** The trial's timeline (Timothy, 17 Dec): its head, for a screen reader and the eye. */
+  timelineLabel: "How your free trial works",
   today: "Today",
-  opens: "Premium opens",
-  /** The cancel-by step where the phone can ring a reminder. */
-  reminderStep: "Reminder, if you set one",
-  /**
-   * The same step where it can't (notifications off, or no plugin). Never
-   * "the last day": Apple's own limit is 24 hours before the end, a day or
-   * more after the date shown, so only "by this date" is true.
-   */
-  cancelStep: "Cancel by this date",
-  /** The day the trial ends: no price here, the shelf's figure and the terms say it. */
-  chargeStep: "Monthly billing starts",
+  /** Day 0: everything Premium has, from the purchase. */
+  opens: "Full access to Premium",
+  /** The cancel-by day where the phone rings the reminder Ethos books after the purchase (lib/native-reminders.ts, id 4390). */
+  remindStep: "We remind you",
+  /** The same where iOS hasn't been asked yet: it is asked on "You're in", and only a yes books it. */
+  remindAskStep: "We remind you, once you allow notifications",
+  /** Where iOS said no: nothing will ring, so the day is the date to keep. Never "the last day": Apple's limit is 24 hours before the end. */
+  deniedStep: "Notifications are off. Cancel by this date and it stays free",
+  /** Where the phone can't ring one (a build without the plugin). */
+  cancelStep: "Cancel by this date and it stays free",
+  /** The picker's head and its radio group's name: the subscription's title (3.1.2). */
+  plans: "Ethos Premium",
+  /** Over the four benefits, where they follow the picker. */
+  adds: "What Premium adds",
+  /** On the trial's "You're in" while the reminder is being booked (and iOS asked, where it never was). */
+  setting: "Setting your reminder…",
 } as const;
+
+/* ---- the three plans (lib/premium-plans.ts) ------------------------------- */
+
+/** A product's period: its id's, which never drifts; StoreKit's ISO period where the id is unknown; a month otherwise (v1's one plan). */
+export function periodOfProduct(p: Pick<StoreProduct, "id" | "period">): PlanPeriod {
+  return planPeriodOf(p.id) ?? periodOfIso(p.period) ?? "month";
+}
+
+/**
+ * `amount` written the way StoreKit wrote `template` ("A$79.99" and 6.6658
+ * give "A$6.67"; "79,99 €" gives "6,67 €"): its symbol, its place, its
+ * decimal mark and its grouping, rounded to its decimals. Null when the
+ * template has no figure to follow. Never a price of ours: the template
+ * is StoreKit's `displayPrice` and the amount is StoreKit's `price` divided.
+ */
+export function priceLike(template: string, amount: number): string | null {
+  if (!Number.isFinite(amount) || amount < 0) return null;
+  const m = /\d(?:[\d.,'\u00a0\u202f ]*\d)?/.exec(template);
+  if (!m) return null;
+  const figure = m[0];
+  const tail = /([.,])(\d{1,2})$/.exec(figure);
+  const decimals = tail ? tail[2].length : 0;
+  const mark = tail ? tail[1] : ".";
+  const whole = tail ? figure.slice(0, figure.length - decimals - 1) : figure;
+  const group = (/[.,'\u00a0\u202f ]/.exec(whole) ?? [null])[0];
+  const [int, frac] = amount.toFixed(decimals).split(".");
+  const grouped = group ? int.replace(/\B(?=(\d{3})+(?!\d))/g, group) : int;
+  return `${template.slice(0, m.index)}${grouped}${frac ? `${mark}${frac}` : ""}${template.slice(m.index + figure.length)}`;
+}
+
+/**
+ * Yearly's saving against twelve months of Monthly, from StoreKit's two
+ * prices in one currency, rounded down so it is never more than true;
+ * null unless both are known and it saves at least 1%.
+ */
+export function yearlySaving(
+  yearly: Pick<StoreProduct, "price" | "currencyCode"> | null | undefined,
+  monthly: Pick<StoreProduct, "price" | "currencyCode"> | null | undefined
+): number | null {
+  if (!yearly || !monthly || !(yearly.price > 0) || !(monthly.price > 0)) return null;
+  if (!yearly.currencyCode || yearly.currencyCode !== monthly.currencyCode) return null;
+  const pct = Math.floor((1 - yearly.price / (12 * monthly.price)) * 100 + 1e-9);
+  return pct >= 1 && pct < 100 ? pct : null;
+}
+
+/** "Save 48%". */
+export const saveLine = (pct: number) => `Save ${pct}%`;
+
+/** Yearly's price a month ("A$6.67 a month"), in StoreKit's own format; null where it can't be said. */
+export function perMonthLine(yearly: Pick<StoreProduct, "price" | "displayPrice"> | null | undefined): string | null {
+  if (!yearly || !(yearly.price > 0)) return null;
+  const each = priceLike(yearly.displayPrice, yearly.price / 12);
+  return each ? `${each} ${PERIOD_WORDS.month.per}` : null;
+}
 
 /** "How do I cancel?" where no trial is offered: the Help answer, as it stands. */
 export const CANCEL_ANSWER = NATIVE_CANCEL_ANSWER;
@@ -273,6 +333,10 @@ export function sheetCancelAnswer(kind: ShelfKind, trialShelf: boolean, way?: Ca
 export function helpCancelAnswer(view: HelpPlan, native: boolean): string | null {
   if (view.kind === "settling") return SETTLING_CANCEL_ANSWER;
   const way = cancelWayOf(view);
+  // An App Store plan whose period its row names says its own: "A paid year runs to its end."
+  if (way === "apple" && view.kind === "apple" && view.apple?.period) {
+    return NATIVE_CANCEL_ANSWER_TRIAL.replace(TRIAL_CANCEL_SENTENCE, trialCancelSentence(PERIOD_WORDS[view.apple.period].noun));
+  }
   if (way) return sheetCancelAnswer("have", true, way);
   if (view.kind === "free" || view.kind === "ended") return native ? NATIVE_CANCEL_ANSWER_TRIAL : WEB_CANCEL_ANSWER;
   if (view.kind === "code") return CODE_CANCEL_ANSWER;
@@ -298,15 +362,26 @@ export function sheetRefundAnswer(kind: ShelfKind, source?: PremiumSource | null
 
 /* ---- the trial in words -------------------------------------------------- */
 
-/** `{trial}`: the intro period in words, "7 days", "1 month", "2 years". */
+/** `{trial}`: the intro period in words, whole weeks as weeks: "2 weeks", "3 days", "1 month". */
 export function trialWords(length: TrialLength): string {
-  const unit = length.unit === "day" ? "day" : length.unit === "month" ? "month" : "year";
-  return `${length.count} ${unit}${length.count === 1 ? "" : "s"}`;
+  return trialSpan(length).noun;
 }
 
-/** The trial's terms, over the tap: its length, then the renewal at StoreKit's price and who bills it. */
-export function trialTerms(trial: string, price: string): string {
-  return `${trial} free, then renews monthly at ${price} until you cancel. Billed to your Apple Account.`;
+/** The tap while a trial is offered (Timothy, 17 Dec): "Start 2-week free trial", the length StoreKit's. */
+export function trialTap(length: TrialLength): string {
+  return `Start ${trialSpan(length).adjective} free trial`;
+}
+
+/**
+ * The terms under the tap (App Review 3.1.2): with a trial, its length and
+ * what it renews into; the selected plan's price and period, StoreKit's;
+ * that it renews by itself; and where it is cancelled. Who bills it is
+ * Apple's own purchase sheet's to say, and Terms'.
+ */
+export function planTerms(p: { trial: string | null; price: string; period: PlanPeriod }): string {
+  const per = PERIOD_WORDS[p.period].per;
+  const head = p.trial ? `${p.trial} free, then ${p.price} ${per}` : `${p.price} ${per}`;
+  return `${head}. Renews automatically until you cancel in Settings, Plan.`;
 }
 
 /** Under the tap, and on the trial's "You're in" and Settings, Plan. */
@@ -331,13 +406,21 @@ export function reminderSetLine(cancelBy: string, hour: string): string {
  */
 export type ReminderReach = "granted" | "prompt" | "denied" | "absent";
 
-/** "What if I forget to cancel?", by what the phone can do. */
-export function forgetAnswer(cancelBy: string, reach: ReminderReach): string {
+/**
+ * "What if I forget to cancel?", by what the phone can do. The reminder is
+ * booked by itself once the purchase is verified (Timothy, 17 Dec), so it
+ * is said as a fact where iOS allows it, and as a question iOS asks where
+ * it never has. `hour` is the shared hour formatter's 9:00 ("9 am").
+ */
+export function forgetAnswer(cancelBy: string, reach: ReminderReach, hour: string): string {
   if (reach === "denied") {
     return `Notifications are off for Ethos on this phone, so keep the date: cancel by ${cancelBy} in ${CANCEL_PATH}.`;
   }
   if (reach === "absent") return `Keep the date: cancel by ${cancelBy} in ${CANCEL_PATH}.`;
-  return `After you start, one tap books a reminder for ${cancelBy}, on the next screen or in Settings, Plan. To cancel: ${CANCEL_PATH}.`;
+  if (reach === "prompt") {
+    return `Once you start, Ethos asks to send you notifications, then reminds you at ${hour} on ${cancelBy}. To cancel: ${CANCEL_PATH}.`;
+  }
+  return `Ethos reminds you at ${hour} on ${cancelBy}. To cancel: ${CANCEL_PATH}.`;
 }
 
 /**
@@ -360,7 +443,7 @@ export function worthAnswer(p: { busy: number | null; trial: string | null; canc
   return `Free keeps ${DAILY_GRANT} scored recordings a day and the last ${FREE_DAYS} days of your Log. The list above is what Premium adds.`;
 }
 
-/** One step of the trial's charge timeline. */
+/** One step of the trial's timeline. */
 export interface TimelineStep {
   key: "start" | "cancel" | "charge";
   when: string;
@@ -368,17 +451,34 @@ export interface TimelineStep {
 }
 
 /**
- * The charge timeline (Claude's addition to the plan, #774): today, the
- * cancel-by date, the day billing starts. Only true dates (lib/trial.ts),
- * no price (the shelf's figure and the terms say it), and the reminder
- * named only where the phone can ring one.
+ * The trial's timeline (Timothy, 17 Dec: "Today get full access; Day 12 we
+ * remind you; Day 14 we charge you"). Every figure is true: the days are
+ * counted from today on this phone's calendar to the cancel-by date and
+ * the end (lib/trial.ts `trialDay`: 12 and 14 for a free 14 days, 11 when
+ * bought in the hour after midnight), the dates are lib/trial.ts's, the
+ * price is the selected plan's from StoreKit, and the reminder is named
+ * only where the phone can ring one.
  */
-export function timelineSteps(p: { cancelBy: string; endShort: string; reach: ReminderReach }): TimelineStep[] {
-  const canRing = p.reach === "granted" || p.reach === "prompt";
+export function timelineSteps(p: {
+  cancelDay: number;
+  cancelBy: string;
+  endDay: number;
+  endShort: string;
+  price: string;
+  reach: ReminderReach;
+}): TimelineStep[] {
+  const middle =
+    p.reach === "granted"
+      ? SHEET_V2_COPY.remindStep
+      : p.reach === "prompt"
+        ? SHEET_V2_COPY.remindAskStep
+        : p.reach === "denied"
+          ? SHEET_V2_COPY.deniedStep
+          : SHEET_V2_COPY.cancelStep;
   return [
     { key: "start", when: SHEET_V2_COPY.today, what: SHEET_V2_COPY.opens },
-    { key: "cancel", when: p.cancelBy, what: canRing ? SHEET_V2_COPY.reminderStep : SHEET_V2_COPY.cancelStep },
-    { key: "charge", when: p.endShort, what: SHEET_V2_COPY.chargeStep },
+    { key: "cancel", when: `Day ${p.cancelDay}, ${p.cancelBy}`, what: middle },
+    { key: "charge", when: `Day ${p.endDay}, ${p.endShort}`, what: `You're charged ${p.price}` },
   ];
 }
 

@@ -102,7 +102,8 @@ describe("the sheet's words (COPY-RULES.md)", () => {
   const said = (src: string) => texts(src).filter((s) => !/^(\.\/|@\/|[a-z_-]+$|[a-z_]+, )/.test(s));
 
   it("reads the words it holds to (so a bad pattern can't pass silently)", () => {
-    expect(said(copy)).toContain("Full access to Premium");
+    expect(said(copy)).toContain("Full access");
+    expect(said(copy)).toContain("No payment due now");
     expect(said(copy)).toContain("Questions");
     expect(said(copy).length).toBeGreaterThan(20);
     expect(said(copy)).not.toContain("reps");
@@ -130,9 +131,67 @@ describe("the sheet's words (COPY-RULES.md)", () => {
     expect(sheet).toMatch(/product\.displayPrice/);
   });
 
-  it("the headline is a title: the numbers' forms end with no full stop", () => {
-    const fn = copy.slice(copy.indexOf("export function headlineFor"), copy.indexOf("const outsideFreeLog"));
-    for (const t of fn.match(/`[^`]*`/g) ?? []) expect(t).not.toMatch(/\.`$/);
+  it("the headline is the opener's or the sheet's own benefit line, never a figure of theirs", () => {
+    expect(copy).toMatch(/export function headlineFor\(p: \{ opener\?: string \| null \}\): string \{\s*return p\.opener \|\| SHEET_V2_COPY\.headline;\s*\}/);
+    expect(sheet).toMatch(/const title = headline \?\? headlineFor\(\{\}\);/);
+  });
+
+  it("the sheet keeps one negation: \"No payment due now\" beside the trial's tap, the mantra wherever that line is not shown", () => {
+    expect(sheet).toMatch(/const reassure = kind === "sell" && !!trial && !!dates;/);
+    const sell = shelfCases().get("sell") ?? "";
+    expect(sell).toMatch(/\{reassure && \(/);
+    expect(sell).toContain("SHEET_V2_COPY.noPaymentNow");
+    expect(sheet.match(/SHEET_V2_COPY\.noPaymentNow/g)).toHaveLength(1);
+    expect(sheet).toMatch(/\{!reassure && \(\s*<p[^>]*>\{PAYWALL_COPY\.closing\}<\/p>/);
+  });
+});
+
+describe("the first screen (Charles Liu's four tests, 18 Dec)", () => {
+  it("says what Premium adds, then the plans, then when you are charged, in that order", () => {
+    const at = (s: string) => sheet.indexOf(s);
+    expect(at("<Benefits ")).toBeGreaterThan(0);
+    expect(at("<Benefits ")).toBeLessThan(at("<PlanPicker"));
+    expect(at("<PlanPicker")).toBeLessThan(at("<Timeline "));
+    expect(at("<Timeline ")).toBeLessThan(at("<Questions "));
+  });
+
+  it("draws three benefit lines from benefitLines, the Log's with their own count, and no section head over them", () => {
+    expect(sheet).toMatch(/benefitLines\(spine \?\? null, now\)/);
+    expect(sheet).not.toMatch(/SHEET_V2_COPY\.adds/);
+    expect(copy).not.toMatch(/adds: "/);
+  });
+
+  it("the picked plan wears the cream ring and a filled check; the others a quiet ring", () => {
+    const picker = sheet.slice(sheet.indexOf("function PlanPicker("), sheet.indexOf("/** Not yet (and Not now)"));
+    expect(picker).toMatch(/on \? "plan-row-on/);
+    expect(picker).toMatch(/<IconCheck size=\{14\} \/>/);
+  });
+
+  it("the free plan's allowance stands under the sheet's own headline while it sells, and never under an opener's", () => {
+    expect(sheet).toMatch(/\{!headline && selling && \(\s*<p data-look="paywall-allowance"[^>]*>\s*\{SHEET_V2_COPY\.allowance\}/);
+    expect(sheet.match(/SHEET_V2_COPY\.allowance/g)).toHaveLength(1);
+  });
+
+  it("rhythm belongs to the parent (DESIGN rule 7): no section is pushed down by a spacer kept for one height", () => {
+    const section = (from: string, to: string) => sheet.slice(sheet.indexOf(from), sheet.indexOf(to));
+    for (const [name, body] of [
+      ["Questions", section("function Questions(", "function QuestionRow(")],
+      ["Timeline", section("function Timeline(", "function TimelineHold(")],
+      ["TimelineHold", section("function TimelineHold(", "const BENEFIT_GLYPHS")],
+    ]) {
+      const outer = /<(section|div)\b[^>]*className="([^"]*)"/.exec(body)?.[2] ?? "";
+      expect(outer, name).toMatch(/\bmt-\d/);
+      expect(outer, name).not.toMatch(/height:\d+px\)\]:mt-/);
+    }
+  });
+
+  it("one pale filled object, the tap: the Save tab and the tier's chip are drawn on the plum, not filled with cream", () => {
+    const picker = sheet.slice(sheet.indexOf("function PlanPicker("), sheet.indexOf("/** Not yet (and Not now)"));
+    const save = /<span\s+data-look="paywall-save"\s+className="([^"]*)"/.exec(picker)?.[1] ?? "";
+    expect(save).toMatch(/\btext-cream\b/);
+    expect(save).not.toMatch(/\bbg-cream\b/);
+    expect(sheet).toMatch(/<PremiumMark variant="chip" tone="plum" \/>/);
+    expect(code("components/PremiumMark.tsx")).toMatch(/tone === "plum"/);
   });
 });
 
@@ -194,7 +253,8 @@ describe("the contract the cameras and gates read (plan WP5)", () => {
     for (const look of [
       "paywall-v2",
       "paywall-v2-headline",
-      "paywall-log-line",
+      "paywall-benefits",
+      "paywall-no-payment",
       "paywall-questions",
       "paywall-plans",
       "paywall-plan-price",

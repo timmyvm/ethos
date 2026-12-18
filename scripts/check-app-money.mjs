@@ -507,7 +507,8 @@ for (const [name, path, walk] of OPENERS) {
     ok("store: the Terms of Use are Apple's standard licence, and Privacy is ours", eula === EULA && privacy === "/privacy", `${eula} ${privacy}`);
     // The benefits' rows; v2's Questions are a list of their own (data-look paywall-q-*).
     const rows = await page.locator(`${SHEET} ul li:not([data-look^="paywall-q-"])`).allInnerTexts();
-    ok("store: four benefits in the app, and none of them video", rows.length === 4 && !rows.some((r) => /video/i.test(r)), rows.join(" | "));
+    // v1's four rows; v2's three short lines of what Premium adds (18 Dec).
+    ok(`store: ${V1_HERE ? "four benefits" : "three lines of what Premium adds"} in the app, and none of them video`, rows.length === (V1_HERE ? 4 : 3) && !rows.some((r) => /video/i.test(r)), rows.join(" | "));
     // The price is the sheet's largest figure (3.1.2): v1's one price; v2's billed price on each plan row.
     const sizes = await page.evaluate((sel) => {
       const prices = [...document.querySelectorAll(`${sel} [data-look="paywall-price"] span, ${sel} [data-look="paywall-plan-price"]`)];
@@ -1395,6 +1396,12 @@ const termsFor = (period, trial) => `${trial ? "2 weeks free, then " : ""}${PLAN
 /** The tap while the trial shows (Timothy, 17 Dec), its length StoreKit's 2 weeks. */
 const TRIAL_TAP = "Start 2-week free trial";
 const MANTRA = "Money never buys stars, streaks, or a higher score.";
+/** v2's headline where the opener brings none (18 Dec), the reassurance over the trial's tap, and what Premium adds after the Log's line. */
+const V2_HEADLINE = "Every recording scored, every day";
+const NO_PAYMENT = "No payment due now";
+const V2_ADDS = ["Speed rush, Interview, more Hostile Q&A", "Any Weekly boss topic, any time"];
+/** Under the sheet's own headline, what free keeps (the review of 18 Dec): DAILY_GRANT's 3. */
+const V2_ALLOWANCE = "Free plan: 3 a day";
 /** lib/paywall-v2-copy.ts SHEET_V2_COPY's two refund answers: Apple's, and the web Terms' rule for a plan bought on the web. */
 const APPLE_REFUND = "Apple takes every payment in the app, so refunds go through Apple: reportaproblem.apple.com, then Request a refund.";
 const WEB_REFUND = "Ethos refunds part of a month only where the Australian Consumer Law says it must. Ask at hello@speakethos.com.";
@@ -1416,34 +1423,15 @@ const cancelDayOf = (t) => {
   return Math.round((Date.UTC(c.y, c.m - 1, c.d) - Date.UTC(now.y, now.m - 1, now.d)) / 86_400_000);
 };
 const endDayOf = (t) => dayNumber(t, trialFrom(t), ZONE);
-/** What a timeline in Timothy's three lines reads for a trial bought at `t`, picked plan at `price`, the middle line by what the phone can do. */
+/** What a timeline in Timothy's three lines reads for a trial bought at `t`, picked plan at `price`, the middle line by what the phone can do (one short line a step, 18 Dec). */
 const timelineFor = (t, price, middle) =>
-  `How your free trial works Today Full access to Premium Day ${cancelDayOf(t)}, ${cancelByOf(t)} ${middle} Day ${endDayOf(t)}, ${endOf(t)} You're charged ${price}`;
+  `How your free trial works Today Full access Day ${cancelDayOf(t)}, ${cancelByOf(t)} ${middle} Day ${endDayOf(t)}, ${endOf(t)} You pay ${price}`;
 const MIDDLE = {
   granted: "We remind you",
-  prompt: "We remind you, once you allow notifications",
-  denied: "Notifications are off. Cancel by this date and it stays free",
-  absent: "Cancel by this date and it stays free",
+  prompt: "We can remind you",
+  denied: "Notifications are off. Cancel by then and it stays free",
+  absent: "Cancel by then and it stays free",
 };
-
-/** v1's four benefits, from the golden's ready sheet: v2 draws them byte for byte (plan 3.1, row 3). */
-const V1_BENEFITS = (() => {
-  const file = goldenFile("ready", 390, 844);
-  if (!existsSync(file)) return null;
-  const html = readFileSync(file, "utf8");
-  const list = html.slice(html.indexOf("<ul"), html.indexOf("</ul>"));
-  return list
-    .split(/<li\b/)
-    .slice(1)
-    .map((li) =>
-      li
-        .replace(/^[^>]*>/, "")
-        .replace(/<[^>]*>/g, "")
-        .replace(/&(amp|lt|gt|quot|#39|#x27|nbsp);/g, (_, e) => ({ amp: "&", lt: "<", gt: ">", quot: '"', "#39": "'", "#x27": "'", nbsp: " " })[e])
-        .replace(/\s+/g, " ")
-        .trim()
-    );
-})();
 
 /** Open the sheet at `path` and wait for v2's root; once the shelf has its product (`until`), let it settle. */
 async function openV2(page, path = "/?paywall=1", until = "paywall-terms") {
@@ -1498,6 +1486,12 @@ function measure(page, insets = null) {
         const r = el.getBoundingClientRect();
         return r.top >= top - 0.5 && r.bottom <= bottom + 0.5;
       };
+      // Whole, and above the scroller's foot fade (32px, drawn while there is more under it): read, not washed.
+      const clear = (el) => {
+        if (!whole(el)) return false;
+        const fade = el.closest(".paywall-scroll[data-more]");
+        return !fade || el.getBoundingClientRect().bottom <= fade.getBoundingClientRect().bottom - 32 + 0.5;
+      };
       const box = (el) => {
         if (!el) return null;
         const r = el.getBoundingClientRect();
@@ -1513,18 +1507,20 @@ function measure(page, insets = null) {
       const figures = prices.flatMap((p) => [p, ...leaves(p)]).filter((e) => /\d/.test(e.textContent ?? ""));
       const money = leaves(root).filter((e) => !prices.some((p) => p.contains(e)) && visible(e) && /\$\s?\d|\d\.\d\d\b/.test(e.textContent ?? ""));
       const taps = [...root.querySelectorAll(".tap, .tap-tonal")].filter((e) => visible(e) && !e.disabled && e.getAttribute("aria-disabled") !== "true");
-      const log = q("paywall-log-line");
       const buttons = [...root.querySelectorAll("button, a")];
       const notNow = buttons.find((b) => /^Not now$/.test((b.textContent ?? "").trim()));
       const classes = [root, ...root.querySelectorAll("*")].map((e) => e.getAttribute("class") ?? "").join(" ");
       const head = q("paywall-v2-headline");
       const lines = head ? Math.round(head.getBoundingClientRect().height / (parseFloat(getComputedStyle(head).lineHeight) || px(head) * 1.2)) : 0;
-      const SHELF = ["paywall-terms", "paywall-subscribe", "paywall-links", "paywall-timeline", "paywall-plans", "paywall-done"];
+      const SHELF = ["paywall-terms", "paywall-subscribe", "paywall-links", "paywall-timeline", "paywall-plans", "paywall-done", "paywall-v2-headline", "paywall-allowance", "paywall-benefits", "paywall-no-payment", "paywall-questions"];
+      const scroller = root.querySelector(".paywall-scroll");
       return {
+        foot: scroller ? Math.round(scroller.getBoundingClientRect().bottom) : null,
         shelf: Object.fromEntries(SHELF.map((n) => [n, q(n) ? whole(q(n)) : null])),
+        clear: Object.fromEntries(SHELF.map((n) => [n, q(n) ? clear(q(n)) : null])),
         boxes: Object.fromEntries(SHELF.map((n) => [n, box(q(n))])),
-        benefits: benefits.map((li) => ({ text: (li.textContent ?? "").replace(/\s+/g, " ").trim(), whole: whole(li) })),
-        log: log ? { shown: visible(log), whole: whole(log) } : null,
+        benefits: benefits.map((li) => ({ text: (li.textContent ?? "").replace(/\s+/g, " ").trim(), whole: whole(li), clear: clear(li) })),
+        steps: [...root.querySelectorAll('[data-look="paywall-timeline"] > li')].map((li) => Math.round(li.firstElementChild?.nextElementSibling ? Math.max(...[...li.children].filter((c) => !c.matches("[aria-hidden]")).map((c) => c.getBoundingClientRect().height)) : 0)),
         headLines: lines,
         price: { px: Math.max(0, ...figures.map(px)), text: (price?.textContent ?? "").replace(/\s+/g, " ").trim() },
         money: money.map((e) => ({ px: px(e), text: (e.textContent ?? "").trim().slice(0, 40) })),
@@ -1535,7 +1531,7 @@ function measure(page, insets = null) {
           const l = root.querySelector('[data-look="paywall-reminder-set"], [data-look="paywall-in-line"], [data-look="paywall-reminder-busy"]');
           return l ? { whole: whole(l) } : null;
         })(),
-        plans: [...root.querySelectorAll('[role="radio"]')].map((r) => ({ whole: whole(r), checked: r.getAttribute("aria-checked") === "true", look: r.getAttribute("data-look") })),
+        plans: [...root.querySelectorAll('[role="radio"]')].map((r) => ({ whole: whole(r), clear: clear(r), checked: r.getAttribute("aria-checked") === "true", look: r.getAttribute("data-look") })),
         notNow: notNow ? { whole: whole(notNow) } : null,
         sage: /(^|[\s:-])sage-/.test(classes),
         premium: /\bcard-premium\b/.test(classes) || !!root.closest(".card-premium"),
@@ -1706,6 +1702,10 @@ if (V2_SHELLS.length > 0 && !GOLDEN_WRITE) {
     const plans = await page.locator(`${V2} [role="radio"]`).evaluateAll((rs) => rs.map((r) => ({ look: r.getAttribute("data-look"), on: r.getAttribute("aria-checked") === "true", text: (r.textContent ?? "").replace(/\s+/g, " ").trim() })));
     ok(`${what}: three plans, Yearly, Monthly, Weekly, Yearly picked`, plans.map((x) => x.look).join() === "paywall-plan-year,paywall-plan-month,paywall-plan-week" && plans.map((x) => x.on).join() === "true,false,false", JSON.stringify(plans));
     ok(`${what}: each plan its StoreKit price and period; Yearly its price a month and its saving against Monthly`, /^Yearly ?Save 58% ?US\$4\.17 a month ?US\$49\.99 ?a year$/.test(plans[0]?.text ?? "") && /^Monthly ?US\$9\.99 ?a month$/.test(plans[1]?.text ?? "") && /^Weekly ?US\$2\.99 ?a week$/.test(plans[2]?.text ?? ""), plans.map((x) => x.text).join(" | "));
+    // One negation a state (COPY-RULES): "No payment due now" over the trial's tap, the mantra in the body where that line is not.
+    const noPayment = await lookText(page, "paywall-no-payment");
+    if (trialShown) ok(`${what}: "${NO_PAYMENT}" over the tap, and the mantra gives way to it`, noPayment === NO_PAYMENT && !text.includes(MANTRA), `${noPayment} | mantra ${text.split(MANTRA).length - 1}`);
+    else ok(`${what}: no "${NO_PAYMENT}" without a trial, and the mantra once, in the body`, !(await hasLook(page, "paywall-no-payment")) && !text.includes(NO_PAYMENT) && text.split(MANTRA).length === 2, `${noPayment} | mantra ${text.split(MANTRA).length - 1}`);
     if (trialShown) {
       ok(`${what}: the trial's terms under the tap`, terms === TRIAL_TERMS, terms);
       ok(`${what}: the tap says ${TRIAL_TAP}`, tap === TRIAL_TAP, tap);
@@ -1730,14 +1730,13 @@ if (V2_SHELLS.length > 0 && !GOLDEN_WRITE) {
     if (intro === "trial") {
       // The parts every shelf shares, read once.
       const head = await lookText(page, "paywall-v2-headline");
-      const hm = /^(\d+) recordings since (\d{1,2} [A-Z][a-z]{2})$/.exec(head);
-      ok(`${what}: the headline is the person's own record`, !!hm && Number(hm[1]) >= 2 && m.headLines <= 2, `${head} (${m.headLines} lines)`);
-      const logLine = await lookText(page, "paywall-log-line");
-      const lm = /^Your Log on free shows the last 7 days\. Premium shows all (\d+), back to (\d{1,2} [A-Z][a-z]{2})\.$/.exec(logLine);
-      ok(`${what}: the Log line counts the same recordings back to the same day`, !!lm && !!hm && lm[1] === hm[1] && lm[2] === hm[2], logLine);
-      ok(`${what}: v1's four benefits, byte for byte`, !!V1_BENEFITS && m.benefits.length === 4 && m.benefits.every((b, i) => b.text === V1_BENEFITS[i]), JSON.stringify(m.benefits.map((b) => b.text)));
+      ok(`${what}: the headline says what Premium does, in two lines at most, never a figure of theirs`, head === V2_HEADLINE && m.headLines <= 2, `${head} (${m.headLines} lines)`);
+      const allowance = await lookText(page, "paywall-allowance");
+      ok(`${what}: what free keeps stands under the headline`, allowance === V2_ALLOWANCE && (m.boxes?.["paywall-allowance"]?.top ?? 0) >= (m.boxes?.["paywall-v2-headline"]?.bottom ?? 1e9), `${allowance} ${JSON.stringify(m.boxes?.["paywall-allowance"])}`);
+      // What Premium adds (18 Dec): three lines, the Log's with the person's own count (the fixtures' three weeks, so the free Log hides some).
+      const lm = /^Your whole Log, all (\d+) recordings$/.exec(m.benefits[0]?.text ?? "");
+      ok(`${what}: three lines of what Premium adds, the Log's with their own count`, m.benefits.length === 3 && !!lm && Number(lm[1]) >= 2 && m.benefits.slice(1).every((b, i) => b.text === V2_ADDS[i]), JSON.stringify(m.benefits.map((b) => b.text)));
       ok(`${what}: the questions under "Questions"`, /^Questions\b/.test(await lookText(page, "paywall-questions")), (await lookText(page, "paywall-questions")).slice(0, 40));
-      ok(`${what}: the mantra once, in the body`, text.split(MANTRA).length === 2, `${text.split(MANTRA).length - 1} times`);
       ok(`${what}: no Demos on the sell state`, (await demos(page)).inside === 0);
     }
     ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
@@ -1826,12 +1825,15 @@ if (V2_SHELLS.length > 0 && !GOLDEN_WRITE) {
     await context.close();
   }
 
-  // The first-screen fit (plan 3.3, as Timothy's calls of 17 Dec change it),
-  // at the five sizes, trial and no trial: the timeline whole on the first
-  // screen at every height (the 640 rule of #774 gone), the terms, the tap
-  // and the link row whole in the shelf, and the three plans whole on the
-  // first screen from 390x844 up. The plans come before the benefits now,
-  // so the benefits follow them down the body.
+  // The first-screen fit (18 Dec: Timothy's 4/10 against Charles Liu's
+  // four tests). At every size the shelf holds the terms, the tap, the
+  // link row and, with a trial, "No payment due now", whole. From 844 tall
+  // the first screen sells whole: the headline, the three lines of what
+  // Premium adds, the three plans and the trial's whole timeline, with
+  // nothing under the scroller's fade. From 640 tall (375x667) the three
+  // lines and the three plans are whole, the picked plan's billed price
+  // with them, and the fade starts under the plans. Under 640 the head
+  // scrolls with the body, and the no-trial sheet still shows its picked plan.
   const FIT = [
     { w: 320, h: 568 },
     { w: 375, h: 667 },
@@ -1841,6 +1843,7 @@ if (V2_SHELLS.length > 0 && !GOLDEN_WRITE) {
   ];
   for (const size of FIT) {
     const tag = `${size.w}x${size.h}${size.insets ? " under 59/34 insets" : ""}`;
+    const tall = size.h - (size.insets ? size.insets.top + size.insets.bottom : 0);
     for (const intro of trialOffered ? ["trial", "used"] : ["used"]) {
       const what = `v2 fit ${tag}, ${intro === "trial" ? "the trial's sheet" : "no trial"}`;
       const { context, page } = await v2({ w: size.w, h: size.h, insets: size.insets, store: { intro, notify: "granted" } });
@@ -1849,16 +1852,30 @@ if (V2_SHELLS.length > 0 && !GOLDEN_WRITE) {
         await context.close();
         continue;
       }
-      const m = (await measure(page, size.insets)) ?? { shelf: {}, boxes: {}, benefits: [], money: [], price: { px: 0 }, log: null, plans: [] };
-      const want = ["paywall-terms", "paywall-subscribe", "paywall-links", ...(intro === "trial" ? ["paywall-timeline"] : [])];
-      ok(`${what}: the terms, the tap, the link row${intro === "trial" ? " and the whole timeline" : ""} on the first screen`, want.every((n) => m.shelf[n] === true), JSON.stringify(Object.fromEntries(want.map((n) => [n, m.boxes[n]]))));
-      if (size.h >= 844 || (intro !== "trial" && size.h >= 640)) {
-        ok(`${what}: the three plans whole on the first screen`, m.plans.length === 3 && m.plans.every((p) => p.whole), JSON.stringify(m.plans));
-      } else if (intro !== "trial") {
+      const m = (await measure(page, size.insets)) ?? { shelf: {}, boxes: {}, benefits: [], money: [], price: { px: 0 }, plans: [], clear: {}, steps: [] };
+      const trial = intro === "trial";
+      const want = ["paywall-terms", "paywall-subscribe", "paywall-links", ...(trial ? ["paywall-no-payment"] : [])];
+      ok(`${what}: the terms, the tap, the link row${trial ? ' and "No payment due now"' : ""} on the first screen`, want.every((n) => m.shelf[n] === true), JSON.stringify(Object.fromEntries(want.map((n) => [n, m.boxes[n]]))));
+      if (tall >= 640) {
+        ok(`${what}: the three lines of what Premium adds, clear of the fade`, m.benefits.length === 3 && m.benefits.every((b) => b.clear), JSON.stringify(m.benefits));
+        ok(`${what}: the three plans whole and clear of the fade, the picked one Yearly`, m.plans.length === 3 && m.plans.every((p) => p.clear) && m.plans.some((p) => p.checked && p.look === "paywall-plan-year"), JSON.stringify(m.plans));
+      } else if (!trial) {
         ok(`${what}: the picked plan, Yearly, whole on the first screen`, m.plans.some((p) => p.checked && p.whole && p.look === "paywall-plan-year"), JSON.stringify(m.plans));
       }
-      ok(`${what}: the four benefits are there, after the plans`, m.benefits.length === 4, String(m.benefits.length));
-      if (size.h < 640) ok(`${what}: under 640 tall the Log line gives way`, !m.log?.shown, JSON.stringify(m.log));
+      if (tall >= 640) {
+        ok(`${what}: what free keeps on the first screen, under the headline`, m.shelf["paywall-allowance"] === true, JSON.stringify(m.boxes["paywall-allowance"]));
+        // The timeline begins on the first screen: whole and clear of the fade from 800 tall, its first step under the fade on a shorter phone, so there is always a sign of more below (the review of 18 Dec).
+        if (trial) ok(`${what}: the timeline begins on the first screen`, (m.boxes["paywall-timeline"]?.top ?? 1e9) < (m.foot ?? 0), JSON.stringify({ timeline: m.boxes["paywall-timeline"], foot: m.foot }));
+        // Rhythm belongs to the parent (DESIGN rule 7): no band between the sheet's blocks over 64px, nothing pushed down by a spacer.
+        const order = ["paywall-benefits", "paywall-plans", ...(trial ? ["paywall-timeline"] : []), "paywall-questions"].map((n) => m.boxes[n]);
+        const bands = order.slice(1).map((b, i) => (b && order[i] ? b.top - order[i].bottom : 999));
+        ok(`${what}: no band over 64px between the blocks`, bands.every((g) => g >= 0 && g <= 64), JSON.stringify(bands));
+      }
+      if (tall >= 800) {
+        ok(`${what}: the headline on the first screen`, m.clear["paywall-v2-headline"] === true, JSON.stringify(m.boxes["paywall-v2-headline"]));
+        if (trial) ok(`${what}: the whole timeline clear of the fade, one line a step`, m.clear["paywall-timeline"] === true && m.steps.every((h) => h <= 24), JSON.stringify({ box: m.boxes["paywall-timeline"], steps: m.steps }));
+      }
+      ok(`${what}: the three lines of what Premium adds come before the plans`, m.benefits.length === 3 && (m.boxes["paywall-plans"]?.top ?? 0) > (m.boxes["paywall-benefits"]?.bottom ?? 1e9), JSON.stringify({ benefits: m.boxes["paywall-benefits"], plans: m.boxes["paywall-plans"] }));
       ok(`${what}: the tap 48 tall, the link row one line`, (m.boxes["paywall-subscribe"]?.h ?? 0) >= 48 && (m.boxes["paywall-links"]?.h ?? 99) <= 46, JSON.stringify({ tap: m.boxes["paywall-subscribe"]?.h, links: m.boxes["paywall-links"]?.h }));
       ok(`${what}: the plans' billed prices the largest money`, m.price.px >= 17 && m.money.every((x) => x.px < m.price.px), JSON.stringify({ price: m.price.px, money: m.money }));
       ok(`${what}: no "0.00" on the sheet`, !/0\.00/.test(straight(await said(page, V2))));

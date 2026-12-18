@@ -11,10 +11,17 @@
  * trial's length from StoreKit's offer and its dates from lib/trial.ts.
  *
  * Two registers (COPY-RULES.md): the ledger everywhere, and Demos once,
- * at the trial's "You're in". The sell state's one negation is the
- * mantra (`PAYWALL_COPY.closing`, kept where v1 keeps it); nothing here
- * adds another. No outcome promise, no urgency: the cancel-by date is a
- * fact, never a countdown.
+ * at the trial's "You're in". Each state says one negation: "No payment
+ * due now" over the trial's tap, and the mantra (`PAYWALL_COPY.closing`)
+ * wherever that line is not shown; nothing here adds another. No outcome
+ * promise, no urgency: the cancel-by date is a fact, never a countdown.
+ *
+ * The first screen (18 Dec, Timothy's 4/10 against Charles Liu's four
+ * tests: the price and the tap without a scroll, what you unlock, when
+ * you are charged, not too much text): a five-word headline that says
+ * what Premium does over the free plan's allowance, three short lines
+ * of what it adds, the games by name, one short line a step on the
+ * timeline, and the reassurance over the tap.
  */
 import {
   CODE_CANCEL_ANSWER,
@@ -46,8 +53,36 @@ export const CANCEL_PATH = "Settings, Plan, Manage plan, then Manage subscriptio
 const NOTIFICATIONS_OFF = "Notifications are off for Ethos on this phone.";
 
 export const SHEET_V2_COPY = {
-  /** v1's own default (Paywall.tsx), for N of 0 or a failed read with no opener's headline. Never a 0. */
-  defaultHeadline: "Premium opens everything",
+  /**
+   * The headline where the opener brings none: what Premium does, in five
+   * words, true for an account with no recordings and one with hundreds
+   * (it was their count, "22 recordings since 22 Nov", a stat that sold
+   * nothing and said nothing to a new account). Every recording gets its
+   * Ethos score; free scores 3 a day (lib/allowance-copy.ts). No trial
+   * word: the billed price outranks every trial word on the sheet (3.1.2).
+   */
+  headline: "Every recording scored, every day",
+  /**
+   * Under the sheet's own headline, what free keeps beside it (the review
+   * of 18 Dec: the headline had lost v1's "(free: 3 a day)", so a new
+   * account couldn't tell what it lacked). `DAILY_GRANT`, never typed
+   * (lib/allowance-copy.ts); the headline names the unit.
+   */
+  allowance: `Free plan: ${DAILY_GRANT} a day`,
+  /** What Premium adds, three lines (`benefitLines`): the Log where no figure of theirs says it better. */
+  wholeLog: "Your whole Log, from day one",
+  /**
+   * The games by name, v1's row and the listing's words (#762): Speed rush
+   * and Interview are the Premium games (lib/games.ts `premium`; free plays
+   * one round of the day's one, `gameOfTheDay`), and Hostile Q&A is free
+   * for 3 rounds a day (lib/hostile.ts `HOSTILE_FREE_ROUNDS`), so Premium
+   * is more of it, never unlimited (`hostilePremium` caps a day at 30).
+   */
+  games: "Speed rush, Interview, more Hostile Q&A",
+  /** The boss as Premium plays it (app/boss/page.tsx): any topic from the whole library, run any time; free runs the week's once. */
+  boss: "Any Weekly boss topic, any time",
+  /** Over the trial's tap: a trial charges nothing at the purchase, so nothing is due now (Apple bills at its end). */
+  noPaymentNow: "No payment due now",
   questions: "Questions",
   worth: "Is it worth it?",
   refund: "Can I get a refund?",
@@ -70,20 +105,22 @@ export const SHEET_V2_COPY = {
   /** The trial's timeline (Timothy, 17 Dec): its head, for a screen reader and the eye. */
   timelineLabel: "How your free trial works",
   today: "Today",
-  /** Day 0: everything Premium has, from the purchase. */
-  opens: "Full access to Premium",
+  /** Day 0: everything Premium has, from the purchase. One line a step beside its day (18 Dec). */
+  opens: "Full access",
   /** The cancel-by day where the phone rings the reminder Ethos books after the purchase (lib/native-reminders.ts, id 4390). */
   remindStep: "We remind you",
-  /** The same where iOS hasn't been asked yet: it is asked on "You're in", and only a yes books it. */
-  remindAskStep: "We remind you, once you allow notifications",
+  /**
+   * The same where iOS hasn't been asked yet: it is asked on "You're in",
+   * and only a yes books it, so the reminder is one Ethos can send, not
+   * one it will. "What if I forget to cancel?" says the rest.
+   */
+  remindAskStep: "We can remind you",
   /** Where iOS said no: nothing will ring, so the day is the date to keep. Never "the last day": Apple's limit is 24 hours before the end. */
-  deniedStep: "Notifications are off. Cancel by this date and it stays free",
+  deniedStep: "Notifications are off. Cancel by then and it stays free",
   /** Where the phone can't ring one (a build without the plugin). */
-  cancelStep: "Cancel by this date and it stays free",
+  cancelStep: "Cancel by then and it stays free",
   /** The picker's head and its radio group's name: the subscription's title (3.1.2). */
   plans: "Ethos Premium",
-  /** Over the four benefits, where they follow the picker. */
-  adds: "What Premium adds",
   /** On the trial's "You're in" while the reminder is being booked (and iOS asked, where it never was). */
   setting: "Setting your reminder…",
 } as const;
@@ -452,7 +489,9 @@ export interface TimelineStep {
 
 /**
  * The trial's timeline (Timothy, 17 Dec: "Today get full access; Day 12 we
- * remind you; Day 14 we charge you"). Every figure is true: the days are
+ * remind you; Day 14 we charge you"), one short line a step beside its
+ * day so the three steps stand in three lines (18 Dec); the last says
+ * "You pay", since Apple, not Ethos, takes the payment. Every figure is true: the days are
  * counted from today on this phone's calendar to the cancel-by date and
  * the end (lib/trial.ts `trialDay`: 12 and 14 for a free 14 days, 11 when
  * bought in the hour after midnight), the dates are lib/trial.ts's, the
@@ -478,7 +517,7 @@ export function timelineSteps(p: {
   return [
     { key: "start", when: SHEET_V2_COPY.today, what: SHEET_V2_COPY.opens },
     { key: "cancel", when: `Day ${p.cancelDay}, ${p.cancelBy}`, what: middle },
-    { key: "charge", when: `Day ${p.endDay}, ${p.endShort}`, what: `You're charged ${p.price}` },
+    { key: "charge", when: `Day ${p.endDay}, ${p.endShort}`, what: `You pay ${p.price}` },
   ];
 }
 
@@ -524,28 +563,38 @@ export function spineFacts(rows: readonly Pick<RepSpine, "created_at">[]): Spine
 }
 
 /**
- * The headline. An opener's own headline wins (the Log's, You's, a
- * game's taste); then the person's count since their first recording;
- * then the default. Never a 0, and never a full stop: it is a title.
+ * The headline: an opener's own (the Log's, You's, a game's taste), else
+ * the sheet's, the same for every account. Never a figure of theirs: the
+ * count it said until 18 Dec went into the Log's benefit line, where it
+ * says what Premium adds.
  */
-export function headlineFor(p: { opener?: string | null; spine: SpineFacts | null; today: Date }): string {
-  if (p.opener) return p.opener;
-  const s = p.spine;
-  if (!s || s.n < 1 || !s.first) return SHEET_V2_COPY.defaultHeadline;
-  const first = shortDate(s.first, p.today);
-  return s.n === 1 ? `Your first recording, ${first}` : `${s.n} recordings since ${first}`;
+export function headlineFor(p: { opener?: string | null }): string {
+  return p.opener || SHEET_V2_COPY.headline;
 }
 
 /** Older than the free Log's window, the Log's own cut (app/history: `FREE_DAYS` times 24 hours back from now). */
 const outsideFreeLog = (first: Date, now: Date) => first.getTime() < now.getTime() - FREE_DAYS * 86_400_000;
 
-/** The Log line: what the free Log shows, and what Premium shows, in their own figures where they have them. */
-export function logLine(spine: SpineFacts | null, now: Date): string {
-  const head = `Your Log on free shows the last ${FREE_DAYS} days.`;
-  if (spine && spine.n > 0 && spine.first && outsideFreeLog(spine.first, now)) {
-    return `${head} Premium shows all ${spine.n}, back to ${shortDate(spine.first, now)}.`;
-  }
-  return `${head} Premium shows every day, from your first recording on.`;
+/** One of the three lines of what Premium adds, keyed for its glyph. */
+export interface SheetBenefit {
+  key: "log" | "games" | "boss";
+  text: string;
+}
+
+/**
+ * What Premium adds, in three short lines (18 Dec: it was v1's four rows
+ * under a head, below the fold at 390x844, in words a new account can't
+ * read). The Log's line says how many recordings the whole Log holds
+ * where the free Log, the last `FREE_DAYS` days, already hides some of
+ * them; otherwise, and for a read that failed, no figure of theirs.
+ */
+export function benefitLines(spine: SpineFacts | null, now: Date): SheetBenefit[] {
+  const hides = !!spine && spine.n > 1 && !!spine.first && outsideFreeLog(spine.first, now);
+  return [
+    { key: "log", text: hides ? `Your whole Log, all ${spine.n} recordings` : SHEET_V2_COPY.wholeLog },
+    { key: "games", text: SHEET_V2_COPY.games },
+    { key: "boss", text: SHEET_V2_COPY.boss },
+  ];
 }
 
 /** The spine as this visit already holds it, or null when no screen has read it yet. */

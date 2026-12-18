@@ -29,15 +29,25 @@ export type PremiumMarkVariant = "inline" | "chip";
 
 export function PremiumMark({
   variant = "inline",
+  tone = "page",
   className = "",
 }: {
   variant?: PremiumMarkVariant;
+  /**
+   * The ground it sits on. On a page or a card, the pale plum chip. On the
+   * deep plum of a Premium surface (the app's Premium sheet), the same word
+   * and shape cut from it: a cream ring and cream word, so the sheet's one
+   * pale filled object is its tap (the review of 18 Dec).
+   */
+  tone?: "page" | "plum";
   className?: string;
 }) {
   if (variant === "chip") {
+    // The page's chip keeps its class list as it was: v1's sheet is held to it byte for byte (scripts/golden/paywall-app-v1).
+    const ink = tone === "plum" ? "border-cream/45 bg-cream/10 px-2 py-0.5 !text-cream" : "border-plum-300 bg-plum-50 px-2 py-0.5 !text-plum-800";
     return (
       <span
-        className={`label-micro inline-flex shrink-0 items-center gap-1 rounded-full border border-plum-300 bg-plum-50 px-2 py-0.5 !text-plum-800 ${className}`}
+        className={`label-micro inline-flex shrink-0 items-center gap-1 rounded-full border ${ink} ${className}`}
       >
         {/* The glyph is omitted under 16px on purpose: a two-stroke door
             at 11px is a smudge, and the word carries it. */}

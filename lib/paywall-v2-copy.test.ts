@@ -17,6 +17,7 @@ vi.mock("./client-data", () => ({
 }));
 
 import { FREE_DAYS } from "./allowance-copy";
+import { GAMES } from "./games";
 import { READ_TIMEOUT_MS } from "./load";
 import { DAILY_GRANT } from "./metering";
 import {
@@ -48,7 +49,7 @@ import {
   readHelpPlan,
   type HelpPlan,
   heldSpineFacts,
-  logLine,
+  benefitLines,
   readBusy,
   readSpineFacts,
   periodOfProduct,
@@ -106,62 +107,78 @@ function pinClock(day: Date) {
 const NOW = at(2026, 12, 16, 10);
 const rows = (dates: Date[]) => dates.map((d) => ({ created_at: d.toISOString() }));
 
-describe("the headline (plan 3.2, 4.2)", () => {
-  it("0 rows, or a failed read, is the default: never a 0", () => {
-    expect(headlineFor({ spine: spineFacts([]), today: NOW })).toBe(SHEET_V2_COPY.defaultHeadline);
-    expect(headlineFor({ spine: null, today: NOW })).toBe(SHEET_V2_COPY.defaultHeadline);
-    expect(headlineFor({ spine: spineFacts([]), today: NOW })).not.toMatch(/\b0\b/);
+describe("the headline (Charles Liu's four tests, 18 Dec)", () => {
+  it("with no opener's own, it says what Premium does, the same for a new account and an old one: never a stat", () => {
+    expect(headlineFor({})).toBe("Every recording scored, every day");
+    expect(headlineFor({ opener: null })).toBe(SHEET_V2_COPY.headline);
+    expect(SHEET_V2_COPY.headline).not.toMatch(/\d/);
   });
 
-  it("1 row is their first recording, dated", () => {
-    expect(headlineFor({ spine: spineFacts(rows([at(2026, 12, 14)])), today: NOW })).toBe("Your first recording, 14 Dec");
+  it("an opener's own headline wins", () => {
+    expect(headlineFor({ opener: "Your whole Log" })).toBe("Your whole Log");
   });
 
-  it("2 rows and 500 rows: the count since the first, whatever order they came in", () => {
-    expect(headlineFor({ spine: spineFacts(rows([at(2026, 12, 10), at(2026, 11, 12)])), today: NOW })).toBe("2 recordings since 12 Nov");
-    const many = Array.from({ length: 500 }, (_, i) => at(2026, 12, 15 - (i % 200)));
-    const facts = spineFacts(rows(many));
-    expect(facts.n).toBe(500);
-    const first = new Date(Math.min(...many.map((d) => d.getTime())));
-    expect(facts.first).toEqual(first);
-    expect(headlineFor({ spine: facts, today: NOW })).toBe(`500 recordings since ${shortDate(first, NOW)}`);
+  it("is about five words, a title with no full stop, and never sells the trial (the billed price outranks every trial word, 3.1.2)", () => {
+    const h = headlineFor({});
+    expect(h.split(/\s+/).length).toBeLessThanOrEqual(6);
+    expect(h).not.toMatch(/\.\s*$/);
+    expect(h).not.toMatch(/free|trial|week/i);
   });
 
-  it("an opener's own headline wins over the numbers", () => {
-    expect(headlineFor({ opener: "Your whole Log", spine: spineFacts(rows([at(2026, 11, 1), at(2026, 12, 1)])), today: NOW })).toBe(
-      "Your whole Log"
-    );
-  });
-
-  it("the year joins a first date more than 300 days back (shortDate)", () => {
-    expect(headlineFor({ spine: spineFacts(rows([at(2025, 1, 4), at(2026, 12, 1)])), today: NOW })).toBe("2 recordings since 4 Jan 2025");
-  });
-
-  it("is a title: no full stop, in any of its forms", () => {
-    for (const spine of [null, spineFacts([]), spineFacts(rows([at(2026, 12, 1)])), spineFacts(rows([at(2026, 1, 1), at(2026, 12, 1)]))]) {
-      expect(headlineFor({ spine, today: NOW })).not.toMatch(/\.\s*$/);
-    }
+  it("stands over the free plan's allowance, so the unlock reads against what free keeps (the review of 18 Dec)", () => {
+    expect(SHEET_V2_COPY.allowance).toBe(`Free plan: ${DAILY_GRANT} a day`);
+    expect(SHEET_V2_COPY.allowance).not.toMatch(/trial|\.$/i);
   });
 });
 
-describe("the Log line (plan 3.2)", () => {
-  it("a first recording outside the free Log's days says their count and first date", () => {
-    expect(logLine(spineFacts(rows([at(2026, 11, 12), at(2026, 12, 15)])), NOW)).toBe(
-      `Your Log on free shows the last ${FREE_DAYS} days. Premium shows all 2, back to 12 Nov.`
-    );
+describe("what Premium adds: three short lines (plan 3.2, 4.2; 18 Dec)", () => {
+  const keys = (spine: Parameters<typeof benefitLines>[0]) => benefitLines(spine, NOW).map((b) => b.key);
+
+  it("is three lines: the Log, the games and the boss", () => {
+    expect(keys(null)).toEqual(["log", "games", "boss"]);
+    expect(benefitLines(null, NOW).map((b) => b.text)).toEqual([
+      "Your whole Log, from day one",
+      "Speed rush, Interview, more Hostile Q&A",
+      "Any Weekly boss topic, any time",
+    ]);
   });
 
-  it("a first recording inside the last 7 days, no recordings, or a failed read: no figure of theirs", () => {
-    const other = `Your Log on free shows the last ${FREE_DAYS} days. Premium shows every day, from your first recording on.`;
-    expect(logLine(spineFacts(rows([at(2026, 12, 12), at(2026, 12, 15)])), NOW)).toBe(other);
-    expect(logLine(spineFacts([]), NOW)).toBe(other);
-    expect(logLine(null, NOW)).toBe(other);
+  it("names what the games line opens: the two Premium games by their own names, and more Hostile Q&A, never unlimited (30 a day)", () => {
+    const games = benefitLines(null, NOW)[1].text;
+    for (const g of GAMES.filter((x) => x.premium)) expect(games).toContain(g.name);
+    expect(games).toMatch(/\bmore Hostile Q&A$/);
+    expect(games).not.toMatch(/unlimited|every game/i);
+  });
+
+  it("a first recording outside the free Log's days says how many recordings the whole Log holds", () => {
+    expect(benefitLines(spineFacts(rows([at(2026, 11, 12), at(2026, 12, 15)])), NOW)[0].text).toBe("Your whole Log, all 2 recordings");
+    const many = spineFacts(rows(Array.from({ length: 22 }, (_, i) => at(2026, 11, 22 + i))));
+    expect(benefitLines(many, NOW)[0].text).toBe("Your whole Log, all 22 recordings");
+  });
+
+  it("inside the free Log's days, one recording, none, or a failed read: no figure of theirs", () => {
+    const plain = "Your whole Log, from day one";
+    expect(benefitLines(spineFacts(rows([at(2026, 12, 12), at(2026, 12, 15)])), NOW)[0].text).toBe(plain);
+    expect(benefitLines(spineFacts(rows([at(2026, 10, 1)])), NOW)[0].text).toBe(plain);
+    expect(benefitLines(spineFacts([]), NOW)[0].text).toBe(plain);
+    expect(benefitLines(null, NOW)[0].text).toBe(plain);
   });
 
   it("cuts where the Log cuts: 7 times 24 hours back from now", () => {
     const edge = new Date(NOW.getTime() - FREE_DAYS * 86_400_000);
-    expect(logLine(spineFacts(rows([new Date(edge.getTime() + 60_000)])), NOW)).toMatch(/every day/);
-    expect(logLine(spineFacts(rows([new Date(edge.getTime() - 60_000)])), NOW)).toMatch(/Premium shows all 1, back to/);
+    const two = (first: Date) => spineFacts(rows([first, at(2026, 12, 15)]));
+    expect(benefitLines(two(new Date(edge.getTime() + 60_000)), NOW)[0].text).toMatch(/from day one/);
+    expect(benefitLines(two(new Date(edge.getTime() - 60_000)), NOW)[0].text).toBe("Your whole Log, all 2 recordings");
+  });
+
+  it("each line holds one line on a phone: six words at most, no full stop, no trial word", () => {
+    for (const spine of [null, spineFacts(rows([at(2026, 1, 1), at(2026, 12, 1)]))]) {
+      for (const { text } of benefitLines(spine, NOW)) {
+        expect(text.split(/\s+/).length, text).toBeLessThanOrEqual(6);
+        expect(text).not.toMatch(/\.$/);
+        expect(text).not.toMatch(/free|trial/i);
+      }
+    }
   });
 });
 
@@ -271,6 +288,10 @@ describe("the trial's words (plan 3.2; Timothy, 17 Dec)", () => {
     expect(reminderSetLine("Sat 19 Dec", "9 am")).toBe("Reminder set for Sat 19 Dec, 9 am.");
   });
 
+  it("the reassurance over the tap while a trial is offered: nothing is charged at the purchase, so none is due now", () => {
+    expect(SHEET_V2_COPY.noPaymentNow).toBe("No payment due now");
+  });
+
   it("What if I forget to cancel? by what the phone can do, the reminder booked by itself, the cancel path always whole", () => {
     expect(CANCEL_PATH).toBe("Settings, Plan, Manage plan, then Manage subscription");
     expect(forgetAnswer("Sat 19 Dec", "granted", "9 am")).toBe(
@@ -299,18 +320,24 @@ describe("the trial's words (plan 3.2; Timothy, 17 Dec)", () => {
 
   const STEP = { cancelDay: 12, cancelBy: "Tue 29 Dec", endDay: 14, endShort: "Thu 31 Dec", price: "A$79.99" };
 
-  it("the timeline in Timothy's three lines: Today full access, Day 12 we remind you, Day 14 the plan's price", () => {
+  it("the timeline in Timothy's three lines, one short line a step: Today full access, Day 12 we remind you, Day 14 you pay the plan's price", () => {
     expect(timelineSteps({ ...STEP, reach: "granted" })).toEqual([
-      { key: "start", when: "Today", what: "Full access to Premium" },
+      { key: "start", when: "Today", what: "Full access" },
       { key: "cancel", when: "Day 12, Tue 29 Dec", what: "We remind you" },
-      { key: "charge", when: "Day 14, Thu 31 Dec", what: "You're charged A$79.99" },
+      { key: "charge", when: "Day 14, Thu 31 Dec", what: "You pay A$79.99" },
     ]);
   });
 
-  it("the reminder named as it will be: asked for where iOS never was; the date to keep where nothing can ring", () => {
-    expect(timelineSteps({ ...STEP, reach: "prompt" })[1].what).toBe("We remind you, once you allow notifications");
-    expect(timelineSteps({ ...STEP, reach: "denied" })[1].what).toBe("Notifications are off. Cancel by this date and it stays free");
-    expect(timelineSteps({ ...STEP, reach: "absent" })[1].what).toBe("Cancel by this date and it stays free");
+  it("the reminder named as it will be: one iOS hasn't been asked for yet is a reminder we can send; the date to keep where nothing can ring", () => {
+    expect(timelineSteps({ ...STEP, reach: "prompt" })[1].what).toBe("We can remind you");
+    expect(timelineSteps({ ...STEP, reach: "denied" })[1].what).toBe("Notifications are off. Cancel by then and it stays free");
+    expect(timelineSteps({ ...STEP, reach: "absent" })[1].what).toBe("Cancel by then and it stays free");
+  });
+
+  it("where a reminder can ring, each step holds one line beside its day: four words at most", () => {
+    for (const reach of ["granted", "prompt"] as const) {
+      for (const s of timelineSteps({ ...STEP, reach })) expect(s.what.split(/\s+/).length, s.what).toBeLessThanOrEqual(4);
+    }
   });
 
   it("the days are the ones handed in (lib/trial.ts trialDay): 11 when the cancel-by date comes a day early", () => {
@@ -329,7 +356,9 @@ describe("the trial's words (plan 3.2; Timothy, 17 Dec)", () => {
   it("the only price in the timeline is the plan's, on the day it is charged", () => {
     const steps = timelineSteps({ ...STEP, reach: "granted" });
     expect(steps[0].what + steps[1].what).not.toMatch(/[$€£¥]|\d/);
-    expect(steps[2].what).toBe("You're charged A$79.99");
+    expect(steps[2].what).toBe("You pay A$79.99");
+    // Apple takes the payment, not Ethos (3.1.1): the step never says "we charge".
+    expect(steps[2].what).not.toMatch(/\bwe charge\b/i);
   });
 });
 
@@ -1079,8 +1108,9 @@ describe("the copy's rules (COPY-RULES.md)", () => {
     worthAnswer({ busy: 2, trial: null, cancelBy: null }),
     worthAnswer({ busy: 0, trial: "7 days", cancelBy: "Sat 19 Dec" }),
     worthAnswer({ busy: 0, trial: null, cancelBy: null }),
-    logLine(null, NOW),
-    logLine(spineFacts(rows([at(2026, 1, 1)])), NOW),
+    ...benefitLines(null, NOW).map((b) => b.text),
+    ...benefitLines(spineFacts(rows([at(2026, 1, 1), at(2026, 12, 1)])), NOW).map((b) => b.text),
+    SHEET_V2_COPY.allowance,
   ];
 
   it("no em dash, no banned word, no confidence, no rep", () => {

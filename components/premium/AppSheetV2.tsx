@@ -3,8 +3,8 @@
 import Link from "next/link";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { DemosArt } from "@/components/DemosArt";
-import { IconCheck, IconFlag } from "@/components/Icon";
-import { benefitsFor, type PaywallProps } from "@/components/Paywall";
+import { IconBoss, IconCheck, IconFlag, IconStopwatch, IconTrend } from "@/components/Icon";
+import type { PaywallProps } from "@/components/Paywall";
 import { PremiumMark } from "@/components/PremiumMark";
 import { SpeechBubble } from "@/components/SpeechBubble";
 import { Morph } from "@/components/premium/ManageSheet";
@@ -39,11 +39,11 @@ import {
 import { usePaywallHeadStays } from "@/lib/paywall-head";
 import {
   SHEET_V2_COPY,
+  benefitLines,
   cancelByLine,
   forgetAnswer,
   headlineFor,
   heldSpineFacts,
-  logLine,
   readBusy,
   readPremiumWay,
   readSpineFacts,
@@ -63,6 +63,7 @@ import {
   youreInFor,
   type PremiumWay,
   type ReminderReach,
+  type SheetBenefit,
   type ShelfKind,
   type SpineFacts,
   type TimelineStep,
@@ -88,21 +89,34 @@ import { authHref, withPaywall } from "@/lib/use-paywall-return";
  * grabber, the mark, the headline), a body that scrolls, and a fixed
  * shelf; under 640 tall the head scrolls with the body (lib/paywall-head.ts).
  *
- *   - The head's headline is the person's own record ("23 recordings
- *     since 12 Nov"), unless the opener brought its own.
- *   - The body, where the sheet sells (Timothy's calls of 17 Dec): the
- *     trial's timeline first, at every height (Today full access, Day 12
- *     we remind you, Day 14 the picked plan's price), then the three
- *     plans from StoreKit (lib/premium-plans.ts: Yearly picked on open,
- *     with its price a month and its saving against Monthly), then v1's
- *     four benefits, byte for byte (what the subscription provides), the
- *     Log line (dropped under 640 tall), three Questions that open in
- *     place, and the mantra, moved here from v1's shelf.
- *   - The shelf: the one filled tap ("Start 2-week free trial", its length
- *     StoreKit's, where the picked plan offers a trial; Subscribe
- *     otherwise), the terms under it (3.1.2: the trial and what it renews
- *     into, the picked plan's price and period, auto-renewal, where to
- *     cancel), and Restore, Terms of Use, Privacy and Not yet.
+ * Laid out on 18 Dec against Charles Liu's four tests (Timothy: 4/10):
+ * the price and the tap without a scroll, what you unlock, when you are
+ * charged, and not too much text. At 390x844 and 430x932 everything that
+ * sells is on the first screen; at 375x667 the three plans are, whole,
+ * with the timeline's first step under the fade to say there is more,
+ * and the terms and "No payment due now" say when you pay (narrowing
+ * #835, which led with the timeline at every height).
+ *
+ *   - The head: the mark, cut from the plum, and a headline that says
+ *     what Premium does ("Every recording scored, every day"), the same
+ *     for a new account and an old one, over what free keeps ("Free
+ *     plan: 3 a day"), unless the opener brought its own.
+ *   - The body, where the sheet sells: what Premium adds in three short
+ *     lines with their glyphs (the Log's says how many recordings the
+ *     whole Log holds), then the three plans from StoreKit
+ *     (lib/premium-plans.ts: Yearly picked on open, with its price a
+ *     month and its saving against Monthly; the picked one wears a cream
+ *     ring and a filled check, its billed price the largest money on the
+ *     sheet), then the trial's timeline in three lines, one a step (Today
+ *     full access, Day 12 we remind you, Day 14 you pay the picked
+ *     plan's price), then three Questions that open in place, and the
+ *     mantra where the shelf says no other negation.
+ *   - The shelf: "No payment due now" over the trial's tap, the one filled
+ *     tap ("Start 2-week free trial", its length StoreKit's, where the
+ *     picked plan offers a trial; Subscribe otherwise), the terms under it
+ *     (3.1.2: the trial and what it renews into, the picked plan's price
+ *     and period, auto-renewal, where to cancel), and Restore, Terms of
+ *     Use, Privacy and Not yet.
  *
  * A trial is offered only when StoreKit says so (intro price 0 and
  * eligibility 2, lib/trial.ts `trialOffer`) and the rollback switch
@@ -136,7 +150,6 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
       document.removeEventListener("visibilitychange", fresh);
     };
   }, []);
-  const [benefits] = useState(() => benefitsFor(false));
   const [store, setStore] = useState<StorePhase>("loading");
   /* Premium's three plans as StoreKit gives them, in the sheet's order
      (yearly, monthly, weekly), and the one picked: Yearly on open
@@ -170,8 +183,8 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
   }, []);
 
   /* The person's own numbers (plan 4.2): held from this visit's reads
-     when a screen already has them, so the headline is there on the
-     first frame; read otherwise, the slot holding its height. */
+     when a screen already has them, so the Log's line is there on the
+     first frame; read otherwise, the line holding its place. */
   const [spine, setSpine] = useState<SpineFacts | null | undefined>(() => heldSpineFacts() ?? undefined);
   const [spineLate] = useState(() => spine === undefined);
   useEffect(() => {
@@ -272,6 +285,10 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
       : null;
   /* The plans are offered, and picked from, wherever the sheet still sells. */
   const selling = kind === "sell" || kind === "account";
+  /* "No payment due now" over the trial's tap: true only while the shelf
+     sells a trial it can date (nothing is charged at the purchase). It is
+     the state's one negation, so the mantra stands only where it doesn't. */
+  const reassure = kind === "sell" && !!trial && !!dates;
 
   // The scrolling part fades at its foot while there is more under it,
   // and at its top once it has been scrolled under the head.
@@ -428,32 +445,34 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
   }, [unlocked, reach]);
 
   const headStays = usePaywallHeadStays();
-  // The opener's own headline wins; then the person's numbers; never a 0.
-  const title = headline ?? (spine === undefined ? null : headlineFor({ opener: null, spine, today: now }));
+  // The opener's own headline wins; then the sheet's, the same for every account.
+  const title = headline ?? headlineFor({});
   const head = (
     <>
-      <PremiumMark variant="chip" />
-      <h2
-        data-look="paywall-v2-headline"
-        aria-busy={title === null || undefined}
-        className={`font-display mt-2.5 text-title text-balance text-cream ${spineLate && !headline ? "min-h-[2.3em]" : ""}`}
-      >
-        {title === null ? null : (
-          <span className={`block ${spineLate && !headline ? "arrive" : ""}`}>
-            {taste && title.includes(". ") ? (
-              <>
-                <span className="block">{title.slice(0, title.indexOf(". ") + 1)}</span>{" "}
-                <span className="block">{title.slice(title.indexOf(". ") + 2)}</span>
-              </>
-            ) : (
-              title
-            )}
-          </span>
+      <PremiumMark variant="chip" tone="plum" />
+      <h2 data-look="paywall-v2-headline" className="font-display mt-2.5 text-title text-balance text-cream [@media(max-height:699px)]:mt-1.5">
+        {taste && title.includes(". ") ? (
+          <>
+            <span className="block">{title.slice(0, title.indexOf(". ") + 1)}</span>{" "}
+            <span className="block">{title.slice(title.indexOf(". ") + 2)}</span>
+          </>
+        ) : (
+          title
         )}
       </h2>
+      {/* What free keeps, under the sheet's own headline only (an opener's
+          headline says its own reason, the capped take's is the allowance),
+          and only while the sheet sells: once Premium is on it is not theirs. */}
+      {!headline && selling && (
+        <p data-look="paywall-allowance" className="mt-1 text-body text-cream/70 [@media(max-height:699px)]:mt-0.5 [@media(max-height:699px)]:text-caption">
+          {SHEET_V2_COPY.allowance}
+        </p>
+      )}
       {taste && <p className="mt-1.5 text-body text-cream/80">{taste}</p>}
     </>
   );
+  /* What Premium adds: the Log's line waits for the person's count, in its place. */
+  const lines = benefitLines(spine ?? null, now);
 
   const loading = store === "loading";
   /* What the shelf holds, so a change glides (Morph): loading to the
@@ -596,6 +615,19 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
                 {storeLine.text}
               </p>
             )}
+            {/* What a trial costs today, said over its tap (Charles Liu's
+                third test: when you get charged). */}
+            {reassure && (
+              <p
+                data-look="paywall-no-payment"
+                className="mb-2.5 flex items-center justify-center gap-1.5 text-caption font-semibold text-cream [@media(max-height:699px)]:mb-2"
+              >
+                <span aria-hidden className="text-cream">
+                  <IconCheck size={14} />
+                </span>
+                {SHEET_V2_COPY.noPaymentNow}
+              </p>
+            )}
             {/* The one filled tap: the trial's, its length StoreKit's, where
                 the picked plan offers one; Subscribe otherwise. Busy is
                 aria-disabled, never disabled: a disabled button drops the
@@ -623,7 +655,7 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
                 StoreKit answers, so nothing moves when they land, and no
                 trial word before it has. */}
             {product ? (
-              <p data-look="paywall-terms" className="mt-2 text-center text-link font-medium text-balance text-white/72">
+              <p data-look="paywall-terms" className="mt-2 text-center text-link font-medium text-balance text-white/72 [@media(max-height:699px)]:mt-1.5">
                 {planTerms({ trial: trial ? trial.words : null, price: product.displayPrice, period: periodOfProduct(product) })}
               </p>
             ) : loading ? (
@@ -635,7 +667,7 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
             ) : null}
             {/* Restore (Apple wants it on the purchase screen), the Terms of
                 Use and Privacy, which open over the sheet, and the way out. */}
-            <div data-look="paywall-links" className="-mx-1 mt-1 flex items-center justify-between">
+            <div data-look="paywall-links" className="-mx-1 mt-1 flex items-center justify-between [@media(max-height:699px)]:mt-0.5">
               <button
                 type="button"
                 onClick={() => void restoreTap()}
@@ -678,16 +710,15 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
         : cancel
           ? { look: "cancel", q: SHEET_V2_COPY.cancel, a: cancel }
           : undefined;
-  const showLog = headStays && spine !== undefined;
 
   return (
     <Overlay label="Premium" onClose={close} onLeave={attempts.abandon} className="w-full max-w-[430px]">
       <div
         data-look="paywall-v2"
-        className="card-premium flex max-h-[calc(100dvh-max(1rem,env(safe-area-inset-top)))] w-full max-w-[430px] flex-col overflow-hidden rounded-t-sheet text-cream"
+        className="card-premium paywall-glow flex max-h-[calc(100dvh-max(1rem,env(safe-area-inset-top)))] w-full max-w-[430px] flex-col overflow-hidden rounded-t-sheet text-cream"
       >
         <div className="shrink-0 px-6 pt-4">
-          <div aria-hidden className={`mx-auto h-1 w-10 rounded-full bg-cream/30 ${headStays ? "mb-4" : "mb-3"}`} />
+          <div aria-hidden className={`mx-auto h-1 w-10 rounded-full bg-cream/30 ${headStays ? "mb-4 [@media(max-height:699px)]:mb-2.5" : "mb-3"}`} />
           {headStays && head}
         </div>
         <div
@@ -695,52 +726,25 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
           onScroll={measure}
           data-more={more || undefined}
           data-under={under || undefined}
-          className={`paywall-scroll min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-6 pb-4 ${headStays ? "pt-3" : "pt-1"}`}
+          className={`paywall-scroll min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-6 pb-4 ${headStays ? "pt-3.5 [@media(min-height:840px)]:pt-4 [@media(max-height:699px)]:pt-3" : "pt-1"}`}
         >
           {!headStays && head}
-          {/* Where the sheet sells: the trial's timeline (Timothy, 17 Dec),
-              first at every height, held while StoreKit answers; then the
-              three plans, Yearly picked. */}
-          {selling && (steps ? <Timeline steps={steps} first={headStays} /> : loading && copyOn ? <TimelineHold first={headStays} /> : null)}
-          {selling && store !== "noProduct" && (
-            <PlanPicker
-              plans={plans}
-              picked={product?.id ?? null}
-              onPick={setPicked}
-              loading={loading}
-              first={headStays && !steps && !(loading && copyOn)}
-            />
-          )}
-          {/* What the subscription provides: v1's rows, byte for byte. */}
-          {selling && <h3 className="detail-head mt-6 text-cream">{SHEET_V2_COPY.adds}</h3>}
-          <ul className={`${selling ? "mt-2.5 " : headStays ? "" : "mt-4 "}space-y-2 text-body leading-snug text-cream/85`}>
-            {benefits.map(({ Glyph, text }, i) => (
-              <li key={i} className="flex items-start gap-3">
-                <span aria-hidden className="mt-px shrink-0 text-cream/60">
-                  <Glyph size={18} />
-                </span>
-                <span className="min-w-0 text-balance">{text}</span>
-              </li>
-            ))}
-          </ul>
-          {/* The Log line, from their own count and first date. Under 640
-              tall it is the first thing dropped, so the first two benefits
-              stay on the first screen (plan 3.3). */}
-          {headStays && (
-            <p
-              data-look="paywall-log-line"
-              className={`mt-4 text-body leading-snug text-pretty text-cream/80 ${spineLate ? "min-h-[2.75em]" : ""}`}
-            >
-              {showLog && <span className={spineLate ? "arrive block" : undefined}>{logLine(spine, now)}</span>}
-            </p>
-          )}
+          {/* What Premium adds (Charles Liu's second test), three lines on
+              the first screen at every height. */}
+          <Benefits lines={lines} held={spine === undefined} late={spineLate} className={headStays ? "" : "mt-4"} />
+          {/* Where the sheet sells: the three plans, Yearly picked, then the
+              trial's timeline in three lines, held while StoreKit answers. */}
+          {selling && store !== "noProduct" && <PlanPicker plans={plans} picked={product?.id ?? null} onPick={setPicked} loading={loading} />}
+          {selling && (steps ? <Timeline steps={steps} /> : loading && copyOn ? <TimelineHold /> : null)}
           <Questions worth={worth} refund={refund} third={third} />
-          {/* The screen's one negation, moved here from v1's shelf. */}
-          <p className="mt-5 text-caption text-balance text-cream/60">{PAYWALL_COPY.closing}</p>
+          {/* The mantra, where the shelf says no other negation (COPY-RULES: one a screen). */}
+          {!reassure && (
+            <p className="mt-5 text-caption text-balance text-cream/60">{PAYWALL_COPY.closing}</p>
+          )}
         </div>
 
         <div
-          className={`shrink-0 border-t px-6 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] ${
+          className={`shrink-0 border-t px-6 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] [@media(max-height:699px)]:pt-2.5 ${
             more ? "border-cream/15" : "border-transparent"
           }`}
         >
@@ -771,8 +775,11 @@ interface Question {
 }
 
 /**
- * Questions (plan 3.1, row 5): three rows that open in place, each at
- * least 44 tall, the answer dropping out of its row. The third is "What
+ * Questions (plan 3.1, row 5), under a quiet label like the plans', in
+ * the parent's rhythm (28 under the block above, DESIGN rule 7: the
+ * spacers that pushed it under the fold made empty plum bands, the
+ * review of 18 Dec): three rows that open in place, each at least 44
+ * tall, the answer dropping out of its row. The third is "What
  * if I forget to cancel?" while a trial shows and "How do I cancel?"
  * otherwise, held as a skeleton until StoreKit says which. With Premium
  * already on, the refund and the cancel rows are held until the sheet
@@ -787,8 +794,8 @@ function Questions({ worth, refund, third }: { worth: string; refund: Question |
     ...(third === undefined ? [] : [third]),
   ];
   return (
-    <section data-look="paywall-questions" aria-labelledby={head} className="mt-6">
-      <h3 id={head} className="detail-head text-cream">
+    <section data-look="paywall-questions" aria-labelledby={head} className="mt-7">
+      <h3 id={head} className="text-link font-semibold text-cream/70">
         {SHEET_V2_COPY.questions}
       </h3>
       <ul className="mt-1">
@@ -833,38 +840,41 @@ function QuestionRow({ row }: { row: Question }) {
 }
 
 /**
- * The trial's timeline (Timothy, 17 Dec): three steps on a vertical rail,
- * Today, the cancel-by day and the day the plan starts, each a node, its
- * day and date in the ledger's weight and what happens under it. The
- * free span (today to the reminder) is the rail drawn solid; the last leg,
- * to the charge, is drawn faint. At every height: it is the sheet's first
- * block, so it is on the first screen at 320x568 too.
+ * The trial's timeline (Timothy, 17 Dec), three lines, one a step (18 Dec):
+ * Today, the cancel-by day and the day the plan starts, each a 22px node
+ * on a short rail, its day and date in the ledger's weight and what
+ * happens beside it, so it says when you are charged in 82px where it
+ * took 200. The free span (today to the reminder) is drawn solid; the
+ * last leg, to the charge, faint. Its head is for a screen reader: the
+ * steps say it to the eye. A long step (notifications off) wraps under
+ * its day. It stands 24 under the plans at every height: from 812 tall
+ * it is whole above the fade, and at 375x667 its first step sits under
+ * the fade as the sign there is more (the review of 18 Dec).
  */
-function Timeline({ steps, first }: { steps: TimelineStep[]; first: boolean }) {
+function Timeline({ steps }: { steps: TimelineStep[] }) {
   const head = useId();
   return (
-    <section aria-labelledby={head} className={first ? "" : "mt-4"}>
-      <h3 id={head} className="detail-head text-cream">
+    <section aria-labelledby={head} className="mt-6">
+      <h3 id={head} className="sr-only">
         {SHEET_V2_COPY.timelineLabel}
       </h3>
-      <ol data-look="paywall-timeline" className="mt-3 [@media(max-height:639px)]:mt-2.5">
+      <ol data-look="paywall-timeline">
         {steps.map((s, i) => (
-          <li key={s.key} data-look={`paywall-step-${s.key}`} className="relative flex gap-3 pb-3 last:pb-0 [@media(max-height:639px)]:pb-2">
-            <span aria-hidden className="relative flex w-7 shrink-0 justify-center">
-              <span
-                className={`relative z-[1] grid size-7 place-items-center rounded-full ${
-                  i === 0 ? "bg-cream text-[#3c2043]" : "border border-cream/35 text-cream"
-                }`}
-              >
-                {s.key === "start" ? <IconCheck size={16} /> : s.key === "cancel" ? <BellGlyph /> : <IconFlag size={15} />}
-              </span>
-              {i < steps.length - 1 && (
-                <span className={`absolute top-7 -bottom-px w-0.5 rounded-full ${i === 0 ? "bg-cream/70" : "bg-cream/25"}`} />
-              )}
+          <li key={s.key} data-look={`paywall-step-${s.key}`} className="relative flex items-start gap-3 pb-2 last:pb-0">
+            <span
+              aria-hidden
+              className={`grid size-[22px] shrink-0 place-items-center rounded-full ${
+                i === 0 ? "bg-cream text-[#3c2043]" : "border border-cream/40 text-cream"
+              }`}
+            >
+              {s.key === "start" ? <IconCheck size={13} /> : s.key === "cancel" ? <BellGlyph /> : <IconFlag size={12} />}
             </span>
-            <span className="min-w-0 flex-1 pt-0.5">
-              <span className="font-display block text-row text-cream">{s.when}</span>
-              <span className="mt-0.5 block text-caption text-pretty text-cream/75">{s.what}</span>
+            {i < steps.length - 1 && (
+              <span aria-hidden className={`absolute top-[22px] bottom-0 left-[10px] w-0.5 ${i === 0 ? "bg-cream/70" : "bg-cream/25"}`} />
+            )}
+            <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3 pt-px">
+              <span className="font-display text-row text-cream">{s.when}</span>
+              <span className="text-caption text-pretty text-cream/80">{s.what}</span>
             </span>
           </li>
         ))}
@@ -873,23 +883,57 @@ function Timeline({ steps, first }: { steps: TimelineStep[]; first: boolean }) {
   );
 }
 
-/** The timeline's room while StoreKit answers: its head and three nodes over bars, no word of a trial. */
-function TimelineHold({ first }: { first: boolean }) {
+/** The timeline's room while StoreKit answers: three nodes beside bars, no word of a trial. */
+function TimelineHold() {
   return (
-    <div aria-hidden data-look="paywall-timeline-hold" className={first ? "" : "mt-4"}>
-      <span className="block h-[1.375rem] w-1/2 rounded-[6px] bg-cream/10 motion-safe:animate-pulse" />
-      <div className="mt-3">
-        {[0, 1, 2].map((i) => (
-          <div key={i} className="flex gap-3 pb-3 last:pb-0">
-            <span className="size-7 shrink-0 rounded-full bg-cream/10" />
-            <span className="flex-1 space-y-1.5 pt-1">
-              <span className="block h-3 w-2/5 rounded-[4px] bg-cream/15 motion-safe:animate-pulse" />
-              <span className="block h-3 w-3/5 rounded-[4px] bg-cream/10 motion-safe:animate-pulse" />
-            </span>
-          </div>
-        ))}
-      </div>
+    <div aria-hidden data-look="paywall-timeline-hold" className="mt-6">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="flex items-center gap-3 pb-2 last:pb-0">
+          <span className="size-[22px] shrink-0 rounded-full bg-cream/10" />
+          <span className="block h-3 w-2/5 rounded-[4px] bg-cream/15 motion-safe:animate-pulse" />
+          <span className="ml-auto block h-3 w-1/4 rounded-[4px] bg-cream/10 motion-safe:animate-pulse" />
+        </div>
+      ))}
     </div>
+  );
+}
+
+/** Each line of what Premium adds wears its own glyph: the Log's trend, the games' stopwatch, the boss's mark. */
+const BENEFIT_GLYPHS: Record<SheetBenefit["key"], (p: { size?: number }) => React.ReactNode> = {
+  log: IconTrend,
+  games: IconStopwatch,
+  boss: IconBoss,
+};
+
+/**
+ * What Premium adds (lib/paywall-v2-copy.ts `benefitLines`): three short
+ * lines, each its glyph bare in the cream and its words in the cream at
+ * 500, the brightest body text on the sheet after the headline, 14
+ * under 390 wide so the games' line holds one line at 375, and 13 under
+ * 360 wide. The
+ * Log's line holds its place, unseen, while the person's count is read,
+ * and lands with `.arrive`.
+ */
+function Benefits({ lines, held, late, className }: { lines: SheetBenefit[]; held: boolean; late: boolean; className: string }) {
+  return (
+    <ul data-look="paywall-benefits" className={`space-y-2.5 [@media(max-height:699px)]:space-y-1.5 ${className}`}>
+      {lines.map(({ key, text }) => {
+        const Glyph = BENEFIT_GLYPHS[key];
+        const waits = key === "log" && late;
+        return (
+          <li key={key} className="flex items-center gap-3">
+            <span aria-hidden className="shrink-0 text-cream">
+              <Glyph size={20} />
+            </span>
+            <span
+              className={`min-w-0 text-body leading-snug font-medium text-balance text-cream max-[389px]:text-row max-[359px]:text-caption ${waits && held ? "invisible" : ""} ${waits && !held ? "arrive" : ""}`}
+            >
+              {text}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -905,25 +949,29 @@ function BellGlyph() {
 
 /**
  * The three plans (lib/premium-plans.ts), as StoreKit prices them: a radio
- * group, arrows moving the pick (lib/use-roving-radio.ts). Each row says
- * its name, StoreKit's price and its period; Yearly also its price a month
- * and its saving against twelve months of Monthly, both from StoreKit's
- * own prices and only when both are known. The billed price is the row's
- * largest figure (3.1.2(c)); the price a month is smaller, under the name.
- * Three held rows while StoreKit answers.
+ * group, arrows moving the pick (lib/use-roving-radio.ts), under the
+ * subscription's title (3.1.2). Each row says its name, StoreKit's price
+ * and its period on one line; Yearly also its price a month and its
+ * saving against twelve months of Monthly, both from StoreKit's own
+ * prices and only when both are known, the saving a tab on the row's top
+ * edge; under 360 wide the period stands under the price. The billed price is the row's
+ * largest figure and the largest money on the sheet (3.1.2(c)); the price
+ * a month is smaller, under the name. The picked row is the body's
+ * brightest object (Charles Liu's first test: unmistakable), a cream ring
+ * round a lifted fill with a filled check (`.plan-row-on`,
+ * app/globals.css); the others a quiet ring. Three held rows while
+ * StoreKit answers, at the rows' own heights.
  */
 function PlanPicker({
   plans,
   picked,
   onPick,
   loading,
-  first,
 }: {
   plans: StoreProduct[];
   picked: string | null;
   onPick: (id: string) => void;
   loading: boolean;
-  first: boolean;
 }) {
   const head = useId();
   const yearly = plans.find((p) => p.id === PREMIUM_YEARLY) ?? null;
@@ -931,18 +979,18 @@ function PlanPicker({
   const ids = plans.map((p) => p.id);
   const { getItemProps } = useRovingRadio({ values: ids, value: picked, onChange: onPick });
   return (
-    <section data-look="paywall-plans" aria-labelledby={head} className={first ? "" : "mt-6"}>
-      <h3 id={head} className="detail-head text-cream">
+    <section data-look="paywall-plans" aria-labelledby={head} className="mt-7 [@media(max-height:699px)]:mt-3.5">
+      <h3 id={head} className="text-link font-semibold text-cream/70">
         {SHEET_V2_COPY.plans}
       </h3>
       {loading ? (
-        <div aria-hidden data-look="paywall-plans-hold" className="mt-2.5 space-y-2">
+        <div aria-hidden data-look="paywall-plans-hold" className="mt-2 space-y-2 [@media(max-height:699px)]:space-y-1.5">
           {[0, 1, 2].map((i) => (
-            <div key={i} className={`rounded-control border border-cream/15 ${i === 0 ? "h-[3.75rem]" : "h-12"}`} />
+            <div key={i} className={`rounded-control border border-cream/15 ${i === 0 ? "h-14" : "h-12"}`} />
           ))}
         </div>
       ) : (
-        <div role="radiogroup" aria-labelledby={head} className="mt-2.5 space-y-2">
+        <div role="radiogroup" aria-labelledby={head} className="mt-2 space-y-2 [@media(max-height:699px)]:mt-1.5 [@media(max-height:699px)]:space-y-1.5">
           {plans.map((p, i) => {
             const on = p.id === picked;
             const words = PERIOD_WORDS[periodOfProduct(p)];
@@ -957,33 +1005,43 @@ function PlanPicker({
                 data-look={`paywall-plan-${periodOfProduct(p)}`}
                 onClick={() => onPick(p.id)}
                 {...getItemProps(p.id, i)}
-                className={`press flex min-h-12 w-full items-center gap-3 rounded-control border px-3.5 py-2 text-left transition-colors dur-base ${
-                  on ? "border-cream bg-cream/[0.12] shadow-[inset_0_0_0_1px_var(--color-cream)]" : "border-cream/20 bg-transparent"
-                }`}
+                className={`${on ? "plan-row-on" : "plan-row"} press relative flex min-h-12 w-full items-center gap-3 rounded-control px-3.5 py-2 text-left [@media(max-height:699px)]:min-h-11 [@media(max-height:699px)]:py-1 transition-[background-color,border-color,box-shadow] dur-base`}
               >
-                {/* The radio's mark: a ring, and picked, a thick cream ring
-                    round the sheet's own plum, as iOS draws a radio. */}
-                <span aria-hidden className={`size-5 shrink-0 rounded-full ${on ? "border-[6px] border-cream" : "border-2 border-cream/45"}`} />
-                <span className="min-w-0 flex-1">
-                  <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="font-display text-detail text-cream">{words.name}</span>
-                    {badge && (
-                      <span data-look="paywall-save" className="font-display rounded-full bg-cream px-2 py-px text-suffix text-[#3c2043]">
-                        {badge}
-                      </span>
-                    )}
+                {/* The radio's mark: picked, a filled cream disc with the
+                    sheet's plum check; otherwise a quiet ring. */}
+                {on ? (
+                  <span aria-hidden className="grid size-[22px] shrink-0 place-items-center rounded-full bg-cream text-[#3c2043]">
+                    <IconCheck size={14} />
                   </span>
+                ) : (
+                  <span aria-hidden className="size-[22px] shrink-0 rounded-full border-2 border-cream/40" />
+                )}
+                <span className="min-w-0 flex-1">
+                  <span className="font-display block text-detail text-cream">{words.name}</span>
+                  {/* The saving stands on the row's top edge, a tab on its
+                      ring, so the name, its price a month and the price keep
+                      one line each at 320 in any storefront's figures. Lit
+                      plum, the sheet's glow, never cream: the tap is the
+                      sheet's one pale filled object (the review of 18 Dec). */}
+                  {badge && (
+                    <span
+                      data-look="paywall-save"
+                      className="font-display absolute -top-2.5 right-3.5 rounded-full bg-[#8a4a95] px-2 py-px text-suffix text-cream"
+                    >
+                      {badge}
+                    </span>
+                  )}
                   {each && (
-                    <span data-look="paywall-per-month" className="mt-0.5 block text-caption text-cream/70">
+                    <span data-look="paywall-per-month" className="block text-caption text-cream/75">
                       {each}
                     </span>
                   )}
                 </span>
-                <span className="shrink-0 text-right">
-                  <span data-look="paywall-plan-price" className="font-display block text-num-s text-cream">
+                <span className="flex shrink-0 flex-wrap items-baseline justify-end gap-x-1 text-right max-[359px]:flex-col max-[359px]:items-end">
+                  <span data-look="paywall-plan-price" className="font-display text-num-s text-cream">
                     {p.displayPrice}
                   </span>
-                  <span className="block text-caption text-cream/70">{words.per}</span>
+                  <span className="text-caption text-cream/75">{words.per}</span>
                 </span>
               </button>
             );

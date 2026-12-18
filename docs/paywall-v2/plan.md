@@ -64,10 +64,10 @@ v2 is its own component from the root down (section 6, The gate): `AppSheetV2` d
 
 | # | Part | Element | Type and register |
 |---|---|---|---|
-| 1 | Head | Grabber, PremiumMark chip | As v1 (Paywall.tsx:638-643) |
-| 2 | Head | Headline, `data-look="paywall-v2-headline"` | 26/700, two lines at most, no full stop. Ledger |
-| 3 | Body | The four benefits, byte for byte v1's (`benefitsFor`, Paywall.tsx:159-161, 252): what the subscription provides, which Apple requires on the sign-up screen (https://developer.apple.com/app-store/subscriptions/) | As v1. Ledger |
-| 4 | Body | Log line, `data-look="paywall-log-line"` | 15 regular, cream at 80%. Ledger |
+| 1 | Head | Grabber, PremiumMark chip | As v1 (Paywall.tsx:638-643); since 18 Dec cut from the plum (`tone="plum"`: a cream ring and word), so the tap is the sheet's one pale filled object |
+| 2 | Head | Headline, `data-look="paywall-v2-headline"`; since 18 Dec "Every recording scored, every day" where the opener brings none, with "Free plan: 3 a day" under it (`data-look="paywall-allowance"`, `DAILY_GRANT`) | 26/700, two lines at most, no full stop; the allowance 15, cream at 70% (13 under 700 tall). Ledger |
+| 3 | Body | Since 18 Dec: what Premium adds in three lines (`benefitLines`, `data-look="paywall-benefits"`): "Your whole Log, all {N} recordings" (or "from day one"), "Speed rush, Interview, more Hostile Q&A", "Any Weekly boss topic, any time"; then the three plans, then the timeline. Until 18 Dec: the four benefits, byte for byte v1's (`benefitsFor`, Paywall.tsx:159-161, 252): what the subscription provides, which Apple requires on the sign-up screen (https://developer.apple.com/app-store/subscriptions/) | As v1. Ledger |
+| 4 | Body | Log line, `data-look="paywall-log-line"` (gone since 18 Dec: its count is the Log's benefit line) | 15 regular, cream at 80%. Ledger |
 | 5 | Body | "Questions" (17/700), then three rows that open in place, each at least 44 tall | Ledger |
 | 6 | Body | The mantra, "Money never buys stars, streaks, or a higher score.", in the body instead of v1's shelf (Paywall.tsx:986-988) | 13, cream at 60%. Ledger |
 | 7 | Shelf | "Ethos Premium, monthly" (`STORE_COPY.name`, lib/plan-view.ts:830) | As v1 |
@@ -463,7 +463,7 @@ Eligibility belongs to the reviewer's own sandbox Apple Account, which is not on
 - **The step-off.** While the trial's "You're in" is up, AppSheetV2 sets `data-premium-moment` on `<html>`; one rule hides every `[data-demos]` outside `[data-look="paywall-v2"]`. The openers that bring their own Demos (/boss's HeroStage, Hostile Q&A, the Log at day zero, the results glance) need no change.
 - **Contract**
   - Consumes WP1's `trialOffer`, `shownEnd` and dates and `buyPremium`'s `trial`; WP3's `bookTrialReminder`, `trialReminderPending` and `permission`; WP4's `paywallV2Here` and `trialCopyOn`; WP2's plan lines.
-  - Emits `data-look`: `paywall-v2` on the root; `paywall-v2-headline`, `paywall-log-line`, `paywall-questions`, `paywall-q-{worth,refund,forget,cancel}`; `paywall-price`, `paywall-terms`, `paywall-subscribe`, `paywall-cancel-by`; `paywall-links`; `paywall-youre-in`, `paywall-remind`; on Settings, Plan, `plan-trial-remind`.
+  - Emits `data-look`: `paywall-v2` on the root; `paywall-v2-headline`, `paywall-allowance`, `paywall-benefits` (`paywall-log-line` until 18 Dec), `paywall-questions`, `paywall-q-{worth,refund,forget,cancel}`; `paywall-price`, `paywall-terms`, `paywall-subscribe`, `paywall-cancel-by`; `paywall-links`; `paywall-youre-in`, `paywall-remind`; on Settings, Plan, `plan-trial-remind`.
 - **Tests** (lib/paywall-v2.test.ts): exactly one tonal tap per state, `kept` included; no `ACTION_CLASS`; no `sage-`; `card-premium` and `<PremiumMark`; no `$0` or `0.00`; no em dash, no banned words, no "confidence"; no full stop on the headline; every number from a token; trial lines only when `trial.offer === "free_trial"`.
 - **Look loop**
   - Before: v1 at 320, 390 and 430, light and dark, in `docs/look/paywall-v2/before-*`.

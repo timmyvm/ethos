@@ -1399,7 +1399,9 @@ const MANTRA = "Money never buys stars, streaks, or a higher score.";
 /** v2's headline where the opener brings none (18 Dec), the reassurance over the trial's tap, and what Premium adds after the Log's line. */
 const V2_HEADLINE = "Every recording scored, every day";
 const NO_PAYMENT = "No payment due now";
-const V2_ADDS = ["Every game, any day", "Any Weekly boss topic, any time"];
+const V2_ADDS = ["Speed rush, Interview, more Hostile Q&A", "Any Weekly boss topic, any time"];
+/** Under the sheet's own headline, what free keeps (the review of 18 Dec): DAILY_GRANT's 3. */
+const V2_ALLOWANCE = "Free plan: 3 a day";
 /** lib/paywall-v2-copy.ts SHEET_V2_COPY's two refund answers: Apple's, and the web Terms' rule for a plan bought on the web. */
 const APPLE_REFUND = "Apple takes every payment in the app, so refunds go through Apple: reportaproblem.apple.com, then Request a refund.";
 const WEB_REFUND = "Ethos refunds part of a month only where the Australian Consumer Law says it must. Ask at hello@speakethos.com.";
@@ -1510,8 +1512,10 @@ function measure(page, insets = null) {
       const classes = [root, ...root.querySelectorAll("*")].map((e) => e.getAttribute("class") ?? "").join(" ");
       const head = q("paywall-v2-headline");
       const lines = head ? Math.round(head.getBoundingClientRect().height / (parseFloat(getComputedStyle(head).lineHeight) || px(head) * 1.2)) : 0;
-      const SHELF = ["paywall-terms", "paywall-subscribe", "paywall-links", "paywall-timeline", "paywall-plans", "paywall-done", "paywall-v2-headline", "paywall-benefits", "paywall-no-payment"];
+      const SHELF = ["paywall-terms", "paywall-subscribe", "paywall-links", "paywall-timeline", "paywall-plans", "paywall-done", "paywall-v2-headline", "paywall-allowance", "paywall-benefits", "paywall-no-payment", "paywall-questions"];
+      const scroller = root.querySelector(".paywall-scroll");
       return {
+        foot: scroller ? Math.round(scroller.getBoundingClientRect().bottom) : null,
         shelf: Object.fromEntries(SHELF.map((n) => [n, q(n) ? whole(q(n)) : null])),
         clear: Object.fromEntries(SHELF.map((n) => [n, q(n) ? clear(q(n)) : null])),
         boxes: Object.fromEntries(SHELF.map((n) => [n, box(q(n))])),
@@ -1727,6 +1731,8 @@ if (V2_SHELLS.length > 0 && !GOLDEN_WRITE) {
       // The parts every shelf shares, read once.
       const head = await lookText(page, "paywall-v2-headline");
       ok(`${what}: the headline says what Premium does, in two lines at most, never a figure of theirs`, head === V2_HEADLINE && m.headLines <= 2, `${head} (${m.headLines} lines)`);
+      const allowance = await lookText(page, "paywall-allowance");
+      ok(`${what}: what free keeps stands under the headline`, allowance === V2_ALLOWANCE && (m.boxes?.["paywall-allowance"]?.top ?? 0) >= (m.boxes?.["paywall-v2-headline"]?.bottom ?? 1e9), `${allowance} ${JSON.stringify(m.boxes?.["paywall-allowance"])}`);
       // What Premium adds (18 Dec): three lines, the Log's with the person's own count (the fixtures' three weeks, so the free Log hides some).
       const lm = /^Your whole Log, all (\d+) recordings$/.exec(m.benefits[0]?.text ?? "");
       ok(`${what}: three lines of what Premium adds, the Log's with their own count`, m.benefits.length === 3 && !!lm && Number(lm[1]) >= 2 && m.benefits.slice(1).every((b, i) => b.text === V2_ADDS[i]), JSON.stringify(m.benefits.map((b) => b.text)));
@@ -1855,6 +1861,15 @@ if (V2_SHELLS.length > 0 && !GOLDEN_WRITE) {
         ok(`${what}: the three plans whole and clear of the fade, the picked one Yearly`, m.plans.length === 3 && m.plans.every((p) => p.clear) && m.plans.some((p) => p.checked && p.look === "paywall-plan-year"), JSON.stringify(m.plans));
       } else if (!trial) {
         ok(`${what}: the picked plan, Yearly, whole on the first screen`, m.plans.some((p) => p.checked && p.whole && p.look === "paywall-plan-year"), JSON.stringify(m.plans));
+      }
+      if (tall >= 640) {
+        ok(`${what}: what free keeps on the first screen, under the headline`, m.shelf["paywall-allowance"] === true, JSON.stringify(m.boxes["paywall-allowance"]));
+        // The timeline begins on the first screen: whole and clear of the fade from 800 tall, its first step under the fade on a shorter phone, so there is always a sign of more below (the review of 18 Dec).
+        if (trial) ok(`${what}: the timeline begins on the first screen`, (m.boxes["paywall-timeline"]?.top ?? 1e9) < (m.foot ?? 0), JSON.stringify({ timeline: m.boxes["paywall-timeline"], foot: m.foot }));
+        // Rhythm belongs to the parent (DESIGN rule 7): no band between the sheet's blocks over 64px, nothing pushed down by a spacer.
+        const order = ["paywall-benefits", "paywall-plans", ...(trial ? ["paywall-timeline"] : []), "paywall-questions"].map((n) => m.boxes[n]);
+        const bands = order.slice(1).map((b, i) => (b && order[i] ? b.top - order[i].bottom : 999));
+        ok(`${what}: no band over 64px between the blocks`, bands.every((g) => g >= 0 && g <= 64), JSON.stringify(bands));
       }
       if (tall >= 800) {
         ok(`${what}: the headline on the first screen`, m.clear["paywall-v2-headline"] === true, JSON.stringify(m.boxes["paywall-v2-headline"]));

@@ -17,6 +17,7 @@ vi.mock("./client-data", () => ({
 }));
 
 import { FREE_DAYS } from "./allowance-copy";
+import { GAMES } from "./games";
 import { READ_TIMEOUT_MS } from "./load";
 import { DAILY_GRANT } from "./metering";
 import {
@@ -123,6 +124,11 @@ describe("the headline (Charles Liu's four tests, 18 Dec)", () => {
     expect(h).not.toMatch(/\.\s*$/);
     expect(h).not.toMatch(/free|trial|week/i);
   });
+
+  it("stands over the free plan's allowance, so the unlock reads against what free keeps (the review of 18 Dec)", () => {
+    expect(SHEET_V2_COPY.allowance).toBe(`Free plan: ${DAILY_GRANT} a day`);
+    expect(SHEET_V2_COPY.allowance).not.toMatch(/trial|\.$/i);
+  });
 });
 
 describe("what Premium adds: three short lines (plan 3.2, 4.2; 18 Dec)", () => {
@@ -132,9 +138,16 @@ describe("what Premium adds: three short lines (plan 3.2, 4.2; 18 Dec)", () => {
     expect(keys(null)).toEqual(["log", "games", "boss"]);
     expect(benefitLines(null, NOW).map((b) => b.text)).toEqual([
       "Your whole Log, from day one",
-      "Every game, any day",
+      "Speed rush, Interview, more Hostile Q&A",
       "Any Weekly boss topic, any time",
     ]);
+  });
+
+  it("names what the games line opens: the two Premium games by their own names, and more Hostile Q&A, never unlimited (30 a day)", () => {
+    const games = benefitLines(null, NOW)[1].text;
+    for (const g of GAMES.filter((x) => x.premium)) expect(games).toContain(g.name);
+    expect(games).toMatch(/\bmore Hostile Q&A$/);
+    expect(games).not.toMatch(/unlimited|every game/i);
   });
 
   it("a first recording outside the free Log's days says how many recordings the whole Log holds", () => {
@@ -1097,6 +1110,7 @@ describe("the copy's rules (COPY-RULES.md)", () => {
     worthAnswer({ busy: 0, trial: null, cancelBy: null }),
     ...benefitLines(null, NOW).map((b) => b.text),
     ...benefitLines(spineFacts(rows([at(2026, 1, 1), at(2026, 12, 1)])), NOW).map((b) => b.text),
+    SHEET_V2_COPY.allowance,
   ];
 
   it("no em dash, no banned word, no confidence, no rep", () => {

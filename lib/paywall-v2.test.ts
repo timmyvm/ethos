@@ -166,6 +166,33 @@ describe("the first screen (Charles Liu's four tests, 18 Dec)", () => {
     expect(picker).toMatch(/on \? "plan-row-on/);
     expect(picker).toMatch(/<IconCheck size=\{14\} \/>/);
   });
+
+  it("the free plan's allowance stands under the sheet's own headline while it sells, and never under an opener's", () => {
+    expect(sheet).toMatch(/\{!headline && selling && \(\s*<p data-look="paywall-allowance"[^>]*>\s*\{SHEET_V2_COPY\.allowance\}/);
+    expect(sheet.match(/SHEET_V2_COPY\.allowance/g)).toHaveLength(1);
+  });
+
+  it("rhythm belongs to the parent (DESIGN rule 7): no section is pushed down by a spacer kept for one height", () => {
+    const section = (from: string, to: string) => sheet.slice(sheet.indexOf(from), sheet.indexOf(to));
+    for (const [name, body] of [
+      ["Questions", section("function Questions(", "function QuestionRow(")],
+      ["Timeline", section("function Timeline(", "function TimelineHold(")],
+      ["TimelineHold", section("function TimelineHold(", "const BENEFIT_GLYPHS")],
+    ]) {
+      const outer = /<(section|div)\b[^>]*className="([^"]*)"/.exec(body)?.[2] ?? "";
+      expect(outer, name).toMatch(/\bmt-\d/);
+      expect(outer, name).not.toMatch(/height:\d+px\)\]:mt-/);
+    }
+  });
+
+  it("one pale filled object, the tap: the Save tab and the tier's chip are drawn on the plum, not filled with cream", () => {
+    const picker = sheet.slice(sheet.indexOf("function PlanPicker("), sheet.indexOf("/** Not yet (and Not now)"));
+    const save = /<span\s+data-look="paywall-save"\s+className="([^"]*)"/.exec(picker)?.[1] ?? "";
+    expect(save).toMatch(/\btext-cream\b/);
+    expect(save).not.toMatch(/\bbg-cream\b/);
+    expect(sheet).toMatch(/<PremiumMark variant="chip" tone="plum" \/>/);
+    expect(code("components/PremiumMark.tsx")).toMatch(/tone === "plum"/);
+  });
 });
 
 describe("the trial's lines only on the server's free_trial (plan 3.4)", () => {

@@ -19,8 +19,9 @@
  * The first screen (18 Dec, Timothy's 4/10 against Charles Liu's four
  * tests: the price and the tap without a scroll, what you unlock, when
  * you are charged, not too much text): a five-word headline that says
- * what Premium does, three short lines of what it adds, one short line
- * a step on the timeline, and the reassurance over the tap.
+ * what Premium does over the free plan's allowance, three short lines
+ * of what it adds, the games by name, one short line a step on the
+ * timeline, and the reassurance over the tap.
  */
 import {
   CODE_CANCEL_ANSWER,
@@ -61,10 +62,23 @@ export const SHEET_V2_COPY = {
    * word: the billed price outranks every trial word on the sheet (3.1.2).
    */
   headline: "Every recording scored, every day",
+  /**
+   * Under the sheet's own headline, what free keeps beside it (the review
+   * of 18 Dec: the headline had lost v1's "(free: 3 a day)", so a new
+   * account couldn't tell what it lacked). `DAILY_GRANT`, never typed
+   * (lib/allowance-copy.ts); the headline names the unit.
+   */
+  allowance: `Free plan: ${DAILY_GRANT} a day`,
   /** What Premium adds, three lines (`benefitLines`): the Log where no figure of theirs says it better. */
   wholeLog: "Your whole Log, from day one",
-  /** Every game on any day: free plays the day's one game (lib/games.ts `gameOfTheDay`) and Hostile Q&A's 3 rounds. */
-  games: "Every game, any day",
+  /**
+   * The games by name, v1's row and the listing's words (#762): Speed rush
+   * and Interview are the Premium games (lib/games.ts `premium`; free plays
+   * one round of the day's one, `gameOfTheDay`), and Hostile Q&A is free
+   * for 3 rounds a day (lib/hostile.ts `HOSTILE_FREE_ROUNDS`), so Premium
+   * is more of it, never unlimited (`hostilePremium` caps a day at 30).
+   */
+  games: "Speed rush, Interview, more Hostile Q&A",
   /** The boss as Premium plays it (app/boss/page.tsx): any topic from the whole library, run any time; free runs the week's once. */
   boss: "Any Weekly boss topic, any time",
   /** Over the trial's tap: a trial charges nothing at the purchase, so nothing is due now (Apple bills at its end). */

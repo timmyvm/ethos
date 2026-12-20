@@ -1,0 +1,83 @@
+Demos: style references (links only)
+====================================
+
+These links are for the technique and the feel only.
+Demos is his own red panda. Please do not copy or trace any existing
+character, and please do not base him on any brand's mascot.
+Nothing from these pages is in this pack. They are links: open them in
+your browser. Where a page and our brief differ, our brief wins (for
+example, Demos is grown-up: no giant head, tiny body or sparkly eyes).
+
+What we mean by "Duolingo style buddy, 2D but 3D layers":
+a friendly character built from simple, chunky, rounded shapes in flat
+colour. No outlines, no gradients, no texture. Volume comes from layered
+flat shapes: one shadow shape and one highlight shape per colour, with the
+light from the top left, and a white catchlight in each eye.
+
+Every link below was opened and checked on 20 Dec 2026.
+
+
+1. How Duolingo thinks about shape (their own blog)
+---------------------------------------------------
+
+Shape language: Duolingo's art style
+https://blog.duolingo.com/shape-language-duolingos-art-style/
+Look at: the shape rules. Use the fewest shapes that get the idea across,
+give each key shape room so the silhouette reads on a small screen, and
+vary shape sizes for rhythm.
+Opened 20 Dec 2026.
+
+Building character: How a cast of characters can help you learn a language
+https://blog.duolingo.com/building-character/
+Look at: how one simple, geometric build keeps a whole cast looking like
+they belong together. We want that sameness across every pose of Demos.
+Opened 20 Dec 2026.
+
+Reshaping Duo
+https://blog.duolingo.com/reshaping-duo/
+Look at: silhouette first. If the overall shape is not appealing, the
+details inside it cannot save it. This is an older post about an older
+version of their owl, so read it for the process, not the look.
+Opened 20 Dec 2026.
+
+Note: Duolingo's design guideline site (design.duolingo.com, which had
+pages on illustration, shape language and characters) now sends you to
+their design blog index instead (checked 20 Dec 2026), so it is not
+linked here.
+
+
+2. The technique in general (not one brand)
+-------------------------------------------
+
+Guide for Creating Flat Illustrations (AriaVon, CLIP STUDIO TIPS)
+https://tips.clip-studio.com/en-us/articles/7197
+Look at: flat art with no line art, where colour contrast separates one
+shape from the next, and the shadows are drawn as their own simple
+geometric shapes that follow the form.
+Opened 20 Dec 2026.
+
+Flat Design Illustration 6 Styles (TsuDrawing, CLIP STUDIO TIPS)
+https://tips.clip-studio.com/en-us/articles/7266
+Look at: style 2, "Shadow", only. Each colour gets one picked shadow tone,
+clipped inside its base shape, and the author notes that light tones work
+the same way. Skip the outline, gradient, texture and pencil styles.
+Opened 20 Dec 2026.
+
+Cel Shading - A Comprehensive Expert Guide (Adobe)
+https://www.adobe.com/uk/creativecloud/animation/discover/cel-shading.html
+Look at: how a shadow is a second flat shape. One block colour, then one
+darker colour with a hard edge, in place of a gradient. Skip the 3D model
+parts; the idea is the same on a flat drawing.
+Opened 20 Dec 2026.
+
+Icons - Style - Material Design (the 2014 guidelines)
+https://m1.material.io/style/icons.html
+Look at: the "Edge tint and shade" section. A lighter flat band on the top
+edge and a darker flat band on the bottom edge, both set by one light
+source at a 45 degree angle. That is the highlight and shadow pair we want
+on each colour of Demos, with the light at the top left. Skip the soft
+drop shadows.
+Opened 20 Dec 2026.
+
+
+The Ethos team

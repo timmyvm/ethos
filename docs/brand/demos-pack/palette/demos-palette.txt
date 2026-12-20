@@ -1,0 +1,39 @@
+Demos palette
+Part, layer, hex, RGB. Light from the top left: the highlight shape sits top left,
+the shadow shape bottom right. Flat fills only, no gradients.
+
+Coat        highlight   #EC7F4E   RGB 236, 127, 78
+Coat        base        #D35E38   RGB 211, 94, 56
+Coat        shadow      #B4432A   RGB 180, 67, 42
+Cream       highlight   #FFF7EC   RGB 255, 247, 236
+Cream       base        #F5E8D7   RGB 245, 232, 215
+Cream       shadow      #E2CDB4   RGB 226, 205, 180
+Dark rust   highlight   #8A3424   RGB 138, 52, 36
+Dark rust   base        #6E2517   RGB 110, 37, 23
+Dark rust   shadow      #521A10   RGB 82, 26, 16
+Ink         catchlight  #FFFFFF   RGB 255, 255, 255
+Ink         base        #201E1D   RGB 32, 30, 29
+Ink         shadow      none (shadow equals base, #201E1D)
+Mouth       tongue      #E8806E   RGB 232, 128, 110
+Mouth       base        #4A1712   RGB 74, 23, 18
+Mouth       shadow      none
+Amber       highlight   #F5C531   RGB 245, 197, 49
+Amber       base        #E0A800   RGB 224, 168, 0
+Amber       shadow      #C27C00   RGB 194, 124, 0
+Ground      light       #FFFFFF   RGB 255, 255, 255   (app light background, not on Demos)
+Ground      dark        #121212   RGB 18, 18, 18   (app dark background, not on Demos)
+
+In Procreate the chips run in the same order as this file; the last two
+are the app backgrounds (#FFFFFF, #121212), not colours on Demos.
+
+Where each part goes:
+  Coat: Head, body, tail base
+  Cream: Face mask, cheeks, belly, tail rings, ear rims
+  Dark rust: Arms, legs, ear insides
+  Ink: Eyes, nose. The highlight is the white catchlight in each eye. No shadow on ink.
+  Mouth: Inside of the open mouth. The highlight is the tongue. No shadow.
+  Amber: Accent drawn around him: sound waves, sparkles, props
+
+No green or purple on Demos: in the app green means earned and purple means Premium.
+
+The Ethos team

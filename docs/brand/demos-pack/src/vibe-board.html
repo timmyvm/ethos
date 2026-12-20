@@ -1,0 +1,600 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=2400">
+<title>Demos vibe board</title>
+<style>
+@font-face {
+  font-family: "Lexend";
+  src: url("fonts/lexend-latin-wght-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+}
+:root {
+  /* Ethos tokens (app/globals.css) */
+  --ink: #201e1d;
+  --ground: #ffffff;
+  --surface: #f4f4f4;
+  --muted: rgba(32, 30, 29, 0.66);
+  --secondary: rgba(32, 30, 29, 0.72);
+  --faint: rgba(32, 30, 29, 0.3);
+  --hairline: rgba(32, 30, 29, 0.08);
+  --card-edge: rgba(32, 30, 29, 0.09);
+  --edge: rgba(32, 30, 29, 0.14);
+  --dark-ground: #121212;
+  --r-card: 16px;
+  --r-sheet: 20px;
+  --left: 880px;
+  --gap: 80px;
+  --right: 1296px;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { background: var(--ground); }
+body {
+  width: 2400px; height: 1600px; overflow: hidden;
+  font-family: "Lexend", system-ui, sans-serif;
+  color: var(--ink);
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "tnum" 1;
+}
+.board {
+  position: relative; width: 2400px; height: 1600px;
+  padding: 64px 72px;
+  display: grid;
+  grid-template-columns: var(--left) var(--right);
+  column-gap: var(--gap);
+  grid-template-rows: 600px 404px 352px;
+  row-gap: 60px;
+}
+section { position: relative; min-width: 0; }
+h2 { font-size: 30px; font-weight: 700; letter-spacing: -0.012em; line-height: 1.15; }
+.sub { font-size: 19px; color: var(--secondary); line-height: 1.4; margin-top: 8px; }
+.cap { font-size: 18px; line-height: 1.35; color: var(--secondary); }
+.cap b { color: var(--ink); font-weight: 600; }
+
+/* 1. Vibe */
+.vibe .eyebrow { font-size: 19px; color: var(--muted); font-weight: 500; }
+.vibe ul { list-style: none; margin-top: 18px; }
+.vibe li {
+  font-size: 58px; font-weight: 800; letter-spacing: -0.012em; line-height: 1.08;
+}
+.vibe li .soft { color: var(--faint); font-weight: 800; }
+.vibe .who { margin-top: 20px; font-size: 24px; line-height: 1.42; max-width: 800px; }
+.vibe .feel { margin-top: 12px; font-size: 19px; line-height: 1.45; color: var(--secondary); max-width: 800px; }
+
+/* 2. Technique */
+.tech-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 24px; }
+.tag {
+  flex: none; font-size: 17px; font-weight: 600; padding: 9px 16px; border-radius: 999px;
+  border: 1.5px dashed var(--edge); color: var(--secondary); margin-top: 2px;
+}
+.stack { display: flex; align-items: flex-start; margin-top: 26px; }
+.step { width: 188px; flex: none; margin-top: 63px; }
+.stack > .op { margin-top: 63px; }
+.step .tile {
+  width: 188px; height: 188px; border-radius: var(--r-card); background: var(--surface);
+  display: grid; place-items: center;
+}
+.step .tile svg { width: 176px; height: 176px; display: block; }
+.step .label { margin-top: 14px; font-size: 20px; font-weight: 700; }
+.step .cap { margin-top: 4px; font-size: 17px; }
+.op {
+  flex: none; width: 46px; height: 188px; display: grid; place-items: center;
+  font-size: 34px; font-weight: 400; color: var(--muted);
+}
+.op.eq { width: 64px; }
+.result { flex: none; width: 314px; }
+.result .tile {
+  width: 314px; height: 314px; border-radius: var(--r-sheet); background: var(--ground);
+  border: 1px solid var(--card-edge); box-shadow: 0 10px 30px -14px rgba(32, 30, 29, 0.18);
+  display: grid; place-items: center;
+}
+.result .tile svg { width: 290px; height: 290px; display: block; }
+.result .label { margin-top: 14px; font-size: 20px; font-weight: 700; }
+.result .cap { margin-top: 4px; font-size: 17px; }
+
+/* 4. Shape language */
+.rule-row { display: grid; grid-template-columns: 76px 1fr; align-items: start; margin-top: 30px; }
+.rule-row + .rule-row { margin-top: 26px; }
+.rule-key { font-size: 20px; font-weight: 700; padding-top: 30px; }
+.icons { display: grid; gap: 10px; }
+.icons.do { grid-template-columns: repeat(4, 1fr); }
+.icons.dont { grid-template-columns: repeat(6, 1fr); }
+.ico { text-align: left; }
+.ico .glyph {
+  position: relative; height: 92px; border-radius: 14px; background: var(--surface);
+  display: grid; place-items: center;
+}
+.ico .glyph svg { width: 68px; height: 68px; display: block; }
+.ico .glyph.wide { overflow: hidden; }
+.ico .glyph svg.wide { width: 100%; height: 92px; }
+.ico .mark {
+  position: absolute; top: 7px; right: 7px; width: 22px; height: 22px; border-radius: 50%;
+  background: var(--ink); color: #fff; display: grid; place-items: center;
+}
+.ico .mark svg { width: 10px; height: 10px; }
+.ico .t { margin-top: 9px; font-size: 16px; line-height: 1.3; color: var(--ink); }
+
+/* 3. Palette */
+.pal { display: grid; grid-template-columns: repeat(6, 1fr) 184px; column-gap: 20px; margin-top: 26px; }
+.grp .name { font-size: 20px; font-weight: 700; }
+.grp .where { font-size: 15px; line-height: 1.3; color: var(--muted); margin-top: 3px; height: 58px; }
+.grp .ball { margin-top: 6px; height: 74px; }
+.grp .ball svg { width: 74px; height: 74px; display: block; }
+.sw { display: flex; align-items: center; gap: 10px; margin-top: 8px; }
+.sw .chip { width: 40px; height: 40px; border-radius: 10px; flex: none; box-shadow: inset 0 0 0 1px var(--card-edge); }
+.sw .chip.none { background: transparent; box-shadow: inset 0 0 0 1.5px var(--edge); position: relative; overflow: hidden; }
+.sw .chip.none::after { content: ""; position: absolute; left: -6px; right: -6px; top: 50%; height: 1.5px; background: var(--edge); transform: rotate(-45deg); }
+.sw .hex { font-size: 17px; font-weight: 600; letter-spacing: 0.01em; }
+.sw .role { font-size: 14px; color: var(--muted); }
+.grounds { border-left: 1px solid var(--hairline); padding-left: 22px; }
+.ground-chip { margin-top: 8px; height: 46px; border-radius: 12px; display: flex; align-items: flex-end; padding: 0 12px 9px; font-size: 16px; font-weight: 600; }
+.ground-chip.light { background: #ffffff; box-shadow: inset 0 0 0 1.5px var(--edge); color: var(--ink); }
+.ground-chip.dark { background: var(--dark-ground); color: #f2f2f2; }
+.avoid { margin-top: 16px; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; font-size: 17px; color: var(--secondary); }
+.avoid .x { display: flex; gap: 6px; }
+.avoid .x span { width: 26px; height: 26px; border-radius: 7px; position: relative; overflow: hidden; }
+.avoid .x span::after { content: ""; position: absolute; left: -4px; right: -4px; top: 50%; height: 2.5px; background: #fff; transform: rotate(-45deg); }
+.avoid b { color: var(--ink); font-weight: 600; }
+
+/* 5. Fixing */
+.fix { display: flex; gap: 40px; margin-top: 24px; }
+.fix .item { flex: none; width: 384px; }
+.fix .item.one { width: 188px; }
+.fix .imgs { display: flex; gap: 8px; }
+.fix img { width: 188px; height: 188px; border-radius: 14px; display: block; object-fit: cover; border: 1px solid var(--card-edge); }
+.fix .cap { margin-top: 10px; font-size: 16px; }
+
+/* 6. How small. Each image box is its real app size; the art's own
+   transparent margin is trimmed with negative margins so the labels fit. */
+.small { display: flex; gap: 20px; margin-top: 24px; }
+.panel { flex: 1; border-radius: var(--r-card); padding: 16px 18px 14px; }
+.panel.light { background: #ffffff; box-shadow: inset 0 0 0 1.5px var(--edge); }
+.panel.dark { background: var(--dark-ground); }
+.sizes { display: flex; align-items: flex-end; gap: 12px; }
+.sizes img { display: block; }
+.sizes .full { flex: none; }
+.sizes .s200 { width: 200px; height: 200px; margin: -22px -22px -24px -20px; }
+.sizes .smalls { flex: 1; display: flex; flex-direction: column; gap: 16px; padding-bottom: 28px; }
+.sizes .row { display: flex; align-items: center; gap: 10px; }
+.sizes .s84 { width: 84px; height: 84px; margin: -9px -8px -9px -9px; flex: none; }
+.coin {
+  flex: none; width: 48px; height: 48px; border-radius: 50%;
+  background: url("img/demos-wave.png") no-repeat;
+  /* Head and shoulders: a 200px square of the 400px art, centred on his face. */
+  background-size: 96px 96px; background-position: -29.3px -10.1px;
+}
+.panel.light .coin { background-color: rgba(32, 30, 29, 0.06); box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08); }
+.panel.dark .coin { background-color: rgba(242, 242, 242, 0.1); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12); }
+.px { font-size: 15px; line-height: 1.3; font-weight: 500; }
+.full .px { margin-top: 8px; }
+.px b { font-weight: 700; }
+.panel.light .px { color: var(--muted); }
+.panel.light .px b { color: var(--ink); }
+.panel.dark .px { color: rgba(242, 242, 242, 0.62); }
+.panel.dark .px b { color: #f2f2f2; }
+
+.sign { position: absolute; right: 72px; bottom: 30px; font-size: 15px; color: var(--muted); }
+</style>
+</head>
+<body>
+<main class="board">
+
+  <!-- 1. The vibe -->
+  <section class="vibe" style="grid-column:1; grid-row:1">
+    <div class="eyebrow">Demos, the red panda coach in Ethos. Vibe board for the redraw.</div>
+    <ul>
+      <li>A buddy.</li>
+      <li>Warm.</li>
+      <li>Chunky and round.</li>
+      <li>Flat, with depth.</li>
+      <li>Calm, not hyper.</li>
+      <li>Grown-up friendly.</li>
+    </ul>
+    <p class="who">He is the friend who happens to be a speech nerd: warm, calm and a little dry, quietly pleased by a clean sentence and never bothered by a bad day.</p>
+    <p class="feel">The friendly, chunky feel of a Duolingo-style app buddy, then entirely his own red panda. Please don't copy, trace or base him on any existing character.</p>
+  </section>
+
+  <!-- 2. Technique -->
+  <section class="tech" style="grid-column:2; grid-row:1">
+    <div class="tech-head">
+      <div>
+        <h2>2D, with 3D layers</h2>
+        <p class="sub">Every colour is three flat tones. On each base shape, stack one shadow shape and one highlight shape.<br>Light comes from the top left. No outlines, no gradients, no texture.</p>
+      </div>
+      <div class="tag">Technique only, not the design</div>
+    </div>
+    <div class="stack">
+      <div class="step"><div class="tile" data-head="base"></div><div class="label">Base</div><div class="cap">Flat fills, no outlines.</div></div>
+      <div class="op">+</div>
+      <div class="step"><div class="tile" data-head="shadow"></div><div class="label">Shadow</div><div class="cap">One shape per colour, bottom right.</div></div>
+      <div class="op">+</div>
+      <div class="step"><div class="tile" data-head="highlight"></div><div class="label">Highlight</div><div class="cap">One smaller shape, top left.</div></div>
+      <div class="op">+</div>
+      <div class="step"><div class="tile" data-head="catch"></div><div class="label">Catchlight</div><div class="cap">One white dot per eye, same spot.</div></div>
+      <div class="op eq">=</div>
+      <div class="result"><div class="tile" data-head="full"></div><div class="label">Result</div><div class="cap">Still flat, but it has volume.</div></div>
+    </div>
+  </section>
+
+  <!-- 4. Shape language -->
+  <section class="shape" style="grid-column:1; grid-row:2">
+    <h2>Shape language</h2>
+    <div class="rule-row">
+      <div class="rule-key">Do</div>
+      <div class="icons do" id="do"></div>
+    </div>
+    <div class="rule-row">
+      <div class="rule-key">Don't</div>
+      <div class="icons dont" id="dont"></div>
+    </div>
+  </section>
+
+  <!-- 3. Palette -->
+  <section class="palette" style="grid-column:2; grid-row:2">
+    <h2>Palette, with its 3D layers</h2>
+    <p class="sub" id="pal-note"></p>
+    <div class="pal" id="pal"></div>
+  </section>
+
+  <!-- 6. How small -->
+  <section class="howsmall" style="grid-column:1; grid-row:3">
+    <h2>How small he gets</h2>
+    <p class="sub">Real pixel sizes, on both app backgrounds. Current art, for scale only.</p>
+    <div class="small">
+      <div class="panel light">
+        <div class="sizes">
+          <div class="full"><img class="s200" src="img/demos-wave.png" alt=""><div class="px"><b>200px</b> app screens</div></div>
+          <div class="smalls">
+            <div class="row"><img class="s84" src="img/demos-wave.png" alt=""><div class="px"><b>84px</b><br>question avatar</div></div>
+            <div class="row"><div class="coin"></div><div class="px"><b>48px</b> profile picture<br>(head and shoulders)</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="panel dark">
+        <div class="sizes">
+          <div class="full"><img class="s200" src="img/demos-wave.png" alt=""><div class="px"><b>200px</b> app screens</div></div>
+          <div class="smalls">
+            <div class="row"><img class="s84" src="img/demos-wave.png" alt=""><div class="px"><b>84px</b><br>question avatar</div></div>
+            <div class="row"><div class="coin"></div><div class="px"><b>48px</b> profile picture<br>(head and shoulders)</div></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Fixing -->
+  <section class="fixing" style="grid-column:2; grid-row:3">
+    <h2>What we are fixing</h2>
+    <p class="sub">Crops from the current art, which was made with an AI tool. Please don't trace it.</p>
+    <div class="fix">
+      <div class="item">
+        <div class="imgs"><img src="img/fix-tail-cream.png" alt=""><img src="img/fix-tail-dark.png" alt=""></div>
+        <p class="cap"><b>Tail rings change</b>: cream in one pose, dark brown in the next.</p>
+      </div>
+      <div class="item">
+        <div class="imgs"><img src="img/fix-paw-pads.png" alt=""><img src="img/fix-paw-fingers.png" alt=""></div>
+        <p class="cap"><b>Paws change</b>: pads here, human fingers there.</p>
+      </div>
+      <div class="item one">
+        <div class="imgs"><img src="img/fix-brows-clock.png" alt=""></div>
+        <p class="cap"><b>Angled brows</b> read cross.</p>
+      </div>
+      <div class="item one">
+        <div class="imgs"><img src="img/fix-plush.png" alt=""></div>
+        <p class="cap"><b>Plush 3D render</b> in the app today.</p>
+      </div>
+    </div>
+  </section>
+
+  <div class="sign">The Ethos team</div>
+</main>
+
+<script>
+/* The palette. Source of truth for every swatch and drawing on this board. */
+const PALETTE = {
+  note: "Starting values. Tune them if they read better, but keep the family.",
+  groups: [
+    { key: "coat",  part: "Coat",       where: "Head, body, tail base",                  highlight: "#EC7F4E", base: "#D35E38", shadow: "#B4432A" },
+    { key: "cream", part: "Cream",      where: "Face mask, cheeks, belly, tail rings, ear rims", highlight: "#FFF7EC", base: "#F5E8D7", shadow: "#E2CDB4" },
+    { key: "rust",  part: "Dark rust",  where: "Arms, legs, ear insides",                highlight: "#8A3424", base: "#6E2517", shadow: "#521A10" },
+    { key: "ink",   part: "Ink",        where: "Eyes, nose. Highlight is the catchlight", highlight: "#FFFFFF", base: "#201E1D", shadow: null },
+    { key: "mouth", part: "Mouth",      where: "Highlight is the tongue",                highlight: "#E8806E", base: "#4A1712", shadow: null },
+    { key: "amber", part: "Amber",      where: "Sound waves, sparkles, props",           highlight: "#F5C531", base: "#E0A800", shadow: "#C27C00" }
+  ]
+};
+const C = Object.fromEntries(PALETTE.groups.map(g => [g.key, g]));
+const GHOST = "#E6E3DF";
+const NS = "http://www.w3.org/2000/svg";
+let uid = 0;
+
+function superellipse(cx, cy, a, b, n, steps = 120) {
+  let d = "";
+  for (let i = 0; i < steps; i++) {
+    const t = (i / steps) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t);
+    const x = cx + a * Math.sign(c) * Math.abs(c) ** (2 / n);
+    const y = cy + b * Math.sign(s) * Math.abs(s) ** (2 / n);
+    d += (i ? "L" : "M") + x.toFixed(2) + " " + y.toFixed(2);
+  }
+  return d + "Z";
+}
+function roundedPoly(pts, r) {
+  let d = ""; const n = pts.length;
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i - 1 + n) % n], p1 = pts[i], p2 = pts[(i + 1) % n];
+    const rr = Array.isArray(r) ? r[i] : r;
+    const v1 = [p0[0] - p1[0], p0[1] - p1[1]], v2 = [p2[0] - p1[0], p2[1] - p1[1]];
+    const l1 = Math.hypot(...v1), l2 = Math.hypot(...v2);
+    const a = [p1[0] + v1[0] / l1 * rr, p1[1] + v1[1] / l1 * rr];
+    const b = [p1[0] + v2[0] / l2 * rr, p1[1] + v2[1] / l2 * rr];
+    d += (i ? "L" : "M") + a.map(v => v.toFixed(2)).join(" ") + "Q" + p1.join(" ") + " " + b.map(v => v.toFixed(2)).join(" ");
+  }
+  return d + "Z";
+}
+function ellipse(cx, cy, rx, ry) {
+  return `M${cx - rx} ${cy}A${rx} ${ry} 0 1 0 ${cx + rx} ${cy}A${rx} ${ry} 0 1 0 ${cx - rx} ${cy}Z`;
+}
+function mirror(pts) { return pts.map(([x, y]) => [240 - x, y]); }
+/* A superellipse turned by rot degrees about its centre. */
+function blob(cx, cy, a, b, n, rot = 0, steps = 96) {
+  const r = rot * Math.PI / 180, cr = Math.cos(r), sr = Math.sin(r);
+  let d = "";
+  for (let i = 0; i < steps; i++) {
+    const t = (i / steps) * Math.PI * 2, c = Math.cos(t), s = Math.sin(t);
+    const x = a * Math.sign(c) * Math.abs(c) ** (2 / n), y = b * Math.sign(s) * Math.abs(s) ** (2 / n);
+    d += (i ? "L" : "M") + (cx + x * cr - y * sr).toFixed(2) + " " + (cy + x * sr + y * cr).toFixed(2);
+  }
+  return d + "Z";
+}
+/* One mitten paw: forearm from below, a round mitten, a thumb nub.
+   (wx, wy) is the wrist; rot turns the whole paw; thumbRot sets the thumb. */
+function paw(wx, wy, rot, thumbRot) {
+  const r = rot * Math.PI / 180, c = Math.cos(r), s = Math.sin(r);
+  const at = (x, y) => [wx + x * c - y * s, wy + x * s + y * c];
+  const arm = blob(...at(0, 26), 13, 27, 4, rot);
+  const hand = blob(...at(0, -10), 17, 16, 2.3, rot);
+  const thumb = blob(...at(-16, -4), 6.5, 9, 2.2, rot + thumbRot);
+  return { arm, hand, thumb, all: [arm, hand, thumb] };
+}
+
+/* Plain-shape head, built only to show the layering. */
+const G = {
+  head: superellipse(120, 128, 84, 68, 2.35),
+  earL: roundedPoly([[34, 100], [46, 22], [112, 62]], [16, 20, 16]),
+  earR: roundedPoly(mirror([[34, 100], [46, 22], [112, 62]]), [16, 20, 16]),
+  inL: roundedPoly([[47, 98], [54, 39], [101, 68]], [11, 13, 11]),
+  inR: roundedPoly(mirror([[47, 98], [54, 39], [101, 68]]), [11, 13, 11]),
+  cheekL: ellipse(56, 152, 24, 20),
+  cheekR: ellipse(184, 152, 24, 20),
+  muzzle: ellipse(120, 162, 34, 26),
+  browL: ellipse(88, 99, 11, 7),
+  browR: ellipse(152, 99, 11, 7),
+  eyeL: [95, 128, 10.5],
+  eyeR: [145, 128, 10.5],
+  nose: roundedPoly([[107, 146], [133, 146], [120, 160]], [5, 5, 4]),
+  mouth: "M110.5 168 A9.5 8 0 0 0 129.5 168 Z"
+};
+
+function el(tag, attrs, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+/* A crescent: the shape minus itself shifted by (dx, dy). */
+function crescent(defs, g, d, dx, dy, fill, clip) {
+  const id = "m" + (uid++);
+  const m = el("mask", { id, maskUnits: "userSpaceOnUse", x: -50, y: -50, width: 400, height: 400 }, defs);
+  el("rect", { x: -50, y: -50, width: 400, height: 400, fill: "#fff" }, m);
+  el("path", { d, transform: `translate(${dx} ${dy})`, fill: "#000" }, m);
+  const p = el("path", { d, fill, mask: `url(#${id})` }, g);
+  if (clip) p.setAttribute("clip-path", `url(#${clip})`);
+  return p;
+}
+
+/* Several shapes of one colour shaded as one: base, then one shadow and one
+   highlight cut from their union (the union minus itself shifted). */
+function layered(parent, defs, ds, grp, sh, hi) {
+  const g = el("g", {}, parent);
+  for (const d of ds) el("path", { d, fill: grp.base }, g);
+  const tone = ([dx, dy], fill) => {
+    const id = "m" + (uid++);
+    const m = el("mask", { id, maskUnits: "userSpaceOnUse", x: -50, y: -50, width: 400, height: 400 }, defs);
+    for (const d of ds) el("path", { d, fill: "#fff" }, m);
+    for (const d of ds) el("path", { d, fill: "#000", transform: `translate(${dx} ${dy})` }, m);
+    el("rect", { x: -50, y: -50, width: 400, height: 400, fill, mask: `url(#${id})` }, g);
+  };
+  if (sh) tone(sh, grp.shadow);
+  if (hi) tone(hi, grp.highlight);
+  return g;
+}
+
+function drawHead(host, mode) {
+  const svg = el("svg", { viewBox: "0 0 240 220" });
+  const defs = el("defs", {}, svg);
+  const clipHead = "c" + (uid++);
+  el("path", { d: G.head }, el("clipPath", { id: clipHead }, defs));
+  const clipMouth = "c" + (uid++);
+  el("path", { d: G.mouth }, el("clipPath", { id: clipMouth }, defs));
+  // Ghost tiles show one layer in colour over a grey base that only marks position.
+  const ghost = mode !== "base" && mode !== "full";
+  const want = layer => mode === "full" || mode === layer;
+  const circle = ([cx, cy, r]) => `M${cx - r} ${cy}A${r} ${r} 0 1 0 ${cx + r} ${cy}A${r} ${r} 0 1 0 ${cx - r} ${cy}Z`;
+
+  // Parts back to front. Each carries its own shadow and highlight, so a part
+  // drawn later (the head over the ears) covers the shading underneath it.
+  const parts = [
+    { d: G.earL, c: "cream", ghost: GHOST, hi: [5, 6] },
+    { d: G.inL, c: "rust", ghost: "#EFEDEA", sh: [-5, -7] },
+    { d: G.earR, c: "cream", ghost: GHOST, sh: [-7, -8] },
+    { d: G.inR, c: "rust", ghost: "#EFEDEA", sh: [-5, -7] },
+    { d: G.head, c: "coat", ghost: GHOST, sh: [-12, -14], hi: [7, 9] },
+    { d: G.cheekL, c: "cream", ghost: "#EFEDEA", clip: clipHead, sh: [-5, -6], hi: [3, 4] },
+    { d: G.cheekR, c: "cream", ghost: "#EFEDEA", clip: clipHead, sh: [-5, -6] },
+    { d: G.muzzle, c: "cream", ghost: "#EFEDEA", sh: [-6, -7], hi: [4, 5] },
+    { d: G.browL, c: "cream", ghost: "#EFEDEA" },
+    { d: G.browR, c: "cream", ghost: "#EFEDEA" },
+    { d: circle(G.eyeL), c: "ink", ghost: mode === "catch" ? C.ink.base : "#EFEDEA", eye: G.eyeL },
+    { d: circle(G.eyeR), c: "ink", ghost: mode === "catch" ? C.ink.base : "#EFEDEA", eye: G.eyeR },
+    { d: G.nose, c: "ink", ghost: "#EFEDEA" },
+    { d: G.mouth, c: "mouth", ghost: "#EFEDEA", tongue: true }
+  ];
+  for (const p of parts) {
+    const g = el("g", {}, svg);
+    const b = el("path", { d: p.d, fill: ghost ? p.ghost : C[p.c].base }, g);
+    if (p.clip) b.setAttribute("clip-path", `url(#${p.clip})`);
+    if (mode === "base") continue;
+    if (p.sh && want("shadow")) crescent(defs, g, p.d, p.sh[0], p.sh[1], C[p.c].shadow, p.clip);
+    if (p.hi && want("highlight")) crescent(defs, g, p.d, p.hi[0], p.hi[1], C[p.c].highlight, p.clip);
+    if (p.tongue && want("highlight")) el("ellipse", { cx: 120, cy: 175.5, rx: 6.5, ry: 4, fill: C.mouth.highlight, "clip-path": `url(#${clipMouth})` }, g);
+    if (p.eye && want("catch")) { const [cx, cy, r] = p.eye; el("circle", { cx: cx - 3.4, cy: cy - 3.6, r: r * 0.34, fill: C.ink.highlight }, g); }
+  }
+  host.appendChild(svg);
+}
+document.querySelectorAll("[data-head]").forEach(h => drawHead(h, h.dataset.head));
+
+/* A flat ball per colour group: its three tones on one round shape. */
+function ball(g) {
+  const svg = el("svg", { viewBox: "0 0 74 74" });
+  const defs = el("defs", {}, svg);
+  const d = ellipse(37, 37, 33, 33);
+  if (g.key === "mouth") {
+    const id = "c" + (uid++);
+    el("path", { d }, el("clipPath", { id }, defs));
+    el("path", { d, fill: g.base }, svg);
+    el("ellipse", { cx: 37, cy: 66, rx: 26, ry: 20, fill: g.highlight, "clip-path": `url(#${id})` }, svg);
+    return svg;
+  }
+  el("path", { d, fill: g.base }, svg);
+  if (g.key === "ink") {
+    el("circle", { cx: 26, cy: 25, r: 10, fill: g.highlight }, svg);
+    return svg;
+  }
+  const grp = el("g", {}, svg);
+  crescent(defs, grp, d, -8, -9, g.shadow);
+  crescent(defs, grp, d, 5, 6, g.highlight);
+  return svg;
+}
+
+const pal = document.getElementById("pal");
+document.getElementById("pal-note").textContent =
+  "Highlight, base and shadow for each part. " + PALETTE.note;
+for (const g of PALETTE.groups) {
+  const col = document.createElement("div");
+  col.className = "grp";
+  const rows = [["highlight", g.highlight], ["base", g.base], ["shadow", g.shadow]];
+  col.innerHTML = `<div class="name">${g.part}</div><div class="where">${g.where}</div><div class="ball"></div>` +
+    rows.map(([role, hex]) => hex
+      ? `<div class="sw"><div class="chip" style="background:${hex}"></div><div><div class="hex">${hex}</div><div class="role">${role === "highlight" && g.key === "ink" ? "catchlight" : role === "highlight" && g.key === "mouth" ? "tongue" : role}</div></div></div>`
+      : `<div class="sw"><div class="chip none"></div><div><div class="hex" style="color:var(--muted)">none</div><div class="role">no ${role}</div></div></div>`
+    ).join("");
+  col.querySelector(".ball").appendChild(ball(g));
+  pal.appendChild(col);
+}
+const gr = document.createElement("div");
+gr.className = "grounds";
+gr.innerHTML = `<div class="name" style="font-size:20px;font-weight:700">Grounds</div>
+  <div class="where" style="font-size:15px;line-height:1.3;color:var(--muted);margin-top:3px;height:20px">He must read on both</div>
+  <div class="ground-chip light">#FFFFFF</div>
+  <div class="ground-chip dark">#121212</div>
+  <div class="avoid"><div class="x"><span style="background:#7A8A5E"></span><span style="background:#8A4A95"></span></div><div style="line-height:1.25"><b>No green or purple on him</b></div></div>
+  <div style="font-size:15px;line-height:1.3;color:var(--muted);margin-top:4px">Green means earned, purple means Premium.</div>`;
+pal.appendChild(gr);
+
+/* Shape language glyphs, plain shapes */
+function glyph(kind) {
+  const svg = el("svg", { viewBox: "0 0 64 64" });
+  const defs = el("defs", {}, svg);
+  const coat = C.coat, rust = C.rust;
+  const circle = ellipse(32, 33, 24, 24);
+  const flat = (d, grp) => { el("path", { d, fill: grp.base }, svg); const g = el("g", {}, svg); crescent(defs, g, d, -6, -7, grp.shadow); crescent(defs, g, d, 4, 5, grp.highlight); };
+  switch (kind) {
+    case "chunky": flat(superellipse(32, 34, 26, 21, 2.6), coat); break;
+    case "head48": {
+      // The same head as the technique diagram, shown small: it has to read at 48px.
+      const host = document.createElement("div");
+      drawHead(host, "full");
+      return host.firstChild;
+    }
+    case "paws": {
+      // One chunky mitten paw with a thumb nub: the one paw he uses in every pose.
+      const amber = C.amber;
+      layered(svg, defs, paw(34, 47, 0, -30).all, rust, [-3, -3.5], [2.2, 2.6]);
+      break;
+    }
+    case "flat": flat(circle, coat); break;
+    case "outline":
+      el("path", { d: circle, fill: coat.base, stroke: C.ink.base, "stroke-width": 4 }, svg); break;
+    case "gradient": {
+      const id = "g" + (uid++);
+      const lg = el("linearGradient", { id, x1: 0, y1: 0, x2: 1, y2: 1 }, defs);
+      el("stop", { offset: 0, "stop-color": "#F5C531" }, lg);
+      el("stop", { offset: 1, "stop-color": "#8A2A18" }, lg);
+      el("path", { d: circle, fill: `url(#${id})` }, svg); break;
+    }
+    case "fur": {
+      let d = ""; const n = 30;
+      for (let i = 0; i < n * 2; i++) { const t = i / (n * 2) * Math.PI * 2, r = i % 2 ? 21 : 26.5; d += (i ? "L" : "M") + (32 + r * Math.cos(t)).toFixed(1) + " " + (33 + r * Math.sin(t)).toFixed(1); }
+      el("path", { d: d + "Z", fill: coat.base }, svg);
+      for (const [x1, y1, x2, y2] of [[22, 24, 26, 30], [30, 20, 32, 27], [38, 26, 41, 31], [24, 38, 28, 43], [36, 38, 39, 44], [31, 31, 33, 36]])
+        el("line", { x1, y1, x2, y2, stroke: coat.shadow, "stroke-width": 1.6, "stroke-linecap": "round" }, svg);
+      break;
+    }
+    case "gloss": {
+      const id = "g" + (uid++);
+      const rg = el("radialGradient", { id, cx: 0.38, cy: 0.34, r: 0.7 }, defs);
+      el("stop", { offset: 0, "stop-color": "#F29A6E" }, rg);
+      el("stop", { offset: 0.55, "stop-color": coat.base }, rg);
+      el("stop", { offset: 1, "stop-color": "#6E2517" }, rg);
+      el("path", { d: circle, fill: `url(#${id})` }, svg);
+      el("ellipse", { cx: 24, cy: 22, rx: 7, ry: 4.5, fill: "#fff", opacity: 0.85, transform: "rotate(-30 24 22)" }, svg);
+      break;
+    }
+    case "thin":
+      el("path", { d: circle, fill: coat.base }, svg);
+      for (const [x1, y1, x2, y2] of [[30, 40, 6, 36], [30, 42, 7, 44], [34, 40, 58, 36], [34, 42, 57, 44]])
+        el("line", { x1, y1, x2, y2, stroke: C.ink.base, "stroke-width": 0.9, "stroke-linecap": "round" }, svg);
+      el("circle", { cx: 32, cy: 39, r: 2.6, fill: C.ink.base }, svg);
+      break;
+    case "fingers":
+      el("path", { d: ellipse(32, 44, 13, 12), fill: rust.base }, svg);
+      for (const [x, y, a] of [[20, 26, -22], [27, 20, -8], [34, 19, 4], [41, 22, 16], [47, 36, 52]])
+        el("rect", { x: x - 2.4, y: y - 10, width: 4.8, height: 22, rx: 2.4, fill: rust.base, transform: `rotate(${a} ${x} ${y + 8})` }, svg);
+      break;
+  }
+  return svg;
+}
+const markSvg = (ok) => ok
+  ? `<svg viewBox="0 0 10 10"><path d="M1.5 5.2 4 7.6 8.6 2.6" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+  : `<svg viewBox="0 0 10 10"><path d="M2 2 8 8M8 2 2 8" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>`;
+function addIcons(id, items, ok) {
+  const host = document.getElementById(id);
+  for (const [kind, text] of items) {
+    const d = document.createElement("div");
+    d.className = "ico";
+    d.innerHTML = `<div class="glyph"><div class="mark">${markSvg(ok)}</div></div><div class="t">${text}</div>`;
+    const svg = glyph(kind);
+    if (svg.classList.contains("wide")) d.querySelector(".glyph").classList.add("wide");
+    d.querySelector(".glyph").appendChild(svg);
+    host.appendChild(d);
+  }
+}
+addIcons("do", [
+  ["chunky", "Rounded, chunky shapes"],
+  ["head48", "A head that reads at 48px"],
+  ["paws", "One mitten paw, the same in every pose"],
+  ["flat", "Flat fills, one shadow, one highlight"]
+], true);
+addIcons("dont", [
+  ["outline", "Outlines"],
+  ["gradient", "Gradients"],
+  ["fur", "Fur texture"],
+  ["gloss", "Glossy 3D render"],
+  ["thin", "Thin details lost at 48px"],
+  ["fingers", "Human fingers"]
+], false);
+document.body.dataset.ready = "1";
+</script>
+</body>
+</html>

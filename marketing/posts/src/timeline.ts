@@ -9,11 +9,11 @@ import {Post, Vo, VO, VoWord} from './data';
 // for its planned length: the take is cut in the silence between its
 // sentences and the picture plays on with the bed alone.
 
-/** Seconds of picture before the first word: the hook is read before the voice starts. */
+/** Seconds of picture before the first word: the hook is read before the voice starts (posts.json `timing.lead` overrides). */
 export const LEAD = 0.25;
 /** The picture for a voiced beat arrives this long before its first word (picture first, words confirm). */
 export const PRE = 0.18;
-/** The last beat holds this long after the last word, the pill on screen. */
+/** The last beat holds this long after the last word, the pill on screen (posts.json `timing.tail` overrides). */
 export const TAIL = 1.9;
 
 export type Run = {
@@ -48,8 +48,9 @@ export function timeline(p: Post, cut = false): Timeline {
   const beats = p.beats ?? [];
   let vo: Vo | undefined = VO[p.id];
   let beatVo = beats.map((b) => b.vo);
-  if (cut && vo) {
-    if (!p.tiktok_cut) throw new Error(`${p.id} has no tiktok_cut in posts.json`);
+  if (cut && vo && !p.tiktok_cut) throw new Error(`${p.id} has no tiktok_cut in posts.json`);
+  // a cut that only changes the end card's line (h02) keeps the whole take
+  if (cut && vo && p.tiktok_cut?.vo_ends_after) {
     const at = vo.words.findIndex((w) => w.text === p.tiktok_cut!.vo_ends_after);
     if (at < 0) throw new Error(`${p.id}: no take word "${p.tiktok_cut.vo_ends_after}" to end the TikTok cut on`);
     const next = vo.words[at + 1];
@@ -108,7 +109,9 @@ export function timeline(p: Post, cut = false): Timeline {
     return {from, to};
   });
 
-  // 3. Lay the beats on the video clock.
+  // 3. Lay the beats on the video clock (a post may set its own lead and tail, posts.json `timing`).
+  const lead = p.timing?.lead ?? LEAD;
+  const tail = p.timing?.tail ?? TAIL;
   const starts: number[] = [];
   const runs: Run[] = [];
   let clock = 0; // video time the next unvoiced beat starts at
@@ -123,7 +126,7 @@ export function timeline(p: Post, cut = false): Timeline {
       continue;
     }
     if (groups[gi].beats[0] === i) {
-      const at = gi === 0 ? LEAD : clock;
+      const at = gi === 0 ? lead : clock;
       runs.push({from: cuts[gi].from, to: cuts[gi].to, at});
     }
     const g = runs.length - 1;
@@ -135,7 +138,7 @@ export function timeline(p: Post, cut = false): Timeline {
   }
   const lastRun = runs.length - 1;
   const lastWord = W[W.length - 1];
-  const end = Math.max(clock, vt(lastRun, lastWord.end) + TAIL);
+  const end = Math.max(clock, vt(lastRun, lastWord.end) + tail);
 
   // 4. Every caption word on the video clock.
   const words: CaptionWord[] = W.map((w) => {

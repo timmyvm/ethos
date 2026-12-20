@@ -101,6 +101,11 @@ def spoken(token: str) -> list:
     return out
 
 
+# A tier's letter as the take says it (h02's vo_tts spells "Eff tier", "Ay tier", "Bee tier", "See tier", "Dee tier"
+# so Fraser never reads "uh tier"): before "tier", Whisper's word and the caption's letter are the same token.
+TIER_LETTER = {"eff": "f", "ef": "f", "f": "f", "ay": "a", "a": "a", "bee": "b", "b": "b", "see": "c", "sea": "c", "c": "c", "dee": "d", "d": "d"}
+
+
 def flat(tokens):
     """Spoken tokens of a list of written tokens, each tagged with its owner."""
     seq, owner = [], []
@@ -108,6 +113,10 @@ def flat(tokens):
         for s in spoken(tok):
             seq.append(s.replace("'", ""))
             owner.append(i)
+    for k in range(len(seq) - 1):
+        if seq[k + 1] in ("tier", "tear") and seq[k] in TIER_LETTER:
+            seq[k] = TIER_LETTER[seq[k]]
+            seq[k + 1] = "tier"
     return seq, owner
 
 
@@ -177,6 +186,20 @@ def main():
                 w = heard[hi]
                 starts[ci] = w.start if starts[ci] is None else min(starts[ci], w.start)
                 ends[ci] = w.end if ends[ci] is None else max(ends[ci], w.end)
+        # the same letters split another way ("a count" heard as "account"): the caption words share the heard span,
+        # each by its share of the letters
+        for op, i1, i2, j1, j2 in sm.get_opcodes():
+            if op != "replace" or "".join(cseq[i1:i2]) != "".join(hseq[j1:j2]):
+                continue
+            w0, w1 = heard[hown[j1]], heard[hown[j2 - 1]]
+            span, total, done = w1.end - w0.start, len("".join(cseq[i1:i2])), 0
+            for k in range(i1, i2):
+                ci = cown[k]
+                s0 = w0.start + span * done / total
+                done += len(cseq[k])
+                s1 = w0.start + span * done / total
+                starts[ci] = s0 if starts[ci] is None else min(starts[ci], s0)
+                ends[ci] = s1 if ends[ci] is None else max(ends[ci], s1)
         missed = [caption[i] for i in range(len(caption)) if starts[i] is None]
         # fill a missed word between its neighbours
         for i in range(len(caption)):

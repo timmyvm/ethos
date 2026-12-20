@@ -28,11 +28,11 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const OUT = join(ROOT, 'out');
 const LAUNCH = resolve(ROOT, '..', 'launch');
 const posts = JSON.parse(readFileSync(join(LAUNCH, 'posts.json'), 'utf8')).posts;
-const COMP = {walkthrough: 'Walkthrough', one_number: 'OneNumber', pov: 'Pov', answer_this: 'AnswerThis', demos_moment: 'DemosMoment', day_n: 'DayN', tip: 'Tip'};
+const COMP = {walkthrough: 'Walkthrough', one_number: 'OneNumber', pov: 'Pov', answer_this: 'AnswerThis', demos_moment: 'DemosMoment', day_n: 'DayN', tip: 'Tip', tier: 'TierList'};
 const FPS = 30;
 const CONCURRENCY = Number(process.env.RENDER_CONCURRENCY ?? 3);
 /** Cover frames, in seconds, where the first beat is fully in (default 1.0). */
-const COVER = {d04: 1.2, d11: 1.6, d15: 2.2, d21: 1.6, h01: 1.8};
+const COVER = {d04: 1.2, d11: 1.6, d15: 2.2, d21: 1.6, h01: 1.8, h02: 1.6};
 
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
@@ -67,14 +67,20 @@ function coverText(p, extra) {
     '',
     p.post_type === 'carousel'
       ? `Cover: slide 1. Cover text, if asked: ${p.cover_text}`
-      : `Cover: upload ${p.id}-cover.png where the app lets you; otherwise pick the frame at about 1 s. Cover text, if asked: ${p.cover_text}`,
+      : `Cover: upload ${p.id}-cover.png where the app lets you; otherwise pick the frame at about ${COVER[p.id] ?? 1} s. Cover text, if asked: ${p.cover_text}`,
     `TikTok caption: ${p.caption}`,
     `TikTok hashtags: ${tags(p.hashtags)}`,
   ];
   if (p.caption_ig) lines.push(`Instagram caption: ${p.caption_ig}`, `Instagram hashtags: ${tags(p.hashtags_ig ?? p.hashtags)}`);
   else lines.push('Instagram: not posted there');
   // posts.json ai_label_rule (review 1, L13): on wherever the sound holds AI audio, the voice or the bed
-  if (p.sound === 'vo' && p.tiktok_cut) {
+  if (p.sound === 'vo' && p.tiktok_cut?.card_line) {
+    // one take for both apps (h02): the TikTok file's end card prints card_line where the Instagram file prints "Link in bio"
+    lines.push(
+      "AI label: on, on both apps (the voice and the bed are generated: TikTok's AI-generated content setting, Instagram's AI info)",
+      `Sound: the voiceover and Ethos's own bed, mastered, the same in both files. TikTok: post ${p.tiktok_cut.file} (its end card reads "${p.tiktok_cut.card_line}"; the voice never says "Link in bio"). Instagram: post ${p.id}.mp4 (its end card reads "Link in bio").`,
+    );
+  } else if (p.sound === 'vo' && p.tiktok_cut) {
     // a post with a TikTok cut (h01): its voice ends before "Link in bio", which TikTok cannot honour yet (playbook.md section 1)
     lines.push(
       "AI label: on, on both apps (the voice and the bed are generated: TikTok's AI-generated content setting, Instagram's AI info)",
@@ -100,6 +106,7 @@ function coverText(p, extra) {
   } else {
     lines.push('AI label: off (your own voice).', 'Sound: your own take, as rendered.');
   }
+  if (p.pinned_reply) lines.push('', `Pinned reply (both apps): ${p.pinned_reply}`);
   if (p.note) lines.push('', `Note: ${p.note}`);
   if (extra) lines.push('', extra);
   return lines.join('\n') + '\n';
@@ -165,7 +172,8 @@ async function renderVideo(p) {
   }
   rmSync(raw, {force: true});
   if (p.tiktok_cut) {
-    // the TikTok file: the same post, the take ending in the silence after tiktok_cut.vo_ends_after (posts.json)
+    // the TikTok file: the same post, the take ending in the silence after tiktok_cut.vo_ends_after, or (h02) the same
+    // take with the end card's last line set to tiktok_cut.card_line (posts.json)
     const cutProps = {id: p.id, cut: 'tiktok'};
     const cutComp = await selectComposition({serveUrl: url, id: compId, inputProps: cutProps, ...common});
     const cutRaw = join(OUT, 'raw', `${p.id}-tiktok.mp4`);

@@ -22,7 +22,24 @@ const RELEASE = 0.4;
  * either silence), and its fade in, seconds (0.25 by default; 0 when the file fades itself in and must sound
  * from frame 0, h01's pickup); `hold`: video spans where the bed stays ducked as if words were spoken (h01's silences).
  */
-export const Sound: React.FC<{tl: Timeline; p: Post; bed?: {src: string; onsets: number[]; fadeIn?: number}; hold?: [number, number][]}> = ({tl, p, bed: own, hold = []}) => {
+export type Sfx = {src: string; at: number; volume: number};
+
+/**
+ * `sfx`: one-shot sounds on the video clock (h02's pickup ticks, drop toks, the flip's swish and the A's ding), each a
+ * file in public/ at its own linear volume. `levels`: the bed's open and ducked levels where a post wants them lower
+ * than the house's (h02's, about 3 dB under, so the drops come through). `shape`: [video s, dB] keyframes multiplied
+ * onto the bed, straight lines in dB between them and 0 dB outside them (h02's silence, where the held bar is kept flat
+ * and quiet instead of decaying, review 2).
+ */
+export const Sound: React.FC<{
+  tl: Timeline;
+  p: Post;
+  bed?: {src: string; onsets: number[]; fadeIn?: number};
+  hold?: [number, number][];
+  sfx?: Sfx[];
+  levels?: {open: number; under: number};
+  shape?: [number, number][];
+}> = ({tl, p, bed: own, hold = [], sfx = [], levels, shape = []}) => {
   const {durationInFrames} = useVideoConfig();
   if (p.sound !== 'vo' || !tl.file) return null;
   const end = durationInFrames / FPS;
@@ -46,12 +63,21 @@ export const Sound: React.FC<{tl: Timeline; p: Post; bed?: {src: string; onsets:
   // The bed ends on a fade, before a chord that would start in the last second and be cut (review 1, L5).
   const lastOnset = (own?.onsets ?? bedOnsets.onsets).filter((o) => o > end - 1.0 && o < end).pop();
   const fadeEnd = lastOnset !== undefined ? lastOnset - 0.05 : end;
+  const shaped = (t: number) => {
+    if (!shape.length || t <= shape[0][0] || t >= shape[shape.length - 1][0]) return 1;
+    const i = shape.findIndex((k) => k[0] > t);
+    const [t0, d0] = shape[i - 1];
+    const [t1, d1] = shape[i];
+    return 10 ** ((d0 + ((d1 - d0) * (t - t0)) / (t1 - t0)) / 20);
+  };
   const bed = (f: number) => {
     const t = f / FPS;
     const fin = own?.fadeIn ?? 0.25;
     const fadeIn = fin > 0 ? Math.min(1, t / fin) : 1;
     const fadeOut = Math.max(0, Math.min(1, (fadeEnd - t) / 0.8));
-    return (BED_OPEN + (BED_UNDER - BED_OPEN) * duck(t)) * fadeIn * fadeOut;
+    const open = levels?.open ?? BED_OPEN;
+    const under = levels?.under ?? BED_UNDER;
+    return (open + (under - open) * duck(t)) * fadeIn * fadeOut * shaped(t);
   };
   return (
     <>
@@ -61,6 +87,11 @@ export const Sound: React.FC<{tl: Timeline; p: Post; bed?: {src: string; onsets:
         </Sequence>
       ))}
       <Audio src={staticFile(own?.src ?? 'audio/music-bed.flac')} volume={bed} />
+      {sfx.map((s, i) => (
+        <Sequence key={`sfx${i}`} from={Math.max(0, Math.round(s.at * FPS))} layout="none">
+          <Audio src={staticFile(s.src)} volume={s.volume} />
+        </Sequence>
+      ))}
     </>
   );
 };

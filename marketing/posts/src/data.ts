@@ -13,6 +13,7 @@ import d23 from './vo/d23.json';
 import d26 from './vo/d26.json';
 import d30 from './vo/d30.json';
 import h01 from './vo/h01.json';
+import h02 from './vo/h02.json';
 
 // The posts come from marketing/launch/posts.json, the plan as data. This
 // project never retypes a line from it: hooks, stage lines, voiceover
@@ -32,7 +33,7 @@ export type Post = {
   id: string;
   /** null for a post off the 30-day calendar (the high-quality series, h01 on). */
   day: number | null;
-  format: 'walkthrough' | 'one_number' | 'pov' | 'answer_this' | 'demos_moment' | 'carousel' | 'day_n' | 'tip';
+  format: 'walkthrough' | 'one_number' | 'pov' | 'answer_this' | 'demos_moment' | 'carousel' | 'day_n' | 'tip' | 'tier';
   post_type: 'video' | 'carousel';
   platforms: string;
   hook: string;
@@ -46,10 +47,18 @@ export type Post = {
   sound: 'vo' | 'bed' | 'take' | 'photo_bed';
   prompt?: string;
   /**
-   * A second file for TikTok whose voice ends after this caption word (h01: "Store."), while TikTok's bio
-   * link waits for 1,000 followers (playbook.md section 1); the card still holds its 1.9 s.
+   * A second file for TikTok, while TikTok's bio link waits for 1,000 followers (playbook.md section 1): either its
+   * voice ends after `vo_ends_after` (h01: "Store."; the card still holds its 1.9 s), or the take is the same and the
+   * end card's last line reads `card_line` instead of "Link in bio" (h02: "speakethos.com").
    */
-  tiktok_cut?: {file: string; vo_ends_after: string};
+  tiktok_cut?: {file: string; vo_ends_after?: string; card_line?: string};
+  /** The reply to pin under the post (h02: the study's citation). */
+  pinned_reply?: string;
+  /**
+   * A voiced post's own lead (seconds of picture before the take starts) and tail (hold after the last word), where they
+   * differ from the house's 0.25 and 1.9 (src/timeline.ts LEAD, TAIL). h02, round 1: the voice on frame 2, a 1.2 s hold.
+   */
+  timing?: {lead?: number; tail?: number};
 };
 
 export const POSTS = (postsFile as unknown as {posts: Post[]}).posts;
@@ -65,7 +74,7 @@ export type VoWord = {i: number; text: string; start: number; end: number};
 export type Vo = {id: string; file: string; seconds: number; text: string; words: VoWord[]};
 
 /** Written by scripts/words.py from each take (faster-whisper small.en plus energy onsets). */
-export const VO: Record<string, Vo> = {d01, d02, d04, d06, d07, d11, d14, d15, d19, d21, d23, d26, d30, h01};
+export const VO: Record<string, Vo> = {d01, d02, d04, d06, d07, d11, d14, d15, d19, d21, d23, d26, d30, h01, h02};
 
 /** Lines of an on_screen_text: ' | ' separates them (posts.json schema). */
 export const lines = (s: string | null | undefined): string[] => (s ? s.split(' | ').map((l) => l.trim()) : []);

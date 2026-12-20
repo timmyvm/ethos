@@ -166,6 +166,19 @@ export const THEMES: Record<string, Theme> = {
   pov: {name: 'sky', centre: '#e9f6fd', edge: '#cde9f8', lead: '#1d6e9e', ...light},
   answer_this: {name: 'sun', centre: '#fff6dc', edge: '#ffe7a3', lead: '#9a6400', ...light},
   demos_moment: {name: 'mint', centre: '#e7f8f1', edge: '#c6ecdf', lead: '#177a62', ...light},
+  // h02 on: a tier list, screen-recorded: the dark theme's ground, flat (no radial), and its ink
+  tier: {
+    name: 'tier',
+    centre: '#121212',
+    edge: '#121212',
+    ink: '#f2f2f2',
+    muted: 'rgba(242, 242, 242, 0.62)',
+    accent: '#e6b48c',
+    lead: '#e6b48c',
+    pill: '#f2f2f2',
+    pillInk: C.ink,
+    dark: true,
+  },
   one_number: {
     name: 'dark',
     centre: '#1f1d1c',

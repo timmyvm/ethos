@@ -58,11 +58,14 @@ const GLUE: string[][] = [
   ['scores', 'it'],
 ];
 
+/** Extra words a post's captions never end a line or a page on, and extra runs never split (h02's `small`, `glue`). */
+type Rules = {small?: Set<string>; glue?: string[][]};
+
 /** glued[i]: word i and word i+1 belong together. */
-function glueOf(ws: CaptionWord[]): boolean[] {
+function glueOf(ws: CaptionWord[], extra: string[][] = []): boolean[] {
   const b = ws.map((w) => bare(w.text));
   const out = ws.map(() => false);
-  for (const g of GLUE) {
+  for (const g of [...GLUE, ...extra]) {
     for (let i = 0; i + g.length <= b.length; i++) {
       if (g.every((x, j) => b[i + j] === x)) for (let j = 0; j < g.length - 1; j++) out[i + j] = true;
     }
@@ -75,16 +78,16 @@ function glueOf(ws: CaptionWord[]): boolean[] {
 }
 
 /** Cost of a break after word i (a chunk's or a line's). */
-function breakCost(ws: CaptionWord[], glued: boolean[], i: number): number {
+function breakCost(ws: CaptionWord[], glued: boolean[], i: number, small?: Set<string>): number {
   const w = ws[i].text;
   if (ends(w)) return 0;
   if (glued[i]) return 60;
   let c = soft(w) ? 0.3 : 2.5;
-  if (SMALL.has(bare(w))) c += 6;
+  if (SMALL.has(bare(w)) || small?.has(bare(w))) c += 6;
   return c;
 }
 
-function chunk(tl: Timeline, m: Metrics, skip?: Set<number>): Chunk[] {
+function chunk(tl: Timeline, m: Metrics, skip?: Set<number>, SIZE = LAYOUT.captionSize, rules: Rules = {}): Chunk[] {
   const said = skip?.size ? tl.words.filter((w) => !skip.has(w.i)) : tl.words;
   const width = (ws: CaptionWord[], size: number) => m.width(ws.map((w) => w.text).join(' '), size, 800, TRACK);
   /** The best two rows (or one) for a chunk: balanced, broken at a phrase edge. */
@@ -98,7 +101,7 @@ function chunk(tl: Timeline, m: Metrics, skip?: Set<number>): Chunk[] {
       const wa = width(a, size);
       const wb = width(b, size);
       if (wa > LAYOUT.captionMaxW || wb > LAYOUT.captionMaxW) continue;
-      const cost = breakCost(ws, glued.slice(off), i - 1) * 40 + Math.abs(wa - wb) / 10;
+      const cost = breakCost(ws, glued.slice(off), i - 1, rules.small) * 40 + Math.abs(wa - wb) / 10;
       if (cost < bestCost) {
         bestCost = cost;
         best = [a, b];
@@ -123,7 +126,7 @@ function chunk(tl: Timeline, m: Metrics, skip?: Set<number>): Chunk[] {
   const out: {ws: CaptionWord[]; rows: CaptionWord[][]}[] = [];
   for (const ph of phrases) {
     const n = ph.length;
-    const glued = glueOf(ph);
+    const glued = glueOf(ph, rules.glue);
     const best: number[] = [0];
     const from: number[] = [0];
     const rowsAt: (CaptionWord[][] | null)[][] = [];
@@ -137,7 +140,7 @@ function chunk(tl: Timeline, m: Metrics, skip?: Set<number>): Chunk[] {
         if (!rows && part.length > 1) continue;
         const len = part.length;
         let cost = 0.6 * (len - 4) ** 2 + (len === 1 && n > 1 ? 6 : 0);
-        if (i < n) cost += breakCost(ph, glued, i - 1);
+        if (i < n) cost += breakCost(ph, glued, i - 1, rules.small);
         if (best[j] + cost < best[i]) {
           best[i] = best[j] + cost;
           from[i] = j;
@@ -169,12 +172,32 @@ function chunk(tl: Timeline, m: Metrics, skip?: Set<number>): Chunk[] {
 /**
  * `skip`: caption words (take indices) a drawing on the stage or the beat's own lines say instead (a scene's
  * `noCaptions`, h01's before and after, instruction and end card). `stops`: when those take over, so a chunk said
- * before one is gone by then, never standing with the drawing or the lines that replace it.
+ * before one is gone by then, never standing with the drawing or the lines that replace it. `bottom` and `size`: where
+ * the last line ends and the type's size (h02's tier list sets them in the top zone, 72 px, ending at y 530);
+ * `colorOf`: a word's own colour (h02's tier letters in their row's colour), else the ink or a number's accent.
+ * `small` and `glue`: a post's own additions to SMALL and GLUE (h02, round 1: never a page ending on "when" or "then",
+ * never "three" apart from "friendly faces"), kept per post so the other posts' reviewed pages never move.
+ * `pair`: a line never stands on one word while the rest of it is still to come (h02, review 2: "of", "for", "Mirror",
+ * "and", "Talk" flashed alone): a line's second word arrives with its first when it is said within `pair` seconds of
+ * it. Off unless a post sets it.
  */
-export const Captions: React.FC<{tl: Timeline; metrics: Metrics; from: number; theme: Theme; skip?: Set<number>; stops?: number[]}> = ({tl, metrics, from, theme, skip, stops = []}) => {
+export const Captions: React.FC<{
+  tl: Timeline;
+  metrics: Metrics;
+  from: number;
+  theme: Theme;
+  skip?: Set<number>;
+  stops?: number[];
+  bottom?: number;
+  size?: number;
+  colorOf?: (w: CaptionWord) => string | undefined;
+  small?: string[];
+  glue?: string[][];
+  pair?: number;
+}> = ({tl, metrics, from, theme, skip, stops = [], bottom = LAYOUT.typeBottom, size = LAYOUT.captionSize, colorOf, small, glue, pair}) => {
   const frame = useCurrentFrame();
   const t = frame / FPS;
-  const chunks = useMemo(() => chunk(tl, metrics, skip), [tl, metrics, skip]);
+  const chunks = useMemo(() => chunk(tl, metrics, skip, size, {small: small ? new Set(small) : undefined, glue}), [tl, metrics, skip, size, small, glue]);
   if (t < from) return null;
   const until = (x: Chunk) => Math.min(x.t1, ...stops.filter((s) => s > x.t0));
   const c = chunks.find((x) => t >= x.t0 - 1 / FPS / 2 && t < until(x));
@@ -183,7 +206,7 @@ export const Captions: React.FC<{tl: Timeline; metrics: Metrics; from: number; t
   const lastW = c.words[c.words.length - 1];
   if (c.t0 < from && lastW.t + (lastW.end - lastW.start) <= from) return null;
   const lh = c.size * LH;
-  const top = LAYOUT.typeBottom - c.rows.length * lh;
+  const top = bottom - c.rows.length * lh;
   // A chunk already under way when the hook leaves comes in whole, with one arrival.
   const late = c.t0 < from;
   const fIn = late ? Math.min(1, (t - from) / 0.2) : 1;
@@ -205,12 +228,14 @@ export const Captions: React.FC<{tl: Timeline; metrics: Metrics; from: number; t
       {c.rows.map((row, r) => (
         <div key={r} style={{height: lh, textAlign: 'center', whiteSpace: 'pre'}}>
           {row.map((w, j) => {
-            const f = frame - Math.round(w.t * FPS);
+            // a line's second word comes in with its first when it follows within `pair` seconds
+            const at = pair !== undefined && j === 1 && w.t - row[0].t <= pair ? row[0].t : w.t;
+            const f = frame - Math.round(at * FPS);
             const shown = f >= 0;
             const s = shown ? spring({frame: f + 0.5, fps: FPS, from: 0.7, to: 1, config: {stiffness: 400, damping: 17, mass: 1}}) : 0.7;
             const opacity = shown ? Math.min(1, 0.35 + 0.5 * f) : 0;
             const rise = ((1 - s) / 0.3) * 8;
-            const color = /\d/.test(w.text) ? theme.accent : theme.ink;
+            const color = colorOf?.(w) ?? (/\d/.test(w.text) ? theme.accent : theme.ink);
             return (
               <React.Fragment key={w.i}>
                 {j > 0 ? ' ' : null}

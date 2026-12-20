@@ -4,6 +4,7 @@ import {CarouselSlide, CarouselProps} from './Carousel';
 import {post, POSTS} from './data';
 import {DayNProps, DayNVideo, dayNLength, SAMPLE_DAY} from './DayN';
 import {PostProps, PostVideo} from './Post';
+import {TierListVideo, TierProps} from './TierList';
 import {timeline} from './timeline';
 import {FPS, H, W} from './tokens';
 import './fonts';
@@ -44,6 +45,17 @@ export const RemotionRoot: React.FC = () => (
         calculateMetadata={length}
       />
     ))}
+    <Composition
+      id="TierList"
+      component={TierListVideo}
+      width={W}
+      height={H}
+      fps={FPS}
+      durationInFrames={300}
+      defaultProps={{id: first('tier')} satisfies TierProps}
+      // one take serves both of a tier list's files (h02): the TikTok cut changes only the end card's last line
+      calculateMetadata={({props}) => ({durationInFrames: Math.ceil(timeline(post(props.id), false).end * FPS)})}
+    />
     <Composition
       id="DayN"
       component={DayNVideo}

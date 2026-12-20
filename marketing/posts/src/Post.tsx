@@ -13,8 +13,8 @@ import {Sound} from './Sound';
 import {Timeline, timeline, wordTime} from './timeline';
 import {C, EDGE, FPS, groundOf, LAYOUT, SHADOW, Theme, themeOf, TONE, W} from './tokens';
 
-/** `cover`: the still for the post's cover, drawn without captions. */
-export type PostProps = {id: string; cover?: boolean};
+/** `cover`: the still for the post's cover, drawn without captions. `cut: 'tiktok'`: the post's TikTok file (posts.json `tiktok_cut`). */
+export type PostProps = {id: string; cover?: boolean; cut?: 'tiktok'};
 
 const MOVE = 0.55; // s an element takes to move to its next place
 /**
@@ -32,6 +32,17 @@ export function cueTime(cue: Cue | undefined, base: number, tl: Timeline): numbe
   if (typeof cue === 'number') return base + cue;
   if ('word' in cue) return wordTime(tl, cue.word, cue.n ?? 1) + (cue.dt ?? 0);
   return tl.starts[cue.scene] + (cue.dt ?? 0);
+}
+
+/** Whether the take, as this cut has it, says a cue's word (a TikTok cut drops the words after its end). */
+function cueSaid(cue: Cue | null | undefined, tl: Timeline): boolean {
+  if (!cue || typeof cue === 'number' || !('word' in cue)) return true;
+  try {
+    wordTime(tl, cue.word, cue.n ?? 1);
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 const lerpBox = (a: Box, b: Box, p: number): Box => ({x: lerp(a.x, b.x, p), y: lerp(a.y, b.y, p), w: lerp(a.w, b.w, p), h: lerp(a.h, b.h, p)});
@@ -53,12 +64,13 @@ export function clipAt(el: El, t: number, base: number, tl: Timeline): number {
 
 type Live = {el: El; prev?: El; box: Box; opacity: number; blur: number; scale: number; k: number; base: number; enterT: number};
 
-export const PostVideo: React.FC<PostProps> = ({id, cover}) => {
+export const PostVideo: React.FC<PostProps> = ({id, cover, cut}) => {
   const p: PostT = post(id);
   const dir = DIRECTION[id];
   if (!dir) throw new Error(`No direction for ${id} in src/direction.ts`);
-  const tl = useMemo(() => timeline(p), [p]);
-  return <PostStage p={p} dir={dir} tl={tl} captions={p.sound === 'vo'} cover={!!cover} sound={<Sound tl={tl} p={p} />} />;
+  const tl = useMemo(() => timeline(p, cut === 'tiktok'), [p, cut]);
+  const hold = useMemo(() => (dir.duckHold ?? []).map(([a, b]): [number, number] => [cueTime(a, 0, tl)!, cueTime(b, 0, tl)!]), [dir, tl]);
+  return <PostStage p={p} dir={dir} tl={tl} captions={p.sound === 'vo'} cover={!!cover} sound={<Sound tl={tl} p={p} bed={dir.bed} hold={hold} />} />;
 };
 
 /**
@@ -83,8 +95,15 @@ export const PostStage: React.FC<{p: PostT; dir: Direction; tl: Timeline; captio
   if (scenes.length !== (p.beats ?? []).length) throw new Error(`${id}: ${scenes.length} scenes for ${(p.beats ?? []).length} beats`);
   const theme = themeOf(p.format);
   const layouts: Layout[] | null = useMemo(
-    () => (metrics ? scenes.map((s, k) => layoutScene(p, k, s, metrics, {captions, cover, theme})) : null),
-    [metrics, scenes, p, captions, cover, theme],
+    () =>
+      metrics
+        ? scenes.map((s, k) => {
+            // a line cued on a word this cut does not say is not set (h01's "Link in bio" in the TikTok file)
+            const drop = (s.lineAt ?? []).map((c, i) => (cueSaid(c, tl) ? -1 : i)).filter((i) => i >= 0);
+            return layoutScene(p, k, s, metrics, {captions, cover, theme, drop});
+          })
+        : null,
+    [metrics, scenes, p, captions, cover, theme, tl],
   );
   // the scene each element's run of scenes starts in
   const runStart = useMemo(() => {
@@ -98,6 +117,20 @@ export const PostStage: React.FC<{p: PostT; dir: Direction; tl: Timeline; captio
       return out;
     });
   }, [scenes]);
+
+  // the caption words a beat's drawing or its own lines say instead, and when the captions before them must be gone
+  const {skip, stops} = useMemo(() => {
+    const out = new Set<number>();
+    const at: number[] = [];
+    scenes.forEach((sc, j) => {
+      const sp = tl.span[j];
+      if (!sc.noCaptions || !sp) return;
+      const from = sc.noCaptions === true ? null : cueTime(sc.noCaptions.from, tl.starts[j], tl)!;
+      for (let i = sp[0]; i <= sp[1]; i++) if (from === null || tl.words[i].t >= from - 0.01) out.add(i);
+      at.push(from ?? tl.starts[j]);
+    });
+    return {skip: out, stops: at};
+  }, [scenes, tl]);
 
   if (!metrics || !layouts) return <AbsoluteFill style={{background: groundOf(theme)}} />;
 
@@ -161,12 +194,12 @@ export const PostStage: React.FC<{p: PostT; dir: Direction; tl: Timeline; captio
 
   return (
     <AbsoluteFill style={{background: groundOf(theme), fontFamily: FONT, color: theme.ink, overflow: 'hidden'}}>
-      <StageText t={t} k={k} scenes={scenes} layouts={layouts} starts={starts} p={p} theme={theme} hookEnd={hookEnd} />
+      <StageText t={t} k={k} scenes={scenes} layouts={layouts} starts={starts} p={p} theme={theme} hookEnd={hookEnd} tl={tl} />
       {live.map((l) => (
         <Element key={`${l.el.key}-${l.k}`} l={l} t={t} tl={tl} scenes={scenes} starts={starts} theme={theme} />
       ))}
       <ExampleLabel t={t} k={k} on={exampleOn} wasOn={app(scenes[k - 1])} starts={starts} theme={theme} y={layouts[k].exampleY} wasY={layouts[k - 1]?.exampleY} />
-      {captions && !cover ? <Captions tl={tl} metrics={metrics} from={hookEnd} theme={theme} /> : null}
+      {captions && !cover ? <Captions tl={tl} metrics={metrics} from={hookEnd} theme={theme} skip={skip} stops={stops} /> : null}
       {sound}
       {overlay}
     </AbsoluteFill>
@@ -185,7 +218,7 @@ function richRow(text: string, base: string, theme: Theme): React.ReactNode {
 }
 
 /** The beat's on_screen_text as type: the hook is on screen from frame 0; on a voiced post it leaves at `hookEnd` for the captions. */
-const StageText: React.FC<{t: number; k: number; scenes: Scene[]; layouts: Layout[]; starts: number[]; p: PostT; theme: Theme; hookEnd: number}> = ({
+const StageText: React.FC<{t: number; k: number; scenes: Scene[]; layouts: Layout[]; starts: number[]; p: PostT; theme: Theme; hookEnd: number; tl: Timeline}> = ({
   t,
   k,
   scenes,
@@ -194,6 +227,7 @@ const StageText: React.FC<{t: number; k: number; scenes: Scene[]; layouts: Layou
   p,
   theme,
   hookEnd,
+  tl,
 }) => {
   const beats = p.beats!;
   const textOf = (j: number) => layouts[j].rows.map((r) => r.text).join('|');
@@ -219,26 +253,35 @@ const StageText: React.FC<{t: number; k: number; scenes: Scene[]; layouts: Layou
     <>
       {blocks.map(({j, style}) => (
         <div key={j} style={{position: 'absolute', inset: 0, transformOrigin: '50% 38%', ...style}}>
-          {layouts[j].rows.map((r, i) => (
-            <div
-              key={i}
-              style={{
-                position: 'absolute',
-                left: 0,
-                width: W,
-                top: r.y,
-                textAlign: 'center',
-                fontSize: r.style.size,
-                fontWeight: r.style.weight,
-                lineHeight: r.style.lh ?? 1.15,
-                letterSpacing: `${r.style.track ?? -0.012}em`,
-                color: r.style.color,
-                whiteSpace: 'pre',
-              }}
-            >
-              {richRow(r.text, r.style.color, theme)}
-            </div>
-          ))}
+          {layouts[j].rows.map((r, i) => {
+            // a line on its own cue arrives then, in its place in the block (h01's instruction and end card)
+            const cue = scenes[j].lineAt?.[r.line];
+            const A = cue ? arrive(t, cueTime(cue, starts[j], tl)!, {dur: 0.26, blur: 14, scale: 0.97}) : null;
+            if (A && A.opacity <= 0) return null;
+            return (
+              <div
+                key={i}
+                style={{
+                  position: 'absolute',
+                  left: 0,
+                  width: W,
+                  top: r.y,
+                  textAlign: 'center',
+                  fontSize: r.style.size,
+                  fontWeight: r.style.weight,
+                  lineHeight: r.style.lh ?? 1.15,
+                  letterSpacing: `${r.style.track ?? -0.012}em`,
+                  color: r.style.color,
+                  whiteSpace: 'pre',
+                  ...(A
+                    ? {opacity: A.opacity, transform: `translateY(${A.dy}px) scale(${A.scale})`, transformOrigin: '50% 60%', filter: A.blur > 0.05 ? `blur(${A.blur}px)` : undefined}
+                    : {}),
+                }}
+              >
+                {richRow(r.text, r.style.color, theme)}
+              </div>
+            );
+          })}
         </div>
       ))}
     </>
@@ -272,7 +315,20 @@ const Element: React.FC<{l: Live; t: number; tl: Timeline; scenes: Scene[]; star
     const p = clamp01((t - starts[l.k]) / 0.7);
     return (
       <div style={{position: 'absolute', left: box.x, top: box.y, width: box.w, height: box.h, ...fx}}>
-        <Draw w={box.w} h={box.h} props={el.props ?? {}} prev={l.prev?.props} p={easeInOutCubic(p)} t={sceneT} len={sceneLen} since={t - l.base} age={t - l.enterT} theme={theme} />
+        <Draw
+          w={box.w}
+          h={box.h}
+          props={el.props ?? {}}
+          prev={l.prev?.props}
+          p={easeInOutCubic(p)}
+          t={sceneT}
+          len={sceneLen}
+          since={t - l.base}
+          age={t - l.enterT}
+          theme={theme}
+          tl={tl}
+          vt={t}
+        />
       </div>
     );
   }
@@ -375,6 +431,7 @@ const Element: React.FC<{l: Live; t: number; tl: Timeline; scenes: Scene[]; star
   const inner = (
     <>
       <Media src={src} px={el.px!} frame={frameNo} style={media} />
+      {el.veil ? <Veil el={el} box={box} v={v} t={t} at={cueTime(el.veil.at, starts[l.k], tl) ?? -1} /> : null}
       {[...(el.ring ? [el.ring] : []), ...(el.rings ?? [])].map((r, i) => (
         <Ring key={i} el={el} ring={r} box={box} v={v} t={t} at={cueTime(r.at, starts[l.k], tl) ?? starts[l.k] + 0.3} />
       ))}
@@ -497,6 +554,27 @@ function fadeMask([top, bottom]: [number, number]): React.CSSProperties {
   const mask = `linear-gradient(to bottom, transparent 0, transparent ${a}px, #000 ${b}px, #000 calc(100% - ${c}px), transparent calc(100% - ${d}px), transparent 100%)`;
   return {WebkitMaskImage: mask, maskImage: mask};
 }
+
+/**
+ * A veil of the stage's white over a region of a capture, holes cut where the marks the beat is about stand
+ * (h01's Hear it back: the pink filler ticks fall back, the green and grey pause marks read). Even-odd fill, so
+ * each hole is the mark's own pixels and the capture is never repainted.
+ */
+const Veil: React.FC<{el: El; box: Box; v: View; t: number; at: number}> = ({el, box, v, t, at}) => {
+  const V = el.veil!;
+  const q = easeInOutCubic(clamp01((t - at) / 0.35));
+  if (q <= 0) return null;
+  const rect = (r: Box) => {
+    const a = project(el, box, v, r.x, r.y);
+    const b = project(el, box, v, r.x + r.w, r.y + r.h);
+    return `M${a.x},${a.y}H${b.x}V${b.y}H${a.x}Z`;
+  };
+  return (
+    <svg style={{position: 'absolute', left: 0, top: 0, width: box.w, height: box.h, overflow: 'visible', pointerEvents: 'none'}}>
+      <path d={[V.box, ...V.holes].map(rect).join('')} fill="#ffffff" fillOpacity={(V.opacity ?? 0.55) * q} fillRule="evenodd" />
+    </svg>
+  );
+};
 
 /** A ring on a region of a card: the app's moment mark, terracotta-500. */
 const Ring: React.FC<{el: El; ring: RingT; box: Box; v: View; t: number; at: number}> = ({el, ring, box, v, t, at}) => {

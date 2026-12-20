@@ -1,0 +1,494 @@
+{
+ "id": "h01",
+ "file": "audio/vo/h01.m4a",
+ "seconds": 33.158,
+ "text": "Stop pausing mid-sentence. Need a second to think? Take it at a full stop. It comes down to one thing. The people. It comes down to one thing. The people. Same words, same silence. The first sounds lost, the second sounds like you meant it. Next time you need a second, finish the sentence, then count to two. Ethos marks every pause over a second. Green ones score, grey ones cost you. Ethos, free on the App Store. Link in bio.",
+ "words": [
+  {
+   "i": 0,
+   "text": "Stop",
+   "start": 0.0,
+   "end": 0.32
+  },
+  {
+   "i": 1,
+   "text": "pausing",
+   "start": 0.32,
+   "end": 0.74
+  },
+  {
+   "i": 2,
+   "text": "mid-sentence.",
+   "start": 0.74,
+   "end": 1.5
+  },
+  {
+   "i": 3,
+   "text": "Need",
+   "start": 1.86,
+   "end": 2.02
+  },
+  {
+   "i": 4,
+   "text": "a",
+   "start": 2.02,
+   "end": 2.18
+  },
+  {
+   "i": 5,
+   "text": "second",
+   "start": 2.18,
+   "end": 2.34
+  },
+  {
+   "i": 6,
+   "text": "to",
+   "start": 2.34,
+   "end": 2.54
+  },
+  {
+   "i": 7,
+   "text": "think?",
+   "start": 2.54,
+   "end": 2.78
+  },
+  {
+   "i": 8,
+   "text": "Take",
+   "start": 3.16,
+   "end": 3.34
+  },
+  {
+   "i": 9,
+   "text": "it",
+   "start": 3.34,
+   "end": 3.54
+  },
+  {
+   "i": 10,
+   "text": "at",
+   "start": 3.785,
+   "end": 3.86
+  },
+  {
+   "i": 11,
+   "text": "a",
+   "start": 3.86,
+   "end": 4.0
+  },
+  {
+   "i": 12,
+   "text": "full",
+   "start": 4.0,
+   "end": 4.18
+  },
+  {
+   "i": 13,
+   "text": "stop.",
+   "start": 4.18,
+   "end": 4.52
+  },
+  {
+   "i": 14,
+   "text": "It",
+   "start": 5.315,
+   "end": 5.4
+  },
+  {
+   "i": 15,
+   "text": "comes",
+   "start": 5.4,
+   "end": 5.64
+  },
+  {
+   "i": 16,
+   "text": "down",
+   "start": 5.64,
+   "end": 5.92
+  },
+  {
+   "i": 17,
+   "text": "to",
+   "start": 5.92,
+   "end": 6.1
+  },
+  {
+   "i": 18,
+   "text": "one",
+   "start": 6.1,
+   "end": 6.42
+  },
+  {
+   "i": 19,
+   "text": "thing.",
+   "start": 7.98,
+   "end": 8.06
+  },
+  {
+   "i": 20,
+   "text": "The",
+   "start": 8.69,
+   "end": 8.76
+  },
+  {
+   "i": 21,
+   "text": "people.",
+   "start": 8.76,
+   "end": 9.12
+  },
+  {
+   "i": 22,
+   "text": "It",
+   "start": 9.98,
+   "end": 10.1
+  },
+  {
+   "i": 23,
+   "text": "comes",
+   "start": 10.1,
+   "end": 10.34
+  },
+  {
+   "i": 24,
+   "text": "down",
+   "start": 10.34,
+   "end": 10.62
+  },
+  {
+   "i": 25,
+   "text": "to",
+   "start": 10.62,
+   "end": 10.82
+  },
+  {
+   "i": 26,
+   "text": "one",
+   "start": 10.82,
+   "end": 11.12
+  },
+  {
+   "i": 27,
+   "text": "thing.",
+   "start": 11.12,
+   "end": 11.48
+  },
+  {
+   "i": 28,
+   "text": "The",
+   "start": 13.0,
+   "end": 13.08
+  },
+  {
+   "i": 29,
+   "text": "people.",
+   "start": 13.08,
+   "end": 13.42
+  },
+  {
+   "i": 30,
+   "text": "Same",
+   "start": 14.18,
+   "end": 14.46
+  },
+  {
+   "i": 31,
+   "text": "words,",
+   "start": 14.46,
+   "end": 14.78
+  },
+  {
+   "i": 32,
+   "text": "same",
+   "start": 15.03,
+   "end": 15.24
+  },
+  {
+   "i": 33,
+   "text": "silence.",
+   "start": 15.24,
+   "end": 15.66
+  },
+  {
+   "i": 34,
+   "text": "The",
+   "start": 16.26,
+   "end": 16.38
+  },
+  {
+   "i": 35,
+   "text": "first",
+   "start": 16.38,
+   "end": 16.68
+  },
+  {
+   "i": 36,
+   "text": "sounds",
+   "start": 16.68,
+   "end": 17.08
+  },
+  {
+   "i": 37,
+   "text": "lost,",
+   "start": 17.08,
+   "end": 17.48
+  },
+  {
+   "i": 38,
+   "text": "the",
+   "start": 17.92,
+   "end": 18.1
+  },
+  {
+   "i": 39,
+   "text": "second",
+   "start": 18.1,
+   "end": 18.48
+  },
+  {
+   "i": 40,
+   "text": "sounds",
+   "start": 18.78,
+   "end": 18.94
+  },
+  {
+   "i": 41,
+   "text": "like",
+   "start": 18.94,
+   "end": 19.16
+  },
+  {
+   "i": 42,
+   "text": "you",
+   "start": 19.16,
+   "end": 19.32
+  },
+  {
+   "i": 43,
+   "text": "meant",
+   "start": 19.32,
+   "end": 19.54
+  },
+  {
+   "i": 44,
+   "text": "it.",
+   "start": 19.54,
+   "end": 19.82
+  },
+  {
+   "i": 45,
+   "text": "Next",
+   "start": 20.21,
+   "end": 20.42
+  },
+  {
+   "i": 46,
+   "text": "time",
+   "start": 20.42,
+   "end": 20.64
+  },
+  {
+   "i": 47,
+   "text": "you",
+   "start": 20.64,
+   "end": 20.8
+  },
+  {
+   "i": 48,
+   "text": "need",
+   "start": 20.8,
+   "end": 20.96
+  },
+  {
+   "i": 49,
+   "text": "a",
+   "start": 20.96,
+   "end": 21.1
+  },
+  {
+   "i": 50,
+   "text": "second,",
+   "start": 21.1,
+   "end": 21.44
+  },
+  {
+   "i": 51,
+   "text": "finish",
+   "start": 21.72,
+   "end": 21.98
+  },
+  {
+   "i": 52,
+   "text": "the",
+   "start": 21.98,
+   "end": 22.22
+  },
+  {
+   "i": 53,
+   "text": "sentence,",
+   "start": 22.22,
+   "end": 22.64
+  },
+  {
+   "i": 54,
+   "text": "then",
+   "start": 22.92,
+   "end": 23.18
+  },
+  {
+   "i": 55,
+   "text": "count",
+   "start": 23.18,
+   "end": 23.46
+  },
+  {
+   "i": 56,
+   "text": "to",
+   "start": 23.46,
+   "end": 23.68
+  },
+  {
+   "i": 57,
+   "text": "two.",
+   "start": 23.68,
+   "end": 23.92
+  },
+  {
+   "i": 58,
+   "text": "Ethos",
+   "start": 24.485,
+   "end": 24.9
+  },
+  {
+   "i": 59,
+   "text": "marks",
+   "start": 24.9,
+   "end": 25.14
+  },
+  {
+   "i": 60,
+   "text": "every",
+   "start": 25.395,
+   "end": 25.66
+  },
+  {
+   "i": 61,
+   "text": "pause",
+   "start": 25.66,
+   "end": 26.02
+  },
+  {
+   "i": 62,
+   "text": "over",
+   "start": 26.02,
+   "end": 26.38
+  },
+  {
+   "i": 63,
+   "text": "a",
+   "start": 26.38,
+   "end": 26.58
+  },
+  {
+   "i": 64,
+   "text": "second.",
+   "start": 26.58,
+   "end": 26.9
+  },
+  {
+   "i": 65,
+   "text": "Green",
+   "start": 27.44,
+   "end": 27.6
+  },
+  {
+   "i": 66,
+   "text": "ones",
+   "start": 27.6,
+   "end": 27.84
+  },
+  {
+   "i": 67,
+   "text": "score,",
+   "start": 27.84,
+   "end": 28.22
+  },
+  {
+   "i": 68,
+   "text": "grey",
+   "start": 28.735,
+   "end": 28.88
+  },
+  {
+   "i": 69,
+   "text": "ones",
+   "start": 28.88,
+   "end": 29.2
+  },
+  {
+   "i": 70,
+   "text": "cost",
+   "start": 29.2,
+   "end": 29.5
+  },
+  {
+   "i": 71,
+   "text": "you.",
+   "start": 29.5,
+   "end": 29.78
+  },
+  {
+   "i": 72,
+   "text": "Ethos,",
+   "start": 30.25,
+   "end": 30.68
+  },
+  {
+   "i": 73,
+   "text": "free",
+   "start": 30.8,
+   "end": 31.0
+  },
+  {
+   "i": 74,
+   "text": "on",
+   "start": 31.0,
+   "end": 31.2
+  },
+  {
+   "i": 75,
+   "text": "the",
+   "start": 31.2,
+   "end": 31.3
+  },
+  {
+   "i": 76,
+   "text": "App",
+   "start": 31.3,
+   "end": 31.48
+  },
+  {
+   "i": 77,
+   "text": "Store.",
+   "start": 31.48,
+   "end": 31.76
+  },
+  {
+   "i": 78,
+   "text": "Link",
+   "start": 32.125,
+   "end": 32.3
+  },
+  {
+   "i": 79,
+   "text": "in",
+   "start": 32.3,
+   "end": 32.54
+  },
+  {
+   "i": 80,
+   "text": "bio.",
+   "start": 32.54,
+   "end": 32.78
+  }
+ ]
+}

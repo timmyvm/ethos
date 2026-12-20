@@ -12,6 +12,7 @@ import d21 from './vo/d21.json';
 import d23 from './vo/d23.json';
 import d26 from './vo/d26.json';
 import d30 from './vo/d30.json';
+import h01 from './vo/h01.json';
 
 // The posts come from marketing/launch/posts.json, the plan as data. This
 // project never retypes a line from it: hooks, stage lines, voiceover
@@ -29,8 +30,9 @@ export type Beat = {
 export type Slide = {n: number; visual: unknown; on_screen_text: string};
 export type Post = {
   id: string;
-  day: number;
-  format: 'walkthrough' | 'one_number' | 'pov' | 'answer_this' | 'demos_moment' | 'carousel' | 'day_n';
+  /** null for a post off the 30-day calendar (the high-quality series, h01 on). */
+  day: number | null;
+  format: 'walkthrough' | 'one_number' | 'pov' | 'answer_this' | 'demos_moment' | 'carousel' | 'day_n' | 'tip';
   post_type: 'video' | 'carousel';
   platforms: string;
   hook: string;
@@ -43,6 +45,11 @@ export type Post = {
   cover_text: string;
   sound: 'vo' | 'bed' | 'take' | 'photo_bed';
   prompt?: string;
+  /**
+   * A second file for TikTok whose voice ends after this caption word (h01: "Store."), while TikTok's bio
+   * link waits for 1,000 followers (playbook.md section 1); the card still holds its 1.9 s.
+   */
+  tiktok_cut?: {file: string; vo_ends_after: string};
 };
 
 export const POSTS = (postsFile as unknown as {posts: Post[]}).posts;
@@ -58,7 +65,7 @@ export type VoWord = {i: number; text: string; start: number; end: number};
 export type Vo = {id: string; file: string; seconds: number; text: string; words: VoWord[]};
 
 /** Written by scripts/words.py from each take (faster-whisper small.en plus energy onsets). */
-export const VO: Record<string, Vo> = {d01, d02, d04, d06, d07, d11, d14, d15, d19, d21, d23, d26, d30};
+export const VO: Record<string, Vo> = {d01, d02, d04, d06, d07, d11, d14, d15, d19, d21, d23, d26, d30, h01};
 
 /** Lines of an on_screen_text: ' | ' separates them (posts.json schema). */
 export const lines = (s: string | null | undefined): string[] => (s ? s.split(' | ').map((l) => l.trim()) : []);

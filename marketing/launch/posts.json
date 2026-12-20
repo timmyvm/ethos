@@ -4,9 +4,9 @@
   "branch": "wt-launch-posts (from f8e03e9d)",
   "about": "The 30 posts of the faceless launch, as data for the renderer in marketing/posts. marketing/launch/plan.md is the same calendar in words; marketing/launch/playbook.md is how to post them. Every claim traces to facts (file:line in this branch). Day 1 is whatever date Timothy posts d01.",
   "schema": {
-    "id": "d01 to d30",
+    "id": "d01 to d30; h01 on: the one-a-day high-quality series (series \"hq\", day null), off the 30-day calendar",
     "day": "1 to 30, counted from the day d01 goes up",
-    "format": "walkthrough | one_number | pov | answer_this | demos_moment | carousel | day_n",
+    "format": "walkthrough | one_number | pov | answer_this | demos_moment | carousel | day_n | tip (one move, heard as a before and after, then the app: the white stage)",
     "post_type": "video (1080x1920, 30 fps) | carousel (1080x1350 slides)",
     "platforms": "tiktok | reels | both. For a carousel, both means an Instagram carousel post plus the same slides as a TikTok photo post",
     "seconds": "planned length; null for carousels. Voiced posts are planned at about 2.75 spoken words a second and re-timed from the real voiceover's word starts, as the ad is (marketing/video/README.md)",
@@ -3237,6 +3237,159 @@
         "#publicspeaking",
         "#speakingtips"
       ]
+    },
+    {
+      "id": "h01",
+      "day": null,
+      "series": "hq",
+      "format": "tip",
+      "platforms": "both",
+      "hook": "Stop pausing mid-sentence",
+      "beats": [
+        {
+          "t_start": 0,
+          "t_end": 1.8,
+          "visual": "stage",
+          "clip": "the stalled line \"It comes down to one\" in the payoff band at about 71 px, a band in Hear it back's mid-sentence stone at full strength (stone-400) growing after \"one\" from frame 0, its tenths counting 0.2s to 1.4s under it as beat 3's do and reaching 1.4s as the hook's voice ends",
+          "draw": "pause line: stall",
+          "on_screen_text": "Stop pausing mid-sentence",
+          "vo": "Stop pausing mid-sentence."
+        },
+        {
+          "t_start": 1.8,
+          "t_end": 5.4,
+          "visual": [
+            "stage",
+            "app:cap/sheet-hear.jpg (the ad's round 1 Every number sheet, the made-up account's 124-word take; README \"Captures\")"
+          ],
+          "clip": "\"thing.\" lands on \"Take\", its full stop drops in the accent on \"stop.\", the block slides after the stop and turns sage; then the key, the sage swatch and \"between sentences\" set from the capture's own pixels",
+          "draw": "pause line: land",
+          "on_screen_text": null,
+          "vo": "Need a second to think? Take it at a full stop."
+        },
+        {
+          "t_start": 5.4,
+          "t_end": 9.6,
+          "visual": [
+            "stage",
+            "app:cap/sheet-hear.jpg (the ad's round 1 Every number sheet, the made-up account's 124-word take; README \"Captures\")"
+          ],
+          "clip": "BEFORE: the legend's grey swatch and \"mid-sentence\" over the line, each word lighting on its onset; a grey block grows in the gap after \"one\" while 1.4s counts up in tenths. The burned captions step aside: the line is the caption",
+          "draw": "pause line: before",
+          "on_screen_text": "mid-sentence",
+          "vo": "It comes down to one thing. The people."
+        },
+        {
+          "t_start": 9.6,
+          "t_end": 13.8,
+          "visual": [
+            "stage",
+            "app:cap/sheet-hear.jpg (the ad's round 1 Every number sheet, the made-up account's 124-word take; README \"Captures\")"
+          ],
+          "clip": "AFTER: the legend's sage swatch and \"between sentences\"; the same words lighting the same way, the block sage and growing after \"thing.\" while 1.4s counts up again. Captions step aside",
+          "draw": "pause line: after",
+          "on_screen_text": "between sentences",
+          "vo": "It comes down to one thing. The people."
+        },
+        {
+          "t_start": 13.8,
+          "t_end": 18.6,
+          "visual": "stage",
+          "clip": "both stacked, before over after, aligned on \"one\": \"one [grey] thing.\" and \"one thing. [sage]\", both blocks the same width with 1.4s under each; the grey one dims on \"lost\", the sage one brightens on \"meant\"; no line of its own (the two 1.4s labels say it), the captions over it",
+          "draw": "pause line: both",
+          "on_screen_text": null,
+          "vo": "Same words, same silence. The first sounds lost, the second sounds like you meant it."
+        },
+        {
+          "t_start": 18.6,
+          "t_end": 22.8,
+          "visual": "stage",
+          "clip": "the after line alone; its full stop drops in the accent on \"finish\"; in the sage gap two ticks, 1 and 2, a second apart, the second on \"two.\". Captioned up to \"finish\"; from there its two lines are typed where the captions stand, each on its word, and held",
+          "draw": "pause line: count",
+          "on_screen_text": "Finish the sentence. | Count to two.",
+          "vo": "Next time you need a second, finish the sentence, then count to two."
+        },
+        {
+          "t_start": 22.8,
+          "t_end": 27.2,
+          "visual": "app:cap/sheet-hear.jpg (the ad's round 1 Every number sheet, the made-up account's 124-word take; README \"Captures\")",
+          "clip": "Hear it back cropped from its legend row to under the track (play button, track, 0:00; the filler key and every chip cut, so no example number shows); from \"marks\" a veil of the stage's white over the track with holes on the four pause marks, so the pink filler ticks (keyless in this crop) fall back; the three sage marks ringed one after another on \"Green ones score\", the grey one on \"grey ones cost you\"",
+          "on_screen_text": null,
+          "vo": "Ethos marks every pause over a second. Green ones score, grey ones cost you."
+        },
+        {
+          "t_start": 27.2,
+          "t_end": 32,
+          "visual": [
+            "stage",
+            "app:cap/sheet-hear.jpg (the ad's round 1 Every number sheet, the made-up account's 124-word take; README \"Captures\")"
+          ],
+          "clip": "end card, no captions: the listing's name, then \"Free on the App Store\" at the captions' size on \"free\" and \"Link in bio\" small on \"Link\" (Instagram's file only: the TikTok file never says it), held to the last frame; the pill at y 876 arriving 0.6 s in, the Hear it back crop carried down under it, still veiled; held 1.9 s after the last word. No app icon (it is Demos's head), no App Store badge",
+          "on_screen_text": "Ethos: Public Speaking Coach | Free on the App Store | Link in bio | speakethos.com",
+          "vo": "Ethos, free on the App Store. Link in bio."
+        }
+      ],
+      "caption": "Need a second to think? Finish the sentence, then take it. The same silence sounds like you meant it. Ethos marks your pauses over a second, so you can see where they land. Search Ethos: Public Speaking Coach, free on the App Store.",
+      "caption_ig": "Need a second to think? Finish the sentence, then take it. The same silence sounds like you meant it. Ethos marks your pauses over a second, so you can see where they land. Ethos, free on the App Store. Link in bio.",
+      "hashtags": [
+        "#publicspeaking",
+        "#speakingtips",
+        "#communicationskills",
+        "#publicspeakingtips",
+        "#howtospeak"
+      ],
+      "cta": "Ethos: Public Speaking Coach, free on the App Store; link in bio (Instagram); speakethos.com on screen",
+      "tiktok_cut": {
+        "file": "h01-tiktok.mp4",
+        "vo_ends_after": "Store.",
+        "why": "TikTok's bio link needs 1,000 followers or a verified Business account (playbook.md section 1), so the TikTok file's voice ends at \"App Store.\" and its caption names the app to search; the card still holds 1.9 s",
+        "seconds": 33.9
+      },
+      "modelled_on": "\"bite your words\" by @theedaraimaeffect (TikTok, 317K views; Virlo source be63adfe-2b2c-498e-8327-e9d46a369fea, the Dec 2026 research on 154 speaking videos): its shape, none of its words. A command in the first second, the tip paid off fast, a before and after in the same voice, a verdict that turns a fear around, one small instruction, then the app",
+      "facts": [
+        {
+          "claim": "The tip is the app's own Pausing lesson: pause when a sentence ends, never halfway through it; long enough to count to two",
+          "source": "content/traits.ts:103-104"
+        },
+        {
+          "claim": "\"A pause after a sentence is the clearest sign you meant it.\" and the app's own worked example: the same 1.4 seconds of silence in two places, mid-sentence sounding like you lost your place",
+          "source": "content/traits.ts:94, :108-116"
+        },
+        {
+          "claim": "Both silences are exactly 1.4 s: one rendition of the line, the silence opened after \"one\" (before) or after \"thing.\" (after), measured energy to energy on the take (1.40 to 1.41 s at -45 to -55 dBFS); the gap after \"thing.\" in the before is 0.4 s, under 0.8, a breath the app draws nothing for",
+          "source": "marketing/posts/public/audio/vo/h01.m4a; launch scratch hq01/build_take.py, gapm.py"
+        },
+        {
+          "claim": "Ethos marks every pause over a second: Hear it back draws every held pause, held meaning 0.8 s or more; the app's own words are \"Pauses of a second or more\"",
+          "source": "lib/metrics.ts:99 (HELD_MIN_S); components/AudioScrubber.tsx:182-184 (every pause that is not a beat); content/traits.ts:93"
+        },
+        {
+          "claim": "Green and grey: a pause between sentences is drawn sage-600 and keyed \"between sentences\", the others stone-400/30, keyed \"mid-sentence\" when every one is that kind",
+          "source": "components/PauseBar.tsx:23 (LANDED_MARK); components/AudioScrubber.tsx:307 (PAUSE_MARK); lib/pause-mark.ts:26-33, :56-57"
+        },
+        {
+          "claim": "Green ones score, grey ones cost you: Pausing's placement is good pauses over all held pauses times 67, and its rate counts landings only; Pausing is 150 of the 1000",
+          "source": "lib/pause-quality.ts:119 (PLACEMENT_MAX), :351; lib/index-score.ts:23"
+        },
+        {
+          "claim": "Free on the App Store: 1.0.0 has been on the App Store since 19 Dec; the download is free and the free plan is 3 scored recordings a day; nothing says free forever, no price, no trial",
+          "source": "STATE.md:84 (#842); lib/metering.ts:32 (DAILY_GRANT); DECISIONS.md #838 (the listing is Ethos: Public Speaking Coach)"
+        },
+        {
+          "claim": "The Hear it back crop shows no result number (its filler chips and their times are cut), so it carries no \"Example numbers\"; the capture is the made-up account's, never a tester's or Timothy's",
+          "source": "README \"Example numbers\"; posts.json example_numbers_story (d19's sheet)"
+        }
+      ],
+      "needs_timothy": false,
+      "needs_capture": [],
+      "cover_text": "Stop pausing mid-sentence",
+      "post_type": "video",
+      "seconds": 34.9,
+      "vo_full": "Stop pausing mid-sentence. Need a second to think? Take it at a full stop. It comes down to one thing. The people. It comes down to one thing. The people. Same words, same silence. The first sounds lost, the second sounds like you meant it. Next time you need a second, finish the sentence, then count to two. Ethos marks every pause over a second. Green ones score, grey ones cost you. Ethos, free on the App Store. Link in bio.",
+      "vo_tts": "Stop pausing mid-sentence. Need a second to think? Take it at a full stop. It comes down to one thing. The people. It comes down to one thing. The people. Same words, same silence. The first sounds lost, the second sounds like you meant it. Next time you need a second, finish the sentence, then count to two. Ethos marks every pause over a second. Green ones score, grey ones cost you. Ethos, free on the App Store. Link in bio.",
+      "ai_label": true,
+      "sound": "vo",
+      "note": "One rendition of \"It comes down to one thing. The people.\" serves the before and the after (the take's second rendition is dropped); the hook is read 1.12x; the bed is h01-bed.flac, Ethos's own bed re-cut on its bars so no chord starts inside either silence, held at its ducked level through both. The TikTok file is h01-tiktok.mp4 (voice ends at \"App Store.\"), the Instagram file h01.mp4. The two commas inside a sentence (\"Same words, same silence.\" and \"Ethos, free on the App Store.\") are tightened in the edit to about 0.3 s vowel to vowel, so the voice never pauses mid-sentence itself; the bed opens on a pickup (bar 3's sustained G) from frame 0. The Instagram file runs 34.9 s, the TikTok file 33.9 s."
     }
   ],
   "audio": {

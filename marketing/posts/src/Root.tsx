@@ -15,7 +15,7 @@ import './fonts';
 
 const length: CalculateMetadataFunction<PostProps> = ({props}) => {
   const p = post(props.id);
-  return {durationInFrames: Math.ceil(timeline(p).end * FPS)};
+  return {durationInFrames: Math.ceil(timeline(p, props.cut === 'tiktok').end * FPS)};
 };
 
 const first = (format: string) => POSTS.find((p) => p.format === format && p.post_type === 'video' && !p.needs_timothy)!.id;
@@ -26,6 +26,7 @@ const VIDEO_FORMATS: [string, string][] = [
   ['Pov', 'pov'],
   ['AnswerThis', 'answer_this'],
   ['DemosMoment', 'demos_moment'],
+  ['Tip', 'tip'],
 ];
 
 export const RemotionRoot: React.FC = () => (

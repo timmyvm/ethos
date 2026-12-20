@@ -317,7 +317,97 @@ const FILLERS_VALUE: Box = {x: 331, y: 30, w: 310, h: 52};
 /** d30: the recording screen's "Notes are gone. 90 seconds, from memory.", cut under the topic's blue card (posts review 3, L5); 880 wide, so "memory." ends by x 865 on the post. */
 const BOSS_NOTES_GONE: Box = {x: 30, y: 1180, w: 880, h: 228};
 
+// ---- h01: stop pausing mid-sentence (the high-quality series) -----------
+//
+// Hear it back on the ad's round 1 Every number sheet (cap/sheet-hear.jpg,
+// 1086x948, the made-up account's 124-word take). Rows of the file: the title
+// and the filler key 65 to 101, the legend 141 to 176, the play button and
+// track 234 to 365 (the track 252 to 347), the chips from 402. The legend:
+// the sage swatch 72 to 107 and "between sentences" 122 to 484; the grey
+// swatch 522 to 557 and "mid-sentence" 573 to 827. The track's marks: the
+// playhead 240 to 245, sage 261 to 266 (a pink tick at 267), grey 435 to
+// 443, sage 642 to 653 and 807 to 818, seven pink filler ticks.
+
+const HEAR = {src: 'app/cap/sheet-hear.jpg', px: [1086, 948] as [number, number]};
+/** From the gap over the legend (it starts at 141, the filler key ends at 101) to the gap under the track (365; the chips start at 402), inside the card's edges (23, 1062): no filler key, no chip, so no example number. */
+const HEAR_TRACK: Box = {x: 40, y: 120, w: 1006, h: 264};
+/** A capsule round each mark, taller than the track (252 to 347) so it reads as a ring on the mark and never as the playhead beside the first. */
+const MARK = (x0: number, x1: number): Box => ({x: x0 - 1, y: 238, w: x1 - x0 + 3, h: 124});
+/** Tight (pad 0): the first sage mark stands 15 px (file) right of the playhead, so its ring keeps about 6 px (video) clear of it. */
+const HEAR_RINGS = [
+  {box: MARK(261, 266), at: {word: 'Green', dt: -0.08}, radius: 999, pad: 0},
+  {box: MARK(642, 653), at: {word: 'Green', dt: 0.22}, radius: 999, pad: 0},
+  {box: MARK(807, 818), at: {word: 'Green', dt: 0.52}, radius: 999, pad: 0},
+  {box: MARK(435, 443), at: {word: 'grey', dt: -0.08}, radius: 999, pad: 0},
+];
+/**
+ * The track (x 246 to 846, y 252 to 348) veiled in the stage's white from "marks" on, holes cut on the four marks the
+ * voice names (sage 261 to 266, grey 435 to 443, sage 642 to 653 and 807 to 818): the seven pink filler ticks, whose
+ * key the crop leaves out, fall back, and the grey mark, nearly the track's own sand, reads (h01 review of 20 Dec).
+ */
+const HEAR_VEIL = {
+  box: {x: 246, y: 252, w: 600, h: 96},
+  holes: [
+    {x: 261, y: 252, w: 6, h: 96},
+    {x: 435, y: 252, w: 9, h: 96},
+    {x: 642, y: 252, w: 12, h: 96},
+    {x: 807, y: 252, w: 12, h: 96},
+  ],
+  at: {word: 'marks', dt: -0.1},
+  opacity: 0.55,
+};
+/** 730 wide, so the clock's "0:00" (1011 in the file) ends by x 880 on the post, as a right-aligned value must (README, "Width"). */
+const hearTrack = (more: Partial<El> = {}): El => card('hear', HEAR.src, HEAR.px, {crop: HEAR_TRACK, rings: HEAR_RINGS, veil: HEAR_VEIL, maxW: 730, ...more});
+/** The legend's own pixels: a swatch and its words, set at about 56 px (the file's 41 px type, about 1.4x). */
+const legend = (key: string, box: Box, width: number, more: Partial<El> = {}): El =>
+  quote(key, HEAR.src, HEAR.px, [box.w + 24, box.h + 24], [{box, at: [12, 12]}], {maxW: width, ...more});
+const BETWEEN: Box = {x: 64, y: 134, w: 428, h: 50};
+const MID: Box = {x: 514, y: 134, w: 322, h: 50};
+/** h01's line (src/draws.tsx PauseLine), one element from the hook to the instruction, so it moves rather than leaves. */
+const pauseLine = (stage: string, h: number, props: Record<string, unknown> = {}): El => draw('line', 'pauseLine', [840, h], {stage, ...props});
+
+/** h01's bed: public/audio/h01-bed.flac (launch scratch hq01/build_bed.py) and its chord onsets (rv1fix/onsets.py on that file). */
+const H01_BED = {
+  src: 'audio/h01-bed.flac',
+  // the file opens on its own pickup (bar 3's sustained G, faded in over 30 ms), so the bed sounds from frame 0
+  fadeIn: 0,
+  onsets: [0.52, 1.85, 3.09, 3.85, 5.65, 8.31, 9.52, 10.92, 13.52, 16.13, 18.74, 21.35, 22.01, 23.96, 26.57, 29.17, 30.66, 31.79],
+};
+
 export const DIRECTION: Record<string, Direction> = {
+  h01: {
+    scenes: [
+      // the hook: the sentence stops at "one", the band in the mid-sentence stone growing after it from frame 0 and its
+      // tenths counting 0.2s to 1.4s as the hook is said; the line near the size it keeps later, the hook's type over it
+      {els: [pauseLine('stall', 240, {size: 80})]},
+      // "thing" lands on "Take", its stop drops on "stop.", the band slides past it and turns sage; then the legend's own sage key
+      {els: [pauseLine('land', 240, {size: 80}), legend('key', BETWEEN, 520, {enter: {word: 'stop.', n: 2, dt: 0.5}})], gap: 34},
+      // the before and the after: the line is the caption, so the captions step aside and the stack stands in the text box and band
+      {els: [legend('label-mid', MID, 470), pauseLine('before', 385, {beat: 2, size: 88})], noType: true, noCaptions: true, zone: 'full', gap: 44},
+      {els: [legend('label-between', BETWEEN, 620), pauseLine('after', 385, {beat: 3, size: 88})], noType: true, noCaptions: true, zone: 'full', gap: 44},
+      // the two rows stacked on "one", their two 1.4s labels the only note (the beat sets no line of its own)
+      {els: [pauseLine('both', 300, {size: 80})]},
+      // the instruction: captioned up to "finish", then its two lines typed where the captions stand, each on its word
+      {
+        els: [pauseLine('count', 196, {size: 78})],
+        text: 'said',
+        noCaptions: {from: {word: 'finish', dt: -0.08}},
+        lineAt: [{word: 'finish', dt: -0.08}, {word: 'count', dt: -0.08}],
+      },
+      // the app itself: three sage marks ringed on "Green ones score", the grey one on "grey ones cost you"
+      {els: [hearTrack()]},
+      // the end card: the listing's name, "Free on the App Store" at the captions' size and, on Instagram, "Link in bio",
+      // each on its word and held to the last frame (no captions: they would say the same twice); the pill over the track
+      {els: [hearTrack(), PILL], text: 'card', noCaptions: true, lineAt: [null, {word: 'free', dt: -0.08}, {word: 'Link', dt: -0.08}]},
+    ],
+    bed: H01_BED,
+    // the bed holds its ducked level through both silences, as if words were spoken, so the two are heard alike
+    duckHold: [
+      [{word: 'one', n: 1}, {word: 'thing.', n: 1}],
+      [{word: 'thing.', n: 2}, {word: 'The', n: 2}],
+    ],
+  },
+
   d01: {
     scenes: [
       // posts review final, H1: the underline is the hero. The take's first sentence at about 53 px, its rows rising in

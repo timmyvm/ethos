@@ -1,6 +1,6 @@
 import {lines, Post, URL_LINE} from './data';
 import type {Metrics} from './metrics';
-import {C, LAYOUT, W} from './tokens';
+import {C, LAYOUT, TRACK, W} from './tokens';
 
 // A post is a list of scenes, one per beat of posts.json. A scene is the
 // beat's stage type (its on_screen_text, read from the file) over a stack of
@@ -82,10 +82,16 @@ export type El = {
   rowsIn?: {at: number; step: number; dur?: number};
   /** A scroll whose end is set on whole lines: once it stops, its edge masks clear (posts review 3, L2). */
   settle?: boolean;
+  /**
+   * A light veil of the stage's white over a region of the capture (source px), with holes where the marks the
+   * beat is about stand, so they read and the rest falls back; the capture itself is never repainted (h01's
+   * Hear it back track: the pink filler ticks have no key in its crop, h01 review of 20 Dec). Fades in from `at`.
+   */
+  veil?: {box: Box; holes: Box[]; at?: Cue; opacity?: number};
 };
 
 export type LineStyle = {size: number; weight: number; color: string; track?: number; lh?: number; gapAfter?: number};
-export type TextStyle = 'hook' | 'stage' | 'big' | 'list' | 'quote' | 'example' | 'quiet' | 'since' | 'ask' | 'note';
+export type TextStyle = 'hook' | 'stage' | 'big' | 'list' | 'quote' | 'example' | 'quiet' | 'since' | 'ask' | 'note' | 'said' | 'card';
 
 export type Scene = {
   els: El[];
@@ -102,16 +108,37 @@ export type Scene = {
    * every number it shows is clear of both apps' buttons and caption block
    * (review 2, H1). 'band': a picture with nothing to read below y 1248
    * (Demos, a wave, the flame, the recorder) may run on to y 1880.
+   * 'full': a beat whose captions step aside (`noCaptions`) and that sets
+   * no type: its stack stands centred in y 360 to 1244, the text box and
+   * the payoff band together, everything in it left of x 880 (h01's
+   * before and after, where the drawn line is the caption).
    */
-  zone?: 'safe' | 'band';
+  zone?: 'safe' | 'band' | 'full';
   /** Space between the stack's elements, px (LAYOUT.gap by default). */
   gap?: number;
   /** Kept for old directions: type alone now stands where all type stands. */
   centreText?: boolean;
+  /**
+   * The burned captions step aside for this beat's words: a drawing on the stage is the caption (h01's before and
+   * after), or the beat's own lines are, set as type where the captions stand. `{from}`: only the words from that
+   * cue on (h01's instruction, captioned up to "finish" and typed from there). The caption before them leaves as
+   * the scene (or the cue) starts, so the two never stand together.
+   */
+  noCaptions?: boolean | {from: Cue};
+  /**
+   * When each line of on_screen_text arrives (index as in the file; null or missing: with the scene). A line cued on
+   * a word the cut does not say (h01's "Link in bio" in the TikTok file) is not set at all.
+   */
+  lineAt?: (Cue | null)[];
 };
 
-/** `coverEls`: the first scene's pictures on the cover still, when its type already says what they say. */
-export type Direction = {scenes: Scene[]; cover?: number; coverEls?: El[]};
+/**
+ * `coverEls`: the first scene's pictures on the cover still, when its type already says what they say.
+ * `bed`: a post's own cut of Ethos's bed and its chord onsets, in place of public/audio/music-bed.flac (h01).
+ * `duckHold`: spans, from one cue to another, where the bed stays at its ducked level as if words were spoken
+ * (h01's two 1.4 s silences, held alike so each is heard as silence).
+ */
+export type Direction = {scenes: Scene[]; cover?: number; coverEls?: El[]; bed?: {src: string; onsets: number[]; fadeIn?: number}; duckHold?: [Cue, Cue][]};
 
 /** Sizes in video px (review 1, H1: the hook at 90 to 110 px in the middle third). `ink`, `muted`, `accent` come from the format's theme. */
 export function styleOf(kind: TextStyle, n: number, count: number, th: {ink: string; muted: string; accent: string} = {ink: C.ink, muted: C.stone400, accent: C.terracotta700}): LineStyle {
@@ -138,13 +165,22 @@ export function styleOf(kind: TextStyle, n: number, count: number, th: {ink: str
       return {size: 50, weight: 500, color: th.muted, lh: 1.2, gapAfter: 14};
     case 'note':
       return n === 0 ? {size: 56, weight: 700, color: ink, lh: 1.14, gapAfter: 14} : {size: 48, weight: 500, color: th.muted, lh: 1.2, gapAfter: 12};
+    case 'said':
+      // a beat's lines in the captions' own place and grammar, where the captions step aside for them (h01's instruction)
+      return {size: LAYOUT.captionSize, weight: 800, color: ink, lh: 1.1, track: TRACK, gapAfter: 0};
+    case 'card':
+      // an end card with no captions: the name to search, the call to action at the captions' size, the link line small (h01)
+      if (n === 0) return {size: 56, weight: 700, color: ink, lh: 1.14, gapAfter: 16};
+      if (n === 1) return {size: LAYOUT.captionSize, weight: 800, color: ink, lh: 1.1, track: TRACK, gapAfter: 12};
+      return {size: 46, weight: 600, color: th.muted, lh: 1.2};
     case 'stage':
     default:
       return n === 0 ? {size: 86, weight: 800, color: ink, lh: 1.08, gapAfter: 22} : {size: 54, weight: 600, color: th.muted, lh: 1.18, gapAfter: 14};
   }
 }
 
-export type TextRow = {text: string; x: number; y: number; w: number; style: LineStyle};
+/** `line`: the row's line of on_screen_text (index as in the file), for a line that arrives on its own cue. */
+export type TextRow = {text: string; x: number; y: number; w: number; style: LineStyle; line: number};
 
 /** Wrap at a width on Lexend's measured advance, the rows balanced so no word stands alone. */
 export function wrap(text: string, style: LineStyle, maxW: number, m: Metrics): string[] {
@@ -205,27 +241,34 @@ export type Layout = {rows: TextRow[]; boxes: Record<string, Box>; textBottom: n
 
 /** On a voiced post a beat's own lines are a note over the captions: the note ends here, the captions take the rest. */
 const NOTE_BOTTOM = LAYOUT.typeBottom - 200;
+/** A 'full' scene's stack stands from here (inside the text box, under the apps' top bars) to the payoff band's foot. */
+const FULL_TOP = 360;
 
 export function layoutScene(
   p: Post,
   k: number,
   scene: Scene,
   m: Metrics,
-  opts: {captions: boolean; cover?: boolean; theme?: {ink: string; muted: string; accent: string}},
+  opts: {captions: boolean; cover?: boolean; theme?: {ink: string; muted: string; accent: string}; drop?: number[]},
 ): Layout {
   const beat = p.beats![k];
   let kind: TextStyle = scene.text ?? (k === 0 ? 'hook' : 'stage');
   const all = lines(beat.on_screen_text);
-  let typeLines = scene.noType ? [] : all.filter((l, i) => l !== URL_LINE && !(scene.skipLines ?? []).includes(i));
+  // `drop`: lines cued on a word this cut does not say (h01's "Link in bio" in the TikTok file)
+  const keep = all.map((l, i) => i).filter((i) => !scene.noType && all[i] !== URL_LINE && !(scene.skipLines ?? []).includes(i) && !(opts.drop ?? []).includes(i));
+  let typeLines = keep.map((i) => all[i]);
+  let lineIdx = keep;
   // The cover carries the post's cover text as its hook (review 1, M9).
   if (opts.cover && k === 0) {
     // a hook that is the cover text keeps its own second line, which tells what the picture shows (d11)
     typeLines = typeLines[0] === p.cover_text ? typeLines : [p.cover_text];
+    lineIdx = typeLines.map((_, i) => i);
     kind = 'hook';
   }
   // A voiced post's later lines stand as a note above the captions.
   // (a beat with no voice of its own, d14's cut-ins, keeps its type full size: no caption stands under it)
-  const note = opts.captions && k > 0 && !opts.cover && !!beat.vo;
+  // (a beat whose captions step aside sets its lines where the captions stand: they are its captions, h01)
+  const note = opts.captions && k > 0 && !opts.cover && !!beat.vo && !scene.noCaptions;
   if (note && (kind === 'stage' || kind === 'quiet' || kind === 'list' || kind === 'ask')) kind = 'note';
   const rows: TextRow[] = [];
   let y = 0;
@@ -237,10 +280,15 @@ export function layoutScene(
       if (kind === 'big' && w > LAYOUT.stageMax) style = {...style, size: Math.max(96, (style.size * LAYOUT.stageMax) / w)};
       if (kind === 'hook' && wrap(line, style, LAYOUT.stageMax, m).length > 3) style = {...style, size: 90};
     }
+    // an end card's call to action stands on one line, fitted down, never broken after a small word (h01)
+    if (kind === 'card' && n === 1) {
+      const w = m.width(line, style.size, style.weight, style.track ?? -0.012);
+      if (w > LAYOUT.stageMax) style = {...style, size: Math.floor((style.size * LAYOUT.stageMax) / w)};
+    }
     const lh = style.size * (style.lh ?? 1.15);
     for (const r of wrap(line, style, LAYOUT.stageMax, m)) {
       const w = m.width(r, style.size, style.weight, style.track ?? -0.012);
-      rows.push({text: r, x: (W - w) / 2, y, w, style});
+      rows.push({text: r, x: (W - w) / 2, y, w, style, line: lineIdx[n]});
       y += lh;
     }
     y += n < typeLines.length - 1 ? style.gapAfter ?? 16 : 0;
@@ -256,9 +304,10 @@ export function layoutScene(
   // The stack: the pill first (an end beat), then the pictures, fitted
   // into the payoff band, or the whole picture band for a 'band' scene.
   const band = scene.zone === 'band';
+  const full = scene.zone === 'full';
   // an end beat whose picture shows example numbers: the label stands under the pill, over the card it labels (posts review 3, L6)
   const labelled = !!pill && els.some((e) => e.nums);
-  const zoneTop = pill ? (labelled ? LAYOUT.pillTopLabelled : LAYOUT.pillTop) : LAYOUT.picTop;
+  const zoneTop = pill ? (labelled ? LAYOUT.pillTopLabelled : LAYOUT.pillTop) : full ? FULL_TOP : LAYOUT.picTop;
   const zoneBottom = band ? LAYOUT.picBottom : LAYOUT.safeBottom;
   const zoneH = zoneBottom - zoneTop;
   const gap = scene.gap ?? LAYOUT.gap;

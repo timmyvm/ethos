@@ -120,7 +120,7 @@ Replying, in plain words:
 - Answer as the account. Short and specific. A question back beats a thank-you.
 - On "Answer this" posts, reply to an answer with one question about it ("What would the pencil cost?"). Never a score.
 - Never promise a result, never post anyone's numbers, never argue.
-- Someone asks if it's on the App Store: "It runs in your browser at speakethos.com."
+- Someone asks if it's on the App Store: "Yes, Ethos: Public Speaking Coach, free on the App Store. It also runs in your browser at speakethos.com." (1.0.0 is on the App Store since 19 Dec 2026, STATE.md.)
 - Sign-in trouble from inside the app: the Safari or Chrome line in section 1.
 
 Your own Ethos recording comes on top of this: a few minutes every day from day 1, for the Day N series.
@@ -201,7 +201,7 @@ Rules for the series:
 
 ## 11. Never in a post, a caption or a reply
 
-- That Ethos is on the App Store, an App Store badge, "download", or "available on iPhone".
+- An App Store badge, or a rating, review or price from the App Store page. Since 19 Dec 2026 Ethos is on the App Store, so a post may say "Ethos, free on the App Store" (h01 on); the 30-day posts keep speakethos.com, as planned.
 - A price, a trial, "subscribe", "free forever", "no sign-up".
 - "No AI", "pure math", "live feedback", "real time", "instant", or how accurate it is.
 - User counts, ratings, reviews, testimonials, or the made-up numbers presented as someone's result.

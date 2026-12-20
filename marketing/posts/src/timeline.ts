@@ -40,9 +40,29 @@ export type Timeline = {
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9.&:]/g, '').replace(/[.:]$/, '');
 
-export function timeline(p: Post): Timeline {
+/**
+ * `cut`: the post's TikTok file (posts.json `tiktok_cut`): the take ends in the silence after the named
+ * caption word, the words after it are neither heard nor captioned, and the last beat still holds TAIL.
+ */
+export function timeline(p: Post, cut = false): Timeline {
   const beats = p.beats ?? [];
-  const vo: Vo | undefined = VO[p.id];
+  let vo: Vo | undefined = VO[p.id];
+  let beatVo = beats.map((b) => b.vo);
+  if (cut && vo) {
+    if (!p.tiktok_cut) throw new Error(`${p.id} has no tiktok_cut in posts.json`);
+    const at = vo.words.findIndex((w) => w.text === p.tiktok_cut!.vo_ends_after);
+    if (at < 0) throw new Error(`${p.id}: no take word "${p.tiktok_cut.vo_ends_after}" to end the TikTok cut on`);
+    const next = vo.words[at + 1];
+    vo = {...vo, words: vo.words.slice(0, at + 1), seconds: next ? (vo.words[at].end + next.start) / 2 : vo.seconds};
+    let k = 0;
+    beatVo = beats.map((b) => {
+      if (!b.vo) return b.vo;
+      const toks = b.vo.split(/\s+/).filter(Boolean);
+      const keep = toks.slice(0, Math.max(0, vo!.words.length - k));
+      k += toks.length;
+      return keep.length ? keep.join(' ') : null;
+    });
+  }
   if (p.sound !== 'vo' || !vo) {
     const starts = beats.map((b) => b.t_start);
     const end = Math.max(p.seconds ?? 0, beats.length ? beats[beats.length - 1].t_end : 0);
@@ -51,12 +71,14 @@ export function timeline(p: Post): Timeline {
 
   // 1. Each beat's words, read in order off the take's caption words.
   let k = 0;
-  const span: ([number, number] | null)[] = beats.map((b) => {
-    if (!b.vo) return null;
-    const toks = b.vo.split(/\s+/).filter(Boolean);
+  const W0 = vo.words;
+  const span: ([number, number] | null)[] = beats.map((b, bi) => {
+    const said = beatVo[bi];
+    if (!said) return null;
+    const toks = said.split(/\s+/).filter(Boolean);
     const first = k;
     for (const tok of toks) {
-      const w = vo.words[k];
+      const w = W0[k];
       if (!w || norm(w.text) !== norm(tok)) {
         throw new Error(`${p.id}: beat word "${tok}" does not match take word ${k} "${w?.text}". Run scripts/words.py again.`);
       }
@@ -64,10 +86,11 @@ export function timeline(p: Post): Timeline {
     }
     return [first, k - 1];
   });
-  if (k !== vo.words.length) throw new Error(`${p.id}: the beats hold ${k} words, the take ${vo.words.length}`);
+  if (k !== W0.length) throw new Error(`${p.id}: the beats hold ${k} words, the take ${W0.length}`);
 
   // 2. Runs of voiced beats, cut in the middle of the silence between them.
-  const W = vo.words;
+  const W = W0;
+  const take = vo;
   type R = {beats: number[]; first: number; last: number};
   const groups: R[] = [];
   beats.forEach((b, i) => {
@@ -81,7 +104,7 @@ export function timeline(p: Post): Timeline {
   });
   const cuts = groups.map((g, gi) => {
     const from = gi === 0 ? 0 : (W[groups[gi - 1].last].end + W[g.first].start) / 2;
-    const to = gi === groups.length - 1 ? vo.seconds : (W[g.last].end + W[groups[gi + 1].first].start) / 2;
+    const to = gi === groups.length - 1 ? take.seconds : (W[g.last].end + W[groups[gi + 1].first].start) / 2;
     return {from, to};
   });
 
@@ -94,6 +117,7 @@ export function timeline(p: Post): Timeline {
   for (let i = 0; i < beats.length; i++) {
     const s = span[i];
     if (!s) {
+      if (beatVo[i] !== beats[i].vo) throw new Error(`${p.id}: the cut leaves beat ${i} without words`);
       starts.push(clock);
       clock += beats[i].t_end - beats[i].t_start;
       continue;
@@ -119,7 +143,7 @@ export function timeline(p: Post): Timeline {
     return {...w, t: vt(g < 0 ? lastRun : g, w.start)};
   });
 
-  return {starts: [...starts, end], end, runs, words, file: vo.file, span};
+  return {starts: [...starts, end], end, runs, words, file: take.file, span};
 }
 
 /** The time a caption word is said (video seconds); `n` picks the n-th time it is said. */

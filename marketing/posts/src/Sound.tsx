@@ -17,15 +17,19 @@ const BED_UNDER = 0.27; // about -11 dB: under the voice
 const ATTACK = 0.12;
 const RELEASE = 0.4;
 
-export const Sound: React.FC<{tl: Timeline; p: Post}> = ({tl, p}) => {
+/**
+ * `bed`: the post's own cut of the bed and its chord onsets (h01's, re-cut on its bars so no chord starts in
+ * either silence), and its fade in, seconds (0.25 by default; 0 when the file fades itself in and must sound
+ * from frame 0, h01's pickup); `hold`: video spans where the bed stays ducked as if words were spoken (h01's silences).
+ */
+export const Sound: React.FC<{tl: Timeline; p: Post; bed?: {src: string; onsets: number[]; fadeIn?: number}; hold?: [number, number][]}> = ({tl, p, bed: own, hold = []}) => {
   const {durationInFrames} = useVideoConfig();
   if (p.sound !== 'vo' || !tl.file) return null;
   const end = durationInFrames / FPS;
-  // speech regions on the video clock, merged across gaps under 0.25 s
+  // speech regions on the video clock, and the held spans, merged across gaps under 0.25 s
+  const spans: [number, number][] = [...tl.words.map((w): [number, number] => [w.t, w.t + (w.end - w.start)]), ...hold].sort((x, y) => x[0] - y[0]);
   const regions: [number, number][] = [];
-  for (const w of tl.words) {
-    const a = w.t;
-    const b = w.t + (w.end - w.start);
+  for (const [a, b] of spans) {
     const lastR = regions[regions.length - 1];
     if (lastR && a - lastR[1] < 0.25) lastR[1] = Math.max(lastR[1], b);
     else regions.push([a, b]);
@@ -40,11 +44,12 @@ export const Sound: React.FC<{tl: Timeline; p: Post}> = ({tl, p}) => {
     return d;
   };
   // The bed ends on a fade, before a chord that would start in the last second and be cut (review 1, L5).
-  const lastOnset = bedOnsets.onsets.filter((o) => o > end - 1.0 && o < end).pop();
+  const lastOnset = (own?.onsets ?? bedOnsets.onsets).filter((o) => o > end - 1.0 && o < end).pop();
   const fadeEnd = lastOnset !== undefined ? lastOnset - 0.05 : end;
   const bed = (f: number) => {
     const t = f / FPS;
-    const fadeIn = Math.min(1, t / 0.25);
+    const fin = own?.fadeIn ?? 0.25;
+    const fadeIn = fin > 0 ? Math.min(1, t / fin) : 1;
     const fadeOut = Math.max(0, Math.min(1, (fadeEnd - t) / 0.8));
     return (BED_OPEN + (BED_UNDER - BED_OPEN) * duck(t)) * fadeIn * fadeOut;
   };
@@ -55,7 +60,7 @@ export const Sound: React.FC<{tl: Timeline; p: Post}> = ({tl, p}) => {
           <Audio src={staticFile(tl.file!)} trimBefore={Math.round(r.from * FPS)} trimAfter={Math.round(r.to * FPS)} />
         </Sequence>
       ))}
-      <Audio src={staticFile('audio/music-bed.flac')} volume={bed} />
+      <Audio src={staticFile(own?.src ?? 'audio/music-bed.flac')} volume={bed} />
     </>
   );
 };

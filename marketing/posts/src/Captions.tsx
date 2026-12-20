@@ -84,7 +84,8 @@ function breakCost(ws: CaptionWord[], glued: boolean[], i: number): number {
   return c;
 }
 
-function chunk(tl: Timeline, m: Metrics): Chunk[] {
+function chunk(tl: Timeline, m: Metrics, skip?: Set<number>): Chunk[] {
+  const said = skip?.size ? tl.words.filter((w) => !skip.has(w.i)) : tl.words;
   const width = (ws: CaptionWord[], size: number) => m.width(ws.map((w) => w.text).join(' '), size, 800, TRACK);
   /** The best two rows (or one) for a chunk: balanced, broken at a phrase edge. */
   const rowsOf = (ws: CaptionWord[], glued: boolean[], off: number, size: number): CaptionWord[][] | null => {
@@ -108,9 +109,9 @@ function chunk(tl: Timeline, m: Metrics): Chunk[] {
   // Phrases: cut at a sentence's end and at a pause the ear hears (over 0.6 s).
   const phrases: CaptionWord[][] = [];
   let cur: CaptionWord[] = [];
-  tl.words.forEach((w, i) => {
+  said.forEach((w, i) => {
     cur.push(w);
-    const next = tl.words[i + 1];
+    const next = said[i + 1];
     const gap = next ? next.t - (w.t + (w.end - w.start)) : Infinity;
     if (ends(w.text) || gap > 0.6 || !next) {
       phrases.push(cur);
@@ -165,13 +166,22 @@ function chunk(tl: Timeline, m: Metrics): Chunk[] {
   });
 }
 
-export const Captions: React.FC<{tl: Timeline; metrics: Metrics; from: number; theme: Theme}> = ({tl, metrics, from, theme}) => {
+/**
+ * `skip`: caption words (take indices) a drawing on the stage or the beat's own lines say instead (a scene's
+ * `noCaptions`, h01's before and after, instruction and end card). `stops`: when those take over, so a chunk said
+ * before one is gone by then, never standing with the drawing or the lines that replace it.
+ */
+export const Captions: React.FC<{tl: Timeline; metrics: Metrics; from: number; theme: Theme; skip?: Set<number>; stops?: number[]}> = ({tl, metrics, from, theme, skip, stops = []}) => {
   const frame = useCurrentFrame();
   const t = frame / FPS;
-  const chunks = useMemo(() => chunk(tl, metrics), [tl, metrics]);
+  const chunks = useMemo(() => chunk(tl, metrics, skip), [tl, metrics, skip]);
   if (t < from) return null;
-  const c = chunks.find((x) => t >= x.t0 - 1 / FPS / 2 && t < x.t1);
-  if (!c || c.t1 <= from) return null;
+  const until = (x: Chunk) => Math.min(x.t1, ...stops.filter((s) => s > x.t0));
+  const c = chunks.find((x) => t >= x.t0 - 1 / FPS / 2 && t < until(x));
+  if (!c || until(c) <= from) return null;
+  // a chunk said whole while the hook stood is the hook's: it never comes back after it as a caption (h01 review of 20 Dec)
+  const lastW = c.words[c.words.length - 1];
+  if (c.t0 < from && lastW.t + (lastW.end - lastW.start) <= from) return null;
   const lh = c.size * LH;
   const top = LAYOUT.typeBottom - c.rows.length * lh;
   // A chunk already under way when the hook leaves comes in whole, with one arrival.

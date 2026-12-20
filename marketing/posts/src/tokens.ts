@@ -161,6 +161,8 @@ const light = {ink: C.ink, muted: C.stone400, accent: C.terracotta700, pill: C.i
 export const THEMES: Record<string, Theme> = {
   walkthrough: {name: 'white', centre: C.ground, edge: C.surface, lead: C.ink, ...light},
   day_n: {name: 'white', centre: C.ground, edge: C.surface, lead: C.ink, ...light},
+  // h01 on: one move, heard, on the walkthrough's white (the app's own ground)
+  tip: {name: 'white', centre: C.ground, edge: C.surface, lead: C.ink, ...light},
   pov: {name: 'sky', centre: '#e9f6fd', edge: '#cde9f8', lead: '#1d6e9e', ...light},
   answer_this: {name: 'sun', centre: '#fff6dc', edge: '#ffe7a3', lead: '#9a6400', ...light},
   demos_moment: {name: 'mint', centre: '#e7f8f1', edge: '#c6ecdf', lead: '#177a62', ...light},

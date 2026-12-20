@@ -93,6 +93,9 @@ def spoken(token: str) -> list:
             part = re.sub(r"[^a-z'&]", "", part)
             if part == "deemos":
                 part = "demos"
+            # Whisper spells the colour the American way; the captions keep "grey" (h01)
+            if part == "gray":
+                part = "grey"
             if part:
                 out += part.split("&") if "&" in part else [part]
     return out
@@ -208,7 +211,8 @@ def main():
             # rule 3: a start that Whisper put before a pause (in the last word's tail or in the
             # silence) moves later, to the onset after that pause
             k0 = int(starts[i] / 0.005)
-            stop = min(len(db) - 1, k0 + 180, int(ends[i] / 0.005) - 10)
+            # up to 2 s: a held pause Whisper hid inside the next word (h01 opens 1.4 s mid-sentence)
+            stop = min(len(db) - 1, k0 + 400, int(ends[i] / 0.005) - 10)
             run = 0
             paused = False
             later = None

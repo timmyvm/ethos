@@ -1,6 +1,6 @@
 # Ethos faceless launch: the 30-day plan
 
-One post a day for 30 days. Every post goes on TikTok; 23 of them also go on Instagram (Reels and carousels). No face on camera at any point. Every call to action is **speakethos.com**, the web app. The iPhone app is still waiting for review, so no post mentions it.
+One post a day for 30 days. Every post goes on TikTok; 23 of them also go on Instagram (Reels and carousels). No face on camera at any point. Every call to action in these 30 posts is **speakethos.com**, the web app: they were planned while the iPhone app waited for review. It has been on the App Store since 19 Dec 2026 (STATE.md), and the high-quality series from h01 (posts.json, off this calendar) says "Ethos, free on the App Store".
 
 - `posts.json` (next to this file) holds the same 30 posts as data. The renderer in `marketing/posts/` reads it.
 - `playbook.md` says how to set up the accounts, post each one, spend 10 minutes a day, and read the numbers after 14 days.
@@ -16,7 +16,7 @@ Day 1 is whatever day you post d01. The plan counts from there.
 - **Your voice is in the Day N series.** Its sound is your own answer, played back from the app, so the six Day N posts carry your voice. Every other post goes out without it unless you choose to voice one. If you want the series without your voice, say so before Day 8, and Claude sets your words as captions with no sound.
 - **Demos at moments.** He appears where the app shows him (listening while you record, his line on the result, the Q&A cut-in, Hostile Q&A). He is never pasted into a post as decoration. In the Day N series the recorder is cropped to the topic card and clock, the wait to the transcript and rows, and the result to the score card or the bubble's text, so his own moments stay with d04, d14 and d23.
 - **Our own sound.** Every video carries Ethos's own audio: the AI voice over Ethos's music bed, the bed alone, or your own recording. No trending sounds and no platform music library, so no post waits on a music licence (research 5.3). The bed is AI music, so every post that carries it gets the AI label, as the voice does; the Day N series carries your take alone.
-- **Words.** Practice, lesson, recording, session, the floor. No em dashes. No promised outcomes. No price, no trial, no App Store, no "no sign-up".
+- **Words.** Practice, lesson, recording, session, the floor. No em dashes. No promised outcomes. No price, no trial, no App Store badge, no "no sign-up"; the App Store only as "Ethos, free on the App Store" (h01 on).
 - **The offer is the free plan:** "3 scored recordings a day, free" (`lib/metering.ts:32`, `lib/allowance-copy.ts:29`).
 
 ## The seven formats, and why these counts

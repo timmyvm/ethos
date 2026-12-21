@@ -108,7 +108,7 @@
    * a soft jaw with one rounded tuft at each corner, and the chin, which
    * the cream mask fills.
    */
-  const HEAD_R = "M500 206C586 206 650 248 668 316C680 362 684 408 672 444C692 454 702 474 694 492C686 504 664 504 648 496C628 520 572 538 500 538";
+  const HEAD_R = "M500 206C586 206 650 248 668 316C680 362 684 408 674 446C664 484 628 512 584 528C560 535 530 538 500 538"; /* a clean jaw: no corner tufts (they read as jowls) */
   const HEAD = (() => {
     const right = HEAD_R;
     const left = mirror(right.replace(/^M500 206/, "")).trim();
@@ -470,9 +470,7 @@
       if (keep(tearR)) s.push(`<path ${nm("tear_r")} d="${tearR}" fill="@t"/>`);
       if (keep(cheekL)) s.push(`<path ${nm("cheek_l")} d="${cheekL}" fill="@k1"/>`);
       if (keep(cheekR)) s.push(`<path ${nm("cheek_r")} d="${cheekR}" fill="@k1"/>`);
-      /* the muzzle's occlusion on the cheek below it, cream shadow */
-      defs.push(`<mask id="${u("m-muz")}" maskUnits="userSpaceOnUse" x="-500" y="-500" width="2000" height="2000"><path d="${muzzleD}" transform="translate(${sh(12)})" fill="#fff"/><path d="${muzzleD}" fill="#000"/></mask>`);
-      s.push(`<g mask="url(#${u("m-muz")})">${keep(cheekL) ? `<path d="${cheekL}" fill="@k2"/>` : ""}${keep(cheekR) ? `<path d="${cheekR}" fill="@k2"/>` : ""}</g>`);
+      /* no occlusion crescent under the muzzle: it drew a second chin */
       brows.forEach((d, i) => { if (keep(d)) s.push(`<path ${nm(i ? "brow_r" : "brow_l")} d="${d}" fill="@k0"/>`); });
       s.push(`</g>`);
       return s.join("");

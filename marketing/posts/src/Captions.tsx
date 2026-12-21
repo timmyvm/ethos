@@ -179,7 +179,9 @@ function chunk(tl: Timeline, m: Metrics, skip?: Set<number>, SIZE = LAYOUT.capti
  * never "three" apart from "friendly faces"), kept per post so the other posts' reviewed pages never move.
  * `pair`: a line never stands on one word while the rest of it is still to come (h02, review 2: "of", "for", "Mirror",
  * "and", "Talk" flashed alone): a line's second word arrives with its first when it is said within `pair` seconds of
- * it. Off unless a post sets it.
+ * it. Off unless a post sets it. `firm`: words that arrive on or before this video second's frame come in at full
+ * opacity on their first frame instead of from 35% (h02, hook review 2: "a mirror" faded in from grey after the hook's
+ * orange stamp and read as the hook ending). Off unless a post sets it.
  */
 export const Captions: React.FC<{
   tl: Timeline;
@@ -194,7 +196,8 @@ export const Captions: React.FC<{
   small?: string[];
   glue?: string[][];
   pair?: number;
-}> = ({tl, metrics, from, theme, skip, stops = [], bottom = LAYOUT.typeBottom, size = LAYOUT.captionSize, colorOf, small, glue, pair}) => {
+  firm?: number;
+}> = ({tl, metrics, from, theme, skip, stops = [], bottom = LAYOUT.typeBottom, size = LAYOUT.captionSize, colorOf, small, glue, pair, firm}) => {
   const frame = useCurrentFrame();
   const t = frame / FPS;
   const chunks = useMemo(() => chunk(tl, metrics, skip, size, {small: small ? new Set(small) : undefined, glue}), [tl, metrics, skip, size, small, glue]);
@@ -233,7 +236,7 @@ export const Captions: React.FC<{
             const f = frame - Math.round(at * FPS);
             const shown = f >= 0;
             const s = shown ? spring({frame: f + 0.5, fps: FPS, from: 0.7, to: 1, config: {stiffness: 400, damping: 17, mass: 1}}) : 0.7;
-            const opacity = shown ? Math.min(1, 0.35 + 0.5 * f) : 0;
+            const opacity = shown ? (firm !== undefined && Math.round(at * FPS) <= Math.round(firm * FPS) ? 1 : Math.min(1, 0.35 + 0.5 * f)) : 0;
             const rise = ((1 - s) / 0.3) * 8;
             const color = colorOf?.(w) ?? (/\d/.test(w.text) ? theme.accent : theme.ink);
             return (

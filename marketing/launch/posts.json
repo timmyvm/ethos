@@ -3397,34 +3397,60 @@
       "series": "hq",
       "format": "tier",
       "platforms": "both",
-      "hook": "Told to slow down? C tier",
+      "hook": "Mirror practice? DEMOTED",
       "beats": [
         {
           "t_start": 0,
-          "t_end": 1.7,
+          "t_end": 2.5,
           "visual": [
             "stage: the tier board (TierBoard in src/TierList.tsx)",
-            "drawn in code: a speed dial (grey arc, ink needle and hub, no numbers or words)"
+            "tile pictures: Noto Color Emoji (SIL OFL 1.1, /usr/share/fonts/truetype/noto/NotoColorEmoji.ttf) drawn once to public/tier/*.png, or drawn in code",
+            "drawn in code: on the slam a 6-frame burst of long white cracks across the whole mirror tile, then five cracks from the cursor's corner across its glass, frame and paper (from the slam on)"
           ],
-          "clip": "frame 0 in flight (round 2): the dial tile (\"Slow down\", its label already readable) lifted to 1.1 just above its empty tray slot and already moving up the board; it reaches A by \"slow\" (0.5 s), A's row lighting green as it arrives, and hesitates there (about 3 degrees of tilt each way and a 9 px bob); the top zone shows \"Told to slow down?\" alone (76 px, #f2f2f2) with the verdict's line left empty; the voice starts on frame 2; from 1.03 s the cursor drags it down over B into C in about 9 frames, landing 5 px low and settling (1.05, 0.97, 1.0) at 1.34 s, the C's letter said at 1.19 s; \"C tier\" stamps in at 110 px, #f3d54e, on the landing frame",
+          "clip": "the triple hook (21 Dec, hookwork/pick.md; hook reviews 1 and 2): on frame 0 the mirror tile (\"Mirror / practice\", held at 1.3x) is mid-rip out of A, tilted, deep shadow, the cursor on its picture corner, one ghost of it 30 px back toward its slot (25%) on frames 0 and 1 (none on the cover), A's outline lit green (6 px) on those frames, the slot it left a 3 px dashed outline and its tray slot empty; the board jolts 12 px; the top zone already reads \"Mirror practice?\" (88 px) over a 132 px DEMOTED rubber stamp in ink (#f2f2f2, 6 px border, -2.5 degrees), punched in 1.12, 0.97, 1.0. The voice starts on frame 2. It hangs across A's edge shaking, falls one row on \"prac\" (B's outline flashes lime, a jolt, a tick), one more on the \"mo\" of \"Demoted\" (C flashes yellow, the stamp re-punches), shakes over C 14 px and 6 degrees at 5 Hz (D or F?) while D's row dims up to 10% in time with it, never lit and never under the tile, rises 20 px over the last 0.3 s, and is slammed into D on the spoken D (frame 50: 1.1x on landing, 1.15x after; D flashes orange, its letter punches, the board jolts 10 px, long cracks burst across the whole tile for 6 frames and leave five, 5.5 px white with a dark edge, that run from the glass across its frame and paper); on that frame DEMOTED becomes \"D TIER\" in D's orange, the first orange in the video, and D's orange outline holds until the type has gone. The hand lets go on the next frame and slides off the glass to the blank paper right of the label, where on \"tier\" it presses the tile home: it bounces twice (1.06, 0.98, 1.0 over 8 frames), D fills again softly, the stamp shakes 6 px for 3 frames and drifts larger; from the end of the bounce the type rises 56 px and fades, and the tile, held at 1.15x in D, eases to 1.0x over the 6 frames before \"a mirror\" arrives; the type stands nearly gone over the caption's first 2 frames, so no frame is blank. From the slam until the riddle card fills it, A's empty slot is a 3 px dashed green outline pulsing 35 to 100% at 1.5 Hz: in D, and A is still empty",
           "draw": "tier: hook",
-          "on_screen_text": "Told to slow down? | C tier",
-          "vo": "Told to slow down? C tier."
+          "on_screen_text": "Mirror practice? | DEMOTED | D TIER",
+          "vo": "Mirror practice? Demoted. D tier:"
         },
         {
-          "t_start": 1.72,
-          "t_end": 4.27,
+          "t_start": 2.5,
+          "t_end": 5.6,
+          "visual": [
+            "stage: the tier board (TierBoard in src/TierList.tsx)",
+            "tile pictures: Noto Color Emoji (SIL OFL 1.1, /usr/share/fonts/truetype/noto/NotoColorEmoji.ttf) drawn once to public/tier/*.png, or drawn in code",
+            "drawn in code: on the slam a 6-frame burst of long white cracks across the whole mirror tile, then five cracks from the cursor's corner across its glass, frame and paper (from the slam on)"
+          ],
+          "clip": "the D's reason and fix together, before the riddle: \"a mirror\" arrives in full white on its first frame; the hand comes back from the label side to knock on the cracked glass on \"mirror\" (an ink ring, the tile rattles); the hand rises to hover over the tile and on \"can't\" and on \"hear\" sends two 3 px ink sound rings (40 to 320 px) that bounce off the tile's top edge (what passes it comes back as the reflected arc), the tile flinching and rattling at each hit; it comes back down and presses the mirror on \"Record\" while the D note types \"Record 1 min, / play it back\" word by word; it leaves at once for the tray, lifts the face-down card by \"minute\" and holds it low in the tray lane, drifting left and wobbling, through \"and play it back\"",
+          "draw": "tier: D",
+          "on_screen_text": "Record 1 min, | play it back",
+          "vo": "a mirror can't hear you. Record a minute and play it back."
+        },
+        {
+          "t_start": 5.6,
+          "t_end": 8.2,
           "visual": [
             "stage: the tier board (TierBoard in src/TierList.tsx)"
           ],
-          "clip": "the riddle: the hook type cuts on the frame before \"The\"; the cursor lifts the face-down card from the tray, carries it up and drops it into A on \"tier?\" (A's square pulses on \"A\", its row lights green), taps it on \"nothing\", and leaves it there, face down, until \"Pause for effect?\": A holds the open question for 22 s",
+          "clip": "the riddle: the face-down card swoops up from the tray lane into A's dashed hole, where the mirror sat, on \"tier?\" (A's square pulses on \"A\", its row lights green and its outline breathes once more in the beat before \"Two\"), tapped on \"nothing\", and left there face down until \"Pause for effect?\": A holds the open question for 19 s",
           "draw": "tier: riddle",
           "on_screen_text": null,
           "vo": "The A tier? Two seconds of nothing."
         },
         {
-          "t_start": 4.31,
-          "t_end": 8.37,
+          "t_start": 8.2,
+          "t_end": 10.1,
+          "visual": [
+            "stage: the tier board (TierBoard in src/TierList.tsx)",
+            "drawn in code: a speed dial (grey arc, ink needle and hub, no numbers or words)"
+          ],
+          "clip": "the old hook's fake-out, now in the body: on \"Told\" the cursor lifts the dial (\"Slow down\") from the tray, swings it up to hover over A's empty right half beside the face-down card (A lit, the card lifted with a deeper shadow, a tilt each way), then drags it down into C on the spoken C (C outlined yellow), landing 5 px low with the heavy settle",
+          "draw": "tier: C call",
+          "on_screen_text": null,
+          "vo": "Told to slow down? C tier."
+        },
+        {
+          "t_start": 10.1,
+          "t_end": 13.3,
           "visual": [
             "stage: the tier board (TierBoard in src/TierList.tsx)",
             "drawn in code: a speed dial (grey arc, ink needle and hub, no numbers or words)"
@@ -3435,8 +3461,8 @@
           "vo": "One classic study found faster talkers sounded more credible."
         },
         {
-          "t_start": 8.41,
-          "t_end": 10.52,
+          "t_start": 13.3,
+          "t_end": 15.5,
           "visual": [
             "stage: the tier board (TierBoard in src/TierList.tsx)",
             "drawn in code: a speed dial (grey arc, ink needle and hub, no numbers or words)"
@@ -3447,44 +3473,32 @@
           "vo": "Slow down only for your main point."
         },
         {
-          "t_start": 10.56,
-          "t_end": 15.22,
-          "visual": [
-            "stage: the tier board (TierBoard in src/TierList.tsx)",
-            "tile pictures: Noto Color Emoji (SIL OFL 1.1, /usr/share/fonts/truetype/noto/NotoColorEmoji.ttf) drawn once to public/tier/*.png, or drawn in code"
-          ],
-          "clip": "the fast slam: the briefs (\"Picture them / naked\") swoop down a curved path on \"Picture\", hover 30 px over F (outlined red) and slam into F on the spoken F (scales 1.08 to 0.96 to 1.0 over 4 frames, the board shakes 2 px, F's low tok); on \"Better\" the cursor takes the mirror and holds it low, rising slowly along the empty tray slots with its label still hidden, while \"3 friendly faces / 1 sentence each\" types itself beside the briefs, which nothing covers",
-          "draw": "tier: F",
-          "on_screen_text": "3 friendly faces | 1 sentence each",
-          "vo": "Picture them naked? F tier. Better: give three friendly faces a sentence each."
-        },
-        {
-          "t_start": 15.26,
+          "t_start": 15.5,
           "t_end": 20.2,
           "visual": [
             "stage: the tier board (TierBoard in src/TierList.tsx)",
             "tile pictures: Noto Color Emoji (SIL OFL 1.1, /usr/share/fonts/truetype/noto/NotoColorEmoji.ttf) drawn once to public/tier/*.png, or drawn in code"
           ],
-          "clip": "FAKE-OUT (round 2): on \"Mirror\" the mirror swings up from the tray lane to hover over A's empty right half, beside the face-down card, never over a placed tile (A lit green, lifted a little more with a deeper shadow, a tilt each way); on the spoken D it is slammed down into D (outlined orange); the D note types \"Record 1 min, / play it back\"; a tap on the mirror on \"hear\"; on \"Record\" the cursor takes the hands and holds them low",
-          "draw": "tier: D",
-          "on_screen_text": "Record 1 min, | play it back",
-          "vo": "Mirror practice? D tier: a mirror can't hear you. Record a minute and play it back."
+          "clip": "the fast slam: the briefs (\"Picture them / naked\") swoop down a curved path on \"Picture\", hover 30 px over F (outlined red) and slam into F on the spoken F (scales 1.08 to 0.96 to 1.0 over 4 frames, the board shakes 2 px, F's low tok); on \"Better\" the cursor takes the hands, the last card in the tray, and holds them low, rising slowly in the tray lane with their label still hidden, while \"3 friendly faces / 1 sentence each\" types itself beside the briefs, which nothing covers",
+          "draw": "tier: F",
+          "on_screen_text": "3 friendly faces | 1 sentence each",
+          "vo": "Picture them naked? F tier. Better: give three friendly faces a sentence each."
         },
         {
-          "t_start": 20.24,
-          "t_end": 24.54,
+          "t_start": 20.2,
+          "t_end": 24.5,
           "visual": [
             "stage: the tier board (TierBoard in src/TierList.tsx)",
             "tile pictures: Noto Color Emoji (SIL OFL 1.1, /usr/share/fonts/truetype/noto/NotoColorEmoji.ttf) drawn once to public/tier/*.png, or drawn in code"
           ],
-          "clip": "the hands, held low in the tray lane through \"Record a minute and play it back\", swing up on \"Talk with your hands?\" to hover over A's empty right half (A lit: \"A?\"), then drop one row into B on the spoken B (outlined lime); the B note types one word per spoken word, \"Size, direction, / count\"; on \"count\" the cursor goes to the face-down card in A",
+          "clip": "the hands, held low in the tray lane through \"give three friendly faces a sentence each\", swing up on \"Talk with your hands?\" to hover over A's empty right half (A lit: \"A?\"), then drop one row into B on the spoken B (outlined lime); the B note types one word per spoken word, \"Size, direction, / count\"; on \"count\" the cursor goes to the face-down card in A",
           "draw": "tier: B",
           "on_screen_text": "Size, direction, | count",
           "vo": "Talk with your hands? B tier, when they show a size, a direction or a count."
         },
         {
-          "t_start": 24.58,
-          "t_end": 31.98,
+          "t_start": 24.5,
+          "t_end": 32.0,
           "visual": [
             "stage: the tier board (TierBoard in src/TierList.tsx)",
             "tile pictures: Noto Color Emoji (SIL OFL 1.1, /usr/share/fonts/truetype/noto/NotoColorEmoji.ttf) drawn once to public/tier/*.png, or drawn in code"
@@ -3495,8 +3509,8 @@
           "vo": "Pause for effect? A tier, at a full stop. Mid-sentence? F tier. Finish the sentence."
         },
         {
-          "t_start": 31.98,
-          "t_end": 36.46,
+          "t_start": 32.0,
+          "t_end": 36.5,
           "visual": [
             "stage: the tier board (TierBoard in src/TierList.tsx)",
             "app:cap/sheet-hear.jpg (the ad's round 1 Every number sheet, the made-up account's 124-word take; README \"Captures\"), cropped x 40-1050, y 40-370: title, legend and track, no chips, so no result number shows"
@@ -3507,12 +3521,12 @@
           "vo": "Not sure where your pauses land? Ethos marks the long ones. Free on the App Store."
         },
         {
-          "t_start": 36.53,
-          "t_end": 39.16,
+          "t_start": 36.5,
+          "t_end": 39.1,
           "visual": [
             "stage: the tier board (TierBoard in src/TierList.tsx)"
           ],
-          "clip": "on \"Which\" the end card steps down a size ([34, 46, 30] px) and rises out of the way, and the question stands under it at 66 px on two lines, the end's biggest type, over the finished board (five tiles, five typed fixes); on \"rank\" the cursor picks Slow down, the hook's call, up out of C and lifts it toward A (A lit, the card lifted with a deeper shadow, hesitating), never dropped, covering nothing, through the last frame: the argument reopens over the loop back to frame 0's flight to A; held 1.2 s after the last word",
+          "clip": "on \"Which\" the end card steps down a size ([34, 46, 30] px) and rises out of the way, and the question stands under it at 66 px on two lines, the end's biggest type, over the finished board (five tiles, five typed fixes); on \"rank\" the cursor picks the cracked mirror, the hook's call, up out of D, 12 px and to about 1.14x, between D's letter and D's fix, its top edge under the \"Slow down\" card's (hook review 2: lifted 40 px it covered that card's lower 40%), tilting 4 degrees each way and shaking through the last frame while A's outline flashes at 3 Hz, never dropped, so the loop's cut to frame 0's shaking 1.3x tile torn out of A reads as the same move: the argument reopens over the loop back to frame 0's rip out of A (frame 0's glass is uncracked: the crack is born on the slam); held 1.2 s after the last word",
           "draw": "tier: ask",
           "on_screen_text": "Which one did I | rank wrong?",
           "vo": "Which one did I rank wrong?"
@@ -3572,7 +3586,7 @@
         "card_line": "speakethos.com",
         "why": "One take serves both apps: the voice never says \"Link in bio\". TikTok's bio link needs 1,000 followers or a verified Business account (playbook.md section 1), so the TikTok file's end card prints speakethos.com where the Instagram file prints Link in bio, and its caption names the app to search"
       },
-      "modelled_on": "the tier-list format (a common format, no tier-list site's name, logo, chrome or palette; A to F only, in our own report-card colours) and the stored hook evidence in the Dec 2026 speaking research: a common tip ranked low with a reason travels (the contrarian \"reading never made anyone a better speaker\"), so the contrarian placement opens; none of their words",
+      "modelled_on": "the tier-list format (a common format, no tier-list site's name, logo, chrome or palette; A to F only, in our own report-card colours) and the stored hook evidence in the Dec 2026 speaking research: a common tip ranked low with a reason travels (the contrarian \"reading never made anyone a better speaker\"), so a contrarian placement opens (21 Dec: the mirror, demoted from A to D); none of their words",
       "facts": [
         {
           "claim": "C: \"One classic study found faster talkers sounded more credible\" and the on-screen tag \"1976 study\": Miller, Maruyama, Beaber and Valone 1976, Journal of Personality and Social Psychology 34(4), 615-624, \"Speed of speech and persuasion\"; Chaiken 1980 (JPSP) reports it found faster rates enhanced perceived credibility. The pinned reply's later paper: Guyer, Vaughan-Johnston, Fabrigar, Paredes, Brinol and Shen, \"Vocal speed and processing of persuasive messages: Curvilinear processing effects\", Journal of Nonverbal Behavior, online 2024 (vol. 49, 2025), doi 10.1007/s10919-024-00477-6, six studies, N 3,958: faster speech first raises how closely listeners process the message, then the increase levels off or reverses. Both checked by web search 20 Dec 2026. Said as one study, never \"studies show\"",
@@ -3603,8 +3617,8 @@
           "source": "STATE.md:84 (#842); lib/metering.ts:32 (DAILY_GRANT); playbook.md section 11"
         },
         {
-          "claim": "The 2.0 s silence after \"Finish the sentence.\" is exactly 2.0 s energy to energy (2.004 s at -45 dBFS, 1.992 s at -50, hq02/r1/gap2.py on the round 2 edit): the silence is the line, so the voice never says \"two seconds\" a second time",
-          "source": "marketing/posts/public/audio/vo/h02.m4a; launch scratch hq02/r2/take/build_take3.py, hq02/r1/gap2.py"
+          "claim": "The 2.0 s silence after \"Finish the sentence.\" is exactly 2.0 s energy to energy (2.003 s at -45 dBFS, 1.992 s at -50, hq02/r1/gap2.py on the hook's review 2 edit): the silence is the line, so the voice never says \"two seconds\" a second time",
+          "source": "marketing/posts/public/audio/vo/h02.m4a; launch scratch hq02/r5/take/build_take6.py, hq02/r1/gap2.py"
         },
         {
           "claim": "Every ranking (C, F, D, B, A, and the F hover) is opinion, said as a verdict, never as research",
@@ -3617,18 +3631,18 @@
       ],
       "needs_timothy": false,
       "needs_capture": [],
-      "cover_text": "Told to slow down? C tier",
+      "cover_text": "Mirror practice? DEMOTED",
       "post_type": "video",
-      "seconds": 38.3,
-      "vo_full": "Told to slow down? C tier. The A tier? Two seconds of nothing. One classic study found faster talkers sounded more credible. Slow down only for your main point. Picture them naked? F tier. Better: give three friendly faces a sentence each. Mirror practice? D tier: a mirror can't hear you. Record a minute and play it back. Talk with your hands? B tier, when they show a size, a direction or a count. Pause for effect? A tier, at a full stop. Mid-sentence? F tier. Finish the sentence. Not sure where your pauses land? Ethos marks the long ones. Free on the App Store. Which one did I rank wrong?",
-      "vo_tts": "Told to slow down? See tier. The Ay tier? Two seconds of nothing. Why See? One classic study found faster talkers sounded more credible. Slow down only for your main point. Picture them naked? Eff tier. Better: give three friendly faces a sentence each. Mirror practice? Dee tier: a mirror can't hear you. Record a minute and play it back. Talk with your hands? Bee tier, when they show a size, a direction or a count. Pause for effect? Ay tier, at a full stop. Mid-sentence? Eff tier. Finish the sentence. Not sure where your pauses land? Ethos marks the long ones. Free on the App Store. Which one did I rank wrong?",
+      "seconds": 39.0,
+      "vo_full": "Mirror practice? Demoted. D tier: a mirror can't hear you. Record a minute and play it back. The A tier? Two seconds of nothing. Told to slow down? C tier. One classic study found faster talkers sounded more credible. Slow down only for your main point. Picture them naked? F tier. Better: give three friendly faces a sentence each. Talk with your hands? B tier, when they show a size, a direction or a count. Pause for effect? A tier, at a full stop. Mid-sentence? F tier. Finish the sentence. Not sure where your pauses land? Ethos marks the long ones. Free on the App Store. Which one did I rank wrong?",
+      "vo_tts": "Mirror practice? Demoted. Dee tier. A mirror can't hear you. Record a minute and play it back. The Ay tier? Two seconds of nothing. Told to slow down? See tier. One classic study found faster talkers sounded more credible. Slow down only for your main point. Picture them naked? Eff tier. Better: give three friendly faces a sentence each. Talk with your hands? Bee tier, when they show a size, a direction or a count. Pause for effect? Ay tier, at a full stop. Mid-sentence? Eff tier. Finish the sentence. Not sure where your pauses land? Ethos marks the long ones. Free on the App Store. Which one did I rank wrong?",
       "ai_label": true,
       "sound": "vo",
-      "note": "Fraser take 2 (job fefc31f9) with \"The A tier?\" and \"A tier,\" from take 1 (job cd7a593b), edited (round 2, hq02/r2/take/build_take3.py, no new voice): \"Told to slow down?\" read 1.15x with the question gap cut to 0.08 s and \"C tier.\" 1.08x (its \"tier\" keeps its tail), the rest 1.1x (rubberband, pitch kept), \"Why C?\" (read in the take, still in vo_tts as sent) cut and the gap after \"nothing.\" 0.25 s, gaps between sentences 0.2 to 0.25 s, commas and colons 0.12 s of silence, no gap after \"A tier,\", and exactly 2.0 s of silence after \"Finish the sentence.\". Post h02-tiktok.mp4 on TikTok (end card: speakethos.com) and h02.mp4 on Instagram (end card: Link in bio); the sound is the same take in both. \"Naked\" stays out of the written captions; it is in the voice and on its tile.",
+      "note": "The take is three Fraser generations edited into one (launch scratch hq02/r5/take/build_take6.py): the hook \"Mirror practice? Demoted. Dee tier.\" is its own line (21 Dec 2026, take B, job d6a3cac8; the one retake, since take A's \"Demoted.\" ended on a rise), read 1.28x as one block (hook review 2; 1.24x ended \"Demoted.\" at 1.57 s) with a 0.12 s question gap (0.15 s of silence; hook review 1: at 0.05 s the question and the verdict ran together) so \"Demoted.\" ends at 1.52 s, then \"Dee tier.\" 1.08x; everything after it is take 2 (job fefc31f9) with \"The A tier?\" and \"A tier,\" from take 1 (job cd7a593b), cut as round 2 cut it: take 2's \"Mirror practice? Dee tier:\" is dropped, \"Told to slow down?\" 1.15x and \"C tier.\" 1.08x, the rest 1.1x (rubberband, pitch kept), gaps between sentences 0.20 to 0.25 s, commas and colons 0.12 s, no gap after \"A tier,\", and exactly 2.0 s of silence after \"Finish the sentence.\". vo_tts is the edited take's words in the spellings sent. Post h02-tiktok.mp4 on TikTok (end card: speakethos.com) and h02.mp4 on Instagram (end card: Link in bio); the sound is the same take in both. \"Naked\" stays out of the written captions; it is in the voice and on its tile.",
       "timing": {
         "lead": 0.07,
         "tail": 1.2,
-        "why": "round 1 of 20 Dec: the voice on frame 2 so the triple hook is said inside 1.5 s; a 1.2 s hold after the last word for a tighter TikTok loop"
+        "why": "round 1 of 20 Dec: the voice on frame 2 so the triple hook is said inside 1.5 s (\"Mirror practice?\" by 0.83 s; hook reviews 1 and 2 of 21 Dec: \"Demoted.\" after a 0.15 s beat, read 1.28x, ending at 1.52 s); a 1.2 s hold after the last word for a tighter TikTok loop"
       }
     }
   ],

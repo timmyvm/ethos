@@ -32,7 +32,10 @@ const COMP = {walkthrough: 'Walkthrough', one_number: 'OneNumber', pov: 'Pov', a
 const FPS = 30;
 const CONCURRENCY = Number(process.env.RENDER_CONCURRENCY ?? 3);
 /** Cover frames, in seconds, where the first beat is fully in (default 1.0). */
-const COVER = {d04: 1.2, d11: 1.6, d15: 2.2, d21: 1.6, h01: 1.8, h02: 1.6};
+const COVER = {d04: 1.2, d11: 1.6, d15: 2.2, d21: 1.6, h01: 1.8, h02: 0};
+/** dB added after loudnorm (scripts/master.sh's third argument): h02's peaks held its linear gain to -14.6 LUFS at -2.1
+ * dBTP, 0.5 dB under the posts before it (hook review 2), so it gets the 0.5 dB back. */
+const MASTER_GAIN = {h02: 0.5};
 
 const log = (...a) => console.log(new Date().toISOString().slice(11, 19), ...a);
 
@@ -164,7 +167,7 @@ async function renderVideo(p) {
     ...common,
   });
   if (p.sound === 'vo') {
-    execFileSync('sh', [join(ROOT, 'scripts/master.sh'), raw, final], {stdio: 'inherit'});
+    execFileSync('sh', [join(ROOT, 'scripts/master.sh'), raw, final, String(MASTER_GAIN[p.id] ?? 0)], {stdio: 'inherit'});
   } else {
     // silent: the picture and a silent AAC track, faststart
     execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', raw, '-c', 'copy', '-movflags', '+faststart', final]);
@@ -195,7 +198,7 @@ async function renderVideo(p) {
       overwrite: true,
       ...common,
     });
-    execFileSync('sh', [join(ROOT, 'scripts/master.sh'), cutRaw, join(OUT, p.tiktok_cut.file)], {stdio: 'inherit'});
+    execFileSync('sh', [join(ROOT, 'scripts/master.sh'), cutRaw, join(OUT, p.tiktok_cut.file), String(MASTER_GAIN[p.id] ?? 0)], {stdio: 'inherit'});
     rmSync(cutRaw, {force: true});
   }
   rmSync(join(OUT, 'raw'), {recursive: true, force: true});

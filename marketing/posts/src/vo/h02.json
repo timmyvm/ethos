@@ -1,674 +1,680 @@
 {
  "id": "h02",
  "file": "audio/vo/h02.m4a",
- "seconds": 37.198,
- "text": "Told to slow down? C tier. The A tier? Two seconds of nothing. One classic study found faster talkers sounded more credible. Slow down only for your main point. Picture them naked? F tier. Better: give three friendly faces a sentence each. Mirror practice? D tier: a mirror can't hear you. Record a minute and play it back. Talk with your hands? B tier, when they show a size, a direction or a count. Pause for effect? A tier, at a full stop. Mid-sentence? F tier. Finish the sentence. Not sure where your pauses land? Ethos marks the long ones. Free on the App Store. Which one did I rank wrong?",
+ "seconds": 37.802,
+ "text": "Mirror practice? Demoted. D tier: a mirror can't hear you. Record a minute and play it back. The A tier? Two seconds of nothing. Told to slow down? C tier. One classic study found faster talkers sounded more credible. Slow down only for your main point. Picture them naked? F tier. Better: give three friendly faces a sentence each. Talk with your hands? B tier, when they show a size, a direction or a count. Pause for effect? A tier, at a full stop. Mid-sentence? F tier. Finish the sentence. Not sure where your pauses land? Ethos marks the long ones. Free on the App Store. Which one did I rank wrong?",
  "words": [
   {
    "i": 0,
-   "text": "Told",
+   "text": "Mirror",
    "start": 0.0,
-   "end": 0.18
+   "end": 0.22
   },
   {
    "i": 1,
-   "text": "to",
-   "start": 0.18,
-   "end": 0.38
+   "text": "practice?",
+   "start": 0.22,
+   "end": 0.62
   },
   {
    "i": 2,
-   "text": "slow",
-   "start": 0.38,
-   "end": 0.6
+   "text": "Demoted.",
+   "start": 0.9,
+   "end": 1.38
   },
   {
    "i": 3,
-   "text": "down?",
-   "start": 0.6,
-   "end": 0.98
+   "text": "D",
+   "start": 1.595,
+   "end": 1.74
   },
   {
    "i": 4,
-   "text": "C",
-   "start": 1.12,
-   "end": 1.32
+   "text": "tier:",
+   "start": 1.74,
+   "end": 1.98
   },
   {
    "i": 5,
-   "text": "tier.",
-   "start": 1.32,
-   "end": 1.54
+   "text": "a",
+   "start": 2.435,
+   "end": 2.52
   },
   {
    "i": 6,
-   "text": "The",
-   "start": 1.88,
-   "end": 2.02
+   "text": "mirror",
+   "start": 2.52,
+   "end": 2.76
   },
   {
    "i": 7,
-   "text": "A",
-   "start": 2.02,
-   "end": 2.26
+   "text": "can't",
+   "start": 2.76,
+   "end": 3.22
   },
   {
    "i": 8,
-   "text": "tier?",
-   "start": 2.26,
-   "end": 2.46
+   "text": "hear",
+   "start": 3.22,
+   "end": 3.36
   },
   {
    "i": 9,
-   "text": "Two",
-   "start": 2.8,
-   "end": 3.02
+   "text": "you.",
+   "start": 3.36,
+   "end": 3.7
   },
   {
    "i": 10,
-   "text": "seconds",
-   "start": 3.02,
-   "end": 3.32
+   "text": "Record",
+   "start": 3.895,
+   "end": 4.14
   },
   {
    "i": 11,
-   "text": "of",
-   "start": 3.32,
-   "end": 3.64
+   "text": "a",
+   "start": 4.14,
+   "end": 4.32
   },
   {
    "i": 12,
-   "text": "nothing.",
-   "start": 3.64,
-   "end": 4.0
+   "text": "minute",
+   "start": 4.32,
+   "end": 4.46
   },
   {
    "i": 13,
-   "text": "One",
-   "start": 4.52,
+   "text": "and",
+   "start": 4.635,
    "end": 4.72
   },
   {
    "i": 14,
-   "text": "classic",
+   "text": "play",
    "start": 4.72,
-   "end": 5.04
+   "end": 4.9
   },
   {
    "i": 15,
-   "text": "study",
-   "start": 5.04,
-   "end": 5.44
+   "text": "it",
+   "start": 4.9,
+   "end": 5.02
   },
   {
    "i": 16,
-   "text": "found",
-   "start": 5.44,
-   "end": 5.78
+   "text": "back.",
+   "start": 5.02,
+   "end": 5.28
   },
   {
    "i": 17,
-   "text": "faster",
-   "start": 5.78,
-   "end": 6.22
+   "text": "The",
+   "start": 5.64,
+   "end": 5.72
   },
   {
    "i": 18,
-   "text": "talkers",
-   "start": 6.22,
-   "end": 6.66
+   "text": "A",
+   "start": 5.72,
+   "end": 5.96
   },
   {
    "i": 19,
-   "text": "sounded",
-   "start": 6.66,
-   "end": 6.92
+   "text": "tier?",
+   "start": 5.96,
+   "end": 6.12
   },
   {
    "i": 20,
-   "text": "more",
-   "start": 6.92,
-   "end": 7.14
+   "text": "Two",
+   "start": 6.48,
+   "end": 6.7
   },
   {
    "i": 21,
-   "text": "credible.",
-   "start": 7.14,
-   "end": 7.5
+   "text": "seconds",
+   "start": 6.7,
+   "end": 7.06
   },
   {
    "i": 22,
-   "text": "Slow",
-   "start": 7.87,
-   "end": 8.08
+   "text": "of",
+   "start": 7.06,
+   "end": 7.32
   },
   {
    "i": 23,
-   "text": "down",
-   "start": 8.08,
-   "end": 8.36
+   "text": "nothing.",
+   "start": 7.32,
+   "end": 7.8
   },
   {
    "i": 24,
-   "text": "only",
-   "start": 8.53,
-   "end": 8.72
+   "text": "Told",
+   "start": 8.215,
+   "end": 8.38
   },
   {
    "i": 25,
-   "text": "for",
-   "start": 8.72,
-   "end": 8.96
+   "text": "to",
+   "start": 8.38,
+   "end": 8.56
   },
   {
    "i": 26,
-   "text": "your",
-   "start": 8.96,
-   "end": 9.1
+   "text": "slow",
+   "start": 8.56,
+   "end": 8.78
   },
   {
    "i": 27,
-   "text": "main",
-   "start": 9.1,
-   "end": 9.34
+   "text": "down?",
+   "start": 8.78,
+   "end": 9.1
   },
   {
    "i": 28,
-   "text": "point.",
-   "start": 9.34,
-   "end": 9.68
+   "text": "C",
+   "start": 9.31,
+   "end": 9.5
   },
   {
    "i": 29,
-   "text": "Picture",
-   "start": 10.015,
-   "end": 10.18
+   "text": "tier.",
+   "start": 9.5,
+   "end": 9.72
   },
   {
    "i": 30,
-   "text": "them",
-   "start": 10.18,
-   "end": 10.38
+   "text": "One",
+   "start": 10.1,
+   "end": 10.28
   },
   {
    "i": 31,
-   "text": "naked?",
-   "start": 10.38,
-   "end": 10.66
+   "text": "classic",
+   "start": 10.28,
+   "end": 10.62
   },
   {
    "i": 32,
-   "text": "F",
-   "start": 10.995,
-   "end": 11.2
+   "text": "study",
+   "start": 10.62,
+   "end": 11.02
   },
   {
    "i": 33,
-   "text": "tier.",
-   "start": 11.2,
-   "end": 11.44
+   "text": "found",
+   "start": 11.02,
+   "end": 11.36
   },
   {
    "i": 34,
-   "text": "Better:",
-   "start": 11.78,
-   "end": 12.02
+   "text": "faster",
+   "start": 11.36,
+   "end": 11.8
   },
   {
    "i": 35,
-   "text": "give",
-   "start": 12.3,
-   "end": 12.44
+   "text": "talkers",
+   "start": 11.8,
+   "end": 12.24
   },
   {
    "i": 36,
-   "text": "three",
-   "start": 12.44,
-   "end": 12.76
+   "text": "sounded",
+   "start": 12.24,
+   "end": 12.5
   },
   {
    "i": 37,
-   "text": "friendly",
-   "start": 12.76,
-   "end": 13.08
+   "text": "more",
+   "start": 12.5,
+   "end": 12.74
   },
   {
    "i": 38,
-   "text": "faces",
-   "start": 13.08,
-   "end": 13.44
+   "text": "credible.",
+   "start": 12.74,
+   "end": 13.06
   },
   {
    "i": 39,
-   "text": "a",
-   "start": 13.44,
-   "end": 13.72
+   "text": "Slow",
+   "start": 13.45,
+   "end": 13.66
   },
   {
    "i": 40,
-   "text": "sentence",
-   "start": 13.72,
-   "end": 13.94
+   "text": "down",
+   "start": 13.66,
+   "end": 13.92
   },
   {
    "i": 41,
-   "text": "each.",
-   "start": 13.94,
-   "end": 14.28
+   "text": "only",
+   "start": 14.115,
+   "end": 14.32
   },
   {
    "i": 42,
-   "text": "Mirror",
-   "start": 14.725,
-   "end": 14.92
+   "text": "for",
+   "start": 14.32,
+   "end": 14.54
   },
   {
    "i": 43,
-   "text": "practice?",
-   "start": 14.92,
-   "end": 15.28
+   "text": "your",
+   "start": 14.54,
+   "end": 14.68
   },
   {
    "i": 44,
-   "text": "D",
-   "start": 15.8,
-   "end": 16.02
+   "text": "main",
+   "start": 14.68,
+   "end": 14.92
   },
   {
    "i": 45,
-   "text": "tier:",
-   "start": 16.02,
-   "end": 16.24
+   "text": "point.",
+   "start": 14.92,
+   "end": 15.26
   },
   {
    "i": 46,
-   "text": "a",
-   "start": 16.52,
-   "end": 16.62
+   "text": "Picture",
+   "start": 15.595,
+   "end": 15.76
   },
   {
    "i": 47,
-   "text": "mirror",
-   "start": 16.62,
-   "end": 16.84
+   "text": "them",
+   "start": 15.76,
+   "end": 15.96
   },
   {
    "i": 48,
-   "text": "can't",
-   "start": 16.84,
-   "end": 17.26
+   "text": "naked?",
+   "start": 15.96,
+   "end": 16.28
   },
   {
    "i": 49,
-   "text": "hear",
-   "start": 17.26,
-   "end": 17.44
+   "text": "F",
+   "start": 16.58,
+   "end": 16.78
   },
   {
    "i": 50,
-   "text": "you.",
-   "start": 17.44,
-   "end": 17.74
+   "text": "tier.",
+   "start": 16.78,
+   "end": 17.0
   },
   {
    "i": 51,
-   "text": "Record",
-   "start": 17.98,
-   "end": 18.22
+   "text": "Better:",
+   "start": 17.42,
+   "end": 17.62
   },
   {
    "i": 52,
-   "text": "a",
-   "start": 18.22,
-   "end": 18.4
+   "text": "give",
+   "start": 17.905,
+   "end": 17.98
   },
   {
    "i": 53,
-   "text": "minute",
-   "start": 18.4,
-   "end": 18.54
+   "text": "three",
+   "start": 17.98,
+   "end": 18.32
   },
   {
    "i": 54,
-   "text": "and",
-   "start": 18.715,
-   "end": 18.82
+   "text": "friendly",
+   "start": 18.32,
+   "end": 18.66
   },
   {
    "i": 55,
-   "text": "play",
-   "start": 18.82,
-   "end": 19.0
+   "text": "faces",
+   "start": 18.66,
+   "end": 19.04
   },
   {
    "i": 56,
-   "text": "it",
-   "start": 19.0,
-   "end": 19.1
+   "text": "a",
+   "start": 19.04,
+   "end": 19.3
   },
   {
    "i": 57,
-   "text": "back.",
-   "start": 19.1,
-   "end": 19.34
+   "text": "sentence",
+   "start": 19.3,
+   "end": 19.54
   },
   {
    "i": 58,
-   "text": "Talk",
-   "start": 19.68,
-   "end": 19.82
+   "text": "each.",
+   "start": 19.54,
+   "end": 19.88
   },
   {
    "i": 59,
-   "text": "with",
-   "start": 19.82,
-   "end": 19.96
+   "text": "Talk",
+   "start": 20.31,
+   "end": 20.42
   },
   {
    "i": 60,
-   "text": "your",
-   "start": 19.96,
-   "end": 20.08
+   "text": "with",
+   "start": 20.42,
+   "end": 20.56
   },
   {
    "i": 61,
-   "text": "hands?",
-   "start": 20.08,
-   "end": 20.34
+   "text": "your",
+   "start": 20.56,
+   "end": 20.7
   },
   {
    "i": 62,
-   "text": "B",
-   "start": 20.76,
+   "text": "hands?",
+   "start": 20.7,
    "end": 20.98
   },
   {
    "i": 63,
-   "text": "tier,",
-   "start": 20.98,
-   "end": 21.22
+   "text": "B",
+   "start": 21.34,
+   "end": 21.58
   },
   {
    "i": 64,
-   "text": "when",
-   "start": 21.5,
-   "end": 21.6
+   "text": "tier,",
+   "start": 21.58,
+   "end": 21.86
   },
   {
    "i": 65,
-   "text": "they",
-   "start": 21.6,
-   "end": 21.76
+   "text": "when",
+   "start": 22.115,
+   "end": 22.2
   },
   {
    "i": 66,
-   "text": "show",
-   "start": 21.76,
-   "end": 21.9
-  },
-  {
-   "i": 67,
-   "text": "a",
-   "start": 21.9,
-   "end": 22.04
-  },
-  {
-   "i": 68,
-   "text": "size,",
-   "start": 22.04,
+   "text": "they",
+   "start": 22.2,
    "end": 22.34
   },
   {
-   "i": 69,
+   "i": 67,
+   "text": "show",
+   "start": 22.34,
+   "end": 22.5
+  },
+  {
+   "i": 68,
    "text": "a",
-   "start": 22.56,
+   "start": 22.5,
    "end": 22.64
   },
   {
-   "i": 70,
-   "text": "direction",
+   "i": 69,
+   "text": "size,",
    "start": 22.64,
-   "end": 23.04
+   "end": 22.98
+  },
+  {
+   "i": 70,
+   "text": "a",
+   "start": 23.16,
+   "end": 23.24
   },
   {
    "i": 71,
-   "text": "or",
-   "start": 23.04,
-   "end": 23.34
+   "text": "direction",
+   "start": 23.24,
+   "end": 23.64
   },
   {
    "i": 72,
-   "text": "a",
-   "start": 23.34,
-   "end": 23.46
+   "text": "or",
+   "start": 23.64,
+   "end": 23.96
   },
   {
    "i": 73,
-   "text": "count.",
-   "start": 23.46,
-   "end": 23.7
+   "text": "a",
+   "start": 23.96,
+   "end": 24.04
   },
   {
    "i": 74,
-   "text": "Pause",
-   "start": 24.06,
-   "end": 24.2
+   "text": "count.",
+   "start": 24.04,
+   "end": 24.32
   },
   {
    "i": 75,
-   "text": "for",
-   "start": 24.2,
-   "end": 24.4
+   "text": "Pause",
+   "start": 24.665,
+   "end": 24.8
   },
   {
    "i": 76,
-   "text": "effect?",
-   "start": 24.4,
-   "end": 24.68
+   "text": "for",
+   "start": 24.8,
+   "end": 25.0
   },
   {
    "i": 77,
-   "text": "A",
-   "start": 25.02,
-   "end": 25.26
+   "text": "effect?",
+   "start": 25.0,
+   "end": 25.28
   },
   {
    "i": 78,
-   "text": "tier,",
-   "start": 25.26,
-   "end": 25.5
+   "text": "A",
+   "start": 25.62,
+   "end": 25.84
   },
   {
    "i": 79,
-   "text": "at",
-   "start": 25.69,
-   "end": 25.76
+   "text": "tier,",
+   "start": 25.84,
+   "end": 26.1
   },
   {
    "i": 80,
-   "text": "a",
-   "start": 25.76,
-   "end": 25.9
+   "text": "at",
+   "start": 26.295,
+   "end": 26.38
   },
   {
    "i": 81,
-   "text": "full",
-   "start": 25.9,
-   "end": 26.12
+   "text": "a",
+   "start": 26.38,
+   "end": 26.48
   },
   {
    "i": 82,
-   "text": "stop.",
-   "start": 26.12,
-   "end": 26.44
+   "text": "full",
+   "start": 26.48,
+   "end": 26.74
   },
   {
    "i": 83,
-   "text": "Mid-sentence?",
-   "start": 26.82,
-   "end": 27.34
+   "text": "stop.",
+   "start": 26.74,
+   "end": 27.06
   },
   {
    "i": 84,
-   "text": "F",
-   "start": 27.77,
-   "end": 27.96
+   "text": "Mid-sentence?",
+   "start": 27.4,
+   "end": 27.88
   },
   {
    "i": 85,
-   "text": "tier.",
-   "start": 27.96,
-   "end": 28.18
+   "text": "F",
+   "start": 28.32,
+   "end": 28.54
   },
   {
    "i": 86,
-   "text": "Finish",
-   "start": 28.595,
-   "end": 28.7
+   "text": "tier.",
+   "start": 28.54,
+   "end": 28.82
   },
   {
    "i": 87,
-   "text": "the",
-   "start": 28.7,
-   "end": 28.94
+   "text": "Finish",
+   "start": 29.2,
+   "end": 29.32
   },
   {
    "i": 88,
-   "text": "sentence.",
-   "start": 28.94,
-   "end": 29.28
+   "text": "the",
+   "start": 29.32,
+   "end": 29.54
   },
   {
    "i": 89,
-   "text": "Not",
-   "start": 31.41,
-   "end": 31.56
+   "text": "sentence.",
+   "start": 29.54,
+   "end": 29.9
   },
   {
    "i": 90,
-   "text": "sure",
-   "start": 31.56,
-   "end": 31.76
+   "text": "Not",
+   "start": 32.01,
+   "end": 32.16
   },
   {
    "i": 91,
-   "text": "where",
-   "start": 31.76,
-   "end": 32.0
+   "text": "sure",
+   "start": 32.16,
+   "end": 32.36
   },
   {
    "i": 92,
-   "text": "your",
-   "start": 32.0,
-   "end": 32.2
+   "text": "where",
+   "start": 32.36,
+   "end": 32.6
   },
   {
    "i": 93,
-   "text": "pauses",
-   "start": 32.2,
-   "end": 32.46
+   "text": "your",
+   "start": 32.6,
+   "end": 32.8
   },
   {
    "i": 94,
-   "text": "land?",
-   "start": 32.46,
-   "end": 32.78
+   "text": "pauses",
+   "start": 32.8,
+   "end": 33.06
   },
   {
    "i": 95,
-   "text": "Ethos",
-   "start": 33.125,
-   "end": 33.48
+   "text": "land?",
+   "start": 33.06,
+   "end": 33.38
   },
   {
    "i": 96,
-   "text": "marks",
-   "start": 33.48,
-   "end": 33.74
-  },
-  {
-   "i": 97,
-   "text": "the",
-   "start": 33.74,
-   "end": 33.94
-  },
-  {
-   "i": 98,
-   "text": "long",
-   "start": 33.94,
+   "text": "Ethos",
+   "start": 33.73,
    "end": 34.1
   },
   {
-   "i": 99,
-   "text": "ones.",
+   "i": 97,
+   "text": "marks",
    "start": 34.1,
-   "end": 34.38
+   "end": 34.34
+  },
+  {
+   "i": 98,
+   "text": "the",
+   "start": 34.34,
+   "end": 34.54
+  },
+  {
+   "i": 99,
+   "text": "long",
+   "start": 34.54,
+   "end": 34.7
   },
   {
    "i": 100,
-   "text": "Free",
-   "start": 34.72,
-   "end": 34.92
+   "text": "ones.",
+   "start": 34.7,
+   "end": 34.98
   },
   {
    "i": 101,
-   "text": "on",
-   "start": 34.92,
-   "end": 35.08
+   "text": "Free",
+   "start": 35.32,
+   "end": 35.52
   },
   {
    "i": 102,
-   "text": "the",
-   "start": 35.08,
-   "end": 35.18
+   "text": "on",
+   "start": 35.52,
+   "end": 35.68
   },
   {
    "i": 103,
-   "text": "App",
-   "start": 35.18,
-   "end": 35.36
+   "text": "the",
+   "start": 35.68,
+   "end": 35.8
   },
   {
    "i": 104,
-   "text": "Store.",
-   "start": 35.36,
-   "end": 35.56
+   "text": "App",
+   "start": 35.8,
+   "end": 35.96
   },
   {
    "i": 105,
-   "text": "Which",
-   "start": 35.985,
-   "end": 36.1
+   "text": "Store.",
+   "start": 35.96,
+   "end": 36.18
   },
   {
    "i": 106,
-   "text": "one",
-   "start": 36.1,
-   "end": 36.28
+   "text": "Which",
+   "start": 36.59,
+   "end": 36.7
   },
   {
    "i": 107,
-   "text": "did",
-   "start": 36.28,
-   "end": 36.4
+   "text": "one",
+   "start": 36.7,
+   "end": 36.88
   },
   {
    "i": 108,
-   "text": "I",
-   "start": 36.4,
-   "end": 36.52
+   "text": "did",
+   "start": 36.88,
+   "end": 37.02
   },
   {
    "i": 109,
-   "text": "rank",
-   "start": 36.52,
-   "end": 36.74
+   "text": "I",
+   "start": 37.02,
+   "end": 37.14
   },
   {
    "i": 110,
+   "text": "rank",
+   "start": 37.14,
+   "end": 37.34
+  },
+  {
+   "i": 111,
    "text": "wrong?",
-   "start": 36.74,
-   "end": 37.02
+   "start": 37.34,
+   "end": 37.62
   }
  ]
 }

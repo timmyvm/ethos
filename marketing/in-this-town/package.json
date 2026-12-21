@@ -1,0 +1,31 @@
+{
+  "name": "ethos-in-this-town",
+  "private": true,
+  "description": "\"In this town...\" story shorts: 9:16 animated episodes for TikTok, Reels and Shorts, edited in Remotion.",
+  "type": "module",
+  "scripts": {
+    "studio": "remotion studio src/index.ts",
+    "typecheck": "tsc -p .",
+    "audio": "python3 scripts/make_audio.py",
+    "stills": "node scripts/stills.mjs Ep1 out/stills",
+    "render": "python3 scripts/make_audio.py && remotion render src/index.ts Ep1 out/raw-ep1.mp4 --gl=swangle --license-key=free-license && sh ../video/scripts/master.sh out/raw-ep1.mp4 out/in-this-town-ep1.mp4",
+    "still": "remotion still src/index.ts Ep1 out/still.png --license-key=free-license"
+  },
+  "dependencies": {
+    "@react-three/fiber": "9.8.2",
+    "@remotion/bundler": "4.0.550",
+    "@remotion/cli": "4.0.550",
+    "@remotion/fonts": "4.0.550",
+    "@remotion/renderer": "4.0.550",
+    "@remotion/three": "4.0.550",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "remotion": "4.0.550",
+    "three": "0.187.0"
+  },
+  "devDependencies": {
+    "@types/react": "19.3.4",
+    "@types/three": "0.187.0",
+    "typescript": "5.9.3"
+  }
+}

@@ -1,0 +1,5 @@
+node_modules/
+out/
+.remotion/
+# Made by scripts/make_audio.py on every render (public/media/music/bed.wav); never committed.
+public/media/

@@ -490,13 +490,14 @@
 
     /* ---------------- body: a pear swept along a spine ---------------- */
     const T = p.toward || 0;
-    const P0 = [500 + p.hip, 774], P1 = [500 + p.chest, p.neck + T * 22];
+    const LEGX = p.asleep ? 0 : 28; /* longer legs: the torso and head ride 28 up, the feet stay on the ground */
+    const P0 = [500 + p.hip, 774 - LEGX], P1 = [500 + p.chest, p.neck - LEGX + T * 22];
     const C = [(P0[0] + P1[0]) / 2 + p.bend, (P0[1] + P1[1]) / 2];
     const B = (t) => [(1 - t) ** 2 * P0[0] + 2 * (1 - t) * t * C[0] + t * t * P1[0], (1 - t) ** 2 * P0[1] + 2 * (1 - t) * t * C[1] + t * t * P1[1]];
     const Tg = (t) => norm([2 * (1 - t) * (C[0] - P0[0]) + 2 * t * (P1[0] - C[0]), 2 * (1 - t) * (C[1] - P0[1]) + 2 * t * (P1[1] - C[1])]);
     const Nr = (t) => { const g = Tg(t); return [-g[1], g[0]]; };
     const US = [0, 0.1, 0.22, 0.34, 0.48, 0.62, 0.76, 0.88, 1];
-    const HW = [128, 156, 164, 160, 148, 134, 120, 104, 88].map((w, i) => w * (1 + T * 0.09 * clamp((US[i] - 0.4) / 0.5, 0, 1)));
+    const HW = [102, 120, 124, 120, 112, 103, 94, 84, 76].map((w, i) => w * (1 + T * 0.09 * clamp((US[i] - 0.4) / 0.5, 0, 1)));
     const front = -Math.sign(p.turn) * Math.min(1, Math.abs(p.turn)); /* +1: belly side bulges to the image left */
     const torsoPts = [];
     US.forEach((t, i) => torsoPts.push(add(B(t), mul(Nr(t), HW[i] * (1 - 0.05 * front * (t > 0.15 && t < 0.7 ? 1 : 0))))));
@@ -508,7 +509,7 @@
     /* the dark front: 55% of the body's width, a soft rounded top, running out the bottom into the legs */
     const bShift = p.turn * 40;
     const BU = [-0.14, 0, 0.12, 0.28, 0.44, 0.6, 0.72];
-    const BW = [0.9, 0.86, 0.74, 0.6, 0.5, 0.42, 0.34];
+    const BW = [0.8, 0.74, 0.6, 0.48, 0.4, 0.34, 0.28];
     const hwAt = (t) => { for (let i = 1; i < US.length; i++) if (t <= US[i]) return lerp(HW[i - 1], HW[i], (t - US[i - 1]) / (US[i] - US[i - 1])); return HW[HW.length - 1]; };
     const belPts = [];
     BU.forEach((t, i) => belPts.push(add(add(B(Math.max(0, t)), mul(Tg(0), t < 0 ? t * 300 : 0)), mul(Nr(Math.max(0, t)), bShift + hwAt(Math.max(0, t)) * BW[i]))));
@@ -518,12 +519,12 @@
     defs.push(`<mask id="${u("m-belly")}" maskUnits="userSpaceOnUse" x="-500" y="-500" width="2000" height="2000"><path d="${bellyD}" fill="#fff"/><path d="${bellyD}" transform="translate(${sh(-26)})" fill="#000"/></mask>`);
 
     /* ---------------- legs (artboard space) ---------------- */
-    const hipY = 774, ankleY = 878;
+    const hipY = 774 - LEGX, ankleY = 878;
     const legOf = (side, lg) => {
-      const hx = B(0.04)[0] + side * 70 + p.turn * 8 + lg.dx;
-      const top = [hx, hipY - lg.lift, 42];
+      const hx = B(0.04)[0] + side * 54 + p.turn * 8 + lg.dx;
+      const top = [hx, hipY - lg.lift, 35];
       const sw = (lg.rot || 0) * D2R;
-      const ank = [hx, ankleY - lg.lift, 34];
+      const ank = [hx, ankleY - lg.lift, 29];
       ank[0] = hx - Math.sin(sw) * (ankleY - hipY);
       const toe = (lg.toe ?? 15) * side;
       const fx = ank[0] + side * 12, fy = 898 - lg.lift;
@@ -580,7 +581,7 @@
         paw = `<ellipse cx="${r1(c[0])}" cy="${r1(c[1])}" rx="34" ry="30" transform="rotate(${r1(rot)} ${r1(c[0])} ${r1(c[1])})" fill="@r1"/>` +
           `<circle cx="${r1(W[0] + th2[0] * 25 + dir[0] * 8)}" cy="${r1(W[1] + th2[1] * 25 + dir[1] * 8)}" r="12.5" fill="@r1"/>`;
       }
-      const limb = capsule([S[0], S[1], 31], [E[0], E[1], 27]) + capsule([E[0], E[1], 27], [W[0], W[1], 23]);
+      const limb = capsule([S[0], S[1], 27], [E[0], E[1], 23]) + capsule([E[0], E[1], 23], [W[0], W[1], 20]);
       const name = side < 0 ? "arm_l" : "arm_r";
       const svg = `<g ${nm(name)}><path d="${limb}" fill="@r1"/><g ${nm("paw_" + (side < 0 ? "l" : "r"))}>${paw}${palm}</g></g>`;
       const sil = (f) => `<path d="${limb}" fill="${f}"/>${paw.replace(/fill="@r1"/g, `fill="${f}"`)}`;
@@ -602,7 +603,7 @@
     let tailSpine = TAILS[p.tail] || TAILS.rest;
     if (p.asleep) tailSpine = [[730, 724], [806, 790], [780, 862], [640, 862], [500, 860], [364, 846], [330, 770]];
     const tailC = cubics(tailSpine);
-    const TAIL_W = 120, TIP_R = 62;
+    const TAIL_W = 100, TIP_R = 53;
     const tipP = tailSpine[tailSpine.length - 1];
     const tailEnd = norm(sub(tipP, tailSpine[tailSpine.length - 2]));
     /* the fluffy end: the last dark band swells a little past the tail's width and rounds off */

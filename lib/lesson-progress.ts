@@ -39,12 +39,19 @@ export function parsePracticeId(
  * Distinct, so doing practice 1 four times is one of three rather than
  * four of three. Recording it again is worth doing and it is not
  * progress through the lesson.
+ *
+ * A take too short to score did not do the practice (P3, the
+ * premium-states plan's L1-09): a row the server stored as unscorable
+ * (`scorable` false, migration 0037) is not counted. A row read without
+ * the column (before 0037, or the take on the recorder's screen) counts
+ * as it always did.
  */
 export function lessonProgress(
-  rows: { lesson_id: string | null }[]
+  rows: readonly { lesson_id: string | null; scorable?: boolean | null }[]
 ): Record<string, number> {
   const seen = new Map<string, Set<number>>();
   for (const r of rows) {
+    if (r.scorable === false) continue;
     const hit = parsePracticeId(r.lesson_id);
     if (!hit) continue;
     const set = seen.get(hit.lessonId) ?? new Set<number>();

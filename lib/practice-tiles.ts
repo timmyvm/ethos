@@ -39,7 +39,9 @@ export interface TileLadder {
  * 6 Nov: the best is "an important milestone"): the gold cup, the number
  * set apart in sage, then the rest of its words. The number is said the
  * way the plaque before Record says it, so one best reads alike in both.
- *   Q&A "31s" / "clean", Speed rush "4" / "in a row", Interview "712" / "Index"
+ *   Q&A "31s" / "clean", Speed rush "4" / "in a row", Interview "712" / "Ethos"
+ * The Interview's number is the Ethos score, named as the score is named
+ * everywhere else (P3, L2-15: it read "Index", the score's old name).
  */
 export interface TileBest {
   value: string;
@@ -50,14 +52,14 @@ export function tileBest(gameId: string, best: number | null): TileBest | null {
   if (best === null || !Number.isFinite(best)) return null;
   if (gameId === "qa") return Math.round(best) >= 1 ? { value: secondsLabel(best), rest: "clean" } : null;
   if (gameId === "rush") return best >= 1 ? { value: String(Math.round(best)), rest: "in a row" } : null;
-  if (gameId === "interview") return best > 0 ? { value: String(Math.round(best)), rest: "Index" } : null;
+  if (gameId === "interview") return best > 0 ? { value: String(Math.round(best)), rest: "Ethos" } : null;
   return null;
 }
 
 /**
  * The best at a level in the tile's words (M4, M6). Each game's best is
  * the one number its conditions stress: seconds clean after the cut-in,
- * landed rounds in a row, the Index.
+ * landed rounds in a row, the Ethos score.
  */
 export function bestLine(gameId: string, best: number | null): string | null {
   const p = tileBest(gameId, best);

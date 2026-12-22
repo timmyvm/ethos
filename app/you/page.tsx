@@ -962,7 +962,7 @@ export default function YouPage() {
           Earned
           {!loading && (
             <span className="section-head-count">
-              {earnedCount}/{badges.length}
+              {earnedCount} of {badges.length}
             </span>
           )}
         </h2>

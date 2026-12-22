@@ -19,7 +19,7 @@ import { Disclosure } from "@/components/ui/Disclosure";
 import { ErrorLine } from "@/components/ui/ErrorState";
 import { HeroStage } from "@/components/ui/HeroStage";
 import { Skeleton } from "@/components/ui/Skeleton";
-import { BOSS_DONE_LINE, bossCardTopic } from "@/lib/boss";
+import { BOSS_DONE_LINE, bossCardTopic, takeThisWeek } from "@/lib/boss";
 import { dayKey } from "@/lib/challenge";
 import { BOSS_ASK_LINE, BOSS_TOPIC_KEY, hostileTile } from "@/lib/home-modes";
 import {
@@ -111,12 +111,9 @@ const SEEN_KEY = "ethos.practice.bossSeen";
 /** The rounds the ladder reads: null while in flight, "failed" when the read did. */
 type Rounds = GameRoundRow[] | null | "failed";
 
-/** Whether this week's boss has a recording behind it, from the log's rows. */
+/** Whether this week's boss is taken, from the log's rows: the week's take as lib/boss.ts counts it (P3: a take too short to score leaves the week open). */
 function bossTaken(rows: RepRow[], week: Date): boolean {
-  const since = week.getTime();
-  return rows.some(
-    (r) => (r.lesson_id ?? "").startsWith("boss:") && new Date(r.created_at).getTime() >= since
-  );
+  return takeThisWeek(rows, week) !== null;
 }
 
 export default function GamesPage() {

@@ -74,6 +74,24 @@ describe("lesson progress", () => {
     expect(lessonProgress(rows)["the-landing"]).toBe(2);
   });
 
+  /* P3 (L1-09): a take too short to score did not do the practice. Rows
+     the server stored as unscorable (migration 0037's `scorable`) are not
+     progress; rows read without the column (before 0037, or the take on
+     the screen) count as they always did. */
+  it("counts only practices with a take that could be scored", () => {
+    const rows = [
+      { lesson_id: "lesson:the-landing:1", scorable: true },
+      { lesson_id: "lesson:the-landing:2", scorable: false },
+      { lesson_id: "lesson:the-landing:3", scorable: null },
+      { lesson_id: "lesson:the-cold-open:1" },
+    ];
+    const p = lessonProgress(rows);
+    expect(p["the-landing"]).toBe(2);
+    expect(p["the-cold-open"]).toBe(1);
+    // A short take beside a real one of the same practice: still done.
+    expect(lessonProgress([{ lesson_id: "lesson:the-landing:2", scorable: false }, { lesson_id: "lesson:the-landing:2", scorable: true }])["the-landing"]).toBe(1);
+  });
+
   it("gives every lesson a number even with no history", () => {
     const p = lessonProgress([]);
     for (const l of LESSONS) expect([l.id, p[l.id]]).toEqual([l.id, 0]);

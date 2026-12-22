@@ -21,11 +21,18 @@ import { DURATION } from "@/lib/motion";
  * the pill subtracts, and it is drawn on at least 100 points, so a
  * 51-point rise climbs and a small dip stays small.
  *
- * States: no recording (a dash, "Your first recording starts the line."
- * and Demos, the empty state's one moment, the stage taking the spare
- * height); recordings with none scored (a dash, "Your next scored
- * recording starts the line."); one scored recording (the number, "Your
- * next recording starts the line."); two or more (number, pill, line).
+ * States: no recording (the empty bar, "Your first recording starts the
+ * line." and Demos, the empty state's one moment, the stage taking the
+ * spare height); recordings with none scored (the empty bar, "Your next
+ * scored recording starts the line."); one scored recording (the number,
+ * "Your next recording starts the line."); two or more (number, pill,
+ * line).
+ *
+ * No score yet is drawn as an empty slot, never as the dash (P3, B16):
+ * at 72 the dash beside "/1000" read as a word blacked out, and there is
+ * no unknown number here to stand in for, only none yet. A 64x4 rounded
+ * bar in the stage's ink at 30% on the number's baseline, named "No score
+ * yet". EthosScore keeps its dash for a number that is unknown.
  * With exactly one recording Demos stands on the stage too, and it takes
  * the height its one row leaves. A fall says ▼ in the same stage ink: a
  * fact, not an alarm, and never rust.
@@ -101,7 +108,11 @@ export function LogStage({
       }
     >
       {/* The number drawn one way (#493): EthosScore, "/1000" one word on its baseline. */}
-      <EthosScore value={index} size="log" count durationMs={DURATION.max} onStage className="mt-1" />
+      {index === null ? (
+        <NoScoreYet />
+      ) : (
+        <EthosScore value={index} size="log" count durationMs={DURATION.max} onStage className="mt-1" />
+      )}
       {delta !== null ? (
         /* A label on the stage, never a tap: no press, no chevron. */
         <p className="log-change font-display text-body font-bold tabular-nums">
@@ -126,6 +137,22 @@ export function LogStage({
         </p>
       )}
     </HeroStage>
+  );
+}
+
+/**
+ * No score yet, where the number will stand: the number's own line box
+ * (a zero-width character in the number's face holds its height and its
+ * baseline, so nothing under it moves when a number lands), with a short
+ * bar sitting on that baseline in the stage's ink at 30%, rounded. One
+ * image to a screen reader, "No score yet".
+ */
+function NoScoreYet() {
+  return (
+    <span role="img" aria-label="No score yet" data-no-score className="stage-ink font-display log-number mt-1 flex items-baseline font-extrabold">
+      <span aria-hidden>{"\u200b"}</span>
+      <span aria-hidden className="inline-block h-1 w-16 rounded-full bg-current opacity-30" />
+    </span>
   );
 }
 

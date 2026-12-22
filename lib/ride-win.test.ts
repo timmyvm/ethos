@@ -21,6 +21,12 @@ describe("ride the win (#536)", () => {
     expect(rideTarget([take(null, 1)], false, now)).toBe("boss");
   });
 
+  /* P3: a boss take too short to score has no Ethos score and leaves the week open (lib/boss.ts takeThisWeek). */
+  it("still points at the week's boss when its only take was too short to score", () => {
+    expect(rideTarget([{ ...take("boss:habits", 1), ethos_index: null }], false, now)).toBe("boss");
+    expect(rideTarget([take("boss:habits", 1)], false, now)).toBe("hostile");
+  });
+
   it("then at Hostile Q&A while a round is left", () => {
     const bossDone = take("boss:habits", 1);
     expect(rideTarget([bossDone], false, now)).toBe("hostile");

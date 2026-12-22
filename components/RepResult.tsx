@@ -35,7 +35,11 @@ import {
   FIRST_BOSS,
   glanceBeats,
   levelDots,
+  KEPT_LINE,
   OUTSIDE_CEILING,
+  unscoredLedger,
+  unscoredNote,
+  unscoredTitle,
   type GlanceBeats,
   type GlanceMoment,
   type GlancePart,
@@ -44,7 +48,7 @@ import {
 } from "@/lib/glance";
 import type { LevelUpPiece } from "@/lib/traits";
 import { isTraitKey } from "@/lib/dimension-rows";
-import { closeGoals, MIN_WORDS_TO_SCORE, type FillerHit, type RepMetrics, type Word } from "@/lib/metrics";
+import { closeGoals, type FillerHit, type RepMetrics, type Word } from "@/lib/metrics";
 import { scoreLine, splitTomorrow } from "@/lib/coach-line";
 import { prefersReducedMotion } from "@/lib/prefs";
 import { TapTick } from "@/components/ui/TapTick";
@@ -72,9 +76,11 @@ export const SCORES_HEAD = "Your scores";
  * the foot Timothy struck, and it was the only line that said why the
  * top of the page shows fillers where the Ethos number stands. It names
  * what is missing by the sheet's own head, "Demos's read" ("didn't
- * judge" said Demos chose to skip it, and the house never says judged).
+ * judge" said Demos chose to skip it, and the house never says judged),
+ * and the score by its one name, the Ethos score (P3, L2-15). Never on a
+ * take too short to score: that one says its own cause (P3, L1-06).
  */
-export const NO_INDEX_LINE = "Demos's read is missing, so this one has no Ethos number.";
+export const NO_INDEX_LINE = "Demos's read is missing, so this one has no Ethos score.";
 
 export interface ResultView {
   transcript: string;
@@ -769,6 +775,7 @@ export function RepResult({
         metrics={m}
         ethosIndex={ethosIndex}
         scorable={result.scorable !== false}
+        stored={!!result.repId}
         delta={delta}
           againstLine={lineScore !== null}
         lineScore={lineScore}
@@ -894,6 +901,23 @@ export function RepResult({
             <p className="text-body text-stone-500">{CAPPED_SHEET}</p>
           );
         case "dimensions":
+          /* A take too short to score (P3, S3): its count against the bar
+             at the head, the bar under it, and its measured numbers as
+             one ledger line. No rows: each is a score out of 100, and the
+             server gives such a take no score, not even a partial one
+             (app/api/analyze/route.ts). Its length has no target: the
+             bar is words, never "60 to 90 seconds". */
+          if (result.scorable === false) {
+            return (
+              <section data-unscored>
+                <h2 className="section-head">{unscoredTitle(m)}</h2>
+                <p className="mt-1 text-caption text-stone-500">{unscoredNote(m)}</p>
+                <p data-take-length data-take-ledger className="font-display mt-3 text-row">
+                  {unscoredLedger(m)}
+                </p>
+              </section>
+            );
+          }
           return (
             <section>
               <h2 className="section-head">{SCORES_HEAD}</h2>
@@ -907,7 +931,7 @@ export function RepResult({
               </p>
               {/* Why there is no Ethos number, where the coach did not run
                   (a capped take says so in its own section). */}
-              {!coach && result.scorable !== false && !view.sections.includes("capped") && (
+              {!coach && !view.sections.includes("capped") && (
                 <p data-no-index className="mt-1 text-caption text-stone-500">
                   {NO_INDEX_LINE}
                 </p>
@@ -918,7 +942,7 @@ export function RepResult({
                   anchors={anchors}
                   metrics={m}
                   coach={coach}
-                  scored={result.scorable !== false}
+                  scored
                   pauseDetail={result.pauseHeadline ?? undefined}
                   take={take}
                   fill={live}
@@ -1060,7 +1084,7 @@ export function RepResult({
             )}
           </>
         ) : result.scorable === false ? (
-          <NotScored metrics={m} />
+          <NotScored metrics={m} ledger />
         ) : (
           <div className="mt-5 flex items-baseline gap-3.5">
             <span className="font-display text-num-hero tabular-nums">
@@ -1261,7 +1285,9 @@ export function RepResult({
         </div>
       )}
 
-      {show("numbers") && (
+      {/* A take too short to score has no scores to list (P3, S3): its
+          count, its bar and its numbers are NotScored's, above. */}
+      {show("numbers") && result.scorable !== false && (
         <section className="mt-7">
           {/* Counted, not asserted. The head read "The eight" on every
               rep, including ones where the coach layer never ran and
@@ -1277,7 +1303,7 @@ export function RepResult({
               the Pace and Pausing rows under it score; Hear it back
               still marks every pause on its track. Where the coach did
               not run, one line says why the top shows no Ethos number. */}
-          {!coach && result.scorable !== false && (
+          {!coach && (
             <p data-no-index className="mt-1 text-caption text-stone-500">
               {/* A capped take says why it has no number, never that Demos skipped it (#542). */}
               {result.capped ? CAPPED_PAST : NO_INDEX_LINE}
@@ -1289,7 +1315,7 @@ export function RepResult({
               anchors={anchors}
               metrics={m}
               coach={coach}
-              scored={result.scorable !== false}
+              scored
               pauseDetail={result.pauseHeadline ?? undefined}
               take={take}
               fill={live}
@@ -1452,31 +1478,33 @@ function Delta({
 }
 
 /**
- * Not a score of zero — no score. Saying "I don't know" over and over
+ * No score, never a score of zero. Saying "I don't know" over and over
  * has no fillers and a fine pace; reporting those numbers as an
  * achievement would be the app lying to you.
  *
- * The title is the glance's ("Not scored") and the line under it is the
- * cause, in the scorer's own number (#560, the ledger). What to do next
- * is Demos's, in his bubble under it: the two said the same sentence
- * ("Give it 60 to 90 seconds and a real answer.") one under the other.
+ * The title is the glance's, the take's count against the scorer's bar
+ * ("12 of 20 words"; "Not scored" for 20 or more words, mostly the same
+ * few), and the line under it is the bar in the ledger's words (P3, S3:
+ * one story on the glance, in Every number and here). What to do next is
+ * Demos's, in his bubble under it. On a stored recording (`ledger`) its
+ * measured numbers follow as one line, where a scored take lists its
+ * scores: a take with no score has none to list.
  */
-function NotScored({ metrics: m, centred = false }: { metrics: RepMetrics; centred?: boolean }) {
+function NotScored({ metrics: m, centred = false, ledger = false }: { metrics: RepMetrics; centred?: boolean; ledger?: boolean }) {
   return (
-    <div className={centred ? "flex flex-col items-center" : "mt-5"}>
+    <div data-unscored className={centred ? "flex flex-col items-center" : "mt-5"}>
       {centred && (
         <span className="[&>span]:gap-3!">
           <Stars n={m.stars} size={40} arch />
         </span>
       )}
-      <h2 className={`font-display text-title ${centred ? "mt-5" : ""}`}>
-        Not scored
-      </h2>
-      <p className="mt-2 text-body text-stone-500 text-pretty">
-        {m.substance.wordCount < MIN_WORDS_TO_SCORE
-          ? `${m.substance.wordCount} word${m.substance.wordCount === 1 ? "" : "s"}. A score needs ${MIN_WORDS_TO_SCORE}.`
-          : "Too few different words to score."}
-      </p>
+      <h2 className={`font-display text-title ${centred ? "mt-5" : ""}`}>{unscoredTitle(m)}</h2>
+      <p className="mt-2 text-body text-stone-500 text-pretty">{unscoredNote(m)}</p>
+      {ledger && (
+        <p data-take-ledger className="font-display mt-3 text-row">
+          {unscoredLedger(m)}
+        </p>
+      )}
       {/* No star text (#504): "1 star, nothing measured" named the star
           handed for showing up, and a take with nothing to score earns
           none. The title says it. */}
@@ -1571,6 +1599,7 @@ function Glance({
   metrics: m,
   ethosIndex,
   scorable,
+  stored = false,
   delta,
   againstLine,
   lineScore,
@@ -1601,6 +1630,8 @@ function Glance({
   metrics: RepMetrics;
   ethosIndex: number | null;
   scorable: boolean;
+  /** The take was stored (it has a row): a take too short to score says it still counts toward the streak (P3). */
+  stored?: boolean;
   delta: number | null;
   /** The delta is against your line (#532). */
   againstLine: boolean;
@@ -1685,9 +1716,18 @@ function Glance({
      times (the review: "4 fillers, first / at ▶0:02 ."): from the last
      comma when that is four words or fewer, else the last word. */
   const parts: ReactNode[] = [];
-  view.parts.forEach((p, i) => {
-    if (p.kind === "moment") return;
+  /* A sentence that goes on past the chip ("“um” at ▶0:02. 8 more words
+     ...", P3) keeps its stop with the chip, so the stop never starts a
+     line on its own. */
+  const glueOf = (k: number): string => {
+    const after = view.parts[k];
+    return after?.kind === "text" ? (/^[.,;:!?]+/.exec(after.text)?.[0] ?? "") : "";
+  };
+  view.parts.forEach((part, i) => {
+    if (part.kind === "moment") return;
     const next = view.parts[i + 1];
+    const glued = view.parts[i - 1]?.kind === "moment" && chip ? glueOf(i).length : 0;
+    const p = glued ? { ...part, text: part.text.slice(glued) } : part;
     if (p.earned) {
       /* The count of a carried cue that held (#477): earned, so sage. */
       parts.push(
@@ -1714,6 +1754,7 @@ function Glance({
           {tail}
           {tail ? "\u00a0" : ""}
           {chip}
+          {chip ? glueOf(i + 2) : ""}
         </span>
       </Fragment>
     );
@@ -1783,7 +1824,11 @@ function Glance({
     );
   /* The three stars, each with its goal under it (#504): what each one
      asks of a take this long, lit where the take met it. */
-  const goals = closeGoals({ slips: m.fillerCount + m.repairCount, durationS: m.durationS, stars: m.stars });
+  const close = closeGoals({ slips: m.fillerCount + m.repairCount, durationS: m.durationS, stars: m.stars });
+  /* A take too short to score asks one thing of itself (P3, S3): star 1's
+     "20+ words", open. Stars 2 and 3 ask nothing of it: a slip goal
+     ("Under 2 slips" on 9 seconds) named a bar it never reached. */
+  const goals: readonly string[] = scorable ? close : [close[0], "", ""];
   const stars = (n: number, after: number) => (
     <div className={`w-full ${waiting ? "invisible" : ""}`}>
       <StarGoals key={waiting ? "wait" : "land"} n={n} goals={goals} size={starSize} land={live && !waiting} landAfterMs={after} />
@@ -1928,7 +1973,17 @@ function Glance({
                 so with their goals under them (#504): it was handed one
                 "for showing up", which is participation (#10). */}
             {stars(m.stars, 0)}
-            <h2 className="font-display mt-3 text-title">Not scored</h2>
+            {/* Its count against the bar (P3, S3: "12 of 20 words"), the
+                one story the sheet and the stored recording tell. */}
+            <h2 className="font-display mt-3 text-title">{unscoredTitle(m)}</h2>
+            {/* In the earned slot, which no unscored take fills: the day
+                still counts (lib/streak.ts). Stone, never sage, and only
+                where the take was stored. */}
+            {stored && (
+              <p data-streak-line className="mt-1 text-body font-semibold text-balance text-stone-500">
+                {KEPT_LINE}
+              </p>
+            )}
           </>
         ) : (
           <>

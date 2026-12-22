@@ -9,6 +9,8 @@
  * for the test to end (13 November).
  */
 
+import { MIN_WORDS_TO_SCORE } from "./metrics";
+
 /** The fields of a take the computed line reads. */
 export interface LineMetrics {
   fillerCount: number;
@@ -25,11 +27,12 @@ export interface LineMetrics {
  * and never calls a take with fillers clean. A take with none says so
  * with its length, as the glance does ("Clean take." traced to nothing).
  * A take too short to score measured nothing, so it counts no fillers
- * and calls nothing clean in it (#416 review): Demos asks for the
- * length a score needs, the card above him having said why.
+ * and calls nothing clean in it (#416 review): Demos names the bar a
+ * score needs, the scorer's own word count (P3: "60 to 90 seconds" was
+ * never the bar), the title above him having said how far short it was.
  */
 export function computedLine(m: LineMetrics): string {
-  if (m.scorable === false) return "Next time, talk me through it for 60 to 90 seconds.";
+  if (m.scorable === false) return `Next time, keep going past ${MIN_WORDS_TO_SCORE} words.`;
   const n = m.fillerCount;
   if (n === 0) return `${Math.round(m.durationS)}s without a filler.`;
   const s = Math.round(m.durationS);

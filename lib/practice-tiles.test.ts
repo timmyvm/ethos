@@ -92,7 +92,8 @@ describe("the best, for the eye (the plaque's grammar on a tile)", () => {
   it("sets the number apart from the rest of its words", () => {
     expect(tileBest("qa", 31.4)).toEqual({ value: "31s", rest: "clean" });
     expect(tileBest("rush", 4)).toEqual({ value: "4", rest: "in a row" });
-    expect(tileBest("interview", 712.4)).toEqual({ value: "712", rest: "Index" });
+    /* One name for the score (P3, L2-15): the Ethos score, never "Index". */
+    expect(tileBest("interview", 712.4)).toEqual({ value: "712", rest: "Ethos" });
   });
 
   it("says the seconds the way the plaque before Record says them", () => {

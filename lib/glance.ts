@@ -19,7 +19,7 @@
 import type { TraitId } from "@/content/traits";
 import { traitForSaid } from "./lesson-up-next";
 import { recordingTrait } from "./log";
-import type { Pause, RepMetrics, Word } from "./metrics";
+import { MIN_WORDS_TO_SCORE, type Pause, type RepMetrics, type Word } from "./metrics";
 import { filledWords, heldPauseMarks, landedPause, PAUSE_KEY_WORDS, PAUSE_WHY_WORDS, pauseWhy, sharedMiss } from "./pause-mark";
 import { filledMoments, MOMENT_LEAD_S, MOMENT_TAIL_S } from "./pause-quality";
 import { MOST_PAUSES, type RewardMoment } from "./rewards";
@@ -199,16 +199,86 @@ export function windowAt(t: number, lead: number, until: number, label: string):
 }
 
 /**
- * The reason a take could not be scored, in Demos's words: its own word
- * count, or that it was mostly repeats (NotScored's two cases). He teases
- * the repeats, never the effort: "Try a real answer." told someone the
- * one they gave was fake.
+ * The reason a take could not be scored, in Demos's words (P3, the
+ * premium-states plan's S3): the words a score still needs, counted
+ * against the scorer's own bar (MIN_WORDS_TO_SCORE), or that it was
+ * mostly repeats (NotScored's two cases). The title over him says the
+ * count ("12 of 20 words"), so he says what is left, never a length:
+ * "Give it 60 to 90 seconds" was not the bar, and a take of 25 seconds
+ * that says 20 real words scores. He teases the repeats, never the
+ * effort: "Try a real answer." told someone the one they gave was fake.
  */
 export function unscoredReason(m: Pick<RepMetrics, "substance">): string {
-  const n = m.substance.wordCount;
-  return n < 20
-    ? `${n} word${n === 1 ? "" : "s"}. Give it 60 to 90 seconds.`
+  const left = MIN_WORDS_TO_SCORE - m.substance.wordCount;
+  return left > 0
+    ? `${left} more word${left === 1 ? "" : "s"} and I can score it.`
     : "Mostly the same few words. Try new ones.";
+}
+
+/*
+ * A take too short to score, one story everywhere it is told (P3, the
+ * premium-states plan's S3; the video's Undertone case, a mic test
+ * "too short to count ... with nothing really to show for it"). The
+ * glance, Every number and the stored recording title it with its count
+ * against the scorer's bar (MIN_WORDS_TO_SCORE, never typed), say the
+ * bar under it in the ledger's words, and print its measured numbers as
+ * one ledger line, never a score: the server gives no partial score
+ * (app/api/analyze/route.ts, "No substance, no Index"). A take of 20 or
+ * more words that was mostly the same few keeps "Not scored".
+ */
+
+/** "12 of 20 words"; "Not scored" for 20 or more words, mostly the same few. */
+export function unscoredTitle(m: Pick<RepMetrics, "substance">): string {
+  const n = m.substance.wordCount;
+  return n < MIN_WORDS_TO_SCORE ? `${n} of ${MIN_WORDS_TO_SCORE} words` : "Not scored";
+}
+
+/** Under the title, the bar in the ledger's words ("A score needs 20 words."), or the repeats' cause ("Too few different words to score."). */
+export function unscoredNote(m: Pick<RepMetrics, "substance">): string {
+  return m.substance.wordCount < MIN_WORDS_TO_SCORE
+    ? `A score needs ${MIN_WORDS_TO_SCORE} words.`
+    : "Too few different words to score.";
+}
+
+/** The take's measured numbers as one ledger line: "Length 9s, 1 filler, 80 words a minute." */
+export function unscoredLedger(m: Pick<RepMetrics, "durationS" | "fillerCount" | "wpm">): string {
+  const n = m.fillerCount;
+  return `Length ${Math.round(m.durationS)}s, ${n} filler${n === 1 ? "" : "s"}, ${Math.round(m.wpm)} words a minute.`;
+}
+
+/**
+ * Said on the glance of a take too short to score that was stored, in
+ * the earned slot an unscored take never fills, in stone (a fact, never
+ * earned): the day still counts toward the streak, which any stored
+ * recording keeps (lib/streak.ts computeStreak). Never on a take sent
+ * with no session, which the server never stores.
+ */
+export const KEPT_LINE = "This one still counts toward your streak.";
+
+/**
+ * The streak line rides on the glance's ceiling, up to this many words,
+ * as the repair's stone line does (GLANCE_WORDS_REPAIR): an unscored
+ * glance has no number, delta, earned line or cue, and its stars ask one
+ * goal where a scored take's ask three, so without the ride the ceiling
+ * held 27 words against the 32 the scored glance shows, and the line
+ * that says the take was not for nothing was the first to go.
+ */
+export const GLANCE_WORDS_KEPT = 8;
+
+/**
+ * Demos's line on a take too short to score (P3): the reason, with the
+ * take's first filler before it as the glance's one moment, so the
+ * glance still plays something of what was said (the Undertone case:
+ * "I was expecting anything instead of nothing"). "“um” at ▶0:02. 8 more
+ * words and I can score it." The repeats case and a take with no timed
+ * filler say the reason alone.
+ */
+function unscoredLine(m: RepMetrics): Pick<GlanceLine, "parts" | "sentence" | "moment"> {
+  const reason = unscoredReason(m);
+  const first = m.substance.wordCount < MIN_WORDS_TO_SCORE ? [...(m.fillers ?? [])].sort((a, b) => a.t - b.t)[0] : undefined;
+  if (!first) return plain(reason);
+  const word = `“${first.word}”`;
+  return withMoment(`${word} at `, windowAt(first.t, FILLER_LEAD_S, first.t + FILLER_TAIL_S, `Play %, ${word}`), `. ${reason}`);
 }
 
 /**
@@ -236,7 +306,7 @@ export function glanceLine(p: {
   lead: string | null;
 }): GlanceLine {
   const m = p.metrics;
-  if (p.scorable === false) return { ...plain(unscoredReason(m)), cue: null };
+  if (p.scorable === false) return { ...unscoredLine(m), cue: null };
   const trait: TraitId = p.capped ? "fillers" : p.trait;
   const secs = Math.round(m.durationS);
   const cue = (target: string | null): string | null => (p.lead && target ? `${p.lead} ${target}` : null);

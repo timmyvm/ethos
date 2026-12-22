@@ -28,7 +28,7 @@ import { readable, readFailure } from "@/lib/load";
 import { recordingName, recordingTopic, recordingTrait } from "@/lib/log";
 import { poolHere } from "@/lib/pool";
 import { repairsFromScore } from "@/lib/index-score";
-import { computeMetrics, substance, type StarCount } from "@/lib/metrics";
+import { computeMetrics, isScorable, substance, type StarCount } from "@/lib/metrics";
 import { fromRow } from "@/lib/presence";
 import { plainRead, tracedStrength } from "@/lib/plain-read";
 import { topicFromLessonId } from "@/lib/rep-config";
@@ -206,9 +206,10 @@ export default function RepDetail({
     durationS: rep.duration_s,
     wpm: rep.wpm,
     fillerCount: rep.filler_count,
+    /* One decimal, as the results print it ("6.7 a minute"; it read 6.67). */
     fillersPerMin:
       rep.duration_s > 0
-        ? Math.round((rep.filler_count / (rep.duration_s / 60)) * 100) / 100
+        ? Math.round((rep.filler_count / (rep.duration_s / 60)) * 10) / 10
         : 0,
     fillers: rep.fillers ?? [],
     pauses: rep.pauses ?? [],
@@ -261,6 +262,16 @@ export default function RepDetail({
     previousIndex: null,
     accuracy: rep.accuracy,
     capped: dims?.capped === true,
+    /*
+     * Whether it could be scored (P3, L1-06): the view never said, so a
+     * take too short to score read "Demos's read is missing" and listed
+     * five scores out of 100 the server never gave it. The row's own
+     * `scorable` (migration 0037) when it carries one; fetchRep does not
+     * select it, so otherwise the same rule the server wrote it by, the
+     * stored transcript's substance (lib/rep-substance.ts), and a take
+     * with an Ethos score was scorable whatever its words.
+     */
+    scorable: rep.scorable ?? (rep.ethos_index !== null || isScorable(metrics.substance)),
   };
 
   const date = new Date(rep.created_at).toLocaleDateString(undefined, {

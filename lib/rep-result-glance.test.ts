@@ -2,7 +2,8 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { NO_INDEX_LINE, RepResult, type GlanceView, type ResultView } from "@/components/RepResult";
-import { countWords, fitGlance, glanceLine, GLANCE_WORDS, OUTSIDE_CEILING, proofToken, sheetSections, starsBudget } from "./glance";
+import { countWords, fitGlance, glanceLine, GLANCE_WORDS, GLANCE_WORDS_KEPT, KEPT_LINE, OUTSIDE_CEILING, proofToken, sheetSections, starsBudget } from "./glance";
+import { CAPPED_SHEET } from "./allowance-copy";
 import type { TakeAudio } from "@/components/TakeAudio";
 import { computeMetrics, starGoals, type RepMetrics } from "./metrics";
 
@@ -147,18 +148,70 @@ describe("the glance", () => {
     expect(html).toMatch(/Under 12 slips<span class="sr-only">, earned<\/span>/);
     expect(html).toMatch(/1 slip away<span class="sr-only">, not earned<\/span>/);
   });
-  it("on an unscored take: no star, each goal open, the title, and the reason in Demos's words", () => {
-    const unscored = { ...result, ethosIndex: null, scorable: false, coach: null, metrics: { ...metrics, stars: 0 as const, substance: { wordCount: 12, distinctRatio: 0.9, repeatShare: 0 } } };
-    const u = glanceLine({ trait: "fillers", metrics: unscored.metrics, scorable: false, lead: "Practice 2:" });
-    const out = renderToStaticMarkup(
-      createElement(RepResult, { result: unscored, section: "glance", glance: { parts: u.parts, moment: null, cue: null, earned: null } })
-    );
-    /* #504: it was handed one star "for showing up"; a take with no real
-       answer meets no goal, and its stars say so with no line of their own. */
-    expect(visible(out)).toBe("20+ words Under 12 slips Under 4 slips Not scored 12 words. Give it 60 to 90 seconds.");
-    expect(out).not.toContain('data-star-goal="met"');
-    expect(out).not.toContain("showing up");
-    expect(out).not.toContain("nothing measured");
+  /* P3 (the premium-states plan, S3): a take too short to score tells one
+     story, the video's Undertone case: never "nothing to show for it". */
+  describe("on a take too short to score", () => {
+    const short: RepMetrics = { ...metrics, durationS: 9, wpm: 80, fillerCount: 1, fillersPerMin: 6.7, fillers: [{ word: "um", t: 2.68 }], stars: 0, substance: { wordCount: 12, distinctRatio: 0.9, repeatShare: 0 } };
+    const unscored: ResultView = { ...result, ethosIndex: null, scorable: false, coach: null, metrics: short, repId: "rep-1" };
+    const u = glanceLine({ trait: "fillers", metrics: short, scorable: false, lead: "Practice 2:" });
+    const glance: GlanceView = { parts: u.parts, moment: u.moment, cue: null, earned: null };
+    const out = renderToStaticMarkup(createElement(RepResult, { result: unscored, section: "glance", glance }));
+
+    it("titles it with its count against the bar, says it still counts, and Demos plays its first filler and says what a score needs", () => {
+      /* (visible() puts a space where each tag was: the stop sits against the chip in the markup below.) */
+      expect(visible(out)).toBe("20+ words 12 of 20 words This one still counts toward your streak. “um” at 0:02 . 8 more words and I can score it.");
+      expect(out).toMatch(/<h2 class="font-display mt-3 text-title">12 of 20 words<\/h2>/);
+      /* Stone, never sage: keeping the streak is a fact, not a thing earned. */
+      expect(out).toMatch(/<p data-streak-line="true" class="[^"]*text-stone-500[^"]*">This one still counts toward your streak\.<\/p>/);
+      expect(out).not.toMatch(/data-streak-line[^>]*sage/);
+      /* The stop after the chip stays with it, never alone at a line's start. */
+      expect(out).toMatch(/<span class="whitespace-nowrap">at\u00a0<span data-glance-chip="true" class="font-semibold tabular-nums">0:02<\/span>\.<\/span>/);
+      expect(visible(out)).not.toMatch(/60 to 90|seconds|Not scored/);
+    });
+    it("asks only for star 1's 20+ words, open: no slip goal stands on it", () => {
+      expect(out.match(/data-star-goal=/g)).toHaveLength(1);
+      expect(out).toContain('data-star-goal="open"');
+      expect(out).not.toMatch(/slips?\b/);
+      expect(out).toContain('aria-label="0 of 3 stars"');
+      expect(out).not.toContain("showing up");
+      expect(out).not.toContain("nothing measured");
+    });
+    it("says it still counts only where it is stored: a take sent with no session never is", () => {
+      const guest = renderToStaticMarkup(createElement(RepResult, { result: { ...unscored, repId: null }, section: "glance", glance }));
+      expect(guest).not.toContain("data-streak-line");
+      expect(visible(guest)).toBe("20+ words 12 of 20 words “um” at 0:02 . 8 more words and I can score it.");
+    });
+    it("keeps Not scored and the repeats' own line for 20 or more words that were mostly the same few", () => {
+      const repeats: RepMetrics = { ...short, substance: { wordCount: 40, distinctRatio: 0.2, repeatShare: 0.6 } };
+      const r = glanceLine({ trait: "fillers", metrics: repeats, scorable: false, lead: null });
+      const html = renderToStaticMarkup(
+        createElement(RepResult, { result: { ...unscored, metrics: repeats }, section: "glance", glance: { parts: r.parts, moment: r.moment, cue: null, earned: null } })
+      );
+      expect(visible(html)).toBe("20+ words Not scored This one still counts toward your streak. Mostly the same few words. Try new ones.");
+    });
+    it("holds the glance's ceiling with the streak line riding on it, as the repair's line does", () => {
+      const fixed = ["Today's practice", "Every number", "Retake", "Done for today"];
+      const kept = KEPT_LINE;
+      const shown = visible(out);
+      expect(countWords([...fixed, shown].join(" "))).toBeLessThanOrEqual(starsBudget(GLANCE_WORDS, ["20+ words"]) + Math.min(GLANCE_WORDS_KEPT, countWords(kept)));
+    });
+
+    /* Every number on the same take: its count against the bar and its
+       measured numbers, never a score (the server's rule: no partial
+       score, app/api/analyze/route.ts). */
+    it("puts the count and the bar at the head of Every number, one ledger line, and no score out of 100", () => {
+      const html = renderToStaticMarkup(
+        createElement(RepResult, { result: unscored, section: "detail", sheet: { sections: ["dimensions", "words"], open: "fillers" } })
+      );
+      expect(html).toContain('<h2 class="section-head">12 of 20 words</h2>');
+      expect(visible(html)).toContain("12 of 20 words A score needs 20 words. Length 9s, 1 filler, 80 words a minute.");
+      expect(html).not.toContain("out of 100");
+      expect(html).not.toContain("Your scores");
+      expect(html).not.toMatch(/target|60 to 90/);
+      expect(html).not.toContain("data-no-index");
+      /* The transcript, with its marks, stays. */
+      expect(html).toContain("What you said");
+    });
   });
 });
 
@@ -289,7 +342,8 @@ describe("the sheet's body, in order", () => {
 
   it("a capped take says its Ethos score and the read are back at midnight, and that it still counted (#514)", () => {
     const html = renderToStaticMarkup(createElement(RepResult, { result, section: "detail", sheet: { sections: ["capped"] } }));
-    expect(visible(html)).toBe("Your Ethos score and Demos's read are back at midnight. This one still counts toward your streak.");
+    /* P1 rewords the constant (the allowance at midnight): the sheet draws whatever it says. */
+    expect(visible(html)).toBe(CAPPED_SHEET);
   });
 });
 

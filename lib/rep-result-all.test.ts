@@ -30,6 +30,11 @@ import type { RepMetrics, Word } from "./metrics";
  * The markup moved once more without anything a person sees moving
  * (paywall v2, WP5): DemosArt's root carries `data-demos`, the mark the
  * Premium sheet's step-off finds every other Demos by (app/globals.css).
+ *
+ * And the unscored snapshot moved on purpose (P3, the premium-states
+ * plan's S3): a take too short to score is titled with its count against
+ * the bar ("12 of 20 words"), the bar under it, its numbers as one ledger
+ * line and no rows of scores, as the glance and Every number tell it.
  */
 const TRANSCRIPT =
   "So the thing about habits is, um, they compound. You do the small version every day and, like, it builds on its own. Um, the mistake people make is waiting to feel ready. You know, ready is a feeling that shows up after you start.";
@@ -253,18 +258,35 @@ describe("the Log's dimension rows read at a glance (#471)", () => {
     expect(h).not.toContain("You spoke at a good pace");
   });
 
-  it("and no band's word or sage on its rows: a number it stored, nothing earned (#471 review)", () => {
-    const unscored: ResultView = { ...view, ethosIndex: null, coach: null, scorable: false };
+  /* P3 (the premium-states plan, S3; L1-06, L1-07): a take too short to
+     score has no score to list. Its rows printed "Pausing 72 out of 100"
+     for a take the server never scored (app/api/analyze/route.ts gives no
+     partial score); its count against the bar, the bar and its measured
+     numbers stand in their place, as on the glance and in Every number. */
+  it("and no rows at all on a take too short to score: its count, the bar, and its numbers as one ledger line", () => {
+    const short = {
+      ...metrics,
+      durationS: 9,
+      wpm: 80,
+      fillerCount: 1,
+      fillersPerMin: 6.7,
+      fillers: [{ word: "um", t: 2.68 }],
+      stars: 0,
+      substance: { wordCount: 12, distinctRatio: 0.9, repeatShare: 0 },
+    } as RepMetrics;
+    const unscored: ResultView = { ...view, ethosIndex: null, coach: null, scorable: false, metrics: short };
     const h = renderToStaticMarkup(createElement(RepResult, { result: unscored, section: "all" }));
-    const t = h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
-    // The rows still print what was stored: Pausing 72, Pace 93.
-    expect(t).toMatch(/Pausing 72 out of 100/);
-    expect(t).toMatch(/Pace 93 out of 100/);
-    expect(h).not.toContain("data-band-word");
-    expect(h).not.toMatch(/data-band="/);
-    expect(t).not.toMatch(/\b(Strong|Okay|Work on this)\b/);
-    const bars = [...h.matchAll(/data-bar="true" class="([^"]+)"/g)].map((m) => m[1]);
-    expect(bars.length).toBeGreaterThan(0);
-    for (const cls of bars) expect(cls).toContain("bg-bar-plain");
+    const t = h.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/\s+/g, " ");
+    expect(t).toContain("12 of 20 words A score needs 20 words. Length 9s, 1 filler, 80 words a minute.");
+    expect(h).toContain('<h2 class="font-display text-title ">12 of 20 words</h2>');
+    expect(t).toContain("Next time, keep going past 20 words.");
+    expect(h).not.toContain("out of 100");
+    expect(h).not.toContain("Your scores");
+    expect(h).not.toContain("data-band");
+    expect(t).not.toMatch(/Demos's read is missing|60 to 90|Not scored/);
+    /* 20 or more words, mostly the same few: Not scored, and its own cause. */
+    const repeats: ResultView = { ...unscored, metrics: { ...short, substance: { wordCount: 40, distinctRatio: 0.2, repeatShare: 0.6 } } as RepMetrics };
+    const r = renderToStaticMarkup(createElement(RepResult, { result: repeats, section: "all" })).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(r).toContain("Not scored Too few different words to score. Length 9s, 1 filler, 80 words a minute.");
   });
 });

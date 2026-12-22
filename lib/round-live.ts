@@ -104,7 +104,7 @@ export function firedCutIns(plans: readonly CutInPlan[]): { at: number; line: st
 export interface GameBestSnapshot {
   game: string;
   level: LevelN;
-  /** `bestFor` at this level: seconds clean (Q&A), landed in a row (Speed rush), the Index (Interview). */
+  /** `bestFor` at this level: seconds clean (Q&A), landed in a row (Speed rush), the Ethos score (Interview). */
   best: number | null;
   /** Speed rush: counted rounds in a row at this level right now. 0 for the others. */
   chain: number;
@@ -179,7 +179,9 @@ export function bestLine(snap: GameBestSnapshot | null): string | null {
  * `bestLine` stays the sentence a screen reader hears.
  *   Q&A        "Your best at level 2" / "31s" / "clean after the cut-in"
  *   Speed rush "Your best at level 2" / "4" / "landed in a row" / "You're on 2."
- *   Interview  "Your best at level 2" / "712" / "Index"
+ *   Interview  "Your best at level 2" / "712" / "Ethos"
+ * (the Interview's number by the score's one name, as Practice's tile says
+ * it: P3, L2-15; it read "Index").
  */
 export interface BestParts {
   head: string;
@@ -199,7 +201,7 @@ export function bestParts(snap: GameBestSnapshot | null): BestParts | null {
     return { head, value: String(Math.round(snap.best)), rest: "landed in a row", note };
   }
   if (snap.game === "interview") {
-    return { head, value: String(Math.round(snap.best)), rest: "Index", note: null };
+    return { head, value: String(Math.round(snap.best)), rest: "Ethos", note: null };
   }
   return null;
 }

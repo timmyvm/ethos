@@ -51,6 +51,11 @@ import {
   roundGlance,
   sheetSections,
   unscoredReason,
+  unscoredLedger,
+  unscoredNote,
+  unscoredTitle,
+  KEPT_LINE,
+  GLANCE_WORDS_KEPT,
   type GlanceLine,
   type PracticeTake,
 } from "./glance";
@@ -58,7 +63,7 @@ import { gameById, type Game } from "./games";
 import type { LadderState } from "./ladder";
 import type { GameRound, QaRound } from "./round";
 import { ladderView, roundReveal } from "./round-copy";
-import { computeMetrics, starGoals, substance, type RepMetrics, type Word } from "./metrics";
+import { computeMetrics, MIN_WORDS_TO_SCORE, starGoals, substance, type RepMetrics, type Word } from "./metrics";
 import { heldPauseMarks } from "./pause-mark";
 import { endNote, MOST_PAUSES, type RewardMoment } from "./rewards";
 import { levelUpLine } from "./traits";
@@ -257,11 +262,49 @@ describe("glanceLine, every row of the tables", () => {
     expect([none.sentence, none.cue, none.moment]).toEqual(["No word said 3 times.", null, null]);
   });
 
-  it("an unscored take says why, with no cue and no chip", () => {
-    const short = line("fillers", { substance: substance("So the thing about habits is um they compound you do it") }, { scorable: false });
-    expect([short.sentence, short.cue, short.moment]).toEqual(["12 words. Give it 60 to 90 seconds.", null, null]);
-    expect(unscoredReason({ substance: { wordCount: 1, distinctRatio: 1, repeatShare: 0 } })).toBe("1 word. Give it 60 to 90 seconds.");
+  /* P3 (the premium-states plan, S3): a take too short to score tells one
+     story. Demos counts the words still owed against the bar
+     (MIN_WORDS_TO_SCORE), never a length ("60 to 90 seconds" is not the
+     bar), and the take's first filler is his moment, so the glance still
+     plays something of it: "anything instead of nothing". */
+  it("an unscored take says how many words a score still needs, with its first filler's moment and no cue", () => {
+    const said = substance("So the thing about habits is um they compound you do it");
+    const short = line("fillers", { substance: said, fillers: [{ word: "um", t: 2.68 }], fillerCount: 1 }, { scorable: false });
+    expect([short.sentence, short.cue]).toEqual(["“um” at 0:02. 8 more words and I can score it.", null]);
+    expect(short.parts).toEqual([{ kind: "text", text: "“um” at " }, { kind: "moment" }, { kind: "text", text: ". 8 more words and I can score it." }]);
+    expect(short.moment).toMatchObject({ t: 2.68, clock: "0:02", until: 4.18, label: "Play 0:02, “um”" });
+    expect(short.moment?.from).toBeCloseTo(1.68);
+    /* No filler, no chip: the count alone. */
+    const clean = line("fillers", { substance: said, fillers: [], fillerCount: 0 }, { scorable: false });
+    expect([clean.sentence, clean.cue, clean.moment]).toEqual(["8 more words and I can score it.", null, null]);
+    /* A count kept without its times (a stored row): no chip to play. */
+    const untimed = line("fillers", { substance: said, fillers: [], fillerCount: 1 }, { scorable: false });
+    expect([untimed.sentence, untimed.moment]).toEqual(["8 more words and I can score it.", null]);
+    /* Whatever the practice's trait: the bar is the one thing the take missed. */
+    for (const trait of ["pause", "repairs", "pace", "range"] as TraitId[]) {
+      expect(line(trait, { substance: said, fillers: [], fillerCount: 0 }, { scorable: false }).sentence).toBe("8 more words and I can score it.");
+    }
+    expect(unscoredReason({ substance: { wordCount: 19, distinctRatio: 1, repeatShare: 0 } })).toBe("1 more word and I can score it.");
+    expect(unscoredReason({ substance: { wordCount: 1, distinctRatio: 1, repeatShare: 0 } })).toBe("19 more words and I can score it.");
+    expect(unscoredReason({ substance: { wordCount: MIN_WORDS_TO_SCORE - 12, distinctRatio: 1, repeatShare: 0 } })).toBe("12 more words and I can score it.");
+    /* 20 or more words, too few different: the repeats, teased, and no chip. */
     expect(unscoredReason({ substance: { wordCount: 40, distinctRatio: 0.2, repeatShare: 0.6 } })).toBe("Mostly the same few words. Try new ones.");
+    const repeats = line("fillers", { substance: { wordCount: 40, distinctRatio: 0.2, repeatShare: 0.6 } }, { scorable: false });
+    expect([repeats.sentence, repeats.moment]).toEqual(["Mostly the same few words. Try new ones.", null]);
+    expect(short.sentence).not.toMatch(/60 to 90|seconds/);
+  });
+
+  it("titles an unscored take with its count against the bar, the bar under it, and its numbers as one ledger line", () => {
+    const short = { substance: { wordCount: 12, distinctRatio: 0.9, repeatShare: 0 } };
+    expect(unscoredTitle(short)).toBe("12 of 20 words");
+    expect(unscoredNote(short)).toBe(`A score needs ${MIN_WORDS_TO_SCORE} words.`);
+    expect(unscoredTitle({ substance: { wordCount: 0, distinctRatio: 0, repeatShare: 1 } })).toBe("0 of 20 words");
+    const repeats = { substance: { wordCount: 40, distinctRatio: 0.2, repeatShare: 0.6 } };
+    expect([unscoredTitle(repeats), unscoredNote(repeats)]).toEqual(["Not scored", "Too few different words to score."]);
+    expect(unscoredLedger({ durationS: 9.4, fillerCount: 1, wpm: 80 })).toBe("Length 9s, 1 filler, 80 words a minute.");
+    expect(unscoredLedger({ durationS: 12, fillerCount: 0, wpm: 61.6 })).toBe("Length 12s, 0 fillers, 62 words a minute.");
+    expect(KEPT_LINE).toBe("This one still counts toward your streak.");
+    expect(countWords(KEPT_LINE)).toBeLessThanOrEqual(GLANCE_WORDS_KEPT);
   });
 
   it("a game says the ladder's first sentence and no cue", () => {
@@ -848,7 +891,11 @@ describe("the glance's copy", () => {
       all.push(c.sentence, c.cue ?? "");
     }
   }
-  all.push(unscoredReason({ substance: { wordCount: 12, distinctRatio: 1, repeatShare: 0 } }), unscoredReason({ substance: { wordCount: 40, distinctRatio: 0.2, repeatShare: 0.6 } }));
+  all.push(
+    unscoredReason({ substance: { wordCount: 12, distinctRatio: 1, repeatShare: 0 } }),
+    unscoredReason({ substance: { wordCount: 40, distinctRatio: 0.2, repeatShare: 0.6 } }),
+    line("fillers", { substance: { wordCount: 12, distinctRatio: 1, repeatShare: 0 } }, { scorable: false }).sentence
+  );
   it("has no em dash, never says rep, and at most seven words before the cue", () => {
     for (const s of all) {
       expect(s).not.toContain("—");

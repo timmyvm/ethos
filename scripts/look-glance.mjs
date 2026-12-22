@@ -25,7 +25,11 @@
  * Variants: lesson (The cold open, practice 1 of 3), lesson3 (its last
  * practice, the first two taken earlier today: the lesson's ending, and
  * its exit; LOOK_PLAN=code for Premium), daily (Today's card, Pausing),
- * unscored (12 words), game (a Q&A round), game0 (a Q&A round too short
+ * unscored (12 words), short (P3: the same 12 words on Today's practice,
+ * an "um" at 0:02, stored: "12 of 20 words", no slip goals, the streak
+ * line, and on Every number no score out of 100, "Length 9s" and the
+ * ledger line), short-guest (the same take sent with no session, so never
+ * stored: no streak line), game (a Q&A round), game0 (a Q&A round too short
  * to score: no star, no XP, #510), capped (a free account's
  * fourth take today, its three scored ones earlier: #514's 3 a day, and
  * its Premium door opened to the paywall), capped-early (the same on the
@@ -189,6 +193,11 @@ const bodies = {
     },
     coach: null, ethosIndex: null, scorable: false, pauseHeadline: null,
   }),
+  /* P3 (one story for a take too short to score): the unscored take on
+     Today's practice, stored as the server stores it, and the same take
+     with no session behind it, which the server never stores. */
+  short: () => bodies.unscored(),
+  "short-guest": () => ({ ...bodies.unscored(), repId: null }),
   game: () => ({
     ...A,
     mode: "game",
@@ -684,6 +693,13 @@ for (const size of SIZES) {
         return a ? a.innerText.split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w)).length : 0;
       });
       ceiling += Math.min(8, repairWords);
+      /* The stored unscored take's streak line rides on it too, up to 8, as
+         the repair's does (P3, GLANCE_WORDS_KEPT in lib/glance.ts). */
+      const keptWords = await page.evaluate(() => {
+        const a = document.querySelector("main [data-streak-line]");
+        return a ? a.innerText.split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w)).length : 0;
+      });
+      ceiling += Math.min(8, keptWords);
       /* The comeback's line (#535) stands in the earned slot, inside the ceiling. */
       if ((VARIANT === "repair" || VARIANT === "comeback") && TAG !== "before") {
         const held = await page.evaluate(() => ({
@@ -720,6 +736,13 @@ for (const size of SIZES) {
         const served = bodies[VARIANT]().metrics;
         const slips = served.fillerCount + served.repairCount;
         const real = goals[0]?.met === true;
+        /* A take too short to score (P3): star 1 keeps "20+ words", open,
+           and stars 2 and 3 ask nothing of it, so no slip goal stands. */
+        if (bodies[VARIANT]().scorable === false) {
+          if (goals[0]?.met) fail(`${at} ${name}: "${goals[0].text}" is lit on a take too short to score`);
+          for (const g of goals.slice(1)) if (g.text) fail(`${at} ${name}: a slip goal ("${g.text}") on a take too short to score`);
+          goals.length = 0;
+        }
         for (const g of goals.slice(1)) {
           /* A close goal (#534) is open by its words: "2 slips away". */
           if (/^\d+ slips? away$/.test(g.text)) {
@@ -757,7 +780,7 @@ for (const size of SIZES) {
     await page.goto(`${BASE}/rep?lesson=f1`);
   } else if (VARIANT === "lesson3") {
     await page.goto(`${BASE}/rep?lesson=the-cold-open&q=3&mods=no-notes&back=${encodeURIComponent("/lessons/the-cold-open")}`);
-  } else if (["daily", "capped", "capped-early", "video", "rules", "repair", "comeback", "firsts", "plateau", "pauses-between", "pauses-mid", "pauses-dead"].includes(VARIANT)) {
+  } else if (["daily", "short", "short-guest", "capped", "capped-early", "video", "rules", "repair", "comeback", "firsts", "plateau", "pauses-between", "pauses-mid", "pauses-dead"].includes(VARIANT)) {
     await page.goto(`${BASE}/`);
     await page.waitForSelector("main .arrive", { timeout: 30000 });
     await sleep(800);
@@ -906,6 +929,24 @@ for (const size of SIZES) {
        counts no bar title and holds at 28. */
     const ceiling = VARIANT === "tester" ? 36 : BASELINE_PAIN ? 29 : VARIANT === "first" ? 28 : VARIANT === "lesson3" ? 30 : 25;
     await beat("glance", { ceiling });
+    /* P3: a take too short to score tells one story, its count against
+       the bar, no slip goal, and the streak line only where it is stored. */
+    const SHORT = ["short", "short-guest", "unscored"].includes(VARIANT);
+    if (SHORT && TAG !== "before") {
+      const said = await page.evaluate(() => ({
+        title: document.querySelector("main [data-glance-score] h2")?.textContent?.trim() ?? null,
+        slips: /\b(Under \d+ slips?|No slips)\b/.test(document.querySelector("main")?.innerText ?? ""),
+        streak: document.querySelector("main [data-streak-line]")?.textContent?.trim() ?? null,
+        line: document.querySelector("main [data-glance-line]")?.textContent?.replace(/\s+/g, " ").trim() ?? null,
+      }));
+      console.log(`${at} short: title "${said.title}", line "${said.line}", streak ${said.streak ? `"${said.streak}"` : "none"}`);
+      if (said.title !== "12 of 20 words") fail(`${at}: the title reads "${said.title}", wanted "12 of 20 words"`);
+      if (said.slips) fail(`${at}: a slip goal stands on a take too short to score`);
+      const stored = VARIANT !== "short-guest";
+      if (stored && said.streak !== "This one still counts toward your streak.") fail(`${at}: the stored take's streak line reads "${said.streak}"`);
+      if (!stored && said.streak) fail(`${at}: a take never stored says "${said.streak}"`);
+      if (!/8 more words and I can score it\.$/.test(said.line ?? "")) fail(`${at}: Demos says "${said.line}"`);
+    }
     /* The first recording leads with the concern (build 2); fillers keeps its own line. */
     if (BASELINE_PAIN) {
       const said = (await page.locator("main [data-glance-line]").first().innerText()).replace(/\s+/g, " ").trim();
@@ -993,6 +1034,16 @@ for (const size of SIZES) {
     const focusIn = await page.evaluate(() => !!document.activeElement?.closest('[role="dialog"]'));
     if (!focusIn) fail(`${at}: focus did not move into the sheet`);
     await beat("sheet", { scope: "dialog", scroller: "[data-sheet-scroll]" });
+    /* P3: Every number on a take too short to score prints no score. */
+    if (SHORT && TAG !== "before") {
+      const text = (await page.locator('[role="dialog"]').first().evaluate((e) => e.textContent ?? "")).replace(/\s+/g, " ");
+      /* The ledger line opens on the length, with no target: one line, not "Length 9s" over "9 seconds". */
+      for (const want of ["12 of 20 words", "A score needs 20 words.", "Length 9s, 1 filler, 80 words a minute."]) {
+        if (!text.includes(want)) fail(`${at}: Every number does not say "${want}"`);
+      }
+      if (/out of 100/.test(text)) fail(`${at}: Every number prints a score out of 100 on a take too short to score`);
+      if (/target 60 to 90s|60 to 90/.test(text)) fail(`${at}: Every number gives 60 to 90 seconds as the bar`);
+    }
     if (PAUSE_RECORD !== undefined) {
       /* The record counts the pauses that landed, the closing note's
          count, so it never stands over more of the fault (build 6). */

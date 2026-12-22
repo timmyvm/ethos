@@ -70,10 +70,17 @@ function takesIn<T extends BossTakeRow>(rows: readonly T[], from: Date, to: Date
 }
 
 /**
- * This week's take, the one the week counts (the Log's boss row, as the
- * lobby's record did before #486): the first scored, else the first. A
- * free account's spent week opens it ("See your take") rather than
- * running the reading clock for nothing. Null before one.
+ * This week's take, the one the week counts: its first take with an
+ * Ethos score. A free account's spent week opens it ("See your take")
+ * rather than running the reading clock for nothing. Null before one.
+ *
+ * A take too short to score (or one with no score for any other reason)
+ * never takes the week (P3, the premium-states plan's L1-08): it read
+ * "the first scored, else the first", so a 9-second boss take spent a
+ * free week and put "Done this week" on Today's row, Practice's stage
+ * and /boss's lock for a take with no score. Every caller reads the
+ * week through here, so they all follow; lib/games-log.ts keeps its own
+ * rule for which take its row shows.
  */
 export function takeThisWeek<T extends BossTakeRow>(
   rows: readonly T[],
@@ -81,7 +88,7 @@ export function takeThisWeek<T extends BossTakeRow>(
 ): T | null {
   const monday = weekStart(now);
   const inWeek = takesIn(rows, monday, addWeeks(monday, 1));
-  return inWeek.find((r) => r.ethos_index !== null) ?? inWeek[0] ?? null;
+  return inWeek.find((r) => r.ethos_index !== null) ?? null;
 }
 
 /**

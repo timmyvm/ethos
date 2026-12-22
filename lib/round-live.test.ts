@@ -206,7 +206,7 @@ describe("the best before Record (M4)", () => {
     expect(bestParts({ game: "interview", level: 2, best: 712, chain: 0 })).toEqual({
       head: "Your best at level 2",
       value: "712",
-      rest: "Index",
+      rest: "Ethos",
       note: null,
     });
     expect(bestParts({ game: "qa", level: 2, best: null, chain: 0 })).toBeNull();

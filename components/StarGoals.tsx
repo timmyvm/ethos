@@ -24,6 +24,10 @@ import { isCloseGoal } from "@/lib/metrics";
  *
  * A screen reader hears "2 of 3 stars", then each goal and whether it was
  * earned: the colour and the fill are never the whole message.
+ *
+ * A goal given as "" stands under no words: a take too short to score
+ * asks only star 1's "20+ words" of itself (P3, S3), and a slip goal under
+ * stars 2 and 3 named a bar it never reached. Its star keeps its slot.
  */
 export function StarGoals({
   n,
@@ -66,16 +70,18 @@ export function StarGoals({
             </span>
             {/* A close finish (#533, "2 slips away") is in ink: the one
                 open goal worth reading twice. */}
-            <span
-              data-star-goal={earned ? "met" : isCloseGoal(goal) ? "close" : "open"}
-              className={`${middle ? "mt-0.5" : "mt-1.5"} whitespace-nowrap text-caption font-semibold ${
-                earned ? "text-sage-700" : isCloseGoal(goal) ? "text-ink" : "text-stone-500"
-              } ${landing ? "goal-land" : ""}`}
-              style={timing}
-            >
-              {goal}
-              <span className="sr-only">{earned ? ", earned" : ", not earned"}</span>
-            </span>
+            {goal && (
+              <span
+                data-star-goal={earned ? "met" : isCloseGoal(goal) ? "close" : "open"}
+                className={`${middle ? "mt-0.5" : "mt-1.5"} whitespace-nowrap text-caption font-semibold ${
+                  earned ? "text-sage-700" : isCloseGoal(goal) ? "text-ink" : "text-stone-500"
+                } ${landing ? "goal-land" : ""}`}
+                style={timing}
+              >
+                {goal}
+                <span className="sr-only">{earned ? ", earned" : ", not earned"}</span>
+              </span>
+            )}
           </li>
         );
       })}

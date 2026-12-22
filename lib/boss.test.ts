@@ -13,7 +13,8 @@ import * as boss from "./boss";
 import { COLD_TOPICS, weeklyTopic } from "./cold-topics";
 import { bossWeekRows } from "./games-log";
 import { recordingName } from "./log";
-import { bossTile } from "./home-modes";
+import { BOSS_ASK_LINE, bossTile } from "./home-modes";
+import { rideTarget } from "./ride-win";
 import { BOSS_XP_BASE } from "./rep-config";
 
 /*
@@ -179,7 +180,7 @@ describe("this week's take", () => {
     ethos_index,
   });
 
-  it("finds this week's take, the scored one first, for See your take", () => {
+  it("finds this week's take, its first scored one, for See your take", () => {
     expect(takeThisWeek([take(at(2026, 9, 27), 648, "last")], NOW)).toBeNull();
     expect(
       takeThisWeek(
@@ -187,7 +188,33 @@ describe("this week's take", () => {
         NOW
       )?.id
     ).toBe("scored");
-    expect(takeThisWeek([take(at(2026, 10, 3), null, "short")], NOW)?.id).toBe("short");
+  });
+
+  /* P3 (the premium-states plan, L1-08): a take too short to score has no
+     Ethos score, so it never closes the week. The week counts the first
+     take with one; until then it is open, on every face that reads it. */
+  it("leaves a week holding only takes too short to score open, and a scored take closes it", () => {
+    const short = [take(at(2026, 10, 3), null, "short"), take(at(2026, 10, 4, 18), null, "short-2")];
+    expect(takeThisWeek(short, NOW)).toBeNull();
+    expect(takeThisWeek([...short, take(at(2026, 10, 5), 640, "scored")], NOW)?.id).toBe("scored");
+  });
+
+  it("is followed, with no change of their own, by Today's row, Practice, /boss, ride-win and the card's topic", () => {
+    const week = weeklyTopic(NOW);
+    const other = COLD_TOPICS.find((t) => t.id !== week.id) as (typeof COLD_TOPICS)[number];
+    const shortOther: BossTakeRow = { id: "s", created_at: at(2026, 10, 3), lesson_id: `boss:${other.id}`, ethos_index: null };
+    const scoredOther: BossTakeRow = { ...shortOther, id: "k", ethos_index: 640 };
+    // Today's row: what the boss asks, until a scored take; then Done this week.
+    expect(bossTile({ now: NOW, rows: [shortOther] })).toMatchObject({ line: BOSS_ASK_LINE, done: false, subject: week.title });
+    expect(bossTile({ now: NOW, rows: [scoredOther] })).toMatchObject({ line: BOSS_DONE_LINE, done: true, subject: other.title });
+    // The ride from a win points at the boss while the week is open.
+    expect(rideTarget([shortOther], false, NOW)).toBe("boss");
+    expect(rideTarget([scoredOther], false, NOW)).not.toBe("boss");
+    // The card names the week's own topic until a scored take stores another.
+    expect(bossCardTopic([shortOther], NOW).id).toBe(week.id);
+    // /boss locks a free week (See your take) on takeThisWeek alone, and Practice's line reads the same rule.
+    expect(readFileSync("app/boss/page.tsx", "utf8")).toContain("const take = takeThisWeek(reps, now);");
+    expect(readFileSync("app/games/page.tsx", "utf8")).toMatch(/takeThisWeek\(rows, week\) !== null/);
   });
 
   it("reads only bosses, and files Sunday night in its own week", () => {

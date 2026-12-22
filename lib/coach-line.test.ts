@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computedLine, scoreLine, sentences, splitTomorrow, takeLine, withoutTomorrow } from "@/lib/coach-line";
+import { MIN_WORDS_TO_SCORE } from "@/lib/metrics";
 
 const take = (words: string[], durationS = 62) => ({
   fillerCount: words.length,
@@ -81,12 +82,19 @@ describe("the score step's line", () => {
   it("counts no fillers and calls nothing clean in a take too short to score (#416 review)", () => {
     for (const words of [[], ["um"], ["um", "um", "like"]]) {
       const line = scoreLine(null, { ...take(words, 8), scorable: false });
-      expect(line).toBe("Next time, talk me through it for 60 to 90 seconds.");
+      expect(line).toBe("Next time, keep going past 20 words.");
       expect(line).not.toMatch(/clean|filler/i);
     }
     expect(scoreLine({ coachLine: "Tomorrow: kill 'um'." }, { ...take(["um"], 8), scorable: false })).toBe(
-      "Next time, talk me through it for 60 to 90 seconds."
+      "Next time, keep going past 20 words."
     );
+  });
+
+  /* P3 (S3): the bar is the scorer's own, MIN_WORDS_TO_SCORE words, never a length. */
+  it("names the scorer's bar, never 60 to 90 seconds", () => {
+    const line = computedLine({ ...take(["um"], 8), scorable: false });
+    expect(line).toBe(`Next time, keep going past ${MIN_WORDS_TO_SCORE} words.`);
+    expect(line).not.toMatch(/60 to 90|seconds/);
   });
 });
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { setAudioSession } from "@/lib/audio-session";
-import { ACTION_ARROW_CLASS, ACTION_CLASS as PRIMARY } from "@/lib/ui";
+import { ACTION_ARROW_CLASS, ACTION_CLASS as PRIMARY, DISABLED_CLASS } from "@/lib/ui";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -55,11 +55,16 @@ import { dayTurned, lastSpokeOn } from "@/lib/home";
 import { liteGraphics } from "@/lib/graphics";
 import { inAppBrowser, inAppLine } from "@/lib/in-app";
 import { readOnboarding } from "@/lib/answers";
-import { CAPPED_DOOR, CAPPED_LINE, CAPPED_REASON, PRO_MOMENT_LINE, SCORED_USED } from "@/lib/allowance-copy";
-import { keepScoredLeft, readScoredLeft, scoredUsed, type ScoredLeft } from "@/lib/scored-left";
+import { CAPPED_REASON, PRO_MOMENT_LINE, SCORED_BACK, SEE_PREMIUM, scoredToday } from "@/lib/allowance-copy";
+import { AllowanceMeter } from "@/components/ui/Allowance";
+import { TakeAtRest } from "@/components/rep/TakeAtRest";
+import { reopensAt, takeOutcome, type TakeOutcome } from "@/lib/take-outcome";
+import { useClockLabel } from "@/lib/time-label";
+import { askAiConsent } from "@/lib/ai-consent";
+import { DAILY_GRANT } from "@/lib/metering";
+import { keepScoredLeft, readScoredLeft, scoredUsedToday, type ScoredLeft } from "@/lib/scored-left";
 import { buildPortfolio } from "@/lib/portfolio";
 import { poolHere } from "@/lib/pool";
-import { ErrorState } from "@/components/ui/ErrorState";
 import { Disclosure } from "@/components/ui/Disclosure";
 import { FooterShelf } from "@/components/ui/FooterShelf";
 import { SegmentBar } from "@/components/ui/SegmentBar";
@@ -93,7 +98,7 @@ import {
   type Envelope,
 } from "@/lib/envelope";
 import { startCrowdNoise, type CrowdNoise } from "@/lib/crowd-noise";
-import { sessionState } from "@/lib/auth";
+import { localSessionState, sessionState } from "@/lib/auth";
 import { syncFreezes } from "@/lib/freeze-sync";
 import { trainedDays } from "@/lib/days";
 import {
@@ -148,7 +153,10 @@ import {
   cueAfterTake,
   defaultBack,
   exitBeat,
+  micLostLine,
+  micLostSaid,
   recordCue,
+  stoppedTooSoon,
   takeRewards,
   thinksFirst,
   underRecord,
@@ -257,7 +265,7 @@ import {
 } from "@/lib/supabase-browser";
 import type { AnalyzeResponse } from "@/app/api/analyze/route";
 import { WAIT_START, nextWait, resendWait, type WaitState } from "@/lib/wait";
-import { MIN_TAKE_MS, TOO_SHORT_COPY, UNHEARD_COPY } from "@/lib/unheard";
+import { MIN_TAKE_MS } from "@/lib/unheard";
 import { IconBack } from "@/components/Icon";
 import { RoundCard } from "@/components/rep/RoundCard";
 import {
@@ -339,9 +347,6 @@ const CAMERA_DEVICE_FAILURES = new Set([
   "AbortError",
 ]);
 
-/** A failure we already have words for. Anything else gets the generic. */
-class ScoringFailure extends Error {}
-
 /** The taste's ask was shown for this game on this device (once per game, ever). */
 function tasteShown(gameId: string): boolean {
   try {
@@ -401,7 +406,29 @@ type Phase =
   | "recording"
   | "analyzing"
   | "results"
-  | "error";
+  /* The mic refused or missing (PermissionHelp). */
+  | "error"
+  /* After Stop, a take that did not come back scored: kept on this
+     device or let go, on its panel at rest (lib/take-outcome.ts). */
+  | "outcome";
+
+/** What a take that did not come back scored ran into: the answer, as the outcome is worked out from it. */
+interface TakeFailure {
+  status: number;
+  data: unknown;
+  /** navigator.onLine when it failed. */
+  online: boolean;
+  /** Sends the ladder made. */
+  tries: number;
+  /** When it failed: a limit's time is said from here. */
+  at: Date;
+}
+
+/** Where the mic went before Stop (#412): seconds into the take, and whether the page was left. */
+interface MicLost {
+  at: number;
+  why: "hidden" | "mic";
+}
 
 /**
  * A `back` that is a path on this app and nothing else. Anything with a
@@ -414,6 +441,13 @@ function safeBack(raw: string | null): string | null {
   // the two-line test that stood here let them by (security audit, 11 Nov).
   return safeNextPath(raw);
 }
+
+/**
+ * A tap that cannot work yet (a limit's "Sends at 3:40 pm", Send it
+ * again offline): the one tap's shape in the waiting look, never the
+ * ink fill, so a screen never holds a filled tap that cannot work.
+ */
+const WAITING_TAP = `${PRIMARY.replace(/ tap$/, "")} border ${DISABLED_CLASS}`;
 
 /** One take while the mic is hot: its devices, recorders and readings. */
 interface Take {
@@ -706,19 +740,57 @@ function RepScreen() {
      match question. Read on open, and again when a result lands if that
      read failed, so a phone that opened this offline still asks. */
   const tester = useTester(resultKey);
-  const [error, setError] = useState<string | null>(null);
   /** The mic (or camera) was refused or absent; owns the error phase. */
   const [micBlock, setMicBlock] = useState<null | {
     video: boolean;
     missing: boolean;
   }>(null);
   /**
-   * The recording that failed to score, held so "Score it again" can
-   * mean it. Cleared the moment a result lands.
+   * The recording that did not come back scored and is kept on this
+   * device, held so Send it again can mean it (and the online listener,
+   * and a limit's timer). Cleared the moment a result lands.
    */
   const pendingRef = useRef<{ form: FormData; outboxId: string | null } | null>(
     null
   );
+  /**
+   * What the last take ran into after Stop (the premium-states plan, S2):
+   * the answer it got, from which lib/take-outcome.ts works out the
+   * title, the line, the tap and the links. Null when no take failed.
+   */
+  const [failure, setFailure] = useState<TakeFailure | null>(null);
+  /** The browser's word on the network, so Send it again waits for it. */
+  const [online, setOnline] = useState(true);
+  useEffect(() => {
+    const read = () => setOnline(typeof navigator === "undefined" || navigator.onLine !== false);
+    read();
+    window.addEventListener("online", read);
+    window.addEventListener("offline", read);
+    return () => {
+      window.removeEventListener("online", read);
+      window.removeEventListener("offline", read);
+    };
+  }, []);
+  /**
+   * What just happened on this screen, said under Record for that moment
+   * (lib/rep-screen.ts underRecord): a take stopped too soon to send.
+   * Cleared by the next Record.
+   */
+  const [justNow, setJustNow] = useState<string | null>(null);
+  /** Where the mic went before Stop (#412), on the wait's panel and the glance. */
+  const lostRef = useRef<MicLost | null>(null);
+  const [lost, setLost] = useState<MicLost | null>(null);
+  /** The address this session held, for a signed-out take's Sign in (`?email=`). */
+  const heldEmail = useRef<string | null>(null);
+  useEffect(() => {
+    localSessionState()
+      .then((s) => {
+        if (s.email && !s.anonymous) heldEmail.current = s.email;
+      })
+      .catch(() => {});
+  }, []);
+  /** The screen's own read of the recordings: today's scored ones count the meter when no reply has. */
+  const [repsRead, setRepsRead] = useState<RepRow[] | null>(null);
   /**
    * The streak's moment this screen owes (#480): set by the take that
    * made today count, kept through Retake, Practice N of 3 and Another
@@ -978,6 +1050,7 @@ function RepScreen() {
         // Counted over every recording; the newest 90 rows are for the
         // records, which compare readings.
         setRepCount(all.length);
+        setRepsRead(rows);
         const map = starsByLesson(all);
         const plain = computeStreak(all.map((r) => new Date(r.created_at)));
         const opened = {
@@ -1104,10 +1177,25 @@ function RepScreen() {
     const sentAt = Date.now();
     if (live()) {
       setPhase("analyzing");
-      setError(null);
+      setFailure(null);
       setAttempt(0);
       setWait(WAIT_START);
     }
+    /* The sends the ladder made, said when it gives up ("failed 4 times"). */
+    let tries = 0;
+    /* A take that did not come back scored: kept on this device (the
+       outbox holds it) or let go, said on its panel at rest with its
+       cause and the next step (lib/take-outcome.ts). */
+    const failed = (status: number, data: unknown) => {
+      setFailure({
+        status,
+        data,
+        online: typeof navigator === "undefined" || navigator.onLine !== false,
+        tries: Math.max(1, tries),
+        at: new Date(),
+      });
+      setPhase("outcome");
+    };
     if (outboxId) markInFlight(outboxId);
     try {
       // Anonymous-first (DECISIONS #15): attribute the rep if a session
@@ -1126,6 +1214,7 @@ function RepScreen() {
         form,
         token,
         (n) => {
+          tries = n + 1;
           if (!live()) return;
           setAttempt(n);
           // A resend starts the stages again; the words, the same audio's, stay.
@@ -1145,24 +1234,26 @@ function RepScreen() {
         if (outboxId) void outboxDelete(outboxId);
         if (!live()) return;
         pendingRef.current = null;
-        const unheardTake = (outcome.data as { unheard?: boolean } | null)?.unheard === true;
-        /* Refused for good: felt as the error it is (#571). */
+        /* Refused for good: felt as the error it is (#571). The audio is
+           still in memory, so the panel plays what the mic caught. */
         haptic("error");
-        setError(unheardTake ? UNHEARD_COPY : "The audio couldn't be read. Record it again.");
-        setPhase("error");
+        failed(outcome.status, outcome.data);
         return;
       }
-      if (!outcome.ok || !outcome.data) {
-        throw new ScoringFailure(
-          outcome.status === 503
-            ? "Scoring is offline right now."
-            : outcome.status === 429
-              ? ((outcome.data as { error?: string } | null)?.error ??
-                "That's the practice limit for now.")
-              : "The scoring server didn't answer."
-        );
+      /* A resend of a take already stored hands back that recording
+         (below); any other answer without its numbers is a server that
+         failed, an empty body included (the audit's rec-empty). */
+      const answered = outcome.ok && !!outcome.data;
+      const dup = answered && (outcome.data as { duplicate?: boolean; repId?: string | null }).duplicate === true;
+      if (!answered || (!dup && !(outcome.data as { metrics?: unknown }).metrics)) {
+        if (!live()) return;
+        pendingRef.current = { form, outboxId };
+        /* Kept on this device, not scored yet: a warning, not an error (#571). */
+        haptic("warning");
+        failed(answered ? 0 : outcome.status, outcome.data);
+        return;
       }
-      const data = outcome.data;
+      const data = outcome.data as object;
       // The outbox copy leaves only once the server confirmed the rep
       // is stored (or nothing was ever going to store it: local mode).
       if (outboxId && outcome.settled) void outboxDelete(outboxId);
@@ -1271,6 +1362,7 @@ function RepScreen() {
         .then(async ([reps, all, gameNow]) => {
           if (!live()) return;
           setRepsNow(reps);
+          setRepsRead(reps);
           setSpineNow(all);
           // The streak and the freezes it earns count from day one.
           const dates = all.map((x) => new Date(x.created_at));
@@ -1434,48 +1526,55 @@ function RepScreen() {
           // back is never celebrated. The proof's moment no longer waits.
           if (live()) setRewardsIn(true);
         });
-    } catch (e) {
+    } catch {
       // Another recording is on screen now; the outbox copy (if held)
       // is what sends this take later.
       if (!live()) return;
       // The audio stays in hand AND in IndexedDB, which is what makes
       // the retry real even across a closed tab.
       pendingRef.current = { form, outboxId };
-      const offline =
-        typeof navigator !== "undefined" && navigator.onLine === false;
-      const lead = offline
-        ? "You're offline."
-        : e instanceof ScoringFailure
-          ? e.message
-          : "The scoring server didn't answer.";
       /* Kept on the phone, not scored yet: a warning, not an error (#571). */
       haptic("warning");
-      setError(
-        offline
-          ? `${lead} Your recording is safe on this device and sends itself when you're back.`
-          : `${lead} Your recording is safe on this device.`
-      );
-      setPhase("error");
+      failed(0, null);
     } finally {
       if (outboxId) clearInFlight(outboxId);
     }
   }, []);
 
+  /** Send the kept take again (Send it again, the network back, a limit's time). */
+  const resend = useCallback(() => {
+    // Not over a take that is starting or live (#412).
+    if (startingRef.current || recRef.current) return;
+    const p = pendingRef.current;
+    if (p) void score(p.form, p.outboxId);
+  }, [score]);
+
   /*
-   * Back online with a failed recording on screen: send it without
-   * being asked. The button stays for the impatient.
+   * Back online with a kept recording on screen: send it without being
+   * asked. The button stays for the impatient.
    */
   useEffect(() => {
-    if (phase !== "error") return;
-    const retry = () => {
-      // Not over a take that is starting or live (#412).
-      if (startingRef.current || recRef.current) return;
-      const p = pendingRef.current;
-      if (p) void score(p.form, p.outboxId);
-    };
-    window.addEventListener("online", retry);
-    return () => window.removeEventListener("online", retry);
-  }, [phase, score]);
+    if (phase !== "outcome") return;
+    window.addEventListener("online", resend);
+    return () => window.removeEventListener("online", resend);
+  }, [phase, resend]);
+
+  /*
+   * A limit (429) says when scoring opens again, and the take waits for
+   * it: while this screen is open it sends itself at that time (Sends at
+   * 3:40 pm). A guest's full ceiling waits for an account instead.
+   */
+  useEffect(() => {
+    if (phase !== "outcome" || !failure || failure.status !== 429) return;
+    const d = failure.data as { guestFull?: boolean; retryAfterS?: number } | null;
+    if (d?.guestFull) return;
+    const at = reopensAt(d?.retryAfterS ?? null, failure.at);
+    if (!at) return;
+    const t = setTimeout(resend, Math.min(2_147_483_647, Math.max(0, at.getTime() - Date.now())));
+    return () => clearTimeout(t);
+  }, [phase, failure, resend]);
+  /* A time on the device's clock ("3:40 pm"), the padded form until mount. */
+  const clockLabel = useClockLabel();
 
   /**
    * Stop the take and send it. `by` is who stopped it (F4): "you" for
@@ -1498,6 +1597,45 @@ function RepScreen() {
     // (`recordedAt`), so a late upload still lands on this day.
     const spokenAt = Date.now();
     testerRecord("record_stop", { seconds: ranFor(takeStartedAt.current, spokenAt) });
+    /* Where the mic went, if it went (onLost): said on the wait and the glance. */
+    const lostNow = lostRef.current;
+    lostRef.current = null;
+    /*
+     * Stopped before there was anything to hear (#406): a tap on Record
+     * by mistake, or a mic that never started. Nothing is sent, so no
+     * slot is spent on it, and it is not an error (the premium-states
+     * plan, S2; Undertone's mic test): the ready screen stays as it was,
+     * the topic card at its size, the tactic and Record, and the line
+     * under Record says how long it ran and the one bar a score has. The
+     * next Record clears it.
+     */
+    const ranMs = spokenAt - takeStartedAt.current;
+    if (ranMs < MIN_TAKE_MS) {
+      try {
+        r.recorder.onstop = null;
+        if (r.recorder.state !== "inactive") r.recorder.stop();
+      } catch {}
+      try {
+        if (r.videoRecorder && r.videoRecorder.state !== "inactive") r.videoRecorder.stop();
+      } catch {}
+      if (recRef.current === r) teardown();
+      if (!live()) return;
+      pendingRef.current = null;
+      haptic("warning");
+      setCutIn(null);
+      setPoseFrames(null);
+      setRing("ok");
+      setSeconds(0);
+      meterLevel.current = 0;
+      meterPeak.current = 0;
+      meterFloor.current = 1;
+      setLost(null);
+      setJustNow(stoppedTooSoon(ranMs / 1000));
+      phaseRef.current = "idle";
+      setPhase("idle");
+      return;
+    }
+    setLost(lostNow);
     haptic("recordStop");
     /* The app's haptic engine, started now (plan 5.4): the record session
        or its idle shutdown can have stopped it, and a cold start makes the
@@ -1562,18 +1700,6 @@ function RepScreen() {
     // Only this take's devices: if the screen moved on, they were let go
     // already and recRef may hold a newer take.
     if (recRef.current === r) teardown();
-
-    // Stopped before there was anything to hear (#406): a tap on Record
-    // by mistake, or a mic that never started. Nothing is sent, so no
-    // hourly slot is spent on it.
-    if (spokenAt - takeStartedAt.current < MIN_TAKE_MS) {
-      if (!live()) return;
-      pendingRef.current = null;
-      haptic("warning");
-      setError(TOO_SHORT_COPY);
-      setPhase("error");
-      return;
-    }
 
     {
       const ext = blob.type.includes("mp4") ? "mp4" : "webm";
@@ -1680,8 +1806,12 @@ function RepScreen() {
     if (startingRef.current || recRef.current) return;
     startingRef.current = true;
     const key = lessonKeyRef.current;
-    setError(null);
     setMicBlock(null);
+    /* The line under Record said what the last take ran into; a new take is its own. */
+    setJustNow(null);
+    setFailure(null);
+    lostRef.current = null;
+    setLost(null);
     setSeconds(0);
     // The Rec tap is the gesture that licenses audio for the whole
     // session: the stars' sounds minutes from now ride on it (#505).
@@ -1895,7 +2025,15 @@ function RepScreen() {
           track?.readyState === "ended" ||
           track?.muted === true ||
           (document.visibilityState === "hidden" && onAppleMobile());
-        if (gone) void stopRep();
+        if (!gone) return;
+        /* When, on the take's own clock, and why as far as the page can
+           tell: it was left, or the track itself ended or went quiet. Who
+           took the mic it cannot know, so it never says. */
+        lostRef.current = {
+          at: Math.max(0, (performance.now() - rec.clock.startedAt) / 1000),
+          why: document.visibilityState === "hidden" ? "hidden" : "mic",
+        };
+        void stopRep();
       };
       document.addEventListener("visibilitychange", onLost);
       track?.addEventListener("mute", onLost);
@@ -2001,7 +2139,6 @@ function RepScreen() {
       testerRecord("record_start", { video: captureModeRef.current === "voice_video", blocked: name || "unknown" });
       /* The mic refused the tap that asked for it (#571). */
       haptic("error");
-      setError(null);
       setPhase("error");
     } finally {
       startingRef.current = false;
@@ -2121,7 +2258,9 @@ function RepScreen() {
     // time are not this one's: a refusal left the next recording an idle
     // screen with no Record button and no help.
     setMicBlock(null);
-    setError(null);
+    setFailure(null);
+    setJustNow(null);
+    setLost(null);
     pendingRef.current = null;
     thoughtRef.current = false;
     setCutIn(null);
@@ -2365,6 +2504,7 @@ function RepScreen() {
           onStreakShown={() => setOwedMoment(null)}
           onUpgrade={setPaywall}
           onRetake={retake}
+          lost={lost}
         />
         {paywall && (
           <Paywall
@@ -2414,17 +2554,16 @@ function RepScreen() {
   const ready =
     searchParams.get("ready") === "1" && !game && config.kind !== "boss" && config.tips.length > 0;
   /*
-   * Today's scored recordings are used (the reel's honest wins, build 5):
-   * said under Record before the take, once this phone is sure (this
-   * account, this day, none left, a plan read as free), grey and with no
-   * door. Never on the ready screen, the day's first take. While the plan
-   * is still being read the slot stays empty rather than flip.
+   * The one line under Record (lib/rep-screen.ts underRecord): what just
+   * happened, the repair, the day's scored recordings (the allowance
+   * meter, the premium-states plan S1: from the last reply for this
+   * account and day, else today's rows in this screen's own read), the
+   * milestone. The meter only on the idle recorder of a plan read as
+   * free, never on the ready screen; while the plan is read the slot
+   * stays empty rather than flip.
    */
-  const usedOnPhone = !ready && scoredUsed(scoredLeft, { uid: scoredFor, now: new Date(), free: true });
-  /* The repair's line outranks it (lib/rep-screen.ts underRecord): a capped take still keeps the day. */
-  const underRecordLine = underRecord({ cue: anticipate, usedOnPhone, plan, premium });
-  const sayScoredUsed = underRecordLine.used;
-  const holdAnticipate = anticipate !== null && underRecordLine.cue === null;
+  const usedToday = scoredUsedToday({ entry: scoredLeft, uid: scoredFor, now: new Date(), rows: repsRead });
+  const underRecordLine = underRecord({ justNow, cue: anticipate, used: usedToday, plan, premium, ready });
   /*
    * The warm-up (#477, plan section 9, idea 2): on the day's first take,
    * the cue carried from an earlier day and not yet answered, rehearsed
@@ -2527,9 +2666,67 @@ function RepScreen() {
         })
       : null;
 
+  /* The take that did not come back scored, in words (lib/take-outcome.ts). */
+  const outcome: TakeOutcome | null =
+    phase === "outcome" && failure
+      ? takeOutcome({
+          status: failure.status,
+          data: failure.data,
+          online: failure.online && online,
+          tries: failure.tries,
+          now: failure.at,
+          seconds,
+          leave: { href: backHref, label: backLabel(backHref) },
+          email: heldEmail.current,
+          clock: clockLabel,
+        })
+      : null;
+  /* Record a new one: back to the ready screen; the kept take stays in the outbox and sends itself. */
+  const recordNew = () => {
+    pendingRef.current = null;
+    setFailure(null);
+    setPhase("idle");
+    window.scrollTo({ top: 0 });
+  };
+  /* The outcome's one tap: ink when it can work now, the waiting shape (DISABLED_CLASS) with its time when not. */
+  const outcomeTap = (o: TakeOutcome) => {
+    const t = o.tap;
+    if (t.disabled) {
+      return (
+        <button type="button" data-take-tap="" aria-disabled="true" aria-label={t.ariaLabel} className={WAITING_TAP}>
+          {t.label}
+        </button>
+      );
+    }
+    if (t.kind === "go") {
+      return (
+        <Link data-take-tap="" href={t.href ?? "/"} className={PRIMARY}>
+          {t.label}
+        </Link>
+      );
+    }
+    const go =
+      t.kind === "send"
+        ? resend
+        : t.kind === "agree"
+          ? () => void askAiConsent("recorder").then((yes) => yes && resend())
+          : locked && game
+            ? () => setPaywall({ reason: game.name })
+            : () => begin();
+    return (
+      <button type="button" data-take-tap="" onClick={go} className={PRIMARY}>
+        {t.label}
+        <TapTick moment="primary" />
+      </button>
+    );
+  };
+
   return (
     <main
-      className={`relative isolate flex min-h-dvh flex-col px-5 pb-8 pt-[env(safe-area-inset-top)] max-[359px]:pb-5 ${
+      className={`relative isolate flex min-h-dvh flex-col px-5 pt-[env(safe-area-inset-top)] ${
+        /* The kept take's shelf is the foot (FooterShelf, its own inset). */
+        phase === "outcome" ? "" : "pb-8 max-[359px]:pb-5"
+      } ${
         /* A game's idle screen carries two more rows (the level, the
            best): on a phone under 700pt tall (375x667) the rhythm steps
            in so Record stays on the first screen. Every practice takes
@@ -2582,11 +2779,14 @@ function RepScreen() {
       {/* On idle the topic block takes the free height and centres in
           it, so the screen is the card, the tiles and the tap, not the
           tiles and then a hole above the tap (review, 25 Sep). Demos no
-          longer stands on the card (D50): he arrives as the listener. */}
+          longer stands on the card (D50): he arrives as the listener.
+          From 601 to 700pt tall (375x667) every recorder takes the
+          game's 16 here, not only a game: the allowance meter's two
+          lines at the cap stand under Record on the first screen. */}
       <div
         className={
           phase === "idle"
-            ? `flex flex-1 flex-col justify-center pb-8 max-[359px]:pb-4 [@media(max-height:600px)]:pb-2 ${game ? "[@media(min-height:601px)_and_(max-height:700px)]:pb-4" : ""}`
+            ? "flex flex-1 flex-col justify-center pb-8 max-[359px]:pb-4 [@media(max-height:600px)]:pb-2 [@media(min-height:601px)_and_(max-height:700px)]:pb-4"
             : ""
         }
       >
@@ -2620,7 +2820,13 @@ function RepScreen() {
                     ? "max-h-[clamp(480px,calc(100svh-364px),580px)]"
                     : "max-h-[clamp(300px,calc(100svh-544px),400px)]"
                 } min-h-[168px] flex-1 flex-col max-[359px]:mt-2 max-[359px]:min-h-0 [@media(max-height:600px)]:min-h-0 ${game ? "[@media(max-height:700px)]:mt-2" : ""}`
-              : "mt-4"
+              : phase === "outcome"
+                ? /* A take that did not score: on a phone under 720pt
+                     tall (375x667, and 390x844 two text sizes up) the
+                     take, its cause and the tap need the room, so the
+                     topic steps out; the back still names the screen. */
+                  "mt-4 [@media(max-height:720px)]:hidden"
+                : "mt-4"
           }
         >
           <TopicCard
@@ -2645,8 +2851,8 @@ function RepScreen() {
         /* Under 600pt tall (320x568) the stack steps in where it has air
            to give: 4 over the instruction, 8 under the tiles, 8 inside
            each tile (TipStrip) and 8 in the topic's head and foot
-           (TopicCard), so a two-line line under Record (SCORED_USED, the
-           repair's) stands whole on the first screen (the review of
+           (TopicCard), so a two-line line under Record (the meter at its
+           cap, the repair's) stands whole on the first screen (the review of
            build 5). The instruction steps to 17 there, and a game's
            700pt steps stop at 600 so none of this is outranked (the
            psych review: a game's stack, its level's row and a
@@ -2759,13 +2965,59 @@ function RepScreen() {
       )}
       </div>
 
+      {/* After Stop, a take that did not come back scored (the
+          premium-states plan, S2): the take on its panel at rest, what
+          happened and what is safe, then the one tap that can work now
+          and the doors that are left, on the shelf. */}
+      {outcome && (
+        <div data-take-outcome={outcome.cause} className="mt-4 flex flex-1 flex-col">
+          <TakeAtRest
+            audioUrl={audioUrl}
+            seconds={seconds}
+            levels={scoringWave}
+            play={outcome.play}
+            title={outcome.title}
+            body={outcome.body}
+          />
+          <FooterShelf hairline={false} className="mt-4">
+            {outcomeTap(outcome)}
+            {outcome.links.length > 0 && (
+              <div data-take-links="" className="mt-2 flex min-h-11 flex-wrap items-center justify-center gap-x-8">
+                {outcome.links.map((l) =>
+                  l.kind === "record" ? (
+                    <button key={l.label} type="button" onClick={recordNew} className="text-link">
+                      {l.label}
+                    </button>
+                  ) : l.kind === "email" ? (
+                    <a key={l.label} href={l.href} className="text-link">
+                      {l.label}
+                    </a>
+                  ) : (
+                    <Link key={l.label} href={l.href ?? backHref} className="text-link">
+                      {l.label}
+                    </Link>
+                  )
+                )}
+              </div>
+            )}
+          </FooterShelf>
+        </div>
+      )}
+
       <div
         className={`flex flex-col items-center gap-6 [@media(max-height:700px)]:gap-3 ${
-          phase === "idle" ? "" : "flex-1 justify-center"
+          phase === "idle" || phase === "outcome" ? "" : "flex-1 justify-center"
         } ${
           /* Under 600pt the listener steps out (#412), and the room he
              leaves keeps Stop's ring clear of the wave. */
           phase === "recording" ? "[@media(max-height:600px)]:gap-4" : ""
+        } ${
+          /* Idle under 600pt (320x568): the mode pair, Record and the
+             meter close up to 8, so the meter's back line at the cap
+             stands on the first screen. Important, because the built
+             CSS puts the 700pt rule after the 600pt one, and the later
+             rule wins for the same element. */
+          phase === "idle" ? "[@media(max-height:600px)]:gap-2!" : ""
         }`}
       >
         {phase === "frame" && (
@@ -2869,7 +3121,9 @@ function RepScreen() {
             boss={config.kind === "boss"}
             wait={wait}
             attempt={attempt}
-            fact={scoringFact}
+            /* A game round keeps its own fact; any other take whose mic
+               went before Stop says when (#412, the premium-states plan). */
+            fact={scoringFact ?? (lost ? micLostLine(lost) : null)}
             cutIns={waitTicks({ gameId, cutIns: waitNow?.cutIns ?? [] })}
             leave={{ href: backHref, label: backLabel(backHref) }}
           />
@@ -2999,32 +3253,15 @@ function RepScreen() {
           </p>
         )}
 
-        {phase === "error" &&
-          (micBlock ? (
-            <PermissionHelp
-              video={micBlock.video}
-              missing={micBlock.missing}
-              onRecheck={() => void startRep()}
-            />
-          ) : (
-            <ErrorState
-              className="w-full"
-              title="That recording didn't score"
-              body={error ?? "The scoring server didn't answer."}
-              onRetry={
-                pendingRef.current
-                  ? () => {
-                      if (startingRef.current || recRef.current) return;
-                      const p = pendingRef.current;
-                      if (p) void score(p.form, p.outboxId);
-                    }
-                  : undefined
-              }
-              retryLabel="Score it again"
-            />
-          ))}
+        {phase === "error" && micBlock && (
+          <PermissionHelp
+            video={micBlock.video}
+            missing={micBlock.missing}
+            onRecheck={() => void startRep()}
+          />
+        )}
 
-        {phase !== "analyzing" && phase !== "frame" && !micBlock && (
+        {phase !== "analyzing" && phase !== "frame" && phase !== "outcome" && !micBlock && (
           <div className="relative">
             {/* The ring is its own element so it can grow out of the
                 button by transform alone (#228): a Tailwind ring is a
@@ -3129,27 +3366,31 @@ function RepScreen() {
          * line it replaces: the first recording, or whenever the camera
          * is in play. A promise repeated daily stops being read.
          */}
-        {/* Anticipation cue — what this recording is about to earn (#48),
-            one line under the tap that earns it. Positioned, as the used
-            line below is, so Record's shadow does not dim its middle words. */}
-        {phase === "idle" && anticipate && !holdAnticipate && (
-          <p
-            data-record-cue=""
-            className={`relative -mt-2 max-w-[280px] text-center text-caption font-semibold text-balance ${
-              anticipate.tone === "earned" ? "text-sage-700" : "text-stone-600"
-            }`}
-          >
-            {anticipate.headline}
+        {/* The one line under Record (lib/rep-screen.ts underRecord), one
+            at a time: what just happened (a take stopped too soon, said
+            for that moment), the repair's (sage), the day's scored
+            recordings (the allowance meter), or the milestone's, what this
+            recording is about to earn (#48). Positioned, so Record's shadow
+            (its box is `relative`) never dims the middle words in dark.
+            Under 600pt the column's gap is 8, so each pulls up 4, not 8:
+            the line keeps its 4 under Record. */}
+        {phase === "idle" && underRecordLine.kind === "just" && (
+          <p data-record-cue="" data-just-now="" className="arrive relative -mt-2 [@media(max-height:600px)]:-mt-1 max-w-[300px] text-center text-caption font-semibold text-balance text-stone-600">
+            {underRecordLine.text}
           </p>
         )}
-        {/* In its place, today's scored recordings used (lib/scored-left.ts).
-            Positioned, so it paints over Record's shadow (Record's box is
-            `relative`, which painted its shadow over the line's middle
-            words and dimmed them in dark). */}
-        {phase === "idle" && sayScoredUsed && (
-          <p data-scored-used className="arrive relative -mt-2 max-w-[280px] text-center text-caption font-semibold text-stone-600">
-            {SCORED_USED}
+        {phase === "idle" && (underRecordLine.kind === "repair" || underRecordLine.kind === "cue") && (
+          <p
+            data-record-cue=""
+            className={`relative -mt-2 [@media(max-height:600px)]:-mt-1 max-w-[280px] text-center text-caption font-semibold text-balance ${
+              underRecordLine.cue.tone === "earned" ? "text-sage-700" : "text-stone-600"
+            }`}
+          >
+            {underRecordLine.cue.headline}
           </p>
+        )}
+        {phase === "idle" && underRecordLine.kind === "meter" && (
+          <AllowanceMeter used={underRecordLine.used} className="arrive -mt-2 [@media(max-height:600px)]:-mt-1" />
         )}
 
         {phase === "idle" && (repCount === 0 || captureMode === "voice_video") && (
@@ -3308,6 +3549,7 @@ function Results({
   onStreakShown,
   onUpgrade,
   onRetake,
+  lost,
 }: {
   result: AnalyzeResponse;
   config: RepConfig;
@@ -3375,6 +3617,8 @@ function Results({
   onStreakShown: () => void;
   onUpgrade: (ask: PaywallAsk) => void;
   onRetake: () => void;
+  /** Where the mic went before Stop (#412): said under Demos's line, and as his line on a take too short to score. */
+  lost: MicLost | null;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -3863,7 +4107,10 @@ function Results({
   /* A game round: Demos says the round's result with its moment, and the
      cue is what the ladder's count means (the #427 review). */
   const saidTake =
-    gameRound && reveal && scorable
+    lost && !scorable
+      ? /* The mic went and left too little to score: what happened, said once, and the way on. */
+        { ...plain(micLostSaid(lost)), cue: null }
+      : gameRound && reveal && scorable
       ? roundGlance({ round: gameRound, reveal, cue: ladder ? ladderCue(ladder.line) : null })
       : cueSaid
         ? { ...cueSaid.line, cue: cueSaid.cue }
@@ -3921,10 +4168,13 @@ function Results({
   useEffect(() => {
     if (rulesNoteText) markRulesNoteTold();
   }, [rulesNoteText]);
-  /* A capped take (#514: a free account's fourth of the day) says when
-     its Ethos score comes back: grey before day 3, the Premium door
-     from then on (lib/allowance-copy.ts). */
-  const cappedLine = capped ? (daysSpoken >= PRO_MOMENT_DAYS ? CAPPED_DOOR : CAPPED_LINE) : null;
+  /* A capped take (#514: a free account's fourth of the day) says the
+     day's count and when its Ethos score comes back, the meter under
+     Record's own pattern (the premium-states plan, S1), and from day 3
+     the Premium door on its own line (lib/allowance-copy.ts). Its words
+     ride on the glance's ceiling. */
+  const cappedDoor = capped && daysSpoken >= PRO_MOMENT_DAYS;
+  const cappedLine = capped ? `${scoredToday(DAILY_GRANT)} ${SCORED_BACK}${cappedDoor ? ` ${SEE_PREMIUM}` : ""}` : null;
   /* The way on, the same in the shelf and the sheet's foot: its words and
      where it goes (lib/way-on.ts). A lesson's ending names the next
      lesson, Lessons' Up next; the header's back is the way to this one.
@@ -3998,9 +4248,27 @@ function Results({
     if (ride) markOffered();
   }, [ride]);
   const primaryLabel = retakeFirst ? "Retake" : repairWay ? repairWay.tap : runBack ? RUN_BACK : wayOn.label;
-  const quietLabel = retakeFirst || runBack ? wayOn.label : repairWay ? repairWay.quiet : ride ? ride.tap : "Retake";
+  /* A lesson's practice too short to score does not move the lesson on:
+     Retake is the tap, and the quiet link goes back to the lesson, not to
+     its next practice ("Practice 2 of 3" skipped the one still open). */
+  const unscoredPractice = retakeFirst && !!lesson && !!lessonBack;
+  const quietLabel = unscoredPractice
+    ? "Back to the lesson"
+    : retakeFirst || runBack
+      ? wayOn.label
+      : repairWay
+        ? repairWay.quiet
+        : ride
+          ? ride.tap
+          : "Retake";
   const primaryGo = retakeFirst || repairWay || runBack ? onRetake : wayOn.go;
-  const quietGo = retakeFirst || repairWay || runBack ? wayOn.go : ride ? () => exit(ride.href, { leaves: true }) : onRetake;
+  const quietGo = unscoredPractice
+    ? () => exit(lessonBack as string, { leaves: true })
+    : retakeFirst || repairWay || runBack
+      ? wayOn.go
+      : ride
+        ? () => exit(ride.href, { leaves: true })
+        : onRetake;
   /* The ending's one quiet line under Retake: the streak's next day. On
      the repair's glance, the same slot says what the second recording does. */
   const comeBack = repairWay ? repairWay.line : lessonEnd && missingPractice === null ? comeBackLine(streakNow) : null;
@@ -4236,18 +4504,22 @@ function Results({
       reason: CAPPED_REASON,
       headline: "Keep the coaching coming",
     });
-  const cappedNote = cappedLine ? (
-    daysSpoken >= PRO_MOMENT_DAYS ? (
-      /* The map's #1 surface (docs/growth/04 §1.1): came back for a
-         fourth score the same day, right after finished work. One quiet
-         line, day 3 on, that also says when the score is back; before
-         that, the grey line alone. */
-      <button data-capped-door onClick={upgradeRead} className="press min-h-11 text-link text-plum-700">
-        <PremiumDoor>{cappedLine}</PremiumDoor>
-      </button>
-    ) : (
-      <p className="font-display text-body font-bold text-stone-500">{cappedLine}</p>
-    )
+  const cappedNote = capped ? (
+    <div className="flex flex-col items-center">
+      <AllowanceMeter used={DAILY_GRANT} className="mt-1.5" />
+      {/* The map's #1 surface (docs/growth/04 §1.1): came back for a
+          fourth score the same day, right after finished work. From day
+          3, one quiet door on its own line under the count; the count
+          already says when the score is back, so the door only names
+          the tier. */}
+      {/* A text-link: its 44pt target is its own ::after, so the door
+          adds one line's height to the glance, not a 44pt row. */}
+      {cappedDoor && (
+        <button data-capped-door onClick={upgradeRead} className="text-link mt-1.5 text-plum-700">
+          <PremiumDoor>{SEE_PREMIUM}</PremiumDoor>
+        </button>
+      )}
+    </div>
   ) : null;
   /* The tester's question, on the glance under Demos's line: after the
      score and beside it, its strings and grey controls unchanged. A
@@ -4268,6 +4540,13 @@ function Results({
         <p className="eyebrow">{DOOR_COPY.settingsTesting}</p>
         <TesterPaused back="/" className="mt-1" />
       </div>
+    ) : lost && scorable ? (
+      /* Where the mic went before Stop (#412): the wait said it on the
+         panel, and the glance says it once more under his line, grey. A
+         take too short to score says it as his line instead. */
+      <p data-mic-lost="" className="mt-4 text-center text-caption text-stone-500 [@media(max-height:599px)]:mt-2">
+        {micLostLine(lost)}
+      </p>
     ) : null;
 
   /* The sheet's body, in sheetSections' order (#427). */
@@ -4500,8 +4779,15 @@ function Results({
 
         {/* A lesson practice's place in its lesson: sage on the sand,
             the practices done with this one (M10). */}
+        {/* A take too short to score leaves its practice open: the
+            segment stays as it was before it (the premium-states plan,
+            L1-09), so the bar never fills for a take Lessons does not count. */}
         {lesson && practiceOf && !askingFelt && (
-          <LessonBar timeline={timeline} total={lesson.practices.length} done={Math.min(practiceOf.practice, lesson.practices.length)} />
+          <LessonBar
+            timeline={timeline}
+            total={lesson.practices.length}
+            done={Math.min(scorable ? practiceOf.practice : practiceOf.practice - 1, lesson.practices.length)}
+          />
         )}
 
         <div

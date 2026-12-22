@@ -488,8 +488,9 @@ describe("the shop names where a pose shows", () => {
  * closure.md row 16). A surprise is earned on the take it comes from, so
  * no line holds a number back to pull someone in later: no "unlock to
  * see", no "see your score tomorrow", no "come back tomorrow to find out".
- * "Ethos score back tomorrow" says when the allowance resets, a real
- * limit with its real time (#514), and is not a reveal held back.
+ * "Ethos score back at midnight." says when the allowance resets, a real
+ * limit with its real time (#514; the premium-states plan, S1), and is
+ * not a reveal held back.
  */
 const DEFERRED_REVEAL = /to see the rest|unlock to see|see (it|your \w+) tomorrow|tomorrow to (see|find out)/i;
 
@@ -518,8 +519,8 @@ describe("no deferred reveal", () => {
   });
 
   it("lets the allowance say when it resets", async () => {
-    const { CAPPED_LINE, CAPPED_SHEET } = await import("./allowance-copy");
-    expect(CAPPED_LINE).not.toMatch(DEFERRED_REVEAL);
+    const { SCORED_BACK, CAPPED_SHEET } = await import("./allowance-copy");
+    expect(SCORED_BACK).not.toMatch(DEFERRED_REVEAL);
     expect(CAPPED_SHEET).not.toMatch(DEFERRED_REVEAL);
   });
 
@@ -675,5 +676,41 @@ describe("Settings' Sound and Haptics notes (YAY, WP7)", () => {
     expect(notes.haptics).not.toMatch(/tick/i);
     expect(page).toMatch(/note=\{tapOnly \? TICK_NOTE : HAPTICS_NOTE\}/);
     expect(page).toMatch(/note=\{SOUND_NOTE\}/);
+  });
+});
+
+/*
+ * The recorder after Stop (the premium-states plan, P1): a take that did
+ * not come back scored is never told it "didn't score" with "Score it
+ * again" under it, the allowance says when it is back as a time (never
+ * "tomorrow" or "about N hours"), and a take too short to score names the
+ * one bar it missed, never "60 to 90 seconds".
+ */
+describe("the recorder's outcomes (P1)", () => {
+  const page = readFileSync("app/rep/page.tsx", "utf8");
+  const outcomes = readFileSync("lib/take-outcome.ts", "utf8");
+  const allowance = readFileSync("lib/allowance-copy.ts", "utf8");
+  const screen = readFileSync("lib/rep-screen.ts", "utf8");
+
+  it("never says a take didn't score, or offers Score it again", () => {
+    for (const src of [page, outcomes]) {
+      expect(copyOnly(src)).not.toMatch(/didn't score|Score it again/);
+    }
+  });
+
+  it("says when the score is back as a time", async () => {
+    const mod = (await import("./allowance-copy")) as Record<string, unknown>;
+    for (const s of exportedStrings(mod)) expect(s).not.toMatch(/back tomorrow|about \d+ hours|or go Premium/);
+    expect(copyOnly(allowance)).not.toMatch(/back tomorrow/);
+    expect(copyOnly(outcomes)).not.toMatch(/about \d+ hours/);
+  });
+
+  it("names the 20-word bar, never 60 to 90 seconds, on the recorder's own lines", () => {
+    expect(copyOnly(screen)).not.toMatch(/60 to 90 seconds/);
+    expect(copyOnly(page)).not.toMatch(/60 to 90 seconds/);
+  });
+
+  it("says this device, never this phone, on the recorder's outcomes", () => {
+    expect(copyOnly(outcomes)).not.toMatch(/this phone/i);
   });
 });

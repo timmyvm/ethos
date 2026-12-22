@@ -106,8 +106,8 @@ describe("every screen that holds the take renders it, and the walk stops it", (
     (f) => f !== "components/TakeAudio.tsx" && /useTakeAudio\(/.test(src(f))
   );
 
-  it("is held by the live results, a stored recording and an upload", () => {
-    expect(holders.sort()).toEqual(["app/rep/[id]/page.tsx", "app/rep/page.tsx", "app/upload/page.tsx"]);
+  it("is held by the live results, a stored recording, an upload and the kept take", () => {
+    expect(holders.sort()).toEqual(["app/rep/[id]/page.tsx", "app/rep/page.tsx", "app/upload/page.tsx", "components/rep/TakeAtRest.tsx"]);
   });
 
   for (const f of ["app/rep/[id]/page.tsx", "app/rep/page.tsx", "app/upload/page.tsx"]) {

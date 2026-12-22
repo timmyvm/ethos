@@ -97,7 +97,7 @@ describe("the wait's rows", () => {
       waitRows(s, { boss }).find((r) => r.key === key)?.label;
     // No read left: the Log's own words for it.
     const capped = run({ stage: "measured", early: early({ reads: false }) });
-    expect(label(capped, "read")).toBe("Demos's read is back tomorrow");
+    expect(label(capped, "read")).toBe("Demos's read is back at midnight");
     // Too little speech to judge (too short, or mostly repeats).
     const thin = run({ stage: "measured", early: early({ scorable: false }) });
     expect(label(thin, "read")).toBe("Not enough for Demos to read");

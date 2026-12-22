@@ -29,35 +29,44 @@ export const SCORED_BENEFIT = "Every recording scored";
 export const CAPPED_REASON = `${DAILY_GRANT} scored recordings a day free`;
 
 /**
- * Under a capped take's filler hero, before the Premium door has earned
- * its place (PRO_MOMENT_DAYS): when the score comes back, grey.
+ * The allowance meter's count (the premium-states plan, S1;
+ * components/ui/Allowance.tsx): the scored recordings used today, out of
+ * the day's grant, "1 of 3 scored today". Under Record on a free plan
+ * from the first one used, and under a capped take's filler hero. It
+ * counts what is used, as Undertone's "2 of 2 sessions used" did: the
+ * number moves with each take, and at the cap it reads as the whole.
  */
-export const CAPPED_LINE = "Ethos score back tomorrow";
+export function scoredToday(used: number): string {
+  const n = Math.max(0, Math.min(DAILY_GRANT, Math.floor(used)));
+  return `${n} of ${DAILY_GRANT} scored today`;
+}
 
 /**
- * Under Record, grey, once this phone knows today's scored recordings are
- * used (lib/scored-left.ts, the reel's honest wins, build 5): the limit
- * and when it resets, before the take rather than after it. No door.
+ * At the cap, when the score comes back: the meter tops up at the
+ * device's own midnight (lib/metering.ts, the day key from the take's
+ * offset), so "at midnight" is the true time. It said "tomorrow", which
+ * is also true and names no time.
  */
-export const SCORED_USED = `You've used today's ${DAILY_GRANT} scored recordings. ${CAPPED_LINE}.`;
+export const SCORED_BACK = "Ethos score back at midnight.";
 
-/** The same, as the plum door from day 3 on: when, and the way to have it now. */
-export const CAPPED_DOOR = "Ethos score back tomorrow, or go Premium";
+/** The capped glance's door from PRO_MOMENT_DAYS on, on its own line under the meter: Settings' own words. */
+export const SEE_PREMIUM = "See Premium";
 
-/**
- * The capped take's own section in Every number: what is back tomorrow,
- * and that the take still counted.
- */
 /**
  * A capped take reopened from the Log (#542): what happened, said in the
- * past, since "back tomorrow" is wrong once that day is over. It took the
- * place of "Demos didn't judge this one", which blamed Demos for the
+ * past, since "back at midnight" is wrong once that day is over. It took
+ * the place of "Demos didn't judge this one", which blamed Demos for the
  * allowance. Read from `dimensions.capped`, stored since #524; a capped
- * row from 19 to 26 Nov has no marker and keeps the old line.
+ * row from 19 to 26 Nov has no marker and keeps the old line. The meter's
+ * own words, in the past (S1).
  */
-export const CAPPED_PAST = `It was past that day's ${DAILY_GRANT} scored recordings, so it has no Ethos number.`;
+export const CAPPED_PAST = `${DAILY_GRANT} of ${DAILY_GRANT} scored that day, so this one has no Ethos score.`;
 
-export const CAPPED_SHEET = "Your Ethos score and Demos's read are back tomorrow. This one still counts toward your streak.";
+/**
+ * The capped take's own section in Every number: what is back at
+ * midnight, and that the take still counts.
+ */
+export const CAPPED_SHEET = "Your Ethos score and Demos's read are back at midnight. This one still counts toward your streak.";
 
 /**
  * Since day one's line over See Premium. "a day" is held together

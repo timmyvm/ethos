@@ -9,7 +9,7 @@
 import { achievements } from "./achievements";
 import type { RepRow } from "./client-data";
 import type { LevelN } from "./games";
-import type { RepMetrics } from "./metrics";
+import { MIN_WORDS_TO_SCORE, type RepMetrics } from "./metrics";
 import { nextMilestones } from "./progress";
 import {
   anticipation,
@@ -76,27 +76,80 @@ export function recordCue(p: {
  * one is in (the review, 26 Nov). Any other take leaves the line alone.
  */
 /**
- * The one line under Record, when two could stand there (the reel's
- * honest wins, builds 1 and 5). Today's scored recordings used
- * ("You've used today's 3 scored recordings...") takes the cue's place
- * once this phone is sure of it on a free plan, and holds the slot empty
- * while the plan is still being read, so nothing flips. The repair's line
- * wins over it: a capped take still has 20+ words, is stored scorable and
- * keeps the missed day (lib/streak.ts keptDays (d)), so the line that says
- * so stays and the used line waits until the repair is done.
+ * The one line under Record, when more than one could stand there (the
+ * reel's honest wins, builds 1 and 5; the premium-states plan, S1). In
+ * this order, the first that has something to say:
+ *
+ *   1. what just happened, for that moment ("Stopped at 0:01, so nothing
+ *      was sent. A score needs 20 words."), cleared by the next Record;
+ *   2. the repair's line (sage), the day after a missed day: a capped take
+ *      still has 20+ words, is stored scorable and keeps the missed day
+ *      (lib/streak.ts keptDays (d)), so it outranks the count;
+ *   3. the allowance meter, today's scored recordings used ("1 of 3
+ *      scored today"), on the idle recorder of a plan read as free, from
+ *      the first one used; never on the ready screen (the day's first
+ *      take), never for Premium, and nothing at all while the plan is
+ *      still being read, so nothing flips;
+ *   4. the closest milestone's line.
  */
+export type UnderRecord =
+  | { kind: "just"; text: string }
+  | { kind: "repair"; cue: RewardMoment }
+  | { kind: "meter"; used: number }
+  | { kind: "cue"; cue: RewardMoment }
+  | { kind: "none" };
+
 export function underRecord(p: {
+  /** What just happened on this screen (a take too short to send), or null. */
+  justNow?: string | null;
   cue: RewardMoment | null;
-  /** lib/scored-left.ts scoredUsed: this account, this local day, none left (ready screens never ask). */
-  usedOnPhone: boolean;
+  /** Today's scored recordings used (lib/scored-left.ts scoredUsedToday), null unknown. */
+  used: number | null;
   /** The plan as read: true Premium, false free, null not read yet. */
   plan: boolean | null;
   premium: boolean;
-}): { cue: RewardMoment | null; used: boolean } {
-  const used = p.usedOnPhone && !p.premium && p.cue?.repair !== true;
-  if (!used) return { cue: p.cue, used: false };
-  if (p.plan === true) return { cue: p.cue, used: false };
-  return { cue: null, used: p.plan === false };
+  /** The ready recorder (`ready=1`, the day's first take): never the count. */
+  ready?: boolean;
+}): UnderRecord {
+  if (p.justNow) return { kind: "just", text: p.justNow };
+  if (p.cue?.repair === true) return { kind: "repair", cue: p.cue };
+  const counts = !p.ready && !p.premium && p.plan !== true && p.used !== null && p.used >= 1;
+  if (counts && p.plan === null) return { kind: "none" };
+  if (counts) return { kind: "meter", used: p.used as number };
+  return p.cue ? { kind: "cue", cue: p.cue } : { kind: "none" };
+}
+
+/**
+ * The line under Record when a take was stopped too soon to send (#406,
+ * the premium-states plan S2: Undertone's mic test, "I was expecting
+ * anything instead of nothing"): how long it ran, that nothing went, and
+ * the bar a score has. Not an error: the screen stays ready to record.
+ */
+export function stoppedTooSoon(seconds: number): string {
+  /* A tap that ran under half a second still ran: never "0:00". */
+  const s = Math.max(1, Math.round(seconds));
+  return `Stopped at ${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}, so nothing was sent. A score needs ${MIN_WORDS_TO_SCORE} words.`;
+}
+
+/**
+ * The mic stopped hearing a take before Stop (#412): on the wait's panel
+ * and on the glance, when, and why as far as the page can tell (a hidden
+ * page, or a track that ended). It cannot know who took the mic.
+ */
+export function micLostLine(lost: { at: number; why: "hidden" | "mic" }): string {
+  const at = clockOf(lost.at);
+  return lost.why === "hidden" ? `Stopped at ${at} when Ethos left the screen.` : `The mic cut out at ${at}.`;
+}
+
+/** The same, as Demos says it on a glance with no score to show. */
+export function micLostSaid(lost: { at: number; why: "hidden" | "mic" }): string {
+  const at = clockOf(lost.at);
+  return lost.why === "hidden" ? `Ethos left the screen at ${at}. Go again when you're ready.` : `The mic cut out at ${at}. Go again when you're ready.`;
+}
+
+function clockOf(seconds: number): string {
+  const s = Math.max(0, Math.floor(seconds));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
 
 export function cueAfterTake(
@@ -165,8 +218,9 @@ export function takeRewards(p: {
     bests: [],
     closing: {
       headline: `Recording ${p.repCount} logged`,
-      // Nothing was measured, so it does not say so (#416 review).
-      detail: "Kept. Give the next one 60 to 90 seconds.",
+      // Nothing was measured, so it does not say so (#416 review); the
+      // one bar a score has (the premium-states plan, S3).
+      detail: `Kept. A score needs ${MIN_WORDS_TO_SCORE} words.`,
       tone: "neutral",
     },
   };

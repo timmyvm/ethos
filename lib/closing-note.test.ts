@@ -94,7 +94,7 @@ describe("closingLook, every closing the walk ends on", () => {
     expect([run.value, run.ink, run.trait]).toEqual(["7", "earned", null]);
     const count = closingLook(takeRewards({ ...p, streak: streak({ current: 1, didToday: true }) }).closing);
     expect([count.value, count.ink, count.trait]).toEqual(["9", "plain", null]);
-    expect(count.lines).toEqual(["Kept.", "Give the next one 60 to 90 seconds."]);
+    expect(count.lines).toEqual(["Kept.", "A score needs 20 words."]);
   });
 
   it("keeps a level opened and a game mastered earned, the level whole", () => {

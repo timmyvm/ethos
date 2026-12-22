@@ -236,7 +236,7 @@ describe("the Log's dimension rows read at a glance (#471)", () => {
     const capped: ResultView = { ...view, coach: null, ethosIndex: null, capped: true };
     const h = renderToStaticMarkup(createElement(RepResult, { result: capped, section: "all" }));
     expect(h).toContain(CAPPED_PAST.replace("'", "&#x27;"));
-    expect(h).toContain("It was past that day&#x27;s 3 scored recordings");
+    expect(h).toContain("3 of 3 scored that day");
     expect(h).not.toContain("didn&#x27;t judge");
   });
 

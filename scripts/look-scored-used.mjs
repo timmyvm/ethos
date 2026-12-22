@@ -1,6 +1,8 @@
 /**
- * The line under Record once today's scored recordings are used (the
- * reel's honest wins, build 5; lib/scored-left.ts, SCORED_USED).
+ * The allowance meter under Record once today's scored recordings are
+ * used (the reel's honest wins, build 5; the premium-states plan, S1:
+ * components/ui/Allowance.tsx, "3 of 3 scored today" over "Ethos score
+ * back at midnight.", lib/scored-left.ts).
  *
  * Scenes, each at every size and theme:
  *   capped   a free account's fourth take today (its three scored ones
@@ -11,7 +13,9 @@
  *   ready    the same phone on the ready recorder (`ready=1`, the day's
  *            first take): never the line.
  *   premium  the same copy on a Premium account: never the line.
- *   stale    a copy from yesterday, and one from another account: never.
+ *   stale    a copy from yesterday, and one from another account: the
+ *            copy says nothing, so the screen's own read counts today's
+ *            three scored rows, and the meter stands from those.
  *   game-qa, game-rush, game-interview
  *            a game's idle recorder on the same phone, as an iPhone opens
  *            it (no Voice/Video switch): the level's row and the best's
@@ -20,10 +24,10 @@
  *            case, where the line's second sentence ran 2px under the
  *            first screen at 320x568 and the page scrolled 22px.
  *
- * On `after` it asserts the line where it belongs and nowhere else, grey
- * (stone-600 in light), in place of the milestone line, no Premium door
- * under Record, Record and both of the line's sentences on the first
- * screen at every size, 320x568 included.
+ * On `after` it asserts the meter where it belongs and nowhere else, in
+ * place of the milestone line, no Premium door under Record, Record and
+ * both of the meter's lines on the first screen at every size, 320x568
+ * included.
  *
  *   NEXT_DIST_DIR=.next-build npx next start -p 4132
  *   LOOK_BASE=http://localhost:4132 LOOK_OUT=/tmp/shots node scripts/look-scored-used.mjs after
@@ -53,7 +57,8 @@ const SCENES = (process.env.LOOK_SCENES ?? "capped,idle,ready,premium,stale,game
 const GAME_URL = { "game-qa": "/rep?game=qa", "game-rush": "/rep?game=rush", "game-interview": "/rep?game=interview", "game-new": "/rep?game=qa" };
 const IPHONE_UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1";
-const LINE = "You've used today's 3 scored recordings. Ethos score back tomorrow.";
+/* The meter's text: the count, then when it is back (two lines, read as one textContent). */
+const LINE = "3 of 3 scored todayEthos score back at midnight.";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const failures = [];
 const fail = (m) => {
@@ -78,7 +83,7 @@ const browser = await chromium.launch({ args: ["--font-render-hinting=none", "--
 /** What the slot under Record holds, and the screen around it. */
 async function measure(page) {
   return page.evaluate(() => {
-    const used = document.querySelector("main [data-scored-used]");
+    const used = document.querySelector("main [data-allowance]");
     const record = document.querySelector('main button[data-record="start"]');
     const r = record?.getBoundingClientRect();
     const under = record ? [...document.querySelectorAll("main p")].filter((p) => p.getBoundingClientRect().top > (r?.bottom ?? 0) - 1) : [];
@@ -179,10 +184,11 @@ for (const size of SIZES) {
         const m = await measure(page);
         console.log(`${tag} ${name}: under Record ${JSON.stringify(m.under)}; line ${m.used ? `"${m.used}" ${m.colour} ${JSON.stringify(m.usedBox)}` : "none"}; Record bottom ${m.recordBottom}/${m.innerH}; scroll ${m.scrollH}/${m.innerH}`);
         if (TAG === "before") continue;
-        const should = scene === "capped" || scene === "idle" || !!GAME_URL[scene];
+        const should = scene === "capped" || scene === "idle" || scene === "stale" || !!GAME_URL[scene];
         if (should && m.used !== LINE) fail(`${tag}: the line reads ${JSON.stringify(m.used)}`);
         if (!should && m.used !== null) fail(`${tag}: the line shows where it must not`);
         if (m.premiumUnder) fail(`${tag}: a Premium door under Record`);
+        /* Under Record: the meter's one line of words in a <p> (its count is a <span>), and the mic's note on a first take. */
         if (should && m.under.length !== 1 + (m.under.some((t) => /^Mic is only on/.test(t ?? "")) ? 1 : 0)) fail(`${tag}: under Record holds ${JSON.stringify(m.under)}`);
         if (should && size.theme === "light" && m.colour !== "rgb(87, 83, 78)" && !/stone/.test(m.colour ?? "")) console.log(`${tag}: the line's colour is ${m.colour}`);
         if (m.recordBottom !== null && m.recordBottom > m.innerH) fail(`${tag}: Record is under the first screen (${m.recordBottom} > ${m.innerH})`);

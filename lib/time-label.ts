@@ -37,6 +37,50 @@ export function useHourLabel(): (h: number) => string {
 }
 
 /**
+ * A clock time, said the way this device says it (the premium-states
+ * plan, S1): "3:40 pm" in Melbourne, "15:40" in Berlin, "3:40 PM" in New
+ * York. When something comes back is a time on the person's own clock,
+ * never "about 5 hours".
+ */
+export function clockTime(d: Date, locale?: string): string {
+  return new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(d);
+}
+
+/** The locale-free form both renders can agree on: "09:05", "15:40". */
+export function padClock(d: Date): string {
+  return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+/** A labeller for clock times: `padClock` until mounted, `clockTime` after (as `useHourLabel`). */
+export function useClockLabel(): (d: Date) => string {
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  return useCallback((d: Date) => (mounted ? clockTime(d) : padClock(d)), [mounted]);
+}
+
+/** Calendar days from `a` to `b` on the device's own calendar (a clock change never counts). */
+function daysBetween(a: Date, b: Date): number {
+  const day = (d: Date) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+  return Math.round((day(b) - day(a)) / 86_400_000);
+}
+
+/**
+ * When something is back, said from `now`: "at 3:40 pm" later today,
+ * "at midnight" for the next midnight (the free meter's top-up,
+ * lib/metering.ts), "tomorrow at 9:05 am", "on Thursday" two to six days
+ * on, and the date past that. `clock` says the time ("3:40 pm"; the
+ * padded form until mount, `useClockLabel`).
+ */
+export function backAt(at: Date, now: Date, clock: (d: Date) => string = clockTime, locale?: string): string {
+  const days = daysBetween(now, at);
+  if (days <= 0) return `at ${clock(at)}`;
+  if (days === 1 && at.getHours() === 0 && at.getMinutes() === 0) return "at midnight";
+  if (days === 1) return `tomorrow at ${clock(at)}`;
+  if (days <= 6) return `on ${new Intl.DateTimeFormat(locale, { weekday: "long" }).format(at)}`;
+  return `on ${new Intl.DateTimeFormat(locale, { day: "numeric", month: "long" }).format(at)}`;
+}
+
+/**
  * The reminder's window from its hour (#529): "5 to 7 pm", the hours the
  * push may come in (lib/send-time.ts), less quiet hours.
  */

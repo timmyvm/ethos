@@ -37,7 +37,7 @@ user-facing string.
   time"). Identifiers and routes keep the word; nobody reads them aloud.
 - **The free plan is counted in scored recordings** (#514): "3 scored
   recordings a day free", "(free: 3 a day)", "Ethos score back
-  tomorrow". A scored recording is one with its Ethos score; a fourth
+  at midnight". A scored recording is one with its Ethos score; a fourth
   take still has every measured number, so the allowance is never said
   as "judged", "analysis" or "reads". The number is `DAILY_GRANT`,
   written through `lib/allowance-copy.ts`, never typed.

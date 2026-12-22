@@ -9545,3 +9545,43 @@ html[data-test-tile] .test-tile-slot {
   text-align: center;
   white-space: nowrap;
 }
+
+/* ======================= the recorder's outcomes (P1) =======================
+ * The premium-states plan (Tim Gabe's "The Psychology of Premium Apps"):
+ * after Stop the take stays on screen, and the day's count stands under
+ * Record.
+ *
+ * The allowance meter (components/ui/Allowance.tsx, S1): a dot per scored
+ * recording the day allows, round and 6px like a game's ladder, the used
+ * ones in ink and the free ones in ink at 13%. Never sage (an allowance
+ * is given, not earned) and never plum (it is not paid). Under Increase
+ * Contrast a free dot takes the edge's ink round it, as the ladder's does.
+ */
+.allowance-dot {
+  display: block;
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background: color-mix(in srgb, var(--color-ink) 13%, transparent);
+}
+.allowance-dot[data-used] {
+  background: var(--color-ink);
+}
+@media (prefers-contrast: more) {
+  .allowance-dot:not([data-used]) {
+    box-shadow: inset 0 0 0 1px var(--color-edge);
+  }
+}
+/* The kept take's Play (components/rep/TakeAtRest.tsx, S2): a quiet pill
+   cut from the warm panel (the panel's ground lightened, its hairline),
+   the play mark in terracotta as every play mark is; never a filled tap,
+   since the screen's one tap is in the shelf. */
+.take-play {
+  background: color-mix(in srgb, var(--color-raised) 70%, transparent);
+  box-shadow: inset 0 0 0 1px var(--rec-topic-edge);
+  color: var(--color-ink);
+}
+.take-play-mark {
+  color: var(--color-terracotta-500);
+}
+/* ===================== end of the recorder's outcomes (P1) ===================== */

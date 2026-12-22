@@ -6,7 +6,9 @@ import {
   localDayKey,
   readScoredLeft,
   SCORED_LEFT_KEY,
-  scoredUsed,
+  scoredUsedToday,
+  usedFromCopy,
+  usedFromRows,
   type JudgedReply,
 } from "./scored-left";
 
@@ -76,20 +78,43 @@ describe("what a reply says is left", () => {
   });
 });
 
-describe("whether the line shows", () => {
-  const entry = { uid: "u1", day: localDayKey(AT), left: 0 };
+describe("every count a reply says is kept (S1, the meter under Record)", () => {
+  it.each([3, 2, 1, 0])("keeps %i left", (n) => {
+    expect(keepScoredLeft({ uid: "u1", at: AT, judged: judged({ remaining: n }) })).toEqual({ uid: "u1", day: "2026-11-26", left: n });
+    expect(readScoredLeft()?.left).toBe(n);
+    expect(usedFromCopy(readScoredLeft(), { uid: "u1", now: AT })).toBe(3 - n);
+  });
+});
 
-  it("shows for this account, this local day, none left, a free plan", () => {
-    expect(scoredUsed(entry, { uid: "u1", now: new Date(2026, 10, 26, 23, 59), free: true })).toBe(true);
+describe("today's scored recordings used", () => {
+  const entry = { uid: "u1", day: localDayKey(AT), left: 2 };
+  const row = (h: number, index: number | null, d = 26) => ({ created_at: new Date(2026, 10, d, h).toISOString(), ethos_index: index });
+
+  it("reads the reply's copy for this account and this local day: the grant less what is left", () => {
+    expect(usedFromCopy(entry, { uid: "u1", now: new Date(2026, 10, 26, 23, 59) })).toBe(1);
+    expect(usedFromCopy({ ...entry, left: 0 }, { uid: "u1", now: AT })).toBe(3);
   });
 
-  it("says nothing on another day, for another account, with one left, for Premium, or unread", () => {
-    expect(scoredUsed(entry, { uid: "u1", now: new Date(2026, 10, 27, 0, 1), free: true })).toBe(false);
-    expect(scoredUsed(entry, { uid: "u2", now: AT, free: true })).toBe(false);
-    expect(scoredUsed({ ...entry, left: 1 }, { uid: "u1", now: AT, free: true })).toBe(false);
-    expect(scoredUsed(entry, { uid: "u1", now: AT, free: false })).toBe(false);
-    expect(scoredUsed(entry, { uid: null, now: AT, free: true })).toBe(false);
-    expect(scoredUsed(null, { uid: "u1", now: AT, free: true })).toBe(false);
+  it("says nothing from a copy for another day or another account, or with no account", () => {
+    expect(usedFromCopy(entry, { uid: "u1", now: new Date(2026, 10, 27, 0, 1) })).toBeNull();
+    expect(usedFromCopy(entry, { uid: "u2", now: AT })).toBeNull();
+    expect(usedFromCopy(entry, { uid: null, now: AT })).toBeNull();
+    expect(usedFromCopy(null, { uid: "u1", now: AT })).toBeNull();
+  });
+
+  it("counts today's rows with an Ethos score on the device's calendar, never past the grant", () => {
+    expect(usedFromRows([row(9, 665), row(10, null), row(23, 670, 25)], AT)).toBe(1);
+    expect(usedFromRows([row(9, 665), row(10, 650), row(11, 640), row(12, 655)], AT)).toBe(3);
+    expect(usedFromRows([], AT)).toBe(0);
+  });
+
+  it("prefers the reply over the rows, and the rows over nothing", () => {
+    const rows = [row(9, 665)];
+    expect(scoredUsedToday({ entry, uid: "u1", now: AT, rows })).toBe(1);
+    expect(scoredUsedToday({ entry: { ...entry, left: 0 }, uid: "u1", now: AT, rows })).toBe(3);
+    expect(scoredUsedToday({ entry: null, uid: "u1", now: AT, rows: [row(9, 665), row(10, 660)] })).toBe(2);
+    expect(scoredUsedToday({ entry: { ...entry, day: "2026-11-25" }, uid: "u1", now: AT, rows: [] })).toBe(0);
+    expect(scoredUsedToday({ entry: null, uid: "u1", now: AT, rows: null })).toBeNull();
   });
 
   it("reads nothing from a phone that throws, or a copy it cannot trust", () => {
@@ -107,7 +132,7 @@ describe("whether the line shows", () => {
     expect(readScoredLeft()).toBeNull();
     expect(() => forgetScoredLeft()).not.toThrow();
     // A write that throws still hands the screen what the reply said.
-    expect(keepScoredLeft({ uid: "u1", at: AT, judged: judged() })).toEqual(entry);
+    expect(keepScoredLeft({ uid: "u1", at: AT, judged: judged() })).toEqual({ uid: "u1", day: localDayKey(AT), left: 0 });
     g.localStorage = store;
     store.setItem(SCORED_LEFT_KEY, "{not json");
     expect(readScoredLeft()).toBeNull();

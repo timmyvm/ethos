@@ -15,14 +15,16 @@ import {
   recordCue,
   takeRewards,
   thinksFirst,
+  micLostLine,
+  micLostSaid,
+  stoppedTooSoon,
   underRecord,
   WAIT_LINES,
   waitLine,
 } from "./rep-screen";
 import { endNote, personalBests } from "./rewards";
 import { repairWayOn } from "./glance";
-import { SCORED_USED } from "./allowance-copy";
-import { localDayKey, scoredUsed } from "./scored-left";
+import { localDayKey, scoredUsedToday } from "./scored-left";
 import { keptDays, repairAfterTake, type RepairState, type StreakState } from "./streak";
 import { DONE_FOR_TODAY } from "./way-on";
 
@@ -140,40 +142,44 @@ describe("a repair carried from take to take on one screen", () => {
 });
 
 /**
- * The two lines that can meet under Record (the integration of builds 1
- * and 5): the day after a miss, with this phone sure today's 3 scored
- * recordings are used. A capped fourth take still has 20+ words, is stored
- * scorable and keeps the missed day, so the repair's line wins; once the
- * day is kept, the used line takes the slot.
+ * The lines that can meet under Record (the integration of builds 1 and
+ * 5; the premium-states plan, S1 and S2), in their order: what just
+ * happened, the repair, the allowance meter, the milestone.
  */
-describe("underRecord: the repair's line outranks today's scored recordings used", () => {
+describe("underRecord: one line, in its order", () => {
   const at = new Date(2026, 11, 2, 19);
-  const usedHere = scoredUsed({ uid: "u1", day: localDayKey(at), left: 0 }, { uid: "u1", now: at, free: true });
+  const usedAll = scoredUsedToday({ entry: { uid: "u1", day: localDayKey(at), left: 0 }, uid: "u1", now: at, rows: [] });
   const half: RepairState = { run: 5, missed: new Date(2026, 11, 1), counted: 1 };
   const repairLine = recordCue({ reps: [], starMap: {}, streak: streak({ current: 0 }), xp: 0, repair: half });
   const plainLine = recordCue({ reps: [], starMap: {}, streak: streak({ current: 6, didToday: true }), xp: 0 });
+  const free = { plan: false, premium: false } as const;
 
-  it("keeps the repair's line and holds the used line back while the repair is open", () => {
-    expect(usedHere).toBe(true);
-    expect(repairLine?.repair).toBe(true);
-    const shown = underRecord({ cue: repairLine, usedOnPhone: usedHere, plan: false, premium: false });
-    expect(shown.used).toBe(false);
-    expect(shown.cue?.headline).toBe("One more of 20+ words keeps a 5-day streak alive");
-    // The plan still being read changes nothing for the repair's line.
-    expect(underRecord({ cue: repairLine, usedOnPhone: usedHere, plan: null, premium: false }).cue).toBe(repairLine);
-    // Before the first counted take too.
-    const open = recordCue({ reps: [], starMap: {}, streak: streak({ current: 0 }), xp: 0, repair: { ...half, counted: 0 } });
-    expect(underRecord({ cue: open, usedOnPhone: true, plan: false, premium: false }).cue?.headline).toBe(
-      "Two recordings of 20+ words keep a 5-day streak alive"
-    );
+  it("puts what just happened first, over the repair, the meter and the milestone", () => {
+    const just = stoppedTooSoon(0.8);
+    expect(just).toBe("Stopped at 0:01, so nothing was sent. A score needs 20 words.");
+    expect(underRecord({ justNow: just, cue: repairLine, used: 3, ...free })).toEqual({ kind: "just", text: just });
+    expect(underRecord({ justNow: just, cue: plainLine, used: 1, ...free })).toEqual({ kind: "just", text: just });
+    // The plan unread, Premium, the ready screen: it still says what happened.
+    expect(underRecord({ justNow: just, cue: null, used: null, plan: null, premium: true, ready: true }).kind).toBe("just");
   });
 
-  it("a capped take keeps the day, and then the used line stands", () => {
-    // The capped fourth: scorable and stored, with no Ethos score.
+  it("keeps the repair's line over the meter while the repair is open", () => {
+    expect(usedAll).toBe(3);
+    expect(repairLine?.repair).toBe(true);
+    const shown = underRecord({ cue: repairLine, used: usedAll, ...free });
+    expect(shown.kind).toBe("repair");
+    expect(shown.kind === "repair" && shown.cue.headline).toBe("One more of 20+ words keeps a 5-day streak alive");
+    // The plan still being read changes nothing for the repair's line.
+    expect(underRecord({ cue: repairLine, used: usedAll, plan: null, premium: false }).kind).toBe("repair");
+    const open = recordCue({ reps: [], starMap: {}, streak: streak({ current: 0 }), xp: 0, repair: { ...half, counted: 0 } });
+    const o = underRecord({ cue: open, used: 1, ...free });
+    expect(o.kind === "repair" && o.cue.headline).toBe("Two recordings of 20+ words keep a 5-day streak alive");
+  });
+
+  it("a capped take keeps the day, and then the meter stands, over the milestone", () => {
     const after = repairAfterTake(half, { scorable: true, stored: true, at });
     expect(after).toBeNull();
     expect(cueAfterTake(repairLine, half, after)).toBeNull();
-    // The rows say the same: the second take of the day is the capped one.
     const iso = (month: number, d: number, h: number) => new Date(2026, month, d, h).toISOString();
     const takes = [
       ...[26, 27, 28, 29, 30].map((d) => ({ created_at: iso(10, d, 18), scorable: true, ethos_index: 640 })),
@@ -181,17 +187,35 @@ describe("underRecord: the repair's line outranks today's scored recordings used
       { created_at: iso(11, 2, 19), scorable: true, ethos_index: null },
     ];
     expect(keptDays(takes, [], at, "2026-11-27").map((d) => d.getDate())).toEqual([1]);
-    // Read back, the cue is the plain one, and the used line takes its place.
-    const shown = underRecord({ cue: plainLine, usedOnPhone: usedHere, plan: false, premium: false });
-    expect(shown).toEqual({ cue: null, used: true });
-    expect(SCORED_USED).toBe("You've used today's 3 scored recordings. Ethos score back tomorrow.");
+    expect(underRecord({ cue: plainLine, used: usedAll, ...free })).toEqual({ kind: "meter", used: 3 });
+    expect(underRecord({ cue: plainLine, used: 1, ...free })).toEqual({ kind: "meter", used: 1 });
   });
 
-  it("says nothing while the plan is unread, and never to Premium", () => {
-    expect(underRecord({ cue: plainLine, usedOnPhone: true, plan: null, premium: false })).toEqual({ cue: null, used: false });
-    expect(underRecord({ cue: plainLine, usedOnPhone: true, plan: true, premium: false })).toEqual({ cue: plainLine, used: false });
-    expect(underRecord({ cue: plainLine, usedOnPhone: true, plan: false, premium: true })).toEqual({ cue: plainLine, used: false });
-    expect(underRecord({ cue: plainLine, usedOnPhone: false, plan: false, premium: false })).toEqual({ cue: plainLine, used: false });
+  it("shows the meter from the first one used, and the milestone before that", () => {
+    expect(underRecord({ cue: plainLine, used: 0, ...free })).toEqual({ kind: "cue", cue: plainLine });
+    expect(underRecord({ cue: null, used: 0, ...free })).toEqual({ kind: "none" });
+  });
+
+  it("says nothing while the plan is unread, and never counts for Premium or on the ready screen", () => {
+    expect(underRecord({ cue: plainLine, used: 2, plan: null, premium: false })).toEqual({ kind: "none" });
+    expect(underRecord({ cue: plainLine, used: 2, plan: true, premium: false })).toEqual({ kind: "cue", cue: plainLine });
+    expect(underRecord({ cue: plainLine, used: 2, plan: false, premium: true })).toEqual({ kind: "cue", cue: plainLine });
+    expect(underRecord({ cue: plainLine, used: 2, ...free, ready: true })).toEqual({ kind: "cue", cue: plainLine });
+    expect(underRecord({ cue: plainLine, used: null, ...free })).toEqual({ kind: "cue", cue: plainLine });
+  });
+});
+
+describe("the lines a take that did not score says", () => {
+  it("a stop too soon: how long, that nothing went, the bar", () => {
+    expect(stoppedTooSoon(1.2)).toBe("Stopped at 0:01, so nothing was sent. A score needs 20 words.");
+    expect(stoppedTooSoon(0.2)).toBe("Stopped at 0:01, so nothing was sent. A score needs 20 words.");
+  });
+
+  it("the mic lost: when, and whether the page was left or the track ended", () => {
+    expect(micLostLine({ at: 41.6, why: "mic" })).toBe("The mic cut out at 0:41.");
+    expect(micLostLine({ at: 41.6, why: "hidden" })).toBe("Stopped at 0:41 when Ethos left the screen.");
+    expect(micLostSaid({ at: 5.2, why: "mic" })).toBe("The mic cut out at 0:05. Go again when you're ready.");
+    expect(micLostSaid({ at: 5.2, why: "hidden" })).toBe("Ethos left the screen at 0:05. Go again when you're ready.");
   });
 });
 

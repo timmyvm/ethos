@@ -84,13 +84,13 @@ export function waitRows(state: WaitState, { boss = false }: { boss?: boolean } 
   /* A read that is not coming says why in words: the dash beside it is
      a shape, and a shape is never the whole message (DESIGN principle
      10). Too little speech to judge, or none of the day's 3 left (#514):
-     the sheet's "Your Ethos score and Demos's read are back tomorrow."
+     the sheet's "Your Ethos score and Demos's read are back at midnight."
      (lib/allowance-copy.ts CAPPED_SHEET). */
   const skipped = readState === "skip";
   const readLabel = !skipped
     ? "Demos reads it"
     : e?.scorable
-      ? "Demos's read is back tomorrow"
+      ? "Demos's read is back at midnight"
       : "Not enough for Demos to read";
   const rows: WaitRow[] = [
     { key: "send", label: sendState === "past" ? "Sent" : "Sending", value: null, state: sendState },

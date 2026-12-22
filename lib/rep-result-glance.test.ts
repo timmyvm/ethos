@@ -287,9 +287,9 @@ describe("the sheet's body, in order", () => {
     expect(coached).not.toContain("data-no-index");
   });
 
-  it("a capped take says its Ethos score and the read are back tomorrow, and that it still counted (#514)", () => {
+  it("a capped take says its Ethos score and the read are back at midnight, and that it still counted (#514)", () => {
     const html = renderToStaticMarkup(createElement(RepResult, { result, section: "detail", sheet: { sections: ["capped"] } }));
-    expect(visible(html)).toBe("Your Ethos score and Demos's read are back tomorrow. This one still counts toward your streak.");
+    expect(visible(html)).toBe("Your Ethos score and Demos's read are back at midnight. This one still counts toward your streak.");
   });
 });
 

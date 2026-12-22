@@ -446,14 +446,15 @@ for (const scene of SCENES) {
       if (scene === "capped") {
         /* No number, the meter's line, and the token under it. */
         const text = await page.evaluate(() => document.querySelector("main")?.innerText ?? "");
-        if (!/Ethos score back tomorrow/.test(text)) fail(`${at}: no "Ethos score back tomorrow" on a capped take`);
+        if (!/Ethos score back at midnight/.test(text)) fail(`${at}: no "Ethos score back at midnight" on a capped take`);
         if (/\/1000/.test(text)) fail(`${at}: an Ethos number on a capped take`);
       }
       if (scene === "nostar") {
         /* It won nothing: no note says it did, and it says why it was not scored. */
         if (clusters.length !== 0) fail(`${at}: ${clusters.length} note(s) on a take with no star`);
         const text = await page.evaluate(() => document.querySelector("main")?.innerText ?? "");
-        if (!/Not scored/.test(text)) fail(`${at}: no "Not scored" on a take with no star`);
+        /* "Not scored", or the one bar it missed ("12 of 20 words", the premium-states plan S3). */
+        if (!/Not scored|\d+ of 20 words/.test(text)) fail(`${at}: no "Not scored" on a take with no star`);
         if (/\+\s*\d+\s*XP/.test(text)) fail(`${at}: XP shown on a take that paid none`);
       }
 

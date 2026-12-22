@@ -1,11 +1,14 @@
+import { DAILY_GRANT } from "./metering";
+
 /**
  * Today's scored recordings, as this phone last heard them (the reel's
  * honest wins, build 5). A free account gets DAILY_GRANT scored
  * recordings a day (#514); a fourth take is measured in full and has no
- * Ethos score, and until now the recorder only said so afterwards. Once a
- * reply has said that none are left today, the line under Record says it
- * before the next take (lib/allowance-copy.ts SCORED_USED), the way
- * Hostile Q&A says "3 free today" before its take (#478).
+ * Ethos score, and until now the recorder only said so afterwards. Every
+ * reply's count is kept, and the meter under Record says the day's used
+ * before the next take (components/ui/Allowance.tsx, "1 of 3 scored
+ * today"; the premium-states plan, S1), the way Hostile Q&A says "3 free
+ * today" before its take (#478).
  *
  * It is said only when this phone is sure: a reply from the meter itself
  * (a read that came off the stored allowance and stayed spent, or a take
@@ -89,15 +92,46 @@ export function readScoredLeft(): ScoredLeft | null {
 }
 
 /**
- * Whether the line under Record says today's scored recordings are used:
- * the copy is this account's, from this local day, with none left, and
- * the plan was read as free. Anything unknown says nothing.
+ * Today's scored recordings used, as this phone's copy says them (the
+ * premium-states plan, S1): every `left` the meter answered is kept, so
+ * used is the grant less it, "1 of 3 scored today" after a reply that
+ * left 2. Null when the copy is not this account's or not from this
+ * local day: it then says nothing.
  */
-export function scoredUsed(
-  entry: ScoredLeft | null,
-  p: { uid: string | null | undefined; now: Date; free: boolean }
-): boolean {
-  return !!entry && p.free && !!p.uid && entry.uid === p.uid && entry.day === localDayKey(p.now) && entry.left === 0;
+export function usedFromCopy(entry: ScoredLeft | null, p: { uid: string | null | undefined; now: Date }): number | null {
+  if (!entry || !p.uid || entry.uid !== p.uid || entry.day !== localDayKey(p.now)) return null;
+  return Math.max(0, Math.min(DAILY_GRANT, DAILY_GRANT - entry.left));
+}
+
+/**
+ * Today's scored recordings counted from the screen's own read, when no
+ * reply has said: rows with an Ethos score spoken on this device's
+ * calendar day. A free account's read is claimed only for a take that
+ * gets its score and handed back when the coach fails (lib/metering.ts,
+ * claimRead and giveBackRead), so a row with an Ethos score is one read
+ * spent.
+ */
+export function usedFromRows(rows: readonly { created_at: string; ethos_index: number | null }[], now: Date): number {
+  const today = localDayKey(now);
+  const n = rows.filter((r) => r.ethos_index !== null && r.ethos_index !== undefined && localDayKey(new Date(r.created_at)) === today).length;
+  return Math.min(DAILY_GRANT, n);
+}
+
+/**
+ * The meter under Record: today's scored recordings used, from the last
+ * reply for this account and local day, else from the screen's own read,
+ * never past the grant. Whether it shows (a free plan, read; not the
+ * ready screen) is the screen's call (lib/rep-screen.ts underRecord).
+ */
+export function scoredUsedToday(p: {
+  entry: ScoredLeft | null;
+  uid: string | null | undefined;
+  now: Date;
+  rows: readonly { created_at: string; ethos_index: number | null }[] | null;
+}): number | null {
+  const copy = usedFromCopy(p.entry, p);
+  if (copy !== null) return copy;
+  return p.rows ? usedFromRows(p.rows, p.now) : null;
 }
 
 /** Signing out: the next account on this phone is someone else's. */

@@ -1,14 +1,15 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  CAPPED_DOOR,
-  CAPPED_LINE,
+  CAPPED_PAST,
   CAPPED_REASON,
   CAPPED_SHEET,
   FREE_ALLOWANCE,
   PRO_MOMENT_LINE,
+  SCORED_BACK,
   SCORED_BENEFIT,
-  SCORED_USED,
+  SEE_PREMIUM,
+  scoredToday,
 } from "./allowance-copy";
 import { countWords } from "./glance";
 import { DAILY_GRANT, meter, meterStatus, type MeterState } from "./metering";
@@ -29,43 +30,47 @@ describe("the free allowance in words (#514)", () => {
     expect(`${SCORED_BENEFIT} ${FREE_ALLOWANCE}`).toBe("Every recording scored (free: 3 a day)");
   });
 
-  it("says the score is back tomorrow, which the meter keeps: any new day tops a spent day back up to 3", () => {
-    expect(CAPPED_LINE).toBe("Ethos score back tomorrow");
-    expect(CAPPED_DOOR).toBe("Ethos score back tomorrow, or go Premium");
-    expect(CAPPED_SHEET).toBe("Your Ethos score and Demos's read are back tomorrow. This one still counts toward your streak.");
+  it("says the score is back at midnight, which the meter keeps: the device's new day tops a spent day back up to 3", () => {
+    expect(SCORED_BACK).toBe("Ethos score back at midnight.");
+    expect(CAPPED_SHEET).toBe("Your Ethos score and Demos's read are back at midnight. This one still counts toward your streak.");
     const spent: MeterState = { balance: 0, accruedOn: "2026-11-19", usedAt: "2026-11-19T10:00:00.000Z" };
-    expect(meter({ state: spent, now: new Date(2026, 10, 19, 23, 30), premium: false }).allowed).toBe(false);
-    expect(meterStatus({ state: spent, now: new Date(2026, 10, 20, 0, 5), premium: false }).available).toBe(DAILY_GRANT);
+    expect(meter({ state: spent, now: new Date(2026, 10, 19, 23, 59), premium: false }).allowed).toBe(false);
+    expect(meterStatus({ state: spent, now: new Date(2026, 10, 20, 0, 0), premium: false }).available).toBe(DAILY_GRANT);
   });
 
-  it("keeps the capped glance's line inside the old one's words plus four, and the door one line at 320", () => {
-    // The glance's ceiling holds the cue with these (lib/glance.ts GLANCE_WORDS):
-    // the door was 4 words, the grey line 3.
-    expect(countWords(CAPPED_DOOR)).toBeLessThanOrEqual(7);
-    expect(countWords(CAPPED_LINE)).toBeLessThanOrEqual(4);
-    // Measured at text-link 13/600 in Outfit: 252px beside the 22px mark, in 280.
-    expect(CAPPED_DOOR.length).toBeLessThanOrEqual(40);
-    expect(CAPPED_DOOR).toMatch(/Premium/);
-  });
-
-  /* The reel's honest wins, build 5: said under Record before the take, from the meter's number and the capped line's own words. */
-  it("says the day's scored recordings are used, from DAILY_GRANT and CAPPED_LINE", () => {
-    expect(SCORED_USED).toBe("You've used today's 3 scored recordings. Ethos score back tomorrow.");
-    expect(SCORED_USED).toContain(`${DAILY_GRANT} scored recordings`);
-    expect(SCORED_USED).toContain(CAPPED_LINE);
-    expect(SCORED_USED).not.toMatch(/Premium|upgrade|only|hurry|left!/i);
+  /* S1, the allowance meter: Undertone's "2 of 2 sessions used", one pattern under Record and on the capped glance. */
+  it("counts the day's scored recordings used, out of DAILY_GRANT", () => {
+    expect(scoredToday(1)).toBe("1 of 3 scored today");
+    expect(scoredToday(2)).toBe("2 of 3 scored today");
+    expect(scoredToday(3)).toBe("3 of 3 scored today");
+    // Never past the grant, never negative.
+    expect(scoredToday(5)).toBe(`${DAILY_GRANT} of ${DAILY_GRANT} scored today`);
+    expect(scoredToday(-1)).toBe("0 of 3 scored today");
     const src = readFileSync("lib/allowance-copy.ts", "utf8");
-    expect(src).toMatch(/SCORED_USED = `You've used today's \$\{DAILY_GRANT\} scored recordings\. \$\{CAPPED_LINE\}\.`/);
+    expect(src).toMatch(/`\$\{n\} of \$\{DAILY_GRANT\} scored today`/);
+  });
+
+  it("says a capped take from an earlier day in the meter's words, in the past", () => {
+    expect(CAPPED_PAST).toBe("3 of 3 scored that day, so this one has no Ethos score.");
+    expect(readFileSync("lib/allowance-copy.ts", "utf8")).toMatch(/CAPPED_PAST = `\$\{DAILY_GRANT\} of \$\{DAILY_GRANT\} scored that day/);
+  });
+
+  it("retires the lines that said tomorrow and the door that said go Premium", () => {
+    const src = readFileSync("lib/allowance-copy.ts", "utf8");
+    expect(src).not.toMatch(/export const (SCORED_USED|CAPPED_LINE|CAPPED_DOOR)\b/);
+    expect(src).not.toMatch(/back tomorrow|or go Premium/);
+    expect(SEE_PREMIUM).toBe("See Premium");
   });
 
   it("follows the copy rules: no dash, no rep, no full stop on a door", () => {
-    for (const s of [FREE_ALLOWANCE, SCORED_BENEFIT, CAPPED_REASON, CAPPED_LINE, CAPPED_DOOR, CAPPED_SHEET, PRO_MOMENT_LINE, SCORED_USED]) {
+    for (const s of [FREE_ALLOWANCE, SCORED_BENEFIT, CAPPED_REASON, SCORED_BACK, CAPPED_PAST, CAPPED_SHEET, PRO_MOMENT_LINE, scoredToday(2), SEE_PREMIUM]) {
       expect(s).not.toMatch(/[—–]/);
       expect(s).not.toMatch(/\breps?\b/i);
       expect(s).not.toMatch(/\b(judged|analys[ie]s)\b/i);
+      expect(s).not.toMatch(/confidence/i);
     }
-    expect(CAPPED_DOOR).not.toMatch(/\.$/);
-    expect(CAPPED_LINE).not.toMatch(/\.$/);
+    expect(SEE_PREMIUM).not.toMatch(/\.$/);
+    expect(scoredToday(1)).not.toMatch(/\.$/);
   });
 });
 

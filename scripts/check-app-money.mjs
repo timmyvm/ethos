@@ -550,14 +550,54 @@ for (const [name, path, walk] of OPENERS) {
   await context.close();
 }
 
-// The server couldn't confirm it: kept, not finished, and said.
+// The server couldn't confirm it: kept, not finished, and said. On v2 it
+// is its own state (the premium-states plan, P4; B04): Apple took it, so
+// the shelf stops selling (no plans, no timeline, no Questions, no live
+// Subscribe), says so, and offers Check again and a person to email.
 {
   const { context, page } = await open({ app: true, store: { verify: "down" } });
   await openSheet(page);
   await page.locator(`${SHEET} [data-look="paywall-subscribe"]`).click();
   await page.waitForSelector(`${SHEET} [data-look="paywall-store-line"]`, { timeout: 8000 }).catch(() => {});
-  const line = (await page.locator(`${SHEET} [data-look="paywall-store-line"]`).innerText().catch(() => "")) ?? "";
-  ok("store, verify down: kept and said, never finished", /checked again when Ethos next opens/.test(line) && (await npCalls(page, "finishTransaction")).length === 0, line);
+  const line = (await page.locator(`${SHEET} [data-look="paywall-store-line"]`).first().innerText().catch(() => "")) ?? "";
+  const kept = V1_HERE ? /checked again when Ethos next opens/ : /Ethos checks again each time it opens\./;
+  ok("store, verify down: kept and said, never finished", kept.test(line) && (await npCalls(page, "finishTransaction")).length === 0, line);
+  if (!V1_HERE) {
+    // The shelf glides from the sell shelf to the kept one (Morph): let the leaving one go.
+    await sleep(900);
+    const count = (look) => page.locator(`${SHEET} [data-look="${look}"]`).count();
+    const text = (await said(page, SHEET)) ?? "";
+    ok("store, verify down (v2): its own state, headed with what the phone knows", (await count("paywall-kept")) === 1 && text.includes("Your purchase went through with Apple"), text.slice(0, 200));
+    const left = { plans: await count("paywall-plans"), timeline: await count("paywall-timeline"), questions: await count("paywall-questions"), subscribe: await count("paywall-subscribe") };
+    ok("store, verify down (v2): the sell shelf is gone: no plans, no timeline, no Questions, no Subscribe", Object.values(left).every((n) => n === 0), JSON.stringify(left));
+    const check = page.locator(`${SHEET} [data-look="paywall-check-again"]`);
+    ok("store, verify down (v2): Check again is the one live tap", (await check.count()) === 1 && (await check.innerText()).trim() === "Check again" && (await check.getAttribute("aria-disabled")) === null);
+    const mail = await page.locator(`${SHEET} a[data-look="paywall-email"]`).first().getAttribute("href").catch(() => null);
+    ok("store, verify down (v2): Email us opens a mail to Ethos that says where it came from", !!mail && mail.startsWith("mailto:hello@speakethos.com?") && decodeURIComponent(mail).includes("Premium purchase not confirmed"), mail ?? "(none)");
+    ok("store, verify down (v2): a way out that loses nothing, Close", (await page.locator(`${SHEET} button`, { hasText: /^Close$/ }).count()) === 1);
+    ok("store, verify down (v2): one purchase, never a second invited", (await npCalls(page, "purchaseProduct")).length === 1);
+  }
+  await context.close();
+}
+
+// Check again, from the kept state (v2): the held transaction goes to the
+// server again through Restore's path. Still down, it stays kept and says
+// so again; once the server answers, Premium is on.
+if (!V1_HERE) {
+  const store = { verify: "down", owned: true };
+  const { context, page, errors } = await open({ app: true, store });
+  const seen = verifies(page);
+  await openSheet(page);
+  await page.locator(`${SHEET} [data-look="paywall-subscribe"]`).click();
+  await page.waitForSelector(`${SHEET} [data-look="paywall-check-again"]`, { timeout: 8000 }).catch(() => {});
+  await page.locator(`${SHEET} [data-look="paywall-check-again"]`).click({ timeout: 5000 }).catch(() => {});
+  await sleep(1500);
+  ok("store, Check again while the server is still down: kept, Check again still there, nothing bought twice", (await page.locator(`${SHEET} [data-look="paywall-kept"]`).count()) === 1 && (await page.locator(`${SHEET} [data-look="paywall-check-again"]`).count()) === 1 && (await npCalls(page, "purchaseProduct")).length === 1 && (await npCalls(page, "restorePurchases")).length === 1 && seen.length === 2, `${seen.length} verifies`);
+  store.verify = "ok";
+  await page.locator(`${SHEET} [data-look="paywall-check-again"]`).click({ timeout: 5000 }).catch(() => {});
+  const inside = await page.waitForSelector(`${SHEET} [data-look="paywall-youre-in"]`, { timeout: 8000 }).then(() => true, () => false);
+  ok("store, Check again once the server answers: You're in, from the purchase already made", inside && (await npCalls(page, "purchaseProduct")).length === 1 && seen.length === 3, `${seen.length} verifies`);
+  ok("store, Check again: no page errors", errors.length === 0, errors.join(" | "));
   await context.close();
 }
 
@@ -581,7 +621,13 @@ for (const [name, path, walk] of OPENERS) {
   await page.locator(`${SHEET} button`, { hasText: /^Restore$/ }).click();
   await page.waitForSelector(`${SHEET} [data-look="paywall-store-line"]`, { timeout: 8000 }).catch(() => {});
   const line = (await page.locator(`${SHEET} [data-look="paywall-store-line"]`).innerText().catch(() => "")) ?? "";
-  ok("store, Restore with nothing: says so", line === "No App Store plan is running on this Apple Account.", line);
+  if (V1_HERE) ok("store, Restore with nothing: says so", line === "No App Store plan is running on this Apple Account.", line);
+  else {
+    // v2 (the premium-states plan, P4): the one way it can be another Apple Account's, then a person to email.
+    ok("store, Restore with nothing: says so, and what to try", line === "No App Store plan is running on this Apple Account. If another Apple Account paid, sign in to it in the Settings app, then tap Restore again. Email us", line);
+    const mail = await page.locator(`${SHEET} [data-look="paywall-store-line"] a[href^="mailto:"]`).getAttribute("href").catch(() => null);
+    ok("store, Restore with nothing: Email us is a mail to Ethos", !!mail && decodeURIComponent(mail).includes("Premium restore found nothing"), mail ?? "(none)");
+  }
   ok("store, Restore: Apple asked, from the tap", (await npCalls(page, "restorePurchases")).length === 1);
   await context.close();
 }
@@ -1813,14 +1859,23 @@ if (V2_SHELLS.length > 0 && !GOLDEN_WRITE) {
     }
     await context.close();
   }
-  // No product: v1's line and Try again.
+  // No product (the premium-states plan, P4): the line in the one slot,
+  // its "email us" the door, and Try again, which reads StoreKit again.
   {
     const what = `v2 ${shell}, no product`;
     const { context, page } = await v2({ store: { intro: "trial", products: "none" } });
     if (await upOr(what, page, "/?paywall=1", null)) {
       await sleep(1500);
       const text = straight(await said(page, V2));
-      ok(`${what}: "Premium didn't load from the App Store." and Try again`, text.includes("Premium didn't load from the App Store.") && (await page.locator(`${V2} button`, { hasText: /^Try again$/ }).count()) === 1, text.slice(0, 160));
+      const line = straight(await page.locator(inV2("paywall-store-line")).first().innerText().catch(() => ""));
+      ok(`${what}: "Premium didn't load from the App Store. Try again, or email us." and Try again`, line === "Premium didn't load from the App Store. Try again, or email us." && (await page.locator(`${V2} button`, { hasText: /^Try again$/ }).count()) === 1, line || text.slice(0, 160));
+      const mail = await page.locator(`${V2} [data-look="paywall-store-line"] a[href^="mailto:"]`).first().getAttribute("href").catch(() => null);
+      ok(`${what}: "email us" is the mail to Ethos`, !!mail && decodeURIComponent(mail).includes("Premium didn't load"), mail ?? "(none)");
+      ok(`${what}: said as an alert, in the sheet's cream, never terracotta`, (await page.locator(`${V2} [role="alert"][data-look="paywall-store-line"]`).count()) === 1 && !(await page.locator(inV2("paywall-store-line")).first().evaluate((el) => /terracotta/.test(el.className))));
+      const reads = (await npCalls(page, "getProducts")).length;
+      await page.locator(`${V2} button`, { hasText: /^Try again$/ }).click({ timeout: 3000 }).catch(() => {});
+      await sleep(800);
+      ok(`${what}: Try again reads StoreKit again`, (await npCalls(page, "getProducts")).length > reads);
     }
     await context.close();
   }
@@ -2079,8 +2134,10 @@ if (V2_SHELLS.length > 0 && !GOLDEN_WRITE) {
 
   // The other states (plan 3.4), each as v1 says it, under the trial's shelf where a trial could be offered.
   const STATES = [
-    { name: "pending", open: { store: { intro: "trial", purchase: "pending", notify: "granted" } }, tap: "subscribe", says: "Waiting for approval. Premium switches on once the purchase is approved.", noRemind: true, noCancelBy: true, noDates: true },
-    { name: "kept", open: { store: { intro: "trial", verify: "down", notify: "granted" } }, tap: "subscribe", says: "Ethos couldn't confirm the purchase yet. It's kept, and checked again when Ethos next opens.", noRemind: true, noCancelBy: true, noDates: true, oneTap: true, unfinished: true },
+    // Ask to Buy (the premium-states plan, P4): the tap is Done, which closes the sheet; no second purchase.
+    { name: "pending", open: { store: { intro: "trial", purchase: "pending", notify: "granted" } }, tap: "subscribe", says: "Waiting for approval on your Apple Account. Premium turns on here once it's approved.", noRemind: true, noCancelBy: true, noDates: true, oneTap: true, pendingDone: true },
+    // Apple took it, the server hasn't confirmed it (B04): its own state, no shelf, no Questions.
+    { name: "kept", open: { store: { intro: "trial", verify: "down", notify: "granted" } }, tap: "subscribe", says: "Ethos is still confirming it. Premium turns on here once it's confirmed, and Ethos checks again each time it opens.", noRemind: true, noCancelBy: true, oneTap: true, unfinished: true, keptState: true, help: "Premium purchase not confirmed" },
     { name: "other", open: { store: { intro: "trial", verify: "other" } }, tap: "subscribe", says: "This plan is on another Ethos account, t•••@gmail.com.", links: ["Sign in to it"], buttons: ["Not now"], unfinished: true },
     // Premium already on, from each source (#792): a code, an App Store plan, a plan bought on the web.
     { name: "have (a code)", open: { plan: "code", store: { intro: "trial" } }, says: "Premium is on this account.", noSubscribe: true, haveQuestions: true, haveCancel: null },
@@ -2088,15 +2145,25 @@ if (V2_SHELLS.length > 0 && !GOLDEN_WRITE) {
     { name: "have (a plan bought on the web)", open: { plan: "active3", store: { intro: "trial" } }, says: "Premium is on this account.", noSubscribe: true, haveQuestions: true, haveCancel: "web" },
     // A web plan whose renewal was declined: Stripe retries it and Premium stays on, but Cancel plan ends it now (#796).
     { name: "have (a web plan whose renewal was declined)", open: { plan: "pastdue", store: { intro: "trial" } }, says: "Premium is on this account.", noSubscribe: true, haveQuestions: true, haveCancel: "declined" },
-    { name: "failed", open: { store: { intro: "trial", purchase: "fail" } }, tap: "subscribe", says: "The purchase didn't go through. Try again.", alert: true },
+    { name: "failed", open: { store: { intro: "trial", purchase: "fail" } }, tap: "subscribe", says: "The App Store didn't complete the purchase. Check the payment method in your Apple Account, then try again. Email us", alert: true, help: "Premium purchase failed" },
     { name: "testOnly", open: { store: { intro: "trial", verify: "testOnly" } }, tap: "subscribe", says: "Test purchases unlock Premium on test accounts only." },
-    { name: "none", open: { store: { intro: "trial", owned: false } }, tap: "restore", says: "No App Store plan is running on this Apple Account." },
+    { name: "none", open: { store: { intro: "trial", owned: false } }, tap: "restore", says: "No App Store plan is running on this Apple Account. If another Apple Account paid, sign in to it in the Settings app, then tap Restore again. Email us", help: "Premium restore found nothing" },
+    // Apple's sync failed (a StoreKit or network error): restorePurchases rejects (`restoreFails`, below).
+    { name: "restore failed", open: { store: { intro: "trial" } }, restoreFails: true, tap: "restore", says: "Restore didn't finish. Try again, or email us.", alert: true, help: "Premium restore failed" },
     { name: "restoring", open: { store: { intro: "trial", restore: "hang" } }, tap: "restore", busy: true },
     { name: "needsAccount", open: { anon: true, store: { intro: "trial" } }, tap: "subscribe", signup: true },
   ];
   for (const state of STATES) {
     const what = `v2 ${shell}, ${state.name}`;
     const { context, page, errors } = await v2(state.open);
+    if (state.restoreFails) {
+      // After the stub's bridge: Apple's sync rejects, as StoreKit does with no network.
+      await context.addInitScript(() => {
+        const np = window.Capacitor.nativePromise;
+        window.Capacitor.nativePromise = (plugin, method, options) =>
+          plugin === "NativePurchases" && method === "restorePurchases" ? Promise.reject({ message: "Cannot connect to iTunes Store" }) : np(plugin, method, options);
+      });
+    }
     const up = await openV2(page, "/?paywall=1", state.noSubscribe ? null : "paywall-terms");
     if (!up) {
       ok(`${what}: the v2 sheet opens`, false);
@@ -2108,7 +2175,20 @@ if (V2_SHELLS.length > 0 && !GOLDEN_WRITE) {
     await sleep(2200);
     const text = straight(await said(page, V2));
     if (state.says) ok(`${what}: says "${state.says.slice(0, 48)}"`, text.includes(state.says), text.slice(0, 200));
-    if (state.alert) ok(`${what}: said as an alert`, (await page.locator(`${V2} [role="alert"]`, { hasText: state.says }).count()) >= 1);
+    if (state.alert) ok(`${what}: said as an alert`, (await page.locator(`${V2} [role="alert"]`, { hasText: state.says.replace(/ Email us$/, "") }).count()) >= 1);
+    if (state.help) {
+      // A person to email (the premium-states plan, S5): a mailto that says where it came from, in the sheet's cream.
+      const mail = await page.locator(`${V2} a[data-look="paywall-email"]`).first().getAttribute("href").catch(() => null);
+      ok(`${what}: Email us, a mail to Ethos from "${state.help}"`, !!mail && mail.startsWith("mailto:hello@speakethos.com?") && decodeURIComponent(mail).includes(state.help), mail ?? "(none)");
+      ok(`${what}: no terracotta in the line`, !(await page.locator(`${V2} [data-look="paywall-store-line"]`).first().evaluate((el) => /terracotta/.test(el.className)).catch(() => true)));
+    }
+    if (state.keptState) {
+      const count = (look) => page.locator(inV2(look)).count();
+      ok(`${what}: its own state: no plans, no timeline, no Questions, no Subscribe`, (await count("paywall-kept")) === 1 && (await count("paywall-plans")) === 0 && (await count("paywall-timeline")) === 0 && (await count("paywall-questions")) === 0 && (await count("paywall-subscribe")) === 0);
+      ok(`${what}: headed with what the phone knows`, straight(await page.locator(`${V2} [data-look="paywall-kept"] h3`).innerText().catch(() => "")) === "Your purchase went through with Apple");
+      ok(`${what}: Check again, then Close`, (await page.locator(`${V2} button`, { hasText: /^Check again$/ }).count()) === 1 && (await page.locator(`${V2} button`, { hasText: /^Close$/ }).count()) === 1);
+    }
+
     if (state.busy) ok(`${what}: Restore busy`, (await page.locator(`${V2} button[aria-busy="true"]`).count()) >= 1 || text.includes("Restoring…"), text.slice(0, 160));
     if (state.signup) ok(`${what}: the way to an account`, (await page.locator(`${V2} a[href*="signup"]`).count()) >= 1);
     for (const l of state.links ?? []) ok(`${what}: ${l}`, (await page.locator(`${V2} a`, { hasText: l }).count()) === 1);
@@ -2177,6 +2257,15 @@ if (V2_SHELLS.length > 0 && !GOLDEN_WRITE) {
     ok(`${what}: no Demos on the sheet`, (await demos(page)).inside === 0);
     copyRules(what, text);
     ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+    if (state.pendingDone) {
+      // The one tap is Done, no plan to pick, no Not yet beside it; Done closes the sheet and buys nothing more.
+      const done = page.locator(inV2("paywall-done"));
+      ok(`${what}: Done in the tap's place, no plans to pick, no live Subscribe`, (await done.count()) === 1 && (await done.innerText()).trim() === "Done" && (await page.locator(inV2("paywall-subscribe")).count()) === 0 && (await page.locator(inV2("paywall-plans")).count()) === 0);
+      const buys = (await npCalls(page, "purchaseProduct")).length;
+      await done.click({ timeout: 3000 }).catch(() => {});
+      await sleep(900);
+      ok(`${what}: Done closes the sheet, and no second purchase call fires`, (await page.locator(V2).count()) === 0 && buys === 1 && (await npCalls(page, "purchaseProduct")).length === 1, `${buys} then ${(await npCalls(page, "purchaseProduct")).length}`);
+    }
     // Settings, Plan names the same source the have shelf's answer does (#792).
     if (state.haveCancel === "web" || state.haveCancel === "declined") {
       await page.goto(`${BASE}/settings/plan`);

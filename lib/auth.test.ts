@@ -58,7 +58,14 @@ import {
   signOut,
   withNext,
   callbackScreen,
+  humanise,
+  AUTH_NO_ANSWER,
+  AUTH_OFFLINE,
+  AUTH_SERVER_FAILED,
+  GOOGLE_DIDNT_OPEN,
+  SIGN_IN_FAILED,
 } from "./auth";
+import { setTesterSink } from "./tester-signal";
 import { EMAIL_ASKED_KEY, emailAskedFor } from "./account-gate";
 import { CUE_KEY, WARMUP_SKIPPED_KEY } from "./cue-keys";
 import { KEPT_STORE } from "./held";
@@ -514,5 +521,114 @@ describe("a sign-up's link and metadata, web and shell (site audit F2, F3)", () 
     await createAccount("zoe@example.com", "correct horse 42");
     expect(new URL(fake.redirects[0].to!).searchParams.has(WALK_PARAM)).toBe(false);
     expect(fake.signUpData[0]).toEqual({});
+  });
+});
+
+/*
+ * Sign-in failures (the premium-states plan, P4; the B06 finding): the
+ * auth server's words are for developers, and humanise used to hand any
+ * it did not know straight to the screen ("Failed to fetch", "Database
+ * error querying schema"). Now what happened is said in Ethos's words,
+ * and the raw message goes to the tester log only.
+ */
+describe("humanise: every failure in Ethos's words", () => {
+  const online = (on: boolean | undefined) => vi.stubGlobal("navigator", on === undefined ? undefined : { onLine: on });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("a fetch that never reached the server, offline: You're offline", () => {
+    online(false);
+    for (const m of ["Failed to fetch", "Load failed", "NetworkError when attempting to fetch resource."]) {
+      expect(humanise(m)).toBe(AUTH_OFFLINE);
+    }
+    expect(humanise({ name: "AuthRetryableFetchError", message: "{}", status: 0 })).toBe(AUTH_OFFLINE);
+    expect(AUTH_OFFLINE).toBe("You're offline. Connect, then try again.");
+  });
+
+  it("the same fetch with the phone online: the server didn't answer, never a claim that the phone is offline", () => {
+    online(true);
+    expect(humanise("Failed to fetch")).toBe(AUTH_NO_ANSWER);
+    expect(humanise({ name: "AuthRetryableFetchError", message: "Load failed", status: 0 })).toBe(AUTH_NO_ANSWER);
+  });
+
+  it("a 5xx from the auth server: its failure, said as one", () => {
+    online(true);
+    expect(humanise({ name: "AuthApiError", message: "Database error querying schema", status: 500 })).toBe(AUTH_SERVER_FAILED);
+    expect(humanise({ name: "AuthRetryableFetchError", message: "upstream connect error", status: 503 })).toBe(AUTH_SERVER_FAILED);
+    expect(AUTH_SERVER_FAILED).toBe("Ethos's sign-in server failed. Try again in a minute.");
+  });
+
+  it("anything it doesn't know: the default line, with a person to email, never the input", () => {
+    online(true);
+    expect(SIGN_IN_FAILED).toBe("Ethos couldn't sign you in. Try again, or email us.");
+    for (const m of ["Something odd happened in GoTrue", "Unexpected token '<'", "{}", "", "invalid_grant", "Signups not allowed for this instance"]) {
+      expect(humanise(m), m).toBe(SIGN_IN_FAILED);
+      expect(humanise({ message: m, status: 400 }), m).toBe(SIGN_IN_FAILED);
+    }
+  });
+
+  it("never returns an unknown input unchanged (a property over every case it maps)", () => {
+    online(true);
+    const known = new Set<string>([SIGN_IN_FAILED, AUTH_OFFLINE, AUTH_NO_ANSWER, AUTH_SERVER_FAILED]);
+    const inputs = [
+      "Failed to fetch",
+      "Database error saving new user",
+      "Error sending confirmation email",
+      "AuthApiError: Request rate limit reached",
+      "Invalid login credentials",
+      "Email not confirmed",
+      "User already registered",
+      "Password should be at least 8 characters",
+      "something nobody has seen yet",
+      "x".repeat(200),
+    ];
+    for (const m of inputs) {
+      const out = humanise(m);
+      expect(out, m).not.toBe(m);
+      expect(out, m).not.toMatch(/fetch|GoTrue|AuthApiError|schema|grant/i);
+      expect(out.length, m).toBeGreaterThan(0);
+      if (!/rate limit|invalid login|not confirmed|already registered|password should/i.test(m)) expect(known.has(out), m).toBe(true);
+    }
+  });
+
+  it("keeps every line it already knew", () => {
+    online(true);
+    expect(humanise("Invalid login credentials")).toBe("That email and password don't match. Try again or reset it.");
+    expect(humanise("Email not confirmed")).toBe("Confirm the link in your inbox first. Then this will work.");
+    expect(humanise({ message: "Email rate limit exceeded", status: 429 })).toBe("Too many tries in a row. Give it a minute.");
+    expect(humanise("identity is already linked")).toBe("That Google account already belongs to another Ethos account. Sign in with it instead.");
+  });
+
+  it("the raw message goes to the tester log only (a no-op for everyone else), never on screen", () => {
+    online(true);
+    const notes: string[] = [];
+    setTesterSink({ record() {}, boundary() {}, note: (l) => notes.push(l) });
+    try {
+      expect(humanise("Something odd happened in GoTrue")).toBe(SIGN_IN_FAILED);
+      expect(humanise({ name: "AuthApiError", message: "Database error querying schema", status: 500 })).toBe(AUTH_SERVER_FAILED);
+    } finally {
+      setTesterSink(null);
+    }
+    expect(notes).toEqual(["Sign-in: Something odd happened in GoTrue", "Sign-in: 500 Database error querying schema"]);
+  });
+
+  it("the ledger's rules on its lines: no em dash, no full stop missing, one negation at most, no banned word", () => {
+    for (const s of [SIGN_IN_FAILED, AUTH_OFFLINE, AUTH_NO_ANSWER, AUTH_SERVER_FAILED]) {
+      expect(s).not.toMatch(/—/);
+      expect(s).toMatch(/\.$/);
+      expect(s).not.toMatch(/\b(gym|workout|drill|reps?|training|confiden)/i);
+      expect((s.match(/\b(not|never|no|didn't|don't|couldn't|isn't|can't|won't)\b/gi) ?? []).length, s).toBeLessThanOrEqual(1);
+    }
+    // The default line's door is the phrase itself (AuthForm draws it as the mailto link).
+    expect(SIGN_IN_FAILED.endsWith("or email us.")).toBe(true);
+  });
+
+  it("Google's own line reaches the form as it is: signInWithGoogle humanises only the server's words", async () => {
+    expect(GOOGLE_DIDNT_OPEN).toBe("Google didn't open. Try again.");
+    // humanise itself knows no line of Ethos's own, so the caller must not hand it one.
+    expect(humanise(GOOGLE_DIDNT_OPEN)).toBe(SIGN_IN_FAILED);
+    // signInWithGoogle hands its own lines through as they are: only the server's words are humanised.
+    const src = (await import("node:fs")).readFileSync("lib/auth.ts", "utf8");
+    expect(src).toMatch(/if \(!oauth\) return failed\(GOOGLE_DIDNT_OPEN\);/);
+    expect(src).toMatch(/const failed = \(line: string\): AuthResult => \{\s*forgetOAuthAttempt\(\);\s*return \{ ok: false, error: line \};/);
   });
 });

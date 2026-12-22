@@ -12,6 +12,7 @@ import {
   claimOfTheDay,
   hostileAllowance,
   hostileCapLine,
+  hostileFailure,
   hostileLeftLine,
   hostileNextLine,
   hostileRecord,
@@ -276,5 +277,97 @@ describe("Hostile's lobby says the mode once and names no tier", () => {
     expect(lobby.indexOf('className="flex-[1_1_0%]"')).toBeGreaterThan(-1);
     expect(lobby.indexOf('className="flex-[1_1_0%]"')).toBeLessThan(lobby.indexOf("{HOSTILE_LINE}"));
     expect(lobby).toContain("flex-[1000_1_0%] max-h-[calc((min(100vw,430px)-40px)*1.06)]");
+  });
+});
+
+/*
+ * The failures (the premium-states plan, P4; the B07 and L1-16
+ * findings): a take or an answer that didn't send, and a verdict that
+ * didn't come back. What happened, what is safe (the recording, still on
+ * the screen), one action, and a person to email; never the network's
+ * own words ("Failed to fetch").
+ */
+describe("Hostile Q&A's failures", () => {
+  const page = readFileSync("app/hostile/page.tsx", "utf8");
+  const sendOff = hostileFailure({ at: "send", answer: false, offline: true });
+  const sendOn = hostileFailure({ at: "send", answer: false, offline: false });
+  const answerOff = hostileFailure({ at: "send", answer: true, offline: true });
+  const answerOn = hostileFailure({ at: "send", answer: true, offline: false });
+  const verdictOn = hostileFailure({ at: "verdict", answer: true, offline: false });
+  const verdictOff = hostileFailure({ at: "verdict", answer: true, offline: true });
+  const all = [sendOff, sendOn, answerOff, answerOn, verdictOn, verdictOff];
+
+  it("a take that didn't send: Not sent, the take still here, Send it again, a new take, and a person to email once online", () => {
+    expect(sendOff).toEqual({
+      title: "Not sent",
+      body: "You're offline. Your take is still on this screen, so send it again once you're back.",
+      held: "Your take",
+      tap: "Send it again",
+      waiting: "Waiting for a connection",
+      again: "Record a new take",
+      help: null,
+    });
+    expect(sendOn).toEqual({
+      title: "Not sent",
+      body: "The server didn't answer. Send it again, or record a new take.",
+      held: "Your take",
+      tap: "Send it again",
+      waiting: null,
+      again: "Record a new take",
+      help: "Hostile Q&A, not sent",
+    });
+  });
+
+  it("an answer that didn't send says answer where the take said take", () => {
+    expect(answerOff.body).toBe("You're offline. Your answer is still on this screen, so send it again once you're back.");
+    expect(answerOn.body).toBe("The server didn't answer. Send it again, or record a new answer.");
+    expect(answerOn.held).toBe("Your answer");
+    expect(answerOn.again).toBe("Record a new answer");
+  });
+
+  it("a server that answered in words of its own (a limit, a take too long) is said in them", () => {
+    const limited = hostileFailure({ at: "send", answer: false, offline: false, said: "That's a lot of practice in one hour. It resets in about 40 minutes." });
+    expect(limited.body).toBe("That's a lot of practice in one hour. It resets in about 40 minutes.");
+    expect(limited.title).toBe("Not sent");
+  });
+
+  it("a verdict that didn't come back: the answers are still here, Get the verdict, and a person to email; no new take", () => {
+    expect(verdictOn).toEqual({
+      title: "The verdict didn't come back",
+      body: "Your answers are still on this screen.",
+      held: "Your answers",
+      tap: "Get the verdict",
+      waiting: null,
+      again: null,
+      help: "Hostile Q&A, verdict",
+    });
+    expect(verdictOff.waiting).toBe("Waiting for a connection");
+    expect(verdictOff.help).toBeNull();
+  });
+
+  it("never the network's words, the ledger's rules: no em dash, no banned word, titles without a full stop, one negation at most", () => {
+    const negations = (s: string) => (s.match(/\b(not|never|no|didn't|don't|isn't|can't|won't|nothing|none)\b/gi) ?? []).length;
+    for (const f of all) {
+      const words = [f.title, f.body, f.held, f.tap, f.waiting ?? "", f.again ?? ""];
+      for (const s of words) {
+        expect(s).not.toMatch(/failed to fetch|load failed|network|error/i);
+        expect(s).not.toMatch(/—/);
+        expect(s).not.toMatch(/\b(gym|workout|drill|reps?|training)\b/i);
+        expect(s).not.toMatch(/confiden/i);
+      }
+      for (const t of [f.title, f.held, f.tap, f.waiting ?? "", f.again ?? ""]) expect(t, t).not.toMatch(/\.$/);
+      expect(f.body).toMatch(/\.$/);
+      // One negation a line, at most (the title names the state; the body says what is safe).
+      for (const line of [f.title, f.body]) expect(negations(line), line).toBeLessThanOrEqual(1);
+    }
+  });
+
+  it("the page never prints an error's message, and Get the verdict asks for the verdict, never the round again", () => {
+    expect(page).not.toMatch(/e\.message/);
+    expect(page).toMatch(/failedAt = useRef<HostileFailedAt \| null>\(null\)/);
+    // The verdict's tap calls judge(); only a send's tap resends the recording.
+    const tap = page.slice(page.indexOf("function retryFailed("), page.indexOf("function retryFailed(") + 600);
+    expect(tap).toMatch(/if \(failedAt\.current === "verdict"\) \{\s*void judge\(\);/);
+    expect(tap).toMatch(/else if \(lastBlob\.current\) void submit\(lastBlob\.current\);/);
   });
 });

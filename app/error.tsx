@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { ACTION_CLASS } from "@/components/LessonScreen";
 import { testerBoundary } from "@/lib/tester-signal";
+import { problemMailto } from "@/content/settings-help";
 
 /**
  * Something broke. Say so plainly and give one way forward, in the same
@@ -31,8 +32,17 @@ export default function Error({
       <p className="mt-2 max-w-[300px] text-body leading-relaxed text-stone-500">
         It lost its place mid-sentence. Your recordings are safe.
       </p>
+      {/* A person to tell, with what they need (the premium-states plan,
+          P4; B13): the reference goes in the mail's body, so nobody has to
+          copy a code off the screen. */}
       {error.digest && (
-        <p className="label-micro mt-3">reference {error.digest}</p>
+        <a
+          data-look="error-email"
+          href={problemMailto(`the error screen, reference ${error.digest}`)}
+          className="text-link press mt-3 inline-flex min-h-11 items-center"
+        >
+          Email us this reference
+        </a>
       )}
       <button onClick={reset} className={`${ACTION_CLASS} mt-7 max-w-[300px]`}>
         Try again

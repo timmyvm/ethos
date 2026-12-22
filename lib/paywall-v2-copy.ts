@@ -125,6 +125,99 @@ export const SHEET_V2_COPY = {
   setting: "Setting your reminder…",
 } as const;
 
+/* ---- the money states (the premium-states plan, P4; S5) ------------------- */
+
+/**
+ * What the sheet says when money goes wrong, in its own words: v1's
+ * `STORE_COPY` (lib/plan-view.ts) is read by v1 and the rollback golden
+ * holds it byte for byte, so v2's lines live here. Each says what
+ * happened and what is safe in one sentence, never anything the phone
+ * cannot know (whether money moved, a charge, a refund): Apple's purchase
+ * sheet answered, the server did or didn't, StoreKit did or didn't. The
+ * ledger's register: no joke, no figure, at most one negation a line.
+ *
+ * The kept state is its own (the B04 finding): Apple took the purchase
+ * and the server has not confirmed it, so the shelf stops selling (a
+ * second purchase is never invited), says so, and offers the one thing
+ * that can work now, Check again.
+ */
+export const MONEY_COPY = {
+  /** The kept state's head, at detail size in cream: the one fact the phone holds. */
+  keptHead: "Your purchase went through with Apple",
+  /** Under it: what is still out, and what Ethos does about it by itself (lib/native-store.ts startStore). */
+  kept: "Ethos is still confirming it. Premium turns on here once it's confirmed, and Ethos checks again each time it opens.",
+  /** The kept state's one tap: the held transaction sent to the server again (restorePlan). */
+  checkAgain: "Check again",
+  checking: "Checking…",
+  /** The kept state's way out: nothing is lost by leaving, so it is a plain Close. */
+  close: "Close",
+  /** The support door's words everywhere (Help's own label). */
+  emailUs: "Email us",
+  /** Ask to Buy's tap: the sheet closes; a second purchase is never invited. */
+  done: "Done",
+} as const;
+
+/** What a line in the sheet's one status slot (S5) says, and whether it offers a person to email (problemMailto's `where`). */
+export interface MoneyLine {
+  text: string;
+  /** A failure is an alert; anything else a status. */
+  alert: boolean;
+  /** problemMailto's `where` for the line's Email us, or null where nothing on Ethos's side can help. */
+  help: string | null;
+}
+
+/** The kept state's Email us (content/settings-help.ts problemMailto). */
+export const MONEY_KEPT_HELP = "Premium purchase not confirmed";
+
+export const MONEY_LINES = {
+  /** StoreKit refused the purchase (not a cancel, which says nothing). Advice, never a cause the phone can't know. */
+  failed: {
+    text: "The App Store didn't complete the purchase. Check the payment method in your Apple Account, then try again.",
+    alert: true,
+    help: "Premium purchase failed",
+  },
+  /** Ask to Buy, or a bank's check: Apple's to approve. The tap becomes Done. */
+  pending: {
+    text: "Waiting for approval on your Apple Account. Premium turns on here once it's approved.",
+    alert: false,
+    help: null,
+  },
+  /** Restore found no running plan: the one way it can be another Apple Account's, said before the person asks. */
+  none: {
+    text: "No App Store plan is running on this Apple Account. If another Apple Account paid, sign in to it in the Settings app, then tap Restore again.",
+    alert: false,
+    help: "Premium restore found nothing",
+  },
+  restoreFailed: {
+    text: "Restore didn't finish. Try again, or email us.",
+    alert: true,
+    help: "Premium restore failed",
+  },
+  /** StoreKit gave no product: Try again reads it again. */
+  noProduct: {
+    text: "Premium didn't load from the App Store. Try again, or email us.",
+    alert: true,
+    help: "Premium didn't load",
+  },
+  /** A sandbox purchase on an account the server gives no test Premium (lib/apple-sandbox.ts). v1's words, which say it whole. */
+  testOnly: {
+    text: "Test purchases unlock Premium on test accounts only.",
+    alert: false,
+    help: null,
+  },
+} as const satisfies Record<string, MoneyLine>;
+
+/**
+ * A line that says "or email us." carries its door in those words: the
+ * phrase is the link, never a second "Email us" after it. Null for a
+ * line without it (its Email us follows the line).
+ */
+export function emailUsParts(text: string): { before: string; link: string; after: string } | null {
+  const at = text.lastIndexOf("email us");
+  if (at < 0 || !text.endsWith("email us.")) return null;
+  return { before: text.slice(0, at), link: "email us", after: "." };
+}
+
 /* ---- the three plans (lib/premium-plans.ts) ------------------------------- */
 
 /** A product's period: its id's, which never drifts; StoreKit's ISO period where the id is unknown; a month otherwise (v1's one plan). */
@@ -192,8 +285,12 @@ export function cancelAnswer(trialOffered: boolean): string {
   return trialOffered ? NATIVE_CANCEL_ANSWER_TRIAL : NATIVE_CANCEL_ANSWER;
 }
 
-/** What the sheet's shelf is showing (components/premium/AppSheetV2.tsx). */
-export type ShelfKind = "sell" | "other" | "account" | "have" | "inPaid" | "inTrial";
+/**
+ * What the sheet's shelf is showing (components/premium/AppSheetV2.tsx).
+ * `kept`: Apple took the purchase and the server has not confirmed it
+ * (the B04 finding), its own state, as `other` is, never the sell shelf.
+ */
+export type ShelfKind = "sell" | "other" | "account" | "have" | "inPaid" | "inTrial" | "kept";
 
 /**
  * The trial's dates as the sheet says them (the timeline, the line under

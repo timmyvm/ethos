@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { ErrorLine } from "@/components/ui/ErrorState";
 import { LinkRow, PAGE_CLASS, Section } from "@/components/settings/Rows";
@@ -8,6 +8,7 @@ import { PictureChoices, PictureProblem } from "@/components/picture/PictureChoi
 import { usePicture } from "@/components/picture/usePicture";
 import { cleanName, MAX_NAME, readOnboarding, writeOnboarding } from "@/lib/answers";
 import { fetchProfile, updateDisplayName } from "@/lib/client-data";
+import { PROFILE_KEY, forgetFlight } from "@/lib/held";
 import { PICTURE_COPY } from "@/lib/picture";
 import { goalWord } from "@/lib/settings-index";
 
@@ -26,22 +27,29 @@ export default function ProfilePage() {
   const [draft, setDraft] = useState("");
   const [nameSave, setNameSave] = useState<"idle" | "saving" | "saved" | "failed">("idle");
   const [goal, setGoal] = useState<string | null | undefined>(undefined);
+  /* The account's read (the premium-states plan, S6): failed, the name is
+     unknown, never empty, so the field holds a dash and stays shut, and
+     "Add your name" never stands over a name that exists. */
+  const [read, setRead] = useState<"loading" | "ok" | "failed">("loading");
   const picture = usePicture({ name: name ?? null, nameKnown: name !== undefined, choices: true });
 
-  useEffect(() => {
+  const load = useCallback((again: boolean) => {
+    setRead("loading");
     setGoal(readOnboarding().answers.goal);
     const local = cleanName(readOnboarding().answers.name);
+    // Try again asks afresh, never sharing a request that stalled (lib/held.ts).
+    if (again) forgetFlight(PROFILE_KEY);
     fetchProfile()
       .then((p) => {
         const n = cleanName(p?.display_name) ?? local;
         setName(n);
         setDraft(n ?? "");
+        setRead("ok");
       })
-      .catch(() => {
-        setName(local);
-        setDraft(local ?? "");
-      });
+      .catch(() => setRead("failed"));
   }, []);
+  useEffect(() => load(false), [load]);
+  const failed = read === "failed";
 
   async function saveName() {
     const next = cleanName(draft);
@@ -71,7 +79,9 @@ export default function ProfilePage() {
         title="Name"
         className="mt-5"
         footer={
-          nameSave === "failed" ? (
+          failed ? (
+            <ErrorLine onRetry={() => load(true)}>Your profile didn&apos;t load.</ErrorLine>
+          ) : nameSave === "failed" ? (
             <ErrorLine onRetry={() => void saveName()}>Your name didn&apos;t save.</ErrorLine>
           ) : (
             <span role="status">{nameSave === "saved" ? "Saved." : "What Demos and Today call you."}</span>
@@ -94,13 +104,13 @@ export default function ProfilePage() {
             spellCheck={false}
             aria-label="Your name"
             maxLength={MAX_NAME}
-            value={draft}
-            disabled={name === undefined}
+            value={failed ? "—" : draft}
+            disabled={name === undefined || failed}
             onChange={(e) => {
               setDraft(e.target.value);
               setNameSave("idle");
             }}
-            placeholder="Add your name"
+            placeholder={read === "ok" ? "Add your name" : undefined}
             className="font-display min-h-12 min-w-0 flex-1 bg-transparent text-read font-bold text-ink outline-none placeholder:font-normal placeholder:text-stone-400"
           />
           {changed && (
@@ -123,7 +133,7 @@ export default function ProfilePage() {
       {picture.input}
 
       <Section title="About you">
-        <LinkRow href="/settings/profile/goal" label="Goal" value={goal === undefined ? null : goalWord(goal)} />
+        <LinkRow href="/settings/profile/goal" label="Goal" value={failed ? "—" : goal === undefined ? null : goalWord(goal)} />
       </Section>
     </main>
   );

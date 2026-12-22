@@ -38,6 +38,7 @@ import { GUEST_LOGIN_EMAIL, RESERVED_LINE, isGuestAccount, isGuestLoginEmail, re
 import { emptyDevice } from "./device-empty";
 import { walkForLink, withWalk } from "./walk-carry";
 import { firstTouchForAccount } from "./first-touch";
+import { testerNote } from "./tester-signal";
 
 /** Where confirmation and reset links come back to. */
 export function siteUrl(): string {
@@ -638,7 +639,7 @@ export async function createAccount(
          up again, and nothing is signed in to but the account this
          email names. */
       if (emailTaken(upgrade.error)) return { ok: false, existing: true, field: "password" };
-      return { ok: false, error: humanise(upgrade.error.message) };
+      return { ok: false, error: humanise(upgrade.error) };
     }
     return { ok: true, checkInbox: true };
   }
@@ -678,7 +679,7 @@ export async function createAccount(
     if (emailTaken(error)) return signInExisting(email, password, next);
     // This address signed up under a minute ago: its link is on its way.
     if (linkJustSent(error)) return { ok: true, checkInbox: true, thenSignIn: true, resent: true };
-    return { ok: false, error: humanise(error.message) };
+    return { ok: false, error: humanise(error) };
   }
   // A confirmed account, and confirmations on: no mail is coming (#426).
   if (obfuscatedUser(signedUp?.user, signedUp?.session)) return signInExisting(email, password, next);
@@ -750,9 +751,9 @@ export async function signInExisting(
       keepCarryForLink(carry);
       return { ok: true, checkInbox: true, thenSignIn: true, resent: true, note: SLOW_EMAIL_NOTE };
     }
-    return { ok: false, existing: true, error: humanise(sent.error.message) };
+    return { ok: false, existing: true, error: humanise(sent.error) };
   }
-  return { ok: false, existing: true, error: humanise(error.message) };
+  return { ok: false, existing: true, error: humanise(error) };
 }
 
 /**
@@ -814,9 +815,10 @@ export async function signInWithGoogle(
   // below takes it back, so a call that never left leaves no attempt
   // behind to mislabel a later /auth/callback visit.
   rememberOAuthAttempt(mode, from, recordings);
-  const failed = (message: string): AuthResult => {
+  /* Its own lines (GOOGLE_DIDNT_OPEN) as they are; the server's through humanise. */
+  const failed = (line: string): AuthResult => {
     forgetOAuthAttempt();
-    return { ok: false, error: humanise(message) };
+    return { ok: false, error: line };
   };
   const redirectTo = `${siteUrl()}${withNext("/auth/callback", next)}`;
   /* Inside the iPhone app Google opens in the system browser's sheet and
@@ -846,7 +848,7 @@ export async function signInWithGoogle(
           provider: "google",
           options,
         });
-        if (error) return failed(error.message);
+        if (error) return failed(humanise(error));
         if (native) return (await sheet(link?.url)) ?? { ok: true };
         return { ok: true };
       }
@@ -861,7 +863,7 @@ export async function signInWithGoogle(
     });
     if (error) {
       stashTesterCarry(null);
-      return failed(error.message);
+      return failed(humanise(error));
     }
     if (native) {
       const stuck = await sheet(started?.url);
@@ -1152,7 +1154,7 @@ export async function signIn(
   const db = supabaseBrowser();
   if (!db) return { ok: false, error: "Accounts aren't configured yet." };
   const error = await passwordSignIn(email, password);
-  if (error) return { ok: false, error: humanise(error.message) };
+  if (error) return { ok: false, error: humanise(error) };
   return { ok: true, account: "existing" };
 }
 
@@ -1237,7 +1239,7 @@ export async function sendReset(email: string): Promise<AuthResult> {
       console.error("auth: reset email timed out:", error.message);
       return { ok: true, checkInbox: true, note: SLOW_EMAIL_NOTE };
     }
-    return { ok: false, error: humanise(error.message) };
+    return { ok: false, error: humanise(error) };
   }
   return { ok: true, checkInbox: true };
 }
@@ -1248,7 +1250,7 @@ export async function setNewPassword(password: string, email = ""): Promise<Auth
   const problem = passwordProblem(password, email);
   if (problem) return { ok: false, error: problem, field: "password" };
   const { error } = await db.auth.updateUser({ password });
-  if (error) return { ok: false, error: humanise(error.message) };
+  if (error) return { ok: false, error: humanise(error) };
   return { ok: true };
 }
 
@@ -1389,14 +1391,54 @@ export const APPLE_LINES = {
 } as const;
 
 /**
+ * Sign-in's failures where the auth server's own words were all there
+ * was (the premium-states plan, P4; the B06 finding): humanise used to
+ * hand any message it didn't know to the screen ("Failed to fetch",
+ * "Database error querying schema"). What happened is now said in
+ * Ethos's words, and the raw message goes to the tester log only
+ * (lib/tester-signal.ts `testerNote`, a no-op for everyone else).
+ */
+/** Anything humanise doesn't know. AuthForm draws "email us" as the mailto link (content/settings-help.ts problemMailto). */
+export const SIGN_IN_FAILED = "Ethos couldn't sign you in. Try again, or email us.";
+/** The request never reached the server, and the phone says it is offline (`navigator.onLine`). */
+export const AUTH_OFFLINE = "You're offline. Connect, then try again.";
+/**
+ * The request never reached the server while the phone says it is
+ * online (a captive Wi-Fi, a server down): "You're offline" would be a
+ * guess, so it says what is known.
+ */
+export const AUTH_NO_ANSWER = "Ethos's sign-in server didn't answer. Try again in a minute.";
+/** The auth server answered with a 5xx: its failure, said as one. */
+export const AUTH_SERVER_FAILED = "Ethos's sign-in server failed. Try again in a minute.";
+
+/** What the auth server or the network answered, as much of it as humanise reads (supabase-js's AuthError). */
+export type AuthFailure = { message: string; name?: string; status?: number; code?: string };
+
+/** A fetch that never got an answer: the browser's own words, or supabase-js's retryable error with no status. */
+function neverAnswered(m: string, e: AuthFailure): boolean {
+  if (e.name === "AuthRetryableFetchError" && !(e.status && e.status >= 500)) return true;
+  return m.includes("failed to fetch") || m.includes("load failed") || m.includes("network");
+}
+
+/** The raw message, for a tester's report only (lib/tester-signal.ts): never on screen. */
+function noteRaw(e: AuthFailure): void {
+  testerNote(`Sign-in: ${e.status ? `${e.status} ` : ""}${e.message}`.slice(0, 200));
+}
+
+/**
  * Supabase's messages are written for developers. These are the ones a
  * user can actually hit, in the register the rest of the app uses:
  * short, specific, no apology, no blame. Settings' account page reads
  * it too (lib/account-settings.ts, #479). `provider` is the identity the
  * message is about where it names one: Google's round trip, or Apple's
- * identity token (lib/apple-auth.ts).
+ * identity token (lib/apple-auth.ts). It takes the error itself where
+ * it has one (its name and status tell a 5xx and a lost connection
+ * apart), or its message. It never returns its input unchanged: what it
+ * doesn't know is `SIGN_IN_FAILED`.
  */
-export function humanise(message: string, provider: "google" | "apple" = "google"): string {
+export function humanise(error: string | AuthFailure, provider: "google" | "apple" = "google"): string {
+  const e: AuthFailure = typeof error === "string" ? { message: error } : error;
+  const message = e.message ?? "";
   const m = message.toLowerCase();
   if (provider === "apple") {
     if (m.includes("identity is already linked") || m.includes("identity_already_exists") || m.includes("already linked")) {
@@ -1466,5 +1508,15 @@ export function humanise(message: string, provider: "google" | "apple" = "google
   if (m.includes("weak") || m.includes("password should be")) {
     return `Use ${MIN_PASSWORD} characters or more.`;
   }
-  return message;
+  if (neverAnswered(m, e)) {
+    noteRaw(e);
+    const offline = typeof navigator === "undefined" || navigator.onLine !== true;
+    return offline ? AUTH_OFFLINE : AUTH_NO_ANSWER;
+  }
+  if (e.status && e.status >= 500) {
+    noteRaw(e);
+    return AUTH_SERVER_FAILED;
+  }
+  noteRaw(e);
+  return SIGN_IN_FAILED;
 }

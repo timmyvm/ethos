@@ -11,6 +11,7 @@ import { firstRun } from "@/lib/onboarding";
 import { computeStreak } from "@/lib/streak";
 import {
   EXISTING_COPY,
+  SIGN_IN_FAILED,
   existingLine,
   MIN_PASSWORD,
   carriedEmail,
@@ -31,6 +32,7 @@ import { walkOnlyHere } from "@/lib/walk-carry";
 import { landAfterAuth, noteFor } from "@/lib/auth-landing";
 import { asksForPaywall, authHref, useNextPath } from "@/lib/use-paywall-return";
 import { AGE_STOP, readUnderAge } from "@/lib/age-gate";
+import { problemMailto } from "@/content/settings-help";
 
 /** Where the auth screens' back goes unless a page says otherwise. */
 const TODAY = { href: "/", label: "Today" };
@@ -838,7 +840,26 @@ export function FormError({
       role="alert"
       className="mt-4 rounded-control border border-edge bg-surface px-4 py-3 text-caption leading-relaxed text-rust"
     >
-      {children}
+      {children === SIGN_IN_FAILED ? <SignInFailed /> : children}
     </p>
+  );
+}
+
+/**
+ * What a sign-in that failed for a reason Ethos can't name says (lib/auth.ts
+ * `SIGN_IN_FAILED`, the premium-states plan, P4): its "email us" is the
+ * door itself, a mail to Ethos that says where it came from (Help's own
+ * problemMailto), underlined in the line's rust so it reads as one.
+ */
+function SignInFailed() {
+  const at = SIGN_IN_FAILED.lastIndexOf("email us");
+  return (
+    <>
+      {SIGN_IN_FAILED.slice(0, at)}
+      <a data-look="auth-email-us" href={problemMailto("sign in")} className="text-link text-rust underline underline-offset-2">
+        email us
+      </a>
+      {SIGN_IN_FAILED.slice(at + "email us".length)}
+    </>
   );
 }

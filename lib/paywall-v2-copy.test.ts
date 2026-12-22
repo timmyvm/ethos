@@ -38,7 +38,11 @@ import {
   CANCEL_ANSWER,
   cancelAnswer,
   CANCEL_PATH,
+  MONEY_COPY,
+  MONEY_KEPT_HELP,
+  MONEY_LINES,
   SHEET_V2_COPY,
+  emailUsParts,
   busyDays,
   busySince,
   cancelByLine,
@@ -1135,5 +1139,81 @@ describe("the copy's rules (COPY-RULES.md)", () => {
   it("Demos's line is his one laugh, at the moment of purchase, and speaks no score", () => {
     expect(SHEET_V2_COPY.demos).toBe("You're in. I'll be listening.");
     expect(SHEET_V2_COPY.demos).not.toMatch(/scor/i);
+  });
+});
+
+/*
+ * The money states (the premium-states plan, P4; S5): what happened,
+ * what is safe, one action, and a person to email, in the sheet's own
+ * words (v1's STORE_COPY stays v1's, so the rollback golden holds).
+ */
+describe("the money states: what happened, what is safe, one action, a person to email", () => {
+  const lines = Object.values(MONEY_LINES);
+  const said = [...lines.map((l) => l.text), MONEY_COPY.keptHead, MONEY_COPY.kept, MONEY_COPY.checkAgain, MONEY_COPY.checking, MONEY_COPY.close, MONEY_COPY.emailUs];
+
+  it("says each state in the plan's words", () => {
+    expect(MONEY_COPY.keptHead).toBe("Your purchase went through with Apple");
+    expect(MONEY_COPY.kept).toBe("Ethos is still confirming it. Premium turns on here once it's confirmed, and Ethos checks again each time it opens.");
+    expect(MONEY_COPY.checkAgain).toBe("Check again");
+    expect(MONEY_COPY.close).toBe("Close");
+    expect(MONEY_COPY.emailUs).toBe("Email us");
+    expect(MONEY_LINES.failed.text).toBe("The App Store didn't complete the purchase. Check the payment method in your Apple Account, then try again.");
+    expect(MONEY_LINES.pending.text).toBe("Waiting for approval on your Apple Account. Premium turns on here once it's approved.");
+    expect(MONEY_LINES.none.text).toBe(
+      "No App Store plan is running on this Apple Account. If another Apple Account paid, sign in to it in the Settings app, then tap Restore again."
+    );
+    expect(MONEY_LINES.restoreFailed.text).toBe("Restore didn't finish. Try again, or email us.");
+    expect(MONEY_LINES.noProduct.text).toBe("Premium didn't load from the App Store. Try again, or email us.");
+  });
+
+  it("a failure is an alert and the rest are a status; none is drawn in terracotta (the code holds the colour)", () => {
+    expect(MONEY_LINES.failed.alert).toBe(true);
+    expect(MONEY_LINES.restoreFailed.alert).toBe(true);
+    expect(MONEY_LINES.noProduct.alert).toBe(true);
+    expect(MONEY_LINES.none.alert).toBe(false);
+    expect(MONEY_LINES.pending.alert).toBe(false);
+  });
+
+  it("every line where something went wrong on the way to money names a person to email; Ask to Buy, which is Apple's, does not", () => {
+    for (const k of ["failed", "none", "restoreFailed", "noProduct"] as const) expect(MONEY_LINES[k].help, k).toMatch(/^Premium/);
+    expect(MONEY_LINES.pending.help).toBeNull();
+    expect(MONEY_LINES.testOnly.help).toBeNull();
+    expect(MONEY_KEPT_HELP).toBe("Premium purchase not confirmed");
+  });
+
+  it("'email us' is said once, at the end, where the line says it: the link is that phrase, never a second one", () => {
+    for (const l of lines) {
+      const at = l.text.indexOf("email us");
+      if (at < 0) continue;
+      expect(l.text.endsWith("email us."), l.text).toBe(true);
+      expect(l.help, l.text).not.toBeNull();
+      expect(emailUsParts(l.text)).toEqual({ before: l.text.slice(0, at), link: "email us", after: "." });
+    }
+    expect(emailUsParts(MONEY_LINES.failed.text)).toBeNull();
+  });
+
+  it("true or gone: claims nothing the client cannot know (whether money moved, a charge, a refund) and promises no time", () => {
+    for (const s of said) {
+      expect(s, s).not.toMatch(/\b(charged?|refund|no charge|money back|minutes?|hours?|today|tomorrow)\b/i);
+    }
+    // What the phone does know: Apple returned the purchase, the server hasn't confirmed it.
+    expect(MONEY_COPY.keptHead).toMatch(/with Apple$/);
+  });
+
+  it("the ledger's rules: no em dash, no banned word, no figure typed, titles without a full stop, sentences with one", () => {
+    for (const s of said) {
+      expect(s).not.toMatch(/—/);
+      expect(s).not.toMatch(/\b(gym|workout|drill|reps?|training)\b/i);
+      expect(s).not.toMatch(/confiden/i);
+      expect(s).not.toMatch(/\d/);
+    }
+    for (const t of [MONEY_COPY.keptHead, MONEY_COPY.checkAgain, MONEY_COPY.close, MONEY_COPY.emailUs]) expect(t, t).not.toMatch(/\.$/);
+    for (const l of [...lines.map((x) => x.text), MONEY_COPY.kept]) expect(l, l).toMatch(/\.$/);
+  });
+
+  it("at most one negation in a line, and none in the kept state's words, which stand beside the mantra", () => {
+    const negations = (s: string) => (s.match(/\b(not|never|no|didn't|don't|isn't|can't|won't|nothing|none)\b/gi) ?? []).length;
+    for (const l of lines) expect(negations(l.text), l.text).toBeLessThanOrEqual(1);
+    expect(negations(`${MONEY_COPY.keptHead} ${MONEY_COPY.kept}`)).toBe(0);
   });
 });

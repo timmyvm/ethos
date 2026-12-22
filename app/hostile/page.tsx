@@ -19,6 +19,9 @@ import { dayKey } from "@/lib/challenge";
 import { hostileKey } from "@/lib/client-key";
 import { sendWithRetry } from "@/lib/rep-outbox";
 import { ensureSession, sessionToken } from "@/lib/supabase-browser";
+import { problemMailto } from "@/content/settings-help";
+import { ScoringWave } from "@/components/ScoringWave";
+import { clock } from "@/lib/say";
 import { ACTION_CLASS, DISABLED_CLASS } from "@/lib/ui";
 import { useBackFrom } from "@/lib/use-back-from";
 import {
@@ -31,7 +34,9 @@ import {
   claimOfTheDay,
   hostileAllowance,
   hostileCapLine,
+  hostileFailure,
   hostileLeftLine,
+  type HostileFailedAt,
   type HostilePrompt,
 } from "@/lib/hostile";
 import { ALL_FILLERS, WORDS_A_MINUTE, pausesBetween } from "@/lib/metric-labels";
@@ -94,6 +99,24 @@ const CHECK_HIT_MS = 100;
 const CHECK_MS = 200;
 /** WP5's stamp curve (the star's): falls onto its hit. */
 const STAMP_EASE = "cubic-bezier(0.55, 0, 0.85, 0.35)";
+
+/**
+ * A send the server refused or never answered. `said` is the server's
+ * own sentence where it wrote one to be shown (a limit, a take too long);
+ * anything else (a 5xx, a dropped connection) is said in the screen's
+ * words, never the network's (lib/hostile.ts `hostileFailure`).
+ */
+class NotSent extends Error {
+  constructor(readonly said: string | null) {
+    super("not sent");
+  }
+}
+
+/** One recording as the screen holds it: its length and its level trace, for the panel that shows it kept. */
+interface HeldTake {
+  seconds: number;
+  levels: number[];
+}
 
 type Phase =
   | "intro"
@@ -198,7 +221,30 @@ export default function HostilePage() {
   /** The mic did not open: this phone's own steps stand where the error line would. */
   const [micBlocked, setMicBlocked] = useState(false);
   const [seconds, setSeconds] = useState(0);
+  /** A line under the take or the answer (too few words): the step can be taken again where it stands. */
   const [error, setError] = useState<string | null>(null);
+  /**
+   * Where the round stopped (the premium-states plan, P4): a send that
+   * didn't go through, or the verdict that didn't come back. The failure
+   * screen's one tap does the one thing that can work from there: a send
+   * is sent again from the recording it holds, the verdict is asked for
+   * again (never the round, which would count it twice).
+   */
+  const failedAt = useRef<HostileFailedAt | null>(null);
+  /** The server's own sentence for a refused send, where it wrote one to be shown. */
+  const [failSaid, setFailSaid] = useState<string | null>(null);
+  /** Whether the phone says it is online: offline, the failure's tap waits for a connection. */
+  const [online, setOnline] = useState(true);
+  useEffect(() => {
+    const read = () => setOnline(navigator.onLine !== false);
+    read();
+    window.addEventListener("online", read);
+    window.addEventListener("offline", read);
+    return () => {
+      window.removeEventListener("online", read);
+      window.removeEventListener("offline", read);
+    };
+  }, []);
   const [pending, setPending] = useState<{
     question: string;
     quoted: string;
@@ -226,8 +272,15 @@ export default function HostilePage() {
     stream: MediaStream;
     chunks: Blob[];
     timer: ReturnType<typeof setInterval>;
+    /** When the mic opened (performance.now()), so the length is the recording's own. */
+    startedAt: number;
   } | null>(null);
   const lastBlob = useRef<Blob | null>(null);
+  /** The last recording made (what a failed send still holds), and the ones the server took, in order: the take, then each answer. */
+  const lastTake = useRef<HeldTake | null>(null);
+  const sentTakes = useRef<HeldTake[]>([]);
+  /** The live level, kept as it is drawn: the held take's trace. */
+  const levelTrace = useRef<number[]>([]);
   /** The banked take's id, once /api/analyze has stored it: the verdict is filed on it. */
   const bank = useRef<Promise<string | null> | null>(null);
   /** Live mic level 0–1 (#193): the proof on screen that it's
@@ -293,6 +346,7 @@ export default function HostilePage() {
   const submit = useCallback(
     async (blob: Blob) => {
       lastBlob.current = blob;
+      failedAt.current = null;
       setPhase("thinking");
       setError(null);
       try {
@@ -341,7 +395,9 @@ export default function HostilePage() {
             setPhase("intro");
             return;
           }
-          throw new Error(data?.error ?? "The server didn't answer.");
+          /* A sentence the server wrote to be shown (a limit, a take too
+             long) is said as it came; anything else in the screen's words. */
+          throw new NotSent((res.status === 429 || res.status === 413) && typeof data?.error === "string" ? data.error : null);
         }
 
         /* The round ends without an argument and is given back (#562):
@@ -364,6 +420,8 @@ export default function HostilePage() {
         }
 
         const wasTake = take.current === null;
+        const sent = lastTake.current ?? { seconds: 0, levels: [] };
+        sentTakes.current = wasTake ? [sent] : [...sentTakes.current, sent];
         if (wasTake) {
           take.current = data.transcript ?? "";
           // A round started: the allowance counts it from here (#478).
@@ -395,8 +453,11 @@ export default function HostilePage() {
         haptic("cutIn");
         setPhase("question");
       } catch (e) {
+        /* Never the error's own words ("Failed to fetch"): the failure
+           screen says what happened and that the recording is still here. */
         haptic("error");
-        setError(e instanceof Error ? e.message : "That didn't go through.");
+        failedAt.current = "send";
+        setFailSaid(e instanceof NotSent ? e.said : null);
         setPhase("error");
       }
     },
@@ -405,6 +466,7 @@ export default function HostilePage() {
   );
 
   async function judge() {
+    failedAt.current = null;
     setPhase("judging");
     try {
       const token = await ensureSession();
@@ -440,15 +502,14 @@ export default function HostilePage() {
         verdict?: VerdictView;
         error?: string;
       } | null;
-      if (!res.ok || !data?.verdict) {
-        throw new Error(data?.error ?? "The verdict didn't come back.");
-      }
+      if (!res.ok || !data?.verdict) throw new NotSent(null);
       setVerdict(data.verdict);
       // No haptic and no sound here: the rows are a model's read (F8).
       setPhase("verdict");
-    } catch (e) {
+    } catch {
       haptic("error");
-      setError(e instanceof Error ? e.message : "That didn't go through.");
+      failedAt.current = "verdict";
+      setFailSaid(null);
       setPhase("error");
     }
   }
@@ -481,13 +542,14 @@ export default function HostilePage() {
       };
       recorder.start(1000);
       setSeconds(0);
+      levelTrace.current = [];
       const timer = setInterval(() => {
         setSeconds((s) => {
           if (s + 1 >= cap) void stopRecording();
           return s + 1;
         });
       }, 1000);
-      rec.current = { recorder, stream, chunks, timer };
+      rec.current = { recorder, stream, chunks, timer, startedAt: performance.now() };
 
       // The live level (#193). The dot and bar move with the actual
       // mic, which is the one signal a countdown can't fake.
@@ -511,7 +573,9 @@ export default function HostilePage() {
                 const d = (data[i] - 128) / 128;
                 sum += d * d;
               }
-              setLevel(Math.min(1, Math.sqrt(sum / data.length) * 4));
+              const v = Math.min(1, Math.sqrt(sum / data.length) * 4);
+              levelTrace.current.push(v);
+              setLevel(v);
             };
             requestAnimationFrame(loop);
             return an;
@@ -546,6 +610,10 @@ export default function HostilePage() {
     });
     r.stream.getTracks().forEach((t) => t.stop());
     haptic("recordStop");
+    lastTake.current = {
+      seconds: Math.min(cap, Math.round((performance.now() - r.startedAt) / 1000)),
+      levels: levelTrace.current,
+    };
     await submit(blob);
   }
 
@@ -609,6 +677,10 @@ export default function HostilePage() {
     rounds.current = [];
     roundNumbers.current = [];
     lastBlob.current = null;
+    lastTake.current = null;
+    sentTakes.current = [];
+    failedAt.current = null;
+    setFailSaid(null);
     bank.current = null;
     setPending(null);
     setVerdict(null);
@@ -626,6 +698,34 @@ export default function HostilePage() {
 
   const answeredSoFar = rounds.current.length;
 
+  /* The failure, as the screen says it (lib/hostile.ts): Not sent, or the
+     verdict that didn't come back; offline, the tap waits for a
+     connection and no one is offered by email for what is the phone's. */
+  const failure = failedAt.current
+    ? hostileFailure({ at: failedAt.current, answer: take.current !== null, offline: !online, said: failSaid })
+    : null;
+  /** What the failure screen still holds: the recording that didn't send, or every one the server took. */
+  const keptTakes = failedAt.current === "verdict" ? sentTakes.current : lastTake.current ? [lastTake.current] : [];
+
+  /* The failure's one tap. A verdict is asked for again from what the
+     server already holds; only a send is sent again, from its recording. */
+  function retryFailed() {
+    if (!online) return;
+    if (failedAt.current === "verdict") {
+      void judge();
+    } else if (lastBlob.current) void submit(lastBlob.current);
+    else setPhase("intro");
+  }
+
+  /**
+   * A new recording in place of the one that didn't send: the take, or the
+   * answer to the same question. The failure stands until the mic opens
+   * (a blocked mic shows its steps under it); the send clears it.
+   */
+  function recordAgain() {
+    void startRecording();
+  }
+
   /** The shape of the boss as numbers, not a paragraph (modes-13). */
   const shape: { label: string; seconds: number }[] = [
     { label: "Your take", seconds: TAKE_SECONDS },
@@ -638,8 +738,8 @@ export default function HostilePage() {
   return (
     <main
       className={`flex min-h-dvh flex-col px-5 pt-[env(safe-area-inset-top)] ${
-        /* The intro's shelf clears the home indicator itself. */
-        phase === "intro" ? "" : "pb-safe"
+        /* The intro's and the failure's shelf clear the home indicator themselves. */
+        phase === "intro" || phase === "error" ? "" : "pb-safe"
       }`}
     >
       {/* Practice owns this door (modes-1) and Today opens it too since
@@ -1115,22 +1215,86 @@ export default function HostilePage() {
         </>
       )}
 
-      {phase === "error" && (
-        <div className="flex flex-1 flex-col items-center justify-center text-center">
-          <p role="alert" className="max-w-[300px] text-body text-stone-600">
-            {error}
-          </p>
-          <button
-            type="button"
-            onClick={() => {
-              if (lastBlob.current) void submit(lastBlob.current);
-              else setPhase("intro");
-            }}
-            className={`${ACTION_CLASS} mt-7 max-w-[320px]`}
+      {phase === "error" && failure && (
+        <>
+          {/* What happened, what is safe, one action (the premium-states
+              plan, P4): the claim stays the screen's title, the recording
+              the screen still holds stands on the recorder's warm panel
+              (the take as the scoring wait and the felt check show it),
+              and the tap does the one thing that can work. */}
+          <p className="eyebrow mt-4">Hostile Q&amp;A</p>
+          <h1 className="font-display mt-1.5 text-title text-balance">{prompt.claim}</h1>
+          <section
+            aria-label={`${failure.held}, ${keptTakes.map((t) => clock(t.seconds)).join(", ")}`}
+            data-look="hostile-held"
+            className="topic-card scoring-panel mt-5 flex min-h-[148px] flex-1 flex-col justify-between overflow-hidden rounded-sheet px-5 pt-5 pb-4"
           >
-            Try again
-          </button>
-        </div>
+            {keptTakes.length > 1 ? (
+              /* The verdict's round: every recording the server holds, as
+                 the lobby says the round's shape (three figures, their labels). */
+              <dl aria-hidden className="grid grid-cols-3 gap-3">
+                {keptTakes.map((t, i) => (
+                  <div key={i} className="flex flex-col-reverse">
+                    <dt className="eyebrow topic-eyebrow mt-1">{i === 0 ? "Your take" : `Answer ${i}`}</dt>
+                    <dd className="font-display text-num-m tabular-nums figures-fixed text-ink">{clock(t.seconds)}</dd>
+                  </div>
+                ))}
+              </dl>
+            ) : (
+              <div aria-hidden>
+                <div className="eyebrow topic-eyebrow">{failure.held}</div>
+                <div className="font-display mt-1.5 text-num-l tabular-nums figures-fixed text-ink">
+                  {clock(keptTakes[0]?.seconds ?? 0)}
+                </div>
+              </div>
+            )}
+            {/* The take's own trace, at rest: the recording, kept. The panel
+                takes the screen's free height (no band of bare ground over
+                the shelf, DESIGN rule 7), and the trace takes the panel's. */}
+            <div aria-hidden className="relative -mx-1 mt-3 max-h-[200px] min-h-10 flex-1">
+              <div className="absolute inset-0 flex items-center">
+                <ScoringWave levels={keptTakes.flatMap((t) => t.levels)} height="100%" still />
+              </div>
+            </div>
+          </section>
+          <div role="alert" data-look="hostile-failure" className="mt-5">
+            <h2 className="font-display text-detail">{failure.title}</h2>
+            <p className="mt-1 text-body text-pretty text-stone-500">{failure.body}</p>
+          </div>
+          {micBlocked && (
+            <div className="mt-4">
+              <PermissionHelp video={false} missing={false} />
+            </div>
+          )}
+          <FooterShelf hairline={false}>
+            {/* Offline the tap waits, and says what for (aria-disabled,
+                never disabled: the keyboard keeps its place on it). */}
+            <button
+              type="button"
+              data-look="hostile-retry"
+              onClick={retryFailed}
+              aria-disabled={failure.waiting ? true : undefined}
+              className={`${ACTION_CLASS} ${DISABLED_CLASS}`}
+            >
+              {failure.waiting ?? failure.tap}
+              {!failure.waiting && <TapTick moment="primary" />}
+            </button>
+            {(failure.again || failure.help) && (
+              <div className="mt-1 flex justify-center gap-6">
+                {failure.again && (
+                  <button type="button" data-look="hostile-again" onClick={recordAgain} className="text-link press inline-flex min-h-11 items-center">
+                    {failure.again}
+                  </button>
+                )}
+                {failure.help && (
+                  <a data-look="hostile-email" href={problemMailto(failure.help)} className="text-link press inline-flex min-h-11 items-center">
+                    Email us
+                  </a>
+                )}
+              </div>
+            )}
+          </FooterShelf>
+        </>
       )}
 
     </main>

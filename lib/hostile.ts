@@ -127,6 +127,72 @@ export function hostileCapLine(seconds: number, cap: number = HOSTILE_FREE_ROUND
   return `That's today's ${cap} rounds. Next in ${aboutWait(seconds)}.`;
 }
 
+/* ------------------------------------------------------------------ */
+/* The failures (the premium-states plan, P4)                           */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Where a round stopped: a take or an answer that didn't send (`send`),
+ * or the verdict that didn't come back (`verdict`). The screen keeps it,
+ * so the one tap does the one thing that can work: a send is sent again
+ * from the recording it holds, and a verdict is asked for again, never
+ * the round (which would count it twice).
+ */
+export type HostileFailedAt = "send" | "verdict";
+
+/** What a failed step says, and which doors it opens. */
+export interface HostileFailure {
+  /** The state, as a title: no full stop. */
+  title: string;
+  /** What happened and what is safe, one or two sentences. */
+  body: string;
+  /** The panel's label for what the screen still holds. */
+  held: string;
+  /** The one tap. */
+  tap: string;
+  /** The tap's name while it can't work yet (offline): it stands aria-disabled. */
+  waiting: string | null;
+  /** The quiet way round it: a new recording in place of the one that didn't send. */
+  again: string | null;
+  /** problemMailto's `where` for Email us, or null where the cause is the phone's (offline). */
+  help: string | null;
+}
+
+/**
+ * The failure's words (the ledger's register: what happened, what is
+ * safe, what to do). Never the network's own words: "Failed to fetch" is
+ * a browser's, not Ethos's. Offline is the phone's to know
+ * (`navigator.onLine`); anything else is the server not answering, unless
+ * the server answered in words written to be shown (`said`: a limit, a
+ * take too long), which are said as they came.
+ */
+export function hostileFailure(p: { at: HostileFailedAt; answer: boolean; offline: boolean; said?: string | null }): HostileFailure {
+  const waiting = p.offline ? "Waiting for a connection" : null;
+  if (p.at === "verdict") {
+    return {
+      title: "The verdict didn't come back",
+      body: "Your answers are still on this screen.",
+      held: "Your answers",
+      tap: "Get the verdict",
+      waiting,
+      again: null,
+      help: p.offline ? null : "Hostile Q&A, verdict",
+    };
+  }
+  const what = p.answer ? "answer" : "take";
+  return {
+    title: "Not sent",
+    body: p.offline
+      ? `You're offline. Your ${what} is still on this screen, so send it again once you're back.`
+      : (p.said ?? `The server didn't answer. Send it again, or record a new ${what}.`),
+    held: `Your ${what}`,
+    tap: "Send it again",
+    waiting,
+    again: `Record a new ${what}`,
+    help: p.offline ? null : "Hostile Q&A, not sent",
+  };
+}
+
 /**
  * The claim of the day, Today's reason to come back to Hostile (#478,
  * section 10): one of `HOSTILE_PROMPTS` per local day, every claim once

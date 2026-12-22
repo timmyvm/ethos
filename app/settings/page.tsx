@@ -46,6 +46,10 @@ export default function SettingsPage() {
   /* The name: the account's as this visit last read it, else the
      introduction's, before paint; the account's own when it lands. */
   const [name, setName] = useState<string | null | undefined>(undefined);
+  /* Whether `name` is the account's (held from this visit, or read): a
+     null from the account is "no name yet"; a null after a failed read
+     with nothing held is unknown, never empty (the premium-states plan, S6). */
+  const [nameKnown, setNameKnown] = useState(false);
   const [profileRead, setProfileRead] = useState<ProfileRead>("loading");
   const plan = usePlan(profileRead);
   const hour = useWindowLabel(prefs.quietFrom, prefs.quietTo);
@@ -64,8 +68,10 @@ export default function SettingsPage() {
     setPrefs(p);
     const held = heldProfile();
     const local = cleanName(readOnboarding().answers.name);
-    if (held !== undefined) setName(cleanName(held?.display_name) ?? local);
-    else if (local) setName(local);
+    if (held !== undefined) {
+      setName(cleanName(held?.display_name) ?? local);
+      setNameKnown(true);
+    } else if (local) setName(local);
     setTesting(readTesterHint() ? "on" : "no");
     const now = Date.now();
     setClock(now);
@@ -77,6 +83,7 @@ export default function SettingsPage() {
       .then((p) => {
         setProfileRead(p);
         setName(cleanName(p?.display_name) ?? cleanName(readOnboarding().answers.name));
+        setNameKnown(true);
       })
       .catch(() => {
         setProfileRead("failed");
@@ -126,6 +133,13 @@ export default function SettingsPage() {
           <span className="min-w-0 flex-1">
             {name === undefined ? (
               <Skeleton className="h-5 w-28" />
+            ) : name === null && !nameKnown && profileRead === "failed" ? (
+              /* The read failed and nothing here holds a name: unknown, so
+                 never "Add your name" over a name that may exist. The row
+                 still opens Profile, which says the same and offers Try again. */
+              <span data-look="settings-name-unknown" className="block truncate text-detail text-stone-500">
+                Name didn&apos;t load
+              </span>
             ) : (
               <span className="font-display block truncate text-detail">{name ?? "Add your name"}</span>
             )}

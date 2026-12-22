@@ -11,7 +11,7 @@ import { SayArt, SaySlots, SwapPair } from "@/components/say/parts";
 import { SwapSheet } from "@/components/say/SwapSheet";
 import { heldReps } from "@/lib/client-data";
 import { todayHref } from "@/lib/home";
-import { readable } from "@/lib/load";
+import { readable, readFailure } from "@/lib/load";
 import { poolHere } from "@/lib/pool";
 import {
   backLine,
@@ -190,12 +190,10 @@ export default function SayItBetter({ searchParams }: { searchParams: Promise<{ 
       </p>
 
       {failed ? (
-        <ErrorState
-          className="mt-5"
-          title="Say it better didn't load"
-          body="Everything is still saved. Check your connection and try again."
-          onRetry={() => void load()}
-        />
+        /* The failure's words from the one rule (lib/load.ts readFailure):
+           offline is said as offline, a server failure as one, never
+           "check your connection" for a server that failed. */
+        <ErrorState className="mt-5" {...readFailure("Say it better")} onRetry={() => void load()} />
       ) : read === null ? (
         <div aria-busy="true" aria-label="Loading Say it better">
           <div className="mt-3 flex flex-col items-center">

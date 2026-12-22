@@ -26,8 +26,10 @@ import {
   trialReminderAt,
   type TrialBooking,
 } from "@/lib/native-reminders";
+import { problemMailto } from "@/content/settings-help";
 import {
   PREMIUM_PRODUCT_IDS,
+  STORE_CONFIRMED_EVENT,
   accountId,
   buyPremium,
   premiumOrder,
@@ -38,8 +40,12 @@ import {
 } from "@/lib/native-store";
 import { usePaywallHeadStays } from "@/lib/paywall-head";
 import {
+  MONEY_COPY,
+  MONEY_KEPT_HELP,
+  MONEY_LINES,
   SHEET_V2_COPY,
   benefitLines,
+  emailUsParts,
   cancelByLine,
   forgetAnswer,
   headlineFor,
@@ -61,6 +67,7 @@ import {
   worthAnswer,
   yearlySaving,
   youreInFor,
+  type MoneyLine,
   type PremiumWay,
   type ReminderReach,
   type SheetBenefit,
@@ -130,9 +137,17 @@ import { authHref, withPaywall } from "@/lib/use-paywall-return";
  * app/globals.css). A paid or unknown purchase gets v1's "You're in"
  * and moves on after 900ms.
  *
- * Every other state is v1's: loading, no product, Ask to Buy, bought and
- * not confirmed, the other account, a failure, test only, restoring,
- * nothing restored, the account ask, and an account already unlocked.
+ * When money goes wrong (the premium-states plan, P4; S5), the sheet
+ * says it in its own words (lib/paywall-v2-copy.ts `MONEY_LINES`; v1's
+ * STORE_COPY stays v1's), in one status slot, cream, never terracotta:
+ * what happened and what is safe, the tap set to what can work now, and
+ * a person to email. Bought with Apple and not confirmed by the server is
+ * its own state (`kept`, the B04 finding): no plans, no timeline, no
+ * Questions, no second purchase invited; Check again sends the held
+ * transaction again through Restore's path, and a confirm the shell makes
+ * meanwhile turns Premium on here. Ask to Buy's tap is Done, which closes
+ * the sheet. The rest are v1's: loading, the other account, restoring,
+ * the account ask, and an account already unlocked.
  */
 export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: PaywallProps) {
   /* Dates are this device's, taken after the tap that opened the sheet
@@ -160,7 +175,13 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
   const product = plans.find((p) => p.id === picked) ?? first;
   const productRef = useRef<StoreProduct | null>(null);
   productRef.current = product;
-  const [storeLine, setStoreLine] = useState<{ text: string; alert: boolean; kind?: "pending" | "kept" } | null>(null);
+  /* The shelf's one status slot (the premium-states plan, S5): what
+     happened and what is safe, with a person to email where the line
+     offers one. `kind` marks a purchase still out: Ask to Buy, or bought
+     with Apple and not confirmed by the server (`kept`, its own state). */
+  const [storeLine, setStoreLine] = useState<(MoneyLine & { kind?: "pending" | "kept" }) | null>(null);
+  /** Flipped each time Check again finds the purchase still unconfirmed: the kept panel lands again, so the tap is seen to have run. */
+  const [keptAgain, setKeptAgain] = useState(false);
   const [otherAccount, setOtherAccount] = useState<string | null>(null);
   const [needsAccount, setNeedsAccount] = useState(false);
   const [unlocked, setUnlocked] = useState<Unlocked | null>(null);
@@ -270,7 +291,9 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
         ? "account"
         : store === "other"
           ? "other"
-          : "sell";
+          : storeLine?.kind === "kept"
+            ? "kept"
+            : "sell";
   /* A purchase waiting on Ask to Buy, or bought and not confirmed: its
      start, and whether it was a trial, are not known, so no date is said
      about it (plan 3.4, #775), in the shelf or in the Questions. Nor once
@@ -278,6 +301,8 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
      account's plan, a purchase made (#784). Every date the sheet says
      comes through `dates`. */
   const outstanding = !!storeLine?.kind;
+  /** Ask to Buy waiting on the Apple Account's approval. */
+  const pending = storeLine?.kind === "pending";
   const dates = sheetDates({ kind, outstanding, cancelBy: trial?.cancelBy ?? null, endShort: trial?.endShort ?? null });
   const steps: TimelineStep[] | null =
     dates && product && trial
@@ -354,7 +379,7 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
 
   /** What a purchase or a restore came to (v1's `landStore`, with the trial's "You're in"). */
   function landStore(out: PlanOutcome, from: "buy" | "restore") {
-    setStore((s) => (s === "busy" || s === "restoring" ? (productRef.current ? "ready" : "noProduct") : s));
+    setStore((s) => (s === "busy" || s === "restoring" || s === "checking" ? (productRef.current ? "ready" : "noProduct") : s));
     switch (out.status) {
       case "on": {
         forgetProfile();
@@ -373,31 +398,86 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
         setNeedsAccount(true);
         return;
       case "none":
-        setStoreLine({ text: STORE_COPY.none, alert: false });
+        setStoreLine(MONEY_LINES.none);
         return;
       case "testOnly":
-        setStoreLine({ text: STORE_COPY.testOnly, alert: false });
+        setStoreLine(MONEY_LINES.testOnly);
         return;
       case "pending":
-        setStoreLine({ text: STORE_COPY.pending, alert: false, kind: "pending" });
+        setStoreLine({ ...MONEY_LINES.pending, kind: "pending" });
         return;
       case "kept":
-        setStoreLine({ text: out.error ?? STORE_COPY.kept, alert: false, kind: "kept" });
+        /* Apple took it and the server hasn't confirmed it: a warning,
+           never an error, since nothing failed that the person did. */
+        haptic("warning");
+        setStoreLine({ text: MONEY_COPY.kept, alert: false, help: MONEY_KEPT_HELP, kind: "kept" });
         return;
       case "cancelled":
         return;
       case "unavailable":
-        setStoreLine({ text: APP_PAYWALL_COPY.unavailable, alert: false });
+        setStoreLine({ text: APP_PAYWALL_COPY.unavailable, alert: false, help: null });
         return;
       default:
         haptic("error");
-        setStoreLine({ text: from === "buy" ? STORE_COPY.failed : STORE_COPY.restoreFailed, alert: true });
+        setStoreLine(from === "buy" ? MONEY_LINES.failed : MONEY_LINES.restoreFailed);
     }
   }
 
+  /**
+   * Check again, from the kept state: the held transaction goes to the
+   * server again through Restore's path (Apple's sync, then every current
+   * and unfinished transaction, confirmed and finished on a 200). Premium
+   * on, another account's, or an account needed: that state. Anything
+   * else leaves the purchase as it was, kept, and says so again.
+   */
+  async function checkAgain() {
+    if (store === "busy" || store === "restoring" || store === "checking") return;
+    const id = attempts.start();
+    setStore("checking");
+    const out = await restorePlan();
+    if (!attempts.live(id)) return;
+    if (out.status === "on" || out.status === "other" || out.status === "needsAccount" || out.status === "testOnly") {
+      setStoreLine(null);
+      landStore(out, "restore");
+      return;
+    }
+    setStore((s) => (s === "checking" ? (productRef.current ? "ready" : "noProduct") : s));
+    /* Nothing to send any more: the shell's listener may have confirmed it already. */
+    if (out.status === "none" && (await premiumNow())) {
+      if (!attempts.live(id)) return;
+      setStoreLine(null);
+      landStore({ status: "on" }, "restore");
+      return;
+    }
+    haptic("warning");
+    setKeptAgain((k) => !k);
+  }
+
+  /* While kept, a confirm the shell made (its listener, a renewal, the
+     next start) turns Premium on here, as the kept line says it will. */
+  const keptNow = kind === "kept";
+  useEffect(() => {
+    if (!keptNow) return;
+    let live = true;
+    const heard = () => {
+      void premiumNow().then((on) => {
+        if (!live || !on) return;
+        setStoreLine(null);
+        setUnlocked({ kind: "plain" });
+        haptic("purchaseDone");
+        setTimeout(moveOn, 900);
+      });
+    };
+    window.addEventListener(STORE_CONFIRMED_EVENT, heard);
+    return () => {
+      live = false;
+      window.removeEventListener(STORE_CONFIRMED_EVENT, heard);
+    };
+  }, [keptNow, moveOn]);
+
   /** Subscribe or Try it free: StoreKit's sheet, then the server, then the transaction is finished. */
   async function subscribe() {
-    if (store === "busy" || store === "restoring" || store === "loading") return;
+    if (store === "busy" || store === "restoring" || store === "checking" || store === "loading") return;
     if (!product) {
       if (store === "noProduct") void loadProduct();
       return;
@@ -417,7 +497,7 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
 
   /** Restore, from its tap only: Apple's sync may ask for the Apple Account's password. */
   async function restoreTap() {
-    if (store === "busy" || store === "restoring") return;
+    if (store === "busy" || store === "restoring" || store === "checking") return;
     const id = attempts.start();
     setStore("restoring");
     setStoreLine(null);
@@ -598,23 +678,42 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
             <NotYet onClose={onClose} label={STORE_COPY.notNow} className="font-display mt-1 min-h-11 w-full text-link text-cream/70" />
           </>
         );
+      case "kept":
+        /* Apple took the purchase and the server hasn't confirmed it (the
+           B04 finding): the sheet stops selling, so a second purchase is
+           never invited, says the one fact the phone holds, and offers
+           what can work now. The panel is the other account's material;
+           it lands again on every Check again that finds it still out. */
+        return (
+          <div data-look="paywall-kept">
+            <div key={String(keptAgain)} role="status" className="arrive rounded-control bg-cream/10 p-4">
+              <h3 className="font-display text-detail text-balance text-cream">{MONEY_COPY.keptHead}</h3>
+              <p data-look="paywall-store-line" className="mt-1 text-caption leading-relaxed text-pretty text-cream/80">
+                {MONEY_COPY.kept}
+              </p>
+            </div>
+            <button
+              type="button"
+              data-look="paywall-check-again"
+              onClick={() => void checkAgain()}
+              aria-disabled={store === "checking" || undefined}
+              aria-busy={store === "checking" || undefined}
+              className={`${ACTION_TONAL_CLASS} relative mt-3`}
+            >
+              {store === "checking" ? MONEY_COPY.checking : MONEY_COPY.checkAgain}
+              {store !== "checking" && <TapTick moment="primary" />}
+            </button>
+            <div className="mt-1 flex items-center justify-center gap-8">
+              <EmailUs where={MONEY_KEPT_HELP} className={STORE_LINK} />
+              <NotYet onClose={onClose} label={MONEY_COPY.close} className={STORE_LINK} />
+            </div>
+          </div>
+        );
       case "sell":
         return (
           <>
-            {store === "noProduct" && (
-              <p role="alert" className="mb-3 text-body leading-snug text-cream/85">
-                {STORE_COPY.noProduct}
-              </p>
-            )}
-            {storeLine && (
-              <p
-                role={storeLine.alert ? "alert" : "status"}
-                data-look="paywall-store-line"
-                className={`arrive mb-3 text-caption leading-relaxed ${storeLine.alert ? "text-terracotta-300" : "text-cream/80"}`}
-              >
-                {storeLine.text}
-              </p>
-            )}
+            {store === "noProduct" && <MoneyLineView line={MONEY_LINES.noProduct} className="mb-3" />}
+            {storeLine && <MoneyLineView line={storeLine} className="mb-3" />}
             {/* What a trial costs today, said over its tap (Charles Liu's
                 third test: when you get charged). */}
             {reassure && (
@@ -632,12 +731,16 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
                 the picked plan offers one; Subscribe otherwise. Busy is
                 aria-disabled, never disabled: a disabled button drops the
                 keyboard's focus to <body>. */}
-            <button
-              type="button"
-              data-look="paywall-subscribe"
-              onClick={() => void subscribe()}
-              aria-disabled={loading || store === "busy" || store === "restoring" || undefined}
-              aria-busy={store === "busy" || undefined}
+            {/* Ask to Buy waiting: the tap is Done, which closes the sheet,
+                so a second purchase is never invited (ShelfTap). */}
+            <ShelfTap
+              done={pending}
+              onClose={onClose}
+              onTap={() => void subscribe()}
+              look="paywall-subscribe"
+              disabled={loading || store === "busy" || store === "restoring" || store === "checking"}
+              busy={store === "busy"}
+              tick={store === "ready"}
               className={`${ACTION_TONAL_CLASS} relative`}
             >
               {store === "busy"
@@ -647,14 +750,14 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
                   : trial
                     ? trial.tap
                     : STORE_COPY.subscribe}
-              {store === "ready" && <TapTick moment="primary" />}
-            </button>
+            </ShelfTap>
             {/* The terms under the tap that agrees to them (3.1.2): the
                 trial and what it renews into, the picked plan's price and
                 period, auto-renewal and where to cancel. Held while
                 StoreKit answers, so nothing moves when they land, and no
-                trial word before it has. */}
-            {product ? (
+                trial word before it has. Not under Ask to Buy's Done, which
+                agrees to nothing: the purchase is made and waiting. */}
+            {pending ? null : product ? (
               <p data-look="paywall-terms" className="mt-2 text-center text-link font-medium text-balance text-white/72 [@media(max-height:699px)]:mt-1.5">
                 {planTerms({ trial: trial ? trial.words : null, price: product.displayPrice, period: periodOfProduct(product) })}
               </p>
@@ -683,7 +786,8 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
               <a href="/privacy" onClick={openOverSheet} className={STORE_LINK}>
                 {STORE_COPY.privacy}
               </a>
-              <NotYet onClose={onClose} className={STORE_LINK} />
+              {/* While Ask to Buy waits, Done is the way out. */}
+              {!pending && <NotYet onClose={onClose} className={STORE_LINK} />}
             </div>
           </>
         );
@@ -734,9 +838,12 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
           <Benefits lines={lines} held={spine === undefined} late={spineLate} className={headStays ? "" : "mt-4"} />
           {/* Where the sheet sells: the three plans, Yearly picked, then the
               trial's timeline in three lines, held while StoreKit answers. */}
-          {selling && store !== "noProduct" && <PlanPicker plans={plans} picked={product?.id ?? null} onPick={setPicked} loading={loading} />}
+          {/* Hidden while a purchase is out (Ask to Buy): a plan picked
+              then would buy nothing. */}
+          {selling && !outstanding && store !== "noProduct" && <PlanPicker plans={plans} picked={product?.id ?? null} onPick={setPicked} loading={loading} />}
           {selling && (steps ? <Timeline steps={steps} /> : loading && copyOn ? <TimelineHold /> : null)}
-          <Questions worth={worth} refund={refund} third={third} />
+          {/* Not while a purchase is kept: the shelf says the one fact there is. */}
+          {kind !== "kept" && <Questions worth={worth} refund={refund} third={third} />}
           {/* The mantra, where the shelf says no other negation (COPY-RULES: one a screen). */}
           {!reassure && (
             <p className="mt-5 text-caption text-balance text-cream/60">{PAYWALL_COPY.closing}</p>
@@ -759,7 +866,7 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
 }
 
 /** The App Store's part of the sheet's state, as v1 names it. */
-type StorePhase = "loading" | "ready" | "noProduct" | "busy" | "restoring" | "other" | "have";
+type StorePhase = "loading" | "ready" | "noProduct" | "busy" | "restoring" | "checking" | "other" | "have";
 
 /** After a purchase or a restore: v1's "You're in", or the trial's, with its dates and the reminder's answer. */
 type Unlocked = YoureIn & { booking?: "busy" | TrialBooking };
@@ -1072,6 +1179,95 @@ function SheetDone({ onClose, className }: { onClose: () => void; className: str
   );
 }
 
+/**
+ * The sell shelf's one tap: the trial's or Subscribe (or Try again), and
+ * Done while Ask to Buy waits, which closes the sheet the way every way
+ * out of it does (#445). One button, so each state has one filled tap.
+ */
+function ShelfTap({
+  done,
+  onClose,
+  onTap,
+  look,
+  disabled,
+  busy,
+  tick,
+  className,
+  children,
+}: {
+  done: boolean;
+  onClose: () => void;
+  onTap: () => void;
+  look: string;
+  disabled: boolean;
+  busy: boolean;
+  tick: boolean;
+  className: string;
+  children: React.ReactNode;
+}) {
+  const close = useOverlayClose(onClose);
+  return (
+    <button
+      type="button"
+      data-look={done ? "paywall-done" : look}
+      onClick={done ? close : onTap}
+      aria-disabled={(!done && disabled) || undefined}
+      aria-busy={(!done && busy) || undefined}
+      className={className}
+    >
+      {done ? MONEY_COPY.done : children}
+      {(done || tick) && <TapTick moment="primary" />}
+    </button>
+  );
+}
+
+/** The support door (Help's own words), opening a mail to Ethos that says where it came from. */
+function EmailUs({ where, className, children = MONEY_COPY.emailUs }: { where: string; className: string; children?: React.ReactNode }) {
+  return (
+    <a data-look="paywall-email" href={problemMailto(where)} className={className}>
+      {children}
+    </a>
+  );
+}
+
+/**
+ * The shelf's one status slot (the premium-states plan, S5): caption 13
+ * in cream at 80%, an alert for a failure and a status otherwise, never
+ * terracotta. A line that says "or email us." is its own door (the
+ * phrase is the link); any other line that offers help ends on Email us.
+ */
+function MoneyLineView({ line, className = "" }: { line: MoneyLine; className?: string }) {
+  const parts = emailUsParts(line.text);
+  return (
+    <p
+      role={line.alert ? "alert" : "status"}
+      data-look="paywall-store-line"
+      className={`arrive text-caption leading-relaxed text-pretty text-cream/80 ${className}`}
+    >
+      {parts && line.help ? (
+        <>
+          {parts.before}
+          <EmailUs where={line.help} className={INLINE_LINK}>
+            {parts.link}
+          </EmailUs>
+          {parts.after}
+        </>
+      ) : (
+        line.text
+      )}
+      {!parts && line.help && (
+        <>
+          {" "}
+          <EmailUs where={line.help} className={INLINE_LINK} />
+        </>
+      )}
+    </p>
+  );
+}
+
+/** A door inside a sentence: the text link in the shelf's cream, underlined so it reads as one where words surround it. */
+const INLINE_LINK = "text-link text-cream underline decoration-cream/45 underline-offset-2";
+
 /** The link row: a 44px target each, in the shelf's quiet voice (v1's). */
 const STORE_LINK = "font-display inline-flex min-h-11 shrink-0 items-center whitespace-nowrap px-1 text-link text-cream/70 aria-disabled:text-cream/40";
 
@@ -1083,4 +1279,14 @@ function openOverSheet(e: React.MouseEvent<HTMLAnchorElement>) {
   void import("@capacitor/browser")
     .then(({ Browser }) => Browser.open({ url, presentationStyle: "popover" }))
     .catch(() => window.location.assign("/privacy"));
+}
+
+/** Whether the server says Premium is on now, read afresh (a confirm the shell made, or Check again's last look). */
+async function premiumNow(): Promise<boolean> {
+  forgetProfile();
+  try {
+    return !!(await fetchProfile())?.premium;
+  } catch {
+    return false;
+  }
 }

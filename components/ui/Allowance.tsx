@@ -14,25 +14,40 @@ import { SCORED_BACK, scoredToday } from "@/lib/allowance-copy";
  * the dots are its picture. Positioned (relative), so a shadow above it
  * (Record's) never paints over its words. Under Record on a free plan
  * from the first one used (lib/rep-screen.ts underRecord), and under a
- * capped take's filler hero.
+ * capped take's filler hero. Since the review of the premium-states round
+ * Hostile Q&A's free rounds stand on it too (under Record my take, and its
+ * dots on Today's row), so three dots mean one thing everywhere: used.
  */
 export function AllowanceMeter({
   used,
   of = DAILY_GRANT,
   back,
+  count: countWords,
+  backLine = SCORED_BACK,
+  align = "center",
   className = "",
 }: {
   used: number;
   of?: number;
   /** Say when it comes back; by default, at the cap. */
   back?: boolean;
+  /** The count in words, by default the scored recordings' ("1 of 3 scored today"); Hostile's rounds say theirs ("2 of 3 rounds used"). */
+  count?: string;
+  /** When it comes back, a sentence: by default the score's "Ethos score back at midnight."; Hostile's "Next round tomorrow at 4:12 pm." */
+  backLine?: string;
+  /** Where it stands in its column: centred under a tap, or at the start of a row's line. */
+  align?: "center" | "start";
   className?: string;
 }) {
   const n = Math.max(0, Math.min(of, Math.floor(used)));
-  const count = scoredToday(n);
+  const count = countWords ?? scoredToday(n);
   const atCap = back ?? n >= of;
   return (
-    <div data-allowance="" data-full={n >= of || undefined} className={`relative flex flex-col items-center text-center ${className}`}>
+    <div
+      data-allowance=""
+      data-full={n >= of || undefined}
+      className={`relative flex flex-col ${align === "start" ? "items-start text-left" : "items-center text-center"} ${className}`}
+    >
       <div
         role="meter"
         aria-label={count}
@@ -53,7 +68,7 @@ export function AllowanceMeter({
       {/* The back line on a 16px leading, so the pair stands in the room
           the line under Record has on a 375x667 phone; the count keeps the
           caption's own, as one line it is the cue's height. */}
-      {atCap && <p className="text-caption leading-4 text-stone-500">{SCORED_BACK}</p>}
+      {atCap && <p className="text-caption leading-4 text-stone-500">{backLine}</p>}
     </div>
   );
 }

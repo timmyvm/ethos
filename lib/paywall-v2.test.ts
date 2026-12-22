@@ -67,7 +67,7 @@ describe("the sheet's materials (DESIGN.md rules 2 and 9)", () => {
 
   it("has exactly one filled tap in every state, kept and pending included; v1's own You're in, which moves on by itself, has none", () => {
     const cases = shelfCases();
-    expect([...cases.keys()].sort()).toEqual(["account", "have", "inPaid", "inTrial", "kept", "other", "sell"]);
+    expect([...cases.keys()].sort()).toEqual(["account", "have", "inPaid", "inTrial", "kept", "other", "refused", "sell"]);
     for (const [kind, branch] of cases) {
       const taps = (branch.match(/ACTION_TONAL_CLASS/g) ?? []).length;
       expect(taps, kind).toBe(kind === "inPaid" ? 0 : 1);
@@ -97,7 +97,7 @@ describe("the money states (the premium-states plan, P4; S5)", () => {
   const cases = shelfCases();
 
   it("kept is its own state, as the other account's is: Apple took it, so the sheet stops selling", () => {
-    expect(sheet).toMatch(/: storeLine\?\.kind === "kept"\s*\? "kept"\s*: "sell";/);
+    expect(sheet).toMatch(/: storeLine\?\.kind === "kept"\s*\? "kept"\s*: storeLine\?\.kind === "refused"\s*\? "refused"\s*: "sell";/);
     const kept = cases.get("kept") ?? "";
     expect(kept).toContain("MONEY_COPY.keptHead");
     expect(kept).toContain("MONEY_COPY.kept}");
@@ -107,7 +107,7 @@ describe("the money states (the premium-states plan, P4; S5)", () => {
     expect(kept).not.toMatch(/subscribe\(\)|trial\.tap|STORE_COPY\.subscribe/);
     // No plans, no timeline (dates are null while it is out) and no Questions under it.
     expect(sheet).toMatch(/\{selling && !outstanding && store !== "noProduct" && <PlanPicker/);
-    expect(sheet).toMatch(/\{kind !== "kept" && <Questions /);
+    expect(sheet).toMatch(/\{kind !== "kept" && kind !== "refused" && <Questions /);
   });
 
   it("kept is felt as a warning, never an error, and Check again goes through Restore's path to the held transaction", () => {

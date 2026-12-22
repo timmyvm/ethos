@@ -13,6 +13,7 @@ import { OutboxLandedToast } from "@/components/OutboxRetry";
 import { TodayFoot, TodayFootSkeleton } from "@/components/home/TodayFoot";
 import { ModPicker } from "@/components/ModPicker";
 import { ErrorLine } from "@/components/ui/ErrorState";
+import { Unknown } from "@/components/ui/Unknown";
 import { HeaderCount } from "@/components/ui/HeaderCount";
 import { IconBack, IconFlask } from "@/components/Icon";
 import { Paywall, PriceDropSheet } from "@/components/LazyPaywall";
@@ -89,7 +90,10 @@ import {
   waitingState,
   waitingTile,
 } from "@/lib/home-modes";
-import { useSendWaiting, useWaitingTakes } from "@/lib/waiting-takes";
+import { useDeleteWaiting, useSendWaiting, useWaitingTakes } from "@/lib/waiting-takes";
+import { useClockLabel } from "@/lib/time-label";
+import { UndoToast } from "@/components/ui/Toast";
+import { TAKE_DELETED } from "@/lib/take-outcome";
 import { readSpokeHint, writeSpokeHint } from "@/lib/spoke-hint";
 import { dayOneFamily } from "@/lib/practice-family";
 
@@ -431,6 +435,10 @@ export default function Home() {
      are read again with it in them. */
   const refreshWaiting = waitingRead.refresh;
   const sendTap = useSendWaiting(refreshWaiting);
+  /* Delete on the waiting take's row, behind the undo toast (the review: nothing could be taken back). */
+  const deleteTap = useDeleteWaiting(refreshWaiting);
+  /* Hostile's next round, on this device's clock ("Next round tomorrow at 4:12 pm"). */
+  const clockLabel = useClockLabel();
   useEffect(() => {
     const landed = () => {
       refreshWaiting();
@@ -700,7 +708,7 @@ export default function Home() {
                   empty
                   label="Streak didn't load"
                   glyph={<StatIcon kind="streak" lit={false} size={20} />}
-                  value={<span className="inline-block h-[2px] w-2.5 rounded-full bg-stone-400 align-middle" />}
+                  value={<Unknown label="Streak didn't load" />}
                 />
               </span>
             )}
@@ -711,8 +719,8 @@ export default function Home() {
           from, under the date and the greeting on the first screen, with
           its retry. The card below still opens a practice. */}
       {failed && (
-        <ErrorLine className="arrive mt-1.5" onRetry={() => void load()}>
-          Your streak and numbers didn&apos;t load.
+        <ErrorLine className="arrive mt-1.5" onRetry={() => void load()} help={waitingRead.online ? "Today, a read that failed" : null}>
+          Your numbers didn&apos;t load.
         </ErrorLine>
       )}
 
@@ -815,10 +823,13 @@ export default function Home() {
               ]
             : []),
           ...(keptStands && kept ? [keptTile(kept)] : []),
-          hostileTile({ now: clock, premium, rows: reps === null && !spineKept ? null : spine }),
+          hostileTile({ now: clock, premium, rows: reps === null && !spineKept ? null : spine, clock: clockLabel }),
           bossTile({ now: clock, rows: reps === null && !spineKept ? null : spine }),
         ]}
         onAction={() => waitingTake && void sendTap.send(waitingTake)}
+        onDelete={
+          waitingTake && !waitingTake.sending && sendTap.sending !== waitingTake.id ? () => void deleteTap.remove(waitingTake) : null
+        }
       />
 
       {/* The test, for a tester (#402): above the freeze's note, so that
@@ -896,6 +907,9 @@ export default function Home() {
         }}
       />
       <OutboxLandedToast />
+      {deleteTap.undo && (
+        <UndoToast key={deleteTap.undo.key} message={TAKE_DELETED} onUndo={() => void deleteTap.undo?.put()} onDone={deleteTap.undo.done} />
+      )}
       {/* The gate the waiting take's row and Agree ask through: the
           recorder's own sheet, on Today. */}
       <AiConsentGate place="recorder" stay />

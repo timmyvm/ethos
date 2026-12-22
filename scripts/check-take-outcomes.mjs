@@ -18,7 +18,22 @@
  *   401          signed out after the outbox's refresh: Sign in
  *   unheard      a 422 the mic barely heard: "No speech heard in 0:0N",
  *                Play what the mic caught
- *   413          too large: "This one can't be scored"
+ *   413          an account's file over 25 MB: "Over 25 MB, more than one
+ *                score takes", Record a shorter one, no Email us
+ *   413-guest    a guest's file over 4 MB: kept, the server's line, Create
+ *                an account to /signup
+ *   idb-blocked  IndexedDB refuses every open (a private window, a full
+ *                disk, Lockdown Mode) and the network goes at Stop: "Only
+ *                on this screen", "Keep this screen open. It sends when
+ *                you're back online.", nothing said of a later open
+ *   idb-stall    IndexedDB refused and the send held open: the stalled
+ *                wait says "Keep this screen open until it sends."
+ *   delete       offline at Stop, then Delete this take: the take leaves
+ *                the outbox, the toast says "Take deleted." with Undo, and
+ *                Undo brings the take back to the outbox and the screen
+ *   strip        a 400's outcome landing where the wait stood: frames at
+ *                0, 80, 160, 240 and 400 ms, the panel's top held, the
+ *                topic card never drawn, the tap under its words
  *   held         a stream held open: the wait stays, nothing fails
  *   lost         the mic's track ends at 0:05: the fact on the wait, the
  *                line on the glance
@@ -34,7 +49,10 @@
  *
  * In every state: at most one filled tap (one where the state has a tap
  * that can work now), no band over 64 at 390x844, Record or the tap on
- * the first screen at 320x692, and none of the retired words.
+ * the first screen at 320x692, and none of the retired words. Every
+ * outcome is said in the recorder's always-mounted live region and takes
+ * the focus to its title; a take too short to send says its line there
+ * and puts the focus on Record (the review of the premium-states round).
  *
  *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local NEXT_PUBLIC_SUPABASE_ANON_KEY=anon \
  *     NEXT_DIST_DIR=.next-build npx next build && NEXT_DIST_DIR=.next-build npx next start -p 4521
@@ -67,7 +85,7 @@ const BASE = process.env.LOOK_BASE ?? "http://localhost:4521";
 if (/speakethos\.com/.test(BASE)) throw new Error("never production");
 const OUT = (process.env.LOOK_OUT ?? "/tmp/take-outcomes").replace(/\/?$/, "/");
 mkdirSync(OUT, { recursive: true });
-const ALL = ["short", "offline", "500", "503", "429-day", "429-hour", "401", "unheard", "413", "held", "lost", "meter-2", "meter-0", "meter-premium", "meter-ready", "capped", "lesson-short"];
+const ALL = ["short", "offline", "500", "503", "429-day", "429-hour", "401", "unheard", "413", "413-guest", "idb-blocked", "idb-stall", "delete", "strip", "held", "lost", "meter-2", "meter-0", "meter-premium", "meter-ready", "capped", "lesson-short"];
 const LEGS = process.env.ONLY ? process.env.ONLY.split(",") : ALL;
 const VARIANTS = (process.env.VARIANTS ?? "app-light,app-dark,web-light,web-dark").split(",");
 /* The first-screen check (#451): an iPhone two text sizes up lays out 320x692. */
@@ -190,6 +208,17 @@ function read() {
     })(),
     links: [...document.querySelectorAll("main [data-take-links] a, main [data-take-links] button")].map((a) => ({ text: a.textContent?.trim(), href: a.getAttribute("href") })),
     scoringWait: document.querySelector("main [data-scoring-wait]")?.innerText ?? null,
+    /* What the recorder's live region says, and where the focus is. */
+    said: document.querySelector("main [data-recorder-said]")?.textContent ?? null,
+    focus: (() => {
+      const a = document.activeElement;
+      return a ? { tag: a.tagName, text: (a.textContent ?? "").trim().slice(0, 80), record: a.getAttribute("data-record") } : null;
+    })(),
+    ledger: (() => {
+      const l = document.querySelector("main [data-take-ledger]");
+      return l ? { title: l.querySelector("h2")?.textContent?.trim() ?? "", body: l.querySelector("p")?.textContent?.trim() ?? "" } : null;
+    })(),
+    topicShown: shown(document.querySelector('main section[aria-label="Your topic"]')),
     glance: !!document.querySelector("main [data-step-action]"),
     quiet: document.querySelector("main [data-quiet-action]")?.textContent?.trim() ?? null,
     segments: document.querySelector("main [data-segment-bar]")?.getAttribute("aria-label") ?? null,
@@ -198,12 +227,13 @@ function read() {
 }
 
 /** A context as look.mjs and the check scripts open one: an iPhone, the fixtures, a fake mic. */
-async function open({ variant, w = 390, h = 844, analyze, plan = "free", left = null, refreshFails = false }) {
+async function open({ variant, w = 390, h = 844, analyze, plan = "free", left = null, refreshFails = false, idbBlocked = false, dpr = 2 }) {
   const [shell, theme] = variant.split("-");
   F.resetPlan(plan);
   const context = await browser.newContext({
     viewport: { width: w, height: h },
-    deviceScaleFactor: 2,
+    /* An iPhone at 2x draws lite (lib/graphics.ts liteDevice): reduced motion. The strip shoots a 3x one, which springs. */
+    deviceScaleFactor: dpr,
     isMobile: true,
     hasTouch: true,
     permissions: ["microphone"],
@@ -243,6 +273,17 @@ async function open({ variant, w = 390, h = 844, analyze, plan = "free", left = 
       for (const s of window.__streams) for (const t of s.getTracks()) { t.stop(); t.dispatchEvent(new Event("ended")); }
     };
   });
+  if (idbBlocked) {
+    /* IndexedDB refuses every open, as a private window, a full disk or Lockdown Mode does. */
+    await context.addInitScript(() => {
+      const refuse = () => {
+        throw new DOMException("The operation failed for reasons unrelated to the database itself.", "UnknownError");
+      };
+      try {
+        Object.defineProperty(IDBFactory.prototype, "open", { value: refuse, configurable: true });
+      } catch {}
+    });
+  }
   if (shell === "app") {
     await context.addInitScript(() => {
       window.webkit = { messageHandlers: { bridge: { postMessage() {} } } };
@@ -307,6 +348,32 @@ async function every(page, at, { taps = 1, idle = false, glanceShort = false } =
   return r;
 }
 
+/** The outcome said once in the live region, and the focus on its title (DESIGN rule 10). */
+function announced(at, r) {
+  ok(`${at}: said in the recorder's live region`, !!r.ledger && r.said === `${r.ledger.title}. ${r.ledger.body}`, JSON.stringify({ said: r.said, ledger: r.ledger }));
+  ok(`${at}: the focus on the outcome's title`, !!r.focus && r.focus.tag === "H2" && !!r.ledger && r.focus.text === r.ledger.title, JSON.stringify(r.focus));
+  ok(`${at}: the topic card stays off, as on the wait`, r.topicShown === false);
+}
+
+/** The take's ids in the outbox, read in the page. */
+const outboxIds = (page) =>
+  page.evaluate(
+    () =>
+      new Promise((res) => {
+        const r = indexedDB.open("ethos-outbox", 1);
+        r.onupgradeneeded = () => r.result.createObjectStore("reps", { keyPath: "id" });
+        r.onerror = () => res(null);
+        r.onsuccess = () => {
+          const g = r.result.transaction("reps", "readonly").objectStore("reps").getAllKeys();
+          g.onsuccess = () => {
+            res(g.result);
+            r.result.close();
+          };
+          g.onerror = () => res(null);
+        };
+      })
+  );
+
 /** On the first screen at 320x692: Record or the state's tap. */
 async function firstScreen(page, at) {
   const r = await page.evaluate(read);
@@ -319,7 +386,7 @@ async function firstScreen(page, at) {
   ok(`${at}: Record or the tap on the first screen`, bottoms.length > 0 && Math.min(...bottoms) <= r.innerH, JSON.stringify({ bottoms, h: r.innerH }));
   /* A kept take's cause stands whole over the shelf, never under it. */
   const ledger = await page.evaluate(() => {
-    const p = document.querySelector("main [data-take-at-rest] [role=status] p");
+    const p = document.querySelector("main [data-take-ledger] p");
     const shelf = document.querySelector("main [data-take-outcome] [data-footer-shelf]");
     return p && shelf ? { bottom: Math.round(p.getBoundingClientRect().bottom), shelf: Math.round(shelf.getBoundingClientRect().top) } : null;
   });
@@ -354,6 +421,8 @@ async function leg(name, variant, size) {
       if (!small) ok(`${at}: the topic card where it was`, before.card !== null && r.card !== null && Math.abs(before.card - r.card) <= 2, `${before.card} then ${r.card}`);
       ok(`${at}: the line under Record`, /^Stopped at 0:0\d, so nothing was sent\. A score needs 20 words\.$/.test(r.cue ?? ""), r.cue ?? "none");
       ok(`${at}: no alert`, !r.alert);
+      ok(`${at}: the line said in the live region`, r.said === r.cue, JSON.stringify(r.said));
+      ok(`${at}: the focus on Record, the next thing to do`, r.focus?.record === "start", JSON.stringify(r.focus));
       await done(page);
       /* The next Record clears it. */
       await take(page, 700);
@@ -391,7 +460,8 @@ async function leg(name, variant, size) {
         ok(`${at}: the take at rest, its length and Play`, r.atRest && /0:0\d/.test(r.text) && r.play.some((p) => /^Play/.test(p ?? "")), JSON.stringify(r.play));
         ok(`${at}: Saved on this device`, r.text.includes("Saved on this device") && r.text.includes("You're offline. It sends itself when you're back, then lands in your Log."));
         ok(`${at}: the tap waits for a connection, in its words and its name`, !!r.send && r.send.text === "Waiting for a connection" && r.send.disabled && (r.send.label === null || r.send.label === "Waiting for a connection"), JSON.stringify(r.send));
-        ok(`${at}: Record a new one`, r.links.some((l) => l.text === "Record a new one"), JSON.stringify(r.links));
+        ok(`${at}: Record a new one, and Delete this take`, r.links.some((l) => l.text === "Record a new one") && r.links.some((l) => l.text === "Delete this take"), JSON.stringify(r.links));
+        if (!small) announced(at, r);
         await done(page);
       }
       off = false;
@@ -424,7 +494,8 @@ async function leg(name, variant, size) {
       const r = await every(page, at);
       ok(`${at}: Saved on this device`, r.text.includes("Saved on this device"));
       if (name === "500") ok(`${at}: failed 4 times`, r.text.includes("The scoring server failed 4 times. Send it again now, or it sends itself next time Ethos opens.") && sends === 4, `sends ${sends}`);
-      else ok(`${at}: scoring is down`, r.text.includes("Scoring is down right now. Send it again later, or it sends itself next time Ethos opens."));
+      else ok(`${at}: scoring is down`, r.text.includes("Scoring is down right now. Send it again, or it sends itself next time Ethos opens."));
+      if (!small) announced(at, r);
       ok(`${at}: a live Send it again`, !!r.send && r.send.text === "Send it again" && !r.send.disabled, JSON.stringify(r.send));
       ok(`${at}: Email us opens a mail`, r.links.some((l) => l.text === "Email us" && /^mailto:/.test(l.href ?? "")), JSON.stringify(r.links));
       ok(`${at}: Record a new one`, r.links.some((l) => l.text === "Record a new one"));
@@ -495,14 +566,159 @@ async function leg(name, variant, size) {
       const r = await every(page, at);
       if (name === "unheard") {
         ok(`${at}: No speech heard in its length`, /No speech heard in 0:0\d/.test(r.text));
-        ok(`${at}: the body`, r.text.includes("Play it back. If it's silent here too, the mic is muted or another app is using it."));
+        ok(`${at}: the body`, r.text.includes("Play it back. If it's silent here too, the mic may be muted or in use by another app."));
         ok(`${at}: Play what the mic caught`, r.play.some((p) => /Play what the mic caught/.test(p ?? "")), JSON.stringify(r.play));
       } else {
-        ok(`${at}: can't be scored`, r.text.includes("This one can't be scored") && r.text.includes("Ethos couldn't read this recording. Record it again."));
-        ok(`${at}: Email us`, r.links.some((l) => l.text === "Email us" && /^mailto:/.test(l.href ?? "")));
+        ok(`${at}: over 25 MB, said as that`, r.text.includes("Over 25 MB, more than one score takes") && r.text.includes("Play it back, then record a shorter take."), r.text.slice(0, 200));
+        ok(`${at}: no person to email: the file's size is no fault`, !r.links.some((l) => l.text === "Email us"), JSON.stringify(r.links));
+        ok(`${at}: Record a shorter one`, r.send?.text === "Record a shorter one", JSON.stringify(r.send));
       }
       ok(`${at}: Record is the tap`, r.filled.length === 1 && /Record/.test(r.filled[0]), JSON.stringify(r.filled));
+      if (!small) announced(at, r);
       await done(page);
+      return;
+    }
+    if (name === "413-guest") {
+      ctx = await open({ variant, ...dims, analyze: reply(413, { error: "Without an account, a recording can be up to 4 MB. Create an account to send a longer one.", tooBig: true }) });
+      const { page } = ctx;
+      await ready(page);
+      await take(page, 3000);
+      await atRest(page);
+      await shot(page);
+      if (!CHECK) return;
+      const r = await every(page, at);
+      ok(`${at}: too long without an account, in the server's words`, r.text.includes("Too long to send without an account") && r.text.includes("Without an account, a recording can be up to 4 MB. Create an account to send a longer one."), r.text.slice(0, 200));
+      const href = await page.evaluate(() => document.querySelector("main [data-take-tap]")?.getAttribute("href"));
+      ok(`${at}: Create an account, to /signup`, r.send?.text === "Create an account" && href === "/signup", `${JSON.stringify(r.send)} ${href}`);
+      const ids = await outboxIds(page);
+      ok(`${at}: kept in the outbox, to send once there is an account`, Array.isArray(ids) && ids.length === 1, JSON.stringify(ids));
+      await done(page);
+      return;
+    }
+    if (name === "idb-blocked") {
+      let off = false;
+      ctx = await open({
+        variant,
+        ...dims,
+        idbBlocked: true,
+        analyze: async (route) => {
+          if (off) return route.abort("internetdisconnected");
+          await route.fulfill(F.json(F.analyzeBody));
+        },
+      });
+      const { page, context } = ctx;
+      await ready(page);
+      await take(page, 3000, async () => {
+        off = true;
+        await context.setOffline(true);
+        await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+      });
+      await atRest(page);
+      await shot(page);
+      if (!CHECK) return;
+      const r = await every(page, at, { taps: 0 });
+      ok(`${at}: Only on this screen`, r.ledger?.title === "Only on this screen", JSON.stringify(r.ledger));
+      ok(`${at}: keep it open, it sends when back online`, r.ledger?.body === "Keep this screen open. It sends when you're back online.", r.ledger?.body);
+      ok(`${at}: nothing a later open or the outbox would have to keep`, !/next time Ethos opens|lands in your Log|[Ss]aved on this device/.test(r.text), r.text.slice(0, 240));
+      ok(`${at}: no Record a new one (it would let the take go unsaid); Delete this take`, !r.links.some((l) => l.text === "Record a new one") && r.links.some((l) => l.text === "Delete this take"), JSON.stringify(r.links));
+      if (!small) announced(at, r);
+      await done(page);
+      return;
+    }
+    if (name === "idb-stall") {
+      ctx = await open({ variant, ...dims, idbBlocked: true, analyze: async (route) => { await sleep(30000); await route.fulfill(F.json(F.analyzeBody)).catch(() => {}); } });
+      const { page } = ctx;
+      await ready(page);
+      await take(page, 3000);
+      await page.waitForSelector('main [data-in-transit="stalled"]', { timeout: 25000 }).catch(() => {});
+      await sleep(600);
+      await shot(page);
+      if (!CHECK) return;
+      const r = await every(page, at, { taps: 0 });
+      ok(`${at}: the stalled wait says to keep the screen open, never "saved on this device"`, /Still sending, 0:1\d so far\.\s*Keep this screen open until it sends\./.test(r.scoringWait ?? "") && !/saved on this device/.test(r.scoringWait ?? ""), (r.scoringWait ?? "").slice(-160));
+      return;
+    }
+    if (name === "delete") {
+      let off = false;
+      ctx = await open({
+        variant,
+        ...dims,
+        analyze: async (route) => {
+          if (off) return route.abort("internetdisconnected");
+          await route.fulfill(F.json(F.analyzeBody));
+        },
+      });
+      const { page, context } = ctx;
+      await ready(page);
+      await take(page, 3000, async () => {
+        off = true;
+        await context.setOffline(true);
+        await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+      });
+      await atRest(page);
+      if (!CHECK) return;
+      const held = await outboxIds(page);
+      ok(`${at}: the take is in the outbox`, Array.isArray(held) && held.length === 1, JSON.stringify(held));
+      await page.click("main [data-take-delete]");
+      await sleep(700);
+      const gone = await page.evaluate(read);
+      const toast = await page.locator(".toast").first().innerText().catch(() => "");
+      ok(`${at}: Delete this take: back to Record, the toast says so with Undo`, gone.record !== null && !gone.atRest && /^Take deleted\.\s*Undo/.test(toast.trim()), `${toast} / record ${gone.record}`);
+      ok(`${at}: and the take left the outbox`, JSON.stringify(await outboxIds(page)) === "[]");
+      /* The recorder has no tab bar: the toast docks under the screen bar, clear of the way back, Record and every tap. */
+      const clash = await page.evaluate(() => {
+        const t = document.querySelector(".toast")?.getBoundingClientRect();
+        if (!t) return "no toast";
+        const hit = [...document.querySelectorAll("main button, main a")].filter((el) => !el.closest(".toast")).find((el) => {
+          const r = el.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 && !(r.bottom <= t.top || r.top >= t.bottom || r.right <= t.left || r.left >= t.right);
+        });
+        return hit ? (hit.textContent ?? "").trim().slice(0, 40) || hit.getAttribute("aria-label") : null;
+      });
+      ok(`${at}: the toast covers no tap, the way back and Record above all`, clash === null, String(clash));
+      await shot(page, "deleted");
+      await page.locator(".toast button", { hasText: "Undo" }).click();
+      await page.waitForSelector("main [data-take-ledger]", { timeout: 5000 }).catch(() => {});
+      await sleep(500);
+      const back = await page.evaluate(read);
+      ok(`${at}: Undo puts it back: the take at rest, and in the outbox again`, back.atRest && back.ledger?.title === "Saved on this device" && JSON.stringify(await outboxIds(page)) === JSON.stringify(held), JSON.stringify(back.ledger));
+      await shot(page, "undone");
+      return;
+    }
+    if (name === "strip") {
+      /* A 400 answers at once: the outcome lands where the wait stood. */
+      let answer;
+      const answered = new Promise((r) => (answer = r));
+      ctx = await open({ variant, ...dims, dpr: 3, analyze: async (route) => { await answered; await route.fulfill({ status: 400, headers: cors, body: JSON.stringify({ error: "Missing or empty `audio` field." }) }); } });
+      const { page } = ctx;
+      await ready(page);
+      await take(page, 3000);
+      await page.waitForSelector("main [data-take-panel=wait]", { timeout: 10000 });
+      await sleep(1200);
+      const frames = [];
+      const panelTop = () => page.evaluate(() => Math.round(document.querySelector("main [data-take-panel]")?.getBoundingClientRect().top ?? -1));
+      const tops = [];
+      await page.screenshot({ path: `${OUT}${TAG}-strip-0-${variant}${small ? "-320" : ""}.png` });
+      tops.push(await panelTop());
+      const t0 = Date.now();
+      answer();
+      for (const at2 of [80, 160, 240, 400]) {
+        await sleep(Math.max(0, t0 + at2 - Date.now()));
+        await page.screenshot({ path: `${OUT}${TAG}-strip-${at2}-${variant}${small ? "-320" : ""}.png` });
+        tops.push(await panelTop());
+        frames.push(at2);
+      }
+      await sleep(800);
+      if (!CHECK) return;
+      const r = await every(page, at);
+      ok(`${at}: one panel from the wait to the outcome, its top held`, tops.every((t) => t >= 0 && Math.abs(t - tops[0]) <= 2), JSON.stringify(tops));
+      ok(`${at}: no topic card at any frame`, r.topicShown === false);
+      const order = await page.evaluate(() => {
+        const l = document.querySelector("main [data-take-ledger]");
+        const shelf = document.querySelector("main [data-take-outcome] [data-footer-shelf]");
+        return l && shelf ? { ledger: getComputedStyle(l).animationDelay, shelf: getComputedStyle(shelf.parentElement).animationDelay } : null;
+      });
+      ok(`${at}: the tap lands after its words`, !!order && parseFloat(order.shelf) > parseFloat(order.ledger), JSON.stringify(order));
       return;
     }
     if (name === "held") {

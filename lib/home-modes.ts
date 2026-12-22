@@ -8,9 +8,11 @@
  * do today does); each stands out by its place, its object, its name in
  * its picture tone, and one line that is a reason to come back:
  *
- *   Hostile Q&A   the claim of the day, then the free plan's rounds left
- *                 today as pips and words, or when the next opens at the
- *                 cap; on Premium, the one rule ("Argue either side").
+ *   Hostile Q&A   the claim of the day, then the free plan's rounds on
+ *                 the allowance meter's dots and words, used in the last
+ *                 24 hours ("1 of 3 rounds used"), or when the next opens
+ *                 at the cap ("Next round tomorrow at 4:12 pm"); on
+ *                 Premium, the one rule ("Argue either side").
  *   Weekly boss   the week's topic, then what it asks, or "Done this
  *                 week" in sage once it is taken. The boss's one name
  *                 (#494), as /boss, Practice's stage and the Log say it.
@@ -21,16 +23,12 @@
  * pushes this week's boss out of the count.
  */
 
+import { nextRound, nextShort, roundsUsed } from "./allowance-copy";
 import { keptClock } from "./kept-take";
+import { backAt, clockTime } from "./time-label";
 import { BOSS_DONE_LINE, bossCardTopic, takeThisWeek, type BossTakeRow } from "./boss";
 import { dayKey } from "./challenge";
-import {
-  HOSTILE_FREE_ROUNDS,
-  claimOfTheDay,
-  hostileAllowance,
-  hostileLeftLine,
-  hostileNextLine,
-} from "./hostile";
+import { HOSTILE_FREE_ROUNDS, claimOfTheDay, hostileAllowance } from "./hostile";
 
 export interface ModeTile {
   /** Today's two games, a recording kept (#551) and a take waiting to send (S4) when there is one. */
@@ -54,12 +52,15 @@ export interface ModeTile {
   /** The week's boss taken: earned, so its line is sage. */
   done: boolean;
   /**
-   * The free plan's rounds as pips before the line (#500): `left` of
-   * `of` lit, one going out for each round played in the last 24 hours,
-   * all out at the cap. Null on Premium, for the boss, and while the
-   * plan or the rows are unread.
+   * The free plan's rounds before the line, as the allowance meter's
+   * dots (components/ui/Allowance.tsx, the review of the premium-states
+   * round): `used` of `of` in ink, one for each round played in the last
+   * 24 hours, the rest ink at 13%, all ink at the cap. The recorder's
+   * meter counts the same way, so three dots mean one thing on every
+   * screen. Null on Premium, for the boss, and while the plan or the
+   * rows are unread.
    */
-  pips: { left: number; of: number } | null;
+  meter: { used: number; of: number } | null;
   /** The tile as one sentence for a screen reader, its name first. */
   label: string;
 }
@@ -76,18 +77,23 @@ export function hostileTile(opts: {
   now: Date | null;
   premium: boolean | null;
   rows: readonly { lesson_id: string | null; created_at: string }[] | null;
+  /** Says a time ("4:12 pm"; the padded form before mount, lib/time-label.ts useClockLabel). */
+  clock?: (d: Date) => string;
 }): ModeTile {
   const { now, premium, rows } = opts;
+  const clock = opts.clock ?? ((d: Date) => clockTime(d));
   const claim = now ? claimOfTheDay(dayKey(now)).claim : null;
   let line = NBSP;
-  let pips: ModeTile["pips"] = null;
+  let meter: ModeTile["meter"] = null;
+  let whole: string | null = null;
   if (premium === true) line = "Argue either side";
   else if (premium === false && rows && now) {
     const a = hostileAllowance(rows, now);
-    line = a.nextAt
-      ? hostileNextLine((a.nextAt.getTime() - now.getTime()) / 1000)
-      : hostileLeftLine(a.left);
-    pips = { left: a.left, of: HOSTILE_FREE_ROUNDS };
+    const used = HOSTILE_FREE_ROUNDS - a.left;
+    /* At the cap the row's one line is the time, short enough to stand beside the dots at 390; the name says it whole. */
+    line = a.nextAt ? nextShort(backAt(a.nextAt, now, clock)) : roundsUsed(used, HOSTILE_FREE_ROUNDS);
+    whole = a.nextAt ? nextRound(backAt(a.nextAt, now, clock)) : null;
+    meter = { used, of: HOSTILE_FREE_ROUNDS };
   }
   return {
     id: "hostile",
@@ -96,8 +102,9 @@ export function hostileTile(opts: {
     subject: claim,
     line,
     done: false,
-    pips,
-    label: sentence(["Hostile Q&A", claim ? `Today's claim: ${claim}` : null, line]),
+    meter,
+    /* At the cap the line is the time, so the name carries the count too: "3 of 3 rounds used. Next round …". */
+    label: sentence(["Hostile Q&A", claim ? `Today's claim: ${claim}` : null, meter && meter.used >= meter.of ? roundsUsed(meter.used, meter.of) : null, whole ?? line]),
   };
 }
 
@@ -128,7 +135,7 @@ export function bossTile(opts: { now: Date | null; rows: readonly BossTakeRow[] 
     subjectKey: BOSS_TOPIC_KEY,
     line,
     done: done === true,
-    pips: null,
+    meter: null,
     label: sentence([BOSS_NAME, topic ? `This week's topic: ${topic}` : null, line]),
   };
 }
@@ -148,7 +155,7 @@ export function keptTile(take: { id: string; href: string; name: string; seconds
     subject: `${at} of ${take.name}`,
     line: "Score it before midnight",
     done: false,
-    pips: null,
+    meter: null,
     label: sentence(["Recording kept", `${at} of ${take.name}`, "Score it before midnight"]),
   };
 }
@@ -201,10 +208,24 @@ export function waitingTile(take: { name: string; seconds: number | null }, stat
     subject,
     line,
     done: false,
-    pips: null,
+    meter: null,
     label: sentence([WAITING_NAME, subject, line]),
   };
 }
+
+/**
+ * The Log's waiting row as its tap's name (the review: Today and the Log
+ * described one take two ways, and the Log's row never said the tap sends
+ * it): the line Today's row says, then the take. "Send it now, 0:12 of
+ * Today's practice". Both screens run `waitingState` and say `WAITING_LINE`.
+ */
+export function waitingAction(take: { name: string; seconds: number | null }, state: WaitingState): string {
+  const subject = take.seconds !== null ? `${keptClock(take.seconds)} of ${take.name}` : take.name;
+  return `${WAITING_LINE[state]}, ${subject}`;
+}
+
+/** The waiting take's way to take it back, on Today's row, the Log's and the recorder's outcome (lib/take-outcome.ts DELETE_TAKE). */
+export const WAITING_DELETE = "Delete";
 
 /** The streak chip's name while today's only take waits to send (S4): the count it shows is kept. */
 export const WAITING_STREAK_LINE = "Today counts once it's sent";

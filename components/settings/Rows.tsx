@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useId } from "react";
+import { useId, type ReactElement } from "react";
 import { Disclosure } from "@/components/ui/Disclosure";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { TapTick } from "@/components/ui/TapTick";
@@ -126,7 +126,8 @@ export function LinkRow({
   href: string;
   label: string;
   note?: string;
-  value?: string | null;
+  /** What the row holds: words, a drawn unknown (components/ui/Unknown.tsx), or null while it reads (a skeleton). */
+  value?: string | null | ReactElement;
   external?: boolean;
   onClick?: () => void;
 }) {

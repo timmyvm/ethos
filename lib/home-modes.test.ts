@@ -11,9 +11,11 @@ import {
   WAITING_LINE,
   bossTile,
   hostileTile,
+  waitingAction,
   waitingState,
   waitingTile,
 } from "./home-modes";
+import { clockTime } from "./time-label";
 
 /*
  * Today's other two things (#478, docs/plan-next.md section 10): Hostile
@@ -44,36 +46,29 @@ describe("Hostile Q&A's row", () => {
     expect(tomorrow.subject).not.toBe(t.subject);
   });
 
-  it("says the free plan's rounds left today, counting only Hostile's takes in the last 24 hours", () => {
-    expect(hostileTile({ now: NOW, premium: false, rows: [] }).line).toBe("3 free today");
-    expect(hostileTile({ now: NOW, premium: false, rows: [] }).pips).toEqual({ left: 3, of: HOSTILE_FREE_ROUNDS });
-    expect(
-      hostileTile({
-        now: NOW,
-        premium: false,
-        rows: [ago(1, HOSTILE_TAKE_ID), ago(2, "h4"), ago(30, HOSTILE_TAKE_ID)],
-      }).line
-    ).toBe("2 free today");
+  /* The review: the recorder's dots count used, and Hostile's lit them for rounds left. One meter, counting used. */
+  it("counts the free plan's rounds used in the last 24 hours, Hostile's takes only, as the recorder's meter counts", () => {
+    expect(hostileTile({ now: NOW, premium: false, rows: [] }).line).toBe("0 of 3 rounds used");
+    expect(hostileTile({ now: NOW, premium: false, rows: [] }).meter).toEqual({ used: 0, of: HOSTILE_FREE_ROUNDS });
+    const one = hostileTile({ now: NOW, premium: false, rows: [ago(1, HOSTILE_TAKE_ID), ago(2, "h4"), ago(30, HOSTILE_TAKE_ID)] });
+    expect(one.line).toBe("1 of 3 rounds used");
+    expect(one.meter).toEqual({ used: 1, of: 3 });
+    const two = hostileTile({ now: NOW, premium: false, rows: [ago(1, HOSTILE_TAKE_ID), ago(3, HOSTILE_TAKE_ID)] });
+    expect(two.meter).toEqual({ used: 2, of: 3 });
+    expect(two.line).toBe("2 of 3 rounds used");
+    expect(hostileTile({ now: NOW, premium: true, rows: [] }).meter).toBeNull();
+    expect(hostileTile({ now: NOW, premium: null, rows: [] }).meter).toBeNull();
+    expect(hostileTile({ now: NOW, premium: false, rows: null }).meter).toBeNull();
   });
 
-  /* #500, from the games-forward design: the count as pips, one going out
-     for each round played, all out at the cap, none on Premium. */
-  it("draws the rounds as pips: one out for each round played, all out at the cap, none on Premium or unread", () => {
-    const one = hostileTile({ now: NOW, premium: false, rows: [ago(1, HOSTILE_TAKE_ID), ago(3, HOSTILE_TAKE_ID)] });
-    expect(one.pips).toEqual({ left: 1, of: 3 });
-    expect(one.line).toBe("1 free today");
-    const cap = hostileTile({ now: NOW, premium: false, rows: [ago(2, HOSTILE_TAKE_ID), ago(5, HOSTILE_TAKE_ID), ago(9, HOSTILE_TAKE_ID)] });
-    expect(cap.pips).toEqual({ left: 0, of: 3 });
-    expect(hostileTile({ now: NOW, premium: true, rows: [] }).pips).toBeNull();
-    expect(hostileTile({ now: NOW, premium: null, rows: [] }).pips).toBeNull();
-    expect(hostileTile({ now: NOW, premium: false, rows: null }).pips).toBeNull();
-  });
-
-  it("at the cap says when the next round opens, never zero", () => {
+  it("at the cap says the clock time the next round opens, every dot used, never about N hours", () => {
     const rows = [ago(2, HOSTILE_TAKE_ID), ago(5, HOSTILE_TAKE_ID), ago(9, HOSTILE_TAKE_ID)];
-    const t = hostileTile({ now: NOW, premium: false, rows });
-    expect(t.line).toBe("Next in about 15 hours");
-    expect(t.label).toBe(`Hostile Q&A. Today's claim: ${t.subject}. Next in about 15 hours.`);
+    const t = hostileTile({ now: NOW, premium: false, rows, clock: (d) => clockTime(d, "en-AU") });
+    // The oldest of the three, 9 hours ago at 1:00 am, turns 24 hours old tomorrow at 1:00 am.
+    expect(t.line).toMatch(/^Next tomorrow at 1:00\sam$/);
+    expect(t.meter).toEqual({ used: 3, of: 3 });
+    expect(t.label).toMatch(new RegExp(`^Hostile Q&A\\. Today's claim: ${t.subject}\\. 3 of 3 rounds used\\. Next round tomorrow at 1:00\\sam\\.$`));
+    expect(`${t.line} ${t.label}`).not.toMatch(/about|free today/);
   });
 
   it("on Premium carries no count, only the rule", () => {
@@ -100,7 +95,7 @@ describe("the weekly boss's row", () => {
     expect(BOSS_NAME).toBe("Weekly boss");
     const boss = readFileSync(path.resolve(__dirname, "../app/boss/page.tsx"), "utf8");
     expect(boss).toContain(`eyebrow="${BOSS_NAME}"`);
-    expect(t.pips).toBeNull();
+    expect(t.meter).toBeNull();
   });
 
   it("shows the week's topic, the one /boss opens on, and what it asks, with no countdown (#486)", () => {
@@ -184,6 +179,13 @@ describe("the waiting take's row", () => {
     expect([t.id, t.name, t.subject, t.line]).toEqual(["waiting", "Waiting to send", "0:34 of Today's practice", "Send it now"]);
     expect(t.action).toBe(true);
     expect(t.label).toBe("Waiting to send. 0:34 of Today's practice. Send it now.");
+  });
+
+  /* The review: the Log said only "Waiting to send", and its name never said the tap sends it. */
+  it("names the Log's row by what its tap does, in Today's words", () => {
+    expect(waitingAction({ name: "Today's practice", seconds: 12 }, "send")).toBe("Send it now, 0:12 of Today's practice");
+    expect(waitingAction({ name: "Today's practice", seconds: 12 }, "offline")).toBe("Sends itself when you're online, 0:12 of Today's practice");
+    expect(waitingAction({ name: "Today's practice", seconds: null }, "failed")).toBe("Didn't go through. Send it again, Today's practice");
   });
 
   it("names the take alone when it carried no length", () => {

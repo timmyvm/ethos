@@ -195,13 +195,13 @@ describe("Practice's tiles say what they hold (#494)", () => {
     // What the line says, in each state, comes from the one function.
     const now = on(6, 18);
     const take = (h: number) => ({ lesson_id: HOSTILE_TAKE_ID, created_at: on(6, h).toISOString() });
-    expect(hostileTile({ now, premium: false, rows: [] }).line).toBe("3 free today");
-    expect(hostileTile({ now, premium: false, rows: [take(9), take(10), take(11)] }).line).toMatch(/^Next in about /);
+    expect(hostileTile({ now, premium: false, rows: [] }).line).toBe("0 of 3 rounds used");
+    expect(hostileTile({ now, premium: false, rows: [take(9), take(10), take(11)] }).line).toMatch(/^Next tomorrow at /);
     expect(hostileTile({ now, premium: true, rows: [] }).line).toBe("Argue either side");
     // Unknown is a no-break space at the line's height, never a zero.
     expect(hostileTile({ now: null, premium: null, rows: null }).line).toBe("\u00a0");
     // At the cap the line is a date, not a door: stone, as a spent game's is.
-    expect(tile).toContain('noteQuiet={hostile.line.startsWith("Next in")}');
+    expect(tile).toContain('noteQuiet={hostile.line.startsWith("Next ")}');
   });
 
   it("draws the ladder as round dots, sage counted and the level meter's track not yet, never outlined squares", () => {

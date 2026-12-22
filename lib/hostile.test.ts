@@ -8,13 +8,11 @@ import {
   HOSTILE_ROUNDS,
   HOSTILE_TAKE_ID,
   TAKE_SECONDS,
-  aboutWait,
   claimOfTheDay,
   hostileAllowance,
   hostileCapLine,
   hostileFailure,
-  hostileLeftLine,
-  hostileNextLine,
+  withinWait,
   hostileRecord,
   hostileRecordOf,
   isRepId,
@@ -206,15 +204,20 @@ describe("the free plan's allowance, said before the take", () => {
     expect(over.nextAt?.toISOString()).toBe(new Date(NOW.getTime() + 21 * 3_600_000).toISOString());
   });
 
-  it("says the count, the wait and the cap in plain words", () => {
-    expect(hostileLeftLine(3)).toBe("3 free today");
-    expect(hostileLeftLine(1)).toBe("1 free today");
-    expect(hostileNextLine(5 * 3600 - 60)).toBe("Next in about 5 hours");
-    expect(hostileNextLine(40 * 60)).toBe("Next in about 40 minutes");
-    expect(hostileNextLine(20)).toBe("Next in a minute");
-    expect(hostileCapLine(15 * 3600)).toBe("That's today's 3 rounds. Next in about 15 hours.");
-    expect(aboutWait(89 * 60)).toBe("about 89 minutes");
-    expect(aboutWait(90 * 60)).toBe("about 2 hours");
+  /* The review: "about N hours" and "today" over a rolling 24 hours went with the allowance meter (lib/allowance-copy.ts roundsUsed). */
+  it("says the server's cap in plain words, naming no day and no about", () => {
+    expect(hostileCapLine(15 * 3600)).toBe("All 3 free rounds are used. The next one opens within 15 hours.");
+    expect(hostileCapLine(14.2 * 3600)).toBe("All 3 free rounds are used. The next one opens within 15 hours.");
+    expect(withinWait(3600)).toBe("an hour");
+    expect(withinWait(40 * 60)).toBe("40 minutes");
+    expect(withinWait(20)).toBe("a minute");
+    expect(hostileCapLine(5 * 3600)).not.toMatch(/today|about/);
+  });
+
+  it("retires the lines that counted rounds left and said about", () => {
+    const src = readFileSync("lib/hostile.ts", "utf8");
+    expect(src).not.toMatch(/export function (aboutWait|hostileLeftLine|hostileNextLine)\b/);
+    expect(src).not.toMatch(/free today/);
   });
 });
 
@@ -257,8 +260,10 @@ describe("Hostile's lobby says the mode once and names no tier", () => {
     expect(page).not.toContain("Argue the claim, then answer Demos on what you said.");
   });
 
-  it("still counts the free plan's rounds on the card, in words", () => {
-    expect(lobby).toContain("hostileLeftLine(capped ? 0 : allowance.left)");
+  it("counts the free plan's rounds on the allowance meter, as the recorder counts its scores", () => {
+    expect(lobby).toContain("<AllowanceMeter");
+    expect(lobby).toContain("roundsUsed(");
+    expect(lobby).not.toMatch(/free today|hostileLeftLine|hostileCapLine/);
   });
 
   /* #494 review: with the subtitle gone, Demos at his old 264 cap left
@@ -323,6 +328,13 @@ describe("Hostile Q&A's failures", () => {
     expect(answerOn.body).toBe("The server didn't answer. Send it again, or record a new answer.");
     expect(answerOn.held).toBe("Your answer");
     expect(answerOn.again).toBe("Record a new answer");
+  });
+
+  /* The review's nit: a 500 is an answer, so it is never "didn't answer". */
+  it("a server that answered with a failure says it failed, never that it didn't answer", () => {
+    const failed = hostileFailure({ at: "send", answer: false, offline: false, failed: true });
+    expect(failed.body).toBe("Ethos's server failed. Send it again, or record a new take.");
+    expect(hostileFailure({ at: "send", answer: true, offline: false, failed: true }).body).toBe("Ethos's server failed. Send it again, or record a new answer.");
   });
 
   it("a server that answered in words of its own (a limit, a take too long) is said in them", () => {

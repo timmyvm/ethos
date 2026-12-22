@@ -43,6 +43,8 @@ import {
   MONEY_COPY,
   MONEY_KEPT_HELP,
   MONEY_LINES,
+  MONEY_REFUSED_HELP,
+  buyFailedLine,
   SHEET_V2_COPY,
   benefitLines,
   emailUsParts,
@@ -179,7 +181,7 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
      happened and what is safe, with a person to email where the line
      offers one. `kind` marks a purchase still out: Ask to Buy, or bought
      with Apple and not confirmed by the server (`kept`, its own state). */
-  const [storeLine, setStoreLine] = useState<(MoneyLine & { kind?: "pending" | "kept" }) | null>(null);
+  const [storeLine, setStoreLine] = useState<(MoneyLine & { kind?: "pending" | "kept" | "refused" }) | null>(null);
   /** Flipped each time Check again finds the purchase still unconfirmed: the kept panel lands again, so the tap is seen to have run. */
   const [keptAgain, setKeptAgain] = useState(false);
   const [otherAccount, setOtherAccount] = useState<string | null>(null);
@@ -293,7 +295,9 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
           ? "other"
           : storeLine?.kind === "kept"
             ? "kept"
-            : "sell";
+            : storeLine?.kind === "refused"
+              ? "refused"
+              : "sell";
   /* A purchase waiting on Ask to Buy, or bought and not confirmed: its
      start, and whether it was a trial, are not known, so no date is said
      about it (plan 3.4, #775), in the shelf or in the Questions. Nor once
@@ -412,10 +416,24 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
         haptic("warning");
         setStoreLine({ text: MONEY_COPY.kept, alert: false, help: MONEY_KEPT_HELP, kind: "kept" });
         return;
+      case "refused":
+        /* Apple completed it and Ethos's server turned it down: its own
+           state, never the payment-method line (false here) and never a
+           Subscribe (a second purchase). A person is the way on. */
+        haptic("error");
+        setStoreLine({ text: MONEY_COPY.refused, alert: true, help: MONEY_REFUSED_HELP, kind: "refused" });
+        return;
       case "cancelled":
         return;
       case "unavailable":
         setStoreLine({ text: APP_PAYWALL_COPY.unavailable, alert: false, help: null });
+        return;
+      case "failed":
+        haptic("error");
+        /* Offline (StoreKit's network error, or the phone says so) is the
+           network's, never the payment method's (the review of the
+           premium-states round). */
+        setStoreLine(from === "buy" ? buyFailedLine(out.message, typeof navigator === "undefined" || navigator.onLine !== false) : MONEY_LINES.restoreFailed);
         return;
       default:
         haptic("error");
@@ -709,6 +727,28 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
             </div>
           </div>
         );
+      case "refused":
+        /* Apple took the purchase and Ethos's server refused it (the
+           review of the premium-states round): the kept panel's recipe,
+           headed with what the phone knows. The one tap is a person, since
+           nothing on the phone can confirm it now; no Subscribe, so a
+           second purchase is never invited. */
+        return (
+          <div data-look="paywall-refused">
+            <div role="alert" className="arrive rounded-control bg-cream/10 p-4">
+              <h3 className="font-display text-detail text-balance text-cream">{MONEY_COPY.refusedHead}</h3>
+              <p data-look="paywall-store-line" className="mt-1 text-caption leading-relaxed text-pretty text-cream/80">
+                {MONEY_COPY.refused}
+              </p>
+            </div>
+            <a data-look="paywall-email" href={problemMailto(MONEY_REFUSED_HELP)} className={`${ACTION_TONAL_CLASS} relative mt-3`}>
+              {MONEY_COPY.emailUs}
+            </a>
+            <div className="mt-1 flex items-center justify-center">
+              <NotYet onClose={onClose} label={MONEY_COPY.close} className={STORE_LINK} />
+            </div>
+          </div>
+        );
       case "sell":
         return (
           <>
@@ -843,7 +883,7 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
           {selling && !outstanding && store !== "noProduct" && <PlanPicker plans={plans} picked={product?.id ?? null} onPick={setPicked} loading={loading} />}
           {selling && (steps ? <Timeline steps={steps} /> : loading && copyOn ? <TimelineHold /> : null)}
           {/* Not while a purchase is kept: the shelf says the one fact there is. */}
-          {kind !== "kept" && <Questions worth={worth} refund={refund} third={third} />}
+          {kind !== "kept" && kind !== "refused" && <Questions worth={worth} refund={refund} third={third} />}
           {/* The mantra, where the shelf says no other negation (COPY-RULES: one a screen). */}
           {!reassure && (
             <p className="mt-5 text-caption text-balance text-cream/60">{PAYWALL_COPY.closing}</p>

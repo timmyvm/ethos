@@ -13,7 +13,8 @@
  *   b. 500, 500, then 200: "Try 1 of 4 didn't go through. Next try in
  *      0:0N" counts down, and Send now sends at once.
  *   c. Left at "Still sending": Today has the Waiting to send row, and
- *      the Log's first row is the take with its dot.
+ *      the Log's first row (reached by the tab bar, so the send stays
+ *      out) is the take with its dot, in Today's words.
  *   e. Offline: the row reads "Sends itself when you're online".
  *   d. The route back to 200 and the network back: the row goes, and the
  *      toast says the score once.
@@ -22,6 +23,14 @@
  *   g. Supabase 500 on Today: the line sits under the greeting on the
  *      first screen, the chip shows a dash, and the name is kept.
  *   h. A stored row too short to score says "Too short" in the Log.
+ *   i. Offline at Stop, Record a new one, then Today: the row says
+ *      "Sends itself when you're online"; the network back 10 s after
+ *      Stop (inside the flush's 20 s age rule), the take still sends
+ *      itself and the toast says its score (the review of the
+ *      premium-states round: it waited for the next app open).
+ *   j. Delete on Today's waiting row: the row goes, "Take deleted." with
+ *      Undo, and Undo brings the row back; the Log's row says Today's
+ *      line for its state, and its name starts with what the tap does.
  *
  * In the app shell (EthosApp/1.0) at 390x844, light and dark.
  *
@@ -148,7 +157,8 @@ const waitingRow = (page) =>
       line: el.querySelector(".home-mode-line")?.textContent?.trim() ?? "",
       label: el.getAttribute("aria-label"),
       tag: el.tagName,
-      first: el === document.querySelector("main .home-modes")?.firstElementChild,
+      first: (el.parentElement?.matches(".home-modes") ? el : el.parentElement) === document.querySelector("main .home-modes")?.firstElementChild,
+      del: !!el.parentElement?.querySelector("[data-waiting-delete]"),
     };
   });
 
@@ -258,7 +268,10 @@ for (const theme of THEMES) {
     const chip = await page.evaluate(() => [...document.querySelectorAll(".sr-only")].map((e) => e.textContent ?? "").find((t) => /^Streak/.test(t)) ?? null);
     ok(`${theme} c. the streak chip keeps its count and says when today counts`, /^Streak \d+\. Today counts once it's sent$/.test(chip ?? ""), chip);
     await shot(page, `c-today-waiting-${theme}`);
-    await page.goto(`${BASE}/history`);
+    /* By the tab bar, not a reload: a reload ends the wait's own send, and
+       the row would rightly say "Send it now". */
+    await page.locator('nav a[href="/history"]').first().click();
+    await page.waitForURL((u) => new URL(u).pathname === "/history", { timeout: 10000 }).catch(() => {});
     await page.waitForSelector("main [data-log-waiting]", { timeout: 20000 }).catch(() => {});
     await sleep(800);
     const logRow = await page.evaluate(() => {
@@ -274,9 +287,10 @@ for (const theme of THEMES) {
         dot: r ? { w: Math.round(r.width), h: Math.round(r.height), bg: getComputedStyle(dot).backgroundColor } : null,
       };
     });
+    /* Today's words for the same take (lib/home-modes.ts waitingState): the wait's own send is still out, so "Sending now". */
     ok(
-      `${theme} c. the Log: a first row over "Recordings N", titled by its topic, "Waiting to send"`,
-      !!logRow && logRow.aboveHead && logRow.meta === "Waiting to send" && /, Waiting to send\. Not sent yet$/.test(logRow.label ?? ""),
+      `${theme} c. the Log: a first row over "Recordings N", titled by its topic, in Today's words, its name starting with them`,
+      !!logRow && logRow.aboveHead && logRow.meta === "Sending now" && /^Sending now, 0:1[12] of Today's practice\. /.test(logRow.label ?? ""),
       JSON.stringify(logRow)
     );
     ok(`${theme} c. with a 6px dot in the number's slot`, logRow?.dot?.w === 6 && logRow?.dot?.h === 6, JSON.stringify(logRow?.dot));
@@ -284,6 +298,7 @@ for (const theme of THEMES) {
     await today(page);
     await page.waitForSelector('main [data-mode="waiting"]', { timeout: 10000 }).catch(() => {});
     ok(`${theme} c. back on Today, still there, and its tap is Send it now`, (await waitingRow(page))?.line === "Send it now", (await waitingRow(page))?.line);
+    ok(`${theme} c. with Delete at the row's end`, (await waitingRow(page))?.del === true);
     // e. offline
     await context.setOffline(true);
     await sleep(700);
@@ -350,8 +365,8 @@ for (const theme of THEMES) {
       };
     });
     ok(
-      `${theme} g. "Your streak and numbers didn't load." with Try again, under the greeting, over the card`,
-      g.text === "Your streak and numbers didn't load. Try again" && g.underTitle && g.overCard,
+      `${theme} g. "Your numbers didn't load." with Try again and Email us, You's words, under the greeting, over the card`,
+      g.text === "Your numbers didn't load. Try again Email us" && g.underTitle && g.overCard,
       JSON.stringify(g)
     );
     ok(`${theme} g. on the first screen at 390x844`, g.bottom !== null && g.bottom < 844 - 100, `bottom ${g.bottom}`);
@@ -383,6 +398,100 @@ for (const theme of THEMES) {
     await context.close();
     F.extraReps.length = 0;
   }
+}
+
+// ---- i. back online inside the flush's 20 s age rule ---------------------------------
+{
+  F.extraReps.length = 0;
+  let net = "off";
+  const { context, page, wire } = await open("light", {
+    analyze: (route) => {
+      if (net === "off") return route.abort("internetdisconnected");
+      F.extraReps.length = 0;
+      F.extraReps.push({ ...F.reps[F.reps.length - 1], id: "rep-young", client_id: "k-young", created_at: new Date().toISOString(), ethos_index: F.analyzeBody.ethosIndex });
+      return route.fulfill(F.json(F.analyzeBody));
+    },
+  });
+  await today(page);
+  await page.locator('main a[href^="/rep"], main button:has-text("Start")').first().click();
+  await page.waitForSelector('button[data-record="start"]', { timeout: 30000 });
+  await sleep(900);
+  await page.click('button[data-record="start"]', { force: true });
+  await page.waitForSelector('button[aria-label="Stop and score this recording"]', { timeout: 20000 });
+  await sleep(6000);
+  await context.setOffline(true);
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+  await page.click('button[aria-label="Stop and score this recording"]', { force: true });
+  const stopped = Date.now();
+  await page.waitForSelector("main [data-take-ledger]", { timeout: 15000 }).catch(() => {});
+  await page.locator("main [data-take-links] button", { hasText: "Record a new one" }).click({ timeout: 5000 }).catch(() => {});
+  await sleep(500);
+  const cue = await page.evaluate(() => document.querySelector("main [data-record-cue]")?.textContent?.trim() ?? null);
+  ok(`i. Record a new one says the first take still sends, under Record`, cue === "Your first take still sends. It waits on Today until then.", String(cue));
+  await page.locator("main a", { hasText: "Today" }).first().click();
+  await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 10000 }).catch(() => {});
+  await page.waitForSelector('main [data-mode="waiting"]', { timeout: 10000 }).catch(() => {});
+  await sleep(600);
+  ok(`i. offline, the row says it sends itself when online`, (await waitingRow(page))?.line === "Sends itself when you're online", (await waitingRow(page))?.line);
+  await sleep(Math.max(0, stopped + 10_000 - Date.now()));
+  net = "on";
+  const before = wire.sends.length;
+  await context.setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await page.waitForSelector("[data-outbox-landed]", { timeout: 25000 }).catch(() => {});
+  const toast = await page.locator("[data-outbox-landed]").textContent().catch(() => null);
+  const landedAfter = Math.round((Date.now() - stopped) / 1000);
+  ok(
+    `i. back online 10 s after Stop, it sends itself once it is of age, and the toast says its score`,
+    wire.sends.length > before && /^Your 0:0\d recording scored \d+\. It's in your Log\.$/.test((toast ?? "").trim()),
+    `${wire.sends.length - before} sends, ${landedAfter}s after Stop, "${toast}"`
+  );
+  await shot(page, "i-today-landed-light");
+  await context.close();
+  F.extraReps.length = 0;
+}
+
+// ---- j. Delete on the waiting row, and its Undo ---------------------------------------
+{
+  F.extraReps.length = 0;
+  const { context, page } = await open("light", { analyze: (route) => route.fulfill(F.json({ error: "Scoring is offline right now." }, 503)) });
+  await page.goto(`${BASE}/about`);
+  await page.evaluate(async () => {
+    const db = await new Promise((res, rej) => {
+      const r = indexedDB.open("ethos-outbox", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("reps", { keyPath: "id" });
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+    const at = Date.now() - 60_000;
+    await new Promise((res) => {
+      const tx = db.transaction("reps", "readwrite");
+      tx.objectStore("reps").put({ id: `${at}-h4-seeded`, createdAt: at, audio: new Blob([new Uint8Array(2000)], { type: "audio/webm" }), filename: "rep.webm", fields: { lessonId: "h4", recordedAt: String(at) }, owner: "u1" });
+      tx.oncomplete = res;
+    });
+    db.close();
+  });
+  await today(page);
+  await page.waitForSelector('main [data-mode="waiting"]', { timeout: 10000 }).catch(() => {});
+  await sleep(4500);
+  await page.locator("main [data-waiting-delete]").click({ timeout: 5000 }).catch(() => {});
+  await sleep(800);
+  const toast = (await page.locator(".toast").first().innerText().catch(() => "")).trim();
+  ok(`j. Delete: the row goes, "Take deleted." with Undo`, (await page.locator('main [data-mode="waiting"]').count()) === 0 && /^Take deleted\.\s*Undo/.test(toast), toast);
+  await shot(page, "j-today-deleted-light");
+  await page.locator(".toast button", { hasText: "Undo" }).click({ timeout: 3000 }).catch(() => {});
+  await page.waitForSelector('main [data-mode="waiting"]', { timeout: 8000 }).catch(() => {});
+  ok(`j. Undo brings the row back`, (await page.locator('main [data-mode="waiting"]').count()) === 1);
+  await page.goto(`${BASE}/history`);
+  await page.waitForSelector("main [data-log-waiting]", { timeout: 20000 }).catch(() => {});
+  await sleep(4500);
+  const log = await page.evaluate(() => {
+    const el = document.querySelector("main [data-log-waiting]");
+    return el ? { meta: el.querySelector(".text-caption")?.textContent ?? "", label: el.getAttribute("aria-label") ?? "", del: !!el.parentElement?.querySelector("[data-waiting-delete]") } : null;
+  });
+  ok(`j. the Log's row in Today's words, its name starting with what its tap does, with Delete`, !!log && log.meta === "Send it now" && /^Send it now, /.test(log.label) && log.del, JSON.stringify(log));
+  await shot(page, "j-log-waiting-light");
+  await context.close();
 }
 
 // ---- f. a take held for the yes (light: the sheet is check-ai-consent's) ------------

@@ -44,9 +44,12 @@ export interface OutboxRep {
  * or one over the size limit (413). The outbox lets these go rather than
  * sending them on every visit for ever. A 428 is never one: it means the
  * yes to the AI services is missing (lib/ai-consent.ts), and the take
- * waits on the phone until it is given, however long that is.
+ * waits on the phone until it is given, however long that is. Nor is a
+ * guest's 413 (`tooBig`, over the 4 MB a recording without an account
+ * may be): an account changes that answer, so the take waits for one.
  */
-export function isFinalReject(status: number): boolean {
+export function isFinalReject(status: number, data?: unknown): boolean {
+  if (status === 413 && (data as { tooBig?: unknown } | null | undefined)?.tooBig === true) return false;
   return status === 400 || status === 413 || status === 422;
 }
 

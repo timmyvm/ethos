@@ -1,7 +1,7 @@
 "use client";
 
 import { setAudioSession } from "@/lib/audio-session";
-import { ACTION_ARROW_CLASS, ACTION_CLASS as PRIMARY, DISABLED_CLASS } from "@/lib/ui";
+import { ACTION_ARROW_CLASS, ACTION_CLASS as PRIMARY, WAITING_TAP_CLASS } from "@/lib/ui";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import {
@@ -57,8 +57,8 @@ import { inAppBrowser, inAppLine } from "@/lib/in-app";
 import { readOnboarding } from "@/lib/answers";
 import { CAPPED_REASON, PRO_MOMENT_LINE, SCORED_BACK, SEE_PREMIUM, scoredToday } from "@/lib/allowance-copy";
 import { AllowanceMeter } from "@/components/ui/Allowance";
-import { TakeAtRest } from "@/components/rep/TakeAtRest";
-import { reopensAt, takeOutcome, type TakeOutcome } from "@/lib/take-outcome";
+import { UndoToast } from "@/components/ui/Toast";
+import { FIRST_STILL_SENDS, TAKE_DELETED, reopensAt, takeOutcome, type TakeOutcome } from "@/lib/take-outcome";
 import { useClockLabel } from "@/lib/time-label";
 import { askAiConsent } from "@/lib/ai-consent";
 import { DAILY_GRANT } from "@/lib/metering";
@@ -422,6 +422,8 @@ interface TakeFailure {
   tries: number;
   /** When it failed: a limit's time is said from here. */
   at: Date;
+  /** The outbox held the take (outboxPut answered yes); false when only this screen's memory does. */
+  held: boolean;
 }
 
 /** Where the mic went before Stop (#412): seconds into the take, and whether the page was left. */
@@ -442,12 +444,8 @@ function safeBack(raw: string | null): string | null {
   return safeNextPath(raw);
 }
 
-/**
- * A tap that cannot work yet (a limit's "Sends at 3:40 pm", Send it
- * again offline): the one tap's shape in the waiting look, never the
- * ink fill, so a screen never holds a filled tap that cannot work.
- */
-const WAITING_TAP = `${PRIMARY.replace(/ tap$/, "")} border ${DISABLED_CLASS}`;
+/* A tap that cannot work yet (a limit's "Sends at 3:40 pm", Send it
+   again offline) is lib/ui.ts WAITING_TAP_CLASS, Hostile's too. */
 
 /** One take while the mic is hot: its devices, recorders and readings. */
 interface Take {
@@ -754,6 +752,16 @@ function RepScreen() {
     null
   );
   /**
+   * The take as the outbox holds it, for Delete this take's Undo (it is
+   * put back as it was); null when the outbox refused it (IndexedDB
+   * blocked or full), and then `takeHeld` is false: the take is only in
+   * this screen's memory, and every line says so (lib/take-outcome.ts).
+   */
+  const heldRepRef = useRef<OutboxRep | null>(null);
+  const [takeHeld, setTakeHeld] = useState(true);
+  /** A take just deleted, offered back for a few seconds (components/ui/Toast.tsx UndoToast). */
+  const [undoTake, setUndoTake] = useState<{ key: number; undo: () => void } | null>(null);
+  /**
    * What the last take ran into after Stop (the premium-states plan, S2):
    * the answer it got, from which lib/take-outcome.ts works out the
    * title, the line, the tap and the links. Null when no take failed.
@@ -777,6 +785,19 @@ function RepScreen() {
    * Cleared by the next Record.
    */
   const [justNow, setJustNow] = useState<string | null>(null);
+  /*
+   * Stop's button goes with the take, so after a take too short to send
+   * the focus would fall to the page: it lands on Record, which is the
+   * next thing to do, and the screen's live region says why (below).
+   */
+  useEffect(() => {
+    if (!justNow) return;
+    const t = window.setTimeout(() => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      document.querySelector<HTMLButtonElement>('main button[data-record="start"]')?.focus({ preventScroll: true });
+    }, 0);
+    return () => window.clearTimeout(t);
+  }, [justNow]);
   /** Where the mic went before Stop (#412), on the wait's panel and the glance. */
   const lostRef = useRef<MicLost | null>(null);
   const [lost, setLost] = useState<MicLost | null>(null);
@@ -1177,6 +1198,7 @@ function RepScreen() {
     const sentAt = Date.now();
     if (live()) {
       setPhase("analyzing");
+      setTakeHeld(outboxId !== null);
       setFailure(null);
       setAttempt(0);
       setWait(WAIT_START);
@@ -1193,6 +1215,7 @@ function RepScreen() {
         online: typeof navigator === "undefined" || navigator.onLine !== false,
         tries: Math.max(1, tries),
         at: new Date(),
+        held: outboxId !== null,
       });
       setPhase("outcome");
     };
@@ -1226,7 +1249,7 @@ function RepScreen() {
           if (live()) setWait((w) => nextWait(w, event));
         }
       );
-      if (!outcome.ok && isFinalReject(outcome.status)) {
+      if (!outcome.ok && isFinalReject(outcome.status, outcome.data)) {
         // The server will never take this file (empty, unreadable, too
         // large, or a take the mic barely heard, #406). Keeping it would
         // resend it on every visit for good, so it goes, and the screen
@@ -1765,12 +1788,16 @@ function RepScreen() {
         owner,
       };
       const held = await outboxPut(rep);
+      heldRepRef.current = held ? rep : null;
       if (held && owner === null) {
         // The first recording on this device: the upload mints its
         // session, and the held copy belongs to that session.
         await ensureSession().catch(() => null);
         const minted = await currentSession();
-        if (minted) await outboxPut({ ...rep, owner: minted.userId });
+        if (minted) {
+          const mine = { ...rep, owner: minted.userId };
+          if (await outboxPut(mine)) heldRepRef.current = mine;
+        }
       }
       await score(replayForm(rep), held ? rep.id : null, key);
     }
@@ -1792,7 +1819,9 @@ function RepScreen() {
       const take = keptToday(await keptTakes(), dayKey(new Date()));
       if (!take || take.id !== keptId) return;
       const held = await outboxPut(take.rep);
-      await dropKept(take.id);
+      heldRepRef.current = held ? take.rep : null;
+      /* The kept copy goes only once the outbox holds the take: refused (IndexedDB blocked), it stays where it was. */
+      if (held) await dropKept(take.id);
       setAudioUrl(URL.createObjectURL(take.rep.audio));
       phaseRef.current = "analyzing";
       await score(replayForm(take.rep), held ? take.rep.id : null);
@@ -2679,21 +2708,62 @@ function RepScreen() {
           leave: { href: backHref, label: backLabel(backHref) },
           email: heldEmail.current,
           clock: clockLabel,
+          held: failure.held,
         })
       : null;
-  /* Record a new one: back to the ready screen; the kept take stays in the outbox and sends itself. */
+  /*
+   * Record a new one: back to the ready screen; the kept take stays in
+   * the outbox and sends itself, and the line under Record says so (the
+   * review: a new take left the first to spend a scored recording without
+   * a word). Offered only for a take the outbox holds (lib/take-outcome.ts).
+   */
   const recordNew = () => {
     pendingRef.current = null;
     setFailure(null);
+    setJustNow(FIRST_STILL_SENDS);
     setPhase("idle");
     window.scrollTo({ top: 0 });
+  };
+  /*
+   * Delete this take (the review: nothing in the flow could be taken
+   * back). It goes at once, out of the outbox and off the screen, and the
+   * undo toast offers it back for UNDO_MS: Undo puts the same take back
+   * in the outbox and, while this screen is still ready, back on it.
+   */
+  const deleteTake = () => {
+    const pending = pendingRef.current;
+    const was = failure;
+    const rep = heldRepRef.current;
+    if (pending?.outboxId) void outboxDelete(pending.outboxId);
+    pendingRef.current = null;
+    heldRepRef.current = null;
+    setFailure(null);
+    setJustNow(null);
+    setPhase("idle");
+    window.scrollTo({ top: 0 });
+    setUndoTake({
+      key: Date.now(),
+      undo: () => {
+        setUndoTake(null);
+        void (async () => {
+          const back = rep ? await outboxPut(rep) : false;
+          // A take started since is this screen's now; the one put back waits on Today.
+          if (startingRef.current || recRef.current || phaseRef.current !== "idle" || !pending || !was) return;
+          heldRepRef.current = back ? rep : null;
+          pendingRef.current = { form: pending.form, outboxId: back && rep ? rep.id : null };
+          setTakeHeld(back);
+          setFailure({ ...was, held: back });
+          setPhase("outcome");
+        })();
+      },
+    });
   };
   /* The outcome's one tap: ink when it can work now, the waiting shape (DISABLED_CLASS) with its time when not. */
   const outcomeTap = (o: TakeOutcome) => {
     const t = o.tap;
     if (t.disabled) {
       return (
-        <button type="button" data-take-tap="" aria-disabled="true" aria-label={t.ariaLabel} className={WAITING_TAP}>
+        <button type="button" data-take-tap="" aria-disabled="true" aria-label={t.ariaLabel} className={WAITING_TAP_CLASS}>
           {t.label}
         </button>
       );
@@ -2790,7 +2860,7 @@ function RepScreen() {
             : ""
         }
       >
-      {phase !== "analyzing" && (
+      {phase !== "analyzing" && phase !== "outcome" && (
         /* Idle, the card takes the column's free height, 168 to 300, so a
            practice with more under it (the boss's tactic line) gets a
            shorter card rather than a screen that scrolls Record's caption
@@ -2820,13 +2890,7 @@ function RepScreen() {
                     ? "max-h-[clamp(480px,calc(100svh-364px),580px)]"
                     : "max-h-[clamp(300px,calc(100svh-544px),400px)]"
                 } min-h-[168px] flex-1 flex-col max-[359px]:mt-2 max-[359px]:min-h-0 [@media(max-height:600px)]:min-h-0 ${game ? "[@media(max-height:700px)]:mt-2" : ""}`
-              : phase === "outcome"
-                ? /* A take that did not score: on a phone under 720pt
-                     tall (375x667, and 390x844 two text sizes up) the
-                     take, its cause and the tap need the room, so the
-                     topic steps out; the back still names the screen. */
-                  "mt-4 [@media(max-height:720px)]:hidden"
-                : "mt-4"
+              : "mt-4"
           }
         >
           <TopicCard
@@ -2944,7 +3008,7 @@ function RepScreen() {
           ))}
         </div>
       )}
-      {!game && config.mods.length > 0 && phase !== "analyzing" && (
+      {!game && config.mods.length > 0 && phase !== "analyzing" && phase !== "outcome" && (
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
           {config.mods.map((m) => (
             <span
@@ -2965,48 +3029,9 @@ function RepScreen() {
       )}
       </div>
 
-      {/* After Stop, a take that did not come back scored (the
-          premium-states plan, S2): the take on its panel at rest, what
-          happened and what is safe, then the one tap that can work now
-          and the doors that are left, on the shelf. */}
-      {outcome && (
-        <div data-take-outcome={outcome.cause} className="mt-4 flex flex-1 flex-col">
-          <TakeAtRest
-            audioUrl={audioUrl}
-            seconds={seconds}
-            levels={scoringWave}
-            play={outcome.play}
-            title={outcome.title}
-            body={outcome.body}
-          />
-          <FooterShelf hairline={false} className="mt-4">
-            {outcomeTap(outcome)}
-            {outcome.links.length > 0 && (
-              <div data-take-links="" className="mt-2 flex min-h-11 flex-wrap items-center justify-center gap-x-8">
-                {outcome.links.map((l) =>
-                  l.kind === "record" ? (
-                    <button key={l.label} type="button" onClick={recordNew} className="text-link">
-                      {l.label}
-                    </button>
-                  ) : l.kind === "email" ? (
-                    <a key={l.label} href={l.href} className="text-link">
-                      {l.label}
-                    </a>
-                  ) : (
-                    <Link key={l.label} href={l.href ?? backHref} className="text-link">
-                      {l.label}
-                    </Link>
-                  )
-                )}
-              </div>
-            )}
-          </FooterShelf>
-        </div>
-      )}
-
       <div
         className={`flex flex-col items-center gap-6 [@media(max-height:700px)]:gap-3 ${
-          phase === "idle" || phase === "outcome" ? "" : "flex-1 justify-center"
+          phase === "idle" ? "" : phase === "outcome" ? "flex-1" : "flex-1 justify-center"
         } ${
           /* Under 600pt the listener steps out (#412), and the room he
              leaves keeps Stop's ring clear of the wave. */
@@ -3114,19 +3139,59 @@ function RepScreen() {
           </div>
         )}
 
-        {phase === "analyzing" && (
-          <ScoringStage
-            levels={scoringWave}
-            seconds={seconds}
-            boss={config.kind === "boss"}
-            wait={wait}
-            attempt={attempt}
-            /* A game round keeps its own fact; any other take whose mic
-               went before Stop says when (#412, the premium-states plan). */
-            fact={scoringFact ?? (lost ? micLostLine(lost) : null)}
-            cutIns={waitTicks({ gameId, cutIns: waitNow?.cutIns ?? [] })}
-            leave={{ href: backHref, label: backLabel(backHref) }}
-          />
+        {/* The scoring wait, and after it a take that did not come back
+            scored (the premium-states plan, S2) on the same panel at rest:
+            one element in one place from Stop to the outcome, so the
+            failure is a continuation, never a cut (DESIGN.md "Nothing
+            teleports"; the review of that round). Under the panel at rest,
+            what happened and what is safe, then the one tap that can work
+            now and the doors that are left, on the shelf. */}
+        {(phase === "analyzing" || outcome) && (
+          <div data-take-outcome={outcome?.cause} className="flex w-full flex-1 flex-col">
+            <ScoringStage
+              levels={scoringWave}
+              seconds={seconds}
+              boss={config.kind === "boss"}
+              wait={wait}
+              attempt={attempt}
+              /* A game round keeps its own fact; any other take whose mic
+                 went before Stop says when (#412, the premium-states plan). */
+              fact={scoringFact ?? (lost ? micLostLine(lost) : null)}
+              cutIns={waitTicks({ gameId, cutIns: waitNow?.cutIns ?? [] })}
+              leave={{ href: backHref, label: backLabel(backHref) }}
+              held={takeHeld}
+              rest={outcome ? { audioUrl, play: outcome.play, title: outcome.title, body: outcome.body } : null}
+            >
+              {outcome && (
+                <FooterShelf hairline={false} className="mt-4">
+                  {outcomeTap(outcome)}
+                  {outcome.links.length > 0 && (
+                    <div data-take-links="" className="mt-2 flex min-h-11 flex-wrap items-center justify-center gap-x-7">
+                      {outcome.links.map((l) =>
+                        l.kind === "record" ? (
+                          <button key={l.label} type="button" onClick={recordNew} className="text-link">
+                            {l.label}
+                          </button>
+                        ) : l.kind === "delete" ? (
+                          <button key={l.label} type="button" data-take-delete="" onClick={deleteTake} className="text-link">
+                            {l.label}
+                          </button>
+                        ) : l.kind === "email" ? (
+                          <a key={l.label} href={l.href} className="text-link">
+                            {l.label}
+                          </a>
+                        ) : (
+                          <Link key={l.label} href={l.href ?? backHref} className="text-link">
+                            {l.label}
+                          </Link>
+                        )
+                      )}
+                    </div>
+                  )}
+                </FooterShelf>
+              )}
+            </ScoringStage>
+          </div>
         )}
 
         {/*
@@ -3419,6 +3484,25 @@ function RepScreen() {
       <p role="status" className="sr-only">
         {cutIn ?? ""}
       </p>
+      {/* What a take came to, said once (DESIGN rule 10; the review of the
+          premium-states round: the too-short line sat in no live region,
+          and the outcome's own block mounted already holding its words,
+          which VoiceOver skips). Always mounted, so a change is news. */}
+      <p role="status" data-recorder-said="" className="sr-only">
+        {outcome ? `${outcome.title}. ${outcome.body}` : phase === "idle" && underRecordLine.kind === "just" ? underRecordLine.text : ""}
+      </p>
+      {/* A deleted take, offered back (Delete this take), under the screen
+          bar: the recorder has no tab bar, and the dock over one stood on
+          Record. */}
+      {undoTake && (
+        <UndoToast
+          at="under-bar"
+          key={undoTake.key}
+          message={TAKE_DELETED}
+          onUndo={undoTake.undo}
+          onDone={() => setUndoTake((u) => (u?.key === undoTake.key ? null : u))}
+        />
+      )}
       {paywall && (
         <Paywall
           reason={paywall.reason}

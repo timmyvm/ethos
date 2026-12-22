@@ -26,6 +26,8 @@ import {
   isInFlight,
   ladder,
   outboxAll,
+  outboxDelete,
+  outboxPut,
   ownedBy,
   type OutboxRep,
 } from "./rep-outbox";
@@ -178,4 +180,41 @@ export function useSendWaiting(after: () => void): {
     [after]
   );
   return { send, sending, failed };
+}
+
+/**
+ * Delete a waiting take (the review of the premium-states round: nothing
+ * in the flow could be taken back). It leaves the outbox at once, so no
+ * flush sends it meanwhile, and the screen's undo toast offers it back
+ * for UNDO_MS (components/ui/Toast.tsx): Undo puts the same take back,
+ * its key and its audio untouched. A take being sent cannot be deleted
+ * (the request is already on its way); the row offers no Delete then.
+ */
+export function useDeleteWaiting(after: () => void): {
+  remove: (take: WaitingTake) => Promise<void>;
+  /** The take just deleted, while its Undo stands; null otherwise. */
+  undo: { key: number; put: () => Promise<void>; done: () => void } | null;
+} {
+  const [undo, setUndo] = useState<{ key: number; put: () => Promise<void>; done: () => void } | null>(null);
+  const remove = useCallback(
+    async (take: WaitingTake) => {
+      if (isInFlight(take.id)) return;
+      const rep = (await outboxAll()).find((r) => r.id === take.id);
+      if (!rep) return;
+      await outboxDelete(rep.id);
+      after();
+      const key = Date.now();
+      setUndo({
+        key,
+        put: async () => {
+          setUndo(null);
+          await outboxPut(rep);
+          after();
+        },
+        done: () => setUndo((u) => (u?.key === key ? null : u)),
+      });
+    },
+    [after]
+  );
+  return { remove, undo };
 }

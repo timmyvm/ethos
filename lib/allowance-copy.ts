@@ -49,6 +49,39 @@ export function scoredToday(used: number): string {
  */
 export const SCORED_BACK = "Ethos score back at midnight.";
 
+/**
+ * Hostile Q&A's free rounds on the same meter (the review of the
+ * premium-states round: the recorder's dots counted used while Hostile's
+ * row lit them for rounds left, so the same three dots meant opposite
+ * things on one screen). Used, out of `of` (lib/hostile.ts
+ * `HOSTILE_FREE_ROUNDS`): "2 of 3 rounds used". The window is the
+ * limiter's last 24 hours, not the day, so the count names no day.
+ */
+export function roundsUsed(used: number, of: number): string {
+  const n = Math.max(0, Math.min(of, Math.floor(used)));
+  return `${n} of ${of} rounds used`;
+}
+
+/**
+ * At Hostile's cap, when the next round opens, on the person's own clock
+ * (lib/time-label.ts `backAt`: "at 4:12 pm", "tomorrow at 4:12 pm"):
+ * "Next round tomorrow at 4:12 pm". A line on Today's row as it stands;
+ * the meter's back line adds its stop.
+ */
+export function nextRound(when: string): string {
+  return `Next round ${when}`;
+}
+
+/**
+ * The same time on a row's one line beside the meter's dots (Today's and
+ * Practice's Hostile rows), where "Next round tomorrow at 4:12 pm" runs
+ * past the column at 390: "Next tomorrow at 4:12 pm". The dots say the
+ * rounds are used; the row's name says it whole (`nextRound`).
+ */
+export function nextShort(when: string): string {
+  return `Next ${when}`;
+}
+
 /** The capped glance's door from PRO_MOMENT_DAYS on, on its own line under the meter: Settings' own words. */
 export const SEE_PREMIUM = "See Premium";
 

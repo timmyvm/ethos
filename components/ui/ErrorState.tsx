@@ -1,5 +1,7 @@
 "use client";
 
+import { problemMailto } from "@/content/settings-help";
+
 /**
  * The only way a failure reaches the user.
  *
@@ -55,6 +57,13 @@ export function ErrorState({
  * screen — the home score card, a single sparkline. A whole alert card
  * over one missing number is louder than the number.
  *
+ * Since the review of the premium-states round it is also how a screen's
+ * whole read failing is said (Today, the Log, You): one pattern, where
+ * the Log and You drew a card in other words. With `help` (where the mail
+ * says it came from, content/settings-help.ts `problemMailto`) it offers
+ * "Email us" after Try again, the support door named everywhere; never
+ * offline, where the cause is the phone's.
+ *
  * The retry's hit area reaches 13px above and below and 8px to each
  * side (lessons-17), a 44px target on an 18px line, so the line keeps
  * its height where it stands in for a 48px button.
@@ -62,22 +71,31 @@ export function ErrorState({
 export function ErrorLine({
   children,
   onRetry,
+  help = null,
   className = "",
 }: {
   children: React.ReactNode;
   onRetry: () => void;
+  /** problemMailto's `where` for Email us; null leaves it off. */
+  help?: string | null;
   className?: string;
 }) {
+  const link =
+    "relative font-semibold text-stone-600 underline underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-[13px] after:content-['']";
   return (
-    <p role="alert" className={`text-caption text-stone-500 ${className}`}>
+    <p role="alert" data-error-line="" className={`text-caption text-stone-500 ${className}`}>
       {children}{" "}
-      <button
-        type="button"
-        onClick={onRetry}
-        className="relative font-semibold text-stone-600 underline underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-[13px] after:content-['']"
-      >
+      <button type="button" onClick={onRetry} className={link}>
         Try again
       </button>
+      {help && (
+        <>
+          {" "}
+          <a href={problemMailto(help)} data-error-email="" className={`${link} ml-3`}>
+            Email us
+          </a>
+        </>
+      )}
     </p>
   );
 }

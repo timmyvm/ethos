@@ -105,26 +105,23 @@ export function hostileAllowance(
   };
 }
 
-/** A wait in words, as the limiter's own lines say one: "about 5 hours", "about 20 minutes". */
-export function aboutWait(seconds: number): string {
+/** A wait in words, rounded up so the line is never early: "15 hours", "an hour", "40 minutes", "a minute". */
+export function withinWait(seconds: number): string {
   const mins = Math.max(1, Math.ceil(seconds / 60));
-  if (mins >= 90) return `about ${Math.ceil(mins / 60)} hours`;
-  return mins > 1 ? `about ${mins} minutes` : "a minute";
+  if (mins > 60) return `${Math.ceil(mins / 60)} hours`;
+  if (mins === 60) return "an hour";
+  return mins > 1 ? `${mins} minutes` : "a minute";
 }
 
-/** Before the take, on the claim card and Today's tile: "3 free today". */
-export function hostileLeftLine(left: number): string {
-  return `${left} free today`;
-}
-
-/** At the cap, where the count stood: "Next in about 5 hours". */
-export function hostileNextLine(seconds: number): string {
-  return `Next in ${aboutWait(seconds)}`;
-}
-
-/** The cap, said whole: by the server's refusal, and over the screen's disabled Record. */
+/**
+ * The cap, said whole by the server's refusal (app/api/hostile), which
+ * cannot know the device's clock or its day. The screen says its own
+ * from the same count (the allowance meter: "3 of 3 rounds used", "Next
+ * round tomorrow at 4:12 pm"); this line names no day, since the window
+ * is the last 24 hours, and no "about".
+ */
 export function hostileCapLine(seconds: number, cap: number = HOSTILE_FREE_ROUNDS): string {
-  return `That's today's ${cap} rounds. Next in ${aboutWait(seconds)}.`;
+  return `All ${cap} free rounds are used. The next one opens within ${withinWait(seconds)}.`;
 }
 
 /* ------------------------------------------------------------------ */
@@ -162,11 +159,13 @@ export interface HostileFailure {
  * The failure's words (the ledger's register: what happened, what is
  * safe, what to do). Never the network's own words: "Failed to fetch" is
  * a browser's, not Ethos's. Offline is the phone's to know
- * (`navigator.onLine`); anything else is the server not answering, unless
- * the server answered in words written to be shown (`said`: a limit, a
- * take too long), which are said as they came.
+ * (`navigator.onLine`); then the server that answered with a failure (a
+ * 5xx: `failed`, "Ethos's server failed") or never answered at all
+ * ("The server didn't answer"), unless the server answered in words
+ * written to be shown (`said`: a limit, a take too long), which are said
+ * as they came.
  */
-export function hostileFailure(p: { at: HostileFailedAt; answer: boolean; offline: boolean; said?: string | null }): HostileFailure {
+export function hostileFailure(p: { at: HostileFailedAt; answer: boolean; offline: boolean; said?: string | null; failed?: boolean }): HostileFailure {
   const waiting = p.offline ? "Waiting for a connection" : null;
   if (p.at === "verdict") {
     return {
@@ -184,7 +183,7 @@ export function hostileFailure(p: { at: HostileFailedAt; answer: boolean; offlin
     title: "Not sent",
     body: p.offline
       ? `You're offline. Your ${what} is still on this screen, so send it again once you're back.`
-      : (p.said ?? `The server didn't answer. Send it again, or record a new ${what}.`),
+      : (p.said ?? `${p.failed ? "Ethos's server failed." : "The server didn't answer."} Send it again, or record a new ${what}.`),
     held: `Your ${what}`,
     tap: "Send it again",
     waiting,

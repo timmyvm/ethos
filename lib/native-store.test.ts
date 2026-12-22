@@ -509,6 +509,13 @@ describe("what the server read of the purchase (plan 5.3)", () => {
     expect(out).toEqual({ status: "on", trial: paid });
   });
 
+  /* The review: Apple completed it and the server refused it; never "check the payment method". */
+  it("a transaction the server refuses (422) is its own outcome, finished, never a failed payment", async () => {
+    answers = [{ status: 422, body: { error: "This purchase couldn't be verified." } }];
+    expect(await buyPremium(ACCOUNT)).toEqual({ status: "refused" });
+    expect(finished()).toEqual(["2000000001"]);
+  });
+
   it("a route that sends no trial (v1's server, or before WP2) answers exactly v1's { status: on }", async () => {
     answers = [{ status: 200, body: { premium: true, plan: null } }];
     const out = await buyPremium(ACCOUNT);
@@ -603,7 +610,7 @@ describe("a purchase, end to end (design.md A4)", () => {
 
   it("finishes a 422, which can never be Premium and would come back on every start", async () => {
     answers = [{ status: 422, body: {} }];
-    expect((await buyPremium(ACCOUNT)).status).toBe("failed");
+    expect((await buyPremium(ACCOUNT)).status).toBe("refused");
     expect(finished()).toEqual(["2000000001"]);
   });
 

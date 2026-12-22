@@ -22,7 +22,14 @@ import { ensureSession, sessionToken } from "@/lib/supabase-browser";
 import { problemMailto } from "@/content/settings-help";
 import { ScoringWave } from "@/components/ScoringWave";
 import { clock } from "@/lib/say";
-import { ACTION_CLASS, DISABLED_CLASS } from "@/lib/ui";
+import { ACTION_CLASS, DISABLED_CLASS, WAITING_TAP_CLASS } from "@/lib/ui";
+import { AllowanceMeter } from "@/components/ui/Allowance";
+import { TakeAtRest } from "@/components/rep/TakeAtRest";
+import { PremiumDoor } from "@/components/PremiumMark";
+import { Paywall } from "@/components/LazyPaywall";
+import { SEE_PREMIUM, nextRound, roundsUsed } from "@/lib/allowance-copy";
+import { backAt, useClockLabel } from "@/lib/time-label";
+import { usePaywallReturn } from "@/lib/use-paywall-return";
 import { useBackFrom } from "@/lib/use-back-from";
 import {
   ANSWER_SECONDS,
@@ -31,11 +38,10 @@ import {
   HOSTILE_ROUNDS,
   HOSTILE_TAKE_ID,
   TAKE_SECONDS,
+  HOSTILE_FREE_ROUNDS,
   claimOfTheDay,
   hostileAllowance,
-  hostileCapLine,
   hostileFailure,
-  hostileLeftLine,
   type HostileFailedAt,
   type HostilePrompt,
 } from "@/lib/hostile";
@@ -76,9 +82,12 @@ import type { AnalyzeResponse } from "@/app/api/analyze/route";
  * #478 opens it as well as Practice (`?from=today`).
  *
  * Free for everyone since #478: a free account has three rounds in any
- * 24 hours, said on the claim card before the take ("2 free today"), and
- * at the cap Record stands disabled under one plain line saying when the
- * next opens. The server holds the count (app/api/hostile).
+ * 24 hours, said under Record my take before the take on the allowance
+ * meter the recorder counts its scores with (components/ui/Allowance.tsx:
+ * "1 of 3 rounds used"; the review of the premium-states round), and at
+ * the cap Record stands disabled over "3 of 3 rounds used" and "Next round
+ * tomorrow at 4:12 pm.", with See Premium under it, as the capped glance
+ * has. The server holds the count (app/api/hostile).
  */
 
 /** When "You said" starts landing, after the screen arrives. */
@@ -107,7 +116,8 @@ const STAMP_EASE = "cubic-bezier(0.55, 0, 0.85, 0.35)";
  * words, never the network's (lib/hostile.ts `hostileFailure`).
  */
 class NotSent extends Error {
-  constructor(readonly said: string | null) {
+  /** `said`: the server's own sentence to show; `failed`: the server answered, with a failure (never "didn't answer"). */
+  constructor(readonly said: string | null, readonly failed = true) {
     super("not sent");
   }
 }
@@ -196,15 +206,8 @@ export default function HostilePage() {
   const serverHeld = serverNext !== null && serverNext > nowMs;
   /** The free plan at its cap: Record stands disabled under the plain line. */
   const capped = premium !== true && (serverHeld || (premium === false && allowance?.left === 0));
-  /** Seconds until the next round opens, at the cap. */
-  const waitS = capped
-    ? Math.max(
-        60,
-        Math.round(
-          (Math.max(serverHeld ? serverNext! : 0, allowance?.nextAt?.getTime() ?? 0) - nowMs) / 1000
-        )
-      )
-    : 0;
+  /** When the next round opens, at the cap: the later of the server's word and the count's. */
+  const nextAtMs = capped ? Math.max(serverHeld ? serverNext! : 0, allowance?.nextAt?.getTime() ?? 0, nowMs + 60_000) : 0;
   useEffect(() => {
     if (!capped) return;
     const t = window.setInterval(() => setTick((n) => n + 1), 60_000);
@@ -233,6 +236,17 @@ export default function HostilePage() {
   const failedAt = useRef<HostileFailedAt | null>(null);
   /** The server's own sentence for a refused send, where it wrote one to be shown. */
   const [failSaid, setFailSaid] = useState<string | null>(null);
+  /** The server answered the failed send, with a failure: said as that, never "didn't answer". */
+  const [failAnswered, setFailAnswered] = useState(false);
+  /** The take that didn't send, playable on its panel at rest (an object URL of `lastBlob`). */
+  const [heldUrl, setHeldUrl] = useState<string | null>(null);
+  useEffect(() => () => {
+    if (heldUrl) URL.revokeObjectURL(heldUrl);
+  }, [heldUrl]);
+  /** The capped lobby's See Premium opens the sheet over it; a return from the sheet's account doors reopens it (paywall=1). */
+  const [paywall, setPaywall] = useState(false);
+  usePaywallReturn(() => setPaywall(true));
+  const clockLabel = useClockLabel();
   /** Whether the phone says it is online: offline, the failure's tap waits for a connection. */
   const [online, setOnline] = useState(true);
   useEffect(() => {
@@ -458,6 +472,8 @@ export default function HostilePage() {
         haptic("error");
         failedAt.current = "send";
         setFailSaid(e instanceof NotSent ? e.said : null);
+        setFailAnswered(e instanceof NotSent && e.failed);
+        setHeldUrl(lastBlob.current ? URL.createObjectURL(lastBlob.current) : null);
         setPhase("error");
       }
     },
@@ -502,7 +518,7 @@ export default function HostilePage() {
         verdict?: VerdictView;
         error?: string;
       } | null;
-      if (!res.ok || !data?.verdict) throw new NotSent(null);
+      if (!res.ok || !data?.verdict) throw new NotSent(null, true);
       setVerdict(data.verdict);
       // No haptic and no sound here: the rows are a model's read (F8).
       setPhase("verdict");
@@ -702,7 +718,7 @@ export default function HostilePage() {
      verdict that didn't come back; offline, the tap waits for a
      connection and no one is offered by email for what is the phone's. */
   const failure = failedAt.current
-    ? hostileFailure({ at: failedAt.current, answer: take.current !== null, offline: !online, said: failSaid })
+    ? hostileFailure({ at: failedAt.current, answer: take.current !== null, offline: !online, said: failSaid, failed: failAnswered })
     : null;
   /** What the failure screen still holds: the recording that didn't send, or every one the server took. */
   const keptTakes = failedAt.current === "verdict" ? sentTakes.current : lastTake.current ? [lastTake.current] : [];
@@ -827,18 +843,13 @@ export default function HostilePage() {
             </div>
             {/* The one rule that changes how you answer, at reading
                 size rather than in a caps rider (modes-25). The free
-                plan's allowance shares its line, counted in words and
-                said before the take (modes-6). No tier mark beside it
-                since #494: Hostile is free for every plan (#478), and a
-                PREMIUM chip after "3 free today" sold a tier the round
-                does not need. */}
+                plan's allowance is said before the take (modes-6) on the
+                recorder's own meter under Record my take since the review
+                of the premium-states round. No tier mark on the card
+                (#494): Hostile is free for every plan (#478); the door to
+                Premium stands only at the cap, under its count. */}
             <div className="mt-2 flex min-h-6 items-center justify-between gap-3">
               <p className="text-caption text-stone-500">Argue either side.</p>
-              {premium === false && allowance && (
-                <p className="arrive shrink-0 text-caption tabular-nums text-stone-500">
-                  {hostileLeftLine(capped ? 0 : allowance.left)}
-                </p>
-              )}
             </div>
           </section>
 
@@ -867,13 +878,6 @@ export default function HostilePage() {
               offer): the shelf holds it at one y whatever the claim's
               length, and it clears the home indicator itself. */}
           <FooterShelf hairline={false}>
-            {/* The free plan's cap (#478): one plain line over the tap,
-                which stands disabled until the next round opens. */}
-            {capped && (
-              <p role="status" className="arrive mb-3 text-center text-caption text-balance text-stone-500">
-                {hostileCapLine(waitS)}
-              </p>
-            )}
             <button
               type="button"
               onClick={() => void startRecording()}
@@ -883,7 +887,30 @@ export default function HostilePage() {
               Record my take
               {!capped && <TapTick moment="primary" />}
             </button>
+            {/* The free plan's rounds on the recorder's own meter (the
+                review of the premium-states round: one pattern, used, on
+                every screen that counts): under the tap, as the recorder's
+                stands under Record. At the cap, when the next round opens
+                on this device's clock, and the door past the cap. */}
+            {((premium === false && allowance) || capped) && (
+              <div role="status" className="mt-2 flex flex-col items-center">
+                <AllowanceMeter
+                  className="arrive"
+                  used={capped ? HOSTILE_FREE_ROUNDS : HOSTILE_FREE_ROUNDS - (allowance?.left ?? HOSTILE_FREE_ROUNDS)}
+                  of={HOSTILE_FREE_ROUNDS}
+                  count={roundsUsed(capped ? HOSTILE_FREE_ROUNDS : HOSTILE_FREE_ROUNDS - (allowance?.left ?? HOSTILE_FREE_ROUNDS), HOSTILE_FREE_ROUNDS)}
+                  back={capped}
+                  backLine={`${nextRound(backAt(new Date(nextAtMs), new Date(nowMs), clockLabel))}.`}
+                />
+                {capped && (
+                  <button type="button" data-hostile-premium="" onClick={() => setPaywall(true)} className="text-link mt-1.5 text-plum-700">
+                    <PremiumDoor>{SEE_PREMIUM}</PremiumDoor>
+                  </button>
+                )}
+              </div>
+            )}
           </FooterShelf>
+          {paywall && <Paywall reason="Hostile Q&A" onClose={() => setPaywall(false)} />}
         </>
       )}
 
@@ -1224,43 +1251,54 @@ export default function HostilePage() {
               and the tap does the one thing that can work. */}
           <p className="eyebrow mt-4">Hostile Q&amp;A</p>
           <h1 className="font-display mt-1.5 text-title text-balance">{prompt.claim}</h1>
-          <section
-            aria-label={`${failure.held}, ${keptTakes.map((t) => clock(t.seconds)).join(", ")}`}
-            data-look="hostile-held"
-            className="topic-card scoring-panel mt-5 flex min-h-[148px] flex-1 flex-col justify-between overflow-hidden rounded-sheet px-5 pt-5 pb-4"
-          >
-            {keptTakes.length > 1 ? (
-              /* The verdict's round: every recording the server holds, as
-                 the lobby says the round's shape (three figures, their labels). */
-              <dl aria-hidden className="grid grid-cols-3 gap-3">
-                {keptTakes.map((t, i) => (
-                  <div key={i} className="flex flex-col-reverse">
-                    <dt className="eyebrow topic-eyebrow mt-1">{i === 0 ? "Your take" : `Answer ${i}`}</dt>
-                    <dd className="font-display text-num-m tabular-nums figures-fixed text-ink">{clock(t.seconds)}</dd>
-                  </div>
-                ))}
-              </dl>
-            ) : (
-              <div aria-hidden>
-                <div className="eyebrow topic-eyebrow">{failure.held}</div>
-                <div className="font-display mt-1.5 text-num-l tabular-nums figures-fixed text-ink">
-                  {clock(keptTakes[0]?.seconds ?? 0)}
-                </div>
-              </div>
-            )}
-            {/* The take's own trace, at rest: the recording, kept. The panel
-                takes the screen's free height (no band of bare ground over
-                the shelf, DESIGN rule 7), and the trace takes the panel's. */}
-            <div aria-hidden className="relative -mx-1 mt-3 max-h-[200px] min-h-10 flex-1">
-              <div className="absolute inset-0 flex items-center">
-                <ScoringWave levels={keptTakes.flatMap((t) => t.levels)} height="100%" still />
+          {failedAt.current === "send" ? (
+            /* A take or an answer that didn't send: the recorder's own
+               object for the same moment (components/rep/TakeAtRest.tsx;
+               the review of the premium-states round), "Recorded", its
+               length at the hero size, its wave at rest and Play on the
+               take itself, then the title and what happened. */
+            <div data-look="hostile-failure" className="mt-5 flex flex-1 flex-col">
+              <div data-look="hostile-held" className="flex flex-1 flex-col">
+                <TakeAtRest
+                  audioUrl={heldUrl}
+                  seconds={keptTakes[0]?.seconds ?? 0}
+                  levels={keptTakes[0]?.levels ?? []}
+                  play="Play"
+                  title={failure.title}
+                  body={failure.body}
+                />
               </div>
             </div>
-          </section>
-          <div role="alert" data-look="hostile-failure" className="mt-5">
-            <h2 className="font-display text-detail">{failure.title}</h2>
-            <p className="mt-1 text-body text-pretty text-stone-500">{failure.body}</p>
-          </div>
+          ) : (
+            <>
+              {/* The verdict's round: every recording the server holds, as
+                  the lobby says the round's shape (three figures, their
+                  labels), on the same warm panel. */}
+              <section
+                aria-label={`${failure.held}, ${keptTakes.map((t) => clock(t.seconds)).join(", ")}`}
+                data-look="hostile-held"
+                className="topic-card scoring-panel mt-5 flex min-h-[148px] flex-1 flex-col justify-between overflow-hidden rounded-sheet px-5 pt-5 pb-4"
+              >
+                <dl aria-hidden className="grid grid-cols-3 gap-3">
+                  {keptTakes.map((t, i) => (
+                    <div key={i} className="flex flex-col-reverse">
+                      <dt className="label-data topic-eyebrow mt-1">{i === 0 ? "Your take" : `Answer ${i}`}</dt>
+                      <dd className="font-display text-num-m tabular-nums figures-fixed text-ink">{clock(t.seconds)}</dd>
+                    </div>
+                  ))}
+                </dl>
+                <div aria-hidden className="relative -mx-1 mt-3 max-h-[200px] min-h-10 flex-1">
+                  <div className="absolute inset-0 flex items-center">
+                    <ScoringWave levels={keptTakes.flatMap((t) => t.levels)} height="100%" still />
+                  </div>
+                </div>
+              </section>
+              <div data-look="hostile-failure" className="mt-5">
+                <FocusTitle>{failure.title}</FocusTitle>
+                <p className="mt-1 text-body text-pretty text-stone-600">{failure.body}</p>
+              </div>
+            </>
+          )}
           {micBlocked && (
             <div className="mt-4">
               <PermissionHelp video={false} missing={false} />
@@ -1274,7 +1312,7 @@ export default function HostilePage() {
               data-look="hostile-retry"
               onClick={retryFailed}
               aria-disabled={failure.waiting ? true : undefined}
-              className={`${ACTION_CLASS} ${DISABLED_CLASS}`}
+              className={failure.waiting ? WAITING_TAP_CLASS : ACTION_CLASS}
             >
               {failure.waiting ?? failure.tap}
               {!failure.waiting && <TapTick moment="primary" />}
@@ -1297,7 +1335,25 @@ export default function HostilePage() {
         </>
       )}
 
+      {/* What a failed step came to, said once (DESIGN rule 10; the review
+          of the premium-states round): always mounted, so a change is news. */}
+      <p role="status" data-hostile-said="" className="sr-only">
+        {phase === "error" && failure ? `${failure.title}. ${failure.body}` : ""}
+      </p>
     </main>
+  );
+}
+
+/** A failure's title, which takes the focus as it lands (tabIndex -1, no ring), so a screen reader starts there. */
+function FocusTitle({ children }: { children: string }) {
+  const ref = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    ref.current?.focus({ preventScroll: true });
+  }, [children]);
+  return (
+    <h2 ref={ref} tabIndex={-1} className="detail-head text-balance outline-none">
+      {children}
+    </h2>
   );
 }
 

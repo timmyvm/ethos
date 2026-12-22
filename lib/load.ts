@@ -76,3 +76,16 @@ export function readFailure(subject: string): { title: string; body: string } {
         body: "The server didn't answer. Your recordings are safe.",
       };
 }
+
+/**
+ * A screen's failed read as one line (components/ui/ErrorState.tsx
+ * `ErrorLine`, the pattern Today, the Log and You share since the review
+ * of the premium-states round): the title alone, "The log didn't load.",
+ * with Try again after it, and Email us while the device is online (a
+ * read failing offline is the phone's to fix, so no one is offered).
+ * `where` is what the support mail says it came from.
+ */
+export function readFailureLine(subject: string, where: string): { line: string; help: string | null } {
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false;
+  return { line: `${readFailure(subject).title}.`, help: offline ? null : where };
+}

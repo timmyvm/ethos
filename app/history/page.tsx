@@ -7,7 +7,7 @@ import { PremiumDoor } from "@/components/PremiumMark";
 import { Paywall } from "@/components/LazyPaywall";
 import type { PaywallAsk } from "@/components/Paywall";
 import { SkeletonLogStage, SkeletonRegion } from "@/components/ui/Skeleton";
-import { ErrorState } from "@/components/ui/ErrorState";
+import { ErrorLine } from "@/components/ui/ErrorState";
 import {
   fetchProfile,
   fetchRepSpine,
@@ -22,7 +22,7 @@ import { useRevalidate } from "@/lib/use-revalidate";
 import { useStill, useWarm } from "@/lib/use-warm";
 import { FREE_DAYS } from "@/lib/allowance-copy";
 import { limit } from "@/lib/entitlement";
-import { readable, readFailure } from "@/lib/load";
+import { readable, readFailureLine } from "@/lib/load";
 import { bestRecording, dayWords, logList, recordingTopic } from "@/lib/log";
 import { poolHere } from "@/lib/pool";
 import { ACTION_CLASS } from "@/lib/ui";
@@ -34,8 +34,10 @@ import { LogStage } from "@/components/log/LogStage";
 import { AiConsentGate } from "@/components/AiConsentGate";
 import { OutboxLandedToast } from "@/components/OutboxRetry";
 import { LANDED_EVENT, type Landing } from "@/lib/rep-outbox";
-import { WAITING_NAME } from "@/lib/home-modes";
-import { useSendWaiting, useWaitingTakes } from "@/lib/waiting-takes";
+import { WAITING_DELETE, WAITING_LINE, waitingAction, waitingState } from "@/lib/home-modes";
+import { useDeleteWaiting, useSendWaiting, useWaitingTakes } from "@/lib/waiting-takes";
+import { UndoToast } from "@/components/ui/Toast";
+import { TAKE_DELETED } from "@/lib/take-outcome";
 
 /** Rows whose number counts in as it lands: more than a first screen holds. */
 const COUNTED_ROWS = 8;
@@ -135,6 +137,17 @@ export default function HistoryPage() {
   const waitingRead = useWaitingTakes(poolHere);
   const refreshWaiting = waitingRead.refresh;
   const sendTap = useSendWaiting(refreshWaiting);
+  const deleteTap = useDeleteWaiting(refreshWaiting);
+  /* The newest waiting take, said as Today says it (lib/home-modes.ts waitingState): one function, both screens. */
+  const waitingTake = waitingRead.takes?.[0] ?? null;
+  const waitingNow = waitingTake
+    ? waitingState({
+        sending: waitingTake.sending || sendTap.sending === waitingTake.id,
+        consent: waitingTake.consent,
+        online: waitingRead.online,
+        failed: sendTap.failed === waitingTake.id,
+      })
+    : null;
   const [landedId, setLandedId] = useState<string | null>(null);
   useEffect(() => {
     const landed = (e: Event) => {
@@ -196,11 +209,10 @@ export default function HistoryPage() {
       <main className="px-5 pb-[var(--nav-clear)] pt-7">
         <ScreenHeader title="Log" />
         <LogSwitch view={view} onChange={setView} />
-        <ErrorState
-          className="mt-5"
-          {...readFailure("The log")}
-          onRetry={() => void load()}
-        />
+        {/* One line, Today's pattern (the review of the premium-states round). */}
+        <ErrorLine className="arrive mt-5" onRetry={() => void load()} help={readFailureLine("The log", "the Log, a read that failed").help}>
+          {readFailureLine("The log", "the Log, a read that failed").line}
+        </ErrorLine>
       </main>
     );
   }
@@ -275,25 +287,36 @@ export default function HistoryPage() {
         />
       </div>
 
-      {waitingRead.takes?.[0] && (
-        /* The take waiting to send, over the list it will join (S4). */
-        <div className="arrive mt-5">
+      {waitingTake && waitingNow && (
+        /* The take waiting to send, over the list it will join (S4), in
+           Today's words for its state, its name starting with what its
+           tap does, and its Delete at the row's end. */
+        <div className="arrive relative mt-5">
           <LogRow
             first
             pending
-            title={waitingRead.takes[0].topic}
+            title={waitingTake.topic}
             meta={
-              sendTap.sending === waitingRead.takes[0].id || waitingRead.takes[0].sending
-                ? "Sending now"
-                : WAITING_NAME
+              <span key={waitingNow} className="arrive">
+                {WAITING_LINE[waitingNow]}
+              </span>
             }
             index={null}
-            label={`${waitingRead.takes[0].topic}, ${WAITING_NAME}. Not sent yet`}
-            onTap={() => {
-              const take = waitingRead.takes?.[0];
-              if (take) void sendTap.send(take);
-            }}
+            label={`${waitingAction(waitingTake, waitingNow)}. ${waitingTake.topic}`}
+            onTap={() => void sendTap.send(waitingTake)}
+            room={waitingNow !== "sending"}
           />
+          {waitingNow !== "sending" && (
+            <button
+              type="button"
+              aria-label={`${WAITING_DELETE} this take`}
+              data-waiting-delete=""
+              onClick={() => void deleteTap.remove(waitingTake)}
+              className="text-link absolute top-1/2 right-0 -translate-y-1/2"
+            >
+              {WAITING_DELETE}
+            </button>
+          )}
         </div>
       )}
 
@@ -377,6 +400,9 @@ export default function HistoryPage() {
       {/* A held take landing says so once (S4); a waiting take held for
           the yes asks through the recorder's own gate. */}
       <OutboxLandedToast />
+      {deleteTap.undo && (
+        <UndoToast key={deleteTap.undo.key} message={TAKE_DELETED} onUndo={() => void deleteTap.undo?.put()} onDone={deleteTap.undo.done} />
+      )}
       <AiConsentGate place="recorder" stay />
     </main>
   );

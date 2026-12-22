@@ -1,4 +1,5 @@
 import { DemosArt } from "@/components/DemosArt";
+import { Unknown } from "@/components/ui/Unknown";
 import { EthosScore } from "@/components/ui/EthosScore";
 import { HeroStage } from "@/components/ui/HeroStage";
 import { TrendMark } from "@/components/ui/TrendMark";
@@ -149,9 +150,9 @@ export function LogStage({
  */
 function NoScoreYet() {
   return (
-    <span role="img" aria-label="No score yet" data-no-score className="stage-ink font-display log-number mt-1 flex items-baseline font-extrabold">
+    <span data-no-score className="stage-ink font-display log-number mt-1 flex items-baseline font-extrabold">
       <span aria-hidden>{"\u200b"}</span>
-      <span aria-hidden className="inline-block h-1 w-16 rounded-full bg-current opacity-30" />
+      <Unknown size="l" label="No score yet" />
     </span>
   );
 }

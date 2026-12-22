@@ -12,7 +12,7 @@ import { useYouAvatar } from "@/components/you/Avatar";
 import { PremiumHave } from "@/components/premium/PremiumHave";
 import { PremiumDoor, PremiumMark } from "@/components/PremiumMark";
 import { CountUp } from "@/components/CountUp";
-import { ErrorLine, ErrorState } from "@/components/ui/ErrorState";
+import { ErrorLine } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Paywall } from "@/components/LazyPaywall";
 import type { PaywallAsk } from "@/components/Paywall";
@@ -56,7 +56,7 @@ import { localSessionState } from "@/lib/auth";
 import { useRevalidate } from "@/lib/use-revalidate";
 import { useStill, useWarm } from "@/lib/use-warm";
 import { barLabel, bestFlame, levelLine, reachLineFor, streakFlame, xpStanding, type Flame } from "@/lib/xp";
-import { readable, readFailure, withTimeout } from "@/lib/load";
+import { readable, readFailureLine, withTimeout } from "@/lib/load";
 import { cleanName, MAX_NAME, readOnboarding, type OnboardingState } from "@/lib/answers";
 import { ROAD_INVITE, ROAD_INVITE_STEP } from "@/lib/onboarding";
 import { syncOnboarding } from "@/lib/answers-sync";
@@ -600,11 +600,10 @@ export default function YouPage() {
     return (
       <main className="px-5 pb-[var(--nav-clear)] pt-7">
         {header}
-        <ErrorState
-          className="mt-5"
-          {...readFailure("Your numbers")}
-          onRetry={() => void load()}
-        />
+        {/* One line, Today's pattern (the review of the premium-states round). */}
+        <ErrorLine className="arrive mt-5" onRetry={() => void load()} help={readFailureLine("Your numbers", "You, a read that failed").help}>
+          {readFailureLine("Your numbers", "You, a read that failed").line}
+        </ErrorLine>
       </main>
     );
   }

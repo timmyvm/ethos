@@ -177,7 +177,7 @@ for (const theme of ["light", "dark"]) {
        the pin still holds the card's colour on the card and catches a
        tinted ground or a coloured box anywhere under it, which is what
        Timothy's "all the cards" were. */
-    const art = [...document.querySelectorAll("main .home-mode-art, main .home-mode-name, main .home-pips")].map((el) =>
+    const art = [...document.querySelectorAll("main .home-mode-art, main .home-mode-name, main [data-meter-dots]")].map((el) =>
       el.getBoundingClientRect()
     );
     const inArt = (x, y) => art.some((r) => x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 4 && y <= r.bottom + 4);

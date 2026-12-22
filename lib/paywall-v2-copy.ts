@@ -155,7 +155,18 @@ export const MONEY_COPY = {
   emailUs: "Email us",
   /** Ask to Buy's tap: the sheet closes; a second purchase is never invited. */
   done: "Done",
+  /**
+   * Apple completed the purchase and Ethos's server refused it (400,
+   * 422; lib/native-store.ts `refused`): the kept panel's recipe, headed
+   * with what the phone knows, and the one thing that can help now, a
+   * person. No Subscribe, so a second purchase is never invited.
+   */
+  refusedHead: "Apple took the purchase and Ethos couldn't confirm it",
+  refused: "Email us with the time you bought it.",
 } as const;
+
+/** The refused state's Email us (content/settings-help.ts problemMailto). */
+export const MONEY_REFUSED_HELP = "Premium purchase refused";
 
 /** What a line in the sheet's one status slot (S5) says, and whether it offers a person to email (problemMailto's `where`). */
 export interface MoneyLine {
@@ -170,7 +181,17 @@ export interface MoneyLine {
 export const MONEY_KEPT_HELP = "Premium purchase not confirmed";
 
 export const MONEY_LINES = {
-  /** StoreKit refused the purchase (not a cancel, which says nothing). Advice, never a cause the phone can't know. */
+  /**
+   * StoreKit's network error, or a phone that says it is offline: the
+   * App Store never took it. Not a payment problem, so never the payment
+   * method; the phone's own, so no one to email.
+   */
+  offline: {
+    text: "You're offline, so the App Store didn't take the purchase. Try again once you're back.",
+    alert: true,
+    help: null,
+  },
+  /** StoreKit refused the purchase (not a cancel, which says nothing, nor the network). Advice, never a cause the phone can't know. */
   failed: {
     text: "The App Store didn't complete the purchase. Check the payment method in your Apple Account, then try again.",
     alert: true,
@@ -206,6 +227,16 @@ export const MONEY_LINES = {
     help: null,
   },
 } as const satisfies Record<string, MoneyLine>;
+
+/**
+ * The line for a purchase StoreKit did not complete, by its cause: the
+ * network (StoreKit's network error, or `navigator.onLine` false), which
+ * is the phone's, or anything else, the payment-method advice.
+ */
+export function buyFailedLine(message: string | null | undefined, online: boolean): MoneyLine {
+  const net = /network|internet|offline|connection|connect\b|not connected/i.test(message ?? "");
+  return !online || net ? MONEY_LINES.offline : MONEY_LINES.failed;
+}
 
 /**
  * A line that says "or email us." carries its door in those words: the
@@ -290,7 +321,7 @@ export function cancelAnswer(trialOffered: boolean): string {
  * `kept`: Apple took the purchase and the server has not confirmed it
  * (the B04 finding), its own state, as `other` is, never the sell shelf.
  */
-export type ShelfKind = "sell" | "other" | "account" | "have" | "inPaid" | "inTrial" | "kept";
+export type ShelfKind = "sell" | "other" | "account" | "have" | "inPaid" | "inTrial" | "kept" | "refused";
 
 /**
  * The trial's dates as the sheet says them (the timeline, the line under

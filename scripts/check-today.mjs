@@ -11,7 +11,8 @@
  *    the card, each one link (to /hostile and /boss, both `?from=today`)
  *    ending in the house Disclosure, the marks on one left edge, the
  *    names in their tones, what each is about now and one line (rounds
- *    left with as many pips lit, or when the next opens; Read it, explain
+ *    used on the allowance meter's dots, "1 of 3 rounds used", or when
+ *    the next opens, "Next round tomorrow at 4:12 pm"; Read it, explain
  *    it, or Done this week); at 390 and 430 both stand on the first
  *    screen, clear of the nav. The weekly boss's back names Today and
  *    returns there. Each row's name, subject and line hold together,
@@ -56,7 +57,8 @@
  *    roulette it opens: its way back, in Another topic's place, clear of
  *    the bar by the same 4px, with every topic inside the reel's window.
  * 8. A failed read (the premium-states plan, B05): one line, "Your
- *    streak and numbers didn't load." with Try again, under the date and
+ *    numbers didn't load." with Try again and Email us (the line You and
+ *    the Log say too, the review round), under the date and
  *    greeting on the first screen at 390x844 and nowhere else; the
  *    streak chip stays with a dash; the greeting keeps the name.
  *
@@ -211,8 +213,16 @@ for (const theme of ["light", "dark"]) {
             lineTop: a.querySelector(".home-mode-line")?.getBoundingClientRect().top ?? 0,
             lineEnd: a.querySelector(".home-mode-line")?.getBoundingClientRect().bottom ?? 0,
             nameTop: name?.getBoundingClientRect().top ?? 0,
-            pips: a.querySelectorAll(".home-pip").length,
-            lit: a.querySelectorAll(".home-pip[data-on]").length,
+            /* Hostile's rounds on the allowance meter's own dots (components/ui/Allowance.tsx). */
+            pips: a.querySelectorAll(".allowance-dot").length,
+            lit: a.querySelectorAll(".allowance-dot[data-used]").length,
+            /* What the meter's ink means: a used dot is the ink, a free one the ink at 13%. */
+            dotInk: (() => {
+              const used = a.querySelector(".allowance-dot[data-used]");
+              const free = a.querySelector(".allowance-dot:not([data-used])");
+              const ink = getComputedStyle(document.documentElement).getPropertyValue("--color-ink").trim();
+              return { used: used ? getComputedStyle(used).backgroundColor : null, free: free ? getComputedStyle(free).backgroundColor : null, ink };
+            })(),
             label: a.getAttribute("aria-label") ?? "",
             links: a.querySelectorAll("a, button").length,
             disclosure: !!a.querySelector(':scope > svg path[d="m1.5 1.5 5 5.5-5 5.5"]'),
@@ -240,11 +250,19 @@ for (const theme of ["light", "dark"]) {
       modes.rows.length === 2 &&
         h.name === "Hostile Q&A" && b.name === "Weekly boss" && h.toned && b.toned &&
         h.subject.length > 4 && b.subject.length > 4 &&
-        /^(\d free today|Next in .+)$/.test(h.line) && h.pips === 3 && (h.lit === Number(h.line.match(/^(\d) free/)?.[1] ?? 0)) &&
+        /^(\d of 3 rounds used|Next .+)$/.test(h.line) && h.pips === 3 && (h.lit === (h.line.startsWith("Next ") ? 3 : Number(h.line.match(/^(\d) of 3/)?.[1] ?? -1))) &&
         /^(Read it, explain it|Done this week)$/.test(b.line) && b.pips === 0 &&
         h.label.startsWith("Hostile Q&A.") && h.label.includes(h.subject) &&
-        b.label.startsWith("Weekly boss.") && b.label.includes(b.subject),
-      `"${h?.name}" "${h?.subject}" / "${h?.line}" ${h?.lit}/${h?.pips}; "${b?.name}" "${b?.subject}" / "${b?.line}"`
+        /* The boss's subject reads "Topic: El Niño" and its name "This week's topic: El Niño" (#558): one topic, either case. */
+        b.label.startsWith("Weekly boss.") && b.label.toLowerCase().includes(b.subject.toLowerCase()),
+      `"${h?.name}" "${h?.subject}" / "${h?.line}" ${h?.lit}/${h?.pips} toned ${h?.toned} [${h?.label}]; "${b?.name}" "${b?.subject}" / "${b?.line}" ${b?.pips} toned ${b?.toned} [${b?.label}]`
+    );
+    /* The review of the premium-states round: the recorder's meter counts used in ink, and Hostile's row lit rounds left.
+       One meter: the row's dots are the meter's (.allowance-dot), a used one solid, a free one faint, and the words count used. */
+    ok(
+      `${theme} ${width}: Hostile's dots are the allowance meter's, counting used as the recorder's do, never "free today"`,
+      !!h && !/free today|about \d/.test(h.line) && (h.lit === 0 || (h.dotInk.used !== null && h.dotInk.used !== "rgba(0, 0, 0, 0)")) && (h.lit === 3 || (h.dotInk.free !== null && h.dotInk.free !== h.dotInk.used)),
+      JSON.stringify(h?.dotInk)
     );
     /* Proximity (#500 review): a row's name sits on its subject and its
        line under it, nearer each other than the row above is, whatever
@@ -786,8 +804,8 @@ for (const theme of ["light", "dark"]) {
     };
   });
   ok(
-    `${theme}, a failed read: one line under the greeting, over the card, on the first screen, with Try again`,
-    f.text === "Your streak and numbers didn't load. Try again" && f.alerts === 1 && f.cards === 0 && f.between && f.retry && f.bottom < 744,
+    `${theme}, a failed read: one line under the greeting, over the card, on the first screen, with Try again and Email us`,
+    f.text === "Your numbers didn't load. Try again Email us" && f.alerts === 1 && f.cards === 0 && f.between && f.retry && f.bottom < 744,
     JSON.stringify(f)
   );
   ok(`${theme}, a failed read: the streak chip stays, a dash named "Streak didn't load"`, f.chip === "Streak didn't load", String(f.chip));

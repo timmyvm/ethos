@@ -107,7 +107,7 @@ describe("every screen that holds the take renders it, and the walk stops it", (
   );
 
   it("is held by the live results, a stored recording, an upload and the kept take", () => {
-    expect(holders.sort()).toEqual(["app/rep/[id]/page.tsx", "app/rep/page.tsx", "app/upload/page.tsx", "components/rep/TakeAtRest.tsx"]);
+    expect(holders.sort()).toEqual(["app/rep/[id]/page.tsx", "app/rep/page.tsx", "app/upload/page.tsx", "components/rep/TakePanel.tsx"]);
   });
 
   for (const f of ["app/rep/[id]/page.tsx", "app/rep/page.tsx", "app/upload/page.tsx"]) {

@@ -4,8 +4,8 @@ import { Fragment, useEffect, useState } from "react";
 import { IconMic } from "@/components/Icon";
 import { UNDO_MS } from "@/components/ui/Toast";
 import { DURATION } from "@/lib/motion";
-import { flushOutbox as flush } from "@/lib/outbox-flush";
-import { DROPPED_EVENT, LANDED_EVENT, landedLine, takeLandings } from "@/lib/rep-outbox";
+import { comingOfAge, flushOutbox as flush } from "@/lib/outbox-flush";
+import { DROPPED_EVENT, LANDED_EVENT, landedLine, outboxAll, takeLandings } from "@/lib/rep-outbox";
 
 /**
  * Mounts the quiet half of the outbox (lib/outbox-flush.ts): on app load
@@ -39,14 +39,38 @@ function flushLocked(): void {
 
 export function OutboxRetry() {
   useEffect(() => {
+    /*
+     * A flush now, and another when each take it skipped for being under
+     * 20 s old comes of age (lib/outbox-flush.ts `comingOfAge`): offline
+     * at Stop and back online 10 s later, the take still sends itself,
+     * as its row on Today says it will.
+     */
+    const later = new Set<ReturnType<typeof setTimeout>>();
+    let gone = false;
+    const run = () => {
+      flushLocked();
+      void outboxAll()
+        .then((takes) => {
+          if (gone) return;
+          for (const wait of new Set(comingOfAge(takes, Date.now()))) {
+            const t = setTimeout(() => {
+              later.delete(t);
+              flushLocked();
+            }, wait);
+            later.add(t);
+          }
+        })
+        .catch(() => {});
+    };
     // Let the page settle first; an unsent recording has already waited
     // hours, three more seconds cost nothing.
-    const t = setTimeout(flushLocked, 3_000);
-    const onOnline = () => flushLocked();
-    window.addEventListener("online", onOnline);
+    const t = setTimeout(run, 3_000);
+    window.addEventListener("online", run);
     return () => {
+      gone = true;
       clearTimeout(t);
-      window.removeEventListener("online", onOnline);
+      for (const l of later) clearTimeout(l);
+      window.removeEventListener("online", run);
     };
   }, []);
   return null;

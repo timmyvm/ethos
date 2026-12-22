@@ -15,6 +15,8 @@
 
 import { supabaseAdmin } from "./db";
 import { HOSTILE_FREE_ROUNDS } from "./hostile";
+/* What a guest can do about a shared limit (#409), in the browser's module too (lib/take-outcome.ts reads it). */
+import { ACCOUNT_WAY } from "./account-way";
 
 export const LIMITS = {
   user: { hour: 10, day: 30 },
@@ -295,8 +297,6 @@ export function clientIp(headers: Headers): string {
   return ipv6Block(first) ?? first;
 }
 
-/** What a guest can do about a shared limit: an account counts on its own (#409). */
-const ACCOUNT_WAY = "Create an account to keep going.";
 
 /**
  * What a guest reads when the ceiling every guest shares is reached

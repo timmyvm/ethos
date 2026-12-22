@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { StatIcon } from "@/components/StatIcon";
 import { Disclosure } from "@/components/ui/Disclosure";
-import type { ModeTile } from "@/lib/home-modes";
+import { WAITING_DELETE, type ModeTile } from "@/lib/home-modes";
 
 /*
  * Hostile Q&A and the weekly boss on Today (#478, docs/plan-next.md
@@ -29,10 +29,13 @@ import type { ModeTile } from "@/lib/home-modes";
 export function ModeRows({
   tiles,
   onAction,
+  onDelete,
 }: {
   tiles: readonly ModeTile[];
   /** A row whose tap is an action (the waiting take's send, S4): what it does. */
   onAction?: (t: ModeTile) => void;
+  /** An action row's way to take it back (the waiting take's Delete), behind the undo toast; none while it sends. */
+  onDelete?: ((t: ModeTile) => void) | null;
 }) {
   return (
     <div className="home-modes">
@@ -53,7 +56,7 @@ export function ModeRows({
                 </span>
               </span>
               <span data-done={t.done || undefined} className="home-mode-line font-display">
-                {t.pips && <Pips left={t.pips.left} of={t.pips.of} />}
+                {t.meter && <MeterDots used={t.meter.used} of={t.meter.of} />}
                 {/* An action row's line changes as its take moves, and lands each time. */}
                 {t.action ? (
                   <span key={t.line} className="arrive">
@@ -70,17 +73,32 @@ export function ModeRows({
            its tap sends rather than opens (DESIGN rule 5: the chevron is a
            door's). Its name says what the tap does now. */
         if (t.action) {
+          /* Its Delete stands at the row's end, where a door's chevron
+             would: a sibling of the row's button, never inside it, named
+             "Delete this take" (its word first, DESIGN rule 10). */
           return (
-            <button
-              key={t.id}
-              type="button"
-              aria-label={t.label}
-              data-mode={t.id}
-              onClick={() => onAction?.(t)}
-              className={`home-mode ${tone} w-full text-left`}
-            >
-              {words}
-            </button>
+            <div key={t.id} className="relative">
+              <button
+                type="button"
+                aria-label={t.label}
+                data-mode={t.id}
+                onClick={() => onAction?.(t)}
+                className={`home-mode ${tone} w-full text-left ${onDelete ? "pr-16" : ""}`}
+              >
+                {words}
+              </button>
+              {onDelete && (
+                <button
+                  type="button"
+                  aria-label={`${WAITING_DELETE} this take`}
+                  data-waiting-delete=""
+                  onClick={() => onDelete(t)}
+                  className="text-link absolute top-1/2 right-1 -translate-y-1/2"
+                >
+                  {WAITING_DELETE}
+                </button>
+              )}
+            </div>
           );
         }
         return (
@@ -104,15 +122,18 @@ export function ModeRows({
 }
 
 /**
- * The free plan's rounds as pips (#500, from the games-forward design):
- * one lit for each round left in the last 24 hours, all out at the cap.
- * The words beside them say the count; the pips make it a glance.
+ * The free plan's rounds on the allowance meter's own dots
+ * (components/ui/Allowance.tsx, `.allowance-dot`): ink for each round
+ * used in the last 24 hours, ink at 13% for each left, all ink at the
+ * cap. The recorder's meter counts the same way (the review of the
+ * premium-states round: these pips lit rounds left, so three dots meant
+ * opposite things on one screen). The words beside them say the count.
  */
-function Pips({ left, of }: { left: number; of: number }) {
+function MeterDots({ used, of }: { used: number; of: number }) {
   return (
-    <span className="home-pips">
+    <span aria-hidden data-meter-dots="" className="inline-flex items-center gap-1">
       {Array.from({ length: of }, (_, i) => (
-        <span key={i} className="home-pip" data-on={i < left || undefined} />
+        <span key={i} className="allowance-dot" data-used={i < used || undefined} />
       ))}
     </span>
   );

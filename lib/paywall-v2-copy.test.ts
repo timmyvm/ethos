@@ -41,6 +41,8 @@ import {
   MONEY_COPY,
   MONEY_KEPT_HELP,
   MONEY_LINES,
+  MONEY_REFUSED_HELP,
+  buyFailedLine,
   SHEET_V2_COPY,
   emailUsParts,
   busyDays,
@@ -1149,7 +1151,7 @@ describe("the copy's rules (COPY-RULES.md)", () => {
  */
 describe("the money states: what happened, what is safe, one action, a person to email", () => {
   const lines = Object.values(MONEY_LINES);
-  const said = [...lines.map((l) => l.text), MONEY_COPY.keptHead, MONEY_COPY.kept, MONEY_COPY.checkAgain, MONEY_COPY.checking, MONEY_COPY.close, MONEY_COPY.emailUs];
+  const said = [...lines.map((l) => l.text), MONEY_COPY.keptHead, MONEY_COPY.kept, MONEY_COPY.checkAgain, MONEY_COPY.checking, MONEY_COPY.close, MONEY_COPY.emailUs, MONEY_COPY.refusedHead, MONEY_COPY.refused];
 
   it("says each state in the plan's words", () => {
     expect(MONEY_COPY.keptHead).toBe("Your purchase went through with Apple");
@@ -1166,6 +1168,25 @@ describe("the money states: what happened, what is safe, one action, a person to
     expect(MONEY_LINES.noProduct.text).toBe("Premium didn't load from the App Store. Try again, or email us.");
   });
 
+  /* The review: an offline purchase and a refused one both blamed the payment method. */
+  it("says an offline purchase as the network, never the payment method, with no one to email for what is the phone's", () => {
+    expect(MONEY_LINES.offline.text).toBe("You're offline, so the App Store didn't take the purchase. Try again once you're back.");
+    expect(MONEY_LINES.offline.help).toBeNull();
+    expect(buyFailedLine("The Internet connection appears to be offline.", true)).toBe(MONEY_LINES.offline);
+    expect(buyFailedLine("Cannot connect to iTunes Store", true)).toBe(MONEY_LINES.offline);
+    expect(buyFailedLine("The App Store is unavailable", false)).toBe(MONEY_LINES.offline);
+    expect(buyFailedLine("The App Store is unavailable", true)).toBe(MONEY_LINES.failed);
+    expect(buyFailedLine("Payment declined", true)).toBe(MONEY_LINES.failed);
+    expect(MONEY_LINES.offline.text).not.toMatch(/payment/i);
+  });
+
+  it("says a purchase the server refused as what the phone knows, with a person to email", () => {
+    expect(MONEY_COPY.refusedHead).toBe("Apple took the purchase and Ethos couldn't confirm it");
+    expect(MONEY_COPY.refused).toBe("Email us with the time you bought it.");
+    expect(MONEY_REFUSED_HELP).toBe("Premium purchase refused");
+    expect(`${MONEY_COPY.refusedHead} ${MONEY_COPY.refused}`).not.toMatch(/payment method|try again/i);
+  });
+
   it("a failure is an alert and the rest are a status; none is drawn in terracotta (the code holds the colour)", () => {
     expect(MONEY_LINES.failed.alert).toBe(true);
     expect(MONEY_LINES.restoreFailed.alert).toBe(true);
@@ -1177,6 +1198,7 @@ describe("the money states: what happened, what is safe, one action, a person to
   it("every line where something went wrong on the way to money names a person to email; Ask to Buy, which is Apple's, does not", () => {
     for (const k of ["failed", "none", "restoreFailed", "noProduct"] as const) expect(MONEY_LINES[k].help, k).toMatch(/^Premium/);
     expect(MONEY_LINES.pending.help).toBeNull();
+    expect(MONEY_LINES.offline.help).toBeNull();
     expect(MONEY_LINES.testOnly.help).toBeNull();
     expect(MONEY_KEPT_HELP).toBe("Premium purchase not confirmed");
   });

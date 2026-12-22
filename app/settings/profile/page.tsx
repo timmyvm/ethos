@@ -1,5 +1,6 @@
 "use client";
 
+import { Unknown } from "@/components/ui/Unknown";
 import { useCallback, useEffect, useState } from "react";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { ErrorLine } from "@/components/ui/ErrorState";
@@ -95,6 +96,9 @@ export default function ProfilePage() {
             if (changed) void saveName();
           }}
         >
+          {/* A read that failed shows the name as unknown, one way across the
+              app (components/ui/Unknown.tsx), never a dash typed into the field. */}
+          {failed && <Unknown label="Name didn't load" className="ml-px" />}
           <input
             name="displayName"
             autoComplete="nickname"
@@ -102,9 +106,9 @@ export default function ProfilePage() {
             autoCorrect="off"
             enterKeyHint="done"
             spellCheck={false}
-            aria-label="Your name"
+            aria-label={failed ? "Your name, didn't load" : "Your name"}
             maxLength={MAX_NAME}
-            value={failed ? "—" : draft}
+            value={failed ? "" : draft}
             disabled={name === undefined || failed}
             onChange={(e) => {
               setDraft(e.target.value);
@@ -133,7 +137,7 @@ export default function ProfilePage() {
       {picture.input}
 
       <Section title="About you">
-        <LinkRow href="/settings/profile/goal" label="Goal" value={failed ? "—" : goal === undefined ? null : goalWord(goal)} />
+        <LinkRow href="/settings/profile/goal" label="Goal" value={failed ? <Unknown label="Goal didn't load" /> : goal === undefined ? null : goalWord(goal)} />
       </Section>
     </main>
   );

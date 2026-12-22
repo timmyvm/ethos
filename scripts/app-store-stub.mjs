@@ -33,10 +33,12 @@
  *     the same, eligibility 0. "paid": a pay-up-front week at US$1.99,
  *     eligible, which is no free trial. `introOn`, a list of product ids,
  *     puts it on those plans only;
- *   - `purchase`: "ok" (the default), "pending" (Ask to Buy) or "fail"
- *     (StoreKit refuses with its own error);
+ *   - `purchase`: "ok" (the default), "pending" (Ask to Buy), "fail"
+ *     (StoreKit refuses with its own error) or "offline" (StoreKit's
+ *     network error, as a phone with no connection gets it);
  *   - `verify`: "ok" (the default), "other" (409, another Ethos account),
- *     "down" (503, kept) or "testOnly" (422);
+ *     "down" (503, kept), "testOnly" (422) or "refused" (422 with no
+ *     testOnly: Apple completed the purchase and the server turned it down);
  *   - `trial`: what an "ok" verify says of the purchase (plan 5.3). Unset:
  *     no `trial` field, as v1's route answered. "free_trial": Apple's
  *     signed transaction was an introductory free trial of 2 weeks
@@ -223,6 +225,7 @@ export async function withStore(context, store) {
         if (method === "purchaseProduct") {
           if (store.purchase === "pending") return Promise.reject({ message: "Transaction pending" });
           if (store.purchase === "fail") return Promise.reject({ message: "The App Store is unavailable" });
+          if (store.purchase === "offline") return Promise.reject({ message: "The Internet connection appears to be offline." });
           return new Promise((r) => setTimeout(() => r({ ...tx, appAccountToken: options.appAccountToken, needsFinish: true }), 200));
         }
         if (method === "restorePurchases" && store.restore === "hang") return new Promise(() => {});
@@ -258,6 +261,7 @@ export async function appleRoutes(context, store) {
     if (v === "other") return route.fulfill(json({ error: "This plan is on another Ethos account, t•••@gmail.com.", otherAccount: "t•••@gmail.com" }, 409));
     if (v === "down") return route.fulfill(json({ error: "Ethos couldn't confirm the purchase yet. It's kept, and checked again when Ethos next opens." }, 503));
     if (v === "testOnly") return route.fulfill(json({ error: "Test purchases unlock Premium on test accounts only.", testOnly: true }, 422));
+    if (v === "refused") return route.fulfill(json({ error: "This purchase couldn't be verified." }, 422));
     const trial = trialAnswer(store, Date.now());
     if (!trial) return route.fulfill(json({ premium: true, plan: { status: 1, expiresAt: isoIn(30), graceUntil: null, autoRenew: true, environment: "Sandbox" } }));
     return route.fulfill(json({ premium: true, plan: { status: 1, expiresAt: trial.expiresAt, graceUntil: null, autoRenew: true, environment: trial.environment }, trial }));

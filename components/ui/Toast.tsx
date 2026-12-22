@@ -26,12 +26,20 @@ export function UndoToast({
   onUndo,
   onDone,
   ms = UNDO_MS,
+  at,
 }: {
   message: string;
   onUndo: () => void;
   /** The offer has lapsed (or was taken): the caller forgets it. */
   onDone: () => void;
   ms?: number;
+  /**
+   * "under-bar" on a screen with no tab bar whose own tap stands at its
+   * foot (the recorder's Record): under the screen bar's row, the back
+   * link's 44, so the offer covers neither the way back nor the next
+   * thing to press.
+   */
+  at?: "under-bar";
 }) {
   const [leaving, setLeaving] = useState(false);
   const [apple, setApple] = useState<boolean | null>(null);
@@ -83,7 +91,7 @@ export function UndoToast({
   }, [apple]);
 
   return (
-    <div className="toast-dock">
+    <div className="toast-dock" data-at={at}>
       <div
         role="status"
         className="toast"

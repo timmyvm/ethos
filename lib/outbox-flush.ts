@@ -10,7 +10,11 @@
  * nothing the recording screen called safe ever leaves view unsaid.
  *
  * A recording younger than 20s is skipped: it belongs to a live upload
- * on the recording screen, not to the resume path.
+ * on the recording screen, not to the resume path. It is not forgotten,
+ * though: `comingOfAge` says when each such take is old enough, and the
+ * mount (components/OutboxRetry.tsx) flushes again then, so a take left
+ * offline at Stop whose network is back inside 20 s still sends itself,
+ * as its row on Today says it will.
  */
 
 import { currentSession, ensureSession, sessionToken } from "./supabase-browser";
@@ -31,7 +35,25 @@ import {
   type OutboxRep,
 } from "./rep-outbox";
 
-const MIN_AGE_MS = 20_000;
+export const MIN_AGE_MS = 20_000;
+/** How far past MIN_AGE_MS the next flush waits, so the take is plainly old enough when it runs. */
+export const OF_AGE_SLACK_MS = 500;
+
+/**
+ * The waits (ms from `now`) after which each held take a flush skipped
+ * for its age is old enough to send: one per take still too young and
+ * not in flight. Empty when there is none.
+ */
+export function comingOfAge(
+  takes: readonly Pick<OutboxRep, "id" | "createdAt">[],
+  now: number,
+  inFlight: (id: string) => boolean = isInFlight
+): number[] {
+  return takes
+    .filter((r) => !inFlight(r.id) && now - r.createdAt <= MIN_AGE_MS)
+    .map((r) => Math.max(0, MIN_AGE_MS - (now - r.createdAt)) + OF_AGE_SLACK_MS)
+    .sort((a, b) => a - b);
+}
 /** A recording that failed waits this long before its next try. */
 const RETRY_AFTER_MS = 3_600_000;
 /** A recording still failing after this many tries and this long is let go. */
@@ -71,7 +93,7 @@ export async function sendHeld(rep: OutboxRep): Promise<{ kind: HeldSend; status
       return { kind: "landed", status: outcome.status };
     }
     // The server will never take this file: let it go, and say so.
-    if (isFinalReject(outcome.status)) {
+    if (isFinalReject(outcome.status, outcome.data)) {
       await outboxDelete(rep.id);
       reportDropped(form, outcome.data);
       return { kind: "dropped", status: outcome.status };

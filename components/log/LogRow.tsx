@@ -4,6 +4,7 @@ import { CountUp } from "@/components/CountUp";
 import { StatIcon } from "@/components/StatIcon";
 import { Disclosure } from "@/components/ui/Disclosure";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { Unknown } from "@/components/ui/Unknown";
 import { DURATION } from "@/lib/motion";
 
 /**
@@ -34,6 +35,7 @@ export function LogRow({
   pending = false,
   onTap,
   arrive = false,
+  room = false,
 }: {
   /** The stored recording it opens; none for a take still waiting to send (`onTap` sends it). */
   href?: string;
@@ -64,10 +66,12 @@ export function LogRow({
   onTap?: () => void;
   /** It just landed: it arrives (`.arrive`) where the waiting row stood. */
   arrive?: boolean;
+  /** Room at its end for a control the page stands there (the waiting take's Delete). */
+  room?: boolean;
 }) {
   const className = `log-row press-row grid w-full grid-cols-[minmax(0,1fr)_auto_8px] items-center gap-x-3.5 py-4 text-left ${
     first ? "" : "border-t border-hairline"
-  } ${arrive ? "arrive" : ""}`;
+  } ${arrive ? "arrive" : ""} ${room ? "pr-16" : ""}`;
   const words = (
     <>
       <span className="min-w-0">
@@ -75,8 +79,9 @@ export function LogRow({
         <span className="mt-1 flex min-w-0 items-center gap-2 text-caption font-medium text-stone-500">{meta}</span>
       </span>
       {pending ? (
+        /* The waiting dot stands in the number's slot, unless the page stands its Delete there (`room`). */
         <span aria-hidden className="flex w-6 justify-end">
-          <span className="block size-1.5 rounded-full bg-stone-400" />
+          {!room && <span className="block size-1.5 rounded-full bg-stone-400" />}
         </span>
       ) : short ? (
         <span className="text-caption text-stone-500">Too short</span>
@@ -88,7 +93,7 @@ export function LogRow({
         >
           {best && <StatIcon kind="trophy" size={18} />}
           {index === null ? (
-            "—"
+            <Unknown label="No Ethos score" />
           ) : count ? (
             /* `max`, not `celebrate`: a row in a list is a value arriving,
                not a recording landing, and 600ms seven rows deep is a

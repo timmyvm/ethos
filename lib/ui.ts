@@ -67,6 +67,17 @@ export const DISABLED_CLASS =
   "disabled:!border-edge disabled:!bg-surface disabled:!text-stone-400 disabled:shadow-none aria-disabled:!border-edge aria-disabled:!bg-surface aria-disabled:!text-stone-400 aria-disabled:shadow-none";
 
 /**
+ * A tap that cannot work yet (the recorder's "Sends at 3:40 pm" and
+ * "Waiting for a connection", Hostile's offline Send it again): the one
+ * tap's shape in the waiting look, never the ink fill, so a screen never
+ * holds a filled tap that cannot work. One class for every screen that
+ * draws one (the review of the premium-states round: the recorder built
+ * a bordered pill by stripping " tap" off the ink one, and Hostile kept a
+ * filled surface pill).
+ */
+export const WAITING_TAP_CLASS = `${ACTION_SHAPE} border ${DISABLED_CLASS}`;
+
+/**
  * A field somebody types into (#246's control grammar, #249). The one
  * spelling: `surface` behind the `edge` boundary every control carries,
  * 44px minimum, and a focus border in terracotta rather than the 2.4:1

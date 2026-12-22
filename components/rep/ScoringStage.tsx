@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
-import { DemosFigure } from "@/components/DemosClip";
-import { IconBubble, IconCheck } from "@/components/Icon";
-import { ScoringWave } from "@/components/ScoringWave";
+import { useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from "react";
+import { IconCheck } from "@/components/Icon";
+import { TakeLedger, TakePanel } from "@/components/rep/TakePanel";
 import { Skeleton } from "@/components/ui/Skeleton";
+import { ONLY_HERE_WAIT } from "@/lib/take-outcome";
 import type { EarlyRead } from "@/lib/analyze-stream";
 import { ladder } from "@/lib/rep-outbox";
 import { waitLine } from "@/lib/rep-screen";
@@ -63,6 +63,18 @@ const SAVED = "Your recording is saved on this device.";
  * Today shows it waiting until it lands. The words, once in, stay: a
  * resend is the same audio.
  *
+ * When the outbox could not hold the take (`held` false: IndexedDB
+ * refused, in a private window, on a full disk, under Lockdown Mode) it
+ * is only in this screen's memory, and the wait says so: "Keep this
+ * screen open until it sends." (the review of the premium-states round:
+ * "saved on this device" was false there).
+ *
+ * A take that did not come back scored lands here too (`rest`, the
+ * premium-states plan, S2): the same panel at rest where the wait's
+ * stood, the ledger under it, and the screen's shelf (`children`) under
+ * that, arriving after its words. The panel never leaves between the
+ * wait and the outcome (components/rep/TakePanel.tsx).
+ *
  * A game round (proposal-feel F7) adds the one fact the phone already
  * knows at Stop under the length: when Demos cut in, or who stopped the
  * clock, and the cut-in stands on the wave as a 2px ink tick at its
@@ -82,6 +94,9 @@ export function ScoringStage({
   fact = null,
   cutIns = [],
   leave = null,
+  held = true,
+  rest = null,
+  children,
 }: {
   levels: number[];
   /** The recording's length, measured on this device. */
@@ -96,6 +111,12 @@ export function ScoringStage({
   cutIns?: readonly number[];
   /** Where a stalled send can be left for, named for where it goes. */
   leave?: { href: string; label: string } | null;
+  /** The outbox holds the take; false when only this screen's memory does. */
+  held?: boolean;
+  /** The take at rest, when it did not come back scored: its Play, its title and its line. */
+  rest?: { audioUrl: string | null; play: string; title: string; body: string } | null;
+  /** At rest, the screen's shelf: the tap and the doors, under the ledger. */
+  children?: ReactNode;
 }) {
   const rows = waitRows(wait, { boss });
   /* Picked once, at Stop: the day's line, never a swap mid-wait. */
@@ -128,91 +149,64 @@ export function ScoringStage({
         ? { kind: "stalled", soFarMs: now - stoppedAt }
         : null;
 
+  const fade = fact ? (
+    <Fact text={fact} />
+  ) : attempt === 0 && received ? (
+    <p className="arrive mt-1 text-body text-balance max-[359px]:hidden [@media(max-height:600px)]:hidden">{line}</p>
+  ) : null;
+
   return (
     /* The column's whole height: the panel at the top, the stages at the
        foot, and the words taking what is left between them, so the room
        goes to what was said rather than to ground (#368). Only the stages
        are a live region: the words are read where they stand, never
-       announced whole when they land (#472 review). */
-    <div data-scoring-wait className="arrive flex w-full flex-1 flex-col items-center">
+       announced whole when they land (#472 review). At rest, the panel
+       takes the free height, the ledger under it, then the shelf. */
+    <div data-scoring-wait={rest ? undefined : ""} data-take-at-rest={rest ? "" : undefined} className="arrive flex w-full flex-1 flex-col items-center">
       {/* One warm panel, the topic card's ground (review, 25 Sep: the
-          card's colour stopped at this screen): the length on the left,
-          Demos standing on the recording itself, which runs along the
-          panel's floor. */}
-      <section className="topic-card scoring-panel relative w-full shrink-0 overflow-hidden rounded-sheet px-5 pt-5">
-        <div className="relative flex items-end justify-between">
-          <div className="pb-5">
-            <div className="label-data topic-eyebrow">Recorded</div>
-            <div className="font-display mt-1.5 text-num-hero tabular-nums">
-              {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
-            </div>
-            {fact ? (
-              <Fact text={fact} />
-            ) : attempt === 0 && received ? (
-              <p className="arrive mt-1 text-body text-balance max-[359px]:hidden [@media(max-height:600px)]:hidden">
-                {line}
-              </p>
-            ) : null}
+          card's colour stopped at this screen). The scan says the take is
+          being read: it rests while the send is stalled, failed or being
+          tried again, as the lines under it say, and Demos's line waits (P2). */}
+      <TakePanel
+        mode={rest ? "rest" : "wait"}
+        levels={levels}
+        seconds={seconds}
+        line={fade}
+        cutIns={cutIns}
+        still={transit !== null}
+        audioUrl={rest?.audioUrl ?? null}
+        play={rest?.play}
+      />
+
+      {rest ? (
+        <>
+          <div className="w-full">
+            <TakeLedger title={rest.title} body={rest.body} />
           </div>
-          <div className="relative -mr-1 w-[150px] shrink-0">
-            <span aria-hidden className="scoring-spot" />
-            <span aria-hidden className="rep-ground" />
-            <DemosFigure
-              still
-              pose="listening"
-              src="/demos-onboard-listening.webp"
-              width={300}
-              height={300}
-              delayMs={300}
-              className="demos scoring-demos relative block h-auto w-full"
-            />
+          {/* The shelf lands after its words, never before them. */}
+          <div className="arrive flex w-full flex-col" style={{ animationDelay: "var(--duration-base)" }}>
+            {children}
           </div>
-        </div>
-        {/* The cut-ins on the take (F7): a 2px ink tick over the wave at
-            each second he cut in, its bubble glyph under the wave in the
-            panel's foot, clear of Demos standing on it. */}
-        {(() => {
-          const ticks = seconds > 0 ? cutIns.filter((t) => t > 0 && t < seconds) : [];
-          return (
-            <div className={`-mx-1 -mt-1 ${ticks.length ? "pb-6" : "pb-4"}`}>
-              <div className="relative mx-auto w-full max-w-[300px]">
-                {/* The scan says the take is being read: it rests while the
-                    send is stalled, failed or being tried again, as the
-                    lines under it say, and Demos's line waits (P2). */}
-                <ScoringWave levels={levels} height={64} still={transit !== null} />
-                {ticks.map((t, i) => (
-                  <span
-                    key={i}
-                    aria-hidden
-                    className="absolute inset-y-0 w-[2px] -translate-x-1/2 bg-ink"
-                    style={{ left: `${(t / seconds) * 100}%` }}
-                  >
-                    <span className="absolute top-full left-1/2 mt-1 inline-flex -translate-x-1/2 text-ink">
-                      <IconBubble size={14} />
-                    </span>
-                  </span>
+        </>
+      ) : (
+        <>
+          {/* Held in transit, the words' bones step back: nothing is being
+              transcribed while the route has not the take. */}
+          <Words early={wait.early} held={transit !== null && transit.kind !== "again"} />
+
+          <div role="status" className="mt-5 flex w-full shrink-0 flex-col items-center">
+            {transit ? (
+              <InTransit key={transit.kind} transit={transit} leave={leave} held={held} />
+            ) : (
+              <ol className="w-full" aria-label="Scoring">
+                {rows.map((r) => (
+                  <Row key={r.key} row={r} />
                 ))}
-              </div>
-            </div>
-          );
-        })()}
-      </section>
-
-      {/* Held in transit, the words' bones step back: nothing is being
-          transcribed while the route has not the take. */}
-      <Words early={wait.early} held={transit !== null && transit.kind !== "again"} />
-
-      <div role="status" className="mt-5 flex w-full shrink-0 flex-col items-center">
-        {transit ? (
-          <InTransit key={transit.kind} transit={transit} leave={leave} />
-        ) : (
-          <ol className="w-full" aria-label="Scoring">
-            {rows.map((r) => (
-              <Row key={r.key} row={r} />
-            ))}
-          </ol>
-        )}
-      </div>
+              </ol>
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -231,7 +225,7 @@ type Transit =
  * The clocks are timers (`role="timer"`, never re-announced each second)
  * in held figures, so the line never shifts as they count.
  */
-function InTransit({ transit, leave }: { transit: Transit; leave: { href: string; label: string } | null }) {
+function InTransit({ transit, leave, held }: { transit: Transit; leave: { href: string; label: string } | null; held: boolean }) {
   /* Two lines, each a sentence: what is happening, in ink, then what is
      safe or what comes next, quieter. One wrapped paragraph broke them
      mid-thought ("Next try / in 0:02."). */
@@ -262,8 +256,10 @@ function InTransit({ transit, leave }: { transit: Transit; leave: { href: string
         </span>
         .
       </>
-    ) : (
+    ) : held ? (
       SAVED
+    ) : (
+      ONLY_HERE_WAIT
     );
   return (
     <div data-in-transit={transit.kind} className="arrive flex max-w-[320px] flex-col items-center text-center">
@@ -275,7 +271,8 @@ function InTransit({ transit, leave }: { transit: Transit; leave: { href: string
             Send now
           </button>
         )}
-        {leave && (
+        {/* Leaving drops a take only this screen holds, so the way off is offered only for a held one. */}
+        {leave && held && (
           <Link href={leave.href} className={`text-link ${transit.kind === "failed" ? "" : "text-terracotta-700"}`}>
             Back to {leave.label}
           </Link>

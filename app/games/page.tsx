@@ -413,7 +413,7 @@ export default function GamesPage() {
                rather than a door. A no-break space until the plan,
                the rows and the clock are read. */
             note={hostile.line}
-            noteQuiet={hostile.line.startsWith("Next in")}
+            noteQuiet={hostile.line.startsWith("Next ")}
           />
           {/* An input, not a game: the grid's one wide door. */}
           <WideTile glyph={<IconUpload size={28} />} name="Upload a recording" href="/upload" />

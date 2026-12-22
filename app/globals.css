@@ -7165,22 +7165,6 @@ summary::-webkit-details-marker {
 :root[data-theme="dark"] .home-mode-line[data-done] {
   color: var(--color-sage-800);
 }
-/* Hostile's rounds left as pips: lit in the tone's ink, spent as its
-   ring, so lit and spent differ in fill, not in colour alone. */
-.home-pips {
-  display: inline-flex;
-  gap: 3px;
-}
-.home-pip {
-  width: 7px;
-  height: 7px;
-  border-radius: 999px;
-  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--tone-ink) 55%, transparent);
-}
-.home-pip[data-on] {
-  background: var(--tone-ink);
-  box-shadow: none;
-}
 /* Under 360 the mark steps down to 56 and the subject to 16, so the
    longest claim still holds two lines in a 194px column. */
 @media (max-width: 359px) {
@@ -7900,6 +7884,21 @@ html[data-test-tile] .test-tile-slot {
   animation-name: toast-in-top;
 }
 :root[data-motion="reduce"] .toast[data-note]:not([data-leaving]) {
+  animation-name: fade-in;
+}
+/* The undo toast under the screen bar (the recorder, which has no tab bar
+   and stands Record at its foot; components/ui/Toast.tsx `at`): under the
+   back link's 44 and 8 more, clear of the way back and of every tap, and
+   it comes down from the bar it docks under. */
+.toast-dock[data-at="under-bar"] {
+  top: calc(env(safe-area-inset-top) + 52px);
+  bottom: auto;
+  z-index: 40;
+}
+.toast-dock[data-at="under-bar"] .toast:not([data-leaving]) {
+  animation-name: toast-in-top;
+}
+:root[data-motion="reduce"] .toast-dock[data-at="under-bar"] .toast:not([data-leaving]) {
   animation-name: fade-in;
 }
 .toast[data-note] .toast-text {

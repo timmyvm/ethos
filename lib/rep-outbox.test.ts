@@ -171,8 +171,14 @@ describe("ownedBy", () => {
 
 describe("isFinalReject", () => {
   it("names the answers no resend can change", () => {
-    expect([400, 413, 422].every(isFinalReject)).toBe(true);
-    expect([0, 401, 429, 500, 502, 503].some(isFinalReject)).toBe(false);
+    expect([400, 413, 422].every((s) => isFinalReject(s))).toBe(true);
+    expect([0, 401, 429, 500, 502, 503].some((s) => isFinalReject(s))).toBe(false);
+  });
+
+  it("keeps a guest's file over 4 MB: an account changes that answer", () => {
+    expect(isFinalReject(413, { tooBig: true, error: "Without an account, a recording can be up to 4 MB." })).toBe(false);
+    expect(isFinalReject(413, { error: "Audio exceeds 25MB limit." })).toBe(true);
+    expect(isFinalReject(413, null)).toBe(true);
   });
 });
 

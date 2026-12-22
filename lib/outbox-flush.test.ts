@@ -30,7 +30,7 @@ vi.mock("./rep-outbox", async (importOriginal) => ({
   },
 }));
 
-const { flushOutbox, sendWaiting } = await import("./outbox-flush");
+const { flushOutbox, sendWaiting, comingOfAge, MIN_AGE_MS } = await import("./outbox-flush");
 const { takeLandings, markInFlight, clearInFlight, ladder } = await import("./rep-outbox");
 
 const calls: { auth: string | null }[] = [];
@@ -161,6 +161,44 @@ describe("the outbox flush and a recording the server refuses", () => {
   it("lets go of a recording that has failed all week", async () => {
     store = [{ ...held("old", "user-a", 8 * 86_400_000), attempts: 5, lastTriedAt: Date.now() - 2 * 3_600_000 }];
     answers = { old: 502 };
+    await flushOutbox();
+    expect(store).toHaveLength(0);
+  });
+});
+
+/*
+ * The review's should-fix: offline at Stop, back online 10 s later, and
+ * the row on Today said "Sends itself when you're online" while the
+ * flush skipped the take for being under 20 s old and nothing tried
+ * again. A skipped take now names the moment it comes of age.
+ */
+describe("a take too young for the flush is flushed when it comes of age", () => {
+  it("skips a take under 20 s old now, and says when it is old enough", async () => {
+    me = { userId: "user-a", token: "token-a" };
+    const now = Date.now();
+    store = [held("young", "user-a", 10_000)];
+    await flushOutbox();
+    expect(store.map((r) => r.id)).toEqual(["young"]);
+    const waits = comingOfAge(store, now);
+    expect(waits).toHaveLength(1);
+    expect(waits[0]).toBeGreaterThanOrEqual(MIN_AGE_MS - 10_000 + 400);
+    expect(waits[0]).toBeLessThanOrEqual(MIN_AGE_MS - 10_000 + 600);
+  });
+
+  it("names no wait for a take old enough already, or one in flight", () => {
+    const now = Date.now();
+    expect(comingOfAge([held("old", "user-a", 60_000)], now)).toEqual([]);
+    expect(comingOfAge([held("going", "user-a", 5_000)], now, (id) => id === "going")).toEqual([]);
+    const at = (id: string, ago: number) => ({ ...held(id, "user-a"), createdAt: now - ago });
+    expect(comingOfAge([at("a", 15_000), at("b", 2_000)], now)).toEqual([5_500, 18_500]);
+  });
+
+  it("sends it once it is of age", async () => {
+    me = { userId: "user-a", token: "token-a" };
+    store = [held("young", "user-a", 10_000)];
+    await flushOutbox();
+    expect(store).toHaveLength(1);
+    store = store.map((r) => ({ ...r, createdAt: r.createdAt - 11_000 }));
     await flushOutbox();
     expect(store).toHaveLength(0);
   });

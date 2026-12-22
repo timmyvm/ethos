@@ -663,6 +663,14 @@ export type PlanOutcome =
   | { status: "cancelled" }
   /** Bought, and not confirmed yet (offline, a 503): kept unfinished, and sent again on the next start. */
   | { status: "kept"; error: string | null }
+  /**
+   * Apple completed the purchase and the server refused the transaction
+   * (400, 422): finished, so it is never sent again. Its own state (the
+   * review of the premium-states round): never the payment-method line,
+   * which is false here and would invite a second purchase. v1's sheet
+   * reads it as failed, as it always has.
+   */
+  | { status: "refused" }
   /** The store refused or failed: nothing was bought. */
   | { status: "failed"; message: string }
   /** A test purchase, on an account the server doesn't give test Premium to. */
@@ -707,7 +715,7 @@ export async function buyPremium(account: string, productId: string = PREMIUM_PR
   if (answer.status === "ok") return answer.trial ? { status: "on", trial: answer.trial } : { status: "on" };
   if (answer.status === "other") return { status: "other", account: answer.account };
   if (answer.status === "needsAccount") return { status: "needsAccount" };
-  if (answer.status === "refused") return { status: "failed", message: "server refused the transaction" };
+  if (answer.status === "refused") return { status: "refused" };
   if (answer.status === "testOnly") return answer;
   return { status: "kept", error: answer.error };
 }

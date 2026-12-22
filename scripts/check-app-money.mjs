@@ -2146,6 +2146,10 @@ if (V2_SHELLS.length > 0 && !GOLDEN_WRITE) {
     // A web plan whose renewal was declined: Stripe retries it and Premium stays on, but Cancel plan ends it now (#796).
     { name: "have (a web plan whose renewal was declined)", open: { plan: "pastdue", store: { intro: "trial" } }, says: "Premium is on this account.", noSubscribe: true, haveQuestions: true, haveCancel: "declined" },
     { name: "failed", open: { store: { intro: "trial", purchase: "fail" } }, tap: "subscribe", says: "The App Store didn't complete the purchase. Check the payment method in your Apple Account, then try again. Email us", alert: true, help: "Premium purchase failed" },
+    // The review of the premium-states round: offline is the network's, never the payment method's, and no one to email for it.
+    { name: "offline", open: { store: { intro: "trial", purchase: "offline" } }, tap: "subscribe", says: "You're offline, so the App Store didn't take the purchase. Try again once you're back.", alert: true, noPayment: true, noHelp: true },
+    // Apple completed it and Ethos's server refused it (422): its own state, a person to email, no Subscribe.
+    { name: "refused", open: { store: { intro: "trial", verify: "refused" } }, tap: "subscribe", says: "Email us with the time you bought it.", help: "Premium purchase refused", noPayment: true, refusedState: true, oneTap: true },
     { name: "testOnly", open: { store: { intro: "trial", verify: "testOnly" } }, tap: "subscribe", says: "Test purchases unlock Premium on test accounts only." },
     { name: "none", open: { store: { intro: "trial", owned: false } }, tap: "restore", says: "No App Store plan is running on this Apple Account. If another Apple Account paid, sign in to it in the Settings app, then tap Restore again. Email us", help: "Premium restore found nothing" },
     // Apple's sync failed (a StoreKit or network error): restorePurchases rejects (`restoreFails`, below).
@@ -2250,6 +2254,14 @@ if (V2_SHELLS.length > 0 && !GOLDEN_WRITE) {
       } else {
         ok(`${what}: no "Can I get a refund?": a code paid nothing`, !(await hasLook(page, "paywall-q-refund")) && r < 0 && !/reportaproblem|Australian Consumer Law/.test(qs), theRefund);
       }
+    }
+    if (state.noPayment) ok(`${what}: never the payment method, which is not the cause`, !/payment method/i.test(text), text.slice(0, 200));
+    if (state.noHelp) ok(`${what}: no one to email for what is the phone's`, (await page.locator(`${V2} a[data-look="paywall-email"]`).count()) === 0);
+    if (state.refusedState) {
+      const count = (look) => page.locator(inV2(look)).count();
+      ok(`${what}: its own state: no plans, no timeline, no Questions, no Subscribe`, (await count("paywall-refused")) === 1 && (await count("paywall-plans")) === 0 && (await count("paywall-timeline")) === 0 && (await count("paywall-questions")) === 0 && (await count("paywall-subscribe")) === 0);
+      ok(`${what}: headed with what the phone knows, and the tap is a person`, straight(await page.locator(`${V2} [data-look="paywall-refused"] h3`).innerText().catch(() => "")) === "Apple took the purchase and Ethos couldn't confirm it" && (await page.locator(`${V2} [data-look="paywall-refused"] a[data-look="paywall-email"].tap-tonal`).count()) === 1);
+      ok(`${what}: finished, so it never comes back to be refused again`, (await npCalls(page, "finishTransaction")).length === 1);
     }
     if (state.unfinished) ok(`${what}: kept unfinished`, (await npCalls(page, "finishTransaction")).length === 0);
     const taps = (await measure(page))?.taps ?? [];

@@ -27,7 +27,8 @@ export const GUEST_MINUTES = { perGuest: 20, all: 240 } as const;
 /** A guest's file at most: a 90-second take is about 360 KB, so 4 MB is ten times a take. */
 export const GUEST_MAX_BYTES = 4 * 1024 * 1024;
 
-export const GUEST_TOO_BIG_COPY = "Without an account, a recording can be up to 4 MB. Create an account to send a longer one.";
+/* The 413's line, in a module the recorder can read too (lib/take-outcome.ts). */
+export { GUEST_TOO_BIG_COPY } from "./account-way";
 
 const ALL = "whispermin:guest:all";
 const own = (subject: string) => `whispermin:${subject}`;

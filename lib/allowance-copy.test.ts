@@ -9,6 +9,9 @@ import {
   SCORED_BACK,
   SCORED_BENEFIT,
   SEE_PREMIUM,
+  nextRound,
+  nextShort,
+  roundsUsed,
   scoredToday,
 } from "./allowance-copy";
 import { countWords } from "./glance";
@@ -48,6 +51,17 @@ describe("the free allowance in words (#514)", () => {
     expect(scoredToday(-1)).toBe("0 of 3 scored today");
     const src = readFileSync("lib/allowance-copy.ts", "utf8");
     expect(src).toMatch(/`\$\{n\} of \$\{DAILY_GRANT\} scored today`/);
+  });
+
+  /* The review: Hostile's row counted rounds left on the dots the recorder counts used with. One pattern, used. */
+  it("counts Hostile's rounds used on the same pattern, naming no day for a 24-hour window", () => {
+    expect(roundsUsed(0, 3)).toBe("0 of 3 rounds used");
+    expect(roundsUsed(2, 3)).toBe("2 of 3 rounds used");
+    expect(roundsUsed(7, 3)).toBe("3 of 3 rounds used");
+    expect(roundsUsed(-2, 3)).toBe("0 of 3 rounds used");
+    expect(nextRound("tomorrow at 4:12 pm")).toBe("Next round tomorrow at 4:12 pm");
+    expect(nextShort("tomorrow at 4:12 pm")).toBe("Next tomorrow at 4:12 pm");
+    expect(`${roundsUsed(1, 3)} ${nextRound("at 9:05 am")}`).not.toMatch(/today|about|free today/);
   });
 
   it("says a capped take from an earlier day in the meter's words, in the past", () => {

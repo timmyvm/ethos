@@ -30,7 +30,8 @@ vi.mock("./rep-outbox", async (importOriginal) => ({
   },
 }));
 
-const { flushOutbox } = await import("./outbox-flush");
+const { flushOutbox, sendWaiting } = await import("./outbox-flush");
+const { takeLandings, markInFlight, clearInFlight, ladder } = await import("./rep-outbox");
 
 const calls: { auth: string | null }[] = [];
 function held(id: string, owner?: string | null, ageMs = 60_000): OutboxRep {
@@ -183,5 +184,85 @@ describe("the outbox flush and the yes to the AI services", () => {
     expect(store.map((r) => r.id).sort()).toEqual(["a", "b"]);
     expect(store.find((r) => r.id === "a")?.attempts).toBe(9);
     expect(store.find((r) => r.id === "a")?.lastTriedAt).toBeUndefined();
+  });
+});
+
+/*
+ * A take in transit (the premium-states plan, S4): what the flush sent is
+ * said, once, with what Today's toast needs, and Today's and the Log's
+ * row can send a waiting take now.
+ */
+describe("the outbox flush says what landed", () => {
+  const envelope = JSON.stringify({ rate: 20, levels: Array(680).fill(0.3) });
+  beforeEach(() => {
+    takeLandings();
+    me = { userId: "user-a", token: "token-a" };
+  });
+
+  it("reports each landing with its recording, its length and its score", async () => {
+    store = [{ ...held("a", "user-a"), fields: { lessonId: "f1", envelope } }, held("b", "user-a")];
+    let n = 0;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify(n++ === 0 ? { repId: "r-a", ethosIndex: 665 } : { repId: "r-b", ethosIndex: null }), { status: 200 }))
+    );
+    await flushOutbox();
+    expect(takeLandings()).toMatchObject([
+      { id: "a", repId: "r-a", seconds: 34, ethosIndex: 665 },
+      { id: "b", repId: "r-b", seconds: null, ethosIndex: null },
+    ]);
+    // Said once.
+    expect(takeLandings()).toEqual([]);
+  });
+
+  it("reports a take it lets go, and whether no speech was heard in it", async () => {
+    store = [{ ...held("quiet", "user-a"), fields: { lessonId: "f1", envelope } }];
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "x", unheard: true }), { status: 422 })));
+    await flushOutbox();
+    expect(takeLandings()).toMatchObject([{ id: "quiet", repId: null, dropped: true, unheard: true, seconds: 34 }]);
+  });
+
+  it("says nothing of a take that did not land", async () => {
+    store = [held("a", "user-a")];
+    vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 502 })));
+    await flushOutbox();
+    expect(takeLandings()).toEqual([]);
+  });
+});
+
+describe("Send it now, on a waiting take", () => {
+  beforeEach(() => {
+    takeLandings();
+    me = { userId: "user-a", token: "token-a" };
+  });
+
+  it("sends that take at once, however young, and says it landed", async () => {
+    store = [held("young", "user-a", 1_000), held("other", "user-a")];
+    const out = await sendWaiting("young");
+    expect(out?.kind).toBe("landed");
+    expect(calls).toHaveLength(1);
+    expect(store.map((r) => r.id)).toEqual(["other"]);
+    expect(takeLandings()).toHaveLength(1);
+  });
+
+  it("never sends another account's take", async () => {
+    store = [held("theirs", "user-b")];
+    expect(await sendWaiting("theirs")).toBeNull();
+    expect(calls).toHaveLength(0);
+  });
+
+  it("a take the recording screen is still sending: ends its ladder's wait, sends nothing twice", async () => {
+    store = [held("live", "user-a")];
+    markInFlight("live");
+    const skip = vi.spyOn(ladder, "skip");
+    const out = await sendWaiting("live");
+    clearInFlight("live");
+    expect(out?.kind).toBe("sending");
+    expect(skip).toHaveBeenCalledTimes(1);
+    expect(calls).toHaveLength(0);
+  });
+
+  it("a take already gone (it landed meanwhile) is nothing to send", async () => {
+    expect(await sendWaiting("gone")).toBeNull();
   });
 });

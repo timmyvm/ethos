@@ -12,9 +12,11 @@ const take = (id: string, keptOn: string, createdAt: number): KeptTake => ({
 });
 
 describe("a recording kept (#551)", () => {
-  it("keeps a take left past half a practice, never a game's round or the boss", () => {
+  it("keeps a take left from 10 seconds, never a game's round or the boss", () => {
+    expect(KEEP_FROM_S).toBe(10);
     expect(keepable({ seconds: KEEP_FROM_S, game: false, boss: false })).toBe(true);
-    expect(keepable({ seconds: 29.9, game: false, boss: false })).toBe(false);
+    expect(keepable({ seconds: 20, game: false, boss: false })).toBe(true);
+    expect(keepable({ seconds: 9.9, game: false, boss: false })).toBe(false);
     expect(keepable({ seconds: 50, game: true, boss: false })).toBe(false);
     expect(keepable({ seconds: 50, game: false, boss: true })).toBe(false);
   });

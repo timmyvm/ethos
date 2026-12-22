@@ -264,7 +264,8 @@ for (const theme of ["light", "dark"]) {
   await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 10000 }).catch(() => {});
   const toast = page.locator("[data-ai-consent-kept]");
   await toast.waitFor({ timeout: 8000 }).catch(() => {});
-  const line = (await toast.count()) ? await toast.innerText() : "";
+  // The line itself; its Agree (the premium-states plan, S4) is the action beside it.
+  const line = (await toast.count()) ? await toast.locator(".toast-text").innerText() : "";
   ok("Not now goes back to Today, which says the recording is kept", new URL(page.url()).pathname === "/" && line === "Recording kept until you agree", `${page.url()} "${line}"`);
   if (SHOTS) {
     await sleep(900);

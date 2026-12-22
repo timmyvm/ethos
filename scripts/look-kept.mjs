@@ -2,7 +2,8 @@
  * A recording kept (#551), walked the way a person meets it: Today's
  * Start, 32 seconds of the fake mic, the screen left with the header's
  * back mid-take, Today's row "Recording kept", its tap, and the take
- * scored on its glance. Also: a take left at 12 seconds is not kept.
+ * scored on its glance. Also: a take left at 8 seconds is not kept (the
+ * cut is KEEP_FROM_S, 10 since the premium-states plan, L1-18).
  *
  *   NEXT_DIST_DIR=.next-glance NEXT_PUBLIC_SUPABASE_URL=http://supabase.local \
  *     NEXT_PUBLIC_SUPABASE_ANON_KEY=anon npx next dev -p 3661
@@ -84,7 +85,7 @@ async function walk(size, holdS) {
     console.log("kept store:", JSON.stringify(store), "now", Date.now());
   }
   const at = `${size.name} ${holdS}s`;
-  if (holdS < 30) {
+  if (holdS < 10) {
     if (shown) fail(`${at}: a take left at ${holdS}s was kept`);
     else console.log(`${at}: not kept, as it should be`);
     await context.close();
@@ -124,7 +125,7 @@ async function walk(size, holdS) {
 }
 
 for (const size of SIZES) await walk(size, 32);
-await walk(SIZES[0], 12);
+await walk(SIZES[0], 8);
 await browser.close();
 console.log(fails ? `\n${TAG}: ${fails} failure(s)` : `\n${TAG}: every check passed`);
 process.exit(fails ? 1 : 0);

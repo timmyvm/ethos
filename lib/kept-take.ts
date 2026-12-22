@@ -1,10 +1,12 @@
 /**
  * A recording kept (#551, docs/closure.md row 10, resumption scaled to
- * how far they got). Someone who leaves a take past about half of a
- * 60-second practice has done most of the hard part; it used to be
- * thrown away with the screen. Now it is kept on this phone until their
- * midnight and offered on Today as one row that scores it in one tap.
- * Under about 30 seconds it goes, as before, with nothing said.
+ * how far they got). Someone who leaves a take mid-way has spoken for
+ * it; it used to be thrown away with the screen. Now it is kept on this
+ * device until their midnight and offered on Today as one row that
+ * scores it in one tap. Since the premium-states plan (L1-18) the cut is
+ * 10 seconds, not 30: a take left at 0:20 is something said, and losing
+ * it was the "nothing instead of anything" the plan names. Under 10
+ * seconds it goes, as before, with nothing said.
  *
  * Never pushed, never a notification, never a badge: an unforced route
  * back, where they already are (Ghibellini and Meier 2025: about two in
@@ -17,8 +19,8 @@
 
 import type { OutboxRep } from "./rep-outbox";
 
-/** Seconds a take must run to be kept; the closure table's ~30 of 60 (our cut point, to tune on our own data). */
-export const KEEP_FROM_S = 30;
+/** Seconds a take must run to be kept: 10 since L1-18 (it was the closure table's ~30 of 60). */
+export const KEEP_FROM_S = 10;
 
 export interface KeptTake {
   id: string;

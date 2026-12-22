@@ -4,7 +4,16 @@ import { describe, expect, it } from "vitest";
 import { COLD_TOPICS, weeklyTopic } from "./cold-topics";
 import { HOSTILE_PROMPTS, HOSTILE_TAKE_ID, claimOfTheDay } from "./hostile";
 import { HOSTILE_FREE_ROUNDS } from "./hostile";
-import { BOSS_ASK_LINE, BOSS_NAME, BOSS_TOPIC_KEY, bossTile, hostileTile } from "./home-modes";
+import {
+  BOSS_ASK_LINE,
+  BOSS_NAME,
+  BOSS_TOPIC_KEY,
+  WAITING_LINE,
+  bossTile,
+  hostileTile,
+  waitingState,
+  waitingTile,
+} from "./home-modes";
 
 /*
  * Today's other two things (#478, docs/plan-next.md section 10): Hostile
@@ -162,5 +171,45 @@ describe("Today draws the two straight under the card, over the foot (#478, #500
     expect(moved).toBeGreaterThan(-1);
     expect(moved).toBeLessThan(check.indexOf("if (!dayTurned("));
     expect(page).toMatch(/window\.setInterval\(check, 60_000\)/);
+  });
+});
+
+/*
+ * A take waiting to send (the premium-states plan, S4): one row under
+ * the card, the kept row's recipe, its line saying what will happen.
+ */
+describe("the waiting take's row", () => {
+  it("names the state and the take, with its length", () => {
+    const t = waitingTile({ name: "Today's practice", seconds: 34 }, "send");
+    expect([t.id, t.name, t.subject, t.line]).toEqual(["waiting", "Waiting to send", "0:34 of Today's practice", "Send it now"]);
+    expect(t.action).toBe(true);
+    expect(t.label).toBe("Waiting to send. 0:34 of Today's practice. Send it now.");
+  });
+
+  it("names the take alone when it carried no length", () => {
+    expect(waitingTile({ name: "Today's practice", seconds: null }, "send").subject).toBe("Today's practice");
+  });
+
+  it("says what will happen to it: sent now, sent once online, or waiting for the yes", () => {
+    const at = (p: Partial<Parameters<typeof waitingState>[0]>) =>
+      WAITING_LINE[waitingState({ sending: false, consent: false, online: true, failed: false, ...p })];
+    expect(at({})).toBe("Send it now");
+    expect(at({ online: false })).toBe("Sends itself when you're online");
+    expect(at({ consent: true })).toBe("Needs your yes to send");
+    // No network sends it without the yes.
+    expect(at({ consent: true, online: false })).toBe("Needs your yes to send");
+    expect(at({ sending: true })).toBe("Sending now");
+    // Nothing is going while offline, whatever is still open; nothing lands without the yes.
+    expect(at({ sending: true, online: false })).toBe("Sends itself when you're online");
+    expect(at({ sending: true, consent: true })).toBe("Needs your yes to send");
+    expect(at({ failed: true })).toBe("Didn't go through. Send it again");
+    expect(at({ failed: true, online: false })).toBe("Sends itself when you're online");
+  });
+
+  it("speaks plainly", () => {
+    for (const line of Object.values(WAITING_LINE)) {
+      expect(line).not.toMatch(/—|–|\.$/);
+      expect(line).not.toMatch(/\b(gym|workout|drill|reps?|training|confidence|phone)\b/i);
+    }
   });
 });

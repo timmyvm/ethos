@@ -1,15 +1,33 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { DemosFigure } from "@/components/DemosClip";
 import { IconBubble, IconCheck } from "@/components/Icon";
 import { ScoringWave } from "@/components/ScoringWave";
 import { Skeleton } from "@/components/ui/Skeleton";
 import type { EarlyRead } from "@/lib/analyze-stream";
+import { ladder } from "@/lib/rep-outbox";
 import { waitLine } from "@/lib/rep-screen";
 import { transcriptPieces } from "@/lib/transcript-words";
 import { WAIT_START, waitRows, type WaitRow, type WaitState } from "@/lib/wait";
+
+/**
+ * How long the first send may go with no word from the route before the
+ * wait says so (the premium-states plan, S4; L1-10). A healthy send is
+ * received within a second or two of Stop, so fifteen seconds of nothing
+ * is a stall, and the screen stops pretending the stages are moving.
+ */
+export const STALLED_AFTER_MS = 15_000;
+
+/** "0:15": a stretch of the wait, as the recording clock writes it. */
+function clockOf(ms: number): string {
+  const s = Math.max(0, Math.floor(ms / 1000));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+}
+
+/** The words a take in transit says at the foot of the wait (S4), one sentence each, its clock apart. */
+const SAVED = "Your recording is saved on this device.";
 
 /**
  * The scoring wait (feedback round, 25 Sep: "scoring loading page is
@@ -33,10 +51,16 @@ import { WAIT_START, waitRows, type WaitRow, type WaitState } from "@/lib/wait";
  * last; now nothing moves that the route did not move, nothing counts a
  * percentage, and the score itself only ever arrives with the results.
  *
- * A retry (attempt > 0, the outbox resending) swaps the stages for the
- * one sentence that matters then: the recording is safe. And since it
- * is, the wait gets its way off (#440). The take keeps sending after the
- * screen is left and lands in the Log. The words, once in, stay: a
+ * A take in transit (the premium-states plan, S4) swaps the stages for
+ * what is true then, and what is safe: fifteen seconds into a first send
+ * the route has not received ("Still sending, 0:15 so far", its clock
+ * ticking), a try that did not go through and when the next goes ("Try 1
+ * of 4 didn't go through. Next try in 0:28.", with Send now), or a retry
+ * on its way ("Sending again, try 2 of 4"), each with the recording
+ * saved on this device. The ladder is the outbox's own (lib/rep-outbox.ts
+ * `ladder`), read as it moves. And since the take is safe, the wait gets
+ * its way off (#440): it keeps sending after the screen is left, and
+ * Today shows it waiting until it lands. The words, once in, stay: a
  * resend is the same audio.
  *
  * A game round (proposal-feel F7) adds the one fact the phone already
@@ -44,8 +68,10 @@ import { WAIT_START, waitRows, type WaitRow, type WaitState } from "@/lib/wait";
  * clock, and the cut-in stands on the wave as a 2px ink tick at its
  * second. Any other take has Demos's own line there instead, what he is
  * doing while it scores (lib/rep-screen.ts `waitLine`, #560), on a
- * first send only, and only where the column has room for it: under
- * 360 wide or 600pt tall the panel keeps its height and says nothing.
+ * first send only, once the route has said it received the take (so he
+ * never claims work nothing is doing), and only where the column has
+ * room for it: under 360 wide or 600pt tall the panel keeps its height
+ * and says nothing.
  */
 export function ScoringStage({
   levels,
@@ -74,6 +100,33 @@ export function ScoringStage({
   const rows = waitRows(wait, { boss });
   /* Picked once, at Stop: the day's line, never a swap mid-wait. */
   const [line] = useState(() => waitLine(new Date().toDateString()));
+  /* The wait's own clock, from Stop (this mount). */
+  const [stoppedAt] = useState(() => Date.now());
+  const [now, setNow] = useState(stoppedAt);
+  /* The recorder's ladder, as the outbox moves it. */
+  const lad = useSyncExternalStore(ladder.subscribe, ladder.get, ladder.get);
+  /* While this stands, a landing is its own news; left, Today says it. */
+  useEffect(() => ladder.watch(), []);
+  const received = wait.stage !== "sending";
+  const waiting = lad.nextAt !== null;
+  /* The clock ticks only while something on screen counts: a first send
+     not yet received, or a wait for the next try. */
+  const ticking = (!received && attempt === 0) || waiting;
+  useEffect(() => {
+    if (!ticking) return;
+    setNow(Date.now());
+    const t = window.setInterval(() => setNow(Date.now()), 250);
+    return () => window.clearInterval(t);
+  }, [ticking]);
+  /* The countdown reads the clock as it draws: a tick up to 250ms old
+     would start "Next try in" a second long (0:03 for a 2-second wait). */
+  const transit: Transit | null = waiting
+    ? { kind: "failed", tryN: lad.attempt + 1, of: lad.tries, inMs: (lad.nextAt as number) - Math.max(now, Date.now()) }
+    : attempt > 0 || (lad.sending && lad.attempt > 0)
+      ? { kind: "again", tryN: Math.max(attempt, lad.attempt) + 1, of: lad.tries }
+      : !received && now - stoppedAt >= STALLED_AFTER_MS
+        ? { kind: "stalled", soFarMs: now - stoppedAt }
+        : null;
 
   return (
     /* The column's whole height: the panel at the top, the stages at the
@@ -95,8 +148,8 @@ export function ScoringStage({
             </div>
             {fact ? (
               <Fact text={fact} />
-            ) : attempt === 0 ? (
-              <p className="mt-1 text-body text-balance max-[359px]:hidden [@media(max-height:600px)]:hidden">
+            ) : attempt === 0 && received ? (
+              <p className="arrive mt-1 text-body text-balance max-[359px]:hidden [@media(max-height:600px)]:hidden">
                 {line}
               </p>
             ) : null}
@@ -142,26 +195,87 @@ export function ScoringStage({
         })()}
       </section>
 
-      <Words early={wait.early} />
+      {/* Held in transit, the words' bones step back: nothing is being
+          transcribed while the route has not the take. */}
+      <Words early={wait.early} held={transit !== null && transit.kind !== "again"} />
 
       <div role="status" className="mt-5 flex w-full shrink-0 flex-col items-center">
-        {attempt > 0 ? (
-          <div className="arrive flex max-w-[260px] flex-col items-center text-center">
-            <p className="text-body font-semibold">
-              Still sending. Your recording is safe on this device.
-            </p>
-            {leave && (
-              <Link href={leave.href} className="text-link mt-3 text-terracotta-700">
-                Back to {leave.label}
-              </Link>
-            )}
-          </div>
+        {transit ? (
+          <InTransit key={transit.kind} transit={transit} leave={leave} />
         ) : (
           <ol className="w-full" aria-label="Scoring">
             {rows.map((r) => (
               <Row key={r.key} row={r} />
             ))}
           </ol>
+        )}
+      </div>
+    </div>
+  );
+}
+
+type Transit =
+  /** The first send, past STALLED_AFTER_MS with nothing received. */
+  | { kind: "stalled"; soFarMs: number }
+  /** Try `tryN` of `of` did not go through; the next goes in `inMs`. */
+  | { kind: "failed"; tryN: number; of: number; inMs: number }
+  /** Try `tryN` of `of` is on its way. */
+  | { kind: "again"; tryN: number; of: number };
+
+/**
+ * A take in transit (S4): what happened, that the recording is safe, and
+ * what can be done: Send now while the ladder waits, and the way off.
+ * The clocks are timers (`role="timer"`, never re-announced each second)
+ * in held figures, so the line never shifts as they count.
+ */
+function InTransit({ transit, leave }: { transit: Transit; leave: { href: string; label: string } | null }) {
+  /* Two lines, each a sentence: what is happening, in ink, then what is
+     safe or what comes next, quieter. One wrapped paragraph broke them
+     mid-thought ("Next try / in 0:02."). */
+  const lead =
+    transit.kind === "stalled" ? (
+      <>
+        Still sending,{" "}
+        <span role="timer" className="figures-fixed">
+          {clockOf(transit.soFarMs)}
+        </span>{" "}
+        so far.
+      </>
+    ) : transit.kind === "failed" ? (
+      <>
+        Try {transit.tryN} of {transit.of} didn&apos;t go through.
+      </>
+    ) : (
+      <>
+        Sending again, try {transit.tryN} of {transit.of}.
+      </>
+    );
+  const then =
+    transit.kind === "failed" ? (
+      <>
+        Next try in{" "}
+        <span role="timer" className="figures-fixed">
+          {clockOf(transit.inMs + 999)}
+        </span>
+        .
+      </>
+    ) : (
+      SAVED
+    );
+  return (
+    <div data-in-transit={transit.kind} className="arrive flex max-w-[320px] flex-col items-center text-center">
+      <p className="text-body font-semibold text-balance">{lead}</p>
+      <p className="mt-0.5 text-body text-balance text-stone-500">{then}</p>
+      <div className="mt-3 flex items-center gap-6">
+        {transit.kind === "failed" && (
+          <button type="button" data-send-now onClick={() => ladder.skip()} className="text-link text-terracotta-700">
+            Send now
+          </button>
+        )}
+        {leave && (
+          <Link href={leave.href} className={`text-link ${transit.kind === "failed" ? "" : "text-terracotta-700"}`}>
+            Back to {leave.label}
+          </Link>
         )}
       </div>
     </div>
@@ -175,7 +289,7 @@ export function ScoringStage({
  * and fades out at its foot where a long take runs past it; until the
  * words are in it is bones (after the skeleton's 300ms, #434).
  */
-function Words({ early }: { early: EarlyRead | null }) {
+function Words({ early, held = false }: { early: EarlyRead | null; held?: boolean }) {
   const pieces = useMemo(
     () => (early ? transcriptPieces(early.transcript.trim(), early.words, early.fillers) : []),
     [early]
@@ -185,7 +299,10 @@ function Words({ early }: { early: EarlyRead | null }) {
        it, so a long take never pushes the stages off the screen). Outside
        the stages' live region: read where it stands, never announced
        whole; the stages' rows are the wait's live news. */
-    <div className="wait-words relative mt-5 w-full flex-1">
+    <div
+      className="wait-words relative mt-5 w-full flex-1 transition-opacity duration-(--duration-base) ease-(--ease-out)"
+      style={held && !early ? { opacity: 0.45 } : undefined}
+    >
       <div className="wait-words-in absolute inset-0">
       {pieces.length > 0 ? (
         <p className="wait-words-text arrive">

@@ -156,8 +156,9 @@ describe("the wait on screen (#472 review)", () => {
     expect(status).toContain("Demos reads it");
   });
 
-  it("keeps a resend's one sentence in the live region", () => {
+  it("keeps a resend's sentence in the live region (S4: the try, and the take saved)", () => {
     const [, status] = html(landed, 1).split('role="status"').map((h) => h.replace(/<[^>]*>/g, ""));
-    expect(status).toContain("Still sending. Your recording is safe on this device.");
+    expect(status).toContain("Sending again, try 2 of 4.");
+    expect(status).toContain("Your recording is saved on this device.");
   });
 });

@@ -31,6 +31,11 @@ import { GamesLog } from "@/components/log/GamesLog";
 import { LogSwitch, useLogView } from "@/components/log/LogSwitch";
 import { LogRow, LogRowSkeleton } from "@/components/log/LogRow";
 import { LogStage } from "@/components/log/LogStage";
+import { AiConsentGate } from "@/components/AiConsentGate";
+import { OutboxLandedToast } from "@/components/OutboxRetry";
+import { LANDED_EVENT, type Landing } from "@/lib/rep-outbox";
+import { WAITING_NAME } from "@/lib/home-modes";
+import { useSendWaiting, useWaitingTakes } from "@/lib/waiting-takes";
 
 /** Rows whose number counts in as it lands: more than a first screen holds. */
 const COUNTED_ROWS = 8;
@@ -119,6 +124,28 @@ export default function HistoryPage() {
   }, []);
   // Looked at again after a while, or back on the network: read again, quietly.
   useRevalidate(() => void load());
+
+  /*
+   * A take waiting to send (the premium-states plan, S4): the recording
+   * the wait said was saved on this device stands as the first row, over
+   * "Recordings N", until it lands; its tap sends it. When it lands its
+   * row goes, the list is read again and the stored row arrives in its
+   * place, and the toast says it once.
+   */
+  const waitingRead = useWaitingTakes(poolHere);
+  const refreshWaiting = waitingRead.refresh;
+  const sendTap = useSendWaiting(refreshWaiting);
+  const [landedId, setLandedId] = useState<string | null>(null);
+  useEffect(() => {
+    const landed = (e: Event) => {
+      const repId = (e as CustomEvent<Landing>).detail?.repId ?? null;
+      if (repId) setLandedId(repId);
+      refreshWaiting();
+      void load();
+    };
+    window.addEventListener(LANDED_EVENT, landed);
+    return () => window.removeEventListener(LANDED_EVENT, landed);
+  }, [load, refreshWaiting]);
 
   /*
    * The Log's place, kept across opening a recording. Both ways back (the
@@ -248,6 +275,28 @@ export default function HistoryPage() {
         />
       </div>
 
+      {waitingRead.takes?.[0] && (
+        /* The take waiting to send, over the list it will join (S4). */
+        <div className="arrive mt-5">
+          <LogRow
+            first
+            pending
+            title={waitingRead.takes[0].topic}
+            meta={
+              sendTap.sending === waitingRead.takes[0].id || waitingRead.takes[0].sending
+                ? "Sending now"
+                : WAITING_NAME
+            }
+            index={null}
+            label={`${waitingRead.takes[0].topic}, ${WAITING_NAME}. Not sent yet`}
+            onTap={() => {
+              const take = waitingRead.takes?.[0];
+              if (take) void sendTap.send(take);
+            }}
+          />
+        </div>
+      )}
+
       {empty ? (
         /* Day zero (#213): the stage says the first recording starts the
            line, and the one way in is Today's practice, where day one's
@@ -267,9 +316,11 @@ export default function HistoryPage() {
               const topic = recordingTopic(r, pool);
               const day = dayWords(r.created_at, now);
               const top = isBest(r);
+              /* A stored take too short to score says so in the number's slot (S3). */
+              const short = r.scorable === false && r.ethos_index === null;
               /* The row's name says what it shows, the topic first (#448). */
               const label = `${topic}, ${day}, ${
-                r.ethos_index === null ? "not scored" : `Ethos ${r.ethos_index}`
+                short ? "too short to score" : r.ethos_index === null ? "not scored" : `Ethos ${r.ethos_index}`
               }${top ? ", your best" : ""}`;
               return (
                 <LogRow
@@ -279,6 +330,8 @@ export default function HistoryPage() {
                   title={topic}
                   meta={day}
                   index={r.ethos_index}
+                  short={short}
+                  arrive={r.id === landedId}
                   best={top}
                   label={label}
                   first={i === 0}
@@ -321,6 +374,10 @@ export default function HistoryPage() {
           onClose={() => setPaywall(null)}
         />
       )}
+      {/* A held take landing says so once (S4); a waiting take held for
+          the yes asks through the recorder's own gate. */}
+      <OutboxLandedToast />
+      <AiConsentGate place="recorder" stay />
     </main>
   );
 }

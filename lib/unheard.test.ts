@@ -9,8 +9,16 @@ describe("a take the mic barely heard (#406)", () => {
   });
 
   it("is anything under a second and a half", () => {
-    expect(unheard(MIN_HEARD_S - 0.01, 0)).toBe(true);
-    expect(unheard(MIN_HEARD_S, 0)).toBe(false);
+    expect(unheard(MIN_HEARD_S - 0.01, 1)).toBe(true);
+    expect(unheard(MIN_HEARD_S, 1)).toBe(false);
+  });
+
+  it("is a take with no words in it, at any length (silence is never stored)", () => {
+    expect(unheard(6, 0)).toBe(true);
+    expect(unheard(62, 0)).toBe(true);
+    expect(unheard(Number.NaN, 0)).toBe(true);
+    expect(unheard(10, 25)).toBe(false);
+    expect(unheard(6, 1)).toBe(false);
   });
 
   it("is more words than anyone can say in its length", () => {

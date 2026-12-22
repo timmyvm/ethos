@@ -25,6 +25,9 @@
  * the panel's length and the fixture's words (62 seconds) agree. A short
  * one (WAIT_TAKE=6) is for iterating; its length will not match.
  * WAIT_VIEWS=390-light picks views.
+ * WAIT_STALL=1 holds the route silent first (the premium-states plan,
+ * S4) and shoots the wait at 15 and 45 seconds with nothing received
+ * ("Still sending, 0:15 so far", Demos saying nothing) before it opens.
  */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
 import { mkdirSync } from "node:fs";
@@ -36,6 +39,7 @@ const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
 const OUT = new URL("../docs/look/wait/", import.meta.url).pathname;
 mkdirSync(OUT, { recursive: true });
 const TAKE_S = Number(process.env.WAIT_TAKE ?? 55) || 55;
+const STALL = process.env.WAIT_STALL === "1";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 const ALL_VIEWS = [
@@ -153,8 +157,15 @@ async function walk(view) {
   await sleep(TAKE_S * 1000);
   await page.click('button[data-record="stop"]', { force: true });
   await page.waitForFunction(() => window.__wait.open, null, { timeout: 15000 });
+  const stoppedAt = Date.now();
   await sleep(400);
   await shot(1, "stopped");
+  if (STALL) {
+    await sleep(Math.max(0, stoppedAt + 15_300 - Date.now()));
+    await shot(1, "stalled-15s");
+    await sleep(Math.max(0, stoppedAt + 45_300 - Date.now()));
+    await shot(1, "stalled-45s");
+  }
 
   if (!STREAM) {
     await sleep(2600);

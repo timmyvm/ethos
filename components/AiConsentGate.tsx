@@ -43,7 +43,14 @@ import { ACTION_CLASS } from "@/lib/ui";
  * Agree and Not now. Every way out that is not Agree (the scrim, Escape,
  * a drag) is a Not now.
  */
-export function AiConsentGate({ place }: { place: "recorder" | "hostile" | "say" | "upload" }) {
+export function AiConsentGate({
+  place,
+  stay = false,
+}: {
+  place: "recorder" | "hostile" | "say" | "upload";
+  /** Not now leaves this screen as it is: Today's and the Log's waiting take, already kept (S4). */
+  stay?: boolean;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   /* Where Not now goes on entry: Hostile's own back (Practice, or Today
@@ -101,6 +108,10 @@ export function AiConsentGate({ place }: { place: "recorder" | "hostile" | "say"
   /** Not now, by any way out. */
   const declined = useCallback(
     (where: AiConsentPlace) => {
+      if (where === "recorder" && stay) {
+        settle(false);
+        return;
+      }
       if (where === "recorder") {
         // The take stays in the outbox; Today says so. The send is told
         // no as this screen goes (the effect above), so the recorder
@@ -114,7 +125,7 @@ export function AiConsentGate({ place }: { place: "recorder" | "hostile" | "say"
       settle(false);
       if (where !== "words") router.replace(back);
     },
-    [router, back, settle]
+    [router, back, settle, stay]
   );
 
   if (!asking) return null;

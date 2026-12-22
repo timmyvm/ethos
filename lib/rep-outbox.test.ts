@@ -1,11 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  envelopeSeconds,
   isFinalReject,
+  ladder,
   newOutboxId,
   ownedBy,
   replayForm,
   sendWithRetry,
+  takeLandings,
   RETRY_DELAYS_MS,
+  SILENT_SEND_MS,
   type OutboxRep,
 } from "./rep-outbox";
 
@@ -428,5 +432,175 @@ describe("sendWithRetry and the yes to the AI services", () => {
     const out = await sendWithRetry(replayForm(rep()), tokens);
     expect(out.ok && out.settled).toBe(true);
     expect(forced).toEqual([false, true]);
+  });
+});
+
+/*
+ * A take in transit (the premium-states plan, S4): the recorder's ladder
+ * as a store the wait reads, Send now ending its wait, and a send that
+ * hears nothing cut at 90 s and sent again under the same key (L1-10).
+ */
+describe("the ladder the wait reads", () => {
+  it("says each try, the wait before the next and when it goes; Send now ends the wait", async () => {
+    vi.useFakeTimers();
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(500, {}))
+      .mockResolvedValueOnce(jsonResponse(500, {}))
+      .mockResolvedValueOnce(jsonResponse(200, { repId: "r1" }));
+    vi.stubGlobal("fetch", fetchMock);
+    const out = sendWithRetry(replayForm(rep()), "t", undefined, undefined, () => {});
+    await vi.advanceTimersByTimeAsync(0);
+    // Try 1 of 4 didn't go through; the next in 2 seconds.
+    expect(ladder.get()).toMatchObject({ attempt: 0, tries: 4, sending: false });
+    expect(ladder.get().nextAt).toBe(Date.now() + RETRY_DELAYS_MS[0]);
+    await vi.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0]);
+    // Try 2 went and failed too; the next in 8.
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(ladder.get()).toMatchObject({ attempt: 1, sending: false });
+    expect(ladder.get().nextAt).toBe(Date.now() + RETRY_DELAYS_MS[1]);
+    // Send now: try 3 goes at once, not 8 seconds on.
+    ladder.skip();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect((await out).settled).toBe(true);
+    expect(ladder.get()).toMatchObject({ attempt: 2, sending: false, nextAt: null });
+  });
+
+  it("marks a try in flight while it is out", async () => {
+    let answer: (r: Response) => void = () => {};
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>((r) => (answer = r))));
+    const heard: boolean[] = [];
+    const off = ladder.subscribe(() => heard.push(ladder.get().sending));
+    const out = sendWithRetry(replayForm(rep()), "t", undefined, undefined, () => {});
+    await Promise.resolve();
+    expect(ladder.get().sending).toBe(true);
+    answer(jsonResponse(200, { repId: "r1" }));
+    await out;
+    off();
+    expect(ladder.get().sending).toBe(false);
+    expect(heard).toContain(true);
+  });
+
+  it("is the recorder's alone: a send nobody watches never moves it", async () => {
+    vi.useFakeTimers();
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(jsonResponse(500, {})));
+    const before = ladder.get();
+    const out = sendWithRetry(replayForm(rep()), "t");
+    for (const d of RETRY_DELAYS_MS) await vi.advanceTimersByTimeAsync(d);
+    await out;
+    expect(ladder.get()).toBe(before);
+  });
+
+  it("Send now with no wait running does nothing", () => {
+    expect(() => ladder.skip()).not.toThrow();
+  });
+});
+
+describe("a send that hears nothing (L1-10)", () => {
+  /** A fetch that never answers, and rejects as the browser does when its signal fires. */
+  function hangs(init: RequestInit): Promise<Response> {
+    return new Promise((_, reject) =>
+      init.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")))
+    );
+  }
+
+  it("is cut 90 s in, counted a failed try, and sent again under the same key", async () => {
+    vi.useFakeTimers();
+    const signals: AbortSignal[] = [];
+    const keys: unknown[] = [];
+    let n = 0;
+    const fetchMock = vi.fn((_url: string, init: RequestInit) => {
+      signals.push(init.signal as AbortSignal);
+      keys.push((init.body as FormData).get("clientId"));
+      n += 1;
+      return n === 1 ? hangs(init) : Promise.resolve(jsonResponse(200, { repId: "r1" }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const tries: number[] = [];
+    const r = rep();
+    const out = sendWithRetry(replayForm(r), "t", (i) => tries.push(i), undefined, () => {});
+    await vi.advanceTimersByTimeAsync(SILENT_SEND_MS - 1);
+    expect(signals[0].aborted).toBe(false);
+    expect(ladder.get().sending).toBe(true);
+    await vi.advanceTimersByTimeAsync(1);
+    expect(signals[0].aborted).toBe(true);
+    // Counted as try 1 of 4 that didn't go through: the ladder waits its 2 seconds.
+    expect(ladder.get()).toMatchObject({ attempt: 0, sending: false });
+    await vi.advanceTimersByTimeAsync(RETRY_DELAYS_MS[0]);
+    expect((await out).settled).toBe(true);
+    expect(tries).toEqual([0, 1]);
+    expect(keys).toEqual([r.id, r.id]);
+  });
+
+  it("is never cut once the route has said it received the take", async () => {
+    vi.useFakeTimers();
+    const enc = new TextEncoder();
+    let finish: () => void = () => {};
+    let signal: AbortSignal | null = null;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init: RequestInit) => {
+        signal = init.signal as AbortSignal;
+        const body = new ReadableStream<Uint8Array>({
+          start(c) {
+            c.enqueue(enc.encode(JSON.stringify({ stage: "received" }) + "\n"));
+            finish = () => {
+              c.enqueue(enc.encode(JSON.stringify({ stage: "done", status: 200, body: { repId: "r1" } }) + "\n"));
+              c.close();
+            };
+          },
+        });
+        return Promise.resolve(new Response(body, { status: 200, headers: { "Content-Type": "application/x-ndjson" } }));
+      })
+    );
+    const seen: string[] = [];
+    const out = sendWithRetry(replayForm(rep()), "t", undefined, undefined, (e) => seen.push(e.stage));
+    await vi.advanceTimersByTimeAsync(3 * SILENT_SEND_MS);
+    expect(seen).toEqual(["received"]);
+    expect(signal!.aborted).toBe(false);
+    finish();
+    expect((await out).settled).toBe(true);
+  });
+
+  it("leaves a send nobody watches to its own pace (the flush, an upload, a round)", async () => {
+    vi.useFakeTimers();
+    let signal: AbortSignal | undefined;
+    let answer: (r: Response) => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((_url: string, init: RequestInit) => {
+        signal = init.signal ?? undefined;
+        return new Promise<Response>((r) => (answer = r));
+      })
+    );
+    const out = sendWithRetry(replayForm(rep()), "t", undefined, 1);
+    await vi.advanceTimersByTimeAsync(3 * SILENT_SEND_MS);
+    expect(signal).toBeUndefined();
+    answer(jsonResponse(200, { repId: "r1" }));
+    expect((await out).ok).toBe(true);
+  });
+});
+
+describe("a watched take that lands after its screen was left", () => {
+  it("is said where the person is; one landing on its own screen is not", async () => {
+    takeLandings();
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(200, { repId: "r9", ethosIndex: 665 })));
+    const form = replayForm(rep({ envelope: JSON.stringify({ rate: 20, levels: Array(680).fill(0.3) }) }));
+    // The wait is on screen: the result is its own news.
+    const unwatch = ladder.watch();
+    await sendWithRetry(form, "t", undefined, undefined, () => {});
+    expect(takeLandings()).toEqual([]);
+    unwatch();
+    // Left for Today: the toast says it.
+    await sendWithRetry(form, "t", undefined, undefined, () => {});
+    expect(takeLandings()).toMatchObject([{ id: form.get("clientId"), repId: "r9", seconds: 34, ethosIndex: 665 }]);
+    expect(takeLandings()).toEqual([]);
+  });
+
+  it("reads a take's length off its envelope, and none off a missing one", () => {
+    expect(envelopeSeconds(JSON.stringify({ rate: 20, levels: Array(680).fill(0.2) }))).toBe(34);
+    expect(envelopeSeconds(null)).toBeNull();
+    expect(envelopeSeconds("not json")).toBeNull();
   });
 });

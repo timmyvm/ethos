@@ -30,8 +30,13 @@ export function LogRow({
   first = false,
   count = true,
   onOpen,
+  short = false,
+  pending = false,
+  onTap,
+  arrive = false,
 }: {
-  href: string;
+  /** The stored recording it opens; none for a take still waiting to send (`onTap` sends it). */
+  href?: string;
   title: string;
   /** The quiet line under the title: the day, and on Games the round's one number in words. */
   meta: ReactNode;
@@ -43,38 +48,72 @@ export function LogRow({
   /** False: the number is drawn where it landed, with no count (a row far down a long history). */
   count?: boolean;
   onOpen?: () => void;
+  /**
+   * A stored take too short to score (`scorable` false on the spine):
+   * the number's slot says so in words, where a dash read as a number
+   * that failed to load (the premium-states plan, S3, L1-06). A capped
+   * take keeps its dash.
+   */
+  short?: boolean;
+  /**
+   * A take waiting to send (S4): no number yet, so a quiet 6px dot in
+   * the number's slot, named "Not sent yet", and the row is a button that
+   * sends it (`onTap`) rather than a door.
+   */
+  pending?: boolean;
+  onTap?: () => void;
+  /** It just landed: it arrives (`.arrive`) where the waiting row stood. */
+  arrive?: boolean;
 }) {
-  return (
-    <Link
-      href={href}
-      onClick={onOpen}
-      aria-label={label}
-      data-best={best || undefined}
-      className={`log-row press-row grid grid-cols-[minmax(0,1fr)_auto_8px] items-center gap-x-3.5 py-4 ${
-        first ? "" : "border-t border-hairline"
-      }`}
-    >
+  const className = `log-row press-row grid w-full grid-cols-[minmax(0,1fr)_auto_8px] items-center gap-x-3.5 py-4 text-left ${
+    first ? "" : "border-t border-hairline"
+  } ${arrive ? "arrive" : ""}`;
+  const words = (
+    <>
       <span className="min-w-0">
         <span className="font-display line-clamp-2 text-read font-semibold leading-snug text-pretty">{title}</span>
         <span className="mt-1 flex min-w-0 items-center gap-2 text-caption font-medium text-stone-500">{meta}</span>
       </span>
-      <span
-        className={`font-display flex items-center gap-1.5 text-right text-num-s tabular-nums ${
-          best ? "text-sage-800" : ""
-        }`}
-      >
-        {best && <StatIcon kind="trophy" size={18} />}
-        {index === null ? (
-          "—"
-        ) : count ? (
-          /* `max`, not `celebrate`: a row in a list is a value arriving,
-             not a recording landing, and 600ms seven rows deep is a
-             loading bar. */
-          <CountUp value={index} durationMs={DURATION.max} />
-        ) : (
-          index
-        )}
-      </span>
+      {pending ? (
+        <span aria-hidden className="flex w-6 justify-end">
+          <span className="block size-1.5 rounded-full bg-stone-400" />
+        </span>
+      ) : short ? (
+        <span className="text-caption text-stone-500">Too short</span>
+      ) : (
+        <span
+          className={`font-display flex items-center gap-1.5 text-right text-num-s tabular-nums ${
+            best ? "text-sage-800" : ""
+          }`}
+        >
+          {best && <StatIcon kind="trophy" size={18} />}
+          {index === null ? (
+            "—"
+          ) : count ? (
+            /* `max`, not `celebrate`: a row in a list is a value arriving,
+               not a recording landing, and 600ms seven rows deep is a
+               loading bar. */
+            <CountUp value={index} durationMs={DURATION.max} />
+          ) : (
+            index
+          )}
+        </span>
+      )}
+    </>
+  );
+  if (!href) {
+    /* A take waiting to send: its tap sends it, so it is a button, and a
+       button carries no door's chevron (DESIGN rule 5); its slot stays. */
+    return (
+      <button type="button" onClick={onTap} aria-label={label} data-log-waiting className={className}>
+        {words}
+        <span aria-hidden />
+      </button>
+    );
+  }
+  return (
+    <Link href={href} onClick={onOpen} aria-label={label} data-best={best || undefined} className={className}>
+      {words}
       <Disclosure className="justify-self-end text-stone-400" />
     </Link>
   );

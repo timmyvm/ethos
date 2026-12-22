@@ -706,9 +706,11 @@ async function handleTake(
 
   /*
    * A take the mic barely heard (#406): under a second and a half of
-   * audio, or more words than its length can hold (Whisper invents
-   * speech over silence). Nothing is stored, the slot goes back, and the
-   * phone says to check the mic. 422, so the outbox lets it go.
+   * audio, more words than its length can hold (Whisper invents speech
+   * over silence), or no words at all at any length (L1-03: silence is
+   * never stored, so no streak day ever comes from it). Nothing is
+   * stored, the slot and the read go back, and the phone says to check
+   * the mic. 422, so the outbox lets it go.
    */
   spend.paid = true;
   /* What Whisper heard is charged whatever comes of the take: it was paid for. */

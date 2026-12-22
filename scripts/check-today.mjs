@@ -55,6 +55,10 @@
  *    taps stand clear of the bar for each, by 7's own 4px. And the
  *    roulette it opens: its way back, in Another topic's place, clear of
  *    the bar by the same 4px, with every topic inside the reel's window.
+ * 8. A failed read (the premium-states plan, B05): one line, "Your
+ *    streak and numbers didn't load." with Try again, under the date and
+ *    greeting on the first screen at 390x844 and nowhere else; the
+ *    streak chip stays with a dash; the greeting keeps the name.
  *
  *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local \
  *   NEXT_PUBLIC_SUPABASE_ANON_KEY=anon npx next dev -p 3123
@@ -735,6 +739,60 @@ extraReps.length = 0;
     await context.close();
   }
   testerMode.today = false;
+}
+
+// 8: a failed read, said where the numbers are read from (the premium-states plan, B05).
+for (const theme of ["light", "dark"]) {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+    locale: "en-AU",
+    timezoneId: "Australia/Melbourne",
+    colorScheme: theme,
+    serviceWorkers: "block",
+  });
+  /* Every read of the account's rows refused; the session and the name
+     the introduction typed are this phone's own. */
+  await context.route("http://supabase.local/**", (route) =>
+    route.request().url().includes("/rest/v1/")
+      ? route.fulfill({ status: 500, headers: { "Content-Type": "application/json", "Access-Control-Allow-Origin": "*" }, body: '{"code":"XX000"}' })
+      : supabaseRoute(route)
+  );
+  await context.addInitScript(seed, { theme, session });
+  await context.addInitScript(() => {
+    const raw = JSON.parse(localStorage.getItem("ethos.onboarding") ?? "{}");
+    raw.answers = { ...(raw.answers ?? {}), name: "Timothy" };
+    localStorage.setItem("ethos.onboarding", JSON.stringify(raw));
+  });
+  const page = await context.newPage();
+  await page.goto(`${BASE}/`);
+  await page.waitForSelector('main [role="alert"]', { timeout: 25000 }).catch(() => {});
+  await sleep(700);
+  const f = await page.evaluate(() => {
+    const alerts = [...document.querySelectorAll('main [role="alert"]')];
+    const line = alerts[0];
+    const h1 = document.querySelector("main h1");
+    const card = document.querySelector(".home-hero");
+    const r = line?.getBoundingClientRect();
+    return {
+      text: line?.textContent?.replace(/\s+/g, " ").trim() ?? null,
+      alerts: alerts.length,
+      cards: document.querySelectorAll('main .card[role="alert"]').length,
+      between: !!r && r.top >= h1.getBoundingClientRect().bottom - 1 && r.bottom <= card.getBoundingClientRect().top + 1,
+      bottom: r ? Math.round(r.bottom) : null,
+      retry: !!line?.querySelector("button"),
+      chip: document.querySelector("[data-streak-unknown] .sr-only")?.textContent ?? null,
+      name: h1?.textContent ?? null,
+    };
+  });
+  ok(
+    `${theme}, a failed read: one line under the greeting, over the card, on the first screen, with Try again`,
+    f.text === "Your streak and numbers didn't load. Try again" && f.alerts === 1 && f.cards === 0 && f.between && f.retry && f.bottom < 744,
+    JSON.stringify(f)
+  );
+  ok(`${theme}, a failed read: the streak chip stays, a dash named "Streak didn't load"`, f.chip === "Streak didn't load", String(f.chip));
+  ok(`${theme}, a failed read: the greeting keeps the name`, f.name === "Hi, Timothy", String(f.name));
+  await context.close();
 }
 
 await browser.close();

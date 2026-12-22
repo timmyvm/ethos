@@ -418,8 +418,10 @@ describe("Demos's line on the scoring wait (#560)", () => {
     renderToStaticMarkup(createElement(ScoringStage, props)).replace(/<[^>]*>/g, "");
   const said = (s: string) => WAIT_LINES.filter((l) => s.includes(l)).length;
 
-  it("stands under a take's length, but a game round's fact takes the slot and a resend says none", () => {
-    expect(said(text({ levels: [0.2, 0.5], seconds: 62 }))).toBe(1);
+  it("stands under a take's length once the take is received, but a game round's fact takes the slot and a resend says none", () => {
+    // Before the route has the take, he claims no work (S4).
+    expect(said(text({ levels: [0.2, 0.5], seconds: 62 }))).toBe(0);
+    expect(said(text({ levels: [0.2, 0.5], seconds: 62, wait: { stage: "received", early: null } }))).toBe(1);
     const game = text({ levels: [0.2, 0.5], seconds: 30, fact: "Demos cut in at 0:14." });
     expect(game).toContain("Demos cut in at 0:14.");
     expect(said(game)).toBe(0);

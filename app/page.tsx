@@ -7,14 +7,17 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react
 import { AvatarCoin } from "@/components/home/AvatarCoin";
 import { HomeHero } from "@/components/home/HomeHero";
 import { ModeRows } from "@/components/home/ModeRows";
+import { AiConsentGate } from "@/components/AiConsentGate";
 import { AiConsentKeptToast } from "@/components/AiConsentKept";
+import { OutboxLandedToast } from "@/components/OutboxRetry";
 import { TodayFoot, TodayFootSkeleton } from "@/components/home/TodayFoot";
 import { ModPicker } from "@/components/ModPicker";
-import { ErrorState } from "@/components/ui/ErrorState";
+import { ErrorLine } from "@/components/ui/ErrorState";
+import { HeaderCount } from "@/components/ui/HeaderCount";
 import { IconBack, IconFlask } from "@/components/Icon";
 import { Paywall, PriceDropSheet } from "@/components/LazyPaywall";
 import { usePlan, usePriceDrop } from "@/lib/use-plan";
-import { readable, readFailure } from "@/lib/load";
+import { readable } from "@/lib/load";
 import { StreakBadge } from "@/components/StreakBadge";
 import { StatIcon } from "@/components/StatIcon";
 import { TopicRoulette } from "@/components/TopicRoulette";
@@ -57,6 +60,8 @@ import { repHref } from "@/lib/rep-config";
 import { armReminder } from "@/lib/reminders";
 import { buildChallenge, dayKey } from "@/lib/challenge";
 import { dropKept, KEPT_EVENT, keptTakes, keptToday, type KeptTake } from "@/lib/kept-take";
+import { LANDED_EVENT } from "@/lib/rep-outbox";
+import { askAiConsent } from "@/lib/ai-consent";
 import { computeStreak, type StreakState } from "@/lib/streak";
 import { usePaywallReturn } from "@/lib/use-paywall-return";
 import {
@@ -76,7 +81,15 @@ import {
   todaysPractice,
   usedModsLately,
 } from "@/lib/home";
-import { bossTile, hostileTile, keptTile } from "@/lib/home-modes";
+import {
+  WAITING_STREAK_LINE,
+  bossTile,
+  hostileTile,
+  keptTile,
+  waitingState,
+  waitingTile,
+} from "@/lib/home-modes";
+import { useSendWaiting, useWaitingTakes } from "@/lib/waiting-takes";
 import { readSpokeHint, writeSpokeHint } from "@/lib/spoke-hint";
 import { dayOneFamily } from "@/lib/practice-family";
 
@@ -189,7 +202,7 @@ export default function Home() {
    */
   const [clock, setClock] = useState<Date | null>(() => (warm ? new Date() : null));
   /*
-   * A recording kept (#551): one left past half a practice, on this
+   * A recording kept (#551): one left from 10 seconds in, on this
    * phone until its midnight. Read once the screen is up; one from an
    * earlier day is let go. It stands as the first row under the card,
    * and not once a newer recording exists (its day was spoken anyway).
@@ -213,6 +226,15 @@ export default function Home() {
   }, []);
   const keptStands =
     kept !== null && !spine.some((r) => Date.parse(r.created_at) > kept.rep.createdAt);
+  /*
+   * A take waiting to send (the premium-states plan, S4): the recording
+   * the wait said was saved on this device, until it lands. The newest
+   * stands as the first row under the card; its tap sends it (or, held
+   * for the yes to the AI services, asks for it). When it lands, the row
+   * goes, the toast says so once and the numbers are read again.
+   */
+  const waitingRead = useWaitingTakes();
+  const waitingTake = waitingRead.takes?.[0] ?? null;
   /* The month the price steps down: a sheet over Today, never a card in
      its flow, held back while the paywall is up. Its Demos is the
      screen's only one: the card carries none (#393). */
@@ -405,6 +427,18 @@ export default function Home() {
   }, []);
   // Looked at again after a while, or back on the network: read again, quietly.
   useRevalidate(() => void load(true));
+  /* A held take landed (S4): its row goes, and the streak and the foot
+     are read again with it in them. */
+  const refreshWaiting = waitingRead.refresh;
+  const sendTap = useSendWaiting(refreshWaiting);
+  useEffect(() => {
+    const landed = () => {
+      refreshWaiting();
+      void load(true);
+    };
+    window.addEventListener(LANDED_EVENT, landed);
+    return () => window.removeEventListener(LANDED_EVENT, landed);
+  }, [load, refreshWaiting]);
 
   /* The name, before the first paint (a tab switch never shows the line
      empty): the account's as this visit last read it, else this
@@ -513,6 +547,9 @@ export default function Home() {
   }, [reps, failed, streakSettled]);
 
   const history = reps ?? [];
+  /* A take from today waits to send: today counts once it lands (S4). */
+  const waitingToday =
+    waitingRead.takes?.some((t) => dayKey(new Date(t.at)) === dayKey(new Date())) ?? false;
   /* Lifetime numbers count every recording, not the newest 90. */
   const lifetime = reps === null ? [] : spine;
   const starMap = starsByLesson(lifetime);
@@ -634,14 +671,50 @@ export default function Home() {
                  the read; at zero it reads as an unlit zero (D25) until
                  the first recording lights it. The total of every
                  lesson's stars stood beside it until #486 (Timothy, 16
-                 Nov: "Total stars is a useless feature remove it"). */
+                 Nov: "Total stars is a useless feature remove it").
+                 While today's only take waits to send (S4) the count it
+                 shows is kept, and its name says when today counts. */
               <span className="arrive flex items-center gap-2">
-                <StreakBadge streak={streak} />
+                {waitingToday && !streak.didToday ? (
+                  <>
+                    <span className="sr-only">
+                      Streak {streak.current}. {WAITING_STREAK_LINE}
+                    </span>
+                    <span aria-hidden className="flex">
+                      <StreakBadge streak={streak} />
+                    </span>
+                  </>
+                ) : (
+                  <StreakBadge streak={streak} />
+                )}
+              </span>
+            )}
+            {reps === null && !spineKept && failed && (
+              /* A failed read (B05): the chip stays where it stands, with a
+                 dash for the count it could not read. Never a zero, and
+                 never gone: unknown is not none (DESIGN rule 8). */
+              <span className="arrive flex items-center gap-2" data-streak-unknown>
+                <HeaderCount
+                  variant="chip"
+                  unlit
+                  empty
+                  label="Streak didn't load"
+                  glyph={<StatIcon kind="streak" lit={false} size={20} />}
+                  value={<span className="inline-block h-[2px] w-2.5 rounded-full bg-stone-400 align-middle" />}
+                />
               </span>
             )}
           </span>
         }
       />
+      {/* Today's failed read (B05), said where the numbers would be read
+          from, under the date and the greeting on the first screen, with
+          its retry. The card below still opens a practice. */}
+      {failed && (
+        <ErrorLine className="arrive mt-1.5" onRetry={() => void load()}>
+          Your streak and numbers didn&apos;t load.
+        </ErrorLine>
+      )}
 
       {/*
        * The roulette runs INSIDE the card rather than beside it (#393's
@@ -728,10 +801,24 @@ export default function Home() {
           until the history lands. */}
       <ModeRows
         tiles={[
+          ...(waitingTake
+            ? [
+                waitingTile(
+                  waitingTake,
+                  waitingState({
+                    sending: waitingTake.sending || sendTap.sending === waitingTake.id,
+                    consent: waitingTake.consent,
+                    online: waitingRead.online,
+                    failed: sendTap.failed === waitingTake.id,
+                  })
+                ),
+              ]
+            : []),
           ...(keptStands && kept ? [keptTile(kept)] : []),
           hostileTile({ now: clock, premium, rows: reps === null && !spineKept ? null : spine }),
           bossTile({ now: clock, rows: reps === null && !spineKept ? null : spine }),
         ]}
+        onAction={() => waitingTake && void sendTap.send(waitingTake)}
       />
 
       {/* The test, for a tester (#402): above the freeze's note, so that
@@ -772,17 +859,9 @@ export default function Home() {
 
       {/* The foot (#500): the two numbers only Today holds, as figures.
           Held at its landed height while the read is in flight; none on
-          day zero, where a first recording sets both; a failed read says
-          so in their place. */}
+          day zero, where a first recording sets both. A failed read is
+          said once, under the greeting (B05), never again down here. */}
       {loading && <TodayFootSkeleton />}
-
-      {failed && (
-        <ErrorState
-          className="arrive mt-7"
-          {...readFailure("Your numbers")}
-          onRetry={() => void load()}
-        />
-      )}
 
       {reps !== null && !dayOne && <TodayFoot line={lineAtFoot} run={runAtFoot} />}
 
@@ -804,8 +883,22 @@ export default function Home() {
       )}
 
       {/* Not now on the AI services' yes, after Stop (components/AiConsentGate.tsx):
-          one line over the tab bar, once, and the take waits in the outbox. */}
-      <AiConsentKeptToast />
+          one line over the tab bar, once, with Agree, and the take waits
+          in the outbox, standing as its row until it is sent. A take that
+          lands says so the same way (S4). */}
+      <AiConsentKeptToast
+        onAgree={() => {
+          /* The take this line is about, sent once the yes is given; if its
+             row has not been read yet, the yes alone, and the gate's own
+             Agree sends what waits (components/AiConsentGate.tsx). */
+          if (waitingTake) void sendTap.send({ ...waitingTake, consent: true });
+          else void askAiConsent("recorder").then(refreshWaiting);
+        }}
+      />
+      <OutboxLandedToast />
+      {/* The gate the waiting take's row and Agree ask through: the
+          recorder's own sheet, on Today. */}
+      <AiConsentGate place="recorder" stay />
       {paywall && <Paywall reason={paywall} onClose={() => setPaywall(null)} />}
       {dropOpen && plan.today && (
         <PriceDropSheet view={plan.view} today={plan.today} from={drop.from} onClose={drop.close} />

@@ -3,9 +3,12 @@
  *
  * Four promises: the screen is held awake from Record to the result and
  * let go after; a send that stalls gives its screen a way off, and the
- * take is not lost for leaving; a blocked microphone on an iPhone that
- * runs Ethos from its Home Screen gets steps for a phone with no
- * address bar; and Hostile gets the same steps where it had one line.
+ * take is not lost for leaving (its words since the premium-states plan,
+ * S4: "Try 1 of 4 didn't go through. Next try in 0:02."; the 15-second
+ * stall and the 90-second cut are scripts/check-in-transit.mjs's); a
+ * blocked microphone on an iPhone that runs Ethos from its Home Screen
+ * gets steps for a phone with no address bar; and Hostile gets the same
+ * steps where it had one line.
  *
  * The wake lock is counted, not felt: `navigator.wakeLock` is replaced
  * by a stub that records each request and release.
@@ -122,7 +125,11 @@ const STOP = 'button[aria-label="Stop and score this recording"]';
   await sleep(500);
   const early = await page.locator("main a").filter({ hasText: /^Back to / }).count();
   ok("no way off before anything has gone wrong", early === 0);
-  await page.waitForSelector("text=Still sending", { timeout: 15000 });
+  // The ladder's own words since the premium-states plan (S4): "Try 1 of 4
+  // didn't go through. Next try in 0:02." with Send now and the way off.
+  await page.waitForSelector("[data-in-transit]", { timeout: 15000 });
+  const said = (await page.locator("[data-in-transit] p").allTextContents()).join(" ");
+  ok("a try that failed says so, and when the next goes", /^Try 1 of 4 didn't go through\. Next try in 0:0\d\.$/.test(said.trim()), said);
   const link = page.locator("main a").filter({ hasText: /^Back to / });
   await link.waitFor({ timeout: 5000 }).catch(() => {});
   const box = await link.evaluate((el) => {

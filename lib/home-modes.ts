@@ -33,10 +33,12 @@ import {
 } from "./hostile";
 
 export interface ModeTile {
-  /** Today's two games, and a recording kept (#551) when there is one. */
-  id: "hostile" | "boss" | "kept";
-  /** One tap away, and back returns to Today (`?from=today`). */
+  /** Today's two games, a recording kept (#551) and a take waiting to send (S4) when there is one. */
+  id: "hostile" | "boss" | "kept" | "waiting";
+  /** One tap away, and back returns to Today (`?from=today`). Empty for a row whose tap is an action. */
   href: string;
+  /** The tap does something here rather than opening a screen (the waiting take's send): a button, with no chevron. */
+  action?: boolean;
   name: string;
   /** What it is about now: the claim of the day, the week's topic. Null until the clock is read. */
   subject: string | null;
@@ -150,3 +152,59 @@ export function keptTile(take: { id: string; href: string; name: string; seconds
     label: sentence(["Recording kept", `${at} of ${take.name}`, "Score it before midnight"]),
   };
 }
+
+/** What a take waiting to send is doing, as its row's line says it (the premium-states plan, S4). */
+export type WaitingState = "send" | "offline" | "consent" | "sending" | "failed";
+
+/** The waiting take's row: its name, and each state's one line. */
+export const WAITING_NAME = "Waiting to send";
+export const WAITING_LINE: Record<WaitingState, string> = {
+  /* Online, nothing in flight: the tap sends it now. */
+  send: "Send it now",
+  /* The outbox sends it on the next return to the network (components/OutboxRetry.tsx). */
+  offline: "Sends itself when you're online",
+  /* The server refuses it until the yes to the AI services; the tap asks. */
+  consent: "Needs your yes to send",
+  sending: "Sending now",
+  /* A tap that did not land: the take is still here, and the tap is still there. */
+  failed: "Didn't go through. Send it again",
+};
+
+/**
+ * Which line a waiting take's row says: the hold for the yes first (no
+ * network sends it without that), then the network (nothing is going
+ * while offline, whatever is still open), then a send in flight, then a
+ * tap that failed, else Send it now.
+ */
+export function waitingState(p: { sending: boolean; consent: boolean; online: boolean; failed: boolean }): WaitingState {
+  if (p.consent) return "consent";
+  if (!p.online) return "offline";
+  if (p.sending) return "sending";
+  if (p.failed) return "failed";
+  return "send";
+}
+
+/**
+ * A take waiting to send (S4; L1-05, B02): the recording the wait said
+ * was saved on this device, standing on Today under the card until it
+ * lands, on the kept row's recipe (tone-mint, the mic mark). Its tap
+ * sends it (or, held for the yes, asks for it); it is never a door.
+ */
+export function waitingTile(take: { name: string; seconds: number | null }, state: WaitingState): ModeTile {
+  const subject = take.seconds !== null ? `${keptClock(take.seconds)} of ${take.name}` : take.name;
+  const line = WAITING_LINE[state];
+  return {
+    id: "waiting",
+    href: "",
+    action: true,
+    name: WAITING_NAME,
+    subject,
+    line,
+    done: false,
+    pips: null,
+    label: sentence([WAITING_NAME, subject, line]),
+  };
+}
+
+/** The streak chip's name while today's only take waits to send (S4): the count it shows is kept. */
+export const WAITING_STREAK_LINE = "Today counts once it's sent";

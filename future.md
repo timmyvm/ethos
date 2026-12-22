@@ -59,6 +59,7 @@ How to use this file: read it top to bottom. Sections and the lines inside them 
 ## Next up
 
 1. [either] L. **Swap Whisper and write the parity script.** This is Claude's half of the 26 Feb deadline. Put the new provider behind `transcribe()` (lib/transcribe.ts) with the same output shape. Write a script that re-transcribes stored recordings and compares filler counts, word counts and pause placement against whisper-1. No such script exists in scripts/ yet.
+2. [Claude] M. **Premium states, round 2** (#848 to #851, docs/premium-states.md "Deferred"). Start over with undo and the under-10 s discard toast first (the recorder's send path takes a held Blob), then one allowance everywhere on `AllowanceMeter` and `backAt` (Hostile's pips counting used, "Next round at 4:12 pm", Practice tiles, boss spins, the server's limit lines at exact times), then the failure rule on every screen (ErrorState with an action and Email us, a typed signed-out failure, lib/account-settings.ts's own fallback line).
 
 ## Roadmap
 

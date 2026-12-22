@@ -56,9 +56,12 @@ import {
   unscoredTitle,
   KEPT_LINE,
   GLANCE_WORDS_KEPT,
+  GLANCE_WORDS_ALLOWANCE,
   type GlanceLine,
   type PracticeTake,
 } from "./glance";
+import { DAILY_GRANT } from "./metering";
+import { SCORED_BACK, SEE_PREMIUM, scoredToday } from "./allowance-copy";
 import { gameById, type Game } from "./games";
 import type { LadderState } from "./ladder";
 import type { GameRound, QaRound } from "./round";
@@ -305,6 +308,12 @@ describe("glanceLine, every row of the tables", () => {
     expect(unscoredLedger({ durationS: 12, fillerCount: 0, wpm: 61.6 })).toBe("Length 12s, 0 fillers, 62 words a minute.");
     expect(KEPT_LINE).toBe("This one still counts toward your streak.");
     expect(countWords(KEPT_LINE)).toBeLessThanOrEqual(GLANCE_WORDS_KEPT);
+  });
+
+  it("the capped glance's meter, its back line and its door fit their ride on the ceiling", () => {
+    const meter = [scoredToday(DAILY_GRANT), SCORED_BACK, SEE_PREMIUM].join(" ");
+    expect(meter).toBe("3 of 3 scored today Ethos score back at midnight. See Premium");
+    expect(countWords(meter)).toBeLessThanOrEqual(GLANCE_WORDS_ALLOWANCE);
   });
 
   it("a game says the ladder's first sentence and no cue", () => {

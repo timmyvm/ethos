@@ -20,7 +20,7 @@ describe("a take kept on this device", () => {
     expect(o.kept).toBe(true);
     expect(o.title).toBe("Saved on this device");
     expect(o.body).toBe("You're offline. It sends itself when you're back, then lands in your Log.");
-    expect(o.tap).toEqual({ kind: "send", label: "Send it again", disabled: true, ariaLabel: "Waiting for a connection" });
+    expect(o.tap).toEqual({ kind: "send", label: "Waiting for a connection", disabled: true });
     expect(o.links.map((l) => l.label)).toEqual(["Record a new one"]);
   });
 

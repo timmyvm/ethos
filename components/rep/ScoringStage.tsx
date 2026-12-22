@@ -176,7 +176,10 @@ export function ScoringStage({
           return (
             <div className={`-mx-1 -mt-1 ${ticks.length ? "pb-6" : "pb-4"}`}>
               <div className="relative mx-auto w-full max-w-[300px]">
-                <ScoringWave levels={levels} height={64} />
+                {/* The scan says the take is being read: it rests while the
+                    send is stalled, failed or being tried again, as the
+                    lines under it say, and Demos's line waits (P2). */}
+                <ScoringWave levels={levels} height={64} still={transit !== null} />
                 {ticks.map((t, i) => (
                   <span
                     key={i}

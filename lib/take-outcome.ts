@@ -180,7 +180,9 @@ export function takeOutcome(p: {
     return kept(
       "offline",
       "You're offline. It sends itself when you're back, then lands in your Log.",
-      send(true, WAITING_FOR_NETWORK),
+      /* Its words are what it waits for, and its name starts with them
+         (DESIGN.md rule 10), as Hostile's offline tap says it (lib/hostile.ts). */
+      { kind: "send", label: WAITING_FOR_NETWORK, disabled: true },
       [recordNew]
     );
   }

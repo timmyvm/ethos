@@ -700,6 +700,16 @@ for (const size of SIZES) {
         return a ? a.innerText.split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w)).length : 0;
       });
       ceiling += Math.min(8, keptWords);
+      /* The capped take's allowance meter and its door ride on it too, up
+         to 12 (the premium-states plan, S1, GLANCE_WORDS_ALLOWANCE). */
+      const allowanceWords = await page.evaluate(() =>
+        ["main [data-allowance]", "main [data-capped-door]"]
+          .map((q) => document.querySelector(q))
+          .filter(Boolean)
+          .map((a) => a.innerText.split(/\s+/).filter((w) => /[A-Za-z0-9]/.test(w)).length)
+          .reduce((a, b) => a + b, 0)
+      );
+      ceiling += Math.min(12, allowanceWords);
       /* The comeback's line (#535) stands in the earned slot, inside the ceiling. */
       if ((VARIANT === "repair" || VARIANT === "comeback") && TAG !== "before") {
         const held = await page.evaluate(() => ({

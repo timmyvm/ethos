@@ -407,6 +407,7 @@ export function RepResult({
   starSize = 40,
   glance = null,
   cappedNote = null,
+  streakLine = true,
   ask = null,
   under = null,
   sheet = null,
@@ -502,8 +503,15 @@ export function RepResult({
   starSize?: number;
   /** The glance's words (section "glance", #427). */
   glance?: GlanceView | null;
-  /** On the glance of a capped take, under its hero: "Ethos score back tomorrow", or the plum door saying it (#514). */
+  /** On the glance of a capped take, under its hero: the allowance meter ("3 of 3 scored today", "Ethos score back at midnight."), with the plum door from day 3 (#514, the premium-states plan S1). */
   cappedNote?: ReactNode;
+  /**
+   * A stored take too short to score may say it still counts toward the
+   * streak (P3, KEPT_LINE). False the day after a miss while the repair
+   * is open: two takes of 20+ words keep that run, so a short one keeps
+   * nothing of it, and the line would promise what the streak won't do.
+   */
+  streakLine?: boolean;
   /**
    * On the glance, in the slot of Demos's cue for next time: the reminder
    * ask (#430, components/rep/ReminderAsk.tsx), when there is one.
@@ -775,7 +783,7 @@ export function RepResult({
         metrics={m}
         ethosIndex={ethosIndex}
         scorable={result.scorable !== false}
-        stored={!!result.repId}
+        stored={!!result.repId && streakLine}
         delta={delta}
           againstLine={lineScore !== null}
         lineScore={lineScore}

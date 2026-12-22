@@ -8,7 +8,7 @@
  *   short        Stop at a second: still idle, the topic card where it
  *                was, the line under Record, no alert
  *   offline      the network gone at Stop: the kept take's panel, "Saved
- *                on this device", Send it again waiting for a connection;
+ *                on this device", the tap reading "Waiting for a connection";
  *                back online it sends by itself
  *   500          five hundreds through the ladder: "failed 4 times", a
  *                live Send it again, Email us
@@ -390,7 +390,7 @@ async function leg(name, variant, size) {
         const r = await every(page, at, { taps: 0 });
         ok(`${at}: the take at rest, its length and Play`, r.atRest && /0:0\d/.test(r.text) && r.play.some((p) => /^Play/.test(p ?? "")), JSON.stringify(r.play));
         ok(`${at}: Saved on this device`, r.text.includes("Saved on this device") && r.text.includes("You're offline. It sends itself when you're back, then lands in your Log."));
-        ok(`${at}: Send it again waits for a connection`, !!r.send && r.send.text?.startsWith("Send it again") && r.send.disabled && r.send.label === "Waiting for a connection", JSON.stringify(r.send));
+        ok(`${at}: the tap waits for a connection, in its words and its name`, !!r.send && r.send.text === "Waiting for a connection" && r.send.disabled && (r.send.label === null || r.send.label === "Waiting for a connection"), JSON.stringify(r.send));
         ok(`${at}: Record a new one`, r.links.some((l) => l.text === "Record a new one"), JSON.stringify(r.links));
         await done(page);
       }

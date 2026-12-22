@@ -4824,6 +4824,7 @@ function Results({
                 glance={glance}
                 ask={reminder.node}
                 cappedNote={cappedNote}
+                streakLine={repair === null}
                 under={under}
                 baseline={baseline}
                 comeback={comeback}

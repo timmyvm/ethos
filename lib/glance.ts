@@ -743,6 +743,17 @@ export function repairBudget(budget: number, line: string | null): number {
   return budget + Math.min(GLANCE_WORDS_REPAIR, line ? countWords(line) : 0);
 }
 
+/**
+ * The allowance meter on a capped take's glance (the premium-states
+ * plan, S1: "3 of 3 scored today", "Ethos score back at midnight." and,
+ * from day 3, the "See Premium" door) rides on the ceiling up to this
+ * many words, as the repair's stone line does: it is the ledger's count
+ * and when it comes back, the one line the capped glance owes, so it
+ * never costs Demos's line or the cue a word. `scripts/look-glance.mjs`
+ * reads it off `[data-allowance]` and `[data-capped-door]`.
+ */
+export const GLANCE_WORDS_ALLOWANCE = 12;
+
 /** The glance's tap on the day after a miss, once its first recording of 20+ words is in (closure.md row 14). */
 export const ONE_MORE = "One more";
 

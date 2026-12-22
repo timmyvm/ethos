@@ -181,6 +181,11 @@ describe("the glance", () => {
       expect(guest).not.toContain("data-streak-line");
       expect(visible(guest)).toBe("20+ words 12 of 20 words “um” at 0:02 . 8 more words and I can score it.");
     });
+    it("holds the streak line back the day after a miss while the repair is open: a short take keeps nothing of that run", () => {
+      const repairDay = renderToStaticMarkup(createElement(RepResult, { result: unscored, section: "glance", glance, streakLine: false }));
+      expect(repairDay).not.toContain("data-streak-line");
+      expect(visible(repairDay)).toBe("20+ words 12 of 20 words “um” at 0:02 . 8 more words and I can score it.");
+    });
     it("keeps Not scored and the repeats' own line for 20 or more words that were mostly the same few", () => {
       const repeats: RepMetrics = { ...short, substance: { wordCount: 40, distinctRatio: 0.2, repeatShare: 0.6 } };
       const r = glanceLine({ trait: "fillers", metrics: repeats, scorable: false, lead: null });
@@ -342,7 +347,6 @@ describe("the sheet's body, in order", () => {
 
   it("a capped take says its Ethos score and the read are back at midnight, and that it still counted (#514)", () => {
     const html = renderToStaticMarkup(createElement(RepResult, { result, section: "detail", sheet: { sections: ["capped"] } }));
-    /* P1 rewords the constant (the allowance at midnight): the sheet draws whatever it says. */
     expect(visible(html)).toBe(CAPPED_SHEET);
   });
 });

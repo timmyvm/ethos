@@ -6,9 +6,8 @@
  * around them, built from components/press, components/demos and
  * components/record and nothing else.
  *
- * Its flow, layout and pacing are Duolingo's on purpose (Timothy asked for
- * that). Its pictures, props and words are Ethos's, and three of them run the
- * whole way through: the line (dots that turn into your voice), the record
+ * Its flow and pacing are Duolingo's on purpose. Its page, pictures, props and
+ * words are Ethos's, and three things run the whole way through: the line (dots that turn into your voice), the record
  * (that line, bent round into a groove, and the key you press to make the next)
  * and his tail (a stripe a day).
  *

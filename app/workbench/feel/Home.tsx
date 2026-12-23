@@ -19,15 +19,19 @@ const FIRST = 612;
 /** Example lives, so the record can be seen on the day it is about. Day 1 is whatever they have just done. */
 export const LIVES: { [day: number]: Life } = { /* somebody who said "Not now" to the first one */ 0: { recordings: 0, days: 0, score: 0 }, 1: { recordings: 1, days: 1, score: FIRST }, 2: { recordings: 2, days: 2, score: 618 }, 3: { recordings: 3, days: 3, score: 615 }, 5: { recordings: 5, days: 5, score: 629 }, 9: { recordings: 9, days: 3, score: 641 }, 12: { recordings: 12, days: 6, score: 655 }, 40: { recordings: 38, days: 11, score: 738 }, 58: { recordings: 45, days: 22, score: 771 }, 90: { recordings: 82, days: 24, score: 779 }, 365: { recordings: 311, days: 41, score: 846 }, 59: { recordings: 46, days: 23, score: 772 }, 120: { recordings: 104, days: 12, score: 790 }, 180: { recordings: 158, days: 30, score: 812 }, 240: { recordings: 205, days: 18, score: 824 }, 300: { recordings: 251, days: 33, score: 835 }, /* a year without a gap, for the picture of his tail */ 366: { recordings: 372, days: 365, score: 871 } };
 const YEAR = acted(376);
+/** the records that went gold, each kept as it was */
+const SHELVED = Array.from({ length: Math.floor(YEAR.length / PER_RECORD) }, (_, k) => YEAR.slice(k * PER_RECORD, (k + 1) * PER_RECORD));
+/** ums in a run of grooves: what gets fewer */
+export const umsIn = (grooves: readonly Groove[]) => grooves.reduce((n, g) => n + g.nicks.length, 0);
 /** The record that is on after this many recordings, the newest groove being the one they have just made here. */
 export function recordAt(recordings: number, made?: Groove) {
   const at = whereAt(recordings);
   const grooves = YEAR.slice(recordings - at.cut, recordings);
   /* what they said is their own; what it was for is the day it was said on */
   if (made && grooves.length) grooves.push({ ...made, hue: grooves.pop()!.hue });
-  return { ...at, grooves };
+  return { ...at, grooves, golds: SHELVED.slice(0, at.gold) };
 }
-const TOPICS = ["The best advice you ignored", "A rule you'd scrap tomorrow", "What makes a good apology", "The last thing you changed your mind about", "Whether small talk is a skill", "Something everyone gets wrong about your job"];
+const TOPICS = ["The best advice you ignored", "A rule you’d scrap tomorrow", "What makes a good apology", "The last thing you changed your mind about", "Whether small talk is a skill", "Something everyone gets wrong about your job"];
 
 /** Going from one day to another is watched, not cut to: every groove in between goes on along the way. */
 function useLife(to: Life): Life {
@@ -53,21 +57,26 @@ function useLife(to: Life): Life {
   return now;
 }
 
-/** His tail on its own, which happens to be the shape of a comma: up when they have spoken today, lying down when they have not. */
-const COMMA = "M16.1 46 9.6 38.1Q15.1 36 18.3 32.4Q21.5 28.8 21.5 26.3Q21.5 25.2 21 23.9Q20.4 22.6 18.1 21.2Q15 19.2 13.7 16.9Q12.5 14.6 12.5 11.7Q12.5 7.2 15.8 4.6Q19.2 2 24.4 2Q28.3 2 31.5 4.1Q34.7 6.2 36.5 10Q38.4 13.8 38.4 18.7Q38.4 23.2 36.8 27.5Q35.2 31.7 32.1 35.5Q29.1 39.2 25 41.9Q20.9 44.6 16.1 46Z";
-const TailMark = ({ up }: { up: boolean }) => (
-  <svg width="27" height="27" viewBox="4 0 46 48" aria-hidden="true" style={{ display: "inline-block", verticalAlign: -5, transform: up ? undefined : "rotate(80deg)" }}>
-    <clipPath id="tail-mark"><path d={COMMA} /></clipPath>
-    <g clipPath="url(#tail-mark)"><path d="M0 0h52v50H0z" fill="#ec6438" /><path d="M0 0h52v14.5L10 21z" fill="var(--demos-dark,#6e2518)" /><path d="M16 24.5 42 20v6.8L18 32.5zM10 35l24-1.5-5 7.5-17 1z" fill="#ffc21a" /></g>
+/** His tail on its own, the way it goes on its own screen: along the ground and up, with a dark end. */
+const SWEEP = "M0 35C20 40 35 38 36 13";
+const TailMark = () => (
+  <svg width="28" height="28" viewBox="0 0 48 48" fill="none" aria-hidden="true" style={{ display: "inline-block", verticalAlign: -5 }}>
+    <clipPath id="tail-root"><path d="M3 0h45v48H3z" /></clipPath>
+    <g clipPath="url(#tail-root)"><path d={SWEEP} stroke="#ec6438" strokeWidth="17" /><path d={SWEEP} stroke="#ffc21a" strokeWidth="17" strokeDasharray="6.5 7" strokeDashoffset="-8" /></g>
+    <path d="M36 15.5V12.5" stroke="var(--demos-dark, #6e2518)" strokeWidth="17.4" strokeLinecap="round" />
   </svg>
 );
 
-export function Home({ made, life, fresh, note, onStart, children }: {
+export function Home({ made, life, fresh, rise, last, note, onStart, children }: {
   /** the groove they have just cut, or nothing for somebody who came in another way */
   made?: Groove;
   life: Life;
   /** straight from the introduction: there is one groove, and they know whose it is */
   fresh: boolean;
+  /** straight from a recording: the record is still down, and comes up ready for the next */
+  rise: boolean;
+  /** the topic they talked about last, so it is never the one on offer */
+  last?: string;
   /** a recording is waiting for a connection */
   note: boolean;
   onStart: (topic: string) => void;
@@ -77,26 +86,32 @@ export function Home({ made, life, fresh, note, onStart, children }: {
   const now = useLife(life);
   /* the newest while they are on the day they made it; on the way to another day it is one of many */
   const on = useMemo(() => recordAt(now.recordings, now.recordings === life.recordings ? made : undefined), [now.recordings, life.recordings, made]);
-  const [topic, setTopic] = useState(0);
+  const [topic, setTopic] = useState(() => (last ? TOPICS.indexOf(last) + 1 : 0) % TOPICS.length);
+  const [first] = useState(topic);
   const [open, setOpen] = useState<string | null>(null);
   const up = now.score - FIRST;
   const none = !now.recordings;
+  const full = on.cut === PER_RECORD;
+  /* straight from a recording, the number it is all for: the ums in it, beside the ums in their very first */
+  const [then, today] = [YEAR[0].nicks.length, on.grooves.at(-1)?.nicks.length ?? 0];
+  const better = rise && !fresh && today < then ? `${today || "No"} ${today === 1 ? "um" : "ums"} today. ${then} on day 1.` : undefined;
+  const pose = fresh ? "proud" : rise || full ? "pleased" : (["listen", "neutral", "hello"] as const)[now.recordings % 3];
   return (
     <>
       <header className="flex items-baseline" style={{ justifyContent: "space-between", padding: `${TOP} 16px 0` }}>
-        <p style={{ whiteSpace: "nowrap" }}><b style={{ font: "800 26px/34px var(--font-lexend)", letterSpacing: "-0.03em", color: "var(--go)" }}>{none ? "ethos" : now.score}</b>{none ? null : <span className="tip" style={{ fontSize: 16, marginLeft: 7 }}>Ethos{up > 0 ? `, up ${up}` : ""}</span>}</p>
-        <p style={{ whiteSpace: "nowrap", visibility: none ? "hidden" : undefined }}><TailMark up /><b style={{ font: "800 20px/34px var(--font-lexend)", letterSpacing: "-0.01em", margin: "0 6px 0 7px" }}>{now.days}</b><span className="tip" style={{ fontSize: 16 }}>{now.days === 1 ? "day" : "in a row"}</span></p>
+        <p style={{ whiteSpace: "nowrap" }}><b style={{ font: "800 26px/34px var(--font-lexend)", letterSpacing: "-0.03em", color: "var(--go)" }}>{none ? "ethos" : now.score}</b>{none ? null : <span className="tip" style={{ fontSize: 16, marginLeft: 7 }}>Ethos{up > 0 ? <>, up {up}<span className="roomy"> so far</span></> : null}</span>}</p>
+        <p style={{ whiteSpace: "nowrap", visibility: none ? "hidden" : undefined }}><TailMark /><b style={{ font: "800 20px/34px var(--font-lexend)", letterSpacing: "-0.01em", margin: "0 6px 0 7px" }}>{now.days}</b><span className="tip" style={{ fontSize: 16 }}>{now.days === 1 ? "day" : "days"}</span></p>
       </header>
       {/* room for two lines whatever the topic is, and a long one is set smaller, so the record never moves when it changes */}
       <div className="flex" style={{ alignItems: "flex-start", gap: 12, minHeight: "calc(min(27px, 3.6cqh) * 2.48 + 24px)", boxSizing: "content-box", padding: "min(14px, 1.6cqh) 16px 4px" }}>
         <div className="min-w-0 flex-1">
-          <p className="tip" style={{ fontSize: 16, lineHeight: "22px" }}>Talk for a minute about</p>
-          <h1 key={topic} className={`head ${topic ? "rise" : ""}`} style={{ marginTop: 2, fontSize: TOPICS[topic].length > 32 ? "min(22px, 3cqh)" : undefined }}>{TOPICS[topic]}</h1>
+          <p className="tip" style={{ fontSize: 16, lineHeight: "22px" }}>{rise && !fresh && topic === first ? "That’s today done. One more?" : "Talk for a minute about"}</p>
+          <h1 key={topic} className={`head ${topic === first ? "" : "rise"}`} style={{ marginTop: 2, fontSize: TOPICS[topic].length > 32 ? "min(22px, 3cqh)" : undefined }}>{TOPICS[topic]}</h1>
         </div>
-        <Key tone="plain" size="sq" aria-label="Another topic" onClick={() => { playSound("tick"); setTopic((t) => (t + 1) % TOPICS.length); }}><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 8.5h13.5M14 4.5l4 4-4 4M20 15.5H6.5M10 11.5l-4 4 4 4" /></svg></Key>
+        <Key tone="plain" size="sq" aria-label="Another topic" onClick={() => { playSound("tick"); setTopic((t) => (t + 1) % TOPICS.length); }}><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4.5 7.5h13M14.5 4 18 7.5 14.5 11M19.5 16.5h-13M9.5 13 6 16.5 9.5 20" /></svg></Key>
       </div>
       <div className="rc-deck">
-        <Disc key={on.no} rise={fresh} grooves={on.grooves} gold={on.gold} pose={fresh ? "proud" : "neutral"} label={`Talk for a minute about: ${TOPICS[topic]}`} onPress={() => onStart(TOPICS[topic])} onGold={() => setOpen("shelf")}>
+        <Disc key={on.no} rise={rise} grooves={on.grooves} gold={on.golds} pose={pose} settle label={`Talk for a minute about: ${TOPICS[topic]}`} onPress={() => onStart(TOPICS[topic])} onGold={() => setOpen("shelf")}>
           <span><Mic />Talk</span>
         </Disc>
       </div>
@@ -105,24 +120,25 @@ export function Home({ made, life, fresh, note, onStart, children }: {
         <div style={{ padding: "min(14px, 1.6cqh) 16px min(10px, 1.2cqh)" }}>
           <button type="button" data-press="row" className="up-next" onClick={() => setOpen(on.skill.id)}>
             <i style={{ background: `var(--cut-dot-${on.skill.hue})` }} aria-hidden="true" />
-            <span className="min-w-0"><b>{none ? "Nothing on it yet" : `${now.recordings} ${now.recordings === 1 ? "recording" : "recordings"}`}</b><small>{none ? "Your first minute is the first groove" : nextUp(on.cut, on.left, on.skill.name)}</small></span>
+            <span className="min-w-0"><b>{none ? "Nothing on it yet" : `${now.recordings} ${now.recordings === 1 ? "recording" : "recordings"}${on.gold || full ? `, ${on.gold + (full ? 1 : 0)} gold` : ""}`}</b><small>{none ? "Your first minute is the first groove" : better ?? nextUp(on.cut, on.left, on.skill.name)}</small></span>
             <svg width="10" height="17" viewBox="0 0 11 18" fill="none" stroke="var(--ink-3)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m2 2 7 7-7 7" /></svg>
           </button>
         </div>
         {children}
       </div>
-      {open === "shelf" ? <Shelf gold={on.gold} cut={on.cut} onClose={() => setOpen(null)} /> : null}
-      {open && open !== "shelf" ? <Skills at={open} recordings={now.recordings} onClose={() => setOpen(null)} onStart={() => { setOpen(null); onStart(TOPICS[topic]); }} /> : null}
+      {open === "shelf" ? <Shelf golds={on.golds} cut={on.cut} onClose={() => setOpen(null)} /> : null}
+      {open && open !== "shelf" ? <Skills at={open} recordings={now.recordings} grooves={YEAR.slice(0, Math.min(PER_RECORD, now.recordings))} onClose={() => setOpen(null)} onStart={() => { setOpen(null); onStart(TOPICS[topic]); }} /> : null}
     </>
   );
 }
 
 /** The five skills, each a colour on the record, and the three lessons inside the one that is open. Nothing here is locked. */
-function Skills({ at, recordings, onClose, onStart }: { at: string; recordings: number; onClose: () => void; onStart: () => void }) {
+function Skills({ at, recordings, grooves, onClose, onStart }: { at: string; recordings: number; grooves: readonly Groove[]; onClose: () => void; onStart: () => void }) {
   const [open, setOpen] = useState(at);
   const skill = SKILLS.find((k) => k.id === open)!;
   const doneOf = (id: string) => Math.max(0, Math.min(9, recordings - SKILLS.findIndex((k) => k.id === id) * 9));
   const done = doneOf(open);
+  const ums = umsIn(grooves.filter((g) => g.hue === skill.hue));
   return (
     <Sheet label="Pick a lesson" onClose={onClose}>
       <div className="flex" role="tablist" aria-label="Skills" style={{ gap: 2, margin: "0 -8px 20px" }}>
@@ -135,6 +151,7 @@ function Skills({ at, recordings, onClose, onStart }: { at: string; recordings: 
         ))}
       </div>
       <div className="flex items-baseline" style={{ justifyContent: "space-between", marginBottom: 14 }}><h2 className="head" style={{ fontSize: 23 }}>{skill.name}</h2><span className="tip" style={{ fontSize: 16 }}>{done} of 9</span></div>
+      {done ? <p className="tip" style={{ fontSize: 16, lineHeight: "22px", margin: "-8px 0 14px" }}>The white marks are ums. {ums || "None"} on this ring.</p> : null}
       <div className="flex flex-col" style={{ gap: 12 }}>
         {LESSONS[skill.id].map((l, i) => {
           const n = Math.max(0, Math.min(3, done - i * 3));
@@ -152,14 +169,15 @@ function Skills({ at, recordings, onClose, onStart }: { at: string; recordings: 
 
 /** Every record that went gold, and the one they are on. */
 const WHEN = ["Jan and Feb", "Mar and Apr", "May", "Jun and Jul", "Aug", "Sep and Oct", "Nov", "Dec"];
-function Shelf({ gold, cut, onClose }: { gold: number; cut: number; onClose: () => void }) {
+function Shelf({ golds, cut, onClose }: { golds: readonly (readonly Groove[])[]; cut: number; onClose: () => void }) {
+  const gold = golds.length;
   return (
     <Sheet label="Your gold records" onClose={onClose}>
       <div className="flex items-baseline" style={{ justifyContent: "space-between", marginBottom: 16 }}><h2 className="head" style={{ fontSize: 23 }}>{gold} gold</h2><span className="tip" style={{ fontSize: 16 }}>{gold * PER_RECORD + cut} recordings</span></div>
       <div className="overflow-y-auto" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "18px 12px", maxHeight: "52cqh" }}>
-        {Array.from({ length: gold }, (_, i) => (
+        {golds.map((grooves, i) => (
           <figure key={i} style={{ margin: 0, textAlign: "center" }}>
-            <Gold><text x="200" y="226" textAnchor="middle" fill="#fff" style={{ font: "800 76px var(--font-lexend), system-ui, sans-serif" }}>{i + 1}</text></Gold>
+            <Gold grooves={grooves}><text x="200" y="226" textAnchor="middle" fill="#fff" style={{ font: "800 76px var(--font-lexend), system-ui, sans-serif" }}>{i + 1}</text></Gold>
             <figcaption className="tip" style={{ fontSize: 14, lineHeight: "18px", marginTop: 7 }}>{WHEN[i % WHEN.length]}</figcaption>
           </figure>
         ))}

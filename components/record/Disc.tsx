@@ -16,7 +16,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { Demos, type DemosHandle, type DemosPose } from "@/components/demos/Demos";
 import { still } from "@/components/press/parts";
-import { PER_RECORD, PIVOT, R, REACH, TILT, bars, lay, line, marks, polar, swing, type Flat, type Groove, type Hue } from "@/lib/record";
+import { PER_RECORD, PIVOT, R, REACH, bars, lay, line, marks, polar, swing, type Flat, type Groove, type Hue } from "@/lib/record";
 import { useTurn } from "./use-turn";
 import "./record.css";
 
@@ -28,46 +28,70 @@ const PRESSED: readonly [vinyl: string, ghost: string][] = [["#2a2523", "#403937
 
 /** a ring wide enough to read is drawn as bars, and a settled one as a thread */
 const READABLE = 5;
-/** The vinyl and every groove before the newest. Only the skill they are on is bright; the others step back, and all five light up when the record is full. */
-const Vinyl = memo(function Vinyl({ grooves, n, now }: { grooves: readonly Groove[]; /** how many are on it, the newest included */ n: number; now?: Hue }) {
-  const { at: places, next } = lay(n);
-  const clear = lay(PER_RECORD).at.map((p) => p.r).filter((r) => !n || r < next + 3);
+/** The first so many grooves of a record that has `n` on it. `tone` gives the colour of one, `um` of the marks. */
+function Grooves({ grooves, n, tone, um = "#fff" }: { grooves: readonly Groove[]; n: number; tone: (g: Groove) => string; um?: string }) {
+  const { at: places } = lay(n);
   return (
-    <svg className="rc-layer" viewBox={VIEW} aria-hidden="true" fill="none" strokeLinecap="butt">
-      <circle cx="200" cy="200" r={R.vinyl} fill="var(--vinyl)" />
-      {clear.map((r) => <circle key={r} cx="200" cy="200" r={r} stroke="var(--ghost)" strokeWidth="0.7" />)}
+    <>
       {grooves.map((g, i) => {
         const { r, wide } = places[i];
         const { at } = swing(r);
-        const tone = `var(--cut-${g.hue}${!now || g.hue === now ? "" : "-lo"})`;
         if (wide > READABLE) {
           const b = bars(g, r, wide, at);
           const fat = Math.min(b.fat, 1.4 + wide * 0.24);
-          return <g key={i} strokeLinecap="round" strokeWidth={fat}><path d={b.quiet} stroke={tone} strokeWidth={Math.min(b.dot, fat)} /><path d={b.talk} stroke={tone} /><path d={b.ums} stroke="#fff" /></g>;
+          return <g key={i} strokeLinecap="round" strokeWidth={fat}><path d={b.quiet} stroke={tone(g)} strokeWidth={Math.min(b.dot, fat)} /><path d={b.talk} stroke={tone(g)} /><path d={b.ums} stroke={um} /></g>;
         }
-        return (
-          <g key={i} strokeWidth={wide}>
-            <path d={line(g, r, at)} stroke={tone} />
-            <path d={marks(g, r, at)} stroke="#fff" strokeWidth={Math.max(2.6, wide)} strokeLinecap="round" />
-          </g>
-        );
+        return <g key={i}><path d={line(g, r, at)} stroke={tone(g)} strokeWidth={wide} /><path d={marks(g, r, at)} stroke={um} strokeWidth="1.9" /></g>;
       })}
-    </svg>
+    </>
   );
-});
+}
 
 const wedge = (a: number, b: number, inner: number, outer: number) => {
   const [[x1, y1], [x2, y2], [x3, y3], [x4, y4]] = [polar(outer, a), polar(outer, b), polar(inner, b), polar(inner, a)];
   return `M${x1} ${y1}A${outer} ${outer} 0 0 1 ${x2} ${y2}L${x3} ${y3}A${inner} ${inner} 0 0 0 ${x4} ${y4}Z`;
 };
-const LIGHT = wedge(-150, -124, R.label, R.vinyl) + wedge(30, 56, R.label, R.vinyl);
-const [G1, G2] = [polar(194, -164), polar(194, -114)];
+const arc = (r: number, a: number, b: number) => { const [[x1, y1], [x2, y2]] = [polar(r, a), polar(r, b)]; return `M${x1} ${y1}A${r} ${r} 0 0 1 ${x2} ${y2}`; };
+/** what light does on vinyl: it falls across it from both sides of the middle */
+const LIGHT = wedge(-68, -46, R.label, R.vinyl) + wedge(112, 134, R.label, R.vinyl);
+
+/** The vinyl and every groove before the newest. The skill they are on is at its brightest; all five are once the record is full. */
+const Vinyl = memo(function Vinyl({ grooves, n, now }: { grooves: readonly Groove[]; /** how many are on it, the newest included */ n: number; now?: Hue }) {
+  const { next } = lay(n);
+  const clear = lay(PER_RECORD).at.map((p) => p.r).filter((r) => !n || r < next + 3);
+  return (
+    <svg className="rc-layer" viewBox={VIEW} aria-hidden="true" fill="none" strokeLinecap="butt">
+      <circle cx="200" cy="200" r={R.vinyl} fill="var(--vinyl)" />
+      {clear.map((r) => <circle key={r} cx="200" cy="200" r={r} stroke="var(--ghost)" strokeWidth="0.7" />)}
+      <Grooves grooves={grooves} n={n} tone={(g) => `var(--cut-${g.hue}${!now || g.hue === now ? "" : "-lo"})`} />
+    </svg>
+  );
+});
+
+/** The same record in gold: every groove, every break and every um of theirs, so no two are alike. */
+const Leaf = memo(function Leaf({ grooves, r = 189 }: { grooves: readonly Groove[]; r?: number }) {
+  return (
+    <>
+      <circle cx="200" cy="200" r={r} fill="#FFC21A" />
+      <g fill="none" strokeLinecap="butt"><Grooves grooves={grooves} n={grooves.length} tone={() => "#E8A100"} um="#FFF4CC" /></g>
+      <path d={arc(r - 9, 196, 252) + arc(r - 9, 262, 268)} fill="none" stroke="#FFF3C2" strokeWidth="6" strokeLinecap="round" />
+    </>
+  );
+});
+/** A record that went gold, on the shelf or looking out from behind the one that is on. */
+export const Gold = ({ grooves, children }: { grooves: readonly Groove[]; children?: ReactNode }) => (
+  <svg viewBox="0 0 400 400" aria-hidden="true" style={{ display: "block", width: "100%", height: "auto" }}>
+    <circle cx="200" cy="200" r="198" fill="#DD9600" />
+    <Leaf grooves={grooves} />
+    <circle cx="200" cy="200" r="60" fill="#f5600a" />{children}
+  </svg>
+);
 
 /** The microphone, its arm, and the needle at the other end of it. */
 function Arm({ r, hue, up }: { r: number; hue: string; up: boolean }) {
   const L = REACH;
   return (
-    <svg className="rc-arm" viewBox={`0 0 400 ${400 * TILT}`} aria-hidden="true" data-up={up ? "" : undefined}>
+    <svg className="rc-arm" viewBox={VIEW} aria-hidden="true" data-up={up ? "" : undefined}>
       <g className="rc-swing" style={css({ transformOrigin: `${PIVOT[0]}px ${PIVOT[1]}px`, transform: `rotate(${swing(r).turn}deg)` })}>
         <g transform={`translate(${PIVOT[0]} ${PIVOT[1]})`} fill="none" strokeLinecap="round" strokeLinejoin="round">
           <path d={`M-6 0H${L * 0.74}L${L - 34} -8`} stroke="var(--arm)" strokeWidth="8" />
@@ -80,41 +104,25 @@ function Arm({ r, hue, up }: { r: number; hue: string; up: boolean }) {
           {/* the microphone, the one he holds everywhere else */}
           <path d="M-32 -8.5H-6V8.5H-32Z" fill="#3B4653" />
           <rect x="-66" y="-17" width="36" height="34" rx="17" fill="#8894A3" />
-          <path d="M-57 11.5C-44 15.5 -37 11 -33 4V9A8 8 0 0 1 -41 17H-49A17 17 0 0 1 -57 11.5Z" fill="#6D7988" opacity=".55" />
-          <path d="M-54 -15.5V15.5M-44 -16.5V16.5" stroke="#6D7988" strokeWidth="3.4" strokeLinecap="butt" />
+          <clipPath id="rc-ball"><rect x="-66" y="-17" width="36" height="34" rx="17" /></clipPath>
+          <g clipPath="url(#rc-ball)"><path d="M-70 7Q-48 14 -28 5V20H-70Z" fill="#6D7988" opacity=".55" /><path d="M-54 -18V18M-44 -18V18" stroke="#6D7988" strokeWidth="3.4" strokeLinecap="butt" /></g>
           <rect x="-36" y="-19.5" width="9" height="39" rx="4.5" fill="#FFC53D" />
         </g>
       </g>
       {/* his paw, round it */}
       <g transform={`translate(${PIVOT[0]} ${PIVOT[1]})`}><ellipse cx="1" cy="1.5" rx="11.5" ry="10.5" fill="var(--demos-dark-lo, #561A10)" /><ellipse rx="11" ry="10" fill="var(--demos-dark, #6E2518)" /></g>
       {/* and the other one, over the edge */}
-      <g transform="translate(231 5) rotate(-8)"><ellipse cx="0.8" cy="1.8" rx="14" ry="11.5" fill="var(--demos-dark-lo, #561A10)" /><ellipse rx="13.5" ry="11" fill="var(--demos-dark, #6E2518)" /><path d="M-4.6 4.5V9.4M4 4.8V9.6" stroke="var(--demos-dark-lo, #561A10)" strokeWidth="2.4" strokeLinecap="round" fill="none" /></g>
+      <g transform="translate(216 3) rotate(-6)"><ellipse cx="0.8" cy="1.8" rx="14" ry="11.5" fill="var(--demos-dark-lo, #561A10)" /><ellipse rx="13.5" ry="11" fill="var(--demos-dark, #6E2518)" /><path d="M-4.6 4.5V9.4M4 4.8V9.6" stroke="var(--demos-dark-lo, #561A10)" strokeWidth="2.4" strokeLinecap="round" fill="none" /></g>
     </svg>
   );
 }
 
-/** Gold all over, with only enough line on it to be a record. */
-const Leaf = ({ r = 189 }: { r?: number }) => (
+/** They stand fanned out behind the one that is on, an edge for every one there is, as far as there is room to count them. */
+const FAN = 7;
+const Pile = ({ gold }: { gold: readonly (readonly Groove[])[] }) => (
   <>
-    <circle cx="200" cy="200" r={r} fill="#FFC21A" />
-    <g fill="none" stroke="#EFAF08" strokeWidth="2.4">{[170, 150, 130, 110, 90].map((x) => <circle key={x} cx="200" cy="200" r={x} />)}</g>
-    <path d={wedge(-152, -120, 58, r) + wedge(28, 60, 58, r) + wedge(-112, -104, 58, r) + wedge(68, 76, 58, r)} fill="#FFE07A" />
-  </>
-);
-/** A record that went gold, on the shelf or looking out from behind the one that is on. */
-export const Gold = ({ children }: { children?: ReactNode }) => (
-  <svg viewBox="0 0 400 400" aria-hidden="true" style={{ display: "block", width: "100%", height: "auto" }}>
-    <circle cx="200" cy="200" r="197" fill="#E9A400" />
-    <Leaf />
-    <circle cx="200" cy="200" r="66" fill="#f5600a" />{children}
-  </svg>
-);
-
-/** They pile up behind the one that is on: an edge for every one there is, as far as there is room to count them. */
-const Pile = ({ gold }: { gold: number }) => (
-  <>
-    {Array.from({ length: Math.min(8, gold) - 1 }, (_, i) => Math.min(8, gold) - 1 - i).map((k) => <i key={k} style={css({ "--k": k })} />)}
-    <Gold />
+    {Array.from({ length: Math.min(FAN, gold.length) - 1 }, (_, i) => Math.min(FAN, gold.length) - 1 - i).map((k) => <i key={k} style={css({ "--k": k })} />)}
+    <Gold grooves={gold[gold.length - 1]} />
   </>
 );
 
@@ -123,17 +131,19 @@ const HOLD_MS = 440;
 const BEND_MS = 760;
 const TURN_MS = 860;
 
+const NONE: readonly (readonly Groove[])[] = [];
+
 export interface DiscProps {
   /** the grooves on this record, the oldest first */
   grooves: readonly Groove[];
-  /** records that went gold before this one, and so which one this is */
-  gold?: number;
+  /** the records that went gold before this one, the oldest first, and so which one this is */
+  gold?: readonly (readonly Groove[])[];
   /** play the newest one arriving */
   cutting?: boolean;
   /** where its line is before it goes on the record */
   from?: RefObject<HTMLElement | null>;
-  /** the instant it is on */
-  onCut?: () => void;
+  /** the instant it is on, and whether they tapped to get there */
+  onCut?: (hurried: boolean) => void;
   onPress?: () => void;
   onGold?: () => void;
   /** what is on the label */
@@ -144,11 +154,13 @@ export interface DiscProps {
   him?: boolean;
   /** it is still down from the last recording, and comes up ready for the next */
   rise?: boolean;
+  /** it was going round until they came in, and comes to rest */
+  settle?: boolean;
   /** a full one in all its colours, for the picture of what it was before it went gold */
   plain?: boolean;
 }
 
-export function Disc({ grooves, gold = 0, cutting = false, from, onCut, onPress, onGold, children, label, pose = "hello", him = true, rise = false, plain = false }: DiscProps) {
+export function Disc({ grooves, gold = NONE, cutting = false, from, onCut, onPress, onGold, children, label, pose = "hello", him = true, rise = false, settle = false, plain = false }: DiscProps) {
   const n = grooves.length;
   const last = n - 1;
   const top = grooves[last];
@@ -179,7 +191,7 @@ export function Disc({ grooves, gold = 0, cutting = false, from, onCut, onPress,
     const there = from?.current?.getBoundingClientRect();
     const u = me.width / 400 || 1;
     const px = me.width / (el.offsetWidth || 1) / u;
-    const flat: Flat = { long: there ? there.width / u : 380, tall: 74 * px, lift: there ? (me.top + me.height / 2 - there.top - there.height / 2) / (u * TILT) - r : 0, dot: 5 * px };
+    const flat: Flat = { long: there ? there.width / u : 380, tall: 74 * px, lift: there ? (me.top + me.height / 2 - there.top - there.height / 2) / u - r : 0, dot: 5 * px };
     const draw = (p: number) => {
       const b = bars(top, r, wide, at, p, flat);
       talk.current?.setAttribute("d", b.talk);
@@ -188,7 +200,7 @@ export function Disc({ grooves, gold = 0, cutting = false, from, onCut, onPress,
       for (const path of [talk, ums]) path.current?.setAttribute("stroke-width", b.fat.toFixed(2));
       quiet.current?.setAttribute("stroke-width", b.dot.toFixed(2));
     };
-    if (!cutting || still()) { draw(1); if (cutting) done.current?.(); return; }
+    if (!cutting || still()) { draw(1); if (cutting) done.current?.(false); return; }
     let raf = 0;
     let part: "flat" | "curl" | "turn" = "flat";
     const t0 = performance.now() + HOLD_MS;
@@ -203,12 +215,23 @@ export function Disc({ grooves, gold = 0, cutting = false, from, onCut, onPress,
       /* the seam is at the foot until the record brings it round to the needle, the right way up */
       el.style.setProperty("--spin", `${90 - at + (270 + at) * (q < 0.5 ? 2 * q * q : 1 - (-2 * q + 2) ** 2 / 2)}deg`);
       if (q < 1) raf = requestAnimationFrame(step);
-      else { el.style.removeProperty("--spin"); setPhase("on"); done.current?.(); }
+      else land(false);
     };
+    const land = (hurried: boolean) => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener("pointerdown", skip, true);
+      draw(1);
+      el.closest(".rc")?.removeAttribute("data-duck");
+      el.style.removeProperty("--spin");
+      setPhase("on");
+      done.current?.(hurried);
+    };
+    const skip = () => land(true);
+    document.addEventListener("pointerdown", skip, true);
     draw(0);
     el.style.setProperty("--spin", `${90 - at}deg`);
     raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
+    return () => { cancelAnimationFrame(raf); document.removeEventListener("pointerdown", skip, true); };
   }, [top, r, wide, at, cutting, from]);
   /* he keeps time while it goes round */
   useEffect(() => {
@@ -220,14 +243,14 @@ export function Disc({ grooves, gold = 0, cutting = false, from, onCut, onPress,
   const [up, setUp] = useState(!rise || still());
   useEffect(() => { if (up) return; const id = window.setTimeout(() => { setUp(true); }, 320); return () => window.clearTimeout(id); }, [up]);
 
-  const [vinyl, ghost] = PRESSED[gold % PRESSED.length];
+  const [vinyl, ghost] = PRESSED[gold.length % PRESSED.length];
   const turn = useTurn();
   const gilt = full && !plain && phase === "on";
   const inside = (
     <>
-      <span ref={face} className="rc-face">
+      <span ref={face} className="rc-face" data-settle={settle ? "" : undefined}>
         {gilt && !cutting ? null : <span className="rc-spin"><Vinyl grooves={settled} n={n} now={full && phase === "on" ? undefined : top?.hue} /></span>}
-        <svg className="rc-layer" viewBox={VIEW} aria-hidden="true"><path d={LIGHT} fill="#fff" opacity="0.085" /><path d={`M${G1.join(" ")}A194 194 0 0 1 ${G2.join(" ")}`} fill="none" stroke="#fff" strokeOpacity="0.45" strokeWidth="3.4" strokeLinecap="round" /></svg>
+        <svg className="rc-layer" viewBox={VIEW} aria-hidden="true"><path d={LIGHT} fill="#fff" opacity="0.075" /></svg>
         {full || cutting ? null : <svg className="rc-layer rc-next" viewBox={VIEW} aria-hidden="true"><circle cx="200" cy="200" r={next} fill="none" stroke="var(--go)" strokeWidth="3.8" strokeLinecap="round" strokeDasharray={`0.01 ${((2 * Math.PI * next) / Math.round(next / 2.6)).toFixed(3)}`} /></svg>}
         {phase === "on" && cutting ? <i className="rc-shock" style={css({ "--r": r / 200 })} aria-hidden="true" /> : null}
         {top && !(gilt && !cutting) ? (
@@ -235,7 +258,7 @@ export function Disc({ grooves, gold = 0, cutting = false, from, onCut, onPress,
             <svg className="rc-layer" viewBox={VIEW} aria-hidden="true" fill="none" strokeLinecap="round"><path ref={quiet} className="rc-talk" strokeWidth="3.4" /><path ref={talk} className="rc-talk" strokeWidth="4.8" /><path ref={ums} className="rc-ums" strokeWidth="4.8" /></svg>
           </span>
         ) : null}
-        {gilt ? <svg className="rc-layer rc-leaf" data-in={cutting ? "" : undefined} viewBox={VIEW} aria-hidden="true"><Leaf r={R.vinyl} /></svg> : null}
+        {gilt ? <svg className="rc-layer rc-leaf" data-in={cutting ? "" : undefined} viewBox={VIEW} aria-hidden="true"><Leaf grooves={grooves} r={R.vinyl} /></svg> : null}
         <span className="rc-paper" />
       </span>
       <span className="rc-label">{phase === "on" ? children : null}</span>
@@ -243,14 +266,16 @@ export function Disc({ grooves, gold = 0, cutting = false, from, onCut, onPress,
   );
   return (
     <div className="rc" data-phase={phase} data-cutting={cutting ? "" : undefined} style={css({ "--vinyl": vinyl, "--ghost": ghost })}>
-      {!gold ? null : onGold ? <button type="button" className="rc-gold" data-press="" aria-label={`${gold} gold ${gold === 1 ? "record" : "records"}`} onClick={onGold}><Pile gold={gold} /></button> : <span className="rc-gold"><Pile gold={gold} /></span>}
+      {!gold.length ? null : onGold ? <button type="button" className="rc-gold" data-press="" aria-label={`${gold.length} gold ${gold.length === 1 ? "record" : "records"}`} onClick={onGold}><Pile gold={gold} /></button> : <span className="rc-gold"><Pile gold={gold} /></span>}
       {him ? <div className="rc-him"><Demos ref={demos} pose={phase === "turn" || phase === "curl" ? "listen" : cutting && phase === "on" ? "celebrate" : pose} days={-1} size="100%" /></div> : null}
+      {/* his forearm, coming up from behind the record to the microphone */}
+      {him ? <svg className="rc-arm" viewBox={VIEW} aria-hidden="true" fill="none" strokeLinecap="round"><path d={`M331 96Q346 70 ${PIVOT[0]} ${PIVOT[1] + 4}`} stroke="var(--demos-dark-lo, #561A10)" strokeWidth="18" /><path d={`M329 95Q344 69 ${PIVOT[0] - 1.5} ${PIVOT[1] + 4}`} stroke="var(--demos-dark, #6E2518)" strokeWidth="15" /></svg> : null}
       {onPress ? (
         <button type="button" className="rc-disc" data-press="" data-low={up ? undefined : ""} data-ready={rise && up ? "" : undefined} aria-label={label} {...turn.bind} onClick={(e) => { if (!turn.turned(e) && performance.now() - born.current > 350) onPress(); }}>{inside}</button>
       ) : (
         <div className="rc-disc" role="img" aria-label={label} data-still="">{inside}</div>
       )}
-      {him ? <Arm r={cutting ? r : full ? R.label + 6 : next} hue={cutting ? hue : full ? hue : "var(--go)"} up={phase === "flat" || phase === "curl"} /> : null}
+      {him ? <Arm r={cutting ? r : Math.max(next, R.label + 11)} hue={cutting ? hue : "var(--go)"} up={phase === "flat" || phase === "curl"} /> : null}
     </div>
   );
 }

@@ -3,8 +3,9 @@
  * key you press to make the next (components/record/Disc.tsx, docs/duo/plan.md 1a).
  *
  * This file is the geometry, with nothing drawn. Everything is on a grid 400
- * across, seen from a little above, so the disc, the needle and the ring a
- * recording makes are one drawing at any size.
+ * across, so the disc, the needle and the ring a recording makes are one
+ * drawing at any size. It is a true circle: flattened, on a lip, it was the
+ * button from somebody else's app.
  *
  * A groove says only what is stored for a recording (`reps`): it breaks where
  * they paused (pauses), it is nicked white where they said um (fillers), and
@@ -12,8 +13,6 @@
  * recordings people already have, and no two are alike.
  */
 
-/** the record is a circle, this much flatter for being looked at from above */
-export const TILT = 0.95;
 export const R = { rim: 200, vinyl: 188, first: 182.5, label: 60 } as const;
 export const BAND = 9;
 export const PER_RECORD = 45;
@@ -105,14 +104,13 @@ export function onRecord(recordings: number): { gold: number; cut: number; no: n
 /** The one nearest thing to want: the nine they are in the middle of, or the whole record once that is no further away. */
 export function nextUp(cut: number, left: number, skill: string): string {
   const gold = PER_RECORD - cut;
-  if (!gold) return "That one's gone gold";
-  return gold <= left ? `${gold} more and it goes gold` : `${left} more to finish ${skill}`;
+  if (!gold) return "Next one’s a new record";
+  return gold <= left ? `${gold} more and it goes gold` : `${left} more to finish the ${skill} ring`;
 }
 
 export type Pt = readonly [number, number];
-/** a point on the disc, before it is looked at from above */
+/** a point on the disc */
 export const polar = (r: number, deg: number): Pt => [200 + r * Math.cos((deg * Math.PI) / 180), 200 + r * Math.sin((deg * Math.PI) / 180)];
-export const seen = ([x, y]: Pt): Pt => [x, 200 * TILT + (y - 200) * TILT];
 
 /* The arm turns in his paw, and the needle is at the end of it. */
 export const PIVOT: Pt = [354, 30];
@@ -127,7 +125,7 @@ export function swing(radius: number): { turn: number; at: number } {
   let at = 0;
   let miss = Infinity;
   for (let a = -40; a <= 70; a += 0.2) {
-    const [x, y] = seen(polar(r, a));
+    const [x, y] = polar(r, a);
     const d = Math.abs(Math.hypot(x - PIVOT[0], y - PIVOT[1]) - REACH);
     if (d < miss) { miss = d; at = a; turn = (Math.atan2(y - PIVOT[1], x - PIVOT[0]) * 180) / Math.PI; }
   }
@@ -153,8 +151,8 @@ export function line(g: Groove, r: number, from: number): string {
   }
   return d;
 }
-/** The white marks on it. */
-export const marks = (g: Groove, r: number, from: number): string => g.nicks.map((i) => { const [x, y] = polar(r, from + ((i + 0.5) / BARS) * 360); return `M${n1(x)} ${n1(y)}h.01`; }).join("");
+/** The white marks on it: a nick across the groove for every um, `tall` from one side to the other. */
+export const marks = (g: Groove, r: number, from: number, tall = 3.6): string => g.nicks.map((i) => { const a = from + ((i + 0.5) / BARS) * 360; const [x0, y0] = polar(r - tall / 2, a); const [x1, y1] = polar(r + tall / 2, a); return `M${n1(x0)} ${n1(y0)}L${n1(x1)} ${n1(y1)}`; }).join("");
 
 /** The line as the score draws it: how long, how tall, how far above the record it starts, and how fat a dot is. All of it on the record's own grid. */
 export interface Flat { long: number; tall: number; lift: number; dot: number }

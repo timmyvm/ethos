@@ -1,4 +1,4 @@
-# Two reviews of the prototype, and what came of them
+# What was found wrong with the prototype, and what came of it
 
 23 Dec 2026. Before Timothy saw it, a design critic and a tester each had the prototype for about 40 minutes with one instruction: find what is wrong. Both read the reference first. This is what they found, so the build does not make the same mistakes again.
 
@@ -42,3 +42,32 @@ Found while fixing: tapping the grey Continue to hurry the stars carried you pas
 - `scripts/check-press.mjs` should hold, tap, slide off and double tap everything, on every screen.
 
 Not tested by anyone yet: a real iPhone, Safari, a real screen reader, and haptics in the hand.
+
+---
+
+# Which picture of progress
+
+23 Dec 2026, after Timothy turned the road down. Five were built as working homes on the same acted year (a soapbox tower, a room that fills with listeners, a mixing desk, a record, a flight of butterflies), and a floor of layers before them. Ten AI judges compared them in three rounds, never told whose was whose. None of them is a real person, and none of this is a test with customers.
+
+| | The record | The room |
+|---|---|---|
+| First of its round | 4 | 5 |
+| What wins it | It is your own voice, and true: a break is a pause, a white mark is an um. One huge key. The line from the score bending round onto it was called the best moment in any of them. A gold record needs no explaining | You get it in a second, it is funny, and it shows who you are becoming. Day 12 and day 40 are different places |
+| What loses it | "Is this a music app?" Seen flattened and shiny it was "one giant Duolingo button" | "12 in the room" reads as twelve real people listening. Its cast doubles Duolingo's regulars. Getting better changes only a mouth, and there is no bigger room after the forty fifth |
+
+The people playing customers leaned to the room and the people playing makers to the record. The record is the pick because it is the one that is true, and because the room keeps the thing the road was turned down for. Timothy sees both, and can press both, on the plan's page. The honest test is still to come: show day 1 of each to a few real people of 16 to 28 for two seconds, and ask what the app is for.
+
+What the judges found in the record, and what was done about it:
+
+| Found | Done |
+|---|---|
+| A flattened disc with a coloured lip and a diagonal shine is their lesson button, and their music course has a turntable | A true circle, no shine on the rim, and light falls on the vinyl from both sides |
+| Gold wiped the forty five grooves it was praising, and with two stripes across it was their gold button | Every groove, break and um stays in the gold, so no two are alike. One curve of light |
+| One more recording was a line 2px wide, so days 2, 5 and 9 were one picture | The newest is wide enough to read and each one before it half as wide: the first week is a ring a recording |
+| Colours went by position, so somebody who hopped between lessons had a false record | A groove is the colour of what it was for |
+| Finished rings were dulled to maroon and brown | A shade under full, no more |
+| Nobody would know the white marks were ums | Said in words where it matters: "3 ums today. 8 on day 1.", on each ring, and on the gold |
+| His paw floated, the mic pressed into his cheek, the line crossed his face | A forearm from behind the record, more room, and he ducks |
+| The same topic came back after you had just talked about it, and nothing said today was done | A new one, under "That’s today done. One more?" |
+| The day after gold was the emptiest | Each new record is pressed in a colour of its own, with the gold ones fanned out behind it |
+| "Two grooves." on the fourth; "up 43" since when; "6 in a row" of what | Each of his lines is said once; "up 43 so far"; "6 days" |

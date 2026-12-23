@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, type MouseEvent, type PointerEvent } fr
 import { still } from "@/components/press/parts";
 import { haptic } from "@/lib/haptics";
 import { playBlips } from "@/lib/sound";
-import { TILT } from "@/lib/record";
 
 /** how far a finger drifts before it is turning the record and no longer pressing it */
 const DRIFT = 9;
@@ -51,7 +50,7 @@ export function useTurn() {
     step(t0);
   };
 
-  const angle = (e: PointerEvent) => (Math.atan2((e.clientY - s.current.cy) / TILT, e.clientX - s.current.cx) * 180) / Math.PI;
+  const angle = (e: PointerEvent) => (Math.atan2(e.clientY - s.current.cy, e.clientX - s.current.cx) * 180) / Math.PI;
 
   const onPointerDown = (e: PointerEvent<HTMLElement>) => {
     if (!e.isPrimary || e.button !== 0) return;

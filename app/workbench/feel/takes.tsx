@@ -20,7 +20,7 @@ export interface ActedTake {
 }
 export const TAKES = {
   easy: { topic: "Tell me about your day so far", short: "Your day so far", goal: 30, seconds: 31, words: 76, pace: 147, score: 612, ums: [0.4, 4.2, 22], quiet: [[7, 8.6], [14.6, 16.2], [25, 26.4]], heard: <>{um("Um")} so I got up late, and then I had, {um("um")} toast. Which is not a story. But then my housemate walks in and says&hellip;</> },
-  level: { topic: "Whether you'd rather be respected or liked", short: "Respected or liked?", goal: 60, seconds: 62, words: 153, pace: 148, score: 612, ums: [0.6, 4.4, 22], quiet: [[9, 11.4], [17, 18.8], [30, 32.8], [44, 46.2]], heard: <>{um("Um")} respected. Because, {um("um")} liked is lovely until somebody has to make a decision. Then the whole room goes quiet and&hellip;</> },
+  level: { topic: "Whether you’d rather be respected or liked", short: "Respected or liked?", goal: 60, seconds: 62, words: 153, pace: 148, score: 612, ums: [0.6, 4.4, 22], quiet: [[9, 11.4], [17, 18.8], [30, 32.8], [44, 46.2]], heard: <>{um("Um")} respected. Because, {um("um")} liked is lovely until somebody has to make a decision. Then the whole room goes quiet and&hellip;</> },
 } satisfies Record<string, ActedTake>;
 export type Take = keyof typeof TAKES;
 

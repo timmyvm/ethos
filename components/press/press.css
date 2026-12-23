@@ -381,6 +381,7 @@
 .feel { --cut-dot-pink: #ff4d90; --cut-dot-blue: #3f7dff; --cut-dot-amber: #ffab1f; --cut-dot-leaf: #23bd69; --cut-dot-violet: #9a63ff; }
 .up-next { display: flex; align-items: center; gap: 12px; width: calc(100% + 12px); min-height: 52px; margin: 0 -6px; padding: 4px 6px; border-radius: 12px; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .up-next[data-down] { background: var(--well); }
+@container (max-width: 350px) { .roomy { display: none; } .up-next small { font-size: 15px; } }
 .up-next > i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
 .up-next b { display: block; font: 700 17px/22px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.004em; }
 .up-next small { display: block; font: 400 16px/22px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }

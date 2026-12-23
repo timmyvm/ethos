@@ -80,12 +80,12 @@ describe("the record", () => {
   });
 
   it("says the nearest thing to want", () => {
-    expect(nextUp(1, 8, "Fillers")).toBe("8 more to finish Fillers");
-    expect(nextUp(12, 6, "Pausing")).toBe("6 more to finish Pausing");
+    expect(nextUp(1, 8, "Fillers")).toBe("8 more to finish the Fillers ring");
+    expect(nextUp(12, 6, "Pausing")).toBe("6 more to finish the Pausing ring");
     expect(nextUp(38, 7, "Variety")).toBe("7 more and it goes gold");
     /* somebody who hops about can fill the record before any one skill */
     expect(nextUp(42, 5, "Pace")).toBe("3 more and it goes gold");
-    expect(nextUp(45, 9, "Pace")).toBe("That one's gone gold");
+    expect(nextUp(45, 9, "Pace")).toBe("Next one’s a new record");
   });
 
   it("puts the needle on every groove", () => {

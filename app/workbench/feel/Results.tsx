@@ -13,7 +13,7 @@ import { haptic } from "@/lib/haptics";
 import { playSound } from "@/lib/sound";
 import { Disc } from "@/components/record/Disc";
 import { BAND, PER_RECORD, bars } from "@/lib/record";
-import { recordAt } from "./Home";
+import { recordAt, umsIn } from "./Home";
 import { Foot, Go, TOP } from "./pieces";
 import { TAKES, barsOf, clock, grooveOfTake, umSlots, type Take } from "./takes";
 
@@ -176,21 +176,33 @@ export function Read({ take, onNext }: { take: Take; onNext: () => void }) {
   );
 }
 
-/** How it's coming along, from the only person who has heard all of it. */
-const NOTES: [from: number, line: string][] = [
-  [2, "Two grooves. It's a very short album."],
-  [5, "I've started humming it."],
-  [9, "Nine. That's a whole colour."],
-  [12, "Side A's coming along."],
-  [24, "My neighbours know every word."],
-  [36, "I've worn out a needle."],
-  [46, "The difficult second album."],
-  [90, "I need a bigger shelf."],
-  [300, "They'll want a box set."],
-];
+/** How it's coming along, from the only person who has heard all of it. Each of these is said once, on its own recording. */
+const ONCE: { [recording: number]: string } = {
+  1: "Your first groove. It breaks where you paused, and the white marks are your ums.",
+  2: "Two grooves. It’s a very short album.",
+  3: "Three. I’ve started humming.",
+  5: "Five. I’d buy that.",
+  9: "Nine. That’s a whole ring.",
+  12: "Side A’s coming along.",
+  18: "Two rings. I’ve made shelf space.",
+  24: "My neighbours know every word.",
+  27: "Three rings. The needle’s worn.",
+  36: "Four rings. Nine more for gold.",
+  46: "The difficult second album.",
+  100: "A hundred. They’ll want a box set.",
+};
+const ANY = ["I’ll play that one again.", "I’ve turned it up.", "Same voice, new groove.", "That’s going round my head all day."];
+/** The number a record is for: how many ums the first nine had, and how many the last nine have. Only ever said when it is fewer. */
+function noteFor(recordings: number, on: ReturnType<typeof recordAt>): string {
+  const [first, now] = [umsIn(on.grooves.slice(0, BAND)), umsIn(on.grooves.slice(-BAND))];
+  const fewer = on.cut >= 2 * BAND && now < first;
+  if (on.cut === PER_RECORD) return fewer ? `${recordings} recordings. ${first} ums in this record’s first nine, ${now} in its last.` : `${recordings} recordings, and every groove on it is you.`;
+  return ONCE[recordings] ?? (fewer && recordings % 2 ? `${first} ums in this record’s first nine. ${now} in your last nine.` : ANY[recordings % ANY.length]);
+}
 /** The line from the score comes down, curls up and goes on the record, and what he thinks of it is where the line was. */
 export function Cut({ recordings, on, onNext }: { recordings: number; on: ReturnType<typeof recordAt>; onNext: () => void }) {
-  const [cut, setCut] = useState(false);
+  /** ms until there is anywhere to go, once it is on */
+  const [cut, setCut] = useState<number | null>(null);
   const line = useRef<HTMLDivElement>(null);
   const full = on.cut === PER_RECORD;
   const band = on.cut % BAND === 0;
@@ -199,20 +211,20 @@ export function Cut({ recordings, on, onNext }: { recordings: number; on: Return
       {/* room for the words before they are here, so the record never moves when they come */}
       <div style={{ padding: `${TOP} 16px 0` }}>
         <div ref={line} style={{ minHeight: "min(140px, 22cqh)" }}>
-          {cut ? (
+          {cut !== null ? (
             <div className="rise" style={{ paddingTop: "min(14px, 1.6cqh)" }}>
-              <h1 className="under">{full ? "That\u2019s gone gold" : "That\u2019s on the record"}</h1>
-              <p className="tip" style={{ marginTop: 6, textWrap: "balance" }}>{recordings === 1 ? "Your first groove. It breaks where you paused, and the white marks are your ums." : full ? `${recordings} recordings. ${on.gold ? "Another whole record" : "A whole record"}, and every groove on it is you.` : NOTES.filter(([from]) => from <= recordings).at(-1)![1]}</p>
+              <h1 className="under">{full ? "That’s gone gold" : "That’s on the record"}</h1>
+              <p className="tip" style={{ marginTop: 6, textWrap: "balance" }}>{noteFor(recordings, on)}</p>
             </div>
           ) : null}
         </div>
       </div>
       <div className="rc-deck">
-        <Disc grooves={on.grooves} gold={on.gold} cutting from={line} label={`Recording ${recordings}, on your record`} onCut={() => { setCut(true); playSound(full ? "mastered" : band ? "round" : "ding"); haptic(full ? "mastered" : band ? "roundWon" : "ding"); }}><b>{recordings}</b></Disc>
+        <Disc grooves={on.grooves} gold={on.golds} cutting from={line} label={`Recording ${recordings}, on your record`} onCut={(hurried) => { setCut(hurried ? 340 : full ? 1500 : 620); playSound(full ? "mastered" : band ? "round" : "ding"); haptic(full ? "mastered" : band ? "roundWon" : "ding"); }}><b>{recordings}</b></Disc>
       </div>
       <div style={{ height: "min(26px, 3cqh)" }} />
       {/* gold goes all the way round before there is anywhere to go */}
-      <Foot><Go ready={cut} after={full ? 1500 : 620} onClick={onNext}>Continue</Go></Foot>
+      <Foot><Go ready={cut !== null} after={cut ?? 0} onClick={onNext}>Continue</Go></Foot>
     </>
   );
 }
@@ -220,14 +232,14 @@ export function Cut({ recordings, on, onNext }: { recordings: number; on: Return
 /** The streak's sound and haptic hit 386 ms in, so they are started that long before the stripe does. */
 const STRIPE_AT = 1115;
 const SAYS: Record<number, string> = {
-  1: "That gold stripe's yours.\nTalk tomorrow, get another.",
-  2: "Two stripes.\nIt's a habit starting.",
-  7: "A week, out loud.\nIt's as tall as I am.",
-  30: "A month.\nI've had to wind it up.",
-  100: "A hundred.\nI've lost my feet.",
+  1: "That gold stripe’s yours.\nTalk tomorrow, get another.",
+  2: "Two stripes.\nIt’s a habit starting.",
+  7: "A week, out loud.\nIt’s as tall as I am.",
+  30: "A month.\nI’ve had to wind it up.",
+  100: "A hundred.\nI’ve lost my feet.",
   365: "A year, out loud.\nPlease send snacks.",
 };
-const sayFor = (days: number) => SAYS[days] ?? (days > 100 ? "It goes all the way round.\nSeveral times." : days > COILED ? "It won't fit beside me\nany more." : `${days} stripes.\nHeavier than they look.`);
+const sayFor = (days: number) => SAYS[days] ?? (days > 100 ? "It goes all the way round.\nSeveral times." : days > COILED ? "It won’t fit beside me\nany more." : `${days} stripes.\nHeavier than they look.`);
 
 /** The days in a row, on his tail. The stripe comes out of the end of it, and the number turns over on the same frame. */
 export function Days({ days, onNext }: { days: number; onNext: () => void }) {

@@ -41,7 +41,7 @@ import "@/components/press/press.css";
 const GOALS: (Option & { reply: string })[] = [
   { id: "sharper", label: "Sharper at work or class", art: art.paw, reply: "Work and class. Where ums go to multiply." },
   { id: "present", label: "Hold a room when I present", art: art.stage, reply: "The slides are the easy half." },
-  { id: "feet", label: "Think on my feet when asked", art: art.feet, reply: "I ask rude questions. You'll be fine." },
+  { id: "feet", label: "Think on my feet when asked", art: art.feet, reply: "I ask rude questions. You’ll be fine." },
   { id: "anyone", label: "Talk to anyone off the cuff", art: art.people, reply: "Off the cuff takes practice. Annoying, I know." },
 ];
 const LEVELS: (Option & { reply: string })[] = [
@@ -50,11 +50,11 @@ const LEVELS: (Option & { reply: string })[] = [
   { id: "often", label: "Often, I present most weeks", art: art.voice([14, 30, 40, 24, 12]), reply: "Then we skip the easy ones." },
 ];
 const PAINS: (Option & { reply: string })[] = [
-  { id: "fillers", label: "Um, like, you know", art: art.um, reply: "I'll count every filler. Nothing personal." },
-  { id: "rushing", label: "I rush", art: art.rush, reply: "I'll clock your words a minute." },
-  { id: "trailing", label: "I trail off", art: art.trail, reply: "I'll check whether you end on your point." },
-  { id: "freezing", label: "I freeze on the spot", art: art.freeze, reply: "I'll mark where every pause falls." },
-  { id: "flat", label: "I sound flat", art: art.flat, reply: "I'll count the words you repeat." },
+  { id: "fillers", label: "Um, like, you know", art: art.um, reply: "I’ll count every filler. Nothing personal." },
+  { id: "rushing", label: "I rush", art: art.rush, reply: "I’ll clock your words a minute." },
+  { id: "trailing", label: "I trail off", art: art.trail, reply: "I’ll check whether you end on your point." },
+  { id: "freezing", label: "I freeze on the spot", art: art.freeze, reply: "I’ll mark where every pause falls." },
+  { id: "flat", label: "I sound flat", art: art.flat, reply: "I’ll count the words you repeat." },
   { id: "rambling", label: "I ramble", art: art.ramble, reply: "One claim, one example, an ending." },
 ];
 const AGES: Option[] = [
@@ -93,6 +93,9 @@ export function Feel({ first = "splash", dark = false, day = 1 }: { first?: Step
   const [daily, setDaily] = useState<string[]>([]);
   const [begin, setBegin] = useState<string[]>([]);
   const [beat, setBeat] = useState(0);
+  /** the screen before this one: straight from a recording, the record on the home is still down and comes up */
+  const steps = useRef<[was: Step, is: Step]>([first, first]);
+  if (steps.current[1] !== step) steps.current = [steps.current[1], step];
   /** came here through the walk: the home is on its first day */
   const walked = useRef(false);
   if (step === "goal") walked.current = true;
@@ -174,13 +177,13 @@ export function Feel({ first = "splash", dark = false, day = 1 }: { first?: Step
 
   const q = (id: Step, o: Omit<WalkStep, "id" | "at" | "pose" | "bar">): WalkStep => ({ id, at: "corner", pose: "count", bar: fill(id), count, ...o });
   const walk: Partial<Record<Step, WalkStep>> = {
-    hello: { id: "hello", at: "middle", pose: "hello", say: "Hi, I'm Demos.\nI listen for a living." },
+    hello: { id: "hello", at: "middle", pose: "hello", say: "Hi, I’m Demos.\nI listen for a living." },
     quick: { id: "quick", at: "middle", pose: "count", count: 0, say: `**${ASKED.length === 6 ? "Six" : ASKED.length} questions.**\nThen you talk and I count.` },
     goal: q("goal", {
       say: GOALS.find((g) => g.id === goal[0])?.reply ?? "What do you want\nto be good at?",
       body: <Choices label="What do you want to be good at?" options={GOALS} value={goal} onPick={one(setGoal)} />, ready: goal.length > 0,
     }),
-    building: { id: "building", at: "middle", pose: "think", wait: { say: "365 topics. I'm picking your first.", ms: 3300, show: <Wheel /> } },
+    building: { id: "building", at: "middle", pose: "think", wait: { say: "365 topics. I’m picking your first.", ms: 3300, show: <Wheel /> } },
     level: q("level", {
       say: LEVELS.find((l) => l.id === level[0])?.reply ?? "Talked to a room\nbefore?",
       body: <Choices label="Talked to a room before?" options={LEVELS} value={level} onPick={one(setLevel)} />, ready: level.length > 0,
@@ -191,13 +194,13 @@ export function Feel({ first = "splash", dark = false, day = 1 }: { first?: Step
     }),
     age: q("age", { say: age.length ? "Thanks.\nThat picks your topics." : "How old are you?", body: <Choices label="How old are you?" options={AGES} value={age} onPick={one(setAge)} />, ready: age.length > 0 }),
     young: { id: "young", at: "middle", pose: "hello", last: true, say: `**${AGE_STOP.title}.**\n${AGE_STOP.line}`, cta: AGE_STOP.action },
-    routine: { id: "routine", at: "middle", pose: "neutral", bar: fill("routine"), say: "Right. Let's find\nyou a minute." },
+    routine: { id: "routine", at: "middle", pose: "neutral", bar: fill("routine"), say: "Right. Let’s find\nyou a minute." },
     daily: q("daily", { say: "How long will you\ntalk each day?", body: <Choices label="How long will you talk each day?" options={DAILY} value={daily} onPick={one(setDaily)} />, ready: daily.length > 0, cta: "Count me in" }),
     projection: q("projection", { say: `##${minutes * 7} minutes## out loud\nby ${WEEK[(new Date().getDay() + 6) % 7]}.`, body: <FirstWeek minutes={minutes} /> }),
     remind: q("remind", { say: "Shall I knock at 6?\nJust the once.", body: <Knock />, cta: "Yes, at 6 pm" }),
     months: q("months", { say: "In three months you\ncan play day one back.", body: <InMonths /> }),
     start: q("start", { say: "An easy one first,\nor a real one?", body: <div style={{ paddingTop: 18 }}><Choices label="An easy one first, or a real one?" big options={STARTS(level[0])} value={begin} onPick={one(setBegin)} /></div>, ready: begin.length > 0 }),
-    ready: { id: "ready", at: "middle", pose: "mic", say: begin[0] === "level" ? "One question, one minute.\nLet's find your number." : "The first one's never perfect.\nThat's why I count from it.", cta: "Let's hear it" },
+    ready: { id: "ready", at: "middle", pose: "mic", say: begin[0] === "level" ? "One question, one minute.\nLet’s find your number." : "The first one’s never perfect.\nThat’s why I count from it.", cta: "Let’s hear it" },
   };
   const here = walk[step];
   const base = LIVES[on_] ?? LIVES[1];
@@ -218,7 +221,7 @@ export function Feel({ first = "splash", dark = false, day = 1 }: { first?: Step
   else if (step === "days") screen = <Days days={life.days} onNext={on} />;
   else if (step === "save") screen = <Save take={take} onNext={on} />;
   else if (step === "settings") screen = <You minutes={minutes}>{tabs}</You>;
-  else screen = <Home made={mine} life={life} fresh={walked.current} note={popup === "offline"} onStart={(t) => { setTopic(t); go("record"); }}>{tabs}</Home>;
+  else screen = <Home made={mine} life={life} fresh={walked.current} rise={["cut", "days", "save"].includes(steps.current[0])} last={topic} note={popup === "offline"} onStart={(t) => { setTopic(t); go("record"); }}>{tabs}</Home>;
 
   return (
     <div className="feel relative flex h-full flex-col overflow-hidden" data-dark={dark ? "" : undefined} data-going={going ? "" : undefined} data-step={step}>
@@ -295,7 +298,7 @@ function Landing({ onStart, onLogin, going }: { onStart: () => void; onLogin: ()
 }
 
 /** The wait, with the real thing being chosen: topics go by, slow down, and stop on the one they are about to be offered. */
-const REEL = ["What makes a good apology", "The best advice you ignored", "Whether small talk is a skill", "A rule you'd scrap tomorrow", "Who you'd call at 3 am", "A film you'd defend", "The worst gift you've given", "Something you're bad at", "What your job is really like", "A place you'd go back to", "The last thing you quit", TAKES.easy.short, "Whether you'd want fame", "A smell you remember"];
+const REEL = ["What makes a good apology", "The best advice you ignored", "Whether small talk is a skill", "A rule you’d scrap tomorrow", "Who you’d call at 3 am", "A film you’d defend", "The worst gift you’ve given", "Something you’re bad at", "What your job is really like", "A place you’d go back to", "The last thing you quit", TAKES.easy.short, "Whether you’d want fame", "A smell you remember"];
 const STOP = REEL.length - 3;
 function Wheel() {
   const box = useRef<HTMLDivElement>(null);
@@ -365,7 +368,7 @@ function InMonths() {
   return (
     <div className="flex flex-col" style={{ position: "absolute", inset: 0 }}>
       <p className="tip" style={{ padding: "min(20px, 2.4cqh) 16px 0", maxWidth: 340 }}>90 recordings of you, every um marked. That&rsquo;s two whole records.</p>
-      <div className="rc-deck" style={{ paddingBottom: "min(20px, 2.4cqh)" }}><Disc grooves={NINETY.grooves} gold={1} him={false} plain label="Two whole records"><b style={{ animation: "none" }}>90</b></Disc></div>
+      <div className="rc-deck" style={{ paddingBottom: "min(20px, 2.4cqh)" }}><Disc grooves={NINETY.grooves} gold={NINETY.golds} him={false} plain label="Two whole records"><b style={{ animation: "none" }}>90</b></Disc></div>
     </div>
   );
 }

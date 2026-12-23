@@ -4,9 +4,15 @@
  * take on 3 Nov), and Timothy: "optimise for low graphics". A phone that
  * runs out of memory or loses its graphics chip mid recording loses the
  * recording, so on a phone that shows it cannot carry the decoration, the
- * decoration goes: Demos stands as his still instead of his WebGL clip,
- * glass turns solid, blurs and looping animations stop (lite implies the
- * reduced-motion stylesheet), and nothing else about the app changes.
+ * decoration goes: Demos holds still, the interview's room does too, and
+ * the camera is not offered.
+ *
+ * It is not "less motion". It used to be, when the motion was a WebGL
+ * panda behind glass, and it took the press off every key on every iPhone
+ * SE, XR and 11. There is nothing like that in the app now: a key going
+ * down and a star landing are one layer moved for a tenth of a second, and
+ * those phones get them like any other. Only somebody who asks for less
+ * motion loses it (lib/prefs.ts, components/Theme.tsx).
  *
  * Lite is on when this device says so in Settings, or, while the setting
  * has never been touched (`liteGraphics: null`), when this device has
@@ -93,7 +99,6 @@ export function liteGraphics(): boolean {
 export function applyGraphics(lite: boolean): void {
   if (typeof document === "undefined") return;
   document.documentElement.setAttribute("data-graphics", lite ? "lite" : "full");
-  if (lite) document.documentElement.setAttribute("data-motion", "reduce");
 }
 
 /**
@@ -147,7 +152,7 @@ export function takeCrash(): { path: string; at: number } | null {
  * the reason theme-boot gives. Reads: the alive mark the last page left
  * up (it died on screen), the setting, the device; writes the why, the
  * crash for tester collection, the alive mark for this page, and
- * `data-graphics` (with `data-motion="reduce"` when lite).
+ * `data-graphics`.
  */
 export const graphicsBootScript = `
 (function(){try{
@@ -165,7 +170,6 @@ export const graphicsBootScript = `
   }
   var lite = p.liteGraphics === true || (p.liteGraphics !== false && !!S.getItem('${LITE_WHY_KEY}'));
   d.setAttribute('data-graphics', lite ? 'lite' : 'full');
-  if (lite) d.setAttribute('data-motion', 'reduce');
   if (document.visibilityState !== 'hidden') S.setItem('${ALIVE_KEY}', JSON.stringify({ path: location.pathname.slice(0,120), at: Date.now() }));
 }catch(e){}})();
 `;

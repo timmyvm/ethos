@@ -3,6 +3,7 @@ import {
   ALIVE_KEY,
   CRASHED_KEY,
   LITE_WHY_KEY,
+  applyGraphics,
   autoLite,
   graphicsBootScript,
   liteDevice,
@@ -62,7 +63,7 @@ describe("lite graphics (#412)", () => {
     expect(w.store.get(LITE_WHY_KEY)).toBe("crash");
     expect(JSON.parse(w.store.get(CRASHED_KEY)!)).toEqual({ path: "/rep", at: 1_700_000_000_000 });
     expect(w.attrs.get("data-graphics")).toBe("lite");
-    expect(w.attrs.get("data-motion")).toBe("reduce");
+    expect(w.attrs.has("data-motion")).toBe(false); // lite rests what loops; it never takes the press off a key
     // And this page is the one on screen now.
     expect(JSON.parse(w.store.get(ALIVE_KEY)!).path).toBe("/rep");
   });
@@ -137,10 +138,15 @@ describe("lite graphics (#412)", () => {
     expect(liteGraphics()).toBe(false);
   });
 
-  it("is the reduced-motion app, so Demos's clip and the flourishes stand down", () => {
-    const w = fakeWindow();
+  /* An iPhone 11 is lite from its first open. It used to be the reduced-motion app too, so no key went down on it. */
+  it("is not less motion: only somebody who asked for that gets it", () => {
+    const w = fakeWindow({ ua: IPHONE, dpr: 2 });
+    w.boot();
+    expect(liteGraphics()).toBe(true);
     expect(prefersReducedMotion()).toBe(false);
-    w.store.set(LITE_WHY_KEY, "crash");
+    applyGraphics(true);
+    expect(w.attrs.has("data-motion")).toBe(false);
+    w.store.set("ethos.prefs", JSON.stringify({ reducedMotion: true }));
     expect(prefersReducedMotion()).toBe(true);
   });
 

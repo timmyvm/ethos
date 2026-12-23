@@ -5,7 +5,6 @@
  * first paint without a round trip.
  */
 
-import { liteGraphics } from "./graphics";
 
 export type Theme = "system" | "light" | "dark";
 
@@ -171,14 +170,9 @@ export function captureModeFor(kind: "daily" | "boss"): CaptureMode {
   return readCaptureMode(kind);
 }
 
-/**
- * True when the user (or the OS) has asked for less movement, or the
- * device draws lite (#412): lite is the reduced-motion app with its glass
- * made solid, so Demos's WebGL clip, the count-ups and the celebration's
- * flourishes all stand down through this one answer.
- */
+/** True when the user (or the OS) has asked for less movement. A small phone has not: lib/graphics.ts. */
 export function prefersReducedMotion(): boolean {
-  if (readPrefs().reducedMotion || liteGraphics()) return true;
+  if (readPrefs().reducedMotion) return true;
   try {
     return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   } catch {

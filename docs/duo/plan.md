@@ -6,7 +6,7 @@
 
 So the plan has two halves now. **What is Duolingo's on purpose:** how a button feels, the order and pacing of the introduction, one thing on a screen, a sound for every good moment. **What is Ethos's:** every picture, prop and word. Section 1a is the line between them.
 
-**State: waiting for "go".** Only the prototype is built (`/workbench/feel`, `components/press`, `components/demos`, `components/record`, `lib/record.ts`). Nothing in the live app imports it. **Nothing goes to main until he says push.**
+**State: go.** Shown the plan with the record as the home, he said "looks gooodd" (23 Dec), and the whole app is being built this way on `claude/adoring-faraday-s6l31x`. The rulebook is `DESIGN.md`; the prototype it grew from is `/workbench/feel` until the last screen is done. **Nothing goes to main until he says push.**
 
 What each folder here is:
 - `research/`: Duolingo, area by area, measured from Mobbin's full-size captures and Timothy's own recording. `research/SYSTEM.md` is the settled system. Text and numbers only; no captures are kept in this repo.
@@ -86,7 +86,7 @@ Six of his lines were theirs with the noun changed; they are rewritten.
 
 ## 3. The system
 
-The source is `components/press/press.css`, measured against `research/SYSTEM.md`. On go it moves into `app/globals.css` (76 tests in 24 files open that one file; a second stylesheet is a blind spot to all of them) and the old blocks go.
+The source is the top of `app/globals.css`, measured against `research/SYSTEM.md`; `lib/kit.test.ts` holds it.
 
 | Part | Geometry | Owner |
 |---|---|---|

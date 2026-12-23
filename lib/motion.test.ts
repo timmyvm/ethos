@@ -67,17 +67,18 @@ describe("the skeleton's wait", () => {
     expect(token("skeleton-wait")).toBe("300ms");
   });
 
-  it("delays every bone's first paint by it, then sweeps", () => {
+  it("delays every bone's first paint by it, then breathes", () => {
     const bone = rule("\n.skeleton");
     expect(bone).toMatch(/skeleton-in var\(--duration-fast\) var\(--ease-out\) var\(--skeleton-wait\) backwards/);
-    expect(bone).toMatch(/skeleton-sweep/);
+    expect(bone).toMatch(/skeleton-breathe/);
+    expect(bone).not.toMatch(/gradient/);
     expect(css).toMatch(/@keyframes skeleton-in \{\s*from \{\s*opacity: 0;/);
   });
 
-  it("keeps the wait under reduced motion, without the sweep", () => {
+  it("keeps the wait under reduced motion, and lies still", () => {
     const still = rule(':root[data-motion="reduce"] .skeleton');
     expect(still).toMatch(/skeleton-in 1ms step-end var\(--skeleton-wait\) backwards/);
-    expect(still).not.toMatch(/skeleton-sweep/);
+    expect(still).not.toMatch(/skeleton-breathe/);
   });
 });
 

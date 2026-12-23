@@ -47,11 +47,15 @@ one developer, not fine for a signup flow.
 sent by the flows in `lib/auth.ts`. Paste each into the matching template
 in Auth → Emails:
 
-| File | Supabase template | Sent when |
-|---|---|---|
-| `confirm-signup.html` | Confirm signup | a new account is created, **and** when an anonymous user attaches an email |
-| `reset-password.html` | Reset password | `/auth/forgot` |
-| `change-email.html` | Change Email Address | an account with an email swaps it |
+| File | Supabase template | Subject | Sent when |
+|---|---|---|---|
+| `confirm-signup.html` | Confirm signup | Confirm your email | a new account is created, **and** when an anonymous user attaches an email |
+| `reset-password.html` | Reset password | Set a new password | `/auth/forgot` |
+| `change-email.html` | Change Email Address | Confirm your new address | an account with an email swaps it |
+
+They are the app's own look (DESIGN.md), so paste the new ones in the day the new look goes
+live and not before. They say a link lasts an hour, the same as the app does: check
+Auth → Emails → Email OTP Expiration says 3600.
 
 All three exist because Supabase picks between them itself. Leave one on
 the stock template and it arrives in a different voice with a different

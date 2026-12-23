@@ -102,7 +102,9 @@ describe("the tab bar is one list", () => {
     expect(tabIndexFor("/history")).toBe(TAB_HREFS.indexOf("/history"));
     expect(tabIndexFor("/games")).toBe(TAB_HREFS.indexOf("/games"));
     const nav = readFileSync("components/Nav.tsx", "utf8");
-    expect(nav.match(/tabIndexFor\(path\)/g)?.length, "Nav resolves the lit tab in one place").toBe(2);
+    expect(nav.match(/tabIndexFor\(path\)/g)?.length, "Nav resolves the lit tab in one place").toBe(1);
+    /* all fifteen lessons are under the record on Today */
+    expect(tabIndexFor("/lessons")).toBe(0);
   });
 
   /**

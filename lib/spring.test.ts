@@ -35,7 +35,8 @@ describe("springs", () => {
   it("mirrors the sheet's launched rise into CSS (#415)", () => {
     expect(token("spring-sheet-in")).toBe(springEasing(SPRING.sheet, SHEET_LAUNCH));
     expect(token("spring-sheet-in-duration")).toBe(`${springMs(SPRING.sheet, SHEET_LAUNCH)}ms`);
-    expect(css).toMatch(/\.sheet-panel \{\s*animation: sheet-in var\(--spring-sheet-in-duration\) var\(--spring-sheet-in\) backwards;/);
+    /* a sheet that rises by itself rides --move, like everything else that travels; these are for one a finger has hold of */
+    expect(css).toMatch(/\.sheet-panel \{[^}]*animation: sheet-in var\(--move-ms\) var\(--move\) \d+ms backwards;/);
   });
 
   it("launches the sheet fast and still lands without a bounce (#415)", () => {

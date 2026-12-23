@@ -29,6 +29,22 @@ user-facing string.
   he says it; a line that is both (the plan's headline) is written as
   speech and cut with `asTitle` where it stands as a title.
 
+## Keys, sheets and things that went wrong
+
+- **A key says what pressing it does, the way he would say it**: "Talk for a
+  minute", "Count me in", "Put your name on it", "Delete 38 recordings".
+  Sentence case, two to four words, no full stop, no "OK", no "Submit", no
+  "Yes". One orange key a screen. The way out under it is quiet and is never
+  guilt: "Later", "Not now", "Keep them".
+- **No capitals anywhere**, and no small label over a title that says what the
+  title is about to.
+- **Asking if they are sure**: what goes, what stays, and a red key with the
+  verb and the thing on it. Never a question with Yes and No.
+- **When it goes wrong**: what happened, that what they said is safe (when it
+  is), one thing to do. Never "Oops", never "Something went wrong" by itself,
+  never a code. It stands where the thing it stopped would have stood.
+- **Nothing there yet** says what will be there and has the key that starts it.
+
 ## Vocabulary
 
 - **"Rep" never reaches the interface** (#164, asserted in
@@ -211,8 +227,8 @@ can.
   number). Too low, About right, Too high. Too low and Too high open
   "What felt off?", optional. The save line says "Answer saved" for
   every answer, "Note saved", or "Your answer didn't save." with Try
-  again. Both are plain grey controls, never terracotta: the screen's
-  one terracotta tap stays its own. Above "How did that feel?" the take
+  again. Both are answers, never the orange key: the screen's one key
+  stays its own. Above "How did that feel?" the take
   stands on the scoring panel it was read on: "Recorded", its length,
   its wave at rest. No score is on screen while it asks.
 - **A tester on an older consent reads "Testing is paused."** with

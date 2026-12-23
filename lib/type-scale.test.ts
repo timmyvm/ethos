@@ -5,10 +5,8 @@ import { describe, expect, it } from "vitest";
 /**
  * The type scale's ratchet (system-2, PRINCIPLES 3).
  *
- * Every size is meant to be a token: `text-title`, `text-lead`,
- * `text-body`, `text-caption`, the copy steps `text-detail`, `text-read`,
- * `text-row`, `text-link`, `text-suffix`, and the number steps
- * `text-num-xl` … `text-num-s` (app/globals.css). The audit counted 21
+ * Every size is a token: the copy steps `text-title` to `text-suffix` and the
+ * number steps `text-num-xl` … `text-num-s` (app/globals.css). The audit counted 21
  * rendered sizes and 255 bracketed ones, so a ban would fail on day one.
  * This counts them instead and fails if the count goes UP: a new screen
  * cannot add a 13.5px, and each package that moves a size onto the
@@ -47,47 +45,27 @@ function census() {
 }
 
 /**
- * The copy scale itself (E08, DESIGN principle 3): 34 / 26 / 20 / 17 /
- * 16 / 15 / 14 / 13 / 11. The last step was 10 until #450: 11 is the
- * smallest type an iPhone sets, and nothing a person reads sits under it
- * (lib/type-floor.test.ts). Caption folded up to 13 beside link's 13 (its
- * weight carries the role) and lead up to 20 beside the section head's
- * 20, so no two steps sit half a pixel apart where nobody can see them.
- * Read from the tokens in app/globals.css, plus the two sizes that come
- * from their components (`.large-title` 34, `.section-head` 20).
+ * The copy scale itself (DESIGN.md, section 4): eight sizes, named for the job.
+ * 13 is the smallest thing anybody reads.
  */
-const COPY_SCALE = [34, 26, 20, 17, 16, 15, 14, 13, 11];
-const COPY_TOKENS = ["title", "lead", "body", "caption", "detail", "read", "row", "link", "suffix"];
-
-function tokenPx(css: string, name: string): number {
-  const m = css.match(new RegExp(`--text-${name}:\\s*([\\d.]+)rem;`));
-  if (!m) throw new Error(`no --text-${name} in app/globals.css`);
-  return Number(m[1]) * 16;
-}
-
-function classPx(css: string, selector: string): number {
-  const at = css.indexOf(`${selector} {`);
-  if (at < 0) throw new Error(`no ${selector} in app/globals.css`);
-  const m = css.slice(at, at + 600).match(/font-size:\s*([\d.]+)rem;/);
-  if (!m) throw new Error(`no font-size in ${selector}`);
-  return Number(m[1]) * 16;
-}
+const COPY = { title: 27, lead: 20, detail: 19, read: 18, body: 17, row: 17, link: 16, caption: 15, suffix: 13 };
+const css = readFileSync(path.join(ROOT, "app", "globals.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
 describe("the copy scale", () => {
-  const css = readFileSync(path.join(ROOT, "app", "globals.css"), "utf8");
+  for (const [name, px] of Object.entries(COPY)) {
+    it(`text-${name} is ${px}`, () => {
+      const m = css.match(new RegExp(`--text-${name}:\\s*([\\d.]+)rem;`));
+      expect(m, `no --text-${name}`).not.toBeNull();
+      expect(Number(m![1]) * 16).toBe(px);
+    });
+  }
 
-  it("is 34 / 26 / 20 / 17 / 16 / 15 / 14 / 13 / 11 and nothing else", () => {
-    const sizes = new Set([
-      ...COPY_TOKENS.map((t) => tokenPx(css, t)),
-      classPx(css, ".large-title"),
-      classPx(css, ".section-head"),
-    ]);
-    expect([...sizes].sort((a, b) => b - a)).toEqual(COPY_SCALE);
-  });
-
-  it("reads captions at 13 and the introduction's bubble (lead) at 20", () => {
-    expect(tokenPx(css, "caption")).toBe(13);
-    expect(tokenPx(css, "lead")).toBe(20);
+  it("sets nothing anybody reads under 12, and only a tab, a badge or a keycap under 13", () => {
+    const small = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].flatMap(([, selector, body]) => {
+      const sizes = [...body.matchAll(/font:\s*(?:\d+\s+)?([\d.]+)px|font-size:\s*([\d.]+)(px|rem)/g)].map((m) => (m[1] ? Number(m[1]) : Number(m[2]) * (m[3] === "rem" ? 16 : 1)));
+      return sizes.filter((n) => n > 0 && n < 13).map((n) => `${selector.trim().split("\n").pop()!.trim()} ${n}`);
+    });
+    expect(small.filter((x) => !/^(\.line > i > b|\.keycap|\.stair-cents[\w-]*|\.pitch mark > b) (12|13)$/.test(x))).toEqual([]);
   });
 });
 

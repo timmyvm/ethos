@@ -28,8 +28,8 @@ import { TAB_HREFS } from "./tabs";
 const W = 390;
 
 describe("which screens swipe", () => {
-  it("is the five tabs, in the bar's order", () => {
-    expect(TAB_HREFS.map(swipeTabIndex)).toEqual([0, 1, 2, 3, 4]);
+  it("is the four tabs, in the bar's order", () => {
+    expect(TAB_HREFS.map(swipeTabIndex)).toEqual([0, 1, 2, 3]);
   });
 
   it("is nothing a step in from a tab", () => {
@@ -231,17 +231,18 @@ describe("the swipe and what it stands beside", () => {
     expect(hook).toContain("if (whole && loaded) finishEntrances(fresh);");
   });
 
-  it("does not send the bar's well a second time", () => {
-    expect(nav).toContain("if (arrivedBySwipe(path)) return;");
+  it("does not send the bar's mark a second time", () => {
+    expect(nav).toContain("const carried = arrivedBySwipe(path);");
+    expect(nav).toContain('transition: carried ? "none" : undefined');
   });
 
   it("lights the tab a swipe is let go toward, and still names the page the app is on", () => {
     expect(nav).toContain("useSyncExternalStore(onSwipeHeading, swipeHeading, () => null)");
-    expect(nav).toContain("const active = i === (heading ?? current);");
+    expect(nav).toContain('data-lit={i === (heading ?? current) ? "" : undefined}');
     expect(nav).toContain('aria-current={i === current ? "page" : undefined}');
-    // The well's resting place is the route's, never the heading's: React
-    // must not write the well's transform while a swipe is moving it.
-    expect(nav).toContain("style={{ transform: `translateX(${current * 100}%)` }}");
+    // The mark's resting place is the route's, never the heading's: React
+    // must not write its transform while a swipe is moving it.
+    expect(nav).toContain("style={{ transform: `translateX(${current * 100}%)`");
     // Set at the lift; cleared on a catch, on a landing that came home
     // or was taken, on arrival and when the move never comes.
     expect(hook).toContain("setSwipeHeading(to);");
@@ -259,7 +260,7 @@ describe("the swipe and what it stands beside", () => {
     const z = (block: RegExp) => Number(css.match(block)?.[1]);
     const pane = z(/\.swipe-clip \{[^}]*z-index: (\d+);/);
     const bar = z(/\.screen-bar \{[^}]*z-index: (\d+);/);
-    const dock = Number(nav.match(/nav-dock fixed bottom-0 left-1\/2 z-(\d+)/)?.[1]);
+    const dock = Number(nav.match(/tabs fixed bottom-0 left-1\/2 z-(\d+)/)?.[1]);
     const sheet = Number(
       readFileSync("components/ui/Overlay.tsx", "utf8").match(/fixed inset-0 z-(\d+)/)?.[1]
     );

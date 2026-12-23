@@ -34,7 +34,7 @@ export interface Option {
 /** Answers. One of many is a radio group, some of many are checkboxes; both are the same key. */
 export function Choices({ options, value, onPick, multi = false, big = false, label }: { options: Option[]; value: string[]; onPick: (id: string) => void; multi?: boolean; big?: boolean; label: string }) {
   return (
-    <div role={multi ? "group" : "radiogroup"} aria-label={label} className="flex flex-col" style={{ gap: big ? 22 : 10 }}>
+    <div role={multi ? "group" : "radiogroup"} aria-label={label} className="flex flex-col" style={{ gap: big ? 22 : "min(12px, 1.6cqh)" }}>
       {options.map((o, i) => (
         <button key={o.id} type="button" role={multi ? "checkbox" : "radio"} aria-checked={value.includes(o.id)} className="choice rise" data-big={big ? "" : undefined} style={{ "--i": i } as CSSProperties} onClick={() => onPick(o.id)}>
           {o.tag ? <span className="tag">{o.tag}</span> : null}

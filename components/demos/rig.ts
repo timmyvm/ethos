@@ -84,7 +84,7 @@ const PHONES = `<path d="M70 150 C60 10 340 10 330 150" fill="none" stroke="#2B6
 const FLAME = `<g class="d-flame"><g transform="translate(118 268)"><path d="M46 0 C60 18 92 34 92 74 C92 106 70 124 46 124 C22 124 0 106 0 74 C0 54 10 42 18 34 C22 44 28 48 34 46 C30 28 36 12 46 0Z" fill="#FF8A00"/><path d="M48 52 C58 64 70 72 70 90 C70 106 60 114 47 114 C34 114 24 106 24 91 C24 74 42 68 48 52Z" fill="#FFC21A"/></g></g>`;
 const HAT = `<path d="M112 86 C112 6 288 6 288 86Z" fill="#FFC21A"/><path d="M232 24 C268 34 288 58 288 86 H262 C262 60 252 38 232 24Z" fill="#E09E00"/><path d="M184 20 q0 -8 8 -8 h16 q8 0 8 8 v58 h-32z" fill="#FFD75E"/><path d="M92 80 h216 q14 0 14 11 q0 11 -14 11 H92 q-14 0 -14 -11 q0 -11 14 -11z" fill="#FFC21A"/><path d="M78 91 h244 q0 11 -14 11 H92 q-14 0 -14 -11z" fill="#E09E00"/>`;
 const CONE = `<g transform="translate(20 340)"><path d="M34 6 q6 -8 12 0 l20 74 H14z" fill="#2B66FF"/><path d="M27 32 h26 l5 18 H22z" fill="#fff"/><path d="M46 6 l20 74 H50 L40 2 q4 0 6 4z" fill="#1C49C4"/><path d="M44 32 h9 l5 18 H48z" fill="#D9E4FF"/><rect x="0" y="78" width="80" height="14" rx="7" fill="#2B66FF"/><path d="M0 87 h80 q-1 5 -7 5 H7 q-6 0 -7 -5z" fill="#1C49C4"/></g>`;
-const ZZZ = `<g class="d-zzz" fill="none" stroke="#9FB7E8" stroke-linecap="round" stroke-linejoin="round"><path d="M338 74h18l-18 22h18" stroke-width="7"/><path d="M366 34h24l-24 30h24" stroke-width="8"/></g>`;
+const ZZZ = `<g class="d-zzz" fill="none" stroke="#9FB7E8" stroke-linecap="round" stroke-linejoin="round"><path d="M352 62h17l-17 21h17" stroke-width="7"/><path d="M382 20h22l-22 28h22" stroke-width="8"/></g>`;
 
 /* ------------------------------------------------------------------ poses */
 

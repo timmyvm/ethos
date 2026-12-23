@@ -170,7 +170,8 @@
 .choice .box svg { transform: scale(0); transition: transform 200ms var(--pop); }
 .choice[aria-checked="true"] .box { background: var(--go); border-color: var(--go); }
 .choice[aria-checked="true"] .box svg { transform: none; }
-.choice .art { flex: none; width: 34px; height: 34px; }
+.choice .art { flex: none; width: 39px; height: 39px; margin: -2px -1px; }
+@container (max-width: 350px) { .choice .art { width: 34px; height: 34px; } }
 .choice[data-big] { padding: 16px; gap: 16px; }
 .choice[data-big] .art { width: 60px; height: 60px; }
 .tag { position: absolute; top: -13px; right: 12px; z-index: 1; padding: 4px 9px 5px; border-radius: 8px; background: var(--go); color: #fff; font: 800 11px/14px var(--font-lexend), system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; }
@@ -282,7 +283,9 @@
 .stat { flex: 1; min-width: 0; border-radius: 15px; background: var(--hue); padding: 0 2px 2px; text-align: center; animation: stat-in 380ms var(--pop) both; animation-delay: calc(var(--i, 0) * 180ms + 250ms); }
 .stat { display: flex; flex-direction: column; }
 .stat > em { display: grid; place-items: center; flex: 1; padding: 7px 2px 6px; color: var(--hue-on, #fff); font: 800 11.5px/14px var(--font-lexend), system-ui, sans-serif; font-style: normal; letter-spacing: 0.05em; text-transform: uppercase; }
-.stat > b { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 58px; border-radius: 13px; background: var(--ground); color: var(--hue-ink, var(--hue)); font: 800 24px/28px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.01em; }
+.stat > b > span { width: 22px; height: 22px; flex: none; }
+@container (max-width: 350px) { .stat > b > span { display: none; } }
+.stat > b { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 58px; border-radius: 13px; background: var(--ground); color: var(--hue-ink, var(--hue)); font: 800 24px/28px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.01em; }
 @keyframes stat-in { from { transform: scale(0.6); opacity: 0; } }
 
 /* what he says grows out of him: from the tail, and it goes as one thing */

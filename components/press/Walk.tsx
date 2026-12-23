@@ -54,6 +54,9 @@ export function Walk({ step, beat = 0, onNext, onBack }: { step: WalkStep; beat?
   const way = useRef<1 | -1>(1);
   const stage = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState({ w: 393, h: 600 });
+  /** answers run under the key: the shelf draws its line only then */
+  const [under, setUnder] = useState(false);
+  const answers = useRef<HTMLDivElement>(null);
 
   useLayoutEffect(() => {
     const el = stage.current;
@@ -85,6 +88,11 @@ export function Walk({ step, beat = 0, onNext, onBack }: { step: WalkStep; beat?
     return () => window.clearTimeout(id);
   }, [shown.id, shown.wait, leaving, onNext]);
 
+  useLayoutEffect(() => {
+    const el = answers.current;
+    setUnder(!!el && el.scrollHeight - el.clientHeight > 1);
+  }, [shown, room]);
+
   const moving = leaving !== 0 || step.id !== shown.id;
   const done = useCallback(() => { setTalking(false); setSaid(true); }, []);
   const next = () => { way.current = 1; onNext(); };
@@ -92,8 +100,10 @@ export function Walk({ step, beat = 0, onNext, onBack }: { step: WalkStep; beat?
 
   const middle = shown.at === "middle";
   const size = middle ? BIG : SMALL;
+  /* air under the bar where the phone has it to give */
+  const lead = room.h > 600 ? 18 : room.h > 520 ? 10 : 4;
   const x = middle ? (room.w - BIG) / 2 : 16;
-  const y = middle ? Math.round((shown.wait ? 0.3 : 0.38) * room.h) : 4;
+  const y = middle ? Math.round((shown.wait ? 0.3 : 0.38) * room.h) : lead;
   const live = !moving && shown.ready !== false && (said || shown.ready === true);
   const barShown = shown.bar !== undefined;
   const wait = { "--late": `${late}ms` } as CSSProperties;
@@ -116,7 +126,7 @@ export function Walk({ step, beat = 0, onNext, onBack }: { step: WalkStep; beat?
             data-out={leaving ? "" : undefined}
             style={middle
               ? { position: "absolute", left: 0, right: 0, bottom: room.h - y + 16, display: "flex", justifyContent: "center", padding: "0 24px", ...wait }
-              : { position: "absolute", left: 16 + SMALL + 16, right: 16, top: 4, height: SMALL / (420 / 450), display: "flex", alignItems: "center", ...wait }}
+              : { position: "absolute", left: 16 + SMALL + 16, right: 16, top: lead, height: SMALL / (420 / 450), display: "flex", alignItems: "center", ...wait }}
           >
             <Bubble say={shown.say} tail={middle ? "down" : "left"} from={said ? 0 : late + 260} onDone={done} style={middle ? { maxWidth: 296 } : undefined} />
           </div>
@@ -128,10 +138,10 @@ export function Walk({ step, beat = 0, onNext, onBack }: { step: WalkStep; beat?
           </div>
         ) : null}
         {shown.body ? (
-          <div key={shown.id} className="slide overflow-y-auto" data-way={way.current} data-out={leaving ? "" : undefined} style={{ position: "absolute", inset: `${SMALL / (420 / 450) + 8}px 0 0`, padding: "8px 16px 18px", ...wait }} data-body="">{shown.body}</div>
+          <div ref={answers} key={shown.id} className="slide overflow-y-auto" data-way={way.current} data-out={leaving ? "" : undefined} style={{ position: "absolute", inset: `${SMALL / (420 / 450) + lead + 8}px 0 0`, padding: "8px 16px 18px", ...wait }} data-body="">{shown.body}</div>
         ) : null}
       </div>
-      <div className="shelf" style={{ visibility: shown.wait ? "hidden" : undefined }}><Key disabled={!live} onClick={next}>{shown.cta ?? "Continue"}</Key></div>
+      <div className="shelf" data-ruled={under && !moving ? "" : undefined} style={{ visibility: shown.wait ? "hidden" : undefined }}><Key disabled={!live} onClick={next}>{shown.cta ?? "Continue"}</Key></div>
     </>
   );
 }

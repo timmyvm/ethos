@@ -337,7 +337,7 @@ function Recorder({ onDone, onLeave }: { onDone: () => void; onLeave: () => void
 
 function Score({ onNext }: { onNext: () => void }) {
   const stats = [
-    { tab: "Ethos", n: 612, h: "go", ink: "var(--go-ink)" }, { tab: "Fillers", n: 4, h: "pink", ink: "var(--pink-ink)" }, { tab: "Words a min", n: 148, h: "leaf", ink: "var(--good-ink)" },
+    { tab: "Ethos", n: 612, h: "go", ink: "var(--go-ink)", pic: art.level }, { tab: "Fillers", n: 4, h: "pink", ink: "var(--pink-ink)", pic: art.um }, { tab: "Words a min", n: 148, h: "leaf", ink: "var(--good-ink)", pic: art.rush },
   ];
   return (
     <>
@@ -347,7 +347,7 @@ function Score({ onNext }: { onNext: () => void }) {
         <p className="rise" style={{ "--i": 4, font: "400 18px/26px var(--font-lexend)", color: "var(--ink-2)", marginTop: 4 } as CSSProperties}>612 is the number to beat.</p>
         <div className="flex" style={{ gap: 10, width: "100%", padding: "min(28px, 3.4cqh) 16px 0" }}>
           {stats.map((x, i) => (
-            <div key={x.tab} className="stat" style={{ ...hue(x.h), "--i": i, "--hue-ink": x.ink } as CSSProperties}><em>{x.tab}</em><b><Climb to={x.n} wait={420 + i * 180} /></b></div>
+            <div key={x.tab} className="stat" style={{ ...hue(x.h), "--i": i, "--hue-ink": x.ink } as CSSProperties}><em>{x.tab}</em><b><span aria-hidden="true">{x.pic}</span><Climb to={x.n} wait={420 + i * 180} /></b></div>
           ))}
         </div>
       </div>
@@ -362,7 +362,7 @@ function Read({ onNext }: { onNext: () => void }) {
     <>
       <Bar fill={0.96} />
       <div className="flex flex-1 flex-col overflow-y-auto" style={{ padding: "4px 16px 18px", minHeight: 0 }}>
-        <Ask say="**4 ums**, and the first one was your first word." />
+        <div style={{ paddingTop: "min(14px, 1.6cqh)" }}><Ask say="**4 ums**, and the first one was your first word." /></div>
         <div className="flat rise" style={{ marginTop: 16, padding: 16, "--i": 5 } as CSSProperties}>
           <div className="flex items-center" style={{ gap: 14 }}>
             <Key size="sq" aria-label="Play from 0:01"><svg width="18" height="20" viewBox="0 0 18 20" aria-hidden="true"><path d="M2 2.6v14.8a1.4 1.4 0 0 0 2.1 1.2l12.3-7.4a1.4 1.4 0 0 0 0-2.4L4.1 1.4A1.4 1.4 0 0 0 2 2.6z" fill="currentColor" /></svg></Key>

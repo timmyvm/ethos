@@ -71,3 +71,26 @@ What the judges found in the record, and what was done about it:
 | The same topic came back after you had just talked about it, and nothing said today was done | A new one, under "That’s today done. One more?" |
 | The day after gold was the emptiest | Each new record is pressed in a colour of its own, with the gold ones fanned out behind it |
 | "Two grooves." on the fourth; "up 43" since when; "6 in a row" of what | Each of his lines is said once; "up 43 so far"; "6 days" |
+
+## Two more readings, of the whole first run and of the code
+
+One reviewer played it from the splash as a new person would and pressed everything twice; one read the code and tried to break it. What they found that a customer would have hit:
+
+| Found | Done |
+|---|---|
+| Pressing Talk on the home after the first run played the whole first run again: "Your first groove", "1 day", "Put your name on it" | The first run ends when they press Talk. The second is "Two grooves. It’s a very short album." |
+| "Not now" at the first recording led to a home with somebody's 612 on it | Nothing on it: no number, no day, a blank record and "Your first minute is the first groove" |
+| He promised what the app does not do (thirty seconds to think, the easy ones skipped), and "I rush" still started them on Fillers | A reply says only what happens next, and the first thing they tick is the skill they start on |
+| 2 minutes a day, and then 90 recordings, a minute on the home, "today done" after half of one | One sum all the way: 14 minutes by Tuesday, 180 in three months, "0:31 of 2:00 today" |
+| The score, the groove and the home gave three different numbers | One, passed from screen to screen |
+| Pink was an um on the score and a whole voice on the record, and the two swapped as the line bent | The ums turn white first, while the rest is still the line; the groove takes its colour as it lands |
+| The offline note covered Talk | It takes the place of the count under the record. So does a recording they left: "0:14 is still here" |
+| Taps within 9px of the record's top edge, and on its lip, did nothing | It answers wherever it can be seen, 23 places of 23 |
+| One tap to stop it spinning started a recording; a mouse let go outside it went on turning it; a straight swipe over the middle spun it half round | A finger on it while it runs only holds it. No buttons, no turning. No purchase near the middle |
+| A quick tap that slid 10px did nothing | Under 20px in a sixth of a second is a press |
+| The second half of a double tap on Continue pressed a tab | Nothing flat answers in its first 350ms either |
+| The keyboard lost its place on the way in and out of the recorder; nobody was told what a groove had come to | It goes to the thing the screen is for, and it is said |
+| Turning it restyled the whole record every frame; his tail swung in two loops at once | Straight to the two layers that turn; one loop |
+
+Said and not done, for the build: Start over should offer Undo; the record should stay on the screen from the home to the recorder and back, and never cut; a phone that says no to the mic needs a screen of its own; and the last tab, Log, is where day one is played back.
+

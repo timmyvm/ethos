@@ -12,7 +12,7 @@
 | 5 | The recorder: X beside a pill bar, a title, mascot and bubble, a mic, "Tap to speak", "Can't talk now" | Their speaking exercise from top to bottom, labels included | The minute as a row of dots, a clock, him listening, a true circle, "Not now" | says it |
 | 6 | A pale red slab with a cross in a disc, and its yellow twin with "Got it" | What they do when an answer is wrong; here it was a covered mic | Said where it happened. Six red dots, "6 seconds of nothing" | says it |
 | 7 | "What's your daily goal?" Casual, Regular, Serious, "I'm committed" | Word for word | "How long will you talk each day?" a good answer, a toast, a pitch, "Count me in" | says it |
-| 8 | A yellow book with a 1, a blue dial, a "Recommended" flag on the corner | The same three drawings in the same three places | Two small records with their length on the label; his head over the one he would pick | says it |
+| 8 | A yellow book with a 1, a blue dial, a "Recommended" flag on the corner | The same three drawings in the same three places | The time, over as much of the row of dots as it is; "my pick" on the one he would | says it |
 | 9 | "Just 6 quick questions", "Let's set up a routine", "I'll remind you, so it turns into a habit" and three more | Their lines with the noun changed. Nobody remembers one; side by side in a post they are the first thing anyone points at | Six new lines doing the same job in the same place | notices |
 | 10 | The clipboard and pencil on every question, and the grey oval he stood on | The most repeated picture in their introduction | Headphones and a tally counter, one click an answer; one line to stand on | notices |
 | 11 | The landing: mascot over a lowercase name in his colour, a grey line, "I already have an account" | Theirs, down to both labels | A sentence everybody has said, with its ums caught and counted | notices |
@@ -22,6 +22,7 @@
 | 15 | The tab you are on as a pale tile with a coloured outline | Their tab bar | The line's dot, stood out into a bar | notices |
 | 16 | The mascot's face over "Leave this one?" | Their way out, and a face at an exit is a plea | What you would be leaving, and he stays behind | notices |
 | 17 | "Keep your numbers. Make a profile." | Theirs, at the same point | "Put your name on it" | notices |
+| 19 | Him at the left in a white speech bubble with a grey outline, on every question | Piece for piece their question screen: arrow, bar, mascot, bubble, outlined answers | His line is the heading. He leans on the first answer from behind it, the way he leans on the record | says it |
 | 18 | A square switch knob taller than its rail | Measured from theirs | The phone's own shape, with our lip | notices |
 
 ## What stays, because nobody owns it
@@ -29,7 +30,7 @@
 - **The key that goes down on the first frame and pops back up.** Raised buttons are older than apps, he asked for them by name, and orange with words in sentence case does not look like theirs. The capitals were the part that was, so they do not come back.
 - **Answers with a thin lip** that take the accent's tint when chosen and stay up. It is how a physical answer has to look.
 - **The introduction's order and pacing.** One question a screen, the key grey until you answer, one key in one place, a line on its own between questions, a recording before the account. A sequence is a method; words, drawings and props are not.
-- **A mascot who talks in a bubble** and answers in the same one. That belongs to comics, and his lines have their own voice.
+- **A mascot who talks**, a word at a time with a blip under each, and answers what you pick. The bubble went (19); the voice is his.
 - **The timings.** Down in one frame, one 400 ms spring, one small bounce for what is new, a rest between events, a tap that skips. Nobody sees a timing and thinks of a brand; they only feel that it is good.
 - **Three stars, each on its own note.** Phone games do this everywhere, and ours have stated goals behind them.
 - **Counting days in a row.** Snapchat does too. The flame and the ticked week are theirs; the idea is not.

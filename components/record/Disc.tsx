@@ -17,7 +17,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSPr
 import { Demos, type DemosHandle, type DemosPose } from "@/components/demos/Demos";
 import { still } from "@/components/press/parts";
 import { PER_RECORD, PIVOT, R, REACH, bars, lay, line, marks, polar, swing, type Flat, type Groove, type Hue } from "@/lib/record";
-import { useTurn } from "./use-turn";
+import { spin, useTurn } from "./use-turn";
 import "./record.css";
 
 const css = (o: Record<string, string | number>) => o as CSSProperties;
@@ -74,15 +74,17 @@ const Leaf = memo(function Leaf({ grooves, r = 189 }: { grooves: readonly Groove
     <>
       <circle cx="200" cy="200" r={r} fill="#FFC21A" />
       <g fill="none" strokeLinecap="butt"><Grooves grooves={grooves} n={grooves.length} tone={() => "#E8A100"} um="#FFF4CC" /></g>
-      <path d={arc(r - 9, 196, 252) + arc(r - 9, 262, 268)} fill="none" stroke="#FFF3C2" strokeWidth="6" strokeLinecap="round" />
     </>
   );
 });
+/** what light does on gold */
+const Shine = ({ r = 189 }: { r?: number }) => <path d={arc(r - 9, 196, 252) + arc(r - 9, 262, 268)} fill="none" stroke="#FFF3C2" strokeWidth="6" strokeLinecap="round" />;
 /** A record that went gold, on the shelf or looking out from behind the one that is on. */
 export const Gold = ({ grooves, children }: { grooves: readonly Groove[]; children?: ReactNode }) => (
   <svg viewBox="0 0 400 400" aria-hidden="true" style={{ display: "block", width: "100%", height: "auto" }}>
     <circle cx="200" cy="200" r="198" fill="#DD9600" />
     <Leaf grooves={grooves} />
+    <Shine />
     <circle cx="200" cy="200" r="60" fill="#f5600a" />{children}
   </svg>
 );
@@ -181,6 +183,7 @@ export function Disc({ grooves, gold = NONE, cutting = false, from, onCut, onPre
   const quiet = useRef<SVGPathElement>(null);
   const face = useRef<HTMLSpanElement>(null);
   const born = useRef(0);
+  const told = useRef(false);
   useLayoutEffect(() => { born.current = performance.now(); }, []);
 
   useLayoutEffect(() => {
@@ -200,7 +203,7 @@ export function Disc({ grooves, gold = NONE, cutting = false, from, onCut, onPre
       for (const path of [talk, ums]) path.current?.setAttribute("stroke-width", b.fat.toFixed(2));
       quiet.current?.setAttribute("stroke-width", b.dot.toFixed(2));
     };
-    if (!cutting || still()) { draw(1); if (cutting) done.current?.(false); return; }
+    if (!cutting || still()) { draw(1); if (cutting && !told.current) { told.current = true; done.current?.(false); } return; }
     let raf = 0;
     let part: "flat" | "curl" | "turn" = "flat";
     const t0 = performance.now() + HOLD_MS;
@@ -213,7 +216,7 @@ export function Disc({ grooves, gold = NONE, cutting = false, from, onCut, onPre
       /* it comes down right where his head is, so he gets out of its way, and comes back up with his headphones on */
       el.closest(".rc")?.toggleAttribute("data-duck", p > 0.2 && p < 0.86);
       /* the seam is at the foot until the record brings it round to the needle, the right way up */
-      el.style.setProperty("--spin", `${90 - at + (270 + at) * (q < 0.5 ? 2 * q * q : 1 - (-2 * q + 2) ** 2 / 2)}deg`);
+      spin(el, 90 - at + (270 + at) * (q < 0.5 ? 2 * q * q : 1 - (-2 * q + 2) ** 2 / 2));
       if (q < 1) raf = requestAnimationFrame(step);
       else land(false);
     };
@@ -222,14 +225,15 @@ export function Disc({ grooves, gold = NONE, cutting = false, from, onCut, onPre
       document.removeEventListener("pointerdown", skip, true);
       draw(1);
       el.closest(".rc")?.removeAttribute("data-duck");
-      el.style.removeProperty("--spin");
+      spin(el, null);
       setPhase("on");
+      told.current = true;
       done.current?.(hurried);
     };
     const skip = () => land(true);
     document.addEventListener("pointerdown", skip, true);
     draw(0);
-    el.style.setProperty("--spin", `${90 - at}deg`);
+    spin(el, 90 - at);
     raf = requestAnimationFrame(step);
     return () => { cancelAnimationFrame(raf); document.removeEventListener("pointerdown", skip, true); };
   }, [top, r, wide, at, cutting, from]);
@@ -258,7 +262,7 @@ export function Disc({ grooves, gold = NONE, cutting = false, from, onCut, onPre
             <svg className="rc-layer" viewBox={VIEW} aria-hidden="true" fill="none" strokeLinecap="round"><path ref={quiet} className="rc-talk" strokeWidth="3.4" /><path ref={talk} className="rc-talk" strokeWidth="4.8" /><path ref={ums} className="rc-ums" strokeWidth="4.8" /></svg>
           </span>
         ) : null}
-        {gilt ? <svg className="rc-layer rc-leaf" data-in={cutting ? "" : undefined} viewBox={VIEW} aria-hidden="true"><Leaf grooves={grooves} r={R.vinyl} /></svg> : null}
+        {gilt ? <span className="rc-leaf" data-in={cutting ? "" : undefined}><span className="rc-spin"><svg className="rc-layer" viewBox={VIEW} aria-hidden="true"><Leaf grooves={grooves} r={R.vinyl} /></svg></span><svg className="rc-layer" viewBox={VIEW} aria-hidden="true"><Shine r={R.vinyl} /></svg></span> : null}
         <span className="rc-paper" />
       </span>
       <span className="rc-label">{phase === "on" ? children : null}</span>

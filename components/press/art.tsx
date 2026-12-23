@@ -9,14 +9,11 @@ const S = ({ children }: { children: ReactNode }) => <svg viewBox="0 0 48 48" wi
 const light = "rgb(255 255 255 / .38)";
 const STAR = "M21.1 7.7Q24 2.2 26.9 7.7L30.1 13.8Q31.2 15.7 33.3 16.1L40.1 17.3Q46.3 18.4 41.9 22.8L37.1 27.8Q35.6 29.4 35.9 31.5L36.9 38.4Q37.8 44.5 32.2 41.8L26 38.8Q24 37.8 22 38.8L15.8 41.8Q10.2 44.5 11.1 38.4L12.1 31.5Q12.4 29.4 10.9 27.8L6.1 22.8Q1.7 18.4 7.9 17.3L14.7 16.1Q16.8 15.7 17.9 13.8Z";
 
-/** One recording on its own: a small record with its length on the label. */
-export const Single = ({ length, hue = "blue" }: { length: string; hue?: "blue" | "pink" | "go" }) => (
+/** How long to talk: the time, over as much of the recorder's row of dots as it is. */
+const Length = ({ time, dots }: { time: string; dots: number }) => (
   <svg viewBox="0 0 64 64" width="100%" style={{ display: "block" }} aria-hidden="true">
-    <circle cx="32" cy="32" r="31" fill="#2a2523" />
-    <g fill="none" stroke="#4b433f" strokeWidth="1.2"><circle cx="32" cy="32" r="27.4" /><circle cx="32" cy="32" r="24.2" /></g>
-    <path d="M9.6 14.4A28.6 28.6 0 0 1 17.7 7.2L22 14.6A20 20 0 0 0 16.4 19.6zM54.4 49.6A28.6 28.6 0 0 1 46.3 56.8L42 49.4A20 20 0 0 0 47.6 44.4z" fill="#fff" opacity=".12" />
-    <circle cx="32" cy="32" r="20.5" fill={hue === "blue" ? "#2b66ff" : hue === "pink" ? "#e01f6c" : "#f5600a"} />
-    <text x="32" y="37" textAnchor="middle" fill="#fff" style={{ font: "800 14.5px var(--font-lexend), system-ui, sans-serif", letterSpacing: "-0.03em" }}>{length}</text>
+    <text x="32" y="35" textAnchor="middle" fill="var(--ink)" style={{ font: "800 24px var(--font-lexend), system-ui, sans-serif", letterSpacing: "-0.035em" }}>{time}</text>
+    {Array.from({ length: 10 }, (_, i) => <circle key={i} cx={5 + i * 6} cy="50" r="2.1" fill={i < dots ? "var(--go)" : "var(--off)"} />)}
   </svg>
 );
 
@@ -34,7 +31,7 @@ export const art = {
   ramble: <S><path d="M6 11h27c5 0 8 2.7 8 6.3S38 24 33 24H16c-4.6 0-7.5 2.6-7.5 6.2s2.9 6.3 7.5 6.3h20" fill="none" stroke="#bb6600" strokeWidth="7" strokeLinecap="round" transform="translate(0 1.8)" /><path d="M6 10h27c5 0 8 2.7 8 6.3S38 23 33 23H16c-4.6 0-7.5 2.6-7.5 6.2s2.9 6.3 7.5 6.3h20" fill="none" stroke="#ffb800" strokeWidth="7" strokeLinecap="round" /><circle cx="37" cy="35.5" r="6" fill="#f2433d" /></S>,
   /** a voice, never a phone signal: five bars on a centre line, and a dot where there is none */
   voice: (hs: readonly number[]) => <S>{hs.map((h, i) => <rect key={i} x={3 + i * 9} y={24 - h / 2} width="6" height={h} rx="3" fill={h > 6 ? "var(--go)" : "var(--go-edge)"} />)}</S>,
-  single: (length: string, hue: "blue" | "pink" = "blue") => <Single length={length} hue={hue} />,
+  length: (time: string, dots: number) => <Length time={time} dots={dots} />,
   /** the Log: a record half out of its sleeve */
   sleeve: <S><circle cx="30" cy="24" r="16" fill="#2a2523" stroke="#6a615c" strokeWidth="1.4" /><circle cx="30" cy="24" r="6.5" fill="#ff4d90" /><rect x="2" y="6" width="28" height="36" rx="5" fill="#2b66ff" /><path d="M25 6a5 5 0 0 1 5 5v26a5 5 0 0 1-5 5h-2V6z" fill="#1c49c4" /><path d="M8 15h10M8 21h7" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" opacity=".9" /></S>,
   coin: <S><ellipse cx="24" cy="26.5" rx="19" ry="18.5" fill="#d18f00" /><ellipse cx="24" cy="22.5" rx="19" ry="18.5" fill="#ffc21a" /><ellipse cx="24" cy="22.5" rx="13" ry="12.5" fill="#ffd75e" /><path d="M19 17v11M24 14v17M29 18v9" stroke="#d18f00" strokeWidth="3.6" strokeLinecap="round" /></S>,

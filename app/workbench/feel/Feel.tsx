@@ -20,7 +20,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Demos } from "@/components/demos/Demos";
-import { Single, art } from "@/components/press/art";
+import { art } from "@/components/press/art";
 import { attachPress } from "@/components/press/engine";
 import { Line, SLOTS } from "@/components/press/Line";
 import { Choices, Key, Sheet, still, type Option } from "@/components/press/parts";
@@ -28,10 +28,12 @@ import { Walk, type WalkStep } from "@/components/press/Walk";
 import { Disc } from "@/components/record/Disc";
 import { AGE_FLOOR, AGE_STOP } from "@/lib/age-gate";
 import { haptic } from "@/lib/haptics";
+import type { Groove } from "@/lib/record";
 import { playPick, unlockIntroSound } from "@/lib/intro-sound";
-import { Home, LIVES, Tabs, You, recordAt } from "./Home";
+import { FIRST, Home, LIVES, Soon, Tabs, You, recordAt, type Life, type Tab, type Waiting } from "./Home";
 import { AppIcon, TOP, Wordmark } from "./pieces";
 import { Recorder } from "./Recorder";
+import { FOCUS, orderFrom } from "./records";
 import { Cut, Days, READ_MS, Read, Results, Save } from "./Results";
 import { TAKES, barsOf, clock, grooveOfTake, type Take } from "./takes";
 import "@/components/press/press.css";
@@ -39,22 +41,22 @@ import "@/components/press/press.css";
 /* ------------------------------------------------------------- the words */
 
 const GOALS: (Option & { reply: string })[] = [
-  { id: "sharper", label: "Sharper at work or class", art: art.paw, reply: "Work and class. Where ums go to multiply." },
+  { id: "sharper", label: "Be sharper at work or class", art: art.paw, reply: "Work and class. Where ums go to multiply." },
   { id: "present", label: "Hold a room when I present", art: art.stage, reply: "The slides are the easy half." },
   { id: "feet", label: "Think on my feet when asked", art: art.feet, reply: "I ask rude questions. You’ll be fine." },
   { id: "anyone", label: "Talk to anyone off the cuff", art: art.people, reply: "Off the cuff takes practice. Annoying, I know." },
 ];
 const LEVELS: (Option & { reply: string })[] = [
-  { id: "never", label: "Never", art: art.voice([6, 6, 6, 6, 6]), reply: "You get 30 seconds to think first." },
-  { id: "some", label: "A bit, a class or a few talks", art: art.voice([6, 18, 10, 6, 6]), reply: "Good. We start a step up." },
-  { id: "often", label: "Often, I present most weeks", art: art.voice([14, 30, 40, 24, 12]), reply: "Then we skip the easy ones." },
+  { id: "never", label: "Never", art: art.voice([6, 6, 6, 6, 6]), reply: "Good. No bad habits to undo." },
+  { id: "some", label: "A bit: a class, a few talks", art: art.voice([6, 18, 10, 6, 6]), reply: "So you know the feeling." },
+  { id: "often", label: "Often, I present most weeks", art: art.voice([14, 30, 40, 24, 12]), reply: "Then I’ll point you at the harder one." },
 ];
 const PAINS: (Option & { reply: string })[] = [
   { id: "fillers", label: "Um, like, you know", art: art.um, reply: "I’ll count every filler. Nothing personal." },
   { id: "rushing", label: "I rush", art: art.rush, reply: "I’ll clock your words a minute." },
-  { id: "trailing", label: "I trail off", art: art.trail, reply: "I’ll check whether you end on your point." },
+  { id: "trailing", label: "I trail off", art: art.trail, reply: "I’ll count every sentence you restart." },
   { id: "freezing", label: "I freeze on the spot", art: art.freeze, reply: "I’ll mark where every pause falls." },
-  { id: "flat", label: "I sound flat", art: art.flat, reply: "I’ll count the words you repeat." },
+  { id: "flat", label: "I repeat myself", art: art.flat, reply: "I’ll count the words you repeat." },
   { id: "rambling", label: "I ramble", art: art.ramble, reply: "One claim, one example, an ending." },
 ];
 const AGES: Option[] = [
@@ -65,14 +67,15 @@ const DAILY: Option[] = [
   { id: "1", label: "1 minute", aside: "a good answer" }, { id: "2", label: "2 minutes", aside: "a toast" }, { id: "3", label: "3 minutes", aside: "a pitch" },
 ];
 const STARTS = (level?: string): Option[] => [
-  { id: "easy", label: TAKES.easy.short, note: "Easy. Breakfast counts.", art: art.single("0:30"), his: level !== "often" },
-  { id: "level", label: TAKES.level.short, note: "Real. You have to pick a side.", art: art.single("1:00", "pink"), his: level === "often" },
+  { id: "easy", label: TAKES.easy.short, note: "Easy. Breakfast counts.", art: art.length("0:30", 5), his: level !== "often" },
+  { id: "level", label: TAKES.level.short, note: "Real. You have to pick a side.", art: art.length("1:00", 10), his: level === "often" },
 ];
 const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 type Step =
   | "splash" | "landing" | "young" | "hello" | "quick" | "goal" | "building" | "level" | "pains" | "age" | "routine" | "daily" | "projection"
-  | "remind" | "months" | "start" | "ready" | "record" | "scoring" | "score" | "read" | "cut" | "days" | "save" | "home" | "settings";
+  | "remind" | "months" | "start" | "ready" | "record" | "scoring" | "score" | "read" | "cut" | "days" | "save" | "home" | "settings" | "games" | "log";
+const TAB: Partial<Record<Step, Tab>> = { home: "today", games: "games", log: "log", settings: "you" };
 const ORDER: Step[] = ["splash", "landing", "hello", "quick", "goal", "building", "level", "pains", "age", "routine", "daily", "projection", "remind", "months", "start", "ready", "record", "scoring", "score", "read", "cut", "days", "save", "home"];
 /** The line opens with a few bars up and takes the rest in equal steps, and he never says how many are left. */
 const BARRED: Step[] = ["goal", "level", "pains", "age", "routine", "daily", "projection", "remind", "months", "start"];
@@ -84,7 +87,7 @@ type Popup = null | "leave" | "offline" | "silent";
 
 /* ------------------------------------------------------------- the shell */
 
-export function Feel({ first = "splash", dark = false, day = 1 }: { first?: Step; dark?: boolean; /** the home on another day: 12, 40, 90, 365 */ day?: number }) {
+export function Feel({ first = "splash", dark = false, bubbles = false, day = 1 }: { first?: Step; dark?: boolean; /** the questions as Duolingo asks them, to compare (components/press/Walk.tsx) */ bubbles?: boolean; /** the home on another day: 12, 40, 90, 365 */ day?: number }) {
   const [step, setStep] = useState<Step>(first);
   const [goal, setGoal] = useState<string[]>([]);
   const [level, setLevel] = useState<string[]>([]);
@@ -104,10 +107,16 @@ export function Feel({ first = "splash", dark = false, day = 1 }: { first?: Step
   const [left, setLeft] = useState(14);
   const [on_, setDay] = useState(day);
   useEffect(() => setDay(day), [day]);
-  /** recordings made here from the home, on top of the example life of that day */
-  const [made, setMade] = useState(0);
-  /** a topic chosen on the home */
+  /** what they have recorded here, on top of the example life of that day. Their own first run starts from nothing. */
+  const [own, setOwn] = useState<readonly Groove[]>([]);
+  /** seconds of one they walked away from, still on the phone */
+  const [kept, setKept] = useState(0);
+  /** and how much of it they are going on from */
+  const [from, setFrom] = useState(0);
+  const [named, setNamed] = useState(false);
+  /** a topic chosen on the home, and the lesson when they picked one */
   const [topic, setTopic] = useState<string>();
+  const [cue, setCue] = useState<string>();
   /** outside the walk, one screen gives way to the next behind a key that stays down */
   const [going, setGoing] = useState(false);
 
@@ -123,22 +132,24 @@ export function Feel({ first = "splash", dark = false, day = 1 }: { first?: Step
     return () => { off(); document.removeEventListener("click", wake, true); };
   }, []);
   useEffect(() => { setStep(first); setPopup(null); }, [first]);
-  const go = useCallback((to: Step) => { setPopup(null); setStep(to); }, []);
+  /** pressed with a keyboard: the next screen's key takes the focus the last one is about to lose */
+  const keyed = useRef(false);
+  const go = useCallback((to: Step) => { keyed.current = !!document.activeElement?.matches(":focus-visible"); setPopup(null); setStep(to); }, []);
   /* Under 16 stops here, before any recording (lib/age-gate.ts). */
   const young = age[0] === "u16";
-  /* Somebody who came from the home has a profile already, and one stripe a day is all there is. */
+  /* One stripe a day is all there is, and the account is asked for once. */
   const next = useCallback(() => setStep((s) => {
     if (s === "age" && young) return "young";
     if (s === "young") return "landing";
-    if (!walked.current && (s === "days" || (s === "cut" && made > 1))) return "home";
+    if (!walked.current && (s === "days" || (s === "cut" && own.length > 1))) return "home";
     return ORDER[Math.min(ORDER.length - 1, ORDER.indexOf(s) + 1)];
-  }), [young, made]);
-  /** pressed with a keyboard: the next screen's key takes the focus the last one is about to lose */
-  const keyed = useRef(false);
+  }), [young, own]);
   useEffect(() => {
     if (!keyed.current) return;
     keyed.current = false;
-    (document.querySelector<HTMLElement>(".feel .rec, .feel .shelf .key") ?? document.querySelector<HTMLElement>(".feel .key"))?.focus({ preventScroll: true });
+    /* from tab to tab the tab keeps it; everywhere else it goes to the thing the screen is for */
+    const [was, is] = steps.current.map((s) => !!TAB[s]);
+    (document.querySelector<HTMLElement>(was && is ? ".feel .tab[aria-current]" : ".feel .rec, .feel .shelf .key, .feel button.rc-disc") ?? document.querySelector<HTMLElement>(".feel .key"))?.focus({ preventScroll: true });
   }, [step]);
   const on = useCallback(() => { keyed.current = !!document.activeElement?.matches(":focus-visible"); setGoing(true); window.setTimeout(() => { setGoing(false); next(); }, 190); }, [next]);
   const back = () => {
@@ -158,14 +169,18 @@ export function Feel({ first = "splash", dark = false, day = 1 }: { first?: Step
   /* The home on another day: it goes there layer by layer, so it has to be on the screen first. */
   const now = useRef(step);
   now.current = step;
+  const asked = useRef(0);
   const showDay = useCallback((d: number) => {
-    setMade(0);
+    window.clearTimeout(asked.current);
+    setOwn([]);
+    setKept(0);
+    setNamed(true);
     walked.current = false;
     if (now.current === "home") return setDay(d);
     go("home");
-    window.setTimeout(() => setDay(d), 620);
+    asked.current = window.setTimeout(() => setDay(d), 620);
   }, [go]);
-  useEffect(() => { if (step === "goal") { setDay(1); setMade(0); } }, [step]);
+  useEffect(() => { if (step === "goal") { setDay(0); setOwn([]); setKept(0); setNamed(false); } }, [step]);
 
   const take: Take = walked.current && begin[0] !== "level" ? "easy" : "level";
   const groove = useMemo(() => grooveOfTake(take), [take]);
@@ -180,64 +195,68 @@ export function Feel({ first = "splash", dark = false, day = 1 }: { first?: Step
     hello: { id: "hello", at: "middle", pose: "hello", say: "Hi, I’m Demos.\nI listen for a living." },
     quick: { id: "quick", at: "middle", pose: "count", count: 0, say: `**${ASKED.length === 6 ? "Six" : ASKED.length} questions.**\nThen you talk and I count.` },
     goal: q("goal", {
-      say: GOALS.find((g) => g.id === goal[0])?.reply ?? "What do you want\nto be good at?",
-      body: <Choices label="What do you want to be good at?" options={GOALS} value={goal} onPick={one(setGoal)} />, ready: goal.length > 0,
+      say: GOALS.find((g) => g.id === goal[0])?.reply ?? "What do you want to be able to do?",
+      body: <Choices label="What do you want to be able to do?" options={GOALS} value={goal} onPick={one(setGoal)} />, ready: goal.length > 0,
     }),
-    building: { id: "building", at: "middle", pose: "think", wait: { say: "365 topics. I’m picking your first.", ms: 3300, show: <Wheel /> } },
+    building: { id: "building", at: "middle", pose: "think", wait: { say: "365 topics. I’m picking you two.", ms: 3300, show: <Wheel /> } },
     level: q("level", {
-      say: LEVELS.find((l) => l.id === level[0])?.reply ?? "Talked to a room\nbefore?",
+      say: LEVELS.find((l) => l.id === level[0])?.reply ?? "Talked to a room before?",
       body: <Choices label="Talked to a room before?" options={LEVELS} value={level} onPick={one(setLevel)} />, ready: level.length > 0,
     }),
     pains: q("pains", {
       say: lastPain?.reply ?? "What do you notice when you talk?",
       body: <Choices label="What do you notice when you talk?" multi options={PAINS} value={pains} onPick={(id) => { playPick(); setPains((v) => (v.includes(id) ? v.filter((x) => x !== id) : [...v, id])); setBeat((n) => n + 1); }} />, ready: pains.length > 0,
     }),
-    age: q("age", { say: age.length ? "Thanks.\nThat picks your topics." : "How old are you?", body: <Choices label="How old are you?" options={AGES} value={age} onPick={one(setAge)} />, ready: age.length > 0 }),
+    age: q("age", { say: age.length && !young ? "Thanks.\nI’m four, if anyone asks." : "How old are you?", body: <Choices label="How old are you?" options={AGES} value={age} onPick={one(setAge)} />, ready: age.length > 0 }),
     young: { id: "young", at: "middle", pose: "hello", last: true, say: `**${AGE_STOP.title}.**\n${AGE_STOP.line}`, cta: AGE_STOP.action },
     routine: { id: "routine", at: "middle", pose: "neutral", bar: fill("routine"), say: "Right. Let’s find\nyou a minute." },
-    daily: q("daily", { say: "How long will you\ntalk each day?", body: <Choices label="How long will you talk each day?" options={DAILY} value={daily} onPick={one(setDaily)} />, ready: daily.length > 0, cta: "Count me in" }),
-    projection: q("projection", { say: `##${minutes * 7} minutes## out loud\nby ${WEEK[(new Date().getDay() + 6) % 7]}.`, body: <FirstWeek minutes={minutes} /> }),
-    remind: q("remind", { say: "Shall I knock at 6?\nJust the once.", body: <Knock />, cta: "Yes, at 6 pm" }),
-    months: q("months", { say: "In three months you\ncan play day one back.", body: <InMonths /> }),
+    daily: q("daily", { say: "How long will you talk each day?", body: <Choices label="How long will you talk each day?" options={DAILY} value={daily} onPick={one(setDaily)} />, ready: daily.length > 0, cta: "Count me in" }),
+    projection: q("projection", { say: `##${minutes * 7} minutes## out loud by ${WEEK[(new Date().getDay() + 6) % 7]}.`, body: <FirstWeek minutes={minutes} /> }),
+    remind: q("remind", { say: "Can I knock at 6?\nOnce a day, no more.", body: <Knock />, cta: "Go on then" }),
+    months: q("months", { say: "In three months you can play day one back.", body: <InMonths minutes={minutes} /> }),
     start: q("start", { say: "An easy one first,\nor a real one?", body: <div style={{ paddingTop: 18 }}><Choices label="An easy one first, or a real one?" big options={STARTS(level[0])} value={begin} onPick={one(setBegin)} /></div>, ready: begin.length > 0 }),
-    ready: { id: "ready", at: "middle", pose: "mic", say: begin[0] === "level" ? "One question, one minute.\nLet’s find your number." : "The first one’s never perfect.\nThat’s why I count from it.", cta: "Let’s hear it" },
+    ready: { id: "ready", at: "middle", pose: "mic", say: begin[0] === "level" ? "One question, one minute.\nLet’s find your number." : "The first one’s never perfect.\nThat’s why I count from it.", cta: "Let’s hear it", note: "Your phone will ask to use the mic." },
   };
   const here = walk[step];
   const base = LIVES[on_] ?? LIVES[1];
-  const life = useMemo(() => (made ? { recordings: base.recordings + made, days: base.days + 1, score: base.score + 9 } : base), [base, made]);
-  const mine = walked.current || made ? groove : undefined;
-  const record = useMemo(() => recordAt(life.recordings, groove), [life.recordings, groove]);
-  const tabbed = step === "home" || step === "settings";
-  const tabs = tabbed ? <Tabs at={step === "settings" ? "you" : "today"} onTab={(to) => go(to === "you" ? "settings" : "home")} /> : null;
+  /** what the number does with one more is acted too: up nine */
+  const life = useMemo<Life>(() => (own.length ? { recordings: base.recordings + own.length, days: base.days + 1, score: base.recordings ? base.score + 9 * own.length : FIRST + 9 * (own.length - 1) } : base), [base, own]);
+  /* what they said they notice comes first on a record that is theirs from the start */
+  const order = useMemo(() => orderFrom(on_ === 0 ? FOCUS[pains[0]] : undefined), [on_, pains]);
+  const record = useMemo(() => recordAt(life.recordings, own.length ? own : [groove], order), [life.recordings, own, groove, order]);
+  const at = TAB[step];
+  const tabs = at ? <Tabs at={at} landing={!TAB[steps.current[0]]} onTab={(to) => go(to === "you" ? "settings" : to === "today" ? "home" : to)} /> : null;
+  const note: Waiting | undefined = popup === "offline" ? { title: "1:02 is safe on this phone", line: "It sends itself when you’re back online" } : kept ? { title: `${clock(kept)} is still here`, line: "Yours until midnight. Pick it up again", onPress: () => { setFrom(kept); setKept(0); go("record"); } } : undefined;
 
   let screen: ReactNode;
   if (step === "splash") screen = <Splash />;
-  else if (step === "landing") screen = <Landing onStart={on} onLogin={() => go("home")} going={going} />;
-  else if (here) screen = <Walk step={here} beat={beat} onNext={step === "ready" ? on : next} onBack={back} />;
-  else if (step === "record") screen = <Recorder key={take} take={take} topic={topic} held={popup === "leave"} silent={popup === "silent"} left={walked.current ? undefined : 3} onStart={() => setPopup(null)} onDone={() => { if (!walked.current) setMade((m) => m + 1); next(); }} onLeave={(s) => { if (s < 1) return go("home"); setLeft(s); setPopup("leave"); }} />;
-  else if (step === "scoring" || step === "score") screen = <Results key="results" take={take} scored={step === "score"} onNext={on} />;
-  else if (step === "read") screen = <Read take={take} onNext={on} />;
+  else if (step === "landing") screen = <Landing onStart={on} onLogin={() => { setDay(12); setNamed(true); go("home"); }} going={going} />;
+  else if (here) screen = <Walk step={here} beat={beat} bubbles={bubbles} onNext={step === "ready" ? on : next} onBack={back} />;
+  else if (step === "record") screen = <Recorder key={take} take={take} topic={topic} cue={cue} from={from} held={popup === "leave"} silent={popup === "silent"} left={walked.current ? undefined : Math.max(0, 3 - own.length)} onStart={() => setPopup(null)} onDone={() => { setFrom(0); setOwn((o) => [...o, groove]); next(); }} onLeave={(s) => { if (s < 1) return go("home"); setLeft(s); setPopup("leave"); }} />;
+  else if (step === "scoring" || step === "score") screen = <Results key="results" take={take} score={life.score} scored={step === "score"} onNext={on} />;
+  else if (step === "read") screen = <Read take={take} bubbles={bubbles} topic={topic ?? TAKES[take].topic} onNext={on} />;
   else if (step === "cut") screen = <Cut recordings={life.recordings} on={record} onNext={on} />;
   else if (step === "days") screen = <Days days={life.days} onNext={on} />;
-  else if (step === "save") screen = <Save take={take} onNext={on} />;
-  else if (step === "settings") screen = <You minutes={minutes}>{tabs}</You>;
-  else screen = <Home made={mine} life={life} fresh={walked.current} rise={["cut", "days", "save"].includes(steps.current[0])} last={topic} note={popup === "offline"} onStart={(t) => { setTopic(t); go("record"); }}>{tabs}</Home>;
+  else if (step === "save") screen = <Save take={take} score={life.score} hue={record.grooves.at(-1)!.hue} onNamed={() => { setNamed(true); on(); }} onNext={on} />;
+  else if (step === "settings") screen = <You minutes={minutes} skill={record.skill.name} named={named} onName={() => go("save")}>{tabs}</You>;
+  else if (step === "games" || step === "log") screen = <Soon tab={step}>{tabs}</Soon>;
+  else screen = <Home own={own} life={life} order={order} minutes={minutes} fresh={walked.current && own.length > 0} rise={["cut", "days", "save"].includes(steps.current[0])} last={topic} note={note} onStart={(t, c) => { walked.current = false; setTopic(t); setCue(c); setFrom(0); setKept(0); go("record"); }}>{tabs}</Home>;
 
   return (
-    <div className="feel relative flex h-full flex-col overflow-hidden" data-dark={dark ? "" : undefined} data-going={going ? "" : undefined} data-step={step}>
+    <div className="feel relative flex h-full flex-col overflow-hidden" data-dark={dark ? "" : undefined} data-bubbles={bubbles ? "" : undefined} data-going={going ? "" : undefined} data-step={step}>
       {screen}
       {popup === "leave" ? (
         <Sheet label="Leave this one?" onClose={() => setPopup(null)}>
           {/* What they would be leaving is on the sheet, and he is not: a face at the way out is a plea. */}
           <div className="flex items-center" style={{ gap: 16 }}>
-            <span style={{ width: 74, flex: "none" }}><Single length={clock(left)} hue="go" /></span>
+            <b className="clock" data-on="" style={{ fontSize: 40, lineHeight: "48px", flex: "none" }}>{clock(left)}</b>
             <Line bars={barsOf(take)} to={Math.max(2, Math.round((left / TAKES[take].goal) * SLOTS))} dot={3} height={54} />
           </div>
           <h2 className="head" style={{ fontSize: 25, marginTop: 20 }}>Leave this one?</h2>
           <p className="tip" style={{ margin: "6px 0 24px", maxWidth: 330 }}>Your {clock(left)} stays on this phone until midnight, if you want it back.</p>
           <Key onClick={() => setPopup(null)}>Keep talking</Key>
           <div style={{ height: 8 }} />
-          <Key tone="quiet" onClick={() => go("home")} style={{ "--on": "var(--bad-ink)" } as CSSProperties}>Leave</Key>
+          <Key tone="quiet" onClick={() => { setKept(left); go("home"); }} style={{ "--on": "var(--bad-ink)" } as CSSProperties}>Leave</Key>
         </Sheet>
       ) : null}
       <Hook open={setPopup} day={showDay} />
@@ -277,7 +296,7 @@ function Landing({ onStart, onLogin, going }: { onStart: () => void; onLogin: ()
   let i = -1;
   return (
     <>
-      <div className="relative flex-1" style={{ padding: `${TOP} 20px 0`, minHeight: 0, overflow: "hidden" }}>
+      <div className="relative flex-1" style={{ padding: `${TOP} 16px 0`, minHeight: 0, overflow: "hidden", borderBottom: "2px solid var(--edge)" }}>
         <Wordmark size="min(34px, 4.4cqh)" color="var(--go)" />
         <h1 className="pitch" aria-label="Um, so I, like, just wanted to um, say" style={{ marginTop: "min(54px, 5.4cqh)" }}>
           {PITCH.map((row, r) => (
@@ -326,7 +345,7 @@ function Wheel() {
   return (
     <>
       <div ref={box} className="wheel">{REEL.map((t) => <p key={t}>{t}</p>)}</div>
-      <p className="tip" style={{ padding: "14px 24px 0" }}>365 topics. I&rsquo;m picking your first.</p>
+      <p className="tip" style={{ padding: "14px 24px 0" }}>365 topics. I&rsquo;m picking you two.</p>
     </>
   );
 }
@@ -342,7 +361,7 @@ function Knock() {
           <span style={{ display: "block", font: "400 15px/21px var(--font-lexend)", color: "var(--ink-2)" }}>About a minute. Demos does the counting.</span>
         </span>
       </div>
-      <p className="tip" style={{ fontSize: 16, lineHeight: "24px", textAlign: "center", textWrap: "balance", marginTop: 20 }}>One a day, and only if you haven&apos;t practised yet.</p>
+      <p className="tip" style={{ fontSize: 16, lineHeight: "24px", textAlign: "center", textWrap: "balance", marginTop: 20 }}>Only on a day you haven&rsquo;t talked yet.</p>
     </div>
   );
 }
@@ -362,16 +381,18 @@ function FirstWeek({ minutes }: { minutes: number }) {
   );
 }
 
-/** Ninety recordings is two whole records. The first time anybody sees one, it is theirs in three months. */
-const NINETY = recordAt(90);
-function InMonths() {
+/** Three months of what they just said they would do: a minute is a groove, and forty five fill a record. The first time anybody sees one, it is theirs. */
+const COUNT = ["", "", "two", "", "four", "", "six"];
+function InMonths({ minutes }: { minutes: number }) {
+  const all = minutes * 90;
+  const on = useMemo(() => recordAt(all), [all]);
   return (
     <div className="flex flex-col" style={{ position: "absolute", inset: 0 }}>
-      <p className="tip" style={{ padding: "min(20px, 2.4cqh) 16px 0", maxWidth: 340 }}>90 recordings of you, every um marked. That&rsquo;s two whole records.</p>
-      <div className="rc-deck" style={{ paddingBottom: "min(20px, 2.4cqh)" }}><Disc grooves={NINETY.grooves} gold={NINETY.golds} him={false} plain label="Two whole records"><b style={{ animation: "none" }}>90</b></Disc></div>
+      <p className="tip" style={{ padding: "min(16px, 1.8cqh) min(150px, 38cqw) 0 16px", fontSize: 16, lineHeight: "23px", textWrap: "pretty" }}>Each minute is one groove, and 45 fill a record. {all} minutes is {COUNT[minutes * 2]} of them.</p>
+      <div className="rc-deck" style={{ paddingBottom: "min(20px, 2.4cqh)" }}><Disc grooves={on.grooves} gold={on.golds} him={false} plain label={`${COUNT[minutes * 2]} whole records`}><b style={{ animation: "none", fontSize: all > 99 ? "calc(var(--u) * 44)" : undefined }}>{all}</b></Disc></div>
     </div>
   );
 }
 
-export const FEEL_STEPS = [...ORDER, "settings"] as const;
+export const FEEL_STEPS = [...ORDER, "settings", "games", "log"] as const;
 export type FeelStep = (typeof FEEL_STEPS)[number];

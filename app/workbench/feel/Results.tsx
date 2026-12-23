@@ -12,10 +12,10 @@ import { Ask, Key, Reel, Sheet, still, useBeats } from "@/components/press/parts
 import { haptic } from "@/lib/haptics";
 import { playSound } from "@/lib/sound";
 import { Disc } from "@/components/record/Disc";
-import { BAND, PER_RECORD, bars } from "@/lib/record";
+import { BAND, PER_RECORD, bars, type Hue } from "@/lib/record";
 import { recordAt, umsIn } from "./Home";
-import { Foot, Go, TOP } from "./pieces";
-import { TAKES, barsOf, clock, grooveOfTake, umSlots, type Take } from "./takes";
+import { Foot, Go, TOP, comeFrom } from "./pieces";
+import { TAKES, barsOf, clock, grooveOfTake, heardFor, umSlots, type Take } from "./takes";
 
 /** What each star was for: lib/metrics.ts starGoals, in its own words. */
 const STAR_GOALS = ["20+ words", "Under 12 slips", "Under 4 slips"];
@@ -48,21 +48,25 @@ function Star({ i, him }: { i: number; him: React.RefObject<HTMLDivElement | nul
 }
 
 /** The recording being read, and then what it came to. One screen: the line and Demos are where they were, and everything else arrives round them. */
-export function Results({ take, scored, onNext }: { take: Take; /** false while it is still being read */ scored: boolean; onNext: () => void }) {
-  return scored ? <Scored take={take} onNext={onNext} /> : <Reading take={take} />;
+export function Results({ take, score, scored, onNext }: { take: Take; score: number; /** false while it is still being read */ scored: boolean; onNext: () => void }) {
+  return scored ? <Scored take={take} score={score} onNext={onNext} /> : <Reading take={take} />;
 }
 
 function Stage({ take, up, them, line, facts, him, pose }: { take: Take; up: ReactNode; them: number; line?: ReactNode; facts: ReactNode; him?: React.RefObject<HTMLDivElement | null>; pose: "listen" | "celebrate" }) {
   const { seconds, ums } = TAKES[take];
   const voice = useMemo(() => barsOf(take), [take]);
   const slots = useMemo(() => umSlots(take), [take]);
+  /* the line he is about to read is the one they have just made: it comes from where it was on the recorder, and so does he */
+  const row = useRef<HTMLDivElement>(null);
+  const perch = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => { comeFrom("line", row.current); comeFrom("him", (perch.current?.querySelector(".demos") as HTMLElement | null) ?? null); }, []);
   return (
     <div className="flex flex-1 flex-col" style={{ padding: `${TOP} 16px 0`, minHeight: 0 }}>
       {up}
       <div className="flex-1" />
-      <div ref={him} className="perch"><Demos pose={pose} size="min(138px, 17cqh)" /></div>
+      <div ref={(el) => { perch.current = el; if (him) him.current = el; }} className="perch"><Demos pose={pose} size="min(138px, 17cqh)" /></div>
       <div style={{ position: "relative" }}>
-        <Line bars={voice} ums={slots.slice(0, them)} counted height="min(96px, 11cqh)" tone={them < slots.length ? undefined : "var(--go-edge)"} label={`Your recording. ${ums.length} ums, at ${ums.map(clock).join(", ")}.`} />
+        <Line ref={row} bars={voice} ums={slots.slice(0, them)} counted height="min(96px, 11cqh)" tone={them < slots.length ? undefined : "var(--go-edge)"} label={`Your recording. ${ums.length} ums, at ${ums.map(clock).join(", ")}.`} />
         {line}
       </div>
       <div className="ends" aria-hidden="true"><span>0:00</span><span>{clock(seconds)}</span></div>
@@ -89,10 +93,10 @@ function Reading({ take }: { take: Take }) {
   );
 }
 
-function Scored({ take, onNext }: { take: Take; onNext: () => void }) {
+function Scored({ take, score, onNext }: { take: Take; score: number; onNext: () => void }) {
   const him = useRef<HTMLDivElement>(null);
   const [all, setAll] = useState(false);
-  const { score, ums, pace } = TAKES[take];
+  const { ums, pace } = TAKES[take];
   const n = useBeats(SCORE_AT, (i) => {
     if (i < 3) { playSound((["star-1", "star-2", "star-3"] as const)[i]); haptic("starLand", { step: i }); }
     else if (i === 3) { playSound("three"); haptic("threeStars"); }
@@ -110,7 +114,7 @@ function Scored({ take, onNext }: { take: Take; onNext: () => void }) {
             <p style={{ font: "700 17px/24px var(--font-lexend)", color: "var(--gold-ink)", marginTop: 6, visibility: n ? undefined : "hidden" }}>{STAR_GOALS[Math.max(0, Math.min(n, 3) - 1)]}</p>
             <div key={n > 4 ? "in" : "out"} className={n > 4 ? "land" : ""} style={{ transformOrigin: "0 50%", marginTop: "min(18px, 1.9cqh)", visibility: n > 4 ? undefined : "hidden" }}>
               <p className="huge" style={{ "--big": digits > 3 ? "min(120px, 15cqh, 31cqw)" : "min(158px, 19.5cqh, 41cqw)", color: "var(--go)" } as CSSProperties}><Reel to={score} /></p>
-              <p className="tip" style={{ fontSize: 19 }}>out of 1000</p>
+              <p className="tip" style={{ fontSize: 19 }}>Your Ethos number, out of 1000</p>
             </div>
           </>
         }
@@ -131,43 +135,50 @@ function Every({ take, onClose }: { take: Take; onClose: () => void }) {
   const { ums, pace, quiet } = TAKES[take];
   const longest = Math.max(...quiet.map(([a, b]) => b - a));
   const rows: [string, string, string, string][] = [
-    ["Fillers", `${ums.length}`, "The first was your first word", "pink-ink"],
-    ["Pausing", `${longest.toFixed(1)}s`, "Your longest quiet, at the end of a sentence", "blue"],
-    ["Sentence restarts", "1", "You took one run-up", "amber"],
+    ["Fillers", `${ums.length}`, "Ums and likes. The first was your first word", "pink-ink"],
+    ["Restarts", "0", "You finished every sentence you started", "amber-ink"],
+    ["Pausing", `${longest.toFixed(1)}s`, "Your longest quiet, at the end of a sentence", "blue-ink"],
     ["Pace", `${pace}`, "Words a minute. 120 to 160 is easy to follow", "good-ink"],
-    ["Variety", "61%", "Of your words were different ones", "violet-ink"],
+    ["Variety", "61%", "Different words, out of all you said", "violet-ink"],
   ];
   return (
     <Sheet label="Every number" onClose={onClose}>
       <h2 className="head" style={{ fontSize: 23, marginBottom: 6 }}>Every number</h2>
       {rows.map(([name, value, why, ink]) => (
         <div key={name} className="flex items-center" style={{ gap: 14, padding: "11px 0" }}>
-          <span className="min-w-0" style={{ flex: 1 }}><b style={{ display: "block", font: "700 17px/23px var(--font-lexend)" }}>{name}</b><small className="tip" style={{ fontSize: 15, lineHeight: "21px" }}>{why}</small></span>
+          <span className="min-w-0" style={{ flex: 1 }}><b style={{ display: "block", font: "700 17px/23px var(--font-lexend)" }}>{name}</b><small className="tip" style={{ display: "block", fontSize: 15, lineHeight: "21px", textWrap: "balance" }}>{why}</small></span>
           <b style={{ font: "800 25px/30px var(--font-lexend)", letterSpacing: "-0.015em", color: `var(--${ink})` }}>{value}</b>
         </div>
       ))}
-      <div style={{ height: 12 }} />
+      <p className="tip" style={{ fontSize: 15, lineHeight: "21px", margin: "8px 0 18px", textWrap: "balance" }}>Fillers and restarts are slips. Under 4 of them is the third star.</p>
       <Key tone="plain" onClick={onClose}>Close</Key>
     </Sheet>
   );
 }
 
 /** What he heard: the words, with a key on each um so it can be heard again. */
-export function Read({ take, onNext }: { take: Take; onNext: () => void }) {
-  const { ums, heard } = TAKES[take];
+export function Read({ take, topic, bubbles, onNext }: { take: Take; topic: string; bubbles: boolean; onNext: () => void }) {
+  const { ums } = TAKES[take];
+  /** the um being played: its key stays down and its word is lit for as long as it lasts */
+  const [playing, setPlaying] = useState(-1);
+  useEffect(() => {
+    if (playing < 0) return;
+    const id = window.setTimeout(() => setPlaying(-1), 1500);
+    return () => window.clearTimeout(id);
+  }, [playing]);
   return (
     <>
       <div className="flex flex-1 flex-col overflow-y-auto" style={{ padding: `${TOP} 16px 18px`, minHeight: 0 }}>
-        <div style={{ paddingTop: "min(14px, 1.6cqh)" }}><Ask count={ums.length} say={`**${ums.length} ums**, and the first one was your first word.`} /></div>
-        <div className="flat rise" style={{ marginTop: 16, padding: 16, "--i": 5 } as CSSProperties}>
+        <div style={{ paddingTop: "min(14px, 1.6cqh)" }}><Ask bubbles={bubbles} count={ums.length} say={`**${ums.length} ums**, and the first one was your first word.`} /></div>
+        <div className="flat rise relative" style={{ marginTop: bubbles ? 16 : 0, padding: 16, "--i": 5 } as CSSProperties}>
           <div className="flex items-center" style={{ gap: 10, flexWrap: "wrap" }}>
             <span style={{ font: "700 17px/22px var(--font-lexend)", flex: "1 0 auto" }}>Listen</span>
-            {ums.map((u) => <Key key={u} size="s" tone="plain" style={{ "--on": "var(--pink-ink)" } as CSSProperties} aria-label={`Hear the um at ${clock(u)}`}><svg width="10" height="12" viewBox="0 0 18 20" aria-hidden="true" style={{ marginRight: -4 }}><path d="M2 2.6v14.8a1.4 1.4 0 0 0 2.1 1.2l12.3-7.4a1.4 1.4 0 0 0 0-2.4L4.1 1.4A1.4 1.4 0 0 0 2 2.6z" fill="currentColor" /></svg>{clock(u)}</Key>)}
+            {ums.map((u, i) => <Key key={u} size="s" tone="plain" className={`key hear`} data-on={playing === i ? "" : undefined} aria-pressed={playing === i} style={{ "--on": "var(--pink-ink)" } as CSSProperties} aria-label={`Hear the um at ${clock(u)}`} onClick={() => setPlaying((p) => (p === i ? -1 : i))}><svg width="10" height="12" viewBox="0 0 18 20" aria-hidden="true" style={{ marginRight: -4 }}>{playing === i ? <path d="M4 2v16M14 2v16" stroke="currentColor" strokeWidth="5.6" strokeLinecap="round" /> : <path d="M2 2.6v14.8a1.4 1.4 0 0 0 2.1 1.2l12.3-7.4a1.4 1.4 0 0 0 0-2.4L4.1 1.4A1.4 1.4 0 0 0 2 2.6z" fill="currentColor" />}</svg>{clock(u)}</Key>)}
           </div>
-          <p style={{ font: "400 18px/31px var(--font-lexend)", marginTop: 14 }}>{heard}</p>
+          <p style={{ font: "400 18px/31px var(--font-lexend)", marginTop: 14 }}>{heardFor(topic, playing)}</p>
         </div>
-        <div className="rise" style={{ marginTop: 22, padding: "0 4px", "--i": 9 } as CSSProperties}>
-          <p style={{ font: "700 16px/22px var(--font-lexend)", color: "var(--go-ink)" }}>Tomorrow</p>
+        <div className="rise" style={{ marginTop: 22, "--i": 9 } as CSSProperties}>
+          <p style={{ font: "700 16px/22px var(--font-lexend)", color: "var(--ink-2)" }}>Tomorrow</p>
           <p style={{ font: "700 20px/28px var(--font-lexend)", letterSpacing: "-0.008em", marginTop: 4 }}>Start with silence. One breath, then your first word.</p>
         </div>
       </div>
@@ -178,7 +189,7 @@ export function Read({ take, onNext }: { take: Take; onNext: () => void }) {
 
 /** How it's coming along, from the only person who has heard all of it. Each of these is said once, on its own recording. */
 const ONCE: { [recording: number]: string } = {
-  1: "Your first groove. It breaks where you paused, and the white marks are your ums.",
+  1: "Your first groove. The gaps are your pauses and the white marks are your ums. 45 of these fill a record.",
   2: "Two grooves. It’s a very short album.",
   3: "Three. I’ve started humming.",
   5: "Five. I’d buy that.",
@@ -210,7 +221,7 @@ export function Cut({ recordings, on, onNext }: { recordings: number; on: Return
     <>
       {/* room for the words before they are here, so the record never moves when they come */}
       <div style={{ padding: `${TOP} 16px 0` }}>
-        <div ref={line} style={{ minHeight: "min(140px, 22cqh)" }}>
+        <div ref={line} role="status" style={{ minHeight: "min(140px, 22cqh)" }}>
           {cut !== null ? (
             <div className="rise" style={{ paddingTop: "min(14px, 1.6cqh)" }}>
               <h1 className="under">{full ? "That’s gone gold" : "That’s on the record"}</h1>
@@ -244,17 +255,26 @@ const sayFor = (days: number) => SAYS[days] ?? (days > 100 ? "It goes all the wa
 /** The days in a row, on his tail. The stripe comes out of the end of it, and the number turns over on the same frame. */
 export function Days({ days, onNext }: { days: number; onNext: () => void }) {
   const n = useBeats([STRIPE_AT, STRIPE_AT + 620, STRIPE_AT + 1000]);
+  /* The long one leads up to the stripe. A tap that brings the stripe early gets the short one, on it. */
+  const lead = useRef(0);
   useEffect(() => {
-    const id = window.setTimeout(() => { playSound("streak"); haptic("streakDay"); }, still() ? 0 : STRIPE_AT - 386);
-    return () => window.clearTimeout(id);
+    lead.current = window.setTimeout(() => { lead.current = 0; playSound("streak"); haptic("streakDay"); }, still() ? 0 : STRIPE_AT - 386);
+    return () => window.clearTimeout(lead.current);
   }, []);
+  useEffect(() => {
+    if (!n || !lead.current || still()) return;
+    window.clearTimeout(lead.current);
+    lead.current = 0;
+    playSound("ding");
+    haptic("ding");
+  }, [n]);
   const now = n ? days : days - 1;
   const digits = String(days).length;
   const coil = days > COILED;
   const words = (
     <div style={{ position: "relative", zIndex: 3, padding: `${TOP} 16px 0` }}>
       <div style={{ paddingTop: coil ? 0 : "min(26px, 3cqh)" }}>
-        <p className="huge" style={{ "--big": coil ? "min(112px, 13.5cqh)" : digits > 1 ? "min(150px, 18cqh)" : "min(190px, 23cqh)", color: n ? "var(--go)" : "var(--ink-3)" } as CSSProperties}>{n ? <span key="now" className="land" style={{ display: "inline-block", transformOrigin: "20% 60%" }}>{days}</span> : now}</p>
+        <p className="huge" style={{ "--big": coil ? "min(112px, 13.5cqh)" : digits > 1 ? "min(150px, 18cqh)" : "min(190px, 23cqh)", letterSpacing: "-0.025em", color: n ? "var(--go)" : "var(--ink-3)" } as CSSProperties}>{n ? <span key="now" className="land" style={{ display: "inline-block", transformOrigin: "20% 60%" }}>{days}</span> : now}</p>
         <h1 className="under" style={{ marginTop: 6 }}>{days === 1 ? "day" : "days in a row"}</h1>
         <p className={`tip ${n > 1 ? "rise" : ""}`} style={{ marginTop: 8, whiteSpace: "pre-line", visibility: n > 1 ? undefined : "hidden" }}>{sayFor(days)}</p>
       </div>
@@ -296,7 +316,7 @@ function Stand({ days, struck }: { days: number; struck: boolean }) {
   return (
     <div ref={box} className="relative flex-1" style={{ minHeight: 0, overflow: "hidden" }}>
       <span className="bare" data-on="" style={{ top: feet }} aria-hidden="true" />
-      <BigTail days={days} w={w} feet={feet} k={k} cx={12 + size / 2} />
+      <BigTail days={days} w={w} feet={feet - 13 * k} k={k} cx={12 + size / 2} />
       <div ref={him} style={{ position: "absolute", left: 12, top: feet - size * (430 / 420), width: "min(186px, 23cqh)", transformOrigin: "50% 95.5%", zIndex: 2 }}><Demos pose={struck ? "pleased" : "peek"} days={-1} size="100%" /></div>
     </div>
   );
@@ -319,8 +339,15 @@ export function Coil({ days, of = days }: { days: number; of?: number }) {
   return <div ref={box} className="relative flex-1" style={{ minHeight: 0 }}><div style={{ position: "absolute", left: room.w / 2 - (MIDDLE[0] + 8) * k, top: room.h / 2 - MIDDLE[1] * k }}><Demos pose="proud" days={days} size={420 * k} /></div></div>;
 }
 
+/** Apple above Google, and neither of them redrawn. On this stage they all let you in. */
+const SIGN_IN: [string, ReactNode][] = [
+  ["Continue with Apple", <svg key="a" width="19" height="22" viewBox="0 0 17 20" fill="currentColor" aria-hidden="true"><path d="M14.1 10.6c0-2.1 1.7-3.1 1.8-3.2-1-1.4-2.5-1.6-3-1.6-1.3-.1-2.5.8-3.2.8-.6 0-1.6-.8-2.7-.7-1.4 0-2.7.8-3.4 2-1.5 2.5-.4 6.3 1 8.3.7 1 1.5 2.1 2.6 2.1 1 0 1.4-.7 2.7-.7s1.6.7 2.7.7c1.1 0 1.8-1 2.5-2 .8-1.2 1.1-2.3 1.1-2.3s-2.1-.9-2.1-3.4zM12 4.3c.6-.7 1-1.7.9-2.6-.8 0-1.9.6-2.5 1.3-.5.6-1 1.6-.9 2.5 1 .1 1.9-.5 2.5-1.2z" /></svg>],
+  ["Continue with Google", <svg key="g" width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#4285F4" d="M45.1 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h11.8c-.5 2.8-2.1 5.1-4.4 6.7v5.5h7.1c4.2-3.8 6.6-9.5 6.6-16.2z" /><path fill="#34A853" d="M24 46c5.9 0 10.9-2 14.5-5.3l-7.1-5.5c-2 1.3-4.5 2.1-7.4 2.1-5.7 0-10.5-3.8-12.2-9H4.5v5.7C8.1 41.1 15.5 46 24 46z" /><path fill="#FBBC05" d="M11.8 28.3c-.4-1.3-.7-2.7-.7-4.3s.2-2.9.7-4.3v-5.7H4.5C3 17 2.2 20.4 2.2 24s.9 7 2.3 10z" /><path fill="#EA4335" d="M24 10.7c3.2 0 6.1 1.1 8.4 3.3l6.3-6.3C34.9 4.2 29.9 2 24 2 15.5 2 8.1 6.9 4.5 14l7.3 5.7c1.7-5.2 6.5-9 12.2-9z" /></svg>],
+  ["Use my email", null],
+];
 /** The account, asked for as what it is: a name on a record that has none. */
-export function Save({ take, onNext }: { take: Take; onNext: () => void }) {
+export function Save({ take, score, hue, onNamed, onNext }: { take: Take; score: number; /** the colour it was cut in */ hue: Hue; onNamed: () => void; onNext: () => void }) {
+  const [asking, setAsking] = useState(false);
   /* the groove they have just cut, close up */
   const mine = useMemo(() => bars(grooveOfTake(take), 172, 32, -90), [take]);
   return (
@@ -329,18 +356,27 @@ export function Save({ take, onNext }: { take: Take; onNext: () => void }) {
         <div className="rise" style={{ position: "relative", width: "min(300px, 37cqh)", aspectRatio: "1" }}>
           <svg viewBox="0 0 400 400" width="100%" height="100%" aria-hidden="true" fill="none" strokeLinecap="round">
             <circle cx="200" cy="200" r="199" fill="#2a2523" />
-            <path d={mine.quiet} stroke="#ff4d90" strokeWidth="3.4" /><path d={mine.talk} stroke="#ff4d90" strokeWidth="5" /><path d={mine.ums} stroke="#fff" strokeWidth="5" />
+            <path d={mine.quiet} stroke={`var(--cut-dot-${hue})`} strokeWidth="3.4" /><path d={mine.talk} stroke={`var(--cut-dot-${hue})`} strokeWidth="5" /><path d={mine.ums} stroke="#fff" strokeWidth="5" />
             <circle cx="200" cy="200" r="145" fill="#f5600a" /><circle cx="200" cy="200" r="136" stroke="#fff" strokeOpacity=".45" strokeWidth="2.6" />
           </svg>
           <div className="flex flex-col items-center justify-center" style={{ position: "absolute", inset: 0, color: "#fff" }}>
-            <b style={{ font: "800 min(62px, 7.6cqh)/1 var(--font-lexend)", letterSpacing: "-0.04em" }}>{TAKES[take].score}</b>
+            <b style={{ font: "800 min(62px, 7.6cqh)/1 var(--font-lexend)", letterSpacing: "-0.04em" }}>{score}</b>
             <span className="flex" style={{ font: "700 min(20px, 2.5cqh)/1.2 var(--font-lexend)", alignItems: "flex-end", gap: 8, marginTop: "min(14px, 1.7cqh)", width: "46%" }}>by<i style={{ flex: 1, marginBottom: 4, borderBottom: "3px solid rgb(255 255 255 / .8)" }} /></span>
           </div>
         </div>
         <h1 className="under rise" style={{ marginTop: "min(28px, 3.4cqh)", "--i": 3 } as CSSProperties}>Put your name on it</h1>
-        <p className="tip rise" style={{ marginTop: 8, maxWidth: 300, "--i": 5 } as CSSProperties}>Right now only this phone can open your {TAKES[take].score}.</p>
+        <p className="tip rise" style={{ marginTop: 8, maxWidth: 300, "--i": 5 } as CSSProperties}>Right now this recording is only on this phone.</p>
       </div>
-      <Foot><div className="flex flex-col" style={{ gap: 8 }}><Go onClick={onNext}>Add my name</Go><Key tone="quiet" onClick={onNext}>Later</Key></div></Foot>
+      <Foot><div className="flex flex-col" style={{ gap: 8 }}><Key onClick={() => setAsking(true)}>Add my name</Key><Key tone="quiet" onClick={onNext}>Later</Key></div></Foot>
+      {asking ? (
+        <Sheet label="How to sign in" onClose={() => setAsking(false)}>
+          <h2 className="head" style={{ fontSize: 23, marginBottom: 18 }}>Keep it with you</h2>
+          <div className="flex flex-col" style={{ gap: 12 }}>
+            {SIGN_IN.map(([name, mark]) => <Key key={name} tone="plain" style={{ "--on": "var(--ink)" } as CSSProperties} onClick={onNamed}>{mark}{name}</Key>)}
+          </div>
+          <p className="tip" style={{ fontSize: 14, lineHeight: "20px", marginTop: 16, textWrap: "balance" }}>By going on you agree to the Terms and the Privacy Policy.</p>
+        </Sheet>
+      ) : null}
     </>
   );
 }

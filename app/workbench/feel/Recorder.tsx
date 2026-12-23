@@ -6,8 +6,8 @@ import { Line, SLOTS } from "@/components/press/Line";
 import { CloseIcon, Key } from "@/components/press/parts";
 import { haptic } from "@/lib/haptics";
 import { silenceAll } from "@/lib/sound";
-import { TOP } from "./pieces";
-import { TAKES, clock, loudAt, type Take } from "./takes";
+import { TOP, leaveAt } from "./pieces";
+import { TAKES, barsOf, clock, loudAt, type Take } from "./takes";
 
 export const Mic = ({ size }: { size?: number }) => <svg className="mic" width={size} height={size} viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="4.8" strokeLinecap="round" aria-hidden="true"><rect x="16.5" y="4" width="15" height="24" rx="7.5" fill="currentColor" stroke="none" /><path d="M9.5 21.5a14.5 14.5 0 0 0 29 0M24 36.5V43M16.5 43.5h15" /></svg>;
 
@@ -22,12 +22,16 @@ const RATE = 20;
  * `held`: the leave sheet is up, so the take waits. `silent`: the last try heard
  * nothing, and that is said here, on the dots it did not hear.
  */
-export function Recorder({ take, topic, held, silent, left, onStart, onDone, onLeave }: {
+export function Recorder({ take, topic, cue, from = 0, held, silent, left, onStart, onDone, onLeave }: {
   take: Take;
   topic?: string;
+  /** the one thing to do this time, from the lesson they picked */
+  cue?: string;
+  /** seconds of one they left earlier, to go on from */
+  from?: number;
   held: boolean;
   silent: boolean;
-  /** scored recordings left today; said only once there has been one */
+  /** scored recordings left today; said to nobody on their very first */
   left?: number;
   onStart: () => void;
   onDone: () => void;
@@ -35,12 +39,12 @@ export function Recorder({ take, topic, held, silent, left, onStart, onDone, onL
 }) {
   const { goal } = TAKES[take];
   const [live, setLive] = useState(false);
-  const [s, setS] = useState(0);
+  const [s, setS] = useState(from);
   /** the length the row stands for: the goal, until they go past it */
   const [span, setSpan] = useState(goal);
   /** ms on the tape already, for a take that was held and goes on */
-  const said = useRef(0);
-  const heard = useRef<number[]>([]);
+  const said = useRef(from * 1000);
+  const heard = useRef<number[]>(from ? Array.from({ length: from * RATE }, (_, i) => loudAt(take, i / RATE)) : []);
   const him = useRef<DemosHandle>(null);
   const key = useRef<HTMLButtonElement>(null);
   const row = useRef<HTMLDivElement>(null);
@@ -89,11 +93,13 @@ export function Recorder({ take, topic, held, silent, left, onStart, onDone, onL
 
   const clear = () => { said.current = 0; heard.current = []; setS(0); setSpan(goal); };
   /* Silence and stillness from here to the end of the take, then Stop is felt once the mic is shut. */
-  const start = () => { silenceAll(); clear(); onStart(); setLive(true); };
+  const start = () => { silenceAll(); if (!from || silent) clear(); onStart(); setLive(true); };
   const reset = () => { setLive(false); clear(); };
   const stop = () => {
     /* Under a second and a half nobody has said anything: a double tap, so it goes back to ready (the recorder's own rule). */
     if (said.current < 1500) return reset();
+    leaveAt("line", row.current);
+    leaveAt("him", row.current?.parentElement?.querySelector(".demos"));
     setLive(false);
     haptic("recordStop");
     onDone();
@@ -103,11 +109,11 @@ export function Recorder({ take, topic, held, silent, left, onStart, onDone, onL
     <>
       <div className="flex items-center" style={{ justifyContent: "space-between", padding: `${TOP} 16px 0`, minHeight: 44, boxSizing: "content-box" }}>
         <button type="button" className="ico" aria-label="Leave" onClick={() => onLeave(live ? s : 0)}><CloseIcon /></button>
-        {left && !live ? <p className="tip" style={{ fontSize: 16 }}>{left} scored left today</p> : null}
+        {left !== undefined && !live ? <p className="tip" style={{ fontSize: 16 }}>{left ? `${left} scored left today` : "None scored left today"}</p> : null}
       </div>
       <div className="flex flex-1 flex-col" data-live={live ? "" : undefined} style={{ padding: "min(10px, 1.2cqh) 16px 0", minHeight: 0 }}>
         <h1 className="topic">{topic ?? TAKES[take].topic}</h1>
-        <p className="tip" style={{ marginTop: "min(8px, 0.9cqh)" }}>Pause where the um would go.</p>
+        <p className="tip" role="status" style={{ marginTop: "min(8px, 0.9cqh)", textWrap: "balance" }}>{live && s >= goal ? `That’s your ${goal < 60 ? "30 seconds" : "minute"}. Stop when you’ve made your point.` : cue ?? "Pause where the um would go."}</p>
         <div className="flex flex-1 flex-col justify-center" style={{ minHeight: 0 }}>
           <div className="flex items-end" style={{ justifyContent: "space-between", gap: 12 }}>
             {silent ? (
@@ -120,10 +126,10 @@ export function Recorder({ take, topic, held, silent, left, onStart, onDone, onL
           </div>
           {silent
             ? <Line key="silent" bars={[]} to={5} tone="var(--bad)" height="min(92px, 11cqh)" />
-            : <Line key={live ? "live" : "idle"} ref={row} bars={[]} to={0} height="min(92px, 11cqh)" live={live} />}
+            : <Line key={live ? "live" : "idle"} ref={row} bars={live || !from ? [] : barsOf(take)} to={live || !from ? 0 : Math.round((from / goal) * SLOTS)} height="min(92px, 11cqh)" live={live} />}
           <div className="ends" aria-hidden="true"><span>0:00</span><span>{clock(span)}</span></div>
         </div>
-        <p className="tip" style={{ textAlign: "center", font: "600 17px/24px var(--font-lexend)", margin: "0 0 min(14px, 1.5cqh)", visibility: live ? "hidden" : undefined }}>{goal < 60 ? "Talk for 30 seconds" : "Talk for a minute"}</p>
+        <p className="tip" style={{ textAlign: "center", font: "600 17px/24px var(--font-lexend)", margin: "0 0 min(26px, 2.8cqh)", }}>{live ? "Press to stop" : goal < 60 ? "Talk for 30 seconds" : "Talk for a minute"}</p>
         <button ref={key} type="button" className="rec" data-on={live ? "" : undefined} aria-label={live ? "Stop" : "Record"} onClick={live ? stop : start}><span className="halo" /><Mic /><span className="square" /></button>
         <div style={{ padding: "min(16px, 1.8cqh) 0 calc(6px + max(env(safe-area-inset-bottom), var(--foot, 0px)))" }}><Key key={live ? "over" : "not-now"} tone="quiet" style={{ "--on": "var(--ink-2)" } as CSSProperties} onClick={live ? reset : () => onLeave(0)}>{live ? "Start over" : "Not now"}</Key></div>
       </div>

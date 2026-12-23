@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type MouseEvent, type ReactNode, type RefObject } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ButtonHTMLAttributes, type CSSProperties, type MouseEvent, type ReactNode, type RefObject } from "react";
 import { Demos, type DemosHandle, type DemosPose } from "@/components/demos/Demos";
 import { playTalk } from "@/lib/intro-sound";
 import { stepFor } from "@/lib/talk";
@@ -113,7 +113,7 @@ function words(line: string): Word[] {
  * him, and score him. `told` when a live region outside it says the line.
  */
 export const plainLine = (say: string) => say.replace(/\*\*|##/g, "").replace(/\s+/g, " ");
-export function Bubble({ say, tail = "left", from = 120, mute = false, told = false, onTalk, style }: { say: string; tail?: "left" | "down"; from?: number; mute?: boolean; told?: boolean; /** his first word, and his last: his mouth moves between them and at no other time */ onTalk?: (on: boolean) => void; style?: CSSProperties }) {
+export function Bubble({ say, tail = "left", from = 120, mute = false, told = false, bare = false, onTalk, style }: { say: string; tail?: "left" | "down"; from?: number; mute?: boolean; told?: boolean; /** the words with nothing round them, set as a heading */ bare?: boolean; /** his first word, and his last: his mouth moves between them and at no other time */ onTalk?: (on: boolean) => void; style?: CSSProperties }) {
   const list = useMemo(() => words(say), [say]);
   const step = stepFor(list.length);
   const [whole, setWhole] = useState("");
@@ -156,8 +156,9 @@ export function Bubble({ say, tail = "left", from = 120, mute = false, told = fa
     document.addEventListener("pointerdown", finish, true);
     return stop;
   }, [list, from, step, say, mute]);
+  const word = (w: (typeof list)[number], i: number, gap: boolean) => <Fragment key={`${say}${i}`}>{gap && !w.glue ? " " : ""}<span className="word" style={{ "--i": i } as CSSProperties}>{w.bold ? <b data-hue={w.hue ? "go" : undefined}>{w.text}</b> : w.text}</span></Fragment>;
   return (
-    <div ref={box} className="bub" data-tail={tail} style={style}>
+    <div ref={box} className="bub" data-tail={tail} data-bare={bare ? "" : undefined} style={style}>
       <svg className="nib" viewBox={tail === "left" ? "0 0 16 18" : "0 0 20 14"} aria-hidden="true">
         {tail === "left" ? (
           <><path d="M17 0 L2.6 8.4 Q0.6 9.8 2.8 10.8 L17 17Z" fill="var(--ground)" /><path d="M14 -4V1.8L2.6 8.4Q0.6 9.8 2.8 10.8L14 15.8V22" fill="none" stroke="var(--edge)" strokeWidth="2" strokeLinejoin="round" /></>
@@ -167,17 +168,28 @@ export function Bubble({ say, tail = "left", from = 120, mute = false, told = fa
       </svg>
       {told ? null : <span className="sr-only">{plainLine(say)}</span>}
       <span ref={text} className="said" aria-hidden="true" data-whole={whole === say ? "" : undefined} style={{ "--from": `${from}ms`, "--step": `${step}ms` } as CSSProperties}>
-        {list.map((w, i) => [i && !w.glue ? " " : "", w.turn ? <br key={`turn${i}`} /> : null, <span key={`${say}${i}`} className="word" style={{ "--i": i } as CSSProperties}>{w.bold ? <b data-hue={w.hue ? "go" : undefined}>{w.text}</b> : w.text}</span>])}
+        {bare
+          /* a heading is set a sentence at a time, each with lines of a length */
+          ? list.reduce<number[]>((at, w, i) => (w.turn || !i ? [...at, i] : at), []).map((from, g, at) => <span key={from} className="sentence">{list.slice(from, at[g + 1]).map((w, i) => word(w, from + i, i > 0))}</span>)
+          : list.map((w, i) => [w.turn ? <br key={`turn${i}`} /> : null, word(w, i, i > 0)])}
       </span>
     </div>
   );
 }
 
-/** Demos at the left with his bubble: the head of every question. He stays while what is under him changes. */
-export function Ask({ say, pose = "count", count, beat = 0 }: { say: string; pose?: DemosPose; count?: number; beat?: number }) {
+/** What he says, as the heading, and him leaning on whatever comes next from behind it. The next thing has to be positioned, so that it is in front of him. */
+export function Ask({ say, pose = "count", count, beat = 0, bubbles = false }: { say: string; pose?: DemosPose; count?: number; beat?: number; /** as Duolingo does it: him at the left with a speech bubble */ bubbles?: boolean }) {
   const him = useRef<DemosHandle>(null);
   const [talking, setTalking] = useState(false);
   useEffect(() => { if (beat) him.current?.beat("click"); }, [beat]);
+  if (!bubbles) {
+    return (
+      <div className="relative" style={{ height: "min(99px, 27cqw)" }}>
+        <div style={{ position: "absolute", right: -6, top: 0, width: "min(134px, 33cqw)" }}><Demos ref={him} pose={pose} count={count} size="100%" talking={talking} /></div>
+        <div style={{ position: "absolute", left: 0, top: 4, right: "calc(min(134px, 33cqw) + 2px)" }}><Bubble key={say} say={say} bare onTalk={setTalking} /></div>
+      </div>
+    );
+  }
   return (
     <div className="flex items-center" style={{ gap: 16, minHeight: 116 }}>
       <Demos ref={him} pose={pose} count={count} size={106} talking={talking} />

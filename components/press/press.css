@@ -48,6 +48,7 @@
   /* the skills */
   --pink: #e01f6c; --pink-ink: #cf1c63; --pink-lip: #aa1852; --teal: #078385; --teal-lip: #056465; --amber: #b46000; --amber-lip: #894900;
   --blue: #2b66ff; --blue-lip: #1c49c4; --leaf: #148746; --leaf-lip: #0f6735; --violet: #8246f5; --violet-lip: #6130c4; --violet-ink: #7238e8;
+  --blue-ink: #1d55e6; --amber-ink: #8f4c00;
 
   --um: #ffd9e8; --um-ink: #a01e52;
   --knob: #ffffff;
@@ -82,7 +83,7 @@
   --bad-ink: #ff8f8a; --bad-tint: #401b1a; --bad-edge: #8f3531;
   --cheer: #ff8a47; --gold-ink: #ffd062; --gold-tint: #3a2c08; --gold-edge: #8a6a12;
   --royal: #7d49e8; --royal-ink: #c2a4ff; --royal-tint: #2a1c4d; --royal-edge: #5b3ba3;
-  --pink-ink: #ff7fb1; --violet-ink: #b59bff;
+  --pink-ink: #ff7fb1; --violet-ink: #b59bff; --blue-ink: #8fb0ff; --amber-ink: #ffb95e;
   --um: #51182f; --um-ink: #ff9cc4;
   --knob: #f3f1ef;
   --demos-dark: #9a3e29;
@@ -214,6 +215,14 @@
 .bub[data-tail="left"] .nib { left: -15px; top: 50%; margin-top: -9px; }
 .bub[data-tail="down"] .nib { left: 50%; margin-left: -10px; bottom: -13px; width: 20px; height: 14px; }
 .bub[data-tail="down"] { text-align: center; }
+/* the same words with nothing round them: the heading of the screen, said by him */
+.bub[data-bare] { border: 0; padding: 0; background: none; text-align: left; width: auto !important; font: 800 min(24px, 6.2cqw)/1.25 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.02em; }
+.bub[data-bare] .said, .bub[data-bare] .sentence { display: block; text-wrap: balance; }
+.bub[data-bare][data-tail="down"] { font-size: min(26px, 6.6cqw); }
+/* he is leaning on it already: his pick needs no second head */
+.feel:not([data-bubbles]) .peek { display: none; }
+.bub[data-bare] .nib { display: none; }
+.bub[data-bare] b { font-weight: 800; }
 .said { position: relative; display: block; text-wrap: balance; }
 .word { display: inline-block; animation: word-in 150ms var(--out) both; animation-delay: calc(var(--i) * var(--step, 50ms) + var(--from, 120ms)); }
 .said[data-whole] .word { animation: none; }
@@ -227,11 +236,14 @@
 .line > i[data-up] { height: max(var(--dot), calc(var(--h) * 100%)); background: var(--bar, var(--go)); }
 .line > i[data-up][data-um] { background: var(--pink); }
 /* an um wears its number: the last one is the count */
-.line > i > b { position: absolute; bottom: calc(100% + 5px); left: 50%; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; background: var(--pink); color: #fff; font: 800 12px/20px var(--font-lexend), system-ui, sans-serif; text-align: center; animation: land 215ms linear both; }
+.line > i > b { position: absolute; bottom: calc(100% + 5px); left: 50%; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; background: var(--pink); color: #fff; font: 800 12px/20px var(--font-lexend), system-ui, sans-serif; text-align: center; animation: land 215ms linear both; z-index: 2; box-shadow: 0 0 0 2px var(--ground); }
 /* while a mic is open it keeps up with the voice */
 .line[data-live] > i { transition: none; }
 .ends { display: flex; justify-content: space-between; margin-top: 6px; font: 400 14px/20px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
-.um { background: var(--um); color: var(--um-ink); border-radius: 5px; padding: 0 4px; font-weight: 700; }
+.um { background: var(--um); color: var(--um-ink); border-radius: 5px; padding: 0 4px; font-weight: 700; transition: background 120ms, color 120ms; }
+/* the one being played, and the key that is playing it */
+.um[data-lit] { background: var(--pink); color: #fff; }
+.key.hear[data-on] { background: var(--um); border-color: var(--pink); }
 /* the bare floor: what he stands on until their first recording lays something on it. It comes out from under his feet. */
 .bare { position: absolute; left: 0; right: 0; height: 2px; background: var(--edge); transform: scaleX(0); transition: transform 240ms cubic-bezier(0.6, 0, 0.9, 0.5); }
 .bare[data-on] { transform: none; transition: transform var(--move-ms) var(--move) 160ms; }
@@ -319,7 +331,7 @@
 .land { animation: land 215ms linear both; }
 
 /* The result reads from the left like a sentence: what it earned, the number, the recording it came from, what was counted in it. He stands on the end of what they said. */
-.stars { display: flex; gap: 6px; }
+.stars { display: flex; gap: 6px; margin-left: -4px; }
 .stars > span { position: relative; width: min(46px, 5.6cqh); aspect-ratio: 1; }
 .stars .lit { position: absolute; inset: 0; z-index: 3; }
 .burst { position: absolute; inset: -34%; color: var(--gold); animation: burst 420ms var(--out) both; pointer-events: none; }
@@ -383,6 +395,8 @@
 .up-next[data-down] { background: var(--well); }
 @container (max-width: 350px) { .roomy { display: none; } .up-next small { font-size: 15px; } }
 .up-next > i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+/* something of theirs that is waiting: the recorder's own dot, breathing */
+.up-next > i[data-wait] { background: var(--go); animation: rc-next 1.2s ease-in-out infinite alternate; }
 .up-next b { display: block; font: 700 17px/22px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.004em; }
 .up-next small { display: block; font: 400 16px/22px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
 .up-next > svg { flex: none; margin-left: auto; }
@@ -393,11 +407,6 @@
 .cut-tab[aria-selected="true"] { background: color-mix(in oklab, var(--cut) 16%, var(--ground)); }
 .cut-tab[aria-selected="true"] > small { font-weight: 700; color: var(--ink); }
 .cut-tab[data-down] > svg { transform: scale(0.9); transition: none; }
-
-/* something that happened while you were doing something else: flat, over the tabs, and it goes by itself */
-.note { position: absolute; left: 14px; right: 14px; bottom: calc(100% + 14px); z-index: 4; display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 2px solid var(--edge); border-radius: 16px; background: var(--ground); animation: note 4400ms both; }
-.note b { display: block; font: 700 17px/22px var(--font-lexend), system-ui, sans-serif; } .note small { font: 400 15px/21px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
-@keyframes note { 0% { transform: translateY(150%); animation-timing-function: var(--move); } 9%, 92% { transform: none; animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); } 100% { transform: translateY(150%); } }
 
 /* arriving, once, and quietly */
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }

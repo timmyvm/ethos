@@ -4,9 +4,10 @@
  * The walk: one stage that never empties.
  *
  * Demos is on it from the first line to the last. He stands in the middle for
- * a line on its own, and walks to the corner when there is something to
- * answer; nothing cuts. What he says grows out of him, from the tail. What you
- * answer slides in from the right and leaves to the left.
+ * a line on its own, and when there is something to answer he goes and leans on
+ * it, the way he leans on the record; nothing cuts. What he says is the heading
+ * of the screen, in his own voice, word by word. What you answer slides in from
+ * the right and leaves to the left.
  *
  * The key at the foot is one object the whole way. Press it and it goes down
  * and stays down, grey, while the next scene arrives; it comes up again when
@@ -14,8 +15,7 @@
  * So moving on is felt as one physical event, never as a tap and then a wait,
  * and nobody ever waits for him to finish talking.
  *
- * On a line of his own he stands on the bare floor: a rule the width of the
- * phone. Their first recording is the first thing that is ever laid on it.
+ * On a line of his own he stands on one: a rule the width of the phone.
  *
  * Timings are Duolingo's own order of play, a little quicker (docs/duo/plan.md).
  */
@@ -39,6 +39,8 @@ export interface WalkStep {
   bar?: number;
   /** nothing before this one: no way back */
   last?: boolean;
+  /** something small they should know before they press: over the key, under him */
+  note?: string;
   /** what his counter says while this is up */
   count?: number;
   /** a wait with something to watch: no bubble, no key, it moves on by itself. `say` is what a screen reader is told. */
@@ -53,8 +55,10 @@ const LATE_MS = 380;
 const SETTLE_MS = 420;
 const BIG = 184;
 const SMALL = 106;
+/** leaning on an answer, seen to the chest */
+const LEAN = 134;
 
-export function Walk({ step, beat = 0, onNext, onBack }: { step: WalkStep; beat?: number; onNext: () => void; onBack: () => void }) {
+export function Walk({ step, beat = 0, bubbles = false, onNext, onBack }: { step: WalkStep; beat?: number; /** the way Duolingo asks: him at the left with a speech bubble. Kept only so the two can be put side by side. */ bubbles?: boolean; onNext: () => void; onBack: () => void }) {
   const [shown, setShown] = useState(step);
   const [leaving, setLeaving] = useState<0 | 1 | -1>(0);
   const [settled, setSettled] = useState(false);
@@ -141,10 +145,11 @@ export function Walk({ step, beat = 0, onNext, onBack }: { step: WalkStep; beat?
   const back = () => { way.current = -1; onBack(); };
 
   const middle = shown.at === "middle";
-  const size = middle ? BIG : SMALL;
+  const lean = room.w < 350 ? 108 : LEAN;
+  const size = middle ? BIG : bubbles ? SMALL : lean;
   /* air under the bar where the phone has it to give */
   const lead = room.h > 600 ? 18 : room.h > 520 ? 10 : 4;
-  const x = middle ? (room.w - BIG) / 2 : 16;
+  const x = middle ? (room.w - BIG) / 2 : bubbles ? 16 : room.w - lean - 10;
   const y = middle ? Math.round(shown.wait ? Math.max(4, 0.42 * room.h - 214) : 0.38 * room.h) : lead;
   const live = !moving && !spent && shown.ready !== false && (settled || shown.ready === true);
   const barShown = shown.bar !== undefined;
@@ -165,7 +170,7 @@ export function Walk({ step, beat = 0, onNext, onBack }: { step: WalkStep; beat?
       <p className="sr-only" aria-live="polite">{shown.say ? plainLine(shown.say) : shown.wait?.say ?? ""}</p>
       <div ref={stage} className="relative flex-1 overflow-hidden">
         <span className="bare" data-on={middle ? "" : undefined} style={{ top: ground }} aria-hidden="true" />
-        <div style={{ position: "absolute", left: 0, top: 0, width: BIG, transformOrigin: "0 0", transform: `translate(${x}px, ${y}px) scale(${size / BIG})`, transition: `transform ${MOVE_MS}ms cubic-bezier(0.5, 0, 0.18, 1)`, zIndex: 2 }}>
+        <div style={{ position: "absolute", left: 0, top: 0, width: BIG, transformOrigin: "0 0", transform: `translate(${x}px, ${y}px) scale(${size / BIG})`, transition: `transform ${MOVE_MS}ms cubic-bezier(0.5, 0, 0.18, 1)`, zIndex: bubbles ? 2 : 0 }}>
           <div ref={feet} style={{ transformOrigin: "50% 95%" }}><Demos ref={him} pose={shown.pose} count={shown.count} size={BIG} talking={talking && !moving && !shown.wait} arrive /></div>
         </div>
         {shown.say && !shown.wait ? (
@@ -174,19 +179,23 @@ export function Walk({ step, beat = 0, onNext, onBack }: { step: WalkStep; beat?
             className="grow"
             data-from={middle ? "down" : "left"}
             data-out={leaving ? "" : undefined}
-            style={middle
+            style={!bubbles
+              ? { position: "absolute", left: 16, right: middle ? 28 : lean + 12, top: middle ? lead + 6 : lead + 2, ...wait }
+              : middle
               ? { position: "absolute", left: 0, right: 0, bottom: room.h - y + 16, display: "flex", justifyContent: "center", padding: "0 24px", ...wait }
               : { position: "absolute", left: 16 + SMALL + 16, right: 16, top: lead, height: SMALL / (420 / 450), display: "flex", alignItems: "center", ...wait }}
           >
-            <Bubble told say={shown.say} tail={middle ? "down" : "left"} from={shown.say === opening ? late + 240 : 0} onTalk={setTalking} style={middle ? { maxWidth: 296 } : undefined} />
+            <Bubble told say={shown.say} tail={middle ? "down" : "left"} from={shown.say === opening ? late + 240 : 0} onTalk={setTalking} bare={!bubbles} style={middle && bubbles ? { maxWidth: 296 } : undefined} />
           </div>
         ) : null}
         {shown.wait ? <div key={shown.id} className="rise" data-out={leaving ? "" : undefined} aria-hidden="true" style={{ position: "absolute", left: 0, right: 0, top: ground + 20, "--i": 6 } as CSSProperties}>{shown.wait.show}</div> : null}
         {shown.body ? (
-          <div ref={answers} key={shown.id} className="slide overflow-y-auto" data-way={way.current} data-out={leaving ? "" : undefined} style={{ position: "absolute", inset: `${SMALL / (420 / 450) + lead + 8}px 0 0`, padding: "8px 16px 18px", ...wait }} data-body="">{shown.body}</div>
+          <div ref={answers} key={shown.id} className="slide overflow-y-auto" data-way={way.current} data-out={leaving ? "" : undefined} style={{ position: "absolute", inset: `${bubbles ? SMALL / (420 / 450) + lead + 8 : lead + Math.round(lean * 0.74)}px 0 0`, padding: "8px 16px 18px", zIndex: bubbles ? undefined : 1, ...wait }} data-body="">{shown.body}</div>
         ) : null}
       </div>
-      <div className="shelf" data-ruled={under && !moving ? "" : undefined} style={{ visibility: shown.wait ? "hidden" : undefined }}><Key disabled={!live} onClick={next}>{shown.cta ?? "Continue"}</Key></div>
+      <div className="shelf relative" data-ruled={under && !moving ? "" : undefined} style={{ visibility: shown.wait ? "hidden" : undefined }}>
+        {shown.note ? <p key={shown.id} className="tip rise" data-out={leaving ? "" : undefined} style={{ position: "absolute", left: 24, right: 24, bottom: "100%", fontSize: 16, lineHeight: "23px", textAlign: "center", textWrap: "balance", "--i": 9 } as CSSProperties}>{shown.note}</p> : null}
+        <Key disabled={!live} onClick={next}>{shown.cta ?? "Continue"}</Key></div>
     </>
   );
 }

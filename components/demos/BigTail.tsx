@@ -36,7 +36,6 @@ export function BigTail({ days, w, feet, k, cx }: { days: number; /** the width 
       if (p < 1) raf = requestAnimationFrame(step);
     };
     step(t0);
-    raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
   }, [days, w, feet, k, cx, uid]);
   return (

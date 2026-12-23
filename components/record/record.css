@@ -16,9 +16,13 @@
 .rc-disc[data-ready] { transition: transform var(--ready-ms) var(--ready), box-shadow var(--ready-ms) var(--ready); }
 .rc-disc:focus-visible { outline: 3px solid var(--go); outline-offset: 5px; }
 .rc-disc > * { pointer-events: none; }
+/* It answers wherever it is seen to be, lip and all, and it is still under the finger when it has gone down from under it. */
+.rc-disc::before { content: ""; position: absolute; inset: 0 0 calc(var(--depth) * -1); border-radius: 50%; }
+.rc-disc[data-down]::before { inset: calc(var(--depth) * -1) 0 0; }
 .rc-face { position: absolute; inset: 0; }
 .rc-layer, .rc-spin { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.rc-spin { transform: rotate(var(--spin, 0deg)); }
+.rc-disc[data-turning] .rc-spin, .rc[data-phase="curl"] .rc-spin, .rc[data-phase="turn"] .rc-spin { will-change: transform; }
+.rc-leaf { position: absolute; inset: 0; }
 .rc-face[data-settle] .rc-spin > svg { animation: rc-settle 1400ms cubic-bezier(0.12, 0.62, 0.2, 1) backwards; }
 @keyframes rc-settle { from { transform: rotate(-96deg); } }
 /* a finger is turning it: it has come back up under it, and he has lifted the needle clear */
@@ -35,15 +39,18 @@
 .rc-him :is(.d-arm-l, .d-arm-r) { display: none; }
 .rc-arm { position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 1; overflow: visible; pointer-events: none; }
 .rc-swing { transition: transform var(--move-ms) var(--move); }
-.rc-arm[data-up] { transform: translateY(-4px); }
+/* the needle is off the vinyl until there is something for it to cut */
+.rc[data-phase]:has(.rc-disc[data-still]) .rc-arm[data-up] { transform: translateY(1px); }
+.rc[data-cutting]:has(.rc-disc[data-still]) .rc-arm:not([data-up]) { transition: transform 90ms ease-in; }
 
 /* the next one, waiting, in the recorder's own dots */
 .rc-next { animation: rc-next 2.8s ease-in-out infinite alternate; }
 @keyframes rc-next { from { opacity: 0.62; } to { opacity: 1; } }
-/* on the page it is the line from the score, pink ums and all; on the vinyl it is the colour of what it was for, and the ums are white */
+/* On the page it is the line from the score, pink ums and all. On the vinyl the ums turn white first, while the rest is still that line, so nobody takes the colour for them. It gets its colour, which is the skill it was for, as it lands. */
 .rc-talk { stroke: var(--hue); transition: stroke 260ms; }
 .rc-ums { stroke: #fff; transition: stroke 260ms; }
 .rc[data-phase="flat"] .rc-talk { stroke: var(--go-edge); }
+.rc[data-phase="curl"] .rc-talk, .rc[data-phase="turn"] .rc-talk { stroke: #ffb58c; }
 .rc[data-phase="flat"] .rc-ums { stroke: var(--pink); }
 .rc-new[data-on] { animation: rc-on 420ms linear; transform-origin: 50% 50%; }
 .rc-new[data-on] .rc-talk { animation: rc-white 420ms linear; }

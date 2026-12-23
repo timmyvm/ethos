@@ -32,7 +32,7 @@ And information has no box: rows, lists and numbers stand straight on the ground
 
 ## 1a. What is ours
 
-The road was not the only thing. `research/signatures.md` goes through the prototype screen by screen beside Duolingo's own and names eighteen things a customer or a designer would recognise. All eighteen are gone. Three things took their place, and they run through the whole app:
+The road was not the only thing. `research/signatures.md` goes through the prototype screen by screen beside Duolingo's own and names nineteen things a customer or a designer would recognise. All nineteen are gone. Three things took their place, and they run through the whole app:
 
 **The line** (`components/press/Line.tsx`). A row of dots is a minute nobody has spoken yet; as you talk each one stands up into a bar as tall as you were loud, and where you go quiet it stays a dot. It is the progress bar of the introduction, the minute on the recorder, the recording on the score (an um is pink and wears its number), what you would leave behind on the way out, and the mark under the tab you are on. There is no other progress bar.
 
@@ -58,12 +58,13 @@ A missed day leaves no gap on it, nothing on it is locked, and no number on it i
 | A pill bar with a light stripe | The line |
 | Clipboard and pencil, a grey oval underfoot | Headphones and a tally counter that clicks once an answer, 1 to 6; a single line to stand on |
 | Casual, Regular, Serious. "I'm committed" | A good answer, a toast, a pitch. "Count me in" |
-| A yellow book and a dial, a "Recommended" flag | Two small records with their length on the label; his head over the one he would pick |
+| A yellow book and a dial, a "Recommended" flag | The time, over as much of the row of dots as it is; "my pick" on the one he would |
 | The mascot's face with no head on his own colour | The name, and the line saying something once; the icon is all of his head, a cream line round it, on our orange, with a mic |
+| The mascot at the left with a speech bubble, on every question | What he says is the heading, word by word in his own voice, and he leans on the first answer from behind it, as he leans on the record |
 | Character, bubble, "Tap to speak", "Can't speak now" | The minute, a clock, and him listening |
 | Three cards with a coloured tab | The number, 158 tall, over the recording it came from |
 | A red slab, a yellow slab, "Got it" | Said where it happened: six red dots that nobody spoke into |
-| The mascot's face asking you to stay | What you would be leaving: a small record, and the seconds on it |
+| The mascot's face asking you to stay | What you would be leaving: the seconds, and the line they made |
 | "Create a profile" | "Put your name on it": the record with your score on its label, and "by" a blank |
 
 Six of his lines were theirs with the noun changed; they are rewritten.
@@ -130,24 +131,28 @@ On a results screen each event is a quarter of a second and the rest after it is
 
 `components/press/Walk.tsx` is the stage. Demos never leaves it; the key at the foot is one object from the first line to the last.
 
+The order and the pacing are Duolingo's. The page is not. What he says is the heading at the top left, he stands in the middle for a line on its own, and when there is an answer to press he leans on it from behind. It is the same page as the recorder and the home: words at the top left, him behind the thing you press. Timothy asked for the layout almost 1:1, and it was built that way first; a reviewer who put it beside theirs found the road again, on ten screens. So this is the one that ships, and `?bubbles=1` shows the other.
+
+What he says he will do, he does. A reply only promises what the app then measures, the pain they pick first is the skill their record starts on, the minutes they pick are the minutes every later number is worked out from, and "Not now" leads to a home with nothing on it and no score.
+
 | # | Screen | Words | Then |
 |---|---|---|---|
 | 0 | Splash | "ethos" in white on orange, and the line under it says something once | web now; the app's launch screen needs a new build |
 | 1 | Landing | "Um, so I, like, just wanted to um, say", each um caught and counted as it lands. "Speaking practice that counts your ums." Get started, Log in | server-drawn, a real link |
 | 2 | Beat | "Hi, I'm Demos. I listen for a living." | |
 | 3 | Beat | "Six questions. Then you talk and I count." | the number comes from the list, never typed |
-| 4 | Goal | "What do you want to be good at?" his four goals | `answers.goal` |
-| 5 | Wait | topics go by, slow down, and stop on their first: "365 topics. I'm picking your first." | the count from content; the topic is the real one |
+| 4 | Goal | "What do you want to be able to do?" his four goals, all verbs | `answers.goal` |
+| 5 | Wait | topics go by, slow down, and stop on one: "365 topics. I'm picking you two." | the count from content; the two are the ones offered at 14 |
 | 6 | Level | "Talked to a room before?" | `answers.level` |
 | 7 | Pains | "What do you notice when you talk?" tick several, he answers each; "Not sure yet" in place of Skip | `answers.pains`, the order of the skills |
 | 8 | Age | "How old are you?" | `lib/age-gate.ts`; no Skip; before any recording |
 | 9 | Beat | "Right. Let's find you a minute." | |
-| 10 | Each day | "How long will you talk each day?" 1 a good answer, 2 a toast, 3 a pitch; "Count me in" | **new**: needs a reader on the home, or it is not shown |
+| 10 | Each day | "How long will you talk each day?" 1 a good answer, 2 a toast, 3 a pitch; "Count me in" | **new**: the home reads it, "0:31 of 2:00 today. One more?" |
 | 11 | Beat | "14 minutes out loud by Tuesday." | arithmetic on the pick and on today, drawn under it: a bar a minute |
-| 12 | Reminder | "Shall I knock at 6? Just the once." the real message, "Yes, at 6 pm" | only where it can ring: the app, Android, desktop, an installed iPhone |
-| 13 | Three months | "In three months you can play day one back." over two whole records, which is what 90 recordings come to | no outcome promised |
-| 14 | Start | "An easy one first, or a real one?" two small records, 0:30 and 1:00 | the first topic and its length |
-| 15 | Beat | "The first one's never perfect. That's why I count from it." | |
+| 12 | Reminder | "Can I knock at 6? Once a day, no more." the real message, "Go on then" | only where it can ring: the app, Android, desktop, an installed iPhone |
+| 13 | Three months | "In three months you can play day one back." over the records it comes to, from the minutes they picked: 2 a day is 180, and four of them | no outcome promised |
+| 14 | Start | "An easy one first, or a real one?" 0:30 and 1:00, each over that much of the row of dots | the first topic and its length |
+| 15 | Beat | "The first one's never perfect. That's why I count from it.", and small over the key: "Your phone will ask to use the mic." | the build adds one true line about where it goes and who can hear it, from the Privacy page |
 | 16 | Record, read, score, what he heard, the first groove, the first stripe | | AI consent after Stop, as now |
 | 17 | Profile | "Put your name on it", then Apple, Google, email; Later | |
 

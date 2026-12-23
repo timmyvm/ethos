@@ -37,12 +37,16 @@ export const LESSONS: Record<(typeof SKILLS)[number]["id"], { title: string; lin
   ],
 };
 
-/** What an acted person practises: the five skills in order, nine at a time, and on every record after the first, nine at a time on whichever is weakest. */
+export type SkillId = (typeof SKILLS)[number]["id"];
+/** What they said they notice, and the skill it is: that one comes first, and the rest in the order the app teaches them. */
+export const FOCUS: { [pain: string]: SkillId } = { fillers: "fillers", rushing: "pace", trailing: "repairs", freezing: "pause", flat: "range", rambling: "repairs" };
+export const orderFrom = (first?: SkillId): readonly SkillId[] => [...new Set([first ?? "fillers", ...SKILLS.map((k) => k.id)])];
+/** What a recording is for, counting from nought: nine at a time of each skill, and on every record after the first, nine at a time on whichever is weakest. */
 const NINES = [[4, 2, 1, 3, 0], [1, 3, 4, 2, 0], [2, 4, 0, 3, 1]];
-const skillAt = (recording: number) => {
+export const skillAt = (recording: number, order = orderFrom()) => {
   const no = Math.floor(recording / PER_RECORD);
   const band = Math.floor((recording % PER_RECORD) / BAND);
-  return SKILLS[no ? NINES[no % 3][band] : band];
+  return no ? SKILLS[NINES[no % 3][band]] : SKILLS.find((k) => k.id === order[band])!;
 };
 
 /** An acted life of recordings, so the record can be seen on any day: fewer ums as it goes. For the prototype only; the real one is laid from `reps`. */
@@ -58,8 +62,8 @@ export function acted(total: number): Groove[] {
 }
 
 /** Where they are: which skill the next one is for, and how many more of it fill its nine. */
-export function whereAt(recordings: number) {
+export function whereAt(recordings: number, order?: readonly SkillId[]) {
   const { cut, no, gold } = onRecord(recordings);
   const full = cut === PER_RECORD;
-  return { cut, no, gold, skill: skillAt(full ? recordings - 1 : recordings), left: BAND - (cut % BAND) };
+  return { cut, no, gold, skill: skillAt(full ? recordings - 1 : recordings, order), left: BAND - (cut % BAND) };
 }

@@ -49,7 +49,7 @@ export const Line = forwardRef<HTMLDivElement, {
     <div ref={ref} className={`line ${className}`} data-live={live ? "" : undefined} {...told} style={{ height, "--dot": `${dot}px`, ...(tone ? { "--bar": tone } : null), ...style } as CSSProperties}>
       {Array.from({ length: SLOTS }, (_, i) => {
         const k = ums.indexOf(i);
-        return <i key={i} data-up={i < to ? "" : undefined} data-um={k < 0 ? undefined : ""} style={{ "--h": bars[i] ?? 0, "--k": Math.max(0, i - from) } as CSSProperties}>{k >= 0 && counted && i < to ? <b>{k + 1}</b> : null}</i>;
+        return <i key={i} data-up={i < to ? "" : undefined} data-um={k < 0 ? undefined : ""} style={{ "--h": Math.round((bars[i] ?? 0) * 1000) / 1000, "--k": Math.max(0, i - from) } as CSSProperties}>{k >= 0 && counted && i < to ? <b>{k + 1}</b> : null}</i>;
       })}
     </div>
   );

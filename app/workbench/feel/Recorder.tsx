@@ -4,12 +4,13 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { Demos, type DemosHandle } from "@/components/demos/Demos";
 import { Line, SLOTS } from "@/components/press/Line";
 import { CloseIcon, Key } from "@/components/press/parts";
+import { Mic } from "@/components/press/brand";
 import { haptic } from "@/lib/haptics";
 import { silenceAll } from "@/lib/sound";
 import { TOP, leaveAt } from "./pieces";
 import { TAKES, barsOf, clock, loudAt, type Take } from "./takes";
 
-export const Mic = ({ size }: { size?: number }) => <svg className="mic" width={size} height={size} viewBox="0 0 48 48" fill="none" stroke="currentColor" strokeWidth="4.8" strokeLinecap="round" aria-hidden="true"><rect x="16.5" y="4" width="15" height="24" rx="7.5" fill="currentColor" stroke="none" /><path d="M9.5 21.5a14.5 14.5 0 0 0 29 0M24 36.5V43M16.5 43.5h15" /></svg>;
+export { Mic } from "@/components/press/brand";
 
 /** samples a second kept of how loud they were, as the app keeps them (lib/envelope.ts) */
 const RATE = 20;

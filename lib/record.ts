@@ -134,11 +134,14 @@ export function swing(radius: number): { turn: number; at: number } {
     const d = Math.abs(Math.hypot(x - PIVOT[0], y - PIVOT[1]) - REACH);
     if (d < miss) { miss = d; at = a; turn = (Math.atan2(y - PIVOT[1], x - PIVOT[0]) * 180) / Math.PI; }
   }
+  /* rounded: a server and a phone do not agree on the last digit of a sine, and both draw this */
+  turn = Math.round(turn * 100) / 100;
+  at = Math.round(at * 10) / 10;
   swung.set(r, { turn, at });
   return { turn, at };
 }
 
-const n1 = (v: number) => Math.round(v * 10) / 10;
+export const n1 = (v: number) => Math.round(v * 10) / 10;
 /** Round the middle of the record from one place to another, never more than a third of the way at once: over half way round, a rounding of a twentieth moves the middle of an arc by whole grooves. */
 function round(r: number, a: number, b: number): string {
   const thirds = Math.ceil((b - a) / 120);

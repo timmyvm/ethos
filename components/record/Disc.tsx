@@ -16,7 +16,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { Demos, type DemosHandle, type DemosPose } from "@/components/demos/Demos";
 import { NEW_MS, still } from "@/components/press/still";
-import { PER_RECORD, PIVOT, R, REACH, bars, lay, line, marks, polar, swing, type Flat, type Groove, type Hue } from "@/lib/record";
+import { PER_RECORD, PIVOT, R, REACH, bars, lay, line, marks, n1, polar, swing, type Flat, type Groove, type Hue } from "@/lib/record";
 import { spin, useTurn } from "./use-turn";
 import "./record.css";
 
@@ -48,10 +48,10 @@ function Grooves({ grooves, n, tone, um = "#fff" }: { grooves: readonly Groove[]
 }
 
 const wedge = (a: number, b: number, inner: number, outer: number) => {
-  const [[x1, y1], [x2, y2], [x3, y3], [x4, y4]] = [polar(outer, a), polar(outer, b), polar(inner, b), polar(inner, a)];
+  const [[x1, y1], [x2, y2], [x3, y3], [x4, y4]] = [polar(outer, a), polar(outer, b), polar(inner, b), polar(inner, a)].map((p) => p.map(n1));
   return `M${x1} ${y1}A${outer} ${outer} 0 0 1 ${x2} ${y2}L${x3} ${y3}A${inner} ${inner} 0 0 0 ${x4} ${y4}Z`;
 };
-const arc = (r: number, a: number, b: number) => { const [[x1, y1], [x2, y2]] = [polar(r, a), polar(r, b)]; return `M${x1} ${y1}A${r} ${r} 0 0 1 ${x2} ${y2}`; };
+const arc = (r: number, a: number, b: number) => { const [[x1, y1], [x2, y2]] = [polar(r, a), polar(r, b)].map((p) => p.map(n1)); return `M${x1} ${y1}A${r} ${r} 0 0 1 ${x2} ${y2}`; };
 /** what light does on vinyl: it falls across it from both sides of the middle */
 const LIGHT = wedge(-68, -46, R.label, R.vinyl) + wedge(112, 134, R.label, R.vinyl);
 

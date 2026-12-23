@@ -8,7 +8,7 @@ import { BigTail } from "@/components/demos/BigTail";
 import { COILED, MIDDLE, reach } from "@/components/demos/tail";
 import { art } from "@/components/press/art";
 import { Line, SLOTS } from "@/components/press/Line";
-import { Ask, Key, Reel, Sheet, still, useBeats } from "@/components/press/parts";
+import { Ask, Key, Reel, Sheet, plainLine, still, useBeats } from "@/components/press/parts";
 import { haptic } from "@/lib/haptics";
 import { playSound } from "@/lib/sound";
 import { Disc } from "@/components/record/Disc";
@@ -274,9 +274,11 @@ export function Days({ days, onNext }: { days: number; onNext: () => void }) {
   const words = (
     <div style={{ position: "relative", zIndex: 3, padding: `${TOP} 16px 0` }}>
       <div style={{ paddingTop: coil ? 0 : "min(26px, 3cqh)" }}>
-        <p className="huge" style={{ "--big": coil ? "min(112px, 13.5cqh)" : digits > 1 ? "min(150px, 18cqh)" : "min(190px, 23cqh)", letterSpacing: "-0.025em", color: n ? "var(--go)" : "var(--ink-3)" } as CSSProperties}>{n ? <span key="now" className="land" style={{ display: "inline-block", transformOrigin: "20% 60%" }}>{days}</span> : now}</p>
-        <h1 className="under" style={{ marginTop: 6 }}>{days === 1 ? "day" : "days in a row"}</h1>
-        <p className={`tip ${n > 1 ? "rise" : ""}`} style={{ marginTop: 8, whiteSpace: "pre-line", visibility: n > 1 ? undefined : "hidden" }}>{sayFor(days)}</p>
+        {/* the real number from the start, for somebody who cannot see it turn over */}
+        <h1 className="sr-only">{days} {days === 1 ? "day" : "days in a row"}. {plainLine(sayFor(days))}</h1>
+        <p aria-hidden="true" className="huge" style={{ "--big": coil ? "min(112px, 13.5cqh)" : digits > 1 ? "min(150px, 18cqh)" : "min(190px, 23cqh)", color: n ? "var(--go)" : "var(--ink-3)" } as CSSProperties}>{n ? <span key="now" className="land" style={{ display: "inline-block", transformOrigin: "20% 60%" }}>{days}</span> : now}</p>
+        <p aria-hidden="true" className="under" style={{ marginTop: 6 }}>{days === 1 ? "day" : "days in a row"}</p>
+        <p aria-hidden="true" className={`tip ${n > 1 ? "rise" : ""}`} style={{ marginTop: 8, whiteSpace: "pre-line", visibility: n > 1 ? undefined : "hidden" }}>{sayFor(days)}</p>
       </div>
     </div>
   );

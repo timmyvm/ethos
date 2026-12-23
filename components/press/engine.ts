@@ -37,7 +37,8 @@ export function attachPress(root: Document, onDown?: Felt): () => void {
   const down = (k: HTMLElement) => {
     window.clearTimeout(lifting.get(k));
     lifting.delete(k);
-    if (k.hasAttribute("data-down")) return;
+    /* a record that is being turned has come up, and stays up until it is let go */
+    if (k.hasAttribute("data-down") || k.hasAttribute("data-turning")) return;
     k.setAttribute("data-down", "");
     downAt = performance.now();
     onDown?.(k);

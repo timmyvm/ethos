@@ -123,7 +123,7 @@ export function Feel({ first = "splash", dark = false, bubbles = false, day = 1 
     /* Felt on the way down, as the key hits the bottom. Never while the mic is hot: the motor is a sound it would hear. */
     const off = attachPress(document, (el) => {
       if (document.querySelector("[data-live]")) return;
-      haptic(el.matches(".rec,.key[data-tone='go']") ? "primary" : el.matches(".key") ? "tap" : "select");
+      haptic(el.matches(".rec,.rc-disc,.key[data-tone='go']") ? "primary" : el.matches(".key") ? "tap" : "select");
     });
     /* A phone plays nothing until a tap asks for it. */
     const wake = () => { if (!document.querySelector("[data-live]")) unlockIntroSound(); };

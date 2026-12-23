@@ -8,8 +8,8 @@ import { useRovingRadio } from "@/lib/use-roving-radio";
 
 export type Tone = "go" | "plain" | "quiet" | "good" | "bad" | "gold" | "fire" | "royal" | "card";
 
-/** The second half of a double tap belongs to the screen before: a key does nothing until it has been there this long. */
-const NEW_MS = 350;
+/** The second half of a double tap belongs to the screen before: nothing here answers one, or is hurried by it, until it has been there this long. */
+export const NEW_MS = 350;
 
 /** Motion off, by the phone's setting or by ours. */
 export const still = () => typeof window === "undefined" || document.documentElement.dataset.motion === "reduce" || window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -266,8 +266,9 @@ export function useBeats(at: readonly number[], on?: (i: number) => void): numbe
     if (still()) setN(times.length);
     const ids = times.map((ms, i) => window.setTimeout(() => { setN((x) => Math.max(x, i + 1)); heard.current?.(i); }, ms));
     let hurried = false;
+    const born = performance.now();
     const all = () => {
-      if (hurried) return;
+      if (hurried || performance.now() - born < NEW_MS) return;
       hurried = true;
       ids.forEach((id) => window.clearTimeout(id));
       setN((x) => Math.max(x, times.length - 1));

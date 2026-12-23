@@ -4,11 +4,12 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Face, art } from "@/components/press/art";
-import { Key, Sheet, still } from "@/components/press/parts";
+import { Key, NEW_MS, Sheet, still } from "@/components/press/parts";
 import { Disc, Gold } from "@/components/record/Disc";
 import { haptic } from "@/lib/haptics";
 import { PER_RECORD, nextUp, type Groove } from "@/lib/record";
 import { playSound } from "@/lib/sound";
+import { useRovingRadio } from "@/lib/use-roving-radio";
 import { TOP } from "./pieces";
 import { Mic } from "./Recorder";
 import { LESSONS, SKILLS, acted, skillAt, whereAt, type SkillId } from "./records";
@@ -76,7 +77,7 @@ const TailMark = () => (
 function useEarly() {
   const born = useRef(0);
   useLayoutEffect(() => { born.current = performance.now(); }, []);
-  return () => performance.now() - born.current < 350;
+  return () => performance.now() - born.current < NEW_MS;
 }
 
 /** Something that is waiting for them, said in the place of the count: never over the record. */
@@ -104,10 +105,11 @@ export function Home({ own, life, order, minutes, fresh, rise, last, note, onSta
 }) {
   const now = useLife(life);
   /* the newest while they are on the day they made it; on the way to another day it is one of many */
-  const on = useMemo(() => recordAt(now.recordings, now.recordings === life.recordings ? own : undefined, order), [now.recordings, life.recordings, own, order]);
+  const there = now.recordings === life.recordings;
+  const on = useMemo(() => recordAt(now.recordings, there ? own : undefined, order), [now.recordings, there, own, order]);
   const [topic, setTopic] = useState(() => (last ? TOPICS.indexOf(last) + 1 : 0) % TOPICS.length);
   const [first] = useState(topic);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<SkillId | "shelf" | null>(null);
   const early = useEarly();
   const up = now.score - FIRST;
   const none = !now.recordings;
@@ -134,18 +136,17 @@ export function Home({ own, life, order, minutes, fresh, rise, last, note, onSta
         <Key tone="plain" size="sq" aria-label="Another topic" onClick={() => { playSound("tick"); setTopic((t) => (t + 1) % TOPICS.length); }}><svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4.5 7.5h13M14.5 4 18 7.5 14.5 11M19.5 16.5h-13M9.5 13 6 16.5 9.5 20" /></svg></Key>
       </div>
       <div className="rc-deck">
-        <Disc key={on.no} rise={rise} grooves={on.grooves} gold={on.golds} pose={pose} settle={now.recordings === life.recordings} label={`Talk for a minute about: ${TOPICS[topic]}`} onPress={() => onStart(TOPICS[topic])} onGold={() => early() || setOpen("shelf")}>
+        <Disc rise={rise} plain={!there} grooves={on.grooves} gold={on.golds} pose={pose} settle={there} label={`Talk for a minute about: ${TOPICS[topic]}`} onPress={() => onStart(TOPICS[topic])} onGold={() => early() || setOpen("shelf")}>
           <span><Mic />Talk</span>
         </Disc>
       </div>
       <div className="relative">
         <div style={{ padding: "min(14px, 1.6cqh) 16px min(10px, 1.2cqh)" }}>
-          {note ? (
-            <button type="button" data-press="row" className="up-next rise" role={note.onPress ? undefined : "status"} onClick={() => early() || note.onPress?.()}>
-              <i data-wait="" aria-hidden="true" />
-              <span className="min-w-0"><b>{note.title}</b><small>{note.line}</small></span>
-              {note.onPress ? <Chevron /> : null}
-            </button>
+          {note?.onPress ? (
+            <button type="button" data-press="row" className="up-next rise" onClick={() => early() || note.onPress?.()}><NoteLine {...note} /><Chevron /></button>
+          ) : note ? (
+            /* nothing to press: it is only there to be read */
+            <div className="up-next rise" role="status"><NoteLine {...note} /></div>
           ) : (
           <button type="button" data-press="row" className="up-next" onClick={() => early() || setOpen(on.skill.id)}>
             <i style={{ background: full ? "#ffc21a" : `var(--cut-dot-${on.skill.hue})` }} aria-hidden="true" />
@@ -164,10 +165,15 @@ export function Home({ own, life, order, minutes, fresh, rise, last, note, onSta
 
 const Chevron = ({ style }: { style?: CSSProperties }) => <svg width="10" height="17" viewBox="0 0 11 18" fill="none" stroke="var(--ink-3)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" style={style} aria-hidden="true"><path d="m2 2 7 7-7 7" /></svg>;
 
+const NoteLine = ({ title, line }: Waiting) => <><i data-wait="" aria-hidden="true" /><span className="min-w-0"><b>{title}</b><small>{line}</small></span></>;
+
+const SKILL_IDS = SKILLS.map((k) => k.id);
 /** The five skills, each a colour on the record, and the three lessons inside the one that is open. Nothing here is locked. */
-function Skills({ at, grooves, onClose, onStart }: { at: string; grooves: readonly Groove[]; onClose: () => void; onStart: (cue: string) => void }) {
+function Skills({ at, grooves, onClose, onStart }: { at: SkillId; grooves: readonly Groove[]; onClose: () => void; onStart: (cue: string) => void }) {
   const [open, setOpen] = useState(at);
   const skill = SKILLS.find((k) => k.id === open)!;
+  /* one stop for Tab, and the arrows go from one to the next */
+  const { getItemProps } = useRovingRadio({ values: SKILL_IDS, value: open, onChange: setOpen });
   /* on the record that is on: once all fifteen lessons are done, a skill comes round again on the next one */
   const doneOf = (id: string) => grooves.filter((g) => g.hue === SKILLS.find((k) => k.id === id)!.hue).length;
   const done = doneOf(open);
@@ -175,14 +181,15 @@ function Skills({ at, grooves, onClose, onStart }: { at: string; grooves: readon
   return (
     <Sheet label="Pick a lesson" onClose={onClose}>
       <div className="flex" role="tablist" aria-label="Skills" style={{ gap: 2, margin: "0 -8px 20px" }}>
-        {SKILLS.map((k) => (
-          <button key={k.id} type="button" role="tab" aria-selected={k.id === open} aria-label={`${k.name}, ${doneOf(k.id)} of 9`} data-press="" className="cut-tab" style={{ "--cut": `var(--cut-dot-${k.hue})` } as CSSProperties} onClick={() => { haptic("select"); setOpen(k.id); }}>
+        {SKILLS.map((k, i) => (
+          <button key={k.id} type="button" role="tab" id={`skill-${k.id}`} aria-controls="lessons" {...getItemProps(k.id, i)} aria-selected={k.id === open} aria-label={`${k.name}, ${doneOf(k.id)} of 9`} data-press="" className="cut-tab" style={{ "--cut": `var(--cut-dot-${k.hue})` } as CSSProperties} onClick={() => { haptic("select"); setOpen(k.id); }}>
             {/* nine grooves of vinyl, and the ones they have cut */}
             <svg viewBox="0 0 44 44" fill="none" aria-hidden="true"><circle cx="22" cy="22" r="22" fill="#2a2523" />{Array.from({ length: 9 }, (_, n) => <circle key={n} cx="22" cy="22" r={20.2 - n * 1.5} stroke={n < doneOf(k.id) ? "var(--cut)" : "#4b433f"} strokeWidth={n < doneOf(k.id) ? 1.2 : 0.7} />)}<circle cx="22" cy="22" r="5.6" fill="#f5600a" /></svg>
             <small aria-hidden="true">{k.name}</small>
           </button>
         ))}
       </div>
+      <div role="tabpanel" id="lessons" aria-labelledby={`skill-${open}`}>
       <div className="flex items-baseline" style={{ justifyContent: "space-between", marginBottom: 14 }}><h2 className="head" style={{ fontSize: 23 }}>{skill.name}</h2><span className="tip" style={{ fontSize: 16 }}>{done} of 9</span></div>
       {done ? <p className="tip" style={{ fontSize: 16, lineHeight: "22px", margin: "-8px 0 14px" }}>The white marks are ums. {ums || "None"} on this ring.</p> : null}
       <div className="flex flex-col" style={{ gap: 12 }}>
@@ -195,6 +202,7 @@ function Skills({ at, grooves, onClose, onStart }: { at: string; grooves: readon
             </button>
           );
         })}
+      </div>
       </div>
     </Sheet>
   );

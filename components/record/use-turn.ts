@@ -7,12 +7,10 @@ import { playBlips } from "@/lib/sound";
 
 /**
  * How far a finger drifts before it is turning the record and no longer
- * pressing it. A quick tap is given twice as much, because it is a press: this
- * is the button that starts the day, and a sloppy thumb must not miss it.
+ * pressing it: as far as on every other key (SLACK, components/press/engine.ts).
+ * This is the button that starts the day, and a sloppy thumb must not miss it.
  */
-const DRIFT = 9;
-const SLOPPY = 20;
-const TAP_MS = 160;
+const DRIFT = 18;
 /** how long the record runs on after you let go, in ms: the time constant of its slowing down */
 const RUN_ON = 420;
 const NOTCH = 30;
@@ -27,7 +25,7 @@ export const spin = (on: HTMLElement | null, deg: number | null) => on?.querySel
  * put down on it while it is running holds it still, and that is all it does.
  */
 export function useTurn() {
-  const s = useRef({ id: -1, cx: 0, cy: 0, half: 1, x: 0, y: 0, t0: 0, last: 0, deg: 0, v: 0, t: 0, notch: 0, turning: false, running: false, raf: 0, spent: false });
+  const s = useRef({ id: -1, cx: 0, cy: 0, half: 1, x: 0, y: 0, last: 0, deg: 0, v: 0, t: 0, notch: 0, turning: false, running: false, raf: 0, spent: false });
   const el = useRef<HTMLElement | null>(null);
 
   const paint = useCallback(() => {
@@ -72,8 +70,9 @@ export function useTurn() {
     const caught = c.running;
     el.current = e.currentTarget;
     stop();
-    const box = e.currentTarget.getBoundingClientRect();
-    Object.assign(c, { id: e.pointerId, cx: box.left + box.width / 2, cy: box.top + box.height / 2, half: box.width / 2, x: e.clientX, y: e.clientY, t: e.timeStamp, t0: e.timeStamp, v: 0, turning: false, spent: caught });
+    /* what it lies in, and not the record: that is down under the finger now, and comes back up the moment it turns */
+    const box = (e.currentTarget.parentElement ?? e.currentTarget).getBoundingClientRect();
+    Object.assign(c, { id: e.pointerId, cx: box.left + box.width / 2, cy: box.top + box.width / 2, half: box.width / 2, x: e.clientX, y: e.clientY, t: e.timeStamp, v: 0, turning: false, spent: caught });
   };
   const end = () => { s.current.id = -1; s.current.turning = false; stop(); };
   const onPointerMove = (e: PointerEvent<HTMLElement>) => {
@@ -83,8 +82,7 @@ export function useTurn() {
     if (!e.buttons) return end();
     const a = (Math.atan2(e.clientY - c.cy, e.clientX - c.cx) * 180) / Math.PI;
     if (!c.turning) {
-      const far = Math.hypot(e.clientX - c.x, e.clientY - c.y);
-      if (far < DRIFT || (far < SLOPPY && e.timeStamp - c.t0 < TAP_MS)) return;
+      if (Math.hypot(e.clientX - c.x, e.clientY - c.y) < DRIFT) return;
       c.turning = true;
       c.last = a;
       c.t = e.timeStamp;

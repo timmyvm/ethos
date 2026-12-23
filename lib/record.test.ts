@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { BAND, BARS, LINE, PER_RECORD, R, bars, grooveOf, lay, line, marks, nextUp, onRecord, seeded, swing, type Spoken } from "./record";
+import { HELD_MIN_S } from "./metrics";
+import { BAND, BARS, LINE, PAUSE_S, PER_RECORD, R, bars, grooveOf, lay, line, marks, nextUp, onRecord, seeded, swing, type Spoken } from "./record";
 
 const take = (over: Partial<Spoken> = {}): Spoken => ({ seconds: 60, pauses: [{ t: 30, len: 3 }], ums: [], ...over });
 const strokes = (d: string) => d.split("M").length - 1;
@@ -22,6 +23,48 @@ describe("the record", () => {
     expect(strokes(line(grooveOf(take({ pauses: [] }), 7, "pink"), 100, 0))).toBe(1);
     expect(strokes(line(g, 100, 0))).toBe(2);
     expect(strokes(line(grooveOf(take({ pauses: [{ t: 10, len: 3 }, { t: 30, len: 3 }, { t: 48, len: 3 }] }), 7, "pink"), 100, 0))).toBe(4);
+  });
+
+  it("shows every pause the score counts, however long they talked and wherever it falls, and no shorter one", () => {
+    expect(PAUSE_S).toBe(HELD_MIN_S);
+    const r = seeded(11);
+    for (const seconds of [20, 60, 90, 180]) {
+      for (let k = 0; k < 200; k++) {
+        const t = 1 + r() * (seconds - 3);
+        const gaps = (len: number) => grooveOf(take({ seconds, pauses: [{ t, len }] }), 7, "pink").bars.filter((b) => !b).length;
+        expect(gaps(PAUSE_S), `${t}s of ${seconds}`).toBeGreaterThan(0);
+        expect(gaps(0.5), `${t}s of ${seconds}`).toBe(0);
+      }
+    }
+  });
+
+  it("lies round the middle of the record all the way, whether they paused or not", () => {
+    /* what a browser makes of an arc: the circle of that radius through both ends, on the side the flags ask for, and how far each part of it is from the middle */
+    const radii = (d: string) => {
+      const out: number[] = [];
+      let at = [0, 0];
+      for (const [, c, args] of d.matchAll(/([MA])([^MAZ]+)/g)) {
+        const v = args.trim().split(/\s+/).map(Number);
+        if (c === "M") { at = v; continue; }
+        const [rx, , , large, sweep, x, y] = v;
+        const [hx, hy] = [(at[0] - x) / 2, (at[1] - y) / 2];
+        const half = Math.hypot(hx, hy);
+        const r = Math.max(rx, half);
+        const k = ((large === sweep ? -1 : 1) * Math.sqrt(Math.max(0, r * r - half * half))) / half;
+        const [cx, cy] = [k * hy + (at[0] + x) / 2, -k * hx + (at[1] + y) / 2];
+        const [a0, a1] = [Math.atan2(at[1] - cy, at[0] - cx), Math.atan2(y - cy, x - cx)];
+        const all = (a1 - a0 + 4 * Math.PI) % (2 * Math.PI);
+        for (let s = 0; s <= 8; s++) out.push(Math.hypot(cx + r * Math.cos(a0 + (all * s) / 8) - 200, cy + r * Math.sin(a0 + (all * s) / 8) - 200));
+        at = [x, y];
+      }
+      return out;
+    };
+    for (const pauses of [[], [{ t: 30, len: 1 }], [{ t: 0, len: 2 }], [{ t: 58, len: 2 }], [{ t: 10, len: 2 }, { t: 40, len: 2 }]]) {
+      const g = grooveOf(take({ pauses }), 7, "pink");
+      for (const [i, { r }] of lay(38).at.entries()) {
+        for (const x of radii(line(g, r, swing(r).at))) expect(Math.abs(x - r), `ring ${i}, ${pauses.length} pauses`).toBeLessThan(0.25);
+      }
+    }
   });
 
   it("has one mark for every um, so they can be counted, even two in the same breath", () => {

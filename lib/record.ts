@@ -20,6 +20,8 @@ const PITCH = 2;
 const GAP = 2.4;
 /** how many bars go once round: two for every slot of the line (components/press/Line.tsx) */
 export const BARS = 96;
+/** A pause is one the score counts as a pause (HELD_MIN_S, lib/metrics.ts). Shorter than this is only how people talk. */
+export const PAUSE_S = 0.8;
 
 export interface Spoken {
   seconds: number;
@@ -45,15 +47,18 @@ export function seeded(seed: number): () => number {
   };
 }
 
-/** One recording, once round. A bar in a pause is nought; an um is its own bar, never two in one place, so they can be counted. */
+/** One recording, once round. Every pause is a gap, however short a slice of it that is; an um is its own bar, never two in one place. So both can be counted. */
 export function grooveOf(take: Spoken, seed: number, hue: Hue): Groove {
   const r = seeded(seed);
   const rough = Array.from({ length: BARS }, () => r());
-  const { seconds, pauses, ums, loud } = take;
+  const { seconds, ums, loud } = take;
+  const pauses = take.pauses.filter((p) => p.len >= PAUSE_S);
+  /* a bar of a long recording is longer than a short pause: the one its middle falls in is always quiet */
+  const middles = new Set(pauses.map((p) => Math.min(BARS - 1, Math.floor(((p.t + p.len / 2) / seconds) * BARS))));
   const edges = [0, ...pauses.flatMap((p) => [p.t, p.t + p.len]), seconds].sort((a, b) => a - b);
   const bars = rough.map((v, i) => {
     const s = ((i + 0.5) / BARS) * seconds;
-    if (pauses.some((p) => s > p.t && s < p.t + p.len)) return 0;
+    if (middles.has(i) || pauses.some((p) => s > p.t && s < p.t + p.len)) return 0;
     if (loud?.length) return Math.max(0.12, loud[Math.min(loud.length - 1, Math.floor(((i + 0.5) / BARS) * loud.length))] * (0.86 + 0.14 * v));
     const from = Math.max(...edges.filter((e) => e <= s));
     const to = Math.min(...edges.filter((e) => e > s));
@@ -134,8 +139,15 @@ export function swing(radius: number): { turn: number; at: number } {
 }
 
 const n1 = (v: number) => Math.round(v * 10) / 10;
-/** A settled groove: a line that breaks where they went quiet. It starts where the needle was. */
+/** Round the middle of the record from one place to another, never more than a third of the way at once: over half way round, a rounding of a twentieth moves the middle of an arc by whole grooves. */
+function round(r: number, a: number, b: number): string {
+  const thirds = Math.ceil((b - a) / 120);
+  const at = (k: number) => polar(r, a + ((b - a) * k) / thirds).map(n1).join(" ");
+  return `M${at(0)}${Array.from({ length: thirds }, (_, k) => `A${n1(r)} ${n1(r)} 0 0 1 ${at(k + 1)}`).join("")}`;
+}
+/** A settled groove: a line that breaks where they went quiet. It starts where the needle was, and where they never went quiet it is a whole ring. */
 export function line(g: Groove, r: number, from: number): string {
+  if (g.bars.every(Boolean)) return `${round(r, from, from + 360)}Z`;
   let d = "";
   const at = (i: number) => from + (i / BARS) * 360;
   for (let i = 0; i < BARS; i++) {
@@ -143,10 +155,7 @@ export function line(g: Groove, r: number, from: number): string {
     let j = i;
     while (j < BARS && g.bars[j]) j++;
     /* it closes on itself: there is no seam where it began, unless they began with a silence */
-    const [a, b] = [at(i) + (i ? 0.4 : -0.3), at(j) - (j < BARS ? 0.4 : -0.3)];
-    const [x0, y0] = polar(r, a);
-    const [x1, y1] = polar(r, Math.min(b, a + 359.8));
-    d += `M${n1(x0)} ${n1(y0)}A${n1(r)} ${n1(r)} 0 ${b - a > 180 ? 1 : 0} 1 ${n1(x1)} ${n1(y1)}`;
+    d += round(r, at(i) + (i ? 0.4 : -0.3), at(j) - (j < BARS ? 0.4 : -0.3));
     i = j;
   }
   return d;

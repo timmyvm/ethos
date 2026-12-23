@@ -56,8 +56,8 @@
   /* the ground his face stands on (the splash, the icon) and the name: the accent, so there is one orange and not two that nearly match */
   --demos: var(--go);
   --move: cubic-bezier(0.23, 1, 0.32, 1); --move-ms: 400ms;
-  --let-go: linear(1.24, 1); --let-go-ms: 67ms;
-  --ready: linear(1.54, 1.62 14%, 1); --ready-ms: 133ms;
+  --let-go: cubic-bezier(0.05, 2, 0.4, 1); --let-go-ms: 67ms;
+  --ready: cubic-bezier(0.05, 2.9, 0.4, 1); --ready-ms: 133ms;
   --pop: cubic-bezier(0.34, 1.7, 0.5, 1);
   --out: cubic-bezier(0.2, 0.8, 0.3, 1);
   container-type: size;
@@ -66,8 +66,9 @@
   font-family: var(--font-lexend), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
 }
+/* iPhones before 17.2 have no linear(), and get the nearest curve above */
 @supports (transition-timing-function: linear(0, 1)) {
-  .feel { --move: linear(0, 0.078 5%, 0.235 10%, 0.402 15%, 0.55 20%, 0.67 25%, 0.763 30%, 0.832 35%, 0.883 40%, 0.919 45%, 0.945 50%, 0.963 55%, 0.975 60%, 0.989 70%, 0.996 80%, 0.999 90%, 1); }
+  .feel { --let-go: linear(1.24, 1); --ready: linear(1.54, 1.62 14%, 1); --move: linear(0, 0.078 5%, 0.235 10%, 0.402 15%, 0.55 20%, 0.67 25%, 0.763 30%, 0.832 35%, 0.883 40%, 0.919 45%, 0.945 50%, 0.963 55%, 0.975 60%, 0.989 70%, 0.996 80%, 0.999 90%, 1); }
 }
 [data-theme="dark"] .feel, .feel[data-dark] {
   --ground: #131313;
@@ -345,7 +346,7 @@
 @keyframes reel { from { transform: none; } to { transform: translateY(calc(var(--h) * -3)); } }
 
 /* a number big enough to be the screen */
-.huge { display: block; --row: calc(var(--big) * 0.88); font: 800 var(--big)/var(--row) var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.05em; margin-left: calc(var(--big) * -0.035); --hue-ink: var(--go); }
+.huge { display: block; --row: calc(var(--big) * 0.88); font: 800 var(--big)/var(--row) var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.02em; margin-left: calc(var(--big) * -0.035); --hue-ink: var(--go); }
 .under { font: 800 min(30px, 3.9cqh)/1.2 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.018em; }
 .head { font: 800 min(27px, 3.6cqh)/1.24 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.02em; text-wrap: balance; }
 .fact { flex: 1; font: 400 16px/22px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }

@@ -92,5 +92,20 @@ One reviewer played it from the splash as a new person would and pressed everyth
 | The keyboard lost its place on the way in and out of the recorder; nobody was told what a groove had come to | It goes to the thing the screen is for, and it is said |
 | Turning it restyled the whole record every frame; his tail swung in two loops at once | Straight to the two layers that turn; one loop |
 
+The code reviewer's last list, fifteen more, all done and each one checked again by driving it:
+
+| Found | Done |
+|---|---|
+| Somebody who never pauses got a ring drawn off centre, up to 27 units, straight across other skills | Drawn in thirds, each pinned to the middle. The two half circles suggested still bulged by nearly a whole groove; the test now measures the shape all the way round |
+| A short pause showed or did not, by chance | A pause is what the score calls held, 0.8 s and over, and every one of them is a gap |
+| The record slipped 37px under the finger turning it | It goes exactly as far as the finger does |
+| It was the least forgiving key in the app, and the lightest to feel | The same 18px of slack as every other key, and the heaviest press |
+| After a recording it sprang too far every time | Once, as it comes up, and then like any other key |
+| The second half of a double tap threw away the cut, and the streak | Nothing hurries a show in its first 350ms |
+| From one day to another the record was thrown away and made again six times, with a flash of gold | One record all the way, and nothing flashes |
+| From the ninth on, the third newest groove was the heaviest thing on it | The newest four are still bars, and a thread is always a thin one |
+| iPhones before 17.2 have no `linear()`, so nothing would spring | The nearest curve they do have |
+| A screen reader heard yesterday's streak, one gold too few, and five tabs that were not tabs | Today's, all of them, and tabs that work with the arrows |
+
 Said and not done, for the build: Start over should offer Undo; the record should stay on the screen from the home to the recorder and back, and never cut; a phone that says no to the mic needs a screen of its own; and the last tab, Log, is where day one is played back.
 

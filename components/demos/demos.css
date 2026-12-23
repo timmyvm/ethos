@@ -1,0 +1,64 @@
+/*
+ * How Demos moves. Every group is named in rig.ts; nothing here redraws him.
+ * Idle life is small on purpose (a breath, a blink, an ear, the tail): he is
+ * alive in the corner of the eye and never pulls it.
+ */
+.demos { display: block; position: relative; aspect-ratio: 420 / 450; flex: none; }
+.demos svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.demos .d-mouth { display: none; }
+.demos:not([data-mouth]) .d-mouth[data-rest] { display: inline; }
+.demos[data-mouth="open"] .d-mouth[data-m="open"],
+.demos[data-mouth="o"] .d-mouth[data-m="o"],
+.demos[data-mouth="flat"] .d-mouth[data-m="flat"],
+.demos[data-mouth="smile"] .d-mouth[data-m="smile"] { display: inline; }
+
+.demos .d-tail { transform-origin: 240px 388px; }
+.demos .d-up { transform-origin: 200px 390px; }
+.demos .d-head { transform-origin: 200px 262px; }
+.demos .d-all { transform-origin: 200px 430px; }
+.demos .d-ground { transform-origin: 206px 428px; }
+.demos .d-eye { transform-box: fill-box; transform-origin: 50% 55%; }
+
+@keyframes d-breathe { from { transform: none; } to { transform: scale(0.994, 1.012); } }
+@keyframes d-blink { 0%, 95.2%, 100% { transform: none; } 96.8%, 97.6% { transform: scaleY(0.06); } }
+@keyframes d-sway { from { transform: rotate(-2.4deg); } to { transform: rotate(3.4deg); } }
+@keyframes d-twitch { 0%, 91%, 100% { transform: none; } 93% { transform: rotate(7deg); } 95% { transform: rotate(-3deg); } 97% { transform: rotate(4deg); } }
+@keyframes d-look { 0%, 61%, 100% { transform: none; } 64%, 78% { transform: translate(-6px, -1px); } 81% { transform: none; } }
+
+.demos[data-idle] .d-up { animation: d-breathe 2.3s ease-in-out infinite alternate; }
+.demos[data-idle] .d-eye { animation: d-blink 5.3s linear infinite; animation-delay: -1.6s; }
+.demos[data-idle] .d-tail { animation: d-sway 2.6s ease-in-out infinite alternate; }
+.demos[data-idle] .d-ear-r { animation: d-twitch 7.1s ease-in-out infinite; animation-delay: -3s; }
+.demos[data-idle] .d-pupil { animation: d-look 9.7s ease-in-out infinite; }
+
+/* hello: three waves on arrival, then the arm stays up */
+@keyframes d-wave { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(13deg); } 40% { transform: rotate(-9deg); } 60% { transform: rotate(13deg); } 80% { transform: rotate(-6deg); } }
+.demos[data-idle][data-pose="hello"] .d-arm-r { animation: d-wave 1.15s ease-in-out 0.35s 1 both; }
+
+/* celebrate: two hops, the ground shadow shrinking under him */
+@keyframes d-hop { 0%, 100% { transform: none; } 12% { transform: scale(1.06, 0.93); } 42% { transform: translateY(-40px) scale(0.97, 1.04); } 72% { transform: scale(1.05, 0.95); } }
+@keyframes d-hop-ground { 0%, 12%, 72%, 100% { transform: none; } 42% { transform: scale(0.72); } }
+.demos[data-idle][data-pose="celebrate"] .d-all { animation: d-hop 0.62s cubic-bezier(0.3, 0, 0.3, 1) 0.1s 2; }
+.demos[data-idle][data-pose="celebrate"] .d-ground { animation: d-hop-ground 0.62s cubic-bezier(0.3, 0, 0.3, 1) 0.1s 2; }
+
+/* clipboard: the pencil writes when he has heard something */
+@keyframes d-write { 0%, 100% { transform: none; } 25% { transform: translate(-7px, 2px); } 50% { transform: translate(3px, 5px); } 75% { transform: translate(-5px, 7px); } }
+.demos[data-beat="note"] .d-pencil { animation: d-write 0.24s linear 3; }
+@keyframes d-nod { 0%, 100% { transform: none; } 30% { transform: translateY(7px) rotate(1.5deg); } 65% { transform: translateY(-3px); } }
+.demos[data-beat="note"] .d-head, .demos[data-beat="nod"] .d-head { animation: d-nod 0.42s ease-out; }
+
+@keyframes d-flame { from { transform: scale(1, 0.97) rotate(-1.5deg); } to { transform: scale(0.98, 1.05) rotate(2deg); } }
+.demos[data-idle] .d-flame { transform-origin: 164px 392px; animation: d-flame 0.42s ease-in-out infinite alternate; }
+@keyframes d-zzz { 0% { transform: translate(-6px, 8px); opacity: 0; } 30%, 70% { opacity: 1; } 100% { transform: translate(8px, -12px); opacity: 0; } }
+.demos[data-idle] .d-zzz { animation: d-zzz 3.2s ease-in-out infinite; }
+
+/* listening: his ears lift with the voice (--level, 0 to 1, set on the element) */
+.demos[data-pose="listen"] .d-ear-l { animation: none; transform: rotate(calc(var(--level, 0) * -11deg)); transition: transform 90ms linear; }
+.demos[data-pose="listen"] .d-ear-r { animation: none; transform: rotate(calc(var(--level, 0) * 11deg)); transition: transform 90ms linear; }
+
+/* arriving: he lands, squashes, settles */
+@keyframes d-arrive { 0% { transform: translateY(26px) scale(0.72); opacity: 0; } 45% { opacity: 1; transform: translateY(-10px) scale(0.98, 1.05); } 68% { transform: scale(1.05, 0.95); } 85% { transform: scale(0.99, 1.015); } 100% { transform: none; opacity: 1; } }
+.demos[data-arrive] > svg { transform-origin: 50% 95%; animation: d-arrive 0.52s cubic-bezier(0.25, 0.7, 0.35, 1) both; }
+
+[data-motion="reduce"] .demos *, [data-motion="reduce"] .demos > svg { animation: none !important; transition: none !important; }
+@media (prefers-reduced-motion: reduce) { .demos *, .demos > svg { animation: none !important; transition: none !important; } }

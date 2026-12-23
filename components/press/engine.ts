@@ -1,0 +1,107 @@
+/**
+ * The press. One listener for the whole app, so every key goes down the same
+ * way: down the instant a finger lands, up when it lifts, whatever screen,
+ * sheet or error the key is on.
+ *
+ * Why not `:active`:
+ *  - iOS holds `:active` back while it decides whether you are scrolling, and a
+ *    quick tap is over before it paints. A press you cannot see did not happen.
+ *    So a key stays down for at least MIN_DOWN_MS, and a quick tap still shows
+ *    the whole trip.
+ *  - A finger that slides off the key lets it up, and sliding back takes it down
+ *    again, as a real one does. The browser then fires no click, so what you see
+ *    is what will happen.
+ *  - Enter and Space press it too.
+ *
+ * It only writes `data-down`. What going down looks like is press.css.
+ */
+
+export const PRESSABLE = ".key,.choice,.node,.rec,.tab,.ico,[data-press]";
+/** A quick tap is 40 to 60 ms. Under this a press reads as a flicker. */
+export const MIN_DOWN_MS = 95;
+/** A row in a list waits this long, so a scroll that starts on it does not dent it. */
+export const LIST_WAIT_MS = 45;
+/** How far outside the key a finger may drift before it lets go. */
+const SLACK = 18;
+
+type Felt = (el: HTMLElement) => void;
+
+export function attachPress(root: Document, onDown?: Felt): () => void {
+  let el: HTMLElement | null = null;
+  let downAt = 0;
+  let wait = 0;
+  let box: DOMRect | null = null;
+  const lifting = new Map<HTMLElement, number>();
+
+  const dead = (k: HTMLElement) => (k as HTMLButtonElement).disabled === true || k.getAttribute("aria-disabled") === "true";
+  const down = (k: HTMLElement) => {
+    window.clearTimeout(lifting.get(k));
+    lifting.delete(k);
+    if (k.hasAttribute("data-down")) return;
+    k.setAttribute("data-down", "");
+    downAt = performance.now();
+    onDown?.(k);
+  };
+  const up = (k: HTMLElement, now = false) => {
+    const left = now ? 0 : MIN_DOWN_MS - (performance.now() - downAt);
+    if (left <= 0) return k.removeAttribute("data-down");
+    lifting.set(k, window.setTimeout(() => { k.removeAttribute("data-down"); lifting.delete(k); }, left));
+  };
+  const drop = (now = false) => {
+    window.clearTimeout(wait);
+    wait = 0;
+    if (el) up(el, now);
+    el = null;
+    box = null;
+  };
+
+  const onPointerDown = (e: PointerEvent) => {
+    if (!e.isPrimary || e.button !== 0) return;
+    const k = (e.target as Element | null)?.closest?.<HTMLElement>(PRESSABLE);
+    if (!k || dead(k)) return;
+    drop(true);
+    el = k;
+    box = k.getBoundingClientRect();
+    if (e.pointerType === "touch" && k.matches(".choice,[data-press='row']")) {
+      wait = window.setTimeout(() => { wait = 0; if (el === k) down(k); }, LIST_WAIT_MS);
+    } else down(k);
+  };
+  const onPointerMove = (e: PointerEvent) => {
+    if (!el || !box || wait) return;
+    const inside = e.clientX > box.left - SLACK && e.clientX < box.right + SLACK && e.clientY > box.top - SLACK && e.clientY < box.bottom + SLACK;
+    if (inside) down(el);
+    else el.removeAttribute("data-down");
+  };
+  const onPointerUp = () => {
+    // Lifted before the wait was over: a tap, so it still goes down and comes up.
+    if (el && wait) { window.clearTimeout(wait); wait = 0; down(el); }
+    drop();
+  };
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.repeat || (e.key !== "Enter" && e.key !== " ")) return;
+    const k = root.activeElement as HTMLElement | null;
+    if (!k?.matches?.(PRESSABLE) || dead(k)) return;
+    el = k;
+    down(k);
+  };
+  const cancel = () => drop(true);
+
+  const passive = { passive: true, capture: true } as const;
+  root.addEventListener("pointerdown", onPointerDown, passive);
+  root.addEventListener("pointermove", onPointerMove, passive);
+  root.addEventListener("pointerup", onPointerUp, passive);
+  root.addEventListener("pointercancel", cancel, passive);
+  root.addEventListener("keydown", onKeyDown, true);
+  root.addEventListener("keyup", onPointerUp, true);
+  window.addEventListener("blur", cancel);
+  return () => {
+    root.removeEventListener("pointerdown", onPointerDown, true);
+    root.removeEventListener("pointermove", onPointerMove, true);
+    root.removeEventListener("pointerup", onPointerUp, true);
+    root.removeEventListener("pointercancel", cancel, true);
+    root.removeEventListener("keydown", onKeyDown, true);
+    root.removeEventListener("keyup", onPointerUp, true);
+    window.removeEventListener("blur", cancel);
+    lifting.forEach((t) => window.clearTimeout(t));
+  };
+}

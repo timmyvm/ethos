@@ -252,7 +252,7 @@ function TrialReminderRow({ end, by, environment }: { end: Date; by: Date; envir
   }
   if (state === "off") {
     return (
-      <div data-look="plan-trial-remind" className="group-row text-caption text-pretty text-stone-500">
+      <div data-look="plan-trial-remind" className="group-row text-caption text-pretty text-ink-2">
         {SHEET_V2_COPY.notificationsOff}
       </div>
     );
@@ -268,7 +268,7 @@ function TrialReminderRow({ end, by, environment }: { end: Date; by: Date; envir
           onClick={() => {
             void cancelTrialReminder().then(() => setState("ask"));
           }}
-          className="font-display -my-2 -mr-1 min-h-11 shrink-0 px-1 text-link text-stone-500"
+          className="font-display -my-2 -mr-1 min-h-11 shrink-0 px-1 text-link text-ink-2"
         >
           {SHEET_V2_COPY.remove}
         </button>

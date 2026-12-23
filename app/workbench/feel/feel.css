@@ -1,0 +1,13 @@
+/* What only the prototype needs: its phone is a box on a page, so its sheet and its dim are inside it. The rest is the app's own kit (app/globals.css). */
+.feel { container-type: size; color: var(--ink); background: var(--ground); font-family: var(--font-lexend), system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+.feel[data-going] > :not(.shelf, .dim, .sheet, .tabs) { opacity: 0; transition: opacity 170ms ease-out; }
+.dim { position: absolute; inset: 0; z-index: 8; background: rgb(0 0 0 / 0.4); animation: dim-in 220ms ease-in-out both; }
+@keyframes dim-in { from { opacity: 0; } }
+.sheet { position: absolute; inset: auto 0 0 0; z-index: 9; padding: 6px 16px calc(16px + max(env(safe-area-inset-bottom), var(--foot, 0px))); border-radius: 16px 16px 0 0; background: var(--ground); animation: panel-up var(--move-ms) var(--move) 150ms both; }
+[data-theme="dark"] .feel .sheet, .feel[data-dark] .sheet { border-top: 2px solid var(--edge); }
+.sheet:focus { outline: none; }
+@keyframes panel-up { from { transform: translateY(100%); } to { transform: none; } }
+.peek { position: absolute; top: -25px; right: 16px; width: 38px; height: 25px; overflow: hidden; pointer-events: none; }
+.peek .d-tail { display: none; }
+.feel:not([data-bubbles]) .peek { display: none; }
+.feel .grab { margin-bottom: 22px; }

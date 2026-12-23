@@ -90,25 +90,25 @@ function Body({ onClose, foot, children }: { onClose: () => void; foot: ReactNod
   return (
     <div
       data-whole-recording
-      className="elev-3 flex max-h-[calc(100dvh-max(12px,env(safe-area-inset-top)))] w-full max-w-[430px] flex-col overflow-hidden rounded-t-sheet border border-b-0 border-transparent bg-ground text-ink dark:border-card-edge dark:bg-surface"
+      className="flex max-h-[calc(100dvh-max(12px,var(--safe-t)))] w-full max-w-[430px] flex-col overflow-hidden rounded-t-sheet border border-b-0 border-transparent bg-ground text-ink dark:border-edge dark:bg-well"
     >
       <div
         data-sheet-head
-        className={`shrink-0 border-b px-5 pt-2 transition-colors duration-(--duration-base) ${
-          under ? "border-hairline" : "border-transparent"
+        className={`shrink-0 border-b px-4 pt-2 transition-colors duration-(--duration-base) ${
+          under ? "border-edge" : "border-transparent"
         }`}
       >
-        <div aria-hidden className="mx-auto h-1 w-10 rounded-full bg-stone-300" />
+        <div aria-hidden className="mx-auto h-1 w-10 rounded-full bg-off" />
         <div className="mt-1">{title}</div>
       </div>
       <div
         data-sheet-scroll
         onScroll={(e) => setUnder(e.currentTarget.scrollTop > 2)}
-        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-5 pt-3 pb-8"
+        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pt-3 pb-8"
       >
         {children}
       </div>
-      <div className="shrink-0 border-t border-hairline px-5 pt-3 pb-[max(16px,env(safe-area-inset-bottom))]">{foot}</div>
+      <div className="shrink-0 border-t border-edge px-4 pt-3 pb-[max(16px,var(--safe-b))]">{foot}</div>
     </div>
   );
 }

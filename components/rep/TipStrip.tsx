@@ -86,7 +86,7 @@ export function TipStrip({
                 <span aria-hidden className="tip-glyph">
                   <Glyph kind={face.glyph} size={24} />
                 </span>
-                <span aria-hidden data-open={on} className="disclosure-mark -mr-1 text-stone-400">
+                <span aria-hidden data-open={on} className="disclosure-mark -mr-1 text-ink-2">
                   <Chevron />
                 </span>
               </span>
@@ -302,7 +302,7 @@ export function TipLine({
             <span className="font-display min-w-0 flex-1 text-body font-bold leading-tight">
               {face.label}
             </span>
-            <span aria-hidden data-open={open} className="disclosure-mark text-stone-400">
+            <span aria-hidden data-open={open} className="disclosure-mark text-ink-2">
               <Chevron />
             </span>
           </>
@@ -312,7 +312,7 @@ export function TipLine({
         <div id={`${id}-tip`} aria-live="polite">
           {open && (
             <p
-              className={`reveal mt-1.5 text-row font-normal leading-snug text-stone-600 ${
+              className={`reveal mt-1.5 text-row font-normal leading-snug text-ink-2 ${
                 compact ? "pl-[26px]" : "pl-8"
               }`}
             >

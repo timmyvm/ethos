@@ -1,7 +1,7 @@
 /**
- * The press. One listener for the whole app, so every key goes down the same
+ * The press. One listener for the whole app, so everything goes down the same
  * way: down the instant a finger lands, up when it lifts, whatever screen,
- * sheet or error the key is on.
+ * sheet or error it is on.
  *
  * Why not `:active`:
  *  - iOS holds `:active` back while it decides whether you are scrolling, and a
@@ -12,48 +12,63 @@
  *    again, as a real one does. The browser then fires no click, so what you see
  *    is what will happen.
  *  - Enter and Space press it too.
+ *  - A key that takes you to another page stays down until you are there: it
+ *    never comes up on a screen that is already leaving.
  *
- * It only writes `data-down`. What going down looks like is press.css.
+ * It only writes `data-down`. What going down looks like is the kit
+ * (app/globals.css). Until the page has woken up, PRESS_BOOT does the same from
+ * the head (components/press/PressRoot.tsx).
  */
 
-export const PRESSABLE = ".key,.choice,.node,.rec,.tab,.ico,[data-press]";
+/** Everything a person can press. */
+export const PRESSABLE = "a[href],button,summary,[role='button'],[role='tab'],[role='radio'],[role='checkbox'],[role='switch'],label[data-press],[data-press]";
+/** In something that scrolls, a scroll that starts on one of these must not dent it. */
+const IN_A_LIST = ".choice,.go-row,.group-row,.press-row,[data-press='row']";
 /** A quick tap is 40 to 60 ms. Under this a press reads as a flicker. */
 export const MIN_DOWN_MS = 95;
-/** A row in a list waits this long, so a scroll that starts on it does not dent it. */
 export const LIST_WAIT_MS = 45;
 /** How far outside the key a finger may drift before it lets go. */
 const SLACK = 18;
+/** How long a key that opens a page waits for that page before it gives up and comes back up. */
+const LEAVING_MS = 1200;
 
 type Felt = (el: HTMLElement) => void;
 
-export function attachPress(root: Document, onDown?: Felt): () => void {
+const goesSomewhere = (k: HTMLElement) => {
+  if (!k.matches("a.key[href]")) return false;
+  const a = k as HTMLAnchorElement;
+  return !a.target && a.origin === window.location.origin && a.pathname + a.search !== window.location.pathname + window.location.search;
+};
+
+export function attachPress(root: Document, onDown?: Felt, onUp?: () => void): () => void {
   let el: HTMLElement | null = null;
   let downAt = 0;
   let wait = 0;
   let box: DOMRect | null = null;
   const lifting = new Map<HTMLElement, number>();
 
-  const dead = (k: HTMLElement) => (k as HTMLButtonElement).disabled === true || k.getAttribute("aria-disabled") === "true";
-  const down = (k: HTMLElement) => {
+  const dead = (k: HTMLElement) => (k as HTMLButtonElement).disabled === true || k.getAttribute("aria-disabled") === "true" || k.getAttribute("aria-busy") === "true";
+  const down = (k: HTMLElement, felt = true) => {
     window.clearTimeout(lifting.get(k));
     lifting.delete(k);
     /* a record that is being turned has come up, and stays up until it is let go */
     if (k.hasAttribute("data-down") || k.hasAttribute("data-turning")) return;
     k.setAttribute("data-down", "");
     downAt = performance.now();
-    onDown?.(k);
+    if (felt) onDown?.(k);
   };
-  const up = (k: HTMLElement, now = false) => {
-    const left = now ? 0 : MIN_DOWN_MS - (performance.now() - downAt);
+  const up = (k: HTMLElement, now = false, leaving = false) => {
+    const left = now ? 0 : Math.max(leaving ? LEAVING_MS : 0, MIN_DOWN_MS - (performance.now() - downAt));
     if (left <= 0) return k.removeAttribute("data-down");
     lifting.set(k, window.setTimeout(() => { k.removeAttribute("data-down"); lifting.delete(k); }, left));
   };
-  const drop = (now = false) => {
+  const drop = (now = false, leaving = false) => {
     window.clearTimeout(wait);
     wait = 0;
-    if (el) up(el, now);
+    if (el) up(el, now, leaving);
     el = null;
     box = null;
+    onUp?.();
   };
 
   const onPointerDown = (e: PointerEvent) => {
@@ -63,7 +78,7 @@ export function attachPress(root: Document, onDown?: Felt): () => void {
     drop(true);
     el = k;
     box = k.getBoundingClientRect();
-    if (e.pointerType === "touch" && k.matches(".choice,[data-press='row']")) {
+    if (e.pointerType === "touch" && k.matches(IN_A_LIST)) {
       wait = window.setTimeout(() => { wait = 0; if (el === k) down(k); }, LIST_WAIT_MS);
     } else down(k);
   };
@@ -76,16 +91,22 @@ export function attachPress(root: Document, onDown?: Felt): () => void {
   const onPointerUp = () => {
     // Lifted before the wait was over: a tap, so it still goes down and comes up.
     if (el && wait) { window.clearTimeout(wait); wait = 0; down(el); }
-    drop();
+    drop(false, !!el && el.hasAttribute("data-down") && goesSomewhere(el));
   };
   const onKeyDown = (e: KeyboardEvent) => {
     if (e.repeat || (e.key !== "Enter" && e.key !== " ")) return;
     const k = root.activeElement as HTMLElement | null;
     if (!k?.matches?.(PRESSABLE) || dead(k)) return;
     el = k;
-    down(k);
+    /* a keyboard is not felt, as on the system's own buttons */
+    down(k, false);
   };
   const cancel = () => drop(true);
+  /* Opened in a new tab, or stopped by the page: nobody is leaving after all. */
+  const onClick = (e: MouseEvent) => {
+    const k = (e.target as Element | null)?.closest?.<HTMLElement>("a.key[data-down]");
+    if (k && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) up(k, true);
+  };
 
   const passive = { passive: true, capture: true } as const;
   root.addEventListener("pointerdown", onPointerDown, passive);
@@ -94,6 +115,7 @@ export function attachPress(root: Document, onDown?: Felt): () => void {
   root.addEventListener("pointercancel", cancel, passive);
   root.addEventListener("keydown", onKeyDown, true);
   root.addEventListener("keyup", onPointerUp, true);
+  root.addEventListener("click", onClick, true);
   window.addEventListener("blur", cancel);
   return () => {
     root.removeEventListener("pointerdown", onPointerDown, true);
@@ -102,6 +124,7 @@ export function attachPress(root: Document, onDown?: Felt): () => void {
     root.removeEventListener("pointercancel", cancel, true);
     root.removeEventListener("keydown", onKeyDown, true);
     root.removeEventListener("keyup", onPointerUp, true);
+    root.removeEventListener("click", onClick, true);
     window.removeEventListener("blur", cancel);
     lifting.forEach((t) => window.clearTimeout(t));
   };

@@ -64,7 +64,7 @@ export function PermissionHelp({
               ? `No ${video ? "mic or camera" : "mic"} found`
               : `The ${thing} ${video ? "are" : "is"} blocked`}
           </div>
-          <p className="mt-1 text-caption leading-relaxed text-stone-500">
+          <p className="mt-1 text-caption leading-relaxed text-ink-2">
             Ethos scores what the mic hears: your pauses, pace and fillers.
             Without it, Demos is just a red panda.
           </p>
@@ -72,7 +72,7 @@ export function PermissionHelp({
       </div>
 
       {missing ? (
-        <p className="mt-4 text-body text-stone-600">
+        <p className="mt-4 text-body text-ink-2">
           This device didn&apos;t offer one. Plug in or switch on a {thing},
           then check again.
         </p>
@@ -80,10 +80,10 @@ export function PermissionHelp({
         <ol className="mt-4 space-y-2">
           {steps.map((step, i) => (
             <li key={i} className="flex gap-2.5 text-body">
-              <span className="font-display mt-px w-3 shrink-0 text-row tabular-nums text-stone-500">
+              <span className="font-display mt-px w-3 shrink-0 text-row tabular-nums text-ink-2">
                 {i + 1}
               </span>
-              <span className="text-stone-600">{step}</span>
+              <span className="text-ink-2">{step}</span>
             </li>
           ))}
         </ol>
@@ -97,7 +97,7 @@ export function PermissionHelp({
           Check again
         </button>
       )}
-      <p className={`${onRecheck ? "mt-2.5" : "mt-4"} text-center text-caption text-stone-400`}>
+      <p className={`${onRecheck ? "mt-2.5" : "mt-4"} text-center text-caption text-ink-2`}>
         {video
           ? "Audio uploads for scoring. Camera frames stay on this device."
           : "Audio uploads for scoring only."}

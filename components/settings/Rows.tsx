@@ -16,7 +16,7 @@ import { TapTick } from "@/components/ui/TapTick";
  */
 
 /** Every Settings page's frame: the tab bar stays (Settings is under You). */
-export const PAGE_CLASS = "px-5 pb-[var(--nav-clear)] pt-7";
+export const PAGE_CLASS = "px-4 pb-[var(--nav-clear)] pt-7";
 
 /**
  * A named group of rows. The header is small over the group and the
@@ -75,11 +75,9 @@ export function Toggle({
     >
       <span className="flex-1">
         <span className="font-display block text-row">{label}</span>
-        {note && <span className="mt-0.5 block text-caption text-pretty text-stone-500">{note}</span>}
+        {note && <span className="mt-0.5 block text-caption text-pretty text-ink-2">{note}</span>}
       </span>
-      <span aria-hidden className="switch" data-on={on || undefined}>
-        <span className="switch-knob" />
-      </span>
+      <span aria-hidden className="switch" data-on={on ? "" : undefined} />
       <TapTick moment="toggle" />
     </button>
   );
@@ -92,10 +90,10 @@ export function InfoRow({ label, value, note }: { label: string; value?: React.R
       <div className="flex items-baseline justify-between gap-3">
         <span className="font-display min-w-0 truncate text-row">{label}</span>
         {value !== undefined && value !== null && (
-          <span className="shrink-0 text-row font-normal text-stone-500 tabular-nums">{value}</span>
+          <span className="shrink-0 text-row font-normal text-ink-2 tabular-nums">{value}</span>
         )}
       </div>
-      {note && <p className="mt-0.5 text-caption text-pretty text-stone-500">{note}</p>}
+      {note && <p className="mt-0.5 text-caption text-pretty text-ink-2">{note}</p>}
     </div>
   );
 }
@@ -135,12 +133,12 @@ export function LinkRow({
     <>
       <span className="min-w-0 flex-1">
         <span className="font-display block text-row">{label}</span>
-        {note && <span className="mt-0.5 block text-caption text-pretty text-stone-500">{note}</span>}
+        {note && <span className="mt-0.5 block text-caption text-pretty text-ink-2">{note}</span>}
       </span>
       {value === null ? (
         <Skeleton className="h-4 w-12 shrink-0" />
       ) : value !== undefined ? (
-        <span className="max-w-[55%] shrink-0 truncate text-row font-normal text-stone-500 tabular-nums">{value}</span>
+        <span className="max-w-[55%] shrink-0 truncate text-row font-normal text-ink-2 tabular-nums">{value}</span>
       ) : null}
       <Disclosure />
     </>
@@ -193,8 +191,8 @@ export function ActionRow({
       className={`group-row press-row flex w-full items-center gap-3 disabled:opacity-60 ${center ? "justify-center text-center" : "text-left"}`}
     >
       <span className={center ? "" : "min-w-0 flex-1"}>
-        <span className={`font-display block text-row ${tone === "destructive" ? "text-destructive" : ""}`}>{label}</span>
-        {note && <span className="mt-0.5 block text-caption text-pretty text-stone-500">{note}</span>}
+        <span className={`font-display block text-row ${tone === "destructive" ? "text-bad-ink" : ""}`}>{label}</span>
+        {note && <span className="mt-0.5 block text-caption text-pretty text-ink-2">{note}</span>}
       </span>
       {trailing}
     </button>
@@ -214,7 +212,7 @@ export function PickerMark() {
       strokeWidth="1.8"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className="shrink-0 text-stone-400"
+      className="shrink-0 text-ink-2"
     >
       <path d="m1.5 5 3-3.2 3 3.2M1.5 9l3 3.2 3-3.2" />
     </svg>

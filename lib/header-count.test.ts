@@ -94,7 +94,7 @@ describe("the gold and the sage", () => {
     const you = readFileSync(path.resolve(__dirname, "../app/you/page.tsx"), "utf8");
     expect(you).toMatch(/flame=\{streakFlame\(streak\.current, streak\.didToday\)\}/);
     expect(you).toMatch(/flame=\{bestFlame\(streak\.longest\)\}/);
-    expect(you).toMatch(/flame === "lit" \? "streak-lit" : "text-stone-400"/);
+    expect(you).toMatch(/flame === "lit" \? "streak-lit" : "text-ink-2"/);
   });
 
   it("no component draws a star or a fill on sand in sage-500, which is 2.9:1 there", () => {

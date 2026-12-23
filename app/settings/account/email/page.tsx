@@ -57,18 +57,18 @@ export default function ChangeEmailPage() {
       ) : sent ? (
         <div role="status" className="arrive mt-5">
           <h2 className="detail-head">Check your inbox</h2>
-          <p className="mt-2 text-read text-pretty text-stone-800">
+          <p className="mt-2 text-read text-pretty text-ink">
             A link is on its way to <span translate="no" className="font-semibold text-ink [overflow-wrap:anywhere]">{sent.to}</span>. Your email changes when you open it. If{" "}
             <span translate="no" className="font-semibold text-ink [overflow-wrap:anywhere]">{account.email}</span> gets one too, open both.
           </p>
-          {sent.note && <p className="mt-3 text-caption leading-relaxed text-stone-500">{sent.note}</p>}
+          {sent.note && <p className="mt-3 text-caption leading-relaxed text-ink-2">{sent.note}</p>}
           <Link href="/settings/account" className={`${ACTION_CLASS} mt-6`}>
             Back to Account
           </Link>
         </div>
       ) : (
-        <form onSubmit={submit} noValidate className="card elev-2 mt-5 p-5">
-          <p className="text-caption text-stone-500">
+        <form onSubmit={submit} noValidate className="card mt-5 p-5">
+          <p className="text-caption text-ink-2">
             Current: <span translate="no" className="font-semibold text-ink [overflow-wrap:anywhere]">{account.email}</span>
           </p>
           <label className={`${LABEL_CLASS} mt-4`} htmlFor="email">

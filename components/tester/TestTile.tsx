@@ -169,7 +169,7 @@ export function TestTile({
       <div className="flex h-[22px] items-center justify-between gap-3">
         <TesterChip />
         {number ? (
-          <span className="fade-in font-display text-row tabular-nums text-stone-500">
+          <span className="fade-in font-display text-row tabular-nums text-ink-2">
             <span className="sr-only">Tester number </span>
             {number}
           </span>
@@ -239,7 +239,7 @@ function TestNum({ n }: { n: number | null }) {
       className="home-num-line font-display mt-3 tabular-nums"
       style={{ "--num-em": shown.length * 0.58, "--unit-em": TEST_COPY.unit.length * 0.52 } as CSSProperties}
     >
-      <span className={`home-num ${n === null ? "text-stone-400" : ""}`}>{shown}</span>
+      <span className={`home-num ${n === null ? "text-ink-2" : ""}`}>{shown}</span>
       <span className="home-unit">{TEST_COPY.unit}</span>
     </p>
   );
@@ -252,7 +252,7 @@ function Ends() {
     return new Date(y, m - 1, d).toLocaleDateString(undefined, { day: "numeric", month: "short" });
   };
   return (
-    <div aria-hidden className="mt-1.5 flex h-3 items-center justify-between font-display text-suffix text-stone-400">
+    <div aria-hidden className="mt-1.5 flex h-3 items-center justify-between font-display text-suffix text-ink-2">
       <span>{fmt(TEST.first)}</span>
       <span>{fmt(TEST.last)}</span>
     </div>
@@ -272,7 +272,7 @@ function AskRow({
 }) {
   const line = (text: string) => (
     <div className={`flex min-h-11 items-center ${className}`}>
-      <p className="text-body leading-snug text-pretty text-stone-500">{text}</p>
+      <p className="text-body leading-snug text-pretty text-ink-2">{text}</p>
     </div>
   );
   switch (ask.kind) {

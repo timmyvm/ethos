@@ -45,11 +45,11 @@ export function LevelControl({
           }))}
         />
       ) : (
-        <span className="rounded-full bg-surface px-2.5 py-1 text-caption font-bold text-ink">
+        <span className="rounded-full bg-well px-2.5 py-1 text-caption font-bold text-ink">
           Level {level}
         </span>
       )}
-      {pays && <span className="text-caption font-semibold text-stone-500">{pays}</span>}
+      {pays && <span className="text-caption font-semibold text-ink-2">{pays}</span>}
     </div>
   );
 }

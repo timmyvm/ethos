@@ -83,7 +83,7 @@ export function PictureChoices({ state, onPicked }: { state: PictureState; onPic
 export function PictureProblem({ state, className = "mt-2" }: { state: PictureState; className?: string }) {
   if (!state.error) return null;
   return (
-    <p role="alert" data-look="avatar-error" className={`${className} text-caption text-stone-500`}>
+    <p role="alert" data-look="avatar-error" className={`${className} text-caption text-ink-2`}>
       {state.error}
       {state.retry && (
         <>
@@ -91,7 +91,7 @@ export function PictureProblem({ state, className = "mt-2" }: { state: PictureSt
           <button
             type="button"
             onClick={state.retry.run}
-            className="relative font-semibold text-stone-600 underline underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-[13px] after:content-['']"
+            className="relative font-semibold text-ink-2 underline underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-[13px] after:content-['']"
           >
             {state.retry.label}
           </button>
@@ -107,7 +107,7 @@ export function PictureSheet({ state, onClose }: { state: PictureState; onClose:
     <Overlay label={PICTURE_COPY.sheetTitle} onClose={onClose} className="w-full max-w-[430px]">
       <div
         data-look="picture-sheet"
-        className="elev-3 max-h-[92dvh] w-full max-w-[430px] overflow-y-auto overscroll-contain rounded-t-sheet bg-raised px-5 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2"
+        className="max-h-[92dvh] w-full max-w-[430px] overflow-y-auto overscroll-contain rounded-t-sheet bg-ground px-4 pb-[max(1.5rem,var(--safe-b))] pt-2"
       >
         {/* The information sheet's head (#496): the name at the left of
             Done's row, as Every number's sheet has it. */}

@@ -115,10 +115,10 @@ export default function ProfilePage() {
               setNameSave("idle");
             }}
             placeholder={read === "ok" ? "Add your name" : undefined}
-            className="font-display min-h-12 min-w-0 flex-1 bg-transparent text-read font-bold text-ink outline-none placeholder:font-normal placeholder:text-stone-400"
+            className="font-display min-h-12 min-w-0 flex-1 bg-transparent text-read font-bold text-ink outline-none placeholder:font-normal placeholder:text-ink-2"
           />
           {changed && (
-            <button type="submit" disabled={nameSave === "saving"} className="press font-display min-h-11 shrink-0 rounded-tap px-3 text-row text-terracotta-700 disabled:opacity-60">
+            <button type="submit" disabled={nameSave === "saving"} className="press font-display min-h-11 shrink-0 rounded-tap px-3 text-row text-go-ink disabled:opacity-60">
               {nameSave === "saving" ? "Saving…" : "Save"}
             </button>
           )}

@@ -302,7 +302,7 @@ export function StreakMoment({
       data-bursts={time.bursts.map((b) => `${b.at}:${b.pieces}`).join(",")}
       data-chip-at={moment.freezeEarned ? time.chipAt : undefined}
       data-end-ms={end}
-      className="flex min-h-dvh flex-col bg-ground px-5 pt-[env(safe-area-inset-top)]"
+      className="flex min-h-dvh flex-col bg-ground px-4 pt-[var(--safe-t)]"
     >
       {/* The free height is the flame's (#496, the morning tour: about
           200pt of bare ground stood over the flame and again over
@@ -415,14 +415,14 @@ export function StreakMoment({
                 )}
                 {d.today && <span data-fill="" />}
               </span>
-              <span className={`font-display text-suffix ${d.today ? "font-extrabold text-ink" : "font-bold text-stone-400"}`}>
+              <span className={`font-display text-suffix ${d.today ? "font-extrabold text-ink" : "font-bold text-ink-2"}`}>
                 {d.label}
               </span>
             </span>
           ))}
         </div>
 
-        <p data-line="" data-under-week={underKind} className="mt-4 text-body text-stone-500 text-pretty">
+        <p data-line="" data-under-week={underKind} className="mt-4 text-body text-ink-2 text-pretty">
           {under}
         </p>
         {/* A streak freeze this take earned (the balance rose, below the

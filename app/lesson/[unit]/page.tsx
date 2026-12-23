@@ -25,7 +25,7 @@ import { repHref } from "@/lib/rep-config";
  */
 export default function LessonIntroPage() {
   return (
-    <Suspense fallback={<main className="px-5 pt-7" />}>
+    <Suspense fallback={<main className="px-4 pt-7" />}>
       <LessonIntro />
     </Suspense>
   );

@@ -64,17 +64,17 @@ export function TraitCard({
       </Ring>
       <div className="min-w-0 flex-1">
         <div className="font-display text-row">{t.name}</div>
-        <div className="mt-0.5 text-caption text-stone-500">
+        <div className="mt-0.5 text-caption text-ink-2">
           {withUnit(reading.id, reading.raw)}
         </div>
-        <div className="mt-0.5 text-caption text-stone-400">{aimLine(reading)}</div>
+        <div className="mt-0.5 text-caption text-ink-2">{aimLine(reading)}</div>
       </div>
       {row && href && <Disclosure />}
     </>
   );
 
   const shell = row
-    ? `flex items-center gap-4 border-t border-hairline py-3 ${last ? "border-b" : ""}`
+    ? `flex items-center gap-4 border-t border-edge py-3 ${last ? "border-b" : ""}`
     : "card flex items-center gap-4 p-4";
   return href ? (
     <Link href={href} className={`press ${shell}`}>

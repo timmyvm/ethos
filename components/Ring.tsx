@@ -68,16 +68,16 @@ export const CLOSE_LANDS_MS = 400;
 export type RingTone = "measured" | "open" | "quiet" | "lit" | "dim" | "trait";
 
 const STROKE: Record<RingTone, string> = {
-  measured: "var(--color-sage-600)",
-  open: "var(--color-terracotta-500)",
-  quiet: "var(--color-stone-400)",
+  measured: "var(--good)",
+  open: "var(--go)",
+  quiet: "var(--ink-2)",
   /* Below the median (#293): the same colour, one step lighter, so
      that a ring at the 12th and a ring at the 93rd stop wearing the
      identical green. */
-  dim: "var(--color-sage-400)",
+  dim: "var(--good-edge)",
   /* On the deep sage card, where sage-600 disappears into the ground
      and `sage-lit` is the token that exists for exactly this. */
-  lit: "var(--color-sage-lit)",
+  lit: "var(--good-edge)",
   trait: "var(--ring-arc, var(--tone))",
 };
 
@@ -232,7 +232,7 @@ export function Ring({
           /* Solid whatever the scale's quality (#293): the dashed
              trough read as segmented data, not as "estimating", to
              every cold reader who met it. */
-          stroke={track ?? "var(--color-sand)"}
+          stroke={track ?? "var(--off)"}
           strokeWidth={stroke}
           pathLength={1}
           strokeLinecap="butt"

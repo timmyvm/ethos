@@ -178,7 +178,7 @@ export function ShowPassword({ shown, onToggle }: { shown: boolean; onToggle: ()
       onMouseDown={(e) => e.preventDefault()}
       onPointerDown={(e) => e.preventDefault()}
       onClick={onToggle}
-      className="press absolute inset-y-0 right-0 z-[1] flex min-w-11 items-center justify-center px-4 text-link font-semibold text-stone-500"
+      className="press absolute inset-y-0 right-0 z-[1] flex min-w-11 items-center justify-center px-4 text-link font-semibold text-ink-2"
     >
       {shown ? "Hide" : "Show"}
     </button>

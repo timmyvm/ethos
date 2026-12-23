@@ -115,7 +115,7 @@ export function RoundCard({
   const number = reveal.number && (
     <span
       className={`font-display text-num-l leading-none tabular-nums transition-colors duration-(--duration-base) ${
-        sage ? "text-sage-700" : "text-ink"
+        sage ? "text-good-ink" : "text-ink"
       }`}
     >
       <RollNumber
@@ -126,11 +126,11 @@ export function RoundCard({
     </span>
   );
   const note = reveal.note && (
-    <span className={`text-body text-stone-500 ${fade} ${late}`}>{reveal.note}</span>
+    <span className={`text-body text-ink-2 ${fade} ${late}`}>{reveal.note}</span>
   );
   const line = reveal.line && (
     <p
-      className={`${reveal.number ? "text-caption" : "text-body"} text-pretty text-stone-500 ${fade} ${
+      className={`${reveal.number ? "text-caption" : "text-body"} text-pretty text-ink-2 ${fade} ${
         reveal.number ? late : ""
       }`}
     >
@@ -143,12 +143,12 @@ export function RoundCard({
      never squeezes the number off its line; with no multiplier the line
      takes the full width. "cut-in" never breaks at its hyphen. */
   const xpAmount = xp ? (
-    <p className={`shrink-0 text-right font-display text-row font-bold text-sage-700 ${fade} ${late}`}>
+    <p className={`shrink-0 text-right font-display text-row font-bold text-good-ink ${fade} ${late}`}>
       {xp.amount}
     </p>
   ) : null;
   const xpNote = xp?.note ? (
-    <p className={`max-w-[170px] shrink-0 text-right text-caption text-balance text-stone-500 ${fade} ${late}`}>
+    <p className={`max-w-[170px] shrink-0 text-right text-caption text-balance text-ink-2 ${fade} ${late}`}>
       {xp.note.replace(/-/g, "\u2011")}
     </p>
   ) : null;
@@ -206,8 +206,8 @@ export function RoundCard({
             {line && <div className="mt-1">{line}</div>}
             {xp && (
               <p className={`mt-1.5 text-caption ${fade} ${late}`}>
-                <span className="font-display text-row font-bold text-sage-700">{xp.amount}</span>
-                {xp.note && <span className="ml-2 text-stone-500">{xp.note}</span>}
+                <span className="font-display text-row font-bold text-good-ink">{xp.amount}</span>
+                {xp.note && <span className="ml-2 text-ink-2">{xp.note}</span>}
               </p>
             )}
           </div>
@@ -452,7 +452,7 @@ function Dial({
         viewBox="0 0 88 88"
         className="-rotate-90"
       >
-        <circle cx={44} cy={44} r={R} fill="none" strokeWidth={4} className="stroke-sand" />
+        <circle cx={44} cy={44} r={R} fill="none" strokeWidth={4} className="stroke-off" />
         {/* The spare arc is sage only when it was landed; otherwise the
             time left stays the trough. */}
         {used < 1 && win && (
@@ -465,7 +465,7 @@ function Dial({
             strokeWidth={4}
             strokeDasharray={`${C * (1 - used)} ${C}`}
             strokeDashoffset={-C * used}
-            className="stroke-sage-600"
+            className="stroke-good"
           />
         )}
         <circle
@@ -511,7 +511,7 @@ function Window({
     <div className="mt-2.5">
       <div ref={outer} className="relative h-6 overflow-hidden">
         <div ref={inner} className="absolute inset-0">
-          <span aria-hidden className="absolute inset-x-0 top-2 h-2 bg-sand" />
+          <span aria-hidden className="absolute inset-x-0 top-2 h-2 bg-off" />
           <span
             aria-hidden
             className="absolute top-2 right-0 h-2 bg-[var(--pop-sky)]"
@@ -520,14 +520,14 @@ function Window({
           {last !== null && (
             <span
               aria-hidden
-              className={`absolute inset-y-0 w-[3px] -translate-x-1/2 ${win ? "bg-sage-600" : "bg-ink"}`}
+              className={`absolute inset-y-0 w-[3px] -translate-x-1/2 ${win ? "bg-good" : "bg-ink"}`}
               style={{ left: pct(last) }}
             />
           )}
           {followUp && (
             <span
               aria-hidden
-              className="absolute inset-y-0 w-[2px] -translate-x-1/2 bg-stone-400"
+              className="absolute inset-y-0 w-[2px] -translate-x-1/2 bg-ink-3"
               style={{ left: pct(followUp.at as number) }}
             />
           )}
@@ -583,7 +583,7 @@ function HearIt({ src, from, to }: { src: string; from: number; to: number }) {
         type="button"
         onClick={toggle}
         aria-pressed={playing}
-        className="press -my-2.5 -mr-2 inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-tap px-2 text-link text-stone-600"
+        className="press -my-2.5 -mr-2 inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-tap px-2 text-link text-ink-2"
       >
         {playing ? <IconPauseSm size={14} /> : <IconPlay size={14} />}
         Hear it

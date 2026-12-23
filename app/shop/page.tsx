@@ -189,7 +189,7 @@ export default function ShopPage() {
   }
 
   return (
-    <main className="px-5 pb-[var(--nav-clear)] pt-7">
+    <main className="px-4 pb-[var(--nav-clear)] pt-7">
       <ScreenHeader
         title="Shop"
         back={{ href: "/you", label: "You" }}
@@ -213,7 +213,7 @@ export default function ShopPage() {
                 failed ? (
                   /* Not a zero. A balance nobody could read is unknown,
                      and unknown is a dash. */
-                  <span className="text-num-m text-stone-400">–</span>
+                  <span className="text-num-m text-ink-2">–</span>
                 ) : (
                   <Skeleton className="h-6 w-10" />
                 )
@@ -234,7 +234,7 @@ export default function ShopPage() {
       {/* The earning rule moved here from under the balance on /you: a
           day you spoke pays once however many recordings you made, which
           is the fact that makes the prices below mean something. */}
-      <p className="mt-1.5 text-caption text-stone-500">
+      <p className="mt-1.5 text-caption text-ink-2">
         One coin for each day you speak.
       </p>
 
@@ -331,7 +331,7 @@ export default function ShopPage() {
                         that says "Wear it as your picture" said it twice
                         (#488 review). The button carries the words. */}
                     {isOwned ? null : (
-                      <p className="mt-1 text-caption text-pretty text-stone-500">
+                      <p className="mt-1 text-caption text-pretty text-ink-2">
                         {item.blurb}
                       </p>
                     )}
@@ -351,9 +351,9 @@ export default function ShopPage() {
                   <button
                     key={justBought ? "equip-bought" : "equip"}
                     onClick={() => equip(pose === item.id ? null : item.id)}
-                    className={`press font-display mt-3 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-tap border border-sage-300 px-5 py-2.5 text-row text-sage-700 transition-colors ${
+                    className={`press font-display mt-3 flex min-h-11 w-full items-center justify-center gap-1.5 rounded-tap border border-good-edge px-4 py-2.5 text-row text-good-ink transition-colors ${
                       justBought ? "arrive " : ""
-                    }${pose === item.id ? "bg-sage-100" : "bg-surface"}`}
+                    }${pose === item.id ? "bg-good-tint" : "bg-well"}`}
                   >
                     {pose === item.id && <IconCheck size={16} />}
                     {pose === item.id ? SHOP_PICTURE.worn : SHOP_PICTURE.wear}
@@ -372,7 +372,7 @@ export default function ShopPage() {
                     key={justBought ? "buy-bought" : "buy"}
                     onClick={() => void buy(item)}
                     disabled={busy !== null}
-                    className={`press font-display mt-3 min-h-11 w-full rounded-tap border border-transparent bg-sage-700 px-5 py-2.5 text-row text-sage-ink transition-colors ${
+                    className={`press font-display mt-3 min-h-11 w-full rounded-tap border border-transparent bg-good-ink px-4 py-2.5 text-row text-white transition-colors ${
                       justBought ? "arrive " : ""
                     }${DISABLED_CLASS}`}
                   >
@@ -383,15 +383,15 @@ export default function ShopPage() {
                   /* Short of the price: how far along, as a measurement
                      rather than a button with its fill missing (you-24). */
                   <div className="mt-3">
-                    <div aria-hidden className="h-1.5 overflow-hidden bg-sand">
+                    <div aria-hidden className="h-1.5 overflow-hidden bg-off">
                       <div
-                        className="fill h-full bg-sage-600"
+                        className="fill h-full bg-good"
                         style={{
                           width: `${Math.min(100, (coins / item.price) * 100)}%`,
                         }}
                       />
                     </div>
-                    <p className="mt-1.5 text-caption tabular-nums text-stone-500">
+                    <p className="mt-1.5 text-caption tabular-nums text-ink-2">
                       {coins} of {item.price} coins
                     </p>
                   </div>

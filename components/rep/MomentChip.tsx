@@ -43,7 +43,7 @@ export function MomentChip({
       className="moment-chip align-baseline"
     >
       <span className="moment-pill" data-playing={playing || undefined}>
-        <svg aria-hidden width="8" height="8" viewBox="0 0 10 10" className="shrink-0 text-terracotta-500">
+        <svg aria-hidden width="8" height="8" viewBox="0 0 10 10" className="shrink-0 text-go">
           {playing ? (
             <path d="M1.5 1h2.5v8H1.5zM6 1h2.5v8H6z" fill="currentColor" />
           ) : (

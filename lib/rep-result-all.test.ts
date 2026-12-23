@@ -206,7 +206,7 @@ describe("the Log's dimension rows read at a glance (#471)", () => {
     const bars = [...html.matchAll(/<details[^>]*data-band="(\w+)"[\s\S]*?data-bar="true" class="([^"]+)"/g)].map((m) => [m[1], m[2]]);
     expect(bars).toHaveLength(9);
     for (const [band, cls] of bars) {
-      expect(cls).toContain(band === "strong" ? "bg-sage-600" : "bg-bar-plain");
+      expect(cls).toContain(band === "strong" ? "bg-good" : "bg-ink-3");
       expect(cls).not.toContain("terracotta");
     }
   });
@@ -232,7 +232,7 @@ describe("the Log's dimension rows read at a glance (#471)", () => {
     // The #484 review: with the old foot gone, nothing said why the top
     // shows "4 fillers" where 616 stands on every other recording.
     expect(h).toContain(
-      `<h2 class="section-head">Your scores</h2><p data-no-index="true" class="mt-1 text-caption text-stone-500">${NO_INDEX_LINE.replace("'", "&#x27;")}</p>`
+      `<h2 class="section-head">Your scores</h2><p data-no-index="true" class="mt-1 text-caption text-ink-2">${NO_INDEX_LINE.replace("'", "&#x27;")}</p>`
     );
     expect(h).not.toMatch(/dimension<\/h2>/i);
   });

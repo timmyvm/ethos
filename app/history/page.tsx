@@ -196,7 +196,7 @@ export default function HistoryPage() {
    */
   if (view === "games") {
     return (
-      <main className="px-5 pb-[var(--nav-clear)] pt-7">
+      <main className="px-4 pb-[var(--nav-clear)] pt-7">
         <ScreenHeader title="Log" />
         <LogSwitch view={view} onChange={setView} />
         <GamesLog />
@@ -206,7 +206,7 @@ export default function HistoryPage() {
 
   if (failed) {
     return (
-      <main className="px-5 pb-[var(--nav-clear)] pt-7">
+      <main className="px-4 pb-[var(--nav-clear)] pt-7">
         <ScreenHeader title="Log" />
         <LogSwitch view={view} onChange={setView} />
         {/* One line, Today's pattern (the review of the premium-states round). */}
@@ -219,7 +219,7 @@ export default function HistoryPage() {
 
   if (reps === null) {
     return (
-      <main className="px-5 pb-[var(--nav-clear)] pt-7">
+      <main className="px-4 pb-[var(--nav-clear)] pt-7">
         <ScreenHeader title="Log" />
         <LogSwitch view={view} onChange={setView} />
         <SkeletonRegion label="Loading your log">
@@ -269,7 +269,7 @@ export default function HistoryPage() {
   const now = new Date(readAt || Date.now());
 
   return (
-    <main className="px-5 pb-[var(--nav-clear)] pt-7">
+    <main className="px-4 pb-[var(--nav-clear)] pt-7">
       {/* Outside the arrival on purpose: the loading state draws this
           exact h1, so fading it in with the read would take a title
           that is already on the screen down to nothing and back. */}
@@ -373,9 +373,9 @@ export default function HistoryPage() {
                     headline: "Your first recording is still here",
                   })
                 }
-                className="press-row flex min-h-13 w-full items-center justify-between gap-3 border-t border-hairline py-3 text-left"
+                className="press-row flex min-h-13 w-full items-center justify-between gap-3 border-t border-edge py-3 text-left"
               >
-                <span className="text-caption text-stone-500">
+                <span className="text-caption text-ink-2">
                   {hidden} older recording{hidden === 1 ? "" : "s"},{" "}
                   {/* The date holds together: at 320 "5" ended a line
                       over a lone "Oct". */}
@@ -383,7 +383,7 @@ export default function HistoryPage() {
                 </span>
                 {/* The mark carries the tier (#280), as the door with its
                     word: the row is the door itself. */}
-                <PremiumDoor className="shrink-0 font-display text-link text-plum-700">Premium</PremiumDoor>
+                <PremiumDoor className="shrink-0 font-display text-link text-royal-ink">Premium</PremiumDoor>
               </button>
             )}
           </div>

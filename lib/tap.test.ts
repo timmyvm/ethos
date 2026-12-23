@@ -65,8 +65,8 @@ describe("the tap on the page is ink", () => {
   });
 
   it("is ink with the ground's colour for its word, in both themes", () => {
-    expect(block("  .tap")).toContain("background-color: var(--color-ink);");
-    expect(block("  .tap")).toContain("color: var(--color-ground);");
+    expect(block("  .tap")).toContain("background-color: var(--ink);");
+    expect(block("  .tap")).toContain("color: var(--ground);");
     expect(ratio(token(css, "ink"), token(css, "ground"))).toBeGreaterThanOrEqual(7);
     expect(ratio(token(darkRoot, "ink"), token(darkRoot, "ground"))).toBeGreaterThanOrEqual(7);
   });
@@ -79,8 +79,8 @@ describe("the tap on the page is ink", () => {
   });
 
   it("still steps back to the one waiting look", () => {
-    expect(DISABLED_CLASS).toContain("disabled:!bg-surface");
-    expect(DISABLED_CLASS).toContain("aria-disabled:!text-stone-400");
+    expect(DISABLED_CLASS).toContain("disabled:!bg-well");
+    expect(DISABLED_CLASS).toContain("aria-disabled:!text-ink-2");
   });
 
   it("leaves no terracotta fill on any screen but Stop's", () => {
@@ -98,7 +98,7 @@ describe("the tap on the page is ink", () => {
     for (const file of files) expect(code(file), file).not.toMatch(/bg-terracotta-500/);
     const recording = code("app/rep/page.tsx");
     // Record is ink; the take in progress keeps its red.
-    expect(recording).toMatch(/\? "bg-terracotta-600 text-cream"\s*: "rec-wait tap"/);
+    expect(recording).toMatch(/\? "bg-bad text-white"\s*: "rec-wait tap"/);
     expect(recording.match(/bg-terracotta-600/g)).toHaveLength(1);
   });
 });
@@ -179,7 +179,7 @@ describe("the tap that moves you on carries its arrow", () => {
 
   it("draws the disc in the word's colour and the arrow in the fill's, so it turns with the theme", () => {
     expect(block("  .tap-arrow-disc")).toContain("background-color: currentColor;");
-    expect(block("  .tap-arrow-disc > svg")).toContain("color: var(--color-ink);");
+    expect(block("  .tap-arrow-disc > svg")).toContain("color: var(--ink);");
     expect(block("  .tap-tonal .tap-arrow-disc > svg")).toContain("color: var(--tap-tint, #ffffff);");
   });
 

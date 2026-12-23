@@ -76,13 +76,13 @@ describe("a lesson's own screen draws its object's one file, kept offline (#448)
 describe("terracotta is the tap's (#448)", () => {
   it("the recorder's last ten seconds warn in rust", () => {
     const rep = readFileSync("app/rep/page.tsx", "utf8");
-    expect(rep).toMatch(/config\.maxSeconds - seconds <= 10 \? "text-rust" : ""/);
+    expect(rep).toMatch(/config\.maxSeconds - seconds <= 10 \? "text-bad-ink" : ""/);
   });
 
   it("Hostile's live dot and its word are rust", () => {
     const hostile = readFileSync("app/hostile/page.tsx", "utf8");
-    expect(hostile).toContain('className="h-2.5 w-2.5 rounded-full bg-rust"');
-    expect(hostile).toContain('className="label-micro !text-rust"');
+    expect(hostile).toContain('className="h-2.5 w-2.5 rounded-full bg-bad"');
+    expect(hostile).toContain('className="label-micro !text-bad-ink"');
     expect(hostile).not.toMatch(/bg-terracotta-700|!text-terracotta-700/);
   });
 });

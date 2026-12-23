@@ -385,7 +385,7 @@ describe("the Shop's owned pose", () => {
   it("says what to do once: the button, not the blurb over it as well", () => {
     const page = readFileSync("app/shop/page.tsx", "utf8");
     // The blurb is drawn for a pose still for sale, never over the wear button.
-    expect(page).toMatch(/\{isOwned \? null : \(\s*<p className="mt-1 text-caption text-pretty text-stone-500">\s*\{item\.blurb\}/);
+    expect(page).toMatch(/\{isOwned \? null : \(\s*<p className="mt-1 text-caption text-pretty text-ink-2">\s*\{item\.blurb\}/);
     expect(page.match(/\{item\.blurb\}/g)?.length).toBe(1);
     expect(SHOP_PICTURE.wear).toBe(SHOP_PICTURE.blurb.replace(/\.$/, ""));
   });

@@ -78,7 +78,7 @@ export function AnswerPicker<T extends string>({
       </Section>
       <div className="mt-2 min-h-5 px-4">
         {save === "saving" && (
-          <p role="status" className="text-caption text-stone-500">
+          <p role="status" className="text-caption text-ink-2">
             Saving
           </p>
         )}

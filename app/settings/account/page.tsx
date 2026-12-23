@@ -218,11 +218,11 @@ export default function AccountPage() {
               />
             ) : (
               <div ref={confirmCard} className="group-row scroll-mb-[var(--nav-clear)] scroll-mt-16 py-4">
-                <p className="text-read text-pretty text-stone-800">
+                <p className="text-read text-pretty text-ink">
                   Every device signed in to <span className="font-semibold text-ink [overflow-wrap:anywhere]">{account.email}</span> signs out, this one too. Your recordings stay on your account.
                 </p>
                 {leaveError && (
-                  <p role="alert" className="mt-2 text-caption font-semibold text-rust">
+                  <p role="alert" className="mt-2 text-caption font-semibold text-bad-ink">
                     {leaveError}
                   </p>
                 )}
@@ -269,7 +269,7 @@ function DeleteRow({ bills }: { bills: boolean | null }) {
     <Section footer={bills ? APPLE_BILLING.account : undefined}>
       <Link
         href="/settings/data?delete=1"
-        className="group-row press-row font-display flex w-full items-center justify-center text-center text-row text-destructive"
+        className="group-row press-row font-display flex w-full items-center justify-center text-center text-row text-bad-ink"
       >
         Delete account
       </Link>

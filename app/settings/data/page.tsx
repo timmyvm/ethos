@@ -367,19 +367,19 @@ export default function DataPage() {
       <main className="flex min-h-dvh flex-col items-center justify-center px-8 pb-[var(--nav-clear)] text-center">
         <Image src="/demos-asleep.webp" alt="" width={160} height={160} className="demos w-[160px]" />
         <h1 className="font-display mt-5 text-title font-extrabold">All gone</h1>
-        <p className="mt-2 max-w-[280px] text-body text-pretty text-stone-500">
+        <p className="mt-2 max-w-[280px] text-body text-pretty text-ink-2">
           {hadPlan && "Plan ended. "}Recordings, scores, streaks, account: deleted. Thanks for speaking with us.
         </p>
         {bills && (
           <>
-            <p className="mt-3 max-w-[280px] text-body text-pretty text-stone-800">{DATA_COPY.apple.bills}</p>
-            <button type="button" onClick={() => void openAppleSubscriptions()} className="text-link mt-5 text-terracotta-700">
+            <p className="mt-3 max-w-[280px] text-body text-pretty text-ink">{DATA_COPY.apple.bills}</p>
+            <button type="button" onClick={() => void openAppleSubscriptions()} className="text-link mt-5 text-go-ink">
               {DATA_COPY.apple.manage}
             </button>
           </>
         )}
         {/* 28 apart, so the two links' 44px hit areas never meet. */}
-        <Link href="/about" className={`text-link text-terracotta-700 ${bills ? "mt-7" : "mt-6"}`}>
+        <Link href="/about" className={`text-link text-go-ink ${bills ? "mt-7" : "mt-6"}`}>
           The door stays open
         </Link>
       </main>
@@ -429,7 +429,7 @@ export default function DataPage() {
           <div className="group-row">
             <div className="flex items-baseline justify-between gap-3">
               <span className="font-display min-w-0 text-row text-pretty">{DATA_COPY.ai.who}</span>
-              <span className="shrink-0 text-row font-normal text-stone-500">
+              <span className="shrink-0 text-row font-normal text-ink-2">
                 {consent ? DATA_COPY.ai.allowed : DATA_COPY.ai.notAllowed}
               </span>
             </div>
@@ -504,11 +504,11 @@ export default function DataPage() {
           <ActionRow buttonRef={wipeDoor} label="Delete my recordings" tone="destructive" onClick={askWipe} center />
         ) : (
           <div ref={wipeCard} className="group-row scroll-mb-[var(--nav-clear)] scroll-mt-16 py-4">
-            <p className="text-read text-pretty text-stone-800">
+            <p className="text-read text-pretty text-ink">
               Every recording goes, with its audio, transcript and scores. Saved words stay. Your streak, stars and Ethos score start again from your next one.
             </p>
             {wipeError && (
-              <p role="alert" className="mt-2 text-caption font-semibold text-rust">
+              <p role="alert" className="mt-2 text-caption font-semibold text-bad-ink">
                 {wipeError}
               </p>
             )}
@@ -516,7 +516,7 @@ export default function DataPage() {
               <button ref={wipeKeep} type="button" onClick={keepRecordings} disabled={wiping === "busy"} className={`${CONFIRM_BUTTON} bg-ground`}>
                 Keep them
               </button>
-              <button type="button" onClick={() => void wipe()} disabled={wiping === "busy"} className={`${CONFIRM_BUTTON} bg-ground text-destructive`}>
+              <button type="button" onClick={() => void wipe()} disabled={wiping === "busy"} className={`${CONFIRM_BUTTON} bg-ground text-bad-ink`}>
                 {wiping === "busy" ? "Deleting…" : "Delete recordings"}
               </button>
             </div>
@@ -543,7 +543,7 @@ export default function DataPage() {
                 ref={deleteDoor}
                 type="button"
                 onClick={armDelete}
-                className="group-row press-row font-display w-full text-center text-row text-destructive"
+                className="group-row press-row font-display w-full text-center text-row text-bad-ink"
               >
                 Delete my account
               </button>
@@ -552,19 +552,19 @@ export default function DataPage() {
           </>
         ) : (
           <div ref={confirmCard} className="card scroll-mb-[var(--nav-clear)] scroll-mt-16 p-4">
-            <p className="text-read text-pretty text-stone-800">
+            <p className="text-read text-pretty text-ink">
               This permanently deletes your account and every recording, transcript, score and streak.
             </p>
-            {deleteLine && <p className="mt-2 text-read text-pretty text-stone-800">{deleteLine}</p>}
+            {deleteLine && <p className="mt-2 text-read text-pretty text-ink">{deleteLine}</p>}
             {bills && (
               <>
-                <p data-apple-bills className="mt-2 text-read text-pretty text-stone-800">
+                <p data-apple-bills className="mt-2 text-read text-pretty text-ink">
                   {DATA_COPY.apple.bills}
                 </p>
                 <button
                   type="button"
                   onClick={() => void openAppleSubscriptions()}
-                  className="text-link mt-1 text-terracotta-700"
+                  className="text-link mt-1 text-go-ink"
                 >
                   {DATA_COPY.apple.manage}
                 </button>
@@ -593,19 +593,19 @@ export default function DataPage() {
               className={`${INPUT_CLASS} mt-1.5`}
             />
             {deleteError && (
-              <p role="alert" className="mt-2 text-caption font-semibold text-rust">
+              <p role="alert" className="mt-2 text-caption font-semibold text-bad-ink">
                 {deleteError}
               </p>
             )}
             <div className="mt-3 flex gap-2">
-              <button type="button" onClick={disarmDelete} disabled={deleting} className={`${CONFIRM_BUTTON} bg-surface`}>
+              <button type="button" onClick={disarmDelete} disabled={deleting} className={`${CONFIRM_BUTTON} bg-well`}>
                 Keep it
               </button>
               <button
                 type="button"
                 onClick={() => void runDelete()}
                 disabled={confirmText.trim() !== "DELETE" || deleting}
-                className={`${CONFIRM_BUTTON} bg-surface text-destructive`}
+                className={`${CONFIRM_BUTTON} bg-well text-bad-ink`}
               >
                 {deleting ? "Deleting…" : "Delete everything"}
               </button>
@@ -620,7 +620,7 @@ export default function DataPage() {
 /** The download row's mark on the web. */
 function DownloadGlyph() {
   return (
-    <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-stone-400">
+    <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-ink-2">
       <path d="M12 4v11" />
       <path d="m7.5 10.5 4.5 4.5 4.5-4.5" />
       <path d="M5 19.5h14" />
@@ -631,7 +631,7 @@ function DownloadGlyph() {
 /** The app's mark: the file leaves through the share sheet, so the row wears its glyph. */
 function ShareGlyph() {
   return (
-    <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-stone-400">
+    <svg aria-hidden width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-ink-2">
       <path d="M12 3.5v11" />
       <path d="m8 7.5 4-4 4 4" />
       <path d="M8.5 10.5H7a1.5 1.5 0 0 0-1.5 1.5v7A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5-1.5v-7a1.5 1.5 0 0 0-1.5-1.5h-1.5" />

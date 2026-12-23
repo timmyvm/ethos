@@ -185,9 +185,9 @@ export default function CallbackPage() {
     state.at === "ok" && state.onboard && !landing ? { href: INTRO_PATH, label: "Next" } : onwardLink(next);
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center px-5 text-center">
+    <main className="flex min-h-dvh flex-col items-center justify-center px-4 text-center">
       {state.at === "waiting" && (
-        <p className="text-body text-stone-500" aria-live="polite">
+        <p className="text-body text-ink-2" aria-live="polite">
           {viaGoogle ? "Signing you in…" : "Confirming…"}
         </p>
       )}
@@ -198,7 +198,7 @@ export default function CallbackPage() {
         <>
           <DemosArt pose="celebrate" size={140} />
           <h1 className="font-display mt-6 text-title">{FROM_APP_COPY.title}</h1>
-          <p className="mt-3 max-w-[300px] text-body leading-relaxed text-stone-500 text-pretty">{FROM_APP_COPY.line}</p>
+          <p className="mt-3 max-w-[300px] text-body leading-relaxed text-ink-2 text-pretty">{FROM_APP_COPY.line}</p>
         </>
       )}
 
@@ -210,7 +210,7 @@ export default function CallbackPage() {
           <h1 className="font-display mt-6 text-title">
             {landing?.kind === "email" ? "Email changed" : landing?.kind === "google" ? "Google is linked" : <>You&apos;re in</>}
           </h1>
-          <p className="mt-3 max-w-[300px] text-body leading-relaxed text-stone-500">
+          <p className="mt-3 max-w-[300px] text-body leading-relaxed text-ink-2">
             {landing?.kind === "email"
               ? state.email
                 ? `${state.email} is your email now.`
@@ -234,7 +234,7 @@ export default function CallbackPage() {
         <>
           <GoogleTile />
           <h1 className="font-display mt-5 text-title">Google didn&apos;t link</h1>
-          <p className="mt-3 max-w-[300px] text-body leading-relaxed text-stone-500">Nothing changed on this account.</p>
+          <p className="mt-3 max-w-[300px] text-body leading-relaxed text-ink-2">Nothing changed on this account.</p>
           <Link href={SETTINGS_ACCOUNT} className={`${ACTION_CLASS} mt-7 max-w-[320px]`}>
             Back to Account
           </Link>
@@ -246,7 +246,7 @@ export default function CallbackPage() {
           <h1 className="font-display mt-5 text-title">
             Google sign-in didn&apos;t finish
           </h1>
-          <p className="mt-3 max-w-[300px] text-body leading-relaxed text-stone-500">
+          <p className="mt-3 max-w-[300px] text-body leading-relaxed text-ink-2">
             Nothing changed on this device.
           </p>
           <Link
@@ -270,7 +270,7 @@ export default function CallbackPage() {
         <>
           <GoogleTile />
           <h1 className="font-display mt-5 text-title text-balance">That Google account has its own Ethos account</h1>
-          <p className="mt-3 max-w-[300px] text-body leading-relaxed text-stone-500 text-pretty">
+          <p className="mt-3 max-w-[300px] text-body leading-relaxed text-ink-2 text-pretty">
             Nothing changed on this one. Link a different Google account, or keep signing in with your email.
           </p>
           <Link href={SETTINGS_ACCOUNT} className={`${ACTION_CLASS} mt-7 max-w-[320px]`}>
@@ -283,7 +283,7 @@ export default function CallbackPage() {
       {state.at === "half" && (
         <>
           <h1 className="font-display text-title">One more link</h1>
-          <p className="mt-3 max-w-[300px] text-body leading-relaxed text-stone-500 text-pretty">
+          <p className="mt-3 max-w-[300px] text-body leading-relaxed text-ink-2 text-pretty">
             That address is confirmed. Open the link sent to the other one, and your email changes.
           </p>
           <Link href={SETTINGS_ACCOUNT} className={`${ACTION_CLASS} mt-7 max-w-[320px]`}>
@@ -295,7 +295,7 @@ export default function CallbackPage() {
       {state.at === "stale" && (
         <>
           <h1 className="font-display text-title">That link has expired</h1>
-          <p className="mt-3 max-w-[300px] text-body leading-relaxed text-stone-500">
+          <p className="mt-3 max-w-[300px] text-body leading-relaxed text-ink-2">
             Links work once. If you&apos;ve already confirmed, sign in.
           </p>
           <Link href="/signin" className={`${ACTION_CLASS} mt-7 max-w-[320px]`}>
@@ -331,7 +331,7 @@ function Taken({ attempt, next }: { attempt: OAuthAttempt | null; next: string |
       <h1 className="font-display mt-5 text-title text-balance">
         That Google account already has Ethos
       </h1>
-      <p className="mt-3 max-w-[300px] text-body leading-relaxed text-stone-500 text-pretty">
+      <p className="mt-3 max-w-[300px] text-body leading-relaxed text-ink-2 text-pretty">
         {held > 0
           ? `Signing in to it leaves your ${held} recording${held === 1 ? "" : "s"} on this device.`
           : "Sign in with it."}
@@ -354,7 +354,7 @@ function Taken({ attempt, next }: { attempt: OAuthAttempt | null; next: string |
       {[google.error, apple.error].map(
         (line) =>
           line && (
-            <p key={line} role="alert" className="mt-3 max-w-[300px] text-caption text-rust">
+            <p key={line} role="alert" className="mt-3 max-w-[300px] text-caption text-bad-ink">
               {line}
             </p>
           )
@@ -377,7 +377,7 @@ function GoogleTile() {
   return (
     <span
       aria-hidden
-      className="elev-1 flex h-14 w-14 items-center justify-center rounded-card border border-card-edge bg-raised"
+      className="flex h-14 w-14 items-center justify-center rounded-card border border-edge bg-ground"
     >
       <GoogleMark size={26} />
     </span>

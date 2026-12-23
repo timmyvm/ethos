@@ -139,7 +139,7 @@ function Progress({
             <span
               data-progress-label
               className={`whitespace-nowrap text-link tabular-nums ${
-                done >= total ? "font-semibold text-ink" : "font-medium text-stone-500"
+                done >= total ? "font-semibold text-ink" : "font-medium text-ink-2"
               }`}
             >
               {label}
@@ -194,7 +194,7 @@ export function LessonRow({
     <Link
       href={`/lessons/${lesson.id}`}
       data-lesson={lesson.id}
-      className="press-row relative -mx-5 flex items-center gap-3.5 px-5 py-3 focus-visible:-outline-offset-3!"
+      className="press-row relative -mx-4 flex items-center gap-3.5 px-4 py-3 focus-visible:-outline-offset-3!"
     >
       <LessonArt lesson={lesson} size={44} />
       <span className="min-w-0 flex-1">

@@ -290,8 +290,8 @@ export function restartWords(n: number): string {
 
 /** The band's word, in the colour it means: sage where earned, ink where it asks for work. */
 const BAND_TEXT: Record<Band, string> = {
-  strong: "text-sage-700",
-  okay: "text-stone-500",
+  strong: "text-good-ink",
+  okay: "text-ink-2",
   work: "text-ink",
 };
 
@@ -326,7 +326,7 @@ function RowDetails({
     <details
       open={open || undefined}
       data-band={scored ? row.band : undefined}
-      className="border-b border-hairline py-3 last-of-type:border-b-0"
+      className="border-b border-edge py-3 last-of-type:border-b-0"
     >
       <summary
         data-trait={trait}
@@ -361,17 +361,17 @@ function RowDetails({
           </span>
           {/* The row says it opens (log-5, recording-12); the chevron
               turns over on open (globals.css, details[open]). */}
-          <span aria-hidden className="disclosure-mark shrink-0 self-center text-stone-400">
+          <span aria-hidden className="disclosure-mark shrink-0 self-center text-ink-2">
             <IconChevron size={14} />
           </span>
         </span>
         {/* The bar, the row's width from its name to its number: sage
             where the row is Strong (earned), the plain neutral where it
             is not. Never terracotta: that is the screen's one tap. */}
-        <span aria-hidden className="mt-2 ml-4 mr-[26px] block h-1.5 overflow-hidden bg-sand">
+        <span aria-hidden className="mt-2 ml-4 mr-[26px] block h-1.5 overflow-hidden bg-off">
           <span
             data-bar
-            className={`block h-full ${strong ? "bg-sage-600" : "bg-bar-plain"} ${fill ? "fill" : ""}`}
+            className={`block h-full ${strong ? "bg-good" : "bg-ink-3"} ${fill ? "fill" : ""}`}
             style={{ width: `${row.score}%` }}
           />
         </span>
@@ -380,11 +380,11 @@ function RowDetails({
           <details> doesn't render it, so it plays on every open and
           never on the page's load. */}
       {detail && (
-        <div className="reveal mt-2 pl-4 text-caption leading-relaxed text-stone-500">
+        <div className="reveal mt-2 pl-4 text-caption leading-relaxed text-ink-2">
           {detail.detail}
-          {trend && <div data-trend className="mt-1 text-stone-600">{trend}</div>}
+          {trend && <div data-trend className="mt-1 text-ink-2">{trend}</div>}
           {detail.moments}
-          {detail.improve && <div className="mt-1 text-stone-600">↳ {detail.improve}</div>}
+          {detail.improve && <div className="mt-1 text-ink-2">↳ {detail.improve}</div>}
         </div>
       )}
     </details>

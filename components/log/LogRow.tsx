@@ -70,25 +70,25 @@ export function LogRow({
   room?: boolean;
 }) {
   const className = `log-row press-row grid w-full grid-cols-[minmax(0,1fr)_auto_8px] items-center gap-x-3.5 py-4 text-left ${
-    first ? "" : "border-t border-hairline"
+    first ? "" : "border-t border-edge"
   } ${arrive ? "arrive" : ""} ${room ? "pr-16" : ""}`;
   const words = (
     <>
       <span className="min-w-0">
         <span className="font-display line-clamp-2 text-read font-semibold leading-snug text-pretty">{title}</span>
-        <span className="mt-1 flex min-w-0 items-center gap-2 text-caption font-medium text-stone-500">{meta}</span>
+        <span className="mt-1 flex min-w-0 items-center gap-2 text-caption font-medium text-ink-2">{meta}</span>
       </span>
       {pending ? (
         /* The waiting dot stands in the number's slot, unless the page stands its Delete there (`room`). */
         <span aria-hidden className="flex w-6 justify-end">
-          {!room && <span className="block size-1.5 rounded-full bg-stone-400" />}
+          {!room && <span className="block size-1.5 rounded-full bg-ink-3" />}
         </span>
       ) : short ? (
-        <span className="text-caption text-stone-500">Too short</span>
+        <span className="text-caption text-ink-2">Too short</span>
       ) : (
         <span
           className={`font-display flex items-center gap-1.5 text-right text-num-s tabular-nums ${
-            best ? "text-sage-800" : ""
+            best ? "text-good-ink" : ""
           }`}
         >
           {best && <StatIcon kind="trophy" size={18} />}
@@ -119,7 +119,7 @@ export function LogRow({
   return (
     <Link href={href} onClick={onOpen} aria-label={label} data-best={best || undefined} className={className}>
       {words}
-      <Disclosure className="justify-self-end text-stone-400" />
+      <Disclosure className="justify-self-end text-ink-2" />
     </Link>
   );
 }
@@ -130,7 +130,7 @@ export function LogRowSkeleton({ first = false, width = "w-3/4" }: { first?: boo
     <div
       aria-hidden
       className={`grid grid-cols-[minmax(0,1fr)_auto_8px] items-center gap-x-3.5 py-4 ${
-        first ? "" : "border-t border-hairline"
+        first ? "" : "border-t border-edge"
       }`}
     >
       <span className="min-w-0">

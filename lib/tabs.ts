@@ -13,13 +13,7 @@
  * beside the markup that draws them, and a test asserts the two lists
  * agree in order.
  */
-export const TAB_HREFS = [
-  "/",
-  "/lessons",
-  "/games",
-  "/history",
-  "/you",
-] as const;
+export const TAB_HREFS = ["/", "/games", "/history", "/you"] as const;
 
 /**
  * Screens off the bar's own routes that still belong to a tab (D16):
@@ -27,6 +21,8 @@ export const TAB_HREFS = [
  * stay lit on both and the bar always says where you are.
  */
 export const TAB_CHILDREN: Readonly<Record<string, (typeof TAB_HREFS)[number]>> = {
+  /* All fifteen lessons are under the record on Today. */
+  "/lessons": "/",
   "/shop": "/you",
   "/settings": "/you",
   /* #442: both drew the bar with nothing lit. Say it better opens from

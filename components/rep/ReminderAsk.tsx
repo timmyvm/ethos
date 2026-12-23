@@ -283,7 +283,7 @@ export function useGlanceReminder({
     words = `${question} ${ASK_COPY.button(label)} ${ASK_COPY.notNow}`;
     /* The hour, as the phone's own picker; `reach` grows its target to 44pt where the glyph is small. */
     const picker = (className: string, size: number, reach = "inset-0") => (
-      <label className={`press relative flex items-center justify-center text-stone-500 focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ink ${className}`}>
+      <label className={`press relative flex items-center justify-center text-ink-2 focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ink ${className}`}>
         <span className="sr-only">{ASK_COPY.picker}</span>
         <IconChevron size={size} />
         <select
@@ -305,7 +305,7 @@ export function useGlanceReminder({
       <div data-reminder-ask className="mt-1.5 flex flex-col items-center font-display [@media(max-height:599px)]:mt-0 [@media(min-height:600px)_and_(max-height:700px)]:mt-1">
         {/* A phone under 700pt keeps the tap and drops the question: the
             tap already says it, and Demos keeps his 88 (the review's floor). */}
-        <p className="font-body text-detail leading-[24px] font-normal text-stone-500 [@media(max-height:700px)]:hidden">{question}</p>
+        <p className="font-body text-detail leading-[24px] font-normal text-ink-2 [@media(max-height:700px)]:hidden">{question}</p>
         <div
           className={`mt-2 flex flex-wrap items-center justify-center gap-x-1 gap-y-1 [@media(max-height:700px)]:mt-0 ${
             compact ? "[@media(max-height:700px)]:hidden" : ""
@@ -314,7 +314,7 @@ export function useGlanceReminder({
           {/* One pill read as one sentence: the tap, and the hour it names
               as a picker (the phone's own wheel), split by a hairline. */}
           <div
-            className={`flex items-stretch overflow-hidden rounded-tap border border-edge bg-surface ${
+            className={`flex items-stretch overflow-hidden rounded-tap border border-edge bg-well ${
               status === "saving" ? "opacity-60" : ""
             }`}
           >
@@ -339,7 +339,7 @@ export function useGlanceReminder({
             type="button"
             onClick={notNow}
             disabled={status === "saving"}
-            className="press min-h-11 whitespace-nowrap rounded-tap px-2 text-link text-stone-500"
+            className="press min-h-11 whitespace-nowrap rounded-tap px-2 text-link text-ink-2"
           >
             {ASK_COPY.notNow}
           </button>
@@ -349,14 +349,14 @@ export function useGlanceReminder({
              his line's grey, each with a 44pt reach of its own. */
           /* On the bubble's own text edge, as its line is (#430 review);
              under 600pt there is no bubble and the line is centred. */
-          <p className={`hidden flex-wrap items-center justify-start gap-x-3 self-stretch [@media(max-height:599px)]:justify-center font-body text-detail leading-[24px] text-stone-500 [@media(max-height:599px)]:leading-[20px] [@media(max-height:700px)]:flex ${status === "saving" ? "opacity-60" : ""}`}>
+          <p className={`hidden flex-wrap items-center justify-start gap-x-3 self-stretch [@media(max-height:599px)]:justify-center font-body text-detail leading-[24px] text-ink-2 [@media(max-height:599px)]:leading-[20px] [@media(max-height:700px)]:flex ${status === "saving" ? "opacity-60" : ""}`}>
             <span className="inline-flex items-center gap-0.5 whitespace-nowrap">
               <button
                 type="button"
                 onClick={remind}
                 disabled={status === "saving"}
                 aria-busy={status === "saving"}
-                className="relative font-semibold text-stone-600 underline underline-offset-2 after:absolute after:-inset-x-1 after:-inset-y-[10px] after:content-['']"
+                className="relative font-semibold text-ink-2 underline underline-offset-2 after:absolute after:-inset-x-1 after:-inset-y-[10px] after:content-['']"
               >
                 {ASK_COPY.button(label)}
               </button>
@@ -367,7 +367,7 @@ export function useGlanceReminder({
               type="button"
               onClick={notNow}
               disabled={status === "saving"}
-              className="relative whitespace-nowrap font-normal text-stone-500 after:absolute after:-inset-x-2 after:-inset-y-[10px] after:content-['']"
+              className="relative whitespace-nowrap font-normal text-ink-2 after:absolute after:-inset-x-2 after:-inset-y-[10px] after:content-['']"
             >
               {ASK_COPY.notNow}
             </button>
@@ -378,7 +378,7 @@ export function useGlanceReminder({
   } else if (status === "saved") {
     words = ASK_COPY.saved(label);
     node = (
-      <p data-reminder-ask role="status" className="mt-0.5 [@media(max-height:700px)]:mt-0 text-detail leading-[24px] font-normal text-stone-500">
+      <p data-reminder-ask role="status" className="mt-0.5 [@media(max-height:700px)]:mt-0 text-detail leading-[24px] font-normal text-ink-2">
         {ASK_COPY.saved(label)}
       </p>
     );
@@ -387,12 +387,12 @@ export function useGlanceReminder({
     /* The cue's own size, so the slot reads as one voice in every state;
        Try again is a new tap, so it can raise the prompt again. */
     node = (
-      <p data-reminder-ask role="alert" className="mt-0.5 [@media(max-height:700px)]:mt-0 text-detail leading-[24px] font-normal text-stone-500">
+      <p data-reminder-ask role="alert" className="mt-0.5 [@media(max-height:700px)]:mt-0 text-detail leading-[24px] font-normal text-ink-2">
         {ASK_COPY.failed}{" "}
         <button
           type="button"
           onClick={remind}
-          className="relative font-semibold text-stone-600 underline underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-[10px] after:content-['']"
+          className="relative font-semibold text-ink-2 underline underline-offset-2 after:absolute after:-inset-x-2 after:-inset-y-[10px] after:content-['']"
         >
           {ASK_COPY.retry}
         </button>
@@ -401,15 +401,15 @@ export function useGlanceReminder({
   } else if (status === "denied") {
     words = deniedLine(setup.ios);
     node = (
-      <p data-reminder-ask role="status" className="mt-0.5 [@media(max-height:700px)]:mt-0 text-detail leading-[24px] font-normal text-pretty text-stone-500">
+      <p data-reminder-ask role="status" className="mt-0.5 [@media(max-height:700px)]:mt-0 text-detail leading-[24px] font-normal text-pretty text-ink-2">
         {deniedLine(setup.ios)}
       </p>
     );
   } else if (status === "install") {
     words = `${ASK_COPY.install} ${ASK_COPY.installSteps}`;
     node = (
-      <p data-reminder-ask className="mt-0.5 [@media(max-height:700px)]:mt-0 text-detail leading-[24px] font-normal text-pretty text-stone-500">
-        {ASK_COPY.install} <span className="font-semibold text-stone-600">{ASK_COPY.installSteps}</span>
+      <p data-reminder-ask className="mt-0.5 [@media(max-height:700px)]:mt-0 text-detail leading-[24px] font-normal text-pretty text-ink-2">
+        {ASK_COPY.install} <span className="font-semibold text-ink-2">{ASK_COPY.installSteps}</span>
       </p>
     );
   }
@@ -456,27 +456,27 @@ function ReminderMoment({
   return (
     <div
       data-reminder-moment
-      className="elev-3 w-full max-w-[430px] rounded-t-sheet bg-raised px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2"
+      className="w-full max-w-[430px] rounded-t-sheet bg-ground px-6 pb-[max(1.25rem,var(--safe-b))] pt-2"
     >
-      <div aria-hidden className="mx-auto h-1 w-10 rounded-full bg-stone-300" />
+      <div aria-hidden className="mx-auto h-1 w-10 rounded-full bg-off" />
       <div className="mt-3 flex justify-center">
         <DemosArt pose="clock" size={120} pop halo={{ tone: "sky", kind: "coin" }} />
       </div>
       <h2 className="font-display mt-4 text-center text-title font-extrabold text-balance">{title}</h2>
-      <p className="mx-auto mt-1.5 max-w-[30ch] text-center text-read text-balance text-stone-600">
+      <p className="mx-auto mt-1.5 max-w-[30ch] text-center text-read text-balance text-ink-2">
         {denied ? deniedLine(ios) : ASK_COPY.momentLine}
       </p>
       {!denied && (
         /* The hour is the field: the window the push comes in, as the
            phone's own wheel. Disabled once it is saving or saved. */
         <label
-          className={`press relative mt-5 flex min-h-14 items-center justify-center gap-1.5 rounded-control border border-edge bg-surface font-display text-detail font-bold focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ink ${
+          className={`press relative mt-5 flex min-h-14 items-center justify-center gap-1.5 rounded-control border border-edge bg-well font-display text-detail font-bold focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ink ${
             saving || status === "saved" ? "opacity-60" : ""
           }`}
         >
           <span className="sr-only">{ASK_COPY.picker}</span>
           <span aria-hidden>{label}</span>
-          <span aria-hidden className="text-stone-500">
+          <span aria-hidden className="text-ink-2">
             <IconChevron size={18} />
           </span>
           <select
@@ -495,7 +495,7 @@ function ReminderMoment({
         </label>
       )}
       {status === "failed" && (
-        <p role="alert" className="mt-3 text-center text-detail text-stone-500">
+        <p role="alert" className="mt-3 text-center text-detail text-ink-2">
           {ASK_COPY.failed}
         </p>
       )}
@@ -528,7 +528,7 @@ function ReminderMoment({
           type="button"
           onClick={close}
           disabled={saving}
-          className={`press mt-1 min-h-11 w-full text-link font-semibold text-stone-500 ${
+          className={`press mt-1 min-h-11 w-full text-link font-semibold text-ink-2 ${
             status === "saved" || denied ? "invisible" : ""
           }`}
         >

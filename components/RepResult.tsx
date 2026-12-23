@@ -832,8 +832,8 @@ export function RepResult({
               </h2>
               <div className="mt-3 flex flex-wrap gap-1.5">
                 {m.fillers.map((f, i) => (
-                  <span key={i} className="rounded-full bg-stone-100 px-2.5 py-1 text-caption text-ink">
-                    {f.word} <span className="tabular-nums text-stone-500">{clock(f.t)}</span>
+                  <span key={i} className="rounded-full bg-well px-2.5 py-1 text-caption text-ink">
+                    {f.word} <span className="tabular-nums text-ink-2">{clock(f.t)}</span>
                   </span>
                 ))}
               </div>
@@ -850,7 +850,7 @@ export function RepResult({
           return coach && (coach.strength || coach.supply) ? (
             <section>
               <h2 className="section-head">Demos&apos;s read</h2>
-              <p className="mt-1 text-caption text-stone-400">
+              <p className="mt-1 text-caption text-ink-2">
                 AI-generated feedback
                 <br />
                 <AiReport where="Results, Demos's read" id={result.repId} />
@@ -858,7 +858,7 @@ export function RepResult({
               {coach.strength && (
                 <div className="mt-3">
                   <h3 className="detail-head">{WENT_WELL}</h3>
-                  <p data-coach-strength className="mt-1 text-body text-stone-600 text-pretty">
+                  <p data-coach-strength className="mt-1 text-body text-ink-2 text-pretty">
                     {coach.strength}
                   </p>
                 </div>
@@ -871,7 +871,7 @@ export function RepResult({
                       second line reads "→ an impossible week", never an
                       arrow left at the end of the first. */}
                   <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-body">
-                    <span className="text-stone-500 line-through">
+                    <span className="text-ink-2 line-through">
                       <SwapFrom />
                       {coach.supply.original}
                     </span>
@@ -881,7 +881,7 @@ export function RepResult({
                         width="16"
                         height="16"
                         viewBox="0 0 16 16"
-                        className="shrink-0 text-stone-400"
+                        className="shrink-0 text-ink-2"
                         fill="none"
                         stroke="currentColor"
                         strokeWidth="1.75"
@@ -896,7 +896,7 @@ export function RepResult({
                       </span>
                     </span>
                   </div>
-                  {coach.supply.note && <p className="mt-1.5 text-caption text-stone-500">{coach.supply.note}</p>}
+                  {coach.supply.note && <p className="mt-1.5 text-caption text-ink-2">{coach.supply.note}</p>}
                   {sayDoor}
                 </div>
               )}
@@ -906,7 +906,7 @@ export function RepResult({
           /* A measured fact, both halves (the review: the streak line was
              gone everywhere on a capped take). */
           return (
-            <p className="text-body text-stone-500">{CAPPED_SHEET}</p>
+            <p className="text-body text-ink-2">{CAPPED_SHEET}</p>
           );
         case "dimensions":
           /* A take too short to score (P3, S3): its count against the bar
@@ -919,7 +919,7 @@ export function RepResult({
             return (
               <section data-unscored>
                 <h2 className="section-head">{unscoredTitle(m)}</h2>
-                <p className="mt-1 text-caption text-stone-500">{unscoredNote(m)}</p>
+                <p className="mt-1 text-caption text-ink-2">{unscoredNote(m)}</p>
                 <p data-take-length data-take-ledger className="font-display mt-3 text-row">
                   {unscoredLedger(m)}
                 </p>
@@ -933,14 +933,14 @@ export function RepResult({
                   three tiles went and took the length with them). It
                   stays live (#484): one plain fact with its target, not
                   the Log's line of three numbers Timothy struck. */}
-              <p data-take-length className="mt-1 text-caption text-stone-500">
+              <p data-take-length className="mt-1 text-caption text-ink-2">
                 Length {Math.round(m.durationS)}s{lengthNote.startsWith("of ") ? " " : ", "}
                 {lengthNote}
               </p>
               {/* Why there is no Ethos number, where the coach did not run
                   (a capped take says so in its own section). */}
               {!coach && !view.sections.includes("capped") && (
-                <p data-no-index className="mt-1 text-caption text-stone-500">
+                <p data-no-index className="mt-1 text-caption text-ink-2">
                   {NO_INDEX_LINE}
                 </p>
               )}
@@ -1059,11 +1059,11 @@ export function RepResult({
                   <span className="font-display text-num-xl tabular-nums">
                     {m.fillerCount}
                   </span>
-                  <span className="text-body font-normal text-stone-500">
+                  <span className="text-body font-normal text-ink-2">
                     filler{m.fillerCount === 1 ? "" : "s"}
                   </span>
                 </div>
-                <p className="mt-2 font-display text-body font-bold text-stone-500">
+                <p className="mt-2 font-display text-body font-bold text-ink-2">
                   {m.fillersPerMin} a minute
                 </p>
               </>
@@ -1086,7 +1086,7 @@ export function RepResult({
             {/* An upload that is the first take under #476 (#491): the
                 glance's line, under the number and its delta, once. */}
             {rulesNote && delta !== null && (
-              <p data-rules-note className="mt-2 text-caption text-balance text-stone-500">
+              <p data-rules-note className="mt-2 text-caption text-balance text-ink-2">
                 {rulesNote}
               </p>
             )}
@@ -1102,7 +1102,7 @@ export function RepResult({
               <div className="text-body font-semibold">
                 filler{m.fillerCount === 1 ? "" : "s"}
               </div>
-              <div className="text-caption text-stone-500">
+              <div className="text-caption text-ink-2">
                 {m.fillersPerMin} a minute
               </div>
             </div>
@@ -1202,7 +1202,7 @@ export function RepResult({
           {!lineInRoom && bubble("up", "mt-3 w-full text-left")}
           {coach && (
             <p
-              className={`mt-2 text-center text-caption text-stone-400 ${waiting ? "invisible" : timed ? "arrive" : ""}`}
+              className={`mt-2 text-center text-caption text-ink-2 ${waiting ? "invisible" : timed ? "arrive" : ""}`}
               style={timed && !waiting ? ({ animationDelay: `${bubbleAt}ms` } as CSSProperties) : undefined}
             >
               AI-generated feedback
@@ -1269,7 +1269,7 @@ export function RepResult({
               ) : (
                 <>
                   {parts.read && <p className="text-balance">{parts.read}</p>}
-                  <p className={parts.read ? "mt-2.5 border-t border-hairline pt-2.5" : undefined}>
+                  <p className={parts.read ? "mt-2.5 border-t border-edge pt-2.5" : undefined}>
                     <span className="eyebrow block">Tomorrow</span>
                     <span className="mt-0.5 block font-semibold text-balance">{parts.tomorrow}</span>
                   </p>
@@ -1277,7 +1277,7 @@ export function RepResult({
               )}
             </SpeechBubble>
             {coach && (
-              <p className="mt-2 pl-1 text-caption text-stone-400">
+              <p className="mt-2 pl-1 text-caption text-ink-2">
                 AI-generated feedback
                 <br />
                 <AiReport where="Results, Tomorrow" id={result.repId} />
@@ -1312,7 +1312,7 @@ export function RepResult({
               still marks every pause on its track. Where the coach did
               not run, one line says why the top shows no Ethos number. */}
           {!coach && (
-            <p data-no-index className="mt-1 text-caption text-stone-500">
+            <p data-no-index className="mt-1 text-caption text-ink-2">
               {/* A capped take says why it has no number, never that Demos skipped it (#542). */}
               {result.capped ? CAPPED_PAST : NO_INDEX_LINE}
             </p>
@@ -1345,10 +1345,10 @@ export function RepResult({
             {m.fillers.map((f, i) => (
               <span
                 key={i}
-                className="rounded-full bg-stone-100 px-2.5 py-1 text-caption text-ink"
+                className="rounded-full bg-well px-2.5 py-1 text-caption text-ink"
               >
                 {f.word}{" "}
-                <span className="tabular-nums text-stone-500">{clock(f.t)}</span>
+                <span className="tabular-nums text-ink-2">{clock(f.t)}</span>
               </span>
             ))}
           </div>
@@ -1359,7 +1359,7 @@ export function RepResult({
           since it is a claim about the words below. Labelled for what it
           is (#484): "Kept:" failed the two-second test. */}
       {show("words") && coach?.strength && (
-        <p data-coach-strength className="mt-7 text-body text-stone-600 text-pretty">
+        <p data-coach-strength className="mt-7 text-body text-ink-2 text-pretty">
           <span className="font-semibold text-ink">{WENT_WELL}:</span> {coach.strength}
         </p>
       )}
@@ -1368,7 +1368,7 @@ export function RepResult({
         <section className="mt-7">
           <h2 className="section-head">Say this instead</h2>
           <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-body">
-            <span className="text-stone-500 line-through">
+            <span className="text-ink-2 line-through">
               <SwapFrom />
               {coach.supply.original}
             </span>
@@ -1379,7 +1379,7 @@ export function RepResult({
                 width="16"
                 height="16"
                 viewBox="0 0 16 16"
-                className="shrink-0 text-stone-400"
+                className="shrink-0 text-ink-2"
                 fill="none"
                 stroke="currentColor"
                 strokeWidth="1.75"
@@ -1395,7 +1395,7 @@ export function RepResult({
             </span>
           </div>
           {coach.supply.note && (
-            <p className="mt-1.5 text-caption text-stone-500">
+            <p className="mt-1.5 text-caption text-ink-2">
               {coach.supply.note}
             </p>
           )}
@@ -1469,7 +1469,7 @@ function Delta({
   if (delta !== null && delta !== 0) {
     /* Under your line, or under your last boss, is plain ink as #532 has
        it: a comparison you set yourself is a number, never a warning. */
-    const tone = delta > 0 ? "text-sage-700" : line || against ? "text-ink" : "text-rust";
+    const tone = delta > 0 ? "text-good-ink" : line || against ? "text-ink" : "text-bad-ink";
     return (
       <p className={`${size} tabular-nums ${tone} ${className}`}>
         <Trend delta={delta} against={line ? lineWords(delta) : (against ?? (boss ? "on last week's boss" : "since last time"))} />
@@ -1477,10 +1477,10 @@ function Delta({
     );
   }
   if (delta === null && first) {
-    return <p className={`${size} text-sage-700 ${className}`}>{FIRST_BOSS}</p>;
+    return <p className={`${size} text-good-ink ${className}`}>{FIRST_BOSS}</p>;
   }
   if (delta === null && baseline) {
-    return <p className={`${size} text-stone-500 ${className}`}>{DAY_ZERO}</p>;
+    return <p className={`${size} text-ink-2 ${className}`}>{DAY_ZERO}</p>;
   }
   return null;
 }
@@ -1507,7 +1507,7 @@ function NotScored({ metrics: m, centred = false, ledger = false }: { metrics: R
         </span>
       )}
       <h2 className={`font-display text-title ${centred ? "mt-5" : ""}`}>{unscoredTitle(m)}</h2>
-      <p className="mt-2 text-body text-stone-500 text-pretty">{unscoredNote(m)}</p>
+      <p className="mt-2 text-body text-ink-2 text-pretty">{unscoredNote(m)}</p>
       {ledger && (
         <p data-take-ledger className="font-display mt-3 text-row">
           {unscoredLedger(m)}
@@ -1739,7 +1739,7 @@ function Glance({
     if (p.earned) {
       /* The count of a carried cue that held (#477): earned, so sage. */
       parts.push(
-        <span key={i} data-glance-held className="font-semibold text-sage-700">
+        <span key={i} data-glance-held className="font-semibold text-good-ink">
           {p.text}
         </span>
       );
@@ -1776,7 +1776,7 @@ function Glance({
       </p>
       {ask ??
         (view.cue && (
-          <p data-glance-cue className="mt-0.5 text-balance text-detail leading-[24px] font-normal text-stone-500">
+          <p data-glance-cue className="mt-0.5 text-balance text-detail leading-[24px] font-normal text-ink-2">
             {view.cue}
           </p>
         ))}
@@ -1988,7 +1988,7 @@ function Glance({
                 still counts (lib/streak.ts). Stone, never sage, and only
                 where the take was stored. */}
             {stored && (
-              <p data-streak-line className="mt-1 text-body font-semibold text-balance text-stone-500">
+              <p data-streak-line className="mt-1 text-body font-semibold text-balance text-ink-2">
                 {KEPT_LINE}
               </p>
             )}
@@ -1998,7 +1998,7 @@ function Glance({
             {stars(m.stars, lead)}
             <div className="mt-4 flex items-baseline justify-center gap-1.5 [@media(max-height:700px)]:mt-2">
               <span className="font-display text-num-xl tabular-nums">{m.fillerCount}</span>
-              <span className="text-body font-normal text-stone-500">filler{m.fillerCount === 1 ? "" : "s"}</span>
+              <span className="text-body font-normal text-ink-2">filler{m.fillerCount === 1 ? "" : "s"}</span>
             </div>
             {cappedNote && <div className="mt-1">{cappedNote}</div>}
           </>
@@ -2009,7 +2009,7 @@ function Glance({
         {comeback && !view.earned && ethosIndex !== null && (
           <p
             data-comeback
-            className={`mt-1 flex items-center gap-1.5 text-body font-semibold text-sage-700 ${comebackClass}`}
+            className={`mt-1 flex items-center gap-1.5 text-body font-semibold text-good-ink ${comebackClass}`}
           >
             <Coin size={18} /> {COMEBACK_LINE}
           </p>
@@ -2017,7 +2017,7 @@ function Glance({
         {view.earned && (
           <p
             data-earned
-            className={`mt-1 text-body font-semibold text-balance ${view.earned.tone === "earned" ? "text-sage-700" : "text-ink"} ${earnedClass}`}
+            className={`mt-1 text-body font-semibold text-balance ${view.earned.tone === "earned" ? "text-good-ink" : "text-ink"} ${earnedClass}`}
           >
             {view.earned.levelUp ? (
               <LevelUpWords pieces={view.earned.levelUp.pieces} pops={timed && has("stamp") ? dots : null} />
@@ -2025,7 +2025,7 @@ function Glance({
               view.earned.text
             )}
             {view.earned.delta ? (
-              <span className={view.earned.delta > 0 ? "text-sage-700" : "text-rust"}>
+              <span className={view.earned.delta > 0 ? "text-good-ink" : "text-bad-ink"}>
                 {" "}
                 <Trend delta={view.earned.delta} />
               </span>
@@ -2091,7 +2091,7 @@ function Glance({
         {view.rulesNote && ethosIndex !== null && (
           <p
             data-rules-note
-            className={`mt-1.5 max-w-[300px] text-caption text-balance text-stone-500 ${counting ? "" : "invisible"}`}
+            className={`mt-1.5 max-w-[300px] text-caption text-balance text-ink-2 ${counting ? "" : "invisible"}`}
           >
             {view.rulesNote}
           </p>
@@ -2205,7 +2205,7 @@ function LevelUpWords({ pieces, pops = null }: { pieces: LevelUpPiece[]; pops?: 
               className={`mr-1.5 inline-flex align-[0.08em]${at !== undefined ? " dot-pop" : ""}`}
               style={at !== undefined ? ({ "--pop-at": `${at}ms` } as CSSProperties) : undefined}
             >
-              <span className={toned ? "trait-dot" : "size-2 shrink-0 rounded-[2px] bg-stone-200"} />
+              <span className={toned ? "trait-dot" : "size-2 shrink-0 rounded-[2px] bg-off"} />
             </span>
             {p.name}
           </span>

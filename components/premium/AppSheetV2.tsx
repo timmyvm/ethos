@@ -548,7 +548,7 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
   const head = (
     <>
       <PremiumMark variant="chip" tone="plum" />
-      <h2 data-look="paywall-v2-headline" className="font-display mt-2.5 text-title text-balance text-cream [@media(max-height:699px)]:mt-1.5">
+      <h2 data-look="paywall-v2-headline" className="font-display mt-2.5 text-title text-balance text-white [@media(max-height:699px)]:mt-1.5">
         {taste && title.includes(". ") ? (
           <>
             <span className="block">{title.slice(0, title.indexOf(". ") + 1)}</span>{" "}
@@ -562,11 +562,11 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
           headline says its own reason, the capped take's is the allowance),
           and only while the sheet sells: once Premium is on it is not theirs. */}
       {!headline && selling && (
-        <p data-look="paywall-allowance" className="mt-1 text-body text-cream/70 [@media(max-height:699px)]:mt-0.5 [@media(max-height:699px)]:text-caption">
+        <p data-look="paywall-allowance" className="mt-1 text-body text-white/70 [@media(max-height:699px)]:mt-0.5 [@media(max-height:699px)]:text-caption">
           {SHEET_V2_COPY.allowance}
         </p>
       )}
-      {taste && <p className="mt-1.5 text-body text-cream/80">{taste}</p>}
+      {taste && <p className="mt-1.5 text-body text-white/80">{taste}</p>}
     </>
   );
   /* What Premium adds: the Log's line waits for the person's count, in its place. */
@@ -623,7 +623,7 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
                 </SpeechBubble>
               </div>
               {inBy && (
-                <p data-look="paywall-cancel-by" className="mt-3 text-center text-link text-balance text-cream/80">
+                <p data-look="paywall-cancel-by" className="mt-3 text-center text-link text-balance text-white/80">
                   {cancelByLine(inBy)}
                 </p>
               )}
@@ -634,7 +634,7 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
               role="status"
               data-look={inLine.look}
               key={inLine.look}
-              className="arrive mt-2 min-h-[2.9em] text-center text-caption leading-relaxed text-balance text-cream/80"
+              className="arrive mt-2 min-h-[2.9em] text-center text-caption leading-relaxed text-balance text-white/80"
             >
               {inLine.text}
             </p>
@@ -647,17 +647,17 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
       case "inPaid":
         /* A paid or unverified purchase: v1's "You're in", moving on by itself. No tap. */
         return (
-          <div role="status" data-look="paywall-youre-in" className="arrive rounded-card bg-cream/10 p-5 text-center">
+          <div role="status" data-look="paywall-youre-in" className="arrive rounded-card bg-white/10 p-5 text-center">
             <div className="font-display text-title">{PAYWALL_COPY.unlockedTitle}</div>
-            <p className="mt-1 text-caption text-cream/70">{PAYWALL_COPY.unlockedLine}</p>
+            <p className="mt-1 text-caption text-white/70">{PAYWALL_COPY.unlockedLine}</p>
           </div>
         );
       case "have":
         return (
           <>
-            <div role="status" data-look="paywall-youre-in" className="arrive rounded-card bg-cream/10 p-5 text-center">
+            <div role="status" data-look="paywall-youre-in" className="arrive rounded-card bg-white/10 p-5 text-center">
               <div className="font-display text-title">{PAYWALL_COPY.unlockedTitle}</div>
-              <p className="mt-1 text-caption text-cream/70">{STORE_COPY.have}</p>
+              <p className="mt-1 text-caption text-white/70">{STORE_COPY.have}</p>
             </div>
             <SheetDone onClose={onClose} className={`${ACTION_TONAL_CLASS} mt-3`} />
           </>
@@ -668,7 +668,7 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
             <p
               ref={note}
               tabIndex={-1}
-              className="arrive rounded-control bg-cream/10 p-4 text-body leading-snug text-cream/85 outline-none!"
+              className="arrive rounded-control bg-white/10 p-4 text-body leading-snug text-white/85 outline-none!"
             >
               {PAYWALL_COPY.needsAccount}
             </p>
@@ -677,23 +677,23 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
             </Link>
             <Link
               href={authHref("signin", here)}
-              className="font-display mt-1 flex min-h-11 w-full items-center justify-center text-link text-cream"
+              className="font-display mt-1 flex min-h-11 w-full items-center justify-center text-link text-white"
             >
               {PAYWALL_COPY.haveAccount}
             </Link>
-            <NotYet onClose={onClose} className="font-display mt-1 min-h-11 w-full text-link text-cream/70" />
+            <NotYet onClose={onClose} className="font-display mt-1 min-h-11 w-full text-link text-white/70" />
           </>
         );
       case "other":
         return (
           <>
-            <p role="status" data-look="paywall-other" className="arrive rounded-control bg-cream/10 p-4 text-body leading-snug text-cream/85">
+            <p role="status" data-look="paywall-other" className="arrive rounded-control bg-white/10 p-4 text-body leading-snug text-white/85">
               {otherAccountLine(otherAccount)}
             </p>
             <Link href={authHref("signin", here)} className={`${ACTION_TONAL_CLASS} mt-3`}>
               {STORE_COPY.signInToIt}
             </Link>
-            <NotYet onClose={onClose} label={STORE_COPY.notNow} className="font-display mt-1 min-h-11 w-full text-link text-cream/70" />
+            <NotYet onClose={onClose} label={STORE_COPY.notNow} className="font-display mt-1 min-h-11 w-full text-link text-white/70" />
           </>
         );
       case "kept":
@@ -704,9 +704,9 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
            it lands again on every Check again that finds it still out. */
         return (
           <div data-look="paywall-kept">
-            <div key={String(keptAgain)} role="status" className="arrive rounded-control bg-cream/10 p-4">
-              <h3 className="font-display text-detail text-balance text-cream">{MONEY_COPY.keptHead}</h3>
-              <p data-look="paywall-store-line" className="mt-1 text-caption leading-relaxed text-pretty text-cream/80">
+            <div key={String(keptAgain)} role="status" className="arrive rounded-control bg-white/10 p-4">
+              <h3 className="font-display text-detail text-balance text-white">{MONEY_COPY.keptHead}</h3>
+              <p data-look="paywall-store-line" className="mt-1 text-caption leading-relaxed text-pretty text-white/80">
                 {MONEY_COPY.kept}
               </p>
             </div>
@@ -735,9 +735,9 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
            second purchase is never invited. */
         return (
           <div data-look="paywall-refused">
-            <div role="alert" className="arrive rounded-control bg-cream/10 p-4">
-              <h3 className="font-display text-detail text-balance text-cream">{MONEY_COPY.refusedHead}</h3>
-              <p data-look="paywall-store-line" className="mt-1 text-caption leading-relaxed text-pretty text-cream/80">
+            <div role="alert" className="arrive rounded-control bg-white/10 p-4">
+              <h3 className="font-display text-detail text-balance text-white">{MONEY_COPY.refusedHead}</h3>
+              <p data-look="paywall-store-line" className="mt-1 text-caption leading-relaxed text-pretty text-white/80">
                 {MONEY_COPY.refused}
               </p>
             </div>
@@ -759,9 +759,9 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
             {reassure && (
               <p
                 data-look="paywall-no-payment"
-                className="mb-2.5 flex items-center justify-center gap-1.5 text-caption font-semibold text-cream [@media(max-height:699px)]:mb-2"
+                className="mb-2.5 flex items-center justify-center gap-1.5 text-caption font-semibold text-white [@media(max-height:699px)]:mb-2"
               >
-                <span aria-hidden className="text-cream">
+                <span aria-hidden className="text-white">
                   <IconCheck size={14} />
                 </span>
                 {SHEET_V2_COPY.noPaymentNow}
@@ -804,7 +804,7 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
             ) : loading ? (
               <div aria-hidden data-look="paywall-terms-hold" className="mt-2 flex h-[2.7em] flex-col items-center justify-around text-link">
                 {TERMS_BARS.map((w) => (
-                  <span key={w} className={`block h-[0.8em] rounded-[4px] bg-cream/15 motion-safe:animate-pulse ${w}`} />
+                  <span key={w} className={`block h-[0.8em] rounded-[4px] bg-white/15 motion-safe:animate-pulse ${w}`} />
                 ))}
               </div>
             ) : null}
@@ -859,10 +859,10 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
     <Overlay label="Premium" onClose={close} onLeave={attempts.abandon} className="w-full max-w-[430px]">
       <div
         data-look="paywall-v2"
-        className="card-premium paywall-glow flex max-h-[calc(100dvh-max(1rem,env(safe-area-inset-top)))] w-full max-w-[430px] flex-col overflow-hidden rounded-t-sheet text-cream"
+        className="card-premium paywall-glow flex max-h-[calc(100dvh-max(1rem,var(--safe-t)))] w-full max-w-[430px] flex-col overflow-hidden rounded-t-sheet text-white"
       >
         <div className="shrink-0 px-6 pt-4">
-          <div aria-hidden className={`mx-auto h-1 w-10 rounded-full bg-cream/30 ${headStays ? "mb-4 [@media(max-height:699px)]:mb-2.5" : "mb-3"}`} />
+          <div aria-hidden className={`mx-auto h-1 w-10 rounded-full bg-white/30 ${headStays ? "mb-4 [@media(max-height:699px)]:mb-2.5" : "mb-3"}`} />
           {headStays && head}
         </div>
         <div
@@ -886,13 +886,13 @@ export function AppSheetV2({ headline, taste, onClose, onUnlocked, returnTo }: P
           {kind !== "kept" && kind !== "refused" && <Questions worth={worth} refund={refund} third={third} />}
           {/* The mantra, where the shelf says no other negation (COPY-RULES: one a screen). */}
           {!reassure && (
-            <p className="mt-5 text-caption text-balance text-cream/60">{PAYWALL_COPY.closing}</p>
+            <p className="mt-5 text-caption text-balance text-white/60">{PAYWALL_COPY.closing}</p>
           )}
         </div>
 
         <div
-          className={`shrink-0 border-t px-6 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] [@media(max-height:699px)]:pt-2.5 ${
-            more ? "border-cream/15" : "border-transparent"
+          className={`shrink-0 border-t px-6 pt-3 pb-[max(1rem,var(--safe-b))] [@media(max-height:699px)]:pt-2.5 ${
+            more ? "border-white/15" : "border-transparent"
           }`}
         >
           <p role="status" className="sr-only">
@@ -942,7 +942,7 @@ function Questions({ worth, refund, third }: { worth: string; refund: Question |
   ];
   return (
     <section data-look="paywall-questions" aria-labelledby={head} className="mt-7">
-      <h3 id={head} className="text-link font-semibold text-cream/70">
+      <h3 id={head} className="text-link font-semibold text-white/70">
         {SHEET_V2_COPY.questions}
       </h3>
       <ul className="mt-1">
@@ -950,8 +950,8 @@ function Questions({ worth, refund, third }: { worth: string; refund: Question |
           row ? (
             <QuestionRow key={row.look} row={row} />
           ) : (
-            <li key={`hold-${i}`} aria-hidden data-look="paywall-q-hold" className="flex min-h-11 items-center border-t border-cream/15">
-              <span className="block h-[0.8em] w-3/5 rounded-[4px] bg-cream/15 text-row motion-safe:animate-pulse" />
+            <li key={`hold-${i}`} aria-hidden data-look="paywall-q-hold" className="flex min-h-11 items-center border-t border-white/15">
+              <span className="block h-[0.8em] w-3/5 rounded-[4px] bg-white/15 text-row motion-safe:animate-pulse" />
             </li>
           )
         )}
@@ -964,7 +964,7 @@ function QuestionRow({ row }: { row: Question }) {
   const [open, setOpen] = useState(false);
   const answer = useId();
   return (
-    <li data-look={`paywall-q-${row.look}`} className="border-t border-cream/15 first:border-t-0">
+    <li data-look={`paywall-q-${row.look}`} className="border-t border-white/15 first:border-t-0">
       <button
         type="button"
         aria-expanded={open}
@@ -972,13 +972,13 @@ function QuestionRow({ row }: { row: Question }) {
         onClick={() => setOpen((o) => !o)}
         className="press-row flex min-h-11 w-full items-center gap-3 py-2.5 text-left"
       >
-        <span className="font-display min-w-0 flex-1 text-row text-cream">{row.q}</span>
+        <span className="font-display min-w-0 flex-1 text-row text-white">{row.q}</span>
         <span className={`dur-base transition-transform ${open ? "rotate-90" : ""}`}>
-          <Disclosure className="text-cream/60" />
+          <Disclosure className="text-white/60" />
         </span>
       </button>
       {open && (
-        <p id={answer} className="reveal pb-3 text-body leading-snug text-pretty text-cream/80">
+        <p id={answer} className="reveal pb-3 text-body leading-snug text-pretty text-white/80">
           {row.a}
         </p>
       )}
@@ -1011,17 +1011,17 @@ function Timeline({ steps }: { steps: TimelineStep[] }) {
             <span
               aria-hidden
               className={`grid size-[22px] shrink-0 place-items-center rounded-full ${
-                i === 0 ? "bg-cream text-[#3c2043]" : "border border-cream/40 text-cream"
+                i === 0 ? "bg-white text-[#3c2043]" : "border border-white/40 text-white"
               }`}
             >
               {s.key === "start" ? <IconCheck size={13} /> : s.key === "cancel" ? <BellGlyph /> : <IconFlag size={12} />}
             </span>
             {i < steps.length - 1 && (
-              <span aria-hidden className={`absolute top-[22px] bottom-0 left-[10px] w-0.5 ${i === 0 ? "bg-cream/70" : "bg-cream/25"}`} />
+              <span aria-hidden className={`absolute top-[22px] bottom-0 left-[10px] w-0.5 ${i === 0 ? "bg-white/70" : "bg-white/25"}`} />
             )}
             <span className="flex min-w-0 flex-1 flex-wrap items-baseline justify-between gap-x-3 pt-px">
-              <span className="font-display text-row text-cream">{s.when}</span>
-              <span className="text-caption text-pretty text-cream/80">{s.what}</span>
+              <span className="font-display text-row text-white">{s.when}</span>
+              <span className="text-caption text-pretty text-white/80">{s.what}</span>
             </span>
           </li>
         ))}
@@ -1036,9 +1036,9 @@ function TimelineHold() {
     <div aria-hidden data-look="paywall-timeline-hold" className="mt-6">
       {[0, 1, 2].map((i) => (
         <div key={i} className="flex items-center gap-3 pb-2 last:pb-0">
-          <span className="size-[22px] shrink-0 rounded-full bg-cream/10" />
-          <span className="block h-3 w-2/5 rounded-[4px] bg-cream/15 motion-safe:animate-pulse" />
-          <span className="ml-auto block h-3 w-1/4 rounded-[4px] bg-cream/10 motion-safe:animate-pulse" />
+          <span className="size-[22px] shrink-0 rounded-full bg-white/10" />
+          <span className="block h-3 w-2/5 rounded-[4px] bg-white/15 motion-safe:animate-pulse" />
+          <span className="ml-auto block h-3 w-1/4 rounded-[4px] bg-white/10 motion-safe:animate-pulse" />
         </div>
       ))}
     </div>
@@ -1069,11 +1069,11 @@ function Benefits({ lines, held, late, className }: { lines: SheetBenefit[]; hel
         const waits = key === "log" && late;
         return (
           <li key={key} className="flex items-center gap-3">
-            <span aria-hidden className="shrink-0 text-cream">
+            <span aria-hidden className="shrink-0 text-white">
               <Glyph size={20} />
             </span>
             <span
-              className={`min-w-0 text-body leading-snug font-medium text-balance text-cream max-[389px]:text-row max-[359px]:text-caption ${waits && held ? "invisible" : ""} ${waits && !held ? "arrive" : ""}`}
+              className={`min-w-0 text-body leading-snug font-medium text-balance text-white max-[389px]:text-row max-[359px]:text-caption ${waits && held ? "invisible" : ""} ${waits && !held ? "arrive" : ""}`}
             >
               {text}
             </span>
@@ -1127,13 +1127,13 @@ function PlanPicker({
   const { getItemProps } = useRovingRadio({ values: ids, value: picked, onChange: onPick });
   return (
     <section data-look="paywall-plans" aria-labelledby={head} className="mt-7 [@media(max-height:699px)]:mt-3.5">
-      <h3 id={head} className="text-link font-semibold text-cream/70">
+      <h3 id={head} className="text-link font-semibold text-white/70">
         {SHEET_V2_COPY.plans}
       </h3>
       {loading ? (
         <div aria-hidden data-look="paywall-plans-hold" className="mt-2 space-y-2 [@media(max-height:699px)]:space-y-1.5">
           {[0, 1, 2].map((i) => (
-            <div key={i} className={`rounded-control border border-cream/15 ${i === 0 ? "h-14" : "h-12"}`} />
+            <div key={i} className={`rounded-control border border-white/15 ${i === 0 ? "h-14" : "h-12"}`} />
           ))}
         </div>
       ) : (
@@ -1157,14 +1157,14 @@ function PlanPicker({
                 {/* The radio's mark: picked, a filled cream disc with the
                     sheet's plum check; otherwise a quiet ring. */}
                 {on ? (
-                  <span aria-hidden className="grid size-[22px] shrink-0 place-items-center rounded-full bg-cream text-[#3c2043]">
+                  <span aria-hidden className="grid size-[22px] shrink-0 place-items-center rounded-full bg-white text-[#3c2043]">
                     <IconCheck size={14} />
                   </span>
                 ) : (
-                  <span aria-hidden className="size-[22px] shrink-0 rounded-full border-2 border-cream/40" />
+                  <span aria-hidden className="size-[22px] shrink-0 rounded-full border-2 border-white/40" />
                 )}
                 <span className="min-w-0 flex-1">
-                  <span className="font-display block text-detail text-cream">{words.name}</span>
+                  <span className="font-display block text-detail text-white">{words.name}</span>
                   {/* The saving stands on the row's top edge, a tab on its
                       ring, so the name, its price a month and the price keep
                       one line each at 320 in any storefront's figures. Lit
@@ -1173,22 +1173,22 @@ function PlanPicker({
                   {badge && (
                     <span
                       data-look="paywall-save"
-                      className="font-display absolute -top-2.5 right-3.5 rounded-full bg-[#8a4a95] px-2 py-px text-suffix text-cream"
+                      className="font-display absolute -top-2.5 right-3.5 rounded-full bg-[#8a4a95] px-2 py-px text-suffix text-white"
                     >
                       {badge}
                     </span>
                   )}
                   {each && (
-                    <span data-look="paywall-per-month" className="block text-caption text-cream/75">
+                    <span data-look="paywall-per-month" className="block text-caption text-white/75">
                       {each}
                     </span>
                   )}
                 </span>
                 <span className="flex shrink-0 flex-wrap items-baseline justify-end gap-x-1 text-right max-[359px]:flex-col max-[359px]:items-end">
-                  <span data-look="paywall-plan-price" className="font-display text-num-s text-cream">
+                  <span data-look="paywall-plan-price" className="font-display text-num-s text-white">
                     {p.displayPrice}
                   </span>
-                  <span className="text-caption text-cream/75">{words.per}</span>
+                  <span className="text-caption text-white/75">{words.per}</span>
                 </span>
               </button>
             );
@@ -1282,7 +1282,7 @@ function MoneyLineView({ line, className = "" }: { line: MoneyLine; className?: 
     <p
       role={line.alert ? "alert" : "status"}
       data-look="paywall-store-line"
-      className={`arrive text-caption leading-relaxed text-pretty text-cream/80 ${className}`}
+      className={`arrive text-caption leading-relaxed text-pretty text-white/80 ${className}`}
     >
       {parts && line.help ? (
         <>
@@ -1306,10 +1306,10 @@ function MoneyLineView({ line, className = "" }: { line: MoneyLine; className?: 
 }
 
 /** A door inside a sentence: the text link in the shelf's cream, underlined so it reads as one where words surround it. */
-const INLINE_LINK = "text-link text-cream underline decoration-cream/45 underline-offset-2";
+const INLINE_LINK = "text-link text-white underline decoration-white/45 underline-offset-2";
 
 /** The link row: a 44px target each, in the shelf's quiet voice (v1's). */
-const STORE_LINK = "font-display inline-flex min-h-11 shrink-0 items-center whitespace-nowrap px-1 text-link text-cream/70 aria-disabled:text-cream/40";
+const STORE_LINK = "font-display inline-flex min-h-11 shrink-0 items-center whitespace-nowrap px-1 text-link text-white/70 aria-disabled:text-white/40";
 
 /** Privacy opens in the system browser's sheet over the app, as the Terms of Use do, so the sheet is still there after. */
 function openOverSheet(e: React.MouseEvent<HTMLAnchorElement>) {

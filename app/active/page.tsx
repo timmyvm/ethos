@@ -98,7 +98,7 @@ export default function ActivePage() {
   const failure = readFailure("Who is active");
 
   return (
-    <main className="px-5 pb-10 pt-7">
+    <main className="px-4 pb-10 pt-7">
       <ScreenHeader title="Active" dated back={{ href: "/", label: "Today" }} />
       {load.kind === "failed" ? (
         <ErrorState
@@ -148,7 +148,7 @@ function Active({
       {/* The guest login's accounts are left out of every count here; when
           their list did not load, the counts may hold them, and that is said. */}
       {guestsUnread && (
-        <p data-guests-unread className="mt-3 text-caption text-stone-500">
+        <p data-guests-unread className="mt-3 text-caption text-ink-2">
           {GUESTS_UNREAD_LINE}
         </p>
       )}
@@ -160,7 +160,7 @@ function Active({
       <section aria-labelledby="active-testers" className="mt-7">
         <div className="flex items-baseline justify-between pr-4">
           <h2 id="active-testers" className="font-display text-lead font-bold">
-            Testers <span className="text-stone-400 tabular-nums">{watched}</span>
+            Testers <span className="text-ink-2 tabular-nums">{watched}</span>
           </h2>
           <span aria-hidden className="flex gap-4">
             <span className="label-data w-10 text-right">Streak</span>
@@ -201,24 +201,24 @@ function NorthStar({ weeks }: { weeks: StarWeek[] | null }) {
       </div>
       <div className="card mt-3 px-4">
         {weeks === null ? (
-          <p className="py-3 text-body text-stone-500">The recordings didn&apos;t load.</p>
+          <p className="py-3 text-body text-ink-2">The recordings didn&apos;t load.</p>
         ) : (
           weeks.map((w) => (
             <div
               key={w.week}
               data-star-week={w.week}
-              className="flex items-center justify-between gap-3 border-b border-hairline py-3 last:border-b-0"
+              className="flex items-center justify-between gap-3 border-b border-edge py-3 last:border-b-0"
             >
               <div className="min-w-0">
                 <div className="font-display text-body font-bold">Week of {weekName(w.week)}</div>
-                <div className="text-caption text-stone-500 tabular-nums">
+                <div className="text-caption text-ink-2 tabular-nums">
                   {w.started === 0
                     ? "No one started"
                     : `${w.started} started${w.due > 0 ? `, ${w.streak} spoke all 14 days` : ""}`}
                 </div>
               </div>
               <div className="shrink-0 text-right font-display text-body font-bold tabular-nums">
-                {w.due === 0 ? (w.started > 0 ? <span className="text-stone-500">Not yet</span> : "—") : w.due >= 5 ? pct(w.back, w.due) : `${w.back} of ${w.due}`}
+                {w.due === 0 ? (w.started > 0 ? <span className="text-ink-2">Not yet</span> : "—") : w.due >= 5 ? pct(w.back, w.due) : `${w.back} of ${w.due}`}
               </div>
             </div>
           ))
@@ -254,17 +254,17 @@ function Takes({ days }: { days: TakeDay[] | null }) {
       </div>
       <div className="card mt-3 px-4">
         {days === null ? (
-          <p className="py-3 text-body text-stone-500">The take log didn&apos;t load.</p>
+          <p className="py-3 text-body text-ink-2">The take log didn&apos;t load.</p>
         ) : (
           days.map((d) => (
             <div
               key={d.day}
               data-take-day={d.day}
-              className="flex items-center justify-between gap-3 border-b border-hairline py-3 last:border-b-0"
+              className="flex items-center justify-between gap-3 border-b border-edge py-3 last:border-b-0"
             >
               <div className="min-w-0">
                 <div className="font-display text-body font-bold">{dayName(d.day)}</div>
-                <div className="text-caption text-stone-500 tabular-nums">
+                <div className="text-caption text-ink-2 tabular-nums">
                   {d.takes === 0
                     ? "No takes"
                     : `${d.takes} take${d.takes === 1 ? "" : "s"}, ${d.audioMin} min audio, ${toks(d.tokens.input + d.tokens.cacheRead + d.tokens.cacheWrite)} tokens in, ${toks(d.tokens.output)} out`}
@@ -274,7 +274,7 @@ function Takes({ days }: { days: TakeDay[] | null }) {
               {d.takes > 0 && (
                 <div className="shrink-0 text-right">
                   <div className="font-display text-body font-bold tabular-nums">{secs(d.totalMs)}</div>
-                  <div className="text-caption text-stone-500 tabular-nums">
+                  <div className="text-caption text-ink-2 tabular-nums">
                     coach {secs(d.coachMs)}, Whisper {secs(d.whisperMs)}
                   </div>
                 </div>
@@ -323,11 +323,11 @@ function Outcomes({ rows }: { rows: OutcomeReturn[] }) {
           <div
             key={r.outcome}
             data-outcome={r.outcome}
-            className="flex items-center justify-between gap-3 border-b border-hairline py-3 last:border-b-0"
+            className="flex items-center justify-between gap-3 border-b border-edge py-3 last:border-b-0"
           >
             <div className="min-w-0">
               <div className="font-display text-body font-bold">{OUTCOME_NAMES[r.outcome]}</div>
-              <div className="text-caption text-stone-500 tabular-nums">
+              <div className="text-caption text-ink-2 tabular-nums">
                 {r.takes} take{r.takes === 1 ? "" : "s"}
               </div>
             </div>
@@ -373,11 +373,11 @@ function Clock({ clock }: { clock: ClockView | null }) {
       </h2>
       <div className="card mt-3 px-4" role="status">
         {clock === null ? (
-          <p className="py-3 text-body text-stone-500">The clock&apos;s record didn&apos;t load.</p>
+          <p className="py-3 text-body text-ink-2">The clock&apos;s record didn&apos;t load.</p>
         ) : (
           <>
             {!clock.alive && (
-              <p className="border-b border-hairline py-3 text-body font-semibold last:border-b-0">
+              <p className="border-b border-edge py-3 text-body font-semibold last:border-b-0">
                 {clock.sources.length === 0 ? "No tick in two days." : "No tick in the last hour."} Reminders are not
                 going out on time.
               </p>
@@ -385,15 +385,15 @@ function Clock({ clock }: { clock: ClockView | null }) {
             {clock.sources.map((s) => (
               <div
                 key={`${s.secret}:${s.caller}`}
-                className="flex items-center justify-between gap-3 border-b border-hairline py-3 last:border-b-0"
+                className="flex items-center justify-between gap-3 border-b border-edge py-3 last:border-b-0"
               >
                 <div className="min-w-0">
                   <div className="font-display text-body font-bold">{CALLER[s.caller]}</div>
-                  <div className="truncate text-caption text-stone-500">{s.secret}</div>
+                  <div className="truncate text-caption text-ink-2">{s.secret}</div>
                 </div>
                 <div className="shrink-0 text-right">
                   <div className="font-display text-body font-bold tabular-nums">{tickTime(s.last)}</div>
-                  <div className="text-caption text-stone-500 tabular-nums">{s.hours} of 24 hours</div>
+                  <div className="text-caption text-ink-2 tabular-nums">{s.hours} of 24 hours</div>
                 </div>
               </div>
             ))}
@@ -408,7 +408,7 @@ function Stat({ value, label, mark }: { value: number; label: string; mark: DayM
   return (
     <div>
       <div className="font-display text-num-l tabular-nums">{value}</div>
-      <div className="mt-1.5 flex items-center gap-1.5 text-caption text-stone-500">
+      <div className="mt-1.5 flex items-center gap-1.5 text-caption text-ink-2">
         <span aria-hidden className="active-day h-2.5 w-2.5 shrink-0" data-mark={mark} />
         {label}
       </div>
@@ -462,8 +462,8 @@ function Totals({ view, scale }: { view: ActiveView; scale: number }) {
                 <td
                   key={view.days[i]}
                   className={`text-center font-display text-caption tabular-nums ${
-                    k === "recorded" ? "font-bold text-ink" : "font-semibold text-stone-500"
-                  } ${t[k] === 0 ? "text-stone-300" : ""}`}
+                    k === "recorded" ? "font-bold text-ink" : "font-semibold text-ink-2"
+                  } ${t[k] === 0 ? "text-ink-3" : ""}`}
                 >
                   {t[k]}
                 </td>
@@ -478,7 +478,7 @@ function Totals({ view, scale }: { view: ActiveView; scale: number }) {
           <span
             key={d}
             className={`text-center font-display text-suffix ${
-              i === last ? "font-extrabold text-ink" : "font-semibold text-stone-400"
+              i === last ? "font-extrabold text-ink" : "font-semibold text-ink-2"
             }`}
           >
             {DAY_LETTER[dateOf(d).getDay()]}
@@ -487,8 +487,8 @@ function Totals({ view, scale }: { view: ActiveView; scale: number }) {
       </div>
       <div className={`${GRID} mt-1`} aria-hidden>
         <span />
-        <span className="col-span-7 text-caption text-stone-400">{short(view.days[0])}</span>
-        <span className="col-span-7 text-right text-caption text-stone-400">{short(view.days[last])}</span>
+        <span className="col-span-7 text-caption text-ink-2">{short(view.days[0])}</span>
+        <span className="col-span-7 text-right text-caption text-ink-2">{short(view.days[last])}</span>
       </div>
     </div>
   );
@@ -500,11 +500,11 @@ function TesterRow({ row, days }: { row: ActiveRow; days: string[] }) {
   const hour = useHourLabel();
   const recorded = row.days.filter((d) => d === "recorded").length;
   return (
-    <li className="border-b border-hairline py-3 last:border-b-0">
+    <li className="border-b border-edge py-3 last:border-b-0">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <span className="font-display text-body font-bold">{row.label}</span>{" "}
-          <span className="font-display text-caption font-semibold text-stone-500 tabular-nums">{row.number}</span>
+          <span className="font-display text-caption font-semibold text-ink-2 tabular-nums">{row.number}</span>
         </div>
         <div className="flex shrink-0 items-center gap-4">
           <span
@@ -516,7 +516,7 @@ function TesterRow({ row, days }: { row: ActiveRow; days: string[] }) {
           </span>
           <span
             className={`w-16 text-right text-caption tabular-nums ${
-              row.reminder === null ? "text-stone-400" : "font-semibold text-ink"
+              row.reminder === null ? "text-ink-2" : "font-semibold text-ink"
             }`}
           >
             <span className="sr-only">Reminder </span>
@@ -542,7 +542,7 @@ function TesterRow({ row, days }: { row: ActiveRow; days: string[] }) {
 
 function Legend() {
   return (
-    <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-stone-500">
+    <p className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-ink-2">
       {(["recorded", "opened", "none"] as const).map((m) => (
         <span key={m} className="flex items-center gap-1.5">
           <span aria-hidden className="active-day h-2.5 w-2.5" data-mark={m} />
@@ -573,7 +573,7 @@ function ActiveSkeleton() {
       </div>
       <div className="card mt-3 px-4">
         {Array.from({ length: 6 }, (_, i) => (
-          <div key={i} className="border-b border-hairline py-3 last:border-b-0">
+          <div key={i} className="border-b border-edge py-3 last:border-b-0">
             <div className="flex h-[25px] items-center">
               <Skeleton className="h-4 w-32" />
             </div>

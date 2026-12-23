@@ -31,13 +31,13 @@ export function SupportSheet({
     <Overlay label={SUPPORT_COPY.title} onClose={onClose} className="w-full max-w-[430px]">
       <div
         data-look="support-sheet"
-        className="elev-3 w-full max-w-[430px] rounded-t-sheet bg-raised px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2"
+        className="w-full max-w-[430px] rounded-t-sheet bg-ground px-6 pb-[max(1.5rem,var(--safe-b))] pt-2"
       >
         <SheetHead onClose={onClose} label="Close" />
         <h2 className="font-display mt-1 text-title font-extrabold text-balance">{SUPPORT_COPY.title}</h2>
         {line && (
           <>
-            <p className="mt-3 text-read text-pretty text-stone-800">{SUPPORT_COPY.body(line.name)}</p>
+            <p className="mt-3 text-read text-pretty text-ink">{SUPPORT_COPY.body(line.name)}</p>
             <a href={line.action.href} className={`${ACTION_CLASS} mt-6`}>
               {line.action.label}
             </a>
@@ -49,7 +49,7 @@ export function SupportSheet({
             >
               {line.site.label}
             </a>
-            <p className="mt-3 text-caption text-pretty text-stone-500">{line.emergency}</p>
+            <p className="mt-3 text-caption text-pretty text-ink-2">{line.emergency}</p>
           </>
         )}
         <Back onClose={onClose} label={SUPPORT_COPY.back[back]} />

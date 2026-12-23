@@ -232,7 +232,7 @@ describe("the focus trait's aside", () => {
   });
 
   it("still marks only the trait the pick points at", () => {
-    expect(page).toMatch(/focus === t\.id && <span className="section-head-aside text-stone-500">\{FOCUS_ASIDE\}<\/span>/);
+    expect(page).toMatch(/focus === t\.id && <span className="section-head-aside text-ink-2">\{FOCUS_ASIDE\}<\/span>/);
     expect(traitForSaid("fillers")).toBe("fillers");
   });
 });

@@ -1,0 +1,104 @@
+/**
+ * The press gate (DESIGN.md, section 1). It puts a finger on everything a person
+ * can press on a page and looks at what happens, then looks for anything that
+ * pretends.
+ *
+ *   node scripts/check-press.mjs /games "/you :: click text=Plan"      these
+ *   node scripts/check-press.mjs                                       every page in PAGES
+ *
+ * It fails:
+ *   SILENT   pressable, and nothing about it changes under a finger
+ *   GOES     pressable, looks like a key, and does not go down by its own lip
+ *   LIES     has a lip and cannot be pressed
+ *   NESTED   a lip inside a lip
+ *   LIFTED   a soft shadow, a blur or a gradient on anything
+ *   ORANGE   more than one orange key up at once
+ * A page may hold one of these on purpose: `data-press-ok="why"` on the element.
+ */
+import { LAUNCH, open, phone, playwright, sleep } from "./phone.mjs";
+
+export const PAGES = ["/", "/games", "/history", "/rep/rep-22", "/you", "/shop", "/settings", "/settings/account", "/settings/account/email", "/settings/account/password", "/settings/notifications", "/settings/plan", "/settings/practice", "/settings/practice/focus", "/settings/profile", "/settings/profile/goal", "/settings/appearance", "/settings/accessibility", "/settings/data", "/settings/data/stored", "/settings/help", "/rep", "/hostile", "/boss", "/say", "/say/test", "/calibrate", "/upload", "/practice/pause", "/lessons/the-cold-open", "/lesson/filler", "/signin", "/signup", "/auth/forgot", "/auth/reset", "/about", "/privacy", "/terms", "/welcome", "/no-such-page"];
+const args = process.argv.slice(2);
+const { chromium } = await playwright();
+const browser = await chromium.launch(LAUNCH);
+const scenes = (args.length ? args : PAGES).map((a) => { const [path, ...rest] = a.split("::"); return { path: path.trim(), steps: rest.join("::").split(";").map((s) => s.trim()).filter(Boolean) }; });
+let bad = 0, seen = 0, next = 0;
+
+async function check({ path, steps }) {
+  const { context, page, said } = await phone(browser, { scale: 1, fresh: path === "/welcome", guest: /^\/(signin|signup|auth)/.test(path) });
+  const out = [];
+  try {
+    await open(page, path, said);
+    await sleep(700);
+    for (const s of steps) { const [, verb, rest] = s.match(/^(\w+)\s*([\s\S]*)$/); if (verb === "click") await page.locator(rest).first().click({ timeout: 5000 }); else if (verb === "wait") await sleep(Number(rest)); await sleep(500); }
+    /* what pretends */
+    out.push(...await page.evaluate(() => {
+      const say = [];
+      const ok = (el) => !!el.closest("[data-press-ok]");
+      const name = (el) => `${el.tagName.toLowerCase()}${el.id ? `#${el.id}` : ""}.${String(el.className?.baseVal ?? el.className).trim().split(/\s+/).slice(0, 3).join(".")} "${(el.innerText ?? "").replace(/\s+/g, " ").trim().slice(0, 34)}"`;
+      const pressable = (el) => el.matches("a[href],button,summary,label[data-press],[role='button'],[role='tab'],[role='radio'],[role='checkbox'],[role='switch'],[data-press]");
+      const lip = (cs) => { const m = cs.boxShadow.match(/(?:rgba?\([^)]*\)|color\([^)]*\)|oklab\([^)]*\)) (-?[\d.]+)px (-?[\d.]+)px ([\d.]+)px/); return m && Number(m[1]) === 0 && Number(m[2]) >= 2 && Number(m[3]) === 0 && !/inset/.test(cs.boxShadow) ? Number(m[2]) : 0; };
+      const shown = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 1 && r.height > 1 && cs.visibility !== "hidden" && Number(cs.opacity) > 0.02; };
+      let orange = 0;
+      for (const el of document.querySelectorAll("body *")) {
+        if (!shown(el) || ok(el)) continue;
+        const cs = getComputedStyle(el);
+        const L = lip(cs);
+        if (L && !pressable(el) && !el.closest("[role='switch']")) say.push(`LIES    ${name(el)}`);
+        if (L && el.parentElement?.closest(".key,.choice,.rec,.rc-disc")) say.push(`NESTED  ${name(el)}`);
+        for (const pseudo of [null, "::before", "::after"]) {
+          const c = pseudo ? getComputedStyle(el, pseudo) : cs;
+          if (pseudo && c.content === "none") continue;
+          if (/(?:rgba?\([^)]*\)|color\([^)]*\)|oklab\([^)]*\)) -?[\d.]+px -?[\d.]+px [1-9][\d.]*px/.test(c.boxShadow)) say.push(`LIFTED  a soft shadow on ${name(el)}${pseudo ?? ""}`);
+          if (/blur\((?!0px)/.test(c.filter + (c.backdropFilter ?? ""))) say.push(`LIFTED  a blur on ${name(el)}${pseudo ?? ""}`);
+          if (/gradient\(/.test(c.backgroundImage)) say.push(`LIFTED  a gradient on ${name(el)}${pseudo ?? ""}`);
+        }
+        if (el.matches(".key") && el.dataset.tone === "go" && el.getAttribute("aria-disabled") !== "true" && !el.closest("[inert]")) orange++;
+      }
+      if (orange > 1) say.push(`ORANGE  ${orange} orange keys up at once`);
+      return [...new Set(say)];
+    }));
+    /* what is pressed */
+    const n = await page.evaluate(() => {
+      const all = [...document.querySelectorAll("a[href],button,summary,[role='button'],[role='tab'],[role='radio'],[role='checkbox'],[role='switch'],[data-press]")].filter((el) => {
+        const r = el.getBoundingClientRect(); const cs = getComputedStyle(el);
+        return r.width > 4 && r.height > 4 && cs.visibility !== "hidden" && !el.disabled && el.getAttribute("aria-disabled") !== "true" && el.getAttribute("aria-busy") !== "true" && !el.closest("[inert],[aria-hidden='true']");
+      });
+      window.__all = all; return all.length;
+    });
+    for (let i = 0; i < n; i++) {
+      const r = await page.evaluate(async (i) => {
+        const el = window.__all[i];
+        if (!el.isConnected) return null;
+        el.scrollIntoView({ block: "center", behavior: "instant" });
+        const b = el.getBoundingClientRect(); const x = b.left + b.width / 2; const y = b.top + b.height / 2;
+        const hit = document.elementFromPoint(x, y);
+        if (!hit || !(el.contains(hit) || hit.closest("a[href],button,[role]") === el)) return null; /* something is over it: another screen's business */
+        const look = (e) => [e, ...e.querySelectorAll("*")].slice(0, 40).map((q) => { const c = getComputedStyle(q); const a = getComputedStyle(q, "::after"); return [c.transform, c.opacity, c.backgroundColor, c.boxShadow, c.color, c.filter, c.borderColor, a.top, a.transform, a.boxShadow].join("|"); }).join("~");
+        const cs = getComputedStyle(el); const m = cs.boxShadow.match(/\) (-?[\d.]+)px (-?[\d.]+)px 0px/); const lip = m && !/inset/.test(cs.boxShadow) ? Number(m[2]) : 0;
+        const before = look(el); const y0 = b.top;
+        const opt = { bubbles: true, cancelable: true, composed: true, isPrimary: true, pointerId: 7, pointerType: "mouse", button: 0, buttons: 1, clientX: x, clientY: y };
+        hit.dispatchEvent(new PointerEvent("pointerdown", opt));
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 30))));
+        const during = look(el); const went = el.getBoundingClientRect().top - y0;
+        document.dispatchEvent(new PointerEvent("pointercancel", { ...opt, buttons: 0 }));
+        await new Promise((r) => setTimeout(r, 90));
+        const name = `${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).trim().split(/\s+/).slice(0, 3).join(".")} "${(el.innerText || el.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim().slice(0, 34)}"`;
+        if (el.closest("[data-press-ok]")) return { name };
+        return { name, silent: before === during, short: lip >= 2 && Math.abs(went - lip) > 0.6 ? `${went.toFixed(1)} of ${lip}` : null };
+      }, i).catch(() => null);
+      if (!r) continue;
+      seen++;
+      if (r.silent) out.push(`SILENT  ${r.name}`);
+      if (r.short) out.push(`GOES    ${r.short}px: ${r.name}`);
+    }
+  } catch (e) { out.push(`FAILED  ${e.message.split("\n")[0]}`); }
+  const lines = [...new Set(out)];
+  bad += lines.length;
+  console.log(`${lines.length ? "✗" : "✓"} ${path}${steps.length ? ` :: ${steps.join("; ")}` : ""}${lines.length ? `\n   ${lines.slice(0, 24).join("\n   ")}${lines.length > 24 ? `\n   and ${lines.length - 24} more` : ""}` : ""}`);
+  await context.close();
+}
+await Promise.all(Array.from({ length: 3 }, async () => { while (next < scenes.length) await check(scenes[next++]); }));
+console.log(`\n${seen} things pressed on ${scenes.length} pages, ${bad} to fix`);
+await browser.close();
+process.exitCode = bad ? 1 : 0;

@@ -56,7 +56,7 @@ export function Stars({
           <span
             key={i}
             aria-hidden
-            className={`inline-flex ${earned ? "earned-lit" : "text-stone-400"} ${
+            className={`inline-flex ${earned ? "earned-lit" : "text-ink-2"} ${
               landing ? "star-land" : ""
             }`}
             style={{

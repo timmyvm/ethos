@@ -18,16 +18,16 @@ export const metadata: Metadata = {
 
 /** A heading on the page, and the paragraph under it (marketing-3, -15). */
 const HEAD = "section-head mt-8";
-const READ = "mt-3 text-read text-stone-800";
+const READ = "mt-3 text-read text-ink";
 
 /** An inline link: underlined at 40% of its colour, full on hover, so it
     reads as a link in both themes (marketing-17). */
 const INLINE_LINK =
-  "font-semibold text-terracotta-700 underline decoration-[color-mix(in_srgb,currentColor_40%,transparent)] underline-offset-2 hover:decoration-current";
+  "font-semibold text-go-ink underline decoration-[color-mix(in_srgb,currentColor_40%,transparent)] underline-offset-2 hover:decoration-current";
 
 /** A footer link: a 44px target in the caption's voice (marketing-9). */
 const FOOT_LINK =
-  "press inline-flex min-h-11 items-center px-3 font-semibold text-stone-500 hover:text-ink";
+  "press inline-flex min-h-11 items-center px-3 font-semibold text-ink-2 hover:text-ink";
 
 /** A list item's lead, the way About's daily loop names each step. */
 function Lead({ children }: { children: React.ReactNode }) {
@@ -139,7 +139,7 @@ export default function Privacy() {
   /* Vercel Web Analytics is named only on a build that loads it. */
   const counted = webAnalyticsOn();
   return (
-    <main className="px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-7">
+    <main className="px-4 pb-[max(2.5rem,var(--safe-b))] pt-7">
       {/* Static for a stranger (back to the landing page); back to
           Settings for somebody who came from there (marketing-3). */}
       <Suspense
@@ -149,16 +149,16 @@ export default function Privacy() {
       >
         <MarketingHeader title="Privacy" />
       </Suspense>
-      <p className="mt-2 text-caption text-stone-400">Last updated 17 December 2026</p>
+      <p className="mt-2 text-caption text-ink-2">Last updated 17 December 2026</p>
 
-      <p className="mt-5 text-read text-stone-800">
+      <p className="mt-5 text-read text-ink">
         You record yourself, the recording gets measured, you get feedback.
         Here is what happens to your recordings.
       </p>
 
-      <div className="card elev-2 mt-7 p-5">
+      <div className="card mt-7 p-5">
         <h2 className="font-display text-lead font-bold">Your camera never uploads</h2>
-        <p className="mt-3 text-read text-stone-800">
+        <p className="mt-3 text-read text-ink">
           Body-language analysis runs entirely on your device, using MediaPipe.
           Video frames never leave it, are never
           uploaded and are never stored by us. What we keep is seven numbers worked out
@@ -196,7 +196,7 @@ export default function Privacy() {
       </p>
 
       <h2 className={HEAD}>What we store</h2>
-      <ul className="mt-3 list-disc space-y-2 pl-5 text-read text-stone-800 marker:text-stone-300">
+      <ul className="mt-3 list-disc space-y-2 pl-5 text-read text-ink marker:text-ink-3">
         <li>
           <Lead>Your recordings.</Lead> The audio files, transcripts
           (including the raw transcription output), and the AI feedback
@@ -262,7 +262,7 @@ export default function Privacy() {
         Premium bought in the iPhone app is paid to Apple. Premium bought on
         the web is paid through Stripe.
       </p>
-      <ul className="mt-3 list-disc space-y-2 pl-5 text-read text-stone-800 marker:text-stone-300">
+      <ul className="mt-3 list-disc space-y-2 pl-5 text-read text-ink marker:text-ink-3">
         <li>
           <Lead>What Apple holds.</Lead> Your Apple Account and how it pays.
           Apple takes each payment for Premium bought in the app.
@@ -373,7 +373,7 @@ export default function Privacy() {
           keeps going after 15 November until you tap Stop testing in
           Settings, Testing Ethos:
         </p>
-        <ul className="mt-3 list-disc space-y-2 pl-5 text-read text-stone-800 marker:text-stone-300">
+        <ul className="mt-3 list-disc space-y-2 pl-5 text-read text-ink marker:text-ink-3">
           <li>
             <Lead>Your recordings.</Lead> Every audio recording, every file
             you upload (video included), and the camera&apos;s numbers when
@@ -468,7 +468,7 @@ export default function Privacy() {
         harm, we will tell you and the Commissioner as soon as we know.
       </p>
 
-      <footer className="mt-12 border-t border-hairline pt-6 text-center text-caption text-stone-400">
+      <footer className="mt-12 border-t border-edge pt-6 text-center text-caption text-ink-2">
         <div className="flex flex-wrap justify-center">
           <MarketingLink href="/terms" className={FOOT_LINK}>
             Terms

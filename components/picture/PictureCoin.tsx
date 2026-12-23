@@ -91,7 +91,7 @@ export function PictureCoin({
             {picture.letter}
           </span>
         ) : (
-          <span key={key} className={`${swap || "fade-in"} text-stone-500`}>
+          <span key={key} className={`${swap || "fade-in"} text-ink-2`}>
             <IconYou size={Math.round(size * 0.44)} />
           </span>
         )

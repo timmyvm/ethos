@@ -30,11 +30,11 @@ export default function SignUpPage() {
       onSubmit={createAccount}
       footer={
         <>
-          <p className="text-caption text-stone-500">
+          <p className="text-caption text-ink-2">
             Already have one?{" "}
             <Link
               href={authHref("signin", next)}
-              className="text-link press inline-flex min-h-11 items-center px-1 text-terracotta-700"
+              className="text-link press inline-flex min-h-11 items-center px-1 text-go-ink"
             >
               Sign in
             </Link>

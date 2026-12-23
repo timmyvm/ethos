@@ -107,7 +107,7 @@ const EMPTY_STREAK: StreakState = {
  * Wellspoken), the label on the left and the chevron on the right.
  */
 const DOOR_CLASS =
-  "press font-display flex min-h-11 w-full items-center justify-between gap-3 rounded-control bg-surface px-4 py-3 text-left text-row";
+  "press font-display flex min-h-11 w-full items-center justify-between gap-3 rounded-control bg-well px-4 py-3 text-left text-row";
 
 /**
  * The profile.
@@ -598,7 +598,7 @@ export default function YouPage() {
    */
   if (failed) {
     return (
-      <main className="px-5 pb-[var(--nav-clear)] pt-7">
+      <main className="px-4 pb-[var(--nav-clear)] pt-7">
         {header}
         {/* One line, Today's pattern (the review of the premium-states round). */}
         <ErrorLine className="arrive mt-5" onRetry={() => void load()} help={readFailureLine("Your numbers", "You, a read that failed").help}>
@@ -609,7 +609,7 @@ export default function YouPage() {
   }
 
   return (
-    <main className="px-5 pb-[var(--nav-clear)] pt-7">
+    <main className="px-4 pb-[var(--nav-clear)] pt-7">
       {header}
 
       {/* The one card (#485, Timothy 16 Nov: "make it all one nice card
@@ -664,7 +664,7 @@ export default function YouPage() {
                 />
                 <button
                   type="submit"
-                  className="press font-display min-h-11 shrink-0 rounded-tap bg-surface px-4 text-row"
+                  className="press font-display min-h-11 shrink-0 rounded-tap bg-well px-4 text-row"
                 >
                   Save
                 </button>
@@ -692,7 +692,7 @@ export default function YouPage() {
                         type="button"
                         onClick={editName}
                         aria-label="Edit your name"
-                        className="press -my-[15px] -ml-1.5 -mr-[15px] shrink-0 rounded-control p-[15px] text-stone-500"
+                        className="press -my-[15px] -ml-1.5 -mr-[15px] shrink-0 rounded-control p-[15px] text-ink-2"
                       >
                         <IconPencil size={14} />
                       </button>
@@ -701,7 +701,7 @@ export default function YouPage() {
                     <button
                       type="button"
                       onClick={editName}
-                      className="press -my-3 -ml-2 flex min-h-11 shrink-0 items-center gap-1.5 rounded-control px-2 text-stone-500"
+                      className="press -my-3 -ml-2 flex min-h-11 shrink-0 items-center gap-1.5 rounded-control px-2 text-ink-2"
                     >
                       <span className="font-display text-detail">Add your name</span>
                       <IconPencil size={14} />
@@ -742,7 +742,7 @@ export default function YouPage() {
           <div
             role="img"
             aria-label={xp ? barLabel(xp.total) : "XP to the next level"}
-            className="h-2 w-full overflow-hidden bg-sand"
+            className="h-2 w-full overflow-hidden bg-off"
           >
             {xp && <div className="fill xp-fill h-full" style={{ width: `${standing.fraction * 100}%` }} />}
           </div>
@@ -764,7 +764,7 @@ export default function YouPage() {
                   take paid XP today, which the XP read itself knows: a
                   day of one take too short to score is spoken and paid
                   nothing (#510 review). */}
-              <p data-look="reach-line" className="mt-0.5 text-caption text-stone-500">
+              <p data-look="reach-line" className="mt-0.5 text-caption text-ink-2">
                 {reachLineFor(xp)}
               </p>
             </>
@@ -804,7 +804,7 @@ export default function YouPage() {
            numbers since Day 1 vs now went (#458). */
         <section className="card mt-3 p-5">
           <h2 className="detail-head">Save your progress</h2>
-          <p className="mt-1 text-caption text-stone-500">
+          <p className="mt-1 text-caption text-ink-2">
             {lifetime.length} recording{lifetime.length === 1 ? "" : "s"}
             {streak.current > 0 &&
               ` and ${/^(8|11|18|8\d)$/.test(String(streak.current)) ? "an" : "a"} ${streak.current}-day streak`}{" "}
@@ -815,7 +815,7 @@ export default function YouPage() {
             Create my account
           </Link>
           <div className="mt-3 text-center">
-            <Link href="/signin" className="text-link text-terracotta-700">
+            <Link href="/signin" className="text-link text-go-ink">
               I already have one
             </Link>
           </div>
@@ -892,7 +892,7 @@ export default function YouPage() {
                         trait's colour is its 8px mark, nothing else. */}
                     <span
                       aria-hidden
-                      className={toned ? "trait-dot" : "size-2 shrink-0 rounded-[2px] bg-stone-200"}
+                      className={toned ? "trait-dot" : "size-2 shrink-0 rounded-[2px] bg-off"}
                     />
                     {/* 600, not 700: nine equally bold lines read as nine
                         headings and the section loses its leader (#234).
@@ -926,7 +926,7 @@ export default function YouPage() {
                         type="button"
                         onClick={() => setPaywall({ reason: "All nine skills" })}
                         data-look="traits-fold"
-                        className="press -mx-2 flex min-h-11 w-[calc(100%+16px)] items-center justify-between gap-3 rounded-control px-2 py-2 text-left text-row font-semibold text-stone-500"
+                        className="press -mx-2 flex min-h-11 w-[calc(100%+16px)] items-center justify-between gap-3 rounded-control px-2 py-2 text-left text-row font-semibold text-ink-2"
                       >
                         <span>
                           {folded} more trait{folded === 1 ? "" : "s"}
@@ -986,7 +986,7 @@ export default function YouPage() {
                   ref={a.id === freshBadge ? freshMark : undefined}
                   aria-hidden
                   className={`flex size-6 shrink-0 items-center justify-center ${
-                    earned ? "text-sage-600" : "text-stone-400"
+                    earned ? "text-good" : "text-ink-2"
                   } ${a.id === freshBadge && badgeOwed ? "opacity-0" : ""}`}
                 >
                   <AchievementMark name={a.icon} size={24} />
@@ -994,12 +994,12 @@ export default function YouPage() {
                 <span className="min-w-0 flex-1">
                   <span
                     className={`font-display block text-row ${
-                      earned ? "" : "text-stone-500"
+                      earned ? "" : "text-ink-2"
                     }`}
                   >
                     {a.name}
                   </span>
-                  <span className="mt-0.5 block text-caption text-stone-400">
+                  <span className="mt-0.5 block text-caption text-ink-2">
                     {a.requirement}
                     {/* Earned or not is the mark's colour and nothing
                         else, so it is also said (#448). */}
@@ -1014,7 +1014,7 @@ export default function YouPage() {
                     )}
                   </span>
                   {!loading && !a.earned && a.progress > 0 && (
-                    <span className="mt-1.5 block h-1 overflow-hidden bg-sand">
+                    <span className="mt-1.5 block h-1 overflow-hidden bg-off">
                       {/* The trough is drawn by the row; the bar only exists
                           once there is progress to report, so its `.fill`
                           runs on the read landing and never over a
@@ -1040,11 +1040,11 @@ export default function YouPage() {
               className="press-row flex min-h-14 w-full items-center gap-3.5 py-3 text-left"
             >
               <span aria-hidden className="w-6 shrink-0" />
-              <span className="font-display min-w-0 flex-1 text-row text-stone-500">
+              <span className="font-display min-w-0 flex-1 text-row text-ink-2">
                 {foldedBadges} more to earn
               </span>
               {/* It opens here, so the mark points down, not on. */}
-              <Disclosure className="rotate-90 text-stone-400" />
+              <Disclosure className="rotate-90 text-ink-2" />
             </button>
           )}
         </div>
@@ -1081,7 +1081,7 @@ export default function YouPage() {
         ) : (
           <>
             {arrival === "slow" && (
-              <p aria-hidden className="mb-3 text-caption text-pretty text-stone-500">
+              <p aria-hidden className="mb-3 text-caption text-pretty text-ink-2">
                 {CHECKOUT_COPY.slow}
               </p>
             )}
@@ -1109,7 +1109,7 @@ export default function YouPage() {
                   data-look="premium-explore"
                   aria-haspopup="dialog"
                   onClick={() => setExploring(true)}
-                  className="press font-display -mr-2 flex min-h-11 shrink-0 items-center gap-1 rounded-control px-2 text-row text-plum-700"
+                  className="press font-display -mr-2 flex min-h-11 shrink-0 items-center gap-1 rounded-control px-2 text-row text-royal-ink"
                 >
                   {CODE_EXPLORE}
                   <IconOnward size={16} />
@@ -1124,7 +1124,7 @@ export default function YouPage() {
                 onClick={() => setPaywall({ reason: "Premium" })}
                 className={DOOR_CLASS}
               >
-                <PremiumDoor className="text-plum-700">Premium</PremiumDoor>
+                <PremiumDoor className="text-royal-ink">Premium</PremiumDoor>
                 <Disclosure />
               </button>
             )}
@@ -1246,7 +1246,7 @@ function Stat({
   /** XP today's ticks as it counts up (#505). */
   onClimb?: (from: number, to: number, durationMs: number) => (() => void) | void;
 }) {
-  const tone = flame === undefined ? "xp-ink" : flame === "lit" ? "streak-lit" : "text-stone-400";
+  const tone = flame === undefined ? "xp-ink" : flame === "lit" ? "streak-lit" : "text-ink-2";
   return (
     <div className="min-w-0 text-center">
       {value === undefined ? (
@@ -1263,7 +1263,7 @@ function Stat({
           case: in capitals the three took the viewport's whole budget of
           capitals. The label is drawn in both states, so the placeholder
           is the same height. */}
-      <div className="font-display mt-1 whitespace-nowrap text-caption font-semibold text-stone-500">
+      <div className="font-display mt-1 whitespace-nowrap text-caption font-semibold text-ink-2">
         {label}
         {said && <span className="sr-only">, {said}</span>}
       </div>
@@ -1316,7 +1316,7 @@ function RoadCard({ state }: { state: OnboardingState }) {
             unit ("Filler Elimination"), which no tab shows. A pain no
             trait measures (trailing off, rambling) says nothing here. */}
         {trait && (
-          <span data-trait={trait} className="mt-0.5 flex items-center gap-2 text-caption text-stone-500">
+          <span data-trait={trait} className="mt-0.5 flex items-center gap-2 text-caption text-ink-2">
             <span aria-hidden className="trait-dot" />
             <span className="truncate">{TRAIT[trait].name}</span>
           </span>
@@ -1369,7 +1369,7 @@ function TraitSheet({
     <Overlay label={name} onClose={onClose}>
       <div
         data-trait={toned ? trait.key : undefined}
-        className="elev-3 w-full max-w-[430px] rounded-t-sheet bg-raised px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2"
+        className="w-full max-w-[430px] rounded-t-sheet bg-ground px-6 pb-[max(1.5rem,var(--safe-b))] pt-2"
       >
         <SheetHead onClose={onClose} />
         <div className="eyebrow flex items-center gap-1.5">
@@ -1381,7 +1381,7 @@ function TraitSheet({
             num-l with its unit, then where it places you. */}
         <p className="mt-3 flex items-baseline gap-1.5">
           <span className="font-display text-num-l tabular-nums">{reading ? reading.value : "–"}</span>
-          {reading && <span className="font-display text-body font-semibold text-stone-500">{reading.unit}</span>}
+          {reading && <span className="font-display text-body font-semibold text-ink-2">{reading.unit}</span>}
         </p>
         {/* Where it places you, in words that carry which way is better
             (#471: "93rd percentile" beside Fillers read as more fillers
@@ -1393,11 +1393,11 @@ function TraitSheet({
             data-place
             className={`font-display text-link ${
               reading.source
-                ? "text-stone-500"
+                ? "text-ink-2"
                 : reading.placement === "Strong"
-                  ? "text-sage-700"
+                  ? "text-good-ink"
                   : reading.placement === "Okay"
-                    ? "text-stone-500"
+                    ? "text-ink-2"
                     : "text-ink"
             }`}
           >
@@ -1405,11 +1405,11 @@ function TraitSheet({
           </p>
         )}
         {reading?.source && (
-          <p data-place-source className="mt-1 text-caption text-stone-400 text-pretty">
+          <p data-place-source className="mt-1 text-caption text-ink-2 text-pretty">
             {reading.source}
           </p>
         )}
-        <p className="mt-4 text-read text-stone-800 text-pretty">{what}</p>
+        <p className="mt-4 text-read text-ink text-pretty">{what}</p>
         {/* The level as the row printed it, "Level 6" and its bar (#482),
             then the XP the bar is drawn from, so it traces to numbers
             ("370 XP to level 7. Last recording +45.", #498), then the rule
@@ -1418,10 +1418,10 @@ function TraitSheet({
             read as the card's purple XP. */}
         <div className="mt-4">
           <LevelMeter name={name} level={trait.level} percent={trait.percent} size="sheet" />
-          <p data-xp className="font-display mt-1 text-link tabular-nums text-stone-500">
+          <p data-xp className="font-display mt-1 text-link tabular-nums text-ink-2">
             {xpLine(trait)}
           </p>
-          <p data-rule className="mt-2 text-caption leading-relaxed text-stone-500 text-pretty">
+          <p data-rule className="mt-2 text-caption leading-relaxed text-ink-2 text-pretty">
             Each recording adds its {name} score as XP.
           </p>
         </div>

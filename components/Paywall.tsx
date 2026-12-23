@@ -628,7 +628,7 @@ function PaywallV1({
       <PremiumMark variant="chip" />
       {/* No source line under the mark (D40): it said "Games" over a
           tab called Practice, and the headline already names the ask. */}
-      <h2 className="font-display mt-2.5 text-title text-cream">
+      <h2 className="font-display mt-2.5 text-title text-white">
         {/* After a taste the headline is the game and its level, then the
             round's number: one sentence a line, so the number never
             breaks from its unit. */}
@@ -641,7 +641,7 @@ function PaywallV1({
           headline
         )}
       </h2>
-      {taste && <p className="mt-1.5 text-body text-cream/80">{taste}</p>}
+      {taste && <p className="mt-1.5 text-body text-white/80">{taste}</p>}
     </>
   );
 
@@ -654,14 +654,14 @@ function PaywallV1({
           is and what it costs scroll between them, so on a short phone
           the tap is never below the fold. When everything fits, the
           seams are invisible. */}
-      <div className="card-premium flex max-h-[calc(100dvh-max(1rem,env(safe-area-inset-top)))] w-full max-w-[430px] flex-col overflow-hidden rounded-t-sheet text-cream">
+      <div className="card-premium flex max-h-[calc(100dvh-max(1rem,var(--safe-t)))] w-full max-w-[430px] flex-col overflow-hidden rounded-t-sheet text-white">
         {/* The head never scrolls, as an iOS sheet's bar never does, so a
             finger on it always drags the sheet, scrolled or not (notes1).
             On a short screen only the grabber's strip stays. */}
         <div className="shrink-0 px-6 pt-4">
           {/* The grabber: the sheet already follows a finger down
               (Overlay), and this is how a thumb knows (practice-tab-23). */}
-          <div aria-hidden className={`mx-auto h-1 w-10 rounded-full bg-cream/30 ${headStays ? "mb-4" : "mb-3"}`} />
+          <div aria-hidden className={`mx-auto h-1 w-10 rounded-full bg-white/30 ${headStays ? "mb-4" : "mb-3"}`} />
           {headStays && head}
         </div>
         <div
@@ -676,10 +676,10 @@ function PaywallV1({
               body gives back 24 (2px a benefit, 4 over the ladder, 4 at
               the top, 8 under the shelf): at 375x667 the stair stands
               where it stood before the move. */}
-          <ul className={`${headStays ? "" : "mt-4 "}space-y-2 text-body leading-snug text-cream/85`}>
+          <ul className={`${headStays ? "" : "mt-4 "}space-y-2 text-body leading-snug text-white/85`}>
             {benefits.map(({ Glyph, text }, i) => (
               <li key={i} className="flex items-start gap-3">
-                <span aria-hidden className="mt-px shrink-0 text-cream/60">
+                <span aria-hidden className="mt-px shrink-0 text-white/60">
                   <Glyph size={18} />
                 </span>
                 {/* Balanced: where a 320 phone breaks one, the halves
@@ -694,8 +694,8 @@ function PaywallV1({
             /* The ladder: a head, the readout the stair drives, the
                stair. The facts stand over the tap, in the shelf (D40).
                Never in the app (lib/app-money.ts). */
-            <section aria-labelledby="paywall-ladder-head" className="mt-4 border-t border-cream/15 pt-4">
-              <h3 id="paywall-ladder-head" className="detail-head text-cream">
+            <section aria-labelledby="paywall-ladder-head" className="mt-4 border-t border-white/15 pt-4">
+              <h3 id="paywall-ladder-head" className="detail-head text-white">
                 {PAYWALL_COPY.head}
               </h3>
               {/* The slider speaks for the readout (its valuetext). The
@@ -704,14 +704,14 @@ function PaywallV1({
                   (the last baseline of each side, so "Today" over it
                   never decides). */}
               <div aria-hidden className="mt-2 flex items-baseline-last justify-between gap-3">
-                <p className="text-cream">
+                <p className="text-white">
                   <Price cents={readout.cents} size="l" tone="plum" roll />
                 </p>
                 <div className="min-w-0 overflow-hidden text-right">
-                  <p key={readout.dateLine} data-dir={turn.dir || undefined} className="roll-line font-display text-row text-cream">
+                  <p key={readout.dateLine} data-dir={turn.dir || undefined} className="roll-line font-display text-row text-white">
                     {readout.dateLine}
                   </p>
-                  <p key={readout.monthLine} data-dir={turn.dir || undefined} className="roll-line mt-0.5 text-caption text-cream/70">
+                  <p key={readout.monthLine} data-dir={turn.dir || undefined} className="roll-line mt-0.5 text-caption text-white/70">
                     {readout.monthLine}
                   </p>
                 </div>
@@ -741,8 +741,8 @@ function PaywallV1({
             bar tops (375x667). The air is always there and only the
             hairline's colour changes, so reaching the end moves nothing. */}
         <div
-          className={`shrink-0 border-t px-6 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] ${
-            more ? "border-cream/15" : "border-transparent"
+          className={`shrink-0 border-t px-6 pt-3 pb-[max(1rem,var(--safe-b))] ${
+            more ? "border-white/15" : "border-transparent"
           }`}
         >
           <p role="status" className="sr-only">
@@ -756,16 +756,16 @@ function PaywallV1({
                closing line under it: with nothing for sale it would be
                the screen's second negation (COPY-RULES.md). */
             <>
-              <p data-look="paywall-app-line" className="mb-3 text-body leading-snug text-balance text-cream/85">
+              <p data-look="paywall-app-line" className="mb-3 text-body leading-snug text-balance text-white/85">
                 {APP_PAYWALL_COPY.unavailable}
               </p>
               <SheetDone onClose={onClose} />
             </>
           ) : unlocked || store === "have" ? (
             <>
-              <div role="status" data-look="paywall-youre-in" className="arrive rounded-card bg-cream/10 p-5 text-center">
+              <div role="status" data-look="paywall-youre-in" className="arrive rounded-card bg-white/10 p-5 text-center">
                 <div className="font-display text-title">{PAYWALL_COPY.unlockedTitle}</div>
-                <p className="mt-1 text-caption text-cream/70">{unlocked ? PAYWALL_COPY.unlockedLine : STORE_COPY.have}</p>
+                <p className="mt-1 text-caption text-white/70">{unlocked ? PAYWALL_COPY.unlockedLine : STORE_COPY.have}</p>
               </div>
               {!unlocked && <SheetDone onClose={onClose} className="mt-3" />}
             </>
@@ -774,13 +774,13 @@ function PaywallV1({
               <>
                 {/* The plan is another Ethos account's: whose, masked, and
                     the way to it, which brings them back to this sheet. */}
-                <p role="status" data-look="paywall-other" className="arrive rounded-control bg-cream/10 p-4 text-body leading-snug text-cream/85">
+                <p role="status" data-look="paywall-other" className="arrive rounded-control bg-white/10 p-4 text-body leading-snug text-white/85">
                   {otherAccountLine(otherAccount)}
                 </p>
                 <Link href={authHref("signin", here)} className={`${ACTION_TONAL_CLASS} mt-3`}>
                   {STORE_COPY.signInToIt}
                 </Link>
-                <NotYet onClose={onClose} label={STORE_COPY.notNow} className="font-display mt-1 min-h-11 w-full text-link text-cream/70" />
+                <NotYet onClose={onClose} label={STORE_COPY.notNow} className="font-display mt-1 min-h-11 w-full text-link text-white/70" />
               </>
             ) : (
               <>
@@ -792,24 +792,24 @@ function PaywallV1({
                     pricing element"). The price's line is held while
                     StoreKit answers, so nothing moves. */}
                 <section aria-labelledby="paywall-store-name" className="mb-3">
-                  <h3 id="paywall-store-name" className="detail-head text-cream">
+                  <h3 id="paywall-store-name" className="detail-head text-white">
                     {STORE_COPY.name}
                   </h3>
                   {store === "noProduct" ? (
-                    <p role="alert" className="mt-1 text-body leading-snug text-cream/85">
+                    <p role="alert" className="mt-1 text-body leading-snug text-white/85">
                       {STORE_COPY.noProduct}
                     </p>
                   ) : (
-                    <p data-look="paywall-price" className="mt-1 flex items-baseline gap-2 text-cream">
+                    <p data-look="paywall-price" className="mt-1 flex items-baseline gap-2 text-white">
                       {product ? (
                         <span className="font-display text-num-l tabular-nums">{product.displayPrice}</span>
                       ) : (
                         <span aria-hidden className="relative font-display text-num-l">
                           <span className="invisible">A$12.99</span>
-                          <span className="absolute inset-y-[12%] left-0 w-full rounded-[6px] bg-cream/15 motion-safe:animate-pulse" />
+                          <span className="absolute inset-y-[12%] left-0 w-full rounded-[6px] bg-white/15 motion-safe:animate-pulse" />
                         </span>
                       )}
-                      <span className="text-body text-cream/70">{STORE_COPY.perMonth}</span>
+                      <span className="text-body text-white/70">{STORE_COPY.perMonth}</span>
                     </p>
                   )}
                 </section>
@@ -817,7 +817,7 @@ function PaywallV1({
                   <p
                     role={storeLine.alert ? "alert" : "status"}
                     data-look="paywall-store-line"
-                    className={`arrive mb-3 text-caption leading-relaxed ${storeLine.alert ? "text-terracotta-300" : "text-cream/80"}`}
+                    className={`arrive mb-3 text-caption leading-relaxed ${storeLine.alert ? "text-go-edge" : "text-white/80"}`}
                   >
                     {storeLine.text}
                   </p>
@@ -868,7 +868,7 @@ function PaywallV1({
             )
           ) : phase === "code" ? (
             <form onSubmit={redeem} className="reveal">
-              {!checkout && <p className="text-caption leading-relaxed text-cream/70">{PAYWALL_COPY.codeSoon}</p>}
+              {!checkout && <p className="text-caption leading-relaxed text-white/70">{PAYWALL_COPY.codeSoon}</p>}
               <label className="sr-only" htmlFor="premium-code">
                 Invite code
               </label>
@@ -887,7 +887,7 @@ function PaywallV1({
                   aria-invalid={!!codeError}
                   aria-describedby={codeError ? "premium-code-error" : undefined}
                   placeholder="Invite code…"
-                  className="min-h-12 w-0 min-w-0 flex-1 rounded-control border border-cream/25 bg-cream/10 px-4 text-read text-cream placeholder:text-cream/50 focus:border-terracotta-500 focus:shadow-[inset_0_0_0_1px_var(--color-terracotta-500)] focus-visible:outline-none!"
+                  className="min-h-12 w-0 min-w-0 flex-1 rounded-control border border-white/25 bg-white/10 px-4 text-read text-white placeholder:text-white/50 focus:border-go focus:shadow-[inset_0_0_0_1px_var(--go)] focus-visible:outline-none!"
                 />
                 {/* On plum a tap is cut from the plum (#459, `.tap-tonal`).
                     Disabled, the fill steps back to the field's own
@@ -895,13 +895,13 @@ function PaywallV1({
                 <button
                   type="submit"
                   disabled={redeeming || !code.trim()}
-                  className="press font-display tap-tonal min-h-12 shrink-0 rounded-tap px-6 text-body font-bold transition-colors disabled:bg-cream/10 disabled:text-cream/60 disabled:shadow-none"
+                  className="press font-display tap-tonal min-h-12 shrink-0 rounded-tap px-6 text-body font-bold transition-colors disabled:bg-white/10 disabled:text-white/60 disabled:shadow-none"
                 >
                   {redeeming ? PAYWALL_COPY.unlockBusy : PAYWALL_COPY.unlock}
                 </button>
               </div>
               {codeError && (
-                <p id="premium-code-error" role="alert" className="mt-2.5 text-caption leading-relaxed text-terracotta-300">
+                <p id="premium-code-error" role="alert" className="mt-2.5 text-caption leading-relaxed text-go-edge">
                   {codeError}
                 </p>
               )}
@@ -910,10 +910,10 @@ function PaywallV1({
                   sheet still has one tap (Unlock). */}
               {twoUp && (
                 <div className="mt-1 grid grid-cols-2">
-                  <button type="button" onClick={() => void start()} className="font-display min-h-11 text-link text-cream">
+                  <button type="button" onClick={() => void start()} className="font-display min-h-11 text-link text-white">
                     {PAYWALL_COPY.start}
                   </button>
-                  <NotYet onClose={onClose} className="font-display min-h-11 text-link text-cream/70" />
+                  <NotYet onClose={onClose} className="font-display min-h-11 text-link text-white/70" />
                 </div>
               )}
             </form>
@@ -924,7 +924,7 @@ function PaywallV1({
               <p
                 ref={note}
                 tabIndex={-1}
-                className="arrive rounded-control bg-cream/10 p-4 text-body leading-snug text-cream/85 outline-none!"
+                className="arrive rounded-control bg-white/10 p-4 text-body leading-snug text-white/85 outline-none!"
               >
                 {PAYWALL_COPY.needsAccount}
               </p>
@@ -933,7 +933,7 @@ function PaywallV1({
               </Link>
               <Link
                 href={authHref("signin", here)}
-                className="font-display mt-1 flex min-h-11 w-full items-center justify-center text-link text-cream"
+                className="font-display mt-1 flex min-h-11 w-full items-center justify-center text-link text-white"
               >
                 {PAYWALL_COPY.haveAccount}
               </Link>
@@ -943,17 +943,17 @@ function PaywallV1({
               {/* A held plan: what holds it, where the account ask's note
                   would stand, then its card as the tap. */}
               {held && (
-                <p role="status" className="arrive mb-3 rounded-control bg-cream/10 p-4 text-body leading-snug text-cream/85">
+                <p role="status" className="arrive mb-3 rounded-control bg-white/10 p-4 text-body leading-snug text-white/85">
                   {held.kind === "unpaid" ? unpaidLine(held, today) : PENDING_LINE}
                 </p>
               )}
               {phase === "busy" && opening && (
-                <p role="status" className="mb-3 text-caption leading-relaxed text-cream/70">
+                <p role="status" className="mb-3 text-caption leading-relaxed text-white/70">
                   {PAYWALL_COPY.heldOpening}
                 </p>
               )}
               {phase === "error" && error && (
-                <p role="alert" className="mb-3 text-caption leading-relaxed text-terracotta-300">
+                <p role="alert" className="mb-3 text-caption leading-relaxed text-go-edge">
                   {error}
                 </p>
               )}
@@ -989,10 +989,10 @@ function PaywallV1({
                   it off, the tap above already is the code (#171). */}
               {twoUp && (
                 <div className="mt-1 grid grid-cols-2">
-                  <button type="button" onClick={openCode} className="font-display min-h-11 text-link text-cream">
+                  <button type="button" onClick={openCode} className="font-display min-h-11 text-link text-white">
                     {PAYWALL_COPY.haveCode}
                   </button>
-                  <NotYet onClose={onClose} className="font-display min-h-11 text-link text-cream/70" />
+                  <NotYet onClose={onClose} className="font-display min-h-11 text-link text-white/70" />
                 </div>
               )}
             </>
@@ -1000,14 +1000,14 @@ function PaywallV1({
           </ShelfMorph>
 
           {!twoUp && !unlocked && (!native || (sells && phase === "needsAccount")) && (
-            <NotYet onClose={onClose} className="font-display mt-1 min-h-11 w-full text-link text-cream/70" />
+            <NotYet onClose={onClose} className="font-display mt-1 min-h-11 w-full text-link text-white/70" />
           )}
           {/* 2px under "Not yet"'s 44px hit area, whose own air already
               parts them: the caption read at 13 (E08) took a pixel from
               the scroll over this shelf, and on a 375x667 phone the
               stair's columns stand right at its edge. */}
           {(!native || sells) && (
-            <p className={`${unlocked || store === "have" ? "mt-3" : "mt-0.5"} text-center text-caption text-balance text-cream/60`}>{PAYWALL_COPY.closing}</p>
+            <p className={`${unlocked || store === "have" ? "mt-3" : "mt-0.5"} text-center text-caption text-balance text-white/60`}>{PAYWALL_COPY.closing}</p>
           )}
         </div>
       </div>
@@ -1055,7 +1055,7 @@ function ShelfMorph({ on, id, children }: { on: boolean; id: string; children: R
 }
 
 /** The App Store sheet's link row: a 44px target each, in the shelf's quiet voice. */
-const STORE_LINK = "font-display inline-flex min-h-11 shrink-0 items-center whitespace-nowrap px-1 text-link text-cream/70 aria-disabled:text-cream/40";
+const STORE_LINK = "font-display inline-flex min-h-11 shrink-0 items-center whitespace-nowrap px-1 text-link text-white/70 aria-disabled:text-white/40";
 
 /**
  * Privacy, from the App Store sheet: in the app it opens in the system

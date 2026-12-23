@@ -77,7 +77,7 @@ export function GoogleTakenSwitch() {
       role="status"
       className="fixed inset-0 z-[200] flex items-center justify-center bg-ground px-8 text-center"
     >
-      <p className="max-w-[300px] text-body leading-relaxed text-stone-500">
+      <p className="max-w-[300px] text-body leading-relaxed text-ink-2">
         That Google account already has Ethos. Signing you in…
       </p>
     </div>

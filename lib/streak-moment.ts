@@ -419,7 +419,7 @@ export function momentTimeline(tier: StreakTier | boolean): MomentClock {
 }
 
 /* A burst's pieces in the streak's own colours: the flame, its rim, earned gold. */
-const BURST_COLOURS = ["var(--color-streak)", "var(--earned-gold)", "var(--streak-rim)"];
+const BURST_COLOURS = ["var(--gold)", "var(--earned-gold)", "var(--streak-rim)"];
 /** The burst's fan, in degrees either side of straight up: the top and the sides, never down over the count. */
 export const BURST_FAN = 130;
 /** A burst piece's side, from the flame's square: about a fortieth of it, 6 to 10 px, so it reads at every size. */

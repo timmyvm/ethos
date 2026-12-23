@@ -20,7 +20,7 @@ import { ACTION_CLASS } from "@/lib/ui";
  * You's first card (DECISIONS #507): Say it better, above the identity
  * card, which breaks #485's order on purpose: Timothy, 18 Nov, "make it a
  * focus ... that's how you actually improve". The screen's one lifted
- * thing (`elev-2`), holding its one tap: the day's test. Then the door to
+ * thing (``), holding its one tap: the day's test. Then the door to
  * the whole page.
  *
  * The number is the page's: "4 of 11 you now say on your own", a slot
@@ -52,11 +52,11 @@ export function SayCard({ quiet = false }: { quiet?: boolean }) {
   const today = dayOf(new Date());
   const lists = read ? sayLists(read.items, today) : null;
   const tap = quiet
-    ? "press font-display flex min-h-12 w-full items-center justify-center rounded-tap bg-surface px-6 py-3.5 text-body font-bold"
+    ? "press font-display flex min-h-12 w-full items-center justify-center rounded-tap bg-well px-6 py-3.5 text-body font-bold"
     : ACTION_CLASS;
 
   return (
-    <section aria-labelledby="say-card-title" data-look="say-card" className="card elev-2 relative mt-5 overflow-hidden p-5">
+    <section aria-labelledby="say-card-title" data-look="say-card" className="card relative mt-5 overflow-hidden p-5">
       {/* The boomerang, standing in the card's corner, as Today's card
           stands its object. The flat drawing fills its square to the
           edge (the 3D cut had air of its own), so it stands 12px down,
@@ -79,7 +79,7 @@ export function SayCard({ quiet = false }: { quiet?: boolean }) {
         </div>
       ) : lists.m === 0 ? (
         <div className="arrive">
-          <p className="mt-1.5 max-w-[24ch] text-body text-pretty text-stone-500">{emptyLine(read!.items.length > 0)}</p>
+          <p className="mt-1.5 max-w-[24ch] text-body text-pretty text-ink-2">{emptyLine(read!.items.length > 0)}</p>
           <Link href={todayHref(heldReps() ?? [], new Date(), poolHere())} className={`${tap} mt-5`}>
             Today&apos;s practice
           </Link>
@@ -87,10 +87,10 @@ export function SayCard({ quiet = false }: { quiet?: boolean }) {
       ) : (
         <div className="arrive">
           <p className="mt-2 flex items-baseline gap-1.5" data-say-count>
-            <span className="font-display text-num-l tabular-nums text-sage-700">{lists.n}</span>
-            <span className="font-display text-detail tabular-nums text-stone-500">of {lists.m}</span>
+            <span className="font-display text-num-l tabular-nums text-good-ink">{lists.n}</span>
+            <span className="font-display text-detail tabular-nums text-ink-2">of {lists.m}</span>
           </p>
-          <p className="text-body text-stone-500">you now say on your own</p>
+          <p className="text-body text-ink-2">you now say on your own</p>
           <SaySlots n={lists.n} m={lists.m} className="mt-3" />
           {lists.due.length > 0 ? (
             <Link href="/say/test" data-say-test className={`${tap} mt-5`}>
@@ -99,7 +99,7 @@ export function SayCard({ quiet = false }: { quiet?: boolean }) {
           ) : (
             (() => {
               const next = nextDue(read!.items, today);
-              return next ? <p className="mt-4 text-body text-stone-500">{nextTestLine(next, today)}</p> : null;
+              return next ? <p className="mt-4 text-body text-ink-2">{nextTestLine(next, today)}</p> : null;
             })()
           )}
         </div>
@@ -111,7 +111,7 @@ export function SayCard({ quiet = false }: { quiet?: boolean }) {
         <Link
           href="/say"
           data-say-door
-          className="press-row -mx-5 -mb-5 mt-4 flex min-h-12 items-center justify-between gap-3 border-t border-hairline px-5 py-3 text-row"
+          className="press-row -mx-4 -mb-5 mt-4 flex min-h-12 items-center justify-between gap-3 border-t border-edge px-4 py-3 text-row"
         >
           <span className="font-display">
             See all{lists ? <span className="tabular-nums"> {lists.m}</span> : null}

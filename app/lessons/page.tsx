@@ -120,7 +120,7 @@ export default function LessonsPage() {
     next?.id === id ? ((done?.[id] ?? 0) > 0 ? "Carry on" : "Up next") : null;
 
   return (
-    <main className="mx-auto max-w-[430px] px-5 pb-[var(--nav-clear)] pt-7">
+    <main className="mx-auto max-w-[430px] px-4 pb-[var(--nav-clear)] pt-7">
       <ScreenHeader
         title="Lessons"
         subtitle={
@@ -170,7 +170,7 @@ export default function LessonsPage() {
                   named as Settings names that pick, "Focus" (#496: "You
                   said fillers" read as a quote nobody remembered saying,
                   over a head that already says Fillers). */}
-              {focus === t.id && <span className="section-head-aside text-stone-500">{FOCUS_ASIDE}</span>}
+              {focus === t.id && <span className="section-head-aside text-ink-2">{FOCUS_ASIDE}</span>}
             </div>
             <TraitNumber
               trait={t}
@@ -220,7 +220,7 @@ function TraitNumber({
   if (raw === null) return null;
   const shown = fmtRaw(raw);
   return (
-    <p className="arrive mt-1 text-body text-stone-500">
+    <p className="arrive mt-1 text-body text-ink-2">
       <span className="font-display font-bold tabular-nums text-ink">
         {shown}
       </span>{" "}

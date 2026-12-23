@@ -28,7 +28,7 @@ export function FeltCheck({ onAnswer, className = "" }: { onAnswer: (felt: Felt)
       <h2 id="felt-question" tabIndex={-1} className="font-display text-title text-balance text-ink">
         {FELT_COPY.question}
       </h2>
-      <p className="mt-2 text-body text-stone-500">{FELT_COPY.line}</p>
+      <p className="mt-2 text-body text-ink-2">{FELT_COPY.line}</p>
       <div role="group" aria-labelledby="felt-question" className="mx-auto mt-7 grid max-w-[360px] grid-cols-3 gap-3">
         {FELT_COPY.options.map((o, i) => {
           const lit = picked === o.value;
@@ -42,7 +42,7 @@ export function FeltCheck({ onAnswer, className = "" }: { onAnswer: (felt: Felt)
                 setPicked(o.value);
                 onAnswer(o.value);
               }}
-              className={`press font-display flex min-h-[124px] flex-col items-center justify-center gap-3.5 rounded-control border-2 border-b-4 bg-surface px-2 text-detail text-ink transition-colors disabled:cursor-default ${
+              className={`press font-display flex min-h-[124px] flex-col items-center justify-center gap-3.5 rounded-control border-2 border-b-4 bg-well px-2 text-detail text-ink transition-colors disabled:cursor-default ${
                 lit ? "border-ink" : "border-edge"
               }`}
             >
@@ -68,7 +68,7 @@ function ScaleMark({ level }: { level: number }) {
           width="6"
           height={6 + b * 5}
           rx="1"
-          className={b < level ? "fill-ink" : "fill-sand"}
+          className={b < level ? "fill-ink" : "fill-off"}
         />
       ))}
     </svg>
@@ -98,7 +98,7 @@ export function FeltStage({
   return (
     <section
       aria-label={`${FELT_COPY.stage}, ${Math.floor(s / 60)} minutes ${s % 60} seconds`}
-      className={`topic-card scoring-panel flex min-h-[148px] flex-col justify-between overflow-hidden rounded-sheet px-5 pt-5 pb-4 ${className}`}
+      className={`topic-card scoring-panel flex min-h-[148px] flex-col justify-between overflow-hidden rounded-sheet px-4 pt-5 pb-4 ${className}`}
     >
       <div>
         {/* PRINCIPLES 4: a card's eyebrow is sentence case 13/600, in

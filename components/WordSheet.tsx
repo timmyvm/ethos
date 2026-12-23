@@ -243,9 +243,9 @@ function Body({
   return (
     <div
       data-trait={trait}
-      className="word-sheet elev-3 rounded-t-sheet bg-raised px-6 pt-3"
+      className="word-sheet rounded-t-sheet bg-ground px-6 pt-3"
     >
-      <div aria-hidden className="mx-auto mb-4 h-1 w-10 rounded-full bg-stone-300" />
+      <div aria-hidden className="mx-auto mb-4 h-1 w-10 rounded-full bg-off" />
       {/* The line over the word holds its height with or without a kind. */}
       <div className="eyebrow flex min-h-[18px] items-center gap-1.5">
         {eyebrow && (
@@ -278,7 +278,7 @@ function Body({
           the scrim hides the paragraph, and a swap is chosen for a
           sentence, not a word. */}
       {context && (
-        <p className="mt-3 line-clamp-3 text-body text-stone-500">
+        <p className="mt-3 line-clamp-3 text-body text-ink-2">
           {context.before}
           <span
             key={context.word}
@@ -298,15 +298,15 @@ function Body({
             type="button"
             onClick={() => onPlay(Math.max(0, unit.start! - 0.3))}
             aria-label={`Play from ${clockOf(unit.start)}`}
-            className="press mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-edge bg-surface py-1 pl-3 pr-4 text-link text-ink"
+            className="press mt-3 inline-flex min-h-11 items-center gap-2 rounded-full border border-edge bg-well py-1 pl-3 pr-4 text-link text-ink"
           >
-            <span className="text-terracotta-500">
+            <span className="text-go">
               <IconPlay size={14} />
             </span>
             Said at <span className="tabular-nums">{clockOf(unit.start)}</span>
           </button>
         ) : (
-          <p className="mt-3 flex min-h-11 items-center text-link text-stone-500">
+          <p className="mt-3 flex min-h-11 items-center text-link text-ink-2">
             Said at <span className="ml-1 tabular-nums">{clockOf(unit.start)}</span>
           </p>
         ))}
@@ -314,15 +314,15 @@ function Body({
       {unit.mark === "filler" ? (
         <section className="mt-6">
           <h3 className="detail-head">Pause instead</h3>
-          <p className="mt-1.5 text-read text-stone-600">{fillerWhy(unit.filler ?? unit.key)}</p>
+          <p className="mt-1.5 text-read text-ink-2">{fillerWhy(unit.filler ?? unit.key)}</p>
           {fillers.length > 0 && sameFiller > 0 && (
-            <p className="mt-3 text-caption text-stone-500">
+            <p className="mt-3 text-caption text-ink-2">
               “{unit.filler}”, {sameFiller} of {fillers.length} filler{fillers.length === 1 ? "" : "s"} in this recording.
             </p>
           )}
         </section>
       ) : unit.small ? (
-        <p className="mt-6 text-read text-stone-500">Nothing to swap in a word this small.</p>
+        <p className="mt-6 text-read text-ink-2">Nothing to swap in a word this small.</p>
       ) : (
         <section ref={region} className="mt-6" aria-busy={alts.state === "loading" || undefined}>
           {alts.state === "loading" ? (
@@ -337,11 +337,11 @@ function Body({
             <h3 className="detail-head">Try instead</h3>
           )}
           {answer?.verdict === "keep" ? (
-            <p className="mt-1.5 text-read text-stone-600">{answer.note}</p>
+            <p className="mt-1.5 text-read text-ink-2">{answer.note}</p>
           ) : (
             <>
               {phrase && (
-                <p className="mt-1 text-body text-stone-500">
+                <p className="mt-1 text-body text-ink-2">
                   In place of <span className="text-ink">“{phrase}”</span>
                 </p>
               )}
@@ -349,7 +349,7 @@ function Body({
                 {alts.state === "loading" ? (
                   <ul aria-hidden>
                     {Array.from({ length: HELD_ROWS }, (_, i) => (
-                      <li key={i} className="word-row border-b border-hairline last:border-b-0">
+                      <li key={i} className="word-row border-b border-edge last:border-b-0">
                         <Skeleton className="h-5 w-32" />
                         <Skeleton className="h-11 w-[86px]" />
                       </li>
@@ -359,7 +359,7 @@ function Body({
                   /* In the rows' place: what failed, and the retry as a key a
                      thumb can hit. Never an empty list. */
                   <div role="alert" className="pt-3">
-                    <p className="text-body text-stone-500">
+                    <p className="text-body text-ink-2">
                       {alts.offline ? "You're offline, so the alternatives didn't load." : "The alternatives didn't load."}
                     </p>
                     <button
@@ -368,7 +368,7 @@ function Body({
                         setAlts({ state: "loading" });
                         setAttempt((n) => n + 1);
                       }}
-                      className="press font-display mt-3 inline-flex min-h-11 items-center rounded-control border border-edge bg-surface px-4 text-row"
+                      className="press font-display mt-3 inline-flex min-h-11 items-center rounded-control border border-edge bg-well px-4 text-row"
                     >
                       Try again
                     </button>
@@ -378,7 +378,7 @@ function Body({
                     {swap.alternatives.map((alt) => {
                       const s = saved[alt.toLowerCase()];
                       return (
-                        <li key={alt} className="word-row border-b border-hairline last:border-b-0">
+                        <li key={alt} className="word-row border-b border-edge last:border-b-0">
                           <span className="font-display min-w-0 text-detail break-words">{alt}</span>
                           <button
                             type="button"
@@ -386,7 +386,7 @@ function Body({
                             aria-pressed={!!s}
                             aria-label={s ? `Saved: ${alt} instead of ${swap.replaces}` : `Save ${alt} instead of ${swap.replaces}`}
                             className={`press relative inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-control border px-3.5 text-link ${
-                              s ? "border-transparent bg-surface text-ink" : "border-edge bg-raised text-ink"
+                              s ? "border-transparent bg-well text-ink" : "border-edge bg-ground text-ink"
                             }`}
                           >
                             <IconSwap swapped={!!s} from={<IconPlus size={15} />} to={<IconCheck size={15} />} />
@@ -404,12 +404,12 @@ function Body({
               {/* The door to the list, always in its place: after a save it
                   says where the swap went, and a failed save says so here. */}
               {door === "failed" ? (
-                <p role="alert" className="mt-2 flex min-h-11 items-center text-link text-stone-500">
+                <p role="alert" className="mt-2 flex min-h-11 items-center text-link text-ink-2">
                   That didn&apos;t save. Tap Save to try again.
                 </p>
               ) : !doorToWords ? (
                 /* The live walk: where the swap went, and no way off the debrief. */
-                <p className="mt-2 flex min-h-11 items-center text-link text-stone-500">
+                <p className="mt-2 flex min-h-11 items-center text-link text-ink-2">
                   {door === "saved" ? "Saved to Say it better, on You." : ""}
                 </p>
               ) : (

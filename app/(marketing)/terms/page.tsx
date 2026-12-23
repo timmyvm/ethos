@@ -16,20 +16,20 @@ export const metadata: Metadata = {
 
 /** A heading on the page, and the paragraph under it (marketing-3, -15). */
 const HEAD = "section-head mt-8";
-const READ = "mt-3 text-read text-stone-800";
+const READ = "mt-3 text-read text-ink";
 
 /** An inline link: underlined at 40% of its colour, full on hover, so it
     reads as a link in both themes (marketing-17). */
 const INLINE_LINK =
-  "font-semibold text-terracotta-700 underline decoration-[color-mix(in_srgb,currentColor_40%,transparent)] underline-offset-2 hover:decoration-current";
+  "font-semibold text-go-ink underline decoration-[color-mix(in_srgb,currentColor_40%,transparent)] underline-offset-2 hover:decoration-current";
 
 /** A footer link: a 44px target in the caption's voice (marketing-9). */
 const FOOT_LINK =
-  "press inline-flex min-h-11 items-center px-3 font-semibold text-stone-500 hover:text-ink";
+  "press inline-flex min-h-11 items-center px-3 font-semibold text-ink-2 hover:text-ink";
 
 export default function Terms() {
   return (
-    <main className="px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-7">
+    <main className="px-4 pb-[max(2.5rem,var(--safe-b))] pt-7">
       {/* Static for a stranger (back to the landing page); back to
           Settings for somebody who came from there (marketing-3). */}
       <Suspense
@@ -39,9 +39,9 @@ export default function Terms() {
       >
         <MarketingHeader title="Terms" />
       </Suspense>
-      <p className="mt-2 text-caption text-stone-400">Last updated 17 December 2026</p>
+      <p className="mt-2 text-caption text-ink-2">Last updated 17 December 2026</p>
 
-      <p className="mt-5 text-read text-stone-800">
+      <p className="mt-5 text-read text-ink">
         Ethos is a daily speaking-practice tool. Using it means agreeing to
         these terms.
       </p>
@@ -134,7 +134,7 @@ export default function Terms() {
         .
       </p>
 
-      <footer className="mt-12 border-t border-hairline pt-6 text-center text-caption text-stone-400">
+      <footer className="mt-12 border-t border-edge pt-6 text-center text-caption text-ink-2">
         <div className="flex flex-wrap justify-center">
           <MarketingLink href="/privacy" className={FOOT_LINK}>
             Privacy

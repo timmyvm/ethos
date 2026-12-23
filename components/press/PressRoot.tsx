@@ -1,0 +1,42 @@
+"use client";
+
+import { useEffect } from "react";
+import { pressFelt, pressLet, type Moment } from "@/lib/haptics";
+import { attachPress } from "./engine";
+
+/** What a press feels like, by what is pressed. An element that means something else says so in `data-haptic`; "none" is a control that plays its own. */
+function momentOf(el: HTMLElement): Moment | null {
+  const said = el.closest<HTMLElement>("[data-haptic]")?.dataset.haptic;
+  if (said === "none") return null;
+  if (said) return said as Moment;
+  if (el.matches(".rec,.rc-disc,.key:not([data-tone='plain'],[data-tone='quiet'],[data-size='s'],.key-plain,.key-quiet)")) return "primary";
+  if (el.matches(".key")) return "tap";
+  if (el.matches("[role='switch']")) return "toggle";
+  /* a word in a sentence is read more often than it is pressed */
+  if (el.matches("p a, .text-link, .tw")) return null;
+  return "select";
+}
+
+/**
+ * The press, for the whole app (engine.ts). Mounted once in the root layout.
+ *
+ * It is felt on the way down, as the key hits the bottom: in the iPhone app and
+ * on Android. An iPhone's Safari can only tick on release, which is
+ * components/ui/TapTick.tsx. Never while a mic is hot (`data-live` on the
+ * screen that holds it): the motor is a sound the mic would hear.
+ */
+export function PressRoot() {
+  useEffect(() => {
+    (window as unknown as { __press?: boolean }).__press = true;
+    return attachPress(
+      document,
+      (el) => {
+        if (document.querySelector("[data-live]")) return;
+        const moment = momentOf(el);
+        if (moment) pressFelt(moment);
+      },
+      pressLet,
+    );
+  }, []);
+  return null;
+}

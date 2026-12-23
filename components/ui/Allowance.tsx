@@ -61,14 +61,14 @@ export function AllowanceMeter({
             <span key={i} className="allowance-dot" data-used={i < n || undefined} />
           ))}
         </span>
-        <span aria-hidden className="text-caption font-semibold text-stone-600">
+        <span aria-hidden className="text-caption font-semibold text-ink-2">
           {count}
         </span>
       </div>
       {/* The back line on a 16px leading, so the pair stands in the room
           the line under Record has on a 375x667 phone; the count keeps the
           caption's own, as one line it is the cue's height. */}
-      {atCap && <p className="text-caption leading-4 text-stone-500">{backLine}</p>}
+      {atCap && <p className="text-caption leading-4 text-ink-2">{backLine}</p>}
     </div>
   );
 }

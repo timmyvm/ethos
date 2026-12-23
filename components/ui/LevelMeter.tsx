@@ -42,7 +42,7 @@ export function LevelMeter({
     /* On the sheet nothing names this for a screen reader, so it says
        the row's sentence; in You's rows the button's name already does. */
     return (
-      <span data-level="none" data-size={size} className={cls("level-value text-stone-400", className)}>
+      <span data-level="none" data-size={size} className={cls("level-value text-ink-2", className)}>
         {line.value}
         {line.said.startsWith(line.value) && <span className="sr-only">{line.said.slice(line.value.length)}</span>}
       </span>
@@ -60,7 +60,7 @@ export function LevelMeter({
       data-size={size}
       className={cls("level-meter", className)}
     >
-      <span className={cls("level-value", level === 0 ? "text-stone-400" : "")}>Level {count ?? level}</span>
+      <span className={cls("level-value", level === 0 ? "text-ink-2" : "")}>Level {count ?? level}</span>
       <span aria-hidden className="level-track">
         {line.percent > 0 && <span className="level-fill fill" style={{ width: `${line.percent}%` }} />}
       </span>

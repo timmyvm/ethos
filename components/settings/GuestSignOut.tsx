@@ -81,7 +81,7 @@ export function GuestSignOut({ onLeave }: { onLeave: () => Promise<void> }) {
         />
       ) : (
         <div ref={card} className="group-row scroll-mb-[var(--nav-clear)] scroll-mt-16 py-4">
-          <p className="text-read text-pretty text-stone-800">
+          <p className="text-read text-pretty text-ink">
             This guest account and its recordings are deleted. Its App Store plan keeps billing until you cancel it with Apple.
           </p>
           {/* The way back leads, as every confirm on the phone does (#445). */}
@@ -99,7 +99,7 @@ export function GuestSignOut({ onLeave }: { onLeave: () => Promise<void> }) {
               type="button"
               onClick={() => void leave()}
               disabled={leaving}
-              className="press font-display min-h-11 flex-1 rounded-tap border border-edge bg-ground px-4 py-2.5 text-row text-destructive disabled:opacity-60"
+              className="press font-display min-h-11 flex-1 rounded-tap border border-edge bg-ground px-4 py-2.5 text-row text-bad-ink disabled:opacity-60"
             >
               {leaving ? "Signing out…" : "Delete and sign out"}
             </button>

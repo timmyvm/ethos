@@ -31,7 +31,7 @@ const TAKE_SECONDS = 20;
  *  control surface with rust words, as the auth forms and Upload draw
  *  it. Never the tap's own fill, which means go. */
 const NOTICE_CLASS =
-  "rounded-control border border-edge bg-surface px-4 py-3 text-caption leading-relaxed text-rust";
+  "rounded-control border border-edge bg-well px-4 py-3 text-caption leading-relaxed text-bad-ink";
 
 /** The setup, as the ordered steps they are (modes-18). */
 const SETUP = [
@@ -238,7 +238,7 @@ export default function CalibratePage() {
   const live = status === "ready" || status === "recording";
 
   return (
-    <main className={`flex min-h-dvh flex-col px-5 pt-7 ${live ? "pb-16" : ""}`}>
+    <main className={`flex min-h-dvh flex-col px-4 pt-7 ${live ? "pb-16" : ""}`}>
       {/* Settings' own header, one push in (modes-17): the 34/800 large
           title that hands over to the bar, not a 26/700 one under a
           back link. */}
@@ -246,7 +246,7 @@ export default function CalibratePage() {
         title="Calibrate the camera"
         back={{ href: "/settings/practice", label: "Practice" }}
       />
-      <p className="mt-3 text-read text-stone-800 text-pretty">
+      <p className="mt-3 text-read text-ink text-pretty">
         {TAKES.length} takes of {TAKE_SECONDS} seconds through the real
         engine set the Presence thresholds. Nothing leaves this page.
       </p>
@@ -261,7 +261,7 @@ export default function CalibratePage() {
             <li key={step} className="flex gap-2.5">
               <span
                 aria-hidden
-                className="font-display w-4 shrink-0 font-extrabold tabular-nums text-stone-400"
+                className="font-display w-4 shrink-0 font-extrabold tabular-nums text-ink-2"
               >
                 {i + 1}
               </span>
@@ -287,14 +287,14 @@ export default function CalibratePage() {
        */}
       <div
         className={`relative mt-7 overflow-hidden rounded-sheet ${
-          live ? "bg-stage ring-2 ring-hairline" : "min-h-[200px] flex-1 bg-surface"
+          live ? "bg-ink ring-2 ring-edge" : "min-h-[200px] flex-1 bg-well"
         }`}
       >
         {!live && <FrameGuide />}
         {status === "starting" && (
           <p
             role="status"
-            className="absolute inset-x-0 bottom-4 text-center text-caption text-stone-500"
+            className="absolute inset-x-0 bottom-4 text-center text-caption text-ink-2"
           >
             Opening the camera…
           </p>
@@ -322,7 +322,7 @@ export default function CalibratePage() {
               <button
                 type="button"
                 onClick={() => void startCamera()}
-                className="press font-display min-h-12 w-full rounded-tap border border-edge bg-surface px-4 text-row"
+                className="press font-display min-h-12 w-full rounded-tap border border-edge bg-well px-4 text-row"
               >
                 Try again
               </button>
@@ -345,14 +345,14 @@ export default function CalibratePage() {
       {live && (
         <>
           {done.length < TAKES.length && (
-            <div className="card elev-2 mt-3 p-4">
+            <div className="card mt-3 p-4">
               {/* One idea per eyebrow (M05): the count over the take's
                   name, never "Take 1 of 4 · Composed". */}
               <p className="eyebrow">
                 Take {current + 1} of {TAKES.length}
               </p>
               <h2 className="detail-head mt-1">{take.name}</h2>
-              <p className="mt-2 text-read text-stone-800 text-pretty">
+              <p className="mt-2 text-read text-ink text-pretty">
                 {take.brief}
               </p>
               {note && (
@@ -402,7 +402,7 @@ export default function CalibratePage() {
               </thead>
               <tbody>
                 {done.map((d) => (
-                  <tr key={d.label} className="border-t border-hairline">
+                  <tr key={d.label} className="border-t border-edge">
                     <td className="font-display py-3 pr-3 font-bold">
                       {d.label}
                     </td>
@@ -453,7 +453,7 @@ export default function CalibratePage() {
           ))}
           {/* Code is the deep material the loop uses for its own panels:
               stage, never ink-on-ground. */}
-          <pre className="elev-1 mt-3 overflow-x-auto rounded-card bg-stage p-4 text-caption leading-relaxed text-cream">
+          <pre className="mt-3 overflow-x-auto rounded-card bg-ink p-4 text-caption leading-relaxed text-white">
             {proposalText}
           </pre>
           <div className="mt-3 flex gap-2.5">
@@ -464,18 +464,18 @@ export default function CalibratePage() {
                   .then(() => setCopied(true))
                   .catch(() => {});
               }}
-              className="press font-display min-h-12 flex-1 rounded-tap border border-edge bg-surface px-4 text-row"
+              className="press font-display min-h-12 flex-1 rounded-tap border border-edge bg-well px-4 text-row"
             >
               {copied ? "Copied" : "Copy for lib/presence.ts"}
             </button>
             <button
               onClick={download}
-              className="press font-display min-h-12 flex-1 rounded-tap border border-edge bg-surface px-4 text-row"
+              className="press font-display min-h-12 flex-1 rounded-tap border border-edge bg-well px-4 text-row"
             >
               Download takes
             </button>
           </div>
-          <p className="mt-3 text-caption leading-relaxed text-stone-400">
+          <p className="mt-3 text-caption leading-relaxed text-ink-2">
             Paste the block over the constants in lib/presence.ts, or hand
             the download to a build session. The raw frames are included,
             so candidate constants can be re-scored offline.
@@ -494,7 +494,7 @@ export default function CalibratePage() {
  * keeps a 2px line at any size.
  */
 function FrameGuide() {
-  const corner = "absolute size-6 border-stone-400";
+  const corner = "absolute size-6 border-ink-3";
   return (
     <div aria-hidden className="absolute inset-0">
       <span className={`${corner} left-4 top-4 rounded-tl-lg border-l-2 border-t-2`} />
@@ -507,7 +507,7 @@ function FrameGuide() {
           fill="none"
           stroke="currentColor"
           strokeWidth={2}
-          className="h-[72cqh] max-h-[260px] w-auto text-stone-300"
+          className="h-[72cqh] max-h-[260px] w-auto text-ink-3"
         >
           <circle cx="60" cy="40" r="26" vectorEffect="non-scaling-stroke" />
           <path

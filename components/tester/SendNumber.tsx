@@ -12,7 +12,7 @@ import { markSent } from "@/lib/tester-client";
  */
 export function keyClass(surface: "ground" | "tile") {
   return `press font-display inline-flex min-h-11 min-w-[96px] shrink-0 items-center justify-center gap-1.5 rounded-control border border-edge px-3.5 text-row text-ink max-[359px]:min-w-[76px] ${
-    surface === "tile" ? "bg-raised" : "bg-surface"
+    surface === "tile" ? "bg-ground" : "bg-well"
   }`;
 }
 

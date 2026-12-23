@@ -57,7 +57,7 @@ function Glyph({
  * the others are its outline, which is how every common tab bar says
  * "here" (Instagram, YouTube, Duolingo) and reads without the label.
  * Knock-outs inside a filled mark are drawn in the bar's own paper
- * (`fill-raised`, `stroke-raised`), so they stay true in both themes.
+ * (`fill-ground`, `stroke-ground`), so they stay true in both themes.
  */
 /*
  * The five tab marks were redrawn on 27 Sep in SF Symbols' grammar (the
@@ -65,7 +65,7 @@ function Glyph({
  * 2.75, because a tab bar is read at a glance and Apple's own tab
  * glyphs are the medium weight, not the heavy; every shape closed and
  * rounded so the FILLED state is the same silhouette solid, with
- * knock-outs in the bar's paper (`fill-raised`, `stroke-raised`); and a
+ * knock-outs in the bar's paper (`fill-ground`, `stroke-ground`); and a
  * metaphor people already know for each word:
  *
  *   Today     sun.horizon: the sun rising over the floor line
@@ -107,7 +107,7 @@ export function IconPractice({ size, active = false }: { size?: number; active?:
   return (
     <Glyph size={size} weight={TAB_WEIGHT}>
       <rect x="8" y="2.5" width="8" height="13" rx="4" fill={active ? "currentColor" : "none"} />
-      <path d="M10.4 7.4h3.2M10.4 10.6h3.2" className={active ? "stroke-raised" : undefined} />
+      <path d="M10.4 7.4h3.2M10.4 10.6h3.2" className={active ? "stroke-ground" : undefined} />
       <path d="M5 11.25a7 7 0 0 0 14 0" />
       <path d="M12 18.25v3M8 21.25h8" />
     </Glyph>
@@ -178,7 +178,7 @@ export function IconLog({ size, active = false }: { size?: number; active?: bool
         fill={active ? "currentColor" : "none"}
       />
       {rows.map((y) => (
-        <g key={y} className={active ? "stroke-raised" : undefined}>
+        <g key={y} className={active ? "stroke-ground" : undefined}>
           <path d={`M11 ${y}h5`} />
           <circle
             cx="8"
@@ -186,7 +186,7 @@ export function IconLog({ size, active = false }: { size?: number; active?: bool
             r="1.05"
             stroke="none"
             fill={active ? undefined : "currentColor"}
-            className={active ? "fill-raised" : undefined}
+            className={active ? "fill-ground" : undefined}
           />
         </g>
       ))}

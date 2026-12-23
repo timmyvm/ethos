@@ -133,7 +133,7 @@ export function AudioScrubber({
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
         <div className="eyebrow">Hear it back</div>
         {(marks.length > 0 || fillers.length > 0) && (
-          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-stone-500">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-2">
             {marks.length > 0 && (
               <Key mark={CUT_IN_MARK} thin>
                 Demos cut in
@@ -148,7 +148,7 @@ export function AudioScrubber({
         )}
       </div>
       {held.held > 0 && (
-        <div data-pause-key className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-stone-500">
+        <div data-pause-key className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-caption text-ink-2">
           {held.landed > 0 && <Key mark={PAUSE_MARK.landed}>{PAUSE_MARK_WORDS.landed}</Key>}
           {held.searching > 0 && <Key mark={PAUSE_MARK.searching}>{otherKey(pauses)}</Key>}
         </div>
@@ -160,7 +160,7 @@ export function AudioScrubber({
             can draw the text ones as emoji (recording-19). */}
         <button
           onClick={toggle}
-          className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-edge bg-surface text-terracotta-500"
+          className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-edge bg-well text-go"
           aria-label={playing ? "Pause" : "Play"}
         >
           {/* #474: the mark leaving blurs out as the next one sharpens. */}
@@ -169,7 +169,7 @@ export function AudioScrubber({
 
         {/* The range is invisible over the track, so the track draws its
             keyboard focus (recording-19). */}
-        <div className="relative flex-1 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-terracotta-500">
+        <div className="relative flex-1 has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2 has-[input:focus-visible]:outline-go">
           {/* Track with pause bands and filler ticks. The ticks are marks,
               not controls: the range lies over them, so no tap could
               reach one, and each pill below already plays its filler.
@@ -178,7 +178,7 @@ export function AudioScrubber({
               right, so where it starts stays true (#425). A searching
               band is drawn to the take's scale, a hairline on a long
               take, so the quiet marks stay quiet (its review). */}
-          <div ref={trackRef} className="relative h-8 overflow-hidden bg-sand">
+          <div ref={trackRef} className="relative h-8 overflow-hidden bg-off">
             {pauses
               .filter((p) => p.kind !== "beat")
               .map((p, i) => {
@@ -236,7 +236,7 @@ export function AudioScrubber({
           />
         </div>
 
-        <span className="w-11 shrink-0 text-right text-caption tabular-nums figures-fixed text-stone-500">
+        <span className="w-11 shrink-0 text-right text-caption tabular-nums figures-fixed text-ink-2">
           {Math.floor(t / 60)}:{String(Math.floor(t % 60)).padStart(2, "0")}
         </span>
       </div>
@@ -252,13 +252,13 @@ export function AudioScrubber({
               /* The chip's own words first, so "Says who? 0:17" is its
                  name to Voice Control (WCAG 2.5.3), then what it does. */
               aria-label={`${m.label} ${Math.floor(m.t / 60)}:${String(Math.floor(m.t % 60)).padStart(2, "0")}, play from a second before Demos cut in`}
-              className="press inline-flex min-h-11 items-center gap-1.5 rounded-full border border-edge bg-surface py-1 pl-2.5 pr-3 text-link text-ink"
+              className="press inline-flex min-h-11 items-center gap-1.5 rounded-full border border-edge bg-well py-1 pl-2.5 pr-3 text-link text-ink"
             >
-              <span aria-hidden className="inline-flex text-stone-500">
+              <span aria-hidden className="inline-flex text-ink-2">
                 <IconBubble size={14} />
               </span>
               {m.label}
-              <span className="font-normal tabular-nums text-stone-500">
+              <span className="font-normal tabular-nums text-ink-2">
                 {Math.floor(m.t / 60)}:
                 {String(Math.floor(m.t % 60)).padStart(2, "0")}
               </span>
@@ -269,13 +269,13 @@ export function AudioScrubber({
               key={i}
               onClick={() => seek(f.t - 0.4)}
               aria-label={`Play ${f.word} at ${Math.floor(f.t / 60)}:${String(Math.floor(f.t % 60)).padStart(2, "0")}`}
-              className="press inline-flex min-h-11 items-center gap-1.5 rounded-full border border-edge bg-surface py-1 pl-2.5 pr-3 text-link text-ink"
+              className="press inline-flex min-h-11 items-center gap-1.5 rounded-full border border-edge bg-well py-1 pl-2.5 pr-3 text-link text-ink"
             >
-              <svg aria-hidden width="10" height="10" viewBox="0 0 10 10" className="text-terracotta-500">
+              <svg aria-hidden width="10" height="10" viewBox="0 0 10 10" className="text-go">
                 <path d="M2 1l7 4-7 4z" fill="currentColor" />
               </svg>
               {f.word}
-              <span className="font-normal tabular-nums text-stone-500">
+              <span className="font-normal tabular-nums text-ink-2">
                 {Math.floor(f.t / 60)}:
                 {String(Math.floor(f.t % 60)).padStart(2, "0")}
               </span>
@@ -304,7 +304,7 @@ export function AudioScrubber({
    and 1.69:1, so the earned silence is the mark that reads. Both are
    measured in lib/today-colour.test.ts. */
 const FILLER_MARK = "bg-[var(--tone)]";
-export const PAUSE_MARK: Record<PauseMark, string> = { landed: LANDED_MARK, searching: "bg-stone-400/30" };
+export const PAUSE_MARK: Record<PauseMark, string> = { landed: LANDED_MARK, searching: "bg-ink-3/30" };
 /** No landed band under 4px (LANDED_MIN_PX), grown rightward from its
     pause's start. A searching band has no floor: on a 90s take ten of
     them at 4px were a fifth of the track (the review of #425). */
@@ -332,7 +332,7 @@ function Key({
      card, measured by scripts/look-plain-words.mjs. */
   return (
     <span className="inline-flex items-center gap-1 whitespace-nowrap">
-      <span aria-hidden className="relative grid h-3 w-3 place-items-center overflow-hidden bg-sand">
+      <span aria-hidden className="relative grid h-3 w-3 place-items-center overflow-hidden bg-off">
         <span className={`${thin ? "h-full w-[3px]" : "absolute inset-0"} ${mark}`} />
       </span>
       {children}

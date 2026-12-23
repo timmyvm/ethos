@@ -179,12 +179,12 @@ function NativeNotifications() {
         )}
 
         {reminderOn && state === "saving" && (
-          <p data-reminder-line role="status" className="group-row text-caption text-stone-500">
+          <p data-reminder-line role="status" className="group-row text-caption text-ink-2">
             Saving
           </p>
         )}
         {reminderOn && state !== "saving" && perm === "denied" && (
-          <p data-reminder-line className="group-row text-caption text-stone-500">
+          <p data-reminder-line className="group-row text-caption text-ink-2">
             {deniedLine(true)}
           </p>
         )}
@@ -205,7 +205,7 @@ function NativeNotifications() {
           </div>
         )}
         {reminderOn && state === "idle" && perm === "granted" && (
-          <p data-reminder-line className="group-row text-caption text-stone-500">
+          <p data-reminder-line className="group-row text-caption text-ink-2">
             <span className="font-semibold text-ink">
               {next
                 ? `Next: ${next.toLocaleString(undefined, { weekday: "short" })}, ${span(prefs.reminderHour ?? next.getHours())}.`
@@ -225,7 +225,7 @@ function NativeNotifications() {
           >
             <span className="min-w-0 flex-1">
               <span className="font-display block text-row">Send a test</span>
-              <span role="status" className="mt-0.5 block text-caption text-pretty text-stone-500">
+              <span role="status" className="mt-0.5 block text-caption text-pretty text-ink-2">
                 {test === "sending"
                   ? "Sending"
                   : test === "sent"
@@ -381,10 +381,10 @@ function WebNotifications() {
             the fix is (iPhone Settings on an iPhone, #430), and an
             iPhone's Safari tab gets the two steps to the Home Screen. */}
         {line === "unsupported" && (
-          <p data-reminder-line className="group-row text-caption text-stone-500">
+          <p data-reminder-line className="group-row text-caption text-ink-2">
             {plat.ios && !plat.standalone && !app ? (
               <>
-                {ASK_COPY.install} <span className="font-semibold text-stone-600">{ASK_COPY.installSteps}</span>
+                {ASK_COPY.install} <span className="font-semibold text-ink-2">{ASK_COPY.installSteps}</span>
               </>
             ) : (
               noNotificationsNote(app)
@@ -392,12 +392,12 @@ function WebNotifications() {
           </p>
         )}
         {line === "blocked" && (
-          <p data-reminder-line className="group-row text-caption text-stone-500">
+          <p data-reminder-line className="group-row text-caption text-ink-2">
             {deniedLine(plat.ios)}
           </p>
         )}
         {(line === "ask" || line === "armed") && arm === "saving" && (
-          <p data-reminder-line role="status" className="group-row text-caption text-stone-500">
+          <p data-reminder-line role="status" className="group-row text-caption text-ink-2">
             Saving
           </p>
         )}
@@ -424,7 +424,7 @@ function WebNotifications() {
           </div>
         )}
         {line === "armed" && arm === "idle" && !lapsed && (
-          <p data-reminder-line className="group-row text-caption text-stone-500">
+          <p data-reminder-line className="group-row text-caption text-ink-2">
             <span className="font-semibold text-ink">
               {fireAt
                 ? `Next: ${fireAt.toLocaleString(undefined, { weekday: "short" })}, ${span(fireAt.getHours())}.`
@@ -444,7 +444,7 @@ function WebNotifications() {
           >
             <span className="min-w-0 flex-1">
               <span className="font-display block text-row">Send a test</span>
-              <span role="status" className="mt-0.5 block text-caption text-pretty text-stone-500">
+              <span role="status" className="mt-0.5 block text-caption text-pretty text-ink-2">
                 {test === "sending"
                   ? "Sending"
                   : test === "sent"
@@ -488,7 +488,7 @@ function TimeRow({
   return (
     <label className="group-row press-row flex w-full items-center gap-3 focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ink">
       <span className="font-display min-w-0 flex-1 text-row">Time</span>
-      <span aria-hidden className="shrink-0 text-row font-normal text-stone-500 tabular-nums">
+      <span aria-hidden className="shrink-0 text-row font-normal text-ink-2 tabular-nums">
         {label(value)}
       </span>
       <PickerMark />

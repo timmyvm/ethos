@@ -44,7 +44,7 @@ export function SegmentBar({
 }) {
   if (unknown) return <div aria-hidden className={`h-1 w-full ${className}`} />;
   const [fill, trough] =
-    tone === "stage" ? ["stage-fill", "stage-trough"] : ["bg-sage-600", "bg-sand"];
+    tone === "stage" ? ["stage-fill", "stage-trough"] : ["bg-good", "bg-off"];
   return (
     <div aria-hidden className={`flex w-full gap-1 ${className}`}>
       {Array.from({ length: Math.max(0, total) }, (_, i) => {

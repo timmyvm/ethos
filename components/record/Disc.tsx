@@ -15,7 +15,7 @@
 
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { Demos, type DemosHandle, type DemosPose } from "@/components/demos/Demos";
-import { NEW_MS, still } from "@/components/press/parts";
+import { NEW_MS, still } from "@/components/press/still";
 import { PER_RECORD, PIVOT, R, REACH, bars, lay, line, marks, polar, swing, type Flat, type Groove, type Hue } from "@/lib/record";
 import { spin, useTurn } from "./use-turn";
 import "./record.css";

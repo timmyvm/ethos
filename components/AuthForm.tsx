@@ -338,7 +338,7 @@ export function AuthForm({
   if (underAge && mode === "signup") {
     return (
       <Shell title={AGE_STOP.title} back={back}>
-        <p className="arrive mt-3 text-read text-pretty text-stone-800">{AGE_STOP.line}</p>
+        <p className="arrive mt-3 text-read text-pretty text-ink">{AGE_STOP.line}</p>
         <Link href="/about" className="text-link mt-4 inline-flex min-h-11 items-center self-start">
           {AGE_STOP.action}
         </Link>
@@ -353,13 +353,13 @@ export function AuthForm({
           {resent ? (
             /* The account was there already and never confirmed (#426):
                its own link, again, and then the sign-in, never this form. */
-            <p className="mt-3 text-read text-stone-800 text-pretty">
+            <p className="mt-3 text-read text-ink text-pretty">
               <Address>{email}</Address> already has an account that was never
               confirmed. We&apos;ve sent its link again from{" "}
               <Address>hello@speakethos.com</Address>. Open it, then sign in.
             </p>
           ) : (
-            <p className="mt-3 text-read text-stone-800 text-pretty">
+            <p className="mt-3 text-read text-ink text-pretty">
               We&apos;ve sent a confirmation link to <Address>{email}</Address>{" "}
               from <Address>hello@speakethos.com</Address>.
               {emailOnly
@@ -375,14 +375,14 @@ export function AuthForm({
             </p>
           )}
           {carrying && !resent && (
-            <p className="mt-3 text-read text-stone-800 text-pretty">
+            <p className="mt-3 text-read text-ink text-pretty">
               Your {progress.recordings} recording
               {progress.recordings === 1 ? " is" : "s are"} already attached
               to it.
             </p>
           )}
           {note && (
-            <p className="mt-3 text-caption leading-relaxed text-stone-500">
+            <p className="mt-3 text-caption leading-relaxed text-ink-2">
               {note}
             </p>
           )}
@@ -430,7 +430,7 @@ export function AuthForm({
              field; what is on this device is context for the panel
              below. The numbers are the argument, so they are numbers
              (auth-12). */
-          <div className="mt-6 rounded-card bg-surface p-4">
+          <div className="mt-6 rounded-card bg-well p-4">
             <div className="eyebrow">On this device</div>
             <div className="mt-2 flex gap-8">
               <Figure
@@ -441,7 +441,7 @@ export function AuthForm({
                 <Figure value={progress.streak} label="Day streak" />
               )}
             </div>
-            <p className="mt-3 text-caption leading-relaxed text-stone-600">
+            <p className="mt-3 text-caption leading-relaxed text-ink-2">
               {signingIn ? (
                 /* A pre-#410 guest's recordings stay on the guest when
                    it signs in to the account its email has (#414, #426):
@@ -459,7 +459,7 @@ export function AuthForm({
                   leaves them on this device.{" "}
                   <Link
                     href={authHref("signup", next)}
-                    className="text-link whitespace-nowrap text-terracotta-700"
+                    className="text-link whitespace-nowrap text-go-ink"
                   >
                     Keep them instead
                   </Link>
@@ -476,7 +476,7 @@ export function AuthForm({
          * five same-depth boxes stacked down the page. Hero padding,
          * because it is the hero (auth-25).
          */}
-        <div className={`card elev-2 ${carrying ? "mt-3" : "mt-6"} p-5`}>
+        <div className={`card ${carrying ? "mt-3" : "mt-6"} p-5`}>
           {/* Apple's first, Google's 12 under it, the same pill (4.8,
               design.md B5): in the app only. */}
           {apple.here && (
@@ -516,7 +516,7 @@ export function AuthForm({
           {/* Not while the form signs in to an account: the tile above
               says then what that leaves behind. */}
           {social && carrying && mode === "signup" && !signingIn && (
-            <p className="mt-2 text-center text-caption text-stone-400">
+            <p className="mt-2 text-center text-caption text-ink-2">
               {apple.here && showGoogle ? "Your recordings attach to either the same way." : "Your recordings attach to it the same way."}
             </p>
           )}
@@ -524,7 +524,7 @@ export function AuthForm({
           {social && (
             <div className="mt-5 flex items-center gap-3" aria-hidden>
               <span className="h-px flex-1 bg-edge" />
-              <span className="text-caption text-stone-400">or with email</span>
+              <span className="text-caption text-ink-2">or with email</span>
               <span className="h-px flex-1 bg-edge" />
             </div>
           )}
@@ -613,7 +613,7 @@ export function AuthForm({
               </>
             )}
             {emailOnly && !signingIn && (
-              <p className="mt-2 text-caption leading-relaxed text-stone-400">
+              <p className="mt-2 text-caption leading-relaxed text-ink-2">
                 We&apos;ll email a link to confirm it, then you pick a
                 password.
               </p>
@@ -654,7 +654,7 @@ export function AuthForm({
             there starts at the door again, and the inbox link carries the
             walk instead (review R1-1, R2-4). */}
         {inApp !== null && ((mode === "signin" && !walkHere) || signingIn) && (
-          <p className="mt-4 text-center text-caption text-stone-500 text-pretty">{GOOGLE_IN_BROWSER}</p>
+          <p className="mt-4 text-center text-caption text-ink-2 text-pretty">{GOOGLE_IN_BROWSER}</p>
         )}
 
         {/* "Already have one? Sign in" is what the form has become, so
@@ -744,7 +744,7 @@ export function Shell({
   children: React.ReactNode;
 }) {
   return (
-    <main className="flex min-h-dvh flex-col px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))] pt-7">
+    <main className="flex min-h-dvh flex-col px-4 pb-[max(2.5rem,var(--safe-b))] pt-7">
       <ScreenHeader title={title} back={back ?? undefined} />
       {children}
     </main>
@@ -812,7 +812,7 @@ export function FormNote({ children }: { children: React.ReactNode }) {
     <p
       id="form-note"
       role="status"
-      className="mt-4 rounded-control border border-edge bg-surface px-4 py-3 text-caption leading-relaxed text-stone-700"
+      className="mt-4 rounded-control border border-edge bg-well px-4 py-3 text-caption leading-relaxed text-ink"
     >
       {children}
     </p>
@@ -838,7 +838,7 @@ export function FormError({
     <p
       id={id}
       role="alert"
-      className="mt-4 rounded-control border border-edge bg-surface px-4 py-3 text-caption leading-relaxed text-rust"
+      className="mt-4 rounded-control border border-edge bg-well px-4 py-3 text-caption leading-relaxed text-bad-ink"
     >
       {children === SIGN_IN_FAILED ? <SignInFailed /> : children}
     </p>
@@ -856,7 +856,7 @@ function SignInFailed() {
   return (
     <>
       {SIGN_IN_FAILED.slice(0, at)}
-      <a data-look="auth-email-us" href={problemMailto("sign in")} className="text-link text-rust underline underline-offset-2">
+      <a data-look="auth-email-us" href={problemMailto("sign in")} className="text-link text-bad-ink underline underline-offset-2">
         email us
       </a>
       {SIGN_IN_FAILED.slice(at + "email us".length)}

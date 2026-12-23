@@ -80,7 +80,7 @@ export function HeaderCount({
       <span
         aria-hidden
         className={`inline-flex leading-none [&>svg]:h-[18px] [&>svg]:w-[18px] ${
-          unlit ? "text-stone-400" : ""
+          unlit ? "text-ink-2" : ""
         }`}
       >
         {glyph}

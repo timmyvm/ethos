@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isAppleKeyboard, isTyping, modOnly, shortcutLabel } from "@/lib/keys";
 import { DURATION } from "@/lib/motion";
+import { Key } from "@/components/press/Key";
 
 /** How long the offer stands: long enough to read and reach, short enough to be gone. */
 export const UNDO_MS = 6000;
@@ -102,14 +103,14 @@ export function UndoToast({
         onBlur={() => !leaving && run()}
       >
         <span className="toast-text">{message}</span>
-        <button type="button" className="toast-action press" onClick={() => undo.current()}>
+        <Key tone="plain" size="s" onClick={() => undo.current()}>
           Undo
           {apple !== null && (
             <kbd aria-hidden className="toast-key">
               {shortcutLabel("Z", apple)}
             </kbd>
           )}
-        </button>
+        </Key>
       </div>
     </div>
   );

@@ -178,15 +178,15 @@ function ConsentSheet({ where, onAgreed }: { where: AiConsentPlace; onAgreed: ()
   return (
     <div
       data-ai-consent={where}
-      className="elev-3 w-full max-w-[430px] rounded-t-sheet bg-raised px-6 pb-[max(1.25rem,env(safe-area-inset-bottom))] pt-2"
+      className="w-full max-w-[430px] rounded-t-sheet bg-ground px-6 pb-[max(1.25rem,var(--safe-b))] pt-2"
     >
-      <div aria-hidden className="mx-auto h-1 w-10 rounded-full bg-stone-300" />
+      <div aria-hidden className="mx-auto h-1 w-10 rounded-full bg-off" />
       <h2 className="font-display mt-5 text-title font-extrabold text-balance">{AI_CONSENT_COPY.title[where]}</h2>
-      <p className="mt-2 text-read text-pretty text-stone-600">{AI_CONSENT_COPY.lead}</p>
+      <p className="mt-2 text-read text-pretty text-ink-2">{AI_CONSENT_COPY.lead}</p>
       <ul className="mt-4 space-y-3">
         {AI_PROCESSORS.map((p) => (
-          <li key={p.name} data-ai-processor={p.name} className="flex gap-3 text-read text-pretty text-stone-800">
-            <span aria-hidden className="mt-[0.6em] size-1.5 shrink-0 rounded-full bg-stone-400" />
+          <li key={p.name} data-ai-processor={p.name} className="flex gap-3 text-read text-pretty text-ink">
+            <span aria-hidden className="mt-[0.6em] size-1.5 shrink-0 rounded-full bg-ink-3" />
             <span>
               <span className="font-semibold text-ink">{p.name}</span>
               {p.line.slice(p.name.length)}
@@ -194,20 +194,20 @@ function ConsentSheet({ where, onAgreed }: { where: AiConsentPlace; onAgreed: ()
           </li>
         ))}
       </ul>
-      <p className="mt-4 text-read text-pretty text-stone-600">
+      <p className="mt-4 text-read text-pretty text-ink-2">
         {AI_CONSENT_COPY.close}{" "}
         <a
           href="/privacy"
           target="_blank"
           rel="noopener"
           onClick={openPrivacy}
-          className="press -my-3 inline-flex min-h-11 items-center font-semibold text-terracotta-700 underline decoration-[color-mix(in_srgb,currentColor_40%,transparent)] underline-offset-2"
+          className="press -my-3 inline-flex min-h-11 items-center font-semibold text-go-ink underline decoration-[color-mix(in_srgb,currentColor_40%,transparent)] underline-offset-2"
         >
           {AI_CONSENT_COPY.privacy}
         </a>
       </p>
       {status === "failed" && (
-        <p role="alert" className="mt-3 text-detail font-normal text-stone-500">
+        <p role="alert" className="mt-3 text-detail font-normal text-ink-2">
           {AI_CONSENT_COPY.failed}
         </p>
       )}
@@ -228,7 +228,7 @@ function ConsentSheet({ where, onAgreed }: { where: AiConsentPlace; onAgreed: ()
           data-ai-consent-not-now
           onClick={close}
           disabled={saving}
-          className="press mt-1 min-h-11 w-full text-link font-semibold text-stone-500"
+          className="press mt-1 min-h-11 w-full text-link font-semibold text-ink-2"
         >
           {AI_CONSENT_COPY.notNow}
         </button>

@@ -68,7 +68,7 @@ export default function PasswordPage() {
       ) : done ? (
         <div role="status" className="arrive mt-5">
           <h2 className="detail-head">{first ? "Password set" : "Password changed"}</h2>
-          <p className="mt-2 text-read text-pretty text-stone-800">
+          <p className="mt-2 text-read text-pretty text-ink">
             Sign in with <span translate="no" className="font-semibold text-ink [overflow-wrap:anywhere]">{account.email}</span> and the new one from now on.
           </p>
           <Link href="/settings/account" className={`${ACTION_CLASS} mt-6`}>
@@ -76,7 +76,7 @@ export default function PasswordPage() {
           </Link>
         </div>
       ) : (
-        <form onSubmit={submit} noValidate className="card elev-2 mt-5 p-5">
+        <form onSubmit={submit} noValidate className="card mt-5 p-5">
           {/* The account's email, for a password manager to file the new one under. */}
           <input type="email" name="username" autoComplete="username" value={account.email ?? ""} readOnly hidden />
           {!first && (

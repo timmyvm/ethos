@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, type MouseEvent, type PointerEvent } from "react";
-import { still } from "@/components/press/parts";
+import { still } from "@/components/press/still";
 import { haptic } from "@/lib/haptics";
 import { playBlips } from "@/lib/sound";
 

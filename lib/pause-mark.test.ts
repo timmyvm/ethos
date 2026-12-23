@@ -230,7 +230,7 @@ describe("Hear it back's track marks pauses as the pause map does", () => {
 describe("Hear it back's landed pauses read (#425)", () => {
   /** Every span on the track, in order, as [kind, class]. */
   function track(html: string) {
-    const bar = html.slice(html.indexOf('class="relative h-8 overflow-hidden bg-sand"'), html.indexOf("<input"));
+    const bar = html.slice(html.indexOf('class="relative h-8 overflow-hidden bg-off"'), html.indexOf("<input"));
     return [...bar.matchAll(/<span([^>]*)class="([^"]*)"/g)].map(([, attrs, cls]) => {
       const mark = attrs.match(/data-pause-mark="(\w+)"/)?.[1];
       return [mark ?? (attrs.includes("data-playhead") ? "playhead" : cls.includes("var(--tone)") ? "filler" : "cut-in"), cls] as const;
@@ -246,10 +246,10 @@ describe("Hear it back's landed pauses read (#425)", () => {
 
   it("draws a landed pause in the pause map's solid sage, a searching one in the quiet stone it was", () => {
     expect(PAUSE_MARK.landed).toBe(LANDED_MARK);
-    expect(PAUSE_MARK.landed).toBe("bg-sage-600");
+    expect(PAUSE_MARK.landed).toBe("bg-good");
     // The review of #425: /35 at 4px made a long take's track busy; the
     // searching stone is the /30 it was before #425.
-    expect(PAUSE_MARK.searching).toBe("bg-stone-400/30");
+    expect(PAUSE_MARK.searching).toBe("bg-ink-3/30");
     const bands = track(scrubber(TWO_FILLED)).filter(([k]) => k === "landed" || k === "searching");
     expect(bands.map(([k]) => k)).toEqual(["landed", "searching", "searching", "searching", "landed"]);
     for (const [kind, cls] of bands) {
@@ -262,14 +262,14 @@ describe("Hear it back's landed pauses read (#425)", () => {
     expect(BAND_MIN).toBe(`min-w-[${LANDED_MIN_PX}px]`);
     // A 0.4s landing on a 62s take: 0.65% wide, about 1.3px on a phone.
     const html = scrubber([p(30, "pre", "landing", 0.4)]);
-    expect(html).toMatch(/data-pause-mark="landed" class="absolute top-0 h-full min-w-\[4px\] bg-sage-600" style="left:48\.387\d*%;width:0\.645\d*%"/);
+    expect(html).toMatch(/data-pause-mark="landed" class="absolute top-0 h-full min-w-\[4px\] bg-good" style="left:48\.387\d*%;width:0\.645\d*%"/);
   });
 
   it("draws a searching band to the take's own scale, with no floor (the review of #425)", () => {
     // The same 0.4s, searching: 0.65% of the track and nothing more, so
     // ten short searching pauses on a 90s take stay hairlines.
     const html = scrubber([p(30, "mid", "hesitation", 0.4)]);
-    expect(html).toMatch(/data-pause-mark="searching" class="absolute top-0 h-full bg-stone-400\/30" style="left:48\.387\d*%;width:0\.645\d*%"/);
+    expect(html).toMatch(/data-pause-mark="searching" class="absolute top-0 h-full bg-ink-3\/30" style="left:48\.387\d*%;width:0\.645\d*%"/);
     const quiet = track(scrubber(TWO_FILLED)).filter(([k]) => k === "searching");
     expect(quiet.length).toBe(3);
     for (const [, cls] of quiet) expect(cls).not.toContain("min-w");
@@ -278,8 +278,8 @@ describe("Hear it back's landed pauses read (#425)", () => {
   it("draws a row from before verdicts by its kind at the same strength", () => {
     const bands = track(scrubber(UNJUDGED)).filter(([k]) => k === "landed" || k === "searching");
     expect(bands.map(([k]) => k)).toEqual(["landed", "searching", "landed"]);
-    expect(bands[0][1]).toContain("bg-sage-600");
-    expect(bands[1][1]).toBe("absolute top-0 h-full bg-stone-400/30");
+    expect(bands[0][1]).toContain("bg-good");
+    expect(bands[1][1]).toBe("absolute top-0 h-full bg-ink-3/30");
   });
 
   it("keys each pause with its band's own class", () => {

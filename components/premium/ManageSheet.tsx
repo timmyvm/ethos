@@ -74,7 +74,7 @@ import { Stair } from "./Stair";
 const BEAT_MS = 1600;
 
 /** The fills a group takes on the raised sheet: in dark it steps up a layer, as iOS's cells do. */
-const GROUP = "inset-group dark:bg-[color-mix(in_srgb,var(--color-raised),#fff_5.5%)]!";
+const GROUP = "inset-group dark:bg-[color-mix(in_srgb,var(--ground),#fff_5.5%)]!";
 
 type Busy = "cancel" | "resume" | "portal-tap" | "portal-row" | "apple" | null;
 
@@ -289,7 +289,7 @@ function ManageBody({
         aria-disabled={locked || undefined}
         aria-expanded={false}
         data-look="cancel-plan"
-        className="group-row press-row font-display flex w-full items-center justify-center text-center text-detail font-semibold text-destructive aria-disabled:text-stone-400"
+        className="group-row press-row font-display flex w-full items-center justify-center text-center text-detail font-semibold text-bad-ink aria-disabled:text-ink-2"
       >
         {MANAGE_COPY.cancel}
       </button>
@@ -297,7 +297,7 @@ function ManageBody({
   );
 
   return (
-    <div className="elev-3 max-h-[calc(100dvh-max(1rem,env(safe-area-inset-top)))] w-full max-w-[430px] overflow-x-hidden overflow-y-auto overscroll-contain rounded-t-sheet border border-b-0 border-transparent bg-raised px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2 text-ink dark:border-card-edge dark:bg-[linear-gradient(180deg,color-mix(in_srgb,var(--color-raised),#fff_3%)_0,var(--color-raised)_88px)]">
+    <div className="max-h-[calc(100dvh-max(1rem,var(--safe-t)))] w-full max-w-[430px] overflow-x-hidden overflow-y-auto overscroll-contain rounded-t-sheet border border-b-0 border-transparent bg-ground px-6 pb-[max(1.5rem,var(--safe-b))] pt-2 text-ink dark:border-edge dark:bg-[linear-gradient(180deg,color-mix(in_srgb,var(--ground),#fff_3%)_0,var(--ground)_88px)]">
       {/* The grabber and Done in one row, as every information sheet
           closes (D15), then the tier's mark. */}
       <SheetHead onClose={close} label={MANAGE_COPY.done} />
@@ -316,7 +316,7 @@ function ManageBody({
                 {appWords.declined && <IconDeclined size={22} />}
                 {appWords.title}
               </h2>
-              <p className="mt-1.5 text-body text-pretty text-stone-500">{appWords.line}</p>
+              <p className="mt-1.5 text-body text-pretty text-ink-2">{appWords.line}</p>
             </>
           ) : (
             <h2 className="font-display text-title">{ENDED_TITLE}</h2>
@@ -325,14 +325,14 @@ function ManageBody({
           <>
             <p className="flex items-baseline">
               <Price cents={view.priceCents} size="l" />
-              <span className="ml-2 text-body text-stone-500">{MANAGE_COPY.thisMonth}</span>
+              <span className="ml-2 text-body text-ink-2">{MANAGE_COPY.thisMonth}</span>
             </p>
-            <p className="mt-1.5 text-body text-pretty text-stone-500">{withPrices(manageLine(view, today))}</p>
+            <p className="mt-1.5 text-body text-pretty text-ink-2">{withPrices(manageLine(view, today))}</p>
           </>
         ) : head === "ending" ? (
           <>
             <h2 className="font-display text-title">{endingTitle(view, today)}</h2>
-            <p className="mt-1.5 text-body text-pretty text-stone-500">{withPrices(endingBody(view, today))}</p>
+            <p className="mt-1.5 text-body text-pretty text-ink-2">{withPrices(endingBody(view, today))}</p>
           </>
         ) : head === "declined" ? (
           <>
@@ -340,7 +340,7 @@ function ManageBody({
               <IconDeclined size={22} />
               {MANAGE_COPY.declined}
             </h2>
-            <p className="mt-1.5 text-body text-pretty text-stone-500">
+            <p className="mt-1.5 text-body text-pretty text-ink-2">
               {withPrices(
                 kind === "unpaid" ? unpaidLine(view, today) : kind === "ending" ? endingBody(view, today) : retriedLine(view)
               )}
@@ -349,12 +349,12 @@ function ManageBody({
         ) : head === "pending" ? (
           <>
             <h2 className="font-display text-title">{MANAGE_COPY.pending}</h2>
-            <p className="mt-1.5 text-body text-pretty text-stone-500">{PENDING_LINE}</p>
+            <p className="mt-1.5 text-body text-pretty text-ink-2">{PENDING_LINE}</p>
           </>
         ) : (
           <>
             <h2 className="font-display text-title">{ENDED_TITLE}</h2>
-            <p className="mt-1.5 text-body text-pretty text-stone-500">{withPrices(ENDED_LINE)}</p>
+            <p className="mt-1.5 text-body text-pretty text-ink-2">{withPrices(ENDED_LINE)}</p>
           </>
         )}
       </Morph>
@@ -385,7 +385,7 @@ function ManageBody({
             <h3 id="manage-confirm-head" className="detail-head">
               {MANAGE_COPY.confirmTitle}
             </h3>
-            <p className="mt-1 text-body text-pretty text-stone-500">
+            <p className="mt-1 text-body text-pretty text-ink-2">
               {ladder ? confirmBody(view, today) : appConfirmBody(view, today)}
             </p>
             <div className="mt-4 grid grid-cols-2 gap-3">
@@ -399,7 +399,7 @@ function ManageBody({
                   setError(null);
                   setConfirming(false);
                 }}
-                className="press font-display flex min-h-12 items-center justify-center rounded-tap border-2 border-edge px-4 text-body font-bold text-ink aria-disabled:text-stone-400"
+                className="press font-display flex min-h-12 items-center justify-center rounded-tap border-2 border-edge px-4 text-body font-bold text-ink aria-disabled:text-ink-2"
               >
                 {MANAGE_COPY.keep}
               </button>
@@ -474,7 +474,7 @@ function ManageBody({
       </Morph>
 
       {error && (
-        <p role="alert" className="mt-3 text-caption leading-relaxed text-rust">
+        <p role="alert" className="mt-3 text-caption leading-relaxed text-bad-ink">
           {error}
         </p>
       )}
@@ -532,9 +532,9 @@ function Row({
     >
       <span className="min-w-0 flex-1">
         <span className="font-display block text-row">{label}</span>
-        {note && <span className="mt-0.5 block text-caption text-stone-500">{note}</span>}
+        {note && <span className="mt-0.5 block text-caption text-ink-2">{note}</span>}
       </span>
-      {busy ? <span className="shrink-0 text-caption text-stone-500">{MANAGE_COPY.busy}</span> : <Disclosure />}
+      {busy ? <span className="shrink-0 text-caption text-ink-2">{MANAGE_COPY.busy}</span> : <Disclosure />}
     </button>
   );
 }

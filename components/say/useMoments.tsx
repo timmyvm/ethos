@@ -147,7 +147,7 @@ export function SayChip({
   const on = player.playing?.repId === moment.repId && player.playing.from === moment.from;
   if (player.lost.has(moment.repId)) {
     return (
-      <span data-say-chip="" className="font-display text-link tabular-nums text-stone-500">
+      <span data-say-chip="" className="font-display text-link tabular-nums text-ink-2">
         {day ? `${day} ` : ""}
         {clock}
       </span>
@@ -163,7 +163,7 @@ export function SayChip({
       className="moment-chip align-baseline"
     >
       <span className="moment-pill" data-playing={on || undefined}>
-        <svg aria-hidden width="8" height="8" viewBox="0 0 10 10" className="shrink-0 text-terracotta-500">
+        <svg aria-hidden width="8" height="8" viewBox="0 0 10 10" className="shrink-0 text-go">
           {on ? <path d="M1.5 1h2.5v8H1.5zM6 1h2.5v8H6z" fill="currentColor" /> : <path d="M2 1l7 4-7 4z" fill="currentColor" />}
         </svg>
         {day && <span className="font-semibold">{day}</span>}

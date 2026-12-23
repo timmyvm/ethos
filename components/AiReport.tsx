@@ -40,7 +40,7 @@ export function AiReport({
     <a
       href={aiReportMailto(where, id)}
       data-ai-report
-      className={`press -my-2.5 inline-flex min-h-11 items-center text-caption font-semibold text-stone-500 underline decoration-[color-mix(in_srgb,currentColor_35%,transparent)] underline-offset-2 ${className}`}
+      className={`press -my-2.5 inline-flex min-h-11 items-center text-caption font-semibold text-ink-2 underline decoration-[color-mix(in_srgb,currentColor_35%,transparent)] underline-offset-2 ${className}`}
     >
       {AI_REPORT_COPY.label}
     </a>

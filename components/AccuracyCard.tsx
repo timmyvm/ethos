@@ -12,9 +12,9 @@ const VERDICT: Record<
   AccuracyResult["claims"][number]["verdict"],
   { label: string; className: string }
 > = {
-  supported: { label: "checks out", className: "bg-sage-100 text-sage-800" },
-  contradicted: { label: "wrong", className: "bg-rust/10 text-rust" },
-  unverifiable: { label: "unverified", className: "bg-stone-100 text-stone-500" },
+  supported: { label: "checks out", className: "bg-good-tint text-good-ink" },
+  contradicted: { label: "wrong", className: "bg-bad/10 text-bad-ink" },
+  unverifiable: { label: "unverified", className: "bg-well text-ink-2" },
 };
 
 /**
@@ -46,7 +46,7 @@ export function AccuracyCard({
   return (
     <div className="card p-4">
       <div className="eyebrow">Accuracy</div>
-      <p className="mt-1 text-caption text-stone-400">
+      <p className="mt-1 text-caption text-ink-2">
         AI-generated feedback
         <br />
         <AiReport where="Results, Accuracy" id={id} />
@@ -56,12 +56,12 @@ export function AccuracyCard({
         <div className="font-display text-num-l tabular-nums">
           {accuracy.score}
         </div>
-        <div className="text-caption text-stone-500">
-          <div className="text-row text-stone-700">
+        <div className="text-caption text-ink-2">
+          <div className="text-row text-ink">
             {coveredCount} of {total} points covered
           </div>
           {accuracy.confidentlyWrong > 0 ? (
-            <div className="text-rust">
+            <div className="text-bad-ink">
               {accuracy.confidentlyWrong} claim
               {accuracy.confidentlyWrong === 1 ? "" : "s"} stated as fact and
               wrong
@@ -76,7 +76,7 @@ export function AccuracyCard({
       </div>
 
       {accuracy.claims.length > 0 && (
-        <ul className="mt-4 space-y-2.5 border-t border-hairline pt-4">
+        <ul className="mt-4 space-y-2.5 border-t border-edge pt-4">
           {accuracy.claims.map((c, i) => (
             <li key={i} className="text-body leading-relaxed">
               <span
@@ -84,11 +84,11 @@ export function AccuracyCard({
               >
                 {VERDICT[c.verdict].label}
               </span>
-              <span className="text-stone-700">&ldquo;{c.quote}&rdquo;</span>
-              <span className="mt-0.5 block text-stone-500">
+              <span className="text-ink">&ldquo;{c.quote}&rdquo;</span>
+              <span className="mt-0.5 block text-ink-2">
                 {c.why}
                 {c.verdict === "contradicted" && c.hedged && (
-                  <span className="text-stone-400">
+                  <span className="text-ink-2">
                     {" "}
                     You flagged the doubt, which cost less.
                   </span>
@@ -100,9 +100,9 @@ export function AccuracyCard({
       )}
 
       {accuracy.missed.length > 0 && (
-        <div className="mt-4 border-t border-hairline pt-4">
+        <div className="mt-4 border-t border-edge pt-4">
           <div className="eyebrow">Never mentioned</div>
-          <ul className="mt-1.5 list-disc space-y-1 pl-4 text-body leading-relaxed text-stone-500 marker:text-stone-400">
+          <ul className="mt-1.5 list-disc space-y-1 pl-4 text-body leading-relaxed text-ink-2 marker:text-ink-2">
             {accuracy.missed.map((m, i) => (
               <li key={i}>{m}</li>
             ))}

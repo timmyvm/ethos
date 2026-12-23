@@ -14,7 +14,7 @@ import { TRAIT, type TraitId } from "@/content/traits";
  *
  *  - the material: the introduction's sky (`.intro-stage.tone-sky`), lit
  *    from above with a floor band, at the sheet radius
- *    (`.practice-stage`), the screen's one `elev-2`, p-5, 160px at least;
+ *    (`.practice-stage`), the screen's one ``, p-5, 160px at least;
  *  - the grammar: an eyebrow, a title, one line or number at the foot,
  *    and the art at the right standing on the stage's floor. The words
  *    keep to the left 60% so the art has its room.
@@ -129,7 +129,7 @@ export function HeroStage({
       aria-label={label}
       data-figure={figure || undefined}
       data-wide={chart ? true : undefined}
-      className={`intro-stage tone-sky practice-stage hero-stage elev-2 flex min-h-[160px] flex-col p-5 ${className}`}
+      className={`intro-stage tone-sky practice-stage hero-stage flex min-h-[160px] flex-col p-5 ${className}`}
       style={style}
     >
       {/* A wide eyebrow (a chip and a lead) runs to the corner's edge

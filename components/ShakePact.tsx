@@ -217,7 +217,7 @@ export function ShakePact({ onDone, onSkip }: { onDone: () => void; onSkip?: () 
             height: OVAL_H,
             transform: "translate(-50%, -50%) scale(0)",
             background:
-              "radial-gradient(closest-side, var(--color-pact) 72%, color-mix(in srgb, var(--color-pact) 55%, transparent) 86%, transparent 100%)",
+              "radial-gradient(closest-side, var(--go) 72%, color-mix(in srgb, var(--go) 55%, transparent) 86%, transparent 100%)",
             willChange: "transform",
           }}
         />
@@ -255,12 +255,12 @@ export function ShakePact({ onDone, onSkip }: { onDone: () => void; onSkip?: () 
             <h1 className="large-title" style={{ color: "inherit" }}>{PACT_COPY.title}</h1>
             <p className="mt-3 text-read text-balance">{PACT_COPY.line}</p>
             <p className="font-display mt-1.5 text-detail font-bold">{PACT_COPY.why}</p>
-            <p className={`mt-2 text-caption ${lit ? "text-white/85" : "text-stone-500"}`}>{PACT_COPY.how}</p>
+            <p className={`mt-2 text-caption ${lit ? "text-white/85" : "text-ink-2"}`}>{PACT_COPY.how}</p>
           </>
         )}
       </div>
       {done ? (
-        <div className="absolute inset-x-0 bottom-0 px-5 pb-[max(20px,env(safe-area-inset-bottom))] arrive">
+        <div className="absolute inset-x-0 bottom-0 px-4 pb-[max(20px,var(--safe-b))] arrive">
           <button
             ref={next}
             type="button"
@@ -276,7 +276,7 @@ export function ShakePact({ onDone, onSkip }: { onDone: () => void; onSkip?: () 
         <button
           type="button"
           onClick={onSkip}
-          className={`absolute right-2 top-[max(8px,env(safe-area-inset-top))] min-h-11 px-3 text-link font-semibold ${lit ? "text-white" : "text-stone-500"}`}
+          className={`absolute right-2 top-[max(8px,var(--safe-t))] min-h-11 px-3 text-link font-semibold ${lit ? "text-white" : "text-ink-2"}`}
         >
           {PACT_COPY.skip}
         </button>

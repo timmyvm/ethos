@@ -22,6 +22,8 @@ import { firstRunBootScript, walkBootScript } from "@/lib/walk-boot";
 import { SplashLift } from "@/components/SplashLift";
 import { NativeShell } from "@/components/NativeShell";
 import { SoundUnlock } from "@/components/SoundUnlock";
+import { PressRoot } from "@/components/press/PressRoot";
+import { pressBootScript } from "@/lib/press-boot";
 import { SpeedVitals } from "@/components/SpeedVitals";
 import { WebAttribution } from "@/components/WebAttribution";
 import { OG_BASE, OG_IMAGE } from "@/lib/og";
@@ -125,6 +127,8 @@ export default function RootLayout({
         {/* After the theme's: lite graphics (#412), from the first paint
             of the page a crash reloads. */}
         <script dangerouslySetInnerHTML={{ __html: graphicsBootScript }} />
+        {/* The press, before the page's own code is here (DESIGN.md, the press). */}
+        <script dangerouslySetInnerHTML={{ __html: pressBootScript }} />
         {/* And whether this open is Google saying the account already
             has Ethos (#414), before a redirect drops the fragment. */}
         <script dangerouslySetInnerHTML={{ __html: googleTakenBootScript }} />
@@ -150,6 +154,8 @@ export default function RootLayout({
             before the page, so a route change silences the last screen
             before the new one lays its first sound. Renders nothing. */}
         <SoundUnlock />
+        {/* Everything pressable goes down under a finger, and is felt there. */}
+        <PressRoot />
         <div className="mx-auto min-h-dvh max-w-[430px]">
           <PageTransition>{children}</PageTransition>
         </div>

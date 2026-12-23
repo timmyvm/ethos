@@ -35,8 +35,8 @@ export function FooterShelf({
       /* The floor scripts/check-gaps.mjs measures the last band to. */
       data-footer-shelf=""
       data-shelf=""
-      className={`${sticky ? "sticky bottom-0 z-10" : ""} -mx-5 mt-auto bg-ground px-5 pt-4 pb-[max(16px,env(safe-area-inset-bottom))] ${
-        hairline ? "border-t border-hairline" : ""
+      className={`${sticky ? "sticky bottom-0 z-10" : ""} -mx-4 mt-auto bg-ground px-4 pt-4 pb-[max(16px,var(--safe-b))] ${
+        hairline ? "border-t border-edge" : ""
       } ${className}`}
     >
       {children}

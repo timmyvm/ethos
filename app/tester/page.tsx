@@ -40,7 +40,7 @@ import { ACTION_CLASS, DISABLED_CLASS } from "@/lib/ui";
  */
 export default function TesterPage() {
   return (
-    <Suspense fallback={<main className="px-5 pt-7" />}>
+    <Suspense fallback={<main className="px-4 pt-7" />}>
       <Tester />
     </Suspense>
   );
@@ -148,7 +148,7 @@ function Tester() {
 
   /* Until the account's row answers, nothing: a tester opening this
      from Settings never sees the code's title flash before their own. */
-  if (phase === "reading") return <main className="px-5 pt-7" />;
+  if (phase === "reading") return <main className="px-4 pt-7" />;
 
   if (phase === "joined" && tester) {
     return (
@@ -167,7 +167,7 @@ function Tester() {
 
   if (phase === "consent") {
     return (
-      <main className="flex min-h-dvh flex-col px-5 pt-7">
+      <main className="flex min-h-dvh flex-col px-4 pt-7">
         <ScreenHeader
           title={CONSENT.title}
           subtitle={renewing ? CONSENT.renewLine : CONSENT.line}
@@ -178,7 +178,7 @@ function Tester() {
         </div>
         <FooterShelf sticky={false}>
           {error && (
-            <p role="alert" className="mb-3 text-caption font-semibold text-rust">
+            <p role="alert" className="mb-3 text-caption font-semibold text-bad-ink">
               {error}
             </p>
           )}
@@ -203,7 +203,7 @@ function Tester() {
   }
 
   return (
-    <main className="flex min-h-dvh flex-col px-5 pt-7">
+    <main className="flex min-h-dvh flex-col px-4 pt-7">
       <ScreenHeader
         title={CODE_COPY.title}
         subtitle={CODE_COPY.line}
@@ -231,7 +231,7 @@ function Tester() {
         <p
           id="tester-code-error"
           role="alert"
-          className="mt-3 min-h-5 text-center text-caption font-semibold text-rust"
+          className="mt-3 min-h-5 text-center text-caption font-semibold text-bad-ink"
         >
           {error ?? ""}
         </p>
@@ -282,11 +282,11 @@ function CodeField({
           return (
             <span
               key={i}
-              className={`font-display flex h-16 items-center justify-center rounded-control border-2 border-b-4 bg-surface text-num-m tabular-nums text-ink transition-colors ${
+              className={`font-display flex h-16 items-center justify-center rounded-control border-2 border-b-4 bg-well text-num-m tabular-nums text-ink transition-colors ${
                 invalid
-                  ? "border-rust"
+                  ? "border-bad"
                   : active
-                    ? "border-terracotta-500"
+                    ? "border-go"
                     : "border-edge"
               }`}
             >
@@ -327,13 +327,13 @@ function CodeField({
  */
 function ConsentList() {
   return (
-    <dl className="divide-y divide-hairline border-y border-hairline">
+    <dl className="divide-y divide-edge border-y border-edge">
       <div className="py-3.5">
         <dt className="font-display text-row text-ink">{CONSENT.keptLead}</dt>
         <dd className="mt-1.5">
-          <ul className="list-disc space-y-2 pl-5 marker:text-stone-300">
+          <ul className="list-disc space-y-2 pl-5 marker:text-ink-3">
             {CONSENT.kept.map((k) => (
-              <li key={k.lead} className="text-body text-pretty text-stone-600">
+              <li key={k.lead} className="text-body text-pretty text-ink-2">
                 <span className="font-semibold text-ink">{k.lead}.</span> {k.text}
               </li>
             ))}
@@ -343,7 +343,7 @@ function ConsentList() {
       {CONSENT.items.map((item) => (
         <div key={item.lead} className="py-3.5">
           <dt className="font-display text-row text-ink">{item.lead}</dt>
-          <dd className="mt-1 text-body text-pretty text-stone-600">
+          <dd className="mt-1 text-body text-pretty text-ink-2">
             {"link" in item ? <Linked text={item.text} link={item.link} /> : item.text}
           </dd>
         </div>
@@ -424,7 +424,7 @@ function Joined({
      and needs no tap of its own. */
   if (moment) {
     return (
-      <main className="flex min-h-dvh flex-col px-5 pt-7">
+      <main className="flex min-h-dvh flex-col px-4 pt-7">
         <ScreenHeader title={JOINED_COPY.title} subtitle={JOINED_COPY.line} />
         {/* The moment it switches on is an arrival, so Demos is there for
             it, on the introduction's stage (mint, as its beat), with one
@@ -456,9 +456,9 @@ function Joined({
   /* A return visit from Settings is a page of facts: since when, the
      number, and what was agreed to. */
   return (
-    <main className="px-5 pb-[max(2rem,env(safe-area-inset-bottom))] pt-7">
+    <main className="px-4 pb-[max(2rem,var(--safe-b))] pt-7">
       <ScreenHeader title={JOINED_COPY.title} subtitle={JOINED_COPY.line} back={back} />
-      <p className="mt-5 min-h-5 text-caption text-stone-500">
+      <p className="mt-5 min-h-5 text-caption text-ink-2">
         {since ? JOINED_COPY.since(since) : ""}
       </p>
       <TesterNumber className="mt-3" />
@@ -497,27 +497,27 @@ function StopTesting() {
   };
   if (state === "done") {
     return (
-      <p role="status" className="mt-8 text-body text-stone-600">
+      <p role="status" className="mt-8 text-body text-ink-2">
         {JOINED_COPY.stopped}
       </p>
     );
   }
   return (
     <section className="mt-8">
-      <p className="text-caption leading-relaxed text-stone-500">{JOINED_COPY.goesOn}</p>
+      <p className="text-caption leading-relaxed text-ink-2">{JOINED_COPY.goesOn}</p>
       {state === "idle" ? (
         <button
           type="button"
           onClick={() => setState("sure")}
-          className="press mt-3 inline-flex min-h-11 items-center text-link text-stone-600 underline underline-offset-4"
+          className="press mt-3 inline-flex min-h-11 items-center text-link text-ink-2 underline underline-offset-4"
         >
           {JOINED_COPY.stop}
         </button>
       ) : (
-        <div ref={card} className="mt-3 scroll-mb-6 rounded-card bg-surface p-4">
-          <p className="text-body text-stone-700">{JOINED_COPY.stopSure}</p>
+        <div ref={card} className="mt-3 scroll-mb-6 rounded-card bg-well p-4">
+          <p className="text-body text-ink">{JOINED_COPY.stopSure}</p>
           {error && (
-            <p role="alert" className="mt-2 text-caption text-rust">
+            <p role="alert" className="mt-2 text-caption text-bad-ink">
               {error}
             </p>
           )}
@@ -533,7 +533,7 @@ function StopTesting() {
             <button
               type="button"
               onClick={() => setState("idle")}
-              className="press inline-flex min-h-11 items-center rounded-tap px-4 text-body font-semibold text-stone-600"
+              className="press inline-flex min-h-11 items-center rounded-tap px-4 text-body font-semibold text-ink-2"
             >
               {JOINED_COPY.stopNo}
             </button>

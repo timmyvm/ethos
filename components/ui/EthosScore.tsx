@@ -110,7 +110,7 @@ export function EthosScore({
           )}
         </span>
       )}
-      <span className={`whitespace-nowrap text-body font-normal ${onStage ? "stage-ink" : "text-stone-500"}`}>
+      <span className={`whitespace-nowrap text-body font-normal ${onStage ? "stage-ink" : "text-ink-2"}`}>
         {OUT_OF}
       </span>
     </span>

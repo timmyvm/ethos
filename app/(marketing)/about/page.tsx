@@ -50,7 +50,7 @@ const SAMPLE_SERIES = [
 ];
 
 const FOOT_LINK =
-  "press inline-flex min-h-11 items-center px-3 font-semibold text-stone-500 hover:text-ink";
+  "press inline-flex min-h-11 items-center px-3 font-semibold text-ink-2 hover:text-ink";
 
 /**
  * Landing page. Symptom-first headline structure (mechanics.md, adopted
@@ -79,9 +79,9 @@ export default function About() {
   );
 
   return (
-    <main className="px-5 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
+    <main className="px-4 pb-[max(2.5rem,var(--safe-b))]">
       {/* The app's bar geometry: 44px at the top, under the status bar. */}
-      <div className="pt-[env(safe-area-inset-top)]">
+      <div className="pt-[var(--safe-t)]">
         <Suspense fallback={stranger}>
           <MarketingBack stranger={stranger} />
         </Suspense>
@@ -91,7 +91,7 @@ export default function About() {
       <h1 className="large-title mt-4">
         You had the point. <span className="block">It came out fuzzy.</span>
       </h1>
-      <p className="mt-4 text-balance text-read text-stone-800">
+      <p className="mt-4 text-balance text-read text-ink">
         That&apos;s a practice problem. One prompt a day, 60 seconds of
         talking, and every second of it measured.
       </p>
@@ -102,14 +102,14 @@ export default function About() {
         <Link href="/welcome" className={`${ACTION_CLASS} mt-6`}>
           Take the floor
         </Link>
-        <p className="mt-3 text-center text-caption text-stone-500">
+        <p className="mt-3 text-center text-caption text-ink-2">
           One quick account, then you&apos;re speaking.
         </p>
       </StrangerOnly>
 
-      <section className="card elev-2 mt-12 p-5">
+      <section className="card mt-12 p-5">
         <h2 className="font-display text-lead font-bold">The daily loop</h2>
-        <ol className="mt-3 space-y-3 text-read text-stone-800">
+        <ol className="mt-3 space-y-3 text-read text-ink">
           <li>
             <span className="font-semibold text-ink">One prompt.</span>{" "}
             Impromptu, explain-it, argue-against-yourself. It changes daily.
@@ -140,14 +140,14 @@ export default function About() {
           own line begins. */}
       <div className="mt-12">
         <LogStage index={612} first={564} series={SAMPLE_SERIES} recordings={21} />
-        <p className="mt-2 text-caption text-stone-500">Example numbers: your line starts with your first recording.</p>
+        <p className="mt-2 text-caption text-ink-2">Example numbers: your line starts with your first recording.</p>
         <p className="mt-3 text-body font-semibold">
           If we can&apos;t point at a timestamp, we don&apos;t say it.
         </p>
       </div>
 
       <h2 className="font-display mt-12 text-title">We score silence</h2>
-      <p className="mt-3 text-read text-stone-800">
+      <p className="mt-3 text-read text-ink">
         Ethos times every pause and marks where it landed: before a
         sentence, or inside one.
       </p>
@@ -171,7 +171,7 @@ export default function About() {
           (review fix F3, 2.3.1(a)). */}
       <div className="[[data-shell=app]_&]:hidden">
         <h2 className="font-display mt-12 text-title">Daily, with video</h2>
-        <p className="mt-3 text-read text-stone-800">
+        <p className="mt-3 text-read text-ink">
           Yoodli is a strong rehearsal tool: it reads your body language
           before a big talk. Ethos is for the days in between: five minutes,
           every day, with a streak to keep and video if you want it.
@@ -180,7 +180,7 @@ export default function About() {
         <h2 className="font-display mt-12 text-title">
           The camera is optional, and it stays here
         </h2>
-        <p className="mt-3 text-read text-stone-800">
+        <p className="mt-3 text-read text-ink">
           With video on, your posture, gestures and eye line are read{" "}
           <span className="font-semibold text-ink">on your device</span>. Only
           the numbers worked out from it are uploaded, never a frame.
@@ -188,7 +188,7 @@ export default function About() {
       </div>
 
       <h2 className="font-display mt-12 text-title">What you can count on</h2>
-      <ul className="mt-3 list-disc space-y-2 pl-5 text-read text-stone-800 marker:text-stone-300">
+      <ul className="mt-3 list-disc space-y-2 pl-5 text-read text-ink marker:text-ink-3">
         <li>Every claim traces to a number.</li>
         <li>Money never buys stars, streaks or a higher score. You earn them.</li>
         <li>Five minutes a day.</li>
@@ -200,7 +200,7 @@ export default function About() {
         </Link>
       </StrangerOnly>
 
-      <footer className="mt-12 border-t border-hairline pt-6 text-center text-caption text-stone-400">
+      <footer className="mt-12 border-t border-edge pt-6 text-center text-caption text-ink-2">
         <p>
           Ethos, from Aristotle. Logos is logic, pathos is emotion, ethos is
           the credibility of the speaker.

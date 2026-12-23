@@ -199,7 +199,7 @@ describe("the streak chip's flame", () => {
     const at = sheet.indexOf('.today-earned[data-open="true"] {');
     expect(at).toBeGreaterThan(0);
     const rule = sheet.slice(at, sheet.indexOf("}", at));
-    expect(rule).toContain("background: var(--color-surface);");
+    expect(rule).toContain("background: var(--well);");
     expect(rule).not.toMatch(/sage/);
   });
 

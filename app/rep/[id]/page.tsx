@@ -157,7 +157,7 @@ export default function RepDetail({
 
   if (failed) {
     return (
-      <main className="px-5 pb-[var(--nav-clear)] pt-7">
+      <main className="px-4 pb-[var(--nav-clear)] pt-7">
         <ScreenHeader title="Recording" eyebrow={HELD} back={back} />
         <ErrorState
           className="mt-4"
@@ -170,7 +170,7 @@ export default function RepDetail({
 
   if (stored === null) {
     return (
-      <main className="px-5 pb-[var(--nav-clear)] pt-7">
+      <main className="px-4 pb-[var(--nav-clear)] pt-7">
         {/* The header is drawn for real, so the way back works while
             the read is in flight; only the date waits. "Recording" is
             what every recording is until its row says which. */}
@@ -192,7 +192,7 @@ export default function RepDetail({
 
   if (!rep) {
     return (
-      <main className="px-5 pb-[var(--nav-clear)] pt-7">
+      <main className="px-4 pb-[var(--nav-clear)] pt-7">
         <ScreenHeader title="Recording" eyebrow={HELD} back={back} />
         <p className="font-display mt-4 text-row">This recording isn&apos;t in your Log</p>
       </main>
@@ -297,7 +297,7 @@ export default function RepDetail({
 
   return (
     /* The tab bar stays on this page, Log lit (#442): the foot clears it. */
-    <main className="px-5 pb-[var(--nav-clear)] pt-7">
+    <main className="px-4 pb-[var(--nav-clear)] pt-7">
       {/* log-3: the screen names the recording the Log row named, with
           the date over it, and its way back stays in the bar from the
           transcript down. Since #506 the row names what was talked
@@ -322,7 +322,7 @@ export default function RepDetail({
           {mods.map((m) => (
             <span
               key={m}
-              className="font-display inline-flex h-[22px] items-center rounded-full bg-surface px-2 text-caption font-bold leading-none text-ink"
+              className="font-display inline-flex h-[22px] items-center rounded-full bg-well px-2 text-caption font-bold leading-none text-ink"
             >
               {modById(m)?.name ?? m}
             </span>
@@ -330,7 +330,7 @@ export default function RepDetail({
           {/* What the difficulty multiplied, on a take that paid: a take
               with no star pays no XP at any multiplier (#510). */}
           {mods.length > 0 && rep.stars > 0 && (
-            <span className="ml-0.5 text-caption font-semibold text-stone-500">
+            <span className="ml-0.5 text-caption font-semibold text-ink-2">
               ×{rep.xp_multiplier} XP
             </span>
           )}
@@ -357,7 +357,7 @@ export default function RepDetail({
             <span className="font-display block truncate text-row">
               {lesson.title}
             </span>
-            <span className="block text-caption text-stone-500">
+            <span className="block text-caption text-ink-2">
               Practice {practice.practice} of {lesson.practices.length}
             </span>
           </span>
@@ -405,14 +405,14 @@ export default function RepDetail({
       {delivery && premium === null && !planFailed && (
         <SkeletonRegion
           label="Loading what the camera measured"
-          className="mt-7 border-t border-hairline pt-4"
+          className="mt-7 border-t border-edge pt-4"
         >
           <Skeleton className="h-7 w-40" />
           <Skeleton className="mt-3 h-24 w-full" />
         </SkeletonRegion>
       )}
       {delivery && (premium !== null || planFailed) && (
-        <div className="mt-7 border-t border-hairline pt-4">
+        <div className="mt-7 border-t border-edge pt-4">
           <PresenceScore
             score={delivery.presenceScore}
             previous={null}
@@ -449,13 +449,13 @@ export default function RepDetail({
             clientId={rep.client_id}
             repId={rep.id}
             scores={scoreSnapshot(storedSnapshotInput(rep), rep.presence_score, "log")}
-            className="mt-7 border-t border-hairline pt-4"
+            className="mt-7 border-t border-edge pt-4"
           />
         )}
       {/* A tester on an older consent: where the question would be, that
           testing is paused, and agreeing comes back here (review D1). */}
       {pausedTester(tester) && rep.ethos_index !== null && (
-        <TesterPaused back={`/rep/${rep.id}`} className="mt-7 border-t border-hairline pt-4" />
+        <TesterPaused back={`/rep/${rep.id}`} className="mt-7 border-t border-edge pt-4" />
       )}
 
       {paywall && (

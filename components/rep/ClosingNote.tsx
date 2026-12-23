@@ -37,7 +37,7 @@ export function ClosingNote({
           <span className="closing-note-value">{look.post}</span>
         )}
       </p>
-      <p className="closing-note-detail text-body text-stone-500">
+      <p className="closing-note-detail text-body text-ink-2">
         {look.lines.map((line, i) => (
           <span key={i} className="block">
             {line}

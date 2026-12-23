@@ -50,7 +50,7 @@ export default function ForgotPage() {
     >
       {sent ? (
         <div className="arrive flex flex-1 flex-col">
-          <p className="mt-3 text-read text-stone-800 text-pretty">
+          <p className="mt-3 text-read text-ink text-pretty">
             If{" "}
             <span
               translate="no"
@@ -68,11 +68,11 @@ export default function ForgotPage() {
             . The link works once and expires in an hour.
           </p>
           {note && (
-            <p className="mt-3 text-caption leading-relaxed text-stone-500">
+            <p className="mt-3 text-caption leading-relaxed text-ink-2">
               {note}
             </p>
           )}
-          <p className="mt-4 text-caption leading-relaxed text-stone-400">
+          <p className="mt-4 text-caption leading-relaxed text-ink-2">
             Nothing about your recordings or your streak changes while you
             sort this out.
           </p>
@@ -86,7 +86,7 @@ export default function ForgotPage() {
         </div>
       ) : (
         /* One field and one tap: the lifted panel is the screen. */
-        <form onSubmit={submit} noValidate className="card elev-2 mt-6 p-5">
+        <form onSubmit={submit} noValidate className="card mt-6 p-5">
           <label className={LABEL_CLASS} htmlFor="email">
             Email
           </label>

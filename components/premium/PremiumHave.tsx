@@ -29,7 +29,7 @@ export function PremiumHave({ onClose }: { onClose: () => void }) {
     <Overlay label={HAVE_TITLE} onClose={onClose} className="w-full max-w-[430px]">
       <div
         data-look="premium-have"
-        className="elev-3 w-full max-w-[430px] rounded-t-sheet bg-raised px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2"
+        className="w-full max-w-[430px] rounded-t-sheet bg-ground px-6 pb-[max(1.5rem,var(--safe-b))] pt-2"
       >
         <SheetHead onClose={onClose} />
         <PremiumMark variant="chip" />
@@ -37,7 +37,7 @@ export function PremiumHave({ onClose }: { onClose: () => void }) {
         <ul className="mt-4 space-y-3 text-body leading-snug">
           {benefits.map(({ Glyph, text }, i) => (
             <li key={i} className="flex items-start gap-3">
-              <span aria-hidden className="mt-px shrink-0 text-plum-700">
+              <span aria-hidden className="mt-px shrink-0 text-royal-ink">
                 <Glyph size={18} />
               </span>
               <span className="min-w-0 text-balance">{text}</span>

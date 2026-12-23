@@ -299,8 +299,8 @@ export default function SayTest() {
   if (done && queue) {
     const said = queue.filter((q) => results[q.swap.key] === "said").length;
     return (
-      <main data-trait="range" data-say-end className="mx-auto flex min-h-dvh max-w-[430px] flex-col px-5">
-        <div className="pt-[env(safe-area-inset-top)]">
+      <main data-trait="range" data-say-end className="mx-auto flex min-h-dvh max-w-[430px] flex-col px-4">
+        <div className="pt-[var(--safe-t)]">
           <BackLink href="/say" label="Say it better" />
         </div>
         {/* Demos takes what height is left (centred with his bubble, the
@@ -330,14 +330,14 @@ export default function SayTest() {
                   better={q.swap.better}
                   aside={
                     r === "said" ? (
-                      <span className="flex size-6 items-center justify-center rounded-full bg-sage-600 text-white">
+                      <span className="flex size-6 items-center justify-center rounded-full bg-good text-white">
                         <svg aria-hidden width="13" height="13" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round">
                           <path d="M3 7.4l2.6 2.6L11 4.4" />
                         </svg>
                         <span className="sr-only">Said out loud</span>
                       </span>
                     ) : (
-                      <span className="font-display text-row font-semibold text-stone-500">{r ? "Back tomorrow" : "Not yet"}</span>
+                      <span className="font-display text-row font-semibold text-ink-2">{r ? "Back tomorrow" : "Not yet"}</span>
                     )
                   }
                 />
@@ -348,7 +348,7 @@ export default function SayTest() {
         {/* The next step rides with its tap, so a short screen never
             hides it under the shelf. */}
         <FooterShelf hairline={false}>
-          <p className="mb-3 text-center text-body text-stone-500">Next, say one in today&apos;s practice.</p>
+          <p className="mb-3 text-center text-body text-ink-2">Next, say one in today&apos;s practice.</p>
           {/* One tap. The way back to the list is the back row above. */}
           <Link
             href={practice()}
@@ -367,14 +367,14 @@ export default function SayTest() {
 
   if (failedRead || (queue && queue.length === 0)) {
     return (
-      <main data-trait="range" className="mx-auto flex min-h-dvh max-w-[430px] flex-col px-5">
-        <div className="pt-[env(safe-area-inset-top)]">
+      <main data-trait="range" className="mx-auto flex min-h-dvh max-w-[430px] flex-col px-4">
+        <div className="pt-[var(--safe-t)]">
           <BackLink href="/say" label="Say it better" />
         </div>
         <div className="flex flex-1 flex-col items-center justify-center text-center">
           <SayArt className="size-[132px]" />
           <h1 className="font-display mt-4 text-title">{failedRead ? "The test didn't load" : "Nothing to test today"}</h1>
-          <p className="mt-1 max-w-[30ch] text-body text-pretty text-stone-500">
+          <p className="mt-1 max-w-[30ch] text-body text-pretty text-ink-2">
             {failedRead ? "Check your connection and try again." : "Say one in today's practice."}
           </p>
         </div>
@@ -395,13 +395,13 @@ export default function SayTest() {
   const mode = phase === "said" ? "said" : phase === "missed" || phase === "shown" ? "answer" : "weak";
 
   return (
-    <main data-trait="range" data-say-walk={phase} className="mx-auto flex min-h-dvh max-w-[430px] flex-col px-5">
+    <main data-trait="range" data-say-walk={phase} className="mx-auto flex min-h-dvh max-w-[430px] flex-col px-4">
       {player.element}
       {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
       {line && <audio ref={lineAudio} src={line} preload="auto" onEnded={lineStopped} onPause={lineStopped} />}
-      <div className="flex items-center justify-between pt-[env(safe-area-inset-top)]">
+      <div className="flex items-center justify-between pt-[var(--safe-t)]">
         <BackLink href="/say" label="Say it better" />
-        <span className="font-display text-link tabular-nums text-stone-500" aria-live="polite">
+        <span className="font-display text-link tabular-nums text-ink-2" aria-live="polite">
           {queue ? `${i + 1} of ${total}` : ""}
         </span>
       </div>
@@ -412,12 +412,12 @@ export default function SayTest() {
         {queue &&
           Array.from({ length: total }, (_, k) => {
             const r = queue[k] ? results[queue[k].swap.key] : undefined;
-            return <span key={k} className={`h-1 min-w-3 flex-1 ${r === "said" ? "bg-sage-600" : r ? "bg-stone-400" : "bg-sand"}`} />;
+            return <span key={k} className={`h-1 min-w-3 flex-1 ${r === "said" ? "bg-good" : r ? "bg-ink-3" : "bg-off"}`} />;
           })}
       </div>
 
       {/* The stage: the object in the free height, your own words at its foot. */}
-      <section aria-label="What you said" className="say-stage relative mt-4 flex min-h-[208px] flex-1 flex-col rounded-sheet px-5 pb-5 pt-3">
+      <section aria-label="What you said" className="say-stage relative mt-4 flex min-h-[208px] flex-1 flex-col rounded-sheet px-4 pb-5 pt-3">
         {/* A size container with a definite size (cq units read 0 in a
             container whose height comes from flex-grow, as the lesson
             page's art notes), so the object takes the free height: up to
@@ -465,7 +465,7 @@ export default function SayTest() {
       <div className="mt-5 min-h-[56px] text-center" role="status">
         {phase === "said" ? (
           <>
-            <p className="font-display flex items-center justify-center gap-2 text-detail text-sage-700" data-say-result="said">
+            <p className="font-display flex items-center justify-center gap-2 text-detail text-good-ink" data-say-result="said">
               <span ref={saidCheck} aria-hidden className="inline-flex">
                 <svg width="18" height="18" viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
                   <path d="M3 7.4l2.6 2.6L11 4.4" />
@@ -483,7 +483,7 @@ export default function SayTest() {
                   a.currentTime = 0;
                   void a.play().catch(lineStopped);
                 }}
-                className="press relative mt-1 min-h-11 rounded-tap px-3 text-link text-stone-500"
+                className="press relative mt-1 min-h-11 rounded-tap px-3 text-link text-ink-2"
               >
                 Hear it back
                 <TapTick />
@@ -495,10 +495,10 @@ export default function SayTest() {
             <p className="font-display text-detail text-ink">
               You said “{check?.old ? item?.swap.said : shortHeard(check?.text ?? "")}”
             </p>
-            <p className="mt-1 text-body text-stone-500">Back tomorrow</p>
+            <p className="mt-1 text-body text-ink-2">Back tomorrow</p>
           </div>
         ) : phase === "shown" ? (
-          <p className="text-body text-stone-500" data-say-result="shown">
+          <p className="text-body text-ink-2" data-say-result="shown">
             Back tomorrow
           </p>
         ) : phase === "blocked" ? (
@@ -509,7 +509,7 @@ export default function SayTest() {
         ) : (
           <>
             <h1 className="font-display text-title">Say it again, better</h1>
-            <p className="mt-1 text-body text-stone-500">
+            <p className="mt-1 text-body text-ink-2">
               {phase === "recording"
                 ? "Say the whole line, then Stop."
                 : phase === "checking"
@@ -537,7 +537,7 @@ export default function SayTest() {
             <TapTick moment="primary" />
           </button>
         ) : phase === "blocked" ? (
-          <button type="button" onClick={() => answer("shown")} className="press relative min-h-11 rounded-tap px-4 text-link text-stone-500">
+          <button type="button" onClick={() => answer("shown")} className="press relative min-h-11 rounded-tap px-4 text-link text-ink-2">
             Show it instead
             <TapTick />
           </button>
@@ -575,8 +575,8 @@ export default function SayTest() {
                 }
                 aria-label={phase === "recording" ? "Stop and check this line" : undefined}
                 data-record={phase === "recording" ? "stop" : "start"}
-                className={`press font-display elev-3 relative h-24 w-24 rounded-full text-body font-bold transition-colors dur-base ${
-                  phase === "recording" ? "bg-terracotta-600 text-cream" : phase === "checking" || !item ? DISABLED_CLASS : "rec-wait tap"
+                className={`press font-display  relative h-24 w-24 rounded-full text-body font-bold transition-colors dur-base ${
+                  phase === "recording" ? "bg-bad text-white" : phase === "checking" || !item ? DISABLED_CLASS : "rec-wait tap"
                 }`}
               >
                 {phase === "recording" ? "Stop" : phase === "checking" ? "Checking" : "Record"}
@@ -587,7 +587,7 @@ export default function SayTest() {
               type="button"
               disabled={phase === "recording" || phase === "checking" || !item}
               onClick={() => answer("shown")}
-              className="press relative mt-2 min-h-11 rounded-tap px-4 text-link text-stone-500 disabled:opacity-0"
+              className="press relative mt-2 min-h-11 rounded-tap px-4 text-link text-ink-2 disabled:opacity-0"
             >
               Show it instead
               {!(phase === "recording" || phase === "checking" || !item) && <TapTick />}

@@ -19,8 +19,8 @@ interface Seg {
     fill as well as by width. On the raised card (D52) every mark holds
     3:1 against the card in both themes (lib/pause-map.test.ts): speech
     stone-400, landed sage-600, searching a 1.5px ink outline. */
-export const SPEECH_MARK = "bg-stone-400";
-export const LANDED_MARK = "bg-sage-600";
+export const SPEECH_MARK = "bg-ink-3";
+export const LANDED_MARK = "bg-good";
 export const SEARCHING_MARK = "border-[1.5px] border-ink bg-transparent";
 
 /**
@@ -133,7 +133,7 @@ export function PauseBar({
         })}
       </div>
       {(heldCount > 0 || marks.length > 0) && (
-        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-caption text-stone-500">
+        <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-caption text-ink-2">
           {marks.map((m, i) => (
             <span key={`m${i}`} className="inline-flex items-center gap-1.5 text-ink">
               <span aria-hidden className="inline-flex">

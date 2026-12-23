@@ -108,7 +108,7 @@ describe("the glance", () => {
     expect(visible(out)).toContain("Pace reached level 3, Structure level 2 and 1 more");
     // Pace wears its tone; Structure, which the lessons do not teach, You's stone mark.
     expect(out).toContain('<span aria-hidden="true" data-trait="pace" class="mr-1.5 inline-flex align-[0.08em]"><span class="trait-dot"></span></span>Pace');
-    expect(out).toMatch(/<span aria-hidden="true" class="mr-1\.5 inline-flex align-\[0\.08em\]"><span class="size-2 shrink-0 rounded-\[2px\] bg-stone-200"><\/span><\/span>Structure/);
+    expect(out).toMatch(/<span aria-hidden="true" class="mr-1\.5 inline-flex align-\[0\.08em\]"><span class="size-2 shrink-0 rounded-\[2px\] bg-off"><\/span><\/span>Structure/);
     expect(out.match(/<p data-earned="true" class="([^"]*)"/)?.[1]).toContain("text-sage-700");
   });
   it("draws the short form the budget kept, its one trait still marked (#498 review)", () => {

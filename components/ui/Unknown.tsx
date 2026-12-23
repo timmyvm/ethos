@@ -17,7 +17,7 @@ export function Unknown({ label, size = "s", className = "" }: { label: string; 
       aria-label={label}
       data-unknown=""
       className={`inline-block shrink-0 rounded-full align-middle ${
-        size === "l" ? "h-1 w-16 bg-current opacity-30" : "h-[2px] w-2.5 bg-stone-400"
+        size === "l" ? "h-1 w-16 bg-current opacity-30" : "h-[2px] w-2.5 bg-ink-3"
       } ${className}`}
     />
   );

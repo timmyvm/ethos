@@ -146,7 +146,7 @@ function DropBody({
   const shown = landed ? words.toCents : words.fromCents;
 
   return (
-    <div className="card-premium max-h-[calc(100dvh-max(1rem,env(safe-area-inset-top)))] w-full max-w-[430px] overflow-x-hidden overflow-y-auto overscroll-contain rounded-t-sheet px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2 text-cream">
+    <div className="card-premium max-h-[calc(100dvh-max(1rem,var(--safe-t)))] w-full max-w-[430px] overflow-x-hidden overflow-y-auto overscroll-contain rounded-t-sheet px-6 pb-[max(1.5rem,var(--safe-b))] pt-2 text-white">
       {/* D45: Done at the top right in white, as every information sheet
           closes (D15), so a billing event carries no terracotta. */}
       <SheetHead onClose={close} plum />
@@ -168,10 +168,10 @@ function DropBody({
       <p role="status" className="sr-only">
         {landed ? `Month ${Math.max(1, view.month)} is ${formatAud(words.toCents)}.` : ""}
       </p>
-      <p aria-hidden className="mt-5 text-cream">
+      <p aria-hidden className="mt-5 text-white">
         <Price cents={shown} size="hero" tone="plum" roll />
       </p>
-      <p className="mt-2 text-caption text-cream/70">{words.caption}</p>
+      <p className="mt-2 text-caption text-white/70">{words.caption}</p>
       <Stair
         tone="plum"
         size="lg"

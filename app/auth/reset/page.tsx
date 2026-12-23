@@ -128,7 +128,7 @@ function ResetScreen() {
     <Shell title={title} back={{ href: "/", label: "Today" }}>
       {done ? (
         <div className="arrive flex flex-1 flex-col">
-          <p className="mt-3 text-read text-stone-800 text-pretty">
+          <p className="mt-3 text-read text-ink text-pretty">
             {first
               ? "Account live, password saved. Your recordings and streak follow you to any device you sign in on."
               : "Your recordings and your streak are exactly where you left them."}
@@ -144,7 +144,7 @@ function ResetScreen() {
         </div>
       ) : ready === false ? (
         <div className="arrive flex flex-1 flex-col">
-          <p className="mt-3 text-read text-stone-800 text-pretty">
+          <p className="mt-3 text-read text-ink text-pretty">
             {first
               ? "Save links last an hour and work once. Your recordings are still on your device, so get a fresh one."
               : "Reset links last an hour and work once. Nothing has happened to your account, so ask for a fresh one."}
@@ -163,12 +163,12 @@ function ResetScreen() {
       ) : (
         <div className="arrive flex flex-col">
           {first && (
-            <p className="mt-3 text-read text-stone-800 text-pretty">
+            <p className="mt-3 text-read text-ink text-pretty">
               Email confirmed, recordings attached. This is what signs you
               in anywhere.
             </p>
           )}
-          <form onSubmit={submit} noValidate className="card elev-2 mt-6 p-5">
+          <form onSubmit={submit} noValidate className="card mt-6 p-5">
             {/* The account this password belongs to, for the password
                 manager that saves it (auth-7). */}
             <input

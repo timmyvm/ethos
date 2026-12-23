@@ -64,7 +64,7 @@ import {
  * constants reach a server component as references, never as strings.
  */
 const HEAD = "section-head mt-8";
-const READ = "mt-3 text-read text-stone-800";
+const READ = "mt-3 text-read text-ink";
 
 /** A list item's lead, the way Privacy's "What we store" names each one. */
 function Lead({ children }: { children: React.ReactNode }) {
@@ -186,7 +186,7 @@ function AppStoreTerms({ lines }: { lines: TermsLines }) {
     <ul
       data-look="terms-app-store"
       aria-busy={lines === "held" || undefined}
-      className="mt-5 list-disc space-y-2 pl-5 text-read text-stone-800 marker:text-stone-300"
+      className="mt-5 list-disc space-y-2 pl-5 text-read text-ink marker:text-ink-3"
     >
       {lines === "held" ? (
         TERMS_HELD_LEADS.map((lead, i) => (
@@ -254,7 +254,7 @@ function AppStoreTerms({ lines }: { lines: TermsLines }) {
 
 /** An inline link, the way the page's own are drawn. */
 const LINK =
-  "font-semibold text-terracotta-700 underline decoration-[color-mix(in_srgb,currentColor_40%,transparent)] underline-offset-2 hover:decoration-current";
+  "font-semibold text-go-ink underline decoration-[color-mix(in_srgb,currentColor_40%,transparent)] underline-offset-2 hover:decoration-current";
 
 /** The web's plan: the ladder table and the terms Stripe bills under. */
 function WebLadder() {
@@ -278,16 +278,16 @@ function WebLadder() {
           </thead>
           <tbody>
             {LADDER_ROWS.map((row) => (
-              <tr key={row.month} className="border-t border-hairline">
+              <tr key={row.month} className="border-t border-edge">
                 <th
                   scope="row"
-                  className="font-display whitespace-nowrap py-2 pr-4 text-left text-row text-stone-500"
+                  className="font-display whitespace-nowrap py-2 pr-4 text-left text-row text-ink-2"
                 >
                   {row.month}
                 </th>
                 <td aria-hidden className="py-2 pr-4">
                   <span
-                    className="block h-1 bg-stone-400"
+                    className="block h-1 bg-ink-3"
                     style={{ width: `${row.share}%` }}
                   />
                 </td>
@@ -302,7 +302,7 @@ function WebLadder() {
               <th
                 scope="row"
                 colSpan={2}
-                className="whitespace-nowrap py-3 text-left text-body font-normal text-stone-500"
+                className="whitespace-nowrap py-3 text-left text-body font-normal text-ink-2"
               >
                 Your first 12 months
               </th>
@@ -314,7 +314,7 @@ function WebLadder() {
         </table>
       </div>
 
-      <ul className="mt-5 list-disc space-y-2 pl-5 text-read text-stone-800 marker:text-stone-300">
+      <ul className="mt-5 list-disc space-y-2 pl-5 text-read text-ink marker:text-ink-3">
         <li>
           <Lead>Renewal.</Lead> The plan renews each month on the day you
           started it, until you cancel. In a shorter month it renews on the

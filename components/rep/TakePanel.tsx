@@ -104,7 +104,7 @@ export function TakePanel({
       ref={panelRef}
       data-take-panel={mode}
       aria-label={rest ? `Recorded, ${Math.floor(s / 60)} minutes ${s % 60} seconds` : undefined}
-      className={`topic-card scoring-panel relative flex w-full flex-col overflow-hidden rounded-sheet px-5 pt-5 ${
+      className={`topic-card scoring-panel relative flex w-full flex-col overflow-hidden rounded-sheet px-4 pt-5 ${
         /* At rest it takes the column's free height, so the shelf stands
            at the foot with no band of ground over it (DESIGN rule 7). */
         rest ? "min-h-[176px] flex-1 pb-4" : "shrink-0"
@@ -234,7 +234,7 @@ export function TakeLedger({ title, body, focus = true }: { title: string; body:
       <h2 ref={ref} tabIndex={-1} className="detail-head text-balance outline-none">
         {title}
       </h2>
-      <p className="mt-1 text-body text-stone-600 text-pretty">{body}</p>
+      <p className="mt-1 text-body text-ink-2 text-pretty">{body}</p>
     </div>
   );
 }

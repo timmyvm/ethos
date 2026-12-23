@@ -41,14 +41,14 @@ describe("LevelMeter", () => {
   it("says Not yet, quiet and with no bar, at level 0 with nothing toward 1", () => {
     const html = draw(0, 0);
     expect(html).toContain('>Not yet<span class="sr-only"> at level 1</span></span>');
-    expect(html).toContain("text-stone-400");
+    expect(html).toContain("text-ink-2");
     expect(html).not.toContain("level-track");
     expect(html).not.toContain('role="progressbar"');
   });
 
   it("says level 0, quiet, where a try has come part of the way", () => {
     const html = draw(0, 62);
-    expect(html).toContain('class="level-value text-stone-400"');
+    expect(html).toContain('class="level-value text-ink-2"');
     expect(html).toContain('style="width:62%"');
   });
 
@@ -77,7 +77,7 @@ describe("You's trait rows", () => {
   });
 
   it("leave the quiet to the meter's own Level 0", () => {
-    expect(draw(0, 62)).toContain('class="level-value text-stone-400"');
+    expect(draw(0, 62)).toContain('class="level-value text-ink-2"');
     expect(draw(1, 10)).toContain('class="level-value"');
   });
 });

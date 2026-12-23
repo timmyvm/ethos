@@ -57,12 +57,12 @@ export function StarGoals({
                 holds the place, so the goal is never under nothing. */}
             <span aria-hidden className="relative inline-flex" style={middle ? { marginTop: 4 } : undefined}>
               {landing && (
-                <span className="inline-flex text-stone-400">
+                <span className="inline-flex text-ink-2">
                   <IconStar size={size} filled={false} />
                 </span>
               )}
               <span
-                className={`inline-flex ${earned ? "earned-lit" : "text-stone-400"} ${landing ? "star-land absolute inset-0" : ""}`}
+                className={`inline-flex ${earned ? "earned-lit" : "text-ink-2"} ${landing ? "star-land absolute inset-0" : ""}`}
                 style={timing}
               >
                 <IconStar size={size} filled={earned} />
@@ -74,7 +74,7 @@ export function StarGoals({
               <span
                 data-star-goal={earned ? "met" : isCloseGoal(goal) ? "close" : "open"}
                 className={`${middle ? "mt-0.5" : "mt-1.5"} whitespace-nowrap text-caption font-semibold ${
-                  earned ? "text-sage-700" : isCloseGoal(goal) ? "text-ink" : "text-stone-500"
+                  earned ? "text-good-ink" : isCloseGoal(goal) ? "text-ink" : "text-ink-2"
                 } ${landing ? "goal-land" : ""}`}
                 style={timing}
               >

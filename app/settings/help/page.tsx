@@ -81,7 +81,7 @@ export default function HelpPage() {
                   <Disclosure />
                 </span>
               </summary>
-              <p className="px-4 pb-3.5 text-body text-pretty text-stone-600">{f.a}</p>
+              <p className="px-4 pb-3.5 text-body text-pretty text-ink-2">{f.a}</p>
             </details>
           )
         )}
@@ -90,8 +90,8 @@ export default function HelpPage() {
       <Section title="What's new">
         {WHATS_NEW.map((w) => (
           <div key={w.line} className="group-row flex gap-3">
-            <span className="w-12 shrink-0 text-caption font-semibold tabular-nums text-stone-500">{w.date}</span>
-            <span className="min-w-0 flex-1 text-body text-pretty text-stone-800">{w.line}</span>
+            <span className="w-12 shrink-0 text-caption font-semibold tabular-nums text-ink-2">{w.date}</span>
+            <span className="min-w-0 flex-1 text-body text-pretty text-ink">{w.line}</span>
           </div>
         ))}
       </Section>

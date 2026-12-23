@@ -73,7 +73,7 @@ export function Price({
         : ["text-num-s", "text-num-m", "mr-0.5"];
   return (
     <span className={`font-display inline-flex items-baseline whitespace-nowrap tabular-nums ${className}`}>
-      <span className={`${cur} ${gap} ${tone === "plum" ? "text-cream/70" : "text-stone-500"}`}>A$</span>
+      <span className={`${cur} ${gap} ${tone === "plum" ? "text-white/70" : "text-ink-2"}`}>A$</span>
       {roll ? (
         <RollNumber className={fig} text={formatBare(cents)} value={cents} />
       ) : (
@@ -91,7 +91,7 @@ export function Price({
 export function PriceCell({ caption, cents, end = false }: { caption: string; cents: number; end?: boolean }) {
   return (
     <span className={`block min-w-0 ${end ? "text-right" : ""}`}>
-      <span className="block text-caption text-stone-500">{caption}</span>
+      <span className="block text-caption text-ink-2">{caption}</span>
       <span className={`mt-0.5 flex ${end ? "justify-end" : ""}`}>
         <Price cents={cents} size="m" />
       </span>
@@ -104,7 +104,7 @@ export function PriceCell({ caption, cents, end = false }: { caption: string; ce
  * B's), in stone. A retried card is a fact to fix, never an alarm, so it
  * is never red.
  */
-export function IconDeclined({ size = 16, className = "text-stone-500" }: { size?: number; className?: string }) {
+export function IconDeclined({ size = 16, className = "text-ink-2" }: { size?: number; className?: string }) {
   return (
     <svg aria-hidden width={size} height={size} viewBox="0 0 16 16" fill="none" className={`shrink-0 ${className}`}>
       <circle cx="8" cy="8" r="6.6" stroke="currentColor" strokeWidth="1.6" />
@@ -146,7 +146,7 @@ export function PlanCard({ view, today, onOpen }: { view: PlanView; today: Date;
         <PremiumMark variant="chip" />
         {/* No chevron after the month (D44): the whole card is the
             door, and a chevron beside "Month 3" read as a link on it. */}
-        <span className="font-display ml-auto text-row tabular-nums text-stone-500">{w.month}</span>
+        <span className="font-display ml-auto text-row tabular-nums text-ink-2">{w.month}</span>
       </span>
 
       {"title" in w.left ? (
@@ -172,7 +172,7 @@ export function PlanCard({ view, today, onOpen }: { view: PlanView; today: Date;
         className="mt-2"
       />
 
-      <span className="mt-3 block text-caption text-pretty text-stone-500">{w.foot}</span>
+      <span className="mt-3 block text-caption text-pretty text-ink-2">{w.foot}</span>
     </button>
   );
 }
@@ -201,13 +201,13 @@ function AppPlanCard({ view, today, onOpen }: { view: PlanView; today: Date; onO
     >
       <span className="flex min-h-6 items-center gap-2">
         <PremiumMark variant="chip" />
-        {appPlanPeriod(view) && <span className="font-display ml-auto text-row text-stone-500">{appPlanPeriod(view)}</span>}
+        {appPlanPeriod(view) && <span className="font-display ml-auto text-row text-ink-2">{appPlanPeriod(view)}</span>}
       </span>
       <span className="font-display mt-3 flex items-center gap-2 text-detail">
         {w.declined && <IconDeclined size={18} />}
         {w.title}
       </span>
-      <span className="mt-1 block text-caption text-pretty text-stone-500">{w.line}</span>
+      <span className="mt-1 block text-caption text-pretty text-ink-2">{w.line}</span>
     </button>
   );
 }
@@ -233,7 +233,7 @@ export function PlanCardSkeleton({ status }: { status?: string }) {
           <Bar className="font-display text-detail" text="Renews 24 Nov" />
         </div>
         {status ? (
-          <p className="mt-1 text-caption text-stone-500">{status}</p>
+          <p className="mt-1 text-caption text-ink-2">{status}</p>
         ) : (
           <span className="mt-1 block text-caption">
             <SkeletonText text={APP_WEB_PLAN} />
@@ -277,7 +277,7 @@ export function PlanCardSkeleton({ status }: { status?: string }) {
       {/* The active card's own foot sentence, so it wraps where the
           card's does (two lines below about 375), a bar per line. */}
       {status ? (
-        <p className="mt-3 text-caption text-stone-500">{status}</p>
+        <p className="mt-3 text-caption text-ink-2">{status}</p>
       ) : (
         <span className="mt-3 block text-caption text-pretty">
           <SkeletonText text="4 months to your lowest price, A$6.99 from 24 Feb." />
@@ -343,9 +343,9 @@ export function SettingsPlanRow({
         <span className="font-display block text-row">{MANAGE_COPY.manage}</span>
         {/* The glyph stands on the first line when the state takes two. */}
         <span
-          className={`mt-0.5 flex items-start gap-1.5 text-caption tabular-nums text-stone-500 ${arrive === "line" ? "fade-in" : ""}`}
+          className={`mt-0.5 flex items-start gap-1.5 text-caption tabular-nums text-ink-2 ${arrive === "line" ? "fade-in" : ""}`}
         >
-          {declined && <IconDeclined size={14} className="mt-0.5 text-stone-500" />}
+          {declined && <IconDeclined size={14} className="mt-0.5 text-ink-2" />}
           <span className="min-w-0 text-balance">{keepDate(line)}</span>
         </span>
       </span>

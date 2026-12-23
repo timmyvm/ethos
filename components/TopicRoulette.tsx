@@ -47,7 +47,7 @@ export function TopicRoulette({
      the card already says Roulette, and the shape was in sage, which is
      the earned colour, on a label nobody earned. */
   return (
-    <div className="card elev-2 rounded-sheet p-5">
+    <div className="card rounded-sheet p-5">
       <div className="eyebrow">{shape.label}</div>
 
       <Reel
@@ -62,7 +62,7 @@ export function TopicRoulette({
         <button
           onClick={reel.spin}
           disabled={reel.rolling}
-          className={`press font-display min-h-12 shrink-0 rounded-tap border border-edge bg-surface px-5 text-row ${DISABLED_CLASS}`}
+          className={`press font-display min-h-12 shrink-0 rounded-tap border border-edge bg-well px-4 text-row ${DISABLED_CLASS}`}
         >
           Spin
           {!reel.rolling && <TapTick moment="spin" />}

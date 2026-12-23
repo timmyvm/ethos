@@ -61,25 +61,25 @@ export function SpeechBubble({
          none (#454), and the type gate tells the two apart by this. */
       data-speech=""
       className={`relative px-4 py-3.5 font-body font-normal ${
-        plum ? "rounded-card border border-cream/16 bg-[#4f3655] text-cream" : "card text-ink"
+        plum ? "rounded-card border border-white/16 bg-[#4f3655] text-white" : "card text-ink"
       } ${voice === "lead" ? "text-lead leading-[26px]" : "text-detail leading-[24px]"} ${className}`}
     >
       {children}
       <span
         aria-hidden
-        className={`absolute h-3.5 w-3.5 rotate-45 ${plum ? "border-cream/16 bg-[#4f3655]" : "border-card-edge bg-raised"} ${
+        className={`absolute h-3.5 w-3.5 rotate-45 ${plum ? "border-white/16 bg-[#4f3655]" : "border-edge bg-ground"} ${
           tail === "down"
             ? "-bottom-[7px] left-1/2 -translate-x-1/2 border-b border-r"
             : tail === "up"
               ? /* At the top edge the dark card's sheen is at its
                    lightest (raised plus 3% white), so the tail
                    takes that step and no seam shows. */
-                `-top-[7px] left-1/2 -translate-x-1/2 border-t border-l ${plum ? "" : "dark:bg-[color-mix(in_srgb,var(--color-raised),#fff_3%)]"}`
+                `-top-[7px] left-1/2 -translate-x-1/2 border-t border-l ${plum ? "" : "dark:bg-[color-mix(in_srgb,var(--ground),#fff_3%)]"}`
               : /* In dark the card's sheen is still about 2% lighter at
                  the tail's height (29px down of its 88px), so the tail
                  takes that step and no seam shows where it meets the
                  bubble. */
-              `-left-[7px] top-[22px] border-b border-l ${plum ? "" : "dark:bg-[color-mix(in_srgb,var(--color-raised),#fff_2%)]"}`
+              `-left-[7px] top-[22px] border-b border-l ${plum ? "" : "dark:bg-[color-mix(in_srgb,var(--ground),#fff_2%)]"}`
         }`}
       />
     </div>

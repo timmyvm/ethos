@@ -968,6 +968,27 @@ export type HapticOptions = {
 
 const NOOP = () => {};
 
+/* ---- the press (components/press/PressRoot.tsx) ----
+   A control is felt as it goes down. Its own handler may ask for the same
+   thing when the click comes, a tenth of a second later: that one was felt
+   already, so it is dropped. */
+const PRESSES: ReadonlySet<Moment> = new Set(["tap", "primary", "toggle", "select", "spin"]);
+/** How long after the finger lifts its click can still be on its way. */
+const CLICK_MS = 400;
+let feltUntil = -Infinity;
+let pressing = false;
+/** A finger has just pushed a control down: play it, and remember it was felt. */
+export function pressFelt(moment: Moment): void {
+  pressing = true;
+  haptic(moment);
+  pressing = false;
+  feltUntil = Infinity;
+}
+/** The finger has lifted. */
+export function pressLet(): void {
+  if (feltUntil === Infinity) feltUntil = clock() + CLICK_MS;
+}
+
 /** The route this phone plays a rendering on, or null for none. */
 function routeFor(env: HapticEnv, r: Rendering): Route | null {
   if (env === "vibrate") return "vibrate";
@@ -1012,6 +1033,7 @@ function repeated(one: Rendering, times: number): Rendering {
 export function haptic(moment: Moment, opts: HapticOptions = {}): () => void {
   try {
     if (!readPrefs().haptics) return NOOP;
+    if (!pressing && PRESSES.has(moment) && clock() < feltUntil) return NOOP;
     const env = hapticEnv();
     if (env !== "native" && env !== "vibrate") return NOOP;
     const def: MomentDef = MOMENTS[moment];

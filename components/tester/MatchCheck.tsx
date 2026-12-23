@@ -207,7 +207,7 @@ export function MatchCheck({
               {MATCH_COPY.failed}
             </ErrorLine>
           ) : (
-            <p role="status" className="text-caption text-stone-500">
+            <p role="status" className="text-caption text-ink-2">
               {status === "saving"
                 ? MATCH_COPY.saving
                 : status === "saved"
@@ -225,7 +225,7 @@ export function MatchCheck({
               type="button"
               onClick={saveNote}
               disabled={!noteDirty}
-              className={`press font-display min-h-11 shrink-0 rounded-tap border border-edge bg-surface px-4 text-row ${DISABLED_CLASS}`}
+              className={`press font-display min-h-11 shrink-0 rounded-tap border border-edge bg-well px-4 text-row ${DISABLED_CLASS}`}
             >
               {MATCH_COPY.saveNote}
             </button>

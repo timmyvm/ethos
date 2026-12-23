@@ -18,7 +18,7 @@ import { describe, expect, it } from "vitest";
 const UNREAD = new Set([
   "arrive-lift",
   "arrive-x-back",
-  "elev-0",
+  "",
   "practice-stage-ink",
   "premium-card-slot",
   "premium-wall-behind",

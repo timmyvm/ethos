@@ -102,10 +102,10 @@ function Menu({ onClose, closeRef }: { onClose: () => void; closeRef?: React.Ref
   };
 
   return (
-    <div className="command-sheet elev-3 flex w-full flex-col rounded-t-sheet bg-raised">
-      <div aria-hidden className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-stone-300" />
+    <div className="command-sheet flex w-full flex-col rounded-t-sheet bg-ground">
+      <div aria-hidden className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-off" />
       <div className="command-field">
-        <span className="text-stone-400">
+        <span className="text-ink-2">
           <IconSearch size={20} />
         </span>
         <input
@@ -139,7 +139,7 @@ function Menu({ onClose, closeRef }: { onClose: () => void; closeRef?: React.Ref
       </div>
       <div ref={listbox} id={`${id}-list`} role="listbox" aria-label="Pages and actions" className="command-list">
         {found.length === 0 ? (
-          <p role="status" className="px-3 py-6 text-center text-body text-stone-500">
+          <p role="status" className="px-3 py-6 text-center text-body text-ink-2">
             Nothing called “{query.trim()}”.
           </p>
         ) : (

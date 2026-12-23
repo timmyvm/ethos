@@ -44,7 +44,7 @@ export function PremiumMark({
 }) {
   if (variant === "chip") {
     // The page's chip keeps its class list as it was: v1's sheet is held to it byte for byte (scripts/golden/paywall-app-v1).
-    const ink = tone === "plum" ? "border-cream/45 bg-cream/10 px-2 py-0.5 !text-cream" : "border-plum-300 bg-plum-50 px-2 py-0.5 !text-plum-800";
+    const ink = tone === "plum" ? "border-white/45 bg-white/10 px-2 py-0.5 !text-white" : "border-royal-edge bg-royal-tint px-2 py-0.5 !text-royal-ink";
     return (
       <span
         className={`label-micro inline-flex shrink-0 items-center gap-1 rounded-full border ${ink} ${className}`}
@@ -57,7 +57,7 @@ export function PremiumMark({
   }
   return (
     <span
-      className={`ml-1.5 inline-flex items-baseline text-caption font-semibold text-plum-700 ${className}`}
+      className={`ml-1.5 inline-flex items-baseline text-caption font-semibold text-royal-ink ${className}`}
     >
       Premium
     </span>

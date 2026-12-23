@@ -290,7 +290,7 @@ export default function GamesPage() {
   }
 
   return (
-    <main className="px-5 pb-[var(--nav-clear)] pt-7">
+    <main className="px-4 pb-[var(--nav-clear)] pt-7">
       <ScreenHeader title="Practice" />
 
       {/* The weekly headliner. The sky stage is the card itself, the
@@ -375,7 +375,7 @@ export default function GamesPage() {
           <Link
             href={GAMES_LOG_HREF}
             data-games-log-door
-            className="press inline-flex min-h-11 items-center rounded-tap px-3 text-link text-stone-500"
+            className="press inline-flex min-h-11 items-center rounded-tap px-3 text-link text-ink-2"
           >
             {GAMES_LOG_LABEL}
           </Link>
@@ -493,7 +493,7 @@ export default function GamesPage() {
                 {rest.map((g) => (
                   <li
                     key={g.id}
-                    className="flex min-h-14 items-center gap-3 border-t border-hairline py-2 first:border-t-0"
+                    className="flex min-h-14 items-center gap-3 border-t border-edge py-2 first:border-t-0"
                   >
                     {/* The tiles' own type over the tiles' own glyph: the
                         name as a tile names its game, what the levels are
@@ -504,7 +504,7 @@ export default function GamesPage() {
                     </span>
                     <span className="min-w-0">
                       <span className="font-display block text-row text-ink">{g.name}</span>
-                      <span className="block text-caption text-stone-500">
+                      <span className="block text-caption text-ink-2">
                         {PREMIUM_DEPTH[g.id] ?? g.blurb}
                       </span>
                     </span>
@@ -513,13 +513,13 @@ export default function GamesPage() {
               </ul>
               {/* A line of its own height, so the card never grows
                   when the day lands. */}
-              <p className="mt-1 min-h-5 text-caption text-stone-500">
+              <p className="mt-1 min-h-5 text-caption text-ink-2">
                 {now ? tomorrowLine(now) : " "}
               </p>
               <button
                 type="button"
                 onClick={() => setPaywall("Premium games")}
-                className="press premium-wall pill-on-raised font-display mt-3 flex min-h-11 w-full items-center justify-center rounded-tap border border-edge bg-surface px-6 text-body font-bold text-ink"
+                className="press premium-wall pill-on-raised font-display mt-3 flex min-h-11 w-full items-center justify-center rounded-tap border border-edge bg-well px-6 text-body font-bold text-ink"
               >
                 Unlock
               </button>
@@ -573,7 +573,7 @@ function GameTile({
           the game is mastered, which is earned. */}
       <span
         aria-hidden
-        className={`flex size-7 shrink-0 items-center justify-center ${lad?.mastered ? "text-sage-600" : "text-ink"}`}
+        className={`flex size-7 shrink-0 items-center justify-center ${lad?.mastered ? "text-good" : "text-ink"}`}
       >
         {glyph}
       </span>
@@ -584,7 +584,7 @@ function GameTile({
           body face, so it never reads as a second line of the name. */}
       {note && (
         <span
-          className={`arrive mt-0.5 block text-caption font-semibold ${paywall || noteQuiet ? "text-stone-500" : "text-ink"}`}
+          className={`arrive mt-0.5 block text-caption font-semibold ${paywall || noteQuiet ? "text-ink-2" : "text-ink"}`}
         >
           {note}
         </span>
@@ -620,9 +620,9 @@ function LadderLines({ ladder }: { ladder: TileLadder }) {
   return (
     <span className="arrive mt-1.5 block">
       <span className="flex items-center gap-2">
-        <span className="text-caption tabular-nums text-stone-500">Level {ladder.level}</span>
+        <span className="text-caption tabular-nums text-ink-2">Level {ladder.level}</span>
         {ladder.mastered ? (
-          <span className="text-caption font-semibold text-sage-700">Mastered</span>
+          <span className="text-caption font-semibold text-good-ink">Mastered</span>
         ) : (
           <>
             <span aria-hidden className="flex gap-1">
@@ -630,7 +630,7 @@ function LadderLines({ ladder }: { ladder: TileLadder }) {
                 <span
                   key={i}
                   data-counted={i < ladder.counted || undefined}
-                  className={`ladder-dot ${i < ladder.counted ? "bg-sage-600" : ""}`}
+                  className={`ladder-dot ${i < ladder.counted ? "bg-good" : ""}`}
                 />
               ))}
             </span>

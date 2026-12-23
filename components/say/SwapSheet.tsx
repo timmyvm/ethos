@@ -59,10 +59,10 @@ export function SwapSheet({
 
   return (
     <Overlay label={swap.better} onClose={onClose} className="w-full max-w-[430px]">
-      <div data-trait="range" data-say-sheet className="elev-3 w-full rounded-t-sheet bg-raised px-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2">
+      <div data-trait="range" data-say-sheet className="w-full rounded-t-sheet bg-ground px-6 pb-[max(1.5rem,var(--safe-b))] pt-2">
         <SheetHead onClose={onClose} />
         {player.element}
-        <p className="text-body text-stone-400 line-through">
+        <p className="text-body text-ink-2 line-through">
           <span className="sr-only">Instead of </span>
           {swap.said}
         </p>
@@ -70,10 +70,10 @@ export function SwapSheet({
 
         <section className="mt-5">
           <h3 className="detail-head">You said</h3>
-          <p className="mt-1.5 text-read leading-relaxed text-pretty text-stone-800">
+          <p className="mt-1.5 text-read leading-relaxed text-pretty text-ink">
             “{swap.sentence ? <MarkedSentence sentence={swap.sentence} said={swap.said} better={swap.better} mode="weak" /> : <span className="say-weak">{swap.said}</span>}”
           </p>
-          <p className="mt-2 flex min-h-6 items-center gap-2 text-caption text-stone-500">
+          <p className="mt-2 flex min-h-6 items-center gap-2 text-caption text-ink-2">
             {source && swap.repId && (
               <SayChip
                 moment={{ repId: swap.repId, from: Math.max(0, source.start - 1), until: source.end + 1.5 }}
@@ -88,7 +88,7 @@ export function SwapSheet({
 
         <section className="mt-5">
           <h3 className="detail-head">Say it like this</h3>
-          <p className="mt-1.5 text-read leading-relaxed text-pretty text-stone-800">
+          <p className="mt-1.5 text-read leading-relaxed text-pretty text-ink">
             “{swap.sentence ? <MarkedSentence sentence={swap.sentence} said={swap.said} better={swap.better} mode={says ? "said" : "answer"} /> : <span className={says ? "say-said" : "say-answer"}>{swap.better}</span>}”
           </p>
         </section>
@@ -97,7 +97,7 @@ export function SwapSheet({
           <h3 className="detail-head">In your recordings</h3>
           {says ? (
             <>
-              <p data-say-times className="font-display mt-1 text-row font-semibold text-sage-700">
+              <p data-say-times className="font-display mt-1 text-row font-semibold text-good-ink">
                 {n > 0 ? timesLine(n) : "Said on your own"}
               </p>
               {uses.length > 0 && (
@@ -116,7 +116,7 @@ export function SwapSheet({
                             player={player}
                           />
                         ) : (
-                          <span className="font-display text-link text-stone-500">{day}</span>
+                          <span className="font-display text-link text-ink-2">{day}</span>
                         )}
                       </li>
                     );
@@ -125,7 +125,7 @@ export function SwapSheet({
               )}
             </>
           ) : (
-            <p className="mt-1 text-body text-stone-500">
+            <p className="mt-1 text-body text-ink-2">
               Not yet. {next <= today ? "It's in today's test." : `${nextTestLine(next, today)}.`}
             </p>
           )}
@@ -153,7 +153,7 @@ function RemoveButton({ onRemove, onClose }: { onRemove: () => void; onClose: ()
           onRemove();
           close();
         }}
-        className="press min-h-11 rounded-tap px-4 text-link text-stone-500"
+        className="press min-h-11 rounded-tap px-4 text-link text-ink-2"
       >
         Remove
       </button>

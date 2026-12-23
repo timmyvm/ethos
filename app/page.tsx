@@ -659,7 +659,7 @@ export default function Home() {
     : heroObject(heroTrait, heroTip);
 
   return (
-    <main className="home px-5 pb-[var(--nav-clear)] pt-7">
+    <main className="home px-4 pb-[var(--nav-clear)] pt-7">
       {/* The opening, as the references open: the date, a greeting by
           name, the coin (a door to You) and the earned chips. The bar
           takes "Today" when the greeting scrolls under it. Without a
@@ -861,7 +861,7 @@ export default function Home() {
             <span className="font-semibold">
               A freeze covered {rescued === 1 ? "a quiet day" : `${rescued} quiet days`}.
             </span>{" "}
-            <span className="text-stone-500">
+            <span className="text-ink-2">
               The streak held. Only days you spoke count.
             </span>
           </span>
@@ -883,11 +883,11 @@ export default function Home() {
        * sentence and a text link (today-17).
        */}
       {anon === true && lifetime.length > 0 && (
-        <p className="arrive mt-5 text-center text-caption text-pretty text-stone-500">
+        <p className="arrive mt-5 text-center text-caption text-pretty text-ink-2">
           {lifetime.length} recording
           {lifetime.length === 1 ? " lives" : "s live"} only in this
           browser.{" "}
-          <Link href="/signup" className="text-link text-terracotta-700">
+          <Link href="/signup" className="text-link text-go-ink">
             Keep {lifetime.length === 1 ? "it" : "them"}
           </Link>
         </p>

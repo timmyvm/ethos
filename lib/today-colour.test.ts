@@ -227,16 +227,16 @@ describe("Today's materials", () => {
     expect(block("\n.home-foot")).not.toMatch(/background|box-shadow|border/);
     expect(block(".home-fig-value")).toContain("font-weight: 800;");
     expect(block(".home-fig-value")).toContain("font-size: 1.5rem;");
-    expect(block(".home-fig-label")).toContain("color: var(--color-stone-600);");
+    expect(block(".home-fig-label")).toContain("color: var(--ink-2);");
   });
 
   it("what is earned is sage: the cleared line's check, the run's wave, the Weekly boss done this week", () => {
-    expect(block('.home-fig-mark[data-mark="check"],\n.home-fig-mark[data-mark="wave"]')).toContain("var(--color-sage-600)");
-    expect(css).toContain(':root[data-theme="dark"] .home-fig-mark[data-mark="wave"] {\n  color: var(--color-sage-700);');
-    expect(block(".home-mode-line[data-done]")).toContain("var(--color-sage-700)");
+    expect(block('.home-fig-mark[data-mark="check"],\n.home-fig-mark[data-mark="wave"]')).toContain("var(--good)");
+    expect(css).toContain(':root[data-theme="dark"] .home-fig-mark[data-mark="wave"] {\n  color: var(--good-ink);');
+    expect(block(".home-mode-line[data-done]")).toContain("var(--good-ink)");
     expect(ratio(token(css, "sage-600"), light.ground)).toBeGreaterThanOrEqual(3);
     expect(ratio(token(darkRoot, "sage-700"), dark.ground)).toBeGreaterThanOrEqual(3);
-    expect(block(".home-day[data-on]")).toContain("var(--color-sage-600)");
+    expect(block(".home-day[data-on]")).toContain("var(--good)");
   });
 
   it("the card holds the one tap, 48px, and spin and difficulty as 48px glyphs", () => {
@@ -575,9 +575,9 @@ describe("Hear it back's pause bands read on the track (#425)", async () => {
   ] as const;
 
   it("stands its marks on sand", () => {
-    expect(src("components/AudioScrubber.tsx")).toContain('className="relative h-8 overflow-hidden bg-sand"');
-    expect(PAUSE_MARK.landed).toBe("bg-sage-600");
-    expect(PAUSE_MARK.searching).toBe("bg-stone-400/30");
+    expect(src("components/AudioScrubber.tsx")).toContain('className="relative h-8 overflow-hidden bg-off"');
+    expect(PAUSE_MARK.landed).toBe("bg-good");
+    expect(PAUSE_MARK.searching).toBe("bg-ink-3/30");
   });
   for (const [theme, block, sand] of themes) {
     const landed = ratio(fill(block, PAUSE_MARK.landed, sand), sand);

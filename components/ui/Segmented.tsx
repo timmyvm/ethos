@@ -93,7 +93,7 @@ export function Segmented<T extends string | number>({
             onChange(o.value);
           }}
           {...getItemProps(o.value, i)}
-          className="segmented-option aria-disabled:cursor-default aria-disabled:!text-stone-300"
+          className="segmented-option aria-disabled:cursor-default aria-disabled:!text-ink-3"
         >
           {o.label}
         </button>

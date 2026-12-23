@@ -753,7 +753,7 @@ export default function HostilePage() {
 
   return (
     <main
-      className={`flex min-h-dvh flex-col px-5 pt-[env(safe-area-inset-top)] ${
+      className={`flex min-h-dvh flex-col px-4 pt-[var(--safe-t)] ${
         /* The intro's and the failure's shelf clear the home indicator themselves. */
         phase === "intro" || phase === "error" ? "" : "pb-safe"
       }`}
@@ -826,7 +826,7 @@ export default function HostilePage() {
                     return pool[Math.floor(Math.random() * pool.length)] ?? p;
                   })
                 }
-                className="press -my-3 -mr-3 grid size-11 shrink-0 place-items-center rounded-control text-stone-500"
+                className="press -my-3 -mr-3 grid size-11 shrink-0 place-items-center rounded-control text-ink-2"
               >
                 <IconShuffle size={20} />
               </button>
@@ -849,7 +849,7 @@ export default function HostilePage() {
                 (#494): Hostile is free for every plan (#478); the door to
                 Premium stands only at the cap, under its count. */}
             <div className="mt-2 flex min-h-6 items-center justify-between gap-3">
-              <p className="text-caption text-stone-500">Argue either side.</p>
+              <p className="text-caption text-ink-2">Argue either side.</p>
             </div>
           </section>
 
@@ -903,7 +903,7 @@ export default function HostilePage() {
                   backLine={`${nextRound(backAt(new Date(nextAtMs), new Date(nowMs), clockLabel))}.`}
                 />
                 {capped && (
-                  <button type="button" data-hostile-premium="" onClick={() => setPaywall(true)} className="text-link mt-1.5 text-plum-700">
+                  <button type="button" data-hostile-premium="" onClick={() => setPaywall(true)} className="text-link mt-1.5 text-royal-ink">
                     <PremiumDoor>{SEE_PREMIUM}</PremiumDoor>
                   </button>
                 )}
@@ -937,13 +937,13 @@ export default function HostilePage() {
                   screen is Done, and nothing else. */}
               <span
                 aria-hidden
-                className="h-2.5 w-2.5 rounded-full bg-rust"
+                className="h-2.5 w-2.5 rounded-full bg-bad"
                 style={{
                   transform: `scale(${1 + level * 1.4})`,
                   opacity: 0.55 + level * 0.45,
                 }}
               />
-              <span className="label-micro !text-rust">
+              <span className="label-micro !text-bad-ink">
                 recording
               </span>
             </div>
@@ -954,9 +954,9 @@ export default function HostilePage() {
             {/* Bars are square, trough and fill (#234), and the level
                 reads in the loop's own meter colour: terracotta-500 is
                 the one tap on this screen and it is the Done button. */}
-            <div className="mt-5 h-1.5 w-full max-w-[220px] overflow-hidden bg-sand">
+            <div className="mt-5 h-1.5 w-full max-w-[220px] overflow-hidden bg-off">
               <div
-                className="h-full bg-stone-400"
+                className="h-full bg-ink-3"
                 style={{ width: `${Math.round(level * 100)}%` }}
               />
             </div>
@@ -997,7 +997,7 @@ export default function HostilePage() {
             height={140}
             className="demos w-[140px]"
           />
-          <p className="mt-4 text-body text-stone-500">
+          <p className="mt-4 text-body text-ink-2">
             {phase === "judging"
               ? "Demos is weighing it up…"
               : "Demos is chewing on that…"}
@@ -1024,7 +1024,7 @@ export default function HostilePage() {
               key={`q:${pending.question}`}
               quoted={pending.quoted}
               lead={QUOTE_LEAD_MS}
-              className="mt-3 text-body text-stone-500"
+              className="mt-3 text-body text-ink-2"
             />
           )}
           {/* The question is this screen's one thing (#564): on a phone
@@ -1048,7 +1048,7 @@ export default function HostilePage() {
               verdict says "AI-generated feedback", so the question says
               the same, landing as its last word does. */}
           <p
-            className="mt-2 text-caption text-stone-400"
+            className="mt-2 text-caption text-ink-2"
             style={{ "--says-lead": `${questionLead + SAYS_LINE_MS}ms` } as CSSProperties}
           >
             <span className="says-word">AI-generated question</span>
@@ -1086,7 +1086,7 @@ export default function HostilePage() {
               </div>
             </div>
           </div>
-          <section aria-label="The claim" className="card relative rounded-sheet px-5 py-4">
+          <section aria-label="The claim" className="card relative rounded-sheet px-4 py-4">
             <p className="eyebrow">The claim</p>
             <p className="font-display mt-1 text-detail font-bold text-balance">{prompt.claim}</p>
           </section>
@@ -1111,7 +1111,7 @@ export default function HostilePage() {
               read, never a measurement, and the label over them says
               whose read it is (map 2.4). The rows land one at a time,
               each number rolling up from zero. */}
-          <p className="mt-7 text-caption text-stone-500">Demos&apos;s read, out of 100</p>
+          <p className="mt-7 text-caption text-ink-2">Demos&apos;s read, out of 100</p>
           <div className="card mt-2 px-4 py-1">
             <VerdictRow
               name="Held the claim"
@@ -1145,7 +1145,7 @@ export default function HostilePage() {
                   <p className="invisible">{verdict.coachLine}</p>
                 )}
               </SpeechBubble>
-              <p className="mt-2 pl-1 text-caption text-stone-400">
+              <p className="mt-2 pl-1 text-caption text-ink-2">
                 AI-generated feedback
                 <br />
                 <AiReport where="Hostile Q&A, the verdict" id={takeResult?.repId} />
@@ -1207,7 +1207,7 @@ export default function HostilePage() {
             </div>
           )}
 
-          <p className="mt-3 text-caption leading-relaxed text-stone-500">
+          <p className="mt-3 text-caption leading-relaxed text-ink-2">
             {banked
               ? "Your take is saved in the Log as a recording."
               : "This debrief is on this screen only."}
@@ -1277,7 +1277,7 @@ export default function HostilePage() {
               <section
                 aria-label={`${failure.held}, ${keptTakes.map((t) => clock(t.seconds)).join(", ")}`}
                 data-look="hostile-held"
-                className="topic-card scoring-panel mt-5 flex min-h-[148px] flex-1 flex-col justify-between overflow-hidden rounded-sheet px-5 pt-5 pb-4"
+                className="topic-card scoring-panel mt-5 flex min-h-[148px] flex-1 flex-col justify-between overflow-hidden rounded-sheet px-4 pt-5 pb-4"
               >
                 <dl aria-hidden className="grid grid-cols-3 gap-3">
                   {keptTakes.map((t, i) => (
@@ -1295,7 +1295,7 @@ export default function HostilePage() {
               </section>
               <div data-look="hostile-failure" className="mt-5">
                 <FocusTitle>{failure.title}</FocusTitle>
-                <p className="mt-1 text-body text-pretty text-stone-600">{failure.body}</p>
+                <p className="mt-1 text-body text-pretty text-ink-2">{failure.body}</p>
               </div>
             </>
           )}
@@ -1368,7 +1368,7 @@ function ErrorNote({ children }: { children: string | null }) {
   return (
     <p
       role="alert"
-      className="mt-3 rounded-control border border-edge bg-surface px-4 py-3 text-caption leading-relaxed text-rust"
+      className="mt-3 rounded-control border border-edge bg-well px-4 py-3 text-caption leading-relaxed text-bad-ink"
     >
       {children}
     </p>
@@ -1394,13 +1394,13 @@ function TakeStat({
         {label}
       </div>
       <div
-        className={`font-display mt-1 text-num-m leading-none tabular-nums ${earned ? "text-sage-700" : ""}`}
+        className={`font-display mt-1 text-num-m leading-none tabular-nums ${earned ? "text-good-ink" : ""}`}
       >
         {value}
       </div>
       {/* The note reserves two lines so a wrapping one never leaves
           the row of four ragged. */}
-      <div className="mt-1.5 min-h-[34px] text-caption leading-snug text-stone-500">
+      <div className="mt-1.5 min-h-[34px] text-caption leading-snug text-ink-2">
         {note}
       </div>
     </div>
@@ -1428,7 +1428,7 @@ function VerdictRow({
 }) {
   return (
     <div
-      className={`border-b border-hairline py-3 last:border-b-0 ${shown ? "arrive" : "opacity-0"}`}
+      className={`border-b border-edge py-3 last:border-b-0 ${shown ? "arrive" : "opacity-0"}`}
     >
       <div className="flex items-baseline justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2">
@@ -1440,7 +1440,7 @@ function VerdictRow({
               ref={checkRef}
               role="img"
               aria-label={BAND_WORD.strong}
-              className="flex size-5 shrink-0 items-center justify-center self-center rounded-full bg-sage-600 text-white"
+              className="flex size-5 shrink-0 items-center justify-center self-center rounded-full bg-good text-white"
             >
               <IconCheck size={13} />
             </span>
@@ -1450,10 +1450,10 @@ function VerdictRow({
           <RollNumber text={shown ? String(dim.score) : "0"} value={shown ? dim.score : 0} instant={still} />
         </div>
       </div>
-      <p className="mt-2 text-caption leading-relaxed text-stone-500">
+      <p className="mt-2 text-caption leading-relaxed text-ink-2">
         {dim.citedMoment}
       </p>
-      <p className="mt-1 text-caption leading-relaxed text-stone-600">
+      <p className="mt-1 text-caption leading-relaxed text-ink-2">
         {dim.improve}
       </p>
     </div>

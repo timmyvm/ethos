@@ -168,11 +168,11 @@ describe("the chip plays in Hear it back's grammar", () => {
     const glyphs = html.match(/<svg[^>]*class="([^"]*)"/g) ?? [];
     expect(glyphs.length).toBeGreaterThan(0);
     for (const g of glyphs) {
-      expect(g).toContain("text-terracotta-500");
+      expect(g).toContain("text-go");
       expect(g).not.toContain("--tone");
     }
     const scrubber = readFileSync(path.resolve(__dirname, "../components/AudioScrubber.tsx"), "utf8");
-    expect(scrubber).toMatch(/className="text-terracotta-500"/);
+    expect(scrubber).toMatch(/className="text-go"/);
     expect(scrubber).toMatch(/bg-surface text-terracotta-500/);
   });
 

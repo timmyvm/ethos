@@ -51,10 +51,10 @@ export function PresenceScore({
           <PremiumMark variant="chip" />
         </span>
         <span className="mt-1 flex items-baseline gap-1">
-          <span className="font-display text-num-l font-extrabold text-stone-400">···</span>
-          <span className="whitespace-nowrap text-body font-normal text-stone-500">{OUT_OF}</span>
+          <span className="font-display text-num-l font-extrabold text-ink-2">···</span>
+          <span className="whitespace-nowrap text-body font-normal text-ink-2">{OUT_OF}</span>
         </span>
-        <span className="mt-1 text-caption text-stone-500">
+        <span className="mt-1 text-caption text-ink-2">
           Measured on this device. Tap to see it.
         </span>
       </button>
@@ -68,7 +68,7 @@ export function PresenceScore({
       {delta !== null && delta !== 0 && (
         <p
           className={`font-display mt-1 text-link font-bold tabular-nums ${
-            delta > 0 ? "text-sage-700" : "text-stone-500"
+            delta > 0 ? "text-good-ink" : "text-ink-2"
           }`}
         >
           <Trend delta={delta} against="since last video" />
@@ -107,7 +107,7 @@ export function PresenceDetail({
           <span className="eyebrow">Delivery</span>
           <PremiumMark variant="chip" />
         </span>
-        <span className="mt-2 block text-body text-stone-600 text-pretty">
+        <span className="mt-2 block text-body text-ink-2 text-pretty">
           Your camera measured posture, gesture, head movement and eye line
           for the whole recording, on this device.{" "}
           {moments.length > 0 && (
@@ -117,7 +117,7 @@ export function PresenceDetail({
             </>
           )}
         </span>
-        <span className="mt-3 flex min-h-11 items-center justify-between gap-3 border-t border-hairline pt-3">
+        <span className="mt-3 flex min-h-11 items-center justify-between gap-3 border-t border-edge pt-3">
           <span className="font-display text-row text-ink">See the readout</span>
           <Disclosure />
         </span>
@@ -134,7 +134,7 @@ export function PresenceDetail({
           <h2 className="section-head">Delivery</h2>
           <ul className="mt-3 space-y-2">
             {moments.map((m, i) => (
-              <li key={i} className="text-body text-stone-600">
+              <li key={i} className="text-body text-ink-2">
                 {m.note}
               </li>
             ))}
@@ -143,7 +143,7 @@ export function PresenceDetail({
       )}
 
       {/* Three stats in one card, the results' metric grammar (log-7). */}
-      <div className="card mt-3 grid grid-cols-3 divide-x divide-hairline">
+      <div className="card mt-3 grid grid-cols-3 divide-x divide-edge">
         <Stat
           label="Eye line"
           value={`${metrics.eyeLinePct}%`}
@@ -199,10 +199,10 @@ function VideoWithMarkers({
         src={url}
         controls
         playsInline
-        className="mt-3 w-full rounded-control bg-stage"
+        className="mt-3 w-full rounded-control bg-ink"
       />
       {duration > 0 && moments.length > 0 && (
-        <div className="relative mt-3 h-2 bg-sand">
+        <div className="relative mt-3 h-2 bg-off">
           {moments.map((m, i) => (
             <button
               key={i}
@@ -211,7 +211,7 @@ function VideoWithMarkers({
               }}
               aria-label={m.note}
               title={m.note}
-              className="absolute top-1/2 h-3.5 w-1.5 -translate-y-1/2 bg-sage-500"
+              className="absolute top-1/2 h-3.5 w-1.5 -translate-y-1/2 bg-good"
               style={{ left: `${Math.min(99, (m.t / duration) * 100)}%` }}
             />
           ))}
@@ -219,7 +219,7 @@ function VideoWithMarkers({
       )}
       {/* "the five numbers" named a count the card does not show (it
           draws Presence and three stats), so the line says what stays. */}
-      <p className="mt-3 text-caption leading-relaxed text-stone-500">
+      <p className="mt-3 text-caption leading-relaxed text-ink-2">
         This clip never left your device. Leave this screen and it&apos;s
         gone, but its numbers stay.
       </p>
@@ -240,7 +240,7 @@ function Stat({
     <div className="min-w-0 px-3 py-4">
       <div className="label-micro whitespace-nowrap">{label}</div>
       <div className="font-display mt-1.5 text-num-m tabular-nums">{value}</div>
-      <div className="mt-1 text-caption text-balance text-stone-500">{note}</div>
+      <div className="mt-1 text-caption text-balance text-ink-2">{note}</div>
     </div>
   );
 }

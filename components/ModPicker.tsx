@@ -88,17 +88,17 @@ export function ModPicker({
               <span className="min-w-0 flex-1">
                 <span
                   className={`font-display block text-row ${
-                    disabled ? "text-stone-400" : "text-ink"
+                    disabled ? "text-ink-2" : "text-ink"
                   }`}
                 >
                   {mod.name}
                   {locked && <PremiumMark />}
                 </span>
-                <span className="mt-0.5 block text-caption text-pretty text-stone-500">
+                <span className="mt-0.5 block text-caption text-pretty text-ink-2">
                   {mod.blurb}
                 </span>
               </span>
-              <span className="font-display shrink-0 text-link tabular-nums text-stone-500">
+              <span className="font-display shrink-0 text-link tabular-nums text-ink-2">
                 ×{mod.xpMultiplier}
               </span>
               {/* The check's slot is always there, so choosing a row

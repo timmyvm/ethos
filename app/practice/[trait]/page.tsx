@@ -68,7 +68,7 @@ const STEP_TITLE: Record<Step, (trait: string) => string> = {
 
 export default function Practice() {
   return (
-    <Suspense fallback={<main className="px-5 pt-7" />}>
+    <Suspense fallback={<main className="px-4 pt-7" />}>
       <Lesson />
     </Suspense>
   );
@@ -299,7 +299,7 @@ function Lesson() {
              (practice-detail-15): nothing on it is earned. */
           <div className="rounded-card bg-(--tone-stage) p-4">
             <h2 className="detail-head tone-ink">The part people miss</h2>
-            <p className="mt-2 text-read text-stone-800 text-pretty">{def.distinction}</p>
+            <p className="mt-2 text-read text-ink text-pretty">{def.distinction}</p>
           </div>
         }
         action={{ label: "How to do it", onPress: () => go(i + 1) }}
@@ -527,14 +527,14 @@ function RingCentre({
           #502) stands in two lines and the value and the percentile stay
           inside the ring rather than on its stroke. */}
       <span
-        className={`mt-1 max-w-[80%] text-center text-caption leading-tight font-medium text-stone-500 text-balance [@container(min-height:312px)]:mt-1.5 [@container(min-height:312px)]:max-w-[68%] [@container(min-height:312px)]:text-body ${
+        className={`mt-1 max-w-[80%] text-center text-caption leading-tight font-medium text-ink-2 text-balance [@container(min-height:312px)]:mt-1.5 [@container(min-height:312px)]:max-w-[68%] [@container(min-height:312px)]:text-body ${
           raw === null ? "invisible" : ""
         }`}
       >
         {shown === "1" ? TRAIT[id].unitOne : TRAIT[id].unit}
       </span>
       <span
-        className={`font-display mt-2 text-link font-semibold text-stone-500 ${
+        className={`font-display mt-2 text-link font-semibold text-ink-2 ${
           percentile === null ? "invisible" : ""
         }`}
       >
@@ -618,11 +618,11 @@ function Line({ label, text, lit = false }: { label: string; text: string; lit?:
       className={`rounded-card border p-4 ${
         /* "Between sentences" stays sage: a pause in the right place is
            earned, Ring's own grammar for it. */
-        lit ? "border-sage-300 bg-sage-50" : "border-edge bg-surface"
+        lit ? "border-good-edge bg-good-tint" : "border-edge bg-well"
       }`}
     >
       <div className="eyebrow">{label}</div>
-      <p className="mt-1.5 text-read text-stone-800 text-pretty">{text}</p>
+      <p className="mt-1.5 text-read text-ink text-pretty">{text}</p>
     </div>
   );
 }

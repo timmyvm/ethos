@@ -243,7 +243,7 @@ export default function BossPage() {
 
   return (
     <main
-      className={`flex min-h-dvh flex-col px-5 pt-[env(safe-area-inset-top)] ${
+      className={`flex min-h-dvh flex-col px-4 pt-[var(--safe-t)] ${
         phase === "lobby" ? "" : "pb-safe"
       }`}
     >
@@ -313,7 +313,7 @@ export default function BossPage() {
               nothing under it moves when the read lands. */}
           <div className="mt-4 flex min-h-11 items-center gap-3">
             {locked ? (
-              <p className="arrive text-link font-medium text-stone-500">
+              <p className="arrive text-link font-medium text-ink-2">
                 You&apos;ve taken this week&apos;s boss. It resets Monday.
               </p>
             ) : (
@@ -322,13 +322,13 @@ export default function BossPage() {
                   type="button"
                   onClick={spinWheel}
                   disabled={reel.rolling || !topic}
-                  className={`press font-display min-h-11 shrink-0 rounded-tap border border-edge bg-surface px-5 text-row ${DISABLED_CLASS}`}
+                  className={`press font-display min-h-11 shrink-0 rounded-tap border border-edge bg-well px-4 text-row ${DISABLED_CLASS}`}
                 >
                   Spin
                   {!(reel.rolling || !topic) && <TapTick moment="spin" />}
                 </button>
                 {premium === false && spinsUsed !== null && (
-                  <span className="text-link tabular-nums text-stone-500">
+                  <span className="text-link tabular-nums text-ink-2">
                     {spinsLeft} spin{spinsLeft === 1 ? "" : "s"} left
                     {earned && spinsLeft > 0 ? `, ${spinReason(earned)}` : ""}
                   </span>
@@ -367,7 +367,7 @@ export default function BossPage() {
                 <span className="font-display block text-detail font-semibold text-ink">
                   {library ? "Hide the topics" : "Pick a topic"}
                 </span>
-                <span className="block text-link font-medium text-stone-500">
+                <span className="block text-link font-medium text-ink-2">
                   Any of the {COLD_TOPICS.length} topics, any week.
                 </span>
               </span>
@@ -416,15 +416,15 @@ export default function BossPage() {
                     }}
                     className={`press relative rounded-full px-3.5 py-2 text-caption font-semibold before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] ${
                       t.id === topic?.id
-                        ? "elev-1 border border-card-edge bg-raised text-ink"
-                        : "bg-stone-100 text-stone-600"
+                        ? " border border-edge bg-ground text-ink"
+                        : "bg-well text-ink-2"
                     }`}
                   >
                     {t.title}
                   </button>
                 ))}
                 {results.length === 0 && (
-                  <p className="text-caption text-stone-500">
+                  <p className="text-caption text-ink-2">
                     Nothing with that name. Spin instead?
                   </p>
                 )}
@@ -494,21 +494,21 @@ export default function BossPage() {
               stage stays where it stood. */}
           <div className="card arrive mt-5 p-4">
             <p className="eyebrow">What a correct answer covers</p>
-            <ul className="mt-3 list-disc space-y-2.5 pl-5 text-read text-stone-800 marker:text-stone-400">
+            <ul className="mt-3 list-disc space-y-2.5 pl-5 text-read text-ink marker:text-ink-2">
               {topic.truth.map((t, i) => (
                 <li key={i} className="text-pretty">
                   {t}
                 </li>
               ))}
             </ul>
-            <p className="mt-3 border-t border-hairline pt-3 text-caption text-stone-500">
+            <p className="mt-3 border-t border-edge pt-3 text-caption text-ink-2">
               Read more: {topic.reading}
             </p>
           </div>
           <button
             type="button"
             onClick={takeTheFloor}
-            className="press font-display mt-5 min-h-12 w-full rounded-tap border border-edge bg-surface text-row"
+            className="press font-display mt-5 min-h-12 w-full rounded-tap border border-edge bg-well text-row"
           >
             I&apos;m ready early
           </button>

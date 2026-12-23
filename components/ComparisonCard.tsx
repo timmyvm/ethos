@@ -104,7 +104,7 @@ export function ComparisonCard({
 
 /** Sage where the number got better, rust where it got worse, the stage's ink where it held or is unknown. */
 function tone(r: { better: boolean | null }): string {
-  return r.better === true ? "text-sage-lit" : r.better === false ? "text-rust-lit" : "text-cream";
+  return r.better === true ? "text-good-edge" : r.better === false ? "text-bad-edge" : "text-white";
 }
 
 /**
@@ -237,7 +237,7 @@ export function SinceLedger({ rows, room = false }: { rows: LedgerRow[]; room?: 
           )}
           <span
             aria-hidden
-            className={`since-ledger-b font-display text-num-m tabular-nums ${r.b === "—" ? "since-none" : r.tone ?? "text-cream"}`}
+            className={`since-ledger-b font-display text-num-m tabular-nums ${r.b === "—" ? "since-none" : r.tone ?? "text-white"}`}
           >
             {r.b}
           </span>
@@ -282,7 +282,7 @@ export function SinceStage({
       data-room={room ? "" : undefined}
       data-line={line ? "" : undefined}
       style={style}
-      className="since-stage card-stage elev-1 rounded-sheet text-cream"
+      className="since-stage card-stage rounded-sheet text-white"
     >
       <div className="since-hero arrive">{hero}</div>
       {ledger}

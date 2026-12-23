@@ -16,7 +16,7 @@ import { PAUSED_COPY } from "@/content/tester";
 export function TesterPaused({ back, className = "" }: { back: string; className?: string }) {
   return (
     <section aria-label={PAUSED_COPY.line} className={`flex min-h-11 items-center justify-between gap-3 ${className}`}>
-      <p className="text-body text-stone-500">{PAUSED_COPY.line}</p>
+      <p className="text-body text-ink-2">{PAUSED_COPY.line}</p>
       <Link
         href={`/tester?from=open&back=${encodeURIComponent(back)}`}
         className="text-link press inline-flex min-h-11 shrink-0 items-center"

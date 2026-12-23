@@ -868,7 +868,7 @@ function AccountStep({
         lines.length > 0 || apple.here ? (
           <div className="flex flex-col gap-3">
             {lines.map((l) => (
-              <p key={l} role="alert" className="text-caption text-rust">
+              <p key={l} role="alert" className="text-caption text-bad-ink">
                 {l}
               </p>
             ))}
@@ -1073,12 +1073,12 @@ function Crafting({
                 <span
                   aria-hidden
                   className={`flex size-7 shrink-0 items-center justify-center rounded-full ${
-                    on ? "bg-sage-600 text-white" : "border-2 border-edge"
+                    on ? "bg-good text-white" : "border-2 border-edge"
                   }`}
                 >
                   {on ? <IconCheck size={16} /> : now ? <span className="crafting-dot" /> : null}
                 </span>
-                <span className={`font-display text-detail font-bold ${on || now ? "" : "text-stone-500"}`}>{line}</span>
+                <span className={`font-display text-detail font-bold ${on || now ? "" : "text-ink-2"}`}>{line}</span>
                 <span className="sr-only">{on ? ", done" : ""}</span>
               </li>
             );
@@ -1125,7 +1125,7 @@ function WalkBar({ n, of, onSkip }: { n: number; of: number; onSkip?: () => void
  * typed answer and the tapped ones are chosen the same way; a field
  * with the keyboard up still takes its terracotta focus edge (#249).
  */
-const PICKED_ROW = "border-ink bg-raised text-ink";
+const PICKED_ROW = "border-ink bg-ground text-ink";
 
 /**
  * The answers to one question: a field for the name, checkboxes for
@@ -1228,8 +1228,8 @@ function NameField({
          field being typed in still says where the keys go. */
       className={`${INPUT_ANSWER_CLASS} font-display ${
         name
-          ? `${PICKED_ROW} shadow-[inset_0_0_0_1px_var(--color-ink)]`
-          : "border-edge bg-surface"
+          ? `${PICKED_ROW} shadow-[inset_0_0_0_1px_var(--ink)]`
+          : "border-edge bg-well"
       }`}
     />
   );
@@ -1425,9 +1425,9 @@ function Row({
 }) {
   const ink =
     disabled
-      ? "text-stone-400"
+      ? "text-ink-2"
       : trait === null
-        ? "text-stone-500"
+        ? "text-ink-2"
         : "text-[var(--tone-ink)]";
   return (
     <button
@@ -1444,8 +1444,8 @@ function Row({
          finger's press, and in an iPhone's Safari ticks under it. */
       onClick={onPress}
       className={`press relative font-display flex min-h-14 w-full items-center gap-3 rounded-control border-2 border-b-4 px-4 py-2 text-left text-detail font-bold transition-colors active:translate-y-0.5 active:border-b-2 active:[transform:scale(0.985)]! [[data-motion=reduce]_&]:active:[transform:none]! ${
-        on ? PICKED_ROW : "border-edge bg-surface"
-      } ${disabled ? "text-stone-400" : on ? "" : "text-ink"}`}
+        on ? PICKED_ROW : "border-edge bg-well"
+      } ${disabled ? "text-ink-2" : on ? "" : "text-ink"}`}
     >
       {glyph !== undefined && (
         <span
@@ -1462,7 +1462,7 @@ function Row({
           ("Talk to anyone / off the cuff"), never leaving one word. */}
       <span className={`min-w-0 flex-1 text-balance ${tabular ? "tabular-nums" : ""}`}>{word ?? label}</span>
       {detail && (
-        <span aria-hidden className="font-body shrink-0 text-body font-normal tabular-nums text-stone-500">
+        <span aria-hidden className="font-body shrink-0 text-body font-normal tabular-nums text-ink-2">
           {detail}
         </span>
       )}
@@ -1509,7 +1509,7 @@ function PlanSteps({ label, steps }: { label: string; steps: PlanStep[] }) {
             </span>
             <span className="min-w-0 pt-0.5 text-pretty">
               <span className="font-display block text-row">{step.lead}</span>
-              <span className="mt-0.5 block text-body text-stone-500">
+              <span className="mt-0.5 block text-body text-ink-2">
                 <Numbers text={step.detail} />
               </span>
             </span>

@@ -264,16 +264,16 @@ function InTransit({ transit, leave, held }: { transit: Transit; leave: { href: 
   return (
     <div data-in-transit={transit.kind} className="arrive flex max-w-[320px] flex-col items-center text-center">
       <p className="text-body font-semibold text-balance">{lead}</p>
-      <p className="mt-0.5 text-body text-balance text-stone-500">{then}</p>
+      <p className="mt-0.5 text-body text-balance text-ink-2">{then}</p>
       <div className="mt-3 flex items-center gap-6">
         {transit.kind === "failed" && (
-          <button type="button" data-send-now onClick={() => ladder.skip()} className="text-link text-terracotta-700">
+          <button type="button" data-send-now onClick={() => ladder.skip()} className="text-link text-go-ink">
             Send now
           </button>
         )}
         {/* Leaving drops a take only this screen holds, so the way off is offered only for a held one. */}
         {leave && held && (
-          <Link href={leave.href} className={`text-link ${transit.kind === "failed" ? "" : "text-terracotta-700"}`}>
+          <Link href={leave.href} className={`text-link ${transit.kind === "failed" ? "" : "text-go-ink"}`}>
             Back to {leave.label}
           </Link>
         )}

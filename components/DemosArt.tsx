@@ -286,7 +286,7 @@ function SoundArcs() {
   return (
     <svg
       viewBox="0 0 40 60"
-      className="absolute text-amber"
+      className="absolute text-gold"
       /* Measured on the 3D render: his cheek fur reaches 80% across at
          28 to 32% down, the raised paw starts 35% down between 83 and
          95%, and the ear ends at 78%. The clear air is right of the
@@ -322,7 +322,7 @@ function Sparkles() {
   return (
     <svg
       viewBox="0 0 100 100"
-      className="absolute inset-0 h-full w-full text-amber"
+      className="absolute inset-0 h-full w-full text-gold"
       fill="currentColor"
     >
       {at.map((p, i) => (

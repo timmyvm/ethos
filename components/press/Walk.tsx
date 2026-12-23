@@ -23,7 +23,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Demos, type DemosHandle, type DemosPose } from "@/components/demos/Demos";
 import { Line, SLOTS } from "./Line";
-import { BackIcon, Bubble, Key, plainLine, still } from "./parts";
+import { Bubble, plainLine } from "./Bubble";
+import { Key } from "./Key";
+import { BackIcon } from "./icons";
+import { still } from "./still";
 
 export interface WalkStep {
   id: string;
@@ -163,7 +166,7 @@ export function Walk({ step, beat = 0, bubbles = false, onNext, onBack }: { step
 
   return (
     <>
-      <div className="flex items-center" style={{ gap: 18, padding: "calc(max(env(safe-area-inset-top), var(--head, 0px)) + 8px) 16px 0", minHeight: 44, boxSizing: "content-box" }}>
+      <div className="flex items-center" style={{ gap: 18, padding: "calc(max(var(--safe-t), var(--head, 0px)) + 8px) 16px 0", minHeight: 44, boxSizing: "content-box" }}>
         <button type="button" className="ico" aria-label="Back" onClick={back} style={{ visibility: shown.wait || shown.last ? "hidden" : undefined }}><BackIcon /></button>
         <div className="flex-1" aria-hidden={barShown ? undefined : true} style={{ opacity: barShown ? 1 : 0, transition: "opacity 260ms" }}><Line height={26} dot={3.5} to={Math.max(1, Math.round(full.current * SLOTS))} progress={full.current} label="How far through" /></div>
       </div>
@@ -176,7 +179,7 @@ export function Walk({ step, beat = 0, bubbles = false, onNext, onBack }: { step
         {shown.say && !shown.wait ? (
           <div
             key={`${shown.id}-${shown.at}`}
-            className="grow"
+            className="speak"
             data-from={middle ? "down" : "left"}
             data-out={leaving ? "" : undefined}
             style={!bubbles

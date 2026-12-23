@@ -46,7 +46,7 @@ const MAX_MINUTES = 6;
 
 /** The hidden input lights both of its labels (modes-21). */
 const PEER_FOCUS =
-  "peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-terracotta-500";
+  "peer-focus-visible:outline peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-go";
 
 /** Read a media file's duration without uploading it. Null = unknown
  *  (some webm containers report Infinity); unknown proceeds. */
@@ -165,7 +165,7 @@ export default function UploadPage() {
   }
 
   return (
-    <main className="flex min-h-dvh flex-col px-5 pb-[var(--nav-clear)] pt-7">
+    <main className="flex min-h-dvh flex-col px-4 pb-[var(--nav-clear)] pt-7">
       <ScreenHeader
         title="Upload a recording"
         back={{ href: "/games", label: "Practice" }}
@@ -173,7 +173,7 @@ export default function UploadPage() {
 
       {phase === "pick" && (
         <>
-          <p className="mt-3 text-read text-stone-800 text-pretty">
+          <p className="mt-3 text-read text-ink text-pretty">
             Score a meeting, a voice memo or a run-through.
           </p>
 
@@ -203,13 +203,13 @@ export default function UploadPage() {
               const f = e.dataTransfer.files?.[0];
               if (f) void analyze(f);
             }}
-            className={`press mt-7 flex min-h-[220px] flex-1 cursor-pointer flex-col items-center justify-center gap-2 rounded-card border-2 border-dashed border-[var(--color-sand-dashed)] bg-surface text-center ${PEER_FOCUS}`}
+            className={`press mt-7 flex min-h-[220px] flex-1 cursor-pointer flex-col items-center justify-center gap-2 rounded-card border-2 border-dashed border-[var(--ink-3)] bg-well text-center ${PEER_FOCUS}`}
           >
             <span aria-hidden className="game-tile game-tile-plain">
               <IconUpload size={22} />
             </span>
             <span className="font-display text-row text-ink">Audio or video</span>
-            <span className="text-caption tabular-nums text-stone-500">
+            <span className="text-caption tabular-nums text-ink-2">
               Up to {UPLOAD_MAX_MB}MB, {MAX_MINUTES} min
             </span>
           </label>
@@ -221,12 +221,12 @@ export default function UploadPage() {
           {error ? (
             <p
               role="alert"
-              className="mt-3 rounded-control border border-edge bg-surface px-4 py-3 text-caption leading-relaxed text-rust"
+              className="mt-3 rounded-control border border-edge bg-well px-4 py-3 text-caption leading-relaxed text-bad-ink"
             >
               {error}
             </p>
           ) : (
-            <p className="mt-3 text-caption text-stone-500">
+            <p className="mt-3 text-caption text-ink-2">
               Counts as today&apos;s practice.
             </p>
           )}
@@ -244,13 +244,13 @@ export default function UploadPage() {
 
       {phase === "analyzing" && (
         <div className="mt-3 space-y-3" role="status">
-          <p className="text-body text-stone-500">
+          <p className="text-body text-ink-2">
             Demos is listening. A long file takes a little while.
           </p>
           {/* A skeleton carries the shadow of what replaces it (#234):
               the debrief's cards land at level 1. */}
-          <Skeleton rounded="rounded-card" className="elev-1 h-24" />
-          <Skeleton rounded="rounded-card" className="elev-1 h-40" />
+          <Skeleton rounded="rounded-card" className="h-24" />
+          <Skeleton rounded="rounded-card" className="h-40" />
         </div>
       )}
 
@@ -286,7 +286,7 @@ export default function UploadPage() {
                 if (audioUrl) URL.revokeObjectURL(audioUrl);
                 setAudioUrl(null);
               }}
-              className="press font-display min-h-12 flex-1 rounded-tap border border-edge bg-surface px-4 text-row"
+              className="press font-display min-h-12 flex-1 rounded-tap border border-edge bg-well px-4 text-row"
             >
               Another file
             </button>

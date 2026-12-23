@@ -47,8 +47,8 @@ const ratio = (a: RGB, b: RGB) => {
 
 describe("the pause map's marks on the raised card (D52)", () => {
   it("draws each mark in the token this test measures", () => {
-    expect(SPEECH_MARK).toContain("bg-stone-400");
-    expect(LANDED_MARK).toContain("bg-sage-600");
+    expect(SPEECH_MARK).toContain("bg-ink-3");
+    expect(LANDED_MARK).toContain("bg-good");
     expect(SEARCHING_MARK).toMatch(/border-\[1\.5px\]/);
     expect(SEARCHING_MARK).toContain("border-ink");
     const src = readFileSync(path.resolve(__dirname, "../components/PauseBar.tsx"), "utf8");

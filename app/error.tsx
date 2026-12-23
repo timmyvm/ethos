@@ -27,9 +27,9 @@ export default function Error({
   }, [error]);
 
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center px-5 text-center">
+    <main className="flex min-h-dvh flex-col items-center justify-center px-4 text-center">
       <h1 className="font-display text-title">That screen didn&apos;t load</h1>
-      <p className="mt-2 max-w-[300px] text-body leading-relaxed text-stone-500">
+      <p className="mt-2 max-w-[300px] text-body leading-relaxed text-ink-2">
         It lost its place mid-sentence. Your recordings are safe.
       </p>
       {/* A person to tell, with what they need (the premium-states plan,

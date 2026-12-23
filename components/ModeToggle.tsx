@@ -65,7 +65,7 @@ export function ModeToggle({
       />
 
       {(mode === "voice_video" || reason) && (
-        <p className="mt-1.5 text-center text-caption text-stone-500">
+        <p className="mt-1.5 text-center text-caption text-ink-2">
           {mode === "voice_video"
             ? "The video never leaves this device."
             : reason}
@@ -91,7 +91,7 @@ function Face({
   on: boolean;
   off?: boolean;
 }) {
-  const tone = on ? "text-ink" : off ? "" : "text-stone-400";
+  const tone = on ? "text-ink" : off ? "" : "text-ink-2";
   return (
     <span
       className={`flex min-w-[96px] items-center justify-center gap-1.5 px-3 text-body font-bold transition-colors dur-base ${tone}`}

@@ -57,7 +57,7 @@ export function CueWarmup({ cue, onSkip, className = "" }: { cue: Cue; onSkip: (
         “{said}”
       </p>
       {/* Under 600pt tall (320x568) the line goes, so Record stays on the first screen. */}
-      <p className="mt-1 text-caption text-stone-500 [@media(max-height:600px)]:hidden">
+      <p className="mt-1 text-caption text-ink-2 [@media(max-height:600px)]:hidden">
         {typeof at === "number" ? `Your words at ${cueClock(at)}. ` : ""}Say it twice, out loud.
       </p>
     </section>

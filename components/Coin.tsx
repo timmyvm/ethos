@@ -36,7 +36,7 @@ export function Coin({
         width={size}
         height={size}
         aria-hidden
-        className={`shrink-0 text-stone-400 ${className}`}
+        className={`shrink-0 text-ink-2 ${className}`}
       >
         <circle cx="32" cy="32" r="30" fill="currentColor" opacity="0.28" />
         <circle cx="32" cy="30.5" r="23" fill="currentColor" opacity="0.22" />

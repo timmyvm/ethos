@@ -120,7 +120,7 @@ export function GamesLog() {
 /** The one door an empty list needs: Practice, where both are taken. */
 function PracticeLink() {
   return (
-    <Link href="/games" className="text-link text-terracotta-700">
+    <Link href="/games" className="text-link text-go-ink">
       Practice
     </Link>
   );
@@ -128,7 +128,7 @@ function PracticeLink() {
 
 /** One line under the head, at the rows' first line, saying what lands there. */
 function Empty({ children }: { children: ReactNode }) {
-  return <p className="mt-3 border-t border-hairline pt-3 text-caption text-stone-500 text-pretty">{children}</p>;
+  return <p className="mt-3 border-t border-edge pt-3 text-caption text-ink-2 text-pretty">{children}</p>;
 }
 
 /**
@@ -162,7 +162,7 @@ function Row({
           <span className="shrink-0">{day}</span>
           {line && (
             <>
-              <span aria-hidden className="shrink-0 text-stone-400">
+              <span aria-hidden className="shrink-0 text-ink-2">
                 ·
               </span>
               <span className="min-w-0 truncate tabular-nums">{line}</span>

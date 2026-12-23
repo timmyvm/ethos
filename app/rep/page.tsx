@@ -317,7 +317,7 @@ const FRAME_SECONDS = 30;
  * hue anyway; it depends on the ring going 2px → 4px, the skeleton
  * dimming, and the note appearing under it.
  */
-const RING_TONE = "ring-stone-400";
+const RING_TONE = "ring-ink-3";
 
 /**
  * Seconds of a clean ring before the hold counter appears. Below this
@@ -484,7 +484,7 @@ interface Take {
 
 export default function RepPage() {
   return (
-    <Suspense fallback={<main className="px-5 pt-7" />}>
+    <Suspense fallback={<main className="px-4 pt-7" />}>
       <RepScreen />
     </Suspense>
   );
@@ -2793,7 +2793,7 @@ function RepScreen() {
 
   return (
     <main
-      className={`relative isolate flex min-h-dvh flex-col px-5 pt-[env(safe-area-inset-top)] ${
+      className={`relative isolate flex min-h-dvh flex-col px-4 pt-[var(--safe-t)] ${
         /* The kept take's shelf is the foot (FooterShelf, its own inset). */
         phase === "outcome" ? "" : "pb-8 max-[359px]:pb-5"
       } ${
@@ -3001,7 +3001,7 @@ function RepScreen() {
           {gameExtras.map((m) => (
             <span
               key={m.id}
-              className="rounded-full bg-surface px-2.5 py-1 text-caption font-bold text-ink"
+              className="rounded-full bg-well px-2.5 py-1 text-caption font-bold text-ink"
             >
               {m.name}
             </span>
@@ -3013,17 +3013,17 @@ function RepScreen() {
           {config.mods.map((m) => (
             <span
               key={m.id}
-              className="rounded-full bg-surface px-2.5 py-1 text-caption font-bold text-ink"
+              className="rounded-full bg-well px-2.5 py-1 text-caption font-bold text-ink"
             >
               {m.name}
             </span>
           ))}
-          <span className="text-caption font-semibold text-stone-500">×{config.xpMultiplier} XP</span>
+          <span className="text-caption font-semibold text-ink-2">×{config.xpMultiplier} XP</span>
         </div>
       )}
 
       {config.crowdNoise && phase === "idle" && (
-        <p className="mt-2 text-caption text-stone-500">
+        <p className="mt-2 text-caption text-ink-2">
           Headphones on, or the café bleeds into your mic.
         </p>
       )}
@@ -3072,9 +3072,9 @@ function RepScreen() {
               onChange={(e) => setNotes(e.target.value)}
               rows={3}
               placeholder="Notes: first line, last line, one example…"
-              className="mt-3 w-full rounded-control border border-edge bg-surface p-4 text-read transition-colors placeholder:text-stone-400 focus:border-terracotta-500"
+              className="mt-3 w-full rounded-control border border-edge bg-well p-4 text-read transition-colors placeholder:text-ink-2 focus:border-go"
             />
-            <p className="mt-2 text-caption text-stone-400">
+            <p className="mt-2 text-caption text-ink-2">
               Hidden once you record.
             </p>
           </div>
@@ -3087,7 +3087,7 @@ function RepScreen() {
                 in it borrowed the one colour that means "press this". */}
             <div
               className={`font-display text-num-hero tabular-nums figures-fixed transition-colors ${
-                config.maxSeconds - seconds <= 10 ? "text-rust" : ""
+                config.maxSeconds - seconds <= 10 ? "text-bad-ink" : ""
               }`}
             >
               <span ref={clockRef} className="inline-block">
@@ -3095,7 +3095,7 @@ function RepScreen() {
               </span>
               {/* recording-17: the cap in the clock's own face, a step
                   down, so the two numbers read as one reading. */}
-              <span className="font-display text-body font-semibold tracking-normal text-stone-500">
+              <span className="font-display text-body font-semibold tracking-normal text-ink-2">
                 {" "}
                 / {capLabel}
               </span>
@@ -3108,7 +3108,7 @@ function RepScreen() {
              */}
             <div className="relative flex h-6 items-center">
               <span
-                className={`text-center text-body leading-tight text-stone-500 transition-opacity dur-max ${
+                className={`text-center text-body leading-tight text-ink-2 transition-opacity dur-max ${
                   liveTip ? "opacity-100" : "opacity-0"
                 }`}
               >
@@ -3222,7 +3222,7 @@ function RepScreen() {
           <div
             className={`relative overflow-hidden rounded-sheet transition-shadow ${
               ring === "ok"
-                ? "ring-2 ring-hairline"
+                ? "ring-2 ring-edge"
                 : `ring-4 ${RING_TONE}`
             }`}
           >
@@ -3230,7 +3230,7 @@ function RepScreen() {
               ref={videoElRef}
               muted
               playsInline
-              className="block w-[220px] -scale-x-100 bg-stage"
+              className="block w-[220px] -scale-x-100 bg-ink"
             />
             {poseFrames && <PoseSkeleton frames={poseFrames} ring={ring} />}
             {/* In Video the self-view stands where he would (F1): his
@@ -3246,14 +3246,14 @@ function RepScreen() {
                 because the pill is narrower than the label wants to be
                 and wrapping put "12s" across the skeleton's chest. */}
             {ring === "ok" && heldS >= HOLD_REVEAL_S && (
-              <div className="absolute bottom-2 right-2 rounded-full bg-stage/80 px-2.5 py-1">
-                <span className="label-data whitespace-nowrap !text-sage-mist">
+              <div className="absolute bottom-2 right-2 rounded-full bg-ink/80 px-2.5 py-1">
+                <span className="label-data whitespace-nowrap !text-good-edge">
                   holding {heldS}s
                 </span>
               </div>
             )}
           </div>
-          <div className="mt-2.5 h-[18px] text-center text-link text-stone-600">
+          <div className="mt-2.5 h-[18px] text-center text-link text-ink-2">
             {ring !== "ok" ? ringNote(ring) : ""}
           </div>
         </div>
@@ -3313,7 +3313,7 @@ function RepScreen() {
           />
         )}
         {phase === "idle" && inApp && (
-          <p className="mt-3 max-w-[320px] text-center text-caption text-stone-500">
+          <p className="mt-3 max-w-[320px] text-center text-caption text-ink-2">
             {inAppLine(inApp)}
           </p>
         )}
@@ -3387,9 +3387,9 @@ function RepScreen() {
               /* A locked game's Record opens the plum sheet, as a
                  Practice tile marks the same door (finding 16). */
               aria-haspopup={phase !== "recording" && locked && game ? "dialog" : undefined}
-              className={`press font-display elev-3 relative h-24 w-24 rounded-full text-body font-bold transition-colors dur-base ${
+              className={`press font-display  relative h-24 w-24 rounded-full text-body font-bold transition-colors dur-base ${
                 phase === "recording"
-                  ? "bg-terracotta-600 text-cream"
+                  ? "bg-bad text-white"
                   : "rec-wait tap"
               }`}
             >
@@ -3408,7 +3408,7 @@ function RepScreen() {
               <span className="arrive absolute inset-y-0 right-full mr-4 flex items-center">
                 <button
                   onClick={discardTake}
-                  className="press min-h-11 whitespace-nowrap px-3 text-link text-stone-500"
+                  className="press min-h-11 whitespace-nowrap px-3 text-link text-ink-2"
                 >
                   Start over
                 </button>
@@ -3440,7 +3440,7 @@ function RepScreen() {
             Under 600pt the column's gap is 8, so each pulls up 4, not 8:
             the line keeps its 4 under Record. */}
         {phase === "idle" && underRecordLine.kind === "just" && (
-          <p data-record-cue="" data-just-now="" className="arrive relative -mt-2 [@media(max-height:600px)]:-mt-1 max-w-[300px] text-center text-caption font-semibold text-balance text-stone-600">
+          <p data-record-cue="" data-just-now="" className="arrive relative -mt-2 [@media(max-height:600px)]:-mt-1 max-w-[300px] text-center text-caption font-semibold text-balance text-ink-2">
             {underRecordLine.text}
           </p>
         )}
@@ -3448,7 +3448,7 @@ function RepScreen() {
           <p
             data-record-cue=""
             className={`relative -mt-2 [@media(max-height:600px)]:-mt-1 max-w-[280px] text-center text-caption font-semibold text-balance ${
-              underRecordLine.cue.tone === "earned" ? "text-sage-700" : "text-stone-600"
+              underRecordLine.cue.tone === "earned" ? "text-good-ink" : "text-ink-2"
             }`}
           >
             {underRecordLine.cue.headline}
@@ -3459,9 +3459,9 @@ function RepScreen() {
         )}
 
         {phase === "idle" && (repCount === 0 || captureMode === "voice_video") && (
-          <p className="max-w-[280px] text-center text-caption text-stone-400">
+          <p className="max-w-[280px] text-center text-caption text-ink-2">
             Mic is only on while you&apos;re recording.{" "}
-            <Link href="/privacy" className="font-semibold text-stone-500">
+            <Link href="/privacy" className="font-semibold text-ink-2">
               Privacy
             </Link>
           </p>
@@ -3567,7 +3567,7 @@ function HeaderCoins({ timeline, coined }: { timeline: GlanceTimeline; coined: n
       key={shown}
       data-coins-shown={shown}
       aria-hidden={shown <= 0 || undefined}
-      className={`flex shrink-0 items-center gap-1.5 text-link text-sage-700 ${shown <= 0 ? "invisible" : timeline.beats.coins ? "chip-pop" : ""}`}
+      className={`flex shrink-0 items-center gap-1.5 text-link text-good-ink ${shown <= 0 ? "invisible" : timeline.beats.coins ? "chip-pop" : ""}`}
     >
       <Coin size={18} /> +{Math.max(shown, 1)}
     </span>
@@ -4599,7 +4599,7 @@ function Results({
       {/* A text-link: its 44pt target is its own ::after, so the door
           adds one line's height to the glance, not a 44pt row. */}
       {cappedDoor && (
-        <button data-capped-door onClick={upgradeRead} className="text-link mt-1.5 text-plum-700">
+        <button data-capped-door onClick={upgradeRead} className="text-link mt-1.5 text-royal-ink">
           <PremiumDoor>{SEE_PREMIUM}</PremiumDoor>
         </button>
       )}
@@ -4628,7 +4628,7 @@ function Results({
       /* Where the mic went before Stop (#412): the wait said it on the
          panel, and the glance says it once more under his line, grey. A
          take too short to score says it as his line instead. */
-      <p data-mic-lost="" className="mt-4 text-center text-caption text-stone-500 [@media(max-height:599px)]:mt-2">
+      <p data-mic-lost="" className="mt-4 text-center text-caption text-ink-2 [@media(max-height:599px)]:mt-2">
         {micLostLine(lost)}
       </p>
     ) : null;
@@ -4683,7 +4683,7 @@ function Results({
           type="button"
           data-games-log-door
           onClick={() => exit(GAMES_LOG_HREF, { leaves: true })}
-          className="press -ml-3 mt-1 -mb-3 flex min-h-11 w-fit items-center rounded-tap px-3 text-link text-stone-500"
+          className="press -ml-3 mt-1 -mb-3 flex min-h-11 w-fit items-center rounded-tap px-3 text-link text-ink-2"
         >
           {GAMES_LOG_LABEL}
         </button>
@@ -4724,8 +4724,8 @@ function Results({
     ladder: ladder ? (
       <section>
         <p className="font-display text-detail">{ladder.head}</p>
-        <p className="mt-1 text-body text-stone-600 text-pretty">{ladder.line}</p>
-        {ladder.rule && <p className="mt-1 text-caption text-stone-500 text-pretty">{ladder.rule}</p>}
+        <p className="mt-1 text-body text-ink-2 text-pretty">{ladder.line}</p>
+        {ladder.rule && <p className="mt-1 text-caption text-ink-2 text-pretty">{ladder.rule}</p>}
       </section>
     ) : null,
   };
@@ -4822,7 +4822,7 @@ function Results({
 
   return (
     <>
-      <main className="flex min-h-dvh flex-col px-5 pt-[env(safe-area-inset-top)]">
+      <main className="flex min-h-dvh flex-col px-4 pt-[var(--safe-t)]">
         {/* M07, recording-10: what was practised, the page's h1 for a
             screen reader, and the header's back for everyone (#427), at
             BackLink's geometry; the coin it earned on the right. */}
@@ -4938,7 +4938,7 @@ function Results({
             aria-haspopup="dialog"
             aria-label={SHEET_NAME}
             onClick={() => setSheetOpen(true)}
-            className="press-row -mx-5 mt-3 flex min-h-[52px] shrink-0 items-center justify-between gap-3 border-t border-hairline px-5 text-left"
+            className="press-row -mx-4 mt-3 flex min-h-[52px] shrink-0 items-center justify-between gap-3 border-t border-edge px-4 text-left"
           >
             <span className="font-display text-detail font-semibold">{SHEET_NAME}</span>
             <Disclosure />
@@ -4970,7 +4970,7 @@ function Results({
                   data-quiet-action
                   data-ride={ride ? "" : undefined}
                   onClick={quietGo}
-                  className="press min-h-11 rounded-tap px-3 text-link text-stone-500"
+                  className="press min-h-11 rounded-tap px-3 text-link text-ink-2"
                 >
                   {quietLabel}
                 </button>
@@ -4982,7 +4982,7 @@ function Results({
                 <p
                   data-come-back
                   data-repair-line={repairWay ? "" : undefined}
-                  className="-mt-1 min-h-[17px] text-center text-caption text-stone-500"
+                  className="-mt-1 min-h-[17px] text-center text-caption text-ink-2"
                 >
                   {comeBack}
                 </p>
@@ -5114,7 +5114,7 @@ function SaveGate({
   const ledger = lead ? rows.slice(1) : rows;
 
   return (
-    <main className="since-screen flex min-h-dvh flex-col px-5">
+    <main className="since-screen flex min-h-dvh flex-col px-4">
       <div className="eyebrow">Before you go</div>
 
       {/* The stage Since day one stands on (#526), so the two asks read as
@@ -5150,7 +5150,7 @@ function SaveGate({
           take them" is the one left. A take with no Ethos (too short to
           score, or a coach that failed) has no score to keep, so its line
           does not name one (`saveWallLine`, #526's review). */}
-      <p className="since-line text-body leading-relaxed text-stone-500">
+      <p className="since-line text-body leading-relaxed text-ink-2">
         {saveWallLine(moment, days, index !== null)} An account attaches them
         to you, so a cleared cache or a new phone can&apos;t take them.
       </p>
@@ -5160,7 +5160,7 @@ function SaveGate({
       </Link>
       <button
         onClick={onSkip}
-        className="press mt-3 block min-h-11 w-full py-2 text-center text-link text-stone-500"
+        className="press mt-3 block min-h-11 w-full py-2 text-center text-link text-ink-2"
       >
         Not now
       </button>
@@ -5213,7 +5213,7 @@ function ProgressMoment({
   if (!comparable) return null;
 
   return (
-    <main className="since-screen flex min-h-dvh flex-col px-5">
+    <main className="since-screen flex min-h-dvh flex-col px-4">
       <div className="eyebrow">Since day one</div>
 
       {/* Leads with the number they said they'd watch (#232), stood as
@@ -5223,14 +5223,14 @@ function ProgressMoment({
         total={total}
         lead={buildPortfolio(readOnboarding().answers).focus?.metric}
       />
-      <p className="since-line text-body text-stone-500">{PRO_MOMENT_LINE}</p>
+      <p className="since-line text-body text-ink-2">{PRO_MOMENT_LINE}</p>
 
       <button onClick={() => setSheet(true)} className={PRIMARY}>
         See Premium
       </button>
       <button
         onClick={onSkip}
-        className="press mt-3 block min-h-11 w-full py-2 text-center text-link text-stone-500"
+        className="press mt-3 block min-h-11 w-full py-2 text-center text-link text-ink-2"
       >
         Not now
       </button>

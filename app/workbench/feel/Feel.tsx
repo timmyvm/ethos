@@ -35,7 +35,7 @@ import { Recorder } from "./Recorder";
 import { FOCUS, orderFrom } from "./records";
 import { Cut, Days, READ_MS, Read, Results, Save } from "./Results";
 import { TAKES, barsOf, clock, grooveOfTake, type Take } from "./takes";
-import "@/components/press/press.css";
+import "./feel.css";
 
 /* ------------------------------------------------------------- the words */
 

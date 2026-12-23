@@ -51,14 +51,14 @@ export function SwapPair({
   className?: string;
 }) {
   const from = (
-    <span className="min-w-0 text-stone-400 line-through">
+    <span className="min-w-0 text-ink-2 line-through">
       <SwapFrom />
       {said}
     </span>
   );
   const to = (
     <span className="flex min-w-0 max-w-full items-center gap-2.5">
-      <svg aria-hidden width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-stone-400">
+      <svg aria-hidden width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" className="shrink-0 text-ink-2">
         <path d="M2.5 8h10.5M9.5 4.5 13 8l-3.5 3.5" />
       </svg>
       <span className="you-word min-w-0 break-words">
@@ -130,8 +130,8 @@ export function SaySlots({ n, m, className = "" }: { n: number; m: number; class
   if (m <= 0) return null;
   if (m <= 16) return <SegmentBar total={m} done={n} className={className} />;
   return (
-    <div aria-hidden className={`h-1 w-full bg-sand ${className}`}>
-      <div className="h-full bg-sage-600" style={{ width: `${(n / m) * 100}%` }} />
+    <div aria-hidden className={`h-1 w-full bg-off ${className}`}>
+      <div className="h-full bg-good" style={{ width: `${(n / m) * 100}%` }} />
     </div>
   );
 }

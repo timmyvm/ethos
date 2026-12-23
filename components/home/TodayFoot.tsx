@@ -39,7 +39,7 @@ function Figure({ f, mark }: { f: FootFigure; mark: "flag" | "check" | "wave" | 
             </span>
           </>
         ) : (
-          <span className="home-fig-value text-stone-400">&ndash;</span>
+          <span className="home-fig-value text-ink-2">&ndash;</span>
         )}
       </span>
       <span aria-hidden className="home-fig-label font-display">

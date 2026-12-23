@@ -4,7 +4,7 @@
  * stone-400 everywhere, and stone-300 (about 1.9:1 on white) is for
  * dividers only.
  */
-export function Disclosure({ className = "text-stone-400" }: { className?: string }) {
+export function Disclosure({ className = "text-ink-2" }: { className?: string }) {
   return (
     <svg
       aria-hidden

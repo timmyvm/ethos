@@ -11,11 +11,11 @@ import Link from "next/link";
  */
 export const TERMS_LINE = "By creating an account, you agree to the Terms and Privacy Policy.";
 
-const LINK = "-my-3 inline-block py-3 font-semibold text-ink underline decoration-stone-300 underline-offset-2";
+const LINK = "-my-3 inline-block py-3 font-semibold text-ink underline decoration-ink-3 underline-offset-2";
 
 export function TermsLine({ termsHref, privacyHref, className = "" }: { termsHref: string; privacyHref: string; className?: string }) {
   return (
-    <p data-terms-line className={`text-caption text-balance text-stone-500 ${className}`}>
+    <p data-terms-line className={`text-caption text-balance text-ink-2 ${className}`}>
       By creating an account, you agree to the{" "}
       <Link href={termsHref} className={LINK}>
         Terms

@@ -95,7 +95,7 @@ export function Headline({
       <div className="font-display text-lead font-bold leading-snug text-balance">
         {children}
       </div>
-      {foot && <p className="mt-1.5 text-caption text-pretty text-stone-500">{foot}</p>}
+      {foot && <p className="mt-1.5 text-caption text-pretty text-ink-2">{foot}</p>}
     </div>
   );
 }
@@ -112,11 +112,11 @@ function RingNumber({ value, unit }: { value: number; unit?: string }) {
 
 /** Under the ring's number: Figtree, sentence case, never tracked caps. */
 function RingLabel({ children }: { children: React.ReactNode }) {
-  return <span className="mt-1 text-caption font-medium text-stone-500">{children}</span>;
+  return <span className="mt-1 text-caption font-medium text-ink-2">{children}</span>;
 }
 
 /** Sage, because the number is earned; the trough is the app's sand. */
-const RING = { size: 96, tone: "measured" as const, track: "var(--color-sand)" };
+const RING = { size: 96, tone: "measured" as const, track: "var(--off)" };
 
 /**
  * A. THE STANDING — a position among people.

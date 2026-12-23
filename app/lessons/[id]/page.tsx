@@ -130,7 +130,7 @@ export default function LessonPage() {
   return (
     <main
       data-trait={lesson.trait}
-      className="mx-auto flex min-h-dvh max-w-[430px] flex-col px-5"
+      className="mx-auto flex min-h-dvh max-w-[430px] flex-col px-4"
     >
       {/*
        * The stage (round 2; Wellspoken 03-course's hero, Imprint's lesson
@@ -149,13 +149,13 @@ export default function LessonPage() {
        * shape of an ad, and a first-time user read it exactly that way. The tone below the
        * stage is only the chip (wellspoken-course s10, D28).
        */}
-      <div className="relative -mx-5 flex min-h-[204px] flex-1 flex-col px-5 pt-[env(safe-area-inset-top)]">
+      <div className="relative -mx-4 flex min-h-[204px] flex-1 flex-col px-4 pt-[var(--safe-t)]">
         {/* The ground, unclipped above the document's top so a pull past
             it shows more stage rather than a seam. Outside a trait it is
             the neutral surface. */}
         <div
           aria-hidden
-          className="absolute inset-x-0 bottom-0 -top-96 bg-[var(--tone-stage,var(--color-surface))]"
+          className="absolute inset-x-0 bottom-0 -top-96 bg-[var(--tone-stage,var(--well))]"
         >
           <div className="absolute inset-x-0 -bottom-px h-6 rounded-[50%_50%_0_0/100%_100%_0_0] bg-ground" />
         </div>
@@ -203,13 +203,13 @@ export default function LessonPage() {
         <section className="arrive mt-7">
           <div className="flex items-baseline justify-between gap-3">
             <h2 className="detail-head">Your number</h2>
-            <span className="text-caption text-stone-500">Last recording</span>
+            <span className="text-caption text-ink-2">Last recording</span>
           </div>
           <p className="mt-3 flex flex-wrap items-baseline gap-x-1.5">
             <span className="font-display text-num-m tabular-nums">
               {shown}
             </span>
-            <span className="text-body text-stone-500">
+            <span className="text-body text-ink-2">
               {shown === "1" ? trait.unitOne : trait.unit}
             </span>
           </p>
@@ -217,7 +217,7 @@ export default function LessonPage() {
       )}
 
       <p
-        className={`${shown === null && (reading !== undefined || failed) ? "mt-7" : "mt-3"} text-read text-pretty text-stone-800`}
+        className={`${shown === null && (reading !== undefined || failed) ? "mt-7" : "mt-3"} text-read text-pretty text-ink`}
       >
         {lesson.blurb}
       </p>
@@ -251,10 +251,10 @@ export default function LessonPage() {
                 aria-hidden
                 className={`font-display flex h-8 w-8 shrink-0 items-center justify-center rounded-[8px] text-row font-extrabold tabular-nums ${
                   did
-                    ? "bg-surface text-ink"
+                    ? "bg-well text-ink"
                     : here
                       ? "bg-ink text-ground"
-                      : "bg-surface text-stone-500"
+                      : "bg-well text-ink-2"
                 }`}
               >
                 {did ? <IconCheck size={16} /> : n}
@@ -265,7 +265,7 @@ export default function LessonPage() {
                   {did ? ", done" : here ? ", next" : ""}.{" "}
                 </span>
                 <p
-                  className={`text-read text-pretty ${did ? "text-stone-500" : "text-stone-800"}`}
+                  className={`text-read text-pretty ${did ? "text-ink-2" : "text-ink"}`}
                 >
                   {prompt ?? (
                     /* Held at a line's height until the pool is read. */
@@ -283,7 +283,7 @@ export default function LessonPage() {
                  * not read as a fragment of its own (lessons-11).
                  */}
                 {mod && (
-                  <p className="mt-1.5 text-caption text-stone-500">
+                  <p className="mt-1.5 text-caption text-ink-2">
                     <span className="font-semibold text-ink">{mod.name}:</span>{" "}
                     {mod.blurb}
                   </p>
@@ -337,7 +337,7 @@ export default function LessonPage() {
           </button>
         )}
         {complete && (
-          <p className="mt-2.5 text-center text-caption text-stone-400">
+          <p className="mt-2.5 text-center text-caption text-ink-2">
             Encores count too.
           </p>
         )}

@@ -16,7 +16,7 @@ export function Moment({ moment }: { moment: RewardMoment | null }) {
   const earned = moment.tone === "earned";
   const headline = (
     <div
-      className={`font-display text-body font-bold leading-tight ${earned ? "text-sage-700" : ""}`}
+      className={`font-display text-body font-bold leading-tight ${earned ? "text-good-ink" : ""}`}
     >
       {moment.headline}
     </div>
@@ -26,7 +26,7 @@ export function Moment({ moment }: { moment: RewardMoment | null }) {
        sage wash over it, since sage is what was earned. */
     <div
       className={`card p-4 ${
-        earned ? "border-sage-300 bg-sage-100 dark:bg-none" : ""
+        earned ? "border-good-edge bg-good-tint dark:bg-none" : ""
       }`}
     >
       {moment.record ? (
@@ -57,7 +57,7 @@ export function Moment({ moment }: { moment: RewardMoment | null }) {
       ) : (
         <>
           {headline}
-          <div className="mt-1 text-caption leading-relaxed text-stone-500">
+          <div className="mt-1 text-caption leading-relaxed text-ink-2">
             {moment.detail}
           </div>
         </>

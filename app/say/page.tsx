@@ -150,7 +150,7 @@ export default function SayItBetter({ searchParams }: { searchParams: Promise<{ 
   const practice = () => todayHref(heldReps() ?? [], new Date(), poolHere());
 
   return (
-    <main data-trait="range" className="mx-auto flex min-h-dvh max-w-[430px] flex-col px-5 pb-[var(--nav-clear)]">
+    <main data-trait="range" className="mx-auto flex min-h-dvh max-w-[430px] flex-col px-4 pb-[var(--nav-clear)]">
       {/*
        * The stage (#367's grammar): Variety's ground from the top edge,
        * under the back row, down to a shallow arc of the page's ground,
@@ -161,7 +161,7 @@ export default function SayItBetter({ searchParams }: { searchParams: Promise<{ 
         /* On a new account the stage takes every spare pixel by design
            (E18, LessonScreen's stageGrows): its room is the stage's. */
         data-gap-stage={empty ? "" : undefined}
-        className={`relative -mx-5 flex flex-col px-5 pt-[env(safe-area-inset-top)] ${empty ? "min-h-[232px] flex-1" : "h-[220px] shrink-0"}`}
+        className={`relative -mx-4 flex flex-col px-4 pt-[var(--safe-t)] ${empty ? "min-h-[232px] flex-1" : "h-[220px] shrink-0"}`}
       >
         <div aria-hidden className="say-stage absolute inset-x-0 bottom-0 -top-96">
           <div className="absolute inset-x-0 -bottom-px h-6 rounded-[50%_50%_0_0/100%_100%_0_0] bg-ground" />
@@ -216,7 +216,7 @@ export default function SayItBetter({ searchParams }: { searchParams: Promise<{ 
            stage, the one line and the one tap to where the first one
            comes from. */
         <div className="arrive flex flex-col">
-          <p className="mx-auto mt-2 max-w-[30ch] text-center text-read text-pretty text-stone-600">
+          <p className="mx-auto mt-2 max-w-[30ch] text-center text-read text-pretty text-ink-2">
             {emptyLine(items.length > 0)}
           </p>
           <Link href={practice()} className={`${ACTION_CLASS} mt-5`}>
@@ -229,10 +229,10 @@ export default function SayItBetter({ searchParams }: { searchParams: Promise<{ 
               line that says what it counts, and a slot for each swap. */}
           <section aria-label="You now say" className="mt-2 flex flex-col items-center">
             <p className="flex items-baseline gap-1.5" data-say-count>
-              <span className="font-display text-num-l tabular-nums text-sage-700">{lists.n}</span>
-              <span className="font-display text-detail tabular-nums text-stone-500">of {lists.m}</span>
+              <span className="font-display text-num-l tabular-nums text-good-ink">{lists.n}</span>
+              <span className="font-display text-detail tabular-nums text-ink-2">of {lists.m}</span>
             </p>
-            <p className="text-body text-stone-500">you now say on your own</p>
+            <p className="text-body text-ink-2">you now say on your own</p>
             <SaySlots n={lists.n} m={lists.m} className="mt-3 max-w-[280px]" />
           </section>
 
@@ -244,7 +244,7 @@ export default function SayItBetter({ searchParams }: { searchParams: Promise<{ 
             /* Nothing due today: when the next test is, and the one way
                to move the number today, which is to speak. */
             <div className="mt-5" data-say-dry>
-              <p className="text-center text-body text-stone-500">
+              <p className="text-center text-body text-ink-2">
                 {(() => {
                   const next = nextDue(items, today);
                   return next ? `${nextTestLine(next, today)}. Say one in today's practice.` : "Say one in today's practice.";
@@ -305,7 +305,7 @@ export default function SayItBetter({ searchParams }: { searchParams: Promise<{ 
                         <SwapPair
                           said={v.swap.said}
                           better={v.swap.better}
-                          aside={<span className="font-display text-row font-semibold tabular-nums text-sage-700">{count}</span>}
+                          aside={<span className="font-display text-row font-semibold tabular-nums text-good-ink">{count}</span>}
                           className="flex-1"
                         />
                       </button>
@@ -338,7 +338,7 @@ export default function SayItBetter({ searchParams }: { searchParams: Promise<{ 
                         <SwapPair
                           said={v.swap.said}
                           better={v.swap.better}
-                          aside={<span className="font-display text-row font-semibold text-stone-500">{when}</span>}
+                          aside={<span className="font-display text-row font-semibold text-ink-2">{when}</span>}
                           className="flex-1"
                         />
                       </button>

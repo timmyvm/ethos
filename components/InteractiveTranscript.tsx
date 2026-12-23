@@ -82,13 +82,13 @@ export function InteractiveTranscript({
   };
 
   if (units.length === 0) {
-    return <p className="mt-3 text-read text-stone-800">{transcript || "Nothing was picked up."}</p>;
+    return <p className="mt-3 text-read text-ink">{transcript || "Nothing was picked up."}</p>;
   }
 
   return (
     <>
       {marks.size > 0 && (
-        <div aria-hidden className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-stone-500">
+        <div aria-hidden className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-ink-2">
           {marks.has("filler") && <Key mark="filler">filler</Key>}
           {marks.has("vague") && <Key mark="vague">vague</Key>}
           {marks.has("repeat") && <Key mark="repeat">said 3+ times</Key>}

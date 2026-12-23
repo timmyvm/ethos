@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState, type MouseEvent } from "react";
-import { IconBack } from "@/components/Icon";
+import { BackIcon } from "@/components/press/icons";
 import { backRetraces, goBack } from "@/lib/back";
 import { titleHandedOver } from "@/lib/title-handover";
 
@@ -189,8 +189,8 @@ export function ScreenHeader({
       >
         <div className="screen-bar-side">
           {back ? (
-            <Link href={back.href} onClick={(e) => retrace(e, back.href)} className="screen-bar-back press">
-              <IconBack size={22} />
+            <Link href={back.href} onClick={(e) => retrace(e, back.href)} className="screen-bar-back">
+              <BackIcon />
               <BackWord label={back.label} />
             </Link>
           ) : (
@@ -242,7 +242,7 @@ export function ScreenHeader({
  * The bar's geometry exactly (system-4): a 44px row, the 22px chevron
  * pulled 12px into the gutter (the bar's 8px inset), so the chevron sits
  * at one x on every screen. For one y too, the row is the screen's first
- * child and the screen starts at `pt-[env(safe-area-inset-top)]`, where
+ * child and the screen starts at `pt-[var(--safe-t)]`, where
  * the bar starts (C2). `self-start` by default, so in a flex column it
  * hugs its label instead of stretching into a full-width target.
  */
@@ -259,9 +259,9 @@ export function BackLink({
     <Link
       href={href}
       onClick={(e) => retrace(e, href)}
-      className={`screen-bar-back press -ml-3 inline-flex min-h-11 items-center ${className}`}
+      className={`screen-bar-back ${className}`}
     >
-      <IconBack size={22} />
+      <BackIcon />
       <BackWord label={label} />
     </Link>
   );

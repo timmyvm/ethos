@@ -137,13 +137,13 @@ export default function SettingsPage() {
               /* The read failed and nothing here holds a name: unknown, so
                  never "Add your name" over a name that may exist. The row
                  still opens Profile, which says the same and offers Try again. */
-              <span data-look="settings-name-unknown" className="block truncate text-detail text-stone-500">
+              <span data-look="settings-name-unknown" className="block truncate text-detail text-ink-2">
                 Name didn&apos;t load
               </span>
             ) : (
               <span className="font-display block truncate text-detail">{name ?? "Add your name"}</span>
             )}
-            <span className="mt-0.5 block truncate text-caption text-stone-500">
+            <span className="mt-0.5 block truncate text-caption text-ink-2">
               {account === undefined ? (
                 <Skeleton className="mt-1 h-3.5 w-40" />
               ) : guestLogin ? (
@@ -203,10 +203,10 @@ export default function SettingsPage() {
       )}
 
       <nav aria-label="Legal" className="mt-5 flex justify-center gap-1">
-        <Link href="/terms?from=settings" className="press inline-flex min-h-11 items-center px-3 text-caption font-semibold text-stone-500">
+        <Link href="/terms?from=settings" className="press inline-flex min-h-11 items-center px-3 text-caption font-semibold text-ink-2">
           Terms
         </Link>
-        <Link href="/privacy?from=settings" className="press inline-flex min-h-11 items-center px-3 text-caption font-semibold text-stone-500">
+        <Link href="/privacy?from=settings" className="press inline-flex min-h-11 items-center px-3 text-caption font-semibold text-ink-2">
           Privacy policy
         </Link>
       </nav>

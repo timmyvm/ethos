@@ -250,14 +250,14 @@ export function LessonBody({
         ) : (
           line && (
             <p
-              className={`mt-2 text-read text-stone-800 text-pretty ${centred ? "mx-auto" : ""}`}
+              className={`mt-2 text-read text-ink text-pretty ${centred ? "mx-auto" : ""}`}
             >
               {line}
             </p>
           )
         )}
 
-        {note && <p className="mt-1.5 text-caption text-stone-400">{note}</p>}
+        {note && <p className="mt-1.5 text-caption text-ink-2">{note}</p>}
       </div>
 
       {spread && tactics && (
@@ -298,7 +298,7 @@ export function LessonBody({
                 <li key={tactic} className="flex gap-3.5 text-body">
                   <span
                     aria-hidden
-                    className="font-display w-4 shrink-0 text-caption font-extrabold text-sage-700 tabular-nums"
+                    className="font-display w-4 shrink-0 text-caption font-extrabold text-good-ink tabular-nums"
                   >
                     {i + 1}
                   </span>
@@ -585,7 +585,7 @@ export function LessonScreen({
     ? {
         stage: "[@media(max-height:740px)]:mt-2",
         body: "[@media(max-height:740px)]:pb-0",
-        foot: "[@media(max-height:740px)]:pb-[max(8px,env(safe-area-inset-bottom))]",
+        foot: "[@media(max-height:740px)]:pb-[max(8px,var(--safe-b))]",
       }
     : { stage: "", body: "", foot: "" };
 
@@ -640,7 +640,7 @@ export function LessonScreen({
           <>
             {aside && <div className="mb-3">{aside}</div>}
             {fineprint && (
-              <p className="mb-3 text-center text-caption text-stone-400">{fineprint}</p>
+              <p className="mb-3 text-center text-caption text-ink-2">{fineprint}</p>
             )}
             {tap}
             {footer}
@@ -660,8 +660,8 @@ export function LessonScreen({
   return (
     <main
       data-trait={trait}
-      className={`flex min-h-dvh flex-col px-5 ${
-        onBack || header || swipe ? "pt-[env(safe-area-inset-top)]" : "pt-7"
+      className={`flex min-h-dvh flex-col px-4 ${
+        onBack || header || swipe ? "pt-[var(--safe-t)]" : "pt-7"
       } ${swipe ? "touch-pan-y" : "pb-safe"}`}
       {...drag}
     >
@@ -752,7 +752,7 @@ export function LessonScreen({
         >
           {aside && <div className="mb-3">{aside}</div>}
           {fineprint && (
-            <p className="mb-3 text-center text-caption text-stone-400">{fineprint}</p>
+            <p className="mb-3 text-center text-caption text-ink-2">{fineprint}</p>
           )}
           {tap}
           {footer !== undefined && <div className="flow-root min-h-14">{footer}</div>}
@@ -764,7 +764,7 @@ export function LessonScreen({
           {tap}
 
           {fineprint && (
-            <p className="mt-3 text-center text-caption text-stone-400">
+            <p className="mt-3 text-center text-caption text-ink-2">
               {fineprint}
             </p>
           )}
@@ -867,13 +867,13 @@ function StageScreen({
   });
 
   return (
-    <main data-trait={trait} className="flex min-h-dvh flex-col px-5">
+    <main data-trait={trait} className="flex min-h-dvh flex-col px-4">
       <div
         ref={box}
         /* scripts/check-gaps.mjs reports a band inside a stage that took
            the slack as the stage's room, not ground (E18). */
         data-gap-stage={stageGrows ? "" : undefined}
-        className="relative -mx-5 flex min-h-[260px] flex-1 flex-col px-5 pt-[env(safe-area-inset-top)]"
+        className="relative -mx-4 flex min-h-[260px] flex-1 flex-col px-4 pt-[var(--safe-t)]"
         /* Capped, the stage still takes the free height first (its grow
            dwarfs the words'), and only what its cap leaves goes to the
            words; on a short phone it gives up to 40px more to them,
@@ -895,7 +895,7 @@ function StageScreen({
         <div
           ref={ground}
           aria-hidden
-          className="absolute inset-x-0 bottom-0 -top-96 bg-[var(--tone-stage,var(--color-surface))]"
+          className="absolute inset-x-0 bottom-0 -top-96 bg-[var(--tone-stage,var(--well))]"
         >
           <div className="absolute inset-x-0 -bottom-px h-6 rounded-[50%_50%_0_0/100%_100%_0_0] bg-ground" />
         </div>
@@ -1010,7 +1010,7 @@ function DemosSpeech({
   /* Bands can share a reply (#552): each line is held once. */
   const held = [...new Set(replies ?? [])].filter((r) => r !== reply);
   /* The second line is quieter than his voice: body size in stone. */
-  const lineClass = "mt-1 text-body text-stone-500 text-pretty";
+  const lineClass = "mt-1 text-body text-ink-2 text-pretty";
   /*
    * intro-a-1: the question and the reply share ONE grid cell, so the
    * bubble is as tall as the taller of the two and the answers under it
@@ -1269,7 +1269,7 @@ function WhyThisWorks({ children }: { children?: ReactNode }) {
   if (!children) return null;
 
   return (
-    <div className="mt-6 border-y border-hairline">
+    <div className="mt-6 border-y border-edge">
       <button
         type="button"
         onClick={() => setOpen(!open)}
@@ -1280,14 +1280,14 @@ function WhyThisWorks({ children }: { children?: ReactNode }) {
         <span
           aria-hidden
           data-open={open}
-          className="disclosure-mark text-stone-400"
+          className="disclosure-mark text-ink-2"
         >
           <IconChevron size={18} />
         </span>
       </button>
       {/* The theory drops out of the row that opened it (#227). */}
       {open && (
-        <div className="reveal pb-3 text-body text-stone-600">{children}</div>
+        <div className="reveal pb-3 text-body text-ink-2">{children}</div>
       )}
     </div>
   );

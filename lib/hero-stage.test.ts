@@ -10,7 +10,7 @@ import { describe, expect, it } from "vitest";
  *
  *  1. Every tab but Today opens on the one stage material, `HeroStage`,
  *     which is the sky at the sheet radius and the screen's one
- *     `elev-2`. Today left it in the home round (#393, Timothy's pick of
+ *     ``. Today left it in the home round (#393, Timothy's pick of
  *     direction B, "the object"): its card is the practice in its
  *     trait's colour family with the lesson's glass object, held below.
  *  2. Under the hero nothing has a coloured fill or wash: a trait's

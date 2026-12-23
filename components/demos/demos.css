@@ -16,7 +16,7 @@
 .demos .d-up { transform-origin: 200px 390px; }
 .demos .d-head { transform-origin: 200px 262px; }
 .demos .d-all { transform-origin: 200px 430px; }
-.demos .d-ground { transform-origin: 206px 428px; }
+.demos .d-ground { transform-origin: 200px 402px; }
 .demos .d-eye { transform-box: fill-box; transform-origin: 50% 55%; }
 
 @keyframes d-breathe { from { transform: none; } to { transform: scale(0.994, 1.012); } }
@@ -59,6 +59,11 @@
 /* arriving: he lands, squashes, settles */
 @keyframes d-arrive { 0% { transform: translateY(26px) scale(0.72); opacity: 0; } 45% { opacity: 1; transform: translateY(-10px) scale(0.98, 1.05); } 68% { transform: scale(1.05, 0.95); } 85% { transform: scale(0.99, 1.015); } 100% { transform: none; opacity: 1; } }
 .demos[data-arrive] > svg { transform-origin: 50% 95%; animation: d-arrive 0.52s cubic-bezier(0.25, 0.7, 0.35, 1) both; }
+
+/* changing pose: down with his eyes shut, up in the new one (Demos.tsx swaps the drawing at the bottom) */
+@keyframes d-swap { 0% { transform: none; } 30% { transform: scale(1.06, 0.9); } 60% { transform: scale(0.97, 1.05); } 100% { transform: none; } }
+.demos[data-swap] > svg { transform-origin: 50% 92%; animation: d-swap 0.33s cubic-bezier(0.3, 0, 0.3, 1) both; }
+.demos[data-swap] .d-eye { animation: none; transform: scaleY(0.06); }
 
 [data-motion="reduce"] .demos *, [data-motion="reduce"] .demos > svg { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { .demos *, .demos > svg { animation: none !important; transition: none !important; } }

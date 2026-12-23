@@ -17,13 +17,14 @@ export const VIEW_BOX = "-8 0 420 450";
 export const ASPECT = 420 / 450;
 
 type Pt = readonly [number, number];
-type Tone = "coat" | "dark" | "cream" | "tear";
+type Tone = "coat" | "dark" | "cream" | "tear" | "buff";
 type Palette = Record<Tone, string>;
 
 /** Base, shade and light, each tone a custom property so a dark ground can lift the darkest one. */
-const BASE: Palette = { coat: "#EC6438", dark: "var(--demos-dark,#6E2518)", cream: "#FFF3E3", tear: "#C64828" };
-const SHADE: Palette = { coat: "#D04E28", dark: "var(--demos-dark-lo,#561A10)", cream: "#F6DCC2", tear: "#AB3A1F" };
-const LIGHT: Palette = { coat: "#F57F55", dark: BASE.dark, cream: "#FFFFFF", tear: BASE.tear };
+/* Buff is cream for the parts that stand against the page: his ears and the rings of his tail. Cream on white is no edge at all. */
+const BASE: Palette = { coat: "#EC6438", dark: "var(--demos-dark,#6E2518)", cream: "#FFF3E3", tear: "#C64828", buff: "#FBCFA2" };
+const SHADE: Palette = { coat: "#D04E28", dark: "var(--demos-dark-lo,#561A10)", cream: "#F6DCC2", tear: "#AB3A1F", buff: "#EFB27C" };
+const LIGHT: Palette = { coat: "#F57F55", dark: BASE.dark, cream: "#FFFFFF", tear: BASE.tear, buff: BASE.buff };
 const INK = "#2A1310";
 const MOUTH_IN = "#5E1711";
 const TONGUE = "#FF8D7C";
@@ -37,7 +38,7 @@ interface Arm {
   p: Pt;
   /** the paw faces us, pads showing */
   palm?: boolean;
-  /** a bent arm drawn as two parts, so the bend stays clean */
+  /** bent up in front of him: the upper arm stays behind his body, the forearm and the paw come forward */
   fold?: boolean;
 }
 interface Tail {
@@ -51,8 +52,9 @@ interface PoseSpec {
   arms?: { l?: Arm; r?: Arm };
   /** arms that pass in front of the head (a mic, a paw on the chin) */
   late?: { l?: Arm; r?: Arm; under?: string; over?: string };
-  /** drawn over the belly, under the arms / over the arms */
+  /** held against his belly: the left arm goes behind it with the paw round its edge, the right one works in front */
   front?: string;
+  /** what the right paw holds */
   over?: string;
   /** worn on the head, tilting with it */
   crown?: string;
@@ -78,11 +80,13 @@ const TAIL_LOW: Tail = { a: [236, 392], b: [334, 414], c: [406, 376], d: [370, 3
 /* ------------------------------------------------------------------ props */
 
 const BOARD = `<g transform="rotate(-8 166 338)"><rect x="118" y="282" width="92" height="112" rx="10" fill="#C77B3B"/><rect x="127" y="294" width="74" height="91" rx="5" fill="#fff"/><rect x="146" y="274" width="36" height="19" rx="7" fill="#9AA3AD"/><path d="M138 314h50M138 331h50M138 348h32" stroke="#D5DBE1" stroke-width="7" stroke-linecap="round"/></g>`;
-const PENCIL = `<g class="d-pencil"><g transform="rotate(38 262 312)"><rect x="252" y="262" width="20" height="74" fill="#FFC53D"/><rect x="259" y="262" width="6" height="74" fill="#F2A900"/><rect x="252" y="252" width="20" height="13" rx="4" fill="#FF9DB0"/><path d="M252 336h20l-10 22z" fill="#FFE2BF"/><path d="M258.5 350h7l-3.5 8z" fill="${INK}"/></g></g>`;
-const MIC = `<g transform="translate(24 -20) rotate(-16 232 300)"><rect x="224" y="286" width="16" height="66" rx="8" fill="#3B4653"/><rect x="214" y="246" width="36" height="46" rx="18" fill="#8894A3"/><path d="M214 262h36M214 274h36" stroke="#6D7988" stroke-width="4"/><rect x="211" y="284" width="42" height="9" rx="4.5" fill="#FFC53D"/></g>`;
+const PENCIL = `<g class="d-pencil"><g transform="translate(-27 -2) rotate(38 262 312)"><rect x="252" y="262" width="20" height="74" fill="#FFC53D"/><rect x="259" y="262" width="6" height="74" fill="#F2A900"/><rect x="252" y="252" width="20" height="13" rx="4" fill="#FF9DB0"/><path d="M252 336h20l-10 22z" fill="#FFE2BF"/><path d="M258.5 350h7l-3.5 8z" fill="${INK}"/></g><ellipse cx="243" cy="326" rx="15" ry="12" fill="${BASE.dark}" transform="rotate(-28 243 326)"/></g>`;
+/** the paw that holds the board, over its edge */
+const GRIP = `<ellipse cx="124" cy="348" rx="16" ry="19" fill="${BASE.dark}" transform="rotate(-8 124 348)"/>`;
+const MIC = `<g transform="translate(60 -25) rotate(-40 232 322)"><rect x="224" y="286" width="16" height="66" rx="8" fill="#3B4653"/><rect x="214" y="246" width="36" height="46" rx="18" fill="#8894A3"/><path d="M214 262h36M214 274h36" stroke="#6D7988" stroke-width="4"/><rect x="211" y="284" width="42" height="9" rx="4.5" fill="#FFC53D"/></g>`;
 const PHONES = `<path d="M70 150 C60 10 340 10 330 150" fill="none" stroke="#2B66FF" stroke-width="17" stroke-linecap="round"/><path d="M84 96 C108 26 292 26 316 96" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="5" stroke-linecap="round"/><rect x="38" y="118" width="46" height="84" rx="22" fill="#1C49C4"/><rect x="48" y="118" width="36" height="84" rx="18" fill="#2B66FF"/><rect x="316" y="118" width="46" height="84" rx="22" fill="#1C49C4"/><rect x="316" y="118" width="36" height="84" rx="18" fill="#2B66FF"/>`;
 const FLAME = `<g class="d-flame"><g transform="translate(118 268)"><path d="M46 0 C60 18 92 34 92 74 C92 106 70 124 46 124 C22 124 0 106 0 74 C0 54 10 42 18 34 C22 44 28 48 34 46 C30 28 36 12 46 0Z" fill="#FF8A00"/><path d="M48 52 C58 64 70 72 70 90 C70 106 60 114 47 114 C34 114 24 106 24 91 C24 74 42 68 48 52Z" fill="#FFC21A"/></g></g>`;
-const HAT = `<path d="M112 86 C112 6 288 6 288 86Z" fill="#FFC21A"/><path d="M232 24 C268 34 288 58 288 86 H262 C262 60 252 38 232 24Z" fill="#E09E00"/><path d="M184 20 q0 -8 8 -8 h16 q8 0 8 8 v58 h-32z" fill="#FFD75E"/><path d="M92 80 h216 q14 0 14 11 q0 11 -14 11 H92 q-14 0 -14 -11 q0 -11 14 -11z" fill="#FFC21A"/><path d="M78 91 h244 q0 11 -14 11 H92 q-14 0 -14 -11z" fill="#E09E00"/>`;
+const HAT = `<path d="M112 86 C112 6 288 6 288 86Z" fill="#FFC21A"/><path d="M232 30 C266 38 288 60 288 86 H262 C262 62 252 42 232 30Z" fill="#E09E00"/><path d="M184 20 q0 -8 8 -8 h16 q8 0 8 8 v58 h-32z" fill="#FFD75E"/><path d="M92 80 h216 q14 0 14 11 q0 11 -14 11 H92 q-14 0 -14 -11 q0 -11 14 -11z" fill="#FFC21A"/><path d="M78 91 h244 q0 11 -14 11 H92 q-14 0 -14 -11z" fill="#E09E00"/>`;
 const CONE = `<g transform="translate(20 340)"><path d="M34 6 q6 -8 12 0 l20 74 H14z" fill="#2B66FF"/><path d="M27 32 h26 l5 18 H22z" fill="#fff"/><path d="M46 6 l20 74 H50 L40 2 q4 0 6 4z" fill="#1C49C4"/><path d="M44 32 h9 l5 18 H48z" fill="#D9E4FF"/><rect x="0" y="78" width="80" height="14" rx="7" fill="#2B66FF"/><path d="M0 87 h80 q-1 5 -7 5 H7 q-6 0 -7 -5z" fill="#1C49C4"/></g>`;
 const ZZZ = `<g class="d-zzz" fill="none" stroke="#9FB7E8" stroke-linecap="round" stroke-linejoin="round"><path d="M352 62h17l-17 21h17" stroke-width="7"/><path d="M382 20h22l-22 28h22" stroke-width="8"/></g>`;
 
@@ -98,7 +102,7 @@ const POSES = {
   /** taking notes: the introduction's questions */
   clipboard: {
     look: [7, 2], front: BOARD, over: PENCIL,
-    arms: { l: { s: [150, 288], e: [98, 330], p: [124, 354] }, r: { s: [250, 288], e: [304, 322], p: [270, 338] } },
+    arms: { l: { s: [150, 288], e: [100, 318], p: [116, 350] }, r: { s: [256, 290], e: [306, 326], p: [252, 332] } },
   },
   celebrate: {
     tail: TAIL_LOW, eyes: "happy", mouth: "open", brow: 9, ears: 4,
@@ -108,11 +112,11 @@ const POSES = {
   listen: { eyes: "shut", head: 4, brow: 5, crown: PHONES, arms: REST },
   mic: {
     mouth: "open", head: -3, look: [3, 0], brow: 5, arms: { l: REST.l },
-    late: { under: MIC, r: { s: [258, 298], e: [292, 346], p: [258, 322], fold: true } },
+    late: { under: MIC, r: { s: [250, 290], e: [306, 350], p: [295, 294], fold: true } },
   },
   think: {
     look: [8, -10], mouth: "smirk", brow: 8, browTilt: -5, head: 3, arms: { l: REST.l },
-    late: { r: { s: [256, 300], e: [306, 344], p: [250, 276], fold: true } },
+    late: { r: { s: [250, 290], e: [296, 340], p: [221, 284], fold: true } },
   },
   /** the boss, Hostile Q&A: he means it */
   focused: { lid: 0.27, lidTilt: 5, browTilt: 8, brow: -5, mouth: "smirk", look: [4, 4] },
@@ -198,12 +202,18 @@ const mark = (d: string, fill: string) => `<path d="${d}" fill="${fill}"/>`;
 const oval = (cx: number, cy: number, rx: number, ry: number, fill: string, extra = "") =>
   `<ellipse cx="${r1(cx)}" cy="${r1(cy)}" rx="${r1(rx)}" ry="${r1(ry)}" fill="${fill}"${extra}/>`;
 
-const faceMarks = (p: Palette) =>
-  mark("M122 170 C112 196 118 232 150 262 L172 258 C140 232 134 200 146 176Z", p.tear) +
-  mark("M278 170 C288 196 282 232 250 262 L228 258 C260 232 266 200 254 176Z", p.tear) +
+/** The marks down his cheeks run into the muzzle, never past it. With his eyes shut they start lower, clear of the lash line. */
+const TEARS = {
+  open: ["M122 170 C112 196 118 226 146 248 L172 250 C140 230 134 200 146 176Z", "M278 170 C288 196 282 226 254 248 L228 250 C260 230 266 200 254 176Z"],
+  shut: ["M126 184 C118 204 118 226 146 248 L172 250 C140 230 136 212 146 190 C142 180 130 178 126 184Z", "M274 184 C282 204 282 226 254 248 L228 250 C260 230 264 212 254 190 C258 180 270 178 274 184Z"],
+};
+const faceMarks = (tears: string[]) => (p: Palette) =>
+  tears.map((d) => mark(d, p.tear)).join("") +
   mark("M92 172 C70 184 66 222 90 242 C112 258 138 262 146 254 C122 232 114 200 122 176 C114 166 100 166 92 172Z", p.cream) +
   mark("M308 172 C330 184 334 222 310 242 C288 258 262 262 254 254 C278 232 286 200 278 176 C286 166 300 166 308 172Z", p.cream) +
   mark("M200 176 C234 176 262 198 262 228 C262 256 234 270 200 270 C166 270 138 256 138 228 C138 198 166 176 200 176Z", p.cream);
+/** the light comes from his right, so it never reaches the tuft on his far cheek */
+const FAR_CHEEK = "M300 120H400V300H300Z";
 
 const MOUTHS: Record<MouthName, (id: string) => string> = {
   smile: () => `<path d="M179 236 Q190 249 200 238 Q210 249 221 236" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>`,
@@ -228,7 +238,7 @@ export function demosSvg(name: DemosPose, uid: string): string {
     const { shade = [-9, -6], light, cut = d, marks = () => "" } = o;
     const k = id();
     const mask = (key: string, by: Pt) =>
-      `<mask id="${k}${key}" maskUnits="userSpaceOnUse" ${FRAME}><rect ${FRAME} fill="#fff"/><path d="${cut}" transform="translate(${by[0]} ${by[1]})" fill="#000"/></mask>`;
+      `<mask id="${k}${key}" maskUnits="userSpaceOnUse" ${FRAME}><rect ${FRAME} fill="#fff"/><path d="${cut}" transform="translate(${by[0]} ${by[1]})" fill="#000"/>${key === "l" ? mark(FAR_CHEEK, "#000") : ""}</mask>`;
     const layer = (key: string, p: Palette) => `<g mask="url(#${k}${key})"><rect ${FRAME} fill="${p[tone]}"/>${marks(p)}</g>`;
     return (
       `<clipPath id="${k}c"><path d="${d}"/></clipPath>${mask("s", shade)}${light ? mask("l", light) : ""}` +
@@ -236,16 +246,18 @@ export function demosSvg(name: DemosPose, uid: string): string {
     );
   };
 
+  const dark = (d: string) => form(d, "dark", { shade: [-8, -5] });
+  /** the upper half of a bent arm: behind his body, so it grows out of a shoulder */
+  const shoulder = (a?: Arm) => (a?.fold ? dark(limb(a.s, [(a.s[0] + a.e[0]) / 2 + 8, (a.s[1] + a.e[1]) / 2 - 4], a.e, 38, 36)) : "");
   const arm = (a: Arm | undefined, side: "l" | "r") => {
     if (!a) return "";
     const { s, e, p } = a;
-    const paw = oval(p[0], p[1], a.palm ? 25 : 22, a.palm ? 25 : 22, BASE.dark);
+    const size = a.palm ? 25 : a.fold ? 21 : 19;
     const pads = a.palm
       ? `<g fill="${BASE.coat}"><ellipse cx="${p[0]}" cy="${p[1] + 6}" rx="10.5" ry="8.5"/><circle cx="${p[0] - 13}" cy="${p[1] - 6}" r="4.8"/><circle cx="${p[0]}" cy="${p[1] - 12.5}" r="5"/><circle cx="${p[0] + 13}" cy="${p[1] - 6}" r="4.8"/></g>`
       : "";
-    const upper = a.fold ? limb(s, [(s[0] + e[0]) / 2 + 4, (s[1] + e[1]) / 2], e, 38, 37) : limb(s, e, p, 38, 35);
-    const fore = a.fold ? mark(limb(e, [(p[0] + e[0]) / 2, (p[1] + e[1]) / 2 + 3], p, 37, 35), BASE.dark) : "";
-    return `<g class="d-arm-${side}" style="transform-origin:${s[0]}px ${s[1]}px">${form(upper, "dark", { shade: [-8, -5] })}${fore}${paw}${pads}</g>`;
+    const drawn = a.fold ? limb(e, [(p[0] + e[0]) / 2, (p[1] + e[1]) / 2 + 3], p, 36, 34) : limb(s, e, p, 38, 35);
+    return `<g class="d-arm-${side}" style="transform-origin:${s[0]}px ${s[1]}px">${dark(drawn)}${oval(p[0], p[1], size, size, BASE.dark)}${pads}</g>`;
   };
 
   const tail = (t: Tail) => {
@@ -262,7 +274,7 @@ export function demosSvg(name: DemosPose, uid: string): string {
       return `<path d="M${pts.map(xy).join("L")}Z" fill="${fill}"/>`;
     };
     const marks = (p: Palette) =>
-      [0.125, 0.3125, 0.5, 0.6875].map((u) => band(u, u + 0.1042, p.cream)).join("") +
+      [0.125, 0.3125, 0.5, 0.6875].map((u) => band(u, u + 0.1042, p.buff)).join("") +
       band(0.875, 1, p.dark) +
       oval(t.d[0], t.d[1], half + 6, half + 6, p.dark);
     return `<g class="d-tail">${form(outline, "coat", { shade: [-10, -9], marks })}</g>`;
@@ -301,17 +313,19 @@ export function demosSvg(name: DemosPose, uid: string): string {
     .map((m) => `<g class="d-mouth" data-m="${m}"${m === mouth ? ' data-rest=""' : ""}>${MOUTHS[m](mouthId)}</g>`)
     .join("");
   const ear = (d: string, inside: string, side: "l" | "r", x: number, turn: number) =>
-    `<g transform="rotate(${turn} ${x} 100)"><g class="d-ear-${side}" style="transform-origin:${x}px 100px">${form(d, "cream", { shade: [-9, -4] })}${mark(inside, BASE.dark)}</g></g>`;
+    `<g transform="rotate(${turn} ${x} 100)"><g class="d-ear-${side}" style="transform-origin:${x}px 100px">${form(d, "buff", { shade: [-9, -4] })}${mark(inside, BASE.dark)}</g></g>`;
 
+  /* What he holds sits between his arms: one behind it, one in front. */
+  const held = pose.front ? pose.front + GRIP + arm(arms.r, "r") : "";
   return (
-    `<ellipse class="d-ground" cx="206" cy="428" rx="120" ry="17" fill="var(--demos-ground,#E9E7E6)"/>` +
+    `<ellipse class="d-ground" cx="200" cy="402" rx="122" ry="46" fill="var(--demos-ground,#E9E7E6)"/>` +
     `<g class="d-all">${tail(pose.tail ?? TAIL_UP)}${form(LEG_L, "dark", { shade: [-8, -4] })}${form(LEG_R, "dark", { shade: [-8, -4] })}` +
-    `<g class="d-up"><g class="d-body">${form(BODY, "coat", { shade: [-11, -5], marks: (p) => oval(200, 338, 37, 48, p.cream) })}</g>` +
-    `${pose.front ?? ""}${arm(arms.l, "l")}${arm(arms.r, "r")}${pose.over ?? ""}` +
+    `<g class="d-up">${shoulder(late.l)}${shoulder(late.r)}${arm(arms.l, "l")}${pose.front ? "" : arm(arms.r, "r")}<g class="d-body">${form(BODY, "coat", { shade: [-11, -5], marks: (p) => oval(200, 338, 37, 48, p.cream) })}</g>` +
+    `${held}${pose.over ?? ""}` +
     `<g transform="rotate(${head} 200 262)"><g class="d-head">` +
     ear(EAR_L, "M94 108 C80 76 76 48 88 41 C102 35 128 54 142 78Z", "l", 104, -ears) +
     ear(EAR_R, "M306 108 C320 76 324 48 312 41 C298 35 272 54 258 78Z", "r", 296, ears) +
-    form(HEAD, "coat", { cut: SKULL, shade: [-15, 0], light: [7, 11], marks: faceMarks }) +
+    form(HEAD, "coat", { cut: SKULL, shade: [-15, 0], light: [7, 11], marks: faceMarks(TEARS[pose.eyes && pose.eyes !== "open" ? "shut" : "open"]) }) +
     `<g transform="translate(0 ${-brow})"><g class="d-brows">${oval(137, 108, 25, 12, BASE.cream, ` transform="rotate(${15 + browTilt} 137 108)"`)}${oval(263, 108, 25, 12, BASE.cream, ` transform="rotate(${-15 - browTilt} 263 108)"`)}</g></g>` +
     eye(146, 1) + eye(254, -1) +
     `${mark("M176 196 Q200 187 224 196 Q227 211 207 222 Q200 226 193 222 Q173 211 176 196Z", INK)}${oval(191, 201, 8, 3.6, "#fff", ' opacity=".55"')}` +

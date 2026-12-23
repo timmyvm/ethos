@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { bucket } from "@/components/ScoringWave";
+import { repSource } from "./test-stubs/rep-source";
 
 /*
  * One clock for the take (games review, finding 1), held after the
@@ -13,7 +14,7 @@ import { bucket } from "@/components/ScoringWave";
  * app/rep/page.tsx, since the take runs only in a browser.
  */
 describe("the take's clock", () => {
-  const src = readFileSync("app/rep/page.tsx", "utf8");
+  const src = repSource();
   const start = src.indexOf("recorder.start(1000);");
 
   it("starts once, with recorder.start, and no recorder event restarts it", () => {

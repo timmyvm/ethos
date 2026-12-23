@@ -7,6 +7,7 @@ import { INTERVIEW, ROOM_COPY } from "./room-script";
 import { AGE_BANDS, CONTEXTS, GOALS, LEVELS, PAINS } from "@/content/portfolio";
 import { UNITS } from "./path";
 import { SHOP, SHOP_PICTURE } from "./shop";
+import { repSource } from "./test-stubs/rep-source";
 
 /**
  * Copy rules, asserted rather than remembered (decisions 11 Aug, §8).
@@ -385,7 +386,7 @@ describe("the screen template", () => {
    * and a glyph each, the sentence on a tap).
    */
   it("gives the recording screen the topic as the hero and the tactics as tiles", () => {
-    const source = readFileSync("app/rep/page.tsx", "utf8");
+    const source = repSource();
     expect(source).toMatch(/<TopicCard/);
     expect(source).toMatch(/<TipStrip/);
   });
@@ -597,7 +598,7 @@ describe("the glance's choreography words (YAY, WP5)", () => {
   });
 
   it("names what the boss is against, never last week alone, where the glance knows your last", () => {
-    const page = readFileSync("app/rep/page.tsx", "utf8");
+    const page = repSource();
     expect(page).toMatch(/bossKnown \? BOSS_AGAINST/);
     expect(readFileSync("components/RepResult.tsx", "utf8")).toMatch(/bossAgainst \? BOSS_AGAINST/);
   });
@@ -687,7 +688,7 @@ describe("Settings' Sound and Haptics notes (YAY, WP7)", () => {
  * one bar it missed, never "60 to 90 seconds".
  */
 describe("the recorder's outcomes (P1)", () => {
-  const page = readFileSync("app/rep/page.tsx", "utf8");
+  const page = repSource();
   const outcomes = readFileSync("lib/take-outcome.ts", "utf8");
   const allowance = readFileSync("lib/allowance-copy.ts", "utf8");
   const screen = readFileSync("lib/rep-screen.ts", "utf8");

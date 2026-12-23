@@ -8,6 +8,7 @@ import { STAT_FLAT_KINDS } from "@/components/icons/flat/stat-drawings";
 import { StatIcon } from "@/components/StatIcon";
 import { StreakBadge } from "@/components/StreakBadge";
 import { STAT_FLAT_KIND, STAT_KINDS } from "./stat-icons";
+import { repSource } from "./test-stubs/rep-source";
 
 /*
  * The stat icons: every count's mark is a flat drawing, inline. Each kind
@@ -34,7 +35,7 @@ describe("the stat kinds", () => {
     expect(existsSync(join(root, "scripts/cut-stat-icons.mjs"))).toBe(false);
     const lib = read("lib/stat-icons.ts");
     expect(lib).not.toMatch(/STAT_ICON_(SRC|PX|MAX_BYTES|LARGE)|warmLargeStatIcon/);
-    expect(read("app/rep/page.tsx")).not.toMatch(/warmLargeStatIcon/);
+    expect(repSource()).not.toMatch(/warmLargeStatIcon/);
     expect(read("public/sw.js")).not.toMatch(/\/icons\/3d\//);
   });
 });

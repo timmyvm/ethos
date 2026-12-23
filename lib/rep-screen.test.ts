@@ -27,6 +27,7 @@ import { repairWayOn } from "./glance";
 import { localDayKey, scoredUsedToday } from "./scored-left";
 import { keptDays, repairAfterTake, type RepairState, type StreakState } from "./streak";
 import { DONE_FOR_TODAY } from "./way-on";
+import { repSource } from "./test-stubs/rep-source";
 
 const streak = (over: Partial<StreakState> = {}): StreakState => ({
   current: 0,
@@ -431,7 +432,7 @@ describe("Demos's line on the scoring wait (#560)", () => {
 
 describe("the glance's exits cut its sound and haptic at once (plan section 4)", () => {
   it("every exit, a beat that keeps the route included, starts by silencing the glance", () => {
-    const page = readFileSync("app/rep/page.tsx", "utf8");
+    const page = repSource();
     const at = page.indexOf("const exit = (href: string");
     expect(at).toBeGreaterThan(-1);
     const body = page.slice(at, page.indexOf("const beat = exitBeat(", at));

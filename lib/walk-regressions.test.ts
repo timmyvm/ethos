@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ScoringStage } from "@/components/rep/ScoringStage";
+import { repSource } from "./test-stubs/rep-source";
 
 /*
  * What the games work moved on screens that are not a game (the
@@ -12,7 +13,7 @@ import { ScoringStage } from "@/components/rep/ScoringStage";
  * source, since the walk renders only in a browser; the browser repros
  * (verify-today f1, f2, f3) measured the same on the build.
  */
-const page = readFileSync("app/rep/page.tsx", "utf8");
+const page = repSource();
 
 describe("the last step's closing", () => {
   /* Was "stands at a section's distance only for a level opened or a

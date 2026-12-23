@@ -34,6 +34,7 @@ import { GLANCE_WORDS, countWords, earnedLine, fitGlance, fitGlanceProof, proofT
 import { levelUpLine } from "./traits";
 import { starGoals } from "./metrics";
 import { readFileSync } from "node:fs";
+import { repSource } from "./test-stubs/rep-source";
 
 const at = (day: string, hour = 18) => new Date(`${day}T${String(hour).padStart(2, "0")}:12:00`).toISOString();
 
@@ -257,7 +258,7 @@ describe("the glance's proof line", () => {
     expect(Object.keys(both).sort()).toEqual(["c:m1", "w:m2"]);
     expect(proofIn([merged], both, take)).toBeNull();
     // The screen keeps the mark it shows: the recorder holds the read its next take proves from.
-    const page = readFileSync("app/rep/page.tsx", "utf8");
+    const page = repSource();
     expect(page).toMatch(/onHeard=\{\(swap\) => setSayData\(\(d\) => \(d \? \{ \.\.\.d, states: heardIn\(d\.states, swap\) \} : d\)\)\}/);
     expect(page.slice(page.indexOf("function Results("))).toMatch(/void markHeard\(sayAtLanding\.states, swap\)[\s\S]{0,80}onHeard\?\.\(swap\)/);
   });
@@ -268,7 +269,7 @@ describe("the glance's proof line", () => {
      been given proved nothing, and Today's read then marked it heard: the
      moment the proof exists for, lost for good (probe: coachretake). */
   it("is read again for every take the recorder opens to, so the pair the last take was given can be proved on the next", () => {
-    const page = readFileSync("app/rep/page.tsx", "utf8");
+    const page = repSource();
     const screen = page.slice(0, page.indexOf("function Results("));
     const read = /const awaitingTake = result === null;\s*useEffect\(\(\) => \{\s*if \(!awaitingTake\) return;[\s\S]{0,120}fetchSwapsForProof\(\)[\s\S]{0,200}\}, \[awaitingTake\]\);/;
     expect(screen).toMatch(read);
@@ -288,7 +289,7 @@ describe("the glance's proof line", () => {
     expect(v.state.heardAt).toBe(shownAt.toISOString());
     expect(v.uses).toEqual([{ repId: "rep-new", createdAt: shownAt.toISOString(), times: 2, at: null }]);
     expect(v.saidOn).toBe(swaps[0].savedAt);
-    const page = readFileSync("app/rep/page.tsx", "utf8");
+    const page = repSource();
     const results = page.slice(page.indexOf("function Results("));
     expect(results).toMatch(/const sheetItem = swapItem \?\? proved;/);
     expect(results).toMatch(/const swapOpen = swapAsked && sheetItem !== null;/);

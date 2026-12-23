@@ -16,6 +16,7 @@ import {
 } from "./allowance-copy";
 import { countWords } from "./glance";
 import { DAILY_GRANT, meter, meterStatus, type MeterState } from "./metering";
+import { repSource } from "./test-stubs/rep-source";
 
 /*
  * #514, Timothy 19 Nov: "a free account gets a score 3 times a day
@@ -126,7 +127,7 @@ describe("no surface states the old one-a-day rule", () => {
  * Premium", and the sheet opens on its own headline.
  */
 describe("Since day one's tap (app/rep/page.tsx ProgressMoment)", () => {
-  const src = readFileSync("app/rep/page.tsx", "utf8");
+  const src = repSource();
   const start = src.indexOf("function ProgressMoment(");
   const moment = src.slice(start, src.indexOf("\n}\n", start));
 

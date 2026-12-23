@@ -11,6 +11,7 @@ import { takeRewards } from "./rep-screen";
 import { endNote, type RewardMoment } from "./rewards";
 import { ladderView } from "./round-copy";
 import type { StreakState } from "./streak";
+import { repSource } from "./test-stubs/rep-source";
 
 /*
  * The last step's closing note (Timothy, 6 Nov, #423): the take's last
@@ -149,7 +150,7 @@ describe("ClosingNote", () => {
 });
 
 describe("the closing on app/rep/page.tsx", () => {
-  const page = readFileSync("app/rep/page.tsx", "utf8");
+  const page = repSource();
 
   /* #427: the closing note is the last word of "The whole recording", the
      door's sheet, drawn at a section's distance by RepResult's "detail"

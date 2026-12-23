@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { LONG_TOPIC, LONGER_TOPIC } from "@/lib/topics";
+import { repSource } from "./test-stubs/rep-source";
 
 /*
  * Hostile Q&A's question screen gives its height to the question and to
@@ -53,7 +54,7 @@ describe("Hostile Q&A's question room", () => {
  * and 480 ready, as before.
  */
 describe("the recorder's card past 844 tall", () => {
-  const rep = readFileSync(join(process.cwd(), "app/rep/page.tsx"), "utf8");
+  const rep = repSource();
   it("grows the idle and ready caps with the phone, unchanged at 844", () => {
     expect(rep).toContain("max-h-[clamp(300px,calc(100svh-544px),400px)]");
     expect(rep).toContain("max-h-[clamp(480px,calc(100svh-364px),580px)]");

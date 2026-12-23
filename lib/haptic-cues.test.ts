@@ -4,6 +4,7 @@ import { HAPTIC_BUDGET, MOMENTS, MOMENT_NAMES, renderingFor } from "./haptics";
 import { glanceFindings, glanceHaptics, hapticsForCues, SOUND_HAPTIC, transientsOf, type HapticCue } from "./haptic-cues";
 import { coinCues, COIN_STEP_MS, glanceCues, STAR_HIT_MS, topMoment, type GlanceClock, type GlanceWin } from "./sound-recipes";
 import { HapticRunner } from "./use-haptic-cues";
+import { repSource } from "./test-stubs/rep-source";
 
 /* The glance's clock in the plan (section 3): the count lands at 900, a star every 120 ms, each 300 ms long. */
 const CLOCK: GlanceClock = { landAfter: 900, starStep: 120, starMs: 300, reduced: false, crossAt: null };
@@ -158,7 +159,7 @@ describe("the glance is felt as it sounds (#505, #571, plan 2 and 3)", () => {
     const rounds = felt.filter((c) => c.moment === "roundWon");
     expect(rounds).toHaveLength(1);
     for (const star of at(felt, "starLand")) expect(star).toBeLessThan(rounds[0].atMs);
-    expect(readFileSync("app/rep/page.tsx", "utf8")).not.toMatch(/haptic(At)?\(\s*"roundWon"/);
+    expect(repSource()).not.toMatch(/haptic(At)?\(\s*"roundWon"/);
   });
 
   it("maps sound cues slot for slot, and a count's ticks are not felt", () => {

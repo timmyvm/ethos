@@ -45,6 +45,7 @@ import {
   type StreakTier,
   type Variation,
 } from "./sound-recipes";
+import { repSource } from "./test-stubs/rep-source";
 
 /**
  * The sound of winning (#505, the YAY wave), read as a score: nobody
@@ -781,7 +782,7 @@ describe("a swap proved waits for the take's other rewards (#509 review)", () =>
   });
 
   it("is what the glance sounds and Demos cheers: the results pass the gated win to both", () => {
-    const page = readFileSync("app/rep/page.tsx", "utf8");
+    const page = repSource();
     const results = page.slice(page.indexOf("function Results("));
     expect(results).toMatch(/const win = withProof\(sounds, !!token, rewardsIn\)/);
     expect(results).toMatch(/proofLeads\(\{ \.\.\.win, stars: result\.metrics\.stars \}\)/);

@@ -9,6 +9,7 @@ import {
   storedLogView,
   storeLogView,
 } from "./log-view";
+import { repSource } from "./test-stubs/rep-source";
 
 /** #486: the Log's switch, Daily and Games. */
 describe("which side the Log shows", () => {
@@ -133,7 +134,7 @@ describe("the switch on the Log", () => {
  */
 describe("the doors to the Log's Games side (#491)", () => {
   const practice = readFileSync("app/games/page.tsx", "utf8");
-  const rep = readFileSync("app/rep/page.tsx", "utf8");
+  const rep = repSource();
 
   it("opens the Games side in one tap", () => {
     expect(GAMES_LOG_HREF.startsWith("/history?")).toBe(true);

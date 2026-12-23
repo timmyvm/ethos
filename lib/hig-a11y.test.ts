@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { repSource } from "./test-stubs/rep-source";
 
 /*
  * Three promises from the Apple HIG pass that live in files, not in
@@ -75,7 +76,7 @@ describe("a lesson's own screen draws its object's one file, kept offline (#448)
 
 describe("terracotta is the tap's (#448)", () => {
   it("the recorder's last ten seconds warn in rust", () => {
-    const rep = readFileSync("app/rep/page.tsx", "utf8");
+    const rep = repSource();
     expect(rep).toMatch(/config\.maxSeconds - seconds <= 10 \? "text-bad-ink" : ""/);
   });
 

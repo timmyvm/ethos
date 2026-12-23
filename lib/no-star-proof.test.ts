@@ -4,6 +4,7 @@ import { isScorable, starsFor, substance } from "./metrics";
 import { coachSwap, proofIn, usesOf, type TakeText, type TimedWord } from "./say";
 import { glanceCues, proofLeads, topMoment, withProof, type GlanceWin } from "./sound-recipes";
 import { xpForTake } from "./xp";
+import { repSource } from "./test-stubs/rep-source";
 
 /*
  * #510 with #509 (the final pass of 19 Nov): a take with no star that says
@@ -137,7 +138,7 @@ describe("a capped take that says the better phrase (#514 with #507)", () => {
 
   it("the glance asks for the proof on a capped take too, and the token stands on one", async () => {
     const { readFileSync } = await import("node:fs");
-    const page = readFileSync("app/rep/page.tsx", "utf8");
+    const page = repSource();
     expect(page).toMatch(/scorable && \(result\.ethosIndex !== null \|\| capped\) && sayAtLanding/);
     const result = readFileSync("components/RepResult.tsx", "utf8");
     expect(result).toMatch(/view\.proof && \(ethosIndex !== null \|\| !!cappedNote\)/);

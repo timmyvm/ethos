@@ -1,7 +1,8 @@
 "use client";
 
-import { forwardRef, useEffect, useId, useImperativeHandle, useMemo, useRef, useState } from "react";
+import { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { VIEW_BOX, demosSvg, type DemosPose } from "./rig";
+import { ROUND, STRIPE_MS, comeOut, moveTail } from "./tail";
 import "./demos.css";
 
 export type { DemosPose } from "./rig";
@@ -12,12 +13,11 @@ const TALK_MS = 92;
 /** a new pose: he shuts his eyes and ducks, the drawing changes while he is down, and he comes up in it */
 const DUCK_MS = 100;
 const RISE_MS = 230;
-
 export interface DemosHandle {
   /** 0 to 1: how loud the person is. Written straight to the element, so a mic loop costs React nothing. */
   level(value: number): void;
-  /** One beat of life in answer to something the person did. */
-  beat(kind: "nod" | "note"): void;
+  /** One beat of life in answer to something the person did: a nod, or a click of the counter. */
+  beat(kind: "nod" | "click"): void;
 }
 
 /**
@@ -26,12 +26,34 @@ export interface DemosHandle {
  */
 export const Demos = forwardRef<
   DemosHandle,
-  { pose?: DemosPose; /** width in px, or any CSS length */ size?: number | string; talking?: boolean; idle?: boolean; arrive?: boolean; label?: string; className?: string }
->(function Demos({ pose = "neutral", size = 160, talking = false, idle = true, arrive = false, label, className = "" }, handle) {
+  { pose?: DemosPose; /** width in px, or any CSS length */ size?: number | string; talking?: boolean; idle?: boolean; arrive?: boolean; label?: string; className?: string; /** the days in a row, worn as stripes (tail.ts); one more is seen coming out. -1 where the screen draws his tail itself. */ days?: number; /** what his counter says */ count?: number }
+>(function Demos({ pose = "neutral", size = 160, talking = false, idle = true, arrive = false, label, className = "", days, count = 0 }, handle) {
   const el = useRef<HTMLSpanElement>(null);
   const uid = `d${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const [worn, setWorn] = useState(pose);
-  const html = useMemo(() => ({ __html: demosSvg(worn, uid) }), [worn, uid]);
+  const html = useMemo(() => ({ __html: demosSvg(worn, uid, days) }), [worn, uid, days]);
+
+  /* The count is one word in the drawing: writing it there leaves the rest of him alone. */
+  useLayoutEffect(() => { const window_ = el.current?.querySelector(".d-count"); if (window_) window_.textContent = String(count); }, [count, html]);
+  /* One day more than last time: the drawing has the whole tail in it already, so it starts short and comes out. */
+  const had = useRef(days);
+  useLayoutEffect(() => {
+    const before = had.current;
+    had.current = days;
+    const node = el.current;
+    if (!node || days === undefined || before === undefined || before < 0 || days - before !== 1) return;
+    if (document.documentElement.dataset.motion === "reduce" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    moveTail(node, ROUND, before + 0.03, days);
+    let raf = 0;
+    const t0 = performance.now();
+    const step = (t: number) => {
+      const p = Math.min(1, Math.max(0, (t - t0) / STRIPE_MS));
+      moveTail(node, ROUND, p < 1 ? before + Math.max(0.03, comeOut(p)) : days, days);
+      if (p < 1) raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [days]);
 
   useEffect(() => {
     if (pose === worn) return;

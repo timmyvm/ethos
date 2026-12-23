@@ -16,7 +16,8 @@
 .demos .d-up { transform-origin: 200px 390px; }
 .demos .d-head { transform-origin: 200px 262px; }
 .demos .d-all { transform-origin: 200px 430px; }
-.demos .d-ground { transform-origin: 200px 402px; }
+.demos .d-coil { transform-origin: 200px 226px; }
+.demos .d-plunge { transform-origin: 262px 296px; }
 .demos .d-eye { transform-box: fill-box; transform-origin: 50% 55%; }
 
 @keyframes d-breathe { from { transform: none; } to { transform: scale(0.994, 1.012); } }
@@ -28,6 +29,8 @@
 .demos[data-idle] .d-up { animation: d-breathe 2.3s ease-in-out infinite alternate; }
 .demos[data-idle] .d-eye { animation: d-blink 5.3s linear infinite; animation-delay: -1.6s; }
 .demos[data-idle] .d-tail { animation: d-sway 2.6s ease-in-out infinite alternate; }
+@keyframes d-coil { from { transform: rotate(-0.8deg); } to { transform: rotate(1.1deg); } }
+.demos[data-idle] .d-coil { animation: d-coil 3.4s ease-in-out infinite alternate; }
 .demos[data-idle] .d-ear-r { animation: d-twitch 7.1s ease-in-out infinite; animation-delay: -3s; }
 .demos[data-idle] .d-pupil { animation: d-look 9.7s ease-in-out infinite; }
 
@@ -35,20 +38,24 @@
 @keyframes d-wave { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(13deg); } 40% { transform: rotate(-9deg); } 60% { transform: rotate(13deg); } 80% { transform: rotate(-6deg); } }
 .demos[data-idle][data-pose="hello"] .d-arm-r { animation: d-wave 1.15s ease-in-out 0.35s 1 both; }
 
-/* celebrate: two hops, the ground shadow shrinking under him */
+/* the light off a new stripe: three from each side of it, never along it */
+.d-spark { position: absolute; left: 0; top: 0; }
+.d-spark > i { position: absolute; left: -3px; top: -3px; width: 6px; height: 6px; }
+.d-spark > i::before { content: ""; position: absolute; left: 0; top: 0; width: 6px; height: 18px; border-radius: 3px; background: #ffc21a; transform-origin: 50% 0; animation: d-spark 460ms cubic-bezier(0.2, 0.8, 0.3, 1) 170ms both; }
+@keyframes d-spark { 0% { transform: translateY(36px) scaleY(0.1); opacity: 0; } 1% { opacity: 1; } 45% { transform: translateY(46px) scaleY(1); } 92% { opacity: 1; } 100% { transform: translateY(66px) scaleY(0.1); opacity: 0; } }
+
+/* celebrate: two hops */
 @keyframes d-hop { 0%, 100% { transform: none; } 12% { transform: scale(1.06, 0.93); } 42% { transform: translateY(-40px) scale(0.97, 1.04); } 72% { transform: scale(1.05, 0.95); } }
-@keyframes d-hop-ground { 0%, 12%, 72%, 100% { transform: none; } 42% { transform: scale(0.72); } }
 .demos[data-idle][data-pose="celebrate"] .d-all { animation: d-hop 0.62s cubic-bezier(0.3, 0, 0.3, 1) 0.1s 2; }
-.demos[data-idle][data-pose="celebrate"] .d-ground { animation: d-hop-ground 0.62s cubic-bezier(0.3, 0, 0.3, 1) 0.1s 2; }
 
-/* clipboard: the pencil writes when he has heard something */
-@keyframes d-write { 0%, 100% { transform: none; } 25% { transform: translate(-7px, 2px); } 50% { transform: translate(3px, 5px); } 75% { transform: translate(-5px, 7px); } }
-.demos[data-beat="note"] .d-pencil { animation: d-write 0.24s linear 3; }
+/* counting: his thumb goes down, the window has the next number in it, and he nods */
+@keyframes d-click { 0%, 100% { transform: none; } 22%, 45% { transform: translateY(13px); } }
+.demos[data-beat="click"] .d-plunge { animation: d-click 0.26s ease-out; }
+@keyframes d-tick { 0%, 30% { transform: translateY(-9px); opacity: 0; } 60% { transform: translateY(2px); opacity: 1; } }
+.demos[data-beat="click"] .d-count { animation: d-tick 0.26s ease-out; }
 @keyframes d-nod { 0%, 100% { transform: none; } 30% { transform: translateY(7px) rotate(1.5deg); } 65% { transform: translateY(-3px); } }
-.demos[data-beat="note"] .d-head, .demos[data-beat="nod"] .d-head { animation: d-nod 0.42s ease-out; }
+.demos[data-beat="click"] .d-head, .demos[data-beat="nod"] .d-head { animation: d-nod 0.42s ease-out; }
 
-@keyframes d-flame { from { transform: scale(1, 0.97) rotate(-1.5deg); } to { transform: scale(0.98, 1.05) rotate(2deg); } }
-.demos[data-idle] .d-flame { transform-origin: 164px 392px; animation: d-flame 0.42s ease-in-out infinite alternate; }
 @keyframes d-zzz { 0% { transform: translate(-6px, 8px); opacity: 0; } 30%, 70% { opacity: 1; } 100% { transform: translate(8px, -12px); opacity: 0; } }
 .demos[data-idle] .d-zzz { animation: d-zzz 3.2s ease-in-out infinite; }
 

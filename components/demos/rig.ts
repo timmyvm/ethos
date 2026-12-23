@@ -13,6 +13,8 @@
  * and one group per mouth shape, so talking is one attribute changing.
  */
 
+import { ROUND, tailMarkup } from "./tail";
+
 export const VIEW_BOX = "-8 0 420 450";
 export const ASPECT = 420 / 450;
 
@@ -52,8 +54,6 @@ interface PoseSpec {
   arms?: { l?: Arm; r?: Arm };
   /** arms that pass in front of the head (a mic, a paw on the chin) */
   late?: { l?: Arm; r?: Arm; under?: string; over?: string };
-  /** held against his belly: the left arm goes behind it with the paw round its edge, the right one works in front */
-  front?: string;
   /** what the right paw holds */
   over?: string;
   /** worn on the head, tilting with it */
@@ -79,13 +79,10 @@ const TAIL_LOW: Tail = { a: [236, 392], b: [334, 414], c: [406, 376], d: [370, 3
 
 /* ------------------------------------------------------------------ props */
 
-const BOARD = `<g transform="rotate(-8 166 338)"><rect x="118" y="282" width="92" height="112" rx="10" fill="#C77B3B"/><rect x="127" y="294" width="74" height="91" rx="5" fill="#fff"/><rect x="146" y="274" width="36" height="19" rx="7" fill="#9AA3AD"/><path d="M138 314h50M138 331h50M138 348h32" stroke="#D5DBE1" stroke-width="7" stroke-linecap="round"/></g>`;
-const PENCIL = `<g class="d-pencil"><g transform="translate(-27 -2) rotate(38 262 312)"><rect x="252" y="262" width="20" height="74" fill="#FFC53D"/><rect x="259" y="262" width="6" height="74" fill="#F2A900"/><rect x="252" y="252" width="20" height="13" rx="4" fill="#FF9DB0"/><path d="M252 336h20l-10 22z" fill="#FFE2BF"/><path d="M258.5 350h7l-3.5 8z" fill="${INK}"/></g><ellipse cx="243" cy="326" rx="15" ry="12" fill="${BASE.dark}" transform="rotate(-28 243 326)"/></g>`;
-/** the paw that holds the board, over its edge */
-const GRIP = `<ellipse cx="124" cy="348" rx="16" ry="19" fill="${BASE.dark}" transform="rotate(-8 124 348)"/>`;
+/** a tally counter: a window with the count in it, and a thumb on the plunger. One click for each thing he counts. */
+const COUNTER = `<g transform="translate(8 -22) rotate(-9 262 320)"><g class="d-plunge"><rect x="249" y="272" width="26" height="24" rx="7" fill="#FFC53D"/><rect x="266" y="272" width="9" height="24" rx="4" fill="#E09E00"/></g><rect x="222" y="288" width="80" height="72" rx="22" fill="#2B66FF"/><path d="M284 288h-4a22 22 0 0 1 22 22v28a22 22 0 0 1-22 22h-6a22 22 0 0 0 22-22v-28a22 22 0 0 0-12-19.6z" fill="#1C49C4"/><rect x="236" y="303" width="50" height="42" rx="9" fill="#fff"/><text class="d-count" x="261" y="337.5" text-anchor="middle" style="font:800 37px var(--font-lexend),system-ui,sans-serif" fill="#3a3633">0</text></g><ellipse cx="250" cy="346" rx="15" ry="12" fill="${BASE.dark}" transform="rotate(-28 250 346)"/>`;
 const MIC = `<g transform="translate(60 -25) rotate(-40 232 322)"><rect x="224" y="286" width="16" height="66" rx="8" fill="#3B4653"/><rect x="214" y="246" width="36" height="46" rx="18" fill="#8894A3"/><path d="M214 262h36M214 274h36" stroke="#6D7988" stroke-width="4"/><rect x="211" y="284" width="42" height="9" rx="4.5" fill="#FFC53D"/></g>`;
 const PHONES = `<path d="M70 150 C60 10 340 10 330 150" fill="none" stroke="#2B66FF" stroke-width="17" stroke-linecap="round"/><path d="M84 96 C108 26 292 26 316 96" fill="none" stroke="#fff" stroke-opacity=".28" stroke-width="5" stroke-linecap="round"/><rect x="38" y="118" width="46" height="84" rx="22" fill="#1C49C4"/><rect x="48" y="118" width="36" height="84" rx="18" fill="#2B66FF"/><rect x="316" y="118" width="46" height="84" rx="22" fill="#1C49C4"/><rect x="316" y="118" width="36" height="84" rx="18" fill="#2B66FF"/>`;
-const FLAME = `<g class="d-flame"><g transform="translate(118 268)"><path d="M46 0 C60 18 92 34 92 74 C92 106 70 124 46 124 C22 124 0 106 0 74 C0 54 10 42 18 34 C22 44 28 48 34 46 C30 28 36 12 46 0Z" fill="#FF8A00"/><path d="M48 52 C58 64 70 72 70 90 C70 106 60 114 47 114 C34 114 24 106 24 91 C24 74 42 68 48 52Z" fill="#FFC21A"/></g></g>`;
 const HAT = `<path d="M112 86 C112 6 288 6 288 86Z" fill="#FFC21A"/><path d="M232 30 C266 38 288 60 288 86 H262 C262 62 252 42 232 30Z" fill="#E09E00"/><path d="M184 20 q0 -8 8 -8 h16 q8 0 8 8 v58 h-32z" fill="#FFD75E"/><path d="M92 80 h216 q14 0 14 11 q0 11 -14 11 H92 q-14 0 -14 -11 q0 -11 14 -11z" fill="#FFC21A"/><path d="M78 91 h244 q0 11 -14 11 H92 q-14 0 -14 -11z" fill="#E09E00"/>`;
 const CONE = `<g transform="translate(20 340)"><path d="M34 6 q6 -8 12 0 l20 74 H14z" fill="#2B66FF"/><path d="M27 32 h26 l5 18 H22z" fill="#fff"/><path d="M46 6 l20 74 H50 L40 2 q4 0 6 4z" fill="#1C49C4"/><path d="M44 32 h9 l5 18 H48z" fill="#D9E4FF"/><rect x="0" y="78" width="80" height="14" rx="7" fill="#2B66FF"/><path d="M0 87 h80 q-1 5 -7 5 H7 q-6 0 -7 -5z" fill="#1C49C4"/></g>`;
 const ZZZ = `<g class="d-zzz" fill="none" stroke="#9FB7E8" stroke-linecap="round" stroke-linejoin="round"><path d="M352 62h17l-17 21h17" stroke-width="7"/><path d="M382 20h22l-22 28h22" stroke-width="8"/></g>`;
@@ -99,11 +96,8 @@ const POSES = {
     tail: TAIL_LOW, mouth: "open", head: -4, brow: 6, look: [5, 0],
     arms: { l: REST.l, r: { s: [252, 290], e: [322, 302], p: [352, 226], palm: true } },
   },
-  /** taking notes: the introduction's questions */
-  clipboard: {
-    look: [7, 2], front: BOARD, over: PENCIL,
-    arms: { l: { s: [150, 288], e: [100, 318], p: [116, 350] }, r: { s: [256, 290], e: [306, 326], p: [252, 332] } },
-  },
+  /** counting: headphones on, eyes open, the counter in his paw. He clicks it once for every answer, and for every um. */
+  count: { look: [7, 2], crown: PHONES, brow: 4, over: COUNTER, arms: { l: REST.l, r: { s: [256, 290], e: [308, 330], p: [264, 344] } } },
   celebrate: {
     tail: TAIL_LOW, eyes: "happy", mouth: "open", brow: 9, ears: 4,
     arms: { l: { s: [148, 296], e: [52, 282], p: [28, 150], palm: true }, r: { s: [252, 296], e: [348, 282], p: [372, 150], palm: true } },
@@ -121,10 +115,10 @@ const POSES = {
   /** the boss, Hostile Q&A: he means it */
   focused: { lid: 0.27, lidTilt: 5, browTilt: 8, brow: -5, mouth: "smirk", look: [4, 4] },
   proud: { cheek: 0.55, brow: 4 },
-  flame: {
-    look: [5, 0], mouth: "open", brow: 6, arms: {},
-    late: { under: FLAME, l: { s: [146, 296], e: [92, 356], p: [126, 368] }, r: { s: [254, 296], e: [262, 378], p: [206, 374] } },
-  },
+  /** looking down at his own tail, waiting for it to do something */
+  peek: { look: [11, 10], head: 5, brow: 3, mouth: "flat" },
+  /** it did */
+  pleased: { eyes: "happy", mouth: "open", brow: 9, ears: 3 },
   /** hard hat on, watching the cone: something is being made */
   build: { crown: HAT, brow: -16, look: [-6, 6], arms: REST, late: { over: CONE } },
   asleep: { eyes: "shut", mouth: "smirk", brow: -4, head: 7, ears: 8, tail: TAIL_LOW, late: { over: ZZZ } },
@@ -228,7 +222,8 @@ const MOUTHS: Record<MouthName, (id: string) => string> = {
 
 /* --------------------------------------------------------------- the rig */
 
-export function demosSvg(name: DemosPose, uid: string): string {
+/** `days`: the days in a row, worn as stripes. Below nought he has no tail here, because the screen draws it for him. */
+export function demosSvg(name: DemosPose, uid: string, days?: number): string {
   const pose: PoseSpec = POSES[name];
   let n = 0;
   const id = () => `${uid}${(n++).toString(36)}`;
@@ -315,13 +310,10 @@ export function demosSvg(name: DemosPose, uid: string): string {
   const ear = (d: string, inside: string, side: "l" | "r", x: number, turn: number) =>
     `<g transform="rotate(${turn} ${x} 100)"><g class="d-ear-${side}" style="transform-origin:${x}px 100px">${form(d, "buff", { shade: [-9, -4] })}${mark(inside, BASE.dark)}</g></g>`;
 
-  /* What he holds sits between his arms: one behind it, one in front. */
-  const held = pose.front ? pose.front + GRIP + arm(arms.r, "r") : "";
   return (
-    `<ellipse class="d-ground" cx="200" cy="402" rx="122" ry="46" fill="var(--demos-ground,#E9E7E6)"/>` +
-    `<g class="d-all">${tail(pose.tail ?? TAIL_UP)}${form(LEG_L, "dark", { shade: [-8, -4] })}${form(LEG_R, "dark", { shade: [-8, -4] })}` +
-    `<g class="d-up">${shoulder(late.l)}${shoulder(late.r)}${arm(arms.l, "l")}${pose.front ? "" : arm(arms.r, "r")}<g class="d-body">${form(BODY, "coat", { shade: [-11, -5], marks: (p) => oval(200, 338, 37, 48, p.cream) })}</g>` +
-    `${held}${pose.over ?? ""}` +
+    `<g class="d-all">${days === undefined ? tail(pose.tail ?? TAIL_UP) : days < 0 ? "" : tailMarkup(ROUND, days, uid)}${form(LEG_L, "dark", { shade: [-8, -4] })}${form(LEG_R, "dark", { shade: [-8, -4] })}` +
+    `<g class="d-up">${shoulder(late.l)}${shoulder(late.r)}${arm(arms.l, "l")}${arm(arms.r, "r")}<g class="d-body">${form(BODY, "coat", { shade: [-11, -5], marks: (p) => oval(200, 338, 37, 48, p.cream) })}</g>` +
+    `${pose.over ?? ""}` +
     `<g transform="rotate(${head} 200 262)"><g class="d-head">` +
     ear(EAR_L, "M94 108 C80 76 76 48 88 41 C102 35 128 54 142 78Z", "l", 104, -ears) +
     ear(EAR_R, "M306 108 C320 76 324 48 312 41 C298 35 272 54 258 78Z", "r", 296, ears) +

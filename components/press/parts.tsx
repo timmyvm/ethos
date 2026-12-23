@@ -31,8 +31,9 @@ export function Key({ tone = "go", size, busy = false, children, disabled = fals
     const id = window.setTimeout(() => setRise(false), 220);
     return () => window.clearTimeout(id);
   }, [rise]);
+  /* Before it is painted: a second tap can land in the first milliseconds of a screen. */
   const born = useRef(0);
-  useEffect(() => { born.current = performance.now(); }, []);
+  useLayoutEffect(() => { born.current = performance.now(); }, []);
   const press = (e: MouseEvent<HTMLButtonElement>) => {
     if (disabled || busy || performance.now() - born.current < NEW_MS) return e.preventDefault();
     onClick?.(e);
@@ -58,7 +59,8 @@ export interface Option {
   /** a second line under the label */
   note?: string;
   art?: ReactNode;
-  tag?: string;
+  /** the one he would choose: he looks over the top of it and says so */
+  his?: boolean;
 }
 
 /** Answers. One of many is a radio group (one stop for Tab, arrows inside it), some of many are checkboxes; both are the same key. */
@@ -68,13 +70,13 @@ export function Choices({ options, value, onPick, multi = false, big = false, la
     <div role={multi ? "group" : "radiogroup"} aria-label={label} className="flex flex-col" style={{ gap: big ? 22 : "min(12px, 1.6cqh)" }}>
       {options.map((o, i) => (
         <button key={o.id} type="button" role={multi ? "checkbox" : "radio"} aria-checked={value.includes(o.id)} {...(multi ? null : getItemProps(o.id, i))} className="choice rise" data-big={big ? "" : undefined} style={{ "--i": i } as CSSProperties} onClick={() => onPick(o.id)}>
-          {o.tag ? <span className="tag">{o.tag}</span> : null}
+          {o.his ? <span className="peek" aria-hidden="true"><Demos size={38} idle={false} /></span> : null}
           {o.art ? <span className="art" aria-hidden="true">{o.art}</span> : null}
           <span className="min-w-0">
             {o.label}
             {o.note ? <small>{o.note}</small> : null}
           </span>
-          {o.aside ? <span className="aside">{o.aside}</span> : null}
+          {o.aside || o.his ? <span className="aside" data-his={o.his ? "" : undefined}>{o.his ? "my pick" : o.aside}</span> : null}
           {multi ? <span className="box" aria-hidden="true">{check}</span> : null}
         </button>
       ))}
@@ -172,13 +174,13 @@ export function Bubble({ say, tail = "left", from = 120, mute = false, told = fa
 }
 
 /** Demos at the left with his bubble: the head of every question. He stays while what is under him changes. */
-export function Ask({ say, pose = "clipboard", beat = 0 }: { say: string; pose?: DemosPose; beat?: number }) {
+export function Ask({ say, pose = "count", count, beat = 0 }: { say: string; pose?: DemosPose; count?: number; beat?: number }) {
   const him = useRef<DemosHandle>(null);
   const [talking, setTalking] = useState(false);
-  useEffect(() => { if (beat) him.current?.beat("note"); }, [beat]);
+  useEffect(() => { if (beat) him.current?.beat("click"); }, [beat]);
   return (
     <div className="flex items-center" style={{ gap: 16, minHeight: 116 }}>
-      <Demos ref={him} pose={pose} size={106} talking={talking} />
+      <Demos ref={him} pose={pose} count={count} size={106} talking={talking} />
       <Bubble key={say} say={say} onTalk={setTalking} />
     </div>
   );
@@ -195,22 +197,9 @@ export function Beat({ say, pose = "hello", size = "min(176px, 27cqh)" }: { say:
   );
 }
 
-export function Meter({ value: raw, fill, label }: { value: number; fill?: string; label: string }) {
-  const value = Math.min(1, Math.max(0, raw));
-  return (
-    <div className="meter" role="progressbar" aria-label={label} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(value * 100)} style={fill ? ({ "--fill": fill } as CSSProperties) : undefined}>
-      <i style={{ width: `${Math.max(5, value * 100)}%` }} />
-    </div>
-  );
-}
-
 const icon = { fill: "none", stroke: "currentColor", strokeLinecap: "round" as const, strokeLinejoin: "round" as const };
 export const BackIcon = () => <svg width="24" height="20" viewBox="0 0 24 20" {...icon} strokeWidth="2.8"><path d="M22 10H2.6M10 2.4 2.4 10l7.6 7.6" /></svg>;
 export const CloseIcon = () => <svg width="21" height="21" viewBox="0 0 21 21" {...icon} strokeWidth="3"><path d="m2.5 2.5 16 16M18.5 2.5l-16 16" /></svg>;
-export const TickDisc = ({ bad = false }: { bad?: boolean }) => (
-  <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="13" fill="currentColor" /><path d={bad ? "m9 9 8 8M17 9l-8 8" : "m7.5 13.5 3.6 3.6 7.4-7.6"} fill="none" stroke="var(--pt, #fff)" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" /></svg>
-);
-
 /**
  * While something is up, what is behind it is out of reach: of a finger, of Tab
  * and of a screen reader. Focus comes in to it and goes back where it was, and
@@ -234,26 +223,6 @@ function useAlone(ref: RefObject<HTMLElement | null>, onEscape?: () => void) {
       from?.focus?.({ preventScroll: true });
     };
   }, [ref]);
-}
-
-/**
- * What just happened, in its colour. The colour slides up behind the key, and
- * the key does not move: it only changes its word and its tone, where the
- * thumb already is. Over a tab bar there is no key to keep, so all of it
- * rides up together (`ride`).
- */
-export function Panel({ tone, title, children, action, onAction, ride = false }: { tone: "good" | "bad" | "gold"; title: string; children?: ReactNode; action: string; onAction: () => void; ride?: boolean }) {
-  const el = useRef<HTMLDivElement>(null);
-  useAlone(el, onAction);
-  return (
-    <div ref={el} tabIndex={-1} className="panel" data-tone={tone} data-ride={ride ? "" : undefined} role={tone === "bad" ? "alert" : "status"} style={{ "--pt": `var(--${tone}-tint)` } as CSSProperties}>
-      <div className="slab">
-        <h2><TickDisc bad={tone === "bad"} />{title}</h2>
-        {children ? <p>{children}</p> : null}
-      </div>
-      <div className="hold"><Key tone={tone} onClick={onAction}>{action}</Key></div>
-    </div>
-  );
 }
 
 export function Sheet({ children, onClose, label }: { children: ReactNode; onClose: () => void; label: string }) {

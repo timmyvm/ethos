@@ -32,28 +32,28 @@
   --off: #e6e3e1;
   --off-ink: #a8a29d;
 
-  /* Every face carries white words at 4.5 to 1 or better; the bright ones (gold, fire) carry dark ones. */
-  /* what you press */
-  --go: #2b66ff; --go-lip: #1c49c4; --go-ink: #1d58ea; --go-tint: #e4eeff; --go-edge: #94b6ff; --go-mute: #c3d6ff;
+  /* What you press: the accent, and it is orange (Timothy, 23 Dec). This one is his own, "a nice orange, clean orange
+     color, white text" (#528). White on it is 3.2 to 1, which is enough for a word at 19 bold and for nothing smaller,
+     so a key's word is 19 and anything small is --go-ink on the ground or the tint. */
+  --go: #f5600a; --go-lip: #bf4300; --go-ink: #b83e00; --go-tint: #fff0e6; --go-edge: #ffb58c; --go-mute: #ffd6bf;
+  /* Every other face carries white words at 4.5 to 1 or better; the bright ones (gold, fire) carry dark ones. */
   /* earned, up, held */
   --good: #148746; --good-lip: #0f6735; --good-ink: #0f7a3d; --good-tint: #d8f6e2; --good-edge: #86d9a6;
-  /* recording, wrong, gone */
+  /* the mic is live, wrong, gone */
   --bad: #e6221b; --bad-lip: #b01913; --bad-ink: #c62822; --bad-tint: #ffe3e1; --bad-edge: #ffa8a4;
   /* stars, coins, best */
-  --gold: #ffb800; --gold-lip: #d18f00; --cheer: #e87000; --gold-ink: #8a5a00; --gold-tint: #fff2cc; --gold-edge: #ffd873;
-  /* the streak */
-  --fire: #ff8a00; --fire-lip: #cc6300; --fire-ink: #b45309; --fire-big: #f06a00; --fire-tint: #ffecd6; --fire-edge: #ffc27a;
+  --gold: #ffb800; --gold-lip: #d18f00; --cheer: #f5600a; --gold-ink: #8a5a00; --gold-tint: #fff2cc; --gold-edge: #ffd873;
   /* paid */
   --royal: #6b35d9; --royal-lip: #4a1fa3; --royal-ink: #5b27c4; --royal-tint: #f0e8ff; --royal-edge: #c4a6ff;
   /* the skills */
   --pink: #e01f6c; --pink-ink: #cf1c63; --pink-lip: #aa1852; --teal: #078385; --teal-lip: #056465; --amber: #b46000; --amber-lip: #894900;
-  --leaf: #148746; --leaf-lip: #0f6735; --violet: #8246f5; --violet-lip: #6130c4; --violet-ink: #7238e8;
+  --blue: #2b66ff; --blue-lip: #1c49c4; --leaf: #148746; --leaf-lip: #0f6735; --violet: #8246f5; --violet-lip: #6130c4; --violet-ink: #7238e8;
 
   --um: #ffd9e8; --um-ink: #a01e52;
   --knob: #ffffff;
 
-  --demos: #ec6438;
-  --demos-ground: #eae7e5;
+  /* the ground his face stands on (the splash, the icon) and the name: the accent, so there is one orange and not two that nearly match */
+  --demos: var(--go);
   --move: cubic-bezier(0.23, 1, 0.32, 1); --move-ms: 400ms;
   --let-go: linear(1.24, 1); --let-go-ms: 67ms;
   --ready: linear(1.54, 1.62 14%, 1); --ready-ms: 133ms;
@@ -77,16 +77,14 @@
   --ink-3: #77716c;
   --off: #353230;
   --off-ink: #7d7772;
-  --go: #3369ff; --go-lip: #2349c4; --go-ink: #8fb3ff; --go-tint: #17264d; --go-edge: #3560c4; --go-mute: #2b4483;
+  --go-ink: #ff9d66; --go-tint: #38200f; --go-edge: #a8501f; --go-mute: #6e3a1a;
   --good-ink: #6fdc9b; --good-tint: #12331f; --good-edge: #237a48;
   --bad-ink: #ff8f8a; --bad-tint: #401b1a; --bad-edge: #8f3531;
-  --cheer: #ffb43a; --gold-ink: #ffd062; --gold-tint: #3a2c08; --gold-edge: #8a6a12;
-  --fire-ink: #ffb066; --fire-tint: #3d2609; --fire-edge: #96591a;
+  --cheer: #ff8a47; --gold-ink: #ffd062; --gold-tint: #3a2c08; --gold-edge: #8a6a12;
   --royal: #7d49e8; --royal-ink: #c2a4ff; --royal-tint: #2a1c4d; --royal-edge: #5b3ba3;
   --pink-ink: #ff7fb1; --violet-ink: #b59bff;
   --um: #51182f; --um-ink: #ff9cc4;
   --knob: #f3f1ef;
-  --demos-ground: #242221;
   --demos-dark: #9a3e29;
   --demos-dark-lo: #7a2b19;
 }
@@ -108,9 +106,8 @@
   background: var(--face);
   color: var(--on);
   box-shadow: 0 var(--depth) 0 var(--lip);
-  font: 800 15px/20px var(--font-lexend), system-ui, sans-serif;
-  letter-spacing: 0.045em;
-  text-transform: uppercase;
+  font: 800 19px/24px var(--font-lexend), system-ui, sans-serif;
+  letter-spacing: -0.006em;
   text-align: center;
   text-decoration: none;
   cursor: pointer;
@@ -123,22 +120,17 @@
 /* coming up for the first time is worth more than being let go */
 .key[data-rise] { transition: transform var(--ready-ms) var(--ready), box-shadow var(--ready-ms) var(--ready); }
 /* The finger's target never moves: it covers the lip at rest and the gap when down. */
-.key::after, .choice::after, .node::after { content: ""; position: absolute; inset: 0 0 calc(var(--depth) * -1) 0; }
+.key::after, .choice::after { content: ""; position: absolute; inset: 0 0 calc(var(--depth) * -1) 0; }
 .key[data-down] { transform: translateY(var(--depth)); box-shadow: 0 0 0 var(--lip); transition: none; }
-.key[data-down]::after, .choice[data-down]::after, .node[data-down]::after { inset: calc(var(--depth) * -1) 0 0 0; }
+.key[data-down]::after, .choice[data-down]::after { inset: calc(var(--depth) * -1) 0 0 0; }
 .key:disabled, .key[aria-disabled="true"] { --face: var(--off); --on: var(--off-ink); transform: translateY(var(--depth)); box-shadow: 0 0 0 var(--lip); transition: none; cursor: default; }
 @media (hover: hover) { .key:hover:not(:disabled, [aria-disabled="true"]) { filter: brightness(1.06); } .key[data-tone="plain"]:hover:not(:disabled, [aria-disabled="true"]), .choice:hover { filter: brightness(0.975); } }
-.key:focus-visible, .choice:focus-visible, .node:focus-visible, .ico:focus-visible, .tab:focus-visible, .rec:focus-visible, .banner:focus-visible, .switch:focus-visible { outline: 3px solid var(--go); outline-offset: 3px; }
+.key:focus-visible, .choice:focus-visible, .ico:focus-visible, .tab:focus-visible, .rec:focus-visible { outline: 3px solid var(--go); outline-offset: 3px; }
 
 .key[data-tone="good"] { --face: var(--good); --lip: var(--good-lip); }
 .key[data-tone="bad"] { --face: var(--bad); --lip: var(--bad-lip); }
-.panel .key[data-tone="gold"] { --on: #3d2700; }
 .key[data-tone="gold"] { --face: var(--gold); --lip: var(--gold-lip); --on: #3d2700; }
-.key[data-tone="fire"] { --face: var(--fire); --lip: var(--fire-lip); --on: #3d1f00; }
 .key[data-tone="royal"] { --face: var(--royal); --lip: var(--royal-lip); }
-/* on a coloured card: a white key, its lip a breath of the card, never a grey shadow of it */
-.key[data-tone="card"] { --face: #fff; --lip: color-mix(in oklab, var(--hue) 24%, #fff); --on: var(--hue-lip); }
-.key > .cost { color: var(--hue); }
 /* second place: the ground's own colour, a 2px edge and the same lip */
 .key[data-tone="plain"] {
   --face: var(--ground); --lip: var(--edge); --on: var(--go-ink); --depth: 2px;
@@ -148,10 +140,11 @@
 }
 .key[data-tone="plain"]:is(:disabled, [aria-disabled="true"]) { --on: var(--off-ink); }
 /* third place: words only, but it still gives a little under the finger */
-.key[data-tone="quiet"] { --face: transparent; --lip: transparent; --on: var(--go-ink); --depth: 2px; box-shadow: none; margin: 0; }
+.key[data-tone="quiet"] { --face: transparent; --lip: transparent; --on: var(--go-ink); --depth: 2px; box-shadow: none; margin: 0; font-weight: 700; font-size: 17px; }
 .key[data-tone="quiet"][data-down] { opacity: 0.6; box-shadow: none; }
-@container (max-width: 350px) { .key { font-size: 14px; letter-spacing: 0.025em; padding-inline: 10px; } }
-.key[data-size="s"] { min-height: 36px; padding: 6px 14px; font-size: 13px; border-radius: 10px; width: auto; }
+@container (max-width: 350px) { .key { padding-inline: 10px; } }
+/* too small for white on orange: it wears the ground and says its word in the deep orange */
+.key[data-size="s"] { min-height: 36px; padding: 6px 14px; font-size: 15px; line-height: 20px; font-weight: 700; border-radius: 10px; width: auto; }
 .key[data-size="s"]::after { inset: -3px 0 calc(var(--depth) * -1 - 3px); }
 .key[data-size="sq"] { width: 50px; min-width: 50px; padding: 0; flex: none; }
 /* busy is down, in its own colour: it heard you, and it cannot be pressed again yet */
@@ -203,13 +196,17 @@
 @container (max-width: 350px) { .choice .art { width: 34px; height: 34px; } }
 .choice[data-big] { padding: 16px; gap: 16px; }
 .choice[data-big] .art { width: 60px; height: 60px; }
-.tag { position: absolute; top: -13px; right: 12px; z-index: 1; padding: 4px 9px 5px; border-radius: 8px; background: var(--go); color: #fff; font: 800 11px/14px var(--font-lexend), system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; }
+/* the one he would choose: he looks over the top of it. No ribbon, no flag on its corner. */
+.peek { position: absolute; top: -25px; right: 16px; width: 38px; height: 25px; overflow: hidden; pointer-events: none; }
+.peek .d-tail { display: none; }
+.choice .aside { white-space: nowrap; }
+@container (max-width: 350px) { .choice .aside[data-his] { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
+.choice .aside[data-his] { align-self: flex-start; font-size: 14px; font-weight: 700; color: var(--go-ink); }
+.choice[aria-checked="true"] .peek { transform: translateY(-2px); }
 
 /* ------------------------------------------------ flat things, for reading */
 .flat { border: 2px solid var(--edge); border-radius: 16px; background: var(--ground); }
 .rule { height: 2px; background: var(--edge); border: 0; margin: 0; }
-.caps { font: 800 13px/16px var(--font-lexend), system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; }
-
 .bub { position: relative; border: 2px solid var(--edge); border-radius: 15px; background: var(--ground); padding: 13px 16px; font: 400 18px/26px var(--font-lexend), system-ui, sans-serif; color: var(--ink); }
 .bub b { font-weight: 700; color: var(--ink); }
 .bub b[data-hue="go"] { color: var(--go-ink); }
@@ -224,39 +221,36 @@
 @container (max-width: 350px) { .said br { display: none; } }
 @keyframes word-in { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: none; } }
 
-.meter { position: relative; flex: 1; height: 16px; border-radius: 9px; background: var(--off); overflow: hidden; }
-.meter > i { position: absolute; inset: 0 auto 0 0; min-width: 16px; border-radius: 9px; background: var(--fill, var(--go)); transition: width 320ms var(--move); }
-.meter > i::after { content: ""; position: absolute; left: 8px; right: 8px; top: 3px; height: 4px; border-radius: 2px; background: #fff; opacity: 0.26; }
+/* The line (Line.tsx): a dot for what nobody has said yet, a bar for what somebody has. */
+.line { display: flex; align-items: center; justify-content: space-between; width: 100%; }
+.line > i { position: relative; flex: none; width: var(--dot); height: var(--dot); border-radius: 99px; background: var(--off); transition: height 260ms var(--move) calc(var(--k) * 26ms); }
+.line > i[data-up] { height: max(var(--dot), calc(var(--h) * 100%)); background: var(--bar, var(--go)); }
+.line > i[data-up][data-um] { background: var(--pink); }
+/* an um wears its number: the last one is the count */
+.line > i > b { position: absolute; bottom: calc(100% + 5px); left: 50%; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; background: var(--pink); color: #fff; font: 800 12px/20px var(--font-lexend), system-ui, sans-serif; text-align: center; animation: land 215ms linear both; }
+/* while a mic is open it keeps up with the voice */
+.line[data-live] > i { transition: none; }
+.ends { display: flex; justify-content: space-between; margin-top: 6px; font: 400 14px/20px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
+.um { background: var(--um); color: var(--um-ink); border-radius: 5px; padding: 0 4px; font-weight: 700; }
+/* the bare floor: what he stands on until their first recording lays something on it. It comes out from under his feet. */
+.bare { position: absolute; left: 0; right: 0; height: 2px; background: var(--edge); transform: scaleX(0); transition: transform 240ms cubic-bezier(0.6, 0, 0.9, 0.5); }
+.bare[data-on] { transform: none; transition: transform var(--move-ms) var(--move) 160ms; }
 
 /* the foot of a flow: flat ground, a rule only when something scrolls under it */
 .shelf { padding: 14px 16px calc(16px + max(env(safe-area-inset-bottom), var(--foot, 0px))); background: var(--ground); }
 .shelf[data-ruled] { border-top: 2px solid var(--edge); }
 
-/* what happened, in the colour of what happened. The colour slides up behind the key; the key stays under the thumb. */
-.panel { --pad: calc(16px + max(env(safe-area-inset-bottom), var(--foot, 0px))); position: absolute; inset: auto 0 0 0; z-index: 5; display: grid; }
-.panel > * { grid-area: 1 / 1; }
-.panel > .slab { padding: 18px 16px calc(var(--pad) + 48px + 16px); animation: panel-up var(--move-ms) var(--move) both; }
-.panel > .hold { position: relative; align-self: end; padding: 0 16px var(--pad); }
-.panel > .hold > .key { animation: key-up var(--ready-ms) var(--ready); }
-.panel[data-ride] { animation: panel-up var(--move-ms) var(--move) both; }
-.panel[data-ride] > .slab, .panel[data-ride] > .hold > .key { animation: none; }
-@keyframes key-up { from { transform: translateY(var(--depth)); box-shadow: 0 0 0 var(--lip); } }
-.panel[data-tone="good"] > .slab { background: var(--good-tint); color: var(--good-ink); }
-.panel[data-tone="bad"] > .slab { background: var(--bad-tint); color: var(--bad-ink); }
-.panel[data-tone="gold"] > .slab { background: var(--gold-tint); color: var(--gold-ink); }
-.panel h2 { display: flex; align-items: center; gap: 10px; font: 800 20px/26px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.01em; }
-.panel p { margin-top: 6px; font: 400 16px/23px var(--font-lexend), system-ui, sans-serif; }
 @keyframes panel-up { from { transform: translateY(100%); } to { transform: none; } }
 
 /* one screen gives way to the next: what is on it goes, and the key stays down where it is */
-.feel[data-going] > :not(.shelf, .dim, .sheet, .panel) { opacity: 0; transition: opacity 170ms ease-out; }
+.feel[data-going] > :not(.shelf, .dim, .sheet, .tabs) { opacity: 0; transition: opacity 170ms ease-out; }
 
 /* a sheet: flat, 16px shoulders, no shadow and no blur. The ground dims first, then it rises */
 .dim { position: absolute; inset: 0; z-index: 8; background: rgb(0 0 0 / 0.4); animation: dim-in 220ms ease-in-out both; }
 @keyframes dim-in { from { opacity: 0; } }
 .sheet { position: absolute; inset: auto 0 0 0; z-index: 9; padding: 6px 16px calc(16px + max(env(safe-area-inset-bottom), var(--foot, 0px))); border-radius: 16px 16px 0 0; background: var(--ground); animation: panel-up var(--move-ms) var(--move) 150ms both; }
 [data-theme="dark"] .feel .sheet, .feel[data-dark] .sheet { border-top: 2px solid var(--edge); }
-.sheet:focus, .panel:focus { outline: none; }
+.sheet:focus { outline: none; }
 .grab { width: 36px; height: 5px; border-radius: 3px; margin: 0 auto 22px; background: var(--ink-3); opacity: 0.75; }
 
 /* the reminder drops in from the top and gives one shake, as one does */
@@ -264,13 +258,11 @@
 @keyframes ring-in { 0% { transform: translateY(-34px) scale(0.94); opacity: 0; } 48% { transform: none; opacity: 1; } 62% { transform: rotate(-1.4deg); } 76% { transform: rotate(1.2deg); } 90% { transform: rotate(-0.6deg); } 100% { transform: none; } }
 
 /* the switch is a key on a rail: the knob has the lip, and going on is the knob crossing over */
-.switch { position: relative; display: block; flex: none; width: 56px; height: 32px; --line: var(--edge); }
-.switch::before { content: ""; position: absolute; inset: 4px 0; border-radius: 12px; background: var(--off); }
-.switch::after { content: ""; position: absolute; left: 0; top: 0; width: 30px; height: 30px; border-radius: 9px; background: var(--knob); border: 2px solid var(--line); box-shadow: 0 2px 0 var(--line); transition: transform 200ms var(--move); }
-.switch[data-on] { --line: var(--go); }
-.switch[data-on]::before { background: var(--go); }
-.switch[data-on]::after { transform: translateX(26px); box-shadow: 0 2px 0 var(--go-lip); }
-[data-down] > .switch::after { top: 2px; box-shadow: none; }
+.switch { position: relative; display: block; flex: none; width: 56px; height: 32px; border-radius: 16px; background: var(--off); }
+.switch::after { content: ""; position: absolute; left: 3px; top: 2px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 2px 0 var(--ink-3); transition: transform 200ms var(--move); }
+.switch[data-on] { background: var(--go); }
+.switch[data-on]::after { transform: translateX(24px); box-shadow: 0 2px 0 var(--go-lip); }
+[data-down] > .switch::after { top: 4px; box-shadow: none; }
 
 /* a row that takes you somewhere is flat. No box, no line under it: it dips in colour while your finger is on it. */
 .go-row { display: flex; align-items: center; gap: 12px; width: calc(100% + 32px); min-height: 56px; margin: 0 -16px; padding: 8px 16px; border: 0; background: none; color: inherit; font: 600 17px/24px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.003em; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
@@ -281,131 +273,78 @@
 /* bars, icons, tabs */
 .ico { display: grid; place-items: center; width: 44px; height: 44px; margin: 0 -11px; border: 0; background: none; color: var(--ink-3); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: transform var(--let-go-ms) var(--let-go); }
 .ico[data-down] { transform: scale(0.84); transition: none; }
-.tabs { display: flex; border-top: 2px solid var(--edge); background: var(--ground); padding: 7px 10px calc(4px + max(env(safe-area-inset-bottom), var(--foot, 0px))); }
-.tab { flex: 1; display: grid; place-items: center; height: 60px; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.tab > span { display: grid; place-items: center; align-content: center; gap: 2px; width: 72px; height: 58px; border-radius: 14px; border: 2px solid transparent; transition: transform var(--let-go-ms) var(--let-go); }
-.tab small { font: 700 11px/13px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
-.tab[aria-current="page"] small { color: var(--go-ink); }
-.tab[aria-current="page"] > span { background: var(--go-tint); border-color: var(--go-edge); }
+/* The tabs. Under each is the line's resting dot; under the one you are on it is a bar, and it slides across when you change. */
+.tabs { position: relative; display: flex; border-top: 2px solid var(--edge); background: var(--ground); padding: 8px 10px calc(4px + max(env(safe-area-inset-bottom), var(--foot, 0px))); }
+.tab { position: relative; flex: 1; display: grid; justify-items: center; align-content: start; height: 60px; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.tab > span { display: grid; justify-items: center; gap: 3px; transition: transform var(--let-go-ms) var(--let-go); }
+.tab small { font: 700 12px/15px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
+.tab[aria-current="page"] small { color: var(--ink); }
+.tab::after { content: ""; position: absolute; left: 50%; top: 52px; width: 5px; height: 5px; margin-left: -2.5px; border-radius: 3px; background: var(--off); }
 .tab[data-down] > span { transform: scale(0.88); transition: none; }
-
-/* ------------------------------------------------------ the road's keys */
-.node {
-  --face: var(--off); --lip: #c9c4c0; --on: #a39d98; --depth: 8px;
-  position: relative; display: grid; place-items: center; width: 70px; height: 57px; margin: 0 0 var(--depth); padding: 0; border: 0; border-radius: 50%;
-  background: var(--face); color: var(--on); box-shadow: 0 var(--depth) 0 var(--lip); cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
-  transition: transform var(--let-go-ms) var(--let-go), box-shadow var(--let-go-ms) var(--let-go);
-}
-[data-theme="dark"] .feel .node, .feel[data-dark] .node { --lip: #24211f; --on: #7d7772; }
-.node[data-state="done"], .node[data-state="now"], .feel[data-dark] .node[data-state="done"], .feel[data-dark] .node[data-state="now"] { --face: var(--hue); --lip: var(--hue-lip); --on: #fff; }
-/* not begun, and open: nothing in Ethos is locked, so it wears its unit's colour quietly instead of a grey that says no */
-.node[data-state="open"] { --face: color-mix(in oklab, var(--hue) 17%, var(--ground)); --lip: color-mix(in oklab, var(--hue) 36%, var(--ground)); --on: color-mix(in oklab, var(--hue) 82%, var(--ground)); }
-[data-theme="dark"] .feel .node[data-state="open"], .feel[data-dark] .node[data-state="open"] { --face: color-mix(in oklab, var(--hue) 34%, var(--ground)); --lip: color-mix(in oklab, var(--hue) 20%, var(--ground)); --on: color-mix(in oklab, var(--hue) 62%, #fff); }
-.node[data-down] { transform: translateY(var(--depth)); box-shadow: 0 0 0 var(--lip); transition: none; }
-.node > .shine { position: absolute; inset: 0; border-radius: 50%; overflow: hidden; pointer-events: none; }
-.node > .shine::before { content: ""; position: absolute; inset: -10% 46% -10% 18%; background: #fff; opacity: 0.16; transform: skewX(-28deg); }
-/* an oval round an oval, so the gap is the same all the way round */
-.ring { position: absolute; left: 50%; top: 50%; width: 99px; height: 93px; transform: translate(-50%, calc(-50% + 4px)); pointer-events: none; }
-/* a coloured card that is itself a key (the unit banner) or holds one (the open lesson) */
-.banner { --depth: 4px; position: relative; display: flex; align-items: stretch; width: 100%; padding: 0; border: 0; border-radius: 12px; background: var(--hue); color: #fff; box-shadow: 0 var(--depth) 0 var(--hue-lip); margin-bottom: var(--depth); text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; transition: transform var(--let-go-ms) var(--let-go), box-shadow var(--let-go-ms) var(--let-go); }
-.banner[data-down] { transform: translateY(var(--depth)); box-shadow: 0 0 0 var(--hue-lip); transition: none; }
-.banner > .book { display: grid; place-items: center; width: 58px; border-left: 2px solid var(--hue-lip); }
-/* What a stop holds. Today's is part of the road and always there; any other stop's floats over it, so nothing you tap ever moves. */
-.pop { position: relative; border-radius: 16px; background: var(--hue); color: #fff; padding: 15px 16px 16px; }
-.pop::before { content: ""; position: absolute; top: -7px; left: var(--at, 50%); width: 18px; height: 18px; margin-left: -9px; border-radius: 3px 0 0 0; background: inherit; transform: rotate(45deg); }
-.pop[data-float] { position: absolute; left: 0; right: 0; top: calc(100% + 17px); z-index: 6; box-shadow: 0 0 0 4px var(--ground); animation: pop-in 220ms var(--pop) both; transform-origin: var(--at, 50%) 0; }
-/* while another one is open, today's steps back into its unit's tint */
-.pop[data-back] { background: color-mix(in oklab, var(--hue) 17%, var(--ground)); color: var(--hue-lip); }
-[data-theme="dark"] .feel .pop[data-back], .feel[data-dark] .pop[data-back] { background: color-mix(in oklab, var(--hue) 34%, var(--ground)); color: #fff; }
-@keyframes pop-in { from { transform: scale(0.86); opacity: 0; } }
+.tabs > i { position: absolute; z-index: 1; top: 60px; left: 10px; width: calc((100% - 20px) / 4); height: 5px; pointer-events: none; transition: transform var(--move-ms) var(--move); }
+.tabs > i::before { content: ""; position: absolute; left: 50%; width: 30px; height: 5px; margin-left: -15px; border-radius: 3px; background: var(--go); }
 
 /* ------------------------------------------------------- the record key */
+/* Orange like everything you press. While it is listening it is red, and it is the only red key there is. */
 .rec {
-  --face: var(--bad); --lip: var(--bad-lip); --depth: 9px;
-  position: relative; display: grid; place-items: center; width: 132px; height: 122px; margin: 0 auto var(--depth); border: 0; border-radius: 50%;
+  --face: var(--go); --lip: var(--go-lip); --depth: 9px;
+  position: relative; display: grid; place-items: center; width: 128px; height: 128px; margin: 0 auto var(--depth); border: 0; border-radius: 50%;
   background: var(--face); color: #fff; box-shadow: 0 var(--depth) 0 var(--lip); cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation;
   transition: transform var(--ready-ms) var(--let-go), box-shadow var(--ready-ms) var(--let-go);
 }
 .rec::after { content: ""; position: absolute; inset: -10px -10px calc(var(--depth) * -1 - 4px); border-radius: 50%; }
 .rec[data-down] { transform: translateY(var(--depth)); box-shadow: 0 0 0 var(--lip); transition: none; }
 /* It latches, half way: down, because it is on; still on a lip, because it can be pressed. The next press takes it to the bottom and lets it go. */
+.rec[data-on] { --face: var(--bad); --lip: var(--bad-lip); }
 .rec[data-on]:not([data-down]) { transform: translateY(4px); box-shadow: 0 calc(var(--depth) - 4px) 0 var(--lip); }
 .rec > .mic, .rec > .square { grid-area: 1 / 1; transition: transform 200ms var(--pop), opacity 100ms; }
 .rec > .mic { width: 44%; height: auto; margin-top: -4px; }
-.rec > .square { width: 40px; height: 37px; border-radius: 10px; background: #fff; transform: scale(0); }
+.rec > .square { width: 40px; height: 40px; border-radius: 10px; background: #fff; transform: scale(0); }
 .rec[data-on] > .mic { transform: scale(0.4); opacity: 0; }
 .rec[data-on] > .square { transform: none; }
 .rec > .halo { position: absolute; inset: 0; z-index: -1; border-radius: 50%; background: var(--bad); opacity: 0; }
 .rec[data-on] > .halo { opacity: 0.2; transform: scale(calc(1.08 + var(--level, 0) * 0.42)); transition: transform 90ms linear; }
 
-.topic { font: 800 27px/34px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.014em; text-wrap: balance; }
+.topic { font: 800 32px/39px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.02em; text-wrap: balance; }
+.tip { font: 400 18px/26px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
+.clock { font: 800 min(64px, 8.4cqh)/0.94 var(--font-digits, sans-serif), var(--font-lexend); letter-spacing: -0.04em; color: var(--ink-3); }
+.clock[data-on] { color: var(--ink); }
 /* a short screen gives up air and size before it gives up the key */
-@container (max-height: 700px) { .topic { font-size: 23px; line-height: 29px; } .rec { --depth: 8px; width: 112px; height: 103px; } }
-@container (max-height: 580px) { .topic { font-size: 21px; line-height: 26px; } .rec { width: 98px; height: 90px; } }
+@container (max-height: 760px) { .topic { font-size: 28px; line-height: 34px; } .tip { font-size: 17px; line-height: 24px; } .rec { --depth: 8px; width: 104px; height: 104px; } }
+@container (max-height: 600px) { .topic { font-size: 23px; line-height: 28px; } .tip { font-size: 16px; line-height: 22px; } .rec { width: 88px; height: 88px; } }
 
 /* --------------------------------------------------- what you have earned */
 /* the one bounce: 8% past full size and home in a fifth of a second, frame for frame */
 @keyframes land { 0% { transform: scale(0.6); opacity: 0; } 1% { transform: scale(0.886); opacity: 1; } 8% { transform: scale(0.984); } 15% { transform: scale(1.043); } 23% { transform: scale(1.073); } 34% { transform: scale(1.078); } 50% { transform: scale(1.066); } 66% { transform: scale(1.045); } 82% { transform: scale(1.018); } 100% { transform: none; opacity: 1; } }
 .land { animation: land 215ms linear both; }
 
-/* three stars over his head, the middle one higher and larger. An unearned one is the same star in the ground's grey. */
-.arch { display: flex; align-items: flex-end; justify-content: center; gap: min(16px, 3.6cqw); }
-.arch > span { position: relative; width: min(62px, 8.2cqh); aspect-ratio: 1; }
-.arch > span:nth-child(1) { transform: rotate(-13deg); }
-.arch > span:nth-child(2) { width: min(82px, 10.8cqh); margin-bottom: min(20px, 2.5cqh); }
-.arch > span:nth-child(3) { transform: rotate(13deg); }
-.arch .lit { position: absolute; inset: 0; animation: land 260ms linear both; }
+/* The result reads from the left like a sentence: what it earned, the number, the recording it came from, what was counted in it. He stands on the end of what they said. */
+.stars { display: flex; gap: 6px; }
+.stars > span { position: relative; width: min(46px, 5.6cqh); aspect-ratio: 1; }
+.stars .lit { position: absolute; inset: 0; z-index: 3; }
 .burst { position: absolute; inset: -34%; color: var(--gold); animation: burst 420ms var(--out) both; pointer-events: none; }
 .burst svg { width: 100%; height: 100%; }
 @keyframes burst { 0% { transform: scale(0.45); opacity: 1; } 60% { opacity: 1; } 100% { transform: scale(1.12); opacity: 0; } }
 
-/* the score has the most on it of any screen: on a short phone he gives up his size before a number gives up its own */
-.score { --him: min(172px, 20cqh); }
-@container (max-height: 700px) { .score { --him: 16cqh; } }
-@container (max-height: 600px) { .score { --him: 12cqh; } .score .stat > b { min-height: 44px; } .score .stat > em { padding-block: 5px 4px; } .score h1 { font-size: 27px !important; line-height: 32px !important; } }
-
-/* a number and its name. It arrives as an outline, its name fills the edge, and the digits roll in, last place first. */
-.stat { flex: 1; min-width: 0; display: flex; flex-direction: column; border-radius: 15px; background: var(--hue); padding: 0 3px 3px; text-align: center; }
-.stat[data-wait] { visibility: hidden; }
-.stat > em { display: grid; place-items: center; flex: 1; padding: 7px 2px 6px; color: var(--hue-on, #fff); font: 800 11.5px/14px var(--font-lexend), system-ui, sans-serif; font-style: normal; letter-spacing: 0.05em; text-transform: uppercase; }
-.stat > b > span[aria-hidden] { width: 22px; height: 22px; flex: none; }
-@container (max-width: 350px) { .stat > b > span[aria-hidden] { display: none; } }
-.stat > b { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 58px; border-radius: 13px; background: var(--ground); color: var(--hue-ink, var(--hue)); font: 800 24px/28px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.01em; }
-/* the number the whole app is about gets the whole width */
-.stat[data-big] { flex: none; width: 100%; --row: 52px; }
-.stat[data-big] > b { min-height: min(76px, 9.6cqh); font-size: 48px; line-height: 52px; letter-spacing: -0.02em; }
-.stat[data-big] small { align-self: center; padding-top: 14px; font: 400 18px/26px var(--font-lexend), system-ui, sans-serif; letter-spacing: 0; color: var(--ink-2); }
 .reel { display: inline-flex; --h: var(--row, 28px); }
-.reel > span[aria-hidden] { position: relative; display: inline-block; height: var(--h); overflow: hidden; color: transparent; }
+.reel > span[aria-hidden] { position: relative; display: inline-block; height: var(--h); clip-path: inset(0 -0.25em); color: transparent; }
 .reel i { position: absolute; left: 0; right: 0; top: 0; font-style: normal; color: var(--hue-ink, var(--ink)); animation: reel 260ms var(--move) calc(var(--i) * 45ms + 70ms) both; }
 .reel i > span { display: block; height: var(--h); text-align: center; }
 @keyframes reel { from { transform: none; } to { transform: translateY(calc(var(--h) * -3)); } }
 
-/* the streak: cold, a crouch, a leap that catches, a landing that turns the number. The flame is thrown; nothing else moves until it lands. */
-.fire { position: relative; width: min(190px, 24cqh); aspect-ratio: 190 / 212; }
-.fire > .f { position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 1; transform-origin: 50% 96%; color: var(--off); animation: ignite 1640ms both; }
-.fire[data-lit] > .f { color: var(--fire-big); }
-.fire[data-still] > .f { animation: none; }
-.fire:not([data-lit]) .glint { display: none; }
-.fire > .n { position: absolute; inset: 0; overflow: visible; color: var(--ink-3); --rim: var(--off); }
-/* deeper than the small flames, so the white number on it can be read, and one with its outline, so the number is made of fire */
-.fire[data-struck] > .n { color: #fff; --rim: var(--fire-big); }
-.fire[data-struck] > .n > g { transform-box: fill-box; transform-origin: 50% 80%; animation: land 260ms linear both; }
-.fire > .ringed { position: absolute; left: 50%; top: 78%; width: 100%; aspect-ratio: 1; margin: -50% 0 0 -50%; border-radius: 50%; border: 10px solid var(--fire-edge); animation: ringed 300ms var(--out) both; pointer-events: none; }
-@keyframes ringed { from { transform: scale(0.35); opacity: 0.95; } to { transform: scale(2.1); opacity: 0; } }
-@keyframes ignite {
-  0%, 19% { transform: none; animation-timing-function: cubic-bezier(0.5, 0, 0.6, 1); }
-  28% { transform: scale(1.2, 0.72); animation-timing-function: cubic-bezier(0.1, 0.7, 0.3, 1); }
-  46% { transform: translateY(-40%) scale(0.88, 1.17); animation-timing-function: ease-in-out; }
-  58% { transform: translateY(-43%) scale(1, 1) rotate(5deg); animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.6); }
-  68% { transform: scale(0.84, 1.22); animation-timing-function: step-end; }
-  68.3% { transform: scale(1.36, 0.6); animation-timing-function: linear; }
-  74% { transform: scale(1.3, 0.64); animation-timing-function: cubic-bezier(0.2, 0.8, 0.4, 1); }
-  84% { transform: scale(0.88, 1.2); animation-timing-function: ease-in-out; }
-  93% { transform: scale(1.04, 0.96); }
-  100% { transform: none; }
-}
-.fire[data-struck] ~ h1 { color: var(--cheer); }
+/* a number big enough to be the screen */
+.huge { display: block; --row: calc(var(--big) * 0.88); font: 800 var(--big)/var(--row) var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.05em; margin-left: calc(var(--big) * -0.035); --hue-ink: var(--go); }
+.under { font: 800 min(30px, 3.9cqh)/1.2 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.018em; }
+.head { font: 800 min(27px, 3.6cqh)/1.24 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.02em; text-wrap: balance; }
+.fact { flex: 1; font: 400 16px/22px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
+.fact > b { display: block; font: 800 min(30px, 4cqh)/1.14 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.015em; }
+/* he stands on the end of what they said; on a short phone he comes up beside the number to make room */
+.perch { position: relative; z-index: 1; align-self: flex-end; width: fit-content; margin: 0 -8px calc(min(96px, 11cqh) * -0.2) 0; }
+@container (max-height: 700px) { .perch { margin-top: -5cqh; } }
+@container (max-height: 600px) { .perch { margin-top: -9cqh; } }
+/* he reads the recording once through, first word to last */
+.reads { position: absolute; top: -10px; bottom: -10px; left: 0; width: 2px; border-radius: 1px; background: var(--ink); animation: reads var(--ms) linear both; }
+@keyframes reads { from { left: 0; } to { left: 100%; } }
 
 /* what he says grows out of him: from the tail, and it goes as one thing */
 .grow > .bub { animation: grow 300ms cubic-bezier(0.3, 1.45, 0.5, 1) var(--late, 0ms) both; }
@@ -422,6 +361,26 @@
 .slide[data-out] { animation: slide-out 240ms cubic-bezier(0.6, 0, 0.9, 0.5) 0ms both; }
 @keyframes slide-out { to { transform: translateX(-130px); opacity: 0; } }
 .slide .rise { animation: none; }
+
+/* the way in: a real sentence, and every um in it caught as it lands */
+.pitch { font: 800 min(41px, 10.4cqw, 5.4cqh)/1.42 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.022em; }
+.pitch > span { display: inline-block; white-space: pre; animation: word-in 170ms var(--out) both; animation-delay: calc(var(--i) * 118ms + 380ms); }
+.pitch mark { position: relative; isolation: isolate; display: inline-block; margin-left: -8px; padding: 0 8px 0.05em; border-radius: 9px; background: none; color: inherit; }
+.pitch mark::before { content: ""; position: absolute; inset: 0.08em 0; z-index: -1; border-radius: inherit; background: var(--um); animation: caught 190ms var(--out) both; animation-delay: calc(var(--i) * 118ms + 560ms); transform-origin: 0 50%; }
+.pitch mark > em { font-style: normal; animation: turn-pink 1ms linear both; animation-delay: calc(var(--i) * 118ms + 600ms); }
+.pitch mark > b { position: absolute; top: -0.16em; right: -11px; width: 22px; height: 22px; border-radius: 50%; background: var(--pink); color: #fff; font: 800 13px/22px var(--font-lexend), system-ui, sans-serif; letter-spacing: 0; text-align: center; animation: land 215ms linear both; animation-delay: calc(var(--i) * 118ms + 640ms); }
+@keyframes caught { from { transform: scaleX(0); } }
+@keyframes turn-pink { to { color: var(--um-ink); } }
+
+/* the wait: topics going by, slowing down on the one they will get */
+.wheel { position: relative; height: 216px; overflow: hidden; }
+.wheel > p { position: absolute; left: 24px; right: 24px; top: 88px; height: 40px; font: 800 28px/40px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.018em; white-space: nowrap; transform-origin: 0 50%; will-change: transform; }
+@container (max-width: 350px) { .wheel > p { font-size: 24px; left: 18px; } }
+
+/* something that happened while you were doing something else: flat, over the tabs, and it goes by itself */
+.note { position: absolute; left: 14px; right: 14px; bottom: calc(100% + 14px); z-index: 4; display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 2px solid var(--edge); border-radius: 16px; background: var(--ground); animation: note 4400ms both; }
+.note b { display: block; font: 700 17px/22px var(--font-lexend), system-ui, sans-serif; } .note small { font: 400 15px/21px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
+@keyframes note { 0% { transform: translateY(150%); animation-timing-function: var(--move); } 9%, 92% { transform: none; animation-timing-function: cubic-bezier(0.6, 0, 0.9, 0.5); } 100% { transform: translateY(150%); } }
 
 /* arriving, once, and quietly */
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }

@@ -30,15 +30,15 @@ And information has no box: rows, lists and numbers stand straight on the ground
 
 | # | Decision | Why | Breaks |
 |---|---|---|---|
-| 1 | The button is blue (`--go` #2b66ff) | Orange was passed over in four forms (#459). Blue leaves Demos as the only warm thing on a screen. White on it is 4.7:1; Duolingo's green is 2.1:1 | #459 "the tap has no colour of its own" |
+| 1 | **The accent is orange, buttons included**: `--go` #f5600a, white words at 19 bold | Timothy, 23 Dec: "the accent colour needs to stay orange." This is his own orange (#528, "a nice orange, clean orange color, white text"); what he called ugly in November was the muddy #c67139 on a flat pill. Demos and the buttons are one family, as Duo and green are. White on it is 3.2:1, enough for a word at 19 bold and nothing smaller, so small words are `--go-ink` #b83e00 on the ground or the tint. I first proposed blue; he turned it down | #459 "the tap has no colour of its own" |
 | 2 | Demos is the flat vector rig (`components/demos`) everywhere | #843: the furry art read as AI-made and cost trust; "Duolingo style buddy, 2 but 3d layers". One rig, so a pose is the same parts moved, and he can blink, talk and listen. His ears and tail rings are peach, not cream, so his outline holds on white | #298, #316, #555's art (the character stays), DESIGN "pictures" |
 | 3 | Today and Lessons are one **road**; tabs are Road, Games, Log, You | They are two systems today: Today files `topic:<id>`, lessons count only `lesson:<id>:<n>`, so someone who only taps Start stays on 0 of 45. The winding path was his own ask in August | #275 five tabs, #393 Today's card, #257 and #269's list |
 | 4 | On the road, today's practice **is** the next practice of the lesson you are on. Its card is always open; any other stop's card floats over the road, so nothing you tap ever moves | One thing to do next, one tap to start it. The unit order is the focus first, then the weakest trait, so the road still answers the numbers | `todayHref`, the reminder, Cmd-K, #489, #431 |
 | 5 | Nothing on the road is locked | #257, #269. Ahead is tinted in its unit's colour, never grey | none |
 | 6 | First recording before the account; "Later" once; the second recording needs one | Duolingo's order, his ask. The guest path is already built and was walked end to end in the audit | #410 |
 | 7 | The practice interview (the room) leaves the first run and becomes a stop in Games | It cannot be the first screen of a flow that is Duolingo's. Every word of it stays | #475, #497 |
-| 8 | Results are one thing a screen: the score, what he heard, then the streak | Duolingo's pacing, and each screen is lighter than the glance. The word ceilings stay as the budget for the whole run of screens. The Ethos number has the whole width at 48, because the numbers are the product. The three stars stay the moment they are now: over his raised paws, each on its own note and its own haptic, one line saying what each was for (#504, and Timothy, 14 Dec: "I need haptics on every YAY moment") | #427 one glance |
-| 9 | Button words are capitals; nothing else but eyebrows and stat tabs is | It makes the button its own kind of thing at a glance | DESIGN principle 4 |
+| 8 | Results are one thing a screen: the score, what he heard, then the streak | Duolingo's pacing, and each screen is lighter than the glance. The word ceilings stay as the budget for the whole run of screens. The number stands on the ground at 84 in the accent, because the numbers are the product, and under it is the recording itself, drawn as a wave with each um in pink where it was said. No cards: three cards with a coloured tab is Duolingo's lesson complete. The three stars stay the moment they are now: over his raised paws, each on its own note and its own haptic, one line saying what each was for (#504, and Timothy, 14 Dec: "I need haptics on every YAY moment") | #427 one glance |
+| 9 | Button words are written the way he would say them: sentence case, Lexend 800 19/24 | Capitals were Duolingo's voice, and at 15 they could not wear white on orange. Eyebrows are the only capitals left | none |
 | 10 | Sound and haptics stay the app's own kit, moved to the new moments | Duolingo's keys are silent and its sounds are all in one key; so is ours (D major). Demos keeps the blip under his words (#501, "it needs more pop in the text sound"), and says nothing while a mic is open | the haptic on release |
 
 ## 3. The system
@@ -47,7 +47,7 @@ The source is `components/press/press.css`, measured against `research/SYSTEM.md
 
 | Part | Geometry | Owner |
 |---|---|---|
-| Key | 44 face + 4 lip, corner 12, Lexend 800 15/20 capitals +0.045em, full width inside 16 gutters | `Key` |
+| Key | 44 face + 4 lip, corner 12, orange, white Lexend 800 19/24 in sentence case, full width inside 16 gutters | `Key` |
 | Second key | the ground's colour, 2px edge, 2 more at the foot, 48 in all | `Key tone="plain"` |
 | Text key | words only, in the 48 slot under the main key, 8 between them | `Key tone="quiet"` |
 | Busy key | down, in its own colour, three dots | `Key busy` |
@@ -56,7 +56,7 @@ The source is `components/press/press.css`, measured against `research/SYSTEM.md
 | Switch | a key on a rail: 56 x 32, the knob has the lip | `.switch` |
 | Road stop | 70 x 57 on an 8px lip, ring of three | `.node` |
 | Unit banner | one key, 4px lip; it opens how to do the unit | `.banner` |
-| Record | 132 x 122 on a 9px lip, a mic on it; latches half way down while it is live, still on a lip because it can be pressed | `.rec` |
+| Record | 132 x 122 on a 9px lip, a mic on it, orange like everything you press; while it is live it latches half way down and turns red, the only red key there is | `.rec` |
 | Card, bubble | 2px even edge, corner 15 to 16, no lip | `.flat`, `Bubble` |
 | Bar | 16 tall, one light stripe | `Meter` |
 | Verdict panel | the colour slides up **behind** the key; the key changes its word and never moves | `Panel` |

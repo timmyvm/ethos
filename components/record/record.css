@@ -1,7 +1,7 @@
 /* The record (Disc.tsx, lib/record.ts). Its colours are the same in the light and in the dark, because vinyl is. */
 .rc {
-  --cut-pink: #ff4d90; --cut-blue: #4b86ff; --cut-amber: #ffb02e; --cut-leaf: #2ecb75; --cut-violet: #a672ff;
-  --cut-pink-lo: #dc477f; --cut-blue-lo: #4377df; --cut-amber-lo: #db9a2b; --cut-leaf-lo: #2bb169; --cut-violet-lo: #9367e2;
+  --cut-pink: #ff4d90; --cut-blue: #4b86ff; --cut-amber: #ffb02e; --cut-leaf: #2ecb75; --cut-violet: #a672ff; --cut-cream: #f3dcc3;
+  --cut-pink-lo: #dc477f; --cut-blue-lo: #4377df; --cut-amber-lo: #db9a2b; --cut-leaf-lo: #2bb169; --cut-violet-lo: #9367e2; --cut-cream-lo: #c9b49d;
   --arm: #ece7e3; --arm-lo: #bdb5af;
   /* as wide as there is room for in a box of any shape, with his head over the top of it: --w is its width and --u one unit of the grid */
   --w: min(100cqw - 16px, (100cqh - 14px) / 1.22); --u: calc(var(--w) / 400);

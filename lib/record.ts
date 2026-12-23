@@ -31,8 +31,8 @@ export interface Spoken {
   /** how loud each slot was, 0 to 1, where that was kept; otherwise it is made up from the pauses */
   loud?: readonly number[];
 }
-/** the colour a groove is cut in: the skill that recording was for, and never where it happens to lie */
-export type Hue = "pink" | "blue" | "amber" | "leaf" | "violet";
+/** the colour a groove is cut in: the skill that recording was for, and never where it happens to lie. Cream is for no skill: a topic, a game, the boss, anything from before there were lessons. */
+export type Hue = "pink" | "blue" | "amber" | "leaf" | "violet" | "cream";
 export interface Groove extends Spoken { bars: number[]; nicks: number[]; hue: Hue }
 
 /** Seeded and steady, so a person's record is the same record every time it is drawn. */

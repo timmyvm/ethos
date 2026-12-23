@@ -1,0 +1,69 @@
+/* The record (Disc.tsx, lib/record.ts). Its colours are the same in the light and in the dark, because vinyl is. */
+.rc {
+  --cut-pink: #ff4d90; --cut-blue: #4b86ff; --cut-amber: #ffb02e; --cut-leaf: #2ecb75; --cut-violet: #a672ff;
+  --cut-pink-lo: #9c3a5f; --cut-blue-lo: #35548f; --cut-amber-lo: #94692a; --cut-leaf-lo: #2a7a4f; --cut-violet-lo: #67498f;
+  --arm: #ece7e3; --arm-lo: #bdb5af;
+  /* as wide as there is room for in a box of any shape, with his head over the top of it: --w is its width and --u one unit of the grid */
+  --w: min(100cqw - 16px, (100cqh - 14px) / 1.16); --u: calc(var(--w) / 400);
+  position: relative; width: var(--w); height: calc(var(--w) * 0.95 + 12px);
+}
+/* what it stands in, and how it knows how big to be */
+.rc-deck { flex: 1 1 0; min-height: 0; container-type: size; display: grid; place-items: end center; }
+.rc-disc { --depth: 12px; position: absolute; inset: 0 0 auto; width: 100%; aspect-ratio: 400 / 380; border-radius: 50%; background: var(--go); box-shadow: 0 var(--depth) 0 var(--go-lip); color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: none; user-select: none; -webkit-user-select: none; transition: transform var(--ready-ms) var(--let-go), box-shadow var(--ready-ms) var(--let-go); }
+.rc-disc[data-down], .rc-disc[data-low], .rc-disc[data-still] { transform: translateY(var(--depth)); box-shadow: 0 0 0 var(--go-lip); transition: none; }
+/* a picture of one: nothing happens on it, so it has no lip. It is the key, still down, until they are home. */
+.rc-disc[data-still] { cursor: default; }
+.rc-disc[data-ready] { transition: transform var(--ready-ms) var(--ready), box-shadow var(--ready-ms) var(--ready); }
+.rc-disc:focus-visible { outline: 3px solid var(--go); outline-offset: 5px; }
+.rc-disc > * { pointer-events: none; }
+.rc-face { position: absolute; left: 0; top: 50%; width: 100%; aspect-ratio: 1; transform: translateY(-50%) scaleY(0.95); }
+.rc-layer, .rc-spin { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.rc-spin { transform: rotate(var(--spin, 0deg)); }
+/* a finger is turning it: it has come back up under it, and he has lifted the needle clear */
+.rc-disc[data-turning] { transform: none; box-shadow: 0 var(--depth) 0 var(--go-lip); transition: transform var(--let-go-ms) var(--let-go), box-shadow var(--let-go-ms) var(--let-go); cursor: grabbing; }
+.rc:has(.rc-disc[data-turning]) .rc-arm { transform: translateY(-9px); }
+/* he is leaning on it, so when it goes down he goes with it */
+.rc-him, .rc-arm { transition: transform var(--ready-ms) var(--out); }
+.rc:has(.rc-disc[data-down]:not([data-turning])) :is(.rc-him, .rc-arm), .rc:has(.rc-disc[data-low]) :is(.rc-him, .rc-arm), .rc:has(.rc-disc[data-still]) :is(.rc-him, .rc-arm) { transform: translateY(8px); transition: none; }
+.rc[data-duck]:has(.rc-disc[data-still]) .rc-him { transform: translateY(calc(var(--u) * 66)); transition: transform 120ms cubic-bezier(0.5, 0, 0.9, 0.6); }
+.rc[data-cutting]:not([data-duck]):has(.rc-disc[data-still]) .rc-him { transition: transform 280ms cubic-bezier(0.34, 1.5, 0.64, 1); }
+
+.rc-him { position: absolute; left: calc(var(--u) * 212); top: calc(var(--u) * -83); width: calc(var(--u) * 158); pointer-events: none; }
+/* his arms are drawn with the record, one paw on the microphone and one on the edge */
+.rc-him :is(.d-arm-l, .d-arm-r) { display: none; }
+.rc-arm { position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 400 / 380; overflow: visible; pointer-events: none; }
+.rc-swing { transition: transform var(--move-ms) var(--move); }
+.rc-arm[data-up] { transform: translateY(-4px); }
+
+/* the next one, waiting, in the recorder's own dots */
+.rc-next { animation: rc-next 2.8s ease-in-out infinite alternate; }
+@keyframes rc-next { from { opacity: 0.62; } to { opacity: 1; } }
+/* on the page it is the line from the score, pink ums and all; on the vinyl it is the colour of what it was for, and the ums are white */
+.rc-talk { stroke: var(--hue); transition: stroke 260ms; }
+.rc-ums { stroke: #fff; transition: stroke 260ms; }
+.rc[data-phase="flat"] .rc-talk { stroke: var(--go-edge); }
+.rc[data-phase="flat"] .rc-ums { stroke: var(--pink); }
+.rc-new[data-on] { animation: rc-on 420ms linear; transform-origin: 50% 50%; }
+.rc-new[data-on] .rc-talk { animation: rc-white 420ms linear; }
+@keyframes rc-on { 0% { transform: scale(1.03); } 30% { transform: scale(1.02); } 100% { transform: none; } }
+@keyframes rc-white { 0%, 18% { stroke: #fff; } }
+/* full: the gold goes round it once, out from the needle, over everything that was cut */
+.rc-leaf[data-in] { animation: rc-leaf 900ms cubic-bezier(0.45, 0.05, 0.35, 1) 520ms both; -webkit-mask: conic-gradient(from 100deg, #000 calc(var(--gone) * 1turn), transparent 0); mask: conic-gradient(from 100deg, #000 calc(var(--gone) * 1turn), transparent 0); }
+@property --gone { syntax: "<number>"; inherits: false; initial-value: 1; }
+@keyframes rc-leaf { from { --gone: 0; } to { --gone: 1; } }
+.rc-shock { position: absolute; inset: 0; border-radius: 50%; border: 5px solid #fff; animation: rc-shock 320ms linear both; }
+@keyframes rc-shock { from { transform: scale(var(--r)); opacity: 0.75; } to { transform: none; opacity: 0; } }
+
+.rc-paper { position: absolute; inset: 35%; border-radius: 50%; background: var(--go); }
+.rc-paper::after { content: ""; position: absolute; inset: 4.5%; border-radius: 50%; border: 1.5px solid rgb(255 255 255 / 0.42); }
+.rc-label { position: absolute; inset: 0; display: grid; place-items: center; font: 800 calc(var(--u) * 24)/1.12 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; }
+.rc-label > span { display: grid; justify-items: center; gap: calc(var(--u) * 2); }
+.rc-label .mic { width: calc(var(--u) * 40); height: calc(var(--u) * 40); }
+.rc-label > b { font-size: calc(var(--u) * 52); line-height: 1; letter-spacing: -0.03em; animation: land 260ms linear both; }
+
+/* the ones that went gold: the newest looks out from behind this one, and pressing it opens the shelf */
+.rc-gold { position: absolute; left: calc(var(--u) * -4); top: calc(var(--u) * -30); width: calc(var(--u) * 260); aspect-ratio: 400 / 380; border-radius: 50%; -webkit-tap-highlight-color: transparent; transition: transform var(--let-go-ms) var(--let-go); }
+button.rc-gold { cursor: pointer; }
+.rc-gold[data-down] { transform: translateY(4px); transition: none; }
+.rc-gold > i { position: absolute; inset: 0; border-radius: 50%; background: #ffc21a; box-shadow: inset 0 0 0 calc(var(--u) * 2.6) #e9a400; transform: translate(calc(var(--u) * 2.2 * var(--k)), calc(var(--u) * -7.5 * var(--k))); }
+.rc-gold > svg { position: relative; transform: scaleY(0.95); transform-origin: 50% 0; }

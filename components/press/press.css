@@ -377,6 +377,22 @@
 .wheel > p { position: absolute; left: 24px; right: 24px; top: 88px; height: 40px; font: 800 28px/40px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.018em; white-space: nowrap; transform-origin: 0 50%; will-change: transform; }
 @container (max-width: 350px) { .wheel > p { font-size: 24px; left: 18px; } }
 
+/* where they are and the one thing to want next, under the record: it takes you to the lessons, so it is flat */
+.feel { --cut-dot-pink: #ff4d90; --cut-dot-blue: #3f7dff; --cut-dot-amber: #ffab1f; --cut-dot-leaf: #23bd69; --cut-dot-violet: #9a63ff; }
+.up-next { display: flex; align-items: center; gap: 12px; width: calc(100% + 12px); min-height: 52px; margin: 0 -6px; padding: 4px 6px; border-radius: 12px; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.up-next[data-down] { background: var(--well); }
+.up-next > i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
+.up-next b { display: block; font: 700 17px/22px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.004em; }
+.up-next small { display: block; font: 400 16px/22px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
+.up-next > svg { flex: none; margin-left: auto; }
+/* the five skills at the top of the lessons: a small record each, with as much of it cut as is done */
+.cut-tab { flex: 1 1 0; min-width: 0; display: grid; justify-items: center; align-content: center; gap: 6px; height: 82px; border-radius: 14px; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cut-tab > svg { width: 44px; height: 44px; transition: transform var(--let-go-ms) var(--let-go); }
+.cut-tab > small { font: 400 13px/16px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
+.cut-tab[aria-selected="true"] { background: color-mix(in oklab, var(--cut) 16%, var(--ground)); }
+.cut-tab[aria-selected="true"] > small { font-weight: 700; color: var(--ink); }
+.cut-tab[data-down] > svg { transform: scale(0.9); transition: none; }
+
 /* something that happened while you were doing something else: flat, over the tabs, and it goes by itself */
 .note { position: absolute; left: 14px; right: 14px; bottom: calc(100% + 14px); z-index: 4; display: flex; align-items: center; gap: 14px; padding: 12px 14px; border: 2px solid var(--edge); border-radius: 16px; background: var(--ground); animation: note 4400ms both; }
 .note b { display: block; font: 700 17px/22px var(--font-lexend), system-ui, sans-serif; } .note small { font: 400 15px/21px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }

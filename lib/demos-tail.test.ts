@@ -4,7 +4,7 @@ import { COILED, ROUND, comeOut, newest, reach, side, tailMarkup } from "@/compo
 const GOLD = "#FFC21A";
 const BUFF = "#FBCFA2";
 const count = (svg: string, paint: string) => svg.split(`fill="${paint}"`).length - 1;
-const shapes = { round: ROUND, side: side(393, 560, 1) };
+const shapes = { round: ROUND, side: side(393, 560, 1, 105) };
 
 describe("his tail is the days in a row", () => {
   for (const [name, shape] of Object.entries(shapes)) {
@@ -46,6 +46,16 @@ describe("his tail is the days in a row", () => {
     expect(reach(365)).toBeGreaterThan(reach(100));
     // small enough to still see him in the middle of a year of it
     expect(reach(365)).toBeLessThan(900);
+  });
+
+  it("grows out of him on every phone, never beside him", () => {
+    for (const [w, k] of [[320, 0.7], [375, 0.82], [393, 1], [430, 1]] as const) {
+      const cx = (186 * k) / 2 + 12;
+      const svg = tailMarkup(side(w, 480, k, cx), 6, "t");
+      // the first thing drawn is the shade of its root, which starts behind the middle of him
+      const [x] = /M(-?[\d.]+) /.exec(svg)!.slice(1).map(Number);
+      expect(Math.abs(x - cx), `${w} wide`).toBeLessThan(24 * k);
+    }
   });
 
   it("goes up the side of the phone, and by the twelfth day it is near the top of it", () => {

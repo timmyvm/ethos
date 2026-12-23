@@ -41,9 +41,13 @@ export const Wordmark = ({ size, color }: { size: number | string; color: string
   <span aria-hidden="true" style={{ font: `800 ${typeof size === "number" ? `${size}px` : size}/1.08 var(--font-lexend)`, letterSpacing: "-0.035em", color }}><span style={{ letterSpacing: "0.005em" }}>e</span>th<span style={{ letterSpacing: "0.015em" }}>o</span>s</span>
 );
 
-/** The app's icon: all of his head, as a thing you could pick up, on a ground that is not his own colour, with a mic up at his mouth. */
-export const AppIcon = ({ size }: { size: number }) => (
-  <span aria-hidden="true" className="icon" style={{ position: "relative", display: "block", flex: "none", width: size, height: size, borderRadius: size * 0.225, background: "#fff0dc", overflow: "hidden" }}>
-    <span style={{ position: "absolute", left: size * -0.115, top: size * 0.12 }}><Demos pose="mic" size={size * 1.23} idle={false} /></span>
-  </span>
-);
+/** The app's icon: all of his head, as a thing you could pick up, on the accent, with a cream line round him so his outline holds at 29 pixels, and a mic up at his mouth. */
+const LINE = "#fff3e3";
+export const AppIcon = ({ size }: { size: number }) => {
+  const r = Math.max(0.6, size * 0.012);
+  return (
+    <span aria-hidden="true" style={{ position: "relative", display: "block", flex: "none", width: size, height: size, borderRadius: size * 0.225, background: "#f5600a", overflow: "hidden" }}>
+      <span style={{ position: "absolute", left: size * -0.14, top: size * 0.1, filter: [[r, 0], [-r, 0], [0, r], [0, -r]].map(([x, y]) => `drop-shadow(${x}px ${y}px 0 ${LINE})`).join(" ") }}><Demos pose="mic" days={-1} size={size * 1.3} idle={false} /></span>
+    </span>
+  );
+};

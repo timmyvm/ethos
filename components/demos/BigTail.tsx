@@ -10,7 +10,7 @@ const SWAY_MS = 1500;
  * up the side of the phone. One more day shoots out of the end of it, the whole
  * of it swings with the weight, and settles. He is drawn over its root.
  */
-export function BigTail({ days, w, feet, k }: { days: number; /** the width of what it lies in, and where the floor is */ w: number; feet: number; /** his size against 186 */ k: number }) {
+export function BigTail({ days, w, feet, k, cx }: { days: number; /** the width of what it lies in, and where the floor is */ w: number; feet: number; /** his size against 186, and the middle of him */ k: number; cx: number }) {
   const uid = `b${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   const svg = useRef<SVGSVGElement>(null);
   const spark = useRef<HTMLSpanElement>(null);
@@ -18,7 +18,7 @@ export function BigTail({ days, w, feet, k }: { days: number; /** the width of w
   useLayoutEffect(() => {
     const el = svg.current;
     if (!el) return;
-    const rest = side(w, feet, k);
+    const rest = side(w, feet, k, cx);
     el.innerHTML = tailMarkup(rest, days, uid);
     const before = had.current;
     had.current = days;
@@ -32,13 +32,13 @@ export function BigTail({ days, w, feet, k }: { days: number; /** the width of w
       const p = Math.min(1, ms / SWAY_MS);
       /* it swings back with the push, and dies away */
       const sway = Math.sin(p * Math.PI * 5) * (1 - p) ** 2 * 0.62 * k;
-      moveTail(el, side(w, feet, k, sway), out < 1 ? before + Math.max(0.03, comeOut(out)) : days, days, true);
+      moveTail(el, side(w, feet, k, cx, sway), out < 1 ? before + Math.max(0.03, comeOut(out)) : days, days, true);
       if (p < 1) raf = requestAnimationFrame(step);
     };
     step(t0);
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
-  }, [days, w, feet, k, uid]);
+  }, [days, w, feet, k, cx, uid]);
   return (
     <>
       <svg ref={svg} width={w} height={feet + 60} style={{ position: "absolute", left: 0, top: 0, overflow: "visible" }} aria-hidden="true" />

@@ -2,14 +2,15 @@
 
 /**
  * The feel prototype: the introduction, a first recording, its score, the first
- * layer of the floor, the first stripe on his tail, the home, and the states
+ * groove on their record, the first stripe on his tail, the home, and the states
  * around them, built from components/press, components/demos and
- * components/floor and nothing else.
+ * components/record and nothing else.
  *
  * Its flow, layout and pacing are Duolingo's on purpose (Timothy asked for
  * that). Its pictures, props and words are Ethos's, and three of them run the
- * whole way through: the line (dots that turn into your voice), the floor
- * (every recording is a layer he stands on), and his tail (a stripe a day).
+ * whole way through: the line (dots that turn into your voice), the record
+ * (that line, bent round into a groove, and the key you press to make the next)
+ * and his tail (a stripe a day).
  *
  * It touches no account, no microphone and no server: the recording is acted
  * and its numbers are examples. The sounds and haptics are the app's own kit
@@ -19,21 +20,20 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Demos } from "@/components/demos/Demos";
-import { Floor } from "@/components/floor/Floor";
-import { Tape, art } from "@/components/press/art";
+import { Single, art } from "@/components/press/art";
 import { attachPress } from "@/components/press/engine";
 import { Line, SLOTS } from "@/components/press/Line";
 import { Choices, Key, Sheet, still, type Option } from "@/components/press/parts";
 import { Walk, type WalkStep } from "@/components/press/Walk";
+import { Disc } from "@/components/record/Disc";
 import { AGE_FLOOR, AGE_STOP } from "@/lib/age-gate";
 import { haptic } from "@/lib/haptics";
 import { playPick, unlockIntroSound } from "@/lib/intro-sound";
-import { acted } from "./floors";
-import { Home, LIVES, Tabs, You } from "./Home";
+import { Home, LIVES, Tabs, You, recordAt } from "./Home";
 import { AppIcon, TOP, Wordmark } from "./pieces";
 import { Recorder } from "./Recorder";
-import { Days, Laid, READ_MS, Read, Results, Save } from "./Results";
-import { TAKES, barsOf, clock, layerOfTake, type Take } from "./takes";
+import { Cut, Days, READ_MS, Read, Results, Save } from "./Results";
+import { TAKES, barsOf, clock, grooveOfTake, type Take } from "./takes";
 import "@/components/press/press.css";
 
 /* ------------------------------------------------------------- the words */
@@ -65,15 +65,15 @@ const DAILY: Option[] = [
   { id: "1", label: "1 minute", aside: "a good answer" }, { id: "2", label: "2 minutes", aside: "a toast" }, { id: "3", label: "3 minutes", aside: "a pitch" },
 ];
 const STARTS = (level?: string): Option[] => [
-  { id: "easy", label: TAKES.easy.short, note: "Easy. Breakfast counts.", art: art.tape("0:30"), his: level !== "often" },
-  { id: "level", label: TAKES.level.short, note: "Real. You have to pick a side.", art: art.tape("1:00", "pink"), his: level === "often" },
+  { id: "easy", label: TAKES.easy.short, note: "Easy. Breakfast counts.", art: art.single("0:30"), his: level !== "often" },
+  { id: "level", label: TAKES.level.short, note: "Real. You have to pick a side.", art: art.single("1:00", "pink"), his: level === "often" },
 ];
 const WEEK = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 type Step =
   | "splash" | "landing" | "young" | "hello" | "quick" | "goal" | "building" | "level" | "pains" | "age" | "routine" | "daily" | "projection"
-  | "remind" | "months" | "start" | "ready" | "record" | "scoring" | "score" | "read" | "laid" | "days" | "save" | "home" | "settings";
-const ORDER: Step[] = ["splash", "landing", "hello", "quick", "goal", "building", "level", "pains", "age", "routine", "daily", "projection", "remind", "months", "start", "ready", "record", "scoring", "score", "read", "laid", "days", "save", "home"];
+  | "remind" | "months" | "start" | "ready" | "record" | "scoring" | "score" | "read" | "cut" | "days" | "save" | "home" | "settings";
+const ORDER: Step[] = ["splash", "landing", "hello", "quick", "goal", "building", "level", "pains", "age", "routine", "daily", "projection", "remind", "months", "start", "ready", "record", "scoring", "score", "read", "cut", "days", "save", "home"];
 /** The line opens with a few bars up and takes the rest in equal steps, and he never says how many are left. */
 const BARRED: Step[] = ["goal", "level", "pains", "age", "routine", "daily", "projection", "remind", "months", "start"];
 const fill = (s: Step) => (BARRED.includes(s) ? 0.1 + (BARRED.indexOf(s) * 0.86) / BARRED.length : undefined);
@@ -101,6 +101,8 @@ export function Feel({ first = "splash", dark = false, day = 1 }: { first?: Step
   const [left, setLeft] = useState(14);
   const [on_, setDay] = useState(day);
   useEffect(() => setDay(day), [day]);
+  /** recordings made here from the home, on top of the example life of that day */
+  const [made, setMade] = useState(0);
   /** a topic chosen on the home */
   const [topic, setTopic] = useState<string>();
   /** outside the walk, one screen gives way to the next behind a key that stays down */
@@ -121,7 +123,13 @@ export function Feel({ first = "splash", dark = false, day = 1 }: { first?: Step
   const go = useCallback((to: Step) => { setPopup(null); setStep(to); }, []);
   /* Under 16 stops here, before any recording (lib/age-gate.ts). */
   const young = age[0] === "u16";
-  const next = useCallback(() => setStep((s) => (s === "age" && young ? "young" : s === "young" ? "landing" : ORDER[Math.min(ORDER.length - 1, ORDER.indexOf(s) + 1)])), [young]);
+  /* Somebody who came from the home has a profile already, and one stripe a day is all there is. */
+  const next = useCallback(() => setStep((s) => {
+    if (s === "age" && young) return "young";
+    if (s === "young") return "landing";
+    if (!walked.current && (s === "days" || (s === "cut" && made > 1))) return "home";
+    return ORDER[Math.min(ORDER.length - 1, ORDER.indexOf(s) + 1)];
+  }), [young, made]);
   /** pressed with a keyboard: the next screen's key takes the focus the last one is about to lose */
   const keyed = useRef(false);
   useEffect(() => {
@@ -144,13 +152,25 @@ export function Feel({ first = "splash", dark = false, day = 1 }: { first?: Step
   }, [step, on, next]);
 
   const one = (set: (v: string[]) => void) => (id: string) => { playPick(); set([id]); setBeat((b) => b + 1); };
+  /* The home on another day: it goes there layer by layer, so it has to be on the screen first. */
+  const now = useRef(step);
+  now.current = step;
+  const showDay = useCallback((d: number) => {
+    setMade(0);
+    walked.current = false;
+    if (now.current === "home") return setDay(d);
+    go("home");
+    window.setTimeout(() => setDay(d), 620);
+  }, [go]);
+  useEffect(() => { if (step === "goal") { setDay(1); setMade(0); } }, [step]);
+
   const take: Take = walked.current && begin[0] !== "level" ? "easy" : "level";
-  const layer = useMemo(() => layerOfTake(take), [take]);
-  const alone = useMemo(() => [layer], [layer]);
+  const groove = useMemo(() => grooveOfTake(take), [take]);
   const lastPain = PAINS.find((p) => p.id === pains.at(-1));
   const minutes = Number(daily[0] ?? 2);
-  /** one click of the counter for every question that has an answer */
-  const count = [goal, level, pains, age, daily, begin].filter((v) => v.length > 0).length;
+  /** One click of the counter for every question behind them, and one for this one when it has an answer. */
+  const answers: Partial<Record<Step, string[]>> = { goal, level, pains, age, daily, start: begin };
+  const count = ASKED.filter((s) => ORDER.indexOf(s) < ORDER.indexOf(step)).length + (answers[step]?.length ? 1 : 0);
 
   const q = (id: Step, o: Omit<WalkStep, "id" | "at" | "pose" | "bar">): WalkStep => ({ id, at: "corner", pose: "count", bar: fill(id), count, ...o });
   const walk: Partial<Record<Step, WalkStep>> = {
@@ -180,22 +200,25 @@ export function Feel({ first = "splash", dark = false, day = 1 }: { first?: Step
     ready: { id: "ready", at: "middle", pose: "mic", say: begin[0] === "level" ? "One question, one minute.\nLet's find your number." : "The first one's never perfect.\nThat's why I count from it.", cta: "Let's hear it" },
   };
   const here = walk[step];
-  const life = LIVES[on_] ?? LIVES[1];
+  const base = LIVES[on_] ?? LIVES[1];
+  const life = useMemo(() => (made ? { recordings: base.recordings + made, days: base.days + 1, score: base.score + 9 } : base), [base, made]);
+  const mine = walked.current || made ? groove : undefined;
+  const record = useMemo(() => recordAt(life.recordings, groove), [life.recordings, groove]);
   const tabbed = step === "home" || step === "settings";
-  const tabs = tabbed ? <Tabs at={step === "settings" ? "you" : "floor"} onTab={(to) => go(to === "you" ? "settings" : "home")} /> : null;
+  const tabs = tabbed ? <Tabs at={step === "settings" ? "you" : "today"} onTab={(to) => go(to === "you" ? "settings" : "home")} /> : null;
 
   let screen: ReactNode;
   if (step === "splash") screen = <Splash />;
   else if (step === "landing") screen = <Landing onStart={on} onLogin={() => go("home")} going={going} />;
   else if (here) screen = <Walk step={here} beat={beat} onNext={step === "ready" ? on : next} onBack={back} />;
-  else if (step === "record") screen = <Recorder key={take} take={take} topic={topic} held={popup === "leave"} silent={popup === "silent"} left={walked.current ? undefined : 3} onStart={() => setPopup(null)} onDone={next} onLeave={(s) => { if (s < 1) return go("home"); setLeft(s); setPopup("leave"); }} />;
+  else if (step === "record") screen = <Recorder key={take} take={take} topic={topic} held={popup === "leave"} silent={popup === "silent"} left={walked.current ? undefined : 3} onStart={() => setPopup(null)} onDone={() => { if (!walked.current) setMade((m) => m + 1); next(); }} onLeave={(s) => { if (s < 1) return go("home"); setLeft(s); setPopup("leave"); }} />;
   else if (step === "scoring" || step === "score") screen = <Results key="results" take={take} scored={step === "score"} onNext={on} />;
   else if (step === "read") screen = <Read take={take} onNext={on} />;
-  else if (step === "laid") screen = <Laid layers={alone} onNext={on} />;
-  else if (step === "days") screen = <Days days={life.days} layers={alone} onNext={on} />;
+  else if (step === "cut") screen = <Cut recordings={life.recordings} on={record} onNext={on} />;
+  else if (step === "days") screen = <Days days={life.days} onNext={on} />;
   else if (step === "save") screen = <Save take={take} onNext={on} />;
   else if (step === "settings") screen = <You minutes={minutes}>{tabs}</You>;
-  else screen = <Home first={layer} life={life} fresh={walked.current} note={popup === "offline"} onStart={(t) => { setTopic(t); go("record"); }}>{tabs}</Home>;
+  else screen = <Home made={mine} life={life} fresh={walked.current} note={popup === "offline"} onStart={(t) => { setTopic(t); go("record"); }}>{tabs}</Home>;
 
   return (
     <div className="feel relative flex h-full flex-col overflow-hidden" data-dark={dark ? "" : undefined} data-going={going ? "" : undefined} data-step={step}>
@@ -204,7 +227,7 @@ export function Feel({ first = "splash", dark = false, day = 1 }: { first?: Step
         <Sheet label="Leave this one?" onClose={() => setPopup(null)}>
           {/* What they would be leaving is on the sheet, and he is not: a face at the way out is a plea. */}
           <div className="flex items-center" style={{ gap: 16 }}>
-            <span style={{ width: 88, flex: "none" }}><Tape length={clock(left)} /></span>
+            <span style={{ width: 74, flex: "none" }}><Single length={clock(left)} hue="go" /></span>
             <Line bars={barsOf(take)} to={Math.max(2, Math.round((left / TAKES[take].goal) * SLOTS))} dot={3} height={54} />
           </div>
           <h2 className="head" style={{ fontSize: 25, marginTop: 20 }}>Leave this one?</h2>
@@ -214,7 +237,7 @@ export function Feel({ first = "splash", dark = false, day = 1 }: { first?: Step
           <Key tone="quiet" onClick={() => go("home")} style={{ "--on": "var(--bad-ink)" } as CSSProperties}>Leave</Key>
         </Sheet>
       ) : null}
-      <Hook open={setPopup} day={setDay} />
+      <Hook open={setPopup} day={showDay} />
     </div>
   );
 }
@@ -336,13 +359,13 @@ function FirstWeek({ minutes }: { minutes: number }) {
   );
 }
 
-/** Ninety recordings, as they will lie. The first time anybody sees the floor, it is theirs in three months. */
-const NINETY = acted(90);
+/** Ninety recordings is two whole records. The first time anybody sees one, it is theirs in three months. */
+const NINETY = recordAt(90);
 function InMonths() {
   return (
     <div className="flex flex-col" style={{ position: "absolute", inset: 0 }}>
-      <p className="tip" style={{ padding: "min(20px, 2.4cqh) 16px 0", maxWidth: 330 }}>90 recordings of you, every um counted. Each one&rsquo;s a layer.</p>
-      <Floor layers={NINETY} him={false} />
+      <p className="tip" style={{ padding: "min(20px, 2.4cqh) 16px 0", maxWidth: 340 }}>90 recordings of you, every um marked. That&rsquo;s two whole records.</p>
+      <div className="rc-deck" style={{ paddingBottom: "min(20px, 2.4cqh)" }}><Disc grooves={NINETY.grooves} gold={1} him={false} plain label="Two whole records"><b style={{ animation: "none" }}>90</b></Disc></div>
     </div>
   );
 }

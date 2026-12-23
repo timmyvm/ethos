@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { SLOTS } from "@/components/press/Line";
-import { layerOf, seeded, type Layer } from "@/lib/floor";
+import { grooveOf, seeded, type Groove } from "@/lib/record";
 
 /** Two first recordings, because he offers two ways to start. Both are acted: nothing here hears a microphone. */
 const um = (w: string) => <mark key={w} className="um">{w}</mark>;
@@ -54,10 +54,10 @@ export const slotOf = (take: Take, s: number) => Math.min(SLOTS - 1, Math.floor(
 /** The slots his ums fall in, each its own: two in one slot would be counted as one. */
 export const umSlots = (take: Take): number[] => TAKES[take].ums.reduce<number[]>((out, u) => { let i = slotOf(take, u); while (out.includes(i)) i++; return [...out, i]; }, []);
 
-/** The same recording as the first layer of their floor. */
-export const layerOfTake = (take: Take): Layer => {
+/** The same recording as a groove on their record. */
+export const grooveOfTake = (take: Take): Groove => {
   const { seconds, ums, quiet } = TAKES[take];
-  return layerOf({ seconds, ums, pauses: quiet.map(([a, b]) => ({ t: a, len: b - a })), skill: 0, shade: 0 }, 7);
+  return grooveOf({ seconds, ums, pauses: quiet.map(([a, b]) => ({ t: a, len: b - a })), loud: LEVELS[take] }, 7, "pink");
 };
 
 export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s) % 60).padStart(2, "0")}`;

@@ -9,14 +9,14 @@ const S = ({ children }: { children: ReactNode }) => <svg viewBox="0 0 48 48" wi
 const light = "rgb(255 255 255 / .38)";
 const STAR = "M21.1 7.7Q24 2.2 26.9 7.7L30.1 13.8Q31.2 15.7 33.3 16.1L40.1 17.3Q46.3 18.4 41.9 22.8L37.1 27.8Q35.6 29.4 35.9 31.5L36.9 38.4Q37.8 44.5 32.2 41.8L26 38.8Q24 37.8 22 38.8L15.8 41.8Q10.2 44.5 11.1 38.4L12.1 31.5Q12.4 29.4 10.9 27.8L6.1 22.8Q1.7 18.4 7.9 17.3L14.7 16.1Q16.8 15.7 17.9 13.8Z";
 
-/** 64 by 48, so it is a tape and not a tile. */
-export const Tape = ({ length, hue = "blue", ink = "#3a3633" }: { length: string; hue?: "blue" | "pink"; ink?: string }) => (
-  <svg viewBox="0 0 64 48" width="100%" style={{ display: "block" }} aria-hidden="true">
-    <rect x="1" y="3" width="62" height="42" rx="8" fill={hue === "blue" ? "#2b66ff" : "#e01f6c"} />
-    <path d="M54 3h1a8 8 0 0 1 8 8v26a8 8 0 0 1-8 8h-1z" fill={hue === "blue" ? "#1c49c4" : "#aa1852"} />
-    <rect x="7" y="8" width="50" height="19" rx="4" fill="#fff" />
-    <text x="32" y="22.6" textAnchor="middle" fill={ink} style={{ font: "800 14px var(--font-lexend), system-ui, sans-serif", letterSpacing: "-0.02em" }}>{length}</text>
-    <circle cx="22" cy="36" r="4.4" fill="#fff" /><circle cx="42" cy="36" r="4.4" fill="#fff" /><rect x="29" y="34.4" width="6" height="3.2" rx="1.6" fill="#fff" fillOpacity=".5" />
+/** One recording on its own: a small record with its length on the label. */
+export const Single = ({ length, hue = "blue" }: { length: string; hue?: "blue" | "pink" | "go" }) => (
+  <svg viewBox="0 0 64 64" width="100%" style={{ display: "block" }} aria-hidden="true">
+    <circle cx="32" cy="32" r="31" fill="#2a2523" />
+    <g fill="none" stroke="#4b433f" strokeWidth="1.2"><circle cx="32" cy="32" r="27.4" /><circle cx="32" cy="32" r="24.2" /></g>
+    <path d="M9.6 14.4A28.6 28.6 0 0 1 17.7 7.2L22 14.6A20 20 0 0 0 16.4 19.6zM54.4 49.6A28.6 28.6 0 0 1 46.3 56.8L42 49.4A20 20 0 0 0 47.6 44.4z" fill="#fff" opacity=".12" />
+    <circle cx="32" cy="32" r="20.5" fill={hue === "blue" ? "#2b66ff" : hue === "pink" ? "#e01f6c" : "#f5600a"} />
+    <text x="32" y="37" textAnchor="middle" fill="#fff" style={{ font: "800 14.5px var(--font-lexend), system-ui, sans-serif", letterSpacing: "-0.03em" }}>{length}</text>
   </svg>
 );
 
@@ -34,16 +34,16 @@ export const art = {
   ramble: <S><path d="M6 11h27c5 0 8 2.7 8 6.3S38 24 33 24H16c-4.6 0-7.5 2.6-7.5 6.2s2.9 6.3 7.5 6.3h20" fill="none" stroke="#bb6600" strokeWidth="7" strokeLinecap="round" transform="translate(0 1.8)" /><path d="M6 10h27c5 0 8 2.7 8 6.3S38 23 33 23H16c-4.6 0-7.5 2.6-7.5 6.2s2.9 6.3 7.5 6.3h20" fill="none" stroke="#ffb800" strokeWidth="7" strokeLinecap="round" /><circle cx="37" cy="35.5" r="6" fill="#f2433d" /></S>,
   /** a voice, never a phone signal: five bars on a centre line, and a dot where there is none */
   voice: (hs: readonly number[]) => <S>{hs.map((h, i) => <rect key={i} x={3 + i * 9} y={24 - h / 2} width="6" height={h} rx="3" fill={h > 6 ? "var(--go)" : "var(--go-edge)"} />)}</S>,
-  /** a recording, with its length on the label */
-  tape: (length: string, hue: "blue" | "pink" = "blue") => <Tape length={length} hue={hue} />,
-  tapes: <S><rect x="3" y="9" width="42" height="30" rx="6" fill="#2b66ff" /><path d="M37 9h2a6 6 0 0 1 6 6v18a6 6 0 0 1-6 6h-2z" fill="#1c49c4" /><rect x="9" y="14" width="30" height="12" rx="6" fill="#fff" /><circle cx="16" cy="20" r="3.4" fill="#2b66ff" /><circle cx="32" cy="20" r="3.4" fill="#2b66ff" /><path d="M13 39l3-7h16l3 7z" fill="#94b6ff" /></S>,
+  single: (length: string, hue: "blue" | "pink" = "blue") => <Single length={length} hue={hue} />,
+  /** the Log: a record half out of its sleeve */
+  sleeve: <S><circle cx="30" cy="24" r="16.5" fill="#2a2523" /><circle cx="30" cy="24" r="6.5" fill="#ff4d90" /><rect x="2" y="6" width="28" height="36" rx="5" fill="#2b66ff" /><path d="M25 6a5 5 0 0 1 5 5v26a5 5 0 0 1-5 5h-2V6z" fill="#1c49c4" /><path d="M8 15h10M8 21h7" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" opacity=".9" /></S>,
   coin: <S><ellipse cx="24" cy="26.5" rx="19" ry="18.5" fill="#d18f00" /><ellipse cx="24" cy="22.5" rx="19" ry="18.5" fill="#ffc21a" /><ellipse cx="24" cy="22.5" rx="13" ry="12.5" fill="#ffd75e" /><path d="M19 17v11M24 14v17M29 18v9" stroke="#d18f00" strokeWidth="3.6" strokeLinecap="round" /></S>,
   ear: <S><path d="M24 3a11 11 0 0 1 11 11v10a11 11 0 0 1-22 0V14A11 11 0 0 1 24 3z" fill="#e83a80" /><path d="M29 4.2A11 11 0 0 1 35 14v10a11 11 0 0 1-13 10.8C27 33 29.5 29 29.5 24V13c0-3.5-.1-6-.5-8.8z" fill="#b92a63" /><path d="M6 23a18 18 0 0 0 36 0M24 41v5" fill="none" stroke="#b92a63" strokeWidth="4.2" strokeLinecap="round" /><path d="M18 13h5M18 19h5" stroke="#fff" strokeOpacity=".55" strokeWidth="3" strokeLinecap="round" /></S>,
   /** earned: gold with one shade on its far side. The empty one is the same shape in the ground's grey, and never an outline. */
   star: <S><path d={STAR} fill="#ffb800" /><path d="M24 4.9c1.1 0 2.1.9 2.9 2.8l3.2 6.1c.7 1.3 1.9 2.1 3.2 2.3l6.8 1.2c4.1.7 4.7 2.6 1.8 5.5l-4.8 5c-1 1.1-1.7 2.3-1.5 3.7l1 6.9c.6 4.1-1 5.3-4.7 3.4L26 38.8c-.6-.3-1.3-.5-2-.5 6.5-4 9.5-9.3 9-15.3-.4-5.6-3.6-10.5-9-18.1z" fill="#eb9500" /><path d="m13.5 20.7 5.3-1" stroke={light} strokeWidth="3.6" strokeLinecap="round" /></S>,
   slot: <S><path d={STAR} fill="var(--off)" /></S>,
   /* the tab bar */
-  floor: <S><path d="M3 18c5-7 9-7 13-2s8 4 12-1 11-6 17 1v11H3z" fill="#f5600a" /><path d="M3 27c6-4 10-3 15 0s9 2 13-1 9-3 14 0v10H3z" fill="#ff4f8f" /><path d="M3 36c6-3 10-2 15 0s9 1 13-1 9-2 14 0v5a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4z" fill="#3f7dff" /></S>,
+  record: <S><ellipse cx="24" cy="28" rx="22" ry="18.5" fill="#bf4300" /><ellipse cx="24" cy="23.5" rx="22" ry="18.5" fill="#f5600a" /><ellipse cx="24" cy="23.5" rx="18.5" ry="15.5" fill="#2a2523" /><ellipse cx="24" cy="23.5" rx="13.5" ry="11.3" fill="none" stroke="#ff4d90" strokeWidth="3" /><ellipse cx="24" cy="23.5" rx="6.6" ry="5.6" fill="#f5600a" /></S>,
   games: <S><path d="M24 4 44 15v18L24 44 4 33V15z" fill="#8a4dff" /><path d="M24 24 44 15v18L24 44z" fill="#6530c8" /><path d="M24 24 4 15l20-11 20 11z" fill="#b08aff" /><circle cx="24" cy="14.5" r="3.2" fill="#fff" /><circle cx="14" cy="27" r="2.9" fill="#fff" /><circle cx="30.5" cy="35" r="2.6" fill="#d8c6ff" /><circle cx="37.5" cy="24" r="2.6" fill="#d8c6ff" /></S>,
   lock: <S><path d="M14 22v-7a10 10 0 0 1 20 0v7" fill="none" stroke="currentColor" strokeWidth="5" /><rect x="8" y="20" width="32" height="23" rx="6" fill="currentColor" /></S>,
 };

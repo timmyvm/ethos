@@ -1,20 +1,21 @@
 "use client";
 
-/** What a first recording turns into: read, scored, its ums found, laid on the floor, and one stripe on his tail. */
+/** What a recording turns into: read, scored, its ums found, a groove on the record, and one stripe on his tail. */
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Demos } from "@/components/demos/Demos";
+import { BigTail } from "@/components/demos/BigTail";
 import { COILED, MIDDLE, reach } from "@/components/demos/tail";
-import { Floor } from "@/components/floor/Floor";
-import { Tape, art } from "@/components/press/art";
+import { art } from "@/components/press/art";
 import { Line, SLOTS } from "@/components/press/Line";
 import { Ask, Key, Reel, Sheet, still, useBeats } from "@/components/press/parts";
-import type { Layer } from "@/lib/floor";
 import { haptic } from "@/lib/haptics";
 import { playSound } from "@/lib/sound";
-import { stretchesOf } from "./floors";
+import { Disc } from "@/components/record/Disc";
+import { BAND, PER_RECORD, bars } from "@/lib/record";
+import { recordAt } from "./Home";
 import { Foot, Go, TOP } from "./pieces";
-import { TAKES, barsOf, clock, umSlots, type Take } from "./takes";
+import { TAKES, barsOf, clock, grooveOfTake, umSlots, type Take } from "./takes";
 
 /** What each star was for: lib/metrics.ts starGoals, in its own words. */
 const STAR_GOALS = ["20+ words", "Under 12 slips", "Under 4 slips"];
@@ -53,7 +54,7 @@ export function Results({ take, scored, onNext }: { take: Take; /** false while 
 
 function Stage({ take, up, them, line, facts, him, pose }: { take: Take; up: ReactNode; them: number; line?: ReactNode; facts: ReactNode; him?: React.RefObject<HTMLDivElement | null>; pose: "listen" | "celebrate" }) {
   const { seconds, ums } = TAKES[take];
-  const bars = useMemo(() => barsOf(take), [take]);
+  const voice = useMemo(() => barsOf(take), [take]);
   const slots = useMemo(() => umSlots(take), [take]);
   return (
     <div className="flex flex-1 flex-col" style={{ padding: `${TOP} 16px 0`, minHeight: 0 }}>
@@ -61,7 +62,7 @@ function Stage({ take, up, them, line, facts, him, pose }: { take: Take; up: Rea
       <div className="flex-1" />
       <div ref={him} className="perch"><Demos pose={pose} size="min(138px, 17cqh)" /></div>
       <div style={{ position: "relative" }}>
-        <Line bars={bars} ums={slots.slice(0, them)} counted height="min(96px, 11cqh)" tone={them < slots.length ? undefined : "var(--go-edge)"} label={`Your recording. ${ums.length} ums, at ${ums.map(clock).join(", ")}.`} />
+        <Line bars={voice} ums={slots.slice(0, them)} counted height="min(96px, 11cqh)" tone={them < slots.length ? undefined : "var(--go-edge)"} label={`Your recording. ${ums.length} ums, at ${ums.map(clock).join(", ")}.`} />
         {line}
       </div>
       <div className="ends" aria-hidden="true"><span>0:00</span><span>{clock(seconds)}</span></div>
@@ -175,22 +176,43 @@ export function Read({ take, onNext }: { take: Take; onNext: () => void }) {
   );
 }
 
-/** The first thing ever laid on the bare floor. */
-const ONE = stretchesOf(1);
-export function Laid({ layers, onNext }: { layers: Layer[]; onNext: () => void }) {
-  const [down, setDown] = useState(false);
+/** How it's coming along, from the only person who has heard all of it. */
+const NOTES: [from: number, line: string][] = [
+  [2, "Two grooves. It's a very short album."],
+  [5, "I've started humming it."],
+  [9, "Nine. That's a whole colour."],
+  [12, "Side A's coming along."],
+  [24, "My neighbours know every word."],
+  [36, "I've worn out a needle."],
+  [46, "The difficult second album."],
+  [90, "I need a bigger shelf."],
+  [300, "They'll want a box set."],
+];
+/** The line from the score comes down, curls up and goes on the record, and what he thinks of it is where the line was. */
+export function Cut({ recordings, on, onNext }: { recordings: number; on: ReturnType<typeof recordAt>; onNext: () => void }) {
+  const [cut, setCut] = useState(false);
+  const line = useRef<HTMLDivElement>(null);
+  const full = on.cut === PER_RECORD;
+  const band = on.cut % BAND === 0;
   return (
     <>
-      <div style={{ padding: `${TOP} 16px 18px`, minHeight: "min(150px, 19cqh)", boxSizing: "content-box" }}>
-        {down ? (
-          <div className="rise" style={{ paddingTop: "min(14px, 1.6cqh)" }}>
-            <h1 className="under">Your first layer</h1>
-            <p className="tip" style={{ marginTop: 6 }}>Every recording lays one, and you stand on all of them. The stones are your ums.</p>
-          </div>
-        ) : null}
+      {/* room for the words before they are here, so the record never moves when they come */}
+      <div style={{ padding: `${TOP} 16px 0` }}>
+        <div ref={line} style={{ minHeight: "min(140px, 22cqh)" }}>
+          {cut ? (
+            <div className="rise" style={{ paddingTop: "min(14px, 1.6cqh)" }}>
+              <h1 className="under">{full ? "That\u2019s gone gold" : "That\u2019s on the record"}</h1>
+              <p className="tip" style={{ marginTop: 6, textWrap: "balance" }}>{recordings === 1 ? "Your first groove. It breaks where you paused, and the white marks are your ums." : full ? `${recordings} recordings. ${on.gold ? "Another whole record" : "A whole record"}, and every groove on it is you.` : NOTES.filter(([from]) => from <= recordings).at(-1)![1]}</p>
+            </div>
+          ) : null}
+        </div>
       </div>
-      <Floor layers={layers} stretches={ONE} roof={0} landing onDown={() => { setDown(true); playSound("round"); haptic("ding"); }} />
-      <Foot><Go ready={down} after={700} onClick={onNext}>Continue</Go></Foot>
+      <div className="rc-deck">
+        <Disc grooves={on.grooves} gold={on.gold} cutting from={line} label={`Recording ${recordings}, on your record`} onCut={() => { setCut(true); playSound(full ? "mastered" : band ? "round" : "ding"); haptic(full ? "mastered" : band ? "roundWon" : "ding"); }}><b>{recordings}</b></Disc>
+      </div>
+      <div style={{ height: "min(26px, 3cqh)" }} />
+      {/* gold goes all the way round before there is anywhere to go */}
+      <Foot><Go ready={cut} after={full ? 1500 : 620} onClick={onNext}>Continue</Go></Foot>
     </>
   );
 }
@@ -207,8 +229,8 @@ const SAYS: Record<number, string> = {
 };
 const sayFor = (days: number) => SAYS[days] ?? (days > 100 ? "It goes all the way round.\nSeveral times." : days > COILED ? "It won't fit beside me\nany more." : `${days} stripes.\nHeavier than they look.`);
 
-/** The days in a row, on his tail. He stands on their floor, the stripe comes out, and the number turns over on the same frame. */
-export function Days({ days, layers, onNext }: { days: number; layers: Layer[]; onNext: () => void }) {
+/** The days in a row, on his tail. The stripe comes out of the end of it, and the number turns over on the same frame. */
+export function Days({ days, onNext }: { days: number; onNext: () => void }) {
   const n = useBeats([STRIPE_AT, STRIPE_AT + 620, STRIPE_AT + 1000]);
   useEffect(() => {
     const id = window.setTimeout(() => { playSound("streak"); haptic("streakDay"); }, still() ? 0 : STRIPE_AT - 386);
@@ -228,9 +250,43 @@ export function Days({ days, layers, onNext }: { days: number; layers: Layer[]; 
   );
   return (
     <>
-      {coil ? <>{words}<Coil days={now} of={days} /></> : <div className="relative flex flex-1 flex-col" style={{ minHeight: 0 }}><div style={{ position: "absolute", inset: "0 0 auto 0" }}>{words}</div><Floor layers={layers} days={now} tail size="min(186px, 23cqh)" pose={n ? "pleased" : "peek"} /></div>}
+      {coil ? <>{words}<Coil days={now} of={days} /></> : <div className="relative flex flex-1 flex-col" style={{ minHeight: 0 }}><div style={{ position: "absolute", inset: "0 0 auto 0" }}>{words}</div><Stand days={now} struck={n > 0} /></div>}
       <Foot><Go after={0} ready={n >= 3} onClick={onNext}>Continue</Go></Foot>
     </>
+  );
+}
+
+/** Him on the bare floor, with all of his tail: along it and up the side of the phone. */
+function Stand({ days, struck }: { days: number; struck: boolean }) {
+  const box = useRef<HTMLDivElement>(null);
+  const him = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState({ w: 393, h: 640, size: 186 });
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const look = () => setRoom({ w: el.clientWidth, h: el.clientHeight, size: him.current?.offsetWidth ?? 186 });
+    const watch = new ResizeObserver(look);
+    watch.observe(el);
+    look();
+    return () => watch.disconnect();
+  }, []);
+  const { w, h, size } = room;
+  const k = size / 186;
+  const feet = Math.round(h - 40 * k);
+  /* A new stripe comes out of him with some force. */
+  const wore = useRef(days);
+  useEffect(() => {
+    const before = wore.current;
+    wore.current = days;
+    if (days <= before || still()) return;
+    him.current?.animate([{ transform: "none" }, { transform: "scale(1.07, 0.92)", offset: 0.16 }, { transform: "scale(0.955, 1.065)", offset: 0.42 }, { transform: "scale(1.02, 0.98)", offset: 0.72 }, { transform: "none" }], { duration: 560, easing: "ease-out" });
+  }, [days]);
+  return (
+    <div ref={box} className="relative flex-1" style={{ minHeight: 0, overflow: "hidden" }}>
+      <span className="bare" data-on="" style={{ top: feet }} aria-hidden="true" />
+      <BigTail days={days} w={w} feet={feet} k={k} cx={12 + size / 2} />
+      <div ref={him} style={{ position: "absolute", left: 12, top: feet - size * (430 / 420), width: "min(186px, 23cqh)", transformOrigin: "50% 95.5%", zIndex: 2 }}><Demos pose={struck ? "pleased" : "peek"} days={-1} size="100%" /></div>
+    </div>
   );
 }
 
@@ -251,16 +307,22 @@ export function Coil({ days, of = days }: { days: number; of?: number }) {
   return <div ref={box} className="relative flex-1" style={{ minHeight: 0 }}><div style={{ position: "absolute", left: room.w / 2 - (MIDDLE[0] + 8) * k, top: room.h / 2 - MIDDLE[1] * k }}><Demos pose="proud" days={days} size={420 * k} /></div></div>;
 }
 
-/** The account, asked for as what it is: a name on a recording that has none. */
+/** The account, asked for as what it is: a name on a record that has none. */
 export function Save({ take, onNext }: { take: Take; onNext: () => void }) {
+  /* the groove they have just cut, close up */
+  const mine = useMemo(() => bars(grooveOfTake(take), 172, 32, -90), [take]);
   return (
     <>
-      <div className="flex flex-1 flex-col justify-center" style={{ padding: "0 22px" }}>
-        <div className="rise" style={{ position: "relative", width: "min(290px, 36cqh)" }}>
-          <Tape length="" />
-          <div style={{ position: "absolute", left: "15%", right: "15%", top: "17%", height: "39%", display: "flex", flexDirection: "column", justifyContent: "center" }}>
-            <b style={{ font: "800 min(42px, 5cqh)/1 var(--font-lexend)", letterSpacing: "-0.03em", color: "#f5600a" }}>{TAKES[take].score}</b>
-            <span className="flex" style={{ font: "400 min(16px, 2cqh)/1.3 var(--font-lexend)", color: "#3a3633", alignItems: "flex-end", marginTop: 5 }}>This is<i style={{ flex: 1, margin: "0 5px 3px 6px", borderBottom: "2px solid #c9c4c0" }} />&rsquo;s</span>
+      <div className="flex flex-1 flex-col justify-center" style={{ padding: "0 16px" }}>
+        <div className="rise" style={{ position: "relative", width: "min(300px, 37cqh)", aspectRatio: "1" }}>
+          <svg viewBox="0 0 400 400" width="100%" height="100%" aria-hidden="true" fill="none" strokeLinecap="round">
+            <circle cx="200" cy="200" r="199" fill="#2a2523" />
+            <path d={mine.quiet} stroke="#ff4d90" strokeWidth="3.4" /><path d={mine.talk} stroke="#ff4d90" strokeWidth="5" /><path d={mine.ums} stroke="#fff" strokeWidth="5" />
+            <circle cx="200" cy="200" r="145" fill="#f5600a" /><circle cx="200" cy="200" r="136" stroke="#fff" strokeOpacity=".45" strokeWidth="2.6" />
+          </svg>
+          <div className="flex flex-col items-center justify-center" style={{ position: "absolute", inset: 0, color: "#fff" }}>
+            <b style={{ font: "800 min(62px, 7.6cqh)/1 var(--font-lexend)", letterSpacing: "-0.04em" }}>{TAKES[take].score}</b>
+            <span className="flex" style={{ font: "700 min(20px, 2.5cqh)/1.2 var(--font-lexend)", alignItems: "flex-end", gap: 8, marginTop: "min(14px, 1.7cqh)", width: "46%" }}>by<i style={{ flex: 1, marginBottom: 4, borderBottom: "3px solid rgb(255 255 255 / .8)" }} /></span>
           </div>
         </div>
         <h1 className="under rise" style={{ marginTop: "min(28px, 3.4cqh)", "--i": 3 } as CSSProperties}>Put your name on it</h1>

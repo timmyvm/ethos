@@ -1,0 +1,126 @@
+import { describe, expect, it } from "vitest";
+import { BAND, BARS, LINE, PER_RECORD, R, bars, grooveOf, lay, line, marks, nextUp, onRecord, seeded, swing, type Spoken } from "./record";
+
+const take = (over: Partial<Spoken> = {}): Spoken => ({ seconds: 60, pauses: [{ t: 30, len: 3 }], ums: [], ...over });
+const strokes = (d: string) => d.split("M").length - 1;
+
+describe("the record", () => {
+  it("is the same record every time it is drawn, and no two grooves are alike", () => {
+    expect(grooveOf(take(), 7, "pink").bars).toEqual(grooveOf(take(), 7, "pink").bars);
+    expect(grooveOf(take(), 7, "pink").bars).not.toEqual(grooveOf(take(), 8, "pink").bars);
+    const r = seeded(3);
+    for (let i = 0; i < 200; i++) { const v = r(); expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThan(1); }
+  });
+
+  it("breaks where they paused, and nowhere else", () => {
+    const g = grooveOf(take(), 7, "pink");
+    g.bars.forEach((b, i) => {
+      const s = ((i + 0.5) / BARS) * 60;
+      if (s > 30 && s < 33) expect(b, `${s}s`).toBe(0);
+      else expect(b, `${s}s`).toBeGreaterThan(0);
+    });
+    expect(strokes(line(grooveOf(take({ pauses: [] }), 7, "pink"), 100, 0))).toBe(1);
+    expect(strokes(line(g, 100, 0))).toBe(2);
+    expect(strokes(line(grooveOf(take({ pauses: [{ t: 10, len: 3 }, { t: 30, len: 3 }, { t: 48, len: 3 }] }), 7, "pink"), 100, 0))).toBe(4);
+  });
+
+  it("has one mark for every um, so they can be counted, even two in the same breath", () => {
+    for (const ums of [[], [0.1], [0.1, 0.2, 0.3], [5, 5, 5, 59.9, 60]]) {
+      const g = grooveOf(take({ ums }), 7, "pink");
+      expect(g.nicks).toHaveLength(ums.length);
+      expect(new Set(g.nicks).size).toBe(ums.length);
+      expect(strokes(marks(g, 100, 0))).toBe(ums.length);
+      expect(strokes(bars(g, 150, 17, 0).ums)).toBe(ums.length);
+    }
+  });
+
+  it("uses how loud they were where that was kept", () => {
+    const loud = Array.from({ length: 48 }, (_, i) => (i < 24 ? 0.9 : 0.2));
+    const g = grooveOf(take({ pauses: [], loud }), 7, "pink");
+    expect(Math.min(...g.bars.slice(0, 40))).toBeGreaterThan(Math.max(...g.bars.slice(56)));
+  });
+
+  it("goes from the rim in, five bands of nine, and never runs into the label, however many are on it", () => {
+    for (let n = 1; n <= PER_RECORD; n++) {
+      const { at, next } = lay(n);
+      expect(at).toHaveLength(n);
+      let edge: number = R.vinyl;
+      at.forEach(({ r, wide }, i) => {
+        expect(r + wide / 2, `${i} of ${n} overlaps the one outside it`).toBeLessThan(edge);
+        edge = r - wide / 2;
+      });
+      expect(edge, `${n} on it`).toBeGreaterThan(R.label);
+      expect(next).toBeLessThan(edge);
+      expect(next).toBeGreaterThan(R.label);
+    }
+    const { at } = lay(PER_RECORD);
+    expect(at[BAND - 1].r - at[BAND].r).toBeGreaterThan(at[0].r - at[1].r);
+  });
+
+  it("shows one more, whichever one it is: every recording takes more of the record, and the newest is the widest", () => {
+    let taken = 0;
+    for (let n = 1; n <= PER_RECORD; n++) {
+      const { at } = lay(n);
+      const now = R.first - (at[n - 1].r - at[n - 1].wide / 2);
+      expect(now, `${n} on it`).toBeGreaterThan(taken);
+      taken = now;
+      expect(at[n - 1].wide).toBe(Math.max(...at.map((p) => p.wide)));
+      expect(at[n - 1].wide, `the newest of ${n}`).toBeGreaterThan(5 * LINE);
+    }
+    /* the first week is a ring for every recording */
+    for (const n of [2, 3]) expect(Math.min(...lay(n).at.map((p) => p.wide))).toBeGreaterThan(3 * LINE);
+  });
+
+  it("goes gold at forty five, and stays on until they next speak", () => {
+    expect(onRecord(1)).toEqual({ gold: 0, cut: 1, no: 1 });
+    expect(onRecord(45)).toEqual({ gold: 0, cut: 45, no: 1 });
+    expect(onRecord(46)).toEqual({ gold: 1, cut: 1, no: 2 });
+    expect(onRecord(311)).toEqual({ gold: 6, cut: 41, no: 7 });
+    expect(onRecord(0)).toEqual({ gold: 0, cut: 0, no: 1 });
+  });
+
+  it("says the nearest thing to want", () => {
+    expect(nextUp(1, 8, "Fillers")).toBe("8 more to finish Fillers");
+    expect(nextUp(12, 6, "Pausing")).toBe("6 more to finish Pausing");
+    expect(nextUp(38, 7, "Variety")).toBe("7 more and it goes gold");
+    /* somebody who hops about can fill the record before any one skill */
+    expect(nextUp(42, 5, "Pace")).toBe("3 more and it goes gold");
+    expect(nextUp(45, 9, "Pace")).toBe("That one's gone gold");
+  });
+
+  it("puts the needle on every groove", () => {
+    let last = 0;
+    for (const r of [175, 150, 120, 90, 68]) {
+      const { turn } = swing(r);
+      expect(turn).toBeGreaterThan(last);
+      last = turn;
+      expect(turn).toBeLessThan(180);
+    }
+  });
+
+  it("is the line from the score when it is flat, one bar a slot, and a whole ring when it has closed", () => {
+    const g = grooveOf(take({ pauses: [] }), 7, "pink");
+    const at = (d: string) => [...d.matchAll(/M(-?[\d.]+) (-?[\d.]+)L(-?[\d.]+) (-?[\d.]+)/g)].map((m) => m.slice(1).map(Number)).map(([a, b, c, e]) => [(a + c) / 2, (b + e) / 2]);
+    const line0 = bars(g, 170, 17, 90, 0, { long: 380, tall: 60, lift: 120, dot: 5 });
+    const flat = at(line0.talk);
+    expect(new Set(flat.map(([, y]) => y))).toEqual(new Set([200 - 170 - 120]));
+    expect(new Set(flat.map(([x]) => x)).size).toBe(BARS / 2);
+    expect(flat.at(-1)![0] - flat[0][0]).toBeGreaterThan(365);
+    expect(flat[0][0]).toBeLessThan(flat.at(-1)![0]);
+    expect(line0.fat).toBe(5);
+    const ring = at(bars(g, 170, 17, 12).talk);
+    for (const [x, y] of ring) expect(Math.hypot(x - 200, y - 200)).toBeCloseTo(170, 0);
+    /* its first word is where the needle is */
+    expect((Math.atan2(ring[0][1] - 200, ring[0][0] - 200) * 180) / Math.PI).toBeCloseTo(12 + 180 / BARS, 0);
+  });
+
+  it("never leaves the phone on its way round", () => {
+    const g = grooveOf(take(), 7, "pink");
+    for (let p = 0; p <= 1.001; p += 0.02) {
+      const b = bars(g, lay(1).at[0].r, lay(1).at[0].wide, 90, Math.min(1, p), { long: 376, tall: 60, lift: 160, dot: 5 });
+      const xs = [...(b.talk + b.quiet).matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].map((m) => Number(m[1]));
+      expect(Math.min(...xs), `left at ${p.toFixed(2)}`).toBeGreaterThan(-9);
+      expect(Math.max(...xs), `right at ${p.toFixed(2)}`).toBeLessThan(409);
+    }
+  });
+});

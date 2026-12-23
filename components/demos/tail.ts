@@ -72,11 +72,14 @@ export const ROUND: Shape = {
   pitch: 40, stripe: 21, root: 34, tip: 46, wide: 66, lift: 7,
 };
 
-/** From his hip along the floor, up the right hand edge of the phone, and off the top of it. x is from the right edge, y from his feet, at his size there of 186. */
-const SIDE: Pt[] = [[292, -58], [236, -38], [176, -15], [105, -30], [57, -90], [49, -170], [67, -252], [81, -334], [67, -416], [47, -492], [53, -572], [71, -650], [75, -736]];
-/** `k` is his size against 186; `sway` bends it, more the further along it is. */
-export function side(w: number, feet: number, k: number, sway = 0): Shape {
-  const at = SIDE.map(([x, y], i): Pt => [w - x * k + sway * Math.max(0, i - 1) ** 2 * 0.5, feet + y * k]);
+/** From behind his hip, along the floor, up the right hand edge of the phone, and off the top of it. x is from the right edge, y from his feet, at his size there of 186. */
+const SIDE: Pt[] = [[105, -30], [57, -90], [49, -170], [67, -252], [81, -334], [67, -416], [47, -492], [53, -572], [71, -650], [75, -736]];
+/** The floor part is hung from him, however far from the edge he stands: how much of the way across, and y. */
+const HIP: Pt[] = [[0, -58], [0.29, -38], [0.62, -15]];
+/** `k` is his size against 186 and `cx` the middle of him; `sway` bends it, more the further along it is. */
+export function side(w: number, feet: number, k: number, cx: number, sway = 0): Shape {
+  const edge = w - SIDE[0][0] * k;
+  const at = [...HIP.map(([f, y]): Pt => [cx + f * (edge - cx), feet + y * k]), ...SIDE.map(([x, y]): Pt => [w - x * k, feet + y * k])].map(([x, y], i): Pt => [x + sway * Math.max(0, i - 1) ** 2 * 0.5, y]);
   const way: Way = { pts: [], s: [] };
   for (let i = 0; i < at.length - 1; i++) {
     const [p0, p1, p2, p3] = [at[i - 1] ?? at[i], at[i], at[i + 1], at[i + 2] ?? at[i + 1]];

@@ -217,7 +217,7 @@ describe("what he says back", () => {
   it("promises only what a recording is really counted for", () => {
     /* each is a number in the results: fillers, words a minute, restarts, where the pauses fall, words used again */
     expect(PAINS.map((p) => [p.id, p.reply])).toEqual([
-      ["fillers", "I’ll count every filler. Nothing personal."], ["rushing", "I’ll clock your words a minute."], ["trailing", "I’ll count every sentence you restart."],
+      ["fillers", "I’ll count every filler. Nothing personal."], ["rushing", "I’ll clock your words a minute."], ["trailing", "I’ll count the ones you don’t finish first time."],
       ["freezing", "I’ll mark where every pause falls."], ["flat", "I’ll count the words you repeat."], ["rambling", "One claim, one example, an ending."],
     ]);
   });

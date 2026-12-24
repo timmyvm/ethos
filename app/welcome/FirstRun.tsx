@@ -200,7 +200,13 @@ export function FirstRun() {
   }, []);
   useEffect(() => {
     if (!keyed.current || id === "building") return;
-    const t = window.setTimeout(() => { keyed.current = false; document.querySelector<HTMLElement>(".flow .shelf .key")?.focus({ preventScroll: true }); }, 280);
+    const t = window.setTimeout(() => {
+      keyed.current = false;
+      const key = document.querySelector<HTMLElement>(".flow .shelf .key");
+      /* On a question the key is down until there is an answer, so the answers have it first. */
+      const answer = key?.getAttribute("aria-disabled") === "true" ? document.querySelector<HTMLElement>('.flow [role="radio"][aria-checked="true"]') ?? document.querySelector<HTMLElement>('.flow :is([role="radio"], [role="checkbox"])') : null;
+      (answer ?? key)?.focus({ preventScroll: true });
+    }, 280);
     return () => window.clearTimeout(t);
   }, [id]);
 
@@ -430,7 +436,7 @@ export function FirstRun() {
         say: { going: undefined, slow: "Slow signal.\nGive it a second.", stuck: "It still hasn’t opened.\nCheck your signal?", offline: "You’re offline.\nConnect, and I’m ready." }[opening.at],
       } : {
         id, at: "middle", pose: "mic", then: stands ? "listen" : undefined, stands, held: !!opening, cta: "Let’s hear it",
-        say: start === "real" ? "One topic, one minute.\nLet’s find your number." : "The first one’s never perfect.\nThat’s why I count from it.",
+        say: start === "real" ? "One topic, one minute.\nLet’s find your number." : "The first one’s never perfect.\nIt’s the one to beat.",
         note: (
           <>
             {phone.inside ? (

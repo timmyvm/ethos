@@ -2,7 +2,7 @@
 
 Ethos has been live on speakethos.com since 28 November 2026 and on the App Store in Australia since 19 December. The engine, the daily loop, and streaks and progress have shipped. In the app Apple sells Premium. On the web the paywall is built but checkout is switched off, so nobody can pay there yet. On 23 December every screen was drawn again, on a branch: main still serves the old look.
 
-How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #911). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
+How to use this file: read it top to bottom. Sections and the lines inside them are in priority order. Each line names an owner ([Timothy], [Claude] or [either]) and a size (S, M or L). Delete a line when it ships, and log each decision in DECISIONS.md (the next free number is #920). The house rules are in CLAUDE.md and are not repeated here: push to main only when Timothy says "push", one batch at a time; work on the session branch; run the look loop on every UI task; read COPY-RULES.md before writing any string; keep the banned words out.
 
 ## The new look: before it goes live, and the day it does
 
@@ -23,9 +23,12 @@ In this order. `STATE.md` says what it is and `docs/duo/plan.md` why.
    - delete a recording and swipe the app away at once; open it again and it should be gone;
    - the keyboard on your name: does the key stay in sight?
    - a reminder, ringing with the app closed;
-   - the feel of a key: down under the finger, back up when it lifts.
+   - the feel of a key: down under the finger, back up when it lifts. And the record: Talk, Not now, the last Continue home, and a swipe back from the recorder's left edge, where nothing should move;
+   - record as a guest, then sign in to an account you already have, by password, by Google and by Apple: the recording should be in that account's Log. It has only met a stand-in for the sign-in server;
+   - give an email in the app, open the letter in Mail, pick a password in Safari, press "Open the app", and sign in.
 8. **The day it goes live.**
-   - [Timothy] S. Paste the three emails and their subjects into Supabase and set their link to 3600 seconds (docs/email.md). Not before: they wear the new look.
+   - [Timothy] S. Paste the three emails and their subjects into Supabase and set their link to 3600 seconds (docs/email.md). Not before: they wear the new look. On the same screen, "Allow manual linking" has to be on, or Google and Apple cannot be added to a guest.
+   - [Timothy] S. Swap the App Store's eight pictures (`marketing/store/render.mjs` draws both sizes) and paste the new App Review notes with 1.0.1 (docs/native/app-review.md).
    - [Claude] S. The date on the Privacy page (`updated` in `app/(marketing)/privacy/page.tsx`; `lib/web-analytics-pages.test.ts` holds it).
 
 ## Waiting on Timothy
@@ -131,8 +134,8 @@ In this order. `STATE.md` says what it is and `docs/duo/plan.md` why.
 - Fixes 15, 16 and 20 once take_log holds a week of data.
 - Hold Say it better's count between opens: Today's idle warm reads up to 200 transcripts every open (`TAKES_READ`, lib/say-store.ts, #507).
 
-**Desktop shell**. [Claude] M
-- Desktop is a 430px column today. Plan: the same screen, constrained, with a side rail for the tabs and the days, plus a home for the command menu's hint (#438).
+**On a computer, the rest** (#911). [Claude] M
+- The rail, the dialogs and a bigger record are built. Left: the second column Duolingo has there (the days in a row and the lessons beside Today, a recording beside the Log), and the ground on the day's stripe, which stops at the edges of the column.
 - Leave Demos out of the rail: he appears at moments, never as furniture.
 
 ## Deadlines

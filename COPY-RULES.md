@@ -60,7 +60,7 @@ own words (rep, take, trait, streak, freeze, index); nobody reads them aloud.
 | filler, um | A count is of fillers (um, uh, like, you know), and of ums only where every one was an um or an uh: `markWord` decides. "Ums" is also the line that sells it, and what Demos says when he is not counting | verbal tic |
 | sentence restart | one of them: "3 sentences restarted", "got started twice". *Restarts* alone is only the skill | self-correction, starting over |
 | clean pause | after a full sentence, 0.8 to 3.5 seconds, no um beside it | landed, held, composed |
-| slip | a filler or a sentence restart. Stars are counted in them | mistake, error |
+| fillers and restarts | what stars are counted in: "2 fewer fillers for the next star". "Slip" is one word for the two, and nobody has been told it, so it is only the badge's name, which says what it means under it | slips, mistakes, errors |
 | days in a row, best run | | streak |
 | a day off | what covers a day somebody missed | freeze |
 | record, groove, ring | 45 recordings; one of them; the nine of one skill. A full record *goes gold*, and a filler is a *white mark* on it | path, road, map |

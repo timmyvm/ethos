@@ -33,20 +33,20 @@ describe("the three months he shows", () => {
 });
 
 describe("the record that makes itself", () => {
-  it("is over in about a second and a half, however many there are, each quicker than the last and the last in its own time", () => {
+  it("is over in about two seconds, however many there are, none slower than the last one, and the last in its own time", () => {
     for (const m of [1, 2, 3] as const) {
       const { minutes } = inThreeMonths(m);
       const records = minutes / PER_RECORD;
-      const spent = 300 + 100 * (records - 1);
+      const gilds = 110, spent = 420 + gilds * (records - 1);
       const times = cutTimes(records, spent);
       expect(times).toHaveLength(records);
       const all = spent + times.reduce((a, b) => a + b, 0);
       expect(all).toBeGreaterThan(1300);
-      expect(all).toBeLessThan(1700);
-      for (let k = 1; k < records - 1; k++) expect(times[k]).toBeLessThan(times[k - 1]);
+      expect(all).toBeLessThan(2400);
+      for (let k = 1; k < records - 1; k++) expect(times[k]).toBeLessThanOrEqual(times[k - 1]);
       expect(times.at(-1)).toBe(times[0]);
-      /* a frame or two is nothing anybody sees */
-      expect(Math.min(...times)).toBeGreaterThan(40);
+      /* gold and dark again is a flash the width of the phone: never more than three in a second (WCAG 2.3.1) */
+      expect(1000 / (Math.min(...times) + gilds)).toBeLessThan(3);
     }
   });
 });

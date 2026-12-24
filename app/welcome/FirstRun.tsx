@@ -28,7 +28,7 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { art } from "@/components/press/art";
-import { crossTo, leaveAt } from "@/components/press/carry";
+import { arriveStep, crossTo, leaveAt, leaveFoot } from "@/components/press/carry";
 import { Choices, type Option } from "@/components/press/Choices";
 import { Flow } from "@/components/press/Flow";
 import { Walk, type WalkStep } from "@/components/press/Walk";
@@ -179,7 +179,8 @@ export function FirstRun() {
   useEffect(() => {
     setAudioSession("ambient");
     const wake = () => void unlockIntroSound();
-    const kinds = ["pointerdown", "touchend", "click", "keydown"] as const;
+    /* never on the way down: the key goes down first, and components/SoundUnlock.tsx has made the sound behind it */
+    const kinds = ["touchend", "click", "keydown"] as const;
     kinds.forEach((k) => window.addEventListener(k, wake, true));
     return () => {
       kinds.forEach((k) => window.removeEventListener(k, wake, true));
@@ -455,7 +456,10 @@ export function FirstRun() {
     }
   };
 
-  if (!awake || (id === "landing" && !stopped && !away)) return <Landing going={going} account={account} been={awake && way !== 1} onStart={awake ? () => { leaveAt("host", document.querySelector(".landing .demos")); leave(() => { setGoing(false); go("hello"); }); } : undefined} />;
+  /* its key is one object from the first press: it slides to where it is on every screen after the landing's */
+  const stage = useRef<HTMLElement>(null);
+  useLayoutEffect(() => { queueMicrotask(() => arriveStep(stage.current)); }, [id]);
+  if (!awake || (id === "landing" && !stopped && !away)) return <Landing going={going} account={account} been={awake && way !== 1} onStart={awake ? () => { leaveAt("host", document.querySelector(".landing .demos")); leaveFoot(document.querySelector<HTMLElement>(".landing")); leave(() => { setGoing(false); go("hello"); }); } : undefined} />;
   if (away) return <Flow>{null}</Flow>;
   if (stopped) {
     return (
@@ -466,7 +470,7 @@ export function FirstRun() {
   }
   return (
     <>
-      <Flow data-wide="" data-going={going ? "" : undefined} data-step={id}>
+      <Flow ref={stage} data-wide="" data-going={going ? "" : undefined} data-step={id}>
         <Walk step={screen()} beat={beat} way={way} onNext={id === "remind" ? knockYes : next} onBack={back} />
       </Flow>
       {id === "ready" && Laid && !phoneNow.wide && place.of !== asked ? <Laid.out key={asked} href={recorder} note={screen().note} onPlace={(at) => setPlace({ of: asked, at })} /> : null}

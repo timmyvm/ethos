@@ -37,9 +37,17 @@ export function pretend(recordings: number, first: TraitId): { on: Groove[]; gol
   return { on: record(gold, cut), golds: Array.from({ length: gold }, () => front) };
 }
 
-/** How long each record takes to be cut where so many are made in front of somebody (app/welcome/InMonths.tsx): about a second and a half for all of them, `spent` of it on what is not cutting. Each is quicker than the one before, and the last has its time again. */
+/**
+ * The least any of them is cut for. One turns gold and the next is on it, dark, in the same
+ * place: that is a flash, 300 across, and never more than three of them may come in a second
+ * (WCAG 2.3.1). With the 110ms it goes gold in, this is 340 from one to the next. And a
+ * record that was made in three frames was made for nobody.
+ */
+const SEEN_MS = 230;
+
+/** How long each record takes to be cut where so many are made in front of somebody (app/welcome/InMonths.tsx): about a second and a half for all of them, `spent` of it on what is not cutting, and a little over two where there are six. Each is quicker than the one before until it is as quick as may be, and the last has its time again. */
 export function cutTimes(records: number, spent: number): number[] {
   const share = Array.from({ length: records }, (_, k) => (k < records - 1 ? 0.72 ** k : 1));
   const all = 1300 + 60 * records - spent;
-  return share.map((s) => (all * s) / share.reduce((a, b) => a + b, 0));
+  return share.map((s) => Math.max(SEEN_MS, (all * s) / share.reduce((a, b) => a + b, 0)));
 }

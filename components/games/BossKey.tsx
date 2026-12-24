@@ -1,7 +1,8 @@
 "use client";
 
+import { useLayoutEffect, useRef, useState } from "react";
 import { Demos } from "@/components/demos/Demos";
-import { leaveAt } from "@/components/press/carry";
+import { comeFrom, isComing, leaveAt } from "@/components/press/carry";
 import { KeyLink } from "@/components/press/Key";
 import { inSentence, type ColdTopic } from "@/lib/cold-topics";
 import { bossFact, type BossWeek } from "@/lib/games-menu";
@@ -29,10 +30,14 @@ export function BossKey({ topic, week, last, arrive }: {
 }) {
   const fact = bossFact(week, last);
   const done = week === "done" || week === "beaten";
+  /* He hops off it into the middle of the page it opens, and back on to it from there (app/boss/page.tsx): he was here all along, and does not turn up as well. */
+  const him = useRef<HTMLSpanElement>(null);
+  const [back] = useState(() => isComing("him"));
+  const turnsUp = arrive && !back;
+  useLayoutEffect(() => comeFrom("him", him.current?.querySelector<HTMLElement>(".demos") ?? null), []);
   return (
     <div className="boss-key">
-      <span className="boss-him" aria-hidden="true"><Demos key={arrive ? "arrive" : "here"} pose={done ? "pleased" : "focused"} size="100%" arrive={arrive} /></span>
-      {/* he hops off it into the middle of the page it opens */}
+      <span ref={him} className="boss-him" data-behind=".boss-face" aria-hidden="true"><Demos key={turnsUp ? "arrive" : "here"} pose={done ? "pleased" : "focused"} size="100%" arrive={turnsUp} /></span>
       <KeyLink href="/boss" tone={week === "beaten" ? "gold" : done ? "plain" : "go"} className="boss-face" onClick={(e) => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) leaveAt("him", e.currentTarget.parentElement?.querySelector(".demos")); }}>
         <span className="pk-name w-full">
           <span>{BOSS_NAME}</span>
@@ -41,7 +46,7 @@ export function BossKey({ topic, week, last, arrive }: {
         {/* a server does not know the week, so the line keeps its place and says nothing yet */}
         <span className="boss-ask" style={{ visibility: topic ? undefined : "hidden" }}>{!topic ? "A new topic" : done ? topic.title : `Explain ${inSentence(topic.title)}`}</span>
         {/* one paw over the edge of it */}
-        <svg className="boss-paw" viewBox="0 0 30 24" aria-hidden="true"><ellipse cx="15.8" cy="12.8" rx="14" ry="11" fill="var(--demos-dark-lo, #561A10)" /><ellipse cx="15" cy="11" rx="13.6" ry="10.6" fill="var(--demos-dark, #6E2518)" /><path d="M10.4 15.2v4.6M19 15.5V20" stroke="var(--demos-dark-lo, #561A10)" strokeWidth="2.4" strokeLinecap="round" /></svg>
+        <svg className="boss-paw" data-paw="" viewBox="0 0 30 24" aria-hidden="true"><ellipse cx="15.8" cy="12.8" rx="14" ry="11" fill="var(--demos-dark-lo, #561A10)" /><ellipse cx="15" cy="11" rx="13.6" ry="10.6" fill="var(--demos-dark, #6E2518)" /><path d="M10.4 15.2v4.6M19 15.5V20" stroke="var(--demos-dark-lo, #561A10)" strokeWidth="2.4" strokeLinecap="round" /></svg>
       </KeyLink>
     </div>
   );

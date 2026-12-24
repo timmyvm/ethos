@@ -467,7 +467,7 @@ export default function HostilePage() {
     if (refused) setPhase("floor");
     take.start();
   };
-  /** he is on his way back to the table, from listening to one that came to nothing */
+  /** he is on his way back to the table, from listening to one that came to nothing, or from his notes */
   const back = useRef(false);
   const toTable = () => { leaveAt("him", one(".demos")); back.current = true; };
   const throwAway = () => { if (turn === 0) toTable(); take.discard(); };
@@ -521,7 +521,7 @@ export default function HostilePage() {
     screen = (
       /* The round is over, so the way out takes nothing with it and asks nothing. */
       <Notes verdict={verdict} said={round.current.said} banked={at} onLeave={() => { to.current = parent.href; leave(); }} leaveLabel={`Back to ${parent.label}`} foot={
-        spent ? <KeyLink href={parent.href}>Back to {parent.label}</KeyLink> : <Key onClick={() => turnTo(startAgain)}>Another claim</Key>
+        spent ? <KeyLink href={parent.href}>Back to {parent.label}</KeyLink> : <Key onClick={() => { back.current = true; turnTo(startAgain); }}>Another claim</Key>
       } />
     );
   } else if (keep) {

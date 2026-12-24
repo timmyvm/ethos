@@ -44,7 +44,7 @@ export function Notes({ verdict, said, banked, onLeave, leaveLabel, foot }: { ve
       <div data-notes="" className="flex min-h-0 flex-1 flex-col overflow-y-auto" style={{ padding: "min(10px, 1.2cqh) var(--gutter) 18px" }}>
         <h1 ref={head} tabIndex={-1} className="sr-only">{line}</h1>
         <div className="desk" data-size={sayingSize(line)}>
-          <span className="desk-him" aria-hidden="true"><Demos pose="speak" size="100%" talking={talking} /></span>
+          <span className="desk-him" data-behind=".desk-top" aria-hidden="true"><Demos pose="speak" size="100%" talking={talking} /></span>
           <Bubble say={line} bare told onTalk={setTalking} style={{ font: "inherit", letterSpacing: "inherit" }} />
         </div>
         <div className="desk-top">

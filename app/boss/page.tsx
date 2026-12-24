@@ -10,7 +10,7 @@ import { Key, KeyLink } from "@/components/press/Key";
 import { Line } from "@/components/press/Line";
 import { Stand } from "@/components/press/Stand";
 import { Chevron, SwapIcon } from "@/components/press/icons";
-import { comeFrom, isComing, leaveCopy } from "@/components/press/carry";
+import { comeFrom, isComing, leaveAt, leaveCopy } from "@/components/press/carry";
 import { still } from "@/components/press/still";
 import { Reel, useReel } from "@/components/Reel";
 import { ActionRow } from "@/components/settings/Rows";
@@ -202,6 +202,8 @@ export default function BossPage() {
     return () => flights.forEach((f) => f?.cancel());
   }, [reading]);
   const leave = () => {
+    /* and back on to his key, where that is where they are going */
+    if (parent.href === "/games") leaveAt("him", document.querySelector("main .stand .demos"));
     if (backRetraces(parent.href)) goBack();
     else router.push(parent.href);
   };

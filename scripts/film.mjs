@@ -121,9 +121,12 @@ const camera = (async () => {
   while (rolling) {
     if (!part) { await sleep(5); continue; }
     /* one dot a point is what a browser gives by itself. Two are asked for as a part of the page, from its top, and the window may be some way down it */
-    const clip = SCALE === 1 ? null : { x: 0, y: await cdp.send("Runtime.evaluate", { expression: "scrollY" }).then((r) => r.result.value ?? 0, () => 0), width: W, height: H, scale: SCALE };
+    const down = () => cdp.send("Runtime.evaluate", { expression: "scrollY" }).then((r) => r.result.value ?? 0, () => 0);
+    const clip = SCALE === 1 ? null : { x: 0, y: await down(), width: W, height: H, scale: SCALE };
     const a = now(), r = await cdp.send("Page.captureScreenshot", { format: "jpeg", quality: 92, optimizeForSpeed: true, ...(clip ? { clip } : null) }).catch(() => null), t = (a + now()) / 2;
     if (!r || !part || t < part.from) continue;
+    /* it went somewhere else in the middle of it, back to where it was scrolled to: the picture is of neither */
+    if (clip && (await down()) !== clip.y) continue;
     const f = `${tmp}/${String(shots.length).padStart(6, "0")}.jpg`;
     writeFileSync(f, Buffer.from(r.data, "base64")); shots.push({ f, t: part.at + t - part.from });
   }

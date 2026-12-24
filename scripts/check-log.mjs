@@ -16,6 +16,10 @@
  *   6. in the first week of January, when all they have made wears its year, no day is
  *      cut on either side at any of the five.
  *
+ *   7. a recording opens as the row that was pressed: its title, its day, its number and
+ *      its groove are there in the page's first frame, where they stay, and only its words
+ *      are waited for. And one that never comes is still called what it is called.
+ *
  *   node scripts/check-log.mjs          with the dev server scripts/peek.mjs wants
  *   node scripts/check-log.mjs 2 5      only those parts
  */
@@ -205,6 +209,42 @@ await part(6, async () => {
   }
   repsMode.rows = null;
   gamesMode.on = false;
+});
+
+/* ---- 7. it opens as itself */
+await part(7, async () => {
+  repsMode.rows = MANY;
+  const { context, page } = await open({ w: 393, h: 852, plan: () => resetPlan("code") });
+  let hold = 900, fails = false;
+  await context.route((u) => u.host === "supabase.local" && u.pathname.endsWith("/reps") && /[?&]id=eq\./.test(decodeURIComponent(u.search)), async (r) => { await sleep(hold); return fails ? r.abort() : r.fallback(); });
+  /** The first frame of it, and every one until its words are there. */
+  const film = () => page.evaluate(() => {
+    const out = (window.__film = []);
+    const at = (e) => { const r = e?.getBoundingClientRect(); return r ? [Math.round(r.left), Math.round(r.top + scrollY)] : null; };
+    const look = () => {
+      if (/^\/rep\//.test(location.pathname)) { const m = document.querySelector("main"), q = (s) => m.querySelector(s); out.push({ t: performance.now(), title: q("h1, .large-title")?.innerText.replace(/\s+/g, " "), number: q(".huge")?.innerText ?? null, where: [at(q("h1, .large-title")), at(q(".huge")), at(q("[data-came] svg"))], groove: !!q("[data-came] svg"), stars: q(".stars") ? getComputedStyle(q(".stars")).visibility : null, words: !!document.querySelector("[data-stored]") }); }
+      if (out.length < 400 && !out.at(-1)?.words) requestAnimationFrame(look);
+    };
+    look();
+  });
+  const press = async (i) => { const row = page.locator("a[data-rep]").nth(i), said = { title: (await row.locator(".log-title").innerText()).replace(/\s+/g, " "), n: await row.locator(".log-n").innerText() }; await film(); await row.click(); return said; };
+  await sleep(600);
+  const said = await press(2);
+  await page.waitForSelector("[data-stored]", { timeout: 20_000 }); await sleep(500);
+  const all = await page.evaluate(() => window.__film), [first, last] = [all[0], all.at(-1)];
+  ok("in its first frame it is called what the row called it, with its number and its groove", first.title === said.title && first.number === said.n && first.groove, JSON.stringify([said, first]));
+  ok("and it was not waited for: its words came later", !first.words && last.words && last.t - first.t > 500, `${Math.round(last.t - first.t)} ms`);
+  ok("nothing of that moves when they do", all.every((f) => f.title === first.title && f.number === first.number && f.where.every((w, i) => !w || !last.where[i] || (Math.abs(w[1] - last.where[i][1]) <= 1 && (f.t - first.t < 420 || Math.abs(w[0] - last.where[i][0]) <= 1)))), JSON.stringify([first.where, last.where]));
+  ok("and it says nothing yet that its words could take back", first.stars === "hidden" && last.stars === "visible", `${first.stars} then ${last.stars}`);
+  /* and one that does not come */
+  await page.locator('main a[href="/history"], main .back').first().click().catch(() => {}); await page.waitForSelector("a[data-rep]", { timeout: 20_000 }); await sleep(900);
+  fails = true; hold = 60;
+  const lost = await press(3);
+  await page.waitForFunction(() => /didn.t load|try again/i.test(document.querySelector("main")?.innerText ?? ""), null, { timeout: 20_000 }).catch(() => {});
+  const is = await page.evaluate(() => document.querySelector("main").innerText.replace(/\s+/g, " "));
+  ok("one whose words do not come is still called what it is called", is.includes(lost.title) && /didn.t load/i.test(is), is.slice(0, 160));
+  repsMode.rows = null;
+  await context.close();
 });
 
 console.log(`\n${passed}/${passed + failed} passed`);

@@ -466,6 +466,41 @@ if (want("held")) {
   await p.context.close();
 }
 
+/* ---- 24 Dec. What it lands on is there once, and answers ---------------- */
+if (want("lands")) {
+  const p = await phone();
+  await p.open("/history");
+  await p.open("/games");
+  /* seen both, so its picture is the tab itself */
+  await p.page.locator('.tab[href="/history"]').click(); await p.landed("/history");
+  await p.page.locator('.tab[href="/games"]').click(); await p.landed("/games");
+  await p.page.evaluate(() => {
+    const out = (window.__film = []), t0 = performance.now();
+    const of = (sel) => { const e = document.querySelector(sel); return e ? e.getBoundingClientRect().left : null; };
+    const look = () => {
+      const pane = document.querySelector(".swipe-clip:not([hidden]) .swipe-pane");
+      if (location.pathname === "/history" && pane) out.push({ o: Number(getComputedStyle(pane).opacity), picture: of(".swipe-pane h1"), page: of("[data-page] h1") });
+      if (performance.now() - t0 < 2600) requestAnimationFrame(look);
+    };
+    look();
+  });
+  await p.finger.down(300, 200); await p.finger.move(300, 120, { y: 200, steps: 6, gap: 0 }); await p.finger.up();
+  await p.page.waitForFunction(() => location.pathname === "/history", null, { timeout: 8000 }).catch(() => {});
+  await sleep(1500);
+  const through = (await p.page.evaluate(() => window.__film)).filter((f) => f.o < 0.99 && f.o > 0.01 && f.picture !== null && f.page !== null);
+  ok("as its picture goes, everything on it is where the picture has it", through.length > 1 && through.every((f) => Math.abs(f.picture - f.page) < 0.6), through.map((f) => `${f.picture.toFixed(1)} on ${f.page.toFixed(1)}`).join(", "));
+  /* and the first row, pressed as soon as the page is there */
+  await p.page.locator('.tab[href="/games"]').click(); await p.landed("/games");
+  const spot = await p.page.evaluate(() => { const r = document.querySelector(".swipe-pane")?.getBoundingClientRect(); return r ? 1 : 0; });
+  await p.finger.down(300, 200); await p.finger.move(300, 120, { y: 200, steps: 6, gap: 0 }); await p.finger.up();
+  await p.page.waitForFunction(() => location.pathname === "/history" && document.querySelector("[data-page] a[data-rep]"), null, { timeout: 8000 }).catch(() => {});
+  const row = await p.page.evaluate(() => { const r = document.querySelector("[data-page] a[data-rep]").getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  await p.finger.down(...row); await sleep(60); await p.finger.up();
+  const opened = await p.page.waitForFunction(() => /^\/rep\//.test(location.pathname), null, { timeout: 6000 }).then(() => true, () => false);
+  ok("and a row pressed the moment it is there opens", opened, spot ? new URL(p.page.url()).pathname : "no picture");
+  await p.context.close();
+}
+
 /* ---- #465. A quick short flick goes ------------------------------------- */
 if (want("short")) {
   const p = await phone();

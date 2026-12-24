@@ -15,6 +15,9 @@
  *   steps     from one screen to the next after a recording he is there on every frame, whole,
  *             and gets to where he is on it without a jump; so does the key at the foot; and
  *             their record, on the way to having a name put on it
+ *   boss      he hops off his key in Games into the middle of the page it opens, and back
+ *   hostile   and after a round he goes from the verdict to his notes, and from them to the
+ *             next claim, and is there on every frame of both
  *   first     the end of the first run: he and the line are where the recorder has them
  *   browser   the phone's own back: it is simply there, and nothing moves
  *   twice     pressed twice, as quick as a machine and as slow as a thumb, is one recorder and
@@ -35,6 +38,7 @@
  *   node scripts/check-carry.mjs talk back cross first browser --webkit      as Safari does it (it has no mic to record with)
  */
 import { apart, at, crossed, drawn, hold, holdable, left, letGo, THERE_MS } from "./carried.mjs";
+import { answers as round } from "./hostile-fixtures.mjs";
 import { BASE, IPHONE, LAUNCH, phone, playwright, sleep, wake } from "./phone.mjs";
 import * as F from "./look-fixtures.mjs";
 import { BUSY, forgetChunks, quietly, settle } from "./today-kit.mjs";
@@ -144,19 +148,20 @@ async function onTo(page, stop, w) {
   throw new Error(`never got to ${stop}: ${seen.join(", ")}`);
 }
 
-/** Every frame of the next second or so: how much of him, the key and the record can be seen, and where they are. */
-const film = (page) => page.evaluate(() => {
+/** What comes after a recording, and what stays while it does. */
+const RESULTS = { him: "[data-results] .demos", key: "[data-results] .shelf > .key", record: "[data-results] :is([data-carries], .rc-face)" };
+/** Every frame of the next second or so: how much of each of `parts` can be seen, and where it is. A screen goes by its step, by which of `screens` is there, or by its address. */
+const film = (page, parts = RESULTS, screens = []) => page.evaluate(([parts, screens]) => {
   const out = (window.__film = []), t0 = performance.now();
   const seen = (e) => { let o = 1; for (let x = e; x && x !== document.documentElement; x = x.parentElement) { const c = getComputedStyle(x); if (c.visibility === "hidden" || c.display === "none") return 0; o *= Number(c.opacity); } return Math.round(o * 100) / 100; };
   const of = (e) => { const b = e?.getBoundingClientRect(); return b && b.width ? { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width, o: seen(e) } : null; };
   const look = () => {
-    const flow = document.querySelector("[data-results]"), t = performance.now() - t0;
-    if (!flow) return;
-    out.push({ t, step: flow.dataset.step, him: of(flow.querySelector(".demos")), key: of(flow.querySelector(".shelf > .key")), record: of(flow.querySelector("[data-carries], .rc-face")) });
+    const t = performance.now() - t0, step = document.querySelector("[data-results]")?.dataset.step ?? screens.find((s) => document.querySelector(s)) ?? location.pathname;
+    out.push({ t, step, ...Object.fromEntries(Object.entries(parts).map(([name, sel]) => [name, of(document.querySelector(sel))])) });
     if (t < 1000) requestAnimationFrame(look);
   };
   look();
-});
+}, [parts, screens]);
 /** What was filmed, held: `what` is on every frame and gets there without a jump. For 600ms of the next one: then he ducks for the line on purpose. */
 async function stayed(page, from, what) {
   await sleep(1150);
@@ -227,6 +232,33 @@ const CASES = {
         await stayed(page, was, "him"); await stayed(page, was, "key");
       }
       ok("a day's recording, all of it", ["score", "heard", "stripe", "groove"].every((x) => seen.includes(x)), seen.join(", "));
+    },
+  },
+  boss: {
+    path: "/games", ready: 'a[href="/boss"]',
+    run: async (page) => {
+      const HIM = { him: ".boss-him .demos, main .stand .demos" };
+      await film(page, HIM); await page.locator('a[href="/boss"]').first().click(); await stayed(page, "/games", "him");
+      await sleep(900);
+      await film(page, HIM); await page.locator(".flow-bar button, .flow-bar a").first().click(); await stayed(page, "/boss", "him");
+      /* and he is one of him, behind his key and holding on to it */
+      await sleep(500);
+      const is = await page.evaluate(() => { const [him, key, paw] = [".boss-him .demos", ".boss-face", ".boss-paw"].map((s) => document.querySelector(s)), k = key.getBoundingClientRect(); return { one: document.querySelectorAll(".boss-him .demos").length, over: him.contains(document.elementFromPoint(k.right - 70, k.top + 8)), paw: Number(getComputedStyle(paw).opacity) }; });
+      ok("back on it: one of him, behind it, and his paw on it", is.one === 1 && !is.over && is.paw === 1, JSON.stringify(is));
+    },
+  },
+  hostile: {
+    mic: true, path: "/hostile", ready: 'main [role="radio"]',
+    run: async (page, { context }) => {
+      const RECORD = 'main button[data-record="start"]:not([aria-disabled])', STOP = 'main button[data-record="stop"]', KEY = 'main .shelf .key:not([aria-disabled="true"])';
+      const HIM = { him: ".flow .demos" }, SCREENS = ["[data-verdict]", "[data-notes]", ".sides"];
+      await round(context);
+      await page.locator('main [role="radio"]').first().click();
+      for (let i = 0; i < 3; i++) { await page.waitForSelector(RECORD, { timeout: 40_000 }); await sleep(900); await page.click(RECORD); await page.waitForSelector(STOP, { timeout: 40_000 }); await sleep(3300); await page.click(STOP); }
+      await page.waitForSelector("[data-verdict]", { timeout: 40_000 }); await page.waitForSelector(KEY, { timeout: 40_000 }); await sleep(1500);
+      await film(page, HIM, SCREENS); await page.click(KEY); await stayed(page, "[data-verdict]", "him");
+      await page.waitForSelector(KEY, { timeout: 40_000 }); await sleep(1500);
+      await film(page, HIM, SCREENS); await page.click(KEY); await stayed(page, "[data-notes]", "him");
     },
   },
   first: {

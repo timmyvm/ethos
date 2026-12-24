@@ -8,6 +8,8 @@
  *             it, and nothing scrolls sideways. Under 900 it is the phone's bar
  *   alone     a page with no tabs has no rail, no Search floating where it was, and its
  *             column where the tabs' pages have theirs
+ *   leaves    going to one, the tabs and Search go off to the side together, and come back
+ *             together; and the page has room to slide in, so no key of it is cut meanwhile
  *   sheets    each one opens in the middle of the window, whole, with all four corners
  *             round and its last key inside it, and Escape gives the keyboard back to what
  *             opened it
@@ -61,6 +63,31 @@ const LEGS = {
       ok(`${path}: its column is where the tabs' pages have theirs`, near((main.l + main.r) / 2, (today.l + today.r) / 2, 2), `${Math.round(main.l)}, and ${Math.round(today.l)}`);
       await context.close();
     }
+  },
+  async leaves() {
+    /** Every frame of the next half second: where the tabs and Search are, of what can be seen, and whether the page is cut at its column's edge. */
+    const film = (page) => page.evaluate(() => {
+      const out = (window.__film = []), t0 = performance.now();
+      const left = (sel) => { const e = document.querySelector(sel); return e && getComputedStyle(e).visibility !== "hidden" ? Math.round(e.getBoundingClientRect().left) : null; };
+      const look = () => {
+        const page = document.querySelector("[data-page]"), cut = page && [page, page.parentElement].some((e) => getComputedStyle(e).overflowX !== "visible");
+        out.push({ t: performance.now() - t0, path: location.pathname, tabs: left(".tabs"), search: left(".command-hint"), cut });
+        if (performance.now() - t0 < 700) requestAnimationFrame(look);
+      };
+      look();
+    });
+    const { context, page } = await at("/games");
+    for (const [sel, from, way] of [['a[href="/boss"]', "/games", "to the boss"], [".flow-bar button, .flow-bar a", "/boss", "and home again"]]) {
+      await film(page); await page.locator(sel).first().click(); await sleep(1100);
+      const all = (await page.evaluate(() => window.__film)).filter((f) => f.path !== from), moving = all.filter((f) => f.tabs !== null && f.tabs < -1 && f.tabs > -RAIL + 1);
+      ok(`${way}: the tabs go across, and are not cut`, moving.length >= 3, `${moving.length} frames of it, ${all.slice(0, 9).map((f) => f.tabs).join(" ")}`);
+      ok(`${way}: and Search with them`, moving.every((f) => f.search !== null && near(f.search - f.tabs, 16, 3)), moving.map((f) => `${f.tabs} ${f.search}`).join(", "));
+      ok(`${way}: nothing of the page is cut as it slides`, all.length > 9 && all.every((f) => !f.cut), `${all.filter((f) => f.cut).length} of ${all.length} frames`);
+      const end = all.at(-1);
+      ok(`${way}: and that is the end of it`, from === "/games" ? end.tabs === null && end.search === null : end.tabs === 0 && end.search === 16, JSON.stringify(end));
+      await sleep(500);
+    }
+    await context.close();
   },
   async sheets() {
     const DOORS = { lessons: ["/", ".up-next"], "a skill": ["/you", "[data-skill=pause]"], "what is earned": ["/you", "[data-look=you-all]"], "a name": ["/you", "[data-look=you-name]"], Premium: ["/you", "[data-look=premium-door]"], search: ["/games", ".command-hint .key"] };

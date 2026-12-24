@@ -29,25 +29,12 @@ const COLS = Number(flag("cols", 0)); const REDUCE = !!flag("reduce", false); co
 const { LAUNCH, answering, open, phone, playwright, sleep } = await import("./phone.mjs");
 const { IPHONE, QUIET, VOICE, mic, stand } = await import("./voice.mjs");
 const F = await import("./look-fixtures.mjs");
+const { ASKS, SAID, TAKE, VERDICT } = await import("./hostile-fixtures.mjs");
 mkdirSync(DIR, { recursive: true });
 
 /* ------------------------------------------------------------- him */
-const SAID = ["So I think remote work makes teams worse because juniors learn by osmosis and you cannot osmose over a video call.", "Okay so the osmosis point is my strongest one, and I would say a junior who sits next to somebody hears forty conversations a week.", "Fair, but writing it down is a second job, and nobody does it on a Friday."];
-const ASKS = [
-  { quoted: "juniors learn by osmosis", question: "What do they pick up by osmosis that nobody could write down?" },
-  { quoted: "hears forty conversations a week", question: "Who counted forty, and how many of them were about lunch?" },
-];
 const LONG = { quoted: "a junior who sits next to somebody hears forty conversations a week and picks up how a hard phone call goes without anybody ever sitting down to teach it to them", question: "If the best thing about an office is what people overhear in it, why does nearly every team that can afford to put its senior people in rooms with a door that shuts, and then ask the juniors to book a time?" };
-const VERDICT = {
-  held: { score: 74, citedMoment: "You never let go of “juniors learn by osmosis”, not even when I went for the number.", improve: "Say it once more at the very end. People keep the last thing they hear." },
-  answered: { score: 61, citedMoment: "I asked who counted, and you went to “writing it down is a second job”.", improve: "Give me a number or say you do not have one, then move on." },
-  composed: { score: 68, citedMoment: "“Fair, but” bought you a second and a half.", improve: "Take that pause without the word in it." },
-  coachLine: "You held the claim. The second answer dodged the question.",
-};
 const scored = (held, coachLine = VERDICT.coachLine) => ({ ...VERDICT, held: { ...VERDICT.held, score: held }, coachLine });
-/* the opening as /api/analyze has it: the words of SAID[0], a third of a second each */
-const words = SAID[0].split(" ").map((word, i) => ({ word, start: 0.4 + i * 0.36, end: 0.7 + i * 0.36 }));
-const TAKE = { ...F.analyzeBody, repId: "rep-live", mode: "daily", transcript: SAID[0], words };
 
 const RECORD = 'main button[data-record="start"]:not([aria-disabled])'; const STOP = 'main button[data-record="stop"]';
 const side = async (p, which = "For") => { await p.getByRole("radio", { name: which, exact: true }).click(); await sleep(700); };

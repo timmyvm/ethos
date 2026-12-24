@@ -149,7 +149,7 @@ async function check(browser, name, look, dir, ok) {
     await sleep(250);
     const now = await page.evaluate(() => {
       const top = [...document.querySelectorAll(".sheet-scrim")].at(-1) ?? null; const e = document.activeElement; const on = e && e !== document.body ? (e.getAttribute("aria-label") ?? e.textContent ?? "").trim().slice(0, 40) || e.tagName : null;
-      return { sheets: document.querySelectorAll(".sheet-scrim").length, inert: document.querySelectorAll("body > [inert]").length, top: !top?.hasAttribute("inert"), locked: document.body.style.overflow === "hidden", on, inTop: !top || top.contains(e) };
+      return { sheets: document.querySelectorAll(".sheet-scrim").length, inert: document.querySelectorAll("body > [inert]:not(.command-hint)").length, top: !top?.hasAttribute("inert"), locked: document.body.style.overflow === "hidden", on, inTop: !top || top.contains(e) };
     });
     ok(`${at}: Escape puts ${left ? "only the top one" : "it"} away`, gone && now.sheets === left, JSON.stringify(now));
     ok(`${at}: and what is under it is as it was`, left ? now.top && now.inTop && now.locked : !now.inert && !now.locked, JSON.stringify(now));

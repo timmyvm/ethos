@@ -252,7 +252,7 @@ if (want("shut")) {
   await page.keyboard.press("Control+k");
   await sleep(700);
   ok("the recorder keeps the keyboard: no menu", (await menu(page)) === null);
-  ok("and no hint", (await page.locator(".command-hint").count()) === 0);
+  ok("and no hint", !(await page.locator(".command-hint").isVisible()));
   await page.keyboard.press("1");
   await sleep(400);
   ok("and no tab by number", path(page) === "/rep");
@@ -277,7 +277,7 @@ if (want("shut")) {
   await go(page, "/welcome", ".landing");
   await page.keyboard.press("Control+k");
   await sleep(700);
-  ok("the introduction keeps the keyboard: no menu, no hint", (await menu(page)) === null && (await page.locator(".command-hint").count()) === 0);
+  ok("the introduction keeps the keyboard: no menu, no hint", (await menu(page)) === null && !(await page.locator(".command-hint").isVisible()));
   await context.close();
 }
 

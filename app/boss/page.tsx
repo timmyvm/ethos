@@ -10,6 +10,7 @@ import { Key, KeyLink } from "@/components/press/Key";
 import { Line } from "@/components/press/Line";
 import { Stand } from "@/components/press/Stand";
 import { Chevron, SwapIcon } from "@/components/press/icons";
+import { comeFrom, isComing, leaveCopy } from "@/components/press/carry";
 import { still } from "@/components/press/still";
 import { Reel, useReel } from "@/components/Reel";
 import { ActionRow } from "@/components/settings/Rows";
@@ -173,6 +174,9 @@ export default function BossPage() {
     router.push(repHref({ boss: topic.id }));
   }, [topic, locked, router]);
 
+  /* From Games he comes off his key, and is the same one of him; from anywhere else he turns up. */
+  const [came] = useState(() => isComing("him"));
+  useLayoutEffect(() => comeFrom("him", document.querySelector<HTMLElement>("main .stand .demos")), []);
   /* Where the dots stood when Start was pressed: each goes from there to its own fact, and is past where its words start before they do. */
   const line = useRef<HTMLDivElement>(null);
   const facts = useRef<HTMLUListElement>(null);
@@ -180,6 +184,8 @@ export default function BossPage() {
   const start = () => {
     if (locked) return takeTheFloor();
     stood.current = Array.from(line.current?.children ?? [], (dot) => dot.getBoundingClientRect());
+    /* the dots go to their facts, and the rest of it from over them */
+    leaveCopy(line.current?.closest<HTMLElement>(".flow") ?? null, line.current);
     setLeft(BOSS_RESEARCH_SECONDS);
     setReading(true);
   };
@@ -284,7 +290,7 @@ export default function BossPage() {
               {takenThisWeek ? <>{beaten ? <b className="won">{BOSS_BEATEN_LINE}</b> : <b className="text-good-ink">{BOSS_DONE_LINE}.</b>} <span className="whitespace-nowrap">{locked ? "Next one Monday" : "Another one?"}</span></> : BOSS_RULE}
             </p>
           </div>
-          <Stand pose={!locked ? "focused" : beaten ? "celebrate" : "pleased"} />
+          <Stand arrive={!came} pose={!locked ? "focused" : beaten ? "celebrate" : "pleased"} />
           <Line key={shown.id} ref={line} className={topic ? "boss-line" : "boss-line invisible"} bars={FULL} slots={points} to={stands} dot={22} height={locked ? 48 : 22} tone="var(--good)" />
           <div className={topic ? "boss-stakes" : "boss-stakes invisible"}>
             {locked && went ? <>

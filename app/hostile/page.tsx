@@ -13,7 +13,7 @@ import { Verdict } from "@/components/hostile/Verdict";
 import { Paywall } from "@/components/LazyPaywall";
 import { PermissionHelp } from "@/components/PermissionHelp";
 import { Bubble, plainLine } from "@/components/press/Bubble";
-import { comeFrom, leaveAt } from "@/components/press/carry";
+import { arriveStep, comeFrom, leaveAt, leaveCopy, leaveStep } from "@/components/press/carry";
 import { Flow, FlowBar } from "@/components/press/Flow";
 import { SwapIcon } from "@/components/press/icons";
 import { Key, KeyLink } from "@/components/press/Key";
@@ -109,7 +109,7 @@ const GOES_MS = 190;
 const BANK_MS = 8000;
 /** There is one of him on a screen, and one line (DESIGN.md, 6), so what was where can be asked of the page. */
 const one = (what: ".demos" | ".line") => document.querySelector<HTMLElement>(`main ${what}`);
-const handOver = () => { leaveAt("line", one(".line")); leaveAt("him", one(".demos")); };
+const handOver = () => { const [line, him] = [one(".line"), one(".demos")]; leaveAt("line", line); leaveAt("him", him); leaveCopy((line ?? him)?.closest<HTMLElement>(".flow") ?? null, line, him); };
 const sizeOf = (words: string) => (words.length > 74 ? "s" : words.length > 42 ? "m" : undefined);
 const another = (than: HostilePrompt | null): HostilePrompt => {
   const pool = HOSTILE_PROMPTS.filter((p) => p.id !== than?.id);
@@ -420,10 +420,12 @@ export default function HostilePage() {
   const worn = onFloor && spent && turn === 0 && !hot;
   /** what is between the words and the key */
   const middle = worn ? "worn" : blocked ? "blocked" : turn === 0 && !hot && !says ? "sides" : "minute";
+  const flow = useRef<HTMLElement>(null);
   /* Nothing teleports: he and the line come to each screen from where the last one had them. */
   useLayoutEffect(() => {
     comeFrom("line", one(".line"));
     comeFrom("him", one(".demos"));
+    queueMicrotask(() => arriveStep(flow.current));
   }, [phase, middle, turn]);
 
   /* His question lands. Their line is still standing when it does, and lies down under it. */
@@ -503,6 +505,8 @@ export default function HostilePage() {
   const turnTo = (then: () => void) => {
     silenceAll();
     if (still()) return then();
+    /* he stays while the rest goes, and walks to where he is on the next one, as after any recording */
+    leaveStep(flow.current, "him");
     setGoing(true);
     window.setTimeout(() => { if (!gone.current) { then(); setGoing(false); } }, GOES_MS);
   };
@@ -592,7 +596,7 @@ export default function HostilePage() {
   return (
     <>
       {/* `data-live` from the press on Record until it stops: nothing anywhere in the app is felt while it is there (PressRoot.tsx). */}
-      <Flow data-hostile={onFloor && turn > 0 && !hot && !says ? "asks" : ""} data-live={hot ? "" : undefined} data-going={going ? "" : undefined}>
+      <Flow ref={flow} data-hostile={onFloor && turn > 0 && !hot && !says ? "asks" : ""} data-live={hot ? "" : undefined} data-going={going ? "him" : undefined}>
         {screen}
         {/* What a step came to, said once. Always here, so a change is news. */}
         <p role="status" data-hostile-said="" className="sr-only">

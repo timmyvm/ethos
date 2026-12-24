@@ -1,6 +1,7 @@
 "use client";
 
 import { Demos } from "@/components/demos/Demos";
+import { leaveAt } from "@/components/press/carry";
 import { KeyLink } from "@/components/press/Key";
 import { inSentence, type ColdTopic } from "@/lib/cold-topics";
 import { bossFact, type BossWeek } from "@/lib/games-menu";
@@ -31,7 +32,8 @@ export function BossKey({ topic, week, last, arrive }: {
   return (
     <div className="boss-key">
       <span className="boss-him" aria-hidden="true"><Demos key={arrive ? "arrive" : "here"} pose={done ? "pleased" : "focused"} size="100%" arrive={arrive} /></span>
-      <KeyLink href="/boss" tone={week === "beaten" ? "gold" : done ? "plain" : "go"} className="boss-face">
+      {/* he hops off it into the middle of the page it opens */}
+      <KeyLink href="/boss" tone={week === "beaten" ? "gold" : done ? "plain" : "go"} className="boss-face" onClick={(e) => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) leaveAt("him", e.currentTarget.parentElement?.querySelector(".demos")); }}>
         <span className="pk-name w-full">
           <span>{BOSS_NAME}</span>
           {fact ? <span className={`pk-fact ${week === "done" ? "text-good-ink" : ""}`}>{fact.say}</span> : null}

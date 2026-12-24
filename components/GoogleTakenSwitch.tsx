@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useEffect, useState } from "react";
 import { GOOGLE_PENDING_MS, callbackProblem, readOAuthAttempt, signInWithGoogle } from "@/lib/auth";
 import {
@@ -8,10 +9,13 @@ import {
   markGoogleSwitching,
   onBackWithoutFinishing,
   shouldSwitch,
-  takenScreenHref,
-  warnsFirst,
 } from "@/lib/google-taken";
+import { tabStore } from "@/lib/store";
 import { nextFrom } from "@/lib/use-paywall-return";
+
+/* Every page carries this file and almost none of them is ever covered, so what is on the cover comes when it is needed. If it never comes, the ground is over the page all the same. */
+const Nothing = () => null;
+const Waiting = dynamic(() => import("@/components/auth/Waiting").then((m) => m.Waiting, () => Nothing), { ssr: false });
 
 /**
  * Back from Google with "that Google account already has Ethos" (#414,
@@ -23,32 +27,13 @@ import { nextFrom } from "@/lib/use-paywall-return";
 export function GoogleTakenSwitch() {
   const [on, setOn] = useState(false);
   useEffect(() => {
-    let taken = false;
-    let switchedAt: string | null = null;
-    try {
-      taken = sessionStorage.getItem(TAKEN_KEY) !== null;
-      sessionStorage.removeItem(TAKEN_KEY);
-      switchedAt = sessionStorage.getItem(SWITCHED_KEY);
-    } catch {}
+    let taken = tabStore.getItem(TAKEN_KEY) !== null;
+    tabStore.removeItem(TAKEN_KEY);
+    const switchedAt = tabStore.getItem(SWITCHED_KEY);
     if (!taken) taken = callbackProblem(window.location.href).kind === "taken";
     const attempt = readOAuthAttempt();
-    /* A guest holding recordings reads what a sign-in leaves before it
-       signs in: the callback's taken screen says it (#426, review). A
-       return that landed anywhere else is taken there, the account gate
-       held while it goes. */
-    if (warnsFirst(taken, attempt)) {
-      if (window.location.pathname !== "/auth/callback") {
-        markGoogleSwitching(true);
-        window.location.replace(
-          takenScreenHref(nextFrom(window.location.search) ?? nextFrom(attempt!.from))
-        );
-      }
-      return;
-    }
     if (!shouldSwitch(taken, attempt, switchedAt)) return;
-    try {
-      sessionStorage.setItem(SWITCHED_KEY, String(attempt!.at));
-    } catch {}
+    tabStore.setItem(SWITCHED_KEY, String(attempt!.at));
     markGoogleSwitching(true);
     setOn(true);
     /* Backed out of Google or a dismissed sheet hands the page, and the
@@ -61,10 +46,9 @@ export function GoogleTakenSwitch() {
       setOn(false);
     };
     stop = onBackWithoutFinishing(release, GOOGLE_PENDING_MS);
-    /* A sign-in from here on, begun where they tapped Google: the
-       callback then greets a sign-in, and never says what this guest
-       recorded came with it (#426). Its new attempt is a sign-in, so a
-       reload of this return is never switched twice. */
+    /* A sign-in from here on, begun where they tapped Google. Its new
+       attempt is a sign-in, so a reload of this return is never switched
+       twice. */
     void signInWithGoogle("signin", nextFrom(window.location.search) ?? nextFrom(attempt!.from), attempt!.from)
       .then((r) => {
         if (!r.ok) release();
@@ -72,14 +56,6 @@ export function GoogleTakenSwitch() {
       .catch(release);
   }, []);
   if (!on) return null;
-  return (
-    <div
-      role="status"
-      className="fixed inset-0 z-[200] flex items-center justify-center bg-ground px-8 text-center"
-    >
-      <p className="max-w-[300px] text-body leading-relaxed text-ink-2">
-        That Google account already has Ethos. Signing you in…
-      </p>
-    </div>
-  );
+  /* The callback's own page while it reads a return (app/auth/callback), over whatever this one is: the same words in the same place until they are in. */
+  return <div className="fixed inset-0 z-[200] bg-ground"><div className="mx-auto max-w-[var(--app)]"><Waiting title="Signing you in…" line="That Google account already has Ethos." /></div></div>;
 }

@@ -6,8 +6,8 @@
  * it). The Supabase host is mocked, so nothing leaves this machine.
  *
  * What it holds:
- *   - Instagram: no Google key on the account ask, /signup, /signin or
- *     Settings, Account; "Google sign-in works in your browser" only on
+ *   - Instagram: no Google key on the account ask ("Put your name on it",
+ *     after the first recording), /signup, /signin or Settings, Account; "Google sign-in works in your browser" only on
  *     /signin, on a sign-up that met an account, and in Settings, never
  *     under a new account's form (the browser that line opens has none of
  *     the walk, R1-1). Safari and the shell: Google, and no line. A
@@ -35,8 +35,8 @@
  *     own new walk reached it (R2-4);
  *   - a new Google account in Safari keeps the first touch with one
  *     write, an older one gets none (R2-2);
- *   - the door's wordmark is hidden in the shell before any bridge, and
- *     the shell notes no first touch (R2-2);
+ *   - the landing names Ethos before any bridge or app code, in a browser
+ *     and in the shell, and the shell notes no first touch (R2-2);
  *   - Vercel Web Analytics: with WEB_ANALYTICS=1 (a build made with
  *     NEXT_PUBLIC_WEB_ANALYTICS=1) one script in a browser, its queue
  *     cutting every address, none in the shell by agent or bridge, and
@@ -50,6 +50,9 @@
  */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
 import { mkdirSync } from "node:fs";
+import { byEmail, plain } from "./auth-form.mjs";
+import { reps } from "./look-fixtures.mjs";
+import { patient } from "./phone.mjs";
 
 const BASE = process.env.BASE ?? process.env.LOOK_BASE ?? "http://localhost:3123";
 const SHOTS = process.env.SHOTS ?? "";
@@ -83,8 +86,10 @@ const iat = Math.floor(Date.now() / 1000);
 const now = () => new Date().toISOString();
 const old = new Date(Date.now() - 40 * 86400_000).toISOString();
 const late = new Date(Date.now() - 20 * 60_000).toISOString();
-const token = (sub) => `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub, aud: "authenticated", role: "authenticated", iat, exp, is_anonymous: false, session_id: `s-${sub}` })}.sig`;
+const token = (sub) => `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub, aud: "authenticated", role: "authenticated", iat, exp, is_anonymous: sub === "u-guest", session_id: `s-${sub}` })}.sig`;
 const USERS = {
+  /** No account yet: the session their first recording made. */
+  guest: () => ({ id: "u-guest", aud: "authenticated", role: "authenticated", email: "", is_anonymous: true, app_metadata: {}, user_metadata: {}, identities: [], created_at: now(), updated_at: now() }),
   /** The account a sign-up's link has just made. */
   fresh: () => ({ id: "u-new", aud: "authenticated", role: "authenticated", email: "new@example.com", is_anonymous: false, app_metadata: { provider: "email", providers: ["email"] }, user_metadata: {}, identities: [{ id: "i-new", provider: "email", created_at: now() }], created_at: now(), updated_at: now(), email_confirmed_at: now() }),
   /** An account made weeks ago that never finished the introduction. */
@@ -150,6 +155,7 @@ function host({ userDelay = 0 } = {}) {
         return route.fulfill(single ? json(row) : json([row]));
       }
       if (p.startsWith("/rest/v1/rpc/")) return route.fulfill(json(0));
+      if (p.startsWith("/rest/v1/reps") && (req.headers()["authorization"] ?? "").includes(token("u-guest"))) return route.fulfill(json(single ? reps.at(-1) : [reps.at(-1)]));
       if (single) return route.fulfill(json({ code: "PGRST116", message: "0 rows" }, 406));
       return route.fulfill(json([]));
     }
@@ -160,7 +166,7 @@ function host({ userDelay = 0 } = {}) {
 
 const browser = await chromium.launch({ args: ["--font-render-hinting=none"] });
 
-const WALKED = { answers: { name: "Zoë", ageBand: "18_24", goal: null, pains: ["rushing", "fillers"], level: "some", context: null, time: null }, step: 7, done: true, synced: false, syncedTo: [], walk: 3 };
+const WALKED = { answers: { name: "Zoë", ageBand: "18_24", goal: null, pains: ["rushing", "fillers"], level: "some", context: null, time: null }, step: 14, done: true, start: "easy", synced: false, syncedTo: [], walk: 4 };
 const TOUCH = { source: "instagram", medium: "social", campaign: "p01", content: "hook2", app: "Instagram" };
 
 /**
@@ -189,7 +195,6 @@ async function open({ agent, theme = "light", walked = false, who = null, bridge
       if (walked || session) localStorage.setItem("ethos.welcomed", new Date().toISOString());
       if (walked) {
         localStorage.setItem("ethos.onboarding", JSON.stringify(walked));
-        localStorage.setItem("ethos.pact", new Date().toISOString());
         localStorage.setItem("ethos.first-touch", JSON.stringify(touch));
       }
       if (session) localStorage.setItem("sb-supabase-auth-token", JSON.stringify(session));
@@ -217,7 +222,7 @@ async function open({ agent, theme = "light", walked = false, who = null, bridge
       };
     });
   }
-  const page = await context.newPage();
+  const page = patient(await context.newPage());
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message.slice(0, 160)));
   return { context, page, seen: h.seen, errors };
@@ -230,7 +235,9 @@ const settle = async (page) => {
 };
 const googleKeys = (page) => page.getByRole("button", { name: /Continue with Google|Opening Google|Link Google/ }).count();
 const lines = (page) => page.getByText(LINE).count();
-const text = async (page) => (await page.locator("main").innerText().catch(() => "")).replace(/\s+/g, " ");
+const text = async (page) => plain(await page.locator("main").innerText().catch(() => ""));
+/** The page asks how, or for an email where there is nothing to choose between. */
+const asked = (page) => page.locator("#email").or(page.getByRole("button", { name: "Continue with email", exact: true })).first().waitFor({ timeout: 30000 });
 const shot = async (page, name) => {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` });
 };
@@ -244,11 +251,20 @@ const decodeWalk = (raw) => {
 
 // ---- 1. Each screen, each agent --------------------------------------------
 const SCREENS = [
-  { name: "account-ask", path: "/welcome", walked: true, ready: (page) => page.getByText("Keep this").first().waitFor({ timeout: 12000 }) },
-  { name: "signup", path: "/signup", ready: (page) => page.locator("form").waitFor() },
-  { name: "signin", path: "/signin", ready: (page) => page.locator("form").waitFor() },
+  /* Its key opens the ways in, and where there is only an email it goes straight to that. */
+  { name: "account-ask", path: "/welcome/name?next=%2F", walked: true, who: "guest", ready: async (page) => {
+    const key = page.locator(".flow .shelf .key").first();
+    await key.waitFor({ timeout: 30000 });
+    if (await key.evaluate((k) => k.matches("a"))) return;
+    /* a key that has only just come takes no press */
+    await sleep(600);
+    await key.click();
+    await page.locator('[data-look="keep-it"]').waitFor({ timeout: 20000 });
+  } },
+  { name: "signup", path: "/signup", ready: asked },
+  { name: "signin", path: "/signin", ready: asked },
   // The door's Sign in, or "Already have one?", after this browser's own new walk (R2-4).
-  { name: "signin-walked", path: "/signin", walked: true, ready: (page) => page.locator("form").waitFor() },
+  { name: "signin-walked", path: "/signin", walked: true, ready: asked },
   { name: "settings-account", path: "/settings/account", who: "old", ready: (page) => page.getByText("Ways to sign in").waitFor({ timeout: 12000 }) },
 ];
 /** Where the line belongs in Instagram: an account that exists, never a new walk's. */
@@ -265,7 +281,7 @@ for (const agent of ["instagram", "safari", "shell"]) {
     if (agent === "instagram") {
       ok(`${agent} ${s.name}: no Google key`, ready && keys === 0, `ready ${ready}, keys ${keys}`);
       ok(`${agent} ${s.name}: ${LINE_IN_APP[s.name] ? "says where Google works" : "no line sending a new account to its browser"}`, line === (LINE_IN_APP[s.name] ? 1 : 0), `lines ${line}`);
-      if (s.name === "account-ask") ok(`${agent} account ask: email is the tap`, (await page.getByRole("link", { name: "Continue with email" }).count()) === 1);
+      if (s.name === "account-ask") ok(`${agent} account ask: email is the tap`, /^\/signup\?next=/.test((await page.locator(".flow .shelf .key").first().getAttribute("href")) ?? ""));
     } else {
       ok(`${agent} ${s.name}: Google, no line`, ready && keys === 1 && line === 0, `ready ${ready}, keys ${keys}, lines ${line}`);
     }
@@ -282,7 +298,7 @@ for (const agent of ["instagram", "safari", "shell"]) {
 for (const agent of ["instagram", "safari"]) {
   const { context, page } = await open({ agent });
   await page.goto(`${BASE}/signup`, { waitUntil: "load" });
-  await page.locator("form").waitFor();
+  await byEmail(page);
   await settle(page);
   await page.locator("#email").fill("taken@example.com");
   await page.locator('input[type="password"]').first().fill("correct horse 42");
@@ -290,7 +306,8 @@ for (const agent of ["instagram", "safari"]) {
   await page.getByRole("heading", { name: "Welcome back" }).waitFor({ timeout: 10000 }).catch(() => {});
   await sleep(600);
   const said = await text(page);
-  const alert = ((await page.locator("#form-error").allInnerTexts().catch(() => [])).join(" ")).replace(/\s+/g, " ").trim();
+  /* under the field it is about */
+  const alert = plain((await page.locator("#password-wrong").allInnerTexts().catch(() => [])).join(" "));
   if (agent === "instagram") {
     ok("instagram signup meeting an account: says where Google works", (await lines(page)) === 1 && (await googleKeys(page)) === 0, said.slice(0, 220));
     ok("instagram signup meeting an account: the wrong password names no Google", alert === "This password doesn't match that account." && !/Try Google|or Google/.test(said), alert || said.slice(0, 220));
@@ -306,15 +323,11 @@ let link = null;
 for (const theme of ["light", "dark"]) {
   const ig = await open({ agent: "instagram", walked: true, theme });
   const { page, seen } = ig;
-  await page.goto(`${BASE}/welcome`, { waitUntil: "load" });
-  await page.getByText("Keep this").first().waitFor({ timeout: 12000 });
+  /* The walk done and nothing recorded, so no session: the link is what carries the answers. */
+  await page.goto(`${BASE}/signup?next=${encodeURIComponent("/rep?lesson=the-landing&q=1&topic=t95&goal=30&first=1")}`, { waitUntil: "load" });
+  await byEmail(page);
   await settle(page);
-  await shot(page, `instagram-account-ask-${theme}`);
-  await page.getByRole("link", { name: "Continue with email" }).click();
-  await page.waitForURL(/\/signup/);
-  await page.locator("form").waitFor();
-  await settle(page);
-  const asked = new URL(page.url()).searchParams.get("next");
+  const next = new URL(page.url()).searchParams.get("next");
   await page.locator("#email").fill("new@example.com");
   await page.locator('input[type="password"]').first().fill("correct horse 42");
   await page.getByRole("button", { name: "Create my account", exact: true }).click();
@@ -328,8 +341,8 @@ for (const theme of ["light", "dark"]) {
   const redirect = seen.redirect[0] ?? "";
   const to = redirect ? new URL(redirect) : null;
   const walk = to ? decodeWalk(to.searchParams.get("walk") ?? "") : null;
-  ok("instagram sign-up: the link carries the finished walk", !!walk && walk.n === "Zoë" && walk.g === "18_24" && JSON.stringify(walk.p) === '["rushing","fillers"]' && walk.k === 1, redirect.slice(0, 160));
-  ok("instagram sign-up: the link goes back where the account ask was going", !!to && to.pathname === "/auth/callback" && to.searchParams.get("next") === asked && !to.searchParams.has("from"), `next ${asked}`);
+  ok("instagram sign-up: the link carries the finished walk", !!walk && walk.n === "Zoë" && walk.g === "18_24" && JSON.stringify(walk.p) === '["rushing","fillers"]' && walk.s === "easy", redirect.slice(0, 160));
+  ok("instagram sign-up: the link goes back where the account ask was going", !!to && to.pathname === "/auth/callback" && to.searchParams.get("next") === next && !to.searchParams.has("from"), `next ${next}`);
   ok("instagram sign-up: the account keeps the first touch", JSON.stringify(seen.signup[0]?.data) === JSON.stringify({ first_touch: TOUCH }), JSON.stringify(seen.signup[0]?.data));
   const inbox = await text(page);
   ok("instagram inbox: says you carry on in your browser", /Open it and you carry on in your browser\./.test(inbox), inbox.slice(0, 200));
@@ -337,7 +350,7 @@ for (const theme of ["light", "dark"]) {
   ok("instagram inbox: sign-in is the quiet link, never a button", (await quiet.count()) === 1 && (await page.getByRole("link", { name: "Sign in", exact: true }).count()) === 0);
   const quietHref = (await quiet.count()) ? ((await quiet.getAttribute("href")) ?? "") : "";
   ok("instagram inbox: the quiet link signs in to that address", /^\/signin\?.*email=new%40example\.com/.test(quietHref), quietHref || "no quiet link");
-  link = { redirect, next: asked };
+  link = { redirect, next };
   await ig.context.close();
 }
 
@@ -345,7 +358,7 @@ for (const theme of ["light", "dark"]) {
 {
   const { context, page } = await open({ agent: "safari", walked: true });
   await page.goto(`${BASE}/signup`, { waitUntil: "load" });
-  await page.locator("form").waitFor();
+  await byEmail(page);
   await settle(page);
   await page.locator("#email").fill("new@example.com");
   await page.locator('input[type="password"]').first().fill("correct horse 42");
@@ -360,7 +373,7 @@ for (const theme of ["light", "dark"]) {
 {
   const { context, page, seen } = await open({ agent: "shell", walked: true });
   await page.goto(`${BASE}/signup`, { waitUntil: "load" });
-  await page.locator("form").waitFor();
+  await byEmail(page);
   await settle(page);
   await page.locator("#email").fill("new@example.com");
   await page.locator('input[type="password"]').first().fill("correct horse 42");
@@ -406,14 +419,14 @@ if (link) {
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("ethos.onboarding") ?? "null"));
     ok(`late link (${label}): the walk is written`, stored?.done === true && stored?.answers?.name === "Zoë", JSON.stringify(stored).slice(0, 120));
     ok(`late link (${label}): its answers go up to that account`, seen.writes.some((w) => /^POST \/rest\/v1\/onboarding /.test(w) && w.includes('"u-late"')), seen.writes.map((w) => w.slice(0, 60)).join(" ; "));
-    ok(`late link (${label}): the way on is next, not the door`, onward === link.next && label2.trim() !== "Next", `onward ${onward} (${label2.trim()}), next ${link.next}`);
+    ok(`late link (${label}): the way on is next, not the door`, onward === link.next && label2.trim() !== "Meet Demos", `onward ${onward} (${label2.trim()}), next ${link.next}`);
     if (type) await shot(page, "safari-callback-late-light");
     await context.close();
   }
 }
 
 // ---- 4. A link that is not a sign-up's own (R1-3) ---------------------------
-const forged = Buffer.from(JSON.stringify({ v: 1, n: "Mallory", g: "18_24", p: ["rushing"], l: "some", k: 1 })).toString("base64url");
+const forged = Buffer.from(JSON.stringify({ v: 1, n: "Mallory", g: "18_24", p: ["rushing"], l: "some", s: "easy" })).toString("base64url");
 {
   // Signed in to an older account that never finished the introduction; no token in the link.
   const { context, page, seen } = await open({ agent: "safari", who: "old" });
@@ -486,16 +499,18 @@ for (const [label, who, puts] of [["a new Google account", "gnew", 1], ["an olde
   await context.close();
 }
 
-// ---- 7. The shell: no wordmark before the bridge, no first touch (R2-2) -----
-for (const [label, agent, bridge, shown] of [["shell by agent, before any bridge", "shell", false, false], ["Instagram", "instagram", false, true]]) {
+// ---- 7. The landing names Ethos, and the shell notes no first touch (R2-2) --
+for (const [label, agent, bridge] of [["shell by agent, before any bridge", "shell", false], ["Instagram", "instagram", false]]) {
   const { context, page } = await open({ agent, bridge, touch: null });
   await page.goto(`${BASE}/welcome?utm_source=tiktok&utm_campaign=p02`, { waitUntil: "commit" });
-  await page.waitForSelector(".room-wordmark", { state: "attached", timeout: 15000 });
-  const early = await page.evaluate(() => getComputedStyle(document.querySelector(".room-wordmark")).display !== "none");
+  await page.locator(".landing .shelf .key").first().waitFor({ state: "visible", timeout: 15000 });
+  const named = await page.getByRole("img", { name: "ethos" }).first().isVisible().catch(() => false) || /ethos/i.test(await page.locator(".landing").innerText());
+  /* the server draws it; what notes a link's tags comes with the page's own code */
+  await page.waitForFunction(() => Object.keys(document.querySelector(".landing .shelf .key") ?? {}).some((k) => k.startsWith("__react")), null, { timeout: 40000 }).catch(() => {});
   await sleep(1500);
   const touch = await page.evaluate(() => localStorage.getItem("ethos.first-touch"));
-  ok(`door, ${label}: the wordmark is ${shown ? "drawn" : "hidden from the first paint"}`, early === shown, `shown ${early}`);
-  ok(`door, ${label}: ${shown ? "notes the first touch" : "notes no first touch"}`, shown ? JSON.parse(touch ?? "{}").campaign === "p02" : touch === null, touch ?? "none");
+  ok(`landing, ${label}: it says whose it is`, named);
+  ok(`landing, ${label}: ${agent === "shell" ? "notes no first touch" : "notes the first touch"}`, agent === "shell" ? touch === null : JSON.parse(touch ?? "{}").campaign === "p02", touch ?? "none");
   await context.close();
 }
 

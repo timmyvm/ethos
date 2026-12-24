@@ -1,121 +1,105 @@
 "use client";
 
-import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import {
-  FIELD_CLASS,
-  FormError,
-  LABEL_CLASS,
-  Shell,
-} from "@/components/AuthForm";
-import { ACTION_CLASS, DISABLED_CLASS } from "@/lib/ui";
-import { emailFrom, sendReset } from "@/lib/auth";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { flushSync } from "react-dom";
+import { AuthPage } from "@/components/auth/AuthPage";
+import { Inbox } from "@/components/auth/Inbox";
+import { Key } from "@/components/press/Key";
+import { Address } from "@/components/settings/Address";
+import { Field } from "@/components/ui/Field";
+import { emailFrom, sendReset, withEmail } from "@/lib/auth";
+import { LETTER, WENT_AGAIN } from "@/lib/auth-words";
+import { goBack, pathUnder } from "@/lib/back";
+import { curly } from "@/lib/typeset";
+import { AGAIN_MS } from "@/lib/use-seconds-left";
 
+/**
+ * When each address was last asked for here (ms). The same one again inside its minute goes
+ * back to the letter that is on its way, and nothing is asked: the auth server turns only an
+ * address with an account away, so its answer would have told.
+ */
+const asked = new Map<string, number>();
+
+/**
+ * A forgotten password: their email, and a link to set a new one. The page never
+ * says whether that email has an account, so nobody can use it to find out: every
+ * address gets the same words, the same letter and the same minute under it.
+ */
 export default function ForgotPage() {
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
-  const [sent, setSent] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [sent, setSent] = useState<{ to: string; at: number } | null>(null);
+  /** `here`: it is the address that is wrong. A lost signal is no fault of the field's, so it is not marked. */
+  const [error, setError] = useState<{ line: string; here: boolean } | null>(null);
   const field = useRef<HTMLInputElement>(null);
 
-  // The one field is the one at fault: the cursor goes back into it.
+  // The field at fault takes the cursor back.
   useEffect(() => {
-    if (error) field.current?.focus();
+    if (error?.here) field.current?.focus();
   }, [error]);
 
-  /* Forgot? from a sign-up that met an account carries the address
-     (#426): it is filled, never typed twice. Read after mount. */
+  /* Forgot? carries the address that was typed (#426): it is filled, never typed twice. Read after mount. */
   useEffect(() => {
     const carried = emailFrom(window.location.search);
     if (carried) setEmail((typed) => typed || carried);
   }, []);
 
-  async function submit(e: React.FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
-    setBusy(true);
+    const to = email.trim();
+    if (busy || to === "") return;
     setError(null);
-    const result = await sendReset(email);
+    const last = asked.get(to.toLowerCase()) ?? 0;
+    if (Date.now() - last < AGAIN_MS) return setSent({ to, at: last });
+    setBusy(true);
+    const result = await send(to);
     setBusy(false);
-    if (result.ok) {
-      setNote(result.note ?? null);
-      setSent(true);
-    } else setError(result.error ?? "That didn't go through. Try again.");
+    if (!result.ok) return setError({ line: result.error ?? "That didn’t go through. Try again.", here: result.field === "email" });
+    /* A phone may load this page again while they are in Mail: the address is still in its field then. */
+    window.history.replaceState({ ...window.history.state }, "", withEmail(window.location.pathname, to));
+    setSent({ to, at: Date.now() });
   }
 
+  async function send(to: string) {
+    const result = await sendReset(to);
+    if (result.ok) asked.set(to.toLowerCase(), Date.now());
+    return result;
+  }
+
+  if (sent) {
+    return (
+      <Inbox subject={LETTER.reset} asked={sent.at} onAgain={() => send(sent.to)} went={WENT_AGAIN.reset} onBack={() => setSent(null)} action={{ href: withEmail("/signin", sent.to), label: "Back to sign in" }}>
+        If <Address onFix={() => { flushSync(() => setSent(null)); field.current?.focus(); }}>{sent.to}</Address> has an Ethos account, a link to set a new password is on its way.
+      </Inbox>
+    );
+  }
   return (
-    <Shell
-      title={sent ? "Check your inbox" : "Reset your password"}
-      back={{ href: "/signin", label: "Sign in" }}
-    >
-      {sent ? (
-        <div className="arrive flex flex-1 flex-col">
-          <p className="mt-3 text-read text-ink text-pretty">
-            If{" "}
-            <span
-              translate="no"
-              className="font-semibold text-ink [overflow-wrap:anywhere]"
-            >
-              {email}
-            </span>{" "}
-            has an Ethos account, a reset link is on its way from{" "}
-            <span
-              translate="no"
-              className="font-semibold text-ink [overflow-wrap:anywhere]"
-            >
-              hello@speakethos.com
-            </span>
-            . The link works once and expires in an hour.
-          </p>
-          {note && (
-            <p className="mt-3 text-caption leading-relaxed text-ink-2">
-              {note}
-            </p>
-          )}
-          <p className="mt-4 text-caption leading-relaxed text-ink-2">
-            Nothing about your recordings or your streak changes while you
-            sort this out.
-          </p>
-          {/* Nothing to type, so the way on sits at the bottom (auth-11);
-              it used to have no action at all. */}
-          <div className="mt-auto pt-8">
-            <Link href="/signin" className={ACTION_CLASS}>
-              Back to sign in
-            </Link>
-          </div>
-        </div>
-      ) : (
-        /* One field and one tap: the lifted panel is the screen. */
-        <form onSubmit={submit} noValidate className="card mt-6 p-5">
-          <label className={LABEL_CLASS} htmlFor="email">
-            Email
-          </label>
-          <input
-            ref={field}
-            id="email"
-            name="email"
-            type="email"
-            autoComplete="username"
-            autoCapitalize="none"
-            spellCheck={false}
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-            placeholder="you@email.com"
-            aria-invalid={error ? true : undefined}
-            aria-describedby={error ? "form-error" : undefined}
-            className={FIELD_CLASS}
-          />
-          {error && <FormError>{error}</FormError>}
-          <button
-            type="submit"
-            disabled={busy}
-            className={`${ACTION_CLASS} ${DISABLED_CLASS} mt-5`}
-          >
-            {busy ? "Sending…" : "Email me a reset link"}
-          </button>
-        </form>
-      )}
-    </Shell>
+    <AuthPage title="Forgot your password?" line="We’ll send you a link to set a new one." onBack={() => (pathUnder() ? goBack() : router.push("/signin"))}>
+      <form onSubmit={submit} noValidate className="flex-none" style={{ marginTop: "min(22px, 2.6cqh)" }}>
+        <Field
+          ref={field}
+          id="email"
+          name="email"
+          label="Email"
+          type="email"
+          autoComplete="username"
+          autoCapitalize="none"
+          spellCheck={false}
+          enterKeyHint="send"
+          required
+          value={email}
+          onChange={(e) => {
+            setEmail(e.target.value);
+            setError(null);
+          }}
+          placeholder="you@email.com"
+          error={error?.here ? curly(error.line) : undefined}
+        />
+        {error && !error.here ? <p role="alert" id="form-error" className="pt-2 text-caption text-pretty text-bad-ink">{curly(error.line)}</p> : null}
+        <Key type="submit" className="mt-5" disabled={email.trim() === ""} busy={busy}>Send me the link</Key>
+      </form>
+    </AuthPage>
   );
 }

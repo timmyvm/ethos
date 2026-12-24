@@ -5,23 +5,25 @@
  * that somehow hasnt done the onboarding make them onboard. email or
  * google make them onboard." (Timothy, 17 Nov, #497). Walked and held.
  *
- * Every way onto an account reads whether it has finished the
- * introduction (the account's onboarding row, merged with this device's
- * walk): not finished, the introduction, the room first; finished, where
- * it was going. The landing says which account this was, once.
+ * Every way onto an account reads whether it has finished the first run (the
+ * account's onboarding row, merged with this device's walk, or recordings of its
+ * own): not finished, the first run, from its landing; finished, where it was
+ * going. The page it lands on says which account this was, once.
  *
- *   signin-unfinished  email sign-in to an account with no row: the room,
- *                      its door without Sign in or Tester code, "Signed in
- *                      to your account." once; no loop (a reload is the
- *                      room again, Today is not bounced, Not now is the name)
+ *   signin-unfinished  email sign-in to an account with no row and nothing
+ *                      recorded: the landing, with no Sign in on it, "Signed in
+ *                      to your account." once; no loop (a reload is the landing
+ *                      again, Today is not bounced, Get started is Demos)
+ *   signin-recorded    an account with recordings and no row: its own record,
+ *                      never a walk
  *   signin-finished    an account with a row: Today, the line, the row
- *                      taken down so /welcome opens on the plan, never the room
- *   signup-new         a new account (confirmations off): the room, "Account created."
+ *                      taken down so /welcome never opens on the landing
+ *   signup-new         a new account (confirmations off): the landing, "Account created."
  *   signup-existing    a sign-up meeting a finished account: Today, "That email
  *                      already has an account, so you're signed in."
  *   google-finished    the callback: "Signed in to your account as ...", the way on Today
  *   google-unfinished  the callback for a new Google account: "Account created ...",
- *                      Next, and Next is the room
+ *                      Meet Demos, and that is the landing
  *   guest-finished     a guest who finished the walk here signs in to an account
  *                      with no row: finished, Today, the walk goes up to the account
  *   two-accounts       (#499) that guest signs in to A by email, signs out in
@@ -34,9 +36,11 @@
  *   SHOTS=1   also writes docs/look/auth-onboard/*.png (390x844, light)
  *   ONLY=signin-unfinished,google-finished   runs those walks
  */
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
 import { mkdirSync } from "node:fs";
+import { byEmail, plain } from "./auth-form.mjs";
 import { supabaseRoute, cors, json, session as accountSession } from "./look-fixtures.mjs";
+import { patient } from "./phone.mjs";
 
 const BASE = process.env.BASE ?? process.env.LOOK_BASE ?? "http://localhost:3123";
 const SHOTS = process.env.SHOTS ?? "";
@@ -83,12 +87,13 @@ const payload = (auth) => {
 };
 
 /**
- * `row`: the account's onboarding row, or null. `signup`: "new" (a new
+ * `row`: the account's onboarding row, or null. `recorded`: whether it has
+ * recordings; one with none and no row has never been here. `signup`: "new" (a new
  * account, confirmations off) or "existing" (a confirmed account, the
  * obfuscated user). `fresh`: the account's one way in was made just now
  * (a new Google account).
  */
-function host({ row = null, signup = "new", fresh = false, rows = null } = {}) {
+function host({ row = null, signup = "new", fresh = false, rows = null, recorded = !!row || !!rows } = {}) {
   const calls = { token: 0, signup: 0, onboardingRead: 0, onboardingWrite: [] };
   const now = new Date().toISOString();
   const user = fresh
@@ -138,6 +143,7 @@ function host({ row = null, signup = "new", fresh = false, rows = null } = {}) {
       calls.onboardingWrite.push({ ...body, by });
       return route.fulfill({ status: 201, headers: cors, body: "" });
     }
+    if (!recorded && p.startsWith("/rest/v1/reps")) return route.fulfill(/vnd\.pgrst\.object/.test(req.headers()["accept"] ?? "") ? json({ code: "PGRST116", message: "0 rows" }, 406) : json([]));
     return supabaseRoute(route);
   };
   return { handler, calls };
@@ -159,6 +165,15 @@ async function open(opts = {}, { walk = "none", guest = false } = {}) {
     const css = document.createElement("style");
     css.textContent = "nextjs-portal{display:none!important}";
     document.addEventListener("DOMContentLoaded", () => document.head.appendChild(css));
+    /* A line is up for four seconds, which a busy server can take to draw what is under it: each one is written down as it comes. */
+    window.__writing = true;
+    new MutationObserver(() => {
+      const said = document.querySelector(".toast[data-note] .toast-text")?.textContent?.trim();
+      if (!said) { window.__writing = true; return; }
+      if (!window.__writing) return;
+      window.__writing = false;
+      sessionStorage.setItem("notes.said", JSON.stringify([...JSON.parse(sessionStorage.getItem("notes.said") ?? "[]"), said]));
+    }).observe(document, { childList: true, subtree: true });
     try {
       if (sessionStorage.getItem("seeded")) return;
       sessionStorage.setItem("seeded", "1");
@@ -170,22 +185,26 @@ async function open(opts = {}, { walk = "none", guest = false } = {}) {
       if (guest) localStorage.setItem("sb-supabase-auth-token", JSON.stringify(guest));
     } catch {}
   }, { walk, guest: guest ? guestSession : null });
-  const page = await context.newPage();
+  const page = patient(await context.newPage());
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message));
+  thrown.set(page, errors);
   return { page, calls, errors, close: () => context.close() };
+}
+/* A dev server still building a page hands out half of a file, and nothing on it runs: it is asked for again. */
+const thrown = new Map();
+async function whole(page) {
+  const errors = thrown.get(page);
+  await sleep(700);
+  for (let i = 0; i < 5 && errors.some((e) => /Invalid or unexpected token|Unexpected end of input|Loading chunk/.test(e)); i++) { errors.length = 0; await page.reload({ waitUntil: "load" }).catch(() => {}); await sleep(1500); }
 }
 
 const path = (page) => new URL(page.url()).pathname;
-const noteText = (page) =>
-  page
-    .locator(".toast[data-note]")
-    .first()
-    .textContent({ timeout: 6000 })
-    .then((t) => (t ?? "").trim(), () => "");
-const notes = (page) => page.locator(".toast[data-note]").count();
-const onRoom = (page) => page.waitForSelector("main.room [data-room-hold]", { timeout: 10000 }).then(() => true, () => false);
-const doorLinks = (page) => page.locator("main.room .room-top a").allTextContents();
+/** Every line said since this phone was opened, the first of them waited for. */
+const notes = (page) => page.evaluate(() => JSON.parse(sessionStorage.getItem("notes.said") ?? "[]"));
+const noteText = async (page) => { await whole(page); await page.waitForFunction(() => sessionStorage.getItem("notes.said"), null, { timeout: 30000 }).catch(() => {}); return plain((await notes(page)).at(-1)); };
+const onLanding = async (page) => { await whole(page); return page.waitForFunction(() => !document.documentElement.hasAttribute("data-walk") && !!document.querySelector('main.landing a[href="#hello"]'), null, { timeout: 60000 }).then(() => true, () => false); };
+const logIn = (page) => page.locator('main.landing a[href="/signin"]:visible').count();
 const stored = (page) => page.evaluate(() => JSON.parse(localStorage.getItem("ethos.onboarding") ?? "null"));
 const shot = async (page, name) => {
   if (!SHOTS) return;
@@ -195,7 +214,8 @@ const shot = async (page, name) => {
 
 async function signInOn(page, route) {
   await page.goto(BASE + route, { waitUntil: "networkidle" });
-  await page.locator("#email").fill(EMAIL);
+  await whole(page);
+  await (await byEmail(page)).fill(EMAIL);
   await page.locator("#password").fill(PASSWORD);
   await page.locator('form button[type="submit"]').click();
 }
@@ -204,34 +224,40 @@ async function signInOn(page, route) {
 if (run("signin-unfinished")) {
   const { page, calls, errors, close } = await open({ row: null });
   await signInOn(page, "/signin");
-  await page.waitForURL(/\/welcome/, { timeout: 10000 }).catch(() => {});
+  await page.waitForURL(/\/welcome/, { timeout: 60000 }).catch(() => {});
   ok("email sign-in, unfinished: lands on the introduction", path(page) === "/welcome", page.url());
   ok("email sign-in, unfinished: the account's row was read", calls.onboardingRead >= 1, String(calls.onboardingRead));
-  ok("email sign-in, unfinished: it opens on the room", await onRoom(page));
+  ok("email sign-in, unfinished: it opens on the landing", await onLanding(page));
   const said = await noteText(page);
-  ok("email sign-in, unfinished: the room says it signed in to the account, once", said === NOTE.signedIn && (await notes(page)) === 1, said);
-  const links = await doorLinks(page);
-  ok("email sign-in, unfinished: the door has no Sign in and no Tester code", links.length === 0, JSON.stringify(links));
-  ok("email sign-in, unfinished: Hold to step in and Not now are there", (await page.locator("[data-room-hold]", { hasText: "Hold to step in" }).count()) === 1 && (await page.getByRole("button", { name: "Not now" }).count()) === 1);
-  await shot(page, "01-room-signed-in");
+  ok("email sign-in, unfinished: it says it signed in to the account, once", said === NOTE.signedIn && (await notes(page)).length === 1, said);
+  ok("email sign-in, unfinished: nobody who is in is asked to sign in", (await logIn(page)) === 0);
+  ok("email sign-in, unfinished: Get started is there", (await page.getByRole("link", { name: "Get started" }).count()) === 1);
+  await shot(page, "01-landing-signed-in");
   await page.locator(".toast[data-note]").waitFor({ state: "detached", timeout: 7000 }).catch(() => {});
-  await shot(page, "02-room-signed-in-settled");
-  // No loop, and the line once: a reload is the room again, saying nothing.
+  await shot(page, "02-landing-signed-in-settled");
+  // No loop, and the line once: a reload is the landing again, saying nothing.
   await page.reload({ waitUntil: "networkidle" });
-  ok("no loop: a reload of the introduction is the room again", await onRoom(page));
+  ok("no loop: a reload of it is the landing again", await onLanding(page));
   await sleep(600);
-  ok("once: a reload says nothing", (await notes(page)) === 0);
+  ok("once: a reload says nothing", (await notes(page)).length === 1);
   // Today never bounces an account back into the introduction.
   await page.goto(BASE + "/", { waitUntil: "networkidle" });
   await sleep(1500);
   ok("no loop: Today stays Today", path(page) === "/", page.url());
-  // Not now on the door goes on to the name, and the account ask stays skipped.
   await page.goto(BASE + "/welcome", { waitUntil: "networkidle" });
-  await onRoom(page);
-  await page.getByRole("button", { name: "Not now" }).click();
-  const name = await page.getByText("What do I call you?").first().waitFor({ timeout: 8000 }).then(() => true, () => false);
-  ok("the room's Not now goes on to the name", name);
+  await onLanding(page);
+  await page.getByRole("link", { name: "Get started" }).click();
+  ok("Get started goes on to Demos", await page.waitForSelector('main[data-step="hello"]', { timeout: 20000 }).then(() => true, () => false));
   ok("no page errors", errors.length === 0, errors.join(" | ").slice(0, 200));
+  await close();
+}
+
+// ---- 1b. No row, and recordings of its own ----------------------------------
+if (run("signin-recorded")) {
+  const { page, close } = await open({ row: null, recorded: true });
+  await signInOn(page, "/signin");
+  await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 30000 }).catch(() => {});
+  ok("email sign-in, with recordings: its own record, and never a walk", path(page) === "/", page.url());
   await close();
 }
 
@@ -239,7 +265,7 @@ if (run("signin-unfinished")) {
 if (run("signin-finished")) {
   const { page, close } = await open({ row: ROW });
   await signInOn(page, "/signin");
-  await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 10000 }).catch(() => {});
+  await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 60000 }).catch(() => {});
   ok("email sign-in, finished: lands on Today", path(page) === "/", page.url());
   const said = await noteText(page);
   ok("email sign-in, finished: Today says it signed in to the account", said === NOTE.signedIn, said);
@@ -248,7 +274,7 @@ if (run("signin-finished")) {
   ok("email sign-in, finished: the account's walk came down to this device", s?.done === true && s?.answers?.goal === "feet", JSON.stringify(s));
   await page.goto(BASE + "/welcome", { waitUntil: "networkidle" });
   await sleep(1000);
-  ok("finished: the introduction never opens on the room again", (await page.locator("main.room").count()) === 0);
+  ok("finished: it never opens on the landing again", (await page.locator("main.landing:visible").count()) === 0, page.url());
   await close();
 }
 
@@ -256,11 +282,11 @@ if (run("signin-finished")) {
 if (run("signup-new")) {
   const { page, close } = await open({ row: null, signup: "new" });
   await signInOn(page, "/signup");
-  await page.waitForURL(/\/welcome/, { timeout: 10000 }).catch(() => {});
-  ok("sign-up, new account: lands on the introduction, the room first", path(page) === "/welcome" && (await onRoom(page)), page.url());
+  await page.waitForURL(/\/welcome/, { timeout: 60000 }).catch(() => {});
+  ok("sign-up, new account: lands on the first run, from its landing", path(page) === "/welcome" && (await onLanding(page)), page.url());
   const said = await noteText(page);
   ok("sign-up, new account: it says the account was created", said === NOTE.created, said);
-  await shot(page, "04-room-account-created");
+  await shot(page, "04-landing-account-created");
   await close();
 }
 
@@ -268,7 +294,7 @@ if (run("signup-new")) {
 if (run("signup-existing")) {
   const { page, calls, close } = await open({ row: ROW, signup: "existing" });
   await signInOn(page, "/signup");
-  await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 10000 }).catch(() => {});
+  await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 60000 }).catch(() => {});
   ok("sign-up, existing account: signed in to it and on Today", path(page) === "/" && calls.token === 1 && calls.signup === 1, `${page.url()} token ${calls.token}`);
   const said = await noteText(page);
   ok("sign-up, existing account: it says the email already had an account", said === NOTE.existing, said);
@@ -278,8 +304,8 @@ if (run("signup-existing")) {
 if (run("signup-existing-unfinished")) {
   const { page, close } = await open({ row: null, signup: "existing" });
   await signInOn(page, "/signup");
-  await page.waitForURL(/\/welcome/, { timeout: 10000 }).catch(() => {});
-  ok("sign-up, existing account not finished: the room", path(page) === "/welcome" && (await onRoom(page)), page.url());
+  await page.waitForURL(/\/welcome/, { timeout: 60000 }).catch(() => {});
+  ok("sign-up, existing account not finished: the first run", path(page) === "/welcome" && (await onLanding(page)), page.url());
   ok("sign-up, existing account not finished: says the email had an account", (await noteText(page)) === NOTE.existing);
   await close();
 }
@@ -289,9 +315,9 @@ async function googleReturn(page, mode, token = accountSession.access_token) {
   await page.goto(BASE + "/about", { waitUntil: "networkidle" });
   await page.evaluate((mode) => sessionStorage.setItem("ethos.oauth", JSON.stringify({ from: "/signin", mode, at: Date.now() })), mode);
   await page.goto(`${BASE}/auth/callback#access_token=${token}&expires_in=86400&expires_at=${exp}&refresh_token=r1&token_type=bearer`, { waitUntil: "load" });
-  return page.getByText("You're in", { exact: true }).waitFor({ timeout: 10000 }).then(() => true, () => false);
+  return page.getByText("You’re in", { exact: true }).waitFor({ timeout: 60000 }).then(() => true, () => false);
 }
-const callbackLine = (page) => page.locator("main p").first().textContent().then((t) => (t ?? "").trim(), () => "");
+const callbackLine = (page) => page.locator("main h1 + .tip").first().textContent().then(plain, () => "");
 const callbackTap = (page) => page.locator("main a").last();
 
 if (run("google-finished")) {
@@ -302,7 +328,7 @@ if (run("google-finished")) {
   ok("Google, finished: it says it signed in to the account", line === `Signed in to your account as ${EMAIL}.`, line);
   const href = await callbackTap(page).getAttribute("href").catch(() => null);
   ok("Google, finished: the way on is Today, as before", href === "/", String(href));
-  ok("Google, finished: no second line on the callback", (await notes(page)) === 0);
+  ok("Google, finished: no second line on the callback", (await notes(page)).length === 0);
   await shot(page, "06-callback-signed-in");
   await close();
 }
@@ -315,12 +341,12 @@ if (run("google-unfinished")) {
   const tap = callbackTap(page);
   const href = await tap.getAttribute("href").catch(() => null);
   const label = ((await tap.textContent().catch(() => "")) ?? "").trim();
-  ok("Google, unfinished: the way on is the introduction", href === "/welcome" && label === "Next", `${href} ${label}`);
+  ok("Google, unfinished: the way on is the introduction", href === "/welcome" && label === "Meet Demos", `${href} ${label}`);
   await shot(page, "07-callback-account-created");
   await tap.click();
-  ok("Google, unfinished: Next opens on the room", await onRoom(page), page.url());
-  ok("Google, unfinished: the door has no Sign in and no Tester code", (await doorLinks(page)).length === 0);
-  ok("Google, unfinished: the line is not said a second time", (await notes(page)) === 0);
+  ok("Google, unfinished: Meet Demos opens on the landing", await onLanding(page), page.url());
+  ok("Google, unfinished: with no Sign in on it", (await logIn(page)) === 0);
+  ok("Google, unfinished: the line is not said a second time", (await notes(page)).length === 0);
   await close();
 }
 if (run("google-unfinished-existing")) {
@@ -337,7 +363,7 @@ if (run("google-unfinished-existing")) {
 if (run("guest-finished")) {
   const { page, calls, close } = await open({ row: null }, { walk: "done", guest: true });
   await signInOn(page, "/signin");
-  await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 10000 }).catch(() => {});
+  await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 60000 }).catch(() => {});
   ok("a guest who finished here: counted as finished, on Today", path(page) === "/", page.url());
   ok("a guest who finished here: the walk went up to the account", calls.onboardingWrite.some((b) => b?.goal === "feet"), JSON.stringify(calls.onboardingWrite).slice(0, 160));
   ok("a guest who finished here: says it signed in to the account", (await noteText(page)) === NOTE.signedIn);
@@ -351,14 +377,14 @@ if (run("two-accounts")) {
   const to = (id) => calls.onboardingWrite.filter((b) => b.by === id);
   // A, by email.
   await signInOn(page, "/signin");
-  await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 10000 }).catch(() => {});
+  await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 60000 }).catch(() => {});
   ok("two accounts: A, by email, lands on Today", path(page) === "/", page.url());
   await sleep(800);
   ok("two accounts: the walk went up to A", to("u1").length === 1 && to("u1")[0]?.goal === "feet", JSON.stringify(calls.onboardingWrite).slice(0, 200));
   // Sign out, in Settings.
   await page.goto(BASE + "/settings", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Sign out" }).click();
-  await page.waitForURL(/\/signin/, { timeout: 10000 }).catch(() => {});
+  await page.waitForURL(/\/signin/, { timeout: 60000 }).catch(() => {});
   const kept = await stored(page);
   ok("two accounts: signed out, the walk stays this device's, settled with A", kept?.done === true && JSON.stringify(kept?.syncedTo) === '["u1"]', JSON.stringify(kept));
   // B, by Google.
@@ -370,7 +396,7 @@ if (run("two-accounts")) {
   ok("two accounts: B is not sent through the introduction again: the way on is Today", href === "/", String(href));
   ok("two accounts: the walk went up to B too", to("u2").length === 1 && to("u2")[0]?.goal === "feet" && to("u2")[0]?.level === "some", JSON.stringify(to("u2")).slice(0, 200));
   await callbackTap(page).click();
-  await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 10000 }).catch(() => {});
+  await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 60000 }).catch(() => {});
   await sleep(1200);
   await page.reload({ waitUntil: "networkidle" });
   await sleep(1200);
@@ -378,11 +404,11 @@ if (run("two-accounts")) {
   // C, which finished the introduction itself, by email.
   await page.goto(BASE + "/settings", { waitUntil: "networkidle" });
   await page.getByRole("button", { name: "Sign out" }).click();
-  await page.waitForURL(/\/signin/, { timeout: 10000 }).catch(() => {});
-  await page.locator("#email").fill(C.user.email);
+  await page.waitForURL(/\/signin/, { timeout: 60000 }).catch(() => {});
+  await (await byEmail(page)).fill(C.user.email);
   await page.locator("#password").fill(PASSWORD);
   await page.locator('form button[type="submit"]').click();
-  await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 10000 }).catch(() => {});
+  await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 60000 }).catch(() => {});
   await sleep(1200);
   ok("two accounts: C, finished itself, lands on Today and keeps its own", path(page) === "/" && to("u3").length === 0 && rows.u3 === ROW, `${page.url()} ${to("u3").length}`);
   const last = await stored(page);

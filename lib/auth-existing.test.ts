@@ -87,7 +87,6 @@ import {
   signInWithGoogle,
   withEmail,
 } from "./auth";
-import { LINK_CARRY_KEY, LINK_CARRY_TTL_MS, carryKeptForLink, forgetTesterHint } from "./tester-client";
 
 const EMAIL = "tim@example.com";
 const PASSWORD = "the right password";
@@ -119,8 +118,6 @@ function storage(): Storage {
   };
 }
 
-const posts: { body: unknown; auth: string | null }[] = [];
-
 beforeEach(() => {
   fake.session = null;
   fake.updateError = null;
@@ -128,17 +125,9 @@ beforeEach(() => {
   fake.signInError = null;
   fake.resendError = null;
   fake.calls = [];
-  posts.length = 0;
   vi.stubGlobal("window", { location: { origin: "https://speakethos.com", pathname: "/signup", search: "" } });
   vi.stubGlobal("localStorage", storage());
   vi.stubGlobal("sessionStorage", storage());
-  vi.stubGlobal(
-    "fetch",
-    vi.fn(async (url: string, init: { body: string; headers: Record<string, string> }) => {
-      if (url === "/api/tester") posts.push({ body: JSON.parse(init.body), auth: init.headers.Authorization ?? null });
-      return new Response(JSON.stringify({ ok: true, tester: { consent_version: 3, consented_at: now } }), { status: 200 });
-    })
-  );
 });
 
 afterEach(() => {
@@ -148,6 +137,26 @@ afterEach(() => {
 const guest = () => {
   fake.session = { access_token: "tok_guest", user: { id: "guest", is_anonymous: true } };
 };
+
+/* The first recording comes before the account, so this is how most accounts are
+   made. What brought them is kept with it, as Privacy says ("Where you came
+   from") and as a sign-up with no guest has always kept it. */
+describe("a guest who gives an email keeps where they came from", () => {
+  it("sends the first touch this browser noted, with the email", async () => {
+    guest();
+    localStorage.setItem("ethos.first-touch", JSON.stringify({ source: "tiktok", content: "p07" }));
+    expect(await createAccount(EMAIL, "", NEXT)).toMatchObject({ ok: true, checkInbox: true });
+    const [sent] = called("updateUser") as { args: { attrs: { email: string; data: unknown } } }[];
+    expect(sent.args.attrs).toEqual({ email: EMAIL, data: { first_touch: { source: "tiktok", content: "p07" } } });
+  });
+
+  it("and sends nothing where nothing was noted", async () => {
+    guest();
+    await createAccount(EMAIL, "", NEXT);
+    const [sent] = called("updateUser") as { args: { attrs: { data: unknown } } }[];
+    expect(sent.args.attrs.data).toEqual({});
+  });
+});
 
 describe("a guest signs up with an email that has an account (email_exists)", () => {
   it("asks for that account's password in place, and signs nobody up", async () => {
@@ -173,18 +182,15 @@ describe("a guest signs up with an email that has an account (email_exists)", ()
     fake.updateError = { message: "Email rate limit exceeded", status: 429, code: "over_email_send_rate_limit" };
     const r = await createAccount(EMAIL, "", NEXT);
     expect(r.existing).toBeUndefined();
-    expect(r).toEqual({ ok: false, error: "Too many tries in a row. Give it a minute." });
+    expect(r).toEqual({ ok: false, error: "Ethos can’t send another email just yet. Try again in a few minutes." });
   });
 
-  it("then signs in with the email typed and its password, carrying testing like any sign-in", async () => {
+  it("then signs in with the email typed and its password, like any sign-in", async () => {
     guest();
-    localStorage.setItem("ethos.tester", "1");
     const r = await signInExisting(EMAIL, PASSWORD, NEXT);
     // Signed in to the account that was there (#497): the landing says so.
     expect(r).toEqual({ ok: true, account: "existing" });
     expect(called("signInWithPassword")).toEqual([{ call: "signInWithPassword", args: { email: EMAIL, password: PASSWORD } }]);
-    // The guest's testing rides the sign-in (carried_from), the account's token over the guest's.
-    expect(posts).toEqual([{ body: { carry: "tok_guest" }, auth: "Bearer tok_account" }]);
     expect(called("signUp")).toHaveLength(0);
   });
 
@@ -202,7 +208,7 @@ describe("a sign-up with no session meets a confirmed account", () => {
       error: null,
     };
     const r = await createAccount(EMAIL, PASSWORD, NEXT);
-    // A sign-up that met an account (#497): "That email already has an account, so you're signed in."
+    // A sign-up that met an account (#497): "That email already has an account, so you’re signed in."
     expect(r).toEqual({ ok: true, account: "existing" });
     expect(r.checkInbox).toBeUndefined();
     expect(called("signUp")).toHaveLength(1);
@@ -221,7 +227,7 @@ describe("a sign-up with no session meets a confirmed account", () => {
     fake.signInError = WRONG;
     const r = await createAccount(EMAIL, "not the password", NEXT);
     expect(r).toEqual({ ok: false, existing: true, error: EXISTING_COPY.mismatch, field: "password" });
-    expect(r.error).toMatch(/doesn't match that account/);
+    expect(r.error).toMatch(/doesn’t match that account/);
     // An account made with Google has no password to type (7 Nov).
     expect(r.error).toMatch(/Google/);
     expect(EXISTING_COPY.ask).toMatch(/has an account/);
@@ -231,7 +237,7 @@ describe("a sign-up with no session meets a confirmed account", () => {
   });
 
   it("drops the Google clause in another app's browser, where the card has no Google key (review R3-2)", () => {
-    expect(existingLine(EXISTING_COPY.mismatch, true)).toBe("This password doesn't match that account.");
+    expect(existingLine(EXISTING_COPY.mismatch, true)).toBe("This password doesn’t match that account.");
     expect(existingLine(EXISTING_COPY.ask, true)).toBe("That email has an account. Sign in with its password.");
     for (const line of Object.values(EXISTING_IN_APP)) expect(line).not.toMatch(/Google/);
     // Where the key is on the card (a browser, the shell), as it was.
@@ -295,7 +301,7 @@ describe("an account that signed up with this email and never confirmed it", () 
     expect(await signInExisting(EMAIL, PASSWORD, NEXT)).toEqual({
       ok: false,
       existing: true,
-      error: "Too many tries in a row. Give it a minute.",
+      error: "Ethos can’t send another email just yet. Try again in a few minutes.",
     });
   });
 });
@@ -334,13 +340,12 @@ describe("the sign-in itself", () => {
     expect(fake.calls).toHaveLength(0);
   });
 
-  it("is /signin's own sign-in: the same call, the same carry", async () => {
+  it("is /signin's own sign-in: the same call", async () => {
     guest();
-    localStorage.setItem("ethos.tester", "1");
     expect(await signIn(EMAIL, PASSWORD)).toEqual({ ok: true, account: "existing" });
-    expect(posts).toEqual([{ body: { carry: "tok_guest" }, auth: "Bearer tok_account" }]);
+    expect(called("signInWithPassword")).toEqual([{ call: "signInWithPassword", args: { email: EMAIL, password: PASSWORD } }]);
     fake.signInError = WRONG;
-    expect(await signIn(EMAIL, "nope")).toEqual({ ok: false, error: "That email and password don't match. Try again or reset it." });
+    expect(await signIn(EMAIL, "nope")).toEqual({ ok: false, error: "That email and password don’t match. Try again or reset it." });
   });
 
   it("says copy within the rules: no em dash, short", () => {
@@ -403,10 +408,10 @@ describe("the address carried between auth screens", () => {
  * 1. A crafted /signup?email= filled a guest's email-only form, whose one
  *    tap sends the link confirming THIS guest's user to that address.
  * 2. The link an unconfirmed account got again said the guest's
- *    recordings came along (they stay on the guest), and lost the
- *    testing the guest had joined, since the link opens in another tab.
+ *    recordings came along when they had not. They do now, by every road
+ *    (lib/bring.ts), and it is said only once they have.
  * 3. Google from a guest holding recordings, to a Google account that
- *    has Ethos, signed in without saying the recordings stay behind.
+ *    has Ethos.
  */
 describe("a link's address fills a sign-in, never a sign-up (review 1)", () => {
   const crafted = `?email=${encodeURIComponent("attacker@evil.test")}`;
@@ -425,75 +430,18 @@ describe("a link's address fills a sign-in, never a sign-up (review 1)", () => {
 });
 
 describe("the link an unconfirmed account gets again (review 2)", () => {
-  const account = () => {
-    fake.session = { access_token: "tok_account", user: { id: "account", is_anonymous: false } };
-  };
-
-  it("keeps a testing guest's token on this device, not in this tab, and carries nothing yet", async () => {
-    guest();
-    localStorage.setItem("ethos.tester", "1");
-    fake.signInError = UNCONFIRMED;
-    await signInExisting(EMAIL, PASSWORD, NEXT);
-    expect(JSON.parse(localStorage.getItem(LINK_CARRY_KEY) ?? "null")).toMatchObject({ token: "tok_guest" });
-    expect(sessionStorage.length).toBe(0);
-    expect(posts).toEqual([]);
-  });
-
-  it("opened, it carries that testing to the account once, then nothing", async () => {
-    guest();
-    localStorage.setItem("ethos.tester", "1");
-    fake.signInError = UNCONFIRMED;
-    await signInExisting(EMAIL, PASSWORD, NEXT);
-    account();
-    expect(await carryKeptForLink()).toBe(true);
-    expect(posts).toEqual([{ body: { carry: "tok_guest" }, auth: "Bearer tok_account" }]);
-    expect(localStorage.getItem(LINK_CARRY_KEY)).toBeNull();
-    expect(await carryKeptForLink()).toBe(false);
-    expect(posts).toHaveLength(1);
-  });
-
-  it("a link sent under a minute ago keeps it too: that link is the one coming", async () => {
-    guest();
-    localStorage.setItem("ethos.tester", "1");
-    fake.signInError = UNCONFIRMED;
-    fake.resendError = TOO_SOON;
-    await signInExisting(EMAIL, PASSWORD, NEXT);
-    expect(localStorage.getItem(LINK_CARRY_KEY)).not.toBeNull();
-  });
-
-  it("keeps nothing for a guest who is not testing, or a resend that was refused", async () => {
-    guest();
-    fake.signInError = UNCONFIRMED;
-    await signInExisting(EMAIL, PASSWORD, NEXT);
-    expect(localStorage.getItem(LINK_CARRY_KEY)).toBeNull();
-    localStorage.setItem("ethos.tester", "1");
-    fake.resendError = { message: "Email rate limit exceeded", status: 429, code: "over_email_send_rate_limit" };
-    await signInExisting(EMAIL, PASSWORD, NEXT);
-    expect(localStorage.getItem(LINK_CARRY_KEY)).toBeNull();
-  });
-
-  it("carries nothing past the link's own life, and signing out forgets it", async () => {
-    account();
-    const at = Date.parse(now);
-    localStorage.setItem(LINK_CARRY_KEY, JSON.stringify({ token: "tok_guest", at }));
-    expect(await carryKeptForLink(at + LINK_CARRY_TTL_MS + 1)).toBe(false);
-    expect(posts).toEqual([]);
-    localStorage.setItem(LINK_CARRY_KEY, JSON.stringify({ token: "tok_guest", at }));
-    forgetTesterHint();
-    expect(localStorage.getItem(LINK_CARRY_KEY)).toBeNull();
-  });
-
   it("the callback reads the mark from the link it lands on", () => {
     expect(resentLink(new URL(RESENT_BACK).search)).toBe(true);
     expect(resentLink(new URL(BACK).search)).toBe(false);
     expect(resentLink("")).toBe(false);
   });
 
-  it("says only that the email is confirmed, never that the guest's recordings came along", () => {
+  it("says only that the email is confirmed, until something has come along", () => {
     expect(callbackWelcome({ email: EMAIL, google: null, resent: true })).toBe(`${EMAIL} is confirmed.`);
     // Even in the tab a Google sign-up began in: the link is an email link.
     expect(callbackWelcome({ email: EMAIL, google: { mode: "signup" }, resent: true })).toBe(`${EMAIL} is confirmed.`);
     expect(callbackWelcome({ email: null, google: null, resent: true })).toBe("Your email is confirmed.");
+    expect(callbackWelcome({ email: EMAIL, google: null, resent: true, came: { recordings: 1, score: 612 } })).toBe(`${EMAIL} is confirmed. Your\u00a0612 came with you.`);
   });
 
   /* #497: "Say signing into account or account exists after u sign in." */
@@ -501,19 +449,23 @@ describe("the link an unconfirmed account gets again (review 2)", () => {
     // A sign-up's confirmation link: its sign-up had no guest, so nothing is claimed.
     expect(callbackWelcome({ email: EMAIL, google: null, resent: false })).toBe(`Account created for ${EMAIL}.`);
     expect(callbackWelcome({ email: null, google: null, resent: false })).toBe("Account created.");
-    // Google that made the account: a guest's sign-up took its recordings along.
-    expect(callbackWelcome({ email: EMAIL, google: { mode: "signup" }, resent: false, fresh: true })).toBe(
-      `Account created for ${EMAIL}. Everything you've already recorded came with you.`
-    );
+    // Google that made the account.
+    expect(callbackWelcome({ email: EMAIL, google: { mode: "signup" }, resent: false, fresh: true, came: { recordings: 1, score: 612 } })).toBe(`Account created for ${EMAIL}. Your\u00a0612 came with you.`);
+    expect(callbackWelcome({ email: EMAIL, google: { mode: "signup" }, resent: false, fresh: true, came: { recordings: 22, score: 640 } })).toBe(`Account created for ${EMAIL}. Your\u00a022 recordings came with you.`);
+    expect(callbackWelcome({ email: EMAIL, google: { mode: "signup" }, resent: false, fresh: true })).toBe(`Account created for ${EMAIL}.`);
     expect(callbackWelcome({ email: EMAIL, google: { mode: "signin" }, resent: false, fresh: true })).toBe(`Account created for ${EMAIL}.`);
     // A sign-up that met an account: the switch (#414), or the auth server signing in.
-    const exists = "That Google account already has Ethos, so you're signed in.";
+    const exists = "That Google account already has Ethos, so you’re signed in.";
     expect(callbackWelcome({ email: EMAIL, google: { mode: "signin" }, resent: false, switched: true })).toBe(exists);
     expect(callbackWelcome({ email: EMAIL, google: { mode: "signin" }, resent: false, fresh: true, switched: true })).toBe(exists);
     expect(callbackWelcome({ email: EMAIL, google: { mode: "signup" }, resent: false })).toBe(exists);
     // A sign-in.
     expect(callbackWelcome({ email: EMAIL, google: { mode: "signin" }, resent: false })).toBe(`Signed in to your account as ${EMAIL}.`);
     expect(callbackWelcome({ email: null, google: { mode: "signin" }, resent: false })).toBe("Signed in to your account.");
+    // And whichever it was, what they had recorded, once it is there.
+    const came = { recordings: 1, score: 612 };
+    expect(callbackWelcome({ email: EMAIL, google: { mode: "signin" }, resent: false, came })).toBe(`Signed in to your account as ${EMAIL}. Your\u00a0612 came with you.`);
+    expect(callbackWelcome({ email: EMAIL, google: { mode: "signin" }, resent: false, switched: true, came })).toBe(`${exists} Your\u00a0612 came with you.`);
   });
 
   it("knows an account made by this round trip from one that was there", () => {

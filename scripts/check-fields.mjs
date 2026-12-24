@@ -3,18 +3,22 @@
  *
  *   1. The keyboard never covers the one tap. On an iPhone the keyboard
  *      lies over the page: the layout keeps its height and only the
- *      visual viewport shrinks, so the name question's Next stood at the
- *      foot of the page, under the keys. It follows the field now.
+ *      visual viewport shrinks, so a form's key at the foot of the page
+ *      would stand under the keys. It follows the field. (The one field of
+ *      the first run, the blank on the record's label, is looked at in
+ *      scripts/check-onboarding.mjs, leg "name".)
  *   2. A field is set up for what goes in it: a name is capitalised and
  *      never corrected, a search's Return puts the keyboard away.
- *   3. A setting shows the value it holds. The reminder's hour is a Time
- *      row over the phone's own picker with every hour the results
- *      glance offers, so an hour chosen there is the hour shown here.
+ *   3. A setting shows the value it holds. The reminder's hours are keys,
+ *      every hour the results glance offers, and the one that is down is
+ *      the one it holds, so an hour chosen there is the hour shown here.
  *   4. No row for what this phone cannot do: no Haptics switch where
  *      the phone can give no haptic (a vibration, or an iPhone's tick,
- *      #449), no camera bench where no take is Video.
+ *      #449).
  *   5. Privacy and Terms are a tap from both account asks, and their
- *      back is the ask that was left.
+ *      back is the ask that was left, with what was typed in it.
+ *   6. A form a browser fills by itself can be sent, and the phone's back is
+ *      one screen back.
  *
  * The keyboard is stood in for: the visual viewport's height is replaced
  * and its resize event sent, which is all the page ever hears of one.
@@ -25,7 +29,9 @@
  *     node scripts/check-fields.mjs
  */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
+import { byEmail } from "./auth-form.mjs";
 import { json, seed, session, supabaseRoute } from "./look-fixtures.mjs";
+import { patient } from "./phone.mjs";
 
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -54,14 +60,14 @@ async function fresh({ width = 390, height = 844 } = {}) {
     r.fulfill({ status: r.request().method() === "OPTIONS" ? 204 : 200, headers: cors, body: "[]" })
   );
   await context.addInitScript(noOverlay);
-  const page = await context.newPage();
+  const page = patient(await context.newPage());
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message.slice(0, 160)));
   return { context, page, errors };
 }
 
 /** The fixture's account, with what this phone is and what it kept. */
-async function account({ prefs = {}, iphone = false, vibrate = true, width = 390, height = 844 } = {}) {
+async function account({ prefs = {}, iphone = false, vibrate = true, notify = false, width = 390, height = 844 } = {}) {
   const context = await browser.newContext({
     viewport: { width, height }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
     locale: "en-AU", timezoneId: "Australia/Melbourne", serviceWorkers: "block",
@@ -71,7 +77,9 @@ async function account({ prefs = {}, iphone = false, vibrate = true, width = 390
   await context.route("**/api/push", (route) => route.fulfill(json({ ok: true })));
   await context.addInitScript(seed, { theme: "light", session });
   await context.addInitScript(noOverlay);
-  await context.addInitScript(({ prefs, vibrate }) => {
+  await context.addInitScript(({ prefs, vibrate, notify }) => {
+    /* a browser that has said yes: this one says no to every page, whatever it is told */
+    if (notify) Object.defineProperty(Notification, "permission", { configurable: true, get: () => "granted" });
     const kept = JSON.parse(localStorage.getItem("ethos.prefs") ?? "{}");
     localStorage.setItem("ethos.prefs", JSON.stringify({ ...kept, ...prefs }));
     if (!vibrate) {
@@ -79,8 +87,8 @@ async function account({ prefs = {}, iphone = false, vibrate = true, width = 390
         delete Navigator.prototype.vibrate;
       } catch {}
     }
-  }, { prefs, vibrate });
-  const page = await context.newPage();
+  }, { prefs, vibrate, notify });
+  const page = patient(await context.newPage());
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message.slice(0, 160)));
   return { context, page, errors };
@@ -101,61 +109,7 @@ const keyboard = (page, px) =>
     vv.dispatchEvent(new Event("resize"));
   }, px);
 
-// ---- 1. the name question, with the keyboard up ------------------------------
-for (const [name, width, height, kbd] of [["390x844", 390, 844, 336], ["375x667", 375, 667, 260]]) {
-  const { context, page, errors } = await fresh({ width, height });
-  await page.goto(`${BASE}/`);
-  await page.waitForURL(/\/welcome/);
-  await sleep(900);
-  /* The walk opens on the room (#475); Not now is the way to the name. */
-  await page.getByRole("button", { name: "Not now", exact: true }).click();
-  await sleep(450);
-  const field = page.getByLabel("Your name");
-  await field.waitFor();
-  await sleep(500);
-  const where = () =>
-    page.evaluate(() => {
-      const next = [...document.querySelectorAll("main button")].find((b) => b.textContent.trim() === "Next");
-      const f = document.querySelector('main input[name="given-name"]');
-      const shelf = next.closest("[data-footer-shelf]");
-      return {
-        field: Math.round(f.getBoundingClientRect().bottom),
-        top: Math.round(next.getBoundingClientRect().top),
-        bottom: Math.round(next.getBoundingClientRect().bottom),
-        // A rule is a width and a colour: none of the first, or none of the second.
-        rule: shelf
-          ? parseFloat(getComputedStyle(shelf).borderTopWidth) === 0 || /, 0\)$|transparent/.test(getComputedStyle(shelf).borderTopColor)
-            ? "none"
-            : getComputedStyle(shelf).borderTopColor
-          : null,
-      };
-    });
-  const rest = await where();
-  ok(`${name}: with no keyboard, Next stands at the foot of the screen`, rest.bottom > height - 80, JSON.stringify(rest));
-  await keyboard(page, kbd);
-  await field.fill("Tim");
-  await sleep(500);
-  const up = await where();
-  const visible = height - kbd;
-  ok(`${name}: with the keyboard up, Next is above the keys`, up.bottom <= visible, `Next ends at ${up.bottom}, the keys start at ${visible}`);
-  ok(`${name}: and it follows the field, one reach`, up.top - up.field >= 16 && up.top - up.field <= 56, `${up.top - up.field}px under the field`);
-  ok(`${name}: following the field, the shelf draws no rule between them`, up.rule === "none" && rest.rule !== "none", `${rest.rule} at rest, ${up.rule} following`);
-  await keyboard(page, 0);
-  await sleep(400);
-  const down = await where();
-  ok(`${name}: the keyboard gone, Next is back where it stood`, down.top === rest.top, `${rest.top} → ${down.top}`);
-  if (name === "390x844") {
-    const attrs = await field.evaluate((el) => ({
-      autocorrect: el.getAttribute("autocorrect"), autocapitalize: el.getAttribute("autocapitalize"),
-      autocomplete: el.getAttribute("autocomplete"), hint: el.getAttribute("enterkeyhint"),
-    }));
-    ok("the name is capitalised, never corrected, and its Return is Next", attrs.autocorrect === "off" && attrs.autocapitalize === "words" && attrs.autocomplete === "given-name" && attrs.hint === "next", JSON.stringify(attrs));
-  }
-  ok(`${name}: the walk threw nothing`, errors.length === 0, errors.join(" | "));
-  await context.close();
-}
-
-// ---- 1b. Settings' account forms, with the keyboard up (#479) -----------------
+// ---- 1. Settings' account forms, with the keyboard up (#479) ------------------
 for (const [path, label] of [["/settings/account/email", "New email"], ["/settings/account/password", "New password"]]) {
   for (const [name, width, height, kbd] of [["390x844", 390, 844, 336], ["375x667", 375, 667, 260]]) {
     const { context, page, errors } = await account({ width, height });
@@ -177,76 +131,121 @@ for (const [path, label] of [["/settings/account/email", "New email"], ["/settin
   }
 }
 
-// ---- 3. the reminder's hour is the hour shown --------------------------------
+// ---- 1b. Signing in, signing up and a forgotten password, the same -----------
+for (const [path, last] of [["/signin", "#password"], ["/signup", "#password"], ["/auth/forgot", "#email"]]) {
+  for (const [name, width, height, kbd] of [["390x844", 390, 844, 336], ["375x667", 375, 667, 260], ["320x568", 320, 568, 253]]) {
+    const { context, page, errors } = await fresh({ width, height });
+    await page.goto(`${BASE}${path}`);
+    await (await byEmail(page)).fill("tim@example.com");
+    const field = page.locator(last);
+    await field.focus();
+    if (last === "#password") await field.fill("my red bike");
+    await keyboard(page, kbd);
+    await sleep(600);
+    const visible = height - kbd;
+    const at = await page.evaluate((last) => {
+      const box = (sel) => { const r = document.querySelector(sel)?.getBoundingClientRect(); return r ? [Math.round(r.top), Math.round(r.bottom)] : null; };
+      return { field: box(last), tap: box('form button[type="submit"]') };
+    }, last);
+    ok(`${path} ${name}: with the keyboard up, what is typed and the form's tap are both above the keys`, !!at.field && !!at.tap && at.field[0] >= 0 && at.tap[1] <= visible, `the field ${at.field}, the tap ${at.tap}, the keys start at ${visible}`);
+    await keyboard(page, 0);
+    await sleep(400);
+    ok(`${path} ${name}: and it all comes back when they go`, await page.evaluate(() => Math.round(document.querySelector(".flow").getBoundingClientRect().height) === window.innerHeight));
+    ok(`${path} ${name}: threw nothing`, errors.length === 0, errors.join(" | "));
+    await context.close();
+  }
+}
+
+// ---- 1c. A form a browser filled by itself, and one that is left and come back to ---
 {
-  const { context, page, errors } = await account({ prefs: { reminderHour: 9 } });
+  const { context, page, errors } = await fresh();
+  const sent = [];
+  await context.route("http://supabase.local/auth/v1/token**", (r) => { if (r.request().method() === "POST") sent.push(r.request().postDataJSON()); return r.fulfill({ status: r.request().method() === "OPTIONS" ? 204 : 400, headers: cors, body: JSON.stringify({ code: "invalid_credentials", message: "Invalid login credentials" }) }); });
+  await page.goto(`${BASE}/signin`);
+  await byEmail(page);
+  const key = page.locator('form button[type="submit"]');
+  ok("/signin: empty, its key is down", (await key.getAttribute("aria-disabled")) === "true");
+  /* a password manager writes in the fields and says nothing: all the page hears is the style they come with (app/globals.css auth-filled) */
+  await page.evaluate(() => { for (const [id, v] of [["email", "tim@example.com"], ["password", "from the keychain"]]) { const el = document.getElementById(id); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(el, v); el.dispatchEvent(new AnimationEvent("animationstart", { animationName: "auth-filled", bubbles: true })); } });
+  await sleep(400);
+  ok("/signin: filled by the browser, its key comes up", (await key.getAttribute("aria-disabled")) === null);
+  await key.click();
+  await sleep(900);
+  ok("/signin: and what the browser filled is what is sent", sent[0]?.email === "tim@example.com" && sent[0]?.password === "from the keychain", JSON.stringify(sent.map((b) => b.email)));
+
+  /* the phone's own back is one screen back, never out of the door */
+  await page.locator("#email").fill("tim+typed@example.com");
+  await page.goBack();
+  await sleep(700);
+  ok("back from the typing is the page before it", new URL(page.url()).pathname === "/signin" && (await page.getByRole("button", { name: "Continue with email" }).count()) === 1, page.url());
+  await page.goForward();
+  await page.locator("#email").waitFor({ timeout: 8000 }).catch(() => {});
+  ok("and forward again it is still typed", (await page.locator("#email").inputValue().catch(() => "?")) === "tim+typed@example.com");
+
+  await page.goto(`${BASE}/signup`);
+  await (await byEmail(page)).fill("tim+new@example.com");
+  await page.getByRole("link", { name: "Terms" }).click();
+  await page.waitForURL(/\/terms/, { timeout: 20000 });
+  await sleep(900);
+  await page.locator("main .screen-bar-back").first().click();
+  await page.waitForURL(/\/signup/, { timeout: 8000 }).catch(() => {});
+  await page.locator("#email").waitFor({ timeout: 8000 }).catch(() => {});
+  ok("the Terms, read halfway through, come back to the form as it was left", (await page.locator("#email").inputValue().catch(() => "?")) === "tim+new@example.com", page.url());
+  ok("leaving and coming back threw nothing", errors.length === 0, errors.join(" | "));
+  await context.close();
+}
+
+// ---- 3. the reminder's hour is the hour shown --------------------------------
+/** The hours, as keys: what each says, which one is down, and whether it can be pressed. They say nothing until the page has woken and read the phone's clock. */
+const hoursOn = async (page) => {
+  await page.getByRole("radio", { name: "9 am", exact: true }).waitFor({ timeout: 20000 }).catch(() => {});
+  return page.getByRole("radiogroup", { name: "Reminder time" }).evaluate((g) =>
+    [...g.querySelectorAll('[role="radio"]')].map((r) => ({ says: r.textContent.trim(), on: r.getAttribute("aria-checked") === "true", up: r.getAttribute("aria-disabled") !== "true" && !r.disabled, h: Math.round(r.getBoundingClientRect().height) }))
+  );
+};
+{
+  const { context, page, errors } = await account({ prefs: { reminderHour: 9 }, notify: true });
   await page.goto(`${BASE}/settings/notifications`);
   await settle(page);
-  const picker = page.locator("main select[data-reminder-hour]");
-  const row = async () =>
-    page.evaluate(() => {
-      const s = document.querySelector("main select[data-reminder-hour]");
-      const r = s?.closest(".group-row");
-      return s && r
-        ? {
-            value: s.value,
-            shown: r.textContent.replace(s.textContent, "").replace(/\s+/g, " ").trim(),
-            options: [...s.options].map((o) => Number(o.value)),
-            name: s.getAttribute("aria-label"),
-            h: Math.round(r.getBoundingClientRect().height),
-            covers: Math.round(s.getBoundingClientRect().height) === Math.round(r.getBoundingClientRect().height),
-            font: parseFloat(getComputedStyle(s).fontSize),
-          }
-        : null;
-    });
-  let r = await row();
-  ok("an hour chosen on the glance (9 am) is the hour Settings shows", !!r && r.value === "9" && /Time\s*9 am/i.test(r.shown), JSON.stringify(r && { value: r.value, shown: r.shown }));
-  ok("the picker offers every hour outside quiet hours, the glance's own list", !!r && r.options.join() === [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21].join(), r?.options.join());
-  ok("the whole row is the picker: 44pt or more, named, and no zoom on focus", !!r && r.h >= 44 && r.covers && r.name === "Reminder time" && r.font >= 16, JSON.stringify(r && { h: r.h, covers: r.covers, name: r.name, font: r.font }));
-  ok("the six-hour grid is gone", (await page.locator('main [role="radiogroup"][aria-label="Reminder hour"]').count()) === 0);
-  await picker.selectOption("18");
+  let keys = await hoursOn(page);
+  ok("an hour chosen on the glance (9 am) is the hour Settings shows", keys.filter((k) => k.on).map((k) => k.says).join() === "9 am", JSON.stringify(keys.filter((k) => k.on)));
+  ok("every hour outside quiet hours is a key, the glance's own list", keys.map((k) => k.says).join() === "7 am,8 am,9 am,10 am,11 am,12 pm,1 pm,2 pm,3 pm,4 pm,5 pm,6 pm,7 pm,8 pm,9 pm", keys.map((k) => k.says).join());
+  ok("each is 44 tall or more, and up", keys.every((k) => k.h >= 44 && k.up), JSON.stringify(keys.find((k) => k.h < 44 || !k.up) ?? null));
+  await page.getByRole("radio", { name: "6 pm", exact: true }).click();
   await sleep(400);
-  r = await row();
+  keys = await hoursOn(page);
   const kept = await page.evaluate(() => JSON.parse(localStorage.getItem("ethos.prefs") ?? "{}").reminderHour);
-  ok("choosing an hour keeps it and shows it", kept === 18 && !!r && /Time\s*6 pm/i.test(r.shown), `${kept}, ${r?.shown}`);
+  ok("pressing an hour keeps it and shows it", kept === 18 && keys.filter((k) => k.on).map((k) => k.says).join() === "6 pm", `${kept}, ${JSON.stringify(keys.filter((k) => k.on))}`);
   await page.getByRole("switch", { name: "Daily reminder" }).click();
-  await sleep(300);
-  ok("switched off, the Time row goes with it", (await picker.count()) === 0);
+  const hours = page.getByRole("radiogroup", { name: "Reminder time" });
+  await hours.waitFor({ state: "detached", timeout: 8000 }).catch(() => {});
+  ok("switched off, the hours go with it", (await hours.count()) === 0 && (await page.getByRole("switch", { name: "Daily reminder" }).getAttribute("aria-checked")) === "false");
   ok("Settings threw nothing", errors.length === 0, errors.join(" | "));
   await context.close();
 }
 {
   // An hour kept from before quiet hours covered it is still the hour shown.
-  const { context, page } = await account({ prefs: { reminderHour: 23 } });
+  const { context, page } = await account({ prefs: { reminderHour: 23 }, notify: true });
   await page.goto(`${BASE}/settings/notifications`);
   await settle(page);
-  const r = await page.evaluate(() => {
-    const s = document.querySelector("main select[data-reminder-hour]");
-    return s ? { value: s.value, options: [...s.options].map((o) => Number(o.value)) } : null;
-  });
-  ok("an hour inside quiet hours, kept from before, is listed and shown", !!r && r.value === "23" && r.options.includes(23) && r.options.length === 16, JSON.stringify(r));
+  const keys = await hoursOn(page);
+  ok("an hour inside quiet hours, kept from before, is listed and shown, and the page says nothing comes then", keys.length === 16 && keys.filter((k) => k.on).map((k) => k.says).join() === "11 pm" && /11 pm is in your quiet hours/.test(await page.locator("main").innerText()), JSON.stringify(keys.filter((k) => k.on)));
   await context.close();
 }
 
 // ---- 4. no row for what this phone cannot do ---------------------------------
 for (const [name, opts, want] of [
-  ["a phone that vibrates and takes Video", { vibrate: true }, { haptics: true, bench: true, head: "Sound and haptics" }],
+  ["a phone that vibrates", { vibrate: true }, true],
   // An iPhone has no vibration to ask for, and ticks under a tap all the same (#449).
-  ["an iPhone", { vibrate: false, iphone: true }, { haptics: true, bench: false, head: "Sound and haptics" }],
-  ["a browser with no haptic at all", { vibrate: false }, { haptics: false, bench: true, head: "Sound" }],
+  ["an iPhone", { vibrate: false, iphone: true }, true],
+  ["a browser with no haptic at all", { vibrate: false }, false],
 ]) {
   const { context, page } = await account(opts);
-  /* Since #479 Haptics is on Accessibility and the camera bench on Practice. */
-  await page.goto(`${BASE}/settings/accessibility`);
+  await page.goto(`${BASE}/settings`);
   await settle(page);
-  const touch = await page.evaluate(() => ({
-    haptics: [...document.querySelectorAll('main [role="switch"]')].some((s) => /^Haptics/.test(s.textContent.trim())),
-    head: [...document.querySelectorAll("main .group-head")].map((h) => h.textContent.trim()).find((t) => /^Sound/.test(t)) ?? null,
-  }));
-  await page.goto(`${BASE}/settings/practice`);
-  await settle(page);
-  const got = { ...touch, bench: await page.evaluate(() => !!document.querySelector('main a[href="/calibrate"]')) };
-  ok(`${name}: Haptics ${want.haptics ? "shown" : "not offered"}, the camera bench ${want.bench ? "shown" : "not offered"}`, got.haptics === want.haptics && got.bench === want.bench && got.head === want.head, JSON.stringify(got));
+  const haptics = (await page.getByRole("switch", { name: "Haptics", exact: true }).count()) === 1;
+  const sound = (await page.getByRole("switch", { name: "Sound", exact: true }).count()) === 1;
+  ok(`${name}: Sound is there, and Haptics is ${want ? "shown" : "not offered"}`, sound && haptics === want, JSON.stringify({ sound, haptics }));
   await context.close();
 }
 
@@ -260,7 +259,8 @@ for (const [name, opts, want] of [
     await edit.click().catch(() => {});
     await sleep(400);
   }
-  const name = page.locator('main input[name="displayName"]');
+  /* on a sheet, which is drawn over the page and not in it */
+  const name = page.locator('input[name="displayName"]');
   if (await name.count()) {
     const attrs = await name.evaluate((el) => ({ autocorrect: el.getAttribute("autocorrect"), autocapitalize: el.getAttribute("autocapitalize") }));
     ok("You: the display name is capitalised and never corrected", attrs.autocorrect === "off" && attrs.autocapitalize === "words", JSON.stringify(attrs));
@@ -268,6 +268,9 @@ for (const [name, opts, want] of [
 
   await page.goto(`${BASE}/boss`);
   await settle(page);
+  /* the list of topics is a sheet, and on the free plan this row opens Premium's */
+  const pick = page.locator("main .go-row", { hasText: "Pick your own topic" });
+  if ((await pick.count()) && !/Premium/.test(await pick.innerText())) { await pick.click(); await sleep(700); }
   const search = page.locator("#boss-search");
   if (await search.count()) {
     await search.fill("clim");
@@ -283,11 +286,11 @@ for (const [name, opts, want] of [
 {
   const { context, page, errors } = await fresh();
   await page.goto(`${BASE}/signup?next=%2Fshop`);
-  await page.getByRole("link", { name: "Privacy" }).waitFor({ timeout: 20000 });
+  await page.getByRole("link", { name: "Privacy Policy" }).waitFor({ timeout: 20000 });
   await sleep(600);
   const links = await page.evaluate(() =>
     [...document.querySelectorAll("main a")]
-      .filter((a) => /^(Privacy|Terms)$/.test(a.textContent.trim()))
+      .filter((a) => /^(Terms|Privacy Policy)$/.test(a.textContent.trim()))
       .map((a) => {
         const after = getComputedStyle(a, "::after");
         const r = a.getBoundingClientRect();
@@ -295,11 +298,11 @@ for (const [name, opts, want] of [
       })
   );
   ok(
-    "/signup links Privacy and Terms, each a 44pt reach, carrying the form's way back",
-    links.length === 2 && links.every((l) => l.h >= 44) && links[0].href === "/privacy?from=signup&next=%2Fshop" && links[1].href === "/terms?from=signup&next=%2Fshop",
+    "/signup links Terms and Privacy, each a 44pt reach, carrying the form's way back",
+    links.length === 2 && links.every((l) => l.h >= 44) && links[0].href === "/terms?from=signup&next=%2Fshop" && links[1].href === "/privacy?from=signup&next=%2Fshop",
     JSON.stringify(links)
   );
-  await page.getByRole("link", { name: "Privacy" }).click();
+  await page.getByRole("link", { name: "Privacy Policy" }).click();
   await page.waitForURL(/\/privacy/);
   await sleep(700);
   const back = page.locator("main .screen-bar-back").first();
@@ -312,7 +315,7 @@ for (const [name, opts, want] of [
   await page.goto(`${BASE}/terms?from=welcome`);
   await sleep(900);
   const walk = await page.locator("main .screen-bar-back").first().evaluate((a) => a.getAttribute("href"));
-  ok("from the introduction's ask, back is the introduction", walk === "/welcome", String(walk));
+  ok("from \"Put your name on it\", back is that screen", walk === "/welcome/name", String(walk));
   await page.goto(`${BASE}/privacy`);
   await sleep(900);
   const stranger = await page.locator("main .screen-bar-back").first().evaluate((a) => ({ href: a.getAttribute("href"), word: a.textContent.trim() }));

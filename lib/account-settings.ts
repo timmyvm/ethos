@@ -11,30 +11,33 @@
  */
 
 import {
+  ONE_A_MINUTE,
   SETTINGS_ACCOUNT,
   SLOW_EMAIL_NOTE,
   emailProblem,
   emailTimedOut,
   GOOGLE_DIDNT_OPEN,
   forgetOAuthAttempt,
+  SIGN_IN_FAILED,
   humanise,
+  linkJustSent,
   passwordProblem,
   rememberOAuthAttempt,
+  markFromApp,
+  sessionOver,
   siteUrl,
   withNext,
   type AuthResult,
 } from "./auth";
-import { forgetCarriedCue } from "./cue-keys";
-import { forget as forgetHeld } from "./held";
-import { forgetSayCopy } from "./say-keys";
-import { forgetScoredLeft } from "./scored-left";
+import { clearPhone } from "./clear-phone";
+import { endSession } from "./end-session";
 import { supabaseBrowser } from "./supabase-browser";
 import { isNativeApp } from "./native";
 import { RESERVED_LINE, isGuestAccount, reservedEmail } from "./guest-address";
 import { appleMayRenew, type AppleSubscriptionRow } from "./apple-plan";
 
 /** The parts of an auth user this page reads (Supabase's `User`). */
-export interface AccountUser {
+interface AccountUser {
   id?: string | null;
   email?: string | null;
   new_email?: string | null;
@@ -97,12 +100,12 @@ export function accountView(user: AccountUser | null | undefined): AccountView {
 }
 
 /**
- * Settings, Account's line under the email and password when the account
- * has no password: the ways it signs in now, by name.
+ * Settings, Account's line under "Set a password", for an account that has
+ * none: what it is for, and the ways it signs in now, by name.
  */
 export function setPasswordLine(view: Pick<AccountView, "google" | "apple">): string {
   const ways = view.apple && view.google ? "Apple and Google" : view.apple ? "Apple" : "Google";
-  return `Set a password to sign in with your email as well as ${ways}.`;
+  return `To sign in with your email as well as ${ways}.`;
 }
 
 /**
@@ -144,7 +147,7 @@ export function appleStillBills(
  * so the warning never asks for 0043's trial columns, and a database
  * without them answers it whole (paywall v2 plan 5.3).
  */
-export const APPLE_BILLING_COLUMNS = "expires_at, grace_until, billing_retry, revoked_at, auto_renew";
+const APPLE_BILLING_COLUMNS = "expires_at, grace_until, billing_retry, revoked_at, auto_renew";
 
 /**
  * Whether the account signed in here has an App Store plan that still
@@ -194,7 +197,7 @@ export async function readAccount(): Promise<AccountView | null> {
   }
 }
 
-const NOT_SET_UP: AuthResult = { ok: false, error: "Accounts aren't configured yet." };
+const NOT_SET_UP: AuthResult = { ok: false, error: "Accounts aren’t configured yet." };
 
 /**
  * A new email. Supabase keeps the old one until the link it sends is
@@ -208,16 +211,18 @@ export async function changeEmail(next: string, current: string | null): Promise
   // The guest login's addresses are no account's to move to (docs/guest-login.md).
   if (reservedEmail(email)) return { ok: false, error: RESERVED_LINE, field: "email" };
   if (current && email.toLowerCase() === current.toLowerCase()) {
-    return { ok: false, error: "That's the email you have now.", field: "email" };
+    return { ok: false, error: "That’s the email you have now.", field: "email" };
   }
   const db = supabaseBrowser();
   if (!db) return NOT_SET_UP;
   const { error } = await db.auth.updateUser(
     { email },
-    { emailRedirectTo: `${siteUrl()}${withNext("/auth/callback?changed=email", SETTINGS_ACCOUNT)}` }
+    { emailRedirectTo: `${siteUrl()}${markFromApp(withNext("/auth/callback?changed=email", SETTINGS_ACCOUNT), isNativeApp())}` }
   );
   if (error) {
     if (emailTimedOut(error.message)) return { ok: true, checkInbox: true, note: SLOW_EMAIL_NOTE };
+    /* a mistyped one put right at once: nothing has gone to this one, and nobody was signing in */
+    if (linkJustSent(error)) return { ok: false, error: ONE_A_MINUTE };
     const m = error.message.toLowerCase();
     if (m.includes("already been registered") || m.includes("already registered") || m.includes("email address is taken") || m.includes("email_exists")) {
       return { ok: false, error: "Another Ethos account has that email.", field: "email" };
@@ -228,7 +233,7 @@ export async function changeEmail(next: string, current: string | null): Promise
 }
 
 /** What the change-password form sends: the password now and the new one. */
-export interface PasswordChange {
+interface PasswordChange {
   email: string;
   /** The password now; absent when the account has none (Google only). */
   current?: string;
@@ -236,7 +241,7 @@ export interface PasswordChange {
 }
 
 /** What the password form's result can point at. */
-export type PasswordResult = Omit<AuthResult, "field"> & { field?: "current" | "password" };
+type PasswordResult = Omit<AuthResult, "field"> & { field?: "current" | "password" };
 
 /**
  * Change the password, or give a Google-only account its first one. The
@@ -252,7 +257,7 @@ export async function changePassword({ email, current, next }: PasswordChange): 
   const problem = passwordProblem(next, email);
   if (problem) return { ok: false, error: problem, field: "password" };
   if (current !== undefined && current === next) {
-    return { ok: false, error: "That's the password you have now. Pick a new one.", field: "password" };
+    return { ok: false, error: "That’s the password you have now. Pick a new one.", field: "password" };
   }
   const db = supabaseBrowser();
   if (!db) return { ok: false, error: NOT_SET_UP.error };
@@ -260,13 +265,24 @@ export async function changePassword({ email, current, next }: PasswordChange): 
     const { error: wrong } = await db.auth.signInWithPassword({ email, password: current });
     if (wrong) {
       return /invalid login credentials/i.test(wrong.message)
-        ? { ok: false, error: "That isn't the password you have now.", field: "current" }
+        ? { ok: false, error: "That isn’t the password you have now.", field: "current" }
         : { ok: false, error: humanise(wrong.message) };
     }
   }
   const { error } = await db.auth.updateUser({ password: next, data: { password_set: true } });
   if (error) return { ok: false, error: humanise(error.message) };
   return { ok: true };
+}
+
+/** Sign-in's words for a refusal, but never "couldn't sign you in" to somebody who is signed in: a reason nobody knows is that Google didn't open. */
+function linkWords(message: string): string {
+  const said = humanise(message);
+  return said === SIGN_IN_FAILED ? GOOGLE_DIDNT_OPEN : said;
+}
+
+/** The same for Apple, whose words say why and what to do after the sentence that is not true here (lib/apple-auth.ts). */
+export function appleLinkWords(line: string): string {
+  return line.replace(/^Apple didn’t sign you in\./, "Apple didn’t link.");
 }
 
 /**
@@ -302,7 +318,7 @@ export async function linkGoogle(): Promise<AuthResult> {
       // email instead"); this account already has its email.
       return {
         ok: false,
-        error: /manual linking/i.test(error.message) ? "Ethos can't link Google yet." : humanise(error.message),
+        error: /manual linking/i.test(error.message) ? "Ethos can’t link Google yet." : linkWords(error.message),
       };
     }
     if (app) await app.openOAuthSheet(data?.url, redirectTo);
@@ -313,28 +329,36 @@ export async function linkGoogle(): Promise<AuthResult> {
   }
 }
 
+const STILL_IN: AuthResult = { ok: false, error: "That didn’t go through, so you’re still signed in. Try again." };
+
 /**
- * Sign out on every phone and browser this account is signed in on, this
- * one included. A failure leaves this one signed in and says so.
+ * Sign out on every phone and browser this account is signed in on, this one
+ * included. The server is asked by itself first: auth-js's own sign-out takes
+ * the session off this phone even when the server failed, so "you're still
+ * signed in" was false, and a second press found nothing to end the others with
+ * and went to sign-in as if it had. A lost phone stayed in.
+ *
+ * `out`: this phone's session was over already (signed out in another tab, or
+ * ended from another device), so nothing here could end the others, and they may
+ * still be in. That is never passed off as having worked.
  */
-export async function signOutEverywhere(): Promise<AuthResult> {
+export async function signOutEverywhere(): Promise<AuthResult & { out?: true }> {
   const db = supabaseBrowser();
   if (!db) return NOT_SET_UP;
   try {
-    const { error } = await db.auth.signOut({ scope: "global" });
-    if (error) return { ok: false, error: "That didn't go through, so you're still signed in. Try again." };
+    const { data, error: unread } = await db.auth.getSession();
+    const token = data.session?.access_token;
+    const { error } = token ? await db.auth.admin.signOut(token, "global") : { error: unread };
+    /* None to read is over too, but for one that ran out while the server is down: auth-js keeps that and tries again. */
+    const out = token ? !!error && sessionOver(error) : unread?.name !== "AuthRetryableFetchError";
+    if (error && !out) return STILL_IN;
+    await endSession(db);
     /* What this phone kept for the account goes with it, as on a plain
-       sign-out (lib/auth.ts `signOut`): the carried cue holds a sentence
-       of the person's own words (#477), and the numbers kept between
-       opens are theirs (lib/held.ts rule 4, #508), and so is Say it
-       better's copy of its test (#507). The page then leaves for
-       /signin, where nothing would have cleared them. */
-    forgetCarriedCue();
-    forgetHeld();
-    forgetSayCopy();
-    forgetScoredLeft();
-    return { ok: true };
+       sign-out (lib/auth.ts `signOut`): the page leaves for /signin, where
+       nothing would have cleared it. */
+    clearPhone("signOut");
+    return out ? { ok: false, out } : { ok: true };
   } catch {
-    return { ok: false, error: "That didn't go through, so you're still signed in. Try again." };
+    return STILL_IN;
   }
 }

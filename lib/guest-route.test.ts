@@ -231,7 +231,7 @@ describe("the ceilings on making accounts", () => {
     for (let i = 0; i < 50; i++) expect((await signIn(PASSWORD, { ip: inSite(i) })).status, `account ${i}`).toBe(200);
     const next = await signIn(PASSWORD, { ip: inSite(50) });
     expect(next.status).toBe(429);
-    expect((await next.json()).error).toBe("That's 50 guest accounts today on this network. It resets in about 9 hours.");
+    expect((await next.json()).error).toBe("That’s 50 guest accounts today on this network. It resets in about 9 hours.");
     expect(guests()).toHaveLength(50);
     // The refused one took no slot from the /64 it came from, or from everyone's ceiling.
     expect(h.slots.get("guestmade:ip:2001:db8:7:32::/64") ?? 0).toBe(0);
@@ -256,7 +256,7 @@ describe("the ceilings on making accounts", () => {
     for (let i = 0; i < 50; i++) expect((await signIn()).status, `account ${i + 1}`).toBe(200);
     const fiftyFirst = await signIn();
     expect(fiftyFirst.status).toBe(429);
-    expect((await fiftyFirst.json()).error).toBe("That's 50 guest accounts today on this network. It resets in about 9 hours.");
+    expect((await fiftyFirst.json()).error).toBe("That’s 50 guest accounts today on this network. It resets in about 9 hours.");
     expect(guests()).toHaveLength(50);
     expect((await signIn(PASSWORD, { ip: "198.51.100.3" })).status).toBe(200);
   });

@@ -72,8 +72,33 @@ import { stripeClient, stripeLivemode } from "./stripe";
 
 export type AccountDeletion = { ok: true } | { ok: false; status: number; error: string };
 
+/** How long a sitting is: a link in an email lasts an hour, and the questions come after it. */
+const SITTING_MS = 60 * 60_000;
+
+/**
+ * Whether an account was made in the sitting it is being asked about, and there is nothing on it
+ * to lose: made or confirmed within the hour, no recording and no plan. A guest's session is
+ * this phone's and nobody's account, so one with nothing scored on it always is. Anything that
+ * could not be read is no: this is asked before an account is deleted that nobody asked to delete.
+ */
+export async function madeInThisSitting(db: SupabaseClient, userId: string, now = Date.now()): Promise<boolean> {
+  const count = (table: string) => db.from(table).select("user_id", { count: "exact", head: true }).eq("user_id", userId);
+  const [found, said, web, app] = await Promise.all([
+    db.auth.admin.getUserById(userId),
+    db.from("reps").select("scorable").eq("user_id", userId).limit(100),
+    count("billing"),
+    count("apple_subscriptions"),
+  ]);
+  const user = found.data?.user;
+  if (found.error || !user || said.error || web.error || app.error || web.count || app.count) return false;
+  const rows = (said.data ?? []) as { scorable: boolean | null }[];
+  if (user.is_anonymous) return rows.every((r) => r.scorable === false);
+  const made = Math.max(Date.parse(user.created_at), Date.parse(user.email_confirmed_at ?? user.confirmed_at ?? "") || 0);
+  return rows.length === 0 && now - made < SITTING_MS;
+}
+
 const PLAN_NOT_CANCELLED =
-  "Your plan didn't cancel, so nothing was deleted. Try again in a minute.";
+  "Your plan didn’t cancel, so nothing was deleted. Try again in a minute.";
 
 /** Everything the account holds and then the account, in the order above. */
 export async function deleteAccountEverything(db: SupabaseClient, userId: string): Promise<AccountDeletion> {
@@ -82,7 +107,7 @@ export async function deleteAccountEverything(db: SupabaseClient, userId: string
   // Every page of them (lib/recordings-read.ts): the cascade takes every
   // row, so a path left unread is audio nobody can reach again.
   const read = await readAccountRecordings(db, userId);
-  if (!read.ok) return fail(502, "Couldn't list your recordings. Nothing was deleted.");
+  if (!read.ok) return fail(502, "Couldn’t list your recordings. Nothing was deleted.");
 
   const { data: plan, error: planError } = await db
     .from("billing")
@@ -120,8 +145,8 @@ export async function deleteAccountEverything(db: SupabaseClient, userId: string
         return fail(
           502,
           cancelled > 0
-            ? "Your plan is cancelled, but its unpaid invoice didn't close, so nothing else was deleted. Try again in a minute."
-            : "Your plan's unpaid invoice didn't close, so nothing was deleted. Try again in a minute."
+            ? "Your plan is cancelled, but its unpaid invoice didn’t close, so nothing else was deleted. Try again in a minute."
+            : "Your plan’s unpaid invoice didn’t close, so nothing was deleted. Try again in a minute."
         );
       }
       // Last at Stripe: with nothing left on it to charge or pay, the
@@ -136,8 +161,8 @@ export async function deleteAccountEverything(db: SupabaseClient, userId: string
         return fail(
           502,
           cancelled > 0
-            ? "Your plan is cancelled, but your details at Stripe didn't delete, so nothing else was deleted. Try again in a minute."
-            : "Your details at Stripe didn't delete, so nothing was deleted. Try again in a minute."
+            ? "Your plan is cancelled, but your details at Stripe didn’t delete, so nothing else was deleted. Try again in a minute."
+            : "Your details at Stripe didn’t delete, so nothing was deleted. Try again in a minute."
         );
       }
     } else if (!hasEnded(plan.status as string | null)) {
@@ -154,8 +179,8 @@ export async function deleteAccountEverything(db: SupabaseClient, userId: string
     return fail(
       502,
       cancelled > 0
-        ? "Your plan is cancelled, but your photo didn't delete. Nothing else was touched; try again."
-        : "Couldn't delete your photo. Nothing else was touched; try again."
+        ? "Your plan is cancelled, but your photo didn’t delete. Nothing else was touched; try again."
+        : "Couldn’t delete your photo. Nothing else was touched; try again."
     );
   }
 
@@ -169,8 +194,8 @@ export async function deleteAccountEverything(db: SupabaseClient, userId: string
       return fail(
         502,
         cancelled > 0
-          ? "Your plan is cancelled, but your audio didn't delete. Nothing else was touched; try again."
-          : "Couldn't delete your audio. Nothing else was touched; try again."
+          ? "Your plan is cancelled, but your audio didn’t delete. Nothing else was touched; try again."
+          : "Couldn’t delete your audio. Nothing else was touched; try again."
       );
     }
   }
@@ -180,8 +205,8 @@ export async function deleteAccountEverything(db: SupabaseClient, userId: string
 
   const accountLeft =
     cancelled > 0
-      ? "Your plan is cancelled, but the account didn't delete. Try again in a minute."
-      : "The account didn't delete. Try again in a minute.";
+      ? "Your plan is cancelled, but the account didn’t delete. Try again in a minute."
+      : "The account didn’t delete. Try again in a minute.";
 
   if (await removeCarried(db, userId)) return fail(502, accountLeft);
 

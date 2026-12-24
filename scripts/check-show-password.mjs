@@ -12,6 +12,8 @@
  */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
 const { supabaseRoute } = await import("./look-fixtures.mjs");
+const { byEmail } = await import("./auth-form.mjs");
+const { patient } = await import("./phone.mjs");
 const OUT = process.env.SHOTS ?? null;
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
 const browser = await chromium.launch({ args: ["--font-render-hinting=none"] });
@@ -21,11 +23,10 @@ for (const theme of ["light", "dark"]) for (const path of ["/signup", "/signin"]
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: "block", colorScheme: theme });
   await context.route("http://supabase.local/**", supabaseRoute);
   await context.addInitScript((theme) => { localStorage.setItem("ethos.prefs", JSON.stringify({ theme })); const c = document.createElement("style"); c.textContent = "nextjs-portal{display:none!important}"; document.addEventListener("DOMContentLoaded", () => document.head.appendChild(c)); }, theme);
-  const page = await context.newPage();
+  const page = patient(await context.newPage());
   await page.goto(BASE + path);
+  await (await byEmail(page)).fill("tim@example.com");
   const field = page.locator("#password");
-  await field.waitFor({ timeout: 30000 });
-  await page.fill("#email", "tim@example.com");
   await field.fill("my red bike");
   await field.focus();
   await page.evaluate(() => document.querySelector("#password").setSelectionRange(3, 3));
@@ -57,7 +58,7 @@ for (const theme of ["light", "dark"]) for (const path of ["/signup", "/signin"]
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: "block" });
   await context.route("http://supabase.local/**", supabaseRoute);
   await context.addInitScript(seed, { theme: "light", session });
-  const page = await context.newPage();
+  const page = patient(await context.newPage());
   await page.goto(BASE + "/settings/account/password");
   for (const id of ["current-password", "password"]) {
     const field = page.locator(`#${id}`);

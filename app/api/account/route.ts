@@ -12,10 +12,17 @@
  *
  * Works identically for anonymous-first accounts: they are real auth
  * users, and their token authorises deleting exactly themselves.
+ *
+ * With `ONLY_IF_NEW` on it, it is the first run's stop asking and not the
+ * person: somebody has just said they are under 16 (lib/age-stop.ts). Then the
+ * account goes only if it was made in this sitting and has nothing on it, and any
+ * other answers 409, untouched. With `ONLY_IF_GUEST` it is what a guest left on a
+ * phone going (lib/bring.ts), and one who has made an account since is the same 409.
  */
 
 import { NextRequest, NextResponse } from "next/server";
-import { deleteAccountEverything } from "@/lib/account-delete";
+import { deleteAccountEverything, madeInThisSitting } from "@/lib/account-delete";
+import { ONLY_IF_GUEST, ONLY_IF_NEW } from "@/lib/age-gate";
 import { getUserFromAuthHeader, supabaseAdmin } from "@/lib/db";
 
 export const runtime = "nodejs";
@@ -27,7 +34,7 @@ export async function DELETE(req: NextRequest) {
   ).catch(() => null);
   if (!auth) {
     return NextResponse.json(
-      { error: "That session has expired. Sign in and try again." },
+      { error: "You’re signed out. Sign in, then try again." },
       { status: 401 }
     );
   }
@@ -35,9 +42,16 @@ export async function DELETE(req: NextRequest) {
   const db = supabaseAdmin();
   if (!db) {
     return NextResponse.json(
-      { error: "Accounts aren't configured on this server." },
+      { error: "Accounts aren’t configured on this server." },
       { status: 503 }
     );
+  }
+
+  if (req.headers.get(ONLY_IF_NEW) && !(await madeInThisSitting(db, auth.id))) {
+    return NextResponse.json({ error: "That account isn’t new. Nothing was deleted." }, { status: 409 });
+  }
+  if (req.headers.get(ONLY_IF_GUEST) && !auth.anonymous) {
+    return NextResponse.json({ error: "That’s an account now. Nothing was deleted." }, { status: 409 });
   }
 
   const gone = await deleteAccountEverything(db, auth.id);

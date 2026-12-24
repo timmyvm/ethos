@@ -157,7 +157,7 @@ describe("keepNativeReturn and takeNativeReturn", () => {
     expect(takeNativeReturn()).toBeNull();
   });
 
-  it("keeps nothing for an address that is not the callback, and never throws without storage", () => {
+  it("keeps nothing for an address that is not the callback; and where storage is blocked it holds while the page stands, which is behind the sheet", () => {
     const m = stubStorage();
     m.set(NATIVE_RETURN_KEY, "/auth/callback?stale=1");
     keepNativeReturn("https://speakethos.com/you");
@@ -174,6 +174,7 @@ describe("keepNativeReturn and takeNativeReturn", () => {
       },
     });
     expect(() => keepNativeReturn("https://speakethos.com/auth/callback")).not.toThrow();
+    expect(takeNativeReturn()).toBe("/auth/callback");
     expect(takeNativeReturn()).toBeNull();
   });
 });

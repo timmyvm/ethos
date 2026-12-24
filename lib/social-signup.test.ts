@@ -12,20 +12,38 @@ const read = (f: string) => readFileSync(f, "utf8");
 const flat = (s: string) => s.replace(/\s+/g, " ");
 
 describe("Google's key in another app's browser (site audit F1)", () => {
-  for (const file of ["components/AuthForm.tsx", "app/welcome/page.tsx", "app/settings/account/page.tsx"]) {
+  for (const [file, inside, google] of [
+    ["components/AuthForm.tsx", "inApp", "showGoogle"],
+    ["components/account/PutYourName.tsx", "inside", "google"],
+    ["app/settings/account/page.tsx", "inApp", "showGoogle"],
+  ]) {
     it(`${file} offers Google only outside one`, () => {
       const src = flat(read(file));
-      expect(src).toMatch(/const inApp = useSocialBrowser\(\);/);
-      expect(src).toMatch(/const showGoogle = googleOffered\(native\) && inApp === null;/);
+      expect(src).toContain(`const ${inside} = useSocialBrowser();`);
+      expect(src).toContain(`const ${google} = googleOffered(native) && ${inside} === null;`);
       // Every Google key on the screen hangs on that one answer.
       expect(src).not.toMatch(/googleOffered\(native\)\s*(\?|&&\s*\()/);
     });
   }
 
+  it("draws no Google key that does not hang on that answer", () => {
+    const form = flat(read("components/AuthForm.tsx"));
+    expect(form.match(/<Ways /g)).toHaveLength(2);
+    expect(form.match(/<Ways [^>]*showGoogle=\{showGoogle\}/g)).toHaveLength(2);
+    expect(form).not.toMatch(/<GoogleButton/);
+    const ways = flat(read("components/auth/Ways.tsx"));
+    expect(ways.match(/<GoogleButton/g)).toHaveLength(1);
+    expect(ways).toMatch(/\{showGoogle \? <GoogleButton /);
+    // The sheet on "Put your name on it", which asks the same of the same place.
+    const sheet = flat(read("components/account/KeepIt.tsx"));
+    expect(sheet).toMatch(/const ways = useWaysIn\(\);/);
+    expect(sheet).toMatch(/\{ways\.google \? \(? ?<(?:button|GoogleButton)/);
+  });
+
   it("says where Google works only for an account that exists (review R1-1)", () => {
-    // The account ask: a new account, whose walk the browser that line
+    // The account ask: a new account, whose recording the browser that line
     // opens would not have.
-    expect(read("app/welcome/page.tsx")).not.toMatch(/GOOGLE_IN_BROWSER/);
+    for (const f of ["components/account/PutYourName.tsx", "components/account/KeepIt.tsx", "app/welcome/FirstRun.tsx"]) expect(read(f), f).not.toMatch(/GOOGLE_IN_BROWSER/);
     const form = flat(read("components/AuthForm.tsx"));
     const shown = form.match(/\{([^{}]*)&& \(\s*<p[^>]*>\{GOOGLE_IN_BROWSER\}<\/p>/g) ?? [];
     expect(shown).toHaveLength(1);
@@ -41,9 +59,11 @@ describe("Google's key in another app's browser (site audit F1)", () => {
 
   it("says a met account's lines without Google where the card has no Google key (review R3-2)", () => {
     const form = flat(read("components/AuthForm.tsx"));
-    expect(form).toMatch(/<FormError>\{existingLine\(error, inApp !== null\)\}<\/FormError>/);
-    expect(form).toMatch(/signingIn && <FormNote>\{existingLine\(EXISTING_COPY\.ask, inApp !== null\)\}<\/FormNote>/);
-    expect(form).not.toMatch(/\{EXISTING_COPY\.(ask|mismatch)\}/);
+    // What went wrong is drawn through one thing, and that asks where it is.
+    expect(form).toMatch(/const said: ReactNode = error === null \? null : existingLine\(error, inApp !== null\) === SIGN_IN_FAILED \? <SignInFailed \/> : curly\(existingLine\(error, inApp !== null\)\);/);
+    expect(form).not.toMatch(/\{(?:curly\()?error\)?\}/);
+    expect(form).toMatch(/line=\{asking \? asking\.line : signingIn \? <span [^>]*>\{curly\(existingLine\(EXISTING_COPY\.ask, inApp !== null\)\)\}<\/span>/);
+    expect(form).not.toMatch(/\{(?:curly\()?EXISTING_COPY\.(ask|mismatch)\)?\}/);
   });
 
   it("puts the line in Settings' ways in where the Google row would be (review R1-6)", () => {
@@ -53,8 +73,12 @@ describe("Google's key in another app's browser (site audit F1)", () => {
 
   it("makes the in-app inbox's sign-in the quiet link, never the screen's button (review R1-5)", () => {
     const form = flat(read("components/AuthForm.tsx"));
-    expect(form).toMatch(/\{thenSignIn && inApp !== null && !resent && \( <Link [^>]*className="text-link[^"]*" > Or sign in here <\/Link>/);
-    expect(form).toMatch(/\{thenSignIn && inApp !== null && !resent \? null : thenSignIn \? \(/);
+    expect(form).toMatch(/action=\{sent\.thenSignIn && inApp !== null && !sent\.resent \? null : sent\.thenSignIn \? /);
+    expect(form).toMatch(/quiet=\{sent\.thenSignIn && inApp !== null && !sent\.resent \? \{ href: signInHere, label: "Or sign in here" \} : undefined\}/);
+    // And the page draws the one as the key and the other as the quiet one, or neither.
+    const inbox = flat(read("components/auth/Inbox.tsx"));
+    expect(inbox).toMatch(/\{action \? <KeyLink href=\{action\.href\}>\{action\.label\}<\/KeyLink> : null\}/);
+    expect(inbox).toMatch(/\{quiet \? <KeyLink tone="quiet" href=\{quiet\.href\}>/);
   });
 });
 

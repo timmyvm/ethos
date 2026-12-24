@@ -15,7 +15,7 @@ const fake = vi.hoisted(() => ({
 vi.mock("./supabase-browser", () => ({
   supabaseBrowser: () => ({
     auth: {
-      getUser: async () => ({ data: { user: { id: "user-1", is_anonymous: fake.anonymous } } }),
+      getUser: async () => ({ data: { user: { id: "user-1", is_anonymous: fake.anonymous } }, error: null }),
       linkIdentity: async (a: { options?: { redirectTo?: string } }) => {
         fake.redirects.push({ call: "linkIdentity", to: a.options?.redirectTo });
         return { error: fake.error };
@@ -26,14 +26,14 @@ vi.mock("./supabase-browser", () => ({
       },
       updateUser: async (_: unknown, o?: { emailRedirectTo?: string }) => {
         fake.redirects.push({ call: "updateUser", to: o?.emailRedirectTo });
-        return { error: fake.updateError };
+        return { data: { user: null }, error: fake.updateError };
       },
       signUp: async (a: { options?: { emailRedirectTo?: string; data?: unknown } }) => {
         fake.redirects.push({ call: "signUp", to: a.options?.emailRedirectTo });
         fake.signUpData.push(a.options?.data);
         return { error: null };
       },
-      getSession: async () => ({ data: { session: { access_token: "tok" } } }),
+      getSession: async () => ({ data: { session: { access_token: "tok", user: { id: "user-1", is_anonymous: fake.anonymous } } }, error: null }),
       signOut: async () => ({ error: null }),
     },
   }),
@@ -66,12 +66,12 @@ import {
   SIGN_IN_FAILED,
 } from "./auth";
 import { setTesterSink } from "./tester-signal";
-import { EMAIL_ASKED_KEY, emailAskedFor } from "./account-gate";
+import { EMAIL_ASKED_KEY, emailAskedFor } from "./email-asked";
 import { CUE_KEY, WARMUP_SKIPPED_KEY } from "./cue-keys";
 import { KEPT_STORE } from "./held";
 import { SAY_KEY } from "./say-keys";
 import { EMPTY_ANSWERS, writeOnboarding, type Answers } from "./answers";
-import { PACT_MARK, WALK_PARAM, decodeWalk } from "./walk-carry";
+import { WALK_PARAM, decodeWalk } from "./walk-carry";
 import { FIRST_TOUCH_KEY } from "./first-touch";
 
 describe("password rules", () => {
@@ -177,7 +177,7 @@ describe("the Google round trip, coming back", () => {
 
   it("only ever sends them back to a path on this site", () => {
     expect(safeReturnPath("/signup")).toBe("/signup");
-    expect(safeReturnPath("/welcome?step=plan")).toBe("/welcome?step=plan");
+    expect(safeReturnPath("/welcome/name?next=%2F")).toBe("/welcome/name?next=%2F");
     expect(safeReturnPath("//evil.example")).toBeNull();
     expect(safeReturnPath("/\\evil.example")).toBeNull();
     expect(safeReturnPath("https://evil.example")).toBeNull();
@@ -240,11 +240,11 @@ describe("the Google attempt, remembered and forgotten", () => {
 
   it("knows which page an attempt started on, whatever its query", () => {
     const at = Date.now();
-    expect(attemptStartedOn({ from: "/welcome", mode: "signup", at }, "/welcome")).toBe(true);
-    expect(attemptStartedOn({ from: "/welcome?step=plan", mode: "signup", at }, "/welcome")).toBe(true);
-    expect(attemptStartedOn({ from: "/welcomer", mode: "signup", at }, "/welcome")).toBe(false);
-    expect(attemptStartedOn({ from: "/signup", mode: "signup", at }, "/welcome")).toBe(false);
-    expect(attemptStartedOn(null, "/welcome")).toBe(false);
+    expect(attemptStartedOn({ from: "/welcome/name", mode: "signup", at }, "/welcome/name")).toBe(true);
+    expect(attemptStartedOn({ from: "/welcome/name?next=%2Frep%2Fr1", mode: "signup", at }, "/welcome/name")).toBe(true);
+    expect(attemptStartedOn({ from: "/welcome/names", mode: "signup", at }, "/welcome/name")).toBe(false);
+    expect(attemptStartedOn({ from: "/signup", mode: "signup", at }, "/welcome/name")).toBe(false);
+    expect(attemptStartedOn(null, "/welcome/name")).toBe(false);
   });
 });
 
@@ -346,7 +346,7 @@ describe("sign-up carries where to come back to", () => {
  * numbers kept between opens, and Say it better's copy of its test
  * (#507, its swaps and the days each was tested) stayed on the phone.
  * Every way out of an account, in one place: a plain sign-out and a
- * deleted account (Sign out everywhere is lib/account-settings.test.ts).
+ * deleted account (Sign out everywhere is lib/sign-out.test.ts).
  */
 describe("leaving an account forgets what this phone kept for it", () => {
   const disk = new Map<string, string>();
@@ -402,10 +402,10 @@ describe("deleting the account, when the server cannot say what happened", () =>
     });
     const lost = await deleteAccount({ plan: true });
     expect(lost.ok).toBe(false);
-    expect(lost.error).toBe("The server didn't answer. Your account is still here, but your plan may have ended. Try again.");
+    expect(lost.error).toBe("The server didn’t answer. Your account is still here, but your plan may have ended. Try again.");
     vi.stubGlobal("fetch", async () => new Response("<html>gateway</html>", { status: 504 }));
     expect((await deleteAccount({ plan: true })).error).toBe(
-      "That didn't go through. Your account is still here, but your plan may have ended. Try again."
+      "That didn’t go through. Your account is still here, but your plan may have ended. Try again."
     );
   });
 
@@ -413,9 +413,9 @@ describe("deleting the account, when the server cannot say what happened", () =>
     vi.stubGlobal("fetch", async () => {
       throw new TypeError("network");
     });
-    expect((await deleteAccount()).error).toBe("The server didn't answer. Nothing was deleted; try again.");
+    expect((await deleteAccount()).error).toBe("The server didn’t answer. Nothing was deleted; try again.");
     vi.stubGlobal("fetch", async () => new Response("", { status: 502 }));
-    expect((await deleteAccount()).error).toBe("That didn't go through. Nothing was deleted.");
+    expect((await deleteAccount()).error).toBe("That didn’t go through. Nothing was deleted.");
   });
 
   it("says the server's own sentence when it has one", async () => {
@@ -488,7 +488,7 @@ describe("a sign-up's link and metadata, web and shell (site audit F2, F3)", () 
       ...(native ? { Capacitor: { isNativePlatform: () => true, getPlatform: () => "ios" } } : {}),
     });
     writeOnboarding({ answers: ZOE, step: 7, done: true });
-    disk.set(PACT_MARK, "2026-12-16T09:00:00.000Z");
+    disk.set("ethos.daily", "2");
     disk.set(FIRST_TOUCH_KEY, JSON.stringify(TOUCH));
   };
   afterEach(() => {
@@ -503,7 +503,7 @@ describe("a sign-up's link and metadata, web and shell (site audit F2, F3)", () 
     const to = new URL(fake.redirects[0].to!);
     expect(to.pathname).toBe("/auth/callback");
     expect(to.searchParams.get("from")).toBeNull();
-    expect(decodeWalk(to.searchParams.get(WALK_PARAM))).toEqual({ answers: ZOE, promised: true });
+    expect(decodeWalk(to.searchParams.get(WALK_PARAM))).toEqual({ answers: ZOE, daily: 2, start: null });
     expect(fake.signUpData[0]).toEqual({ first_touch: TOUCH });
   });
 
@@ -541,7 +541,7 @@ describe("humanise: every failure in Ethos's words", () => {
       expect(humanise(m)).toBe(AUTH_OFFLINE);
     }
     expect(humanise({ name: "AuthRetryableFetchError", message: "{}", status: 0 })).toBe(AUTH_OFFLINE);
-    expect(AUTH_OFFLINE).toBe("You're offline. Connect, then try again.");
+    expect(AUTH_OFFLINE).toBe("You’re offline. Connect, then try again.");
   });
 
   it("the same fetch with the phone online: the server didn't answer, never a claim that the phone is offline", () => {
@@ -554,12 +554,12 @@ describe("humanise: every failure in Ethos's words", () => {
     online(true);
     expect(humanise({ name: "AuthApiError", message: "Database error querying schema", status: 500 })).toBe(AUTH_SERVER_FAILED);
     expect(humanise({ name: "AuthRetryableFetchError", message: "upstream connect error", status: 503 })).toBe(AUTH_SERVER_FAILED);
-    expect(AUTH_SERVER_FAILED).toBe("Ethos's sign-in server failed. Try again in a minute.");
+    expect(AUTH_SERVER_FAILED).toBe("Ethos’s sign-in server failed. Try again in a minute.");
   });
 
   it("anything it doesn't know: the default line, with a person to email, never the input", () => {
     online(true);
-    expect(SIGN_IN_FAILED).toBe("Ethos couldn't sign you in. Try again, or email us.");
+    expect(SIGN_IN_FAILED).toBe("Ethos couldn’t sign you in. Try again, or email us.");
     for (const m of ["Something odd happened in GoTrue", "Unexpected token '<'", "{}", "", "invalid_grant", "Signups not allowed for this instance"]) {
       expect(humanise(m), m).toBe(SIGN_IN_FAILED);
       expect(humanise({ message: m, status: 400 }), m).toBe(SIGN_IN_FAILED);
@@ -592,9 +592,11 @@ describe("humanise: every failure in Ethos's words", () => {
 
   it("keeps every line it already knew", () => {
     online(true);
-    expect(humanise("Invalid login credentials")).toBe("That email and password don't match. Try again or reset it.");
-    expect(humanise("Email not confirmed")).toBe("Confirm the link in your inbox first. Then this will work.");
-    expect(humanise({ message: "Email rate limit exceeded", status: 429 })).toBe("Too many tries in a row. Give it a minute.");
+    expect(humanise("Invalid login credentials")).toBe("That email and password don’t match. Try again or reset it.");
+    expect(humanise("Email not confirmed")).toBe("Open the link in your inbox first, then sign in.");
+    expect(humanise({ message: "Request rate limit reached", status: 429 })).toBe("Too many tries in a row. Give it a minute.");
+    /* the whole project's, and nothing went: not "too many tries", which would be theirs */
+    expect(humanise({ message: "email rate limit exceeded", status: 429, code: "over_email_send_rate_limit" })).toBe("Ethos can’t send another email just yet. Try again in a few minutes.");
     expect(humanise("identity is already linked")).toBe("That Google account already belongs to another Ethos account. Sign in with it instead.");
   });
 
@@ -623,7 +625,7 @@ describe("humanise: every failure in Ethos's words", () => {
   });
 
   it("Google's own line reaches the form as it is: signInWithGoogle humanises only the server's words", async () => {
-    expect(GOOGLE_DIDNT_OPEN).toBe("Google didn't open. Try again.");
+    expect(GOOGLE_DIDNT_OPEN).toBe("Google didn’t open. Try again.");
     // humanise itself knows no line of Ethos's own, so the caller must not hand it one.
     expect(humanise(GOOGLE_DIDNT_OPEN)).toBe(SIGN_IN_FAILED);
     // signInWithGoogle hands its own lines through as they are: only the server's words are humanised.

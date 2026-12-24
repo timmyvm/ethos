@@ -3,10 +3,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 /*
  * Settings' account page (#479), with the Supabase client faked the way
  * lib/auth-existing.test.ts fakes it: each call answers as GoTrue does,
- * and every action is driven through its success and its failures.
+ * and every action is driven through its success and its failures. Signing
+ * out is lib/sign-out.test.ts, on the library itself.
  */
 
-type Err = { message: string; status?: number };
+type Err = { message: string; status?: number; code?: string };
 
 const fake = vi.hoisted(() => ({
   session: null as null | { access_token: string; user: Record<string, unknown> },
@@ -15,7 +16,6 @@ const fake = vi.hoisted(() => ({
   updateError: null as null | Err,
   signInError: null as null | Err,
   linkError: null as null | Err,
-  signOutError: null as null | Err,
   throwOnLink: false,
   calls: [] as { call: string; args: unknown }[],
 }));
@@ -37,10 +37,6 @@ vi.mock("./supabase-browser", () => {
       if (fake.throwOnLink) throw new Error("network");
       return { data: {}, error: fake.linkError };
     },
-    signOut: async (args: unknown) => {
-      fake.calls.push({ call: "signOut", args });
-      return { error: fake.signOutError };
-    },
   };
   return {
     supabaseBrowser: () => ({ auth }),
@@ -51,6 +47,7 @@ vi.mock("./supabase-browser", () => {
 });
 
 import {
+  appleLinkWords,
   accountView,
   appleStillBills,
   setPasswordLine,
@@ -58,9 +55,9 @@ import {
   changePassword,
   linkGoogle,
   readAccount,
-  signOutEverywhere,
 } from "./account-settings";
-import { OAUTH_KEY, settingsLanding } from "./auth";
+import { pluginLine } from "./apple-auth";
+import { APPLE_LINES, OAUTH_KEY, settingsLanding } from "./auth";
 import { planView, settledPlan } from "./plan-view";
 import type { AppleRow, ProfileRow } from "./client-data";
 
@@ -72,7 +69,6 @@ beforeEach(() => {
   fake.updateError = null;
   fake.signInError = null;
   fake.linkError = null;
-  fake.signOutError = null;
   fake.throwOnLink = false;
   fake.calls = [];
   store.clear();
@@ -100,6 +96,17 @@ const GOOGLE_USER = {
   user_metadata: {},
 };
 
+/* Settings, Account's Link Apple: they are signed in, so what went wrong is never that Apple did not sign them in. */
+describe("what a failed Link Apple says", () => {
+  it("says it didn't link, keeps the reason and the way on, and leaves every other line alone", () => {
+    const said = ["apple_unknown", "apple_not_interactive", "apple_no_window", "anything else"].map((c) => appleLinkWords(pluginLine(c) ?? ""));
+    for (const line of [...said, ...Object.values(APPLE_LINES).map(appleLinkWords)]) expect(line).not.toMatch(/sign you in/);
+    expect(said[0]).toBe("Apple didn’t link. Check this iPhone is signed in to an Apple Account in Settings, then try again.");
+    expect(appleLinkWords(APPLE_LINES.failed)).toBe("Apple didn’t link. Try again.");
+    expect(appleLinkWords(APPLE_LINES.offline)).toBe(APPLE_LINES.offline);
+  });
+});
+
 describe("what the account holds", () => {
   it("reads an email account: a password, no Google", () => {
     expect(accountView(EMAIL_USER)).toEqual({ kind: "account", email: "tim@example.com", pendingEmail: null, google: false, apple: false, password: true, guestLogin: false });
@@ -116,9 +123,9 @@ describe("what the account holds", () => {
   });
 
   it("names the ways in on the set-a-password line", () => {
-    expect(setPasswordLine({ google: true, apple: false })).toBe("Set a password to sign in with your email as well as Google.");
-    expect(setPasswordLine({ google: false, apple: true })).toBe("Set a password to sign in with your email as well as Apple.");
-    expect(setPasswordLine({ google: true, apple: true })).toBe("Set a password to sign in with your email as well as Apple and Google.");
+    expect(setPasswordLine({ google: true, apple: false })).toBe("To sign in with your email as well as Google.");
+    expect(setPasswordLine({ google: false, apple: true })).toBe("To sign in with your email as well as Apple.");
+    expect(setPasswordLine({ google: true, apple: true })).toBe("To sign in with your email as well as Apple and Google.");
   });
 
   it("knows an account the guest login made, by the server's flag and its own address (docs/guest-login.md)", () => {
@@ -176,7 +183,7 @@ describe("changing the email", () => {
 
   it("checks the address before the server sees it", async () => {
     expect(await changeEmail("not an email", "tim@example.com")).toMatchObject({ ok: false, field: "email" });
-    expect(await changeEmail("TIM@example.com", "tim@example.com")).toEqual({ ok: false, error: "That's the email you have now.", field: "email" });
+    expect(await changeEmail("TIM@example.com", "tim@example.com")).toEqual({ ok: false, error: "That’s the email you have now.", field: "email" });
     expect(fake.calls).toEqual([]);
   });
 
@@ -190,8 +197,13 @@ describe("changing the email", () => {
     expect(await changeEmail("new@example.com", "tim@example.com")).toMatchObject({ ok: true, checkInbox: true, note: expect.stringMatching(/slow/) });
   });
 
+  it("says a second letter inside a minute has to wait, and not that a sign-in failed", async () => {
+    fake.updateError = { message: "For security purposes, you can only request this after 30 seconds.", status: 429, code: "over_email_send_rate_limit" };
+    expect(await changeEmail("new@example.com", "tim@example.com")).toEqual({ ok: false, error: "Your last letter has only just gone. Give it a moment, then send this one." });
+  });
+
   it("puts any other failure in plain words", async () => {
-    fake.updateError = { message: "For security purposes, you can only request this after 30 seconds. Too many requests" };
+    fake.updateError = { message: "Request rate limit reached", status: 429 };
     expect(await changeEmail("new@example.com", "tim@example.com")).toEqual({ ok: false, error: "Too many tries in a row. Give it a minute." });
   });
 });
@@ -208,7 +220,7 @@ describe("changing the password", () => {
 
   it("refuses a wrong password now without touching the password", async () => {
     fake.signInError = { message: "Invalid login credentials", status: 400 };
-    expect(await changePassword(change)).toEqual({ ok: false, error: "That isn't the password you have now.", field: "current" });
+    expect(await changePassword(change)).toEqual({ ok: false, error: "That isn’t the password you have now.", field: "current" });
     expect(fake.calls.map((c) => c.call)).toEqual(["signInWithPassword"]);
   });
 
@@ -226,7 +238,7 @@ describe("changing the password", () => {
 
   it("says the server's refusal in plain words", async () => {
     fake.updateError = { message: "New password should be different from the old password.", status: 422 };
-    expect(await changePassword(change)).toEqual({ ok: false, error: "That's the password you have now. Pick a new one." });
+    expect(await changePassword(change)).toEqual({ ok: false, error: "That’s the password you have now. Pick a new one." });
     fake.updateError = { message: "Password update requires reauthentication", status: 401 };
     expect(await changePassword(change)).toEqual({ ok: false, error: "Sign out and back in, then change it." });
   });
@@ -243,63 +255,17 @@ describe("linking Google", () => {
 
   it("forgets the attempt when the server refuses or the call throws", async () => {
     fake.linkError = { message: "Manual linking is disabled" };
-    expect(await linkGoogle()).toEqual({ ok: false, error: "Ethos can't link Google yet." });
+    expect(await linkGoogle()).toEqual({ ok: false, error: "Ethos can’t link Google yet." });
     expect(store.has(OAUTH_KEY)).toBe(false);
     fake.linkError = null;
     fake.throwOnLink = true;
-    expect(await linkGoogle()).toEqual({ ok: false, error: "Google didn't open. Try again." });
+    expect(await linkGoogle()).toEqual({ ok: false, error: "Google didn’t open. Try again." });
     expect(store.has(OAUTH_KEY)).toBe(false);
   });
-});
 
-describe("signing out everywhere", () => {
-  it("signs every session out, this one included", async () => {
-    expect(await signOutEverywhere()).toEqual({ ok: true });
-    expect(fake.calls[0]).toEqual({ call: "signOut", args: { scope: "global" } });
-  });
-
-  it("says this phone is still signed in when it fails", async () => {
-    fake.signOutError = { message: "Internal Server Error", status: 500 };
-    expect(await signOutEverywhere()).toEqual({ ok: false, error: "That didn't go through, so you're still signed in. Try again." });
-  });
-
-  /* #508 review: a plain sign-out cleared these and this one did not, and
-     the page leaves for /signin, where nothing else would. */
-  describe("what this phone kept for the account", () => {
-    const disk = new Map<string, string>();
-    const kept = () => {
-      disk.clear();
-      disk.set("ethos.held", JSON.stringify({ v: 1, owner: "user-a", items: { profile: { display_name: "Tim" } } }));
-      disk.set("ethos.cue", JSON.stringify({ text: "a sentence of their own words" }));
-      disk.set("ethos.cue.skipped", "1");
-      disk.set("ethos.say.v1", JSON.stringify({ uid: "user-a", states: { "c:1": { step: 1, due: "2026-11-20", at: "2026-11-18T08:00:00.000Z" } } }));
-      disk.set("ethos.theme", "dark");
-      vi.stubGlobal("localStorage", {
-        getItem: (k: string) => disk.get(k) ?? null,
-        setItem: (k: string, v: string) => void disk.set(k, v),
-        removeItem: (k: string) => void disk.delete(k),
-      });
-    };
-
-    it("goes with it: the numbers kept between opens, the carried cue and Say it better's test", async () => {
-      kept();
-      expect(await signOutEverywhere()).toEqual({ ok: true });
-      expect(disk.has("ethos.held")).toBe(false);
-      expect(disk.has("ethos.cue")).toBe(false);
-      expect(disk.has("ethos.cue.skipped")).toBe(false);
-      expect(disk.has("ethos.say.v1")).toBe(false);
-      // The phone's own settings are not the account's.
-      expect(disk.get("ethos.theme")).toBe("dark");
-    });
-
-    it("stays when the sign-out failed, since this phone is still signed in", async () => {
-      kept();
-      fake.signOutError = { message: "Internal Server Error", status: 500 };
-      await signOutEverywhere();
-      expect(disk.has("ethos.held")).toBe(true);
-      expect(disk.has("ethos.cue")).toBe(true);
-      expect(disk.has("ethos.say.v1")).toBe(true);
-    });
+  it("never tells somebody who is signed in that Ethos couldn't sign them in", async () => {
+    fake.linkError = { message: "an answer nobody has seen before" };
+    expect(await linkGoogle()).toEqual({ ok: false, error: "Google didn’t open. Try again." });
   });
 });
 

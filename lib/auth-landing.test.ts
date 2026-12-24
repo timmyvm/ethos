@@ -19,7 +19,9 @@ const fake: {
   rows: Record<string, Row>;
   upserts: (object & { to?: string | null })[];
   upsertOk: boolean;
-} = { user: "acct-a", remote: null, rows: {}, upserts: [], upsertOk: true };
+  /** the recordings the account signed in holds; "fail" is a read that throws */
+  reps: number | "fail";
+} = { user: "acct-a", remote: null, rows: {}, upserts: [], upsertOk: true, reps: 0 };
 const rowOf = (): Row => (fake.user !== null && fake.user in fake.rows ? fake.rows[fake.user] : fake.remote);
 
 vi.mock("./supabase-browser", () => ({
@@ -34,6 +36,10 @@ vi.mock("./client-data", () => ({
     return row;
   },
   fetchProfile: async () => ({ display_name: "Tim" }),
+  fetchRepSpine: async () => {
+    if (fake.reps === "fail") throw new Error("offline");
+    return Array.from({ length: fake.reps }, (_, i) => ({ id: `r${i}` }));
+  },
   updateDisplayName: async () => true,
   upsertOnboarding: async (row: object) => {
     if (!fake.user || !fake.upsertOk) return false;
@@ -89,6 +95,7 @@ beforeEach(() => {
   fake.rows = {};
   fake.upserts = [];
   fake.upsertOk = true;
+    fake.reps = 0;
 });
 afterEach(() => vi.unstubAllGlobals());
 
@@ -120,9 +127,23 @@ describe("introFinished: the account's row and this device's walk, merged", () =
     expect(s.answers.goal).toBe("feet");
   });
 
-  it("email sign-in, not finished: no row and no finished walk here", async () => {
+  it("email sign-in, not finished: no row, no finished walk here, and nothing recorded", async () => {
     expect(await introFinished()).toBe(false);
     expect(readOnboarding().done).toBe(false);
+  });
+
+  /* Sign in, on the landing: an account with recordings is not walked through a first run. */
+  it("an account with recordings has nothing left to be introduced to, whatever its row says", async () => {
+    fake.reps = 1;
+    expect(await introFinished()).toBe(true);
+    fake.reps = "fail";
+    expect(await introFinished()).toBeNull();
+  });
+
+  it("an account whose recordings are on it goes to them, and not to the first run", async () => {
+    fake.reps = 12;
+    expect(await landAfterAuth("/", "signedIn")).toBe("/");
+    expect(await landAfterAuth("/rep/abc", "created")).toBe("/rep/abc");
   });
 
   it("a walk left part way on this device yields to an account that finished elsewhere", async () => {
@@ -230,12 +251,12 @@ describe("one finished walk on this device, every account it signs into (#499)",
     expect(to("acct-c")).toHaveLength(0);
     expect(to("acct-d")).toHaveLength(0);
     expect(fake.rows["acct-c"]).toBe(ROW);
-    // Settled with both: a later sync reads nothing more and writes nothing.
+    // Settled with both: nothing of theirs is ever written, and the phone goes by whoever is signed in now.
     await syncOnboarding();
     fake.user = "acct-c";
     await syncOnboarding();
     expect(fake.upserts).toHaveLength(1);
-    expect(readOnboarding().syncedTo).toEqual(["acct-a", "acct-c", "acct-d"]);
+    expect(readOnboarding()).toMatchObject({ syncedTo: ["acct-a", "acct-d", "acct-c"], whose: "acct-c", answers: { ageBand: "18_24", goal: "feet" } });
   });
 
   it("a walk that never went up, met by an account with its own, is not written over it on the next sync", async () => {
@@ -284,6 +305,7 @@ describe("one finished walk on this device, every account it signs into (#499)",
     expect(await email("acct-a")).toBe("/");
     expect(readOnboarding().syncedTo).toEqual([]);
     fake.upsertOk = true;
+    fake.reps = 0;
     await syncOnboarding();
     expect(readOnboarding().syncedTo).toEqual(["acct-a"]);
   });
@@ -330,7 +352,7 @@ describe("the line the landing says, once", () => {
     expect(noteFor("signup", "existing")).toBe("existing");
     expect(noteFor("signup", "new")).toBe("created");
     expect(AUTH_NOTE.signedIn).toBe("Signed in to your account.");
-    expect(AUTH_NOTE.existing).toBe("That email already has an account, so you're signed in.");
+    expect(AUTH_NOTE.existing).toBe("That email already has an account, so you’re signed in.");
     expect(AUTH_NOTE.created).toBe("Account created.");
   });
 
@@ -347,6 +369,36 @@ describe("the line the landing says, once", () => {
     expect(sessionStorage.getItem(AUTH_NOTE_KEY)).toBe("existing");
     expect(takeAuthNote()).toBe(AUTH_NOTE.existing);
     expect(takeAuthNote()).toBeNull();
+  });
+
+  it("and says that what they had recorded came, once the server has it, and never before", async () => {
+    fake.remote = ROW;
+    fake.reps = 1;
+    const left = (to: string) => localStorage.setItem("ethos.bring", JSON.stringify([{ id: "guest", access: "token-guest", refresh: "r", to, sure: true }]));
+    let answer = { status: 200, body: { recordings: 1, score: 612, emptied: true } as object };
+    vi.stubGlobal("fetch", async () => new Response(JSON.stringify(answer.body), { status: answer.status }));
+    left("acct-a");
+    await landAfterAuth(null, "signedIn");
+    expect(takeAuthNote()).toBe("Signed in. Your\u00a0612 came with you.");
+    expect(takeAuthNote()).toBeNull();
+    /* several are counted, and nothing at all is not news */
+    answer = { status: 200, body: { recordings: 22, score: 612, emptied: true } };
+    left("acct-a");
+    await landAfterAuth(null, "existing");
+    expect(takeAuthNote()).toBe("Signed in. Your\u00a022 recordings came with you.");
+    answer = { status: 200, body: { recordings: 0, score: null, emptied: true } };
+    left("acct-a");
+    await landAfterAuth(null, "signedIn");
+    expect(takeAuthNote()).toBe(AUTH_NOTE.signedIn);
+    /* the server cannot now, or it is another account's to have */
+    answer = { status: 503, body: {} };
+    left("acct-a");
+    await landAfterAuth(null, "signedIn");
+    expect(takeAuthNote()).toBe(AUTH_NOTE.signedIn);
+    answer = { status: 200, body: { recordings: 1, score: 612, emptied: true } };
+    left("acct-b");
+    await landAfterAuth(null, "signedIn");
+    expect(takeAuthNote()).toBe(AUTH_NOTE.signedIn);
   });
 
   it("goes to the introduction for an unfinished account, and says it there", async () => {

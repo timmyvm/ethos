@@ -1,29 +1,22 @@
 /**
  * This phone, emptied of Ethos: what is left on it once its account is
- * deleted (Delete my account, app/settings/data), once a guest login's
- * account is wiped (lib/auth.ts `signOutGuest`), or once the guest login
- * puts any other account's device in a fresh account (`guestSignIn`).
- * The reminder this tab would ring, every `ethos` key in localStorage and
- * the outbox's database. The auth client's own key is not an `ethos`
- * one, so a session set right after is untouched.
+ * deleted (Delete my account, lib/auth.ts `deleteAccount`), once a guest
+ * login's account is wiped (`signOutGuest`), or once the guest login puts any
+ * other account's device in a fresh account (`guestSignIn`). The reminder this
+ * tab would ring, and everything lib/what-is-kept.ts names (lib/clear-phone.ts).
+ * The auth client's own key is its own, so a session set right after is
+ * untouched.
  *
- * `keepOutbox` keeps the held recordings for an account that still
- * exists: each is parked for its own account (lib/rep-outbox.ts
- * `ownedBy`), never sent as whoever signs in next, and goes when that
- * account is back on this phone.
+ * `keepParked` is for an account that still exists: the recordings this phone
+ * holds for it, and the ones it has deleted that the server has not heard of
+ * yet, name whose they are. They are never sent as whoever signs in next, and
+ * go when that account is back on this phone.
  */
 
+import { clearPhone } from "./clear-phone";
 import { cancelReminder } from "./reminders";
 
-export function emptyDevice({ keepOutbox = false }: { keepOutbox?: boolean } = {}): void {
+export function emptyDevice({ keepParked = false }: { keepParked?: boolean } = {}): void {
   cancelReminder();
-  try {
-    Object.keys(localStorage)
-      .filter((k) => k.startsWith("ethos"))
-      .forEach((k) => localStorage.removeItem(k));
-  } catch {}
-  if (keepOutbox) return;
-  try {
-    indexedDB.deleteDatabase("ethos-outbox");
-  } catch {}
+  clearPhone(keepParked ? "replaced" : "account");
 }

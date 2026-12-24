@@ -1,15 +1,21 @@
 /**
- * Accounts (decisions 11 Aug, §0.1–§0.2).
+ * Accounts.
  *
- * Anonymous-first, as already specced: rep 1 happens with no account,
- * and the account is offered once the product has visibly worked. The
- * whole job of this module is the promise attached to that — anonymous
- * progress SURVIVES the upgrade. No lost reps, no lost streak.
+ * The first recording comes before the account, and the account is asked
+ * for once it has been measured. The whole job of this module is the
+ * promise attached to that: what somebody did without one SURVIVES. No
+ * lost recordings, no lost streak.
  *
  * The mechanism is that there is no migration: `updateUser` attaches an
  * email to the SAME auth user the anonymous session already had, so
- * every rep, XP event, freeze and coin keeps pointing at the same id.
+ * every recording, XP event, freeze and coin keeps pointing at the same id.
  * Nothing is copied, so nothing can be dropped in the copy.
+ *
+ * Somebody who already had an account signs in to that one instead, and there
+ * is another user on this phone from then on. What they did without it follows
+ * them, by whichever road they signed in: the guest's session is kept aside as
+ * the account's is written over it (lib/left-guest.ts), and the server moves
+ * what it holds (lib/bring.ts). So nothing here has to remember to.
  *
  * The password comes LAST, on the page the confirmation link lands on
  * (DECISIONS #142): GoTrue refuses to put a password on an anonymous
@@ -24,18 +30,19 @@
  * one, so nothing migrates and nothing can be lost migrating.
  */
 
-import { rememberEmailAsked } from "./account-gate";
-import { forgetCarriedCue } from "./cue-keys";
-import { forget as forgetHeld } from "./held";
-import { forgetSayCopy } from "./say-keys";
-import { forgetScoredLeft } from "./scored-left";
+import { cameWith, type Made } from "./auth-words";
+import { clearPhone } from "./clear-phone";
 import { supabaseBrowser } from "./supabase-browser";
-import { isNativeApp } from "./native";
-import { carryTesting, keepCarryForLink, stashTesterCarry, testerCarryToken } from "./tester-client";
-import { safeNextPath } from "./use-paywall-return";
+import { appAddress, isNativeApp } from "./native";
+import { WENT_KEY, WENT_MS } from "./left-guest";
+import { phoneUser } from "./phone-session";
+import { tabStore } from "./store";
+import { authHref, safeNextPath } from "./use-paywall-return";
 import { COMMON_LINE, MIN_PASSWORD, commonPassword } from "./password";
 import { GUEST_LOGIN_EMAIL, RESERVED_LINE, isGuestAccount, isGuestLoginEmail, reservedEmail } from "./guest-address";
 import { emptyDevice } from "./device-empty";
+import { endSession } from "./end-session";
+import { emailAsked, rememberEmailAsked } from "./email-asked";
 import { walkForLink, withWalk } from "./walk-carry";
 import { firstTouchForAccount } from "./first-touch";
 import { testerNote } from "./tester-signal";
@@ -105,11 +112,10 @@ export function carriedEmail(
 
 /**
  * Where the link an unconfirmed account gets again lands (#426, review):
- * the callback, marked, so it says only that the email is confirmed (the
- * guest's recordings stay on the guest, as every sign-in leaves them)
- * and carries the testing the guest kept for it (`carryKeptForLink`).
+ * the callback, marked, so it says that the email is confirmed and not that
+ * an account was made.
  */
-export const RESENT_LANDING = "/auth/callback?resent=1";
+const RESENT_LANDING = "/auth/callback?resent=1";
 
 /** True when the callback was opened from that resent link. */
 export function resentLink(search: string | null | undefined): boolean {
@@ -127,7 +133,7 @@ export function resentLink(search: string | null | undefined): boolean {
  * outside the app, confirms and then says to open the app and sign in
  * there, instead of carrying on in Safari.
  */
-export const FROM_APP = "from=app";
+const FROM_APP = "from=app";
 
 /** `path` marked as sent from the app, when it was (`native`). */
 export function markFromApp(path: string, native: boolean): string {
@@ -146,9 +152,20 @@ export function fromAppLink(search: string | null | undefined): boolean {
 
 /** What Safari says once a link the app sent has confirmed the account. */
 export const FROM_APP_COPY = {
-  title: "You're confirmed",
+  title: "You’re confirmed",
   line: "Now open the Ethos app and sign in.",
 } as const;
+
+/**
+ * A letter the app sent, read outside it, and what goes on under what it says: the
+ * app itself, where this is a phone that can have it (lib/native.ts
+ * `appAddress`), and carrying on here for one that no longer does, or a computer.
+ * Null in the app, and for every other letter.
+ */
+export function backToApp(search: string | null | undefined): { app: string | null } | null {
+  if (!fromAppLink(search) || isNativeApp()) return null;
+  return { app: appAddress(navigator.userAgent, navigator.maxTouchPoints) };
+}
 
 /** Settings' account page, where its round trips come back to (#479). */
 export const SETTINGS_ACCOUNT = "/settings/account";
@@ -179,28 +196,24 @@ export function settingsLanding(href: string): SettingsLanding {
   return null;
 }
 
-const CAME_WITH_YOU = "Everything you've already recorded came with you.";
-
 /**
  * What /auth/callback says once signed in, under "You're in" (#497):
  * whether this is an account just made or one that was there already,
  * once, in plain words (Timothy, 17 Nov: "Say signing into account or
  * account exists after u sign in").
  *
- *  - An account made just now: "Account created." A Google sign-up
- *    linked to the guest took its recordings with it, and says so.
+ *  - An account made just now: "Account created."
  *  - A sign-up that met an account (the switch, #414, or a Google
  *    sign-up the auth server signed in): "That Google account already
  *    has Ethos, so you're signed in."
  *  - A sign-in: "Signed in to your account as <email>."
- *  - A sign-up's confirmation link: "Account created for <email>." Its
- *    sign-up had no guest (a guest's link goes to /auth/reset?first=1),
- *    so nothing recorded came along to be claimed.
+ *  - A sign-up's confirmation link: "Account created for <email>."
  *  - The link an account that never confirmed got again (#426): only
  *    that the email is confirmed.
  *
- * A sign-in, the switch's included, and a resent link leave the guest's
- * recordings on the guest, so they say nothing of them.
+ * And after any of them "Your 612 came with you.", where it has (`came`):
+ * the guest this phone was is that account now, or what they recorded has
+ * been moved to it (lib/bring.ts). Never before it is there.
  */
 export function callbackWelcome({
   email,
@@ -208,6 +221,7 @@ export function callbackWelcome({
   resent,
   fresh = false,
   switched = false,
+  came = null,
 }: {
   email: string | null;
   /** The Google attempt this return answers, or null for an email link. */
@@ -217,13 +231,16 @@ export function callbackWelcome({
   fresh?: boolean;
   /** A Google sign-up was switched to that account's sign-in (#414). */
   switched?: boolean;
+  /** What was recorded on this phone before there was an account on it, and is on that account now. */
+  came?: Made | null;
 }): string {
-  if (resent) return email ? `${email} is confirmed.` : "Your email is confirmed.";
-  const created = email ? `Account created for ${email}.` : "Account created.";
-  if (!google) return created;
-  if (fresh && !switched) return google.mode === "signup" ? `${created} ${CAME_WITH_YOU}` : created;
-  if (switched || google.mode === "signup") return "That Google account already has Ethos, so you're signed in.";
-  return email ? `Signed in to your account as ${email}.` : "Signed in to your account.";
+  const said = () => {
+    if (resent) return email ? `${email} is confirmed.` : "Your email is confirmed.";
+    if (!google || (fresh && !switched)) return email ? `Account created for ${email}.` : "Account created.";
+    if (switched || google.mode === "signup") return "That Google account already has Ethos, so you’re signed in.";
+    return email ? `Signed in to your account as ${email}.` : "Signed in to your account.";
+  };
+  return came ? `${said()} ${cameWith(came)}` : said();
 }
 
 /** How recently a way in was made for the account to count as made now. */
@@ -375,6 +392,13 @@ export interface AuthResult {
    * never confirmed it: its link went again (#426).
    */
   resent?: boolean;
+  /**
+   * Neither the inbox nor in, but on to another page: this phone was behind
+   * what has happened to its guest since (lib/email-news.ts).
+   */
+  go?: string;
+  /** How many seconds until the auth server will send this person another letter. */
+  wait?: number;
 }
 
 /**
@@ -386,22 +410,22 @@ export const EXISTING_COPY = {
   /** The form's title once it is that account's sign-in: /signin's own. */
   title: "Welcome back",
   /* Most testers made their account with Google, so it has no password
-     to type: both lines point at Continue with Google, which stays on
-     the card above (7 Nov). */
+     to type: both lines point at Continue with Google, which stays
+     above them (7 Nov). */
   ask: "That email has an account. Sign in with its password or Google.",
-  mismatch: "This password doesn't match that account. Try Google if you used it.",
+  mismatch: "This password doesn’t match that account. Try Google if you used it.",
 } as const;
 
 /**
- * The same two lines in another app's browser (review R3-2), where the
- * card has no Google key (lib/in-app.ts) and GOOGLE_IN_BROWSER under it
+ * The same two lines in another app's browser (review R3-2), where there
+ * is no Google key (lib/in-app.ts) and GOOGLE_IN_BROWSER under it
  * says where Google works: without their own Google clause, which would
  * point at a key that is not there. The shell under fallback A keeps
  * EXISTING_COPY as it was.
  */
 export const EXISTING_IN_APP = {
   ask: "That email has an account. Sign in with its password.",
-  mismatch: "This password doesn't match that account.",
+  mismatch: "This password doesn’t match that account.",
 } as const;
 
 /** The line a sign-up that met an account shows: EXISTING_IN_APP's in another app's browser, else as given. */
@@ -442,14 +466,22 @@ function notConfirmed(error: AuthError): boolean {
 }
 
 /**
- * A link went to this address under a minute ago, so the auth server
+ * A link went to this person under a minute ago, so the auth server
  * will not send another yet ("For security purposes, you can only
  * request this after 42 seconds."). Not the project-wide "email rate
  * limit exceeded", which sent nothing.
  */
-function linkJustSent(error: AuthError): boolean {
+export function linkJustSent(error: AuthError): boolean {
   return /only request this after/i.test(error.message);
 }
+
+/** How long it asks them to wait. */
+const secondsLeft = (error: AuthError): number => Math.min(60, Number(/after (\d+) second/i.exec(error.message)?.[1]) || 60);
+
+/** Under the letter, when the one to look for is the one before. */
+export const JUST_SENT_NOTE = "It went a moment ago. Give it a minute, and look in spam.";
+/** Under the field: another address, inside the minute the first one's letter went in. The key counts the rest of it. */
+export const ONE_A_MINUTE = "Your last letter has only just gone. Give it a moment, then send this one.";
 
 /**
  * A sign-up for an email that is confirmed already, with confirmations
@@ -527,7 +559,7 @@ export function passwordProblem(password: string, email = ""): string | null {
 export function emailProblem(email: string): string | null {
   return /^[^@\s]+@[^@\s.]+\.[^@\s]+$/.test(email.trim())
     ? null
-    : "That doesn't look like an email address.";
+    : "Check that email address for a typo.";
 }
 
 export interface SessionState {
@@ -538,17 +570,34 @@ export interface SessionState {
   email: string | null;
 }
 
+const SIGNED_OUT: SessionState = { signedIn: false, anonymous: false, email: null };
+
+const stateOf = (user: { is_anonymous?: boolean; email?: string } | null | undefined): SessionState =>
+  user ? { signedIn: true, anonymous: user.is_anonymous ?? false, email: user.email ?? null } : SIGNED_OUT;
+
+/**
+ * The auth server's word that a session is over: signed out of, or ended by a
+ * password picked somewhere else, which ends every one but the one that picked
+ * it (supabase/auth, UpdatePassword). Anything else that is not an answer (no
+ * signal, a 5xx, a network's own page) says nothing about who somebody is.
+ */
+export const sessionOver = (e: { name?: string; status?: number; code?: string } | null | undefined): boolean =>
+  e?.name === "AuthSessionMissingError" ||
+  [401, 403, 404].includes(e?.status ?? 0) ||
+  /^(?:refresh_token_(?:not_found|already_used)|session_(?:not_found|expired))$/.test(e?.code ?? "");
+
+/**
+ * Who this is. The auth server is asked, because this phone's own copy can be
+ * behind it: a guest whose link was opened in another browser is an account by
+ * now. A server that does not answer has not said "nobody", so then it is
+ * whoever the session here says: on one failed read, a good link was called
+ * expired and a guest's first results were taken for an account's.
+ */
 export async function sessionState(): Promise<SessionState> {
   const db = supabaseBrowser();
-  if (!db) return { signedIn: false, anonymous: false, email: null };
-  const { data } = await db.auth.getUser();
-  const user = data.user;
-  if (!user) return { signedIn: false, anonymous: false, email: null };
-  return {
-    signedIn: true,
-    anonymous: user.is_anonymous ?? false,
-    email: user.email ?? null,
-  };
+  if (!db) return SIGNED_OUT;
+  const { data, error } = await db.auth.getUser().catch((error) => ({ data: { user: null }, error }));
+  return data.user || !error || sessionOver(error) ? stateOf(data.user) : localSessionState();
 }
 
 /**
@@ -562,15 +611,21 @@ export async function sessionState(): Promise<SessionState> {
  */
 export async function localSessionState(): Promise<SessionState> {
   const db = supabaseBrowser();
-  if (!db) return { signedIn: false, anonymous: false, email: null };
-  const { data } = await db.auth.getSession();
-  const user = data.session?.user;
-  if (!user) return { signedIn: false, anonymous: false, email: null };
-  return {
-    signedIn: true,
-    anonymous: user.is_anonymous ?? false,
-    email: user.email ?? null,
-  };
+  if (!db) return SIGNED_OUT;
+  const { data, error } = await db.auth.getSession();
+  /* An error and no session is a token that has run out with nobody there to renew it. The session is still on the phone. */
+  return stateOf(data.session?.user ?? (error ? phoneUser() : null));
+}
+
+/**
+ * The session here has ended somewhere else. It goes from this phone too, and
+ * they sign in again: the page has their address already
+ * (components/AuthForm.tsx). What they recorded is on the account, whichever
+ * session made it, and comes back with it.
+ */
+export async function signInAgain(next: string | null | undefined): Promise<string> {
+  await endSession(supabaseBrowser());
+  return authHref("signin", next ?? null);
 }
 
 /**
@@ -579,7 +634,7 @@ export async function localSessionState(): Promise<SessionState> {
  *
  * The upgrade path is the one that matters and it is deliberately NOT
  * "sign up, then move the data across": the password and the email are
- * attached to the existing user, so the reps were never anywhere else.
+ * attached to the existing user, so the recordings were never anywhere else.
  *
  * An email that already has an account is never "sign in instead"
  * (#426): with a password typed it signs in to that account here
@@ -593,12 +648,16 @@ export async function createAccount(
   next?: string | null
 ): Promise<AuthResult> {
   const db = supabaseBrowser();
-  if (!db) return { ok: false, error: "Accounts aren't configured yet." };
+  if (!db) return { ok: false, error: "Accounts aren’t configured yet." };
 
-  const { data } = await db.auth.getUser();
-  const anonymous = data.user?.is_anonymous ?? false;
+  /* From the session this phone holds, and not from the network: one question
+     that got no answer took a guest for nobody, and turned their email away for
+     want of a password their form does not have. */
+  const { data: held, error: unread } = await db.auth.getSession();
+  if (unread) return { ok: false, error: humanise(unread) };
+  const guest = held.session?.user.is_anonymous ? held.session.user : null;
 
-  if (anonymous) {
+  if (guest) {
     /*
      * Email only — no password is collected on this path (#142). The
      * original order set the password first ("so a failed confirmation
@@ -618,9 +677,14 @@ export async function createAccount(
     if (isGuestLoginEmail(email)) return { ok: false, existing: true, field: "password" };
     if (reservedEmail(email)) return { ok: false, error: RESERVED_LINE, field: "email" };
 
+    /* And where this browser came from, as a sign-up keeps it below: the
+       first recording comes before the account now, so this is the way most
+       are made (lib/first-touch.ts; web only, never in the shell). */
+    const to = email.trim();
+    const waiting = guest.new_email ?? emailAsked()?.email;
     const upgrade = await db.auth.updateUser(
-      { email: email.trim() },
-      { emailRedirectTo: `${siteUrl()}${withNext("/auth/reset?first=1", next)}` }
+      { email: to, data: firstTouchForAccount(typeof navigator === "undefined" ? null : navigator.userAgent, isNativeApp()) },
+      { emailRedirectTo: `${siteUrl()}${markFromApp(withNext("/auth/reset?first=1", next), isNativeApp())}` }
     );
     if (upgrade.error) {
       if (emailTimedOut(upgrade.error.message)) {
@@ -628,11 +692,19 @@ export async function createAccount(
           "auth: email attach timed out (SMTP misconfig, BUILT.md):",
           upgrade.error.message
         );
-        // The session never learns the address, so the account gate is
-        // told the link is on its way (lib/account-gate.ts).
-        if (data.user) rememberEmailAsked(data.user.id);
+        // The session never learns the address: this phone has to.
+        rememberEmailAsked(guest.id, to);
         return { ok: true, checkInbox: true, note: SLOW_EMAIL_NOTE };
       }
+      /* One letter a minute, whoever it is to. The same address again: the one
+         that went is the one to look for. A mistyped one put right: nothing has
+         gone to it, and it must not be told that something has. */
+      if (linkJustSent(upgrade.error)) {
+        if (waiting?.toLowerCase() === to.toLowerCase()) return { ok: true, checkInbox: true, note: JUST_SENT_NOTE, wait: secondsLeft(upgrade.error) };
+        return { ok: false, error: ONE_A_MINUTE, wait: secondsLeft(upgrade.error) };
+      }
+      /* Ended somewhere else, where the link was opened and a password picked. */
+      if (sessionOver(upgrade.error)) return { ok: false, go: await signInAgain(next) };
       /* The email has an account already (#426). The person meant
          "sign me in", and this form asked for no password: it asks for
          that account's now, where it stands. The guest is never signed
@@ -640,6 +712,12 @@ export async function createAccount(
          email names. */
       if (emailTaken(upgrade.error)) return { ok: false, existing: true, field: "password" };
       return { ok: false, error: humanise(upgrade.error) };
+    }
+    rememberEmailAsked(guest.id, to);
+    /* Confirmed already, from a link opened somewhere else: no letter has gone, and what is left is the password. */
+    if (upgrade.data.user?.is_anonymous === false) {
+      await db.auth.refreshSession();
+      return { ok: true, go: withNext("/auth/reset?first=1", next) };
     }
     return { ok: true, checkInbox: true };
   }
@@ -694,9 +772,8 @@ export async function createAccount(
  * Sign-up met an account that already has this email (#426, Timothy:
  * "If i try sign up instead of sign in just sign me in instead of
  * sending me back"): sign in to it here, with the email and password
- * typed, exactly as /signin does, testing carried (`carried_from`). It
- * never makes a second account and never signs in to any account but
- * the one this email names.
+ * typed, exactly as /signin does. It never makes a second account and
+ * never signs in to any account but the one this email names.
  *
  * - The password matches: `{ ok: true }`, and the form goes where a
  *   sign-in goes.
@@ -722,33 +799,23 @@ export async function signInExisting(
     return guest.ok ? guest : { ...guest, existing: true };
   }
   const db = supabaseBrowser();
-  if (!db) return { ok: false, error: "Accounts aren't configured yet." };
+  if (!db) return { ok: false, error: "Accounts aren’t configured yet." };
   const error = await passwordSignIn(email, password);
   if (!error) return { ok: true, account: "existing" };
   if (wrongPassword(error)) {
     return { ok: false, existing: true, error: EXISTING_COPY.mismatch, field: "password" };
   }
   if (notConfirmed(error)) {
-    /*
-     * The link makes this device that account when it is opened, most
-     * often in a new tab from the mail app, where this tab's session and
-     * sessionStorage are not: testing joined on the guest waits for it in
-     * localStorage, and the link lands marked, so the callback carries
-     * it and never says the guest's recordings came along (#426, review).
-     */
-    const carry = await testerCarryToken();
     const sent = await db.auth.resend({
       type: "signup",
       email: email.trim(),
       options: { emailRedirectTo: `${siteUrl()}${markFromApp(withNext(RESENT_LANDING, next), isNativeApp())}` },
     });
     if (!sent.error || linkJustSent(sent.error)) {
-      keepCarryForLink(carry);
       return { ok: true, checkInbox: true, thenSignIn: true, resent: true };
     }
     if (emailTimedOut(sent.error.message)) {
       console.error("auth: confirmation resend timed out:", sent.error.message);
-      keepCarryForLink(carry);
       return { ok: true, checkInbox: true, thenSignIn: true, resent: true, note: SLOW_EMAIL_NOTE };
     }
     return { ok: false, existing: true, error: humanise(sent.error) };
@@ -756,35 +823,21 @@ export async function signInExisting(
   return { ok: false, existing: true, error: humanise(error) };
 }
 
-/**
- * The one email-and-password sign-in, /signin's and sign-up's (#426):
- * a phone that joined testing on its anonymous session takes that
- * testing into the account (docs/testers.md), so the token is read
- * before the sign-in swaps the session out. The auth server's error, or
- * null once signed in.
- */
+/** The one email-and-password sign-in, /signin's and sign-up's (#426). The auth server's error, or null once signed in. */
 async function passwordSignIn(email: string, password: string): Promise<AuthError | null> {
   const db = supabaseBrowser();
-  if (!db) return { message: "Accounts aren't configured yet." };
-  const carry = await testerCarryToken();
-  const { error } = await db.auth.signInWithPassword({
-    email: email.trim(),
-    password,
-  });
-  if (error) return error;
-  await carryTesting(carry);
-  return null;
+  if (!db) return { message: "Accounts aren’t configured yet." };
+  return (await db.auth.signInWithPassword({ email: email.trim(), password })).error;
 }
 
 /** The app's sign-in sheet would not open (#570); the line Settings' Link Google already says. */
-export const GOOGLE_DIDNT_OPEN = "Google didn't open. Try again.";
+export const GOOGLE_DIDNT_OPEN = "Google didn’t open. Try again.";
 
 /**
  * Google, both jobs. On /signup an anonymous session with progress
- * LINKS the Google identity to the user its reps already point at —
- * signing in fresh there would orphan them. On /signin the intent is
- * "get into my existing account", so it's a plain OAuth sign-in and the
- * form's warning about this device's recordings covers the trade.
+ * LINKS the Google identity to the user its recordings already point at.
+ * On /signin the intent is "get into my existing account", so it's a plain
+ * OAuth sign-in, and what was recorded here follows (lib/bring.ts).
  *
  * Both calls navigate away to Google on success, so `ok: true` here
  * means "the redirect is happening", not "signed in".
@@ -799,22 +852,28 @@ export async function signInWithGoogle(
    * attempt still began where the person tapped Google (#426).
    */
   from?: string,
-  /**
-   * The recordings this guest holds (the sign-up form's tile). A sign-up
-   * that meets a Google account with Ethos then says what signing in
-   * leaves before it signs in (#426, review; lib/google-taken.ts).
-   */
+  /** The recordings this guest holds, for the page it comes back to to name. */
   recordings?: number
 ): Promise<AuthResult> {
   const db = supabaseBrowser();
-  if (!db) return { ok: false, error: "Accounts aren't configured yet." };
+  if (!db) return { ok: false, error: "Accounts aren’t configured yet." };
+
+  /* Whose recordings these are, from the session this phone holds. One that
+     cannot be read is not nobody: a plain sign-in started then made a new, empty
+     account and wrote it over the only session that could open them. */
+  let guest: string | undefined;
+  if (mode === "signup") {
+    const { data: held, error: unread } = await db.auth.getSession();
+    if (unread) return { ok: false, error: humanise(unread) };
+    if (held.session?.user.is_anonymous) guest = held.session.user.id;
+  }
 
   // Before leaving: where they started, so a cancel at Google can send
   // them straight back there (app/auth/callback). Written before the
   // call because a successful call is already navigating; every failure
   // below takes it back, so a call that never left leaves no attempt
   // behind to mislabel a later /auth/callback visit.
-  rememberOAuthAttempt(mode, from, recordings);
+  rememberOAuthAttempt(mode, from, recordings, guest);
   /* Its own lines (GOOGLE_DIDNT_OPEN) as they are; the server's through humanise. */
   const failed = (line: string): AuthResult => {
     forgetOAuthAttempt();
@@ -841,37 +900,22 @@ export async function signInWithGoogle(
     }
   };
   try {
-    if (mode === "signup") {
-      const { data } = await db.auth.getUser();
-      if (data.user?.is_anonymous) {
-        const { data: link, error } = await oauth.auth.linkIdentity({
-          provider: "google",
-          options,
-        });
-        if (error) return failed(humanise(error));
-        if (native) return (await sheet(link?.url)) ?? { ok: true };
-        return { ok: true };
-      }
+    if (guest) {
+      const { data: link, error } = await oauth.auth.linkIdentity({
+        provider: "google",
+        options,
+      });
+      if (error) return failed(humanise(error));
+      if (native) return (await sheet(link?.url)) ?? { ok: true };
+      return { ok: true };
     }
 
-    // A plain sign-in swaps the session: testing joined on it rides the
-    // round trip and /auth/callback hands it to the account.
-    stashTesterCarry(await testerCarryToken());
     const { data: started, error } = await oauth.auth.signInWithOAuth({
       provider: "google",
       options,
     });
-    if (error) {
-      stashTesterCarry(null);
-      return failed(humanise(error));
-    }
-    if (native) {
-      const stuck = await sheet(started?.url);
-      if (stuck) {
-        stashTesterCarry(null);
-        return stuck;
-      }
-    }
+    if (error) return failed(humanise(error));
+    if (native) return (await sheet(started?.url)) ?? { ok: true };
     return { ok: true };
   } catch (e) {
     forgetOAuthAttempt();
@@ -893,9 +937,9 @@ export async function signInWithGoogle(
  */
 
 /** sessionStorage, so it rides the same tab's round trip and nothing else. */
-export const OAUTH_KEY = "ethos.oauth";
+export const OAUTH_KEY = WENT_KEY;
 /** An attempt older than this is not the one that just came back. */
-export const OAUTH_TTL_MS = 30 * 60_000;
+export const OAUTH_TTL_MS = WENT_MS;
 /**
  * How long a Google tap holds its button before giving it back even if
  * no return signal ever fires. Long enough to stop a double tap, short
@@ -908,12 +952,10 @@ export interface OAuthAttempt {
   from: string;
   mode: "signup" | "signin";
   at: number;
-  /**
-   * A sign-up begun by a guest holding this many recordings (#426,
-   * review): what a sign-in to a Google account that has Ethos would
-   * leave on the guest. Absent for none, and for a sign-in.
-   */
+  /** A sign-up begun by a guest holding this many recordings. Absent for none, and for a sign-in. */
   recordings?: number;
+  /** The guest it was to be linked to: what they recorded has come along only if the account that comes back is this one. */
+  guest?: string;
 }
 
 /**
@@ -947,7 +989,8 @@ export function parseOAuthAttempt(
       p.mode === "signup" && typeof p.recordings === "number" && Number.isInteger(p.recordings) && p.recordings > 0
         ? p.recordings
         : 0;
-    return { from, mode: p.mode, at: p.at, ...(held ? { recordings: held } : {}) };
+    const guest = p.mode === "signup" && typeof p.guest === "string" ? p.guest.slice(0, 64) : "";
+    return { from, mode: p.mode, at: p.at, ...(held ? { recordings: held } : {}), ...(guest ? { guest } : {}) };
   } catch {
     return null;
   }
@@ -956,39 +999,35 @@ export function parseOAuthAttempt(
 export function rememberOAuthAttempt(
   mode: "signup" | "signin",
   began?: string,
-  recordings?: number
+  recordings?: number,
+  guest?: string
 ): void {
   if (typeof window === "undefined") return;
   const from = safeReturnPath(began ?? window.location.pathname + window.location.search);
   if (!from) return;
   const held = mode === "signup" && recordings && recordings > 0 ? Math.floor(recordings) : 0;
-  try {
-    sessionStorage.setItem(
-      OAUTH_KEY,
-      JSON.stringify({
-        from,
-        mode,
-        at: Date.now(),
-        ...(held ? { recordings: held } : {}),
-      } satisfies OAuthAttempt)
-    );
-  } catch {}
+  tabStore.setItem(
+    OAUTH_KEY,
+    JSON.stringify({
+      from,
+      mode,
+      at: Date.now(),
+      ...(held ? { recordings: held } : {}),
+      ...(guest ? { guest } : {}),
+    } satisfies OAuthAttempt)
+  );
 }
 
 export function readOAuthAttempt(): OAuthAttempt | null {
-  try {
-    return parseOAuthAttempt(sessionStorage.getItem(OAUTH_KEY));
-  } catch {
-    return null;
-  }
+  return parseOAuthAttempt(tabStore.getItem(OAUTH_KEY));
 }
 
 /**
  * True when the attempt started on `path` (its own page, any query).
- * The introduction uses it to reopen on its account ask when somebody
+ * "Put your name on it" uses it to open its ways in again when somebody
  * comes back from Google without an account: a browser that reloads on
- * back, rather than restoring, would otherwise land them on the plan
- * with no Google button in sight (review of 25 Sep).
+ * back, rather than restoring, would otherwise land them with no Google
+ * button in sight (review of 25 Sep).
  */
 export function attemptStartedOn(
   attempt: OAuthAttempt | null,
@@ -1000,9 +1039,7 @@ export function attemptStartedOn(
 }
 
 export function forgetOAuthAttempt(): void {
-  try {
-    sessionStorage.removeItem(OAUTH_KEY);
-  } catch {}
+  tabStore.removeItem(OAUTH_KEY);
 }
 
 /**
@@ -1015,7 +1052,7 @@ export function forgetOAuthAttempt(): void {
  * - `google`: anything else, which from the person's side is one thing:
  *   Google did not finish signing them in (most often, they said no).
  */
-export type CallbackProblem =
+type CallbackProblem =
   | { kind: "none" }
   | { kind: "link" }
   | { kind: "taken"; message: string }
@@ -1098,8 +1135,6 @@ export function callbackCarriesSession(href: string): boolean {
   }
 }
 
-const SIGNED_OUT: SessionState = { signedIn: false, anonymous: false, email: null };
-
 /**
  * Wait for a real (non-anonymous) account, bounded. The client reads the
  * session out of the URL as it initialises, and `getUser` already waits
@@ -1152,7 +1187,7 @@ export async function signIn(
      an account of its own (docs/guest-login.md). */
   if (isGuestLoginEmail(email)) return guestSignIn(password);
   const db = supabaseBrowser();
-  if (!db) return { ok: false, error: "Accounts aren't configured yet." };
+  if (!db) return { ok: false, error: "Accounts aren’t configured yet." };
   const error = await passwordSignIn(email, password);
   if (error) return { ok: false, error: humanise(error) };
   return { ok: true, account: "existing" };
@@ -1168,20 +1203,21 @@ export async function signIn(
  *
  * A device already in a guest account sends that session along, and the
  * server deletes that account first. Any other session is never sent,
- * and its account is left on the server as every sign-in leaves it.
+ * and its account is left on the server. Somebody who had only recorded and
+ * had no account takes that with them, as at every sign-in (lib/bring.ts).
  *
  * Whatever account the device was in, it now belongs to a fresh one, so
  * the phone is emptied of the last one before the new session is set
- * (`forgetAccountCopies`, `emptyDevice`): its held numbers, carried cue
- * (a sentence of that person's own words), answers and settings are
- * never the new guest account's to show. Only a guest's held recordings
- * go with it, since its account is gone; any other account's stay
- * parked for it (lib/rep-outbox.ts `ownedBy`), never sent as the guest.
+ * (`emptyDevice`): its held numbers, carried cue (a sentence of that
+ * person's own words), answers and settings are never the new guest
+ * account's to show. Only a guest's held recordings go with it, since its
+ * account is gone; any other account's stay parked for it
+ * (lib/rep-outbox.ts `ownedBy`), never sent as the guest.
  */
-export async function guestSignIn(password: string): Promise<AuthResult> {
+async function guestSignIn(password: string): Promise<AuthResult> {
   if (!password) return { ok: false, error: "Enter your password.", field: "password" };
   const db = supabaseBrowser();
-  if (!db) return { ok: false, error: "Accounts aren't configured yet." };
+  if (!db) return { ok: false, error: "Accounts aren’t configured yet." };
   const { data: held } = await db.auth.getSession().catch(() => ({ data: { session: null } }));
   const replacing = held.session ?? null;
   const prior = replacing && isGuestAccount(replacing.user) ? replacing : null;
@@ -1196,7 +1232,7 @@ export async function guestSignIn(password: string): Promise<AuthResult> {
       body: JSON.stringify({ email: GUEST_LOGIN_EMAIL, password }),
     });
   } catch {
-    return { ok: false, error: "The server didn't answer. Try again." };
+    return { ok: false, error: "The server didn’t answer. Try again." };
   }
   const body = (await res.json().catch(() => null)) as {
     error?: string;
@@ -1206,25 +1242,25 @@ export async function guestSignIn(password: string): Promise<AuthResult> {
   if (!res.ok || !tokens?.access_token || !tokens.refresh_token) {
     return {
       ok: false,
-      error: body?.error ?? "That didn't go through. Try again.",
+      error: body?.error ?? "That didn’t go through. Try again.",
       ...(res.status === 401 ? { field: "password" as const } : {}),
     };
   }
-  if (replacing) {
-    forgetAccountCopies();
-    emptyDevice({ keepOutbox: !prior });
+  /* Or somebody whose token had run out, with nobody there to renew it. */
+  if (replacing || phoneUser()) {
+    emptyDevice({ keepParked: !prior });
   }
   const set = await db.auth.setSession({
     access_token: tokens.access_token,
     refresh_token: tokens.refresh_token,
   });
-  if (set.error || !set.data.session) return { ok: false, error: "That didn't go through. Try again." };
+  if (set.error || !set.data.session) return { ok: false, error: "That didn’t go through. Try again." };
   return { ok: true, account: "guest" };
 }
 
 export async function sendReset(email: string): Promise<AuthResult> {
   const db = supabaseBrowser();
-  if (!db) return { ok: false, error: "Accounts aren't configured yet." };
+  if (!db) return { ok: false, error: "Accounts aren’t configured yet." };
   const problem = emailProblem(email);
   if (problem) return { ok: false, error: problem, field: "email" };
   // No reset mail ever goes to the guest login or a guest account's address.
@@ -1232,24 +1268,25 @@ export async function sendReset(email: string): Promise<AuthResult> {
   const { error } = await db.auth.resetPasswordForEmail(email.trim(), {
     // Straight to the form. Nothing to detect on arrival, so there's no
     // race between the link being read and the page deciding what it is.
-    redirectTo: `${siteUrl()}/auth/reset`,
+    redirectTo: `${siteUrl()}${markFromApp("/auth/reset", isNativeApp())}`,
   });
-  if (error) {
-    if (emailTimedOut(error.message)) {
-      console.error("auth: reset email timed out:", error.message);
-      return { ok: true, checkInbox: true, note: SLOW_EMAIL_NOTE };
-    }
-    return { ok: false, error: humanise(error) };
-  }
+  /* Only an address that has an account is told that its last letter has just
+     gone, or waits on a slow post: any other is answered at once. Said here,
+     either would tell whoever asks who has an account, so both are what every
+     address gets, a letter on its way. */
+  if (error && !linkJustSent(error) && !emailTimedOut(error.message)) return { ok: false, error: humanise(error) };
+  if (error) console.error("auth: reset email:", error.message);
   return { ok: true, checkInbox: true };
 }
 
 export async function setNewPassword(password: string, email = ""): Promise<AuthResult> {
   const db = supabaseBrowser();
-  if (!db) return { ok: false, error: "Accounts aren't configured yet." };
+  if (!db) return { ok: false, error: "Accounts aren’t configured yet." };
   const problem = passwordProblem(password, email);
   if (problem) return { ok: false, error: problem, field: "password" };
   const { error } = await db.auth.updateUser({ password });
+  /* One was picked somewhere else since, and that signed this page out. */
+  if (error && sessionOver(error)) return { ok: false, go: withEmail(await signInAgain(null), email) };
   if (error) return { ok: false, error: humanise(error) };
   return { ok: true };
 }
@@ -1257,21 +1294,10 @@ export async function setNewPassword(password: string, email = ""): Promise<Auth
 /** A failed delete with no word from the server, for an account with a plan. */
 const PLAN_MAY_HAVE_ENDED = "Your account is still here, but your plan may have ended. Try again.";
 
-/** What this phone keeps of the account it is signed in to, forgotten as it leaves. */
-function forgetAccountCopies(): void {
-  /* The carried cue's copy holds a sentence of this person's own words (#477 review). */
-  forgetCarriedCue();
-  /* And the numbers kept between opens (lib/held.ts, #508) are this account's. */
-  forgetHeld();
-  /* So is Say it better's copy of its test (lib/say-keys.ts, #507). */
-  forgetSayCopy();
-  /* And what the meter last said of today's scored recordings (lib/scored-left.ts). */
-  forgetScoredLeft();
-}
-
+/** Out of this phone and no other: auth-js would end every device the account is on, and that has a row of its own, which asks first (lib/account-settings.ts `signOutEverywhere`). */
 export async function signOut(): Promise<void> {
-  await supabaseBrowser()?.auth.signOut();
-  forgetAccountCopies();
+  await endSession(supabaseBrowser());
+  clearPhone("signOut");
 }
 
 /** Settings' line under Sign out, for a guest login's account only (docs/guest-login.md). */
@@ -1317,17 +1343,17 @@ export async function signOutGuest(): Promise<void> {
      signed in to in the meantime is that tab's, and is left be. */
   const { data: now } = await db.auth.getSession().catch(() => ({ data: { session: null } }));
   if (now.session && now.session.user.id !== held.user.id) return;
-  await db.auth.signOut().catch(() => {});
-  forgetAccountCopies();
-  emptyDevice();
+  await endSession(db);
+  /* with no signal its code may not come, and the phone is emptied all the same */
+  await import("./bring").then((m) => m.endWith(held.user.id, emptyDevice), () => emptyDevice());
 }
 
 /**
- * The end of the road: /api/account deletes the audio, every row and
+ * Deleting the account: /api/account deletes the audio, every row and
  * the auth user itself (in that order, so a partial failure strands
  * nothing). Anonymous sessions qualify too; their token authorises
  * deleting exactly themselves. On success the local session is signed
- * out here; the caller clears the rest of the device.
+ * out here, and the phone is emptied (lib/device-empty.ts).
  *
  * The server cancels a plan before it deletes anything, and its own
  * errors after that start "Your plan is cancelled, but…". When there is
@@ -1337,11 +1363,16 @@ export async function signOutGuest(): Promise<void> {
  */
 export async function deleteAccount({ plan = false }: { plan?: boolean } = {}): Promise<AuthResult> {
   const db = supabaseBrowser();
-  if (!db) return { ok: false, error: "Accounts aren't configured yet." };
-  const { data } = await db.auth.getSession();
+  if (!db) return { ok: false, error: "Accounts aren’t configured yet." };
+  /* What they recorded before they signed in may still be on its way to the account. It goes with the rest, and is not left with nobody. */
+  const { cameWithin, endWith } = await import("./bring");
+  await cameWithin();
+  const { data, error: unread } = await db.auth.getSession();
   const token = data.session?.access_token;
   if (!token) {
-    return { ok: false, error: "There's no signed-in session to delete." };
+    /* Nobody there to renew a token that has run out is not signed out. */
+    if (unread && !sessionOver(unread)) return { ok: false, error: "The server didn’t answer. Nothing was deleted; try again." };
+    return { ok: false, error: "You’re signed out, so nothing was deleted. Sign in, then try again." };
   }
   let res: Response;
   try {
@@ -1353,8 +1384,8 @@ export async function deleteAccount({ plan = false }: { plan?: boolean } = {}): 
     return {
       ok: false,
       error: plan
-        ? `The server didn't answer. ${PLAN_MAY_HAVE_ENDED}`
-        : "The server didn't answer. Nothing was deleted; try again.",
+        ? `The server didn’t answer. ${PLAN_MAY_HAVE_ENDED}`
+        : "The server didn’t answer. Nothing was deleted; try again.",
     };
   }
   const body = (await res.json().catch(() => null)) as {
@@ -1363,13 +1394,12 @@ export async function deleteAccount({ plan = false }: { plan?: boolean } = {}): 
   if (!res.ok) {
     return {
       ok: false,
-      error: body?.error ?? (plan ? `That didn't go through. ${PLAN_MAY_HAVE_ENDED}` : "That didn't go through. Nothing was deleted."),
+      error: body?.error ?? (plan ? `That didn’t go through. ${PLAN_MAY_HAVE_ENDED}` : "That didn’t go through. Nothing was deleted."),
     };
   }
-  await db.auth.signOut().catch(() => {});
-  /* What this phone kept for the account, as a sign-out forgets it; the
-     caller then empties the rest of the device. */
-  forgetAccountCopies();
+  await endSession(db);
+  /* The server's side is gone, so the phone is emptied to match. */
+  await endWith(data.session!.user.id, emptyDevice);
   return { ok: true };
 }
 
@@ -1381,13 +1411,13 @@ export const APPLE_LINES = {
   /** That Apple Account is another Ethos account's way in. */
   taken: "That Apple Account already belongs to another Ethos account. Sign in with it instead.",
   /** linkIdentity needs the dashboard's manual-linking toggle (a guest's sign-up). */
-  manualLinking: "Apple can't attach to this device's recordings yet. Save with your email instead.",
+  manualLinking: "Apple can’t attach to this device’s recordings yet. Save with your email instead.",
   /** The auth server has no Apple provider for this app (Supabase, T10). */
-  notSetUp: "Sign in with Apple isn't ready yet. Use your email for now.",
+  notSetUp: "Sign in with Apple isn’t ready yet. Use your email for now.",
   /** The server never answered. */
-  offline: "The server didn't answer. Try again.",
+  offline: "The server didn’t answer. Try again.",
   /** Anything else Apple's token met on the way in. */
-  failed: "Apple didn't sign you in. Try again.",
+  failed: "Apple didn’t sign you in. Try again.",
 } as const;
 
 /**
@@ -1398,21 +1428,23 @@ export const APPLE_LINES = {
  * Ethos's words, and the raw message goes to the tester log only
  * (lib/tester-signal.ts `testerNote`, a no-op for everyone else).
  */
+/** An email and a password that open nothing. The server says the same whether it is the password that is wrong or the account that isn't there, so this does too. The form puts it under the password. */
+export const WRONG_PAIR = "That email and password don’t match. Try again or reset it.";
 /** Anything humanise doesn't know. AuthForm draws "email us" as the mailto link (content/settings-help.ts problemMailto). */
-export const SIGN_IN_FAILED = "Ethos couldn't sign you in. Try again, or email us.";
+export const SIGN_IN_FAILED = "Ethos couldn’t sign you in. Try again, or email us.";
 /** The request never reached the server, and the phone says it is offline (`navigator.onLine`). */
-export const AUTH_OFFLINE = "You're offline. Connect, then try again.";
+export const AUTH_OFFLINE = "You’re offline. Connect, then try again.";
 /**
  * The request never reached the server while the phone says it is
  * online (a captive Wi-Fi, a server down): "You're offline" would be a
  * guess, so it says what is known.
  */
-export const AUTH_NO_ANSWER = "Ethos's sign-in server didn't answer. Try again in a minute.";
+export const AUTH_NO_ANSWER = "Ethos’s sign-in server didn’t answer. Try again in a minute.";
 /** The auth server answered with a 5xx: its failure, said as one. */
-export const AUTH_SERVER_FAILED = "Ethos's sign-in server failed. Try again in a minute.";
+export const AUTH_SERVER_FAILED = "Ethos’s sign-in server failed. Try again in a minute.";
 
 /** What the auth server or the network answered, as much of it as humanise reads (supabase-js's AuthError). */
-export type AuthFailure = { message: string; name?: string; status?: number; code?: string };
+type AuthFailure = { message: string; name?: string; status?: number; code?: string };
 
 /** A fetch that never got an answer: the browser's own words, or supabase-js's retryable error with no status. */
 function neverAnswered(m: string, e: AuthFailure): boolean {
@@ -1458,7 +1490,7 @@ export function humanise(error: string | AuthFailure, provider: "google" | "appl
     return APPLE_LINES.failed;
   }
   if (m.includes("different from the old password")) {
-    return "That's the password you have now. Pick a new one.";
+    return "That’s the password you have now. Pick a new one.";
   }
   if (m.includes("reauthentication")) {
     // Secure password change: the session is older than the server allows.
@@ -1466,10 +1498,10 @@ export function humanise(error: string | AuthFailure, provider: "google" | "appl
   }
   if (m.includes("invalid login credentials")) {
     // "Forgot?" sits on the password row, above this line (auth-16).
-    return "That email and password don't match. Try again or reset it.";
+    return WRONG_PAIR;
   }
   if (m.includes("email not confirmed")) {
-    return "Confirm the link in your inbox first. Then this will work.";
+    return "Open the link in your inbox first, then sign in.";
   }
   if (m.includes("already registered") || m.includes("already been registered")) {
     return "That email already has an Ethos account. Sign in instead.";
@@ -1477,13 +1509,18 @@ export function humanise(error: string | AuthFailure, provider: "google" | "appl
   if (m.includes("user already exists") || m.includes("email address is taken")) {
     return "That email already has an Ethos account. Sign in instead.";
   }
+  if (m.includes("email rate limit")) {
+    // The whole project's, not theirs: nothing was sent, and it comes back a letter at a time.
+    return "Ethos can’t send another email just yet. Try again in a few minutes.";
+  }
   if (m.includes("rate limit") || m.includes("too many")) {
     return "Too many tries in a row. Give it a minute.";
   }
+  if (m.includes("session missing")) return "You’ve been signed out here. Sign in again.";
   if (m.includes("manual linking")) {
     // linkIdentity needs the dashboard's manual-linking toggle. The
     // person on this screen can't flip it, so offer the path that works.
-    return "Google can't attach to this device's recordings yet. Save with your email instead.";
+    return "Google can’t attach to this device’s recordings yet. Save with your email instead.";
   }
   if (m.includes("identity is already linked")) {
     return "That Google account already belongs to another Ethos account. Sign in with it instead.";
@@ -1503,7 +1540,7 @@ export function humanise(error: string | AuthFailure, provider: "google" | "appl
     // synchronously, and a hung SMTP connection eats its whole 10s
     // budget — the request often completes AFTER this error reached
     // the user, so "check your inbox anyway" is honest advice.
-    return "The email server took too long. Check your inbox anyway; the mail often lands after this error.";
+    return "The email server took too long. Check your inbox anyway: the email often still arrives.";
   }
   if (m.includes("weak") || m.includes("password should be")) {
     return `Use ${MIN_PASSWORD} characters or more.`;

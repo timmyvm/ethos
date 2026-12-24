@@ -38,17 +38,17 @@ export interface GuestLoginRow {
 /** What the server says, each one a line in the ledger's register (COPY-RULES.md). */
 export const GUEST_COPY = {
   /** The password typed is not the guest login's. */
-  wrong: "That email and password don't match. Try again.",
+  wrong: "That email and password don’t match. Try again.",
   /** `enabled` false, no row, or a row whose hash is not in the one format. */
   off: "The guest login is off.",
   /** Anything on the server's side. */
-  failed: "That didn't go through. Try again.",
+  failed: "That didn’t go through. Try again.",
   /**
    * A guest sign-out (DELETE /api/guest) whose session is not a guest
    * account: another tab or a refresh put a real one there. The phone
    * then only signs out, and never shows this.
    */
-  notGuest: "That isn't a guest account, so nothing was deleted.",
+  notGuest: "That isn’t a guest account, so nothing was deleted.",
 } as const;
 
 /**
@@ -64,7 +64,7 @@ export function guestRefusal(
 ): string {
   const when = retryWhen(v);
   if (kind === "guesses") return `Too many tries in a row. Try again in ${when}.`;
-  if (kind === "address") return `That's ${made} guest accounts today on this network. It resets in ${when}.`;
+  if (kind === "address") return `That’s ${made} guest accounts today on this network. It resets in ${when}.`;
   return `The guest login is full for today. It resets in ${when}.`;
 }
 

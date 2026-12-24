@@ -115,7 +115,7 @@ export async function POST(req: NextRequest) {
 
   const db = supabaseAdmin();
   const signer = supabaseServerAnon();
-  if (!db || !signer) return answer({ error: "Accounts aren't configured on this server." }, 503);
+  if (!db || !signer) return answer({ error: "Accounts aren’t configured on this server." }, 503);
 
   const row = await readGuestLogin(db);
   if (row === "unread") return answer({ error: GUEST_COPY.failed }, 503);
@@ -201,10 +201,10 @@ export async function POST(req: NextRequest) {
 export async function DELETE(req: NextRequest) {
   const auth = await resolveAuthHeader(req.headers.get("authorization"));
   if (auth.kind === "unavailable") return answer({ error: GUEST_COPY.failed }, 503);
-  if (auth.kind !== "user") return answer({ error: "That session has expired. Sign in and try again." }, 401);
+  if (auth.kind !== "user") return answer({ error: "You’re signed out. Sign in, then try again." }, 401);
 
   const db = supabaseAdmin();
-  if (!db) return answer({ error: "Accounts aren't configured on this server." }, 503);
+  if (!db) return answer({ error: "Accounts aren’t configured on this server." }, 503);
 
   const wiped = await wipeGuestAccount(db, auth.user.id);
   if (wiped === "wiped" || wiped === "gone") return answer({ ok: true });

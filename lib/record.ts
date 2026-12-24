@@ -14,6 +14,8 @@
  */
 
 export const R = { vinyl: 188, first: 182.5, label: 60 } as const;
+/** The same record close up, with a label big enough to write on (components/record/Face.tsx). */
+export const CLOSE = { vinyl: 199, label: 145 } as const;
 export const BAND = 9;
 export const PER_RECORD = 45;
 const PITCH = 2;

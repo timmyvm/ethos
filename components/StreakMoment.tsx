@@ -61,7 +61,7 @@ function Stand({ days, struck }: { days: number; struck: boolean }) {
   return (
     <div ref={box} className="relative flex-1" style={{ minHeight: 0, overflow: "hidden" }}>
       <span className="bare" data-on="" style={{ top: feet }} aria-hidden="true" />
-      <BigTail days={days} w={w} feet={feet - 13 * k} k={k} cx={12 + size / 2} />
+      <BigTail grows days={days} w={w} feet={feet - 13 * k} k={k} cx={12 + size / 2} />
       <div ref={him} style={{ position: "absolute", left: 12, top: feet - size * (430 / 420), width: "min(186px, 23cqh)", transformOrigin: "50% 95.5%", zIndex: 2 }}><Demos pose={struck ? "pleased" : "peek"} days={-1} size="100%" /></div>
     </div>
   );
@@ -118,7 +118,7 @@ export function Stripe({ moment, coins = null, onContinue }: { moment: StreakMom
   const digits = String(days).length;
   const words = (
     <div style={{ position: "relative", zIndex: 3, padding: `${TOP} var(--gutter) 0` }}>
-      <div style={{ paddingTop: coil ? 0 : "min(26px, 3cqh)" }}>
+      <div className="rise" style={{ paddingTop: coil ? 0 : "min(26px, 3cqh)", "--i": 2 } as CSSProperties}>
         {/* the real number from the start, for somebody who cannot see it turn over */}
         <h1 ref={head} tabIndex={-1} className="sr-only">{days} {days === 1 ? "day" : "days in a row"}. {plainLine(say)}{coins ? ` ${coins}.` : ""}{moment.freezeEarned ? ` ${FREEZE_CHIP}.` : ""}</h1>
         <p aria-hidden="true" className="huge" style={{ "--big": coil ? "min(112px, 13.5cqh)" : digits > 1 ? "min(150px, 18cqh)" : "min(190px, 23cqh)", color: n ? "var(--go)" : "var(--ink-3)" } as CSSProperties}>{n ? <span key="now" className="land" style={{ display: "inline-block", transformOrigin: "20% 60%" }}>{days}</span> : now}</p>

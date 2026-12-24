@@ -138,7 +138,7 @@ describe("every screen that holds the take renders it, and the walk stops it", (
      not stop it, so a second started on what he heard keeps playing with the words
      open; closing it does, because nothing behind it could. */
   it("a screen going stops it, opening the sheet does not, and closing the sheet does", () => {
-    expect(flow).toMatch(/const turn = \(next: \(\) => void\) => \{\s*take\.pause\(\);/);
+    expect(flow).toMatch(/const turn = \(next: \(\) => void, stays: Stays = "him"\) => \{\s*take\.pause\(\);/);
     expect(flow).toMatch(/const leave = \(href: string\) => \{\s*if \(going \|\| out\.current\.gone\) return;\s*silenceAll\(\);\s*take\.pause\(\);/);
     /* what was wrong in a boss is on the sheet with its check, further down than one card holds */
     expect(flow).toMatch(/onAll=\{\(\) => setSheet\(heard\.wrong \? "top" : "said"\)\}/);

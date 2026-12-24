@@ -13,6 +13,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { art } from "@/components/press/art";
 import { Foot, Go, TOP } from "@/components/press/Flow";
+import { still } from "@/components/press/still";
 import { Disc } from "@/components/record/Disc";
 import type { GrooveNote } from "@/lib/groove-note";
 import { haptic, type Moment } from "@/lib/haptics";
@@ -24,8 +25,10 @@ import { curly } from "@/lib/typeset";
 /** What it lands on: a groove, a whole ring, a lesson, a level, a boss beaten, a game's last one, or a record gone gold. */
 export type Lands = "groove" | "ring" | "lesson" | "level" | "boss" | "mastered";
 const HEARD: Record<Lands | "gold", readonly [SoundId, Moment]> = { groove: ["ding", "ding"], ring: ["round", "roundWon"], lesson: ["lesson", "lessonDone"], level: ["level", "levelUp"], boss: ["round", "roundWon"], mastered: ["mastered", "mastered"], gold: ["mastered", "mastered"] };
-/** ms from when it is on until there is anywhere to go: gold goes all the way round first */
-const REST = { hurried: 340, on: 620, gold: 1500 };
+/** ms from when it is on until there is anywhere to go */
+const REST = { hurried: 340, on: 620, gold: 740 };
+/** and the gold goes all the way round first (record.css, `rc-leaf`): what it is won with strikes as it closes, not as it sets out */
+const CLOSES_MS = 1160;
 
 export function Groove({ go, under = null, plain = false, ...as }: {
   /** how many there are, this one with them */
@@ -47,6 +50,24 @@ export function Groove({ go, under = null, plain = false, ...as }: {
   const head = useRef<HTMLHeadingElement>(null);
   const full = grooves.length === PER_RECORD && !plain;
   useEffect(() => { if (cut !== null) head.current?.focus({ preventScroll: true }); }, [cut]);
+  const says = (what: Lands | "gold", rest: number) => { setCut(rest); if (plain) return; const [sound, felt] = HEARD[what]; playSound(sound); haptic(felt); };
+  /* on, with its own small sound; and then the gold, and what it is all for. A tap has it at once. */
+  const [closing, setClosing] = useState(false);
+  const win = useRef(() => {});
+  win.current = () => { setClosing(false); says("gold", REST.gold); };
+  useEffect(() => {
+    if (!closing) return;
+    const now = () => win.current(), id = window.setTimeout(now, CLOSES_MS);
+    document.addEventListener("pointerdown", now, true);
+    return () => { window.clearTimeout(id); document.removeEventListener("pointerdown", now, true); };
+  }, [closing]);
+  const isOn = (hurried: boolean) => {
+    if (!full) return says(lands, hurried ? REST.hurried : REST.on);
+    if (hurried || still()) return says("gold", REST.hurried);
+    const [sound, felt] = HEARD.groove;
+    playSound(sound); haptic(felt);
+    setClosing(true);
+  };
   return (
     <>
       {/* the words are in their place before they are said, so the record never moves when they come. It is where it is on Today, which is what this becomes (app/globals.css, .over-record). */}
@@ -60,7 +81,7 @@ export function Groove({ go, under = null, plain = false, ...as }: {
         </div>
       </div>
       <div className="rc-deck" data-gap-stage="">
-        <Disc grooves={grooves} gold={golds} cutting hush={plain} from={line} label={`Recording ${recordings}, on your record`} onCut={(hurried) => { setCut(hurried ? REST.hurried : full ? REST.gold : REST.on); if (plain) return; const [sound, felt] = HEARD[full ? "gold" : lands]; playSound(sound); haptic(felt); }}><b>{recordings}</b></Disc>
+        <Disc grooves={grooves} gold={golds} cutting hush={plain} from={line} label={`Recording ${recordings}, on your record`} onCut={isOn}><b>{recordings}</b></Disc>
       </div>
       <div className="under-record" />
       <Foot><Go ready={cut !== null} after={cut ?? 0} onClick={go.onClick}>{go.label}</Go>{under}</Foot>

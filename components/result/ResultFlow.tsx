@@ -18,7 +18,7 @@
  */
 
 import { useRouter, useSearchParams } from "next/navigation";
-import { Fragment, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { AnalyzeResponse } from "@/app/api/analyze/route";
 import { AccuracyCard } from "@/components/AccuracyCard";
 import { PutYourName } from "@/components/account/PutYourName";
@@ -26,7 +26,7 @@ import { AudioScrubber } from "@/components/AudioScrubber";
 import { Paywall } from "@/components/LazyPaywall";
 import type { PaywallAsk } from "@/components/Paywall";
 import { PresenceCard } from "@/components/PresenceCard";
-import { crossTo } from "@/components/press/carry";
+import { arriveStep, crossTo, leaveStep, type Stays } from "@/components/press/carry";
 import { Flow, Foot, Go, TOP } from "@/components/press/Flow";
 import { Key } from "@/components/press/Key";
 import { still } from "@/components/press/still";
@@ -323,7 +323,9 @@ export function Results(p: ResultsProps) {
   /* Asked before the score only when they were known to be a tester as it landed: never once a number has been on the screen. */
   const [step, setStep] = useState<Step>(() => sitting(facts)[0]);
   const [beat, setBeat] = useState<Exclude<Beat, Step> | null>(null);
-  const [going, setGoing] = useState(false);
+  /** what is here is going, all but this, which the next screen has as well (components/press/carry.ts) */
+  const [going, setGoing] = useState<Stays | null>(null);
+  const flow = useRef<HTMLElement>(null);
   /** what the key that was pressed is waiting for */
   const [waiting, setWaiting] = useState<"record" | "owed" | null>(null);
   const [sheet, setSheet] = useState<"top" | "said" | "player" | null>(null);
@@ -331,14 +333,18 @@ export function Results(p: ResultsProps) {
   const timer = useRef(0);
   useEffect(() => () => window.clearTimeout(timer.current), []);
   /** What is here goes, and then `next`. The key stays down through it. */
-  const turn = (next: () => void) => {
+  const turn = (next: () => void, stays: Stays = "him") => {
     take.pause();
     silenceAll();
     if (still()) return next();
-    setGoing(true);
-    timer.current = window.setTimeout(() => { next(); setGoing(false); }, GOES_MS);
+    leaveStep(flow.current, stays);
+    setGoing(stays);
+    timer.current = window.setTimeout(() => { next(); setGoing(null); }, GOES_MS);
   };
-  const show = (b: Beat) => turn(() => { if (isStep(b)) { setStep(b); setBeat(null); } else setBeat(b); });
+  const show = (b: Beat) => turn(() => { if (isStep(b)) { setStep(b); setBeat(null); } else setBeat(b); }, b === "name" ? "record" : "him");
+  /* Every piece of the next one has measured itself by the time this runs, and none of it has been painted. */
+  const on = beat ?? step;
+  useLayoutEffect(() => { queueMicrotask(() => arriveStep(flow.current)); }, [on]);
   /* The groove counts as there while the recordings on that record are still on their way: when it is its turn the key waits a moment for them. A record that does not come is left out, never drawn wrong. */
   const [gaveUp, setGaveUp] = useState(false);
   const late = !p.settled && !gaveUp && !!result.repId;
@@ -543,7 +549,7 @@ export function Results(p: ResultsProps) {
   const swapToday = dayOf(new Date());
   return (
     <>
-      <Flow data-results="" data-step={beat ?? step} data-going={going ? "" : undefined}>
+      <Flow ref={flow} data-results="" data-step={on} data-going={going ?? undefined}>
         {beat === "stripe" && out.current.stripe ? <Stripe key="stripe" moment={out.current.stripe} coins={coins} onContinue={() => { p.onStreakShown(); advance(); }} />
           : beat === "name" ? <Named key="name"><PutYourName score={result.ethosIndex} groove={record?.grooves[record.grooves.length - 1] ?? null} returnTo={result.repId ? `/rep/${result.repId}` : "/"} onLater={advance} /></Named>
           : beat === "save" ? <SaveWall key="save" streak={p.streakNow} busy={!!waiting} onSkip={advance} />

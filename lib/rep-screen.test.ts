@@ -444,7 +444,7 @@ describe("the wait's heading, in his voice (#560)", () => {
 describe("leaving the score cuts its sound and haptic at once (plan section 4)", () => {
   it("whichever way they go: the next screen of it, out of it, or straight to another recording", () => {
     const flow = readFileSync("components/result/ResultFlow.tsx", "utf8");
-    for (const way of ["const turn = (next: () => void) => {", "const leave = (href: string) => {", "const act = (does: Does) => {"]) {
+    for (const way of ['const turn = (next: () => void, stays: Stays = "him") => {', "const leave = (href: string) => {", "const act = (does: Does) => {"]) {
       const at = flow.indexOf(way);
       expect(at, way).toBeGreaterThan(-1);
       expect(flow.slice(at, flow.indexOf("\n  };", at)), way).toContain("silenceAll();");

@@ -10,7 +10,7 @@ import { Paywall } from "@/components/LazyPaywall";
 import type { PaywallAsk } from "@/components/Paywall";
 import { PermissionHelp } from "@/components/PermissionHelp";
 import type { DemosHandle } from "@/components/demos/Demos";
-import { comeFrom, crossTo, isCrossing, leaveAt } from "@/components/press/carry";
+import { comeFrom, crossTo, isCrossing, leaveAt, leaveCopy } from "@/components/press/carry";
 import { byKeys } from "@/components/press/engine";
 import { still } from "@/components/press/still";
 import { Flow, FlowBar, Foot } from "@/components/press/Flow";
@@ -1442,8 +1442,10 @@ function RepScreen() {
     waitRef.current = { cutIns: firedCutIns(r.cutPlan).map((c) => c.at), stoppedBy: by };
     /* The line and Demos go on to the wait from where they are, and the line
        is this one: it is read off the same samples it was drawn from. */
+    const stood = rowEl.current?.closest(".minute")?.querySelector(".demos");
     leaveAt("line", rowEl.current);
-    leaveAt("him", rowEl.current?.closest(".minute")?.querySelector(".demos"));
+    leaveAt("him", stood);
+    leaveCopy(rowEl.current?.closest<HTMLElement>(".flow") ?? null, rowEl.current, stood);
     setStoodAt(reached(r.envelope, goalRef.current, prizeRef.current));
     setScoringWave([...r.envelope]);
     setPhase("analyzing");

@@ -12,6 +12,8 @@
 .rc-disc { --depth: 12px; position: absolute; inset: 0 0 auto; width: 100%; aspect-ratio: 1; border-radius: 50%; background: var(--go); box-shadow: 0 var(--depth) 0 var(--go-lip); color: #fff; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: none; user-select: none; -webkit-user-select: none; transition: transform var(--ready-ms) var(--let-go), box-shadow var(--ready-ms) var(--let-go); }
 .rc-disc[data-down], .rc-gold[data-down] { opacity: 1; }
 .rc-disc[data-down], .rc-disc[data-low], .rc-disc[data-still] { transform: translateY(var(--depth)); box-shadow: 0 0 0 var(--go-lip); transition: none; }
+/* they are going on to put their name on it, so what it lies in goes and it does not (components/press/carry.ts) */
+.flow[data-going="record"] .rc-disc { background-color: transparent; transition: background-color 170ms ease-out; }
 /* a picture of one: nothing happens on it, so it has no lip. It is the key, still down, until they are home. */
 .rc-disc[data-still] { cursor: default; }
 .rc-disc[data-ready] { transition: transform var(--ready-ms) var(--ready), box-shadow var(--ready-ms) var(--ready); }
@@ -45,7 +47,9 @@
 
 .rc-him { position: absolute; left: calc(var(--u) * 197); top: calc(var(--u) * -88); width: calc(var(--u) * 158); pointer-events: none; }
 /* his arms are drawn with the record, one paw on the microphone and one on the edge; until he is there, home from the recorder, he has the ones he had (components/press/carry.ts) */
-:root:not([data-crossing="back"]) .rc-him :is(.d-arm-l, .d-arm-r) { display: none; }
+:root:not([data-crossing="back"]) .rc:not([data-comes]) .rc-him :is(.d-arm-l, .d-arm-r) { display: none; }
+/* on his way there from the screen before, it has nothing of his on it yet */
+.rc[data-comes] :is(.rc-him + .rc-arm, .rc-paw) { visibility: hidden; }
 .rc-arm { position: absolute; left: 0; top: 0; width: 100%; aspect-ratio: 1; overflow: visible; pointer-events: none; }
 .rc-swing { transition: transform var(--move-ms) var(--move); }
 /* the needle is off the vinyl until there is something for it to cut */

@@ -113,9 +113,9 @@ function Arm({ r, hue, up }: { r: number; hue: string; up: boolean }) {
         </g>
       </g>
       {/* his paw, round it */}
-      <g transform={`translate(${PIVOT[0]} ${PIVOT[1]})`}><ellipse cx="1" cy="1.5" rx="11.5" ry="10.5" fill="var(--demos-dark-lo, #561A10)" /><ellipse rx="11" ry="10" fill="var(--demos-dark, #6E2518)" /></g>
+      <g className="rc-paw" transform={`translate(${PIVOT[0]} ${PIVOT[1]})`}><ellipse cx="1" cy="1.5" rx="11.5" ry="10.5" fill="var(--demos-dark-lo, #561A10)" /><ellipse rx="11" ry="10" fill="var(--demos-dark, #6E2518)" /></g>
       {/* and the other one, over the edge */}
-      <g transform="translate(216 3) rotate(-6)"><ellipse cx="0.8" cy="1.8" rx="14" ry="11.5" fill="var(--demos-dark-lo, #561A10)" /><ellipse rx="13.5" ry="11" fill="var(--demos-dark, #6E2518)" /><path d="M-4.6 4.5V9.4M4 4.8V9.6" stroke="var(--demos-dark-lo, #561A10)" strokeWidth="2.4" strokeLinecap="round" fill="none" /></g>
+      <g className="rc-paw" transform="translate(216 3) rotate(-6)"><ellipse cx="0.8" cy="1.8" rx="14" ry="11.5" fill="var(--demos-dark-lo, #561A10)" /><ellipse rx="13.5" ry="11" fill="var(--demos-dark, #6E2518)" /><path d="M-4.6 4.5V9.4M4 4.8V9.6" stroke="var(--demos-dark-lo, #561A10)" strokeWidth="2.4" strokeLinecap="round" fill="none" /></g>
     </svg>
   );
 }
@@ -282,7 +282,7 @@ export function Disc({ grooves, gold = NONE, cutting = false, hush = false, from
     </>
   );
   return (
-    <div className="rc" data-phase={phase} data-cutting={cutting ? "" : undefined} data-reading={reading ? "" : undefined} style={css({ "--vinyl": vinyl, "--ghost": ghost })}>
+    <div className="rc" data-at={Math.round(at)} data-phase={phase} data-cutting={cutting ? "" : undefined} data-reading={reading ? "" : undefined} style={css({ "--vinyl": vinyl, "--ghost": ghost })}>
       {!gold.length ? null : onGold ? <button type="button" className="rc-gold" data-press="" aria-label={`${shelved} gold ${shelved === 1 ? "record" : "records"}`} onClick={onGold}><Pile gold={gold} /></button> : <span className="rc-gold"><Pile gold={gold} /></span>}
       {him && !reading ? <div className="rc-him"><Demos ref={demos} pose={hush ? "neutral" : phase === "turn" || phase === "curl" ? "listen" : cutting && phase === "on" ? "celebrate" : pose} days={-1} size="100%" /></div> : null}
       {/* his forearm, coming up from behind the record to the microphone */}

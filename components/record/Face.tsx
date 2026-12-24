@@ -1,6 +1,6 @@
 import { useMemo, type CSSProperties } from "react";
 import { CUT } from "@/lib/groove";
-import { bars, type Groove } from "@/lib/record";
+import { CLOSE, bars, type Groove } from "@/lib/record";
 
 /**
  * Their first recording close up: its one groove, round a label big enough to
@@ -12,9 +12,9 @@ export function RecordFace({ groove, rise = false }: { groove: Groove | null; /*
   const hue = groove ? CUT[groove.hue] : undefined;
   return (
     <svg viewBox="0 0 400 400" width="100%" height="100%" aria-hidden="true" fill="none" strokeLinecap="round">
-      <circle cx="200" cy="200" r="199" fill="#2a2523" />
-      {cut ? <g className={rise ? "rise" : undefined} style={rise ? ({ "--i": 2 } as CSSProperties) : undefined}><path d={cut.quiet} stroke={hue} strokeWidth="3.4" /><path d={cut.talk} stroke={hue} strokeWidth="5" /><path d={cut.ums} stroke="#fff" strokeWidth="5" /></g> : null}
-      <circle cx="200" cy="200" r="145" fill="#f5600a" /><circle cx="200" cy="200" r="136" stroke="#fff" strokeOpacity=".45" strokeWidth="2.6" />
+      <circle cx="200" cy="200" r={CLOSE.vinyl} fill="#2a2523" />
+      {cut ? <g className={`face-cut ${rise ? "rise" : ""}`} style={{ transformOrigin: "200px 200px", ...(rise ? { "--i": 2 } : null) } as CSSProperties}><path d={cut.quiet} stroke={hue} strokeWidth="3.4" /><path d={cut.talk} stroke={hue} strokeWidth="5" /><path d={cut.ums} stroke="#fff" strokeWidth="5" /></g> : null}
+      <g className="face-label" style={{ transformOrigin: "200px 200px" }}><circle cx="200" cy="200" r={CLOSE.label} fill="#f5600a" /><circle cx="200" cy="200" r="136" stroke="#fff" strokeOpacity=".45" strokeWidth="2.6" /></g>
     </svg>
   );
 }

@@ -44,6 +44,10 @@ const goesSomewhere = (k: HTMLElement) => {
   return !a.target && a.origin === window.location.origin && a.pathname + a.search !== window.location.pathname + window.location.search;
 };
 
+/** Whether they are going about it with a keyboard: the last thing that happened was a key and not a finger. A page they land on may then hand it the one thing to press, with the ring round it, and nobody else ever sees a ring. */
+let keys = false;
+export const byKeys = () => keys;
+
 export function attachPress(root: Document, onDown?: Felt, onUp?: () => void): () => void {
   let el: HTMLElement | null = null;
   let downAt = 0;
@@ -82,6 +86,7 @@ export function attachPress(root: Document, onDown?: Felt, onUp?: () => void): (
   };
 
   const onPointerDown = (e: PointerEvent) => {
+    keys = false;
     if (!e.isPrimary || e.button !== 0) return;
     const k = (e.target as Element | null)?.closest?.<HTMLElement>(PRESSABLE);
     if (!k || dead(k)) return;
@@ -104,6 +109,7 @@ export function attachPress(root: Document, onDown?: Felt, onUp?: () => void): (
     drop(false, !!el && el.hasAttribute("data-down") && goesSomewhere(el));
   };
   const onKeyDown = (e: KeyboardEvent) => {
+    keys = true;
     if (e.repeat || (e.key !== "Enter" && e.key !== " ")) return;
     const k = root.activeElement as HTMLElement | null;
     if (!k?.matches?.(PRESSABLE) || dead(k)) return;

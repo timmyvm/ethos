@@ -127,5 +127,5 @@ export function coachRows(p: { dimensions: Record<JudgedKey, { score: number; ci
 /** What the third star asked of this one, under the rows it is counted from. */
 export function slipsLine(durationS: number): string {
   const under = /(\d+)/.exec(starGoals(durationS)[2])?.[1];
-  return `Fillers and restarts are slips. ${under ? `Under ${under} of them` : "None at all"} is the third star.`;
+  return `${under ? `Under ${under}` : "No"} fillers and restarts is the third star.`;
 }

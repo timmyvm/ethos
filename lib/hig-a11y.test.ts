@@ -68,7 +68,8 @@ describe("the marks on their words are shapes, not only colours (#453)", () => {
   it("a filler is a filled chip, and a word to change is a line under it", () => {
     expect(rule(".um")).toMatch(/background: var\(--um\);/);
     const line = rule(".words .tw[data-word-mark]");
-    expect(line).toMatch(/text-decoration: underline 3px/);
+    /* the long way: an older iPhone throws the short one away for having a thickness in it */
+    expect(line).toMatch(/text-decoration-line: underline; text-decoration-color: var\(--violet-ink\); text-decoration-thickness: 2px;/);
     expect(line).not.toMatch(/background/);
   });
 

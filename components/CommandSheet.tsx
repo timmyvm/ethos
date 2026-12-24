@@ -90,6 +90,12 @@ function Menu({ onClose, closeRef }: { onClose: () => void; closeRef?: React.Ref
 
   const onKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.nativeEvent.isComposing) return;
+    /* The key drawn beside a tab does what it says while there is nothing typed: no name in the list starts with a figure. */
+    const drawn = query === "" && !e.metaKey && !e.ctrlKey && !e.altKey ? found.find((c) => c.key === e.key) : undefined;
+    if (drawn) {
+      e.preventDefault();
+      return run(drawn);
+    }
     const n = found.length;
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       e.preventDefault();

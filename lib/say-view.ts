@@ -142,8 +142,8 @@ export function troubleWords(t: Trouble, seconds: number): { title: string; line
     case "cut": return { title: "The mic cut out", line: "That one doesn’t count. Say it again." };
     case "short": return { title: "That was quick", line: `Under ${MIN_TAKE_MS / 1000} seconds is too short to hear.` };
     case "failed": return { title: "That didn’t go through", line: "Say it once more." };
-    case "offline": return { title: "You’re offline", line: "Hearing it needs a connection. Show me doesn’t." };
-    case "limited": return { title: curly(SAY_LIMITED.split(". ")[0]), line: "Try again later. Show me still works." };
+    case "offline": return { title: "You’re offline", line: "I can’t hear you without a connection. You can still press Show me." };
+    case "limited": return { title: curly(SAY_LIMITED.split(". ")[0]), line: "Try again later. You can still press Show me." };
   }
 }
 /** Whether Record could do anything about it now. */

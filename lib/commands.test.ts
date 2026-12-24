@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { LESSONS } from "@/content/lessons";
 import { TRAITS } from "@/content/traits";
 import { COMMANDS, HELD_SCREENS, TAB_LABELS, commandsAllowed, findCommands, groupCommands, tabForKey } from "./commands";
+import { MENU } from "./games-menu";
 import { TAB_HREFS } from "./tabs";
 
 const nav = readFileSync("components/Nav.tsx", "utf8");
@@ -117,6 +118,22 @@ describe("what a few letters find", () => {
   it("draws the rows it found, all of them, in order", () => {
     const found = findCommands("p");
     expect(groupCommands(found).flatMap((g) => g.rows)).toEqual(found);
+  });
+});
+
+/* "speed rush" found nothing, and "interview" only the other game. */
+describe("the games, by the names Games gives them", () => {
+  it.each(Object.values(MENU).map((g) => g.name))("finds %s first", (name) => {
+    expect(findCommands(name)[0]?.title).toBe(name);
+  });
+  it("and the plan, by what it is for", () => {
+    for (const q of ["plan", "premium", "cancel"]) expect(findCommands(q).map((c) => c.href), q).toContain("/settings/plan");
+  });
+  it("the key drawn beside a tab opens it from the open list too, while nothing is typed", () => {
+    const sheet = readFileSync("components/CommandSheet.tsx", "utf8");
+    expect(sheet).toMatch(/query === "" && !e\.metaKey && !e\.ctrlKey && !e\.altKey \? found\.find\(\(c\) => c\.key === e\.key\)/);
+    /* which is only safe while no name starts with a figure */
+    expect(COMMANDS.filter((c) => /^\d/.test(c.title))).toEqual([]);
   });
 });
 

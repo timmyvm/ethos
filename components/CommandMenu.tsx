@@ -90,7 +90,8 @@ export function CommandMenu() {
 
   return (
     <>
-      {allowed && !open && apple !== null && (
+      {/* it stays under the sheet it opens, so the keyboard has it to come back to */}
+      {allowed && apple !== null && (
         <div className="command-hint">
           <Key tone="plain" size="s" onClick={show} aria-keyshortcuts={apple ? "Meta+K" : "Control+K"}>
             Search

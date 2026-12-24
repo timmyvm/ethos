@@ -656,6 +656,8 @@ export function hapticEnv(): HapticEnv {
 export function hapticsHere(): boolean {
   const env = hapticEnv();
   if (env === "native") return !/\b(iPad|Macintosh)\b/.test(navigator.userAgent);
+  /* Chrome and Edge on a computer have the call and nothing to buzz. */
+  if (env === "vibrate") return window.matchMedia("(pointer: coarse)").matches;
   return env !== "none";
 }
 

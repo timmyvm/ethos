@@ -118,7 +118,7 @@ export function fillerWhy(label: string): string {
     case "um":
     case "uh":
     case "erm":
-      return "A second of silence reads as thought, and the sound over it reads as searching.";
+      return "A second of silence sounds like thinking, and a sound over it sounds like searching.";
     case "like":
       return "As a filler it hedges whatever comes next, and the sentence stands up better without it.";
     case "you know":

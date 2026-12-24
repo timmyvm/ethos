@@ -109,7 +109,7 @@ describe("what it says when a file does not come back scored", () => {
     expect(BACK).toMatchObject({ title: "You\u2019re back online", again: true });
     expect(page).toContain("problem === HELD ? BACK : problem");
     expect(sendProblem({ status: 0, online: true }).title).toBe("It didn\u2019t come back");
-    for (const p of [sendProblem({ status: 0, online: false }), sendProblem({ status: 0, online: true }), sendProblem({ status: 500, online: true })]) expect(p.body).toContain("Your file is still on this phone.");
+    for (const p of [sendProblem({ status: 0, online: false }), sendProblem({ status: 0, online: true }), sendProblem({ status: 500, online: true })]) expect(p.body).toContain("Your file is still on this device.");
   });
 
   it("speaks plainly: a title with no full stop, no dash, no banned word, never Oops", () => {

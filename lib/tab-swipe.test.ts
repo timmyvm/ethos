@@ -255,7 +255,7 @@ describe("the swipe and what it stands beside", () => {
     expect(nav).toContain('aria-current={i === current ? "page" : undefined}');
     // The mark's resting place is the route's, never the heading's: React
     // must not write its transform while a swipe is moving it.
-    expect(nav).toContain("style={{ transform: `translateX(${current * 100}%)`");
+    expect(nav).toContain("transform: `translateX(${current * 100}%)`");
     // Set at the lift; cleared on a catch, on a landing that came home
     // or was taken, on arrival and when the move never comes.
     expect(hook).toContain("setSwipeHeading(to);");

@@ -49,7 +49,11 @@ const LAST_ONE = "your last one";
 const NOT_CHECKED = "I couldn’t check the points this time.";
 const NOT_SCORED = "That one’s not scored";
 
-const slips = (n: number) => `${n} ${n === 1 ? "slip" : "slips"}`;
+/** So many fewer of what they said. Fillers, wherever there were enough of them: a sentence started twice counts as well, but it is not what anybody would go looking for. */
+function fewer(n: number, m: Pick<RepMetrics, "fillerCount" | "repairCount">): string {
+  const one = m.fillerCount >= n ? ["filler"] : m.fillerCount ? ["filler", "restart"] : ["restart"];
+  return `${n} fewer ${one.map((w) => (n === 1 ? w : `${w}s`)).join(" or ")}`;
+}
 
 /** What the line under the stars says when the show is over. */
 export function restGoal(m: Pick<RepMetrics, "fillerCount" | "repairCount" | "durationS" | "stars">): ScoreView["rest"] {
@@ -58,7 +62,7 @@ export function restGoal(m: Pick<RepMetrics, "fillerCount" | "repairCount" | "du
   if (m.stars < 1) return null;
   const next = m.stars === 1 ? 1 : 2;
   const close = closeGoals({ slips: m.fillerCount + m.repairCount, durationS: m.durationS, stars: m.stars })[next];
-  if (isCloseGoal(close)) return { text: `${slips(Number(close.split(" ")[0]))} off the next star`, met: false };
+  if (isCloseGoal(close)) return { text: `${fewer(Number(close.split(" ")[0]), m)} for the next star`, met: false };
   return { text: `Next star: ${goals[next][0].toLowerCase()}${goals[next].slice(1)}`, met: false };
 }
 

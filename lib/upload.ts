@@ -77,7 +77,7 @@ export function tooLong(seconds: number): UploadProblem {
   };
 }
 
-const SAFE = "Your file is still on this phone.";
+const SAFE = "Your file is still on this device.";
 
 /** With no internet: before a file is chosen, with one in hand, and once there is some again. */
 export const OFFLINE: UploadProblem = { title: "You’re offline", body: "Uploading needs the internet. This comes back when you do.", again: false };

@@ -2,9 +2,9 @@
 
 import Link from "next/link";
 import { Coming } from "./Coming";
-import { useLayoutEffect, useRef, type MouseEvent, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import { TapTick } from "@/components/ui/TapTick";
-import { NEW_MS } from "./still";
+import { useSecondTap } from "./second-tap";
 
 /** How the fact at the right end is said: a word, something for today, something earned, something won, something that costs money. */
 type FactTone = "plain" | "now" | "good" | "gold" | "royal";
@@ -57,10 +57,7 @@ export function PictureKey({ art, title, line, fact, tone, href, onClick, off = 
   /** a sheet comes up, rather than a page */
   opens?: "dialog";
 }) {
-  /* The second half of a double tap on the last screen is not a press on this one (Key.tsx). */
-  const born = useRef(0);
-  useLayoutEffect(() => { born.current = performance.now(); }, []);
-  const early = (e: MouseEvent) => e.detail > 0 && performance.now() - born.current < NEW_MS;
+  const early = useSecondTap();
   const inside = (
     <>
       <span className="art" aria-hidden="true">{art}</span>

@@ -126,10 +126,40 @@ const SHEETS = [...files("app", /\.css$/), ...files("components", /\.css$/)];
 const SCREENS = [...files("app", /\.tsx$/), ...files("components", /\.tsx$/)];
 const code = (f: string) => strip(readFileSync(path.join(ROOT, f), "utf8")).replace(/^\s*\/\/.*$/gm, "");
 
+/* On a computer the app was a phone in the middle of a white page, and the front door before it was not. */
+it("on a computer the tabs are a rail down the left, the page has the whole height, and a sheet is a dialog in the middle", () => {
+  const desk = css.slice(css.indexOf(".rail-name { display: none; }"));
+  /* 30 and a shelf's own 16 and a lip of 4: a page's key stands 50 from the bottom of the window, as it does on a phone */
+  expect(desk).toMatch(/^\.rail-name \{ display: none; \}\s*@media \(min-width: 900px\) \{\s*:root \{ --nav-h: 0px; --rail: 232px; --foot: 30px; \}/);
+  expect(desk).toMatch(/\.tabs \{ top: 0; bottom: 0; left: 0; width: var\(--rail\);[^}]*flex-direction: column;/);
+  expect(desk).toMatch(/\.sheet-scrim \{ align-items: center; \}/);
+  /* what is in a dialog is no taller than the dialog, or its last key is cut off */
+  expect(desk).toMatch(/\.sheet-panel \{ max-height: calc\(100dvh - 48px\);/);
+  expect(desk).toMatch(/\.sheet-panel > \* \{ max-height: calc\(100dvh - 52px\) !important; \}/);
+  /* the page stays in the middle of the window whether the rail is there or not, so there has to be room for it beside the narrowest */
+  expect((900 - 430) / 2).toBeGreaterThanOrEqual(232);
+  expect((1000 - 500) / 2).toBeGreaterThanOrEqual(232);
+  expect(desk).toMatch(/@media \(min-width: 1000px\) and \(min-height: 820px\) \{ :root \{ --app: 500px; \} \}/);
+});
+
+/* Not now, pressed twice at the speed of a thumb, came home and opened the tab under it (24 Dec). */
+it("the second half of a double tap is never a press on the page that came", () => {
+  const rule = readFileSync(path.join(ROOT, "components/press/second-tap.ts"), "utf8");
+  /* a keyboard's click has no detail, and a cold page that is waking up has been there to be read */
+  expect(rule).toMatch(/e\.detail > 0 && performance\.now\(\) - came\.current < NEW_MS/);
+  expect(rule).toMatch(/if \(here && \(window as [^)]*\)\.__press\) came\.current = performance\.now\(\);/);
+  for (const f of ["components/press/Key.tsx", "components/press/PictureKey.tsx", "components/auth/CompanyKey.tsx", "components/Nav.tsx", "components/home/Row.tsx", "components/settings/Rows.tsx", "components/log/LogRow.tsx"]) {
+    const src = code(f), name = src.match(/const (\w+) = useSecondTap\(/)?.[1];
+    expect(name, f).toBeTruthy();
+    expect(src, f).toMatch(new RegExp(`\\b${name}\\(e\\)`));
+  }
+  expect(code("components/Nav.tsx")).toMatch(/useSecondTap\(!hidden\)/);
+});
+
 /* The column was 430, the biggest iPhone there was. A Pro Max is 440 now, and had a strip of page down each side of it. */
 it("the app is as wide as the phone it is on, and a phone's column on anything wider", () => {
   expect(css).toMatch(/--app: 100vw;/);
-  expect(css).toMatch(/@media \(min-width: 481px\) \{ :root \{ --app: 430px; \} \}/);
+  expect(css).toMatch(/@media \(min-width: 481px\) \{\s*:root \{ --app: 430px; \}/);
   const own = SCREENS.filter((f) => /max-w-\[430px\]/.test(code(f)));
   expect(own).toEqual(["components/TermsBilling.tsx"]); // a table in a page of words
 });

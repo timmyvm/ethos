@@ -13,6 +13,7 @@
 import { LESSONS } from "@/content/lessons";
 import { TRAIT, TRAITS, type TraitId } from "@/content/traits";
 import type { Theme } from "./prefs";
+import { MENU, UPLOAD_ROW } from "./games-menu";
 import { TAB_HREFS } from "./tabs";
 
 type CommandGroup = "Start" | "Go to" | "Lessons" | "Skills" | "Games" | "Appearance" | "About Ethos";
@@ -61,6 +62,7 @@ export const COMMANDS: readonly Command[] = [
   /* Settings' two most-wanted pages, each its own door since #479. */
   { id: "go:notifications", title: "Reminder", group: "Go to", href: "/settings/notifications", also: "notifications quiet hours" },
   { id: "go:account", title: "Account", group: "Go to", href: "/settings/account", also: "email password google sign out" },
+  { id: "go:plan", title: "Plan", group: "Go to", href: "/settings/plan", also: "premium price cancel subscription" },
   { id: "go:shop", title: "Shop", group: "Go to", href: "/shop", also: "coins poses day off freeze" },
   { id: "go:say", title: "Say it better", group: "Go to", href: "/say", also: "your words saved swaps better phrases test" },
   ...LESSONS.map(
@@ -84,9 +86,13 @@ export const COMMANDS: readonly Command[] = [
     })
   ),
   { id: "practice:boss", title: "Weekly boss", group: "Games", href: "/boss", also: "cold topic read explain" },
-  { id: "practice:hostile", title: "Hostile Q&A", group: "Games", href: "/hostile", also: "questions claim interrogation" },
-  { id: "practice:pen", title: "Sell me this pen", group: "Games", href: "/interview", also: "practice interview job" },
-  { id: "practice:upload", title: "Upload a recording", group: "Games", href: "/upload", also: "file meeting" },
+  /* By the names Games gives them. That page knows their level, which is free today and what Premium opens, so it is where they go. */
+  { id: "game:qa", title: MENU.qa.name, group: "Games", href: "/games", also: "questions pause" },
+  { id: "practice:hostile", title: MENU.hostile.name, group: "Games", href: "/hostile", also: "questions claim interrogation" },
+  { id: "practice:pen", title: MENU.room.name, group: "Games", href: "/interview", also: "practice interview job" },
+  { id: "game:interview", title: MENU.interview.name, group: "Games", href: "/games", also: "job questions" },
+  { id: "game:rush", title: MENU.rush.name, group: "Games", href: "/games", also: "clock countdown fast" },
+  { id: "practice:upload", title: UPLOAD_ROW, group: "Games", href: "/upload", also: "upload file meeting" },
   { id: "theme:system", title: "Theme: System", group: "Appearance", theme: "system", also: "appearance auto" },
   { id: "theme:light", title: "Theme: Light", group: "Appearance", theme: "light", also: "appearance" },
   { id: "theme:dark", title: "Theme: Dark", group: "Appearance", theme: "dark", also: "appearance night" },

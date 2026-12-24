@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useLayoutEffect, useRef, useState, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type MouseEvent, type ReactNode, type Ref } from "react";
+import { useEffect, useState, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type MouseEvent, type ReactNode, type Ref } from "react";
 import { TapTick } from "@/components/ui/TapTick";
 import type { Moment } from "@/lib/haptics";
 import { Coming } from "./Coming";
-import { NEW_MS } from "./still";
+import { useSecondTap } from "./second-tap";
 
 /**
  * What a key is for, and there is one `go` on a screen.
@@ -46,12 +46,9 @@ export function Key({ tone = "go", size, danger = false, busy = false, disabled 
     const id = window.setTimeout(() => setRise(false), 220);
     return () => window.clearTimeout(id);
   }, [rise]);
-  /* Before it is painted: a second tap can land in the first milliseconds of a screen. */
-  const born = useRef(0);
-  useLayoutEffect(() => { born.current = performance.now(); }, []);
+  const second = useSecondTap();
   const press = (e: MouseEvent<HTMLButtonElement>) => {
-    /* a keyboard's click (no detail) is never the second half of a tap */
-    if (disabled || busy || (e.detail > 0 && performance.now() - born.current < NEW_MS)) return e.preventDefault();
+    if (disabled || busy || second(e)) return e.preventDefault();
     onClick?.(e);
   };
   return (

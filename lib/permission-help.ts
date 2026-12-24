@@ -50,10 +50,11 @@ export function permissionSteps(
   switch (family) {
     case "ios-safari":
       return [
-        `Tap the aA (or puzzle) button in the address bar`,
-        `Choose Website Settings`,
+        /* Apple calls it the Page Menu: aA before iOS 18, a small page since. Since iOS 26 the settings are one more tap in. */
+        `Tap the button at the left of the address`,
+        `Choose Website Settings. It may be behind the three dots`,
         `Set ${device} to Allow`,
-        `If it isn’t listed there: Settings app → Safari → ${device}`,
+        `If it isn’t listed there: Settings app → Apps → Safari → ${device}`,
         // #412: iOS 26.3 to 26.6 can hold the mic after a media reset, with
         // Allow already set, until the browser is quit (bugs.webkit.org 319706).
         `Still blocked with Allow set? Swipe Safari (or the app you opened Ethos in) away in the app switcher, then open Ethos again`,

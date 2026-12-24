@@ -2,8 +2,10 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { Face, art } from "@/components/press/art";
+import { Wordmark } from "@/components/press/Wordmark";
+import { useSecondTap } from "@/components/press/second-tap";
 import { historyMove } from "@/lib/back";
 import { prefersReducedMotion } from "@/lib/prefs";
 import { forgetTab, leaveTab, tabPlace } from "@/lib/tab-places";
@@ -100,6 +102,8 @@ export function Nav() {
   }
 
   const current = tabIndexFor(path);
+  /* and as it does, a second tap on Not now is not a press on what has come under the thumb */
+  const second = useSecondTap(!hidden);
   /* A swipe carried the mark here under the finger (components/TabSwipe.tsx): it does not travel twice. */
   const carried = arrivedBySwipe(path);
 
@@ -107,7 +111,9 @@ export function Nav() {
 
   return (
     <nav aria-label="Sections" className={`tabs fixed bottom-0 left-1/2 z-40 w-full max-w-[var(--app)] -translate-x-1/2 ${returned ? "nav-return" : ""}`}>
-      {current >= 0 ? <i aria-hidden className="nav-well" style={{ transform: `translateX(${current * 100}%)`, transition: carried ? "none" : undefined }} /> : null}
+      {/* on a computer this is a rail down the left with the name over it (app/globals.css, the computer) */}
+      <span aria-hidden="true" className="rail-name"><Wordmark size={30} /></span>
+      {current >= 0 ? <i aria-hidden className="nav-well" style={{ "--at": current, transform: `translateX(${current * 100}%)`, transition: carried ? "none" : undefined } as CSSProperties} /> : null}
       {TABS.map((t, i) => (
         <Link
           key={t.href}
@@ -115,6 +121,7 @@ export function Nav() {
           /* Where the page lands is the tab's own place, set above; the router leaves the scroll alone. */
           scroll={false}
           onClick={(e) => {
+            if (second(e)) return e.preventDefault();
             if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || path !== t.href) return;
             e.preventDefault();
             toTop();

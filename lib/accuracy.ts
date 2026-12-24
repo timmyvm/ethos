@@ -15,6 +15,7 @@
 
 import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
+import { WRONG_TAKES } from "./boss-fight";
 import { stripProseDashes } from "./coach";
 import { z } from "./zod";
 import type { ColdTopic } from "./cold-topics";
@@ -142,10 +143,7 @@ export function scoreAccuracy(
   const confidentlyWrong = contradicted.filter((c) => !c.hedged).length;
   const hedgedWrong = contradicted.length - confidentlyWrong;
 
-  // 18 points for a confident error, 6 for one the speaker flagged as
-  // uncertain: saying "I think" when you're wrong is a smaller failure
-  // of credibility than asserting it.
-  const penalty = confidentlyWrong * 18 + hedgedWrong * 6;
+  const penalty = confidentlyWrong * WRONG_TAKES.sure + hedgedWrong * WRONG_TAKES.unsure;
   const score = Math.max(0, Math.min(100, Math.round(coverage * 100 - penalty)));
 
   return {

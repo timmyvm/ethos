@@ -19,7 +19,7 @@ describe("the five that are counted", () => {
     expect(by("repairs", { metrics: metrics({ repairCount: 0 }) }).why).toBe("You finished every sentence you started");
   });
   it("say what the filler said most does to a sentence, and nothing where there was no such word", () => {
-    expect(by("fillers").how).toBe("A second of silence reads as thought, and the sound over it reads as searching.");
+    expect(by("fillers").how).toBe("A second of silence sounds like thinking, and a sound over it sounds like searching.");
     expect(by("fillers", { metrics: metrics({ fillers: [{ word: "like", t: 2 }], fillerCount: 1 }) }).how).toMatch(/^As a filler it hedges/);
     expect(by("fillers", { metrics: metrics({ fillers: [{ word: "like", t: 2 }, { word: "um", t: 9 }], fillerCount: 2 }) }).how).toBeNull();
     expect(by("fillers", { metrics: metrics({ fillers: [], fillerCount: 0 }) }).how).toBeUndefined();
@@ -71,6 +71,6 @@ describe("the four the coach judges", () => {
 });
 
 it("says what the third star asked of a recording this long", () => {
-  expect(slipsLine(62)).toBe("Fillers and restarts are slips. Under 4 of them is the third star.");
-  expect(slipsLine(12)).toMatch(/slips\. (None at all|Under \d+ of them) is the third star\.$/);
+  expect(slipsLine(62)).toBe("Under 4 fillers and restarts is the third star.");
+  expect(slipsLine(12)).toMatch(/^(No|Under \d+) fillers and restarts is the third star\.$/);
 });

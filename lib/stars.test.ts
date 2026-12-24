@@ -56,21 +56,22 @@ describe("the stars", () => {
 });
 
 describe("the goals under the stars", () => {
-  it("name each star's goal in three words or fewer", () => {
-    expect(starGoals(62)).toEqual([`${MIN_WORDS_TO_SCORE}+ words`, "Under 12 slips", "Under 4 slips"]);
+  it("name each star's goal in words anybody knows, on one line of the smallest phone", () => {
+    expect(starGoals(62)).toEqual([`${MIN_WORDS_TO_SCORE}+ words`, "Under 12 fillers and restarts", "Under 4 fillers and restarts"]);
     for (const g of [...starGoals(62), ...starGoals(15), ...starGoals(240)]) {
-      expect(g.split(/\s+/).length, g).toBeLessThanOrEqual(3);
+      expect(g.length, g).toBeLessThanOrEqual(30);
+      expect(g, g).not.toMatch(/slip/);
       expect(g, g).not.toMatch(/—|–|\.$/);
     }
   });
-  it("say no slips where none are allowed", () => {
-    expect(starGoals(15)).toEqual(["20+ words", "Under 3 slips", "No slips"]);
+  it("say none where none are allowed", () => {
+    expect(starGoals(15)).toEqual(["20+ words", "Under 3 fillers and restarts", "No fillers or restarts"]);
   });
   /* The goal under a star and the star can never disagree: for every
      length and count, a star is lit exactly when the count is under the
      number its goal names. */
   it("agree with the stars at every length and count", () => {
-    const limit = (goal: string) => (goal === "No slips" ? 1 : Number(goal.split(" ")[1]));
+    const limit = (goal: string) => (goal.startsWith("No ") ? 1 : Number(goal.split(" ")[1]));
     for (let d = 4; d <= 180; d += 0.37) {
       const durationS = Math.round(d * 100) / 100;
       const [, two, three] = starGoals(durationS);

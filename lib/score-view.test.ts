@@ -108,8 +108,11 @@ describe("after words the support line came up for", () => {
 describe("the stars at rest", () => {
   it("say what the last was for when they are all in, and what the next one asks when they are not", () => {
     expect(restGoal({ fillerCount: 2, repairCount: 0, durationS: 62, stars: 3 })).toEqual({ text: starGoals(62)[2], met: true });
-    expect(restGoal({ fillerCount: 5, repairCount: 0, durationS: 62, stars: 2 })).toEqual({ text: "2 slips off the next star", met: false });
-    expect(restGoal({ fillerCount: 20, repairCount: 0, durationS: 62, stars: 1 })).toEqual({ text: "Next star: under 12 slips", met: false });
+    expect(restGoal({ fillerCount: 5, repairCount: 0, durationS: 62, stars: 2 })).toEqual({ text: "2 fewer fillers for the next star", met: false });
+    expect(restGoal({ fillerCount: 20, repairCount: 0, durationS: 62, stars: 1 })).toEqual({ text: "Next star: under 12 fillers and restarts", met: false });
+    /* of what they said, and restarts only where there were not the fillers for it */
+    expect(restGoal({ fillerCount: 1, repairCount: 4, durationS: 62, stars: 2 })?.text).toBe("2 fewer fillers or restarts for the next star");
+    expect(restGoal({ fillerCount: 0, repairCount: 4, durationS: 62, stars: 2 })?.text).toBe("1 fewer restart for the next star");
     expect(restGoal({ fillerCount: 0, repairCount: 0, durationS: 9, stars: 0 })).toBeNull();
   });
 });

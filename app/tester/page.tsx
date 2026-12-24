@@ -1,13 +1,15 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from "react";
-import { DemosArt } from "@/components/DemosArt";
-import { SpeechBubble } from "@/components/SpeechBubble";
+import { OnKey } from "@/components/demos/OnKey";
+import { Flow, Foot, TOP } from "@/components/press/Flow";
+import { Key, KeyLink } from "@/components/press/Key";
+import { Stand } from "@/components/press/Stand";
+import { SendNumber } from "@/components/tester/SendNumber";
+import { Confirm } from "@/components/ui/Confirm";
 import { FooterShelf } from "@/components/ui/FooterShelf";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { SendNumber } from "@/components/tester/SendNumber";
 import { CODE_COPY, CONSENT, JOINED_COPY } from "@/content/tester";
 import {
   askedFrom,
@@ -18,13 +20,12 @@ import {
   type TesterRow,
 } from "@/lib/tester";
 import { checkTesterCode, fetchTester, joinTesting, stopTesting, useTesterNumber } from "@/lib/tester-client";
-import { ACTION_CLASS, DISABLED_CLASS } from "@/lib/ui";
+import { curly } from "@/lib/typeset";
 
 /**
  * Tester mode's door (migration 0020, docs/testers.md): the code, then
- * the consent, then testing. Reached from the introduction's first
- * screen ("I have a tester code") and from Settings' Tester code row,
- * and it goes back where it came from.
+ * the consent, then testing. Reached from Settings' Tester code row, and it
+ * goes back where it came from.
  *
  * Nothing is stored until the agree tap. The code is checked by the
  * server with no session made and nothing written, so backing out of
@@ -170,32 +171,23 @@ function Tester() {
       <main className="flex min-h-dvh flex-col px-4 pt-7">
         <ScreenHeader
           title={CONSENT.title}
-          subtitle={renewing ? CONSENT.renewLine : CONSENT.line}
+          subtitle={curly(renewing ? CONSENT.renewLine : CONSENT.line)}
           back={{ href: `/${backPath}`, label: backLabel }}
         />
-        <div key="consent" className="arrive-x mt-5 pb-8">
+        <div key="consent" className="arrive-x mt-6 pb-8">
           <ConsentList />
         </div>
-        <FooterShelf sticky={false}>
+        <FooterShelf sticky={false} hairline={false}>
           {error && (
-            <p role="alert" className="mb-3 text-caption font-semibold text-bad-ink">
+            <p role="alert" className="mb-3 text-body text-pretty">
               {error}
             </p>
           )}
-          <button
-            type="button"
-            onClick={() => void agree()}
-            aria-disabled={busy || undefined}
-            className={`${ACTION_CLASS} ${DISABLED_CLASS}`}
-          >
-            {busy ? "Saving…" : CONSENT.agree}
-          </button>
-          {/* The decline leaves with nothing stored: the code was only
-              checked, and no session was made for it. */}
-          <div className="mt-1 flex justify-center">
-            <Link href={backHref} className="text-link inline-flex min-h-11 items-center px-3">
-              {CONSENT.decline}
-            </Link>
+          <div className="flex flex-col gap-2">
+            <Key busy={busy} onClick={() => void agree()}>{CONSENT.agree}</Key>
+            {/* The decline leaves with nothing stored: the code was only
+                checked, and no session was made for it. */}
+            <KeyLink tone="quiet" href={backHref}>{CONSENT.decline}</KeyLink>
           </div>
         </FooterShelf>
       </main>
@@ -231,7 +223,7 @@ function Tester() {
         <p
           id="tester-code-error"
           role="alert"
-          className="mt-3 min-h-5 text-center text-caption font-semibold text-bad-ink"
+          className="mt-2 min-h-[21px] text-caption text-bad-ink"
         >
           {error ?? ""}
         </p>
@@ -239,25 +231,17 @@ function Tester() {
             pad has no return key and covers the foot of the screen, so
             the tap stands where the pad leaves it in sight, as the
             sign-in form's does. */}
-        <button
-          type="submit"
-          disabled={!codeReady(code)}
-          aria-busy={busy || undefined}
-          className={`${ACTION_CLASS} ${DISABLED_CLASS} mt-4`}
-        >
-          {busy ? CODE_COPY.busy : CODE_COPY.action}
-        </button>
+        <Key type="submit" disabled={!codeReady(code)} busy={busy} className="mt-4">{CODE_COPY.action}</Key>
       </form>
     </main>
   );
 }
 
 /**
- * Four digits as four cells, the introduction's answer object (a filled
- * surface, a 2px edge, a 4px lip): one real field lies over them, so the
- * phone's number pad, paste and one-time-code fill all work, and the
- * cells only draw what it holds. The next cell to fill wears the focus
- * edge while the field has focus.
+ * Four digits as four fields, flat like any other: one real one lies over
+ * them, so the phone's number pad, paste and one-time-code fill all work, and
+ * the cells only draw what it holds. The next cell to fill wears the focus
+ * line while the field has focus.
  */
 function CodeField({
   inputRef,
@@ -274,7 +258,7 @@ function CodeField({
 }) {
   const [focused, setFocused] = useState(false);
   return (
-    <div className="relative mx-auto max-w-[296px]">
+    <div className="relative">
       <div aria-hidden className="grid grid-cols-4 gap-3">
         {Array.from({ length: CODE_LENGTH }, (_, i) => {
           const digit = value[i] ?? "";
@@ -282,12 +266,8 @@ function CodeField({
           return (
             <span
               key={i}
-              className={`font-display flex h-16 items-center justify-center rounded-control border-2 border-b-4 bg-well text-num-m tabular-nums text-ink transition-colors ${
-                invalid
-                  ? "border-bad"
-                  : active
-                    ? "border-go"
-                    : "border-edge"
+              className={`flex h-16 items-center justify-center rounded-control border-2 bg-well text-num-m transition-colors ${
+                invalid ? "border-bad-edge" : active ? "border-go" : "border-edge"
               }`}
             >
               {digit}
@@ -327,24 +307,24 @@ function CodeField({
  */
 function ConsentList() {
   return (
-    <dl className="divide-y divide-edge border-y border-edge">
-      <div className="py-3.5">
-        <dt className="font-display text-row text-ink">{CONSENT.keptLead}</dt>
-        <dd className="mt-1.5">
-          <ul className="list-disc space-y-2 pl-5 marker:text-ink-3">
+    <dl className="space-y-6">
+      <div>
+        <dt className="text-detail">{curly(CONSENT.keptLead)}</dt>
+        <dd>
+          <ul className="mt-2 space-y-3">
             {CONSENT.kept.map((k) => (
               <li key={k.lead} className="text-body text-pretty text-ink-2">
-                <span className="font-semibold text-ink">{k.lead}.</span> {k.text}
+                <span className="font-semibold text-ink">{curly(k.lead)}.</span> {curly(k.text)}
               </li>
             ))}
           </ul>
         </dd>
       </div>
       {CONSENT.items.map((item) => (
-        <div key={item.lead} className="py-3.5">
-          <dt className="font-display text-row text-ink">{item.lead}</dt>
+        <div key={item.lead}>
+          <dt className="text-detail">{curly(item.lead)}</dt>
           <dd className="mt-1 text-body text-pretty text-ink-2">
-            {"link" in item ? <Linked text={item.text} link={item.link} /> : item.text}
+            {"link" in item ? <Linked text={curly(item.text)} link={item.link} /> : curly(item.text)}
           </dd>
         </div>
       ))}
@@ -367,7 +347,7 @@ function Linked({ text, link }: { text: string; link: { word: string; href: stri
         href={link.href}
         target="_blank"
         rel="noopener"
-        className="font-semibold text-ink underline decoration-[color-mix(in_srgb,currentColor_40%,transparent)] underline-offset-2"
+        className="font-semibold text-ink underline decoration-go decoration-2 underline-offset-4"
       >
         {link.word}
       </a>
@@ -383,13 +363,13 @@ function Linked({ text, link }: { text: string; link: { word: string; href: stri
  * session after mount; a phone with no session shows nothing rather
  * than a guess.
  */
-function TesterNumber({ className = "" }: { className?: string }) {
+function TesterNumber({ label = JOINED_COPY.number, className = "" }: { label?: string; className?: string }) {
   const number = useTesterNumber() ?? null;
   return (
-    <div className={`flex min-h-14 items-center justify-between gap-3 ${className}`}>
+    <div className={`flex items-end justify-between gap-3 ${className}`}>
       <div className="min-w-0">
-        <p className="eyebrow">{JOINED_COPY.number}</p>
-        <p className="font-display mt-0.5 min-h-7 text-num-m tabular-nums text-ink" aria-live="polite">
+        <p className="text-body text-ink-2">{label}</p>
+        <p className="mt-1 min-h-[38px] text-num-l whitespace-nowrap max-[359px]:text-num-m" aria-live="polite">
           {number ?? ""}
         </p>
       </div>
@@ -419,37 +399,51 @@ function Joined({
     );
   }, [tester.consented_at]);
 
-  /* One way back on each (DESIGN 5): the moment's is its tap, onward
-     to where the door was; the page of facts keeps the header's back
-     and needs no tap of its own. */
+  /* Stopping is asked on a sheet, which can be put away while the answer is on its way: how it went is kept here. */
+  const [asking, setAsking] = useState(false);
+  const [stopping, setStopping] = useState(false);
+  const [stopped, setStopped] = useState(false);
+  const [unstopped, setUnstopped] = useState<string | null>(null);
+  async function stop() {
+    setStopping(true);
+    setUnstopped(null);
+    const answer = await stopTesting();
+    setStopping(false);
+    if (answer.ok) {
+      setStopped(true);
+      return null;
+    }
+    const why = answer.error ?? JOINED_COPY.stopFailed;
+    setUnstopped(why);
+    return why;
+  }
+
+  if (stopped && !asking) {
+    return (
+      <main className="whole-page" data-no-tabs="">
+        <div role="status">
+          <h1 className="large-title">{JOINED_COPY.stopped}</h1>
+          <p className="mt-2 text-read text-pretty text-ink-2">{JOINED_COPY.thanks}</p>
+        </div>
+        <OnKey pose="pleased" size="min(280px, 72%, 34dvh)" className="mt-auto pt-6"><KeyLink href={onward.href}>{onward.label}</KeyLink></OnKey>
+      </main>
+    );
+  }
+
+  /* The moment it switches on is an arrival, so Demos is there for it, on the
+     same page as anything else that goes well, and the number is what it is for.
+     The consent was the screen before, so it is not said twice. */
   if (moment) {
     return (
-      <main className="flex min-h-dvh flex-col px-4 pt-7">
-        <ScreenHeader title={JOINED_COPY.title} subtitle={JOINED_COPY.line} />
-        {/* The moment it switches on is an arrival, so Demos is there for
-            it, on the introduction's stage (mint, as its beat), with one
-            line, and the stage takes the room the screen has. The consent
-            was the screen before, so it is not said twice. */}
-        <div className="intro-stage tone-mint arrive mt-5 flex min-h-0 flex-1 flex-col px-4 pb-5 pt-5">
-          <SpeechBubble tail="down" className="mx-auto max-w-[300px] text-center text-balance">
-            {JOINED_COPY.demos}
-          </SpeechBubble>
-          <div className="demos-fit mt-3 w-full flex-1">
-            <div className="demos-fit-room">
-              <DemosArt pose="celebrate" size={280} fit />
-            </div>
-          </div>
+      <Flow>
+        <div className="flex min-h-0 flex-1 flex-col" style={{ padding: `${TOP} var(--gutter) 0` }}>
+          <h1 className="topic" style={{ marginTop: "min(26px, 3cqh)" }}>{JOINED_COPY.title}</h1>
+          <p className="tip mt-2">{JOINED_COPY.line}</p>
+          <TesterNumber label={JOINED_COPY.demos} className="mt-[min(28px,3.4cqh)]" />
+          <Stand pose="celebrate" />
         </div>
-        <TesterNumber className="mt-3 mb-1" />
-        {/* The number is what this screen is for, so the shelf follows it
-            rather than sitting over it: on a 320x568 phone the stage
-            cannot shrink past Demos, and a sticky shelf hid the number. */}
-        <FooterShelf hairline={false} sticky={false}>
-          <Link href={onward.href} className={ACTION_CLASS}>
-            {onward.label}
-          </Link>
-        </FooterShelf>
-      </main>
+        <Foot><KeyLink href={onward.href}>{onward.label}</KeyLink></Foot>
+      </Flow>
     );
   }
 
@@ -458,88 +452,36 @@ function Joined({
   return (
     <main className="px-4 pb-[max(2rem,var(--safe-b))] pt-7">
       <ScreenHeader title={JOINED_COPY.title} subtitle={JOINED_COPY.line} back={back} />
-      <p className="mt-5 min-h-5 text-caption text-ink-2">
+      <p className="mt-2 min-h-[21px] text-caption text-ink-2">
         {since ? JOINED_COPY.since(since) : ""}
       </p>
-      <TesterNumber className="mt-3" />
-      <h2 className="section-head mt-7">{JOINED_COPY.agreed}</h2>
-      <div className="mt-3">
+      <TesterNumber className="mt-8" />
+      <h2 className="section-head mt-12">{JOINED_COPY.agreed}</h2>
+      <div className="mt-4">
         <ConsentList />
       </div>
-      <StopTesting />
+      {/* Stop testing (#416): collection carries on after the test (#405), so the
+          page that says what was agreed to also says how to end it. It is asked
+          twice, on the sheet everything is asked twice on (components/ui/Confirm.tsx),
+          and nothing is deleted, so its key is not a red one. */}
+      <section className="mt-12">
+        <p className="text-body text-ink-2">{JOINED_COPY.goesOn}</p>
+        <Key tone="plain" className="mt-4" busy={stopping} onClick={() => setAsking(true)}>{JOINED_COPY.stop}</Key>
+        {unstopped && !asking ? <p role="alert" className="go-foot">{unstopped}</p> : null}
+        {asking ? (
+          <Confirm
+            look="stop-testing"
+            title={JOINED_COPY.stopTitle}
+            goes={JOINED_COPY.stopGoes}
+            stays={JOINED_COPY.stopStays}
+            action={JOINED_COPY.stop}
+            keep={JOINED_COPY.stopNo}
+            tone="go"
+            onYes={stop}
+            onClose={() => setAsking(false)}
+          />
+        ) : null}
+      </section>
     </main>
-  );
-}
-
-/**
- * Stop testing (#416): collection carries on after the test (#405), so
- * the page that says what was agreed to also says how to end it. Two
- * taps, the second naming what stops; a quiet button, since it is the
- * way out and not the page's job.
- */
-function StopTesting() {
-  const [state, setState] = useState<"idle" | "sure" | "busy" | "done">("idle");
-  const [error, setError] = useState<string | null>(null);
-  const card = useRef<HTMLDivElement>(null);
-  // The question opens at the page's foot: bring its two answers into view.
-  useEffect(() => {
-    if (state === "sure") card.current?.scrollIntoView({ block: "nearest", behavior: "smooth" });
-  }, [state]);
-  const stop = async () => {
-    setState("busy");
-    setError(null);
-    const answer = await stopTesting();
-    if (answer.ok) setState("done");
-    else {
-      setError(answer.error ?? JOINED_COPY.stopFailed);
-      setState("sure");
-    }
-  };
-  if (state === "done") {
-    return (
-      <p role="status" className="mt-8 text-body text-ink-2">
-        {JOINED_COPY.stopped}
-      </p>
-    );
-  }
-  return (
-    <section className="mt-8">
-      <p className="text-caption leading-relaxed text-ink-2">{JOINED_COPY.goesOn}</p>
-      {state === "idle" ? (
-        <button
-          type="button"
-          onClick={() => setState("sure")}
-          className="press mt-3 inline-flex min-h-11 items-center text-link text-ink-2 underline underline-offset-4"
-        >
-          {JOINED_COPY.stop}
-        </button>
-      ) : (
-        <div ref={card} className="mt-3 scroll-mb-6 rounded-card bg-well p-4">
-          <p className="text-body text-ink">{JOINED_COPY.stopSure}</p>
-          {error && (
-            <p role="alert" className="mt-2 text-caption text-bad-ink">
-              {error}
-            </p>
-          )}
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => void stop()}
-              disabled={state === "busy"}
-              className={`press inline-flex min-h-11 items-center rounded-tap bg-ink px-4 text-body font-semibold text-ground ${state === "busy" ? DISABLED_CLASS : ""}`}
-            >
-              {JOINED_COPY.stopYes}
-            </button>
-            <button
-              type="button"
-              onClick={() => setState("idle")}
-              className="press inline-flex min-h-11 items-center rounded-tap px-4 text-body font-semibold text-ink-2"
-            >
-              {JOINED_COPY.stopNo}
-            </button>
-          </div>
-        </div>
-      )}
-    </section>
   );
 }

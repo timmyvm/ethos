@@ -106,7 +106,7 @@ export function rms(buf: ArrayLike<number>): number {
   return Math.sqrt(s / buf.length);
 }
 
-export type Mic = {
+type Mic = {
   /** This frame's level, 0 to 1. */
   level: () => number;
   /** Lets the mic go: tracks stopped, the session handed back. */

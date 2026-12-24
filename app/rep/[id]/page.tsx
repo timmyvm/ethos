@@ -1,108 +1,143 @@
 "use client";
 
+import { useRouter } from "next/navigation";
+import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { use, useCallback, useEffect, useState } from "react";
 import { AudioScrubber } from "@/components/AudioScrubber";
-import { useTakeAudio } from "@/components/TakeAudio";
+import { Demos } from "@/components/demos/Demos";
+import { OnKey } from "@/components/demos/OnKey";
+import { StoredVerdict } from "@/components/hostile/StoredVerdict";
 import { Paywall } from "@/components/LazyPaywall";
 import type { PaywallAsk } from "@/components/Paywall";
-import { PresenceDetail, PresenceScore } from "@/components/PresenceCard";
+import { PresenceCard } from "@/components/PresenceCard";
+import { Key, KeyLink } from "@/components/press/Key";
+import { Line } from "@/components/press/Line";
 import { RepResult, type ResultView } from "@/components/RepResult";
-import { TraitChip } from "@/components/TraitChip";
-import { Disclosure } from "@/components/ui/Disclosure";
-import { LessonGlyph } from "@/components/lessons/LessonGlyph";
-import { ErrorState } from "@/components/ui/ErrorState";
-import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { Skeleton, SkeletonRegion } from "@/components/ui/Skeleton";
+import { OneGroove } from "@/components/result/OneGroove";
+import { LinkRow } from "@/components/settings/Rows";
+import { useTakeAudio } from "@/components/TakeAudio";
 import { MatchCheck } from "@/components/tester/MatchCheck";
 import { TesterPaused } from "@/components/tester/TesterPaused";
+import { ErrorLine, ErrorState } from "@/components/ui/ErrorState";
+import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { Skeleton, SkeletonRegion } from "@/components/ui/Skeleton";
+import { UndoToast } from "@/components/ui/Toast";
 import { lessonById } from "@/content/lessons";
-import {
-  fetchProfile,
-  fetchRep,
-  repAudioUrl,
-  type StoredRep,
-} from "@/lib/client-data";
-import { parsePracticeId } from "@/lib/lesson-progress";
-import { readable, readFailure } from "@/lib/load";
-import { recordingName, recordingTopic, recordingTrait } from "@/lib/log";
-import { poolHere } from "@/lib/pool";
+import { fetchProfile, fetchRep, fetchRepSpine, repAudioUrl, type StoredRep } from "@/lib/client-data";
+import { dayKey } from "@/lib/days";
+import { clock } from "@/lib/glance";
+import { beginGoing, refuse, stopGoing } from "@/lib/going";
+import { hostileRecordOf } from "@/lib/hostile";
 import { repairsFromScore } from "@/lib/index-score";
+import { parsePracticeId } from "@/lib/lesson-progress";
+import { grooveFor, skillFor, skillOf } from "@/lib/life";
+import { readable, readFailure, withTimeout } from "@/lib/load";
+import { recordingName, recordingTopic } from "@/lib/log";
 import { computeMetrics, isScorable, substance, type StarCount } from "@/lib/metrics";
-import { fromRow } from "@/lib/presence";
+import { placeOf } from "@/lib/on-record";
 import { plainRead, tracedStrength } from "@/lib/plain-read";
+import { poolHere } from "@/lib/pool";
+import { fromRow } from "@/lib/presence";
+import { deleteRecording } from "@/lib/recording-delete";
 import { topicFromLessonId } from "@/lib/rep-config";
-import { shownSupply } from "@/lib/upgrade";
+import { resultLine } from "@/lib/result-line";
 import { modById } from "@/lib/stress-mods";
+import { needsSupport } from "@/lib/support-line";
 import { pausedTester, scoreSnapshot, showsMatchCheck, storedSnapshotInput } from "@/lib/tester";
 import { useTester } from "@/lib/tester-client";
+import { withFrom } from "@/lib/back-from";
+import { curly } from "@/lib/typeset";
+import { shownSupply } from "@/lib/upgrade";
+import { useOnline } from "@/lib/use-online";
 import { usePaywallReturn } from "@/lib/use-paywall-return";
 
-/** Where back goes, on every state of this screen: the Log, Today when
-    Today's test tile opened it (#402, its Answer: `?from=today`), or
-    the boss's lobby when its spent week's See your take did (`?from=boss`). */
+/** Where back goes, on every state of this screen: the Log, Today when Today's
+    test tile opened it (#402: `?from=today`), the boss's lobby when its spent
+    week's See your take did (`?from=boss`), or You when it is the one something
+    was earned on (`?from=you`). */
 const BACK = { href: "/history", label: "Log" };
 const BACK_TODAY = { href: "/", label: "Today" };
 const BACK_BOSS = { href: "/boss", label: "Weekly boss" };
-/** The date line's height with no date to print, so the title holds
-    one y from the skeleton to whichever state replaces it. */
+const BACK_YOU = { href: "/you", label: "You" };
+const BACK_KEY: Record<string, string> = { "/": "Back to Today", "/boss": "Back to the boss", "/you": "Back to You" };
+/** The date's line with no date to print, so the title holds one place from the first frame to whatever replaces it. */
 const HELD = "\u00a0";
+const PAGE = "px-4 pb-[var(--nav-clear)] pt-7";
 
-/** What the read settles to: the row (or null for none) and its audio. */
-interface Stored {
-  rep: StoredRep | null;
-  audio: string | null;
-}
-
+interface Stored { rep: StoredRep | null; audio: string | null; place: ReturnType<typeof placeOf> }
+/** How long the page waits to be told which of theirs this is. The phone has usually kept the answer (lib/client-data.ts). */
+const PLACE_MS = 1500;
 /**
- * The playback link, asked for inside the same read so the page lands
- * once: a player arriving after the page would swap the numbers'
- * static filler chips for itself (RepResult's hasPlayer) a beat after
- * the reader started on them. A link that fails is no player, never a
- * failed page: the recording is still all here.
+ * The playback link is asked for in the same read, so the page lands once: a
+ * player that came after it would push the words they had started on. A link that
+ * fails is no player, never a failed page: the recording is still all here.
  */
 async function readStored(id: string): Promise<Stored> {
-  const rep = await fetchRep(id);
+  const [rep, spine] = await Promise.all([fetchRep(id), withTimeout(fetchRepSpine(), PLACE_MS).catch(() => null)]);
   const audio = rep?.audio_path ? await repAudioUrl(rep.id).catch(() => null) : null;
-  return { rep, audio };
+  return { rep, audio, place: placeOf(spine, id) };
 }
 
-/** One recording from the log, rebuilt from its stored row. */
-export default function RepDetail({
-  params,
-  searchParams,
-}: {
-  params: Promise<{ id: string }>;
-  searchParams: Promise<{ from?: string | string[] }>;
-}) {
+/** A stored row as a result. What was kept is what is shown: nothing is scored again. */
+function viewOf(rep: StoredRep): ResultView {
+  const pauses = rep.pauses ?? [];
+  const restarts = repairsFromScore(rep.dimensions?.tier1?.repairs, rep.duration_s);
+  const metrics = {
+    ...computeMetrics([], rep.duration_s),
+    durationS: rep.duration_s,
+    wpm: rep.wpm,
+    fillerCount: rep.filler_count,
+    fillersPerMin: rep.duration_s > 0 ? Math.round((rep.filler_count / (rep.duration_s / 60)) * 10) / 10 : 0,
+    fillers: rep.fillers ?? [],
+    pauses,
+    heldPauses: pauses.filter((p) => p.kind !== "beat").length,
+    composedPauses: pauses.filter((p) => p.kind === "pre").length,
+    midSentencePauses: pauses.filter((p) => p.kind === "mid").length,
+    stars: rep.stars as StarCount,
+    /* the row has no word count, so it is counted off the words */
+    substance: substance(rep.transcript),
+    /* it keeps no count of restarts either: read back from the score they made, or not said at all (the review of #502) */
+    ...(restarts ? { repairCount: restarts.repairCount, repairsPerMin: restarts.repairsPerMin, repairsAtLeast: restarts.atLeast } : {}),
+  };
+  const dims = rep.dimensions;
+  return {
+    transcript: rep.transcript,
+    words: Array.isArray(rep.words) ? rep.words : null,
+    repId: rep.id,
+    metrics,
+    tier1: dims?.tier1 ?? { pause: 0, fillers: 0, pace: 0, range: 0 },
+    anchors: dims?.anchors ?? { hedgeCount: 0, restartCount: 0 },
+    /* A stored pair shows only while it still passes the checks any pair must (#429), and a stored read keeps its text with the app's own pause labels in plain words (#484): what went well shows only the sentences that trace to a number or a quote. */
+    coach: rep.focus && dims?.tier2 ? { focus: plainRead(rep.focus), strength: tracedStrength(plainRead(rep.strength ?? "")), supply: shownSupply(rep.supply, rep.transcript), coachLine: "", dimensions: dims.tier2 } : null,
+    ethosIndex: rep.ethos_index,
+    accuracy: rep.accuracy,
+    capped: dims?.capped === true,
+    day: dayKey(new Date(rep.created_at)) === dayKey(new Date()) ? "today" : "that day",
+    /* The row's own word for it (0037) where it carries one; otherwise the rule the server wrote it by. One with an Ethos score was scorable whatever its words. */
+    scorable: rep.scorable ?? (rep.ethos_index !== null || isScorable(metrics.substance)),
+  };
+}
+
+/** One recording from the Log: the groove it is, what it came to, the words to press and hear, and every number. */
+export default function RepDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string | string[] }> }) {
   const { id } = use(params);
   const { from } = use(searchParams);
-  const back = from === "today" ? BACK_TODAY : from === "boss" ? BACK_BOSS : BACK;
+  const router = useRouter();
+  const back = from === "today" ? BACK_TODAY : from === "boss" ? BACK_BOSS : from === "you" ? BACK_YOU : BACK;
   const [stored, setStored] = useState<Stored | null>(null);
   const [failed, setFailed] = useState(false);
-  /** The plan: null until the profile answers, and on a failed read.
-   *  Unknown is never free (#353): no teaser and no paywall over it. */
+  /** The plan: null until the profile answers. Unknown is never free (#353): no door and no paywall over it. */
   const [premium, setPremium] = useState<boolean | null>(null);
-  /** The plan's read failed: unknown for good, drawn unlocked, never walled. */
+  /** Its read failed: unknown for good, drawn open, never walled. */
   const [planFailed, setPlanFailed] = useState(false);
   const [paywall, setPaywall] = useState<PaywallAsk | null>(null);
-  /* The recording's one audio element (#424): Hear it back, a word's
-     "Said at" (#411) and the Pause row's moments play through it. */
   const take = useTakeAudio(stored?.audio ?? null, stored?.rep?.duration_s ?? 0);
-  /* Tester mode (docs/testers.md): a tester can answer, or change, the
-     match question about any recording here, after the live results. */
+  /* A friend testing the scores can answer, or change, the question about any recording here. */
   const tester = useTester();
-  // Back from the paywall's account doors or Checkout's back arrow
-  // (paywall=1): the sheet opens again where it was.
+  /* back from the paywall's account doors or Checkout's back arrow: the sheet opens again where it was */
   usePaywallReturn(() => setPaywall({ reason: "Premium" }));
 
-  /*
-   * log-12: a failed read and a missing row are different screens. The
-   * catch used to send both to "Recording not found.", which tells
-   * someone on a dead connection that the recording is gone. Through
-   * `readable`, the 8s ceiling applies too, so a read that never
-   * answers ends in the retry instead of a shimmer.
-   */
+  /* A read that failed and a row that is not there are different screens (log-12), and one that never answers ends in the retry. */
   const load = useCallback(async () => {
     setFailed(false);
     setStored(null);
@@ -110,17 +145,42 @@ export default function RepDetail({
     if (read.ok) setStored(read.data);
     else setFailed(true);
   }, [id]);
+  useEffect(() => {
+    void load();
+    fetchProfile().then((p) => setPremium(p?.premium ?? false)).catch(() => setPlanFailed(true));
+  }, [load]);
 
-  /* Opened from Today's Answer (#402): the question comes into view once
-     it has mounted, which is once the row and the tester state are read.
-     It sits at the page's foot, so it is brought to the bottom of the
-     screen, its scroll margin keeping the answers clear of the edge.
-     Centring it was impossible, and the page arrives mid-push: while the
-     incoming screen still stands 24px to the right, a phone can lay the
-     page out wider (and so taller) for a few frames, and a scroll made
-     then left Too low, About right and Too high under the screen's edge.
-     So for a moment it is brought back whenever it hangs below the edge,
-     until the reader moves the page themselves. */
+  /*
+   * Deleted is off every screen at once, written down (lib/going.ts), and offered back here for
+   * a few seconds. It goes when the offer does, or when they leave it standing: another page, or
+   * the phone put away, which may be the last this page ever hears. An answer that comes once
+   * they are somewhere else moves nobody: a no is the strip's to say then (components/DeleteOwed.tsx).
+   */
+  const [gone, setGone] = useState<"offered" | "going" | null>(null);
+  const [stays, setStays] = useState<string | null>(null);
+  const here = useRef(false);
+  const online = useOnline();
+  const finish = useRef(async () => {});
+  finish.current = async () => {
+    if (gone !== "offered") return;
+    setGone("going");
+    const r = await deleteRecording(id);
+    /* with no internet the Log may not open, and what stands here is what they need to know */
+    if (r.ok || r.owed) return here.current && navigator.onLine !== false ? router.replace(back.href) : undefined;
+    if (!here.current) return refuse(id);
+    setGone(null);
+    setStays(r.error);
+  };
+  useEffect(() => {
+    here.current = true;
+    const leave = () => void finish.current();
+    const away = () => { if (document.visibilityState === "hidden") leave(); };
+    window.addEventListener("pagehide", leave);
+    document.addEventListener("visibilitychange", away);
+    return () => { here.current = false; window.removeEventListener("pagehide", leave); document.removeEventListener("visibilitychange", away); leave(); };
+  }, [id]);
+
+  /* Opened from Today's Answer (#402): the question comes into view once it is there, and is brought back whenever the arriving page moves it, until they move the page themselves. */
   useEffect(() => {
     if (!stored?.rep || tester === undefined || window.location.hash !== "#match") return;
     const match = document.getElementById("match");
@@ -137,383 +197,115 @@ export default function RepDetail({
       frame = requestAnimationFrame(settle);
     };
     frame = requestAnimationFrame(settle);
-    const mine = () => {
-      held = false;
-    };
+    const mine = () => { held = false; };
     const events = ["touchstart", "wheel", "keydown", "pointerdown"] as const;
     for (const e of events) window.addEventListener(e, mine, { passive: true });
-    return () => {
-      cancelAnimationFrame(frame);
-      for (const e of events) window.removeEventListener(e, mine);
-    };
+    return () => { cancelAnimationFrame(frame); for (const e of events) window.removeEventListener(e, mine); };
   }, [stored, tester]);
 
-  useEffect(() => {
-    void load();
-    fetchProfile()
-      .then((p) => setPremium(p?.premium ?? false))
-      .catch(() => setPlanFailed(true));
-  }, [load]);
+  const rep = stored?.rep ?? null;
+  const view = useMemo(() => (rep ? viewOf(rep) : null), [rep]);
+  const heavy = useMemo(() => needsSupport(rep?.transcript), [rep]);
+  /* a boss they beat is cut in gold, as it is on their record; over words the support line came up for nothing was won */
+  const beaten = !heavy && !!stored?.place?.beaten;
+  const groove = useMemo(() => (rep ? grooveFor({ ...rep, beaten }) : null), [rep, beaten]);
 
-  if (failed) {
-    return (
-      <main className="px-4 pb-[var(--nav-clear)] pt-7">
-        <ScreenHeader title="Recording" eyebrow={HELD} back={back} />
-        <ErrorState
-          className="mt-4"
-          {...readFailure("This recording")}
-          onRetry={() => void load()}
-        />
-      </main>
-    );
-  }
-
+  if (failed) return <main className={PAGE}><ScreenHeader title="Recording" eyebrow={HELD} back={back} /><ErrorState className="mt-4" {...readFailure("This recording")} onRetry={() => void load()} /></main>;
   if (stored === null) {
     return (
-      <main className="px-4 pb-[var(--nav-clear)] pt-7">
-        {/* The header is drawn for real, so the way back works while
-            the read is in flight; only the date waits. "Recording" is
-            what every recording is until its row says which. */}
-        <ScreenHeader
-          title="Recording"
-          back={back}
-          eyebrow={
-            <span className="block py-1">
-              <Skeleton className="h-3 w-36" />
-            </span>
-          }
-        />
-        <RecordingSkeleton />
+      <main className={PAGE}>
+        {/* The header is drawn for real, so the way back works while it reads. */}
+        <ScreenHeader title="Recording" back={back} eyebrow={<span className="block py-1"><Skeleton className="h-3 w-36" /></span>} />
+        <Bones />
       </main>
     );
   }
-
-  const { rep, audio } = stored;
-
-  if (!rep) {
+  if (!rep || !view || !groove) {
     return (
-      <main className="px-4 pb-[var(--nav-clear)] pt-7">
-        <ScreenHeader title="Recording" eyebrow={HELD} back={back} />
-        <p className="font-display mt-4 text-row">This recording isn&apos;t in your Log</p>
+      <main className="whole-page" data-missing="">
+        <h1 className="large-title">That one isn’t here</h1>
+        <p className="mt-2 text-read text-ink-2" style={{ textWrap: "balance" }}>It may have been deleted, or be on another account.</p>
+        <OnKey pose="asleep" size="min(400px, 100%)" className="mt-auto pt-4"><KeyLink href={back.href}>{BACK_KEY[back.href] ?? "Back to the Log"}</KeyLink></OnKey>
+      </main>
+    );
+  }
+  if (gone) {
+    return (
+      <main className={`flex min-h-dvh flex-col ${PAGE}`} data-deleted="">
+        <ScreenHeader title="Deleted" eyebrow={HELD} back={back} />
+        <p className="text-read mt-2 text-ink-2" style={{ textWrap: "pretty" }}>Its words, its numbers and its groove go with it, and so does the day if it was the only one. What you earned for it stays.{online ? null : " You’re offline, so our copy goes when you’re back."}</p>
+        {/* the line it was, with nobody's voice in it */}
+        <div className="flex flex-1 flex-col justify-center pb-24" aria-hidden="true">
+          <div className="relative z-[1] flex justify-end pr-1" style={{ marginBottom: -23 }}><Demos pose="neutral" size="min(150px, 19dvh)" /></div>
+          <Line bars={[]} to={0} height={40} />
+        </div>
+        {gone === "offered" ? <UndoToast message="Recording deleted" onUndo={() => { stopGoing(id); setGone(null); }} onDone={() => void finish.current()} /> : null}
       </main>
     );
   }
 
-  // Stored rows keep the derived fields; the metric shape is rebuilt
-  // from what was saved rather than recomputed from audio.
-  const metrics = {
-    ...computeMetrics([], rep.duration_s),
-    durationS: rep.duration_s,
-    wpm: rep.wpm,
-    fillerCount: rep.filler_count,
-    /* One decimal, as the results print it ("6.7 a minute"; it read 6.67). */
-    fillersPerMin:
-      rep.duration_s > 0
-        ? Math.round((rep.filler_count / (rep.duration_s / 60)) * 10) / 10
-        : 0,
-    fillers: rep.fillers ?? [],
-    pauses: rep.pauses ?? [],
-    heldPauses: (rep.pauses ?? []).filter((p) => p.kind !== "beat").length,
-    composedPauses: (rep.pauses ?? []).filter((p) => p.kind === "pre").length,
-    midSentencePauses: (rep.pauses ?? []).filter((p) => p.kind === "mid")
-      .length,
-    stars: rep.stars as StarCount,
-    // Length and variety, from the stored words: the row has no word
-    // count column and the screen printed "0 words" over the transcript.
-    substance: substance(rep.transcript),
-    // Sentence restarts, read back from the stored score: the row keeps
-    // no count, and a count of 0 here put "No sentence restarts" under
-    // every score (the review of #502).
-    ...(() => {
-      const r = repairsFromScore(rep.dimensions?.tier1?.repairs, rep.duration_s);
-      return r ? { repairCount: r.repairCount, repairsPerMin: r.repairsPerMin, repairsAtLeast: r.atLeast } : {};
-    })(),
-  };
-
-  const dims = rep.dimensions;
-  const view: ResultView = {
-    transcript: rep.transcript,
-    words: Array.isArray(rep.words) ? rep.words : null,
-    repId: rep.id,
-    metrics,
-    tier1: dims?.tier1 ?? { pause: 0, fillers: 0, pace: 0, range: 0 },
-    anchors: dims?.anchors ?? { hedgeCount: 0, restartCount: 0 },
-    /* The coach no longer needs an upgrade (#429): one that said none
-       keeps its Kept and its judged dimensions. A stored pair shows only
-       while it still passes the checks any pair must, so an old
-       "um" to "(pause)" stops showing. A stored read keeps its text and
-       is drawn with the app's own pause labels in plain words (#484,
-       lib/plain-read.ts): "7 mid-sentence pauses against 1 composed
-       pause." reads "You paused mid-sentence 7 times and between
-       sentences once.", and what went well shows only its sentences
-       that trace to a number or a quote ("0 fillers in 59 seconds.
-       Nothing filled the gaps." reads "0 fillers in 59 seconds."). */
-    coach:
-      rep.focus && dims?.tier2
-        ? {
-            focus: plainRead(rep.focus),
-            strength: tracedStrength(plainRead(rep.strength ?? "")),
-            supply: shownSupply(rep.supply, rep.transcript),
-            coachLine: "",
-            dimensions: dims.tier2,
-          }
-        : null,
-    ethosIndex: rep.ethos_index,
-    previousIndex: null,
-    accuracy: rep.accuracy,
-    capped: dims?.capped === true,
-    /*
-     * Whether it could be scored (P3, L1-06): the view never said, so a
-     * take too short to score read "Demos's read is missing" and listed
-     * five scores out of 100 the server never gave it. The row's own
-     * `scorable` (migration 0037) when it carries one; fetchRep does not
-     * select it, so otherwise the same rule the server wrote it by, the
-     * stored transcript's substance (lib/rep-substance.ts), and a take
-     * with an Ethos score was scorable whatever its words.
-     */
-    scorable: rep.scorable ?? (rep.ethos_index !== null || isScorable(metrics.substance)),
-  };
-
-  const date = new Date(rep.created_at).toLocaleDateString(undefined, {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-  });
-  const topic = topicFromLessonId(rep.lesson_id);
-  const delivery = fromRow(rep.delivery_metrics);
-  const trait = recordingTrait(rep);
-  const mods = rep.mods ?? [];
-  // M27: a lesson's practice says which lesson, and opens it.
   const practice = parsePracticeId(rep.lesson_id);
   const lesson = practice ? lessonById(practice.lessonId) : null;
-  /* What the Log's row called it (#506): the topic in this phone's pool,
-     as the recorder resolved it (#492). Under it, what was practised
-     ("Punctuate with silence", "Q&A, level 2"), unless the lesson's row
-     below says it or it would only repeat the title or the eyebrow. */
-  const topicTitle = recordingTopic(rep, poolHere());
+  const skill = skillFor(rep.lesson_id);
+  /* What the Log's row called it (#506), and under it what was practised, unless the lesson's row says it or it would only repeat the title. */
+  const title = recordingTopic(rep, poolHere());
   const name = recordingName(rep);
-  const practisedLine =
-    lesson || name === topicTitle || name === "Recording" ? null : name;
-
+  const delivery = fromRow(rep.delivery_metrics);
+  /* the verdict on a round of Hostile Q&A is filed on its opening */
+  const round = hostileRecordOf(rep.round);
+  const mods = rep.mods ?? [];
+  const upsell = () => setPaywall({ reason: "Delivery readout · premium", headline: "See what the camera measured", first: "video" });
+  const goes = () => { take.pause(); setStays(null); beginGoing(id, rep.client_id ?? null, rep); setGone("offered"); window.scrollTo(0, 0); };
   return (
-    /* The tab bar stays on this page, Log lit (#442): the foot clears it. */
-    <main className="px-4 pb-[var(--nav-clear)] pt-7">
-      {/* log-3: the screen names the recording the Log row named, with
-          the date over it, and its way back stays in the bar from the
-          transcript down. Since #506 the row names what was talked
-          about, so the page does too (a tap lands on the thing tapped);
-          what it was practising is the line under it, or the lesson's
-          own row below for a lesson's practice. The eyebrow is the date
-          alone: a boss's practised line is its one name, "Weekly boss"
-          (#494 review), so ", boss" after the date said it twice. */}
-      <ScreenHeader
-        eyebrow={date}
-        title={topicTitle}
-        subtitle={practisedLine ?? undefined}
-        back={back}
-      />
-
-      {/* The trait it practised (M11) and what made it harder, as the
-          chips they are, one height in one row. A recording that
-          practised no one trait wears no colour. */}
-      {(trait || mods.length > 0) && (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          {trait && <TraitChip trait={trait} size="sm" />}
-          {mods.map((m) => (
-            <span
-              key={m}
-              className="font-display inline-flex h-[22px] items-center rounded-full bg-well px-2 text-caption font-bold leading-none text-ink"
-            >
-              {modById(m)?.name ?? m}
-            </span>
-          ))}
-          {/* What the difficulty multiplied, on a take that paid: a take
-              with no star pays no XP at any multiplier (#510). */}
-          {mods.length > 0 && rep.stars > 0 && (
-            <span className="ml-0.5 text-caption font-semibold text-ink-2">
-              ×{rep.xp_multiplier} XP
-            </span>
-          )}
-        </div>
-      )}
-
-      {/* The lesson it belongs to, one bare row with no card (Imprint's
-          lesson sheet, "Featured in"): the art at 40, the lesson over
-          the practice, the row's chevron. The glyph on its family's
-          tile, as Lessons stands it (#559). */}
-      {lesson && practice && (
-        <Link
-          href={`/lessons/${lesson.id}`}
-          className="press-row -mx-2 mt-3 flex min-h-11 items-center gap-3.5 rounded-control px-2 py-1.5"
-        >
-          <span
-            aria-hidden
-            data-trait={lesson.trait}
-            className="lesson-tile relative size-10 shrink-0 rounded-[8px]"
-          >
-            <LessonGlyph src={lesson.art} className="absolute inset-[18%]" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="font-display block truncate text-row">
-              {lesson.title}
-            </span>
-            <span className="block text-caption text-ink-2">
-              Practice {practice.practice} of {lesson.practices.length}
-            </span>
-          </span>
-          <Disclosure />
-        </Link>
-      )}
-
+    /* The tab bar stays, with the Log lit (#442). */
+    <main className={PAGE} data-stored="">
+      <ScreenHeader eyebrow={new Date(rep.created_at).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })} title={curly(title)} subtitle={lesson || name === title || name === "Recording" ? undefined : curly(name)} back={back} />
+      {/* What made it harder, and what that multiplied on one that paid (#510). */}
+      {mods.length ? <p className="num-note" style={{ marginTop: 4 }}>{mods.map((m) => modById(m)?.name ?? m).join(", ")}{rep.stars > 0 && !heavy ? `. ×${rep.xp_multiplier} XP` : ""}</p> : null}
       {take.element}
       <RepResult
         result={view}
-        topic={topic}
-        player={
-          audio ? (
-            <AudioScrubber
-              take={take}
-              durationS={rep.duration_s}
-              fillers={rep.fillers ?? []}
-              pauses={rep.pauses ?? []}
-            />
-          ) : undefined
-        }
-        hasPlayer={!!audio}
-        onPlay={(t) => take.play(t)}
-        /* The Pause row's moments play from the stored audio (#424). */
+        topic={topicFromLessonId(rep.lesson_id)}
         take={take}
-        /* Where its pair now is (#507), with this recording as the way back. */
-        sayDoor={
-          <Link
-            href={`/say?from=${encodeURIComponent(`/rep/${rep.id}`)}`}
-            data-say-door
-            className="press-row -mx-2 mt-2 flex min-h-11 items-center justify-between gap-3 rounded-control px-2 text-link text-ink"
-          >
-            <span>Saved to Say it better</span>
-            <Disclosure />
-          </Link>
+        best={!!stored.place?.best}
+        beaten={beaten}
+        verdict={round ? <StoredVerdict record={round} id={rep.id} /> : null}
+        beside={view.scorable ? <OneGroove groove={groove} no={stored.place?.no} best={!heavy && stored.place?.best} size="min(132px, 33vw)" label={`Its groove, ${clock(rep.duration_s)}${groove.nicks.length ? `, with ${groove.nicks.length} white mark${groove.nicks.length === 1 ? "" : "s"}` : ""}`}><b style={{ font: "800 16cqw/1 var(--font-lexend)", letterSpacing: "-0.005em" }}>{clock(rep.duration_s)}</b></OneGroove> : null}
+        player={stored.audio ? <AudioScrubber take={take} durationS={rep.duration_s} fillers={heavy ? [] : rep.fillers ?? []} pauses={rep.pauses ?? []} bars={resultLine([], groove)} /> : null}
+        sayDoor={<Link href={`/say?from=${encodeURIComponent(`/rep/${rep.id}`)}`} data-say-door="" className="text-link" style={{ display: "inline-block", marginTop: 6 }}>Saved to Say it better</Link>}
+        camera={
+          /* The clip lived in the tab that made it and nowhere else: what is left is its numbers and its moments. */
+          !delivery ? null : premium === null && !planFailed ? (
+            <SkeletonRegion label="Loading what the camera saw"><Skeleton className="h-7 w-48" /><Skeleton className="mt-3 h-24 w-full" /></SkeletonRegion>
+          ) : <PresenceCard metrics={delivery} moments={rep.delivery_moments ?? []} premium={premium !== false} videoUrl={null} onUpgrade={upsell} />
         }
       />
-
-      {/*
-       * Presence, if this recording was made on camera. There is no
-       * playback here and there never will be: the clip existed in the
-       * tab that recorded it and nowhere else. What survives is the five
-       * numbers and the timestamps.
-       */}
-      {delivery && premium === null && !planFailed && (
-        <SkeletonRegion
-          label="Loading what the camera measured"
-          className="mt-7 border-t border-edge pt-4"
-        >
-          <Skeleton className="h-7 w-40" />
-          <Skeleton className="mt-3 h-24 w-full" />
-        </SkeletonRegion>
-      )}
-      {delivery && (premium !== null || planFailed) && (
-        <div className="mt-7 border-t border-edge pt-4">
-          <PresenceScore
-            score={delivery.presenceScore}
-            previous={null}
-            premium={premium !== false}
-            onUpgrade={() =>
-              setPaywall({
-                reason: "Presence · premium",
-                headline: "See what the camera measured",
-              })
-            }
-          />
-          <PresenceDetail
-            metrics={delivery}
-            moments={rep.delivery_moments ?? []}
-            premium={premium !== false}
-            videoUrl={null}
-            onUpgrade={() =>
-              setPaywall({
-                reason: "Delivery readout · premium",
-                headline: "See what the camera measured",
-              })
-            }
-          />
-        </div>
-      )}
-
-      {/* A tester's question about this recording, at the foot, once
-          everything it is about has been read: an answer given on the
-          results opens as it was left, and one never given can be. */}
-      {rep.client_id &&
-        showsMatchCheck({ tester, scorable: rep.ethos_index !== null, clientId: rep.client_id }) && (
-          <MatchCheck
-            key={rep.client_id}
-            clientId={rep.client_id}
-            repId={rep.id}
-            scores={scoreSnapshot(storedSnapshotInput(rep), rep.presence_score, "log")}
-            className="mt-7 border-t border-edge pt-4"
-          />
-        )}
-      {/* A tester on an older consent: where the question would be, that
-          testing is paused, and agreeing comes back here (review D1). */}
-      {pausedTester(tester) && rep.ethos_index !== null && (
-        <TesterPaused back={`/rep/${rep.id}`} className="mt-7 border-t border-edge pt-4" />
-      )}
-
-      {paywall && (
-        <Paywall
-          reason={paywall.reason}
-          headline={paywall.headline}
-          onClose={() => setPaywall(null)}
-        />
-      )}
+      {/* The practice it was, to do again: never under words like those. */}
+      {lesson && practice && !heavy ? <div style={{ marginTop: 22 }}><LinkRow href={withFrom(`/lessons/${lesson.id}`, "log")} label={lesson.title} note={`${skill ? `${skillOf(skill).name}, p` : "P"}ractice ${practice.practice} of ${lesson.practices.length}`} /></div> : null}
+      {/* A friend's question about this one, once everything it is about has been read. */}
+      {!heavy && rep.client_id && showsMatchCheck({ tester, scorable: rep.ethos_index !== null, clientId: rep.client_id }) ? <MatchCheck key={rep.client_id} clientId={rep.client_id} repId={rep.id} scores={scoreSnapshot(storedSnapshotInput(rep), rep.presence_score, "log")} className="mt-7" /> : null}
+      {!heavy && pausedTester(tester) && rep.ethos_index !== null ? <TesterPaused back={`/rep/${rep.id}`} className="mt-7" /> : null}
+      <div style={{ marginTop: 34 }}>
+        {stays ? <ErrorLine onRetry={goes} className="mb-3">{stays}</ErrorLine> : null}
+        <Key tone="plain" danger data-delete="" onClick={goes}>Delete this recording</Key>
+      </div>
+      {paywall ? <Paywall {...paywall} onClose={() => setPaywall(null)} /> : null}
     </main>
   );
 }
 
-/**
- * The stored recording while its row is in flight, shaped to what
- * replaces it (PRINCIPLES 8): the trait chip, the 56px hero with its
- * label and stars, Demos at 112 beside his bubble, then the dimensions
- * head, the rows' headline and the rows' card, the way RepResult draws
- * them now (#458, #471, #484: no level-up line under the hero, no line
- * under the head, no foot under the rows).
- */
-function RecordingSkeleton() {
+/** Its shape while the row is on its way: the stars, the number and the groove, then the player and the words. */
+function Bones() {
   return (
     <SkeletonRegion label="Loading this recording">
-      <Skeleton className="mt-2 h-[22px] w-16" rounded="rounded-full" />
-      <div className="mt-5 flex items-center gap-3.5">
-        <Skeleton className="h-14 w-28" />
-        <Skeleton className="h-4 w-28" />
-        <Skeleton className="ml-auto h-5 w-[74px]" />
+      <div className="flex items-start justify-between" style={{ marginTop: 18 }}>
+        <div><Skeleton className="h-[34px] w-[112px]" /><Skeleton className="mt-3 h-[76px] w-[168px]" /><Skeleton className="mt-3 h-4 w-44" /></div>
+        <Skeleton className="size-[min(132px,33vw)]" rounded="rounded-full" />
       </div>
-      <div className="mt-7 flex items-start gap-3">
-        <Skeleton className="size-28 shrink-0" rounded="rounded-full" />
-        <Skeleton className="h-20 flex-1" rounded="rounded-card" />
-      </div>
-      {/* "Your scores" (#484: no caption under it any more), the
-          rows' headline in two lines of body, then the nine rows out of
-          100 with no foot, at DimensionList's height (576 at 390, 375
-          and 320 with no row open). */}
-      <Line className="section-head mt-7" width="w-44" />
-      <div className="mt-3">
-        <Line className="text-body" width="w-full" />
-        <Line className="text-body" width="w-48" />
-      </div>
-      <Skeleton className="mt-3 h-[576px] w-full" rounded="rounded-card" />
+      <Skeleton className="mt-9 h-6 w-36" />
+      <Skeleton className="mt-6 h-[50px] w-full" />
+      <Skeleton className="mt-12 h-6 w-36" />
+      {[94, 86, 97, 78, 91, 54].map((w, i) => <span key={i} className="block" style={{ width: `${w}%` }}><Skeleton className="mt-3.5 h-4 w-full" /></span>)}
     </SkeletonRegion>
-  );
-}
-
-/**
- * One line of type at its role's own height, the words invisible and a
- * bar where they would be, so the line that replaces it is the same
- * height to the pixel (the Log's score card skeleton does the same).
- */
-function Line({ className, width }: { className: string; width: string }) {
-  return (
-    <div className={`relative ${className}`}>
-      <span className="invisible">Ag</span>
-      <Skeleton className={`absolute inset-y-[22%] left-0 ${width}`} />
-    </div>
   );
 }

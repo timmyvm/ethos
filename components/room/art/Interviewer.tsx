@@ -18,7 +18,7 @@ import s from "./room.module.css";
 
 export type Mood = "idle" | "listening" | "unimpressed" | "verdict";
 
-export const OFFSET_X = -80;
+const OFFSET_X = -80;
 
 const C = {
   suit: "#2f3b72",

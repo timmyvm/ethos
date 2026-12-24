@@ -1,0 +1,389 @@
+import { readFileSync } from "node:fs";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { describe, expect, it } from "vitest";
+import { StoredVerdict } from "@/components/hostile/StoredVerdict";
+import { ANSWER_SECONDS, HOSTILE_FREE_ROUNDS, HOSTILE_ROUNDS, TAKE_SECONDS, hostileRecord, type HostileVerdict } from "./hostile";
+import {
+  AI_QUESTION,
+  ANSWER_WITH,
+  MAIL_WHERE,
+  SIDES,
+  TAKE_A_SIDE,
+  WAIT_LONG_MS,
+  WAIT_STEP_MS,
+  WORN_OUT,
+  leaveRound,
+  nextTime,
+  noVerdict,
+  notEnough,
+  notSent,
+  noteMoment,
+  notesOf,
+  openWith,
+  openingLine,
+  otherSide,
+  outcome,
+  overKey,
+  quoteOf,
+  sayingSize,
+  stoppedShort,
+  takesOther,
+  thinks,
+  tug,
+  turnName,
+  turnPlace,
+  turnSeconds,
+  turnedAway,
+  whereSaid,
+} from "./hostile-view";
+
+const PAGE = { href: "/games", label: "Games" };
+const NOW = new Date("2026-12-23T09:00:00");
+const clock = (d: Date) => `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+const over = (p: Partial<Parameters<typeof overKey>[0]> = {}) => overKey({ waiting: false, blocked: false, next: null, online: true, turn: 0, side: "for", ...p });
+
+describe("the sides", () => {
+  it("he takes the one that is left", () => {
+    expect(SIDES.map((s) => s.value)).toEqual(["for", "against"]);
+    expect(otherSide("for")).toBe("against");
+    expect(otherSide("against")).toBe("for");
+    expect(takesOther("for")).toBe("Then I’m against it. I’ll push back twice.");
+    expect(takesOther("against")).toBe("Then I’m for it. I’ll push back twice.");
+    expect(openWith("against")).toBe("You’re against it. Say so, then say why.");
+  });
+
+  it("says how many times he pushes from the round's own shape", () => {
+    expect(HOSTILE_ROUNDS).toBe(2);
+    expect(takesOther("for")).toContain("twice");
+  });
+
+  it("gives the opening a minute and each answer forty five seconds", () => {
+    expect([turnSeconds(0), turnSeconds(1), turnSeconds(2)]).toEqual([TAKE_SECONDS, ANSWER_SECONDS, ANSWER_SECONDS]);
+    expect([turnName(0), turnName(1), turnName(2)]).toEqual(["Your opening", "Answer 1 of 2", "Answer 2 of 2"]);
+    expect([turnPlace(0), turnPlace(1), turnPlace(2)]).toEqual(["your opening", "your first answer", "your second answer"]);
+  });
+});
+
+describe("the one line over the key", () => {
+  it("is the first of them that is true", () => {
+    expect(over({ waiting: true, blocked: true, next: "at 9:00 pm", online: false, side: null }).kind).toBe("wait");
+    expect(over({ blocked: true, next: "at 9:00 pm", online: false, side: null }).kind).toBe("blocked");
+    expect(over({ next: "at 9:00 pm", online: false, side: null }).kind).toBe("spent");
+    expect(over({ online: false, side: null }).kind).toBe("offline");
+    expect(over({ side: null }).kind).toBe("side");
+    expect(over().kind).toBe("talk");
+  });
+
+  it("asks for a side before there is one, and only for the opening", () => {
+    /* the line under the claim has asked for one, and is not said again over a key that is down */
+    expect(over({ side: null })).toEqual({ kind: "side", text: "" });
+    expect(TAKE_A_SIDE).toMatch(/^Take a side\./);
+    expect(over({ side: null, turn: 1 }).text).toBe("Talk for 45 seconds");
+    expect(over().text).toBe("Talk for a minute");
+  });
+
+  it("says when the next round opens, in the words the rest of the app says it in", () => {
+    expect(over({ next: "at 10:58 pm" }).text).toBe("Next round at 10:58 pm");
+    expect(over({ next: "tomorrow at 7:10 am" }).text).toBe("Next round tomorrow at 7:10 am");
+  });
+
+  /* A round cannot start without him, and one that has can still be talked into: what is said is kept. */
+  it("offline, stops a round starting and never stops an answer", () => {
+    expect(over({ online: false }).text).toBe("I need the internet to argue");
+    expect(over({ online: false, turn: 1 }).text).toMatch(/kept here and sent/);
+  });
+});
+
+describe("a round that comes to nothing", () => {
+  it("counts the rounds he is worn out by from the free plan's own number", () => {
+    expect(HOSTILE_FREE_ROUNDS).toBe(3);
+    expect(WORN_OUT).toBe("3 rounds down.\nI need a lie down.");
+  });
+
+  it("one turned away is still here, and goes when a round opens", () => {
+    expect(turnedAway(42)).toBe("I never heard your 0:42. Keep this screen open and I’ll hear it when I’m up.");
+    /* and the page keeps it, plays it, and sends it then, whether the day came round or they no longer count their rounds */
+    const page = readFileSync("app/hostile/page.tsx", "utf8");
+    expect(page).toMatch(/setAway\(rec\)/);
+    expect(page).toMatch(/<PlayTake audioUrl=\{away\.url\}/);
+    expect(page).toMatch(/if \(away && !spent\) goes\.current\(\);/);
+    expect(page.match(/void submit\(away\)/g)).toHaveLength(1);
+  });
+
+  it("stopped before there was anything to hear: nothing was sent", () => {
+    expect(stoppedShort(1.2, 0)).toEqual({ title: "Stopped at 0:01", line: "Nothing was sent, and you keep the round." });
+    expect(stoppedShort(0.3, 1)).toEqual({ title: "Stopped at 0:01", line: "Nothing was sent. The question stands." });
+  });
+
+  it("too few words is not the mic, and no words is", () => {
+    expect(notEnough({ words: 3, seconds: 9, turn: 0 })).toEqual({ title: "Only 3 words", line: "Not enough to argue with. You keep the round.", nothing: false });
+    expect(notEnough({ words: 1, seconds: 9, turn: 2 })).toEqual({ title: "Only 1 word", line: "Not enough for an answer. The question stands.", nothing: false });
+    const silent = notEnough({ words: 0, seconds: 9, turn: 0 });
+    expect(silent.nothing).toBe(true);
+    expect(silent.title).toBe("9 seconds of nothing");
+    /* the server that did not count them is not a mic that heard nothing */
+    expect(notEnough({ words: null, seconds: 9, turn: 0 })).toMatchObject({ title: "Too few words", nothing: false });
+  });
+});
+
+describe("while he thinks", () => {
+  const at = (ms: number, about: "question" | "verdict" = "question", lost: { at: number; why: "hidden" | "mic" } | null = null) => thinks({ about, ms, lost });
+
+  it("goes through what he is doing, stops at the last, and says how long once it has been long", () => {
+    expect(at(0)).toEqual({ title: "My turn", line: null });
+    expect(at(WAIT_STEP_MS).title).toBe("Looking for the weak spot");
+    expect(at(WAIT_STEP_MS * 2).title).toBe("Give me a second");
+    expect(at(WAIT_LONG_MS - 1).title).toBe("Give me a second");
+    expect(at(WAIT_LONG_MS + 1000)).toEqual({ title: "Still thinking", line: "0:16 so far. Keep this screen open." });
+    expect(at(80_000, "verdict")).toEqual({ title: "Still weighing it up", line: "1:20 so far. Keep this screen open." });
+  });
+
+  /* Nothing is found before it is: he says he is looking. */
+  it("never says he has found something", () => {
+    for (const about of ["question", "verdict"] as const) for (let ms = 0; ms < 30_000; ms += 500) expect(at(ms, about).title).not.toMatch(/found|got you|there it is|I see/i);
+  });
+
+  it("says first that the mic went, and that what came before it is here", () => {
+    expect(at(0, "question", { at: 23, why: "mic" })).toEqual({ title: "The mic cut out at 0:23", line: "I have everything before that." });
+    expect(at(WAIT_STEP_MS, "question", { at: 23, why: "mic" }).title).toBe("Looking for the weak spot");
+  });
+});
+
+describe("one that did not go", () => {
+  const send = (p: Partial<Parameters<typeof notSent>[0]> = {}) => notSent({ status: 500, data: { error: "x" }, online: true, now: NOW, seconds: 41, clock, leave: PAGE, ...p });
+
+  it("offline: it is on this screen and goes by itself, so there is nothing to press", () => {
+    const o = send({ status: 0, data: null, online: false });
+    expect(o.kept).toBe(true);
+    expect(o.title).toBe("Not sent yet");
+    expect(o.tap).toMatchObject({ label: "Waiting for a connection", disabled: true });
+    /* nobody to write to about their own network */
+    expect(o.links.map((l) => l.kind)).toEqual(["record"]);
+  });
+
+  it("a server that failed: send it again, record a new one, and a person to email from the right place", () => {
+    const o = send();
+    expect(o.kept).toBe(true);
+    expect(o.tap).toMatchObject({ kind: "send", label: "Send it again" });
+    expect(o.links.map((l) => l.kind)).toEqual(["record", "email"]);
+    expect(decodeURIComponent(o.links[1].href ?? "")).toContain(MAIL_WHERE.send);
+  });
+
+  it("a limit says when, and it is sent then", () => {
+    const o = send({ status: 429, data: { error: "That’s a lot of practice in one hour. It opens again in about 40 minutes.", retryAfterS: 2400 } });
+    expect(o.sendsAt?.getTime()).toBe(NOW.getTime() + 2_400_000);
+    expect(o.tap).toMatchObject({ label: "Sends at 9:40", disabled: true });
+    /* a new one would be turned away as well */
+    expect(o.links).toEqual([]);
+  });
+
+  it("no room for somebody without an account: the way on is one, and the way there asks first, because this is nowhere else", () => {
+    const o = send({ status: 429, data: { guestFull: true, error: "Ethos is full of guests right now.", retryAfterS: 600 } });
+    expect(o.tap).toMatchObject({ kind: "go", href: "/signup" });
+    expect(o.links).toEqual([]);
+    /* and it is not lost if they would rather wait */
+    expect(o.body).toBe("Ethos is full of guests right now. It’s only on this screen, so keep it open. It sends at 9:10.");
+    expect(o.sendsAt?.getTime()).toBe(NOW.getTime() + 600_000);
+    const page = readFileSync("app/hostile/page.tsx", "utf8");
+    expect(page).toMatch(/const door = keep\.tap\.kind === "go" \? keep\.tap\.href : undefined;/);
+    expect(page).toMatch(/onTap=\{\(\) => \(door \? wayOut\(door\) : again\(\)\)\}/);
+  });
+
+  it("is set with real quote marks, like everything else on the screen", () => {
+    for (const o of [send(), send({ status: 0, data: null, online: false }), send({ status: 0, data: null }), send({ status: 429, data: { retryAfterS: 60 } }), send({ status: 400 }), send({ status: 503 })]) expect(`${o.title} ${o.body}`).not.toMatch(/'/);
+  });
+
+  it("never says it is on the phone for later: one of these is on this screen and nowhere else", () => {
+    for (const o of [send(), send({ status: 0, data: null, online: false }), send({ status: 429, data: { retryAfterS: 60 } }), send({ status: 503 })]) {
+      expect(o.held).toBe(false);
+      expect(`${o.title} ${o.body}`).not.toMatch(/on this phone|in your Log|when you come back/i);
+    }
+  });
+
+  it("the verdict: every recording is with him, so it is only asked for again", () => {
+    const on = noVerdict({ online: true });
+    expect(on).toMatchObject({ kept: true, title: "The verdict didn’t come back", tap: { kind: "send", label: "Get the verdict", disabled: false } });
+    expect(on.links.map((l) => l.kind)).toEqual(["email"]);
+    expect(decodeURIComponent(on.links[0].href ?? "")).toContain(MAIL_WHERE.verdict);
+    const later = noVerdict({ online: true, status: 429, data: { error: "That’s a lot of practice in one hour.", retryAfterS: 2400 }, now: NOW, clock });
+    expect(later).toMatchObject({ kept: true, body: "That’s a lot of practice in one hour. Keep this screen open and it comes at 9:40.", tap: { label: "Comes at 9:40", disabled: true }, links: [] });
+    expect(later.sendsAt?.getTime()).toBe(NOW.getTime() + 2_400_000);
+    const off = noVerdict({ online: false });
+    expect(off.tap).toMatchObject({ label: "Waiting for a connection", disabled: true });
+    expect(off.links).toEqual([]);
+  });
+});
+
+describe("leaving", () => {
+  const go = (p: Partial<Parameters<typeof leaveRound>[0]> = {}) => leaveRound({ turn: 0, at: "live", counted: true, inLog: null, ...p });
+
+  it("an opening goes and the round is kept, until it is on its way to him", () => {
+    expect(go()).toEqual({ title: "Leave this one?", line: "This recording goes. You keep the round.", stay: "Keep talking" });
+    expect(go({ at: "kept" }).line).toBe("It’s only on this screen, so it goes. You keep the round.");
+    expect(go({ at: "sending" }).line).toBe("This recording goes. He’s reading it now, so the round is used.");
+  });
+
+  it("later, the round is used and the opening is safe if it is", () => {
+    expect(go({ turn: 1, at: "his", inLog: true }).line).toBe("You’d go without a verdict, and the round is used. Your opening stays in your Log.");
+    expect(go({ turn: 1, at: "his", inLog: null }).line).toBe("You’d go without a verdict, and the round is used. Your opening still goes to your Log.");
+    /* and says nothing about it when it did not get there */
+    expect(go({ turn: 2, at: "live", inLog: false })).toEqual({ title: "Leave this round?", line: "You’d go without a verdict, and the round is used.", stay: "Keep talking" });
+  });
+
+  it("never talks about rounds to somebody who is not counting them", () => {
+    for (const at of ["live", "sending", "kept", "his"] as const) for (const turn of [0, 1, 2]) for (const inLog of [true, false, null]) {
+      expect(go({ counted: false, at, turn, inLog }).line).not.toMatch(/used|keep the round/);
+    }
+    expect(go({ counted: false, turn: 1, at: "his", inLog: true }).line).toBe("You’d go without a verdict. Your opening stays in your Log.");
+  });
+});
+
+/* ---------------------------------------------------------- the verdict */
+const said = [
+  { transcript: "I think remote work makes teams worse because juniors learn by osmosis and you cannot do that on a call", seconds: 44, words: ["I", "think", "remote", "work", "makes", "teams", "worse", "because", "juniors", "learn", "by", "osmosis"].map((word, i) => ({ word, start: i * 0.5, end: i * 0.5 + 0.4 })) },
+  { transcript: "A junior hears forty conversations a week", seconds: 31 },
+  { transcript: "Fair, but writing it down is a second job", seconds: 27 },
+];
+const verdict = (over: Partial<HostileVerdict> = {}): HostileVerdict => ({
+  held: { score: 74, citedMoment: "You never let go of “juniors learn by osmosis”.", improve: "Say it once more at the very end." },
+  answered: { score: 61, citedMoment: "I asked who counted, and you went to 'writing it down is a second job'.", improve: "Give me a number, or say you do not have one." },
+  composed: { score: 68, citedMoment: "\"Fair, but\" bought you a second.", improve: "Take that pause without the word." },
+  coachLine: "You held the claim.",
+  ...over,
+});
+const held = (score: number) => outcome(verdict({ held: { ...verdict().held, score } }));
+
+describe("how it went", () => {
+  it("is won where the sound says it is, and says so in four ways", () => {
+    expect(held(70).won).toBe(true);
+    expect(held(69).won).toBe(false);
+    expect([held(100), held(95), held(94), held(70), held(69), held(50), held(49), held(0)].map((o) => o.title)).toEqual([
+      "You didn’t give an inch", "You didn’t give an inch", "You held your ground", "You held your ground",
+      "You held most of it", "You held most of it", "You gave some ground", "You gave some ground",
+    ]);
+  });
+
+  it("is never smug about one that was not held", () => {
+    for (let s = 0; s < 70; s++) expect(held(s).title).not.toMatch(/lost|beat|fail|weak|bad|easy|wrong/i);
+  });
+
+  it("the push ends exactly where the verdict says, and every move is on the line", () => {
+    for (let s = 0; s <= 100; s++) {
+      const moves = tug(s);
+      expect(moves).toHaveLength(HOSTILE_ROUNDS * 2);
+      expect(moves.at(-1)).toBe(s);
+      for (const m of moves) { expect(m).toBeGreaterThanOrEqual(0); expect(m).toBeLessThanOrEqual(100); }
+      /* he takes ground, and they take some back */
+      if (s >= 40) { expect(moves[0]).toBeLessThan(moves[1]); expect(moves[2]).toBeLessThan(moves[3]); expect(moves[2]).toBeLessThan(moves[1]); }
+    }
+  });
+});
+
+describe("his notes", () => {
+  const notes = notesOf(verdict(), said);
+
+  it("each is a number, how it went, the words it is about and where they were said", () => {
+    expect(notes.map((n) => [n.name, n.score, n.went.word])).toEqual([["Holding your side", 74, "Strong"], ["Answering the question", 61, "Okay"], ["Staying steady", 68, "Okay"]]);
+    expect(notes[0].where).toEqual({ turn: 0, at: 4, until: 5.9 });
+    expect(notes[1].where).toEqual({ turn: 2, at: null, until: null });
+    expect(notes[2].where).toEqual({ turn: 2, at: null, until: null });
+  });
+
+  it("the one thing to do is about whatever went worst, and is only one", () => {
+    expect(nextTime(notes)).toBe("Give me a number, or say you do not have one.");
+    /* a tie goes to the first of them: holding their side is what the game is */
+    const even = notesOf(verdict({ answered: { ...verdict().answered, score: 74 }, composed: { ...verdict().composed, score: 74 } }), said);
+    expect(nextTime(even)).toBe("Say it once more at the very end.");
+  });
+
+  it("plays those words where it knows the second, and the whole answer where it does not", () => {
+    const known = noteMoment({ turn: 0, at: 4, until: 5.9 }, 44);
+    expect(known).toMatchObject({ kind: "word", t: 4, clock: "0:04", label: "Hear it at 0:04 in your opening" });
+    expect(known.from).toBeLessThan(4);
+    expect(known.until).toBeGreaterThan(5.9);
+    expect(noteMoment({ turn: 0, at: 0.1, until: 43.9 }, 44)).toMatchObject({ from: 0, until: 44 });
+    expect(noteMoment({ turn: 2, at: null, until: null }, 27)).toMatchObject({ kind: "all", from: 0, until: 27, label: "Hear your second answer" });
+  });
+
+  it("says nothing about where, when nothing it quotes was said", () => {
+    expect(whereSaid("You got “a phrase nobody said” in.", said)).toBeNull();
+    expect(whereSaid("You sounded sure of it.", said)).toBeNull();
+    /* an apostrophe is not a quote */
+    expect(whereSaid("You didn't say why it's better.", said)).toBeNull();
+  });
+
+  it("finds words said again after them, and never half of a word", () => {
+    const twice = [{ transcript: "a dog and a doghouse", seconds: 5, words: ["a", "doghouse", "and", "a", "dog"].map((word, i) => ({ word, start: i, end: i + 0.5 })) }];
+    expect(whereSaid("“a dog” came late", twice)).toEqual({ turn: 0, at: 3, until: 4.5 });
+  });
+});
+
+/* The verdict was stored on the opening from the start (migration 0026) and only the Log's row ever read it. */
+describe("a round opened again from the Log", () => {
+  it("has its verdict on it, in the words his notes had, and what he asked", () => {
+    const html = renderToStaticMarkup(createElement(StoredVerdict, { record: hostileRecord("zoos", verdict(), [{ question: "Which team, exactly?", quoted: "teams" }, { question: "" }]), id: "r1" }));
+    const text = html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
+    expect(text).toContain("You held the claim.");
+    notesOf(verdict(), []).forEach((n, i) => expect(text).toContain(`${n.name} ${n.heard} ${n.next} ${n.score} ${i ? n.went.word : `of 100, ${n.went.word.toLowerCase()}`}`));
+    expect(text).toContain("What Demos asked Which team, exactly?");
+    expect(text).toMatch(/AI-generated feedback\. Report this/);
+  });
+
+  it("is on its page and on no other recording's", () => {
+    const page = readFileSync("app/rep/[id]/page.tsx", "utf8");
+    expect(page).toMatch(/const round = hostileRecordOf\(rep\.round\);/);
+    expect(page).toMatch(/verdict=\{round \? <StoredVerdict record=\{round\} id=\{rep\.id\} \/> : null\}/);
+  });
+});
+
+describe("what is written in what room", () => {
+  it("cuts a long quote of theirs between two words, and never leaves a stop or a quote mark hanging", () => {
+    expect(quoteOf("juniors learn by osmosis")).toBe("juniors learn by osmosis");
+    expect(quoteOf("“it's slower.”")).toBe("it’s slower");
+    const long = quoteOf("a junior who sits next to somebody hears forty conversations a week and picks up how a hard call goes");
+    expect(long.length).toBeLessThanOrEqual(62);
+    expect(long).toMatch(/[a-z]…$/);
+    expect("a junior who sits next to somebody hears forty conversations a week and picks up").toContain(long.slice(0, -1));
+  });
+
+  it("steps his line down as it gets longer, all the way to what the server allows", () => {
+    expect([10, 58, 59, 104, 105, 168, 169, 240].map((n) => sayingSize("x".repeat(n)))).toEqual(["l", "l", "m", "m", "s", "s", "xs", "xs"]);
+  });
+
+  it("the opening in a row: how many fillers in how long, or that it was too short", () => {
+    expect(openingLine({ fillerCount: 4, durationS: 44.2 }, true)).toEqual({ day: "4 fillers in 0:44", more: null });
+    expect(openingLine({ fillerCount: 0, durationS: 6 }, false)).toEqual({ day: "0:06", more: "too short to score" });
+  });
+});
+
+/*
+ * The copy rules, on every line this file can come to: no em dash, no straight
+ * apostrophe, no banned word, one negation at most, no full stop on a title or a key.
+ */
+describe("every line of it keeps the copy rules", () => {
+  const lines: string[] = [];
+  const titles: string[] = [];
+  for (const side of ["for", "against"] as const) lines.push(takesOther(side), openWith(side));
+  lines.push(TAKE_A_SIDE, ANSWER_WITH, AI_QUESTION, turnedAway(42), ...WORN_OUT.split("\n"));
+  for (const waiting of [true, false]) for (const blocked of [true, false]) for (const next of ["at 9:00 pm", null]) for (const online of [true, false]) for (const turn of [0, 1]) for (const side of ["for", null] as const) titles.push(overKey({ waiting, blocked, next, online, turn, side }).text.split(". ")[0]);
+  for (const turn of [0, 1, 2]) {
+    for (const s of [stoppedShort(1, turn), notEnough({ words: 3, seconds: 9, turn })]) { titles.push(s.title); lines.push(s.line); }
+    for (const at of ["live", "sending", "kept", "his"] as const) for (const counted of [true, false]) for (const inLog of [true, false, null]) { const l = leaveRound({ turn, at, counted, inLog }); titles.push(l.title, l.stay); lines.push(l.line); }
+  }
+  for (const about of ["question", "verdict"] as const) for (let ms = 0; ms < 20_000; ms += 1000) { const t = thinks({ about, ms }); titles.push(t.title); if (t.line) lines.push(t.line); }
+  for (const online of [true, false]) { const o = noVerdict({ online }); titles.push(o.title, o.tap?.label ?? ""); lines.push(o.body); }
+  for (const s of [0, 50, 70, 95]) titles.push(held(s).title);
+
+  it("says enough of them to be worth reading", () => { expect(new Set([...lines, ...titles]).size).toBeGreaterThan(40); });
+
+  for (const s of new Set([...lines, ...titles].filter(Boolean))) {
+    it(s, () => {
+      expect(s).not.toMatch(/—|'/);
+      expect(s).not.toMatch(/\b(gym|workout|drill|reps?|training|exercise|journey|unlock)\b/i);
+      expect(s).not.toMatch(/!.*!/);
+      for (const part of s.split(/(?<=\.) /)) expect((part.match(/\b(not|never|no|nothing|none|didn’t|don’t|isn’t|can’t|won’t)\b/gi) ?? []).length, part).toBeLessThanOrEqual(1);
+    });
+  }
+  it("titles and keys take no full stop", () => { for (const t of titles) expect(t, t).not.toMatch(/\.$/); });
+});

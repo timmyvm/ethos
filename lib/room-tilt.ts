@@ -19,7 +19,7 @@
 export type Tilt = { x: number; y: number };
 
 /** DeviceOrientationEvent's two angles that matter here, in degrees. */
-export type Angles = { beta: number; gamma: number };
+type Angles = { beta: number; gamma: number };
 
 export const TILT = {
   /** Degrees from the centre to the edge of the range. */

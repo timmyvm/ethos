@@ -11,12 +11,12 @@ import {
   claimOfTheDay,
   hostileAllowance,
   hostileCapLine,
-  hostileFailure,
   withinWait,
   hostileRecord,
   hostileRecordOf,
   isRepId,
   promptById,
+  roundsLeft,
   validateHostileVerdict,
   type HostileVerdict,
 } from "./hostile";
@@ -240,146 +240,50 @@ describe("the claim of the day (#478)", () => {
 });
 
 /*
- * #494, the morning tour (docs/look/tour/10-hostile-claim-390-light.png):
- * the claim card said "3 free today" beside a PREMIUM chip, on a mode
- * that is free for every plan since #478, and a line under the title
- * explained the mode a second time.
+ * Free on every plan since #478, so its first screen names no tier (#494), and
+ * says how many rounds are left in the same words as its key in Games. What the
+ * page does with a failure is lib/hostile-view.test.ts and
+ * scripts/check-hostile-failures.mjs.
  */
-describe("Hostile's lobby says the mode once and names no tier", () => {
+describe("Hostile's own page", () => {
   const page = readFileSync("app/hostile/page.tsx", "utf8");
-  const lobby = page.slice(page.indexOf('phase === "intro" && ('), page.indexOf('phase === "recording" && ('));
 
-  it("draws no Premium mark on the lobby", () => {
-    expect(lobby).not.toContain("PremiumMark");
-    expect(page).not.toMatch(/import \{ PremiumMark \}/);
+  it("draws no Premium mark, and counts the free plan's rounds in the one set of words", () => {
+    expect(page).not.toMatch(/PremiumMark/);
+    expect(page).toContain("{roundsLeft(allowance.left)}");
+    expect(page).not.toMatch(/free today|hostileCapLine/);
+    expect([roundsLeft(3), roundsLeft(1), roundsLeft(0)]).toEqual(["3 rounds left", "1 round left", "0 rounds left"]);
   });
 
-  it("keeps the title and the card's one rule, and drops the line between them", () => {
-    expect(lobby).toContain("{HOSTILE_LINE}");
-    expect(lobby).toContain("Argue either side.");
-    expect(page).not.toContain("Argue the claim, then answer Demos on what you said.");
+  /* Unknown is never none: a plan or a Log that could not be read says nothing, and the server decides. */
+  it("says a number only when it has read one", () => {
+    expect(page).toMatch(/const counted = premium === false;/);
+    expect(page).toMatch(/const allowance = rows === null \? null :/);
+    expect(page).toMatch(/counted && allowance && !worn && !blocked \?/);
   });
 
-  it("counts the free plan's rounds on the allowance meter, as the recorder counts its scores", () => {
-    expect(lobby).toContain("<AllowanceMeter");
-    expect(lobby).toContain("roundsUsed(");
-    expect(lobby).not.toMatch(/free today|hostileLeftLine|hostileCapLine/);
+  it("is the recorder's screen, and draws no second one", () => {
+    expect(page).toMatch(/import \{ Blocked, Minute, RecordKey, Said, UnderKey \} from "@\/components\/rep\/Minute";/);
+    expect(page).toMatch(/import \{ Kept \} from "@\/components\/rep\/Kept";/);
+    expect(page).toMatch(/import \{ LeaveSheet \} from "@\/components\/rep\/LeaveSheet";/);
   });
 
-  /* #494 review: with the subtitle gone, Demos at his old 264 cap left
-     114pt of bare ground under the title at 390x844 (principle 7). The
-     room is his, up to the question's own cap. */
-  it("gives the room the subtitle left to Demos, up to the question's cap", () => {
-    /* #565: his widest is the question screen's (#564), 110% of the
-       column, his least 76 only under 600 tall (the room's 64). */
-    expect(lobby).toContain("w-[clamp(76px,calc(100cqh+12px),110cqw)]");
-    expect(lobby).toContain("[@media(max-height:600px)]:min-h-[64px]");
-    expect(lobby).not.toContain("264px)]");
-    expect(lobby).not.toContain("min(330px,100cqw)");
+  /* "Not now" under the key did what the cross does, and from the first answer on that costs the round. */
+  it("has one way out once a round has begun, at the top left, and it asks", () => {
+    expect(page).toMatch(/: turn > 0 \? <UnderKey \/> : <UnderKey name="not-now" onClick=\{\(\) => wayOut\(\)\}>Not now<\/UnderKey>\}/);
   });
 
-  it("sends what Demos cannot take over the title, not between it and him", () => {
-    expect(lobby.indexOf('className="flex-[1_1_0%]"')).toBeGreaterThan(-1);
-    expect(lobby.indexOf('className="flex-[1_1_0%]"')).toBeLessThan(lobby.indexOf("{HOSTILE_LINE}"));
-    expect(lobby).toContain("flex-[1000_1_0%] max-h-[calc((min(100vw,430px)-40px)*1.06)]");
-  });
-});
-
-/*
- * The failures (the premium-states plan, P4; the B07 and L1-16
- * findings): a take or an answer that didn't send, and a verdict that
- * didn't come back. What happened, what is safe (the recording, still on
- * the screen), one action, and a person to email; never the network's
- * own words ("Failed to fetch").
- */
-describe("Hostile Q&A's failures", () => {
-  const page = readFileSync("app/hostile/page.tsx", "utf8");
-  const sendOff = hostileFailure({ at: "send", answer: false, offline: true });
-  const sendOn = hostileFailure({ at: "send", answer: false, offline: false });
-  const answerOff = hostileFailure({ at: "send", answer: true, offline: true });
-  const answerOn = hostileFailure({ at: "send", answer: true, offline: false });
-  const verdictOn = hostileFailure({ at: "verdict", answer: true, offline: false });
-  const verdictOff = hostileFailure({ at: "verdict", answer: true, offline: true });
-  const all = [sendOff, sendOn, answerOff, answerOn, verdictOn, verdictOff];
-
-  it("a take that didn't send: Not sent, the take still here, Send it again, a new take, and a person to email once online", () => {
-    expect(sendOff).toEqual({
-      title: "Not sent",
-      body: "You're offline. Your take is still on this screen, so send it again once you're back.",
-      held: "Your take",
-      tap: "Send it again",
-      waiting: "Waiting for a connection",
-      again: "Record a new take",
-      help: null,
-    });
-    expect(sendOn).toEqual({
-      title: "Not sent",
-      body: "The server didn't answer. Send it again, or record a new take.",
-      held: "Your take",
-      tap: "Send it again",
-      waiting: null,
-      again: "Record a new take",
-      help: "Hostile Q&A, not sent",
-    });
+  it("never prints an error's own words, and a verdict that did not come is asked for again, never the round", () => {
+    expect(page).not.toMatch(/e\.message|\.error\}/);
+    const tap = page.slice(page.indexOf("function again("), page.indexOf("const retry = useRef(again)"));
+    expect(tap).toMatch(/if \(failed\?\.at === "verdict"\) void judge\(\);/);
+    expect(tap).toMatch(/else if \(held\) void submit\(held\);/);
   });
 
-  it("an answer that didn't send says answer where the take said take", () => {
-    expect(answerOff.body).toBe("You're offline. Your answer is still on this screen, so send it again once you're back.");
-    expect(answerOn.body).toBe("The server didn't answer. Send it again, or record a new answer.");
-    expect(answerOn.held).toBe("Your answer");
-    expect(answerOn.again).toBe("Record a new answer");
-  });
-
-  /* The review's nit: a 500 is an answer, so it is never "didn't answer". */
-  it("a server that answered with a failure says it failed, never that it didn't answer", () => {
-    const failed = hostileFailure({ at: "send", answer: false, offline: false, failed: true });
-    expect(failed.body).toBe("Ethos's server failed. Send it again, or record a new take.");
-    expect(hostileFailure({ at: "send", answer: true, offline: false, failed: true }).body).toBe("Ethos's server failed. Send it again, or record a new answer.");
-  });
-
-  it("a server that answered in words of its own (a limit, a take too long) is said in them", () => {
-    const limited = hostileFailure({ at: "send", answer: false, offline: false, said: "That's a lot of practice in one hour. It resets in about 40 minutes." });
-    expect(limited.body).toBe("That's a lot of practice in one hour. It resets in about 40 minutes.");
-    expect(limited.title).toBe("Not sent");
-  });
-
-  it("a verdict that didn't come back: the answers are still here, Get the verdict, and a person to email; no new take", () => {
-    expect(verdictOn).toEqual({
-      title: "The verdict didn't come back",
-      body: "Your answers are still on this screen.",
-      held: "Your answers",
-      tap: "Get the verdict",
-      waiting: null,
-      again: null,
-      help: "Hostile Q&A, verdict",
-    });
-    expect(verdictOff.waiting).toBe("Waiting for a connection");
-    expect(verdictOff.help).toBeNull();
-  });
-
-  it("never the network's words, the ledger's rules: no em dash, no banned word, titles without a full stop, one negation at most", () => {
-    const negations = (s: string) => (s.match(/\b(not|never|no|didn't|don't|isn't|can't|won't|nothing|none)\b/gi) ?? []).length;
-    for (const f of all) {
-      const words = [f.title, f.body, f.held, f.tap, f.waiting ?? "", f.again ?? ""];
-      for (const s of words) {
-        expect(s).not.toMatch(/failed to fetch|load failed|network|error/i);
-        expect(s).not.toMatch(/—/);
-        expect(s).not.toMatch(/\b(gym|workout|drill|reps?|training)\b/i);
-        expect(s).not.toMatch(/confiden/i);
-      }
-      for (const t of [f.title, f.held, f.tap, f.waiting ?? "", f.again ?? ""]) expect(t, t).not.toMatch(/\.$/);
-      expect(f.body).toMatch(/\.$/);
-      // One negation a line, at most (the title names the state; the body says what is safe).
-      for (const line of [f.title, f.body]) expect(negations(line), line).toBeLessThanOrEqual(1);
-    }
-  });
-
-  it("the page never prints an error's message, and Get the verdict asks for the verdict, never the round again", () => {
-    expect(page).not.toMatch(/e\.message/);
-    expect(page).toMatch(/failedAt = useRef<HostileFailedAt \| null>\(null\)/);
-    // The verdict's tap calls judge(); only a send's tap resends the recording.
-    const tap = page.slice(page.indexOf("function retryFailed("), page.indexOf("function retryFailed(") + 600);
-    expect(tap).toMatch(/if \(failedAt\.current === "verdict"\) \{\s*void judge\(\);/);
-    expect(tap).toMatch(/else if \(lastBlob\.current\) void submit\(lastBlob\.current\);/);
+  /* What a round costs is claimed by the opening alone (app/api/hostile), so an opening is never banked twice for one that was sent again. */
+  it("banks the opening once, under one key however many times it is sent", () => {
+    expect(page.match(/hostileKey\(\)/g)).toHaveLength(1);
+    expect(page).toMatch(/if \(at === 0\) \{[\s\S]{0,200}const key = hostileKey\(\);[\s\S]{0,200}sendOpening\(rec\.blob, key\)/);
+    expect(page).toMatch(/bank\.current\.id = sendOpening\(bank\.current\.blob, bank\.current\.key\);/);
   });
 });

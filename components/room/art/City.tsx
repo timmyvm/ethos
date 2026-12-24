@@ -1,4 +1,3 @@
-import { useId } from "react";
 import { HORIZON, VIEW_BOX, r1, rects, seeded } from "./geometry";
 
 /*
@@ -84,18 +83,16 @@ const FAR: Tower[] = [
   [982, 48, 660], [1032, 56, 640],
 ];
 
+/** Haze at the feet of a row of buildings: three flat steps of it, the last the thickest. */
+const Haze = ({ colour, from, to }: { colour: string; from: number; to: number }) => (
+  <g fill={colour}>{[0.26, 0.4, 0.62].map((opacity, i) => { const y = from + ((to - from) * (i + 0.6)) / 3; return <rect key={i} x="-150" y={y} width="1200" height={BOTTOM - y} opacity={opacity} />; })}</g>
+);
+
 export function FarCity() {
-  const haze = `room-far-haze${useId()}`;
   return (
     <svg viewBox={VIEW_BOX} aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id={haze} x1="0" y1={HORIZON} x2="0" y2="820" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#f6a37f" stopOpacity="0" />
-          <stop offset="1" stopColor="#f6a37f" stopOpacity="0.85" />
-        </linearGradient>
-      </defs>
       <path d={FAR.map(towerPath).join("")} fill="#cf7489" />
-      <rect x="-150" y={HORIZON} width="1200" height={BOTTOM - HORIZON} fill={`url(#${haze})`} />
+      <Haze colour="#f6a37f" from={HORIZON} to={820} />
     </svg>
   );
 }
@@ -126,22 +123,15 @@ const TALL_WINDOWS = rects([
 ]);
 
 export function MidCity() {
-  const haze = `room-mid-haze${useId()}`;
   return (
     <svg viewBox={VIEW_BOX} aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id={haze} x1="0" y1="760" x2="0" y2="900" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#c76c8c" stopOpacity="0" />
-          <stop offset="1" stopColor="#c76c8c" stopOpacity="0.9" />
-        </linearGradient>
-      </defs>
       <path d={TALL} fill="#6c4590" />
       <path d={TALL_LIT} fill="#c96a8c" />
       <path d={TALL_FLOORS} fill="#5d3b80" />
       <path d={TALL_WINDOWS} fill="#ffd690" />
       <path d={MID.map(towerPath).join("")} fill="#8a5291" />
       <path d={MID_WINDOWS.lit} fill="#ffd690" opacity="0.9" />
-      <rect x="-150" y="760" width="1200" height={BOTTOM - 760} fill={`url(#${haze})`} />
+      <Haze colour="#c76c8c" from={760} to={900} />
     </svg>
   );
 }

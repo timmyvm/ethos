@@ -65,11 +65,11 @@ describe("the tester number's Send", () => {
      or "Copied" is said by a status beside it (#402). */
   it("keeps its name, and says Sent or Copied from outside the key", () => {
     const send = readFileSync("components/tester/SendNumber.tsx", "utf8");
-    const buttons = send.match(/<button\b[\s\S]*?<\/button>/g) ?? [];
+    const buttons = send.match(/<Key\b[\s\S]*?<\/Key>/g) ?? [];
     expect(buttons).toHaveLength(1);
     expect(buttons[0]).not.toMatch(/role="status"|aria-live/);
     expect(buttons[0]).toMatch(/aria-label=\{canShare \? TEST_COPY\.sendLabel : TEST_COPY\.copyLabel\}/);
-    expect(send).toMatch(/<\/button>\s*<span role="status" className="sr-only">/);
+    expect(send).toMatch(/<\/Key>\s*<span role="status" className="sr-only">/);
   });
 
   it("is what the tester page and Today's tile give the number", () => {
@@ -111,7 +111,7 @@ describe("who sees the match check", () => {
   });
 
   it("says plainly that testing goes on after the test and how to stop it (#416)", () => {
-    for (const s of [JOINED_COPY.goesOn, JOINED_COPY.stopSure, JOINED_COPY.stop, JOINED_COPY.stopped]) {
+    for (const s of [JOINED_COPY.goesOn, JOINED_COPY.stopTitle, JOINED_COPY.stopGoes, JOINED_COPY.stopStays, JOINED_COPY.stop, JOINED_COPY.stopped, JOINED_COPY.thanks]) {
       expect(s).not.toMatch(/—|–/);
       expect(s).not.toMatch(/\b(gym|workout|drill|rep|training)\b/i);
     }
@@ -162,7 +162,7 @@ describe("the two questions", () => {
     expect(FELT_COPY.question).toBe("How did that feel?");
     expect(MATCH_COPY.options.map((o) => o.value)).toEqual([...MATCH_ANSWERS]);
     expect(MATCH_COPY.options.map((o) => o.label)).toEqual(["Too low", "About right", "Too high"]);
-    expect(MATCH_COPY.question).toBe("Did the score feel right?");
+    expect(MATCH_COPY.questionFor(null)).toBe("Did the score feel right?");
     const sql = readFileSync("supabase/migrations/0022_tester_data.sql", "utf8");
     expect(sql).toContain(`felt in (${FELT_ANSWERS.map((a) => `'${a}'`).join(", ")})`);
     for (const a of MATCH_ANSWERS) expect(sql).toContain(`'${a}'`);

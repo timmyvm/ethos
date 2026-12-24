@@ -1,368 +1,117 @@
 /**
- * The look loop's camera for Say it better (DECISIONS #507): You's first
- * card, the page, a row's sheet and its Undo, the spoken test walked
- * through every state, the glance's proof token (#509) and the results sheet's
- * door. Fixture data is look-fixtures.mjs `sayMode` (a few swaps in each
- * state, three due, one used in a later recording, one the live take
- * says); the Whisper check (/api/say) is stubbed here.
+ * Say it better (DECISIONS #507) in every state it has, as pictures side by side:
+ * the page (app/say), one swap's sheet and its Undo, and today's few said out loud
+ * (app/say/test), with Whisper's check stood in for.
  *
- *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local NEXT_PUBLIC_SUPABASE_ANON_KEY=anon \
- *     NEXT_DIST_DIR=.next-build npx next build
- *   NEXT_DIST_DIR=.next-build npx next start -p 4031
- *   PLAYWRIGHT_MODULE=… LOOK_BASE=http://localhost:4031 node scripts/look-say-it-better.mjs [state…]
+ *   npx next dev -p 3123      (as for scripts/peek.mjs)
+ *   node scripts/look-say-it-better.mjs                      all of it, light, 393x852
+ *   node scripts/look-say-it-better.mjs page test-walk       what starts with a name
+ *   node scripts/look-say-it-better.mjs test --theme light,dark --size 320x568,430x932
  *
- * States: you you-dry you-new page page-dry page-new page-fallback sheet
- * undo walk after-test unheard blocked offline glance glance-ask words
- * (glance-ask: the day's first take on a phone never asked for reminders,
- * the ask in the cue's slot with its own words). Shots go to
- * docs/look/say-it-better/after/<state>-<beat>-<w>x<h>-<theme>.png
- * (LOOK_OUT to move them), at 390x844 and 320x568 in both themes
- * (SIZES=390 for one), deviceScaleFactor 2. A JSON report of what each
- * screen held is printed last.
+ * Pictures and one sheet of them all: --dir (default /tmp/look-say/).
+ * Who is due what is look-fixtures.mjs `sayMode`. Taking one off and putting it back
+ * is held by scripts/check-undo.mjs; You's row by look-you.mjs; a saved phrase said in
+ * a recording by look-results.mjs.
  */
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
 import { mkdirSync } from "node:fs";
-import {
-  SAY_SAVED,
-  analyzeBody,
-  json,
-  POSE_PREF,
-  sayMode,
-  savedWordsMode,
-  seed,
-  session,
-  supabaseRoute,
-} from "./look-fixtures.mjs";
+import * as F from "./look-fixtures.mjs";
+import { BASE, LAUNCH, phone, playwright, sheet, sleep, wake } from "./phone.mjs";
 
-const ALL = ["you", "you-dry", "you-new", "page", "page-dry", "page-new", "page-fallback", "sheet", "undo", "walk", "after-test", "unheard", "blocked", "offline", "glance", "glance-ask", "words"];
-const STATES = process.argv.slice(2).length ? process.argv.slice(2) : ALL;
-const BASE = process.env.LOOK_BASE ?? "http://localhost:4031";
-const OUT = (process.env.LOOK_OUT ?? new URL("../docs/look/say-it-better/after/", import.meta.url).pathname).replace(/\/?$/, "/");
-mkdirSync(OUT, { recursive: true });
-const SIZES = (process.env.SIZES ?? "390,320").split(",").map((w) => (w === "320" ? [320, 568] : [390, 844]));
-const THEMES = (process.env.THEMES ?? "light,dark").split(",");
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const argv = process.argv.slice(2);
+const flag = (name, d) => { const i = argv.indexOf(`--${name}`); if (i < 0) return d; const v = argv[i + 1]; argv.splice(i, 2); return v; };
+const DIR = String(flag("dir", "/tmp/look-say/")).replace(/\/?$/, "/");
+const SIZES = String(flag("size", "393x852")).split(",").map((s) => s.split("x").map(Number));
+const THEMES = String(flag("theme", "light")).split(",");
+mkdirSync(DIR, { recursive: true });
 
-const browser = await chromium.launch({
-  args: ["--font-render-hinting=none", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"],
-});
-
-/** What /api/say answers next: the stub for Whisper's check. */
-const whisper = { next: "said" };
-const ANSWERS = {
-  said: { heard: true, at: 0.6, old: false, text: "It's for example when you plan a week nobody could actually do." },
-  missed: { heard: false, at: null, old: true, text: "I was doing stuff for the trip all week." },
-  unheard: { heard: false, at: null, old: false, text: "" },
+/* ------------------------------------------------------------- what they have saved */
+/** The person in the fixtures: three due, three they now say, four on the way. `dry`: none due. `empty`: none at all. */
+const person = ({ dry = false, empty = false } = {}) => { Object.assign(F.sayMode, { on: true, dry, empty, table: "ok", written: [] }); F.savedWordsMode.rows = empty ? [] : F.SAY_SAVED.map((r) => ({ ...r })); F.savedWordsMode.fail = false; };
+const RAN_ON = "And so what I was trying to get across to everyone in the room that day was that at the end of the day it really comes down to whether or not the people who are going to use the thing every single morning actually want it, because if they do not then none of the rest of it matters at all.";
+const LONG = ["at the end of the day it really comes down to whether or not", "what matters most is whether", RAN_ON];
+/** Only these, saved nine days ago unless the row says when; the coach has given them none. */
+const only = (list) => async (context) => {
+  person();
+  F.savedWordsMode.rows = list.map(([word, instead, sentence = null, ago = 9], i) => ({ id: `5a1b2c3d-0000-4000-8000-${String(900 + i).padStart(12, "0")}`, word, instead, sentence, rep_id: null, created_at: new Date(Date.now() - ago * 864e5).toISOString() }));
+  await context.route("**/rest/v1/lexicon**", (r) => r.fulfill(F.json([])));
 };
+const KNOWN = ["in the end", "landed", "decide on", "enough", "habits", "the plan", "the weekend", "the interview", "nobody"];
 
-function reset(state) {
-  sayMode.on = true;
-  sayMode.dry = state.endsWith("-dry");
-  sayMode.empty = state.endsWith("-new");
-  sayMode.table = state === "page-fallback" ? "missing" : "ok";
-  sayMode.written = [];
-  savedWordsMode.rows = sayMode.empty ? [] : SAY_SAVED.map((r) => ({ ...r }));
-  savedWordsMode.fail = false;
-  whisper.next = "said";
-}
+/* -------------------------------------------------------------- what Whisper heard */
+const SAID = { heard: true, at: 0.7, old: false, text: "It's for example when you plan a week nobody could actually do." };
+const MISSED = { heard: false, at: null, old: true, text: "I was doing stuff for the trip all week." };
+const OTHER = { heard: false, at: null, old: false, text: "I was sort of busy with the trip and everything else all week long" };
+/** the first of the day's sentences, said a better way that is not the one it holds */
+const OWN = { heard: false, at: null, old: false, text: "It reminds me of when you plan a week nobody could do." };
+const NOTHING = { heard: false, at: null, old: false, text: "" };
+const hears = (context, ...answers) => { let k = 0; return context.route("**/api/say", async (r) => { const [status, body] = answers[Math.min(k++, answers.length - 1)]; await sleep(900); await r.fulfill(F.json(body, status)); }); };
 
-async function open(state, [w, h], theme, init) {
-  const context = await browser.newContext({
-    viewport: { width: w, height: h },
-    deviceScaleFactor: 2,
-    isMobile: true,
-    hasTouch: true,
-    permissions: ["microphone"],
-    locale: "en-AU",
-    timezoneId: "Australia/Melbourne",
-    colorScheme: theme,
-    serviceWorkers: "block",
-  });
-  await context.route("http://supabase.local/**", supabaseRoute);
-  await context.route("**/api/analyze", async (route) => {
-    await sleep(500);
-    await route.fulfill(json(analyzeBody));
-  });
-  await context.route("**/api/push", (route) => route.fulfill(json({ ok: true })));
-  await context.route("**/api/audio**", (route) => route.fulfill(json({ error: "Not here." }, 404)));
-  await context.route("**/api/say", async (route) => {
-    await sleep(500);
-    await route.fulfill(json(ANSWERS[whisper.next]));
-  });
-  await context.addInitScript(seed, { theme, session, pose: POSE_PREF });
-  if (init) await context.addInitScript(init);
-  const page = await context.newPage();
-  page.on("pageerror", (e) => console.log("PAGEERROR", state, theme, e.message.slice(0, 200)));
-  return { context, page };
-}
+const REC = 'button[data-record="start"]', STOP = 'button[data-record="stop"]', KEY = ".shelf .key[data-tone='go']";
+const go = async (page, path, sel) => { await wake(page, path, [], sel); await sleep(900); };
+const talk = async (page, ms = 2400) => { await page.click(REC); await page.waitForSelector(STOP, { timeout: 8000 }); await sleep(ms); };
+const next = async (page) => { await page.waitForFunction((k) => { const b = document.querySelector(k); return b && !b.getAttribute("aria-disabled"); }, KEY, { timeout: 9000 }); await page.click(KEY); };
+const never = () => new Promise(() => {});
+const broken = (r) => r.fulfill({ status: 500, contentType: "application/json", body: "{}" });
+/** One line that comes to nothing, and what the recorder says about it. */
+const comes = (...answer) => async ({ page, context, shot }) => { person(); await hears(context, answer); await go(page, "/say/test", "[data-say-sentence]"); await talk(page); await page.click(STOP); await page.waitForSelector(REC, { timeout: 9000 }); await sleep(900); await shot(); };
+const openRow = async (page, list) => { await page.locator(`[data-say-list='${list}'] button.go-row`).first().click(); await page.waitForSelector("[data-say-sheet]"); await sleep(1200); };
 
-const report = {};
-const note = (key, value) => {
-  report[key] = value;
+const SCENES = {
+  page: async ({ page, shot }) => { person(); await go(page, "/say", "[data-say-count]"); await shot("top"); await page.evaluate(() => scrollTo(0, 9999)); await sleep(300); await shot("end"); },
+  "page-dry": async ({ page, shot }) => { person({ dry: true }); await go(page, "/say", "[data-say-dry]"); await shot(); },
+  "page-empty": async ({ page, shot }) => { person({ empty: true }); await go(page, "/say", "main[data-empty]"); await shot(); },
+  "page-none-yet": async ({ page, context, shot }) => { await only([["very cold", "freezing"], ["got a hold of", "grasped"], ["a bunch of", "several"], ["really tired", "worn out", null, 0]])(context); await go(page, "/say", "[data-say-count]"); await shot(); },
+  "page-all": async ({ page, context, shot }) => { await only([["got", "landed"], ["at the end of the day", "in the end"]])(context); await go(page, "/say", "[data-say-count]"); await shot(); },
+  "page-many": async ({ page, context, shot }) => { await only(Array.from({ length: 74 }, (_, i) => [`plain phrase ${i + 1}`, KNOWN[i] ?? `better one ${i + 1}`]))(context); await go(page, "/say", "[data-say-count]"); await shot(); },
+  "page-loading": async ({ page, context, shot }) => { person(); await context.route("**/rest/v1/lexicon**", never); await go(page, "/say"); await sleep(700); await shot(); },
+  "page-failed": async ({ page, context, shot }) => { person(); await context.route("**/rest/v1/lexicon**", broken); await go(page, "/say", "[role=alert]"); await shot(); },
+  "page-offline": async ({ page, context, shot }) => { person(); await context.route("**/rest/v1/**", (r) => r.abort()); await context.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => false })); await go(page, "/say", "[role=alert]"); await shot(); },
+  "page-stuck": async ({ page, context, shot }) => { person(); await go(page, "/say", "[data-say-list='learning'] button.go-row"); await context.route("**/rest/v1/saved_words**", (r) => (r.request().method() === "DELETE" ? broken(r) : r.fallback())); await openRow(page, "learning"); await page.locator("[data-say-remove]").click(); await sleep(1600); await page.evaluate(() => scrollTo(0, 0)); await sleep(300); await shot(); },
+  sheet: async ({ page, context, shot }) => { person(); await context.route("**/api/audio**", (r) => r.fulfill(F.json({ url: `${BASE}/none.m4a` }))); await go(page, "/say", "[data-say-list='now'] button.go-row"); await openRow(page, "now"); await shot("theirs"); await page.keyboard.press("Escape"); await sleep(700); await openRow(page, "learning"); await shot("not-yet"); },
+  "sheet-long": async ({ page, context, shot }) => { await only([[...LONG, 0], ["got", "landed"]])(context); await go(page, "/say", "[data-say-list='learning'] button.go-row"); await openRow(page, "learning"); await shot(); },
+  undo: async ({ page, shot }) => { person(); await go(page, "/say", "[data-say-list='learning'] button.go-row"); await openRow(page, "learning"); await page.locator("[data-say-remove]").click(); await sleep(1500); await shot(); },
+
+  "test-walk": async ({ page, context, shot }) => {
+    person(); await hears(context, [200, SAID], [200, MISSED]); await go(page, "/say/test", "[data-say-sentence]"); await shot("ask");
+    await talk(page); await shot("live"); await page.click(STOP); await sleep(600); await shot("checking"); await page.waitForSelector("[data-say-result='said']"); await sleep(1300); await shot("said");
+    await next(page); await page.waitForSelector(REC); await sleep(500); await talk(page); await page.click(STOP); await page.waitForSelector("[data-say-result='missed']"); await sleep(1300); await shot("missed");
+    await next(page); await page.waitForSelector(REC); await sleep(500); await page.getByRole("button", { name: "Show me" }).click(); await page.waitForSelector("[data-say-result='shown']"); await sleep(1500); await shot("shown");
+    await next(page); await page.waitForSelector("[data-say-end]"); await sleep(1300); await shot("end");
+  },
+  "test-all": async ({ page, context, shot }) => { person(); await hears(context, [200, SAID]); await go(page, "/say/test", "[data-say-sentence]"); for (let i = 0; i < 3; i++) { await talk(page, 1900); await page.click(STOP); await page.waitForSelector("[data-say-result='said']"); await next(page); await sleep(700); } await page.waitForSelector("[data-say-end]"); await sleep(1000); await shot(); },
+  "test-other": async ({ page, context, shot }) => { person(); await hears(context, [200, OTHER]); await go(page, "/say/test", "[data-say-sentence]"); await talk(page); await page.click(STOP); await page.waitForSelector("[data-say-result='missed']"); await sleep(1300); await shot(); },
+  "test-own": async ({ page, context, shot }) => { person(); await hears(context, [200, OWN], [200, SAID]); await go(page, "/say/test", "[data-say-sentence]"); await shot("ask"); await talk(page); await page.click(STOP); await page.waitForSelector("[data-say-result='own']"); await sleep(1300); await shot(); for (let i = 0; i < 2; i++) { await next(page); await page.waitForSelector(REC); await sleep(500); await talk(page, 1900); await page.click(STOP); await page.waitForSelector("[data-say-result='said']"); } await next(page); await page.waitForSelector("[data-say-end]"); await sleep(1000); await shot("end"); },
+  "test-long": async ({ page, context, shot }) => { await only([LONG, ["utilise", "use"]])(context); await go(page, "/say/test", "[data-say-sentence]"); await shot("bare"); await page.getByRole("button", { name: "Show me" }).click(); await sleep(1500); await next(page); await page.waitForSelector(REC); await sleep(700); await shot("ask"); await page.getByRole("button", { name: "Show me" }).click(); await sleep(2400); await shot("shown"); await next(page); await page.waitForSelector("[data-say-end]"); await sleep(1200); await shot("end"); },
+  "test-unheard": async (s) => { await s.context.addInitScript(() => { navigator.mediaDevices.getUserMedia = async () => new AudioContext().createMediaStreamDestination().stream; }); await comes(200, NOTHING)(s); },
+  "test-unclear": comes(502, {}),
+  "test-failed": comes(500, {}),
+  "test-limited": comes(429, {}),
+  "test-short": async ({ page, shot }) => { person(); await go(page, "/say/test", "[data-say-sentence]"); await talk(page, 500); await page.click(STOP); await sleep(700); await shot(); },
+  "test-offline": async ({ page, context, shot }) => { person(); await go(page, "/say/test", "[data-say-sentence]"); await context.setOffline(true); await sleep(900); await shot(); },
+  "test-blocked": async ({ page, context, shot }) => { person(); await context.addInitScript(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("no", "NotAllowedError")); }); await go(page, "/say/test", "[data-say-sentence]"); await page.click(REC); await sleep(900); await shot(); },
+  "test-leave": async ({ page, shot }) => { person(); await go(page, "/say/test", "[data-say-sentence]"); await talk(page); await page.click(".flow .ico"); await page.waitForSelector("[data-leave-sheet]"); await sleep(900); await shot(); },
+  "test-nothing": async ({ page, shot }) => { person({ dry: true }); await go(page, "/say/test", ".on-key"); await shot(); },
+  "test-loading": async ({ page, context, shot }) => { person(); await context.route("**/rest/v1/lexicon**", never); await go(page, "/say/test"); await sleep(700); await shot(); },
+  "test-read-failed": async ({ page, context, shot }) => { person(); await context.route("**/rest/v1/lexicon**", broken); await go(page, "/say/test", ".on-key"); await shot(); },
 };
+const names = Object.keys(SCENES).filter((n) => !argv.length || argv.some((a) => n.startsWith(a)));
+if (!names.length) { console.log(`Nothing called ${argv.join(", ")}. There is ${Object.keys(SCENES).join(" ")}`); process.exit(1); }
 
-async function shoot(page, state, beat, [w, h], theme, opts = {}) {
-  await sleep(opts.settle ?? 700);
-  const file = `${OUT}${state}${beat ? `-${beat}` : ""}-${w}x${h}-${theme}.png`;
-  await page.screenshot({ path: file, fullPage: !!opts.full });
-  console.log("shot", file.split("/").pop());
+const { chromium } = await playwright();
+const browser = await chromium.launch(LAUNCH);
+const shots = [];
+const wrong = [];
+for (const [w, h] of SIZES) for (const theme of THEMES) for (const name of names) {
+  const { context, page, said } = await phone(browser, { w, h, theme });
+  const at = `${name} ${w} ${theme}`;
+  const shot = async (tag = "") => { const file = `${DIR}${name}${tag ? `-${tag}` : ""}-${w}x${h}-${theme}.png`; await page.screenshot({ path: file }); shots.push({ file, name: `${name}${tag ? ` ${tag}` : ""} ${w} ${theme}` }); };
+  try { await SCENES[name]({ page, context, shot }); } catch (e) { wrong.push(`${at}: ${e.message.split("\n")[0]}`); await shot("stuck").catch(() => {}); }
+  /* a scene that asks for a bad answer gets one */
+  for (const x of new Set(said)) if (!/HTTP (4|5)\d\d .*\/api\/say/.test(x)) wrong.push(`${at}: ${x}`);
+  await context.close();
 }
-
-async function run(state, size, theme) {
-  reset(state);
-  const tag = `${state}-${size[0]}-${theme}`;
-  if (state.startsWith("you")) {
-    const { context, page } = await open(state, size, theme);
-    await page.goto(`${BASE}/you`);
-    await page.waitForSelector("[data-look='say-card'] .arrive", { timeout: 30000 });
-    await shoot(page, state, "", size, theme, { settle: 1200 });
-    if (state === "you") await shoot(page, state, "full", size, theme, { full: true });
-    note(tag, await page.evaluate(() => {
-      const card = document.querySelector("[data-look='say-card']");
-      const first = document.querySelector("main section");
-      return {
-        firstCard: first?.getAttribute("data-look"),
-        text: card?.textContent?.replace(/\s+/g, " ").trim(),
-        elev2: document.querySelectorAll("main .elev-2").length,
-        lexicon: /lexicon/i.test(document.body.innerText),
-      };
-    }));
-    await context.close();
-    return;
-  }
-  if (state.startsWith("page")) {
-    const { context, page } = await open(state, size, theme);
-    await page.goto(`${BASE}/say`);
-    await page.waitForSelector("main h1:has-text('Say it better')", { timeout: 30000 });
-    await page.waitForSelector(sayMode.empty ? "main .arrive" : "[data-say-count]", { timeout: 20000 });
-    await shoot(page, state, "", size, theme, { settle: 1200 });
-    if (state === "page") await shoot(page, state, "full", size, theme, { full: true });
-    note(tag, await page.evaluate(() => ({
-      count: document.querySelector("[data-say-count]")?.textContent?.replace(/\s+/g, " ").trim() ?? null,
-      lists: [...document.querySelectorAll("[data-say-list]")].map((s) => ({
-        list: s.getAttribute("data-say-list"),
-        rows: [...s.querySelectorAll("li")].map((li) => li.textContent?.replace(/\s+/g, " ").trim()),
-      })),
-      tap: document.querySelector("main a.tap, main [data-say-test]")?.textContent?.trim() ?? null,
-      dry: document.querySelector("[data-say-dry]")?.textContent?.replace(/\s+/g, " ").trim() ?? null,
-      local: (() => {
-        try {
-          return Object.keys(JSON.parse(localStorage.getItem("ethos.say.v1") ?? "{}").states ?? {}).length;
-        } catch {
-          return null;
-        }
-      })(),
-      lexicon: /lexicon/i.test(document.body.innerText),
-    })));
-    await context.close();
-    return;
-  }
-  if (state === "sheet" || state === "undo") {
-    const { context, page } = await open(state, size, theme);
-    await page.goto(`${BASE}/say`);
-    await page.waitForSelector("[data-say-list='now'] button", { timeout: 30000 });
-    await sleep(800);
-    if (state === "sheet") {
-      await page.locator("[data-say-list='now'] button").first().click();
-      await page.waitForSelector("[data-say-sheet]", { timeout: 5000 });
-      await shoot(page, state, "now", size, theme, { settle: 1400 });
-      note(`${tag}-now`, await page.evaluate(() => ({
-        text: document.querySelector("[data-say-sheet]")?.textContent?.replace(/\s+/g, " ").trim(),
-        chips: document.querySelectorAll("[data-say-sheet] [data-say-chip]").length,
-      })));
-      await page.keyboard.press("Escape");
-      await sleep(700);
-      await page.locator("[data-say-list='learning'] button").first().click();
-      await page.waitForSelector("[data-say-sheet]", { timeout: 5000 });
-      await shoot(page, state, "learning", size, theme, { settle: 1200 });
-    } else {
-      await page.locator("[data-say-list='learning'] button").first().click();
-      await page.waitForSelector("[data-say-remove]", { timeout: 5000 });
-      await sleep(600);
-      await page.locator("[data-say-remove]").click();
-      await page.waitForSelector("[role='status']:has-text('removed')", { timeout: 5000 }).catch(() => {});
-      await shoot(page, state, "toast", size, theme, { settle: 800 });
-      const before = await page.locator("[data-say-list='learning'] li").count();
-      await page.getByRole("button", { name: /^Undo/ }).click();
-      await sleep(900);
-      const after = await page.locator("[data-say-list='learning'] li").count();
-      note(tag, { learningAfterRemove: before, learningAfterUndo: after, written: sayMode.written.length });
-    }
-    await context.close();
-    return;
-  }
-  if (state === "walk") {
-    const { context, page } = await open(state, size, theme);
-    await page.goto(`${BASE}/say/test`);
-    await page.waitForSelector("[data-say-sentence]", { timeout: 30000 });
-    await shoot(page, state, "1-ask", size, theme, { settle: 1200 });
-    const facts = { tabBar: await page.locator("nav[aria-label]").count() };
-    await page.click('button[data-record="start"]', { force: true });
-    await page.waitForSelector('button[data-record="stop"]', { timeout: 8000 });
-    await shoot(page, state, "2-recording", size, theme, { settle: 1300 });
-    whisper.next = "said";
-    await page.click('button[data-record="stop"]', { force: true });
-    await page.waitForSelector("[data-say-result='said']", { timeout: 10000 });
-    await shoot(page, state, "3-said", size, theme, { settle: 900 });
-    await page.click("[data-say-next]");
-    await page.waitForSelector('main[data-say-walk="ask"]', { timeout: 5000 });
-    await page.click('button[data-record="start"]', { force: true });
-    await page.waitForSelector('button[data-record="stop"]', { timeout: 8000 });
-    await sleep(900);
-    whisper.next = "missed";
-    await page.click('button[data-record="stop"]', { force: true });
-    await page.waitForSelector("[data-say-result='missed']", { timeout: 10000 });
-    await shoot(page, state, "4-missed", size, theme, { settle: 900 });
-    await page.click("[data-say-next]");
-    await page.waitForSelector('main[data-say-walk="ask"]', { timeout: 5000 });
-    await page.getByRole("button", { name: "Show it instead" }).click();
-    await page.waitForSelector("[data-say-result='shown']", { timeout: 5000 });
-    await shoot(page, state, "5-shown", size, theme, { settle: 800 });
-    await page.click("[data-say-next]");
-    await page.waitForSelector("[data-say-end]", { timeout: 5000 });
-    await shoot(page, state, "6-end", size, theme, { settle: 1600 });
-    facts.end = await page.evaluate(() => document.querySelector("[data-say-end]")?.textContent?.replace(/\s+/g, " ").trim());
-    facts.saved = await page.evaluate(() => {
-      try {
-        const s = JSON.parse(localStorage.getItem("ethos.say.v1") ?? "{}").states ?? {};
-        return Object.values(s).map((v) => `${v.last}:${v.due}`);
-      } catch {
-        return null;
-      }
-    });
-    facts.written = sayMode.written.length;
-    note(tag, facts);
-    await context.close();
-    return;
-  }
-  if (state === "unheard" || state === "blocked" || state === "offline") {
-    const init =
-      state === "blocked"
-        ? () => {
-            navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("Permission denied", "NotAllowedError"));
-          }
-        : undefined;
-    const { context, page } = await open(state, size, theme, init);
-    await page.goto(`${BASE}/say/test`);
-    await page.waitForSelector("[data-say-sentence]", { timeout: 30000 });
-    await sleep(600);
-    if (state === "offline") await context.setOffline(true);
-    await page.click('button[data-record="start"]', { force: true });
-    if (state === "unheard") {
-      await page.waitForSelector('button[data-record="stop"]', { timeout: 8000 });
-      await sleep(900);
-      whisper.next = "unheard";
-      await page.click('button[data-record="stop"]', { force: true });
-      await page.waitForSelector('main[data-say-walk="unheard"]', { timeout: 10000 });
-    } else {
-      await page.waitForSelector(`main[data-say-walk="${state}"]`, { timeout: 8000 });
-    }
-    await shoot(page, state, "", size, theme, { settle: 900 });
-    if (state === "offline") await context.setOffline(false);
-    await context.close();
-    return;
-  }
-  if (state === "after-test") {
-    /* The #507 review: today's three answered (each shown, the quickest
-       walk), then the page and You's card. A fourth swap is overdue in
-       the fixture; it waits for tomorrow, so neither offers a test again. */
-    const { context, page } = await open(state, size, theme);
-    await page.goto(`${BASE}/say/test`);
-    for (let k = 0; k < 3; k++) {
-      await page.waitForSelector('main[data-say-walk="ask"]', { timeout: 20000 });
-      await page.locator("footer button:has-text('Show it instead'), main button:has-text('Show it instead')").last().click();
-      await page.waitForSelector("[data-say-next]", { timeout: 8000 });
-      await page.click("[data-say-next]");
-    }
-    await page.waitForSelector("main[data-say-end]", { timeout: 8000 });
-    await page.click("main a.screen-bar-back");
-    await page.waitForSelector("[data-say-count]", { timeout: 20000 });
-    await shoot(page, state, "page", size, theme, { settle: 1200 });
-    const onPage = await page.evaluate(() => ({
-      test: !!document.querySelector("main [data-say-test]"),
-      dry: document.querySelector("main [data-say-dry]")?.textContent?.replace(/\s+/g, " ").trim() ?? null,
-    }));
-    await page.goto(`${BASE}/you`);
-    await page.waitForSelector("[data-look='say-card'] .arrive", { timeout: 30000 });
-    await shoot(page, state, "you", size, theme, { settle: 1200 });
-    const onYou = await page.evaluate(() => ({
-      test: !!document.querySelector("[data-look='say-card'] [data-say-test]"),
-      text: document.querySelector("[data-look='say-card']")?.textContent?.replace(/\s+/g, " ").trim() ?? null,
-    }));
-    note(tag, { onPage, onYou });
-    await context.close();
-    return;
-  }
-  if (state === "glance" || state === "glance-ask") {
-    const { context, page } = await open(state, size, theme);
-    /* Headless Chromium answers "denied" for notifications whatever it is
-       granted, so the shot drew the blocked line in Demos's bubble, a state
-       no phone that was never asked is in (the final pass of 18 Nov). As
-       look-glance.mjs does: "glance" is a day whose reminder ask has had
-       its showing; "glance-ask" the day's first take on a phone never
-       asked, the ask in the cue's slot. */
-    if (state === "glance") {
-      await context.addInitScript(() => {
-        const d = new Date();
-        localStorage.setItem("ethos.reminder.asked", `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
-      });
-    } else {
-      await context.addInitScript(() => {
-        if (typeof Notification === "undefined") return;
-        Object.defineProperty(Notification, "permission", { get: () => "default" });
-        Notification.requestPermission = () => Promise.resolve("default");
-      });
-    }
-    await page.goto(`${BASE}/rep?lesson=h4`);
-    await page.waitForSelector('button[data-record="start"]', { timeout: 30000 });
-    await sleep(1500);
-    await page.click('button[data-record="start"]', { force: true });
-    await page.waitForSelector('button[aria-label="Stop and score this recording"]');
-    await sleep(2600);
-    await page.click('button[aria-label="Stop and score this recording"]', { force: true });
-    await page.waitForSelector("main [data-glance]", { timeout: 30000 });
-    await page.waitForSelector('[role="dialog"]', { state: "detached", timeout: 8000 }).catch(() => {});
-    await shoot(page, state, "", size, theme, { settle: 3400 });
-    note(tag, await page.evaluate(() => ({
-      proof: document.querySelector("main [data-say-token]")?.textContent?.replace(/\s+/g, " ").trim() ?? null,
-      earned: document.querySelector("[data-earned]")?.textContent?.trim() ?? null,
-      cue: document.querySelector("[data-glance-cue]")?.textContent?.trim() ?? null,
-      ask: document.querySelector("main [data-reminder-ask]")?.textContent?.replace(/\s+/g, " ").trim() ?? null,
-    })));
-    await page.locator("main [data-glance-door]").click();
-    await page.waitForSelector('[role="dialog"][aria-label="Every number"]', { timeout: 5000 });
-    await sleep(900);
-    const door = page.locator("[role='dialog'] [data-say-door]");
-    if (await door.count()) {
-      await door.scrollIntoViewIfNeeded();
-      await page.evaluate(() => document.querySelector("[role='dialog'] [data-say-door]")?.scrollIntoView({ block: "center" }));
-    }
-    await shoot(page, state, "sheet-door", size, theme, { settle: 900 });
-    report[`${tag}-door`] = await door.count();
-    await context.close();
-    return;
-  }
-  if (state === "words") {
-    const { context, page } = await open(state, size, theme);
-    await page.goto(`${BASE}/words?from=%2Frep%2Frep-22`);
-    await page.waitForURL(/\/say/, { timeout: 15000 });
-    await page.waitForSelector("[data-say-count]", { timeout: 20000 });
-    note(tag, { url: page.url().replace(BASE, ""), back: await page.locator("main a.screen-bar-back").first().textContent() });
-    await context.close();
-  }
-}
-
-for (const state of STATES) {
-  for (const size of state === "words" || state === "page-fallback" ? [SIZES[0]] : SIZES) {
-    for (const theme of state === "words" || state === "page-fallback" ? ["light"] : THEMES) {
-      try {
-        await run(state, size, theme);
-      } catch (e) {
-        console.log("FAILED", state, size[0], theme, e.message.split("\n")[0]);
-        report[`${state}-${size[0]}-${theme}`] = { failed: e.message.split("\n")[0] };
-      }
-    }
-  }
-}
-console.log(JSON.stringify(report, null, 1));
+await sheet(browser, shots, `${DIR}sheet.png`, Math.min(8, shots.length));
 await browser.close();
+for (const x of new Set(wrong)) console.log(`WRONG  ${x}`);
+console.log(`${shots.length} pictures, ${DIR}sheet.png`);
+process.exit(wrong.length ? 1 : 0);

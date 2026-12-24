@@ -2,11 +2,11 @@
  * The test's days, the pure half of tester presence (#402,
  * docs/testers.md): which day of the test it is, which days a tester
  * spoke on since joining, what today still needs, and when the test is
- * over. Today's eyebrow, its test tile and Settings' row read these.
+ * over. Today and Settings' row read these.
  *
  * Every day here is a calendar day in one zone: the zone the report
  * counts the tester's `days_spoken` in (tester_admin.zones, 0020), so
- * the tile's count is the report's. That is the zone their reminders
+ * the count here is the report's. That is the zone their reminders
  * follow when this phone has reminders on (the zone it sent with them),
  * and the test's own, Melbourne, the calendar the window was announced
  * on, otherwise (`testZone`). With Melbourne's calendar a recording at
@@ -23,16 +23,15 @@ import { pausedTester, type TesterRow } from "./tester";
 /* Whether the test is over (lib/tester.ts, where collection reads it). */
 export { testOver } from "./tester";
 
-/** Before the first day, the fourteen days, the week after (the tile stays), and gone. */
+/** Before the first day, the fourteen days, the week after (it still shows), and gone. */
 export type TestPhase = "before" | "on" | "after" | "gone";
 
 /**
- * One day on the road. `before`: before the tester joined, nothing was
+ * One day of the test. `before`: before the tester joined, nothing was
  * asked yet. `spoken`: a recording counted. `open`: today, not yet.
- * `missed`: a day gone by with none (drawn as an empty trough, never an
- * X). `ahead`: still to come. `unknown`: the history read failed.
+ * `missed`: a day gone by with none (drawn as a dot, never an X). `ahead`: still to come. `unknown`: the history read failed.
  */
-export type SlotState = "spoken" | "open" | "missed" | "ahead" | "before" | "unknown";
+type SlotState = "spoken" | "open" | "missed" | "ahead" | "before" | "unknown";
 
 export interface TestSlot {
   key: string;
@@ -109,7 +108,7 @@ export function testKeys(): string[] {
 }
 
 /**
- * The road: the test's days, each with its state, and the count of days
+ * The test's days, each with its state, and the count of days
  * spoken. A recording counts from the moment the tester joined (the
  * report's rule in 0022: recordings since joining, by day); with no join
  * time (the row failed, or has none) every recording in the window
@@ -160,7 +159,7 @@ export function testRoad({
   };
 }
 
-/** The tile's one ask, in the order it is chased (§7 of the presence spec). */
+/** The one thing asked, in the order it is chased. */
 export type TestAsk =
   | { kind: "wait" }
   | { kind: "none" }
@@ -173,7 +172,7 @@ export type TestAsk =
   | { kind: "over" }
   | { kind: "soon" };
 
-/** Today's question after the score, as the tile knows it. */
+/** Today's question after the score, as far as it is known. */
 export type TodayAnswer =
   | { state: "none" }
   | { state: "loading" }
@@ -182,7 +181,7 @@ export type TodayAnswer =
   | { state: "failed" };
 
 /**
- * What the tile asks for, first match wins. During the test: wait for the
+ * What is asked for, first match wins. During the test: wait for the
  * row; a paused tester agrees again (nothing is kept until they do); an
  * unsent tester number is sent (it is how Timothy pays them); a failed
  * history asks nothing it cannot back; then speak today, answer today's

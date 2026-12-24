@@ -1,8 +1,8 @@
-import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ScoringStage } from "@/components/rep/ScoringStage";
+import { Topic } from "@/components/rep/Minute";
+import { Reading } from "@/components/rep/Reading";
 import { repSource } from "./test-stubs/rep-source";
 
 /*
@@ -15,55 +15,31 @@ import { repSource } from "./test-stubs/rep-source";
  */
 const page = repSource();
 
-describe("the last step's closing", () => {
-  /* Was "stands at a section's distance only for a level opened or a
-     game mastered" (today F1): the closing was a card, and a card under
-     "Records broken" kept the stack's 12px. Since #423 (Timothy, 6 Nov)
-     no closing is a card: every one is the closing note, the take's
-     last word, at a section's distance for every recording alike, so
-     nothing a game round does can move another recording's ending. */
-  /* #427: the closing is the last word of the door's sheet. Every
-     section there, the closing included, stands at the same distance
-     from the one above it, drawn by RepResult's "detail", so nothing a
-     game round does can move another recording's ending. */
-  it("is the same note at the same distance for every recording, game or not", () => {
-    const at = page.indexOf("closing: closingNow ? ");
-    expect(at).toBeGreaterThan(0);
-    const wrapper = page.slice(at, at + 80);
-    expect(wrapper).toContain("<ClosingNote moment={closingNow} />");
-    expect(wrapper).not.toContain("ladder?.moment ?");
-    expect(page).toMatch(/const closingNow = ladder\?\.moment \?\? closing;/);
-    const detail = readFileSync("components/RepResult.tsx", "utf8");
-    expect(detail).toContain('<div key={k} data-sheet-section={k} className={i === 0 ? "" : "mt-7"}>');
-  });
-});
-
 describe("the scoring wait on a take that is not a game", () => {
-  it("passes the wave only a game round's cut-ins", () => {
-    expect(page).toMatch(/cutIns=\{waitTicks\(\{ gameId, cutIns: waitNow\?\.cutIns \?\? \[\] \}\)\}/);
-    expect(page).not.toMatch(/cutIns=\{waitNow\?\.cutIns \?\? \[\]\}/);
+  it("passes the line only a game round's cut-ins", () => {
+    expect(page).toMatch(/cuts=\{waitTicks\(\{ gameId, cutIns: waitNow\?\.cutIns \?\? \[\] \}\)\}/);
+    expect(page).not.toMatch(/cuts=\{waitNow\?\.cutIns \?\? \[\]\}/);
   });
 
-  it("draws a plain wave with no ticks, at the baseline's foot", () => {
-    const html = renderToStaticMarkup(
-      createElement(ScoringStage, { levels: [0.2, 0.5, 0.1], seconds: 30, cutIns: [] })
-    );
-    expect(html).not.toContain("bg-ink");
-    expect(html).toContain("-mx-1 -mt-1 pb-4");
-    const game = renderToStaticMarkup(
-      createElement(ScoringStage, { levels: [0.2, 0.5, 0.1], seconds: 30, cutIns: [14.5], fact: "Demos cut in at 0:14." })
-    );
-    expect(game).toContain("bg-ink");
-    expect(game).toContain("-mx-1 -mt-1 pb-6");
+  it("draws the line on its own, and his face where he cut in on a round's", () => {
+    const wait = (over: Partial<Parameters<typeof Reading>[0]>) => renderToStaticMarkup(createElement(Reading, { levels: [0.2, 0.5, 0.1], seconds: 30, ...over }));
+    expect(wait({})).not.toContain("cut-here");
+    const game = wait({ cuts: [14.5], fact: "Demos cut in at 0:14." });
+    expect(game.match(/class="cut-here"/g)).toHaveLength(1);
+    expect(game).toMatch(/class="cut-here"[^>]*left:48\.3/);
   });
 });
 
-describe("the recording card's words on Record", () => {
-  const card = readFileSync("components/rep/TopicCard.tsx", "utf8");
-
-  it("fade in only when the question is revealed, never on No notes' swap", () => {
-    expect(card).toMatch(/if \(!compact \|\| !reveal\) return;/);
-    expect(card).toMatch(/reveal = false,/);
-    expect(page).toMatch(/reveal=\{config\.revealOnRecord\}/);
+describe("the topic's words on Record", () => {
+  it("change in place: whatever else could stand there keeps its room, so nothing under them moves", () => {
+    expect(page).toMatch(/room=\{\[ask\.topic\]\}/);
+    const drawn = (now: string) => renderToStaticMarkup(createElement(Topic, { children: now, room: ["Tell me about a time you led without being asked"], tip: "One thing", tipRoom: ["One thing", "That’s your minute. Stop when you’ve made your point."] }));
+    for (const now of ["From memory now", "Tell me about a time you led without being asked"]) {
+      const html = drawn(now);
+      /* the words, once each: the ones that only hold the room are out of sight and out of the page's reading */
+      expect(html.match(/Tell me about a time/g)).toHaveLength(1);
+      if (now.startsWith("From")) expect(html).toMatch(/class="invisible" aria-hidden="true">Tell me about a time/);
+      expect(html).toMatch(/data-size="m"/);
+    }
   });
 });

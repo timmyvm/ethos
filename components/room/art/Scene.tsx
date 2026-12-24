@@ -1,33 +1,25 @@
-import { useId } from "react";
 import { DESK_EDGE, FLOOR_LINE, HORIZON, VIEW_BOX } from "./geometry";
 
 /*
  * The room around him: the dusk sky, the office's frame and floor, the
- * desk between you, and the pen. Flat shapes, no outlines; depth comes
- * from value (the far things lighter and warmer) and from the layers.
+ * desk between you, and the pen. Flat shapes, no outlines, no fades; depth
+ * comes from value (the far things lighter and warmer) and from the layers.
  */
 
 /* ---- the sky: deep at the top, burning low, the sun going down right ---- */
 
 const SUN = { x: 632, y: HORIZON - 6 };
 
+/** Dusk, a band at a time: from the top of each to the top of the next. */
+const DUSK: readonly [from: number, colour: string][] = [
+  [-80, "#1c184a"], [176, "#271f5a"], [288, "#36296d"], [372, "#4c337d"], [434, "#653c8a"], [484, "#83458d"],
+  [526, "#a54d8b"], [562, "#c45a80"], [592, "#de6a74"], [617, "#ee7f6b"], [638, "#f99a68"], [655, "#ffb676"], [670, "#ffcf86"],
+];
+
 export function Sky() {
-  /* Ids of its own, so a second room on the page never shares (or, hidden, blanks) its gradients. */
-  const sky = `room-sky${useId()}`;
   return (
     <svg viewBox={VIEW_BOX} aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id={sky} x1="0" y1="40" x2="0" y2={HORIZON + 20} gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#1a1744" />
-          <stop offset="0.3" stopColor="#33296b" />
-          <stop offset="0.52" stopColor="#653c8a" />
-          <stop offset="0.68" stopColor="#a84b8b" />
-          <stop offset="0.8" stopColor="#e06a73" />
-          <stop offset="0.91" stopColor="#f99a68" />
-          <stop offset="1" stopColor="#ffcf86" />
-        </linearGradient>
-      </defs>
-      <rect x="-80" y="-80" width="1060" height="1040" fill={`url(#${sky})`} />
+      {DUSK.map(([from, colour]) => <rect key={from} x="-80" y={from} width="1060" height={960 - from} fill={colour} />)}
       {/* first stars */}
       <g fill="#fff4e0">
         <circle cx="540" cy="150" r="2.6" opacity="0.7" />
@@ -119,26 +111,19 @@ export function Office() {
 
 /* ---- the desk: dark, glossy, the sunset lying in it ---- */
 
+/** the sun's streak down the desk: as wide as it is at `y`, from its top to its foot */
+const streak = (from: number, to: number) => { const w = (y: number) => 70 + ((y - DESK_EDGE) / 520) * 60; return `M${SUN.x - w(from)} ${from}H${SUN.x + w(from)}L${SUN.x + w(to)} ${to}H${SUN.x - w(to)}Z`; };
+
 export function Desk() {
-  const id = useId();
-  const desk = `room-desk${id}`;
-  const glint = `room-glint${id}`;
   return (
     <svg viewBox={VIEW_BOX} aria-hidden="true" focusable="false">
-      <defs>
-        <linearGradient id={desk} x1="0" y1={DESK_EDGE} x2="0" y2="1700" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#2e2850" />
-          <stop offset="0.35" stopColor="#221d3f" />
-          <stop offset="1" stopColor="#141127" />
-        </linearGradient>
-        <linearGradient id={glint} x1="0" y1={DESK_EDGE} x2="0" y2="1500" gradientUnits="userSpaceOnUse">
-          <stop offset="0" stopColor="#ff9f7a" stopOpacity="0.32" />
-          <stop offset="1" stopColor="#ff9f7a" stopOpacity="0" />
-        </linearGradient>
-      </defs>
-      <rect x="-160" y={DESK_EDGE} width="1220" height="760" fill={`url(#${desk})`} />
-      {/* the sun's reflection, a long warm streak toward you */}
-      <path d={`M${SUN.x - 70} ${DESK_EDGE}h140l60 520h-260z`} fill={`url(#${glint})`} />
+      <rect x="-160" y={DESK_EDGE} width="1220" height="760" fill="#2c264d" />
+      <rect x="-160" y={DESK_EDGE + 150} width="1220" height="610" fill="#231e41" />
+      <rect x="-160" y={DESK_EDGE + 350} width="1220" height="410" fill="#1a1632" />
+      {/* the sun's reflection, a long warm streak toward you, going out in three */}
+      <path d={streak(DESK_EDGE, DESK_EDGE + 150)} fill="#5f4460" />
+      <path d={streak(DESK_EDGE + 150, DESK_EDGE + 350)} fill="#42304f" />
+      <path d={streak(DESK_EDGE + 350, DESK_EDGE + 520)} fill="#28203d" />
       {/* the far edge catching the light */}
       <rect x="-160" y={DESK_EDGE - 2} width="1220" height="6" fill="#5c4d8e" />
       <rect x={SUN.x - 110} y={DESK_EDGE - 2} width="220" height="6" fill="#ffb487" opacity="0.8" />

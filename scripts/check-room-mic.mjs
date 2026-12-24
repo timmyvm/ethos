@@ -1,40 +1,31 @@
 /**
- * When the room asks for the mic (the App Store plan's P6 and C11; App
- * Review 5.1.1(iv): no screen of ours with a way out stands right
- * before iOS's permission prompt). Walked in Chromium with a fake mic,
- * with the shell stub scripts/look-native.mjs uses (the app's user
- * agent and a stand-in `window.Capacitor`) and without it.
+ * When the practice interview asks for the mic (the App Store plan's P6 and C11;
+ * App Review 5.1.1(iv): no screen of ours with a way out stands right before
+ * iOS's permission prompt). Walked in Chromium with a fake mic, with the shell
+ * stub scripts/look-native.mjs uses (the app's user agent and a stand-in
+ * `window.Capacitor`) and without it.
  *
- *   app        the door's hold opens the scene, unlocks the sound and
- *              asks for motion, and asks for no mic; nothing opens the
- *              mic while his first line plays; "Your turn" stands, then
- *              the mic is asked for, with the door and its Not now gone;
- *              granted, the turn hears you as it does on the web
+ *   app        the door's press opens the scene, unlocks the sound and asks for
+ *              motion, and asks for no mic; nothing opens the mic while his first
+ *              line plays; "Your turn" stands, then the mic is asked for, with no
+ *              way out on the screen; granted, the turn hears you as it does on
+ *              the web
  *   app done   Done pressed while the ask is up ends that turn without
  *              opening the mic for it, and the scene goes on
- *   app denied the ask refused: the turn's bar goes, no turn opens
- *              after it, and Demos says "I couldn't hear you, so let's
- *              get you set up." over Next
- *   app not now the door's Not now leaves for the name with no mic asked
- *   browser    the web's order, as before: the mic is asked inside the
- *              door's lift
+ *   app denied the ask refused: the panel goes, he says nothing more, and Demos
+ *              says he couldn't hear you, and how to let him
+ *   browser    the web's order: the mic is asked inside the door's press
  *
- *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local NEXT_PUBLIC_SUPABASE_ANON_KEY=anon \
- *     NEXT_DIST_DIR=.next-build npx next build && NEXT_DIST_DIR=.next-build npx next start -p 3124
- *   PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs \
- *     LOOK_BASE=http://localhost:3124 node scripts/check-room-mic.mjs
+ *   LOOK_BASE=http://localhost:3123 node scripts/check-room-mic.mjs
  *
- * ONLY=app,done,denied,notnow,browser runs a subset. About a minute.
+ * ONLY=app,done,denied,browser runs a subset. About a minute.
  */
-import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { writeRoomWavs } from "./room-wavs.mjs";
 
-const { chromium } = process.env.PLAYWRIGHT_MODULE
-  ? await import(process.env.PLAYWRIGHT_MODULE)
-  : createRequire(import.meta.url)("playwright");
-const BASE = process.env.LOOK_BASE ?? "http://localhost:3124";
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
+const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
 const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
 const want = (leg) => !ONLY || ONLY.has(leg);
 const IPHONE =
@@ -60,13 +51,13 @@ function instrument() {
   const at = () => Math.round(performance.now());
   const screen = () => {
     const m = document.querySelector("main.room");
-    const notNow = [...document.querySelectorAll("main.room button")].find((b) => b.textContent === "Not now");
+    /* anything on it that leaves, drawn and answering */
+    const out = [...document.querySelectorAll("main.room button, main.room a")].filter((b) => (b.getAttribute("aria-label") ?? b.textContent) !== "Done" && getComputedStyle(b).visibility === "visible" && !b.closest("[inert]") && b.getAttribute("aria-disabled") !== "true");
     return {
       stage: m?.dataset.stage ?? null,
       beat: m?.dataset.beat ?? null,
-      turn: !!document.querySelector(".room-turn-label"),
-      door: !!document.querySelector(".room-door-layer"),
-      notNow: !!notNow,
+      turn: !!document.querySelector("[data-room-turn]"),
+      out: out.map((b) => b.getAttribute("aria-label") ?? b.textContent),
     };
   };
   const AC = window.AudioContext;
@@ -115,7 +106,7 @@ function instrument() {
   }
   const watch = () =>
     new MutationObserver(() => {
-      if (!r.turnAt && document.querySelector(".room-turn-label")) r.turnAt = at();
+      if (!r.turnAt && document.querySelector("[data-room-turn]")) r.turnAt = at();
       if (!r.lineAt && document.querySelector(".room-bubble-text")?.textContent) r.lineAt = at();
     }).observe(document.documentElement, { subtree: true, childList: true, characterData: true });
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", watch);
@@ -141,6 +132,11 @@ async function open({ app, deny = false, holdMic = false }) {
   await context.route("http://supabase.local/**", (r) =>
     r.fulfill({ status: r.request().method() === "OPTIONS" ? 204 : 200, headers: cors, body: "[]" })
   );
+  /* Somebody who has finished the first run: a fresh phone goes there first (lib/account-gate.ts). */
+  await context.addInitScript(() => {
+    localStorage.setItem("ethos.welcomed", "x");
+    localStorage.setItem("ethos.onboarding", JSON.stringify({ answers: { ageBand: "18_24", goal: "sharper", pains: ["fillers"], level: "some" }, step: 14, done: true, start: "easy", walk: 4 }));
+  });
   await context.addInitScript(instrument);
   if (deny) await context.addInitScript(() => (window.__denyMic = true));
   if (holdMic) await context.addInitScript(() => (window.__holdMic = true));
@@ -154,11 +150,15 @@ async function open({ app, deny = false, holdMic = false }) {
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message.slice(0, 160)));
-  const cdp = await context.newCDPSession(page);
-  await page.goto(`${BASE}/welcome`);
-  await page.waitForSelector("[data-room-hold]");
+  /* a dev server mid-build is asked again */
+  for (let i = 1; ; i++) {
+    errors.length = 0;
+    await page.goto(`${BASE}/interview`, { waitUntil: "domcontentloaded" }).catch(() => {});
+    if (await page.waitForFunction(() => { const k = document.querySelector("[data-room-enter]"); return !!k && Object.keys(k).some((x) => x.startsWith("__reactProps")); }, null, { timeout: 15_000 }).then(() => true, () => false)) break;
+    if (i === 4) throw new Error("the door never woke");
+  }
   await sleep(600);
-  return { context, page, cdp, errors };
+  return { context, page, errors };
 }
 
 const log = (page) => page.evaluate(() => window.__mic);
@@ -166,34 +166,28 @@ const room = (page) => page.evaluate(() => ({ ...(document.querySelector("main.r
 const beat = (page, b, timeout = 40_000) =>
   page.waitForFunction((b) => document.querySelector("main.room")?.dataset.beat === b, b, { timeout }).then(() => true, () => false);
 
-/** The door's hold, by a finger: down, kept 950 ms, lifted. Returns when it lifted (page time). */
-async function hold(page, cdp) {
-  const box = await page.locator("[data-room-hold]").boundingBox();
-  const x = box.x + box.width / 2;
-  const y = box.y + box.height / 2;
-  await page.evaluate(() => (window.__mic.downAt = Math.round(performance.now())));
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] });
-  await sleep(950);
-  const lift = await page.evaluate(() => Math.round(performance.now()));
-  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
-  return lift;
+/** The door's press, by a finger. Returns when it began (page time). */
+async function enter(page) {
+  const at = await page.evaluate(() => (window.__mic.downAt = Math.round(performance.now())));
+  await page.locator("[data-room-enter]").tap();
+  return at;
 }
 
 // ---- the app ---------------------------------------------------------------
 if (want("app")) {
-  const { context, page, cdp, errors } = await open({ app: true });
-  ok("app: the door holds Not now", (await page.getByRole("button", { name: "Not now" }).count()) === 1);
-  const lift = await hold(page, cdp);
+  const { context, page, errors } = await open({ app: true });
+  ok("app: the door has its way out", (await page.getByRole("button", { name: "Back to Games" }).count()) === 1);
+  const pressed = await enter(page);
   await page.waitForFunction(() => document.querySelector("main.room")?.dataset.stage === "scene", null, { timeout: 3000 }).catch(() => {});
-  ok("app: the hold opens the scene", (await room(page)).stage === "scene");
+  ok("app: the press opens the scene", (await room(page)).stage === "scene");
   let l = await log(page);
-  /* The context is made on the hold's first touch and woken by its lift (lib/sound.ts unlockSound). */
+  /* The context is made inside the press (lib/sound.ts unlockSound). */
   const sound = l.events.find((e) => e.kind === "sound");
   const running = await page.evaluate(() => window.__mic.ctx?.state ?? null);
-  ok("app: the door's hold unlocks the sound", !!sound && sound.t >= l.downAt - 5 && sound.t - lift < 400 && running === "running", sound ? `made ${sound.t - l.downAt} ms into the hold, ${running}` : "no context made");
+  ok("app: the press unlocks the sound", !!sound && sound.t >= pressed - 5 && sound.t - pressed < 700 && running === "running", sound ? `made ${sound.t - pressed} ms into it, ${running}` : "no context made");
   const motion = l.events.find((e) => e.kind === "motion");
-  ok("app: the lift asks for motion, on the door", !!motion && motion.t - lift < 400 && motion.stage === "door", JSON.stringify(motion));
-  ok("app: the lift asks for no mic", !l.events.some((e) => e.kind === "mic"), JSON.stringify(l.events.filter((e) => e.kind === "mic")));
+  ok("app: the press asks for motion, on the door", !!motion && motion.t - pressed < 700 && motion.stage === "door", JSON.stringify(motion));
+  ok("app: the press asks for no mic", !l.events.some((e) => e.kind === "mic"), JSON.stringify(l.events.filter((e) => e.kind === "mic")));
   ok("app: he opens: Sell me this pen.", await beat(page, "open"));
   await page.waitForFunction(() => document.querySelector(".room-bubble-text")?.textContent?.includes("pen"), null, { timeout: 10_000 }).catch(() => {});
   l = await log(page);
@@ -204,15 +198,15 @@ if (want("app")) {
   const ask = l.events.find((e) => e.kind === "mic");
   ok("app: the mic is asked for at the first turn", !!ask && ask.beat === "pitch" && ask.stage === "scene", JSON.stringify(ask));
   ok("app: Your turn stands before the ask", !!ask && ask.turn && !!l.turnAt && l.turnAt < ask.t, ask ? `Your turn at ${l.turnAt}, the ask at ${ask.t}` : "no ask");
-  ok("app: the ask comes after the bar has risen, not on its first frame", !!ask && !!l.turnAt && ask.t - l.turnAt >= 250, ask ? `${ask.t - l.turnAt} ms` : "");
-  ok("app: neither the door nor its Not now is on screen at the ask", !!ask && !ask.door && !ask.notNow, JSON.stringify(ask));
+  ok("app: the ask comes after the panel has risen, not on its first frame", !!ask && !!l.turnAt && ask.t - l.turnAt >= 250, ask ? `${ask.t - l.turnAt} ms` : "");
+  ok("app: no way out is on the screen at the ask", !!ask && ask.out.length === 0, JSON.stringify(ask?.out));
   await page.waitForFunction(() => document.querySelector("main.room")?.dataset.mic === "granted", null, { timeout: 5000 }).catch(() => {});
   ok("app: granted, the room knows it", (await room(page)).mic === "granted");
   ok("app: with Done to end the turn", await page.getByRole("button", { name: "Done" }).isVisible().catch(() => false));
   let peak = 0;
   for (let k = 0; k < 30; k++) {
     const v = await page.evaluate(() =>
-      Math.max(0, ...[...document.querySelectorAll(".room-meter span")].map((s) => Number(s.style.getPropertyValue("--l") || 0)))
+      Math.max(0, ...[...document.querySelectorAll("[data-room-turn] .line > i[data-up]")].map((s) => Number(s.style.getPropertyValue("--h") || 0)))
     );
     peak = Math.max(peak, v);
     await sleep(100);
@@ -230,11 +224,11 @@ if (want("app")) {
 
 // ---- Done while the ask is up ---------------------------------------------------
 if (want("done")) {
-  const { context, page, cdp, errors } = await open({ app: true, holdMic: true });
-  await hold(page, cdp);
+  const { context, page, errors } = await open({ app: true, holdMic: true });
+  await enter(page);
   await page.waitForFunction(() => window.__mic.events.some((e) => e.kind === "mic"), null, { timeout: 20_000 }).catch(() => {});
-  ok("app done: the ask is up, over Your turn", (await page.locator(".room-turn-label").textContent().catch(() => "")) === "Your turn");
-  await page.getByRole("button", { name: "Done" }).click({ timeout: 5000 }).catch(() => {});
+  ok("app done: the ask is up, over Your turn", /^Your turn/.test((await page.locator("[data-room-turn]").textContent().catch(() => "")) ?? ""));
+  await page.getByRole("button", { name: "Done" }).tap({ timeout: 5000 }).catch(() => {});
   await page.evaluate(() => (window.__release = true));
   ok("app done: the scene goes on to his push", await beat(page, "push", 15_000));
   const l = await log(page);
@@ -246,8 +240,8 @@ if (want("done")) {
 
 // ---- refused ---------------------------------------------------------------
 if (want("denied")) {
-  const { context, page, cdp, errors } = await open({ app: true, deny: true });
-  await hold(page, cdp);
+  const { context, page, errors } = await open({ app: true, deny: true });
+  await enter(page);
   ok("app denied: his first line plays", await beat(page, "open"));
   await page.waitForFunction(() => window.__mic.events.some((e) => e.kind === "mic"), null, { timeout: 20_000 }).catch(() => {});
   let l = await log(page);
@@ -255,39 +249,28 @@ if (want("denied")) {
   await page.waitForFunction(() => document.querySelector("main.room")?.dataset.mic === "denied", null, { timeout: 5000 }).catch(() => {});
   ok("app denied: the phone says no", (await room(page)).mic === "denied");
   await sleep(300);
-  ok("app denied: the turn's bar goes", (await page.locator("[data-room-turn]").count()) === 0);
-  ok("app denied: he carries on", await beat(page, "push", 15_000));
+  ok("app denied: the panel goes", (await page.locator("[data-room-turn]:not([data-out])").count()) === 0);
+  ok("app denied: he does not carry on without them", !(await beat(page, "push", 4000)));
   await page.waitForFunction(() => document.querySelector("main.room")?.dataset.stage === "ending", null, { timeout: 60_000 }).catch(() => {});
-  await page.getByRole("button", { name: "Next" }).waitFor({ state: "visible", timeout: 30_000 }).catch(() => {});
+  await page.waitForFunction(() => [...document.querySelectorAll("[data-room-ending] .key")].some((b) => b.textContent === "Go again" && b.getAttribute("aria-disabled") !== "true"), null, { timeout: 30_000 }).catch(() => {});
   const said = (await page.locator("[data-room-demos]").textContent().catch(() => "")) ?? "";
-  ok("app denied: Demos says he couldn't hear you", /I couldn't hear you, so let's get you set up\./.test(said), said.slice(0, 80));
+  ok("app denied: Demos says he couldn't hear you", /I couldn’t hear you\./.test(said), said.slice(0, 80));
+  ok("app denied: and where the app's own switch is", /Settings app/.test((await page.locator(".room-steps").textContent().catch(() => "")) ?? ""));
   l = await log(page);
   ok("app denied: no turn asked again", l.events.filter((e) => e.kind === "mic").length === 1, `${l.events.filter((e) => e.kind === "mic").length} asks`);
-  ok("app denied: Next is there", await page.getByRole("button", { name: "Next" }).isVisible().catch(() => false));
+  ok("app denied: Go again is there, and the way back to Games", (await page.getByRole("button", { name: "Go again" }).isVisible().catch(() => false)) && (await page.getByRole("button", { name: "Back to Games", exact: true }).last().isVisible().catch(() => false)));
   ok("app denied: nothing threw", errors.length === 0, errors.join(" | "));
-  await context.close();
-}
-
-// ---- the door's Not now -------------------------------------------------------
-if (want("notnow")) {
-  const { context, page, errors } = await open({ app: true });
-  await page.getByRole("button", { name: "Not now" }).click();
-  await page.waitForFunction(() => !document.querySelector("main.room"), null, { timeout: 8000 }).catch(() => {});
-  const l = await log(page);
-  ok("app not now: the room is left", (await page.locator("main.room").count()) === 0);
-  ok("app not now: no mic asked", !l.events.some((e) => e.kind === "mic") && l.opened === 0);
-  ok("app not now: nothing threw", errors.length === 0, errors.join(" | "));
   await context.close();
 }
 
 // ---- the web, as before ----------------------------------------------------------
 if (want("browser")) {
-  const { context, page, cdp, errors } = await open({ app: false });
-  const lift = await hold(page, cdp);
+  const { context, page, errors } = await open({ app: false });
+  const pressed = await enter(page);
   await page.waitForFunction(() => window.__mic.events.some((e) => e.kind === "mic"), null, { timeout: 3000 }).catch(() => {});
   const l = await log(page);
   const ask = l.events.find((e) => e.kind === "mic");
-  ok("browser: the mic is asked inside the door's lift, as before", !!ask && ask.stage === "door" && ask.t - lift < 400, JSON.stringify(ask));
+  ok("browser: the mic is asked inside the door's press", !!ask && ask.stage === "door" && ask.t - pressed < 700, JSON.stringify(ask));
   ok("browser: before his first line", !!ask && (!l.lineAt || ask.t < l.lineAt));
   await page.waitForFunction(() => document.querySelector("main.room")?.dataset.mic === "granted", null, { timeout: 5000 }).catch(() => {});
   ok("browser: granted before the first turn", (await room(page)).mic === "granted");

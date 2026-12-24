@@ -1,8 +1,7 @@
 import { webAnalyticsOn } from "@/lib/web-analytics";
 
 /**
- * Settings' Help page (#479): a short FAQ and what changed lately, in
- * plain words. Every answer is checked against the code that makes it
+ * Settings' Help page (#479): a short FAQ, in plain words. Every answer is checked against the code that makes it
  * true, named beside it, so the next edit checks it again; COPY-RULES
  * holds every line (`lib/settings-index.test.ts`, "Help's words").
  */
@@ -22,7 +21,7 @@ export function problemMailto(where: string): string {
  * the phone's own Notifications setting (lib/reminder-ask.ts deniedIos).
  */
 export const NATIVE_REMINDER_ANSWER =
-  "It skips a day you've already practised and never comes in quiet hours. Check that notifications are on in Settings, Notifications, Ethos.";
+  "It skips a day you’ve already practised and never comes in quiet hours. Check that notifications are on in Settings, Notifications, Ethos.";
 
 /**
  * Cancelling inside the app (plan C1): Premium there is an App Store
@@ -33,7 +32,7 @@ export const NATIVE_REMINDER_ANSWER =
  * active to its `expires_at` (lib/apple-plan.ts).
  */
 export const NATIVE_CANCEL_ANSWER =
-  "Settings, Plan, Manage plan, then Manage subscription, which opens Apple's subscriptions. Cancel there. Premium runs to the end of the week, month or year you paid for.";
+  "Settings, Plan, Manage plan, then Manage subscription, which opens Apple’s subscriptions. Cancel there. Premium runs to the end of the week, month or year you paid for.";
 
 /**
  * What cancelling keeps where the app sells a free trial, said once for
@@ -43,7 +42,7 @@ export const NATIVE_CANCEL_ANSWER =
  * it sooner (lib/apple-plan.ts `appleEntitledUntil`, pinned with
  * auto-renew off in lib/apple-billing.test.ts).
  */
-export const TRIAL_CANCEL_SENTENCE = "Cancelled in a free trial, Premium runs to the trial's last day. A paid week, month or year runs to its end.";
+export const TRIAL_CANCEL_SENTENCE = "Cancelled in a free trial, Premium runs to the trial’s last day. A paid week, month or year runs to its end.";
 
 /** The same, for a plan whose period is known ("A paid year runs to its end."), so Help says the plan's own. */
 export function trialCancelSentence(noun?: string | null): string {
@@ -71,6 +70,9 @@ export const NATIVE_CANCEL_ANSWER_TRIAL = NATIVE_CANCEL_ANSWER.replace(
  * runs to the end of the paid month (lib/plan-view.ts confirmBody).
  */
 export const WEB_CANCEL_ANSWER = "Settings, Plan, Manage plan, then Cancel plan. Premium runs to the end of the month you paid for.";
+
+/** The reminder question, which has an answer of its own in the app, and no place in a build that cannot ring one. */
+const REMINDER_QUESTION = "Why didn’t my reminder come?";
 
 /** The cancel question, which Help answers by where Premium came from (#800). */
 export const CANCEL_QUESTION = "How do I cancel Premium?";
@@ -146,7 +148,7 @@ export function faqFor(native: boolean, reminders = true, cancel?: string): read
   if (!native && cancel === undefined) return FAQ;
   return FAQ.flatMap((f) => {
     /* A build that can't ring a reminder has no reminder to answer for (review fix F6). */
-    if (native && f.q === "Why didn't my reminder come?") return reminders ? [{ ...f, a: NATIVE_REMINDER_ANSWER }] : [];
+    if (native && f.q === REMINDER_QUESTION) return reminders ? [{ ...f, a: NATIVE_REMINDER_ANSWER }] : [];
     if (f.q !== CANCEL_QUESTION) return [f];
     return [{ ...f, a: cancel ?? (native ? NATIVE_CANCEL_ANSWER_TRIAL : f.a) }];
   });
@@ -154,19 +156,19 @@ export function faqFor(native: boolean, reminders = true, cancel?: string): read
 
 export const FAQ: readonly { q: string; a: string }[] = [
   {
-    // lib/dimension-rows.ts (#471): rows out of 100, the Index out of 1000; the glance's door (#427).
-    q: "How is my score worked out?",
-    a: "Each row on a result is out of 100. Together they make the Ethos Index, out of 1000. Tap Every number to see them all.",
+    // lib/dimension-rows.ts (#471): rows out of 100; lib/index-score.ts: the Ethos number out of 1000; the key under the score (components/result/Every.tsx SHEET_NAME).
+    q: "How is my Ethos number worked out?",
+    a: "Each part is scored out of 100: fillers, pauses, pace and the rest. Together they make your number, out of 1000. Press Every number under it to see them.",
   },
   {
     // app/api/push/cron: never on a day already practised (#143), never in quiet hours; an iPhone tab cannot (#430).
-    q: "Why didn't my reminder come?",
-    a: "It skips a day you've already practised and never comes in quiet hours. On an iPhone, Ethos has to be on your Home Screen.",
+    q: REMINDER_QUESTION,
+    a: "It skips a day you’ve already practised and never comes in quiet hours. On an iPhone, Ethos has to be on your Home Screen.",
   },
   {
     // lib/shop.ts: the freeze's blurb and MAX_EQUIPPED_FREEZES.
-    q: "What does a streak freeze do?",
-    a: "It covers one missed day, automatically. You can hold three.",
+    q: "What’s a day off?",
+    a: "It covers one day you miss, by itself, and your days in a row go on. You can hold three.",
   },
   {
     // lib/plan-view.ts confirmBody: Premium runs to the end of the paid month. Answered by source (#800, faqFor).
@@ -180,21 +182,11 @@ export const FAQ: readonly { q: string; a: string }[] = [
   },
 ];
 
-/** The latest changes, newest first, a line each (DECISIONS, said plainly). */
-export const WHATS_NEW: readonly { date: string; line: string }[] = [
-  { date: "16 Nov", line: "Settings has a page for each thing: your account, notifications, practice, privacy and help." },
-  { date: "16 Nov", line: "Every score is out of 100, with a word for how it went." },
-  { date: "16 Nov", line: "While a recording is scored, your words show up the moment they exist." },
-  // No count: the topics grow in this same run (365, #481), and a number here would go stale with them.
-  { date: "16 Nov", line: "Another topic shows you every topic before any comes back." },
-  { date: "12 Nov", line: "Swipe between tabs, and every password field has Show." },
-];
-
 /**
  * What Ethos keeps (#479), the privacy page's "What we store" (#452) as
- * rows: on the account, on this phone only, and who handles it. Every
- * row is a claim the privacy page already makes from the code; change one
- * there and here together.
+ * rows: on the account, on this phone, and who handles it. Every row is a
+ * claim the privacy page already makes from the code, and each is the name
+ * things go under in lib/what-is-kept.ts, whose test holds all three together.
  */
 export const STORED: {
   account: readonly { label: string; note: string }[];
@@ -204,23 +196,31 @@ export const STORED: {
   account: [
     { label: "Your camera", note: "Video never leaves the phone. Seven numbers measured from it are kept." },
     { label: "Your recordings", note: "The audio, its transcript and the feedback written about it." },
-    { label: "Your numbers", note: "Pace, fillers, pauses, scores and stars." },
-    { label: "Your progress", note: "Streaks, freezes, XP, coins and the words saved from your recordings." },
+    // The loudness is 48 numbers a recording (lib/envelope.ts `voiceOf`, 0044_voice.sql): the groove it cuts is drawn from it.
+    { label: "Your numbers", note: "Pace, fillers, pauses, how loud each part was, scores and stars." },
+    { label: "Your progress", note: "Days in a row, days off, XP, coins, the phrases saved from your recordings, and the sentence you warm up on next." },
     { label: "Your answers", note: "What you told the introduction, and the plan built from it." },
     // "Your picture", not "the pose you wear": since #488 it is a photo or a pose, and a photo is kept in the private avatars bucket (app/api/avatar).
     { label: "Your account", note: "Your email, your name, your picture and your plan." },
     // lib/first-touch.ts: the utm_ tags and the in-app browser's name, kept by a web sign-up (user_metadata.first_touch). The privacy page's What we store.
     { label: "Where you came from", note: "On the web: the tag on the link that brought you, and the app it opened in." },
     // The web's push (app/api/push). The app's reminder is booked on the phone (lib/native-reminders.ts), below.
-    { label: "Reminders", note: "On the web, if they're on: where to send them, the hour and your time zone." },
-    { label: "Request times", note: "Kept two days, to stop abuse." },
+    { label: "Reminders", note: "On the web, if they’re on: where to send them, the hour and your time zone." },
+    // app/api/hostile and lib/rounds-played.ts count free rounds in the limiter's table; 0038 sweeps it.
+    { label: "Request times", note: "Kept two days, to stop abuse and count free rounds." },
   ],
   phone: [
     { label: "These settings", note: "Theme, sound, text size and the rest." },
-    { label: "Your sign-in", note: "The session that keeps you signed in." },
+    // lib/email-asked.ts keeps the address for a day, while a guest's link is on its way.
+    { label: "Your sign-in", note: "What keeps you signed in, and for a day an email you’re confirming." },
     { label: "A recording still sending", note: "Until it reaches the server." },
+    { label: "One you left part way", note: "Until midnight, or until you record another." },
+    // lib/held.ts, lib/kept-count.ts, lib/cue-keys.ts and lib/words-client.ts: gone at sign-out (lib/clear-phone.ts).
+    { label: "A copy of your numbers", note: "With your name and plan, so Ethos opens at once, with no signal too. And your next warm-up, and words you looked up." },
+    // lib/answers.ts: they name their account, and settle with whoever signs in next (lib/answers-sync.ts).
+    { label: "Your answers", note: "What you told the introduction, your name too. They stay when you sign out." },
     // A free trial's reminder (paywall v2, lib/native-reminders.ts TRIAL_ID) holds its day and the trial's end, and outlives Off and account deletion: the privacy page says so.
-    { label: "Reminders in the iPhone app", note: "The hour they ring at, and a free trial's dates once its reminder is set." },
+    { label: "Reminders in the iPhone app", note: "The hour they ring at, and a free trial’s dates once its reminder is set." },
   ],
   services: [
     { label: "Supabase", note: "Your account, the database and the audio." },

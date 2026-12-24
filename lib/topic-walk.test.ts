@@ -1,5 +1,4 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { topicsFor } from "./portfolio";
 import {
   NO_WALK,
   RECENT_TOPICS,
@@ -12,7 +11,9 @@ import {
   writeWalk,
   type TopicWalk,
 } from "./topic-walk";
-import { spin, TOPICS, type Topic } from "./topics";
+import { fitsPool, TOPICS, type Topic } from "./topics";
+
+const SCHOOL = TOPICS.filter((t) => fitsPool(t, "school"));
 
 /** A seeded generator, so a failing walk can be replayed. */
 function seeded(seed: number): () => number {
@@ -52,7 +53,7 @@ function minGap(seq: string[]): number {
 describe("the reroll's walk", () => {
   const pools: [string, readonly Topic[]][] = [
     ["all", TOPICS],
-    ["school", topicsFor("school")],
+    ["school", SCHOOL],
   ];
 
   for (const [name, pool] of pools) {
@@ -87,9 +88,8 @@ describe("the reroll's walk", () => {
   });
 
   it("only ever draws from the pool it is given", () => {
-    const school = topicsFor("school");
-    const ids = new Set(school.map((t) => t.id));
-    const seq = walkOf(school, 300, seeded(7));
+    const ids = new Set(SCHOOL.map((t) => t.id));
+    const seq = walkOf(SCHOOL, 300, seeded(7));
     expect(seq.every((id) => ids.has(id))).toBe(true);
     for (const id of ["t10", "t11", "t18"]) expect(seq).not.toContain(id);
   });
@@ -101,13 +101,12 @@ describe("the reroll's walk", () => {
     const rand = seeded(3);
     let memory: TopicWalk = NO_WALK;
     for (let i = 0; i < 10; i++) memory = shown(memory, drawTopic(TOPICS, memory, null, rand).id, TOPICS);
-    const school = topicsFor("school");
     const seen = new Set(memory.walk);
-    const left = school.filter((t) => !seen.has(t.id)).length;
+    const left = SCHOOL.filter((t) => !seen.has(t.id)).length;
     const next: string[] = [];
     for (let i = 0; i < left; i++) {
-      const t = drawTopic(school, memory, next.at(-1) ?? null, rand);
-      memory = shown(memory, t.id, school);
+      const t = drawTopic(SCHOOL, memory, next.at(-1) ?? null, rand);
+      memory = shown(memory, t.id, SCHOOL);
       next.push(t.id);
     }
     expect(next.some((id) => seen.has(id))).toBe(false);
@@ -133,25 +132,6 @@ describe("the reroll's walk", () => {
     expect(memory.recent.length).toBe(RECENT_TOPICS);
     expect(new Set(memory.walk).size).toBe(memory.walk.length);
     expect(memory.walk.length).toBeLessThanOrEqual(TOPICS.length);
-  });
-
-  /* The old roulette, for the record: `spin`, random but for the one on
-     screen, brought a topic back inside 20 spins in most seeds from
-     sixty, and even from 365 brings one back inside 40 in most seeds
-     and inside a pool's length in every one; the walk never does
-     (above). */
-  it("is not what the old spin did", () => {
-    let inside40 = 0;
-    let insidePool = 0;
-    for (let seed = 1; seed <= 25; seed++) {
-      const rand = seeded(seed);
-      const seq: string[] = [];
-      for (let i = 0; i < TOPICS.length; i++) seq.push(spin(seq.at(-1) ?? null, rand).id);
-      if (new Set(seq.slice(0, 40)).size < 40) inside40++;
-      if (new Set(seq).size < seq.length) insidePool++;
-    }
-    expect(inside40).toBeGreaterThan(15);
-    expect(insidePool).toBe(25);
   });
 });
 

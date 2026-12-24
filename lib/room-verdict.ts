@@ -71,7 +71,7 @@ export function voiceThreshold(floor: number): number {
   return Math.max(floor * VOICE.ratio, floor + VOICE.margin, VOICE.minLevel);
 }
 
-export type TurnReading = {
+type TurnReading = {
   /** Time with voice, hangover included. */
   voicedMs: number;
   /** From the turn's start to the end of its last voice; 0 if none. */
@@ -107,7 +107,7 @@ export function readTurn(trace: TurnTrace, threshold: number): TurnReading {
 }
 
 /** Both turns read, against one floor heard over the whole scene. */
-export function readTurns(turns: readonly TurnTrace[]): { floor: number; threshold: number; turns: TurnReading[] } {
+function readTurns(turns: readonly TurnTrace[]): { floor: number; threshold: number; turns: TurnReading[] } {
   const floor = noiseFloor(turns.flatMap((t) => t.samples.map((s) => s.level)));
   const threshold = voiceThreshold(floor);
   return { floor, threshold, turns: turns.map((t) => readTurn(t, threshold)) };
@@ -131,9 +131,9 @@ export function roomVerdict(turns: readonly TurnTrace[]): RoomVerdict {
   return "alright";
 }
 
-export type GateEnd = "silence" | "cap" | "wait";
+type GateEnd = "silence" | "cap" | "wait";
 
-export type GateState = {
+type GateState = {
   /** Voice in this frame (hangover included). */
   voiced: boolean;
   /** Enough voice has come for speech to have started. */

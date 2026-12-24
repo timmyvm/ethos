@@ -11,11 +11,8 @@ import {
   gapSecs,
   heldInARow,
   ladderView,
-  roundHeader,
   roundReveal,
-  roundWon,
   secs,
-  stripLabel,
   TASTE_LINE,
   tasteHeadline,
   tasteKey,
@@ -109,13 +106,13 @@ describe("the round card, Q&A (F3)", () => {
   });
 
   it("says a run of holds when there is one", () => {
-    expect(roundReveal(QA, qa(), 3).line).toBe("You've held 3 in a row.");
+    expect(roundReveal(QA, qa(), 3).line).toBe("You’ve held 3 in a row.");
     expect(roundReveal(QA, qa(), 1).line).toBe("After Demos cut in at 0:17, you spoke 22s clean.");
   });
 
   it("breath, filled, long and through each say their own line, and none is a win", () => {
     const breath = roundReveal(QA, qa({ cutIns: [fact({ verdict: "breath", gap: 0.5 })] }));
-    expect([breath.number, breath.note, breath.line]).toEqual(["0.5s", "after he cut in", "Held starts at 0.8s."]);
+    expect([breath.number, breath.note, breath.line]).toEqual(["0.5s", "after he cut in", "It counts from 0.8s."]);
     const filled = roundReveal(QA, qa({ cutIns: [fact({ verdict: "filled", gap: 0.9, fillerAt: 18.3, fillerWord: "um" })] }));
     expect(filled.line).toBe("An “um” at 0:18 broke it.");
     const like = roundReveal(QA, qa({ cutIns: [fact({ verdict: "filled", gap: 0.9, fillerAt: 18.3, fillerWord: "like" })] }));
@@ -123,19 +120,19 @@ describe("the round card, Q&A (F3)", () => {
     const heard = roundReveal(QA, qa({ cutIns: [fact({ verdict: "filled", gap: 0.9, fillerAt: 18.3, fillerWord: null })] }));
     expect(heard.line).toBe("A sound at 0:18 broke it.");
     const long = roundReveal(QA, qa({ cutIns: [fact({ verdict: "long", gap: 4.1 })] }));
-    expect([long.number, long.line]).toEqual(["4.1s", "Past 3.5s, a pause reads as lost."]);
+    expect([long.number, long.line]).toEqual(["4.1s", "Past 3.5s it’s too long to count."]);
     const through = roundReveal(QA, qa({ cutIns: [fact({ verdict: "through", gap: 0.1 })] }));
     expect([through.number, through.line]).toEqual(["<0.3s", "You kept talking through him."]);
     for (const r of [breath, filled, long, through]) expect(r.win).toBe(false);
   });
 
   /* #494 review: written to the tenth, a 0.77s breath read "0.8s" over
-     "Held starts at 0.8s.", and a 3.52s pause "3.5s" over "Past 3.5s". */
+     "It counts from 0.8s.", and a 3.52s pause "3.5s" over "Past 3.5s". */
   it("never rounds a pause onto the line its verdict is judged against", () => {
     const short = roundReveal(QA, qa({ cutIns: [fact({ verdict: "breath", gap: 0.77 })] }));
-    expect([short.number, short.line]).toEqual(["0.77s", "Held starts at 0.8s."]);
+    expect([short.number, short.line]).toEqual(["0.77s", "It counts from 0.8s."]);
     const over = roundReveal(QA, qa({ cutIns: [fact({ verdict: "long", gap: 3.52 })] }));
-    expect([over.number, over.line]).toEqual(["3.52s", "Past 3.5s, a pause reads as lost."]);
+    expect([over.number, over.line]).toEqual(["3.52s", "Past 3.5s it’s too long to count."]);
     // Clear of the lines, the tenth as before.
     expect(gapSecs({ verdict: "breath", gap: 0.74 })).toBe("0.7s");
     expect(gapSecs({ verdict: "long", gap: 3.56 })).toBe("3.6s");
@@ -159,7 +156,7 @@ describe("the round card, Q&A (F3)", () => {
 
   it("missed: he didn't get in, and when he would have", () => {
     const r = roundReveal(QA, qa({ lastWord: 10.4, cutIns: [fact({ at: null, verdict: "missed", gap: null })] }));
-    expect(r.eyebrow).toBe("Demos didn't get in");
+    expect(r.eyebrow).toBe("Demos didn’t get in");
     expect(r.number).toBeNull();
     expect(r.line).toBe("You stopped at 0:10. He cuts in after 0:12.");
     expect(r.win).toBe(false);
@@ -182,7 +179,7 @@ describe("the round card, Q&A (F3)", () => {
     }) as QaRound;
     expect(measured.cutIns[0].verdict).toBe("held");
     expect(measured.counted).toBe(false);
-    expect(roundWon(QA, measured)).toBe(measured.counted);
+    expect(roundReveal(QA, measured).win).toBe(measured.counted);
   });
 
   it("level 3: the cut-in that decides, both times in the eyebrow", () => {
@@ -237,7 +234,6 @@ describe("the round card, Q&A (F3)", () => {
     const r = roundReveal(QA, round);
     expect(r.number).toBe("1.2s");
     expect(r.win).toBe(true);
-    expect(roundWon(QA, round)).toBe(true);
   });
 });
 
@@ -343,16 +339,10 @@ describe("the XP line (F3)", () => {
 });
 
 describe("the walk around the round", () => {
-  it("names the round in the header from round 2 (F6a)", () => {
-    expect(roundHeader("Q&A", 1)).toBe("Q&A");
-    expect(roundHeader("Q&A", 0)).toBe("Q&A");
-    expect(roundHeader("Q&A", 3)).toBe("Q&A, round 3");
-  });
-
   it("says one fact during the wait (F7)", () => {
     const qaWait = { gameId: "qa", cutInStaged: true, stoppedBy: "you" as const, seconds: 41 };
     expect(waitFact({ ...qaWait, cutIns: [17.4] })).toBe("Demos cut in at 0:17.");
-    expect(waitFact({ ...qaWait, cutIns: [] })).toBe("Demos didn't get in.");
+    expect(waitFact({ ...qaWait, cutIns: [] })).toBe("Demos didn’t get in.");
     const rushWait = { gameId: "rush", cutInStaged: false, cutIns: [] };
     expect(waitFact({ ...rushWait, stoppedBy: "you", seconds: 27 })).toBe("You stopped it at 0:27.");
     expect(waitFact({ ...rushWait, stoppedBy: "clock", seconds: 30 })).toBe("The clock stopped it at 0:30.");
@@ -413,7 +403,7 @@ describe("Tomorrow names the ladder (M5)", () => {
 
   it("a level opening is the closing moment, with its condition", () => {
     const v = ladderView(QA, state({ open: 2 }), state({ open: 3, of: 3, counted: 0 }), true);
-    expect(v.moment).toEqual({ headline: "Level 3 is open", detail: "Demos cuts in twice.", tone: "earned" });
+    expect(v.moment).toEqual({ headline: "Level 3 is open", detail: "Demos cuts in twice." });
     const r = ladderView(RUSH, state(), state({ open: 2, counted: 0 }), true);
     expect(r.moment?.detail).toBe("30 seconds.");
     expect(r.line).toBe("0 of 2 counted. Two on two different days open level 3.");
@@ -429,7 +419,6 @@ describe("Tomorrow names the ladder (M5)", () => {
     expect(v.moment).toEqual({
       headline: "Q&A mastered",
       detail: "Three days at level 3, three stars each.",
-      tone: "earned",
     });
     expect(v.line).toBe("3 of 3 days at three stars.");
   });
@@ -473,10 +462,8 @@ describe("Best round yet (M4)", () => {
     expect(bestMoment({ gameId: "qa", level: 2, before: 22, now: 31 })).toEqual({
       headline: "Best round yet",
       detail: "31s clean after the cut-in, past your 22s",
-      tone: "earned",
-      record: { value: "31s", rest: "clean after the cut-in", past: "past your 22s" },
     });
-    expect(bestMoment({ gameId: "rush", level: 1, before: 4, now: 5 })?.detail).toBe("5 landed in a row, past your 4");
+    expect(bestMoment({ gameId: "rush", level: 1, before: 4, now: 5 })?.detail).toBe("5 in a row, past your 4");
     expect(bestMoment({ gameId: "interview", level: 2, before: 712, now: 741 })?.detail).toBe(
       "741 at level 2, past your 712"
     );
@@ -492,37 +479,6 @@ describe("Best round yet (M4)", () => {
     expect(bestMoment({ gameId: "qa", level: 1, before: 22.1, now: 22.4 })?.detail).toBe(
       "22.4s clean after the cut-in, past your 22.1s"
     );
-    expect(bestMoment({ gameId: "qa", level: 1, before: 22.1, now: 22.4 })?.record).toEqual({
-      value: "22.4s",
-      rest: "clean after the cut-in",
-      past: "past your 22.1s",
-    });
-  });
-
-  it("splits the same words for the eye: the new number, its words, the best it beat (#421)", () => {
-    expect(bestMoment({ gameId: "rush", level: 1, before: 4, now: 5 })?.record).toEqual({
-      value: "5",
-      rest: "landed in a row",
-      past: "past your 4",
-    });
-    expect(bestMoment({ gameId: "interview", level: 2, before: 712, now: 741 })?.record).toEqual({
-      value: "741",
-      rest: "Index at level 2",
-      past: "past your 712",
-    });
-    // Every word the eye reads is in the sentence a screen reader hears.
-    for (const m of [
-      bestMoment({ gameId: "qa", level: 2, before: 22, now: 31 }),
-      bestMoment({ gameId: "rush", level: 1, before: 4, now: 5 }),
-    ]) {
-      const r = m?.record;
-      expect(r).toBeTruthy();
-      expect(m?.detail).toBe(`${r?.value} ${r?.rest}, ${r?.past}`);
-    }
-    for (const part of Object.values(bestMoment({ gameId: "qa", level: 2, before: 22, now: 31 })?.record ?? {})) {
-      expect(part).not.toMatch(/—/);
-      expect(part).not.toMatch(/\b(reps?|gym|workout|drill|training)\b/i);
-    }
   });
 });
 
@@ -563,20 +519,5 @@ describe("copy rules on every string the walk prints", () => {
       for (const x of [v.head, v.line, v.rule, v.moment?.headline, v.moment?.detail]) clean(x);
     }
     clean(TASTE_LINE);
-  });
-});
-
-describe("the strip's spoken label (games review, finding 14)", () => {
-  it("says the silence as the card writes it", () => {
-    expect(stripLabel([fact({ at: 17.2, gap: 1.23 })])).toBe(
-      "Demos cut in at 17 seconds, then 1.2 seconds of silence"
-    );
-    expect(stripLabel([fact({ at: 17.2, gap: 0.2, verdict: "through" })])).toBe(
-      "Demos cut in at 17 seconds, then under 0.3 seconds of silence"
-    );
-    expect(stripLabel([fact({ at: null, verdict: "missed", gap: null })])).toBe("");
-    expect(
-      stripLabel([fact({ at: 8.1, gap: 1.0 }), fact({ at: 36.4, gap: 1.44 })])
-    ).toBe("Demos cut in at 8 seconds, then 1.0 seconds of silence. Demos cut in at 36 seconds, then 1.4 seconds of silence");
   });
 });

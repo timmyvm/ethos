@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { Choices } from "@/components/press/Choices";
+import { Key } from "@/components/press/Key";
 import { ErrorLine } from "@/components/ui/ErrorState";
 import { Segmented } from "@/components/ui/Segmented";
 import { TesterChip } from "@/components/tester/TesterChip";
@@ -15,7 +17,6 @@ import {
   type MatchAnswer,
   type ScoreSnapshot,
 } from "@/lib/tester";
-import { DISABLED_CLASS, INPUT_CLASS } from "@/lib/ui";
 
 type Status = "idle" | "saving" | "saved" | "failed";
 
@@ -27,16 +28,15 @@ type Status = "idle" | "saving" | "saved" | "failed";
  * results screen decides that (`showsMatchCheck`) and a non-tester's
  * screen never mounts this.
  *
- * It is the screen's quiet second thing, never its tap: the neutral
- * segmented control (no fill, no lift), one tap to answer, and the
- * answer can change. Too low and Too high open a note, optional, saved
+ * It is the screen's quiet second thing, never its key: three small
+ * answers side by side, one tap to answer, and the answer can change. Too low and Too high open a note, optional, saved
  * with its own secondary button or when the field is left. Every save
  * upserts the recording's row on its outbox key, so the last answer
  * wins and a retry sends exactly what is on screen; a save that has not
  * landed waits on the phone, with how it felt if that is waiting too,
  * and goes again from the next recording screen (lib/tester-client.ts).
  *
- * It asks on the debrief's last step, after the score and the numbers,
+ * It asks on the last screen of the results, after the score and the numbers,
  * and again at the foot of the recording's page in the Log, where an
  * answer already given opens as it was left and the numbers it was
  * given about stay the ones stored with it.
@@ -46,27 +46,19 @@ export function MatchCheck({
   repId,
   scores,
   className = "",
-  onAnswered,
-  glance = false,
+  big = false,
 }: {
   clientId: string;
   repId: string | null;
   scores: ScoreSnapshot;
   className?: string;
-  /** An answer is saved (or was already given): the glance's next question may come (#430 review). */
-  onAnswered?: () => void;
-  /**
-   * On the glance (#430 review), where the reminder ask follows a saved
-   * answer: under 700pt the save line holds a line's height, not a
-   * button's, while there is no note to save (375x667 ran 21px over); under
-   * 600pt, where Demos steps off, "Answer saved" is said to a screen reader
-   * only, the ask arriving being the sign it saved (320x568 ran 26 over).
-   * Saving and a failed save show as ever.
-   */
-  glance?: boolean;
+  /** the whole of a screen, straight after the score: its question is the heading, and its answers are the app's own */
+  big?: boolean;
 }) {
   const [answer, setAnswer] = useState<MatchAnswer | null>(null);
   const [note, setNote] = useState("");
+  const head = useRef<HTMLHeadingElement>(null);
+  useEffect(() => { if (big) head.current?.focus({ preventScroll: true }); }, [big]);
   /** The note as the last save that landed carried it. */
   const [savedNote, setSavedNote] = useState<string | null>(null);
   const [status, setStatus] = useState<Status>("idle");
@@ -80,9 +72,6 @@ export function MatchCheck({
   const shown = useRef(scores);
   /** The Index the question names: those numbers' own. */
   const [index, setIndex] = useState<number | null>(scores.index);
-  /* The latest callback, so a save landing after a re-render calls the current one. */
-  const answered = useRef(onAnswered);
-  answered.current = onAnswered;
 
   /* An answer already given about this recording opens as it was left,
      unless the tester has already picked. A failed read asks afresh. */
@@ -101,7 +90,6 @@ export function MatchCheck({
         setAnswer(given.answer);
         setNote(n);
         setSavedNote(given.note);
-        answered.current?.();
       })
       .catch(() => {});
     return () => {
@@ -123,7 +111,6 @@ export function MatchCheck({
       setStatus(ok ? "saved" : "failed");
       if (ok) {
         setSavedNote(row.note ?? null);
-        answered.current?.();
       }
     });
   }
@@ -147,25 +134,26 @@ export function MatchCheck({
 
   return (
     <section id="match" aria-labelledby="match-question" className={`text-left ${className}`}>
-      {/* The question and the tester's mark on one row (#402); `#match`
-          is where Today's Answer opens the Log's page. */}
-      <div className="flex items-center justify-between gap-3">
-        <h2 id="match-question" className="font-display text-row text-ink">
-          {MATCH_COPY.questionFor(index)}
-        </h2>
-        <TesterChip />
-      </div>
-      <Segmented
-        label={MATCH_COPY.questionFor(index)}
-        options={MATCH_COPY.options}
-        value={answer}
-        onChange={(v) => pick(v as MatchAnswer)}
-        className="mt-3"
-      />
+      {/* The question and the tester's mark (#402); `#match` is where Today's Answer opens the Log's page. */}
+      {big ? (
+        <>
+          <TesterChip />
+          <h1 id="match-question" ref={head} tabIndex={-1} className="topic" style={{ margin: "10px 0 min(28px, 3.4cqh)", outline: "none" }}>{MATCH_COPY.questionFor(index)}</h1>
+          <Choices label={MATCH_COPY.questionFor(index)} options={MATCH_COPY.options.map((o) => ({ id: o.value, label: o.label }))} value={answer ? [answer] : []} onPick={(v) => pick(v as MatchAnswer)} />
+        </>
+      ) : (
+        <>
+          <div className="flex items-center justify-between gap-3">
+            <h2 id="match-question" className="text-lead">{MATCH_COPY.questionFor(index)}</h2>
+            <TesterChip />
+          </div>
+          <Segmented label={MATCH_COPY.questionFor(index)} options={MATCH_COPY.options} value={answer} onChange={(v) => pick(v as MatchAnswer)} className="mt-3" />
+        </>
+      )}
 
       {noteOpen && (
         <div className="reveal mt-4">
-          <label htmlFor="match-note" className="eyebrow block">
+          <label htmlFor="match-note" className="block pb-1.5 text-caption font-bold">
             {MATCH_COPY.notePrompt}
           </label>
           <textarea
@@ -188,7 +176,7 @@ export function MatchCheck({
             /* While it has focus a sticky shelf steps back into the flow
                (app/globals.css, #match-note), so a keyboard that shrinks
                the page never leaves the shelf over the field. */
-            className={`${INPUT_CLASS} mt-1.5 block resize-none py-2.5 leading-snug`}
+            className="field block resize-none"
           />
         </div>
       )}
@@ -198,9 +186,7 @@ export function MatchCheck({
           answer on, so the line changing never moves the screen. */}
       {answer !== null && (
         <div
-          className={`mt-2 flex min-h-11 items-center justify-between gap-3 ${
-            glance && !noteOpen ? "[@media(max-height:700px)]:mt-1 [@media(max-height:700px)]:min-h-6" : ""
-          } ${glance && !noteOpen && status === "saved" ? "[@media(max-height:599px)]:sr-only" : ""}`}
+          className="mt-2 flex min-h-11 items-center justify-between gap-3"
         >
           {status === "failed" ? (
             <ErrorLine onRetry={retry}>
@@ -221,14 +207,7 @@ export function MatchCheck({
               field needs nothing, and a dead button beside a failed line
               was one control too many. */}
           {noteOpen && (cleanNote(note) !== null || savedNote !== null) && (
-            <button
-              type="button"
-              onClick={saveNote}
-              disabled={!noteDirty}
-              className={`press font-display min-h-11 shrink-0 rounded-tap border border-edge bg-well px-4 text-row ${DISABLED_CLASS}`}
-            >
-              {MATCH_COPY.saveNote}
-            </button>
+            <Key tone="plain" size="s" disabled={!noteDirty} onClick={saveNote} className="shrink-0">{MATCH_COPY.saveNote}</Key>
           )}
         </div>
       )}

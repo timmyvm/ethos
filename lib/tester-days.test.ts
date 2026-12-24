@@ -243,9 +243,12 @@ describe("the tile's ask", () => {
 describe("presence copy", () => {
   const strings = [
     TEST_COPY.chip,
-    TEST_COPY.eyebrow(1),
-    TEST_COPY.eyebrow(2),
-    TEST_COPY.eyebrow(14),
+    TEST_COPY.row("on", 1).title,
+    TEST_COPY.row("on", 2).title,
+    TEST_COPY.row("on", 14).title,
+    TEST_COPY.row("on", 14).line,
+    ...Object.values(TEST_COPY.row("before", 0)),
+    ...Object.values(TEST_COPY.row("after", 16)),
     TEST_COPY.unit,
     TEST_COPY.send,
     TEST_COPY.sent,
@@ -264,13 +267,15 @@ describe("presence copy", () => {
     TEST_COPY.ask.soon,
     TEST_COPY.settingsDay(1),
     TEST_COPY.settingsDay(14),
-    TEST_COPY.settingsEnded,
   ];
 
   it("reads right at one, two and fourteen", () => {
-    expect(TEST_COPY.eyebrow(1)).toBe("Test day 1 of 14");
-    expect(TEST_COPY.eyebrow(2)).toBe("Test day 2 of 14");
-    expect(TEST_COPY.eyebrow(14)).toBe("Test day 14 of 14");
+    expect(TEST_COPY.row("on", 1).title).toBe("Test day 1 of 14");
+    expect(TEST_COPY.row("on", 2).title).toBe("Test day 2 of 14");
+    expect(TEST_COPY.row("on", 14).title).toBe("Test day 14 of 14");
+    // There is no sixteenth day of fourteen.
+    expect(TEST_COPY.row("after", 16)).toEqual({ title: "The test is over", line: "See your 14 days" });
+    expect(TEST_COPY.row("before", 0).title).not.toMatch(/day 0/);
     // The unit follows the count and is about the fourteen, so one day spoken reads "1 of 14 days spoken".
     expect(`1 ${TEST_COPY.unit}`).toBe("1 of 14 days spoken");
     expect(`0 ${TEST_COPY.unit}`).toBe("0 of 14 days spoken");

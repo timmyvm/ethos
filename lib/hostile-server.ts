@@ -8,7 +8,6 @@ import "server-only";
 import Anthropic from "@anthropic-ai/sdk";
 import { MAX_COACH_SENTENCES, splitSentences } from "./coach";
 import {
-  FALLBACK_QUESTIONS as FALLBACKS,
   VERDICT_BOUNDS,
   quoteAppears,
   validateHostileVerdict,
@@ -23,7 +22,7 @@ import { z } from "./zod";
  * boundary (#508 moved them out of lib/hostile.ts, which the browser
  * loads, so zod never reaches the phone).
  */
-export const QuestionSchema = z.object({
+const QuestionSchema = z.object({
   quoted: z.string().min(4).max(160),
   question: z.string().min(8).max(200),
 });
@@ -235,9 +234,6 @@ export async function hostileQuestion(
   }
   return null;
 }
-
-/** Re-exported so the route has one server import. */
-export const FALLBACK_QUESTIONS = FALLBACKS;
 
 /**
  * The verdict on the whole interrogation. The per-round numbers are

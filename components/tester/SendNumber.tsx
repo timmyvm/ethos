@@ -1,33 +1,22 @@
 "use client";
 
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { IconCheck, IconUpload } from "@/components/Icon";
+import { Key } from "@/components/press/Key";
 import { TEST_COPY } from "@/content/tester";
 import { markSent } from "@/lib/tester-client";
-
-/**
- * The tile's key, Send and Answer alike: grey, raised on Today's surface
- * tile, never terracotta (#402). At the control radius, not a pill:
- * Timothy, on the merge (#412), "no pills pls."
- */
-export function keyClass(surface: "ground" | "tile") {
-  return `press font-display inline-flex min-h-11 min-w-[96px] shrink-0 items-center justify-center gap-1.5 rounded-control border border-edge px-3.5 text-row text-ink max-[359px]:min-w-[76px] ${
-    surface === "tile" ? "bg-ground" : "bg-well"
-  }`;
-}
 
 /**
  * The tester number's Send (#402): the phone's share sheet with the
  * number already typed in ("My Ethos tester number is 0B5E 7A21."), so
  * sending it to Timothy is one tap and a contact; Copy where the phone
  * has no share sheet. Either way the device remembers the number went
- * (lib/tester-client.ts markSent), and Today's tile moves on to the
- * day's ask.
+ * (lib/tester-client.ts markSent), and the sheet over Today moves on to
+ * the day's ask.
  *
- * A grey key, never the tap's fill: the screen's one tap stays its own. On
- * Today's surface tile it stands on the raised fill, or it would vanish
- * into the tile. "Sent" and "Copied" are said by a status beside the
- * key, never inside it: a live region in a button takes its name.
+ * On the tester's page it stands beside the number, small. On the test's
+ * own sheet (`tile`) it is what the sheet asks for, so it is the key.
+ * "Sent" and "Copied" are said by a status beside it, never inside it: a
+ * live region in a button takes its name.
  */
 export function SendNumber({
   number,
@@ -75,29 +64,9 @@ export function SendNumber({
   };
 
   const label = status === "sent" ? TEST_COPY.sent : status === "copied" ? TEST_COPY.copied : canShare ? TEST_COPY.send : TEST_COPY.copy;
-  const icon = status ? <IconCheck size={16} /> : canShare ? <IconUpload size={16} /> : null;
   return (
     <>
-      <button
-        type="button"
-        onClick={tap}
-        aria-label={canShare ? TEST_COPY.sendLabel : TEST_COPY.copyLabel}
-        className={keyClass(surface)}
-      >
-        {/* The word never leaves the key: Send becomes Sent from 40%, and
-            only the glyph fades in whole. Keying the whole content left
-            an empty key for a frame on the one tap that matters. */}
-        <span className="inline-flex items-center gap-1.5">
-          {icon && (
-            <span key={status ?? (canShare ? "share" : "copy")} className="fade-in inline-flex max-[359px]:hidden">
-              {icon}
-            </span>
-          )}
-          <span key={label} className="key-word-in">
-            {label}
-          </span>
-        </span>
-      </button>
+      <Key tone={surface === "tile" ? "go" : "plain"} size={surface === "tile" ? undefined : "s"} onClick={tap} aria-label={canShare ? TEST_COPY.sendLabel : TEST_COPY.copyLabel} className="shrink-0">{label}</Key>
       <span role="status" className="sr-only">
         {status === "sent" ? TEST_COPY.sent : status === "copied" ? TEST_COPY.copied : ""}
       </span>

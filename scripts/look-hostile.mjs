@@ -1,113 +1,217 @@
 /**
- * Hostile Q&A's verdict screen, reached the way a person reaches it (the
- * camera future.md asked for before "Your take, measured" was touched):
- * the take, two questions answered, the verdict, with the take's own
- * numbers in the card under it. The server is answered by the camera:
- * /api/analyze banks the take with the fixtures' measured body, and
- * /api/hostile asks two questions, then gives a verdict.
+ * Hostile Q&A, every way it can be (app/hostile/page.tsx, components/hostile): taking
+ * a side, a turn, him thinking, his question, the verdict, his notes, and everything
+ * that can go wrong in the middle of one.
  *
- *   NEXT_DIST_DIR=.next-glance NEXT_PUBLIC_SUPABASE_URL=http://supabase.local \
- *     NEXT_PUBLIC_SUPABASE_ANON_KEY=anon npx next dev -p 3661
- *   LOOK_BASE=http://localhost:3661 PLAYWRIGHT_MODULE=... node scripts/look-hostile.mjs [tag]
+ *   npx next dev -p 3123      (with NEXT_PUBLIC_SUPABASE_URL=http://supabase.local NEXT_PUBLIC_SUPABASE_ANON_KEY=anon)
+ *   node scripts/look-hostile.mjs                             every scene, light and dark, on one sheet
+ *   node scripts/look-hostile.mjs question notes              these (a name, or the start of some)
+ *   node scripts/look-hostile.mjs verdict --size 320x568,430x932 --theme light
+ *   node scripts/look-hostile.mjs --list
  *
- * Prints the card's four labels and notes, and fails when one says
- * "WPM", "/min" or "≥" (#495's words: lib/metric-labels.ts).
+ * It talks into a fake mic and runs the recording's clock on (scripts/voice.mjs), and
+ * the page's server is this script. JOBS (2) is how many at once.
+ *
+ * It is a gate too. It fails when the page throws or says an error, when anything is
+ * wider than the phone, when the page itself scrolls, when the key is off the screen,
+ * when there are two orange keys, when Stop is not exactly where Record was, and when
+ * something has a lip and cannot be pressed (scripts/check-press.mjs only sees the
+ * first of these screens).
  */
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
-import { mkdirSync } from "node:fs";
-import * as F from "./look-fixtures.mjs";
+import { mkdirSync, readFileSync } from "node:fs";
 
-const TAG = process.argv[2] ?? "after";
-const BASE = process.env.LOOK_BASE ?? "http://localhost:3661";
-const OUT = `${process.env.LOOK_OUT ?? "docs/look/hostile"}/`;
-mkdirSync(OUT, { recursive: true });
-const SIZES = (process.env.LOOK_SIZES ?? "390x844-light,375x667-light,390x844-dark").split(",").map((s) => {
-  const [wh, theme] = s.split("-");
-  const [w, h] = wh.split("x").map(Number);
-  return { name: s, w, h, theme };
-});
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const argv = process.argv.slice(2);
+const flag = (name, fallback) => { const i = argv.indexOf(`--${name}`); if (i < 0) return fallback; const v = argv[i + 1]; if (v === undefined || v.startsWith("--")) { argv.splice(i, 1); return true; } argv.splice(i, 2); return v; };
+const OUT = String(flag("out", "hostile")); const DIR = String(flag("dir", "/tmp/look-hostile")).replace(/\/?$/, "/");
+const SIZES = String(flag("size", "393x852")).split(",").map((s) => s.split("x").map(Number));
+const THEMES = String(flag("theme", "light,dark")).split(",");
+const COLS = Number(flag("cols", 0)); const REDUCE = !!flag("reduce", false); const LIST = !!flag("list", false);
+const { LAUNCH, answering, open, phone, playwright, sleep } = await import("./phone.mjs");
+const { IPHONE, QUIET, VOICE, mic, stand } = await import("./voice.mjs");
+const F = await import("./look-fixtures.mjs");
+mkdirSync(DIR, { recursive: true });
 
+/* ------------------------------------------------------------- him */
+const SAID = ["So I think remote work makes teams worse because juniors learn by osmosis and you cannot osmose over a video call.", "Okay so the osmosis point is my strongest one, and I would say a junior who sits next to somebody hears forty conversations a week.", "Fair, but writing it down is a second job, and nobody does it on a Friday."];
+const ASKS = [
+  { quoted: "juniors learn by osmosis", question: "What do they pick up by osmosis that nobody could write down?" },
+  { quoted: "hears forty conversations a week", question: "Who counted forty, and how many of them were about lunch?" },
+];
+const LONG = { quoted: "a junior who sits next to somebody hears forty conversations a week and picks up how a hard phone call goes without anybody ever sitting down to teach it to them", question: "If the best thing about an office is what people overhear in it, why does nearly every team that can afford to put its senior people in rooms with a door that shuts, and then ask the juniors to book a time?" };
 const VERDICT = {
-  held: { score: 74, citedMoment: "“teams lose the hallway conversation”", improve: "Name one team that proves it." },
-  answered: { score: 61, citedMoment: "“that depends on the company”", improve: "Answer yes or no before the reason." },
-  composed: { score: 68, citedMoment: "a 1.4s pause before your second answer", improve: "Hold the pause, then speak." },
+  held: { score: 74, citedMoment: "You never let go of “juniors learn by osmosis”, not even when I went for the number.", improve: "Say it once more at the very end. People keep the last thing they hear." },
+  answered: { score: 61, citedMoment: "I asked who counted, and you went to “writing it down is a second job”.", improve: "Give me a number or say you do not have one, then move on." },
+  composed: { score: 68, citedMoment: "“Fair, but” bought you a second and a half.", improve: "Take that pause without the word in it." },
   coachLine: "You held the claim. The second answer dodged the question.",
 };
+const scored = (held, coachLine = VERDICT.coachLine) => ({ ...VERDICT, held: { ...VERDICT.held, score: held }, coachLine });
+/* the opening as /api/analyze has it: the words of SAID[0], a third of a second each */
+const words = SAID[0].split(" ").map((word, i) => ({ word, start: 0.4 + i * 0.36, end: 0.7 + i * 0.36 }));
+const TAKE = { ...F.analyzeBody, repId: "rep-live", mode: "daily", transcript: SAID[0], words };
 
-const browser = await chromium.launch({
-  args: ["--font-render-hinting=none", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"],
-});
-let fails = 0;
-for (const size of SIZES) {
-  const context = await browser.newContext({
-    viewport: { width: size.w, height: size.h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
-    permissions: ["microphone"], locale: "en-AU", timezoneId: "Australia/Melbourne", colorScheme: size.theme, serviceWorkers: "block",
-  });
-  await context.route("http://supabase.local/**", F.supabaseRoute);
-  await context.route("**/api/analyze", async (route) => {
-    await sleep(300);
-    await route.fulfill(F.json({ ...F.analyzeBody, mode: "daily" }));
-  });
+const RECORD = 'main button[data-record="start"]:not([aria-disabled])'; const STOP = 'main button[data-record="stop"]';
+const side = async (p, which = "For") => { await p.getByRole("radio", { name: which, exact: true }).click(); await sleep(700); };
+const rec = async (p, ms = 2600) => { await p.click(RECORD, { timeout: 20000 }); await p.waitForSelector(STOP, { timeout: 30000 }); await sleep(ms); };
+/** To a second of this recording, its own clock run fast. */
+const to = async (p, s) => { await p.evaluate((s) => window.__fast(s), s); await p.waitForFunction(() => !window.__going, null, { timeout: 20000 }); await sleep(500); };
+const say = async (p, s) => { await rec(p, 1800); await to(p, s); await p.click(STOP); };
+/** So many turns of the round, as far as his next question. */
+const LENGTHS = [44, 31, 27];
+const turns = async (p, n) => { await side(p); for (let i = 0; i < n; i++) { await say(p, LENGTHS[i]); await p.waitForSelector(RECORD, { timeout: 30000 }); await sleep(900); } };
+const all = async (p, until = "[data-verdict]", then = 4200) => { await turns(p, 2); await say(p, LENGTHS[2]); await p.waitForSelector(until, { timeout: 40000 }); await sleep(then); };
+const notes = async (p, then = 1500) => { await all(p); await p.click("main .shelf .key"); await p.waitForSelector("[data-notes]", { timeout: 10000 }); await sleep(then); };
+const leave = async (p) => { await p.click('main button[aria-label="Leave"]'); await sleep(800); };
+const took = (n) => Array.from({ length: n }, (_, i) => ({ ...F.reps.at(-1), id: `h${i}`, client_id: `h${i}`, lesson_id: "hostile-take", created_at: new Date(Date.now() - (i * 2 + 1) * 3_600_000).toISOString() }));
+const fail = (status, body = { error: "Transcription failed. Nothing was lost; try again." }) => ({ status, body });
+
+/** name: { does, and what the phone or the server is like }. `asks`, `verdict`, `bank` answer; `held` is a phase that never does. */
+const SCENES = {
+  "side": {},
+  "side-says": { settle: 420 },
+  "side-for": { does: (p) => side(p) },
+  "side-against": { does: (p) => side(p, "Against") },
+  "side-long": { does: async (p) => { for (let i = 0; i < 60 && !/destroys/.test(await p.innerText("main h1")); i++) { await p.click('main [aria-label="Another claim"]'); await sleep(420); } await side(p); } },
+  "side-one-left": { rows: took(2) },
+  "side-worn": { rows: took(3), first: "main [data-kind='spent']" },
+  "side-premium": { premium: true },
+  "side-unread": { unread: true },
+  "side-offline": { does: async (p, c) => { await side(p); await c.setOffline(true); await sleep(500); } },
+  "consent": { consent: true, first: "[data-ai-consent]", does: () => sleep(900) },
+  "waiting-mic": { mic: "slow", does: async (p) => { await side(p); await p.click(RECORD); await sleep(1100); } },
+  "open": { does: async (p) => { await side(p); await rec(p, 3400); } },
+  "open-half": { does: async (p) => { await side(p); await rec(p); await to(p, 36); } },
+  "open-late": { does: async (p) => { await side(p); await rec(p); await to(p, 53); } },
+  "open-clock": { held: "question", does: async (p) => { await side(p); await rec(p); await p.evaluate(() => window.__fast(61)); await p.waitForSelector("[data-thinks]", { timeout: 20000 }); await sleep(1100); } },
+  "leave-open": { does: async (p) => { await side(p); await rec(p); await to(p, 14); await leave(p); } },
+  "short": { does: async (p) => { await side(p); await rec(p, 400); await p.click(STOP); await sleep(700); } },
+  "silent": { quiet: true, asks: () => ({ tooShort: true, transcript: "", wordCount: 0 }), does: async (p) => { await side(p); await rec(p, 5600); await p.click(STOP); await sleep(2400); } },
+  "few": { asks: () => ({ tooShort: true, transcript: "I think so.", wordCount: 3 }), does: async (p) => { await side(p); await rec(p, 3400); await p.click(STOP); await sleep(2400); } },
+  "thinks": { held: "question", does: async (p) => { await side(p); await say(p, 44); await sleep(1300); } },
+  "thinks-more": { held: "question", does: async (p) => { await side(p); await say(p, 44); await sleep(4300); } },
+  "thinks-long": { held: "question", does: async (p) => { await side(p); await say(p, 44); await sleep(500); await p.evaluate(() => window.__fast(17)); await sleep(2400); } },
+  "thinks-lost": { held: "question", does: async (p) => { await side(p); await rec(p); await to(p, 23); await p.evaluate(() => window.__loseMic()); await sleep(1300); } },
+  "leave-thinks": { held: "question", does: async (p) => { await side(p); await say(p, 44); await sleep(900); await leave(p); } },
+  "question": { does: async (p) => { await turns(p, 1); await sleep(900); } },
+  "question-two": { does: async (p) => { await turns(p, 2); await sleep(900); } },
+  "question-long": { asks: () => ({ question: LONG }), does: async (p) => { await turns(p, 1); await sleep(900); } },
+  "question-plain": { asks: () => ({ question: { quoted: "", question: "If you had to defend only one of your points, which one survives?" } }), does: async (p) => { await turns(p, 1); await sleep(900); } },
+  "answer": { does: async (p) => { await turns(p, 1); await rec(p, 1500); await to(p, 21); } },
+  "answer-few": { asks: (n) => (n === 1 ? { question: ASKS[0] } : { tooShort: true, transcript: "Well, everything.", wordCount: 2 }), does: async (p) => { await turns(p, 1); await rec(p, 2400); await p.click(STOP); await sleep(2400); } },
+  "leave-question": { does: async (p) => { await turns(p, 1); await leave(p); } },
+  "leave-answer": { does: async (p) => { await turns(p, 1); await rec(p, 1500); await to(p, 12); await leave(p); } },
+  "weighs": { held: "verdict", does: (p) => all(p, '[data-thinks="verdict"]', 1300) },
+  "verdict-pushed": { does: (p) => all(p, "[data-verdict]", 700) },
+  "verdict": { does: (p) => all(p) },
+  "verdict-inch": { verdict: scored(97), does: (p) => all(p) },
+  "verdict-most": { verdict: scored(58), does: (p) => all(p) },
+  "verdict-given": { verdict: { ...scored(34), answered: { ...VERDICT.answered, score: 100 }, composed: { ...VERDICT.composed, score: 8 } }, does: (p) => all(p) },
+  "notes": { does: (p) => notes(p) },
+  "notes-end": { does: async (p) => { await notes(p); await p.evaluate(() => document.querySelector("[data-notes]").scrollTo(0, 9999)); await sleep(300); } },
+  "notes-long": { verdict: scored(74, "You came in sure of the claim and you left sure of it, which is most of the job. But when I asked who had counted, you told me a story about Fridays instead, and anybody listening would have noticed that the number quietly left the room."), does: (p) => notes(p) },
+  "notes-given": { verdict: { ...scored(34, "You had the point and let me walk off with it."), answered: { ...VERDICT.answered, score: 100 }, composed: { ...VERDICT.composed, score: 8 } }, does: (p) => notes(p) },
+  "notes-going": { bank: "held", does: (p) => notes(p, 1200) },
+  "notes-lost": { bank: fail(400), does: async (p) => { await notes(p); await p.evaluate(() => document.querySelector("[data-notes]").scrollTo(0, 9999)); await sleep(300); } },
+  "notes-worn": { rows: took(2), does: async (p) => { await notes(p); await p.evaluate(() => document.querySelector("[data-notes]").scrollTo(0, 9999)); await sleep(300); } },
+  "kept-offline": { does: async (p, c) => { await side(p); await rec(p); await to(p, 41); await c.setOffline(true); await p.click(STOP); await p.waitForSelector("[data-take-outcome]", { timeout: 30000 }); await sleep(800); } },
+  "kept-server": { asks: () => fail(500), does: async (p) => { await side(p); await say(p, 41); await p.waitForSelector("[data-take-outcome]", { timeout: 30000 }); await sleep(800); } },
+  "kept-hour": { asks: () => fail(429, { error: "That’s a lot of practice in one hour. It opens again in about 40 minutes.", retryAfterS: 2400 }), does: async (p) => { await side(p); await say(p, 41); await p.waitForSelector("[data-take-outcome]", { timeout: 30000 }); await sleep(800); } },
+  "kept-guest": { asks: () => fail(429, { guestFull: true, error: "Ethos is full of guests right now.", retryAfterS: 600 }), does: async (p) => { await side(p); await say(p, 41); await p.waitForSelector("[data-take-outcome]", { timeout: 30000 }); await sleep(800); } },
+  "leave-guest": { asks: () => fail(429, { guestFull: true, error: "Ethos is full of guests right now.", retryAfterS: 600 }), does: async (p) => { await side(p); await say(p, 41); await p.waitForSelector("[data-take-outcome]", { timeout: 30000 }); await sleep(900); await p.click("main [data-take-tap]"); await sleep(900); } },
+  "kept-answer": { asks: (n) => (n === 1 ? { question: ASKS[0] } : fail(500)), does: async (p) => { await turns(p, 1); await say(p, 31); await p.waitForSelector("[data-take-outcome]", { timeout: 30000 }); await sleep(800); } },
+  "kept-verdict": { verdict: fail(502, { error: "The verdict didn’t come back. The answers were still real practice." }), does: (p) => all(p, "[data-take-outcome]", 900) },
+  "kept-verdict-hour": { verdict: fail(429, { error: "That’s a lot of practice in one hour. It opens again in about 40 minutes.", retryAfterS: 2400 }), does: (p) => all(p, "[data-take-outcome]", 900) },
+  "leave-kept": { asks: () => fail(500), does: async (p) => { await side(p); await say(p, 41); await p.waitForSelector("[data-take-outcome]", { timeout: 30000 }); await sleep(600); await leave(p); } },
+  "turned-away": { asks: () => fail(429, { capped: true, error: "All 3 free rounds are used. The next one opens within 15 hours.", retryAfterS: 54000 }), does: async (p) => { await side(p); await say(p, 41); await p.waitForSelector("main [data-kind='spent']", { timeout: 30000 }); await sleep(1200); } },
+  "blocked-safari": { mic: "denied", ua: "safari", does: async (p) => { await side(p); await p.click(RECORD); await sleep(900); } },
+  "blocked-app": { mic: "denied", ua: "app", does: async (p) => { await side(p); await p.click(RECORD); await sleep(900); } },
+  "no-mic": { mic: "none", does: async (p) => { await side(p); await p.click(RECORD); await sleep(900); } },
+  "support": { asks: () => ({ support: true, transcript: "x", wordCount: 40 }), does: async (p) => { await side(p); await say(p, 20); await p.waitForSelector('[data-look="support-sheet"]', { timeout: 30000 }); await sleep(900); } },
+};
+if (LIST) { console.log(Object.keys(SCENES).join(" ")); process.exit(0); }
+const names = Object.keys(SCENES).filter((n) => !argv.length || argv.some((a) => n === a || (!SCENES[a] && n.startsWith(a.replace(/\*$/, "")))));
+
+const { chromium } = await playwright();
+const browsers = {};
+const browserFor = async (file) => (browsers[file] ??= await chromium.launch({ args: [...LAUNCH.args, mic(file)] }));
+let bad = 0; const shots = [];
+
+/** Him, and the plan, and what they have done: this script's. */
+async function serve(context, s) {
+  const reply = (route, x) => (x?.status ? route.fulfill({ status: x.status, contentType: "application/json", body: JSON.stringify(x.body) }) : route.fulfill(F.json(x)));
+  const down = (route) => route.request().frame().page().evaluate(() => navigator.onLine === false).catch(() => false);
   let asked = 0;
   await context.route("**/api/hostile", async (route) => {
-    const body = route.request().postData() ?? "";
-    await sleep(400);
-    if (/name="phase"\r\n\r\nverdict/.test(body)) return route.fulfill(F.json({ verdict: VERDICT }));
-    asked += 1;
-    const questions = [
-      { question: "You said teams lose the hallway conversation. Which team?", quoted: "teams lose the hallway conversation" },
-      { question: "If a remote team ships faster, does your claim fall?", quoted: "ships faster" },
-    ];
-    const q = questions[asked - 1] ?? null;
-    return route.fulfill(F.json({ transcript: "Remote work makes teams worse because teams lose the hallway conversation.", fillersPerMin: 3, midSentencePauses: 1, question: q, finished: !q }));
+    const phase = /name="phase"\r\n\r\n(\w+)/.exec(route.request().postData() ?? "")?.[1];
+    if (await down(route)) return route.abort("internetdisconnected");
+    if (s.held === phase) return;
+    await sleep(phase === "verdict" ? 900 : 700);
+    if (phase === "verdict") return reply(route, s.verdict?.status ? s.verdict : { verdict: s.verdict ?? VERDICT });
+    const n = ++asked; const a = s.asks?.(n) ?? { question: ASKS[n - 1] ?? null };
+    return reply(route, a.status ? a : { transcript: SAID[n - 1] ?? SAID[2], fillersPerMin: 3, midSentencePauses: 1, wordCount: 30, finished: !a.question, ...a });
   });
-  await context.route("**/api/tester/collect", F.collectRoute);
-  await context.addInitScript(F.seed, { theme: size.theme, session: F.session, pose: F.POSE_PREF });
-  const page = await context.newPage();
-  page.on("pageerror", (e) => console.log("PAGEERROR", e.message.slice(0, 160)));
-  await page.goto(`${BASE}/hostile`, { waitUntil: "networkidle" });
-
-  const record = async (label) => {
-    await page.getByRole("button", { name: label }).click({ timeout: 15000 });
-    await page.getByRole("button", { name: /^Done/ }).waitFor({ timeout: 10000 });
-    await sleep(1200);
-    await page.getByRole("button", { name: /^Done/ }).click();
-  };
-  try {
-    await record(/Record my take/);
-    await record(/Record my answer/);
-    await record(/Record my answer/);
-    await page.getByText("The verdict").waitFor({ timeout: 20000 });
-    await page.locator("text=Your take, measured").waitFor({ timeout: 15000 });
-    await sleep(1500);
-  } catch (e) {
-    fails++;
-    console.log(`FAIL  ${size.name}: never reached the verdict (${e.message.split("\n")[0]})`);
-    await page.screenshot({ path: `${OUT}${TAG}-${size.name}-stuck.png` });
-    await context.close();
-    continue;
-  }
-  const card = page.locator(".card", { hasText: "Your take, measured" });
-  const stats = await card.evaluate((el) =>
-    [...el.querySelectorAll(".label-micro")].map((l) => ({
-      label: l.textContent?.trim(),
-      value: l.nextElementSibling?.textContent?.trim(),
-      note: l.nextElementSibling?.nextElementSibling?.textContent?.trim(),
-    }))
-  );
-  for (const s of stats) {
-    console.log(`${size.name}: ${s.label} = ${s.value} (${s.note})`);
-    if (/WPM|\/min|≥/.test(`${s.label} ${s.note}`)) {
-      fails++;
-      console.log(`FAIL  ${size.name}: "${s.label}" / "${s.note}" says it the old way`);
-    }
-  }
-  await card.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: `${OUT}${TAG}-${size.name}-verdict.png` });
-  await card.screenshot({ path: `${OUT}${TAG}-${size.name}-card.png` });
-  await context.close();
+  await context.route("**/api/analyze", async (route) => { if (s.bank === "held") return; await sleep(500); return s.bank ? reply(route, s.bank) : route.fulfill(F.json(TAKE)); });
+  await context.route("**/api/ai-consent", (r) => r.fulfill(F.json(s.consent ? { required: true, consent: false, version: 1 } : { required: false, consent: true, version: 1 })));
+  await context.route("http://supabase.local/rest/v1/reps**", (r) => (r.request().method() === "GET" ? r.fulfill(F.json([...F.reps.filter((x) => x.lesson_id !== "hostile-take"), ...(s.rows ?? [])])) : r.fallback()));
+  if (s.premium || s.unread) await context.route("http://supabase.local/rest/v1/profiles**", (r) => r.request().method() !== "GET" ? r.fallback() : s.unread ? r.fulfill({ status: 500, body: "{}" }) : r.fulfill(F.json(/object/.test(r.request().headers().accept ?? "") ? { ...F.profile, premium: true } : [{ ...F.profile, premium: true }])));
 }
-await browser.close();
-console.log(fails ? `\n${TAG}: ${fails} failure(s)` : `\n${TAG}: every check passed`);
-process.exit(fails ? 1 : 0);
+
+async function shoot(name, size, theme) { for (let left = 1; ; left--) if ((await once(name, size, theme, left === 0)) || left === 0) return; }
+async function once(name, [w, h], theme, last) {
+  const s = SCENES[name]; const wrong = []; const tag = `${name} ${w}x${h} ${theme}`;
+  const browser = await browserFor(s.quiet ? QUIET : VOICE);
+  const { context, page, said } = await phone(browser, { w, h, theme, reduce: REDUCE, ...(s.ua ? { ua: IPHONE[s.ua] } : null) });
+  await context.addInitScript(stand, { mic: s.mic ?? null, app: s.ua === "app" });
+  await serve(context, s);
+  const file = `${DIR}${OUT}-${name}-${w}x${h}-${theme}.png`;
+  let record = null;
+  try {
+    for (let i = 0; ; i++) { try { await open(page, "/hostile", said); await page.waitForSelector(s.first ?? 'main [role="radio"]', { timeout: 25000 }); break; } catch (e) { if (i === 3) throw e; said.length = 0; await answering("/hostile"); } }
+    await sleep(s.settle ?? 1100);
+    record = await page.evaluate(() => { const r = document.querySelector("main .rec")?.getBoundingClientRect(); return r ? [Math.round(r.left), Math.round(r.width)] : null; });
+    await s.does?.(page, context);
+  } catch (e) {
+    if (!last) { await context.close().catch(() => {}); return false; }
+    wrong.push(`never got there: ${e.message.split("\n")[0]}`);
+  }
+  await page.screenshot({ path: file }).catch(() => {});
+  /* what is never right, on any of them */
+  const look = await page.evaluate(() => {
+    const out = []; const W = document.documentElement.clientWidth, H = window.innerHeight;
+    if (document.documentElement.scrollHeight > H + 1) out.push(`the page scrolls (${document.documentElement.scrollHeight} of ${H})`);
+    for (const el of document.querySelectorAll("main *")) { const r = el.getBoundingClientRect(); if (r.width && r.right > W + 1.5 && !el.closest(".demos,.sides-him,.sides-paws,.tug-him,.desk-him,svg") && getComputedStyle(el).visibility !== "hidden") { let p = el.parentElement, cut = false; while (p && p.tagName !== "MAIN") { if (/hidden|auto|scroll|clip/.test(getComputedStyle(p).overflowX)) { cut = true; break; } p = p.parentElement; } if (!cut) { out.push(`wider than the phone: ${el.tagName.toLowerCase()}.${String(el.className).split(" ")[0]} to ${Math.round(r.right)}`); break; } } }
+    const key = document.querySelector("main .rec, main .shelf .key"); const k = key?.getBoundingClientRect();
+    if (k && getComputedStyle(key).visibility !== "hidden" && k.bottom > H) out.push(`the key is off the screen (${Math.round(k.bottom)} of ${H})`);
+    const orange = [...document.querySelectorAll('.key[data-tone="go"]:not([data-size]),.rec:not([data-on])')].filter((e) => !e.closest("[inert]") && e.getAttribute("aria-disabled") !== "true" && getComputedStyle(e).visibility !== "hidden" && !(document.querySelector("[role=dialog]") && !e.closest("[role=dialog]")));
+    if (orange.length > 1) out.push(`${orange.length} orange keys`);
+    for (const el of document.querySelectorAll("main *, [role=dialog] *")) {
+      const shadow = getComputedStyle(el).boxShadow.match(/(?:rgba?\([^)]*\)|color\([^)]*\)|oklab\([^)]*\)) (-?[\d.]+)px (-?[\d.]+)px ([\d.]+)px/);
+      if (!shadow) continue;
+      if (Number(shadow[3]) > 0) out.push(`a soft shadow on .${String(el.className).split(" ")[0]}`);
+      else if (Number(shadow[2]) >= 2 && !el.matches("a[href],button,[role=radio],[role=switch]") && !el.closest("[data-press-ok]")) out.push(`a lip that cannot be pressed: .${String(el.className).split(" ")[0]}`);
+    }
+    const r = document.querySelector("main .rec")?.getBoundingClientRect();
+    return { out, record: r ? [Math.round(r.left), Math.round(r.width)] : null };
+  }).catch(() => ({ out: [], record: null }));
+  wrong.push(...look.out);
+  if (record && look.record && record.join() !== look.record.join()) wrong.push(`the key moved from ${record} to ${look.record}`);
+  shots.push({ name, file, w, h, theme, at: names.indexOf(name) }); console.log(`shot  ${tag}`);
+  for (const t of new Set(said)) if (!/Failed to load resource|HTTP (4|5)\d\d|status of|ERR_/.test(t)) wrong.push(t.slice(0, 300));
+  for (const t of wrong) { bad++; console.log(`FAIL  ${tag}: ${t}`); }
+  await context.close().catch(() => {});
+  return true;
+}
+
+const jobs = []; for (const size of SIZES) for (const theme of THEMES) for (const n of names) jobs.push([n, size, theme]);
+let next = 0;
+await Promise.all(Array.from({ length: Math.min(Number(process.env.JOBS ?? 2), jobs.length) }, async () => { while (next < jobs.length) await shoot(...jobs[next++]); }));
+
+if (shots.length > 1) {
+  shots.sort((a, b) => a.w - b.w || a.theme.localeCompare(b.theme) * -1 || a.at - b.at);
+  const b = await browserFor(VOICE); const cols = COLS || Math.min(7, Math.ceil(shots.length / (SIZES.length * THEMES.length)));
+  const page = await b.newPage({ viewport: { width: cols * 300 + 16, height: 900 }, deviceScaleFactor: 1 });
+  await page.setContent(`<body style="margin:0;padding:8px;background:#5a5860;display:grid;grid-template-columns:repeat(${cols},1fr);gap:8px;font:12px sans-serif;color:#fff;align-items:start">${shots.map((x) => `<figure style="margin:0"><img style="width:100%;display:block" src="data:image/png;base64,${readFileSync(x.file).toString("base64")}"><figcaption style="padding:4px 0">${x.name} ${x.w}x${x.h} ${x.theme}</figcaption></figure>`).join("")}`);
+  await sleep(250); await page.screenshot({ path: `${DIR}${OUT}.png`, fullPage: true }); console.log(`${DIR}${OUT}.png  (${shots.length} pictures)`);
+} else if (shots[0]) console.log(shots[0].file);
+for (const b of Object.values(browsers)) await b.close();
+console.log(bad ? `\n${bad} to look at` : "\nall clear");
+process.exit(bad ? 1 : 0);

@@ -1,28 +1,29 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { Overlay, useOverlayClose } from "@/components/ui/Overlay";
-import { SheetHead } from "@/components/ui/SheetHead";
-import { MarkedSentence } from "@/components/say/parts";
-import { SayChip, useMoments } from "@/components/say/useMoments";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { Key } from "@/components/press/Key";
+import { MomentKey, Swapped, sounds } from "@/components/say/parts";
+import { LEAD_S, TAIL_S, useMoments } from "@/components/say/useMoments";
+import { useOverlayClose } from "@/components/ui/Overlay";
+import { SheetPage } from "@/components/ui/SheetPage";
 import { fetchTakeWords, type SayItem } from "@/lib/say-store";
-import { chipDay, clock, nextTestLine, nowSays, phraseAt, saidOn, timesLine, timesUsed, type TimedWord } from "@/lib/say";
+import { chipDay, clock, nowSays, phraseAt, type TimedWord } from "@/lib/say";
+import { onDay, whenBack } from "@/lib/say-view";
+import { curly } from "@/lib/typeset";
 
 /** How many later recordings a sheet lists with their moments. */
 const SHOWN_USES = 4;
 
 /**
- * One swap, opened from its row (#507; the in-the-loop design's sheet,
- * grafted): what you said in your own sentence with its moment, the
- * sentence said better, a dated chip for each later recording that used
- * it, and Remove. Remove closes the sheet and the swap comes off as it
- * goes, with the page's Undo (#435). Opened from the results' proof token
- * (#509) it has no Remove: the results have no Undo, and a swap just
- * proved is not one to take off there.
+ * One swap, opened from its row (#507): the better way is its name, and under it
+ * their own sentence with the one thing in it that changes. Then every later
+ * recording that used it, each on a key that plays them saying it, and the way to
+ * take it off the list, which the page can undo (#435). Opened from a result, over
+ * the recording that proved it (#509), there is no taking it off.
  *
- * The moments need Whisper's timed words, which the page does not read
- * for every recording: they are read here, for this swap's recordings
- * only, and a chip stands once its time is known.
+ * The moments need the recordings' timed words, which the page does not read for
+ * every one: they are read here, for this swap's only, and until a time is known a
+ * day stands without one.
  */
 export function SwapSheet({
   item,
@@ -33,13 +34,13 @@ export function SwapSheet({
 }: {
   item: SayItem;
   today: string;
-  /** The day of its next test: today when it is one of today's three, else the day it comes back. */
+  /** The day it is next to try: today when it is one of today's three, else the day it comes back. */
   next: string;
   onClose: () => void;
   /** Say it better's own sheet; absent over the results. */
   onRemove?: () => void;
 }) {
-  const { swap, state, uses } = item;
+  const { swap, uses } = item;
   const player = useMoments();
   const [words, setWords] = useState<Map<string, TimedWord[] | null> | null>(null);
   useEffect(() => {
@@ -54,111 +55,51 @@ export function SwapSheet({
   }, [swap.repId, uses]);
 
   const source = swap.repId && words ? phraseAt(words.get(swap.repId), swap.said) : null;
+  const times = useMemo(() => uses.slice(0, SHOWN_USES).map((u) => ({ ...u, hit: words ? phraseAt(words.get(u.repId), swap.better, swap.said) : null })), [uses, words, swap.better, swap.said]);
   const says = nowSays(item);
-  const n = timesUsed(uses);
+  const moment = (repId: string, hit: { start: number; end: number }) => ({ repId, from: Math.max(0, hit.start - LEAD_S), until: hit.end + TAIL_S });
+  const press = (repId: string, hit: { start: number; end: number }) => (sounds(player, repId) ? player.stop() : player.play(moment(repId, hit)));
 
   return (
-    <Overlay label={swap.better} onClose={onClose} className="w-full max-w-[430px]">
-      <div data-trait="range" data-say-sheet className="w-full rounded-t-sheet bg-ground px-6 pb-[max(1.5rem,var(--safe-b))] pt-2">
-        <SheetHead onClose={onClose} />
-        {player.element}
-        <p className="text-body text-ink-2 line-through">
-          <span className="sr-only">Instead of </span>
-          {swap.said}
-        </p>
-        <h2 className="font-display mt-0.5 text-title font-extrabold text-balance">{swap.better}</h2>
+    <SheetPage id="swap" look="say-sheet" label={swap.better} title={curly(swap.better)} onClose={onClose} foot={onRemove ? <TakeOff onRemove={onRemove} onClose={onClose} /> : undefined}>
+      {player.element}
+      <div data-say-sheet="">
+        <p className="say-line"><Swapped sentence={swap.sentence} said={swap.said} better={swap.better} show="both" theirs={says} /></p>
+        <div className="mt-3 flex min-h-10 items-center gap-3">
+          {source && swap.repId ? <MomentKey on={sounds(player, swap.repId)} lost={player.lost.has(swap.repId)} label={`Hear what you said at ${clock(source.start)}`} onClick={() => press(swap.repId!, source)}>{clock(source.start)}</MomentKey> : null}
+          <span className="text-caption text-ink-2">You said it {onDay(item.saidOn)}</span>
+        </div>
 
-        <section className="mt-5">
-          <h3 className="detail-head">You said</h3>
-          <p className="mt-1.5 text-read leading-relaxed text-pretty text-ink">
-            “{swap.sentence ? <MarkedSentence sentence={swap.sentence} said={swap.said} better={swap.better} mode="weak" /> : <span className="say-weak">{swap.said}</span>}”
-          </p>
-          <p className="mt-2 flex min-h-6 items-center gap-2 text-caption text-ink-2">
-            {source && swap.repId && (
-              <SayChip
-                moment={{ repId: swap.repId, from: Math.max(0, source.start - 1), until: source.end + 1.5 }}
-                clock={clock(source.start)}
-                label={`${clock(source.start)}, play where you said it`}
-                player={player}
-              />
-            )}
-            <span>{capital(saidOn(item.saidOn))}</span>
-          </p>
-        </section>
-
-        <section className="mt-5">
-          <h3 className="detail-head">Say it like this</h3>
-          <p className="mt-1.5 text-read leading-relaxed text-pretty text-ink">
-            “{swap.sentence ? <MarkedSentence sentence={swap.sentence} said={swap.said} better={swap.better} mode={says ? "said" : "answer"} /> : <span className={says ? "say-said" : "say-answer"}>{swap.better}</span>}”
-          </p>
-        </section>
-
-        <section className="mt-5">
-          <h3 className="detail-head">In your recordings</h3>
-          {says ? (
-            <>
-              <p data-say-times className="font-display mt-1 text-row font-semibold text-good-ink">
-                {n > 0 ? timesLine(n) : "Said on your own"}
-              </p>
-              {uses.length > 0 && (
-                <ul className="mt-2.5 flex flex-wrap gap-x-3 gap-y-3">
-                  {uses.slice(0, SHOWN_USES).map((u) => {
-                    const hit = words ? phraseAt(words.get(u.repId), swap.better, swap.said) : null;
-                    const day = chipDay(u.createdAt);
-                    return (
-                      <li key={u.repId} className="flex min-h-6 items-center">
-                        {hit ? (
-                          <SayChip
-                            moment={{ repId: u.repId, from: Math.max(0, hit.start - 1), until: hit.end + 1.5 }}
-                            day={day}
-                            clock={clock(hit.start)}
-                            label={`${day} ${clock(hit.start)}, play where you said it`}
-                            player={player}
-                          />
-                        ) : (
-                          <span className="font-display text-link text-ink-2">{day}</span>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </>
+        <h3 className="mt-6 text-row">{!says ? "Not said yet" : times.length ? "Since then" : "You say it on your own now"}</h3>
+        {says ? (
+          times.length > 0 ? (
+            <ul className="mt-2.5 flex flex-wrap gap-2.5" data-say-times="">
+              {times.map((u) => {
+                const d = chipDay(u.createdAt);
+                /* two of them on one day are told apart by when it was said */
+                const twice = times.filter((x) => chipDay(x.createdAt) === d).length > 1;
+                return (
+                  <li key={u.repId} className="flex min-h-10 items-center gap-2">
+                    {u.hit ? <MomentKey on={sounds(player, u.repId)} lost={player.lost.has(u.repId)} label={`Hear yourself say it, ${d} at ${clock(u.hit.start)}`} onClick={() => press(u.repId, u.hit!)}>{twice ? `${d} ${clock(u.hit.start)}` : d}</MomentKey> : <span className="say-day">{d}</span>}
+                    {u.times > 1 ? <span className="say-day">{u.times} times</span> : null}
+                  </li>
+                );
+              })}
+            </ul>
           ) : (
-            <p className="mt-1 text-body text-ink-2">
-              Not yet. {next <= today ? "It's in today's test." : `${nextTestLine(next, today)}.`}
-            </p>
-          )}
-        </section>
-
-        {onRemove ? <RemoveButton onRemove={onRemove} onClose={onClose} /> : <div aria-hidden className="h-3" />}
+            /* said, in one further back than the page reads */
+            <p className="mt-1 text-body text-ink-2">You said it in a recording since.</p>
+          )
+        ) : (
+          <p className="mt-1 text-body text-ink-2">{next <= today ? "It’s one of today’s." : `${whenBack(next, today)}. Or say it in a recording and it counts.`}</p>
+        )}
       </div>
-    </Overlay>
+    </SheetPage>
   );
 }
 
-/**
- * Remove: the page takes the swap off at once and offers Undo (#435),
- * and the sheet plays its own exit, the one Escape and the scrim play.
- * The page keeps the sheet's swap until the exit is done.
- */
-function RemoveButton({ onRemove, onClose }: { onRemove: () => void; onClose: () => void }) {
+/** It goes as the sheet does, and the page offers it back. */
+function TakeOff({ onRemove, onClose }: { onRemove: () => void; onClose: () => void }) {
   const close = useOverlayClose(onClose);
-  return (
-    <div className="mt-5 flex justify-center">
-      <button
-        type="button"
-        data-say-remove
-        onClick={() => {
-          onRemove();
-          close();
-        }}
-        className="press min-h-11 rounded-tap px-4 text-link text-ink-2"
-      >
-        Remove
-      </button>
-    </div>
-  );
+  return <Key tone="quiet" danger data-say-remove="" style={{ marginBlock: -4 } as CSSProperties} onClick={() => { onRemove(); close(); }}>Take it off the list</Key>;
 }
-
-const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);

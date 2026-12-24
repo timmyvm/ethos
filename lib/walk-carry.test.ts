@@ -1,21 +1,23 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   MAX_WALK_CHARS,
-  PACT_MARK,
   WALK_PARAM,
   decodeWalk,
   dropWalkFromAddress,
   encodeWalk,
+  takeWalkElsewhere,
   takeWalkFromLink,
   takesCarriedWalk,
+  walkForElsewhere,
   walkForLink,
   walkOnlyHere,
   withWalk,
   withoutWalk,
 } from "./walk-carry";
 import { EMPTY_ANSWERS, readOnboarding, writeOnboarding, type Answers } from "./answers";
+import { chosenDaily, saveDaily } from "./daily-goal";
 import { WELCOMED_KEY } from "./onboarding";
-import { PACT_KEY } from "@/components/ShakePact";
+import { WALK, openAt } from "./welcome-steps";
 import { FRESH_MS, confirmsSignUp, freshAccount, linkAccessToken, linkType, sessionFromLink, tokenIssuedAt } from "./auth";
 
 /** A localStorage for node. */
@@ -34,11 +36,12 @@ function fakeStorage() {
 }
 
 const SAM: Answers = { ...EMPTY_ANSWERS, name: "Sam", ageBand: "18_24", pains: ["rushing", "fillers"], level: "some" };
+const WALKED = { answers: SAM, daily: 2 as const, start: "easy" as const };
 
 /*
  * Site audit F2: an email sign-up made in TikTok's or Instagram's browser
  * is confirmed in Safari, an empty device. The link carries the walk, so
- * Safari lands on the first recording instead of the room again.
+ * Safari lands on the first recording instead of the questions again.
  */
 describe("the walk in the confirmation link (site audit F2)", () => {
   beforeEach(() => {
@@ -48,23 +51,24 @@ describe("the walk in the confirmation link (site audit F2)", () => {
     delete (globalThis as { localStorage?: Storage }).localStorage;
   });
 
-  it("round-trips every answer and the pact, a name with an accent included", () => {
-    const walk = { answers: { ...SAM, name: "Zoë" }, promised: true };
+  it("round-trips every answer, the minutes and the first recording, a name with an accent included", () => {
+    const walk = { ...WALKED, answers: { ...SAM, name: "Zoë" } };
     const encoded = encodeWalk(walk);
     expect(encoded).toMatch(/^[A-Za-z0-9_-]+$/);
     expect(encoded.length).toBeLessThan(MAX_WALK_CHARS);
     expect(decodeWalk(encoded)).toEqual(walk);
-    expect(decodeWalk(encodeWalk({ answers: SAM, promised: false }))).toEqual({ answers: SAM, promised: false });
+    expect(decodeWalk(encodeWalk({ answers: SAM, daily: null, start: null }))).toEqual({ answers: SAM, daily: null, start: null });
   });
 
   it("keeps only what the walk's own lists allow", () => {
-    const forged = Buffer.from(JSON.stringify({ v: 1, n: "x".repeat(200), g: "toddler", p: ["rushing", "evil"], l: 7, k: 1 })).toString("base64url");
+    const forged = Buffer.from(JSON.stringify({ v: 1, n: "x".repeat(200), g: "toddler", p: ["rushing", "evil"], l: 7, d: 9, s: "hard", k: 1 })).toString("base64url");
     const walk = decodeWalk(forged)!;
     expect(walk.answers.name).toBe("x".repeat(24));
     expect(walk.answers.ageBand).toBeNull();
     expect(walk.answers.pains).toEqual(["rushing"]);
     expect(walk.answers.level).toBeNull();
-    expect(walk.promised).toBe(true);
+    expect(walk.daily).toBeNull();
+    expect(walk.start).toBeNull();
   });
 
   it("refuses what is not a walk", () => {
@@ -80,28 +84,30 @@ describe("the walk in the confirmation link (site audit F2)", () => {
     expect(walkForLink()).toBeNull();
     writeOnboarding({ answers: SAM, step: 4 });
     expect(walkForLink()).toBeNull();
-    writeOnboarding({ done: true, step: 7 });
-    localStorage.setItem(PACT_MARK, "2026-12-16");
+    writeOnboarding({ done: true, step: 14, start: "easy" });
+    saveDaily(2);
     const link = withWalk("/auth/callback?next=%2Flesson%2Ffiller", walkForLink());
     expect(link.startsWith("/auth/callback?next=%2Flesson%2Ffiller&walk=")).toBe(true);
-    expect(decodeWalk(new URLSearchParams(link.split("?")[1]).get(WALK_PARAM))).toEqual({ answers: SAM, promised: true });
+    expect(decodeWalk(new URLSearchParams(link.split("?")[1]).get(WALK_PARAM))).toEqual(WALKED);
     expect(withWalk("/auth/callback", null)).toBe("/auth/callback");
   });
 
-  it("writes the carried walk into an empty browser: finished, welcomed, the pact made", () => {
-    const search = `?next=%2Flesson%2Ffiller&walk=${encodeWalk({ answers: SAM, promised: true })}`;
+  it("writes the carried walk into an empty browser: finished, welcomed, on its last screen", () => {
+    const search = `?next=%2Flesson%2Ffiller&walk=${encodeWalk(WALKED)}`;
     expect(takeWalkFromLink(search)).toBe(true);
     const local = readOnboarding();
     expect(local.done).toBe(true);
     expect(local.answers).toEqual(SAM);
     expect(local.synced).toBe(false);
+    expect(local.step).toBe(WALK.length - 1);
+    expect(local.start).toBe("easy");
+    expect(chosenDaily()).toBe(2);
     expect(localStorage.getItem(WELCOMED_KEY)).not.toBeNull();
-    expect(localStorage.getItem(PACT_KEY)).not.toBeNull();
   });
 
   it("never writes over a walk this browser finished itself", () => {
     writeOnboarding({ answers: { ...EMPTY_ANSWERS, name: "Alex" }, done: true, step: 7 });
-    expect(takeWalkFromLink(`?walk=${encodeWalk({ answers: SAM, promised: false })}`)).toBe(false);
+    expect(takeWalkFromLink(`?walk=${encodeWalk(WALKED)}`)).toBe(false);
     expect(readOnboarding().answers.name).toBe("Alex");
   });
 
@@ -112,13 +118,9 @@ describe("the walk in the confirmation link (site audit F2)", () => {
   });
 
   it("takes the walk off the address and leaves the rest", () => {
-    const href = `https://speakethos.com/auth/callback?next=%2Flesson%2Ffiller&walk=${encodeWalk({ answers: SAM, promised: false })}#access_token=t&type=signup`;
+    const href = `https://speakethos.com/auth/callback?next=%2Flesson%2Ffiller&walk=${encodeWalk(WALKED)}#access_token=t&type=signup`;
     expect(withoutWalk(href)).toBe("https://speakethos.com/auth/callback?next=%2Flesson%2Ffiller#access_token=t&type=signup");
     expect(withoutWalk("https://speakethos.com/auth/callback?next=%2F")).toBe("https://speakethos.com/auth/callback?next=%2F");
-  });
-
-  it("marks the pact with the pact's own key", () => {
-    expect(PACT_MARK).toBe(PACT_KEY);
   });
 
   it("knows a new visitor's walk: finished here, heard by no account (review R2-4)", () => {
@@ -130,6 +132,48 @@ describe("the walk in the confirmation link (site audit F2)", () => {
     // Settled with an account: this browser has met one, so /signin is for it.
     writeOnboarding({ synced: true, syncedTo: ["u-1"] });
     expect(walkOnlyHere()).toBe(false);
+  });
+});
+
+/*
+ * Out of Instagram's browser and into their own, by that app's menu: it opens
+ * the address they are on. An address can be passed to anybody, so what it holds
+ * is what they picked and never who they are, and the age is asked again.
+ */
+describe("the walk in another app's address bar", () => {
+  beforeEach(() => {
+    (globalThis as { localStorage?: Storage }).localStorage = fakeStorage();
+  });
+  afterEach(() => {
+    delete (globalThis as { localStorage?: Storage }).localStorage;
+  });
+
+  it("holds what they picked, and neither their name nor their age", () => {
+    writeOnboarding({ answers: SAM, done: true, step: 14, start: "easy" });
+    saveDaily(3);
+    const carried = decodeWalk(new URLSearchParams(walkForElsewhere()).get(WALK_PARAM))!;
+    expect(carried).toEqual({ answers: { ...SAM, name: null, ageBand: null }, daily: 3, start: "easy" });
+  });
+
+  it("is taken up by an empty browser, which asks how old they are and then goes straight on", () => {
+    expect(takeWalkElsewhere(`?walk=${encodeWalk(WALKED)}`)).toBe(true);
+    const local = readOnboarding();
+    expect(local.answers).toEqual({ ...SAM, ageBand: null });
+    const at = (ageBand: Answers["ageBand"]) => openAt({ step: local.step, done: local.done, answers: { ageBand }, daily: chosenDaily(), start: local.start });
+    expect(at(null)).toBe("age");
+    expect(at("18_24")).toBe("ready");
+  });
+
+  it("an age written into one is never believed, however it got there", () => {
+    takeWalkElsewhere(`?walk=${encodeWalk({ ...WALKED, answers: { ...SAM, ageBand: "35_plus" } })}`);
+    expect(readOnboarding().answers.ageBand).toBeNull();
+  });
+
+  it("never writes over a walk finished here, and does nothing for an address with none", () => {
+    writeOnboarding({ answers: { ...EMPTY_ANSWERS, name: "Alex", ageBand: "25_34" }, done: true, step: 14 });
+    expect(takeWalkElsewhere(`?walk=${encodeWalk(WALKED)}`)).toBe(false);
+    expect(readOnboarding().answers).toMatchObject({ name: "Alex", ageBand: "25_34" });
+    expect(takeWalkElsewhere("?utm_source=tiktok")).toBe(false);
   });
 });
 
@@ -305,7 +349,7 @@ describe("the walk off the address bar (review R1-4)", () => {
   }
 
   it("takes it off, keeping the query's rest, the session's hash and history's state", () => {
-    const { w, calls } = stubWindow(`https://speakethos.com/auth/callback?next=%2F&walk=${encodeWalk({ answers: SAM, promised: true })}#access_token=t&type=signup`);
+    const { w, calls } = stubWindow(`https://speakethos.com/auth/callback?next=%2F&walk=${encodeWalk(WALKED)}#access_token=t&type=signup`);
     expect(dropWalkFromAddress(w)).toBe(true);
     expect(calls).toEqual([{ state: { key: "k1" }, url: "https://speakethos.com/auth/callback?next=%2F#access_token=t&type=signup" }]);
     expect(w.location.href).not.toMatch(/[?&]walk=/);

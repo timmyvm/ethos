@@ -326,7 +326,7 @@ async function handle(req: NextRequest, spend: Spend) {
     });
     if (!v) {
       return NextResponse.json(
-        { error: "The verdict didn't come back. The answers were still real practice." },
+        { error: "The verdict didn’t come back. The answers were still real practice." },
         { status: 502 }
       );
     }

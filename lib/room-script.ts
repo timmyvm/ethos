@@ -1,8 +1,11 @@
 /**
- * The room (#475, docs/plan-next.md section 12): the first minute of
- * Ethos is a scene, not a pitch. An interviewer across a desk on a high
- * floor, "Sell me this pen.", you speak, he pushes back, you answer
- * again, he turns you down, and Demos steps in.
+ * The practice interview (#475): a scene. An interviewer across a desk on a high
+ * floor, "Sell me this pen.", you speak, he pushes back, you answer again, he
+ * turns you down, and Demos steps in.
+ *
+ * It was the first minute of Ethos until December, in front of the first run's
+ * questions. The first run starts with Demos now, and this is a game of its own,
+ * opened from Games (app/interview), for whoever goes looking for it.
  *
  * Timothy's calls, 12 and 16 Nov: no AI here (no Whisper, no Claude, no
  * server call), no numbers, his lines scripted and the same for
@@ -14,11 +17,9 @@
  * second object of this shape and nothing else: the flow
  * (components/room/Room.tsx) plays whatever it is handed, the art
  * (components/room/RoomArt.tsx) draws the room, and neither holds a
- * word of what is said. Every line here is Timothy's, word for word.
+ * word of what is said. Every line the interviewer has is Timothy's, word
+ * for word.
  */
-
-/** Who says a line. You never have a line: you have a turn. */
-export type RoomSpeaker = "interviewer" | "demos";
 
 /** The interviewer's pose (RoomArtProps["mood"]). */
 export type RoomMood = "idle" | "listening" | "unimpressed" | "verdict";
@@ -30,7 +31,7 @@ export type RoomVerdict = "alright" | "horrible";
  * How a turn ends, in milliseconds (lib/room-verdict.ts, `createVoiceGate`):
  * `silenceMs` of quiet once speech has started, `capMs` in all, or
  * `waitMs` with no voice at all (#475: twenty-five seconds of a silent
- * room is a wait, not a scene), or a tap on Done.
+ * room is a wait, not a scene), or a press on Done.
  */
 export type TurnRule = { silenceMs: number; capMs: number; waitMs: number };
 
@@ -62,10 +63,10 @@ export type RoomScript = {
   beats: readonly RoomBeat[];
   /** Demos, once the scene is over: one of these, from the mic level only. */
   verdict: Record<RoomVerdict, string>;
-  /** Demos again, after the verdict: the turn into the introduction. */
+  /** Demos again, after the verdict. */
   after: readonly string[];
-  /** Demos, when there was no mic to hear you: said plainly, then the questions. */
-  noMic: string;
+  /** Demos, when there was no mic to hear you: said plainly, and what to do. */
+  noMic: readonly string[];
 };
 
 /**
@@ -86,52 +87,40 @@ export const INTERVIEW: RoomScript = {
       kind: "line",
       id: "verdict",
       who: "interviewer",
-      text: "I'm sorry, but you're not who we're looking for.",
+      text: "I’m sorry, but you’re not who we’re looking for.",
       mood: "verdict",
     },
   ],
   verdict: { alright: "That was alright.", horrible: "That was horrible." },
-  /* Timothy's line, then the guide's (#501): what Ethos is for, said by
-     the one who will do it, before Next takes them to it. */
-  after: ["What if that was real?", "Let's get you ready for it."],
-  /* Claude's line, not Timothy's: said plainly, one sentence, no
-     fragment (COPY-RULES), true whether the phone said no or has no mic. */
-  noMic: "I couldn't hear you, so let's get you set up.",
+  /* Timothy's line, then the guide's (#501), and the key under it is what gets them ready: the next recording. */
+  after: ["What if that was real?", "Let’s get you ready for it."],
+  /* True whether the phone said no or has no mic at all. */
+  noMic: ["I couldn’t hear you.", "Let me have the mic, then go again."],
 };
-
-/** Every scene there is. Only the interview ships (#475). */
-export const ROOM_SCRIPTS = { interview: INTERVIEW } as const;
 
 /** The flow's own words, around the script. */
 export const ROOM_COPY = {
   /**
-   * Demos on the door (#501, the guide): what is behind the glass and
-   * what you will do in it, before anything asks for a mic. Jonathan, a
-   * tester: "we don't even know what we're doing here."
+   * Demos at the door (#501, the guide): what is in there and what you do in
+   * it, before anything asks for a mic. Jonathan, a tester: "we don't even
+   * know what we're doing here."
    */
-  guide: "I booked you a practice interview. Answer him out loud.",
-  /** The one tap on the door: holding it is the gesture the asks ride on. */
-  hold: "Hold to step in",
-  /** The quiet way past the scene, on a train or in a library. */
-  notNow: "Not now",
-  /** The way out of a scene already running. */
-  skip: "Skip",
-  /** A new phone that belongs to an account. */
-  signIn: "Sign in",
+  guide: "I booked you a practice interview.\nAnswer him out loud.",
+  /** The one press at the door. The mic, the sound and the tilt are asked for inside it. */
+  enter: "Step in",
+  /** What happens to what they say: nothing (lib/room-media.ts reads a level and keeps none of it). */
+  quiet: "Nothing you say in there is recorded or sent.",
   /** The listening cue while the mic is open. */
   yourTurn: "Your turn",
-  /** Under it (#501): what to do, and the tap that ends it. */
+  /** Under it (#501): what to do, and the press that ends it. */
   turnHint: "Talk out loud, then tap Done.",
   /** Ends your turn early. */
   done: "Done",
-  /** From Demos's last line into the questions. */
-  next: "Next",
+  /** After Demos's last line: what he has just said he would do, and under it the same scene. With no mic there is only the scene. */
+  talk: "Talk for a minute",
+  again: "Go again",
+  out: "Back to Games",
 } as const;
-
-/** The scene's turns, in order, for a reader that needs to count them. */
-export function turnsOf(script: RoomScript): Extract<RoomBeat, { kind: "turn" }>[] {
-  return script.beats.filter((b): b is Extract<RoomBeat, { kind: "turn" }> => b.kind === "turn");
-}
 
 /** A turn's rule, the script's own values over the defaults. */
 export function ruleOf(beat: Extract<RoomBeat, { kind: "turn" }>): TurnRule {

@@ -10,16 +10,17 @@
  * A day counts once, toward one level: the round that opens level 2 is
  * that day's count, so the next one is tomorrow's (the two-day rule is
  * what keeps a sitting to one round and the loop under five minutes).
- * Days are the device's own (`dayKey`, lib/challenge.ts).
+ * Days are the device's own (`dayKey`, lib/days.ts).
  *
  * It reads only stored engine outcomes: never a plan, never an
  * entitlement, never a price (a test walks its imports). Money buys
  * games and rounds, never a rung.
  */
 
-import { dayKey } from "./challenge";
+import { dayKey } from "./days";
 import { clampLevel, type LevelN } from "./games";
 import type { GameRound } from "./round";
+import { spent } from "./spent";
 
 /** The columns the ladder reads (`fetchGameRounds` in lib/client-data.ts). */
 export interface LadderRow {
@@ -47,9 +48,9 @@ export interface LadderState {
 }
 
 /** Days with a counted round that open the next level. */
-export const DAYS_TO_OPEN = 2;
+const DAYS_TO_OPEN = 2;
 /** Days at level 3 with a counted three-star round that master a game. */
-export const DAYS_TO_MASTER = 3;
+const DAYS_TO_MASTER = 3;
 
 /** This game's measured rounds, oldest first. */
 function roundsOf(rows: readonly LadderRow[], gameId: string): { day: string; row: LadderRow; round: GameRound }[] {
@@ -165,8 +166,8 @@ export function bestFor(
 
 /**
  * Rounds of this game recorded today on this device's calendar, measured
- * or not: what the game of the day's one free round is counted against
- * (lib/games.ts `gameOpen`).
+ * or not, and deleted since or not (lib/spent.ts): what the game of the
+ * day's one free round is counted against (lib/games.ts `gameOpen`).
  */
 export function roundsToday(
   rows: readonly LadderRow[],
@@ -175,7 +176,7 @@ export function roundsToday(
 ): number {
   const today = dayKey(now);
   const prefix = `game:${gameId}:`;
-  return rows.filter((r) => {
+  return [...rows, ...spent()].filter((r: LadderRow) => {
     const mine = r.lesson_id ? r.lesson_id.startsWith(prefix) : r.round?.game === gameId;
     if (!mine) return false;
     const t = new Date(r.created_at);

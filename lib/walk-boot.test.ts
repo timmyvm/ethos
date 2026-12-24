@@ -1,16 +1,21 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { Landing } from "@/app/welcome/Landing";
 import { firstRunBootScript, walkBootScript, ONBOARDING_KEY } from "./walk-boot";
 import { readOnboarding } from "./answers";
-import { isFirstRun, roomDue, WELCOMED_KEY } from "./onboarding";
+import { readUnderAge, UNDER_AGE_KEY } from "./age-gate";
+import { isFirstRun, landingDue, WELCOMED_KEY } from "./onboarding";
 import { ALIVE_KEY } from "./graphics";
+import { SPLASH_LIFT_MS, SPLASH_WAIT_CAP_MS } from "./splash-timing";
 
 /*
  * The first minute before any JavaScript (#508): the home-screen icon
- * goes straight to the room for a first run (fix 14), and the room's
- * server-drawn door is shown only to a walk it is certainly for, never
- * flashed at one that resumes (fix 13, #497).
+ * goes straight to the first run (fix 14), and the server's landing is
+ * shown only to a walk it is certainly for, never flashed at one that
+ * goes on from where it was left (fix 13, #497).
  */
 const root = path.resolve(__dirname, "..");
 
@@ -19,12 +24,10 @@ function page(pathname: string, search = "", store: Record<string, string> = {},
   if (splash !== null) attrs.set("data-splash", splash);
   const disk = new Map(Object.entries(store));
   const replaced: string[] = [];
-  /* What the script listens for on the document, by event (the door's early press). */
-  const listening = new Map<string, (e: unknown) => void>();
-  let clock = 0;
-  const win: Record<string, unknown> = {};
+  /* the splash's own script has said when its line is said (lib/splash.test.ts plays it) */
+  let said = () => {};
   const g = {
-    window: win,
+    window: { __said: new Promise<void>((ok) => { said = ok; }) },
     location: { pathname, search, replace: (u: string) => replaced.push(u) },
     localStorage: {
       get length() {
@@ -41,23 +44,15 @@ function page(pathname: string, search = "", store: Record<string, string> = {},
         removeAttribute: (n: string) => void attrs.delete(n),
       },
       fonts: { ready: Promise.resolve() },
-      addEventListener: (type: string, fn: (e: unknown) => void, capture?: boolean) => {
-        if (capture === true) listening.set(type, fn);
-      },
     },
-    performance: { now: () => clock },
+    performance: { now: () => 0 },
     navigator: { userAgent: ua },
     setTimeout,
     Promise,
   };
   const run = (script: string) =>
     new Function(...Object.keys(g), script)(...Object.values(g));
-  /** A pointer event on the page: on the door's hold, or anywhere else. */
-  const fire = (type: string, at: number, onDoor = true, pointerType = "touch", button = 0) => {
-    clock = at;
-    listening.get(type)?.({ pointerType, button, target: { closest: (sel: string) => (onDoor && sel === "[data-room-hold]" ? {} : null) } });
-  };
-  return { run, attrs, replaced, keys: () => [...disk.keys()], win, fire, listening };
+  return { run, attrs, replaced, said, keys: () => [...disk.keys()] };
 }
 
 const SESSION = "sb-abcd-auth-token";
@@ -65,16 +60,16 @@ const account = JSON.stringify({ access_token: "t", user: { id: "u", is_anonymou
 const guest = JSON.stringify({ access_token: "t", user: { id: "g", is_anonymous: true } });
 
 describe("the home-screen icon on a first run (fix 14)", () => {
-  it("goes to the room before Today's code loads", () => {
+  it("goes to the first run before Today's code loads", () => {
     const p = page("/");
     p.run(firstRunBootScript);
     expect(p.replaced).toEqual(["/welcome"]);
   });
 
-  it("takes down the alive mark the graphics boot put up for `/`, so the room never reads a crash", () => {
+  it("takes down the alive mark the graphics boot put up for `/`, so the landing never reads a crash", () => {
     // lib/graphics.ts's boot runs first and marks the page alive; a page
     // sent on before its code loads never takes the mark down itself, and
-    // the room's boot would read it as a crash: lite graphics, reduced
+    // the landing's boot would read it as a crash: lite graphics, reduced
     // motion, a crash report, for every new phone (#508).
     const p = page("/", "", { [ALIVE_KEY]: JSON.stringify({ path: "/", at: 1 }) });
     p.run(firstRunBootScript);
@@ -128,34 +123,36 @@ describe("the home-screen icon on a first run (fix 14)", () => {
   });
 });
 
-describe("the room's door before React (fix 13)", () => {
+describe("the landing before React (fix 13)", () => {
   afterEach(() => vi.useRealTimers());
 
   it("is shown to a first run", () => {
     const p = page("/welcome");
     p.run(walkBootScript);
-    expect(p.attrs.get("data-walk")).toBe("room");
+    expect(p.attrs.get("data-walk")).toBe("landing");
   });
 
-  it("is hidden from a deep link, a walk part way through and a finished one", () => {
+  it("is hidden from a carried walk, one part way through, a finished one, and a phone that has said it is under 16", () => {
     for (const p of [
-      page("/welcome", "?step=plan"),
-      page("/welcome", "?step=ageBand"),
+      page("/welcome", "?walk=eyJ2IjoxfQ"),
       page("/welcome", "", { [ONBOARDING_KEY]: JSON.stringify({ step: 2, done: false }) }),
       page("/welcome", "", { [ONBOARDING_KEY]: JSON.stringify({ step: 0, done: true }) }),
+      page("/welcome", "", { [UNDER_AGE_KEY]: "1" }),
     ]) {
       p.run(walkBootScript);
       expect(p.attrs.get("data-walk")).toBe("resume");
     }
   });
 
-  it("never shows the door to a walk the room is not for (no flash, #497)", () => {
+  it("never shows it to a walk it is not for (no flash, #497)", () => {
     const walks: unknown[] = [
       null,
       {},
       { step: 0 },
+      { step: 0, done: false, walk: 4 },
       { step: 0, done: false, walk: 3 },
       { step: 0, done: false, walk: 2 },
+      { step: 1, walk: 4 },
       { step: 1, walk: 2 },
       { step: 2, walk: 1 },
       { step: 3 },
@@ -168,143 +165,122 @@ describe("the room's door before React (fix 13)", () => {
       "x",
       7,
     ];
+    let shown = 0;
     for (const w of walks) {
-      for (const search of ["", "?step=plan"]) {
-        const store: Record<string, string> = w === null ? {} : { [ONBOARDING_KEY]: JSON.stringify(w) };
-        const p = page("/welcome", search, store);
-        p.run(walkBootScript);
-        if (p.attrs.get("data-walk") !== "room") continue;
-        // Shown: the walk itself must open on the room.
-        vi.stubGlobal("localStorage", { getItem: (k: string) => store[k] ?? null });
-        try {
-          const saved = readOnboarding();
-          expect(roomDue({ asked: search ? "plan" : null, done: saved.done, step: saved.step }), JSON.stringify(w)).toBe(true);
-        } finally {
-          vi.unstubAllGlobals();
+      for (const search of ["", "?utm_source=tiktok"]) {
+        for (const young of [false, true]) {
+          const store: Record<string, string> = { ...(w === null ? {} : { [ONBOARDING_KEY]: JSON.stringify(w) }), ...(young ? { [UNDER_AGE_KEY]: "1" } : {}) };
+          const p = page("/welcome", search, store);
+          p.run(walkBootScript);
+          if (p.attrs.get("data-walk") !== "landing") continue;
+          shown++;
+          // Shown: the walk itself must open on it.
+          vi.stubGlobal("window", { localStorage: { getItem: (k: string) => store[k] ?? null } });
+          vi.stubGlobal("localStorage", { getItem: (k: string) => store[k] ?? null });
+          try {
+            const saved = readOnboarding();
+            expect(landingDue({ done: saved.done, step: saved.step, young: readUnderAge() }), JSON.stringify(w)).toBe(true);
+          } finally {
+            vi.unstubAllGlobals();
+          }
         }
       }
     }
+    expect(shown).toBeGreaterThan(4);
   });
 
-  it("hides Sign in and Tester code from an account's door, never a guest's", () => {
+  it("hides Sign in from somebody who is in, never from a guest", () => {
     const a = page("/welcome", "", { [SESSION]: account });
     a.run(walkBootScript);
-    expect(a.attrs.has("data-room-account")).toBe(true);
+    expect(a.attrs.has("data-walk-account")).toBe(true);
     const g = page("/welcome", "", { [SESSION]: guest });
     g.run(walkBootScript);
-    expect(g.attrs.has("data-room-account")).toBe(false);
+    expect(g.attrs.has("data-walk-account")).toBe(false);
   });
 
-  it("lifts the splash off a door it drew, the way SplashLift does", async () => {
+  it("lifts the splash off a landing it drew, the way SplashLift does", async () => {
     vi.useFakeTimers();
     const p = page("/welcome", "", {}, "on");
     p.run(walkBootScript);
-    await vi.advanceTimersByTimeAsync(599);
+    await vi.advanceTimersByTimeAsync(700);
     expect(p.attrs.get("data-splash")).toBe("on");
-    await vi.advanceTimersByTimeAsync(2);
+    p.said();
+    await vi.advanceTimersByTimeAsync(1);
     expect(p.attrs.get("data-splash")).toBe("out");
-    await vi.advanceTimersByTimeAsync(360);
+    await vi.advanceTimersByTimeAsync(SPLASH_LIFT_MS);
     expect(p.attrs.has("data-splash")).toBe(false);
   });
 
-  it("leaves the splash to React on a walk that resumes", async () => {
+  it("holds it for as long as the phone's own launch screen is over it, which is as long as the line is not said", async () => {
     vi.useFakeTimers();
-    const p = page("/welcome", "?step=plan", {}, "on");
+    const p = page("/welcome", "", {}, "on");
+    p.attrs.set("data-launch", "new");
+    p.run(walkBootScript);
+    await vi.advanceTimersByTimeAsync(SPLASH_WAIT_CAP_MS + 400);
+    expect(p.attrs.get("data-splash")).toBe("on");
+    p.said();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(p.attrs.get("data-splash")).toBe("out");
+    expect(readFileSync(path.join(root, "app/globals.css"), "utf8")).toMatch(/:root\[data-launch="new"\]:not\(\[data-shell="app"\]\) \.splash > \.line > i \{ animation-play-state: paused; \}/);
+  });
+
+  it("says its sentence once the splash is off it, and never underneath", () => {
+    const css = readFileSync(path.join(root, "app/globals.css"), "utf8");
+    expect(css).toMatch(/:root\[data-splash="on"\] \.landing \*, :root\[data-splash="on"\] \.landing \*::before \{ animation-play-state: paused; \}/);
+  });
+
+  it("leaves the splash to React on a walk that goes on", async () => {
+    vi.useFakeTimers();
+    const p = page("/welcome", "", { [ONBOARDING_KEY]: JSON.stringify({ step: 5, done: false, walk: 4 }) }, "on");
     p.run(walkBootScript);
     await vi.advanceTimersByTimeAsync(2000);
     expect(p.attrs.get("data-splash")).toBe("on");
   });
 
   it("does nothing off /welcome", () => {
-    const p = page("/");
-    p.run(walkBootScript);
-    expect(p.attrs.size).toBe(0);
-    expect(p.listening.size).toBe(0);
+    for (const where of ["/", "/welcome/name"]) {
+      const p = page(where);
+      p.run(walkBootScript);
+      expect(p.attrs.size, where).toBe(0);
+    }
   });
 });
 
 /*
- * The final pass of 18 Nov: the server draws the door about two seconds
- * before its code can hold it on a phone (#508's own numbers, 1.1 s and
- * 3.1 s), and a finger put down in that gap and kept there was lost: the
- * fill never moved and the lift opened nothing. The head script keeps
- * the press; the hold (components/room/Room.tsx) takes it up on waking.
+ * The server draws the landing seconds before its code can hear it on a
+ * phone, so everything on it that can be pressed is a link, and the press is
+ * felt and answered with no code at all.
  */
-describe("a press on the door before its code has run", () => {
-  type Press = { down: boolean; at: number; type: string };
-  const press = (p: ReturnType<typeof page>) => p.win.__roomPress as Press | undefined;
-
-  it("is kept from the moment the finger lands, and let go with its lift", () => {
-    const p = page("/welcome");
-    p.run(walkBootScript);
-    p.fire("pointerdown", 1400);
-    expect(press(p)).toEqual({ down: true, at: 1400, type: "touch" });
-    p.fire("pointerup", 1900, false);
-    expect(press(p)?.down).toBe(false);
-    p.fire("pointerdown", 2000);
-    p.fire("pointercancel", 2100, false);
-    expect(press(p)?.down).toBe(false);
-  });
-
-  it("is only a press on the hold: anywhere else, or a mouse's other button, is nothing", () => {
-    const p = page("/welcome");
-    p.run(walkBootScript);
-    p.fire("pointerdown", 1400, false);
-    expect(press(p)?.down).toBe(false);
-    p.fire("pointerdown", 1500, true, "mouse", 2);
-    expect(press(p)?.down).toBe(false);
-    p.fire("pointerdown", 1600, true, "mouse", 0);
-    expect(press(p)).toEqual({ down: true, at: 1600, type: "mouse" });
-  });
-
-  it("stops keeping anything once the door is awake: the hold has its own", () => {
-    const p = page("/welcome");
-    p.run(walkBootScript);
-    p.fire("pointerdown", 1400);
-    p.win.__roomAwake = true;
-    p.fire("pointerup", 3500, false);
-    p.fire("pointerdown", 4000);
-    expect(press(p)).toEqual({ down: true, at: 1400, type: "touch" });
-  });
-
-  it("is never kept on a walk the room is not for", () => {
-    const p = page("/welcome", "?step=plan");
-    p.run(walkBootScript);
-    expect(p.listening.size).toBe(0);
-    expect(press(p)).toBeUndefined();
-  });
-
-  it("is taken up by the hold on waking, filling from when it landed, and only once", () => {
-    const room = readFileSync(path.join(root, "components/room/Room.tsx"), "utf8");
-    expect(room).toMatch(/w\.__roomAwake = true;\s*const early = w\.__roomPress;\s*if \(!early\?\.down \|\| state\.current\.done\) return;\s*early\.down = false;/);
-    expect(room).toMatch(/hold\(early\.at, early\.at, early\.type\);/);
-  });
-});
-
-describe("the page", () => {
+describe("the landing works before it wakes", () => {
   const css = readFileSync(path.join(root, "app/globals.css"), "utf8");
-  const walk = readFileSync(path.join(root, "app/welcome/page.tsx"), "utf8");
+  const run = readFileSync(path.join(root, "app/welcome/FirstRun.tsx"), "utf8");
+  const html = renderToStaticMarkup(createElement(Landing, {}));
   const layout = readFileSync(path.join(root, "app/layout.tsx"), "utf8");
 
-  it("draws the door in the server's frame, with no search-param hook to keep it out", () => {
-    expect(walk).toMatch(/if \(!ready\) return <Room signedIn=\{false\} onDone=\{notYet\} onSkip=\{notYet\} \/>;/);
-    expect(walk).not.toMatch(/useSearchParams\(/);
-    expect(walk).toMatch(/useLayoutEffect\(\(\) => \{\s*const asked = new URLSearchParams\(window\.location\.search\)\.get\("step"\);/);
+  it("is what the server's frame draws, with no search-param hook to keep it out", () => {
+    expect(run).toMatch(/if \(!awake \|\|/);
+    expect(run).toMatch(/const \[awake, setAwake\] = useState\(false\);/);
+    expect(run).not.toMatch(/useSearchParams\(/);
   });
 
-  it("holds Demos's bubble back on the server's door, its room kept, and pops it in on waking", () => {
-    // His words land only once the code runs: the server's frame drew an
-    // empty bubble for as long as the door stood before it (18 Nov).
-    const room = readFileSync(path.join(root, "components/room/Room.tsx"), "utf8");
-    expect(room).toMatch(/const awake = useSyncExternalStore\(unchanging, \(\) => true, \(\) => false\);/);
-    expect(room).toMatch(/className=\{`room-guide-say talk-bubble-left min-w-0 \$\{awake \? "talk-bubble" : "invisible"\}`\}/);
-    // The class that pops it in is the awake one alone, so the pop plays when it is seen.
-    expect(room).not.toMatch(/"room-guide-say talk-bubble /);
+  it("starts with a real link to a place on the page, and logs in with another", () => {
+    expect(html).toMatch(/<a [^>]*class="key [^>]*href="#hello"[^>]*>Get started<\/a>|<a [^>]*href="#hello"[^>]*class="key [^>]*>Get started<\/a>/);
+    expect(html).toMatch(/href="\/signin"/);
+    expect(html).toMatch(/<main[^>]*id="hello"/);
+    expect(html).not.toMatch(/<button/);
   });
 
-  it("hides the door from a resuming walk and an account's links from its door", () => {
-    expect(css).toMatch(/:root\[data-walk="resume"\] main\.room \{\s*visibility: hidden;/);
-    expect(css).toMatch(/:root\[data-room-account\] \.room-door-layer \.room-top > \.room-link \{\s*display: none;/);
+  it("sends the words away and leaves the key down on that press, in CSS", () => {
+    expect(css).toMatch(/\.landing:target > :not\(\.shelf\) \{ opacity: 0;/);
+    expect(css).toMatch(/\.landing:target \.key\[data-tone="go"\] \{[^}]*transform: translateY\(var\(--depth\)\)/);
+    expect(run).toMatch(/window\.location\.hash === "#hello"/);
+  });
+
+  it("is hidden from a walk that goes on, and Sign in from somebody who is in", () => {
+    expect(css).toMatch(/:root\[data-walk="resume"\] \.landing \{ visibility: hidden; \}/);
+    expect(css).toMatch(/:root\[data-walk-account\] \.landing \[data-login\] \{ display: none; \}/);
+    expect(html).toMatch(/data-login/);
+    expect(renderToStaticMarkup(createElement(Landing, { account: true }))).not.toMatch(/Sign in/);
   });
 
   it("runs the first-run script before the splash's and the walk's after it", () => {
@@ -320,11 +296,10 @@ describe("the page", () => {
 /*
  * Visitors from a post (the launch round, site audit F3 and F4): a bio
  * link's campaign tags survive the first-run redirect, and the shell is
- * marked before paint on every page, so the door's wordmark never shows
- * in the iPhone app.
+ * marked before paint on every page.
  */
-describe("a tagged link and the shell's mark", () => {
-  it("carries a link's campaign tags to the room, and nothing else", () => {
+describe("a tagged link", () => {
+  it("carries a link's campaign tags to the first run, and nothing else", () => {
     const p = page("/", "?utm_source=tiktok&utm_medium=social&utm_campaign=p01&utm_content=hook2&fbclid=xyz&email=a%40b.com");
     p.run(firstRunBootScript);
     expect(p.replaced).toEqual(["/welcome?utm_source=tiktok&utm_medium=social&utm_campaign=p01&utm_content=hook2"]);
@@ -345,17 +320,9 @@ describe("a tagged link and the shell's mark", () => {
     expect(p.replaced).toEqual(["/welcome?utm_campaign=bio"]);
   });
 
-  it("marks the shell on every page before paint, 1.0 and 1.0.1, and nothing else", () => {
-    for (const v of ["1.0", "1.0.1"]) {
-      for (const path of ["/welcome", "/", "/signin"]) {
-        const p = page(path, "", {}, null, `Mozilla/5.0 (iPhone; CPU iPhone OS 26_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 EthosApp/${v}`);
-        p.run(walkBootScript);
-        expect(p.attrs.has("data-ua-shell")).toBe(true);
-      }
-    }
+  it("opens on the landing inside another app's browser like anywhere else", () => {
     const ig = page("/welcome", "", {}, null, "Mozilla/5.0 (iPhone) Mobile/23F84 Instagram 444.0.0.31.65 (iPhone18,3; iOS 26_5_2) NW/7 Safari/604.1");
     ig.run(walkBootScript);
-    expect(ig.attrs.has("data-ua-shell")).toBe(false);
-    expect(ig.attrs.get("data-walk")).toBe("room");
+    expect(ig.attrs.get("data-walk")).toBe("landing");
   });
 });

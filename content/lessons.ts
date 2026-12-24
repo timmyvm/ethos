@@ -4,14 +4,13 @@
  * A LESSON IS NOT A PATH ITEM, and keeping the two apart is the whole
  * design. `content/path.ts` is 1,645 practices that the daily card draws
  * from: one recording, chosen by whichever trait is weakest, gone
- * tomorrow. A lesson is a thing you decide to do. It has a name, a
- * picture, three practices, and a last one that is harder than the two
- * before it.
+ * tomorrow. A lesson is a thing you decide to do. It has a name, three
+ * practices, and a last one that is harder than the two before it.
  *
  * FIFTEEN, not one hundred and twenty. These carry hand-written titles
- * and blurbs and their own artwork, which is affordable at fifteen and
- * is exactly what makes them feel chosen rather than generated. The
- * volume lives in the path, where it belongs, and is combinatorial.
+ * and blurbs, which is affordable at fifteen and is exactly what makes
+ * them feel chosen rather than generated. The volume lives in the path,
+ * where it belongs, and is combinatorial.
  *
  * THE LAST PRACTICE CARRIES A MOD, and it is always the FREE one.
  * `no-notes` hides the prompt the moment you hit record, which is the
@@ -25,7 +24,7 @@ import type { Pool } from "@/content/portfolio";
 import { TRAIT, type TraitId } from "@/content/traits";
 import { fitsPool, TOPICS, TOPIC_SHAPES } from "@/lib/topics";
 
-export interface LessonPractice {
+interface LessonPractice {
   topicId: string;
   prompt: string;
   tips: string[];
@@ -39,8 +38,6 @@ export interface Lesson {
   title: string;
   /** One sentence. What this lesson is for. */
   blurb: string;
-  /** The card's own artwork. */
-  art: string;
   /**
    * The practices as the "all" pool has them. Their count, mods and
    * order are every pool's; a practice's TOPIC is not (#492): read what
@@ -60,7 +57,7 @@ const SEEDS: Seed[] = [
   { id: "inside-or-after", trait: "pause", title: "Pause between sentences", blurb: "Pause at the end of a sentence, not in the middle.", topics: ["t6", "t12", "t4"] },
   { id: "the-long-one", trait: "pause", title: "The two-second pause", blurb: "Hold a two-second pause, then hear how calm it sounds.", topics: ["t17", "t7", "t3"] },
   // Fillers
-  { id: "the-cold-open", trait: "fillers", title: "Your first sentence", blurb: "Plan your first sentence. Most ums happen in the first five seconds.", topics: ["t1", "t13", "t8"] },
+  { id: "the-cold-open", trait: "fillers", title: "Your first sentence", blurb: "Plan your first sentence, so you never open on an um.", topics: ["t1", "t13", "t8"] },
   { id: "closed-mouth", trait: "fillers", title: "The closed mouth", blurb: "Close your mouth between sentences. An open mouth says um on its own.", topics: ["t5", "t14", "t10"] },
   { id: "the-crutch", trait: "fillers", title: "The word you overuse", blurb: "Everyone overuses one word, often \"basically\" or \"literally\". The recording finds yours.", topics: ["t19", "t2", "t16"] },
   // Sentence restarts
@@ -106,8 +103,8 @@ const SEEDS: Seed[] = [
  *    A sceptic sends you back to the same idea, so the second time needs
  *    new words.
  *
- * The lesson, its id, its practice numbers and its art are every pool's,
- * so stars and progress (`lesson:<id>:<n>`, lib/lesson-progress.ts)
+ * The lesson, its id and its practice numbers are every pool's, so stars
+ * and progress (`lesson:<id>:<n>`, lib/lesson-progress.ts)
  * count the same take whichever topic it was spoken on.
  */
 const STAND_INS: Partial<Record<Pool, Record<string, Record<string, string>>>> = {
@@ -164,7 +161,6 @@ export const LESSONS: Lesson[] = SEEDS.map((s) => ({
   trait: s.trait,
   title: s.title,
   blurb: s.blurb,
-  art: `/lessons/${s.id}.svg`,
   practices: practicesFor(s),
 }));
 
@@ -208,8 +204,4 @@ export function lessonFor(lesson: Lesson, pool: Pool): Lesson {
 export function settledPrompt(lesson: Lesson, i: number): string | null {
   const own = lesson.practices[i]?.prompt ?? null;
   return NARROWING.every((pool) => lessonFor(lesson, pool).practices[i]?.prompt === own) ? own : null;
-}
-
-export function lessonsForTrait(trait: TraitId): Lesson[] {
-  return LESSONS.filter((l) => l.trait === trait);
 }

@@ -6,8 +6,8 @@
  * 430x932 shows; the rest is there for the crop and the tilt.
  */
 
-export const VIEW_W = 900;
-export const VIEW_H = 1600;
+const VIEW_W = 900;
+const VIEW_H = 1600;
 export const VIEW_BOX = `0 0 ${VIEW_W} ${VIEW_H}`;
 
 /** Eye level: the line the sky meets the far city at. */

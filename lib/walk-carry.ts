@@ -1,43 +1,47 @@
 /**
- * The introduction, carried by the confirmation link (the launch round,
+ * The first run, carried from one browser to another (the launch round,
  * site audit F2).
  *
- * The walk runs before any account (#410), so its answers live only in
- * the browser it was walked in. A visitor from TikTok or Instagram walks
- * it inside that app's browser, signs up with email, and Mail opens the
- * link in Safari or Chrome: an empty device, where the account had not
- * finished the introduction and the callback sent them back through the
- * room and all four questions. So a web sign-up puts a copy of the
- * finished walk in its own link (`walk=`), and /auth/callback writes it
- * to the browser that opens it before it asks whether the introduction
- * is finished (lib/auth-landing.ts `finishedWithin`): the answers go up
- * to the new account as if walked there, and the way on is the first
- * recording.
+ * The walk is before any account, so its answers live only in the browser it
+ * was walked in, and a visitor from TikTok or Instagram walks it inside that
+ * app's browser. There are two ways out of there into their own, and the walk
+ * goes with them both ways:
  *
- * Only what the walk stores: the seven answers (every value checked
- * against its list by `cleanAnswers`, the name capped at 24) and whether
- * the pact was made. It rides in the person's own email. A walk already
- * finished in the opening browser is never written over, and an account
- * that finished the introduction elsewhere keeps its own
- * (lib/answers-sync.ts `meet`). Web only: the iPhone app's link says to
- * open the app instead (lib/auth.ts FROM_APP) and carries none.
+ *  - They sign up with an email, and Mail opens the link in Safari or Chrome:
+ *    an empty device. So a web sign-up puts a copy of the finished walk in its
+ *    own link (`walk=`), and /auth/callback writes it to the browser that opens
+ *    it before it asks whether the introduction is finished
+ *    (lib/auth-landing.ts `finishedWithin`): the answers go up to the new
+ *    account as if walked there.
+ *  - They choose their own browser from that app's menu, which is the steadier
+ *    place to record (lib/in-app.ts). That opens the address they are on, so at
+ *    the end of the walk, in there, the address holds it (`walkForElsewhere`),
+ *    and the first run takes it up (`takeWalkElsewhere`). An address can be
+ *    passed on to anybody, so this one never holds the age, and it is asked
+ *    again: nothing in a link gets past that question.
+ *
+ * Only what the walk stores: the answers (every value checked against its list
+ * by `cleanAnswers`, the name capped at 24), the minutes a day and the first
+ * recording they picked. A walk already finished in the opening browser is never
+ * written over, and an account that finished the introduction elsewhere keeps its
+ * own (lib/answers-sync.ts `meet`). Web only: the iPhone app's link says to open
+ * the app instead (lib/auth.ts FROM_APP) and carries none.
  */
-import { cleanAnswers, readOnboarding, writeOnboarding, type Answers } from "./answers";
+import { cleanAnswers, readOnboarding, writeOnboarding, type Answers, type StartId } from "./answers";
+import { chosenDaily, cleanDaily, writeDaily, type Daily } from "./daily-goal";
 import { markWelcomed } from "./onboarding";
+import { WALK, stepNo } from "./welcome-steps";
 
-/** The query key on /auth/callback. */
+/** The query key. */
 export const WALK_PARAM = "walk";
-
-/** components/ShakePact.tsx PACT_KEY, the pact's own mark (asserted equal in the test). */
-export const PACT_MARK = "ethos.pact";
 
 /** Longer than any real walk encodes to; anything past it is not ours. */
 export const MAX_WALK_CHARS = 800;
 
-/** The account ask's step in today's walk (lib/answers.ts WALK_LAYOUT 3). */
-const ACCOUNT_STEP = 7;
+/** A finished walk stands on its last screen (lib/answers.ts WALK_LAYOUT 4). */
+const LAST_STEP = stepNo(WALK[WALK.length - 1]);
 
-export type CarriedWalk = { answers: Answers; promised: boolean };
+type CarriedWalk = { answers: Answers; daily: Daily | null; start: StartId | null };
 
 function toBase64Url(text: string): string {
   const bytes = new TextEncoder().encode(text);
@@ -63,7 +67,8 @@ export function encodeWalk(walk: CarriedWalk): string {
   if (a.level !== null) packed.l = a.level;
   if (a.context !== null) packed.c = a.context;
   if (a.time !== null) packed.t = a.time;
-  if (walk.promised) packed.k = 1;
+  if (walk.daily !== null) packed.d = walk.daily;
+  if (walk.start !== null) packed.s = walk.start;
   return toBase64Url(JSON.stringify(packed));
 }
 
@@ -87,7 +92,7 @@ export function decodeWalk(raw: string | null | undefined): CarriedWalk | null {
     context: p.c as never,
     time: p.t as never,
   });
-  return { answers, promised: p.k === 1 };
+  return { answers, daily: cleanDaily(p.d), start: p.s === "easy" || p.s === "real" ? p.s : null };
 }
 
 /** `path` with this browser's finished walk, or as it was when there is none to carry. */
@@ -112,11 +117,13 @@ export function walkOnlyHere(): boolean {
 export function walkForLink(): string | null {
   const local = readOnboarding();
   if (!local.done) return null;
-  let made = false;
-  try {
-    made = localStorage.getItem(PACT_MARK) !== null;
-  } catch {}
-  return encodeWalk({ answers: local.answers, promised: made });
+  return encodeWalk({ answers: local.answers, daily: chosenDaily(), start: local.start });
+}
+
+/** The same for the address bar of another app's browser: everything but the age, and the name, which is nobody's business in an address. */
+export function walkForElsewhere(): string {
+  const local = readOnboarding();
+  return `${WALK_PARAM}=${encodeWalk({ answers: { ...local.answers, ageBand: null, name: null }, daily: chosenDaily(), start: local.start })}`;
 }
 
 /**
@@ -152,28 +159,33 @@ export function dropWalkFromAddress(w: {
   return true;
 }
 
+const carriedIn = (search: string | null | undefined): CarriedWalk | null => {
+  try {
+    return decodeWalk(new URLSearchParams(search ?? "").get(WALK_PARAM));
+  } catch {
+    return null;
+  }
+};
+function settle(walk: CarriedWalk): true {
+  writeOnboarding({ answers: walk.answers, start: walk.start, step: LAST_STEP, done: true });
+  if (walk.daily) writeDaily(walk.daily);
+  markWelcomed();
+  return true;
+}
+
 /**
  * The walk a confirmation link carries, onto this browser, when this
  * browser has not finished one of its own. True when it was written.
  */
 export function takeWalkFromLink(search: string | null | undefined): boolean {
-  let raw: string | null = null;
-  try {
-    raw = new URLSearchParams(search ?? "").get(WALK_PARAM);
-  } catch {
-    return false;
-  }
-  const walk = decodeWalk(raw);
-  if (!walk) return false;
-  if (readOnboarding().done) return false;
-  writeOnboarding({ answers: walk.answers, step: ACCOUNT_STEP, done: true });
-  markWelcomed();
-  if (walk.promised) {
-    try {
-      localStorage.setItem(PACT_MARK, new Date().toISOString());
-    } catch {}
-  }
-  return true;
+  const walk = carriedIn(search);
+  return !!walk && !readOnboarding().done && settle(walk);
+}
+
+/** The walk an address brought out of another app's browser. Whatever it says about an age is not taken: the first run opens on that question (lib/welcome-steps.ts `openAt`). */
+export function takeWalkElsewhere(search: string | null | undefined): boolean {
+  const walk = carriedIn(search);
+  return !!walk && !readOnboarding().done && settle({ ...walk, answers: { ...walk.answers, ageBand: null } });
 }
 
 /** `href` without the carried walk, so the address bar no longer holds the answers. */

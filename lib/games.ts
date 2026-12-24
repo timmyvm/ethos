@@ -1,23 +1,16 @@
 /**
- * The games — the real engine under rolled conditions.
+ * The games: the real engine under harder conditions.
  *
- * Reference: Elevate's Games tab, a library where every game names the
- * skill it trains. Ours names the CONDITIONS instead, because the skill
- * list is the path's job and a game here is not a new scorer: every
- * game is an ordinary rep through the ordinary engine, so every number
- * it returns is as checkable as a daily one (vision.md, no horoscope).
+ * A game names its CONDITIONS and not a skill, because it is not a new
+ * scorer: every game is an ordinary recording through the ordinary engine,
+ * so every number it returns is as checkable as a daily one.
  *
- * The honesty rule is inherited from DECISIONS #36: a game ships only
- * if it runs today. Q&A stages the existing interruption effect, Speed
- * rush stages the existing tight timer, Interview is new questions
- * through the unchanged engine. Debate stays out until an opposing
- * voice exists, and Yoodli-style conversational follow-ups are out of
- * scope on purpose: one real interruption beats a simulated interviewer
- * we can't actually run.
+ * A game ships only if it runs today (DECISIONS #36): one real
+ * interruption beats a simulated interviewer we can't actually run.
  *
  * XP multiplies with the staged mods (#37); stars stay measured (#10);
- * a game rep is `kind: "daily"`, so streaks, coins and the judged meter
- * treat it exactly like any other rep.
+ * a game recording is `kind: "daily"`, so streaks, coins and the judged meter
+ * treat it exactly like any other recording.
  *
  * LEVELS (the games plan, item 2). Every game has three, and a level
  * changes only the staging: when Demos cuts in, how long the clock runs,
@@ -33,16 +26,14 @@ import {
   type StressMod,
 } from "./stress-mods";
 
-export interface GameQuestion {
+interface GameQuestion {
   id: string;
   prompt: string;
 }
 
 export type LevelN = 1 | 2 | 3;
 
-export const LEVELS: readonly LevelN[] = [1, 2, 3];
-
-export interface GameLevel {
+interface GameLevel {
   n: LevelN;
   /** One line of stage direction on the recording screen, under the question. */
   direction: string;
@@ -63,16 +54,12 @@ export interface GameLevel {
 export interface Game {
   id: string;
   name: string;
-  /** The Caprasimo character in the menu row's pebble badge. */
-  glyph?: string;
-  /** One line on the menu card. */
-  blurb: string;
   /**
    * Level 1's direction, kept for callers that read one line. A level's
    * own line is `gameLevel(game, n).direction`.
    */
   direction: string;
-  /** Behind the Premium wall on Practice (26 Sep, Timothy's call). */
+  /** Premium's, except on the day it is everybody's (26 Sep, Timothy's call). What Games says of it is lib/games-menu.ts. */
   premium?: boolean;
   /** Mods the game stages at every level. The game IS its conditions. */
   modIds: string[];
@@ -95,7 +82,7 @@ export interface Game {
 export const GAME_CAP_S = 90;
 
 /** XP by level (#37: XP, never stars). Capped with the mods at MAX_XP_MULTIPLIER. */
-export const LEVEL_XP: Record<LevelN, number> = { 1: 1, 2: 1.25, 3: 1.5 };
+const LEVEL_XP: Record<LevelN, number> = { 1: 1, 2: 1.25, 3: 1.5 };
 
 const QA_LEVELS: Game["levels"] = [
   {
@@ -179,8 +166,6 @@ export const GAMES: Game[] = [
   {
     id: "qa",
     name: "Q&A",
-    glyph: "?",
-    blurb: "Give your take. Demos cuts in with a question.",
     direction: QA_LEVELS[0].direction,
     modIds: ["interrupt"],
     levels: QA_LEVELS,
@@ -227,8 +212,6 @@ export const GAMES: Game[] = [
   {
     id: "rush",
     name: "Speed rush",
-    glyph: "30",
-    blurb: "The whole answer before the clock.",
     premium: true,
     direction: RUSH_LEVELS[0].direction,
     modIds: ["tight"],
@@ -238,13 +221,13 @@ export const GAMES: Game[] = [
       "A round counts when you talk past halfway, stop before the clock runs out, and keep two stars.",
     questions: [
       { id: "ru1", prompt: "Explain what you do all day" },
-      { id: "ru2", prompt: "Sell someone on your favorite app" },
+      { id: "ru2", prompt: "Sell someone on your favourite app" },
       { id: "ru3", prompt: "Explain how you make your coffee, start to finish" },
       { id: "ru4", prompt: "Give the plot of the last film you watched" },
       { id: "ru5", prompt: "Explain why the seasons change" },
-      { id: "ru6", prompt: "Sell a tourist on your neighborhood" },
+      { id: "ru6", prompt: "Sell a tourist on your neighbourhood" },
       { id: "ru7", prompt: "Explain the rules of a sport you know" },
-      { id: "ru8", prompt: "Make the case for your favorite meal" },
+      { id: "ru8", prompt: "Make the case for your favourite meal" },
       { id: "ru9", prompt: "Explain how you would spend a free Saturday" },
       { id: "ru10", prompt: "Sell someone on a book you liked" },
       { id: "ru11", prompt: "Explain what makes a good teacher" },
@@ -260,7 +243,7 @@ export const GAMES: Game[] = [
       { id: "ru21", prompt: "Sell someone on a walk instead of a scroll" },
       { id: "ru22", prompt: "Explain how you would teach a kid to ride a bike" },
       { id: "ru23", prompt: "Explain why bread goes stale" },
-      { id: "ru24", prompt: "Sell someone on your favorite place to eat" },
+      { id: "ru24", prompt: "Sell someone on your favourite place to eat" },
     ],
     tips: [
       "Make your point in the first sentence, before the clock runs down.",
@@ -271,8 +254,6 @@ export const GAMES: Game[] = [
   {
     id: "interview",
     name: "Interview",
-    glyph: "“",
-    blurb: "Classic questions, answered on the spot.",
     premium: true,
     direction: INTERVIEW_LEVELS[0].direction,
     modIds: [],
@@ -363,21 +344,6 @@ export function gameModIds(game: Game, n: unknown): string[] {
   return ids;
 }
 
-/**
- * Draw a question at random, never repeating the one on screen.
- * `rand` is injected so the draw is testable, same as the roulette.
- */
-export function draw(
-  game: Game,
-  exclude: string | null = null,
-  rand: () => number = Math.random
-): GameQuestion {
-  const pool = exclude
-    ? game.questions.filter((q) => q.id !== exclude)
-    : game.questions;
-  return pool[Math.floor(rand() * pool.length) % pool.length];
-}
-
 /** Never one of the last this many asked, even once the pool is spent. */
 export const RECENT_GUARD = 3;
 
@@ -434,7 +400,7 @@ export function drawFresh(
 
 /**
  * The fallback when a link arrives with no question: rotate by day, the
- * same shape as the daily lesson, so a bare URL is still a real rep and
+ * same shape as the daily lesson, so a bare URL is still a real recording and
  * two people sharing it the same day get the same question.
  */
 export function dailyQuestion(game: Game, now = new Date()): GameQuestion {
@@ -442,7 +408,7 @@ export function dailyQuestion(game: Game, now = new Date()): GameQuestion {
   return game.questions[day % game.questions.length];
 }
 
-/** Stored rep id: `game:<game>:<question>`. */
+/** Stored recording id: `game:<game>:<question>`. */
 export function gameLessonId(game: Game, q: GameQuestion): string {
   return `game:${game.id}:${q.id}`;
 }
@@ -456,11 +422,6 @@ export function gameLessonId(game: Game, q: GameQuestion): string {
  */
 export function needsPremium(game: Game): boolean {
   return game.premium === true;
-}
-
-/** What the game's staged mods pay at level 1 with its cut-in made (#37: XP, never stars). */
-export function gameMultiplier(game: Game): number {
-  return gameXpMultiplier(game, 1, true);
 }
 
 /**
@@ -503,9 +464,9 @@ export function gameXpMultiplier(
 
 /** The Premium games, in the order the free days walk them. */
 export const DAY_ROTATION = ["rush", "interview"] as const;
-export type DayGameId = (typeof DAY_ROTATION)[number];
+type DayGameId = (typeof DAY_ROTATION)[number];
 
-/** Days since 1970-01-01 for a `YYYY-MM-DD` key (lib/challenge.ts `dayKey`), or null. */
+/** Days since 1970-01-01 for a `YYYY-MM-DD` key (lib/days.ts `dayKey`), or null. */
 function dayNumber(dayKey: string): number | null {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dayKey);
   if (!m) return null;

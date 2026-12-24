@@ -97,6 +97,6 @@ export async function POST(req: NextRequest) {
     console.error("say: Whisper failed", e instanceof Error ? e.message : e);
     return null;
   });
-  if (!heard) return json({ error: "That didn't come through. Say it again." }, 502);
+  if (!heard) return json({ error: "That didn’t come through. Say it again." }, 502);
   return json({ ...checkLine({ text: heard.text, words: heard.words }, better, said) });
 }

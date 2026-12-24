@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { INTERVIEW, ROOM_COPY, ROOM_SCRIPTS, ruleOf, TURN, turnsOf, type RoomScript } from "./room-script";
+import { INTERVIEW, ROOM_COPY, ruleOf, TURN, type RoomBeat, type RoomScript } from "./room-script";
 import { POP, popTone } from "./room-sound";
 import { rms } from "./room-media";
 
@@ -16,7 +16,7 @@ describe("the interview, as Timothy wrote it", () => {
       "Sell me this pen.",
       "What are you even saying?",
       "Why would I need this pen?",
-      "I'm sorry, but you're not who we're looking for.",
+      "I’m sorry, but you’re not who we’re looking for.",
     ]);
   });
 
@@ -34,20 +34,20 @@ describe("the interview, as Timothy wrote it", () => {
   it("ends on Demos, in words, from the level alone", () => {
     expect(INTERVIEW.verdict).toEqual({ alright: "That was alright.", horrible: "That was horrible." });
     /* Timothy's line, then the guide's (#501): what Ethos is for. */
-    expect(INTERVIEW.after).toEqual(["What if that was real?", "Let's get you ready for it."]);
-    expect(INTERVIEW.noMic).toBe("I couldn't hear you, so let's get you set up.");
-    /* One plain sentence: no fragment standing as one (COPY-RULES). */
-    expect(INTERVIEW.noMic.split(/[.!?]\s/).length).toBe(1);
+    expect(INTERVIEW.after).toEqual(["What if that was real?", "Let’s get you ready for it."]);
+    /* With no mic: what happened, and what to do, a sentence each. */
+    expect(INTERVIEW.noMic).toEqual(["I couldn’t hear you.", "Let me have the mic, then go again."]);
   });
 
-  it("opens on one hold", () => {
-    expect(ROOM_COPY.hold).toBe("Hold to step in");
+  it("opens on one press, and says what becomes of what you say in there", () => {
+    expect(ROOM_COPY.enter).toBe("Step in");
+    expect(ROOM_COPY.quiet).toBe("Nothing you say in there is recorded or sent.");
   });
 
-  it("says, before anything is asked of you, what is behind the glass and what you do in it (#501)", () => {
+  it("says, before anything is asked of you, what is in there and what you do in it (#501)", () => {
     expect(ROOM_COPY.guide).toMatch(/interview/);
     expect(ROOM_COPY.guide).toMatch(/out loud/);
-    /* And at your turn, the tap that ends it. */
+    /* And at your turn, the press that ends it. */
     expect(ROOM_COPY.turnHint).toMatch(/Done/);
   });
 
@@ -57,7 +57,9 @@ describe("the interview, as Timothy wrote it", () => {
 });
 
 describe("any script", () => {
-  const scripts: RoomScript[] = Object.values(ROOM_SCRIPTS);
+  /* the one that ships: a second scene goes in here with it */
+  const scripts: RoomScript[] = [INTERVIEW];
+  const turnsOf = (s: RoomScript) => s.beats.filter((b): b is Extract<RoomBeat, { kind: "turn" }> => b.kind === "turn");
 
   it("has unique ids, a line first and a line last", () => {
     for (const s of scripts) {
@@ -84,7 +86,7 @@ describe("any script", () => {
         ...s.beats.flatMap((b) => (b.kind === "line" ? [b.text] : [])),
         ...Object.values(s.verdict),
         ...s.after,
-        s.noMic,
+        ...s.noMic,
         ...Object.values(ROOM_COPY),
       ];
       for (const w of words) {
@@ -140,6 +142,36 @@ describe("what the room hears", () => {
     expect(rms([])).toBe(0);
     expect(rms([0, 0, 0])).toBe(0);
     expect(rms([0.5, -0.5, 0.5, -0.5])).toBeCloseTo(0.5, 6);
+  });
+
+  it("is never listened to with a way out on the screen, and lets go of the mic between turns", () => {
+    const room = readFileSync("components/room/Room.tsx", "utf8");
+    /* 5.1.1(iv), and the recorder's own rule: the cross goes while a turn stands, which is before the app asks for the mic */
+    expect(room).toMatch(/<FlowBar onClose=\{\(\) => leave\(\)\} label=\{ROOM_COPY\.out\} hidden=\{!!turn \|\| last\} \/>/);
+    expect(room).toMatch(/setTurn\(b\.id\);[\s\S]{0,400}await sleep\(TURN_ASK_MS, signal\);[\s\S]{0,200}ask\(askMic\(\)\);/);
+    /* the web asks inside the press; the app never does */
+    expect(room).toMatch(/const micAnswer = isNativeApp\(\) \? null : askMic\(\);/);
+    /* one way to end a turn, and it closes the mic */
+    expect(room).toMatch(/const finish = \(why\?: "hidden"\) => \{[\s\S]{0,160}m\.close\(\);/);
+    expect(room.match(/openMic\(/g)).toHaveLength(1);
+  });
+
+  /* He used to go on and turn down somebody he had never let speak: 12.6 seconds before a word about the mic. */
+  it("with no mic at the first turn stops there: none of his other lines is said to somebody who had no turn", () => {
+    const room = readFileSync("components/room/Room.tsx", "utf8");
+    const direct = room.slice(room.indexOf("const direct = async"), room.indexOf("const enter = "));
+    /* the phone said no, or its mic would not open: either way before anything was heard */
+    expect(direct).toMatch(/if \(a !== "granted" \|\| !heard\) \{[\s\S]*?if \(!traces\.length\) \{ await sleep\(PANEL_OUT_MS, signal\); break; \}/);
+    expect(direct).toMatch(/setMic\("unavailable"\);\s*if \(!traces\.length\) break;/);
+    /* one lost in the second turn leaves the scene as it is */
+    expect(direct).toMatch(/await sleep\(NO_MIC_BEAT_MS, signal\);\s*continue;/);
+  });
+
+  it("leads on: the key under his last line is the next recording, and with no mic the scene itself", () => {
+    const room = readFileSync("components/room/Room.tsx", "utf8");
+    const keys = room.slice(room.indexOf('data-room-ending=""'));
+    expect(keys).toMatch(/\{verdict \? \([\s\S]*?leave\(todayHrefHere\(\)\)\}>\{ROOM_COPY\.talk\}<\/Key>\s*<Key tone="quiet"[^>]*onClick=\{enter\}>\{ROOM_COPY\.again\}<\/Key>[\s\S]*?\) : <Key ref=\{onKey\}[^>]*onClick=\{enter\}>\{ROOM_COPY\.again\}<\/Key>\}/);
+    expect(ROOM_COPY.talk).toBe("Talk for a minute");
   });
 
   it("is never recorded or sent", () => {

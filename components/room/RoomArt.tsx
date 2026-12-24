@@ -10,7 +10,8 @@ import s from "./art/room.module.css";
 /**
  * The room (#475): a high-rise office at dusk, first person, an
  * interviewer across the desk. The flow owns everything that happens in
- * it; this draws it, and nothing else: no text, no controls.
+ * it; this draws it, and nothing else: no text, no controls. It is flat, as
+ * everything Ethos draws is: a dusk is so many bands, and nothing in it fades.
  *
  * It fills its parent (absolute, inset 0) and crops rather than squashes.
  * It is a window into a real room: each layer moves against the tilt by
@@ -72,7 +73,7 @@ export default function RoomArt({ tilt, who, mood, reduceMotion, bubble }: RoomA
 
   return (
     <div className={reduceMotion ? `${s.root} ${s.still}` : s.root} aria-hidden={bubble ? undefined : true} data-room-art="">
-      <div className={s.stage}>
+      <div className={s.stage} data-room-stage="">
         <div className={s.layer} style={shift(DEPTH.sky)}>
           <SkyLayer />
         </div>
@@ -111,7 +112,6 @@ export default function RoomArt({ tilt, who, mood, reduceMotion, bubble }: RoomA
           <PenLayer />
         </div>
       </div>
-      <div className={s.vignette} />
     </div>
   );
 }

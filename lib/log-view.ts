@@ -7,9 +7,9 @@
  * Daily. The choice is kept per phone, never on the account.
  */
 
-export type LogView = "daily" | "games";
+import { phoneStore } from "./store";
 
-export const LOG_VIEWS: readonly LogView[] = ["daily", "games"];
+export type LogView = "daily" | "games";
 
 /** Where this phone keeps the last side chosen. */
 export const LOG_VIEW_KEY = "ethos.log.view";
@@ -39,24 +39,17 @@ export function logViewSearch(search: string, view: LogView): string {
 export const GAMES_LOG_HREF = "/history?view=games";
 
 /**
- * The door's words wherever a game is finished or browsed (#491):
- * Practice, under the boss's Start, and the round card in a game's
- * results. One name for one place, the Log's own "Games" in it.
+ * The way there's words, wherever a game is finished or browsed (#491).
+ * One name for one place, the Log's own "Games" in it.
  */
 export const GAMES_LOG_LABEL = "Your game scores";
 
 /** The phone's memory, read safely: storage can be missing or refuse. */
 export function storedLogView(): string | null {
-  try {
-    return localStorage.getItem(LOG_VIEW_KEY);
-  } catch {
-    return null;
-  }
+  return phoneStore.getItem(LOG_VIEW_KEY);
 }
 
 /** Keep the side chosen on this phone; a refused write is no error. */
 export function storeLogView(view: LogView): void {
-  try {
-    localStorage.setItem(LOG_VIEW_KEY, view);
-  } catch {}
+  phoneStore.setItem(LOG_VIEW_KEY, view);
 }

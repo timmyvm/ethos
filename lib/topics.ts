@@ -1,18 +1,13 @@
 /**
- * The roulette pool — topics to speak on cold.
+ * The pool: topics to speak on cold.
  *
- * Competitor note (Wellspoken): a spinning wheel of random topics before
- * the recording. The mechanic is good for a real reason: it removes the
- * "what do I even talk about" stall, and it makes the recording a
- * genuine cold open rather than something you quietly rehearsed while
- * deciding.
+ * A topic given takes away "what do I even talk about", and makes the recording a cold
+ * open rather than something rehearsed while deciding. Each is answerable by anyone:
+ * opinions and experiences, not knowledge. The weekly boss is where not knowing is the
+ * point (lib/cold-topics.ts).
  *
- * These are deliberately answerable by anyone: opinions and experiences,
- * not knowledge. The Cold Topic boss is where not-knowing is the point
- * (lib/cold-topics.ts); here, not-knowing would just waste the recording.
- *
- * Structure tips are per-shape, not per-topic, so the advice is honest:
- * we know what shape of answer the prompt asks for, and nothing more.
+ * The tips are by shape and not by topic, so the advice is honest: what shape of answer
+ * a prompt asks for is known, and nothing more.
  */
 
 import type { Pool } from "@/content/portfolio";
@@ -36,7 +31,8 @@ export const TOPIC_SHAPES: Record<
   opinion: {
     label: "Take a side",
     tips: [
-      "Say which side you're on in your first sentence.",
+      /* not "which side": a third of these have no two sides ("The best decade for music") */
+      "Say what you think in your first sentence.",
       "One reason, one example, then stop.",
       "Say the best point against you, then answer it in one sentence.",
     ],
@@ -52,7 +48,7 @@ export const TOPIC_SHAPES: Record<
   explain: {
     label: "Make it land",
     tips: [
-      "Open with what it IS in one sentence.",
+      "Start by saying what it is, in one sentence.",
       "Compare it to one thing they already know.",
       "Finish with why it matters to them.",
     ],
@@ -89,20 +85,14 @@ export const TOPICS: Topic[] = [
   { id: "t19", prompt: "Pitch a change your workplace or school should make", shape: "pitch" },
   { id: "t20", prompt: "Pitch the last thing you spent real money on", shape: "pitch" },
   /*
-   * The second forty (#473). The test's roulette cycled: "it kept
-   * cycling over the same ones", "I always get the same few when
-   * rerolling", "it needed more prompts". Written for someone 16 to 28
-   * who wants more, and held to the rule above: answerable cold in 60
-   * to 90 seconds, by anyone, with nothing to look up, no money to have
-   * spent and no job to have held, so none of them leaves a pool. The
-   * shapes take turns, opinion, story, explain, pitch, so the path's
-   * slice of each tier (content/path.ts) gets both of that tier's
-   * shapes, whichever trait it is cut for. The longest is 48
-   * characters, and each was measured holding Today's card in three
-   * lines at 375 and 390 and the reel's four-line window at 320
-   * (scripts/look-topics.mjs `fit`, its numbers in
-   * docs/look/topics/after/fit.json): characters are only a proxy, so a
-   * new topic is measured, not counted.
+   * The rule for a new one (#473): answerable cold in 60 to 90 seconds, by
+   * anyone, with nothing to look up, no money to have spent and no job to
+   * have held. The shapes take turns, opinion, story, explain, pitch, so
+   * the old order's slice of each tier (content/path.ts) gets both of that
+   * tier's shapes. The longest is 48 characters: on Today a topic has the
+   * room of two lines, and is as big as it goes in them
+   * (components/home/Today.tsx; scripts/check-today.mjs `still` measures
+   * them).
    */
   { id: "t21", prompt: "Whether phones belong in classrooms", shape: "opinion" },
   { id: "t22", prompt: "A time you stood up for someone", shape: "story" },
@@ -145,29 +135,11 @@ export const TOPICS: Topic[] = [
   { id: "t59", prompt: "Explain what makes a good teacher", shape: "explain" },
   { id: "t60", prompt: "Pitch a song everyone should hear once", shape: "pitch" },
   /*
-   * The rest of the year (#481): Timothy asked for 365, one a day, so
-   * t61 to t365 are 305 more, held to the same rule as the forty above
-   * and taking the same turns (opinion, story, explain, pitch; the extra
-   * opinion is t365). Written in five themes (ambition, choices, ideas,
-   * people, the world) and judged whole: near-duplicates of each other
-   * and of the sixty cut, anything needing a job, money, a partner or a
-   * flaw to answer cut. A story prompt with an obvious experience offers
-   * a way in without it ("or one you've known well", "of any kind").
-   * None carries `not`, so the school pool is 362. Each was measured on
-   * the card and in the reel at 320, 375 and 390, as the forty were
-   * (docs/look/topics/365/fit.json), and the eight that ran Today's card
-   * to four lines at 375 or 390 were reworded to the idea in fewer or
-   * shorter words: a 38-character topic with "community" in it breaks
-   * where a 44-character one of short words does not. The review read
-   * all 305 and replaced 21 in place, each with its id and shape: school
-   * essay titles (zoos, museums, school in 2050), sermons ("starting
-   * before you feel ready", "celebrating small wins", fair and equal, a
-   * want from a need), near-twins of another topic (a big decision and
-   * gut or list, turning down plans and leaving a conversation, a habit
-   * and a phrase picked up from someone), and ones too thin or vague to
-   * fill a minute. Their replacements ask for something everyone has
-   * done or can picture: a shoelace, a text, a blanket fort, the front
-   * seat.
+   * The rest of the year (#481), held to the same rule. Left out: near
+   * twins of another, school essay titles, sermons ("starting before you
+   * feel ready"), anything needing a job, money, a partner or a flaw to
+   * answer. A story prompt with an obvious experience offers a way in
+   * without it ("or one you've known well", "of any kind").
    */
   { id: "t61", prompt: "The longest you can leave a text unanswered", shape: "opinion" },
   { id: "t62", prompt: "Someone who taught you by accident", shape: "story" },
@@ -476,43 +448,12 @@ export const TOPICS: Topic[] = [
   { id: "t365", prompt: "The person you'd swap lives with for a day", shape: "opinion" },
 ];
 
-/**
- * Pick a topic at random, never repeating the one on screen.
- *
- * `rand` is injected so the spin is testable — Math.random() in a
- * component is untestable by construction.
- */
-export function spin(
-  exclude: string | null = null,
-  rand: () => number = Math.random,
-  /** The pool to draw from; the profile narrows it (lib/profile.ts). */
-  from: Topic[] = TOPICS
-): Topic {
-  const pool = exclude ? from.filter((t) => t.id !== exclude) : from;
-  return pool[Math.floor(rand() * pool.length) % pool.length];
-}
-
 export function topicById(id: string | null | undefined): Topic | null {
   if (!id) return null;
   return TOPICS.find((t) => t.id === id) ?? null;
 }
 
-/** A topic fits a pool unless it names that pool in `not` (the roulette's
- *  `topicsFor`, Today's card and the reminder all ask this, #489). */
+/** A topic fits a pool unless it names that pool in `not` (#489). */
 export function fitsPool(topic: Topic, pool: Pool): boolean {
   return !topic.not?.includes(pool);
 }
-
-export function tipsFor(shape: TopicShape): string[] {
-  return TOPIC_SHAPES[shape].tips;
-}
-
-/**
- * Where a topic in display type (Today's card, the recorder's ready
- * card, `.home-display`) steps down a size: past 40 characters to 34px,
- * and past 60 to 28, the reel's own size (#473). At 34px t12, the one
- * prompt over 60, ran five lines and stretched Today's card 58px past
- * its 376 at 390 (docs/look/topics/before/card-longest-390-light.png).
- */
-export const LONG_TOPIC = 40;
-export const LONGER_TOPIC = 60;

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { HOSTILE_TAKE_LESSON } from "./client-data";
-import { bossWeekRows, gamesLog, roundLine, roundRows, type GamesLogRow } from "./games-log";
+import { bossWeekRows, gamesLog, playedGames, roundLine, roundRows, type GamesLogRow } from "./games-log";
 import { COLD_TOPICS, weeklyTopic } from "./cold-topics";
 import { gameById, type Game } from "./games";
 import { HOSTILE_TAKE_ID, hostileRecord } from "./hostile";
@@ -288,8 +288,93 @@ describe("both lists", () => {
 
   it("says every line in the copy rules' words", () => {
     const src = readFileSync("components/log/GamesLog.tsx", "utf8") + readFileSync("lib/games-log.ts", "utf8");
-    expect(src).toContain("Take the weekly boss on <PracticeLink /> and its score lands here.");
-    expect(src).toContain("Play a game on <PracticeLink /> and every round lands here.");
     expect(src).not.toMatch(/\b(gym|workout|drill|training)\b/i);
+  });
+});
+
+/** Each game they have played, how far up it they have got, and its rounds. */
+describe("the games they have played", () => {
+  const now = new Date(2026, 10, 20, 9);
+  const round = (id: string, d: number, over: Partial<GamesLogRow>) => take({ id, created_at: at(10, d), ...over });
+  const rows: GamesLogRow[] = [
+    round("q1", 3, { lesson_id: "game:qa:qa2", ethos_index: 588, round: { ...qa, level: 1 } }),
+    round("q2", 5, { lesson_id: "game:qa:qa9", ethos_index: 640, round: { ...qa, level: 1 } }),
+    round("q3", 9, { lesson_id: "game:qa:qa14", ethos_index: 652, round: qa }),
+    round("r1", 4, { lesson_id: "game:rush:ru1", ethos_index: 620, round: { ...rush, level: 1 } }),
+    round("h1", 6, { lesson_id: HOSTILE_TAKE_ID, ethos_index: 641, round: hostileRecord("zoos", verdict, []) }),
+    boss("b1", at(10, 4), 684, "great-vowel-shift", 82),
+    boss("b2", at(10, 12), 640, "dunning-kruger", undefined),
+  ];
+  const games = playedGames(rows, now);
+  const by = (id: string) => games.find((g) => g.id === id)!;
+
+  it("has them in the order Games does, and leaves out one nobody has played", () => {
+    expect(games.map((g) => g.id)).toEqual(["boss", "qa", "hostile", "rush"]);
+    expect(games.map((g) => g.name)).toEqual(["Weekly boss", "Q&A", "Hostile Q&A", "Speed rush"]);
+    expect(playedGames([], now)).toEqual([]);
+    expect(playedGames([round("d", 3, { lesson_id: "topic:t1", ethos_index: 700 })], now)).toEqual([]);
+  });
+
+  it("says the level that is open and the best at it, as its key on Games does", () => {
+    /* two counted days at level 1 opened level 2, where the best is 31 seconds */
+    expect(by("qa").fact).toBe("Level 2, best 31s clean");
+    expect(by("rush").fact).toMatch(/^Level 1, best 1 in a row$/);
+    expect(by("boss").fact).toBe("Best 684");
+    expect(by("hostile").fact).toBe("Best 72 of 100");
+    /* no number to be the best is no best, and never a nought */
+    expect(playedGames([boss("b", at(10, 3), null)], now)[0].fact).toBeNull();
+    expect(playedGames([round("h", 3, { lesson_id: HOSTILE_TAKE_ID, ethos_index: null })], now)[0].fact).toBeNull();
+  });
+
+  it("names a round by how it went, the boss by its topic and Hostile by the claim, newest first", () => {
+    expect(by("qa").rows.map((r) => r.id)).toEqual(["q3", "q2", "q1"]);
+    expect(by("qa").rows[0]).toMatchObject({ title: "Paused 1.2s, just right", more: "level 2", index: 652 });
+    expect(by("boss").rows).toMatchObject([
+      { title: COLD_TOPICS.find((t) => t.id === "dunning-kruger")!.title, more: null, index: 640 },
+      { title: "The Great Vowel Shift", more: "accuracy 82", index: 684 },
+    ]);
+    expect(by("hostile").rows[0]).toMatchObject({ title: "Zoos should exist", more: "held 72 of 100", index: 641 });
+  });
+
+  it("says which bosses were beaten: over the one before it, or every point of its own", () => {
+    const of = (rows: GamesLogRow[]) => playedGames(rows, now)[0].rows.map((r) => [r.id, r.beaten]);
+    expect(of([boss("b1", at(10, 3), 600), boss("b2", at(10, 10), 640), boss("b3", at(10, 17), 610)])).toEqual([["b3", false], ["b2", true], ["b1", false]]);
+    expect(of([{ ...boss("b1", at(10, 3), 600), accuracy: { score: 94, coverage: 1 } }])).toEqual([["b1", true]]);
+  });
+
+  it("names a round from before there were levels by its question, and says no level", () => {
+    const [g] = playedGames([round("old", 3, { lesson_id: "game:qa:qa2", ethos_index: 600, round: null })], now);
+    expect(g.rows[0]).toMatchObject({ title: "Would you rather be respected or liked?", more: null });
+  });
+
+  it("says all of a round to somebody who cannot see which game it is under", () => {
+    expect(by("qa").rows[0].said).toBe("Q&A, level 2, Paused 1.2s, just right");
+    expect(by("boss").rows[1].said).toBe("Weekly boss, The Great Vowel Shift, accuracy 82");
+    expect(by("hostile").rows[0].said).toBe("Hostile Q&A, Zoos should exist, Held the claim 72 of 100");
+  });
+
+  it("counts a row that came from both reads once", () => {
+    expect(playedGames([...rows, ...rows], now)).toEqual(games);
+  });
+
+  it("ticks a round that counted, and nothing that has no levels to count towards", () => {
+    const short = { ...qa, counted: false };
+    const [g] = playedGames([rows[0], round("q9", 7, { lesson_id: "game:qa:qa9", ethos_index: 700, round: short })], now);
+    expect(g.rows.map((r) => [r.id, r.counted])).toEqual([["q9", false], ["q1", true]]);
+    for (const id of ["boss", "hostile"]) expect(by(id).rows.some((r) => r.counted), id).toBe(false);
+  });
+
+  it("marks the one that set the best its game says it has, and none where there is only the one", () => {
+    const set = (g: ReturnType<typeof by>) => g.rows.filter((r) => r.best).map((r) => r.id);
+    expect(set(by("boss"))).toEqual(["b1"]);
+    /* the best that is said is the open level's, and there is one round of it */
+    expect(set(by("qa"))).toEqual([]);
+    expect(set(by("hostile"))).toEqual([]);
+    /* a run of rounds is nobody's one round */
+    expect(set(by("rush"))).toEqual([]);
+    const again = { ...qa, counted: false };
+    const two = [...rows, round("q4", 10, { lesson_id: "game:qa:qa1", ethos_index: 500, round: again }), round("q5", 11, { lesson_id: "game:qa:qa3", ethos_index: 900, round: { ...again, best: 12 } })];
+    /* thirty one seconds twice: the first to do it set it, whatever its Ethos number was */
+    expect(set(playedGames(two, now).find((g) => g.id === "qa")!)).toEqual(["q3"]);
   });
 });

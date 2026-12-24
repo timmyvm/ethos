@@ -1,8 +1,8 @@
 /**
- * The daily drill loop — build order step 2 (vision.md: app serves ONE
- * prompt a day). Units → lessons per mechanics.md; content ported from
- * the prototype. Boss modes are premium weekly content and stay out of
- * this rotation (DECISIONS.md #13).
+ * The lessons written by hand for the old order (DECISIONS #13, #141). Nothing offers
+ * one any more: what Ethos teaches is content/lessons.ts. They stay because recordings
+ * are filed by their ids, and because an address that names nothing known still gets a
+ * real prompt from here (lib/rep-config.ts).
  */
 
 export interface Drill {
@@ -11,13 +11,8 @@ export interface Drill {
   title: string;
   prompt: string;
   /**
-   * How to do this drill — the technique, not encouragement.
-   *
-   * A lesson that names a target and doesn't say how to hit it is a
-   * test, not a lesson. Each of these is one instruction you can act on
-   * inside sixty seconds, and each maps to something the engine
-   * actually measures, so the feedback afterwards is about the same
-   * thing the tip was about.
+   * How to do it: the technique, not encouragement. Each is one thing to do inside a
+   * minute, and each maps to something the engine measures.
    */
   tips: string[];
 }
@@ -29,14 +24,14 @@ export const DRILLS: Drill[] = [
     title: "The baseline",
     /* The first tip is docs/voice.md Part 3, verbatim (DECISIONS
        #209). The second was its partner there and the third this
-       drill's own retired tip (#212), both rewritten for the two-second
+       lesson's own retired tip (#212), both rewritten for the two-second
        test (#483): "Most fillers land in the first five seconds" was a
        fact with no move in it, and "run out of road" asked for a
        picture. */
     prompt: "Introduce yourself and what you're building. Sixty seconds, no notes.",
     tips: [
       "Decide your first sentence before you start.",
-      "Start slow. Most ums come in the first five seconds.",
+      "Start slow. Your first word can take its time.",
       "One idea per sentence. End it where you'd add \"and\".",
     ],
   },
@@ -44,7 +39,7 @@ export const DRILLS: Drill[] = [
     id: "f2",
     unit: "Filler elimination",
     title: "Kill ‘like’",
-    prompt: "Explain your favorite app to someone who's never used a phone.",
+    prompt: "Explain your favourite app to someone who's never used a phone.",
     tips: [
       "Instead of \"it's, like, fast\", say \"it opens in a second\".",
       "Feel a \"like\" coming? Close your mouth.",
@@ -328,23 +323,17 @@ export const DRILLS: Drill[] = [
       /* A fact with the count as its subject (the review of #502): "Restart
          one sentence a minute and ..." opened a tip with an order to do
          the thing the practice is about not doing. */
-      "Restarting one sentence a minute costs a third of your Sentence restarts score.",
+      "Restarting one sentence a minute costs a third of your Restarts score.",
       "Sentence going wrong? Finish it anyway, then fix it in the next one.",
       "Start a little slower and you'll restart fewer sentences.",
     ],
   },
 ];
 
-/** The drill after this one, for "next lesson". Wraps at the end. */
-export function nextDrill(id: string | null): Drill {
-  const i = DRILLS.findIndex((d) => d.id === id);
-  return DRILLS[(i + 1 + DRILLS.length) % DRILLS.length];
-}
-
-/** Dogfood day zero — the rotation anchor. */
+/** The day the count starts from. */
 const EPOCH = new Date(2026, 7, 9); // 9 Aug 2026, local time
 
-/** One drill per local calendar day, rotating through the list. */
+/** One for each day on the local calendar, in the list's order. */
 export function todaysDrill(now = new Date()): Drill {
   const a = new Date(now.getFullYear(), now.getMonth(), now.getDate());
   const days = Math.max(

@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useState } from "react";
 import NotFound from "@/app/not-found";
-import { StatIcon } from "@/components/StatIcon";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
@@ -20,8 +19,8 @@ import { useHourLabel } from "@/lib/time-label";
  * Who is active (#431): Timothy's page for watching whether testers come
  * back, and whether the reminders and the ready recorder help. Each
  * current tester as a row, the last fourteen days as a strip (recorded
- * in sage, opened without recording as an outline, nothing as the bare
- * trough), their streak and their reminder's hour; above them, each
+ * in green, opened without recording as an outline, nothing as the bare
+ * trough), their days in a row and their reminder's hour; above them, each
  * day's count of who recorded and who only opened the app.
  *
  * Only the founder gets an answer (app/api/active: a confirmed address
@@ -104,7 +103,7 @@ export default function ActivePage() {
         <ErrorState
           className="arrive mt-5"
           title={failure.title}
-          body={typeof navigator !== "undefined" && navigator.onLine === false ? failure.body : "The server didn't answer."}
+          body={typeof navigator !== "undefined" && navigator.onLine === false ? failure.body : "The server didn’t answer."}
           onRetry={() => void read()}
         />
       ) : load.kind === "loading" ? (
@@ -134,7 +133,7 @@ function Active({
   return (
     <div className="arrive">
       {/* Each day: who recorded, and who opened the app without recording. */}
-      <section aria-labelledby="active-days" className="card mt-5 p-4">
+      <section aria-labelledby="active-days" className="mt-6">
         <h2 id="active-days" className="sr-only">
           Each day
         </h2>
@@ -157,17 +156,17 @@ function Active({
 
       <Clock clock={clock} />
 
-      <section aria-labelledby="active-testers" className="mt-7">
-        <div className="flex items-baseline justify-between pr-4">
-          <h2 id="active-testers" className="font-display text-lead font-bold">
-            Testers <span className="text-ink-2 tabular-nums">{watched}</span>
+      <section aria-labelledby="active-testers" className="mt-10">
+        <div className="flex items-baseline justify-between">
+          <h2 id="active-testers" className="section-head">
+            Testers <span className="text-ink-2">{watched}</span>
           </h2>
           <span aria-hidden className="flex gap-4">
-            <span className="label-data w-10 text-right">Streak</span>
+            <span className="label-data w-10 text-right">Days</span>
             <span className="label-data w-16 text-right">Reminder</span>
           </span>
         </div>
-        <ul className="card mt-3 px-4">
+        <ul className="mt-1">
           {view.rows.map((r) => (
             <TesterRow key={r.number} row={r} days={view.days} />
           ))}
@@ -190,34 +189,34 @@ function Active({
 function NorthStar({ weeks }: { weeks: StarWeek[] | null }) {
   const pct = (n: number, of: number) => `${Math.round((n / of) * 100)}%`;
   return (
-    <section aria-labelledby="active-star" className="mt-7">
-      <div className="flex items-baseline justify-between pr-4">
-        <h2 id="active-star" className="font-display text-lead font-bold">
+    <section aria-labelledby="active-star" className="mt-10">
+      <div className="flex items-baseline justify-between">
+        <h2 id="active-star" className="section-head">
           Day 14
         </h2>
         <span aria-hidden className="label-data text-right">
           Back on day 14
         </span>
       </div>
-      <div className="card mt-3 px-4">
+      <div className="mt-1">
         {weeks === null ? (
-          <p className="py-3 text-body text-ink-2">The recordings didn&apos;t load.</p>
+          <p className="py-2.5 text-body text-ink-2">The recordings didn’t load.</p>
         ) : (
           weeks.map((w) => (
             <div
               key={w.week}
               data-star-week={w.week}
-              className="flex items-center justify-between gap-3 border-b border-edge py-3 last:border-b-0"
+              className="flex items-center justify-between gap-3 py-2.5"
             >
               <div className="min-w-0">
-                <div className="font-display text-body font-bold">Week of {weekName(w.week)}</div>
-                <div className="text-caption text-ink-2 tabular-nums">
+                <div className="text-row">Week of {weekName(w.week)}</div>
+                <div className="text-caption text-ink-2">
                   {w.started === 0
                     ? "No one started"
                     : `${w.started} started${w.due > 0 ? `, ${w.streak} spoke all 14 days` : ""}`}
                 </div>
               </div>
-              <div className="shrink-0 text-right font-display text-body font-bold tabular-nums">
+              <div className="shrink-0 text-right text-row">
                 {w.due === 0 ? (w.started > 0 ? <span className="text-ink-2">Not yet</span> : "—") : w.due >= 5 ? pct(w.back, w.due) : `${w.back} of ${w.due}`}
               </div>
             </div>
@@ -243,38 +242,38 @@ const toks = (n: number) => (n >= 10_000 ? `${(n / 1000).toFixed(1)}k` : n.toLoc
  */
 function Takes({ days }: { days: TakeDay[] | null }) {
   return (
-    <section aria-labelledby="active-takes" className="mt-7">
-      <div className="flex items-baseline justify-between pr-4">
-        <h2 id="active-takes" className="font-display text-lead font-bold">
-          Takes, timed
+    <section aria-labelledby="active-takes" className="mt-10">
+      <div className="flex items-baseline justify-between">
+        <h2 id="active-takes" className="section-head">
+          Recordings, timed
         </h2>
         <span aria-hidden className="label-data text-right">
           Median wait
         </span>
       </div>
-      <div className="card mt-3 px-4">
+      <div className="mt-1">
         {days === null ? (
-          <p className="py-3 text-body text-ink-2">The take log didn&apos;t load.</p>
+          <p className="py-2.5 text-body text-ink-2">How long they took didn’t load.</p>
         ) : (
           days.map((d) => (
             <div
               key={d.day}
               data-take-day={d.day}
-              className="flex items-center justify-between gap-3 border-b border-edge py-3 last:border-b-0"
+              className="flex items-center justify-between gap-3 py-2.5"
             >
               <div className="min-w-0">
-                <div className="font-display text-body font-bold">{dayName(d.day)}</div>
-                <div className="text-caption text-ink-2 tabular-nums">
+                <div className="text-row">{dayName(d.day)}</div>
+                <div className="text-caption text-ink-2">
                   {d.takes === 0
-                    ? "No takes"
-                    : `${d.takes} take${d.takes === 1 ? "" : "s"}, ${d.audioMin} min audio, ${toks(d.tokens.input + d.tokens.cacheRead + d.tokens.cacheWrite)} tokens in, ${toks(d.tokens.output)} out`}
+                    ? "No recordings"
+                    : `${d.takes} recording${d.takes === 1 ? "" : "s"}, ${d.audioMin} min audio, ${toks(d.tokens.input + d.tokens.cacheRead + d.tokens.cacheWrite)} tokens in, ${toks(d.tokens.output)} out`}
                   {d.failed > 0 ? `, ${d.failed} failed` : ""}
                 </div>
               </div>
               {d.takes > 0 && (
                 <div className="shrink-0 text-right">
-                  <div className="font-display text-body font-bold tabular-nums">{secs(d.totalMs)}</div>
-                  <div className="text-caption text-ink-2 tabular-nums">
+                  <div className="text-row">{secs(d.totalMs)}</div>
+                  <div className="text-caption text-ink-2">
                     coach {secs(d.coachMs)}, Whisper {secs(d.whisperMs)}
                   </div>
                 </div>
@@ -302,36 +301,36 @@ function dayName(key: string): string {
 }
 
 /**
- * Next day, by outcome (#540): each scored take by what its glance led
+ * Next day, by outcome (#540): each scored take by what its results led
  * with, and how often its person recorded the next day. The measure for
  * #532 to #539, read as a share once a class has five takes; below that,
  * the count alone.
  */
 function Outcomes({ rows }: { rows: OutcomeReturn[] }) {
   return (
-    <section aria-labelledby="active-outcomes" className="mt-7">
-      <div className="flex items-baseline justify-between pr-4">
-        <h2 id="active-outcomes" className="font-display text-lead font-bold">
+    <section aria-labelledby="active-outcomes" className="mt-10">
+      <div className="flex items-baseline justify-between">
+        <h2 id="active-outcomes" className="section-head">
           Next day, by outcome
         </h2>
         <span aria-hidden className="label-data text-right">
           Back next day
         </span>
       </div>
-      <div className="card mt-3 px-4">
+      <div className="mt-1">
         {rows.map((r) => (
           <div
             key={r.outcome}
             data-outcome={r.outcome}
-            className="flex items-center justify-between gap-3 border-b border-edge py-3 last:border-b-0"
+            className="flex items-center justify-between gap-3 py-2.5"
           >
             <div className="min-w-0">
-              <div className="font-display text-body font-bold">{OUTCOME_NAMES[r.outcome]}</div>
-              <div className="text-caption text-ink-2 tabular-nums">
-                {r.takes} take{r.takes === 1 ? "" : "s"}
+              <div className="text-row">{OUTCOME_NAMES[r.outcome]}</div>
+              <div className="text-caption text-ink-2">
+                {r.takes} recording{r.takes === 1 ? "" : "s"}
               </div>
             </div>
-            <div className="shrink-0 text-right font-display text-body font-bold tabular-nums">
+            <div className="shrink-0 text-right text-row">
               {r.takes >= 5 ? `${Math.round((r.back / r.takes) * 100)}%` : r.takes > 0 ? `${r.back} of ${r.takes}` : "—"}
             </div>
           </div>
@@ -367,17 +366,17 @@ function tickTime(iso: string): string {
  */
 function Clock({ clock }: { clock: ClockView | null }) {
   return (
-    <section aria-labelledby="active-clock" className="mt-7">
-      <h2 id="active-clock" className="font-display text-lead font-bold">
+    <section aria-labelledby="active-clock" className="mt-10">
+      <h2 id="active-clock" className="section-head">
         Reminder clock
       </h2>
-      <div className="card mt-3 px-4" role="status">
+      <div className="mt-1" role="status">
         {clock === null ? (
-          <p className="py-3 text-body text-ink-2">The clock&apos;s record didn&apos;t load.</p>
+          <p className="py-2.5 text-body text-ink-2">The clock’s record didn’t load.</p>
         ) : (
           <>
             {!clock.alive && (
-              <p className="border-b border-edge py-3 text-body font-semibold last:border-b-0">
+              <p className="py-2.5 text-body font-semibold">
                 {clock.sources.length === 0 ? "No tick in two days." : "No tick in the last hour."} Reminders are not
                 going out on time.
               </p>
@@ -385,15 +384,15 @@ function Clock({ clock }: { clock: ClockView | null }) {
             {clock.sources.map((s) => (
               <div
                 key={`${s.secret}:${s.caller}`}
-                className="flex items-center justify-between gap-3 border-b border-edge py-3 last:border-b-0"
+                className="flex items-center justify-between gap-3 py-2.5"
               >
                 <div className="min-w-0">
-                  <div className="font-display text-body font-bold">{CALLER[s.caller]}</div>
+                  <div className="text-row">{CALLER[s.caller]}</div>
                   <div className="truncate text-caption text-ink-2">{s.secret}</div>
                 </div>
                 <div className="shrink-0 text-right">
-                  <div className="font-display text-body font-bold tabular-nums">{tickTime(s.last)}</div>
-                  <div className="text-caption text-ink-2 tabular-nums">{s.hours} of 24 hours</div>
+                  <div className="text-row">{tickTime(s.last)}</div>
+                  <div className="text-caption text-ink-2">{s.hours} of 24 hours</div>
                 </div>
               </div>
             ))}
@@ -407,7 +406,7 @@ function Clock({ clock }: { clock: ClockView | null }) {
 function Stat({ value, label, mark }: { value: number; label: string; mark: DayMark }) {
   return (
     <div>
-      <div className="font-display text-num-l tabular-nums">{value}</div>
+      <div className="text-num-l">{value}</div>
       <div className="mt-1.5 flex items-center gap-1.5 text-caption text-ink-2">
         <span aria-hidden className="active-day h-2.5 w-2.5 shrink-0" data-mark={mark} />
         {label}
@@ -417,7 +416,7 @@ function Stat({ value, label, mark }: { value: number; label: string; mark: DayM
 }
 
 /**
- * The fourteen days' totals: a column per day, recorded in sage at the
+ * The fourteen days' totals: a column per day, recorded in green at the
  * foot and opened only as an outline on it, the busiest day full height,
  * with both counts under it (the numbers are the record; the columns are
  * the shape) and the day's letter.
@@ -461,7 +460,7 @@ function Totals({ view, scale }: { view: ActiveView; scale: number }) {
               {view.totals.map((t, i) => (
                 <td
                   key={view.days[i]}
-                  className={`text-center font-display text-caption tabular-nums ${
+                  className={`text-center text-caption ${
                     k === "recorded" ? "font-bold text-ink" : "font-semibold text-ink-2"
                   } ${t[k] === 0 ? "text-ink-3" : ""}`}
                 >
@@ -477,7 +476,7 @@ function Totals({ view, scale }: { view: ActiveView; scale: number }) {
         {view.days.map((d, i) => (
           <span
             key={d}
-            className={`text-center font-display text-suffix ${
+            className={`text-center text-suffix ${
               i === last ? "font-extrabold text-ink" : "font-semibold text-ink-2"
             }`}
           >
@@ -500,22 +499,21 @@ function TesterRow({ row, days }: { row: ActiveRow; days: string[] }) {
   const hour = useHourLabel();
   const recorded = row.days.filter((d) => d === "recorded").length;
   return (
-    <li className="border-b border-edge py-3 last:border-b-0">
+    <li className="py-2.5">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <span className="font-display text-body font-bold">{row.label}</span>{" "}
-          <span className="font-display text-caption font-semibold text-ink-2 tabular-nums">{row.number}</span>
+          <span className="text-row">{row.label}</span>{" "}
+          <span className="text-caption font-semibold text-ink-2">{row.number}</span>
         </div>
         <div className="flex shrink-0 items-center gap-4">
           <span
-            className="flex w-10 items-center justify-end gap-1 font-display text-body font-extrabold tabular-nums"
-            aria-label={`Streak ${row.streak}`}
+            className="flex w-10 items-center justify-end gap-1 text-row"
+            aria-label={`${row.streak} days in a row`}
           >
-            <StatIcon kind="streak" lit={row.streak > 0} size={16} />
             {row.streak}
           </span>
           <span
-            className={`w-16 text-right text-caption tabular-nums ${
+            className={`w-16 text-right text-caption ${
               row.reminder === null ? "text-ink-2" : "font-semibold text-ink"
             }`}
           >
@@ -553,34 +551,19 @@ function Legend() {
   );
 }
 
-/** The landed page's shape: the day card, then rows at their height. */
+/** The landed page's shape: the day's numbers and their columns, then rows at their height. */
 function ActiveSkeleton() {
   return (
-    <div aria-hidden>
-      <div className="card mt-5 h-[254px] p-4">
-        <Skeleton className="h-9 w-12" />
-        <Skeleton className="mt-3 h-3 w-24" />
-      </div>
-      <div className="mt-7 flex h-7 items-center">
-        <Skeleton className="h-5 w-36" />
-      </div>
-      <div className="card mt-3 flex h-[66px] items-center justify-between px-4">
-        <Skeleton className="h-4 w-28" />
-        <Skeleton className="h-4 w-20" />
-      </div>
-      <div className="mt-7 flex h-7 items-center">
-        <Skeleton className="h-5 w-28" />
-      </div>
-      <div className="card mt-3 px-4">
-        {Array.from({ length: 6 }, (_, i) => (
-          <div key={i} className="border-b border-edge py-3 last:border-b-0">
-            <div className="flex h-[25px] items-center">
-              <Skeleton className="h-4 w-32" />
-            </div>
-            <Skeleton className="mt-2 h-4 w-full" />
-          </div>
-        ))}
-      </div>
+    <div aria-hidden className="mt-6">
+      <Skeleton className="h-9 w-12" />
+      <Skeleton className="mt-3 h-4 w-28" />
+      <Skeleton className="mt-6 h-32 w-full" />
+      {[3, 6].map((rows) => (
+        <div key={rows} className="mt-10">
+          <Skeleton className="h-6 w-36" />
+          {Array.from({ length: rows }, (_, i) => <Skeleton key={i} className="mt-5 h-6 w-full" />)}
+        </div>
+      ))}
     </div>
   );
 }

@@ -1,24 +1,20 @@
 /**
- * The lines on the money and sign-up screens, and the reminder's body,
- * photographed (the reel's builds 3 and 4, 26 Nov):
+ * About's sample line and the reminder's body, photographed (the reel's
+ * builds 3 and 4, 26 Nov). The Premium sheet's and What Premium gives you
+ * are scripts/look-premium.mjs's.
  *
- *   paywall   the plum sheet over Practice, at rest and scrolled to its
- *             foot (the benefits, the Stair, the closing line)
- *   have      PremiumHave, the paywall's benefits on a neutral sheet
- *             (an invite code's Explore on You, LOOK_PLAN=code by itself)
  *   about     About's sample stage and the caption under it
  *   push      the reminder as a phone draws it: lib/reminder-copy.ts read
  *             through jiti, one banner per carried cue kind, the longest
  *             realistic filler, a cue too long for a push, and no cue
  *
  *   LOOK_BASE=http://localhost:4133 node scripts/look-true-lines.mjs after
- *   LOOK_BASE=http://localhost:4133 node scripts/look-true-lines.mjs after paywall about
+ *   LOOK_BASE=http://localhost:4133 node scripts/look-true-lines.mjs after about
  *
  * Shots: LOOK_OUT (default docs/look/true-lines/), as
  * <tag>-<scene>-<size>-<theme>[-<beat>].png. LOOK_SIZES as elsewhere, by
- * default 390x844, 375x667 and 320x568 in both themes; `have` shoots at
- * 375 only and `push` at 390 only. Since day one is look-glance.mjs's
- * daily variant (its exit-leaves beat).
+ * default 390x844, 375x667 and 320x568 in both themes; `push` shoots at
+ * 390 only. Since day one is the end of `node scripts/look-results.mjs day`.
  */
 import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
@@ -75,60 +71,6 @@ async function phone(size, plan = "free") {
   return { context, page: await context.newPage() };
 }
 
-/** The text of every benefit row and the closing line, as drawn. */
-const ROWS = () => {
-  const dialog = document.querySelector('[role="dialog"]');
-  if (!dialog) return null;
-  const rows = [...dialog.querySelectorAll("li")].map((li) => ({
-    text: li.innerText.trim(),
-    lines: Math.round(li.getBoundingClientRect().height / parseFloat(getComputedStyle(li).lineHeight || "20")),
-    h: Math.round(li.getBoundingClientRect().height),
-  }));
-  const closing = [...dialog.querySelectorAll("p")].map((p) => p.innerText.trim()).find((t) => /^Money never buys/.test(t)) ?? null;
-  return { rows, closing };
-};
-
-/* ---- paywall ------------------------------------------------------------ */
-if (want("paywall")) {
-  for (const size of SIZES) {
-    const { context, page } = await phone(size);
-    await page.goto(`${BASE}/games`);
-    await page.waitForSelector(".premium-wall", { timeout: 60000 });
-    await sleep(700);
-    await page.locator(".premium-wall").click({ force: true });
-    await page.waitForSelector('[role="dialog"] [role="slider"]', { timeout: 8000 }).catch(() => fail(`paywall ${size.name} ${size.theme}: no sheet`));
-    await sleep(1200);
-    await page.screenshot({ path: file("paywall", size) });
-    const said = await page.evaluate(ROWS);
-    console.log(`paywall ${size.name} ${size.theme}: ${JSON.stringify(said)}`);
-    if (said && said.rows.length !== 5) fail(`paywall ${size.name}: ${said.rows.length} benefit rows, not 5`);
-    if (size.w >= 375 && said) for (const r of said.rows) if (r.h > 30) fail(`paywall ${size.name}: "${r.text}" takes ${r.h}px, more than one line`);
-    await page.evaluate(() => {
-      const sc = document.querySelector('[role="dialog"] .paywall-scroll');
-      if (sc) sc.scrollTop = sc.scrollHeight;
-    });
-    await sleep(500);
-    await page.screenshot({ path: file("paywall", size, "foot") });
-    await context.close();
-  }
-}
-
-/* ---- PremiumHave (an invite code's Explore) ----------------------------- */
-if (want("have")) {
-  for (const size of SIZES.filter((s) => s.w === 375)) {
-    const { context, page } = await phone(size, "code");
-    await page.goto(`${BASE}/you`);
-    await page.waitForSelector('[data-look="premium-explore"]', { timeout: 60000 }).catch(() => fail(`have ${size.theme}: no Explore`));
-    await sleep(600);
-    await page.locator('[data-look="premium-explore"]').click({ force: true });
-    await page.waitForSelector('[role="dialog"]', { timeout: 8000 }).catch(() => fail(`have ${size.theme}: no sheet`));
-    await sleep(1200);
-    await page.screenshot({ path: file("have", size) });
-    console.log(`have ${size.name} ${size.theme}: ${JSON.stringify(await page.evaluate(ROWS))}`);
-    await context.close();
-  }
-}
-
 /* ---- About's sample ----------------------------------------------------- */
 if (want("about")) {
   for (const size of SIZES.filter((s) => s.w <= 375)) {
@@ -136,10 +78,11 @@ if (want("about")) {
     await page.goto(`${BASE}/about`);
     await page.waitForLoadState("networkidle").catch(() => {});
     await sleep(800);
-    const cap = page.locator("p", { hasText: /sample|Example numbers/ }).first();
+    /* The voice on it is nobody's, and says so between its two ends (app/(marketing)/about/Shown.tsx). */
+    const cap = page.locator(".about-voice").getByText("an example", { exact: true });
     await cap.scrollIntoViewIfNeeded().catch(() => fail(`about ${size.name}: no caption`));
-    await page.evaluate(() => window.scrollBy(0, -Math.round(window.innerHeight * 0.45)));
-    await sleep(500);
+    await page.evaluate(() => window.scrollBy(0, Math.round(window.innerHeight * 0.3)));
+    await sleep(4500);
     await page.screenshot({ path: file("about", size) });
     console.log(`about ${size.name} ${size.theme}: ${JSON.stringify(await cap.innerText().catch(() => null))}`);
     await context.close();

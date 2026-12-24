@@ -5,9 +5,9 @@ import { LESSONS, lessonById, lessonFor, settledPrompt } from "@/content/lessons
 import { AGE_BANDS, CONTEXTS, type Pool } from "@/content/portfolio";
 import { cleanAnswers, EMPTY_ANSWERS } from "./answers";
 import type { RepRow } from "./client-data";
-import { lessonProgress } from "./lesson-progress";
+import { SKILLS, lifeOf } from "./life";
 import { recordingName } from "./log";
-import { nextLesson } from "./path";
+import { talkOf } from "./next-practice";
 import { poolFor, UNKNOWN_POOL } from "./pool";
 import { recordingText, resolveRepConfig } from "./rep-config";
 import { fitsPool, topicById, TOPICS } from "./topics";
@@ -161,7 +161,7 @@ describe("the stand-ins (#492)", () => {
     expect(new Set(SIX.map(([, , , s]) => s)).size).toBe(SIX.length);
   });
 
-  it("leave every lesson its three practices, its title, its blurb and its art", () => {
+  it("leave every lesson its three practices, its title and its blurb", () => {
     for (const l of LESSONS) {
       const s = lessonFor(l, "school");
       expect(s.practices).toHaveLength(l.practices.length);
@@ -185,9 +185,10 @@ describe("nothing stored moves (#492)", () => {
   it("counts the same progress and names the same lesson in the Log", () => {
     const rows = (pool: Pool) =>
       LESSONS.flatMap((l) =>
-        l.practices.map((_, i) => ({ lesson_id: resolveRepConfig({ lesson: l.id, q: String(i + 1), pool }).lessonId }))
+        l.practices.slice(1).map((_, i) => ({ id: `${l.id}${i}`, created_at: "2026-01-01T08:00:00Z", lesson_id: resolveRepConfig({ lesson: l.id, q: String(i + 2), pool }).lessonId }))
       );
-    expect(lessonProgress(rows("school"))).toEqual(lessonProgress(rows("all")));
+    expect(lifeOf(rows("school")).practices).toEqual(lifeOf(rows("all")).practices);
+    expect(new Set(Object.values(lifeOf(rows("school")).lessons))).toEqual(new Set([2]));
     for (const r of rows("school")) {
       const name = recordingName({ lesson_id: r.lesson_id, mode: "daily" } as Pick<RepRow, "lesson_id" | "mode">);
       expect(LESSONS.some((l) => l.title === name)).toBe(true);
@@ -205,11 +206,12 @@ describe("the lesson page before the pool is read (#492)", () => {
 });
 
 describe("where a lesson's topic is read (#492)", () => {
-  it("day one and the introduction open the road's first entry, which is no lesson and no dropped topic", () => {
-    const first = nextLesson({})!;
-    expect(lessonById(first.lesson.id)).toBeNull();
-    expect(DROPPED_PROMPTS.has(first.lesson.prompt)).toBe(false);
-    expect(resolveRepConfig({ lesson: first.lesson.id, pool: "school" }).prompt).toBe(first.lesson.prompt);
+  it("day one opens a lesson on a topic the school pool keeps, whichever skill they said", () => {
+    for (const focus of [null, ...SKILLS.map((k) => k.id)]) {
+      const first = talkOf(lifeOf([], { focus }).next, { pool: "school", last: null });
+      expect(DROPPED_IDS.has(first.topic.id), String(focus)).toBe(false);
+      expect(resolveRepConfig({ lesson: first.lesson.id, q: String(first.practice), pool: "school" }).prompt).toBe(first.topic.prompt);
+    }
   });
 
   it("every file that reads a lesson practice's topic reads it through lessonFor", () => {

@@ -19,6 +19,8 @@
  * (DECISIONS #19).
  */
 
+import { spent } from "./spent";
+
 export interface HostilePrompt {
   id: string;
   /** The claim to take a side on, out loud. */
@@ -45,11 +47,6 @@ export function promptById(id: string): HostilePrompt | undefined {
   return HOSTILE_PROMPTS.find((p) => p.id === id);
 }
 
-/** What Hostile Q&A is, in one line: its own screen's title, and its
- *  row on Practice's Premium card (D31). A title takes no full stop
- *  (#454); the row's line is a sentence and adds its own. */
-export const HOSTILE_LINE = "Hold a claim while Demos comes at it";
-
 /** The lesson id a Hostile take is banked under (/api/analyze), and counted by. */
 export const HOSTILE_TAKE_ID = "hostile-take";
 
@@ -70,10 +67,10 @@ export const HOSTILE_TAKE_ID = "hostile-take";
 export const HOSTILE_FREE_ROUNDS = 3;
 
 /** The window the cap counts in: the limiter's day, the last 24 hours. */
-export const HOSTILE_DAY_MS = 86_400_000;
+const HOSTILE_DAY_MS = 86_400_000;
 
 /** What a free account has left, as the screen says it before the take. */
-export interface HostileAllowance {
+interface HostileAllowance {
   /** Rounds left in the window, 0 at the cap. */
   left: number;
   /** When the next round opens; null while one is left. */
@@ -85,7 +82,8 @@ export interface HostileAllowance {
  * takes it banked (`HOSTILE_TAKE_ID`) in the 24 hours before `now`. At
  * the cap the next round opens when the take that put it there turns 24
  * hours old. The server holds the real count; this is the phone saying
- * it before the take, from the rows it already read.
+ * it before the take, from the rows it already read and the ones they have
+ * deleted since (lib/spent.ts), which the server still counts.
  */
 export function hostileAllowance(
   rows: readonly { lesson_id: string | null; created_at: string }[],
@@ -93,7 +91,7 @@ export function hostileAllowance(
   cap: number = HOSTILE_FREE_ROUNDS
 ): HostileAllowance {
   const since = now.getTime() - HOSTILE_DAY_MS;
-  const times = rows
+  const times = [...rows, ...spent()]
     .filter((r) => r.lesson_id === HOSTILE_TAKE_ID)
     .map((r) => Date.parse(r.created_at))
     .filter((t) => Number.isFinite(t) && t > since)
@@ -104,6 +102,9 @@ export function hostileAllowance(
     nextAt: left > 0 ? null : new Date(times[times.length - cap] + HOSTILE_DAY_MS),
   };
 }
+
+/** "3 rounds left", "1 round left": on its key in Games, and at the top of its first screen. */
+export const roundsLeft = (n: number): string => `${n} ${n === 1 ? "round" : "rounds"} left`;
 
 /** A wait in words, rounded up so the line is never early: "15 hours", "an hour", "40 minutes", "a minute". */
 export function withinWait(seconds: number): string {
@@ -116,87 +117,19 @@ export function withinWait(seconds: number): string {
 /**
  * The cap, said whole by the server's refusal (app/api/hostile), which
  * cannot know the device's clock or its day. The screen says its own
- * from the same count (the allowance meter: "3 of 3 rounds used", "Next
- * round tomorrow at 4:12 pm"); this line names no day, since the window
- * is the last 24 hours, and no "about".
+ * from the same count ("1 round left", "Next round tomorrow at 4:12 pm");
+ * this line names no day, since the window is the last 24 hours, and no
+ * "about".
  */
 export function hostileCapLine(seconds: number, cap: number = HOSTILE_FREE_ROUNDS): string {
   return `All ${cap} free rounds are used. The next one opens within ${withinWait(seconds)}.`;
-}
-
-/* ------------------------------------------------------------------ */
-/* The failures (the premium-states plan, P4)                           */
-/* ------------------------------------------------------------------ */
-
-/**
- * Where a round stopped: a take or an answer that didn't send (`send`),
- * or the verdict that didn't come back (`verdict`). The screen keeps it,
- * so the one tap does the one thing that can work: a send is sent again
- * from the recording it holds, and a verdict is asked for again, never
- * the round (which would count it twice).
- */
-export type HostileFailedAt = "send" | "verdict";
-
-/** What a failed step says, and which doors it opens. */
-export interface HostileFailure {
-  /** The state, as a title: no full stop. */
-  title: string;
-  /** What happened and what is safe, one or two sentences. */
-  body: string;
-  /** The panel's label for what the screen still holds. */
-  held: string;
-  /** The one tap. */
-  tap: string;
-  /** The tap's name while it can't work yet (offline): it stands aria-disabled. */
-  waiting: string | null;
-  /** The quiet way round it: a new recording in place of the one that didn't send. */
-  again: string | null;
-  /** problemMailto's `where` for Email us, or null where the cause is the phone's (offline). */
-  help: string | null;
-}
-
-/**
- * The failure's words (the ledger's register: what happened, what is
- * safe, what to do). Never the network's own words: "Failed to fetch" is
- * a browser's, not Ethos's. Offline is the phone's to know
- * (`navigator.onLine`); then the server that answered with a failure (a
- * 5xx: `failed`, "Ethos's server failed") or never answered at all
- * ("The server didn't answer"), unless the server answered in words
- * written to be shown (`said`: a limit, a take too long), which are said
- * as they came.
- */
-export function hostileFailure(p: { at: HostileFailedAt; answer: boolean; offline: boolean; said?: string | null; failed?: boolean }): HostileFailure {
-  const waiting = p.offline ? "Waiting for a connection" : null;
-  if (p.at === "verdict") {
-    return {
-      title: "The verdict didn't come back",
-      body: "Your answers are still on this screen.",
-      held: "Your answers",
-      tap: "Get the verdict",
-      waiting,
-      again: null,
-      help: p.offline ? null : "Hostile Q&A, verdict",
-    };
-  }
-  const what = p.answer ? "answer" : "take";
-  return {
-    title: "Not sent",
-    body: p.offline
-      ? `You're offline. Your ${what} is still on this screen, so send it again once you're back.`
-      : (p.said ?? `${p.failed ? "Ethos's server failed." : "The server didn't answer."} Send it again, or record a new ${what}.`),
-    held: `Your ${what}`,
-    tap: "Send it again",
-    waiting,
-    again: `Record a new ${what}`,
-    help: p.offline ? null : "Hostile Q&A, not sent",
-  };
 }
 
 /**
  * The claim of the day, Today's reason to come back to Hostile (#478,
  * section 10): one of `HOSTILE_PROMPTS` per local day, every claim once
  * before any comes round again. `dayKey` is the device's YYYY-MM-DD
- * (lib/challenge.ts `dayKey`), so the tile and the screen it opens agree.
+ * (lib/days.ts `dayKey`), so Today's row and the screen it opens agree.
  */
 export function claimOfTheDay(dayKey: string): HostilePrompt {
   const [y, m, d] = dayKey.split("-").map(Number);
@@ -209,17 +142,6 @@ export function claimOfTheDay(dayKey: string): HostilePrompt {
 export const HOSTILE_ROUNDS = 2;
 export const TAKE_SECONDS = 60;
 export const ANSWER_SECONDS = 45;
-
-/** One completed round of the interrogation. */
-export interface HostileRound {
-  question: string;
-  /** What Demos quoted to justify the question ("" for a fallback). */
-  quoted: string;
-  answer: string;
-  /** Deterministic numbers for the answer, computed server-side. */
-  fillersPerMin: number;
-  midSentencePauses: number;
-}
 
 /**
  * The model's question, as lib/hostile-server.ts `QuestionSchema` checks

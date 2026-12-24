@@ -37,7 +37,6 @@ import {
 import { BEAT_MIN_S, HELD_MIN_S, type FillerHit, type Word } from "./metrics";
 import { DEAD_AIR_S, FILLER_ADJACENCY_S } from "./pause-quality";
 
-export type GameId = "qa" | "rush" | "interview";
 export type StoppedBy = "you" | "clock";
 
 /**
@@ -49,7 +48,7 @@ export type StoppedBy = "you" | "clock";
  * - `through`: under 0.3s, or no gap at all: you kept talking.
  * - `missed`: the level staged a cut-in that never came (you stopped first).
  */
-export type CutInVerdict = "held" | "breath" | "filled" | "long" | "through" | "missed";
+type CutInVerdict = "held" | "breath" | "filled" | "long" | "through" | "missed";
 
 /** One staged cut-in and the silence after it. Seconds into the take throughout. */
 export interface CutInFact {
@@ -128,23 +127,23 @@ export type GameRound = QaRound | RushRound | InterviewRound;
 // --- the bars (all of them the engine's, or the game's stated rule) ----
 
 /** The silence after a cut-in must start before this many seconds past it. */
-export const CUT_IN_WINDOW_S = 3.0;
+const CUT_IN_WINDOW_S = 3.0;
 /** ...and end at least this far past it: a silence that ends as he speaks is not a reply. */
-export const CUT_IN_SETTLE_S = 0.1;
+const CUT_IN_SETTLE_S = 0.1;
 /** A cut-in earlier than this is not one the phone stages. */
-export const CUT_IN_MIN_S = 1;
+const CUT_IN_MIN_S = 1;
 /** A cut-in in the take's last half second cannot be answered. */
-export const CUT_IN_TAIL_S = 0.5;
+const CUT_IN_TAIL_S = 0.5;
 /** Q&A: you kept going at least this long after his (last) cut-in. */
 export const SPOKE_AFTER_MIN_S = 5;
 /** Speed rush: your last word at least this far inside the clock. */
 export const RUSH_MARGIN_S = 0.5;
 /** Speed rush: a round that ran this far past its clock is filed at a level it fits. */
-export const RUSH_OVERRUN_S = 1;
+const RUSH_OVERRUN_S = 1;
 /** Interview: the window your last word lands in. */
 export const INTERVIEW_WINDOW: [number, number] = [60, 89.5];
 /** Two stars or more (the second goal: fewer slips than 11 a minute, #504) for any round to count. */
-export const MIN_STARS_TO_COUNT = 2;
+const MIN_STARS_TO_COUNT = 2;
 
 /** Is `at` a cut-in this take could have heard and answered? */
 export function validCutIn(at: number, durationS: number): boolean {
@@ -155,13 +154,13 @@ export function validCutIn(at: number, durationS: number): boolean {
 
 // --- what the phone sends ----------------------------------------------
 
-export interface CutInClaim {
+interface CutInClaim {
   at: number;
   line: string;
 }
 
 /** The `round` form field, parsed. Nothing in it is trusted past its shape. */
-export interface RoundClaim {
+interface RoundClaim {
   game: string | null;
   level: LevelN;
   cutIns: CutInClaim[];

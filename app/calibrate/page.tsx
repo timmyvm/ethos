@@ -1,66 +1,57 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { FooterShelf } from "@/components/ui/FooterShelf";
-import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { ACTION_CLASS, DISABLED_CLASS } from "@/lib/ui";
+import { Flow, FlowBar, FlowBody, Foot } from "@/components/press/Flow";
+import { Key } from "@/components/press/Key";
+import { Stand } from "@/components/press/Stand";
+import type { DemosPose } from "@/components/demos/Demos";
+import { KeyRow } from "@/components/settings/Rows";
+import { backRetraces, goBack } from "@/lib/back";
 import { loadPose, samplePose, type PoseSampler } from "@/lib/pose-client";
-import {
-  PRESENCE_CONSTANTS,
-  scorePresence,
-  type PoseFrame,
-  type PresenceResult,
-} from "@/lib/presence";
-import {
-  proposeConstants,
-  type LabeledTake,
-  type TakeLabel,
-} from "@/lib/presence-fit";
+import { PRESENCE_CONSTANTS, scorePresence, type DeliveryMetrics, type PoseFrame, type PresenceResult } from "@/lib/presence";
+import { proposeConstants, type LabeledTake, type TakeLabel } from "@/lib/presence-fit";
+import { playSound } from "@/lib/sound";
+import { holdAwake } from "@/lib/wake-lock";
 
 /**
- * The Presence calibration bench (DECISIONS #187). Every constant in
- * lib/presence.ts is a v1 guess that has never met a real body; this
- * page runs four labeled 20-second takes through the REAL sampler and
- * the REAL scorer, then proposes a constant set from what was measured.
- * Off the nav on purpose: it's a bench, not a screen. Settings links it.
+ * The camera check (DECISIONS #187). Every constant in lib/presence.ts was a
+ * guess until it met a real body: this runs four labelled 20 second takes
+ * through the real sampler and the real scorer, then proposes the constants
+ * they come to. It is a tool for whoever tunes the camera and not a setting, so
+ * it is off the tabs and the iPhone app has no door to it.
+ *
+ * One instruction a screen. The person is two steps back from the phone for
+ * most of it, so the seconds left are as big as the picture allows, and the end
+ * of a take is heard.
  */
 
 const TAKE_SECONDS = 20;
+const SETTINGS = "/settings";
+/** Wander this size on any take usually means the phone moved, and a handheld take poisons the fit. Said while doing it again is cheap. */
+const WANDERED = 0.08;
 
-/** A failure or a warning in the error grammar (system-10, #246): the
- *  control surface with rust words, as the auth forms and Upload draw
- *  it. Never the tap's own fill, which means go. */
-const NOTICE_CLASS =
-  "rounded-control border border-edge bg-well px-4 py-3 text-caption leading-relaxed text-bad-ink";
-
-/** The setup, as the ordered steps they are (modes-18). */
-const SETUP = [
-  "Prop the phone at face height.",
-  "Step back until your head, shoulders and hands are in frame.",
-  "Put look-away notes off to one side.",
+/** Before the camera: what has to be true of the room. A phone in a hand made every number of the first real session wrong, so it is asked for and not diagnosed after. */
+const FIRST: { title: string; line: string; pose: DemosPose; key: string }[] = [
+  { title: `Four recordings, ${TAKE_SECONDS} seconds each`, line: "They tune the camera score to you. Nothing leaves this phone.", pose: "build", key: "Let’s go" },
+  { title: "Put some notes off to one side", line: "Anything you can read from. They’re for the third one.", pose: "neutral", key: "They’re there" },
+  { title: "Prop the phone at face height", line: "It has to stand still by itself, so not in your hand.", pose: "build", key: "It’s propped" },
 ];
 
-const TAKES: { label: TakeLabel; name: string; brief: string }[] = [
-  {
-    label: "composed",
-    name: "Composed",
-    brief: "Talk about anything, gesture like you mean it and keep your eyes on the lens.",
-  },
-  {
-    label: "slouch",
-    name: "Slouch",
-    brief: "Slump on purpose: lean, shift and sag. Keep talking.",
-  },
-  {
-    label: "look-away",
-    name: "Look away",
-    brief: "Look at notes or a second screen the whole time, never the lens.",
-  },
-  {
-    label: "hands-hidden",
-    name: "Hands hidden",
-    brief: "Hands in your pockets or under the desk. Hold still and keep talking.",
-  },
+const TAKES: { label: TakeLabel; name: string; title: string; line: string }[] = [
+  { label: "composed", name: "Composed", title: "Talk about anything, and look at the lens", line: "Use your hands like you mean it." },
+  { label: "slouch", name: "Slouch", title: "Slump, and keep talking", line: "Lean, shift and sag, on purpose." },
+  { label: "look-away", name: "Look away", title: "Read your notes out loud", line: "Don’t look at the lens at all." },
+  { label: "hands-hidden", name: "Hands hidden", title: "Hide your hands, and keep talking", line: "In your pockets or under the desk. Hold still." },
+];
+
+const MEASURED: { name: string; of: (m: DeliveryMetrics) => string | number }[] = [
+  { name: "Gestures a minute", of: (m) => m.gestureRate },
+  { name: "Torso wander", of: (m) => m.postureDrift },
+  { name: "Head wander", of: (m) => m.headStability },
+  { name: "Eyes on the lens, %", of: (m) => m.eyeLinePct },
+  { name: "Head height", of: (m) => m.headLift ?? "none" },
+  { name: "Neck showing", of: (m) => m.neckGap ?? "none" },
 ];
 
 interface DoneTake {
@@ -70,126 +61,120 @@ interface DoneTake {
 }
 
 export default function CalibratePage() {
-  const [status, setStatus] = useState<
-    "idle" | "starting" | "ready" | "recording" | "unavailable"
-  >("idle");
-  const [current, setCurrent] = useState(0);
-  const [left, setLeft] = useState(TAKE_SECONDS);
+  const router = useRouter();
+  /** how far through what comes before the camera; past the end, the camera is what it is about */
+  const [first, setFirst] = useState(0);
+  const [camera, setCamera] = useState<"off" | "opening" | "on" | "failed">("off");
+  /** the take that is on, once they are in the frame; null at the frame and once all four are done */
+  const [take, setTake] = useState<number | null>(null);
+  const [left, setLeft] = useState<number | null>(null);
   const [done, setDone] = useState<DoneTake[]>([]);
-  const [note, setNote] = useState<string | null>(null);
+  /** something about the take that has just been made, and whether it was kept */
+  const [note, setNote] = useState<{ says: string; kept: boolean } | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const videoRef = useRef<HTMLVideoElement>(null);
-  const streamRef = useRef<MediaStream | null>(null);
-  const samplerRef = useRef<PoseSampler | null>(null);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const video = useRef<HTMLVideoElement>(null);
+  const stream = useRef<MediaStream | null>(null);
+  const sampler = useRef<PoseSampler | null>(null);
+  const timer = useRef<ReturnType<typeof setInterval> | null>(null);
+  /** which press on Start the camera counts: one they have gone back from opens it for nobody */
+  const asked = useRef(0);
 
   const teardown = useCallback(() => {
-    if (timerRef.current) clearInterval(timerRef.current);
-    samplerRef.current?.stop();
-    samplerRef.current = null;
-    streamRef.current?.getTracks().forEach((t) => t.stop());
-    streamRef.current = null;
+    asked.current++;
+    if (timer.current) clearInterval(timer.current);
+    sampler.current?.stop();
+    sampler.current = null;
+    stream.current?.getTracks().forEach((t) => t.stop());
+    stream.current = null;
   }, []);
-
   useEffect(() => teardown, [teardown]);
+  const on = camera === "on";
+  /* Two steps back from the phone, nobody is touching it. */
+  useEffect(() => (on ? holdAwake() : undefined), [on]);
 
-  async function startCamera() {
-    setStatus("starting");
-    setNote(null);
+  async function open() {
+    const mine = ++asked.current;
+    setCamera("opening");
     try {
-      const [stream, landmarker] = await Promise.all([
-        navigator.mediaDevices.getUserMedia({
-          video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" },
-        }),
+      const [s, landmarker] = await Promise.all([
+        navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 640 }, height: { ideal: 480 }, facingMode: "user" } }),
         loadPose(),
       ]);
-      if (!landmarker) {
-        stream.getTracks().forEach((t) => t.stop());
-        setStatus("unavailable");
-        return;
+      const el = video.current;
+      if (mine !== asked.current || !landmarker || !el) {
+        s.getTracks().forEach((t) => t.stop());
+        return mine === asked.current ? setCamera("failed") : undefined;
       }
-      streamRef.current = stream;
-      const video = videoRef.current;
-      if (!video) {
-        // Shouldn't happen now the element is always mounted; refusing
-        // beats a bench that records nothing and blames your framing.
-        stream.getTracks().forEach((t) => t.stop());
-        streamRef.current = null;
-        setStatus("unavailable");
-        return;
-      }
-      video.srcObject = stream;
-      await video.play().catch(() => {});
-      setStatus("ready");
+      stream.current = s;
+      el.srcObject = s;
+      await el.play().catch(() => {});
+      setCamera("on");
     } catch {
-      setStatus("unavailable");
+      if (mine === asked.current) setCamera("failed");
     }
   }
 
   async function record() {
-    const video = videoRef.current;
     const landmarker = await loadPose();
-    if (!video || !landmarker || !streamRef.current) return;
+    if (!video.current || !landmarker || !stream.current) return;
     setNote(null);
     setLeft(TAKE_SECONDS);
-    setStatus("recording");
-    samplerRef.current = samplePose(video, landmarker);
-    timerRef.current = setInterval(() => {
-      setLeft((s) => {
-        if (s <= 1) {
-          finishTake();
-          return 0;
-        }
-        return s - 1;
-      });
-    }, 1000);
+    sampler.current = samplePose(video.current, landmarker);
+    timer.current = setInterval(() => setLeft((s) => (s === null ? null : Math.max(0, s - 1))), 1000);
   }
+  useEffect(() => {
+    if (left === 0) finish();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [left]);
 
-  function finishTake() {
-    if (timerRef.current) clearInterval(timerRef.current);
-    const frames = samplerRef.current?.stop() ?? [];
-    samplerRef.current = null;
+  function finish() {
+    if (timer.current) clearInterval(timer.current);
+    const frames = sampler.current?.stop() ?? [];
+    sampler.current = null;
+    setLeft(null);
+    if (take === null) return;
+    playSound("ding");
     const result = scorePresence(frames);
-    setStatus("ready");
     if (!result.scorable) {
-      // Zero RAW frames is our failure (the video never delivered), not
-      // the user's framing. Say which one happened.
-      setNote(
-        frames.length === 0
-          ? "The camera stream never reached the engine. Reload the page and try again."
-          : `Only ${result.usableFrames} usable frames. Fill the frame (head and shoulders) and go again.`
-      );
-      return;
+      /* No frames at all is ours (the video never arrived), not how they stood. */
+      return setNote({ kept: false, says: frames.length === 0 ? "The camera never reached the engine. Reload the page and start again." : `Only ${result.usableFrames} usable frames. Fill the frame, head and shoulders, and go again.` });
     }
-    const take = TAKES[current];
-    setDone((d) => [
-      ...d.filter((x) => x.label !== take.label),
-      { label: take.label, result, frames },
-    ]);
-    // Wander this size on ANY take usually means the phone moved, and a
-    // handheld take poisons the fit. Said now, while redoing is cheap.
-    if (result.metrics.postureDrift > 0.08) {
-      setNote(
-        `That take's torso wander (${result.metrics.postureDrift}) usually means the phone itself moved. Prop it and redo the take.`
-      );
-    }
-    if (current < TAKES.length - 1) setCurrent(current + 1);
+    const { label } = TAKES[take];
+    setDone((d) => [...d.filter((x) => x.label !== label), { label, result, frames }]);
+    if (result.metrics.postureDrift > WANDERED) return setNote({ kept: true, says: `You wandered ${result.metrics.postureDrift}, which usually means the phone did. Prop it, and do that one again.` });
+    next();
   }
 
-  function redo(label: TakeLabel) {
-    setDone((d) => d.filter((x) => x.label !== label));
-    setCurrent(TAKES.findIndex((t) => t.label === label));
+  /** On to the next one that has not been made, or to what they came to. */
+  function next() {
     setNote(null);
+    setTake((t) => {
+      const from = t ?? -1;
+      const after = TAKES.findIndex((x, i) => i > from && !done.some((d) => d.label === x.label));
+      return after < 0 ? null : after;
+    });
   }
 
-  const labeled: LabeledTake[] = done.map((d) => ({
-    label: d.label,
-    metrics: d.result.metrics,
-  }));
-  const proposal = done.length === TAKES.length ? proposeConstants(labeled) : null;
+  const recording = left !== null;
+  const asking = first < FIRST.length;
+  const finished = !asking && on && take === null && done.length === TAKES.length;
+  const back = () => {
+    if (recording) return;
+    if (finished || (take !== null && done.length === TAKES.length)) return leave();
+    if (take !== null) { setNote(null); return setTake(take > 0 ? take - 1 : null); }
+    /* What comes before the camera is without one, and says nothing about one that is on. */
+    if (first > 0) { teardown(); setCamera("off"); return setFirst((n) => n - 1); }
+    leave();
+  };
+  function leave() {
+    if (backRetraces(SETTINGS)) goBack();
+    else router.push(SETTINGS);
+  }
 
-  const proposalText = proposal
+  const labeled: LabeledTake[] = done.map((d) => ({ label: d.label, metrics: d.result.metrics }));
+  const proposal = finished ? proposeConstants(labeled) : null;
+  const constants = proposal
     ? [
         `const GESTURE_ZONE: [number, number] = [${proposal.gestureZone[0]}, ${proposal.gestureZone[1]}];`,
         `const POSTURE_GOOD = ${proposal.postureGood};`,
@@ -202,7 +187,9 @@ export default function CalibratePage() {
         `const NECK_BAD = ${proposal.neckBad};`,
       ].join("\n")
     : "";
-
+  function copy() {
+    navigator.clipboard?.writeText(constants).then(() => setCopied(true)).catch(() => {});
+  }
   function download() {
     const blob = new Blob(
       [
@@ -211,12 +198,7 @@ export default function CalibratePage() {
             recordedAt: new Date().toISOString(),
             current: PRESENCE_CONSTANTS,
             proposal,
-            takes: done.map((d) => ({
-              label: d.label,
-              metrics: d.result.metrics,
-              usableFrames: d.result.usableFrames,
-              frames: d.frames,
-            })),
+            takes: done.map((d) => ({ label: d.label, metrics: d.result.metrics, usableFrames: d.result.usableFrames, frames: d.frames })),
           },
           null,
           2
@@ -232,290 +214,95 @@ export default function CalibratePage() {
     URL.revokeObjectURL(url);
   }
 
-  const take = TAKES[current];
-  /* The stream is up: the bench (the self-view, the take card, the
-     table) replaces the setup screen's frame and shelf. */
-  const live = status === "ready" || status === "recording";
+  /* How far through: three asks, the frame, and four takes, and the one that is on as it goes. */
+  const at = asking ? first : 3 + (on ? 1 : 0) + (take ?? (finished ? TAKES.length : 0)) + (recording ? 1 - left / TAKE_SECONDS : 0);
+  const now = take === null ? null : TAKES[take];
+  const ask = asking
+    ? FIRST[first]
+    : finished
+      ? { title: "What it measured", line: "Do any of them again and the numbers follow." }
+      : now
+        ? now
+        : camera === "failed"
+          ? { title: "The camera didn’t open", line: "It, or the part that reads it, didn’t load. Check that this site may use the camera, or try Chrome." }
+          : { title: "Step back until your head, shoulders and hands are in it", line: "" };
 
   return (
-    <main className={`flex min-h-dvh flex-col px-4 pt-7 ${live ? "pb-16" : ""}`}>
-      {/* Settings' own header, one push in (modes-17): the 34/800 large
-          title that hands over to the bar, not a 26/700 one under a
-          back link. */}
-      <ScreenHeader
-        title="Calibrate the camera"
-        back={{ href: "/settings/practice", label: "Practice" }}
-      />
-      <p className="mt-3 text-read text-ink text-pretty">
-        {TAKES.length} takes of {TAKE_SECONDS} seconds through the real
-        engine set the Presence thresholds. Nothing leaves this page.
-      </p>
+    <Flow>
+      <FlowBar onBack={back} label="Back" hidden={recording} progress={at / (FIRST.length + 1 + TAKES.length)} />
+      <FlowBody>
+        <div key={ask.title} className="rise">
+          <h1 className="head">{ask.title}</h1>
+          {ask.line ? <p className="tip mt-2">{ask.line}</p> : null}
+        </div>
+        {asking ? <Stand pose={FIRST[first].pose} arrive={first === 0} /> : null}
 
-      {/* The model assumes a static camera. The first real session was
-          shot handheld and every number came out polluted, so the setup
-          is stated before the mic, not diagnosed after. */}
-      <div className="card mt-7 p-4">
-        <p className="eyebrow">Set up first</p>
-        <ol className="mt-3 space-y-2.5 text-body text-ink">
-          {SETUP.map((step, i) => (
-            <li key={step} className="flex gap-2.5">
-              <span
-                aria-hidden
-                className="font-display w-4 shrink-0 font-extrabold tabular-nums text-ink-2"
-              >
-                {i + 1}
-              </span>
-              <span className="text-pretty">{step}</span>
-            </li>
-          ))}
-        </ol>
-      </div>
+        {/* The video is always in the page: the camera is attached to it before it is shown, and one that came later was a camera nobody was watching. */}
+        <div className="frame" hidden={asking || finished}>
+          {!on ? <Where /> : null}
+          {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+          <video ref={video} autoPlay muted playsInline hidden={!on} />
+          {on && take === null ? <Where over /> : null}
+          {recording ? <p role="timer" aria-label={`${left} seconds left`} className="frame-left">{left}</p> : null}
+          {note ? <p role="alert" className="frame-note">{note.says}</p> : null}
+        </div>
 
-      {/*
-       * R3 (principle 7): the frame the camera will fill takes the free
-       * height while the camera is off, and the one tap is docked at the
-       * foot (B6's offer, which C1 rejected), so the setup and the place
-       * you are about to stand in read as one screen instead of a list
-       * over 400px of blank. The frame is the self-view's own box: the
-       * video is always mounted in it (startCamera attaches the stream to
-       * this ref, and an element that only renders AFTER the camera opens
-       * was not there to attach to: no preview, and the sampler read a
-       * dead video as zero frames). Until the stream is up it shows where
-       * to stand, head and shoulders in frame; once it is up it wears the
-       * recording screen's frame (the stage behind it, a hairline ring,
-       * the sheet radius) at the stream's own shape.
-       */}
-      <div
-        className={`relative mt-7 overflow-hidden rounded-sheet ${
-          live ? "bg-ink ring-2 ring-edge" : "min-h-[200px] flex-1 bg-well"
-        }`}
-      >
-        {!live && <FrameGuide />}
-        {status === "starting" && (
-          <p
-            role="status"
-            className="absolute inset-x-0 bottom-4 text-center text-caption text-ink-2"
-          >
-            Opening the camera…
-          </p>
-        )}
-        {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-        <video
-          ref={videoRef}
-          autoPlay
-          muted
-          playsInline
-          className={`block w-full -scale-x-100 ${live ? "" : "hidden"}`}
-        />
-      </div>
-
-      {!live && (
-        <FooterShelf hairline={false}>
-          {status === "unavailable" ? (
-            <>
-              <p role="alert" className={`mb-3 ${NOTICE_CLASS}`}>
-                The camera or the pose engine didn&apos;t load. Check the
-                permission, or try Chrome.
-              </p>
-              {/* A failure always offers the retry, in the control
-                  grammar rather than the tap colour (ErrorState, #146). */}
-              <button
-                type="button"
-                onClick={() => void startCamera()}
-                className="press font-display min-h-12 w-full rounded-tap border border-edge bg-well px-4 text-row"
-              >
-                Try again
-              </button>
-            </>
-          ) : (
-            /* Held in place, disabled, while the camera opens, so the
-               shelf does not change under the finger that tapped it. */
-            <button
-              type="button"
-              onClick={() => void startCamera()}
-              disabled={status === "starting"}
-              className={`${ACTION_CLASS} ${DISABLED_CLASS}`}
-            >
-              Start the camera
-            </button>
-          )}
-        </FooterShelf>
-      )}
-
-      {live && (
-        <>
-          {done.length < TAKES.length && (
-            <div className="card mt-3 p-4">
-              {/* One idea per eyebrow (M05): the count over the take's
-                  name, never "Take 1 of 4 · Composed". */}
-              <p className="eyebrow">
-                Take {current + 1} of {TAKES.length}
-              </p>
-              <h2 className="detail-head mt-1">{take.name}</h2>
-              <p className="mt-2 text-read text-ink text-pretty">
-                {take.brief}
-              </p>
-              {note && (
-                <p role="alert" className={`mt-3 ${NOTICE_CLASS}`}>
-                  {note}
-                </p>
-              )}
-              {status === "ready" ? (
-                <button
-                  onClick={() => void record()}
-                  className={`${ACTION_CLASS} mt-4`}
-                >
-                  Record {TAKE_SECONDS}s
-                </button>
-              ) : (
-                <div
-                  role="timer"
-                  className="font-display mt-4 text-center text-num-hero tabular-nums"
-                >
-                  {left}
-                </div>
-              )}
+        {finished ? (
+          <>
+            <div className="mt-4">
+              {TAKES.map((t, i) => (
+                <KeyRow key={t.label} label={t.name} value={done.find((d) => d.label === t.label)?.result.metrics.presenceScore} action="Again" name={`Do ${t.name} again`} onClick={() => { setCopied(false); setTake(i); }} />
+              ))}
             </div>
-          )}
-        </>
-      )}
-
-      {done.length > 0 && (
-        <div className="mt-7">
-          <h2 className="section-head">Measured</h2>
-          {/* Column heads are the micro register: at 11/0.10em these
-              were wider than the numbers under them (#234). */}
-          <div className="mt-3 overflow-x-auto">
-            <table className="w-full text-caption">
-              <thead>
-                <tr className="text-left">
-                  <th scope="col" className="label-micro pb-2 pr-3">take</th>
-                  <th scope="col" className="label-micro pb-2 pr-3">gest/min</th>
-                  <th scope="col" className="label-micro pb-2 pr-3">drift</th>
-                  <th scope="col" className="label-micro pb-2 pr-3">head</th>
-                  <th scope="col" className="label-micro pb-2 pr-3">eyes %</th>
-                  <th scope="col" className="label-micro pb-2 pr-3">lift</th>
-                  <th scope="col" className="label-micro pb-2 pr-3">neck</th>
-                  <th scope="col" className="label-micro pb-2 pr-3">score</th>
-                  <th scope="col" className="pb-2" aria-label="Redo" />
-                </tr>
-              </thead>
+            <table className="bench">
+              <thead><tr><th scope="col"><span className="sr-only">Measured</span></th>{TAKES.map((t) => <th key={t.label} scope="col">{t.name}</th>)}</tr></thead>
               <tbody>
-                {done.map((d) => (
-                  <tr key={d.label} className="border-t border-edge">
-                    <td className="font-display py-3 pr-3 font-bold">
-                      {d.label}
-                    </td>
-                    <td className="py-3 pr-3 tabular-nums">
-                      {d.result.metrics.gestureRate}
-                    </td>
-                    <td className="py-3 pr-3 tabular-nums">
-                      {d.result.metrics.postureDrift}
-                    </td>
-                    <td className="py-3 pr-3 tabular-nums">
-                      {d.result.metrics.headStability}
-                    </td>
-                    <td className="py-3 pr-3 tabular-nums">
-                      {d.result.metrics.eyeLinePct}
-                    </td>
-                    <td className="py-3 pr-3 tabular-nums">
-                      {d.result.metrics.headLift ?? "–"}
-                    </td>
-                    <td className="py-3 pr-3 tabular-nums">
-                      {d.result.metrics.neckGap ?? "–"}
-                    </td>
-                    <td className="font-display py-3 pr-3 font-extrabold tabular-nums">
-                      {d.result.metrics.presenceScore}
-                    </td>
-                    <td className="py-3">
-                      <button
-                        onClick={() => redo(d.label)}
-                        className="text-link press min-h-11 px-1"
-                      >
-                        Redo
-                      </button>
-                    </td>
+                {MEASURED.map((row) => (
+                  <tr key={row.name}>
+                    <th scope="row">{row.name}</th>
+                    {TAKES.map((t) => { const d = done.find((x) => x.label === t.label); return <td key={t.label}>{d ? row.of(d.result.metrics) : ""}</td>; })}
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
-        </div>
-      )}
-
-      {proposal && (
-        <div className="mt-7">
-          <h2 className="section-head">Proposed constants</h2>
-          {proposal.warnings.map((w, i) => (
-            <p key={i} role="alert" className={`mt-3 ${NOTICE_CLASS}`}>
-              {w}
-            </p>
-          ))}
-          {/* Code is the deep material the loop uses for its own panels:
-              stage, never ink-on-ground. */}
-          <pre className="mt-3 overflow-x-auto rounded-card bg-ink p-4 text-caption leading-relaxed text-white">
-            {proposalText}
-          </pre>
-          <div className="mt-3 flex gap-2.5">
-            <button
-              onClick={() => {
-                navigator.clipboard
-                  ?.writeText(proposalText)
-                  .then(() => setCopied(true))
-                  .catch(() => {});
-              }}
-              className="press font-display min-h-12 flex-1 rounded-tap border border-edge bg-well px-4 text-row"
-            >
-              {copied ? "Copied" : "Copy for lib/presence.ts"}
-            </button>
-            <button
-              onClick={download}
-              className="press font-display min-h-12 flex-1 rounded-tap border border-edge bg-well px-4 text-row"
-            >
-              Download takes
-            </button>
-          </div>
-          <p className="mt-3 text-caption leading-relaxed text-ink-2">
-            Paste the block over the constants in lib/presence.ts, or hand
-            the download to a build session. The raw frames are included,
-            so candidate constants can be re-scored offline.
-          </p>
-        </div>
-      )}
-    </main>
+            <h2 className="section-head mt-8">For lib/presence.ts</h2>
+            {proposal?.warnings.map((w) => <p key={w} role="alert" className="mt-2 text-body text-bad-ink">{w}</p>)}
+            <pre className="tint mt-3 flex-none overflow-x-auto p-4 text-caption">{constants}</pre>
+            <p className="mt-3 text-caption text-ink-2">Paste it over the constants there. The download has every raw frame, so other numbers can be tried without standing here again.</p>
+          </>
+        ) : null}
+      </FlowBody>
+      <Foot>
+        {asking ? (
+          <Key onClick={() => setFirst((n) => n + 1)}>{FIRST[first].key}</Key>
+        ) : finished ? (
+          <>
+            <Key onClick={copy}>{copied ? "Copied" : "Copy the constants"}</Key>
+            <Key tone="quiet" onClick={download}>Download everything</Key>
+          </>
+        ) : !on ? (
+          <Key tone={camera === "failed" ? "plain" : "go"} busy={camera === "opening"} onClick={() => void open()}>{camera === "failed" ? "Try again" : "Start the camera"}</Key>
+        ) : take === null ? (
+          <Key onClick={next}>I’m in it</Key>
+        ) : note?.kept ? (
+          <>
+            <Key onClick={() => void record()}>Do it again</Key>
+            <Key tone="quiet" onClick={next}>Keep it</Key>
+          </>
+        ) : (
+          <Key busy={recording} onClick={() => void record()}>Record {TAKE_SECONDS} seconds</Key>
+        )}
+      </Foot>
+    </Flow>
   );
 }
 
-/**
- * Where to stand, drawn in the frame while the camera is off (R3): the
- * viewfinder's four corners and a head and shoulders, the setup's
- * second step as a picture. The figure scales with the frame (a size
- * container over the flex-grown box, the `.demos-fit` pattern) and
- * keeps a 2px line at any size.
- */
-function FrameGuide() {
-  const corner = "absolute size-6 border-ink-3";
+/** Where to stand: a head and shoulders and the corners of the frame, on its own before the camera is on and over the picture until they are in it. */
+function Where({ over = false }: { over?: boolean }) {
   return (
-    <div aria-hidden className="absolute inset-0">
-      <span className={`${corner} left-4 top-4 rounded-tl-lg border-l-2 border-t-2`} />
-      <span className={`${corner} right-4 top-4 rounded-tr-lg border-r-2 border-t-2`} />
-      <span className={`${corner} bottom-4 left-4 rounded-bl-lg border-b-2 border-l-2`} />
-      <span className={`${corner} bottom-4 right-4 rounded-br-lg border-b-2 border-r-2`} />
-      <div className="absolute inset-0 flex items-end justify-center [container-type:size]">
-        <svg
-          viewBox="0 0 120 132"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2}
-          className="h-[72cqh] max-h-[260px] w-auto text-ink-3"
-        >
-          <circle cx="60" cy="40" r="26" vectorEffect="non-scaling-stroke" />
-          <path
-            d="M8 132 C8 98 30 80 60 80 C90 80 112 98 112 132"
-            vectorEffect="non-scaling-stroke"
-          />
-        </svg>
-      </div>
-    </div>
+    <svg className="where" data-over={over ? "" : undefined} viewBox="0 0 300 300" preserveAspectRatio="xMidYMax meet" aria-hidden="true">
+      <circle cx="150" cy="112" r="52" />
+      <path d="M38 300c0-72 44-112 112-112s112 40 112 112z" />
+    </svg>
   );
 }

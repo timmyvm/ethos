@@ -7,11 +7,12 @@
  *   NEXT_PUBLIC_SUPABASE_ANON_KEY=anon npx next dev -p 3123
  *   node scripts/look-testers.mjs after                 # docs/look/testers/
  *   node scripts/look-testers.mjs after consent results  # a subset
- *   LOOK_WIDTH=320 node scripts/look-testers.mjs after consent results results-no
+ *   LOOK_WIDTH=320 LOOK_THEMES=light node scripts/look-testers.mjs after consent results
  *
- * Scenes: welcome (the introduction's first screen, with the door),
- * code (empty), code-wrong, code-right (four digits in, Continue lit),
- * consent, consent-full (the whole list, to its foot), joined, renew (a
+ * Scenes: code (empty), code-wrong, code-right (four digits in, Continue up),
+ * consent, consent-full (the whole list, to its foot), consent-fail (the
+ * agree tap refused), joined, stop, stop-fail, stopped, stop-away and stop-away-fail (the tester page's
+ * way out, asked twice), renew (a
  * tester on consent version 2 opening the app: the new consent, asked
  * once), settings (a non-tester's row), settings-tester, settings-renew
  * (a version 2 tester's row: Agree again), tester-page (Settings' door
@@ -78,7 +79,7 @@ async function context(theme, { returning = true, hint = false, asked = 0 } = {}
     await sleep(350);
     const body = route.request().postDataJSON() ?? {};
     const renewing = body.code === undefined && body.agree !== undefined && testerMode.tester;
-    if (!renewing && body.code !== "1234") return route.fulfill(json({ error: "That code doesn't match. Check it and try again." }, 403));
+    if (!renewing && body.code !== "1234") return route.fulfill(json({ error: "That code doesn’t match. Check it and try again." }, 403));
     if (body.agree === undefined) return route.fulfill(json({ ok: true }));
     testerMode.tester = true;
     testerMode.consentVersion = body.agree;
@@ -104,6 +105,20 @@ async function context(theme, { returning = true, hint = false, asked = 0 } = {}
     document.addEventListener("DOMContentLoaded", () => document.head.appendChild(css));
   });
   const page = await ctx.newPage();
+  /* A dev server under load now and then hands over half a script and the page never wakes: ask again. */
+  const go = page.goto.bind(page);
+  page.goto = async (url, opts) => {
+    for (let i = 0; ; i++) {
+      let broke = false;
+      const on = () => { broke = true; };
+      page.on("pageerror", on);
+      const answer = await go(url, opts).catch(() => { broke = true; return null; });
+      await page.waitForFunction(() => window.__press === true, null, { timeout: 12000 }).catch(() => { broke = true; });
+      page.off("pageerror", on);
+      if (!broke || i === 4) return answer;
+      await sleep(2500);
+    }
+  };
   page.on("pageerror", (e) => console.log("PAGEERROR", page.url(), e.message.slice(0, 160)));
   page.on("console", (m) => { if (m.type() === "error" && !/CERT_AUTHORITY/.test(m.text())) console.log("CONSOLE", page.url(), m.text().slice(0, 200)); });
   return { ctx, page };
@@ -121,32 +136,17 @@ async function shootTheme(theme) {
     try { await fn(); } catch (e) { console.log("STEP-FAILED", theme, names[0], String(e.message ?? e).split("\n").slice(0, 6).join(" / ")); }
   };
 
-  // The introduction's first screen: the door is quiet, top right.
-  await step(["welcome"], async () => {
+  // From the code to testing: code, consent, joined.
+  await step(["code", "code-wrong", "code-right", "consent", "consent-full", "consent-fail", "joined"], async () => {
     testerMode.tester = false;
     const { ctx, page } = await context(theme, { returning: false });
-    await page.goto(`${BASE}/welcome`);
-    await page.waitForSelector("main h1");
-    await shot(page, "welcome", { fullPage: false, settle: 1400 });
-    await ctx.close();
-  });
-
-  // The walk in from the introduction: code, consent, joined.
-  await step(["code", "code-wrong", "code-right", "consent", "consent-full", "joined"], async () => {
-    testerMode.tester = false;
-    const { ctx, page } = await context(theme, { returning: false });
-    await page.goto(`${BASE}/welcome`);
-    await page.waitForSelector("main h1");
-    const door = page.getByRole("link", { name: "Tester code", exact: true });
-    await sleep(1200);
-    if (await door.count()) await door.click();
-    else await page.goto(`${BASE}/tester?from=welcome`);
+    await page.goto(`${BASE}/tester?from=welcome`);
     const field = page.getByLabel("Tester code");
     await field.waitFor({ timeout: 15000 });
     if (want("code")) await shot(page, "code", { fullPage: false });
     await field.fill("1111");
     await page.getByRole("button", { name: "Continue" }).click();
-    await page.getByText("That code doesn't match.").waitFor({ timeout: 5000 }).catch(() => {});
+    await page.getByText("That code doesn’t match.").waitFor({ timeout: 5000 }).catch(() => {});
     if (want("code-wrong")) await shot(page, "code-wrong", { fullPage: false, settle: 400 });
     await field.fill("1234");
     if (want("code-right")) await shot(page, "code-right", { fullPage: false, settle: 300 });
@@ -154,8 +154,15 @@ async function shootTheme(theme) {
     await page.getByRole("button", { name: "I agree" }).waitFor({ timeout: 8000 });
     if (want("consent")) await shot(page, "consent", { fullPage: false, settle: 900 });
     if (want("consent-full")) await shot(page, "consent-full", { fullPage: true, settle: 300 });
+    if (want("consent-fail")) {
+      await page.route("**/api/tester", (route) => route.fulfill(json({ error: "Testing didn’t switch on. Try again in a minute." }, 502)), { times: 1 });
+      await page.getByRole("button", { name: "I agree" }).click();
+      await page.getByRole("alert").waitFor({ timeout: 8000 });
+      await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+      await shot(page, "consent-fail", { fullPage: false, settle: 400 });
+    }
     await page.getByRole("button", { name: "I agree" }).click();
-    await page.getByText("You're testing Ethos").first().waitFor({ timeout: 8000 });
+    await page.getByText("You’re testing Ethos").first().waitFor({ timeout: 8000 });
     if (want("joined")) await shot(page, "joined", { fullPage: false, settle: 1500 });
     await ctx.close();
   });
@@ -173,6 +180,59 @@ async function shootTheme(theme) {
     await ctx.close();
   });
 
+  // Stop testing (#416): asked on the sheet everything is asked twice on, refused once, then done.
+  await step(["stop", "stop-fail", "stopped"], async () => {
+    testerMode.tester = true;
+    const { ctx, page } = await context(theme, { hint: true });
+    await page.route("**/api/tester", (route) => ((route.request().postDataJSON() ?? {}).stop ? route.fulfill(json({ ok: true })) : route.fallback()));
+    await page.goto(`${BASE}/tester?from=settings`);
+    const open = page.getByRole("button", { name: "Stop testing" }).first();
+    await open.waitFor({ timeout: 20000 });
+    /* A key answers nothing in its first third of a second (components/press/Key.tsx). */
+    await sleep(700);
+    await open.click();
+    const sheet = page.locator('[data-look="stop-testing"]');
+    await sheet.waitFor({ timeout: 8000 });
+    await shot(page, "stop", { fullPage: false, settle: 900 });
+    if (want("stop-fail")) {
+      await page.route("**/api/tester", (route) => route.fulfill(json({ error: "Testing didn’t stop. Try again in a minute." }, 502)), { times: 1 });
+      await sheet.getByRole("button", { name: "Stop testing" }).click();
+      await sheet.getByRole("alert").waitFor({ timeout: 8000 });
+      await shot(page, "stop-fail", { fullPage: false, settle: 400 });
+    }
+    await sheet.getByRole("button", { name: "Stop testing" }).click();
+    await page.getByRole("heading", { name: "You’ve stopped testing" }).waitFor({ timeout: 8000 });
+    if (want("stopped")) await shot(page, "stopped", { fullPage: false, settle: 900 });
+    await ctx.close();
+  });
+
+  // The sheet put away while the server is still answering: the page says how it went.
+  for (const [name, answer, says] of [["stop-away", { ok: true }, "You’ve stopped testing"], ["stop-away-fail", { error: "Testing didn’t stop. Try again in a minute." }, "Testing didn’t stop. Try again in a minute."]]) {
+    await step([name], async () => {
+      testerMode.tester = true;
+      const { ctx, page } = await context(theme, { hint: true });
+      await page.route("**/api/tester", async (route) => {
+        if (!(route.request().postDataJSON() ?? {}).stop) return route.fallback();
+        await sleep(2000);
+        return route.fulfill(json(answer, answer.ok ? 200 : 502));
+      });
+      await page.goto(`${BASE}/tester?from=settings`);
+      const open = page.getByRole("button", { name: "Stop testing" }).first();
+      await open.waitFor({ timeout: 20000 });
+      await sleep(700);
+      await open.click();
+      const sheet = page.locator('[data-look="stop-testing"]');
+      await sheet.waitFor({ timeout: 8000 });
+      await sleep(700);
+      await sheet.getByRole("button", { name: "Stop testing" }).click();
+      await page.keyboard.press("Escape");
+      await sheet.waitFor({ state: "detached", timeout: 4000 });
+      await page.getByText(says).waitFor({ timeout: 8000 });
+      await shot(page, name, { fullPage: false, settle: 900 });
+      await ctx.close();
+    });
+  }
+
   // Settings, as a non-tester and as a tester, and the tester's door.
   for (const [name, isTester, version] of [["settings", false, 3], ["settings-tester", true, 3], ["settings-renew", true, 2], ["tester-page", true, 3]]) {
     await step([name], async () => {
@@ -180,15 +240,14 @@ async function shootTheme(theme) {
       testerMode.consentVersion = version;
       // A version 2 tester who already said Not now to the open's ask.
       const { ctx, page } = await context(theme, { hint: isTester, asked: version < 3 ? 3 : 0 });
-      await page.goto(`${BASE}/settings`);
-      await page.waitForSelector("main .inset-group");
-      await sleep(900);
       if (name === "tester-page") {
-        await page.getByRole("link", { name: /Testing Ethos/ }).click();
-        await page.getByText("You're testing Ethos").first().waitFor({ timeout: 8000 });
+        await page.goto(`${BASE}/tester?from=settings`);
+        await page.getByRole("heading", { name: "You’re testing Ethos" }).waitFor({ timeout: 20000 });
         await shot(page, name, { settle: 900 });
       } else {
-        await shot(page, name, { settle: 400 });
+        await page.goto(`${BASE}/settings`);
+        await page.waitForSelector("main .go-row", { timeout: 20000 });
+        await shot(page, name, { settle: 1300 });
       }
       testerMode.consentVersion = 3;
       await ctx.close();
@@ -203,21 +262,19 @@ async function shootTheme(theme) {
     await page.waitForSelector('button[aria-label="Stop and score this recording"]');
     await sleep(2500);
     await page.click('button[aria-label="Stop and score this recording"]', { force: true });
-    await page.waitForSelector("main .arrive-x, #felt-question", { timeout: 15000 });
-    await page.waitForSelector('[role="dialog"]', { state: "detached", timeout: 8000 }).catch(() => {});
-    await sleep(3200);
+    await page.waitForSelector("main[data-results]", { timeout: 15000 });
+    await sleep(900);
   };
-  /* How it felt comes first, one tap; the direction is asked on the
-     glance, beside the score (#427): there is no step to walk to, and
-     the step's tap is the exit now. */
+  /* How it felt comes first, one tap; then the score; and whether it was right is the screen after it. */
   const toQuestion = async (page, felt = "Okay") => {
-    const pick = page.getByRole("button", { name: felt, exact: true });
+    const pick = page.locator("main[data-results][data-step=felt] .choice", { hasText: felt });
     if (await pick.count()) {
       await pick.click();
       await sleep(700);
     }
+    await onward(page);
     await page.getByText(/feel right\?/).first().waitFor({ timeout: 8000 }).catch(() => {});
-    await sleep(2400);
+    await sleep(900);
   };
   // The one tap before the score shows.
   await step(["felt"], async () => {
@@ -268,15 +325,16 @@ async function shootTheme(theme) {
     if (want("results-paused")) {
       const { ctx, page } = await context(theme, { hint: true, asked: 3 });
       await results(page);
-      /* On the glance (#427), under Demos's line: nothing to walk to. */
-      await page.getByText("Testing is paused.").waitFor({ timeout: 8000 });
+      /* on the screen after the score, where the question would be */
+      await onward(page);
+      await page.getByText(/^Testing is paused/).waitFor({ timeout: 8000 });
       await shot(page, "results-paused", { settle: 600, fullPage: false });
       await ctx.close();
     }
     if (want("log-paused")) {
       const { ctx, page } = await context(theme, { hint: true, asked: 3 });
       await page.goto(`${BASE}/rep/rep-3`);
-      const line = page.getByText("Testing is paused.");
+      const line = page.getByText(/^Testing is paused/);
       await line.waitFor({ timeout: 20000 });
       await sleep(1200);
       await line.scrollIntoViewIfNeeded();
@@ -329,7 +387,12 @@ async function shootTheme(theme) {
   });
 }
 
-await shootTheme("light");
-await shootTheme("dark");
+/** The way on, once it can be pressed: the last thing to come on every screen after a recording. */
+const onward = async (page) => {
+  await page.waitForFunction(() => { const k = document.querySelector("main[data-results] .shelf .key"); return !!k && k.getAttribute("aria-disabled") !== "true" && getComputedStyle(k).visibility !== "hidden"; }, null, { timeout: 15000 }).catch(() => {});
+  await page.locator("main[data-results] .shelf .key").first().click();
+  await sleep(700);
+};
+for (const theme of (process.env.LOOK_THEMES ?? "light,dark").split(",")) await shootTheme(theme);
 await browser.close();
 console.log(`done → ${OUT}`);

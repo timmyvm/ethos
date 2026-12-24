@@ -20,6 +20,7 @@
  */
 
 import { aiConsentHere, askAiConsent, isAiConsentRefusal } from "./ai-consent";
+import { phoneStore } from "./store";
 import { sessionToken } from "./supabase-browser";
 import { WORDS_VERSION, cleanAnswer, sentenceAround, wordCacheKey, type WordAnswer, type WordAsk } from "./words";
 
@@ -38,11 +39,7 @@ let swept = false;
 function sweepOldStores() {
   if (swept) return;
   swept = true;
-  try {
-    for (const old of OLD_STORES) localStorage.removeItem(old);
-  } catch {
-    // A blocked store has nothing old to read either.
-  }
+  for (const old of OLD_STORES) phoneStore.removeItem(old);
 }
 
 /** For the tests: the next read sweeps the old stores again. */
@@ -53,7 +50,7 @@ export function resetWordsClientForTests() {
 function readKept(): Kept {
   sweepOldStores();
   try {
-    const raw = localStorage.getItem(STORE);
+    const raw = phoneStore.getItem(STORE);
     const parsed = raw ? (JSON.parse(raw) as unknown) : null;
     return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Kept) : {};
   } catch {
@@ -68,7 +65,7 @@ function keep(key: string, answer: WordAnswer) {
     kept[key] = answer;
     const keys = Object.keys(kept);
     for (const old of keys.slice(0, Math.max(0, keys.length - STORE_CAP))) delete kept[old];
-    localStorage.setItem(STORE, JSON.stringify(kept));
+    phoneStore.setItem(STORE, JSON.stringify(kept));
   } catch {
     // A full or blocked store costs the next tap a call, nothing more.
   }

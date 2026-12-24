@@ -2,9 +2,8 @@ import { describe, expect, it } from "vitest";
 import { PATH, type PathItem } from "@/content/path";
 import { LESSONS } from "@/content/lessons";
 import { TRAITS, type TraitId } from "@/content/traits";
-import { topicsFor } from "./portfolio";
 import { BANNED_PHRASES, HYPE_PHRASES, gymWord } from "./register";
-import { LONG_TOPIC, LONGER_TOPIC, TOPICS, TOPIC_SHAPES, topicById, type Topic } from "./topics";
+import { TOPICS, TOPIC_SHAPES, topicById, type Topic } from "./topics";
 
 /**
  * The topic pool: 365 since #481 ("add 365 please"), one for every day
@@ -133,7 +132,6 @@ describe("the pool", () => {
      and t18. */
   it("leaves every new topic in every pool", () => {
     for (const t of added) expect([t.id, t.not]).toEqual([t.id, undefined]);
-    expect(topicsFor("school").length).toBe(362);
     expect(TOPICS.filter((t) => t.not).map((t) => t.id)).toEqual(["t10", "t11", "t18"]);
   });
 
@@ -338,13 +336,5 @@ describe("every trait, covered", () => {
         }
       }
     }
-  });
-});
-
-describe("the display steps", () => {
-  it("steps down past 40 characters and again past 60, where only t12 stands", () => {
-    expect(LONG_TOPIC).toBe(40);
-    expect(LONGER_TOPIC).toBe(60);
-    expect(TOPICS.filter((t) => t.prompt.length > LONGER_TOPIC).map((t) => t.id)).toEqual(["t12"]);
   });
 });

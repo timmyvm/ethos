@@ -78,11 +78,12 @@ describe("the switch on the Log", () => {
   const page = readFileSync("app/history/page.tsx", "utf8");
   const control = readFileSync("components/log/LogSwitch.tsx", "utf8");
 
-  it("is the house's segmented control, Daily then Games, under the title on every state", () => {
+  it("is the kit's two answers side by side, Daily then Games, under the title whatever is under them", () => {
     expect(control).toContain("<Segmented");
     expect(control).toMatch(/value: "daily", label: "Daily"[\s\S]*value: "games", label: "Games"/);
-    // Under the title in the Games side, the failure, the skeleton and the landed Log.
-    expect(page.match(/<ScreenHeader title="Log" \/>\n\s*<LogSwitch view=\{view\} onChange=\{setView\} \/>/g)).toHaveLength(4);
+    /* once, and outside both sides: a read that is out, failed or empty never moves it */
+    expect(page.match(/<ScreenHeader title="Log"[^>]*\/>\n\s*<LogSwitch view=\{view\} onChange=\{setView\} \/>/g)).toHaveLength(1);
+    expect(page).toMatch(/view === "games" \? <GamesLog \/> : <DailyLog\b/);
   });
 
   it("reads the address and the phone after mount, and writes both on a choice", () => {
@@ -93,47 +94,18 @@ describe("the switch on the Log", () => {
     expect(control).toMatch(/warm \? readLogView\(/);
   });
 
-  /* #486 review: a cold open on Games drew the server's Daily, then slid
-     the thumb across as the side was read; and the switch with its mt-5
-     put the Log's content 64px lower, past the brief's "the switch's
-     height". */
-  it("draws the thumb where the side was read, and slides it only for a choice", () => {
-    expect(control).toContain('className={still ? "segmented-still" : ""}');
-    // Off two frames after mount, never on the tap: a tap that takes it off jumps.
-    expect(control).toMatch(/requestAnimationFrame\(\(\) => \{\s*second = requestAnimationFrame\(\(\) => setStill\(false\)\);/);
-    expect(control).not.toMatch(/setStill\(false\);\s*onChange/);
-    const css = readFileSync("app/globals.css", "utf8");
-    expect(css).toMatch(/\.segmented-still \.segmented-thumb \{\s*transition: none;\s*\}/);
-  });
-
-  it("moves the Log's content down by the switch's 44 and no more", () => {
-    // 8 above it, and the side's own mt-5 (20) less 8 under it: 8 + 44 + 12 - 20 = 44.
-    expect(control).toContain('className="mt-2 -mb-2" data-look="log-switch"');
-  });
-
-  it("puts Games in its own file, and both sides draw the same row (#506)", () => {
-    expect(page).toContain('if (view === "games")');
-    expect(page).toContain("<GamesLog />");
-    // Daily: the stage and one list (What moved and its tables went).
-    expect(page).toContain("<LogStage");
-    expect(page).toContain("<LogRow");
-    expect(page).not.toMatch(/movedRows|MetricRow|Sparkline|FillerHeatmap/);
+  it("draws the same row on both sides, because a round is a recording too", () => {
+    expect(readFileSync("components/log/LogList.tsx", "utf8")).toContain("<LogRow");
     expect(readFileSync("components/log/GamesLog.tsx", "utf8")).toContain("<LogRow");
-    // No caps column heads on either side.
-    for (const f of ["app/history/page.tsx", "components/log/GamesLog.tsx", "components/log/LogRow.tsx"]) {
-      expect(readFileSync(f, "utf8"), f).not.toMatch(/label-micro/);
-    }
   });
 });
 
 /*
- * #491: the Games side had no door. One now stands where games are chosen
- * (Practice, the quiet link under the boss's Start) and where a round is
- * finished (under the round card in its results), each one tap to the
- * Games side, under one name.
+ * The Games side has a door where games are chosen (the row at the end of Games)
+ * and where a round is finished (its results), each one tap away, under one name.
  */
-describe("the doors to the Log's Games side (#491)", () => {
-  const practice = readFileSync("app/games/page.tsx", "utf8");
+describe("the doors to the Log's Games side", () => {
+  const games = readFileSync("app/games/page.tsx", "utf8");
   const rep = repSource();
 
   it("opens the Games side in one tap", () => {
@@ -144,32 +116,19 @@ describe("the doors to the Log's Games side (#491)", () => {
   it("is named in a few plain words", () => {
     expect(GAMES_LOG_LABEL).toBe("Your game scores");
     expect(GAMES_LOG_LABEL.split(" ").length).toBeLessThanOrEqual(5);
-    expect(GAMES_LOG_LABEL).not.toMatch(/—|[←→]|\.$/);
+    expect(GAMES_LOG_LABEL).not.toMatch(/\u2014|[←→]|\.$/);
   });
 
-  it("stands on Practice as the quiet link under the boss's Start, never a second filled tap", () => {
-    const at = practice.indexOf("data-games-log-door");
-    expect(at).toBeGreaterThan(practice.indexOf('href="/boss"'));
-    const door = practice.slice(practice.lastIndexOf("<Link", at), practice.indexOf("</Link>", at));
-    expect(door).toContain("href={GAMES_LOG_HREF}");
+  it("is a flat row on Games, because it takes you somewhere, and never one of its keys", () => {
+    const door = games.split("\n").find((l) => l.includes("href={GAMES_LOG_HREF}"))!;
+    expect(door).toMatch(/<LinkRow\b/);
     expect(door).toContain("{GAMES_LOG_LABEL}");
-    expect(door).toContain("text-link");
-    expect(door).toContain("min-h-11");
-    /* No fill: not the house tap (`.tap`, ACTION_CLASS) nor an ink ground. */
-    expect(door).not.toMatch(/ACTION_CLASS|bg-ink|["\s]tap["\s]/);
   });
 
-  it("stands under the round card in a game's results, and leaves through exit() so an owed moment still plays", () => {
-    const at = rep.indexOf("data-games-log-door");
-    expect(at).toBeGreaterThan(rep.indexOf("{roundCard}"));
-    const door = rep.slice(rep.lastIndexOf("<button", at), rep.indexOf("</button>", at));
-    expect(door).toContain("exit(GAMES_LOG_HREF, { leaves: true })");
+  it("is in a game's results, and leaves the way every way out of them does, so what is owed is still paid", () => {
+    const door = rep.split("\n").find((l) => l.includes("GAMES_LOG_HREF") && l.includes("<button"))!;
     expect(door).toContain("{GAMES_LOG_LABEL}");
-    expect(door).toContain("min-h-11");
-    /* The review: Retake's pill, so the press veil is a pill and not a
-       square, with the words kept on the card's edge. */
-    expect(door).toMatch(/rounded-tap/);
-    expect(door).toMatch(/\bpx-3\b/);
-    expect(door).toMatch(/-ml-3/);
+    expect(door).toMatch(/\b(leave|exit)\(GAMES_LOG_HREF/);
+    expect(door).not.toMatch(/router\.|<Link/);
   });
 });

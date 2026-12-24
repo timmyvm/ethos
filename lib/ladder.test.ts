@@ -268,7 +268,7 @@ describe("the ladder reads no plan (M3's rule)", () => {
       path.relative(path.resolve(__dirname, ".."), f)
     );
     expect(files).toContain("lib/ladder.ts");
-    expect(files).toContain("lib/challenge.ts");
+    expect(files).toContain("lib/days.ts");
     expect(files.filter((f) => /entitlement|billing|pricing/.test(f))).toEqual([]);
   });
 });

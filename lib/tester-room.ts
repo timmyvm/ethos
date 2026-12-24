@@ -19,7 +19,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /** The table's budget: TESTER_EVENTS_MB, or 150 MB (twenty testers over two weeks use well under 50). */
-export function eventsBudgetBytes(): number {
+function eventsBudgetBytes(): number {
   const mb = Number(process.env.TESTER_EVENTS_MB);
   return (Number.isFinite(mb) && mb > 0 ? mb : 150) * 1024 * 1024;
 }

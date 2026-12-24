@@ -1,31 +1,30 @@
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { AI_QUESTION } from "@/lib/hostile-view";
 
 /*
- * Hostile Q&A says whose words are whose (#563, the register's risk 5):
- * the verdict carries "AI-generated feedback", and Demos's questions,
- * written by a model from the person's own take, carry "AI-generated
- * question" on the screen that asks them.
+ * Hostile Q&A says whose words are whose (#563, the register's risk 5): his
+ * questions, written by a model from what the person said, carry "AI-generated
+ * question" on the screen that asks them, and his verdict carries "AI-generated
+ * feedback", with the way to say it is wrong, on both screens it is on.
  */
-const page = readFileSync(join(process.cwd(), "app/hostile/page.tsx"), "utf8");
-const block = (from: string, to: string) => page.slice(page.indexOf(from), page.indexOf(to, page.indexOf(from)));
+const page = readFileSync("app/hostile/page.tsx", "utf8");
+const notes = readFileSync("components/hostile/Notes.tsx", "utf8");
 
 describe("Hostile Q&A's AI labels", () => {
-  const question = block('{phase === "question" && pending && (', '{phase === "verdict" && verdict && (');
-  const verdict = block('{phase === "verdict" && verdict && (', "Your take, measured");
-
-  it("labels the question on the screen that asks it", () => {
-    expect(question.length).toBeGreaterThan(0);
-    expect(question).toContain("AI-generated question");
+  it("labels the question on the screen that asks it, under the question and before the way to answer", () => {
+    expect(AI_QUESTION).toBe("AI-generated question");
+    /* the line under his question, until they are answering it: then it is what to do */
+    expect(page).toContain("const tip = turn > 0 ? (hot ? ANSWER_WITH : AI_QUESTION) :");
+    const asked = page.indexOf("<Bubble key={speaks} say={speaks}");
+    const label = page.indexOf("{tip === AI_QUESTION ?");
+    expect(asked).toBeGreaterThan(-1);
+    expect(label).toBeGreaterThan(asked);
+    expect(page.indexOf("<RecordKey ")).toBeGreaterThan(label);
   });
 
-  it("puts the label under the question, before the way to answer", () => {
-    expect(question.indexOf("AI-generated question")).toBeGreaterThan(question.indexOf("text={pending.question}"));
-    expect(question.indexOf("AI-generated question")).toBeLessThan(question.indexOf("Record my answer"));
-  });
-
-  it("keeps the verdict's own label", () => {
-    expect(verdict).toContain("AI-generated feedback");
+  it("labels the verdict, and his notes on it, each with the way to report it", () => {
+    expect(page.slice(page.indexOf("<Verdict "), page.indexOf("<Notes "))).toMatch(/AI-generated feedback\. <AiReport /);
+    expect(notes).toMatch(/AI-generated feedback\. <AiReport /);
   });
 });

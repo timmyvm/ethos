@@ -12,6 +12,9 @@
  *   2. A session, guests' included (resolveAuthHeader): a stranger gets
  *      401 and the model is never asked.
  *   2b. The yes to the AI services (lib/ai-consent-server.ts): 428 without it.
+ *   2c. A sentence the support line would come up for (lib/support-line.ts)
+ *      goes nowhere: the word is kept as it was said. The page does not
+ *      ask about one; a page from before it knew better still might.
  *   3. This instance's memory, by version, word, place and sentence: an
  *      answer already held costs nothing. No list answers before the
  *      sentence is read (the curated map left in #428).
@@ -23,7 +26,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { resolveAuthHeader } from "@/lib/db";
 import { GUEST_WORDS_CEILING, clientIp, consumeRateLimit } from "@/lib/rate-limit";
-import { WORDS_VERSION, cleanWordAsk, wordCacheKey } from "@/lib/words";
+import { needsSupport } from "@/lib/support-line";
+import { DEFAULT_KEEP_NOTE, WORDS_VERSION, cleanWordAsk, wordCacheKey } from "@/lib/words";
 import { recallAnswer, rememberAnswer, suggestAnswer } from "@/lib/words-server";
 import { aiConsentRefusal } from "@/lib/ai-consent-server";
 
@@ -58,6 +62,7 @@ export async function POST(req: NextRequest) {
   /* The yes to the AI services (lib/ai-consent-server.ts): the sentence goes to Claude. */
   const noConsent = aiConsentRefusal(req, auth.user, "words");
   if (noConsent) return noConsent;
+  if (needsSupport(ask.sentence)) return json({ v: WORDS_VERSION, verdict: "keep", replaces: ask.word, alternatives: [], note: DEFAULT_KEEP_NOTE, source: "memory" });
 
   const key = wordCacheKey(ask);
   const held = recallAnswer(key);
@@ -80,7 +85,7 @@ export async function POST(req: NextRequest) {
   if (!verdict.allowed) {
     return json(
       {
-        error: `That's a lot of words for one ${verdict.window === "day" ? "day" : "hour"}. Try again later.`,
+        error: `That’s a lot of words for one ${verdict.window === "day" ? "day" : "hour"}. Try again later.`,
         retryAfterS: verdict.retryAfterS,
       },
       429,
@@ -92,7 +97,7 @@ export async function POST(req: NextRequest) {
     console.error("words: the model call failed", e);
     return null;
   });
-  if (!answer) return json({ error: "The alternatives didn't load." }, 502);
+  if (!answer) return json({ error: "The alternatives didn’t load." }, 502);
   rememberAnswer(key, answer);
   return json({ v: WORDS_VERSION, ...answer, source: "model" });
 }

@@ -87,22 +87,21 @@ export const CODE_COPY = {
   line: "The four digits you were sent.",
   label: "Tester code",
   action: "Continue",
-  busy: "Checking…",
   /** The server's sentences, kept here so the route and its tests agree. */
-  wrong: "That code doesn't match. Check it and try again.",
+  wrong: "That code doesn’t match. Check it and try again.",
   tooMany: "Too many tries. Give it an hour.",
-  offline: "The server didn't answer. Try again.",
+  offline: "The server didn’t answer. Try again.",
   /** Every place in the test is taken (TESTER_LIMIT). */
   full: "Testing is full. Message Timothy.",
 } as const;
 
 /** Testing, switched on (and what a tester sees from Settings). */
 export const JOINED_COPY = {
-  title: "You're testing Ethos",
+  title: "You’re testing Ethos",
   line: "After each recording, how it felt, then whether the score felt right.",
   since: (date: string) => `Since ${date}.`,
   agreed: "What you agreed to",
-  saveFailed: "Testing didn't switch on. Try again in a minute.",
+  saveFailed: "Testing didn’t switch on. Try again in a minute.",
   changed: "This screen changed since it opened. Read it again.",
   toWelcome: "Back to the introduction",
   toSettings: "Back to Settings",
@@ -115,11 +114,14 @@ export const JOINED_COPY = {
      the way out is here, said plainly. */
   goesOn: "Testing keeps going after 15 November until you stop it here. What you sent so far stays, as you agreed.",
   stop: "Stop testing",
-  stopSure: "Stop testing? Ethos stops sending anything about how you use it, and stops asking after recordings.",
-  stopYes: "Yes, stop testing",
+  stopTitle: "Stop testing?",
+  /** What ends, and what does not (components/ui/Confirm.tsx). */
+  stopGoes: "The questions after your recordings, and anything about how you use Ethos.",
+  stopStays: "Your recordings and scores, and what you sent so far, as you agreed.",
   stopNo: "Keep testing",
-  stopFailed: "Testing didn't stop. Try again in a minute.",
-  stopped: "You've stopped testing. Thanks for everything you sent.",
+  stopFailed: "Testing didn’t stop. Try again in a minute.",
+  stopped: "You’ve stopped testing",
+  thanks: "Thanks for everything you sent.",
 } as const;
 
 /**
@@ -130,8 +132,6 @@ export const JOINED_COPY = {
 export const FELT_COPY = {
   question: "How did that feel?",
   line: "Before you see the score.",
-  /** The stage above it: the take just made, by its length (the scoring panel's own word). */
-  stage: "Recorded",
   options: [
     { value: "rough", label: "Rough" },
     { value: "okay", label: "Okay" },
@@ -142,7 +142,6 @@ export const FELT_COPY = {
 
 /** The match check after the score: which way the score was off, if it was. */
 export const MATCH_COPY = {
-  question: "Did the score feel right?",
   /**
    * The question with the number it is about, so an answer is never
    * about a number the tester has to remember: the Index from the
@@ -161,7 +160,7 @@ export const MATCH_COPY = {
   saving: "Saving…",
   answerSaved: "Answer saved",
   noteSaved: "Note saved",
-  failed: "Your answer didn't save.",
+  failed: "Your answer didn’t save.",
 } as const;
 
 /**
@@ -178,14 +177,14 @@ export const PAUSED_COPY = {
  * The test's window (docs/testers.md): Monday 2 November to Sunday 15
  * November 2026, fourteen days on Melbourne's calendar, the one it was
  * announced on and the report counts days spoken on (0022). Testers
- * could join from Friday 30 October, so Today shows the tile from then,
+ * could join from Friday 30 October, so Today shows the test from then,
  * saying when the test starts, and says the test itself from its first
  * day to a week after its last (#402, #404, lib/tester-days.ts).
  */
 export const TEST = {
   first: "2026-11-02",
   last: "2026-11-15",
-  /** The first day Today shows the tile: the day testers could join. */
+  /** The first day Today shows it: the day testers could join. */
   shownFrom: "2026-10-30",
   days: 14,
   zone: "Australia/Melbourne",
@@ -196,18 +195,24 @@ export const TEST = {
    * holds it to the day after `last` on Melbourne's calendar.
    */
   endsAt: "2026-11-15T13:00:00Z",
-  /** Days after the last that Today still shows the road and the number. */
+  /** Days after the last that Today still shows the days and the number. */
   shownAfter: 7,
 } as const;
 
 /**
- * Tester presence (#402): Today's eyebrow during the test, its test tile
+ * Tester presence (#402): Today's row during the test, the days it opens
  * (the mark, the number, the days spoken, one ask), the number's Send,
  * and Settings' row. One sentence per ask, no money, no pay rule.
  */
 export const TEST_COPY = {
   chip: "Tester",
-  eyebrow: (day: number) => `Test day ${day} of ${TEST.days}`,
+  /** Today's row, which opens the days. There is no "day 16 of 14": before the first and after the last it says so. */
+  row: (phase: "before" | "on" | "after" | "gone", day: number) =>
+    phase === "after" || phase === "gone"
+      ? { title: "The test is over", line: `See your ${TEST.days} days` }
+      : phase === "before"
+        ? { title: "You’re in the test", line: "It starts on Monday 2 November" }
+        : { title: `Test day ${day} of ${TEST.days}`, line: "See what today needs" },
   /** After the count: "1 of 14 days spoken". */
   unit: `of ${TEST.days} days spoken`,
   send: "Send",
@@ -229,12 +234,10 @@ export const TEST_COPY = {
     soon: "The test starts on Monday 2 November.",
   },
   settingsDay: (day: number) => `Day ${day} of ${TEST.days}`,
-  settingsEnded: "Ended",
 } as const;
 
 /** The doors in. */
 export const DOOR_COPY = {
-  welcome: "Tester code",
   settingsCode: "Tester code",
   settingsTesting: "Testing Ethos",
   settingsOn: "On",

@@ -27,7 +27,7 @@ import { setTesterSink, takeEarly, type EarlyError, type RecordSignal } from "./
 import { liteWhy, takeCrash } from "./graphics";
 
 /** How often a waiting batch is sent. */
-export const SEND_EVERY_MS = 20_000;
+const SEND_EVERY_MS = 20_000;
 /** Errors one open reports: a loop that throws every frame says it twenty times, not thousands. */
 export const ERRORS_PER_OPEN = EVENT_CAPS.errorsPerOpen;
 /** Room left in a body for the token the hiding batch carries. */
@@ -313,7 +313,7 @@ type UAData = {
 type Connection = { type?: string; effectiveType?: string; downlink?: number; rtt?: number; saveData?: boolean };
 
 /** The phone, as the consent names it, from what the browser gives. */
-export async function deviceSnapshot(): Promise<Record<string, unknown>> {
+async function deviceSnapshot(): Promise<Record<string, unknown>> {
   const nav = navigator as Navigator & { userAgentData?: UAData; connection?: Connection; standalone?: boolean };
   const uad = nav.userAgentData;
   let hints: Awaited<ReturnType<NonNullable<UAData["getHighEntropyValues"]>>> = {};

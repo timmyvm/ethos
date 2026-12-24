@@ -40,14 +40,6 @@
   display: block;
 }
 
-/* A soft edge to the frame; it stays put while the room moves. */
-.vignette {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: radial-gradient(150% 100% at 50% 45%, transparent 66%, rgba(8, 6, 26, 0.4) 100%);
-}
-
 /* The pen's layer rolls about the pen, not the stage's middle. */
 .roll {
   transform-origin: 66% 78%;
@@ -59,8 +51,9 @@
  * pointing down at him, into the sky over his chair.
  *
  *   --room-bubble-max    the widest a bubble is: 300px, or the screen
- *                        less a 44px gutter each side (12px, plus most of
- *                        the 34px his layer travels at full tilt)
+ *                        less 44px on the right of it (12px, plus most of
+ *                        the 34px his layer travels at full tilt) and 32
+ *                        on the left
  *   --room-bubble-room   from the anchor to the right gutter, at rest; a
  *                        bubble wider than this slides left over his head
  *                        by the difference (the flow does the sliding)
@@ -73,7 +66,7 @@
   left: calc(var(--room-ax) * 100%);
   bottom: calc(100% - var(--room-ay) * 100%);
   width: max-content;
-  --room-bubble-max: min(300px, 100cqw - 88px);
+  --room-bubble-max: min(300px, 100cqw - 76px);
   --room-bubble-room: calc(50cqw + max(100cqw, 56.25cqh) * (0.5 - var(--room-ax)) - 44px);
   max-width: var(--room-bubble-max);
   pointer-events: auto;
@@ -189,13 +182,9 @@
   12% { transform: translateY(-5px) scaleY(0.82); }
 }
 
-.twinkle {
-  animation: twinkle 3.4s ease-in-out infinite alternate;
-}
-
-@keyframes twinkle {
-  from { opacity: 0.25; }
-  to { opacity: 0.85; }
+/* A phone that struggles (Settings, Lite): the scene still plays, and nothing in it loops. */
+:global(:root[data-graphics="lite"]) :is(.breathe, .blink, .tap, .drum) {
+  animation: none;
 }
 
 /* Reduced motion: nothing loops, nothing glides; poses still fade. */
@@ -212,7 +201,6 @@
 .still .blink,
 .still .tap,
 .still .drum,
-.still .twinkle,
 .still .mouthRest,
 .still .mouthA,
 .still .mouthB {

@@ -4,7 +4,6 @@ import {
   clampLevel,
   DAY_ROTATION,
   dailyQuestion,
-  draw,
   drawFresh,
   GAME_CAP_S,
   GAMES,
@@ -14,7 +13,6 @@ import {
   gameLevel,
   gameMods,
   gameModIds,
-  gameMultiplier,
   gameOfLessonId,
   gameOfTheDay,
   gameOpen,
@@ -52,14 +50,6 @@ describe("the games library", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
-  it("draws from the pool and never repeats the excluded question", () => {
-    const qa = gameById("qa")!;
-    for (let i = 0; i < 20; i++) {
-      const q = draw(qa, "qa1", () => i / 20);
-      expect(q.id).not.toBe("qa1");
-    }
-  });
-
   it("rotates the daily fallback by day, inside the pool", () => {
     const qa = gameById("qa")!;
     const today = dailyQuestion(qa, NOW);
@@ -77,7 +67,6 @@ describe("a game rep through the resolver", () => {
     expect(c.interrupt).toBe(true);
     expect(c.xpMultiplier).toBe(2);
     expect(c.title).toBe("Does talent matter more than effort?");
-    expect(c.unit).toBe("Games · Q&A");
     expect(c.tips).toEqual(gameById("qa")!.tips);
   });
 
@@ -110,7 +99,7 @@ describe("a game rep through the resolver", () => {
 
   /*
    * The label never outruns the conditions: a game whose staged mods
-   * the account can't run resolves as an ordinary rep, not as the game
+   * the account can't run resolves as an ordinary recording, not as the game
    * with its defining condition quietly missing.
    */
   it("a game's conditions come WITH it, whatever the entitlement (#194)", () => {
@@ -151,9 +140,9 @@ describe("a game rep through the resolver", () => {
 
 describe("the menu's claims", () => {
   it("computes the advertised multiplier from the staged mods", () => {
-    expect(gameMultiplier(gameById("qa")!)).toBe(2);
-    expect(gameMultiplier(gameById("rush")!)).toBe(1.5);
-    expect(gameMultiplier(gameById("interview")!)).toBe(1);
+    expect(gameXpMultiplier(gameById("qa")!, 1, true)).toBe(2);
+    expect(gameXpMultiplier(gameById("rush")!, 1, true)).toBe(1.5);
+    expect(gameXpMultiplier(gameById("interview")!, 1, true)).toBe(1);
   });
 
   it("marks the games behind the Premium wall", () => {
@@ -343,10 +332,6 @@ describe("game XP: shown is paid (the games plan, item 10)", () => {
       "no-notes",
     ]);
   });
-
-  it("keeps the menu's claim at level 1 with the cut-in made", () => {
-    for (const g of GAMES) expect(gameMultiplier(g)).toBe(gameXpMultiplier(g, 1, true));
-  });
 });
 
 describe("pools and question memory (proposal-mastery 7)", () => {
@@ -361,7 +346,6 @@ describe("pools and question memory (proposal-mastery 7)", () => {
   it("keeps every new string inside the copy rules", () => {
     for (const g of GAMES) {
       const strings = [
-        g.blurb,
         g.countsWhen,
         ...g.cutInLines,
         ...g.tips,

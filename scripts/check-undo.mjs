@@ -10,18 +10,15 @@
  * field; an undo tapped before its removal has answered never overtakes
  * it; a removal or an undo that fails says so with a retry; and a coach's
  * pair, which has no row of its own to take off, is hidden and shown
- * again through the test's table.
+ * again through the test's table, and goes for good once the offer has.
  *
- *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local \
- *   NEXT_PUBLIC_SUPABASE_ANON_KEY=anon npx next dev -p 3123
- *   PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs \
- *     node scripts/check-undo.mjs
+ *   npx next dev -p 3123      (as for scripts/peek.mjs)
+ *   node scripts/check-undo.mjs
  */
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
 import { SAY_SAVED, json, sayMode, savedWordsMode, seed, session, supabaseRoute } from "./look-fixtures.mjs";
+import { BASE, playwright, sleep, wake } from "./phone.mjs";
 
-const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const { chromium } = await playwright();
 const findings = [];
 const ok = (name, pass, detail = "") => {
   findings.push({ name, pass });
@@ -32,6 +29,8 @@ const browser = await chromium.launch({ args: ["--font-render-hinting=none"] });
 /** What the table does to a write: refuse it, or hold it. */
 const mode = { removeFails: false, restoreFails: false, removeDelay: 0 };
 const wire = [];
+/** What the server was asked to delete for good (app/api/say/off). */
+const dropped = [];
 /** "very cold → freezing", saved from a transcript: a row of saved_words. */
 const FREEZING = SAY_SAVED[0].id;
 
@@ -54,6 +53,7 @@ async function open() {
     return supabaseRoute(route);
   });
   await context.route("**/api/audio**", (route) => route.fulfill(json({ error: "Not here." }, 404)));
+  await context.route("**/api/say/off", (route) => { dropped.push(route.request().postDataJSON().swaps); return route.fulfill(json({ ok: true })); });
   await context.addInitScript(seed, { theme: "light", session });
   await context.addInitScript(() => {
     const css = document.createElement("style");
@@ -66,20 +66,15 @@ async function open() {
   savedWordsMode.rows = SAY_SAVED.map((r) => ({ ...r }));
   savedWordsMode.fail = false;
   Object.assign(mode, { removeFails: false, restoreFails: false, removeDelay: 0 });
-  wire.length = 0;
-  await page.goto(`${BASE}/say`);
-  await page.waitForSelector("[data-say-list='learning'] [data-say-row]", { timeout: 30000 });
+  wire.length = dropped.length = 0;
+  await wake(page, "/say", [], "[data-say-list='learning'] button[data-say-row]");
   await sleep(500);
   return { context, page };
 }
 
-/** The better phrases a list shows, top to bottom (as seen: the pair's spoken "say" is for screen readers). */
-const list = (page, which) =>
-  page.evaluate(
-    (w) => [...document.querySelectorAll(`[data-say-list='${w}'] .you-word`)].map((el) => [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim()),
-    which
-  );
-const row = (page, better) => page.locator("[data-say-row]").filter({ has: page.locator(".you-word", { hasText: new RegExp(`(^|\\s)${better}$`) }) });
+/** The better phrases a list shows, top to bottom. One that is today's to find does not say its own. */
+const list = (page, which) => page.evaluate((w) => [...document.querySelectorAll(`[data-say-list='${w}'] .say-swap > b`)].map((el) => el.textContent.trim()), which);
+const row = (page, better) => page.locator("button[data-say-row]").filter({ has: page.locator(".say-swap > b", { hasText: new RegExp(`^${better}$`) }) });
 /** Open a swap's sheet from its row, and Remove from it. */
 async function removeFromSheet(page, better) {
   await row(page, better).click();
@@ -103,18 +98,20 @@ const toast = (page) =>
   ok("Remove closes the sheet and the swap is off the list at once", (await page.locator("[data-say-sheet]").count()) === 0 || !(await list(page, "learning")).includes("freezing"));
   await sleep(600);
   ok("the sheet has gone and so has the row", (await page.locator("[data-say-sheet]").count()) === 0 && !(await list(page, "learning")).includes("freezing"), (await list(page, "learning")).join("|"));
-  ok("the toast is a status and says what left", t?.role === "status" && t.text === "freezing removed", JSON.stringify(t));
+  ok("the toast is a status and says what left", t?.role === "status" && t.text === "“freezing” is off the list", JSON.stringify(t));
   ok("no dialog asked first", (await page.locator('[role="alertdialog"]').count()) === 0);
   const box = await page.evaluate(() => {
-    const a = document.querySelector(".toast-action");
-    const hit = getComputedStyle(a, "::after");
+    const a = document.querySelector(".toast .key");
     const r = a.getBoundingClientRect();
-    const nav = document.querySelector(".nav-glass").getBoundingClientRect();
+    /* how tall it is to a finger: from the middle, up and down, for as long as it is what is under it */
+    const hits = (dy) => { const e = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2 + dy); return !!e && (e === a || a.contains(e)); };
+    let tall = 1; for (const way of [-1, 1]) for (let d = 1; d < 40 && hits(way * d); d++) tall++;
+    const nav = document.querySelector('nav[aria-label="Sections"]').getBoundingClientRect();
     const tr = document.querySelector(".toast").getBoundingClientRect();
-    return { hitH: r.height + 8, hitW: r.width + 4, after: hit.content !== "none", gap: Math.round(nav.top - tr.bottom), inColumn: tr.left >= 20 && tr.right <= 370 };
+    return { tall, wide: Math.round(r.width), gap: Math.round(nav.top - tr.bottom), asWide: Math.abs(tr.left - nav.left) < 1 && Math.abs(tr.right - nav.right) < 1 };
   });
-  ok("Undo is a 44px target, and the toast floats over the tab bar inside the column", box.hitH >= 44 && box.hitW >= 44 && box.after && box.gap >= 8 && box.inColumn, JSON.stringify(box));
-  await page.locator(".toast-action").click();
+  ok("Undo is a 44px target, and the strip stands on the tab bar, as wide as it is", box.tall >= 44 && box.wide >= 44 && box.gap === 0 && box.asWide, JSON.stringify(box));
+  await page.locator(".toast .key").click();
   await sleep(500);
   const back = await list(page, "learning");
   ok("Undo puts the swap back in its own place", back.join("|") === before.join("|"), `${back.join("|")} (was ${before.join("|")})`);
@@ -136,10 +133,10 @@ const toast = (page) =>
   await sleep(1500);
   await removeFromSheet(page, "landed");
   /* The swap comes off as its sheet goes, and the toast with it. */
-  await page.waitForFunction(() => document.querySelector(".toast-text")?.textContent === "landed removed", null, { timeout: 3000 }).catch(() => {});
+  await page.waitForFunction(() => document.querySelector(".toast-text")?.textContent === "“landed” is off the list", null, { timeout: 3000 }).catch(() => {});
   await sleep(100);
   const t = await toast(page);
-  ok("a second removal replaces the offer: one toast, the newest", (await page.locator(".toast").count()) === 1 && t?.text === "landed removed", JSON.stringify(t));
+  ok("a second removal replaces the offer: one toast, the newest", (await page.locator(".toast").count()) === 1 && t?.text === "“landed” is off the list", JSON.stringify(t));
   await sleep(4200);
   ok("still offered just short of six seconds", (await toast(page)) !== null);
   await sleep(2300);
@@ -164,8 +161,8 @@ const toast = (page) =>
   await page.waitForSelector(".toast");
   await sleep(700);
   const focused = await page.evaluate(() => {
-    const w = document.activeElement?.querySelector?.(".you-word");
-    return w ? [...w.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim() : document.activeElement?.tagName;
+    const w = document.activeElement?.querySelector?.(".say-swap > b");
+    return w ? w.textContent.trim() : document.activeElement?.tagName;
   });
   ok("the keyboard lands on the next row once the sheet has gone", focused === "heavy rain", String(focused));
   await page.keyboard.press("Control+z");
@@ -177,13 +174,15 @@ const toast = (page) =>
 // ---- 4. an undo never overtakes the removal it undoes ------------------------
 {
   const { context, page } = await open();
-  mode.removeDelay = 900;
+  mode.removeDelay = 1600;
   await removeFromSheet(page, "freezing");
   await page.waitForSelector(".toast");
-  await page.locator(".toast-action").click();
+  /* a key that has only just come up answers nobody (components/press/still.ts NEW_MS) */
+  await sleep(450);
+  await page.locator(".toast .key").click();
   await sleep(200);
-  ok("the swap is back on screen before the removal has answered", (await list(page, "learning")).includes("freezing"));
-  await sleep(1500);
+  ok("the swap is back on screen before the removal has answered", (await list(page, "learning")).includes("freezing") && wire.length === 1);
+  await sleep(2200);
   ok(
     "the put-back was sent after the removal landed, and the row is stored",
     wire.join(" | ") === `DELETE ${FREEZING} | POST ${FREEZING}` && savedWordsMode.rows.some((r) => r.id === FREEZING),
@@ -201,7 +200,7 @@ const toast = (page) =>
   const line = await page.locator("main [role='alert']").first().textContent().catch(() => "");
   ok(
     "a removal that fails puts the swap back and says so, with a retry",
-    (await list(page, "learning")).includes("freezing") && /freezing didn't come off the list\./.test(line ?? "") && /Try again/.test(line ?? ""),
+    (await list(page, "learning")).includes("freezing") && /“freezing” didn’t come off the list\./.test(line ?? "") && /Try again/.test(line ?? ""),
     String(line)
   );
   ok("and its offer is withdrawn", (await toast(page)) === null);
@@ -215,10 +214,10 @@ const toast = (page) =>
   await removeFromSheet(page, "freezing");
   await page.waitForSelector(".toast");
   await sleep(300);
-  await page.locator(".toast-action").click();
+  await page.locator(".toast .key").click();
   await sleep(800);
   const line = await page.locator("main [role='alert']").first().textContent().catch(() => "");
-  ok("an undo that fails takes the swap off again and says so", !(await list(page, "learning")).includes("freezing") && /freezing didn't come back\./.test(line ?? ""), String(line));
+  ok("an undo that fails takes the swap off again and says so", !(await list(page, "learning")).includes("freezing") && /“freezing” didn’t come back\./.test(line ?? ""), String(line));
   mode.restoreFails = false;
   await page.locator("main [role='alert'] button").first().click();
   await sleep(600);
@@ -234,11 +233,18 @@ const toast = (page) =>
   await sleep(500);
   const off = sayMode.written.filter((w) => /^c:/.test(w.swap ?? "")).pop();
   ok("a coach's pair comes off the list and its state says hidden", !(await list(page, "learning")).includes("heavy rain") && off?.hidden === true, JSON.stringify(off));
-  await page.locator(".toast-action").click();
+  await page.locator(".toast .key").click();
   await sleep(700);
   const on = sayMode.written.filter((w) => /^c:/.test(w.swap ?? "")).pop();
   ok("Undo shows it again, same place, its test day kept", (await list(page, "learning")).includes("heavy rain") && on?.hidden === false && on?.due === off?.due, JSON.stringify(on));
   ok("the coach's own row was never touched", !wire.some((w) => w.startsWith("DELETE") && !w.includes(FREEZING)));
+  /* taken off again, and left: the page may not write that table, so the server is asked, by name */
+  await removeFromSheet(page, "heavy rain");
+  await page.waitForSelector(".toast");
+  await sleep(1500);
+  ok("nothing is asked for while it can still be put back, or once it was", dropped.length === 0, JSON.stringify(dropped));
+  await sleep(5600);
+  ok("once it can't, the phrase itself is deleted", JSON.stringify(dropped) === JSON.stringify([[off.swap]]), JSON.stringify(dropped));
   await context.close();
 }
 

@@ -1,14 +1,15 @@
 import { weeklyTopic, type ColdTopic } from "./cold-topics";
 import { weekStart } from "./level";
 import { BOSS_XP_BASE, topicFromLessonId } from "./rep-config";
+import { spent } from "./spent";
 
 /**
  * Cold Topic's reading clock (D30). The boss screen counts the reading
- * down from it; the recording stops at its own limit. The card that
- * names the boss (Practice's stage, /boss's) says neither since #486
- * (Timothy, 16 Nov: "they don't need to know any time frame"): the
- * clock runs where the clock is. (A Next.js page may export only its
- * own fields, so this lives here rather than in app/boss/page.tsx.)
+ * down from it; the recording stops at its own limit. Where the boss is
+ * named it says neither (Timothy, 16 Nov: "they don't need to know any
+ * time frame"): the clock runs where the clock is. (A Next.js page may
+ * export only its own fields, so this lives here rather than in
+ * app/boss/page.tsx.)
  *
  * 90 seconds (the games plan, item 16). Four minutes of clock stood
  * over four bullets read in about 20 seconds, and pushed the boss past
@@ -18,9 +19,8 @@ import { BOSS_XP_BASE, topicFromLessonId } from "./rep-config";
 export const BOSS_RESEARCH_SECONDS = 90;
 
 /**
- * The one line the boss card keeps (#486): a week already taken says
- * so, in sage, because it is earned. No countdown ("6 days left" went
- * with the time frame), and nothing while the week is open.
+ * A week already taken says so, in green, because it is earned. No
+ * countdown, and nothing while the week is open.
  */
 export const BOSS_DONE_LINE = "Done this week";
 
@@ -77,27 +77,31 @@ function takesIn<T extends BossTakeRow>(rows: readonly T[], from: Date, to: Date
  * A take too short to score (or one with no score for any other reason)
  * never takes the week (P3, the premium-states plan's L1-08): it read
  * "the first scored, else the first", so a 9-second boss take spent a
- * free week and put "Done this week" on Today's row, Practice's stage
+ * free week and put "Done this week" on Today's row, Games' key
  * and /boss's lock for a take with no score. Every caller reads the
  * week through here, so they all follow; lib/games-log.ts keeps its own
  * rule for which take its row shows.
+ *
+ * One they have deleted since (lib/spent.ts) took the week all the same. It
+ * comes with its topic and no `id`, because there is nothing left to open.
  */
 export function takeThisWeek<T extends BossTakeRow>(
   rows: readonly T[],
   now: Date = new Date()
 ): T | null {
   const monday = weekStart(now);
-  const inWeek = takesIn(rows, monday, addWeeks(monday, 1));
-  return inWeek.find((r) => r.ethos_index !== null) ?? null;
+  const next = addWeeks(monday, 1);
+  const inWeek = takesIn(rows, monday, next);
+  return inWeek.find((r) => r.ethos_index !== null) ?? takesIn(spent() as unknown as T[], monday, next)[0] ?? null;
 }
 
 /**
- * The topic the boss's card names this week (#494 review): the one the
+ * The topic the boss is named with this week (#494 review): the one the
  * week's take stored (`boss:<id>`) once it is taken, else the week's own
  * (`weeklyTopic`). Spin and Pick a topic take another than the week's,
  * and "Done this week" under the week's topic then named a take the Log's
  * row, which reads the stored topic, says was on something else.
- * Practice's stage, Today's tile and a spent week's /boss read it. Rows
+ * Games' key, Today and a spent week's /boss read it. Rows
  * unread (null) are the week's own topic.
  */
 export function bossCardTopic(rows: readonly BossTakeRow[] | null, now: Date = new Date()): ColdTopic {

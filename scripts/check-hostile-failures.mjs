@@ -6,18 +6,29 @@
  * thing that can work now, and a person to email; never the network's
  * own words ("Failed to fetch").
  *
- *   hostile-offline   Hostile Q&A's take sent with no connection: "Not
- *                     sent", the claim still the title, the take still on
- *                     the screen, no "Failed to fetch", Send it again
- *                     aria-disabled and saying it waits for a connection;
- *                     back online, Send it again sends the same take once
- *                     and the round goes on
- *   hostile-500       the take answered with a 500: the server's failure
+ *   hostile-offline   Hostile Q&A's opening sent with no connection: it is
+ *                     "Not sent yet" and only here, playable, the key down and
+ *                     saying it waits for a connection; back online it goes
+ *                     by itself, the same recording, once, and the round goes on
+ *   hostile-500       the opening answered with a 500: the server's failure
  *                     in words, Send it again live, Email us a mailto, and
- *                     Record a new take
+ *                     Record a new one
  *   hostile-verdict   the verdict answered with a 500: "The verdict didn't
- *                     come back", the answers still there; Get the verdict
- *                     posts phase=verdict, and no answer is sent again
+ *                     come back"; Get the verdict posts phase=verdict, and no
+ *                     answer is sent again
+ *   hostile-capped    turned away for a round this phone had not counted: he
+ *                     says so, the recording is still here and plays, and
+ *                     leaving asks first
+ *   hostile-leave     the way out while the mic is hot: it asks, the recorder
+ *                     waits, Keep talking goes on with the same recording, and
+ *                     Leave sends nothing
+ *   hidden-mic        thought better of it while the phone is still opening its mic
+ *                     (the way out in Hostile Q&A, Show me in Say it better's test):
+ *                     it is let go as it opens, and nobody is recorded behind a sheet
+ *                     or an answer. lib/use-take.test.ts has every other moment
+ *   taken-away        the phone put away while the sheet asks whether they are
+ *                     leaving, in both: what it said would go has gone, the sheet
+ *                     with it, and nothing is sent
  *   signin            an auth 500 and no connection on /signin and /signup
  *                     say Ethos's lines, and a failure it can't name says
  *                     the default line with "email us" as a mailto
@@ -38,8 +49,11 @@
  *
  * ONLY=hostile-offline,signin runs a subset.
  */
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
+import { byEmail } from "./auth-form.mjs";
 import * as F from "./look-fixtures.mjs";
+import { playwright } from "./phone.mjs";
+import { VOICE, mic } from "./voice.mjs";
+const { chromium } = await playwright();
 
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3124";
 if (/speakethos\.com/.test(BASE)) throw new Error("never production");
@@ -58,7 +72,7 @@ const straight = (s) => (s ?? "").replace(/[‘’]/g, "'").replace(/\s+/g, " ")
 const RAW = /failed to fetch|load failed|networkerror|database error|upstream|gotrue/i;
 
 const browser = await chromium.launch({
-  args: ["--font-render-hinting=none", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"],
+  args: ["--font-render-hinting=none", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required", mic(VOICE)],
 });
 
 async function open({ signedOut = false } = {}) {
@@ -111,96 +125,94 @@ const VERDICT = {
   composed: { score: 68, citedMoment: "a 1.4s pause before your second answer", improve: "Hold the pause, then speak." },
   coachLine: "You held the claim. The second answer dodged the question.",
 };
-const turn = (n) => ({ transcript: "Remote work makes teams worse because teams lose the hallway conversation.", fillersPerMin: 3, midSentencePauses: 1, question: QUESTIONS[n] ?? null, finished: !QUESTIONS[n] });
+const turn = (n) => ({ transcript: "Remote work makes teams worse because teams lose the hallway conversation.", fillersPerMin: 3, midSentencePauses: 1, wordCount: 40, question: QUESTIONS[n] ?? null, finished: !QUESTIONS[n] });
 
-/** Record for a moment and stop: the take or an answer. */
-async function record(page, label, ms = 1600) {
-  await page.getByRole("button", { name: label }).click({ timeout: 15000 });
-  await page.getByRole("button", { name: /^Done/ }).waitFor({ timeout: 10000 });
-  await sleep(ms);
-  await page.getByRole("button", { name: /^Done/ }).click();
+const START = 'main button[data-record="start"]:not([aria-disabled])';
+const STOP = 'main button[data-record="stop"]';
+const KEPT = "main [data-take-outcome]";
+const TAP = "main [data-take-tap]";
+/** On the first screen, with a side taken. */
+async function lobby(page) {
+  await page.goto(`${BASE}/hostile`);
+  await page.getByRole("radio", { name: "For", exact: true }).click({ timeout: 40000 });
+  await page.waitForSelector(START, { timeout: 10000 });
 }
-
-const retry = (page) => page.locator('[data-look="hostile-retry"]');
+/** Talk for a moment and stop: the opening or an answer. */
+async function record(page, ms = 2200, before = async () => {}) {
+  await page.click(START, { timeout: 20000 });
+  await page.waitForSelector(STOP, { timeout: 15000 });
+  await sleep(ms);
+  await before();
+  await page.click(STOP);
+}
+/** The one key at the foot. A key that has only just come up takes no press (components/press/Key.tsx), so a finger waits for it. */
+const press = async (page) => { await sleep(700); await page.click(TAP); };
+const tapOf = async (page) => ({ down: (await page.locator(TAP).getAttribute("aria-disabled")) === "true", words: straight(await page.locator(TAP).innerText()) });
+const heard = (page) => page.evaluate(() => ({ focus: `${document.activeElement?.tagName}:${(document.activeElement?.textContent ?? "").trim()}`, said: document.querySelector("[data-hostile-said]")?.textContent ?? "" })).then((h) => ({ focus: straight(h.focus), said: straight(h.said) }));
+const asked = (page, n) => page.waitForFunction((q) => (document.querySelector("main h1")?.textContent ?? "").replace(/[‘’]/g, "'").includes(q), QUESTIONS[n].question, { timeout: 15000 }).then(() => true, () => false);
+const of = (posts, phase) => posts.filter((p) => p.phase === phase);
 
 // ---------------------------------------------------------------------------
-// Hostile Q&A: the take sent with no connection
+// Hostile Q&A: the opening sent with no connection
 
 if (want("hostile-offline")) {
-  const what = "hostile, offline at Send";
+  const what = "hostile, offline at Stop";
   const { context, page, errors } = await open();
   let down = false;
-  // Every take answered with the first question: the aborted send counts as a post too.
   const posts = await hostileServer(context, (route) => (down ? route.abort("internetdisconnected") : route.fulfill(F.json(turn(0)))));
-  await page.goto(`${BASE}/hostile`);
-  await sleep(2000);
-  // The claim on the lobby's card: the failure keeps it as the screen's title.
-  const claim = straight(await page.locator('section[aria-label="The claim"] .text-title').first().innerText());
-  await page.getByRole("button", { name: /Record my take/ }).click({ timeout: 15000 });
-  await page.getByRole("button", { name: /^Done/ }).waitFor({ timeout: 10000 });
-  await sleep(2200);
-  // The connection goes while the take is recorded, so its send never leaves.
-  down = true;
-  await context.setOffline(true);
-  await page.getByRole("button", { name: /^Done/ }).click();
-  await page.waitForSelector('[data-look="hostile-failure"]', { timeout: 10000 }).catch(() => {});
+  await lobby(page);
+  // The connection goes while they talk, so what they said never leaves.
+  await record(page, 2200, async () => { down = true; await context.setOffline(true); });
+  await page.waitForSelector(KEPT, { timeout: 40000 }).catch(() => {});
   const text = await mainText(page);
-  ok(`${what}: "Not sent"`, /Not sent/.test(text), text.slice(0, 200));
-  ok(`${what}: the claim stays the screen's title`, straight(await page.locator("main h1").first().innerText().catch(() => "")) === claim, claim);
-  ok(`${what}: says it is offline and that the take is still here`, text.includes("You're offline. Your take is still on this screen, so send it again once you're back."), text.slice(0, 240));
+  ok(`${what}: it has not gone, and is nowhere else: it says both`, /Not sent yet/.test(text) && /It's only on this screen, so keep it open\. It sends when you're back online\./.test(text), text.slice(0, 200));
   ok(`${what}: never the network's words`, !RAW.test(text), (text.match(RAW) ?? [""])[0]);
-  const held = straight(await page.locator('[data-look="hostile-held"] [data-take-panel]').innerText().catch(() => ""));
-  ok(`${what}: the take, kept, as the recorder holds one: "Recorded", its length, Play`, /^RECORDED \d:\d\d Play$/i.test(held), held);
-  const r = retry(page);
-  ok(`${what}: Send it again is aria-disabled and says it waits for a connection`, (await r.getAttribute("aria-disabled")) === "true" && straight(await r.innerText()) === "Waiting for a connection", straight(await r.innerText()));
-  ok(`${what}: the waiting tap is the recorder's waiting shape (bordered, never the ink fill)`, await r.evaluate((b) => !b.classList.contains("tap") && b.classList.contains("border")));
-  const a11y = await page.evaluate(() => ({ focus: document.activeElement?.tagName + ":" + (document.activeElement?.textContent ?? "").trim(), said: document.querySelector("[data-hostile-said]")?.textContent ?? "" }));
-  ok(`${what}: the focus on "Not sent", and the failure said in the live region`, a11y.focus === "H2:Not sent" && a11y.said.startsWith("Not sent. You're offline."), JSON.stringify(a11y));
-  ok(`${what}: offline, nobody is offered by email for what is the phone's`, (await page.locator('[data-look="hostile-email"]').count()) === 0);
-  ok(`${what}: Record a new take is there`, straight(await page.locator('[data-look="hostile-again"]').innerText().catch(() => "")) === "Record a new take");
+  ok(`${what}: it is still here to play`, (await page.locator("main [data-play-take]").count()) === 1);
+  let tap = await tapOf(page);
+  ok(`${what}: the key is down and says it waits for a connection`, tap.down && tap.words === "Waiting for a connection", JSON.stringify(tap));
+  const a11y = await heard(page);
+  ok(`${what}: the focus on what happened, and it is said in the live region`, a11y.focus === "H1:Not sent yet" && a11y.said.startsWith("Not sent yet. It's only on this screen"), JSON.stringify(a11y));
+  ok(`${what}: offline, nobody is offered by email for what is the phone's`, (await page.locator('main a[href^="mailto:"]').count()) === 0);
+  ok(`${what}: Record a new one is there`, straight(await page.locator("main [data-take-links]").innerText().catch(() => "")) === "Record a new one");
   const sentBefore = posts.length;
-  await r.click({ timeout: 3000 }).catch(() => {});
+  await page.locator(TAP).click({ timeout: 3000, force: true }).catch(() => {});
   await sleep(600);
-  ok(`${what}: a tap while offline sends nothing`, posts.length === sentBefore, `${posts.length - sentBefore} sent`);
-  // Back online: the tap is live again, and sends the same take, once.
-  await context.setOffline(false);
+  ok(`${what}: a press while offline sends nothing`, posts.length === sentBefore, `${posts.length - sentBefore} sent`);
+  // Back online it goes by itself: the same recording, once.
+  const size = of(posts, "question").at(-1)?.size ?? null;
   down = false;
-  await sleep(500);
-  ok(`${what}: back online, Send it again is live`, (await r.getAttribute("aria-disabled")) === null && straight(await r.innerText()) === "Send it again", straight(await r.innerText()));
-  const before = posts.filter((p) => p.phase === "question").length;
-  const size = posts.filter((p) => p.phase === "question").at(-1)?.size ?? null;
-  await r.click({ timeout: 3000 });
-  await page.getByText(QUESTIONS[0].question).first().waitFor({ timeout: 10000 }).catch(() => {});
-  const after = posts.filter((p) => p.phase === "question");
-  ok(`${what}: Send it again sends the take once more, and the round goes on`, after.length === before + 1 && (size === null || Math.abs(after.at(-1).size - size) < 64) && (await page.getByText(QUESTIONS[0].question).count()) > 0, `${after.length - before} sent`);
+  await context.setOffline(false);
+  const on = await asked(page, 0);
+  await sleep(1200);
+  const after = of(posts, "question");
+  ok(`${what}: back online it goes by itself, once, and the round goes on`, on && after.length === sentBefore + 1 && (size === null || Math.abs(after.at(-1).size - size) < 64), `${after.length - sentBefore} sent`);
   ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
   await context.close();
 }
 
 // ---------------------------------------------------------------------------
-// Hostile Q&A: the take answered with a 500
+// Hostile Q&A: the opening answered with a 500
 
 if (want("hostile-500")) {
-  const what = "hostile, a 500 at Send";
+  const what = "hostile, a 500 at Stop";
   const { context, page, errors } = await open();
   let fail = true;
-  const posts = await hostileServer(context, (route, phase, n) => (fail ? route.fulfill(F.json({ error: "Transcription failed." }, 500)) : route.fulfill(F.json(turn(0)))));
-  await page.goto(`${BASE}/hostile`);
-  await sleep(2000);
-  await record(page, /Record my take/);
-  await page.waitForSelector('[data-look="hostile-failure"]', { timeout: 10000 }).catch(() => {});
+  const posts = await hostileServer(context, (route) => (fail ? route.fulfill(F.json({ error: "Transcription failed." }, 500)) : route.fulfill(F.json(turn(0)))));
+  await lobby(page);
+  await record(page);
+  await page.waitForSelector(KEPT, { timeout: 30000 }).catch(() => {});
   const text = await mainText(page);
-  ok(`${what}: "Not sent", and the server's failure in Ethos's words: it answered, so it failed`, text.includes("Not sent") && text.includes("Ethos's server failed. Send it again, or record a new take."), text.slice(0, 240));
-  const a11y = await page.evaluate(() => ({ focus: document.activeElement?.tagName + ":" + (document.activeElement?.textContent ?? "").trim(), said: document.querySelector("[data-hostile-said]")?.textContent ?? "" }));
-  ok(`${what}: the focus on its title, and said once in the live region`, a11y.focus === "H2:Not sent" && a11y.said === "Not sent. Ethos's server failed. Send it again, or record a new take.", JSON.stringify(a11y));
+  ok(`${what}: not sent, only on this screen, and it is the server that failed`, text.includes("Not sent yet") && text.includes("The scoring server failed once. It's only on this screen, so keep it open and send it again."), text.slice(0, 240));
+  const a11y = await heard(page);
+  ok(`${what}: the focus on what happened, and it is said once in the live region`, a11y.focus === "H1:Not sent yet" && a11y.said.startsWith("Not sent yet. The scoring server failed once."), JSON.stringify(a11y));
   ok(`${what}: never the server's own words`, !/Transcription failed/.test(text) && !RAW.test(text));
-  const mail = await page.locator('[data-look="hostile-email"]').getAttribute("href").catch(() => null);
+  const mail = await page.locator('main a[href^="mailto:"]').getAttribute("href").catch(() => null);
   ok(`${what}: Email us, a mail to Ethos that says where it came from`, !!mail && mail.startsWith("mailto:hello@speakethos.com?") && decodeURIComponent(mail).includes("Hostile Q&A, not sent"), mail ?? "(none)");
-  ok(`${what}: Send it again is live`, (await retry(page).getAttribute("aria-disabled")) === null && straight(await retry(page).innerText()) === "Send it again");
+  const tap = await tapOf(page);
+  ok(`${what}: Send it again is live`, !tap.down && tap.words === "Send it again", JSON.stringify(tap));
   fail = false;
-  await retry(page).click({ timeout: 3000 });
-  await page.getByText(QUESTIONS[0].question).first().waitFor({ timeout: 10000 }).catch(() => {});
-  ok(`${what}: Send it again goes through once the server answers`, posts.filter((p) => p.phase === "question").length === 2 && (await page.getByText(QUESTIONS[0].question).count()) > 0);
+  await press(page);
+  ok(`${what}: Send it again goes through once the server answers`, (await asked(page, 0)) && of(posts, "question").length === 2, `${of(posts, "question").length} sent`);
   ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
   await context.close();
 }
@@ -213,38 +225,193 @@ if (want("hostile-verdict")) {
   const { context, page, errors } = await open();
   let verdictDown = true;
   const posts = await hostileServer(context, (route, phase, n) => {
-    if (phase === "verdict") return verdictDown ? route.fulfill(F.json({ error: "The verdict didn't come back. The answers were still real practice." }, 500)) : route.fulfill(F.json({ verdict: VERDICT }));
+    if (phase === "verdict") return verdictDown ? route.fulfill(F.json({ error: "The verdict didn’t come back. The answers were still real practice." }, 500)) : route.fulfill(F.json({ verdict: VERDICT }));
     return route.fulfill(F.json(turn(n - 1)));
   });
-  await page.goto(`${BASE}/hostile`);
-  await sleep(2000);
-  await record(page, /Record my take/);
-  await page.getByRole("button", { name: /Record my answer/ }).waitFor({ timeout: 15000 });
-  await record(page, /Record my answer/);
-  await page.getByText(QUESTIONS[1].question).first().waitFor({ timeout: 15000 }).catch(() => {});
-  await record(page, /Record my answer/);
-  await page.waitForSelector('[data-look="hostile-failure"]', { timeout: 15000 }).catch(() => {});
+  await lobby(page);
+  await record(page);
+  await asked(page, 0);
+  await record(page);
+  await asked(page, 1);
+  await record(page);
+  await page.waitForSelector(KEPT, { timeout: 40000 }).catch(() => {});
   const text = await mainText(page);
-  ok(`${what}: "The verdict didn't come back"`, text.includes("The verdict didn't come back"), text.slice(0, 200));
-  ok(`${what}: the answers are still on the screen, and it says so`, text.includes("Your answers are still on this screen.") && /Your take \d:\d\d.*Answer 1 \d:\d\d.*Answer 2 \d:\d\d/i.test(straight(await page.locator('[data-look="hostile-held"]').innerText().catch(() => ""))), straight(await page.locator('[data-look="hostile-held"]').innerText().catch(() => "")));
-  const vfocus = await page.evaluate(() => document.activeElement?.tagName + ":" + (document.activeElement?.textContent ?? "").trim());
-  ok(`${what}: the focus on its title`, vfocus === "H2:The verdict didn't come back", vfocus);
+  ok(`${what}: "The verdict didn't come back", and everything they said is still here`, text.includes("The verdict didn't come back") && text.includes("Your opening and both answers are still on this screen."), text.slice(0, 200));
+  const a11y = await heard(page);
+  ok(`${what}: the focus on its title`, a11y.focus === "H1:The verdict didn't come back", a11y.focus);
   ok(`${what}: never the server's words, nor the network's`, !/real practice/.test(text) && !RAW.test(text));
-  const mail = await page.locator('[data-look="hostile-email"]').getAttribute("href").catch(() => null);
+  const mail = await page.locator('main a[href^="mailto:"]').getAttribute("href").catch(() => null);
   ok(`${what}: Email us, from the verdict`, !!mail && decodeURIComponent(mail).includes("Hostile Q&A, verdict"), mail ?? "(none)");
-  ok(`${what}: no new recording offered: the answers stand`, (await page.locator('[data-look="hostile-again"]').count()) === 0);
-  ok(`${what}: the one tap is Get the verdict`, straight(await retry(page).innerText()) === "Get the verdict");
-  const questionsBefore = posts.filter((p) => p.phase === "question").length;
-  const verdictsBefore = posts.filter((p) => p.phase === "verdict").length;
+  ok(`${what}: no new recording offered: the answers stand`, (await page.locator("main [data-take-links]").count()) === 0);
+  const tap = await tapOf(page);
+  ok(`${what}: the one key is Get the verdict`, !tap.down && tap.words === "Get the verdict", JSON.stringify(tap));
+  const [questionsBefore, verdictsBefore] = [of(posts, "question").length, of(posts, "verdict").length];
   verdictDown = false;
-  await retry(page).click({ timeout: 3000 });
-  await page.getByText("The verdict").first().waitFor({ timeout: 15000 }).catch(() => {});
-  await sleep(800);
-  ok(`${what}: Get the verdict posts phase=verdict, once`, posts.filter((p) => p.phase === "verdict").length === verdictsBefore + 1, posts.map((p) => p.phase).join(","));
-  ok(`${what}: no answer is sent again (the round counts once)`, posts.filter((p) => p.phase === "question").length === questionsBefore, `${posts.filter((p) => p.phase === "question").length} vs ${questionsBefore}`);
-  ok(`${what}: the verdict lands`, (await page.locator("main", { hasText: "Held the claim" }).count()) + (await page.locator("main", { hasText: "The verdict" }).count()) > 0);
+  await press(page);
+  await page.waitForSelector("main [data-verdict]", { timeout: 20000 }).catch(() => {});
+  ok(`${what}: Get the verdict posts phase=verdict, once`, of(posts, "verdict").length === verdictsBefore + 1, posts.map((p) => p.phase).join(","));
+  ok(`${what}: no answer is sent again (the round counts once)`, of(posts, "question").length === questionsBefore && questionsBefore === 3, `${of(posts, "question").length} vs ${questionsBefore}`);
+  ok(`${what}: the verdict lands`, (await page.locator('main [data-verdict="held"]').count()) === 1);
   ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
   await context.close();
+}
+
+// ---------------------------------------------------------------------------
+// Hostile Q&A: turned away for a round this phone had not counted
+
+if (want("hostile-capped")) {
+  const what = "hostile, turned away";
+  const { context, page, errors } = await open();
+  const posts = await hostileServer(context, (route) => route.fulfill(F.json({ capped: true, error: "All 3 free rounds are used. The next one opens within 15 hours.", retryAfterS: 54_000 }, 429)));
+  await lobby(page);
+  await record(page);
+  await page.waitForSelector("main [data-kind='spent']", { timeout: 30000 }).catch(() => {});
+  const text = await mainText(page);
+  ok(`${what}: he says so, and when the next one opens`, /3 rounds down\./.test(text) && /Next round (tomorrow )?at \d/.test(text), text.slice(0, 200));
+  ok(`${what}: what they said is still here, and it plays`, /Keep this screen open and I'll hear it/.test(text) && (await page.locator("main [data-play-take]").count()) === 1);
+  ok(`${what}: nothing can be recorded until then`, (await page.locator(START).count()) === 0 && (await page.locator('main button[data-record="start"]').getAttribute("aria-disabled")) === "true");
+  ok(`${what}: it was sent once`, posts.length === 1, `${posts.length} sent`);
+  await page.locator("main .flow-bar button, main button[aria-label^='Back to'], main button[aria-label='Leave']").first().click();
+  ok(`${what}: leaving asks first, because it is nowhere else`, await page.waitForSelector("[data-leave-sheet]", { timeout: 5000 }).then(async (el) => /only on this screen/.test(straight(await el.innerText())), () => false));
+  ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+  await context.close();
+}
+
+// ---------------------------------------------------------------------------
+// Hostile Q&A: the way out while the mic is hot
+
+if (want("hostile-leave")) {
+  const what = "hostile, leaving while they talk";
+  const { context, page, errors } = await open();
+  await context.addInitScript(() => {
+    window.__recorders = [];
+    const Real = window.MediaRecorder;
+    window.MediaRecorder = class extends Real { constructor(...a) { super(...a); window.__recorders.push(this); } };
+  });
+  const posts = await hostileServer(context, (route) => route.fulfill(F.json(turn(0))));
+  await lobby(page);
+  await page.click(START);
+  await page.waitForSelector(STOP, { timeout: 15000 });
+  await sleep(2600);
+  const state = () => page.evaluate(() => window.__recorders.map((r) => r.state).join());
+  await page.click('main button[aria-label="Leave"]');
+  const sheet = await page.waitForSelector("[data-leave-sheet]", { timeout: 5000 }).catch(() => null);
+  ok(`${what}: it asks, and the recorder waits`, !!sheet && (await state()) === "paused", await state());
+  ok(`${what}: it says what goes`, /This recording goes\./.test(straight(await sheet?.innerText())), straight(await sheet?.innerText()));
+  await sleep(1200);
+  const clock = () => page.locator("main [data-clock]").innerText();
+  const [then] = [await clock()];
+  await page.getByRole("button", { name: "Keep talking" }).click();
+  await sleep(500);
+  ok(`${what}: Keep talking goes on with the same recording`, (await state()) === "recording" && (await page.locator(STOP).count()) === 1, await state());
+  ok(`${what}: and its clock did not run while it waited`, Number((await clock()).split(":")[1]) - Number(then.split(":")[1]) <= 1, `${then} to ${await clock()}`);
+  await sleep(700);
+  await page.click('main button[aria-label="Leave"]');
+  await page.locator("[data-leave]").click({ timeout: 5000 });
+  await page.waitForURL((u) => !/\/hostile/.test(u.pathname), { timeout: 20000 }).catch(() => {});
+  ok(`${what}: Leave leaves, and nothing was sent`, !/\/hostile/.test(page.url()) && posts.length === 0, `${page.url()}, ${posts.length} sent`);
+  ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+  await context.close();
+}
+
+// ---------------------------------------------------------------------------
+// The mic, and somebody who has changed their mind
+
+/** Say it better's test, on its first sentence. */
+async function sayTest(page) {
+  Object.assign(F.sayMode, { on: true, dry: false, empty: false, table: "ok", written: [] });
+  F.savedWordsMode.rows = F.SAY_SAVED.map((r) => ({ ...r }));
+  await page.goto(`${BASE}/say/test`);
+  await page.waitForSelector("[data-say-sentence]", { timeout: 40000 });
+  await page.waitForSelector(START, { timeout: 10000 });
+  await sleep(900);
+}
+/** Every mic this page is given, and how long the phone takes over it. */
+const watchMic = (context) => context.addInitScript(() => {
+  window.__mics = []; window.__slow = 0;
+  const real = navigator.mediaDevices.getUserMedia.bind(navigator.mediaDevices);
+  navigator.mediaDevices.getUserMedia = async (c) => { await new Promise((r) => setTimeout(r, window.__slow)); const s = await real(c); window.__mics.push(...s.getTracks()); return s; };
+});
+const openMics = (page) => page.evaluate(() => window.__mics.filter((t) => t.readyState === "live").length);
+/** what a sheet says, or nothing once it has gone */
+const wordsOf = async (el) => straight(await el?.innerText().catch(() => ""));
+const slowly = (page) => page.evaluate(() => { window.__slow = 1200; });
+
+if (want("hidden-mic")) {
+  {
+    const what = "hostile, the cross while the phone opens its mic";
+    const { context, page, errors } = await open();
+    await watchMic(context);
+    const posts = await hostileServer(context, (route) => route.fulfill(F.json(turn(0))));
+    await lobby(page);
+    await record(page);
+    await asked(page, 0);
+    await sleep(900);
+    await slowly(page);
+    await page.click(START);
+    await sleep(300);
+    await page.click('main button[aria-label="Leave"]');
+    const sheet = await page.waitForSelector("[data-leave-sheet]", { timeout: 5000 }).catch(() => null);
+    const said = await wordsOf(sheet);
+    await sleep(2200);
+    ok(`${what}: it asks, and nothing is open behind the sheet`, !!sheet && (await openMics(page)) === 0 && (await page.locator(STOP).count()) === 0, `${await openMics(page)} open`);
+    ok(`${what}: and the sheet goes on saying what it said`, (await wordsOf(sheet)) === said && /Stay/.test(said), said);
+    ok(`${what}: only the opening was sent`, posts.length === 1, `${posts.length} sent`);
+    ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+    await context.close();
+  }
+  {
+    const what = "say it better, Show me while the phone opens its mic";
+    const { context, page, errors } = await open();
+    await watchMic(context);
+    const posts = [];
+    await context.route("**/api/say", (r) => { posts.push(1); return r.fulfill(F.json({ heard: false, old: false, text: "nobody", at: null })); });
+    await sayTest(page);
+    await slowly(page);
+    await page.click(START);
+    await sleep(300);
+    await page.getByRole("button", { name: "Show me" }).click();
+    await sleep(2200);
+    ok(`${what}: the answer is up, and nothing is open behind it`, (await page.locator('[data-say-result="shown"]').count()) === 1 && (await openMics(page)) === 0, `${await openMics(page)} open`);
+    await page.getByRole("button", { name: "Next one" }).click();
+    await sleep(1200);
+    ok(`${what}: the next one waits to be asked`, (await page.locator(START).count()) === 1 && (await openMics(page)) === 0 && posts.length === 0, `${await openMics(page)} open, ${posts.length} sent`);
+    ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+    await context.close();
+  }
+}
+
+if (want("taken-away")) {
+  const away = (page) => page.evaluate(() => { Object.defineProperty(document, "visibilityState", { configurable: true, get: () => "hidden" }); document.dispatchEvent(new Event("visibilitychange")); });
+  const back = (page) => page.evaluate(() => { delete document.visibilityState; document.dispatchEvent(new Event("visibilitychange")); });
+  const rooms = {
+    "hostile": { enter: lobby, api: "**/api/hostile", cross: 'main button[aria-label="Leave"]', says: "This recording goes. You keep the round.", then: /Stopped at 0:0\d.*Nothing was sent, and you keep the round\./ },
+    "say it better": { enter: sayTest, api: "**/api/say", cross: 'main button[aria-label="Leave"]', says: "Nothing you say here is kept, so this one goes. It'll be here when you're back.", then: /The mic cut out.*That one doesn't count\. Say it again\./ },
+  };
+  for (const [name, room] of Object.entries(rooms)) {
+    const what = `${name}, the phone put away under the sheet`;
+    const { context, page, errors } = await open();
+    await watchMic(context);
+    const posts = [];
+    await context.route(room.api, (r) => { posts.push(1); return r.fulfill(F.json({ ...turn(0), heard: false, old: false, text: "x", at: null })); });
+    await room.enter(page);
+    await page.click(START);
+    await page.waitForSelector(STOP, { timeout: 15000 });
+    await sleep(3200);
+    await page.click(room.cross);
+    const sheet = await page.waitForSelector("[data-leave-sheet]", { timeout: 5000 }).catch(() => null);
+    ok(`${what}: it says what goes`, (await wordsOf(sheet)).includes(room.says), await wordsOf(sheet));
+    await away(page);
+    await sleep(1200);
+    await back(page);
+    await sleep(900);
+    ok(`${what}: it has gone, the sheet with it, and the mic is let go`, (await page.locator("[data-leave-sheet]").count()) === 0 && (await openMics(page)) === 0, `${await openMics(page)} open`);
+    ok(`${what}: nothing was sent`, posts.length === 0, `${posts.length} sent`);
+    const text = await mainText(page);
+    ok(`${what}: and it says so, with Record ready`, room.then.test(text) && (await page.locator(START).count()) === 1, text.slice(0, 220));
+    ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
+    await context.close();
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -252,7 +419,7 @@ if (want("hostile-verdict")) {
 
 if (want("signin")) {
   const fill = async (page) => {
-    await page.locator('input[type="email"]').first().fill("tim@example.com");
+    await (await byEmail(page)).fill("tim@example.com");
     const pw = page.locator('input[type="password"]').first();
     if (await pw.count()) await pw.fill("a long enough password 1");
   };
@@ -325,7 +492,7 @@ if (want("reads")) {
     await page.goto(`${BASE}/settings`);
     await page.waitForSelector('[data-look="settings-name-unknown"]', { timeout: 10000 }).catch(() => {});
     const slot = straight(await page.locator('[data-look="settings-profile"]').innerText().catch(() => ""));
-    ok(`${what}: "Name didn't load", never "Add your name"`, slot.includes("Name didn't load") && !slot.includes("Add your name"), slot);
+    ok(`${what}: "Didn’t load", never "Add your name"`, /Profile\s*Didn't load/.test(slot) && !slot.includes("Add your name"), slot);
     const href = await page.locator('[data-look="settings-profile"]').getAttribute("href");
     ok(`${what}: the row still opens Profile`, href === "/settings/profile", href ?? "");
     ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
@@ -337,16 +504,16 @@ if (want("reads")) {
     let down = true;
     await context.route(/supabase\.local\/rest\/v1\/profiles/, (r) => (down ? r.fulfill({ status: 500, headers: F.cors, body: "{}" }) : r.fallback()));
     await page.goto(`${BASE}/settings/profile`);
-    await page.getByText("Your profile didn't load.").waitFor({ timeout: 12000 }).catch(() => {});
+    await page.getByText("Your profile didn’t load.").waitFor({ timeout: 12000 }).catch(() => {});
     const field = page.locator('input[name="displayName"]');
-    ok(`${what}: the name field is shut, empty, and drawn as unknown, never the placeholder nor a dash`, (await field.isDisabled()) && (await field.inputValue()) === "" && !(await field.getAttribute("placeholder")) && (await page.locator('[data-unknown][aria-label="Name didn\'t load"]').count()) === 1, `${await field.inputValue()} / ${await field.getAttribute("placeholder")}`);
+    ok(`${what}: the name field is shut, empty, and drawn as unknown, never the placeholder nor a dash`, (await field.isDisabled()) && (await field.inputValue()) === "" && !(await field.getAttribute("placeholder")) && (await page.locator('[data-unknown][aria-label="Name didn’t load"]').count()) === 1, `${await field.inputValue()} / ${await field.getAttribute("placeholder")}`);
     const goal = await page.locator('main a:has-text("Goal") [data-unknown]').getAttribute("aria-label").catch(() => null);
-    ok(`${what}: Goal is drawn as unknown, named "Goal didn't load", never a dash`, goal === "Goal didn't load" && !/—/.test(await mainText(page)), String(goal));
-    ok(`${what}: "Your profile didn't load." with Try again`, (await page.locator('[role="alert"]', { hasText: "Your profile didn't load." }).count()) === 1 && (await page.getByRole("button", { name: "Try again" }).count()) === 1);
+    ok(`${what}: Goal is drawn as unknown, named "Goal didn’t load", never a dash`, goal === "Goal didn’t load" && !/—/.test(await mainText(page)), String(goal));
+    ok(`${what}: "Your profile didn’t load." with Try again`, (await page.locator('[role="alert"]', { hasText: "Your profile didn’t load." }).count()) === 1 && (await page.getByRole("button", { name: "Try again" }).count()) === 1);
     down = false;
     await page.getByRole("button", { name: "Try again" }).click();
     await sleep(1500);
-    ok(`${what}: Try again reads it afresh, and the field opens`, !(await field.isDisabled()) && (await page.locator("[data-unknown]").count()) === 0 && (await page.getByText("Your profile didn't load.").count()) === 0, await field.inputValue());
+    ok(`${what}: Try again reads it afresh, and the field opens`, !(await field.isDisabled()) && (await page.locator("[data-unknown]").count()) === 0 && (await page.getByText("Your profile didn’t load.").count()) === 0, await field.inputValue());
     ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
     await context.close();
   }

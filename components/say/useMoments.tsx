@@ -4,32 +4,46 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import { setAudioSession } from "@/lib/audio-session";
 import { repAudioUrl } from "@/lib/client-data";
 import { hushOthers, shouldStop } from "@/components/TakeAudio";
+import { phraseAt, type TimedWord } from "@/lib/say";
+import { fetchTakeWords } from "@/lib/say-store";
 
-/** What a chip plays: a stretch of one stored recording. */
-export interface RecordingMoment {
+/** What a key plays: a stretch of one stored recording. */
+interface RecordingMoment {
   repId: string;
   from: number;
   until: number;
+  /** what it is of, where one recording has more than one key on a page */
+  of?: string;
 }
+
+export interface Moments {
+  element: ReactNode;
+  playing: RecordingMoment | null;
+  /** Recordings whose sound could not be had: what they would have played stands as text. */
+  lost: ReadonlySet<string>;
+  play: (m: RecordingMoment) => void;
+  /** Finds where a phrase was said in a recording, and plays it. `not` is the phrase it replaced, which it is never found inside. */
+  hear: (repId: string, phrase: string, not?: string) => void;
+  stop: () => void;
+}
+
+/** A breath before what was said, and one after it. */
+export const LEAD_S = 1;
+export const TAIL_S = 1.5;
 
 /**
  * One audio element for moments from several recordings (#507): the
- * sentence you said, and each later recording that used the better
+ * sentence they said, and each later recording that used the better
  * phrase. Each recording's link is asked of the server once (app/api/audio
- * signs it for this account alone) and kept for the visit. One sound at a
- * time, as useTakeAudio plays a take: a new moment replaces the last, and
- * anything else on the page gives way.
+ * signs it for this account alone) and kept for the visit, and so are its
+ * timed words, which are only read when somebody asks to hear something in
+ * it. One sound at a time, as useTakeAudio plays a take: a new moment replaces
+ * the last, and anything else on the page gives way.
  */
-export function useMoments(): {
-  element: ReactNode;
-  playing: RecordingMoment | null;
-  /** Recordings whose audio could not be had: their times stand as text. */
-  lost: ReadonlySet<string>;
-  play: (m: RecordingMoment) => void;
-  stop: () => void;
-} {
+export function useMoments(): Moments {
   const ref = useRef<HTMLAudioElement | null>(null);
   const links = useRef(new Map<string, string | null>());
+  const words = useRef(new Map<string, TimedWord[] | null>());
   const stopAt = useRef<number | null>(null);
   const [playing, setPlaying] = useState<RecordingMoment | null>(null);
   const [lost, setLost] = useState<ReadonlySet<string>>(new Set());
@@ -78,6 +92,29 @@ export function useMoments(): {
     [start]
   );
 
+  const hear = useCallback(
+    (repId: string, phrase: string, not?: string) => {
+      /* lit from the press, while its words are read */
+      const asked = { repId, from: 0, until: 0, of: phrase };
+      want.current = asked;
+      setPlaying(asked);
+      void (async () => {
+        let said = words.current.get(repId);
+        if (said === undefined) {
+          const got = await fetchTakeWords([repId]).catch(() => null);
+          /* a read that failed is asked again the next time; a recording with no timed words has none */
+          if (got) words.current.set(repId, (said = got.get(repId) ?? null));
+        }
+        if (want.current !== asked) return;
+        const at = phraseAt(said, phrase, not);
+        if (at) return play({ repId, from: Math.max(0, at.start - LEAD_S), until: at.end + TAIL_S, of: phrase });
+        setPlaying(null);
+        if (said !== undefined) setLost((s) => new Set([...s, repId]));
+      })();
+    },
+    [play]
+  );
+
   const stop = useCallback(() => {
     want.current = null;
     ref.current?.pause();
@@ -121,54 +158,5 @@ export function useMoments(): {
       }}
     />
   );
-  return { element, playing, lost, play, stop };
-}
-
-/**
- * A moment's chip: the house chip's grammar (components/rep/MomentChip.tsx:
- * surface, edge, the terracotta play mark), with a day before the time
- * where it names a recording ("Mon 0:33"). Plain text where the
- * recording's audio could not be had, never a dead button.
- */
-export function SayChip({
-  moment,
-  label,
-  clock,
-  day,
-  player,
-}: {
-  moment: RecordingMoment;
-  /** The chip's accessible name, starting with what it shows. */
-  label: string;
-  clock: string;
-  day?: string;
-  player: ReturnType<typeof useMoments>;
-}) {
-  const on = player.playing?.repId === moment.repId && player.playing.from === moment.from;
-  if (player.lost.has(moment.repId)) {
-    return (
-      <span data-say-chip="" className="font-display text-link tabular-nums text-ink-2">
-        {day ? `${day} ` : ""}
-        {clock}
-      </span>
-    );
-  }
-  return (
-    <button
-      type="button"
-      data-say-chip=""
-      aria-label={label}
-      aria-pressed={on}
-      onClick={() => (on ? player.stop() : player.play(moment))}
-      className="moment-chip align-baseline"
-    >
-      <span className="moment-pill" data-playing={on || undefined}>
-        <svg aria-hidden width="8" height="8" viewBox="0 0 10 10" className="shrink-0 text-go">
-          {on ? <path d="M1.5 1h2.5v8H1.5zM6 1h2.5v8H6z" fill="currentColor" /> : <path d="M2 1l7 4-7 4z" fill="currentColor" />}
-        </svg>
-        {day && <span className="font-semibold">{day}</span>}
-        {clock}
-      </span>
-    </button>
-  );
+  return { element, playing, lost, play, hear, stop };
 }

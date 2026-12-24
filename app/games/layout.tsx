@@ -1,15 +1,14 @@
 import type { Metadata } from "next";
 import { OG_BASE } from "@/lib/og";
 
-/* Metadata for a client page: the segment layout is the App Router's
- * place to declare it. Renders nothing of its own. The tab is Practice
- * since #294; the route keeps its old name. */
-const description = "The weekly boss, Q&A, and your own recordings, every one measured.";
+/* A client page's own metadata, which the App Router reads from the
+ * segment's layout. Renders nothing of its own. */
+const description = "The weekly boss, two kinds of Q&A, a practice interview, and scores for recordings made elsewhere.";
 
 export const metadata: Metadata = {
-  title: "Practice · Ethos",
+  title: "Games · Ethos",
   description,
-  openGraph: { ...OG_BASE, title: "Practice · Ethos", description },
+  openGraph: { ...OG_BASE, title: "Games · Ethos", description },
 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {

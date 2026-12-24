@@ -31,9 +31,9 @@ final class EthosHapticsPatternTests: XCTestCase {
         return try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
     }
 
-    func testTheBinaryCarriesTheTwentyThreePatterns() throws {
+    func testTheBinaryCarriesTheSeventeenPatterns() throws {
         let files = try patterns(in: "native/www/haptics")
-        XCTAssertEqual(files.count, 23, "native/www/haptics holds \(files.count) patterns")
+        XCTAssertEqual(files.count, 17, "native/www/haptics holds \(files.count) patterns")
         for url in files {
             let name = url.deletingPathExtension().lastPathComponent
             XCTAssertNotNil(name.range(of: "^[a-z0-9-]{1,40}$", options: .regularExpression), "\(name) is not a name the plugin takes")

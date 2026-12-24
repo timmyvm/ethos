@@ -12,10 +12,10 @@
  * the phone, on the screen that is about it (components/demos/BigTail.tsx).
  */
 
-export type Pt = readonly [number, number];
+type Pt = readonly [number, number];
 interface Way { pts: Pt[]; s: number[]; /** lay some more of it, when a tail is longer than what there is */ on?: (w: Way) => void }
 
-export interface Shape {
+interface Shape {
   way: Way;
   /** a stripe and the coat after it, and the stripe alone */
   pitch: number;

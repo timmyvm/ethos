@@ -23,12 +23,7 @@ on:
       - native/**
       - scripts/ios-*.mjs
       - .github/workflows/ios.yml
-  workflow_dispatch:
-    inputs:
-      release:
-        description: "The App Store build: version 1.0.0 instead of 0.6"
-        type: boolean
-        default: false
+  workflow_dispatch: {}
 
 permissions:
   contents: read
@@ -38,12 +33,12 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # The version TestFlight and the App Store show (#573): TestFlight builds
-  # are 0.6 until the App Store build, which is 1.0.0, made from the Run
-  # workflow button with "The App Store build" ticked. Each upload's build
-  # number is this workflow's run number (12; a re-run of it is 12.2), so it
-  # always climbs, past the 5.1 an earlier 1.0.0 carried.
-  APP_VERSION: ${{ inputs.release && '1.0.0' || '0.6' }}
+  # The version TestFlight and the App Store show. 1.0.0 has been on sale since
+  # 19 December 2026, and Apple refuses an upload that is not above it. Raise
+  # this once 1.0.1 is out, with the shell's own (capacitor.config.ts,
+  # lib/native.ts). Each upload's build number is this workflow's run number
+  # (12; a re-run of it is 12.2), so it always climbs.
+  APP_VERSION: '1.0.1'
   # Sign in with Apple (design.md B4). The capability is on the App ID, so the
   # profile Apple's cloud signing makes allows it.
   ENTITLEMENTS: native/ios/App/App/App.entitlements

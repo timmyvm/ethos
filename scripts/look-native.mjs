@@ -109,9 +109,16 @@ for (const theme of ["light", "dark"]) {
     await sleep(300);
     const box = await page.locator("img").boundingBox();
     const tap = await page.getByRole("button", { name: "Try again" }).boundingBox();
-    const cy = box.y + box.height / 2;
-    ok(`offline ${theme} ${w}x${h}: Try again is whole on the screen, 48 tall`, tap && tap.y + tap.height <= h && tap.height >= 48);
-    ok(`offline ${theme} ${w}x${h}: Demos stands where the launch screen left him`, Math.abs(cy - (0.47 * h - 23.5)) < 1, `${cy.toFixed(1)} against ${(0.47 * h - 23.5).toFixed(1)}`);
+    ok(`offline ${theme} ${w}x${h}: Try again is whole on the screen, 48 tall with its lip`, tap && tap.y + tap.height + 4 <= h && tap.height + 4 >= 48, JSON.stringify(tap));
+    ok(`offline ${theme} ${w}x${h}: Demos is asleep on it`, box && box.y > 0 && Math.abs(box.y + box.height - tap.y) <= 3, `${(box.y + box.height).toFixed(1)} against ${tap.y.toFixed(1)}`);
+    const up = tap.y;
+    await page.mouse.move(tap.x + tap.width / 2, tap.y + tap.height / 2);
+    await page.mouse.down();
+    await sleep(60);
+    ok(`offline ${theme} ${w}x${h}: it goes down by its lip`, Math.abs((await page.getByRole("button", { name: "Try again" }).boundingBox()).y - up - 4) < 0.6);
+    await page.mouse.move(tap.x + tap.width / 2, 4);
+    await page.mouse.up();
+    await sleep(300);
     if (w === 390) await page.screenshot({ path: `${OUT}/offline-${theme}.png` });
     await context.close();
   }

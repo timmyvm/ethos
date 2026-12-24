@@ -3,13 +3,9 @@
  * bridge with capgo's NativePurchases on it (its methods as Capacitor's
  * PluginHeaders list them), a StoreKit behind it that records every call,
  * and the server's App Store routes. Shared by scripts/check-app-money.mjs
- * (the gate) and scripts/look-paywall-v2.mjs (its camera), so the camera
- * photographs exactly what the gate asserts.
- *
- * Moved here from check-app-money.mjs for paywall v2 (plan WP6) and
- * extended, never replaced: with no option named, every answer is the
- * one it always was, so every leg written before v2 draws what it drew
- * (the v1 golden holds that).
+ * (the gate) and scripts/look-premium.mjs (its camera), so the camera
+ * photographs exactly what the gate asserts. With no option named, every
+ * answer is the plain one.
  *
  * `store` (each key off unless a leg names it):
  *   - `products`: "ok" (the default), "none" (StoreKit knows no such
@@ -22,8 +18,8 @@
  *   - `getProducts` answers Premium's three plans (lib/premium-plans.ts),
  *     each StoreKit product the ids asked name, in StoreKit's own order
  *     (weekly, monthly, yearly: never the sheet's), priced by `storefront`:
- *     "US" (the default: US$2.99 a week, US$9.99 a month, v1's golden
- *     price, US$49.99 a year) or "AU" (Timothy's: A$4.99, A$12.99,
+ *     "US" (the default: US$2.99 a week, US$9.99 a month,
+ *     US$49.99 a year) or "AU" (Timothy's: A$4.99, A$12.99,
  *     A$79.99, for the camera; the gate never asks it, since the app may
  *     never type "A$");
  *   - `intro`: the introductory offer on every plan (one group, one
@@ -33,14 +29,19 @@
  *     the same, eligibility 0. "paid": a pay-up-front week at US$1.99,
  *     eligible, which is no free trial. `introOn`, a list of product ids,
  *     puts it on those plans only;
- *   - `purchase`: "ok" (the default), "pending" (Ask to Buy), "fail"
- *     (StoreKit refuses with its own error) or "offline" (StoreKit's
- *     network error, as a phone with no connection gets it);
+ *   - `purchase`: "ok" (the default), "pending" (Ask to Buy), "hang"
+ *     (Apple's sheet is up and nobody has answered it), "fail" (StoreKit
+ *     refuses with its own error) or "offline" (StoreKit's network error,
+ *     as a phone with no connection gets it); each answers `purchaseAfter`
+ *     ms on, 200 by default for "ok" and at once for the rest;
  *   - `verify`: "ok" (the default), "other" (409, another Ethos account),
  *     "down" (503, kept), "testOnly" (422) or "refused" (422 with no
  *     testOnly: Apple completed the purchase and the server turned it down);
+ *     `verifyAfter` ms after it was asked;
+ *   - `unfinished`: StoreKit still holds a purchase the app was closed on,
+ *     handed back at each start until it is finished;
  *   - `trial`: what an "ok" verify says of the purchase (plan 5.3). Unset:
- *     no `trial` field, as v1's route answered. "free_trial": Apple's
+ *     no `trial` field. "free_trial": Apple's
  *     signed transaction was an introductory free trial of 2 weeks
  *     (P2W). "none": it was a paid period;
  *   - `trialEnv`: that answer's environment, "Sandbox" (the default: a
@@ -53,8 +54,7 @@
  *     (`APPLE_ROWS`), or null for none; `appleProduct` its product id
  *     (monthly unless named);
  *   - `notify`: @capacitor/local-notifications on the bridge. Unset or
- *     "absent": not listed, as every leg before v2 ran (a build without
- *     the plugin). "granted", "prompt" or "denied": listed, with iOS's
+ *     "absent": not listed (a build without the plugin). "granted", "prompt" or "denied": listed, with iOS's
  *     permission at that, and `answer` ("granted" by default, or
  *     "denied") what a prompt is answered;
  *   - `pending`: what iOS already holds to ring, as `getPending` hands it back.
@@ -68,8 +68,6 @@ import { json, profile, session } from "./look-fixtures.mjs";
 
 export const UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 EthosApp/1.0";
-/** The 1.0.1 shell (plan section 6): the one `new-shell` draws v2 in. */
-export const UA_101 = UA.replace(/EthosApp\/1\.0$/, "EthosApp/1.0.1");
 
 /** A Supabase account id is a UUID, which StoreKit's appAccountToken must be; the fixtures' is "u1". */
 export const STORE_SESSION = { ...session, user: { ...session.user, id: "6f1d2c3a-0b4e-4f5a-9c8d-7e6f5a4b3c2d" } };
@@ -104,7 +102,7 @@ export const APPLE_ROWS = {
   lapsed: { status: 1, expires_at: isoIn(-1 / 24), grace_until: null, auto_renew: false, billing_retry: false, revoked_at: null },
   /* Past its end an hour ago with auto-renew on (#809): Apple renewed it, or is retrying the charge, and neither notice has landed. */
   lapsedRenews: { status: 1, expires_at: isoIn(-1 / 24), grace_until: null, auto_renew: true, billing_retry: false, revoked_at: null },
-  /* Paywall v2 (WP2's 0043): a free week started yesterday, renewing, then cancelled in it. Production, so the row's end is the trial's. */
+  /* A free week started yesterday, renewing, then cancelled in it. Production, so the row's end is the trial's. */
   trialRenews: { status: 1, expires_at: isoIn(6), grace_until: null, auto_renew: true, billing_retry: false, revoked_at: null, in_trial: true, trial_started_at: isoIn(-1), cancelled_in_trial_at: null, environment: "Production" },
   trialEnding: { status: 1, expires_at: isoIn(6), grace_until: null, auto_renew: false, billing_retry: false, revoked_at: null, in_trial: true, trial_started_at: isoIn(-1), cancelled_in_trial_at: isoIn(-0.5), environment: "Production" },
   /* A free week bought a minute before the gate started, in Sandbox (TestFlight, App Review): Apple's row ends it 3 minutes on, so its end is read fresh each time. The plan surfaces draw the customer's end, the start plus StoreKit's week (#779). */
@@ -223,14 +221,15 @@ export async function withStore(context, store) {
           return Promise.resolve(answer);
         }
         if (method === "purchaseProduct") {
-          if (store.purchase === "pending") return Promise.reject({ message: "Transaction pending" });
-          if (store.purchase === "fail") return Promise.reject({ message: "The App Store is unavailable" });
-          if (store.purchase === "offline") return Promise.reject({ message: "The Internet connection appears to be offline." });
-          return new Promise((r) => setTimeout(() => r({ ...tx, appAccountToken: options.appAccountToken, needsFinish: true }), 200));
+          if (store.purchase === "hang") return new Promise(() => {});
+          const no = { pending: "Transaction pending", fail: "The App Store is unavailable", offline: "The Internet connection appears to be offline." }[store.purchase];
+          if (no) return new Promise((_, no_) => setTimeout(() => no_({ message: no }), store.purchaseAfter ?? 0));
+          return new Promise((r) => setTimeout(() => r({ ...tx, appAccountToken: options.appAccountToken, needsFinish: true }), store.purchaseAfter ?? 200));
         }
+        if (method === "finishTransaction") write("appstore.finished", true);
         if (method === "restorePurchases" && store.restore === "hang") return new Promise(() => {});
         if (method === "getPurchases") return Promise.resolve({ purchases: store.owned ? [tx] : [] });
-        if (method === "getUnfinishedTransactions") return Promise.resolve({ transactions: [] });
+        if (method === "getUnfinishedTransactions") return Promise.resolve({ transactions: store.unfinished && !read("appstore.finished", false) ? [tx] : [] });
         return Promise.resolve({});
       },
       nativeCallback(plugin, method, options, cb) {
@@ -243,7 +242,7 @@ export async function withStore(context, store) {
   await appleRoutes(context, store);
 }
 
-/** What an "ok" verify says of the purchase (plan 5.3), by `store.trial`; undefined for v1's answer. */
+/** What an "ok" verify says of the purchase, by `store.trial`; undefined says nothing of a trial. */
 function trialAnswer(store, now) {
   const purchasedAt = new Date(now).toISOString();
   if (store.trial === "free_trial") {
@@ -256,13 +255,16 @@ function trialAnswer(store, now) {
 
 /** The server's App Store side: verify per leg, and the account's App Store row and profile for `store.apple`. Registered after the fixtures' routes, so these answer first. */
 export async function appleRoutes(context, store) {
-  await context.route("**/api/billing/apple/verify", (route) => {
+  /* One purchase: however often it is checked, it was bought when it was bought. */
+  let bought = 0;
+  await context.route("**/api/billing/apple/verify", async (route) => {
     const v = store.verify ?? "ok";
+    if (store.verifyAfter) await new Promise((r) => setTimeout(r, store.verifyAfter));
     if (v === "other") return route.fulfill(json({ error: "This plan is on another Ethos account, t•••@gmail.com.", otherAccount: "t•••@gmail.com" }, 409));
-    if (v === "down") return route.fulfill(json({ error: "Ethos couldn't confirm the purchase yet. It's kept, and checked again when Ethos next opens." }, 503));
+    if (v === "down") return route.fulfill(json({ error: "Ethos couldn’t confirm the purchase yet. It’s kept, and checked again when Ethos next opens." }, 503));
     if (v === "testOnly") return route.fulfill(json({ error: "Test purchases unlock Premium on test accounts only.", testOnly: true }, 422));
-    if (v === "refused") return route.fulfill(json({ error: "This purchase couldn't be verified." }, 422));
-    const trial = trialAnswer(store, Date.now());
+    if (v === "refused") return route.fulfill(json({ error: "This purchase couldn’t be verified." }, 422));
+    const trial = trialAnswer(store, (bought ||= Date.now()));
     if (!trial) return route.fulfill(json({ premium: true, plan: { status: 1, expiresAt: isoIn(30), graceUntil: null, autoRenew: true, environment: "Sandbox" } }));
     return route.fulfill(json({ premium: true, plan: { status: 1, expiresAt: trial.expiresAt, graceUntil: null, autoRenew: true, environment: trial.environment }, trial }));
   });
@@ -303,45 +305,8 @@ export const lnLog = (page) =>
 export const trialBookings = (log) =>
   log.filter((c) => c.method === "schedule").flatMap((c) => c.options?.notifications ?? []).filter((n) => n.id === 4390);
 
-/* ---- paywall v2's flags, as the build read them ------------------------- */
-
-/**
- * `NEXT_PUBLIC_APP_PAYWALL_V2` as lib/app-money.ts `paywallV2Mode` reads
- * it. A script is told the build's flags by the same variables the build
- * was given: run it with them set as they were for `next build`.
- */
-export function paywallV2Mode(flag) {
-  const v = (flag ?? "").trim().toLowerCase();
-  if (["off", "v1", "false", "0", "no"].includes(v)) return "off";
-  return v === "new-shell" ? "new-shell" : "all";
-}
 /** `NEXT_PUBLIC_APP_TRIAL_COPY` as lib/app-money.ts `trialCopyOn` reads it. */
 export const trialCopyOn = (flag) => (flag ?? "").trim().toLowerCase() !== "off";
-/**
- * Whether GOLDEN_WRITE may write Terms' App Store golden
- * (scripts/golden/terms-app-store-v1.html, the section 1.0.0 was reviewed
- * with; #794): only from a build with both paywall v2 flags unset, and
- * only when the drawn lines say no trial. Any flag set refuses, whatever
- * is drawn, so the v1 golden can only ever come from a flags-unset build.
- */
-export function termsGoldenWritable({ v2Flag, trialCopyFlag, lines }) {
-  const set = (f) => (f ?? "").trim() !== "";
-  if (set(v2Flag) || set(trialCopyFlag)) return false;
-  return !lines.some((l) => /\btrial\b/i.test(l));
-}
-/** Whether a shell with agent `ua` draws v2 under `mode` (lib/app-money.ts `paywallV2Here`, in the app). */
-export function v2For(mode, ua) {
-  if (mode === "all") return true;
-  if (mode !== "new-shell") return false;
-  const v = /\bEthosApp\/(\d+(?:\.\d+)*)/.exec(ua ?? "")?.[1];
-  if (!v) return false;
-  const a = v.split(".").map(Number);
-  const b = [1, 0, 1];
-  for (let i = 0; i < Math.max(a.length, b.length); i++) {
-    if ((a[i] ?? 0) !== (b[i] ?? 0)) return (a[i] ?? 0) > (b[i] ?? 0);
-  }
-  return true;
-}
 
 /* ---- the trial's dates, as a person in the context's zone reads them ---- */
 

@@ -1,12 +1,12 @@
 <!doctype html>
 <!--
   The iPhone app's one local page (#570, capacitor.config.ts webDir and
-  server.errorPath). The app loads https://speakethos.com; this shows only
-  when that cannot load: no connection, or the site down. It is the web
-  splash's room (components/Splash.tsx): the same ground, the same Demos at
-  128 at the launch screen's place, then the ledger's words and one ink tap. Lexend is the app's face,
-  its latin cut carried here (OFL, OFL-Lexend.txt) so the page needs nothing
-  from the network.
+  server.errorPath). The app loads https://speakethos.com; this shows only when
+  that cannot load: no connection, or the site down. It is in the binary, so it
+  has everything it needs on it and nothing it needs from the network: the app's
+  colours and its key, copied out of app/globals.css (lib/shells.test.ts
+  keeps them the same), the app's face (Lexend's latin cut, OFL-Lexend.txt) and
+  Demos asleep on the key, drawn from the rig by scripts/make-icons.mjs.
 -->
 <html lang="en">
   <head>
@@ -15,152 +15,109 @@
     <meta name="color-scheme" content="light dark" />
     <title>Ethos</title>
     <style>
-      @font-face {
-        font-family: Lexend;
-        font-style: normal;
-        font-weight: 100 900;
-        src: url("lexend-latin.woff2") format("woff2");
-      }
+      @font-face { font-family: Lexend; font-style: normal; font-weight: 100 900; src: url("lexend-latin.woff2") format("woff2"); }
       :root {
-        --ground: #ffffff;
-        --ink: #201e1d;
-        --muted: rgba(32, 30, 29, 0.72);
-        --veil: rgb(255 255 255 / 0.16);
         color-scheme: light;
+        --ground: #ffffff; --ink: #3a3633; --ink-2: #726c67; --go: #f5600a; --go-lip: #bf4300;
+        --let-go: cubic-bezier(0.05, 2, 0.4, 1); --let-go-ms: 67ms;
       }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --ground: #121212;
-          --ink: #f2f2f2;
-          --muted: rgba(242, 242, 242, 0.72);
-          --veil: rgb(18 18 18 / 0.1);
-          color-scheme: dark;
-        }
-      }
+      @media (prefers-color-scheme: dark) { :root { color-scheme: dark; --ground: #121212; --ink: #f3f1ef; --ink-2: #aaa49f; } }
       @media (prefers-contrast: more) {
-        :root {
-          --muted: rgba(32, 30, 29, 0.86);
-        }
-        @media (prefers-color-scheme: dark) {
-          :root {
-            --muted: rgba(242, 242, 242, 0.86);
-          }
-        }
+        :root { --ink: #1c1a19; --ink-2: #4b4642; --go: #b83e00; --go-lip: #7d2a00; }
+        @media (prefers-color-scheme: dark) { :root { --ink: #ffffff; --ink-2: #d6d1cd; } }
       }
-      * {
-        box-sizing: border-box;
-        margin: 0;
+      @supports (transition-timing-function: linear(0, 1)) { :root { --let-go: linear(1.24, 1); } }
+      * { box-sizing: border-box; margin: 0; }
+      html, body { height: 100%; background: var(--ground); color: var(--ink); font-family: Lexend, -apple-system, system-ui, sans-serif; -webkit-font-smoothing: antialiased; -webkit-text-size-adjust: 100%; text-rendering: geometricPrecision; }
+      body { -webkit-user-select: none; user-select: none; }
+      main { display: flex; flex-direction: column; min-height: 100%; max-width: 430px; margin: 0 auto; padding: calc(env(safe-area-inset-top) + 30px) 16px calc(env(safe-area-inset-bottom) + 16px); }
+      h1 { font-size: 30px; line-height: 37px; font-weight: 800; letter-spacing: -0.012em; }
+      p { margin-top: 8px; font-size: 18px; line-height: 1.45; letter-spacing: -0.003em; color: var(--ink-2); }
+      p span { display: block; }
+
+      /* Demos on the thing you press: he goes down with it (components/demos/OnKey.tsx) */
+      .him { display: block; width: min(400px, 100%); margin: auto auto 0; padding-top: 16px; transition: transform var(--let-go-ms) var(--let-go); pointer-events: none; }
+
+      /* the key: 44 of face on 4 of lip, down in one frame and up past its place in one more */
+      .key {
+        --depth: 4px;
+        position: relative; display: flex; align-items: center; justify-content: center; width: 100%; min-height: 44px; margin: 0 0 var(--depth); padding: 10px 18px; border: 0; border-radius: 12px;
+        background: var(--go); color: #fff; box-shadow: 0 var(--depth) 0 var(--go-lip); font: 800 19px/24px Lexend, -apple-system, system-ui, sans-serif; letter-spacing: -0.006em;
+        cursor: pointer; touch-action: manipulation; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none;
+        transition: transform var(--let-go-ms) var(--let-go), box-shadow var(--let-go-ms) var(--let-go);
       }
-      html,
-      body {
-        height: 100%;
-        background: var(--ground);
-        color: var(--ink);
-        font-family: Lexend, -apple-system, system-ui, sans-serif;
-        -webkit-font-smoothing: antialiased;
-        -webkit-text-size-adjust: 100%;
-      }
-      main {
-        min-height: 100%;
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        text-align: center;
-        /* Demos stands where the launch screen put him (his centre at 47%
-           of the height less 23.5px, LaunchScreen.storyboard), so the
-           hand-over from the splash does not move him; the words hang
-           under him. */
-        padding: max(calc(47dvh - 87.5px), calc(env(safe-area-inset-top) + 16px)) 20px
-          calc(env(safe-area-inset-bottom) + 24px);
-      }
-      img {
-        width: 128px;
-        height: 128px;
-        display: block;
-      }
-      h1 {
-        margin-top: 20px;
-        font-size: 26px;
-        line-height: 1.2;
-        font-weight: 700;
-        letter-spacing: -0.012em;
-        text-wrap: balance;
-      }
-      p {
-        margin-top: 12px;
-        max-width: 300px;
-        font-size: 15px;
-        line-height: 1.5;
-        color: var(--muted);
-        text-wrap: pretty;
-      }
-      button {
-        margin-top: 28px;
-        width: 100%;
-        max-width: 320px;
-        min-height: 48px;
-        padding: 14px 24px;
-        border: 0;
-        border-radius: 999px;
-        background: var(--ink);
-        color: var(--ground);
-        font: 700 15px/20px Lexend, -apple-system, system-ui, sans-serif;
-        position: relative;
-        overflow: hidden;
-        -webkit-tap-highlight-color: transparent;
-        transition: transform 200ms ease-out;
-      }
-      button::after {
-        content: "";
-        position: absolute;
-        inset: 0;
-        background: var(--veil);
-        opacity: 0;
-        transition: opacity 200ms ease-out;
-      }
-      button:active {
-        transform: scale(0.97);
-      }
-      button:active::after {
-        opacity: 1;
-      }
-      button:focus-visible {
-        outline: 2px solid #c67139;
-        outline-offset: 3px;
-      }
-      @media (prefers-reduced-motion: reduce) {
-        button,
-        button::after {
-          transition: none;
-        }
-        button:active {
-          transform: none;
-        }
-      }
+      .key::after { content: ""; position: absolute; inset: 0 0 calc(var(--depth) * -1) 0; }
+      .key[data-down], .key[aria-busy="true"] { transform: translateY(var(--depth)); box-shadow: 0 0 0 var(--go-lip); transition: none; }
+      .key[data-down]::after { inset: calc(var(--depth) * -1) 0 0 0; }
+      .key:focus-visible { outline: 3px solid var(--go); outline-offset: 3px; }
+      .him:has(+ .key[data-down]), .him:has(+ .key[aria-busy="true"]) { transform: translateY(4px); transition: none; }
+      .dots { display: none; gap: 8px; height: 24px; align-items: center; }
+      .dots i { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: dot 0.9s ease-in-out infinite; }
+      .dots i:nth-child(2) { animation-delay: 0.15s; }
+      .dots i:nth-child(3) { animation-delay: 0.3s; }
+      .key[aria-busy="true"] .dots { display: flex; }
+      .key[aria-busy="true"] .word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+      @keyframes dot { 0%, 60%, 100% { opacity: 0.45; transform: none; } 30% { opacity: 1; transform: translateY(-4px); } }
+      @media (prefers-reduced-motion: reduce) { .key, .him { transition: none; } .dots i { animation: none; } }
     </style>
   </head>
   <body>
     <main>
-      <img src="demos.webp" alt="" />
-      <h1>You're offline</h1>
-      <p>Ethos needs the internet to open. Connect, then try again.</p>
-      <button type="button" id="again">Try again</button>
+      <h1>You’re offline</h1>
+      <p><span>Ethos needs the internet to open.</span> <span>Connect, then try again.</span></p>
+      <img class="him" src="demos.svg" alt="" />
+      <button type="button" class="key" id="again"><span class="word">Try again</span><span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></button>
     </main>
     <script>
       (function () {
         var site = "https://speakethos.com/";
         var cap = window.Capacitor;
-        // The native splash waits for the page to say it has painted.
-        try {
-          if (cap && cap.nativePromise) cap.nativePromise("SplashScreen", "hide", {});
-        } catch (e) {}
-        document.getElementById("again").addEventListener("click", function () {
-          location.replace(site);
+        var key = document.getElementById("again");
+        var ask = function (plugin, method, options) {
+          try { if (cap && cap.nativePromise) cap.nativePromise(plugin, method, options || {}).catch(function () {}); } catch (e) {}
+        };
+        // The launch screen waits for a page to say it has painted.
+        ask("SplashScreen", "hide");
+
+        // The press, as the app's own engine has it (components/press/engine.ts):
+        // down on the way down and felt there, seen for 95 ms however quick the
+        // tap, and a finger that slides off lets it up without pressing it.
+        var since = 0, timer = 0, holding = false;
+        var busy = function () { return key.getAttribute("aria-busy") === "true"; };
+        var down = function () {
+          if (busy()) return;
+          clearTimeout(timer);
+          if (!key.hasAttribute("data-down")) ask("Haptics", "impact", { style: "HEAVY" });
+          key.setAttribute("data-down", "");
+          since = performance.now();
+        };
+        var up = function () {
+          clearTimeout(timer);
+          timer = setTimeout(function () { key.removeAttribute("data-down"); }, Math.max(0, 95 - (performance.now() - since)));
+        };
+        key.addEventListener("pointerdown", function (e) { if (e.button === 0) { holding = true; down(); } });
+        window.addEventListener("pointermove", function (e) {
+          if (!holding) return;
+          var r = key.getBoundingClientRect();
+          var on = e.clientX > r.left - 10 && e.clientX < r.right + 10 && e.clientY > r.top - 14 && e.clientY < r.bottom + 14;
+          if (on && !key.hasAttribute("data-down")) down();
+          else if (!on && key.hasAttribute("data-down")) key.removeAttribute("data-down");
         });
+        ["pointerup", "pointercancel"].forEach(function (t) { window.addEventListener(t, function () { if (holding) { holding = false; up(); } }); });
+        key.addEventListener("keydown", function (e) { if ((e.key === " " || e.key === "Enter") && !e.repeat) down(); });
+        key.addEventListener("keyup", up);
+
+        // Busy is down, with three dots: it heard you. If the site still cannot
+        // load, the app opens this page again, and the key is up.
+        var go = function () {
+          if (busy()) return;
+          key.setAttribute("aria-busy", "true");
+          setTimeout(function () { location.replace(site); }, 60);
+        };
+        key.addEventListener("click", go);
+        window.addEventListener("pageshow", function (e) { if (e.persisted) key.removeAttribute("aria-busy"); });
         // Back on a connection, go straight back.
-        window.addEventListener("online", function () {
-          location.replace(site);
-        });
+        window.addEventListener("online", go);
       })();
     </script>
   </body>

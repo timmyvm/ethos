@@ -24,10 +24,12 @@
  *   - `<html data-shell="app">`, for the few styles that differ inside the
  *     app (the paragraph links' callout, app/globals.css, plan 3.4);
  *   - the daily reminder is booked on the phone again, at launch and on
- *     each return, and a tap on it opens Today (lib/native-reminders.ts).
+ *     each return, and a tap on it opens Today (lib/native-reminders.ts);
+ *   - the page is told when the app comes forward out of the background
+ *     (`APP_FORWARD_EVENT`, lib/seen-again.ts).
  */
 
-import { SHEET_CLOSED_EVENT } from "./native";
+import { APP_FORWARD_EVENT, SHEET_CLOSED_EVENT } from "./native";
 import { linkAction, statusBarStyleFor } from "./native-rules";
 import { landNativeReturn, nativeAuthClient, takeNativeReturn } from "./native-oauth";
 import { startNativeReminders } from "./native-reminders";
@@ -104,6 +106,7 @@ async function listenForReturns(): Promise<void> {
   try {
     const { App } = await import("@capacitor/app");
     await App.addListener("appUrlOpen", ({ url }) => void land(url));
+    await App.addListener("resume", () => void window.dispatchEvent(new Event(APP_FORWARD_EVENT)));
   } catch {}
   try {
     const { Browser } = await import("@capacitor/browser");

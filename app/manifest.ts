@@ -2,16 +2,18 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    // An install prompt is an acquisition surface — §8's clarity line,
-    // not the hero line.
-    name: "Ethos: practice being worth listening to",
+    // An install prompt is where a stranger meets Ethos: the landing's own line.
+    name: "Ethos: speaking practice that counts your ums",
     short_name: "Ethos",
     description:
-      "Practice being worth listening to. Five minutes of practice a day, measured against timestamps, not vibes.",
+      "Talk for a minute. Ethos counts your ums, your pauses and your pace, and shows you where each one was.",
     start_url: "/",
     display: "standalone",
-    background_color: "#ffffff",
-    theme_color: "#ffffff",
+    /* The way in is the orange (components/Splash.tsx), so what a phone
+       draws before it is too. Once a page is up its own `theme-color`
+       takes over (components/Theme.tsx). */
+    background_color: "#f5600a",
+    theme_color: "#f5600a",
     icons: [
       {
         src: "/icon-192.png",
@@ -25,8 +27,8 @@ export default function manifest(): MetadataRoute.Manifest {
         type: "image/png",
         purpose: "any",
       },
-      // Same mascot, held inside the 80% safe zone so a round or
-      // squircle mask can't clip him.
+      // The same picture, held inside the 80% a round or squircle mask
+      // keeps, so none can clip an ear (scripts/make-icons.mjs).
       {
         src: "/icon-maskable-512.png",
         sizes: "512x512",

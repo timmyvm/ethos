@@ -3,7 +3,7 @@
 # Next.js sat on a critical advisory for weeks with nothing to say so. This
 # asks npm, once a week and on every push to main, whether a dependency the
 # app runs in production has a high or critical advisory, and fails when one
-# does. `npm audit fix` clears most; the ones it cannot are in STATE.md.
+# does. `npm audit fix` clears most; the ones it cannot are in future.md, Ops.
 # The test tools (vitest) are left out: they never run in production.
 name: audit
 on:

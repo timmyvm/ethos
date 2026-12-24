@@ -1,11 +1,15 @@
 "use client";
 
-import { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { VIEW_BOX, demosSvg, type DemosPose } from "./rig";
-import { ROUND, STRIPE_MS, comeOut, moveTail } from "./tail";
+import { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { poseWas } from "@/components/press/carry";
+import { liteGraphics } from "@/lib/graphics";
+import { prefersReducedMotion } from "@/lib/prefs";
+import { live, smooth, type Life } from "./life";
+import { cropBox, demosLayers, demosSvg, tallied, type DemosCrop, type DemosPose } from "./rig";
+import { COILED, ROUND, STRIPE_MS, comeOut, moveTail } from "./tail";
 import "./demos.css";
 
-export type { DemosPose } from "./rig";
+export type { DemosCrop, DemosPose } from "./rig";
 
 /** The frames his mouth walks while he talks. Never the same one twice, and it always ends closed. */
 const TALK = ["open", "smile", "o", "open", "flat", "o"] as const;
@@ -13,28 +17,69 @@ const TALK_MS = 92;
 /** a new pose: he shuts his eyes and ducks, the drawing changes while he is down, and he comes up in it */
 const DUCK_MS = 100;
 const RISE_MS = 230;
+/** a nod or a click, and a little over */
+const BEAT_MS = 460;
+
 export interface DemosHandle {
-  /** 0 to 1: how loud the person is. Written straight to the element, so a mic loop costs React nothing. */
+  /** 0 to 1: how loud the person is, as often as you have it. He smooths it himself and writes it straight to the page, so a mic loop costs React nothing. */
   level(value: number): void;
   /** One beat of life in answer to something the person did: a nod, or a click of the counter. */
   beat(kind: "nod" | "click"): void;
 }
 
+interface DemosProps {
+  pose?: DemosPose;
+  /** width in px, or any CSS length */
+  size?: number | string;
+  /** all of him; `bust` for a round coin, which cuts him itself; `head` where there is only room for a face, with nothing cut off under it */
+  crop?: DemosCrop;
+  /** his mouth is moving */
+  talking?: boolean;
+  /** a cream line round him, this thick in parts of his width: for a ground that is nearly his own colour (the icon). He does not move about in one. */
+  line?: number;
+  /** alive: he breathes, blinks and looks about while somebody can see him (life.ts). Off for a picture that is not him being here: an icon, a small coin. */
+  idle?: boolean;
+  /** he was not here a moment ago: he lands */
+  arrive?: boolean;
+  /** what a screen reader is told, where he is the message */
+  label?: string;
+  className?: string;
+  /** the days in a row, worn as stripes (tail.ts); one more is seen coming out. -1 where the screen draws his tail itself. */
+  days?: number;
+  /** what his counter says */
+  count?: number;
+  /** or it goes up by itself, in step with a sentence: the place in it of each of the three things he counts (components/press/Pitch.tsx) */
+  tally?: readonly number[];
+  /** how loud somebody is, 0 to 1, read every frame: the other way to the handle's `level` */
+  level?: RefObject<number>;
+}
+
 /**
  * Demos on a screen. Decorative by default: what he says is in his bubble, so a
  * screen reader hears the words once and not the picture.
+ *
+ * He is four drawings one behind the other: his tail, his legs, the rest of
+ * him, and what is beside him. So breathing and the tail are the phone moving
+ * a picture it already has, and never a drawing painted sixty times a second.
  */
-export const Demos = forwardRef<
-  DemosHandle,
-  { pose?: DemosPose; /** width in px, or any CSS length */ size?: number | string; talking?: boolean; idle?: boolean; arrive?: boolean; label?: string; className?: string; /** the days in a row, worn as stripes (tail.ts); one more is seen coming out. -1 where the screen draws his tail itself. */ days?: number; /** what his counter says */ count?: number }
->(function Demos({ pose = "neutral", size = 160, talking = false, idle = true, arrive = false, label, className = "", days, count = 0 }, handle) {
+export const Demos = forwardRef<DemosHandle, DemosProps>(function Demos({ pose = "neutral", size = 160, crop = "full", talking = false, idle = true, arrive = false, line = 0, label, className = "", days, count = 0, tally, level }, handle) {
   const el = useRef<HTMLSpanElement>(null);
   const uid = `d${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
-  const [worn, setWorn] = useState(pose);
-  const html = useMemo(() => ({ __html: demosSvg(worn, uid, days) }), [worn, uid, days]);
+  /* on a page he has walked over to from the last one, he changes once he is here (components/press/carry.ts) */
+  const [worn, setWorn] = useState(() => (poseWas() as DemosPose | null) ?? pose);
+  /* it was drawn a moment before the last one went, and he may have changed in that moment */
+  useLayoutEffect(() => { const was = poseWas(); if (was) setWorn(was as DemosPose); }, []);
+  /* He lands once. In another pose he has changed, and not come back: left on, his landing began again from nothing as each change ended. */
+  const [landed, setLanded] = useState(!arrive);
+  /* One drawing where nothing of him is moved about on its own, and four where it is. Kept as the objects React compares, so a new count or a new size never paints him again. */
+  const parts = useMemo(() => {
+    const { back, legs, up, over } = crop === "full" && idle && !line ? demosLayers(worn, uid, days) : { back: "", legs: "", up: "", over: "" };
+    const all = up ? { "d-back": back, "d-legs": legs, "d-up": tally ? tallied(up, tally) : up, "d-over": over } : { "d-one": demosSvg(worn, uid, crop === "full" ? days : -1, crop, line * 420) };
+    return Object.entries(all).filter(([, svg]) => svg).map(([part, svg]) => [part, { __html: svg }] as const);
+  }, [worn, uid, days, crop, idle, line, tally]);
 
   /* The count is one word in the drawing: writing it there leaves the rest of him alone. */
-  useLayoutEffect(() => { const window_ = el.current?.querySelector(".d-count"); if (window_) window_.textContent = String(count); }, [count, html]);
+  useLayoutEffect(() => { const window_ = el.current?.querySelector(".d-count"); if (window_) window_.textContent = String(count); }, [count, parts]);
   /* One day more than last time: the drawing has the whole tail in it already, so it starts short and comes out. */
   const had = useRef(days);
   useLayoutEffect(() => {
@@ -58,6 +103,7 @@ export const Demos = forwardRef<
   useEffect(() => {
     if (pose === worn) return;
     if (el.current) el.current.dataset.swap = "";
+    setLanded(true);
     const id = window.setTimeout(() => setWorn(pose), DUCK_MS);
     return () => window.clearTimeout(id);
   }, [pose, worn]);
@@ -66,9 +112,20 @@ export const Demos = forwardRef<
     return () => window.clearTimeout(id);
   }, [worn]);
 
+  /* He is alive while he is seen. */
+  const life = useRef<Life | null>(null);
   useEffect(() => {
     const node = el.current;
-    if (!node || !talking) return;
+    if (!idle || !node || prefersReducedMotion()) return;
+    const it = live(node, liteGraphics());
+    life.current = it;
+    return () => { it.end(); life.current = null; };
+  }, [idle]);
+  useEffect(() => { life.current?.wear(worn); }, [worn, idle]);
+
+  useEffect(() => {
+    const node = el.current;
+    if (!node || !talking || prefersReducedMotion()) return;
     let i = 0;
     const id = window.setInterval(() => {
       node.dataset.mouth = TALK[i++ % TALK.length];
@@ -79,31 +136,70 @@ export const Demos = forwardRef<
     };
   }, [talking]);
 
+  /* His ears. One loop, which runs while there is anything to hear and stops when they are down. */
+  const ears = useRef({ want: 0, is: 0, drawn: 0, at: 0, raf: 0 });
+  const hear = useRef<(value: number) => void>(() => {});
+  useEffect(() => {
+    const e = ears.current;
+    const from = level;
+    /* on a phone the app has closed on, the recorder keeps everything it has for the recording (#412) */
+    const quiet = prefersReducedMotion() || liteGraphics();
+    const step = (t: number) => {
+      if (from) e.want = Math.max(0, Math.min(1, from.current ?? 0));
+      e.is = smooth(e.is, e.want, t - e.at);
+      e.at = t;
+      if (e.want === 0 && e.is < 0.004) e.is = 0;
+      /* a hundredth of the way is nothing anybody can see */
+      if (Math.abs(e.is - e.drawn) > 0.01 || (e.is === 0 && e.drawn !== 0)) {
+        e.drawn = e.is;
+        el.current?.style.setProperty("--level", e.is.toFixed(3));
+      }
+      e.raf = from || e.is !== 0 || e.want !== 0 ? requestAnimationFrame(step) : 0;
+    };
+    const start = () => { if (e.raf || quiet) return; e.at = performance.now(); e.raf = requestAnimationFrame(step); };
+    hear.current = (value) => { e.want = Math.max(0, Math.min(1, value)); start(); };
+    if (from) start();
+    return () => { cancelAnimationFrame(e.raf); e.raf = 0; };
+  }, [level]);
+
+  const beating = useRef(0);
+  useEffect(() => () => window.clearTimeout(beating.current), []);
   useImperativeHandle(handle, () => ({
-    level: (v) => el.current?.style.setProperty("--level", String(Math.max(0, Math.min(1, v)))),
+    level: (value) => hear.current(value),
     beat: (kind) => {
       const node = el.current;
       if (!node) return;
+      window.clearTimeout(beating.current);
       delete node.dataset.beat;
       void node.offsetWidth;
       node.dataset.beat = kind;
+      /* gone once it is over, or the next thing his head does would play it again */
+      beating.current = window.setTimeout(() => { delete node.dataset.beat; }, BEAT_MS);
     },
   }), []);
 
+  const box = cropBox(worn, crop);
   return (
     <span
       ref={el}
       className={`demos ${className}`}
       data-demos=""
       data-pose={worn}
-      data-idle={idle ? "" : undefined}
-      data-arrive={arrive ? "" : undefined}
-      style={{ width: size }}
+      data-crop={crop === "full" ? undefined : crop}
+      data-coil={days !== undefined && days > COILED ? "" : undefined}
+      data-talking={talking ? "" : undefined}
+      data-arrive={arrive && !landed ? "" : undefined}
+      data-tally={tally ? "" : undefined}
+      style={{ width: size, ...Object.fromEntries((tally ?? []).map((i, n) => [`--n${n + 1}`, i])) }}
       role={label ? "img" : undefined}
       aria-label={label}
       aria-hidden={label ? undefined : true}
     >
-      <svg viewBox={VIEW_BOX} focusable="false" dangerouslySetInnerHTML={html} />
+      <span className="d-in">
+        <span className="d-all">
+          {parts.map(([part, svg]) => <svg key={part} className={part} viewBox={box} focusable="false" dangerouslySetInnerHTML={svg} />)}
+        </span>
+      </span>
     </span>
   );
 });

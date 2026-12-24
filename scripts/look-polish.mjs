@@ -222,7 +222,7 @@ async function shootSize(size) {
    * own fill is than what it stands on; null is a gradient or glass fill.
    */
   await step("audit", async () => {
-    for (const path of ["/", "/lessons", "/lessons/the-cold-open", "/history", "/you", "/shop", "/games", "/settings", "/rep/rep-22", "/practice/pause", "/lesson/filler", "/boss", "/hostile", "/upload", "/words", "/about"]) {
+    for (const path of ["/", "/lessons", "/lessons/the-cold-open", "/history", "/you", "/shop", "/games", "/settings", "/rep/rep-22", "/practice/pause", "/boss", "/hostile", "/upload", "/words", "/about"]) {
       await go(path, "main");
       const r = await page.evaluate(() => {
         const px = (v) => parseFloat(v) || 0;
@@ -264,12 +264,12 @@ async function shootSize(size) {
       if (size.theme === "dark") for (const l of r.lifted) console.log("lifted", path, l);
     }
   });
-  // Rule 1: the theme's segmented control, the first thing in its group.
+  // Rule 1: the theme's three keys, the first thing on their page.
   await step("settings", async () => {
-    await go("/settings/appearance", "main .inset-group");
-    await page.locator("main .inset-group .segmented").first().evaluate((e) => e.scrollIntoView({ block: "center" }));
+    await go("/settings/appearance", "main .looks");
+    await page.locator("main .looks").first().evaluate((e) => e.scrollIntoView({ block: "center" }));
     await shot("settings");
-    await zoom("settings", "main .inset-group:has(.segmented)", 0);
+    await zoom("settings", "main .looks", 0);
   });
   // Rule 5: the tap's arrow beside its word.
   await step("lessons", async () => {
@@ -289,7 +289,7 @@ async function shootSize(size) {
     await zoom("today", "main .home-flag", 40);
   });
   await step("log", async () => {
-    await go("/history", "main .arrive");
+    await go("/history", "main .log-row");
     await shot("log");
   });
   await step("hostile", async () => {
@@ -298,14 +298,13 @@ async function shootSize(size) {
   });
   // Rule 7: a word's Save, Plus to Check.
   await step("sheet-save", async () => {
-    await go("/rep/rep-22", "main :is([data-score], h1, .section-head)");
+    await go("/rep/rep-22", "[data-stored]");
     const word = page.locator('main .tw[data-word-key="habits"]').first();
     await word.evaluate((e) => e.scrollIntoView({ block: "center" }));
     await word.click();
-    await page.locator(".word-sheet").waitFor({ timeout: 6000 });
-    await page.locator('.word-sheet button:has-text("Save")').first().waitFor({ timeout: 6000 });
+    await page.locator('[role="dialog"] button:has-text("Save")').first().waitFor({ timeout: 6000 });
     await shot("sheet-save", 700);
-    await strip("sheet-save", '.word-sheet button:has-text("Save")', '.word-sheet button:has-text("Save")', 12);
+    await strip("sheet-save", '[role="dialog"] button:has-text("Save")', '[role="dialog"] button:has-text("Save")', 12);
     await shot("sheet-saved", 500);
   });
   // Rule 7: Hear it back's key, Play to Pause, on an upload's result (a
@@ -313,7 +312,7 @@ async function shootSize(size) {
   await step("scrubber", async () => {
     await go("/upload", "main h1");
     await page.setInputFiles('main input[type="file"]', { name: "memo.wav", mimeType: "audio/wav", buffer: silentWav(4) });
-    await page.waitForSelector("main [data-score]", { timeout: 15000 });
+    await page.waitForSelector("main [data-came]", { timeout: 15000 });
     await settled();
     const key = page.locator('main button[aria-label="Play"]').first();
     if (!(await key.count())) return console.log("NO-PLAY-KEY");

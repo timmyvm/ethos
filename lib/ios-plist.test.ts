@@ -230,24 +230,12 @@ describe("capacitor.config.ts", () => {
   });
 
   it("keeps the shell's agent, which every app branch on the page reads", () => {
-    expect(capacitorConfig.ios?.appendUserAgent).toBe("EthosApp/1.0");
+    // One name and one number, replaced and never appended to: the way in reads the first match (components/Splash.tsx).
+    expect(capacitorConfig.ios?.appendUserAgent).toBe("EthosApp/1.0.1");
   });
 });
 
-describe("the launch screen", () => {
-  it("stands Demos's face where the web splash does: 128pt, centre at 0.47 of the height less 23.5", () => {
-    const sb = readFileSync("native/ios/App/App/Base.lproj/LaunchScreen.storyboard", "utf8");
-    expect(sb).toContain('image="SplashFace"');
-    expect(sb).toMatch(/firstAttribute="centerY"[^>]*multiplier="0\.94" constant="-23\.5"/);
-    expect(sb).toContain('<constraint firstAttribute="width" constant="128"');
-    expect(sb).toContain('<color key="backgroundColor" name="SplashGround"/>');
-    const ground = JSON.parse(readFileSync("native/ios/App/App/Assets.xcassets/SplashGround.colorset/Contents.json", "utf8"));
-    const hex = (c: { color: { components: Record<string, string> } }) =>
-      ["red", "green", "blue"].map((k) => c.color.components[k]).join("");
-    expect(hex(ground.colors[0])).toBe("0xFF0xFF0xFF");
-    expect(hex(ground.colors[1])).toBe("0x120x120x12");
-  });
-});
+/* The launch screen is held to the page's own way in by lib/splash.test.ts. */
 
 /*
  * Ethos's own Swift joins the build as a local Capacitor plugin package
@@ -380,9 +368,11 @@ describe("ios.yml", () => {
     return at;
   };
 
-  it("builds 0.6 for TestFlight, and 1.0.0 only when the App Store build is asked for", () => {
-    expect(yml).toContain("APP_VERSION: ${{ inputs.release && '1.0.0' || '0.6' }}");
-    expect(yml).toMatch(/release:\n\s+description: "The App Store build: version 1\.0\.0 instead of 0\.6"\n\s+type: boolean\n\s+default: false/);
+  /* 1.0.0 is on sale, and Apple refuses an upload that is not above it */
+  it("builds the version the shell says it is", () => {
+    const [, version] = yml.match(/^ {2}APP_VERSION: '([\d.]+)'$/m) ?? [];
+    expect(capacitorConfig.ios?.appendUserAgent).toBe(`EthosApp/${version}`);
+    expect(version.localeCompare("1.0.0", "en", { numeric: true })).toBe(1);
   });
 
   it("signs the unsigned archive with the entitlements, checks them, and only then exports", () => {

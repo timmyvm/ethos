@@ -52,23 +52,23 @@ export type PortalResult = { ok: true; url: string } | BillingFailure;
 /** sync, cancel and resume: the plan as the server now has it. */
 export type PlanResult = { ok: true; billing: BillingRow | null; premium: boolean } | BillingFailure;
 
-export const OFFLINE = "The server didn't answer. Check your connection and try again.";
-export const NO_SESSION = "That session has expired. Sign in and try again.";
-export const NEEDS_ACCOUNT = "Premium needs an account. Make one and everything you've practised stays.";
+export const OFFLINE = "The server didn’t answer. Check your connection and try again.";
+export const NO_SESSION = "You’re signed out. Sign in, then try again.";
+export const NEEDS_ACCOUNT = "Premium needs an account. Make one and everything you’ve practised stays.";
 /** Checkout's `{ manage: "apple" }`: the account's plan is the App Store's. */
-export const APPLE_MANAGED = "Your plan is billed by Apple. Manage it in your Apple Account's subscriptions.";
+export const APPLE_MANAGED = "Your plan is billed by Apple. Manage it in your Apple Account’s subscriptions.";
 /** Checkout asked for inside the app: refused before any request. */
 export const CHECKOUT_NOT_IN_APP = APP_PAYWALL_COPY.unavailable;
 /** The portal, or resuming a plan set to end, asked for inside the app: refused before any request. */
-export const PAYMENTS_NOT_IN_APP = "Your plan's payments can't be changed in the app.";
+export const PAYMENTS_NOT_IN_APP = "Your plan’s payments can’t be changed in the app.";
 
 /** The server's own fallbacks, for an answer that carries no sentence. */
 const FALLBACK = {
-  checkout: "Checkout didn't open, and nothing was charged. Try again in a minute.",
-  portal: "Your plan's page didn't open. Try again in a minute.",
-  sync: "Your plan didn't load. Try again in a minute.",
-  cancel: "Your plan didn't cancel. Try again in a minute.",
-  resume: "Your plan didn't change. Try again in a minute.",
+  checkout: "Checkout didn’t open, and nothing was charged. Try again in a minute.",
+  portal: "Your plan’s page didn’t open. Try again in a minute.",
+  sync: "Your plan didn’t load. Try again in a minute.",
+  cancel: "Your plan didn’t cancel. Try again in a minute.",
+  resume: "Your plan didn’t change. Try again in a minute.",
 } as const;
 
 type Route = keyof typeof FALLBACK;

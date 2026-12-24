@@ -459,7 +459,7 @@ describe("rowTrialEnd: a Sandbox trial row on a plan surface reads a customer's 
     expect(end.getTime()).toBe(PURCHASED + 7 * D);
     const now = PURCHASED + 2 * 60_000;
     expect(cancelByLabel(cancelBy(end, now, MEL)!, now, MEL)).toBe("Mon 21 Dec");
-    // The same date the sheet's "You're in" reads from the verify answer.
+    // The same date the sheet's "You’re in" reads from the verify answer.
     const sheet = shownEnd(trialFacts({ environment: "Sandbox", expiresAt: "2026-12-15T23:03:00.000Z", offerPeriod: null }), { unit: "week", count: 1 }, MEL)!;
     expect(end.getTime()).toBe(sheet.getTime());
   });

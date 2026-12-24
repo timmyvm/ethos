@@ -15,7 +15,7 @@
  */
 
 export const AVATAR_BUCKET = "avatars";
-/** The square the phone draws: four times the card's 64px coin at 2x, with room. */
+/** The square the phone draws: enough for the largest coin it is ever seen in, at 3x. */
 export const AVATAR_SIDE = 256;
 /** What the server takes, in px a side: a phone that skipped the resize is refused. */
 export const AVATAR_MAX_SIDE = 512;
@@ -142,21 +142,18 @@ export function samePhoto(a: string | null | undefined, b: string | null | undef
 export const AVATAR_COPY = {
   /** The coin's name when there is no photo yet. */
   add: "Add a photo",
-  /** The coin's name with a photo: it opens the sheet. */
-  change: "Change your photo",
-  sheetTitle: "Your photo",
   choose: "Choose a new photo",
   remove: "Remove photo",
   saving: "Saving your photo…",
-  /** 400, 413, 415: what was picked is not a photo the card can use. */
-  notPhoto: "That file isn't a photo.",
+  /** 400, 413, 415: what was picked is not a photo Ethos can use. */
+  notPhoto: "That file isn’t a photo.",
   /** 503: the bucket's migration is not applied yet. */
-  notYet: "Photos aren't on yet.",
+  notYet: "Photos aren’t on yet.",
   /** 429: past the hour's allowance (lib/rate-limit.ts `avatar`). */
   tooMany: "Too many photos for now. Try again in an hour.",
-  failed: "Your photo didn't save.",
-  removeFailed: "Your photo wasn't removed.",
-  expired: "That session has expired. Sign in and try again.",
+  failed: "Your photo didn’t save.",
+  removeFailed: "Your photo wasn’t removed.",
+  expired: "You’re signed out. Sign in, then try again.",
 } as const;
 
 /** What the server's answer to a save means for the person, in AVATAR_COPY's words. */

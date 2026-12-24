@@ -1,27 +1,21 @@
-import Link from "next/link";
-import { ACTION_CLASS } from "@/lib/ui";
+import { KeyLink } from "@/components/press/Key";
+import { ScreenHeader } from "@/components/ui/ScreenHeader";
 
 /**
- * The account ask, where an account's settings would be (#479): a guest
- * session has no email to change, no password and nothing to sign out
- * of that would not lose its recordings. You's own ask, in its words
- * (DECISIONS #15): what an account keeps, then the one tap.
+ * Where an account's settings would be, for somebody who has no account: there
+ * is no email to change and nothing to sign out of. It is the first run's own
+ * ask (components/account/PutYourName.tsx), for whoever comes to one of these
+ * addresses straight, or has nothing recorded yet to put a name on.
  */
-export function SaveProgress({ next }: { next: string }) {
+export function SaveProgress({ next, back }: { /** where signing in comes back to */ next: string; back: { href: string; label: string } }) {
   return (
-    <section className="card mt-5 p-5">
-      <h2 className="detail-head">Save your progress</h2>
-      <p className="mt-1 text-caption text-pretty text-ink-2">
-        Your recordings are only on this device. An account keeps them on any phone.
-      </p>
-      <Link href={`/signup?next=${encodeURIComponent(next)}`} className={`${ACTION_CLASS} mt-4`}>
-        Create my account
-      </Link>
-      <div className="mt-3 text-center">
-        <Link href={`/signin?next=${encodeURIComponent(next)}`} className="text-link text-go-ink">
-          I already have one
-        </Link>
+    <>
+      <ScreenHeader title="Put your name on it" back={back} />
+      <p className="mt-2 max-w-[34ch] text-read text-ink-2">Right now your recordings only open here. With an account they open wherever you sign in.</p>
+      <div className="mt-7 flex flex-col gap-2">
+        <KeyLink href={`/signup?next=${encodeURIComponent(next)}`}>Create an account</KeyLink>
+        <KeyLink tone="quiet" href={`/signin?next=${encodeURIComponent(next)}`}>I already have an account</KeyLink>
       </div>
-    </section>
+    </>
   );
 }

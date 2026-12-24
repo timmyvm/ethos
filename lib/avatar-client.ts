@@ -41,18 +41,7 @@ async function readAvatar(): Promise<string | null> {
   return hold(AVATAR_KEY, typeof body?.url === "string" ? body.url : null, mark);
 }
 
-export type AvatarResult = { ok: true; url: string | null } | { ok: false; error: string };
-
-/** A picked file, made into the card's photo and saved. A guest's own session keeps it. */
-export async function saveAvatar(file: Blob): Promise<AvatarResult> {
-  let picture: MadeAvatar;
-  try {
-    picture = await makeAvatar(file);
-  } catch {
-    return { ok: false, error: AVATAR_COPY.notPhoto };
-  }
-  return uploadAvatar(picture);
-}
+type AvatarResult = { ok: true; url: string | null } | { ok: false; error: string };
 
 /** The photo the phone made (makeAvatar): the 256px square, WebP or JPEG. */
 export type MadeAvatar = { blob: Blob; type: AvatarType };
@@ -60,10 +49,10 @@ export type MadeAvatar = { blob: Blob; type: AvatarType };
 /**
  * A made photo, saved. The coin draws the same made square while this
  * runs (components/you/Avatar.tsx), never the camera's original: a 48 MP
- * photo decoded for a 64px coin is a phone's whole memory for nothing.
+ * photo decoded for a coin is a phone's whole memory for nothing.
  */
 export async function uploadAvatar(picture: MadeAvatar): Promise<AvatarResult> {
-  const token = await ensureSession();
+  const token = await ensureSession().catch(() => null);
   if (!token) return { ok: false, error: AVATAR_COPY.failed };
   try {
     const res = await fetch("/api/avatar", {
@@ -152,7 +141,7 @@ function encode(canvas: HTMLCanvasElement, type: AvatarType): Promise<Blob | nul
   return new Promise((resolve) => canvas.toBlob(resolve, type, 0.85));
 }
 
-/** The picked file as the card's photo: its centred square at AVATAR_SIDE, WebP or JPEG. */
+/** The picked file as their photo: its centred square at AVATAR_SIDE, WebP or JPEG. */
 export async function makeAvatar(file: Blob): Promise<MadeAvatar> {
   const picture = await decode(file);
   try {

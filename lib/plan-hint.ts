@@ -10,6 +10,7 @@
  * guarded: a store that cannot be read is no hint.
  */
 import { hasPlan, type PlanView } from "./plan-view";
+import { phoneStore } from "./store";
 
 export const PLAN_ROW_KEY = "ethos.plan.row";
 
@@ -19,10 +20,10 @@ export interface HintStore {
   clear(): void;
 }
 
-export const browserHintStore: HintStore = {
-  get: () => window.localStorage.getItem(PLAN_ROW_KEY),
-  set: (value) => window.localStorage.setItem(PLAN_ROW_KEY, value),
-  clear: () => window.localStorage.removeItem(PLAN_ROW_KEY),
+const browserHintStore: HintStore = {
+  get: () => phoneStore.getItem(PLAN_ROW_KEY),
+  set: (value) => phoneStore.setItem(PLAN_ROW_KEY, value),
+  clear: () => phoneStore.removeItem(PLAN_ROW_KEY),
 };
 
 /** Whether this device last saw a plan on this account. */
@@ -42,15 +43,6 @@ export function keepPlanHint(view: PlanView, failed: boolean, store: HintStore =
     else store.clear();
   } catch {
     // Full or blocked: the row may shift once, the lesser fault.
-  }
-}
-
-/** Forget it (signing out: the next account on this device is someone else's). */
-export function forgetPlanHint(store: HintStore = browserHintStore): void {
-  try {
-    store.clear();
-  } catch {
-    // As above.
   }
 }
 

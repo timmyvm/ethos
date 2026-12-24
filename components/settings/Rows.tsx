@@ -1,240 +1,173 @@
 "use client";
 
 import Link from "next/link";
-import { useId, type ReactElement } from "react";
-import { Disclosure } from "@/components/ui/Disclosure";
+import { Coming } from "@/components/press/Coming";
+import { useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
+import { Key } from "@/components/press/Key";
+import { Chevron, Tick } from "@/components/press/icons";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { TapTick } from "@/components/ui/TapTick";
 
 /**
- * Settings' parts (#479), shared by the index and every page under it:
- * iOS's inset grouped list in Ethos's tokens (`.inset-group`,
- * `.group-row`, `.group-head`, `.group-foot`, `.switch`, #446). A page is
- * a large title with its way back, then groups of rows; a row is one
- * line of name and state, a door ends in the Disclosure, a switch is a
- * row whose state is the switch.
+ * A list, as Ethos draws one (DESIGN.md, section 5). Rows stand straight on the
+ * ground: no box, no line between two of them, no picture beside a name. Parts
+ * are kept apart by space and a small head.
+ *
+ * What is at the right end of a row says what pressing it does, and there are
+ * five of those and no more:
+ *   LinkRow   a chevron: it takes you to another page. Flat, and it dips in
+ *             colour under a finger from one edge of the phone to the other.
+ *   Toggle    a switch: its knob has the lip, because a switch acts.
+ *   KeyRow    a small key with the verb on it: it acts here, and says how it went.
+ *   FoldRow   the same mark pointing down, and up once it is open: there is more
+ *             to read, here, under it.
+ *   InfoRow   nothing: it is only read.
+ *
+ * The name is at the left and what it holds at the right. When the two do not
+ * fit on a line, what it holds goes under the name, at the left edge, whole:
+ * nothing in a list is ever cut short with three dots.
  */
 
-/** Every Settings page's frame: the tab bar stays (Settings is under You). */
+/** Every settings page's frame. The tab bar stays: Settings is under You. */
 export const PAGE_CLASS = "px-4 pb-[var(--nav-clear)] pt-7";
 
-/**
- * A named group of rows. The header is small over the group and the
- * explanation, when there is one, small under it. The group is named
- * by its head for a screen reader.
- */
-export function Section({
-  title,
-  footer,
-  children,
-  className = "mt-7",
-}: {
-  title?: string;
-  footer?: React.ReactNode;
-  children: React.ReactNode;
-  className?: string;
-}) {
+/** A part of the page: a small head, its rows, and at most one line of explanation under them. Two parts are 32 apart, 20 of it the head's own. */
+export function Section({ title, footer, children, className = title ? "mt-3" : "mt-8", look }: { title?: string; footer?: ReactNode; children: ReactNode; className?: string; /** a name for a camera */ look?: string }) {
   const id = useId();
   return (
-    <section className={className} aria-labelledby={title ? id : undefined}>
-      {title && (
-        <h2 id={id} className="group-head">
-          {title}
-        </h2>
-      )}
-      <div className="inset-group">{children}</div>
-      {footer && <div className="group-foot">{footer}</div>}
+    <section className={className} aria-labelledby={title ? id : undefined} data-look={look}>
+      {title ? <h2 id={id} className="go-head">{title}</h2> : null}
+      <div data-rows="">{children}</div>
+      {footer ? <div className="go-foot">{footer}</div> : null}
     </section>
   );
 }
 
-/**
- * One preference, as a row. `role="switch"` sits on the button, so the
- * state is announced on the thing that takes the focus. Ink, never a
- * colour: a switch is a state, not an action. It ticks when thrown (#449),
- * and plays `toggle` wherever a moment can be asked for (#571).
- */
-export function Toggle({
-  label,
-  note,
-  on,
-  onChange,
-}: {
-  label: string;
-  note?: string;
-  on: boolean;
-  onChange: (v: boolean) => void;
-}) {
+/** What a row says: its name, what it holds, and a second line under both. `value` null is not known yet, and holds its place. */
+function Words({ label, value, note }: { label: ReactNode; value?: ReactNode; note?: ReactNode }) {
   return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={on}
-      onClick={() => onChange(!on)}
-      className="group-row press-row flex w-full items-center gap-3 text-left"
-    >
-      <span className="flex-1">
-        <span className="font-display block text-row">{label}</span>
-        {note && <span className="mt-0.5 block text-caption text-pretty text-ink-2">{note}</span>}
-      </span>
-      <span aria-hidden className="switch" data-on={on ? "" : undefined} />
-      <TapTick moment="toggle" />
+    <span className="go-words">
+      <span>{label}</span>
+      {value === null ? <span className="aside"><Skeleton className="h-3.5 w-14" /></span> : value !== undefined ? <span className="aside">{value}</span> : null}
+      {note ? <small>{note}</small> : null}
+    </span>
+  );
+}
+
+/** A row that takes you to another page. `value` is what that page holds, so nobody has to open it to know. `off` is that it is no use just now, and what would change that. */
+export function LinkRow({ href, label, note, value, external = false, off, look }: { href: string; label: ReactNode; note?: ReactNode; /** words, a drawn unknown (components/ui/Unknown.tsx), or null while it is read */ value?: string | null | ReactElement; /** out of the app: a mail, a site */ external?: boolean; off?: ReactNode; look?: string }) {
+  if (off) return <button type="button" aria-disabled="true" className="go-row" data-look={look}><Words label={label} note={off} /></button>;
+  const inner = <><Words label={label} value={value} note={note} /><Chevron className="flex-none" /></>;
+  return external
+    ? <a href={href} className="go-row" data-look={look}>{inner}</a>
+    : <Link href={href} className="go-row" data-look={look}>{inner}<Coming /></Link>;
+}
+
+/**
+ * One preference. The whole row is the switch, so it is easy to hit, and the
+ * state is announced on the thing that has the focus. `on` null has not been
+ * read yet: a rail with no knob, never a guess. `busy` is three dots where the
+ * switch was: it heard you, and it is asking the phone or the server.
+ * `disabled` is the same switch, off and down: it cannot work here, and the page
+ * says beside it what would change that.
+ */
+export function Toggle({ label, note, on, onChange, busy = false, disabled = false }: { label: string; note?: ReactNode; on: boolean | null; onChange: (v: boolean) => void; busy?: boolean; disabled?: boolean }) {
+  const up = !!on && !disabled;
+  const waits = busy || on === null;
+  return (
+    <button type="button" role="switch" aria-checked={up} aria-busy={waits || undefined} aria-disabled={disabled || undefined} onClick={() => { if (!waits && !disabled) onChange(!on); }} className="go-row">
+      <Words label={label} note={note} />
+      {busy ? <span aria-hidden="true" className="dots go-dots"><i /><i /><i /></span> : <span aria-hidden="true" className="switch" data-on={up ? "" : undefined} data-unread={on === null ? "" : undefined} />}
+      {waits || disabled ? null : <TapTick moment="toggle" />}
     </button>
   );
 }
 
-/** A fact, not a control: the name, its value at the right, a note under. */
-export function InfoRow({ label, value, note }: { label: string; value?: React.ReactNode; note?: string }) {
-  return (
-    <div className="group-row">
-      <div className="flex items-baseline justify-between gap-3">
-        <span className="font-display min-w-0 truncate text-row">{label}</span>
-        {value !== undefined && value !== null && (
-          <span className="shrink-0 text-row font-normal text-ink-2 tabular-nums">{value}</span>
-        )}
-      </div>
-      {note && <p className="mt-0.5 text-caption text-pretty text-ink-2">{note}</p>}
-    </div>
-  );
-}
-
-/** A row while its value is unknown: its two lines' height, no words. */
-export function InfoRowSkeleton() {
-  return (
-    <div className="group-row" aria-busy="true">
-      <Skeleton className="h-[18px] w-40" />
-      <Skeleton className="mt-1.5 h-3.5 w-56" />
-    </div>
-  );
+/** A fact, not a control. */
+export function InfoRow({ label, value, note }: { label: ReactNode; value?: ReactNode; note?: ReactNode }) {
+  return <div className="go-row"><Words label={label} value={value} note={note} /></div>;
 }
 
 /**
- * A door: its name, the value the page behind it holds, the Disclosure.
- * `value` undefined draws nothing there; null is a value still unknown,
- * drawn as a short bar so the row never says a value it does not have.
+ * A row with something to press in it. The key has the verb; `name` is the whole
+ * sentence for somebody who hears it on its own ("Download your data"). While it
+ * works it is down with three dots and keeps its width, so nothing beside it
+ * moves. What came of it is said in the row's second line (`note`), where the
+ * eye already is.
  */
-export function LinkRow({
-  href,
-  label,
-  note,
-  value,
-  external = false,
-  onClick,
-}: {
-  href: string;
-  label: string;
-  note?: string;
-  /** What the row holds: words, a drawn unknown (components/ui/Unknown.tsx), or null while it reads (a skeleton). */
-  value?: string | null | ReactElement;
-  external?: boolean;
-  onClick?: () => void;
-}) {
-  const inner = (
-    <>
-      <span className="min-w-0 flex-1">
-        <span className="font-display block text-row">{label}</span>
-        {note && <span className="mt-0.5 block text-caption text-pretty text-ink-2">{note}</span>}
-      </span>
-      {value === null ? (
-        <Skeleton className="h-4 w-12 shrink-0" />
-      ) : value !== undefined ? (
-        <span className="max-w-[55%] shrink-0 truncate text-row font-normal text-ink-2 tabular-nums">{value}</span>
-      ) : null}
-      <Disclosure />
-    </>
-  );
-  const className = "group-row press-row flex w-full items-center gap-3 text-left";
-  return external ? (
-    <a href={href} className={className} onClick={onClick}>
-      {inner}
-    </a>
-  ) : (
-    <Link href={href} className={className} onClick={onClick}>
-      {inner}
-    </Link>
-  );
-}
-
-/**
- * A row that does something here: its words in the row's voice, a
- * status under them, and no Disclosure (it goes nowhere). `tone`
- * "destructive" is the one red word, for the rows that delete.
- */
-export function ActionRow({
-  label,
-  note,
-  onClick,
-  disabled = false,
-  tone = "ink",
-  center = false,
-  trailing,
-  buttonRef,
-  busy = false,
-}: {
-  label: string;
-  note?: React.ReactNode;
+export function KeyRow({ label, note, value, action, name, onClick, busy = false, disabled = false, danger = false, said = false }: {
+  label: ReactNode;
+  note?: ReactNode;
+  value?: ReactNode;
+  action: string;
+  name?: string;
   onClick: () => void;
-  disabled?: boolean;
-  tone?: "ink" | "destructive";
-  center?: boolean;
-  trailing?: React.ReactNode;
-  buttonRef?: React.Ref<HTMLButtonElement>;
   busy?: boolean;
+  disabled?: boolean;
+  danger?: boolean;
+  /** the second line changes as it goes: a screen reader is told */
+  said?: boolean;
 }) {
+  const key = useRef<HTMLButtonElement>(null);
+  const [wide, setWide] = useState<number>();
+  /* Its width before it was pressed: three dots are narrower than any word. */
+  useLayoutEffect(() => { if (!busy && key.current) setWide(key.current.offsetWidth); }, [busy, action]);
   return (
-    <button
-      ref={buttonRef}
-      type="button"
-      onClick={onClick}
-      disabled={disabled}
-      aria-busy={busy || undefined}
-      className={`group-row press-row flex w-full items-center gap-3 disabled:opacity-60 ${center ? "justify-center text-center" : "text-left"}`}
-    >
-      <span className={center ? "" : "min-w-0 flex-1"}>
-        <span className={`font-display block text-row ${tone === "destructive" ? "text-bad-ink" : ""}`}>{label}</span>
-        {note && <span className="mt-0.5 block text-caption text-pretty text-ink-2">{note}</span>}
-      </span>
+    <div className="go-row">
+      <Words label={label} value={value} note={note ? (said ? <span role="status">{note}</span> : note) : undefined} />
+      <Key ref={key} tone="plain" size="s" danger={danger} busy={busy} disabled={disabled} aria-label={name} onClick={onClick} className="flex-none" style={busy ? { minWidth: wide } : undefined}>{action}</Key>
+    </div>
+  );
+}
+
+/** Rows that are on their way: a line where the name will be, and one where its note will be, each as tall as the words. */
+export function RowBones({ n = 1, note = false }: { n?: number; note?: boolean }) {
+  return (
+    <div aria-busy="true">
+      {Array.from({ length: n }, (_, i) => (
+        <div key={i} className="go-row" aria-hidden="true">
+          <span className="go-words">
+            <span className="go-bone"><Skeleton className={i % 2 ? "h-3.5 w-28" : "h-3.5 w-36"} /></span>
+            {note ? <small className="go-bone"><Skeleton className="h-3 w-52" /></small> : null}
+          </span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * A question that opens its answer under it, and shuts again. Flat, because
+ * nothing happens: there is only more to read. Its mark points down, where the
+ * answer will be, and never at another page.
+ */
+export function FoldRow({ label, children }: { label: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  return (
+    <div>
+      <button type="button" aria-expanded={open} aria-controls={id} onClick={() => setOpen((o) => !o)} className="go-row">
+        <Words label={label} />
+        <span className="unfolds" data-open={open ? "" : undefined}><Chevron className="flex-none" /></span>
+      </button>
+      {open ? <p id={id} className="rise pb-3 text-body text-pretty text-ink-2">{children}</p> : null}
+    </div>
+  );
+}
+
+/**
+ * A row that does something and has no key of its own, for a list where every row
+ * is one press (your picture's). Red words are for the one that takes something
+ * away.
+ */
+export function ActionRow({ label, onClick, disabled = false, tone = "ink", trailing }: { label: string; onClick: () => void; disabled?: boolean; tone?: "ink" | "destructive"; trailing?: ReactNode }) {
+  return (
+    <button type="button" onClick={() => { if (!disabled) onClick(); }} aria-disabled={disabled || undefined} data-danger={tone === "destructive" ? "" : undefined} className="go-row">
+      <Words label={label} />
       {trailing}
     </button>
   );
 }
 
-/** The mark iOS puts on a row that opens a list of values. */
-export function PickerMark() {
-  return (
-    <svg
-      aria-hidden
-      width="9"
-      height="14"
-      viewBox="0 0 9 14"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="shrink-0 text-ink-2"
-    >
-      <path d="m1.5 5 3-3.2 3 3.2M1.5 9l3 3.2 3-3.2" />
-    </svg>
-  );
-}
-
-/** A check, for the one chosen row in a list of choices. */
-export function CheckMark() {
-  return (
-    <svg
-      aria-hidden
-      width="18"
-      height="18"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.6"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="shrink-0 text-ink"
-    >
-      <path d="M5 12.5l4.5 4.5L19 7.5" />
-    </svg>
-  );
-}
+/** The one that is chosen, in a list where only one is. */
+export const CheckMark = () => <span aria-hidden="true" className="flex-none text-go"><Tick size={17} /></span>;

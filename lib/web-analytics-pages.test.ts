@@ -72,7 +72,7 @@ describe("Web Analytics named only where it runs (site audit F3, review R2-2)", 
     for (const flag of [undefined, "1"]) {
       const { privacy, stored } = await drawn(flag);
       expect(privacy).toContain("Where you came from.");
-      expect(privacy).toContain("the email that confirms a new account carries them in its link");
+      expect(privacy).toContain("the email that confirms it carries your answers in its link");
       expect(stored).toContain("Where you came from");
     }
   });
@@ -84,6 +84,6 @@ describe("Web Analytics named only where it runs (site audit F3, review R2-2)", 
     expect(privacy).toContain(
       "Where you came from. On the web only: the campaign tag on the link that brought you (the utm part of the address), and the app whose browser opened it, such as Instagram or TikTok. Your device notes them the first time it sees either, and an account made there keeps them, so we can count which posts bring people to Ethos. The iPhone app notes neither."
     );
-    expect(privacy).toContain("Last updated 17 December 2026");
+    expect(privacy).toContain("Last updated 23 December 2026");
   });
 });

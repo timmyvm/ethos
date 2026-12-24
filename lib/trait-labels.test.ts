@@ -1,22 +1,22 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { TRAITS } from "@/content/traits";
-import { SINCE_LABELS } from "@/lib/since-day-one";
+import { sinceDayOneCard } from "@/lib/since-day-one";
+import { openingLine } from "./hostile-view";
+import { MEASURES } from "./lesson-view";
+import { computeMetrics, type RepMetrics } from "./metrics";
+import { skillRows } from "./numbers";
 import {
-  ALL_FILLERS,
-  ALL_FILLERS_PER_MIN,
-  PAUSES_PER_RECORDING,
+  FILLERS_A_MINUTE,
+  PAUSES_BETWEEN,
   WORDS_A_MINUTE,
   pausesBetween,
 } from "./metric-labels";
 
 /*
- * One trait, one unit (E32). A row or a card label that reads as a
- * trait's display name ("Fillers / min") claims to be that trait, so it
- * prints that trait's unit from content/traits.ts. Today's Fillers tile
- * is um or uh per hundred words; the Log's and You's rate counts every
- * filler a minute, and under the trait's name it read as the same trait
- * in a second unit (0.7 on Today, 2.8 on the Log).
+ * One skill, one unit (E32). A label that reads as a skill's name claims to be
+ * that skill, so it prints what that skill is measured in everywhere else: on
+ * You, on a lesson and in Every number (lib/lesson-view.ts MEASURES).
  */
 
 /** "Fillers / min" is "Fillers" a minute; a count in a recording has no rate. */
@@ -30,21 +30,17 @@ function traitNamed(label: string) {
   return TRAITS.find((t) => t.name.toLowerCase() === subject(label));
 }
 
-/** The words a label prints for its rate, or null when it prints none. */
-function rateOf(label: string): string | null {
-  return RATE.test(label) ? "a minute" : null;
-}
-
 /** Every label the results' Since day one stage draws (lib/since-day-one.ts, #526). */
 function comparisonCardLabels(): string[] {
-  return [...SINCE_LABELS];
+  const row = (id: string, day: number) => ({ id, created_at: `2026-10-0${day}T09:00:00Z`, duration_s: 60, wpm: 145, filler_count: 3, pauses: [], ethos_index: 600 + day, transcript: "The best part of my week was a long walk by the river with my sister after work on Friday, talking about nothing much." });
+  return sinceDayOneCard([row("a", 1), row("b", 5)] as never)!.rows.map((r) => r.label);
 }
 
 /* The labels that say a measure in one line. The Log's What moved rows,
    which set each name over its unit (#495), went with #506. */
 const labels = [
-  ALL_FILLERS_PER_MIN,
-  PAUSES_PER_RECORDING,
+  FILLERS_A_MINUTE,
+  PAUSES_BETWEEN,
   WORDS_A_MINUTE,
   ...comparisonCardLabels(),
 ];
@@ -60,45 +56,33 @@ describe("a label that names a trait prints that trait's unit", () => {
   for (const label of labels) {
     it(`"${label}"`, () => {
       const trait = traitNamed(label);
-      if (!trait) return;
-      // Under a trait's own name, the rate is the trait's own unit.
-      expect(rateOf(label), `${label} is ${trait.name}, measured in ${trait.unit}`).not.toBeNull();
-      expect(trait.unit.endsWith(rateOf(label)!)).toBe(true);
+      if (trait) expect(label.toLowerCase()).toBe(MEASURES[trait.id]);
     });
   }
 
   it("pace is said in the Pace trait's own unit, in its words (#495)", () => {
-    expect(WORDS_A_MINUTE.toLowerCase()).toBe(TRAITS.find((t) => t.id === "pace")!.unit);
+    expect(WORDS_A_MINUTE.toLowerCase()).toBe(MEASURES.pace);
   });
 
-  it("calls the every-filler rate All fillers a minute, everywhere it is printed", () => {
-    // Timothy, 31 October (E32): one label wherever the rate is printed;
-    // its unit in words since #495.
-    expect(ALL_FILLERS_PER_MIN).toBe("All fillers a minute");
-    // The results' Since day one stage prints the same number, so it
-    // borrows the same label (its rows are lib/since-day-one.ts's, #526).
-    const comparison = readFileSync("lib/since-day-one.ts", "utf8");
-    expect(comparison).not.toMatch(/"Fillers (\/ min|a minute)"/);
-    expect(comparison.match(/fillers: ALL_FILLERS_PER_MIN,/g)?.length).toBe(1);
-    expect(SINCE_LABELS).toContain(ALL_FILLERS_PER_MIN);
-    // The Fillers trait itself is not a minute rate, so the old label
-    // broke the rule this file holds.
-    expect(traitNamed("Fillers / min")?.id).toBe("fillers");
-    expect(TRAITS.find((t) => t.id === "fillers")!.unit.endsWith("a minute")).toBe(false);
+  it("calls the rate Fillers a minute, everywhere it is printed", () => {
+    // Timothy, 31 October (E32): one label wherever the rate is printed. It was
+    // "All fillers" while You's number was um and uh alone; every filler counts now.
+    expect(FILLERS_A_MINUTE).toBe("Fillers a minute");
+    expect(traitNamed(FILLERS_A_MINUTE)?.id).toBe("fillers");
+    expect(readFileSync("lib/since-day-one.ts", "utf8").match(/fillers: FILLERS_A_MINUTE,/g)?.length).toBe(1);
+    expect(comparisonCardLabels()).toContain(FILLERS_A_MINUTE);
   });
 });
 
-describe("the bare word Fillers means the trait (E32)", () => {
-  it("never labels the every-filler rate or count", () => {
-    // The Index's Fillers row runs on the every-filler rate, so its
-    // detail names the rate by its label.
-    const dims = readFileSync("components/DimensionList.tsx", "utf8");
-    expect(dims).toMatch(/\$\{ALL_FILLERS_PER_MIN\}: \$\{metrics\.fillersPerMin\}/);
-    // A Hostile take counts every filler, so its stat is All fillers.
-    const hostile = readFileSync("app/hostile/page.tsx", "utf8");
-    expect(hostile).not.toMatch(/label="Fillers"/);
-    expect(hostile).toMatch(/label=\{ALL_FILLERS\}/);
-    expect(ALL_FILLERS).toBe("All fillers");
+describe("a count under the name Fillers", () => {
+  it("is how many there were in this recording and how often one came, never a bare rate", () => {
+    const row = skillRows({ metrics: { ...computeMetrics([], 62), durationS: 62, fillerCount: 4, fillersPerMin: 3.9, fillers: [] } as RepMetrics, tier1: { pause: 72, fillers: 55, repairs: 66, pace: 93, range: 66 }, scored: true })[0];
+    expect([row.name, row.value, row.why]).toEqual(["Fillers", "4", "About one every 15 seconds"]);
+    expect(readFileSync("lib/numbers.ts", "utf8")).not.toMatch(/fillersPerMin/);
+    // A Hostile opening is a row of the Log on his notes, and says how many the same way.
+    expect(openingLine({ fillerCount: 4, durationS: 44 }, true).day).toBe("4 fillers in 0:44");
+    expect(openingLine({ fillerCount: 1, durationS: 44 }, true).day).toBe("1 filler in 0:44");
+    expect(openingLine({ fillerCount: 0, durationS: 44 }, true).day).toBe("No fillers in 0:44");
   });
 });
 
@@ -119,19 +103,17 @@ describe("one recording's pauses between sentences (#495)", () => {
     expect(pausesBetween(worse)).toBe(2);
   });
 
-  it("reads Pauses between sentences in a recording wherever two recordings are compared", () => {
-    expect(PAUSES_PER_RECORDING).toBe("Pauses between sentences in a recording");
+  it("reads Pauses between sentences wherever two recordings are compared: a count, so it says no rate", () => {
+    expect(PAUSES_BETWEEN).toBe("Pauses between sentences");
     const src = readFileSync("lib/since-day-one.ts", "utf8");
     expect(src).not.toMatch(/"Held pauses"|kind !== "beat"/);
-    expect(src).toMatch(/PAUSES_PER_RECORDING,/);
+    expect(src).toMatch(/PAUSES_BETWEEN,/);
     expect(src).toMatch(/pausesBetween\(/);
   });
 
-  it("says Hostile's take in the same words: no WPM, no /min, pauses between sentences (#541)", () => {
-    const src = readFileSync("app/hostile/page.tsx", "utf8");
-    expect(src).not.toMatch(/"WPM"|"Held pauses"|\/min`|≥0\.8s/);
-    expect(src).toMatch(/label=\{WORDS_A_MINUTE\}/);
-    expect(src).toMatch(/pausesBetween\(takeResult\.metrics\.pauses\)/);
+  it("says Hostile's opening in the same words: no WPM and no /min (#541)", () => {
+    expect(openingLine({ fillerCount: 4, durationS: 6 }, false).more).toBe("too short to score");
+    for (const file of ["app/hostile/page.tsx", "components/hostile/Notes.tsx", "lib/hostile-view.ts"]) expect(readFileSync(file, "utf8"), file).not.toMatch(/"WPM"|"Held pauses"|\/min`|≥0\.8s/);
   });
 });
 
@@ -145,8 +127,8 @@ describe("a unit is said in words (#495)", () => {
      its own moments' "4 gestures a minute". One rate, one spelling. */
   it("Presence's gesture rate says a minute, as its moments do", () => {
     const card = readFileSync("components/PresenceCard.tsx", "utf8");
-    expect(card).toMatch(/label="Gestures"[\s\S]{0,80}note="a minute"/);
-    expect(card).not.toMatch(/"per minute"/);
+    expect(card).toMatch(/name="Gestures"[\s\S]{0,80}why="A minute"/);
+    expect(card).not.toMatch(/"[Pp]er minute"/);
     expect(readFileSync("lib/presence.ts", "utf8")).toMatch(/gestures a minute/);
   });
 });

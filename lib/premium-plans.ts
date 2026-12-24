@@ -19,7 +19,7 @@
 
 export type PlanPeriod = "week" | "month" | "year";
 
-export interface PremiumPlan {
+interface PremiumPlan {
   id: string;
   period: PlanPeriod;
 }

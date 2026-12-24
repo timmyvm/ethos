@@ -197,7 +197,7 @@ describe("POST /api/billing/checkout", () => {
     h.secret = null;
     expect(await call(checkout)).toEqual({
       status: 503,
-      body: { error: "Checkout isn't switched on for this server." },
+      body: { error: "Checkout isn’t switched on for this server." },
     });
     expect(stripe.state.calls).toEqual([]);
   });
@@ -435,7 +435,7 @@ describe("DELETE /api/account", () => {
       status: 502,
       body: {
         error:
-          "Your plan is cancelled, but your details at Stripe didn't delete, so nothing else was deleted. Try again in a minute.",
+          "Your plan is cancelled, but your details at Stripe didn’t delete, so nothing else was deleted. Try again in a minute.",
       },
     });
     expect(db.state.deletedUsers).toEqual([]);
@@ -452,7 +452,7 @@ describe("DELETE /api/account", () => {
     stripe.state.fail["customers.del"] = new Error("Stripe is down");
     expect(await call(deleteAccount, { method: "DELETE" })).toEqual({
       status: 502,
-      body: { error: "Your details at Stripe didn't delete, so nothing was deleted. Try again in a minute." },
+      body: { error: "Your details at Stripe didn’t delete, so nothing was deleted. Try again in a minute." },
     });
     expect(db.state.deletedUsers).toEqual([]);
   });
@@ -474,7 +474,7 @@ describe("DELETE /api/account", () => {
 
     expect(await call(deleteAccount, { method: "DELETE" })).toEqual({
       status: 502,
-      body: { error: "Couldn't list your recordings. Nothing was deleted." },
+      body: { error: "Couldn’t list your recordings. Nothing was deleted." },
     });
     expect(stripe.sim.sub(sub).status).toBe("active");
     expect(stripe.sim.callsTo("subscriptions.cancel")).toEqual([]);
@@ -488,7 +488,7 @@ describe("DELETE /api/account", () => {
     const audio = await call(deleteAccount, { method: "DELETE" });
     expect(audio.status).toBe(502);
     expect(audio.body.error).toBe(
-      "Your plan is cancelled, but your audio didn't delete. Nothing else was touched; try again."
+      "Your plan is cancelled, but your audio didn’t delete. Nothing else was touched; try again."
     );
     expect(stripe.sim.sub(sub).status).toBe("canceled");
     expect(String(audio.body.error)).not.toMatch(/—/);
@@ -497,7 +497,7 @@ describe("DELETE /api/account", () => {
     db.state.fail.push({ table: "auth.users", op: "delete", error: { code: "500", message: "down" } });
     expect(await call(deleteAccount, { method: "DELETE" })).toEqual({
       status: 502,
-      body: { error: "The account didn't delete. Try again in a minute." },
+      body: { error: "The account didn’t delete. Try again in a minute." },
     });
   });
 
@@ -506,7 +506,7 @@ describe("DELETE /api/account", () => {
     db.state.fail.push({ table: "auth.users", op: "delete", error: { code: "500", message: "down" } });
     expect(await call(deleteAccount, { method: "DELETE" })).toEqual({
       status: 502,
-      body: { error: "Your plan is cancelled, but the account didn't delete. Try again in a minute." },
+      body: { error: "Your plan is cancelled, but the account didn’t delete. Try again in a minute." },
     });
   });
 
@@ -536,7 +536,7 @@ describe("DELETE /api/account", () => {
       status: 502,
       body: {
         error:
-          "Your plan is cancelled, but its unpaid invoice didn't close, so nothing else was deleted. Try again in a minute.",
+          "Your plan is cancelled, but its unpaid invoice didn’t close, so nothing else was deleted. Try again in a minute.",
       },
     });
     expect(db.state.deletedUsers).toEqual([]);
@@ -552,7 +552,7 @@ describe("DELETE /api/account", () => {
 
     expect(await call(deleteAccount, { method: "DELETE" })).toEqual({
       status: 502,
-      body: { error: "Your plan didn't cancel, so nothing was deleted. Try again in a minute." },
+      body: { error: "Your plan didn’t cancel, so nothing was deleted. Try again in a minute." },
     });
     expect(db.state.deletedUsers).toEqual([]);
     expect(db.state.removedAudio).toEqual([]);

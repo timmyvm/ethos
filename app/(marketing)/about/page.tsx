@@ -1,221 +1,133 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import type { Metadata } from "next";
-import { DemosArt } from "@/components/DemosArt";
 import { MarketingBack, MarketingLink, StrangerOnly } from "@/components/MarketingBack";
-import { PauseBar } from "@/components/PauseBar";
-import { LogStage } from "@/components/log/LogStage";
-import type { Pause } from "@/lib/metrics";
-import type { PauseVerdict } from "@/lib/pause-quality";
-import { ACTION_CLASS } from "@/lib/ui";
+import { KeyLink } from "@/components/press/Key";
+import { Line } from "@/components/press/Line";
+import { Caught, Opening, PITCHED } from "@/components/press/Pitch";
+import { Wordmark } from "@/components/press/brand";
+import { LESSONS } from "@/content/lessons";
+import { FREE_DAYS } from "@/lib/allowance-copy";
+import { HOSTILE_FREE_ROUNDS } from "@/lib/hostile";
+import { DAILY_GRANT } from "@/lib/metering";
 import { OG_BASE } from "@/lib/og";
+import { PER_RECORD } from "@/lib/record";
+import { Price } from "./Price";
+import { Record, Tail, Voice } from "./Shown";
 
 export const metadata: Metadata = {
-  title: "Ethos: practice being worth listening to",
-  // §8: the acquisition line. Clarity converts at zero awareness:
-  // "practice" says daily rather than one-off, and "worth listening to"
-  // names the thing being built without dragging in fear of the podium.
-  description:
-    "Practice being worth listening to. Five minutes of practice a day, measured against timestamps, not vibes.",
-  openGraph: { ...OG_BASE,
-    title: "Ethos: practice being worth listening to",
-    description:
-      "Courses teach theory. Ethos is daily practice: one prompt, 60 seconds, every number measured.",
+  title: "Ethos: speaking practice that counts your ums",
+  description: "Talk for a minute. Ethos counts your ums, your pauses and your pace, and shows you where each one was.",
+  openGraph: {
+    ...OG_BASE,
+    title: "Ethos: speaking practice that counts your ums",
+    description: "Talk for a minute. Ethos counts your ums, your pauses and your pace, and shows you where each one was.",
   },
 };
 
-/**
- * One minute of somebody's practice, as the pause map draws it
- * (marketing-5): six held pauses, four that landed a point (sage) and
- * two that were searching (hollow), so both marks and the legend show.
- * Labelled a sample on the page, like the score card above it.
- */
-const SAMPLE_PAUSES: (Pause & { verdict: PauseVerdict })[] = [
-  { t: 0, len: 1.1, kind: "pre", verdict: "opening" },
-  { t: 9.4, len: 1.5, kind: "pre", verdict: "landing" },
-  { t: 19.1, len: 1.2, kind: "mid", verdict: "hesitation" },
-  { t: 30.6, len: 1.7, kind: "pre", verdict: "landing" },
-  { t: 41.3, len: 0.9, kind: "mid", verdict: "hesitation" },
-  { t: 50.2, len: 1.4, kind: "pre", verdict: "landing" },
+/** What each plan gives, row for row, every figure from the code that keeps it (lib/metering.ts, lib/hostile.ts, lib/games.ts, app/boss, app/history). */
+const PLANS: readonly [what: string, free: string, premium: string][] = [
+  ["Lessons", `All ${LESSONS.length}`, `All ${LESSONS.length}`],
+  ["Recordings scored", `${DAILY_GRANT} a day`, "Every one"],
+  ["Your Log", `Last ${FREE_DAYS}\u00a0days, and\u00a0day\u00a01`, "All of it"],
+  ["Q&A", "Any time", "Any time"],
+  ["Hostile Q&A", `${HOSTILE_FREE_ROUNDS} rounds a day`, "More rounds"],
+  ["Speed rush, Interview", "1 round a day", "Any time"],
+  ["Weekly boss", "Once a week", "Any topic, any\u00a0time"],
 ];
 
-/** A footer link: a 44px target in the caption's voice (marketing-9). */
-/* An example line for the sample stage, not anyone's numbers: 21
-   recordings from 564 to 612 (+48) with their dips. The caption says it
-   is an example (the reel's build 4): "▲ 48 since you started" over no
-   label read as a promise of what a reader's own line would do. */
-const SAMPLE_SERIES = [
-  564, 571, 566, 579, 574, 583, 580, 588, 585, 591, 597, 590, 598, 603, 599, 606, 602, 609, 605, 611,
-  612,
-];
+/** Past the landing, which has said this sentence already, to the first thing he says (app/welcome/FirstRun.tsx). */
+const START = "/welcome#hello";
 
-const FOOT_LINK =
-  "press inline-flex min-h-11 items-center px-3 font-semibold text-ink-2 hover:text-ink";
+const FOOT_LINK = "inline-flex min-h-11 items-center text-link text-ink-2";
 
 /**
- * Landing page. Symptom-first headline structure (mechanics.md, adopted
- * from Wellspoken's marketing) kept strictly inside vision.md's
- * no-manufactured-insecurity rule: name the felt moment honestly, never
- * imply the reader is inadequate, never sell fear.
+ * About: what a stranger reads first, and a row in Settings, Help.
  *
- * The page shows the product rather than describing it (marketing-1,
- * -5): the real score card and the real pause map, each labelled a
- * sample. Demos arrives once, waving, in the hero (marketing-4, -7).
+ * It is made of the app. The sentence at the top is the landing's (Pitch), and
+ * under it are the three things that are only Ethos's, each shown doing what it
+ * does and said in a line. Then what is free and what is not, and one key,
+ * which is at the top and again at the foot.
+ *
+ * Every word of it is in what the server sends. What moves is the stylesheet's
+ * (the sentence) or arrives when it is scrolled to (Shown.tsx). On a wide window
+ * it leaves the app's column (`data-wide`, app/globals.css): words at the left on
+ * one edge, what they are about beside them.
  */
 export default function About() {
-  // A stranger's top row, and the static HTML for everyone: the
-  // wordmark and the way in. From Settings, MarketingBack puts the way
-  // back in its place once the page has read `?from` (marketing-2).
+  /* A stranger's top row, and what the server sends everybody. From Settings, MarketingBack puts the way back in its place once the page has read `?from`. */
   const stranger = (
     <div className="flex min-h-11 items-center justify-between">
-      <div className="font-display text-lead font-extrabold">ethos</div>
-      {/* The bar's own trailing link (15/600 ink, a 44px target), so
-          this row speaks the app's bar grammar; -mr-2 sets the word on
-          the gutter. */}
-      <Link href="/signin" className="screen-bar-link press -mr-2">
-        Sign in
-      </Link>
+      <Wordmark size={30} />
+      <Link href="/signin" className="screen-bar-link">Sign in</Link>
     </div>
   );
-
   return (
-    <main className="px-4 pb-[max(2.5rem,var(--safe-b))]">
-      {/* The app's bar geometry: 44px at the top, under the status bar. */}
-      <div className="pt-[var(--safe-t)]">
-        <Suspense fallback={stranger}>
-          <MarketingBack stranger={stranger} />
-        </Suspense>
-      </div>
+    <main data-wide className="about">
+      <Suspense fallback={stranger}><MarketingBack stranger={stranger} /></Suspense>
 
-      <DemosArt pose="wave" size={120} className="-ml-2 mt-6" />
-      <h1 className="large-title mt-4">
-        You had the point. <span className="block">It came out fuzzy.</span>
-      </h1>
-      <p className="mt-4 text-balance text-read text-ink">
-        That&apos;s a practice problem. One prompt a day, 60 seconds of
-        talking, and every second of it measured.
-      </p>
+      <Opening>Speaking practice that counts your ums.</Opening>
+      <StrangerOnly><KeyLink href={START} className="about-go">Get started</KeyLink></StrangerOnly>
 
-      {/* The way in, for a stranger only: from Settings the reader has
-          an account already (F3). */}
-      <StrangerOnly>
-        <Link href="/welcome" className={`${ACTION_CLASS} mt-6`}>
-          Take the floor
-        </Link>
-        <p className="mt-3 text-center text-caption text-ink-2">
-          One quick account, then you&apos;re speaking.
-        </p>
-      </StrangerOnly>
-
-      <section className="card mt-12 p-5">
-        <h2 className="font-display text-lead font-bold">The daily loop</h2>
-        <ol className="mt-3 space-y-3 text-read text-ink">
-          <li>
-            <span className="font-semibold text-ink">One prompt.</span>{" "}
-            Impromptu, explain-it, argue-against-yourself. It changes daily.
-          </li>
-          <li>
-            <span className="font-semibold text-ink">60 seconds.</span> You
-            talk. That&apos;s the whole ask.
-          </li>
-          <li>
-            <span className="font-semibold text-ink">Hard numbers.</span>{" "}
-            Filler count with timestamps, words a minute, and a pause map
-            that separates composure from panic.
-          </li>
-          <li>
-            <span className="font-semibold text-ink">One focus.</span> One
-            thing for tomorrow, tied to a number.
-          </li>
-          <li>
-            <span className="font-semibold text-ink">Say it better.</span> A
-            better way to say what you said, from your own transcript,
-            tested out loud until you say it on your own.
-          </li>
-        </ol>
+      <section className="about-part">
+        <div>
+          <h2 className="about-title">A minute is a line</h2>
+          <p className="tip mt-2">The dots are a minute nobody’s said yet. Talk and they stand up. Every um gets a number.</p>
+        </div>
+        <Voice />
       </section>
 
-      {/* "Hard numbers", shown: the stage the Log draws (#506), with
-          example numbers, said to be an example, and where a reader's
-          own line begins. */}
-      <div className="mt-12">
-        <LogStage index={612} first={564} series={SAMPLE_SERIES} recordings={21} />
-        <p className="mt-2 text-caption text-ink-2">Example numbers: your line starts with your first recording.</p>
-        <p className="mt-3 text-body font-semibold">
-          If we can&apos;t point at a timestamp, we don&apos;t say it.
-        </p>
-      </div>
+      <section className="about-part">
+        <div>
+          <h2 className="about-title">A recording is a groove</h2>
+          <p className="tip mt-2">It breaks where you paused, with a white mark for every um. {PER_RECORD} fill a record, and then it goes gold.</p>
+        </div>
+        <Record />
+      </section>
 
-      <h2 className="font-display mt-12 text-title">We score silence</h2>
-      <p className="mt-3 text-read text-ink">
-        Ethos times every pause and marks where it landed: before a
-        sentence, or inside one.
-      </p>
-      <div className="mt-4">
-        <PauseBar pauses={SAMPLE_PAUSES} durationS={60} />
-      </div>
+      <section className="about-part">
+        <div>
+          <h2 className="about-title">A day is a stripe</h2>
+          <p className="tip mt-2">This is Demos. Every day in a row adds a gold stripe to his tail. After 12 it won’t fit beside him.</p>
+        </div>
+        <Tail />
+      </section>
 
-      {/*
-       * §7: the differentiator is FORMAT, not features. Yoodli already
-       * does body language and eye contact over webcam, and it is not a
-       * small player: $40M Series B in Dec 2025 at a $300M valuation,
-       * Google and Databricks as enterprise clients, a Toastmasters
-       * partnership covering ~300k members. Claiming nobody does body
-       * language would be false and checkable, which is the fastest way
-       * to lose the one thing this product sells.
-       */}
-      {/* Video is the web's, on a computer: the iPhone app never offers
-          it (lib/pose-client.ts videoOffered), so inside the app
-          (`<html data-shell="app">`, lib/native-shell.ts) these two
-          sections are not drawn, and the app names no other product
-          (review fix F3, 2.3.1(a)). */}
-      <div className="[[data-shell=app]_&]:hidden">
-        <h2 className="font-display mt-12 text-title">Daily, with video</h2>
-        <p className="mt-3 text-read text-ink">
-          Yoodli is a strong rehearsal tool: it reads your body language
-          before a big talk. Ethos is for the days in between: five minutes,
-          every day, with a streak to keep and video if you want it.
-        </p>
-
-        <h2 className="font-display mt-12 text-title">
-          The camera is optional, and it stays here
-        </h2>
-        <p className="mt-3 text-read text-ink">
-          With video on, your posture, gestures and eye line are read{" "}
-          <span className="font-semibold text-ink">on your device</span>. Only
-          the numbers worked out from it are uploaded, never a frame.
-        </p>
-      </div>
-
-      <h2 className="font-display mt-12 text-title">What you can count on</h2>
-      <ul className="mt-3 list-disc space-y-2 pl-5 text-read text-ink marker:text-ink-3">
-        <li>Every claim traces to a number.</li>
-        <li>Money never buys stars, streaks or a higher score. You earn them.</li>
-        <li>Five minutes a day.</li>
-      </ul>
+      <section className="about-part">
+        <div>
+          <h2 className="about-title">What’s free, and what isn’t</h2>
+          <p className="tip mt-2">Money never buys a score, a star or a stripe.</p>
+        </div>
+        <div>
+          <table className="about-plans">
+            <thead>
+              <tr><td /><th scope="col">Free</th><th scope="col" className="text-royal-ink">Premium</th></tr>
+            </thead>
+            <tbody>
+              {PLANS.map(([what, free, premium]) => <tr key={what}><th scope="row">{what}</th><td>{free}</td><td>{premium}</td></tr>)}
+            </tbody>
+          </table>
+          <Price />
+        </div>
+      </section>
 
       <StrangerOnly>
-        <Link href="/welcome" className={`${ACTION_CLASS} mt-10`}>
-          Take the floor
-        </Link>
+        <section className="about-turn">
+          <h2 className="pitch about-title"><Caught n={PITCHED + 1}>Um,</Caught> your turn</h2>
+          {/* a minute nobody has said yet */}
+          <div className="about-dots"><Line to={0} height={26} className="about-line" /><div className="ends" aria-hidden="true"><span>0:00</span><span>1:00</span></div></div>
+          {/* The same key as the one at the top, again where the page ends. */}
+          <div data-press-ok="the page's one key, again at its foot"><KeyLink href={START} className="about-go">Get started</KeyLink></div>
+        </section>
       </StrangerOnly>
 
-      <footer className="mt-12 border-t border-edge pt-6 text-center text-caption text-ink-2">
-        <p>
-          Ethos, from Aristotle. Logos is logic, pathos is emotion, ethos is
-          the credibility of the speaker.
+      <footer className="about-foot">
+        <p className="text-caption text-ink-2">Ethos is Aristotle’s word for why people believe a speaker.</p>
+        <p className="mt-1 flex flex-wrap gap-x-6">
+          <MarketingLink href="/privacy" className={FOOT_LINK}>Privacy</MarketingLink>
+          <MarketingLink href="/terms" className={FOOT_LINK}>Terms</MarketingLink>
+          <a href="mailto:hello@speakethos.com" className={FOOT_LINK}>hello@speakethos.com</a>
         </p>
-        <div className="mt-2 flex flex-wrap justify-center">
-          <MarketingLink href="/privacy" className={FOOT_LINK}>
-            Privacy
-          </MarketingLink>
-          <MarketingLink href="/terms" className={FOOT_LINK}>
-            Terms
-          </MarketingLink>
-          <a href="mailto:hello@speakethos.com" className={FOOT_LINK}>
-            hello@speakethos.com
-          </a>
-        </div>
       </footer>
     </main>
   );

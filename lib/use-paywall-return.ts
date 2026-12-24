@@ -17,7 +17,7 @@ import { useEffect, useRef, useState } from "react";
  */
 
 /** The query flag that reopens the sheet. */
-export const PAYWALL_PARAM = "paywall";
+const PAYWALL_PARAM = "paywall";
 
 /**
  * A path this app may send somebody to after signing in: same-origin and
@@ -90,11 +90,11 @@ export function nextFrom(search: string | null | undefined): string | null {
 /**
  * The tap at the end of an account page (a confirmed email, a password
  * set, Google done): on to the page that asked, named for the sheet it
- * reopens, or the floor when nothing asked.
+ * reopens, or Today when nothing asked.
  */
 export function onwardLink(next: string | null): { href: string; label: string } {
   const safe = next ? safeNextPath(next) : null;
-  if (!safe) return { href: "/", label: "Back to the floor" };
+  if (!safe || safe === "/") return { href: "/", label: "On to Today" };
   return { href: safe, label: asksForPaywall(safe) ? "Back to Premium" : "Carry on" };
 }
 

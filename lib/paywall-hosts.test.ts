@@ -10,14 +10,14 @@ import { describe, expect, it } from "vitest";
  * in the address, and the sheet's "you'll come back here" is false.
  *
  * Source-level, like lib/way-out.test.ts: the failure is a page that forgets
- * the hook. A page whose state cannot survive a reload (the debrief on /rep)
+ * the hook. A page whose state cannot survive a reload (the results on /rep)
  * names a page that can instead, with `returnTo`.
  */
-function pages(dir: string): string[] {
+function screens(dir: string): string[] {
   return readdirSync(dir).flatMap((entry) => {
     const full = join(dir, entry);
-    if (statSync(full).isDirectory()) return entry === "workbench" ? [] : pages(full);
-    return entry === "page.tsx" ? [full] : [];
+    if (statSync(full).isDirectory()) return entry === "workbench" ? [] : screens(full);
+    return entry.endsWith(".tsx") && !/(Lazy)?Paywall\.tsx$/.test(entry) ? [full] : [];
   });
 }
 
@@ -26,17 +26,18 @@ function paywallTags(source: string): string[] {
   return source.match(/<Paywall\b[\s\S]*?\/?>/g) ?? [];
 }
 
-describe("the pages that open the paywall", () => {
-  const hosts = pages("app").filter((f) => paywallTags(readFileSync(f, "utf8")).length > 0);
+describe("the screens that open the paywall", () => {
+  /* A page's screen may live in a component of its own (the Log's, Today's, the results'), so both are read. */
+  const hosts = ["app", "components"].flatMap(screens).filter((f) => paywallTags(readFileSync(f, "utf8")).length > 0);
 
-  /* Seven since #478: Hostile Q&A went free and its screen opened no
-     sheet. Since the review of the premium-states round it opens one at
-     its cap only, under "3 of 3 rounds used", as the capped glance does,
-     and honours paywall=1 like every other host. The floor moves with it,
-     so a bad glob still fails. */
   it("are found (so a bad glob can't pass silently)", () => {
     expect(hosts.length).toBeGreaterThanOrEqual(8);
-    expect(hosts.some((f) => f.includes("hostile"))).toBe(true);
+    for (const place of [/hostile/, /games/, /you/, /boss/, /log|history/]) expect(hosts.some((f) => place.test(f)), String(place)).toBe(true);
+  });
+
+  /* Field by field, one that is left out is a sheet that does not name what was pressed: the recorder's had lost two. */
+  it("hand on the whole of what was asked", () => {
+    for (const file of hosts) for (const tag of paywallTags(readFileSync(file, "utf8"))) expect(tag, file).not.toMatch(/\{\w+\.(?:reason|headline)\}/);
   });
 
   for (const file of hosts) {

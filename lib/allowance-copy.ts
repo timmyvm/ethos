@@ -19,26 +19,25 @@ import { DAILY_GRANT } from "./metering";
  */
 export const FREE_DAYS = 7;
 
-/** The allowance, as the paywall's first benefit carries it: "(free: 3 a day)". */
-export const FREE_ALLOWANCE = `(free: ${DAILY_GRANT} a day)`;
-
-/** What Premium gives over it, the benefit itself. */
+/** What Premium gives over the allowance. What free keeps of it stands beside it on the sheet (lib/paywall-gives.ts `FREE_A_DAY`). */
 export const SCORED_BENEFIT = "Every recording scored";
 
 /** What a capped take's door names as the sheet's opener: "3 scored recordings a day free". */
 export const CAPPED_REASON = `${DAILY_GRANT} scored recordings a day free`;
 
-/**
- * The allowance meter's count (the premium-states plan, S1;
- * components/ui/Allowance.tsx): the scored recordings used today, out of
- * the day's grant, "1 of 3 scored today". Under Record on a free plan
- * from the first one used, and under a capped take's filler hero. It
- * counts what is used, as Undertone's "2 of 2 sessions used" did: the
- * number moves with each take, and at the cap it reads as the whole.
- */
+/** The scored recordings used today, out of the day's: "3 of 3 scored today", under a recording that got no score (lib/score-view.ts). */
 export function scoredToday(used: number): string {
   const n = Math.max(0, Math.min(DAILY_GRANT, Math.floor(used)));
   return `${n} of ${DAILY_GRANT} scored today`;
+}
+
+/**
+ * The same, as what is left, at the top of the recorder: "2 scored left today".
+ * There is nothing to add up before they talk, only whether this one gets a score.
+ */
+export function scoredLeftToday(used: number): string {
+  const left = DAILY_GRANT - Math.max(0, Math.min(DAILY_GRANT, Math.floor(used)));
+  return left ? `${left} scored left today` : "None scored left today";
 }
 
 /**
@@ -47,20 +46,7 @@ export function scoredToday(used: number): string {
  * offset), so "at midnight" is the true time. It said "tomorrow", which
  * is also true and names no time.
  */
-export const SCORED_BACK = "Ethos score back at midnight.";
-
-/**
- * Hostile Q&A's free rounds on the same meter (the review of the
- * premium-states round: the recorder's dots counted used while Hostile's
- * row lit them for rounds left, so the same three dots meant opposite
- * things on one screen). Used, out of `of` (lib/hostile.ts
- * `HOSTILE_FREE_ROUNDS`): "2 of 3 rounds used". The window is the
- * limiter's last 24 hours, not the day, so the count names no day.
- */
-export function roundsUsed(used: number, of: number): string {
-  const n = Math.max(0, Math.min(of, Math.floor(used)));
-  return `${n} of ${of} rounds used`;
-}
+export const SCORED_BACK = "More at midnight.";
 
 /**
  * At Hostile's cap, when the next round opens, on the person's own clock
@@ -72,17 +58,7 @@ export function nextRound(when: string): string {
   return `Next round ${when}`;
 }
 
-/**
- * The same time on a row's one line beside the meter's dots (Today's and
- * Practice's Hostile rows), where "Next round tomorrow at 4:12 pm" runs
- * past the column at 390: "Next tomorrow at 4:12 pm". The dots say the
- * rounds are used; the row's name says it whole (`nextRound`).
- */
-export function nextShort(when: string): string {
-  return `Next ${when}`;
-}
-
-/** The capped glance's door from PRO_MOMENT_DAYS on, on its own line under the meter: Settings' own words. */
+/** The capped results' door from PRO_MOMENT_DAYS on, on its own line under the meter: Settings' own words. */
 export const SEE_PREMIUM = "See Premium";
 
 /**
@@ -93,16 +69,16 @@ export const SEE_PREMIUM = "See Premium";
  * row from 19 to 26 Nov has no marker and keeps the old line. The meter's
  * own words, in the past (S1).
  */
-export const CAPPED_PAST = `${DAILY_GRANT} of ${DAILY_GRANT} scored that day, so this one has no Ethos score.`;
+export const CAPPED_PAST = `${DAILY_GRANT} of ${DAILY_GRANT} scored that day, so this one has no Ethos number.`;
 
 /**
  * The capped take's own section in Every number: what is back at
  * midnight, and that the take still counts.
  */
-export const CAPPED_SHEET = "Your Ethos score and Demos's read are back at midnight. This one still counts toward your streak.";
+export const CAPPED_SHEET = "The Ethos number and my read of it are back at midnight. This one still counts for today.";
 
 /**
  * Since day one's line over See Premium. "a day" is held together
  * (a no-break space), so a 390 phone never ends a line on "a".
  */
-export const PRO_MOMENT_LINE = `Free shows the last 7 days and scores ${DAILY_GRANT} recordings a\u00a0day. Premium opens all of it.`;
+export const PRO_MOMENT_LINE = `Free shows day 1 and the last ${FREE_DAYS} days, and scores ${DAILY_GRANT} recordings a\u00a0day. Premium opens all of it.`;

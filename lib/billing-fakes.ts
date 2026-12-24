@@ -853,6 +853,19 @@ export function fakeDb(users: string[]) {
       else this.filters.push((r) => r[column] === value);
       return this;
     }
+    /** An instant's bounds, as Postgres compares two timestamps however each is written. */
+    gte(column: string, value: string) {
+      this.filters.push((r) => Date.parse(String(r[column])) >= Date.parse(value));
+      return this;
+    }
+    lt(column: string, value: string) {
+      this.filters.push((r) => Date.parse(String(r[column])) < Date.parse(value));
+      return this;
+    }
+    in(column: string, values: readonly unknown[]) {
+      this.filters.push((r) => values.includes(r[column]));
+      return this;
+    }
     not(column: string, operator: string, value: unknown) {
       if (operator === "is" && value === null) this.filters.push((r) => r[column] != null);
       return this;

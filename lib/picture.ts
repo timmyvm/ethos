@@ -2,20 +2,16 @@
  * One picture of the person (#488): the rules, with no React and no
  * network.
  *
- * Before this there were three. You's card drew #485's photo (else the
- * name's initial), Settings drew Demos in the pose worn (#479), Today's
- * corner drew the initial, and the Shop sold poses "on You" that showed
- * nowhere since #485 took Demos off You's card. Now a person has one
- * picture, picked in one place, and every surface that shows a picture
- * of them draws it from here: You's card, Today's corner, Settings'
- * index and its Profile.
+ * A person has one picture, picked in one place, and every surface that
+ * shows a picture of them draws it from here: You, and Settings' index
+ * and its Profile.
  *
  * A picture is one of:
  *  - **your photo**, kept in the private `avatars` bucket (#485);
  *  - **Demos in a pose you own**: Hello for everyone, and each pose the
- *    coin ledger proves was bought (`ownedFrom`), drawn as a bust in a
- *    sky coin (`bustSrc`), never a full figure in a 44pt circle;
- *  - **your initial**, the name's first letter (a person's outline before
+ *    coin ledger proves was bought (`ownedFrom`), his head and shoulders
+ *    in a coin (`DRAWN`), never a full figure in a 44pt circle;
+ *  - **your initial**, on the label of a record (a blank label before
  *    there is a name).
  *
  * **Where the choice lives.** In the column that held the worn pose,
@@ -33,12 +29,10 @@
  *
  * **With no choice** (null, an old account, a pose the ledger cannot
  * prove): the photo if there is one, else the initial. Not Demos's
- * Hello: Timothy took Demos off You's card ("remove demos from that card
- * and add a pfp option", #485), and Demos appears at moments, never as
- * furniture (CLAUDE.md). He is on your picture only when you put him
- * there. Both were drawn and compared in docs/look/picture/.
+ * Hello: he is on your picture only when you put him there (#485).
  */
 
+import type { DemosPose } from "@/components/demos/rig";
 import { itemById, POSE_STAGE, type StagePose } from "./shop";
 
 /** The stored choice for "my photo". */
@@ -49,13 +43,13 @@ export const INITIAL = "initial";
 export const HELLO = "hello";
 
 /** A Demos pose a picture can draw: his hello, or one the Shop sells. */
-export type PicturePose = StagePose | typeof HELLO;
+type PicturePose = StagePose | typeof HELLO;
 
 /** What a picture of the person draws. */
 export type Picture =
   | { kind: "photo"; url: string }
   | { kind: "pose"; id: string; pose: PicturePose }
-  /** The name's first letter; null draws a person's outline. */
+  /** The name's first letter, on a record's label; null leaves the label blank. */
   | { kind: "initial"; letter: string | null }
   /** Not read yet: the coin holds its place with nothing in it. */
   | { kind: "unknown" };
@@ -77,7 +71,7 @@ export interface PictureInput {
   owned: ReadonlySet<string> | null;
   /** The name's first letter, or null with no name. */
   letter: string | null;
-  /** Whether the name has been read: the initial waits for it, so a letter never swaps for the outline. */
+  /** Whether the name has been read: the initial waits for it, so a letter never takes a blank record's place. */
   nameKnown: boolean;
 }
 
@@ -175,19 +169,34 @@ export function pictureChoices({
   return rows;
 }
 
-/** The Demos a row draws, or null for the photo and the initial. */
-export function rowPose(row: PictureRow): PicturePose | null {
-  if (row === HELLO) return HELLO;
-  return isPaidPose(row) ? POSE_STAGE[row] : null;
-}
-
 /**
- * Demos's bust for a coin (scripts/cut-busts.mjs): his head and
- * shoulders cut from the pose's still, 256px, so a 44pt coin shows a
- * face rather than a figure with a tail.
+ * How a picture of Demos is drawn in its coin: which pose of the rig
+ * (components/demos/rig.ts), and the ground it stands on. Three of the
+ * four are sold for coins, so each has a ground of its own as well as its
+ * prop, and they are told apart at 40 pixels (docs/duo/plan.md). A picture
+ * is not the page, so these are not the page's colours, and they are the
+ * same in both themes. `lip` is the ground in shade, for where the coin is
+ * a key.
  */
-export function bustSrc(pose: PicturePose): string {
-  return `/demos-bust/${pose}.webp`;
+export const DRAWN: Record<PicturePose, { pose: DemosPose; ground: string; lip: string }> = {
+  hello: { pose: "hello", ground: "#cfe3ff", lip: "#93b4ea" },
+  speaking: { pose: "mic", ground: "#ffb3cd", lip: "#e2769d" },
+  clock: { pose: "clock", ground: "#8fdcb0", lip: "#4cae7a" },
+  celebrate: { pose: "celebrate", ground: "#ffd05a", lip: "#d99b0b" },
+};
+
+/** What a coin that is a key stands on: its own colour in shade, the record's for a letter, and a plain key's until it is known. */
+export function lipOf(picture: Picture): string {
+  switch (picture.kind) {
+    case "pose":
+      return DRAWN[picture.pose].lip;
+    case "initial":
+      return "var(--go-lip)";
+    case "photo":
+      return "var(--ink-3)";
+    default:
+      return "var(--edge)";
+  }
 }
 
 /** A row's name in the list: what the picture is, in two seconds. */
@@ -213,6 +222,6 @@ export const PICTURE_COPY = {
   /** The initial's row when there is no name to take a letter from. */
   none: "No picture",
   /** A choice that did not reach the account; the account's picture is put back. */
-  failed: "Your picture didn't change. Try again.",
+  failed: "Your picture didn’t change. Try again.",
   shop: "More poses in the Shop",
 } as const;

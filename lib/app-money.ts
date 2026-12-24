@@ -14,14 +14,14 @@
  * same questions of a request's user agent (`codeAccepted`), since the
  * shell names itself there (lib/native.ts `inEthosShell`).
  *
- * Wired in by P1: the paywall (components/Paywall.tsx), the plan card,
- * Settings' row and the manage sheet (components/premium/), the price
- * drop and the Stripe returns (lib/use-plan.ts, components/LazyPaywall.tsx),
- * the browser's billing calls (lib/billing-client.ts), the code's route
- * (app/api/redeem/route.ts) and Terms (components/TermsBilling.tsx).
- * scripts/check-app-money.mjs walks them in a production build.
+ * What asks: the Premium sheet (components/Paywall.tsx), the plan on You and in
+ * Settings and your plan (components/premium/), the price drop and the Stripe
+ * returns (lib/use-plan.ts, components/LazyPaywall.tsx), the browser's billing
+ * calls (lib/billing-client.ts), the code's route (app/api/redeem/route.ts) and
+ * Terms (components/TermsBilling.tsx). scripts/check-app-money.mjs walks them in a
+ * production build.
  */
-import { inEthosShell, shellVersion, versionAtLeast } from "./native";
+import { inEthosShell } from "./native";
 
 /**
  * Whether Premium is offered in the app at all. True on the target path.
@@ -44,7 +44,7 @@ export function codeHere(native: boolean): boolean {
   return !native;
 }
 
-/** The price ladder (the staircase, its readout, "price drops", any A$ figure from lib/pricing.ts): on the web only. */
+/** Our own price, which goes down every month (the price line, "price drops", any A$ figure from lib/pricing.ts): on the web only. */
 export function ladderHere(native: boolean): boolean {
   return !native;
 }
@@ -72,57 +72,21 @@ export function premiumOffered(native: boolean): boolean {
   return !native || PREMIUM_IN_APP;
 }
 
-/* ---- Paywall v2 (docs/paywall-v2/plan.md, section 6) ---------------------- */
-
-/**
- * Where the app's Premium sheet v2 is drawn, from
- * `NEXT_PUBLIC_APP_PAYWALL_V2` (Timothy, 17 Dec 2026: v2 is the sheet in
- * the 1.0.0 shell, which replaces #631's staging). Unset, or anything it
- * doesn't name, is "all": v2 in every app shell. "off" (or "v1", "false",
- * "0", "no") is the rollback, v1 in every shell, byte for byte as 1.0.0
- * was built with it (check-app-money's golden). "new-shell" keeps v2 to
- * a shell that names itself 1.0.1 or later (`V2_SHELL`). Never on the
- * web. Inlined at build time, read once here as CHECKOUT_OPEN is in the
- * paywall: a change is a Vercel variable plus a deploy.
- */
-export type PaywallV2Mode = "off" | "new-shell" | "all";
-
-/** The first shell version that may draw v2 under "new-shell". */
-export const V2_SHELL = "1.0.1";
-
-/** The values that roll the sheet back to v1. */
-const ROLLBACK = new Set(["off", "v1", "false", "0", "no"]);
-
-/** A flag's value as a mode: whitespace and case forgiven; a rollback value "off"; "new-shell" itself; anything else, unset included, "all". */
-export function paywallV2Mode(flag: string | null | undefined): PaywallV2Mode {
-  const v = (flag ?? "").trim().toLowerCase();
-  if (ROLLBACK.has(v)) return "off";
-  return v === "new-shell" ? "new-shell" : "all";
-}
-
-const PAYWALL_V2 = paywallV2Mode(process.env.NEXT_PUBLIC_APP_PAYWALL_V2);
-
-/**
- * Whether the Premium sheet here is v2: in the app (`native`), on the
- * flag's stage, for the shell `userAgent` names. `mode` is the build's
- * flag; a test passes its own.
- */
-export function paywallV2Here(native: boolean, userAgent: string, mode: PaywallV2Mode = PAYWALL_V2): boolean {
-  if (!native) return false;
-  if (mode === "all") return true;
-  if (mode === "new-shell") return versionAtLeast(shellVersion(userAgent), V2_SHELL);
-  return false;
+/** What a public page may say Premium costs: our price once somebody can pay it, that it is not on sale until then, the App Store's own word in the app, and nothing where nothing is sold. */
+export function priceHere(native: boolean, flag: boolean): "web" | "shut" | "app" | "none" {
+  if (!native) return checkoutHere(native, flag) ? "web" : "shut";
+  return premiumOffered(native) ? "app" : "none";
 }
 
 const TRIAL_COPY = process.env.NEXT_PUBLIC_APP_TRIAL_COPY;
 
 /**
- * Whether v2's shelf may offer the free trial StoreKit says the person is
- * eligible for. `NEXT_PUBLIC_APP_TRIAL_COPY=off` is the rollback: v2 shows
- * its no-trial shelf whatever StoreKit says, set and deployed before an
- * offer is deleted (plan section 6, Rollback). A purchase the server
- * verifies as a free trial is still said as one: that is true. Unset, or
- * any other value, is on. `flag` is the build's; a test passes its own.
+ * Whether the app's sheet may offer the free trial StoreKit says somebody can
+ * have. `NEXT_PUBLIC_APP_TRIAL_COPY=off` takes it back: the sheet sells the plan
+ * with no trial whatever StoreKit says, set and deployed before an offer is
+ * deleted. A purchase the server verifies as a free trial is still said as one:
+ * that is true. Unset, or any other value, is on. `flag` is the build's; a test
+ * passes its own.
  */
 export function trialCopyOn(flag: string | null | undefined = TRIAL_COPY): boolean {
   return (flag ?? "").trim().toLowerCase() !== "off";

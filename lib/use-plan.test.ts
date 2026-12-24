@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AppleRow, BillingRow, ProfileRow } from "./client-data";
 import { ReadTimeout } from "./load";
@@ -104,6 +105,21 @@ describe("the app", () => {
   });
 });
 
+/* That it waits, and comes after, is held in a browser: scripts/check-app-money.mjs, "drop". */
+describe("the month's price drop", () => {
+  const read = (f: string) => readFileSync(f, "utf8");
+  it("is held back by every other sheet on Today and on You, and a month held back is not used up", () => {
+    expect(read("components/home/Today.tsx")).toMatch(/usePriceDrop\(plan\.view, paywall === null && sheet === null\)/);
+    const you = read("app/you/page.tsx");
+    expect(you).toMatch(/const clear = [^\n]*sheet === null && !avatar\.sheet && paywall === null;/);
+    expect(you).toMatch(/usePriceDrop\(plan\.view, clear\)/);
+    const hook = read("lib/use-plan.ts").slice(read("lib/use-plan.ts").indexOf("export function usePriceDrop("));
+    expect(hook).toMatch(/const id = window\.setTimeout\(\(\) => \{\s*decided\.current = view\.month;\s*const seen = takeDrop\(view\);/);
+    expect(hook).toMatch(/return \(\) => window\.clearTimeout\(id\);/);
+    expect(hook).toMatch(/return \{ open: open && enabled, from, close \};/);
+  });
+});
+
 /*
  * A free trial in Sandbox (TestFlight, App Review): Apple's row ends it 3
  * minutes after it starts, and the plan draws the customer's end once
@@ -112,8 +128,6 @@ describe("the app", () => {
  * never drawn to Apple's end first.
  */
 describe("a Sandbox trial's first frame", () => {
-  const SHELL_1_0 = "Mozilla/5.0 (iPhone) Mobile/15E148 EthosApp/1.0";
-  const SHELL_1_0_1 = "Mozilla/5.0 (iPhone) Mobile/15E148 EthosApp/1.0.1";
   const START = new Date(2026, 11, 16, 9, 28);
   const NOW = new Date(2026, 11, 16, 9, 29);
   const SANDBOX: AppleRow = {
@@ -134,18 +148,14 @@ describe("a Sandbox trial's first frame", () => {
   const PRODUCTION: AppleRow = { ...SANDBOX, environment: "Production", expires_at: new Date(START.getTime() + 7 * 86_400_000).toISOString() };
   const WEEK = { unit: "week", count: 1 } as const;
 
-  it("asks StoreKit only for a Sandbox trial row in a shell that draws v2", () => {
-    expect(asksIntroPeriod(SANDBOX, true, SHELL_1_0_1, "new-shell")).toBe(true);
-    expect(asksIntroPeriod(SANDBOX, true, SHELL_1_0, "all")).toBe(true);
-    // A 1.0.0 shell keeps v1's lines and asks nothing new; the flag unset asks nothing anywhere.
-    expect(asksIntroPeriod(SANDBOX, true, SHELL_1_0, "new-shell")).toBe(false);
-    expect(asksIntroPeriod(SANDBOX, true, SHELL_1_0_1, "off")).toBe(false);
+  it("asks StoreKit only for a Sandbox trial row, and only in the app", () => {
+    expect(asksIntroPeriod(SANDBOX, true)).toBe(true);
     // The web, a customer's Production row, no row: never.
-    expect(asksIntroPeriod(SANDBOX, false, "Mozilla/5.0 (iPhone) Safari/604.1", "all")).toBe(false);
-    expect(asksIntroPeriod(PRODUCTION, true, SHELL_1_0_1, "new-shell")).toBe(false);
-    expect(asksIntroPeriod(null, true, SHELL_1_0_1, "new-shell")).toBe(false);
-    expect(asksIntroPeriod(undefined, true, SHELL_1_0_1, "new-shell")).toBe(false);
-    expect(asksIntroPeriod("billed", true, SHELL_1_0_1, "new-shell")).toBe(false);
+    expect(asksIntroPeriod(SANDBOX, false)).toBe(false);
+    expect(asksIntroPeriod(PRODUCTION, true)).toBe(false);
+    expect(asksIntroPeriod(null, true)).toBe(false);
+    expect(asksIntroPeriod(undefined, true)).toBe(false);
+    expect(asksIntroPeriod("billed", true)).toBe(false);
   });
 
   it("holds the plan (unknown, no today) while the period is unread, instead of drawing Apple's 3-minute end", () => {

@@ -28,10 +28,17 @@ describe("royal means it costs money", () => {
     expect(FILES.length).toBeGreaterThan(60);
   });
 
+  /** Parts that only wear what a screen hands them, and the screen that does. It is the screen that has to say the word. */
+  const PARTS: Record<string, string[]> = {
+    "components/press/Key.tsx": [],
+    "components/press/PictureKey.tsx": ["lib/games-menu.ts"],
+    "components/rep/Minute.tsx": ["app/rep/page.tsx"],
+  };
   /** A file that wears it is about Premium, and says so in words: the colour is never the only sign. */
   it("is worn only where the word Premium, or a price, is on the same screen", () => {
-    const silent = FILES.filter((f) => f !== "components/press/Key.tsx" && /\broyal\b|royal-(?:ink|tint|edge)/.test(source(f)) && !/Premium|price/i.test(source(f)));
+    const silent = FILES.filter((f) => !(f in PARTS) && /\broyal\b|royal-(?:ink|tint|edge)/.test(source(f)) && !/Premium|price/i.test(source(f)));
     expect(silent).toEqual([]);
+    for (const f of Object.values(PARTS).flat()) expect(source(f), f).toMatch(/Premium/);
   });
 
   it("is never on the same thing as orange or green", () => {
@@ -63,14 +70,8 @@ describe("royal means it costs money", () => {
     }
   });
 
-  /** The glyph is a door, and it stays two strokes so it cannot grow into the padlock #200 forbids. */
-  it("draws the premium glyph as two paths inside Glyph", () => {
-    const icon = readFileSync("components/Icon.tsx", "utf8");
-    const at = icon.indexOf("export function IconPremium");
-    const body = icon.slice(at, at + 700);
-    const fn = body.slice(0, body.indexOf("\n}\n"));
-    expect(fn).toContain("<Glyph");
-    expect(fn).not.toMatch(/fill=|#[0-9a-fA-F]{3,6}/);
-    expect([...fn.matchAll(/<path /g)].length).toBe(2);
+  /** What costs money is in full colour and says so. It is never a padlock (#200), and never greyed for looks. */
+  it("is never drawn as a lock", () => {
+    for (const f of FILES) expect(source(f), f).not.toMatch(/\bart\.lock\b|\bIcon(?:Lock|Padlock)\b|\bLockIcon\b/);
   });
 });

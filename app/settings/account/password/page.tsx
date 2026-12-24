@@ -1,25 +1,28 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
-import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { FIELD_BARE_CLASS, FormError, LABEL_CLASS, PASSWORD_HELP } from "@/components/AuthForm";
-import { NewPasswordField, ShowPassword, useHidOnSubmit } from "@/components/NewPassword";
-import { PAGE_CLASS } from "@/components/settings/Rows";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { NewPasswordField, PASSWORD_HELP, ShowPassword, useHidOnSubmit } from "@/components/NewPassword";
+import { OnKey } from "@/components/demos/OnKey";
+import { Key, KeyLink } from "@/components/press/Key";
+import { Address } from "@/components/settings/Address";
+import { PAGE_CLASS, RowBones } from "@/components/settings/Rows";
 import { SaveProgress } from "@/components/settings/SaveProgress";
-import { Skeleton } from "@/components/ui/Skeleton";
+import { Field } from "@/components/ui/Field";
+import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { changePassword } from "@/lib/account-settings";
 import { SETTINGS_ACCOUNT, withEmail } from "@/lib/auth";
-import { useAccount } from "@/lib/use-account";
 import { useTapAboveKeys } from "@/lib/keyboard-up";
-import { ACTION_CLASS, DISABLED_CLASS } from "@/lib/ui";
+import { useAccount } from "@/lib/use-account";
+
+const BACK = { href: "/settings/account", label: "Account" };
 
 /**
- * Password (#479): change it, with the one you have now checked first;
- * or, for an account that only ever signed in with Google, set its
- * first one (lib/account-settings.ts). The new one is the sign-up's own
- * field (#462, #463): its outline closes at eight characters, a password
- * everyone tries is said at once, and both fields have Show.
+ * Password: change it, with the one they have now checked first; or, for an
+ * account that has only ever signed in with Google or Apple, set its first one
+ * (lib/account-settings.ts). The new one is the sign-up's own field
+ * (components/NewPassword.tsx): its outline closes at eight characters, a
+ * password everybody tries is said at once, and both fields have Show.
  */
 export default function PasswordPage() {
   const { account } = useAccount();
@@ -27,15 +30,16 @@ export default function PasswordPage() {
   const [next, setNext] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<{ text: string; field?: "current" | "password" } | null>(null);
-  const [done, setDone] = useState(false);
+  /* Which it was, kept: the account reads as having a password the moment it has one. */
+  const [done, setDone] = useState<"set" | "changed" | null>(null);
   const currentField = useRef<HTMLInputElement>(null);
   const nextField = useRef<HTMLInputElement>(null);
   const [shown, setShown] = useHidOnSubmit(currentField);
-  const tap = useRef<HTMLButtonElement>(null);
-  /* The keyboard never covers the tap (#441). */
-  const room = useTapAboveKeys(tap);
+  const key = useRef<HTMLButtonElement>(null);
+  const room = useTapAboveKeys(key);
 
   const first = account?.kind === "account" && !account.password;
+  const ready = next !== "" && (first || current !== "");
 
   // The field at fault takes the cursor back.
   useEffect(() => {
@@ -43,98 +47,84 @@ export default function PasswordPage() {
     else if (error?.field === "password") nextField.current?.focus();
   }, [error]);
 
-  async function submit(e: React.FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
-    if (account?.kind !== "account" || !account.email) return;
+    if (!ready || busy || account?.kind !== "account" || !account.email) return;
     setBusy(true);
     setError(null);
     const r = await changePassword({ email: account.email, current: first ? undefined : current, next });
     setBusy(false);
     if (r.ok) {
-      setDone(true);
+      setDone(first ? "set" : "changed");
       setCurrent("");
       setNext("");
-    } else setError({ text: r.error ?? "That didn't go through. Try again.", field: r.field });
+    } else setError({ text: r.error ?? "That didn’t go through. Try again.", field: r.field });
+  }
+
+  if (account && account.kind !== "account") return <main className={PAGE_CLASS}><SaveProgress next={SETTINGS_ACCOUNT} back={BACK} /></main>;
+
+  if (done) {
+    return (
+      <main className="whole-page">
+        <div role="status">
+          <h1 className="large-title">Password {done}</h1>
+          <p className="mt-2 text-read text-pretty text-ink-2">{done === "set" ? "You can sign in with" : "Sign in with"} <Address strong>{account?.email ?? ""}</Address> {done === "set" ? "and that password now, too." : "and the new one from now on."}</p>
+        </div>
+        <OnKey pose="pleased" size="min(280px, 72%, 30dvh)" className="mt-auto pt-6"><KeyLink href="/settings/account">Back to Account</KeyLink></OnKey>
+      </main>
+    );
   }
 
   return (
     <main className={PAGE_CLASS}>
-      <ScreenHeader title="Password" back={{ href: "/settings/account", label: "Account" }} />
-
+      <ScreenHeader title="Password" back={BACK} />
       {account === undefined ? (
-        <Skeleton className="mt-6 h-[300px] w-full" rounded="rounded-card" />
-      ) : account.kind !== "account" ? (
-        <SaveProgress next={SETTINGS_ACCOUNT} />
-      ) : done ? (
-        <div role="status" className="arrive mt-5">
-          <h2 className="detail-head">{first ? "Password set" : "Password changed"}</h2>
-          <p className="mt-2 text-read text-pretty text-ink">
-            Sign in with <span translate="no" className="font-semibold text-ink [overflow-wrap:anywhere]">{account.email}</span> and the new one from now on.
-          </p>
-          <Link href="/settings/account" className={`${ACTION_CLASS} mt-6`}>
-            Back to Account
-          </Link>
-        </div>
+        <div className="mt-4"><RowBones n={2} note /></div>
       ) : (
-        <form onSubmit={submit} noValidate className="card mt-5 p-5">
+        <form onSubmit={submit} noValidate className="mt-5">
           {/* The account's email, for a password manager to file the new one under. */}
           <input type="email" name="username" autoComplete="username" value={account.email ?? ""} readOnly hidden />
-          {!first && (
-            <>
-              <div className="flex items-baseline justify-between gap-3">
-                <label className={LABEL_CLASS} htmlFor="current-password">
-                  Current password
-                </label>
-                <Link href={withEmail("/auth/forgot", account.email)} className="text-link">
-                  Forgot?
-                </Link>
-              </div>
-              <div className="relative mt-2">
-                <input
-                  ref={currentField}
-                  id="current-password"
-                  name="current-password"
-                  type={shown ? "text" : "password"}
-                  autoComplete="current-password"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                  spellCheck={false}
-                  required
-                  value={current}
-                  onChange={(e) => setCurrent(e.target.value)}
-                  aria-invalid={error?.field === "current" || undefined}
-                  aria-describedby={error?.field === "current" ? "form-error" : undefined}
-                  className={`${FIELD_BARE_CLASS} pr-18`}
-                />
-                <ShowPassword shown={shown} onToggle={() => setShown(!shown)} />
-              </div>
-            </>
+          {first ? null : (
+            <Field
+              className="mb-5"
+              ref={currentField}
+              id="current-password"
+              name="current-password"
+              label="Current password"
+              aside={<Link href={withEmail("/auth/forgot", account.email)} className="text-link">Forgot?</Link>}
+              type={shown ? "text" : "password"}
+              autoComplete="current-password"
+              autoCapitalize="none"
+              autoCorrect="off"
+              spellCheck={false}
+              required
+              value={current}
+              onChange={(e) => {
+                setCurrent(e.target.value);
+                setError(null);
+              }}
+              error={error?.field === "current" ? error.text : undefined}
+              end={<ShowPassword shown={shown} onToggle={() => setShown(!shown)} />}
+            />
           )}
-          <label className={`${LABEL_CLASS} ${first ? "" : "mt-5"}`} htmlFor="password">
-            {first ? "Password" : "New password"}
-          </label>
-          <NewPasswordField
-            value={next}
-            onChange={setNext}
-            email={account.email ?? ""}
-            inputRef={nextField}
-            inputClassName={FIELD_BARE_CLASS}
-            invalid={error?.field === "password"}
-            errorId="form-error"
-            help={PASSWORD_HELP}
-          />
-          {error && <FormError>{error.text}</FormError>}
-          <button
-            ref={tap}
-            type="submit"
-            disabled={busy || next === "" || (!first && current === "")}
-            className={`${ACTION_CLASS} ${DISABLED_CLASS} mt-5`}
-          >
-            {busy ? "Saving…" : first ? "Set password" : "Change password"}
-          </button>
+          <Field id="password" label={first ? "Password" : "New password"}>
+            <NewPasswordField
+              value={next}
+              onChange={(v) => {
+                setNext(v);
+                setError(null);
+              }}
+              email={account.email ?? ""}
+              inputRef={nextField}
+              error={error?.field === "password" ? error.text : undefined}
+              help={PASSWORD_HELP}
+            />
+          </Field>
+          {error && !error.field ? <p role="alert" className="mt-4 text-caption text-pretty text-bad-ink">{error.text}</p> : null}
+          <Key ref={key} type="submit" className="mt-5" disabled={!ready} busy={busy}>{first ? "Set password" : "Change password"}</Key>
         </form>
       )}
-      {room > 0 && <div aria-hidden style={{ height: room }} />}
+      {room > 0 ? <div aria-hidden style={{ height: room }} /> : null}
     </main>
   );
 }

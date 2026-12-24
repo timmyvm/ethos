@@ -1,39 +1,34 @@
 import { describe, expect, it } from "vitest";
-import { countWords } from "./glance";
+import { countWords } from "./test-stubs/words";
 import type { Tier1Scores } from "./index-score";
 import {
   LEVEL_STEP,
   levelCost,
-  levelLine,
-  levelUpLine,
   levelUps,
-  rankedTraits,
   repTraitXp,
   standing,
   TRAITS,
   traitLevels,
   xpFor,
-  xpLine,
   type TraitKey,
-  type LevelUpView,
   type TraitLevel,
   type TraitRep,
 } from "./traits";
 
-/** A rep with real speech in it, so the substance gate passes. */
+/** A recording with real speech in it, so the substance gate passes. */
 const SPEECH =
   "The clearest way to explain the product is to start from the person " +
   "using it, walk through one honest morning with the app, and then show " +
   "what the numbers said about that same morning afterwards.";
 
-/** The #54 rep: fluent-sounding nothing. Must never pay anything. */
+/** The #54 recording: fluent-sounding nothing. Must never pay anything. */
 const EMPTY_SPEECH =
   "i don't know i don't know i don't know i don't know i don't know " +
   "i don't know i don't know i don't know";
 
 const TIER2 = ["structure", "credibility", "engagement", "confidence"] as const;
 
-/** A stored rep from flat scores: tier-1 keys as they are, judged keys into tier2. */
+/** A stored recording from flat scores: tier-1 keys as they are, judged keys into tier2. */
 function rep(scores: Partial<Record<TraitKey, number>>, transcript = SPEECH): TraitRep {
   const tier1: Record<string, number> = {};
   const tier2: Record<string, { score: number }> = {};
@@ -92,22 +87,22 @@ describe("traitLevels", () => {
   it("is all nine at level 0 with nothing read", () => {
     const levels = traitLevels([]);
     expect(levels.map((t) => t.key)).toEqual(TRAITS.map((t) => t.key));
-    for (const t of levels) expect(t).toMatchObject({ level: 0, xp: 0, into: 0, cost: 70, percent: 0, last: null });
+    for (const t of levels) expect(t).toMatchObject({ level: 0, xp: 0, into: 0, cost: 70, last: null });
   });
 
   it("adds every scored recording's score to the trait, and says how far into the level", () => {
     const levels = traitLevels([rep({ fillers: 92, pace: 60 }), rep({ fillers: 85, pace: 80 }), rep({ fillers: 93, pace: 40 })]);
-    // Filler control: 92 + 85 + 93 = 270, past 210 for level 2, 60 of level 3's 210.
-    expect(of(levels, "fillers")).toMatchObject({ level: 2, xp: 270, into: 60, cost: 210, percent: 28, last: 93 });
+    // Fillers: 92 + 85 + 93 = 270, past 210 for level 2, 60 of level 3's 210.
+    expect(of(levels, "fillers")).toMatchObject({ level: 2, xp: 270, into: 60, cost: 210, last: 93 });
     // Pace: 180, level 1 (70), 110 of level 2's 140.
-    expect(of(levels, "pace")).toMatchObject({ level: 1, xp: 180, into: 110, cost: 140, percent: 78, last: 40 });
+    expect(of(levels, "pace")).toMatchObject({ level: 1, xp: 180, into: 110, cost: 140, last: 40 });
     expect(of(levels, "range")).toMatchObject({ level: 0, xp: 0, last: null });
   });
 
   it("rounds the bar down and never draws it full", () => {
-    expect(of(traitLevels([rep({ pace: 69 })]), "pace").percent).toBe(98);
-    expect(of(traitLevels([rep({ pace: 1 })]), "pace").percent).toBe(1);
-    expect(of(traitLevels([rep({ pace: 70 })]), "pace")).toMatchObject({ level: 1, percent: 0 });
+    expect(of(traitLevels([rep({ pace: 69 })]), "pace").into).toBe(69);
+    expect(of(traitLevels([rep({ pace: 1 })]), "pace").into).toBe(1);
+    expect(of(traitLevels([rep({ pace: 70 })]), "pace")).toMatchObject({ level: 1 });
   });
 
   it("reads recordings oldest first: `last` is the newest that read the trait, and the levels are the same in any order", () => {
@@ -327,92 +322,38 @@ describe("the curve (#498): what accounts like production's reach", () => {
 
 /* ---- the level-up moment ------------------------------------------------------ */
 
-/* look-fixtures' live recording, which scripts/look-trait-xp.mjs stores after each history. */
+/* look-fixtures' live recording, scored after each history. */
 const LIVE = rep({ pause: 72, fillers: 55, repairs: 66, pace: 93, range: 66, structure: 64, credibility: 58, engagement: 61, confidence: 66 });
 const flat = (n: number, s: Partial<Record<TraitKey, number>>) => Array.from({ length: n }, () => rep(s));
-const NAME: Record<TraitKey, string> = {
-  pause: "Pausing",
-  fillers: "Filler control",
-  repairs: "Sentence restarts",
-  pace: "Pace",
-  range: "Variety",
-  structure: "Structure",
-  credibility: "Credibility",
-  engagement: "Engagement",
-  confidence: "Steadiness",
-};
-const nameOf = (k: TraitKey) => NAME[k];
-/** The most words a trait's name takes ("Filler control"): the shortest form is the name and two. */
-const NAME_WORDS = Math.max(...Object.values(NAME).map((n) => n.split(" ").length));
 const five = (k: TraitKey) => FIVE.includes(k);
 /** Before and after one recording, under the same rule. */
 const moment = (history: TraitRep[], take = LIVE, shown = five) => levelUps(traitLevels(history), traitLevels([...history, take]), shown);
-const texts = (view: LevelUpView | null) => view?.forms.map((f) => f.text) ?? null;
 
 describe("levelUps: what one recording crossed", () => {
-  it("names the first recording's levels: Pace and Pausing to 1, biggest payment first", () => {
-    const ups = moment([]);
-    expect(ups).toEqual([
-      { key: "pace", from: 0, to: 1, paid: 93 },
-      { key: "pause", from: 0, to: 1, paid: 72 },
-    ]);
-    const pace = { key: "pace", name: "Pace" };
-    expect(levelUpLine(ups, nameOf)).toEqual({
-      forms: [
-        {
-          text: "Pace reached level 1, Pausing level 1",
-          pieces: [pace, " reached level 1", ", ", { key: "pause", name: "Pausing" }, " level 1"],
-        },
-        { text: "Pace reached level 1", pieces: [pace, " reached level 1"] },
-        { text: "Pace: level 1", pieces: [pace, ": level 1"] },
-      ],
-      count: 2,
-    });
-  });
-
-  it("names one level crossed alone", () => {
-    const ups = moment(flat(4, { pace: 95, pause: 55, fillers: 75, repairs: 25, range: 58 }));
-    expect(ups).toEqual([{ key: "pace", from: 2, to: 3, paid: 93 }]);
-    expect(texts(levelUpLine(ups, nameOf))).toEqual(["Pace reached level 3", "Pace: level 3"]);
-  });
-
-  it("names two, the higher level first", () => {
-    const ups = moment(flat(4, { pace: 95, pause: 40, fillers: 75, repairs: 25, range: 58 }));
-    expect(ups.map((u) => [u.key, u.to])).toEqual([
-      ["pace", 3],
-      ["pause", 2],
-    ]);
-    expect(texts(levelUpLine(ups, nameOf))).toEqual(["Pace reached level 3, Pausing level 2", "Pace reached level 3", "Pace: level 3"]);
-  });
-
-  it("names two of five and counts the rest", () => {
-    const ups = moment(flat(4, { pace: 95, pause: 40, fillers: 40, repairs: 5, range: 90 }));
-    expect(ups.map((u) => [u.key, u.to])).toEqual([
-      ["pace", 3],
-      ["range", 3],
-      ["pause", 2],
-      ["fillers", 2],
-      ["repairs", 1],
-    ]);
-    const view = levelUpLine(ups, nameOf);
-    expect(texts(view)).toEqual(["Pace reached level 3, Variety level 3 and 3 more", "Pace reached level 3", "Pace: level 3"]);
-    expect(view?.count).toBe(5);
-    expect(view?.forms[0].pieces.filter((p) => typeof p !== "string")).toEqual([
-      { key: "pace", name: "Pace" },
-      { key: "range", name: "Variety" },
+  it("is the first recording's levels: Pace and Pausing to 1, biggest payment first, and how many more like it reach 2", () => {
+    /* 93 is 23 into a level that costs 140, and 72 is 2 */
+    expect(moment([])).toEqual([
+      { key: "pace", from: 0, to: 1, paid: 93, more: 2 },
+      { key: "pause", from: 0, to: 1, paid: 72, more: 2 },
     ]);
   });
 
-  it("says it in fewer words each form, the last only the name and two words, and its pieces are its words (#498 review)", () => {
+  it("is one, or all of them with the higher level first", () => {
+    const crossed = (s: Partial<Record<TraitKey, number>>) => moment(flat(4, s)).map((u) => [u.key, u.to]);
+    expect(crossed({ pace: 95, pause: 55, fillers: 75, repairs: 25, range: 58 })).toEqual([["pace", 3]]);
+    expect(crossed({ pace: 95, pause: 40, fillers: 75, repairs: 25, range: 58 })).toEqual([["pace", 3], ["pause", 2]]);
+    expect(crossed({ pace: 95, pause: 40, fillers: 40, repairs: 5, range: 90 })).toEqual([["pace", 3], ["range", 3], ["pause", 2], ["fillers", 2], ["repairs", 1]]);
+  });
+
+  it("is honest about the next: that many more of the same get there, and one fewer does not", () => {
     const r = seeded(4982);
-    for (let i = 0; i < 300; i++) {
+    for (let i = 0; i < 200; i++) {
       const h = Array.from({ length: 1 + Math.floor(r() * 12) }, () => randomTake(r));
-      const view = levelUpLine(levelUps(traitLevels(h.slice(0, -1)), traitLevels(h)), nameOf);
-      if (!view) continue;
-      const counts = view.forms.map((f) => countWords(f.text));
-      for (let k = 1; k < counts.length; k++) expect(counts[k]).toBeLessThan(counts[k - 1]);
-      expect(counts.at(-1)).toBeLessThanOrEqual(NAME_WORDS + 2);
-      for (const f of view.forms) expect(f.pieces.map((p) => (typeof p === "string" ? p : p.name)).join("")).toBe(f.text);
+      for (const u of levelUps(traitLevels(h.slice(0, -1)), traitLevels(h))) {
+        const after = (n: number) => traitLevels([...h, ...Array.from({ length: n }, () => h[h.length - 1])]).find((t) => t.key === u.key)!.level;
+        expect(after(u.more)).toBeGreaterThan(u.to);
+        expect(after(u.more - 1)).toBe(u.to);
+      }
     }
   });
 
@@ -425,16 +366,14 @@ describe("levelUps: what one recording crossed", () => {
   });
 
   it("orders by levels crossed, then the level reached, then the XP paid, then canonical order", () => {
-    const at = (key: TraitKey, level: number, xp: number): TraitLevel => ({ key, name: key, level, xp, into: 0, cost: 70, percent: 0, last: null });
+    const at = (key: TraitKey, level: number, xp: number): TraitLevel => ({ key, name: key, level, xp, into: 0, cost: 70, last: null });
     const before = [at("pause", 0, 0), at("fillers", 0, 0), at("pace", 1, 100), at("range", 1, 100), at("structure", 2, 300)];
     const after = [at("pause", 2, 300), at("fillers", 1, 80), at("pace", 2, 200), at("range", 2, 180), at("structure", 2, 390)];
     expect(levelUps(before, after).map((u) => u.key)).toEqual(["pause", "pace", "range", "fillers"]);
   });
 
   it("lights nothing for a recording that crossed nothing", () => {
-    const ups = moment(flat(4, { pace: 55, pause: 55, fillers: 75, repairs: 25, range: 58 }));
-    expect(ups).toEqual([]);
-    expect(levelUpLine(ups, nameOf)).toBeNull();
+    expect(moment(flat(4, { pace: 55, pause: 55, fillers: 75, repairs: 25, range: 58 }))).toEqual([]);
   });
 
   it("keeps to the traits the screen shows: a free account's moment never names a folded trait", () => {
@@ -442,32 +381,6 @@ describe("levelUps: what one recording crossed", () => {
     expect(moment(history, LIVE, five).map((u) => u.key)).toEqual(["pace", "pause"]);
     // Structure 60 + 64 and Credibility 60 + 58 cross 70 too; Engagement's 61 and Steadiness's 66 alone do not.
     expect(moment(history, LIVE, () => true).map((u) => u.key)).toEqual(["pace", "pause", "structure", "credibility"]);
-  });
-});
-
-describe("levelLine and xpLine: what You's rows and sheet say", () => {
-  it("says the level, and the bar's share of the way to the next", () => {
-    expect(levelLine({ level: 6, percent: 24 })).toEqual({ value: "Level 6", percent: 24, said: "Level 6, 24% of the way to level 7" });
-    expect(levelLine({ level: 1, percent: 0 })).toEqual({ value: "Level 1", percent: 0, said: "Level 1, 0% of the way to level 2" });
-    expect(levelLine({ level: 0, percent: 62 })).toMatchObject({ value: "Level 0", said: "Level 0, 62% of the way to level 1" });
-  });
-
-  it("says Not yet at level 0 with nothing toward 1", () => {
-    expect(levelLine({ level: 0, percent: 0 })).toEqual({ value: "Not yet", percent: null, said: "Not yet at level 1" });
-  });
-
-  it("traces the bar to numbers: the XP to go, and what the last recording paid", () => {
-    const t = of(traitLevels([...flat(16, { fillers: 99 }), rep({ fillers: 45 })]), "fillers");
-    // 16 × 99 + 45 = 1629: level 6 (1470), 159 of level 7's 490.
-    expect(t).toMatchObject({ level: 6, into: 159, cost: 490, last: 45 });
-    expect(xpLine(t)).toBe("331 XP to level 7. Last recording +45.");
-    expect(xpLine(of(traitLevels([rep({ repairs: 0 })]), "repairs"))).toBe("70 XP to level 1. Last recording +0.");
-    expect(xpLine(of(traitLevels([]), "engagement"))).toBe("70 XP to level 1.");
-  });
-
-  it("ranks by XP: the higher level first, and at one level the further into it", () => {
-    const levels = traitLevels([rep({ fillers: 100, pace: 90, pause: 100, range: 30 }), rep({ fillers: 100, pace: 90, pause: 15 })]);
-    expect(rankedTraits(levels).map((t) => t.key).slice(0, 4)).toEqual(["fillers", "pace", "pause", "range"]);
   });
 });
 
@@ -488,14 +401,11 @@ describe("look-fixtures' LEVEL_MIX, the cameras' fourteen recordings", () => {
   const levels = traitLevels(MIX);
 
   it("puts every state a level can be in on You", () => {
-    expect(of(levels, "fillers")).toMatchObject({ level: 5, xp: 1218, into: 168, cost: 420, percent: 40, last: 74 });
-    expect(of(levels, "range")).toMatchObject({ level: 4, into: 175, cost: 350, percent: 50 });
-    expect(of(levels, "pace")).toMatchObject({ level: 3, into: 252, cost: 280, percent: 90 });
-    expect(of(levels, "pause")).toMatchObject({ level: 2, into: 0, percent: 0, last: 15 });
-    expect(of(levels, "repairs")).toMatchObject({ level: 0, into: 40, percent: 57, last: 0 });
-    expect([of(levels, "structure").percent, of(levels, "credibility").percent, of(levels, "confidence").percent]).toEqual([40, 20, 32]);
-    expect(levelLine(of(levels, "engagement")).value).toBe("Not yet");
-    expect(xpLine(of(levels, "fillers"))).toBe("252 XP to level 6. Last recording +74.");
-    expect(rankedTraits(levels).filter((t) => FIVE.includes(t.key)).map((t) => t.key)).toEqual(["fillers", "range", "pace", "pause", "repairs"]);
+    expect(of(levels, "fillers")).toMatchObject({ level: 5, xp: 1218, into: 168, cost: 420, last: 74 });
+    expect(of(levels, "range")).toMatchObject({ level: 4, into: 175, cost: 350 });
+    expect(of(levels, "pace")).toMatchObject({ level: 3, into: 252, cost: 280 });
+    expect(of(levels, "pause")).toMatchObject({ level: 2, into: 0, last: 15 });
+    expect(of(levels, "repairs")).toMatchObject({ level: 0, into: 40, last: 0 });
+    expect(of(levels, "engagement")).toMatchObject({ level: 0, last: null });
   });
 });

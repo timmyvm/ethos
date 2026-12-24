@@ -5,10 +5,11 @@
  * user agent and a stand-in bridge) and as a browser does.
  *
  *   1. AI scoring: an account with the yes reads "Allowed" with Withdraw.
- *      Withdraw takes the record off the account (PUT /auth/v1/user with
- *      `ai_consent: null`) and refreshes the session; the row reads "Not
- *      allowed" and stays so after a reload, and the next recording asks
- *      again: Record, Stop, the consent sheet, nothing scored.
+ *      Withdraw asks once; its key takes the record off the account (PUT
+ *      /auth/v1/user with `ai_consent: null`) and refreshes the session;
+ *      the row reads "Not allowed" and stays so after a reload, and the
+ *      next recording asks again: Record, Stop, the consent sheet, nothing
+ *      scored.
  *   2. An App Store plan that still bills: the line under Delete my
  *      account, and in the confirm the line once over Manage
  *      subscription, which opens Apple's subscriptions (the store's sheet
@@ -24,9 +25,11 @@
  *      can't be read, Premium the App Store wrote is Billed by Apple on
  *      Settings, Plan and keeps billing in the confirm; a web plan's
  *      Premium says neither (#813).
- *   3. `?delete=1` opens the page with the confirm open and in view, its
- *      field focused, and its back is Account.
- *   4. Download your data in the app goes through the share sheet: the
+ *   3. `?delete=1` opens the page with the confirm open, what goes and
+ *      the field to type in both in view and nothing pressed or focused for
+ *      them (a keyboard would cover what they are about to lose), and its
+ *      back is Account.
+ *   4. The file in the app goes through the share sheet: the
  *      tap builds the file, the next tap hands one JSON File to
  *      `navigator.share`; with no share sheet the row is not drawn; in a
  *      browser the file downloads, as before.
@@ -205,13 +208,22 @@ async function open({ native = false, theme = "light", consent = true, apple = [
   return { context, page, account, wire, errors };
 }
 
-async function openData(page, path = "/settings/data") {
-  await page.goto(`${BASE}${path}`, { waitUntil: "networkidle" });
+/** Everything it reads has landed: the yes is the last to, and its row says one of the two. */
+async function landed(page) {
   await page.waitForSelector("main h1", { timeout: 20000 });
-  await page.waitForFunction(() => document.querySelectorAll("main .skeleton").length === 0, null, { timeout: 8000 }).catch(() => {});
+  await page.waitForFunction(() => /Allowed to score|Not allowed/.test(document.querySelector("main")?.textContent ?? "") && document.querySelectorAll("main .skeleton").length === 0, null, { timeout: 12000 }).catch(() => {});
   await sleep(700);
 }
+async function openData(page, path = "/settings/data") {
+  await page.goto(`${BASE}${path}`, { waitUntil: "networkidle" });
+  await landed(page);
+}
 const mainText = async (page) => (await page.locator("main").innerText()).replace(/\s+/g, " ");
+/** The one "are you sure" (components/ui/Confirm.tsx), and what it says. */
+const sure = (page) => page.getByRole("dialog");
+const sureText = async (page) => (await sure(page).innerText().catch(() => "")).replace(/\s+/g, " ");
+/** The page and whatever is asked over it. */
+const allText = async (page) => `${await mainText(page)} ${await sureText(page)}`;
 const count = (text, needle) => text.split(needle).length - 1;
 const shot = async (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}${name}.png` });
 
@@ -220,28 +232,36 @@ for (const theme of ["light", "dark"]) {
   const { context, page, account, wire, errors } = await open({ native: true, theme });
   await openData(page);
   let text = await mainText(page);
-  ok(`${theme}: the yes reads as Allowed, with Withdraw`, /AI SCORING|AI scoring/i.test(text) && /OpenAI and Anthropic Allowed/.test(text) && (await page.getByRole("button", { name: "Withdraw" }).count()) === 1, text.slice(0, 220));
+  ok(`${theme}: the yes reads as Allowed, with Withdraw`, /AI SCORING|AI scoring/i.test(text) && /OpenAI and Anthropic (?:Withdraw )?Allowed/.test(text) && (await page.getByRole("button", { name: "Withdraw" }).count()) === 1, text.slice(0, 220));
   await shot(page, `app-allowed-${theme}`);
   await page.getByRole("button", { name: "Withdraw" }).click();
+  await sleep(700);
+  ok(`${theme}: Withdraw asks first, says what stays, and nothing has been withdrawn yet`, /Stays Every recording and score you have\./.test(await sureText(page)) && account.writes.length === 0, await sureText(page));
+  await shot(page, `app-withdraw-${theme}`);
+  await sure(page).getByRole("button", { name: "Withdraw consent" }).click();
   await page.waitForFunction(() => /Not allowed/.test(document.querySelector("main")?.textContent ?? ""), null, { timeout: 8000 }).catch(() => {});
   text = await mainText(page);
   ok(`${theme}: Withdraw takes the record off the account and refreshes the session`,
     account.writes.length === 1 && account.writes[0]?.ai_consent === null && account.refreshes >= 1 && !("ai_consent" in account.meta),
     JSON.stringify({ writes: account.writes, refreshes: account.refreshes }));
   ok(`${theme}: the row then reads Not allowed, with no Withdraw, and says Ethos asks first`,
-    /OpenAI and Anthropic Not allowed/.test(text) && (await page.getByRole("button", { name: "Withdraw" }).count()) === 0 && /Ethos asks before it sends them anything\./.test(text),
+    /OpenAI and Anthropic Not allowed/.test(text) && (await page.locator("main").getByRole("button", { name: "Withdraw" }).count()) === 0 && /Ethos asks before it sends them anything\./.test(text),
     text.slice(0, 220));
   await shot(page, `app-withdrawn-${theme}`);
   await page.reload({ waitUntil: "networkidle" });
-  await sleep(900);
-  ok(`${theme}: and stays so after a reload`, /OpenAI and Anthropic Not allowed/.test(await mainText(page)));
+  await landed(page);
+  text = await mainText(page);
+  ok(`${theme}: and stays so after a reload`, /OpenAI and Anthropic Not allowed/.test(text), text.slice(0, 160));
   if (theme === "light") {
     // The next recording asks again before anything is scored.
     await page.goto(`${BASE}/rep?lesson=h4`);
     await page.waitForSelector('button[data-record="start"]', { timeout: 20000 });
-    await sleep(600);
-    await page.click('button[data-record="start"]', { force: true });
-    await page.waitForSelector('button[aria-label="Stop and score this recording"]', { timeout: 15000 });
+    /* pressed until it is heard: a page still waking up hears nothing */
+    for (let i = 0; i < 6 && !(await page.locator('button[aria-label="Stop and score this recording"]').count()); i++) {
+      await sleep(900);
+      await page.click('button[data-record="start"]', { force: true, timeout: 3000 }).catch(() => {});
+      await page.waitForSelector('button[aria-label="Stop and score this recording"]', { timeout: 4000 }).catch(() => {});
+    }
     await sleep(2600);
     await page.click('button[aria-label="Stop and score this recording"]', { force: true });
     const asked = await page.waitForSelector("[data-ai-consent]", { timeout: 15000 }).then(() => true, () => false);
@@ -269,7 +289,7 @@ for (const [native, theme] of [[true, "light"], [true, "dark"], [false, "light"]
   await shot(page, `${where}-apple-door-${theme}`);
   await page.getByRole("button", { name: "Delete my account" }).click();
   await sleep(700);
-  const card = (await page.locator("#delete-confirm").locator("xpath=ancestor::div[contains(@class,'card')]").innerText()).replace(/\s+/g, " ");
+  const card = await sureText(page);
   ok(`${where} ${theme}: the confirm says it once, over Manage subscription, before DELETE is typed`,
     count(card, APPLE_LINE) === 1 && card.indexOf(APPLE_LINE) < card.indexOf("Manage subscription") && card.indexOf("Manage subscription") < card.indexOf("Type DELETE"),
     card.slice(0, 260));
@@ -310,7 +330,7 @@ for (const [native, theme] of [[true, "light"], [true, "dark"], [false, "light"]
   await openData(page);
   await page.getByRole("button", { name: "Delete my account" }).click();
   await sleep(600);
-  const text = await mainText(page);
+  const text = await allText(page);
   ok("a plan set to end bills no more: no warning and no Manage subscription", !text.includes(APPLE_LINE) && (await page.getByRole("button", { name: "Manage subscription" }).count()) === 0, text.slice(-260));
   ok("no page errors (ending)", errors.length === 0, errors.join(" | "));
   await context.close();
@@ -343,7 +363,7 @@ for (const [native, theme] of [[true, "light"], [true, "dark"], [false, "light"]
   ok(`${where} ${theme}: and Privacy and data says it keeps billing under Delete my account`, count(text, APPLE_LINE) === 1, text.slice(-200));
   await page.getByRole("button", { name: "Delete my account" }).click();
   await sleep(700);
-  const card = (await page.locator("#delete-confirm").locator("xpath=ancestor::div[contains(@class,'card')]").innerText()).replace(/\s+/g, " ");
+  const card = await sureText(page);
   ok(`${where} ${theme}: its confirm says it once, over Manage subscription, before DELETE is typed`,
     count(card, APPLE_LINE) === 1 && card.indexOf(APPLE_LINE) < card.indexOf("Manage subscription") && card.indexOf("Manage subscription") < card.indexOf("Type DELETE"),
     card.slice(0, 260));
@@ -370,7 +390,7 @@ for (const [native, theme] of [[true, "light"], [false, "dark"]]) {
   await openData(page);
   await page.getByRole("button", { name: "Delete my account" }).click();
   await sleep(700);
-  const card = (await page.locator("#delete-confirm").locator("xpath=ancestor::div[contains(@class,'card')]").innerText()).replace(/\s+/g, " ");
+  const card = await sureText(page);
   ok(`${where} ${theme}: and the delete confirm says it keeps billing once, over Manage subscription, before DELETE is typed`,
     count(card, APPLE_LINE) === 1 && card.indexOf(APPLE_LINE) < card.indexOf("Manage subscription") && card.indexOf("Manage subscription") < card.indexOf("Type DELETE"),
     card.slice(0, 260));
@@ -384,7 +404,7 @@ for (const [native, theme] of [[true, "light"], [false, "dark"]]) {
   await openData(page);
   await page.getByRole("button", { name: "Delete my account" }).click();
   await sleep(600);
-  const text = await mainText(page);
+  const text = await allText(page);
   ok("the App Store rows unreadable beside a web plan's Premium: no warning and no Manage subscription", !text.includes(APPLE_LINE) && (await page.getByRole("button", { name: "Manage subscription" }).count()) === 0, text.slice(-260));
   ok("no page errors (rows unreadable, a web plan)", errors.length === 0, errors.join(" | "));
   await context.close();
@@ -395,7 +415,7 @@ for (const [native, theme] of [[true, "light"], [false, "dark"]]) {
   await openData(page);
   await page.getByRole("button", { name: "Delete my account" }).click();
   await sleep(600);
-  const text = await mainText(page);
+  const text = await allText(page);
   ok("a renewing plan past its backstop bills no more: no warning and no Manage subscription", !text.includes(APPLE_LINE) && (await page.getByRole("button", { name: "Manage subscription" }).count()) === 0, text.slice(-260));
   ok("no page errors (past its backstop)", errors.length === 0, errors.join(" | "));
   await context.close();
@@ -407,8 +427,18 @@ for (const [native, theme] of [[true, "light"], [false, "dark"]]) {
   await sleep(600);
   await page.fill("#delete-confirm", "DELETE");
   await page.getByRole("button", { name: "Delete everything" }).click();
+  await page.waitForSelector("text=All gone", { timeout: 10000 }).catch(() => {});
+  await sleep(4500);
+  const on = page.locator('main a[href="/about"]');
+  ok("the goodbye stays until they go: no tabs under it, and one way on, which is the orange key",
+    new URL(page.url()).pathname === "/settings/data" && (await page.locator("nav.tabs").count()) === 1 && !(await page.locator("nav.tabs").isVisible()) && (await page.locator("main .key").count()) === 1 && (await on.getAttribute("data-tone")) === "go",
+    page.url());
+  const loads = [];
+  page.on("load", () => loads.push(page.url()));
+  await on.click();
   await page.waitForURL((u) => new URL(u).pathname === "/about", { timeout: 9000 }).catch(() => {});
-  ok("without an App Store plan the goodbye still goes on to About by itself", new URL(page.url()).pathname === "/about", page.url());
+  await sleep(500);
+  ok("and it loads afresh, so nothing this visit read of them goes with it", new URL(page.url()).pathname === "/about" && loads.length === 1, `${page.url()}, ${loads.length} loads`);
   ok("no page errors (no plan)", errors.length === 0, errors.join(" | "));
   await context.close();
 }
@@ -423,8 +453,9 @@ for (const size of [[390, 844], [320, 568]]) {
     const r = el.getBoundingClientRect();
     return r.top >= 0 && r.bottom <= innerHeight;
   }));
-  const focused = await page.evaluate(() => document.activeElement?.id === "delete-confirm");
-  ok(`${size[0]}x${size[1]}: ?delete=1 opens the confirm in view with its field focused`, inView && focused, `inView ${inView}, focused ${focused}`);
+  const loose = await page.evaluate(() => !document.activeElement?.closest("button, input, a"));
+  const said = await sureText(page);
+  ok(`${size[0]}x${size[1]}: ?delete=1 opens the confirm, its field in view, and nothing focused for them`, inView && loose && /Goes Your account, and every recording/.test(said), `inView ${inView}, loose ${loose}, ${said.slice(0, 120)}`);
   const back = page.locator('a[href="/settings/account"]').first();
   ok(`${size[0]}x${size[1]}: its back is Account`, (await back.count()) === 1 && /Account/.test(await back.innerText()), (await back.count()) ? await back.innerText() : "no back to Account");
   await shot(page, `app-delete1-${size[0]}-light`);
@@ -445,8 +476,8 @@ for (const theme of ["light", "dark"]) {
   await page.getByRole("button", { name: "Download your data" }).click();
   const save = page.getByRole("button", { name: /^Save your file/ });
   await save.waitFor({ timeout: 15000 }).catch(() => {});
-  const label = (await save.count()) ? (await save.innerText()).replace(/\s+/g, " ") : "";
-  ok(`${theme}: in the app the tap builds the file, then waits on its own row`, /Save your file ethos-export-\d{4}-\d{2}-\d{2}\.json, \d+ KB/.test(label), label);
+  const row = await mainText(page);
+  ok(`${theme}: in the app the tap builds the file, then waits on its own row`, (await save.count()) === 1 && /Your file is ready (?:Save )?ethos-export-\d{4}-\d{2}-\d{2}\.json, \d+ KB/.test(row), row.slice(0, 320));
   await shot(page, `app-file-ready-${theme}`);
   if (theme === "light") {
     await save.click();
@@ -457,7 +488,7 @@ for (const theme of ["light", "dark"]) {
     try {
       parsed = JSON.parse(file?.text ?? "null");
     } catch {}
-    ok("its tap hands one JSON file to the share sheet, holding every recording", shared.length === 1 && shared[0].files.length === 1 && /^ethos-export-\d{4}-\d{2}-\d{2}\.json$/.test(file?.name ?? "") && file?.type === "application/json" && Array.isArray(parsed?.reps) && parsed.reps.length > 0 && "sayItBetter" in parsed, JSON.stringify({ name: file?.name, type: file?.type, reps: parsed?.reps?.length }));
+    ok("its tap hands one JSON file to the share sheet, holding every recording, and the name, answers, plan, coins and XP", shared.length === 1 && shared[0].files.length === 1 && /^ethos-export-\d{4}-\d{2}-\d{2}\.json$/.test(file?.name ?? "") && file?.type === "application/json" && parsed?.recordings?.length > 0 && parsed.coins?.length > 0 && parsed.xp?.length > 0 && !!parsed.account?.display_name && ["answers", "plan", "daysOff", "sayItBetter", "photo"].every((k) => k in parsed), JSON.stringify({ name: file?.name, type: file?.type, keys: Object.keys(parsed ?? {}), recordings: parsed?.recordings?.length }));
     ok("and the row goes back to Download your data", (await page.getByRole("button", { name: "Download your data" }).count()) === 1);
   }
   ok(`${theme}: no page errors (share)`, errors.length === 0, errors.join(" | "));
@@ -467,7 +498,7 @@ for (const share of ["none", "text"]) {
   const { context, page } = await open({ native: true, share });
   await openData(page);
   const text = await mainText(page);
-  ok(`in the app with ${share === "none" ? "no share sheet" : "a share sheet that takes no files"}, Download your data is not drawn`, !/Download your data/.test(text) && !/YOUR DATA|Your data/.test(text.replace("Privacy and data", "")), text.slice(0, 260));
+  ok(`in the app with ${share === "none" ? "no share sheet" : "a share sheet that takes no files"}, the file is not offered, and deleting still is`, !/as one file/.test(text) && (await page.getByRole("button", { name: "Download your data" }).count()) === 0 && (await page.getByRole("button", { name: "Delete my recordings" }).count()) === 1, text.slice(0, 260));
   await context.close();
 }
 {

@@ -1,12 +1,29 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
-import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { Notice } from "@/components/press/Notice";
+import { KeyRow, PAGE_CLASS, Section, Toggle } from "@/components/settings/Rows";
 import { ErrorLine } from "@/components/ui/ErrorState";
-import { InfoRow, PAGE_CLASS, PickerMark, Section, Toggle } from "@/components/settings/Rows";
-import { fetchReps } from "@/lib/client-data";
+import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { Segmented } from "@/components/ui/Segmented";
+import { fetchReps, heldReps, type RepRow } from "@/lib/client-data";
+import { inAppBrowser } from "@/lib/in-app";
+import {
+  askPermission,
+  permission,
+  planReminders,
+  remindersOffered,
+  reschedule,
+  sendNativeTest,
+  TEST_DELAY_S,
+  type Outcome,
+  type Permission,
+} from "@/lib/native-reminders";
 import { DEFAULT_PREFS, readPrefs, writePrefs, type Prefs } from "@/lib/prefs";
+import { saveAccountHour } from "@/lib/reminder-account";
+import { ASK_COPY, askHours, askPlatform, deniedLine, markSwitchedOff } from "@/lib/reminder-ask";
+import { lastTake, titleFor } from "@/lib/reminder-copy";
 import {
   armInTap,
   armReminder,
@@ -16,92 +33,161 @@ import {
   nextFireTime,
   noNotificationsNote,
   readyRegistration,
-  reminderLine,
   reminderTier,
-  reminderTierNote,
   sendTestPush,
   type ReminderTier,
   type TestOutcome,
 } from "@/lib/reminders";
-import { ASK_COPY, askHours, askPlatform, deniedLine, markSwitchedOff } from "@/lib/reminder-ask";
-import { saveAccountHour } from "@/lib/reminder-account";
-import { testerNote } from "@/lib/tester-signal";
-import { inAppBrowser } from "@/lib/in-app";
+import { localDayKey } from "@/lib/scored-left";
 import { computeStreak } from "@/lib/streak";
-import { useHourLabel, useWindowLabel } from "@/lib/time-label";
-import { ACTION_CLASS } from "@/lib/ui";
+import { testerNote } from "@/lib/tester-signal";
+import { formatHour, useWindowLabel } from "@/lib/time-label";
 import { useNativeApp } from "@/lib/use-native";
-import {
-  askPermission,
-  permission,
-  remindersOffered,
-  reschedule,
-  sendNativeTest,
-  TEST_DELAY_S,
-  type Outcome,
-  type Permission,
-} from "@/lib/native-reminders";
 
-/** Where the switch lands when it goes on: the evening, after the day. */
+/** Where the switch lands when it goes on for the first time: the evening, after the day. */
 const DEFAULT_HOUR = 20;
+/** An iPhone keeps a switch of its own that outranks this one, in a Settings that is not this Settings. */
+const OFF_ON_THIS_PHONE = "Your iPhone has notifications off for Ethos. Turn them on in its Settings, Notifications, Ethos.";
 
 /**
- * Notifications (#479): the daily reminder as a page of its own, as it
- * was built (#430). One switch says whether it rings; its Time row opens
- * the phone's own picker with every hour outside quiet hours; turning it
- * on asks for notifications in the same tap, through `armInTap`, whose
- * first await is the subscribe that raises an iPhone's Allow prompt, and
- * nothing says it is on until the server has it; Send a test asks the
- * server for this phone's reminder now.
+ * Reminder: one a day, and when. The message is at the top, as it will arrive,
+ * so nobody turns on something they have not seen. Under it a switch, and the
+ * hours are inside it: there while it is on, and turning it on is seen to open
+ * them.
  *
- * Only the reminder is here. The sender (app/api/push/cron) claims one
- * day per subscription and sends one kind of push under one topic and
- * TTL; a streak-at-risk nudge or the week's boss would each need its own
- * claim, copy and schedule on the server, so their switches wait for
- * that, rather than stand here doing nothing.
+ * What the switch says is what is true on this phone. It is on when something
+ * will ring (or would, but for quiet hours that have covered the hour since, which
+ * the line under the hours says: they have to be up for another to be pressed). An hour somebody picked on another phone, or in the first run, that
+ * this one has never been asked about is not on, and pressing the switch asks.
+ * One that did not reach the server goes back to off and says so. Where the
+ * phone or the browser says no, the switch itself is down, and the line under it
+ * says what would change that.
  *
- * Inside the iPhone app (C5) the same page, rung by the phone: its web
- * view has no Web Push, so the reminder is a local notification booked on
- * the phone (lib/native-reminders.ts). The switch and the hour are the
- * web's; the line under them is what iOS holds.
+ * Only the daily reminder is here: nothing else is ever sent without being asked
+ * for (app/api/push/cron, and a free trial's last day, which is on Plan).
+ *
+ * Two of these pages, one drawing (`Ringing`). In a browser the server rings it;
+ * in the iPhone app, which has no Web Push, the phone does (lib/native-reminders.ts).
+ * Either way it comes at the hour in the two after theirs when they are likeliest
+ * to be home (lib/send-time.ts). The phone has booked it, so it says which; the
+ * server has not chosen yet, so it says between when and when.
  */
-export default function NotificationsPage() {
+export default function ReminderPage() {
   const native = useNativeApp();
-  return native ? <NativeNotifications /> : <WebNotifications />;
+  return native ? <OnThePhone /> : <InABrowser />;
 }
 
-/** A build that can't ring a reminder: back to Settings, which has no row for it. */
-function NoReminder() {
-  const router = useRouter();
-  useEffect(() => router.replace("/settings"), [router]);
+/* ------------------------------------------------------------------ the page */
+
+interface Shown {
+  /** whether something will ring: null while the phone is asked */
+  on: boolean | null;
+  /** it heard them, and is asking the phone or the server */
+  busy: boolean;
+  /** this phone, or this browser, will not let one ring, and what would change that */
+  cannot: ReactNode;
+  /** it was asked to and did not */
+  failed: { says: string; retry: () => void } | null;
+  prefs: Prefs;
+  onHour: (h: number | null) => void;
+  /** the server, this phone, or a browser of its own, which rings on the very hour they picked */
+  rings: "server" | "phone" | "tab";
+  /** when it comes next, and what rings it */
+  next: { at: Date | null; by: string } | null;
+  test: { says: string; busy: boolean; send: () => void } | null;
+}
+
+function Ringing({ on, busy, cannot, failed, prefs, onHour, rings, next, test }: Shown) {
+  /* Only the phone knows whether its clock says 6 pm or 18:00: until it has woken, an hour holds its place and says nothing. */
+  const [awake, setAwake] = useState(false);
+  useLayoutEffect(() => setAwake(true), []);
+  const hour = (h: number) => (awake ? formatHour(h) : "\u00a0");
+  const span = useWindowLabel(prefs.quietFrom, prefs.quietTo);
+  const picked = prefs.reminderHour ?? DEFAULT_HOUR;
+  const notice = useNotice(picked, prefs, rings === "tab");
+  const up = !!on && !cannot;
+  /* Not known yet, and there is an hour it may be on at: they hold their place, down. */
+  const there = up || (on === null && !cannot && prefs.reminderHour !== null);
+  const [opened, setOpened] = useState(false);
+  /* An hour kept from before that quiet hours have since covered is still listed: the page never shows a time it does not hold. */
+  const open = askHours(prefs);
+  const hours = open.includes(picked) ? open : [...open, picked].sort((a, b) => a - b);
   return (
     <main className={PAGE_CLASS}>
-      <ScreenHeader title="Notifications" back={{ href: "/settings", label: "Settings" }} />
+      <ScreenHeader title="Reminder" back={{ href: "/settings", label: "Settings" }} />
+
+      {notice === null ? null : <div className="mt-4 min-h-[91px]">{notice ? <Notice title={notice.title} body={notice.body} when={rings === "server" ? span(picked) : hour(notice.at)} /> : null}</div>}
+
+      <div className="mt-3">
+        <Toggle label="Daily reminder" note="One a day, if you haven’t talked yet." on={awake ? on : null} busy={busy} disabled={!!cannot} onChange={(v) => { if (v) setOpened(true); onHour(v ? picked : null); }} />
+        {busy ? <p role="status" className="sr-only">Saving</p> : null}
+        {cannot ? <p data-reminder-line="" className="text-body text-pretty text-ink-2">{cannot}</p> : failed ? <div data-reminder-line=""><ErrorLine onRetry={failed.retry}>{failed.says}</ErrorLine></div> : null}
+      </div>
+
+      {there ? (
+        <Section title="What time?" look="reminder-hours" className={opened ? "mt-3 opens" : "mt-3"}>
+          <Segmented className="hours pt-1.5" label="Reminder time" columns={4} options={hours.map((h) => ({ value: h, label: hour(h), disabled: !up }))} value={up ? picked : null} onChange={onHour} />
+          {up && next ? (
+            <p data-reminder-line="" className="mt-4 text-body text-pretty text-ink-2">
+              {next.at ? <><b className="font-semibold text-ink">Next: {next.at.toLocaleString(undefined, { weekday: "short" })}, {rings === "server" ? span(picked) : hour(next.at.getHours())}.</b> {next.by}</> : <>{hour(picked)} is in your quiet hours, {hour(prefs.quietFrom)} to {hour(prefs.quietTo)}, so nothing comes. Pick another.</>}
+            </p>
+          ) : null}
+        </Section>
+      ) : null}
+      {up && test ? <div className="mt-1"><KeyRow label="Try it" note={test.says} said action="Send" name="Send a test" busy={test.busy} onClick={test.send} /></div> : null}
     </main>
   );
 }
 
-/** The section's footer, the same promise on the web and in the app. */
-const FOOTER = "One a day, with a number from your last recording, and never on a day you've practised.";
+/** The next one and its hour, worded by what words the real one (lib/native-reminders.ts planReminders), from their own last recording. `sharp`: it comes at the hour they picked and no other. Undefined until that has been read, and null at an hour nothing would come. */
+function useNotice(hour: number, prefs: Prefs, sharp: boolean): { title: string; body: string; at: number } | null | undefined {
+  const [reps, setReps] = useState<RepRow[] | null>(null);
+  const [now, setNow] = useState<Date | null>(null);
+  useEffect(() => {
+    let live = true;
+    setNow(new Date());
+    const held = heldReps();
+    if (held) setReps(held);
+    /* not read: the words for somebody with nothing to quote, which are true as well */
+    fetchReps().then((r) => live && setReps(r), () => live && setReps((was) => was ?? []));
+    return () => { live = false; };
+  }, []);
+  return useMemo(() => {
+    if (!now || !reps) return undefined;
+    const spokeOn = reps.some((r) => localDayKey(new Date(r.created_at)) === localDayKey(now)) ? localDayKey(now) : null;
+    const starts = reps.map((r) => new Date(Date.parse(r.created_at) - (Number(r.duration_s) || 0) * 1000));
+    const first = planReminders({ hour, quietFrom: prefs.quietFrom, quietTo: prefs.quietTo, now, spokeOn, starts, last: lastTake([...reps].reverse()), days: 3 })[0];
+    if (!first) return null;
+    return sharp ? { title: titleFor(hour, first.day), body: first.body, at: hour } : { title: first.title, body: first.body, at: first.at.getHours() };
+  }, [hour, prefs.quietFrom, prefs.quietTo, sharp, now, reps]);
+}
+
+/* -------------------------------------------------------------- in the iPhone app */
+
+/** A build that cannot ring one (TestFlight 5.1 and 7): Settings has no row for it, so only an old link lands here, and it goes back. */
+function NoReminder() {
+  const router = useRouter();
+  useEffect(() => router.replace("/settings"), [router]);
+  return <main className={PAGE_CLASS}><ScreenHeader title="Reminder" back={{ href: "/settings", label: "Settings" }} /></main>;
+}
 
 /**
- * The reminder as the iPhone app holds it (C5): the switch asks iOS from
- * the tap, and nothing says it is on until the phone has booked it.
- * Nothing about it leaves the phone, so the hour is not put on the
- * account as the web's is.
+ * The switch asks iOS from the press, and nothing says it is on until the phone
+ * has booked it. Nothing about it leaves the phone, so the hour is not put on
+ * the account as the web's is.
  */
-function NativeNotifications() {
+function OnThePhone() {
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
-  /* What iOS holds; null until it has answered (nothing says it failed meanwhile). */
+  /* What iOS holds; null until it has answered. */
   const [perm, setPerm] = useState<Permission | null>(null);
   const [next, setNext] = useState<Date | null>(null);
   const [state, setState] = useState<"idle" | "saving" | "failed">("idle");
   const [test, setTest] = useState<"idle" | "sending" | "sent" | "failed">("idle");
-  const hour = useHourLabel();
-  const span = useWindowLabel(prefs.quietFrom, prefs.quietTo);
+  /* While it is being booked the switch says what it said before the press. */
+  const [was, setWas] = useState(false);
 
   function show(r: Outcome) {
-    // Off says nothing about a tap still asking iOS (the page's own first booking, landing late).
+    // Off says nothing about a press still asking iOS (the page's own first booking, landing late).
     if (r.state === "off") return setNext(null);
     if (r.state === "set") {
       setNext(r.next);
@@ -114,14 +200,25 @@ function NativeNotifications() {
     }
   }
 
+  /* Before the first paint after it wakes, so the switch never says off and then on. */
+  useLayoutEffect(() => setPrefs(readPrefs()), []);
   useEffect(() => {
-    setPrefs(readPrefs());
-    // Loads the plugin too, so a tap on the switch waits on nothing.
+    // Loads the plugin too, so a press on the switch waits on nothing.
     void permission().then(setPerm);
     void reschedule().then(show);
+    /* Back from the iPhone's own Settings, where they have just allowed it: the switch comes up by itself. */
+    const back = () => {
+      if (document.visibilityState !== "visible") return;
+      void permission().then((p) => setPerm((held) => {
+        if (held !== null && held !== "granted" && p === "granted") void reschedule().then(show);
+        return p;
+      }));
+    };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
   }, []);
 
-  /* Off is an answer the glance respects (markSwitchedOff), as on the web. */
+  /* Off is an answer the results respect (markSwitchedOff), as on the web. */
   function setHour(h: number | null) {
     setPrefs(writePrefs({ reminderHour: h }));
     markSwitchedOff(h === null);
@@ -135,19 +232,23 @@ function NativeNotifications() {
     turnOn(h);
   }
 
-  /** From the tap: iOS's own question first, then the booking. */
+  const hour = prefs.reminderHour;
+  const rings = hour !== null && perm === "granted" && state !== "failed";
+
+  /** From the press: iOS's own question first, then the booking. */
   function turnOn(h: number) {
+    setWas(rings);
     setState("saving");
     void askPermission().then(async (p) => {
       setPerm(p);
       if (p !== "granted") {
         setState("idle");
-        testerNote(`Reminder: ${p} in the app's Settings`);
+        testerNote(`Reminder: ${p} in the app’s Settings`);
         return;
       }
       const r = await reschedule();
       show(r);
-      testerNote(`Reminder: ${r.state === "set" ? `booked for ${h}:00` : r.state} in the app's Settings`);
+      testerNote(`Reminder: ${r.state === "set" ? `booked for ${h}:00` : r.state} in the app’s Settings`);
     });
   }
 
@@ -159,117 +260,65 @@ function NativeNotifications() {
     });
   }
 
-  if (perm === "unavailable" || remindersOffered() === "no") {
-    /* A build without the plugin (TestFlight 5.1 and 7, or a 1.0 cut
-       without it at D2): the reminder is gone, not "can't" (COPY-RULES,
-       "True or gone"; review fix F6). Settings draws no row for it, so
-       only an old link lands here, and it goes back. */
-    return <NoReminder />;
-  }
+  if (perm === "unavailable" || remindersOffered() === "no") return <NoReminder />;
 
-  const reminderOn = prefs.reminderHour !== null;
   return (
-    <main className={PAGE_CLASS}>
-      <ScreenHeader title="Notifications" back={{ href: "/settings", label: "Settings" }} />
-
-      <Section title="Reminders" className="mt-5" footer={FOOTER}>
-        <Toggle label="Daily reminder" on={reminderOn} onChange={(v) => setHour(v ? DEFAULT_HOUR : null)} />
-        {prefs.reminderHour !== null && (
-          <TimeRow value={prefs.reminderHour} hours={askHours(prefs)} onChange={(h) => setHour(h)} label={span} />
-        )}
-
-        {reminderOn && state === "saving" && (
-          <p data-reminder-line role="status" className="group-row text-caption text-ink-2">
-            Saving
-          </p>
-        )}
-        {reminderOn && state !== "saving" && perm === "denied" && (
-          <p data-reminder-line className="group-row text-caption text-ink-2">
-            {deniedLine(true)}
-          </p>
-        )}
-        {reminderOn && state === "idle" && perm === "prompt" && (
-          /* An hour kept from before that iOS was never asked about (the
-             account's, restored): the screen's one tap, asked from it. */
-          <div className="group-row">
-            <button type="button" onClick={() => prefs.reminderHour !== null && turnOn(prefs.reminderHour)} className={ACTION_CLASS}>
-              Allow notifications
-            </button>
-          </div>
-        )}
-        {reminderOn && state === "failed" && perm === "granted" && (
-          <div data-reminder-line className="group-row">
-            <ErrorLine onRetry={() => prefs.reminderHour !== null && turnOn(prefs.reminderHour)}>
-              The reminder didn&apos;t save.
-            </ErrorLine>
-          </div>
-        )}
-        {reminderOn && state === "idle" && perm === "granted" && (
-          <p data-reminder-line className="group-row text-caption text-ink-2">
-            <span className="font-semibold text-ink">
-              {next
-                ? `Next: ${next.toLocaleString(undefined, { weekday: "short" })}, ${span(prefs.reminderHour ?? next.getHours())}.`
-                : "That hour is inside your quiet hours, so no reminder comes."}
-            </span>{" "}
-            It rings on this phone with Ethos closed.
-          </p>
-        )}
-        {/* The whole path in ten seconds: the phone rings one, long enough
-            out to close the app and see it arrive. */}
-        {reminderOn && state === "idle" && perm === "granted" && (
-          <button
-            type="button"
-            onClick={sendTest}
-            disabled={test === "sending"}
-            className="group-row press-row flex w-full items-center gap-3 text-left"
-          >
-            <span className="min-w-0 flex-1">
-              <span className="font-display block text-row">Send a test</span>
-              <span role="status" className="mt-0.5 block text-caption text-pretty text-ink-2">
-                {test === "sending"
-                  ? "Sending"
-                  : test === "sent"
-                    ? `Sent. It arrives in ${TEST_DELAY_S} seconds.`
-                    : test === "failed"
-                      ? "That didn't send. Tap to try again."
-                      : `One arrives in ${TEST_DELAY_S} seconds.`}
-              </span>
-            </span>
-          </button>
-        )}
-        <InfoRow label="Quiet hours" value={`${hour(prefs.quietFrom)} to ${hour(prefs.quietTo)}`} note="No reminder comes during them." />
-      </Section>
-    </main>
+    <Ringing
+      on={state === "saving" ? was : hour !== null && perm === null ? null : rings}
+      busy={state === "saving"}
+      cannot={perm === "denied" && state !== "saving" ? OFF_ON_THIS_PHONE : null}
+      failed={state === "failed" ? { says: "The reminder didn’t save.", retry: () => turnOn(hour ?? DEFAULT_HOUR) } : null}
+      prefs={prefs}
+      onHour={setHour}
+      rings="phone"
+      next={state === "idle" ? { at: next, by: "It rings on this phone with Ethos closed." } : null}
+      test={state === "idle" ? {
+        busy: test === "sending",
+        send: sendTest,
+        says: test === "sent" ? `Sent. It arrives in ${TEST_DELAY_S} seconds.` : test === "failed" ? "That didn’t send." : `One arrives in ${TEST_DELAY_S} seconds.`,
+      } : null}
+    />
   );
 }
 
-/** The reminder as a browser holds it (#430, #479). */
-function WebNotifications() {
+/* ------------------------------------------------------------------- in a browser */
+
+const TEST_SAYS: Record<TestOutcome | "idle", string> = {
+  idle: "One arrives in a few seconds.",
+  sent: "Sent. It arrives in a few seconds.",
+  wait: "One test a minute.",
+  gone: "This phone’s reminder had lapsed.",
+  failed: "That didn’t send.",
+};
+
+function InABrowser() {
   const [prefs, setPrefs] = useState<Prefs>(DEFAULT_PREFS);
-  const [perm, setPerm] = useState<string>("default");
+  const [perm, setPerm] = useState<string | null>(null);
   const [canNotify, setCanNotify] = useState(true);
   const [app, setApp] = useState<string | null>(null);
   const [tier, setTier] = useState<ReminderTier>("unsupported");
-  /* The tier the browser actually holds has been read (a push
-     subscription takes an async look): until then nothing says it failed. */
+  /* The tier the browser really holds has been read (a push subscription
+     takes an async look): until then nothing says it failed. */
   const [tierRead, setTierRead] = useState(false);
   /* An iPhone or not, from the Home Screen or not, push or not (#430). */
   const [plat, setPlat] = useState({ ios: false, standalone: false, push: false });
-  /* The registration a tap subscribes on, fetched before the tap. */
+  /* The registration a press subscribes on, fetched before the press. */
   const [reg, setReg] = useState<ServiceWorkerRegistration | null>(null);
   const [arm, setArm] = useState<"idle" | "saving" | "failed">("idle");
+  /* While the server is asked the switch says what it said before the press. */
+  const [was, setWas] = useState(false);
   const [test, setTest] = useState<"idle" | "sending" | TestOutcome>("idle");
   const [didToday, setDidToday] = useState(false);
-  /* The next time the reminder rings, read after mount and after every
-     change that moves it, never during render (#418). */
+  /* When it rings next, read after mount and after every change that moves it, never while drawing (#418). */
   const [fireAt, setFireAt] = useState<Date | null>(null);
-  const hour = useHourLabel();
-  const span = useWindowLabel(prefs.quietFrom, prefs.quietTo);
 
+  useLayoutEffect(() => setPrefs(readPrefs()), []);
   useEffect(() => {
-    setPrefs(readPrefs());
     if (typeof Notification !== "undefined") setPerm(Notification.permission);
-    else setCanNotify(false);
+    else {
+      setCanNotify(false);
+      setPerm("default");
+    }
     setApp(inAppBrowser(navigator.userAgent));
     setTier(reminderTier());
     currentTier()
@@ -281,19 +330,28 @@ function WebNotifications() {
     fetchReps()
       .then((reps) => setDidToday(computeStreak(reps.map((r) => new Date(r.created_at))).didToday))
       .catch(() => {});
+    /* Back from the phone's or the browser's own settings, where they have just allowed it. */
+    const back = () => { if (document.visibilityState === "visible" && typeof Notification !== "undefined") setPerm(Notification.permission); };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
   }, []);
 
   useEffect(() => {
     setFireAt(prefs.reminderHour !== null ? nextFireTime(prefs.reminderHour, new Date(), prefs, didToday) : null);
   }, [prefs, didToday]);
 
-  function update(patch: Partial<Prefs>) {
-    setPrefs(writePrefs(patch));
-  }
+  const hour = prefs.reminderHour;
+  const granted = perm === "granted";
+  /* On a phone's Home Screen only the server can ring it, and it has let it go or never had it: never "install it" there (#430). */
+  const byServer = plat.standalone && plat.push;
+  const lapsed = granted && byServer && tierRead && tier !== "push";
+  const unread = hour !== null && (perm === null || (granted && byServer && !tierRead));
+  const on = arm === "saving" ? was : unread ? null : hour !== null && granted && !lapsed && (arm === "idle" || was);
+  const noWay = plat.ios && !plat.standalone && !app ? <>{ASK_COPY.install} {ASK_COPY.installSteps} Then open Ethos from there.</> : noNotificationsNote(app);
 
-  /* Off is an answer the glance respects (markSwitchedOff). */
+  /* Off is an answer the results respect (markSwitchedOff). */
   function setHour(h: number | null) {
-    update({ reminderHour: h });
+    setPrefs(writePrefs({ reminderHour: h }));
     markSwitchedOff(h === null);
     setTest("idle");
     if (h === null) {
@@ -313,14 +371,15 @@ function WebNotifications() {
       return;
     }
     if (!plat.push) {
-      // No push here (an old desktop browser): its own ask, in the tap,
-      // then the local tiers.
+      // No push here (an old desktop browser): its own question, in the
+      // press, then the local tiers.
       void Notification.requestPermission().then((p) => {
         setPerm(p);
         if (p === "granted") void rearm();
       });
       return;
     }
+    setWas(!!on);
     setArm("saving");
     void armInTap(h, reg, (x) => saveAccountHour(x)).then((r) => {
       if (typeof Notification !== "undefined") setPerm(Notification.permission);
@@ -359,153 +418,17 @@ function WebNotifications() {
     });
   }
 
-  const reminderOn = prefs.reminderHour !== null;
-  const line = reminderOn ? reminderLine(perm, canNotify) : null;
-  const lapsed = plat.standalone && plat.push && tierRead && tier !== "push";
-
   return (
-    <main className={PAGE_CLASS}>
-      <ScreenHeader title="Notifications" back={{ href: "/settings", label: "Settings" }} />
-
-      <Section
-        title="Reminders"
-        className="mt-5"
-        footer={FOOTER}
-      >
-        <Toggle label="Daily reminder" on={reminderOn} onChange={(v) => setHour(v ? DEFAULT_HOUR : null)} />
-        {prefs.reminderHour !== null && (
-          <TimeRow value={prefs.reminderHour} hours={askHours(prefs)} onChange={(h) => setHour(h)} label={span} />
-        )}
-
-        {/* A block is information, not a tap: a quiet line naming where
-            the fix is (iPhone Settings on an iPhone, #430), and an
-            iPhone's Safari tab gets the two steps to the Home Screen. */}
-        {line === "unsupported" && (
-          <p data-reminder-line className="group-row text-caption text-ink-2">
-            {plat.ios && !plat.standalone && !app ? (
-              <>
-                {ASK_COPY.install} <span className="font-semibold text-ink-2">{ASK_COPY.installSteps}</span>
-              </>
-            ) : (
-              noNotificationsNote(app)
-            )}
-          </p>
-        )}
-        {line === "blocked" && (
-          <p data-reminder-line className="group-row text-caption text-ink-2">
-            {deniedLine(plat.ios)}
-          </p>
-        )}
-        {(line === "ask" || line === "armed") && arm === "saving" && (
-          <p data-reminder-line role="status" className="group-row text-caption text-ink-2">
-            Saving
-          </p>
-        )}
-        {(line === "ask" || line === "armed") && arm !== "saving" && (arm === "failed" || (line === "armed" && lapsed)) && (
-          /* The server never took it: on a phone already on its Home
-             Screen, never "install it" (#430). */
-          <div data-reminder-line className="group-row">
-            <ErrorLine onRetry={() => prefs.reminderHour !== null && turnOn(prefs.reminderHour)}>
-              The reminder didn&apos;t reach the server.
-            </ErrorLine>
-          </div>
-        )}
-        {line === "ask" && arm === "idle" && (
-          /* The screen's one tap, and only while it is a real blocker:
-             an armed hour that cannot fire (#42). */
-          <div className="group-row">
-            <button
-              type="button"
-              onClick={() => prefs.reminderHour !== null && turnOn(prefs.reminderHour)}
-              className={ACTION_CLASS}
-            >
-              Allow notifications
-            </button>
-          </div>
-        )}
-        {line === "armed" && arm === "idle" && !lapsed && (
-          <p data-reminder-line className="group-row text-caption text-ink-2">
-            <span className="font-semibold text-ink">
-              {fireAt
-                ? `Next: ${fireAt.toLocaleString(undefined, { weekday: "short" })}, ${span(fireAt.getHours())}.`
-                : "That hour is inside your quiet hours, so no reminder comes."}
-            </span>{" "}
-            {reminderTierNote(tier)}
-          </p>
-        )}
-        {/* The whole path in ten seconds (#430): the server sends this
-            phone's reminder now. */}
-        {line === "armed" && arm === "idle" && tier === "push" && (
-          <button
-            type="button"
-            onClick={sendTest}
-            disabled={test === "sending"}
-            className="group-row press-row flex w-full items-center gap-3 text-left"
-          >
-            <span className="min-w-0 flex-1">
-              <span className="font-display block text-row">Send a test</span>
-              <span role="status" className="mt-0.5 block text-caption text-pretty text-ink-2">
-                {test === "sending"
-                  ? "Sending"
-                  : test === "sent"
-                    ? "Sent. It arrives in a few seconds."
-                    : test === "wait"
-                      ? "One test a minute."
-                      : test === "gone"
-                        ? "This phone's reminder has lapsed. Turn it off and on."
-                        : test === "failed"
-                          ? "That didn't send. Tap to try again."
-                          : "The server sends this phone's reminder now."}
-              </span>
-            </span>
-          </button>
-        )}
-        <InfoRow label="Quiet hours" value={`${hour(prefs.quietFrom)} to ${hour(prefs.quietTo)}`} note="No reminder comes during them." />
-      </Section>
-    </main>
-  );
-}
-
-/**
- * The reminder's hour, as a row: its name, the hour it rings at, and the
- * phone's own picker under the whole row (#446). The same hours as the
- * glance offers (#430); an hour kept from before that now falls inside
- * quiet hours is still listed, so the row never shows a time it does
- * not hold.
- */
-function TimeRow({
-  value,
-  hours,
-  onChange,
-  label,
-}: {
-  value: number;
-  hours: number[];
-  onChange: (h: number) => void;
-  label: (h: number) => string;
-}) {
-  const options = hours.includes(value) ? hours : [...hours, value].sort((x, y) => x - y);
-  return (
-    <label className="group-row press-row flex w-full items-center gap-3 focus-within:outline-2 focus-within:-outline-offset-2 focus-within:outline-ink">
-      <span className="font-display min-w-0 flex-1 text-row">Time</span>
-      <span aria-hidden className="shrink-0 text-row font-normal text-ink-2 tabular-nums">
-        {label(value)}
-      </span>
-      <PickerMark />
-      {/* The reading step, 16px, so an iPhone does not zoom the page to it. */}
-      <select
-        data-reminder-hour
-        aria-label="Reminder time"
-        value={value}
-        onChange={(e) => onChange(Number(e.target.value))}
-        className="absolute inset-0 h-full w-full cursor-pointer appearance-none text-read opacity-0"
-      >
-        {options.map((h) => (
-          <option key={h} value={h}>
-            {label(h)}
-          </option>
-        ))}
-      </select>
-    </label>
+    <Ringing
+      on={on}
+      busy={arm === "saving"}
+      cannot={arm === "saving" || perm === null ? null : !canNotify ? noWay : perm === "denied" ? (plat.ios ? OFF_ON_THIS_PHONE : deniedLine(false)) : null}
+      failed={arm === "failed" || (arm === "idle" && lapsed && hour !== null) ? { says: test === "gone" ? "This phone’s reminder had lapsed, so nothing would have come." : "The reminder didn’t reach the server.", retry: () => { setTest("idle"); turnOn(hour ?? DEFAULT_HOUR); } } : null}
+      prefs={prefs}
+      onHour={setHour}
+      rings={on ? (tier === "push" ? "server" : "tab") : plat.push ? "server" : "tab"}
+      next={arm === "idle" ? { at: fireAt, by: tier === "open-tab" ? "This browser can only ring it while Ethos is open in a tab." : "It rings with Ethos closed." } : null}
+      test={arm === "idle" && tier === "push" ? { busy: test === "sending", send: sendTest, says: TEST_SAYS[test === "sending" ? "idle" : test] } : null}
+    />
   );
 }

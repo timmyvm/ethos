@@ -1,97 +1,258 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { LESSONS } from "@/content/lessons";
 import type { RepRow } from "./client-data";
-import { isTaught, practiseHref, sheetReading } from "./trait-sheet";
+import { lifeOf, type Filed } from "./life";
+import { skillRows as resultRows } from "./numbers";
+import { computeMetrics } from "./metrics";
+import { FIVE, JUDGED, LINE_BARS, ROW_BARS, TO_COME, UNIT, WORTH, lessonNext, placed, practiseHref, practiseLabel, printed, readingOf, sinceDayOne, skillLine, skillRows, waysOf } from "./trait-sheet";
 
+const SAID = "The best part of my week was a long walk by the river with my sister after work on Friday, talking about nothing much.";
+let made = 0;
 /** A stored recording with just what the readings read. */
-function rep(over: Partial<RepRow> = {}): RepRow {
-  return {
-    duration_s: 60,
-    transcript: "so I think the point is that we should start with what we know and build from there ".repeat(4),
-    wpm: 155,
-    filler_count: 3,
-    fillers: [],
-    pauses: [{ kind: "held" }, { kind: "held" }],
-    dimensions: null,
-    ...over,
-  } as unknown as RepRow;
-}
+const rep = (over: Partial<RepRow> = {}): RepRow =>
+  ({ id: `r${++made}`, lesson_id: null, created_at: new Date(Date.UTC(2026, 0, made)).toISOString(), duration_s: 60, transcript: SAID, wpm: 155, filler_count: 3, fillers: [], pauses: [{ t: 9, len: 1.1, kind: "pre" }, { t: 20, len: 1.4, kind: "mid" }], dimensions: { tier1: { repairs: 66 }, anchors: {}, tier2: null }, ...over }) as unknown as RepRow;
 
-describe("the trait sheet shows how you speak it (D37)", () => {
-  it("reads a taught trait in its own unit, with where it places you", () => {
-    const r = sheetReading("pace", [rep()]);
-    expect(r).not.toBeNull();
-    expect(r!.value).toBe("155");
-    expect(r!.unit).toMatch(/wpm|words/);
-    // Where it places you in words, never the ordinal (#471), and what
-    // that is measured against under it, honest that it is an estimate.
-    expect(r!.placement).toMatch(/^Nearer the middle of 130 to 160 than \d+ in 100 speakers$/);
-    expect(r!.placement).not.toMatch(/percentile|\d+(st|nd|rd|th)\b/);
-    expect(r!.source).toBe(
-      "Against published speech research, not other Ethos users. An estimate for now."
-    );
+describe("one number a skill, by the minute", () => {
+  it("counts what the score counted: every filler, the pauses that landed, the restarts its score was made of", () => {
+    const r = rep({ duration_s: 120, filler_count: 6 });
+    expect(readingOf("fillers", r)).toBe(3);
+    expect(readingOf("pause", r)).toBe(0.5);
+    expect(printed("repairs", readingOf("repairs", r)!)).toBe("1.0");
+    expect(readingOf("pace", r)).toBe(155);
   });
 
-  it("says a fewer-is-better trait's place the right way up (#471)", () => {
-    // 3 fillers in about 70 words: the words say fewer, so a high place
-    // can never read as more fillers than most.
-    const r = sheetReading("fillers", [rep()]);
-    expect(r!.placement).toMatch(/^Fewer ums and uhs than \d+ in 100 speakers$/);
+  it("agrees with the recording's own page, for a minute of talking", () => {
+    const r = rep();
+    const metrics = { ...computeMetrics([], 60), durationS: 60, wpm: 155, fillerCount: 3, repairCount: 1, pauses: r.pauses, substance: { wordCount: 64, distinctRatio: 0.62, repeatShare: 0 } } as never;
+    const page = Object.fromEntries(resultRows({ metrics, tier1: r.dimensions!.tier1, scored: true }).map((x) => [x.key, x.value]));
+    const you = Object.fromEntries(skillRows(FIVE, [r], null).map((x) => [x.key, x.value]));
+    /* there it is how many, and here how many a minute, so a whole one has its decimal */
+    expect(you.fillers).toBe(`${page.fillers}.0`);
+    expect(you.repairs).toBe(`${page.repairs}.0`);
+    expect(you.pace).toBe(page.pace);
+    /* "1 of 2" there: the one that landed is the one that is counted here */
+    expect(page.pause.startsWith(`${parseFloat(you.pause!)} of`)).toBe(true);
+    expect(you.range).toMatch(/^\d+%$/);
   });
 
-  it("reads the newest recording", () => {
-    expect(sheetReading("pace", [rep({ wpm: 120 }), rep({ wpm: 148 })])!.value).toBe("148");
+  it("reads the newest recording that measured anything, and never one too short to score", () => {
+    const short = rep({ transcript: "Okay then.", duration_s: 5, filler_count: 0, wpm: 7 });
+    const rows = [rep({ wpm: 120 }), rep({ wpm: 148 }), short];
+    expect(skillRows(["pace"], rows, null)[0].value).toBe("148");
   });
 
-  it("draws nothing it has not read: a dash, never a zero", () => {
-    expect(sheetReading("pace", [])).toBeNull();
-    expect(sheetReading("structure", [rep()])).toBeNull();
+  it("has no number for what nobody counted: never a nought", () => {
+    expect(skillRows(FIVE, [], null).every((r) => r.value === null && r.better === null)).toBe(true);
+    expect(readingOf("repairs", rep({ dimensions: null }))).toBeNull();
+    expect(readingOf("structure", rep())).toBeNull();
+    expect(readingOf("fillers", rep({ duration_s: 0 }))).toBeNull();
   });
 
-  it("reads an Index trait as its last judged score out of 100 and its band, with no percentile", () => {
-    const judged = rep({
-      dimensions: { tier1: {}, anchors: {}, tier2: { structure: { score: 71.6 } } } as unknown as RepRow["dimensions"],
-    });
-    expect(sheetReading("structure", [judged, rep()])).toEqual({ value: "72", unit: "/ 100", placement: "Strong", source: null });
+  it("the coach's four are out of 100, from the last one the coach read", () => {
+    const judged = rep({ dimensions: { tier1: {}, anchors: {}, tier2: { structure: { score: 71.6 } } } as never });
+    expect(skillRows(JUDGED, [judged, rep()], null)[0]).toMatchObject({ key: "structure", value: "72", unit: "out of 100", hue: null });
   });
+});
 
-  it("lets you practise only the five the lessons teach, from You", () => {
-    for (const key of ["pause", "fillers", "repairs", "pace", "range"]) {
-      expect(isTaught(key)).toBe(true);
-      expect(practiseHref(key)).toMatch(new RegExp(`^/lessons/[a-z-]+\\?from=you$`));
+describe("which way it has gone since day one", () => {
+  it("is said in words, and only when it is better", () => {
+    expect(sinceDayOne("fillers", 2.8, 9.3)).toBe("Down from 9.3 on day 1");
+    expect(sinceDayOne("fillers", 9.3, 2.8)).toBeNull();
+    expect(sinceDayOne("pause", 1.8, 1)).toBe("Up from 1.0 on day 1");
+    expect(sinceDayOne("pause", 1, 1.8)).toBeNull();
+    expect(sinceDayOne("range", 62.4, 51.7)).toBe("Up from 52% on day 1");
+  });
+  it("for pace, better is nearer to the stretch that is easy to follow, from either side", () => {
+    expect(sinceDayOne("pace", 150, 184)).toBe("Down from 184 on day 1");
+    expect(sinceDayOne("pace", 140, 96)).toBe("Up from 96 on day 1");
+    expect(sinceDayOne("pace", 184, 150)).toBeNull();
+    /* both are easy to follow, so neither is the better of the two */
+    expect(sinceDayOne("pace", 158, 132)).toBeNull();
+  });
+  it("does not call it progress when one recording is only unlike another", () => {
+    expect(sinceDayOne("repairs", 0.9, 1)).toBeNull();
+    expect(sinceDayOne("range", 62, 61)).toBeNull();
+    expect(sinceDayOne("pace", 130, 128)).toBeNull();
+  });
+  it("needs a day one that is another recording", () => {
+    const one = rep({ filler_count: 9 });
+    expect(skillRows(["fillers"], [one], one)[0].better).toBeNull();
+    expect(skillRows(["fillers"], [one, rep({ filler_count: 2 })], one)[0].better).toBe("Down from 9.0 on day 1");
+  });
+  it("nowhere says anybody got worse", () => {
+    for (const key of [...FIVE, ...JUDGED]) for (const [now, then] of [[1, 90], [90, 1]]) expect(sinceDayOne(key, now, then) ?? "").not.toMatch(/worse|more than|less than|slipped/i);
+  });
+});
+
+describe("its own line over time", () => {
+  const rows = Array.from({ length: 60 }, (_, i) => rep({ filler_count: Math.max(0, 12 - Math.floor(i / 5)) }));
+  it("is a bar a recording, as many as the line has places for, each as tall as its number", () => {
+    const line = skillLine("fillers", rows, rows[0])!;
+    expect(line.bars).toHaveLength(LINE_BARS);
+    expect(line.first).toBe("10");
+    expect(line.last).toBe("1.0");
+    expect(line.bars[0]).toBeGreaterThan(line.bars[LINE_BARS - 1]);
+    expect(line.bars.every((b) => b >= 0 && b <= 1)).toBe(true);
+  });
+  it("says each one, so the number can go along with the line, and keeps the decimal so nothing beside it moves", () => {
+    const line = skillLine("fillers", rows, rows[0])!;
+    expect(line.said).toHaveLength(line.bars.length);
+    expect([line.said[0], line.said.at(-1)]).toEqual(["10", "1.0"]);
+    expect([line.first, line.last]).toEqual(["10", "1.0"]);
+    expect(line.last).toBe(skillRows(["fillers"], rows, rows[0])[0].value);
+    expect(skillLine("pace", rows, rows[0])!.said[0]).toBe("155");
+  });
+  it("only goes along with it where that is better: nobody watches their number get worse", () => {
+    const sheet = readFileSync("components/you/Five.tsx", "utf8");
+    expect(sheet).toMatch(/\[goes\] = useState\(\(\) => !still\(\) && !!line && row\.better !== null\)/);
+    expect(sheet).toMatch(/const there = !line \|\| !goes \|\| to >= n;/);
+    /* whoever is listening is told where it is, and not each one on the way */
+    expect(sheet).toMatch(/<span className="sr-only">\{row\.value\} <\/span>\s*<b key=\{there \? "is" : "goes"\} aria-hidden="true"/);
+    /* with motion off it is there at once */
+    expect(sheet).toMatch(/useState\(\(\) => \(still\(\) \? n : 0\)\)/);
+  });
+  it("is not drawn for one recording: that is only the number again", () => {
+    expect(skillLine("fillers", rows.slice(0, 2), rows[0])!.bars).toHaveLength(2);
+    expect(skillLine("fillers", rows.slice(0, 1), rows[0], waysOf(rows.slice(0, 1)))).toBeNull();
+  });
+  /* The longer somebody practised the flatter it got, because only the last 48 were on it (DECISIONS #864). */
+  it("is still the whole way from day one once there are more of them than places", () => {
+    const line = skillLine("fillers", rows, rows[0], waysOf(rows))!;
+    expect(line.bars).toHaveLength(LINE_BARS);
+    expect(line.whole).toBe(true);
+    expect([line.first, line.last]).toEqual(["12", "1.0"]);
+    expect([line.said[0], line.said.at(-1)]).toEqual(["12", "1.0"]);
+    /* a bar that is some of them stands at their mean, so it comes down all the way */
+    for (let i = 1; i < line.bars.length; i++) expect(line.bars[i]).toBeLessThanOrEqual(line.bars[i - 1]);
+  });
+  /* Its two ends said the same two numbers as the big one and the line under it. They say when. */
+  it("says when its two ends were, and never a number that is over it already", () => {
+    const at = (i: number) => new Date(rows[i].created_at);
+    const when = (some: RepRow[], now: Date, ways: ReturnType<typeof waysOf> | null = waysOf(some)) => skillLine("fillers", some, rows[0], ways, now)!.when;
+    expect(when(rows.slice(0, 9), at(8))).toEqual(["day 1", "today"]);
+    /* the last one was not always made today */
+    expect(when(rows.slice(0, 9), at(9))).toEqual(["day 1", "yesterday"]);
+    expect(when(rows, at(59))).toEqual(["day 1", "today"]);
+    /* a skill that has only been scored since: when that was, and not day one */
+    expect(when(rows.slice(1, 9), at(59))[0]).toMatch(/^\d+ [A-Z][a-z]{2}$/);
+    /* the first of them could not be read, so it is the last of them and says so */
+    expect(when(rows, at(59), null)).toEqual(["your last 48", "today"]);
+    expect(readFileSync("components/you/Five.tsx", "utf8")).toMatch(/line\.when\.map\(\(w, i\) => <span key=\{i\}>\{w\}<\/span>\)/);
+  });
+});
+
+/* Past ninety recordings the page has only the newest of them, and the phone keeps what the rest came to (lib/kept-count.ts). */
+describe("a skill all the way", () => {
+  const rows = Array.from({ length: 30 }, (_, i) => rep({ filler_count: 30 - i, wpm: 120 + i, dimensions: { tier1: { repairs: 66 }, anchors: {}, tier2: i % 3 ? null : { structure: { score: 50 + i } } } as never }));
+  it("is every recording that can say it, the oldest first, and when the first of those was", () => {
+    const ways = waysOf(rows);
+    expect(ways.fillers).toEqual({ at: rows[0].created_at, n: rows.map((_, i) => 30 - i) });
+    expect(ways.structure!.n).toEqual([50, 53, 56, 59, 62, 65, 68, 71, 74, 77]);
+    expect(ways.credibility).toBeUndefined();
+  });
+  it("comes to the same gone through once or gone on with", () => {
+    expect(waysOf(rows.slice(12), waysOf(rows.slice(0, 12)))).toEqual(waysOf(rows));
+    expect(waysOf([], waysOf(rows))).toEqual(waysOf(rows));
+  });
+  it("reads a short read's numbers as it reads a list's row", () => {
+    const short = rows.map((r) => ({ id: r.id, created_at: r.created_at, duration_s: r.duration_s, wpm: r.wpm, filler_count: r.filler_count, fillers: r.fillers, pauses: r.pauses, transcript: r.transcript, dimensions: { tier1: { repairs: 66 }, anchors: { restartCount: null }, tier2: { structure: { score: r.dimensions?.tier2?.structure?.score ?? null }, credibility: { score: null } } } }));
+    expect(waysOf(short)).toEqual(waysOf(rows));
+  });
+});
+
+/*
+ * Each row is its own line: how far somebody has come, seen without opening anything
+ * (Timothy: "i like the how a persons progression is visual").
+ */
+describe("its line in the row", () => {
+  const rows = Array.from({ length: 60 }, (_, i) => rep({ filler_count: Math.max(0, 12 - Math.floor(i / 5)) }));
+  const bars = (some: RepRow[], ways: ReturnType<typeof waysOf> | null = waysOf(some)) => skillRows(["fillers"], some, some[0] ?? null, ways)[0].bars;
+  it("is a bar for each recording while there is room, and then the same whole way as its sheet, in fewer steps", () => {
+    expect([0, 1, 2, 22, 60].map((n) => bars(rows.slice(0, n)).length)).toEqual([0, 1, 2, ROW_BARS, ROW_BARS]);
+    expect(bars(rows.slice(0, 1))[0]).toBeGreaterThan(0);
+    expect(bars(rows)[0]).toBe(1);
+    expect(bars(rows)[0]).toBe(skillLine("fillers", rows, rows[0], waysOf(rows))!.bars[0]);
+    /* only the last of them where the first could not be read */
+    expect(bars(rows, null)).toEqual(skillLine("fillers", rows.slice(-ROW_BARS), null)!.bars);
+  });
+  it("leaves out one that cannot say, and never draws it as a nought", () => {
+    expect(skillRows(["repairs"], [rep({ dimensions: null }), rep()], null)[0].bars).toHaveLength(1);
+    expect(skillRows(["structure"], rows, null)[0]).toMatchObject({ value: null, bars: [] });
+  });
+  it("stands up out of its dots once a visit, once there is something to stand", () => {
+    const five = readFileSync("components/you/Five.tsx", "utf8");
+    expect(five).toMatch(/let stood = false;/);
+    expect(five).toMatch(/useState\(\(\) => stood \|\| still\(\)\)/);
+    expect(five).toMatch(/if \(!ready \|\| up\) return;/);
+    expect(five).toMatch(/to=\{up \? bars\.length : 0\} slots=\{ROW_BARS\}/);
+    /* and not before all of it is here, or it would stand up as one line and turn into another */
+    expect(five).toMatch(/useStood\(rows !== null && ways !== null\)/);
+  });
+  it("stands on a floor, there and on the sheet, because each bar is a recording and not a voice", () => {
+    expect(readFileSync("components/you/Five.tsx", "utf8").match(/<Line stands /g)).toHaveLength(2);
+  });
+  it("says which way it has gone to somebody who cannot see it", () => {
+    expect(readFileSync("components/you/Five.tsx", "utf8")).toMatch(/aria-label=\{`\$\{row\.name\}, [^\n]*row\.better \? `\. \$\{row\.better\}` : ""/);
+  });
+});
+
+describe("what the sheet says about it", () => {
+  it("says something about every one of the nine, in the app's words", () => {
+    for (const key of [...FIVE, ...JUDGED]) {
+      expect(WORTH[key].length, key).toBeGreaterThan(20);
+      expect(UNIT[key], key).toBeTruthy();
+      expect(`${WORTH[key]} ${UNIT[key]}`, key).not.toMatch(/—|\bconfidence\b|\breps?\b/i);
     }
-    for (const key of ["structure", "credibility", "engagement", "confidence"]) {
-      expect(practiseHref(key)).toBeNull();
+    for (const key of FIVE) expect(TO_COME[key], key).toBeTruthy();
+  });
+  it("places the five in words that say which way is better, and always with what that is against (#471)", () => {
+    const p = placed("fillers", [rep()])!;
+    expect(p).toMatch(/^Fewer ums and uhs than \d+ in 100 speakers, estimated from published research\.$/);
+    expect(p).not.toMatch(/percentile|\d+(st|nd|rd|th)\b/);
+    expect(placed("structure", [rep()])).toBeNull();
+    expect(placed("pace", [])).toBeNull();
+  });
+  /* Somebody opened Pausing after one recording and read "More pauses between sentences than 4 in 100 speakers": the bottom four, said as praise. */
+  it("only when it is good news, so nobody is told they are near the bottom", () => {
+    const pauses = (n: number) => rep({ pauses: Array.from({ length: n }, (_, i) => ({ t: 3 + i * 5, len: 1.2, kind: "pre" as const })) });
+    expect(placed("pause", [pauses(1)])).toBeNull();
+    expect(placed("pause", [pauses(6)])).toMatch(/^More pauses between sentences than [5-9]\d in 100 speakers/);
+    const said = [...Array.from({ length: 12 }, (_, i) => pauses(i)), rep({ wpm: 60 }), rep({ wpm: 240 }), rep({ fillers: Array.from({ length: 9 }, (_, i) => ({ word: "um", t: i })) }), rep({ dimensions: { tier1: { repairs: 0 }, anchors: {}, tier2: null } as never })];
+    for (const r of said) for (const key of FIVE) { const line = placed(key, [r]); if (line) expect(Number(line.match(/than (\d+) in 100/)![1])).toBeGreaterThanOrEqual(50); }
+  });
+});
+
+describe("practising it", () => {
+  const filed = (...ids: string[]): Filed[] => ids.map((lesson_id, i) => ({ id: `f${i}`, created_at: new Date(Date.UTC(2026, 1, 1 + i)).toISOString(), lesson_id }));
+  it("opens the recorder on that skill's next practice, and comes back here", () => {
+    const life = lifeOf([]);
+    const href = new URL(practiseHref("pause", life, [], "all"), "http://e");
+    expect(href.pathname).toBe("/rep");
+    expect(href.searchParams.get("lesson")).toBe("the-landing");
+    expect(href.searchParams.get("q")).toBe("1");
+    expect(href.searchParams.get("back")).toBe("/you");
+  });
+  it("goes on with one that is begun, passes one that is done, and starts the first again once all three are", () => {
+    const at = (rows: Filed[]) => { const u = new URL(practiseHref("pause", lifeOf(rows), rows, "all"), "http://e"); return `${u.searchParams.get("lesson")}:${u.searchParams.get("q")}`; };
+    expect(at(filed("lesson:the-landing:1"))).toBe("the-landing:2");
+    expect(at(filed("lesson:the-landing:1", "lesson:the-landing:2", "lesson:the-landing:3"))).toBe("inside-or-after:1");
+    expect(at(filed("lesson:inside-or-after:2"))).toBe("inside-or-after:1");
+    const every = LESSONS.filter((l) => l.trait === "pause").flatMap((l) => [1, 2, 3].map((n) => `lesson:${l.id}:${n}`));
+    expect(at(filed(...every))).toBe("the-landing:1");
+    /* another skill's lessons never move it */
+    expect(at(filed("lesson:room-to-land:1"))).toBe("the-landing:1");
+    expect(lessonNext("pace", lifeOf([])).trait).toBe("pace");
+  });
+  it("says it as he would, and never as practising the fault", () => {
+    expect(FIVE.map(practiseLabel)).toEqual(["Practise saying fewer", "Practise pausing", "Practise finishing sentences", "Practise your pace", "Practise new words"]);
+    for (const key of FIVE) expect(practiseLabel(key).split(" ").length).toBeLessThanOrEqual(4);
+  });
+  it("goes on with the record from one of the coach's four, which any recording is read for", () => {
+    const life = lifeOf([]);
+    for (const key of JUDGED) {
+      expect(practiseLabel(key)).toBe("Talk for a minute");
+      expect(practiseHref(key, life, [], "all")).toBe(practiseHref(life.next.skill, life, [], "all"));
     }
-  });
-
-  it("Practise opens the trait's next lesson, not its walk (D37)", () => {
-    // Nothing recorded: the trait's first lesson.
-    expect(practiseHref("pace")).toBe("/lessons/room-to-land?from=you");
-    expect(practiseHref("pause")).toBe("/lessons/the-landing?from=you");
-    // A started lesson is carried on with; a finished one is passed.
-    expect(practiseHref("pace", { "room-to-land": 3, "one-gear-down": 1 })).toBe("/lessons/one-gear-down?from=you");
-    expect(practiseHref("pace", { "room-to-land": 3 })).toBe("/lessons/one-gear-down?from=you");
-    // All three finished: back to its first.
-    expect(practiseHref("pace", { "room-to-land": 3, "one-gear-down": 3, "change-gear": 3 })).toBe("/lessons/room-to-land?from=you");
-    // Another trait's progress never moves it.
-    expect(practiseHref("pace", { "the-landing": 1 })).toBe("/lessons/room-to-land?from=you");
-  });
-
-  it("every information sheet closes with Done at the top right", () => {
-    for (const f of ["app/you/page.tsx", "components/premium/ManageSheet.tsx", "components/premium/Moments.tsx"]) {
-      expect(readFileSync(f, "utf8"), f).toMatch(/<SheetHead\b/);
-    }
-    const drop = readFileSync("components/premium/Moments.tsx", "utf8");
-    const body = drop.slice(drop.indexOf("function DropBody")).replace(/\/\*[\s\S]*?\*\//g, "");
-    expect(body, "the price drop carries no terracotta").not.toMatch(/ACTION_CLASS|terracotta/);
-    expect(body).toMatch(/pose="hello"/);
-  });
-
-  it("Cancel plan reads as red, with no chevron", () => {
-    const sheet = readFileSync("components/premium/ManageSheet.tsx", "utf8");
-    const group = sheet.slice(sheet.indexOf("const cancelGroup"), sheet.indexOf("return (", sheet.indexOf("const cancelGroup")));
-    expect(group).toMatch(/text-destructive/);
-    expect(group).not.toMatch(/Disclosure|<Row\b/);
   });
 });

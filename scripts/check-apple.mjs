@@ -151,7 +151,7 @@ async function capsLines(page) {
     };
     const tops = [];
     for (const e of document.querySelectorAll(".label-data, .label-micro")) {
-      if (e.closest(".group-head, .stair, nav")) continue;
+      if (e.closest(".group-head, .months, nav")) continue;
       if (getComputedStyle(e).textTransform !== "uppercase" || !shown(e)) continue;
       const r = e.getBoundingClientRect();
       const lh = parseFloat(getComputedStyle(e).lineHeight) || r.height;

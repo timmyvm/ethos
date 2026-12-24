@@ -1,30 +1,24 @@
+"use client";
+
 import Link from "next/link";
+import { openOver } from "@/lib/open-over";
+
+const LINK = "-my-3 inline-block py-3 font-semibold text-ink underline decoration-go decoration-2 underline-offset-4";
 
 /**
- * What creating an account agrees to (#543, future.md Next up 6; #446 put
- * the two pages a tap away and left the sentence to be worded). Under the
- * account asks at sign-up and in the introduction, and it must stand
- * before money is taken. The two names are links in the sentence, each
- * with a 44pt tap height that does not move the line (padding cancelled
- * by an equal negative margin), and each comes back to the ask it left
- * (lib/legal-href.ts).
+ * What they agree to by going on, in the two places they do: under every account
+ * ask, and where the first recording begins, which comes before any account.
+ * There both pages open over the one they are on, so nothing they have said is
+ * left behind, and it is one line of several, as tall as the others.
  */
-export const TERMS_LINE = "By creating an account, you agree to the Terms and Privacy Policy.";
-
-const LINK = "-my-3 inline-block py-3 font-semibold text-ink underline decoration-ink-3 underline-offset-2";
-
-export function TermsLine({ termsHref, privacyHref, className = "" }: { termsHref: string; privacyHref: string; className?: string }) {
+export function TermsLine({ doing = "creating an account", termsHref = "/terms", privacyHref = "/privacy", className = "" }: { doing?: "creating an account" | "recording"; termsHref?: string; privacyHref?: string; className?: string }) {
+  const read = (href: string, name: string) =>
+    doing === "recording"
+      ? <a href={href} target="_blank" rel="noopener" onClick={openOver} className={LINK}>{name}</a>
+      : <Link href={href} className={LINK}>{name}</Link>;
   return (
-    <p data-terms-line className={`text-caption text-balance text-ink-2 ${className}`}>
-      By creating an account, you agree to the{" "}
-      <Link href={termsHref} className={LINK}>
-        Terms
-      </Link>{" "}
-      and{" "}
-      <Link href={privacyHref} className={LINK}>
-        Privacy Policy
-      </Link>
-      .
+    <p data-terms-line className={`${doing === "recording" ? "" : "text-caption "}text-balance text-ink-2 ${className}`}>
+      By {doing}, you agree to the {read(termsHref, "Terms")} and {read(privacyHref, "Privacy Policy")}.
     </p>
   );
 }

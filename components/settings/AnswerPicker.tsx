@@ -1,91 +1,78 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useLayoutEffect, useState, type ReactNode } from "react";
+import { Ask } from "@/components/press/Bubble";
+import { Choices, type Option } from "@/components/press/Choices";
+import type { DemosPose } from "@/components/demos/Demos";
+import { BackLink } from "@/components/ui/ScreenHeader";
 import { ErrorLine } from "@/components/ui/ErrorState";
-import { CheckMark, Section } from "@/components/settings/Rows";
-import { readOnboarding, writeOnboarding, type Answers } from "@/lib/answers";
 import { syncOnboarding } from "@/lib/answers-sync";
-import { useRovingRadio } from "@/lib/use-roving-radio";
 
 /**
- * One of the introduction's answers, changed later (#479): Goal on
- * Profile, Focus on Practice. A list of the answers with the chosen one
- * checked, one tab stop with the arrows moving the choice (#448's radio
- * group). The phone has the answer at once (every screen reads it from
- * there, lib/answers.ts); the account hears it next (lib/answers-sync.ts),
- * and a failed save says so with its retry.
+ * One of the first run's questions, asked again so it can be answered
+ * differently. It is the same question, in the same words, with the same
+ * answers, on the same page: he asks, and leans on the first of them.
+ *
+ * There is no Save. An answer is kept as it is pressed: this phone has it at
+ * once, because every screen reads it from here, and the account hears it next
+ * (lib/answers-sync.ts). Only where that did not work is anything said about it.
+ *
+ * It says what the answer does under the answers (`children`), and never that
+ * they should have picked another.
  */
-export function AnswerPicker<T extends string>({
-  title,
-  options,
-  read,
-  write,
-  footer,
-}: {
+export function AnswerPicker({ title, say, pose = "count", count, options, value, onPick, children }: {
+  /** what the page is called, for somebody who cannot see him ask */
   title: string;
-  options: readonly { id: T; label: string }[];
-  /** The chosen answer, read from the introduction's answers. */
-  read: (a: Answers) => T | null;
-  /** The answers with this one chosen. */
-  write: (a: Answers, id: T) => Partial<Answers>;
-  footer?: string;
+  say: string;
+  pose?: DemosPose;
+  /** what his counter says */
+  count?: number;
+  options: Option[];
+  value: string | null;
+  /** keeps it on this phone */
+  onPick: (id: string) => void;
+  children?: ReactNode;
 }) {
-  const [chosen, setChosen] = useState<T | null>(null);
-  const [save, setSave] = useState<"idle" | "saving" | "failed">("idle");
-
-  useEffect(() => setChosen(read(readOnboarding().answers)), [read]);
+  const [failed, setFailed] = useState(false);
+  const [beat, setBeat] = useState(0);
 
   const push = useCallback(async () => {
-    setSave("saving");
     const after = await syncOnboarding().catch(() => null);
-    // A walk that never finished keeps its answers on the phone (they
-    // go up when it does); a finished one has to be synced to count.
-    setSave(after && (after.synced || !after.done) ? "idle" : "failed");
+    /* Somebody still in the first run keeps its answers on the phone, and they go up when it is over. */
+    setFailed(!(after && (after.synced || !after.done)));
   }, []);
 
-  const choose = useCallback(
-    (id: T) => {
-      const now = readOnboarding().answers;
-      writeOnboarding({ answers: { ...now, ...write(now, id) } });
-      setChosen(id);
-      void push();
-    },
-    [write, push]
-  );
-
-  const values = options.map((o) => o.id);
-  const { getItemProps } = useRovingRadio({ values, value: chosen, onChange: choose });
+  function pick(id: string) {
+    if (id === value) return;
+    onPick(id);
+    setBeat((n) => n + 1);
+    void push();
+  }
 
   return (
     <>
-      <Section title={title} className="mt-5" footer={footer}>
-        <div role="radiogroup" aria-label={title}>
-          {options.map((o, i) => (
-            <button
-              key={o.id}
-              type="button"
-              role="radio"
-              aria-checked={chosen === o.id}
-              onClick={() => choose(o.id)}
-              {...getItemProps(o.id, i)}
-              className="group-row press-row flex w-full items-center gap-3 text-left"
-            >
-              <span className="font-display min-w-0 flex-1 text-row">{o.label}</span>
-              {chosen === o.id && <CheckMark />}
-            </button>
-          ))}
-        </div>
-      </Section>
-      <div className="mt-2 min-h-5 px-4">
-        {save === "saving" && (
-          <p role="status" className="text-caption text-ink-2">
-            Saving
-          </p>
-        )}
-        {save === "failed" && (
-          <ErrorLine onRetry={() => void push()}>Saved on this phone. It didn&apos;t reach your account.</ErrorLine>
-        )}
-      </div>
+      <h1 className="sr-only">{title}</h1>
+      <div className="pb-2 pt-2.5"><Ask say={say} pose={pose} count={count} beat={beat} /></div>
+      <div className="relative"><Choices label={say.replace(/\n/g, " ")} options={options} value={value === null ? [] : [value]} onPick={pick} /></div>
+      {failed ? <ErrorLine className="mt-5" onRetry={() => void push()}>Kept on this phone. It didn’t reach your account.</ErrorLine> : children ? <p className="mt-5 text-body text-pretty text-ink-2">{children}</p> : null}
     </>
   );
+}
+
+/** The page round it: the bar's own geometry, with a way back and no title, because he says it. */
+export function AskedPage({ back, children }: { back: { href: string; label: string }; children: ReactNode }) {
+  return (
+    <main className="px-4 pb-[var(--nav-clear)] pt-[var(--safe-t)]">
+      <div className="flex h-12 items-center"><BackLink href={back.href} label={back.label} /></div>
+      {children}
+    </main>
+  );
+}
+
+/** An answer that lives on the phone: null in the page the server sent, and there before the first paint after it wakes. */
+export function useKept<T>(read: () => T): [T | null, (v: T) => void] {
+  const [v, setV] = useState<T | null>(null);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useLayoutEffect(() => setV(read()), []);
+  return [v, setV];
 }

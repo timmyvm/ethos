@@ -5,13 +5,14 @@
  * in what order, and what it was handed to ring.
  *
  *   - 2.1(a): no "Not yet" and no "later update" anywhere in the app's
- *     Settings, Notifications or Help;
+ *     Settings, Reminder or Help;
  *   - the switch asks iOS from the tap and only then books; nothing asks
  *     at launch or on the page's load;
  *   - what is booked: one a day, on the hour, in the window, in the
  *     future, with the day's title and the default sound;
  *   - iOS said no: nothing booked, and the line says where to turn it on;
- *   - an hour kept from before, never asked about: Allow notifications;
+ *   - an hour kept from before, never asked about: the switch is off,
+ *     because nothing would ring, and pressing it books that hour;
  *   - launch with it on: booked again without a prompt; a tap on a
  *     reminder opens Today;
  *   - a build without the plugin: no switch;
@@ -23,7 +24,7 @@
  *     has renewed (in Sandbox only when it will not renew); the daily
  *     booking and its Off leave it; a tap on it opens Settings, Plan.
  *
- * Shots (LOOK_OUT=dir): Settings, Notifications (off, on, denied, the
+ * Shots (LOOK_OUT=dir): Settings, Reminder (off, on, denied, the
  * kept hour) and Help's answer, 390x844 and 320x568, light and dark.
  *
  *   PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs \
@@ -191,13 +192,14 @@ for (const theme of ["light", "dark"]) {
       await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
       await settle(page);
       const row = (await page.locator('a[href="/settings/notifications"]').innerText()).replace(/\s+/g, " ");
-      ok(`${tag}: Settings' Notifications row holds no placeholder`, !placeholder(row) && /Off/.test(row), row);
+      ok(`${tag}: Settings' Reminder row holds no placeholder`, !placeholder(row) && /Off/.test(row), row);
       await shot(page, `settings-${tag}`);
 
       await page.goto(`${BASE}/settings/notifications`, { waitUntil: "networkidle" });
       await settle(page);
       const body = await page.locator("main").innerText();
-      ok(`${tag}: Notifications holds no placeholder and has the switch`, !placeholder(body) && (await page.getByRole("switch", { name: /Daily reminder/ }).count()) === 1, body.replace(/\s+/g, " ").slice(0, 120));
+      ok(`${tag}: Reminder holds no placeholder and has the switch`, !placeholder(body) && (await page.getByRole("switch", { name: /Daily reminder/ }).count()) === 1, body.replace(/\s+/g, " ").slice(0, 120));
+      ok(`${tag}: off, there is no hour to press`, (await page.getByRole("radio").count()) === 0);
       ok(`${tag}: nothing asked or booked on load`, (await calls(page, "requestPermissions")).length === 0 && (await calls(page, "schedule")).length === 0);
       await shot(page, `notifications-off-${tag}`);
 
@@ -212,12 +214,16 @@ for (const theme of ["light", "dark"]) {
       ok(`${tag}: the switch asks iOS from the tap, then books`, asked.length === 1 && books.length >= 1 && asked[0].t < books[0].t);
       const line = await page.locator("[data-reminder-line]").first().innerText().catch(() => "");
       ok(`${tag}: says when it rings next, and that the phone rings it`, /^Next: \w{3}, .+\. It rings on this phone with Ethos closed\./.test(line), line);
+      /* the phone has it booked, so it is one hour and the same one wherever it is said */
+      const message = (await page.locator('[data-look="reminder-notice"]').innerText().catch(() => "")).replace(/\s+/g, " ");
+      const hour = /^Next: \w{3}, (\d{1,2} [ap]m)\./.exec(line.replace(/\s+/g, " "))?.[1];
+      ok(`${tag}: on, the hours are there, and the message says the hour it comes`, (await page.getByRole("radio").count()) === 15 && !!hour && message.split(hour).length === 3, `${hour} | ${message}`);
       if (first) judge("switched on at 8 pm", await lastBooking(page), [20, 21]);
       await shot(page, `notifications-on-${tag}`);
 
       if (first) {
         // The hour moves the booking.
-        await page.locator("select[data-reminder-hour]").selectOption("18");
+        await page.getByRole("radio", { name: "6 pm" }).click();
         await sleep(1200);
         judge("moved to 6 pm", await lastBooking(page), [18, 19, 20]);
         // Send a test: one, about ten seconds out.
@@ -226,11 +232,11 @@ for (const theme of ["light", "dark"]) {
         const test = (await calls(page, "schedule")).at(-1)?.options.notifications?.[0];
         const secs = test ? (new Date(test.schedule.at).getTime() - Date.now()) / 1000 : 0;
         ok("Send a test rings one in about ten seconds", test?.id === 4399 && secs > 7 && secs <= 11, `${test?.id} in ${secs.toFixed(1)} s`);
-        ok("Send a test says when", /arrives in 10 seconds/.test(await page.getByRole("button", { name: /Send a test/ }).innerText()));
+        ok("Send a test says when", /Sent\. It arrives in 10 seconds/.test(await page.locator("main").innerText()));
         // Help, in the app.
         await page.goto(`${BASE}/settings/help`, { waitUntil: "networkidle" });
         await settle(page);
-        await page.getByText("Why didn't my reminder come?").click();
+        await page.getByText("Why didn’t my reminder come?").click();
         await sleep(300);
         const help = await page.locator("main").innerText();
         ok("Help's reminder answer: no Home Screen, no later update, where to look", !placeholder(help) && !/Home Screen/.test(help) && /Settings, Notifications, Ethos/.test(help));
@@ -248,7 +254,7 @@ for (const theme of ["light", "dark"]) {
       if (theme === "light" || size[0] === 390) {
         await page.goto(`${BASE}/settings/help`, { waitUntil: "networkidle" });
         await settle(page);
-        await page.getByText("Why didn't my reminder come?").click();
+        await page.getByText("Why didn’t my reminder come?").click();
         await sleep(300);
         await shot(page, `help-${tag}`);
       }
@@ -273,12 +279,20 @@ for (const theme of ["light", "dark"]) {
       const { context, page } = await open({ theme, size, perm: "prompt", hour: 18 });
       await page.goto(`${BASE}/settings/notifications`, { waitUntil: "networkidle" });
       await settle(page);
-      ok(`${tag}: a kept hour iOS was never asked about offers Allow notifications, and asks nothing on load`, (await page.getByRole("button", { name: "Allow notifications" }).count()) === 1 && (await calls(page, "requestPermissions")).length === 0 && (await calls(page, "schedule")).length === 0);
+      const kept = page.getByRole("switch", { name: /Daily reminder/ });
+      ok(`${tag}: a kept hour iOS was never asked about reads off, and asks nothing on load`, (await kept.getAttribute("aria-checked")) === "false" && (await calls(page, "requestPermissions")).length === 0 && (await calls(page, "schedule")).length === 0);
       await shot(page, `notifications-kept-${tag}`);
-      if (first && (await page.getByRole("button", { name: "Allow notifications" }).count()) === 1) {
-        await page.getByRole("button", { name: "Allow notifications" }).click();
+      if (first) {
+        await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
+        await settle(page);
+        const row = (await page.locator('a[href="/settings/notifications"]').innerText()).replace(/\s+/g, " ");
+        ok("a kept hour iOS was never asked about: Settings' row says Off, never an hour nothing rings at", /Off/.test(row), row);
+        await page.goto(`${BASE}/settings/notifications`, { waitUntil: "networkidle" });
+        await settle(page);
+        await kept.click();
         await sleep(1200);
-        judge("Allow notifications on a kept 6 pm", await lastBooking(page), [18, 19, 20]);
+        ok("the switch asks iOS, and keeps the hour", (await calls(page, "requestPermissions")).length === 1 && (await kept.getAttribute("aria-checked")) === "true");
+        judge("the switch on a kept 6 pm", await lastBooking(page), [18, 19, 20]);
       }
       await context.close();
     }
@@ -312,16 +326,16 @@ for (const theme of ["light", "dark"]) {
   const { context, page } = await open({ perm: "missing", hour: 18 });
   await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
   await settle(page);
-  ok("a build without the plugin: Settings has no Notifications row", (await page.locator('a[href="/settings/notifications"]').count()) === 0 && (await page.locator('a[href="/settings/plan"]').count()) === 1);
+  ok("a build without the plugin: Settings has no Reminder row", (await page.locator('a[href="/settings/notifications"]').count()) === 0 && (await page.locator('a[href="/settings/plan"]').count()) === 1);
   await shot(page, "settings-old-build-light-390");
   await page.goto(`${BASE}/settings/help`, { waitUntil: "networkidle" });
   await settle(page);
-  ok("a build without the plugin: Help asks no reminder question", (await page.getByText("Why didn't my reminder come?").count()) === 0);
+  ok("a build without the plugin: Help asks no reminder question", (await page.getByText("Why didn’t my reminder come?").count()) === 0);
   await page.goto(`${BASE}/settings/notifications`, { waitUntil: "networkidle" });
   await page.waitForURL((u) => u.pathname === "/settings", { timeout: 5000 }).catch(() => {});
   await settle(page);
   const body = await page.locator("main").innerText();
-  ok("a build without the plugin: an old link to Notifications goes back to Settings, with no switch and no placeholder", new URL(page.url()).pathname === "/settings" && (await page.getByRole("switch").count()) === 0 && !placeholder(body) && !/can't set one/.test(body), page.url());
+  ok("a build without the plugin: an old link to Reminder goes back to Settings, with no switch for one and no placeholder", new URL(page.url()).pathname === "/settings" && (await page.getByRole("switch", { name: /Daily reminder/ }).count()) === 0 && !placeholder(body) && !/can't set one/.test(body), page.url());
   await context.close();
 }
 
@@ -331,14 +345,14 @@ for (const theme of ["light", "dark"]) {
   await page.goto(`${BASE}/settings/notifications`, { waitUntil: "networkidle" });
   await settle(page);
   const body = await page.locator("main").innerText();
-  ok("browser: Notifications keeps its switch and says nothing of the phone", (await page.getByRole("switch", { name: /Daily reminder/ }).count()) === 1 && !/on this phone with Ethos closed|later update/.test(body));
+  ok("browser: Reminder keeps its switch and says nothing of the phone", (await page.getByRole("switch", { name: /Daily reminder/ }).count()) === 1 && !/on this phone with Ethos closed|later update/.test(body));
   await shot(page, "notifications-web-light-390");
   await context.close();
 }
 
 /*
  * The free trial's reminder (paywall v2, plan 5.4). Booked on an earlier
- * visit (the trial's "You're in" or Settings, Plan, from a tap), so iOS
+ * visit (the trial's "You’re in" or Settings, Plan, from a tap), so iOS
  * holds it when the app opens; the re-check is what these legs walk.
  */
 {

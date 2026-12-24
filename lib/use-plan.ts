@@ -1,14 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ladderHere, portalHere, type PaywallV2Mode } from "./app-money";
+import { ladderHere, portalHere } from "./app-money";
 import { syncPlan } from "./billing-client";
 import { fetchApplePlan, fetchBilling, heldApplePlan, heldBilling, type AppleRead, type BillingRow, type ProfileRow } from "./client-data";
 import { BILLING_KEY, hold } from "./held";
 import { withTimeout, READ_TIMEOUT_MS } from "./load";
 import { isNativeApp } from "./native";
 import { STORE_CONFIRMED_EVENT, heldIntroPeriod, onIntroPeriod, premiumIntroPeriod } from "./native-store";
-import { planView, settledPlan, trialWordsHere, type PlanView, type SettledPlan } from "./plan-view";
+import { planView, settledPlan, type PlanView, type SettledPlan } from "./plan-view";
 import { markCheckoutSeen, takeDrop } from "./price-drop";
 import { checkoutOutcome, readReturn, withoutReturn, type Arrival, type StripeReturn } from "./plan-return";
 import { rowTrialEnd, sandboxTrialRow, type PeriodLike } from "./trial";
@@ -19,7 +19,7 @@ import { rowTrialEnd, sandboxTrialRow, type PeriodLike } from "./trial";
  * the server: the React #418 guard), and the view lib/plan-view.ts makes
  * of the two. You, Settings and Today each mount it; the manage sheet
  * hands back what the billing routes answer through `adopt`, so the
- * card behind the sheet changes with it.
+ * plan behind the sheet changes with it.
  *
  * `profile` is the profile read when the page already makes one (You
  * reads it for the name): "loading" until it lands, "failed" if it did
@@ -35,7 +35,7 @@ import { rowTrialEnd, sandboxTrialRow, type PeriodLike } from "./trial";
 export type ProfileRead = ProfileRow | null | "loading" | "failed";
 
 /** A sync that has not answered by now is reported as slow; the spec's one re-read waits this long. */
-export const REREAD_AFTER_MS = 4000;
+const REREAD_AFTER_MS = 4000;
 
 export interface Plan {
   view: PlanView;
@@ -80,7 +80,7 @@ export function readBilling(
 }
 
 /** The App Store row with the same ceiling; a read that fails or hangs is "couldn't tell" (undefined), never a failure. */
-export function readApple(
+function readApple(
   read: () => Promise<AppleRead | undefined> = fetchApplePlan,
   ms: number = READ_TIMEOUT_MS
 ): Promise<AppleRead | undefined> {
@@ -116,14 +116,12 @@ export function planProfile(profile: ProfileRead, premium: boolean | undefined):
 }
 
 /**
- * Whether this plan asks StoreKit for the offer's period (#779): a free
- * trial running in Sandbox, in a shell that draws v2. A 1.0.0 shell keeps
- * v1's lines and asks nothing new; the web, a customer's Production row
- * and every other row never ask. `mode` is the build's flag; a test
- * passes its own.
+ * Whether this plan asks StoreKit for the offer's period (#779): a free trial
+ * running in Sandbox, in the app. The web, a customer's Production row and every
+ * other row never ask.
  */
-export function asksIntroPeriod(row: AppleRead | undefined, native: boolean, userAgent: string, mode?: PaywallV2Mode): boolean {
-  return sandboxTrialRow(row) && native && trialWordsHere(true, userAgent, mode);
+export function asksIntroPeriod(row: AppleRead | undefined, native: boolean): boolean {
+  return sandboxTrialRow(row) && native;
 }
 
 /** The plan held as not ready: what every surface draws before "today" (its skeleton). */
@@ -230,7 +228,7 @@ export function usePlan(profile: ProfileRead = null): Plan {
   // A Sandbox trial row is never there in the server render or the
   // hydrating one (a cold load holds no row), so the bridge and the agent
   // are read only after mount, or on a move inside the app.
-  const asks = sandboxTrialRow(apple) && asksIntroPeriod(apple, isNativeApp(), navigator.userAgent);
+  const asks = asksIntroPeriod(apple, isNativeApp());
   const waiting = asks && intro === undefined;
   useEffect(() => {
     if (!waiting) return;
@@ -382,12 +380,16 @@ export function useStripeReturns(
   return { arrival, rereading };
 }
 
+/** Before a page's own opening is over: a link that opens it on a sheet has opened it by now. */
+const OPENED_MS = 300;
+
 /**
  * The monthly price drop (surface 5): true once, the first time a page
  * sees a new month whose price fell. `enabled` holds it back (during a
- * checkout return, or while another sheet is up); the decision is taken
- * once per month per mount, and the stored month keeps it to once across
- * Today and You.
+ * checkout return, or while another sheet is up): it is never over one,
+ * and it comes once that is put away, because a month held back is not
+ * used up. The decision is taken once per month per mount, and the stored
+ * month keeps it to once across Today and You.
  */
 export function usePriceDrop(
   view: PlanView,
@@ -400,14 +402,17 @@ export function usePriceDrop(
   useEffect(() => {
     if (!priceDropAllowed(isNativeApp(), enabled) || view.kind === "unknown") return;
     if (decided.current === view.month) return;
-    decided.current = view.month;
-    // Only ever opens it: the development double effect must not close it.
-    const seen = takeDrop(view);
-    if (seen !== null) {
+    /* A plan already read this visit is known in the first render, before the page has opened what its address asks for. */
+    const id = window.setTimeout(() => {
+      decided.current = view.month;
+      const seen = takeDrop(view);
+      if (seen === null) return;
       setFrom(seen);
       setOpen(true);
-    }
+    }, OPENED_MS);
+    return () => window.clearTimeout(id);
   }, [enabled, view]);
   const close = useCallback(() => setOpen(false), []);
-  return { open, from, close };
+  /* Its code can still be on its way when something else opens. */
+  return { open: open && enabled, from, close };
 }

@@ -1,31 +1,31 @@
 /**
- * Settings, done properly (#479): what the index's rows say about the
- * page each opens, and the small rules the pages share. Pure, so the
- * words are held by `lib/settings-index.test.ts`.
+ * Settings: what the front page's rows say about the page each opens, and the
+ * small rules the pages share. Pure, so the words are held by
+ * `lib/settings-index.test.ts`.
  *
- * The index is a grouped list in Duolingo's order (Timothy's reference,
- * 16 Nov), drawn in Ethos's own grouped list: every row opens its own
- * page and shows the value that page holds, the way a phone's Settings
- * says "6 pm" beside Notifications.
+ * Every row says what its page holds, so nobody has to open one to know
+ * ("Reminder, 6 to 8 pm"). A page that would hold one or two things is not a
+ * page: its rows stand on the front one.
  */
 
 import type { Theme } from "./prefs";
 import { APP_DECLINED, DECLINED, PENDING, type PlanKind, type PlanView } from "./plan-view";
 import type { PainId } from "./answers";
 import { MAX_PAINS } from "./answers";
-import { GOALS, PAINS } from "@/content/portfolio";
+import type { Daily } from "./daily-goal";
+import { GOALS } from "@/content/portfolio";
 import { DOOR_COPY, TEST, TEST_COPY } from "@/content/tester";
 import { testOver } from "./tester";
 
-/** Every page under /settings, in the index's order, with its title. */
+/** Every page a row on the front one opens, in its order, with its title. */
 export const SETTINGS_PAGES = [
+  { href: "/settings/practice/daily", title: "Each day" },
+  { href: "/settings/notifications", title: "Reminder" },
+  { href: "/settings/practice/focus", title: "Working on" },
+  { href: "/settings/appearance", title: "Appearance" },
   { href: "/settings/profile", title: "Profile" },
   { href: "/settings/account", title: "Account" },
-  { href: "/settings/notifications", title: "Notifications" },
   { href: "/settings/plan", title: "Plan" },
-  { href: "/settings/practice", title: "Practice" },
-  { href: "/settings/appearance", title: "Appearance" },
-  { href: "/settings/accessibility", title: "Accessibility" },
   { href: "/settings/data", title: "Privacy and data" },
   { href: "/settings/help", title: "Help" },
 ] as const;
@@ -34,20 +34,36 @@ export const SETTINGS_PAGES = [
 export const SETTINGS_SUBPAGES = [
   { href: "/settings/account/email", title: "Change email", parent: "/settings/account" },
   { href: "/settings/account/password", title: "Password", parent: "/settings/account" },
-  { href: "/settings/practice/focus", title: "Focus", parent: "/settings/practice" },
   { href: "/settings/profile/goal", title: "Goal", parent: "/settings/profile" },
   { href: "/settings/data/stored", title: "What Ethos keeps", parent: "/settings/data" },
 ] as const;
 
+/** Pages that held too little to be one. Their rows are where the address now goes, and the address still works. */
+export const SETTINGS_FOLDED = [
+  { href: "/settings/practice", into: "/settings" },
+  { href: "/settings/accessibility", into: "/settings/appearance" },
+] as const;
+
+/** Each day's row: the minutes they said they would talk. */
+export const dailyValue = (n: Daily): string => (n === 1 ? "1 minute" : `${n} minutes`);
+
 /**
- * The reminder's row: its hour, or Off, in a browser and in the iPhone
- * app alike, since the app rings its own (C5, lib/native-reminders.ts).
- * Settings still passes `native` (#570's "Not yet"), which no longer
- * changes the row.
+ * The reminder's row: when it comes, or Off. An hour somebody picked that this
+ * phone would not ring at is Off, because nothing will come: `rings` is whether
+ * it would, and null while the phone is still being asked.
  */
-export function reminderValue(hour: number | null, label: (h: number) => string, native = false): string {
-  void native;
-  return hour === null ? "Off" : label(hour);
+export function reminderValue(hour: number | null, label: (h: number) => string, rings: boolean | null): string | null {
+  if (hour === null || rings === false) return "Off";
+  return rings === null ? null : label(hour);
+}
+
+/**
+ * Whether a browser would ring it. `says` is what the browser answered when it
+ * was asked, or null where it has nothing to ask (an iPhone's Safari tab). On a
+ * phone's Home Screen the server rings it, so the server has to have it.
+ */
+export function ringsInBrowser({ says, installed, armed }: { says: string | null; /** opened from a Home Screen, where push is */ installed: boolean; /** the server has said it holds this phone at this hour (lib/reminders.ts armedHere) */ armed: boolean }): boolean {
+  return says === "granted" && (!installed || armed);
 }
 
 /**
@@ -105,15 +121,23 @@ export function testerDoor({
   return testOver(now) ? null : { label: DOOR_COPY.settingsCode };
 }
 
+/**
+ * What their pick does, under the six things to pick from. A skill that has been
+ * begun is finished before the next one (lib/life.ts), so the one they pick is
+ * where they are, or where they go next, and this says which. `on` is null until
+ * their recordings have been read.
+ */
+export function workingLine(picked: string | null, on: { name: string; left: number } | null): string | null {
+  if (!on) return picked ? `Your record goes to ${picked}.` : null;
+  if (!picked) return `You’re on ${on.name}: your numbers picked it. Say what you notice and that goes next.`;
+  /* a number never parts from what it counts */
+  const more = `${on.left}\u00a0more`;
+  return picked === on.name ? `You’re on ${on.name}, with ${more} to finish its ring.` : `You’re on ${on.name} until its ring is done, ${more}. ${picked} is next.`;
+}
+
 /** The theme's row: the word on its segment. */
 export function themeWord(theme: Theme): string {
   return `${theme[0].toUpperCase()}${theme.slice(1)}`;
-}
-
-/** The focus's row: what the introduction heard you notice, said back ("Fillers", "Rushing"). */
-export function focusWord(pain: string | null | undefined): string {
-  const said = PAINS.find((p) => p.id === pain)?.said;
-  return said ? `${said[0].toUpperCase()}${said.slice(1)}` : "Not set";
 }
 
 /** The goal's row: the introduction's answer, as it was offered. */

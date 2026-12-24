@@ -1,53 +1,49 @@
 "use client";
 
-import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { flushSync } from "react-dom";
-import { ScreenHeader } from "@/components/ui/ScreenHeader";
-import { ActionRow, InfoRow, InfoRowSkeleton, LinkRow, PAGE_CLASS, Section } from "@/components/settings/Rows";
-import { SaveProgress } from "@/components/settings/SaveProgress";
-import { GoogleMark } from "@/components/AuthForm";
-import { APPLE_BILLING, linkGoogle, setPasswordLine, signOutEverywhere } from "@/lib/account-settings";
-import { GOOGLE_PENDING_MS, SETTINGS_ACCOUNT, signOutGuest } from "@/lib/auth";
-import { googleOffered, linkAppleToAccount } from "@/lib/apple-auth";
 import { useAppleSignInHere } from "@/components/AppleButton";
+import { Key, KeyLink } from "@/components/press/Key";
+import { Address } from "@/components/settings/Address";
 import { GuestSignOut, useAppleBilling } from "@/components/settings/GuestSignOut";
-import { haptic } from "@/lib/haptics";
-import { useNativeApp } from "@/lib/use-native";
-import { useSocialBrowser } from "@/lib/use-in-app";
-import { GOOGLE_IN_BROWSER } from "@/lib/in-app";
-import { onBackWithoutFinishing } from "@/lib/google-taken";
+import { InfoRow, KeyRow, LinkRow, PAGE_CLASS, RowBones, Section } from "@/components/settings/Rows";
+import { SaveProgress } from "@/components/settings/SaveProgress";
+import { Confirm } from "@/components/ui/Confirm";
+import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { SIGNED_OUT_HOME } from "@/lib/account-gate";
-import { forgetPlanHint } from "@/lib/plan-hint";
-import { forgetTesterHint } from "@/lib/tester-client";
-import { prefersReducedMotion } from "@/lib/prefs";
+import { APPLE_BILLING, appleLinkWords, linkGoogle, setPasswordLine, signOutEverywhere } from "@/lib/account-settings";
+import { googleOffered, linkAppleToAccount } from "@/lib/apple-auth";
+import { GOOGLE_PENDING_MS, SETTINGS_ACCOUNT, signOutGuest } from "@/lib/auth";
+import { onBackWithoutFinishing } from "@/lib/google-taken";
+import { haptic } from "@/lib/haptics";
+import { GOOGLE_IN_BROWSER } from "@/lib/in-app";
 import { useAccount } from "@/lib/use-account";
+import { useSocialBrowser } from "@/lib/use-in-app";
+import { useNativeApp } from "@/lib/use-native";
+import { authHref } from "@/lib/use-paywall-return";
+
+const BACK = { href: "/settings", label: "Settings" };
 
 /**
- * Account (#479): the email, the password, the ways in, and signing out
- * of every device. Each is Supabase Auth's own (lib/account-settings.ts)
- * and each needs an account with an email; a guest session sees the
- * account ask instead, the way You asks.
+ * Account: the email, the password, the other ways in, and leaving. Each is
+ * Supabase Auth's own (lib/account-settings.ts) and each needs an account with
+ * an email, so somebody with none is asked to make one instead.
  *
- * An account the guest login made for this device (docs/guest-login.md)
- * has none of those to change: its address is the server's, its password
- * nobody's, and it links nothing. It says what it is, and its Sign out
- * says first that signing out deletes it.
+ * An account the guest login made for this phone (docs/guest-login.md) has none
+ * of it to change: its address is the server's and its password nobody's. It
+ * says what it is, and signing out of it deletes it.
  *
- * Plan C2: Sign in with Apple is a way in beside Google's, above it,
- * "Apple, Linked" or "Link Apple" (in the app, where Apple's sheet can
- * open). Delete account stands at the foot, where Apple's reviewers look
- * for it ("typically ... in the app's account settings", [DEL]), and
- * opens Privacy and data's confirm; with an App Store plan that still
- * bills, the line under it says so (C10).
+ * Delete account stands at the foot for every account, where Apple's reviewers
+ * look for it (plan C2), and opens Privacy and data with the asking already up.
+ * An App Store plan that would go on billing is named under it before it is
+ * pressed (C10).
  */
 export default function AccountPage() {
   const { account, reread } = useAccount();
   const native = useNativeApp();
   const appleHere = useAppleSignInHere();
-  /* Another app's browser refuses Google (lib/in-app.ts `socialBrowser`),
-     so its row would open a refusal: the line under the ways in says
-     where Google works instead (review R1-6). Never in the shell. */
+  /* Another app's browser refuses Google (lib/in-app.ts `socialBrowser`), so
+     its row would open a refusal: the line under the ways in says where Google
+     works instead. Never in the shell. */
   const inApp = useSocialBrowser();
   const showGoogle = googleOffered(native) && inApp === null;
   const bills = useAppleBilling();
@@ -55,17 +51,17 @@ export default function AccountPage() {
   const [appleError, setAppleError] = useState<string | null>(null);
   const [linking, setLinking] = useState(false);
   const [linkError, setLinkError] = useState<string | null>(null);
-  const [confirming, setConfirming] = useState(false);
+  const [asking, setAsking] = useState(false);
   const [leaving, setLeaving] = useState(false);
-  const [leaveError, setLeaveError] = useState<string | null>(null);
-  const door = useRef<HTMLButtonElement>(null);
-  const confirmCard = useRef<HTMLDivElement>(null);
-  const keep = useRef<HTMLButtonElement>(null);
+  /** Why they are still signed in everywhere. Kept here as well as on the sheet, which can be put away while the answer is on its way. */
+  const [stayed, setStayed] = useState<string | null>(null);
+  /** This device was signed out already, so it could not end the others. */
+  const [out, setOut] = useState(false);
 
-  /* The row gives itself back at the first sign the person is here
-     without having finished at Google, as the sign-in buttons do: in the
-     app, the sign-in sheet closed; anywhere, the page shown or refocused,
-     or GOOGLE_PENDING_MS gone by (review, #570). */
+  /* The key comes back up at the first sign they are here without having
+     finished at Google, as the sign-in buttons do: in the app, the sign-in
+     sheet closed; anywhere, the page shown or refocused, or GOOGLE_PENDING_MS
+     gone by (review, #570). */
   const stopWaiting = useRef<(() => void) | null>(null);
   useEffect(() => () => stopWaiting.current?.(), []);
   async function link() {
@@ -79,12 +75,12 @@ export default function AccountPage() {
     if (!r.ok) {
       stopWaiting.current?.();
       setLinking(false);
-      setLinkError(r.error ?? "Google didn't open. Try again.");
+      setLinkError(r.error ?? "Google didn’t open. Try again.");
     }
   }
 
-  /* Apple's sheet over this page; linked, the row reads Linked. A cancel
-     gives the row back and says nothing. */
+  /* Apple's sheet over this page; linked, the row reads Linked. A cancel gives
+     the key back and says nothing. */
   async function linkApple() {
     if (linkingApple) return;
     setLinkingApple(true);
@@ -93,186 +89,107 @@ export default function AccountPage() {
     setLinkingApple(false);
     if (r.status === "linked") reread();
     else if (r.status === "failed") {
-      setAppleError(r.error);
+      setAppleError(appleLinkWords(r.error));
       haptic("error");
-    } else if (r.status === "unavailable") setAppleError("Sign in with Apple isn't available in this version of the app.");
+    } else if (r.status === "unavailable") setAppleError("Sign in with Apple isn’t available in this version of the app.");
   }
 
-  /* The confirm opens in view, its way back first and focused (#445). */
-  function ask() {
-    flushSync(() => {
-      setConfirming(true);
-      setLeaveError(null);
-    });
-    keep.current?.focus({ preventScroll: true });
-    confirmCard.current?.scrollIntoView({ block: "nearest", behavior: prefersReducedMotion() ? "auto" : "smooth" });
-  }
-  function back() {
-    flushSync(() => setConfirming(false));
-    door.current?.focus({ preventScroll: true });
+  function gone() {
+    window.location.href = SIGNED_OUT_HOME;
   }
   async function leaveEverywhere() {
     setLeaving(true);
-    setLeaveError(null);
+    setStayed(null);
     const r = await signOutEverywhere();
-    if (!r.ok) {
-      setLeaving(false);
-      setLeaveError(r.error ?? "That didn't go through. Try again.");
-      return;
+    if (r.ok) return gone();
+    setLeaving(false);
+    if (r.out) {
+      setOut(true);
+      return null;
     }
-    forgetPlanHint();
-    forgetTesterHint();
-    window.location.href = SIGNED_OUT_HOME;
+    const why = r.error ?? "That didn’t go through. Try again.";
+    setStayed(why);
+    return why;
   }
-
   /* A guest login's account: signing out is deleting it (lib/auth.ts `signOutGuest`). */
   async function leaveGuest() {
-    setLeaving(true);
     await signOutGuest();
-    forgetPlanHint();
-    forgetTesterHint();
-    window.location.href = SIGNED_OUT_HOME;
+    gone();
   }
+
+  /* Once the sheet has gone. The lost phone they came here about may still be in, so that is the title. */
+  if (out && !asking) {
+    return (
+      <main className={PAGE_CLASS}>
+        <ScreenHeader title="Your other devices weren’t reached" back={BACK} />
+        <p role="alert" className="mt-2 max-w-[34ch] text-read text-pretty text-ink-2">This one was already signed out, so it couldn’t end the others. Sign in here, then sign them all out.</p>
+        <KeyLink className="mt-7" href={authHref("signin", SETTINGS_ACCOUNT)}>Sign in</KeyLink>
+      </main>
+    );
+  }
+
+  if (account && account.kind !== "account") return <main className={PAGE_CLASS}><SaveProgress next={SETTINGS_ACCOUNT} back={BACK} /></main>;
+
+  /** Anything beside the email and password to say or to link. With neither there is no such part. */
+  const others = !!account && (account.apple || account.google || appleHere || showGoogle);
+  const leave = (
+    <>
+      <KeyLink tone="plain" danger href="/settings/data?delete=1">Delete account</KeyLink>
+      {/* A guest's Sign out has already said what the plan does. */}
+      {bills && !account?.guestLogin ? <p className="go-foot">{APPLE_BILLING.account}</p> : null}
+    </>
+  );
 
   return (
     <main className={PAGE_CLASS}>
-      <ScreenHeader title="Account" back={{ href: "/settings", label: "Settings" }} />
+      <ScreenHeader title="Account" back={BACK} />
 
       {account === undefined ? (
-        <Section className="mt-5">
-          <InfoRowSkeleton />
-          <InfoRowSkeleton />
-        </Section>
-      ) : account.kind !== "account" ? (
-        <SaveProgress next={SETTINGS_ACCOUNT} />
+        <div className="mt-4"><RowBones n={2} note /></div>
       ) : account.guestLogin ? (
         <>
-          <Section className="mt-5">
-            <InfoRow label="Signed in with" value="Guest login" />
-          </Section>
+          <div className="mt-4"><InfoRow label="Signed in with" value="Guest login" /></div>
           <GuestSignOut onLeave={leaveGuest} />
-          {/* Sign out's line already says what the plan does. */}
-          <DeleteRow bills={false} />
+          <div className="mt-6">{leave}</div>
         </>
       ) : (
         <>
-          {/* The two things you type to sign in, as Duolingo's Profile
-              holds them: each opens its own form. */}
-          <Section
-            className="mt-5"
-            footer={
-              account.pendingEmail
-                ? `Waiting on ${account.pendingEmail}: open the link sent there.`
-                : account.password
-                  ? undefined
-                  : setPasswordLine(account)
-            }
-          >
-            <LinkRow href="/settings/account/email" label="Email" value={account.email} />
-            <LinkRow href="/settings/account/password" label={account.password ? "Change password" : "Set a password"} />
-          </Section>
+          <div className="mt-4">
+            <LinkRow href="/settings/account/email" label="Email" note={<><Address>{account.email ?? ""}</Address>{account.pendingEmail ? <span className="block">Waiting on <Address then=":">{account.pendingEmail}</Address> open the link sent there.</span> : null}</>} />
+            <LinkRow href="/settings/account/password" label={account.password ? "Change password" : "Set a password"} note={account.password ? undefined : setPasswordLine(account)} />
+          </div>
 
-          <Section
-            title="Ways to sign in"
-            footer={!account.google && googleOffered(native) && inApp !== null ? GOOGLE_IN_BROWSER : undefined}
-          >
-            <InfoRow label="Email and password" value={account.password ? "On" : "Not set"} />
-            {/* Apple over Google, as on the sign-in screens (plan C2). Its
-                row carries no logo: Apple's mark is for Apple's button. */}
-            {account.apple ? (
-              <InfoRow label="Apple" value="Linked" />
-            ) : (
-              appleHere && (
-                <ActionRow
-                  label="Link Apple"
-                  note={appleError ?? undefined}
-                  onClick={() => void linkApple()}
-                  disabled={linkingApple}
-                  busy={linkingApple}
-                />
-              )
-            )}
-            {account.google ? (
-              <InfoRow label="Google" value="Linked" />
-            ) : (
-              showGoogle && (
-                <ActionRow
-                  label={linking ? "Opening Google…" : "Link Google"}
-                  note={linkError ?? undefined}
-                  onClick={() => void link()}
-                  disabled={linking}
-                  busy={linking}
-                  trailing={<GoogleMark size={18} />}
-                />
-              )
-            )}
-          </Section>
+          {/* Apple over Google, as on the sign-in screens (plan C2). Its row
+              carries no logo: Apple's mark is for Apple's own button. */}
+          {others || (googleOffered(native) && inApp !== null) ? (
+            <Section title="Ways to sign in" footer={!account.google && googleOffered(native) && inApp !== null ? GOOGLE_IN_BROWSER : undefined}>
+              {account.apple ? <InfoRow label="Apple" value="Linked" /> : appleHere ? <KeyRow label="Apple" action="Link" name="Link Apple" note={appleError ?? undefined} said busy={linkingApple} onClick={() => void linkApple()} /> : null}
+              {account.google ? <InfoRow label="Google" value="Linked" /> : showGoogle ? <KeyRow label="Google" action="Link" name="Link Google" note={linkError ?? undefined} said busy={linking} onClick={() => void link()} /> : null}
+            </Section>
+          ) : null}
 
-          <Section title="Devices">
-            {!confirming ? (
-              <ActionRow
-                buttonRef={door}
-                label="Sign out of all devices"
-                note="Every device, this one too."
-                onClick={ask}
-              />
-            ) : (
-              <div ref={confirmCard} className="group-row scroll-mb-[var(--nav-clear)] scroll-mt-16 py-4">
-                <p className="text-read text-pretty text-ink">
-                  Every device signed in to <span className="font-semibold text-ink [overflow-wrap:anywhere]">{account.email}</span> signs out, this one too. Your recordings stay on your account.
-                </p>
-                {leaveError && (
-                  <p role="alert" className="mt-2 text-caption font-semibold text-bad-ink">
-                    {leaveError}
-                  </p>
-                )}
-                {/* The way back leads, as every confirm on the phone does (#445). */}
-                <div className="mt-3 flex gap-2">
-                  <button
-                    ref={keep}
-                    type="button"
-                    onClick={back}
-                    disabled={leaving}
-                    className="press font-display min-h-11 flex-1 rounded-tap border border-edge bg-ground px-4 py-2.5 text-row disabled:opacity-60"
-                  >
-                    Keep me signed in
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => void leaveEverywhere()}
-                    disabled={leaving}
-                    className="press font-display min-h-11 flex-1 rounded-tap border border-edge bg-ground px-4 py-2.5 text-row disabled:opacity-60"
-                  >
-                    {leaving ? "Signing out…" : "Sign out everywhere"}
-                  </button>
-                </div>
-              </div>
-            )}
-          </Section>
-
-          <DeleteRow bills={bills} />
+          <div className="mt-8 flex flex-col gap-2">
+            <div>
+              <Key tone="plain" busy={leaving} onClick={() => setAsking(true)}>Sign out of all devices</Key>
+              {stayed && !asking ? <p role="alert" className="go-foot mb-2">{stayed}</p> : null}
+            </div>
+            <div>{leave}</div>
+          </div>
         </>
       )}
-    </main>
-  );
-}
 
-/**
- * Delete account, at the foot (plan C2, [DEL]): a door to Privacy and
- * data with its confirm already open (`?delete=1`), where the typed
- * confirmation, the plan's line and the deleting are. One red word, as
- * that page's own row. An App Store plan that still bills is said under
- * it before the tap (C10): deleting never cancels it.
- */
-function DeleteRow({ bills }: { bills: boolean | null }) {
-  return (
-    <Section footer={bills ? APPLE_BILLING.account : undefined}>
-      <Link
-        href="/settings/data?delete=1"
-        className="group-row press-row font-display flex w-full items-center justify-center text-center text-row text-bad-ink"
-      >
-        Delete account
-      </Link>
-    </Section>
+      {asking && account ? (
+        <Confirm
+          title="Every device at once"
+          goes={<>Every phone and browser signed in to <Address strong then=",">{account.email ?? ""}</Address> this one too.</>}
+          stays="Your recordings, on your account."
+          action="Sign out everywhere"
+          keep="Stay signed in"
+          tone="go"
+          onYes={leaveEverywhere}
+          onClose={() => setAsking(false)}
+        />
+      ) : null}
+    </main>
   );
 }

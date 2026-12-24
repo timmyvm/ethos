@@ -1,23 +1,19 @@
 /**
- * The price ladder as the app shows it (docs/ladder-spec.md): the plan's
- * state, its calendar, and every sentence a surface says about it.
+ * A plan as the app shows it: its state, its calendar, and every sentence a
+ * screen says about it.
  *
- * lib/pricing.ts counts months of an unbroken plan; the server's row
- * (lib/client-data.ts `BillingRow`) says where a plan stands. This file
- * turns the two into what a person reads: real dates ("From 24 Nov"),
- * the step the Paw stands on, and the words for the paywall, You's plan
- * card, the manage sheet, Settings, the checkout return and the monthly
- * drop. Pure, so it is tested whole (lib/plan-view.test.ts), and every
- * date is computed from a `today` the caller passes after mount, never
- * on the server (the React #418 guard).
+ * lib/pricing.ts counts the months of an unbroken plan; the server's row
+ * (lib/client-data.ts `BillingRow`) says where a plan stands. This file turns the
+ * two into what somebody reads: real dates ("From 24 Nov"), the month they are on,
+ * and the words for the Premium sheet, You's row, your plan, Settings, the return
+ * from paying and the month the price drops. Pure, so it is tested whole
+ * (lib/plan-view.test.ts), and every date is computed from a `today` the caller
+ * passes after mount, never on the server.
  *
- * The spec's strings are here verbatim, as functions of the data. A
- * surface never writes its own copy of one.
+ * A screen never writes its own copy of a sentence here.
  */
 import { APPLE_STATUS, appleMayRenew, appleStatusAt } from "./apple-plan";
 import { PERIOD_WORDS, planPeriodOf, type PlanPeriod } from "./premium-plans";
-import { paywallV2Here, type PaywallV2Mode } from "./app-money";
-import { inEthosShell } from "./native";
 import type { AppleRead, AppleRow, BillingRow, ProfileRow } from "./client-data";
 import {
   FIRST_PRICE_CENTS,
@@ -40,7 +36,7 @@ const LONG_MONTHS = [
 ];
 
 /** Past this many days away, a date carries its year. */
-export const YEAR_AFTER_DAYS = 300;
+const YEAR_AFTER_DAYS = 300;
 
 /**
  * `n` months after `from`, the way Stripe bills a monthly plan: keep the
@@ -60,7 +56,7 @@ export function addMonths(from: Date, n: number, day = from.getDate()): Date {
  * Where a plan's months fall: month `month` starts on `date`, and every
  * other month is counted from there on Stripe's anchor `day`.
  */
-export interface LadderCalendar {
+interface LadderCalendar {
   month: number;
   date: Date;
   day: number;
@@ -123,11 +119,17 @@ export function dayAndDate(d: Date, today: Date): string {
   return `${SHORT_DAYS[d.getDay()]} ${shortDate(d, today)}`;
 }
 
-/** "Oct": the label under a step. */
-export const monthName = (d: Date) => SHORT_MONTHS[d.getMonth()];
+/** Neither a date nor a month of the plan parts at the end of a line: "Thu 23 Apr" and "month 4" stay whole, in any sentence. */
+export const wholeDates = (line: string) =>
+  line
+    .replace(/(\d{1,2}) (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)( \d{4})?\b/g, (_, d: string, m: string, y?: string) => `${d}\u00a0${m}${y ? `\u00a0${y.trim()}` : ""}`)
+    .replace(/\b(Mon|Tue|Wed|Thu|Fri|Sat|Sun|month) (?=\d)/gi, "$1\u00a0");
+
+/** "Oct", as it stands under a month of the price line. */
+const monthName = (d: Date) => SHORT_MONTHS[d.getMonth()];
 
 /**
- * The seven labels under the stair: each step's month ("Oct", "Nov",
+ * What stands under each month of the price line: the month's name ("Oct", "Nov",
  * ...), the floor's with a plus ("Apr+"). With no calendar (a plan whose
  * row has no date) the steps are counted instead: "1" to "7+".
  */
@@ -201,13 +203,13 @@ export type PlanKind =
  * free trial (`renews` or `ending` only); `until` is then the trial's
  * last moment. Absent for anything else, and on a database before 0043.
  */
-export type AppleState = "renews" | "ending" | "grace" | "retry" | "on";
+type AppleState = "renews" | "ending" | "grace" | "retry" | "on";
 
 export interface PlanView {
   kind: PlanKind;
   /** Months paid in a row on this plan (the row's `ladder_month`); 0 with no plan. */
   month: number;
-  /** The step the Paw stands on, 1 to 7. */
+  /** The month of the price line it is on, 1 to 7. */
   step: number;
   /** This month's price. A free account's is month 1's. */
   priceCents: number;
@@ -499,7 +501,7 @@ const nextCents = (view: PlanView) => view.nextPriceCents ?? priceForMonth(view.
  * The charge a declined plan is retrying, which is the NEXT month's: the
  * renewal that failed. "month 4's A$9.99" (a past-due row at month 3).
  */
-const due = (view: PlanView) => `month ${Math.max(1, view.month) + 1}'s ${aud(nextCents(view))}`;
+const due = (view: PlanView) => `month ${Math.max(1, view.month) + 1}’s ${aud(nextCents(view))}`;
 const Due = (view: PlanView) => {
   const s = due(view);
   return `${s[0].toUpperCase()}${s.slice(1)}`;
@@ -511,38 +513,41 @@ const endsOn = (view: PlanView, today: Date) => {
 };
 
 /** The month a plan is in, as a label: "Month 3". */
-export const monthWord = (month: number) => `Month ${Math.max(1, Math.floor(month))}`;
+const monthWord = (month: number) => `Month ${Math.max(1, Math.floor(month))}`;
 
 // The paywall ----------------------------------------------------------
 
 export const PAYWALL_COPY = {
+  /** What Premium is, in three words: the web sheet's title, and the line under an opener's own. */
+  title: "Premium opens everything",
   head: "Your price drops every month you stay",
-  // In the tap's shelf (D40), so two lines at most at 320: 87 characters
-  // leave 14px of the line to spare.
+  // Over the key that agrees to it (D40), so two lines at most at 320.
   caption: `Renews monthly until you cancel in the app. If a plan ends, the next starts at ${aud(FIRST_PRICE_CENTS)}.`,
-  // The tap names the period it commits to (D40), from the ladder's own
-  // first rung, so a scrub never changes what Start says.
+  // The key names the period it commits to (D40). It is month 1's price, so
+  // looking at another month never changes what Start says.
   start: `Start at ${aud(FIRST_PRICE_CENTS)} a month`,
-  busy: "One moment…",
-  notYet: "Not yet",
   // Money buys more scored recordings (#514's first row), never a higher
   // score: Presence is outside the Index's weights and a mod multiplies
   // XP, never stars. "or scores" said the opposite of the row above it.
-  closing: "Money never buys stars, streaks, or a higher score.",
+  closing: "Money never buys a star, a day in a row or a higher score.",
   // Every way through (the inbox link, Google, sign-in) ends on a tap back to
   // this sheet; "straight" overpromised a trip through the inbox.
-  needsAccount: "A plan needs an account. Make one and you'll come back here.",
+  needsAccountHead: "A plan needs an account",
+  needsAccount: "Make one and you’ll come back here.",
   createAccount: "Create an account",
   haveAccount: "I already have one",
   haveCode: "I have a code",
-  codeSoon: "Checkout opens soon. Right now Premium is by invite code.",
+  codeHead: "Invite code",
+  /* Checkout is shut: nobody is told they can start at a price. The white key opens the code. */
+  shut: "Not on sale here yet. Until it is, Premium is by invite code.",
+  shutKey: "I have an invite code",
+  shutDate: "Once it’s on sale",
   sliderLabel: "Your price by month",
   unlock: "Unlock",
-  unlockBusy: "One moment…",
-  unlockedTitle: "You're in",
+  unlockedTitle: "You’re in",
   unlockedLine: "Premium is on this account now.",
   codeFirst: "Do one recording first, then the code has somewhere to land.",
-  codeFailed: "That didn't go through. Try again.",
+  codeFailed: "That didn’t go through. Try again.",
   // An account whose plan is held (unpaid, or a first payment pending):
   // Start would only open Stripe's card page, so the tap says that.
   updateCard: "Update card",
@@ -559,14 +564,14 @@ export function heldPlan(view: PlanView): boolean {
   return view.kind === "unpaid" || view.kind === "incomplete";
 }
 
-/** What the paywall's readout and slider say for step `n` of a plan starting today. */
-export function paywallStep(n: number, today: Date) {
+/** What the paywall's readout and slider say for step `n` of a plan starting today; with no `today`, where none can start yet, it says no day. */
+export function paywallStep(n: number, today: Date | null) {
   const step = stepOf(n);
-  const cal = calendarFromToday(today);
-  const starts = monthStart(cal, step);
   const cents = LADDER_CENTS[step - 1];
   const floor = step === FLOOR_MONTH;
   const monthLine = floor ? `Month ${FLOOR_MONTH} on` : `Month ${step}`;
+  if (!today) return { step, cents, dateLine: PAYWALL_COPY.shutDate, monthLine, valueText: `${monthLine}, ${aud(cents)}` };
+  const starts = monthStart(calendarFromToday(today), step);
   return {
     step,
     cents,
@@ -582,7 +587,7 @@ export function paywallStep(n: number, today: Date) {
   };
 }
 
-/** The whole ladder in one sentence, read once by a screen reader. */
+/** Every month's price in one sentence, read once by a screen reader. */
 export function ladderSentence(): string {
   const parts = LADDER_CENTS.map((cents, i) =>
     i + 1 === FLOOR_MONTH ? `month ${FLOOR_MONTH} on ${aud(cents)}` : `month ${i + 1} ${aud(cents)}`
@@ -591,14 +596,11 @@ export function ladderSentence(): string {
   return `${s[0].toUpperCase()}${s.slice(1)}.`;
 }
 
-// The stair as a picture -------------------------------------------------
+// The price line as a picture ---------------------------------------------
 
-/**
- * The picture's aria-label: "Month 3 of the price ladder. A$10.99 now,
- * A$9.99 from 24 November, A$6.99 from 24 February."
- */
+/** The whole picture in a sentence: "Month 3. A$10.99 now, A$9.99 from 24 November, A$6.99 from 24 February." */
 export function pictureLabel(view: PlanView, today: Date): string {
-  const head = `${monthWord(view.month)} of the price ladder.`;
+  const head = `${monthWord(view.month)}.`;
   const now = aud(view.priceCents);
   switch (view.kind) {
     case "floor":
@@ -617,7 +619,7 @@ export function pictureLabel(view: PlanView, today: Date): string {
       return `${off} The plan ends ${end ? `on ${end}` : "this month"}.`;
     }
     case "incomplete":
-      return `Month 1 of the price ladder. ${aud(FIRST_PRICE_CENTS)} once the first payment goes through.`;
+      return `Month 1. ${aud(FIRST_PRICE_CENTS)} once the first payment goes through.`;
     case "active": {
       const nextDay = spokenDayOf(view, view.month + 1, today);
       const next = `${aud(nextCents(view))} ${nextDay ? `from ${nextDay}` : "next month"}`;
@@ -626,24 +628,24 @@ export function pictureLabel(view: PlanView, today: Date): string {
       return `${head} ${now} now, ${next}, ${aud(FLOOR_PRICE_CENTS)} ${floorDay ? `from ${floorDay}` : `from month ${FLOOR_MONTH}`}.`;
     }
     default:
-      return `The price ladder. ${aud(FIRST_PRICE_CENTS)} in month 1, down to ${aud(FLOOR_PRICE_CENTS)} from month ${FLOOR_MONTH}.`;
+      return `${aud(FIRST_PRICE_CENTS)} in month 1, down to ${aud(FLOOR_PRICE_CENTS)} from month ${FLOOR_MONTH}.`;
   }
 }
 
 // You's plan card --------------------------------------------------------
 
-export interface CardWords {
+interface CardWords {
   /** The top row's right side: "Month 3". */
   month: string;
   /** The middle row's left: a price under a caption, or a title at `detail`. */
   left: { caption: string; cents: number } | { title: string };
   /** The middle row's right, right-aligned; null at the floor and when ending or declined. */
   right: { caption: string; cents: number } | null;
-  /** The caption under the stair. */
+  /** The line under the picture. */
   foot: string;
   /** Draw the declined glyph (stone-500, never red) beside the title. */
   declined: boolean;
-  /** The stair's future steps as dashed outlines. */
+  /** The months to come will not: the plan is ending. */
   ghostAfter: boolean;
 }
 
@@ -653,12 +655,12 @@ export interface CardWords {
  * Explore ->"). A celebration, so it keeps its emoji; the door after it
  * (CODE_EXPLORE) opens what Premium gives.
  */
-export const CODE_LINE = "Yay! You've got Premium 🎉";
+export const CODE_LINE = "Yay! You’ve got Premium 🎉";
 /** The door beside it, to the list of what Premium gives. */
 export const CODE_EXPLORE = "Explore";
 
 /** The checkout return's status while sync runs. */
-export const SWITCHING_ON = "Switching Premium on…";
+const SWITCHING_ON = "Switching Premium on…";
 
 /** You's plan card, per state; null for the states that draw no card (free, ended, code, unknown). */
 export function cardWords(view: PlanView, today: Date): CardWords | null {
@@ -720,13 +722,13 @@ export function cardWords(view: PlanView, today: Date): CardWords | null {
 }
 
 /** "Your lowest price, every month from here." */
-export const FLOOR_LINE = "Your lowest price, every month from here.";
+const FLOOR_LINE = "Your lowest price, every month from here.";
 export const DECLINED = "Card declined";
 export const PENDING = "Payment pending";
 export const PENDING_LINE = "Premium switches on once your first payment goes through.";
 
 /** "Premium until 24 Nov". */
-export function premiumUntil(view: PlanView, today: Date): string {
+function premiumUntil(view: PlanView, today: Date): string {
   const end = endOf(view, today);
   return end ? `Premium until ${end}` : "Premium until this month ends";
 }
@@ -793,6 +795,9 @@ export function confirmBody(view: PlanView, today: Date): string {
   return `${runsTo(view, today)} If the plan ends, the next one starts at ${first}.`;
 }
 
+/** A plan a 409 found already over: what is true now, and where a new one starts, once. */
+export const ENDED = { title: "Your plan has ended", line: `A new one starts at month 1, ${aud(FIRST_PRICE_CENTS)}.` } as const;
+
 /** What cancelling a declined plan does, said before the confirm. */
 export const DECLINED_CANCEL = "Your plan ends now, and the declined charge is cancelled.";
 
@@ -802,7 +807,7 @@ export const DECLINED_CANCEL = "Your plan ends now, and the declined charge is c
  * elsewhere (Stripe's portal) keeps its own words.
  */
 export function cancelledStatus(view: PlanView, today: Date): string {
-  if (view.kind === "ended") return "Cancelled. The declined charge won't be taken.";
+  if (view.kind === "ended") return "Cancelled. The declined charge won’t be taken.";
   if (view.kind === "unpaid") return `Cancelled. The plan ends ${endsOn(view, today)}.`;
   if (view.declined) {
     return `Cancelled. Premium runs to ${endOf(view, today) ?? "the end of this month"} if ${due(view)} goes through.`;
@@ -826,11 +831,11 @@ export function endingBody(view: PlanView, today: Date): string {
 
 /** After resume: "You're staying. Month 4 is A$9.99 from 24 Nov." A declined plan's retry is still the news. */
 export function resumedStatus(view: PlanView, today: Date): string {
-  if (view.kind === "pastDue") return `You're staying. ${Due(view)} is still being retried.`;
-  if (view.kind === "unpaid") return `You're staying. Premium switches back on once ${due(view)} goes through.`;
+  if (view.kind === "pastDue") return `You’re staying. ${Due(view)} is still being retried.`;
+  if (view.kind === "unpaid") return `You’re staying. Premium switches back on once ${due(view)} goes through.`;
   const next = view.month + 1;
   const day = view.periodEnd ? shortDate(view.periodEnd, today) : dayOf(view, next, today);
-  return `You're staying. Month ${next} is ${aud(view.nextPriceCents ?? priceForMonth(next))}${day ? ` from ${day}` : ""}.`;
+  return `You’re staying. Month ${next} is ${aud(view.nextPriceCents ?? priceForMonth(next))}${day ? ` from ${day}` : ""}.`;
 }
 
 /**
@@ -854,16 +859,12 @@ export const DELETE_ANY_PLAN = "Any plan on it ends now too, with no refund for 
 
 // Settings ---------------------------------------------------------------
 
-/**
- * The secondary line on Settings' "Manage plan" row; null when there is no
- * row. `native` and `userAgent` say where it is drawn, for an App Store
- * plan's free trial (`trialWordsHere`); without them, no trial is said.
- */
-export function settingsLine(view: PlanView, today: Date, native?: boolean, userAgent?: string): string | null {
+/** The second line on Settings' "Manage plan" row; null when there is no row. */
+export function settingsLine(view: PlanView, today: Date): string | null {
   const month = monthWord(view.month);
   switch (view.kind) {
     case "apple":
-      return appleSettingsLine(view, today, native, userAgent);
+      return appleSettingsLine(view, today);
     case "active": {
       const day = dayOf(view, view.month + 1, today);
       return `${month}, ${aud(nextCents(view))} ${day ? `from ${day}` : "next month"}`;
@@ -904,36 +905,27 @@ export const APP_PAYWALL_COPY = {
   // In place of the ladder, Start and the code: the one fact, said once.
   // Builds without the App Store's purchase (5.1 and 7 on TestFlight)
   // only ever reach this; the sheet then closes like an information sheet.
-  unavailable: "Premium can't be bought in this version of the app.",
+  unavailable: "Premium can’t be bought in this version of the app.",
   done: "Done",
 } as const;
 
 /**
- * The App Store's sheet (plan C1; design.md A13; App Review 3.1.2): the
- * subscription's name and length, StoreKit's price as the largest figure,
- * the renewal in the shelf over the tap that agrees to it, then Restore,
- * the Terms of Use, Privacy and Not yet. The price is always StoreKit's,
- * in the shopper's storefront, and never one of lib/pricing.ts's.
+ * The App Store's sheet and Settings, Plan (App Review 3.1.2). A price is always
+ * StoreKit's, in the shopper's storefront, and never one of lib/pricing.ts's. What a
+ * purchase comes to has its own words on the sheet (lib/paywall-v2-copy.ts); the ones
+ * here are what Settings says under Restore.
  */
 export const STORE_COPY = {
-  /** Over the price: what is sold, and for how long. */
-  name: "Ethos Premium, monthly",
-  /** After the price. */
-  perMonth: "a month",
   subscribe: "Subscribe",
-  busy: "One moment…",
   restore: "Restore",
-  restoring: "Restoring…",
   /** Apple's standard licence, which the App Store listing names as its terms (plan C13). */
   termsOfUse: "Terms of Use",
   privacy: "Privacy",
-  noProduct: "Premium didn't load from the App Store.",
   tryAgain: "Try again",
   pending: "Waiting for approval. Premium switches on once the purchase is approved.",
   /** Bought, and the server couldn't confirm it (offline, a 503): the transaction is kept. */
-  kept: "Ethos couldn't confirm the purchase yet. It's kept, and checked again when Ethos next opens.",
-  failed: "The purchase didn't go through. Try again.",
-  restoreFailed: "Restore didn't finish. Try again.",
+  kept: "Ethos couldn’t confirm the purchase yet. It’s kept, and checked again when Ethos next opens.",
+  restoreFailed: "Restore didn’t finish. Try again.",
   none: "No App Store plan is running on this Apple Account.",
   /** A sandbox purchase on an account the server gives no test Premium (lib/apple-sandbox.ts): only TestFlight and review reach it. */
   testOnly: "Test purchases unlock Premium on test accounts only.",
@@ -943,14 +935,10 @@ export const STORE_COPY = {
   have: "Premium is on this account.",
 } as const;
 
-/** The renewal, said over the tap: "Renews monthly at A$12.99 until you cancel. Billed to your Apple Account." */
-export function storeTerms(displayPrice: string): string {
-  return `Renews monthly at ${displayPrice} until you cancel. Billed to your Apple Account.`;
-}
-
 /** A 409 from the server: the plan belongs to another Ethos account, its address masked. */
+export const OTHER_ACCOUNT = "This plan is on another Ethos account";
 export function otherAccountLine(account: string | null): string {
-  return account ? `This plan is on another Ethos account, ${account}.` : "This plan is on another Ethos account.";
+  return account ? `${OTHER_ACCOUNT}, ${account}.` : `${OTHER_ACCOUNT}.`;
 }
 
 /** Apple's standard licence agreement (the License Agreement field's default; plan C13). */
@@ -975,7 +963,7 @@ export const APP_WEB_PLAN = "Bought on the web.";
 export const APP_DECLINED = "Payment declined";
 
 /** What the app says about a plan: the card's and the manage sheet's title, and the line under it. */
-export interface AppPlanWords {
+interface AppPlanWords {
   title: string;
   line: string;
   /** Draw the declined glyph beside the title. */
@@ -1001,13 +989,13 @@ const declinedEndingApp = (view: PlanView, today: Date) =>
  * You's plan card and the manage sheet's head, in the app, per state;
  * null for the states that draw no card (free, ended, code, unknown).
  * The web's card says this month's price, the next with its date, the
- * stair and the months to the floor; the app's says when the plan renews
+ * price line and the months to the lowest price; the app's says when the plan renews
  * or ends, and where it came from.
  */
-export function appPlanWords(view: PlanView, today: Date, native?: boolean, userAgent?: string): AppPlanWords | null {
+export function appPlanWords(view: PlanView, today: Date): AppPlanWords | null {
   switch (view.kind) {
     case "apple":
-      return applePlanWords(view, today, native, userAgent);
+      return applePlanWords(view, today);
     case "active":
     case "floor":
       return { title: renews(view, today), line: APP_WEB_PLAN, declined: false };
@@ -1030,8 +1018,8 @@ export function appPlanWords(view: PlanView, today: Date, native?: boolean, user
  * renews; the other states say what the web's row says (none of it is
  * priced), with the payment declined rather than the card.
  */
-export function appSettingsLine(view: PlanView, today: Date, native?: boolean, userAgent?: string): string | null {
-  if (view.kind === "apple") return appleSettingsLine(view, today, native, userAgent);
+export function appSettingsLine(view: PlanView, today: Date): string | null {
+  if (view.kind === "apple") return appleSettingsLine(view, today);
   if (view.kind === "active" || view.kind === "floor") return renews(view, today);
   return settingsLine(view, today)?.replace(DECLINED, APP_DECLINED) ?? null;
 }
@@ -1060,8 +1048,8 @@ export function appDeletePlanLine(view: PlanView, today: Date): string | null {
 }
 
 /** What a screen reader hears for the app's card: the state and the door. */
-export function appCardLabel(view: PlanView, today: Date, native?: boolean, userAgent?: string): string | null {
-  const w = appPlanWords(view, today, native, userAgent);
+export function appCardLabel(view: PlanView, today: Date): string | null {
+  const w = appPlanWords(view, today);
   return w ? `Premium plan. ${w.title}. ${w.line} ${MANAGE_COPY.manage}.` : null;
 }
 
@@ -1077,7 +1065,7 @@ export const APPLE_COPY = {
   billed: "Billed by Apple.",
   /** The manage sheet's one row: Apple's sheet in the app, Apple's page on the web. */
   manage: "Manage subscription",
-  manageNote: "Cancel or change it in Apple's subscriptions.",
+  manageNote: "Cancel or change it in Apple’s subscriptions.",
 } as const;
 
 /** Apple's own subscriptions page, for an App Store plan seen in a browser (Apple names it, [DEL]). */
@@ -1089,30 +1077,9 @@ const appleDay = (view: PlanView, today: Date) => (view.apple?.until ? shortDate
 /** The plan's period as a noun ("year"), or null where the row gave none. */
 const appleNoun = (view: PlanView) => (view.apple?.period ? PERIOD_WORDS[view.apple.period].noun : null);
 
-/**
- * Where an App Store plan's free trial is said on a plan surface (paywall
- * v2 plan 5.3): on the web, and in a shell that draws v2
- * (lib/app-money.ts `paywallV2Here`). A shell before 1.0.1 keeps v1's
- * "Renews" and "Premium until" whatever the flag says, until `all`
- * (#631): it was approved without them. The shell is read off the user
- * agent as well as the bridge, so a first frame drawn before the bridge
- * answers never says the trial in a shell that may not. `mode` is the
- * build's flag; a test passes its own.
- */
-export function trialWordsHere(native: boolean, userAgent: string, mode?: PaywallV2Mode): boolean {
-  const inApp = native || inEthosShell(userAgent);
-  return inApp ? paywallV2Here(true, userAgent, mode) : true;
-}
-
-/**
- * The trial's end as the plan says it ("Wed 23 Dec"), when this plan is
- * a free trial and the surface may say so; null otherwise, and then the
- * v1 words stand. `native` undefined is a caller that never asked: v1.
- */
-function trialEnd(view: PlanView, today: Date, native: boolean | undefined, userAgent: string | undefined): string | null {
-  if (native === undefined || !view.apple?.trial || !view.apple.until) return null;
-  if (!trialWordsHere(native, userAgent ?? "")) return null;
-  return dayAndDate(view.apple.until, today);
+/** The trial's end as the plan says it ("Wed 23 Dec"); null for any plan that is not a free trial. */
+function trialEnd(view: PlanView, today: Date): string | null {
+  return view.apple?.trial && view.apple.until ? dayAndDate(view.apple.until, today) : null;
 }
 
 /** The trial plan lines (plan 3.2): renewing, then cancelled. Titles, so no full stop. */
@@ -1123,13 +1090,12 @@ export const TRIAL_PLAN_COPY = {
 
 /**
  * You's card and the manage sheet's head for an App Store plan; null for
- * any other plan. During a free trial, where `trialWordsHere` allows, the
- * title says the trial and its end; the line under it stays v1's.
+ * any other plan. During a free trial the title says the trial and its end.
  */
-export function applePlanWords(view: PlanView, today: Date, native?: boolean, userAgent?: string): AppPlanWords | null {
+export function applePlanWords(view: PlanView, today: Date): AppPlanWords | null {
   if (view.kind !== "apple" || !view.apple) return null;
   const day = appleDay(view, today);
-  const trial = trialEnd(view, today, native, userAgent);
+  const trial = trialEnd(view, today);
   if (trial && view.apple.state === "renews") return { title: TRIAL_PLAN_COPY.renews(trial), line: APPLE_COPY.billed, declined: false };
   if (trial && view.apple.state === "ending") return { title: TRIAL_PLAN_COPY.ends(trial), line: "Then the plan ends.", declined: false };
   switch (view.apple.state) {
@@ -1162,11 +1128,11 @@ export function applePlanWords(view: PlanView, today: Date, native?: boolean, us
   }
 }
 
-/** Settings' "Manage plan" row for an App Store plan, in the app and on the web; a free trial's where `trialWordsHere` allows. */
-export function appleSettingsLine(view: PlanView, today: Date, native?: boolean, userAgent?: string): string | null {
+/** Settings' "Manage plan" row for an App Store plan, in the app and on the web. */
+export function appleSettingsLine(view: PlanView, today: Date): string | null {
   if (view.kind !== "apple" || !view.apple) return null;
   const day = appleDay(view, today);
-  const trial = trialEnd(view, today, native, userAgent);
+  const trial = trialEnd(view, today);
   if (trial && view.apple.state === "renews") return TRIAL_PLAN_COPY.renews(trial);
   if (trial && view.apple.state === "ending") return TRIAL_PLAN_COPY.ends(trial);
   switch (view.apple.state) {
@@ -1201,22 +1167,9 @@ export function appleDeleteLine(view: PlanView, today: Date): string | null {
 
 export const CHECKOUT_COPY = {
   switching: SWITCHING_ON,
-  on: "Premium is on. This is your first step.",
+  on: "Premium is on. Month 1 starts today.",
   slow: "Your payment went through. Premium can take a minute to show here.",
 } as const;
-
-/** Under the sm stair: "Month 1 A$12.99" left, "From 24 Nov A$11.99" right. */
-export function checkoutReturnWords(view: PlanView, today: Date) {
-  const month = Math.max(1, view.month);
-  const day = dayOf(view, month + 1, today);
-  return {
-    left: { caption: monthWord(month), cents: view.priceCents },
-    right:
-      view.kind === "floor" || view.kind === "ending"
-        ? null
-        : { caption: day ? `From ${day}` : "Next month", cents: nextCents(view) },
-  };
-}
 
 // The price-drop moment -----------------------------------------------------
 
@@ -1256,34 +1209,31 @@ export function parseSeen(raw: string | null): number | null {
 }
 
 /**
- * The drop sheet's words: the bubble, the caption under the readout, and
- * the roll. `from` is the month this device last saw (dropDecision): a
- * device that skipped months rolls from the price it last showed, so
- * month 9 seen from month 5 rolls 8.99 to 6.99 and hops 5 to 7, rather
- * than 6.99 to 6.99 in place. Without one, the month before.
+ * The drop sheet's words: when the month began, what comes after it, and the price it
+ * goes from and to. `from` is the month this device last saw (dropDecision): one
+ * that skipped months goes from the price it last showed, so month 9 seen from month 5
+ * turns 8.99 into 6.99, rather than 6.99 into itself. Without one, the month before.
  */
 export function dropWords(view: PlanView, today: Date, from?: number | null) {
   const month = Math.max(1, view.month);
   const before = Math.min(month - 1, Math.max(1, Math.floor(from ?? month - 1)));
   const prev = Number.isFinite(before) && before >= 1 ? before : Math.max(1, month - 1);
   const started = view.calendar ? monthStart(view.calendar, month) : null;
-  const bubble =
-    !started || daysBetween(today, started) >= 0
-      ? `Your price dropped. Month ${month} starts today.`
-      : `Your price dropped. Month ${month} started on ${shortDate(started, today)}.`;
-  let caption: string;
-  if (view.kind === "ending") caption = `${runsTo(view, today)}`;
-  else if (month >= FLOOR_MONTH) caption = FLOOR_LINE;
+  let next: string;
+  if (view.kind === "ending") next = runsTo(view, today);
+  else if (month >= FLOOR_MONTH) next = FLOOR_LINE;
   else {
     const day = dayOf(view, month + 1, today);
-    caption = `${aud(nextCents(view))} ${day ? `from ${day}` : "next month"}.`;
+    next = `${aud(nextCents(view))} ${day ? `from ${day}` : "next month"}.`;
   }
   return {
-    bubble,
-    caption,
+    /** "Month 4 starts today.", or "Month 4 started on 20 Dec." */
+    when: !started || daysBetween(today, started) >= 0 ? `Month ${month} starts today.` : `Month ${month} started on ${shortDate(started, today)}.`,
+    /** "A$8.99 from 24 Jan.", or what holds from here. */
+    next,
     fromCents: priceForMonth(prev),
     toCents: view.priceCents,
-    /** The stage's hop: from the step last seen (or the one before) to this one. */
-    hop: { from: stepOf(prev), to: stepOf(month) },
+    /** The months the price line goes from and to. */
+    line: { from: stepOf(prev), to: stepOf(month) },
   };
 }

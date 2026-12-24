@@ -7,7 +7,7 @@
  *     NEXT_DIST_DIR=.next-build npx next build
  *   NEXT_DIST_DIR=.next-build npx next start -p 3911
  *   LOOK_BASE=http://localhost:3911 node scripts/look-picture.mjs after
- *   LOOK_BASE=... node scripts/look-picture.mjs after photo you settings   (scenes and screens)
+ *   LOOK_BASE=... node scripts/look-picture.mjs after photo you profile   (scenes and screens)
  *
  * Scenes (the account's stored choice, `profiles.equipped_pose`, and
  * whether the avatars bucket holds a photo; the speaking pose is bought
@@ -18,9 +18,8 @@
  *   hello    Demos's hello chosen, no photo (the fallback that was not taken)
  *   both     the speaking pose chosen over a kept photo
  *
- * Screens: today (the header's coin), you (the card, then its sheet on
- * an `after`), settings (the index's profile row), profile (Settings'
- * Profile, its Picture list), shop (the pose cards).
+ * Screens: you (the picture and the name, then its sheet on an `after`), profile (Settings'
+ * Profile, its Picture tiles), shop (a pose's row).
  *
  * Shots: LOOK_OUT (default docs/look/picture/) as
  * <tag>-<scene>-<screen>-<w>x<h>-<theme>.png, the viewport, and the same
@@ -37,7 +36,7 @@ const F = await import("./look-fixtures.mjs");
 
 const [, , TAG = "after", ...ONLY] = process.argv;
 const SCENES = ["photo", "pose", "neither", "hello", "both"];
-const SCREENS = ["today", "you", "settings", "profile", "shop"];
+const SCREENS = ["you", "profile", "shop"];
 const scenes = ONLY.filter((o) => SCENES.includes(o));
 const screens = ONLY.filter((o) => SCREENS.includes(o));
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3911";
@@ -47,7 +46,7 @@ const SIZES = (process.env.LOOK_SIZES ?? "390x844-light,390x844-dark,320x568-lig
   const [w, h] = wh.split("x").map(Number);
   return { w, h, theme, name: s };
 });
-/** LOOK_STRIP=1: on You's sheet, pick a row and shoot 0, 80, 160, 240 and 400ms. */
+/** LOOK_STRIP=1: on You's sheet, pick another picture and shoot 0, 80, 160, 240 and 400ms. */
 const STRIP = process.env.LOOK_STRIP === "1";
 mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -82,11 +81,9 @@ const SCENE = {
 
 /** Each screen: where it is, what says it has drawn, and the part cut out for the sheets. */
 const SCREEN = {
-  today: { path: "/", ready: ".home-avatar", clip: (w) => ({ x: 0, y: 0, width: w, height: 132 }) },
-  you: { path: "/you", ready: '[data-look="you-card"]', part: '[data-look="you-card"]' },
-  settings: { path: "/settings", ready: '[data-look="settings-profile"]', part: '[data-look="settings-profile"]' },
-  profile: { path: "/settings/profile", ready: "main h1", part: '[data-look="picture-section"], section:has(> h2:text-is("Picture"))' },
-  shop: { path: "/shop", ready: "main .card", part: 'main .card:has-text("Demos, talking")' },
+  you: { path: "/you", ready: '[data-look="avatar"]', part: ".you-who" },
+  profile: { path: "/settings/profile", ready: "main h1", part: '[data-look="picture-section"]' },
+  shop: { path: "/shop", ready: "main .thing", part: '[data-item="pose_speaking"]' },
 };
 
 const browser = await chromium.launch({ args: ["--font-render-hinting=none"] });
@@ -154,18 +151,14 @@ for (const size of SIZES) {
         await page.waitForFunction(() => document.querySelectorAll("main .skeleton").length === 0, null, { timeout: 8000 }).catch(() => {});
         await sleep(1200);
         await page.screenshot({ path: `${file()}.png` });
-        if (s.clip) {
-          await page.screenshot({ path: `${file()}-clip.png`, clip: s.clip(size.w) });
+        const part = page.locator(s.part).first();
+        if ((await part.count()) > 0) {
+          await part.scrollIntoViewIfNeeded();
+          await sleep(300);
+          await part.screenshot({ path: `${file()}-clip.png` });
         } else {
-          const part = page.locator(s.part).first();
-          if ((await part.count()) > 0) {
-            await part.scrollIntoViewIfNeeded();
-            await sleep(300);
-            await part.screenshot({ path: `${file()}-clip.png` });
-          } else {
-            problems++;
-            console.log("NO PART", screenName, sceneName, size.name);
-          }
+          problems++;
+          console.log("NO PART", screenName, sceneName, size.name);
         }
         const sideways = await page.evaluate(() => document.scrollingElement.scrollWidth > innerWidth);
         if (sideways) {
@@ -186,7 +179,7 @@ for (const size of SIZES) {
               console.log(`shot  ${sceneName} you-sheet ${size.name}`);
               if (STRIP) {
                 /* The motion strip (DESIGN's look loop): the frame before
-                   the tap, then 80, 160, 240 and 400ms after a row is
+                   the tap, then 80, 160, 240 and 400ms after another is
                    picked, the sheet leaving and the coin under it. */
                 const row = page.locator('[role="dialog"] [role="radio"][aria-checked="false"]').first();
                 await page.screenshot({ path: `${file("-strip-0")}.png` });

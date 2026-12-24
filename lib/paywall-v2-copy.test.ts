@@ -17,7 +17,6 @@ vi.mock("./client-data", () => ({
 }));
 
 import { FREE_DAYS } from "./allowance-copy";
-import { GAMES } from "./games";
 import { READ_TIMEOUT_MS } from "./load";
 import { DAILY_GRANT } from "./metering";
 import {
@@ -30,12 +29,11 @@ import {
   SETTLING_CANCEL_ANSWER,
   WEB_CANCEL_ANSWER,
 } from "@/content/settings-help";
-import { appConfirmBody, appPlanWords, appSettingsLine, billedByApple, DECLINED_CANCEL, declinedEndingLine, PENDING_LINE, planView, settingsLine, settledPlan, SETTLING_ROW, type PlanView } from "./plan-view";
+import { appConfirmBody, appPlanWords, appSettingsLine, billedByApple, DECLINED_CANCEL, declinedEndingLine, PENDING_LINE, planView, settingsLine, settledPlan, SETTLING_ROW } from "./plan-view";
 import type { AppleRow, BillingRow, ProfileRow } from "./client-data";
 import { APPLE_STATUS, PREMIUM_BACKSTOP_MS, appleStatusAt } from "./apple-plan";
 import {
   BUSY_WINDOW_DAYS,
-  CANCEL_ANSWER,
   cancelAnswer,
   CANCEL_PATH,
   MONEY_COPY,
@@ -50,12 +48,10 @@ import {
   cancelByLine,
   cancelWayOf,
   forgetAnswer,
-  headlineFor,
   helpCancelAnswer,
   readHelpPlan,
   type HelpPlan,
   heldSpineFacts,
-  benefitLines,
   readBusy,
   readSpineFacts,
   periodOfProduct,
@@ -69,7 +65,6 @@ import {
   sheetCancelAnswer,
   sheetRefundAnswer,
   sheetDates,
-  spineFacts,
   timelineSteps,
   trialTap,
   trialWords,
@@ -113,78 +108,23 @@ function pinClock(day: Date) {
 const NOW = at(2026, 12, 16, 10);
 const rows = (dates: Date[]) => dates.map((d) => ({ created_at: d.toISOString() }));
 
-describe("the headline (Charles Liu's four tests, 18 Dec)", () => {
-  it("with no opener's own, it says what Premium does, the same for a new account and an old one: never a stat", () => {
-    expect(headlineFor({})).toBe("Every recording scored, every day");
-    expect(headlineFor({ opener: null })).toBe(SHEET_V2_COPY.headline);
-    expect(SHEET_V2_COPY.headline).not.toMatch(/\d/);
-  });
+describe("the headline (Timothy, 18 Dec)", () => {
+  const h = SHEET_V2_COPY.headline;
 
-  it("an opener's own headline wins", () => {
-    expect(headlineFor({ opener: "Your whole Log" })).toBe("Your whole Log");
+  it("says what Premium does, the same for a new account and an old one: never a number of theirs", () => {
+    expect(h).toBe("Every recording scored, every day");
+    expect(h).not.toMatch(/\d/);
   });
 
   it("is about five words, a title with no full stop, and never sells the trial (the billed price outranks every trial word, 3.1.2)", () => {
-    const h = headlineFor({});
     expect(h.split(/\s+/).length).toBeLessThanOrEqual(6);
     expect(h).not.toMatch(/\.\s*$/);
     expect(h).not.toMatch(/free|trial|week/i);
   });
 
-  it("stands over the free plan's allowance, so the unlock reads against what free keeps (the review of 18 Dec)", () => {
+  it("stands over the free plan's allowance, so what Premium adds reads against what free keeps", () => {
     expect(SHEET_V2_COPY.allowance).toBe(`Free plan: ${DAILY_GRANT} a day`);
     expect(SHEET_V2_COPY.allowance).not.toMatch(/trial|\.$/i);
-  });
-});
-
-describe("what Premium adds: three short lines (plan 3.2, 4.2; 18 Dec)", () => {
-  const keys = (spine: Parameters<typeof benefitLines>[0]) => benefitLines(spine, NOW).map((b) => b.key);
-
-  it("is three lines: the Log, the games and the boss", () => {
-    expect(keys(null)).toEqual(["log", "games", "boss"]);
-    expect(benefitLines(null, NOW).map((b) => b.text)).toEqual([
-      "Your whole Log, from day one",
-      "Speed rush, Interview, more Hostile Q&A",
-      "Any Weekly boss topic, any time",
-    ]);
-  });
-
-  it("names what the games line opens: the two Premium games by their own names, and more Hostile Q&A, never unlimited (30 a day)", () => {
-    const games = benefitLines(null, NOW)[1].text;
-    for (const g of GAMES.filter((x) => x.premium)) expect(games).toContain(g.name);
-    expect(games).toMatch(/\bmore Hostile Q&A$/);
-    expect(games).not.toMatch(/unlimited|every game/i);
-  });
-
-  it("a first recording outside the free Log's days says how many recordings the whole Log holds", () => {
-    expect(benefitLines(spineFacts(rows([at(2026, 11, 12), at(2026, 12, 15)])), NOW)[0].text).toBe("Your whole Log, all 2 recordings");
-    const many = spineFacts(rows(Array.from({ length: 22 }, (_, i) => at(2026, 11, 22 + i))));
-    expect(benefitLines(many, NOW)[0].text).toBe("Your whole Log, all 22 recordings");
-  });
-
-  it("inside the free Log's days, one recording, none, or a failed read: no figure of theirs", () => {
-    const plain = "Your whole Log, from day one";
-    expect(benefitLines(spineFacts(rows([at(2026, 12, 12), at(2026, 12, 15)])), NOW)[0].text).toBe(plain);
-    expect(benefitLines(spineFacts(rows([at(2026, 10, 1)])), NOW)[0].text).toBe(plain);
-    expect(benefitLines(spineFacts([]), NOW)[0].text).toBe(plain);
-    expect(benefitLines(null, NOW)[0].text).toBe(plain);
-  });
-
-  it("cuts where the Log cuts: 7 times 24 hours back from now", () => {
-    const edge = new Date(NOW.getTime() - FREE_DAYS * 86_400_000);
-    const two = (first: Date) => spineFacts(rows([first, at(2026, 12, 15)]));
-    expect(benefitLines(two(new Date(edge.getTime() + 60_000)), NOW)[0].text).toMatch(/from day one/);
-    expect(benefitLines(two(new Date(edge.getTime() - 60_000)), NOW)[0].text).toBe("Your whole Log, all 2 recordings");
-  });
-
-  it("each line holds one line on a phone: six words at most, no full stop, no trial word", () => {
-    for (const spine of [null, spineFacts(rows([at(2026, 1, 1), at(2026, 12, 1)]))]) {
-      for (const { text } of benefitLines(spine, NOW)) {
-        expect(text.split(/\s+/).length, text).toBeLessThanOrEqual(6);
-        expect(text).not.toMatch(/\.$/);
-        expect(text).not.toMatch(/free|trial/i);
-      }
-    }
   });
 });
 
@@ -253,10 +193,10 @@ describe("Is it worth it?", () => {
   });
 
   it("busy 0, or a failed read, with no trial: what free keeps, from the meter's and the Log's own numbers", () => {
-    const want = `Free keeps ${DAILY_GRANT} scored recordings a day and the last ${FREE_DAYS} days of your Log. The list above is what Premium adds.`;
+    const want = `Free keeps ${DAILY_GRANT} scored recordings a day. Its Log shows day 1 and the last ${FREE_DAYS} days. The list above is what Premium adds.`;
     expect(worthAnswer({ busy: 0, trial: null, cancelBy: null })).toBe(want);
     expect(worthAnswer({ busy: null, trial: null, cancelBy: null })).toBe(want);
-    expect(want).toBe("Free keeps 3 scored recordings a day and the last 7 days of your Log. The list above is what Premium adds.");
+    expect(want).toBe("Free keeps 3 scored recordings a day. Its Log shows day 1 and the last 7 days. The list above is what Premium adds.");
   });
 });
 
@@ -313,7 +253,6 @@ describe("the trial's words (plan 3.2; Timothy, 17 Dec)", () => {
   });
 
   it("How do I cancel? is Help's own answer", () => {
-    expect(CANCEL_ANSWER).toBe(NATIVE_CANCEL_ANSWER);
     expect(cancelAnswer(false)).toBe(NATIVE_CANCEL_ANSWER);
   });
 
@@ -410,25 +349,25 @@ describe("the three plans' prices (StoreKit's, never ours)", () => {
 describe("which states say the trial's dates", () => {
   const DATES = { cancelBy: "Mon 21 Dec", endShort: "Wed 23 Dec" };
 
-  it("only while the sheet can still sell the trial: the sell shelf, or the account ask on the way to it", () => {
-    expect(sheetDates({ kind: "sell", outstanding: false, ...DATES })).toEqual(DATES);
-    expect(sheetDates({ kind: "account", outstanding: false, ...DATES })).toEqual(DATES);
+  it("only while the sheet can still start the trial: where it sells, or at the account it asks for on the way", () => {
+    expect(sheetDates({ kind: "sell", ...DATES })).toEqual(DATES);
+    expect(sheetDates({ kind: "account", ...DATES })).toEqual(DATES);
   });
 
   it("never with Premium already on, another account's plan, or once a purchase is made: nothing there starts a trial", () => {
     for (const kind of ["have", "other", "inTrial", "inPaid"] as const) {
-      expect(sheetDates({ kind, outstanding: false, ...DATES }), kind).toBeNull();
+      expect(sheetDates({ kind, ...DATES }), kind).toBeNull();
     }
   });
 
   it("never while a purchase is out (#775), or with no date to say", () => {
-    expect(sheetDates({ kind: "sell", outstanding: true, ...DATES })).toBeNull();
-    expect(sheetDates({ kind: "sell", outstanding: false, cancelBy: null, endShort: "Wed 23 Dec" })).toBeNull();
-    expect(sheetDates({ kind: "sell", outstanding: false, cancelBy: "Mon 21 Dec", endShort: null })).toBeNull();
+    for (const kind of ["pending", "kept", "refused"] as const) expect(sheetDates({ kind, ...DATES }), kind).toBeNull();
+    expect(sheetDates({ kind: "sell", cancelBy: null, endShort: "Wed 23 Dec" })).toBeNull();
+    expect(sheetDates({ kind: "sell", cancelBy: "Mon 21 Dec", endShort: null })).toBeNull();
   });
 
   it("Premium already on: the no-trial worth answer", () => {
-    const have = sheetDates({ kind: "have", outstanding: false, ...DATES });
+    const have = sheetDates({ kind: "have", ...DATES });
     expect(worthAnswer({ busy: 0, trial: "7 days", cancelBy: have?.cancelBy ?? null })).toBe(worthAnswer({ busy: 0, trial: null, cancelBy: null }));
   });
 
@@ -583,7 +522,7 @@ describe("Help's How do I cancel Premium? by where Premium came from", () => {
     expect(both(planView(ON, null, TODAY, { ...APPLE, product_id: "com.speakethos.app.premium.yearly" }))).toEqual([paid("year"), paid("year")]);
     expect(both(planView(ON, null, TODAY, { ...APPLE, product_id: "com.speakethos.app.premium.weekly" }))).toEqual([paid("week"), paid("week")]);
     expect(paid("year")).toBe(
-      "Settings, Plan, Manage plan, then Manage subscription, which opens Apple's subscriptions. Cancel there. Cancelled in a free trial, Premium runs to the trial's last day. A paid year runs to its end."
+      "Settings, Plan, Manage plan, then Manage subscription, which opens Apple’s subscriptions. Cancel there. Cancelled in a free trial, Premium runs to the trial’s last day. A paid year runs to its end."
     );
     // No row to name its period (Billed by Apple): all three, each true.
     expect(both(planView(ON, null, TODAY, "billed"))).toEqual([NATIVE_CANCEL_ANSWER_TRIAL, NATIVE_CANCEL_ANSWER_TRIAL]);
@@ -652,13 +591,13 @@ describe("Help's How do I cancel Premium? by where Premium came from", () => {
     const view = planView(ON, { ...STRIPE, status: "past_due", cancel_at_period_end: true }, TODAY, null);
     expect([view.kind, view.declined, view.cancelling]).toEqual(["ending", true, true]);
     expect(settingsLine(view, TODAY)).toBe("Card declined, set to end");
-    expect(appSettingsLine(view, TODAY, true)).toBe("Payment declined, set to end");
+    expect(appSettingsLine(view, TODAY)).toBe("Payment declined, set to end");
     expect(both(view)).toEqual([DECLINED_ENDING_CANCEL_ANSWER, DECLINED_ENDING_CANCEL_ANSWER]);
     expect(DECLINED_ENDING_CANCEL_ANSWER).toBe("Your plan is already set to end. Settings, Plan, Manage plan says when.");
     // Manage plan has the date, on the web and in the app.
     const end = shortDate(view.periodEnd as Date, TODAY);
     expect(declinedEndingLine(view, TODAY)).toContain(end);
-    expect(appPlanWords(view, TODAY, true)?.line).toContain(end);
+    expect(appPlanWords(view, TODAY)?.line).toContain(end);
   });
 
   it("Help says 'Settings, Plan says when' only where Settings, Plan's row says when, on the web and in the app", () => {
@@ -673,7 +612,7 @@ describe("Help's How do I cancel Premium? by where Premium came from", () => {
     for (const view of views) {
       for (const native of [true, false]) {
         if (helpCancelAnswer(view, native) !== ENDING_CANCEL_ANSWER) continue;
-        const row = native ? appSettingsLine(view, TODAY, true) : settingsLine(view, TODAY);
+        const row = native ? appSettingsLine(view, TODAY) : settingsLine(view, TODAY);
         const when = view.periodEnd ? shortDate(view.periodEnd, TODAY) : "this month";
         expect(row, `${view.kind} ${native}`).toContain(when);
       }
@@ -750,7 +689,7 @@ describe("Help's How do I cancel Premium? by where Premium came from", () => {
       const view = await readHelpPlan();
       expect([view.kind, view.kind === "apple" ? view.apple?.state : null]).toEqual(["apple", "on"]);
       expect(both(view)).toEqual([NATIVE_CANCEL_ANSWER_TRIAL, NATIVE_CANCEL_ANSWER_TRIAL]);
-      expect(view.kind === "apple" && appSettingsLine(view, new Date(now), true)).toBe("Billed by Apple");
+      expect(view.kind === "apple" && appSettingsLine(view, new Date(now))).toBe("Billed by Apple");
     }
     // A web plan Stripe ended beside it is still Apple's: the App Store row may renew.
     planRead.billing = () => Promise.resolve({ ...STRIPE, status: "canceled", current_period_end: past });
@@ -885,7 +824,7 @@ describe("Help's How do I cancel Premium? by where Premium came from", () => {
       }
     }
     expect(SETTLING_ROW).toBe("Premium, updating");
-    expect(appSettingsLine(billedByApple(), today, true)).toBe("Billed by Apple");
+    expect(appSettingsLine(billedByApple(), today)).toBe("Billed by Apple");
     expect(settingsLine(billedByApple(), today)).toBe("Billed by Apple");
   });
 
@@ -1062,7 +1001,7 @@ describe("Can I get a refund? by who took the payment", () => {
   });
 });
 
-describe("which You're in (plan 3.4): the trial's only on the server's free_trial", () => {
+describe("which You’re in (plan 3.4): the trial's only on the server's free_trial", () => {
   const bought = new Date(Date.UTC(2026, 11, 16, 0, 0));
   const facts = (over: Partial<TrialFacts>): TrialFacts => ({
     offer: "free_trial",
@@ -1073,7 +1012,7 @@ describe("which You're in (plan 3.4): the trial's only on the server's free_tria
     ...over,
   });
 
-  it("no trial facts, or offer none, is v1's You're in, whatever the shelf showed", () => {
+  it("no trial facts, or offer none, is v1's You’re in, whatever the shelf showed", () => {
     expect(youreInFor({}, { unit: "week", count: 1 }, bought)).toEqual({ kind: "plain" });
     expect(youreInFor({ trial: facts({ offer: "none" }) }, { unit: "week", count: 1 }, bought)).toEqual({ kind: "plain" });
   });
@@ -1114,9 +1053,6 @@ describe("the copy's rules (COPY-RULES.md)", () => {
     worthAnswer({ busy: 2, trial: null, cancelBy: null }),
     worthAnswer({ busy: 0, trial: "7 days", cancelBy: "Sat 19 Dec" }),
     worthAnswer({ busy: 0, trial: null, cancelBy: null }),
-    ...benefitLines(null, NOW).map((b) => b.text),
-    ...benefitLines(spineFacts(rows([at(2026, 1, 1), at(2026, 12, 1)])), NOW).map((b) => b.text),
-    SHEET_V2_COPY.allowance,
   ];
 
   it("no em dash, no banned word, no confidence, no rep", () => {
@@ -1139,38 +1075,37 @@ describe("the copy's rules (COPY-RULES.md)", () => {
   });
 
   it("Demos's line is his one laugh, at the moment of purchase, and speaks no score", () => {
-    expect(SHEET_V2_COPY.demos).toBe("You're in. I'll be listening.");
-    expect(SHEET_V2_COPY.demos).not.toMatch(/scor/i);
+    expect(SHEET_V2_COPY.listening).toBe("I’ll be listening.");
   });
 });
 
 /*
  * The money states (the premium-states plan, P4; S5): what happened,
  * what is safe, one action, and a person to email, in the sheet's own
- * words (v1's STORE_COPY stays v1's, so the rollback golden holds).
+ * words.
  */
 describe("the money states: what happened, what is safe, one action, a person to email", () => {
   const lines = Object.values(MONEY_LINES);
-  const said = [...lines.map((l) => l.text), MONEY_COPY.keptHead, MONEY_COPY.kept, MONEY_COPY.checkAgain, MONEY_COPY.checking, MONEY_COPY.close, MONEY_COPY.emailUs, MONEY_COPY.refusedHead, MONEY_COPY.refused];
+  const said = [...lines.map((l) => l.text), MONEY_COPY.pendingHead, MONEY_COPY.keptHead, MONEY_COPY.kept, MONEY_COPY.checkAgain, MONEY_COPY.close, MONEY_COPY.emailUs, MONEY_COPY.refusedHead, MONEY_COPY.refused];
 
   it("says each state in the plan's words", () => {
     expect(MONEY_COPY.keptHead).toBe("Your purchase went through with Apple");
-    expect(MONEY_COPY.kept).toBe("Ethos is still confirming it. Premium turns on here once it's confirmed, and Ethos checks again each time it opens.");
+    expect(MONEY_COPY.kept).toBe("Ethos is still confirming it. Premium turns on here once it’s confirmed, and Ethos checks again each time it opens.");
     expect(MONEY_COPY.checkAgain).toBe("Check again");
     expect(MONEY_COPY.close).toBe("Close");
     expect(MONEY_COPY.emailUs).toBe("Email us");
-    expect(MONEY_LINES.failed.text).toBe("The App Store didn't complete the purchase. Check the payment method in your Apple Account, then try again.");
-    expect(MONEY_LINES.pending.text).toBe("Waiting for approval on your Apple Account. Premium turns on here once it's approved.");
+    expect(MONEY_LINES.failed.text).toBe("The App Store didn’t complete the purchase. Check the payment method in your Apple Account, then try again.");
+    expect(MONEY_LINES.pending.text).toBe("Waiting for approval on your Apple Account. Premium turns on here once it’s approved.");
     expect(MONEY_LINES.none.text).toBe(
       "No App Store plan is running on this Apple Account. If another Apple Account paid, sign in to it in the Settings app, then tap Restore again."
     );
-    expect(MONEY_LINES.restoreFailed.text).toBe("Restore didn't finish. Try again, or email us.");
-    expect(MONEY_LINES.noProduct.text).toBe("Premium didn't load from the App Store. Try again, or email us.");
+    expect(MONEY_LINES.restoreFailed.text).toBe("Restore didn’t finish. Try again, or email us.");
+    expect(MONEY_LINES.noProduct.text).toBe("Premium didn’t load from the App Store. Try again, or email us.");
   });
 
   /* The review: an offline purchase and a refused one both blamed the payment method. */
   it("says an offline purchase as the network, never the payment method, with no one to email for what is the phone's", () => {
-    expect(MONEY_LINES.offline.text).toBe("You're offline, so the App Store didn't take the purchase. Try again once you're back.");
+    expect(MONEY_LINES.offline.text).toBe("You’re offline, so the App Store didn’t take the purchase. Try again once you’re back.");
     expect(MONEY_LINES.offline.help).toBeNull();
     expect(buyFailedLine("The Internet connection appears to be offline.", true)).toBe(MONEY_LINES.offline);
     expect(buyFailedLine("Cannot connect to iTunes Store", true)).toBe(MONEY_LINES.offline);
@@ -1181,7 +1116,7 @@ describe("the money states: what happened, what is safe, one action, a person to
   });
 
   it("says a purchase the server refused as what the phone knows, with a person to email", () => {
-    expect(MONEY_COPY.refusedHead).toBe("Apple took the purchase and Ethos couldn't confirm it");
+    expect(MONEY_COPY.refusedHead).toBe("Apple took the purchase and Ethos couldn’t confirm it");
     expect(MONEY_COPY.refused).toBe("Email us with the time you bought it.");
     expect(MONEY_REFUSED_HELP).toBe("Premium purchase refused");
     expect(`${MONEY_COPY.refusedHead} ${MONEY_COPY.refused}`).not.toMatch(/payment method|try again/i);
@@ -1229,7 +1164,7 @@ describe("the money states: what happened, what is safe, one action, a person to
       expect(s).not.toMatch(/confiden/i);
       expect(s).not.toMatch(/\d/);
     }
-    for (const t of [MONEY_COPY.keptHead, MONEY_COPY.checkAgain, MONEY_COPY.close, MONEY_COPY.emailUs]) expect(t, t).not.toMatch(/\.$/);
+    for (const t of [MONEY_COPY.pendingHead, MONEY_COPY.keptHead, MONEY_COPY.refusedHead, MONEY_COPY.checkAgain, MONEY_COPY.close, MONEY_COPY.emailUs]) expect(t, t).not.toMatch(/\.$/);
     for (const l of [...lines.map((x) => x.text), MONEY_COPY.kept]) expect(l, l).toMatch(/\.$/);
   });
 

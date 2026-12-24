@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import type { AppleRow, BillingRow, ProfileRow } from "./client-data";
 import { FIRST_PRICE_CENTS, formatAud } from "./pricing";
 import { gymWord } from "./register";
@@ -15,7 +15,6 @@ import {
   appPlanPeriod,
   billedByApple,
   otherAccountLine,
-  storeTerms,
   APP_PLAN_PERIOD,
   APP_WEB_PLAN,
   CHECKOUT_COPY,
@@ -37,8 +36,6 @@ import {
   cardWords,
   dayAndDate,
   TRIAL_PLAN_COPY,
-  trialWordsHere,
-  checkoutReturnWords,
   confirmBody,
   daysBetween,
   deletePlanLine,
@@ -62,6 +59,7 @@ import {
   shortDate,
   stepLabels,
   stepOf,
+  wholeDates,
   type PlanView,
 } from "./plan-view";
 
@@ -154,6 +152,14 @@ describe("the calendar", () => {
     expect(shortDate(d(2027, 8, 22), TODAY)).toBe("22 Aug 2027");
     expect(longDate(d(2027, 8, 22), TODAY)).toBe("22 August 2027");
     expect(shortDate(d(2025, 12, 1), TODAY)).toBe("1 Dec 2025");
+  });
+
+  it("neither a date nor a month of the plan parts at the end of a line, and nothing else is held together", () => {
+    expect(wholeDates("4 months to your lowest price, A$6.99 from 23 Apr.")).toBe("4 months to your lowest price, A$6.99 from 23\u00a0Apr.");
+    expect(wholeDates("Ends 1 Dec 2027")).toBe("Ends 1\u00a0Dec\u00a02027");
+    expect(wholeDates("Free trial, then renews Thu 14 Jan")).toBe("Free trial, then renews Thu\u00a014\u00a0Jan");
+    expect(wholeDates("Month 3. A$9.99 next month.")).toBe("Month\u00a03. A$9.99 next month.");
+    expect(wholeDates("Premium stays on while month 4’s A$9.99 is retried.")).toBe("Premium stays on while month\u00a04’s A$9.99 is retried.");
   });
 
   it("counts calendar days, not 24-hour blocks, across a daylight-saving change", () => {
@@ -260,6 +266,12 @@ describe("the paywall's words", () => {
     });
   });
 
+  it("names no day while nobody can start: checkout is shut", () => {
+    for (const n of [1, 4, 7]) expect(paywallStep(n, null)).toMatchObject({ cents: paywallStep(n, TODAY).cents, dateLine: "Once it’s on sale", monthLine: paywallStep(n, TODAY).monthLine });
+    expect(paywallStep(1, null).valueText).toBe("Month 1, A$12.99");
+    expect(paywallStep(7, null).valueText).toBe("Month 7 on, A$6.99");
+  });
+
   it("says the whole ladder once", () => {
     expect(ladderSentence()).toBe(
       "Month 1 A$12.99, month 2 A$11.99, month 3 A$10.99, month 4 A$9.99, month 5 A$8.99, month 6 A$7.99, month 7 on A$6.99."
@@ -279,7 +291,7 @@ describe("the paywall's words", () => {
      (#514), so the foot cannot say money never buys scores. It buys more
      scored recordings, never a higher one. */
   it("closes on what money never buys, without contradicting the first row", () => {
-    expect(PAYWALL_COPY.closing).toBe("Money never buys stars, streaks, or a higher score.");
+    expect(PAYWALL_COPY.closing).toBe("Money never buys a star, a day in a row or a higher score.");
     expect(PAYWALL_COPY.closing).not.toMatch(/scores\.$/);
   });
 });
@@ -300,14 +312,14 @@ describe("You, the manage sheet and Settings, per state", () => {
     expect(cancelledStatus(v, TODAY)).toBe("Cancelled. Premium runs to 24 Nov.");
     expect(settingsLine(v, TODAY)).toBe("Month 3, A$9.99 from 24 Nov");
     expect(pictureLabel(v, TODAY)).toBe(
-      "Month 3 of the price ladder. A$10.99 now, A$9.99 from 24 November, A$6.99 from 24 February."
+      "Month 3. A$10.99 now, A$9.99 from 24 November, A$6.99 from 24 February."
     );
   });
 
   it("month 6 says one month, and its picture names the floor once", () => {
     const v = view(row({ ladder_month: 6, price_cents: 799, next_price_cents: 699 }));
     expect(cardWords(v, TODAY)!.foot).toBe("1 month to your lowest price, A$6.99 from 24 Nov.");
-    expect(pictureLabel(v, TODAY)).toBe("Month 6 of the price ladder. A$7.99 now, A$6.99 from 24 November.");
+    expect(pictureLabel(v, TODAY)).toBe("Month 6. A$7.99 now, A$6.99 from 24 November.");
   });
 
   it("the floor", () => {
@@ -320,7 +332,7 @@ describe("You, the manage sheet and Settings, per state", () => {
     });
     expect(settingsLine(v, TODAY)).toBe("Month 9, A$6.99");
     expect(manageLine(v, TODAY)).toBe("Month 9. Your lowest price, every month from here.");
-    expect(pictureLabel(v, TODAY)).toBe("Month 9 of the price ladder. A$6.99 now, your lowest price.");
+    expect(pictureLabel(v, TODAY)).toBe("Month 9. A$6.99 now, your lowest price.");
   });
 
   it("ending", () => {
@@ -334,9 +346,9 @@ describe("You, the manage sheet and Settings, per state", () => {
     expect(endingTitle(v, TODAY)).toBe("Premium until 24 Nov");
     expect(endingBody(v, TODAY)).toBe("Then the plan ends. Keep it and month 4 is A$9.99.");
     expect(settingsLine(v, TODAY)).toBe("Ends 24 Nov");
-    expect(pictureLabel(v, TODAY)).toBe("Month 3 of the price ladder. A$10.99 now. The plan ends on 24 November.");
+    expect(pictureLabel(v, TODAY)).toBe("Month 3. A$10.99 now. The plan ends on 24 November.");
     // After resume the row has its next price back.
-    expect(resumedStatus(view(ROWS.active3), TODAY)).toBe("You're staying. Month 4 is A$9.99 from 24 Nov.");
+    expect(resumedStatus(view(ROWS.active3), TODAY)).toBe("You’re staying. Month 4 is A$9.99 from 24 Nov.");
   });
 
   it("past due", () => {
@@ -346,12 +358,12 @@ describe("You, the manage sheet and Settings, per state", () => {
     expect(cardWords(v, TODAY)).toMatchObject({
       left: { title: "Card declined" },
       right: null,
-      foot: "Premium stays on while month 4's A$9.99 is retried.",
+      foot: "Premium stays on while month 4’s A$9.99 is retried.",
       declined: true,
       ghostAfter: false,
     });
     expect(settingsLine(v, TODAY)).toBe("Card declined");
-    expect(pictureLabel(v, TODAY)).toBe("Month 3 of the price ladder. Month 4's A$9.99 is being retried.");
+    expect(pictureLabel(v, TODAY)).toBe("Month 3. Month 4’s A$9.99 is being retried.");
     expect(MANAGE_COPY.updateCard).toBe("Update card");
   });
 
@@ -366,7 +378,7 @@ describe("You, the manage sheet and Settings, per state", () => {
     // The cancel answers the ended row.
     const after = view(row({ status: "canceled", next_price_cents: null }), FREE_PROFILE);
     expect(after.kind).toBe("ended");
-    expect(cancelledStatus(after, TODAY)).toBe("Cancelled. The declined charge won't be taken.");
+    expect(cancelledStatus(after, TODAY)).toBe("Cancelled. The declined charge won’t be taken.");
     expect(cancelledStatus(after, TODAY)).not.toMatch(/Premium runs to/);
   });
 
@@ -377,17 +389,17 @@ describe("You, the manage sheet and Settings, per state", () => {
     expect([after.kind, after.declined, after.cancelling]).toEqual(["ending", true, true]);
     expect(cardWords(after, TODAY)).toMatchObject({
       left: { title: "Card declined" },
-      foot: "The plan is set to end. Premium runs to 24 Nov if month 4's A$9.99 goes through.",
+      foot: "The plan is set to end. Premium runs to 24 Nov if month 4’s A$9.99 goes through.",
       declined: true,
       ghostAfter: true,
     });
-    expect(endingBody(after, TODAY)).toBe("The plan is set to end. Premium runs to 24 Nov if month 4's A$9.99 goes through.");
+    expect(endingBody(after, TODAY)).toBe("The plan is set to end. Premium runs to 24 Nov if month 4’s A$9.99 goes through.");
     expect(settingsLine(after, TODAY)).toBe("Card declined, set to end");
     expect(pictureLabel(after, TODAY)).toBe(
-      "Month 3 of the price ladder. Month 4's A$9.99 is being retried, and the plan is set to end."
+      "Month 3. Month 4’s A$9.99 is being retried, and the plan is set to end."
     );
     // Kept: the row goes back to past due, and the retry is still the news.
-    expect(resumedStatus(view(ROWS.pastDue), TODAY)).toBe("You're staying. Month 4's A$9.99 is still being retried.");
+    expect(resumedStatus(view(ROWS.pastDue), TODAY)).toBe("You’re staying. Month 4’s A$9.99 is still being retried.");
   });
 
   it("past due counts its months from the renewal Stripe already rolled into", () => {
@@ -416,22 +428,22 @@ describe("You, the manage sheet and Settings, per state", () => {
       "Your plan ends now, and the declined charge is cancelled. The next one starts at A$12.99."
     );
     const ended = view(row({ status: "canceled", next_price_cents: null }), FREE_PROFILE);
-    expect(cancelledStatus(ended, TODAY)).toBe("Cancelled. The declined charge won't be taken.");
+    expect(cancelledStatus(ended, TODAY)).toBe("Cancelled. The declined charge won’t be taken.");
     // One set to end elsewhere (the portal) is drawn with no cancel offered again.
     const after = view(row({ status: "unpaid", cancel_at_period_end: true, next_price_cents: null }), FREE_PROFILE);
     expect([after.kind, after.declined, after.cancelling]).toEqual(["unpaid", true, true]);
     expect(cancelledStatus(after, TODAY)).toBe("Cancelled. The plan ends on 24 Nov.");
     expect(cardWords(after, TODAY)).toMatchObject({
       left: { title: "Card declined" },
-      foot: "Premium is off until month 4's A$9.99 goes through, and the plan ends on 24 Nov.",
+      foot: "Premium is off until month 4’s A$9.99 goes through, and the plan ends on 24 Nov.",
       declined: true,
       ghostAfter: true,
     });
     expect(settingsLine(after, TODAY)).toBe("Card declined, ends 24 Nov");
     expect(pictureLabel(after, TODAY)).toBe(
-      "Month 3 of the price ladder. Premium is off until month 4's A$9.99 goes through. The plan ends on 24 November."
+      "Month 3. Premium is off until month 4’s A$9.99 goes through. The plan ends on 24 November."
     );
-    expect(resumedStatus(u, TODAY)).toBe("You're staying. Premium switches back on once month 4's A$9.99 goes through.");
+    expect(resumedStatus(u, TODAY)).toBe("You’re staying. Premium switches back on once month 4’s A$9.99 goes through.");
     for (const s of [confirmBody(u, TODAY), cancelledStatus(ended, TODAY), cancelledStatus(after, TODAY), resumedStatus(u, TODAY)]) {
       expect(s).not.toMatch(/Premium runs to/);
     }
@@ -439,7 +451,7 @@ describe("You, the manage sheet and Settings, per state", () => {
 
   it("unpaid and incomplete have words of their own", () => {
     const u = view(ROWS.unpaid, FREE_PROFILE);
-    expect(cardWords(u, TODAY)!.foot).toBe("Premium is off until month 4's A$9.99 goes through.");
+    expect(cardWords(u, TODAY)!.foot).toBe("Premium is off until month 4’s A$9.99 goes through.");
     const i = view(ROWS.incomplete, FREE_PROFILE);
     expect(cardWords(i, TODAY)).toMatchObject({ month: "Month 1", left: { title: "Payment pending" } });
     expect(settingsLine(i, TODAY)).toBe("Payment pending");
@@ -451,7 +463,7 @@ describe("You, the manage sheet and Settings, per state", () => {
       expect(settingsLine(v, TODAY)).toBeNull();
     }
     // Timothy's words, 16 Nov, emoji included (#485).
-    expect(CODE_LINE).toBe("Yay! You've got Premium 🎉");
+    expect(CODE_LINE).toBe("Yay! You’ve got Premium 🎉");
     expect(CODE_EXPLORE).toBe("Explore");
   });
 
@@ -465,7 +477,7 @@ describe("You, the manage sheet and Settings, per state", () => {
     expect(manageLine(active, TODAY)).toBe("Month 3. A$9.99 next month.");
     expect(settingsLine(active, TODAY)).toBe("Month 3, A$9.99 next month");
     expect(pictureLabel(active, TODAY)).toBe(
-      "Month 3 of the price ladder. A$10.99 now, A$9.99 next month, A$6.99 from month 7."
+      "Month 3. A$10.99 now, A$9.99 next month, A$6.99 from month 7."
     );
     const ending = view(row({ current_period_end: null, cancel_at_period_end: true, next_price_cents: null }));
     expect(endingTitle(ending, TODAY)).toBe("Premium until this month ends");
@@ -473,7 +485,7 @@ describe("You, the manage sheet and Settings, per state", () => {
       "Premium runs to the end of this month. If the plan ends, the next one starts at A$12.99."
     );
     expect(settingsLine(ending, TODAY)).toBe("Ends this month");
-    expect(resumedStatus(view(row({ current_period_end: null })), TODAY)).toBe("You're staying. Month 4 is A$9.99.");
+    expect(resumedStatus(view(row({ current_period_end: null })), TODAY)).toBe("You’re staying. Month 4 is A$9.99.");
   });
 });
 
@@ -526,13 +538,12 @@ describe("deleting the account", () => {
 });
 
 describe("the checkout return and the price drop", () => {
-  it("says month 1 and the next step", () => {
+  it("says Premium is on, and which month it is", () => {
+    expect(CHECKOUT_COPY.on).toBe("Premium is on. Month 1 starts today.");
+    expect(CHECKOUT_COPY.slow).toBe("Your payment went through. Premium can take a minute to show here.");
+    /* the row under it says both prices, as it does every day after */
     const v = view(row({ ladder_month: 1, price_cents: 1299, next_price_cents: 1199 }));
-    expect(checkoutReturnWords(v, TODAY)).toEqual({
-      left: { caption: "Month 1", cents: 1299 },
-      right: { caption: "From 24 Nov", cents: 1199 },
-    });
-    expect(CHECKOUT_COPY.on).toBe("Premium is on. This is your first step.");
+    expect(cardWords(v, TODAY)).toMatchObject({ month: "Month 1", left: { caption: "This month", cents: 1299 }, right: { caption: "From 24 Nov", cents: 1199 } });
   });
 
   it("celebrates once per new month, never on first sight, never for month 1, never past the floor", () => {
@@ -566,31 +577,34 @@ describe("the checkout return and the price drop", () => {
     // Month 4 started today, 25 Oct: the period end is 25 Nov.
     const today = view(row({ ladder_month: 4, price_cents: 999, next_price_cents: 899, current_period_end: iso(2026, 11, 25) }));
     expect(dropWords(today, TODAY)).toEqual({
-      bubble: "Your price dropped. Month 4 starts today.",
-      caption: "A$8.99 from 25 Nov.",
+      when: "Month 4 starts today.",
+      next: "A$8.99 from 25 Nov.",
       fromCents: 1099,
       toCents: 999,
-      hop: { from: 3, to: 4 },
+      line: { from: 3, to: 4 },
     });
     const late = view(row({ ladder_month: 4, price_cents: 999, next_price_cents: 899 }));
-    expect(dropWords(late, TODAY).bubble).toBe("Your price dropped. Month 4 started on 24 Oct.");
+    expect(dropWords(late, TODAY).when).toBe("Month 4 started on 24 Oct.");
     const floor = view(row({ ladder_month: 7, price_cents: 699, next_price_cents: 699, current_period_end: iso(2026, 11, 25) }));
     expect(dropWords(floor, TODAY)).toMatchObject({
-      caption: "Your lowest price, every month from here.",
-      hop: { from: 6, to: 7 },
+      next: "Your lowest price, every month from here.",
+      line: { from: 6, to: 7 },
     });
+    // Set to end: what is left of it, and no price that will not come.
+    const ending = view(row({ ladder_month: 4, price_cents: 999, cancel_at_period_end: true, next_price_cents: null, current_period_end: iso(2026, 11, 25) }));
+    expect(dropWords(ending, TODAY).next).toBe("Premium runs to 25 Nov.");
   });
 
   it("rolls from the price this device last saw, so a skipped month still shows its drop", () => {
     const at = (m: number) =>
       view(row({ ladder_month: m, price_cents: null, next_price_cents: null, current_period_end: iso(2026, 11, 25) }));
     // Last seen in month 5, back in month 9: A$8.99 down to the floor, step 5 to 7.
-    expect(dropWords(at(9), TODAY, 5)).toMatchObject({ fromCents: 899, toCents: 699, hop: { from: 5, to: 7 } });
-    expect(dropWords(at(8), TODAY, 6)).toMatchObject({ fromCents: 799, toCents: 699, hop: { from: 6, to: 7 } });
-    expect(dropWords(at(5), TODAY, 3)).toMatchObject({ fromCents: 1099, toCents: 899, hop: { from: 3, to: 5 } });
+    expect(dropWords(at(9), TODAY, 5)).toMatchObject({ fromCents: 899, toCents: 699, line: { from: 5, to: 7 } });
+    expect(dropWords(at(8), TODAY, 6)).toMatchObject({ fromCents: 799, toCents: 699, line: { from: 6, to: 7 } });
+    expect(dropWords(at(5), TODAY, 3)).toMatchObject({ fromCents: 1099, toCents: 899, line: { from: 3, to: 5 } });
     // No baseline, or a nonsense one: the month before.
-    expect(dropWords(at(5), TODAY)).toMatchObject({ fromCents: 999, hop: { from: 4, to: 5 } });
-    expect(dropWords(at(5), TODAY, 9)).toMatchObject({ fromCents: 999, hop: { from: 4, to: 5 } });
+    expect(dropWords(at(5), TODAY)).toMatchObject({ fromCents: 999, line: { from: 4, to: 5 } });
+    expect(dropWords(at(5), TODAY, 9)).toMatchObject({ fromCents: 999, line: { from: 4, to: 5 } });
   });
 });
 
@@ -631,10 +645,8 @@ describe("every string", () => {
       resumedStatus(v, TODAY),
       settingsLine(v, TODAY) ?? "",
       deletePlanLine(v, TODAY) ?? "",
-      dropWords(v, TODAY).bubble,
-      dropWords(v, TODAY).caption,
-      checkoutReturnWords(v, TODAY).left.caption,
-      checkoutReturnWords(v, TODAY).right?.caption ?? ""
+      dropWords(v, TODAY).when,
+      dropWords(v, TODAY).next
     );
   }
 
@@ -733,7 +745,7 @@ describe("the app's words", () => {
   it("leaves the web's words as they were", () => {
     expect(PAYWALL_COPY.start).toBe(`Start at ${formatAud(FIRST_PRICE_CENTS)} a month`);
     expect(PAYWALL_COPY.head).toBe("Your price drops every month you stay");
-    expect(PAYWALL_COPY.codeSoon).toBe("Checkout opens soon. Right now Premium is by invite code.");
+    expect(PAYWALL_COPY.shut).toBe("Not on sale here yet. Until it is, Premium is by invite code.");
     expect(settingsLine(view(ROWS.active3), TODAY)).toBe("Month 3, A$9.99 from 24 Nov");
   });
 });
@@ -860,7 +872,6 @@ describe("an App Store plan", () => {
     const all = [
       ...Object.values(APPLE_COPY),
       ...Object.values(STORE_COPY),
-      storeTerms("US$9.99"),
       otherAccountLine("t•••@gmail.com"),
       otherAccountLine(null),
       ...Object.values(APPLE).flatMap((r) => {
@@ -869,33 +880,24 @@ describe("an App Store plan", () => {
         return [w?.title ?? "", w?.line ?? "", appleSettingsLine(v, TODAY) ?? "", appleDeleteLine(v, TODAY) ?? "", appCardLabel(v, TODAY) ?? ""];
       }),
     ];
-    const priced = /A\$|\d\.\d\d(?! a month)|\bdrop|\bcode\b|\bsoon\b|\bcard\b|stripe|month \d|ladder|lowest price/i;
-    expect(all.filter((s) => priced.test(s.replace("US$9.99", "")))).toEqual([]);
+    const priced = /A\$|\d\.\d\d|\bdrop|\bcode\b|\bsoon\b|\bcard\b|stripe|month \d|ladder|lowest price/i;
+    expect(all.filter((s) => priced.test(s))).toEqual([]);
     const banned = /\b(gyms?|workouts?|drills?|training|train(?:s|ed)?|reps?)\b/i;
     expect(all.filter((s) => s.includes("—") || banned.test(s) || /NaN|undefined|null/.test(s))).toEqual([]);
   });
 
-  it("says the sheet's terms at StoreKit's own price, and names whose plan it is", () => {
-    expect(storeTerms("US$9.99")).toBe("Renews monthly at US$9.99 until you cancel. Billed to your Apple Account.");
+  it("names whose plan it is, and Apple's own pages by their addresses", () => {
     expect(otherAccountLine("t•••@gmail.com")).toBe("This plan is on another Ethos account, t•••@gmail.com.");
-    expect(STORE_COPY.name).toBe("Ethos Premium, monthly");
     expect(APPLE_EULA_URL).toBe("https://www.apple.com/legal/internet-services/itunes/dev/stdeula/");
     expect(APPLE_SUBSCRIPTIONS_URL).toBe("https://apps.apple.com/account/subscriptions");
   });
 });
 
 /**
- * The App Store plan's free trial on the plan surfaces (paywall v2 plan
- * 5.3, 3.2): "Free trial, then renews Wed 23 Dec" while it renews, "Free
- * trial, ends Wed 23 Dec" once cancelled, only on the web and in a shell
- * that draws v2. A 1.0 shell keeps v1's "Renews" and "Premium until"
- * whatever the flag says, until `all`; a caller that never says where it
- * draws gets v1's words.
+ * The App Store plan's free trial wherever the plan is said: "Free trial, then renews
+ * Wed 23 Dec" while it renews, "Free trial, ends Wed 23 Dec" once cancelled.
  */
 describe("an App Store plan's free trial", () => {
-  const SHELL_1_0 = "Mozilla/5.0 (iPhone) Mobile/15E148 EthosApp/1.0";
-  const SHELL_1_0_1 = "Mozilla/5.0 (iPhone) Mobile/15E148 EthosApp/1.0.1";
-  const BROWSER = "Mozilla/5.0 (iPhone) Mobile/15E148 Safari/604.1";
   /** Today is Sun 25 Oct; the trial ends on Wednesday 28 Oct. */
   const END = iso(2026, 10, 28);
   const trialRow = (over: Partial<AppleRow> = {}): AppleRow => ({
@@ -917,15 +919,10 @@ describe("an App Store plan's free trial", () => {
   const renewing = () => planView(PAID_PROFILE, null, TODAY, trialRow());
   const cancelled = () => planView(PAID_PROFILE, null, TODAY, trialRow({ auto_renew: false, cancelled_in_trial_at: iso(2026, 10, 23) }));
 
-  afterEach(() => {
-    vi.unstubAllEnvs();
-    vi.resetModules();
-  });
-
   it("knows a running trial from the row, and only a running one", () => {
     expect(renewing().apple).toEqual({ state: "renews", until: new Date(END), trial: true, period: "month" });
     expect(cancelled().apple).toEqual({ state: "ending", until: new Date(END), trial: true, period: "month" });
-    // No trial column (a database before 0043), or false: v1's view exactly.
+    // No trial column (a database before 0043), or false: a plan like any other.
     expect(planView(PAID_PROFILE, null, TODAY, trialRow({ in_trial: undefined })).apple).toEqual({ state: "renews", until: new Date(END), period: "month" });
     expect(planView(PAID_PROFILE, null, TODAY, trialRow({ in_trial: false })).apple).toEqual({ state: "renews", until: new Date(END), period: "month" });
     // A renewal declined after the trial: Apple's retry, never a trial.
@@ -935,60 +932,16 @@ describe("an App Store plan's free trial", () => {
     expect(planView(FREE_PROFILE, null, TODAY, trialRow({ expires_at: iso(2026, 10, 24), auto_renew: false })).kind).toBe("ended");
   });
 
-  it("says the trial where it may: on the web, and in a shell that draws v2", () => {
-    expect(trialWordsHere(false, BROWSER, "off")).toBe(true);
-    expect(trialWordsHere(false, "", "off")).toBe(true);
-    expect(trialWordsHere(true, SHELL_1_0, "off")).toBe(false);
-    expect(trialWordsHere(true, SHELL_1_0_1, "off")).toBe(false);
-    expect(trialWordsHere(true, SHELL_1_0, "new-shell")).toBe(false);
-    expect(trialWordsHere(true, SHELL_1_0_1, "new-shell")).toBe(true);
-    expect(trialWordsHere(true, SHELL_1_0, "all")).toBe(true);
-    // The bridge not asked yet (a first frame): the agent alone says it is the app.
-    expect(trialWordsHere(false, SHELL_1_0, "new-shell")).toBe(false);
-    expect(trialWordsHere(false, SHELL_1_0_1, "new-shell")).toBe(true);
-  });
-
-  it("renewing and cancelled, on the web: the trial and its end, on the card, the sheet's head and Settings' row", () => {
+  it("renewing and cancelled: the trial and its end, on You, your plan and Settings", () => {
     expect(dayAndDate(new Date(END), TODAY)).toBe("Wed 28 Oct");
-    expect(applePlanWords(renewing(), TODAY, false, BROWSER)).toEqual({ title: "Free trial, then renews Wed 28 Oct", line: "Billed by Apple.", declined: false });
-    expect(applePlanWords(cancelled(), TODAY, false, BROWSER)).toEqual({ title: "Free trial, ends Wed 28 Oct", line: "Then the plan ends.", declined: false });
-    expect(appPlanWords(renewing(), TODAY, false, BROWSER)?.title).toBe(TRIAL_PLAN_COPY.renews("Wed 28 Oct"));
-    expect(appleSettingsLine(renewing(), TODAY, false, BROWSER)).toBe("Free trial, then renews Wed 28 Oct");
-    expect(appleSettingsLine(cancelled(), TODAY, false, BROWSER)).toBe("Free trial, ends Wed 28 Oct");
-    expect(settingsLine(cancelled(), TODAY, false, BROWSER)).toBe("Free trial, ends Wed 28 Oct");
-    expect(appSettingsLine(renewing(), TODAY, false, BROWSER)).toBe("Free trial, then renews Wed 28 Oct");
-    expect(appCardLabel(renewing(), TODAY, false, BROWSER)).toBe("Premium plan. Free trial, then renews Wed 28 Oct. Billed by Apple. Manage plan.");
-  });
-
-  it("unset (17 Dec: v2 is the 1.0.0 shell's sheet): every app shell says the trial", () => {
-    for (const shell of [SHELL_1_0, SHELL_1_0_1]) {
-      expect(applePlanWords(renewing(), TODAY, true, shell)?.title).toBe("Free trial, then renews Wed 28 Oct");
-      expect(appleSettingsLine(cancelled(), TODAY, true, shell)).toBe("Free trial, ends Wed 28 Oct");
-    }
-    // A caller that never says where it draws: v1's words, as before.
-    expect(applePlanWords(renewing(), TODAY)?.title).toBe("Renews 28 Oct");
-  });
-
-  it("renewing and cancelled, in a build rolled back to v1 (off): v1's lines, word for word, in every shell", async () => {
-    vi.stubEnv("NEXT_PUBLIC_APP_PAYWALL_V2", "off");
-    vi.resetModules();
-    const m = await import("./plan-view");
-    const r = m.planView(PAID_PROFILE, null, TODAY, trialRow());
-    const c = m.planView(PAID_PROFILE, null, TODAY, trialRow({ auto_renew: false, cancelled_in_trial_at: iso(2026, 10, 23) }));
-    for (const [v, title, row] of [
-      [r, "Renews 28 Oct", "Billed by Apple, renews 28 Oct"],
-      [c, "Premium until 28 Oct", "Ends 28 Oct"],
-    ] as const) {
-      for (const shell of [SHELL_1_0, SHELL_1_0_1]) {
-        expect(m.applePlanWords(v, TODAY, true, shell)?.title).toBe(title);
-        expect(m.appleSettingsLine(v, TODAY, true, shell)).toBe(row);
-      }
-      // A caller that never says where it draws: v1's, the same.
-      expect(m.applePlanWords(v, TODAY)).toEqual(m.applePlanWords(v, TODAY, true, SHELL_1_0));
-      expect(m.appSettingsLine(v, TODAY)).toBe(row);
-      expect(m.settingsLine(v, TODAY)).toBe(row);
-      expect(m.appCardLabel(v, TODAY)).toBe(m.appCardLabel(v, TODAY, true, SHELL_1_0));
-    }
+    expect(applePlanWords(renewing(), TODAY)).toEqual({ title: "Free trial, then renews Wed 28 Oct", line: "Billed by Apple.", declined: false });
+    expect(applePlanWords(cancelled(), TODAY)).toEqual({ title: "Free trial, ends Wed 28 Oct", line: "Then the plan ends.", declined: false });
+    expect(appPlanWords(renewing(), TODAY)?.title).toBe(TRIAL_PLAN_COPY.renews("Wed 28 Oct"));
+    expect(appleSettingsLine(renewing(), TODAY)).toBe("Free trial, then renews Wed 28 Oct");
+    expect(appleSettingsLine(cancelled(), TODAY)).toBe("Free trial, ends Wed 28 Oct");
+    expect(settingsLine(cancelled(), TODAY)).toBe("Free trial, ends Wed 28 Oct");
+    expect(appSettingsLine(renewing(), TODAY)).toBe("Free trial, then renews Wed 28 Oct");
+    expect(appCardLabel(renewing(), TODAY)).toBe("Premium plan. Free trial, then renews Wed 28 Oct. Billed by Apple. Manage plan.");
   });
 
   it("an App Store plan says its own period where no date stands (lib/premium-plans.ts), never a month alone", () => {
@@ -1018,27 +971,6 @@ describe("an App Store plan's free trial", () => {
     expect(applePlanWords(none, TODAY)?.title).toBe("Renews automatically");
   });
 
-  it("all four in a build with new-shell: 1.0.1 says the trial, 1.0 keeps v1's; with all, every shell says it", async () => {
-    const load = async (mode: string) => {
-      vi.stubEnv("NEXT_PUBLIC_APP_PAYWALL_V2", mode);
-      vi.resetModules();
-      return import("./plan-view");
-    };
-    const m = await load("new-shell");
-    const r = m.planView(PAID_PROFILE, null, TODAY, trialRow());
-    const c = m.planView(PAID_PROFILE, null, TODAY, trialRow({ auto_renew: false }));
-    expect(m.applePlanWords(r, TODAY, true, SHELL_1_0_1)?.title).toBe("Free trial, then renews Wed 28 Oct");
-    expect(m.applePlanWords(c, TODAY, true, SHELL_1_0_1)?.title).toBe("Free trial, ends Wed 28 Oct");
-    expect(m.appleSettingsLine(r, TODAY, true, SHELL_1_0_1)).toBe("Free trial, then renews Wed 28 Oct");
-    expect(m.applePlanWords(r, TODAY, true, SHELL_1_0)?.title).toBe("Renews 28 Oct");
-    expect(m.applePlanWords(c, TODAY, true, SHELL_1_0)?.title).toBe("Premium until 28 Oct");
-    expect(m.appleSettingsLine(c, TODAY, true, SHELL_1_0)).toBe("Ends 28 Oct");
-
-    const all = await load("all");
-    const ra = all.planView(PAID_PROFILE, null, TODAY, trialRow());
-    expect(all.applePlanWords(ra, TODAY, true, SHELL_1_0)?.title).toBe("Free trial, then renews Wed 28 Oct");
-  });
-
   it("a Sandbox trial (TestFlight, App Review) draws the customer's end it is handed, never Apple's 3 minutes (#779)", () => {
     // Bought at 9:28 today; Apple's Sandbox end is 3 minutes later.
     const APPLES = new Date(2026, 9, 25, 9, 31).toISOString();
@@ -1047,8 +979,8 @@ describe("an App Store plan's free trial", () => {
     // Handed the customer's end: the trial lines and their date, marked Sandbox for the reminder's re-check.
     const v = planView(PAID_PROFILE, null, TODAY, sandboxRow, customers);
     expect(v.apple).toEqual({ state: "renews", until: customers, trial: true, sandbox: true, period: "month" });
-    expect(applePlanWords(v, TODAY, false, BROWSER)?.title).toBe("Free trial, then renews Wed 28 Oct");
-    expect(appleSettingsLine(v, TODAY, false, BROWSER)).toBe("Free trial, then renews Wed 28 Oct");
+    expect(applePlanWords(v, TODAY)?.title).toBe("Free trial, then renews Wed 28 Oct");
+    expect(appleSettingsLine(v, TODAY)).toBe("Free trial, then renews Wed 28 Oct");
     // Not handed one (no StoreKit period yet, or none at all): Apple's own end, as before.
     expect(planView(PAID_PROFILE, null, TODAY, sandboxRow).apple).toEqual({ state: "renews", until: new Date(APPLES), trial: true, period: "month" });
     // A row that is no trial never takes it.
@@ -1059,14 +991,14 @@ describe("an App Store plan's free trial", () => {
 
   it("a plan that is no trial reads as before everywhere, the trial's words in none of them", () => {
     const paid = planView(PAID_PROFILE, null, TODAY, trialRow({ in_trial: false }));
-    expect(applePlanWords(paid, TODAY, false, BROWSER)?.title).toBe("Renews 28 Oct");
-    expect(appleSettingsLine(paid, TODAY, true, SHELL_1_0_1)).toBe("Billed by Apple, renews 28 Oct");
+    expect(applePlanWords(paid, TODAY)?.title).toBe("Renews 28 Oct");
+    expect(appleSettingsLine(paid, TODAY)).toBe("Billed by Apple, renews 28 Oct");
   });
 
   it("keeps COPY-RULES: no em dash, no full stop on a title, no banned word, no price", () => {
     const all = [renewing(), cancelled()].flatMap((v) => {
-      const w = applePlanWords(v, TODAY, false, BROWSER);
-      return [w?.title ?? "", w?.line ?? "", appleSettingsLine(v, TODAY, false, BROWSER) ?? ""];
+      const w = applePlanWords(v, TODAY);
+      return [w?.title ?? "", w?.line ?? "", appleSettingsLine(v, TODAY) ?? ""];
     });
     expect(all.filter((x) => x.includes("\u2014"))).toEqual([]);
     expect(all.filter((x) => gymWord(x) !== null || /A\$|\d\.\d\d|NaN|undefined|null/.test(x))).toEqual([]);

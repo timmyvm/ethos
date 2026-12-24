@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
 import { OG_BASE } from "@/lib/og";
 
-/* Metadata for a client page: the segment layout is the App Router's
- * place to declare it. Renders nothing of its own. Coins left the
- * profile in #317, so the description no longer names them. */
+/* The page is a client component, so its title and description are its
+ * segment's layout. Renders nothing of its own. */
+const description = "Your level, your five skills, and what you’ve earned by speaking.";
+
 export const metadata: Metadata = {
   title: "You · Ethos",
-  description: "Say it better, your level, streaks and traits.",
-  openGraph: { ...OG_BASE, title: "You · Ethos", description: "Say it better, your level, streaks and traits." },
+  description,
+  openGraph: { ...OG_BASE, title: "You · Ethos", description },
 };
 
 export default function Layout({ children }: { children: React.ReactNode }) {

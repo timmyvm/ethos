@@ -1,16 +1,19 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
+  SETTINGS_FOLDED,
   SETTINGS_PAGES,
   SETTINGS_SUBPAGES,
-  focusWord,
+  dailyValue,
   goalWord,
   planWord,
   reminderValue,
   restoreOffered,
+  ringsInBrowser,
   testerDoor,
   themeWord,
   withFocus,
+  workingLine,
 } from "./settings-index";
 import {
   CANCEL_QUESTION,
@@ -25,7 +28,6 @@ import {
   SETTLING_CANCEL_ANSWER,
   STORED,
   WEB_CANCEL_ANSWER,
-  WHATS_NEW,
   faqFor,
   problemMailto,
 } from "@/content/settings-help";
@@ -37,12 +39,44 @@ import { BANNED_PHRASES, HYPE_PHRASES, gymWord } from "./register";
 describe("what the index's rows say", () => {
   const label = (h: number) => (h === 18 ? "6 pm" : `${h}`);
 
-  it("names the reminder's hour, or Off", () => {
-    expect(reminderValue(18, label)).toBe("6 pm");
-    expect(reminderValue(null, label)).toBe("Off");
-    // Inside the iPhone app the phone rings it (C5): the same row, never #570's "Not yet".
+  it("names the minutes they said they would talk", () => {
+    expect([1, 2, 3].map((n) => dailyValue(n as 1 | 2 | 3))).toEqual(["1 minute", "2 minutes", "3 minutes"]);
+  });
+
+  it("names the reminder's hour only where it would ring, and Off where nothing would come", () => {
     expect(reminderValue(18, label, true)).toBe("6 pm");
     expect(reminderValue(null, label, true)).toBe("Off");
+    // An hour that was picked, on a phone that would not ring at it: Off is the truth.
+    expect(reminderValue(18, label, false)).toBe("Off");
+    // The phone is still being asked: no guess either way. With no hour there is nothing to ask.
+    expect(reminderValue(18, label, null)).toBeNull();
+    expect(reminderValue(null, label, null)).toBe("Off");
+  });
+
+  it("knows when a browser would ring it", () => {
+    // A Home Screen app is rung by the server, so the server has to hold it.
+    expect(ringsInBrowser({ says: "granted", installed: true, armed: true })).toBe(true);
+    expect(ringsInBrowser({ says: "granted", installed: true, armed: false })).toBe(false);
+    // A computer's tab rings itself while it is open.
+    expect(ringsInBrowser({ says: "granted", installed: false, armed: false })).toBe(true);
+    for (const says of ["denied", "default", null]) {
+      expect(ringsInBrowser({ says, installed: true, armed: true }), String(says)).toBe(false);
+      expect(ringsInBrowser({ says, installed: false, armed: false }), String(says)).toBe(false);
+    }
+  });
+
+  it("says what a pick does, and never promises it before the skill they are on is finished (lib/life.ts)", () => {
+    const on = { name: "Fillers", left: 4 };
+    expect(workingLine("Fillers", on)).toBe("You’re on Fillers, with 4\u00a0more to finish its ring.");
+    expect(workingLine("Pace", on)).toBe("You’re on Fillers until its ring is done, 4\u00a0more. Pace is next.");
+    expect(workingLine(null, on)).toMatch(/^You’re on Fillers: your numbers picked it\./);
+    // Their recordings not read yet: what they picked, or nothing at all.
+    expect(workingLine("Pace", null)).toBe("Your record goes to Pace.");
+    expect(workingLine(null, null)).toBeNull();
+    for (const line of [workingLine("Fillers", on), workingLine("Pace", on), workingLine(null, on)]) {
+      expect(gymWord(line!), line!).toBeNull();
+      expect(line).not.toMatch(/\u2014|\u2013/);
+    }
   });
 
   it("names the plan as Premium or Free, and never guesses an unknown one", () => {
@@ -77,13 +111,6 @@ describe("what the index's rows say", () => {
 });
 
 describe("the introduction's answers on their rows", () => {
-  it("say the focus back as the introduction heard it", () => {
-    expect(focusWord("fillers")).toBe("Fillers");
-    expect(focusWord("flat")).toBe("Sounding flat");
-    expect(focusWord(null)).toBe("Not set");
-    expect(focusWord("blank")).toBe("Not set");
-  });
-
   it("say the goal as it was offered", () => {
     expect(goalWord("feet")).toBe("Think on my feet when asked");
     expect(goalWord("work")).toBe("Not set");
@@ -115,7 +142,20 @@ describe("every Settings page", () => {
       expect(existsSync(file), file).toBe(true);
       const src = readFileSync(file, "utf8");
       expect(src).toContain(`title="${p.title}"`);
-      expect(src).toMatch(new RegExp(`back=\\{\\{\\s*href:\\s*"${p.parent.replace(/\//g, "\\/")}"`));
+      // The way back is written where it is used, or once at the top for a page that draws it twice.
+      expect(src).toMatch(new RegExp(`(?:back=\\{\\{|const BACK = \\{)\\s*href:\\s*"${p.parent.replace(/\//g, "\\/")}"`));
+      if (/const BACK = /.test(src)) expect(src).toMatch(/back=\{BACK\}/);
+    });
+  }
+
+  for (const p of SETTINGS_FOLDED) {
+    it(`${p.href} holds nothing of its own now, and still lands somebody where its rows went`, () => {
+      const src = readFileSync(`app${p.href}/page.tsx`, "utf8");
+      expect(src).toContain(`redirect("${p.into}")`);
+      expect(existsSync(`app${p.into}/page.tsx`)).toBe(true);
+      expect(all.map((x) => x.href)).not.toContain(p.href);
+      // Nothing in the app goes to an address that only sends it on.
+      for (const file of ["app/settings/page.tsx", "app/you/page.tsx"]) expect(readFileSync(file, "utf8"), file).not.toContain(`"${p.href}"`);
     });
   }
 
@@ -135,7 +175,6 @@ describe("Help's words", () => {
     DECLINED_ENDING_CANCEL_ANSWER,
     SETTLING_CANCEL_ANSWER,
     HELP_PLAN_FAILED,
-    ...WHATS_NEW.map((w) => w.line),
     ...[...STORED.account, ...STORED.phone, ...STORED.services].flatMap((s) => [s.label, s.note]),
   ];
 
@@ -151,7 +190,7 @@ describe("Help's words", () => {
     expect(faqFor(false)).toBe(FAQ);
     const app = faqFor(true);
     expect(app.map((f) => f.q)).toEqual(FAQ.map((f) => f.q));
-    const reminder = app.find((f) => f.q === "Why didn't my reminder come?");
+    const reminder = app.find((f) => f.q === "Why didn’t my reminder come?");
     expect(reminder?.a).toBe(NATIVE_REMINDER_ANSWER);
     expect(app.map((f) => f.a).join(" ")).not.toMatch(/Home Screen/);
     // 2.1(a): no placeholder for a later version.
@@ -163,7 +202,7 @@ describe("Help's words", () => {
 
   it("drops the reminder question in a build that can't ring one, and only there (review fix F6)", () => {
     const without = faqFor(true, false);
-    expect(without.map((f) => f.q)).toEqual(FAQ.map((f) => f.q).filter((q) => q !== "Why didn't my reminder come?"));
+    expect(without.map((f) => f.q)).toEqual(FAQ.map((f) => f.q).filter((q) => q !== "Why didn’t my reminder come?"));
     expect(without.map((f) => f.a).join(" ")).not.toMatch(/reminder/i);
     expect(faqFor(false, false)).toBe(FAQ);
   });
@@ -179,7 +218,7 @@ describe("Help's words", () => {
     // The web's answer is the web's.
     expect(faqFor(false)).toBe(FAQ);
     expect(NATIVE_CANCEL_ANSWER_TRIAL).toBe(
-      "Settings, Plan, Manage plan, then Manage subscription, which opens Apple's subscriptions. Cancel there. Cancelled in a free trial, Premium runs to the trial's last day. A paid week, month or year runs to its end."
+      "Settings, Plan, Manage plan, then Manage subscription, which opens Apple’s subscriptions. Cancel there. Cancelled in a free trial, Premium runs to the trial’s last day. A paid week, month or year runs to its end."
     );
     expect(NATIVE_CANCEL_ANSWER_TRIAL).not.toContain("\u2014");
     expect(gymWord(NATIVE_CANCEL_ANSWER_TRIAL)).toBeNull();
@@ -220,9 +259,8 @@ describe("Help's words", () => {
     }
   });
 
-  it("keeps the FAQ short and what's new to a few lines", () => {
+  it("keeps the FAQ short", () => {
     expect(FAQ.length).toBeLessThanOrEqual(6);
-    expect(WHATS_NEW.length).toBeLessThanOrEqual(5);
     for (const f of FAQ) expect(f.a.split(/\s+/).length, f.q).toBeLessThanOrEqual(30);
   });
 
@@ -292,14 +330,15 @@ describe("the tester door", () => {
     expect(testerDoor({ testing: "renew", day: 16, now: later })).toEqual({ label: "Testing Ethos", value: "Agree again" });
   });
 
-  it("is what Settings draws, and the room's door is held to the same end", () => {
+  it("is what Settings draws, and the first run's door is held to the same end", () => {
     const settings = readFileSync("app/settings/page.tsx", "utf8");
     expect(settings).toMatch(/testerDoor\(\{ testing, day: testDayNow, now: clock \}\)/);
-    expect(settings).toMatch(/\{door && <LinkRow href="\/tester\?from=settings"/);
+    expect(settings).toMatch(/\{door \? <LinkRow href="\/tester\?from=settings"/);
     expect(settings).not.toMatch(/DOOR_COPY\.settingsCode/);
-    const room = readFileSync("components/room/Room.tsx", "utf8");
-    // Read from the phone's clock, after the server's frame (#508: the door is hydrated).
-    expect(room).toMatch(/const testerDoor = useSyncExternalStore\(unchanging, \(\) => !testOver\(\), \(\) => false\);/);
-    expect(room).toMatch(/\{testerDoor && \(\s*<Link href="\/tester\?from=welcome"/);
+    // Wherever the first run offers the code, it stops offering it when the test ends, on the phone's own clock.
+    const doors = ["app/welcome", "components/room", "components/room/art"]
+      .flatMap((dir) => readdirSync(dir).filter((f) => f.endsWith(".tsx")).map((f) => readFileSync(`${dir}/${f}`, "utf8")))
+      .filter((src) => src.includes("/tester?from=welcome"));
+    for (const src of doors) expect(src).toMatch(/testOver\(\)/);
   });
 });

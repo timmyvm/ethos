@@ -384,7 +384,7 @@ export function AuthForm({ mode }: { mode: "signup" | "signin" }) {
           <SkeletonRegion label="Loading" className="flex-none">
             <Skeleton className="h-9 w-3/5" />
             <Skeleton className="mt-3 h-5 w-4/5" />
-            <Skeleton rounded="rounded-full" className="mt-8 aspect-square w-[min(286px,34cqh)]" />
+            <Skeleton rounded="rounded-full" className="mx-auto mt-8 aspect-square w-[min(286px,34cqh)]" />
           </SkeletonRegion>
         </AuthPage>
       );

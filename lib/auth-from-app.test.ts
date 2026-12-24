@@ -57,7 +57,7 @@ describe("a link sent from the app", () => {
     /* a scheme with dots in it is a way out of the page, never the router's */
     expect(app).toMatch(/<a href="com\.speakethos\.app:\/\/"[^>]*>Open the app<\/a>/);
     expect(page({ app: null })).toMatch(/Sign in to the app with .*sam.*and that password, and everything you’ve said is there\./);
-    expect(page(null)).toMatch(/Sign in with .*sam.*on any phone, and everything you’ve said is there\./);
+    expect(page(null)).toMatch(/Sign in with .*sam.*on any device, and everything you’ve said is there\./);
   });
 
   it("says what to do in Safari: a title with no stop, one line", () => {

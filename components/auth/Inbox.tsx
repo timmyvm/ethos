@@ -78,4 +78,4 @@ export function Inbox({ subject, children, note, asked, onAgain, went, action, q
 }
 
 /** What a key says while it waits for a minute to be over, and how much of it is left. Aloud it is only what it does: nobody is read a clock. */
-export const Counting = ({ left, children }: { left: number; children: string }) => <span>{children}{left > 0 ? <span aria-hidden="true" className="tabular-nums"> in {left}{"\u00a0"}s</span> : null}</span>;
+export const Counting = ({ left, children }: { left: number; children: string }) => <span>{children}{left > 0 ? <span aria-hidden="true" className="figures-fixed"> in {left}{"\u00a0"}s</span> : null}</span>;

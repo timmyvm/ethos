@@ -55,10 +55,10 @@ describe("what signing in says", () => {
     expect(called(UNSCORED).it).toBe("recording");
     expect(called(WEEKS).it).toBe("22 recordings");
     /* and the number stays on the line with whose it is */
-    expect(waysWords("signup", WEEKS)).toEqual({ title: "Keep them with an account", line: "Your\u00a022 recordings, on any phone you sign\u00a0in\u00a0on." });
-    expect(waysWords("signup", FIRST)).toEqual({ title: "Keep it with an account", line: "Your\u00a0612, on any phone you sign\u00a0in\u00a0on." });
-    expect(waysWords("signup", UNSCORED).line).toBe("Your recording, on any phone you sign\u00a0in\u00a0on.");
-    expect(waysWords("signup", NOBODY).line).toBe("Your recordings, on any phone you sign\u00a0in\u00a0on.");
+    expect(waysWords("signup", WEEKS)).toEqual({ title: "Keep them with an account", line: "Your\u00a022 recordings, wherever you sign\u00a0in." });
+    expect(waysWords("signup", FIRST)).toEqual({ title: "Keep it with an account", line: "Your\u00a0612, wherever you sign\u00a0in." });
+    expect(waysWords("signup", UNSCORED).line).toBe("Your recording, wherever you sign\u00a0in.");
+    expect(waysWords("signup", NOBODY).line).toBe("Your recordings, wherever you sign\u00a0in.");
   });
 
   it("tells somebody with a recording where it is, whatever went wrong", () => {

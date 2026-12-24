@@ -50,7 +50,7 @@ export function waysWords(mode: "signup" | "signin", made: Made | null, lost = f
       line: made ? comesWith(made, lost) : "Your record is where you left it.",
     };
   }
-  const where = "on any phone you sign\u00a0in\u00a0on.";
+  const where = "wherever you sign\u00a0in.";
   return m
     ? { title: `Keep ${m.them} with an account`, line: `${m.Your}, ${where}` }
     : { title: "Create your account", line: `Your recordings, ${where}` };
@@ -61,7 +61,7 @@ export function askWords(made: Made | null): { title: string; line: string } {
   const m = made && called(made);
   return {
     title: "What’s your email?",
-    line: m ? `One link, one password, and ${m.your} ${m.opens} wherever you sign in.` : "We’ll send you a link, then you pick a password.",
+    line: m ? `We’ll send you a link to pick a password. Then ${m.your} ${m.opens} wherever you sign in.` : "We’ll send you a link, then you pick a password.",
   };
 }
 

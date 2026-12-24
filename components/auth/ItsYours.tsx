@@ -17,7 +17,7 @@ export function ItsYours({ email, theirs, onward, outside = null }: { email: str
   return (
     <Landed
       title="It’s yours"
-      line={!outside ? <>Sign in with {address} on any phone, and {what} there.</>
+      line={!outside ? <>Sign in with {address} on any device, and {what} there.</>
         : outside.app ? `${what[0].toUpperCase()}${what.slice(1)} waiting in the app. Sign in there with the password you just picked.`
         : <>Sign in to the app with {address} and that password, and {what} there.</>}
       pose="celebrate"

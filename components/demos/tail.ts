@@ -141,7 +141,7 @@ function pieces(s: Shape, days: number, whole: number, end = false): { all: Piec
   const cut = (a: number, b: number) => (b > a + 0.5 ? ribbon(s, a, b) : "");
   const last = OWN + Math.max(1, whole) - 1;
   const tip = to + s.tip - half(s, to);
-  const still: Piece[] = end ? [] : [["root", cut(0, at(last) + 1), COAT], ...Array.from({ length: last }, (_, i): Piece => [`s${i}`, cut(at(i), at(i) + s.stripe), i < OWN ? BUFF : GOLD])];
+  const still: Piece[] = end ? [] : [["root", cut(0, Math.min(at(last) + 1, to + 1)), COAT], ...Array.from({ length: last }, (_, i): Piece => [`s${i}`, cut(at(i), Math.min(at(i) + s.stripe, to)), i < OWN ? BUFF : GOLD])];
   return {
     all: [...still, ["coat", cut(at(last) - 1, to + 1), COAT], ["new", cut(at(last), Math.min(at(last) + s.stripe, to)), GOLD], ["tip", ribbon(s, to, tip, true), DARK]],
     outline: ribbon(s, 0, tip, true),
@@ -155,7 +155,10 @@ export function tailMarkup(s: Shape, days: number, uid: string): string {
   return `<g class="d-tail${days > COILED ? " d-coil" : ""}"><clipPath id="${uid}tl"><path data-t="out" d="${outline}"/></clipPath>${layer(0)}<g clip-path="url(#${uid}tl)"><g transform="translate(${r1(-s.lift)} ${r1(-s.lift)})">${layer(1)}</g></g></g>`;
 }
 
-/** Move a tail that is on the page: only its newest stripe and its tip, or, when all of it has bent, all of it. */
+/** With none of it out: only its tip, at the root of it. */
+export const NONE_OUT = -OWN;
+
+/** Move a tail that is on the page: only its newest stripe and its tip, or, when all of it has bent or it is still coming out of him, all of it. */
 export function moveTail(root: ParentNode, s: Shape, days: number, whole: number, everything = false): void {
   const { all, outline } = pieces(s, days, whole, !everything);
   for (const [k, d] of [...all, ["out", outline]] as [string, string][]) root.querySelectorAll(`[data-t="${k}"]`).forEach((p) => p.setAttribute("d", d));

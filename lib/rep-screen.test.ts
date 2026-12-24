@@ -131,7 +131,7 @@ describe("askOf: the topic, and the one thing to do this time", () => {
         expect(ask.topic, lesson.id).toBe(practice.prompt);
         expect(ask.tip, lesson.id).toBe(practice.tips[0]);
         /* the last one is from memory, and says so before they start */
-        expect(ask.also, lesson.id).toBe(i === 2 ? "From memory: the topic goes when you start." : "");
+        expect(ask.also, lesson.id).toBe(i === 2 ? "From memory: the topic disappears when you start." : "");
       });
     }
   });

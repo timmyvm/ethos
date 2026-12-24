@@ -4,6 +4,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { Key } from "@/components/press/Key";
 import { Chevron } from "@/components/press/icons";
+import { useSecondTap } from "@/components/press/second-tap";
 import type { RowWords } from "@/lib/home";
 
 /**
@@ -24,6 +25,7 @@ export function Row({ title, line, picture, waiting = false, href, onPress, asid
   /** which of them this is, for a camera */
   look: string;
 }) {
+  const second = useSecondTap();
   const inside: ReactNode = (
     <>
       {/* what comes of pressing its key is said here, so it is said aloud too */}
@@ -34,9 +36,9 @@ export function Row({ title, line, picture, waiting = false, href, onPress, asid
   );
   const shared = { "data-look": "today-row", "data-row": look, "data-press": "row", className: "up-next" } as const;
   const row = href
-    ? <Link href={href} prefetch={false} {...shared}>{inside}</Link>
+    ? <Link href={href} prefetch={false} onClick={(e) => { if (second(e)) e.preventDefault(); }} {...shared}>{inside}</Link>
     : onPress
-      ? <button type="button" aria-haspopup="dialog" onClick={onPress} {...shared}>{inside}</button>
+      ? <button type="button" aria-haspopup="dialog" onClick={(e) => { if (!second(e)) onPress(); }} {...shared}>{inside}</button>
       : <div role="status" data-look="today-row" data-row={look} className="up-next">{inside}</div>;
   if (!aside) return row;
   return (

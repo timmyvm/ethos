@@ -48,6 +48,7 @@ import { TesterPaused } from "@/components/tester/TesterPaused";
 import { lessonById } from "@/content/lessons";
 import { CAPPED_REASON, SEE_PREMIUM } from "@/lib/allowance-copy";
 import { letRest } from "@/lib/account-gate";
+import { priceHere } from "@/lib/app-money";
 import { readOnboarding } from "@/lib/answers";
 import { beatenBosses, bossBeaten, fightOf, goldNote } from "@/lib/boss-fight";
 import { carryCue, cueDay, type CueState } from "@/lib/carried-cue";
@@ -67,6 +68,7 @@ import { parsePracticeId } from "@/lib/lesson-progress";
 import { grooveFor, skillFor, type Said as SaidRow } from "@/lib/life";
 import { GAMES_LOG_HREF, GAMES_LOG_LABEL } from "@/lib/log-view";
 import { closeGoals, isCloseGoal } from "@/lib/metrics";
+import { isNativeApp } from "@/lib/native";
 import { gateMoment, gatesShown, markGateShown } from "@/lib/onboarding";
 import { onRecordNow } from "@/lib/on-record";
 import { markRulesNoteTold, rulesNoteShown, type RulesNote } from "@/lib/pause-rules";
@@ -409,7 +411,8 @@ export function Results(p: ResultsProps) {
     if (out.current.owed) return out.current.owed;
     /* One with no number and no groove has nothing on it to put a name to, and Later is only offered once. */
     const gate = scorable ? gateMoment({ anonymous: p.anonymous, repCountBefore, streakNow: p.streakNow, shown: gatesShown() }) : null;
-    const since = proMomentDue({ premium, daysSpoken, repCount: spineNow.length, shown: proMomentShown(), comparable: sinceShows(sinceDayOneCard(sinceReps, focus?.metric)) });
+    /* It is the one time Ethos offers Premium by itself, and shown is spent. So it waits for a day on which there is something to buy, and it never stands between a boss they have just beaten and its gold. */
+    const since = !bossWon && ["web", "app"].includes(priceHere(isNativeApp(), process.env.NEXT_PUBLIC_CHECKOUT_OPEN === "1")) && proMomentDue({ premium, daysSpoken, repCount: spineNow.length, shown: proMomentShown(), comparable: sinceShows(sinceDayOneCard(sinceReps, focus?.metric)) });
     out.current.stripe = owed;
     return (out.current.owed = leaving({ stripe: owed !== null, heavy, ...accountAsk(gate), reminder: reminder !== null && !rulesText, taste: spent && !!game && !tasteShown(game.id), since }));
   };

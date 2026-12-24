@@ -26,7 +26,7 @@ describe("what he heard about fillers", () => {
     expect(plain(says("fillers", fillers([2, 7, 10])))).toBe("Not one um after 0:10.");
     expect(plain(says("fillers", fillers([40, 50])))).toBe("Not one um until 0:40.");
     expect(plain(says("fillers", fillers([2, 5, 9, 58])))).toBe("3 of them came in the first 15 seconds.");
-    expect(plain(says("fillers", fillers([2, 28, 58])))).toBe("First at 0:02, last at 0:58.");
+    expect(plain(says("fillers", fillers([2, 28, 58])))).toBe("First um at 0:02, last at 0:58.");
   });
   it("calls them ums only when every one of them was", () => {
     const mixed = (...ts: number[]) => metrics({ fillers: [...ums(ts), ...ums([ts[0] + 1], "like")], fillerCount: ts.length + 1 });
@@ -63,9 +63,9 @@ describe("what he heard about the other four", () => {
     expect(plain(says("repairs", metrics({ repairCount: 0 })))).toBe("You finished every sentence you started.");
     expect(plain(says("repairs", metrics({ repairCount: 1 })))).toBe("Every other sentence got there first time.");
     expect(plain(says("repairs", metrics({ repairCount: 3 })))).toBe("That’s a sentence started twice about every 20 seconds.");
-    expect(plain(says("pace", metrics({ wpm: 145 })))).toBe("130 to 160 is easy to follow. Nobody had to chase you.");
-    expect(plain(says("pace", metrics({ wpm: 191 })))).toBe("31 over what’s easy to follow. That’s a lot to keep up with.");
-    expect(plain(says("pace", metrics({ wpm: 98 })))).toBe("32 under what keeps people with you. There’s room to speed up.");
+    expect(plain(says("pace", metrics({ wpm: 145 })))).toBe("130 to 160 words a minute is easy to follow. Nobody had to chase you.");
+    expect(plain(says("pace", metrics({ wpm: 191 })))).toBe("31 words a minute too fast. That’s a lot to keep up with.");
+    expect(plain(says("pace", metrics({ wpm: 98 })))).toBe("32 words a minute too slow. There’s room to speed up.");
   });
   it("variety: with nothing leaned on, says that, and not the share the score has just given", () => {
     expect(plain(says("range", metrics({ substance: { wordCount: 120, distinctRatio: 0.68, repeatShare: 0.1 } as RepMetrics["substance"] })))).toBe("Not one word you leaned on. No favourites.");
@@ -160,7 +160,7 @@ describe("what comes before his own line", () => {
     expect(says("fillers", fillers([3]), { cue: { answer: null, cue, fresh: true, next: null } as never }).next).toEqual({ when: "Tomorrow", line: "Pause, then finish." });
   });
   it("is what they said at the start, on their first, with its number", () => {
-    expect(plain(says("pace", metrics({ wpm: 184 }), { said: "rushing" }))).toBe("You said rushing. 24 over what’s easy to follow. That’s a lot to keep up with.");
+    expect(plain(says("pace", metrics({ wpm: 184 }), { said: "rushing" }))).toBe("You said rushing. 24 words a minute too fast. That’s a lot to keep up with.");
     expect(plain(says("repairs", metrics({ repairCount: 2 }), { said: "trailing off" }))).toBe("You said trailing off. That’s a sentence started twice about every 30 seconds.");
     const transcript = "The plan is a good plan. That plan needs a plan.";
     expect(plain(says("range", metrics(), { said: "repeating yourself", transcript }))).toBe("You said repeating yourself. “plan” came up 4 times.");

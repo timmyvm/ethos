@@ -128,7 +128,7 @@ function plainCutIns(interrupt: boolean, maxSeconds: number): [number, number][]
 }
 
 /** The fact-check's rule, said on the boss's recording screen: a score may not mark somebody down for what the screen never said. */
-export const BOSS_RULE = "Wrong claims stated as fact cost more than saying you're unsure.";
+export const BOSS_RULE = "Not sure of one? Say so: a wrong fact costs less accuracy that way.";
 
 /**
  * The boss's direction on the recording screen: "Notes are gone. 5 points,

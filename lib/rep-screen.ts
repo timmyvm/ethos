@@ -71,7 +71,7 @@ export function goalOf(config: Pick<RepConfig, "kind" | "level" | "maxSeconds">,
 export function askOf(config: RepConfig, cue: Pick<Cue, "kind" | "word" | "last"> | null = null): { topic: string; tip: string; also: string } {
   const { topic, heading } = recordingText(config);
   if (config.kind === "boss" || config.level !== null) return { topic: asTitle(topic), tip: heading, also: "" };
-  const also = [config.hidePrompt ? "From memory: the topic goes when you start." : "", config.interrupt ? "Demos cuts in once." : ""].filter(Boolean).join(" ");
+  const also = [config.hidePrompt ? "From memory: the topic disappears when you start." : "", config.interrupt ? "Demos cuts in once." : ""].filter(Boolean).join(" ");
   const said = topic.match(/[^.?!]+[.?!]+/g)?.map((x) => x.trim()) ?? [topic];
   const at = said.length > 1 ? Math.max(0, said.findIndex((x) => x.length > 16)) : 0;
   const rest = said.filter((_, i) => i !== at).join(" ");

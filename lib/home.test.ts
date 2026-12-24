@@ -93,6 +93,9 @@ describe("what stands over the topic", () => {
     expect(askLine({ shape: "opinion" })).toBe("Talk for a minute about");
     expect(askLine({ shape: "explain" })).toBe("Take a minute to");
     expect(askLine({ shape: "pitch" })).toBe("Take a minute to");
+    /* the easy first one is half of one (lib/welcome-steps.ts) */
+    expect(askLine({ shape: "explain", seconds: 30 })).toBe("Take 30 seconds to");
+    expect(askLine({ shape: "opinion", seconds: 60 })).toBe("Talk for a minute about");
     /* because every one of those two is written as something to do, and none of the others is */
     for (const t of TOPICS) expect([t.id, /^(Explain|Pitch) /.test(t.prompt)]).toEqual([t.id, t.shape === "explain" || t.shape === "pitch"]);
   });
@@ -203,17 +206,23 @@ describe("the day of a recording: the marks in it, beside the marks in the first
 });
 
 describe("what there is of one skill, over its three lessons", () => {
-  it("is a fact about the recordings, in their own words for the marks", () => {
-    expect(hereWords([said("a", { fillers: ums(9) }), said("b", { fillers: ums(5) }), said("c")], false)).toBe("14 ums in your 3 recordings here.");
-    expect(hereWords([said("a", { fillers: ums(1) }), said("b")], false)).toBe("1 um in your 2 recordings here.");
-    expect(hereWords([said("a", { fillers: ums(2, "like") })], false)).toBe("2 fillers in your one recording here.");
-    expect(hereWords([said("a"), said("b")], false)).toBe("No ums in your 2 recordings here.");
-    expect(hereWords([], false)).toBe("Nothing recorded here yet.");
+  it("counts the marks that are that skill's, in their own words", () => {
+    expect(hereWords([said("a", { fillers: ums(9) }), said("b", { fillers: ums(5) }), said("c")], false, "fillers")).toBe("14 ums in your 3 recordings here.");
+    expect(hereWords([said("a", { fillers: ums(1) }), said("b")], false, "fillers")).toBe("1 um in your 2 recordings here.");
+    expect(hereWords([said("a", { fillers: ums(2, "like") })], false, "fillers")).toBe("2 fillers in your one recording here.");
+    expect(hereWords([said("a"), said("b")], false, "fillers")).toBe("No ums in your 2 recordings here.");
+    expect(hereWords([], false, "pause")).toBe("Nothing recorded here yet.");
+  });
+  it("never counts ums at somebody who came for something else", () => {
+    const pauses = [{ t: 3, len: 1.2, kind: "pre", verdict: "landing" }, { t: 9, len: 1, kind: "pre", verdict: "filled" }, { t: 14, len: 1.4, kind: "pre" }];
+    expect(hereWords([said("a", { fillers: ums(9), pauses } as never), said("b", { fillers: ums(5) })], false, "pause")).toBe("2 clean pauses in your 2 recordings here.");
+    for (const skill of ["repairs", "pace", "range"] as const) expect(hereWords([said("a", { fillers: ums(9) }), said("b")], false, skill)).toBe("2 recordings here.");
+    expect(hereWords([said("a")], false, "pace")).toBe("One recording here.");
   });
   it("says it is this record's, once there are gold ones behind it that it does not count", () => {
-    expect(hereWords([said("a", { fillers: ums(1) }), said("b")], true)).toBe("1 um in your 2 recordings on this record.");
-    expect(hereWords([], true)).toBe("Nothing on this record yet.");
-    for (const gold of [false, true]) for (const n of [0, 1, 9]) reads(hereWords(Array.from({ length: n }, (_, i) => said(`${i}`, { fillers: ums(i) })), gold));
+    expect(hereWords([said("a", { fillers: ums(1) }), said("b")], true, "fillers")).toBe("1 um in your 2 recordings on this record.");
+    expect(hereWords([], true, "fillers")).toBe("Nothing on this record yet.");
+    for (const skill of ["fillers", "pause", "repairs", "pace", "range"] as const) for (const gold of [false, true]) for (const n of [0, 1, 9]) reads(hereWords(Array.from({ length: n }, (_, i) => said(`${i}`, { fillers: ums(i) })), gold, skill));
   });
 });
 

@@ -42,7 +42,6 @@ export const LATE_TITLE = "Demos saved you a topic";
 export const ON_TIME_TITLES: readonly ((hour: string) => string)[] = [
   (h) => `${h}, ears on`,
   (h) => `It’s ${h}. The mic’s warm.`,
-  (h) => `${h}, as promised`,
   (h) => `Your ${h} minute`,
   (h) => `${h}. Demos has a topic ready.`,
 ];

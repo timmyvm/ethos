@@ -27,7 +27,5 @@ export function earnedSpin(
   return null;
 }
 
-/** The counter's reason while the earned spin is unspent: "one for three stars". */
-export function spinReason(earned: SpinEarned): string {
-  return earned === "stars" ? "one for three stars" : "one for coming back";
-}
+/** The counter's words while the earned spin is unspent. Not what it was for: that ran onto a second line on every phone up to 402 wide. */
+export const SPIN_EARNED = "one you earned";

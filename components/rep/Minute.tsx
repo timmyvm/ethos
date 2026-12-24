@@ -31,14 +31,14 @@ const sizeOf = (topic: string) => (topic.length > 74 ? "s" : topic.length > 42 ?
  * under them may move when they do: `room` and `tipRoom` are the other things
  * that could stand there, and the tallest of them is how tall it always is.
  */
-export function Topic({ children, tip, boss = false, long, quiet = false, room = [], tipRoom = [] }: { children: string; tip?: string; /** the boss's, which breaks where it did on the two screens before this one, and is as big as it was there (lib/cold-topics.ts longTopic) */ boss?: boolean; long?: "" | "very"; /** it is not the topic itself, but a word about where the topic is */ quiet?: boolean; room?: string[]; tipRoom?: string[] }) {
+export function Topic({ children, tip, cut, boss = false, long, quiet = false, room = [], tipRoom = [] }: { children: string; tip?: string; /** he has cut in while the camera is on: what he says, where the tip was, which has been read by now */ cut?: ReactNode; /** the boss's, which breaks where it did on the two screens before this one, and is as big as it was there (lib/cold-topics.ts longTopic) */ boss?: boolean; long?: "" | "very"; /** it is not the topic itself, but a word about where the topic is */ quiet?: boolean; room?: string[]; tipRoom?: string[] }) {
   /* topics and tactics are written with a keyboard's quotes, and drawn with printed ones */
   const [topic, line] = [curly(children), tip && curly(tip)];
   const most = [children, ...room].reduce((a, b) => (b.length > a.length ? b : a));
   return (
     <div style={{ flex: "none", padding: "min(10px, 1.2cqh) var(--gutter) 0" }}>
       <h1 className="topic" data-size={sizeOf(most)} data-boss={boss ? "" : undefined} data-long={long} data-quiet={quiet ? "" : undefined}><Room of={room.map(curly)}>{topic}</Room></h1>
-      {line ? <div className="tip" style={{ marginTop: "min(8px, 0.9cqh)" }}><Room of={tipRoom.map(curly)}>{line}</Room></div> : null}
+      {line || cut ? <div className="tip relative" data-cut={cut ? "" : undefined} style={{ marginTop: "min(8px, 0.9cqh)" }}>{line ? <Room of={tipRoom.map(curly)}>{line}</Room> : null}{cut}</div> : null}
     </div>
   );
 }
@@ -74,7 +74,7 @@ export function Minute({ seconds, end, goal, mark, live = false, late = false, w
   late?: boolean;
   /** in the clock's place */
   words?: ReactNode;
-  /** he has cut in: what he says, over the clock */
+  /** he has cut in: what he says, over the clock. With the camera on it is where the tip was (`Topic`). */
   cut?: ReactNode;
   /** them, where Demos stands, while the camera is on. It is always given where a recording can start, and drawn only when it is `selfShown`. */
   self?: ReactNode;

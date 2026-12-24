@@ -11,6 +11,7 @@ import type { PaywallAsk } from "@/components/Paywall";
 import { PermissionHelp } from "@/components/PermissionHelp";
 import type { DemosHandle } from "@/components/demos/Demos";
 import { comeFrom, crossTo, isCrossing, leaveAt } from "@/components/press/carry";
+import { byKeys } from "@/components/press/engine";
 import { still } from "@/components/press/still";
 import { Flow, FlowBar, Foot } from "@/components/press/Flow";
 import { Key } from "@/components/press/Key";
@@ -626,6 +627,15 @@ function RepScreen() {
     }, 0);
     return () => window.clearTimeout(t);
   }, [justNow]);
+  /* Come to with a keyboard, Record has it: Space already stops a recording, and could not start one. */
+  useEffect(() => {
+    if (!byKeys()) return;
+    const t = window.setTimeout(() => {
+      if (document.activeElement && document.activeElement !== document.body) return;
+      document.querySelector<HTMLButtonElement>('main button[data-record="start"]')?.focus({ preventScroll: true });
+    }, 700);
+    return () => window.clearTimeout(t);
+  }, []);
   /** Where the mic went before Stop (#412), on the wait's panel and the results. */
   const [lost, setLost] = useState<MicLost | null>(null);
   /** The address this session held, for a signed-out take's Sign in (`?email=`). */
@@ -2544,6 +2554,7 @@ function RepScreen() {
       quiet={topicNow !== ask.topic}
       room={[ask.topic]}
       tipRoom={tipRooms(readyTip, goal, config.maxSeconds)}
+      cut={cutIn && video ? <CutInPill line={cutIn} /> : null}
     >
       {topicNow}
     </Topic>
@@ -2617,7 +2628,7 @@ function RepScreen() {
                       </Said>
                     )
                     : warmCue && !warmupGone ? <Warmup cue={warmCue} onSkip={skipWarm} /> : null}
-                  cut={cutIn ? (video ? <CutInPill line={cutIn} /> : <CutIn line={cutIn} onTalk={setTalking} />) : null}
+                  cut={cutIn && !video ? <CutIn line={cutIn} onTalk={setTalking} /> : null}
                   self={<SelfView shown={live && video} frames={poseFrames} ring={ring} video={holdVideo} />}
                   selfShown={live && video}
                   holding={ring === "ok" && heldS >= HOLD_REVEAL_S ? heldS : 0}

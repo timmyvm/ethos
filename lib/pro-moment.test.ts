@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { PRO_MOMENT_DAYS, proMomentDue } from "./pro-moment";
 
@@ -45,4 +46,10 @@ describe("proMomentDue", () => {
   it("keeps the threshold at three days", () => {
     expect(PRO_MOMENT_DAYS).toBe(3);
   });
+});
+
+/* Shown is spent. On the web, where nothing is on sale yet, everybody's one offer went on a sheet that asks for an invite code; and after a boss it stood between winning and the gold. */
+it("is only made where there is something to buy, and never between a beaten boss and its gold", () => {
+  const flow = readFileSync("components/result/ResultFlow.tsx", "utf8");
+  expect(flow).toMatch(/const since = !bossWon && \["web", "app"\]\.includes\(priceHere\(isNativeApp\(\), process\.env\.NEXT_PUBLIC_CHECKOUT_OPEN === "1"\)\) && proMomentDue\(/);
 });

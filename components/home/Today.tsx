@@ -20,6 +20,7 @@ import { Overlay } from "@/components/ui/Overlay";
 import { TEST_COPY } from "@/content/tester";
 import { NAME_PAGE, resting } from "@/lib/account-gate";
 import { askAiConsent } from "@/lib/ai-consent";
+import { readOnboarding } from "@/lib/answers";
 import { bossCardTopic, takeThisWeek } from "@/lib/boss";
 import { askLine, betterWords, bossOpens, bossWords, dayOf, daysWords, failedWords, frozenWords, guestWords, headOf, hereWords, keptWords, lastSpokeOn, lessonWords, localDay, offlineWords, rowOf, spentWords, spokenOn, talkLabel, talkNow, waitingWords, type RowKind, type RowWords } from "@/lib/home";
 import { heldWords, keptHref, waitingAction, waitingState } from "@/lib/home-modes";
@@ -36,6 +37,7 @@ import { TOPICS, fitsPool, topicById } from "@/lib/topics";
 import { curly } from "@/lib/typeset";
 import { authHref, usePaywallReturn } from "@/lib/use-paywall-return";
 import { usePlan, usePriceDrop } from "@/lib/use-plan";
+import { firstRecordingHref, startsFor } from "@/lib/welcome-steps";
 import { LessonsSheet } from "./LessonsSheet";
 import { Row, RowWaiting } from "./Row";
 import { ShelfSheet, type GoldRecord } from "./ShelfSheet";
@@ -126,7 +128,14 @@ export function Today() {
   const [swap, setSwap] = useState(swapped);
   const asked = swap?.on === on ? swap.topic : null;
   const talk = useMemo(() => (life && now ? talkNow(life.next, spine!, now, { pool: me.pool, swap: asked }) : null), [life, spine, now, me.pool, asked]);
-  const topic = talk?.talk.topic ?? topicById(asked) ?? ANY;
+  /* Until they have talked, it is the one they picked at the end of the first run, for as long as they picked it. Somebody whose nerve went at the mic does not come back to something harder. */
+  const first = useMemo(() => {
+    const kept = none && !asked ? readOnboarding() : null;
+    if (!kept?.start) return null;
+    const pick = startsFor(kept.answers.goal)[kept.start], topic = topicById(pick.topic);
+    return topic ? { topic, seconds: pick.seconds, href: `${firstRecordingHref(kept.answers, kept.start)}&back=%2F` } : null;
+  }, [none, asked]);
+  const topic = first?.topic ?? talk?.talk.topic ?? topicById(asked) ?? ANY;
   const another = () => {
     playSound("tick");
     /* any of the 365 they have not been shown lately, and never the one they have just talked about */
@@ -152,7 +161,7 @@ export function Today() {
   const [carried] = useState(() => isCrossing("/"));
 
   /* ------------------------------------------------------------------ pressing it */
-  const href = talk?.href ?? repHref({ topic: topic.id, ready: true, back: "/" });
+  const href = first?.href ?? talk?.href ?? repHref({ topic: topic.id, ready: true, back: "/" });
   const [going, setGoing] = useState(false);
   useEffect(() => { if (known) router.prefetch(href); }, [known, href, router]);
   useEffect(() => {
@@ -247,13 +256,13 @@ export function Today() {
             {t.reading ? (
               <div aria-hidden="true"><span className="today-bar skeleton" style={{ width: 172, height: 14, marginBlock: 4 }} /><div className="today-topic"><span className="today-bar skeleton" style={{ width: "88%", height: "34%", marginTop: "4%" }} /><span className="today-bar skeleton" style={{ width: "56%", height: "34%", marginTop: "4%" }} /></div></div>
             ) : (
-              <><p className="tip">{askLine({ shape: topic.shape, spoken: resting() ? 0 : spoken, minutes: me.minutes, back: day === "back", swapped: asked !== null })}</p><Topic key={topic.id} fresh={asked !== null}>{curly(topic.prompt)}</Topic></>
+              <><p className="tip">{askLine({ shape: topic.shape, spoken: resting() ? 0 : spoken, minutes: me.minutes, back: day === "back", swapped: asked !== null, seconds: first?.seconds })}</p><Topic key={topic.id} fresh={asked !== null}>{curly(topic.prompt)}</Topic></>
             )}
           </div>
           <Key tone="plain" size="sq" aria-label="Another topic" disabled={t.reading} onClick={another}><SwapIcon /></Key>
         </div>
         <div className="rc-deck" data-gap-stage="" data-talk={t.reading ? undefined : href}>
-          <Disc grooves={grooves} gold={golds} pose={pose} rise={carried ? 150 : rise ? 320 : 0} settle={known && !none && !carried} reading={t.reading} unread={!known} going={going} label={t.reading ? "Loading your record" : talkLabel(curly(topic.prompt), topic.shape)} onPress={go} onGold={() => setSheet("shelf")}>
+          <Disc grooves={grooves} gold={golds} pose={pose} rise={carried ? 150 : rise ? 320 : 0} settle={known && !none && !carried} reading={t.reading} unread={!known} going={going} label={t.reading ? "Loading your record" : talkLabel(curly(topic.prompt), topic.shape, first?.seconds)} onPress={go} onGold={() => setSheet("shelf")}>
             <span><Mic /><span>Talk</span></span>
           </Disc>
         </div>
@@ -263,7 +272,7 @@ export function Today() {
       {sheet === "lessons" && life && said && now ? (
         <LessonsSheet
           life={life}
-          here={(id) => hereWords(said.rows.filter((r) => life.on.includes(r.id) && skillFor(r.lesson_id) === id), life.gold > 0)}
+          here={(id) => hereWords(said.rows.filter((r) => life.on.includes(r.id) && skillFor(r.lesson_id) === id), life.gold > 0, id)}
           hrefOf={(lesson) => talkNow({ lesson, practice: practiceOf(lesson, life.practices[lesson.id]), skill: lesson.trait, left: 0 }, spine!, now, { pool: me.pool, swap: asked }).href}
           /* the address is Today's own again at once, and nothing is asked of a server for it */
           onClose={() => { setSheet(null); if (window.location.search.includes("lessons")) window.history.replaceState(null, "", "/"); }}

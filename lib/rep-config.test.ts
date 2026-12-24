@@ -116,7 +116,7 @@ describe("resolveRepConfig", () => {
     expect(c.cutIns).toEqual([]);
     expect(c.xpMultiplier).toBe(BOSS_XP_BASE);
     expect(c.prompt.replace(/ /g, " ")).toBe(
-      "Notes are gone. 4 points, from memory. Wrong claims stated as fact cost more than saying you're unsure."
+      "Notes are gone. 4 points, from memory. Not sure of one? Say so: a wrong fact costs less accuracy that way."
     );
   });
 });

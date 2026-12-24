@@ -9,6 +9,7 @@ import {
   askHours,
   declined,
   deniedLine,
+  homeScreenSteps,
   firstScoredToday,
   markAnswered,
   markAsked,
@@ -148,9 +149,16 @@ describe("askHour", () => {
   });
 });
 
+const safari = (v: string) => `Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/${v} Mobile/15E148 Safari/604.1`;
+const [OLD, NEW] = [safari("18.5"), safari("26.2")];
+
 describe("the ask's words", () => {
+  it("send nobody to a button their iPhone does not show: from iOS 26 Safari's Share is in a menu", () => {
+    expect(homeScreenSteps(OLD)).toBe("tap Share, then Add to Home Screen.");
+    for (const v of ["26.0", "26.2", "27.1"]) expect(homeScreenSteps(safari(v)), v).toBe("open the menu beside the address, tap Share, then Add to Home Screen.");
+  });
   it("are short, calm, plain, and never a dash", () => {
-    const all = [ASK_COPY.fresh, ASK_COPY.remind, ASK_COPY.notNow, ASK_COPY.failed, ASK_COPY.retry, ASK_COPY.picker, ASK_COPY.install, ASK_COPY.installSteps, deniedLine(true), deniedLine(false)];
+    const all = [ASK_COPY.fresh, ASK_COPY.remind, ASK_COPY.notNow, ASK_COPY.failed, ASK_COPY.retry, ASK_COPY.picker, ASK_COPY.install, homeScreenSteps(OLD), homeScreenSteps(NEW), deniedLine(true), deniedLine(false)];
     for (const s of all) {
       expect(s).not.toMatch(/—|–/);
       expect(saysGym(s)).toBe(false);
@@ -158,7 +166,7 @@ describe("the ask's words", () => {
       expect(s).not.toMatch(/streak|don't lose|before it's gone|tonight/i);
     }
     // #430 review: ten words, the Home Screen named once (it was 16, at the glance's ceiling).
-    expect(`${ASK_COPY.install} ${ASK_COPY.installSteps}`).toBe("To get reminders, tap Share, then Add to Home Screen.");
+    expect(`${ASK_COPY.install} ${homeScreenSteps(OLD)}`).toBe("To get reminders, tap Share, then Add to Home Screen.");
     expect(deniedLine(true)).toMatch(/Settings, Notifications, Ethos/);
   });
 });
@@ -171,8 +179,8 @@ describe("the reminder's own page (app/settings/notifications)", () => {
     expect(src).toMatch(/\{there \? \(\s*<Section title="What time\?" look="reminder-hours"/);
     expect(src.match(/<Segmented\b/g)).toHaveLength(1);
   });
-  it("says when as surely as it is known, on the message and under the hours: the server has two hours to choose from, the phone has booked one", () => {
-    expect(src).toMatch(/when=\{rings === "server" \? span\(picked\) : hour\(notice\.at\)\}/);
+  it("says one hour on the message, the one that is in its words, and under the hours when it rings as surely as it is known: the server has two to choose from, the phone has booked one", () => {
+    expect(src).toMatch(/when=\{hour\(notice\.at\)\}/);
     expect(src).toMatch(/\{rings === "server" \? span\(picked\) : hour\(next\.at\.getHours\(\)\)\}/);
     expect(src).toMatch(/rings="phone"/);
   });

@@ -112,7 +112,7 @@ function fillersSay(m: RepMetrics, spoken?: readonly Word[] | null): string {
   const early = all.filter((f) => f.t < 15).length;
   if (s >= 40 && early >= 3 && early * 3 >= n * 2 && early < n) return `**${early} of them** came in the first 15 seconds.`;
   if (all[0].t > s / 2) return `**Not one ${one}** until ${clock(all[0].t)}.`;
-  return `First at **${clock(all[0].t)}**, last at **${clock(last.t)}**.`;
+  return `First ${one} at **${clock(all[0].t)}**, last at **${clock(last.t)}**.`;
 }
 
 function pausesSay(m: RepMetrics): string {
@@ -139,9 +139,9 @@ function restartsSay(m: RepMetrics): string {
 function paceSay(m: RepMetrics): string {
   const w = Math.round(m.wpm);
   const [lo, hi] = PACE_ZONE;
-  if (w > hi) return `**${w - hi} over** what’s easy to follow.\nThat’s a lot to keep up with.`;
-  if (w < lo) return `**${lo - w} under** what keeps people with you.\nThere’s room to speed up.`;
-  return `**${lo} to ${hi}** is easy to follow.\nNobody had to chase you.`;
+  if (w > hi) return `**${w - hi} words a minute too fast.**\nThat’s a lot to keep up with.`;
+  if (w < lo) return `**${lo - w} words a minute too slow.**\nThere’s room to speed up.`;
+  return `**${lo} to ${hi} words a minute** is easy to follow.\nNobody had to chase you.`;
 }
 
 /** The word said too often, or the vague one, with every time it was said. */

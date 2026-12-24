@@ -149,13 +149,22 @@ export const ASK_COPY = {
   failed: "That didn’t save.",
   retry: "Try again",
   install: "To get reminders,",
-  installSteps: "tap Share, then Add to Home Screen.",
   deniedIos: "Notifications are off for Ethos. Turn them on in Settings, Notifications, Ethos.",
   deniedBrowser: "Notifications are blocked for Ethos. Allow them in this browser’s site settings.",
   picker: "Reminder hour",
   /* his own words for yes, the introduction's */
   remind: "Go on then",
 } as const;
+
+/**
+ * How Safari puts a page on the Home Screen. From iOS 26 its Share is behind the menu
+ * beside the address, unless they have moved the address bar, and then it is in sight
+ * (Apple, "Bookmark a website in Safari on iPhone").
+ */
+export function homeScreenSteps(ua: string = typeof navigator === "undefined" ? "" : navigator.userAgent): string {
+  const version = Number(/\bVersion\/(\d+)/.exec(ua)?.[1] ?? 0);
+  return version && version < 26 ? "tap Share, then Add to Home Screen." : "open the menu beside the address, tap Share, then Add to Home Screen.";
+}
 
 export const deniedLine = (ios: boolean) => (ios ? ASK_COPY.deniedIos : ASK_COPY.deniedBrowser);
 

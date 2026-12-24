@@ -30,7 +30,7 @@ import { haptic } from "@/lib/haptics";
 import { isNativeApp } from "@/lib/native";
 import { readPrefs } from "@/lib/prefs";
 import { saveAccountHour } from "@/lib/reminder-account";
-import { ASK_COPY, askHour, askHours, askPlatform, askedOn, clearNotNow, declined, deniedLine, installTold, markAnswered, markAsked, markInstallTold, markNotNow, markSwitchedOff, markUnanswered, notificationState, reminderAsk, restUntil, settleUnanswered, type AskKind } from "@/lib/reminder-ask";
+import { ASK_COPY, askHour, askHours, askPlatform, askedOn, clearNotNow, declined, deniedLine, homeScreenSteps, installTold, markAnswered, markAsked, markInstallTold, markNotNow, markSwitchedOff, markUnanswered, notificationState, reminderAsk, restUntil, settleUnanswered, type AskKind } from "@/lib/reminder-ask";
 import { reminderCopy, type LastTake } from "@/lib/reminder-copy";
 import { armedHere, armInTap, readyRegistration, type ArmResult } from "@/lib/reminders";
 import type { Cue } from "@/lib/carried-cue";
@@ -124,8 +124,10 @@ export function ReminderAsk({ due, last, cue, busy = false, onDone }: { due: Rem
 
   const label = hourLabel(hour);
   if (!asks) {
-    const title = status === "saved" ? "That’s set" : status === "denied" ? "Notifications are off" : "Want a nudge tomorrow?";
-    const line = curly(status === "saved" ? `Tomorrow, ${label}. I’ll come and find you.` : status === "denied" ? `${rest(deniedLine(due.ios))} Then I can knock.` : `${ASK_COPY.installSteps[0].toUpperCase()}${ASK_COPY.installSteps.slice(1)} Then I can knock.`);
+    /* On an iPhone's browser there is nothing to say yes to here, so it is not asked. */
+    const title = status === "saved" ? "That’s set" : status === "denied" ? "Notifications are off" : "I can nudge you tomorrow";
+    const steps = homeScreenSteps();
+    const line = curly(status === "saved" ? `Tomorrow, ${label}. I’ll come and find you.` : status === "denied" ? `${rest(deniedLine(due.ios))} Then I can knock.` : `Only from your Home Screen. ${steps[0].toUpperCase()}${steps.slice(1)}`);
     return (
       <>
         <div data-reminder-ask={status} className="flex min-h-0 flex-1 flex-col overflow-y-auto" style={{ padding: `${TOP} var(--gutter) 18px` }}>

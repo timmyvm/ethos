@@ -15,6 +15,7 @@ import { BOSS_ASK_LINE, BOSS_NAME } from "./home-modes";
 import { DAILY_GRANT } from "./metering";
 import { isOnRecord, isWhole, lifeOf, markWord, skillOf, type Filed, type Life, type Said } from "./life";
 import { lastTopicOf, talkHref, talkOf, type Talk } from "./next-practice";
+import { landedPause, type MarkedPause } from "./pause-mark";
 import { BAND } from "./record";
 import type { TopicShape } from "./topics";
 
@@ -57,16 +58,18 @@ const isTask = (shape: TopicShape) => shape === "explain" || shape === "pitch";
  * What stands over the topic. Before they have spoken it asks; after, it says how
  * much of the minutes they said they would talk is done (lib/daily-goal.ts), and
  * asks for one more. Somebody back after a gap is met, and never told how long it
- * was. A topic they swapped to is a question again.
+ * was. A topic they swapped to is a question again. `seconds` is how long the first one
+ * they picked is, where that is not a minute (lib/welcome-steps.ts).
  */
-export function askLine({ shape, spoken = 0, minutes = 1, back = false, swapped = false }: { shape: TopicShape; spoken?: number; minutes?: number; back?: boolean; swapped?: boolean }): string {
+export function askLine({ shape, spoken = 0, minutes = 1, back = false, swapped = false, seconds = 60 }: { shape: TopicShape; spoken?: number; minutes?: number; back?: boolean; swapped?: boolean; seconds?: number }): string {
   if (spoken > 0 && !swapped) return spoken >= minutes * 60 - 2 ? "That’s today done. One more?" : `${clock(spoken)} of ${minutes}:00 today. One more?`;
   if (back && !swapped) return isTask(shape) ? "There you are. A minute to" : "There you are. A minute about";
-  return isTask(shape) ? "Take a minute to" : "Talk for a minute about";
+  return isTask(shape) ? `Take ${asLong(seconds)} to` : `Talk for ${asLong(seconds)} about`;
 }
+const asLong = (seconds: number) => (seconds < 60 ? `${seconds} seconds` : "a minute");
 
 /** What pressing the record does, for somebody who cannot see it. */
-export const talkLabel = (prompt: string, shape: TopicShape) => (isTask(shape) ? `Talk for a minute: ${prompt}` : `Talk for a minute about: ${prompt}`);
+export const talkLabel = (prompt: string, shape: TopicShape, seconds = 60) => (isTask(shape) ? `Talk for ${asLong(seconds)}: ${prompt}` : `Talk for ${asLong(seconds)} about: ${prompt}`);
 
 /* ------------------------------------------------------ the row under the record */
 
@@ -124,11 +127,24 @@ export function betterWords(newest: Said | null, first: Said | null, alone: bool
   return { title: `${n || "No"} ${markWord([newest, first], n)} ${alone ? "today" : "last time"}`, line: `${then} on day 1. ${SEE_ALL}` };
 }
 
-/** What there is of one skill on the record that is on: how many fillers, in how many recordings. `gold` when there are records behind it, whose recordings are not counted in this. */
-export function hereWords(here: readonly Said[], gold: boolean): string {
+/**
+ * What there is of one skill on the record that is on. Fillers count the fillers in it, and
+ * Pausing the clean pauses: ums have nothing to do with it. The other three
+ * are not counted from these rows, so they say how many recordings there are. `gold` when
+ * there are records behind it, whose recordings are not counted in this.
+ */
+export function hereWords(here: readonly Said[], gold: boolean, skill: TraitId): string {
   if (!here.length) return `Nothing ${gold ? "on this record" : "recorded here"} yet.`;
-  const n = here.reduce((k, r) => k + (r.fillers?.length ?? 0), 0);
-  return `${n || "No"} ${markWord(here, n)} in your ${here.length === 1 ? "one recording" : `${here.length} recordings`} ${gold ? "on this record" : "here"}.`;
+  const where = `in your ${here.length === 1 ? "one recording" : `${here.length} recordings`} ${gold ? "on this record" : "here"}.`;
+  if (skill === "fillers") {
+    const n = here.reduce((k, r) => k + (r.fillers?.length ?? 0), 0);
+    return `${n || "No"} ${markWord(here, n)} ${where}`;
+  }
+  if (skill === "pause") {
+    const n = here.reduce((k, r) => k + (r.pauses ?? []).filter((p) => landedPause(p as MarkedPause)).length, 0);
+    return `${n || "No"} clean ${n === 1 ? "pause" : "pauses"} ${where}`;
+  }
+  return `${here.length === 1 ? "One recording" : `${here.length} recordings`} ${gold ? "on this record" : "here"}.`;
 }
 
 /** A day off was used: which day it was matters less than that the run held. */

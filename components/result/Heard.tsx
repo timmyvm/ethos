@@ -104,7 +104,8 @@ export function Heard({ heard, pieces, cut, take, repId = null, better = null, p
         {proof ? (
           <section className="rise" style={{ marginTop: 22, "--i": 9 } as CSSProperties} data-say-token="">
             <Small>You said one you saved</Small>
-            <div className="flex items-start" style={{ gap: 12, justifyContent: "space-between" }}>
+            {/* over the reach of the link under it, which covered the foot of its play key */}
+            <div className="relative z-[1] flex items-start" style={{ gap: 12, justifyContent: "space-between" }}>
               <Big>“{curly(proof.say)}”</Big>
               {sound ? <HearKey moment={proof.moment} take={take} /> : <span className="tip" style={{ fontSize: 17 }}>{proof.moment.clock}</span>}
             </div>

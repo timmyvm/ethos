@@ -32,12 +32,12 @@ export function scoredToday(used: number): string {
 }
 
 /**
- * The same, as what is left, at the top of the recorder: "2 scored left today".
+ * The same, as what is left, at the top of the recorder: "2 scores left today".
  * There is nothing to add up before they talk, only whether this one gets a score.
  */
 export function scoredLeftToday(used: number): string {
   const left = DAILY_GRANT - Math.max(0, Math.min(DAILY_GRANT, Math.floor(used)));
-  return left ? `${left} scored left today` : "None scored left today";
+  return left ? `${left} ${left === 1 ? "score" : "scores"} left today` : "No scores left today";
 }
 
 /**

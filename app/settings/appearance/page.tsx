@@ -56,7 +56,7 @@ export default function AppearancePage() {
         }}
       />
 
-      <Section title="Accessibility" footer="Your phone’s own text size, contrast and motion settings count here too.">
+      <Section title="Accessibility" footer="Your device’s own text size, contrast and motion settings count here too.">
         {/* The size is read as the page loads, so the switch keeps the answer and loads the page again: the one path that is the same as opening the app (#451). */}
         {canGrow ? (
           <Toggle
@@ -97,9 +97,9 @@ export default function AppearancePage() {
 /** What Lite graphics says under it: what goes, and why it is on where the phone switched it on itself. The camera only where there is one to lose. */
 function liteNote(why: LiteWhy | null, camera: boolean): string {
   const what = camera ? "No video, and Demos holds still" : "Demos holds still";
-  if (why === "crash") return `On because Ethos closed by itself on this phone. ${what}.`;
-  if (why === "gpu") return `On because this phone’s graphics gave out. ${what}.`;
-  return `${what}, for phones that struggle.`;
+  if (why === "crash") return `On because Ethos closed by itself on this device. ${what}.`;
+  if (why === "gpu") return `On because this device’s graphics gave out. ${what}.`;
+  return `${what}, for devices that struggle.`;
 }
 
 const LIGHT = { ground: "#ffffff", ink: "#3a3633", line: "#e6e3e1" };

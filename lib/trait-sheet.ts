@@ -215,7 +215,7 @@ export function skillLine(key: SkillKey, rows: readonly RepRow[], dayOne: RepRow
 export const WORTH: Record<SkillKey, string> = {
   fillers: "Every um, uh and like is a gap you filled with sound instead of silence.",
   pause: "Pauses of a second or so, after a full sentence. It’s the clearest sign you meant it.",
-  repairs: "Sentences you left and began again another way. People hear one the way they hear an um.",
+  repairs: "Sentences you stopped and started again. They sound as unsure as an um does.",
   pace: `${PACE_ZONE.lo} to ${PACE_ZONE.hi} is easy to follow. Too fast and people miss the point, too slow and they stop listening.`,
   range: "Say the same phrase three times in a minute and that’s what people remember.",
   structure: "Whether the answer has a point, something to hold it up, and an ending.",

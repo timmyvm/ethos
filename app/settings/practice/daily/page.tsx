@@ -31,7 +31,7 @@ export default function DailyPage() {
           setMinutes(n);
         }}
       >
-        Today counts up to it. Stop short and nothing’s taken away.
+        Your minutes count up on Today. Stop short and nothing’s taken away.
       </AnswerPicker>
     </AskedPage>
   );

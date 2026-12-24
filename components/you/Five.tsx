@@ -17,7 +17,8 @@ import type { You } from "./useYou";
 
 /** The door to the four the coach judges, for somebody who does not have them: all four by name, in one row. */
 const FOUR = JUDGED.map((k, i) => (i ? skillName(k).toLowerCase() : skillName(k))).join(", ");
-const toneOf = (hue: SkillRow["hue"]) => (hue ? `var(--dot-${hue})` : "var(--ink-3)");
+/* The four that Premium shows have no colour on the record, so they are ink. Grey is what cannot be had. */
+const toneOf = (hue: SkillRow["hue"]) => (hue ? `var(--dot-${hue})` : "var(--ink)");
 
 /** Theirs have stood up once this visit, and are up from then on. */
 let stood = false;
@@ -46,7 +47,7 @@ export function Five({ you, onOpen, onPremium }: { you: You; onOpen: (key: Skill
   const up = useStood(rows !== null && ways !== null);
   return (
     <section aria-labelledby="your-five" className="mt-8" data-look="you-five">
-      <h2 id="your-five" className="section-head">Your five</h2>
+      <h2 id="your-five" className="section-head">Your skills</h2>
       <div className="mt-1.5" aria-busy={rows ? undefined : true}>
         {rows ? skillRows(premium === true ? [...FIVE, ...JUDGED] : FIVE, rows, dayOne, ways === "failed" ? null : ways).map((r) => <Row key={r.key} row={r} up={up} onOpen={onOpen} />) : FIVE.map((key) => <RowComing key={key} skill={key} />)}
         {rows && premium === false ? (
@@ -88,7 +89,7 @@ const RowComing = ({ skill }: { skill: SkillKey }) => (
 export function FiveToCome() {
   return (
     <section aria-labelledby="your-five" className="mt-8" data-look="you-none">
-      <h2 id="your-five" className="section-head">Your five</h2>
+      <h2 id="your-five" className="section-head">Your skills</h2>
       <p className="mt-1 text-body text-ink-2">Talk once and each of these gets a number.</p>
       <ul role="list" className="mt-2">
         {FIVE.map((key) => (

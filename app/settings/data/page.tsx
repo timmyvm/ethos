@@ -320,7 +320,7 @@ export default function DataPage() {
       {asking === "withdraw" ? (
         <Confirm
           title="Ethos will ask again"
-          goes="Your yes. The next thing you record waits on this phone until you give it again."
+          goes="Your yes. The next thing you record waits on this device until you give it again."
           stays="Every recording and score you have."
           action="Withdraw consent"
           keep="Keep scoring"

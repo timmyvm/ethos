@@ -5,6 +5,7 @@ import { Coming } from "@/components/press/Coming";
 import { useId, useLayoutEffect, useRef, useState, type ReactElement, type ReactNode } from "react";
 import { Key } from "@/components/press/Key";
 import { Chevron, Tick } from "@/components/press/icons";
+import { useSecondTap } from "@/components/press/second-tap";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { TapTick } from "@/components/ui/TapTick";
 
@@ -56,11 +57,12 @@ function Words({ label, value, note }: { label: ReactNode; value?: ReactNode; no
 
 /** A row that takes you to another page. `value` is what that page holds, so nobody has to open it to know. `off` is that it is no use just now, and what would change that. */
 export function LinkRow({ href, label, note, value, external = false, off, look }: { href: string; label: ReactNode; note?: ReactNode; /** words, a drawn unknown (components/ui/Unknown.tsx), or null while it is read */ value?: string | null | ReactElement; /** out of the app: a mail, a site */ external?: boolean; off?: ReactNode; look?: string }) {
+  const second = useSecondTap();
   if (off) return <button type="button" aria-disabled="true" className="go-row" data-look={look}><Words label={label} note={off} /></button>;
   const inner = <><Words label={label} value={value} note={note} /><Chevron className="flex-none" /></>;
   return external
     ? <a href={href} className="go-row" data-look={look}>{inner}</a>
-    : <Link href={href} className="go-row" data-look={look}>{inner}<Coming /></Link>;
+    : <Link href={href} className="go-row" data-look={look} onClick={(e) => { if (second(e)) e.preventDefault(); }}>{inner}<Coming /></Link>;
 }
 
 /**

@@ -22,7 +22,7 @@ import {
 } from "@/lib/native-reminders";
 import { DEFAULT_PREFS, readPrefs, writePrefs, type Prefs } from "@/lib/prefs";
 import { saveAccountHour } from "@/lib/reminder-account";
-import { ASK_COPY, askHours, askPlatform, deniedLine, markSwitchedOff } from "@/lib/reminder-ask";
+import { ASK_COPY, askHours, askPlatform, deniedLine, homeScreenSteps, markSwitchedOff } from "@/lib/reminder-ask";
 import { lastTake, titleFor } from "@/lib/reminder-copy";
 import {
   armInTap,
@@ -116,7 +116,7 @@ function Ringing({ on, busy, cannot, failed, prefs, onHour, rings, next, test }:
     <main className={PAGE_CLASS}>
       <ScreenHeader title="Reminder" back={{ href: "/settings", label: "Settings" }} />
 
-      {notice === null ? null : <div className="mt-4 min-h-[91px]">{notice ? <Notice title={notice.title} body={notice.body} when={rings === "server" ? span(picked) : hour(notice.at)} /> : null}</div>}
+      {notice === null ? null : <div className="mt-4 min-h-[91px]">{notice ? <Notice title={notice.title} body={notice.body} when={hour(notice.at)} /> : null}</div>}
 
       <div className="mt-3">
         <Toggle label="Daily reminder" note="One a day, if you haven’t talked yet." on={awake ? on : null} busy={busy} disabled={!!cannot} onChange={(v) => { if (v) setOpened(true); onHour(v ? picked : null); }} />
@@ -347,7 +347,7 @@ function InABrowser() {
   const lapsed = granted && byServer && tierRead && tier !== "push";
   const unread = hour !== null && (perm === null || (granted && byServer && !tierRead));
   const on = arm === "saving" ? was : unread ? null : hour !== null && granted && !lapsed && (arm === "idle" || was);
-  const noWay = plat.ios && !plat.standalone && !app ? <>{ASK_COPY.install} {ASK_COPY.installSteps} Then open Ethos from there.</> : noNotificationsNote(app);
+  const noWay = plat.ios && !plat.standalone && !app ? <>{ASK_COPY.install} {homeScreenSteps()} Then open Ethos from there.</> : noNotificationsNote(app);
 
   /* Off is an answer the results respect (markSwitchedOff). */
   function setHour(h: number | null) {

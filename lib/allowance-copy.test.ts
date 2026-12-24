@@ -68,7 +68,7 @@ describe("the free allowance in words (#514)", () => {
   });
 
   it("counts down to none at the top of the recorder, never past either end", () => {
-    expect([0, 1, 2, 3, 7, -1].map(scoredLeftToday)).toEqual(["3 scored left today", "2 scored left today", "1 scored left today", "None scored left today", "None scored left today", "3 scored left today"]);
+    expect([0, 1, 2, 3, 7, -1].map(scoredLeftToday)).toEqual(["3 scores left today", "2 scores left today", "1 score left today", "No scores left today", "No scores left today", "3 scores left today"]);
   });
 
   it("follows the copy rules: no dash, no rep, no full stop on a door", () => {

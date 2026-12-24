@@ -12,7 +12,7 @@ import { skillOf } from "@/lib/life";
 import { workingLine, withFocus } from "@/lib/settings-index";
 import { ASKS } from "@/lib/welcome-steps";
 
-const ART: Record<PainId, ReactNode> = { fillers: art.um, rushing: art.rush, trailing: art.trail, freezing: art.freeze, flat: art.flat, rambling: art.ramble };
+const ART: Record<PainId, ReactNode> = { fillers: art.um, rushing: art.rush, trailing: art.trail, freezing: art.freeze, flat: art.twice, rambling: art.ramble };
 /* What somebody notices, and at the right end the skill it is: that is what the record is cut for. */
 const OPTIONS: Option[] = PAINS.map((p) => ({ id: p.id, label: p.label, aside: skillOf(p.trait).name, art: ART[p.id] }));
 

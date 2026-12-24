@@ -76,7 +76,7 @@ export default function ChangeEmailPage() {
           </p>
           <p role={error ? "alert" : undefined} className={`mt-3 text-body text-pretty ${error ? "text-bad-ink" : "text-ink-2"}`}>{error ?? sent.note ?? LINK_LASTS}</p>
         </div>
-        <OnKey pose="speak" size={HIS} className="mt-auto pt-6">
+        <OnKey pose="speak" size={HIS} className="him-if-room mt-auto pt-6">
           <KeyLink href="/settings/account">Back to Account</KeyLink>
           <Key tone="quiet" className="mt-2" disabled={left > 0} busy={busy} onClick={() => void again()}><Counting left={left}>Send it again</Counting></Key>
         </OnKey>

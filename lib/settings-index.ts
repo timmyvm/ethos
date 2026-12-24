@@ -131,8 +131,8 @@ export function workingLine(picked: string | null, on: { name: string; left: num
   if (!on) return picked ? `Your record goes to ${picked}.` : null;
   if (!picked) return `You’re on ${on.name}: your numbers picked it. Say what you notice and that goes next.`;
   /* a number never parts from what it counts */
-  const more = `${on.left}\u00a0more`;
-  return picked === on.name ? `You’re on ${on.name}, with ${more} to finish its ring.` : `You’re on ${on.name} until its ring is done, ${more}. ${picked} is next.`;
+  const more = `${on.left}\u00a0more ${on.left === 1 ? "recording" : "recordings"}`;
+  return picked === on.name ? `You’re on ${on.name}, with ${more} to finish it.` : `${more} on ${on.name}, then ${picked}.`;
 }
 
 /** The theme's row: the word on its segment. */

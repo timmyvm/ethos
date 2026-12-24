@@ -67,8 +67,8 @@ describe("what the index's rows say", () => {
 
   it("says what a pick does, and never promises it before the skill they are on is finished (lib/life.ts)", () => {
     const on = { name: "Fillers", left: 4 };
-    expect(workingLine("Fillers", on)).toBe("You’re on Fillers, with 4\u00a0more to finish its ring.");
-    expect(workingLine("Pace", on)).toBe("You’re on Fillers until its ring is done, 4\u00a0more. Pace is next.");
+    expect(workingLine("Fillers", on)).toBe("You’re on Fillers, with 4\u00a0more recordings to finish it.");
+    expect(workingLine("Pace", on)).toBe("4\u00a0more recordings on Fillers, then Pace.");
     expect(workingLine(null, on)).toMatch(/^You’re on Fillers: your numbers picked it\./);
     // Their recordings not read yet: what they picked, or nothing at all.
     expect(workingLine("Pace", null)).toBe("Your record goes to Pace.");

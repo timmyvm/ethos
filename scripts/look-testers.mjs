@@ -5,7 +5,7 @@
  *
  *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local \
  *   NEXT_PUBLIC_SUPABASE_ANON_KEY=anon npx next dev -p 3123
- *   node scripts/look-testers.mjs after                 # docs/look/testers/
+ *   node scripts/look-testers.mjs after                 # /tmp/look-testers/, or LOOK_OUT
  *   node scripts/look-testers.mjs after consent results  # a subset
  *   LOOK_WIDTH=320 LOOK_THEMES=light node scripts/look-testers.mjs after consent results
  *
@@ -28,6 +28,8 @@
  * and walk there first. /api/tester is answered here as the route
  * would: 1234 right, anything else wrong, and no code only for a tester
  * agreeing again; /api/tester/collect takes every batch.
+ *
+ * It leaves with 1 when a screen could not be reached, or a page threw or said an error.
  */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
 import { mkdirSync } from "node:fs";
@@ -44,7 +46,7 @@ import {
 
 const [, , TAG = "after", ...ONLY] = process.argv;
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
-const OUT = (process.env.LOOK_OUT ?? new URL("../docs/look/testers/", import.meta.url).pathname).replace(/\/?$/, "/");
+const OUT = (process.env.LOOK_OUT ?? "/tmp/look-testers/").replace(/\/?$/, "/");
 mkdirSync(OUT, { recursive: true });
 const WIDTH = Number(process.env.LOOK_WIDTH ?? 390) || 390;
 /* LOOK_HEIGHT: a short phone (667 an iPhone SE, 568 the 320 one, 664 a
@@ -55,6 +57,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** The returning account's id: a uuid, so its tester number reads "0B5E 7A21". */
 const RETURNING_ID = "0b5e7a21-6c3d-4f8e-8a1b-2d9c4e6f7a10";
 const want = (name) => ONLY.length === 0 || ONLY.includes(name);
+let bad = 0;
+const wrong = (...said) => { bad++; console.log(...said); };
 
 /* LOOK_AUDIO: a WAV the fake microphone plays, so a take's wave has a
    voice's shape rather than the default device's once-a-second beep. */
@@ -72,6 +76,7 @@ async function context(theme, { returning = true, hint = false, asked = 0 } = {}
     colorScheme: theme, serviceWorkers: "block",
   });
   await ctx.route("http://supabase.local/**", supabase);
+  await ctx.route("**/_vercel/**", (route) => route.fulfill({ contentType: "text/javascript", body: "" }));
   await ctx.route("**/api/analyze", async (route) => { await sleep(600); await route.fulfill(json(analyze)); });
   await ctx.route("**/api/push", (route) => route.fulfill(json({ ok: true })));
   await ctx.route("**/api/tester/collect", collectRoute);
@@ -119,8 +124,9 @@ async function context(theme, { returning = true, hint = false, asked = 0 } = {}
       await sleep(2500);
     }
   };
-  page.on("pageerror", (e) => console.log("PAGEERROR", page.url(), e.message.slice(0, 160)));
-  page.on("console", (m) => { if (m.type() === "error" && !/CERT_AUTHORITY/.test(m.text())) console.log("CONSOLE", page.url(), m.text().slice(0, 200)); });
+  page.on("pageerror", (e) => wrong("PAGEERROR", page.url(), e.message.slice(0, 160)));
+  /* an answer that is refused on purpose is a line in the console, and says nothing about the page */
+  page.on("console", (m) => { if (m.type() === "error" && !/CERT_AUTHORITY|Failed to load resource/.test(m.text())) wrong("CONSOLE", page.url(), m.text().slice(0, 200)); });
   return { ctx, page };
 }
 
@@ -133,7 +139,7 @@ async function shootTheme(theme) {
   };
   const step = async (names, fn) => {
     if (!names.some(want)) return;
-    try { await fn(); } catch (e) { console.log("STEP-FAILED", theme, names[0], String(e.message ?? e).split("\n").slice(0, 6).join(" / ")); }
+    try { await fn(); } catch (e) { wrong("STEP-FAILED", theme, names[0], String(e.message ?? e).split("\n").slice(0, 6).join(" / ")); }
   };
 
   // From the code to testing: code, consent, joined.
@@ -258,7 +264,8 @@ async function shootTheme(theme) {
   const results = async (page) => {
     await page.goto(`${BASE}/rep?lesson=h4`);
     await page.waitForSelector('button[data-record="start"]', { timeout: 20000 });
-    await page.click('button[data-record="start"]', { force: true });
+    // pressed before the page has woken, it does nothing
+    for (let k = 0; k < 9 && !(await page.$('button[data-record="stop"]')); k++) { await page.evaluate(() => document.querySelector('button[data-record="start"]')?.click()); await sleep(900); }
     await page.waitForSelector('button[aria-label="Stop and score this recording"]');
     await sleep(2500);
     await page.click('button[aria-label="Stop and score this recording"]', { force: true });
@@ -302,6 +309,7 @@ async function shootTheme(theme) {
       const { ctx, page } = await context(theme);
       await results(page);
       if (o.tester) await toQuestion(page, o.felt ?? "Okay");
+      else { await page.mouse.click(WIDTH / 2, 14); await up(page); }
       if (o.pick) {
         await page.getByRole("radio", { name: o.pick, exact: true }).click();
         await sleep(500);
@@ -387,12 +395,14 @@ async function shootTheme(theme) {
   });
 }
 
-/** The way on, once it can be pressed: the last thing to come on every screen after a recording. */
+/** The way on can be pressed: the last thing to come on every screen after a recording, so all of it is there. */
+const up = (page) => page.waitForFunction(() => { const k = document.querySelector("main[data-results] .shelf .key"); return !!k && k.getAttribute("aria-disabled") !== "true" && getComputedStyle(k).visibility !== "hidden"; }, null, { timeout: 15000 }).catch(() => {});
 const onward = async (page) => {
-  await page.waitForFunction(() => { const k = document.querySelector("main[data-results] .shelf .key"); return !!k && k.getAttribute("aria-disabled") !== "true" && getComputedStyle(k).visibility !== "hidden"; }, null, { timeout: 15000 }).catch(() => {});
+  await up(page);
   await page.locator("main[data-results] .shelf .key").first().click();
   await sleep(700);
 };
 for (const theme of (process.env.LOOK_THEMES ?? "light,dark").split(",")) await shootTheme(theme);
 await browser.close();
-console.log(`done → ${OUT}`);
+console.log(`done → ${OUT}${bad ? `, ${bad} to look into` : ""}`);
+process.exit(bad ? 1 : 0);

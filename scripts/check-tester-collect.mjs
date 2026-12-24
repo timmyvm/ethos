@@ -8,7 +8,7 @@
  *   PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs \
  *     node scripts/check-tester-collect.mjs        # BASE or LOOK_BASE for another server
  *
- * Five phones, against the mocked Supabase of scripts/look-fixtures.mjs:
+ * Eight phones, against the mocked Supabase of scripts/look-fixtures.mjs:
  *   1. a non-tester: the open reads no testers row and sends nothing;
  *   2. a device that once held a tester but whose account is not one:
  *      one read, the hint goes, nothing sent;
@@ -69,7 +69,7 @@ const wire = [];
    page that is unloading (a full navigation, Phone 4's goto) never reaches
    Playwright's route or its request event, though it does leave the phone:
    a logging proxy in front of the server received the one Phone 4 sends
-   from /lessons, with both screens and the Lessons tap in it. Read back
+   from its second tab, with both screens and the tap on the bar in it. Read back
    with `drain` while the tab is still open. */
 const mirrored = [];
 const drain = async (page) => {
@@ -259,8 +259,8 @@ const sentCount = () => Math.max(testerMode.collected.length, wire.length, mirro
   await page.goto(`${BASE}/`);
   await page.waitForSelector("main h1", { timeout: 30000 });
   await sleep(2500);
-  await page.getByRole("link", { name: "Lessons" }).first().click();
-  await page.waitForURL(/\/lessons$/, { timeout: 15000 });
+  await page.getByRole("link", { name: "Games", exact: true }).first().click();
+  await page.waitForURL(/\/games$/, { timeout: 15000 });
   await sleep(1500);
   // A typed note: the field is the tester's, never collected.
   await page.goto(`${BASE}/rep/rep-3?from=check`);
@@ -290,10 +290,10 @@ const sentCount = () => Math.max(testerMode.collected.length, wire.length, mirro
   const device = all.find((e) => e.kind === "device");
   check("a device snapshot on the open", !!device && typeof device.data?.ua === "string" && device.data?.screen_w > 0 && typeof device.data?.tz === "string" && typeof device.data?.home_screen === "boolean", JSON.stringify(device?.data ?? {}).slice(0, 160));
   const screens = all.filter((e) => e.name === "screen");
-  check("time on each screen, by path", screens.some((e) => e.screen === "/" && e.ms > 1000) && screens.some((e) => e.screen === "/lessons" && e.ms > 500), screens.map((e) => `${e.screen}:${e.ms}`).join(" "));
+  check("time on each screen, by path", screens.some((e) => e.screen === "/" && e.ms > 1000) && screens.some((e) => e.screen === "/games" && e.ms > 500), screens.map((e) => `${e.screen}:${e.ms}`).join(" "));
   check("no screen keeps its query", all.every((e) => !e.screen || !e.screen.includes("?")));
   const taps = all.filter((e) => e.name === "tap");
-  check("taps by the control's name", taps.some((t) => t.label === "Lessons") && taps.some((t) => t.label === "Too high"), taps.map((t) => t.label).join(" | "));
+  check("taps by the control's name", taps.some((t) => t.label === "Games") && taps.some((t) => t.label === "Too high"), taps.map((t) => t.label).join(" | "));
   check("shown and hidden", all.some((e) => e.name === "hidden") && all.some((e) => e.name === "shown"));
   const err = all.find((e) => e.kind === "error");
   check("an error with its screen and what was on screen", !!err && /probe/.test(err.data?.message ?? "") && err.screen?.startsWith("/rep/") && (err.data?.before ?? []).some((b) => b.label === "Too high"), JSON.stringify(err ?? {}).slice(0, 200));
@@ -409,8 +409,17 @@ const sentCount = () => Math.max(testerMode.collected.length, wire.length, mirro
   await ctx.addInitScript((n) => localStorage.setItem("ethos.tester.sent", n), ID.replace(/-/g, "").slice(0, 8).toUpperCase());
   await page.goto(`${BASE}/`);
   await page.waitForSelector("main h1", { timeout: 30000 });
-  await page.getByText("The test is over, and Timothy will message you about the chat.").waitFor({ timeout: 20000 }).catch(() => {});
-  check("after the test, Today says it is over", (await page.getByText("The test is over, and Timothy will message you about the chat.").count()) === 1);
+  const row = page.locator('[data-row="test"]');
+  await row.waitFor({ timeout: 20000 }).catch(() => {});
+  const said = (await row.innerText().catch(() => "")).replace(/\s+/g, " ").trim();
+  check("after the test, Today says it is over", said === "The test is over See your 14 days", said);
+  await sleep(700);
+  await row.click();
+  const end = page.locator("[role='dialog'] [data-test]").getByText("The test is over, and Timothy will message you about the chat.");
+  await end.waitFor({ timeout: 15000 }).catch(() => {});
+  check("…and opens on what comes next", (await end.count()) === 1);
+  await page.keyboard.press("Escape");
+  await page.waitForSelector("[role='dialog']", { state: "detached", timeout: 8000 });
   await page.getByRole("link", { name: "You", exact: true }).first().click();
   await page.waitForURL(/\/you$/, { timeout: 15000 });
   await sleep(1500);

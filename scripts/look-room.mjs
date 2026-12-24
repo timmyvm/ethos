@@ -6,6 +6,9 @@
  *   node scripts/look-room.mjs                                393x852 and 320x568, a sheet of each
  *   node scripts/look-room.mjs --size 430x932 --theme dark --dir /somewhere
  *   node scripts/look-room.mjs --denied | --reduce
+ *
+ * Pictures: --dir (LOOK_OUT, else /tmp/look-room/). It leaves with 1 when the page threw
+ * or said an error, or a beat of the scene never came.
  */
 import { mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -16,7 +19,7 @@ import { writeRoomWavs } from "./room-wavs.mjs";
 const argv = process.argv.slice(2);
 const has = (name) => argv.includes(`--${name}`);
 const opt = (name, fallback) => { const i = argv.indexOf(`--${name}`); return i < 0 ? fallback : argv[i + 1]; };
-const DIR = String(opt("dir", new URL("../docs/look/room/", import.meta.url).pathname)).replace(/\/?$/, "/");
+const DIR = String(opt("dir", process.env.LOOK_OUT ?? "/tmp/look-room/")).replace(/\/?$/, "/");
 const SIZES = opt("size", "393x852,320x568").split(",").map((s) => s.split("x").map(Number));
 const THEMES = opt("theme", "light,dark").split(",");
 mkdirSync(DIR, { recursive: true });
@@ -25,6 +28,7 @@ const { chromium } = await playwright();
 const browser = await chromium.launch({ args: [...LAUNCH.args, `--use-file-for-fake-audio-capture=${wavs.speaking}`] });
 const WALKED = JSON.stringify({ answers: { ageBand: "18_24", goal: "sharper", pains: ["fillers"], level: "some" }, step: 14, done: true, start: "easy", walk: 4 });
 
+let bad = 0;
 async function play({ w, h, theme }) {
   const { context, page, said } = await phone(browser, { w, h, theme, fresh: true, reduce: has("reduce"), set: { "ethos.welcomed": "x", "ethos.onboarding": WALKED } });
   if (has("denied")) await context.addInitScript(() => { navigator.mediaDevices.getUserMedia = async () => { throw new DOMException("denied", "NotAllowedError"); }; });
@@ -68,7 +72,7 @@ async function play({ w, h, theme }) {
   await until(() => [...document.querySelectorAll("[data-room-ending] .key")].some((b) => b.textContent === "Go again" && b.getAttribute("aria-disabled") !== "true"));
   await sleep(300);
   await shot("8-ending");
-  for (const s of new Set(said)) console.log(`  ${s}`);
+  for (const s of new Set(said)) { bad++; console.log(`  ${s}`); }
   await context.close();
   return shots;
 }
@@ -84,3 +88,4 @@ for (const [w, h] of SIZES) for (const theme of THEMES) {
   console.log(sheet);
 }
 await browser.close();
+process.exit(bad ? 1 : 0);

@@ -14,7 +14,7 @@
  */
 import { mkdirSync } from "node:fs";
 import * as F from "./look-fixtures.mjs";
-import { LAUNCH, phone, playwright, sheet, sleep, wake } from "./phone.mjs";
+import { BASE, LAUNCH, phone, playwright, sheet, sleep, wake } from "./phone.mjs";
 
 const argv = process.argv.slice(2);
 const flag = (name, d) => { const i = argv.indexOf(`--${name}`); if (i < 0) return d; const v = argv[i + 1]; argv.splice(i, 2); return v; };
@@ -25,6 +25,8 @@ mkdirSync(DIR, { recursive: true });
 
 const KEY = ".shelf .key[data-tone='go']";
 const go = (page, path, ready) => wake(page, path, [], ready);
+/** To a page that is meant to be caught reading. `go` waits for every bone to have gone, and by then the page has given up on the read and says so (lib/load.ts READ_TIMEOUT_MS). */
+const reading = async (page, path) => { await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" }); await page.waitForFunction(() => Object.keys(document.querySelector("main") ?? {}).some((k) => k.startsWith("__react")), null, { timeout: 30000 }); };
 /** The key at the foot, once it is up. */
 const next = async (page) => { await page.waitForFunction((k) => { const b = document.querySelector(k); return b && !b.getAttribute("aria-disabled"); }, KEY, { timeout: 15000 }); await page.locator(KEY).click(); };
 const reps = (context, how) => context.route("**/rest/v1/reps**", how);
@@ -37,7 +39,7 @@ const paces = (...wpm) => () => { F.repsMode.rows = F.lifeRows(wpm.length, "now"
 /** The newest of three, with three words in it. */
 const short = () => { const rows = F.lifeRows(3, "now"); const last = rows.reduce((a, b) => (a.created_at > b.created_at ? a : b)); F.repsMode.rows = rows.map((r) => (r === last ? { ...r, transcript: "one two three", word_count: 3 } : r)); };
 
-const lesson = (id, o = {}) => async ({ page, context, shot }) => { life(o.life); if (o.reps) await reps(context, o.reps); await go(page, `/lessons/${id}`, o.reps ? "[data-practice]" : "a[data-practice]"); await sleep(o.wait ?? 1400); if (o.then) await o.then(page); await shot(); };
+const lesson = (id, o = {}) => async ({ page, context, shot }) => { life(o.life); if (o.reps) await reps(context, o.reps); if (o.reps === never) await reading(page, `/lessons/${id}`); else await go(page, `/lessons/${id}`, o.reps ? "[data-practice]" : "a[data-practice]"); await sleep(o.wait ?? 1400); if (o.then) await o.then(page); await shot(); };
 /** `pick`: which of the two they say it was. The second is the better one. */
 const skill = (id, pick = 1) => async ({ page, shot }) => {
   life(); await go(page, `/practice/${id}`, "[data-skill-step=what]"); await sleep(2600); await shot("what");
@@ -45,7 +47,7 @@ const skill = (id, pick = 1) => async ({ page, shot }) => {
   await page.locator(`[data-telling="${pick}"]`).click(); await sleep(1300); await shot(pick ? "right" : "other");
   await next(page); await page.waitForSelector("[data-skill-step=how]"); await sleep(2200); await shot("how");
 };
-const after = (id, o = {}) => async ({ page, context, shot }) => { if (o.set) o.set(); else life(o.life); if (o.reps) await reps(context, o.reps); await go(page, `/practice/${id}?done=1`, o.reps ? "[data-skill-step=after]" : ".skill-after .tip"); await sleep(o.wait ?? 2400); await shot(); };
+const after = (id, o = {}) => async ({ page, context, shot }) => { if (o.set) o.set(); else life(o.life); if (o.reps) await reps(context, o.reps); if (o.reps === never) await reading(page, `/practice/${id}?done=1`); else await go(page, `/practice/${id}?done=1`, o.reps ? "[data-skill-step=after]" : ".skill-after .tip"); await sleep(o.wait ?? 2400); await shot(); };
 
 const SCENES = {
   "lesson-new": lesson("the-cold-open", { life: 0 }),

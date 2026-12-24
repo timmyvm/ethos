@@ -4,9 +4,9 @@
  * that makes a browser look like a returning user, and a scored
  * recording for the results screen.
  *
- * Extracted so `scripts/look.mjs` (the camera) and `scripts/strip.mjs`
- * (the frame strips) photograph the SAME app. Two copies of a fixture
- * set is two apps, and the second one drifts.
+ * Extracted so every camera (`scripts/peek.mjs`, and each area's own) and
+ * every gate looks at the SAME app. Two copies of a fixture set is two
+ * apps, and the second one drifts.
  */
 
 // ---- Fixtures: three weeks of practice ------------------------------------
@@ -187,7 +187,7 @@ const xp_events = reps.map((r, i) => ({ amount: 40 + (i % 3) * 15, created_at: r
  * off (no choice: the initial); another shop pose id is bought instead, at
  * its catalog price, and worn.
  *
- *   LOOK_POSE=none node scripts/look.mjs after-bare you
+ *   LOOK_POSE=none node scripts/peek.mjs /you
  */
 export const POSE = process.env.LOOK_POSE ?? "pose_speaking";
 const POSE_PRICE = { pose_speaking: 8, pose_workout: 8, pose_celebrate: 12 };
@@ -234,12 +234,12 @@ const profile = { display_name: "Timothy", premium: false, premium_until: null, 
  *   lapsed              a plan Stripe ended an hour ago whose Premium
  *                       clear has not landed: premium on to the backstop
  *   month1              month 1, as the checkout return lands
- *   drop4               month 4 starting today (the price drop; seed
- *                       LOOK_SEEN=3 so this device last saw month 3)
+ *   drop4               month 4 starting today (the price drop; "3" in
+ *                       ethos.ladder.seen is a device that last saw month 3)
  *
  * The billing API's cancel and resume move the row (billingApiRoute), so
  * a camera walking the manage sheet sees the next state; `resetPlan()`
- * puts it back, and look.mjs calls it for each theme.
+ * puts it back, and every phone begins with it (scripts/phone.mjs).
  */
 export const PLAN_NAME = process.env.LOOK_PLAN ?? "free";
 /* Period ends are Melbourne's calendar (MY, MM, MD, at the top), at
@@ -293,8 +293,6 @@ export function resetPlan(name = PLAN_NAME) {
   profile.premium_until = plan.premium && plan.billing ? until : null;
 }
 resetPlan();
-/** LOOK_SEEN, the last ladder month this device celebrated (ethos.ladder.seen), or null. */
-export const SEEN = process.env.LOOK_SEEN ?? null;
 const streaks = { freezes_equipped: 1 };
 const streak_freezes = [{ used_on: dateOnly(11) }];
 
@@ -322,7 +320,7 @@ const json = (body, status = 200) => ({ status, headers: { ...cors, "Content-Typ
  * in. No recordings, no XP, no coins, no lexicon, no freezes; the
  * profile (the name typed in the introduction) and the plan stay.
  *
- *   LOOK_FRESH=1 node scripts/look.mjs before-fresh today lessons
+ *   LOOK_FRESH=1 node scripts/peek.mjs / /games
  */
 export const FRESH = process.env.LOOK_FRESH === "1";
 const TABLES = FRESH
@@ -620,7 +618,7 @@ export const TODAY_REP = {
  * in lib/games.ts) at 09:12 today, so the free tile reads as spent;
  * gamesMode.hostileUsed files this week's Hostile Q&A take.
  *
- *   LOOK_GAMES=1 node scripts/look.mjs after practice
+ *   LOOK_GAMES=1 node scripts/peek.mjs /games
  */
 export const gamesMode = { on: process.env.LOOK_GAMES === "1", playedToday: false, hostileUsed: false };
 
@@ -920,7 +918,7 @@ export async function billingApiRoute(route) {
  * pose (D52, lib/rewards `celebrates`) has a shot. Without it the
  * recording is two stars, three over the last, under the best, and
  * Demos speaks.
- *   LOOK_BEST=1 node scripts/look.mjs best rep-results
+ *   LOOK_BEST=1 node scripts/look-testers.mjs best results-plain
  */
 export const BEST = process.env.LOOK_BEST === "1";
 /*

@@ -1,8 +1,9 @@
 /**
  * Today in every state it has (components/home/Today.tsx): the record on any day of
  * somebody's life, everything that can take the row under it, the two sheets, the page
- * before its reads have come and when they do not, and the way from it to the recorder and
- * home again with time held (`talk-*`, `home-*`: how many ms in).
+ * before its reads have come and when they do not, the way in over it (`way-in`, and as it
+ * lifts), the page as the server sends it, and the way from it to the recorder and home
+ * again with time held (`talk-*`, `home-*`: how many ms in).
  *
  *   node scripts/look-today.mjs                              all of it, light, 393x852, one sheet of pictures
  *   node scripts/look-today.mjs day12 lessons --theme light,dark
@@ -10,7 +11,8 @@
  *   node scripts/look-today.mjs --list                       the names
  *   --dir <folder>  --out <name>  --cols 6  --reduce (less motion)  --desk (a mouse and no insets)
  *
- * One page at a time, and a page the dev server was still building is taken again.
+ * One page at a time, and a page the dev server was still building is taken again. It leaves
+ * with 1 when a state could not be reached, or a page threw, scrolled or was wider than the phone.
  */
 import { mkdirSync, readFileSync } from "node:fs";
 import { at, crossed, hold, holdable } from "./carried.mjs";
@@ -39,6 +41,13 @@ const shelf = async (page) => { await page.evaluate(() => document.querySelector
 const into = (sel, path, ms) => async (page) => { await hold(page); await page.locator(sel).first().click(); if (!(await crossed(page, path))) throw new Error("a plain change of page"); await at(page, ms); };
 const talk = (ms) => ({ life: 12, run: into("button.rc-disc", "/rep", ms), wait: 0 });
 const home = (ms) => ({ life: 12, run: async (page) => { await page.locator("button.rc-disc").click(); await page.waitForSelector("[data-record=start]", { timeout: 40000 }); await sleep(1200); await into(".key[data-under=not-now]", "/", ms)(page); }, wait: 0 });
+/** The way in waits for the letters (components/SplashLift.tsx), and here they are held until it has had its picture. */
+function heldUp() { let go; const held = new Promise((r) => { go = r; }), fonts = document.fonts, real = fonts.ready; window.__lift = go; Object.defineProperty(fonts, "ready", { configurable: true, get: () => Promise.all([real, held]).then(() => fonts) }); }
+const wayIn = (lifts) => ({ life: 12, path: "/?splash", still: true, first: heldUp, wait: 0, run: async (page) => {
+  const said = await page.waitForFunction(() => { const bars = [...document.querySelectorAll('html[data-splash="on"] .splash .line > i')]; return bars.length > 0 && bars.every((b) => b.getAnimations().every((a) => a.playState === "finished")); }, null, { timeout: 2400, polling: 16 }).then(() => true, () => false);
+  if (!said) throw new Error("the way in had gone before its line was said");
+  if (lifts) { await page.evaluate(() => window.__lift()); await page.waitForSelector('html[data-splash="out"]', { timeout: 5000 }); await sleep(40); }
+} });
 /** something already on the phone, then Today */
 const after = (seed, more) => ({ seed, more });
 
@@ -78,6 +87,7 @@ const STATES = {
   "boss-day": { life: 12, spoke: "3", clock: "monday" },
   /* said Later on "Put your name on it", so they may look (lib/account-gate.ts) */
   guest: { life: 1, spoke: "today", anon: true, set: { "ethos.first.scored": "2026-12-01T00:00:00Z", "ethos.first.later": "2026-12-01T00:00:00Z", "ethos.onboarding": JSON.stringify({ answers: { ageBand: "18_24", pains: ["fillers"] }, step: 9, done: true, synced: true }) } },
+  "way-in": wayIn(false), "way-in-lifts": wayIn(true), "as-sent": { life: 12, still: true, asleep: true, wait: 900 },
   "talk-0": talk(0), "talk-80": talk(80), "talk-200": talk(200), "home-0": home(0), "home-80": home(80), "home-200": home(200),
   "a-tester": { life: 5, tester: true, clock: "test" }, "a-tester-asked": { life: 5, tester: true, clock: "test", run: lessons, wait: 1400 },
 };
@@ -90,6 +100,7 @@ let browser = await chromium.launch(LAUNCH);
 /* a machine short of memory shuts one down between pages */
 const alive = async () => { if (!browser.isConnected()) browser = await chromium.launch(LAUNCH); return browser; };
 const files = [];
+let bad = 0;
 
 async function take(name, [w, h], theme) {
   const s = STATES[name];
@@ -106,14 +117,16 @@ async function take(name, [w, h], theme) {
     await settle(context);
     await holdable(context);
     for (const [glob, how] of Object.entries(s.routes ?? {})) await context.route(glob, how);
+    if (s.first) await context.addInitScript(s.first);
+    if (s.asleep) await context.route("**/_next/static/chunks/**", (r) => (r.request().resourceType() === "script" ? r.abort() : r.fallback()));
     if (s.anon) await context.route("http://supabase.local/auth/v1/user*", (r) => r.fulfill(json({ ...session.user, is_anonymous: true })));
     if (clock) await page.clock.install({ time: clock });
     if (s.seed) await seeded(page, async (p) => { await s.seed(p); if (s.session) await p.evaluate((o) => Object.entries(o).forEach(([k, v]) => sessionStorage.setItem(k, v)), s.session); });
     if (s.still) await page.goto(`${BASE}${s.path ?? "/"}`, { waitUntil: "domcontentloaded", timeout: 60000 });
     else await arrive(page, s.path ?? "/", said);
     if (s.twice) { await sleep(1200); for (const [glob, how] of Object.entries(s.twice)) await context.route(glob, how); await arrive(page, "/", said); }
-    await awake(page);
-    await sleep(500);
+    if (!s.asleep) await awake(page);
+    if (!s.first) await sleep(500);
     await s.run?.(page, context);
     await s.more?.(page, context);
     await sleep(s.wait ?? 700);
@@ -130,7 +143,8 @@ async function take(name, [w, h], theme) {
 for (const size of SIZES) for (const theme of THEMES) for (const name of wanted) {
   let got;
   for (let go = 0; go < 4; go++) { got = await take(name, size, theme); if (!got.again) break; forgetChunks(); await sleep(4000); }
-  for (const s of got.said) console.log(`${name} ${size.join("x")} ${theme}: ${s.slice(0, 240)}`);
+  /* an answer refused on purpose is an HTTP line, and says nothing about the page */
+  for (const s of got.said) { if (!/^HTTP/.test(s)) bad++; console.log(`${name} ${size.join("x")} ${theme}: ${s.slice(0, 240)}`); }
   files.push(got.file);
 }
 const cols = Math.min(COLS, files.length);
@@ -139,4 +153,5 @@ await sheet.setContent(`<body style="margin:0;padding:8px;background:#5a5860;dis
 await sheet.waitForTimeout(200);
 await sheet.screenshot({ path: `${DIR}${OUT}.png`, fullPage: true });
 await browser.close();
-console.log(`${DIR}${OUT}.png  (${files.length} pictures)`);
+console.log(`${DIR}${OUT}.png  (${files.length} pictures${bad ? `, ${bad} to look into` : ""})`);
+process.exit(bad ? 1 : 0);

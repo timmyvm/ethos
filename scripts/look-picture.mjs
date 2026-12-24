@@ -1,216 +1,105 @@
 /**
- * One picture, photographed (#488): every place a picture of the person
- * shows, in each state the picture can be in, so a before and an after
- * line up surface by surface.
+ * The one picture of a person (#488, lib/picture.ts), in every state it can be in and
+ * everywhere it is worn: the coin on You and the sheet it opens, the six in Settings'
+ * Profile, and the Shop's row for the one they bought. Side by side, both themes.
  *
- *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local NEXT_PUBLIC_SUPABASE_ANON_KEY=anon \
- *     NEXT_DIST_DIR=.next-build npx next build
- *   NEXT_DIST_DIR=.next-build npx next start -p 3911
- *   LOOK_BASE=http://localhost:3911 node scripts/look-picture.mjs after
- *   LOOK_BASE=... node scripts/look-picture.mjs after photo you profile   (scenes and screens)
+ *   npx next dev -p 3123      (as scripts/peek.mjs says)
+ *   node scripts/look-picture.mjs                        all of it, 393x852
+ *   node scripts/look-picture.mjs photo both --size 320x568,430x932 --theme dark --dir /tmp/x
  *
- * Scenes (the account's stored choice, `profiles.equipped_pose`, and
- * whether the avatars bucket holds a photo; the speaking pose is bought
- * in every scene, scripts/look-fixtures.mjs):
- *   photo    the photo chosen, and a photo kept
- *   pose     the speaking pose chosen, no photo
- *   neither  nothing chosen, no photo: the fallback
- *   hello    Demos's hello chosen, no photo (the fallback that was not taken)
- *   both     the speaking pose chosen over a kept photo
+ *   photo    a photo of theirs, chosen
+ *   pose     the speaking pose, which they own in all of these, and no photo
+ *   neither  nothing chosen and no photo: their initial
+ *   hello    his hello, which everybody has
+ *   both     the speaking pose chosen, with a photo kept behind it
  *
- * Screens: you (the picture and the name, then its sheet on an `after`), profile (Settings'
- * Profile, its Picture tiles), shop (a pose's row).
- *
- * Shots: LOOK_OUT (default docs/look/picture/) as
- * <tag>-<scene>-<screen>-<w>x<h>-<theme>.png, the viewport, and the same
- * name ending -clip.png: the picture's own surface, cut out, for the
- * side-by-side sheets. LOOK_SIZES defaults to 390x844 and 320x568 in
- * light and dark.
+ * It leaves with 1 where the picture on You is not the one picked on its own sheet, in
+ * Profile and in the Shop, where something is wider than the phone, or a page threw.
+ * What goes wrong with a photo, and what the Shop does, is scripts/look-you.mjs.
  */
-import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
 import sharp from "sharp";
-const require = createRequire(import.meta.url);
-const { chromium } = process.env.PLAYWRIGHT_MODULE ? await import(process.env.PLAYWRIGHT_MODULE) : require("playwright");
-const F = await import("./look-fixtures.mjs");
+import * as F from "./look-fixtures.mjs";
+import { LAUNCH, phone, playwright, sheet, sleep, wake } from "./phone.mjs";
 
-const [, , TAG = "after", ...ONLY] = process.argv;
-const SCENES = ["photo", "pose", "neither", "hello", "both"];
-const SCREENS = ["you", "profile", "shop"];
-const scenes = ONLY.filter((o) => SCENES.includes(o));
-const screens = ONLY.filter((o) => SCREENS.includes(o));
-const BASE = process.env.LOOK_BASE ?? "http://localhost:3911";
-const OUT = (process.env.LOOK_OUT ?? new URL("../docs/look/picture/", import.meta.url).pathname).replace(/\/?$/, "/");
-const SIZES = (process.env.LOOK_SIZES ?? "390x844-light,390x844-dark,320x568-light,320x568-dark").split(",").map((s) => {
-  const [wh, theme] = s.split("-");
-  const [w, h] = wh.split("x").map(Number);
-  return { w, h, theme, name: s };
-});
-/** LOOK_STRIP=1: on You's sheet, pick another picture and shoot 0, 80, 160, 240 and 400ms. */
-const STRIP = process.env.LOOK_STRIP === "1";
-mkdirSync(OUT, { recursive: true });
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const argv = process.argv.slice(2);
+const flag = (name, d) => { const i = argv.indexOf(`--${name}`); return i < 0 ? d : argv.splice(i, 2)[1]; };
+const DIR = String(flag("dir", process.env.LOOK_OUT ?? "/tmp/look-picture")).replace(/\/?$/, "/");
+const SIZES = String(flag("size", "393x852")).split(",").map((s) => s.split("x").map(Number));
+const THEMES = String(flag("theme", "light,dark")).split(",");
+mkdirSync(DIR, { recursive: true });
 
-/*
- * A photo someone might pick: a dusk over hills, drawn here so the
- * camera needs no file and so it can never be mistaken for Demos (the
- * app's own icon, his head, was the photo in #485's camera).
- */
-const PHOTO = await sharp(
-  Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256">
-    <defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#2b4a7a"/><stop offset="0.55" stop-color="#e98a5d"/><stop offset="1" stop-color="#f6c58a"/>
-    </linearGradient></defs>
-    <rect width="256" height="256" fill="url(#s)"/>
-    <circle cx="170" cy="150" r="34" fill="#ffe2a8"/>
-    <path d="M0 190 Q60 150 120 180 T256 170 V256 H0Z" fill="#3a2f45"/>
-    <path d="M0 220 Q80 190 160 215 T256 205 V256 H0Z" fill="#231c2e"/>
-  </svg>`)
-)
-  .jpeg({ quality: 88 })
-  .toBuffer();
-
-/** What each scene stores and keeps. */
-const SCENE = {
-  photo: { choice: "photo", photo: true },
-  pose: { choice: "pose_speaking", photo: false },
-  neither: { choice: null, photo: false },
-  hello: { choice: "hello", photo: false },
-  both: { choice: "pose_speaking", photo: true },
+/** choice is what the account has stored; row, the choice that has to be picked; kind, what the coin has to draw. */
+const SCENES = {
+  photo: { choice: "photo", photo: true, row: "photo", kind: "photo" },
+  pose: { choice: "pose_speaking", photo: false, row: "pose_speaking", kind: "pose" },
+  neither: { choice: null, photo: false, row: "initial", kind: "initial" },
+  hello: { choice: "hello", photo: false, row: "hello", kind: "pose" },
+  both: { choice: "pose_speaking", photo: true, row: "pose_speaking", kind: "pose" },
 };
+const names = argv.length ? argv : Object.keys(SCENES);
+for (const n of names) if (!SCENES[n]) { console.log(`no scene ${n}: ${Object.keys(SCENES).join(" ")}`); process.exit(1); }
 
-/** Each screen: where it is, what says it has drawn, and the part cut out for the sheets. */
-const SCREEN = {
-  you: { path: "/you", ready: '[data-look="avatar"]', part: ".you-who" },
-  profile: { path: "/settings/profile", ready: "main h1", part: '[data-look="picture-section"]' },
-  shop: { path: "/shop", ready: "main .thing", part: '[data-item="pose_speaking"]' },
-};
+/* A photo somebody might pick: a dusk over hills, drawn here so it needs no file and can never be mistaken for him. */
+const PHOTO = await sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256">
+  <defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2b4a7a"/><stop offset="0.55" stop-color="#e98a5d"/><stop offset="1" stop-color="#f6c58a"/></linearGradient></defs>
+  <rect width="256" height="256" fill="url(#s)"/><circle cx="170" cy="150" r="34" fill="#ffe2a8"/>
+  <path d="M0 190 Q60 150 120 180 T256 170 V256 H0Z" fill="#3a2f45"/><path d="M0 220 Q80 190 160 215 T256 205 V256 H0Z" fill="#231c2e"/>
+</svg>`)).jpeg({ quality: 88 }).toBuffer();
+const LINK = "http://supabase.local/storage/v1/object/sign/avatars/u1/1.jpg?token=look";
 
-const browser = await chromium.launch({ args: ["--font-render-hinting=none"] });
-let problems = 0;
+const { chromium } = await playwright();
+const browser = await chromium.launch(LAUNCH);
+const shots = [];
+let bad = 0;
+const ok = (what, good, detail = "") => { if (!good) bad++; console.log(`${good ? "PASS" : "FAIL"}  ${what}${detail && !good ? `  (${detail})` : ""}`); };
 
-for (const size of SIZES) {
-  for (const sceneName of SCENES) {
-    if (scenes.length && !scenes.includes(sceneName)) continue;
-    const scene = SCENE[sceneName];
-    const avatar = { has: scene.photo };
-    F.resetPlan("free");
-    F.profile.equipped_pose = scene.choice;
-    F.profile.display_name = "Timothy";
-    const context = await browser.newContext({
-      viewport: { width: size.w, height: size.h }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
-      locale: "en-AU", timezoneId: "Australia/Melbourne", colorScheme: size.theme, serviceWorkers: "block",
-    });
-    await context.route("http://supabase.local/**", F.supabaseRoute);
-    // Registered after the mock, so these answer first (Playwright runs the newest match).
-    await context.route("http://supabase.local/rest/v1/profiles**", (route) => {
-      const method = route.request().method();
-      if (method === "GET") return route.fulfill(F.json(F.profile));
-      const body = route.request().postDataJSON?.() ?? {};
-      if (body && "equipped_pose" in body) F.profile.equipped_pose = body.equipped_pose;
-      return route.fulfill(F.json([F.profile], 201));
-    });
-    await context.route("http://supabase.local/storage/v1/**", (route) =>
-      route.fulfill({ status: 200, headers: { ...F.cors, "Content-Type": "image/jpeg" }, body: PHOTO })
-    );
-    await context.route("**/api/avatar", (route) => {
-      const method = route.request().method();
-      if (method === "GET") {
-        return avatar.has
-          ? route.fulfill(F.json({ url: "http://supabase.local/storage/v1/object/sign/avatars/u1/1.jpg?token=look" }))
-          : route.fulfill(F.json({ none: true }, 404));
-      }
-      if (method === "DELETE") {
-        avatar.has = false;
-        return route.fulfill(F.json({ ok: true }));
-      }
-      avatar.has = true;
-      return route.fulfill(F.json({ url: "http://supabase.local/storage/v1/object/sign/avatars/u1/2.jpg?token=look" }));
-    });
-    await context.route("**/api/billing/*", F.billingApiRoute);
-    await context.route("**/api/tester/collect", F.collectRoute);
-    await context.addInitScript(F.seed, { theme: size.theme, session: F.session, pose: scene.choice });
-    await context.addInitScript(() => {
-      const css = document.createElement("style");
-      css.textContent = "nextjs-portal{display:none!important}";
-      document.addEventListener("DOMContentLoaded", () => document.head.appendChild(css));
-    });
-    const page = await context.newPage();
-    page.on("pageerror", (e) => {
-      problems++;
-      console.log("PAGEERROR", page.url(), e.message.slice(0, 160));
-    });
-
-    for (const screenName of SCREENS) {
-      if (screens.length && !screens.includes(screenName)) continue;
-      const s = SCREEN[screenName];
-      const file = (beat = "") => `${OUT}${TAG}-${sceneName}-${screenName}${beat}-${size.name}`;
-      try {
-        await page.goto(`${BASE}${s.path}`, { waitUntil: "networkidle" });
-        await page.waitForSelector(s.ready, { timeout: 20000 });
-        await page.waitForFunction(() => document.querySelectorAll("main .skeleton").length === 0, null, { timeout: 8000 }).catch(() => {});
-        await sleep(1200);
-        await page.screenshot({ path: `${file()}.png` });
-        const part = page.locator(s.part).first();
-        if ((await part.count()) > 0) {
-          await part.scrollIntoViewIfNeeded();
-          await sleep(300);
-          await part.screenshot({ path: `${file()}-clip.png` });
-        } else {
-          problems++;
-          console.log("NO PART", screenName, sceneName, size.name);
-        }
-        const sideways = await page.evaluate(() => document.scrollingElement.scrollWidth > innerWidth);
-        if (sideways) {
-          problems++;
-          console.log("SCROLLS SIDEWAYS", screenName, sceneName, size.name);
-        }
-        console.log(`shot  ${sceneName} ${screenName} ${size.name}`);
-        // You's coin opens the picture's choices: shoot the sheet too.
-        if (screenName === "you" && TAG !== "before") {
-          await page.evaluate(() => window.scrollTo(0, 0));
-          const coin = page.locator('main [data-look="avatar"]').first();
-          if ((await coin.count()) > 0) {
-            await coin.click();
-            const sheet = await page.waitForSelector('[role="dialog"]', { timeout: 4000 }).catch(() => null);
-            await sleep(800);
-            if (sheet) {
-              await page.screenshot({ path: `${file("-sheet")}.png` });
-              console.log(`shot  ${sceneName} you-sheet ${size.name}`);
-              if (STRIP) {
-                /* The motion strip (DESIGN's look loop): the frame before
-                   the tap, then 80, 160, 240 and 400ms after another is
-                   picked, the sheet leaving and the coin under it. */
-                const row = page.locator('[role="dialog"] [role="radio"][aria-checked="false"]').first();
-                await page.screenshot({ path: `${file("-strip-0")}.png` });
-                const t0 = Date.now();
-                await row.click();
-                for (const ms of [80, 160, 240, 400]) {
-                  await sleep(Math.max(0, ms - (Date.now() - t0)));
-                  await page.screenshot({ path: `${file(`-strip-${ms}`)}.png` });
-                }
-                console.log(`strip ${sceneName} you ${size.name}`);
-                await sleep(600);
-              } else {
-                await page.keyboard.press("Escape");
-                await sleep(600);
-              }
-            } else {
-              console.log("NO SHEET", sceneName, size.name);
-            }
-          }
-        }
-      } catch (e) {
-        problems++;
-        console.log("FAIL", sceneName, screenName, size.name, e.message.slice(0, 200));
-      }
-    }
-    await context.close();
-  }
+async function run(name, w, h, theme) {
+  const s = SCENES[name], at = `${name} ${w}x${h} ${theme}`;
+  F.profile.equipped_pose = s.choice;
+  const { context, page, said } = await phone(browser, { w, h, theme, set: { "ethos.prefs": JSON.stringify({ theme, reducedMotion: false, pose: s.choice, skipIntros: true, haptics: false }) } });
+  await context.route("http://supabase.local/storage/v1/**", (r) => r.fulfill({ status: 200, headers: { ...F.cors, "Content-Type": "image/jpeg" }, body: PHOTO }));
+  await context.route("**/api/avatar", (r) => r.fulfill(s.photo ? F.json({ url: LINK }) : F.json({ none: true }, 404)));
+  const shot = async (what) => {
+    const file = `${DIR}${name}-${what}-${w}x${h}-${theme}.png`;
+    await page.screenshot({ path: file });
+    shots.push({ file, name: `${name}, ${what} ${w} ${theme}` });
+    const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    if (wide > 0) ok(`${at}: ${what} is no wider than the phone`, false, `${wide} over`);
+  };
+  const picked = () => page.locator("[data-picture-row][aria-checked=true]").evaluateAll((all) => all.map((el) => el.dataset.pictureRow).join());
+  try {
+    await wake(page, "/you", said, "[data-look=avatar] [data-picture]:not([data-picture=unknown])");
+    await sleep(900);
+    const kind = await page.locator("[data-look=avatar] [data-picture]").getAttribute("data-picture");
+    const seen = s.kind !== "photo" || (await page.locator("[data-look=avatar] img").evaluate((i) => i.naturalWidth > 0 && getComputedStyle(i).opacity === "1"));
+    await shot("you");
+    await page.locator("[data-look=avatar]").click();
+    await page.waitForSelector("[data-look=picture-sheet]", { timeout: 9000 });
+    await sleep(900);
+    const onSheet = await picked();
+    await shot("sheet");
+    await wake(page, "/settings/profile", said, "[data-look=picture-section] [data-picture-row][aria-checked=true]");
+    await page.locator("[data-look=picture-section]").evaluate((el) => window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - 70));
+    await sleep(900);
+    const inProfile = await picked();
+    await shot("profile");
+    await wake(page, "/shop", said, "[data-item=pose_speaking][data-state]:not([data-state=unread])");
+    await page.locator("[data-item=pose_speaking]").evaluate((el) => el.scrollIntoView({ block: "center" }));
+    await sleep(900);
+    const inShop = await page.locator("[data-item=pose_speaking]").getAttribute("data-state");
+    await shot("shop");
+    ok(`${at}: the coin on You draws it, and it is the one picked on its sheet, in Profile and in the Shop`,
+      kind === s.kind && seen && onSheet === s.row && inProfile === s.row && inShop === (s.row === "pose_speaking" ? "worn" : "wear"),
+      JSON.stringify({ kind, seen, onSheet, inProfile, inShop }));
+  } catch (e) { ok(`${at}: every page came`, false, e.message.split("\n")[0]); await shot("stuck").catch(() => {}); }
+  for (const x of new Set(said)) if (/^THREW/.test(x)) ok(`${at}: nothing threw`, false, x);
+  await context.close();
 }
-await browser.close();
+for (const [w, h] of SIZES) for (const theme of THEMES) for (const name of names) await run(name, w, h, theme);
 F.profile.equipped_pose = F.POSE_PREF;
-if (problems) {
-  console.log(`${problems} problem(s)`);
-  process.exitCode = 1;
-}
+
+await sheet(browser, shots, `${DIR}picture.png`, 8);
+await browser.close();
+console.log(`${DIR}picture.png  (${shots.length} pictures)\n${bad ? `${bad} to fix` : "every check passed"}`);
+process.exit(bad ? 1 : 0);

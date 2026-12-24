@@ -170,7 +170,7 @@ if (want("half")) {
   await pickedUp(app.page, true);
   ok("half: the link opened and no more, the app asks for the password itself", (await hears(app.page, /Pick a password/)) && at(app.page) === "/auth/reset?first=1&next=%2F", at(app.page));
   await picks(app.page, PASSWORD);
-  ok("half: picked there, it is theirs, and there is nowhere else to go", (await hears(app.page, /It's yours/)) && /Sign in with sam@example\.com on any phone, and your 612 is there\./.test(await says(app.page)) && (await key(app.page).textContent()) === "On to Today", await says(app.page));
+  ok("half: picked there, it is theirs, and there is nowhere else to go", (await hears(app.page, /It's yours/)) && /Sign in with sam@example\.com on any (?:phone|device), and your 612 is there\./.test(await says(app.page)) && (await key(app.page).textContent()) === "On to Today", await says(app.page));
   await picks(safari.page, "another one");
   ok("half: Safari's own page is signed out by that, and says its password was not saved", await hears(safari.page, /You're signed out here So that password wasn't saved/), await says(safari.page));
   ok("half: and it was not", server.users.get("sam").password === PASSWORD);
@@ -252,7 +252,7 @@ if (want("tab")) {
   await picks(second, PASSWORD);
   ok("tab: picked in another tab of the same browser, it is theirs there", (await hears(second, /It's yours/)) && (await key(second).textContent()) === "On to Today");
   await pickedUp(web.page);
-  ok("tab: and here, where it said to check the inbox", (await hears(web.page, /It's yours/)) && /Sign in with sam@example\.com on any phone, and your 612 is there\./.test(await says(web.page)), await says(web.page));
+  ok("tab: and here, where it said to check the inbox", (await hears(web.page, /It's yours/)) && /Sign in with sam@example\.com on any (?:phone|device), and your 612 is there\./.test(await says(web.page)), await says(web.page));
   await web.context.close();
 }
 

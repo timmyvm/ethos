@@ -43,7 +43,8 @@ const subscribe = async (page) => { await at(page, look("paywall-terms")); await
 const restore = async (page) => { await at(page, look("paywall-terms")); await page.locator(`${SHEET} button`, { hasText: /^Restore$/ }).first().click({ timeout: 6000 }); };
 const said = async (page) => { await at(page, look("paywall-store-line")); };
 const start = async (page) => { await at(page, SHEET); await page.locator(`${SHEET} button`, { hasText: /^Start at/ }).first().click({ timeout: 6000 }); };
-const month = (n) => async (page) => { await at(page, SHEET); const box = await page.locator(`${SHEET} [role="slider"] [data-month="${n}"]`).boundingBox(); await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); await sleep(700); };
+/** On a short phone the line is further down the sheet: pressed where it was, the press was the key's under it, and the sheet had gone. */
+const month = (n) => async (page) => { await at(page, SHEET); const bar = page.locator(`${SHEET} [role="slider"] [data-month="${n}"]`); await bar.scrollIntoViewIfNeeded(); await sleep(300); const box = await bar.boundingBox(); await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2); await page.waitForSelector(`${SHEET} [role="slider"][aria-valuenow="${n}"]`, { timeout: 4000 }); await sleep(700); };
 const code = (words) => async (page) => { await at(page, SHEET); await page.locator(`${SHEET} button`, { hasText: /^I have an? (invite )?code/ }).last().click({ timeout: 6000 }); await at(page, "#premium-code"); if (words) await page.locator("#premium-code").fill(words); };
 const redeem = (words) => async (page) => { await code(words)(page); await page.locator(`${SHEET} button`, { hasText: /^Unlock$/ }).click({ timeout: 6000 }); await sleep(1000); };
 const question = (which) => async (page) => { await at(page, look("paywall-terms")); const row = page.locator(`${look(`paywall-q-${which}`)} button`).first(); await row.scrollIntoViewIfNeeded(); await row.click({ timeout: 6000 }); await sleep(500); await row.evaluate((el) => el.closest("li").scrollIntoView({ block: "center" })); };
@@ -205,7 +206,7 @@ async function shoot(name, w, h, theme, again = 1) {
   if (!went) missed++;
   await page.screenshot({ path: `${DIR}${file}.png` }).catch(() => {});
   shots.push({ file, name, w, h, theme });
-  for (const x of [...new Set(heard)].filter((x) => !/api\/avatar|HTTP 404 .*redeem|HTTP 502 .*billing/.test(x))) console.log(`${name} ${w}x${h} ${theme}: ${x}`);
+  for (const x of [...new Set(heard)].filter((x) => !/api\/avatar|HTTP 404 .*redeem|HTTP \d+ .*api\/billing/.test(x))) console.log(`${name} ${w}x${h} ${theme}: ${x}`);
   await context.close();
 }
 /* The plan the mock answers with is one for the whole script, so scenes go one at a time. The two themes of one go together, unless it changes the plan. */

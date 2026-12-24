@@ -78,9 +78,13 @@ if (wants("unknown")) {
   const { context, page } = await phone(browser);
   const wire = { how: "hold" };
   await context.route("**/rest/v1/reps**", async (r) => { if (wire.how === "hold") return new Promise(() => {}); if (wire.how === "fail") return r.fulfill({ status: 500, contentType: "application/json", body: "{}" }); return r.fallback(); });
-  await go(page, "/lessons/closed-mouth", "main h1"); await sleep(900);
+  /* not through `wake`, which waits for every bone to go: by then the page has given up on the read (lib/load.ts READ_TIMEOUT_MS) */
+  await page.goto(`${BASE}/lessons/closed-mouth`, { waitUntil: "domcontentloaded" });
+  await page.waitForFunction(() => Object.keys(document.querySelector("main") ?? {}).some((k) => k.startsWith("__react")), null, { timeout: 30000 });
+  await sleep(900);
   const held = await lessonAt(page);
   ok("while it is read nothing is done, nothing is next and nothing can be pressed", held.practices.every((p) => !p.done && !p.href && !/done|next/.test(p.said)) && !held.key.href && !held.alert, JSON.stringify(held));
+  ok("and one that nobody ever answers is given up on, and it says so", await page.waitForSelector("main [role=alert]", { timeout: 12000 }).then(() => true, () => false));
   wire.how = "fail";
   await go(page, "/lessons/closed-mouth", "main [role=alert]"); await sleep(300);
   const lost = await lessonAt(page);

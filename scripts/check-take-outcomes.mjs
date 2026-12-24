@@ -321,8 +321,8 @@ const LEG = {
     ok(`${at}: and it is scored all the same`, await scored(page));
     return it;
   },
-  async "count-2"(at, theme) { return count(at, theme, 1, "2 scored left today"); },
-  async "count-0"(at, theme) { return count(at, theme, 3, "None scored left today", "Scores are back at midnight. This one still counts"); },
+  async "count-2"(at, theme) { return count(at, theme, 1, "2 scores left today"); },
+  async "count-0"(at, theme) { return count(at, theme, 3, "No scores left today", "Scores are back at midnight. This one still counts"); },
   async "count-premium"(at, theme) {
     const it = await start(theme, { set: used(3), init: (c) => c.route("http://supabase.local/rest/v1/profiles**", (r) => r.request().method() === "GET" ? r.fulfill(F.json(/object/.test(r.request().headers().accept ?? "") ? { ...F.profile, premium: true } : [{ ...F.profile, premium: true }])) : r.fallback()) });
     const r = await read(it.page);
@@ -500,16 +500,16 @@ const LEG = {
   },
   async behind(at, theme) {
     const it = await start(theme, { set: used(0), answer: json(200, { ...F.analyzeBody, repId: "rep-live", judged: { ran: true, unlimited: false, remaining: 2, capped: false, counted: true } }) }); const { page, wire } = it;
-    ok(`${at}: three to begin with`, (await read(page)).left === "3 scored left today", (await read(page)).left);
+    ok(`${at}: three to begin with`, (await read(page)).left === "3 scores left today", (await read(page)).left);
     await page.evaluate(async () => {
       const db = await new Promise((res, rej) => { const r = indexedDB.open("ethos-outbox", 1); r.onupgradeneeded = () => r.result.createObjectStore("reps", { keyPath: "id" }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
       const t = Date.now() - 60_000;
       await new Promise((res) => { const tx = db.transaction("reps", "readwrite"); tx.objectStore("reps").put({ id: `${t}-h4-seeded`, createdAt: t, audio: new Blob([new Uint8Array(2000)], { type: "audio/webm" }), filename: "rep.webm", fields: { lessonId: "h4", recordedAt: String(t) }, owner: "u1" }); tx.oncomplete = res; });
       db.close(); window.dispatchEvent(new Event("online"));
     });
-    for (let i = 0; i < 40 && (await read(page)).left !== "2 scored left today"; i++) await sleep(250);
+    for (let i = 0; i < 40 && (await read(page)).left !== "2 scores left today"; i++) await sleep(250);
     const r = await read(page);
-    ok(`${at}: and two once it has landed`, wire.sends === 1 && r.left === "2 scored left today", `${wire.sends} sends, ${r.left}`);
+    ok(`${at}: and two once it has landed`, wire.sends === 1 && r.left === "2 scores left today", `${wire.sends} sends, ${r.left}`);
     return it;
   },
   async back(at, theme) {

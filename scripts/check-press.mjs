@@ -4,7 +4,7 @@
  * pretends.
  *
  *   node scripts/check-press.mjs /games "/you :: click text=Plan"      these
- *   node scripts/check-press.mjs                                       every page in PAGES
+ *   node scripts/check-press.mjs                                       every page there is (scripts/pages.mjs)
  *
  * It fails:
  *   SILENT   pressable, and nothing about it changes under a finger
@@ -17,20 +17,23 @@
  *   ASLEEP   the page never came up, so nothing on it was pressed: not a pass
  * A page may hold one of these on purpose: `data-press-ok="why"` on the element.
  */
-import { LAUNCH, phone, playwright, sleep, wake } from "./phone.mjs";
+import * as F from "./look-fixtures.mjs";
+import { PAGES } from "./pages.mjs";
+import { LAUNCH, open, phone, playwright, sleep, wake } from "./phone.mjs";
 
-export const PAGES = ["/", "/games", "/history", "/rep/rep-22", "/you", "/shop", "/settings", "/settings/account", "/settings/account/email", "/settings/account/password", "/settings/notifications", "/settings/plan", "/settings/practice/daily", "/settings/practice/focus", "/settings/profile", "/settings/profile/goal", "/settings/appearance", "/settings/data", "/settings/data/stored", "/settings/help", "/rep", "/hostile", "/boss", "/say", "/say/test", "/calibrate", "/upload", "/practice/pause", "/lessons/the-cold-open", "/lesson/filler", "/signin", "/signup", "/auth/forgot", "/auth/reset", "/about", "/privacy", "/terms", "/welcome", "/no-such-page"];
 const args = process.argv.slice(2);
 const { chromium } = await playwright();
 const browser = await chromium.launch(LAUNCH);
-const scenes = (args.length ? args : PAGES).map((a) => { const [path, ...rest] = a.split("::"); return { path: path.trim(), steps: rest.join("::").split(";").map((s) => s.trim()).filter(Boolean) }; });
-let bad = 0, seen = 0, next = 0;
+const who = (path) => PAGES.find(([p]) => p === path)?.[1] ?? {};
+const scenes = (args.length ? args : PAGES.map(([p]) => p)).map((a) => { const [path, ...rest] = a.split("::"); return { path: path.trim(), who: who(path.trim()), steps: rest.join("::").split(";").map((s) => s.trim()).filter(Boolean) }; });
+let bad = 0, seen = 0;
 
-async function check({ path, steps }) {
-  const { context, page, said } = await phone(browser, { scale: 1, fresh: path === "/welcome", guest: /^\/(signin|signup|auth)/.test(path) });
+async function check({ path, steps, who: { one, games, say, ...theirs } }) {
+  const { context, page, said } = await phone(browser, { scale: 1, ...theirs });
   const out = [];
   try {
-    const awake = await wake(page, path, said);
+    /* the page that is meant not to exist says what `wake` takes for one a server has not made yet */
+    const awake = path === "/no-such-page" ? await open(page, path, said).then(() => sleep(1500)) : await wake(page, path, said);
     if (awake === false) out.push("ASLEEP  the page never woke");
     await sleep(700);
     for (const s of steps) { const [, verb, rest] = s.match(/^(\w+)\s*([\s\S]*)$/); if (verb === "click") await page.locator(rest).first().click({ timeout: 5000 }); else if (verb === "wait") await sleep(Number(rest)); await sleep(500); }
@@ -104,7 +107,14 @@ async function check({ path, steps }) {
   console.log(`${lines.length ? "✗" : "✓"} ${path}${steps.length ? ` :: ${steps.join("; ")}` : ""}${lines.length ? `\n   ${lines.slice(0, 24).join("\n   ")}${lines.length > 24 ? `\n   and ${lines.length - 24} more` : ""}` : ""}`);
   await context.close();
 }
-await Promise.all(Array.from({ length: 3 }, async () => { while (next < scenes.length) await check(scenes[next++]); }));
+/* Three at a time; but the fixtures are one for the whole script, so a page that needs somebody else at its door is opened by itself. */
+const alone = scenes.filter(({ who: { one, games, say } }) => one || games || say), rest = scenes.filter((s) => !alone.includes(s));
+await Promise.all(Array.from({ length: 3 }, async () => { for (let s; (s = rest.shift()); ) await check(s); }));
+for (const s of alone) {
+  F.repsMode.rows = s.who.one ? F.lifeRows(1) : null; F.gamesMode.on = !!s.who.games; F.session.user.is_anonymous = !!s.who.one;
+  Object.assign(F.sayMode, { on: !!s.who.say, dry: false, empty: false }); F.savedWordsMode.rows = (s.who.say ? F.SAY_SAVED : []).map((r) => ({ ...r }));
+  await check(s);
+}
 console.log(`\n${seen} things pressed on ${scenes.length} pages, ${bad} to fix`);
 await browser.close();
 process.exitCode = bad ? 1 : 0;

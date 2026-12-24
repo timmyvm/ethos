@@ -21,7 +21,9 @@ const check = [];
 const ok = (n, p, d = "") => { check.push(p); console.log(`${p ? "PASS" : "FAIL"}  ${n}${d ? `  (${d})` : ""}`); };
 for (const theme of ["light", "dark"]) for (const path of ["/signup", "/signin"]) {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: "block", colorScheme: theme });
-  await context.route("http://supabase.local/**", supabaseRoute);
+  /* the answer is held once the form is sent, so the field is looked at while the password is on its way: an answer takes the page on to the next one */
+  let held = 0;
+  await context.route("http://supabase.local/**", async (route) => { if (held) await new Promise((r) => setTimeout(r, held)); return supabaseRoute(route).catch(() => {}); });
   await context.addInitScript((theme) => { localStorage.setItem("ethos.prefs", JSON.stringify({ theme })); const c = document.createElement("style"); c.textContent = "nextjs-portal{display:none!important}"; document.addEventListener("DOMContentLoaded", () => document.head.appendChild(c)); }, theme);
   const page = patient(await context.newPage());
   await page.goto(BASE + path);
@@ -47,9 +49,12 @@ for (const theme of ["light", "dark"]) for (const path of ["/signup", "/signin"]
   await btn.tap();
   ok(`${theme} ${path}: and hides again`, (await field.getAttribute("type")) === "password");
   await btn.tap();
+  const shown = await field.getAttribute("type");
+  held = 2500;
   await page.locator("form").evaluate((f) => f.requestSubmit());
   await page.waitForTimeout(300);
-  ok(`${theme} ${path}: sending the form puts the dots back`, (await page.locator("#password").getAttribute("type").catch(() => "password")) === "password");
+  const sent = await field.getAttribute("type", { timeout: 1500 }).catch(() => "no field");
+  ok(`${theme} ${path}: sending the form puts the dots back`, shown === "text" && sent === "password", `${shown}, then ${sent}`);
   await context.close();
 }
 /* Settings' Password page (#479): the password now and the new one, each with Show. */

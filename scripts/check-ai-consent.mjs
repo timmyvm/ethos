@@ -18,7 +18,7 @@
  *   3. Hostile in the app with the mic unanswered: the mic is opened (and
  *      iOS asks) before the sheet; with the mic granted, the sheet at
  *      once; in a browser, the sheet at once and the mic left alone.
- *   4. Upload asks on entry, and Not now goes back to Practice.
+ *   4. Upload asks on entry, and Not now goes back to Games.
  *   5. Reload after Agree: no sheet.
  *   6. A word looked up in a stored recording asks with its own title.
  *   7. The fixture server itself (local mode) asks for nothing, so every
@@ -30,7 +30,7 @@
  *     LOOK_BASE=http://localhost:3123 node scripts/check-ai-consent.mjs
  *   SHOTS=/tmp/consent node scripts/check-ai-consent.mjs   # the look loop's frames too
  */
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
 import { mkdirSync } from "node:fs";
 import { analyzeBody, json, seed, session, supabaseRoute } from "./look-fixtures.mjs";
 

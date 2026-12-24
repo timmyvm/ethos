@@ -48,6 +48,8 @@ const hears = (context, ...answers) => { let k = 0; return context.route("**/api
 
 const REC = 'button[data-record="start"]', STOP = 'button[data-record="stop"]', KEY = ".shelf .key[data-tone='go']";
 const go = async (page, path, sel) => { await wake(page, path, [], sel); await sleep(900); };
+/** While its list is still on its way: a page that is waited for has given up by the time its picture is taken. */
+const early = async (page, path) => { await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded" }); await page.waitForFunction(() => Object.keys(document.querySelector("main") ?? {}).some((k) => k.startsWith("__react")), null, { timeout: 8000 }); await sleep(1600); };
 const talk = async (page, ms = 2400) => { await page.click(REC); await page.waitForSelector(STOP, { timeout: 8000 }); await sleep(ms); };
 const next = async (page) => { await page.waitForFunction((k) => { const b = document.querySelector(k); return b && !b.getAttribute("aria-disabled"); }, KEY, { timeout: 9000 }); await page.click(KEY); };
 const never = () => new Promise(() => {});
@@ -63,7 +65,7 @@ const SCENES = {
   "page-none-yet": async ({ page, context, shot }) => { await only([["very cold", "freezing"], ["got a hold of", "grasped"], ["a bunch of", "several"], ["really tired", "worn out", null, 0]])(context); await go(page, "/say", "[data-say-count]"); await shot(); },
   "page-all": async ({ page, context, shot }) => { await only([["got", "landed"], ["at the end of the day", "in the end"]])(context); await go(page, "/say", "[data-say-count]"); await shot(); },
   "page-many": async ({ page, context, shot }) => { await only(Array.from({ length: 74 }, (_, i) => [`plain phrase ${i + 1}`, KNOWN[i] ?? `better one ${i + 1}`]))(context); await go(page, "/say", "[data-say-count]"); await shot(); },
-  "page-loading": async ({ page, context, shot }) => { person(); await context.route("**/rest/v1/lexicon**", never); await go(page, "/say"); await sleep(700); await shot(); },
+  "page-loading": async ({ page, context, shot }) => { person(); await context.route("**/rest/v1/lexicon**", never); await early(page, "/say"); await shot(); },
   "page-failed": async ({ page, context, shot }) => { person(); await context.route("**/rest/v1/lexicon**", broken); await go(page, "/say", "[role=alert]"); await shot(); },
   "page-offline": async ({ page, context, shot }) => { person(); await context.route("**/rest/v1/**", (r) => r.abort()); await context.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => false })); await go(page, "/say", "[role=alert]"); await shot(); },
   "page-stuck": async ({ page, context, shot }) => { person(); await go(page, "/say", "[data-say-list='learning'] button.go-row"); await context.route("**/rest/v1/saved_words**", (r) => (r.request().method() === "DELETE" ? broken(r) : r.fallback())); await openRow(page, "learning"); await page.locator("[data-say-remove]").click(); await sleep(1600); await page.evaluate(() => scrollTo(0, 0)); await sleep(300); await shot(); },
@@ -91,7 +93,7 @@ const SCENES = {
   "test-blocked": async ({ page, context, shot }) => { person(); await context.addInitScript(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("no", "NotAllowedError")); }); await go(page, "/say/test", "[data-say-sentence]"); await page.click(REC); await sleep(900); await shot(); },
   "test-leave": async ({ page, shot }) => { person(); await go(page, "/say/test", "[data-say-sentence]"); await talk(page); await page.click(".flow .ico"); await page.waitForSelector("[data-leave-sheet]"); await sleep(900); await shot(); },
   "test-nothing": async ({ page, shot }) => { person({ dry: true }); await go(page, "/say/test", ".on-key"); await shot(); },
-  "test-loading": async ({ page, context, shot }) => { person(); await context.route("**/rest/v1/lexicon**", never); await go(page, "/say/test"); await sleep(700); await shot(); },
+  "test-loading": async ({ page, context, shot }) => { person(); await context.route("**/rest/v1/lexicon**", never); await early(page, "/say/test"); await shot(); },
   "test-read-failed": async ({ page, context, shot }) => { person(); await context.route("**/rest/v1/lexicon**", broken); await go(page, "/say/test", ".on-key"); await shot(); },
 };
 const names = Object.keys(SCENES).filter((n) => !argv.length || argv.some((a) => n.startsWith(a)));

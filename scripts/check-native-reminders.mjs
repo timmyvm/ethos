@@ -27,11 +27,11 @@
  * Shots (LOOK_OUT=dir): Settings, Reminder (off, on, denied, the
  * kept hour) and Help's answer, 390x844 and 320x568, light and dark.
  *
- *   PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs \
- *     LOOK_BASE=http://localhost:4406 [LOOK_OUT=dir] node scripts/check-native-reminders.mjs
+ *   LOOK_BASE=http://localhost:4406 [LOOK_OUT=dir] node scripts/check-native-reminders.mjs
  */
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
 import { seed, session, supabaseRoute } from "./look-fixtures.mjs";
+import { playwright } from "./phone.mjs";
+const { chromium } = await playwright();
 
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
 const OUT = process.env.LOOK_OUT ?? null;

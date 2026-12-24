@@ -13,8 +13,8 @@
  *   2. tab to tab, a read held less than a minute is not asked again
  *      (#467: it used to be read again behind every arrival); the plan
  *      and the session check are asked every time, never remembered;
- *   3. nothing on it replays its arrival (`.arrive` is for content that
- *      lands over a skeleton);
+ *   3. nothing on it replays its arrival: what comes in is for content
+ *      that lands over a skeleton;
  *   4. a cold open of every tab still hydrates clean and shows its
  *      skeleton first, exactly as before;
  *   5. Say it better's row on You (#507) is read by Today only
@@ -28,7 +28,7 @@
  *     node scripts/check-held.mjs
  *   SHOTS=docs/look/ux20 node scripts/check-held.mjs   # a frame 80ms after each tap
  */
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
 import { mkdirSync } from "node:fs";
 import { json, seed, session, supabaseRoute } from "./look-fixtures.mjs";
 
@@ -99,13 +99,12 @@ const bones = (page) =>
     return seen.length;
   });
 
-/** Arrivals still running in the page: content drawn from what was held has none. */
+/** What is coming in on the page, by the name of its move: content drawn from what was held has none. What goes on by itself (him breathing) never arrives. */
 const arriving = (page) =>
-  page.evaluate(
-    () =>
-      [...document.querySelectorAll("main .arrive, main .stagger > *")].filter((el) =>
-        el.getAnimations().some((a) => a.playState === "running" && /arrive|stagger|fade/i.test(a.animationName ?? ""))
-      ).length
+  page.evaluate(() =>
+    document.getAnimations()
+      .filter((a) => a.playState === "running" && a.animationName && Number.isFinite(a.effect.getComputedTiming().endTime) && a.effect.target.closest("main"))
+      .map((a) => `${a.animationName} on ${a.effect.target.tagName.toLowerCase()}.${String(a.effect.target.className?.baseVal ?? a.effect.target.className).split(" ")[0]}`)
   );
 
 const settled = async (page) => {
@@ -166,7 +165,8 @@ const drawnAndAsked = () => {
       // One frame after the page mounts: what a person sees on arrival.
       await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
       const n = await bones(page);
-      const moving = await arriving(page);
+      /* the first time, Demos comes up over the boss's key, once; the second he is there already */
+      const moving = (await arriving(page)).filter((m) => round > 1 || !m.startsWith("d-arrive"));
       if (SHOTS) {
         await sleep(40);
         await page.screenshot({ path: `${SHOTS}held-${TAG}-${round}-${tab.name.toLowerCase()}.png` });
@@ -177,7 +177,7 @@ const drawnAndAsked = () => {
          visit), so every tab, You's first visit too, was read by a screen
          before it. */
       ok(`${tab.name}, visit ${round}: opens on its numbers, no skeleton`, n === 0, `${n} bones`);
-      ok(`${tab.name}, visit ${round}: nothing replays its arrival`, moving === 0, `${moving} arriving`);
+      ok(`${tab.name}, visit ${round}: nothing replays its arrival`, moving.length === 0, moving.slice(0, 4).join(", "));
       await sleep(LATENCY * 3 + 300);
       if (round === 2) {
         ok(`${tab.name}, visit 2: asks again for nothing it read a moment ago`, asked.data === beforeData, `${asked.data - beforeData} reads`);

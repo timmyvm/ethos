@@ -35,7 +35,7 @@
  *   SHOTS=<dir>       also writes the look loop's pictures there
  *   SHOTS_ONLY=1      pictures only (a build from before Sign in with Apple)
  */
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
 import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import { plain } from "./auth-form.mjs";

@@ -8,16 +8,18 @@
  * served from disk). Also checks, in the same browser, that the stand-in turns
  * the app's branches on and that a plain browser keeps the web's.
  *
- *   PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs \
- *     LOOK_BASE=http://localhost:3123 node scripts/look-native.mjs [out dir]
+ *   LOOK_BASE=http://localhost:3123 node scripts/look-native.mjs [out dir]
  */
+import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
 import { seed, session, supabaseRoute, json } from "./look-fixtures.mjs";
+import { playwright } from "./phone.mjs";
+const { chromium } = await playwright();
 
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
 const OUT = process.argv[2] ?? "docs/native/look";
+mkdirSync(OUT, { recursive: true });
 const UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 EthosApp/1.0";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -38,6 +40,8 @@ async function open(theme, native) {
   await context.route("http://supabase.local/**", supabaseRoute);
   await context.route("**/api/push", (route) => route.fulfill(json({ ok: true })));
   await context.addInitScript(seed, { theme, session });
+  /* a dev server's own badge stands on Today's tab, and these are the runbook's pictures */
+  await context.addInitScript(() => { const css = document.createElement("style"); css.textContent = "nextjs-portal{display:none!important}"; document.addEventListener("DOMContentLoaded", () => document.head.appendChild(css)); });
   if (native) {
     await context.addInitScript(() => {
       // What the shell injects before the page's first script.

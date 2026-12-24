@@ -28,9 +28,9 @@
  *   PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs \
  *     node scripts/check-fields.mjs
  */
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
 import { byEmail } from "./auth-form.mjs";
-import { json, seed, session, supabaseRoute } from "./look-fixtures.mjs";
+import { json, resetPlan, seed, session, supabaseRoute } from "./look-fixtures.mjs";
 import { patient } from "./phone.mjs";
 
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
@@ -111,7 +111,7 @@ const keyboard = (page, px) =>
 
 // ---- 1. Settings' account forms, with the keyboard up (#479) ------------------
 for (const [path, label] of [["/settings/account/email", "New email"], ["/settings/account/password", "New password"]]) {
-  for (const [name, width, height, kbd] of [["390x844", 390, 844, 336], ["375x667", 375, 667, 260]]) {
+  for (const [name, width, height, kbd] of [["390x844", 390, 844, 336], ["375x667", 375, 667, 260], ["320x568", 320, 568, 253]]) {
     const { context, page, errors } = await account({ width, height });
     await page.goto(`${BASE}${path}`);
     await settle(page);
@@ -266,20 +266,25 @@ for (const [name, opts, want] of [
     ok("You: the display name is capitalised and never corrected", attrs.autocorrect === "off" && attrs.autocapitalize === "words", JSON.stringify(attrs));
   } else ok("You: the display name's field opens", false, "no field found");
 
+  await context.close();
+}
+{
+  /* the list of the boss's topics is a sheet, and Premium's to open */
+  resetPlan("code");
+  const { context, page } = await account();
   await page.goto(`${BASE}/boss`);
   await settle(page);
-  /* the list of topics is a sheet, and on the free plan this row opens Premium's */
-  const pick = page.locator("main .go-row", { hasText: "Pick your own topic" });
-  if ((await pick.count()) && !/Premium/.test(await pick.innerText())) { await pick.click(); await sleep(700); }
+  await page.getByRole("button", { name: "Pick your own" }).click({ timeout: 20000 }).catch(() => {});
   const search = page.locator("#boss-search");
-  if (await search.count()) {
-    await search.fill("clim");
-    await search.press("Enter");
-    await sleep(200);
-    const still = await page.evaluate(() => document.activeElement?.id === "boss-search");
-    ok("Boss: the keyboard's Search key puts the keyboard away, and the search stands", !still && (await search.inputValue()) === "clim");
-  } else console.log("SKIP  Boss search (not offered to this fixture's plan)");
+  await search.waitFor({ timeout: 8000 }).catch(() => {});
+  await sleep(700);
+  await search.fill("clim", { timeout: 3000 }).catch(() => {});
+  await search.press("Enter", { timeout: 3000 }).catch(() => {});
+  await sleep(200);
+  const held = await page.evaluate(() => ({ typed: document.getElementById("boss-search")?.value ?? null, on: document.activeElement?.id === "boss-search", up: !!document.querySelector("[role=dialog]") }));
+  ok("Boss: the keyboard's Search key puts the keyboard away, and the search stands", held.typed === "clim" && !held.on && held.up, JSON.stringify(held));
   await context.close();
+  resetPlan();
 }
 
 // ---- 5. Privacy and Terms, from both account asks -----------------------------

@@ -32,8 +32,9 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { writeRoomWavs } from "./room-wavs.mjs";
+import { playwright } from "./phone.mjs";
+const { chromium } = await playwright();
 
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
 const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
 const want = (name) => !ONLY || ONLY.has(name);
@@ -218,7 +219,8 @@ if (want("speaking")) {
   await door(page, errors);
   ok("it opens on the door", (await room(page))?.stage === "door");
   ok("the room has a name for a screen reader", (await page.locator("main h1").textContent()) === "An interview");
-  ok("Demos says what is in there, whole", (await page.locator(".room-door .sr-only").textContent()) === "I booked you a practice interview. Answer him out loud.");
+  const his = await page.evaluate(() => ({ aloud: document.querySelector(".room-door .sr-only")?.textContent ?? "", drawn: [...document.querySelectorAll(".room-door .word")].map((w) => w.textContent.trim()).join(" ") }));
+  ok("Demos says what is in there, and a screen reader is given the whole of it, once", /\. Answer him out loud\.$/.test(his.aloud) && his.drawn === his.aloud, JSON.stringify(his));
   ok("one key, Step in, and the way back to Games", (await page.locator("main .key").count()) === 1 && (await wayOut(page)));
   ok("and what becomes of what you say", await page.getByText("Nothing you say in there is recorded or sent.").isVisible());
   ok("no tabs under it", (await page.locator("nav.tabs").count()) === 0);

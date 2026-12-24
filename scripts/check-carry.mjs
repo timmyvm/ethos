@@ -14,11 +14,13 @@
  *             that one grows into Today's
  *   first     the end of the first run: he and the line are where the recorder has them
  *   browser   the phone's own back: it is simply there, and nothing moves
- *   twice     pressed twice is one recorder, and one back from it
+ *   twice     pressed twice, as quick as a machine and as slow as a thumb, is one recorder and
+ *             one back from it: the second press is on nothing that has come since the first
  *   enter     and so is Enter twice, on the last key of the first run
  *   middle    back, half way through it: Today, whole
  *   slow      the recorder takes its time: the key stays down until it is there, and it is
- *             still one move. After eight seconds it is a new page
+ *             still one move
+ *   late      after eight seconds it is a new page
  *   still     with less motion it is there at once, in its first frame
  *   cold      the recorder was opened by its address, and the database is slow: Today's
  *             shapes are there at once under the page that is going, never a blank one
@@ -30,7 +32,7 @@
  *   node scripts/check-carry.mjs talk back cross first browser --webkit      as Safari does it (it has no mic to record with)
  */
 import { apart, at, crossed, drawn, hold, holdable, left, letGo, THERE_MS } from "./carried.mjs";
-import { IPHONE, LAUNCH, phone, playwright, sleep, wake } from "./phone.mjs";
+import { BASE, IPHONE, LAUNCH, phone, playwright, sleep, wake } from "./phone.mjs";
 import * as F from "./look-fixtures.mjs";
 import { BUSY, forgetChunks, quietly, settle } from "./today-kit.mjs";
 
@@ -97,7 +99,7 @@ async function through(page, was, path, kind, stands = []) {
   ok("the address is its own", rest.path === path, rest.path);
   ok("nothing is left behind", (await left(page)).length === 0, (await left(page)).join(", "));
 }
-const whole = async (page, path) => { const is = await drawn(page); ok(`it is ${path === "/" ? "Today" : "the recorder"}, whole`, is.path === path && is.him.length === 1 && is.key.length === 1 && is.ready, JSON.stringify(is)); const x = await left(page); ok("nothing is left behind", x.length === 0, x.join(", ")); };
+const whole = async (page, path, at = "") => { const is = await drawn(page); ok(`${at ? `${at}: ` : ""}it is ${path === "/" ? "Today" : "the recorder"}, whole`, is.path === path && is.him.length === 1 && is.key.length === 1 && is.ready, JSON.stringify(is)); const x = await left(page); ok("nothing is left behind", x.length === 0, x.join(", ")); };
 /** Whether anything at all moves in, from the first frame of the next page. */
 const watched = (page, path) => page.evaluate((path) => {
   window.__arrived = null;
@@ -106,6 +108,8 @@ const watched = (page, path) => page.evaluate((path) => {
 }, path);
 const arrived = async (page) => { await page.waitForFunction(() => window.__arrived, null, { timeout: 40_000 }); return page.evaluate(() => window.__arrived); };
 const there = (page, path) => page.waitForFunction((path) => location.pathname === path && document.querySelector(path === "/rep" ? ".rec" : ".today .rc"), path, { timeout: 40_000 });
+/** Two presses in one place, so many ms apart. */
+const two = async (page, sel, gap) => { const b = await page.locator(sel).first().boundingBox(), at = [b.x + b.width / 2, b.y + b.height / 2]; await page.touchscreen.tap(...at); if (gap) await sleep(gap); await page.touchscreen.tap(...at); };
 const talk = async (page) => { await page.locator(DISC).click(); await there(page, "/rep"); await sleep(1300); };
 
 /** Speaks for a few seconds, and the answer that comes back is a row like any other. */
@@ -189,11 +193,21 @@ const CASES = {
   browser: { run: async (page) => { await talk(page); await watched(page, "/"); await page.goBack(); const is = await arrived(page); ok("nothing moves", !is.crossing && !is.push && is.opacity === "1", JSON.stringify(is)); await sleep(700); await whole(page, "/"); } },
   twice: {
     run: async (page) => {
-      const n = await page.evaluate(() => history.length);
-      await page.locator(DISC).dblclick(); await there(page, "/rep"); await sleep(1500); await whole(page, "/rep");
-      ok("one recorder", (await page.evaluate(() => history.length)) === n + 1, `${(await page.evaluate(() => history.length)) - n} pages on`);
-      ok("and nobody is recording", !(await page.$("[data-record=stop]")));
-      await page.locator(".key[data-under=not-now]").dblclick(); await there(page, "/"); await sleep(1500); await whole(page, "/");
+      for (const gap of [0, 120, 240]) {
+        const n = await page.evaluate(() => history.length), at = `${gap} ms apart`;
+        await two(page, DISC, gap); await sleep(2000); await whole(page, "/rep", at);
+        ok(`${at}: one recorder`, (await page.evaluate(() => history.length)) <= n + 1, `${(await page.evaluate(() => history.length)) - n} pages on`);
+        ok(`${at}: and nobody is recording`, !(await page.$("[data-record=stop]")));
+        await two(page, ".key[data-under=not-now]", gap); await sleep(2000); await whole(page, "/", at);
+        const sheet = await page.evaluate(() => document.querySelector("[role=dialog]")?.getAttribute("aria-label") ?? null);
+        ok(`${at}: and nothing on Today was pressed`, !sheet, `“${sheet}” is open`);
+        if (sheet || new URL(page.url()).pathname !== "/") { await page.goto(`${BASE}/`); await page.waitForSelector(DISC, { timeout: 40_000 }); await sleep(1700); }
+      }
+      /* and so is any other key at the foot of a page without tabs, on its way to one that has them */
+      await page.goto(`${BASE}/no-such-page`); await page.waitForSelector("main .key", { timeout: 40_000 }); await sleep(1700);
+      await two(page, "main .key", 180); await sleep(2200);
+      const is = await page.evaluate(() => ({ path: location.pathname, open: document.querySelector("[role=dialog]")?.getAttribute("aria-label") ?? null }));
+      ok("home from a page that is not there, 180 ms apart: it is Today, and nothing on it was pressed", is.path === "/" && !is.open, JSON.stringify(is));
     },
   },
   enter: {
@@ -215,18 +229,15 @@ const CASES = {
     },
   },
   slow: {
-    run: async (page, { context }) => {
-      let wait = 1700;
-      await context.route((u) => u.pathname === "/rep" && u.searchParams.has("_rsc"), async (r) => { await sleep(wait); await r.continue().catch(() => {}); });
-      await hold(page); const was = await press(page, DISC); await sleep(700);
+    held: true,
+    run: async (page, { answers }) => {
+      await hold(page); const was = await press(page, DISC); answers(1700); await sleep(700);
       const is = await drawn(page);
-      ok("the key stays down until it is there", is.path === "/" && apart(is.key[0]?.box, was.key[0]?.box) < 0.5, JSON.stringify([was.key, is.key]));
+      ok("the key stays down until it is there", is.path === "/" && apart(is.key[0]?.box, was.key[0]?.box) < 0.5, JSON.stringify([is.path, was.key, is.key]));
       await through(page, was, "/rep", "in");
-      await page.locator(".key[data-under=not-now]").click(); await there(page, "/"); await sleep(1500);
-      wait = 8600; await hold(page); await press(page, DISC);
-      ok("and after eight seconds it is a new page", (await crossed(page, "/rep")) === false); await letGo(page); await sleep(900); await whole(page, "/rep");
     },
   },
+  late: { held: true, run: async (page, { answers }) => { await hold(page); await press(page, DISC); answers(8600); ok("it is a new page", (await crossed(page, "/rep")) === false); await letGo(page).catch(() => {}); await sleep(900); await whole(page, "/rep"); } },
   still: {
     reduce: true,
     run: async (page) => {
@@ -252,7 +263,7 @@ if (!wanted.length) { console.log(`Nothing called ${argv.join(", ")}. There is $
 /** The pages it goes to, built, so that what is looked at is the move and not a dev server at work. In a phone of its own: a second page in the same one is somebody whose app has crashed. */
 async function built(paths) {
   const { context, page } = await phone(await alive(), { scale: 1, mic: !WEBKIT });
-  for (const p of paths) await page.goto(`http://localhost:3123${p}`, { waitUntil: "domcontentloaded", timeout: 60_000 }).then(() => page.waitForSelector(".flow", { timeout: 40_000 })).catch(() => {});
+  for (const p of paths) await page.goto(`${BASE}${p}`, { waitUntil: "domcontentloaded", timeout: 60_000 }).then(() => page.waitForSelector(".flow", { timeout: 40_000 })).catch(() => {});
   await context.close();
 }
 
@@ -275,12 +286,15 @@ async function one(name, [w, h], theme) {
   try {
     await settle(context);
     if (c.late) await context.route("http://supabase.local/rest/v1/reps**", async (r) => { await sleep(c.late); await r.fallback(); });
+    /* the recorder's page, held from before Today is open: a build has asked for it by the time anybody presses */
+    let free; const answered = new Promise((r) => { free = r; });
+    if (c.held) await context.route((u) => u.pathname === "/rep" && u.searchParams.has("_rsc"), async (r) => { await answered; await r.continue().catch(() => {}); });
     /* somebody else's edit is not sent to the page in the middle of a move */
     await context.routeWebSocket?.(/webpack-hmr/, () => {});
     await holdable(context);
     if (!(await wake(page, c.path ?? "/", said, c.ready ?? DISC))) throw new Error("the page never woke");
     await sleep(c.path ? 700 : 1700);
-    await c.run(page, { w, h, context });
+    await c.run(page, { w, h, context, answers: (ms) => setTimeout(free, ms) });
   } catch (e) { bad = e.message.split("\n")[0]; }
   const heardSaid = quietly(said);
   if (bad) ok(bad, false);

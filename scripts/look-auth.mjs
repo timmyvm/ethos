@@ -12,7 +12,9 @@
  * and check-google-return hold what each answer means); the phone is Safari's, the
  * iPhone app's with its bridge, or another app's browser. It says aloud anything a page
  * threw, anything wider than the phone, anything too small for a finger, a name cut off
- * on the label, and any page that has to be scrolled.
+ * on the label, and any page that has to be scrolled; and any of those, or a scene it never
+ * got to, is an exit of 1. (On a phone 568 tall a form with something wrong in it does scroll,
+ * and that is only said.)
  */
 import { mkdirSync } from "node:fs";
 import { cors, dayIso, json, reps, session as account, supabaseRoute } from "./look-fixtures.mjs";
@@ -242,6 +244,8 @@ const SCENES = {
 };
 
 /* ------------------------------------------------------------- the camera */
+/** What these scenes make the server and the network do, and what the browser, Next and lib/auth.ts write down about it. */
+const EXPECTED = /HTTP 4\d\d|status of 4|net::ERR|HTTP 503 \S+\/api\/bring|Failed to fetch RSC payload|email attach timed out/;
 const wanted = argv.length ? argv.flatMap((a) => (SCENES[a] ? [a] : Object.keys(SCENES).filter((n) => n.startsWith(a)))) : Object.keys(SCENES);
 if (!wanted.length) { console.log(`no such scene. There are: ${Object.keys(SCENES).join(" ")}`); process.exit(1); }
 const APP = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 EthosApp/1.0.1";
@@ -249,6 +253,7 @@ const APP = "Mozilla/5.0 (iPhone; CPU iPhone OS 26_5 like Mac OS X) AppleWebKit/
 const { chromium } = await playwright();
 const browser = await chromium.launch(LAUNCH);
 const shots = [];
+let bad = 0;
 const jobs = SIZES.flatMap(([w, h]) => THEMES.flatMap((theme) => wanted.map((name) => ({ w, h, theme, name }))));
 
 async function shoot({ w, h, theme, name }, at) {
@@ -283,7 +288,7 @@ async function shoot({ w, h, theme, name }, at) {
     if (s.offline) await context.setOffline(true);
     for (const step of s.do ?? []) { await step(page); await sleep(120); }
     await sleep(s.early ? 0 : 700);
-    const wide = await page.evaluate(() => [...document.querySelectorAll("main *")].filter((el) => { const r = el.getBoundingClientRect(); return r.width && (r.right > document.documentElement.clientWidth + 1.5 || r.left < -1.5) && !el.closest(".demos,.stand,svg"); }).slice(0, 3).map((el) => `${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).split(" ").slice(0, 2).join(".")}`));
+    const wide = await page.evaluate(() => [...document.querySelectorAll("main *")].filter((el) => { const r = el.getBoundingClientRect(); return r.width && (r.right > document.documentElement.clientWidth + 1.5 || r.left < -1.5) && !el.closest(".demos,.stand,.opening-him,svg"); }).slice(0, 3).map((el) => `${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).split(" ").slice(0, 2).join(".")}`));
     if (wide.length) said.push(`WIDER THAN THE PHONE ${wide.join(" ")}`);
     /* what a finger is given, and whether any of it has to be scrolled to */
     said.push(...await page.evaluate(() => {
@@ -301,7 +306,7 @@ async function shoot({ w, h, theme, name }, at) {
     }));
   } catch (e) { said.push(`FAILED ${e.message.split("\n")[0]}`); }
   if (await page.screenshot({ path: `${DIR}${OUT}-${tag}.png`, timeout: 8000 }).then(() => true, () => false)) shots[at] = { file: `${DIR}${OUT}-${tag}.png`, name: `${name} ${w === 393 ? "" : `${w} `}${theme === "dark" ? "dark" : ""}` };
-  for (const line of new Set(said)) if (!/HTTP 4\d\d|status of 4|net::ERR/.test(line)) console.log(`${tag}: ${line}`);
+  for (const line of new Set(said)) if (!EXPECTED.test(line)) { if (h >= 600 || !line.startsWith("SCROLLS")) bad++; console.log(`${tag}: ${line}`); }
   await context.close();
 }
 let next = 0;
@@ -310,3 +315,5 @@ const taken = shots.filter(Boolean);
 if (taken.length > 1) await sheet(browser, taken, `${DIR}${OUT}.png`, Math.min(COLS, taken.length));
 console.log(taken.length > 1 ? `${DIR}${OUT}.png  (${taken.length} pictures)` : (taken[0]?.file ?? "nothing"));
 await browser.close();
+console.log(bad ? `\n${bad} to look at` : "\nall clear");
+process.exit(bad ? 1 : 0);

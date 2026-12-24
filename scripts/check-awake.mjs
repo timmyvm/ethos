@@ -18,7 +18,7 @@
  *     node scripts/check-awake.mjs
  *   SHOTS=docs/look/hig node scripts/check-awake.mjs
  */
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
 import { mkdirSync } from "node:fs";
 import { analyzeBody, json, seed, session, supabaseRoute } from "./look-fixtures.mjs";
 

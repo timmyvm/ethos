@@ -9,6 +9,7 @@
  *   node scripts/look-welcome.mjs --size 1440x900,1024x700 a computer's window, from 900 wide
  *   node scripts/look-welcome.mjs --as knock|app|inside    where a reminder can ring, the iPhone app, Instagram's browser
  *   node scripts/look-welcome.mjs --young                  Under 16, and what is left after it
+ *   node scripts/look-welcome.mjs --sent                   the front page as the server sends it, before a script has run: the first thing a stranger sees
  *   node scripts/look-welcome.mjs --real --reduce --dir /somewhere
  *   node scripts/look-welcome.mjs --time                   no pictures: a second on every screen, from the landing's key to the last one
  *   node scripts/look-welcome.mjs --replies                every answer in turn on the three narrow phones, and what he says back to each: no word of
@@ -20,7 +21,7 @@ import { BASE, LAUNCH, phone, playwright, sleep } from "./phone.mjs";
 const argv = process.argv.slice(2);
 const has = (name) => argv.includes(`--${name}`);
 const opt = (name, fallback) => { const i = argv.indexOf(`--${name}`); return i < 0 ? fallback : argv[i + 1]; };
-const DIR = String(opt("dir", new URL("../docs/look/welcome/", import.meta.url).pathname)).replace(/\/?$/, "/");
+const DIR = String(opt("dir", process.env.LOOK_OUT ?? "/tmp/look-welcome/")).replace(/\/?$/, "/");
 const OUT = opt("out", "walk"), AS = opt("as", ""), ONLY = opt("only", "").split(",").filter(Boolean);
 const SIZES = opt("size", "393x852").split(",").map((s) => s.split("x").map(Number));
 const THEMES = opt("theme", "light,dark").split(",");
@@ -43,7 +44,7 @@ const PHONES = {
   /* the iPhone app, by its bridge */
   app: () => {
     window.webkit = { messageHandlers: { bridge: { postMessage() {} } } };
-    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", PluginHeaders: [{ name: "EthosNative", methods: [{ name: "signInWithApple" }] }, { name: "LocalNotifications", methods: [{ name: "checkPermissions", rtype: "promise" }, { name: "requestPermissions", rtype: "promise" }, { name: "schedule", rtype: "promise" }, { name: "cancel", rtype: "promise" }, { name: "getPending", rtype: "promise" }] }],
+    window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", PluginHeaders: [{ name: "EthosNative", methods: [{ name: "signInWithApple" }] }, { name: "LocalNotifications", methods: [{ name: "checkPermissions", rtype: "promise" }, { name: "requestPermissions", rtype: "promise" }, { name: "schedule", rtype: "promise" }, { name: "cancel", rtype: "promise" }, { name: "getPending", rtype: "promise" }, { name: "addListener", rtype: "callback" }] }],
       Plugins: {}, nativeCallback: () => "1", nativePromise: async (_plugin, name) => ({ checkPermissions: { display: "prompt" }, requestPermissions: { display: "granted" }, getPending: { notifications: [] }, schedule: { notifications: [] }, cancel: undefined })[name] };
   },
 };
@@ -84,6 +85,15 @@ async function steps({ w, h, theme }, kept) {
     await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || !Number.isFinite(Number(a.effect?.getComputedTiming().endTime))), null, { timeout: 4000 }).catch(() => {});
   };
 
+  if (has("sent")) {
+    await context.route("**/_next/static/chunks/**", (r) => (r.request().resourceType() === "script" ? r.abort() : r.fallback()));
+    await page.goto(`${BASE}/welcome`, { waitUntil: "domcontentloaded" });
+    await page.locator(".landing .shelf .key").first().waitFor({ timeout: 15000 });
+    await sleep(3800);
+    await shot("landing-sent");
+    await context.close();
+    return shots;
+  }
   /* a dev server that is still building the page answers with half of it */
   for (let go = 1; ; go++) {
     await page.goto(`${BASE}/welcome`, { waitUntil: "domcontentloaded" });

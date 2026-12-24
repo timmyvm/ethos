@@ -14,17 +14,19 @@
  *   workbench  every board under app/workbench answers 404 to the app's
  *              agent, and its page to a browser's (the founder's boards
  *              and the sound wave's audition are unchanged).
- *   reminders  the app says nothing "later": Settings' Notifications row
- *              holds no "Not yet", and Notifications and Help's answers
- *              hold no "later update" (P5's lines; this leg fails until
- *              P5 lands, by design).
- *   sweep      every tab, every Settings page and Help's answers hold no
- *              placeholder, roadmap or developer words in the app.
+ *   reminders  the app says nothing "later": Settings' Reminder row
+ *              holds no "Not yet", and Reminder and Help's answers hold
+ *              no "later update".
+ *   sweep      every tab, what each opens, every Settings page and Help's
+ *              answers hold no placeholder, roadmap or developer words in
+ *              the app.
  *   about      Help's "What Ethos is" in the app opens About with no
  *              sign-up ask (the reader has an account), no word of Video
  *              (the app offers none), no other product named and no price
  *              but Apple's; a stranger's browser keeps the ask, twice, and
- *              has the web's price (review fix F3).
+ *              says the web's price, or that it isn't on sale yet on a build
+ *              whose checkout is shut (review fix F3). Which of the two a
+ *              build should say is check-app-money's "openers".
  *   browser    in the app, Privacy and Settings, Account say where data
  *              lives without "your browser" or a browser tab (F8).
  *
@@ -37,7 +39,7 @@
  */
 import { readdirSync, statSync } from "node:fs";
 import path from "node:path";
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
 import { json, seed, session, supabaseRoute } from "./look-fixtures.mjs";
 
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3124";
@@ -162,7 +164,7 @@ if (want("workbench")) {
   await web.context.close();
 }
 
-// ---- reminders (P5's lines) -------------------------------------------------
+// ---- reminders ---------------------------------------------------------------
 if (want("reminders")) {
   const { context, page, errors } = await open({ app: true, ua: IPHONE });
   await page.goto(`${BASE}/settings`);
@@ -188,9 +190,9 @@ if (want("reminders")) {
 if (want("sweep")) {
   const { context, page, errors } = await open({ app: true, ua: IPHONE });
   const screens = [
-    "/", "/lessons", "/games", "/history", "/you", "/settings",
-    "/settings/profile", "/settings/account", "/settings/notifications", "/settings/plan",
-    "/settings/practice/daily", "/settings/practice/focus", "/settings/appearance", "/settings/data", "/settings/help",
+    "/", "/lessons", "/games", "/history", "/you", "/shop", "/say", "/boss", "/hostile", "/interview", "/upload", "/lessons/the-cold-open", "/practice/pause", "/settings",
+    "/settings/profile", "/settings/profile/goal", "/settings/account", "/settings/account/email", "/settings/account/password", "/settings/notifications", "/settings/plan",
+    "/settings/practice/daily", "/settings/practice/focus", "/settings/appearance", "/settings/data", "/settings/data/stored", "/settings/help",
   ];
   for (const where of screens) {
     /* Not networkidle: You keeps a clip streaming. */
@@ -199,10 +201,7 @@ if (want("sweep")) {
     await sleep(500);
     const text = await mainText(page);
     const hit = text.match(UNFINISHED);
-    /* P5's reminder line is the reminders leg's: named there, not twice. */
-    const p5 = hit && /later update/i.test(hit[0]) && /Reminders come to the app in a later update/.test(text);
-    const detail = !hit ? "" : p5 ? "P5's reminder line, held by the reminders leg" : `"${text.slice(Math.max(0, hit.index - 60), hit.index + 40)}"`;
-    ok(`app: ${where} reads as finished`, !hit || p5, detail);
+    ok(`app: ${where} reads as finished`, text.length > 20 && !hit, hit ? `"${text.slice(Math.max(0, hit.index - 60), hit.index + 40)}"` : text.length > 20 ? "" : `only "${text}" on it`);
   }
   ok("app: the sweep threw nothing", errors.length === 0, errors.join(" | "));
   await context.close();
@@ -216,8 +215,8 @@ if (want("about")) {
   const from = async (page, path) => {
     await page.goto(`${BASE}${path}`);
     await settle(page);
-    /* The price is said once the page knows it is in a browser (about/Price.tsx). */
-    await page.waitForFunction(() => /Premium is/.test(document.querySelector("main")?.textContent ?? ""), null, { timeout: 12000 }).catch(() => {});
+    /* What Premium costs is said once the page knows it is in a browser (about/Price.tsx). */
+    await page.waitForFunction(() => !!document.querySelector(".about-price")?.textContent, null, { timeout: 12000 }).catch(() => {});
     return mainText(page);
   };
   {
@@ -241,7 +240,9 @@ if (want("about")) {
     const text = await from(page, "/about");
     const keys = await page.locator('main a.key[data-tone="go"]').evaluateAll((all) => all.map((a) => `${a.textContent} ${a.getAttribute("href")}`));
     ok("browser, a stranger's About: Get started, top and foot, and a way in for somebody who has been", keys.length === 2 && keys.every((k) => k === "Get started /welcome#hello") && (await page.locator('main a[href="/signin"]').count()) === 1, keys.join(" | "));
-    ok("browser, a stranger's About: the web's price, and no other product named", DOLLARS.test(text) && !NEVER.test(text), text.match(NEVER)?.[0] ?? "");
+    const [sold, shut] = [DOLLARS.test(text), /Premium isn’t on sale here yet\./.test(text)];
+    ok("browser, a stranger's About: the web's price, or that it isn't on sale yet, and not both", sold !== shut, sold ? "a price" : shut ? "not on sale yet" : "neither");
+    ok("browser, a stranger's About: no other product named", !NEVER.test(text), text.match(NEVER)?.[0] ?? "");
     ok("browser, About from Settings: no sign-up ask", !SIGNUP.test(await from(page, "/about?from=settings-help")));
     await context.close();
   }

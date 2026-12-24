@@ -15,10 +15,11 @@
  * 204, which a browser does not navigate to, so the live page stays with
  * whatever state the tap left. Then the return signals a phone actually
  * sends (focus, visibilitychange, a persisted pageshow) and the button
- * is pressed again. A real back navigation is tried too, with Chromium's
- * back/forward cache switched back on; the dev server's HMR socket
- * usually keeps a page out of that cache, and the check says so rather
- * than passing on a fresh load.
+ * is pressed again. A real back navigation is tried too, in the whole
+ * browser with its back/forward cache switched on, so what comes back is
+ * the very page that was left, as it does on a phone. A dev server's HMR
+ * socket keeps a page out of that cache, so there it is a fresh load, and
+ * the check says so.
  *
  * On "Put your name on it" (app/welcome/name, the account ask after a
  * first recording) a real back that RELOADS the page (no back/forward
@@ -35,7 +36,7 @@
  *     node scripts/check-google-return.mjs
  *   SHOTS=before|after   also writes docs/look/feedback/auth/*.png
  */
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
 import { mkdirSync } from "node:fs";
 import { byEmail, plain } from "./auth-form.mjs";
 import { reps } from "./look-fixtures.mjs";
@@ -103,7 +104,9 @@ function host(opts) {
 const browser = await chromium.launch();
 
 async function open(opts, { theme = "light", bfcache = false } = {}) {
-  const b = bfcache ? await chromium.launch({ ignoreDefaultArgs: ["--disable-back-forward-cache"] }) : browser;
+  /* the headless shell has no such cache at all: the whole browser has */
+  const kept = { ignoreDefaultArgs: ["--disable-back-forward-cache"] };
+  const b = bfcache ? await chromium.launch({ ...kept, channel: "chromium" }).catch(() => chromium.launch(kept)) : browser;
   const context = await b.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: "block", colorScheme: theme });
   const { handler, seen } = host(opts);
   await context.route("http://supabase.local/**", handler);
@@ -321,12 +324,18 @@ if (SHOTS) {
   await googleBtn(page).click();
   await page.waitForURL(/supabase\.local\/auth\/v1\/authorize/, { timeout: 5000 }).catch(() => {});
   ok("a real tap leaves for Google", seen.authorize === 1 && page.url().includes("supabase.local"), page.url());
-  await page.goBack({ waitUntil: "load" });
-  await sleep(400);
-  const shows = await page.evaluate(() => window.__pageshows);
-  const restored = shows.includes(true);
-  console.log(`      back/forward cache ${restored ? "restored the page" : "not used (dev HMR socket); a fresh load was checked"}`);
+  /* by the page's own history: a page that is put back has no load for goBack to wait for */
+  await page.evaluate(() => { setTimeout(() => history.back(), 50); });
+  for (let i = 0; i < 40 && !page.url().endsWith("/signup"); i++) await sleep(200);
+  await sleep(900);
+  const restored = (await page.evaluate(() => window.__pageshows)).includes(true);
+  if (/:3123\b/.test(BASE) && !restored) console.log("      a dev server's page is not kept for Back: a fresh load was checked");
+  else ok("back from Google, it is the same page they left, put back whole", restored);
   ok("back from Google, the button can be pressed again", await enabled(googleBtn(page)));
+  const left = seen.authorize;
+  await googleBtn(page).click();
+  for (let i = 0; i < 40 && seen.authorize === left; i++) await sleep(100);
+  ok("and pressing it goes to Google again", seen.authorize > left, `authorize hits ${seen.authorize}`);
   if (SHOTS) {
     // The screen she saw: back on /signup after trying. Shot in the state
     // a dismissed sheet leaves, which is the same page, not a reload.

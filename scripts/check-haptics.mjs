@@ -454,7 +454,8 @@ if (!ONLY.length) {
           positioned: getComputedStyle(host).position !== "static",
           covers: Math.abs(h.left - l.left) < 0.6 && Math.abs(h.top - l.top) < 0.6 && Math.abs(h.width - l.width) < 0.6 && Math.abs(h.height - l.height) < 0.6,
           edge: Math.max(b.t, b.r, b.b, b.l),
-          big: box.width >= 44 && box.height >= 44,
+          /* a small key is heard past its own edge (globals.css `.key[data-size="s"]::after`) */
+          big: ["width", "height"].every((side) => Math.max(box[side], parseFloat(getComputedStyle(host, "::after")[side]) || 0) >= 44),
           one: host.querySelectorAll(":scope > .tap-tick").length === 1,
           native: !!input && input.hasAttribute("switch") && getComputedStyle(input).appearance !== "none" && getComputedStyle(input).visibility === "hidden",
         };
@@ -559,7 +560,9 @@ if (wants("score")) {
   await page.waitForSelector(SHEET, { timeout: 3000 });
   await sleep(700);
   felt = await since(page, at);
-  ok(`the key going down is felt, and then the sheet coming up (sheetOpen, ${P("sheetOpen")})`, same(felt.map((v) => v.p), [P("select"), P("sheetOpen")]), JSON.stringify(felt));
+  /* The sheet's rise is an echo of the press (rank 0): there inside 60 ms of it, as it is on a fast phone, it is not a second pulse (lib/haptics.ts, the guard). */
+  const [pressed, rose] = felt;
+  ok(`the key going down is felt (select, ${P("select")}), and the sheet coming up only where that is a moment later (sheetOpen, ${P("sheetOpen")})`, same(pressed?.p, P("select")) && (felt.length === 1 || (felt.length === 2 && same(rose.p, P("sheetOpen")) && rose.t - pressed.t >= 59)), JSON.stringify(felt));
   /* Thrown down from its head by a finger: it goes, felt as the finger lets go. */
   const top = await page.$eval(`${SHEET} > .sheet-panel`, (el) => el.getBoundingClientRect().top);
   const cdp = await context.newCDPSession(page);
@@ -804,7 +807,7 @@ if (!ONLY.length) {
   await page.goto(`${BASE}/rep?lesson=h4`);
   await page.waitForSelector(RECORD, { timeout: 20000 });
   await sleep(900);
-  ok("Safari keeps its switch and draws no press marker", (await ticks(page)) === 1 && (await page.locator("[data-tap-haptic]").count()) === 0);
+  ok("Safari keeps its switch, one to a key, and draws no press marker", (await page.locator(`${RECORD} > .tap-tick`).count()) === 1 && (await page.evaluate(() => [...document.querySelectorAll(".tap-tick")].every((l) => l.parentElement.querySelectorAll(":scope > .tap-tick").length === 1))) && (await page.locator("[data-tap-haptic]").count()) === 0);
   await page.goto(`${BASE}/settings`);
   await settle(page);
   ok("and Settings offers Haptics there, claiming nothing under it: Safari only ticks under a tap", (await page.getByRole("switch", { name: "Haptics", exact: true }).count()) === 1);

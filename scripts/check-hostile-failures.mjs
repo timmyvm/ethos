@@ -32,10 +32,10 @@
  *   signin            an auth 500 and no connection on /signin and /signup
  *                     say Ethos's lines, and a failure it can't name says
  *                     the default line with "email us" as a mailto
- *   reads             Settings with the profile's read failing says "Name
- *                     didn't load", Profile's field is shut with a dash and
- *                     an ErrorLine offers Try again, and Say it better says
- *                     lib/load.ts readFailure's words
+ *   reads             Settings with the profile's read failing says it "Didn't
+ *                     load", Profile's field is shut and empty with Try again
+ *                     under it, and Say it better's list says lib/load.ts
+ *                     readFailure's words
  *
  * The server is the fixtures' (scripts/look-fixtures.mjs); /api/hostile
  * and the failures are this script's. A routed request is answered even
@@ -524,7 +524,7 @@ if (want("reads")) {
     await page.goto(`${BASE}/say`);
     await page.waitForSelector('[role="alert"]', { timeout: 12000 }).catch(() => {});
     const alert = straight(await page.locator('[role="alert"]').first().innerText().catch(() => ""));
-    ok(`${what}: readFailure's words for a server that failed`, alert.includes("Say it better didn't load") && alert.includes("The server didn't answer. Your recordings are safe.") && !/Check your connection/.test(alert), alert);
+    ok(`${what}: readFailure's words for a server that failed`, alert.includes("Your list didn't load") && alert.includes("The server didn't answer. Your recordings are safe.") && !/Check your connection/.test(alert), alert);
     ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
     await context.close();
   }

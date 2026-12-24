@@ -93,6 +93,9 @@ const WALKS = {
   hundred: { rows: F.lifeRows(115, "yesterday"), days: 100 },
   back: { rows: F.lifeRows(12, "4"), days: 1 },
   tester: { tester: true },
+  /* what they were asked to change yesterday, "um" so many times, and what he says came of it (lib/carried-cue.ts) */
+  cue: { asked: 5, answers: "“um” twice, down from 5. That’s the one I asked for." },
+  "cue-again": { asked: 2, answers: "“um” twice, same as last time." },
   /* filmed: a headless browser has no pose model, so what the camera made of it is handed over */
   video: { camera: true, premium: true },
   filmed: { camera: true },
@@ -193,7 +196,7 @@ const READ = () => {
   const W = document.documentElement.clientWidth;
   return {
     step: flow?.dataset.step ?? null, path: location.pathname,
-    keys: [...document.querySelectorAll(".flow .shelf .key")].filter(seen).map((k) => ({ says: k.innerText.trim(), tone: k.dataset.tone ?? "go", off: k.getAttribute("aria-disabled") === "true" })),
+    keys: [...document.querySelectorAll(".flow .shelf .key")].filter(seen).map((k) => { const w = document.createRange(); w.selectNodeContents(k); const a = w.getBoundingClientRect(), b = k.getBoundingClientRect(); return { says: k.innerText.trim(), tone: k.dataset.tone ?? "go", off: k.getAttribute("aria-disabled") === "true", fits: !/\n/.test(k.innerText.trim()) && a.height < 34 && a.left >= b.left && a.right <= b.right }; }),
     said: flow?.querySelector("[data-glance] [role=status]")?.textContent ?? "",
     stars: document.querySelectorAll("[data-star-goals] .lit").length, met: document.querySelectorAll('[data-star-goal="met"]').length,
     pins: document.querySelectorAll("[data-glance] .line [data-um]").length, numbers: [...document.querySelectorAll("[data-glance] .line [data-um] > b")].map((b) => b.textContent),
@@ -222,6 +225,7 @@ async function walk(name, { w, h, theme, at }) {
   if (s.phone) await context.addInitScript(pushing, s.phone);
   if (s.camera) await context.addInitScript(() => { globalThis.__ethosLookPresence = { scorable: true, metrics: { presenceScore: 720, gestureRate: 6.4, postureDrift: 0.12, headStability: 0.9, eyeLinePct: 82, headLift: null, neckGap: null }, moments: [{ t: 12, note: "0:12, looked down for 3 seconds" }] }; });
   if (s.premium) F.profile.premium = true;
+  if (s.asked) await context.addInitScript((kept) => localStorage.setItem("ethos.cue", JSON.stringify(kept)), { uid: "u1", state: { v: 1, cue: { kind: "filler", word: "um", from: s.asked, last: s.asked, givenOn: F.dayIso(1).slice(0, 10), answeredOn: null, tries: 0, line: { text: "The thing about habits is, ‖ they compound.", at: 2.7 } }, aside: [], at: F.dayIso(1) } });
   await context.route("**/api/tester/collect", F.collectRoute);
   await context.route("**/api/push", (r) => r.fulfill(F.json(s.push ? { error: "no" } : { ok: true }, s.push ?? 200)));
   await context.route("**/api/analyze", async (r) => { await sleep(500); if (!F.extraReps.length) { const row = rowOf(body, { lesson_id: s.lesson ?? "lesson:the-cold-open:1", mode: s.mode ?? "daily" }); if (F.repsMode.rows) F.repsMode.rows = [...F.repsMode.rows, row]; else F.extraReps.push(row); } await r.fulfill(F.json(body)); });
@@ -255,6 +259,7 @@ async function walk(name, { w, h, theme, at }) {
       if (ASKS.includes(step) && !["saved", "failed", "denied"].includes(told)) asks.add(step);
       hold(!is.wide, `${step}: wider than the phone`); hold(!is.scrolls, `${step}: the page itself scrolls`);
       hold(is.keys.filter((k) => ["go", "royal"].includes(k.tone)).length <= 1, `${step}: more than one key in colour (${is.keys.map((k) => k.says).join(", ")})`);
+      hold(is.keys.every((k) => k.fits), `${step}: the words of a key do not fit on it in one line (${is.keys.filter((k) => !k.fits).map((k) => k.says).join(", ")})`);
       if (step === "points") {
         const { head, rows } = is.points, { truth } = s.topic, quotes = new Map(body.accuracy.claims.filter((c) => c.verdict === "supported").map((c) => [c.point, c.quote]));
         hold(rows.length === truth.length && rows.every((r) => r.seen), `${rows.filter((r) => r.seen).length} of ${truth.length} points said`);
@@ -263,6 +268,7 @@ async function walk(name, { w, h, theme, at }) {
         rows.forEach((r, i) => { const want = body.accuracy.covered.includes(i) ? (quotes.get(i) ?? truth[i]) : truth[i]; hold(plain(want).startsWith(plain(r.says)), `point ${i + 1} says “${r.says}”`); });
       }
       if (step === "heard" && s.topic && !s.unchecked) hold(is.wrongs.length === s.wrong.length && s.wrong.every((x, i) => is.wrongs[i].includes(x.quote.slice(0, 20)) && is.wrongs[i].includes(x.why.slice(0, 20))), `what was wrong reads “${is.wrongs.join(" / ")}”`);
+      if (step === "heard" && s.asked) hold(is.line === s.answers, `yesterday's one thing is answered with “${is.line}”`);
       if (step === "groove" && s.topic) hold(is.gold === !!s.won, `its groove is ${is.gold ? "gold" : "not gold"}`);
       if (step === "score" && s.topic && body.scorable !== false) { hold((is.under === "Boss beaten") === !!s.won, `under the number: “${is.under}”`); hold(/couldn’t check the points/.test(is.more) === !!s.unchecked, `and “${is.more}”`); }
       if (step === "score") {

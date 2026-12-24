@@ -23,8 +23,9 @@
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { writeRoomWavs } from "./room-wavs.mjs";
+import { playwright } from "./phone.mjs";
+const { chromium } = await playwright();
 
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
 const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
 const want = (leg) => !ONLY || ONLY.has(leg);

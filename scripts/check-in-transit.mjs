@@ -41,16 +41,15 @@
  *
  *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local NEXT_PUBLIC_SUPABASE_ANON_KEY=anon \
  *     NEXT_DIST_DIR=.next-build npx next build && NEXT_DIST_DIR=.next-build npx next start -p 3123
- *   PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs \
- *     LOOK_BASE=http://localhost:3123 node scripts/check-in-transit.mjs
+ *   LOOK_BASE=http://localhost:3123 node scripts/check-in-transit.mjs
  *   SHOTS=/tmp/in-transit node scripts/check-in-transit.mjs   # frames as it goes
  *   CHECK_THEMES=light node scripts/check-in-transit.mjs     # one theme
  *   ONLY=i,k CHECK_THEMES=light node scripts/check-in-transit.mjs   # these legs
  */
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
 import { mkdirSync } from "node:fs";
 import * as F from "./look-fixtures.mjs";
-import { answering } from "./phone.mjs";
+import { answering, playwright } from "./phone.mjs";
+const { chromium } = await playwright();
 
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
 const SHOTS = process.env.SHOTS ? process.env.SHOTS.replace(/\/?$/, "/") : null;

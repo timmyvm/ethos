@@ -1,11 +1,12 @@
 /**
- * The gap gate (D19, #368): no screen leaves an empty band over 64px.
+ * The gap gate (#368): no screen leaves an empty band over 64px with
+ * nothing holding it.
  *
- * DESIGN principle 7 says a screen with room to spare gives it to its
- * stage, its art or its drop zone, never to ground. This asserts it on
+ * "Empty space with nothing holding it" is on DESIGN.md's list of what
+ * to send back (section 9): room to spare goes to Demos on his line, to
+ * the minute or to the record, never to bare ground. This asserts it on
  * a 390x844 phone in both themes, against the look loop's fixtures
- * (scripts/look-fixtures.mjs), so it photographs the same app the
- * camera does.
+ * (scripts/look-fixtures.mjs), so it sees the same app the camera does.
  *
  *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local \
  *   NEXT_PUBLIC_SUPABASE_ANON_KEY=anon npx next dev -p 3123
@@ -27,14 +28,14 @@
  * Per screen the boxes in the first viewport are sorted by top and
  * merged, and every vertical gap between them is measured, the last
  * one to the top of the FooterShelf's first painted word or control
- * (E18: its own padding is ground too), or to the top of the tab
+ * (its own padding is ground too), or to the top of the tab
  * bar (or the viewport's foot). The gap above the first box is the
  * status bar's, not the screen's. Any gap over 64px fails.
  *
- * Two exemptions, each reported and not failed. D19: on a question of the
- * first run the band between a top-anchored answer list, or a picture, and
- * the docked key is the layout of the reference itself (Duolingo's
- * 13-question-list-dark). And the ground under the Shop's four things.
+ * Two exemptions, each reported and not failed. On a question of the
+ * first run, and on a lesson, the band between a list at the top and the
+ * key at the foot is the layout itself, the reference's too. And the
+ * ground under the Shop's four things.
  * And a stage that takes every spare pixel by design (`data-gap-stage`:
  * Demos on his line, components/press/Stand.tsx and Walk.tsx) has its own inner bands reported as the stage's room; the ground
  * round it is measured as everywhere else.
@@ -43,7 +44,7 @@
  * thing on it and the ground round that thing is the design. That nothing on them is
  * covered, cut off or wider than the phone is scripts/look-results.mjs.
  *
- * Screens: the tabs, /boss, /upload, a lesson, a skill, Say it better,
+ * Screens: the tabs, the lessons' sheet, /boss, /upload, a lesson, a skill, Say it better,
  * the Shop, Settings, the paywall, recording idle and live, and every
  * screen of the introduction.
  */
@@ -69,7 +70,6 @@ const want = (name) => ONLY.length === 0 || ONLY.some((o) => name === o || name.
 
 let failed = 0;
 let passed = 0;
-let reported = 0;
 const lines = [];
 
 /**
@@ -88,7 +88,7 @@ function measure({ scope }) {
     el.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) ?? true;
   const CONTROL = 'button, a[href], input, textarea, select, [role="button"], [role="radio"], [role="checkbox"], [role="switch"], [role="slider"], [role="tab"]';
   /*
-   * E18: the shelf's floor is its first word, not its box. The shelf's
+   * The shelf's floor is its first word, not its box. The shelf's
    * own top padding is ground the eye crosses like any other, so the
    * last band runs to the top of the first painted text line or control
    * inside it (the fine print over the tap, or the tap itself).
@@ -163,8 +163,7 @@ function measure({ scope }) {
     // A surface. A card standing in the flow (filled, not the ground's
     // own colour, not an aria-hidden art layer) is a thing the eye
     // lands on, inside and out: its padding is the card's, not a band
-    // of ground (principle 7: room goes to a stage or art, never to
-    // ground). Anything else drawn (an outline, a shadow, an absolute
+    // of ground. Anything else drawn (an outline, a shadow, an absolute
     // layer) counts by its edges only, so a stage's art layer never
     // hides the bands over it.
     if (el === document.body || el.tagName === "MAIN" || el === document.documentElement) continue;
@@ -205,8 +204,8 @@ function measure({ scope }) {
       }
     } else runs.push({ top: b.top, bottom: b.bottom, firstEl: b.el, lastEl: b.el });
   }
-  /* A stage that takes every spare pixel (components/press/Stand.tsx,
-     E18) marks itself: a band wholly inside it is room given to the
+  /* A stage that takes every spare pixel (components/press/Stand.tsx)
+     marks itself: a band wholly inside it is room given to the
      stage, so it is reported, never failed. Bands on the ground round
      it are measured as everywhere else. */
   const stages = scope
@@ -277,33 +276,15 @@ async function open(theme, { fresh = false, height = 844 } = {}) {
   return { context, page };
 }
 
-async function check(page, name, theme, { scope, exemptFoot = false, report = null } = {}) {
+async function check(page, name, theme, { scope, exemptFoot = false } = {}) {
   const at = `${name} (${theme})`;
   await page.mouse.move(0, 0).catch(() => {});
   await sleep(700);
   const m = await page.evaluate(measure, { scope });
   const say = (g) => `${Math.round(g.size)}px at y${Math.round(g.at)} between ${g.above} and ${g.below}`;
   if (m.error) {
-    if (report) {
-      reported += 1;
-      lines.push(`note  ${at}: ${m.error} (${report})`);
-      return;
-    }
     failed += 1;
     lines.push(`FAIL  ${at}: ${m.error}`);
-    return;
-  }
-  /*
-   * A reported scene (the settled streak celebration, E18) is measured
-   * like every other and its band printed in every run, but it never
-   * fails the gate: a centred moment with Demos at his size has no
-   * layout that passes, and no judge asked for one.
-   */
-  if (report) {
-    reported += 1;
-    const worst = m.gaps.reduce((a, g) => (g.size > (a?.size ?? -1) ? g : a), null);
-    lines.push(`note  ${at}: largest ${worst ? say(worst) : "none"} (${report}, reported, not failed)`);
-    for (const g of m.gaps.filter((g) => g.size > LIMIT)) lines.push(`        ${say(g)}`);
     return;
   }
   const counted = m.gaps.filter((g) => !(exemptFoot && g.foot) && !g.stage);
@@ -314,11 +295,11 @@ async function check(page, name, theme, { scope, exemptFoot = false, report = nu
   lines.push(`${ok ? "ok  " : "FAIL"}  ${at}: largest ${worst ? say(worst) : "none"}`);
   if (exemptFoot) {
     const foot = m.gaps.find((g) => g.foot);
-    const why = typeof exemptFoot === "string" ? exemptFoot : "D19, list over docked Next";
+    const why = typeof exemptFoot === "string" ? exemptFoot : "the answers at the top, and the key at the foot";
     if (foot) lines.push(`      exempt (${why}): ${say(foot)}`);
   }
   for (const g of m.gaps.filter((g) => g.stage && g.size > LIMIT)) {
-    lines.push(`      stage (E18, room the stage took): ${say(g)}`);
+    lines.push(`      stage (room somebody is standing in): ${say(g)}`);
   }
   if (VERBOSE || !ok) {
     for (const g of m.gaps.filter((g) => g.size > 24)) lines.push(`        ${say(g)}`);
@@ -332,14 +313,14 @@ const settled = (page) =>
 
 const SCREENS = [
   ["today", "/", "main button.rc-disc:not([aria-disabled])"],
-  ["lessons", "/lessons", "main h1"],
+  ["lessons", "/lessons", "[role=dialog] a[data-lesson]", { scope: "[role=dialog] .sheet-panel" }],
   ["games", "/games", "main h1"],
   // Flows, with no tab bar: Demos stands in whatever room is left (components/press/Stand.tsx), and that is his.
   ["boss", "/boss", "main h1"],
   ["upload", "/upload", "main h1"],
   ["log", "/history", "main .log-row"],
   ["you", "/you", "main h1"],
-  ["lesson", "/lessons/the-cold-open", "main h1", { exemptFoot: "D19: three things to press at the top, and the key at the foot" }],
+  ["lesson", "/lessons/the-cold-open", "main h1", { exemptFoot: "three things to press at the top, and the key at the foot" }],
   ["trait-pause", "/practice/pause", "main h1"],
   ["trait-pace", "/practice/pace", "main h1"],
   ["shop", "/shop", "main h1", { exemptFoot: "four things are for sale, and the ground under them is the page's own" }],
@@ -446,7 +427,7 @@ for (const theme of ["light", "dark"]) {
  * The first run (lib/welcome-steps.ts), each screen opened where a phone that
  * was left on it opens, with nothing answered and answered. On a line of his own
  * the whole stage is Demos's (components/press/Walk.tsx); on a question the room
- * between the last answer and the key is the layout itself (D19).
+ * between the last answer and the key is the layout itself.
  */
 async function walk(theme) {
   const W = ["landing", "hello", "quick", "goal", "building", "level", "pains", "age", "routine", "daily", "remind", "months", "start", "ready"];
@@ -484,8 +465,5 @@ async function walk(theme) {
 
 await browser.close();
 for (const l of lines) console.log(l);
-console.log(
-  `\n${passed}/${passed + failed} screens with no band over ${LIMIT}px` +
-    (reported ? `, ${reported} reported (the celebration)` : "")
-);
+console.log(`\n${passed}/${passed + failed} screens with no band over ${LIMIT}px`);
 process.exit(failed ? 1 : 0);

@@ -2,8 +2,8 @@
  * A finger on a sheet, checked with real touches (handoff). Every case is
  * a CDP touch sequence in an iPhone-sized `isMobile` `hasTouch` context,
  * moved by the clock, on a fresh sheet. Synthetic PointerEvents are not
- * enough here: check-apple sends those, and it passed while a bug broke
- * every real swipe (the browser's pan took the touch and cancelled the
+ * enough here: a check that sent those passed while a bug broke every
+ * real swipe (the browser's pan took the touch and cancelled the
  * pointer, which a synthetic event never meets).
  *
  * What it holds:
@@ -585,17 +585,25 @@ if (section(3)) {
   }
 
   // Let go before the top: it glides on, slows the way a UIScrollView does, and stops; the sheet stays.
-  await paywall(p);
   {
-    await setScroll(page, "end");
-    await sleep(200);
-    const pt = await pointOf(page, CAPTION);
-    await record(page, PAYWALL);
-    // slow enough to come to rest before the top of what there is to scroll
-    await swipe(pt.x, pt.y, 0, 44, 440, { hold: 0 });
-    await sleep(1800);
-    const frames = await stopRecord(page);
-    const lastDown = frames.findLastIndex((f) => f.touching);
+    let frames = [];
+    let lastDown = -1;
+    for (let tries = 0; tries < 3; tries++) {
+      await paywall(p);
+      await setScroll(page, "end");
+      await sleep(200);
+      const pt = await pointOf(page, CAPTION);
+      await record(page, PAYWALL);
+      // slow enough to come to rest before the top of what there is to scroll
+      await swipe(pt.x, pt.y, 0, 44, 440, { hold: 0 });
+      await sleep(1800);
+      frames = await stopRecord(page);
+      lastDown = frames.findLastIndex((f) => f.touching);
+      // On a busy machine the lift comes late, and a finger that has stood
+      // still throws nothing (that is a case of its own, below): go again.
+      const lastMove = frames.findLastIndex((f, i) => i > 0 && f.fy !== frames[i - 1].fy);
+      if (lastDown >= 0 && lastMove >= 0 && frames[lastDown].t - frames[lastMove].t <= 34) break;
+    }
     const after = lastDown >= 0 ? frames.slice(lastDown + 1) : [];
     const atLetGo = after[0]?.st ?? 0;
     const end = after[after.length - 1]?.st ?? 0;
@@ -882,16 +890,20 @@ if (section(6)) {
       }
       await page.locator(DOOR).first().click({ force: true });
       await page.waitForSelector(PAYWALL);
-      await sleep(100);
       await setScroll(page, 100);
       const st0 = (await scrollOf(page)).top;
-      // Wherever the rising body is on screen, with room under it.
-      const pt = await page.evaluate((sel) => {
-        const r = document.querySelector(sel).getBoundingClientRect();
-        return { x: Math.round(r.left + 40), y: Math.round(Math.min(Math.max(r.top + 40, 20), innerHeight - 100)) };
-      }, PAYWALL);
       await record(page, PAYWALL);
-      await gesture(pt.x, pt.y, [{ dy: DOWN, speed: 200 }], { hold: 60 });
+      // The rising body, as soon as it is up as far as a finger with room
+      // under it. A press before that is on the scrim, not on the sheet.
+      const pt = await page.evaluate((sel) => new Promise((done) => {
+        const y = innerHeight - 100, look = () => {
+          const r = document.querySelector(sel).getBoundingClientRect();
+          if (r.top + 40 <= y) done({ x: Math.round(r.left + 40), y });
+          else requestAnimationFrame(look);
+        };
+        look();
+      }), PAYWALL);
+      await gesture(pt.x, pt.y, [{ dy: DOWN, speed: 400 }], { hold: 60 });
       const frames = await stopRecord(page);
       const live = frames.filter((f) => f.touching && f.fy !== null && f.fy - pt.y >= 12 && f.ty !== null);
       if (live.length < 4 || live[0].ty < 5) continue; // landed after the rise: try again

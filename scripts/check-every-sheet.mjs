@@ -5,7 +5,9 @@
  * what is true of any sheet:
  *
  *   over      the dim is the size of the window, and so is what a finger can press on
- *             to put it away; the sheet stands on the bottom edge and is inside the phone
+ *             to put it away; the sheet stands on the bottom edge and is inside the phone,
+ *             or on a computer in the middle of the window with some of it showing all round,
+ *             and none of it is cut off at its foot
  *   apart     it is in the body and not in the page, so nothing it was opened from can
  *             hold it, and all that is behind it is out of reach
  *   in, out   the keyboard is in it; Escape puts it away, and the page is as it was:
@@ -14,6 +16,7 @@
  *   node scripts/check-every-sheet.mjs                    all of them at 393x852
  *   node scripts/check-every-sheet.mjs word leave         these (the start of a name)
  *   node scripts/check-every-sheet.mjs --size 320x568 --theme dark --dir /tmp/x     and photographed
+ *   node scripts/check-every-sheet.mjs --size 1280x720    on a computer
  *   node scripts/check-every-sheet.mjs --list
  *
  * lib/every-sheet.test.ts holds that no sheet in the app is missing from DOORS. All of
@@ -78,7 +81,7 @@ export const DOORS = {
   "level-up": { file: "components/you/LevelUp.tsx", at: "/you", set: { "ethos.level.heard": "6" }, by: true, go: () => {} },
   "buy": { file: "components/shop/Thing.tsx", at: "/shop", go: press("[data-item=pose_workout] .key") },
   "phrase": { file: "components/say/SwapSheet.tsx", at: "/say", say: true, go: press("[data-say-list] button.go-row") },
-  "keep-it": { file: "components/account/KeepIt.tsx", at: "/welcome/name?next=%2F", rows: () => [], set: { ...signedInAs(nobody), "ethos.onboarding": walked, "ethos.first.scored": "2026-12-01T00:00:00Z" }, go: press(".flow .shelf .key", 700) },
+  "keep-it": { file: "components/account/KeepIt.tsx", at: "/welcome/name?next=%2F", rows: () => F.lifeRows(1), set: { ...signedInAs(nobody), "ethos.onboarding": walked, "ethos.first.scored": "2026-12-01T00:00:00Z" }, go: press(".flow .shelf .key", 700) },
   "withdraw": { file: "app/settings/data/page.tsx", at: "/settings/data", set: signedInAs({ ...F.session.user, ...YES }), user: YES, go: named("Withdraw") },
   "wipe": { file: "app/settings/data/page.tsx", at: "/settings/data", go: named("Delete my recordings") },
   "delete": { file: "app/settings/data/page.tsx", at: "/settings/data", go: named("Delete my account") },
@@ -95,7 +98,7 @@ export async function through(browser, name, look = {}) {
   F.repsMode.rows = d.rows?.() ?? null; F.extraReps.length = 0; F.extraReps.push(...(d.extra?.() ?? []));
   F.testerMode.tester = !!d.tester; F.gamesMode.on = !!d.games; Object.assign(F.sayMode, { on: !!d.say, dry: false, empty: false });
   F.savedWordsMode.rows = d.say ? F.SAY_SAVED.map((r) => ({ ...r })) : [];
-  const got = await phone(browser, { ...look, desk: !!d.desk, ...(d.desk ? { w: 1180, h: 800 } : null), set: d.set ?? {} });
+  const got = await phone(browser, { ...look, desk: !!d.desk || look.w >= 900, ...(d.desk && !(look.w >= 900) ? { w: 1180, h: 800 } : null), set: d.set ?? {} });
   const { context, page } = got;
   if (d.plan) F.resetPlan(d.plan);
   if (d.user) await context.route("http://supabase.local/auth/v1/user*", (r) => (r.request().method() === "GET" ? r.fulfill(F.json({ ...F.session.user, ...d.user })) : r.fallback()));
@@ -121,7 +124,8 @@ const read = (page) => page.evaluate(() => {
     name: scrim.getAttribute("aria-label"), many: all.length, window: [0, 0, innerWidth, innerHeight], scrim: box(scrim), panel: box(panel),
     dim: Number(dim.backgroundColor.match(/[\d.]+/g)?.[3] ?? 0) * Number(dim.opacity),
     corners: lies(2, 2) && lies(innerWidth - 2, 2) && lies(2, innerHeight - 2) && lies(innerWidth - 2, innerHeight - 2) && lies(innerWidth / 2, Math.max(1, p.top - 3)),
-    inside: p.top >= -0.5 && Math.abs(p.bottom - innerHeight) < 1.5 && p.left >= -0.5 && p.right <= innerWidth + 0.5,
+    stands: innerWidth < 900 ? p.top >= -0.5 && Math.abs(p.bottom - innerHeight) < 1.5 && p.left >= -0.5 && p.right <= innerWidth + 0.5 : p.top >= 23.5 && Math.abs(p.top - (innerHeight - p.bottom)) < 1.5 && Math.abs(p.left - (innerWidth - p.right)) < 1.5,
+    cut: getComputedStyle(panel).overflowY === "visible" ? 0 : panel.scrollHeight - panel.clientHeight,
     parent: scrim.parentElement.tagName, reach: [...document.body.children].filter((el) => el !== scrim && !el.hasAttribute("inert") && !/^(SCRIPT|STYLE|NEXTJS-PORTAL|LINK|TEMPLATE)$/.test(el.tagName) && el.querySelector("a[href],button,input")).map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 30)}`),
     on: panel.contains(document.activeElement),
   };
@@ -134,7 +138,8 @@ async function check(browser, name, look, dir, ok) {
   const at = `${name}${look.w && !d.desk ? ` ${look.w}x${look.h}` : ""}`;
   if (dir) await page.screenshot({ path: `${dir}sheet-${name}-${look.w}x${look.h}-${look.theme}.png` });
   ok(`${at}: the dim is the window`, String(s.scrim) === String(s.window) && s.dim >= 0.35 && s.corners, `"${s.name}" ${s.scrim} in ${s.window}, dim ${s.dim}, corners ${s.corners}`);
-  ok(`${at}: it stands on the bottom edge, inside the phone`, s.inside, `${s.panel} in ${s.window}`);
+  ok(`${at}: it stands ${s.window[2] < 900 ? "on the bottom edge, inside the phone" : "in the middle of the window, with room round it"}`, s.stands, `${s.panel} in ${s.window}`);
+  ok(`${at}: all of it can be got to`, s.cut <= 1, `the last ${s.cut}px of it are cut off`);
   ok(`${at}: it is in the body, and what is behind it is out of reach`, s.parent === "BODY" && !s.reach.length, `in ${s.parent}; still in reach: ${s.reach.join(", ") || "nothing"}`);
   ok(`${at}: the keyboard is in it`, s.on);
   /* one Escape is one sheet, and the one under it can be used again */

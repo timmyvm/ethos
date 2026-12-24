@@ -41,7 +41,7 @@
  * The legs: openers code plan drop terms store help settings apple offers questions states fit
  * plans buy away demos trial redeem.
  */
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
 import { billingApiRoute, billingMode, json, resetPlan, seed, session, supabaseRoute } from "./look-fixtures.mjs";
 import {
   ANON_SESSION,
@@ -930,7 +930,7 @@ if (want("help")) {
   const DECLINED_ENDING_WAY = "Your plan is already set to end. Settings, Plan, Manage plan says when.";
   const SETTLING_WAY = "Your plan is being updated. Ask at hello@speakethos.com for help.";
   const PENDING_WAY = "Premium switches on once your first payment goes through.";
-  const FAILED = "Your plan failed to load. Try again";
+  const FAILED = "Your plan didn't load. Try again";
   const ROWS = [
     { name: "Premium from a code", plan: "code", want: CODE_WAY },
     { name: "an App Store plan", plan: "free", apple: "renews", want: APPLE_WAY },

@@ -23,7 +23,7 @@ const DIR = flag("dir", process.env.PEEK_DIR ?? "/tmp/peek").replace(/\/?$/, "/"
 const SIZES = flag("size", "393x852").split(",").map((s) => s.split("x").map(Number));
 const THEMES = flag("theme", "light,dark").split(",");
 const { LAUNCH, open, phone, playwright, sheet, sleep } = await import("./phone.mjs");
-const { analyzeBody, extraReps, gamesMode, resetPlan } = await import("./look-fixtures.mjs");
+const { analyzeBody, extraReps, gamesMode, reps, resetPlan } = await import("./look-fixtures.mjs");
 mkdirSync(DIR, { recursive: true });
 
 /* ---- the recordings some of them need ---- */
@@ -77,6 +77,8 @@ const STATES = [
   ["games-beaten", "/games", { rows: [LAST, BEATEN], then: see("Beaten this week") }],
   ["games-spent-end", "/games", { rows: [TAKEN, ...THREE_ROUNDS], played: true, then: async (p) => { await see("Done this week")(p); await foot(p); } }],
   ["games-premium-end", "/games", { plan: "code", played: true, then: async (p) => { await see("Mastered")(p); await foot(p); } }],
+  /* their rounds are on the other side of the Log, and one press from here (#491) */
+  ["games-scores", "/games", { played: true, then: async (p) => { await press(p, "Your game scores"); await p.waitForURL(/\/history\?view=games$/); await p.locator("main .log-game").first().waitFor(); } }],
   ["games-no-levels", "/games", { net: [["**/rest/v1/reps**", "500"]], then: see("levels didn’t load") }],
   ["games-no-plan-end", "/games", { net: [["**/rest/v1/profiles**", "500"]], then: async (p) => { await see("plan didn’t load")(p); await foot(p); } }],
   ["games-offline", "/games", { then: async (p, c) => { await see("rounds left")(p); await c.setOffline(true); } }],
@@ -85,7 +87,7 @@ const STATES = [
   ["boss-turning", "/boss", { then: async (p) => { await see("spins left")(p); await sleep(NEW); await p.locator('[aria-label^="Spin"]').click(); await sleep(380); }, settle: 0 }],
   ["boss-reading", "/boss", { then: async (p) => { await see("spins left")(p); await press(p, "Start reading"); } }],
   ["boss-late", "/boss", { fast: true, then: async (p) => { await see("spins left")(p); await press(p, "Start reading"); await p.locator("text=/^0:0[5-9]$/").waitFor(); }, settle: 0 }],
-  ["boss-earned", "/boss", { rows: [THREE_STARS], then: see("3 spins left, one for three stars") }],
+  ["boss-earned", "/boss", { rows: [THREE_STARS], then: see("3 spins left, one you earned") }],
   ["boss-no-spins", "/boss", { context: spentSpins, then: see("No spins left") }],
   ["boss-taken", "/boss", { rows: [LAST, TAKEN], then: see("See how it went") }],
   ["boss-beaten", "/boss", { rows: [LAST, BEATEN], then: see("Beaten this week") }],
@@ -97,6 +99,8 @@ const STATES = [
   ["upload", "/upload", { then: see("Choose a file") }],
   ["upload-listening", "/upload", { context: never, then: async (p) => { await upload(p); await see("Listening to it")(p); await sleep(900); } }],
   ["upload-done", "/upload", { then: async (p) => { await upload(p); await see("Another file")(p); await sleep(900); } }],
+  /* the first one under the new scoring of pauses, over one from before it: how much of the jump is that, said once (#491, lib/pause-rules.ts) */
+  ["upload-new-rules", "/upload", { context: answers(200, { ...analyzeBody, pauseRules: 476, tier1: { ...analyzeBody.tier1, pause: 96 } }), then: async (p) => { await upload(p); const said = await p.locator("[data-rules-note]").innerText(); const was = Math.round(reps.at(-1).dimensions.tier1.pause); if (!said.endsWith(`went ${was} to 96.`) || (await p.evaluate(() => localStorage.getItem("ethos.pauseRules.told"))) !== "476") throw new Error(`it says "${said}"`); await sleep(900); } }],
   /* words the support line comes up for (#562): the number, and nothing asked for */
   ["upload-support", "/upload", { context: answers(200, { ...analyzeBody, transcript: "Some days I want to, um, kill myself and I do not know who to tell about it, so I talk to my phone in the car instead." }), then: async (p) => { await upload(p); await p.locator("[data-look=support-sheet] .key").last().click(); await sleep(900); if (await p.locator("text=Another file").count() || await p.locator("[data-um], .stars").count()) throw new Error("something is asked for, or marked, after words like those"); } }],
   ["upload-too-big", "/upload", { then: async (p) => { await see("Choose a file")(p); await choose(p, Buffer.alloc(12 * 1024 * 1024)); await see("12 MB")(p); } }],

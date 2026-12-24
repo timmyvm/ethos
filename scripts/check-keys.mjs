@@ -11,14 +11,14 @@
  *
  *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local \
  *   NEXT_PUBLIC_SUPABASE_ANON_KEY=anon npx next dev -p 3123
- *   PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs \
- *     node scripts/check-keys.mjs
+ *   node scripts/check-keys.mjs
  */
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
 import { mkdtempSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { analyzeBody, json, seed, session, supabaseRoute } from "./look-fixtures.mjs";
+import { playwright } from "./phone.mjs";
+const { chromium } = await playwright();
 
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

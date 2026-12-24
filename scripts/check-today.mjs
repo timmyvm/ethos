@@ -8,7 +8,8 @@
  *             a year; the words are never cut, and nothing lies over anything
  *   still     the record does not move or change size when the topic changes, whatever
  *             it is, or when something else takes the row; and the topic comes in two
- *             sizes, not in as many as there are topics
+ *             sizes, not in as many as there are topics. Every one there is fits whole,
+ *             and only the odd long one is small
  *   talk      pressing the record opens the next practice of the lesson they are on
  *   turn      a finger that goes across it turns it, and starts nothing and swipes nowhere
  *   swap      another topic keeps the lesson, and is never the one they talked about last
@@ -25,6 +26,7 @@
  *
  *   node scripts/check-today.mjs [name...]
  */
+import { readFileSync } from "node:fs";
 import { LAUNCH, phone, playwright, sleep } from "./phone.mjs";
 import { analyzeBody, json, lifeRows, repsMode } from "./look-fixtures.mjs";
 import { BASE, BUSY, REST, arrive, awake, forgetChunks, kept, lastMonday, never, older, quietly, refuse, seeded, settle, waiting } from "./today-kit.mjs";
@@ -38,6 +40,11 @@ let passed = 0, failed = 0, name = "";
 /* what one phone has said so far: printed once it is through, so a page taken again is not counted twice */
 let heard = [];
 const ok = (what, pass, detail = "") => heard.push([what, !!pass, detail]);
+
+/** every topic there is to talk about, as it is printed */
+const TOPICS = [...readFileSync(new URL("../lib/topics.ts", import.meta.url), "utf8").matchAll(/prompt:\s*"((?:[^"\\]|\\.)*)"/g)].map((m) => JSON.parse(`"${m[1]}"`).replace(/'/g, "’"));
+/** a topic is this big or bigger: 20 and 17 are its own steps (components/home/Today.tsx STEPS), and what is under them is for the longest two */
+const floor = (wide) => (wide < 350 ? 15 : 17);
 
 const DISC = "button.rc-disc", ROW = "[data-look='today-row']", SWAP = "[aria-label='Another topic']", SHEET = "[data-look=lessons]";
 const talk = (page) => page.getAttribute(".rc-deck", "data-talk");
@@ -90,7 +97,7 @@ const fitting = (l) => [
   l.row.b > l.nav + 0.5 && `the row ends at ${l.row.b}, the tabs start at ${l.nav}`, l.disc.b + 11 > l.row.y + 5 && `the record is ${Math.round(l.disc.b + 12 - l.row.y)} into the row`, l.him && l.him.y < l.h1.b - 8 && `he is over the topic by ${Math.round(l.h1.b - l.him.y)}`,
   !l.up && "how far up it is has no room",
   l.lines > 1 && l.wide >= 360 && "the row's line does not fit on one line",
-  l.h1.r > l.swap.x && l.h1.y < l.swap.b && "the topic is under the swap key", l.disc.x < 0 && "the record is off the side", l.size < (l.wide < 350 ? 15 : 17) && `the topic is ${l.size} px`, l.word < 19 && `the word on the label is ${l.word} px, and white on orange needs 19`,
+  l.h1.r > l.swap.x && l.h1.y < l.swap.b && "the topic is under the swap key", l.disc.x < 0 && "the record is off the side", l.size < floor(l.wide) - 2 && `the topic is ${l.size} px`, l.word < 19 && `the word on the label is ${l.word} px, and white on orange needs 19`,
 ].filter(Boolean);
 
 /* 320x692 and 349x755 are a 390 iPhone with its text turned up two steps and one (lib/text-size.ts lays it out as a narrower phone) */
@@ -128,6 +135,21 @@ const CHECKS = {
       ok(`${at}: the record is where it was after forty other topics`, !moved.length && seen.size > 35, moved[0] ?? `${seen.size} different ones`);
       ok(`${at}: every one of them fits`, !wrong.length, wrong[0]);
       ok(`${at}: the row's line is one line`, first.lines === 1 || w < 360, `${first.lines}`);
+      /* and all of them, not the forty that came up: put in one after another, and the page sizes each as it does when it changes or its room does */
+      const all = await page.evaluate(async (topics) => {
+        const h1 = document.querySelector(".today-topic > h1"), room = h1.parentElement, got = [];
+        /* less motion makes this nudge a transition of 1ms as well, and the page would be sizing the topic after the one it is asked about */
+        room.style.setProperty("transition", "none", "important");
+        for (const [i, t] of topics.entries()) {
+          h1.textContent = t; room.style.paddingRight = i % 2 ? "0" : "0.05px";
+          await new Promise((r) => requestAnimationFrame(() => setTimeout(r)));
+          got.push({ t, size: parseFloat(getComputedStyle(h1).fontSize), whole: h1.offsetHeight <= room.clientHeight + 1 && h1.scrollWidth <= h1.clientWidth });
+        }
+        return got;
+      }, TOPICS);
+      const cut = all.filter((x) => !x.whole), little = all.filter((x) => x.size < floor(w));
+      ok(`${at}: every one of the ${all.length} there are is whole`, all.length > 300 && !cut.length, cut.slice(0, 3).map((x) => x.t).join(" | "));
+      ok(`${at}: and ${floor(w)} px or bigger, but for the longest two`, little.length <= 2 && all.every((x) => x.size >= 13), little.map((x) => `${x.size}: ${x.t}`).join(" | "));
     });
   },
   async talk() {
@@ -154,7 +176,12 @@ const CHECKS = {
       await page.waitForURL((u) => u.pathname === "/rep", { timeout: 60000 });
       ok("so does Enter on it", true);
     });
-    await on({ life: 0 }, async (page) => ok("somebody's first ever says so, on the first practice there is", asks(await talk(page), { lesson: "the-cold-open", q: "1", ready: "1", first: "1", back: "/" }), await talk(page)));
+    /* until they have talked, it is what they picked at the end of the first run (scripts/phone.mjs: the easy one, half a minute) */
+    await on({ life: 0 }, async (page) => {
+      ok("somebody's first ever is the one they picked, for as long as they picked, and says it is their first", asks(await talk(page), { lesson: "the-cold-open", q: "1", topic: "t95", goal: "30", first: "1", back: "/" }), await talk(page));
+      ok("and what stands over it says how long that is", (await page.textContent(".today-ask .tip")) === "Take 30 seconds to", await page.textContent(".today-ask .tip"));
+    });
+    await on({ life: 0, phone: { set: { "ethos.onboarding": "" } } }, async (page) => ok("with nothing picked it is the first practice there is, and says so too", asks(await talk(page), { lesson: "the-cold-open", q: "1", ready: "1", first: "1", back: "/" }), await talk(page)));
   },
   async turn() {
     await on({ life: 38 }, async (page) => {
@@ -207,15 +234,19 @@ const CHECKS = {
       ok("the row says that there are fifteen, and opens them on the skill they are on", /^Pause between sentences\s+Pausing, 3 of 9\. See all 15 lessons$/.test(named) && tabs.join() === "Fillers, 9 of 9,Pausing, 3 of 9*,Restarts, 0 of 9,Pace, 0 of 9,Variety, 0 of 9", tabs.join());
       const links = await page.locator("a[data-lesson]").evaluateAll((els) => els.map((e) => [e.dataset.lesson, e.getAttribute("href"), e.closest("[inert]") ? "" : e.innerText.replace(/\s+/g, " ")]));
       const head = await page.evaluate((sel) => { const s = document.querySelector(sel); const next = [...s.querySelectorAll(".today-next")].find((e) => !e.closest("[inert]")); const title = next?.previousElementSibling; const line = (el) => { const r = document.createRange(); r.selectNodeContents(el); const b = r.getClientRects()[0]; return b.bottom; }; return { title: s.querySelector("h2").textContent, cross: !!s.querySelector("[data-look=sheet-done]"), fact: [...s.querySelectorAll(".today-marks")].find((e) => !e.closest("[inert]")).textContent, off: next && Math.abs(line(next) - line(title)) }; }, SHEET);
-      ok("it has its name and its cross, and says what is there", head.title === "Pick a lesson" && head.cross && /^\d+ (um|filler)s? in your 3 recordings here\.$/.test(head.fact), JSON.stringify(head));
+      ok("it has its name and its cross, and says what is there", head.title === "Pick a lesson" && head.cross && /^\d+ clean pauses? in your 3 recordings here\.$/.test(head.fact), JSON.stringify(head));
       ok("next is on the lesson's own line", head.off !== undefined && head.off < 4, `${head.off}`);
       ok("all fifteen are there and every one opens", links.length === 15 && links.every(([id, href]) => query(href).lesson === id));
       ok("each says which of its three are done", links.filter(([, , t]) => t).map(([, , t]) => /All 3 done|Not started|\d of 3 done/.test(t)).join() === "true,true,true", links.find(([, , t]) => t)?.[2]);
-      const tall = await box(page, SHEET);
+      const tall = await box(page, SHEET), marks = () => page.evaluate((sel) => [...document.querySelectorAll(`${sel} .today-marks`)].find((e) => !e.closest("[inert]")).textContent, SHEET);
+      await page.click("#skill-fillers");
+      await sleep(200);
+      ok("each skill counts what is its own: Fillers the fillers", /^\d+ (um|filler)s? in your 9 recordings here\.$/.test(await marks()), await marks());
       await page.keyboard.press("ArrowRight");
       await sleep(200);
       await page.click("#skill-range");
       await sleep(200);
+      ok("and one they have not begun says so", (await marks()) === "Nothing recorded here yet.", await marks());
       ok("the sheet is as tall for every skill", Math.abs((await box(page, SHEET)).height - tall.height) < 1);
       ok("and one skill's lessons are up at a time", (await page.locator("[role=tabpanel]:not([inert])").count()) === 1 && (await page.getAttribute("[role=tabpanel]:not([inert])", "id")) === "lessons-range");
       await page.keyboard.press("Escape");

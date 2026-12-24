@@ -50,7 +50,7 @@ const SCENES = {
   /* they closed the phone's prompt without an answer: it stays, and can be pressed again */
   "dismissed": { rings: { ...HOME, answer: "default" }, press: true, says: /Only on a day/ },
   /* an iPhone's Safari has no notifications until Ethos is on the Home Screen: how, and no key that could not work */
-  "install": { rings: { tab: true }, says: /Want a nudge tomorrow.*Home Screen/ },
+  "install": { rings: { tab: true }, says: /nudge (?:you )?tomorrow.*Home Screen/ },
   /* a friend testing the scores answers their two questions first, one to a screen */
   "tester": { rings: HOME, tester: true, says: /Only on a day/, after: ["felt", "score", "match"] },
 

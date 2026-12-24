@@ -1,280 +1,106 @@
 /**
- * The 11px floor, measured on every screen (#450).
+ * The words, as they are drawn (DESIGN.md, section 4): every page there is, every screen after
+ * a recording and every sheet (scripts/pages.mjs), at 390 and at 320. The stylesheet's own
+ * sizes and trackings are lib/type-scale.test.ts and lib/type-tracking.test.ts; this reads the
+ * page, so a size or a tracking given on the element is seen as well.
  *
- * The smallest type an iPhone sets is 11pt. The app's micro labels, its
- * unit suffixes and a narrow tile's unit were 10. They are 11 now, and
- * 10% more ink does not fit where 10 was cut to the pixel, so this walks
- * the app at 390 and at 320 and checks what the change could break:
+ *   small     nothing anybody reads is under 13 px, and the four named below, a number on a
+ *             mark each, are 12
+ *   whole     no word lies on another, and none is cut short: no name and no value in Ethos is
+ *   across    no page scrolls sideways
+ *   tight     no heavy line of letters is tracked past -0.012em, and no number past -0.01em:
+ *             after that Lexend's own pairs touch. The name, "ethos", is a picture
+ *   plain     nothing is in capitals, and no title of one sentence ends in a full stop (#454)
  *
- *   1. nothing a person reads is under 11px, on any screen, the results
- *      and their sheet included. The one exception is named: the cents
- *      on the paywall stair's faces, a price's superscript;
- *   2. no column head or tile label prints over its neighbour, or closer
- *      to it than 3px, and no page scrolls sideways;
- *   3. the Log, at five widths: every recording's title (what was
- *      talked about) whole, in three lines at most, its number on the
- *      row's middle, and every row one height that a thumb can hit;
- *   4. a recording's take line at 320 (the three tiles' place since
- *      #458): one line of words, on the column, at the floor or over;
- *   5. no heavy line of letters is tracked past -0.015em (#454): Outfit
- *      at 700 and over is drawn close, and past that its pairs touch
- *      ("st", "ct", "with"). Numbers are not letters and keep their own
- *      tracking; the roulette's reel is the one named exception;
- *   6. no title ends in a full stop (#454): a heading of one sentence is
- *      a name, and two sentences keep both stops. What Demos says, in
- *      his bubble, is speech and keeps its own.
+ * The Log's rows, with every topic there is, are scripts/check-log.mjs; Today's are check-today.mjs.
  *
- *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local \
- *   NEXT_PUBLIC_SUPABASE_ANON_KEY=anon npx next dev -p 3123
- *   PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs \
- *     node scripts/check-type.mjs
+ *   node scripts/check-type.mjs                      all of it
+ *   node scripts/check-type.mjs /you /shop           these pages
+ *   node scripts/check-type.mjs results | sheets     those alone
  */
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
-import { analyzeBody, json, seed, session, supabaseRoute, SAVED_ROWS, savedWordsMode } from "./look-fixtures.mjs";
+import { SHEET, everyPage, everySheet, everyStep, forgotten } from "./pages.mjs";
+import { LAUNCH, playwright } from "./phone.mjs";
 
-const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
-const FLOOR = 11;
-/** The tightest a line of letters at weight 700 or over may be tracked, in em (scripts/look-kerning.mjs). */
-const TRACK_FLOOR = -0.015;
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const findings = [];
-const ok = (name, pass, detail = "") => {
-  findings.push({ name, pass });
-  console.log(`${pass ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`);
-};
+const want = process.argv.slice(2), widths = process.env.WIDTH ? [Number(process.env.WIDTH)] : [390, 320];
 
-const SCREENS = [
-  "/", "/lessons", "/lessons/the-cold-open", "/games", "/history", "/rep/rep-22", "/you", "/settings", "/shop", "/say", "/say/test",
-  "/rep?lesson=h4", "/boss", "/hostile", "/upload", "/calibrate", "/practice/pause", "/terms", "/privacy", "/about",
-  "/signin", "/signup", "/tester", "/games?paywall=1",
-];
-
-/** In the page: type under the floor, and small labels that crowd or cover a neighbour. */
-const measure = ({ floor, trackFloor }) => {
-  const under = [];
-  const crowded = [];
-  const tight = [];
-  const inkOf = (el) => {
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    return range.getBoundingClientRect();
-  };
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  const seen = new Set();
-  while (walker.nextNode()) {
-    if (!walker.currentNode.nodeValue?.trim()) continue;
-    const el = walker.currentNode.parentElement;
-    if (!el || seen.has(el) || el.closest("nextjs-portal, script, style, noscript, .sr-only")) continue;
+/** Runs in the page. `within` is the sheet that is up, where there is one. */
+const measure = (within) => {
+  /* the number on a pin, a key's own name on a keyboard's key, an um caught on the front page, the price on a month */
+  const NAMED = ".line > i > b, .keycap, .pitch mark > b, .months-bars b";
+  const root = (within ? [...document.querySelectorAll(within)].at(-1) : null) ?? document.body;
+  const small = [], over = [], cut = [], tight = [], loud = [], stops = [], words = [];
+  const r2 = (n) => Math.round(n * 1000) / 1000;
+  const layer = (el) => { for (let p = el; p && p !== document.documentElement; p = p.parentElement) if (/fixed|sticky/.test(getComputedStyle(p).position)) return p; return null; };
+  const walk = document.createTreeWalker(root, NodeFilter.SHOW_TEXT), seen = new Set();
+  while (walk.nextNode()) {
+    const el = walk.currentNode.parentElement;
+    if (!walk.currentNode.nodeValue.trim() || !el || seen.has(el)) continue;
     seen.add(el);
-    const cs = getComputedStyle(el);
-    const box = el.getBoundingClientRect();
-    if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0 || box.width === 0 || box.height === 0) continue;
-    const text = (el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 26);
-    const size = parseFloat(cs.fontSize);
-    if (size < floor - 0.01) under.push(`${size}px “${text}”`);
-    // A heavy line of letters, tracked in further than the face allows.
-    const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.nodeValue).join("");
-    if (Number(cs.fontWeight) >= 700 && /[A-Za-z]{2}/.test(own) && !el.closest(".home-reel")) {
-      const em = (parseFloat(cs.letterSpacing) || 0) / size;
-      if (em < trackFloor - 0.0005) tight.push(`${Math.round(em * 1000) / 1000}em at ${size}px/${cs.fontWeight} “${text}”`);
+    if (el.closest("svg, script, style, noscript, nextjs-portal, .sr-only, [inert], [aria-hidden='true'], [role='img']")) continue;
+    const cs = getComputedStyle(el), box = el.getBoundingClientRect();
+    if (cs.display === "none" || cs.visibility === "hidden" || !box.width || !box.height) continue;
+    let o = 1; for (let p = el; p; p = p.parentElement) o *= Number(getComputedStyle(p).opacity);
+    if (o < 0.05) continue;
+    const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.nodeValue).join(""), said = own.trim().replace(/\s+/g, " ").slice(0, 28), size = parseFloat(cs.fontSize);
+    if (size < (el.matches(NAMED) ? 12 : 13) - 0.01) small.push(`${size}px “${said}”`);
+    if (cs.textTransform === "uppercase" && /[a-z]{2}/i.test(own)) loud.push(`“${said}”`);
+    const em = (parseFloat(cs.letterSpacing) || 0) / size;
+    if (Number(cs.fontWeight) >= 700 && (/[A-Za-z]{2}/.test(own) ? em < -0.0125 : /\d/.test(own) && em < -0.0105)) tight.push(`${r2(em)}em at ${size}px “${said}”`);
+    /* it says it is cut, or there is more of it than its box shows */
+    if (!/^(INPUT|TEXTAREA)$/.test(el.tagName) && cs.overflowX !== "visible" && (el.scrollWidth > el.clientWidth + 1 || (cs.webkitLineClamp !== "none" && el.scrollHeight > el.clientHeight + 1))) cut.push(`“${said}”`);
+    /* where its ink is, a line at a time: from the top of a capital to the line it stands on, and no more of it than what it is in lets be seen */
+    const range = document.createRange(); range.selectNodeContents(walk.currentNode);
+    const on = layer(el), see = { l: -Infinity, r: Infinity, t: -Infinity, b: Infinity }, ends = { l: -Infinity, r: Infinity }; let pulled = false;
+    for (let p = el; p && p !== document.body; p = p.parentElement) {
+      const c = getComputedStyle(p); if (!/hidden|auto|scroll|clip/.test(c.overflowX + c.overflowY)) continue;
+      const q = p.getBoundingClientRect(); see.l = Math.max(see.l, q.left); see.r = Math.min(see.r, q.right); see.t = Math.max(see.t, q.top); see.b = Math.min(see.b, q.bottom);
+      /* what it is in shows no more of it than this, and it is in no row that can be pulled along */
+      pulled ||= /auto|scroll/.test(c.overflowX);
+      if (!pulled && /hidden|clip/.test(c.overflowX)) { ends.l = Math.max(ends.l, q.left); ends.r = Math.min(ends.r, q.right); }
     }
-
-    const cls = typeof el.className === "string" ? el.className : "";
-    if (!/label-micro|label-data|text-suffix|home-unit/.test(cls)) continue;
-    const ink = inkOf(el);
-    for (const sib of el.parentElement ? [...el.parentElement.children] : []) {
-      if (sib === el || getComputedStyle(sib).visibility === "hidden" || getComputedStyle(sib).display === "none") continue;
-      const other = inkOf(sib);
-      if (!other.width || other.bottom <= ink.top + 0.5 || other.top >= ink.bottom - 0.5) continue;
-      const gap = other.left >= ink.right ? other.left - ink.right : ink.left >= other.right ? ink.left - other.right : -1;
-      if (gap < 3) crowded.push(`“${text}” is ${gap < 0 ? "over" : `${Math.round(gap * 10) / 10}px from`} “${(sib.textContent ?? "").trim().slice(0, 16)}”`);
+    for (const r of range.getClientRects()) {
+      if (r.width > 1 && (r.right > ends.r + 1.5 || r.left < ends.l - 1.5)) cut.push(`“${said}”`);
+      const top = r.top + (r.height - size * 1.25) / 2, at = { l: Math.max(r.left, see.l), r: Math.min(r.right, see.r), t: Math.max(top + size * 0.3, see.t), b: Math.min(top + size, see.b) };
+      if (at.r - at.l > 1 && at.b - at.t > 1) words.push({ el, on, said, ...at });
     }
-    if (cs.whiteSpace === "nowrap" && el.scrollWidth > el.clientWidth + 1 && cs.overflow !== "visible") crowded.push(`“${text}” is cut`);
   }
-  // Titles: every heading on the screen that is not something Demos says.
-  const stops = [];
-  for (const el of document.querySelectorAll("h1, h2, h3, h4, .large-title, .section-head, .detail-head")) {
-    if (el.closest("nextjs-portal, .sr-only, [data-speech]")) continue;
-    const cs = getComputedStyle(el);
-    const box = el.getBoundingClientRect();
-    if (cs.display === "none" || cs.visibility === "hidden" || box.width === 0) continue;
+  words.sort((a, b) => a.t - b.t);
+  for (let i = 0; i < words.length; i++) for (let j = i + 1; j < words.length && words[j].t < words[i].b; j++) {
+    const [a, b] = [words[i], words[j]];
+    if (a.el === b.el || a.on !== b.on || a.el.contains(b.el) || b.el.contains(a.el)) continue;
+    if (Math.min(a.r, b.r) - Math.max(a.l, b.l) > 1.5 && Math.min(a.b, b.b) - Math.max(a.t, b.t) > 1.5) over.push(`“${a.said}” and “${b.said}”`);
+  }
+  for (const el of root.querySelectorAll("h1, h2, h3, h4, .large-title, .section-head")) {
+    if (el.closest("nextjs-portal, .sr-only, [inert]") || !el.getClientRects().length || getComputedStyle(el).visibility === "hidden") continue;
     const text = (el.textContent ?? "").replace(/\s+/g, " ").trim();
-    // One sentence and a full stop: a stop inside, then a space, is a second sentence.
+    /* a stop inside it, then a space, is a second sentence, and two keep both */
     if (/[^.]\.$/.test(text) && !/[.!?]\s/.test(text.slice(0, -1))) stops.push(`“${text.slice(0, 48)}”`);
   }
-  const de = document.documentElement;
-  return {
-    under: [...new Set(under)], crowded: [...new Set(crowded)], tight: [...new Set(tight)], stops: [...new Set(stops)],
-    sideways: Math.max(0, de.scrollWidth - de.clientWidth),
-  };
+  const de = document.documentElement, once = (a) => [...new Set(a)];
+  return { small: once(small), over: once(over), cut: once(cut), tight: once(tight), loud: once(loud), stops: once(stops), across: de.scrollWidth - de.clientWidth > 1 ? [`${de.scrollWidth - de.clientWidth}px`] : [], words: seen.size };
 };
 
-const browser = await chromium.launch({
-  args: ["--font-render-hinting=none", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
-});
-async function open(width) {
-  const context = await browser.newContext({
-    viewport: { width, height: 844 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true,
-    permissions: ["microphone"], locale: "en-AU", timezoneId: "Australia/Melbourne", serviceWorkers: "block",
-  });
-  await context.route("http://supabase.local/**", supabaseRoute);
-  await context.route("**/api/push", (route) => route.fulfill(json({ ok: true })));
-  await context.route("**/api/analyze", async (route) => {
-    await sleep(400);
-    return route.fulfill(json(analyzeBody));
-  });
-  await context.addInitScript(seed, { theme: "light", session });
-  await context.addInitScript(() => {
-    const css = document.createElement("style");
-    css.textContent = "nextjs-portal{display:none!important}";
-    document.addEventListener("DOMContentLoaded", () => document.head.appendChild(css));
-  });
-  savedWordsMode.rows = SAVED_ROWS.map((r) => ({ ...r }));
-  const page = await context.newPage();
-  return { context, page };
-}
-const settle = async (page) => {
-  await page.waitForSelector("main", { timeout: 20000 }).catch(() => {});
-  await page.waitForFunction(() => document.querySelectorAll(".skeleton").length === 0, null, { timeout: 12000 }).catch(() => {});
-  await sleep(700);
+const HOLDS = { small: "nothing anybody reads is under 13 px, or 12 on a mark", over: "no word lies on another", cut: "none is cut short", across: "nothing scrolls sideways", tight: "no heavy letters are tracked past -0.012em, and no number past -0.01em", loud: "nothing is in capitals", stops: "no title ends in a full stop" };
+const wrong = Object.fromEntries(Object.keys(HOLDS).map((k) => [k, []])), never = [];
+let screens = 0, read = 0;
+const look = async (page, at, within = null, why = "") => {
+  if (!page) return void never.push(`${at}${why ? `: ${why}` : ""}`);
+  const is = await page.evaluate(measure, within);
+  screens++; read += is.words;
+  for (const k of Object.keys(HOLDS)) for (const x of is[k]) wrong[k].push(`${at}: ${x}`);
 };
 
-// ---- 1 and 2. every screen, at 390 and at 320 ---------------------------------
-for (const width of [390, 320]) {
-  const { context, page } = await open(width);
-  const under = [];
-  const crowded = [];
-  const tight = [];
-  const stops = [];
-  const sideways = [];
-  let screens = 0;
-  const take = async (name) => {
-    const res = await page.evaluate(measure, { floor: FLOOR, trackFloor: TRACK_FLOOR });
-    screens += 1;
-    for (const u of res.under) under.push(`${name}: ${u}`);
-    for (const c of res.crowded) crowded.push(`${name}: ${c}`);
-    for (const t of res.tight) tight.push(`${name}: ${t}`);
-    for (const t of res.stops) stops.push(`${name}: ${t}`);
-    if (res.sideways > 1) sideways.push(`${name}: ${res.sideways}px`);
-  };
-  for (const path of SCREENS) {
-    await page.goto(`${BASE}${path}`);
-    await settle(page);
-    if (path.includes("paywall")) {
-      await page.waitForSelector('[role="dialog"] [role="slider"]', { timeout: 8000 }).catch(() => {});
-      await sleep(900);
-    }
-    await take(path);
-  }
-  // The results and their sheet, after a take.
-  await page.goto(`${BASE}/rep?lesson=h4`);
-  await page.waitForSelector('button[data-record="start"]', { timeout: 20000 });
-  await sleep(600);
-  await page.click('button[data-record="start"]', { force: true });
-  await page.waitForSelector('button[data-record="stop"]', { timeout: 15000 });
-  await sleep(2800);
-  await page.click('button[data-record="stop"]', { force: true });
-  await page.waitForSelector("main [data-glance-door]", { timeout: 20000 });
-  await sleep(1500);
-  await take("the results");
-  await page.locator("main [data-glance-door]").click();
-  await page.waitForSelector("[data-look=every-number]", { timeout: 4000 });
-  await sleep(900);
-  await take("Every number");
-
-  ok(`${width}: nothing a person reads is under ${FLOOR}px, on ${screens} screens`, screens >= 25 && under.length === 0, under.slice(0, 5).join(" | "));
-  ok(`${width}: no head or label crowds or covers its neighbour`, crowded.length === 0, crowded.slice(0, 5).join(" | "));
-  ok(`${width}: no page scrolls sideways`, sideways.length === 0, sideways.join(" | "));
-  ok(`${width}: no heavy line of letters is tracked past ${TRACK_FLOOR}em`, tight.length === 0, `${tight.length}: ${tight.slice(0, 5).join(" | ")}`);
-  ok(`${width}: no title ends in a full stop`, stops.length === 0, `${stops.length}: ${stops.slice(0, 8).join(" | ")}`);
-
-  // The smallest words about money: the price on each month of the price line, never under the floor.
-  await page.goto(`${BASE}/you?paywall=1`);
-  await page.waitForSelector('[role="dialog"] [role="slider"]', { timeout: 20000 }).catch(() => {});
-  await sleep(900);
-  const months = await page.evaluate(() => [...document.querySelectorAll("[data-month] b")].map((c) => parseFloat(getComputedStyle(c).fontSize)));
-  ok(`${width}: the price on each month of the price line is ${FLOOR}px or more`, months.length === 7 && months.every((c) => c >= FLOOR), months.join(","));
-  await context.close();
-}
-
-// ---- 3. the Log's list, at five widths ------------------------------------------
-/* A row is the recording's own groove, what was talked about over its day, and
-   its number. Held here: every row is one height, so a list of any length is laid
-   out before it is drawn; a title takes three lines at most and is not cut (every
-   topic there is goes through a row in scripts/check-log.mjs); no day is cut; and
-   the number is on the middle of the row, clear of the words. */
-for (const width of [320, 360, 375, 390, 430]) {
-  const { context, page } = await open(width);
-  await page.goto(`${BASE}/history`);
-  await settle(page);
-  const rows = await page.evaluate(() =>
-    [...document.querySelectorAll('main a[href^="/rep/"]')].map((a) => {
-      const title = a.querySelector(".log-title");
-      const day = a.querySelector("small");
-      const box = a.getBoundingClientRect();
-      const t = title.getBoundingClientRect();
-      const num = a.querySelector(".log-n").getBoundingClientRect();
-      return {
-        text: title.textContent.trim().slice(0, 30),
-        lines: Math.round(t.height / parseFloat(getComputedStyle(title).lineHeight)),
-        clamped: title.scrollHeight > title.clientHeight + 1,
-        day: day.scrollWidth <= day.clientWidth + 1,
-        inside: t.top >= box.top && day.getBoundingClientRect().bottom <= box.bottom && t.right <= num.left,
-        height: Math.round(box.height),
-        off: Math.round(Math.abs(num.top + num.height / 2 - (box.top + box.height / 2))),
-      };
-    })
-  );
-  const most = Math.max(...rows.map((r) => r.lines));
-  ok(
-    `Log at ${width}: a title takes three lines at most, whole, inside its row and clear of the number`,
-    rows.length >= 3 && most <= 3 && rows.every((r) => r.inside) && (width < 360 || !rows.some((r) => r.clamped)),
-    `${rows.length} rows, most ${most} lines${rows.some((r) => r.clamped) ? `, cut: ${rows.filter((r) => r.clamped).map((r) => r.text).join(" | ")}` : ""}`
-  );
-  ok(`Log at ${width}: no day is cut`, rows.every((r) => r.day), rows.filter((r) => !r.day).map((r) => r.text).join(" | "));
-  ok(
-    `Log at ${width}: every row is one height, 44px or taller, its number on the row's middle`,
-    new Set(rows.map((r) => r.height)).size === 1 && rows[0].height >= 44 && rows.every((r) => r.off <= 2),
-    JSON.stringify(rows.map((r) => [r.height, r.off]))
-  );
-  await context.close();
-}
-
-// ---- 4. a recording's head at 320 -----------------------------------------------------
-/* Length, pace and held pauses were three tiles here, whose labels this
-   section kept inside their tiles at the 11px floor (#450), then one line
-   of words under the rows' head (#458). That line went too (#484,
-   Timothy 16 Nov: underlined, remove), so what is held now is the head
-   with the rows' headline straight under it: no tile, no take line, and
-   the headline on the page's column at the floor or over it. */
-{
-  const { context, page } = await open(320);
-  await page.goto(`${BASE}/rep/rep-22`);
-  await settle(page);
-  const line = await page.evaluate(() => {
-    const tiles = [...document.querySelectorAll("main .label-micro")].some((l) => l.textContent.trim() === "Held pauses");
-    const take = !!document.querySelector("main [data-take-line]");
-    const el = document.querySelector("main [data-dimension-headline]");
-    if (!el) return { tiles, take, found: false };
-    const column = el.closest("section").getBoundingClientRect();
-    const range = document.createRange();
-    range.selectNodeContents(el);
-    const ink = range.getBoundingClientRect();
-    return {
-      tiles,
-      take,
-      found: true,
-      text: el.textContent.trim(),
-      size: parseFloat(getComputedStyle(el).fontSize),
-      past: Math.round(Math.max(ink.right - column.right, column.left - ink.left) * 10) / 10,
-    };
-  });
-  ok("a recording at 320: no tiles and no take line under the head", !line.tiles && !line.take, JSON.stringify(line));
-  ok("and the rows' headline stays on the page's column, at 11px or over", line.found && line.past <= 0 && line.size >= 11, `${line.size}px, ${line.past} past the column`);
-  await context.close();
-}
-
+const { chromium } = await playwright();
+const browser = await chromium.launch(LAUNCH);
+const paths = want.filter((p) => p.startsWith("/"));
+if (!want.length || paths.length) await everyPage(browser, { widths, only: paths }, (page, at) => look(page, at));
+if (!want.length || want.includes("results")) await everyStep(browser, { widths }, (page, at) => look(page, at));
+if (!want.length || want.includes("sheets")) await everySheet(browser, { widths: widths.slice(-1) }, (page, at, why) => look(page, at, SHEET, why));
 await browser.close();
-const failed = findings.filter((f) => !f.pass);
-console.log(`\n${findings.length - failed.length}/${findings.length} passed`);
-process.exit(failed.length ? 1 : 0);
+
+let failed = 0;
+const ok = (what, bad) => { if (bad.length) failed++; console.log(`${bad.length ? "FAIL" : "PASS"}  ${what}${bad.length ? ` (${bad.length})\n        ${bad.slice(0, 24).join("\n        ")}` : ""}`); };
+ok("every screen came up, and no page of the app is left out", [...never, ...(want.length ? [] : forgotten())]);
+for (const [k, says] of Object.entries(HOLDS)) ok(says, wrong[k]);
+console.log(`\n${Object.keys(HOLDS).length + 1 - failed}/${Object.keys(HOLDS).length + 1} passed, on ${screens} screens and ${read} pieces of text`);
+process.exit(failed || !read ? 1 : 0);

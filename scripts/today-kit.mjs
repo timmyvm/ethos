@@ -78,7 +78,7 @@ export async function arrive(page, path, said) {
 }
 export const awake = (page) => page.waitForFunction(() => window.__press === true, null, { timeout: 40000 });
 /** what a server in the middle of something says, rather than the page: take it again */
-export const BUSY = /THREW (Invalid|Unexpected)|ChunkLoad|HTTP (404|500) \S+(3123\/?|\.js\S*)$|crash|closed|ERR_(EMPTY|CONNECTION|ABORTED)|still loading|__press|Timeout/;
+export const BUSY = /THREW (Invalid|Unexpected)|ChunkLoad|HTTP (404|500) \S+(:\d{4}\/?|\.js\S*)$|crash|closed|ERR_(EMPTY|CONNECTION|ABORTED)|still loading|__press|Timeout/;
 /** the page it was seeded from is meant not to exist, and the empty one after it has nowhere to keep anything */
 export const quietly = (said) => [...new Set(said)].filter((x) => !x.endsWith(ELSEWHERE) && !/Access is denied for this document/.test(x));
 export { BASE };

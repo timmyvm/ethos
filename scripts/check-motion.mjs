@@ -15,15 +15,15 @@
  *
  *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local \
  *   NEXT_PUBLIC_SUPABASE_ANON_KEY=anon npm run build && npx next start -p 3123
- *   node scripts/check-motion.mjs            # playwright resolvable, or
- *   PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs node scripts/check-motion.mjs
+ *   node scripts/check-motion.mjs
  *
  * Writes findings.json, a screenshot and a 390px video of the run next
  * to itself under docs/devibe/motion-check/, or under CHECK_OUT (set it
  * to a folder outside the repo when the app is `next dev`).
  */
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
 import { mkdirSync, writeFileSync } from "node:fs";
+import { playwright } from "./phone.mjs";
+const { chromium } = await playwright();
 
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
 /* CHECK_OUT sends the video and the findings somewhere else. Against

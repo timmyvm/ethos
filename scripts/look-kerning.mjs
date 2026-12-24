@@ -1,38 +1,34 @@
 /**
- * Which letters touch (#454): the measurement behind the tracking
- * ceiling in app/globals.css and lib/type-tracking.test.ts.
+ * Which letters touch (#454): the measurement behind the tracking ceiling in
+ * app/globals.css and lib/type-tracking.test.ts.
  *
- * Outfit at 700 and over is drawn close, and a heading tracked in too
- * far runs its letters into each other ("with", "at it", "Punctuate").
- * An eye catches that on one title at a time. This draws every pair of
- * adjacent letters in the app's own headings, in the real face, at each
- * weight and each tracking, and counts the pairs whose ink joins:
- * the two letters drawn together make fewer shapes than drawn apart.
- * "near" is a pair that joins once each shape is grown by a hundredth
- * of an em, which at 34px is a third of a pixel.
+ * Heavy type tracked in too far runs its letters into each other ("ry", "ty", "tw"),
+ * and an eye catches that on one title at a time. This draws every pair of adjacent
+ * letters in the app's own headings, in the real face, at each weight and each
+ * tracking, and counts the pairs whose ink joins: the two letters drawn together make
+ * fewer shapes than drawn apart. "near" is a pair that joins once each shape is grown
+ * by a hundredth of an em, which at 34px is a third of a pixel.
  *
- * Read the table for the knee: the tracking past which common pairs
- * ("st", "ct", "ru") join the handful the face itself draws joined (its
- * fi and tt ligatures, r into y). At 800 that is between -0.015em and
- * -0.018em. A second table does the same for digits, which stand apart
- * at every value the number sizes use.
+ * Read the table for the knee, the tracking past which a pair first joins. For Lexend,
+ * at 800 and at 700, it is between -0.012em, where none does, and -0.015em, where "ry"
+ * has. A second table does the same for figures: "22" joins from -0.01em, and at
+ * -0.005em none does. Those two are the ceilings the test holds.
  *
- * Not a gate: it prints. Run it when the face, a weight or a display
- * size changes, then move the ceiling in lib/type-tracking.test.ts.
+ * Not a gate: it prints. Run it when the face, a weight or a display size changes, then
+ * move the ceilings in lib/type-tracking.test.ts and in DESIGN.md, section 4.
  *
- *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local \
- *   NEXT_PUBLIC_SUPABASE_ANON_KEY=anon npx next dev -p 3123
- *   PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs \
- *     node scripts/look-kerning.mjs
+ *   npx next dev -p 3123      (as scripts/peek.mjs says)
+ *   node scripts/look-kerning.mjs
  */
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
 import { json, seed, session, supabaseRoute } from "./look-fixtures.mjs";
+import { playwright } from "./phone.mjs";
+const { chromium } = await playwright();
 
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
-const HEADS = ".large-title, .section-head, .detail-head, .stage-prompt, .head, [class*='text-title'], h1, h2, h3";
+const HEADS = ".large-title, .section-head, .head, [class*='text-title'], [class*='text-detail'], h1, h2, h3";
 const SCREENS = [
   "/", "/lessons", "/games", "/history", "/you", "/settings", "/shop", "/boss", "/hostile", "/upload", "/signup", "/signin",
-  "/about", "/privacy", "/terms", "/rep?mode=daily", "/rep/rep-22", "/lessons/the-cold-open", "/practice/pause", "/words",
+  "/about", "/privacy", "/terms", "/rep?lesson=the-cold-open&q=1", "/rep/rep-22", "/lessons/the-cold-open", "/practice/pause", "/say", "/interview", "/welcome",
 ];
 const TRACKINGS = [-0.03, -0.028, -0.025, -0.02, -0.018, -0.015, -0.012, -0.01, -0.005, 0];
 
@@ -166,6 +162,6 @@ for (const weight of [800, 700, 600]) {
   console.log(`\nletters at ${weight}`);
   print(result.letters[weight]);
 }
-console.log("\ndigits at 800 (proportional figures, the tighter case; the app sets them tabular)");
+console.log("\nfigures at 800");
 print(result.digits);
 await browser.close();

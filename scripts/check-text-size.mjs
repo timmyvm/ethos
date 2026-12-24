@@ -24,6 +24,7 @@
  *      scroll, for a day's practice, a lesson and the boss, and whole
  *      for a game (two rows more); the topic is the size on the glass
  *      it is at the default text size, as Today's is;
+ *      and the score keeps what was counted over its key;
  *   7. Settings offers "Larger text" exactly where the phone asks for
  *      it, the switch turns it off and on again, and the choice holds;
  *   8. no page error and no hydration trouble on the way;
@@ -349,6 +350,31 @@ for (const { body, width, height, layout, zoom, name } of [
       : null;
     ok("two steps up, recording: Stop and Start over are on the first screen", !!m && m.stop <= 0 && m.startOver !== null && m.startOver <= 0 && m.sideways === 0, JSON.stringify(m));
     await shot(page, "text-size-recording-21");
+    await context.close();
+  }
+}
+
+/* ---- 6b. The score keeps what was counted over its key ---- */
+/* The strips under the notch and over the home bar are more of a page that is zoomed. The score is the one screen after Stop that neither scrolls nor shrinks its words, so they are what went. */
+for (const [width, height, insets] of [[393, 852, [59, 34]], [402, 874, [62, 34]], [440, 956, [62, 34]]]) {
+  for (const body of [17, 19, 21]) {
+    const { context, page, errors } = await open({ body, width, height, insets });
+    const at = `the score, ${width}x${height}, body ${body}`;
+    try {
+      await page.goto(`${BASE}/rep?lesson=the-cold-open&q=1`);
+      await page.waitForSelector("[data-record=start]", { timeout: 20000 });
+      for (let k = 0; k < 9 && !(await page.$("[data-record=stop]")); k++) { await page.evaluate(() => document.querySelector("[data-record=start]")?.click()); await sleep(900); }
+      await sleep(2600);
+      await page.evaluate(() => document.querySelector("[data-record=stop]").click());
+      await page.waitForSelector("[data-results]", { timeout: 30000 });
+      await sleep(500); await page.mouse.click(width / 3, 14);
+      await page.waitForFunction(() => [...document.querySelectorAll(".fact")].length > 1 && getComputedStyle(document.querySelector(".fact")).visibility === "visible", null, { timeout: 15000 });
+      await sleep(900);
+      const r = await page.evaluate(() => ({ low: Math.max(...[...document.querySelectorAll(".fact")].map((f) => f.getBoundingClientRect().bottom)), key: document.querySelector("[data-results] .shelf .key").getBoundingClientRect().top, sideways: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
+      ok(`${at}: every count is over the key`, r.low <= r.key && r.sideways === 0, `they end at ${Math.round(r.low)}, the key starts at ${Math.round(r.key)}`);
+      await shot(page, `score-${width}-${body}`);
+    } catch (e) { ok(`${at}: every count is over the key`, false, String(e).split("\n")[0]); }
+    if (errors.length) ok(`${at}: no page error`, false, errors.join(" | "));
     await context.close();
   }
 }

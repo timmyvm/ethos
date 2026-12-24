@@ -14,6 +14,8 @@ export async function phone(browser, { w = 393, h = 852, theme = "light", scale 
   resetPlan();
   const context = await browser.newContext({ viewport: { width: w, height: h }, deviceScaleFactor: scale, isMobile: !desk, hasTouch: !desk, permissions: mic ? ["microphone"] : [], ...(ua ? { userAgent: ua } : null), locale: "en-AU", timezoneId: "Australia/Melbourne", colorScheme: theme, reducedMotion: reduce ? "reduce" : "no-preference", serviceWorkers: worker ? "allow" : "block" });
   await context.route("http://supabase.local/**", supabaseRoute);
+  /* Vercel's own script, which only a deployment has: a build served from here answers 404 for it, and that says nothing about the page */
+  await context.route("**/_vercel/**", (route) => route.fulfill({ contentType: "text/javascript", body: "" }));
   await context.route("**/api/analyze", async (route) => { await sleep(600); await route.fulfill(json(analyzeBody)); });
   await context.route("**/api/push", (route) => route.fulfill(json({ ok: true })));
   await context.route("**/api/billing/*", billingApiRoute);

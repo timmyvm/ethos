@@ -16,7 +16,10 @@
  *
  * It is a gate too. It fails when the page throws or says an error, when anything
  * is wider than the phone or the page scrolls, when Record or the key is off the
- * screen, and when Stop does not stand exactly where Record did.
+ * screen, when Stop does not stand exactly where Record did, when Record is not the
+ * round orange key (royal on a Premium round) or Stop the red one, when what he cuts
+ * in with is under their own picture, and when the sentence of somebody else who used
+ * this phone is shown to whoever has it now.
  *
  * Video scenes need the pose model: LOOK_POSE_MODEL=<dir with pose_landmarker_lite.task>
  * (scripts/fetch-pose-assets.mjs has its address). Without it they are skipped.
@@ -68,6 +71,15 @@ const RECORD = 'main button[data-record="start"]:not([aria-disabled])'; const ST
 
 const rec = async (p, ms = 2600) => { await p.click(RECORD); await p.waitForSelector(STOP, { timeout: 30000 }); await sleep(ms); };
 /** To a second of the recording, its own clock run fast. */
+/**
+ * Until he has cut in: at 3 seconds where the address may say so (a dev server), and on a build when the round does.
+ * It is the longest line he has (lib/games.ts), and it stays up: a picture takes seconds while the page reads the camera.
+ */
+const cutsIn = async (p) => {
+  await p.evaluate(() => { const real = window.setTimeout.bind(window); window.setTimeout = (f, ms, ...a) => real(f, ms === 3500 ? 60_000 : ms, ...a); Math.random = () => 0.7; });
+  await rec(p, 300);
+  await p.waitForSelector(".cut-in, .speak", { timeout: 60_000 }); await sleep(1500);
+};
 const to = async (p, s) => { await p.evaluate((s) => window.__fast(s), s); await p.waitForFunction(() => !window.__going, null, { timeout: 20000 }); await sleep(500); };
 const stop = async (p) => { await p.click(STOP); };
 const LESSON = "/rep?lesson=the-cold-open&q=1"; const LAST = "/rep?lesson=the-landing&q=3"; const GAME = "/rep?game=qa&q=qa2";
@@ -88,6 +100,10 @@ const SCENES = {
   "ready-repair": { at: LESSON, missed: true },
   "ready-warm": { at: `${LESSON}&ready=1`, cue: true },
   "ready-warm-skip": { at: `${LESSON}&ready=1`, cue: true, does: (p) => p.click("[data-warmup] button") },
+  /* about how fast they went, where there is no word to leave out: the sentence is Ethos's own */
+  "ready-warm-pace": { at: `${LESSON}&ready=1`, cue: true, cueIs: { kind: "fast", word: null, from: 178, last: 178, line: null } },
+  /* a phone two people use: what the last one said is kept on it under their name, and this one's own cannot be read */
+  "ready-warm-other": { at: `${LESSON}&ready=1`, cue: "u2", noCue: true, none_of: "[data-warmup]" },
   "ready-crowd": { at: "/rep?lesson=f1&mods=crowd", premium: true },
   "ready-tight": { at: "/rep?lesson=f1&mods=tight", premium: true },
   "ready-camera": { at: LESSON, video: true, does: (p) => p.click("[data-camera]") },
@@ -113,11 +129,11 @@ const SCENES = {
   "live-boss": { at: "/rep?boss=crispr", does: async (p) => { await rec(p); await to(p, 24); } },
   "live-rush": { at: "/rep?game=rush&q=ru3&level=2", premium: true, games: true, does: async (p) => { await rec(p); await to(p, 25); } },
   "live-window": { at: "/rep?game=interview&q=iv9", premium: true, does: async (p) => { await rec(p); await to(p, 41); } },
-  "live-cut-in": { at: `${GAME}&cutinAt=3`, does: (p) => rec(p, 4300) },
+  "live-cut-in": { at: `${GAME}&cutinAt=3`, does: cutsIn },
   "live-camera": { at: LESSON, video: true, does: async (p) => { await p.click("[data-camera]"); await sleep(400); await rec(p, 5200); } },
   /* nobody stands in front of a fake camera, so what a slip looks like is put there by hand */
   "live-camera-slip": { at: LESSON, video: true, does: async (p) => { await p.click("[data-camera]"); await sleep(400); await rec(p, 3200); await p.evaluate(() => { document.querySelector("main .self-view").setAttribute("data-slip", ""); document.querySelector("main .tip .keeps > :last-child").textContent = "Eyes down"; }); } },
-  "live-camera-cut-in": { at: `${GAME}&cutinAt=3`, video: true, does: async (p) => { await p.click("[data-camera]"); await sleep(400); await rec(p, 4300); } },
+  "live-camera-cut-in": { at: `${GAME}&cutinAt=3`, video: true, does: async (p) => { await p.click("[data-camera]"); await sleep(400); await cutsIn(p); } },
   /* they looked at the sheet and went on: the camera waited with the mic */
   "live-camera-again": { at: LESSON, video: true, does: async (p) => { await p.click("[data-camera]"); await sleep(400); await rec(p, 3200); await p.click('main button[aria-label="Leave"]'); await sleep(3000); await p.locator("[data-leave-sheet] .key", { hasText: "Keep talking" }).click(); await sleep(2600); } },
   "leave": { at: LESSON, does: async (p) => { await rec(p); await to(p, 14); await p.click('main button[aria-label="Leave"]'); await sleep(700); } },
@@ -260,7 +276,8 @@ async function once(name, [w, h], theme, last) {
     await context.route("http://supabase.local/rest/v1/reps**", (r) => (/game/.test(decodeURIComponent(r.request().url())) ? r.fulfill(F.json(rows)) : r.fallback()));
   }
   if (s.stays) await context.route((u) => u.pathname === "/" && u.searchParams.has("_rsc"), () => {});
-  if (s.cue) await context.addInitScript((state) => localStorage.setItem("ethos.cue", JSON.stringify({ uid: "u1", state })), CUE);
+  if (s.cue) await context.addInitScript(([uid, state]) => localStorage.setItem("ethos.cue", JSON.stringify({ uid, state })), [s.cue === true ? "u1" : s.cue, s.cueIs ? { ...CUE, cue: { ...CUE.cue, ...s.cueIs } } : CUE]);
+  if (s.noCue) await context.route("http://supabase.local/rest/v1/profiles**", (r) => (/carried_cue/.test(r.request().url()) ? r.fulfill(F.json({ message: "down" }, 500)) : r.fallback()));
   if (s.noRefresh) await context.route("http://supabase.local/auth/v1/token**", (r) => r.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "invalid_grant" }) }));
   if (s.noConsent) await context.route("http://supabase.local/auth/v1/user**", (r) => r.request().method() === "PUT" ? r.fulfill({ status: 500, contentType: "application/json", body: "{}" }) : r.fallback());
   if (s.video) await context.route("**/pose/**", (r) => { if (s.noPose) return r.fulfill({ status: 404, body: "" }); const f = new URL(r.request().url()).pathname.split("/").pop(); const p = f.endsWith(".task") ? join(MODEL, f) : join(WASM, f); return existsSync(p) ? r.fulfill({ body: readFileSync(p), contentType: f.endsWith(".js") ? "text/javascript" : f.endsWith(".wasm") ? "application/wasm" : "application/octet-stream" }) : r.fulfill({ status: 404, body: "" }); });
@@ -280,7 +297,13 @@ async function once(name, [w, h], theme, last) {
       const W = innerWidth, H = innerHeight; const out = []; const box = (q) => { const el = document.querySelector(q); const r = el?.getBoundingClientRect(); return r && r.width ? { top: r.top, bottom: r.bottom, h: r.height } : null; };
       for (const el of document.querySelectorAll("main *")) { const r = el.getBoundingClientRect(); if (r.width > 1 && (r.right > W + 1.5 || r.left < -1.5)) { let p = el.parentElement, cut = false; while (p && p.tagName !== "MAIN") { if (/hidden|auto|scroll|clip/.test(getComputedStyle(p).overflowX)) { cut = true; break; } p = p.parentElement; } if (!cut && !el.closest(".demos,.halo,.wait-words")) out.push(`${el.tagName.toLowerCase()}.${String(el.className?.baseVal ?? el.className).slice(0, 30)} ${Math.round(r.left)}..${Math.round(r.right)}`); } }
       const stage = document.querySelector("main .minute > div"); const room = stage ? { need: [...stage.children].reduce((n, c) => n + c.getBoundingClientRect().height, 0), has: stage.getBoundingClientRect().height } : null;
-      return { W, H, wide: out.slice(0, 3), scrolls: document.documentElement.scrollHeight - H, rec: box("main .rec"), stop: !!document.querySelector('main [data-record="stop"]'), under: box("main [data-under]"), key: box("main .shelf .key"), room };
+      /* less motion makes every colour a transition of 1ms, and a colour read inside one is the colour before it */
+      const token = (name) => { const i = document.createElement("i"); i.style.cssText = `transition:none!important;color:var(${name})`; document.body.append(i); const c = getComputedStyle(i).color; i.remove(); return c; };
+      const key = document.querySelector("main .rec:not([aria-disabled]):not([aria-busy])"), k = key && getComputedStyle(key), r = key?.getBoundingClientRect();
+      const face = key && { is: k.backgroundColor, want: token(key.hasAttribute("data-on") ? "--bad" : key.dataset.tone === "royal" ? "--royal" : "--go"), round: Math.abs(r.width - r.height) < 1 && k.borderTopLeftRadius === "50%", mark: k.color };
+      const his = document.querySelector("main .speak .bub, main .cut-in .bub")?.getBoundingClientRect(), them = document.querySelector("main .self-view")?.getBoundingClientRect();
+      const hidden = !!his && !!them && them.width > 2 && his.right > them.left + 1 && his.left < them.right && his.bottom > them.top + 1 && his.top < them.bottom;
+      return { W, H, face, hidden, wide: out.slice(0, 3), scrolls: document.documentElement.scrollHeight - H, rec: box("main .rec"), stop: !!document.querySelector('main [data-record="stop"]'), under: box("main [data-under]"), key: box("main .shelf .key"), room };
     });
     if (it.wide.length) say(`wider than the phone: ${it.wide.join(" | ")}`);
     if (it.scrolls > 1) say(`the page scrolls by ${it.scrolls}`);
@@ -288,6 +311,9 @@ async function once(name, [w, h], theme, last) {
     if (it.room && it.room.need > it.room.has + 1) say(`the minute needs ${Math.round(it.room.need)} and has ${Math.round(it.room.has)}`);
     /* It latches half way, 4 down: anything else is a key that moved. */
     if (it.stop && before !== null && Math.abs(it.rec.top - before - 4) > 1.5) say(`Stop is ${Math.round(it.rec.top - before - 4)} from where Record was`);
+    if (it.hidden) say("what he cuts in with is under their own picture");
+    if (it.face && (it.face.is !== it.face.want || !it.face.round || it.face.mark !== "rgb(255, 255, 255)")) say(`${it.stop ? "Stop" : "Record"} is ${JSON.stringify(it.face)}`);
+    if (s.none_of && (await page.locator(s.none_of).count())) say(`${s.none_of} is on it: ${(await page.locator(s.none_of).first().innerText()).replace(/\s+/g, " ").slice(0, 80)}`);
     if (KEEP) console.log(tag, JSON.stringify(it));
   } catch (e) { threw = true; say(String(e.message ?? e).split("\n")[0]); }
   if (threw && !last) { console.log(`again ${tag}: ${wrong.at(-1)}`); await context.close(); await answering("/rep"); return false; }

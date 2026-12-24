@@ -5,6 +5,7 @@
  * digits 1 to 4 open the tabs. This walks what a keyboard is promised:
  * the menu opens with the field focused and the first row lit; the
  * arrows move the lit row and focus never leaves the field; Enter goes;
+ * the key drawn beside a tab opens it while nothing is typed;
  * Escape closes and hands focus back; the field is a combobox over a
  * listbox whose lit row it names; a digit opens its tab, and never over
  * a field, under a sheet or on a screen that keeps the keyboard; the
@@ -17,7 +18,7 @@
  *   PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs \
  *     node scripts/check-command.mjs [menu] [tabs] [shut] [hint]
  */
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
 import { json, seed, session, supabaseRoute } from "./look-fixtures.mjs";
 
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
@@ -157,6 +158,22 @@ if (want("menu")) {
   await page.waitForURL((u) => new URL(u).pathname === "/shop", { timeout: 30000 }).catch(() => {});
   ok("and a click opens it", path(page) === "/shop");
 
+  // The key drawn beside a tab does what it says while nothing is typed, and is one more letter once something is.
+  await go(page, "/you");
+  await page.keyboard.press("Control+k");
+  await page.waitForSelector(".command-sheet");
+  await sleep(500);
+  await page.keyboard.type("a3");
+  await sleep(300);
+  const typed = await page.evaluate(() => document.querySelector(".command-sheet input")?.value);
+  ok("a digit after a letter is typed", typed === "a3" && path(page) === "/you", String(typed));
+  await page.keyboard.press("Control+a");
+  await page.keyboard.press("Backspace");
+  await page.keyboard.press("3");
+  await page.waitForURL((u) => new URL(u).pathname === "/history", { timeout: 30000 }).catch(() => {});
+  await sleep(900);
+  ok("with nothing typed, the key drawn beside the Log opens it, and the menu goes", path(page) === "/history" && (await menu(page)) === null, path(page));
+
   // A theme row changes the theme and stays on the page.
   await go(page, "/you");
   await page.keyboard.press("Control+k");
@@ -277,9 +294,12 @@ if (want("hint")) {
     /* A small key is drawn shorter than it is heard (globals.css `.key[data-size="s"]::after`). */
     let heard = 0;
     for (let y = Math.floor(r.top) - 10; y < r.bottom + 10; y++) if (key.contains(document.elementFromPoint((r.left + r.right) / 2, y))) heard++;
-    return { shown: getComputedStyle(h).display !== "none", text: key.textContent, heard, clear: r.left > column.right, keys: key.getAttribute("aria-keyshortcuts") };
+    /* at the foot of the rail, over neither the page nor a tab */
+    const tabs = [...document.querySelectorAll("nav.tabs .tab")].map((t) => t.getBoundingClientRect());
+    const clear = [column, ...tabs].every((t) => r.right <= t.left || r.left >= t.right || r.bottom <= t.top || r.top >= t.bottom);
+    return { shown: getComputedStyle(h).display !== "none", text: key.textContent, heard, clear, keys: key.getAttribute("aria-keyshortcuts") };
   });
-  ok("a desktop window shows the hint: a small key outside the column, heard 44px tall, naming its shortcut", !!hint?.shown && hint.clear && hint.heard >= 44 && /Search/.test(hint.text) && /K/.test(hint.text) && /\+K$/.test(hint.keys ?? ""), JSON.stringify(hint));
+  ok("a desktop window shows the hint: a small key over neither the page nor a tab, heard 44px tall, naming its shortcut", !!hint?.shown && hint.clear && hint.heard >= 44 && /Search/.test(hint.text) && /K/.test(hint.text) && /\+K$/.test(hint.keys ?? ""), JSON.stringify(hint));
   await page.locator(".command-hint .key").click();
   await page.waitForSelector(".command-sheet", { timeout: 8000 }).catch(() => {});
   ok("and a click on it opens the menu", (await menu(page)) !== null);

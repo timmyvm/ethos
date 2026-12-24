@@ -1,365 +1,159 @@
 /**
- * The apple-design pass, checked in a real browser (DECISIONS #321):
- * the large title handing over to the bar (on Today, on the greeting's
- * line, not its padded box), the nav lens a thumb can slide, the sheet
- * that keeps a flick's momentum and resists past its top, the segmented
- * thumb, and reduced transparency going solid.
+ * Three things a phone's own apps do with the edges of the screen, in a real browser:
  *
- *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local \
- *   NEXT_PUBLIC_SUPABASE_ANON_KEY=anon npx next dev -p 3123
- *   PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs \
- *     node scripts/check-apple.mjs
+ *   title   the bar at the top is empty while the page's large title is there to be read,
+ *           draws its rule once something has gone under it, and takes the name over on
+ *           the scroll that hides it (components/ui/ScreenHeader.tsx, lib/title-handover.ts)
+ *   foot    the four tabs are named whole and apart, on the narrowest phone too, one of
+ *           them is the one you are on, and the last thing on every page clears the bar
+ *   edge    a sheet with nothing in it to scroll: pulled up past its top it gives and comes
+ *           back, a slow short pull goes home, a flick leaves from where it was let go
  *
- * And capitals (D10, DESIGN principle 4): on every screen it visits, no
- * 844pt stretch of the page holds more than three lines of tracked caps
- * (.label-data, .label-micro, the PremiumMark chip), a table's head row
- * counting once. Settings' group heads and the Stair's months are named
- * uses and do not count.
+ * What a finger does to a sheet that scrolls is check-sheet-touch, the swipe between the
+ * tabs is check-swipe, where back goes and what lights a tab is check-nav, and all three on
+ * a computer, where the tabs are a rail and a sheet is a dialog, is check-computer.
  *
- * Shots land in docs/look/apple/ (APPLE_OUT to move them).
+ *   node scripts/check-apple.mjs [title] [foot] [edge]      (the server as for scripts/peek.mjs)
  */
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
-import { mkdirSync } from "node:fs";
-import { seed, session, supabaseRoute } from "./look-fixtures.mjs";
+import { LAUNCH, open, phone, playwright, sleep } from "./phone.mjs";
 
-const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
-const OUT = (process.env.APPLE_OUT ?? new URL("../docs/look/apple/", import.meta.url).pathname).replace(/\/?$/, "/");
-mkdirSync(OUT, { recursive: true });
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const findings = [];
-const ok = (name, pass, detail = "") => {
-  findings.push({ name, pass });
-  console.log(`${pass ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`);
-};
+const { chromium } = await playwright();
+const ONLY = process.argv.slice(2);
+const want = (leg) => !ONLY.length || ONLY.includes(leg);
+let passed = 0, failed = 0;
+const ok = (name, pass, detail = "") => { if (pass) passed++; else failed++; console.log(`${pass ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`); };
+const browser = await chromium.launch(LAUNCH);
+const threw = (said) => said.filter((s) => s.startsWith("THREW"));
 
-const browser = await chromium.launch();
-async function open(theme, extra = {}) {
-  const context = await browser.newContext({
-    viewport: { width: 390, height: 844 },
-    deviceScaleFactor: 2,
-    locale: "en-AU",
-    timezoneId: "Australia/Melbourne",
-    colorScheme: theme,
-    serviceWorkers: "block",
-    ...extra,
-  });
-  await context.route("http://supabase.local/**", supabaseRoute);
-  await context.addInitScript(seed, { theme, session });
-  await context.addInitScript(() => {
-    const css = document.createElement("style");
-    css.textContent = "nextjs-portal{display:none!important}";
-    document.addEventListener("DOMContentLoaded", () => document.head.appendChild(css));
-  });
-  return { context, page: await context.newPage() };
-}
-
-/** A pointer drag in steps, `ms` long, so velocity is real. */
-async function drag(page, [x0, y0], [x1, y1], ms, steps = 12) {
-  await page.mouse.move(x0, y0);
-  await page.mouse.down();
-  for (let i = 1; i <= steps; i++) {
-    await page.mouse.move(x0 + ((x1 - x0) * i) / steps, y0 + ((y1 - y0) * i) / steps);
-    await sleep(ms / steps);
-  }
-}
-/**
- * A gesture at a phone's event rate: pointer events dispatched in the
- * page 8ms apart. Playwright's mouse waits on a round trip per move,
- * 100ms and more on a busy page, which turns every flick into a haul.
- */
-async function gesture(page, sel, points, { release = true } = {}) {
-  return page.evaluate(
-    async ({ sel, points, release }) => {
-      const el = document.querySelector(sel);
-      const fire = (type, [x, y]) =>
-        el.dispatchEvent(new PointerEvent(type, { bubbles: true, cancelable: true, composed: true, pointerId: 7, pointerType: "touch", isPrimary: true, clientX: x, clientY: y, buttons: type === "pointerup" ? 0 : 1 }));
-      fire("pointerdown", points[0]);
-      for (const p of points.slice(1)) {
-        await new Promise((r) => setTimeout(r, 8));
-        fire("pointermove", p);
+// ---- the bar at the top --------------------------------------------------------------
+if (want("title")) for (const theme of ["light", "dark"]) {
+  const { context, page, said } = await phone(browser, { w: 375, h: 667, theme });
+  let long = 0;
+  /* two bars say something else than the page's name: whose page it is stands beside a picture there, and the Log's is the month they are in */
+  const SAYS = { "/you": /^You$/, "/history": /^(Log|[A-Z][a-z]+( \d{4})?)$/ };
+  for (const path of ["/you", "/games", "/history", "/say", "/settings", "/settings/data", "/settings/help"]) {
+    await open(page, path, said);
+    await page.waitForSelector("main .large-title");
+    await sleep(600);
+    /* scrolled a pixel at a time, so it is caught on the one the name goes under */
+    const seen = await page.evaluate(async () => {
+      const bar = document.querySelector(".screen-bar"), small = bar.querySelector(".screen-bar-title"), big = document.querySelector("main .large-title");
+      const frame = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const rule = () => !/, 0\)$|transparent/.test(getComputedStyle(bar).borderBottomColor);
+      const read = () => ({ rule: rule(), over: bar.hasAttribute("data-collapsed"), wide: small.getBoundingClientRect().width });
+      const rest = read();
+      window.scrollTo(0, 4); await frame();
+      const under = read();
+      let at = null;
+      for (let y = 4; y <= 160 && !at; y++) {
+        window.scrollTo(0, y); await frame();
+        /* the line of it, not its box: six under the bar's foot */
+        const due = big.getBoundingClientRect().bottom - parseFloat(getComputedStyle(big).paddingBottom) - 6 < bar.getBoundingClientRect().bottom;
+        const got = bar.hasAttribute("data-collapsed");
+        if (due || got) at = { y: Math.round(window.scrollY), due, got };
       }
-      const at = new DOMMatrixReadOnly(getComputedStyle(el).transform);
-      if (release) fire("pointerup", points[points.length - 1]);
-      return { x: at.m41, y: at.m42 };
-    },
-    { sel, points, release }
-  );
-}
-const line = ([x0, y0], [x1, y1], n) =>
-  Array.from({ length: n + 1 }, (_, i) => [x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n]);
-
-/** The tab bar's labels: their words, whether each sits whole inside
- *  its own tab, and the active and resting colours. */
-const navWords = (page) =>
-  page.evaluate(() => {
-    const tabs = [...document.querySelectorAll(".nav-glass .nav-tab")];
-    const labels = tabs.map((t) => t.querySelector(".nav-label"));
-    const whole = labels.every((l, i) => {
-      if (!l) return false;
-      const r = l.getBoundingClientRect();
-      const t = tabs[i].getBoundingClientRect();
-      const next = labels[i + 1]?.getBoundingClientRect();
-      return (
-        l.scrollWidth <= l.clientWidth + 0.5 &&
-        r.width > 8 &&
-        r.left >= t.left - 0.5 &&
-        r.right <= t.right + 0.5 &&
-        (!next || next.left - r.right >= 6)
-      );
+      await new Promise((r) => setTimeout(r, 300));
+      const gone = { ...read(), says: small.textContent.trim(), clear: Number(getComputedStyle(small).opacity), inside: small.scrollWidth <= small.clientWidth + 1 };
+      const name = big.textContent.trim(), room = document.documentElement.scrollHeight - innerHeight;
+      window.scrollTo(0, 0); await frame(); await new Promise((r) => setTimeout(r, 200));
+      return { rest, under, at, gone, name, room, back: read() };
     });
-    const active = tabs.find((t) => t.getAttribute("aria-current") === "page");
-    const rest = tabs.find((t) => t !== active);
-    const ink = getComputedStyle(document.documentElement).getPropertyValue("--color-ink").trim();
-    const probe = document.createElement("span");
-    probe.style.color = ink;
-    document.body.appendChild(probe);
-    const inkRgb = getComputedStyle(probe).color;
-    probe.remove();
-    const activeColor = active ? getComputedStyle(active.querySelector(".nav-label")).color : "";
-    const restColor = rest ? getComputedStyle(rest.querySelector(".nav-label")).color : "";
-    return {
-      labels: labels.map((l) => l?.textContent ?? ""),
-      whole,
-      activeInk: activeColor === inkRgb,
-      restQuiet: !!restColor && restColor !== inkRgb,
-      activeColor,
-      restColor,
-    };
-  });
-
-/**
- * Tracked-caps lines in the worst 844pt stretch of the page (D10). Every
- * visible caps label is placed by its line on the page; labels on one
- * line (a table's head row) count once; the window slides from each line
- * down. Waits for the skeletons, so a label is counted where it lands.
- */
-const CAPS_MAX = 3;
-async function capsLines(page) {
-  await page
-    .waitForFunction(() => document.querySelectorAll(".skeleton").length === 0, null, { timeout: 8000 })
-    .catch(() => {});
-  await sleep(300);
-  return page.evaluate(() => {
-    const H = 844;
-    const shown = (e) => {
-      for (let p = e; p; p = p.parentElement) {
-        const s = getComputedStyle(p);
-        if (s.visibility === "hidden" || s.display === "none" || s.opacity === "0") return false;
-      }
-      const r = e.getBoundingClientRect();
-      return r.width > 0 && r.height > 0 && e.textContent.trim() !== "";
-    };
-    const tops = [];
-    for (const e of document.querySelectorAll(".label-data, .label-micro")) {
-      if (e.closest(".group-head, .months, nav")) continue;
-      if (getComputedStyle(e).textTransform !== "uppercase" || !shown(e)) continue;
-      const r = e.getBoundingClientRect();
-      const lh = parseFloat(getComputedStyle(e).lineHeight) || r.height;
-      const n = Math.max(1, Math.round(r.height / lh));
-      for (let i = 0; i < n; i++) tops.push({ y: Math.round(r.top + scrollY + i * lh), t: e.textContent.trim().slice(0, 14) });
-    }
-    tops.sort((a, b) => a.y - b.y);
-    const lines = [];
-    for (const t of tops) {
-      const last = lines[lines.length - 1];
-      if (last && Math.abs(t.y - last.y) <= 6) last.t.push(t.t);
-      else lines.push({ y: t.y, t: [t.t] });
-    }
-    let worst = [];
-    for (const l of lines) {
-      const win = lines.filter((m) => m.y >= l.y && m.y < l.y + H);
-      if (win.length > worst.length) worst = win;
-    }
-    return { count: worst.length, lines: worst.map((l) => `${l.y}:${l.t.join("|")}`) };
-  });
-}
-const capsOk = async (page, label) => {
-  const caps = await capsLines(page);
-  ok(`${label}: ${CAPS_MAX} or fewer lines of capitals per viewport`, caps.count <= CAPS_MAX, `${caps.count}: ${caps.lines.join(", ")}`);
-};
-
-const translateY = (page, sel) =>
-  page.$eval(sel, (el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42);
-
-for (const theme of ["light", "dark"]) {
-  const { context, page } = await open(theme);
-
-  // 1. The large title hands over to the bar.
-  await page.goto(`${BASE}/you`);
-  await page.waitForSelector("main h1.large-title");
-  await sleep(800);
-  let bar = await page.$eval(".screen-bar", (el) => ({ edge: el.hasAttribute("data-edge"), collapsed: el.hasAttribute("data-collapsed") }));
-  ok(`${theme}: at rest the bar is clear and the large title is the header`, !bar.edge && !bar.collapsed);
-  await page.evaluate(() => window.scrollTo(0, 420));
-  await sleep(500);
-  bar = await page.$eval(".screen-bar", (el) => ({ edge: el.hasAttribute("data-edge"), collapsed: el.hasAttribute("data-collapsed") }));
-  ok(`${theme}: scrolled, the bar is material and carries the small title`, bar.edge && bar.collapsed);
-  await page.screenshot({ path: `${OUT}you-scrolled-${theme}.png`, clip: { x: 0, y: 0, width: 390, height: 320 } });
-  await page.evaluate(() => window.scrollTo(0, 0));
-  await sleep(300);
-  await capsOk(page, `${theme}: You`);
-
-  // 2. The sheet: a slow short pull springs home; a flick dismisses;
-  //    pushing up resists.
-  if (theme === "light") {
-    const trait = page.locator("main button", { hasText: "Pace" }).first();
-    if (await trait.count()) {
-      await trait.click();
-      await page.waitForSelector("[role=dialog] .sheet-panel");
-      await sleep(900);
-      const box = await page.$eval("[role=dialog] .sheet-panel", (el) => { const r = el.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + 24, h: r.height }; });
-      await page.screenshot({ path: `${OUT}sheet-open-${theme}.png` });
-
-      await drag(page, [box.x, box.y], [box.x, box.y - 160], 300);
-      const up = await translateY(page, "[role=dialog] .sheet-panel");
-      ok("up past the top resists (rubber band)", up < 0 && up > -110, `${Math.round(up)}px for 150px of finger`);
-      await page.mouse.up();
-      await sleep(900);
-      ok("and springs back to rest", Math.abs(await translateY(page, "[role=dialog] .sheet-panel")) < 1);
-
-      await drag(page, [box.x, box.y], [box.x, box.y + 70], 700);
-      await page.mouse.move(box.x, box.y + 70);
-      await sleep(160);
-      await page.mouse.up();
-      await sleep(900);
-      const stayed = await page.$("[role=dialog] .sheet-panel");
-      ok("a slow short pull springs home", !!stayed && Math.abs(await translateY(page, "[role=dialog] .sheet-panel")) < 1);
-
-      // A flick: 90px in 64ms. It must leave from where the finger let
-      // go, not jump to the top first, and it must go.
-      const released = (await gesture(page, "[role=dialog] .sheet-panel", line([box.x, box.y], [box.x, box.y + 90], 8))).y;
-      await sleep(16);
-      const next = await translateY(page, "[role=dialog] .sheet-panel").catch(() => Infinity);
-      ok("a flick leaves from where it was let go", next >= released - 1, `${Math.round(released)} → ${Math.round(next)}px`);
-      await page.waitForSelector("[role=dialog]", { state: "detached", timeout: 1500 }).then(
-        () => ok("and the flick dismisses", true),
-        () => ok("and the flick dismisses", false)
-      );
-    } else {
-      ok("the trait sheet opens from You", false, "no Pace row");
-    }
-
-    // 3. The nav lens: slide from You to Log and let go.
-    const glass = await page.$eval(".nav-glass", (el) => { const r = el.getBoundingClientRect(); return { x: r.x, y: r.y + r.height / 2, w: r.width }; });
-    const tabX = (i) => glass.x + 6 + ((glass.w - 12) / 5) * (i + 0.5);
-    await gesture(page, ".nav-glass", line([tabX(4), glass.y], [tabX(3) - 6, glass.y], 16), { release: false });
-    const pressed = await page.$eval(".nav-glass", (el) => el.hasAttribute("data-dragging"));
-    ok("sliding along the bar takes the well", pressed);
-    await page.screenshot({ path: `${OUT}nav-drag-${theme}.png`, clip: { x: 0, y: 740, width: 390, height: 104 } });
-    await page.$eval(".nav-glass", (el) => el.dispatchEvent(new PointerEvent("pointerup", { bubbles: true, pointerId: 7, pointerType: "touch", isPrimary: true })));
-    await page.waitForURL(/\/history/, { timeout: 3000 }).then(
-      () => ok("letting go on Log goes to Log", true),
-      () => ok("letting go on Log goes to Log", false, page.url())
-    );
-    await sleep(900);
-    const wellX = await page.$eval(".nav-well", (el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).m41);
-    // The layout width, fractional: offsetWidth rounds, and a 67.6px
-    // tab read as 68 is 1.2px off by the fourth tab.
-    const step = await page.$eval(".nav-well", (el) => parseFloat(getComputedStyle(el).width));
-    ok("and the well rests on it", Math.abs(wellX - step * 3) < 1, `${wellX.toFixed(1)} vs ${(step * 3).toFixed(1)}`);
-    await capsOk(page, "Log");
+    if (!seen.at) { ok(`${theme} ${path}: too short for its name to go under the bar`, seen.room < 160, `scrolls ${seen.room}px, "${seen.name}"`); continue; }
+    long++;
+    ok(`${theme} ${path}: the bar is empty while the name is there, and has its rule once something is under it`, !seen.rest.rule && !seen.rest.over && seen.rest.wide < 1 && seen.under.rule && !seen.under.over, JSON.stringify([seen.rest, seen.under]));
+    ok(`${theme} ${path}: it takes the name over on the pixel that hides it, whole, and gives it back at the top`, seen.at.due && seen.at.got && seen.gone.clear === 1 && seen.gone.inside && (SAYS[path]?.test(seen.gone.says) ?? seen.gone.says === seen.name) && !seen.back.over && !seen.back.rule, `at ${seen.at.y}px it says "${seen.gone.says}"`);
   }
-
-  // 3b. The tab bar's words (round 2): five labels under the marks, the
-  //     tab you are on in ink, and the last block of a tab screen clear
-  //     of the capsule by the 28px rhythm (--nav-clear follows --nav-h).
-  await page.goto(`${BASE}/you`);
-  await page.waitForSelector(".nav-glass .nav-label");
-  await sleep(600);
-  const words = await navWords(page);
-  ok(`${theme}: the tab bar names every tab under its mark`, words.labels.join(",") === "Today,Lessons,Practice,Log,You" && words.whole, JSON.stringify(words.labels));
-  ok(`${theme}: the tab you are on is the one in ink`, words.activeInk && words.restQuiet, `${words.activeColor} vs ${words.restColor}`);
-  const clear = await page.evaluate(async () => {
-    window.scrollTo(0, document.documentElement.scrollHeight);
-    await new Promise((r) => setTimeout(r, 400));
-    const glass = document.querySelector(".nav-glass").getBoundingClientRect();
-    const main = document.querySelector("main");
-    const last = [...main.querySelectorAll(":scope > *")].filter((e) => e.getBoundingClientRect().height > 0).pop();
-    return { gap: Math.round(glass.top - last.getBoundingClientRect().bottom), h: Math.round(glass.height) };
-  });
-  ok(`${theme}: the last block clears the capsule by the rhythm`, clear.gap >= 27, `${clear.gap}px over a ${clear.h}px capsule`);
-  await page.screenshot({ path: `${OUT}nav-labels-${theme}.png`, clip: { x: 0, y: 740, width: 390, height: 104 } });
-
-  // 4. Settings' Appearance (#479): the segmented thumb slides on the spring.
-  await page.goto(`${BASE}/settings/appearance`);
-  await page.waitForSelector(".segmented");
-  await sleep(600);
-  await capsOk(page, `${theme}: Settings`);
-  const target = theme === "light" ? "dark" : "light";
-  await page.getByRole("radio", { name: target }).click();
-  await sleep(40);
-  const easing = await page.$eval(".segmented-thumb", (el) => getComputedStyle(el).transitionTimingFunction);
-  ok(`${theme}: segmented thumb moves on a spring`, easing.startsWith("linear("));
-  await sleep(700);
-  await page.getByRole("radio", { name: theme }).click();
-  await sleep(700);
+  ok(`${theme}: the pages that scroll were there to be looked at`, long >= 4, `${long} of them`);
+  ok(`${theme}: nothing threw`, !threw(said).length, threw(said).join(" | "));
   await context.close();
 }
 
-// 1b. On Today the hand-over keys on the greeting's line, not its box.
-//     The greeting keeps 6px of clip room over and under its line for an
-//     ellipsis (`.home .large-title`), so its box reaches 6px under the
-//     line; read on the box, the small title came 6px of scroll after
-//     the greeting had gone under the frost, the bar empty between
-//     (lib/title-handover.ts). Scrolled a pixel at a time, the bar takes
-//     the title on the first pixel the line is 6px under the bar's foot.
-//     At 390 and 360; under 360 Today's bar shows no small title.
-for (const width of [390, 360]) {
-  const { context, page } = await open("light", { viewport: { width, height: 844 } });
-  await page.goto(`${BASE}/`);
-  await page.waitForSelector("main h1.large-title");
-  await sleep(900);
-  const hand = await page.evaluate(async () => {
-    const h = document.querySelector("main h1.large-title");
-    const bar = document.querySelector(".screen-bar");
-    const settle = () => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => setTimeout(r, 30))));
-    let out = null;
-    for (let y = 0; y <= 240 && !out; y++) {
-      window.scrollTo(0, y);
-      await settle();
-      const pad = getComputedStyle(h).paddingBottom;
-      const foot = h.getBoundingClientRect().bottom - parseFloat(pad);
-      const due = foot - 6 < bar.getBoundingClientRect().bottom;
-      const got = bar.hasAttribute("data-collapsed");
-      if (due || got) out = { y: Math.round(window.scrollY), due, got, pad };
-    }
-    window.scrollTo(0, 0);
-    return out;
-  });
-  ok(
-    `${width}: Today's small title arrives on the scroll the greeting's line goes under the bar`,
-    !!hand && hand.due && hand.got,
-    hand ? `at scrollY ${hand.y}: line under ${hand.due}, bar title ${hand.got}, padding ${hand.pad}` : "never handed over"
-  );
+// ---- the four tabs, and what stands over them ------------------------------------------
+if (want("foot")) for (const [w, h] of [[320, 568], [393, 852], [440, 956]]) {
+  const { context, page, said } = await phone(browser, { w, h });
+  const at = {};
+  for (const [path, tab] of [["/", 0], ["/games", 1], ["/history", 2], ["/you", 3], ["/settings", 3], ["/shop", 3], ["/say", 3], ["/settings/data", 3], ["/settings/help", 3]]) {
+    await open(page, path, said);
+    await page.waitForSelector("nav.tabs .tab");
+    await sleep(900);
+    const seen = await page.evaluate(async () => {
+      const nav = document.querySelector("nav.tabs"), tabs = [...nav.querySelectorAll(".tab")];
+      const words = tabs.map((t) => { const r = document.createRange(); r.selectNodeContents(t.querySelector("small")); return { says: t.textContent.trim(), word: r.getBoundingClientRect(), tab: t.getBoundingClientRect() }; });
+      const whole = words.every(({ word, tab }, i) => word.width > 8 && word.left >= tab.left && word.right <= tab.right && (!i || word.left - words[i - 1].word.right >= 6));
+      const mark = nav.querySelector(".nav-well")?.getBoundingClientRect(), on = tabs.findIndex((t) => t.getAttribute("aria-current") === "page");
+      window.scrollTo(0, document.documentElement.scrollHeight);
+      await new Promise((r) => setTimeout(r, 500));
+      /* the last words or thing to press on the page, wherever it is nested: a box's own padding is not what they came for */
+      const foot = nav.getBoundingClientRect().top; let last = null;
+      for (const el of document.querySelectorAll("main *")) {
+        if (el.closest("[aria-hidden=true], .sr-only, [inert]") || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+        const own = [...el.childNodes].some((n) => n.nodeType === 3 && n.textContent.trim());
+        if (!own && !el.matches("a[href], button, input, [role=switch]")) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width > 1 && r.height > 1 && getComputedStyle(el).position !== "fixed" && !el.closest(".toast-dock") && (!last || r.bottom > last.bottom)) last = { bottom: r.bottom, says: (el.getAttribute("aria-label") ?? el.textContent).trim().replace(/\s+/g, " ").slice(0, 40) };
+      }
+      return { says: words.map((x) => x.says).join(","), whole, on, under: mark ? Math.round((mark.left + mark.width / 2 - (tabs[on].getBoundingClientRect().left + tabs[on].getBoundingClientRect().width / 2)) * 10) / 10 : null, gap: Math.round(foot - last.bottom), last: last.says };
+    });
+    at[path] = seen;
+    /* Today is one screen that never scrolls, and its row stands on the tabs (scripts/check-today.mjs) */
+    ok(`${w} ${path}: its last words clear the tabs`, seen.gap >= (path === "/" ? 4 : 20), `${seen.gap}px under "${seen.last}"`);
+    if (!seen.whole || seen.on !== tab || Math.abs(seen.under ?? 99) > 1) ok(`${w} ${path}: the four are whole and apart, and the mark is under the one you are on`, false, JSON.stringify(seen));
+  }
+  ok(`${w}: the four tabs are named whole and apart, and the mark is under the one you are on`, Object.values(at).every((s) => s.whole && s.says === "Today,Games,Log,You" && Math.abs(s.under) <= 1), at["/"].says);
+  ok(`${w}: nothing threw`, !threw(said).length, threw(said).join(" | "));
   await context.close();
 }
 
-// 4b. 320px, the narrowest phone: every label still whole, none touching.
-{
-  const { context, page } = await open("light", { viewport: { width: 320, height: 700 } });
-  await page.goto(`${BASE}/lessons`);
-  await page.waitForSelector(".nav-glass .nav-label");
-  await sleep(600);
-  const words = await navWords(page);
-  ok("320px: every tab label is whole and apart", words.labels.length === 5 && words.whole, JSON.stringify(words.labels));
-  await capsOk(page, "320px: Lessons");
-  await page.screenshot({ path: `${OUT}nav-labels-320.png`, clip: { x: 0, y: 596, width: 320, height: 104 } });
-  await context.close();
-}
-
-// 5. Reduced transparency: the glass goes solid.
-{
-  const { context, page } = await open("light", { reducedMotion: "no-preference" });
+// ---- a sheet's own edge ---------------------------------------------------------------
+if (want("edge")) {
+  const { context, page, said } = await phone(browser, { w: 390, h: 844 });
   const cdp = await context.newCDPSession(page);
-  await cdp.send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-reduced-transparency", value: "reduce" }] });
-  await page.goto(`${BASE}/you`);
-  await page.waitForSelector(".nav-glass");
-  const filter = await page.$eval(".nav-glass", (el) => getComputedStyle(el).backdropFilter);
-  ok("reduced transparency: the nav drops its blur", filter === "none", filter);
+  const touch = (type, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x: 195, y, id: 1 }] });
+  const PANEL = "[role=dialog] .sheet-panel";
+  const y = () => page.$eval(PANEL, (el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42).catch(() => null);
+  const drag = async (from, to, ms, steps) => { for (let i = 1; i <= steps; i++) { await touch("touchMove", from + ((to - from) * i) / steps); await sleep(ms / steps); } };
+  await open(page, "/you", said);
+  const skill = page.locator("main [data-skill=pause]");
+  await skill.waitFor();
+  await sleep(900);
+  await skill.click();
+  await page.waitForSelector(PANEL);
+  await sleep(1100);
+  const top = (await page.$eval(PANEL, (el) => el.getBoundingClientRect().top)) + 24;
+  const still = await page.evaluate((s) => [...document.querySelectorAll(`${s} *`)].every((el) => !/auto|scroll/.test(getComputedStyle(el).overflowY) || el.scrollHeight <= el.clientHeight + 1), PANEL);
+  ok("a skill's sheet has nothing in it to scroll, so a finger on it is the sheet's", still);
+
+  await touch("touchStart", top);
+  await drag(top, top - 160, 320, 16);
+  const up = await y();
+  ok("pulled up past its top it gives, and less than the finger", up < -10 && up > -110, `${Math.round(up)}px for 160 of finger`);
+  await touch("touchEnd");
+  await sleep(900);
+  ok("and goes back", Math.abs((await y()) ?? 99) < 1);
+
+  await touch("touchStart", top);
+  await drag(top, top + 70, 700, 24);
+  await sleep(200);
+  const down = await y();
+  await touch("touchEnd");
+  await sleep(900);
+  ok("a slow short pull follows the finger, and goes home", down > 40 && Math.abs((await y()) ?? 99) < 1, `${Math.round(down)}px down`);
+
+  /* every frame of the way out, from the last the finger was on it */
+  await page.evaluate((s) => { const el = document.querySelector(s); window.__edge = []; const look = () => { if (!el.isConnected) return; window.__edge.push(new DOMMatrixReadOnly(getComputedStyle(el).transform).m42); requestAnimationFrame(look); }; look(); }, PANEL);
+  await touch("touchStart", top);
+  await drag(top, top + 110, 70, 5);
+  const let_ = await y();
+  await touch("touchEnd");
+  const gone = await page.waitForSelector("[role=dialog]", { state: "detached", timeout: 2000 }).then(() => true, () => false);
+  const way = (await page.evaluate(() => window.__edge)).slice(1);
+  const from = way.findIndex((v) => v >= let_ - 1);
+  const jumped = way.slice(from).some((v, i, all) => i && v < all[i - 1] - 1);
+  ok("a flick closes it, from where it was let go and never back up first", gone && from >= 0 && !jumped, `let go at ${Math.round(let_)}px, then ${way.slice(from, from + 6).map(Math.round).join(", ")}`);
+  ok("the sheet threw nothing", !threw(said).length, threw(said).join(" | "));
   await context.close();
 }
 
 await browser.close();
-const failed = findings.filter((f) => !f.pass).length;
-console.log(`\n${findings.length - failed}/${findings.length} passed`);
+console.log(`\n${passed}/${passed + failed} passed`);
 process.exit(failed ? 1 : 0);

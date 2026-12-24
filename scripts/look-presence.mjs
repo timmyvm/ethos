@@ -1,29 +1,27 @@
 /**
  * The look loop's camera for TESTER PRESENCE (#402, docs/testers.md):
- * Today's row and the sheet it opens, the results walk, the Log's question,
- * Settings' row and the tester page, as each kind of account meets them during
- * the test and after it, against the mocked Supabase of scripts/look-fixtures.mjs.
+ * Today's row and the sheet it opens, the Log's question, Settings' row and the
+ * tester page, as each kind of account meets them during the test and after it,
+ * against the mocked Supabase of scripts/look-fixtures.mjs. What a tester is
+ * asked after a recording is scripts/look-testers.mjs.
  *
  *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local \
  *   NEXT_PUBLIC_SUPABASE_ANON_KEY=anon npx next dev -p 3123
  *   node scripts/look-presence.mjs after                    # every scene
  *   node scripts/look-presence.mjs after today-tester-send  # a subset
  *
- * Env: LOOK_BASE (the server), LOOK_OUT (default docs/look/testers/presence/),
+ * Env: LOOK_BASE (the server), LOOK_OUT (default /tmp/look-presence/),
  * LOOK_SIZES ("390x844,320x568"), LOOK_THEMES ("light,dark"), LOOK_INSET
  * (the home indicator's inset at 390x844, default 34, as on an iPhone 12
  * to 16 opened from the home screen; 0 for the camera's old frame).
  *
  * The scenes are photographed on three days of the test (#404: 2 to 15
- * November), each on its own Melbourne calendar: a day during it (today
- * in Melbourne while the test is on, else 3 November, day 2), 15
+ * November), each on its own Melbourne calendar: 3 November (day 2), 15
  * November (day 14, the last) and 17 November (the test over). Without
  * LOOK_TODAY the camera runs itself once per day it has scenes for, each
  * run with LOOK_TODAY set, so the fixtures' recordings are dated from
- * that day; the page's clock is fixed to 19:00 that day
- * (page.clock.setFixedTime), except on the results walk, whose recorder
- * times the take by the real clock (it runs on the day during only when
- * that is the box's own day in Melbourne, and says so otherwise).
+ * that day, and the page's clock is fixed to 19:00 on it
+ * (page.clock.setFixedTime).
  *
  * Accounts: a non-tester (no hint, no row); a current tester (consent 3,
  * the device holding the hint); a paused tester (consent 2, already asked
@@ -47,7 +45,6 @@ import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import {
   supabaseRoute as supabase,
-  analyzeBody as analyze,
   collectRoute,
   json,
   session,
@@ -60,7 +57,7 @@ import {
 
 const [, , TAG = "after", ...ONLY] = process.argv;
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
-const OUT = (process.env.LOOK_OUT ?? new URL("../docs/look/testers/presence/", import.meta.url).pathname).replace(/\/?$/, "/");
+const OUT = (process.env.LOOK_OUT ?? "/tmp/look-presence/").replace(/\/?$/, "/");
 const SIZES = (process.env.LOOK_SIZES ?? "390x844,320x568").split(",").map((s) => s.split("x").map(Number));
 const THEMES = (process.env.LOOK_THEMES ?? "light,dark").split(",");
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -70,16 +67,15 @@ const SENT = "0B5E7A21";
 /** The home indicator's inset at 390x844: an iPhone opened from the home screen. */
 const INSET = Number(process.env.LOOK_INSET ?? 34);
 
-const MEL_TODAY = new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Melbourne" }).format(new Date());
-/** A day during the test: today in Melbourne while it runs, so the results walk can record. */
-const DURING = MEL_TODAY >= "2026-11-02" && MEL_TODAY <= "2026-11-14" ? MEL_TODAY : "2026-11-03";
+/** A day during the test. */
+const DURING = "2026-11-03";
 
 /** Each day's scenes. The camera runs once per day, LOOK_TODAY set. */
 const DAYS = {
   [DURING]: [
     "today-plain", "today-tester-send", "today-tester-record", "today-tester-paused", "today-tester-answer",
     "today-tester-done", "today-tester-loading", "today-tester-overnight",
-    "felt", "results-tester", "results-paused", "results-plain", "log-match",
+    "log-match",
     "settings-testing", "tester-page", "strip-today-land", "strip-send",
   ],
   "2026-11-15": ["today-tester-last", "settings-last"],
@@ -106,12 +102,6 @@ if (!LOOK_TODAY) {
 
 mkdirSync(OUT, { recursive: true });
 const CLOCK = new Date(`${LOOK_TODAY}T19:00:00+11:00`);
-/** The way on, once it can be pressed: the last thing to come on every screen after a recording. */
-const onward = async (page) => {
-  await page.waitForFunction(() => { const k = document.querySelector("main[data-results] .shelf .key"); return !!k && k.getAttribute("aria-disabled") !== "true" && getComputedStyle(k).visibility !== "hidden"; }, null, { timeout: 15000 }).catch(() => {});
-  await page.locator("main[data-results] .shelf .key").first().click();
-  await sleep(700);
-};
 const browser = await chromium.launch({
   args: ["--font-render-hinting=none", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"],
 });
@@ -125,14 +115,14 @@ const expectIt = (label, ok, detail = "") => {
 };
 
 async function context(theme, [W, H], o = {}) {
-  const { hint = false, asked = 0, sent = null, lit = null, clock = true, blur = false, share = true } = o;
+  const { hint = false, asked = 0, sent = null, lit = null } = o;
   const ctx = await browser.newContext({
     viewport: { width: W, height: H }, deviceScaleFactor: 2, isMobile: true, hasTouch: true,
     permissions: ["microphone"], locale: "en-AU", timezoneId: "Australia/Melbourne",
     colorScheme: theme, serviceWorkers: "block",
   });
   await ctx.route("http://supabase.local/**", supabase);
-  await ctx.route("**/api/analyze", async (route) => { await sleep(600); await route.fulfill(json(analyze)); });
+  await ctx.route("**/_vercel/**", (route) => route.fulfill({ contentType: "text/javascript", body: "" }));
   await ctx.route("**/api/push", (route) => route.fulfill(json({ ok: true })));
   await ctx.route("**/api/tester/collect", collectRoute);
   /* The session expires a day after the page's clock, not the box's, and
@@ -152,12 +142,12 @@ async function context(theme, [W, H], o = {}) {
   );
   // The phone's share sheet (an iPhone has one, desktop Chromium does not),
   // answering after 300ms as a tap on a contact would.
-  if (share) await ctx.addInitScript(() => { navigator.share = () => new Promise((r) => setTimeout(r, 300)); });
-  await ctx.addInitScript((blur) => {
+  await ctx.addInitScript(() => { navigator.share = () => new Promise((r) => setTimeout(r, 300)); });
+  await ctx.addInitScript(() => {
     const css = document.createElement("style");
-    css.textContent = `nextjs-portal{display:none!important}${blur ? " html{filter:blur(7px)}" : ""}`;
+    css.textContent = "nextjs-portal{display:none!important}";
     document.addEventListener("DOMContentLoaded", () => document.head.appendChild(css));
-  }, blur);
+  });
   const page = await ctx.newPage();
   /* A dev server under load now and then hands over a page that never wakes: asked again. */
   const go = page.goto.bind(page);
@@ -175,7 +165,7 @@ async function context(theme, [W, H], o = {}) {
     const cdp = await ctx.newCDPSession(page);
     await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 0, bottom: INSET, left: 0, right: 0 } });
   }
-  if (clock) await page.clock.setFixedTime(CLOCK);
+  await page.clock.setFixedTime(CLOCK);
   page.on("pageerror", (e) => console.log("PAGEERROR", page.url(), e.message.slice(0, 160)));
   page.on("console", (m) => { if (m.type() === "error" && !/CERT_AUTHORITY|Failed to load resource/.test(m.text())) console.log("CONSOLE", page.url(), m.text().slice(0, 200)); });
   return { ctx, page };
@@ -302,61 +292,6 @@ async function shootAll() {
         await shot(page, "today-tester-overnight", { settle: 900 });
         expectIt(`today-tester-overnight ${sz}: the ask is the new day's recording`, (await page.getByText("Speak today, then answer both questions.").count()) === 1);
         await ctx.close();
-      });
-
-      /* The results walk: record a take, then each step. */
-      const results = async (page) => {
-        await page.goto(`${BASE}/rep?lesson=h4`);
-        await page.waitForSelector('button[data-record="start"]', { timeout: 30000 });
-        await page.click('button[data-record="start"]', { force: true });
-        await page.waitForSelector('button[aria-label="Stop and score this recording"]');
-        await sleep(2500);
-        await page.click('button[aria-label="Stop and score this recording"]', { force: true });
-        await page.waitForSelector("main[data-results]", { timeout: 20000 });
-        await sleep(900);
-      };
-      const toLast = async (page, until) => {
-        const pick = page.locator("main[data-results][data-step=felt] .choice", { hasText: "Okay" });
-        if (await pick.count()) {
-          await pick.click();
-          await sleep(700);
-        }
-        /* the score, and then the question it is about */
-        await onward(page);
-        await page.getByText(until).first().waitFor({ timeout: 8000 }).catch(() => {});
-      };
-      const walk = async (name, s, ctxOpts, fn) =>
-        step(name, async () => {
-          if (LOOK_TODAY !== MEL_TODAY) {
-            console.log(`skip  ${name}: the recorder needs the real clock, and today in Melbourne is ${MEL_TODAY}, not ${LOOK_TODAY}`);
-            return;
-          }
-          state(s);
-          const { ctx, page } = await context(theme, size, { ...ctxOpts, clock: false });
-          await results(page);
-          await fn(page);
-          await ctx.close();
-        });
-      await walk("felt", tester, sent, async (page) => {
-        await page.getByText("How did that feel?").waitFor({ timeout: 8000 });
-        await shot(page, "felt", { settle: 400 });
-      });
-      await walk("results-tester", tester, sent, async (page) => {
-        await toLast(page, /feel right\?/);
-        const q = page.getByText(/feel right\?/).first();
-        await q.waitFor({ timeout: 8000 });
-        await q.evaluate((el) => el.scrollIntoView({ block: "center" }));
-        await shot(page, "results-tester", { settle: 600 });
-      });
-      await walk("results-paused", { tester: true, version: 2 }, { hint: true, asked: 3 }, async (page) => {
-        await toLast(page, /^Testing is paused/);
-        const line = page.getByText(/^Testing is paused/).first();
-        await line.waitFor({ timeout: 8000 });
-        await line.evaluate((el) => el.scrollIntoView({ block: "center" }));
-        await shot(page, "results-paused", { settle: 600 });
-      });
-      await walk("results-plain", {}, {}, async (page) => {
-        await shot(page, "results-plain", { settle: 600 });
       });
 
       /* The Log's page of today's recording, opened by Today's Answer. */

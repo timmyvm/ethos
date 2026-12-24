@@ -2,8 +2,9 @@
  * The Log, driven (app/history/page.tsx). What a picture cannot hold:
  *
  *   1. on both sides at five widths, every row is one height, no title runs into its
- *      number, no day is cut, the number is on the middle of its row and on the page's
- *      own margin, and there is not a topic in lib/topics.ts that is cut;
+ *      number, no day is cut, not even the longest of the year, the number is on the
+ *      middle of its row and on the page's own margin, and there is not a topic in
+ *      lib/topics.ts that is cut;
  *   2. the way to day one brings it on to the screen from anywhere, puts the
  *      keyboard on it, and the bar says which month they are in; and a recording
  *      opened from half way down is come back from to the same place;
@@ -11,7 +12,9 @@
  *      one is there to be played, and what holds the rest back opens the sheet; and
  *      somebody back after a month finds the last thing they said first of all;
  *   4. another tab and back: the same place, nothing moving, nothing asked twice;
- *   5. the switch is kept, and both sides open recordings.
+ *   5. the switch is kept, and both sides open recordings;
+ *   6. in the first week of January, when all they have made wears its year, no day is
+ *      cut on either side at any of the five.
  *
  *   node scripts/check-log.mjs          with the dev server scripts/peek.mjs wants
  *   node scripts/check-log.mjs 2 5      only those parts
@@ -48,6 +51,14 @@ async function open(opts, path = "/history?view=daily") {
   return p;
 }
 const y = (page) => page.evaluate(() => Math.round(window.scrollY));
+/** Every row told on the longest day there is ("Wed 20 June"), so that what fits on the day this is run fits on any other. */
+const longDays = (page) => page.evaluate(() => {
+  const cx = document.createElement("canvas").getContext("2d"); cx.font = getComputedStyle(document.querySelector("a[data-rep] small")).font;
+  const longest = (how) => Array.from({ length: 366 }, (_, i) => new Date(2028, 0, 1 + i).toLocaleDateString(undefined, how)).reduce((a, b) => (cx.measureText(b).width > cx.measureText(a).width ? b : a));
+  const day = `${longest({ weekday: "short" })} ${longest({ day: "numeric", month: "short" })}`;
+  for (const small of document.querySelectorAll("a[data-rep] small")) for (const n of small.childNodes) if (n.nodeType === 3) n.data = n.data.replace(/(?:Mon|Tue|Wed|Thu|Fri|Sat|Sun) \d{1,2} [A-Z][a-z]+|\b(?:today|yesterday)\b/i, day);
+  return day;
+});
 
 /* ---- 1. five widths */
 await part(1, async () => {
@@ -59,6 +70,7 @@ async function width(w, side) {
   gamesMode.on = side === "games";
   const { context, page, said } = await open({ w, h: w < 375 ? 640 : 852, plan: () => resetPlan("code") }, `/history?view=${side}`);
   const at = `${side} at ${w}`;
+  await longDays(page);
   const rows = await page.evaluate(() => [...document.querySelectorAll('main a[href^="/rep/"]')].map((a) => {
     const title = a.querySelector(".log-title"), day = a.querySelector("small"), n = a.querySelector(".log-n").getBoundingClientRect(), box = a.getBoundingClientRect(), t = title.getBoundingClientRect();
     return { h: Math.round(box.height), clear: t.right <= n.left && t.top >= box.top && day.getBoundingClientRect().bottom <= box.bottom, day: day.scrollWidth <= day.clientWidth + 1, mid: Math.abs(n.top + n.height / 2 - box.top - box.height / 2) <= 2, edge: Math.round(innerWidth - n.right), says: `${title.textContent} / ${day.textContent}` };
@@ -166,6 +178,33 @@ await part(5, async () => {
   ok("a game shows its newest three, and the rest when it is asked", had === 3 && (await rows.count()) === 8 && (await rows.nth(3).evaluate((a) => a === document.activeElement)), `${had} then ${await rows.count()}`);
   gamesMode.on = false;
   await context.close();
+});
+
+/* ---- 6. New Year */
+await part(6, async () => {
+  const year = new Date().getFullYear();
+  const jan = new Date(year + 1, 0, 2, 9);
+  const short = { transcript: "Um, so, I think that", ethos_index: null, fillers: [], filler_count: 0, duration_s: 6, pauses: [], stars: 0 };
+  /* one month of them, so none is named over them and each says its own year: day one is their best, and one is too short */
+  const december = Array.from({ length: 6 }, (_, i) => ({ ...base, id: `year-${i}`, client_id: `year-${i}`, created_at: new Date(year, 11, 10 + i, 18).toISOString(), lesson_id: `topic:t${1 + i}`, ethos_index: i ? 600 + i : 720, ...(i === 3 ? short : {}) }));
+  for (const [side, plan] of [["daily", "code"], ["daily", "free"], ["games", "free"]]) for (const w of [320, 360, 375, 393, 430]) {
+    repsMode.rows = side === "daily" ? december : null;
+    gamesMode.on = side === "games";
+    const { context, page } = await phone(browser, { w, h: w < 375 ? 640 : 852 });
+    resetPlan(plan);
+    await page.clock.setFixedTime(jan);
+    await page.goto(`${BASE}/history?view=${side}`, { waitUntil: "domcontentloaded" });
+    await page.locator("#log-recordings, .log-game").first().waitFor({ timeout: 25_000 });
+    await page.evaluate(() => document.fonts.ready);
+    await sleep(600);
+    await longDays(page);
+    const days = await page.evaluate(() => [...document.querySelectorAll("a[data-rep] small")].map((s) => ({ says: s.textContent, cut: s.scrollWidth > s.clientWidth + 1 || s.scrollHeight > s.clientHeight + 1 })));
+    const wrong = days.filter((d) => d.cut || !/\b20\d\d\b/.test(d.says));
+    ok(`${side}${side === "daily" ? `, the ${plan === "free" ? "free plan" : "whole of it"},` : ""} at ${w} on 2 January: each of ${days.length} wears its year, and no day is cut`, days.length >= (plan === "free" && side === "daily" ? 2 : 6) && !wrong.length, JSON.stringify(wrong.map((d) => d.says)));
+    await context.close();
+  }
+  repsMode.rows = null;
+  gamesMode.on = false;
 });
 
 console.log(`\n${passed}/${passed + failed} passed`);

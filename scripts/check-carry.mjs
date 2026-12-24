@@ -12,6 +12,9 @@
  *             pixel on any frame, and the address is Today's own
  *   guest     somebody with no account sees the record, and then "Put your name on it"; Later,
  *             that one grows into Today's
+ *   steps     from one screen to the next after a recording he is there on every frame, whole,
+ *             and gets to where he is on it without a jump; so does the key at the foot; and
+ *             their record, on the way to having a name put on it
  *   first     the end of the first run: he and the line are where the recorder has them
  *   browser   the phone's own back: it is simply there, and nothing moves
  *   twice     pressed twice, as quick as a machine and as slow as a thumb, is one recorder and
@@ -141,6 +144,33 @@ async function onTo(page, stop, w) {
   throw new Error(`never got to ${stop}: ${seen.join(", ")}`);
 }
 
+/** Every frame of the next second or so: how much of him, the key and the record can be seen, and where they are. */
+const film = (page) => page.evaluate(() => {
+  const out = (window.__film = []), t0 = performance.now();
+  const seen = (e) => { let o = 1; for (let x = e; x && x !== document.documentElement; x = x.parentElement) { const c = getComputedStyle(x); if (c.visibility === "hidden" || c.display === "none") return 0; o *= Number(c.opacity); } return Math.round(o * 100) / 100; };
+  const of = (e) => { const b = e?.getBoundingClientRect(); return b && b.width ? { x: b.left + b.width / 2, y: b.top + b.height / 2, w: b.width, o: seen(e) } : null; };
+  const look = () => {
+    const flow = document.querySelector("[data-results]"), t = performance.now() - t0;
+    if (!flow) return;
+    out.push({ t, step: flow.dataset.step, him: of(flow.querySelector(".demos")), key: of(flow.querySelector(".shelf > .key")), record: of(flow.querySelector("[data-carries], .rc-face")) });
+    if (t < 1000) requestAnimationFrame(look);
+  };
+  look();
+});
+/** What was filmed, held: `what` is on every frame and gets there without a jump. For 600ms of the next one: then he ducks for the line on purpose. */
+async function stayed(page, from, what) {
+  await sleep(1150);
+  const all = await page.evaluate(() => window.__film), first = all.find((f) => f.step !== from);
+  if (!first) return ok(`${from}: something comes after it`, false);
+  const frames = all.filter((f) => f.t < first.t + 600), at = `${from} to ${first.step}, ${what}`;
+  const gone = frames.filter((f) => !f[what] || f[what].o < 0.98);
+  ok(`${at}: there on every frame, whole`, !gone.length, gone.length ? `${gone.length} of ${frames.length} frames without, the first ${Math.round(gone[0].t)} ms in (${gone[0][what]?.o ?? "none"})` : "");
+  const on = frames.filter((f) => f[what]), far = (a, b) => Math.hypot(a.x - b.x, a.y - b.y) + Math.abs(a.w - b.w) / 2, way = on.length ? far(on[0][what], on.at(-1)[what]) : 0;
+  /* a spring this long covers less than a fifth of its way in a frame, and a busy machine drops some */
+  const jump = on.slice(1).map((f, i) => ({ t: f.t, d: far(f[what], on[i][what]), may: Math.max(8, way * 0.24 * Math.max(1, Math.ceil((f.t - on[i].t) / FRAME - 0.4))) })).find((j) => j.d > j.may);
+  ok(`${at}: never jumps`, !jump, jump && `${Math.round(jump.d)} px in a frame, of ${Math.round(way)}, ${Math.round(jump.t)} ms in`);
+}
+
 /** The last question of the first run, answered, and on to its last screen. The recorder's parts come while the questions are answered. */
 const LAST = { path: "/welcome", ready: ".flow .shelf .key", set: { "ethos.onboarding": JSON.stringify(WALKED), "ethos.daily": "2" }, fresh: true };
 const toLast = async (page) => { await sleep(1600); await page.locator(".choice").first().click(); await sleep(900); await page.locator(".flow .shelf .key").first().click(); await sleep(3400); };
@@ -166,8 +196,10 @@ const CASES = {
     mic: true, life: 0, guest: true,
     run: async (page, { w }) => {
       await talk(page); await record(page);
-      const seen = await onTo(page, "name", w);
-      ok("the record, and then their name on it", seen.at(-2) === "groove", seen.join(", "));
+      const seen = await onTo(page, "groove", w);
+      await film(page); await page.locator("[data-results] .shelf .key").first().click(); await stayed(page, "groove", "record");
+      ok("the record, and then their name on it", (await step(page)) === "name", seen.join(", "));
+      await sleep(700);
       await hold(page); await press(page, '[data-results] .key:has-text("Later")');
       const how = await crossed(page, "/"); ok("Later is one move too", how === "on", `${how || "a plain change of page"}`);
       /* the one with their name on it goes from over Today's, and until it has gone they are in one place */
@@ -177,6 +209,24 @@ const CASES = {
         ok(`${ms} ms: it is one record`, apart(name, disc) < 1.5, `${apart(name, disc)} px apart`);
       }
       await letGo(page); await sleep(1500); await whole(page, "/");
+    },
+  },
+  steps: {
+    mic: true,
+    run: async (page, { w }) => {
+      await talk(page); await record(page);
+      const seen = [];
+      for (let i = 0; i < 6; i++) {
+        const was = await step(page);
+        seen.push(was);
+        await sleep(600); await page.mouse.click(w / 2, 14);
+        await page.waitForFunction(() => { const k = document.querySelector("[data-results] .shelf .key"); return k && k.getAttribute("aria-disabled") !== "true"; }, null, { timeout: 25_000 }); await sleep(900);
+        if (was === "groove") break;
+        const n = await page.locator("[data-results] .shelf .key").evaluateAll((ks) => Math.max(0, ks.findIndex((k) => /^(Done for|Not now|Later|Skip)/.test(k.innerText.trim()))));
+        await film(page); await page.locator("[data-results] .shelf .key").nth(n).click();
+        await stayed(page, was, "him"); await stayed(page, was, "key");
+      }
+      ok("a day's recording, all of it", ["score", "heard", "stripe", "groove"].every((x) => seen.includes(x)), seen.join(", "));
     },
   },
   first: {
@@ -271,7 +321,7 @@ async function one(name, [w, h], theme) {
   const c = CASES[name];
   heard = [];
   F.repsMode.rows = F.lifeRows(c.life ?? 12); F.extraReps.length = 0; F.session.user.is_anonymous = !!c.guest;
-  const { context, page, said } = await phone(await alive(), { w, h, theme, scale: 1, reduce: !!c.reduce, fresh: !!c.fresh, mic: !WEBKIT, ...(WEBKIT ? { ua: IPHONE } : null), set: { ...(LITE ? { "ethos.prefs": JSON.stringify({ theme, reducedMotion: false, graphics: "lite", pose: "pose_speaking", skipIntros: true, haptics: false }) } : null), ...(c.set ?? {}) } });
+  const { context, page, said } = await phone(await alive(), { w, h, theme, scale: 1, reduce: !!c.reduce, fresh: !!c.fresh, mic: !WEBKIT, ...(WEBKIT ? { ua: IPHONE } : null), set: { ...(LITE ? { "ethos.prefs": JSON.stringify({ theme, reducedMotion: false, liteGraphics: true, pose: "pose_speaking", skipIntros: true, haptics: false }) } : null), ...(c.set ?? {}) } });
   if (c.guest) await context.addInitScript(() => { if (!sessionStorage.getItem("asked")) { sessionStorage.setItem("asked", "1"); localStorage.removeItem("ethos.gates.rep1"); localStorage.removeItem("ethos.gates.streak"); } });
   let sent = false;
   /* the row is about what they were asked to talk about */

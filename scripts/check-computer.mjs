@@ -34,7 +34,8 @@ async function at(path, w = 1440, h = 900, more = {}) {
   await wake(got.page, path, got.said); await sleep(1100);
   return got;
 }
-const box = (page, sel) => page.evaluate((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && r.width ? { l: r.left, t: r.top, w: r.width, h: r.height, r: r.right, b: r.bottom } : null; }, sel);
+/** Where it is, of what can be seen: Search waits out of sight at the side the rail goes to. */
+const box = (page, sel) => page.evaluate((s) => { const e = document.querySelector(s), r = e?.getBoundingClientRect(); return r && r.width && getComputedStyle(e).visibility !== "hidden" ? { l: r.left, t: r.top, w: r.width, h: r.height, r: r.right, b: r.bottom } : null; }, sel);
 const near = (a, b, by = 1.5) => Math.abs(a - b) <= by;
 
 const LEGS = {

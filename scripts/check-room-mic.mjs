@@ -182,10 +182,10 @@ if (want("app")) {
   await page.waitForFunction(() => document.querySelector("main.room")?.dataset.stage === "scene", null, { timeout: 3000 }).catch(() => {});
   ok("app: the press opens the scene", (await room(page)).stage === "scene");
   let l = await log(page);
-  /* The context is made inside the press (lib/sound.ts unlockSound). */
+  /* The context is made while nobody is waiting, or behind the press, and woken by it (lib/sound.ts makeSound, unlockSound). */
   const sound = l.events.find((e) => e.kind === "sound");
   const running = await page.evaluate(() => window.__mic.ctx?.state ?? null);
-  ok("app: the press unlocks the sound", !!sound && sound.t >= pressed - 5 && sound.t - pressed < 700 && running === "running", sound ? `made ${sound.t - pressed} ms into it, ${running}` : "no context made");
+  ok("app: the press unlocks the sound", !!sound && sound.t - pressed < 700 && running === "running", sound ? `made ${sound.t - pressed} ms into it, ${running}` : "no context made");
   const motion = l.events.find((e) => e.kind === "motion");
   ok("app: the press asks for motion, on the door", !!motion && motion.t - pressed < 700 && motion.stage === "door", JSON.stringify(motion));
   ok("app: the press asks for no mic", !l.events.some((e) => e.kind === "mic"), JSON.stringify(l.events.filter((e) => e.kind === "mic")));

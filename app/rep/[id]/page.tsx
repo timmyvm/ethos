@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { use, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { use, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { AudioScrubber } from "@/components/AudioScrubber";
 import { Demos } from "@/components/demos/Demos";
@@ -12,7 +12,7 @@ import type { PaywallAsk } from "@/components/Paywall";
 import { PresenceCard } from "@/components/PresenceCard";
 import { Key, KeyLink } from "@/components/press/Key";
 import { Line } from "@/components/press/Line";
-import { RepResult, type ResultView } from "@/components/RepResult";
+import { Came, RepResult, type ResultView } from "@/components/RepResult";
 import { OneGroove } from "@/components/result/OneGroove";
 import { LinkRow } from "@/components/settings/Rows";
 import { useTakeAudio } from "@/components/TakeAudio";
@@ -23,7 +23,7 @@ import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Skeleton, SkeletonRegion } from "@/components/ui/Skeleton";
 import { UndoToast } from "@/components/ui/Toast";
 import { lessonById } from "@/content/lessons";
-import { fetchProfile, fetchRep, fetchRepSpine, repAudioUrl, type StoredRep } from "@/lib/client-data";
+import { fetchProfile, fetchRep, fetchRepSpine, heldReps, heldSpine, repAudioUrl, type RepRow, type StoredRep } from "@/lib/client-data";
 import { dayKey } from "@/lib/days";
 import { clock } from "@/lib/glance";
 import { beginGoing, refuse, stopGoing } from "@/lib/going";
@@ -78,6 +78,39 @@ async function readStored(id: string): Promise<Stored> {
   return { rep, audio, place: placeOf(spine, id) };
 }
 
+/** What the phone had of it before its page was opened: the Log's own row. */
+interface Kept { rep: RepRow; place: Stored["place"] }
+/** That row as a stored one, with none of its words. */
+const wordless = (rep: RepRow): StoredRep => ({ ...rep, transcript: "", focus: null, strength: null, supply: null, audio_path: null, xp_multiplier: 1, boss_topic_id: null, accuracy: null, capture_mode: "voice", delivery_metrics: null, presence_score: null, delivery_moments: null });
+
+/** What it was about, what was practised, and the day. */
+function aboutOf(rep: RepRow) {
+  const practice = parsePracticeId(rep.lesson_id);
+  const lesson = practice ? lessonById(practice.lessonId) : null;
+  /* What the Log's row called it (#506), and under it what was practised, unless the lesson's row says it or it would only repeat the title. "Today's practice" is for a row that has no day over it. */
+  const title = recordingTopic(rep, poolHere());
+  const name = recordingName(rep);
+  /* the day it was, and the year where it is not this one, as the Log's row says it */
+  const made = new Date(rep.created_at);
+  const date = made.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", ...(made.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
+  return { practice, lesson, date, title: curly(title), under: lesson || name === title || name === "Recording" || name === TODAYS_PRACTICE ? undefined : curly(name) };
+}
+/** That, over its page, and what made it harder, with what that multiplied on one that paid (#510). */
+function Head({ rep, times = null, back }: { rep: RepRow; times?: number | null; back: { href: string; label: string } }) {
+  const { date, title, under } = aboutOf(rep);
+  const mods = rep.mods ?? [];
+  return (
+    <>
+      <ScreenHeader eyebrow={date} title={title} subtitle={under} back={back} />
+      {mods.length ? <p className="num-note" style={{ marginTop: 4 }}>{mods.map((m) => modById(m)?.name ?? m).join(", ")}{times === null ? "" : `. ×${times} XP`}</p> : null}
+    </>
+  );
+}
+/** The groove it is, and how long: at the right of its number. */
+const Beside = ({ rep, groove, place, best }: { rep: RepRow; groove: ReturnType<typeof grooveFor>; place: Stored["place"]; best: boolean }) => (
+  <OneGroove groove={groove} no={place?.no} best={best} size="min(132px, 33vw)" label={`Its groove, ${clock(rep.duration_s)}${groove.nicks.length ? `, with ${groove.nicks.length} white mark${groove.nicks.length === 1 ? "" : "s"}` : ""}`}><b style={{ font: "800 16cqw/1 var(--font-lexend)", letterSpacing: "-0.005em" }}>{clock(rep.duration_s)}</b></OneGroove>
+);
+
 /** A stored row as a result. What was kept is what is shown: nothing is scored again. */
 function viewOf(rep: StoredRep): ResultView {
   const pauses = rep.pauses ?? [];
@@ -125,6 +158,12 @@ export default function RepDetail({ params, searchParams }: { params: Promise<{ 
   const router = useRouter();
   const back = from === "today" ? BACK_TODAY : from === "boss" ? BACK_BOSS : from === "you" ? BACK_YOU : BACK;
   const [stored, setStored] = useState<Stored | null>(null);
+  /* The Log's row is what they pressed, and the phone has it: its page opens as that one, and only its words are waited for. */
+  const [kept, setKept] = useState<Kept | null>(null);
+  useLayoutEffect(() => {
+    const row = heldReps()?.find((r) => r.id === id);
+    setKept(row ? { rep: row, place: placeOf(heldSpine(), id) } : null);
+  }, [id]);
   const [failed, setFailed] = useState(false);
   /** The plan: null until the profile answers. Unknown is never free (#353): no door and no paywall over it. */
   const [premium, setPremium] = useState<boolean | null>(null);
@@ -210,13 +249,14 @@ export default function RepDetail({ params, searchParams }: { params: Promise<{ 
   const beaten = !heavy && !!stored?.place?.beaten;
   const groove = useMemo(() => (rep ? grooveFor({ ...rep, beaten }) : null), [rep, beaten]);
 
-  if (failed) return <main className={PAGE}><ScreenHeader title="Recording" eyebrow={HELD} back={back} /><ErrorState className="mt-4" {...readFailure("This recording")} onRetry={() => void load()} /></main>;
+  if (failed) return <main className={PAGE}>{kept ? <Head rep={kept.rep} back={back} /> : <ScreenHeader title="Recording" eyebrow={HELD} back={back} />}<ErrorState className="mt-4" {...readFailure("This recording")} onRetry={() => void load()} /></main>;
   if (stored === null) {
     return (
       <main className={PAGE}>
         {/* The header is drawn for real, so the way back works while it reads. */}
-        <ScreenHeader title="Recording" back={back} eyebrow={<span className="block py-1"><Skeleton className="h-3 w-36" /></span>} />
-        <Bones />
+        {kept ? <Head rep={kept.rep} back={back} /> : <ScreenHeader title="Recording" back={back} eyebrow={<span className="block py-1"><Skeleton className="h-3 w-36" /></span>} />}
+        {kept && kept.rep.ethos_index !== null ? <CameThen {...kept} /> : null}
+        <Bones score={!kept || kept.rep.ethos_index === null} />
       </main>
     );
   }
@@ -244,27 +284,17 @@ export default function RepDetail({ params, searchParams }: { params: Promise<{ 
     );
   }
 
-  const practice = parsePracticeId(rep.lesson_id);
-  const lesson = practice ? lessonById(practice.lessonId) : null;
+  const { practice, lesson } = aboutOf(rep);
   const skill = skillFor(rep.lesson_id);
-  /* What the Log's row called it (#506), and under it what was practised, unless the lesson's row says it or it would only repeat the title. "Today's practice" is for a row that has no day over it. */
-  const title = recordingTopic(rep, poolHere());
-  /* the day it was, and the year where it is not this one, as the Log's row says it */
-  const made = new Date(rep.created_at);
-  const date = made.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", ...(made.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
-  const name = recordingName(rep);
   const delivery = fromRow(rep.delivery_metrics);
   /* the verdict on a round of Hostile Q&A is filed on its opening */
   const round = hostileRecordOf(rep.round);
-  const mods = rep.mods ?? [];
   const upsell = () => setPaywall({ reason: "Delivery readout · premium", headline: "See what the camera measured", first: "video" });
   const goes = () => { take.pause(); setStays(null); beginGoing(id, rep.client_id ?? null, rep); setGone("offered"); window.scrollTo(0, 0); };
   return (
     /* The tab bar stays, with the Log lit (#442). */
     <main className={PAGE} data-stored="">
-      <ScreenHeader eyebrow={date} title={curly(title)} subtitle={lesson || name === title || name === "Recording" || name === TODAYS_PRACTICE ? undefined : curly(name)} back={back} />
-      {/* What made it harder, and what that multiplied on one that paid (#510). */}
-      {mods.length ? <p className="num-note" style={{ marginTop: 4 }}>{mods.map((m) => modById(m)?.name ?? m).join(", ")}{rep.stars > 0 && !heavy ? `. ×${rep.xp_multiplier} XP` : ""}</p> : null}
+      <Head rep={rep} times={rep.stars > 0 && !heavy ? rep.xp_multiplier : null} back={back} />
       {take.element}
       <RepResult
         result={view}
@@ -273,7 +303,7 @@ export default function RepDetail({ params, searchParams }: { params: Promise<{ 
         best={!!stored.place?.best}
         beaten={beaten}
         verdict={round ? <StoredVerdict record={round} id={rep.id} /> : null}
-        beside={view.scorable ? <OneGroove groove={groove} no={stored.place?.no} best={!heavy && stored.place?.best} size="min(132px, 33vw)" label={`Its groove, ${clock(rep.duration_s)}${groove.nicks.length ? `, with ${groove.nicks.length} white mark${groove.nicks.length === 1 ? "" : "s"}` : ""}`}><b style={{ font: "800 16cqw/1 var(--font-lexend)", letterSpacing: "-0.005em" }}>{clock(rep.duration_s)}</b></OneGroove> : null}
+        beside={view.scorable ? <Beside rep={rep} groove={groove} place={stored.place} best={!heavy && !!stored.place?.best} /> : null}
         player={stored.audio ? <AudioScrubber take={take} durationS={rep.duration_s} fillers={heavy ? [] : rep.fillers ?? []} pauses={rep.pauses ?? []} bars={resultLine([], groove)} /> : null}
         sayDoor={<Link href={`/say?from=${encodeURIComponent(`/rep/${rep.id}`)}`} data-say-door="" className="text-link" style={{ display: "inline-block", marginTop: 6 }}>Saved to Say it better</Link>}
         camera={
@@ -297,14 +327,24 @@ export default function RepDetail({ params, searchParams }: { params: Promise<{ 
   );
 }
 
-/** Its shape while the row is on its way: the stars, the number and the groove, then the player and the words. */
-function Bones() {
+/** Its number and its groove, before its words are there. */
+function CameThen({ rep, place }: Kept) {
+  const view = useMemo(() => viewOf(wordless(rep)), [rep]);
+  const beaten = !!place?.beaten;
+  const groove = useMemo(() => grooveFor({ ...rep, beaten }), [rep, beaten]);
+  return <Came waits result={view} topic={topicFromLessonId(rep.lesson_id)} best={!!place?.best} beaten={beaten} more={null} plain={false} beside={view.scorable ? <Beside rep={rep} groove={groove} place={place} best={!!place?.best} /> : null} />;
+}
+
+/** Its shape while it is on its way: the stars, the number and the groove where the phone has none of them, then the player and the words. */
+function Bones({ score }: { score: boolean }) {
   return (
     <SkeletonRegion label="Loading this recording">
-      <div className="flex items-start justify-between" style={{ marginTop: 18 }}>
-        <div><Skeleton className="h-[34px] w-[112px]" /><Skeleton className="mt-3 h-[76px] w-[168px]" /><Skeleton className="mt-3 h-4 w-44" /></div>
-        <Skeleton className="size-[min(132px,33vw)]" rounded="rounded-full" />
-      </div>
+      {score ? (
+        <div className="flex items-start justify-between" style={{ marginTop: 18 }}>
+          <div><Skeleton className="h-[34px] w-[112px]" /><Skeleton className="mt-3 h-[76px] w-[168px]" /><Skeleton className="mt-3 h-4 w-44" /></div>
+          <Skeleton className="size-[min(132px,33vw)]" rounded="rounded-full" />
+        </div>
+      ) : null}
       <Skeleton className="mt-9 h-6 w-36" />
       <Skeleton className="mt-6 h-[50px] w-full" />
       <Skeleton className="mt-12 h-6 w-36" />

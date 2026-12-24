@@ -8,6 +8,8 @@ import type { OutboxRep } from "./rep-outbox";
  */
 let store: OutboxRep[] = [];
 let me: { userId: string; token: string } | null = null;
+/** Whose session is on the phone where the auth client will not hand it over: its token ran out, and there is no signal to renew it. */
+let lapsed: string | null = null;
 const ensureSession = vi.fn(async () => "minted-token");
 
 vi.mock("./supabase-browser", () => ({
@@ -18,6 +20,7 @@ vi.mock("./supabase-browser", () => ({
   sessionToken: async () => me?.token ?? (ensureSession.mock.calls.length ? "minted-token" : null),
 }));
 
+vi.mock("./phone-session", async (real) => ({ ...(await real<typeof import("./phone-session")>()), phoneAccount: () => me?.userId ?? lapsed }));
 vi.mock("./rep-outbox", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./rep-outbox")>()),
   outboxAll: async () => [...store].sort((a, b) => a.createdAt - b.createdAt),
@@ -32,6 +35,7 @@ vi.mock("./rep-outbox", async (importOriginal) => ({
 
 const { flushOutbox, sendWaiting, comingOfAge, MIN_AGE_MS } = await import("./outbox-flush");
 const { takeLandings, markInFlight, clearInFlight, ladder } = await import("./rep-outbox");
+const { localDayKey, readScoredLeft } = await import("./scored-left");
 
 const calls: { auth: string | null }[] = [];
 function held(id: string, owner?: string | null, ageMs = 60_000): OutboxRep {
@@ -48,6 +52,7 @@ function held(id: string, owner?: string | null, ageMs = 60_000): OutboxRep {
 beforeEach(() => {
   store = [];
   me = null;
+  lapsed = null;
   calls.length = 0;
   ensureSession.mockClear();
   vi.stubGlobal(
@@ -168,7 +173,7 @@ describe("the outbox flush and a recording the server refuses", () => {
 
 /*
  * The review's should-fix: offline at Stop, back online 10 s later, and
- * the row on Today said "Sends itself when you're online" while the
+ * the row on Today said "Sends itself when you’re online" while the
  * flush skipped the take for being under 20 s old and nothing tried
  * again. A skipped take now names the moment it comes of age.
  */
@@ -253,6 +258,25 @@ describe("the outbox flush says what landed", () => {
     expect(takeLandings()).toEqual([]);
   });
 
+  it("knows what is left of today's scored recordings before anybody hears of it (loop-6)", async () => {
+    const kept = new Map<string, string>([["ethos.scored.left", JSON.stringify({ uid: "user-a", day: localDayKey(new Date()), left: 3 })]]);
+    vi.stubGlobal("localStorage", { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v), removeItem: (k: string) => void kept.delete(k) });
+    try {
+      const answer = (body: object) => vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ repId: "r-a", ...body }), { status: 200 })));
+      store = [held("a", "user-a")];
+      answer({ judged: { ran: true, unlimited: false, remaining: 2, capped: false, counted: true } });
+      await flushOutbox();
+      expect(readScoredLeft()?.left).toBe(2);
+      /* the server had it already, and says nothing of the day: three left would be one too many */
+      store = [held("b", "user-a")];
+      answer({ duplicate: true });
+      await flushOutbox();
+      expect(readScoredLeft()).toBeNull();
+    } finally {
+      vi.stubGlobal("localStorage", undefined);
+    }
+  });
+
   it("reports a take it lets go, and whether no speech was heard in it", async () => {
     store = [{ ...held("quiet", "user-a"), fields: { lessonId: "f1", envelope } }];
     vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "x", unheard: true }), { status: 422 })));
@@ -298,6 +322,16 @@ describe("Send it now, on a waiting take", () => {
     expect(out?.kind).toBe("sending");
     expect(skip).toHaveBeenCalledTimes(1);
     expect(calls).toHaveLength(0);
+  });
+
+  it("with a token that ran out and no signal, their own is still theirs: the tap has an answer, and nobody else's moves", async () => {
+    me = null;
+    lapsed = "user-a";
+    store = [held("mine", "user-a"), held("theirs", "user-b")];
+    expect(await sendWaiting("mine")).toEqual({ kind: "stop", status: 0 });
+    expect(await sendWaiting("theirs")).toBeNull();
+    expect(ensureSession).not.toHaveBeenCalled();
+    expect([calls, store.length]).toEqual([[], 2]);
   });
 
   it("a take already gone (it landed meanwhile) is nothing to send", async () => {

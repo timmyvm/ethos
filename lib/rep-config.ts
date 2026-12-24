@@ -1,12 +1,10 @@
 /**
- * One resolver for "what is this rep". The recording screen, the
- * analyze route and the results view all need the same answer — which
- * prompt, how long, under what conditions, at what XP multiplier — so
- * it lives in one pure function instead of three near-copies.
+ * One resolver for "what is this recording": which prompt, how long, under what
+ * conditions, at what XP. The recorder, the analyze route and the results all ask it, so
+ * it is one pure function instead of three near copies.
  *
- * Daily reps stay the 90-second default (vision.md: ≤5 minutes, always).
- * Boss reps are the weekly Cold Topic (DECISIONS #13) and carry a base
- * multiplier because they're harder, not because they're paid.
+ * A recording is 90 seconds at most. The weekly boss (DECISIONS #13) carries a base
+ * multiplier because it is harder, not because it is paid.
  */
 
 import { COLD_TOPICS, weeklyTopic, type ColdTopic } from "./cold-topics";
@@ -14,6 +12,8 @@ import { DRILLS, todaysDrill } from "./drills";
 import { lessonById, lessonFor } from "@/content/lessons";
 import { pathItemById, type PathItem } from "@/content/path";
 import type { Pool } from "@/content/portfolio";
+import { TRAIT } from "@/content/traits";
+import { parsePracticeId, practiceLessonId } from "./lesson-progress";
 import { UNKNOWN_POOL } from "./pool";
 import {
   clampLevel,
@@ -35,19 +35,18 @@ import {
 
 export const DAILY_MAX_SECONDS = 90;
 /** 30 since 27 Aug (#194, Timothy's call) — 45 wasn't tight enough to
- *  force the compression the mod exists to train. */
+ *  force the compression the mod is there for. */
 export const TIGHT_MAX_SECONDS = 30;
 
-/** Boss reps earn more XP for the same stars — effort, not quality. */
+/** Boss recordings earn more XP for the same stars — effort, not quality. */
 export const BOSS_XP_BASE = 1.5;
 
-export type RepKind = "daily" | "boss";
+type RepKind = "daily" | "boss";
 
 export interface RepConfig {
   kind: RepKind;
-  /** Stored on the rep. Boss reps use `boss:<topicId>`. */
+  /** Stored on the recording. Boss recordings use `boss:<topicId>`. */
   lessonId: string;
-  unit: string;
   title: string;
   prompt: string;
   maxSeconds: number;
@@ -56,9 +55,9 @@ export interface RepConfig {
   topic: ColdTopic | null;
   /** Structure tips for the shape of answer being asked for. */
   tips: string[];
-  /** The roulette topic, when this rep came from a spin. */
+  /** The topic itself, when the address names one (`/rep?topic=`). */
   rouletteTopic: Topic | null;
-  /** The path item Today's card printed, when its Start opened it (E52). */
+  /** The practice of the old order the address named beside its topic (content/path.ts), where there is one. */
   practice?: PathItem | null;
   /** no-notes: the prompt vanishes the moment recording starts. */
   hidePrompt: boolean;
@@ -77,21 +76,30 @@ export interface RepConfig {
   revealOnRecord: boolean;
 }
 
-export interface RepConfigInput {
+interface RepConfigInput {
   lesson?: string | null;
   boss?: string | null;
-  /** A roulette topic id — the user span for it rather than choosing. */
+  /**
+   * A topic. With a `lesson` it is the one they swapped to: the practice, its
+   * tactics and where it is filed stay the lesson's, and only what they talk
+   * about changes. Alone, it is a topic of its own and is for no lesson.
+   */
   topic?: string | null;
   /**
-   * The path item Today's card printed (content/path.ts), when its Start
-   * opened that practice's topic (E52). The recording screen heads with
-   * its angle and leads with its tactic, so the tile under your thumb is
-   * the one the card promised. Ignored unless the item's topic is `topic`.
+   * A practice of the old order (content/path.ts), which links in old reminders carry
+   * beside its topic: the recorder says its title and its tips. Ignored unless its
+   * topic is `topic`.
    */
   item?: string | null;
   /** A game id from the Games tab, with `q` naming the drawn question. */
   game?: string | null;
   q?: string | null;
+  /**
+   * With a `lesson`, which of its skill's three ways to do it they picked to try
+   * (app/practice/[trait]), counting from nought. It leads, and nothing else about
+   * the recording changes.
+   */
+  tip?: string | null;
   /** The game's level, from the link's `level`; clamped to 1 to 3. */
   level?: string | number | null;
   mods?: string | null;
@@ -107,10 +115,10 @@ export interface RepConfigInput {
 
 /**
  * The interruption's window on a take that names none of its own (a mod
- * from Today's picker, or an extra stacked on a game without a cut-in):
+ * in the address, or an extra stacked on a game without a cut-in):
  * the middle fifth of the clock, 40% to 60%, where it always fell.
  */
-export function defaultCutInWindow(maxSeconds: number): [number, number] {
+function defaultCutInWindow(maxSeconds: number): [number, number] {
   return [Math.round(maxSeconds * 0.4), Math.round(maxSeconds * 0.6)];
 }
 
@@ -119,19 +127,20 @@ function plainCutIns(interrupt: boolean, maxSeconds: number): [number, number][]
   return interrupt ? [defaultCutInWindow(maxSeconds)] : [];
 }
 
-/** The fact-check's rule, said on the boss's recording screen (lib/tip-labels.ts gives it a face). */
+/** The fact-check's rule, said on the boss's recording screen: a score may not mark somebody down for what the screen never said. */
 export const BOSS_RULE = "Wrong claims stated as fact cost more than saying you're unsure.";
 
 /**
- * The boss's direction on the recording screen: "Notes are gone. 90
- * seconds, from memory.", then its rule. The number keeps its unit on
- * its line.
+ * The boss's direction on the recording screen: "Notes are gone. 5 points,
+ * from memory.", then its rule. How many there are to cover, because that is
+ * what beats it, and not how long there is (#486): the line of dots ends where
+ * the time does. The number keeps its unit on its line.
  */
-export function bossPrompt(): string {
-  return `Notes are gone. ${DAILY_MAX_SECONDS} seconds, from memory. ${BOSS_RULE}`;
+export function bossPrompt(topic: ColdTopic): string {
+  return `Notes are gone. ${topic.truth.length}\u00a0points, from memory. ${BOSS_RULE}`;
 }
 
-export function bossLessonId(topicId: string): string {
+function bossLessonId(topicId: string): string {
   return `boss:${topicId}`;
 }
 
@@ -169,8 +178,7 @@ export function resolveRepConfig(
    * 90 seconds every week, so it runs no mods whatever the link carries,
    * and its number compares with last week's. The reading is over by the
    * time this screen opens, which is what the direction says; the
-   * fact-check's rule follows it, shown as a tactic face (splitPrompt),
-   * because the score may not mark down what the screen never said.
+   * fact-check's rule follows it.
    */
   if (input.boss) {
     const topic =
@@ -183,9 +191,8 @@ export function resolveRepConfig(
       interrupt: false,
       kind: "boss",
       lessonId: bossLessonId(topic.id),
-      unit: "Weekly boss",
       title: topic.title,
-      prompt: bossPrompt(),
+      prompt: bossPrompt(topic),
       maxSeconds: DAILY_MAX_SECONDS,
       cutIns: [],
       xpMultiplier: BOSS_XP_BASE,
@@ -240,7 +247,6 @@ export function resolveRepConfig(
         interrupt,
         kind: "daily",
         lessonId: gameLessonId(game, q),
-        unit: `Games · ${game.name}`,
         title: q.prompt,
         prompt: lvl.direction,
         maxSeconds,
@@ -257,16 +263,13 @@ export function resolveRepConfig(
     }
   }
 
-  const roulette = topicById(input.topic);
+  /* A lesson with a topic beside it is that lesson, on another topic (below). */
+  const roulette = lessonById(input.lesson) ? null : topicById(input.topic);
   if (roulette) {
     /*
-     * Today's Start carries the practice it printed (E52): the card said
-     * "Today's practice", the angle and "Pause after the full stop", so
-     * the recording screen says the same three things, the angle where a
-     * lesson's title goes and the tactic on tile 1. A spun topic carries
-     * no item: the roulette named its shape, so it keeps the shape's tips.
-     * The take itself is the topic's either way (`topic:<id>`): no star,
-     * gate or family moves with the item.
+     * An old link can name a practice beside its topic (E52): then the recorder says that
+     * practice's title and tips. A topic alone keeps its shape's tips. The recording is
+     * the topic's either way (`topic:<id>`).
      */
     const item = pathItemById(input.item);
     const practice = item && item.topicId === roulette.id ? item : null;
@@ -274,7 +277,6 @@ export function resolveRepConfig(
       ...base,
       kind: "daily",
       lessonId: `topic:${roulette.id}`,
-      unit: practice ? "Today's practice" : `Roulette · ${TOPIC_SHAPES[roulette.shape].label}`,
       title: roulette.prompt,
       /* The recorder sets this as its heading over the tactics, and a
          heading takes no full stop (#454), as a practice's title has none. */
@@ -289,25 +291,6 @@ export function resolveRepConfig(
     };
   }
 
-  /*
-   * AN UNKNOWN LESSON ID IS NOT TODAY'S DRILL.
-   *
-   * This used to be `DRILLS.find(...) ?? todaysDrill(now)`, and the
-   * fallback was silent, which made it a data bug rather than a
-   * cosmetic one. `/practice/[trait]` has been sending
-   * `?lesson=trait-pause` since #258; that matches no drill, so every
-   * recording made from the five trait walks showed an unrelated
-   * prompt AND filed its star against whichever drill the rotation
-   * happened to be on. Stars move unit gates, so a lesson nobody did
-   * was opening doors.
-   *
-   * An id we do not recognise is now NAMESPACED rather than guessed at:
-   * `practice:trait-pause` can never collide with a drill id, so the
-   * star lands on the thing that was actually done and the road's
-   * per-lesson counts stop being credited with work nobody did. The
-   * prompt falls back to the rotation, which is a real approved prompt
-   * rather than a blank.
-   */
   /*
    * A LESSON PRACTICE, when `lesson` names one of content/lessons.ts
    * and `q` says which of its three. `lessonId` is namespaced so
@@ -325,13 +308,19 @@ export function resolveRepConfig(
       lesson.practices.length
     );
     const practice = lesson.practices[n - 1];
+    /* Another topic than its own: the lesson's two tactics stand, and the third,
+       which is the shape's, is the new topic's shape. */
+    const asked = topicById(input.topic);
+    const swapped = asked && asked.id !== practice.topicId ? asked : null;
     /* The practice's own mod on top of whatever the screen had on.
        Always the FREE one on a lesson's last practice, so finishing a
        lesson never needs a subscription (#14). */
     const withMod = parseMods(
-      [...(input.mods ?? []), ...(practice.mods ?? [])].join(","),
+      [input.mods ?? "", ...(practice.mods ?? [])].join(","),
       { premium: input.premium }
     );
+    const picked = /^[012]$/.test(input.tip ?? "") ? TRAIT[lesson.trait].howTo[Number(input.tip)] : undefined;
+    const led = (tips: string[]) => (picked ? [picked, ...tips.filter((t) => t !== picked)].slice(0, 3) : tips);
     const tightNow = withMod.some((m) => m.effect === "tight-timer");
     const lessonInterrupt = withMod.some((m) => m.effect === "interrupt");
     const lessonMax = tightNow ? TIGHT_MAX_SECONDS : DAILY_MAX_SECONDS;
@@ -343,11 +332,10 @@ export function resolveRepConfig(
       interrupt: lessonInterrupt,
       cutIns: plainCutIns(lessonInterrupt, lessonMax),
       kind: "daily",
-      lessonId: `lesson:${lesson.id}:${n}`,
-      unit: lesson.title,
+      lessonId: practiceLessonId(lesson.id, n, swapped?.id),
       title: lesson.title,
-      prompt: practice.prompt,
-      tips: practice.tips,
+      prompt: swapped?.prompt ?? practice.prompt,
+      tips: led(swapped ? [...practice.tips.slice(0, 2), TOPIC_SHAPES[swapped.shape].tips[(n - 1) % 3]] : practice.tips),
       maxSeconds: lessonMax,
       xpMultiplier: xpMultiplier(withMod),
       topic: null,
@@ -360,12 +348,14 @@ export function resolveRepConfig(
     : todaysDrill(now);
 
   if (!drill) {
+    /* An id nobody knows is namespaced and never guessed at: `practice:<id>` can collide
+       with nothing, so no other lesson is credited with it. The prompt is the old order's
+       for the day, a real one rather than a blank. */
     const rotation = todaysDrill(now);
     return {
       ...base,
       kind: "daily",
       lessonId: `practice:${input.lesson}`,
-      unit: rotation.unit,
       title: rotation.title,
       prompt: rotation.prompt,
       tips: rotation.tips,
@@ -381,7 +371,6 @@ export function resolveRepConfig(
     ...base,
     kind: "daily",
     lessonId: drill.id,
-    unit: drill.unit,
     title: drill.title,
     prompt: drill.prompt,
     maxSeconds: plainMax,
@@ -398,10 +387,8 @@ export function resolveRepConfig(
 /**
  * Which string is the TOPIC and which the heading under it. A lesson or a
  * practice names itself in `title` and puts what you will talk about in
- * `prompt`; a roulette spin (Today's practice included), a game question
- * and a boss put the topic in `title` and the direction in `prompt`. The
- * topic takes the card either way, and the other is the one line of what
- * to do over the three tiles (COPY-RULES: one line).
+ * `prompt`; a topic by itself, a game question
+ * and a boss put the topic in `title` and the direction in `prompt`.
  */
 export function recordingText(
   config: Pick<RepConfig, "kind" | "rouletteTopic" | "lessonId" | "title" | "prompt">
@@ -415,37 +402,34 @@ export function recordingText(
     : { topic: config.prompt, heading: config.title };
 }
 
-/** Query string for a configured rep — one place builds the link. */
+/** Query string for a configured recording — one place builds the link. */
 export function repHref(opts: {
   lesson?: string;
   boss?: string;
+  /** With a `lesson`, the topic they swapped to; alone, a topic for no lesson. */
   topic?: string;
-  /** The path item Today's card printed, with its `topic` (E52). */
+  /** A practice of the old order, with its `topic`. */
   item?: string;
   game?: string;
-  /** The drawn question, so a shared game link repeats the same rep. */
+  /** The drawn question, so a shared game link repeats the same recording. */
   q?: string;
+  /** With a `lesson`, which of its skill's three ways they picked to try, from nought. */
+  tip?: number;
   /** A game's level. Level 1 is the default and is left off the link. */
   level?: number;
   mods?: string[];
-  /**
-   * Where the recorder hands control back (#258). A lesson sends
-   * somebody out to record and needs them to land on its own last
-   * screen rather than on the floor, because the change it is about to
-   * show is the point of the lesson.
-   */
+  /** Where the recorder hands them back to (#258): a lesson, so that it can show what the recording changed. */
   back?: string;
   /**
-   * The family the pressed card wore (D50), for a practice whose own id
-   * names no trait: Today's topic. Colour only, never part of the take.
-   */
-  trait?: string;
-  /**
-   * The day's first take, opened ready to record (#431): Today's Start
-   * on a day not yet spoken, and the reminder. The recording screen
-   * shows the topic, one tactic and Record. Never part of the take.
+   * Opened ready to record (#431): Talk on Today, and the reminder. The screen shows the
+   * topic, one tactic and Record. Never part of the recording.
    */
   ready?: boolean;
+  /**
+   * Their very first recording: no count of what is left, no Video switch, and
+   * Not now goes home. Never part of the take.
+   */
+  first?: boolean;
 }): string {
   const q = new URLSearchParams();
   if (opts.boss) q.set("boss", opts.boss);
@@ -455,32 +439,45 @@ export function repHref(opts: {
     if (opts.level != null && clampLevel(opts.level) > 1) {
       q.set("level", String(clampLevel(opts.level)));
     }
-  } else if (opts.topic) {
-    q.set("topic", opts.topic);
-    if (opts.item) q.set("item", opts.item);
   } else if (opts.lesson) {
     q.set("lesson", opts.lesson);
     /* A lesson practice carries WHICH of its three. `q` used to be
        bound to the game branch alone, so a lesson could only ever
        send its first. */
     if (opts.q) q.set("q", opts.q);
+    if (opts.topic) q.set("topic", opts.topic);
+    if (opts.tip !== undefined) q.set("tip", String(opts.tip));
+  } else if (opts.topic) {
+    q.set("topic", opts.topic);
+    if (opts.item) q.set("item", opts.item);
   }
   if (opts.mods?.length) q.set("mods", opts.mods.join(","));
   if (opts.back) q.set("back", opts.back);
-  if (opts.trait) q.set("trait", opts.trait);
   if (opts.ready) q.set("ready", "1");
+  if (opts.first) q.set("first", "1");
   const s = q.toString();
   return s ? `/rep?${s}` : "/rep";
 }
 
+/** Where to make one again that came to nothing. All that is left of it is what it was filed as. */
+export function againHref(filed: string | null | undefined): string {
+  const practice = parsePracticeId(filed);
+  if (practice) return repHref({ lesson: practice.lessonId, q: String(practice.practice), topic: practice.topicId, ready: true, back: "/" });
+  const [kind, id, q] = (filed ?? "").split(":");
+  if (kind === "topic" && id) return repHref({ topic: id, ready: true, back: "/" });
+  if (kind === "game" && id) return repHref({ game: id, q, back: "/" });
+  /* a boss is read before it is said, and these two begin on a page of their own */
+  return { boss: "/boss?from=today", "hostile-take": "/hostile", upload: "/upload" }[kind] ?? repHref({ ready: true, back: "/" });
+}
+
 /**
  * Which recording a /rep address asks for: everything that changes the
- * take or what its screen says (lesson, topic, item, boss, game,
+ * take or what its screen says (lesson, topic, tip, item, boss, game,
  * question, level, mods), and nothing that only
  * says where to go after it (`back`). The recording screen resets when
  * this changes, and only then.
  */
-const REP_KEY_PARAMS = ["lesson", "topic", "item", "boss", "game", "q", "level", "mods"] as const;
+const REP_KEY_PARAMS = ["lesson", "topic", "tip", "item", "boss", "game", "q", "level", "mods"] as const;
 
 export function repKey(params: { get(k: string): string | null }): string {
   return REP_KEY_PARAMS.map((k) => params.get(k) ?? "").join("|");

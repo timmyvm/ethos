@@ -1,21 +1,25 @@
 /**
  * Settings' "Delete my recordings" (#479), from the phone: the server
  * deletes every recording and its audio (app/api/recordings), then this
- * phone forgets what it held of them, so no screen draws a recording
- * that is gone. The account, its XP, coins and saved words stay.
+ * phone lets go of what it held of them (lib/clear-phone.ts, and what that
+ * is lib/what-is-kept.ts says), so no screen draws a recording that is gone.
+ * The account, its XP, coins and saved phrases stay.
  *
- * A take of this account still waiting in the outbox (sent offline, or
- * never confirmed) goes too (#479 review): it was recorded before the
- * delete, and sent later it would put a recording back on an account
- * that was just told it has none. Another account's held takes stay.
+ * One still waiting to send goes too (#479 review), and so does one left part
+ * way: they were made before the delete. Another account's stay.
  */
 
-import { forgetRecordings } from "./held";
-import { outboxAll, outboxDelete, ownedBy } from "./rep-outbox";
-import { writeSpokeHint } from "./spoke-hint";
+import { sessionOver } from "./auth";
+import { cameWithin } from "./bring";
+import { clearPhone, clearTakes } from "./clear-phone";
+import { heldSpine } from "./client-data";
+import { allGone } from "./going";
+import { restoreHeld } from "./held";
+import { rebook } from "./recording-delete";
+import { spend } from "./spent";
 import { supabaseBrowser } from "./supabase-browser";
 
-export interface DeleteRecordingsResult {
+interface DeleteRecordingsResult {
   ok: boolean;
   /** How many went, when the server said. */
   deleted?: number;
@@ -25,25 +29,31 @@ export interface DeleteRecordingsResult {
 
 export async function deleteAllRecordings(): Promise<DeleteRecordingsResult> {
   const db = supabaseBrowser();
-  if (!db) return { ok: false, error: "Recordings aren't configured yet." };
-  const { data } = await db.auth.getSession();
+  if (!db) return { ok: false, error: "Recordings aren’t configured yet." };
+  /* All of them is all of them: one from before they signed in may still be on its way to the account, and would come after. */
+  await cameWithin();
+  const { data, error: unread } = await db.auth.getSession();
   const token = data.session?.access_token;
   const me = data.session?.user?.id ?? null;
-  if (!token) return { ok: false, error: "There's no signed-in session, so nothing was deleted." };
+  /* A token that has run out with nobody there to renew it is not signed out. */
+  if (!token) return { ok: false, error: unread && !sessionOver(unread) ? "The server didn’t answer. Nothing was deleted; try again." : "You’re signed out, so nothing was deleted. Sign in, then try again." };
   let res: Response;
   try {
     res = await fetch("/api/recordings", { method: "DELETE", headers: { Authorization: `Bearer ${token}` } });
   } catch {
     // It may have answered after all: never told it did nothing.
-    return { ok: false, error: "The server didn't answer. Try again." };
+    return { ok: false, error: "The server didn’t answer. Try again." };
   }
   const body = (await res.json().catch(() => null)) as { error?: string; deleted?: number } | null;
-  if (!res.ok) return { ok: false, error: body?.error ?? "That didn't go through. Try again." };
-  forgetRecordings();
-  writeSpokeHint(null);
+  if (!res.ok) return { ok: false, error: body?.error ?? "That didn’t go through. Try again." };
+  /* what they had used of the free plan stays used, and what this phone holds is about to go */
+  if (!heldSpine()) restoreHeld();
+  spend(heldSpine() ?? []);
+  clearPhone("recordings");
   if (me) {
-    const waiting = ownedBy(await outboxAll().catch(() => []), me);
-    for (const take of waiting) await outboxDelete(take.id).catch(() => {});
+    allGone(me);
+    await clearTakes({ of: me });
   }
+  rebook();
   return { ok: true, deleted: typeof body?.deleted === "number" ? body.deleted : undefined };
 }

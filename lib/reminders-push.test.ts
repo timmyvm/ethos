@@ -6,17 +6,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
  * the test says. A re-arm that fails leaves the server's row (from the
  * last arm that worked) in place, and that row still rings at the hour.
  */
-vi.mock("./supabase-browser", () => ({ ensureSession: async () => "token" }));
+let held: string | null = "token";
+let minted = 0;
+vi.mock("./supabase-browser", () => ({ ensureSession: async () => { if (!held) minted++; return held ?? "a guest's"; }, sessionToken: async () => held }));
 
 const store = new Map<string, string>();
 let notified = 0;
 let postStatus = 200;
-const sub = { endpoint: "https://push.test/abc", toJSON: () => ({ endpoint: "https://push.test/abc" }) };
+let dropped = 0;
+const sub = { endpoint: "https://push.test/abc", toJSON: () => ({ endpoint: "https://push.test/abc" }), unsubscribe: async () => { dropped++; return true; } };
 
 beforeEach(() => {
   store.clear();
   notified = 0;
   postStatus = 200;
+  held = "token";
+  minted = 0;
+  dropped = 0;
   vi.useFakeTimers();
   vi.setSystemTime(new Date(2026, 9, 26, 11, 30));
   process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY = "BAAA";
@@ -53,7 +59,20 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const { armReminder } = await import("./reminders");
+const { armReminder, disarmPush } = await import("./reminders");
+
+describe("off", () => {
+  it("is off here and on the server, with the session that is here", async () => {
+    await disarmPush();
+    expect(vi.mocked(fetch).mock.calls.map(([url, how]) => [how!.method, url, (how!.headers as Record<string, string>).Authorization])).toEqual([["DELETE", "/api/push", "Bearer token"]]);
+    expect(dropped).toBe(1);
+  });
+  it("never makes a guest to say so: a new one would own nothing to turn off", async () => {
+    held = null;
+    await disarmPush();
+    expect([minted, vi.mocked(fetch).mock.calls.length, dropped]).toEqual([0, 0, 1]);
+  });
+});
 
 describe("armReminder and a re-arm that fails", () => {
   it("does not add a local reminder over the server's, which still rings", async () => {

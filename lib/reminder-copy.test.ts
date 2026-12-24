@@ -15,7 +15,7 @@ describe("reminderCopy", () => {
   it("does not name an hour that has passed, and says one filler as one", () => {
     expect(reminderCopy({ hour: 12, onTime: false, last: { fillers: 1, seconds: 75 } })).toEqual({
       title: LATE_TITLE,
-      body: "Last time: 1 filler in 75 seconds. Fancy 0?",
+      body: "Last time: 1 filler in 75 seconds. Fancy none?",
     });
   });
 
@@ -88,14 +88,20 @@ describe("the service worker's fallback", () => {
     const sw = readFileSync(new URL("../public/sw.js", import.meta.url), "utf8");
     expect(sw).toContain(`title: ${JSON.stringify(LATE_TITLE)}`);
     expect(sw).toContain(`body: ${JSON.stringify(FIRST_BODY)}`);
+    /* and opens Today, which knows what is next, never a recording that is nobody's next one */
+    expect(sw).toMatch(/title: [^\n]*\n\s*body: [^\n]*\n\s*url: "\/",/);
+    const rings = sw.slice(sw.indexOf('addEventListener("push"'), sw.indexOf('addEventListener("fetch"'));
+    expect(rings).toContain('addEventListener("notificationclick"');
+    expect(rings).not.toMatch(/["']\/rep["']/);
+    expect(readFileSync(new URL("./reminders.ts", import.meta.url), "utf8")).toMatch(/data: \{ url: "\/" \}/);
   });
 });
 
 /*
  * The reel's build 3 (26 Nov): with a cue carried into today, the body is
- * the warm-up's own two lines, word for word (components/rep/CueWarmup.tsx
- * draws warmupLead as its eyebrow and cueTitle as its title), so the push
- * and the screen it opens say one thing. The title never changes.
+ * the recorder's own two sentences, word for word (warmupLead and cueTitle,
+ * under the day's first topic: lib/rep-screen.ts askOf), so the push and the
+ * screen it opens say one thing. The title never changes.
  */
 describe("reminderCopy with a carried cue", () => {
   const cue = (kind: CueKind, word: string | null, last: number): Cue => ({
@@ -121,13 +127,13 @@ describe("reminderCopy with a carried cue", () => {
   ];
   const last = { fillers: 4, seconds: 62 };
 
-  it("says the warm-up's eyebrow and title, word for word, for every kind", () => {
+  it("says what the recorder it opens says, word for word, for every kind", () => {
     for (const c of EACH) {
       expect(reminderCopy({ hour: 18, onTime: true, last, cue: c }).body).toBe(`${warmupLead(c)}. ${cueTitle(c)}.`);
     }
     expect(EACH.map((c) => reminderCopy({ hour: 18, onTime: true, last, cue: c }).body)).toEqual([
       "Last time, “like” 9 times. Pause where “like” was.",
-      "Last time, 3 misplaced pauses. Pause between sentences.",
+      "Last time, 3 pauses mid-sentence. Pause between sentences.",
       "Last time, 2 pauses had an um. Keep each pause silent.",
       "Last time, no pauses between sentences. Pause once after a full sentence.",
       "Last time, 4 sentence restarts. Pause, then finish the sentence.",
@@ -137,7 +143,7 @@ describe("reminderCopy with a carried cue", () => {
     ]);
   });
 
-  it("keeps the title: the hour on time, Today's practice late", () => {
+  it("keeps the title: the hour on time, Today’s practice late", () => {
     for (const c of [...EACH, null]) {
       expect(reminderCopy({ hour: 18, onTime: true, last, cue: c }).title).toBe("6 pm, ears on");
       expect(reminderCopy({ hour: 18, onTime: false, last, cue: c }).title).toBe(LATE_TITLE);

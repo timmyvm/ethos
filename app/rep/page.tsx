@@ -1,100 +1,109 @@
 "use client";
 
 import { setAudioSession } from "@/lib/audio-session";
-import { ACTION_CLASS as PRIMARY, WAITING_TAP_CLASS } from "@/lib/ui";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { TapTick } from "@/components/ui/TapTick";
 import { haptic, warmHaptics } from "@/lib/haptics";
-import { BestPlaque } from "@/components/rep/BestPlaque";
-import { LevelMeter } from "@/components/LevelMeter";
-import { ModeToggle } from "@/components/ModeToggle";
 import { firstScoredToday } from "@/lib/reminder-ask";
 import { Paywall } from "@/components/LazyPaywall";
 import type { PaywallAsk } from "@/components/Paywall";
 import { PermissionHelp } from "@/components/PermissionHelp";
-import { PoseSkeleton } from "@/components/PoseSkeleton";
+import type { DemosHandle } from "@/components/demos/Demos";
+import { comeFrom, crossTo, isCrossing, leaveAt } from "@/components/press/carry";
+import { still } from "@/components/press/still";
+import { Flow, FlowBar, Foot } from "@/components/press/Flow";
+import { Key } from "@/components/press/Key";
+import { SLOTS } from "@/components/press/Line";
+import { CameraKey } from "@/components/rep/CameraKey";
+import { CutIn } from "@/components/rep/CutIn";
 import { CutInPill } from "@/components/rep/CutInPill";
-import { DemosHears } from "@/components/rep/DemosHears";
-import { LevelControl } from "@/components/rep/LevelControl";
-import { ScoringStage } from "@/components/rep/ScoringStage";
-import { TipLine, TipStrip } from "@/components/rep/TipStrip";
-import { splitPrompt } from "@/lib/tip-labels";
-import { TopicCard } from "@/components/rep/TopicCard";
+import { Kept } from "@/components/rep/Kept";
+import { LeaveSheet } from "@/components/rep/LeaveSheet";
+import { LevelKey, LevelSheet } from "@/components/rep/LevelKey";
+import { Blocked, Minute, RecordKey, Said, Topic, UnderKey } from "@/components/rep/Minute";
+import { PlayTake } from "@/components/rep/PlayTake";
+import { Reading } from "@/components/rep/Reading";
+import { SelfView } from "@/components/rep/SelfView";
+import { Think } from "@/components/rep/Think";
+import { lieDown, pen, reached } from "@/components/rep/voice";
+import { Warmup } from "@/components/rep/Warmup";
 import { StreakMoment } from "@/components/StreakMoment";
+import { SupportSheet } from "@/components/SupportSheet";
 import { longestEarlierRun, momentShownOn, streakMoment, type StreakMomentView } from "@/lib/streak-moment";
 import { useTester } from "@/lib/tester-client";
 import { testerRecord } from "@/lib/tester-signal";
 import { dayTurned, lastSpokeOn } from "@/lib/home";
-import { liteGraphics } from "@/lib/graphics";
-import { inAppBrowser, inAppLine } from "@/lib/in-app";
-import { AllowanceMeter } from "@/components/ui/Allowance";
-import { UndoToast } from "@/components/ui/Toast";
-import { FIRST_STILL_SENDS, TAKE_DELETED, reopensAt, takeOutcome, type TakeOutcome } from "@/lib/take-outcome";
+import { roomForCamera } from "@/lib/graphics";
+import { inAppBrowser } from "@/lib/in-app";
+import { scoredLeftToday } from "@/lib/allowance-copy";
+import { DAILY_GRANT } from "@/lib/metering";
+import { UndoToast as Undo } from "@/components/ui/Toast";
+import { FIRST_STILL_SENDS, TAKE_DELETED, reopensAt, takeOutcome, type TakeLink, type TakeOutcome, type TakeTap } from "@/lib/take-outcome";
 import { useClockLabel } from "@/lib/time-label";
 import { askAiConsent } from "@/lib/ai-consent";
 import { keepScoredLeft, readScoredLeft, scoredUsedToday, type ScoredLeft } from "@/lib/scored-left";
 import { poolHere } from "@/lib/pool";
-import { FooterShelf } from "@/components/ui/FooterShelf";
-import { BackLink } from "@/components/ui/ScreenHeader";
-import { practiceFamily, recordingObject } from "@/lib/practice-family";
-import { animateSpring, SPRING, springEasing, springMs } from "@/lib/spring";
-import { fetchGameRounds, fetchProfile, fetchRepSpine, fetchReps, fetchXp, type GameRoundRow, type RepRow, type RepSpine } from "@/lib/client-data";
+import { backRetraces, goBack } from "@/lib/back";
+import { useBrowser } from "@/lib/use-browser";
+import { fetchGameRounds, fetchProfile, fetchRepSpine, fetchReps, type GameRoundRow, type RepRow, type RepSpine } from "@/lib/client-data";
 import { bossWeekField } from "@/lib/boss";
-import { dropKept, keepable, keepTake, keptTakes, keptToday } from "@/lib/kept-take";
+import { lastBossIndex } from "@/lib/boss-fight";
+import { longTopic } from "@/lib/cold-topics";
+import { dropKept, keepTake, keptTakes, keptToday } from "@/lib/kept-take";
 import { recordingName } from "@/lib/log";
 import { syncCoins } from "@/lib/coin-sync";
 import { COIN_PER_STREAK_DAY, COMEBACK_BONUS, isComebackTake } from "@/lib/coins";
 import { rideTarget, type RideTo } from "@/lib/ride-win";
 import { firstOf, plateauLine, type FirstId, type TakeNow } from "@/lib/firsts";
-import { ENVELOPE_RATE, sampleEnvelope, serializeEnvelope, VOICED_THRESHOLD, type Envelope } from "@/lib/envelope";
+import { ENVELOPE_RATE, parseEnvelope, sampleEnvelope, serializeEnvelope, VOICED_THRESHOLD, type Envelope } from "@/lib/envelope";
 import { startCrowdNoise, type CrowdNoise } from "@/lib/crowd-noise";
 import { localSessionState, sessionState } from "@/lib/auth";
 import { syncFreezes } from "@/lib/freeze-sync";
-import { starsByLesson } from "@/lib/path";
 import { liveTipAt, liveTipsFor, yieldsToCutIn } from "@/lib/live-tips";
 import { loadPose, onAppleMobile, videoOffered, samplePose, type PoseSampler } from "@/lib/pose-client";
 import { ringNote, ringState, scorePresence, type PoseFrame, type PresenceResult, type RingState } from "@/lib/presence";
-import { captureModeFor, prefersReducedMotion, readPrefs, writeCaptureMode, type CaptureMode } from "@/lib/prefs";
+import { captureModeFor, readPrefs, writeCaptureMode, type CaptureMode } from "@/lib/prefs";
 import { armReminder } from "@/lib/reminders";
 import { writeSpokeHint } from "@/lib/spoke-hint";
-import { celebrates, type RewardMoment } from "@/lib/rewards";
+import type { RewardMoment } from "@/lib/rewards";
 import { rulesNoteForAnswer, rulesNoteTold, type RulesNote } from "@/lib/pause-rules";
 import { heardIn, type Swap, type SwapStates } from "@/lib/say";
 import { fetchSwapsForProof } from "@/lib/say-store";
-import { withProof } from "@/lib/sound-recipes";
-import { backLabel, cueAfterTake, defaultBack, exitBeat, micLostLine, recordCue, stoppedTooSoon, takeRewards, thinksFirst, underRecord } from "@/lib/rep-screen";
+import { LATE_S, askOf, backLabel, defaultBack, goalOf, leaveSays, liveSays, lostAsked, micLostLine, overRecord, overSays, overStop, recordsBroken, tipRooms, tooShort, withoutDone, type AboutMinute } from "@/lib/rep-screen";
 import { yourLine } from "@/lib/your-line";
 import { holdAwake as holdSoundAwake, silenceAll, unlockSound } from "@/lib/sound";
 import { holdAwake } from "@/lib/wake-lock";
 import { speechRecorder } from "@/lib/speech-recorder";
+import { TAKE_START, takeNext, takeWanted, type Happened, type TakeState } from "@/lib/take-state";
 import { computeStreak, repairAfterTake, repairState, type RepairState } from "@/lib/streak";
-import { gameById, gameModIds, gameOfLessonId, gameOpen, gameXpMultiplier, needsPremium, type LevelN } from "@/lib/games";
-import { dayKey } from "@/lib/challenge";
-import { lastBossIndex, plain } from "@/lib/glance";
+import { gameById, gameOfLessonId, gameOpen, gameXpMultiplier, needsPremium, type LevelN } from "@/lib/games";
+import { premiumAsk } from "@/lib/games-menu";
+import { dayKey } from "@/lib/days";
 import { takenToday } from "@/lib/run-back";
-import { DIMENSION_NAME, isTraitKey } from "@/lib/dimension-rows";
-import { levelUpLine, levelUps, traitLevels, type LevelUpView } from "@/lib/traits";
+import { isTraitKey } from "@/lib/dimension-rows";
+import { levelUps, traitLevels, type LevelUp } from "@/lib/traits";
 import { cueDay, warmsUp } from "@/lib/carried-cue";
 import { skipWarmup, useCarriedCue, warmupSkipped } from "@/lib/cue-store";
-import { CueWarmup } from "@/components/rep/CueWarmup";
-import { safeNextPath, usePaywallReturn } from "@/lib/use-paywall-return";
+import { usePaywallReturn } from "@/lib/use-paywall-return";
 import { bestFor, ladderState, roundsToday } from "@/lib/ladder";
 import { INTERVIEW_WINDOW, type StoppedBy } from "@/lib/round";
-import { bestLine, bestParts, CUT_IN_HOLD_S, firedCutIns, gameBestSnapshot, nextCutIn, pickLine, planCutIns, type CutInPlan, type GameBestSnapshot } from "@/lib/round-live";
-import { recordingText, repHref, repKey, resolveRepConfig, type RepConfig } from "@/lib/rep-config";
-import { clearInFlight, isFinalReject, markInFlight, newOutboxId, outboxDelete, outboxPut, replayForm, sendWithRetry, type OutboxRep } from "@/lib/rep-outbox";
+import { bestLine, CUT_IN_HOLD_S, firedCutIns, gameBestSnapshot, nextCutIn, pickLine, planCutIns, xpLabel, type CutInPlan, type GameBestSnapshot } from "@/lib/round-live";
+import { repHref, repKey, resolveRepConfig, type RepConfig } from "@/lib/rep-config";
+import { isOnRecord } from "@/lib/life";
+import { LANDED_EVENT, clearInFlight, envelopeSeconds, isFinalReject, markInFlight, newOutboxId, outboxDelete, outboxPut, replayForm, sendWithRetry, type OutboxRep } from "@/lib/rep-outbox";
+import { stillWaiting, waitOn, waitOver, waitedOn } from "@/lib/on-wait";
+import { phoneAccount } from "@/lib/phone-session";
 import { currentSession, ensureSession, sessionToken } from "@/lib/supabase-browser";
 import type { AnalyzeResponse } from "@/app/api/analyze/route";
 import { WAIT_START, nextWait, resendWait, type WaitState } from "@/lib/wait";
-import { MIN_TAKE_MS } from "@/lib/unheard";
-import { tasteKey, waitFact, waitTicks } from "@/lib/round-copy";
+import { needsSupport } from "@/lib/support-line";
+import { waitFact, waitTicks } from "@/lib/round-copy";
 import { Results } from "@/components/result/ResultFlow";
 import { safeBack, type MicLost } from "@/components/result/shared";
 
 /**
- * The look camera's Presence (scripts/look-glance.mjs, the #427 review):
+ * The look camera's Presence (scripts/look-results.mjs, the #427 review):
  * a headless browser has no pose model, so a take never comes back with
  * Presence there and its two placements were never seen rendered. The
  * camera sets this before the page loads; nothing else does, so for
@@ -105,41 +114,17 @@ function cameraPresence(): PresenceResult | null {
   return set && typeof set === "object" && set.scorable ? set : null;
 }
 
-/* D51: the live waveform's bars across the column, the left half the
-   take so far, rolling left from the centre. */
-const WAVE_BARS = 56;
-/* 120 tall at 390x844, less on a shorter phone so Stop stays on it. */
-const WAVE_H = "clamp(56px, calc(100dvh - 724px), 120px)";
-/* The progress ring around Stop: its radius on a 120 box, 8px outside
-   the 96px button with a 4px stroke, and its length. */
-const RING_R = 58;
-const RING_C = 2 * Math.PI * RING_R;
 const FRAME_SECONDS = 30;
 
 /**
- * The live ring's nudge colour (§2: "the ring goes amber on slouch,
- * hands leaving frame, eyes dropping").
- *
- * It was amber, flagged in place as the one screen where the colour
- * carried attention rather than achievement — the exact trade DECISIONS
- * #65 warned about. #127 takes the other side of it: the nudge gives up
- * the earned colour (sage since #165) and the hold counter takes it, so it means "you earned
- * this" everywhere without exception. Visibility didn't depend on the
- * hue anyway; it depends on the ring going 2px → 4px, the skeleton
- * dimming, and the note appearing under it.
- */
-const RING_TONE = "ring-ink-3";
-
-/**
- * Seconds of a clean ring before the hold counter appears. Below this
- * it would flicker on and off through normal movement, which reads as a
- * broken indicator rather than an achievement.
+ * Seconds with nothing slipping before the camera says how long it has been. Any
+ * sooner and it would come and go through ordinary movement.
  */
 const HOLD_REVEAL_S = 4;
 
 /**
- * What Demos cuts in with on a take that is not a game's (the
- * interruption from Today's picker): Q&A's lines, the one set of them
+ * What Demos cuts in with on a take that is not a game's (an old link can
+ * ask for the interruption): Q&A's lines, the one set of them
  * (lib/games.ts). A game says its own (Interview's follow-ups).
  */
 const CUT_IN_LINES = gameById("qa")?.cutInLines ?? [];
@@ -191,10 +176,12 @@ function withRound(
   ];
 }
 
-/** How long a take ran, to a tenth of a second: a tester's record_stop. */
-function ranFor(startedAt: number, now = Date.now()): number {
-  return Math.round((now - startedAt) / 100) / 10;
-}
+/** How long a take has run, in ms, on its own clock: it stands still while the take waits. */
+const ran = (r: Take) => Math.max(0, (r.heldAt ?? performance.now()) - r.clock.startedAt);
+/** The same in seconds, to the tenth below: never a second more than the clock on the screen says. */
+const spoken = (r: Take) => Math.floor(ran(r) / 100) / 10;
+/** What a take is a round of, if it is one: neither is kept part way, and neither waits (lib/take-state.ts). */
+const kindOf = (cfg: RepConfig) => ({ game: !!gameOfLessonId(cfg.lessonId), boss: cfg.kind === "boss" });
 
 type Phase =
   | "idle"
@@ -202,7 +189,7 @@ type Phase =
   | "recording"
   | "analyzing"
   | "results"
-  /* The mic refused or missing (PermissionHelp). */
+  /* The mic refused or missing (PermissionHelp), said where the minute is. */
   | "error"
   /* After Stop, a take that did not come back scored: kept on this
      device or let go, on its panel at rest (lib/take-outcome.ts). */
@@ -222,9 +209,6 @@ interface TakeFailure {
   held: boolean;
 }
 
-/* A tap that cannot work yet (a limit's "Sends at 3:40 pm", Send it
-   again offline) is lib/ui.ts WAITING_TAP_CLASS, Hostile's too. */
-
 /** One take while the mic is hot: its devices, recorders and readings. */
 interface Take {
   recorder: MediaRecorder;
@@ -241,6 +225,8 @@ interface Take {
    * Whisper's word times are read on (F2).
    */
   clock: { startedAt: number };
+  /** Since when it has been waiting under a sheet, on the same clock; null while it runs. */
+  heldAt: number | null;
   /** When Demos cuts in on this take, and what he said (lib/round-live.ts). */
   cutPlan: CutInPlan[];
   /** What he cuts in with: the game's lines, or Q&A's. */
@@ -260,11 +246,34 @@ interface Take {
   offWatch: (() => void) | null;
 }
 
+/**
+ * Its first words come from this phone: today's practice turns over at its own
+ * midnight and somebody's topics depend on what they told it. The server guessed
+ * at both, and a wrong guess is a page thrown away in front of somebody. So the
+ * server draws the recorder with no topic on it, and the rest is mounted here.
+ */
 export default function RepPage() {
   return (
-    <Suspense fallback={<main className="px-4 pt-7" />}>
-      <RepScreen />
+    <Suspense fallback={<Blank />}>
+      <RepDoor />
     </Suspense>
+  );
+}
+
+function RepDoor() {
+  return useBrowser() ? <RepScreen /> : <Blank />;
+}
+
+/** The recorder before it knows what it is for: the key down, and everything where a topic of the usual length will leave it, so nothing jumps as it wakes. */
+function Blank() {
+  return (
+    <Flow>
+      <FlowBar />
+      <Topic tip=" " room={["The most overrated piece of advice you have been given"]} tipRoom={["Close your mouth between sentences. Nobody says um with it shut."]}>{" "}</Topic>
+      <Minute seconds={0} end={60} />
+      <RecordKey state="off" over={null} />
+      <UnderKey />
+    </Flow>
   );
 }
 
@@ -292,16 +301,13 @@ function RepScreen() {
   const carried = useCarriedCue();
   /*
    * Say it better (#507): the account's swaps and their test state, read
-   * as the recorder opens for a take, so the glance can show when this
+   * as the recorder opens for a take, so the results can show when this
    * take used one (the proof token, #509). A failed read is no proof,
    * never an error. Read below, after the result's own state.
    */
   const [sayData, setSayData] = useState<{ swaps: Swap[]; states: SwapStates } | null>(null);
   /* Skipped today on this phone: the tactic stands in its slot until tomorrow. */
   const [warmupGone, setWarmupGone] = useState(() => typeof window !== "undefined" && warmupSkipped(cueDay(new Date())));
-  /* While Skip's two slots trade heights, both clip (globals.css `.cue-slot`). */
-  const [warmupMoving, setWarmupMoving] = useState(false);
-  const tacticSlot = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     fetchProfile()
@@ -313,18 +319,19 @@ function RepScreen() {
   }, []);
 
   /* The topic pool (#492): a lesson practice whose topic it drops speaks
-     on the lesson's stand-in. This screen draws only in the browser (its
-     search params wait on Suspense), so the phone's answers are read in
-     the first frame, once, and the topic holds still through the take. */
+     on the lesson's stand-in. This screen draws only in the browser
+     (RepDoor), so the phone's answers are read in the first frame, once,
+     and the topic holds still through the take. */
   const [pool] = useState(poolHere);
-  // The path can request a lesson, the boss screen a topic, and either
-  // can stack stress mods. One resolver answers all of it.
+  // A lesson, a topic, the boss or a game: the address says which, and one
+  // resolver answers all of it.
   const config = useMemo(
     () =>
       resolveRepConfig({
         lesson: searchParams.get("lesson"),
         boss: searchParams.get("boss"),
         topic: searchParams.get("topic"),
+        tip: searchParams.get("tip"),
         item: searchParams.get("item"),
         game: searchParams.get("game"),
         q: searchParams.get("q"),
@@ -365,6 +372,16 @@ function RepScreen() {
     []
   );
   const gameId = game?.id ?? null;
+  /** Their very first: nothing is counted at them, there is no camera to choose, and Not now goes home. */
+  const first = searchParams.get("first") === "1";
+  /** What the row of dots comes to, in seconds. */
+  const goal = goalOf(config, first ? searchParams.get("goal") : null);
+  const goalRef = useRef(goal);
+  goalRef.current = goal;
+  /** They may go on past it, so reaching it is something they did, and is seen. A round only runs out. */
+  const prize = goal < config.maxSeconds;
+  const prizeRef = useRef(prize);
+  prizeRef.current = prize;
   useEffect(() => {
     if (gameId) void loadGameRounds();
   }, [gameId, loadGameRounds]);
@@ -381,7 +398,6 @@ function RepScreen() {
         level: n,
         mods: searchParams.get("mods")?.split(",").filter(Boolean),
         back: searchParams.get("back") ?? undefined,
-        trait: searchParams.get("trait") ?? undefined,
       }),
     [game, searchParams]
   );
@@ -414,14 +430,20 @@ function RepScreen() {
     process.env.NODE_ENV !== "production" ? Number(searchParams.get("cutinAt")) || null : null;
   const cutinAtRef = useRef<number | null>(cutinAt);
   cutinAtRef.current = cutinAt;
-  /* The colour the screen wears (D50): the practice's trait family, as
-     on the Today card that opened it, or the sky stage. */
-  const family = practiceFamily(config, searchParams.get("trait"));
-  /* The glass object the recording card stands (E51): Today's, carried
-     through Start, or the lesson's own; none on the sky. */
-  const art = recordingObject(config);
-
   const [phase, setPhase] = useState<Phase>("idle");
+  /**
+   * The phone is being asked for its mic (or the camera is waking up): Record
+   * has been pressed and is still down. It used to spring back up while the
+   * device opened, so a press looked like it had not been heard.
+   */
+  const [opening, setOpening] = useState<"mic" | "camera" | null>(null);
+  /** It has been long enough to say so: iOS's own question is up, or the camera's model is loading. */
+  const [slow, setSlow] = useState(false);
+  useEffect(() => {
+    if (!opening) return setSlow(false);
+    const t = window.setTimeout(() => setSlow(true), 700);
+    return () => window.clearTimeout(t);
+  }, [opening]);
 
   /* The screen stays awake while a take is spoken and scored (#440). An
      iPhone locks after 30 seconds by default, a locked phone hides the
@@ -433,7 +455,7 @@ function RepScreen() {
      (lib/sound.ts holdAwake, plan section 4): an iPhone does not promise
      to wake a context outside a tap, and a long analysis would outlast
      the kit's 10 s idle. Released as the results land, the idle clock
-     then runs 10 s from there, past the glance's last cue. */
+     then runs 10 s from there, past the score's last cue. */
   useEffect(() => (phase === "analyzing" ? holdSoundAwake() : undefined), [phase]);
 
   /* The snapshot of the best (M4): retaken whenever the rows or the
@@ -459,32 +481,60 @@ function RepScreen() {
   /** Where the route is with this take, and its words once they are in (#472). */
   const [wait, setWait] = useState<WaitState>(WAIT_START);
   /**
-   * "Next lesson" links to /rep?lesson=… — the SAME route, so Next.js
-   * keeps this component mounted and every piece of state with it. The
-   * URL changed, `phase` stayed "results", and the screen sat there
-   * showing the rep you just finished. Reported by Timothy as "the next
-   * lesson button doesn't take you to the next lesson".
-   *
-   * Resetting on lessonId is what makes the navigation real. The key
-   * carries the mods too, so a push that drops or changes them resets.
+   * The next lesson is the SAME route, so Next.js keeps this component
+   * mounted and every piece of state with it: without a reset the address
+   * changed and the results of the last one stayed. The key carries the mods
+   * too, so a push that drops or changes them resets.
    */
   const lessonKey = repKey(searchParams);
   const lessonKeyRef = useRef(lessonKey);
   const [seconds, setSeconds] = useState(0);
   const [frameLeft, setFrameLeft] = useState(FRAME_SECONDS);
   /*
-   * The meter's one number per frame (#219). A ref, not state: the
-   * LevelMeter reads it on its own animation frame and moves the bars
-   * through transforms, so the rep screen never re-renders for audio.
-   * `peak` and `floor` track this rep's own loud and quiet so ordinary
-   * speech fills the meter on any mic, in any room.
+   * How loud they are this frame (#219). A ref, not state: it goes straight
+   * from the audio loop to his ears and the light round Stop, so this screen
+   * never re-renders for audio. `peak` and `floor` track this take's own loud
+   * and quiet so ordinary speech moves them on any mic, in any room.
    */
   const meterLevel = useRef(0);
   const meterPeak = useRef(0);
   const meterFloor = useRef(1);
+  /** What the audio loop writes to: the row of dots, the key, him; and the pen that stands the dots up (components/rep/voice.ts). */
+  const rowEl = useRef<HTMLDivElement | null>(null);
+  const keyEl = useRef<HTMLButtonElement | null>(null);
+  const him = useRef<DemosHandle | null>(null);
+  const write = useRef<ReturnType<typeof pen> | null>(null);
+  const halo = useRef(0);
+  /** The recording on the wait, and him on the end of it: they come from the recorder, and the score takes them from here. */
+  const takeRow = useRef<HTMLDivElement | null>(null);
+  const perch = useRef<HTMLDivElement | null>(null);
+  const handOver = useCallback(() => {
+    leaveAt("line", takeRow.current);
+    leaveAt("him", perch.current?.querySelector(".demos"));
+  }, []);
   /** The envelope of the recording being scored, drawn during the wait. */
   const [scoringWave, setScoringWave] = useState<number[]>([]);
+  /** The line as it stood when they pressed Stop: the wait's spreads out from it. */
+  const [stoodAt, setStoodAt] = useState<ReturnType<typeof reached> | null>(null);
+  /**
+   * The sheet over a take: whether they are leaving it, or starting it over, and the
+   * take as it stood. `settled` is when it is on its way down; `left` when it was
+   * Leave, and the page is on its way out.
+   */
+  const [asked, setAsked] = useState<({ about: "leave" | "over"; seconds: number; settled?: true; left?: true } & ReturnType<typeof reached>) | null>(null);
   const [result, setResult] = useState<AnalyzeResponse | null>(null);
+  /**
+   * The support line (#562), for words that sound like somebody thinking of
+   * harming themselves. It is up the moment they are in: the score can be a
+   * minute behind them, and by then this page may have been left. One sheet
+   * the whole time, so the score lands under it and never takes it out of a
+   * hand that is on its way to the number. Closed, it is closed for this one.
+   */
+  const said = result?.transcript ?? wait.early?.transcript;
+  const heavy = useMemo(() => needsSupport(said), [said]);
+  const [supportClosed, setSupportClosed] = useState(false);
+  const supporting = heavy && !supportClosed && (phase === "analyzing" || phase === "outcome" || phase === "results");
+  const support = supporting ? <SupportSheet key="support" back={phase === "results" ? "results" : "wait"} onClose={() => setSupportClosed(true)} /> : null;
   /*
    * Say it better's read, again for every take the recorder opens to (the
    * #509 review): every take stored with a coach's pair saves that pair
@@ -537,7 +587,7 @@ function RepScreen() {
    */
   const heldRepRef = useRef<OutboxRep | null>(null);
   const [takeHeld, setTakeHeld] = useState(true);
-  /** A take just deleted, offered back for a few seconds (components/ui/Toast.tsx UndoToast). */
+  /** A take just deleted, offered back for a few seconds where the clock is. */
   const [undoTake, setUndoTake] = useState<{ key: number; undo: () => void } | null>(null);
   /**
    * What the last take ran into after Stop (the premium-states plan, S2):
@@ -558,11 +608,11 @@ function RepScreen() {
     };
   }, []);
   /**
-   * What just happened on this screen, said under Record for that moment
-   * (lib/rep-screen.ts underRecord): a take stopped too soon to send.
+   * What just happened on this screen, said where the clock is for that
+   * moment: a take stopped too soon to send, a kept one that goes by itself.
    * Cleared by the next Record.
    */
-  const [justNow, setJustNow] = useState<string | null>(null);
+  const [justNow, setJustNow] = useState<AboutMinute | null>(null);
   /*
    * Stop's button goes with the take, so after a take too short to send
    * the focus would fall to the page: it lands on Record, which is the
@@ -576,8 +626,7 @@ function RepScreen() {
     }, 0);
     return () => window.clearTimeout(t);
   }, [justNow]);
-  /** Where the mic went before Stop (#412), on the wait's panel and the glance. */
-  const lostRef = useRef<MicLost | null>(null);
+  /** Where the mic went before Stop (#412), on the wait's panel and the results. */
   const [lost, setLost] = useState<MicLost | null>(null);
   /** The address this session held, for a signed-out take's Sign in (`?email=`). */
   const heldEmail = useRef<string | null>(null);
@@ -593,16 +642,21 @@ function RepScreen() {
   /**
    * The streak's moment this screen owes (#480): set by the take that
    * made today count, kept through Retake, Practice N of 3 and Another
-   * round, and played on the first exit that leaves (lib/rep-screen.ts
-   * `exitBeat`). Cleared once it has played.
+   * round, and played on the first exit that leaves (lib/result-steps.ts
+   * `leaving`). Cleared once it has played.
    */
   const [owedMoment, setOwedMoment] = useState<StreakMomentView | null>(null);
   /** Where the idle screen's back was going when it stopped for an owed moment. */
   const [idleExit, setIdleExit] = useState<string | null>(null);
   /** Demos's line while he cuts in (F1); null while he listens. */
   const [cutIn, setCutIn] = useState<string | null>(null);
-  const [anticipate, setAnticipate] = useState<RewardMoment | null>(null);
-  /* Your line before the take on the glance (#532); none for the weekly boss. */
+  /** his mouth is moving */
+  const [talking, setTalking] = useState(false);
+  /** the sheet of levels is up */
+  const [choosing, setChoosing] = useState(false);
+  /** The day after a miss, while two recordings can still keep it (lib/streak.ts): said over Record, and nowhere else. */
+  const [repairOpen, setRepairOpen] = useState<RepairState | null>(null);
+  /* Your line before the take, for the results (#532); none for the weekly boss. */
   const [lineBefore, setLineBefore] = useState<number | null>(null);
   /* Today's recordings before this take (#533): Run it back stops at the day's third. */
   const [takesBefore, setTakesBefore] = useState(0);
@@ -613,47 +667,30 @@ function RepScreen() {
   const [scoredLeft, setScoredLeft] = useState<ScoredLeft | null>(null);
   const [scoredFor, setScoredFor] = useState<string | null>(null);
   useEffect(() => {
-    let live = true;
-    currentSession()
-      .then((s) => {
-        if (!live) return;
-        setScoredFor(s?.userId ?? null);
-        setScoredLeft(readScoredLeft());
-      })
-      .catch(() => {});
-    return () => {
-      live = false;
-    };
+    setScoredFor(phoneAccount());
+    setScoredLeft(readScoredLeft());
   }, []);
-  const [closing, setClosing] = useState<RewardMoment | null>(null);
   const [bests, setBests] = useState<RewardMoment[]>([]);
   /**
    * The levels this recording crossed (#498), in words, or null for none:
    * trait levels before it and with it, under the same rule, read off the
    * history captured before the take and the stored row read after it.
    */
-  const [levelUp, setLevelUp] = useState<LevelUpView | null>(null);
-  /**
-   * The take's rewards are worked out (the level-up, the bests), or their
-   * read failed: Say it better's proof claims the glance's top moment only
-   * then, so a level-up read after the stars still has its fanfare
-   * (lib/sound-recipes.ts withProof, the #509 review).
-   */
-  const [rewardsIn, setRewardsIn] = useState(false);
+  const [levelUp, setLevelUp] = useState<LevelUp[] | null>(null);
   /**
    * The first take under #476's pause rules, set beside one scored
    * before them (#491): one line under the delta saying the jump is
    * partly the rule's. Read off the history captured before the take,
-   * so it is there from the glance's first frame.
+   * so it is there from the results' first frame.
    */
   const [rulesNoteNow, setRulesNoteNow] = useState<RulesNote | null>(null);
   const [notes, setNotes] = useState("");
   /* The coins this take's sync paid, for the header's "+1" or, on a
      comeback, "+3" (#535). Zero until the read is back, and for good
-     when it fails: never a number the ledger did not write. */
+     when it fails: never a number the account did not write. */
   const [coined, setCoined] = useState(0);
   /* The first recording after a day without one (#535), read from the
-     recordings before it at the glance's first frame. */
+     recordings before it at the results' first frame. */
   const [cameBackNow, setCameBackNow] = useState(false);
   /* The weekly boss's comparison (the YAY wave, plan row 13): your most
      recent earlier boss's Ethos, read from the recordings before the
@@ -664,11 +701,6 @@ function RepScreen() {
   /* This take's first and the plateau's line (#538), read from the recordings before it. */
   const [firstNow, setFirstNow] = useState<{ id: FirstId; text: string } | null>(null);
   const [plateauNow, setPlateauNow] = useState<{ sentence: string; cue: string | null } | null>(null);
-  /**
-   * A new best Index or three stars on this recording (D52, lib/rewards
-   * `celebrates`): Demos swaps to his celebrate pose on the score step.
-   */
-  const [earnedNow, setEarnedNow] = useState(false);
   /**
    * A game round's history (the games plan, items 5 and 6): the game's
    * rows as they stood BEFORE this take (`gameRows`, read when the game
@@ -685,24 +717,13 @@ function RepScreen() {
    * the wait says nothing it cannot trace.
    */
   const waitRef = useRef<{ cutIns: number[]; stoppedBy: StoppedBy | null } | null>(null);
-  /**
-   * recording-16: the topic card's top just before Record's tap, so the
-   * layout effect can FLIP it from there to its recording place on a
-   * spring instead of letting it cut 100px up the screen.
-   */
-  const topicRef = useRef<HTMLDivElement | null>(null);
-  const flipFrom = useRef<{ top: number; height: number } | null>(null);
-
   // --- delivery feedback (§1) ---------------------------------------
   const [captureMode, setCaptureMode] = useState<CaptureMode>("voice");
   const [poseReady, setPoseReady] = useState<boolean | null>(null);
-  /** The browser can do pose but the runtime would not load: a
-   *  different cause, and the toggle says the true one (review, 25 Sep). */
+  /** They chose the camera and what reads it would not load: its key goes, and the line over Record says why (review, 25 Sep). */
   const [poseLoadFailed, setPoseLoadFailed] = useState(false);
-  /** Why Video is off on this device, when it is (#412). */
-  const [videoOff, setVideoOff] = useState<"lite" | "apple" | null>(null);
-  /** The app whose browser this is (Instagram's, from the GC link), or null (#412). */
-  const [inApp, setInApp] = useState<string | null>(null);
+  /** The app whose browser this is (Instagram's, from the GC link), or null (#412). It has a line of its own over the key, and the minute stands higher for it: whoever is carried here from the last page finds it so in the first frame. */
+  const [inApp, setInApp] = useState<string | null>(() => (isCrossing("/rep") ? inAppBrowser(navigator.userAgent) : null));
   const [ring, setRing] = useState<RingState>("ok");
   /**
    * The sampler's live frame array, handed over once when sampling
@@ -712,50 +733,48 @@ function RepScreen() {
    * paint one canvas.
    */
   const [poseFrames, setPoseFrames] = useState<PoseFrame[] | null>(null);
-  /** Seconds the ring has been clean. The live "you're doing it" signal. */
+  /** Seconds the camera has had nothing to say. */
   const [heldS, setHeldS] = useState(0);
   const [presence, setPresence] = useState<PresenceResult | null>(null);
   const [clipUrl, setClipUrl] = useState<string | null>(null);
-  /** The recording itself, held locally so the debrief can replay it. */
+  /** The recording itself, held locally so the results can replay it. */
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   const [paywall, setPaywall] = useState<PaywallAsk | null>(null);
   /* Back from the paywall's account doors or Checkout's back arrow on a
      Premium game's idle screen (paywall=1): the sheet opens again. The
-     debrief's sheet sends its way back to the stored recording instead. */
+     results' sheet sends its way back to the stored recording instead. */
   usePaywallReturn(() => setPaywall({ reason: game?.name ?? "Premium games" }));
   const [repCount, setRepCount] = useState<number | null>(null);
-  /* The tips disclosure is gone (#209): the tactics are the screen's
-     content now, not a fold, because the four blocks of prose they were
-     competing with are what left. */
-  /** The stored list AFTER this recording landed, for the debrief's
-   *  day-3 progress moment (the comparison card needs both ends). */
+  /** Those with enough in them to score. The account is asked for after the first of these: one too short for a number has nothing to put a name on. */
+  const [onRecord, setOnRecord] = useState<number | null>(null);
+  /** The stored list AFTER this recording landed, for the results'
+   *  Since day one, which needs both ends. */
   const [repsNow, setRepsNow] = useState<RepRow[]>([]);
   /** Every recording after this one landed, a few columns each: the
    *  stars, the days spoken and the count, which the newest 90 rows
    *  stopped holding past 90 recordings. */
   const [spineNow, setSpineNow] = useState<RepSpine[]>([]);
+  /** All that is read back once a recording has landed has been, or failed: what the results owe on the way out is known from here. */
+  const [settled, setSettled] = useState(false);
   /**
    * For the save-progress wall (DECISIONS #134). Anonymity is read
-   * AFTER the analysis, not on mount — rep 1 has no session until the
+   * AFTER the analysis, not on mount — recording 1 has no session until the
    * upload mints one, so a mount-time check would say "not anonymous"
-   * on exactly the rep the wall exists for.
+   * on exactly the recording the wall exists for.
    */
   const [anon, setAnon] = useState(false);
   const [streakNow, setStreakNow] = useState(0);
-  /** The repair as this take's glance draws it (lib/streak.ts repairAfterTake), fixed at its first frame. */
+  /** The repair as this take's results draw it (lib/streak.ts repairAfterTake), fixed at its first frame. */
   const [repairNow, setRepairNow] = useState<RepairState | null>(null);
 
-  /**
-   * Sticky per lesson type, and that is the whole rule now (#211): the
-   * recording-one audio override is gone, so this no longer waits on
-   * the history read to know what mode the screen is in.
-   */
+  /** Voice, or voice and video: the last choice made for this kind of recording. */
   useEffect(() => {
-    setCaptureMode(captureModeFor(config.kind));
-  }, [config.kind]);
+    /* A first recording has no camera to choose, so a choice left on this phone is not asked for either. */
+    setCaptureMode(first ? "voice" : captureModeFor(config.kind));
+  }, [config.kind, first]);
 
   /**
-   * Snapshot of where the user stood BEFORE this rep, captured on
+   * Snapshot of where the user stood BEFORE this recording, captured on
    * mount. Without it the results screen can't say what changed, and
    * "what changed" is the only reward worth showing (DECISIONS #46).
    */
@@ -778,29 +797,25 @@ function RepScreen() {
 
   /**
    * Can this browser do on-device pose? Feature detection, answered the
-   * moment the toggle is drawn (#216). This used to await the whole
-   * runtime, so the toggle sat greyed behind "Checking…" for as long as
-   * ~15MB took to arrive, on every cold open, for people who were about
-   * to record audio.
+   * moment the choice is drawn (#216), and never by waiting for the ~15MB
+   * that does it.
    *
    * Before paint (#431): the toggle shows only where Video can be had,
    * so on a phone that cannot, the screen Start lands on is drawn
    * without it from its first frame rather than losing it a frame later.
    */
   useLayoutEffect(() => {
-    // Lite graphics (#412): a phone that crashed or lost its graphics
-    // records Voice; the camera and the pose model are the heaviest
-    // thing this screen can ask of it.
-    const lite = liteGraphics();
+    // A phone that crashed, or one with little memory, records Voice: the
+    // camera and the pose model are the heaviest thing this screen can ask
+    // of it (#412, lib/graphics.ts).
+    const small = !roomForCamera();
     /* And on an iPhone or iPad for now (#412): every Voice + Video start
        testers made there under collection took the page down, the pose
        model alone adds about 110MB the page never gives back, and 80 of
        80 takes in the test were Voice. Back once a Video take is
        confirmed on an iPhone. */
-    const apple = onAppleMobile();
-    setVideoOff(lite ? "lite" : apple ? "apple" : null);
     setInApp(inAppBrowser(navigator.userAgent));
-    setPoseReady(videoOffered(lite));
+    setPoseReady(videoOffered(small));
   }, []);
 
   /* Video not offered here: the take is Voice on this screen, and the
@@ -849,8 +864,8 @@ function RepScreen() {
         // Counted over every recording; the newest 90 rows are for the
         // records, which compare readings.
         setRepCount(all.length);
+        setOnRecord(all.filter(isOnRecord).length);
         setRepsRead(rows);
-        const map = starsByLesson(all);
         const plain = computeStreak(all.map((r) => new Date(r.created_at)));
         const opened = {
           reps: rows,
@@ -864,37 +879,50 @@ function RepScreen() {
         /* The freezes first (#39): a held freeze covers a missed day
            before two recordings are ever asked for it. Then the repair
            still open today, if any (closure.md row 14), which the line
-           under Record says. A sync that fails says nothing of it. */
-        const [sync, xp] = await Promise.all([
-          syncFreezes(all).catch(() => null),
-          fetchXp().catch(() => ({ total: 0, week: 0 })),
-        ]);
+           over Record says. A sync that fails says nothing of it. */
+        const sync = await syncFreezes(all).catch(() => null);
         // A take that landed meanwhile has read everything again: its answer stands.
         if (baselineRef.current !== opened) return;
         const repair = sync ? repairState(all, sync.frozenDays) : null;
         opened.repair = repair;
-        setAnticipate(
-          recordCue({ reps: rows, starMap: map, streak: sync?.streak ?? plain, xp: xp.total, repair, line: lineFor(rows) })
-        );
+        setRepairOpen(repair);
       })
       .catch(() => {});
   }, []);
 
+  /** The mic while it is open: its devices, and what they have caught. Whether there is a take, and what becomes of it, is never worked out from this: `takeState` says. */
   const recRef = useRef<Take | null>(null);
-  /** When the take on now started: a tester's record_stop says how long it ran. */
+  /** Where the take is. Only `happens` moves it. */
+  const takeState = useRef<TakeState>(TAKE_START);
+  /**
+   * Everything that can happen to a take comes through here, and lib/take-state.ts says
+   * what is to be done about it (`doing`, under the things it can do). `go` is which start
+   * it is about, for whoever listens on behalf of one, a mic or a recorder: by the time it
+   * speaks there may have been another. The answer is for those with a part of their own
+   * in it: the one opening the mic, and the two ways off this screen.
+   */
+  const doing = useRef<(what: Happened, about?: { go?: number; lost?: MicLost | null }) => ReturnType<typeof takeNext>>(null!);
+  const happens = useCallback((what: Happened, about?: { go?: number; lost?: MicLost | null }) => doing.current(what, about), []);
+  /** When the take on this screen began, on the wall: what day it was, and never how long it ran. */
   const takeStartedAt = useRef(0);
+  /** Off the take's clock, however long it has been waiting. */
+  const unhold = (r: Take) => {
+    if (r.heldAt === null) return;
+    r.clock.startedAt += performance.now() - r.heldAt;
+    r.heldAt = null;
+  };
   const takeHref = useRef("/rep");
   /*
    * A take left past half a practice is kept (#551, docs/closure.md row
    * 10): what the screen would throw away when it is left mid-take goes
    * to this phone's kept store instead, until midnight, and Today offers
    * it as one row that scores it. Never a game's round, never the boss,
-   * never under KEEP_FROM_S; never sent without that tap.
+   * never under KEEP_FROM_S (lib/take-state.ts asks lib/kept-take.ts);
+   * never sent without that tap.
    */
   const keepLeft = useCallback((r: Take) => {
-    const seconds = ranFor(takeStartedAt.current);
+    const seconds = spoken(r);
     const cfg = configRef.current;
-    if (!keepable({ seconds, game: !!gameOfLessonId(cfg.lessonId), boss: !!cfg.topic })) return;
     const blob = new Blob(r.chunks, { type: r.recorder.mimeType });
     if (blob.size === 0) return;
     const spokenAt = Date.now();
@@ -914,7 +942,7 @@ function RepScreen() {
     const at = new URL(takeHref.current, window.location.origin);
     at.searchParams.delete("kept");
     void (async () => {
-      const owner = (await currentSession().catch(() => null))?.userId ?? null;
+      const owner = phoneAccount();
       await keepTake({
         id,
         href: `${at.pathname}${at.search}`,
@@ -925,15 +953,15 @@ function RepScreen() {
       });
     })();
   }, []);
+  /* The last one drawn, and never null once there was one: letting go of the
+     camera has to find the element that is holding its frames (#412). */
   const videoElRef = useRef<HTMLVideoElement | null>(null);
-  /** A start is opening the device: further taps wait for it. */
-  const startingRef = useRef(false);
-  /** This take's think time already ran out, so Record starts it. */
-  const thoughtRef = useRef(false);
-  const phaseRef = useRef<Phase>("idle");
-  phaseRef.current = phase;
+  const holdVideo = useCallback((el: HTMLVideoElement | null) => { if (el) videoElRef.current = el; }, []);
+  /* What this screen is for, except in the moment its address has become another
+     recording's and the last one is still being let go of (a browser back half way):
+     what was said was said for that one. */
   const configRef = useRef<RepConfig>(config);
-  configRef.current = config;
+  if (lessonKeyRef.current === lessonKey) configRef.current = config;
   const captureModeRef = useRef<CaptureMode>(captureMode);
   captureModeRef.current = captureMode;
 
@@ -954,13 +982,40 @@ function RepScreen() {
   }, []);
 
   /**
+   * It stops here, and none of it is sent. One left or thrown away still ends for
+   * tester collection: without the stop, every Start over read as a page that died
+   * mid-take (#412).
+   */
+  const cut = useCallback((r: Take, away: { discarded: true } | null) => {
+    testerRecord("record_stop", { ...away, seconds: spoken(r) });
+    for (const recorder of [r.recorder, r.videoRecorder]) {
+      try {
+        if (recorder && recorder.state !== "inactive") recorder.stop();
+      } catch {}
+    }
+    teardown();
+  }, [teardown]);
+
+  /** The recorder as it was before Record: the clock at nothing, and the line lying down. */
+  const clear = useCallback(() => {
+    lieDown(rowEl.current);
+    setCutIn(null);
+    setPoseFrames(null);
+    setRing("ok");
+    setSeconds(0);
+    meterLevel.current = 0;
+    meterPeak.current = 0;
+    meterFloor.current = 1;
+    setPhase("idle");
+  }, []);
+
+  /**
    * Send a recording to be scored.
    *
    * Split out of `stopRep` and handed a built form on purpose: a failure
    * can then offer the only thing worth offering, which is the same audio
-   * sent again. Losing ninety seconds of speaking to one bad minute of
-   * wifi is the worst failure in the product, and until now the error
-   * card named the breakage and left you to record it from scratch.
+   * sent again. Losing a minute of speaking to a bad minute of wifi is the
+   * worst failure in the product.
    */
   const score = useCallback(async (
     form: FormData,
@@ -972,6 +1027,8 @@ function RepScreen() {
     // recording (a browser back mid-scoring), so it is still stored,
     // but its answer never takes over the other recording's screen.
     const live = () => lessonKeyRef.current === key;
+    /* It goes on sending behind whatever they went to, and what comes of it is said there. Nothing is felt for a screen that has gone. */
+    const feel = (moment: "error" | "warning") => { if (takeState.current.at !== "gone") haptic(moment); };
     /* Before any await: the meter counts the take on the day it was sent. */
     const sentAt = Date.now();
     if (live()) {
@@ -980,6 +1037,7 @@ function RepScreen() {
       setFailure(null);
       setAttempt(0);
       setWait(WAIT_START);
+      if (outboxId) waitOn(outboxId, key);
     }
     /* The sends the ladder made, said when it gives up ("failed 4 times"). */
     let tries = 0;
@@ -995,12 +1053,13 @@ function RepScreen() {
         at: new Date(),
         held: outboxId !== null,
       });
+      handOver();
       setPhase("outcome");
     };
     if (outboxId) markInFlight(outboxId);
     try {
-      // Anonymous-first (DECISIONS #15): attribute the rep if a session
-      // exists or can be minted; never block the rep on auth. Asked for
+      // Anonymous-first (DECISIONS #15): attribute the recording if a session
+      // exists or can be minted; never block the recording on auth. Asked for
       // on every try, and refreshed once if the server says it lapsed, so
       // a ladder of four never sends a token that ran out on the way.
       const token = (force?: boolean) =>
@@ -1037,7 +1096,7 @@ function RepScreen() {
         pendingRef.current = null;
         /* Refused for good: felt as the error it is (#571). The audio is
            still in memory, so the panel plays what the mic caught. */
-        haptic("error");
+        feel("error");
         failed(outcome.status, outcome.data);
         return;
       }
@@ -1050,18 +1109,18 @@ function RepScreen() {
         if (!live()) return;
         pendingRef.current = { form, outboxId };
         /* Kept on this device, not scored yet: a warning, not an error (#571). */
-        haptic("warning");
+        feel("warning");
         failed(answered ? 0 : outcome.status, outcome.data);
         return;
       }
       const data = outcome.data as object;
-      // The outbox copy leaves only once the server confirmed the rep
+      // The outbox copy leaves only once the server confirmed the recording
       // is stored (or nothing was ever going to store it: local mode).
       if (outboxId && outcome.settled) void outboxDelete(outboxId);
       if (!live()) return;
       // A resend of a recording already stored (its first answer was
       // lost on the way back): the server hands back that recording, so
-      // open it, judged read and all, rather than a debrief of nothing.
+      // open it, judged read and all, rather than results of nothing.
       const stored = data as { duplicate?: boolean; repId?: string | null };
       if (stored.duplicate && stored.repId) {
         pendingRef.current = null;
@@ -1070,7 +1129,7 @@ function RepScreen() {
       }
       setResult(data as AnalyzeResponse);
       /* Your line as it stood before this take (#532), held from its
-         first frame so the glance's "over your line" never changes. */
+         first frame so the results' "over your line" never changes. */
       setLineBefore(lineFor(baselineRef.current?.reps ?? []));
       setTakesBefore(takenToday(baselineRef.current?.reps ?? [], new Date()));
       setCameBackNow(isComebackTake(baselineRef.current?.reps ?? [], new Date()));
@@ -1093,7 +1152,7 @@ function RepScreen() {
         setFirstNow(firstOf(baselineRef.current?.reps ?? [], now));
         setPlateauNow(plateauLine(baselineRef.current?.reps ?? [], now));
       }
-      /* The repair as the glance draws it from its first frame (closure.md
+      /* The repair as the results draw it from its first frame (closure.md
          row 14): this take's own answer against the repair the screen
          held, so the tap never changes under a finger. The rows read back
          below are the truth every later screen uses. */
@@ -1107,15 +1166,15 @@ function RepScreen() {
       /* The next take on this screen is judged from this one, whether or
          not the read below lands (the review: a failed read left the
          opening state, so the take that kept the day drew "One more"),
-         and the line under the next Record says the same. A new baseline,
+         and the line over the next Record says the same. A new baseline,
          so the screen's opening read, if still out, leaves it alone. */
       if (baselineRef.current && repairPredicted !== repairBefore) {
         baselineRef.current = { ...baselineRef.current, repair: repairPredicted };
-        setAnticipate((cue) => cueAfterTake(cue, repairBefore, repairPredicted));
+        setRepairOpen(repairPredicted);
       }
       /* What the meter said of today's scored recordings, for this account
          and the day the take was spoken (lib/scored-left.ts): kept only
-         when it is sure, so the line under the next Record never guesses. */
+         when it is sure, so the count at the top never guesses. */
       const spokenOn = new Date(Number(form.get("recordedAt")) || sentAt);
       void currentSession()
         .then((s) => {
@@ -1128,15 +1187,18 @@ function RepScreen() {
         .catch(() => {});
       /* The first take under #476 beside one scored before it (#491),
          read off the history from before this take, in the same frame
-         as the result, so nothing on the glance moves when it lands. */
+         as the result, so nothing on the score moves when it lands. */
       setRulesNoteNow(rulesNoteForAnswer(data as AnalyzeResponse, baselineRef.current?.reps, rulesNoteTold()));
       const key = form.get("clientId");
       setResultKey(typeof key === "string" ? key : null);
       setWalkRows(null);
+      setSettled(false);
+      /* The line and Demos are where they were on the score's first frame. */
+      handOver();
       setPhase("results");
       pendingRef.current = null;
-      // Streak is derived from stored reps, so read it back rather than
-      // guessing — a rep that failed to persist shouldn't celebrate.
+      // Streak is derived from stored recordings, so read it back rather than
+      // guessing — a recording that failed to persist shouldn't celebrate.
       const analyzed = data as AnalyzeResponse;
       /* A game round's rows: as they stood before the take, and read
          again with this round in (added here when the read does not hold
@@ -1168,7 +1230,7 @@ function RepScreen() {
           // The streak and the freezes it earns count from day one.
           const dates = all.map((x) => new Date(x.created_at));
           // A failed freeze read rejects now; the streak's moment, the
-          // coins and the closing note still land on the plain streak.
+          // coins still land on the plain streak.
           const synced = await syncFreezes(all).catch(() => null);
           const { streak, frozenDays, keptDays: kept } = synced ?? {
             streak: computeStreak(dates),
@@ -1194,9 +1256,9 @@ function RepScreen() {
             repair: repairAfter,
             now: new Date(),
             shownOn: momentShownOn(),
-            /* The best run and the freeze chip (WP6) only from a sync that
-               read the freezes: without its bridges a run can look shorter
-               than it was, and a best would be claimed that is not one. */
+            /* The best run and the day off earned only from a sync that read the
+               days off: without them a run can look shorter than it was, and a
+               best would be claimed that is not one. */
             ...(synced ? { longestEarlierRun: longestEarlierRun(dates, [...frozenDays, ...kept], new Date()) } : {}),
             ...(synced?.purchased !== undefined ? { freezes: { purchased: synced.purchased } } : {}),
           });
@@ -1218,21 +1280,18 @@ function RepScreen() {
             streak: streak.current,
             didToday: streak.didToday,
           });
-          // Today, opened next, draws a spoken day's card from its first frame (#431).
+          // Today, opened next, knows today is spoken from its first frame (#431).
           writeSpokeHint(lastSpokeOn(all));
           // The upload minted the session if there wasn't one, so this
           // is the earliest moment the answer is real.
           sessionState()
             .then((s) => setAnon(s.signedIn && s.anonymous))
-            .catch(() => {});
+            .catch(() => {})
+            .finally(() => { if (live()) setSettled(true); });
 
-          // One coin per day you spoke (§4), and one for a week with
-          // five closed challenge days in it (#281). Both granted from
-          // the stored reps, so they heal rather than double-paying.
-          syncCoins(
-            reps.map((x) => new Date(x.created_at)),
-            reps
-          )
+          // One coin per day you spoke (§4), granted from the stored
+          // recordings, so it heals rather than double-paying.
+          syncCoins(reps.map((x) => new Date(x.created_at)))
             .then((c) =>
               setCoined(
                 (c.granted.length > 0 ? COIN_PER_STREAK_DAY : 0) +
@@ -1243,31 +1302,18 @@ function RepScreen() {
 
           const before = baselineRef.current;
           if (before) {
-            /* D52: the celebrate pose is for a new best Index or three
-               stars. A star or a held streak is said elsewhere (the
-               bests, the streak's own moment), not by spending it. */
-            setEarnedNow(
-              analyzed.scorable &&
-                celebrates(before.reps, analyzed.metrics.stars, analyzed.ethosIndex)
-            );
             // before.reps is the history captured on mount — the true
-            // "before", independent of whether this rep persisted.
-            // Streak-end rule: the last thing on screen decides whether
-            // they come back, so it is always something true and good.
-            // A take too short to score breaks no record and ends on the
-            // streak or the count, never a number read off one word.
+            // "before", independent of whether this recording persisted.
             const roundNow = analyzed.round ?? null;
             /* The best the idle screen showed before Record (M4), held
                from Stop; the rows' own when it was taken at another
                level or never taken. */
             const bestSnap = gameBestBeforeRef.current;
-            const rewards = takeRewards({
+            setBests(recordsBroken({
               scorable: analyzed.scorable,
               prior: before.reps,
               metrics: analyzed.metrics,
               ethosIndex: analyzed.ethosIndex,
-              streak,
-              repCount: all.length,
               // M4: the level's best before this take against with it.
               gameBest:
                 roundNow && gameNow && gameBefore
@@ -1281,31 +1327,20 @@ function RepScreen() {
                       now: bestFor(gameNow, roundNow.game, roundNow.level),
                     }
                   : null,
-            });
-            setBests(rewards.bests);
-            setClosing(rewards.closing);
+            }));
             /* The level-up moment (#498): the stored row, so a save that
                failed crosses nothing (You would not show it), against the
                same history without it, so no level can read as going down.
                Only the traits You shows: a free account's folds four. */
             const stored = analyzed.repId ? reps.find((r) => r.id === analyzed.repId) : undefined;
             const prior = before.reps.filter((r) => r.id !== analyzed.repId);
-            setLevelUp(
-              stored
-                ? levelUpLine(
-                    levelUps(traitLevels(prior), traitLevels([...prior, stored]), premiumRef.current ? () => true : isTraitKey),
-                    (key) => DIMENSION_NAME[key]
-                  )
-                : null
-            );
+            setLevelUp(stored ? levelUps(traitLevels(prior), traitLevels([...prior, stored]), premiumRef.current ? () => true : isTraitKey) : null);
           }
-          setRewardsIn(true);
           // The next take on this screen (Retake, Go again, Practice N
           // of 3, Next lesson, Another round all keep it mounted) is
           // measured against the history that now holds this one, not
           // the one from when the screen opened: records, the streak
           // celebration and the stars are claimed once.
-          const mapNow = starsByLesson(all);
           baselineRef.current = {
             reps,
             spine: all,
@@ -1315,18 +1350,10 @@ function RepScreen() {
             at: new Date(),
             repair: repairAfter,
           };
-          // And the line under the next Record reads from it too: the
-          // one from the screen's open said "keeps a 6-day streak alive"
-          // after the debrief had just said 7.
-          const xp = await fetchXp().catch(() => ({ total: 0, week: 0 }));
-          if (!live()) return;
-          setAnticipate(recordCue({ reps, starMap: mapNow, streak, xp: xp.total, repair: repairAfter, line: lineFor(reps) }));
+          setRepairOpen(repairAfter);
         })
-        .catch(() => {
-          // Unread, nothing is owed: a streak the screen could not read
-          // back is never celebrated. The proof's moment no longer waits.
-          if (live()) setRewardsIn(true);
-        });
+        // Unread, nothing is owed: a streak the screen could not read back is never celebrated.
+        .catch(() => { if (live()) setSettled(true); });
     } catch {
       // Another recording is on screen now; the outbox copy (if held)
       // is what sends this take later.
@@ -1335,7 +1362,7 @@ function RepScreen() {
       // the retry real even across a closed tab.
       pendingRef.current = { form, outboxId };
       /* Kept on the phone, not scored yet: a warning, not an error (#571). */
-      haptic("warning");
+      feel("warning");
       failed(0, null);
     } finally {
       if (outboxId) clearInFlight(outboxId);
@@ -1345,7 +1372,7 @@ function RepScreen() {
   /** Send the kept take again (Send it again, the network back, a limit's time). */
   const resend = useCallback(() => {
     // Not over a take that is starting or live (#412).
-    if (startingRef.current || recRef.current) return;
+    if (takeState.current.at !== "idle") return;
     const p = pendingRef.current;
     if (p) void score(p.form, p.outboxId);
   }, [score]);
@@ -1381,13 +1408,11 @@ function RepScreen() {
    * Stop the take and send it. `by` is who stopped it (F4): "you" for
    * the tap, "clock" for the cap's auto-stop, null when neither did (the
    * phone stopped hearing it), which the server reads off the length.
+   * `lostNow` is where the mic went, if it went.
    */
-  const stopRep = useCallback(async (by: StoppedBy | null = null) => {
-    const r = recRef.current;
-    if (!r || phaseRef.current !== "recording") return;
-    // Claim the stop now. phaseRef only syncs on render, and the
-    // recorder's own stop event (startRep) must not start a second one.
-    phaseRef.current = "analyzing";
+  const stopRep = useCallback(async (r: Take, by: StoppedBy | null, lostNow: MicLost | null) => {
+    const { go } = takeState.current;
+    unhold(r);
     // The recording this take was spoken for, read before any await, so
     // a browser back while it stops files it under its own lesson.
     const key = lessonKeyRef.current;
@@ -1397,54 +1422,23 @@ function RepScreen() {
     // When it was spoken: the outbox sends this with the take
     // (`recordedAt`), so a late upload still lands on this day.
     const spokenAt = Date.now();
-    testerRecord("record_stop", { seconds: ranFor(takeStartedAt.current, spokenAt) });
-    /* Where the mic went, if it went (onLost): said on the wait and the glance. */
-    const lostNow = lostRef.current;
-    lostRef.current = null;
-    /*
-     * Stopped before there was anything to hear (#406): a tap on Record
-     * by mistake, or a mic that never started. Nothing is sent, so no
-     * slot is spent on it, and it is not an error (the premium-states
-     * plan, S2; Undertone's mic test): the ready screen stays as it was,
-     * the topic card at its size, the tactic and Record, and the line
-     * under Record says how long it ran and the one bar a score has. The
-     * next Record clears it.
-     */
-    const ranMs = spokenAt - takeStartedAt.current;
-    if (ranMs < MIN_TAKE_MS) {
-      try {
-        r.recorder.onstop = null;
-        if (r.recorder.state !== "inactive") r.recorder.stop();
-      } catch {}
-      try {
-        if (r.videoRecorder && r.videoRecorder.state !== "inactive") r.videoRecorder.stop();
-      } catch {}
-      if (recRef.current === r) teardown();
-      if (!live()) return;
-      pendingRef.current = null;
-      haptic("warning");
-      setCutIn(null);
-      setPoseFrames(null);
-      setRing("ok");
-      setSeconds(0);
-      meterLevel.current = 0;
-      meterPeak.current = 0;
-      meterFloor.current = 1;
-      setLost(null);
-      setJustNow(stoppedTooSoon(ranMs / 1000));
-      phaseRef.current = "idle";
-      setPhase("idle");
-      return;
-    }
+    testerRecord("record_stop", { seconds: spoken(r) });
     setLost(lostNow);
     haptic("recordStop");
     /* The app's haptic engine, started now (plan 5.4): the record session
        or its idle shutdown can have stopped it, and a cold start makes the
-       glance's first star late or lost. */
+       score's first star late or lost. */
     warmHaptics();
     waitRef.current = { cutIns: firedCutIns(r.cutPlan).map((c) => c.at), stoppedBy: by };
+    /* The line and Demos go on to the wait from where they are, and the line
+       is this one: it is read off the same samples it was drawn from. */
+    leaveAt("line", rowEl.current);
+    leaveAt("him", rowEl.current?.closest(".minute")?.querySelector(".demos"));
+    setStoodAt(reached(r.envelope, goalRef.current, prizeRef.current));
+    setScoringWave([...r.envelope]);
     setPhase("analyzing");
     setWait(WAIT_START);
+    setSupportClosed(false);
     setAttempt(0);
     setCutIn(null);
 
@@ -1472,7 +1466,6 @@ function RepScreen() {
     // On the take's clock (`clock`), so the server never stretches a
     // tail the page had no frames for over the whole take (engine R1).
     const envelope: Envelope = { levels: [...r.envelope], rate: ENVELOPE_RATE, clock: true };
-    if (live()) setScoringWave(envelope.levels);
 
     // Score the body before tearing the camera down. Everything below
     // this line is five numbers and a list of timestamps — the frames
@@ -1554,9 +1547,11 @@ function RepScreen() {
       // Into the outbox BEFORE the first upload attempt: from here the
       // recording survives a dead network, a killed tab, everything
       // short of clearing site data. It carries its owner, so a later
-      // flush never sends it as whoever is signed in by then. The read
-      // is local, so holding the take never waits on the network.
-      const owner = (await currentSession())?.userId ?? null;
+      // flush never sends it as whoever is signed in by then. Whose it is
+      // is on the phone: the auth client, asked, goes to the network where
+      // their token has run out, and with no signal that is half a minute
+      // with the recording nowhere but on this screen.
+      const owner = phoneAccount();
       const rep: OutboxRep = {
         id: newOutboxId(cfg.lessonId),
         createdAt: spokenAt,
@@ -1567,6 +1562,7 @@ function RepScreen() {
       };
       const held = await outboxPut(rep);
       heldRepRef.current = held ? rep : null;
+      happens("handed", { go });
       if (held && owner === null) {
         // The first recording on this device: the upload mints its
         // session, and the held copy belongs to that session.
@@ -1579,7 +1575,7 @@ function RepScreen() {
       }
       await score(replayForm(rep), held ? rep.id : null, key);
     }
-  }, [teardown, score]);
+  }, [happens, teardown, score]);
 
   /*
    * Today's "Score it" on a kept take (#551): `?kept=<id>` on this same
@@ -1587,37 +1583,106 @@ function RepScreen() {
    * so it survives a dead network, leaves the kept store, and is scored
    * as if Stop had been tapped when it was left. A take past its midnight,
    * or already scored, is not there and the screen is the idle one.
+   *
+   * And the one this very screen was on when the page went from under it
+   * (a reload, a phone that let the tab go; lib/on-wait.ts): the outbox has
+   * it, so this is its wait again, and not a recorder that has never heard
+   * of it. A resend the server had already stored opens that recording.
    */
   const keptId = searchParams.get("kept");
+  const [wasOn] = useState(() => waitedOn(lessonKey));
   const keptRan = useRef(false);
+  /** Finding it takes a moment, and what is on the screen for it is already the wait. */
+  const [finding, setFinding] = useState(!!keptId || !!wasOn);
   useEffect(() => {
-    if (!keptId || keptRan.current) return;
+    if ((!keptId && !wasOn) || keptRan.current) return;
     keptRan.current = true;
     void (async () => {
-      const take = keptToday(await keptTakes(), dayKey(new Date()));
-      if (!take || take.id !== keptId) return;
-      const held = await outboxPut(take.rep);
-      heldRepRef.current = held ? take.rep : null;
+      const today = keptId ? keptToday(await keptTakes(), dayKey(new Date()), phoneAccount()) : null;
+      const kept = today?.id === keptId ? today : null;
+      const rep = kept?.rep ?? (wasOn ? await stillWaiting(wasOn) : null);
+      if (!rep) return setFinding(false);
+      /* Its own length and its own line, from when it was spoken. */
+      const seconds = kept?.seconds ?? envelopeSeconds(rep.fields.envelope) ?? 0;
+      takeStartedAt.current = rep.createdAt - seconds * 1000;
+      setSeconds(Math.floor(seconds));
+      setScoringWave(parseEnvelope(rep.fields.envelope ?? null)?.levels ?? []);
+      setStoodAt(null);
+      const held = kept ? await outboxPut(rep) : true;
+      heldRepRef.current = held ? rep : null;
       /* The kept copy goes only once the outbox holds the take: refused (IndexedDB blocked), it stays where it was. */
-      if (held) await dropKept(take.id);
-      setAudioUrl(URL.createObjectURL(take.rep.audio));
-      phaseRef.current = "analyzing";
-      await score(replayForm(take.rep), held ? take.rep.id : null);
+      if (kept && held) await dropKept(kept.id);
+      setAudioUrl(URL.createObjectURL(rep.audio));
+      /* in one breath, or the empty recorder is drawn between the two while the phone writes it down */
+      setFinding(false);
+      setPhase("analyzing");
+      await score(replayForm(rep), held ? rep.id : null);
     })();
-  }, [keptId, score]);
+  }, [keptId, wasOn, score]);
+  /* Which one that is, for as long as this screen is on it: the wait, and what came of it if that was not a score. */
+  const onWait = phase === "analyzing" || phase === "outcome";
+  useEffect(() => (onWait ? waitOver : undefined), [onWait]);
+  /* One from before can land behind this screen (lib/outbox-flush.ts), and it spends a scored recording as any other does: the count at the top is read again. */
+  useEffect(() => {
+    const again = () => {
+      setScoredLeft(readScoredLeft());
+      fetchReps().then(setRepsRead).catch(() => {});
+    };
+    window.addEventListener(LANDED_EVENT, again);
+    return () => window.removeEventListener(LANDED_EVENT, again);
+  }, []);
+
+  /*
+   * Held, while a sheet asks about it: the recorder pauses, and what was
+   * spoken so far is asked for at once, so a take left from here is kept
+   * whole. The take's one clock stops with it (`heldAt`) and is moved on by
+   * exactly as long as it waited, so the seconds on screen, the cap, the
+   * loudness, what the camera saw and the words the server times all still
+   * agree. A browser that cannot pause goes on recording, and its clock goes
+   * on being true.
+   */
+  const hold = useCallback((r: Take) => {
+    if (r.heldAt !== null) return;
+    try {
+      r.recorder.pause();
+      if (r.recorder.state !== "paused") return;
+    } catch {
+      return;
+    }
+    r.heldAt = performance.now();
+    r.sampler?.hold();
+    try {
+      r.recorder.requestData();
+      r.videoRecorder?.pause();
+    } catch {}
+    meterLevel.current = 0;
+    him.current?.level(0);
+  }, []);
+  /** Keep talking: the same take, from where it was. */
+  const goOn = useCallback((r: Take) => {
+    if (r.heldAt === null) return;
+    try {
+      r.recorder.resume();
+      r.videoRecorder?.resume();
+    } catch {
+      /* It would not go on, so what was said is scored. */
+      happens("lost", { lost: { at: ran(r) / 1000, why: "mic" } });
+      return;
+    }
+    r.sampler?.goOn();
+    unhold(r);
+  }, [happens]);
 
   const startRep = useCallback(async () => {
-    // One take at a time. A second tap while the device opens (a double
-    // tap, a slow permission bubble), or a tap with a take already live,
-    // would start a second recorder that nothing ever stops.
-    if (startingRef.current || recRef.current) return;
-    startingRef.current = true;
-    const key = lessonKeyRef.current;
+    const { go } = takeState.current;
+    setOpening(captureModeRef.current === "voice_video" ? "camera" : "mic");
+    /* From think time, the recorder is on the screen before its camera is asked for. */
+    setPhase("idle");
+    write.current = pen(goalRef.current, prizeRef.current);
     setMicBlock(null);
-    /* The line under Record said what the last take ran into; a new take is its own. */
+    /* The screen said what the last take ran into; a new take is its own. */
     setJustNow(null);
     setFailure(null);
-    lostRef.current = null;
     setLost(null);
     setSeconds(0);
     // The Rec tap is the gesture that licenses audio for the whole
@@ -1626,7 +1691,7 @@ function RepScreen() {
     unlockSound();
     /* The mic rule (the YAY wave, plan section 4): nothing sounds or
        buzzes between Record's press and the take's end. Whatever a
-       glance or a moment still has waiting is called off here, and the
+       score or a moment still has waiting is called off here, and the
        take's start is felt now, on the press, before the mic opens, so
        its motor never lands in the take's first frames. */
     silenceAll();
@@ -1635,7 +1700,7 @@ function RepScreen() {
     let wantsVideo = captureModeRef.current === "voice_video";
     /* What this start has opened so far (#412): a throw after the device
        is open must not leave the mic live, a recorder running and a
-       context open behind the permission card. */
+       context open behind the ask for permission. */
     const opened: { stream?: MediaStream; recorder?: MediaRecorder; videoRecorder?: MediaRecorder | null; ctx?: AudioContext } = {};
     try {
       let stream: MediaStream;
@@ -1661,8 +1726,12 @@ function RepScreen() {
         setCaptureMode("voice");
       }
       opened.stream = stream;
-      // The screen moved to another recording while the device opened.
-      if (lessonKeyRef.current !== key) {
+      /* Put away while it was opening, an iPhone would record a page that is not there. */
+      if (document.visibilityState === "hidden" && onAppleMobile()) happens("lost", { go });
+      /* Not now, the cross, back to another recording, or gone altogether, while the
+         phone was opening its mic: it is shut as it opens. It used to go on into Today
+         and the Log, live and recording, with nothing on the screen to say so. */
+      if (!takeWanted(takeState.current, go)) {
         stream.getTracks().forEach((t) => t.stop());
         return;
       }
@@ -1697,14 +1766,7 @@ function RepScreen() {
       // mid-take), score what it caught now instead of leaving the take
       // to a Stop tap or the cap, which would wait on a stop that never
       // comes.
-      recorder.addEventListener("stop", () => {
-        if (
-          phaseRef.current === "recording" &&
-          recRef.current?.recorder === recorder
-        ) {
-          void stopRep();
-        }
-      });
+      recorder.addEventListener("stop", () => stoppedHearing());
 
       // A second, local-only recorder for playback with markers. Its
       // blob is held as an object URL and dropped when you leave.
@@ -1718,7 +1780,7 @@ function RepScreen() {
           };
           opened.videoRecorder = videoRecorder;
         } catch {
-          videoRecorder = null; // playback is a bonus, never the rep
+          videoRecorder = null; // playback is a bonus, never the recording
         }
       }
 
@@ -1733,6 +1795,12 @@ function RepScreen() {
       src.connect(analyser);
       const data = new Uint8Array(analyser.fftSize);
       const tick = () => {
+        const on = recRef.current;
+        /* Waiting under a sheet: nothing is heard, and nothing is kept. */
+        if (on && on.heldAt !== null) {
+          on.raf = requestAnimationFrame(tick);
+          return;
+        }
         analyser.getByteTimeDomainData(data);
         let rms = 0;
         for (let i = 0; i < data.length; i++) {
@@ -1750,14 +1818,18 @@ function RepScreen() {
         const span = Math.max(meterPeak.current - meterFloor.current, 0.03);
         const above = Math.min(1, Math.max(0, (rms - meterFloor.current) / span));
         meterLevel.current = Math.sqrt(above);
+        /* His ears and the light round Stop, straight to the page. */
+        him.current?.level(meterLevel.current);
+        halo.current += (meterLevel.current - halo.current) * 0.36;
+        keyEl.current?.style.setProperty("--level", halo.current.toFixed(3));
         const r = recRef.current;
         if (r) {
           /* Demos cuts in mid-word (F1): on the first frame at or after
              his aim where this take's level clears the envelope's voiced
              line (the same fraction of its floor-to-speech range the
              engine hears a sound by), or at the window's end into a
-             silence. Never after Stop: Stop claims the phase first. */
-          if (phaseRef.current === "recording" && r.cutPlan.length > 0) {
+             silence. Never after Stop: Stop claims the take first. */
+          if (takeState.current.at !== "finishing" && r.cutPlan.length > 0) {
             const elapsed = (performance.now() - r.clock.startedAt) / 1000;
             const due = nextCutIn(r.cutPlan, elapsed, above >= VOICED_THRESHOLD);
             if (due) {
@@ -1781,6 +1853,7 @@ function RepScreen() {
             Math.min(1, rms * 4),
             ENVELOPE_RATE
           );
+          write.current?.(rowEl.current, r.envelope);
           r.raf = requestAnimationFrame(tick);
         }
       };
@@ -1804,6 +1877,7 @@ function RepScreen() {
         crowd,
         interruptTimer: null,
         clock,
+        heldAt: null,
         cutPlan: planCutIns(windows),
         cutLines: cutGame?.cutInLines.length ? cutGame.cutInLines : CUT_IN_LINES,
         videoRecorder,
@@ -1824,23 +1898,23 @@ function RepScreen() {
        * guards turn away a take too short to score. Hidden counts only on
        * an iPhone or iPad, where hidden means the mic is gone; anywhere,
        * a track the system muted or ended does.
+       *
+       * When, on the take's own clock, and why as far as the page can
+       * tell: it was left, or the track itself ended or went quiet. Who
+       * took the mic it cannot know, so it never says.
        */
       const track = stream.getAudioTracks()[0];
+      const stoppedHearing = () => {
+        /* its camera is still loading: what is wrong with the mic, starting says (below) */
+        if (takeState.current.at === "opening") return;
+        happens("lost", { go, lost: { at: ran(rec) / 1000, why: document.visibilityState === "hidden" ? "hidden" : "mic" } });
+      };
       const onLost = () => {
-        if (recRef.current !== rec || phaseRef.current !== "recording") return;
         const gone =
           track?.readyState === "ended" ||
           track?.muted === true ||
           (document.visibilityState === "hidden" && onAppleMobile());
-        if (!gone) return;
-        /* When, on the take's own clock, and why as far as the page can
-           tell: it was left, or the track itself ended or went quiet. Who
-           took the mic it cannot know, so it never says. */
-        lostRef.current = {
-          at: Math.max(0, (performance.now() - rec.clock.startedAt) / 1000),
-          why: document.visibilityState === "hidden" ? "hidden" : "mic",
-        };
-        void stopRep();
+        if (gone) stoppedHearing();
       };
       document.addEventListener("visibilitychange", onLost);
       track?.addEventListener("mute", onLost);
@@ -1851,20 +1925,19 @@ function RepScreen() {
         track?.removeEventListener("ended", onLost);
       };
 
-      // Pose sampling + the live ring. Free for everyone (§2): it's
-      // local compute at zero marginal cost, and it's the part that
-      // feels like magic in the first thirty seconds.
+      // What the camera sees while they talk is everybody's: it is worked
+      // out on the phone and costs nothing to serve.
       type Landmarker = NonNullable<Awaited<ReturnType<typeof loadPose>>>;
       let pose: { video: HTMLVideoElement; landmarker: Landmarker } | null = null;
       if (wantsVideo && stream.getVideoTracks().length > 0) {
         const video = videoElRef.current;
         const landmarker = await loadPose();
-        // The take was let go while the runtime loaded (the screen moved).
-        if (recRef.current !== rec) return;
+        // Called off while the runtime loaded: its devices went with it.
+        if (!takeWanted(takeState.current, go)) return;
         if (video && landmarker) {
           video.srcObject = stream;
           await video.play().catch(() => {});
-          if (recRef.current !== rec) return;
+          if (!takeWanted(takeState.current, go)) return;
           pose = { video, landmarker };
         }
       }
@@ -1881,13 +1954,13 @@ function RepScreen() {
         try {
           videoRecorder.start(1000);
         } catch {
-          rec.videoRecorder = null; // playback is a bonus, never the rep
+          rec.videoRecorder = null; // playback is a bonus, never the recording
           opened.videoRecorder = null;
         }
       }
       rec.raf = requestAnimationFrame(tick);
       /* The body's frames start on the take's clock, after it: the
-         HOLDING chip and the seconds read one clock, and the camera's
+         seconds held and the seconds spoken read one clock, and the camera's
          first inference (seconds on a slow GPU) stalls a take already
          running, whose envelope marks the stall unheard (edges F1). */
       if (pose) {
@@ -1897,24 +1970,18 @@ function RepScreen() {
         rec.sampler = sampler;
         setPoseFrames(sampler.frames);
       }
-      // recording-16: where the card stands now, read before the layout
-      // changes, so the layout effect below can glide it to its new place.
-      const was = topicRef.current?.getBoundingClientRect();
-      flipFrom.current = was ? { top: was.top, height: was.height } : null;
-      setPhase("recording");
-      // The next take gets its own think time.
-      thoughtRef.current = false;
-      // A tester on consent version 3 (a no-op for everyone else).
+      happens("opened", { go });
       takeStartedAt.current = Date.now();
       /* Where it is spoken, for a take kept when the screen is left (#551):
          by then the address is already the next screen's. */
       takeHref.current = `${window.location.pathname}${window.location.search}`;
+      // A tester on consent version 3 (a no-op for everyone else).
       testerRecord("record_start", { video: captureModeRef.current === "voice_video" });
     } catch (e) {
+      const { does } = happens("refused", { go });
       // Let go of whatever this start opened before it threw (#412).
       if (opened.stream && recRef.current?.stream === opened.stream) {
         try {
-          recRef.current.recorder.onstop = null;
           if (recRef.current.recorder.state !== "inactive") recRef.current.recorder.stop();
           if (recRef.current.videoRecorder && recRef.current.videoRecorder.state !== "inactive") recRef.current.videoRecorder.stop();
         } catch {}
@@ -1927,8 +1994,8 @@ function RepScreen() {
         opened.stream?.getTracks().forEach((t) => t.stop());
         void opened.ctx?.close().catch(() => {});
       }
-      // Refused for a recording the screen has already left.
-      if (lessonKeyRef.current !== key) return;
+      // Refused after it was called off: nobody is there to be told, or buzzed.
+      if (does !== "block") return;
       // A refusal and a missing device get the dedicated explainer
       // (browser-specific steps, a re-check button) rather than a
       // sentence and a shrug.
@@ -1948,46 +2015,89 @@ function RepScreen() {
       haptic("error");
       setPhase("error");
     } finally {
-      startingRef.current = false;
+      if (takeState.current.go === go) setOpening(null);
     }
-  }, [stopRep, teardown]);
+  }, [happens, teardown]);
 
-  /**
-   * Start over (#407, Vincent: "I clicked record by accident"). The take
-   * in progress is thrown away on the phone: nothing is sent or stored,
-   * no hourly slot is spent, and Record is back for a fresh start.
-   */
-  const discardTake = useCallback(() => {
+  /* What is done about it, whatever happened: the one place a take starts, waits, stops or goes. */
+  doing.current = (what, { go, lost: where = null } = {}) => {
     const r = recRef.current;
-    if (!r || phaseRef.current !== "recording") return;
-    // Claimed first, so the recorder's own stop event finds nothing to score.
-    phaseRef.current = "idle";
-    try {
-      r.recorder.onstop = null;
-      if (r.recorder.state !== "inactive") r.recorder.stop();
-    } catch {}
-    try {
-      if (r.videoRecorder && r.videoRecorder.state !== "inactive") r.videoRecorder.stop();
-    } catch {}
-    teardown();
-    // A thrown-away take still ends for tester collection: without the
-    // stop, every Start over read as a page that died mid-take (#412).
-    testerRecord("record_stop", {
-      discarded: true,
-      seconds: ranFor(takeStartedAt.current),
-    });
-    setCutIn(null);
-    setPoseFrames(null);
-    setRing("ok");
-    setSeconds(0);
-    meterLevel.current = 0;
-    meterPeak.current = 0;
-    meterFloor.current = 1;
-    setPhase("idle");
-  }, [teardown]);
+    const cfg = configRef.current;
+    const kind = kindOf(cfg);
+    const said = r ? spoken(r) : 0;
+    const step = takeNext(takeState.current, what, {
+      said,
+      ...kind,
+      /* DECISIONS #35: opt-in think time before the clock. A question held back until Record
+         (Interview, levels 2 and 3) is the level's whole condition: no think time in front of it. */
+      thinks: what === "record" && !cfg.revealOnRecord && readPrefs().frameStep,
+    }, go);
+    takeState.current = step.state;
+    /** the sheet, if one is up, has nothing left to ask and goes down by itself */
+    const settle = () => setAsked((a) => (a ? { ...a, settled: true } : a));
+    switch (step.does) {
+      case "think":
+        setFrameLeft(FRAME_SECONDS);
+        setPhase("frame");
+        break;
+      case "open":
+        void startRep();
+        break;
+      case "begin":
+        setPhase("recording");
+        break;
+      case "shut":
+        teardown();
+        setOpening(null);
+        break;
+      case "hold":
+      case "ask":
+        if (!r) break;
+        if (step.does === "hold") hold(r);
+        setAsked({ about: step.state.at === "leaving" ? "leave" : "over", seconds: said, ...reached(r.envelope, goalRef.current, prizeRef.current) });
+        break;
+      case "goOn":
+        if (r) goOn(r);
+        break;
+      case "score":
+        settle();
+        if (r) void stopRep(r, what === "stop" ? "you" : what === "cap" ? "clock" : null, where);
+        break;
+      case "short":
+        /*
+         * Stopped before there was anything to hear (#406): a tap on Record
+         * by mistake, or a mic that never started. Nothing is sent, so no
+         * slot is spent on it, and it is not an error: the ready screen stays as it was,
+         * and where the clock is it says how long it ran and the one bar a
+         * score has. The next Record clears it.
+         */
+        if (r) cut(r, null);
+        pendingRef.current = null;
+        haptic("warning");
+        clear();
+        setJustNow(tooShort(said));
+        break;
+      case "keep":
+      case "drop":
+        if (!r) break;
+        if (step.does === "keep") keepLeft(r);
+        cut(r, { discarded: true });
+        if (step.state.at === "gone") break;
+        /* Leave: the sheet stands, and what is under it, until the page has gone. */
+        if (what === "yes" && step.leaves) {
+          setAsked((a) => (a ? { ...a, left: true } : a));
+          break;
+        }
+        settle();
+        clear();
+        if (what === "lost") setJustNow(lostAsked({ seconds: said, ...kind }));
+        break;
+    }
+    return step;
+  };
 
   /**
-   * Retake — same prompt, clean slate. The rep that just happened is
+   * Retake — same prompt, clean slate. The recording that just happened is
    * already stored and still counts; this is another attempt at the
    * same thing, not an undo.
    */
@@ -1996,11 +2106,8 @@ function RepScreen() {
     setResult(null);
     setBests([]);
     setLevelUp(null);
-    setRewardsIn(false);
     setRulesNoteNow(null);
-    setClosing(null);
     // A streak's moment still owed stays owed (#480): the retake's exit plays it.
-    setEarnedNow(false);
     setWalkRows(null);
     // The coin belongs to the take that earned it: the retake's score
     // step showed "+1" until its own coin read came back, or for good
@@ -2022,45 +2129,15 @@ function RepScreen() {
     window.scrollTo({ top: 0 });
   }, []);
 
-  /** Frame step (DECISIONS #35): opt-in think time before the clock. */
-  const begin = useCallback(() => {
-    // A question held back until Record (Interview, levels 2 and 3) is
-    // the level's whole condition: no think time in front of it.
-    if (
-      !configRef.current.revealOnRecord &&
-      thinksFirst(readPrefs().frameStep, thoughtRef.current)
-    ) {
-      setFrameLeft(FRAME_SECONDS);
-      setPhase("frame");
-    } else {
-      void startRep();
-    }
-  }, [startRep]);
-
   useEffect(() => {
     if (lessonKeyRef.current === lessonKey) return;
     lessonKeyRef.current = lessonKey;
     // A take still in progress belongs to the recording the person left
-    // (a browser back mid-take): discard it, the way leaving the screen
+    // (a browser back mid-take): it is let go, the way leaving the screen
     // does, so the mic is never on behind a Record button.
-    const r = recRef.current;
-    if (r) {
-      // A take already stopping sent its own stop; a live one is thrown
-      // away, or kept past half a practice (#551).
-      const live = phaseRef.current === "recording";
-      if (live) keepLeft(r);
-      try {
-        r.recorder.stop();
-        r.videoRecorder?.stop();
-      } catch {}
-      teardown();
-      if (live) {
-        testerRecord("record_stop", {
-          discarded: true,
-          seconds: ranFor(takeStartedAt.current),
-        });
-      }
-    }
+    happens("moved");
+    configRef.current = config;
+    setAsked(null);
     // The last recording's refused mic, failed upload and spent think
     // time are not this one's: a refusal left the next recording an idle
     // screen with no Record button and no help.
@@ -2069,17 +2146,13 @@ function RepScreen() {
     setJustNow(null);
     setLost(null);
     pendingRef.current = null;
-    thoughtRef.current = false;
     setCutIn(null);
     setRepCount((n) => baselineRef.current?.count ?? n);
     setResult(null);
     setPresence(null);
     setBests([]);
     setLevelUp(null);
-    setRewardsIn(false);
     setRulesNoteNow(null);
-    setClosing(null);
-    setEarnedNow(false);
     setWalkRows(null);
     setCoined(0);
     setSeconds(0);
@@ -2096,43 +2169,15 @@ function RepScreen() {
     });
     setPhase("idle");
     window.scrollTo({ top: 0 });
-  }, [lessonKey, teardown]);
+  }, [lessonKey, config, happens]);
 
-  /*
-   * recording-16 (DESIGN.md: nothing teleports). On Record the topic
-   * card loses the idle screen's headroom and centring and steps its
-   * type down, so it used to cut about 100px up the screen in one
-   * frame. FLIP: the top was read just before the phase changed; read
-   * it again now, after layout and before paint, put the card back where
-   * it was with a transform, and let the base spring bring it home.
-   * Reduced motion lands it at once.
-   */
+  /* Nothing teleports (DESIGN.md, 8): the line and Demos go from the recorder
+     to the wait, and from there to whatever came of it, each time from exactly
+     where they were. The score's builder takes them on the same way. */
   useLayoutEffect(() => {
-    const from = flipFrom.current;
-    flipFrom.current = null;
-    const el = topicRef.current;
-    if (phase !== "recording" || from === null || !el) return;
-    const now = el.getBoundingClientRect();
-    const offset = from.top - now.top;
-    /* D50: the idle card is tall, like Today's, and the live one is
-       shrunk at the top, so the card's own height travels with it on
-       the same spring, from what it was to what it is. */
-    const card = el.firstElementChild as HTMLElement | null;
-    if (card && Math.abs(from.height - now.height) >= 1 && !prefersReducedMotion()) {
-      card.animate([{ height: `${from.height}px` }, { height: `${now.height}px` }], {
-        duration: springMs(SPRING.base),
-        easing: springEasing(SPRING.base),
-      });
-    }
-    if (Math.abs(offset) < 1) return;
-    void animateSpring(el, {
-      from: offset,
-      to: 0,
-      spring: SPRING.base,
-      reduced: prefersReducedMotion(),
-    }).then(() => {
-      el.style.transform = "";
-    });
+    if (phase !== "analyzing" && phase !== "outcome") return;
+    comeFrom("line", takeRow.current);
+    comeFrom("him", (perch.current?.querySelector(".demos") as HTMLElement | null) ?? null);
   }, [phase]);
 
   // Frame countdown
@@ -2141,7 +2186,7 @@ function RepScreen() {
     const t = setInterval(() => {
       setFrameLeft((s) => {
         if (s <= 1) {
-          thoughtRef.current = true;
+          happens("thought");
           setPhase("idle");
           return 0;
         }
@@ -2157,30 +2202,24 @@ function RepScreen() {
   }, [phase, frameLeft]);
 
   /**
-   * How long the ring has been clean, in seconds.
-   *
-   * This is the screen's active indicator of *success*, and it exists
-   * because the rep screen only ever spoke up to complain: the ring went
-   * amber on a slouch and said nothing at all when you were holding it
-   * together, which teaches you what failure looks like and nothing
-   * about what to keep doing.
-   *
-   * Resetting to zero on any nudge is the point — losing a run you were
-   * accumulating is a stronger, quieter signal than a warning colour,
-   * and it's the same mechanic as the streak one screen up.
+   * How long nothing has slipped, in seconds: the one thing the camera says when it
+   * is going well, so it does not only speak up to complain. A slip starts it again.
    */
   useEffect(() => {
     if (phase !== "recording" || captureMode !== "voice_video" || ring !== "ok") {
       setHeldS(0);
       return;
     }
-    const from = Date.now();
-    const t = setInterval(
-      () => setHeldS(Math.floor((Date.now() - from) / 1000)),
-      250
-    );
+    /* on the take's own clock, which stands still under a sheet */
+    const now = () => (recRef.current ? ran(recRef.current) : 0);
+    let from = now();
+    const t = setInterval(() => {
+      /* Nobody in the picture is not somebody holding still: it used to count an empty chair. */
+      if (!poseFrames?.at(-1)?.nose) from = now();
+      setHeldS(Math.floor((now() - from) / 1000));
+    }, 250);
     return () => clearInterval(t);
-  }, [phase, captureMode, ring]);
+  }, [phase, captureMode, ring, poseFrames]);
 
   /* Timer + hard cap (the level's clock), read off the take's own clock
      (games review, finding 1): the seconds on screen, the cap's stop and
@@ -2192,64 +2231,31 @@ function RepScreen() {
     const t = setInterval(() => {
       const r = recRef.current;
       if (!r) return;
-      const s = Math.max(0, Math.floor((performance.now() - r.clock.startedAt) / 1000));
+      const s = Math.floor(ran(r) / 1000);
       setSeconds(Math.min(s, cap));
-      if (s >= cap) void stopRep("clock");
+      /* one that does not wait goes on under the sheet, and the sheet says so */
+      if (r.heldAt === null) setAsked((a) => (a && !a.settled && Math.floor(a.seconds) !== s ? { ...a, seconds: s, ...reached(r.envelope, goalRef.current, prizeRef.current) } : a));
+      if (s >= cap) happens("cap");
     }, 100);
     return () => clearInterval(t);
-  }, [phase, stopRep, config.maxSeconds]);
+  }, [phase, happens, config.maxSeconds]);
 
   /*
    * The clock is the game (F4). Speed rush's digits pop once a second
-   * through its last five, 1.06 back to 1 on the snappy spring, under
-   * the terracotta its last ten already wear. Visual only: the mic is
-   * hot, so nothing ticks. Reduced motion and lite keep them still.
+   * through its last five. Seen only: the mic is hot, so nothing ticks.
    */
-  const clockRef = useRef<HTMLSpanElement | null>(null);
   useEffect(() => {
     if (phase !== "recording" || gameId !== "rush") return;
     const left = config.maxSeconds - seconds;
-    const el = clockRef.current;
-    if (left < 1 || left > 5 || !el || prefersReducedMotion()) return;
-    el.animate([{ transform: "scale(1.06)" }, { transform: "scale(1)" }], {
-      duration: springMs(SPRING.snappy),
-      easing: springEasing(SPRING.snappy),
-    });
+    if (left < 1 || left > 5 || still()) return;
+    document.querySelector("[data-clock]")?.animate([{ transform: "scale(1.08)" }, { transform: "none" }], { duration: 215, easing: "ease-out" });
   }, [phase, gameId, seconds, config.maxSeconds]);
 
-  // Cleanup on unmount
+  /* The screen has gone, and the mic with it, whatever it was doing. React does this once more than it happens in development, and then nobody has left. */
   useEffect(() => {
-    return () => {
-      const r = recRef.current;
-      // Let go first, so the recorder's own stop event (startRep) reads
-      // a discarded take, not one to score after the screen is gone.
-      recRef.current = null;
-      if (r) {
-        // Not stopped by Stop yet: the take is thrown away, and tester
-        // collection hears that rather than a take that died.
-        if (phaseRef.current === "recording") {
-          testerRecord("record_stop", {
-            discarded: true,
-            seconds: ranFor(takeStartedAt.current),
-          });
-          keepLeft(r);
-        }
-        try {
-          r.recorder.stop();
-          r.videoRecorder?.stop();
-        } catch {}
-        // The lost-mic listeners (#412) held this take's audio in memory
-        // until a reload.
-        r.offWatch?.();
-        cancelAnimationFrame(r.raf);
-        if (r.interruptTimer) clearTimeout(r.interruptTimer);
-        r.sampler?.stop();
-        r.crowd?.stop();
-        r.stream.getTracks().forEach((t) => t.stop());
-        void r.ctx.close().catch(() => {});
-      }
-    };
-  }, []);
+    if (takeState.current.at === "gone") takeState.current = { ...TAKE_START, go: takeState.current.go };
+    return () => { happens("left"); };
+  }, [happens]);
 
   // The local clip is the one artefact that could outlive the screen.
   // Revoking it on unmount is what makes "leave and it's gone" true.
@@ -2272,14 +2278,12 @@ function RepScreen() {
           config={config}
           bests={bests}
           levelUp={levelUp}
-          rewardsIn={rewardsIn}
           rulesNote={rulesNoteNow}
-          closing={closing}
-          earned={earnedNow}
           presence={presence}
           tester={tester}
           resultKey={resultKey}
           wave={scoringWave}
+          gold={stoodAt?.gold}
           clipUrl={clipUrl}
           audioUrl={audioUrl}
           premium={premium}
@@ -2290,18 +2294,19 @@ function RepScreen() {
           first={firstNow}
           plateau={plateauNow}
           anonymous={anon}
-          repCountBefore={repCount}
+          repCountBefore={onRecord}
           line={config.kind === "boss" ? null : lineBefore}
           takesBefore={takesBefore}
           streakNow={streakNow}
           repair={repairNow}
           repsNow={repsNow}
           spineNow={spineNow}
+          settled={settled}
           firstToday={firstScoredToday(baselineRef.current)}
           cueBefore={carried.state}
           onCue={carried.save}
           say={sayData}
-          /* The swap the glance just proved is heard on this screen too:
+          /* The swap the results just proved is heard on this screen too:
              its next take (Retake, Practice 2 of 3, the next lesson) proves
              from this read, and never proves the same swap twice (#509 review). */
           onHeard={(swap) => setSayData((d) => (d ? { ...d, states: heardIn(d.states, swap) } : d))}
@@ -2312,13 +2317,13 @@ function RepScreen() {
           onUpgrade={setPaywall}
           onRetake={retake}
           lost={lost}
+          support={supporting}
         />
+        {support}
         {paywall && (
           <Paywall
-            reason={paywall.reason}
-            headline={paywall.headline}
-            taste={paywall.taste}
-            // The debrief lives only in this page's memory, so the way
+            {...paywall}
+            // The results live only in this page's memory, so the way
             // back from the account doors or Checkout is the stored
             // recording (which reopens the sheet), or You before it is
             // stored. Never this live /rep address: it lands on an
@@ -2336,100 +2341,18 @@ function RepScreen() {
     );
   }
 
-  const capLabel = fmt(config.maxSeconds);
-  const promptHidden = config.hidePrompt && phase !== "idle";
-  /* Which string is the TOPIC and which the line over the tiles
-     (lib/rep-config.ts `recordingText`, held by its tests). */
-  const { topic: topicText, heading } = recordingText(config);
-  /* The boss's prompt carries a scoring rule after its first sentence
-     ("wrong claims cost more"). It is not cut: it shows as a tactic
-     face under the line, sentence on tap, because the score may not
-     mark down something the screen never said (review, 25 Sep). */
-  const bossParts = config.kind === "boss" ? splitPrompt(config.prompt) : null;
-  const doLine = bossParts?.line ?? heading;
-  const doRule = bossParts?.rule ?? null;
-  /*
-   * Ready (#431): the day's first take, opened from Today's Start or
-   * the reminder on a day not yet spoken. The screen is the topic, its
-   * one tactic (the one Today's card used to print) and Record: the
-   * practice's title under the topic was a second headline, and tactics
-   * two and three still come as the live tips once the clock runs
-   * (#129). Nothing records by itself and the mic is asked for only by
-   * Record (#135). A second take, a game and the boss keep the full
-   * screen.
-   */
-  const ready =
-    searchParams.get("ready") === "1" && !game && config.kind !== "boss" && config.tips.length > 0;
-  /*
-   * The one line under Record (lib/rep-screen.ts underRecord): what just
-   * happened, the repair, the day's scored recordings (the allowance
-   * meter, the premium-states plan S1: from the last reply for this
-   * account and day, else today's rows in this screen's own read), the
-   * milestone. The meter only on the idle recorder of a plan read as
-   * free, never on the ready screen; while the plan is read the slot
-   * stays empty rather than flip.
-   */
-  const usedToday = scoredUsedToday({ entry: scoredLeft, uid: scoredFor, now: new Date(), rows: repsRead });
-  const underRecordLine = underRecord({ justNow, cue: anticipate, used: usedToday, plan, premium, ready });
-  /*
-   * The warm-up (#477, plan section 9, idea 2): on the day's first take,
-   * the cue carried from an earlier day and not yet answered, rehearsed
-   * alone in the tactic's slot before Record. Skip trades the two slots
-   * on the base spring and keeps it away for the rest of the day.
-   */
-  const cueToday = cueDay(new Date());
-  const warmCue = ready ? warmsUp(carried.state, cueToday) : null;
-  const warmOpen = !!warmCue && !warmupGone;
-  const skipWarm = () => {
-    skipWarmup(cueToday);
-    setWarmupMoving(true);
-    setWarmupGone(true);
-    setTimeout(() => setWarmupMoving(false), springMs(SPRING.base));
-    requestAnimationFrame(() => tacticSlot.current?.querySelector<HTMLButtonElement>("button")?.focus({ preventScroll: true }));
-  };
-  /*
-   * A tip yields to a live nudge: the nudge is about this second of this
-   * rep, the tip is general advice, and stacking them means neither gets
-   * read. `seconds` already ticks once a second, so this recomputes at
-   * exactly the rate it needs to and no faster.
-   */
-  /* And to Demos (F1): from a second before he may cut in to 3.5s after
-     he did, so his line and a tip never share the screen. Speed rush
-     keeps one tip, the closing line (F4). */
-  const cutPlan = phase === "recording" ? (recRef.current?.cutPlan ?? []) : [];
-  const liveTip =
-    ring === "ok" && !yieldsToCutIn(seconds, cutPlan)
-      ? liveTipAt(seconds, config.maxSeconds, captureMode === "voice_video", liveTipsFor(game?.id))
-      : null;
-  /* Interview at levels 2 and 3 (M2): the question stays on the card's
-     back until Record, then arrives with the card's own glide. */
-  const questionHidden = config.revealOnRecord && phase !== "recording";
-  /* "Q&A, level 2": one idea, the game at its level; level 1 is the game. */
-  const cardEyebrow =
-    game && level !== null && level > 1 ? `${game.name}, level ${level}` : eyebrowOf(config.unit);
-  const gameBestLine = bestLine(gameBestBefore);
-  const gameBestParts = bestParts(gameBestBefore);
-  /* Mods stacked on a game beyond the ones it stages: still named. */
-  const gameExtras =
-    game && level !== null
-      ? config.mods.filter((m) => !gameModIds(game, level).includes(m.id))
-      : [];
-  /* Interview's window on the ring (F4): 1:00 to the clock's end, a
-     picture tone the sweep runs into. */
-  const ringWindow =
-    game?.id === "interview" && config.maxSeconds > INTERVIEW_WINDOW[0]
-      ? INTERVIEW_WINDOW[0] / config.maxSeconds
-      : null;
-
   /*
    * Where this recording came FROM, if anywhere (#258). A lesson sends
    * somebody out here and needs them back on its own last screen,
    * because the change it is about to show them is the whole lesson.
    * Same-origin paths only: a `back` that could point off the app would
-   * be an open redirect wearing a query string.
+   * be an open redirect wearing a query string. Their very first goes home.
+   * Whoever goes there from this screen goes without a number: the results
+   * read the address for themselves.
    */
-  const backTo = safeBack(searchParams.get("back"));
-  const backHref = backTo ?? defaultBack(config);
+  const backHref = first ? "/" : withoutDone(safeBack(searchParams.get("back")) ?? defaultBack(config));
+  const placeBack = backLabel(backHref);
+  const backName = placeBack === "Back" ? "Back" : `Back to ${placeBack}`;
 
   /* A moment still owed when the recorder is left from its idle screen
      (Practice 2 of 3 or Retake, then the way back without a take): it
@@ -2444,16 +2367,55 @@ function RepScreen() {
       />
     );
   }
+
+  /** Off this screen: back a step where the screen under it is the one it goes to (lib/back.ts), so that one is found as it was left. */
+  const go = () => (backRetraces(backHref) ? goBack() : router.push(backHref));
+  const leave = () => (owedMoment ? setIdleExit(backHref) : go());
+  /* The cross and Not now. With nothing said there is nothing to ask about; with something said they are asked. */
+  const wayOut = () => { if (!happens("cross").leaves) return; if (backHref === "/") crossTo("/"); leave(); };
+  /* The second key of the sheet: Leave, or Start over. */
+  const yes = () => { if (happens("yes").leaves) leave(); };
+
+  const live = phase === "recording";
+  const video = captureMode === "voice_video" && !first;
   /*
-   * recording-3: while the mic is hot (and while its take is being
-   * scored) Stop is the only control. Leaving would unmount the
-   * recorder without scoring or saving the take. The row keeps its 44px
-   * so the card does not jump twice, and `inert` takes it out of the
-   * tab order and the accessibility tree along with the pointer.
+   * Ready (#431): the day's first take, opened from Today or the reminder on a
+   * day not yet spoken. The cue carried from an earlier day and not answered
+   * yet (#477) is what this one is for, and it can be tried once first. A
+   * second take, a game and the boss have their own.
    */
-  const micHot = phase === "recording" || phase === "analyzing";
+  const ready = searchParams.get("ready") === "1" && !game && config.kind !== "boss" && config.tips.length > 0;
+  const cueToday = cueDay(new Date());
+  const warmCue = ready && !first ? warmsUp(carried.state, cueToday) : null;
+  const skipWarm = () => {
+    skipWarmup(cueToday);
+    setWarmupGone(true);
+    keyEl.current?.focus({ preventScroll: true });
+  };
+  const ask = askOf(config, warmCue);
+  /* A question kept back until Record (Interview, levels 2 and 3), and a topic
+     that goes when they start (no notes): the condition is the whole point, so
+     the place it stood says where it is. */
+  const topicNow = live && config.hidePrompt ? "From memory now" : !live && config.revealOnRecord ? "The question comes when you press Record" : ask.topic;
+
+  /* A tip yields to a nudge about this second, and to Demos: from a second
+     before he may cut in until his line is gone (F1). */
+  const cutPlan = live ? (recRef.current?.cutPlan ?? []) : [];
+  const tipNow =
+    live && ring === "ok" && !yieldsToCutIn(seconds, cutPlan)
+      ? liveTipAt(seconds, goal, video, liveTipsFor({ game: game?.id, tips: config.tips }))
+      : null;
+  const tip = live
+    ? liveSays({ seconds, goal, cap: config.maxSeconds, nudge: video && ring !== "ok" ? ringNote(ring) : null, tip: tipNow, line: config.kind === "boss" ? (config.tips[0] ?? ask.tip) : ask.tip })
+    : [ask.tip, ask.also].filter(Boolean).join(" ");
+
+  /* Today's scored recordings, on a plan read as free: from the last reply for
+     this account and day, else today's rows in this screen's own read. */
+  const usedToday = scoredUsedToday({ entry: scoredLeft, uid: scoredFor, now: new Date(), rows: repsRead });
+  const counted = !first && plan === false && !premium && usedToday !== null;
+
   /*
-   * The scoring wait's one line (F7): when Demos cut in, or who stopped
+   * The scoring wait's one fact (F7): when Demos cut in, or who stopped
    * the clock, as this screen saw it at Stop. A take it did not stop, or
    * one the phone stopped hearing before the cap, says nothing it cannot
    * trace.
@@ -2483,24 +2445,28 @@ function RepScreen() {
           tries: failure.tries,
           now: failure.at,
           seconds,
-          leave: { href: backHref, label: backLabel(backHref) },
+          leave: { href: backHref, label: placeBack },
           email: heldEmail.current,
           clock: clockLabel,
           held: failure.held,
         })
       : null;
+  /* One nobody will ever score is not kept, so there is nothing to look after:
+     it is the recorder again, and what happened is said where the minute is. */
+  const lostOne = outcome && !outcome.kept ? outcome : null;
+  const keptOne = outcome?.kept ? outcome : null;
   /*
    * Record a new one: back to the ready screen; the kept take stays in
-   * the outbox and sends itself, and the line under Record says so (the
-   * review: a new take left the first to spend a scored recording without
-   * a word). Offered only for a take the outbox holds (lib/take-outcome.ts).
+   * the outbox and sends itself, and the screen says so (the review: a new
+   * take left the first to spend a scored recording without a word).
+   * Offered only for a take the outbox holds (lib/take-outcome.ts).
    */
   const recordNew = () => {
     pendingRef.current = null;
     setFailure(null);
     setJustNow(FIRST_STILL_SENDS);
+    setSeconds(0);
     setPhase("idle");
-    window.scrollTo({ top: 0 });
   };
   /*
    * Delete this take (the review: nothing in the flow could be taken
@@ -2511,780 +2477,214 @@ function RepScreen() {
   const deleteTake = () => {
     const pending = pendingRef.current;
     const was = failure;
+    const ran = seconds;
     const rep = heldRepRef.current;
     if (pending?.outboxId) void outboxDelete(pending.outboxId);
     pendingRef.current = null;
     heldRepRef.current = null;
     setFailure(null);
     setJustNow(null);
+    setSeconds(0);
     setPhase("idle");
-    window.scrollTo({ top: 0 });
     setUndoTake({
       key: Date.now(),
       undo: () => {
         setUndoTake(null);
+        const { go } = takeState.current;
         void (async () => {
           const back = rep ? await outboxPut(rep) : false;
           // A take started since is this screen's now; the one put back waits on Today.
-          if (startingRef.current || recRef.current || phaseRef.current !== "idle" || !pending || !was) return;
+          if (takeState.current.at !== "idle" || takeState.current.go !== go || !pending || !was) return;
           heldRepRef.current = back ? rep : null;
           pendingRef.current = { form: pending.form, outboxId: back && rep ? rep.id : null };
           setTakeHeld(back);
+          setSeconds(ran);
           setFailure({ ...was, held: back });
+          if (back && rep) waitOn(rep.id, lessonKey);
           setPhase("outcome");
         })();
       },
     });
   };
-  /* The outcome's one tap: ink when it can work now, the waiting shape (DISABLED_CLASS) with its time when not. */
-  const outcomeTap = (o: TakeOutcome) => {
-    const t = o.tap;
-    if (t.disabled) {
-      return (
-        <button type="button" data-take-tap="" aria-disabled="true" aria-label={t.ariaLabel} className={WAITING_TAP_CLASS}>
-          {t.label}
-        </button>
-      );
-    }
-    if (t.kind === "go") {
-      return (
-        <Link data-take-tap="" href={t.href ?? "/"} className={PRIMARY}>
-          {t.label}
-        </Link>
-      );
-    }
-    const go =
-      t.kind === "send"
-        ? resend
-        : t.kind === "agree"
-          ? () => void askAiConsent("recorder").then((yes) => yes && resend())
-          : locked && game
-            ? () => setPaywall({ reason: game.name })
-            : () => begin();
-    return (
-      <button type="button" data-take-tap="" onClick={go} className={PRIMARY}>
-        {t.label}
-        <TapTick moment="primary" />
-      </button>
-    );
+  const onTap = (t: TakeTap) => {
+    if (t.kind === "send") resend();
+    else if (t.kind === "agree") void askAiConsent("recorder").then((yes) => yes && resend());
   };
+  const onLink = (l: TakeLink) => (l.kind === "record" ? recordNew() : deleteTake());
+
+  /* Record. A Premium game this account cannot play today opens the way to it instead. */
+  const press = () => (locked && game ? setPaywall(premiumAsk(game, new Date())) : happens("record"));
+  /* The mic refused or missing: what to do about it stands where the minute is, and pressing Record is the check. */
+  const blocked = phase === "error" ? micBlock : null;
+  const about: AboutMinute | null = justNow ?? (lostOne ? { title: lostOne.title, line: lostOne.body } : null);
+  const heardNothing = lostOne?.cause === "unheard";
+  const mail = lostOne?.links.find((l) => l.kind === "email");
+  const over = overRecord({
+    waiting: opening && slow ? opening : null,
+    locked: locked && game ? game.name : null,
+    blocked: !!blocked,
+    online,
+    noVideo: poseLoadFailed && !first,
+    video,
+    news: repCount === 0 && !first,
+    inApp,
+    crowdNoise: config.crowdNoise,
+    repair: repairOpen,
+    left: counted ? DAILY_GRANT - usedToday : null,
+    best: bestLine(gameBestBefore),
+  });
+
+  /* Whatever else could stand in either place keeps its room, so nothing moves when it does. */
+  const readyTip = [ask.tip, ask.also].filter(Boolean).join(" ");
+  const topic = (
+    <Topic
+      tip={tip}
+      boss={!!config.topic}
+      long={config.topic ? longTopic(config.topic.title) : undefined}
+      quiet={topicNow !== ask.topic}
+      room={[ask.topic]}
+      tipRoom={tipRooms(readyTip, goal, config.maxSeconds)}
+    >
+      {topicNow}
+    </Topic>
+  );
+  const reading = phase === "analyzing" || finding;
 
   return (
-    <main
-      className={`relative isolate flex min-h-dvh flex-col px-4 pt-[var(--safe-t)] ${
-        /* The kept take's shelf is the foot (FooterShelf, its own inset). */
-        phase === "outcome" ? "" : "pb-8 max-[359px]:pb-5"
-      } ${
-        /* A game's idle screen carries two more rows (the level, the
-           best): on a phone under 700pt tall (375x667) the rhythm steps
-           in so Record stays on the first screen. Every practice takes
-           the same steps on a layout under 360 wide, which is what an
-           iPhone lays out once its text size is followed (#451: 390x844
-           two steps up is 320x692): the instruction and the tactics run
-           a line deeper each there, on a screen that is shorter too.
-           The 700pt steps stop at 600: under it (320x568) a game takes
-           the idle stack's own savings and a foot of 12 (the psych
-           review: the 700 rule had outranked them, and the line under
-           Record ran off the first screen). */
-        game ? "[@media(min-height:601px)_and_(max-height:700px)]:pb-5 [@media(max-height:600px)]:pb-3" : ""
-      }`}
-    >
-      {/* D50: the ground is the plain ground. The amber glow under
-          Record and the amber card over it broke the day's colour at
-          the one moment it should carry: the card wears the practice's
-          family now, and Record is the screen's one warm thing. */}
-      {/* While the mic is hot the way back holds its row, so nothing
-          moves; under 600pt tall (320x568) the row folds away instead,
-          so Stop and Start over stand on the first screen (#412). */}
-      <div
-        className={`flex self-start ${
-          micHot ? "invisible pointer-events-none [@media(max-height:600px)]:h-0 [@media(max-height:600px)]:overflow-hidden" : ""
-        }`}
-        aria-hidden={micHot || undefined}
-        inert={micHot || undefined}
-        /* A streak's moment still owed (#480) stops the way back for its
-           screen first; Continue then goes where the back was going. */
-        onClickCapture={(e) => {
-          if (!owedMoment) return;
-          e.preventDefault();
-          e.stopPropagation();
-          setIdleExit(backHref);
-        }}
-      >
-        <BackLink href={backHref} label={backLabel(backHref)} className="" />
-      </div>
-      {/*
-       * The topic is the hero (feedback round, 25 Sep). A first-time
-       * user in the audience read the old screen, an eyebrow, a name, a
-       * grey paragraph and three numbered sentences, as a document she
-       * would not read. Now: what you will talk about, big, on a colour
-       * ground with Demos on its corner; the one line of what to do; the
-       * tactics as three tiles you take in by looking, each opening its
-       * full sentence on a tap. The tactics still yield to the live tips
-       * once the clock runs, because you cannot read and speak at once.
-       * The card leaves for the scoring wait, which has its own stage.
-       */}
-      {/* On idle the topic block takes the free height and centres in
-          it, so the screen is the card, the tiles and the tap, not the
-          tiles and then a hole above the tap (review, 25 Sep). Demos no
-          longer stands on the card (D50): he arrives as the listener.
-          From 601 to 700pt tall (375x667) every recorder takes the
-          game's 16 here, not only a game: the allowance meter's two
-          lines at the cap stand under Record on the first screen. */}
-      <div
-        className={
-          phase === "idle"
-            ? "flex flex-1 flex-col justify-center pb-8 max-[359px]:pb-4 [@media(max-height:600px)]:pb-2 [@media(min-height:601px)_and_(max-height:700px)]:pb-4"
-            : ""
-        }
-      >
-      {phase !== "analyzing" && phase !== "outcome" && (
-        /* Idle, the card takes the column's free height, 168 to 300, so a
-           practice with more under it (the boss's tactic line) gets a
-           shorter card rather than a screen that scrolls Record's caption
-           off the bottom. Under 600pt tall (320x568), and under 360 wide
-           (a followed text size, #451), it may be as short as its words,
-           so Record rises into view (F12). */
-        <div
-          ref={topicRef}
-          /* A best's plaque below takes its room from this card's free
-             height on a short phone (globals.css, .best-plaque). */
-          data-best-room={phase === "idle" && gameBestParts ? "true" : undefined}
-          className={
-            phase === "idle"
-              ? `mt-4 flex ${
-                  /* Ready (#431) has one line under the card, not a
-                     heading and three tiles, so the card takes the room
-                     (DESIGN 7: at 390x844 and 393x852 no band over 64,
-                     Record within 64 of the tactic) and fills it with
-                     Today's type and an object at Today's size (#430
-                     review: at 440 with the recorder's 26px and a 112px
-                     object it was 260px of blank colour). */
-                  /* Past 844 tall the cap grows with the phone (#565):
-                     at 430x932 a 300 card left 100pt over it and 97 under
-                     the tips, the column centring what it could not
-                     give; at 844 and under nothing moves. */
-                  ready
-                    ? "max-h-[clamp(480px,calc(100svh-364px),580px)]"
-                    : "max-h-[clamp(300px,calc(100svh-544px),400px)]"
-                } min-h-[168px] flex-1 flex-col max-[359px]:mt-2 max-[359px]:min-h-0 [@media(max-height:600px)]:min-h-0 ${game ? "[@media(max-height:700px)]:mt-2" : ""}`
-              : "mt-4"
-          }
-        >
-          <TopicCard
-            eyebrow={cardEyebrow}
-            topic={
-              promptHidden
-                ? "From memory now. That's the mod."
-                : questionHidden
-                  ? "Press Record to see the question."
-                  : topicText
-            }
-            family={family}
-            art={art}
-            compact={phase !== "idle"}
-            reveal={config.revealOnRecord}
-            display={ready}
+    <>
+      {/* `data-live` from the press on Record to the end of the take: nothing
+          anywhere in the app is felt while it is there (PressRoot.tsx). */}
+      <Flow data-live={live || opening ? "" : undefined}>
+        {reading ? (
+          <Reading
+            key={lessonKey}
+            levels={scoringWave}
+            seconds={seconds}
+            from={stoodAt}
+            boss={config.kind === "boss"}
+            wait={wait}
+            attempt={attempt}
+            /* A game round keeps its own fact; any other take whose mic
+               went before Stop says when (#412, the premium-states plan). */
+            fact={scoringFact ?? (lost ? micLostLine(lost) : null)}
+            cuts={waitTicks({ gameId, cutIns: waitNow?.cutIns ?? [] })}
+            leave={{ href: backHref, label: first ? "Go to Today" : backName }}
+            held={takeHeld}
+            row={takeRow}
+            perch={perch}
           />
-        </div>
-      )}
-
-      {phase === "idle" && (
-        /* Under 600pt tall (320x568) the stack steps in where it has air
-           to give: 4 over the instruction, 8 under the tiles, 8 inside
-           each tile (TipStrip) and 8 in the topic's head and foot
-           (TopicCard), so a two-line line under Record (the meter at its
-           cap, the repair's) stands whole on the first screen (the review of
-           build 5). The instruction steps to 17 there, and a game's
-           700pt steps stop at 600 so none of this is outranked (the
-           psych review: a game's stack, its level's row and a
-           three-line question, put Record itself under the first
-           screen, and the line 52px under it). */
-        <div className={`mt-6 max-[359px]:mt-4 [@media(max-height:600px)]:mt-3 ${game ? "[@media(min-height:601px)_and_(max-height:700px)]:mt-4" : ""}`}>
-          {/* recording-15: the instruction over the three tactics, a clear
-              step above their 14px labels rather than a fourth label. */}
-          {!ready && <h2 className="font-display text-lead font-bold [@media(max-height:600px)]:text-detail">{doLine}</h2>}
-          {/* The best at this level, once there is one (M4), as a plaque
-              (Timothy, 6 Nov: an important milestone). Its row opens on
-              the base spring once the ladder is read, so the tips glide
-              down rather than jump; no best, no row. */}
-          {game && (
-            <div className="best-slot" data-open={gameBestParts ? "true" : undefined}>
-              <div>
-                {gameBestParts && gameBestLine && (
-                  <BestPlaque
-                    parts={gameBestParts}
-                    label={gameBestLine}
-                    className="mt-4 [@media(max-height:700px)]:mt-2"
-                  />
-                )}
-              </div>
-            </div>
-          )}
-          {doRule && <TipLine tip={doRule} className="mt-2" />}
-          {ready && warmCue ? (
-            <>
-              <div
-                className="cue-slot"
-                data-open={warmOpen}
-                data-moving={warmupMoving || undefined}
-                aria-hidden={!warmOpen || undefined}
-                inert={!warmOpen || undefined}
-              >
-                <div>
-                  <CueWarmup cue={warmCue} onSkip={skipWarm} />
-                </div>
-              </div>
-              <div
-                ref={tacticSlot}
-                className="cue-slot"
-                data-open={!warmOpen}
-                data-moving={warmupMoving || undefined}
-                aria-hidden={warmOpen || undefined}
-                inert={warmOpen || undefined}
-              >
-                <div>
-                  <TipLine tip={config.tips[0]} />
-                </div>
-              </div>
-            </>
-          ) : ready ? (
-            <TipLine tip={config.tips[0]} />
-          ) : (
-            <TipStrip
-              tips={config.tips}
-              label={null}
-              className={`mt-3 max-[359px]:mt-2 ${game ? "[@media(max-height:700px)]:mt-2" : ""}`}
+        ) : keptOne ? (
+          <Kept outcome={keptOne} levels={scoringWave} seconds={seconds} gold={stoodAt?.gold} audioUrl={audioUrl} onLeave={leave} leaveLabel={backName} onTap={onTap} onLink={onLink} row={takeRow} perch={perch} />
+        ) : phase === "frame" ? (
+          <>
+            <FlowBar onClose={wayOut} label={backName} />
+            <Think topic={<Topic>{ask.topic}</Topic>} tips={config.tips} left={frameLeft} of={FRAME_SECONDS} notes={notes} onNotes={setNotes} />
+            <Foot>
+              {/* The think time's one tap: Record is not on this screen, so
+                  the start is. */}
+              <Key data-ready="" onClick={() => happens("ready")}>I’m ready</Key>
+            </Foot>
+          </>
+        ) : (
+          <>
+            {/* The way out stays while the mic is hot, because nothing is lost by it: the take waits while they are asked. */}
+            <FlowBar onClose={wayOut} label={live ? "Leave" : backName}>
+              {live || opening || blocked ? null
+                : game && level !== null ? <LevelKey level={level} open={ladder?.open ?? null} onChoose={() => setChoosing(true)} />
+                : counted ? <p data-allowance="" className="tip" style={{ fontSize: 16 }}>{scoredLeftToday(usedToday)}</p> : null}
+            </FlowBar>
+            {blocked ? (
+              <Blocked>
+                <PermissionHelp video={blocked.video} missing={blocked.missing} />
+              </Blocked>
+            ) : (
+              <>
+                {topic}
+                <Minute
+                  seconds={live ? seconds : 0}
+                  end={live ? Math.max(goal, seconds) : goal}
+                  goal={prize ? goal : null}
+                  mark={game?.id === "interview" && config.maxSeconds > INTERVIEW_WINDOW[0] ? INTERVIEW_WINDOW[0] : null}
+                  live={live}
+                  late={live && config.maxSeconds - seconds <= LATE_S}
+                  words={live ? null
+                    : undoTake ? <Undo key={undoTake.key} at="here" message={TAKE_DELETED} onUndo={undoTake.undo} onDone={() => setUndoTake((u) => (u?.key === undoTake.key ? null : u))} />
+                    : about ? (
+                      <Said title={about.title}>
+                        {about.line}
+                        {mail ? <>{" "}<a href={mail.href} className="text-link whitespace-nowrap">{mail.label}</a></> : null}
+                        {lostOne && audioUrl ? <span className="mt-2 flex"><PlayTake audioUrl={audioUrl} seconds={seconds}>{lostOne.play}</PlayTake></span> : null}
+                      </Said>
+                    )
+                    : warmCue && !warmupGone ? <Warmup cue={warmCue} onSkip={skipWarm} /> : null}
+                  cut={cutIn ? (video ? <CutInPill line={cutIn} /> : <CutIn line={cutIn} onTalk={setTalking} />) : null}
+                  self={<SelfView shown={live && video} frames={poseFrames} ring={ring} video={holdVideo} />}
+                  selfShown={live && video}
+                  holding={ring === "ok" && heldS >= HOLD_REVEAL_S ? heldS : 0}
+                  pose={heardNothing ? "think" : cutIn ? "speak" : "listen"}
+                  talking={!!cutIn && talking}
+                  him={him}
+                  line={rowEl}
+                  nothing={heardNothing ? Math.max(2, Math.min(SLOTS, Math.round((seconds / goal) * SLOTS))) : 0}
+                />
+              </>
+            )}
+            <RecordKey
+              keyRef={keyEl}
+              state={live ? "live" : opening ? "opening" : "ready"}
+              kind={live ? undefined : over.kind}
+              over={live ? overStop({ seconds, goal, cap: config.maxSeconds }) : over.privacy ? <>{over.text} <Link href="/privacy" className="text-link">Privacy</Link></> : over.text}
+              locked={locked && !!game}
+              onRecord={press}
+              onStop={() => happens("stop")}
+              /* Only where Video can be had (#431): on an iPhone and with Lite
+                 graphics every take is Voice (#412). */
+              beside={!live && !opening && !first && !blocked && poseReady === true
+                ? <CameraKey mode={captureMode} onChange={(m) => { setCaptureMode(m); writeCaptureMode(config.kind, m); }} />
+                : null}
             />
-          )}
-        </div>
-      )}
-
-      {/* A game's chip row is its level (M2): the opened levels, the
-          XP the level pays. While the clock runs the card's eyebrow
-          carries the level, so the row steps out. */}
-      {game && level !== null && phase === "idle" && (
-        <LevelControl
-          className="mt-3 [@media(min-height:601px)_and_(max-height:700px)]:mt-2 [@media(max-height:600px)]:mt-1"
-          level={level}
-          open={ladder?.open ?? null}
-          xp={config.xpMultiplier}
-          onChange={(n) => {
-            if (n !== level) router.replace(levelHref(n));
-          }}
+            {/* Start over never stands where Record was (#407), and is a new key, so a double tap on Record cannot throw a take away. */}
+            {live ? <UnderKey name="over" onClick={() => happens("over")}>Start over</UnderKey> : <UnderKey name="not-now" onClick={wayOut}>Not now</UnderKey>}
+          </>
+        )}
+        {/* His line, said once to a screen reader: the bubble that draws it is seen, not read. */}
+        <p role="status" className="sr-only">{cutIn ?? ""}</p>
+        {/* What a take came to, said once (the review of the premium-states
+            round). Always mounted, so a change is news. */}
+        <p role="status" data-recorder-said="" className="sr-only">
+          {outcome ? `${outcome.title}. ${outcome.body}` : phase === "idle" && justNow ? `${justNow.title}. ${justNow.line}` : ""}
+        </p>
+      </Flow>
+      {support}
+      {asked && (
+        <LeaveSheet
+          seconds={asked.seconds}
+          bars={asked.bars}
+          to={asked.to}
+          gold={asked.gold}
+          {...(asked.about === "over" ? overSays(asked.seconds) : leaveSays({ seconds: asked.seconds, ...kindOf(config), here: onPhone() ? "phone" : "device" }))}
+          settled={asked.settled}
+          hot={recRef.current?.heldAt === null}
+          /* A breath after the press that closed it, so its haptic is over before the mic is listening again. */
+          onStay={() => window.setTimeout(() => happens("stay"), 80)}
+          /* They said Leave and the page is still here: what was under the sheet has gone, so it is the recorder again. */
+          onGone={() => { if (asked.left) clear(); setAsked(null); }}
+          onLeave={yes}
         />
       )}
-      {game && gameExtras.length > 0 && phase === "idle" && (
-        <div className="mt-2 flex flex-wrap items-center gap-1.5">
-          {gameExtras.map((m) => (
-            <span
-              key={m.id}
-              className="rounded-full bg-well px-2.5 py-1 text-caption font-bold text-ink"
-            >
-              {m.name}
-            </span>
-          ))}
-        </div>
-      )}
-      {!game && config.mods.length > 0 && phase !== "analyzing" && phase !== "outcome" && (
-        <div className="mt-3 flex flex-wrap items-center gap-1.5">
-          {config.mods.map((m) => (
-            <span
-              key={m.id}
-              className="rounded-full bg-well px-2.5 py-1 text-caption font-bold text-ink"
-            >
-              {m.name}
-            </span>
-          ))}
-          <span className="text-caption font-semibold text-ink-2">×{config.xpMultiplier} XP</span>
-        </div>
-      )}
-
-      {config.crowdNoise && phase === "idle" && (
-        <p className="mt-2 text-caption text-ink-2">
-          Headphones on, or the café bleeds into your mic.
-        </p>
-      )}
-      </div>
-
-      <div
-        className={`flex flex-col items-center gap-6 [@media(max-height:700px)]:gap-3 ${
-          phase === "idle" ? "" : phase === "outcome" ? "flex-1" : "flex-1 justify-center"
-        } ${
-          /* Under 600pt the listener steps out (#412), and the room he
-             leaves keeps Stop's ring clear of the wave. */
-          phase === "recording" ? "[@media(max-height:600px)]:gap-4" : ""
-        } ${
-          /* Idle under 600pt (320x568): the mode pair, Record and the
-             meter close up to 8, so the meter's back line at the cap
-             stands on the first screen. Important, because the built
-             CSS puts the 700pt rule after the 600pt one, and the later
-             rule wins for the same element. */
-          phase === "idle" ? "[@media(max-height:600px)]:gap-2!" : ""
-        }`}
-      >
-        {phase === "frame" && (
-          <div className="arrive w-full">
-            <div className="flex items-baseline justify-between">
-              <div className="font-display text-num-l tabular-nums figures-fixed">
-                {frameLeft}
-              </div>
-              <div className="label-data">seconds to think</div>
-            </div>
-
-            {/* Structure tips, by the SHAPE of answer the prompt asks
-                for. We know that much honestly; we don't know what
-                you're going to say, so we don't pretend to. The same
-                tiles as the idle screen (feedback round, 25 Sep): a
-                numbered list here was the same wall one tap later. */}
-            {/* PRINCIPLES 4: an eyebrow, not tracked capitals. */}
-            <div className="eyebrow mt-5">Shape it like this</div>
-            <TipStrip tips={config.tips} label={null} className="mt-3" />
-
-            <textarea
-              /* Named for a screen reader and for dictation: the hint in
-                 it is gone at the first letter typed (#446). */
-              aria-label="Notes"
-              name="notes"
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              rows={3}
-              placeholder="Notes: first line, last line, one example…"
-              className="mt-3 w-full rounded-control border border-edge bg-well p-4 text-read transition-colors placeholder:text-ink-2 focus:border-go"
-            />
-            <p className="mt-2 text-caption text-ink-2">
-              Hidden once you record.
-            </p>
-          </div>
-        )}
-
-        {phase === "recording" && (
-          <div className="arrive flex w-full flex-col items-center gap-6 [@media(max-height:700px)]:gap-3">
-            {/* The last ten seconds warn in rust, the colour every warning
-                and error wears. Terracotta is the tap's (#448): a clock
-                in it borrowed the one colour that means "press this". */}
-            <div
-              className={`font-display text-num-hero tabular-nums figures-fixed transition-colors ${
-                config.maxSeconds - seconds <= 10 ? "text-bad-ink" : ""
-              }`}
-            >
-              <span ref={clockRef} className="inline-block">
-                {fmt(seconds)}
-              </span>
-              {/* recording-17: the cap in the clock's own face, a step
-                  down, so the two numbers read as one reading. */}
-              <span className="font-display text-body font-semibold tracking-normal text-ink-2">
-                {" "}
-                / {capLabel}
-              </span>
-            </div>
-            {/*
-             * One tip, at the moment it applies (lib/live-tips.ts), over
-             * the waveform it is about (D51). It yields to a live nudge
-             * — two messages at once is one message nobody reads — and
-             * the row keeps its height either way so nothing jumps.
-             */}
-            <div className="relative flex h-6 items-center">
-              <span
-                className={`text-center text-body leading-tight text-ink-2 transition-opacity dur-max ${
-                  liveTip ? "opacity-100" : "opacity-0"
-                }`}
-              >
-                {liveTip ?? ""}
-              </span>
-              {/* Under 600pt tall the listener steps out (#412), so his
-                  cut-in stands here, centred over the wave (F1). */}
-              {cutIn && captureMode !== "voice_video" && (
-                <div className="pointer-events-none absolute left-1/2 top-0 z-10 hidden w-max max-w-[calc(100vw-40px)] -translate-x-1/2 [@media(max-height:600px)]:block">
-                  <CutInPill line={cutIn} />
-                </div>
-              )}
-            </div>
-            {/* D51: the take as a waveform the column's width, 120 tall,
-                rolling left from the centre, in the practice's tone.
-                While Demos has the floor it steps back, so his line
-                stands over a quiet wave instead of cutting through its
-                bars (the games look loop, 390x844 and 320x568). */}
-            <div
-              className={`rec-wave w-full transition-opacity duration-(--duration-base) ease-(--ease-out) ${
-                cutIn ? "opacity-25" : ""
-              }`}
-              data-family={family}
-              data-trait={family === "sky" ? undefined : family}
-            >
-              <LevelMeter level={meterLevel} bars={WAVE_BARS} height={WAVE_H} centre />
-            </div>
-          </div>
-        )}
-
-        {/* The scoring wait, and after it a take that did not come back
-            scored (the premium-states plan, S2) on the same panel at rest:
-            one element in one place from Stop to the outcome, so the
-            failure is a continuation, never a cut (DESIGN.md "Nothing
-            teleports"; the review of that round). Under the panel at rest,
-            what happened and what is safe, then the one tap that can work
-            now and the doors that are left, on the shelf. */}
-        {(phase === "analyzing" || outcome) && (
-          <div data-take-outcome={outcome?.cause} className="flex w-full flex-1 flex-col">
-            <ScoringStage
-              levels={scoringWave}
-              seconds={seconds}
-              boss={config.kind === "boss"}
-              wait={wait}
-              attempt={attempt}
-              /* A game round keeps its own fact; any other take whose mic
-                 went before Stop says when (#412, the premium-states plan). */
-              fact={scoringFact ?? (lost ? micLostLine(lost) : null)}
-              cutIns={waitTicks({ gameId, cutIns: waitNow?.cutIns ?? [] })}
-              leave={{ href: backHref, label: backLabel(backHref) }}
-              held={takeHeld}
-              rest={outcome ? { audioUrl, play: outcome.play, title: outcome.title, body: outcome.body } : null}
-            >
-              {outcome && (
-                <FooterShelf hairline={false} className="mt-4">
-                  {outcomeTap(outcome)}
-                  {outcome.links.length > 0 && (
-                    <div data-take-links="" className="mt-2 flex min-h-11 flex-wrap items-center justify-center gap-x-7">
-                      {outcome.links.map((l) =>
-                        l.kind === "record" ? (
-                          <button key={l.label} type="button" onClick={recordNew} className="text-link">
-                            {l.label}
-                          </button>
-                        ) : l.kind === "delete" ? (
-                          <button key={l.label} type="button" data-take-delete="" onClick={deleteTake} className="text-link">
-                            {l.label}
-                          </button>
-                        ) : l.kind === "email" ? (
-                          <a key={l.label} href={l.href} className="text-link">
-                            {l.label}
-                          </a>
-                        ) : (
-                          <Link key={l.label} href={l.href ?? backHref} className="text-link">
-                            {l.label}
-                          </Link>
-                        )
-                      )}
-                    </div>
-                  )}
-                </FooterShelf>
-              )}
-            </ScoringStage>
-          </div>
-        )}
-
-        {/*
-         * Self-view with the live ring and the tracked limbs drawn over
-         * it. Free for everyone (§2) — local compute, zero marginal
-         * cost, and the part that feels like magic before anyone has
-         * paid anything.
-         *
-         * The amber is REVERSED from §2's first pass (DECISIONS #127).
-         * It used to mark the nudge, which was flagged in code as the
-         * one place amber meant "look at this" rather than "you earned
-         * this" — a colour that means two things means neither. Now the
-         * nudge is stone and the hold counter wears the earned colour
-         * (sage since #165), earned-only everywhere, including here.
-         *
-         * A nudge stays unmissable on three channels at once: the ring
-         * thickens, the skeleton dims to stone, the note appears — and
-         * the hold counter you were building resets to nothing, which is
-         * the loudest of the four.
-         */}
-        <div
-          className={`${
-            captureMode === "voice_video" && phase === "recording"
-              ? "block"
-              : "hidden"
-          }`}
-        >
-          <div
-            className={`relative overflow-hidden rounded-sheet transition-shadow ${
-              ring === "ok"
-                ? "ring-2 ring-edge"
-                : `ring-4 ${RING_TONE}`
-            }`}
-          >
-            <video
-              ref={videoElRef}
-              muted
-              playsInline
-              className="block w-[220px] -scale-x-100 bg-ink"
-            />
-            {poseFrames && <PoseSkeleton frames={poseFrames} ring={ring} />}
-            {/* In Video the self-view stands where he would (F1): his
-                cut-in sits inside its top edge, clear of Stop. */}
-            {cutIn && (
-              <div className="pointer-events-none absolute inset-x-2 top-2 flex justify-center">
-                <CutInPill line={cutIn} />
-              </div>
-            )}
-            {/* The held run, in the video's own corner — close enough
-                that the eye doesn't leave your face to find it, off to
-                the side so it isn't sitting on your hands. `nowrap`
-                because the pill is narrower than the label wants to be
-                and wrapping put "12s" across the skeleton's chest. */}
-            {ring === "ok" && heldS >= HOLD_REVEAL_S && (
-              <div className="absolute bottom-2 right-2 rounded-full bg-ink/80 px-2.5 py-1">
-                <span className="label-data whitespace-nowrap !text-good-edge">
-                  holding {heldS}s
-                </span>
-              </div>
-            )}
-          </div>
-          <div className="mt-2.5 h-[18px] text-center text-link text-ink-2">
-            {ring !== "ok" ? ringNote(ring) : ""}
-          </div>
-        </div>
-
-        {/*
-         * Demos hears you (DECISIONS #243). He used to be a still WebP
-         * beside a live meter, which says the numbers are alive and the
-         * character is a sticker — on a speaking app, of all things.
-         * Now he runs off the same level the meter reads: ears up with
-         * volume, eyes tracking the waveform, a lean in when speech
-         * starts and a settle when it stops.
-         */}
-        {phase === "recording" && captureMode !== "voice_video" && (
-          /* D51: he listens in the column, scaled to the room. Under
-             600pt tall there is no room for him and Stop and Start over
-             (#407) together, so he steps out there and the two taps
-             stay on the first screen (#412). Under 360 wide (a followed
-             text size, #451) the topic over him runs a line deeper, so
-             he takes a smaller share of the height and Stop's ring
-             stays whole on the first screen. */
-          <div className="w-[clamp(120px,18vh,160px)] max-[359px]:w-[clamp(96px,14vh,160px)] [@media(max-height:600px)]:hidden">
-            <DemosHears level={meterLevel} size={160} fluid speaking={cutIn} />
-          </div>
-        )}
-
-        {/*
-         * Voice or Voice + Video, from the first recording (DECISIONS
-         * #211, amending #68), demoted to a small pair beside the tap it
-         * configures (feedback round, 25 Sep). The camera is still OFF
-         * by default on a daily lesson, so nothing is asked for that
-         * nobody chose.
-         */}
-        {/* Only where Video can be had (#431): on an iPhone and with Lite
-            graphics every take is Voice (#412), and a pair with one half
-            greyed under a sentence saying why was a choice with nothing
-            to choose. A Video load that failed keeps the toggle, so the
-            person who chose it reads why it is off. */}
-        {phase === "idle" && (poseReady === true || poseLoadFailed) && (
-          <ModeToggle
-            mode={captureMode}
-            available={poseReady === true}
-            reason={
-              poseReady === false
-                ? poseLoadFailed
-                  ? "Video couldn't load. Voice works."
-                  : videoOff === "lite"
-                    ? "Video is off with Lite graphics. Voice works."
-                    : videoOff === "apple"
-                      ? "Video is off on iPhone for now. Voice works."
-                      : "Video isn't available here."
-                : undefined
-            }
-            onChange={(m) => {
-              setCaptureMode(m);
-              writeCaptureMode(config.kind, m);
-            }}
-          />
-        )}
-        {phase === "idle" && inApp && (
-          <p className="mt-3 max-w-[320px] text-center text-caption text-ink-2">
-            {inAppLine(inApp)}
-          </p>
-        )}
-
-        {phase === "error" && micBlock && (
-          <PermissionHelp
-            video={micBlock.video}
-            missing={micBlock.missing}
-            onRecheck={() => void startRep()}
-          />
-        )}
-
-        {phase !== "analyzing" && phase !== "frame" && phase !== "outcome" && !micBlock && (
-          <div className="relative">
-            {/* The ring is its own element so it can grow out of the
-                button by transform alone (#228): a Tailwind ring is a
-                box-shadow, which neither animates nor belongs here. */}
-            {/* D51: the take's progress, a 4px ring 8px outside Stop,
-                ink sweeping clockwise to the target length. */}
-            <svg
-              aria-hidden
-              className="rec-ring"
-              data-on={phase === "recording" || undefined}
-              viewBox="0 0 120 120"
-            >
-              <circle className="rec-ring-track" cx="60" cy="60" r={RING_R} fill="none" strokeWidth="4" />
-              {/* Interview's 1:00 to 1:30 (F4), on the track, under the sweep. */}
-              {ringWindow !== null && (
-                <circle
-                  className="rec-ring-window"
-                  cx="60"
-                  cy="60"
-                  r={RING_R}
-                  fill="none"
-                  strokeWidth="4"
-                  strokeDasharray={`${RING_C * (1 - ringWindow)} ${RING_C}`}
-                  strokeDashoffset={-RING_C * ringWindow}
-                  transform="rotate(-90 60 60)"
-                />
-              )}
-              <circle
-                className="rec-ring-fill"
-                cx="60"
-                cy="60"
-                r={RING_R}
-                fill="none"
-                strokeWidth="4"
-                strokeDasharray={RING_C}
-                strokeDashoffset={
-                  RING_C * (1 - (phase === "recording" ? Math.min(1, seconds / config.maxSeconds) : 0))
-                }
-                transform="rotate(-90 60 60)"
-              />
-            </svg>
-            <button
-              onClick={
-                phase === "recording"
-                  ? () => void stopRep("you")
-                  : locked && game
-                    ? () => setPaywall({ reason: game.name })
-                    : () => begin()
-              }
-              /* Named by the word on it while it waits (#448): "Record"
-                 is what a person sees, so it is what a voice asks for
-                 ("Tap Record") and what a screen reader says. "Start
-                 recording" was a name nobody could see. Stop keeps its
-                 longer one, which starts with the word shown. */
-              aria-label={phase === "recording" ? "Stop and score this recording" : undefined}
-              /* The cameras' hook, so no gate depends on the wording. */
-              data-record={phase === "recording" ? "stop" : "start"}
-              /* A locked game's Record opens the plum sheet, as a
-                 Practice tile marks the same door (finding 16). */
-              aria-haspopup={phase !== "recording" && locked && game ? "dialog" : undefined}
-              className={`press font-display  relative h-24 w-24 rounded-full text-body font-bold transition-colors dur-base ${
-                phase === "recording"
-                  ? "bg-bad text-white"
-                  : "rec-wait tap"
-              }`}
-            >
-              {phase === "recording" ? "Stop" : "Record"}
-              {/* The tap's haptic (#449, #571): Record's press is the
-                  screen's filled tap; Stop plays `recordStop` itself. */}
-              <TapTick moment={phase === "recording" ? null : "primary"} />
-            </button>
-            {/* The way out of a take started by mistake (#407): quiet,
-                beside Stop so the screen's one tap stays Stop. Not under
-                it: Stop rises when the take starts, and that put Start
-                over exactly where Record had been, so a second tap on
-                Record threw the take away without a word. Beside the
-                circle it is clear of Record's footprint at every width. */}
-            {phase === "recording" && (
-              <span className="arrive absolute inset-y-0 right-full mr-4 flex items-center">
-                <button
-                  onClick={discardTake}
-                  className="press min-h-11 whitespace-nowrap px-3 text-link text-ink-2"
-                >
-                  Start over
-                </button>
-              </span>
-            )}
-          </div>
-        )}
-
-        {/*
-         * The fine print, under the action, which is where the template
-         * puts it (docs/voice.md Part 2). The duration line went with
-         * the copy pass: the prompt already names the length and the
-         * timer counts it down. What survives is the promise
-         * `teardown()` actually keeps, said one line above the tap that
-         * makes it matter, which is what primes a permission ask
-         * (DECISIONS #135). The camera's own claim lives on the toggle,
-         * at the moment somebody turns it on.
-         *
-         * Shown only while it is news, which is #204's rule for the
-         * line it replaces: the first recording, or whenever the camera
-         * is in play. A promise repeated daily stops being read.
-         */}
-        {/* The one line under Record (lib/rep-screen.ts underRecord), one
-            at a time: what just happened (a take stopped too soon, said
-            for that moment), the repair's (sage), the day's scored
-            recordings (the allowance meter), or the milestone's, what this
-            recording is about to earn (#48). Positioned, so Record's shadow
-            (its box is `relative`) never dims the middle words in dark.
-            Under 600pt the column's gap is 8, so each pulls up 4, not 8:
-            the line keeps its 4 under Record. */}
-        {phase === "idle" && underRecordLine.kind === "just" && (
-          <p data-record-cue="" data-just-now="" className="arrive relative -mt-2 [@media(max-height:600px)]:-mt-1 max-w-[300px] text-center text-caption font-semibold text-balance text-ink-2">
-            {underRecordLine.text}
-          </p>
-        )}
-        {phase === "idle" && (underRecordLine.kind === "repair" || underRecordLine.kind === "cue") && (
-          <p
-            data-record-cue=""
-            className={`relative -mt-2 [@media(max-height:600px)]:-mt-1 max-w-[280px] text-center text-caption font-semibold text-balance ${
-              underRecordLine.cue.tone === "earned" ? "text-good-ink" : "text-ink-2"
-            }`}
-          >
-            {underRecordLine.cue.headline}
-          </p>
-        )}
-        {phase === "idle" && underRecordLine.kind === "meter" && (
-          <AllowanceMeter used={underRecordLine.used} className="arrive -mt-2 [@media(max-height:600px)]:-mt-1" />
-        )}
-
-        {phase === "idle" && (repCount === 0 || captureMode === "voice_video") && (
-          <p className="max-w-[280px] text-center text-caption text-ink-2">
-            Mic is only on while you&apos;re recording.{" "}
-            <Link href="/privacy" className="font-semibold text-ink-2">
-              Privacy
-            </Link>
-          </p>
-        )}
-
-        {phase === "frame" && (
-          <button
-            onClick={() => void startRep()}
-            /* The think time's one tap: Record is not on this screen, so
-               the start is the screen's one tap (PRINCIPLES 2). */
-            className={PRIMARY}
-          >
-            I&apos;m ready
-          </button>
-        )}
-      </div>
-
-      {/* His line, said once to a screen reader: every bubble that
-          draws it is seen, not read. */}
-      <p role="status" className="sr-only">
-        {cutIn ?? ""}
-      </p>
-      {/* What a take came to, said once (DESIGN rule 10; the review of the
-          premium-states round: the too-short line sat in no live region,
-          and the outcome's own block mounted already holding its words,
-          which VoiceOver skips). Always mounted, so a change is news. */}
-      <p role="status" data-recorder-said="" className="sr-only">
-        {outcome ? `${outcome.title}. ${outcome.body}` : phase === "idle" && underRecordLine.kind === "just" ? underRecordLine.text : ""}
-      </p>
-      {/* A deleted take, offered back (Delete this take), under the screen
-          bar: the recorder has no tab bar, and the dock over one stood on
-          Record. */}
-      {undoTake && (
-        <UndoToast
-          at="under-bar"
-          key={undoTake.key}
-          message={TAKE_DELETED}
-          onUndo={undoTake.undo}
-          onDone={() => setUndoTake((u) => (u?.key === undoTake.key ? null : u))}
+      {choosing && game && level !== null && (
+        <LevelSheet
+          game={game}
+          level={level}
+          open={ladder?.open ?? null}
+          pays={(n) => xpLabel(gameXpMultiplier(game, n, true, config.mods))}
+          onPick={(n) => router.replace(levelHref(n))}
+          onClose={() => setChoosing(false)}
         />
       )}
       {paywall && (
         <Paywall
-          reason={paywall.reason}
-          headline={paywall.headline}
+          {...paywall}
           onClose={() => setPaywall(null)}
           onUnlocked={() => {
             setPremium(true);
@@ -3293,19 +2693,9 @@ function RepScreen() {
           }}
         />
       )}
-    </main>
+    </>
   );
 }
 
-function fmt(s: number) {
-  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
-}
-
-/**
- * One idea per eyebrow (PRINCIPLES 4): a unit named "Games · Hot Take"
- * keeps the name it ends on.
- */
-function eyebrowOf(unit: string): string {
-  const parts = unit.split(" · ");
-  return parts[parts.length - 1];
-}
+/** "this phone" where it is one; a laptop is a device. */
+const onPhone = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;

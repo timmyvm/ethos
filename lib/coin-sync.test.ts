@@ -24,15 +24,6 @@ vi.mock("./client-data", () => ({
   },
 }));
 
-vi.mock("./challenge", () => ({
-  // Two weeks with five closes each; which weeks close is the challenge
-  // module's business, tested there.
-  closesByWeek: () => [
-    { week: "2026-10-12", closed: 5 },
-    { week: "2026-10-19", closed: 5 },
-  ],
-}));
-
 const { syncCoins } = await import("./coin-sync");
 
 beforeEach(() => {
@@ -42,17 +33,18 @@ beforeEach(() => {
   grantCalls.length = 0;
 });
 
-describe("syncCoins and the week's coin", () => {
-  it("pays a later week even when the database refuses an earlier one", async () => {
-    refused.add("challenge_week:2026-10-12");
-    await syncCoins([], [{} as never]);
-    const weeks = ledger.filter((r) => r.reason === "challenge_week").map((r) => r.earned_on);
-    expect(weeks).toEqual(["2026-10-19"]);
+describe("syncCoins and the days it owes", () => {
+  const day = (d: number) => new Date(2026, 9, d, 12);
+
+  it("pays each day they spoke once, however often it is asked", async () => {
+    await syncCoins([day(20), day(20), day(21)]);
+    await syncCoins([day(20), day(21)]);
+    expect(ledger.filter((r) => r.reason === "streak_day").map((r) => r.earned_on)).toEqual(["2026-10-20", "2026-10-21"]);
   });
 
-  it("pays both weeks when both are accepted", async () => {
-    await syncCoins([], [{} as never]);
-    expect(ledger.filter((r) => r.reason === "challenge_week")).toHaveLength(2);
+  it("pays nothing nobody was told about: only a day spoken, and a comeback", async () => {
+    await syncCoins([20, 21, 22, 23, 24, 25, 26].map(day));
+    expect(new Set(ledger.map((r) => r.reason))).toEqual(new Set(["streak_day"]));
   });
 });
 
@@ -60,7 +52,7 @@ describe("syncCoins and a failed ledger read", () => {
   it("fails out loud instead of answering a zero balance", async () => {
     ledger = [{ id: "c1", kind: "earned", amount: 1, reason: "streak_day", earned_on: "2026-10-20", created_at: "x" }];
     ledgerFails = true;
-    await expect(syncCoins([], [])).rejects.toBeTruthy();
+    await expect(syncCoins([])).rejects.toBeTruthy();
     expect(grantCalls).toEqual([]);
   });
 });

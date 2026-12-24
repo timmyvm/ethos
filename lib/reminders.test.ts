@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { nextFireTime, noNotificationsNote, reminderBody, reminderLine, reminderTierNote } from "./reminders";
+import { nextFireTime, noNotificationsNote, reminderBody, reminderTierNote } from "./reminders";
 import { DEFAULT_PREFS, insideQuietHours } from "./prefs";
 
 const at = (day: number, hour: number) => new Date(2026, 7, day, hour, 30);
@@ -40,7 +40,7 @@ describe("nextFireTime", () => {
     expect(nextFireTime(23, at(9, 12), DEFAULT_PREFS)).toBeNull();
   });
 
-  // A reminder for a day whose rep is already done is wrong however it
+  // A reminder for a day whose recording is already done is wrong however it
   // fires — the OS tier can't check at fire time, so the day is chosen
   // here. Repping at 9am with an 8pm hour must arm tomorrow's 8pm.
   it("arms tomorrow's hour when today's rep is already done", () => {
@@ -79,27 +79,19 @@ describe("reminderTierNote", () => {
   });
 
   it("admits when it cannot fire at all", () => {
-    expect(reminderTierNote("unsupported")).toMatch(/can't show notifications/i);
+    expect(reminderTierNote("unsupported")).toMatch(/can’t show notifications/i);
   });
 });
 
 /*
  * An iPhone's Safari tab and an app's own browser have no Notification
  * API, so "Allow notifications" could do nothing there, on every tap,
- * and the hour picked on the debrief never rang.
+ * and the hour picked on the results never rang.
  */
 describe("the line under a reminder's hours", () => {
   it("names the way to notifications instead of asking where there are none", () => {
-    expect(reminderLine("default", false)).toBe("unsupported");
-    expect(reminderLine("denied", false)).toBe("unsupported");
     expect(noNotificationsNote(null)).toBe(reminderTierNote("unsupported"));
     expect(noNotificationsNote(null)).toMatch(/home screen/i);
-    expect(noNotificationsNote("Instagram")).toBe("Notifications don't work inside Instagram. Open Ethos in your browser.");
-  });
-
-  it("asks, says the block, or says when it rings where notifications exist", () => {
-    expect(reminderLine("default", true)).toBe("ask");
-    expect(reminderLine("denied", true)).toBe("blocked");
-    expect(reminderLine("granted", true)).toBe("armed");
+    expect(noNotificationsNote("Instagram")).toBe("Notifications don’t work inside Instagram. Open Ethos in your browser.");
   });
 });

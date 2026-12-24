@@ -1,202 +1,113 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PATH } from "@/content/path";
-import { TRAITS, type TraitId } from "@/content/traits";
+import { PAINS } from "@/content/portfolio";
 import type { RepRow } from "./client-data";
 import { EMPTY_ANSWERS, writeOnboarding } from "./answers";
-import { buildChallenge } from "./challenge";
-import { practiceHref, todayHref, todayHrefOn, todaysPractice } from "./home";
+import { talkNow, todayHrefOn } from "./home";
+import { weakestOf } from "./kept-grooves";
+import { lifeOf } from "./life";
+import { focusOf } from "./next-practice";
 import { poolFor, poolForRow, poolHere } from "./pool";
 import { resolveRepConfig } from "./rep-config";
 import { TOPICS } from "./topics";
 
 /*
- * The school pool on every surface that names Today's practice (#489,
- * review). lib/next-practice.test.ts holds the selector; this holds what
- * a person meets: Today's card (`todaysPractice` in the pool Today reads),
- * its Start, the command menu's Today (`todayHref` with `poolHere`, the
- * phone's own answers) and the reminder (`todayHrefOn` with the pool the
- * server reads off the account's row), built from stored rows the way the
- * phone and the server build them, for a year of days, for every trait
- * the rows can make weakest at both tiers.
+ * One recording, whoever offers it. The record on Today, the command menu (and every
+ * page that hands somebody back to practice) and the reminder each work out what is
+ * next: the page from what it read, the menu from what this visit holds and this
+ * phone's own answers, the server from the stored rows and the account's row. All
+ * three have to open the same thing, and none may ask somebody who may be under 18
+ * about a job (#489).
+ *
+ * Walked the way a person meets it: they press Talk, what they said is filed as what
+ * the recorder filed it as, and they come back the next day.
  */
+const visit = vi.hoisted(() => ({ spine: null as unknown[] | null, rows: null as unknown[] | null }));
+vi.mock("./client-data", async (real) => ({ ...(await real<typeof import("./client-data")>()), heldSpine: () => visit.spine, heldReps: () => visit.rows }));
+const { todayHrefHere } = await import("./today-here");
 
 /** Every topic the school pool drops, read from the topics, not listed by hand. */
 const NOT_SCHOOL = new Set(TOPICS.filter((t) => t.not?.includes("school")).map((t) => t.id));
+const params = (href: string) => new URL(href, "http://ethos.local").searchParams;
 
-const words = (n: number, distinct: number) =>
-  Array.from({ length: n }, (_, i) => `word${i % distinct}`).join(" ");
+/** A stored recording that measured something: `ums` and `wpm` move which skill needs most. */
+const row = (lesson_id: string, at: Date, n: number, over: Partial<RepRow> = {}): RepRow => ({
+  id: `r${n}`, lesson_id, created_at: at.toISOString(), duration_s: 62, transcript: Array.from({ length: 120 }, (_, i) => `word${i % 70}`).join(" "),
+  wpm: 145, filler_count: 3, fillers: Array.from({ length: 3 }, (_, i) => ({ word: "um", t: i * 9 })), pauses: [{ t: 12, len: 1, kind: "pre" }],
+  stars: 2, focus: null, strength: null, supply: null, ethos_index: 600, audio_path: null, dimensions: { tier1: { repairs: 0 }, anchors: {}, tier2: null }, mode: "daily", mods: [], ...over,
+}) as unknown as RepRow;
 
-interface Shape {
-  length: number;
-  distinct: number;
-  duration_s: number;
-  wpm: number;
-  ums: number;
-  pre: number;
-  repairs: number;
-}
-
-function row(s: Shape, at: Date, id: string): RepRow {
-  return {
-    id,
-    lesson_id: null,
-    created_at: at.toISOString(),
-    duration_s: s.duration_s,
-    transcript: words(s.length, Math.min(s.distinct, s.length)),
-    wpm: s.wpm,
-    filler_count: s.ums,
-    fillers: Array.from({ length: s.ums }, (_, i) => ({ word: "um", t: i })),
-    pauses: Array.from({ length: s.pre }, (_, i) => ({ t: i * 4, len: 1, kind: "pre" })),
-    stars: 2,
-    focus: null,
-    strength: null,
-    supply: null,
-    ethos_index: 600,
-    audio_path: null,
-    dimensions: { tier1: { repairs: s.repairs }, anchors: {}, tier2: null },
-    mode: "daily",
-    mods: [],
-  } as unknown as RepRow;
-}
-
-/* One stored take's shape for each weakest trait at each tier, found the
-   way a person's numbers fall, not written to the selector's insides. */
-const SHAPES = new Map<string, Shape>();
-const PROBE = new Date(2026, 10, 16, 12);
-for (const length of [150, 40])
-  for (const distinct of [150, 60])
-    for (const duration_s of [60, 120])
-      for (const wpm of [145, 200, 175])
-        for (const ums of [0, 3, 10])
-          for (const pre of [12, 4, 1])
-            for (const repairs of [100, 40, 0]) {
-              const s = { length, distinct, duration_s, wpm, ums, pre, repairs };
-              const c = todaysPractice([row(s, new Date(2026, 10, 15, 12), "p")], PROBE, "all");
-              if (c && !SHAPES.has(`${c.trait}|${c.item.tier}`)) SHAPES.set(`${c.trait}|${c.item.tier}`, s);
-            }
-
-const DAY = 86_400_000;
-/** Three takes before `now`, the newest yesterday: an open day. */
-const takesBefore = (s: Shape, now: Date) =>
-  [3, 2, 1].map((d, i) => row(s, new Date(now.getTime() - d * DAY), `r${i}`));
-const params = (href: string) => new URL(href, "https://speakethos.com").searchParams;
-
-/** The card's item before #489: the trait's walk at the day's place, with no pool. */
-function before(trait: TraitId, tier: 1 | 2, now: Date): string {
-  const walk = PATH.filter((p) => p.trait === trait && p.tier === tier);
-  const day = Math.floor(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / DAY);
-  return walk[day % walk.length].id;
-}
-
-/* The phone's answers, for `poolHere` (the command menu's Today). */
 const store = new Map<string, string>();
 beforeEach(() => {
   store.clear();
-  vi.stubGlobal("localStorage", {
-    getItem: (k: string) => store.get(k) ?? null,
-    setItem: (k: string, v: string) => void store.set(k, v),
-    removeItem: (k: string) => void store.delete(k),
-  });
+  vi.stubGlobal("localStorage", { getItem: (k: string) => store.get(k) ?? null, setItem: (k: string, v: string) => void store.set(k, v), removeItem: (k: string) => void store.delete(k) });
 });
 afterEach(() => vi.unstubAllGlobals());
 
-describe("Today's practice in the person's pool, on every surface (#489)", () => {
-  it("finds a stored take that makes each trait the weakest at each tier", () => {
-    expect([...SHAPES.keys()].sort()).toEqual(
-      TRAITS.flatMap((t) => [`${t.id}|1`, `${t.id}|2`]).sort()
-    );
-  });
+const PEOPLE = [
+  ["someone under 18", { ageBand: "u18" }, "school"],
+  ["someone who never gave an age", { ageBand: null }, "school"],
+  ["a grown-up", { ageBand: "18_24" }, "all"],
+  ["somebody at work", { ageBand: null, context: "work" }, "work"],
+] as const;
 
-  /* A year of days through every shape is about 4s alone and 7 to 9s in
-     the full suite on a loaded machine, past vitest's 5s (#500's run). */
-  const YEAR_WALK_MS = 30_000;
-
-  /* Under 18 on the phone, under 18 on the account; and the same for an
-     age never given, on both sides. */
-  for (const [who, ageBand] of [
-    ["someone under 18", "u18"],
-    ["someone who never gave an age", null],
-  ] as const) {
-    it(`never shows ${who} a topic the school pool drops, and the card, Start, the command menu and the reminder name one practice, every day of a year`, () => {
-      writeOnboarding({ answers: { ...EMPTY_ANSWERS, ageBand }, done: true, synced: true });
-      const phone = poolHere();
-      const account = poolForRow({ age_band: ageBand, context: null });
-      expect([phone, account]).toEqual(["school", "school"]);
-      let standIns = 0;
-      for (const [key, shape] of SHAPES) {
-        for (let d = 0; d < 366; d++) {
-          const now = new Date(2026, 10, 16 + d, 12);
-          const history = takesBefore(shape, now);
-          const card = todaysPractice(history, now, phone)!;
-          const start = practiceHref(card, { ready: true });
-          const menu = todayHref(history, now, phone);
-          /* The server reads the stored rows on the subscriber's calendar. */
-          const reminder = todayHrefOn(history, now, now.getTimezoneOffset(), account);
-          const named = [card.item.topicId, params(start).get("topic"), params(menu).get("topic"), params(reminder).get("topic")];
-          expect([key, d, named.filter((t) => NOT_SCHOOL.has(t!))]).toEqual([key, d, []]);
-          expect([key, d, menu, reminder]).toEqual([key, d, start, start]);
-          if (card.item.id.endsWith("-school")) {
-            standIns++;
-            /* The recorder opens it as the day's practice, under the trait's own angle. */
-            const c = resolveRepConfig({ topic: params(reminder).get("topic"), item: params(reminder).get("item") });
-            expect([c.unit, c.practice?.id, c.lessonId]).toEqual(["Today's practice", card.item.id, `topic:${card.item.topicId}`]);
-          }
+describe("what the record, the command menu and the reminder open", () => {
+  for (const [who, given, pool] of PEOPLE) for (const pain of [PAINS[1].id, PAINS[3].id]) {
+    it(`is one recording for ${who} who said "${pain}", every day for a hundred days, and one that fits them`, () => {
+      const answers = { ...EMPTY_ANSWERS, ...given, pains: [pain] };
+      writeOnboarding({ answers, done: true, synced: true });
+      const account = { age_band: given.ageBand, context: "context" in given ? given.context : null };
+      expect([poolHere(), poolForRow(account)]).toEqual([pool, pool]);
+      const rows: RepRow[] = [];
+      const skills = new Set<string>();
+      for (let d = 0; d < 100; d++) {
+        const now = new Date(2026, 10, 1 + d, 9);
+        const life = lifeOf(rows, { focus: focusOf(answers.pains), weakest: weakestOf(rows) });
+        const { talk, href: record } = talkNow(life.next, rows, now, { pool });
+        if (rows.length) {
+          visit.spine = rows;
+          visit.rows = rows;
+          const menu = todayHrefHere(now);
+          const reminder = todayHrefOn(rows, now, now.getTimezoneOffset(), { pool: poolForRow(account), focus: focusOf(answers.pains), weakest: weakestOf(rows) });
+          expect([d, menu, reminder]).toEqual([d, record, record]);
         }
+        if (pool === "school") expect([d, NOT_SCHOOL.has(talk.topic.id)]).toEqual([d, false]);
+        const q = params(record);
+        const config = resolveRepConfig({ lesson: q.get("lesson"), q: q.get("q"), topic: q.get("topic"), pool });
+        expect([d, config.prompt]).toEqual([d, talk.topic.prompt]);
+        skills.add(talk.skill);
+        rows.push(row(config.lessonId, now, d, { wpm: 120 + (d % 5) * 25, filler_count: d % 7 }));
       }
-      // Six places of the shipped walks hold a job prompt; a year meets each twice or three times.
-      expect(standIns).toBeGreaterThanOrEqual(12);
-    }, YEAR_WALK_MS);
+      expect(rows[0].lesson_id).toContain(`lesson:${lifeOf([], { focus: focusOf([pain]) }).next.lesson.id}:1`);
+      expect(skills.size).toBe(5);
+    });
   }
 
-  it("gives a grown-up exactly what the card gave before, on the card, the command menu and the reminder", () => {
+  it("is what the phone kept, in the menu, before this visit has read anything whole", () => {
     writeOnboarding({ answers: { ...EMPTY_ANSWERS, ageBand: "18_24" }, done: true, synced: true });
-    const phone = poolHere();
-    const account = poolForRow({ age_band: "18_24", context: null });
-    expect([phone, account]).toEqual(["all", "all"]);
-    let jobDays = 0;
-    for (const [key, shape] of SHAPES) {
-      const [trait, tier] = key.split("|") as [TraitId, string];
-      for (let d = 0; d < 400; d++) {
-        const now = new Date(2026, 10, 16 + d, 12);
-        const history = takesBefore(shape, now);
-        const card = todaysPractice(history, now, phone)!;
-        expect([key, d, card.item.id]).toEqual([key, d, before(trait, Number(tier) as 1 | 2, now)]);
-        const start = practiceHref(card, { ready: true });
-        expect(todayHref(history, now, phone)).toBe(start);
-        expect(todayHrefOn(history, now, now.getTimezoneOffset(), account)).toBe(start);
-        if (NOT_SCHOOL.has(card.item.topicId)) jobDays++;
-      }
-    }
-    // The grown-up's walk still holds the job prompts on their days.
-    expect(jobDays).toBeGreaterThan(0);
-  }, YEAR_WALK_MS);
-
-  it("never moves today's line with the pool: it reads the trait, which no pool changes", () => {
-    let lines = 0;
-    for (const [, shape] of SHAPES) {
-      for (let d = 0; d < 40; d++) {
-        const now = new Date(2026, 10, 16 + d, 12);
-        const history = takesBefore(shape, now);
-        const school = todaysPractice(history, now, "school")!;
-        const all = todaysPractice(history, now, "all")!;
-        expect(school.trait).toBe(all.trait);
-        const line = buildChallenge(history, now);
-        if (line) {
-          lines++;
-          expect(line.trait).toBe(school.trait);
-        }
-      }
-    }
-    expect(lines).toBeGreaterThan(0);
+    visit.spine = null;
+    visit.rows = null;
+    expect(todayHrefHere()).toBe("/");
+    /* the recordings are known and what they measured is not: the skill they are part way through needs no measuring */
+    visit.spine = [row("lesson:the-landing:1", new Date(2026, 10, 1), 1)];
+    expect(Object.fromEntries(params(todayHrefHere(new Date(2026, 10, 2))))).toEqual({ lesson: "the-landing", q: "2", ready: "1", back: "/" });
   });
 
-  it("reads one pool from the phone's answers and from the account's row", () => {
-    for (const ageBand of [null, "u18", "18_24", "25_34", "35_plus"] as const) {
-      for (const context of [null, "class", "work", "social", "online"] as const) {
-        writeOnboarding({ answers: { ...EMPTY_ANSWERS, ageBand, context }, done: true, synced: true });
-        expect([ageBand, context, poolHere()]).toEqual([ageBand, context, poolForRow({ age_band: ageBand, context })]);
-        expect(poolHere()).toBe(poolFor({ ...EMPTY_ANSWERS, ageBand, context }));
-      }
+  it("is ready to go on a day nobody has spoken, and not once they have, on the person's own calendar", () => {
+    const rows = [row("lesson:the-landing:1", new Date("2026-11-03T22:30:00Z"), 1)];
+    const who = { pool: "all" as const, focus: null };
+    /* half past nine in the morning of the 4th in Melbourne, and still the 3rd in London */
+    const later = new Date("2026-11-04T08:00:00Z");
+    expect(params(todayHrefOn(rows, later, -660, who)).has("ready")).toBe(false);
+    expect(params(todayHrefOn(rows, later, 0, who)).get("ready")).toBe("1");
+  });
+});
+
+describe("the pool itself (#489)", () => {
+  it("is read the same from the phone's answers and from the account's row", () => {
+    for (const ageBand of [null, "u18", "18_24", "25_34", "35_plus"] as const) for (const context of [null, "class", "work", "social", "online"] as const) {
+      writeOnboarding({ answers: { ...EMPTY_ANSWERS, ageBand, context }, done: true, synced: true });
+      expect([ageBand, context, poolHere()]).toEqual([ageBand, context, poolForRow({ age_band: ageBand, context })]);
+      expect(poolHere()).toBe(poolFor({ ...EMPTY_ANSWERS, ageBand, context }));
     }
   });
 });

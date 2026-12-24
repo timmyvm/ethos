@@ -73,7 +73,7 @@ describe("one sound on the screen at a time", () => {
     expect(play).toMatch(/setAudioSession\("playback"\);\s*a\.play\(\)\.catch\(\(e: unknown\) => \{\s*setAudioSession\("auto"\);/);
     expect(hook).toMatch(/const stopped = useCallback\(\(\) => \{\s*setAudioSession\("auto"\);\s*endSpan\(\);/);
     expect(hook).toMatch(/onPause=\{stopped\}\s*onEnded=\{stopped\}/);
-    for (const file of ["app/rep/page.tsx", "app/hostile/page.tsx"]) {
+    for (const file of ["app/rep/page.tsx", "components/hostile/use-take.ts"]) {
       expect(src(file), file).toMatch(/setAudioSession\("auto"\);[\s\S]{0,120}getUserMedia\(/);
       /* The mic rule (plan section 4): the take's start is felt on the
          press, before the mic opens, never in the answer's first frames. */
@@ -106,12 +106,19 @@ describe("every screen that holds the take renders it, and the walk stops it", (
     (f) => f !== "components/TakeAudio.tsx" && /useTakeAudio\(/.test(src(f))
   );
 
-  it("is held by the live results, a stored recording, an upload and the kept take", () => {
-    expect(holders.sort()).toEqual(["app/rep/[id]/page.tsx", "app/rep/page.tsx", "app/upload/page.tsx", "components/rep/TakePanel.tsx"]);
+  it("is held by the live results, a stored recording, an upload, the recorder's own Play and Hostile's notes", () => {
+    expect(holders.sort()).toEqual(["app/rep/[id]/page.tsx", "app/upload/page.tsx", "components/hostile/Notes.tsx", "components/rep/PlayTake.tsx", "components/result/ResultFlow.tsx"]);
   });
 
-  for (const f of ["app/rep/[id]/page.tsx", "app/rep/page.tsx", "app/upload/page.tsx"]) {
-    it(`${f} renders the take's element once and hands the take to the Pause row`, () => {
+  it("Hostile's notes play the turn each one is about, and only where the phone can", () => {
+    const notes = src("components/hostile/Notes.tsx");
+    expect(notes.match(/\{take\.element\}/g)).toHaveLength(1);
+    expect(notes).toMatch(/const take = useTakeAudio\(source\?\.url, source\?\.seconds \?\? 0\);/);
+    expect(notes).toMatch(/m && note\.where && take\.playable \?/);
+  });
+
+  for (const f of ["app/rep/[id]/page.tsx", "app/upload/page.tsx"]) {
+    it(`${f} renders the take's element once and hands the take to the words and the player`, () => {
       const page = src(f);
       expect(page.match(/\{take\.element\}/g)).toHaveLength(1);
       expect(page).toMatch(/<RepResult[\s\S]*?take=\{take\}/);
@@ -119,25 +126,29 @@ describe("every screen that holds the take renders it, and the walk stops it", (
     });
   }
 
-  /* #427: no steps are left to leave. The felt question going still
-     stops the take; opening the door's sheet does not, so a moment
-     started on the glance keeps playing in Hear it back under it. Its
-     review: closing the sheet stops whatever was started in it, since
-     nothing on the glance could, and only the glance's own moment plays
-     on, Demos's or the proof token's (#509; lib/glance.ts playsOnAfterSheet). */
-  it("the results pause the take when the felt question goes, never on opening the door, and on closing it unless the glance's moment plays", () => {
-    const page = src("app/rep/page.tsx");
-    const results = page.slice(page.indexOf("function Results("));
-    expect(results).toMatch(/const take = useTakeAudio\(audioUrl, result\.metrics\.durationS\);/);
-    expect(results).toMatch(/const stopTake = take\.pause;\s*useEffect\(\(\) => \{\s*stopTake\(\);\s*\}, \[askingFelt, stopTake\]\);/);
-    expect(results).not.toMatch(/\[sheetOpen[^\]]*stopTake\]/);
-    expect(results).toMatch(/onClick=\{\(\) => setSheetOpen\(true\)\}/);
-    expect(results).toMatch(
-      /onClose=\{\(\) => \{[\s\S]*?if \(!playsOnAfterSheet\(take\.span, glance\.moment, glance\.proof\?\.moment\)\) take\.pause\(\);\s*setSheetOpen\(false\);/
-    );
+  const flow = src("components/result/ResultFlow.tsx");
+  it("the results render it once, outside the screens, so none of them going stops it by accident or keeps a second one", () => {
+    expect(flow).toMatch(/const take = useTakeAudio\(audioUrl, metrics\.durationS\);/);
+    expect(flow.match(/\{take\.element\}/g)).toHaveLength(1);
+    expect(flow.indexOf("{take.element}")).toBeGreaterThan(flow.indexOf("</Flow>"));
+    for (const part of [/<Heard [\s\S]*?take=\{take\}/, /<AudioScrubber take=\{take\}/, /<Said [^>]*take=\{take\}/]) expect(flow).toMatch(part);
   });
 
-  it("the Pause row is handed a take only when it can play", () => {
-    expect(src("components/DimensionList.tsx")).toMatch(/<PauseMoments moments=\{moments\} take=\{take\?\.playable \? take : null\} \/>/);
+  /* #427: whatever is sounding stops as its screen goes. Opening Every number does
+     not stop it, so a second started on what he heard keeps playing with the words
+     open; closing it does, because nothing behind it could. */
+  it("a screen going stops it, opening the sheet does not, and closing the sheet does", () => {
+    expect(flow).toMatch(/const turn = \(next: \(\) => void\) => \{\s*take\.pause\(\);/);
+    expect(flow).toMatch(/const leave = \(href: string\) => \{\s*if \(going \|\| out\.current\.gone\) return;\s*silenceAll\(\);\s*take\.pause\(\);/);
+    /* what was wrong in a boss is on the sheet with its check, further down than one card holds */
+    expect(flow).toMatch(/onAll=\{\(\) => setSheet\(heard\.wrong \? "top" : "said"\)\}/);
+    expect(flow).toMatch(/onClick=\{\(\) => setSheet\("top"\)\}/);
+    expect(flow).toMatch(/onClose=\{\(\) => \{ take\.pause\(\); setSheet\(null\); \}\}/);
+  });
+
+  it("nothing is handed a take it cannot play", () => {
+    expect(src("components/result/Words.tsx")).toMatch(/const sound = take\?\.playable \? take : null;/);
+    expect(src("components/result/Heard.tsx")).toMatch(/const sound = take\.playable;/);
+    expect(src("components/result/Heard.tsx")).toMatch(/\{sound && moments\.length \? \(/);
   });
 });

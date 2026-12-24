@@ -7,30 +7,35 @@
  * device" never leaves view until it lands, and a failure says what it
  * is where the person is looking.
  *
- *   a. /api/analyze held with no bytes: at 15 s the foot reads "Still
- *      sending, 0:15 so far" with Back to Today, and the clock moves; at
- *      90 s the request is cut and sent again under the same clientId.
- *   b. 500, 500, then 200: "Try 1 of 4 didn't go through. Next try in
- *      0:0N" counts down, and Send now sends at once.
- *   c. Left at "Still sending": Today has the Waiting to send row, and
- *      the Log's first row (reached by the tab bar, so the send stays
- *      out) is the take with its dot, in Today's words.
- *   e. Offline: the row reads "Sends itself when you're online".
+ *   a. /api/analyze held with no bytes: at 15 s the wait's heading is "Still
+ *      sending", "0:15 so far." under it with Back to Today, and the clock
+ *      moves; at 90 s the request is cut and sent again under the same clientId.
+ *   b. 500, 500, then 200: "That didn't go through", "Try 2 of 4 in 0:0N."
+ *      counts down, and Send it now sends at once.
+ *   c. Left at "Still sending": it has the row under Today's record, and
+ *      the first thing in the Log's list (reached by the tab bar, so the
+ *      send stays out) is the take with its dots, in Today's words.
+ *   e. Offline: the row reads "Sends itself when you’re online".
  *   d. The route back to 200 and the network back: the row goes, and the
- *      toast says the score once.
- *   f. A take held for the yes reads "Needs your yes to send", and the
- *      toast offers Agree, which asks and sends it.
- *   g. Supabase 500 on Today: the line sits under the greeting on the
- *      first screen, the chip shows a dash, and the name is kept.
- *   h. A stored row too short to score says "Too short" in the Log.
+ *      strip says the score once, with a key that opens it. On the Log,
+ *      where the recording has just come in, it leaves by itself.
+ *   f. A take held for the yes reads "Needs your yes first", and the
+ *      strip offers Agree, which asks and sends it.
+ *   g. Supabase 500 on Today: the record is still the key, and its row
+ *      says it didn't load; no days in a row and no number are made up.
+ *   h. A stored row too short to score says so in the Log, with no number.
  *   i. Offline at Stop, Record a new one, then Today: the row says
- *      "Sends itself when you're online"; the network back 10 s after
+ *      "Sends itself when you’re online"; the network back 10 s after
  *      Stop (inside the flush's 20 s age rule), the take still sends
  *      itself and the toast says its score (the review of the
  *      premium-states round: it waited for the next app open).
- *   j. Delete on Today's waiting row: the row goes, "Take deleted." with
- *      Undo, and Undo brings the row back; the Log's row says Today's
- *      line for its state, and its name starts with what the tap does.
+ *   j. Today's waiting row has a key that sends it and nothing that deletes
+ *      it; its words lead to the Log, which says the same line. Delete there:
+ *      the row goes, "Recording deleted" with Undo, and Undo brings it back.
+ *
+ *   k. A waiting take the server will never take (nobody was heard in it):
+ *      said on the same strip, which stands until its key is pressed, and
+ *      the key opens the recorder.
  *
  * In the app shell (EthosApp/1.0) at 390x844, light and dark.
  *
@@ -40,15 +45,20 @@
  *     LOOK_BASE=http://localhost:3123 node scripts/check-in-transit.mjs
  *   SHOTS=/tmp/in-transit node scripts/check-in-transit.mjs   # frames as it goes
  *   CHECK_THEMES=light node scripts/check-in-transit.mjs     # one theme
+ *   ONLY=i,k CHECK_THEMES=light node scripts/check-in-transit.mjs   # these legs
  */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
 import { mkdirSync } from "node:fs";
 import * as F from "./look-fixtures.mjs";
+import { answering } from "./phone.mjs";
 
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
 const SHOTS = process.env.SHOTS ? process.env.SHOTS.replace(/\/?$/, "/") : null;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 const THEMES = (process.env.CHECK_THEMES ?? "light,dark").split(",").filter(Boolean);
+/** ONLY=i,k runs those legs and no others. */
+const ONLY = process.env.ONLY?.split(",");
+const want = (leg) => !ONLY || ONLY.includes(leg);
 const UA =
   "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 EthosApp/1.0";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -117,68 +127,80 @@ async function open(theme, { analyze, rest500 = false, consent = null, onboardin
 const shot = async (page, name) => {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}${name}.png` });
 };
+/** A dev server that is compiling, or starting itself over, is asked again: what is held here is the app. */
+async function steady(what) {
+  for (let i = 0; ; i++) { try { return await what(); } catch (e) { if (i === 3) throw e; await answering(); } }
+}
 async function today(page) {
-  await page.goto(`${BASE}/`);
-  await page.waitForSelector("main .arrive", { timeout: 30000 }).catch(() => {});
+  await steady(() => page.goto(`${BASE}/`));
+  await page.waitForSelector('main [data-look="today-row"]', { timeout: 30000 }).catch(() => {});
   await sleep(1200);
 }
-/** Today's Start, a take of `s` seconds, then Stop. */
+/** The record on Today, a take of `s` seconds, then Stop. */
 async function take(page, s) {
-  await today(page);
-  await page.locator('main a[href^="/rep"], main button:has-text("Start")').first().click();
-  await page.waitForSelector('button[data-record="start"]', { timeout: 30000 });
-  await sleep(900);
-  await page.click('button[data-record="start"]', { force: true });
-  await page.waitForSelector('button[aria-label="Stop and score this recording"]', { timeout: 20000 });
+  await steady(async () => {
+    await today(page);
+    await page.locator("main button.rc-disc").click();
+    await page.waitForSelector('button[data-record="start"]:not([aria-disabled])', { timeout: 30000 });
+    await sleep(900);
+    await page.click('button[data-record="start"]');
+    await page.waitForSelector('button[data-record="stop"]', { timeout: 20000 });
+  });
   await sleep(s * 1000);
-  await page.click('button[aria-label="Stop and score this recording"]', { force: true });
+  await page.click('button[data-record="stop"]', { force: true });
   return Date.now();
 }
 const foot = (page) =>
   page.evaluate(() => {
-    const el = document.querySelector("[data-in-transit]");
+    const el = document.querySelector("main [data-in-transit]");
+    const status = el?.querySelector('[role="status"]');
+    const plain = (x) => (x?.textContent ?? "").replace(/’/g, "'").replace(/\s+/g, " ").trim();
     return el
       ? {
           kind: el.getAttribute("data-in-transit"),
-          text: [...el.querySelectorAll("p")].map((p) => p.textContent).join(" ").replace(/\s+/g, " ").trim(),
-          timer: el.querySelector('[role="timer"]')?.textContent ?? null,
-          links: [...el.querySelectorAll("a, button")].map((a) => a.textContent.trim()),
-          inStatus: !!el.closest('[role="status"]'),
+          title: plain(el.querySelector("h1")),
+          text: plain(status),
+          timer: status?.querySelector('[role="timer"]')?.textContent ?? null,
+          links: [...document.querySelectorAll("main .shelf .key")].filter((k) => getComputedStyle(k).visibility !== "hidden").map((k) => plain(k)),
         }
       : null;
   });
+/** Back from the wait: the score, or whatever it came to. */
+const landed = (page) => page.waitForSelector("main[data-results]", { timeout: 20000 }).then(() => true, () => false);
+/** the one row under Today's record (components/home/Row.tsx), when a recording has it */
+const WAITS = 'main [data-row="waiting"]';
 const waitingRow = (page) =>
-  page.evaluate(() => {
-    const el = document.querySelector('main [data-mode="waiting"]');
+  page.evaluate((sel) => {
+    const el = document.querySelector(sel);
     if (!el) return null;
     return {
-      name: el.querySelector(".home-mode-name")?.textContent ?? "",
-      subject: el.querySelector(".home-mode-subject")?.textContent?.trim() ?? "",
-      line: el.querySelector(".home-mode-line")?.textContent?.trim() ?? "",
-      label: el.getAttribute("aria-label"),
-      tag: el.tagName,
-      first: (el.parentElement?.matches(".home-modes") ? el : el.parentElement) === document.querySelector("main .home-modes")?.firstElementChild,
-      del: !!el.parentElement?.querySelector("[data-waiting-delete]"),
+      title: el.querySelector("b")?.textContent ?? "",
+      line: (el.querySelector("small")?.textContent ?? "").replace(/’/g, "'"),
+      to: el.getAttribute("href"),
+      alone: document.querySelectorAll('main [data-look="today-row"]').length === 1,
+      key: document.querySelector(".today-foot .key")?.innerText.trim() ?? null,
+      busy: document.querySelector(".today-foot .key")?.getAttribute("aria-busy") === "true",
+      del: !!document.querySelector('main [aria-label="Delete this recording"]'),
     };
-  });
+  }, WAITS);
 
 for (const theme of THEMES) {
   console.log(`\n--- ${theme} ---`);
 
   // ---- a. a send that hears nothing ----------------------------------------
-  {
+  if (want("a")) {
     const { context, page, wire } = await open(theme, { analyze: (route, n) => (n === 1 ? undefined : route.fulfill(F.json(F.analyzeBody))) });
     const stopped = await take(page, 6);
     await sleep(3000);
     const early = await foot(page);
     ok(`${theme} a. no stall said in the first seconds`, early === null, JSON.stringify(early));
-    const panelLine = await page.evaluate(() => document.querySelector(".scoring-panel p")?.textContent ?? null);
-    ok(`${theme} a. Demos claims no work before the take is received`, panelLine === null, String(panelLine));
+    const heading = await page.evaluate(() => document.querySelector("main [data-scoring-wait] h1")?.textContent ?? null);
+    ok(`${theme} a. Demos claims no work before the take is received`, heading === "Got all of that", String(heading));
     await sleep(Math.max(0, stopped + 15_400 - Date.now()));
     const at15 = await foot(page);
     ok(
-      `${theme} a. at 15 s: "Still sending, 0:15 so far" with the take saved and Back to Today`,
-      !!at15 && at15.kind === "stalled" && /^Still sending, 0:1[5-6] so far\. Your recording is saved on this device\.$/.test(at15.text) && at15.links.includes("Back to Today") && at15.inStatus,
+      `${theme} a. at 15 s: "Still sending", "0:15 so far." with the take saved and Back to Today`,
+      !!at15 && at15.kind === "stalled" && at15.title === "Still sending" && /^0:1[5-6] so far\. Your recording is saved on this device\.$/.test(at15.text) && at15.links.includes("Back to Today"),
       JSON.stringify(at15)
     );
     await shot(page, `a-stalled-15s-${theme}`);
@@ -195,14 +217,13 @@ for (const theme of THEMES) {
         wire.sends.length >= 2 && !!wire.sends[0].clientId && wire.sends[1].clientId === wire.sends[0].clientId,
         JSON.stringify(wire.sends.map((s) => s.clientId))
       );
-      await page.waitForSelector("main .arrive-x", { timeout: 20000 }).catch(() => {});
-      ok(`${theme} a. the retry lands on the result`, new URL(page.url()).pathname === "/rep" && (await page.locator("[data-in-transit]").count()) === 0);
+      ok(`${theme} a. the retry lands on the result`, (await landed(page)) && new URL(page.url()).pathname === "/rep");
     }
     await context.close();
   }
 
   // ---- b. the ladder ------------------------------------------------------------
-  {
+  if (want("b")) {
     const { context, page, wire } = await open(theme, {
       analyze: (route, n) => (n <= 2 ? route.fulfill(F.json({ error: "check: 500" }, 500)) : route.fulfill(F.json(F.analyzeBody))),
     });
@@ -210,11 +231,11 @@ for (const theme of THEMES) {
     await page.waitForSelector('[data-in-transit="failed"]', { timeout: 10000 }).catch(() => {});
     const first = await foot(page);
     ok(
-      `${theme} b. "Try 1 of 4 didn't go through. Next try in 0:0N."`,
-      !!first && /^Try 1 of 4 didn't go through\. Next try in 0:0[12]\.$/.test(first.text),
-      first?.text
+      `${theme} b. "That didn't go through", "Try 2 of 4 in 0:0N."`,
+      !!first && first.title === "That didn't go through" && /^Try 2 of 4 in 0:0[12]\. Your recording is saved on this device\.$/.test(first.text),
+      JSON.stringify(first)
     );
-    await page.waitForFunction(() => /Try 2 of 4 didn't go through/.test(document.querySelector("[data-in-transit]")?.textContent ?? ""), null, { timeout: 10000 }).catch(() => {});
+    await page.waitForFunction(() => /Try 3 of 4 in/.test(document.querySelector("[data-in-transit]")?.textContent ?? ""), null, { timeout: 10000 }).catch(() => {});
     const a = await foot(page);
     await sleep(1300);
     const b = await foot(page);
@@ -223,21 +244,20 @@ for (const theme of THEMES) {
       !!a && !!b && /0:0[78]/.test(a.timer ?? "") && Number(b.timer?.slice(-1)) < Number(a.timer?.slice(-1)),
       `${a?.timer} then ${b?.timer}`
     );
-    ok(`${theme} b. with Send now and the way off`, !!b && b.links.includes("Send now") && b.links.includes("Back to Today"), JSON.stringify(b?.links));
+    ok(`${theme} b. with Send it now and the way off`, !!b && b.links.includes("Send it now") && b.links.includes("Back to Today"), JSON.stringify(b?.links));
     await shot(page, `b-ladder-${theme}`);
     const before = wire.sends.length;
     const t0 = Date.now();
     await page.locator("[data-send-now]").click();
     while (wire.sends.length === before && Date.now() - t0 < 5000) await sleep(50);
     const took = Date.now() - t0;
-    ok(`${theme} b. Send now sends at once`, wire.sends.length === before + 1 && took < 1500, `${took} ms, ${wire.sends.length} sends`);
-    await page.waitForSelector("main .arrive-x", { timeout: 20000 }).catch(() => {});
-    ok(`${theme} b. and the take lands`, (await page.locator("[data-in-transit]").count()) === 0);
+    ok(`${theme} b. Send it now sends at once`, wire.sends.length === before + 1 && took < 1500, `${took} ms, ${wire.sends.length} sends`);
+    ok(`${theme} b. and the take lands`, await landed(page));
     await context.close();
   }
 
   // ---- c, e, d. left mid-send: Today and the Log, offline, then it lands ---------
-  {
+  if (want("c")) {
     F.extraReps.length = 0;
     /* The recorder's own send hangs (the stall); every later send, the
        background flush's, answers 503 (scoring off) until the route is
@@ -254,22 +274,22 @@ for (const theme of THEMES) {
     });
     await take(page, 12);
     await page.waitForSelector('[data-in-transit="stalled"]', { timeout: 25000 }).catch(() => {});
-    await page.locator('[data-in-transit] a:has-text("Back to Today")').click();
+    await page.locator('main .shelf a:has-text("Back to Today")').click();
     await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 10000 }).catch(() => {});
-    await page.waitForSelector('main [data-mode="waiting"]', { timeout: 10000 }).catch(() => {});
+    await page.waitForSelector(WAITS, { timeout: 10000 }).catch(() => {});
     await sleep(600);
     const row = await waitingRow(page);
     ok(
-      `${theme} c. Today: the first row under the card is the take, "Waiting to send", "0:12 of Today's practice"`,
-      !!row && row.first && row.name === "Waiting to send" && /^0:1[12] of Today's practice$/.test(row.subject) && row.tag === "BUTTON",
+      `${theme} c. Today: it has the one row under the record, "0:12 is safe here"`,
+      !!row && row.alone && /^0:1[12] is safe here$/.test(row.title) && row.to === "/history",
       JSON.stringify(row)
     );
-    ok(`${theme} c. and it says it is sending now, while the wait's own send runs`, row?.line === "Sending now", row?.line);
-    const chip = await page.evaluate(() => [...document.querySelectorAll(".sr-only")].map((e) => e.textContent ?? "").find((t) => /^Streak/.test(t)) ?? null);
-    ok(`${theme} c. the streak chip keeps its count and says when today counts`, /^Streak \d+\. Today counts once it's sent$/.test(chip ?? ""), chip);
+    ok(`${theme} c. and it says it is sending now, with its key down while the wait's own send runs`, row?.line === "Sending now" && row.busy && !row.del, JSON.stringify(row));
+    const run = await page.evaluate(() => document.querySelector(".today-days")?.getAttribute("aria-label")?.replace(/’/g, "'") ?? null);
+    ok(`${theme} c. the days in a row are what they were, and say when today counts`, /^\d+ days? in a row\. Today counts once it's sent$/.test(run ?? ""), run);
     await shot(page, `c-today-waiting-${theme}`);
     /* By the tab bar, not a reload: a reload ends the wait's own send, and
-       the row would rightly say "Send it now". */
+       the row would rightly say "Not sent yet". */
     await page.locator('nav a[href="/history"]').first().click();
     await page.waitForURL((u) => new URL(u).pathname === "/history", { timeout: 10000 }).catch(() => {});
     await page.waitForSelector("main [data-log-waiting]", { timeout: 20000 }).catch(() => {});
@@ -277,33 +297,35 @@ for (const theme of THEMES) {
     const logRow = await page.evaluate(() => {
       const el = document.querySelector("main [data-log-waiting]");
       if (!el) return null;
-      const head = document.querySelector("#log-recordings");
-      const dot = el.querySelector(".size-1\\.5");
-      const r = dot?.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      const head = document.querySelector("#log-recordings")?.getBoundingClientRect();
+      const row = document.querySelector("main .log-row")?.getBoundingClientRect();
       return {
-        label: el.getAttribute("aria-label"),
-        meta: el.querySelector(".text-caption")?.textContent ?? "",
-        aboveHead: !!head && el.getBoundingClientRect().bottom <= head.getBoundingClientRect().top,
-        dot: r ? { w: Math.round(r.width), h: Math.round(r.height), bg: getComputedStyle(dot).backgroundColor } : null,
+        label: el.querySelector(".key")?.getAttribute("aria-label") ?? "",
+        line: el.querySelector("[role='status']")?.textContent ?? "",
+        first: !!head && box.top >= head.bottom - 1 && (!row || box.bottom <= row.top + 1),
+        dots: !!el.querySelector(".groove circle[stroke-dasharray]"),
+        del: !!el.querySelector("[data-waiting-delete]"),
       };
     });
-    /* Today's words for the same take (lib/home-modes.ts waitingState): the wait's own send is still out, so "Sending now". */
+    /* Today's words for the same take (lib/home-modes.ts heldWords): the wait's own send is still out, so "Sending now". */
     ok(
-      `${theme} c. the Log: a first row over "Recordings N", titled by its topic, in Today's words, its name starting with them`,
-      !!logRow && logRow.aboveHead && logRow.meta === "Sending now" && /^Sending now, 0:1[12] of Today's practice\. /.test(logRow.label ?? ""),
+      `${theme} c. the Log: first in the list, titled by its topic, in Today's words, its key named by what it does and to what`,
+      !!logRow && logRow.first && logRow.line === "Sending now" && /^Send it, 0:1[12] of .+\. /.test(logRow.label),
       JSON.stringify(logRow)
     );
-    ok(`${theme} c. with a 6px dot in the number's slot`, logRow?.dot?.w === 6 && logRow?.dot?.h === 6, JSON.stringify(logRow?.dot));
+    ok(`${theme} c. with the recorder's dots where its groove will go, and no Delete while it is on its way`, !!logRow?.dots && !logRow?.del, JSON.stringify(logRow));
     await shot(page, `c-log-waiting-${theme}`);
     await today(page);
-    await page.waitForSelector('main [data-mode="waiting"]', { timeout: 10000 }).catch(() => {});
-    ok(`${theme} c. back on Today, still there, and its tap is Send it now`, (await waitingRow(page))?.line === "Send it now", (await waitingRow(page))?.line);
-    ok(`${theme} c. with Delete at the row's end`, (await waitingRow(page))?.del === true);
+    await page.waitForSelector(WAITS, { timeout: 10000 }).catch(() => {});
+    const again = await waitingRow(page);
+    ok(`${theme} c. back on Today, still there, and its key is Send it`, again?.line === "Not sent yet" && again.key === "Send it" && !again.busy, JSON.stringify(again));
+    ok(`${theme} c. and nothing on Today deletes it`, again?.del === false);
     // e. offline
     await context.setOffline(true);
     await sleep(700);
     const off = await waitingRow(page);
-    ok(`${theme} e. offline: "Sends itself when you're online"`, off?.line === "Sends itself when you're online", off?.line);
+    ok(`${theme} e. offline: "Sends itself when you’re online", and no key that would do nothing`, off?.line === "Sends itself when you're online" && off.key === null, JSON.stringify(off));
     await shot(page, `e-today-offline-${theme}`);
     // d. the route answers again, and the network comes back, with the Log open
     await context.setOffline(false);
@@ -318,67 +340,56 @@ for (const theme of THEMES) {
     await page.waitForSelector("[data-outbox-landed]", { timeout: 20000 }).catch(() => {});
     const toast = await page.locator("[data-outbox-landed]").textContent().catch(() => null);
     ok(
-      `${theme} d. the take lands by itself and the toast says its score`,
+      `${theme} d. the take lands by itself and the strip says its score`,
       wire.sends.length === before + 1 &&
-        new RegExp(`^Your 0:1[12] recording scored ${F.analyzeBody.ethosIndex}\\. It's in your Log\\.$`).test((toast ?? "").trim()),
+        new RegExp(`^Your 0:1[12] recording scored ${F.analyzeBody.ethosIndex}\\.\\s*See it$`).test((toast ?? "").trim()),
       `${wire.sends.length - before} send, "${toast}"`
     );
     ok(`${theme} d. sent under the take's own key`, wire.sends.at(-1)?.clientId === wire.sends[0]?.clientId, JSON.stringify(wire.sends.map((s) => s.clientId)));
     await page.waitForSelector('main a[href="/rep/rep-live"]', { timeout: 10000 }).catch(() => {});
     const landedRow = await page.evaluate(() => {
       const a = document.querySelector('main a[href="/rep/rep-live"]');
-      return a ? { arrive: a.classList.contains("arrive"), first: a === document.querySelector("main .log-row") } : null;
+      return a ? { arrive: a.hasAttribute("data-arriving"), first: a === document.querySelector("main .log-row") } : null;
     });
     ok(`${theme} d. on the Log its row goes, and the stored take arrives first in the list`, (await page.locator("main [data-log-waiting]").count()) === 0 && !!landedRow?.arrive && !!landedRow?.first, JSON.stringify(landedRow));
     await shot(page, `d-log-landed-${theme}`);
     await sleep(7000);
-    ok(`${theme} d. the toast leaves by itself`, (await page.locator("[data-outbox-landed]").count()) === 0);
+    ok(`${theme} d. on the Log, where the recording has just come in, the strip leaves by itself`, (await page.locator("[data-outbox-landed]").count()) === 0);
     await today(page);
     await sleep(1500);
-    ok(`${theme} d. said once: not again on Today, where the row has gone`, (await page.locator("[data-outbox-landed]").count()) === 0 && (await page.locator('main [data-mode="waiting"]').count()) === 0);
+    ok(`${theme} d. said once: not again on Today, where the row has gone`, (await page.locator("[data-outbox-landed]").count()) === 0 && (await page.locator(WAITS).count()) === 0);
     F.extraReps.length = 0;
     await context.close();
   }
 
   // ---- g. Today's failed read -------------------------------------------------
-  {
-    const { context, page } = await open(theme, { rest500: true, onboardingName: "Timothy" });
+  if (want("g")) {
+    const { context, page } = await open(theme, { rest500: true });
     await page.goto(`${BASE}/`);
-    await page.waitForSelector('main [role="alert"]', { timeout: 25000 }).catch(() => {});
+    await page.waitForSelector('main [data-row="failed"]', { timeout: 25000 }).catch(() => {});
     await sleep(800);
     const g = await page.evaluate(() => {
-      const alert = document.querySelector('main [role="alert"]');
-      const h1 = document.querySelector("main h1");
-      const card = document.querySelector(".home-hero");
-      const chip = document.querySelector("[data-streak-unknown]");
-      const r = alert?.getBoundingClientRect();
+      const row = document.querySelector('main [data-row="failed"]');
+      const disc = document.querySelector("main button.rc-disc");
       return {
-        text: alert?.textContent?.replace(/\s+/g, " ").trim() ?? null,
-        top: r ? Math.round(r.top) : null,
-        bottom: r ? Math.round(r.bottom) : null,
-        underTitle: !!alert && !!h1 && r.top >= h1.getBoundingClientRect().bottom - 1,
-        overCard: !!alert && !!card && r.bottom <= card.getBoundingClientRect().top + 1,
-        name: h1?.textContent ?? null,
-        chip: chip ? chip.querySelector(".sr-only")?.textContent ?? "" : null,
-        cards: [...document.querySelectorAll('main .card[role="alert"]')].length,
-        alerts: [...document.querySelectorAll('main [role="alert"]')].length,
+        text: row?.innerText.replace(/\s+/g, " ").replace(/’/g, "'").trim() ?? null,
+        key: document.querySelector(".today-foot .key")?.innerText.trim() ?? null,
+        rows: document.querySelectorAll('main [data-look="today-row"]').length,
+        bottom: row ? Math.round(row.getBoundingClientRect().bottom) : null,
+        talks: disc?.getAttribute("aria-label") ?? "", down: disc?.hasAttribute("data-low"),
+        head: document.querySelector(".today-top")?.innerText.trim() ?? "",
       };
     });
-    ok(
-      `${theme} g. "Your numbers didn't load." with Try again and Email us, You's words, under the greeting, over the card`,
-      g.text === "Your numbers didn't load. Try again Email us" && g.underTitle && g.overCard,
-      JSON.stringify(g)
-    );
-    ok(`${theme} g. on the first screen at 390x844`, g.bottom !== null && g.bottom < 844 - 100, `bottom ${g.bottom}`);
-    ok(`${theme} g. said once: no card at the foot`, g.cards === 0 && g.alerts === 1, `${g.cards} cards, ${g.alerts} alerts`);
-    ok(`${theme} g. the chip stays, with a dash, named "Streak didn't load"`, g.chip === "Streak didn't load", String(g.chip));
-    ok(`${theme} g. the name is kept`, g.name === "Hi, Timothy", String(g.name));
+    ok(`${theme} g. the one row says it, and that nothing is lost, with a key to try again`, g.text === "Your record didn't load Nothing's lost" && g.key === "Try again" && g.rows === 1, JSON.stringify(g));
+    ok(`${theme} g. on the first screen at 390x844`, g.bottom !== null && g.bottom < 844 - 60, `bottom ${g.bottom}`);
+    ok(`${theme} g. the record is still the key, and still up`, /^Talk for a minute/.test(g.talks) && !g.down, JSON.stringify(g));
+    ok(`${theme} g. no number and no days in a row are made up`, g.head === "ethos", g.head);
     await shot(page, `g-today-failed-${theme}`);
     await context.close();
   }
 
   // ---- h. a stored take too short to score ----------------------------------------
-  {
+  if (want("h")) {
     F.extraReps.length = 0;
     F.extraReps.push({
       ...F.reps[F.reps.length - 1], id: "rep-short", client_id: "k-short",
@@ -391,9 +402,9 @@ for (const theme of THEMES) {
     await sleep(1200);
     const h = await page.evaluate(() => {
       const row = document.querySelector('main a[href="/rep/rep-short"]');
-      return row ? { slot: row.children[1]?.textContent ?? "", label: row.getAttribute("aria-label") } : null;
+      return row ? { says: row.querySelector("small")?.textContent ?? "", number: !!row.querySelector(".log-n"), label: row.getAttribute("aria-label") } : null;
     });
-    ok(`${theme} h. the Log says "Too short" in its number's slot`, h?.slot === "Too short" && /too short to score$/.test(h?.label ?? ""), JSON.stringify(h));
+    ok(`${theme} h. the Log says "too short to score" after its day, and gives it no number`, /, too short to score$/.test(h?.says ?? "") && h?.number === false && /too short to score$/.test(h?.label ?? ""), JSON.stringify(h));
     await shot(page, `h-log-short-${theme}`);
     await context.close();
     F.extraReps.length = 0;
@@ -401,7 +412,7 @@ for (const theme of THEMES) {
 }
 
 // ---- i. back online inside the flush's 20 s age rule ---------------------------------
-{
+if (want("i")) {
   F.extraReps.length = 0;
   let net = "off";
   const { context, page, wire } = await open("light", {
@@ -413,24 +424,25 @@ for (const theme of THEMES) {
     },
   });
   await today(page);
-  await page.locator('main a[href^="/rep"], main button:has-text("Start")').first().click();
+  await page.locator("main button.rc-disc").click();
   await page.waitForSelector('button[data-record="start"]', { timeout: 30000 });
   await sleep(900);
   await page.click('button[data-record="start"]', { force: true });
-  await page.waitForSelector('button[aria-label="Stop and score this recording"]', { timeout: 20000 });
+  await page.waitForSelector('button[data-record="stop"]', { timeout: 20000 });
   await sleep(6000);
   await context.setOffline(true);
   await page.evaluate(() => window.dispatchEvent(new Event("offline")));
-  await page.click('button[aria-label="Stop and score this recording"]', { force: true });
+  await page.click('button[data-record="stop"]', { force: true });
   const stopped = Date.now();
-  await page.waitForSelector("main [data-take-ledger]", { timeout: 15000 }).catch(() => {});
-  await page.locator("main [data-take-links] button", { hasText: "Record a new one" }).click({ timeout: 5000 }).catch(() => {});
+  await page.waitForSelector("main [data-take-outcome]", { timeout: 15000 }).catch(() => {});
   await sleep(500);
-  const cue = await page.evaluate(() => document.querySelector("main [data-record-cue]")?.textContent?.trim() ?? null);
-  ok(`i. Record a new one says the first take still sends, under Record`, cue === "Your first take still sends. It waits on Today until then.", String(cue));
-  await page.locator("main a", { hasText: "Today" }).first().click();
+  await page.locator("main [data-take-links]", { hasText: "Record a new one" }).click({ timeout: 5000 }).catch(() => {});
+  await sleep(700);
+  const said = await page.evaluate(() => [".said-title", ".said-line"].map((q) => document.querySelector(`main ${q}`)?.textContent?.trim() ?? null));
+  ok(`i. Record a new one says the last one still sends, where the clock is`, said.join(" | ") === "Your last one still sends | It waits on Today until then.", String(said));
+  await page.click('main [data-under="not-now"]');
   await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 10000 }).catch(() => {});
-  await page.waitForSelector('main [data-mode="waiting"]', { timeout: 10000 }).catch(() => {});
+  await page.waitForSelector(WAITS, { timeout: 10000 }).catch(() => {});
   await sleep(600);
   ok(`i. offline, the row says it sends itself when online`, (await waitingRow(page))?.line === "Sends itself when you're online", (await waitingRow(page))?.line);
   await sleep(Math.max(0, stopped + 10_000 - Date.now()));
@@ -442,8 +454,8 @@ for (const theme of THEMES) {
   const toast = await page.locator("[data-outbox-landed]").textContent().catch(() => null);
   const landedAfter = Math.round((Date.now() - stopped) / 1000);
   ok(
-    `i. back online 10 s after Stop, it sends itself once it is of age, and the toast says its score`,
-    wire.sends.length > before && /^Your 0:0\d recording scored \d+\. It's in your Log\.$/.test((toast ?? "").trim()),
+    `i. back online 10 s after Stop, it sends itself once it is of age, and the strip says its score`,
+    wire.sends.length > before && /^Your 0:0\d recording scored \d+\.\s*See it$/.test((toast ?? "").trim()),
     `${wire.sends.length - before} sends, ${landedAfter}s after Stop, "${toast}"`
   );
   await shot(page, "i-today-landed-light");
@@ -451,12 +463,9 @@ for (const theme of THEMES) {
   F.extraReps.length = 0;
 }
 
-// ---- j. Delete on the waiting row, and its Undo ---------------------------------------
-{
-  F.extraReps.length = 0;
-  const { context, page } = await open("light", { analyze: (route) => route.fulfill(F.json({ error: "Scoring is offline right now." }, 503)) });
-  await page.goto(`${BASE}/about`);
-  await page.evaluate(async () => {
+/** A take already waiting to be sent, a minute old. */
+const seed = (page) =>
+  page.evaluate(async () => {
     const db = await new Promise((res, rej) => {
       const r = indexedDB.open("ethos-outbox", 1);
       r.onupgradeneeded = () => r.result.createObjectStore("reps", { keyPath: "id" });
@@ -471,31 +480,62 @@ for (const theme of THEMES) {
     });
     db.close();
   });
+
+// ---- k. a waiting take that is let go for good ----------------------------------------
+if (want("k")) {
+  F.extraReps.length = 0;
+  const { context, page } = await open("light", { analyze: (route) => route.fulfill(F.json({ error: "unheard", unheard: true }, 422)) });
+  await page.goto(`${BASE}/about`);
+  await seed(page);
   await today(page);
-  await page.waitForSelector('main [data-mode="waiting"]', { timeout: 10000 }).catch(() => {});
+  const strip = page.locator('[data-outbox-landed="lost"]');
+  await strip.waitFor({ timeout: 25000 }).catch(() => {});
+  const said = (await strip.innerText().catch(() => "")).replace(/\s+/g, " ").trim();
+  ok(`k. it says what happened, and offers it again`, /^Ethos heard no speech in your (0:\d\d )?recording, so it wasn’t kept\. Record it again$/.test(said), said);
+  await sleep(7500);
+  ok(`k. and it waits to be seen`, (await strip.count()) === 1);
+  await shot(page, "k-today-lost-light");
+  await strip.locator("a").click({ timeout: 3000 }).catch(() => {});
+  ok(`k. Record it again opens the recorder`, await page.waitForSelector('button[data-record="start"]', { timeout: 30000 }).then(() => new URL(page.url()).pathname === "/rep", () => false), page.url());
+  await context.close();
+}
+
+// ---- j. the waiting row's key, and Delete and its Undo on the Log ---------------------
+if (want("j")) {
+  F.extraReps.length = 0;
+  const { context, page } = await open("light", { analyze: (route) => route.fulfill(F.json({ error: "Scoring is offline right now." }, 503)) });
+  await page.goto(`${BASE}/about`);
+  await seed(page);
+  await today(page);
+  await page.waitForSelector(WAITS, { timeout: 10000 }).catch(() => {});
+  /* it is sent once by itself, three seconds in, and refused */
   await sleep(4500);
+  const here = await waitingRow(page);
+  ok(`j. Today's row says it has not been sent, with a key to send it and nothing that deletes it`, here?.line === "Not sent yet" && here.key === "Send it" && !here.del, JSON.stringify(here));
+  await page.locator(WAITS).click({ timeout: 5000 }).catch(() => {});
+  await page.waitForURL((u) => new URL(u).pathname === "/history", { timeout: 20000 }).catch(() => {});
+  await page.waitForSelector("main [data-log-waiting]", { timeout: 20000 }).catch(() => {});
+  await sleep(1500);
+  const log = await page.evaluate(() => {
+    const el = document.querySelector("main [data-log-waiting]");
+    const key = el?.querySelector(".key");
+    return el ? { line: el.querySelector("[role='status']")?.textContent ?? "", key: key?.textContent ?? "", label: key?.getAttribute("aria-label") ?? "", del: !!el.querySelector("[data-waiting-delete]") } : null;
+  });
+  ok(`j. on the Log it says it has not been sent, with a key to send it and one to delete it`, !!log && log.line === "Not sent yet" && log.key === "Send it" && /^Send it, /.test(log.label) && log.del, JSON.stringify(log));
+  await shot(page, "j-log-waiting-light");
   await page.locator("main [data-waiting-delete]").click({ timeout: 5000 }).catch(() => {});
   await sleep(800);
   const toast = (await page.locator(".toast").first().innerText().catch(() => "")).trim();
-  ok(`j. Delete: the row goes, "Take deleted." with Undo`, (await page.locator('main [data-mode="waiting"]').count()) === 0 && /^Take deleted\.\s*Undo/.test(toast), toast);
-  await shot(page, "j-today-deleted-light");
+  ok(`j. Delete there: the row goes, "Recording deleted" with Undo`, (await page.locator("main [data-log-waiting]").count()) === 0 && /^Recording deleted\s*Undo/.test(toast), toast);
+  await shot(page, "j-log-deleted-light");
   await page.locator(".toast button", { hasText: "Undo" }).click({ timeout: 3000 }).catch(() => {});
-  await page.waitForSelector('main [data-mode="waiting"]', { timeout: 8000 }).catch(() => {});
-  ok(`j. Undo brings the row back`, (await page.locator('main [data-mode="waiting"]').count()) === 1);
-  await page.goto(`${BASE}/history`);
-  await page.waitForSelector("main [data-log-waiting]", { timeout: 20000 }).catch(() => {});
-  await sleep(4500);
-  const log = await page.evaluate(() => {
-    const el = document.querySelector("main [data-log-waiting]");
-    return el ? { meta: el.querySelector(".text-caption")?.textContent ?? "", label: el.getAttribute("aria-label") ?? "", del: !!el.parentElement?.querySelector("[data-waiting-delete]") } : null;
-  });
-  ok(`j. the Log's row in Today's words, its name starting with what its tap does, with Delete`, !!log && log.meta === "Send it now" && /^Send it now, /.test(log.label) && log.del, JSON.stringify(log));
-  await shot(page, "j-log-waiting-light");
+  await page.waitForSelector("main [data-log-waiting]", { timeout: 8000 }).catch(() => {});
+  ok(`j. Undo brings the row back`, (await page.locator("main [data-log-waiting]").count()) === 1);
   await context.close();
 }
 
 // ---- f. a take held for the yes (light: the sheet is check-ai-consent's) ------------
-{
+if (want("f")) {
   const VERSION = 1;
   const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
   const exp = Math.floor(Date.now() / 1000) + 3600 * 24;
@@ -540,10 +580,10 @@ for (const theme of THEMES) {
   await sleep(600);
   await page.locator("[data-ai-consent-not-now]").click();
   await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 10000 }).catch(() => {});
-  await page.waitForSelector('main [data-mode="waiting"]', { timeout: 15000 }).catch(() => {});
+  await page.waitForSelector(WAITS, { timeout: 15000 }).catch(() => {});
   await sleep(1200);
   const row = await waitingRow(page);
-  ok(`f. a take held for the yes reads "Needs your yes to send"`, row?.line === "Needs your yes to send", JSON.stringify(row));
+  ok(`f. a take held for the yes reads "Needs your yes first", with Agree on its key`, row?.line === "Needs your yes first" && row.key === "Agree", JSON.stringify(row));
   const agree = page.locator("[data-ai-consent-kept-agree]");
   ok(`f. and the toast offers Agree`, (await agree.count()) === 1 && (await page.locator("[data-ai-consent-kept]").textContent())?.includes("Recording kept until you agree"));
   await shot(page, "f-today-consent-light");
@@ -559,7 +599,7 @@ for (const theme of THEMES) {
     `${wire.sends.length - before} sends`
   );
   await sleep(800);
-  ok(`f. the row has gone`, (await page.locator('main [data-mode="waiting"]').count()) === 0);
+  ok(`f. the row has gone`, (await page.locator(WAITS).count()) === 0);
   await context.close();
 }
 

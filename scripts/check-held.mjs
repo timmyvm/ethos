@@ -17,7 +17,7 @@
  *      lands over a skeleton);
  *   4. a cold open of every tab still hydrates clean and shows its
  *      skeleton first, exactly as before;
- *   5. Say it better's card, You's first (#507), is read by Today only
+ *   5. Say it better's row on You (#507) is read by Today only
  *      once Today is drawn (#508's deferral), and You opened directly
  *      reads it itself: it never waits on a draw that never comes (the
  *      final pass of 18 Nov).
@@ -45,8 +45,8 @@ const ok = (name, pass, detail = "") => {
 };
 
 const TABS = [
-  { name: "Lessons", href: "/lessons" },
-  { name: "Practice", href: "/games" },
+  // nothing on Games is read first, so it has nothing to wait for
+  { name: "Games", href: "/games", ready: true },
   { name: "Log", href: "/history" },
   { name: "You", href: "/you" },
   { name: "Today", href: "/" },
@@ -125,7 +125,7 @@ const drawnAndAsked = () => {
     return real.call(this, input, init);
   };
   const tick = () => {
-    if (location.pathname === "/" && document.querySelector("main .home-hero") && !document.querySelector("main .skeleton")) {
+    if (location.pathname === "/" && document.querySelector("main button.rc-disc") && !document.querySelector("main .skeleton")) {
       window.__todayDrawnAt = performance.now();
       return;
     }
@@ -196,16 +196,13 @@ for (const tab of TABS) {
   await page.waitForSelector("main");
   const n = await bones(page);
   await settled(page);
-  ok(`${tab.name} cold: skeleton first, then its numbers, no hydration error`, n > 0 && errors.length === 0, `${n} bones${errors.length ? `, ${errors[0]}` : ""}`);
+  ok(`${tab.name} cold: ${tab.ready ? "there at once" : "skeleton first, then its numbers"}, no hydration error`, (tab.ready ? n === 0 : n > 0) && errors.length === 0, `${n} bones${errors.length ? `, ${errors[0]}` : ""}`);
   if (tab.href === "/you") {
-    /* No Today drew in this visit: the card reads for itself (#507). */
+    /* No Today drew in this visit: the row reads for itself (#507). */
     const landed = await page
-      .waitForFunction(() => {
-        const card = document.querySelector("[data-look='say-card']");
-        return !!card && !card.querySelector(".skeleton, [aria-busy='true']") && !!card.querySelector(".arrive");
-      }, null, { timeout: 15000 })
+      .waitForFunction(() => /\d saved|Better words for what you said/.test(document.querySelector("[data-look='say-door']")?.textContent ?? ""), null, { timeout: 15000 })
       .then(() => true, () => false);
-    ok("You cold: Say it better's card reads for itself and lands, with no Today drawn", landed);
+    ok("You cold: Say it better's row reads for itself and lands, with no Today drawn", landed);
   }
   await context.close();
 }
@@ -227,7 +224,7 @@ for (const tab of TABS) {
   const state = await page.evaluate(() => ({
     error: !!document.querySelector("main [role='alert']"),
     retry: [...document.querySelectorAll("main button")].some((b) => /try again/i.test(b.textContent ?? "")),
-    card: !!document.querySelector(".home-hero"),
+    card: !!document.querySelector("main button.rc-disc") && !document.querySelector(".rc[data-reading]"),
     bones: document.querySelectorAll("main .skeleton").length,
   }));
   ok("offline behind a drawn Today: the screen stands, no error card, no skeleton", state.card && !state.retry && state.bones === 0, JSON.stringify(state));

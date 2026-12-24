@@ -73,8 +73,6 @@ export interface TakeDay {
   whisperMs: number | null;
   coachMs: number | null;
   totalMs: number | null;
-  /** The slowest one in ten, end to end. */
-  totalP90Ms: number | null;
   /** Audio sent to Whisper, in minutes, over the day. */
   audioMin: number;
   /** The coach's billed tokens over the day. */
@@ -110,7 +108,6 @@ export function takeDays(
       whisperMs: quantile(ms((r) => r.whisper_ms), 0.5),
       coachMs: quantile(ms((r) => r.coach_ms), 0.5),
       totalMs: quantile(ms((r) => r.total_ms), 0.5),
-      totalP90Ms: quantile(ms((r) => r.total_ms), 0.9),
       audioMin: Math.round((sum((r) => r.take_s ?? 0) / 60) * 10) / 10,
       tokens: {
         input: sum((r) => r.coach_in_tok),

@@ -2,7 +2,6 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   accountBehind,
   CUE_KEY,
-  forgetCarriedCue,
   localCue,
   missingCueColumn,
   ownCopy,
@@ -75,16 +74,6 @@ describe("this phone's copy", () => {
     expect(localCue()).toBeNull();
     expect(warmupSkipped("2026-11-16")).toBe(false);
     expect(() => skipWarmup("2026-11-16")).not.toThrow();
-    expect(() => forgetCarriedCue()).not.toThrow();
-  });
-  it("is forgotten on sign-out, the skip with it, and nothing else (the #477 review)", () => {
-    g.localStorage!.setItem(CUE_KEY, JSON.stringify({ uid: "u1", state: STATE }));
-    skipWarmup("2026-11-16");
-    g.localStorage!.setItem("ethos.theme", "dark");
-    forgetCarriedCue();
-    expect(g.localStorage!.getItem(CUE_KEY)).toBeNull();
-    expect(g.localStorage!.getItem(WARMUP_SKIPPED_KEY)).toBeNull();
-    expect(g.localStorage!.getItem("ethos.theme")).toBe("dark");
   });
 });
 

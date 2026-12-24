@@ -3,8 +3,7 @@
  *
  * Four promises: the screen is held awake from Record to the result and
  * let go after; a send that stalls gives its screen a way off, and the
- * take is not lost for leaving (its words since the premium-states plan,
- * S4: "Try 1 of 4 didn't go through. Next try in 0:02."; the 15-second
+ * take is not lost for leaving ("Try 2 of 4 in 0:02."; the 15-second
  * stall and the 90-second cut are scripts/check-in-transit.mjs's); a
  * blocked microphone on an iPhone that runs Ethos from its Home Screen
  * gets steps for a phone with no address bar; and Hostile gets the same
@@ -84,7 +83,7 @@ async function open({ iphone = false, micDenied = false } = {}) {
 }
 const awake = (page) => page.evaluate(() => ({ ...window.__awake }));
 const START = 'button[data-record="start"]';
-const STOP = 'button[aria-label="Stop and score this recording"]';
+const STOP = 'button[data-record="stop"]';
 
 // ---- 1. awake from Record to the result -------------------------------------
 {
@@ -125,22 +124,20 @@ const STOP = 'button[aria-label="Stop and score this recording"]';
   await sleep(500);
   const early = await page.locator("main a").filter({ hasText: /^Back to / }).count();
   ok("no way off before anything has gone wrong", early === 0);
-  // The ladder's own words since the premium-states plan (S4): "Try 1 of 4
-  // didn't go through. Next try in 0:02." with Send now and the way off.
   await page.waitForSelector("[data-in-transit]", { timeout: 15000 });
-  const said = (await page.locator("[data-in-transit] p").allTextContents()).join(" ");
-  ok("a try that failed says so, and when the next goes", /^Try 1 of 4 didn't go through\. Next try in 0:0\d\.$/.test(said.trim()), said);
+  const said = await page.evaluate(() => ["h1", '[role="status"]'].map((q) => document.querySelector(`main [data-in-transit] ${q}`)?.textContent.replace(/’/g, "'").trim()).join(" | "));
+  ok("a try that failed says so, and when the next goes", /^That didn't go through \| Try 2 of 4 in 0:0\d\./.test(said), said);
   const link = page.locator("main a").filter({ hasText: /^Back to / });
   await link.waitFor({ timeout: 5000 }).catch(() => {});
   const box = await link.evaluate((el) => {
     const r = el.getBoundingClientRect();
-    const after = getComputedStyle(el, "::after");
-    return { text: el.textContent, href: el.getAttribute("href"), h: r.height, reach: after.content !== "none" };
+    return { text: el.textContent, href: el.getAttribute("href"), h: r.height };
   }).catch(() => null);
-  ok("a send that stalls offers the way back, named for where it goes", !!box && /^Back to \S/.test(box.text) && !!box.href, JSON.stringify(box));
+  ok("a send that stalls offers the way back, named for where it goes", !!box && /^Back to \S/.test(box.text) && !!box.href && box.h >= 44, JSON.stringify(box));
   if (SHOTS) await page.screenshot({ path: `${SHOTS}scoring-stalled-after-light.png` });
   await link.click();
-  await page.waitForURL((u) => new URL(u).pathname !== "/rep", { timeout: 8000 }).catch(() => {});
+  /* that it leaves, not how fast: a dev server can take ten seconds to build Today */
+  await page.waitForURL((u) => new URL(u).pathname !== "/rep", { timeout: 30000 }).catch(() => {});
   ok("it leaves the screen", new URL(page.url()).pathname !== "/rep", page.url());
   // The take keeps sending behind the screen that was left.
   await sleep(12000);
@@ -175,22 +172,59 @@ const STOP = 'button[aria-label="Stop and score this recording"]';
 }
 
 // ---- 4. Hostile gets the steps too ---------------------------------------------
+const takeASide = async (page) => { await page.goto(`${BASE}/hostile`); await page.getByRole("radio", { name: "For", exact: true }).click({ timeout: 30000 }); await page.waitForSelector(`${START}:not([aria-disabled])`, { timeout: 10000 }); };
 {
   const { context, page } = await open({ iphone: true, micDenied: true });
-  await page.goto(`${BASE}/hostile`);
-  await page.waitForSelector("main button:has-text('Record my take')", { timeout: 20000 });
-  await sleep(700);
-  await page.locator("main button:has-text('Record my take')").click({ force: true });
+  await takeASide(page);
+  await page.click(START, { force: true });
   await page.waitForSelector("main ol li", { timeout: 10000 }).catch(() => {});
   const state = await page.evaluate(() => ({
     steps: [...document.querySelectorAll("main ol li")].length,
     first: document.querySelector("main ol li")?.textContent ?? "",
     again: [...document.querySelectorAll("main button")].filter((b) => /Check again/.test(b.textContent)).length,
-    record: [...document.querySelectorAll("main button")].filter((b) => /Record my take/.test(b.textContent)).length,
+    record: document.querySelectorAll('main button[data-record="start"]:not([aria-disabled])').length,
   }));
   ok("Hostile shows this phone's steps where it had one line", state.steps >= 3 && /Close Ethos/.test(state.first), JSON.stringify(state));
-  ok("and keeps one tap: its own Record is the check", state.again === 0 && state.record === 1);
+  ok("and keeps one key: its own Record is the check", state.again === 0 && state.record === 1);
   if (SHOTS) await page.screenshot({ path: `${SHOTS}hostile-mic-blocked-after-light.png` });
+  await context.close();
+}
+
+// ---- 5. a round of Hostile is awake from the first word to the verdict ------------
+{
+  const { context, page } = await open();
+  let let_ = null;
+  const dimension = { score: 74, citedMoment: "“I think so” held.", improve: "Say it once more." };
+  await context.route("**/api/hostile", async (route) => {
+    const verdict = /name="phase"\r\n\r\nverdict/.test(route.request().postData() ?? "");
+    await new Promise((go) => { let_ = go; });
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(verdict ? { verdict: { held: dimension, answered: dimension, composed: dimension, coachLine: "You held it." } } : { transcript: "I think so, and here is why.", fillersPerMin: 1, midSentencePauses: 0, wordCount: 30, question: count++ < 2 ? { question: "Says who, exactly?", quoted: "I think so" } : null }) });
+  });
+  let count = 0;
+  const answer = async () => { while (!let_) await sleep(50); const go = let_; let_ = null; go(); };
+  await takeASide(page);
+  ok("Hostile: nothing is held while they choose a side", (await awake(page)).held === 0);
+  for (const turn of ["the opening", "the first answer", "the second answer"]) {
+    await page.click(START, { force: true });
+    await page.waitForSelector(STOP, { timeout: 15000 });
+    await sleep(2200);
+    ok(`Hostile: held while they talk, ${turn}`, (await awake(page)).held === 1);
+    await page.click(STOP, { force: true });
+    await page.waitForSelector("[data-thinks]", { timeout: 10000 });
+    await sleep(300);
+    ok(`Hostile: and while he thinks about ${turn}`, (await awake(page)).held === 1);
+    await answer();
+    if (turn === "the second answer") break;
+    await page.waitForSelector(`${START}:not([aria-disabled])`, { timeout: 15000 });
+    await sleep(600);
+    ok(`Hostile: and while his question waits, after ${turn}`, (await awake(page)).held === 1);
+  }
+  await page.waitForSelector('[data-thinks="verdict"]', { timeout: 15000 });
+  await answer();
+  await page.waitForSelector("[data-verdict]", { timeout: 20000 });
+  await sleep(400);
+  const a = await awake(page);
+  ok("Hostile: and let go with the verdict", a.held === 0 && a.released === a.asked, JSON.stringify(a));
   await context.close();
 }
 

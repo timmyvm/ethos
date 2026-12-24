@@ -12,7 +12,7 @@ import type { Cue } from "./carried-cue";
 /** A word as the cue says it, in curly quotes: “like”. */
 export const q = (w: string | null) => `“${w ?? ""}”`;
 export const times = (n: number) => (n === 1 ? "once" : `${n} times`);
-export const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
+const plural = (n: number, one: string, many: string) => (n === 1 ? one : many);
 
 /**
  * What to do instead, as the warm-up's title: silence where the habit
@@ -47,7 +47,7 @@ export function warmupLead(cue: Pick<Cue, "kind" | "word" | "last">): string {
     case "repeat":
       return `Last time, ${q(cue.word)} ${times(n)}`;
     case "searching":
-      return `Last time, ${n} ${plural(n, "misplaced pause", "misplaced pauses")}`;
+      return `Last time, ${n} ${plural(n, "pause", "pauses")} mid-sentence`;
     case "filled":
       return `Last time, ${n} ${plural(n, "pause", "pauses")} had an um`;
     case "unheld":

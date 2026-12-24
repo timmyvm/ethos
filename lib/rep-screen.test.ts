@@ -2,31 +2,40 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ScoringStage } from "@/components/rep/ScoringStage";
+import { Reading } from "@/components/rep/Reading";
+import { LESSONS } from "@/content/lessons";
+import type { Cue } from "./carried-cue";
 import type { RepRow } from "./client-data";
 import { computeMetrics, substance, type RepMetrics } from "./metrics";
-import { resolveRepConfig } from "./rep-config";
+import { withFrom } from "./back-from";
+import { cueTitle, warmupLead } from "./cue-words";
+import { DRILLS } from "./drills";
+import { BOSS_RULE, bossPrompt, resolveRepConfig } from "./rep-config";
 import {
+  askOf,
   backLabel,
   celebratesStreak,
-  cueAfterTake,
+  clock,
   defaultBack,
-  exitBeat,
-  recordCue,
-  takeRewards,
-  thinksFirst,
+  goalOf,
+  leaveSays,
+  liveSays,
+  tipRooms,
+  lostAsked,
+  overRecord,
+  overStop,
+  recordsBroken,
   micLostLine,
   micLostSaid,
-  stoppedTooSoon,
-  underRecord,
+  tooShort,
   WAIT_LINES,
-  waitLine,
+  waitTitle,
+  withoutDone,
 } from "./rep-screen";
-import { endNote, personalBests } from "./rewards";
-import { repairWayOn } from "./glance";
-import { localDayKey, scoredUsedToday } from "./scored-left";
-import { keptDays, repairAfterTake, type RepairState, type StreakState } from "./streak";
-import { DONE_FOR_TODAY } from "./way-on";
+import { personalBests } from "./rewards";
+import { talkFrom } from "./skill-walk";
+import { repairAfterTake, type RepairState, type StreakState } from "./streak";
+import { ONE_MORE, wayOn } from "./way-on";
 import { repSource } from "./test-stubs/rep-source";
 
 const streak = (over: Partial<StreakState> = {}): StreakState => ({
@@ -84,189 +93,259 @@ describe("celebratesStreak", () => {
   });
 });
 
-describe("recordCue", () => {
-  const reps = [rep({ created_at: new Date(Date.now() - 86_400_000).toISOString() })];
+describe("the clock", () => {
+  it("counts whole seconds and never rounds one up", () => {
+    expect([0, 0.9, 14.99, 60, 75.4, 600].map(clock)).toEqual(["0:00", "0:00", "0:14", "1:00", "1:15", "10:00"]);
+  });
+});
 
-  it("names the streak on the line before the day's first take", () => {
-    const cue = recordCue({ reps, starMap: {}, streak: streak({ current: 6 }), xp: 0 });
-    expect(cue?.headline).toBe("This one keeps a 6-day streak alive");
+describe("goalOf: what the row of dots comes to", () => {
+  it("is a minute, whatever the most a recording may run is", () => {
+    const lesson = resolveRepConfig({ lesson: "the-landing", q: "1" });
+    expect(lesson.maxSeconds).toBe(90);
+    expect(goalOf(lesson)).toBe(60);
+    expect(goalOf(resolveRepConfig({ topic: "t1" }))).toBe(60);
   });
 
-  it("moves on once today is spoken, instead of repeating the old count", () => {
-    const cue = recordCue({
-      reps,
-      starMap: {},
-      streak: streak({ current: 7, didToday: true }),
-      xp: 0,
-    });
-    expect(cue?.headline ?? "").not.toMatch(/streak alive/);
-    // The closest milestone, in its two-second line (#483).
-    expect(cue?.headline).toBe("Your best score is 600. Next: 700.");
+  it("is the clock itself where the clock is the point: a tight timer, a game, the boss", () => {
+    expect(goalOf(resolveRepConfig({ lesson: "f1", mods: "tight", premium: true }))).toBe(30);
+    expect(goalOf(resolveRepConfig({ game: "rush", q: "ru1", level: 3 }))).toBe(20);
+    expect(goalOf(resolveRepConfig({ game: "qa", q: "qa1" }))).toBe(90);
+    expect(goalOf(resolveRepConfig({ boss: "crispr" }))).toBe(90);
+    // and nothing in an address moves it
+    expect(goalOf(resolveRepConfig({ boss: "crispr" }), "30")).toBe(90);
+  });
+
+  it("lets a first one ask for less, never for more than a minute or for nothing", () => {
+    const lesson = resolveRepConfig({ lesson: "the-landing", q: "1" });
+    expect(goalOf(lesson, "30")).toBe(30);
+    for (const junk of [null, "", "0", "5", "90", "-3", "soon"]) expect(goalOf(lesson, junk), String(junk)).toBe(60);
+  });
+});
+
+describe("askOf: the topic, and the one thing to do this time", () => {
+  it("is a practice's own topic and the first of its three tactics", () => {
+    for (const lesson of LESSONS) {
+      lesson.practices.forEach((practice, i) => {
+        const ask = askOf(resolveRepConfig({ lesson: lesson.id, q: String(i + 1), pool: "all" }));
+        expect(ask.topic, lesson.id).toBe(practice.prompt);
+        expect(ask.tip, lesson.id).toBe(practice.tips[0]);
+        /* the last one is from memory, and says so before they start */
+        expect(ask.also, lesson.id).toBe(i === 2 ? "From memory: the topic goes when you start." : "");
+      });
+    }
+  });
+
+  it("says a game's direction and the boss's rule whole: a score may not mark down what the screen never said", () => {
+    const boss = resolveRepConfig({ boss: "crispr" });
+    expect(askOf(boss)).toEqual({ topic: "CRISPR", tip: bossPrompt(boss.topic!), also: "" });
+    expect(bossPrompt(boss.topic!)).toContain(BOSS_RULE);
+    /* how many there are to cover, and no clock (#486) */
+    expect(bossPrompt(boss.topic!)).toContain(`${boss.topic!.truth.length}\u00a0points`);
+    expect(bossPrompt(boss.topic!)).not.toMatch(/second|minute/);
+    expect(askOf(resolveRepConfig({ game: "qa", q: "qa2" }))).toEqual({ topic: "Would you rather be respected or liked?", tip: "Take a side. When Demos cuts in, hold a second before you answer.", also: "" });
+  });
+
+  it("splits an older practice's paragraph into what to talk about and what to do", () => {
+    const ask = (id: string) => askOf(resolveRepConfig({ lesson: id }));
+    expect(ask("f3")).toMatchObject({ topic: "Describe your morning routine", tip: 'Pause wherever you\'d say "um".' });
+    // one that opens with what to do: the topic is the first whole sentence of it
+    expect(ask("t3")).toMatchObject({ topic: "Your topic is the last object you touched", tip: "No think time. Go." });
+    // a question keeps its mark, and one sentence is a topic with the practice's own tactic
+    for (const d of DRILLS) {
+      const { topic, tip } = ask(d.id);
+      expect(topic.length, d.id).toBeGreaterThan(12);
+      expect(topic, d.id).not.toMatch(/\.$/);
+      expect(tip.length, d.id).toBeGreaterThan(8);
+      expect(d.prompt, d.id).toContain(topic);
+    }
+  });
+
+  it("is yesterday's cue on the day's first one, in the two lines the reminder says", () => {
+    const cue: Cue = { kind: "filler", word: "like", from: 9, last: 9, givenOn: "2026-12-22", answeredOn: null, tries: 0, line: null };
+    const ask = askOf(resolveRepConfig({ lesson: "the-landing", q: "1" }), cue);
+    expect(ask.tip).toBe(`${warmupLead(cue)}. ${cueTitle(cue)}.`);
+    expect(ask.tip).toBe("Last time, “like” 9 times. Pause where “like” was.");
+  });
+
+  it("says he will cut in when somebody has stacked that on a practice", () => {
+    expect(askOf(resolveRepConfig({ lesson: "f1", mods: "interrupt", premium: true })).also).toBe("Demos cuts in once.");
   });
 });
 
 /*
- * The day after a miss (closure.md row 14), on one screen: the take's
- * own answer moves the repair the next take is judged from, read back or
- * not. The review (26 Nov): a read that failed after the first take left
- * the screen on its opening state, so the second take, which kept the
- * day, still drew "One more", and the line still asked for two.
+ * The one line over Record. More than one could be true; the first in this order
+ * is said, and nothing else is.
+ */
+describe("overRecord: one line, in its order", () => {
+  const all = { waiting: "mic", locked: "Speed rush", blocked: true, online: false, noVideo: true, video: true, news: true, inApp: "Instagram", crowdNoise: true, repair: { run: 5, counted: 1 }, left: 0, best: "Your best at level 2: 712." } as const;
+  it("goes down the list as each stops being true", () => {
+    const order = ["wait", "locked", "blocked", "offline", "no-video", "video", "first", "browser", "noise", "keep", "spent", "best", "none"];
+    const keys = ["waiting", "locked", "blocked", "online", "noVideo", "video", "news", "inApp", "crowdNoise", "repair", "left", "best"] as const;
+    let p: Parameters<typeof overRecord>[0] = { ...all };
+    expect(overRecord(p).kind).toBe(order[0]);
+    keys.forEach((k, i) => {
+      p = { ...p, [k]: k === "online" ? true : null };
+      expect(overRecord(p).kind, `without ${k}`).toBe(order[i + 1]);
+    });
+  });
+
+  it("has nothing to say where nothing is news: Today said talk for a minute, and the line of dots says how long (loop-21)", () => {
+    expect(overRecord({}).text).toBe("");
+    expect(overRecord({ left: 2, online: true }).text).toBe("");
+  });
+
+  it("and over Stop only when it will stop by itself: a red key with a square on it needs no words", () => {
+    const p = { goal: 60, cap: 90 };
+    for (const seconds of [0, 30, 60, 79]) expect(overStop({ ...p, seconds }), `${seconds}`).toBe("");
+    for (const seconds of [80, 89]) expect(overStop({ ...p, seconds }), `${seconds}`).toBe("It stops at 1:30.");
+    expect(overStop({ goal: 30, cap: 90, seconds: 81 })).toBe("It stops at 1:30.");
+    /* a round's own words have said it */
+    expect(overStop({ goal: 30, cap: 30, seconds: 25 })).toBe("");
+  });
+
+  it("sends the promises about the mic and the camera on to Privacy, and nothing else", () => {
+    expect(overRecord({ video: true })).toMatchObject({ text: "The video never leaves this device.", privacy: true });
+    expect(overRecord({ news: true })).toMatchObject({ text: "The mic is only on while you record.", privacy: true });
+    expect(overRecord({ left: 0 }).privacy).toBeUndefined();
+  });
+
+  it("counts nobody out while a day can still be kept: the repair is said over a spent allowance", () => {
+    /* one that has no Ethos score still has its 20 words and keeps the day (lib/streak.ts keptDays) */
+    expect(overRecord({ left: 0, repair: { run: 5, counted: 1 } }).text).toBe("One more of 20+ words keeps your 5 days in a row");
+    expect(overRecord({ left: 0 }).text).toBe("Scores are back at midnight. This one still counts");
+    /* and with one left there is nothing to say here: the count is at the top */
+    expect(overRecord({ left: 1 }).kind).toBe("none");
+  });
+
+  it("takes no full stop where it is a name for the key, and is short enough to be read before pressing it", () => {
+    for (const p of [{ locked: "Interview" }, { blocked: true }, { online: false }, { noVideo: true }, { crowdNoise: true }, { left: 0 }, { best: "Your best at level 2: 712." }]) {
+      const { text } = overRecord(p);
+      expect(text, text).not.toMatch(/\.$|—|–/);
+      expect(text.length, text).toBeLessThan(70);
+    }
+  });
+});
+
+/*
+ * The day after a miss (closure.md row 14), on one screen: the take's own answer
+ * moves the repair the next take is judged from, read back or not. The review (26
+ * Nov): a read that failed after the first take left the screen on its opening
+ * state, so the second take, which kept the day, still drew "One more", and the
+ * line still asked for two. The line is worked out from that one state now.
  */
 describe("a repair carried from take to take on one screen", () => {
   const open: RepairState = { run: 5, missed: new Date(2026, 11, 1), counted: 0 };
   const at = new Date(2026, 11, 2, 19);
-  const cueAtOpen = recordCue({ reps: [], starMap: {}, streak: streak({ current: 0 }), xp: 0, repair: open });
-  const glanceWay = (repair: RepairState | null) =>
-    repairWayOn({ repair, scorable: true, label: DONE_FOR_TODAY, doneForToday: DONE_FOR_TODAY, lesson: false, game: false, boss: false });
+  const line = (repair: RepairState | null) => overRecord({ repair });
+  /* the key the score ends on, from the same state */
+  const key = (repair: RepairState | null) =>
+    wayOn({ repair, scorable: true, heavy: false, guest: false, game: null, boss: false, close: false, ride: null, walk: null, from: null }).key.label;
 
   it("asks for one more after the first, and for nothing after the second, with no read between", () => {
-    expect(cueAtOpen?.headline).toBe("Two recordings of 20+ words keep a 5-day streak alive");
+    expect(line(open).text).toBe("Two recordings of 20+ words keep your 5 days in a row");
     const first = repairAfterTake(open, { scorable: true, stored: true, at });
-    expect(glanceWay(first)?.tap).toBe("One more");
-    const cue1 = cueAfterTake(cueAtOpen, open, first);
-    expect(cue1?.headline).toBe("One more of 20+ words keeps a 5-day streak alive");
-    expect(cue1?.tone).toBe("earned");
+    expect(key(first)).toBe(ONE_MORE);
+    expect(line(first).text).toBe("One more of 20+ words keeps your 5 days in a row");
     // The second take is judged from what the first left, not the opening state.
     const second = repairAfterTake(first, { scorable: true, stored: true, at });
     expect(second).toBeNull();
-    expect(glanceWay(second)).toBeNull();
-    expect(cueAfterTake(cue1, first, second)).toBeNull();
+    expect(key(second)).toBe("Continue");
+    expect(line(second).kind).toBe("none");
   });
 
-  it("leaves the line alone for a take too short to count, or on a day with no repair", () => {
-    const short = repairAfterTake(open, { scorable: false, stored: true, at });
-    expect(short).toBe(open);
-    expect(cueAfterTake(cueAtOpen, open, short)).toBe(cueAtOpen);
-    const plain = recordCue({ reps: [], starMap: {}, streak: streak({ current: 3 }), xp: 0 });
-    expect(cueAfterTake(plain, null, null)).toBe(plain);
+  it("asks for the same again after one too short to count", () => {
+    expect(repairAfterTake(open, { scorable: false, stored: true, at })).toBe(open);
+  });
+
+  it("is the page's one state for both, moved in the same breath as the baseline", () => {
+    const page = repSource();
+    expect(page).toMatch(/baselineRef\.current = \{ \.\.\.baselineRef\.current, repair: repairPredicted \};\s*setRepairOpen\(repairPredicted\);/);
+    expect(page).toMatch(/repair: repairOpen,/);
   });
 });
 
-/**
- * The lines that can meet under Record (the integration of builds 1 and
- * 5; the premium-states plan, S1 and S2), in their order: what just
- * happened, the repair, the allowance meter, the milestone.
- */
-describe("underRecord: one line, in its order", () => {
-  const at = new Date(2026, 11, 2, 19);
-  const usedAll = scoredUsedToday({ entry: { uid: "u1", day: localDayKey(at), left: 0 }, uid: "u1", now: at, rows: [] });
-  const half: RepairState = { run: 5, missed: new Date(2026, 11, 1), counted: 1 };
-  const repairLine = recordCue({ reps: [], starMap: {}, streak: streak({ current: 0 }), xp: 0, repair: half });
-  const plainLine = recordCue({ reps: [], starMap: {}, streak: streak({ current: 6, didToday: true }), xp: 0 });
-  const free = { plan: false, premium: false } as const;
-
-  it("puts what just happened first, over the repair, the meter and the milestone", () => {
-    const just = stoppedTooSoon(0.8);
-    expect(just).toBe("Stopped at 0:01, so nothing was sent. A score needs 20 words.");
-    expect(underRecord({ justNow: just, cue: repairLine, used: 3, ...free })).toEqual({ kind: "just", text: just });
-    expect(underRecord({ justNow: just, cue: plainLine, used: 1, ...free })).toEqual({ kind: "just", text: just });
-    // The plan unread, Premium, the ready screen: it still says what happened.
-    expect(underRecord({ justNow: just, cue: null, used: null, plan: null, premium: true, ready: true }).kind).toBe("just");
+describe("liveSays: under the topic while they talk", () => {
+  const p = { seconds: 20, goal: 60, cap: 90, line: "Finish, then pause." };
+  it("is the one thing to do, until a tactic's moment", () => {
+    expect(liveSays(p)).toBe("Finish, then pause.");
+    expect(liveSays({ ...p, tip: "One moment only" })).toBe("One moment only");
   });
-
-  it("keeps the repair's line over the meter while the repair is open", () => {
-    expect(usedAll).toBe(3);
-    expect(repairLine?.repair).toBe(true);
-    const shown = underRecord({ cue: repairLine, used: usedAll, ...free });
-    expect(shown.kind).toBe("repair");
-    expect(shown.kind === "repair" && shown.cue.headline).toBe("One more of 20+ words keeps a 5-day streak alive");
-    // The plan still being read changes nothing for the repair's line.
-    expect(underRecord({ cue: repairLine, used: usedAll, plan: null, premium: false }).kind).toBe("repair");
-    const open = recordCue({ reps: [], starMap: {}, streak: streak({ current: 0 }), xp: 0, repair: { ...half, counted: 0 } });
-    const o = underRecord({ cue: open, used: 1, ...free });
-    expect(o.kind === "repair" && o.cue.headline).toBe("Two recordings of 20+ words keep a 5-day streak alive");
+  it("says when they are there, and stops nobody", () => {
+    expect(liveSays({ ...p, seconds: 60, tip: "One moment only" })).toBe("That’s your minute. Stop when you’ve made your point.");
+    expect(liveSays({ ...p, seconds: 30, goal: 30 })).toBe("That’s your 30 seconds. Stop when you’ve made your point.");
+    /* to the end of it: when it stops by itself is over the key (overStop) */
+    expect(liveSays({ ...p, seconds: 89 })).toMatch(/^That’s your minute/);
   });
-
-  it("a capped take keeps the day, and then the meter stands, over the milestone", () => {
-    const after = repairAfterTake(half, { scorable: true, stored: true, at });
-    expect(after).toBeNull();
-    expect(cueAfterTake(repairLine, half, after)).toBeNull();
-    const iso = (month: number, d: number, h: number) => new Date(2026, month, d, h).toISOString();
-    const takes = [
-      ...[26, 27, 28, 29, 30].map((d) => ({ created_at: iso(10, d, 18), scorable: true, ethos_index: 640 })),
-      { created_at: iso(11, 2, 9), scorable: true, ethos_index: 650 },
-      { created_at: iso(11, 2, 19), scorable: true, ethos_index: null },
-    ];
-    expect(keptDays(takes, [], at, "2026-11-27").map((d) => d.getDate())).toEqual([1]);
-    expect(underRecord({ cue: plainLine, used: usedAll, ...free })).toEqual({ kind: "meter", used: 3 });
-    expect(underRecord({ cue: plainLine, used: 1, ...free })).toEqual({ kind: "meter", used: 1 });
+  it("leaves a round to its own words: the clock is the game, and its topic has said how long", () => {
+    expect(liveSays({ ...p, seconds: 28, goal: 30, cap: 30, tip: "Last line is the one they keep." })).toBe("Last line is the one they keep.");
   });
-
-  it("shows the meter from the first one used, and the milestone before that", () => {
-    expect(underRecord({ cue: plainLine, used: 0, ...free })).toEqual({ kind: "cue", cue: plainLine });
-    expect(underRecord({ cue: null, used: 0, ...free })).toEqual({ kind: "none" });
+  it("puts a nudge about this second over everything", () => {
+    expect(liveSays({ ...p, seconds: 85, nudge: "Eyes down", tip: "One moment only" })).toBe("Eyes down");
   });
+});
 
-  it("says nothing while the plan is unread, and never counts for Premium or on the ready screen", () => {
-    expect(underRecord({ cue: plainLine, used: 2, plan: null, premium: false })).toEqual({ kind: "none" });
-    expect(underRecord({ cue: plainLine, used: 2, plan: true, premium: false })).toEqual({ kind: "cue", cue: plainLine });
-    expect(underRecord({ cue: plainLine, used: 2, plan: false, premium: true })).toEqual({ kind: "cue", cue: plainLine });
-    expect(underRecord({ cue: plainLine, used: 2, ...free, ready: true })).toEqual({ kind: "cue", cue: plainLine });
-    expect(underRecord({ cue: plainLine, used: null, ...free })).toEqual({ kind: "cue", cue: plainLine });
+describe("leaveSays: what will happen to the one they are leaving", () => {
+  const p = { seconds: 14.6, game: false, boss: false, here: "phone" };
+  it("keeps one of ten seconds and over until midnight, and says its length as the clock did", () => {
+    expect(leaveSays(p)).toMatchObject({ title: "Leave this one?", line: "Your 0:14 stays on this phone until midnight, or until you record another." });
+    expect(leaveSays({ ...p, seconds: 10 }).line).toMatch(/^Your 0:10 stays/);
+  });
+  it("never says one stays that does not (lib/kept-take.ts)", () => {
+    for (const q of [{ ...p, seconds: 9.9 }, { ...p, game: true }, { ...p, boss: true }]) {
+      expect(leaveSays(q).line).toMatch(/so this one goes\.$/);
+      /* and only then is the key that does it red (loop-4) */
+      expect(leaveSays(q).goes).toBe(true);
+    }
+    expect(leaveSays(p).goes).toBe(false);
+  });
+  it("says the same of one the phone took the mic from while the sheet was asking (record-5)", () => {
+    expect(lostAsked(p).title).toBe("Your 0:14 is still here");
+    expect(lostAsked(p).line).toMatch(/^It waits on Today until midnight/);
+    expect(lostAsked({ ...p, seconds: 5.2 })).toEqual({ title: "Stopped at 0:05", line: "Nothing was sent. Under 10 seconds isn’t kept." });
+    expect(lostAsked({ ...p, game: true }).line).toBe("Nothing was sent. A round only counts when you finish it.");
+    expect(lostAsked({ ...p, boss: true }).line).toBe("Nothing was sent. The boss only counts when you finish it.");
   });
 });
 
 describe("the lines a take that did not score says", () => {
   it("a stop too soon: how long, that nothing went, the bar", () => {
-    expect(stoppedTooSoon(1.2)).toBe("Stopped at 0:01, so nothing was sent. A score needs 20 words.");
-    expect(stoppedTooSoon(0.2)).toBe("Stopped at 0:01, so nothing was sent. A score needs 20 words.");
+    expect(tooShort(1.2)).toEqual({ title: "Stopped at 0:01", line: "Nothing was sent. A score needs 20 words." });
+    // half a second still ran: never "0:00"
+    expect(tooShort(0.2).title).toBe("Stopped at 0:01");
   });
 
   it("the mic lost: when, and whether the page was left or the track ended", () => {
     expect(micLostLine({ at: 41.6, why: "mic" })).toBe("The mic cut out at 0:41.");
     expect(micLostLine({ at: 41.6, why: "hidden" })).toBe("Stopped at 0:41 when Ethos left the screen.");
-    expect(micLostSaid({ at: 5.2, why: "mic" })).toBe("The mic cut out at 0:05. Go again when you're ready.");
-    expect(micLostSaid({ at: 5.2, why: "hidden" })).toBe("Ethos left the screen at 0:05. Go again when you're ready.");
+    expect(micLostSaid({ at: 5.2, why: "mic" })).toBe("The mic cut out at 0:05. Go again when you’re ready.");
+    expect(micLostSaid({ at: 5.2, why: "hidden" })).toBe("Ethos left the screen at 0:05. Go again when you’re ready.");
   });
 });
 
-describe("takeRewards", () => {
+describe("recordsBroken", () => {
   // Two words in five seconds, after takes at 5 and 3 fillers a minute.
   const prior = [rep({ filler_count: 5 }), rep({ filler_count: 3 })];
-  const twoWords = metrics({
-    durationS: 5,
-    wordCount: 2,
-    wpm: 24,
-    fillerCount: 0,
-    fillersPerMin: 0,
-    heldPauses: 0,
-    midSentencePauses: 0,
-  });
-  const base = { prior, metrics: twoWords, ethosIndex: null, repCount: 9 };
+  const twoWords = metrics({ durationS: 5, wordCount: 2, wpm: 24, fillerCount: 0, fillersPerMin: 0, heldPauses: 0, midSentencePauses: 0 });
 
-  it("breaks no record on a take too short to score", () => {
-    const r = takeRewards({ ...base, scorable: false, streak: streak({ current: 1, didToday: true }) });
-    expect(r.bests).toEqual([]);
+  it("breaks no record on one too short to score", () => {
+    expect(recordsBroken({ prior, metrics: twoWords, ethosIndex: null, scorable: false })).toEqual([]);
   });
 
-  it("ends an unscored take on the count, never a number read off it", () => {
-    const r = takeRewards({ ...base, scorable: false, streak: streak({ current: 1, didToday: true }) });
-    expect(r.closing.headline).toBe("Recording 9 logged");
-    expect(`${r.closing.headline} ${r.closing.detail}`).not.toMatch(/filler|clean|words a minute|pause|measured/i);
-  });
-
-  it("ends an unscored take on the streak when there is one", () => {
-    const r = takeRewards({ ...base, scorable: false, streak: streak({ current: 7, didToday: true }) });
-    expect(r.closing.headline).toBe("7 days running");
-    expect(r.closing.tone).toBe("earned");
-  });
-
-  it("leaves a scored take to the records and the end note", () => {
+  it("is the personal bests on one that scored", () => {
     /* A take and a history that measured something (lib/rewards.ts only
        holds records on those): enough words to score, on both sides. */
     const said =
       "The best part of my week was a long walk by the river with my sister after work on Friday, talking about nothing much.";
     const measuredPrior = prior.map((r) => ({ ...r, transcript: said }));
     const m = metrics({ substance: substance(said), fillersPerMin: 1, fillerCount: 1, composedPauses: 1 });
-    const s = streak({ current: 3, didToday: true });
-    const r = takeRewards({ ...base, prior: measuredPrior, metrics: m, ethosIndex: 640, scorable: true, streak: s });
-    expect(r.bests).toEqual(personalBests(measuredPrior, m, 640));
-    expect(r.bests.length).toBeGreaterThan(0);
-    expect(r.closing).toEqual(endNote({ metrics: m, streak: s, repCount: 9 }));
+    const broken = recordsBroken({ prior: measuredPrior, metrics: m, ethosIndex: 640, scorable: true });
+    expect(broken).toEqual(personalBests(measuredPrior, m, 640));
+    expect(broken.length).toBeGreaterThan(0);
   });
 });
 
-describe("takeRewards, a game round's best (M4)", () => {
+describe("recordsBroken, a game round's best (M4)", () => {
   const said =
     "The best part of my week was a long walk by the river with my sister after work on Friday, talking about nothing much.";
   const m = metrics({ substance: substance(said), fillersPerMin: 1, fillerCount: 1 });
@@ -274,41 +353,24 @@ describe("takeRewards, a game round's best (M4)", () => {
     prior: [],
     metrics: m,
     ethosIndex: 640,
-    repCount: 9,
-    streak: streak({ current: 3, didToday: true }),
   };
 
   it("leads the records with Best round yet when the level's best went up", () => {
-    const r = takeRewards({
+    const broken = recordsBroken({
       ...base,
       scorable: true,
       gameBest: { game: "qa", level: 2, before: 22, now: 31 },
     });
-    expect(r.bests[0]).toEqual({
+    expect(broken[0]).toEqual({
       headline: "Best round yet",
       detail: "31s clean after the cut-in, past your 22s",
-      tone: "earned",
-      record: { value: "31s", rest: "clean after the cut-in", past: "past your 22s" },
     });
   });
 
   it("breaks nothing on a first round, a tie, or a take too short to score", () => {
-    expect(takeRewards({ ...base, scorable: true, gameBest: { game: "qa", level: 1, before: null, now: 20 } }).bests).toEqual([]);
-    expect(takeRewards({ ...base, scorable: true, gameBest: { game: "rush", level: 1, before: 4, now: 4 } }).bests).toEqual([]);
-    expect(takeRewards({ ...base, scorable: false, gameBest: { game: "qa", level: 1, before: 10, now: 30 } }).bests).toEqual([]);
-  });
-});
-
-describe("thinksFirst", () => {
-  it("opens think time before a take when it is on", () => {
-    expect(thinksFirst(true, false)).toBe(true);
-    expect(thinksFirst(false, false)).toBe(false);
-  });
-
-  it("lets Record start the take once the think time ran out", () => {
-    // It used to open another thirty seconds, so the countdown never
-    // led to a recording.
-    expect(thinksFirst(true, true)).toBe(false);
+    expect(recordsBroken({ ...base, scorable: true, gameBest: { game: "qa", level: 1, before: null, now: 20 } })).toEqual([]);
+    expect(recordsBroken({ ...base, scorable: true, gameBest: { game: "rush", level: 1, before: 4, now: 4 } })).toEqual([]);
+    expect(recordsBroken({ ...base, scorable: false, gameBest: { game: "qa", level: 1, before: 10, now: 30 } })).toEqual([]);
   });
 });
 
@@ -317,7 +379,7 @@ describe("the recording screen's back link", () => {
     const game = resolveRepConfig({ game: "qa", q: "qa1" });
     expect(game.lessonId.startsWith("game:")).toBe(true);
     expect(defaultBack(game)).toBe("/games");
-    expect(backLabel(defaultBack(game))).toBe("Practice");
+    expect(backLabel(defaultBack(game))).toBe("Games");
   });
 
   it("keeps a boss on Boss and everything else on Today", () => {
@@ -330,112 +392,82 @@ describe("the recording screen's back link", () => {
     expect(backLabel("/boss/crispr")).toBe("Weekly boss");
     expect(backLabel("/boss?from=today")).toBe("Weekly boss");
     expect(backLabel("/lessons/h4?from=today")).toBe("Lesson");
-    expect(backLabel("/practice/x")).toBe("Lesson");
-    expect(backLabel("/games#qa")).toBe("Practice");
+    expect(backLabel("/practice/x")).toBe("Skill");
+    expect(backLabel("/games#qa")).toBe("Games");
     expect(backLabel("/you")).toBe("Back");
   });
-});
 
-describe("exitBeat (#427): at most one beat per exit, and none between practices", () => {
-  /* #430 took the reminder ask off the exit and onto the glance (people
-     glance and leave), so its beat and its expectations here are gone:
-     that move is the point. The rest is unchanged. */
-  const none = { gate: false, tasteDue: false, proDue: false, leaves: true, streakDue: false };
-  it("never shows Since day one on an exit that stays (Practice N of 3, Another round, Retake)", () => {
-    for (const proDue of [true, false]) {
-      const beat = exitBeat({ ...none, leaves: false, proDue });
-      expect(beat === "pro").toBe(false);
+  /* Not now, a recording the server did not take, Leave part way: each landed on "Up. That's the right way." over the number of the one before. */
+  it("goes back to a skill's walk, never to the screen for the number a recording has just made", () => {
+    for (const from of [undefined, "you", "log"] as const) {
+      const sent = new URL(talkFrom("pause", { life: null, filed: [], pool: "all", from }), "http://x").searchParams.get("back")!;
+      expect(sent).toContain("done=1");
+      expect(withoutDone(sent)).toBe(withFrom("/practice/pause", from));
     }
-  });
-  it("puts the save wall over every other ask, on any exit", () => {
-    expect(exitBeat({ gate: true, tasteDue: true, proDue: true, leaves: true, streakDue: false })).toBe("gate");
-    expect(exitBeat({ ...none, gate: true, leaves: false })).toBe("gate");
-  });
-  it("orders the rest: the taste, then Since day one, one at a time", () => {
-    expect(exitBeat({ ...none, tasteDue: true, proDue: true })).toBe("taste");
-    expect(exitBeat({ ...none, proDue: true })).toBe("pro");
-    expect(exitBeat(none)).toBeNull();
+    for (const href of ["/", "/you", "/lessons/h4?from=today", "/a?undone=1", "/a?done=12&b=1"]) expect(withoutDone(href)).toBe(href);
+    /* one address for all of them on the recorder, and the results read their own */
+    const page = readFileSync("app/rep/page.tsx", "utf8");
+    expect(page.match(/safeBack\(/g)).toHaveLength(1);
+    expect(page).toContain('withoutDone(safeBack(searchParams.get("back"))');
+    expect(readFileSync("components/result/ResultFlow.tsx", "utf8")).toContain('const backTo = safeBack(searchParams.get("back"));');
   });
 });
 
-describe("exitBeat and the streak's moment (#480): after the results, before Today", () => {
-  const none = { gate: false, tasteDue: false, proDue: false, leaves: true, streakDue: false };
-  it("plays the moment first on an exit that leaves, whatever else is due", () => {
-    expect(exitBeat({ ...none, streakDue: true })).toBe("streak");
-    expect(exitBeat({ gate: true, tasteDue: true, proDue: true, leaves: true, streakDue: true })).toBe("streak");
-  });
-  it("never between a lesson's practices, on Another round or on Retake: it waits, owed", () => {
-    expect(exitBeat({ ...none, leaves: false, streakDue: true })).toBeNull();
-    // The asks of a staying exit are unchanged by an owed moment.
-    expect(exitBeat({ ...none, leaves: false, streakDue: true, tasteDue: true })).toBe("taste");
-    expect(exitBeat({ ...none, leaves: false, streakDue: true, gate: true })).toBe("gate");
-  });
-  it("after Continue, goes on through the asks in their order, at most one, and never replays the moment", () => {
-    const after = { ...none, streakDue: true, afterStreak: true };
-    expect(exitBeat(after)).toBeNull();
-    expect(exitBeat({ ...after, gate: true, tasteDue: true, proDue: true })).toBe("gate");
-    expect(exitBeat({ ...after, tasteDue: true, proDue: true })).toBe("taste");
-    expect(exitBeat({ ...after, proDue: true })).toBe("pro");
-  });
-  it("never starves Since day one for someone who speaks once a day (#480 review)", () => {
-    /* Day 3 onwards, one take a day: the day's first take owes the moment,
-       and its exit is the only exit that leaves that day. Walk a week of
-       such days with Since day one due from day 3 and see it shown. */
-    let proShown = false;
-    for (let day = 1; day <= 7 && !proShown; day++) {
-      const due = { ...none, streakDue: true, proDue: day >= 3 && !proShown };
-      expect(exitBeat(due)).toBe("streak");
-      if (exitBeat({ ...due, afterStreak: true }) === "pro") proShown = true;
-    }
-    expect(proShown).toBe(true);
-  });
-  it("lets a free account's taste follow the moment on the round that spent today's free play", () => {
-    // The taste is due once, on that round's own exit; there is no later one.
-    const due = { ...none, streakDue: true, tasteDue: true };
-    expect(exitBeat(due)).toBe("streak");
-    expect(exitBeat({ ...due, afterStreak: true })).toBe("taste");
-  });
-});
-
-describe("Demos's line on the scoring wait (#560)", () => {
-  it("is his register and keeps the copy rules: no number, two lines beside him at most", () => {
-    for (const l of WAIT_LINES) {
-      expect(l).toMatch(/^Demos is /);
-      expect(l).toMatch(/\.$/);
+describe("the wait's heading, in his voice (#560)", () => {
+  it("keeps the copy rules: no number, no stop on a title, nothing a recording could contradict", () => {
+    for (const l of [...WAIT_LINES, waitTitle(false, "x")]) {
+      expect(l).not.toMatch(/\.$|\d|—|–/);
       expect(l.length).toBeLessThanOrEqual(28);
-      expect(l).not.toMatch(/\d|—|–/);
       expect(l).not.toMatch(/\b(reps?|gym|workout|drill|training)\b|confiden/i);
     }
   });
 
   it("is the same all day and turns over across a week", () => {
-    expect(waitLine("Thu Dec 10 2026")).toBe(waitLine("Thu Dec 10 2026"));
-    const week = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d, i) => waitLine(`${d} Dec ${7 + i} 2026`));
+    expect(waitTitle(true, "Thu Dec 10 2026")).toBe(waitTitle(true, "Thu Dec 10 2026"));
+    const week = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((d, i) => waitTitle(true, `${d} Dec ${7 + i} 2026`));
     expect(new Set(week).size).toBeGreaterThan(1);
     for (const l of week) expect(WAIT_LINES).toContain(l);
   });
 
-  const text = (props: Parameters<typeof ScoringStage>[0]) =>
-    renderToStaticMarkup(createElement(ScoringStage, props)).replace(/<[^>]*>/g, "");
-  const said = (s: string) => WAIT_LINES.filter((l) => s.includes(l)).length;
+  const heading = (props: Parameters<typeof Reading>[0]) => /<h1[^>]*>([^<]*)<\/h1>/.exec(renderToStaticMarkup(createElement(Reading, props)))?.[1] ?? "";
+  const his = (s: string) => (WAIT_LINES as readonly string[]).includes(s);
 
-  it("stands under a take's length once the take is received, but a game round's fact takes the slot and a resend says none", () => {
-    // Before the route has the take, he claims no work (S4).
-    expect(said(text({ levels: [0.2, 0.5], seconds: 62 }))).toBe(0);
-    expect(said(text({ levels: [0.2, 0.5], seconds: 62, wait: { stage: "received", early: null } }))).toBe(1);
-    const game = text({ levels: [0.2, 0.5], seconds: 30, fact: "Demos cut in at 0:14." });
-    expect(game).toContain("Demos cut in at 0:14.");
-    expect(said(game)).toBe(0);
-    expect(said(text({ levels: [0.2, 0.5], seconds: 62, attempt: 1 }))).toBe(0);
+  it("claims no work before the server has it, gives way to a round's one fact, and to a send that failed", () => {
+    const take = { levels: [0.2, 0.5], seconds: 62 };
+    expect(his(heading(take))).toBe(false);
+    expect(his(heading({ ...take, wait: { stage: "received", early: null } }))).toBe(true);
+    expect(heading({ ...take, wait: { stage: "received", early: null }, fact: "Demos cut in at 0:14." })).toBe("Demos cut in at 0:14");
+    expect(heading({ ...take, wait: { stage: "received", early: null }, attempt: 1 })).toBe("Sending it again");
   });
 });
 
-describe("the glance's exits cut its sound and haptic at once (plan section 4)", () => {
-  it("every exit, a beat that keeps the route included, starts by silencing the glance", () => {
-    const page = repSource();
-    const at = page.indexOf("const exit = (href: string");
-    expect(at).toBeGreaterThan(-1);
-    const body = page.slice(at, page.indexOf("const beat = exitBeat(", at));
-    expect(body).toMatch(/silenceAll\(\);\s*$/);
+describe("leaving the score cuts its sound and haptic at once (plan section 4)", () => {
+  it("whichever way they go: the next screen of it, out of it, or straight to another recording", () => {
+    const flow = readFileSync("components/result/ResultFlow.tsx", "utf8");
+    for (const way of ["const turn = (next: () => void) => {", "const leave = (href: string) => {", "const act = (does: Does) => {"]) {
+      const at = flow.indexOf(way);
+      expect(at, way).toBeGreaterThan(-1);
+      expect(flow.slice(at, flow.indexOf("\n  };", at)), way).toContain("silenceAll();");
+    }
+  });
+
+  it("and pressing Record does, before the mic is open", () => {
+    const page = readFileSync("app/rep/page.tsx", "utf8");
+    const start = page.slice(page.indexOf("const startRep = useCallback("));
+    expect(start.indexOf("silenceAll();")).toBeGreaterThan(-1);
+    expect(start.indexOf("silenceAll();")).toBeLessThan(start.indexOf("getUserMedia("));
+  });
+});
+
+describe("tipRooms: what else can come to stand under the topic", () => {
+  it("is that they have done the time they were asked for, where they may go on past it", () => {
+    expect(tipRooms("Finish, then pause.", 60, 90)).toEqual(["Finish, then pause.", "That’s your minute. Stop when you’ve made your point."]);
+    expect(tipRooms("Finish, then pause.", 30, 90)).toEqual(["Finish, then pause.", "That’s your 30 seconds. Stop when you’ve made your point."]);
+    expect(tipRooms("Finish, then pause.", 60, 60)).toEqual(["Finish, then pause."]);
+  });
+  /* the same words, in the same room, on the recorder and in the copy of it the first run stands on */
+  it("is asked of here by both screens that have that minute on them", () => {
+    expect(readFileSync("app/rep/page.tsx", "utf8")).toContain("tipRoom={tipRooms(readyTip, goal, config.maxSeconds)}");
+    expect(readFileSync("components/rep/Unsaid.tsx", "utf8")).toContain("tipRoom={tipRooms(tip, goal, config.maxSeconds)}");
   });
 });

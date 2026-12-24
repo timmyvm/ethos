@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { drawExpected, expectDraw, isDrawn, markDrawn, onDrawn, resetDrawn } from "./first-draw";
-import { SPLASH_FLOOR_MS, SPLASH_WAIT_CAP_MS } from "./splash-timing";
+import { SPLASH_WAIT_CAP_MS } from "./splash-timing";
 
 const root = path.resolve(__dirname, "..");
 const src = (f: string) => readFileSync(path.join(root, f), "utf8");
@@ -74,13 +74,16 @@ describe("the first draw", () => {
   });
 
   it("Today and Practice hand their leaving to React as the layout effect's cleanup", () => {
-    const today = src("app/page.tsx");
-    expect(today).toMatch(/const leave = expectDraw\(\);/);
-    expect(today).toMatch(/if \(!coldOpen\.current \|\| !restoreHeld\(\)\) return leave;/);
-    expect(today).toMatch(/if \(plan !== null\) setPremium\(plan\);\s*return leave;\s*\}, \[\]\);/);
+    const today = src("components/home/useToday.ts");
+    /* one layout effect, and every way out of it hands back the leaving */
+    const effect = today.slice(today.indexOf("const leave = expectDraw();"), today.indexOf("}, []);", today.indexOf("const leave = expectDraw();")));
+    expect(effect.length).toBeGreaterThan(0);
+    expect(today.slice(0, today.indexOf(effect))).toMatch(/useLayoutEffect\(\(\) => \{\s*(\/\*[^*]*\*\/\s*)?$/);
+    expect(effect.match(/return[^;]*;/g)).toEqual(["return leave;", "return leave;", "return leave;"]);
+    expect(effect.trimEnd()).toMatch(/return leave;$/);
     expect(src("app/games/page.tsx")).toMatch(/useLayoutEffect\(\(\) => expectDraw\(\), \[\]\);/);
     // Nobody else announces a draw without handing back its leaving.
-    for (const f of ["app/page.tsx", "app/games/page.tsx"]) expect(src(f)).not.toMatch(/^\s*expectDraw\(\);/m);
+    for (const f of ["components/home/useToday.ts", "app/games/page.tsx"]) expect(src(f)).not.toMatch(/^\s*expectDraw\(\);/m);
   });
 
   it("one waiter's failure stops nobody else", () => {
@@ -95,9 +98,7 @@ describe("the first draw", () => {
 });
 
 describe("the splash lands on a drawn Today", () => {
-  it("waits a beat, never longer than its cap, and the cap sits under the CSS fallback", () => {
-    expect(SPLASH_FLOOR_MS).toBeLessThan(900);
-    expect(SPLASH_FLOOR_MS).toBeGreaterThanOrEqual(500);
+  it("waits no longer than its cap, and the cap sits under the CSS fallback", () => {
     const css = src("app/globals.css");
     const fallback = css.match(/:root\[data-splash="on"\] \.splash \{\s*animation: splash-fallback \d+ms var\(--ease-out\) ([\d.]+)s forwards;/);
     expect(fallback).not.toBeNull();
@@ -105,13 +106,14 @@ describe("the splash lands on a drawn Today", () => {
   });
 
   it("Today says when it is drawn: when its read lands and its streak settles, or the read fails, and when it hands a first run to the room", () => {
-    const today = src("app/page.tsx");
-    expect(today).toMatch(/useLayoutEffect\(\(\) => \{\s*(\/\/[^\n]*\n\s*)+const leave = expectDraw\(\);/);
-    // Drawn once the read has landed and the freezes have settled the streak (or the read failed).
-    expect(today).toMatch(/if \(!failed && \(reps === null \|\| !streakSettled\)\) return;\s*markDrawn\(\);/);
-    expect(today).toMatch(/if \(!sync\.ok\) \{\s*setStreakSettled\(true\);\s*return;\s*\}\s*setStreak\(sync\.data\.streak\);\s*setStreakSettled\(true\);/);
-    // A streak kept reconciled from the last open (lib/held.ts rule 4) is settled at once.
-    expect(today).toMatch(/streakKept\.current = kept !== null;[\s\S]{0,200}if \(kept !== null\) setStreakSettled\(true\);/);
+    const today = src("components/home/useToday.ts");
+    // Drawn once there is a record to draw and the freezes have settled the days in a row (or the read failed).
+    expect(today).toMatch(/const there = spine !== null && said !== null;/);
+    expect(today).toMatch(/if \(!failed && !\(there && settled\)\) return;\s*markDrawn\(\);/);
+    // Settled whether or not the freezes answered.
+    expect(today).toMatch(/const sync = await readable\(\(\) => syncFreezes\(all\)\);\s*setSettled\(true\);\s*if \(!sync\.ok\) return;/);
+    // Days in a row kept reconciled from the last open (lib/held.ts rule 4) are settled at once.
+    expect(today).toMatch(/if \(heldFreezes\(\)\) setSettled\(true\);/);
     expect(today).toMatch(/router\.replace\("\/welcome"\);[\s\S]{0,120}markDrawn\(\);/);
     const lift = src("components/SplashLift.tsx");
     expect(lift).toMatch(/drawExpected\(\)/);
@@ -148,11 +150,10 @@ describe("what waits for the first screen (fix 11)", () => {
     expect(off).not.toHaveBeenCalled();
   });
 
-  it("Today's rows to Hostile and the boss are not fetched beside its reads; the clip and the neighbours wait", () => {
-    expect(src("components/home/ModeRows.tsx")).toMatch(/prefetch=\{false\}/);
-    expect(src("components/home/HomeHero.tsx")).not.toMatch(/prefetch=\{false\}/);
+  it("nothing Today's row or its lessons lead to is fetched beside its reads, only what the record opens, and only once that is known; the neighbours wait", () => {
+    for (const f of ["components/home/Row.tsx", "components/home/LessonsSheet.tsx"]) expect(src(f), f).toMatch(/<Link [^>]*prefetch=\{false\}/);
+    expect(src("components/home/Today.tsx")).toMatch(/if \(known\) router\.prefetch\(href\);/);
     expect(src("components/TabSwipe.tsx")).toMatch(/return afterFirstScreen\(ask, 2500\);/);
-    expect(src("components/DemosClip.tsx")).toMatch(/cancelLoad = afterFirstScreen\(attach\);/);
     const games = src("app/games/page.tsx");
     expect(games).toMatch(/useLayoutEffect\(\(\) => expectDraw\(\), \[\]\);/);
     expect(games).toMatch(/if \(rounds !== null\) markDrawn\(\);/);

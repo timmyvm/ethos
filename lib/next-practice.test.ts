@@ -1,317 +1,146 @@
 import { describe, expect, it } from "vitest";
-import { PATH, pathItemById, walkFor } from "@/content/path";
+import { LESSONS, lessonFor } from "@/content/lessons";
+import { PAINS, type Pool } from "@/content/portfolio";
 import { TRAITS, type TraitId } from "@/content/traits";
-import { topicById, TOPICS } from "./topics";
-import { because, choosePractice, standing } from "./next-practice";
+import { SKILLS, lifeOf, type Filed } from "./life";
+import { focusOf, lastTopicOf, practiceOf, standInFor, standing, talkHref, talkOf, topicIdOf, weakestFirst } from "./next-practice";
+import { repKey, resolveRepConfig } from "./rep-config";
+import { TOPICS, fitsPool, topicById } from "./topics";
 import type { TraitReading } from "./trait-readings";
 
-const reading = (id: TraitId, raw: number, over: Partial<TraitReading> = {}): TraitReading => ({
-  id,
-  raw,
-  percentile: 50,
-  fraction: 0.5,
-  quality: "provisional",
-  ...over,
-});
+const reading = (id: TraitId, raw: number): TraitReading => ({ id, raw, percentile: 50, fraction: 0.5 });
+const POOLS = ["all", "school", "work", "social", "online"] as const satisfies readonly Pool[];
+const params = (href: string) => new URL(href, "http://ethos.local").searchParams;
 
-describe("the path", () => {
-  /* Five traits, each walking its own twelve of the first sixty and
-     then every topic since at its tier (#481): 165 at tier 1, 164 at
-     tier 2. */
-  it("is 1,645", () => {
-    expect(PATH.length).toBe(1645);
+let n = 0;
+const filed = (lesson_id: string | null, over: Partial<Filed> = {}): Filed => ({ id: `r${++n}`, created_at: new Date(Date.UTC(2026, 0, 1) + n * 3_600_000).toISOString(), lesson_id, ...over });
+/** Somebody who only ever presses Talk: what each press opened, and what the recorder filed it as. */
+function talks(times: number, pool: Pool, who: { focus?: TraitId | null; weakest?: readonly TraitId[] } = {}) {
+  const rows: Filed[] = [];
+  return Array.from({ length: times }, () => {
+    const talk = talkOf(lifeOf(rows, who).next, { pool, last: lastTopicOf(rows, pool) });
+    const q = params(talkHref(talk));
+    const config = resolveRepConfig({ lesson: q.get("lesson"), q: q.get("q"), topic: q.get("topic"), pool });
+    rows.push(filed(config.lessonId));
+    return { talk, config };
   });
-
-  it("gives every trait 165 at tier 1 and 164 at tier 2", () => {
-    for (const t of TRAITS) {
-      for (const [tier, want] of [[1, 165], [2, 164]] as const) {
-        const n = PATH.filter((p) => p.trait === t.id && p.tier === tier).length;
-        expect([t.id, tier, n]).toEqual([t.id, tier, want]);
-      }
-    }
-  });
-
-  it("has no two items sharing an id", () => {
-    expect(new Set(PATH.map((p) => p.id)).size).toBe(PATH.length);
-  });
-
-  /*
-   * The guard that makes the path affordable honest: nothing here is new
-   * copy at the sentence level. Every prompt is a topic that already
-   * shipped and was already reviewed.
-   */
-  it("takes every prompt from a topic that already existed", () => {
-    for (const p of PATH) {
-      const topic = TOPICS.find((t) => t.id === p.topicId);
-      expect([p.id, topic?.prompt]).toEqual([p.id, p.prompt]);
-    }
-  });
-
-  it("gives every item three tips and a title", () => {
-    for (const p of PATH) {
-      expect([p.id, p.tips.length]).toEqual([p.id, 3]);
-      expect([p.id, p.tips.every((t) => t.trim().length > 0)]).toEqual([p.id, true]);
-      expect([p.id, p.title.trim().length > 0]).toEqual([p.id, true]);
-    }
-  });
-
-  /* Twelve angles a trait, taken in turn: no angle twice inside twelve
-     days, and never the same angle on the same topic. */
-  it("never repeats a title inside twelve days of one trait", () => {
-    for (const t of TRAITS) {
-      for (const tier of [1, 2] as const) {
-        const items = PATH.filter((p) => p.trait === t.id && p.tier === tier);
-        for (let i = 0; i + 12 <= items.length; i++) {
-          const titles = items.slice(i, i + 12).map((p) => p.title);
-          expect([t.id, tier, i, new Set(titles).size]).toEqual([t.id, tier, i, 12]);
-        }
-        const pairs = items.map((p) => `${p.title}|${p.topicId}`);
-        expect(new Set(pairs).size).toBe(items.length);
-      }
-    }
-  });
-
-  it("finds one by id", () => {
-    expect(pathItemById(PATH[7].id)?.title).toBe(PATH[7].title);
-    expect(pathItemById("nope")).toBeNull();
-  });
-});
-
-describe("choosePractice", () => {
-  /* The bug this whole file exists for: the card named one trait in its
-     title and a different one in its reason, because two selectors. */
-  it("always returns a practice for the trait it names", () => {
-    const c = choosePractice([
-      reading("pause", 0.2),
-      reading("fillers", 12),
-      reading("pace", 148),
-    ]);
-    expect(c?.item.trait).toBe(c?.trait);
-  });
-
-  it("picks the weakest trait, not the first", () => {
-    const c = choosePractice([
-      reading("pace", 148), // dead on the band
-      reading("fillers", 14), // far above a median of 3
-      reading("pause", 3.5),
-    ]);
-    expect(c?.trait).toBe("fillers");
-  });
-
-  it("holds still across a day and moves across days", () => {
-    const rs = [reading("fillers", 9), reading("pace", 150)];
-    const a = choosePractice(rs, new Date(2026, 8, 14, 1));
-    const b = choosePractice(rs, new Date(2026, 8, 14, 22));
-    const c = choosePractice(rs, new Date(2026, 8, 15, 9));
-    expect(a?.item.id).toBe(b?.item.id);
-    expect(a?.item.id).not.toBe(c?.item.id);
-  });
-
-  /*
-   * The card rotates on the person's own calendar day (#77), as
-   * todaysDrill does. It rotated at UTC midnight: 11:00 in Sydney, 20:00
-   * in New York, so the floor card changed topic partway through the day.
-   */
-  it("keeps one practice for the whole local day, east and west of UTC", () => {
-    const rs = [reading("fillers", 9), reading("pace", 150)];
-    const tz = process.env.TZ;
-    try {
-      for (const zone of ["Australia/Sydney", "America/New_York", "America/Los_Angeles"]) {
-        process.env.TZ = zone;
-        const early = choosePractice(rs, new Date(2026, 9, 26, 0, 1))?.item.id;
-        for (const h of [10, 11, 17, 20, 23]) {
-          expect(choosePractice(rs, new Date(2026, 9, 26, h, 59))?.item.id, `${zone} ${h}:59`).toBe(early);
-        }
-      }
-    } finally {
-      process.env.TZ = tz;
-    }
-  });
-
-  /* "it kept cycling over the same ones" (#473, #481): the card used to
-     come round again after twelve days. A trait whose number holds now
-     meets a new topic every day for 165 days. */
-  it("gives a trait that stays weakest a new topic every day for its whole walk", () => {
-    for (const [rs, n] of [
-      [[reading("fillers", 20)], 165],
-      [[reading("pace", 148)], 164],
-    ] as const) {
-      const seen: string[] = [];
-      for (let d = 0; d < n + 1; d++) {
-        seen.push(choosePractice([...rs], new Date(2026, 10, 16 + d, 12))!.item.topicId);
-      }
-      expect(new Set(seen.slice(0, n)).size).toBe(n);
-      expect(seen[n]).toBe(seen[0]);
-    }
-  });
-
-  it("starts somebody weak on the lower tier", () => {
-    const c = choosePractice([reading("fillers", 20)]);
-    expect(c?.item.tier).toBe(1);
-  });
-
-  it("has nothing to say with no readings", () => {
-    expect(choosePractice([])).toBeNull();
-  });
-});
+}
 
 /*
- * The pool (#489). An under-18's card could stand a topic the school
- * pool drops (t10, t11, t18, all about a job), because the filter was
- * handed a topic with no `not` and nobody passed one. The walk keeps
- * its length and its places for every pool, and the place that held a
- * dropped topic takes another trait's topic at the same place.
+ * Talk is the front page's one key, so what it opens is the app. Every surface that
+ * offers a recording goes through this file: the record, the command menu, both
+ * reminders (lib/today-pool.test.ts holds them to one address).
  */
-const JOB = ["t10", "t11", "t18"];
-const ALL_POOLS = ["all", "school", "work", "social", "online"] as const;
-const dayAt = (d: number) => new Date(2026, 0, 1 + d, 12);
-const placeOn = (at: Date, length: number) =>
-  Math.floor(Date.UTC(at.getFullYear(), at.getMonth(), at.getDate()) / 86400000) % length;
-/** A date whose place in a walk of `length` is `place`. */
-function dateAtPlace(place: number, length: number): Date {
-  for (let d = 0; d < length; d++) if (placeOn(dayAt(d), length) === place) return dayAt(d);
-  throw new Error("no such day");
-}
-/** One reading that makes `trait` the weakest at `tier`. */
-function weakAt(trait: TraitId, tier: 1 | 2): TraitReading[] {
-  const raws = [0, 0.05, 0.2, 0.5, 1, 1.5, 2, 3, 4, 6, 8, 12, 20, 40, 60, 80, 100, 120, 145, 150, 170, 200, 260];
-  const raw = raws.find((r) => (tier === 1 ? standing(trait, r) < 0.5 : standing(trait, r) >= 0.5));
-  if (raw === undefined) throw new Error(`no raw puts ${trait} at tier ${tier}`);
-  return [reading(trait, raw)];
-}
-/** The selector as it was before #489, with no pool: the trait's walk at the day's place. */
-function before(trait: TraitId, tier: 1 | 2, at: Date): string {
-  const walk = PATH.filter((p) => p.trait === trait && p.tier === tier);
-  return walk[placeOn(at, walk.length)].id;
-}
+describe("what Talk opens", () => {
+  it("is the next practice of a lesson, filed as that practice, on its own topic", () => {
+    const [first] = talks(1, "all");
+    expect(first.talk).toMatchObject({ practice: 1, skill: "fillers", swapped: false });
+    expect(first.config.lessonId).toBe("lesson:the-cold-open:1");
+    expect(first.config.prompt).toBe(first.talk.topic.prompt);
+    expect(first.config.title).toBe("Your first sentence");
+  });
 
-describe("the pool (#489)", () => {
-  it("keeps every trait at both tiers reachable", () => {
-    for (const t of TRAITS) {
-      for (const tier of [1, 2] as const) expect(choosePractice(weakAt(t.id, tier))?.item.tier).toBe(tier);
+  it("takes somebody who only ever presses Talk through all forty five, and then round again", () => {
+    for (const pool of ["all", "school"] as const) {
+      const said = talks(90, pool, { focus: "pace", weakest: ["range", "pause"] });
+      const practice = (i: number) => said[i].config.lessonId.split(":").slice(0, 3).join(":");
+      expect(new Set(Array.from({ length: 45 }, (_, i) => practice(i))).size).toBe(45);
+      expect(new Set(Array.from({ length: 45 }, (_, i) => practice(45 + i))).size).toBe(45);
+      expect(said[0].talk.skill).toBe("pace");
+      expect(said[9].talk.skill).toBe("range");
     }
   });
 
-  it("stands another topic on the day an under-18's walk held a job prompt", () => {
-    const at = dateAtPlace(9, 165); // pause-1-10, "The worst job you've ever done"
-    const rs = weakAt("pause", 1);
-    const all = choosePractice(rs, at, "all")!;
-    expect([all.item.id, all.item.topicId]).toEqual(["pause-1-10", "t10"]);
-    const school = choosePractice(rs, at, "school")!;
-    expect(school.item.id).toBe("pause-1-10-school");
-    expect(JOB).not.toContain(school.item.topicId);
-    // The same trait, the same angle, the same tactic: only the topic moves.
-    expect(school.trait).toBe(all.trait);
-    expect(school.item.title).toBe(all.item.title);
-    expect(school.item.tips.slice(0, 2)).toEqual(all.item.tips.slice(0, 2));
-    expect(school.item.prompt).toBe(topicById(school.item.topicId)!.prompt);
-    // A link that carries it opens it (the recorder heads with its angle).
-    expect(pathItemById(school.item.id)).toEqual(school.item);
+  it("never asks the same thing twice running, and only then leaves a practice's own topic", () => {
+    let stood = 0;
+    for (const pool of POOLS) for (const focus of [null, ...SKILLS.map((k) => k.id)]) {
+      const said = talks(90, pool, { focus });
+      said.forEach(({ talk }, i) => {
+        const own = lessonFor(talk.lesson, pool).practices[talk.practice - 1].topicId;
+        const before = i ? said[i - 1].talk.topic.id : null;
+        expect(talk.topic.id).not.toBe(before);
+        expect(talk.swapped).toBe(own === before);
+        expect(fitsPool(talk.topic, pool)).toBe(true);
+        if (talk.swapped) stood++;
+      });
+    }
+    /* Pausing ends on t3 and Restarts begins on it, so it does happen */
+    expect(stood).toBeGreaterThan(0);
   });
 
-  it("never gives a school pool a job prompt, on any day of a year, for any trait or tier", () => {
-    for (const t of TRAITS) {
-      for (const tier of [1, 2] as const) {
-        const rs = weakAt(t.id, tier);
-        for (let d = 0; d < 366; d++) {
-          const c = choosePractice(rs, dayAt(d), "school")!;
-          expect([t.id, tier, d, JOB.includes(c.item.topicId)]).toEqual([t.id, tier, d, false]);
-        }
-      }
+  it("asks something else for a practice that has to be done again because it was too short", () => {
+    const rows = [filed("lesson:the-cold-open:1", { scorable: false })];
+    const talk = talkOf(lifeOf(rows).next, { pool: "all", last: lastTopicOf(rows, "all") });
+    expect(talk).toMatchObject({ practice: 1, swapped: true });
+    expect(talk.lesson.id).toBe("the-cold-open");
+    expect(talk.topic.shape).toBe(topicById("t1")!.shape);
+  });
+});
+
+describe("a topic they swapped to", () => {
+  const next = lifeOf([]).next;
+  it("keeps the lesson, its practice and its two tactics, and is what the recording is filed about", () => {
+    const talk = talkOf(next, { pool: "all", swap: "t212" });
+    const q = params(talkHref(talk, { ready: true }));
+    expect(Object.fromEntries(q)).toEqual({ lesson: "the-cold-open", q: "1", topic: "t212", ready: "1", back: "/" });
+    const config = resolveRepConfig({ lesson: q.get("lesson"), q: q.get("q"), topic: q.get("topic"), pool: "all" });
+    const own = resolveRepConfig({ lesson: "the-cold-open", q: "1", pool: "all" });
+    expect(config).toMatchObject({ lessonId: "lesson:the-cold-open:1:t212", title: own.title, prompt: topicById("t212")!.prompt });
+    expect(config.tips.slice(0, 2)).toEqual(own.tips.slice(0, 2));
+    /* and it counts for the lesson all the same */
+    expect(lifeOf([filed(config.lessonId)]).practices["the-cold-open"]).toEqual([1]);
+    expect(topicIdOf(config.lessonId, "all")).toBe("t212");
+  });
+  it("is another recording to the recorder, so it starts again on the new topic", () => {
+    const [a, b] = [talkHref(talkOf(next, { pool: "all" })), talkHref(talkOf(next, { pool: "all", swap: "t212" }))].map((h) => repKey(params(h)));
+    expect(a).not.toBe(b);
+  });
+  it("says nothing about a topic when it is the practice's own", () => {
+    const own = talkOf(next, { pool: "all", swap: "t1" });
+    expect(own.swapped).toBe(false);
+    expect(params(talkHref(own)).has("topic")).toBe(false);
+    expect(resolveRepConfig({ lesson: "the-cold-open", q: "1", topic: "t1", pool: "all" }).lessonId).toBe("lesson:the-cold-open:1");
+  });
+});
+
+describe("the topic somebody talked about last", () => {
+  it("is read from what the recording was filed as", () => {
+    expect(topicIdOf("lesson:the-cold-open:2", "all")).toBe("t13");
+    expect(topicIdOf("lesson:the-cold-open:2:t99", "all")).toBe("t99");
+    expect(topicIdOf("topic:t40", "all")).toBe("t40");
+    /* what a school pool was asked is not what the lesson says */
+    expect(topicIdOf("lesson:closed-mouth:3", "school")).toBe("t262");
+    for (const id of [null, undefined, "f1", "game:qa:q1", "boss:x", "lesson:gone:1"]) expect(topicIdOf(id, "all"), String(id)).toBeNull();
+  });
+  it("is the newest one's, in whatever order they come, too short or not", () => {
+    const rows = [filed("topic:t5"), filed("topic:t6"), filed("topic:t7", { scorable: false })];
+    expect(lastTopicOf([rows[2], rows[0], rows[1]], "all")).toBe("t7");
+    expect(lastTopicOf([], "all")).toBeNull();
+  });
+  it("has a stand-in that is the same everywhere, of the same shape, that fits them, and that no lesson uses", () => {
+    const taught = new Set(LESSONS.flatMap((l) => (["all", "school"] as const).flatMap((p) => lessonFor(l, p).practices.map((x) => x.topicId))));
+    for (const pool of POOLS) for (const t of TOPICS) {
+      const other = standInFor(t, pool);
+      expect(other).toBe(standInFor(t, pool));
+      expect([t.id, other.id === t.id, other.shape, fitsPool(other, pool), taught.has(other.id)]).toEqual([t.id, false, t.shape, true, false]);
     }
   });
+});
 
-  it("gives every other pool exactly what the card gave before, day by day", () => {
-    for (const pool of ALL_POOLS.filter((p) => p !== "school")) {
-      for (const t of TRAITS) {
-        for (const tier of [1, 2] as const) {
-          const rs = weakAt(t.id, tier);
-          for (let d = 0; d < 366; d++) {
-            const id = choosePractice(rs, dayAt(d), pool)!.item.id;
-            expect([pool, t.id, tier, d, id]).toEqual([pool, t.id, tier, d, before(t.id, tier, dayAt(d))]);
-          }
-        }
-      }
-    }
-    // And with no pool at all, as lib/challenge.ts calls it.
-    const rs = weakAt("pace", 1);
-    expect(choosePractice(rs, dayAt(3))!.item.id).toBe(before("pace", 1, dayAt(3)));
+describe("where a record starts, and where it goes next", () => {
+  it("starts on the first thing they said they notice", () => {
+    for (const p of PAINS) expect(focusOf([p.id, "fillers"])).toBe(p.trait);
+    for (const none of [[], null, undefined, ["unsure"], ["not a pain"]]) expect(focusOf(none)).toBeNull();
   });
-
-  it("changes a school walk only where it held a job prompt", () => {
-    let changed = 0;
-    for (const t of TRAITS) {
-      for (const tier of [1, 2] as const) {
-        const base = walkFor(t.id, tier, "all");
-        const school = walkFor(t.id, tier, "school");
-        expect(school.length).toBe(base.length);
-        school.forEach((p, i) => {
-          const job = JOB.includes(base[i].topicId);
-          expect([t.id, tier, i, p === base[i]]).toEqual([t.id, tier, i, !job]);
-          if (job) changed++;
-        });
-      }
-    }
-    // pause-1-10, pace-1-4, pause-2-5, repairs-2-4, repairs-2-11, range-2-10.
-    expect(changed).toBe(6);
+  it("puts the skill that needs most first, whatever units they are in", () => {
+    expect(weakestFirst([reading("pace", 148), reading("fillers", 14), reading("pause", 3.5)])).toEqual(["fillers", "pause", "pace"]);
+    expect(weakestFirst([])).toEqual([]);
+    /* a tie goes by name, so a phone and the server cannot differ */
+    expect(weakestFirst([reading("range", NaN), reading("pause", NaN), reading("fillers", NaN)])).toEqual(["fillers", "pause", "range"]);
   });
-
-  /* #481's walk, kept: a trait that stays weakest meets every topic of its
-     walk before one comes round again, in every pool. */
-  it("gives a school trait that stays weakest a new topic every day of its walk", () => {
-    for (const t of TRAITS) {
-      for (const tier of [1, 2] as const) {
-        const walk = walkFor(t.id, tier, "school");
-        expect([t.id, tier, new Set(walk.map((p) => p.topicId)).size]).toEqual([t.id, tier, walk.length]);
-        const titles = walk.map((p) => `${p.title}|${p.topicId}`);
-        expect(new Set(titles).size).toBe(walk.length);
-      }
-    }
-  });
-
-  /* A change of weakest trait or of pool moves the person to another walk
-     at the SAME place. A topic can only come back early across that move
-     if it stands at a place in one walk it did not stand at in another, so
-     a stand-in takes only a topic that already stood at its place. */
-  it("stands no topic at a place it did not already hold, so no change brings one back early", () => {
-    for (const tier of [1, 2] as const) {
-      const placesIn = (pool: "all" | "school") => {
-        const at = new Map<string, Set<number>>();
-        for (const t of TRAITS) {
-          walkFor(t.id, tier, pool).forEach((p, i) => at.set(p.topicId, (at.get(p.topicId) ?? new Set()).add(i)));
-        }
-        return at;
-      };
-      const all = placesIn("all");
-      for (const [topic, places] of placesIn("school")) {
-        for (const i of places) expect([tier, topic, i, all.get(topic)?.has(i)]).toEqual([tier, topic, i, true]);
-      }
-      // From the thirteenth place on, every trait and every pool stand one topic.
-      for (const pool of ALL_POOLS) {
-        const walks = TRAITS.map((t) => walkFor(t.id, tier, pool).slice(12).map((p) => p.topicId));
-        for (const w of walks) expect(w).toEqual(walks[0]);
-      }
-    }
-  });
-
-  it("brings nothing back inside a walk when the pool changes partway through it", () => {
-    for (const t of TRAITS) {
-      for (const tier of [1, 2] as const) {
-        const rs = weakAt(t.id, tier);
-        const length = walkFor(t.id, tier).length;
-        const start = dateAtPlace(0, length);
-        for (const [from, to] of [["all", "school"], ["school", "all"]] as const) {
-          for (const turn of [1, 4, 5, 10, 12, 100]) {
-            const seen: string[] = [];
-            for (let d = 0; d < length; d++) {
-              const at = new Date(start.getFullYear(), start.getMonth(), start.getDate() + d, 12);
-              seen.push(choosePractice(rs, at, d < turn ? from : to)!.item.topicId);
-            }
-            expect([t.id, tier, from, turn, new Set(seen).size]).toEqual([t.id, tier, from, turn, length]);
-          }
-        }
-      }
-    }
+  it("opens a lesson they pick at the first of its three that is not done, and from the top once all are", () => {
+    const l = LESSONS[0];
+    expect([[], [1], [1, 3], [2, 3], [1, 2, 3]].map((done) => practiceOf(l, done))).toEqual([1, 2, 2, 1, 1]);
   });
 });
 
@@ -336,21 +165,5 @@ describe("standing", () => {
         expect([t.id, raw, s >= 0 && s <= 1]).toEqual([t.id, raw, true]);
       }
     }
-  });
-});
-
-describe("because", () => {
-  it("quotes the measurement while the scale is provisional", () => {
-    expect(because(reading("fillers", 2.3))).toBe(
-      "2.3 um or uh in 100 words. Your weakest number right now."
-    );
-  });
-
-  it("adds the position once the scale is real", () => {
-    expect(because(reading("fillers", 2.3, { quality: "good", percentile: 61 }))).toContain("61st");
-  });
-
-  it("takes the singular from the printed value", () => {
-    expect(because(reading("repairs", 0.997))).toContain("1 sentence restart in 100 words");
   });
 });

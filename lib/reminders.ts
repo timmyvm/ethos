@@ -24,7 +24,8 @@ import { insideQuietHours, readPrefs, writePrefs, type Prefs } from "./prefs";
 import { reminderCopy, takeLine, type LastTake } from "./reminder-copy";
 import { localDayKey } from "./scored-left";
 import { deviceZone, PUSH_ACK_KEY } from "./reminders-zone";
-import { ensureSession } from "./supabase-browser";
+import { phoneStore } from "./store";
+import { ensureSession, sessionToken } from "./supabase-browser";
 import { isNativeApp } from "./native";
 
 /**
@@ -66,36 +67,21 @@ export function reminderTierNote(tier: ReminderTier): string {
     case "open-tab":
       return "Your browser can only fire this while Ethos is open in a tab. Install it to the home screen for a real alarm.";
     case "unsupported":
-      return "This browser can't show notifications. Add Ethos to your home screen first.";
+      return "This browser can’t show notifications. Add Ethos to your home screen first.";
   }
-}
-
-/**
- * What Settings draws under the hours while a reminder is on: the ask
- * for permission, the browser's block, or the next time it rings. With
- * no Notification API at all (an iPhone's Safari tab, an app's own
- * browser) it is the way to get one: the ask drawn there could do
- * nothing, however often it was tapped.
- */
-export type ReminderLine = "ask" | "blocked" | "unsupported" | "armed";
-
-export function reminderLine(perm: string, canNotify: boolean): ReminderLine {
-  if (!canNotify) return "unsupported";
-  if (perm === "granted") return "armed";
-  return perm === "denied" ? "blocked" : "ask";
 }
 
 /** The way to a reminder from a browser with no notifications, inside an app's own (`app`) or not. */
 export function noNotificationsNote(app: string | null): string {
   return app
-    ? `Notifications don't work inside ${app}. Open Ethos in your browser.`
+    ? `Notifications don’t work inside ${app}. Open Ethos in your browser.`
     : reminderTierNote("unsupported");
 }
 
 /**
  * Next occurrence of `hour` in local time, skipping quiet hours.
  *
- * When today's rep is already done, today's occurrence would ask for a
+ * When today's recording is already done, today's occurrence would ask for a
  * thing that already happened — a wrong reminder teaches people to
  * disable the channel — so the next honest occurrence is tomorrow's.
  */
@@ -120,7 +106,7 @@ export function nextFireTime(
   return next;
 }
 
-export interface ReminderContext {
+interface ReminderContext {
   /** Callers still pass it; the words no longer name it (#430). */
   streak?: number;
   didToday: boolean;
@@ -147,7 +133,7 @@ function sameLocalDay(a: Date, b: Date): boolean {
 
 function firedToday(now: Date): boolean {
   try {
-    const raw = localStorage.getItem(LAST_KEY);
+    const raw = phoneStore.getItem(LAST_KEY);
     if (!raw) return false;
     return sameLocalDay(new Date(raw), now);
   } catch {
@@ -156,9 +142,7 @@ function firedToday(now: Date): boolean {
 }
 
 function markFired(now: Date): void {
-  try {
-    localStorage.setItem(LAST_KEY, now.toISOString());
-  } catch {}
+  phoneStore.setItem(LAST_KEY, now.toISOString());
 }
 
 function pushSupported(): boolean {
@@ -189,7 +173,7 @@ function vapidKey(): Uint8Array | null {
  * the sync mechanism: hour, timezone and quiet-hour changes ride the
  * same upsert. True = the server holds a current subscription.
  */
-export async function armPush(prefs: Prefs = readPrefs()): Promise<boolean> {
+async function armPush(prefs: Prefs = readPrefs()): Promise<boolean> {
   if (!pushSupported() || prefs.reminderHour === null) return false;
   if (typeof Notification === "undefined") return false;
   if (Notification.permission !== "granted") return false;
@@ -250,7 +234,7 @@ async function postSubscription(
 }
 
 /** Why a reminder could not be turned on, in the words the screens choose from. */
-export type ArmFail =
+type ArmFail =
   /** No Notification or PushManager here: an iPhone's Safari tab, an app's own browser. */
   | "unsupported"
   /** Blocked: only the phone's or the browser's settings can change it. */
@@ -433,24 +417,8 @@ export function armedHere(prefs: Prefs = readPrefs()): boolean {
   try {
     if (prefs.reminderHour === null) return false;
     if (typeof Notification === "undefined" || Notification.permission !== "granted") return false;
-    const ack = JSON.parse(localStorage.getItem(ACK_KEY) ?? "null") as { hour?: unknown; endpoint?: unknown } | null;
+    const ack = JSON.parse(phoneStore.getItem(ACK_KEY) ?? "null") as { hour?: unknown; endpoint?: unknown } | null;
     return !!ack && typeof ack.endpoint === "string" && ack.hour === prefs.reminderHour;
-  } catch {
-    return false;
-  }
-}
-
-/**
- * The same, checked against the browser's own subscription: an
- * acknowledgement for an endpoint the browser no longer holds (the app
- * removed and added back) is no reminder.
- */
-export async function armedHereChecked(reg: ServiceWorkerRegistration | null, prefs: Prefs = readPrefs()): Promise<boolean> {
-  if (!armedHere(prefs) || !reg) return false;
-  try {
-    const sub = await reg.pushManager.getSubscription();
-    const ack = JSON.parse(localStorage.getItem(ACK_KEY) ?? "null") as { endpoint?: string } | null;
-    return !!sub && sub.endpoint === ack?.endpoint;
   } catch {
     return false;
   }
@@ -469,10 +437,8 @@ export async function armedHereChecked(reg: ServiceWorkerRegistration | null, pr
 const ACK_KEY = PUSH_ACK_KEY;
 
 function writeAck(ack: { endpoint: string; hour: number; tz?: string } | null): void {
-  try {
-    if (ack) localStorage.setItem(ACK_KEY, JSON.stringify(ack));
-    else localStorage.removeItem(ACK_KEY);
-  } catch {}
+  if (ack) phoneStore.setItem(ACK_KEY, JSON.stringify(ack));
+  else phoneStore.removeItem(ACK_KEY);
 }
 
 async function serverStillHolds(hour: number): Promise<boolean> {
@@ -480,7 +446,7 @@ async function serverStillHolds(hour: number): Promise<boolean> {
   try {
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription();
-    const ack = JSON.parse(localStorage.getItem(ACK_KEY) ?? "null") as {
+    const ack = JSON.parse(phoneStore.getItem(ACK_KEY) ?? "null") as {
       endpoint?: string;
       hour?: number;
     } | null;
@@ -490,14 +456,14 @@ async function serverStillHolds(hour: number): Promise<boolean> {
   }
 }
 
-/** Reminder off: drop the subscription on both sides. */
+/** Reminder off: drop the subscription on both sides. With the session that is here, and never a guest made to say so, who would own nothing to drop. */
 export async function disarmPush(): Promise<void> {
   if (!pushSupported()) return;
   try {
     const reg = await navigator.serviceWorker.ready;
     const sub = await reg.pushManager.getSubscription();
     if (!sub) return;
-    const token = await ensureSession();
+    const token = await sessionToken();
     if (token) {
       await fetch("/api/push", {
         method: "DELETE",
@@ -614,8 +580,9 @@ export async function armReminder(
     tag: TAG,
     body: reminderBody(ctx),
     icon: "/icon-192.png",
-    badge: "/icon-192.png",
-    data: { url: "/rep" },
+    badge: "/badge-96.png",
+    /* Today, whose one key is the next recording: this rings a day from now, and only the page can say what is next then. */
+    data: { url: "/" },
   };
 
   if (tier === "scheduled") {

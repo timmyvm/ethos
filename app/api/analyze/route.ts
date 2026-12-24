@@ -1,14 +1,14 @@
 /**
  * POST /api/analyze — the engine.
  * multipart/form-data: `audio` (webm/opus blob), optional `lessonId`.
- * Optional `Authorization: Bearer <supabase access token>` ties the rep
- * to the (anonymous-first) user; without it the rep still scores.
+ * Optional `Authorization: Bearer <supabase access token>` ties the recording
+ * to the (anonymous-first) user; without it the recording still scores.
  *
  * Pipeline: Whisper (word timestamps) → deterministic metrics + Tier-1
  * Index scores + anchors → one Claude call (coaching copy + Tier-2
  * judged dimensions, citation-required) → Ethos Index /1000 → persist.
  * The numbers never depend on the LLM; if the coach layer fails, the
- * rep still returns real metrics and Tier-1 scores.
+ * recording still returns real metrics and Tier-1 scores.
  *
  * #472, the wait after Stop. What does not wait on the words (the plan
  * and meter reads, the delta's reads, a game's count, the audio going
@@ -83,7 +83,7 @@ import {
   type Tier2Anchors,
 } from "@/lib/index-score";
 import { computeMetrics, isScorable, type RepMetrics, type Word } from "@/lib/metrics";
-import { fitEnvelopeRate, parseEnvelope, pauseEnvelope } from "@/lib/envelope";
+import { fitEnvelopeRate, parseEnvelope, pauseEnvelope, voiceOf } from "@/lib/envelope";
 import {
   gameDayWindow,
   gameMods,
@@ -165,12 +165,12 @@ export interface AnalyzeResponse {
   /**
    * The account XP this take paid (#510, lib/xp.ts `xpForTake`): 0 for a
    * take that earned no star, and for one stored nowhere (no session, a
-   * failed save). The round card says this number, never one of its own.
+   * failed save). The results say this number, never one of their own.
    * Optional because a reply kept on the phone from before has none.
    */
   xp?: number;
   captureMode: CaptureMode;
-  /** Null for Voice reps, and for a Voice + Video rep with no body in it. */
+  /** Null for Voice recordings, and for a Voice + Video recording with no body in it. */
   delivery: DeliveryMetrics | null;
   deliveryMoments: DeliveryMoment[];
   previousPresence: number | null;
@@ -182,7 +182,7 @@ export interface AnalyzeResponse {
   round?: GameRound | null;
   /**
    * The pause rules that scored this take (#491, lib/pause-rules.ts), so
-   * the glance can tell when its delta stands beside a take scored before
+   * the results can tell when its delta stands beside a take scored before
    * #476. Optional because a reply kept on the phone from before has none.
    */
   pauseRules?: number;
@@ -191,12 +191,11 @@ export interface AnalyzeResponse {
     ran: boolean;
     unlimited: boolean;
     remaining: number;
-    /** True when the rep was measured but not judged, because of the cap. */
+    /** True when the recording was measured but not judged, because of the cap. */
     capped: boolean;
     /**
      * This take's read came off the account's stored allowance and stayed
-     * spent, so `remaining` is the stored count (the reel's honest wins,
-     * build 5, lib/scored-left.ts). False for Premium, no session, a meter
+     * spent, so `remaining` is the stored count (lib/scored-left.ts). False for Premium, no session, a meter
      * that could not be read or written, and a read handed back. Absent on
      * a reply from before it.
      */
@@ -340,7 +339,7 @@ function answerInParts(
       void (async () => {
         write({ stage: "received" });
         let status = 500;
-        let body: unknown = { error: "The scoring server didn't answer." };
+        let body: unknown = { error: "The scoring server didn’t answer." };
         try {
           const res = await handle(form, req, spend, startedAt, write, clock);
           status = res.status;
@@ -427,7 +426,7 @@ async function handleTake(
   const clientId =
     typeof rawKey === "string" && /^[\w-]{1,200}$/.test(rawKey) ? rawKey : null;
 
-  // Anonymous-first: a valid token attributes the rep; absence never
+  // Anonymous-first: a valid token attributes the recording; absence never
   // blocks. A token that was SENT but does not resolve is different: the
   // recording has an owner we cannot name right now, so nothing is stored
   // (it would be stored with no owner, and the client would drop its only
@@ -453,7 +452,7 @@ async function handleTake(
   }
   if (resolved.kind === "unavailable") {
     return NextResponse.json(
-      { error: "Sign-in didn't answer. Sending it again." },
+      { error: "Sign-in didn’t answer. Sending it again." },
       { status: 503 }
     );
   }
@@ -617,7 +616,7 @@ async function handleTake(
    *
    * The client sends what it *ran*; the multiplier is recomputed below
    * from the mods this account is actually entitled to. A hand-edited
-   * URL or a forged form field can change the difficulty of your rep,
+   * URL or a forged form field can change the difficulty of your recording,
    * never the XP it pays. A plan read that failed is unknown (null):
    * extras pay as free, and a Premium game's round is not refused on it.
    */
@@ -699,7 +698,7 @@ async function handleTake(
     return NextResponse.json(
       // The upstream's own words stay in the log, never in the answer.
       // Upload shows this line as it is (lib/upload.ts uploadFailure).
-      { error: undecodable ? "The audio couldn't be read." : "Transcription failed. Nothing was lost; try again." },
+      { error: undecodable ? "The audio couldn’t be read." : "Transcription failed. Nothing was lost; try again." },
       { status: unconfigured ? 503 : undecodable ? 422 : 502 }
     );
   }
@@ -756,10 +755,10 @@ async function handleTake(
   const anchors = tier2Anchors(transcription.words, transcription.text);
 
   // Coach layer is best-effort — never blocks the numbers. A near-silent
-  // rep has nothing to coach or judge; skip the call instead of burning it.
-  // Boss reps additionally get fact-checked; the two calls are
+  // recording has nothing to coach or judge; skip the call instead of burning it.
+  // Boss recordings additionally get fact-checked; the two calls are
   // independent so a failed check still returns full coaching.
-  // A rep with nothing in it gets no Index and no coaching. Saying "I
+  // A recording with nothing in it gets no Index and no coaching. Saying "I
   // don't know" eight times has zero fillers and a clean pace, and used
   // to come back three stars and a mid-500s Index — every number true in
   // isolation and the whole screen a lie. If there is no speech to
@@ -782,10 +781,10 @@ async function handleTake(
    * Judged-tier metering (§3). The measured tier above has already run
    * and is free forever; what's rationed is the Claude call below.
    *
-   * Two things this deliberately does NOT do: it does not block the rep
-   * (the rep is stored either way, so the streak is untouched — streaks
-   * count reps, not analyses), and it does not spend an analysis on a
-   * rep with nothing in it. A near-silent rep has nothing to judge, so
+   * Two things this deliberately does NOT do: it does not block the recording
+   * (the recording is stored either way, so the streak is untouched — streaks
+   * count recordings, not analyses), and it does not spend an analysis on a
+   * recording with nothing in it. A near-silent recording has nothing to judge, so
    * burning one of the day's 3 (#514) on it would be theft.
    */
   const meterState = await meterState$;
@@ -818,7 +817,7 @@ async function handleTake(
     }
   }
   const judgedAllowed = decision?.allowed ?? scorable;
-  /* Measured but not judged, because of the cap (#514): the glance says
+  /* Measured but not judged, because of the cap (#514): the results say
      so, and the row keeps it for Say it better's count (lib/db.ts). */
   const capped = scorable && decision !== null && !decision.allowed;
 
@@ -970,6 +969,8 @@ async function handleTake(
       createdAt: recordedAt?.toISOString(),
       clientId,
       round,
+      /* how loud it was, so the groove it cuts is their own voice; the envelope itself is not kept */
+      voice: voiceOf(envelope, metrics.durationS),
       pauseRules: PAUSE_RULES,
       capped,
     });

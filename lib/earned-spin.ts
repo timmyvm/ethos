@@ -6,7 +6,8 @@
  * number. One a week, however many it is earned by.
  */
 
-import { comebackDays, dayKey } from "./coins";
+import { comebackDays } from "./coins";
+import { dayKey } from "./days";
 import { weekStart } from "./level";
 
 export type SpinEarned = "stars" | "comeback";

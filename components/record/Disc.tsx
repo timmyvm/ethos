@@ -16,7 +16,8 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { Demos, type DemosHandle, type DemosPose } from "@/components/demos/Demos";
 import { NEW_MS, still } from "@/components/press/still";
-import { PER_RECORD, PIVOT, R, REACH, bars, lay, line, marks, n1, polar, swing, type Flat, type Groove, type Hue } from "@/lib/record";
+import { TapTick } from "@/components/ui/TapTick";
+import { PER_RECORD, PIVOT, R, REACH, bars, lay, line, marks, n1, polar, ringDots, swing, type Flat, type Groove, type Hue } from "@/lib/record";
 import { spin, useTurn } from "./use-turn";
 import "./record.css";
 
@@ -24,7 +25,7 @@ const css = (o: Record<string, string | number>) => o as CSSProperties;
 const VIEW = "0 0 400 400";
 
 /** The first is black. Every one after it is pressed in a colour of its own, so there is something to turn over for. */
-const PRESSED: readonly [vinyl: string, ghost: string][] = [["#2a2523", "#403937"], ["#18294f", "#2b3f6c"], ["#143a30", "#265446"], ["#3a1d4a", "#533265"], ["#4a1826", "#682c3c"], ["#0f3b4c", "#235567"], ["#2c2a5c", "#444179"], ["#40301a", "#5b482d"]];
+export const PRESSED: readonly [vinyl: string, ghost: string][] = [["#2a2523", "#403937"], ["#18294f", "#2b3f6c"], ["#12352c", "#244f42"], ["#3a1d4a", "#533265"], ["#4a1826", "#682c3c"], ["#0d3341", "#214d5e"], ["#2c2a5c", "#444179"], ["#3c2d18", "#57452b"]];
 
 /** a ring wide enough to read is drawn as bars, and a settled one as a thread. A thread is one solid stroke, so it has to be a thin one: any wider and an old ring would shout over the newest. */
 const READABLE = 2.4;
@@ -135,13 +136,15 @@ const TURN_MS = 860;
 
 const NONE: readonly (readonly Groove[])[] = [];
 
-export interface DiscProps {
+interface DiscProps {
   /** the grooves on this record, the oldest first */
   grooves: readonly Groove[];
   /** the records that went gold before this one, the oldest first, and so which one this is */
   gold?: readonly (readonly Groove[])[];
   /** play the newest one arriving */
   cutting?: boolean;
+  /** it has arrived, and nothing is made of it: no line coming down, no turn, no gold, and he only stands there */
+  hush?: boolean;
   /** where its line is before it goes on the record */
   from?: RefObject<HTMLElement | null>;
   /** the instant it is on, and whether they tapped to get there */
@@ -154,15 +157,21 @@ export interface DiscProps {
   pose?: DemosPose;
   /** false where he is already on the screen, saying something */
   him?: boolean;
-  /** it is still down from the last recording, and comes up ready for the next */
-  rise?: boolean;
+  /** it is still down from the last recording, and comes up ready for the next this many ms after it is here */
+  rise?: number;
   /** it was going round until they came in, and comes to rest */
   settle?: boolean;
   /** a full one in all its colours, for the picture of what it was before it went gold */
   plain?: boolean;
+  /** pressed, and the next page is on its way: it stays down */
+  going?: boolean;
+  /** what is on it is still being read: it is there, grey and down, and comes up once it is known */
+  reading?: boolean;
+  /** what is on it could not be read: it is still the key, with nothing said about what is on it */
+  unread?: boolean;
 }
 
-export function Disc({ grooves, gold = NONE, cutting = false, from, onCut, onPress, onGold, children, label, pose = "hello", him = true, rise = false, settle = false, plain = false }: DiscProps) {
+export function Disc({ grooves, gold = NONE, cutting = false, hush = false, from, onCut, onPress, onGold, children, label, pose = "hello", him = true, rise = 0, settle = false, plain = false, going = false, reading = false, unread = false }: DiscProps) {
   const n = grooves.length;
   const last = n - 1;
   const top = grooves[last];
@@ -172,8 +181,9 @@ export function Disc({ grooves, gold = NONE, cutting = false, from, onCut, onPre
   /* nothing on it yet: no groove, and the needle waits where the first will go */
   const { r, wide } = places[last] ?? { r: next, wide: 0 };
   const { at } = swing(r);
+  const plays = cutting && !hush;
   /** a line, a line on the vinyl, going round, or on */
-  const [phase, setPhase] = useState<"flat" | "curl" | "turn" | "on">(cutting && !still() ? "flat" : "on");
+  const [phase, setPhase] = useState<"flat" | "curl" | "turn" | "on">(plays && !still() ? "flat" : "on");
   const settled = useMemo(() => grooves.slice(0, -1), [grooves]);
   const done = useRef(onCut);
   done.current = onCut;
@@ -203,7 +213,7 @@ export function Disc({ grooves, gold = NONE, cutting = false, from, onCut, onPre
       for (const path of [talk, ums]) path.current?.setAttribute("stroke-width", b.fat.toFixed(2));
       quiet.current?.setAttribute("stroke-width", b.dot.toFixed(2));
     };
-    if (!cutting || still()) { draw(1); if (cutting && !told.current) { told.current = true; done.current?.(false); } return; }
+    if (!plays || still()) { draw(1); if (cutting && !told.current) { told.current = true; done.current?.(false); } return; }
     let raf = 0;
     let part: "flat" | "curl" | "turn" = "flat";
     const t0 = performance.now() + HOLD_MS;
@@ -237,7 +247,7 @@ export function Disc({ grooves, gold = NONE, cutting = false, from, onCut, onPre
     spin(el, 90 - at);
     raf = requestAnimationFrame(step);
     return () => { cancelAnimationFrame(raf); document.removeEventListener("pointerdown", skip, true); };
-  }, [top, r, wide, at, cutting, from]);
+  }, [top, r, wide, at, cutting, plays, from]);
   /* he keeps time while it goes round */
   useEffect(() => {
     if (phase !== "turn") return;
@@ -246,22 +256,22 @@ export function Disc({ grooves, gold = NONE, cutting = false, from, onCut, onPre
   }, [phase]);
 
   /* it comes up once, higher than when it is only let go, and after that it is a key like any other */
-  const [up, setUp] = useState<boolean | "now">(!rise || still());
-  useEffect(() => { if (up === true) return; const id = window.setTimeout(() => setUp(up ? true : "now"), up ? 220 : 320); return () => window.clearTimeout(id); }, [up]);
+  const [up, setUp] = useState<boolean | "now">(!(rise || reading) || still());
+  useEffect(() => { if (up === true || reading) return; const id = window.setTimeout(() => setUp(up ? true : "now"), up ? 220 : rise || 60); return () => window.clearTimeout(id); }, [up, reading, rise]);
 
   const [vinyl, ghost] = PRESSED[gold.length % PRESSED.length];
   const turn = useTurn();
-  const gilt = full && !plain && phase === "on";
+  const gilt = full && !plain && !hush && phase === "on";
   const shelved = gold.length + (gilt ? 1 : 0);
   const inside = (
     <>
       <span ref={face} className="rc-face" data-settle={settle ? "" : undefined}>
         {gilt && !cutting ? null : <span className="rc-spin"><Vinyl grooves={settled} n={n} now={full && phase === "on" ? undefined : top?.hue} /></span>}
         <svg className="rc-layer" viewBox={VIEW} aria-hidden="true"><path d={LIGHT} fill="#fff" opacity="0.075" /></svg>
-        {full || cutting ? null : <svg className="rc-layer rc-next" viewBox={VIEW} aria-hidden="true"><circle cx="200" cy="200" r={next} fill="none" stroke="var(--go)" strokeWidth="3.8" strokeLinecap="round" strokeDasharray={`0.01 ${((2 * Math.PI * next) / Math.round(next / 2.6)).toFixed(3)}`} /></svg>}
-        {phase === "on" && cutting ? <i className="rc-shock" style={css({ "--r": r / 200 })} aria-hidden="true" /> : null}
+        {full || cutting || reading || unread ? null : <svg className="rc-layer rc-next" viewBox={VIEW} aria-hidden="true"><circle cx="200" cy="200" r={next} fill="none" stroke="var(--go)" strokeWidth="3.8" strokeLinecap="round" strokeDasharray={`0.01 ${((2 * Math.PI * next) / ringDots(next)).toFixed(3)}`} /></svg>}
+        {phase === "on" && plays ? <i className="rc-shock" style={css({ "--r": r / 200 })} aria-hidden="true" /> : null}
         {top && !(gilt && !cutting) ? (
-          <span className="rc-spin rc-new" data-on={phase === "on" && cutting ? "" : undefined} style={css({ "--hue": hue })}>
+          <span className="rc-spin rc-new" data-on={phase === "on" && plays ? "" : undefined} style={css({ "--hue": hue })}>
             <svg className="rc-layer" viewBox={VIEW} aria-hidden="true" fill="none" strokeLinecap="round"><path ref={quiet} className="rc-talk" strokeWidth="3.4" /><path ref={talk} className="rc-talk" strokeWidth="4.8" /><path ref={ums} className="rc-ums" strokeWidth="4.8" /></svg>
           </span>
         ) : null}
@@ -272,17 +282,21 @@ export function Disc({ grooves, gold = NONE, cutting = false, from, onCut, onPre
     </>
   );
   return (
-    <div className="rc" data-phase={phase} data-cutting={cutting ? "" : undefined} style={css({ "--vinyl": vinyl, "--ghost": ghost })}>
+    <div className="rc" data-phase={phase} data-cutting={cutting ? "" : undefined} data-reading={reading ? "" : undefined} style={css({ "--vinyl": vinyl, "--ghost": ghost })}>
       {!gold.length ? null : onGold ? <button type="button" className="rc-gold" data-press="" aria-label={`${shelved} gold ${shelved === 1 ? "record" : "records"}`} onClick={onGold}><Pile gold={gold} /></button> : <span className="rc-gold"><Pile gold={gold} /></span>}
-      {him ? <div className="rc-him"><Demos ref={demos} pose={phase === "turn" || phase === "curl" ? "listen" : cutting && phase === "on" ? "celebrate" : pose} days={-1} size="100%" /></div> : null}
+      {him && !reading ? <div className="rc-him"><Demos ref={demos} pose={hush ? "neutral" : phase === "turn" || phase === "curl" ? "listen" : cutting && phase === "on" ? "celebrate" : pose} days={-1} size="100%" /></div> : null}
       {/* his forearm, coming up from behind the record to the microphone */}
-      {him ? <svg className="rc-arm" viewBox={VIEW} aria-hidden="true" fill="none" strokeLinecap="round"><path d={`M331 96Q346 70 ${PIVOT[0]} ${PIVOT[1] + 4}`} stroke="var(--demos-dark-lo, #561A10)" strokeWidth="18" /><path d={`M329 95Q344 69 ${PIVOT[0] - 1.5} ${PIVOT[1] + 4}`} stroke="var(--demos-dark, #6E2518)" strokeWidth="15" /></svg> : null}
+      {him && !reading ? <svg className="rc-arm" viewBox={VIEW} aria-hidden="true" fill="none" strokeLinecap="round"><path d={`M331 96Q346 70 ${PIVOT[0]} ${PIVOT[1] + 4}`} stroke="var(--demos-dark-lo, #561A10)" strokeWidth="18" /><path d={`M329 95Q344 69 ${PIVOT[0] - 1.5} ${PIVOT[1] + 4}`} stroke="var(--demos-dark, #6E2518)" strokeWidth="15" /></svg> : null}
       {onPress ? (
-        <button type="button" className="rc-disc" data-press="" data-low={up ? undefined : ""} data-ready={up === "now" ? "" : undefined} aria-label={label} {...turn.bind} onClick={(e) => { if (!turn.turned(e) && performance.now() - born.current > NEW_MS) onPress(); }}>{inside}</button>
+        /* a finger that goes across it is turning it, and never going to the next tab (components/TabSwipe.tsx) */
+        <button type="button" className="rc-disc" data-press="" data-no-swipe="" data-low={up && !going && !reading ? undefined : ""} data-ready={up === "now" ? "" : undefined} aria-label={label} aria-disabled={reading || undefined} aria-busy={going || reading || undefined} {...turn.bind} onClick={(e) => { if (!turn.turned(e) && !going && !reading && performance.now() - born.current > NEW_MS) onPress(); }}>
+          {inside}
+          {going || reading ? null : <TapTick moment="primary" />}
+        </button>
       ) : (
         <div className="rc-disc" role="img" aria-label={label} data-still="">{inside}</div>
       )}
-      {him ? <Arm r={cutting ? r : Math.max(next, R.label + 11)} hue={cutting ? hue : "var(--go)"} up={phase === "flat" || phase === "curl"} /> : null}
+      {him && !reading ? <Arm r={cutting ? r : Math.max(next, R.label + 11)} hue={cutting ? hue : "var(--go)"} up={phase === "flat" || phase === "curl"} /> : null}
     </div>
   );
 }

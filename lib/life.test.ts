@@ -14,7 +14,7 @@ describe("a life of recordings", () => {
     const pace = lifeOf([], { focus: "pace" });
     expect(pace.next.skill).toBe("pace");
     expect(pace.next.lesson.trait).toBe("pace");
-    expect(pace).toMatchObject({ recordings: 0, gold: 0, cut: 0, no: 1 });
+    expect(pace).toMatchObject({ recordings: 0, gold: 0, cut: 0 });
   });
 
   it("takes somebody who only ever presses Talk through all forty five, nine of a skill at a time, and round again", () => {
@@ -29,7 +29,7 @@ describe("a life of recordings", () => {
     expect([0, 9, 18, 27, 36].map((i) => new Set(order.slice(i, i + 9)).size)).toEqual([1, 1, 1, 1, 1]);
     expect([0, 9, 18].map((i) => order[i])).toEqual(["pause", "range", "pace"]);
     expect(lifeOf(rows.slice(0, 45))).toMatchObject({ round: 1, recordings: 45, gold: 0, cut: 45 });
-    expect(lifeOf(rows)).toMatchObject({ round: 1, recordings: 50, gold: 1, cut: 5, no: 2 });
+    expect(lifeOf(rows)).toMatchObject({ round: 1, recordings: 50, gold: 1, cut: 5 });
     expect(Object.values(lifeOf(rows).skills).reduce((a, b) => a + b)).toBe(5);
   });
 
@@ -58,11 +58,11 @@ describe("a life of recordings", () => {
   it("keeps every gold record as it was, whatever order the rows came in", () => {
     const rows = Array.from({ length: PER_RECORD * 2 + 3 }, () => filed("topic:t1"));
     const life = lifeOf([...rows].reverse());
-    expect(life).toMatchObject({ gold: 2, cut: 3, no: 3 });
+    expect(life).toMatchObject({ gold: 2, cut: 3 });
     expect(life.golds.map((g) => g.length)).toEqual([PER_RECORD, PER_RECORD]);
     expect([...life.golds.flat(), ...life.on]).toEqual(rows.map((r) => r.id));
     /* a full one stays on until they next speak */
-    expect(lifeOf(rows.slice(0, PER_RECORD))).toMatchObject({ gold: 0, cut: PER_RECORD, no: 1 });
+    expect(lifeOf(rows.slice(0, PER_RECORD))).toMatchObject({ gold: 0, cut: PER_RECORD });
   });
 
   it("colours a groove by what the recording was for, and by nothing else", () => {
@@ -71,6 +71,16 @@ describe("a life of recordings", () => {
     for (const id of [null, undefined, "topic:t4", "game:qa", "f1", "lesson:gone:1", "boss", "practice:nothing"]) expect(skillFor(id), String(id)).toBeNull();
     for (const k of SKILLS) expect(grooveFor(said({ lesson_id: `lesson:${LESSONS.find((l) => l.trait === k.id)!.id}:1` })).hue).toBe(k.hue);
     expect(grooveFor(said({ lesson_id: "topic:t4" })).hue).toBe("cream");
+  });
+
+  it("cuts a boss they beat in gold, by what came before it, and leaves the rest as they were", () => {
+    const boss = (n: number, ethos_index: number) => said({ id: `b${n}`, created_at: `2026-12-0${n}T08:00:00Z`, lesson_id: "boss:crispr", mode: "boss", stars: 2, ethos_index });
+    const rows = [boss(1, 600), boss(2, 640), boss(3, 610)];
+    const life = lifeOf(rows);
+    expect([...life.beaten]).toEqual(["b2"]);
+    expect(groovesOf(life.on, rows, life.beaten).map((g) => g.hue)).toEqual(["cream", "gold", "cream"]);
+    /* gold is its colour and nothing else about it */
+    expect(groovesOf(["b2"], rows, life.beaten)[0]).toEqual({ ...grooveFor(rows[1]), hue: "gold" });
   });
 
   it("draws only what was stored: a mark an um, a gap a pause, and how loud it was where that was kept", () => {

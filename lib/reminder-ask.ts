@@ -1,5 +1,5 @@
 /**
- * The reminder ask on the glance (DECISIONS #430, moved from #427's exit).
+ * The reminder ask on the results (DECISIONS #430, moved from #427's exit).
  *
  * #427 asked on an exit that leaves, behind the save wall, the taste and
  * Since day one, and only while no hour was set. People glance at the
@@ -20,13 +20,13 @@
  *            ask with: the two steps to the Home Screen, once, never a
  *            button that cannot work. Not inside another app's browser
  *            (Instagram's), which has no Share, Add to Home Screen.
- *   denied   notifications blocked: where to turn them on, once. Never
- *            asked again on this phone.
+ *   nothing  where they turned notifications off: there is no key here that
+ *            would change it, and Settings, Notifications says where to.
  *
  * Never inside the iPhone app (#570): its web view has no Web Push, so
  * this ask, which arms Web Push, could not ring there. The app's reminder
  * is a local notification the phone books (lib/native-reminders.ts, C5),
- * turned on in Settings, Notifications; the glance never asks there or
+ * turned on in Settings, Notifications; the results never ask there or
  * shows the Home Screen steps.
  *
  * Never where a reminder is on here, where the person turned it off in
@@ -37,30 +37,29 @@
 import { appleMobileIn } from "./pose-client";
 import { readOnboarding } from "./answers";
 import { insideQuietHours, type Prefs } from "./prefs";
+import { phoneStore } from "./store";
 
 /** The day key the ask was last shown on, on this device. */
 export const ASKED_KEY = "ethos.reminder.asked";
 /** Not now's count and the day the ask may come back, after the second. */
-export const NOT_NOW_KEY = "ethos.reminder.notnow";
+const NOT_NOW_KEY = "ethos.reminder.notnow";
 /** The install steps were shown on this phone. */
-export const INSTALL_TOLD_KEY = "ethos.reminder.install";
-/** Where to unblock notifications was said on this phone. */
-export const DENIED_TOLD_KEY = "ethos.reminder.denied";
-/** The reminder was switched off in Settings: the glance does not ask. */
-export const OFF_KEY = "ethos.reminder.off";
+const INSTALL_TOLD_KEY = "ethos.reminder.install";
+/** The reminder was switched off in Settings: the results do not ask. */
+const OFF_KEY = "ethos.reminder.off";
 
 /** The day an ask was shown and not yet answered, on this device. */
-export const UNANSWERED_KEY = "ethos.reminder.unanswered";
+const UNANSWERED_KEY = "ethos.reminder.unanswered";
 
 /** Days the ask rests after the second declined showing. */
-export const REST_DAYS = 7;
+const REST_DAYS = 7;
 /** Days it rests after each declined showing once it has rested once. */
-export const LONG_REST_DAYS = 30;
+const LONG_REST_DAYS = 30;
 
 /** What the browser can do about a notification. */
-export type NotificationState = "default" | "granted" | "denied" | "unsupported";
+type NotificationState = "default" | "granted" | "denied" | "unsupported";
 
-export type AskKind = "ask" | "install" | "denied";
+export type AskKind = "ask" | "install";
 
 export function reminderAsk(p: {
   /** This take was scored. */
@@ -82,7 +81,6 @@ export function reminderAsk(p: {
   /** The day the ask may come back after two Not nows, or null. */
   restUntil: string | null;
   installTold: boolean;
-  deniedTold: boolean;
   /** Inside another app's browser (lib/in-app.ts): no reminder can live there. */
   inApp?: boolean;
   /** Inside the iPhone app (lib/native.ts): its reminder is the phone's, set in Settings (C5). */
@@ -93,7 +91,7 @@ export function reminderAsk(p: {
   if (p.armed || p.declined) return null;
   if (p.inApp) return null;
   if (p.askedOn === p.today) return null;
-  if (p.notifications === "denied") return p.deniedTold ? null : "denied";
+  if (p.notifications === "denied") return null;
   if (p.notifications === "unsupported" || !p.push) {
     return p.ios && !p.standalone && !p.installTold ? "install" : null;
   }
@@ -103,7 +101,7 @@ export function reminderAsk(p: {
 
 /**
  * No scored take earlier today, from the recordings read before this one
- * (the rep screen's baseline): a take with an Index is a scored one. A
+ * (the recording screen's baseline): a take with an Index is a scored one. A
  * baseline that never loaded, or one read before midnight, says yes; the
  * once-a-day mark still holds the ask to one showing.
  */
@@ -144,42 +142,19 @@ export function askHours(prefs: Pick<Prefs, "quietFrom" | "quietTo">): number[] 
   return Array.from({ length: 24 }, (_, h) => h).filter((h) => !insideQuietHours(h, prefs as Prefs));
 }
 
-/**
- * The first ask this phone ever shows is its own sheet once the score has
- * landed (#554, Timothy: "after the first lesson. ask when. straight
- * away"): Demos with his clock, the hour as the field, one tap. Every ask
- * after it, on a later day, is the quiet line in the cue's slot, and the
- * Home Screen steps and a blocked phone's line are always that line.
- */
-export function askIsMoment(kind: AskKind | null, asked: string | null): boolean {
-  return kind === "ask" && asked === null;
-}
-
 /** The words, in one place (COPY-RULES: short, no dashes, one line each). */
 export const ASK_COPY = {
   fresh: "Same time tomorrow?",
-  /* An hour chosen before (the introduction, Settings) that nothing ever
-     armed: the pill already names it, so the line says what is true
-     (#430 review; "You picked 9 pm." read as on, and said the hour twice). */
-  chosen: "Your reminder isn't on yet.",
-  /* A window takes no "at" (#529): "Remind me at 5 to 7 pm" reads as
-     6:55 in Australia and the UK, and was the pill's 5px past the row at
-     390. A lone hour (the last before quiet hours) keeps it. */
-  button: (hour: string) => (hour.includes(" to ") ? `Remind me ${hour}` : `Remind me at ${hour}`),
   notNow: "Not now",
-  saved: (hour: string) => `Tomorrow, ${hour}.`,
-  failed: "That didn't save.",
+  failed: "That didn’t save.",
   retry: "Try again",
   install: "To get reminders,",
   installSteps: "tap Share, then Add to Home Screen.",
   deniedIos: "Notifications are off for Ethos. Turn them on in Settings, Notifications, Ethos.",
-  deniedBrowser: "Notifications are blocked for Ethos. Allow them in this browser's site settings.",
+  deniedBrowser: "Notifications are blocked for Ethos. Allow them in this browser’s site settings.",
   picker: "Reminder hour",
-  /* The first ask, its own sheet (#554): the hour as the field, one tap. */
-  momentChosen: "Your reminder isn't on yet",
-  momentLine: "One a day, only on days you haven't practised yet.",
-  remind: "Remind me",
-  done: "Done",
+  /* his own words for yes, the introduction's */
+  remind: "Go on then",
 } as const;
 
 export const deniedLine = (ios: boolean) => (ios ? ASK_COPY.deniedIos : ASK_COPY.deniedBrowser);
@@ -211,23 +186,11 @@ export function askPlatform(): { ios: boolean; standalone: boolean; push: boolea
   }
 }
 
-function get(key: string): string | null {
-  try {
-    if (typeof localStorage === "undefined") return null;
-    return localStorage.getItem(key);
-  } catch {
-    return null;
-  }
-}
+const get = phoneStore.getItem;
 
 function set(key: string, value: string | null): void {
-  try {
-    if (typeof localStorage === "undefined") return;
-    if (value === null) localStorage.removeItem(key);
-    else localStorage.setItem(key, value);
-  } catch {
-    /* Private mode or blocked storage: it may ask again, which is all. */
-  }
+  if (value === null) phoneStore.removeItem(key);
+  else phoneStore.setItem(key, value);
 }
 
 /** The day the ask was last shown, or null; storage that throws reads as never. */
@@ -243,7 +206,7 @@ export function markAsked(today: string): void {
 /**
  * The ask with its tap on screen was shown today and nothing was tapped
  * yet. Swiping the app away ends no React tree, so an ignored showing is
- * only known the next time the glance decides (`settleUnanswered`).
+ * only known the next time the results decide (`settleUnanswered`).
  */
 export function markUnanswered(today: string): void {
   set(UNANSWERED_KEY, today);
@@ -255,7 +218,7 @@ export function markAnswered(): void {
 }
 
 /**
- * Before the glance decides: a showing from an earlier day that was never
+ * Before the results decide: a showing from an earlier day that was never
  * answered counts as a Not now on the day it was shown. Never throws.
  */
 export function settleUnanswered(today: string): void {
@@ -285,24 +248,26 @@ export function restUntil(): string | null {
  * A declined showing (Not now, or shown and left): the first waits for
  * tomorrow, the second rests the ask for a week, and after that rest each
  * declined showing rests it 30 days. It never goes back to asking daily.
+ * It is asked once a day, so a day has one of these: a double tap is one.
  */
 export function markNotNow(today: string): void {
   let count = 0;
   let rests = 0;
+  set(UNANSWERED_KEY, null);
   try {
-    const v = JSON.parse(get(NOT_NOW_KEY) ?? "null") as { count?: unknown; rests?: unknown } | null;
+    const v = JSON.parse(get(NOT_NOW_KEY) ?? "null") as { count?: unknown; rests?: unknown; day?: unknown } | null;
+    if (v?.day === today) return;
     count = typeof v?.count === "number" ? v.count : 0;
     rests = typeof v?.rests === "number" ? v.rests : 0;
   } catch {}
-  set(UNANSWERED_KEY, null);
   if (rests > 0) {
-    set(NOT_NOW_KEY, JSON.stringify({ count: 0, rests: rests + 1, until: addDays(today, LONG_REST_DAYS) }));
+    set(NOT_NOW_KEY, JSON.stringify({ count: 0, rests: rests + 1, until: addDays(today, LONG_REST_DAYS), day: today }));
     return;
   }
   count += 1;
   set(
     NOT_NOW_KEY,
-    JSON.stringify(count >= 2 ? { count: 0, rests: 1, until: addDays(today, REST_DAYS) } : { count, rests: 0, until: null })
+    JSON.stringify(count >= 2 ? { count: 0, rests: 1, until: addDays(today, REST_DAYS), day: today } : { count, rests: 0, until: null, day: today })
   );
 }
 
@@ -314,10 +279,8 @@ export function clearNotNow(): void {
 
 export const installTold = (): boolean => get(INSTALL_TOLD_KEY) === "1";
 export const markInstallTold = (): void => set(INSTALL_TOLD_KEY, "1");
-export const deniedTold = (): boolean => get(DENIED_TOLD_KEY) === "1";
-export const markDeniedTold = (): void => set(DENIED_TOLD_KEY, "1");
 
-/** Settings' switch: off is an answer the glance respects; on clears it. */
+/** Settings' switch: off is an answer the results respect; on clears it. */
 export function markSwitchedOff(off: boolean): void {
   set(OFF_KEY, off ? "1" : null);
 }

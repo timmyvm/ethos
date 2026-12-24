@@ -2,7 +2,7 @@
  * Every number off the glance, photographed (DECISIONS #471): the Log's
  * stored recording through its dimensions, You's trait rows and a
  * trait's sheet, and a trait's own page where its percentile stands.
- * The glance and its "Every number" sheet are scripts/look-glance.mjs's
+ * The glance and its "Every number" sheet are scripts/look-results.mjs's
  * (`LOOK_OUT=docs/look/numbers`).
  *
  *   NEXT_DIST_DIR=.next-build npx next start -p 3801
@@ -147,14 +147,6 @@ for (const size of SIZES) {
   /* The Log's every-skill rows went with #506 (What moved and its
      Premium skill trendlines); a recording's rows are shot on its page. */
 
-  /* ---- Today's tiles, where the percentile is first met ------------------ */
-  if (want("today")) {
-    await page.goto(`${BASE}/`);
-    await page.waitForSelector("main .arrive", { timeout: 20000 });
-    await settled();
-    await sleep(1400);
-    await at("today", "foot", "main .home-foot", 120);
-  }
   await context.close();
 }
 await browser.close();

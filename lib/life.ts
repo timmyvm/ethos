@@ -11,7 +11,8 @@
  *  - A recording is ON THE RECORD if there was enough in it to score. One too
  *    short is still in the Log, and says so.
  *  - Its colour is the skill it was FOR: the lesson it was filed under. One made
- *    under a topic, a game or the boss was for no skill, and is cut in cream.
+ *    under a topic, a game or the boss was for no skill, and is cut in cream. A
+ *    boss they beat is cut in gold (lib/boss-fight.ts).
  *  - "N more to finish the Pausing ring" is the lessons themselves: nine
  *    practices a skill, three lessons of three. Doing one twice is not two.
  *  - Once all forty five are done it goes round again, from the skill that needs
@@ -20,21 +21,22 @@
 
 import { LESSONS, type Lesson } from "@/content/lessons";
 import { TRAITS, type TraitId } from "@/content/traits";
+import { beatenBosses } from "./boss-fight";
 import { parsePracticeId } from "./lesson-progress";
 import { BAND, PER_RECORD, grooveOf, onRecord, type Groove, type Hue } from "./record";
 
 /** The skills in the order the app teaches them, with the short names people read. */
-export const SKILLS: readonly { id: TraitId; name: string; hue: Exclude<Hue, "cream"> }[] = [
+export const SKILLS: readonly { id: TraitId; name: string; hue: Exclude<Hue, "cream" | "gold"> }[] = [
   { id: "fillers", name: "Fillers", hue: "pink" },
   { id: "pause", name: "Pausing", hue: "blue" },
   { id: "repairs", name: "Restarts", hue: "amber" },
-  { id: "pace", name: "Pace", hue: "leaf" },
+  { id: "pace", name: "Pace", hue: "teal" },
   { id: "range", name: "Variety", hue: "violet" },
 ];
 export const skillOf = (id: TraitId) => SKILLS.find((k) => k.id === id)!;
 
-/** A recording as the spine has it: enough to count it and to say what it was for. */
-export interface Filed { id: string; created_at: string; lesson_id: string | null; scorable?: boolean | null }
+/** A recording as the spine has it: enough to count it, to say what it was for, and whether it was a boss they beat. */
+export interface Filed { id: string; created_at: string; lesson_id: string | null; scorable?: boolean | null; mode?: string | null; stars?: number; ethos_index?: number | null; coverage?: number | null }
 /** A recording as a list has it: enough to draw it. */
 export interface Said extends Filed {
   duration_s: number;
@@ -42,6 +44,8 @@ export interface Said extends Filed {
   pauses: readonly { t: number; len: number }[] | null;
   /** how loud it was, 48 of them from nought to a hundred, on one recorded since that was kept */
   voice?: readonly number[] | null;
+  /** a boss they beat. A row does not know: what came before it does (`Life.beaten`). */
+  beaten?: boolean;
 }
 
 /** Whether a recording is on the record. The one definition: Today, the Log and You all count with it. */
@@ -75,7 +79,7 @@ export function grooveFor(r: Said): Groove {
       loud: r.voice?.length ? r.voice.map((v) => v / 100) : undefined,
     },
     seedOf(r.id),
-    skill ? skillOf(skill).hue : "cream",
+    r.beaten ? "gold" : skill ? skillOf(skill).hue : "cream",
   );
 }
 
@@ -88,10 +92,11 @@ export interface Life {
   /** records that went gold, how many grooves are on this one, and which one it is (1 is the first) */
   gold: number;
   cut: number;
-  no: number;
   /** the ids of the recordings on this record, the oldest first; and of each gold one */
   on: string[];
   golds: string[][];
+  /** the bosses they have beaten, each cut in gold */
+  beaten: ReadonlySet<string>;
   /** times round all forty five: nought until they are all done once */
   round: number;
   /** practices done this time round: a lesson's, 0 to 3, and a skill's, 0 to 9 */
@@ -115,7 +120,7 @@ export interface Life {
  */
 export function lifeOf(filed: readonly Filed[], { focus = null, weakest = [] }: { focus?: TraitId | null; weakest?: readonly TraitId[] } = {}): Life {
   const rows = byAge(filed.filter(isOnRecord));
-  const { gold, cut, no } = onRecord(rows.length);
+  const { gold, cut } = onRecord(rows.length);
   const ids = rows.map((r) => r.id);
   const golds = Array.from({ length: gold }, (_, k) => ids.slice(k * PER_RECORD, (k + 1) * PER_RECORD));
 
@@ -144,18 +149,22 @@ export function lifeOf(filed: readonly Filed[], { focus = null, weakest = [] }: 
   const lesson = LESSONS.find((l) => l.trait === skill && lessons[l.id] > 0 && lessons[l.id] < l.practices.length) ?? LESSONS.find((l) => l.trait === skill && lessons[l.id] < l.practices.length)!;
   const practice = lesson.practices.findIndex((_, i) => !practices[lesson.id].includes(i + 1)) + 1;
 
-  return { recordings: rows.length, gold, cut, no, on: ids.slice(gold * PER_RECORD), golds, round, lessons, skills, practices, next: { lesson, practice, skill, left: BAND - skills[skill] } };
+  return { recordings: rows.length, gold, cut, on: ids.slice(gold * PER_RECORD), golds, beaten: beatenBosses(rows), round, lessons, skills, practices, next: { lesson, practice, skill, left: BAND - skills[skill] } };
 }
 
+/** The last of the forty five closes the round, and all of it is still done until they next speak, as a full record stays on. */
+export const isWhole = (life: Pick<Life, "round" | "skills">): boolean => life.round > 0 && SKILLS.every((k) => !life.skills[k.id]);
+
 /** The grooves of some recordings, in the order asked, from whatever rows are to hand. One that has not been read yet is left out, never made up. */
-export function groovesOf(ids: readonly string[], rows: readonly Said[]): Groove[] {
+export function groovesOf(ids: readonly string[], rows: readonly Said[], beaten?: ReadonlySet<string>): Groove[] {
   const by = new Map(rows.map((r) => [r.id, r]));
-  return ids.flatMap((id) => { const r = by.get(id); return r ? [grooveFor(r)] : []; });
+  return ids.flatMap((id) => { const r = by.get(id); return r ? [grooveFor(beaten?.has(id) ? { ...r, beaten: true } : r)] : []; });
 }
 
 const HUMS = new Set(["um", "uh", "er", "erm", "umm", "uhh", "ah", "hm", "hmm", "mm"]);
+export const isHum = (word: string): boolean => HUMS.has(word.toLowerCase());
 /** What to call the white marks on some recordings: ums if that is all they are, and fillers if a "like" is among them. */
 export function markWord(rows: readonly Pick<Said, "fillers">[], n: number): string {
   const all = rows.flatMap((r) => r.fillers ?? []);
-  return `${all.every((f) => HUMS.has(f.word.toLowerCase())) ? "um" : "filler"}${n === 1 ? "" : "s"}`;
+  return `${all.every((f) => isHum(f.word)) ? "um" : "filler"}${n === 1 ? "" : "s"}`;
 }

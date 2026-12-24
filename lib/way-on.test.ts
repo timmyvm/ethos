@@ -1,97 +1,94 @@
 import { describe, expect, it } from "vitest";
-import { LESSONS } from "@/content/lessons";
-import { DRILLS } from "./drills";
-import { upNextLesson } from "./lesson-up-next";
-import { UNITS } from "./path";
-import { DONE_FOR_TODAY, wayOn } from "./way-on";
-import { readFileSync } from "node:fs";
-import { PAINS } from "@/content/portfolio";
-import { TRAIT } from "@/content/traits";
-import { traitForSaid } from "./lesson-up-next";
-import { recordingName } from "./log";
+import { oneMoreLine, walked, wayOn } from "./way-on";
 
-const none = { game: null, lesson: null, nextInLesson: null, missingPractice: null, upNext: null, lessonBack: null, backTo: null };
-const lesson = LESSONS[0];
+const day = { scorable: true, heavy: false, guest: false, game: null, boss: false, repair: null, close: false, ride: null, walk: null, from: null } as const;
+const repair = { run: 5, missed: new Date(2026, 11, 22), counted: 1 as const };
+const ride = { tap: "Take the weekly boss", href: "/boss?from=today" };
 
-describe("the results' way on (#493)", () => {
-  it("Today's practice, the boss or a topic of your own: done for today, out to Today", () => {
-    expect(wayOn(none)).toEqual({ kind: "go", label: DONE_FOR_TODAY, href: "/", leaves: true });
-    expect(DONE_FOR_TODAY).toBe("Done for today");
+describe("the last key on a result", () => {
+  it("goes home on an ordinary day, by way of whatever is on the way out", () => {
+    expect(wayOn(day)).toEqual({ key: { label: "Continue", does: { do: "leave", href: "/" } }, quiet: null, line: null });
   });
 
-  it("a lesson's ending says the same words when nothing is up next", () => {
-    const end = wayOn({ ...none, lesson });
-    expect(end).toEqual(wayOn(none));
+  it("goes back to whatever sent them", () => {
+    expect(wayOn({ ...day, from: "/say" }).key.does).toEqual({ do: "leave", href: "/say" });
   });
 
-  it("a lesson's ending names Lessons' Up next and opens its page", () => {
-    const up = upNextLesson({ [lesson.id]: lesson.practices.length }, null)!;
-    expect(wayOn({ ...none, lesson, upNext: up })).toEqual({
-      kind: "go",
-      label: `Next lesson: ${up.title}`,
-      href: `/lessons/${up.id}`,
-      leaves: true,
-    });
+  it("offers the same one again when it was too short to score, and nobody is stuck there", () => {
+    const w = wayOn({ ...day, scorable: false });
+    expect(w.key).toEqual({ label: "Try again", does: { do: "again" } });
+    expect(w.quiet).toEqual({ label: "Not now", does: { do: "leave", href: "/" } });
+    /* one too short never moves a lesson on, and never says it keeps a run */
+    expect(wayOn({ ...day, scorable: false, repair, walk: { lesson: "the-landing", of: 3, next: 2, back: "/lessons/the-landing" } }).key.label).toBe("Try again");
   });
 
-  it("a lesson's practice goes on to the next, or to the one still without a take, inside the lesson", () => {
-    const next = wayOn({ ...none, lesson, nextInLesson: 2, lessonBack: `/lessons/${lesson.id}` });
-    expect(next).toMatchObject({ label: "Practice 2 of 3", leaves: false });
-    expect(next.kind === "go" && next.href).toContain(`lesson=${lesson.id}`);
-    expect(wayOn({ ...none, lesson, missingPractice: 1 })).toMatchObject({ label: "Practice 1 of 3", leaves: false });
+  it("offers a guest one recording, and only the way on from it", () => {
+    for (const more of [{}, { close: true }, { repair }, { game: { spent: false } }, { ride }]) expect(wayOn({ ...day, guest: true, ...more })).toMatchObject({ key: { label: "Continue", does: { do: "leave" } }, quiet: null });
   });
 
-  it("a game goes round again; a trait's walk goes back to it", () => {
-    expect(wayOn({ ...none, game: { name: "Q&A" } })).toEqual({ kind: "round", label: "Another round: Q&A" });
-    expect(wayOn({ ...none, backTo: "/practice/pause" })).toEqual({
-      kind: "go",
-      label: "Back to the lesson",
-      href: "/practice/pause",
-      leaves: true,
-    });
+  it("goes back to the games, with another round under it while there is one, and what one more costs when there is not", () => {
+    for (const spent of [false, true]) expect(wayOn({ ...day, game: { spent } }).key).toEqual({ label: "Continue", does: { do: "leave", href: "/games" } });
+    expect(wayOn({ ...day, game: { spent: false } }).quiet).toEqual({ label: "Another round", does: { do: "round" } });
+    expect(wayOn({ ...day, game: { spent: true } }).quiet).toEqual({ label: "Another round with Premium", does: { do: "premium" } });
   });
 
-  /* The morning tour (17 Nov): "Next lesson: The steady state", a practice
-     of the retired road the Lessons tab does not list. Whatever this take
-     was, the tap never names the road. */
-  it("never names the road: every label is a lesson Lessons lists or a fixed phrase", () => {
-    const road = new Set([...DRILLS.map((d) => d.title), ...UNITS.flatMap((u) => [u.name, ...u.lessons.map((l) => l.title)])]);
-    const titles = new Set(LESSONS.map((l) => l.title));
-    const labels = [
-      wayOn(none),
-      wayOn({ ...none, lesson }),
-      ...LESSONS.map((l) => wayOn({ ...none, lesson, upNext: l })),
-      wayOn({ ...none, backTo: "/practice/pause" }),
-    ].map((w) => w.label);
-    for (const label of labels) {
-      const named = label.startsWith("Next lesson: ") ? label.slice("Next lesson: ".length) : null;
-      if (named) expect(titles.has(named)).toBe(true);
-      for (const r of road) expect(label.includes(r)).toBe(false);
+  it("keeps the day after a miss: one more, and what it does", () => {
+    const w = wayOn({ ...day, repair });
+    expect(w.key).toEqual({ label: "One more", does: { do: "again" } });
+    expect(w.quiet?.label).toBe("Done for today");
+    expect(w.line).toBe(oneMoreLine(5));
+    /* neither of them in yet: the first does not say it is the second */
+    expect(wayOn({ ...day, repair: { ...repair, counted: 0 } }).key.label).toBe("Continue");
+  });
+
+  it("offers a close finish again, and a win somewhere harder, never both", () => {
+    expect(wayOn({ ...day, close: true, ride })).toMatchObject({ key: { label: "Continue" }, quiet: { label: "Run it back", does: { do: "again" } } });
+    expect(wayOn({ ...day, ride })).toMatchObject({ key: { label: "Continue" }, quiet: { label: ride.tap, does: { do: "leave", href: ride.href } } });
+  });
+
+  it("walks a lesson to its next practice only when they came from its page", () => {
+    const w = wayOn({ ...day, walk: { lesson: "the-landing", of: 3, next: 2, back: "/lessons/the-landing" }, close: true });
+    expect(w.key.label).toBe("Practice 2 of 3");
+    expect(w.key.does).toMatchObject({ do: "go", href: expect.stringContaining("lesson=the-landing") });
+    expect(w.quiet?.label).toBe("Done for now");
+    expect(wayOn({ ...day, walk: { lesson: "the-landing", of: 3, next: null, back: "/lessons/the-landing" }, from: "/lessons/the-landing" }).key).toEqual({ label: "Continue", does: { do: "leave", href: "/lessons/the-landing" } });
+  });
+
+  it("offers nothing after the boss but the way on: it is once a week", () => {
+    expect(wayOn({ ...day, boss: true, close: true, ride, repair })).toMatchObject({ key: { label: "Continue" }, quiet: null });
+  });
+
+  /* It has been Continue twice by then, in the same place under the same thumb. */
+  it("is the way on, for anybody who did not come for the next recording", () => {
+    for (const close of [false, true]) for (const r of [null, ride]) for (const game of [null, { spent: false }, { spent: true }]) for (const boss of [false, true]) for (const guest of [false, true]) {
+      expect(wayOn({ ...day, close, ride: r, game, boss, guest }).key).toMatchObject({ label: "Continue", does: { do: "leave" } });
     }
+  });
+
+  it("asks nobody the support line came up for to say anything again, whatever they were in the middle of", () => {
+    const walk = { lesson: "the-landing", of: 3, next: 2, back: "/lessons/the-landing" };
+    for (const more of [{}, { scorable: false }, { close: true }, { repair }, { ride }, { walk }, { boss: true }, { guest: true }, { game: { spent: false } }, { game: { spent: true } }]) {
+      expect(wayOn({ ...day, heavy: true, ...more })).toEqual({ key: { label: "Continue", does: { do: "leave", href: "game" in more ? "/games" : "/" } }, quiet: null, line: null });
+    }
+  });
+
+  it("never blames, threatens or shouts", () => {
+    const said = [day, { ...day, scorable: false }, { ...day, repair }, { ...day, close: true }, { ...day, game: { spent: true } }].flatMap((p) => { const w = wayOn(p); return [w.key.label, w.quiet?.label ?? "", w.line ?? ""]; });
+    for (const s of said) expect(s).not.toMatch(/!|\.$|lose|lost|miss|last chance|don.t|\b(OK|Yes|No|Submit)\b/i);
   });
 });
 
-/* #493: "Check every other place the road's names reach a screen." The
-   Log and the stored recording name a road lesson's take Today's
-   practice (lib/log.test.ts holds every drill); You's road card names the
-   trait Lessons heads a section with, never the road's unit. */
-describe("the road's names reach no screen (#493)", () => {
-  const road = new Set([...DRILLS.map((d) => d.title), ...UNITS.map((u) => u.name)]);
-  const onLessons = new Set(LESSONS.map((l) => TRAIT[l.trait].name));
-
-  it("the road card's caption is a trait Lessons lists, or nothing", () => {
-    for (const p of PAINS) {
-      const t = traitForSaid(p.said);
-      if (t === null) continue;
-      expect(onLessons.has(TRAIT[t].name)).toBe(true);
-      expect(road.has(TRAIT[t].name)).toBe(false);
-    }
-    const src = readFileSync("app/you/page.tsx", "utf8");
-    expect(src).not.toMatch(/unitName/);
-    expect(src).not.toMatch(/one unit at a time/);
+describe("walking a lesson", () => {
+  const lesson = { id: "the-landing", practices: [1, 2, 3] };
+  it("is only what a lesson's own page sent", () => {
+    expect(walked({ lesson, practice: 1, back: null, done: [1] })).toBeNull();
+    expect(walked({ lesson, practice: 1, back: "/", done: [1] })).toBeNull();
+    expect(walked({ lesson: null, practice: null, back: "/lessons/the-landing", done: [] })).toBeNull();
+    expect(walked({ lesson, practice: 1, back: "/lessons/the-landing", done: [1] })).toEqual({ lesson: "the-landing", of: 3, next: 2, back: "/lessons/the-landing" });
   });
-
-  it("a stored road take is Today's practice in the Log", () => {
-    for (const d of DRILLS) expect(road.has(recordingName({ lesson_id: d.id, mode: "daily" }))).toBe(false);
+  it("goes to the next with no recording, and round to one that was skipped", () => {
+    expect(walked({ lesson, practice: 1, back: "/lessons/x", done: [1, 2] })?.next).toBe(3);
+    expect(walked({ lesson, practice: 3, back: "/lessons/x", done: [3] })?.next).toBe(1);
+    expect(walked({ lesson, practice: 2, back: "/lessons/x", done: [1, 2, 3] })?.next).toBeNull();
   });
 });

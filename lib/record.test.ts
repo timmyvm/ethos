@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HELD_MIN_S } from "./metrics";
-import { BAND, BARS, LINE, PAUSE_S, PER_RECORD, R, bars, grooveOf, lay, line, marks, nextUp, onRecord, seeded, swing, type Spoken } from "./record";
+import { BAND, BARS, LINE, PAUSE_S, PER_RECORD, R, bars, grooveOf, lay, line, marks, onRecord, ringDots, seeded, swing, type Spoken } from "./record";
 
 const take = (over: Partial<Spoken> = {}): Spoken => ({ seconds: 60, pauses: [{ t: 30, len: 3 }], ums: [], ...over });
 const strokes = (d: string) => d.split("M").length - 1;
@@ -115,20 +115,11 @@ describe("the record", () => {
   });
 
   it("goes gold at forty five, and stays on until they next speak", () => {
-    expect(onRecord(1)).toEqual({ gold: 0, cut: 1, no: 1 });
-    expect(onRecord(45)).toEqual({ gold: 0, cut: 45, no: 1 });
-    expect(onRecord(46)).toEqual({ gold: 1, cut: 1, no: 2 });
-    expect(onRecord(311)).toEqual({ gold: 6, cut: 41, no: 7 });
-    expect(onRecord(0)).toEqual({ gold: 0, cut: 0, no: 1 });
-  });
-
-  it("says the nearest thing to want", () => {
-    expect(nextUp(1, 8, "Fillers")).toBe("8 more to finish the Fillers ring");
-    expect(nextUp(12, 6, "Pausing")).toBe("6 more to finish the Pausing ring");
-    expect(nextUp(38, 7, "Variety")).toBe("7 more and it goes gold");
-    /* somebody who hops about can fill the record before any one skill */
-    expect(nextUp(42, 5, "Pace")).toBe("3 more and it goes gold");
-    expect(nextUp(45, 9, "Pace")).toBe("Next one’s a new record");
+    expect(onRecord(1)).toEqual({ gold: 0, cut: 1 });
+    expect(onRecord(45)).toEqual({ gold: 0, cut: 45 });
+    expect(onRecord(46)).toEqual({ gold: 1, cut: 1 });
+    expect(onRecord(311)).toEqual({ gold: 6, cut: 41 });
+    expect(onRecord(0)).toEqual({ gold: 0, cut: 0 });
   });
 
   it("puts the needle on every groove", () => {
@@ -164,6 +155,18 @@ describe("the record", () => {
       const xs = [...(b.talk + b.quiet).matchAll(/[ML](-?[\d.]+) (-?[\d.]+)/g)].map((m) => Number(m[1]));
       expect(Math.min(...xs), `left at ${p.toFixed(2)}`).toBeGreaterThan(-9);
       expect(Math.max(...xs), `right at ${p.toFixed(2)}`).toBeLessThan(409);
+    }
+  });
+});
+
+describe("the ring where the next one goes", () => {
+  it("has as many dots as keep one distance apart all the way in, and a whole number of them", () => {
+    for (let n = 0; n < PER_RECORD; n++) {
+      const { next } = lay(n), dots = ringDots(next);
+      expect(Number.isInteger(dots), `after ${n}`).toBe(true);
+      const apart = (2 * Math.PI * next) / dots;
+      expect(apart, `after ${n}`).toBeGreaterThan(15.5);
+      expect(apart, `after ${n}`).toBeLessThan(17);
     }
   });
 });

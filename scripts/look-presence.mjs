@@ -1,8 +1,8 @@
 /**
  * The look loop's camera for TESTER PRESENCE (#402, docs/testers.md):
- * Today, You, the results walk, the Log's question, Settings' row and
- * the tester page, as each kind of account meets them during the test
- * and after it, against the mocked Supabase of scripts/look-fixtures.mjs.
+ * Today's row and the sheet it opens, the results walk, the Log's question,
+ * Settings' row and the tester page, as each kind of account meets them during
+ * the test and after it, against the mocked Supabase of scripts/look-fixtures.mjs.
  *
  *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local \
  *   NEXT_PUBLIC_SUPABASE_ANON_KEY=anon npx next dev -p 3123
@@ -32,19 +32,13 @@
  * 665); and the test over. "sent" is the device having sent the tester
  * number (ethos.tester.sent).
  *
- * Every shot is `${scene}-${W}x${H}-${TAG}-${theme}.png`. Today scenes at
- * a short phone add `-tile`, scrolled to the test tile (or, before it
- * existed, to the games' rows). With TAG other than
- * "before", the tile is measured (#402 §14): its ask row is above the
- * floating nav at 390x844 on the first screen, measured against the nav
- * as drawn with the home indicator's inset (a viewport with no inset
- * passed while an iPhone hid "Send Timothy your tester number."), the
- * tile holds 208px in every state, its ask row holds 44px, and the
- * eyebrow says the test's day with the mark's flask during it and the
- * date after. Answer opens the Log's question with its answers on
- * screen and a way back to Today; the day turns on a phone left open
- * overnight; a reload holds the tile's place from the first paint; and
- * a history that did not load rings no day. A failed measurement prints
+ * Every shot is `${scene}-${W}x${H}-${TAG}-${theme}.png`. A today scene is the
+ * sheet, open; `-row` is Today with the row that opens it. What is held: nobody
+ * but a tester sees either; the row says the test's day; the sheet has one ask,
+ * the right one, and never more than one orange key; Answer opens the Log's
+ * question with its answers on screen and a way back to Today; the day turns on
+ * a phone left open overnight. (With the recordings unread Today's row is about
+ * that, and there is no way to the test until they load.) A failed one prints
  * ASSERT-FAIL and the run exits 1.
  */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
@@ -84,14 +78,12 @@ const DURING = MEL_TODAY >= "2026-11-02" && MEL_TODAY <= "2026-11-14" ? MEL_TODA
 const DAYS = {
   [DURING]: [
     "today-plain", "today-tester-send", "today-tester-record", "today-tester-paused", "today-tester-answer",
-    "today-tester-done", "today-tester-loading", "today-tester-unknown", "today-tester-unknown-ring", "today-tester-overnight", "today-tester-reload",
-    "you-plain", "you-tester", "you-paused",
+    "today-tester-done", "today-tester-loading", "today-tester-overnight",
     "felt", "results-tester", "results-paused", "results-plain", "log-match",
-    "settings-testing", "tester-page",
-    "squint-today-tester-send", "strip-today-land", "strip-send",
+    "settings-testing", "tester-page", "strip-today-land", "strip-send",
   ],
   "2026-11-15": ["today-tester-last", "settings-last"],
-  "2026-11-17": ["today-tester-over", "you-over", "settings-over"],
+  "2026-11-17": ["today-tester-over", "settings-over"],
 };
 
 /** A scene runs on its own day, and only when asked for (or when nothing was named). */
@@ -114,6 +106,12 @@ if (!LOOK_TODAY) {
 
 mkdirSync(OUT, { recursive: true });
 const CLOCK = new Date(`${LOOK_TODAY}T19:00:00+11:00`);
+/** The way on, once it can be pressed: the last thing to come on every screen after a recording. */
+const onward = async (page) => {
+  await page.waitForFunction(() => { const k = document.querySelector("main[data-results] .shelf .key"); return !!k && k.getAttribute("aria-disabled") !== "true" && getComputedStyle(k).visibility !== "hidden"; }, null, { timeout: 15000 }).catch(() => {});
+  await page.locator("main[data-results] .shelf .key").first().click();
+  await sleep(700);
+};
 const browser = await chromium.launch({
   args: ["--font-render-hinting=none", "--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"],
 });
@@ -161,6 +159,16 @@ async function context(theme, [W, H], o = {}) {
     document.addEventListener("DOMContentLoaded", () => document.head.appendChild(css));
   }, blur);
   const page = await ctx.newPage();
+  /* A dev server under load now and then hands over a page that never wakes: asked again. */
+  const go = page.goto.bind(page);
+  page.goto = async (url, opts) => {
+    for (let i = 0; ; i++) {
+      const answer = await go(url, opts).catch(() => null);
+      const awake = await page.waitForFunction(() => window.__press === true, null, { timeout: 12000 }).then(() => true, () => false);
+      if (awake || i === 5) return answer;
+      await sleep(2500);
+    }
+  };
   /* An iPhone's home-screen app: the floating nav stands on the home
      indicator's 34px inset, which a desktop viewport does not have. */
   if (INSET && W === 390 && H === 844) {
@@ -185,38 +193,28 @@ function state(o = {}) {
   testerMode.answers.length = 0;
 }
 
-/** The tile's measurements, for the scenes that should draw it. */
-async function measure(page, name, size, { tile, eyebrow }) {
-  if (TAG === "before") return;
+/** Today's row for the test, and what the sheet behind it says. */
+const ROW = '[data-row="test"]';
+async function openTest(page) {
+  await page.waitForSelector(ROW, { timeout: 30000 });
+  await sleep(700);
+  await page.locator(ROW).click();
+  await page.waitForSelector("[role='dialog'] [data-test]", { timeout: 15000 });
+}
+async function measure(page, name, size, ask) {
   const m = await page.evaluate(() => {
-    const t = document.querySelector("[data-test]");
-    const ask = document.querySelector("[data-test-ask]");
-    const r = t?.getBoundingClientRect();
-    const a = ask?.getBoundingClientRect();
-    const nav = document.querySelector(".nav-dock .nav-glass")?.getBoundingClientRect();
+    const t = document.querySelector("[role='dialog'] [data-test]");
     return {
-      has: !!t,
-      height: r ? r.height : null,
-      ask: a ? a.height : null,
-      askBottom: a ? a.bottom + window.scrollY : null,
-      navTop: nav ? nav.top : null,
-      eyebrow: document.querySelector(".large-title-eyebrow")?.textContent?.trim() ?? null,
-      flask: !!document.querySelector(".large-title-eyebrow .test-eyebrow-mark svg"),
+      says: (t?.querySelector("[data-test-ask]")?.textContent ?? "").replace(/\s+/g, " ").trim(),
+      all: (t?.textContent ?? "").replace(/\s+/g, " ").trim(),
+      go: t ? [...t.querySelectorAll('.key[data-tone="go"]')].length : -1,
+      foot: Math.round(t?.closest(".today-sheet")?.getBoundingClientRect().bottom ?? 0),
+      ih: innerHeight,
     };
   });
-  const at = `${name} ${size}`;
-  expectIt(`${at}: the tile ${tile ? "shows" : "is absent"}`, m.has === tile);
-  if (tile && m.has) {
-    expectIt(`${at}: the tile holds 208px`, Math.abs(m.height - 208) <= 1, `${m.height}`);
-    if (m.ask !== null) expectIt(`${at}: the ask row holds 44px`, Math.abs(m.ask - 44) <= 1, `${m.ask}`);
-    if (size === "390x844" && m.askBottom !== null)
-      expectIt(`${at}: the ask is above the nav on the first screen (inset ${INSET})`, m.navTop !== null && m.askBottom <= m.navTop, `ask ${m.askBottom}, nav ${m.navTop}`);
-  }
-  if (eyebrow === "test") {
-    expectIt(`${at}: the eyebrow says the test's day`, /^Test day \d+ of 14$/.test(m.eyebrow ?? ""), m.eyebrow ?? "none");
-    expectIt(`${at}: the eyebrow wears the flask`, m.flask);
-  }
-  if (eyebrow === "date") expectIt(`${at}: the eyebrow is the date`, !/^Test day/.test(m.eyebrow ?? "") && !m.flask, m.eyebrow ?? "none");
+  if (ask) expectIt(`${name} ${size}: it asks for the right thing`, ask.test(m.says || m.all), m.says || m.all.slice(0, 120));
+  expectIt(`${name} ${size}: one orange key at most`, m.go === 0 || m.go === 1, String(m.go));
+  expectIt(`${name} ${size}: the whole sheet is on the screen`, m.foot <= m.ih + 1, `${m.foot} of ${m.ih}`);
 }
 
 async function shootAll() {
@@ -240,51 +238,43 @@ async function shootAll() {
         }
       };
 
-      /* Today: the first screen, and on a short phone the tile too. */
-      const today = async (name, s, ctxOpts, { tile = true, eyebrow = "test", wait = true, settle = 1600 } = {}) =>
+      /* Today, and the sheet its row opens. */
+      const today = async (name, s, ctxOpts, { ask = null, settle = 1100, row = /^Test day \d+ of 14/ } = {}) =>
         step(name, async () => {
           state(s);
           const { ctx, page } = await context(theme, size, ctxOpts);
           await page.goto(`${BASE}/`);
-          await page.waitForSelector("main h1", { timeout: 30000 });
-          if (wait) await page.waitForSelector("main .home-foot, [role=alert], main .error-state", { timeout: 20000 }).catch(() => {});
+          await page.waitForSelector("main[data-look='today']", { timeout: 30000 });
+          await page.waitForSelector(ROW, { timeout: 30000 });
+          await shot(page, `${name}-row`, { settle: 900 });
+          const said = (await page.locator(ROW).innerText()).replace(/\s+/g, " ").trim();
+          expectIt(`${name} ${sz}: the row says the test's day`, row.test(said), said);
+          await openTest(page);
           await shot(page, name, { settle });
-          await measure(page, name, sz, { tile, eyebrow });
-          if (H < 700) {
-            const target = page.locator(tile && TAG !== "before" ? "[data-test]" : "main .home-modes").first();
-            if (await target.count()) {
-              await target.evaluate((el) => el.scrollIntoView({ block: "center" }));
-              await shot(page, `${name}-tile`, { settle: 400 });
-            }
-          }
+          await measure(page, name, sz, ask);
           await ctx.close();
         });
 
       const tester = { tester: true, version: 3 };
       const sent = { hint: true, sent: SENT };
-      await today("today-plain", {}, {}, { tile: false, eyebrow: "date" });
-      await today("today-tester-send", tester, { hint: true });
-      await today("today-tester-record", tester, sent);
-      await today("today-tester-paused", { tester: true, version: 2 }, { hint: true, asked: 3 });
-      await today("today-tester-answer", { ...tester, today: true }, sent);
-      await today("today-tester-done", { ...tester, today: true, answered: true }, sent);
-      await today("today-tester-loading", { ...tester, delay: 6000 }, sent, { wait: false, settle: 1500 });
-      await today("today-tester-unknown", { ...tester, repsFail: true }, sent, { settle: 2500 });
+      await step("today-plain", async () => {
+        state({});
+        const { ctx, page } = await context(theme, size, {});
+        await page.goto(`${BASE}/`);
+        await page.waitForSelector("main[data-look='today']", { timeout: 30000 });
+        await page.waitForFunction(() => !document.querySelector("main .skeleton"), null, { timeout: 20000 }).catch(() => {});
+        await shot(page, "today-plain", { settle: 1200 });
+        expectIt(`today-plain ${sz}: nobody else sees the test`, (await page.locator(`${ROW}, [data-test]`).count()) === 0 && !/test day/i.test(await page.locator("main").innerText()));
+        await ctx.close();
+      });
+      await today("today-tester-send", tester, { hint: true }, { ask: /Send/ });
+      await today("today-tester-record", tester, sent, { ask: /Speak today/ });
+      await today("today-tester-paused", { tester: true, version: 2 }, { hint: true, asked: 3 }, { ask: /paused/i });
+      await today("today-tester-answer", { ...tester, today: true }, sent, { ask: /feel right\?/ });
+      await today("today-tester-done", { ...tester, today: true, answered: true }, sent, { ask: /is done/ });
+      await today("today-tester-loading", { ...tester, delay: 9000 }, sent, { settle: 500 });
       await today("today-tester-last", { ...tester, today: true, answered: true }, sent);
-      await today("today-tester-over", tester, sent, { eyebrow: "date" });
-
-      /* A history that did not load rings no day: a ring by the dash read as a 0. */
-      if (TAG !== "before") {
-        await step("today-tester-unknown-ring", async () => {
-          state({ ...tester, repsFail: true });
-          const { ctx, page } = await context(theme, size, sent);
-          await page.goto(`${BASE}/`);
-          await page.waitForSelector("[data-test] .test-day[data-today]", { timeout: 30000 });
-          const ring = await page.evaluate(() => getComputedStyle(document.querySelector("[data-test] .test-day[data-today]"), "::after").content);
-          expectIt(`today-tester-unknown ${sz}: today's slot draws no ring while unknown`, ring === "none", ring);
-          await ctx.close();
-        });
-      }
+      await today("today-tester-over", tester, sent, { row: /./ });
 
       /* Left open overnight (a home-screen app): shown again the next
          morning, Today says the new day and asks for its recording. */
@@ -293,9 +283,9 @@ async function shootAll() {
         const { ctx, page } = await context(theme, size, sent);
         await page.clock.setFixedTime(new Date(`${LOOK_TODAY}T22:00:00+11:00`));
         await page.goto(`${BASE}/`);
-        await page.getByText(/^Day \d+ is done\.$/).first().waitFor({ timeout: 30000 });
+        await page.waitForSelector(ROW, { timeout: 30000 });
         const dayOf = (text) => Number(/Test day (\d+)/.exec(text ?? "")?.[1]);
-        const was = dayOf(await page.locator(".large-title-eyebrow").first().textContent());
+        const was = dayOf(await page.locator(ROW).textContent());
         const next = new Date(new Date(`${LOOK_TODAY}T22:00:00+11:00`).getTime() + 10 * 3600_000);
         await page.clock.setFixedTime(next);
         await page.evaluate(() => {
@@ -304,65 +294,15 @@ async function shootAll() {
           Object.defineProperty(document, "visibilityState", { value: "visible", configurable: true });
           document.dispatchEvent(new Event("visibilitychange"));
         });
+        await sleep(1500);
+        const now = await page.locator(ROW).textContent();
+        expectIt(`today-tester-overnight ${sz}: the row turns to the next day`, dayOf(now) === was + 1, `${was} -> ${now ?? "none"}`);
+        await openTest(page);
         await page.getByText("Speak today, then answer both questions.").first().waitFor({ timeout: 5000 }).catch(() => {});
-        await shot(page, "today-tester-overnight", { settle: 600 });
-        const eyebrow = (await page.locator(".large-title-eyebrow").first().textContent())?.trim();
-        expectIt(`today-tester-overnight ${sz}: the eyebrow turns to the next day`, dayOf(eyebrow) === was + 1, `${was} -> ${eyebrow ?? "none"}`);
+        await shot(page, "today-tester-overnight", { settle: 900 });
         expectIt(`today-tester-overnight ${sz}: the ask is the new day's recording`, (await page.getByText("Speak today, then answer both questions.").count()) === 1);
         await ctx.close();
       });
-
-      /* A reload: the tile's place is held from the server's paint, so
-         nothing under the practice card moves when the page hydrates. */
-      await step("today-tester-reload", async () => {
-        if (TAG === "before") return;
-        state(tester);
-        const { ctx, page } = await context(theme, size, sent);
-        let hold = true;
-        await ctx.route("**/_next/static/chunks/**", async (route) => {
-          while (hold) await sleep(50);
-          return route.continue();
-        });
-        await page.goto(`${BASE}/`, { waitUntil: "commit" });
-        /* Since #500 nothing stands under the tile at the server's paint
-           (the foot waits for the history), so the slot's foot is held
-           against the tile's: the place reserved is the place taken. */
-        await page.waitForSelector(".test-tile-slot", { state: "attached", timeout: 30000 });
-        await sleep(400);
-        const pre = await page.evaluate(() => Math.round(document.querySelector(".test-tile-slot").getBoundingClientRect().bottom + scrollY));
-        hold = false;
-        await page.waitForSelector("[data-test]", { timeout: 30000 });
-        await sleep(800);
-        const post = await page.evaluate(() => Math.round(document.querySelector("[data-test]").getBoundingClientRect().bottom + scrollY));
-        expectIt(`today-tester-reload ${sz}: nothing moves when the tile mounts`, pre === post, `${pre} -> ${post}`);
-        await ctx.close();
-      });
-
-      if (W === 390 && theme === "light") {
-        await step("squint-today-tester-send", async () => {
-          state(tester);
-          const { ctx, page } = await context(theme, size, { hint: true, blur: true });
-          await page.goto(`${BASE}/`);
-          await page.waitForSelector("main a.home-mode", { timeout: 30000 });
-          await shot(page, "squint-today-tester-send", { settle: 1600 });
-          await ctx.close();
-        });
-      }
-
-      /* You: unchanged for everyone, photographed to prove it. */
-      const you = async (name, s, ctxOpts) =>
-        step(name, async () => {
-          state(s);
-          const { ctx, page } = await context(theme, size, ctxOpts);
-          await page.goto(`${BASE}/you`);
-          await page.waitForSelector("main h1", { timeout: 30000 });
-          await shot(page, name, { settle: 1800 });
-          await ctx.close();
-        });
-      await you("you-plain", {}, {});
-      await you("you-tester", tester, sent);
-      await you("you-paused", { tester: true, version: 2 }, { hint: true, asked: 3 });
-      await you("you-over", tester, sent);
 
       /* The results walk: record a take, then each step. */
       const results = async (page) => {
@@ -372,18 +312,17 @@ async function shootAll() {
         await page.waitForSelector('button[aria-label="Stop and score this recording"]');
         await sleep(2500);
         await page.click('button[aria-label="Stop and score this recording"]', { force: true });
-        await page.waitForSelector("main .arrive-x, #felt-question", { timeout: 20000 });
-        await page.waitForSelector('[role="dialog"]', { state: "detached", timeout: 8000 }).catch(() => {});
-        await sleep(3200);
+        await page.waitForSelector("main[data-results]", { timeout: 20000 });
+        await sleep(900);
       };
       const toLast = async (page, until) => {
-        const pick = page.getByRole("button", { name: "Okay", exact: true });
+        const pick = page.locator("main[data-results][data-step=felt] .choice", { hasText: "Okay" });
         if (await pick.count()) {
           await pick.click();
           await sleep(700);
         }
-        /* The question is on the glance (#427): nothing to walk to, and
-           the step's tap is the exit now. */
+        /* the score, and then the question it is about */
+        await onward(page);
         await page.getByText(until).first().waitFor({ timeout: 8000 }).catch(() => {});
       };
       const walk = async (name, s, ctxOpts, fn) =>
@@ -410,8 +349,8 @@ async function shootAll() {
         await shot(page, "results-tester", { settle: 600 });
       });
       await walk("results-paused", { tester: true, version: 2 }, { hint: true, asked: 3 }, async (page) => {
-        await toLast(page, "Testing is paused.");
-        const line = page.getByText("Testing is paused.").first();
+        await toLast(page, /^Testing is paused/);
+        const line = page.getByText(/^Testing is paused/).first();
         await line.waitFor({ timeout: 8000 });
         await line.evaluate((el) => el.scrollIntoView({ block: "center" }));
         await shot(page, "results-paused", { settle: 600 });
@@ -425,18 +364,16 @@ async function shootAll() {
         state({ ...tester, today: true });
         const { ctx, page } = await context(theme, size, sent);
         await page.goto(`${BASE}/`);
-        const answer = page.locator("[data-test] [data-test-ask] a", { hasText: "Answer" });
-        if (TAG === "before") {
-          await page.goto(`${BASE}/rep/${TODAY_REP.id}#match`);
-        } else {
-          await answer.waitFor({ timeout: 30000 });
-          await answer.click();
-          await page.waitForURL(/\/rep\//, { timeout: 15000 });
-        }
+        await openTest(page);
+        const answer = page.locator("[data-test-ask] a", { hasText: "Answer" });
+        await answer.waitFor({ timeout: 30000 });
+        await sleep(600);
+        await answer.click();
+        await page.waitForURL(/\/rep\//, { timeout: 30000 });
         await page.waitForSelector("main h1", { timeout: 30000 });
         await page.getByText(/feel right\?/).first().waitFor({ timeout: 20000 }).catch(() => {});
         await shot(page, "log-match", { settle: 1500 });
-        if (TAG !== "before") {
+        {
           const m = await page.evaluate(() => {
             const r = document.getElementById("match")?.getBoundingClientRect();
             return { bottom: r ? r.bottom : null, ih: innerHeight, back: document.querySelector("main a[href='/']")?.textContent?.trim() ?? null };
@@ -453,7 +390,7 @@ async function shootAll() {
           state(tester);
           const { ctx, page } = await context(theme, size, sent);
           await page.goto(`${BASE}/settings`);
-          await page.waitForSelector("main .inset-group", { timeout: 30000 });
+          await page.waitForSelector("main .go-row", { timeout: 30000 });
           await sleep(1200);
           const row = page.getByRole("link", { name: /Testing Ethos/ }).first();
           await row.evaluate((el) => el.scrollIntoView({ block: "center" }));
@@ -468,7 +405,7 @@ async function shootAll() {
         state(tester);
         const { ctx, page } = await context(theme, size, { hint: true });
         await page.goto(`${BASE}/tester?from=settings`);
-        await page.getByText("You're testing Ethos").first().waitFor({ timeout: 20000 });
+        await page.getByRole("heading", { name: "You’re testing Ethos" }).waitFor({ timeout: 20000 });
         await shot(page, "tester-page", { settle: 1200 });
         await ctx.close();
       });
@@ -479,18 +416,22 @@ async function shootAll() {
           state({ ...tester, today: true, answered: true });
           const { ctx, page } = await context(theme, size, { ...sent, lit: "2026-11-01" });
           await page.goto(`${BASE}/`);
-          await page.waitForSelector("main h1", { timeout: 30000 });
-          const frames = [await page.screenshot()];
-          await page.waitForSelector("[data-test] .test-day-fill", { timeout: 20000 });
-          await stripFrames(page, frames, [80, 160, 240, 400, 900]);
-          await compose(ctx, frames, ["0", "80", "160", "240", "400", "900"], `${OUT}strip-today-land-${TAG}-${theme}.png`);
+          await openTest(page);
+          /* Today's day stands up out of its dot, 420ms after the sheet has it. */
+          const frames = [];
+          for (let i = 0; i < 6; i++) {
+            frames.push(await page.screenshot());
+            await sleep(110);
+          }
+          await compose(ctx, frames, ["1", "2", "3", "4", "5", "6"].map((n) => `frame ${n} `), `${OUT}strip-today-land-${TAG}-${theme}.png`);
           await ctx.close();
         });
         await step("strip-send", async () => {
           state(tester);
           const { ctx, page } = await context(theme, size, { hint: true });
           await page.goto(`${BASE}/`);
-          const key = page.locator("[data-test] button[aria-label]").first();
+          await openTest(page);
+          const key = page.locator("[data-test-ask] button").first();
           await key.waitFor({ timeout: 30000 });
           await sleep(1500);
           await key.evaluate((el) => el.scrollIntoView({ block: "center" }));
@@ -553,6 +494,6 @@ async function compose(ctx, frames, labels, path) {
 
 await shootAll();
 await browser.close();
-if (TAG !== "before") console.log(`measured ${asserts - assertFails}/${asserts}`);
+console.log(`measured ${asserts - assertFails}/${asserts}`);
 console.log(`done ${LOOK_TODAY} → ${OUT}`);
 process.exit(assertFails ? 1 : 0);

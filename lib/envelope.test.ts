@@ -9,8 +9,12 @@ import {
   pauseEnvelope,
   sampleEnvelope,
   serializeEnvelope,
+  VOICE_SLOTS,
+  voiceOf,
   type Envelope,
 } from "./envelope";
+import { BARS } from "./record";
+import { lineOf } from "./voice-line";
 
 /**
  * Build an envelope from spans: ["speech", 2], ["um", 0.5], ["silence", 1]
@@ -65,7 +69,7 @@ describe("classifying a gap", () => {
    * hole between two words — but the microphone heard something.
    */
   it("calls a gap with a sustained sound in it voiced", () => {
-    // Real reps run 10–34% silent; an envelope with no silence at all
+    // Real recordings run 10–34% silent; an envelope with no silence at all
     // has no floor to measure against, and the engine says so instead
     // of guessing (see "no dynamic range" above).
     const e = env([
@@ -97,7 +101,7 @@ describe("classifying a gap", () => {
 
   /**
    * "Unknown" has to be distinguishable from "silent". Only one of them
-   * is evidence, and scoring a rep as composed because we couldn't
+   * is evidence, and scoring a recording as composed because we couldn't
    * measure it would be exactly the flattery the engine exists to avoid.
    */
   it("says unknown rather than guessing when there is no envelope", () => {
@@ -136,7 +140,7 @@ describe("transport", () => {
   it("round-trips and stays small", () => {
     const e = env([["speech", 90]]);
     const wire = serializeEnvelope(e);
-    // A full 90-second rep has to ride along with the audio POST.
+    // A full 90-second recording has to ride along with the audio POST.
     expect(wire.length).toBeLessThan(12_000);
     const back = parseEnvelope(wire)!;
     expect(back.rate).toBe(ENVELOPE_RATE);
@@ -354,5 +358,72 @@ describe("a take the page stopped hearing (regression review)", () => {
     expect(levels.slice(1, 67).every((v) => Number.isNaN(v))).toBe(true);
     expect(classifyGap({ levels, rate: ENVELOPE_RATE, clock: true }, 1, 3)).toBe("unknown");
     expect(classifyGap({ levels, rate: ENVELOPE_RATE, clock: true }, 4.8, 6)).toBe("silent");
+  });
+});
+
+/*
+ * How loud a recording was, kept with it (migration 0044), so the groove it cuts is
+ * the person's own voice. The rules that matter: it is about them and not about the
+ * phone, a silence is only where they were silent, and where there is nothing true
+ * to keep nothing is kept.
+ */
+describe("the voice that is kept", () => {
+  const spoken = env([["speech", 20], ["silence", 5], ["speech", 25], ["um", 5], ["speech", 5]]);
+  const at = (v: number[], s: number, seconds = 60) => v[Math.floor((s / seconds) * VOICE_SLOTS)];
+
+  it("is forty eight whole numbers from nought to a hundred, two for every pair of bars on the record", () => {
+    const v = voiceOf(spoken, 60)!;
+    expect(v).toHaveLength(48);
+    expect(BARS % VOICE_SLOTS).toBe(0);
+    for (const n of v) expect(Number.isInteger(n) && n >= 0 && n <= 100, String(n)).toBe(true);
+  });
+  it("is the line they watched themselves make, so the groove on Today is the one the results showed them", () => {
+    for (const secs of [3, 31, 60, 90]) {
+      const heard = env(Array.from({ length: Math.ceil(secs / 6) }, (_, i) => [[ "speech", 4], [i % 2 ? "um" : "silence", 2]] as ["speech" | "um" | "silence", number][]).flat());
+      const levels = heard.levels.slice(0, secs * ENVELOPE_RATE);
+      expect(voiceOf({ levels, rate: ENVELOPE_RATE, clock: true }, secs), String(secs)).toEqual(secs === 3 ? null : lineOf(levels, VOICE_SLOTS).map((v) => Math.round(v * 100)));
+    }
+  });
+  it("is tall where they were loud, short where they only hummed, and nothing where they were quiet", () => {
+    const v = voiceOf(spoken, 60)!;
+    expect(at(v, 10)).toBeGreaterThan(90);
+    expect(at(v, 22.5)).toBe(0);
+    expect(at(v, 52)).toBeGreaterThan(20);
+    expect(at(v, 52)).toBeLessThan(at(v, 40));
+  });
+  it("is the same voice from a phone across the room", () => {
+    const far = { ...spoken, levels: spoken.levels.map((v) => v * 0.2) };
+    voiceOf(far, 60)!.forEach((n, i) => expect(Math.abs(n - voiceOf(spoken, 60)![i])).toBeLessThanOrEqual(1));
+  });
+  it("does not make one cough the loudest thing they said", () => {
+    const cough = { ...spoken, levels: spoken.levels.map((v, i) => (i === 300 ? 1 : v)) };
+    expect(at(voiceOf(cough, 60)!, 40)).toBeGreaterThan(90);
+  });
+  it("never calls a moment the phone missed a silence", () => {
+    const levels = [...spoken.levels];
+    for (let i = 30 * ENVELOPE_RATE; i < 34 * ENVELOPE_RATE; i++) levels[i] = NaN;
+    const v = voiceOf({ levels, rate: ENVELOPE_RATE, clock: true }, 60)!;
+    for (const s of [30.5, 32, 33.5]) expect(at(v, s)).toBeGreaterThan(90);
+    /* nor the end of one an older phone sampled at seventeen a second and called twenty */
+    const old = { levels: spoken.levels.filter((_, i) => i % 20 < 17), rate: ENVELOPE_RATE };
+    const slow = voiceOf(old, 60)!;
+    expect(at(slow, 59)).toBeGreaterThan(90);
+    expect(at(slow, 22.5)).toBe(0);
+  });
+  it("keeps nothing where there is nothing true to keep", () => {
+    expect(voiceOf(null, 60)).toBeNull();
+    expect(voiceOf({ levels: [], rate: 20 }, 60)).toBeNull();
+    for (const seconds of [0, -1, NaN]) expect(voiceOf(spoken, seconds)).toBeNull();
+    /* only its first half was heard */
+    expect(voiceOf({ levels: spoken.levels.slice(0, 600), rate: 20, clock: true }, 60)).toBeNull();
+    /* a dead microphone, or one steady hiss */
+    expect(voiceOf({ levels: Array(1200).fill(0.3), rate: 20, clock: true }, 60)).toBeNull();
+    expect(voiceOf({ levels: Array(1200).fill(0), rate: 20, clock: true }, 60)).toBeNull();
+    /* no rate a phone could send makes it anything else */
+    expect(voiceOf({ levels: spoken.levels, rate: 0, clock: true }, 60)).toBeNull();
+  });
+  it("is the same after it has been sent", () => {
+    const sent = parseEnvelope(serializeEnvelope({ ...spoken, clock: true }));
+    voiceOf(sent, 60)!.forEach((n, i) => expect(Math.abs(n - voiceOf(spoken, 60)![i])).toBeLessThanOrEqual(2));
   });
 });

@@ -1,455 +1,300 @@
-import { existsSync, readFileSync } from "node:fs";
-import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { LESSONS, lessonById } from "@/content/lessons";
-import { PATH } from "@/content/path";
-import { TRAIT, TRAITS, type TraitId } from "@/content/traits";
-import type { Challenge } from "./challenge";
-import type { RepRow } from "./client-data";
 import {
-  HOUSE_OBJECT,
-  LINE_NAME,
-  LINE_WORDS,
-  RUN_NAME,
-  TACTIC_OBJECT,
-  TRAIT_OBJECT,
-  TRAIT_OBJECTS,
+  ROW_ORDER,
+  askLine,
+  betterWords,
+  bossOpens,
+  bossWords,
+  clock,
   dayTurned,
-  greetingName,
-  heroObject,
+  daysWords,
+  failedWords,
+  frozenWords,
+  guestWords,
+  headOf,
+  hereWords,
   initialOf,
-  fmtLine,
-  lineFigure,
-  objectSrc,
-  runFigure,
+  keptWords,
+  lessonWords,
+  offlineWords,
+  rowOf,
+  spentWords,
+  spokenOn,
+  talkLabel,
+  talkNow,
+  waitingWords,
+  whenOf,
+  type RowKind,
+  type RowWords,
 } from "./home";
+import { LESSONS } from "@/content/lessons";
+import { COLD_TOPICS } from "./cold-topics";
+import { heldWords, waitingState } from "./home-modes";
+import { lifeOf, type Filed, type Said } from "./life";
+import { TOPICS } from "./topics";
 
 /*
- * Today, "the object" (#393). The card stands the glass object of the
- * tactic it leads with, every trait and every lesson has one, and every
- * number the foot prints (#500) is one of the person's own or a dash,
- * never a zero for something unknown.
+ * Today, worked out (lib/home.ts). The page is one thing to do, so this file holds
+ * its words: what the number at the top may say, what stands over the topic, and
+ * which one thing takes the row under the record. Every number on the page is one of
+ * the person's own, or it is not there.
  */
-const root = path.resolve(__dirname, "..");
-
-describe("every practice has its object", () => {
-  it("each trait's three tactics map to a lesson of its own trait, by what the lesson teaches", () => {
-    for (const t of TRAITS) {
-      const ids = TACTIC_OBJECT[t.id];
-      expect(ids).toHaveLength(t.howTo.length);
-      for (const id of ids) expect(lessonById(id)?.trait, id).toBe(t.id);
-    }
-    // Where a tactic names its lesson, the lesson's object stands beside it.
-    expect(TACTIC_OBJECT.pause).toEqual(["inside-or-after", "the-long-one", "the-landing"]);
-    expect(TACTIC_OBJECT.repairs).toEqual(["finish-it", "or-rather", "know-the-landing"]);
-    expect(TACTIC_OBJECT.range[0]).toBe("name-it-once");
-    expect(TACTIC_OBJECT.range[2]).toBe("short-and-concrete");
-    // "Stay quiet instead of saying um" (once "Let the gap sit", #483) is
-    // a shut mouth holding a silence: the zip, not the overused-word
-    // magnifier it once took by its place in the list.
-    expect(TRAIT.fillers.howTo[2]).toMatch(/Stay quiet instead of saying "um"/);
-    expect(TACTIC_OBJECT.fillers[2]).toBe("closed-mouth");
-    expect(TACTIC_OBJECT.fillers).not.toContain("the-crutch");
-  });
-
-  it("each trait's own object is one of its lessons, and Pausing's is the hourglass", () => {
-    for (const t of TRAITS) {
-      expect(lessonById(TRAIT_OBJECT[t.id])?.trait).toBe(t.id);
-      // The tile's order is the trait's three lessons, every one of them.
-      expect([...TRAIT_OBJECTS[t.id]].sort()).toEqual(
-        LESSONS.filter((l) => l.trait === t.id).map((l) => l.id).sort()
-      );
-    }
-    expect(TRAIT_OBJECT.pause).toBe("the-long-one");
-    expect(HOUSE_OBJECT).toBe("the-long-one");
-  });
-
-  it("every practice on the path resolves to an object of its own trait, its file on disk", () => {
-    for (const p of PATH) {
-      const id = heroObject(p.trait, p.tips[0]);
-      expect(lessonById(id)?.trait, p.id).toBe(p.trait);
-      expect(existsSync(path.join(root, "public", objectSrc(id))), id).toBe(true);
-    }
-  });
-
-  it("the tactic picks the object; an unknown tip falls back to the trait's; no trait is the house's", () => {
-    expect(heroObject("pause", TRAIT.pause.howTo[1])).toBe("the-long-one");
-    expect(heroObject("pause", TRAIT.pause.howTo[0])).toBe("inside-or-after");
-    expect(heroObject("fillers", TRAIT.fillers.howTo[0])).toBe("closed-mouth");
-    expect(heroObject("pace", "Say which side you're on in your first sentence.")).toBe(TRAIT_OBJECT.pace);
-    expect(heroObject(null)).toBe(HOUSE_OBJECT);
-  });
-
-  /* #478, #500: under the card only the games' two marks stand, and
-     they are the stat icons' drawings (components/StatIcon.tsx), never a
-     lesson's object. The card keeps its own. */
-  it("only the card stands a lesson's object: the games' rows wear their stat marks, the foot none", () => {
-    const rows = readFileSync(path.join(root, "components", "home", "ModeRows.tsx"), "utf8");
-    expect(rows).not.toMatch(/objectSrc|LessonGlyph|\/lessons\//);
-    expect(rows).toContain("<StatIcon kind={t.id} size={72} />");
-    const foot = readFileSync(path.join(root, "components", "home", "TodayFoot.tsx"), "utf8");
-    expect(foot).not.toMatch(/<img|StatIcon|objectSrc/);
-    for (const gone of ["HomeTiles", "WeekTiles", "ModeTiles"]) {
-      expect(existsSync(path.join(root, "components", "home", `${gone}.tsx`)), gone).toBe(false);
-    }
-    expect(existsSync(path.join(root, "components", "TraitGlyph.tsx"))).toBe(false);
-  });
-
-  it("each object is a vector on its own square: the file is an SVG with the 96u viewBox", () => {
-    for (const l of LESSONS) {
-      const svg = readFileSync(path.join(root, "public", objectSrc(l.id)), "utf8");
-      expect(svg, l.id).toMatch(/^<svg [^>]*viewBox="0 0 96 96"/);
-    }
-  });
-});
-
-/*
- * The object's placement (#559): the lesson's glyph stands inside the
- * card, 16px in from its top and right, `--art-d` square: 20px less than
- * the card's object zone is tall (`--zone-b`), 56 to 120. The zone and
- * the square are read from the CSS and evaluated at each width, on a day
- * not yet spoken (`[data-spin="link"]`) and a day spoken: the glyph ends
- * above the topic, stands 6px or more right of the lead, the trait's chip
- * and the tactic, and never leaves the card. Until #559 the object stood
- * in a pale disc that rose 52px out of the card's top, and the greeting
- * stopped short to make room for it; Timothy, 10 Dec: "that circle
- * around the large icon kinda sucks".
- */
-describe("the lesson's glyph stands inside the card's corner", () => {
-  const css = readFileSync(path.join(root, "app", "globals.css"), "utf8");
-  const home = css.slice(css.indexOf("/* the home (#393) */"), css.indexOf("end of the home (#393)"));
-  const heroSrc = readFileSync(path.join(root, "components", "home", "HomeHero.tsx"), "utf8");
-  /** The rule that starts at `head`, from `from` on. */
-  const ruleAt = (head: string, from = 0) => {
-    const at = home.indexOf(head, from);
-    if (at < 0) throw new Error(`no ${head.trim()}`);
-    return home.slice(at, home.indexOf("}", at));
-  };
-  /** Every custom property a rule sets. */
-  const props = (rule: string) =>
-    Object.fromEntries([...rule.matchAll(/--([\w-]+):\s*([^;]+);/g)].map((m) => [m[1], m[2].trim()])) as Record<string, string>;
-  const hero = props(ruleAt("\n.home-hero {"));
-  /* A day not yet spoken, from 360 up: its zone's foot 40px higher. */
-  const openWide = props(ruleAt('.home-hero[data-spin="link"] {', home.indexOf('@media (min-width: 360px) {\n  .home-hero[data-spin="link"] {')));
-  /* Under 360 (D22) the words take 56% and the zone is 98 tall. */
-  const narrowAt = home.indexOf("@media (max-width: 359px) {\n  .home-hero {");
-  const narrow = home.slice(narrowAt, home.indexOf("\n}\n", narrowAt));
-  const narrowHero = props(ruleAt(".home-hero {", narrowAt));
-  /* A short phone (320x568, the final pass of 19 Nov): the zone 78 tall, the topic a step down. */
-  const shortAt = home.indexOf("@media (max-width: 359px) and (max-height: 640px) {");
-  const short = home.slice(shortAt, home.indexOf("\n}\n", shortAt));
-  const shortHero = props(ruleAt(".home-hero {", shortAt));
-  const clamp = (lo: number, v: number, hi: number) => Math.min(Math.max(lo, v), hi);
-  /* calc(), clamp(), min(), max(), px and cqw, each var() read from the same scope. */
-  const evaluate = (expr: string, scope: Record<string, string>, content: number, seen: string[] = []): number => {
-    const js = expr
-      .replace(/var\(--([\w-]+)\)/g, (_, n: string) => {
-        if (seen.includes(n) || scope[n] === undefined) throw new Error(`--${n} unset or circular in ${expr}`);
-        return `(${evaluate(scope[n], scope, content, [...seen, n])})`;
-      })
-      .replace(/calc\(/g, "(")
-      .replace(/([\d.]+)cqw/g, (_, n) => `(${n}*${content}/100)`)
-      .replace(/([\d.]+)px/g, "$1");
-    return Function("clamp", "max", "min", `return ${js};`)(clamp, Math.max, Math.min) as number;
-  };
-  const artRule = ruleAt("\n.home-hero-art {");
-  const TOP = Number(artRule.match(/\n  top: (\d+)px;/)?.[1]);
-  const RIGHT = Number(artRule.match(/\n  right: (\d+)px;/)?.[1]);
-  const wordsMin = home.match(/\.home-hero-words \{[^}]*min-height: calc\(var\(--zone-b\) - (\d+)px\)/);
-  const wordsWide = Number(home.match(/\n\.home-hero-words \{\s*max-width: (\d+)%;/)?.[1]) / 100;
-  const wordsNarrow = Number(narrow.match(/\.home-hero-words \{\s*max-width: (\d+)%;/)?.[1]) / 100;
-  const greetGuard = css.slice(css.indexOf("\n.home .large-title {"), css.indexOf("}", css.indexOf("\n.home .large-title {")));
-  /*
-   * The words beside the glyph, in the card's box, measured in the face at
-   * 390 (lib/home.test.ts has no fonts; scripts/look-icons-flat-a.mjs
-   * shoots them): the lead (18) and what the take costs under it (18,
-   * 2px further down), or day one's "Your first recording", 113px at
-   * most; on a day spoken the trait's chip 8 under the lead, 22 tall,
-   * "Sentence restarts" the longest at 138, and the tactic's two lines
-   * 8 under that, as wide as the words' column.
-   */
-  const PAD = 20;
-  const LEAD = { l: PAD, r: PAD + 114, t: PAD, b: PAD + 18 + 2 + 18 };
-  const CHIP = { l: PAD, r: PAD + 138, t: PAD + 18 + 8, b: PAD + 18 + 8 + 22 };
-  const TACTIC_TOP = CHIP.b + 8;
-  /** How far apart two boxes stand: negative where they overlap. */
-  const gap = (a: { l: number; r: number; t: number; b: number }, b: { l: number; r: number; t: number; b: number }) =>
-    Math.max(b.l - a.r, a.l - b.r, b.t - a.b, a.t - b.b);
-
-  it("reads the zone and the glyph's square from the CSS; no disc, nothing rising out of the card", () => {
-    expect(wordsMin).not.toBeNull();
-    expect(hero["zone-b"]).toBe("clamp(140px, calc(71.4px + 28.57cqw), 160px)");
-    expect(hero["art-d"]).toBe("clamp(56px, calc(var(--zone-b) - 20px), 120px)");
-    expect(openWide["zone-b"]).toBe("clamp(100px, calc(31.4px + 28.57cqw), 120px)");
-    expect(narrowAt).toBeGreaterThan(0);
-    expect(narrowHero["zone-b"]).toBe("98px");
-    expect(TOP).toBe(16);
-    expect(RIGHT).toBe(16);
-    expect(artRule).toMatch(/width: var\(--art-d\);/);
-    expect(artRule).toMatch(/height: var\(--art-d\);/);
-    expect(artRule).toMatch(/color: var\(--stage-ink\);/);
-    expect(artRule).not.toMatch(/background|border-radius/);
-    expect(wordsWide).toBe(0.48);
-    expect(wordsNarrow).toBe(0.56);
-    expect(css).not.toMatch(/--zone-t|--disc\b|object-disc|family-disc|--home-disc/);
-    // The greeting keeps its whole row: nothing narrows it for the corner.
-    expect(css).not.toMatch(/\.home \.large-title \{\s*max-width/);
-    // A name too long even at the fit's floor ends in an ellipsis.
-    expect(greetGuard).toMatch(/overflow: hidden;/);
-    expect(greetGuard).toMatch(/white-space: nowrap;/);
-    expect(greetGuard).toMatch(/text-overflow: ellipsis;/);
-  });
-
-  it("is the lesson's glyph, a mask in the card's ink, the same element that flies to the recording", () => {
-    expect(heroSrc).toMatch(/<LessonGlyph[\s\S]*?className="home-hero-art vt-shared"/);
-    expect(heroSrc).toMatch(/viewTransitionName: "practice-object"/);
-    expect(heroSrc).not.toMatch(/<img/);
-    const glyph = css.slice(css.indexOf("\n.lesson-glyph {"), css.indexOf("}", css.indexOf("\n.lesson-glyph {")));
-    expect(glyph).toMatch(/background-color: currentColor;/);
-    expect(glyph).toMatch(/\n  mask: var\(--glyph\) center \/ contain no-repeat;/);
-    expect(glyph).toMatch(/-webkit-mask: var\(--glyph\) center \/ contain no-repeat;/);
-  });
-
-  it("on a short phone the zone is 78 tall and the topic takes the size a step down", () => {
-    expect(shortAt).toBeGreaterThan(narrowAt);
-    expect(shortHero["zone-b"]).toBe("78px");
-    expect(short).toMatch(/\.home-display \{\s*font-size: 8\.8vw;/);
-    expect(short).toMatch(/\.home-display\[data-long\] \{\s*font-size: 7\.4vw;/);
-    // The roulette's reel in the same card, a step down too.
-    expect(short).toMatch(/\.home-display\.home-reel \{\s*--reel-fs: min\(1\.75rem, 9\.4cqw\);/);
-    // A day already spoken: under the trait and the tactic, the topic takes 16, not 24.
-    expect(short).toMatch(/\.home-hero\[data-spin="glyph"\] \.home-hero-words:has\(\.tip-glyph\) ~ \.home-display \{\s*padding-top: 16px;/);
-    // The sizes are the scale's own steps (34's and 28's at 320), never a new one.
-    expect(home).toMatch(/\.home-display\[data-long\] \{\s*font-size: min\(2\.125rem, 8\.8vw\);/);
-    expect(home).toMatch(/\.home-display\[data-longer\] \{\s*font-size: min\(1\.75rem, 7\.4vw\);/);
-  });
-
-  /* [width, short phone, a day spoken, the glyph's square] */
-  for (const [width, shortPhone, spoken, size] of [
-    [320, false, true, 78],
-    [320, false, false, 78],
-    [320, true, true, 58],
-    [320, true, false, 58],
-    [360, false, true, 120],
-    [360, false, false, 91.4],
-    [375, false, false, 95.7],
-    [390, false, true, 120],
-    [390, false, false, 100],
-    [393, false, false, 100],
-    [430, false, true, 120],
-    [440, false, false, 100],
-  ] as const) {
-    it(`at ${width}${shortPhone ? " on a short phone" : ""}, a day ${spoken ? "spoken" : "not yet spoken"}: a ${size}px glyph 16px inside the card's corner, clear of the lead${spoken ? ", the chip and the tactic" : ""}, above the topic`, () => {
-      const content = width - 40 - 40; // the column's gutters, then the card's padding
-      const card = content + 40;
-      const small = width < 360;
-      const scope = {
-        ...hero,
-        ...(small ? narrowHero : {}),
-        ...(!small && !spoken ? openWide : {}),
-        ...(shortPhone ? shortHero : {}),
-      };
-      const d = evaluate(scope["art-d"], scope, content);
-      const zoneB = evaluate(scope["zone-b"], scope, content);
-      expect(d, "the glyph's square").toBeCloseTo(size, 0);
-      const glyph = { l: card - RIGHT - d, r: card - RIGHT, t: TOP, b: TOP + d };
-      expect(glyph.t, "inside the card").toBeGreaterThanOrEqual(0);
-      expect(gap(glyph, LEAD), "clear of the lead").toBeGreaterThanOrEqual(6);
-      if (spoken) {
-        expect(gap(glyph, CHIP), "clear of the trait's chip").toBeGreaterThanOrEqual(6);
-        const tactic = { l: PAD, r: PAD + (small ? wordsNarrow : wordsWide) * content, t: TACTIC_TOP, b: Infinity };
-        expect(gap(glyph, tactic), "clear of the tactic").toBeGreaterThanOrEqual(6);
-      }
-      // The topic starts 24px under the words, which hold the zone's height.
-      const topic = PAD + (zoneB - Number(wordsMin![1])) + 24;
-      expect(glyph.b - 1e-6, "above the topic").toBeLessThanOrEqual(topic - 6);
-      /* A day already spoken on a short phone: the words hold at least the
-         lead (18), the trait's chip (22) and one line of the tactic (18),
-         8 apart, and the topic stands 16 under them. */
-      if (shortPhone && spoken) expect(glyph.b - 1e-6, "above One more's topic").toBeLessThanOrEqual(PAD + (18 + 8 + 22 + 8 + 18) + 16 - 6);
-    });
+const SHAPES = [...new Set(TOPICS.map((t) => t.shape))];
+/** What the copy rules ask of anything on a screen (COPY-RULES.md). `title`s and keys also end without a full stop. */
+const BANNED = /[\u2013\u2014]|\b(gyms?|workouts?|drills?|reps?|training|exercises?|journeys?|unlock|AI)\b/i;
+const GUILT = /\b(broke|broken|missed|failed you|falling behind|don.t lose|you lost|forgot|again already)\b/i;
+function reads(...lines: string[]) {
+  for (const l of lines) {
+    expect(l).not.toMatch(BANNED);
+    expect(l).not.toMatch(GUILT);
+    expect(l, "the quotes are turned").not.toMatch(/['"]/);
+    expect((l.match(/!/g) ?? []).length).toBeLessThanOrEqual(1);
+    expect(l.trim()).toBe(l);
+    expect(l).not.toBe("");
   }
+}
+const readsRow = (w: RowWords) => {
+  reads(w.title, w.line);
+  expect(w.title).not.toMatch(/\.$/);
+  /* one line each on every phone from 360 wide, so the record is the same size whatever the row says (scripts/look-today.mjs measures it) */
+  expect(w.title.length, w.title).toBeLessThanOrEqual(34);
+  expect(w.line.length, w.line).toBeLessThanOrEqual(37);
+};
+
+/** Six in the evening on the 9th of November 2026, a Monday. */
+const NOW = new Date(2026, 10, 9, 18, 0);
+const at = (d: number, h = 9) => new Date(2026, 10, d, h).toISOString();
+const said = (id: string, over: Partial<Said> = {}): Said => ({ id, created_at: at(9), lesson_id: "lesson:the-landing:1", duration_s: 60, fillers: [], pauses: [], ...over });
+const ums = (n: number, word = "um") => Array.from({ length: n }, (_, i) => ({ word, t: i * 3 + 1 }));
+
+describe("the number at the top", () => {
+  it("is the newest one there is, and how far up it is on the first", () => {
+    const rows = [{ created_at: at(3), ethos_index: 641 }, { created_at: at(1), ethos_index: 612 }, { created_at: at(5), ethos_index: 656 }];
+    expect(headOf(rows)).toEqual({ number: 656, up: 44 });
+    expect(headOf([...rows].reverse())).toEqual({ number: 656, up: 44 });
+  });
+  it("never says how far down, and says nothing about a recording that had no score", () => {
+    expect(headOf([{ created_at: at(1), ethos_index: 700 }, { created_at: at(2), ethos_index: 640 }])).toEqual({ number: 640, up: 0 });
+    expect(headOf([{ created_at: at(1), ethos_index: null }, { created_at: at(2), ethos_index: 640 }, { created_at: at(3), ethos_index: null }])).toEqual({ number: 640, up: 0 });
+    expect(headOf([])).toEqual({ number: null, up: 0 });
+    expect(headOf([{ created_at: at(1), ethos_index: null }])).toEqual({ number: null, up: 0 });
+  });
+});
+
+describe("what stands over the topic", () => {
+  it("counts what was said today, on their own calendar, without the ones too short to score", () => {
+    const rows = [said("a", { duration_s: 31.4 }), said("b", { created_at: at(8, 23), duration_s: 50 }), said("c", { duration_s: 6, scorable: false }), said("d", { created_at: at(9, 0), duration_s: 20.2 })];
+    expect(spokenOn(rows, NOW)).toBe(52);
+    expect(spokenOn([], NOW)).toBe(0);
+    expect([0, 31, 60, 605, -3].map(clock)).toEqual(["0:00", "0:31", "1:00", "10:05", "0:00"]);
+  });
+  it("asks before they have spoken, in words that fit what the topic is", () => {
+    expect(askLine({ shape: "story" })).toBe("Talk for a minute about");
+    expect(askLine({ shape: "opinion" })).toBe("Talk for a minute about");
+    expect(askLine({ shape: "explain" })).toBe("Take a minute to");
+    expect(askLine({ shape: "pitch" })).toBe("Take a minute to");
+    /* because every one of those two is written as something to do, and none of the others is */
+    for (const t of TOPICS) expect([t.id, /^(Explain|Pitch) /.test(t.prompt)]).toEqual([t.id, t.shape === "explain" || t.shape === "pitch"]);
+  });
+  it("then says how much of the minutes they chose is done, and asks for one more", () => {
+    expect(askLine({ shape: "story", spoken: 31 })).toBe("0:31 of 1:00 today. One more?");
+    expect(askLine({ shape: "story", spoken: 31, minutes: 2 })).toBe("0:31 of 2:00 today. One more?");
+    expect(askLine({ shape: "story", spoken: 95, minutes: 5 })).toBe("1:35 of 5:00 today. One more?");
+    /* a minute that stopped at 0:58 is a minute */
+    expect(askLine({ shape: "story", spoken: 58 })).toBe("That’s today done. One more?");
+    expect(askLine({ shape: "story", spoken: 57 })).toBe("0:57 of 1:00 today. One more?");
+  });
+  it("meets somebody who has been away, and never says how long it was", () => {
+    expect(askLine({ shape: "story", back: true })).toBe("There you are. A minute about");
+    expect(askLine({ shape: "explain", back: true })).toBe("There you are. A minute to");
+    for (const shape of SHAPES) expect(askLine({ shape, back: true })).not.toMatch(/\d|day|week|while|miss|back/i);
+  });
+  it("is a question again for a topic they swapped to", () => {
+    expect(askLine({ shape: "story", spoken: 31, back: true, swapped: true })).toBe("Talk for a minute about");
+  });
+  it("keeps to the copy rules, whatever it says", () => {
+    for (const shape of SHAPES) for (const spoken of [0, 31, 90]) for (const back of [false, true]) for (const swapped of [false, true]) reads(askLine({ shape, spoken, back, swapped }));
+  });
+  it("is said whole to somebody who cannot see it: what pressing the record does", () => {
+    expect(talkLabel("The best thing you own under $50", "opinion")).toBe("Talk for a minute about: The best thing you own under $50");
+    expect(talkLabel("Explain what makes a good friend", "explain")).toBe("Talk for a minute: Explain what makes a good friend");
+  });
 });
 
 /*
- * Under the card (#500 review). The games' words hang from the row's
- * top: a one-line topic centred in the two lines a row holds stood the
- * name as far from its own topic as from the row above, and the boss's
- * topic is one line nearly every week. And the two expressions that
- * place things against the tab bar count the status bar's inset, since
- * the header starts under it: a bare 734 put the foot half under the
- * glass at 430x932 with a 59 inset, and a bare 160 put Another topic on
- * the bar's edge on an installed SE.
+ * One thing at a time takes the row. The order is ROW_ORDER, and this is every pair
+ * of it: whichever two things are true at once, the one named first is the one there.
  */
-describe("under the card: the rows hang from their top, and the bar's sums count the status bar", () => {
-  const css = readFileSync(path.join(root, "app", "globals.css"), "utf8");
-  const rule = (sel: string, from = 0) => {
-    const at = css.indexOf(`${sel} {`, from);
-    expect(at, sel).toBeGreaterThan(-1);
-    return css.slice(at, css.indexOf("\n}", at));
+describe("the one thing under the record", () => {
+  it("is the first of these that is so", () => {
+    expect([...ROW_ORDER]).toEqual(["waiting", "kept", "failed", "test", "frozen", "spent", "offline", "boss", "guest", "lessons"]);
+    for (const [i, first] of ROW_ORDER.entries()) {
+      const rest = Object.fromEntries(ROW_ORDER.slice(i).map((k) => [k, true])) as Partial<Record<RowKind, boolean>>;
+      expect(rowOf(rest)).toBe(first);
+    }
+    expect(rowOf({})).toBe("lessons");
+    expect(rowOf({ waiting: false, boss: true, lessons: true })).toBe("boss");
+  });
+  it("puts what is only on this phone before anything that is only news", () => {
+    for (const mine of ["waiting", "kept"] as const) for (const news of ROW_ORDER.slice(2)) expect(rowOf({ [mine]: true, [news]: true })).toBe(mine);
+  });
+});
+
+describe("the way to the lessons", () => {
+  /** somebody who has pressed Talk `n` times and nothing else */
+  const talked = (n: number, who: Parameters<typeof lifeOf>[1] = {}) => {
+    const rows: Filed[] = [];
+    for (let i = 0; i < n; i++) { const { lesson, practice } = lifeOf(rows, who).next; rows.push({ id: `r${i}`, created_at: new Date(2026, 0, 1, 9, i).toISOString(), lesson_id: `lesson:${lesson.id}:${practice}` }); }
+    return { rows, life: lifeOf(rows, who) };
   };
-  it("each row's words, mark and chevron stand from its top, and the subject holds no lines of its own", () => {
-    expect(rule("\n.home-mode")).toMatch(/align-items: flex-start;/);
-    expect(rule("\n.home-mode")).toMatch(/min-height: 81px;/);
-    const subject = rule("\n.home-mode-subject");
-    expect(subject).not.toMatch(/min-height|align-items|display: flex/);
-    expect(rule(".home-mode > svg:last-child")).toContain("margin-top: calc((var(--mark) - 14px) / 2);");
+  it("is the lesson Talk opens, by its name", () => {
+    for (const n of [0, 1, 7, 12, 30, 44, 46]) {
+      const { rows, life } = talked(n);
+      const opens = new URL(talkNow(life.next, rows, NOW, { pool: "all" }).href, "http://x").searchParams.get("lesson");
+      expect(lessonWords(life).title).toBe(LESSONS.find((l) => l.id === opens)!.title);
+    }
   });
-  it("the foot's --rows-end and the card's short-screen height both take the top inset", () => {
-    const ends = [...css.matchAll(/--rows-end: ([^;]+);/g)].map((m) => m[1]);
-    expect(ends).toEqual(["calc(734px + env(safe-area-inset-top))", "calc(730px + env(safe-area-inset-top))"]);
-    const hero = rule("\n.home-hero");
-    const min = hero.slice(hero.indexOf("min-height: min("), hero.indexOf(");\n", hero.indexOf("min-height: min(")));
-    expect(min).toContain("376px");
-    expect(min).toMatch(/100svh - 160px - env\(safe-area-inset-top\) - var\(--nav-h\)/);
+  it("says that there are fifteen, on the first day and on any other", () => {
+    expect(lessonWords(talked(0).life)).toEqual({ title: "Your first sentence", line: "Lesson 1 of 15" });
+    /* whichever skill they said they notice first */
+    expect(lessonWords(talked(0, { focus: "pause" }).life)).toEqual({ title: "Finish, then go quiet", line: "Lesson 1 of 15" });
+    expect(lessonWords(talked(3).life)).toEqual({ title: "The closed mouth", line: "Fillers, 3 of 9. See all 15 lessons" });
+    /* recordings from before there were lessons are for none of them */
+    expect(lessonWords(lifeOf([{ id: "old", created_at: at(1), lesson_id: "topic:t2" }])).line).toBe("Fillers, 0 of 9. See all 15 lessons");
   });
-});
-
-/*
- * The foot (#500): the two numbers only Today holds, each a figure over
- * one plain line (#483's two seconds). Timothy could not read "Restarts";
- * "Clean run 46s" and a bare "Today's line 1.0" were the same kind of
- * label.
- */
-describe("the foot's words are the traits' own units, split where the number stands", () => {
-  it("noun and rate join to the unit Lessons and the results print", () => {
-    for (const t of TRAITS) {
-      const w = LINE_WORDS[t.id];
-      expect(`${w.noun} ${w.rate}`, t.id).toBe(t.unit);
-      expect(`${w.noun} ${w.rate}`).not.toMatch(/\/|wpm|per hundred|per minute/);
+  it("says so when all of them are done, until they next speak", () => {
+    expect(lessonWords(talked(45).life)).toEqual({ title: "All 15 lessons done", line: "The next one starts them again" });
+    expect(lessonWords(talked(46).life).line).toMatch(/, 1 of 9\. See all 15 lessons$/);
+  });
+  it("fits its line on every one of them, and never counts what the record already shows", () => {
+    for (let n = 0; n < 92; n++) {
+      const words = lessonWords(talked(n).life);
+      readsRow(words);
+      expect(`${words.title} ${words.line}`).not.toMatch(/recording|gold|ring\b/);
     }
   });
 });
 
-describe("today's line at the foot", () => {
-  const line = (over: Partial<Challenge>): Challenge => ({
-    trait: "pause",
-    line: 1.8,
-    direction: "higher",
-    value: 0,
-    closed: false,
-    today: null,
-    cleared: { n: 4, of: 5 },
-    week: "2026-10-26",
-    q: 0.3,
-    ...over,
+describe("the day of a recording: the marks in it, beside the marks in the first", () => {
+  const first = said("first", { created_at: at(1), fillers: ums(7) });
+  const line = "7 on day 1. See all 15 lessons";
+  it("says so when there are truly fewer, and what they are", () => {
+    expect(betterWords(said("now", { fillers: ums(4) }), first, true)).toEqual({ title: "4 ums today", line });
+    expect(betterWords(said("now", { fillers: ums(1) }), first, true)).toEqual({ title: "1 um today", line });
+    expect(betterWords(said("now"), first, true)).toEqual({ title: "No ums today", line });
+    /* a "like" among them, in either, and they are not all ums */
+    expect(betterWords(said("now", { fillers: ums(4, "like") }), first, true)?.title).toBe("4 fillers today");
+    expect(betterWords(said("now", { fillers: ums(4) }), said("first", { fillers: ums(7, "like") }), true)?.title).toBe("4 fillers today");
+    readsRow(betterWords(said("now", { fillers: ums(38, "like") }), said("first", { fillers: ums(41, "like") }), false)!);
   });
-
-  it("an open line is the number to beat over what to do, in words", () => {
-    expect(lineFigure(line({}))).toEqual({
-      state: "open",
-      figure: "1.8",
-      rate: "a minute",
-      label: "Today's line: more pauses between sentences",
-      said: "Today's line: over 1.8 pauses between sentences a minute.",
-    });
-    expect(lineFigure(line({ trait: "fillers", direction: "lower", line: 0.9 }))).toMatchObject({
-      figure: "0.9",
-      rate: "in 100 words",
-      label: "Today's line: fewer um or uh",
-    });
-    expect(lineFigure(line({ trait: "repairs", direction: "lower", line: 1.2 })).label).toBe("Today's line: fewer sentence restarts");
-    expect(lineFigure(line({ trait: "range", direction: "higher", line: 62 })).label).toBe(
-      "Today's line: more different words"
-    );
+  it("says last time, not today, when there have been two today", () => {
+    expect(betterWords(said("now", { fillers: ums(4) }), first, false)?.title).toBe("4 ums last time");
   });
-
-  it("a day short of it reads the same; a cleared one shows the number that cleared it, and says so", () => {
-    expect(lineFigure(line({ today: 0.9 }))).toMatchObject({ state: "open", figure: "1.8" });
-    expect(lineFigure(line({ today: 2.6, closed: true, value: 1 }))).toEqual({
-      state: "closed",
-      figure: "2.6",
-      rate: "a minute",
-      label: "Today's line, cleared",
-      said: "Today's line, cleared with 2.6 pauses between sentences a minute.",
-    });
-  });
-
-  it("a line of 1.0 prints 1.0, at the line's precision, never 1", () => {
-    expect(fmtLine(1)).toBe("1.0");
-    expect(fmtLine(0.96)).toBe("1.0");
-    expect(fmtLine(1.84)).toBe("1.8");
-    expect(fmtLine(9.96)).toBe("10.0");
-    expect(fmtLine(145.4)).toBe("145");
-    expect(fmtLine(62)).toBe("62");
-    expect(lineFigure(line({ line: 1 })).figure).toBe("1.0");
-    expect(lineFigure(line({ line: 1, today: 1, closed: true })).figure).toBe("1.0");
-  });
-
-  /* Pace's line is a distance from its zone (progress-2, lib/challenge.ts):
-     never "Over 104". The figure is the zone; the words name the line. */
-  it("a pace line prints the zone and names the line, never over or under one number", () => {
-    const pace = (over: Partial<Challenge>) =>
-      line({ trait: "pace", direction: "band", line: 100, cleared: { n: 3, of: 4 }, ...over });
-    expect(lineFigure(pace({}))).toMatchObject({
-      figure: "130 to 160",
-      rate: "words a minute",
-      label: "Today's line: closer than 100",
-    });
-    expect(lineFigure(pace({ line: 145 })).label).toBe("Today's line: stay inside it");
-    expect(lineFigure(pace({ today: 178, closed: true }))).toMatchObject({ state: "closed", figure: "178" });
-    for (const today of [null, 178, 145, 190]) {
-      const f = lineFigure(pace({ today, closed: today !== null }));
-      expect(`${f.label} ${f.said}`).not.toMatch(/\b(over|under) \d/i);
-      expect(`${f.label} ${f.said}`).not.toMatch(/[\u2013\u2014]/);
-    }
-  });
-
-  it("under three readings it is a dash and what sets it, never a zero", () => {
-    expect(lineFigure(null)).toEqual({
-      state: "none",
-      figure: null,
-      rate: "",
-      label: "Today's line: 3 recordings set it",
-      said: "Today's line: 3 recordings set it.",
-    });
-  });
-
-  it("every label is one line of words, no full stop, no em dash, and starts with the line's name", () => {
-    const all = [
-      lineFigure(null),
-      lineFigure(line({})),
-      lineFigure(line({ today: 2, closed: true })),
-      lineFigure(line({ trait: "pace", direction: "band", line: 100 })),
-    ];
-    for (const f of all) {
-      expect(f.label.startsWith(LINE_NAME)).toBe(true);
-      expect(f.label).not.toMatch(/\.$|\u2014/);
-      expect(f.said).toMatch(/\.$/);
-    }
+  it("says nothing when it is not better, or is only shorter, or is their first", () => {
+    expect(betterWords(said("now", { fillers: ums(7) }), first, true)).toBeNull();
+    expect(betterWords(said("now", { fillers: ums(9) }), first, true)).toBeNull();
+    /* 4 in 20 seconds is more than 7 in a minute */
+    expect(betterWords(said("now", { fillers: ums(4), duration_s: 20 }), first, true)).toBeNull();
+    expect(betterWords(first, first, true)).toBeNull();
+    expect(betterWords(null, first, true)).toBeNull();
+    expect(betterWords(said("now"), null, true)).toBeNull();
+    expect(betterWords(said("now"), said("first", { fillers: [] }), true)).toBeNull();
   });
 });
 
-describe("the longest stretch with no filler at the foot", () => {
-  /** Enough words to score (`measured`). */
-  const SAID =
-    "The best part of my week was a long walk by the river with my sister after work on Friday, talking about nothing much.";
-  const rep = (fillers: number[], duration = 60, transcript = SAID): RepRow =>
-    ({ fillers: fillers.map((t) => ({ word: "um", t })), duration_s: duration, transcript }) as RepRow;
-
-  it("reads the newest scored recording's longest stretch in whole seconds, and says what it is", () => {
-    expect(runFigure([rep([30])])).toEqual({
-      state: "open",
-      figure: "30",
-      rate: "s",
-      label: "Longest with no filler, in your last recording",
-      said: "Longest with no filler, in your last recording: 30 seconds.",
-    });
-    expect(runFigure([rep([50]), rep([20], 65)])).toMatchObject({ figure: "45", label: "Longest with no filler, in your last recording" });
-    expect(runFigure([rep([20]), rep([])])).toMatchObject({ figure: "60", label: "Longest with no filler, a new best" });
+describe("what there is of one skill, over its three lessons", () => {
+  it("is a fact about the recordings, in their own words for the marks", () => {
+    expect(hereWords([said("a", { fillers: ums(9) }), said("b", { fillers: ums(5) }), said("c")], false)).toBe("14 ums in your 3 recordings here.");
+    expect(hereWords([said("a", { fillers: ums(1) }), said("b")], false)).toBe("1 um in your 2 recordings here.");
+    expect(hereWords([said("a", { fillers: ums(2, "like") })], false)).toBe("2 fillers in your one recording here.");
+    expect(hereWords([said("a"), said("b")], false)).toBe("No ums in your 2 recordings here.");
+    expect(hereWords([], false)).toBe("Nothing recorded here yet.");
   });
-
-  it("is named for what it is, apart from You's Clean run badge", () => {
-    expect(RUN_NAME).toBe("Longest with no filler");
-    expect(RUN_NAME).not.toMatch(/run/i);
+  it("says it is this record's, once there are gold ones behind it that it does not count", () => {
+    expect(hereWords([said("a", { fillers: ums(1) }), said("b")], true)).toBe("1 um in your 2 recordings on this record.");
+    expect(hereWords([], true)).toBe("Nothing on this record yet.");
+    for (const gold of [false, true]) for (const n of [0, 1, 9]) reads(hereWords(Array.from({ length: n }, (_, i) => said(`${i}`, { fillers: ums(i) })), gold));
   });
+});
 
-  /* A one-word 8s take read "Clean run 8s, of 8s". */
-  it("skips a take too short to score, and is a dash until one scores", () => {
-    const word = rep([], 8.3, "Hello.");
-    expect(runFigure([rep([30]), word])).toMatchObject({ figure: "30" });
-    expect(runFigure([word])).toMatchObject({ state: "none", figure: null, label: "Longest with no filler: a longer recording sets it" });
-    expect(runFigure([])).toMatchObject({ state: "none", figure: null });
+describe("the days in a row, for somebody who cannot see his tail", () => {
+  it("say whether today is one of them yet", () => {
+    expect(daysWords(11, true)).toBe("11 days in a row");
+    expect(daysWords(11, false)).toBe("11 days in a row, not yet today");
+    expect(daysWords(1, true)).toBe("1 day in a row");
+    /* made and not sent: it counts from when it was made, and nobody is told they have not spoken */
+    expect(daysWords(11, false, true)).toBe("11 days in a row. Today counts once it’s sent");
+    for (const held of [false, true]) for (const today of [false, true]) reads(daysWords(12, today, held));
+  });
+});
+
+describe("a row that opens the lessons", () => {
+  it("says so, whatever else it has to say", () => {
+    for (const w of [spentWords(), frozenWords(1, 1), frozenWords(1, 12), frozenWords(3, 40)]) expect(w.line).toMatch(/\. See all 15 lessons$/);
+    /* but with no network, where what becomes of a recording is worth more than that */
+    expect(offlineWords()).toEqual({ title: "You’re offline", line: "Talk anyway. It sends itself later" });
+    /* and one that opens something else does not */
+    for (const w of [keptWords(14), guestWords(3), bossWords("El Niño"), waitingWords(62, "Not sent yet"), failedWords(true, true)]) expect(w.line).not.toMatch(/lesson/);
+  });
+});
+
+describe("what the row says about anything else", () => {
+  it("a recording that has not been sent: where it is, and what is happening to it", () => {
+    expect(waitingWords(62, "Not sent yet")).toEqual({ title: "1:02 is safe here", line: "Not sent yet" });
+    expect(waitingWords(null, "Not sent yet")).toEqual({ title: "A recording is safe here", line: "Not sent yet" });
+    for (const consent of [false, true]) for (const online of [false, true]) for (const sending of [false, true]) for (const failed of [false, true]) {
+      readsRow(waitingWords(62, heldWords(waitingState({ consent, online, sending, failed })).line));
+    }
+  });
+  it("one they left: that it is here, and until when", () => {
+    expect(keptWords(14)).toEqual({ title: "0:14 is still here", line: "Score it before midnight" });
+    readsRow(keptWords(14));
+  });
+  it("a freeze that covered a day says what still stands, and never what was missed", () => {
+    expect(frozenWords(1, 12)).toEqual({ title: "You had a day off", line: "Still 12 days. See all 15 lessons" });
+    expect(frozenWords(2, 12).title).toBe("You had 2 days off");
+    /* a run of one is not a run */
+    expect(frozenWords(1, 1).line).toBe("It’s covered. See all 15 lessons");
+    for (const w of [frozenWords(1, 1), frozenWords(1, 2), frozenWords(2, 1311)]) readsRow(w);
+  });
+  it("out of scored recordings: the record still presses, and it says what happens then", () => {
+    expect(spentWords()).toEqual({ title: "3 of 3 scored today", line: "More at midnight. See all 15 lessons" });
+    readsRow(spentWords());
+    expect(`${spentWords().title} ${spentWords().line}`).not.toMatch(/premium|upgrade|plan|\$/i);
+  });
+  it("no network, and a read that did not come: what is so, and nothing that its key says", () => {
+    const failed = [true, false].flatMap((online) => [true, false].map((drawn) => failedWords(online, drawn)));
+    for (const w of [offlineWords(), ...failed]) readsRow(w);
+    for (const w of failed) expect(w.line).not.toMatch(/try/i);
+    expect(failedWords(true, false)).toEqual({ title: "Your record didn’t load", line: "Nothing’s lost" });
+    /* what is drawn from last time is not a failure of what is drawn */
+    expect(failedWords(true, true)).toEqual({ title: "This is from last time", line: "The rest didn’t load" });
+  });
+  it("a guest's recordings are only here, said as what would keep them", () => {
+    expect(guestWords(1)).toEqual({ title: "1 recording, only here", line: "Put your name on it to keep it" });
+    expect(guestWords(12)).toEqual({ title: "12 recordings, only here", line: "Put your name on them to keep them" });
+    for (const n of [1, 12, 365]) readsRow(guestWords(n));
+    expect(guestWords(3, "on this phone").title).toBe("3 recordings, only on this phone");
+  });
+  it("the week's boss, on the Monday it opens", () => {
+    expect(bossOpens(NOW)).toBe(true);
+    for (let d = 10; d < 16; d++) expect(bossOpens(new Date(2026, 10, d, 9))).toBe(false);
+    /* the topic, over a line that says what it is: under "Weekly boss" by itself a topic read as the boss's own name (#558) */
+    expect(bossWords("El Niño")).toEqual({ title: "El Niño", line: "Weekly boss. Read it, explain it" });
+    /* two of them are two people's names, with the dash that goes between */
+    for (const t of COLD_TOPICS) readsRow({ ...bossWords(t.title), title: t.title.replace(/(\w)–(\w)/, "$1 and $2") });
+  });
+});
+
+describe("when a gold one was made, on the shelf", () => {
+  it("is its months, and the year once that is not this one", () => {
+    const now = new Date(2026, 10, 9);
+    const w = (a: [number, number], b: [number, number]) => whenOf(new Date(a[0], a[1], 4).toISOString(), new Date(b[0], b[1], 20).toISOString(), now);
+    expect(w([2026, 7], [2026, 7])).toBe("Aug");
+    expect(w([2026, 0], [2026, 1])).toBe("Jan and Feb");
+    expect(w([2026, 0], [2026, 3])).toBe("Jan to Apr");
+    expect(w([2025, 11], [2026, 0])).toBe("Dec and Jan");
+    expect(w([2025, 8], [2025, 10])).toBe("Sep to Nov 2025");
   });
 });
 
@@ -467,17 +312,9 @@ describe("the day turning over", () => {
   });
 });
 
-describe("the greeting", () => {
-  it("greets the first word of the name, and nobody without one", () => {
-    expect(greetingName("Timothy")).toBe("Timothy");
-    expect(greetingName("  Timothy Mota ")).toBe("Timothy");
-    expect(greetingName("")).toBeNull();
-    expect(greetingName("   ")).toBeNull();
-    expect(greetingName(null)).toBeNull();
-  });
-
-  it("the coin takes the initial, or nothing for the neutral glyph", () => {
-    expect(initialOf("timothy")).toBe("T");
+describe("the initial on their picture", () => {
+  it("is the first letter of the name they gave, or nothing for the neutral one", () => {
+    expect(initialOf("mara")).toBe("M");
     expect(initialOf("Émile")).toBe("É");
     expect(initialOf(null)).toBeNull();
   });

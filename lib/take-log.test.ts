@@ -60,7 +60,7 @@ describe("the founder's daily read (#546)", () => {
       "Australia/Melbourne"
     );
     expect(days).toHaveLength(7);
-    expect(days[0]).toMatchObject({ day: "2026-12-02", takes: 2, failed: 1, whisperMs: 3000, totalP90Ms: 9000, audioMin: 2 });
+    expect(days[0]).toMatchObject({ day: "2026-12-02", takes: 2, failed: 1, whisperMs: 3000, audioMin: 2 });
     expect(days[0].tokens).toEqual({ input: 6000, cacheRead: 4000, cacheWrite: 0, output: 800 });
     expect(days[1]).toMatchObject({ day: "2026-12-01", takes: 1 });
     expect(days[6]).toMatchObject({ takes: 0, whisperMs: null, totalMs: null });

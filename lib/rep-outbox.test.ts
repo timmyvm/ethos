@@ -98,7 +98,7 @@ describe("sendWithRetry", () => {
       "fetch",
       vi.fn().mockResolvedValue(jsonResponse(200, { repId: null }))
     );
-    // With a session, an unstored rep is a server-side failure: keep it.
+    // With a session, an unstored recording is a server-side failure: keep it.
     expect((await sendWithRetry(new FormData(), "token")).settled).toBe(false);
     vi.stubGlobal(
       "fetch",
@@ -355,6 +355,12 @@ describe("sendWithRetry and the yes to the AI services", () => {
     const m = new Map<string, string>();
     return { getItem: (k: string) => m.get(k) ?? null, setItem: (k: string, v: string) => void m.set(k, v), removeItem: (k: string) => void m.delete(k) };
   };
+  /** A page's two stores, under both names it has for each. */
+  const stores = () => {
+    const both = { localStorage: memory(), sessionStorage: memory() };
+    vi.stubGlobal("window", both);
+    for (const [name, s] of Object.entries(both)) vi.stubGlobal(name, s);
+  };
   let offAsk: (() => void) | null = null;
   afterEach(() => {
     offAsk?.();
@@ -414,7 +420,7 @@ describe("sendWithRetry and the yes to the AI services", () => {
   });
 
   it("a page that already holds the yes (no session: this device's) sends again once, with its header", async () => {
-    vi.stubGlobal("window", { localStorage: memory(), sessionStorage: memory() });
+    stores();
     window.localStorage.setItem("ethos.aiConsent", "1");
     const fetchMock = vi.fn().mockResolvedValueOnce(refused()).mockResolvedValueOnce(jsonResponse(200, { repId: null }));
     vi.stubGlobal("fetch", fetchMock);
@@ -431,7 +437,7 @@ describe("sendWithRetry and the yes to the AI services", () => {
       forced.push(!!force);
       return force ? "fresh" : "stale";
     };
-    vi.stubGlobal("window", { localStorage: memory(), sessionStorage: memory() });
+    stores();
     window.localStorage.setItem("ethos.aiConsent", "1");
     const fetchMock = vi.fn().mockResolvedValueOnce(refused()).mockResolvedValueOnce(jsonResponse(200, { repId: "r1" }));
     vi.stubGlobal("fetch", fetchMock);

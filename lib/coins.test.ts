@@ -2,12 +2,10 @@ import { describe, expect, it } from "vitest";
 import {
   balance,
   COIN_PER_STREAK_DAY,
-  earnedToday,
-  FIRST_SHOP_ITEM_PRICE,
-  towardFirstItem,
   unpaidDays,
   type CoinRow,
 } from "./coins";
+import { itemById } from "./shop";
 
 function earn(day: string, id = day): CoinRow {
   return {
@@ -75,32 +73,8 @@ describe("what earns a coin", () => {
 });
 
 describe("the price anchor", () => {
-  /**
-   * The whole point of deciding the price before the shop: at one coin
-   * per day, the first item costs about two weeks of practice. If either
-   * constant drifts, the economy silently inflates.
-   */
-  it("keeps the first item at roughly two weeks of practice", () => {
-    expect(FIRST_SHOP_ITEM_PRICE / COIN_PER_STREAK_DAY).toBe(14);
-  });
-
-  it("counts down to it", () => {
-    const t = towardFirstItem(5);
-    expect(t.toGo).toBe(9);
-    expect(t.fraction).toBeCloseTo(5 / 14);
-  });
-
-  it("clamps once you can afford it", () => {
-    const t = towardFirstItem(30);
-    expect(t.toGo).toBe(0);
-    expect(t.fraction).toBe(1);
-  });
-});
-
-describe("today", () => {
-  it("knows whether today already paid", () => {
-    const now = new Date(2026, 7, 11, 20);
-    expect(earnedToday([earn("2026-08-11")], now)).toBe(true);
-    expect(earnedToday([earn("2026-08-10")], now)).toBe(false);
+  /* If either number drifts, everybody's coins are worth something else overnight. */
+  it("keeps a day off at two weeks of speaking", () => {
+    expect(itemById("streak_freeze")!.price / COIN_PER_STREAK_DAY).toBe(14);
   });
 });

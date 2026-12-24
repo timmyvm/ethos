@@ -38,7 +38,7 @@ export interface SubstanceColumns {
 export type SubstanceRow = SubstanceColumns & { transcript?: string | null };
 
 /** What a stored row's substance gives its readers: the count and the ratio. */
-export type StoredSubstance = Pick<Substance, "wordCount" | "distinctRatio">;
+type StoredSubstance = Pick<Substance, "wordCount" | "distinctRatio">;
 
 const count = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
 

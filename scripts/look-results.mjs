@@ -1,0 +1,412 @@
+/**
+ * Everything after a recording, in the live app: the score, what he heard, the groove,
+ * the stripe, the one thing asked, Every number, and a recording opened from the Log.
+ * It records, presses Stop, and walks out to Today, with the answer from the server
+ * standing in for each kind of recording there is. Every screen is a picture, and
+ * every number on it is held against the recording it is about. The record on the last of
+ * them is Today's: it is where it was on the first frame of that page, and does not move.
+ *
+ *   npx next dev -p 3123      (as for scripts/peek.mjs)
+ *   node scripts/look-results.mjs                       every walk, light, 393x852
+ *   node scripts/look-results.mjs day boss guest        some of them
+ *   node scripts/look-results.mjs stored word           every stored recording, every answer to a word
+ *   node scripts/look-results.mjs stored-boss word-keep --theme dark --size 320x568
+ *   node scripts/look-results.mjs day --sheet           with Every number opened on the way
+ *   node scripts/look-results.mjs wait                  the wait, with the server held for half a minute, and off it by its own key
+ *
+ * Pictures and one sheet of them all: --dir (default /tmp/look-results/).
+ * Leaves with 1 when a screen says something its recording does not.
+ */
+import { mkdirSync, readFileSync } from "node:fs";
+import * as C from "./carried.mjs";
+import * as F from "./look-fixtures.mjs";
+import { BASE, LAUNCH, open, phone, playwright, sheet, sleep } from "./phone.mjs";
+
+const argv = process.argv.slice(2);
+const flag = (name, d) => { const i = argv.indexOf(`--${name}`); if (i < 0) return d; const v = argv[i + 1]; if (v === undefined || v.startsWith("--")) { argv.splice(i, 1); return true; } argv.splice(i, 2); return v; };
+const DIR = String(flag("dir", "/tmp/look-results/")).replace(/\/?$/, "/");
+const SIZES = String(flag("size", "393x852")).split(",").map((s) => s.split("x").map(Number));
+const THEMES = String(flag("theme", "light")).split(",");
+const SHEET = !!flag("sheet", false);
+mkdirSync(DIR, { recursive: true });
+
+/* ------------------------------------------------------------ what the server says */
+const A = F.analyzeBody;
+const took = (metrics, rest = {}) => ({ ...A, ...rest, metrics: { ...A.metrics, ...metrics } });
+const ums = (...ts) => ts.map((t) => ({ word: "um", t }));
+const TOO_SHORT = took(
+  { durationS: 9, wpm: 80, fillerCount: 1, fillers: ums(2), pauses: [], stars: 0, repairCount: 0, substance: { wordCount: 12, distinctRatio: 0.9 } },
+  { scorable: false, ethosIndex: null, coach: null, transcript: "So um the thing I would say is that I am not sure yet.", words: [] },
+);
+/* The week's boss, in their words and with their times. `points` is what the fact check tied to each point of the topic, a quote or true, and null for one they missed. */
+const TOPICS_SRC = readFileSync(new URL("../lib/cold-topics.ts", import.meta.url), "utf8");
+const topicOf = (id) => {
+  const it = TOPICS_SRC.slice(TOPICS_SRC.indexOf(`id: "${id}"`));
+  return { title: JSON.parse(it.match(/title: (".*?")/)[1]), truth: JSON.parse(`[${it.slice(it.indexOf("[") + 1, it.indexOf("]")).trim().replace(/,$/, "")}]`) };
+};
+function bossSaid(id, text, points, wrong = [], over = {}) {
+  let t = 0.6;
+  const words = text.split(/\s+/).map((tok) => { const w = { word: tok.replace(/[^\p{L}\p{N}']/gu, ""), start: Math.round(t * 100) / 100, end: Math.round((t + 0.34) * 100) / 100 }; t += 0.4 + (/[.?!]$/.test(tok) ? 1 : /,$/.test(tok) ? 0.25 : 0); return w; });
+  const fillers = words.filter((w) => /^(um|uh|like)$/i.test(w.word)).map((w) => ({ word: w.word.toLowerCase(), t: w.start }));
+  const { truth } = topicOf(id);
+  const covered = points.flatMap((p, i) => (p ? [i] : []));
+  return {
+    path: `/rep?boss=${id}`, lesson: `boss:${id}`, mode: "boss", topic: topicOf(id), covered: covered.length, wrong,
+    body: { ...took({ durationS: Math.round(t), wpm: 138, fillerCount: fillers.length, fillers }, { mode: "boss", transcript: text, words, accuracy: { score: Math.max(0, Math.round((covered.length / truth.length) * 100) - 18 * wrong.filter((w) => !w.hedged).length - 6 * wrong.filter((w) => w.hedged).length), coverage: Math.round((covered.length / truth.length) * 100) / 100, covered, missed: truth.filter((_, i) => !covered.includes(i)), confidentlyWrong: wrong.filter((w) => !w.hedged).length, claims: [...points.flatMap((p, i) => (typeof p === "string" ? [{ quote: p, verdict: "supported", hedged: false, why: "It is in the notes.", point: i }] : [])), ...wrong.map((w) => ({ verdict: "contradicted", hedged: false, point: 1, ...w }))] } }), ...over },
+  };
+}
+const WOODS = "So Bretton Woods was a conference in 1944, um, in New Hampshire, with forty four allied countries. The idea was to stop what happened after the first war. They fixed the exchange rates, and every currency was pegged to gold, I think. And, um, that is where the IMF came from, and the World Bank as well. It worked for about twenty five years, um, and trade grew a lot. Then it fell apart in the thirties. So the part I would remember is that everybody trusted the dollar, and the dollar was the money the world used.";
+const GOLD = { quote: "every currency was pegged to gold", hedged: true, why: "They were pegged to the dollar, and only the dollar to gold." };
+const NINO = "El Niño is when the middle of the Pacific gets warmer than it should, every few years. What happens is the trade winds drop off, um, and all that warm water slides back east, and then the weather goes strange everywhere. It was fishermen in Peru who named it, after the Christ child, because it turns up around Christmas. The opposite is La Niña, um, when it goes cold instead, and the two together are called ENSO. And you can't set your watch by it. It comes every two to seven years, and nobody knows which.";
+const NINO_POINTS = ["the middle of the Pacific gets warmer than it should", "the trade winds drop off, um, and all that warm water slides back east, and then the weather goes strange everywhere", "It was fishermen in Peru who named it, after the Christ child", "The opposite is La Niña, um, when it goes cold instead, and the two together are called ENSO", "It comes every two to seven years"];
+const LAST_BOSS = (index) => [...F.reps, { ...F.reps[F.reps.length - 1], id: "boss-was", client_id: "boss-was", mode: "boss", lesson_id: "boss:crispr", stars: 2, ethos_index: index, created_at: F.dayIso(7, 9), accuracy: { score: 75, coverage: 0.75, covered: [0, 1, 2], missed: [], confidentlyWrong: 0, claims: [] } }];
+const HELD = { v: 1, game: "qa", level: 1, cap: 75, durationS: 62, stoppedBy: "you", lastWord: 61, stars: 2, scorable: true, counted: true, best: 12, cutIns: [{ at: 17.2, line: "Says who?", gap: 1.2, gapFrom: 17.4, gapTo: 18.6, verdict: "held", fillerAt: null, fillerWord: null, cleanAfter: 12, spokeAfter: 43 }] };
+
+const HEAVY = "Some days I want to, um, kill myself and I do not know who to tell about it, so I talk to my phone in the car instead and then I go in.";
+
+/** One recording each: where it is made, what comes back, whose phone it is on. */
+const WALKS = {
+  day: {},
+  best: { body: took({ stars: 3, fillerCount: 2, fillers: ums(12, 44), repairCount: 0 }, { ethosIndex: 905 }) },
+  onestar: { body: took({ stars: 1, fillerCount: 14, fillers: ums(2, 5, 6, 9, 13, 14, 15, 21, 28, 33, 40, 41, 50, 58) }, { ethosIndex: 504 }) },
+  first: { rows: [], body: { ...A, previousIndex: null } },
+  guest: { rows: [], body: { ...A, previousIndex: null }, anonymous: true },
+  short: { body: TOO_SHORT },
+  capped: { body: { ...A, ethosIndex: null, coach: null, judged: { ran: false, unlimited: false, remaining: 0, capped: true } } },
+  uncoached: { body: { ...A, ethosIndex: null, coach: null } },
+  /* every way the week's boss can end: a first, one beaten by its number, by its points, one not, nothing covered, something said as fact that was wrong, too short, no fact check, and one from before a claim named its point */
+  boss: bossSaid("bretton-woods", WOODS, ["a conference in 1944, um, in New Hampshire, with forty four allied countries", null, "that is where the IMF came from, and the World Bank as well", null], [GOLD]),
+  "boss-beaten": { ...bossSaid("el-nino", NINO, [...NINO_POINTS.slice(0, 3), null, NINO_POINTS[4]], [], { ethosIndex: 648 }), rows: LAST_BOSS(621), won: true },
+  "boss-all": { ...bossSaid("el-nino", NINO, NINO_POINTS, [], { ethosIndex: 640 }), rows: LAST_BOSS(700), won: true },
+  "boss-lost": { ...bossSaid("el-nino", NINO, [NINO_POINTS[0], null, null, NINO_POINTS[3], null], [], { ethosIndex: 602 }), rows: LAST_BOSS(621) },
+  "boss-none": { ...bossSaid("gps", "I read about satellites, um, and there are a lot of them up there, and my phone talks to them somehow. I do not really remember how that works, um, but it is in the car and it is in my phone and it is very useful when you are lost.", [null, null, null, null, null], [], { ethosIndex: 480 }), rows: LAST_BOSS(621) },
+  "boss-wrong": { ...bossSaid("bretton-woods", WOODS, ["a conference in 1944, um, in New Hampshire, with forty four allied countries", null, "that is where the IMF came from, and the World Bank as well", null], [GOLD, { quote: "Then it fell apart in the thirties", why: "It ended in 1971, when Nixon stopped changing dollars for gold." }]), rows: LAST_BOSS(700) },
+  "boss-short": { ...bossSaid("el-nino", "It is, um, about the sea getting warm.", [null, null, null, null, null], []), body: { ...TOO_SHORT, mode: "boss" } },
+  "boss-unchecked": { ...bossSaid("el-nino", NINO, [null, null, null, null, null], [], { accuracy: null }), rows: LAST_BOSS(621), unchecked: true, won: true },
+  "boss-older": { ...bossSaid("gps", NINO, [true, true, null, true, true]), rows: LAST_BOSS(700) },
+  game: { path: "/rep?game=qa&level=1", lesson: "game:qa:q1", body: { ...A, round: HELD, xp: 10, xpMultiplier: 1 } },
+  /* the last of a lesson's three, and the forty-fifth of a record */
+  lesson: { rows: F.lifeRows(11), path: "/rep?lesson=the-landing&q=3", lesson: "lesson:the-landing:3" },
+  gold: { rows: F.lifeRows(44), path: "/rep?lesson=second-pass&q=3", lesson: "lesson:second-pass:3" },
+  /* a day like any other, but for how many of them there are now: a week, a hundred, and the first after four with nothing */
+  week: { rows: F.lifeRows(6, "yesterday"), days: 7 },
+  hundred: { rows: F.lifeRows(115, "yesterday"), days: 100 },
+  back: { rows: F.lifeRows(12, "4"), days: 1 },
+  tester: { tester: true },
+  /* filmed: a headless browser has no pose model, so what the camera made of it is handed over */
+  video: { camera: true, premium: true },
+  filmed: { camera: true },
+  /* three stars and a best, a slip off nothing: and none of it is said */
+  support: { body: took({ stars: 3, fillerCount: 2, fillers: ums(12, 44), repairCount: 0 }, { ethosIndex: 905, transcript: HEAVY }) },
+  /* the reminder, on a phone that says yes, one that says no, and one whose answer never reaches the server */
+  remind: { rows: F.lifeRows(3), phone: "granted" },
+  refused: { rows: F.lifeRows(3), phone: "denied" },
+  unsaved: { rows: F.lifeRows(3), phone: "granted", push: 502 },
+};
+
+/* --------------------------------------------------------------- stored recordings */
+const VOICE = Array.from({ length: 48 }, (_, i) => (i % 13 === 7 ? 0 : 35 + Math.round(60 * Math.abs(Math.sin(i * 0.9)))));
+const rowOf = (body, o = {}) => ({
+  id: "rep-live", client_id: null, lesson_id: "lesson:the-cold-open:1", created_at: new Date().toISOString(), duration_s: body.metrics.durationS, transcript: body.transcript, words: body.words, wpm: body.metrics.wpm,
+  filler_count: body.metrics.fillerCount, fillers: body.metrics.fillers, pauses: body.metrics.pauses, stars: body.metrics.stars, ethos_index: body.ethosIndex, dimensions: { tier1: A.tier1, tier2: body.coach?.dimensions ?? null, anchors: A.anchors, ...(body.judged?.capped ? { capped: true } : null) },
+  scorable: body.scorable !== false, mode: "daily", mods: [], xp_multiplier: 1, focus: body.coach?.focus ?? null, strength: body.coach?.strength ?? null, supply: body.coach?.supply ?? null, audio_path: null, accuracy: body.accuracy ?? null, capture_mode: "voice", round: body.round ?? null,
+  delivery_metrics: null, delivery_moments: [], presence_score: null, boss_topic_id: null, voice: VOICE, ...o,
+});
+const KEPT = { created_at: "2026-12-19T07:12:00Z", lesson_id: "lesson:the-landing:2", audio_path: "reps/x.webm" };
+const CAMERA = { capture_mode: "voice_video", presence_score: 720, delivery_metrics: { presence_score: 720, gesture_rate: 6.4, posture_drift: 0.12, eye_line_pct: 82, head_stability: 0.9 }, delivery_moments: [{ t: 12, note: "0:12, looked down for 3 seconds", kind: "x" }] };
+const STORED = {
+  coached: rowOf(A, { ...KEPT, id: "s-coached" }),
+  uncoached: rowOf(WALKS.uncoached.body, { ...KEPT, id: "s-uncoached", audio_path: null }),
+  capped: rowOf(WALKS.capped.body, { ...KEPT, id: "s-capped" }),
+  short: rowOf(TOO_SHORT, { ...KEPT, id: "s-short", words: null }),
+  best: rowOf(took({ stars: 3, fillerCount: 0, fillers: [] }, { ethosIndex: 971 }), { ...KEPT, id: "s-best" }),
+  boss: rowOf(WALKS.boss.body, { ...KEPT, id: "s-boss", lesson_id: "boss:bretton-woods", mode: "boss", xp_multiplier: 1.5 }),
+  /* and one that was beaten: every point of it */
+  "boss-won": rowOf(WALKS["boss-all"].body, { ...KEPT, id: "s-boss-won", lesson_id: "boss:el-nino", mode: "boss", xp_multiplier: 1.5 }),
+  video: rowOf(A, { ...KEPT, ...CAMERA, id: "s-video" }),
+  camera: rowOf(A, { ...KEPT, ...CAMERA, id: "s-camera" }),
+  /* the file is there and will not play */
+  broken: rowOf(A, { ...KEPT, id: "s-broken" }),
+  loading: null, failed: null, missing: null, deleted: rowOf(A, { ...KEPT, id: "s-deleted" }),
+  /* words the support line comes up for (#562), opened from the Log on another day */
+  support: rowOf(WALKS.support.body, { ...KEPT, id: "s-support" }),
+};
+
+/** What the server says about a word (lib/words.ts), and what became of saving it. */
+const swap = { v: 2, verdict: "swap", replaces: "mistake", alternatives: ["slip", "trap", "wrong turn"], note: "", source: "model" };
+const WORDS = { swap, small: swap, saved: swap, unsaved: swap, phrase: { ...swap, replaces: "the mistake people make", alternatives: ["where most people go wrong", "the usual trap"] }, keep: { ...swap, verdict: "keep", alternatives: [], note: "The plain word is the clearest one here." }, loading: "slow", failed: 500, offline: "off" };
+
+/**
+ * Record, a few seconds, Stop, and the wait is there. A dev server builds a page as it is asked for, and
+ * one that builds something else while this is open has it fetch itself again: when that fails the page
+ * draws nothing more until it has been loaded afresh, and Stop looks dead. Then it is opened again, with
+ * the recordings there were.
+ */
+async function recorded(page, path = "/rep?lesson=the-cold-open&q=1", said) {
+  const rows = F.repsMode.rows, extra = [...F.extraReps];
+  for (let i = 0; ; i++) {
+    try {
+      await open(page, path, said);
+      await page.waitForSelector("[data-record=start]", { timeout: 20_000 });
+      for (let k = 0; k < 9 && !(await page.$("[data-record=stop]")); k++) { await page.evaluate(() => document.querySelector("[data-record=start]")?.click()); await sleep(900); }
+      await page.waitForSelector("[data-record=stop]", { timeout: 6000 });
+      await sleep(3200);
+      await page.evaluate(() => document.querySelector("[data-record=stop]").click());
+      await page.waitForSelector("[data-scoring-wait], [data-results]", { timeout: 6000 });
+      return;
+    } catch (e) { if (i === 2) throw e; said.length = 0; F.repsMode.rows = rows; F.extraReps.splice(0, Infinity, ...extra); await sleep(3000); }
+  }
+}
+
+const all = { ...Object.fromEntries(Object.keys(WALKS).map((k) => [k, "walk"])), "wait-plain": "wait", "wait-support": "wait", ...Object.fromEntries(Object.keys(STORED).map((k) => [`stored-${k}`, "stored"])), ...Object.fromEntries(Object.keys(WORDS).map((k) => [`word-${k}`, "word"])) };
+const asked = argv.flatMap((a) => (all[a] ? [a] : Object.keys(all).filter((k) => k.startsWith(`${a}-`))));
+const scenes = argv.length ? asked : Object.keys(WALKS);
+if (!scenes.length) { console.log(`Nothing called ${argv.join(", ")}. There is ${Object.keys(all).join(" ")}`); process.exit(1); }
+
+/* -------------------------------------------------------------------- the camera */
+const { chromium } = await playwright();
+const browser = await chromium.launch(LAUNCH);
+const shots = [];
+const wrong = [];
+
+/** A 62 second recording to play. */
+function sound() {
+  const sr = 8000, n = sr * 62, buf = Buffer.alloc(44 + n * 2);
+  buf.write("RIFF", 0); buf.writeUInt32LE(36 + n * 2, 4); buf.write("WAVEfmt ", 8); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22); buf.writeUInt32LE(sr, 24); buf.writeUInt32LE(sr * 2, 28); buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34); buf.write("data", 36); buf.writeUInt32LE(n * 2, 40);
+  return buf;
+}
+/** A phone that can be knocked on, and what it says when it is asked. */
+function pushing(answer) {
+  window.process = { env: { NEXT_PUBLIC_VAPID_PUBLIC_KEY: "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U" } };
+  let perm = "default";
+  Object.defineProperty(Notification, "permission", { get: () => perm, configurable: true });
+  Notification.requestPermission = async () => (perm = answer);
+  const held = { endpoint: "https://push.look/phone", toJSON: () => ({ endpoint: "https://push.look/phone", keys: { p256dh: "k", auth: "a" } }), unsubscribe: async () => true };
+  const reg = { pushManager: { subscribe: async () => { perm = answer; if (perm !== "granted") throw new DOMException("Permission denied", "NotAllowedError"); return held; }, getSubscription: async () => null }, getNotifications: async () => [], showNotification: async () => {} };
+  try { Object.defineProperty(navigator.serviceWorker, "ready", { get: () => Promise.resolve(reg), configurable: true }); navigator.serviceWorker.register = async () => reg; } catch {}
+}
+/** What a screen says, as somebody looking at it would read it. */
+const READ = () => {
+  const seen = (e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && getComputedStyle(e).visibility !== "hidden"; };
+  const text = (s) => [...document.querySelectorAll(s)].filter(seen).map((e) => e.innerText.replace(/\s+/g, " ").trim()).join(" ");
+  const flow = document.querySelector("[data-results]");
+  const W = document.documentElement.clientWidth;
+  return {
+    step: flow?.dataset.step ?? null, path: location.pathname,
+    keys: [...document.querySelectorAll(".flow .shelf .key")].filter(seen).map((k) => ({ says: k.innerText.trim(), tone: k.dataset.tone ?? "go", off: k.getAttribute("aria-disabled") === "true" })),
+    said: flow?.querySelector("[data-glance] [role=status]")?.textContent ?? "",
+    stars: document.querySelectorAll("[data-star-goals] .lit").length, met: document.querySelectorAll('[data-star-goal="met"]').length,
+    pins: document.querySelectorAll("[data-glance] .line [data-um]").length, numbers: [...document.querySelectorAll("[data-glance] .line [data-um] > b")].map((b) => b.textContent),
+    line: document.querySelector("[data-heard] h1")?.textContent ?? "", plays: [...document.querySelectorAll("[data-heard] .flat .key.hear")].map((k) => k.getAttribute("aria-label")),
+    points: { head: [...(document.querySelector("[data-points] h1")?.childNodes ?? [])].filter((e) => !e.classList?.contains("sr-only")).map((e) => e.textContent).join(""), rows: [...document.querySelectorAll("[data-points] .points > li")].map((li) => ({ up: li.dataset.up !== undefined, says: li.querySelector("span:not(.sr-only)")?.textContent.replace(/^(Covered|Missed): /, "") ?? "", seen: !li.querySelector(".invisible") })) },
+    wrongs: [...document.querySelectorAll("[data-wrong] > div")].map((e) => e.innerText.replace(/\s+/g, " ")), under: text("[data-glance] .score-under"), more: text("[data-glance-more]"), gold: /--cut-gold/.test(document.querySelector(".rc-new")?.getAttribute("style") ?? ""),
+    groove: document.querySelector("[data-groove] ~ .rc-deck [role=img], .rc-deck [aria-label]")?.getAttribute("aria-label") ?? "", note: text("[data-groove]"),
+    days: (document.querySelector("[data-results][data-step=stripe] h1")?.textContent ?? document.querySelector("[data-results][data-step=stripe] .huge")?.textContent ?? "").match(/\d+/)?.[0] ?? null,
+    scrolls: document.scrollingElement.scrollHeight > innerHeight + 1,
+    wide: [...document.querySelectorAll(".flow *, main *")].some((e) => { const r = e.getBoundingClientRect(); if (!r.width || r.right <= W + 1.5) return false; for (let p = e.parentElement; p; p = p.parentElement) if (/hidden|auto|scroll|clip/.test(getComputedStyle(p).overflowX)) return false; return true; }),
+  };
+};
+const ASKS = ["name", "save", "reminder", "since"];
+
+async function walk(name, { w, h, theme, at }) {
+  const s = WALKS[name];
+  const body = { ...A, ...(s.body ?? null), repId: "rep-live" };
+  F.repsMode.rows = s.rows ?? null; F.extraReps.length = 0; F.testerMode.tester = !!s.tester; F.testerMode.answers.length = 0;
+  F.session.user.is_anonymous = !!s.anonymous;
+  /* somebody who has been asked for an account already is never asked again, so whoever is asked here has not been */
+  const { context, page, said } = await phone(browser, { w, h, theme, scale: 1.5 });
+  /* somebody else's edit is not sent to the page: it dropped what was on it, half way through a walk */
+  await context.routeWebSocket(/webpack-hmr/, () => {});
+  await C.holdable(context);
+  if (s.anonymous || !s.rows?.length) await context.addInitScript(() => { localStorage.removeItem("ethos.gates.rep1"); localStorage.removeItem("ethos.gates.streak"); });
+  if (s.phone) await context.addInitScript(pushing, s.phone);
+  if (s.camera) await context.addInitScript(() => { globalThis.__ethosLookPresence = { scorable: true, metrics: { presenceScore: 720, gestureRate: 6.4, postureDrift: 0.12, headStability: 0.9, eyeLinePct: 82, headLift: null, neckGap: null }, moments: [{ t: 12, note: "0:12, looked down for 3 seconds" }] }; });
+  if (s.premium) F.profile.premium = true;
+  await context.route("**/api/tester/collect", F.collectRoute);
+  await context.route("**/api/push", (r) => r.fulfill(F.json(s.push ? { error: "no" } : { ok: true }, s.push ?? 200)));
+  await context.route("**/api/analyze", async (r) => { await sleep(500); if (!F.extraReps.length) { const row = rowOf(body, { lesson_id: s.lesson ?? "lesson:the-cold-open:1", mode: s.mode ?? "daily" }); if (F.repsMode.rows) F.repsMode.rows = [...F.repsMode.rows, row]; else F.extraReps.push(row); } await r.fulfill(F.json(body)); });
+  const shot = async (n) => { const file = `${DIR}${name}-${w}-${theme}-${String(shots.length).padStart(3, "0")}-${n}.png`; await page.screenshot({ path: file }); shots.push({ file, name: `${at} ${n}` }); };
+  const hold = (ok, what) => { if (!ok) wrong.push(`${at}: ${what}`); };
+  try {
+    await recorded(page, s.path, said);
+    await page.waitForSelector("[data-results]", { timeout: 30_000 });
+    if (name === "support") {
+      await page.waitForSelector("[data-look=support-sheet]", { timeout: 5000 }); await sleep(900); await shot("support");
+      hold(!(await page.$("[data-glance]")), "something is counted under the support line");
+      await page.locator("[data-look=support-sheet] .key").last().click(); await sleep(700);
+    }
+    const seen = [], asks = new Set();
+    /* a screen, and what the one that asks about a reminder has been told */
+    const mark = () => page.evaluate(() => { const r = document.querySelector("[data-results]"); return r ? `${r.dataset.step} ${document.querySelector("[data-reminder-ask]")?.dataset.reminderAsk ?? ""}`.trim() : null; });
+    for (let i = 0; i < 11; i++) {
+      const was = await mark();
+      if (!was) { if (await page.$("[data-record]")) throw new Error("the page was opened again under it (a dev server that built something): run this one again"); break; }
+      const [step, told] = was.split(" ");
+      seen.push(step);
+      /* the boss's points, half way through him going through them */
+      if (step === "points") { await sleep(2300); await shot("points going"); }
+      /* a tap brings all of it, and the way on is the last to come */
+      await sleep(700); await page.mouse.click(w / 2, 14);
+      await page.waitForFunction(() => { const k = [...document.querySelectorAll(".flow .shelf .key")][0]; return !k || k.getAttribute("aria-disabled") !== "true"; }, null, { timeout: 9000 }).catch(() => hold(false, `${step}: the key never came on`));
+      await sleep(1100);
+      const is = await page.evaluate(READ);
+      await shot(told && told !== "ask" ? `${step} ${told}` : step);
+      hold(name !== "support" || step !== "heard", "words like those are read back to them");
+      if (ASKS.includes(step) && !["saved", "failed", "denied"].includes(told)) asks.add(step);
+      hold(!is.wide, `${step}: wider than the phone`); hold(!is.scrolls, `${step}: the page itself scrolls`);
+      hold(is.keys.filter((k) => ["go", "royal"].includes(k.tone)).length <= 1, `${step}: more than one key in colour (${is.keys.map((k) => k.says).join(", ")})`);
+      if (step === "points") {
+        const { head, rows } = is.points, { truth } = s.topic, quotes = new Map(body.accuracy.claims.filter((c) => c.verdict === "supported").map((c) => [c.point, c.quote]));
+        hold(rows.length === truth.length && rows.every((r) => r.seen), `${rows.filter((r) => r.seen).length} of ${truth.length} points said`);
+        hold(rows.filter((r) => r.up).length === s.covered && head === (s.covered === truth.length ? `All ${truth.length} points` : s.covered ? `${s.covered} of ${truth.length} points` : `None of the ${truth.length} points`), `${rows.filter((r) => r.up).length} standing under “${head}”`);
+        const plain = (x) => x.replace(/[^\p{L}\p{N} ]/gu, "").replace(/\s+/g, " ").trim();
+        rows.forEach((r, i) => { const want = body.accuracy.covered.includes(i) ? (quotes.get(i) ?? truth[i]) : truth[i]; hold(plain(want).startsWith(plain(r.says)), `point ${i + 1} says “${r.says}”`); });
+      }
+      if (step === "heard" && s.topic && !s.unchecked) hold(is.wrongs.length === s.wrong.length && s.wrong.every((x, i) => is.wrongs[i].includes(x.quote.slice(0, 20)) && is.wrongs[i].includes(x.why.slice(0, 20))), `what was wrong reads “${is.wrongs.join(" / ")}”`);
+      if (step === "groove" && s.topic) hold(is.gold === !!s.won, `its groove is ${is.gold ? "gold" : "not gold"}`);
+      if (step === "score" && s.topic && body.scorable !== false) { hold((is.under === "Boss beaten") === !!s.won, `under the number: “${is.under}”`); hold(/couldn’t check the points/.test(is.more) === !!s.unchecked, `and “${is.more}”`); }
+      if (step === "score") {
+        const scored = body.scorable !== false, quiet = name === "support"; const m = body.metrics;
+        hold(is.stars === (scored && !quiet ? m.stars : 0) && is.met === is.stars, `${is.stars} stars lit and ${is.met} goals met, of ${m.stars}`);
+        hold(is.pins === (quiet ? 0 : m.fillerCount) || !scored, `${is.pins} marks on the line for ${m.fillerCount} fillers`);
+        /* a number on every one of them, or one number, which is how many there are */
+        hold(!scored || quiet || !m.fillerCount || (is.numbers.length === m.fillerCount && is.numbers.every((x, i) => x === String(i + 1))) || (is.numbers.length === 1 && is.numbers[0] === String(m.fillerCount)), `the line is numbered ${is.numbers.join(", ")} for ${m.fillerCount} fillers`);
+        hold(!scored ? is.said.startsWith(`${m.substance.wordCount} words`) : body.ethosIndex === null ? !/Your Ethos number, \d/.test(is.said) : is.said.includes(`Your Ethos number, ${body.ethosIndex} of 1000`), `the score says “${is.said}”`);
+        if ((SHEET || s.camera) && scored && !quiet) { await page.locator("[data-glance-door]").click(); await sleep(900); await shot("every number"); if (s.camera) { await page.locator("[data-presence]").scrollIntoViewIfNeeded(); await sleep(300); await shot("what the camera saw"); hold((await page.locator("[data-presence]").innerText()).includes("720") === !!s.premium, s.premium ? "the camera's number is missing" : "the camera's number is given away"); } hold((await page.locator('[data-row="fillers"] .num > b').innerText()) === String(m.fillerCount), "the sheet counts other fillers"); await page.locator("[data-look=sheet-done]").click(); await sleep(600); }
+      }
+      if (step === "heard") { const times = [...body.metrics.fillers, ...body.metrics.pauses, ...(body.words ?? []).map((x) => ({ t: x.start }))].map((x) => `${Math.floor(x.t / 60)}:${String(Math.floor(x.t % 60)).padStart(2, "0")}`); hold(is.plays.every((p) => /from the start|cut in/.test(p) || times.some((t) => p.includes(t))), `plays a second nothing was counted at (${is.plays.join(", ")})`); }
+      if (step === "groove") { const n = (F.repsMode.rows ?? [...F.reps, ...F.extraReps]).filter((r) => r.scorable !== false).length; hold(is.groove.includes(`Recording ${n},`), `“${is.groove}” for ${n} recordings`); }
+      /* The orange key is the way on. Another recording is only ever on it where that is what they are in the middle of (lib/way-on.ts). */
+      if (["score", "heard", "groove"].includes(step)) hold(body.scorable === false || (is.keys[0]?.says === "Continue" && is.keys[0].tone === "go"), `${step}: the orange key says “${is.keys[0]?.says}”`);
+      if (name === "support") hold(is.keys.length === 1, `${step}: asks for more than the way home (${is.keys.map((k) => k.says).join(", ")})`);
+      if (step === "stripe" && s.days) hold(is.days === String(s.days), `day ${is.days} of ${s.days}`);
+      /* from the last press on it until the next page is there, it is the stripe or what comes after it, and never a record they have already seen (on the way to Today the record is what comes after it, lib/result-steps.ts HOME) */
+      if (step === "stripe" && seen.includes("groove")) await page.evaluate(() => { window.__back = null; const look = () => { if (document.querySelector("[data-results] [data-groove]")) window.__back = "the record came back after the stripe"; if (location.pathname.startsWith("/rep")) requestAnimationFrame(look); }; look(); });
+      /* yes to the reminder, once; everything else is left the quiet way, where there is one */
+      const leave = is.keys.findIndex((k) => /^(Done for|Not now|Later|Skip)/.test(k.says));
+      const last = step === "groove" ? (await C.hold(page), await C.drawn(page)) : null;
+      await page.locator(".flow .shelf .key").nth(step === "reminder" && told === "ask" ? 0 : Math.max(leave, 0)).click({ timeout: 5000 }).catch(() => hold(false, `${step}: could not go on`));
+      /* home from the record: the same one, in the same place, seen once (components/press/carry.ts). Half a minute at the most, as below */
+      if (last && (await page.waitForFunction((step) => window.__carried || document.querySelector("[data-results]")?.dataset.step !== step, step, { timeout: 33_000 }).then(() => page.evaluate(() => window.__carried), () => false))) {
+        for (const ms of [0, 90, 200]) {
+          await C.at(page, ms); const now = await C.drawn(page), by = C.apart(last.record[0]?.box, now.record[0]?.box);
+          hold(now.record.length === 1 && by < 1, `${ms} ms into Today there ${now.record.length === 1 ? "is one record" : `are ${now.record.length} records`}, ${by} px from where it was`);
+          await shot(`home ${ms} ms`);
+        }
+      }
+      if (last) await C.letGo(page).catch(() => {});
+      /* a dev server can take half a minute to build the page they are going to, and until it is there this one stays */
+      for (let k = 0; k < 110; k++) { await sleep(300); const now = await mark(); if (now !== was && !/saving/.test(now ?? "")) break; }
+      const back = await page.evaluate(() => window.__back ?? null).catch(() => null); hold(!back, back);
+    }
+    hold(asks.size <= 1, `${[...asks].join(" and ")} asked on the way out`);
+    if (name === "support") hold(seen.join() === "score,groove", `after the support line: ${seen.join(", ")}`);
+    if (s.topic) { const scored = body.scorable !== false; hold(seen.includes("points") === (scored && !s.unchecked) && seen.includes("heard") === (scored && (!!s.unchecked || s.wrong.length > 0)), `after a boss: ${seen.join(", ")}`); }
+    await sleep(700); hold(!(await page.$("[data-results]")), "never got home");
+  } catch (e) { hold(false, e.message.split("\n")[0]); await shot("stuck").catch(() => {}); }
+  for (const x of new Set(said)) if (!(s.push && /api\/push/.test(x))) wrong.push(`${at}: ${x}`);
+  await context.close();
+}
+
+/**
+ * The wait: the server has the recording and its words, and is not heard from again. It
+ * is never still, it never counts the ums, and once the recording is safe there is a way
+ * off it, which goes. Words the support line comes up for bring it up here.
+ */
+async function wait(name, { w, h, theme, at }) {
+  F.repsMode.rows = null; F.extraReps.length = 0; F.testerMode.tester = false; F.session.user.is_anonymous = false;
+  const { context, page, said } = await phone(browser, { w, h, theme, scale: 1.5 });
+  const heavy = name === "wait-support";
+  const shot = async (n) => { const file = `${DIR}${name}-${w}-${theme}-${String(shots.length).padStart(3, "0")}-${n}.png`; await page.screenshot({ path: file }); shots.push({ file, name: `${at} ${n}` }); };
+  const hold = (ok, what) => { if (!ok) wrong.push(`${at}: ${what}`); };
+  const m = A.metrics;
+  const early = { durationS: m.durationS, transcript: heavy ? HEAVY : A.transcript, words: heavy ? [] : A.words, wordCount: m.wordCount ?? m.substance?.wordCount ?? 121, wpm: m.wpm, fillerCount: m.fillerCount, fillers: m.fillers, scorable: true, reads: true };
+  await context.addInitScript((early) => {
+    const real = window.fetch.bind(window), enc = new TextEncoder();
+    window.fetch = (input, init) => (/\/api\/analyze\b/.test(typeof input === "string" ? input : (input.url ?? input.href)) ? Promise.resolve(new Response(new ReadableStream({ start(c) { [{ stage: "received" }, { stage: "transcribing" }].forEach((l) => c.enqueue(enc.encode(`${JSON.stringify(l)}\n`))); setTimeout(() => c.enqueue(enc.encode(`${JSON.stringify({ stage: "measured", early })}\n`)), 2500); } }), { status: 200, headers: { "Content-Type": "application/x-ndjson" } })) : real(input, init));
+  }, early);
+  const look = () => page.evaluate(async () => {
+    const hair = document.querySelector(".reads"), left = () => (hair?.isConnected ? hair.getBoundingClientRect().left : 0), from = left();
+    await new Promise((r) => setTimeout(r, 1300));
+    const shown = (e) => { const r = e.getBoundingClientRect(); return r.width > 1 && r.height > 0 && getComputedStyle(e).visibility !== "hidden"; };
+    return { moved: Math.abs(left() - from) > 2, says: [...document.querySelectorAll(".wait-says p")].filter(shown).map((p) => p.innerText.trim()).join(" "), out: [...document.querySelectorAll(".flow .shelf .key")].filter(shown).map((k) => k.innerText.trim()), marked: document.querySelectorAll(".wait-words [data-caught], .wait-words .um").length, words: document.querySelector(".wait-words p")?.innerText ?? "" };
+  });
+  try {
+    await recorded(page, undefined, said);
+    const t0 = Date.now(), until = async (s) => { while (Date.now() - t0 < s * 1000) await sleep(80); };
+    if (heavy) {
+      await page.waitForSelector("[data-look=support-sheet]", { timeout: 9000 }).catch(() => hold(false, "the support line waits for the score")); await sleep(900); await shot("support");
+      hold(!(await page.$(".wait-words p")), "words like those are shown back to them");
+      await page.locator("[data-look=support-sheet] .key").last().click(); await sleep(700);
+    }
+    const lines = [];
+    for (const s of [7, 15, 20, 25, 29]) { await until(s); const is = await look(); lines.push(is.says); if (s !== 25) await shot(`${s}s`); hold(is.moved, `stands still at ${s} s`); hold(!is.marked && !/\d+ (um|filler)s?\b/.test(is.says), `the ums are counted at ${s} s (${is.says})`); hold(heavy ? !is.words : is.words.length > 40, `${heavy ? "" : "none of "}their words at ${s} s`); hold(s < 12 || (is.out.length === 1 && /Today/.test(is.out[0])), `no way off it at ${s} s (${is.out.join(", ")})`); }
+    hold(new Set(lines).size === lines.length, `says the same thing twice (${lines.join(" | ")})`);
+    await page.locator(".flow .shelf .key").last().click();
+    hold(await page.waitForFunction(() => location.pathname === "/", null, { timeout: 25_000 }).then(() => true, () => false), "its way off goes nowhere");
+  } catch (e) { hold(false, e.message.split("\n")[0]); await shot("stuck").catch(() => {}); }
+  for (const x of new Set(said)) wrong.push(`${at}: ${x}`);
+  await context.close();
+}
+
+/** A recording opened from the Log, and a word pressed in it. */
+async function stored(name, { w, h, theme, at }) {
+  const [kind, which] = [name.split("-")[0], name.slice(name.indexOf("-") + 1)];
+  F.repsMode.rows = null; F.testerMode.tester = false; F.session.user.is_anonymous = false; F.extraReps.length = 0; F.savedWordsMode.rows = [];
+  const row = kind === "word" ? STORED.coached : STORED[which];
+  if (row) F.extraReps.push(row);
+  F.resetPlan();
+  const { context, page, said } = await phone(browser, { w, h, theme, scale: 1.5 });
+  if (which === "video") F.profile.premium = true;
+  const shot = async (n, fullPage = false) => { const file = `${DIR}${name}-${w}-${theme}-${String(shots.length).padStart(3, "0")}-${n}.png`; await page.screenshot({ path: file, fullPage }); shots.push({ file, name: `${at} ${n}` }); };
+  const hold = (ok, what) => { if (!ok) wrong.push(`${at}: ${what}`); };
+  const wav = sound();
+  await context.route("**/api/audio**", (r) => (/\/sound$/.test(r.request().url()) ? r.fulfill({ body: which === "broken" ? "not a sound" : wav, contentType: "audio/wav" }) : r.fulfill(F.json({ url: `${BASE}/api/audio/sound` }))));
+  await context.route("**/api/recordings/**", (r) => r.fulfill(F.json({ ok: true })));
+  if (which === "failed" && kind === "stored") await context.route("**/rest/v1/reps**", (r) => r.abort());
+  if (which === "loading" && kind === "stored") await context.route("**/rest/v1/reps**", async (r) => { await sleep(15_000); await r.abort().catch(() => {}); });
+  if (kind === "word") {
+    const answer = WORDS[which];
+    await context.route("**/api/words", async (r) => { if (answer === "slow") { await sleep(15_000); return r.abort().catch(() => {}); } if (answer === "off") return r.abort(); return r.fulfill(typeof answer === "number" ? F.json({}, answer) : F.json(answer)); });
+    if (which === "unsaved") await context.route("**/rest/v1/saved_words**", (r) => (r.request().method() === "POST" ? r.abort() : r.fallback()));
+  }
+  try {
+    const there = which === "loading" && kind === "stored" ? ".skeleton" : which === "failed" && kind === "stored" ? "main [role=alert]" : which === "missing" ? "[data-missing]" : "[data-stored]";
+    for (let i = 0; ; i++) {
+      try { await page.goto(`${BASE}/rep/${row?.id ?? (which === "missing" ? "nope" : "rep-22")}`, { waitUntil: "domcontentloaded" }); await page.waitForSelector(there, { timeout: 15_000 }); break; } catch (e) { if (i === 2) throw e; said.length = 0; await sleep(3000); }
+    }
+    await sleep(1300);
+    if (which === "support" && kind === "stored") {
+      hold(!!(await page.$("[data-look=support-sheet]")), "the support line never comes up"); await shot("sheet"); await page.locator("[data-look=support-sheet] .key").last().click(); await sleep(700);
+      const is = await page.evaluate(() => { const d = document.querySelector("[data-stored]"); return { won: d.querySelectorAll(".stars, [data-star], [data-um]").length, again: d.querySelectorAll('a[href^="/lessons/"]').length, says: d.innerText.replace(/\s+/g, " ") }; });
+      hold(!is.won, "stars or ums are counted at them"); hold(!is.again, "the practice is offered to them again"); hold(!/best yet|over your usual|under your usual|next star|slips?\b|Match|How it came across/i.test(is.says), `it is marked (${is.says.slice(0, 160)})`);
+    }
+    const wide = (await page.evaluate(READ)).wide;
+    hold(!wide, "wider than the phone");
+    if (kind === "stored") await shot(which, !!row);
+    if (row && kind === "stored") {
+      const says = await page.evaluate(() => ({ number: document.querySelector("[data-stored]").innerText, fillers: document.querySelector('[data-row="fillers"] .num > b')?.innerText }));
+      if (row.ethos_index !== null) hold(says.number.includes(String(row.ethos_index)), `never says ${row.ethos_index}`);
+      if (row.scorable) hold(says.fillers === String(row.filler_count), `says ${says.fillers} fillers of ${row.filler_count}`);
+    }
+    if (which === "broken") hold((await page.locator("[data-player] [role=alert]").count()) === 1 && (await page.locator("[data-player] .key").count()) === 0, "a sound that will not play has a key that does nothing");
+    if (which === "deleted") {
+      await page.locator("[data-delete]").scrollIntoViewIfNeeded(); await page.locator("[data-delete]").click(); await sleep(600); await shot("asked");
+      const yes = page.locator("[role=dialog] .key, [role=alertdialog] .key").first(); if (await yes.count()) { await yes.click(); await sleep(900); await shot("deleted"); }
+      hold(!!(await page.$("[data-deleted]")), "nothing says it is gone");
+    }
+    if (kind === "word") {
+      await page.locator(`.words .tw[data-word-key=${which === "small" ? "the" : "mistake"}]`).first().click(); await page.waitForSelector("[role=dialog]", { timeout: 6000 }); await sleep(1100); await shot(which);
+      if (["saved", "unsaved"].includes(which)) { await page.locator("[role=dialog] [aria-pressed=false]").first().click(); await sleep(900); await shot(`${which} pressed`); hold(which === "saved" ? (await page.locator("[role=dialog] [aria-pressed=true]").count()) === 1 : (await page.locator("[role=dialog] [role=alert]").count()) === 1, `a save that ${which === "saved" ? "worked does not say so" : "failed does not say so"}`); }
+    }
+  } catch (e) { hold(false, e.message.split("\n")[0]); await shot("stuck").catch(() => {}); }
+  for (const x of new Set(said)) if (!(kind === "word" && /500|api\/words/.test(x))) wrong.push(`${at}: ${x}`);
+  await context.close();
+}
+
+for (const [w, h] of SIZES) for (const theme of THEMES) for (const name of scenes) await { walk, wait, stored, word: stored }[all[name]](name, { w, h, theme, at: `${name}${SIZES.length > 1 ? ` ${w}` : ""}${THEMES.length > 1 ? ` ${theme}` : ""}` });
+if (shots.length) await sheet(browser, shots, `${DIR}sheet.png`, Math.min(8, shots.length));
+await browser.close();
+for (const x of [...new Set(wrong)]) console.log(`WRONG  ${x}`);
+console.log(`${shots.length} pictures, ${DIR}sheet.png. ${wrong.length ? `${new Set(wrong).size} wrong.` : "Every number on them is the recording's."}`);
+process.exit(wrong.length ? 1 : 0);

@@ -1,11 +1,11 @@
 "use client";
 
-import { Fragment, useEffect, useState } from "react";
-import { IconMic } from "@/components/Icon";
+import { useEffect, useRef, useState } from "react";
+import { KeyLink } from "@/components/press/Key";
 import { UNDO_MS } from "@/components/ui/Toast";
 import { DURATION } from "@/lib/motion";
 import { comingOfAge, flushOutbox as flush } from "@/lib/outbox-flush";
-import { DROPPED_EVENT, LANDED_EVENT, landedLine, outboxAll, takeLandings } from "@/lib/rep-outbox";
+import { DROPPED_EVENT, LANDED_EVENT, giveBackLandings, landedLine, outboxAll, takeLandings, type Landing } from "@/lib/rep-outbox";
 
 /**
  * Mounts the quiet half of the outbox (lib/outbox-flush.ts): on app load
@@ -76,28 +76,44 @@ export function OutboxRetry() {
   return null;
 }
 
+interface Strip {
+  line: string;
+  /** what can be done about it, and where that is */
+  key: string;
+  href: string;
+  /** it is not coming back */
+  lost: boolean;
+  of: Landing[];
+}
+/** What has happened since they last looked, a loss first and each on its own; those that landed are one line however many. `again` is the recorder, on what one was about. */
+export function stripsOf(fresh: Landing[], again: (lessonId: string | null) => string): Strip[] {
+  const landed = fresh.filter((l) => !l.dropped);
+  const strips = [
+    ...fresh.filter((l) => l.dropped).map((l) => ({ line: landedLine([l]), key: "Record it again", href: again(l.lessonId ?? null), lost: true, of: [l] })),
+    { line: landedLine(landed), key: landed.length > 1 ? "See them" : "See it", href: landed.length === 1 && landed[0].repId ? `/rep/${landed[0].repId}` : "/history", lost: false, of: landed },
+  ];
+  return strips.filter((s): s is Strip => s.line !== null);
+}
+
 /**
- * The line a held take's landing earns (the premium-states plan, S4):
- * "Your 0:34 recording scored 665. It's in your Log." Shown once, on
- * Today or the Log, as the undo toast floats (components/ui/Toast.tsx,
- * AiConsentKeptToast's recipe: one capsule over the tab bar, the mic
- * marking it a note about the take, a status that takes no focus, gone
- * by itself), whether it landed while the screen was up or before it
- * opened (lib/rep-outbox.ts `takeLandings`, said once). A take the
- * server would never take is said the same way, so nothing the wait
- * called saved leaves the screen without a word.
+ * The line a held recording earns when it lands (the premium-states plan, S4): "Your
+ * 0:34 recording scored 665.", with the key that opens it. It is the score they waited
+ * for, so it does not go by itself: it stands on Today until it is pressed or they leave,
+ * whether it landed while the screen was up or before it opened.
+ *
+ * One the server would never take is said there too, so nothing the wait called saved
+ * goes without a word, and its key opens the recorder on what it was about.
+ *
+ * `passing` is the Log, where the recording itself has just come in at the top of the
+ * list: there the strip only says so on its way by, and what was lost still stands.
  */
-export function OutboxLandedToast() {
-  const [line, setLine] = useState<string | null>(null);
-  const [shown, setShown] = useState(0);
+export function OutboxLandedToast({ again, passing = false }: { again: (lessonId: string | null) => string; passing?: boolean }) {
+  const [landed, setLanded] = useState<Landing[]>([]);
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     const say = () => {
-      const next = landedLine(takeLandings());
-      if (!next) return;
-      setLine(next);
-      setLeaving(false);
-      setShown((n) => n + 1);
+      const more = takeLandings();
+      if (more.length) setLanded((was) => [...was, ...more]);
     };
     say();
     window.addEventListener(LANDED_EVENT, say);
@@ -107,44 +123,24 @@ export function OutboxLandedToast() {
       window.removeEventListener(DROPPED_EVENT, say);
     };
   }, []);
+  const [now] = stripsOf(landed, again);
+  const goes = passing && !!now && !now.lost;
   useEffect(() => {
-    if (shown === 0) return;
-    const go = window.setTimeout(() => setLeaving(true), UNDO_MS);
-    const gone = window.setTimeout(() => setLine(null), UNDO_MS + DURATION.base);
-    return () => {
-      window.clearTimeout(go);
-      window.clearTimeout(gone);
-    };
-  }, [shown]);
-  if (!line) return null;
+    if (!goes) return;
+    const out = window.setTimeout(() => setLeaving(true), UNDO_MS);
+    const gone = window.setTimeout(() => { setLeaving(false); setLanded([]); }, UNDO_MS + DURATION.base);
+    return () => { window.clearTimeout(out); window.clearTimeout(gone); };
+  }, [goes, landed]);
+  /* its key takes them away from here: what is behind it is said when they are back */
+  const behind = useRef<Landing[]>([]);
+  useEffect(() => { behind.current = now ? landed.filter((l) => !now.of.includes(l)) : []; });
+  useEffect(() => () => giveBackLandings(behind.current), []);
+  if (!now) return null;
   return (
     <div className="toast-dock">
-      {/* Its padding and its wrap are set here: `.toast` (unlayered,
-          globals.css) outranks a utility, and its text is cut to one line
-          for an Undo beside it; this line has no action, and two lines of
-          it at 320 beat an ellipsis through the score. */}
-      <div
-        key={shown}
-        role="status"
-        data-outbox-landed
-        className="toast"
-        style={{ gap: 8, padding: "8px 18px 8px 14px" }}
-        data-leaving={leaving || undefined}
-      >
-        <span aria-hidden className="flex shrink-0 opacity-70">
-          <IconMic size={18} />
-        </span>
-        <span className="toast-text" style={{ whiteSpace: "normal" }}>
-          {/* A sentence to a line where two will not fit as one: the score
-              stays with "scored" ("Your 0:12 recording scored 665." / "It's
-              in your Log."), never broken from it. */}
-          {line.split(/(?<=\.) (?=[A-Z])/).map((part, i) => (
-            <Fragment key={i}>
-              {i > 0 ? " " : null}
-              <span className="inline-block">{part}</span>
-            </Fragment>
-          ))}
-        </span>
+      <div key={now.line} role="status" data-outbox-landed={now.lost ? "lost" : ""} className="toast" data-leaving={leaving || undefined}>
+        <span className="toast-text">{now.line}</span>
+        <KeyLink tone="plain" size="s" href={now.href}>{now.key}</KeyLink>
       </div>
     </div>
   );

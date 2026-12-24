@@ -17,6 +17,9 @@
  * as its row on Today says it will.
  */
 
+import { SCORED_LEFT_KEY, keepScoredLeft, type JudgedReply } from "./scored-left";
+import { phoneStore } from "./store";
+import { phoneAccount } from "./phone-session";
 import { currentSession, ensureSession, sessionToken } from "./supabase-browser";
 import {
   clearInFlight,
@@ -37,7 +40,7 @@ import {
 
 export const MIN_AGE_MS = 20_000;
 /** How far past MIN_AGE_MS the next flush waits, so the take is plainly old enough when it runs. */
-export const OF_AGE_SLACK_MS = 500;
+const OF_AGE_SLACK_MS = 500;
 
 /**
  * The waits (ms from `now`) after which each held take a flush skipped
@@ -70,14 +73,27 @@ const GIVE_UP_AGE_MS = 7 * 86_400_000;
  *    behind it would get the same answer;
  *  - `failed`: this take's own trouble (a 5xx, stored but unconfirmed).
  */
-export type HeldSend = "landed" | "dropped" | "consent" | "stop" | "failed";
+type HeldSend = "landed" | "dropped" | "consent" | "stop" | "failed";
+
+/**
+ * One that lands quietly spends one of the day's scored recordings as any other does, so what
+ * is left is known before anybody hears that it landed. An answer that does not say (the server
+ * already had it) leaves the phone's count one behind: that count goes, and the recordings
+ * themselves are counted (lib/scored-left.ts).
+ */
+async function countScored(form: FormData, data: unknown): Promise<void> {
+  const judged = (data as { judged?: JudgedReply } | null)?.judged;
+  const me = await currentSession();
+  if (keepScoredLeft({ uid: me?.userId, at: new Date(Number(form.get("recordedAt"))), judged })) return;
+  phoneStore.removeItem(SCORED_LEFT_KEY);
+}
 
 /**
  * One send of a held take, inside markInFlight and clearInFlight, with
  * the outbox kept and the landing reported. The background flush and
  * Today's "Send it now" both go through here.
  */
-export async function sendHeld(rep: OutboxRep): Promise<{ kind: HeldSend; status: number }> {
+async function sendHeld(rep: OutboxRep): Promise<{ kind: HeldSend; status: number }> {
   markInFlight(rep.id);
   try {
     const form = replayForm(rep);
@@ -89,6 +105,7 @@ export async function sendHeld(rep: OutboxRep): Promise<{ kind: HeldSend; status
     const outcome = await sendWithRetry(form, sessionToken, undefined, 1);
     if (outcome.ok && outcome.settled) {
       await outboxDelete(rep.id);
+      await countScored(form, outcome.data);
       reportLanded(form, outcome.data);
       return { kind: "landed", status: outcome.status };
     }
@@ -122,8 +139,8 @@ export async function sendWaiting(id: string): Promise<{ kind: HeldSend | "sendi
   }
   const rep = (await outboxAll()).find((r) => r.id === id);
   if (!rep) return null;
-  const me = await currentSession();
-  if (ownedBy([rep], me?.userId ?? null).length === 0) return null;
+  const me = phoneAccount();
+  if (ownedBy([rep], me).length === 0) return null;
   // A take made with no session at all goes to whoever this device is.
   if (!me) await ensureSession();
   return sendHeld(rep);
@@ -137,8 +154,8 @@ export async function flushOutbox(): Promise<void> {
   if (due.length === 0) return;
   // A flush is never a reason to create a user: after a sign-out it
   // would mint a throwaway and file the account's recording under it.
-  const me = await currentSession();
-  const mine = ownedBy(due, me?.userId ?? null);
+  const me = phoneAccount();
+  const mine = ownedBy(due, me);
   if (mine.length === 0) return;
   // Without a session, only recordings made with no session at all are
   // here; this device's session, made now, is the only owner they had.

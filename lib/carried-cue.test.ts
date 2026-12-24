@@ -1,16 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   addDays,
-  answerLine,
   ASIDE_DAYS,
   ASIDE_MAX,
   CARRY_DAYS,
   carryCue,
   chooseCue,
-  cueEvidence,
-  cueGlance,
   cueKey,
-  cueSentence,
   cueShortSentence,
   cueTitle,
   holds,
@@ -29,12 +25,12 @@ import {
   type CueState,
   type CueTake,
 } from "./carried-cue";
-import { countWords, fitGlance, GLANCE_WORDS } from "./glance";
 import { computeMetrics, type RepMetrics, type Word } from "./metrics";
+import { countWords } from "./test-stubs/words";
 
 /*
  * Feedback that sticks (#477). The look fixture's live take
- * (scripts/look-fixtures.mjs), rebuilt as lib/glance.test.ts rebuilds it:
+ * (scripts/look-fixtures.mjs):
  * 62 seconds, "um" twice (the first at 0:02), "like" and "you know" once,
  * one searching pause at 0:20, 145 words a minute, one restart, and
  * "five" said four times.
@@ -205,23 +201,19 @@ describe("its words: what to do instead", () => {
     { kind: "slow", word: null },
     { kind: "repeat", word: "really" },
   ];
-  it("says the filler's replacement is a pause (plan section 9, idea 5)", () => {
-    expect(cueSentence({ kind: "filler", word: "like" })).toBe("Tomorrow: pause where “like” was.");
-    /* #493, the morning tour: "Tomorrow: a pause instead." was vaguer than
-       its own short form. The line says the word every time. */
-    expect(cueSentence({ kind: "filler", word: "um" })).toBe("Tomorrow: pause where “um” was.");
+  it("says the filler's replacement is a pause, and names the word every time (plan section 9, idea 5; #493)", () => {
     expect(cueTitle({ kind: "filler", word: "like" })).toBe("Pause where “like” was");
     expect(cueShortSentence({ kind: "filler", word: "like" })).toBe("Pause where “like” was.");
+    expect(cueShortSentence({ kind: "restarts", word: null })).toBe("Pause, then finish.");
   });
   it("every cue is one short sentence, no dash, a title without a stop", () => {
     for (const c of all) {
-      for (const s of [cueSentence(c)]) {
-        expect(s).toMatch(/^Tomorrow: [a-z“].*\.$/);
-        expect(countWords(s)).toBeLessThanOrEqual(7);
-        expect(s).not.toMatch(/[—–]/);
-        /* What to do instead, never a ban ("kill like"). */
-        expect(s).not.toMatch(/\b(kill|don't|never|no more)\b/i);
-      }
+      const s = cueShortSentence(c);
+      expect(s).toMatch(/^[A-Z].*\.$/);
+      expect(countWords(s)).toBeLessThanOrEqual(6);
+      expect(s).not.toMatch(/[—–]/);
+      /* What to do instead, never a ban ("kill like"). */
+      expect(s).not.toMatch(/\b(kill|don't|never|no more)\b/i);
       expect(cueTitle(c)).not.toMatch(/\.$/);
     }
   });
@@ -229,7 +221,7 @@ describe("its words: what to do instead", () => {
     expect(warmupLead(cue({ last: 9, word: "like" }))).toBe("Last time, “like” 9 times");
     expect(warmupLead(cue({ last: 1, word: "like" }))).toBe("Last time, “like” once");
     expect(warmupLead({ kind: "fast", word: null, last: 178 })).toBe("Last time, 178 words a minute");
-    expect(warmupLead({ kind: "searching", word: null, last: 1 })).toBe("Last time, 1 misplaced pause");
+    expect(warmupLead({ kind: "searching", word: null, last: 1 })).toBe("Last time, 1 pause mid-sentence");
     expect(warmupLead({ kind: "unheld", word: null, last: 0 })).toBe("Last time, no pauses between sentences");
   });
   it("has a sentence to rehearse for every cue, the pause marked", () => {
@@ -244,16 +236,6 @@ describe("its words: what to do instead", () => {
       { kind: "pause" },
       { kind: "words", text: "they compound." },
     ]);
-  });
-  it("its evidence names the count and plays the first one", () => {
-    const e = cueEvidence({ kind: "filler", word: "um" }, take());
-    expect(e.line.sentence).toBe("“um” 2 times, first 0:02");
-    expect(e.line.moment).toMatchObject({ clock: "0:02", label: "Play 0:02, the first “um”" });
-    expect(e.short.sentence).toBe("“um” 2 times.");
-    expect(cueEvidence({ kind: "filler", word: "like" }, take()).line.sentence).toBe("“like” once, at 0:07");
-    expect(cueEvidence({ kind: "searching", word: null }, take()).line.sentence).toBe("1 misplaced pause, at 0:20");
-    expect(cueEvidence({ kind: "restarts", word: null }, take()).line.sentence).toBe("1 sentence restart in 62s.");
-    expect(cueEvidence({ kind: "filler", word: "so" }, take()).line.sentence).toBe("No “so” in 62s.");
   });
 });
 
@@ -276,7 +258,7 @@ describe("carry and retire", () => {
 
   it("the next day's first take answers it; held, it retires and the take sets the next", () => {
     const s = carryCue({ before: state(cue({ from: 5, last: 5 })), take: take({ fillers: ums(2) }), today: TODAY, at: AT });
-    expect(s.answer).toEqual({ kind: "filler", word: "um", now: 2, before: 5, held: true, rested: false });
+    expect(s.answer).toEqual({ kind: "filler", word: "um", now: 2, before: 5, held: true });
     expect(s.cue?.kind).toBe("restarts");
     expect(s.fresh).toBe(true);
     expect(s.next?.aside).toEqual([{ key: "filler:um", until: addDays(TODAY, ASIDE_DAYS) }]);
@@ -309,7 +291,7 @@ describe("carry and retire", () => {
 
   it("not held, it is carried with today's number, its first answer counted", () => {
     const s = carryCue({ before: state(cue({ from: 5, last: 5 })), take: take({ fillers: ums(4) }), today: TODAY, at: AT });
-    expect(s.answer).toMatchObject({ now: 4, before: 5, held: false, rested: false });
+    expect(s.answer).toMatchObject({ now: 4, before: 5, held: false });
     expect(s.cue).toMatchObject({ kind: "filler", word: "um", from: 5, last: 4, answeredOn: TODAY, tries: 1, givenOn: YESTERDAY });
     expect(s.fresh).toBe(false);
     /* Read against the bar it was set on: 2 of 5 holds the next day, though 4 to 2 is not half. */
@@ -319,7 +301,7 @@ describe("carry and retire", () => {
 
   it(`rests after ${CARRY_DAYS} answers that did not hold, and is set aside`, () => {
     const s = carryCue({ before: state(cue({ from: 2, last: 2, tries: CARRY_DAYS - 1, answeredOn: YESTERDAY })), take: take(), today: TODAY, at: AT });
-    expect(s.answer).toMatchObject({ now: 2, before: 2, held: false, rested: true });
+    expect(s.answer).toMatchObject({ now: 2, before: 2, held: false });
     expect(s.cue?.kind).not.toBe("filler");
     expect(s.next?.aside.map((a) => a.key)).toEqual([cueKey({ kind: "filler", word: "um" })]);
   });
@@ -356,104 +338,6 @@ describe("carry and retire", () => {
     expect(measure({ kind: "unheld", word: null }, take())).toBe(3);
     expect(measure({ kind: "repeat", word: "five" }, take())).toBe(4);
     expect(measure({ kind: "fast", word: null }, take({ wpm: 171.6 }))).toBe(172);
-  });
-});
-
-describe("the next day's answer, first on the glance", () => {
-  const a = (now: number, before: number, held = false, kind: CueKind = "filler", word: string | null = "like") =>
-    answerLine({ kind, word, now, before, held, rested: false });
-  it("says the count with the one before it", () => {
-    expect(a(3, 9, true).line.sentence).toBe("“like” 3 times, down from 9.");
-    expect(a(3, 9, true).short.sentence).toBe("“like” 3, down from 9.");
-    expect(a(0, 9, true).line.sentence).toBe("No “like”, down from 9.");
-    expect(a(1, 9, true).line.sentence).toBe("“like” once, down from 9.");
-    expect(a(9, 9).line.sentence).toBe("“like” 9 times again.");
-    expect(a(11, 9).line.sentence).toBe("“like” 11 times, up from 9.");
-    expect(a(152, 178, true, "fast", null).short.sentence).toBe("Pace 152, down from 178.");
-    expect(a(2, 0, true, "unheld", null).line.sentence).toBe("2 pauses between sentences, up from none.");
-    expect(a(0, 0, false, "unheld", null).line.sentence).toBe("No pauses between sentences again.");
-    expect(a(2, 5, true, "restarts", null).line.sentence).toBe("2 sentence restarts, down from 5.");
-  });
-  /* The review of #490: "Pauses silent, down from 3." left the 3 with no
-     unit; the short form counts the ums, still five words at most. */
-  it("a filled pause's short form counts ums, so its number has a unit", () => {
-    expect(a(0, 3, true, "filled", null).short.sentence).toBe("No ums, down from 3.");
-    expect(a(1, 3, true, "filled", null).short.sentence).toBe("1 um, down from 3.");
-    expect(a(2, 2, false, "filled", null).short.sentence).toBe("2 ums again.");
-    expect(a(0, 3, true, "filled", null).line.sentence).toBe("No pause had an um, down from 3.");
-  });
-
-  it("a short form is still a sentence: a misplaced pause keeps its noun (the #477 review)", () => {
-    expect(a(1, 3, true, "searching", null).short.sentence).toBe("1 misplaced pause, down from 3.");
-    expect(a(0, 3, true, "searching", null).short.sentence).toBe("No misplaced pauses, down from 3.");
-    /* With no shorter line, a full glance gives up "Tomorrow:" and keeps the
-       cue: here a way on of five words, as a lesson's ending has. */
-    const fixed = ["Today's practice", "665", "/1000", "▲ 3 since last time", "Every number", "Next lesson: Pause between sentences", "Retake"];
-    const line = a(1, 3, true, "searching", null);
-    const fit = fitGlance({
-      fixed,
-      line: line.line.sentence,
-      lineShort: line.short.sentence,
-      cue: cueSentence({ kind: "searching", word: null }),
-      cueShort: cueShortSentence({ kind: "searching", word: null }),
-      earned: null,
-    });
-    expect([fit.cue, fit.words <= GLANCE_WORDS]).toEqual(["Pause between sentences.", true]);
-  });
-  it("held, the count is the earned part; not held, nothing is", () => {
-    expect(a(3, 9, true).line.parts[0]).toEqual({ kind: "text", text: "“like” 3 times", earned: true });
-    expect(a(9, 9).line.parts.some((p) => p.kind === "text" && p.earned)).toBe(false);
-  });
-
-  it("the glance: the answer, then a new cue in full, or the same one named", () => {
-    const held = carryCue({ before: state(cue()), take: take({ fillers: ums(2) }), today: TODAY, at: AT });
-    const g = cueGlance(held, take({ fillers: ums(2) }))!;
-    expect(g.line.sentence).toBe("“um” 2 times, down from 5.");
-    expect(g.cue).toBe("Tomorrow: pause, then finish.");
-    expect(g.cueShort).toBe("Pause, then finish.");
-    expect(g.held).toBe(true);
-    const kept = carryCue({ before: state(cue({ from: 2, last: 2 })), take: take(), today: TODAY, at: AT });
-    const k = cueGlance(kept, take())!;
-    expect(k.line.sentence).toBe("“um” 2 times again.");
-    expect(k.cue).toBe("Tomorrow: pause where “um” was.");
-    expect(k.held).toBe(false);
-  });
-
-  it("the glance on a take that sets it: the evidence with its moment, then the cue", () => {
-    const s = carryCue({ before: null, take: take(), today: TODAY, at: AT });
-    const g = cueGlance(s, take())!;
-    expect(g.line.sentence).toBe("“um” 2 times, first 0:02");
-    expect(g.cue).toBe("Tomorrow: pause where “um” was.");
-    expect(g.cueShort).toBe("Pause where “um” was.");
-  });
-
-  it("nothing carried and nothing to carry: the glance keeps its own line", () => {
-    expect(cueGlance({ answer: null, cue: null, fresh: false, next: null }, take())).toBeNull();
-  });
-
-  it("fits the glance's 25 words on the daily practice, the cue kept", () => {
-    /* scripts/look-sticks.mjs's daily glance: the header, the score and its
-       delta, the door, the way on ("Done for today" since #493) and Retake
-       are 14 of the 25. */
-    const fixed = ["Today's practice", "665", "/1000", "▲ 3 since last time", "Every number", "Done for today", "Retake"];
-    expect(countWords(fixed.join(" "))).toBe(14);
-    const cases: [CueState | null, Partial<RepMetrics>][] = [
-      [null, {}],
-      [state(cue()), { fillers: ums(2) }],
-      [state(cue({ from: 2, last: 2 })), {}],
-      [state(cue({ kind: "fast", word: null, from: 178, last: 178, line: null })), { wpm: 152 }],
-      [state(cue({ kind: "filled", word: null, from: 3, last: 3, line: null })), {}],
-    ];
-    const kept: string[] = [];
-    for (const [before, over] of cases) {
-      const t = take(over);
-      const g = cueGlance(carryCue({ before, take: t, today: TODAY, at: AT }), t)!;
-      const fit = fitGlance({ fixed, line: g.line.sentence, lineShort: g.lineShort.sentence, cue: g.cue, cueShort: g.cueShort, earned: null });
-      expect([g.line.sentence, fit.words <= GLANCE_WORDS, fit.cue !== null]).toEqual([g.line.sentence, true, true]);
-      kept.push(fit.cue ?? "");
-    }
-    /* The look fixture's three glances keep "Tomorrow:": set, held, carried. */
-    expect(kept.slice(0, 3)).toEqual(["Tomorrow: pause where “um” was.", "Tomorrow: pause, then finish.", "Tomorrow: pause where “um” was."]);
   });
 });
 
@@ -514,7 +398,7 @@ describe("the store's shape", () => {
  */
 describe("the reminder's cue: the last time is the last take", () => {
   it("a second take on the cue's own day leaves the cue as it was, so the cue is not the last time", () => {
-    // 18:00 Today's practice, "um" 5 times, sets the cue; 18:05 One more, "um" once.
+    // 18:00 Today’s practice, "um" 5 times, sets the cue; 18:05 One more, "um" once.
     const set = carryCue({ before: null, take: take({ fillers: ums(5), fillerCount: 6, fillerCounts: { um: 5, like: 1 } }), today: YESTERDAY, at: new Date("2026-11-15T07:00:30.000Z") });
     expect(set.cue).toMatchObject({ kind: "filler", word: "um", last: 5 });
     const more = carryCue({ before: set.next, take: take({ fillers: ums(1), fillerCount: 2, fillerCounts: { um: 1, like: 1 } }), today: YESTERDAY });

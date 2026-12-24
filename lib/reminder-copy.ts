@@ -11,8 +11,7 @@
  * worker's fallback say the same thing.
  *
  * With a cue carried into today (#477, profiles.carried_cue, 0034), the
- * body is the warm-up's own two lines, word for word (the reel's build 3,
- * 26 Nov): the screen the reminder opens leads with the same number and
+ * body is the warm-up's own two lines, word for word: the screen the reminder opens leads with the same number and
  * the same move, so the push and the warm-up say one thing.
  */
 
@@ -26,7 +25,7 @@ export interface LastTake {
 }
 
 /** A take shorter than this is not quoted back (it was a false start). */
-export const QUOTE_MIN_SECONDS = 30;
+const QUOTE_MIN_SECONDS = 30;
 
 /** The line when there is no take to quote; also sw.js's fallback body. */
 export const FIRST_BODY = "About a minute. Demos does the counting.";
@@ -42,7 +41,7 @@ export const LATE_TITLE = "Demos saved you a topic";
  */
 export const ON_TIME_TITLES: readonly ((hour: string) => string)[] = [
   (h) => `${h}, ears on`,
-  (h) => `It's ${h}. The mic's warm.`,
+  (h) => `It’s ${h}. The mic’s warm.`,
   (h) => `${h}, as promised`,
   (h) => `Your ${h} minute`,
   (h) => `${h}. Demos has a topic ready.`,
@@ -87,7 +86,7 @@ export function lastTake(rows: { filler_count?: number | null; duration_s?: numb
 export function takeLine(last: LastTake | null): string {
   if (!last) return FIRST_BODY;
   const f = last.fillers === 1 ? "1 filler" : `${last.fillers} fillers`;
-  const ask = last.fillers === 0 ? "Twice in a row?" : `Fancy ${last.fillers - 1}?`;
+  const ask = last.fillers === 0 ? "Twice in a row?" : `Fancy ${last.fillers - 1 || "none"}?`;
   return `Last time: ${f} in ${last.seconds} seconds. ${ask}`;
 }
 
@@ -104,7 +103,7 @@ export function takeLine(last: LastTake | null): string {
 export const PUSH_BODY_MAX = 110;
 
 /** The warm-up's eyebrow and title as one body: "Last time, “like” 9 times. Pause where “like” was." */
-export function cueBody(cue: Pick<Cue, "kind" | "word" | "last">): string {
+function cueBody(cue: Pick<Cue, "kind" | "word" | "last">): string {
   return `${warmupLead(cue)}. ${cueTitle(cue)}.`;
 }
 

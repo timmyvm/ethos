@@ -1,59 +1,22 @@
 "use client";
 
-import Image from "next/image";
-import { useLayoutEffect, useRef } from "react";
-import { Says } from "@/components/Says";
-import { SpeechBubble } from "@/components/SpeechBubble";
-import { DURATION, EASE_OUT } from "@/lib/motion";
-import { prefersReducedMotion } from "@/lib/prefs";
-import { SPRING, springEasing, springMs } from "@/lib/spring";
+import { useState } from "react";
+import { Demos } from "@/components/demos/Demos";
+import { Bubble } from "@/components/press/Bubble";
 
 /**
- * Demos's cut-in where he is not drawn (the games plan, item 1; F1):
- * on a phone under 600pt tall, where the listener steps out so Stop
- * stays on the first screen, and in Voice + Video, where the self-view
- * stands in his place. His 36px speaking head and the line in the same
- * tailed SpeechBubble the column's Demos speaks from, at the same lead
- * size (DESIGN 9: one voice for one moment), popping in on the thrown
- * spring. It never stands over Stop: the page puts it in the live-tip
- * row or inside the self-view's top edge. Seen, not read (the page
- * announces the line once).
+ * Demos cutting in where there is no room for all of him: on a phone under
+ * 600pt tall, and in Voice + Video, where your own picture stands in his place.
+ * His head, his mouth moving, and the line beside it in the same bubble he
+ * always speaks from. It never stands over Stop, and it is seen, not read (the
+ * page announces the line once).
  */
-export function CutInPill({ line, className = "" }: { line: string; className?: string }) {
-  const el = useRef<HTMLDivElement>(null);
-
-  useLayoutEffect(() => {
-    const p = el.current;
-    if (!p) return;
-    if (prefersReducedMotion()) {
-      p.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DURATION.base, easing: EASE_OUT });
-      return;
-    }
-    p.animate([{ opacity: 0 }, { opacity: 1 }], { duration: DURATION.fast, easing: EASE_OUT });
-    p.animate([{ transform: "scale(0.8)" }, { transform: "scale(1)" }], {
-      duration: springMs(SPRING.thrown),
-      easing: springEasing(SPRING.thrown),
-    });
-  }, [line]);
-
+export function CutInPill({ line }: { line: string }) {
+  const [talking, setTalking] = useState(false);
   return (
-    <div
-      ref={el}
-      aria-hidden
-      className={`flex w-max max-w-full items-start gap-3 ${className}`}
-      style={{ transformOrigin: "0 50%" }}
-    >
-      {/* His head level with the tail, so the line is his. */}
-      <Image
-        src="/demos-speaking.webp"
-        alt=""
-        width={72}
-        height={72}
-        className="demos mt-2.5 w-9 shrink-0"
-      />
-      <SpeechBubble tail="left" voice="lead" className="min-w-0 text-balance">
-        <Says text={line} ariaHidden />
-      </SpeechBubble>
+    <div aria-hidden="true" className="speak flex w-max max-w-full items-center gap-5" data-from="left">
+      <Demos pose="speak" crop="head" size={50} talking={talking} arrive />
+      <Bubble key={line} say={line} tail="left" mute told onTalk={setTalking} />
     </div>
   );
 }

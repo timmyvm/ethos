@@ -13,7 +13,7 @@
  * recordings people already have, and no two are alike.
  */
 
-export const R = { rim: 200, vinyl: 188, first: 182.5, label: 60 } as const;
+export const R = { vinyl: 188, first: 182.5, label: 60 } as const;
 export const BAND = 9;
 export const PER_RECORD = 45;
 const PITCH = 2;
@@ -31,8 +31,8 @@ export interface Spoken {
   /** how loud each slot was, 0 to 1, where that was kept; otherwise it is made up from the pauses */
   loud?: readonly number[];
 }
-/** the colour a groove is cut in: the skill that recording was for, and never where it happens to lie. Cream is for no skill: a topic, a game, the boss, anything from before there were lessons. */
-export type Hue = "pink" | "blue" | "amber" | "leaf" | "violet" | "cream";
+/** the colour a groove is cut in: the skill that recording was for, and never where it happens to lie. Cream is for no skill: a topic, a game, the boss, anything from before there were lessons. Gold is a boss they beat (lib/boss-fight.ts). */
+export type Hue = "pink" | "blue" | "amber" | "teal" | "violet" | "cream" | "gold";
 export interface Groove extends Spoken { bars: number[]; nicks: number[]; hue: Hue }
 
 /** Seeded and steady, so a person's record is the same record every time it is drawn. */
@@ -78,7 +78,7 @@ export function grooveOf(take: Spoken, seed: number, hue: Hue): Groove {
 
 /** an old one, settled to a thread */
 export const LINE = PITCH * 0.72;
-export interface Place { r: number; wide: number }
+interface Place { r: number; wide: number }
 
 /**
  * Where every groove of a record with `n` on it lies, the oldest outermost.
@@ -100,20 +100,16 @@ export function lay(n: number): { at: Place[]; next: number } {
   return { at, next: n ? Math.max(R.label + 4.2, out - 6) : R.first - 13 };
 }
 
+/** The next one, waiting, in the recorder's own dots: how many there is room for on a ring of radius `r`. */
+export const ringDots = (r: number): number => Math.round(r / 2.6);
+
 /** Which record is on, how much of it is cut, and how many went gold before it. A full record stays on until they next speak. */
-export function onRecord(recordings: number): { gold: number; cut: number; no: number } {
+export function onRecord(recordings: number): { gold: number; cut: number } {
   const gold = Math.max(0, Math.ceil(recordings / PER_RECORD) - 1);
-  return { gold, cut: recordings - gold * PER_RECORD, no: gold + 1 };
+  return { gold, cut: recordings - gold * PER_RECORD };
 }
 
-/** The one nearest thing to want: the nine they are in the middle of, or the whole record once that is no further away. */
-export function nextUp(cut: number, left: number, skill: string): string {
-  const gold = PER_RECORD - cut;
-  if (!gold) return "Next one’s a new record";
-  return gold <= left ? `${gold} more and it goes gold` : `${left} more to finish the ${skill} ring`;
-}
-
-export type Pt = readonly [number, number];
+type Pt = readonly [number, number];
 /** a point on the disc */
 export const polar = (r: number, deg: number): Pt => [200 + r * Math.cos((deg * Math.PI) / 180), 200 + r * Math.sin((deg * Math.PI) / 180)];
 

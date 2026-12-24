@@ -48,7 +48,7 @@ async function pendingDates(now: Date): Promise<Date[]> {
     .map((r) => new Date(r.createdAt));
 }
 
-export interface FreezeSync {
+interface FreezeSync {
   streak: StreakState;
   frozenDays: Date[];
   equipped: number;
@@ -121,7 +121,7 @@ async function runFreezeSync(
   // not look like "nothing spent yet" (a rescue paid twice) or "none
   // bought" (a lower count), and the caller draws the failure (#147).
   // The reads have no order between them, so they go together (#508):
-  // three round trips one after another were the streak chip's wait.
+  // three round trips one after another are three waits.
   // The mirror's row is read beside them, and again only if a rescue
   // below writes it.
   const [frozenRead, purchased, pending, rowBefore] = await Promise.all([

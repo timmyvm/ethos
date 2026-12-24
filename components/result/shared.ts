@@ -1,21 +1,16 @@
 /** What the recorder (app/rep/page.tsx) and its results (ResultFlow.tsx) both read. */
 
 import { tasteKey } from "@/lib/round-copy";
+import { phoneStore } from "@/lib/store";
 import { safeNextPath } from "@/lib/use-paywall-return";
 
 /** The taste's ask was shown for this game on this device (once per game, ever). */
 export function tasteShown(gameId: string): boolean {
-  try {
-    return localStorage.getItem(tasteKey(gameId)) !== null;
-  } catch {
-    return false;
-  }
+  return phoneStore.getItem(tasteKey(gameId)) !== null;
 }
 
 export function markTasteShown(gameId: string): void {
-  try {
-    localStorage.setItem(tasteKey(gameId), new Date().toISOString());
-  } catch {}
+  phoneStore.setItem(tasteKey(gameId), new Date().toISOString());
 }
 
 /** Where the mic went before Stop (#412): seconds into the take, and whether the page was left. */

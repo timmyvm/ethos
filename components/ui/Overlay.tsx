@@ -33,6 +33,10 @@ import {
 } from "@/lib/spring";
 import { useBrowser } from "@/lib/use-browser";
 
+/** How long what dimmed the page takes to lift, and a dialog to go (app/globals.css, `.sheet-scrim` and the computer's `dialog-out`). */
+const DIM_OUT_MS = 240;
+const DIALOG_OUT_MS = 150;
+
 /**
  * Every sheet that comes up over the app. How one behaves lives here once,
  * and no screen makes its own.
@@ -400,6 +404,8 @@ function Sheet({ label, onClose, onLeave, felt = true, className = "", children 
       startLeaving();
       setClosing(true);
       if (!el || prefersReducedMotion()) return; // the CSS fade handles it
+      /* On a computer it is a dialog, and goes where it stands (app/globals.css, `dialog-out`). */
+      if (window.matchMedia("(min-width: 900px)").matches) { window.setTimeout(finish, DIALOG_OUT_MS); return; }
       const rising = velocity === undefined ? riseVelocity(el) : null;
       const from = takeHold();
       void animateSpring(el, {
@@ -408,6 +414,15 @@ function Sheet({ label, onClose, onLeave, felt = true, className = "", children 
         velocity: velocity ?? rising ?? undefined,
         spring: SPRING.base,
       }).then(finish);
+      /* Under the foot of the phone it is gone, and the page under it is theirs again. The spring has as long to go once more, with nothing to see, and a press on a tab in it did nothing. */
+      const since = performance.now();
+      const gone = () => {
+        if (closed.current) return;
+        /* and not before what dimmed the page has lifted: one thrown hard is out of sight in half that */
+        if (performance.now() - since >= DIM_OUT_MS && (new DOMMatrixReadOnly(getComputedStyle(el).transform).m42 || 0) >= el.offsetHeight) finish();
+        else requestAnimationFrame(gone);
+      };
+      requestAnimationFrame(gone);
     },
     [takeHold, finish, startLeaving]
   );

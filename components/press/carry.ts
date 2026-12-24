@@ -1,6 +1,6 @@
 "use client";
 
-import { ringDots } from "@/lib/record";
+import { CLOSE, R, ringDots } from "@/lib/record";
 import { still } from "./still";
 
 /** What stood over their words in the wait. It still does while he goes through them once more (components/result/Score.tsx). */
@@ -25,12 +25,15 @@ function ride(el: Element, frames: Keyframe[], how?: KeyframeAnimationOptions): 
  * `host`, and hops from there onto the key (Walk.tsx).
  */
 type Thing = "line" | "him" | "host";
-const were = new Map<Thing, DOMRect>();
-export const leaveAt = (name: Thing, el: Element | null | undefined) => { if (el) were.set(name, el.getBoundingClientRect()); };
+const were = new Map<Thing, { at: DOMRect; when: number }>();
+/** Longer ago than this and it was not the last screen: the page it was on its way to never came, or was opened beside this one. */
+const WAS_MS = 8000;
+const where = (name: Thing) => { const was = were.get(name); return was && performance.now() - was.when < WAS_MS ? was.at : undefined; };
+export const leaveAt = (name: Thing, el: Element | null | undefined) => { if (el) were.set(name, { at: el.getBoundingClientRect(), when: performance.now() }); };
 /** It was on the last screen, and nothing has come from there yet. */
-export const isComing = (name: Thing) => were.has(name);
+export const isComing = (name: Thing) => where(name) !== undefined;
 export function comeFrom(name: Thing, el: HTMLElement | null, how?: { duration: number; easing: string }) {
-  const from = were.get(name);
+  const from = where(name);
   were.delete(name);
   if (!el || !from || still()) return;
   const to = el.getBoundingClientRect();
@@ -39,6 +42,124 @@ export function comeFrom(name: Thing, el: HTMLElement | null, how?: { duration: 
   const frames = between(from, to, to.width / (el.offsetWidth || 1) || 1);
   if (how) el.animate(frames, how);
   else ride(el, frames);
+}
+
+/* ------------------------------------------- one screen of a flow into the next */
+
+/**
+ * After a recording he is on nearly every screen, there is a key at the foot of all of
+ * them, and the one that asks for a name is about the record on the one before it. So those
+ * stay while the rest of a screen goes, and then they go to
+ * where they are on the next: he walks, the key slides to its place, their record comes up
+ * close. It was a fade to nothing and a new screen in one frame, with him gone from one
+ * corner and there in the other.
+ */
+export type Stays = "him" | "record";
+/** the key at the foot: where its place is, and its colours */
+interface Foot { top: number; left: number; width: number; face: string; ink: string }
+let left: { him: Box | null; foot: Foot | null; record: (Box & { /** which way round its groove was, from the top */ turned: number }) | null } | null = null;
+const HIM = ".demos", KEY = ".shelf > .key", VINYL = ".rc-face";
+/** A phone may be drawn smaller than it is laid out. */
+const scaleOf = (flow: HTMLElement) => boxOf(flow).width / (flow.offsetWidth || 1) || 1;
+/** How much of a record's box is vinyl (lib/record.ts): the rest is the deck it lies in. */
+const ROUND = R.vinyl / 200;
+/** The same on the one they put their name on (components/record/Face.tsx), whose label is open to be written on. */
+const OPENS = R.label / R.vinyl / (CLOSE.label / CLOSE.vinyl);
+const shown = (el: Element | null | undefined): Box | null => { const b = el && boxOf(el); return b && b.width && b.height ? b : null; };
+/** Where the key's place is, whether it is up, down or on its way: a finger has only just let go of it. */
+function footOf(flow: HTMLElement): Foot | null {
+  const key = flow.querySelector<HTMLElement>(KEY), shelf = key?.parentElement, is = shown(key);
+  if (!key || !shelf || !is) return null;
+  const { backgroundColor: face, color: ink } = getComputedStyle(key);
+  return { top: boxOf(shelf).top + (key.offsetTop - (key.offsetParent === shelf ? 0 : shelf.offsetTop)) * scaleOf(flow), left: is.left, width: is.width, face, ink };
+}
+/** Everything round it goes, and it does not. (The boss's points have their line stay as well: app/globals.css, `data-points`.) */
+function standOut(kept: Element | null | undefined, flow: HTMLElement) {
+  if (!kept || !flow.contains(kept) || kept.closest("[data-points]")) return;
+  let at: Element = kept;
+  for (let up = at.parentElement; up && up !== flow; at = up, up = at.parentElement) {
+    for (const other of up.children) if (other !== at) other.animate([{ opacity: 0 }], { duration: 170, easing: "ease-out", fill: "forwards" });
+  }
+  at.setAttribute("data-stays", "");
+}
+/** Before anything on it goes. */
+export function leaveStep(flow: HTMLElement | null, stays: Stays) {
+  if (flow) standOut(flow.querySelector(stays === "record" ? VINYL : HIM), flow);
+  const disc = stays === "record" ? shown(flow?.querySelector(VINYL)) : null;
+  left = {
+    him: stays === "him" ? shown(flow?.querySelector(HIM)) : null,
+    foot: flow && footOf(flow),
+    record: disc && { left: disc.left + (disc.width * (1 - ROUND)) / 2, top: disc.top + (disc.height * (1 - ROUND)) / 2, width: disc.width * ROUND, height: disc.height * ROUND, turned: Number(flow?.querySelector<HTMLElement>(".rc")?.dataset.at ?? -90) + 90 },
+  };
+}
+/** Only the key: the landing's way into the first run, where he has a move of his own (Walk.tsx). */
+export function leaveFoot(flow: HTMLElement | null) { left = { him: null, foot: flow && footOf(flow), record: null }; }
+/** Once the next is in its place, and before it is painted. */
+export function arriveStep(flow: HTMLElement | null) {
+  const was = left;
+  left = null;
+  if (!flow || !was || still()) return;
+  /* where all of it is, before any of it moves */
+  const all = boxOf(flow), k = scaleOf(flow), foot = footOf(flow);
+  const him = flow.querySelector<HTMLElement>(HIM), key = flow.querySelector<HTMLElement>(KEY), face = flow.querySelector<HTMLElement>("[data-carries]");
+  const rc = flow.querySelector<HTMLElement>(".rc[data-cutting]:not([data-phase='on'])");
+  const [his, close, disc] = [shown(him), shown(face), shown(rc?.querySelector(VINYL))];
+  /* A record they are about to cut comes up into its place, and the line it will be cut from is there already. */
+  const under = disc ? all.top + all.height - disc.top + 16 : 0;
+  if (rc && under) {
+    /* his arms are drawn with the record, so until he is behind it he has his own */
+    if (was.him) { rc.setAttribute("data-comes", ""); window.setTimeout(() => rc.removeAttribute("data-comes"), 200); }
+    ride(rc, [{ transform: `translateY(${under / k}px)` }, { transform: "none" }]);
+    const line = rc.querySelector(".rc-new");
+    if (line) { ride(line, [{ translate: `0 ${-under / k}px` }, { translate: "0 0" }]); line.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: "ease-out" }); }
+  }
+  /* he is in what comes up, so he sets out from that much higher in it, and it comes up in front of him */
+  if (him && his && was.him) { const from = { ...was.him, top: was.him.top - under }; if (!same(from, his)) ride(him, between(from, his, k)); }
+  /* with the ground under it, for what would show there while it is higher than its place */
+  const ground = { boxShadow: "0 64px 0 var(--ground)" };
+  if (key?.parentElement && foot && was.foot) {
+    /* on a computer the front door has its key at the other end of the line, and that is another key */
+    const one = Math.abs(was.foot.left - foot.left) < 3 && Math.abs(was.foot.width - foot.width) < 3, up = was.foot.top - foot.top;
+    if (one && Math.abs(up) > 1) ride(key.parentElement, [{ ...ground, transform: `translateY(${up / k}px)` }, { ...ground, transform: "none" }]);
+    if (one && was.foot.face !== foot.face) key.animate([{ backgroundColor: was.foot.face, color: was.foot.ink }, { backgroundColor: foot.face, color: foot.ink }], { duration: 120, easing: "ease-out" });
+  }
+  if (face && close && was.record) {
+    /* It is the one they were looking at, so none of it fades in. It turns until its groove starts at the top, its label opens, and then there is something on it. */
+    for (const el of [face, ...face.querySelectorAll("svg .rise")]) for (const a of el.getAnimations()) a.cancel();
+    ride(face, between(was.record, close, k));
+    const label = face.querySelector(".face-label");
+    if (label) ride(label, [{ transform: `scale(${OPENS})` }, { transform: "none" }]);
+    const cut = face.querySelector(".face-cut");
+    if (cut) ride(cut, [{ transform: `rotate(${was.record.turned}deg)` }, { transform: "rotate(0deg)" }]);
+    face.querySelector(":scope > div")?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1 }], { duration: 340, easing: "ease-out" });
+  }
+}
+
+/**
+ * Where React takes a screen in the same frame as the next one is there (Stop, Start
+ * reading), a copy of it goes from over the next: all of it but what is on both, `but`,
+ * which is on its way there already.
+ */
+const COPY_MS = 150;
+export function leaveCopy(flow: HTMLElement | null, ...but: (Element | null | undefined)[]) {
+  const into = flow?.parentElement;
+  if (!flow || !into || still()) return;
+  /* what moves by itself is a black box in a copy */
+  const not = [...but, ...flow.querySelectorAll("video, canvas")].filter((e): e is Element => !!e);
+  not.forEach((e) => e.setAttribute("data-not-here", ""));
+  /* a page has one `main`, and this is not it */
+  const rest = document.createElement("div"), copy = document.createElement("div");
+  for (const { name, value } of flow.attributes) if (!/^data-(live|results|step)$/.test(name)) copy.setAttribute(name, value);
+  copy.append(...[...flow.childNodes].map((n) => n.cloneNode(true)));
+  not.forEach((e) => e.removeAttribute("data-not-here"));
+  rest.className = "last-page";
+  rest.style.zIndex = "1";
+  rest.inert = true;
+  rest.setAttribute("aria-hidden", "true");
+  rest.append(copy);
+  into.append(rest);
+  copy.animate([{ opacity: 1 }, { opacity: 0 }], { duration: COPY_MS, easing: "ease-out", fill: "forwards" });
+  window.setTimeout(() => rest.remove(), COPY_MS);
 }
 
 /* ------------------------------------------------------ one page into another */

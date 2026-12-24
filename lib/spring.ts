@@ -95,6 +95,17 @@ export function springVelocity(spring: Spring, t: number, velocity = 0): number 
   );
 }
 
+/**
+ * Seconds until a run has got as far as `at` px. A spring is a third of its time over the
+ * last hundredth of its way: what it moves is out of sight, or as good as there, long before
+ * it is at rest, and nobody should wait for the rest of it.
+ */
+export function secondsTo(run: SpringRun, at: number): number {
+  const way = Math.sign(run.to - run.from) || 1, rest = springDuration(run.spring, run.velocity / (run.to - run.from || 1));
+  for (let t = 0; t < rest; t += 1 / 240) if ((springStateAt(run, t).value - at) * way >= 0) return t;
+  return rest;
+}
+
 /** One spring run in pixels: where it set off, where it is going, how fast it left. */
 type SpringRun = {
   from: number;

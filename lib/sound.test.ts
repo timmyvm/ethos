@@ -942,7 +942,7 @@ describe("the app-wide first tap (components/SoundUnlock.tsx)", () => {
     const rem = (k: string, fn: (e?: unknown) => void) => on.set(k, (on.get(k) ?? []).filter((f) => f !== fn));
     return {
       on,
-      fire: (k: string) => (on.get(k) ?? []).forEach((f) => f()),
+      fire: (k: string) => (on.get(k) ?? []).forEach((f) => f({ type: k })),
       win: { addEventListener: add, removeEventListener: rem } as unknown as Window,
       doc: { addEventListener: add, removeEventListener: rem, visibilityState: "visible" as DocumentVisibilityState } as unknown as Document & { visibilityState: DocumentVisibilityState },
     };
@@ -953,9 +953,17 @@ describe("the app-wide first tap (components/SoundUnlock.tsx)", () => {
     await loadKit(() => Promise.resolve(Kit));
     const off = installSoundUnlock(w.win, w.doc);
     expect(soundContext()).toBeNull();
+    /* A finger going down is answered first (24 Dec: the first key anybody pressed went down 35 to 82ms after it). */
     w.fire("pointerdown");
-    expect(soundContext()).not.toBeNull();
-    expect((soundContext() as unknown as FakeContext).state).toBe("running");
+    expect(soundContext()).toBeNull();
+    await new Promise((r) => setTimeout(r, 10));
+    const made = soundContext() as unknown as FakeContext;
+    expect(made).not.toBeNull();
+    expect(made.of("compressor")).toHaveLength(1);
+    expect(made.resumes).toBe(0);
+    w.fire("touchend");
+    expect(made.state).toBe("running");
+    expect(FakeContext.made).toBe(1);
     expect(session?.type).toBe("auto");
     off();
     expect([...w.on.values()].every((l) => l.length === 0)).toBe(true);
@@ -991,7 +999,7 @@ describe("the app-wide first tap (components/SoundUnlock.tsx)", () => {
     const w = fakeWin();
     await loadKit(() => Promise.resolve(Kit));
     installSoundUnlock(w.win, w.doc);
-    w.fire("pointerdown");
+    w.fire("click");
     const c = soundContext() as unknown as FakeContext;
     c.currentTime = 30;
     const before = c.of("osc").length;

@@ -110,6 +110,37 @@ export function unlockSound(): AudioContext | null {
  * phone's audio session; the first sound asks for it as it plays.
  */
 export function wakeSound(): AudioContext | null {
+  const c = makeSound();
+  /* The silent sample and the wake ride on every tap until one takes,
+     not only on the tap that made the context (wt-onboard's #501 review,
+     399ea8f): what WebKit counts as the gesture is the tap's touchend. */
+  if (c && c.state !== "running") {
+    prime(c);
+    void c.resume().then(
+      () => {
+        if (c.state === "running") idleSuspended = false;
+      },
+      () => {}
+    );
+  }
+  if (c) {
+    /* The layer's bytes, fetched once with Sound on, decoded on this
+       context (plan.md 5.4). A failure leaves the recipes without it. */
+    if (readPrefs().sound) void decodeSamples(c);
+    armIdle();
+  }
+  return c;
+}
+
+/**
+ * The context and its whole chain, made and not woken. It is 20 to 80ms of
+ * work on a phone, most of it the room, so it is done while nobody is waiting,
+ * or behind the first press once that has been drawn (components/SoundUnlock.tsx),
+ * and never in front of one: the first key anybody pressed went down that long
+ * after their finger. The chain is made with it because its limiter starts
+ * clamped and takes about half a second to let go.
+ */
+export function makeSound(): AudioContext | null {
   if (!soundContext()) {
     const C = ctor();
     try {
@@ -123,30 +154,10 @@ export function wakeSound(): AudioContext | null {
     }
   }
   const c = soundContext();
-  /* The silent sample and the wake ride on every tap until one takes,
-     not only on the tap that made the context (wt-onboard's #501 review,
-     399ea8f): a tap's first event is its pointerdown, which WebKit does
-     not count as the gesture, so an iPhone makes the context there and
-     lets it sound only on the same tap's touchend. */
-  if (c && c.state !== "running") {
-    prime(c);
-    void c.resume().then(
-      () => {
-        if (c.state === "running") idleSuspended = false;
-      },
-      () => {}
-    );
-  }
-  /* The chain now, in the tap: its limiter starts clamped and takes
-     about half a second to let go, long before a take earns anything. */
   if (c) {
     try {
       master(c);
     } catch {}
-    /* The layer's bytes, fetched once with Sound on, decoded on this
-       context (plan.md 5.4). A failure leaves the recipes without it. */
-    if (readPrefs().sound) void decodeSamples(c);
-    armIdle();
   }
   return c;
 }

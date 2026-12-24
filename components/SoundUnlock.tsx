@@ -28,6 +28,10 @@ import { readPrefs } from "@/lib/prefs";
  * loaded nothing can be playing, so there is nothing to silence; a tap
  * that comes first starts the load on its pointerdown, and the same
  * tap's click, a few frames on, wakes the context inside the gesture.
+ *
+ * A finger going down never waits for any of it: the context is made while
+ * the browser is idle, or once the press has been drawn, and woken as the
+ * finger lifts, which is what a phone counts as the gesture.
  */
 
 type Kit = typeof import("@/lib/sound");
@@ -54,6 +58,12 @@ function loadedKit(): Kit | null {
   return kit;
 }
 
+/** The press is drawn, and then this. */
+const behindThePress = (fn: () => void) => {
+  if (typeof requestAnimationFrame === "function") requestAnimationFrame(() => setTimeout(fn, 0));
+  else setTimeout(fn, 0);
+};
+
 /** The events a tap is made of, heard in the capture phase. */
 const TAP_EVENTS = ["pointerdown", "touchend", "click", "keydown"] as const;
 
@@ -74,10 +84,13 @@ export function installSoundUnlock(
   doc?: Pick<Document, "addEventListener" | "removeEventListener" | "visibilityState">,
   load: () => Promise<Kit> = loadKit
 ): () => void {
-  const tap = () => {
+  const tap = (e?: { type?: string }) => {
     if (!soundOn()) return;
     const k = loadedKit();
-    if (k) k.wakeSound();
+    if (e?.type === "pointerdown") {
+      if (!k) void load().then((made) => behindThePress(made.makeSound)).catch(() => {});
+      else if (!k.soundContext()) behindThePress(k.makeSound);
+    } else if (k) k.wakeSound();
     else void load().catch(() => {});
   };
   const hidden = () => {
@@ -107,7 +120,11 @@ export function SoundUnlock() {
     if (!soundOn()) return;
     return whenIdle(() => {
       void loadKit()
-        .then((k) => k.prefetchSamples())
+        .then((k) => {
+          k.prefetchSamples();
+          /* not while a mic is open: nothing here may touch a phone's audio then */
+          if (!document.querySelector("[data-live]")) k.makeSound();
+        })
         .catch(() => {});
     }, 4000);
   }, []);

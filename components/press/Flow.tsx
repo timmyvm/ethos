@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type HTMLAttributes, type ReactNode, type Ref } from "react";
 import { Key } from "./Key";
 import { Line, SENTENCE, SLOTS } from "./Line";
 import { BackIcon, CloseIcon } from "./icons";
@@ -22,7 +22,7 @@ import { BackIcon, CloseIcon } from "./icons";
  * window, with what is on it in a column in the middle (app/globals.css, the front door).
  * Everything else in the app stays the phone it is.
  */
-export function Flow({ children, className = "", ...rest }: HTMLAttributes<HTMLElement> & { children: ReactNode; "data-live"?: ""; "data-going"?: "" }) {
+export function Flow({ children, className = "", ...rest }: HTMLAttributes<HTMLElement> & { children: ReactNode; ref?: Ref<HTMLElement>; "data-live"?: ""; /** what is on it is going, and what of it stays (carry.ts) */ "data-going"?: "" | "him" | "record" }) {
   return <main {...rest} className={`flow ${className}`}>{children}</main>;
 }
 

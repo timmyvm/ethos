@@ -12,7 +12,7 @@ import { DURATION } from "@/lib/motion";
 import { finishEntrances } from "@/lib/entrances";
 import { haptic } from "@/lib/haptics";
 import { prefersReducedMotion } from "@/lib/prefs";
-import { SPRING, animateSpring, releaseVelocity, rubberband } from "@/lib/spring";
+import { SPRING, animateSpring, releaseVelocity, rubberband, secondsTo } from "@/lib/spring";
 import { tabPlace } from "@/lib/tab-places";
 import { keepPage, standInFor, wantFirstPaint } from "@/lib/tab-stand-in";
 import { afterFirstScreen } from "@/lib/first-draw";
@@ -285,7 +285,12 @@ export function useTabSwipe(path: string, page: RefObject<HTMLDivElement | null>
         spring,
       });
     }
-    void Promise.all([pageRun, paneRun, wellRun]).then(([pageLanded, paneLanded, wellLanded]) => {
+    /* As good as there is there: the last few px are a third of the spring, and the page they land on answered nobody until it was over. */
+    let taken = false;
+    if (wellRun !== true) void wellRun.then((landed) => { taken = !landed; });
+    const whole = Promise.all([pageRun, paneRun, wellRun]);
+    const near = to === null ? whole : new Promise<[boolean, boolean, boolean]>((done) => { setTimeout(() => done([true, true, !taken]), secondsTo({ from: s.shown, to: pageTo, velocity: v, spring }, pageTo - Math.sign(pageTo - s.shown) * 4) * 1000); });
+    void Promise.race([whole, near]).then(([pageLanded, paneLanded, wellLanded]) => {
       // Caught again mid-flight: the finger owns it now.
       if (flight.current !== f) return;
       flight.current = null;

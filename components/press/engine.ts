@@ -28,6 +28,11 @@ const IN_A_LIST = ".choice,.go-row,[data-press='row']";
 /** A quick tap is 40 to 60 ms. Under this a press reads as a flicker. */
 const MIN_DOWN_MS = 95;
 const LIST_WAIT_MS = 45;
+/** Whether anything it is in can move under the finger. Where nothing can (every question of the first run), nobody is about to scroll, and it goes down as fast as a key does. */
+const canScroll = (k: Element) => {
+  for (let x = k.parentElement; x; x = x.parentElement) if (x.scrollHeight - x.clientHeight > 1 && (x === document.scrollingElement || /auto|scroll/.test(getComputedStyle(x).overflowY))) return true;
+  return false;
+};
 /** How far outside the key a finger may drift before it lets go. */
 const SLACK = 18;
 /** How long a key that opens a page waits for that page before it comes back up: this long where nothing says the page is still coming, and up to this long where it does (Coming.tsx). */
@@ -93,7 +98,7 @@ export function attachPress(root: Document, onDown?: Felt, onUp?: () => void): (
     drop(true);
     el = k;
     box = k.getBoundingClientRect();
-    if (e.pointerType === "touch" && k.matches(IN_A_LIST)) {
+    if (e.pointerType === "touch" && k.matches(IN_A_LIST) && canScroll(k)) {
       wait = window.setTimeout(() => { wait = 0; if (el === k) down(k); }, LIST_WAIT_MS);
     } else down(k);
   };

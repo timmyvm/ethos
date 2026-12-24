@@ -91,6 +91,8 @@ export function SheetPage({
     const el = box.current;
     if (!el) return;
     const before = was.current;
+    /* drawn again while it is still growing into this page: half way is not its height, and turning back from it later would snap */
+    if (before?.id === id && el.getAnimations().length) return;
     was.current = { id, height: el.offsetHeight };
     if (!before || before.id === id) return;
     setTurned(true);

@@ -115,7 +115,11 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
    * AFTER paint, so reading the direction there would animate the first
    * frame of every navigation in the previous direction.
    */
-  const next = directionFor(previous.current, path);
+  /* The phone's own back or forward: the system drew the move. */
+  const move = historyMove();
+  const way = directionFor(previous.current, path);
+  /* our own back arrow goes back, whatever the two addresses look like: Settings is as deep as Appearance, and it came in as if they had gone further */
+  const next = move?.own && way === "right" ? "left" : way;
   /* Set as this screen draws, before its reads start in its effects:
      tab to tab hands back what was read a moment ago (lib/held.ts, #467). */
   reuseHeld(
@@ -129,8 +133,6 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
    * between the user and the first thing they came to do.
    */
   const cold = previous.current === null;
-  /* The phone's own back or forward: the system drew the move. */
-  const move = historyMove();
   /* Decided once for each screen, as it arrives: drawn again where it stands, it does not slide in a second time. */
   const arrived = useRef<{ path: string; still: boolean; crosses: boolean } | null>(null);
   const crosses = !cold && (move === null || move.own) && isCrossing(path);

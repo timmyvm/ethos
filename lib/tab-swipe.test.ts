@@ -229,7 +229,9 @@ describe("the swipe and what it stands beside", () => {
     // of placeholders let go at once fell to a bare page.
     expect(hook).toContain('const waits = el.dataset.kind !== "blank";');
     expect(hook).toContain('const whole = el.dataset.settled === "1";');
-    expect(hook).toContain("if (waits && !loaded && performance.now() - since < HANDOFF_MAX_MS) {");
+    /* and until it has got to where it is going, or everything on it is there twice for a moment (24 Dec) */
+    expect(hook).toContain('const riding = el.getAnimations().some((a) => a.playState === "running");');
+    expect(hook).toContain("if (riding || (waits && !loaded && performance.now() - since < HANDOFF_MAX_MS)) {");
     expect(hook).toContain("if (whole && loaded) finishEntrances(fresh);");
   });
 

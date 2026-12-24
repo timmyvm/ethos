@@ -421,7 +421,9 @@ export function useTabSwipe(path: string, page: RefObject<HTMLDivElement | null>
       t.frame = undefined;
       const fresh = page.current;
       const loaded = fresh !== null && !fresh.querySelector(".skeleton");
-      if (waits && !loaded && performance.now() - since < HANDOFF_MAX_MS) {
+      /* The page answers from here, and its picture has a few px to go: let go of on the way, everything on it was there twice. */
+      const riding = el.getAnimations().some((a) => a.playState === "running");
+      if (riding || (waits && !loaded && performance.now() - since < HANDOFF_MAX_MS)) {
         t.frame = requestAnimationFrame(tick);
         return;
       }

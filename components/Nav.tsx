@@ -4,8 +4,10 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { Face, art } from "@/components/press/art";
+import { isCrossing } from "@/components/press/carry";
 import { Wordmark } from "@/components/press/Wordmark";
 import { useSecondTap } from "@/components/press/second-tap";
+import { still } from "@/components/press/still";
 import { historyMove } from "@/lib/back";
 import { prefersReducedMotion } from "@/lib/prefs";
 import { forgetTab, leaveTab, tabPlace } from "@/lib/tab-places";
@@ -30,6 +32,10 @@ const TABS = [
   { href: "/history", label: "Log", pic: art.sleeve },
   { href: "/you", label: "You", pic: <Face size={33} /> },
 ] satisfies readonly { href: (typeof TAB_HREFS)[number]; label: string; pic: ReactNode }[];
+
+/** On a computer the tabs are a rail, and it goes off the side it stands at, with Search under it (app/globals.css `rail-out`). A phone's bar is gone with the page it was on: the next one's key is in its place. */
+const GOES_MS = 200;
+const goesOff = (path: string) => typeof window !== "undefined" && window.matchMedia("(min-width: 900px)").matches && !still() && !isCrossing(path);
 
 /** Screens that are one thing and own the whole phone: a row of tabs under their key is four ways not to press it. */
 const BARE = [
@@ -96,21 +102,33 @@ export function Nav() {
   /* Back from a screen without the bar, it rises in with the page. A cold load starts with it there. */
   const [lastHidden, setLastHidden] = useState(hidden);
   const [returned, setReturned] = useState(false);
+  const [going, setGoing] = useState(false);
   if (hidden !== lastHidden) {
     setLastHidden(hidden);
     setReturned(!hidden);
+    setGoing(hidden && goesOff(path));
   }
+  useEffect(() => {
+    if (!going) return;
+    const id = window.setTimeout(() => setGoing(false), GOES_MS);
+    return () => window.clearTimeout(id);
+  }, [going]);
 
-  const current = tabIndexFor(path);
+  /* on its way off it is still at the tab they left */
+  const [lastTab, setLastTab] = useState(-1);
+  const current = hidden ? lastTab : tabIndexFor(path);
+  if (current !== lastTab) setLastTab(current);
   /* and as it does, a second tap on Not now is not a press on what has come under the thumb */
   const second = useSecondTap(!hidden);
   /* A swipe carried the mark here under the finger (components/TabSwipe.tsx): it does not travel twice. */
   const carried = arrivedBySwipe(path);
 
-  if (hidden) return null;
+  if (hidden && !going) return null;
 
+  /* `nav.tabs` is how the rest of the app asks whether a page has them: one that is leaving is only a picture of it */
+  const Bar = going ? "div" : "nav";
   return (
-    <nav aria-label="Sections" className={`tabs fixed bottom-0 left-1/2 z-40 w-full max-w-[var(--app)] -translate-x-1/2 ${returned ? "nav-return" : ""}`}>
+    <Bar {...(going ? { inert: true, "data-leaving": "" } : { "aria-label": "Sections" })} className={`tabs fixed bottom-0 left-1/2 z-40 w-full max-w-[var(--app)] -translate-x-1/2 ${returned ? "nav-return" : ""}`}>
       {/* on a computer this is a rail down the left with the name over it (app/globals.css, the computer) */}
       <span aria-hidden="true" className="rail-name"><Wordmark size={30} /></span>
       {current >= 0 ? <i aria-hidden className="nav-well" style={{ "--at": current, transform: `translateX(${current * 100}%)`, transition: carried ? "none" : undefined } as CSSProperties} /> : null}
@@ -139,6 +157,6 @@ export function Nav() {
           </span>
         </Link>
       ))}
-    </nav>
+    </Bar>
   );
 }

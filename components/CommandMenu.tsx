@@ -90,9 +90,9 @@ export function CommandMenu() {
 
   return (
     <>
-      {/* it stays under the sheet it opens, so the keyboard has it to come back to */}
-      {allowed && apple !== null && (
-        <div className="command-hint">
+      {/* It stays under the sheet it opens, so the keyboard has it to come back to, and out of sight at the rail's side where there is no rail, so that it comes and goes with it (app/globals.css). */}
+      {apple !== null && (
+        <div className="command-hint" inert={!allowed}>
           <Key tone="plain" size="s" onClick={show} aria-keyshortcuts={apple ? "Meta+K" : "Control+K"}>
             Search
             <kbd aria-hidden className="keycap">{shortcutLabel("K", apple)}</kbd>

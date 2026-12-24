@@ -14,6 +14,7 @@ import {
   closeSound,
   decodeSamples,
   holdAwake,
+  makeSound,
   playBlips,
   playSound,
   renderRecipe,
@@ -94,6 +95,10 @@ class FakeContext {
     FakeContext.made++;
   }
   suspends = 0;
+  hears: Record<string, () => void> = {};
+  addEventListener(kind: string, fn: () => void) {
+    this.hears[kind] = fn;
+  }
   resume() {
     this.resumes++;
     if (this.wakes) this.state = "running";
@@ -272,8 +277,10 @@ describe("the switch (Settings, Sound)", () => {
     expect(playSound("three", { force: true })).not.toBeNull();
   });
 
-  it("plays nothing through a context the phone paused, and asks it to wake", () => {
+  it("plays nothing through a context the phone paused, and asks it to wake", async () => {
     unlockSound();
+    /* it woke, and then the phone paused it */
+    await Promise.resolve();
     ctx().state = "suspended";
     const resumes = ctx().resumes;
     expect(playSound("star-2")).toBeNull();
@@ -852,6 +859,49 @@ describe("battery: an idle context sleeps, and wakes for the next tap or sound",
     wakeSound();
     expect(c.resumes).toBe(resumes + 1);
     expect(c.state).toBe("running");
+  });
+
+  it("one that wakes later than it was asked, or by itself with no tap (the iPhone app), sleeps too", () => {
+    vi.useFakeTimers();
+    const c = makeSound() as unknown as FakeContext;
+    expect(c.state).toBe("suspended");
+    c.state = "running";
+    c.hears.statechange();
+    vi.advanceTimersByTime(IDLE_S * 1000 + 100);
+    expect(c.suspends).toBe(1);
+  });
+
+  /* The first press of a visit: made while nobody was waiting, it is asleep until this tap, and the tap has a sound. */
+  const asleep = () => {
+    const c = makeSound() as unknown as FakeContext;
+    const ups: (() => void)[] = [];
+    c.resume = () => new Promise<void>((done) => { ups.push(done); });
+    return { c, up: async () => { c.state = "running"; ups.splice(0).forEach((f) => f()); await Promise.resolve(); await Promise.resolve(); } };
+  };
+  it("the tap that wakes it keeps its own sound, as late as the wake took and no later", async () => {
+    const { c, up } = asleep();
+    /* what Safari calls one that was made before anybody had touched the page */
+    (c as { state: string }).state = "interrupted";
+    wakeSound();
+    const before = c.of("osc").length;
+    expect(playSound("tick")).not.toBeNull();
+    expect(c.of("osc")).toHaveLength(before);
+    await up();
+    const laid = c.of("osc").slice(before) as Source[];
+    expect(laid.length).toBeGreaterThan(0);
+    /* not half a second on, with the limiter */
+    expect(laid[0].started!).toBeLessThan(c.currentTime + 0.05);
+  });
+
+  it("and one it would not wake for is not played at the next tap", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date", "performance"] });
+    const { c, up } = asleep();
+    wakeSound();
+    const before = c.of("osc").length;
+    playSound("tick");
+    vi.advanceTimersByTime(4000);
+    await up();
+    expect(c.of("osc")).toHaveLength(before);
   });
 
   it("waits for a sound still ringing or waiting on the clock", () => {

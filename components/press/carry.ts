@@ -1,5 +1,6 @@
 "use client";
 
+import { CARRIED } from "@/lib/entrances";
 import { CLOSE, R, ringDots } from "@/lib/record";
 import { still } from "./still";
 
@@ -13,9 +14,29 @@ export interface Box { left: number; top: number; width: number; height: number 
 const between = (from: Box, to: Box, k = 1): Keyframe[] => [{ transformOrigin: "0 0", transform: `translate(${(from.left - to.left) / k}px, ${(from.top - to.top) / k}px) scale(${from.width / to.width}, ${from.height / to.height})` }, { transformOrigin: "0 0", transform: "none" }];
 /** On the one spring (app/globals.css, --move), or the nearest curve on a phone that has not got it. */
 function ride(el: Element, frames: Keyframe[], how?: KeyframeAnimationOptions): Animation {
-  const move = { duration: 400, easing: getComputedStyle(document.documentElement).getPropertyValue("--move").trim(), ...how };
+  const move = { id: CARRIED, duration: 400, easing: getComputedStyle(document.documentElement).getPropertyValue("--move").trim(), ...how };
   try { return el.animate(frames, move); }
   catch { return el.animate(frames, { ...move, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }); }
+}
+
+/**
+ * To where he is on this one. Where that is behind the edge of something, his desk or his
+ * key, whoever holds him says what (`data-behind`): he comes to it in front of everything,
+ * and is behind it as he gets there. He was behind it the whole way, and so nowhere to be
+ * seen, and then he came up out of it like somebody else.
+ */
+function toPlace(him: Element, from: Box, to: Box, k = 1): Animation {
+  const holder = him.closest<HTMLElement>("[data-behind]"), edge = holder && document.querySelector(holder.dataset.behind!);
+  const [start, end] = between(from, to, k);
+  if (holder && edge) {
+    const cut = (under: number) => `inset(-50% -50% ${under}% -50%)`;
+    start.clipPath = cut(-10);
+    end.clipPath = cut(Math.max(0, ((to.top + to.height - edge.getBoundingClientRect().top) / to.height) * 100));
+    holder.animate([{ zIndex: 3 }, { zIndex: 3 }], { id: CARRIED, duration: 400 });
+    /* the paw he holds on with is not there before he is */
+    edge.querySelector("[data-paw]")?.animate([{ opacity: 0 }, { opacity: 0, offset: 0.45 }, { opacity: 1, offset: 0.55 }, { opacity: 1 }], { id: CARRIED, duration: 400 });
+  }
+  return ride(him, [start, end]);
 }
 
 /**
@@ -39,9 +60,9 @@ export function comeFrom(name: Thing, el: HTMLElement | null, how?: { duration: 
   const to = el.getBoundingClientRect();
   if (!to.width || !to.height) return;
   /* a phone may be drawn smaller than it is laid out */
-  const frames = between(from, to, to.width / (el.offsetWidth || 1) || 1);
-  if (how) el.animate(frames, how);
-  else ride(el, frames);
+  const k = to.width / (el.offsetWidth || 1) || 1;
+  if (how) el.animate(between(from, to, k), how);
+  else toPlace(el, from, to, k);
 }
 
 /* ------------------------------------------- one screen of a flow into the next */
@@ -114,7 +135,7 @@ export function arriveStep(flow: HTMLElement | null) {
     if (line) { ride(line, [{ translate: `0 ${-under / k}px` }, { translate: "0 0" }]); line.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 160, easing: "ease-out" }); }
   }
   /* he is in what comes up, so he sets out from that much higher in it, and it comes up in front of him */
-  if (him && his && was.him) { const from = { ...was.him, top: was.him.top - under }; if (!same(from, his)) ride(him, between(from, his, k)); }
+  if (him && his && was.him) { const from = { ...was.him, top: was.him.top - under }; if (!same(from, his)) toPlace(him, from, his, k); }
   /* with the ground under it, for what would show there while it is higher than its place */
   const ground = { boxShadow: "0 64px 0 var(--ground)" };
   if (key?.parentElement && foot && was.foot) {

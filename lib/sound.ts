@@ -116,12 +116,14 @@ export function wakeSound(): AudioContext | null {
      399ea8f): what WebKit counts as the gesture is the tap's touchend. */
   if (c && c.state !== "running") {
     prime(c);
-    void c.resume().then(
-      () => {
-        if (c.state === "running") idleSuspended = false;
-      },
-      () => {}
-    );
+    waking = c;
+    const up = () => {
+      if (waking === c) waking = null;
+    };
+    void c.resume().then(() => {
+      up();
+      if (c.state === "running") idleSuspended = false;
+    }, up);
   }
   if (c) {
     /* The layer's bytes, fetched once with Sound on, decoded on this
@@ -149,8 +151,14 @@ export function makeSound(): AudioContext | null {
       ctx = null;
     }
     if (ctx) {
+      const c = ctx;
       listenForTakes();
-      holdForStreams(ctx);
+      holdForStreams(c);
+      /* Awake is when it answers, not when it was asked: later than the tap that woke
+         it, and by itself where no tap is needed (the iPhone app). From then it may sleep. */
+      c.addEventListener?.("statechange", () => {
+        if (c === ctx) armIdle();
+      });
     }
   }
   const c = soundContext();
@@ -182,6 +190,7 @@ function prime(c: AudioContext): void {
 export function closeSound(): void {
   const c = ctx;
   ctx = null;
+  waking = null;
   clearIdle();
   idleSuspended = false;
   if (c && c.state !== "closed") void c.close().catch(() => {});
@@ -206,10 +215,17 @@ function live(force: boolean): AudioContext | null {
   return c;
 }
 
-/** The context, asleep because the kit put it to sleep (`IDLE_S`), not because the phone paused it. */
+/** The one a tap has just asked to run, until it does. */
+let waking: AudioContext | null = null;
+
+/**
+ * The context, asleep because the kit put it to sleep (`IDLE_S`), or not up yet from the
+ * tap that is waking it, and not because the phone paused it. One made before anybody had
+ * touched the page is "interrupted" in Safari and not "suspended", until that tap.
+ */
 function dozing(): AudioContext | null {
   const c = soundContext();
-  return c && idleSuspended && c.state === "suspended" ? c : null;
+  return c && (waking === c ? c.state !== "running" : idleSuspended && c.state === "suspended") ? c : null;
 }
 
 /**
@@ -621,7 +637,8 @@ export function playSound(id: SoundId, opts: PlayOptions = {}): Playing | null {
     const lag = Math.min(0.15, (c.baseLatency || 0) + ((c as { outputLatency?: number }).outputLatency || 0));
     const delay = Math.max(0, (opts.delayS ?? 0) - (opts.delayS ? lag : 0));
     const m = master(c);
-    const t0 = Math.max(c.currentTime + 0.01, m.born + SETTLE_S) + delay;
+    /* A tick is under the limiter whatever state that is in, and half a second after the press it belongs to it is a mistake. */
+    const t0 = Math.max(c.currentTime + 0.01, id === "tick" ? 0 : m.born + SETTLE_S) + delay;
     const p = renderRecipe(c, varyRecipe(recipe(id, opts.step ?? 0), id, vary), t0);
     for (const q of sounding) if (q.endsAt <= c.currentTime) sounding.delete(q);
     sounding.add(p);
@@ -658,8 +675,9 @@ function comeBack(c: BaseAudioContext, m: Master, t0: number): void {
  * A sound asked for while the kit has the context asleep (`IDLE_S`): the
  * context is woken and the sound laid once it runs, as late as the wake
  * took. A long analysis after Stop does not lose the score to an idle
- * context (plan.md section 4, battery). If the phone will not wake it
- * outside a tap, nothing plays.
+ * context (plan.md section 4, battery), and the first press of a visit has
+ * its own sound. If the phone will not wake it outside a tap, nothing
+ * plays: not then, and not at the next tap, when it is about nothing.
  */
 function onWake(c: AudioContext, id: SoundId, opts: PlayOptions): Playing {
   const askedAt = realNow();
@@ -685,6 +703,7 @@ function onWake(c: AudioContext, id: SoundId, opts: PlayOptions): Playing {
       if (off || c.state !== "running") return;
       idleSuspended = false;
       const late = (realNow() - askedAt) / 1000;
+      if (late > (opts.delayS ?? 0) + TOO_LATE_S) return;
       inner = playSound(id, { ...opts, delayS: Math.max(0, (opts.delayS ?? 0) - late) });
     },
     () => {
@@ -696,6 +715,8 @@ function onWake(c: AudioContext, id: SoundId, opts: PlayOptions): Playing {
 
 /* Every sound laid on the live context that may still sound: `silenceAll` reaches each. */
 const sounding = new Set<Playing>();
+/** A sound this far behind what it was for is about nothing any more. */
+const TOO_LATE_S = 1;
 /* Every moment's runner with cues still waiting. */
 const runners = new Set<CueRunner>();
 

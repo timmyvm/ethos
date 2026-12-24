@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { pressFelt, pressLet, type Moment } from "@/lib/haptics";
 import { attachPress } from "./engine";
+import { watchTaps } from "./second-tap";
 
 /** What a press feels like, by what is pressed. An element that means something else says so in `data-haptic`; "none" is a control that plays its own. */
 function momentOf(el: HTMLElement): Moment | null {
@@ -28,7 +29,8 @@ function momentOf(el: HTMLElement): Moment | null {
 export function PressRoot() {
   useEffect(() => {
     (window as unknown as { __press?: boolean }).__press = true;
-    return attachPress(
+    const deaf = watchTaps();
+    const off = attachPress(
       document,
       (el) => {
         if (document.querySelector("[data-live]")) return;
@@ -37,6 +39,7 @@ export function PressRoot() {
       },
       pressLet,
     );
+    return () => { off(); deaf(); };
   }, []);
   return null;
 }

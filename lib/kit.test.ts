@@ -5,6 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { FlowBar } from "@/components/press/Flow";
 import { Key, KeyLink } from "@/components/press/Key";
+import { isSecond } from "@/components/press/second-tap";
 
 /**
  * The system the whole app is made of (DESIGN.md), held where it can be read
@@ -145,9 +146,17 @@ it("on a computer the tabs are a rail down the left, the page has the whole heig
 /* Not now, pressed twice at the speed of a thumb, came home and opened the tab under it (24 Dec). */
 it("the second half of a double tap is never a press on the page that came", () => {
   const rule = readFileSync(path.join(ROOT, "components/press/second-tap.ts"), "utf8");
-  /* a keyboard's click has no detail, and a cold page that is waking up has been there to be read */
-  expect(rule).toMatch(/e\.detail > 0 && performance\.now\(\) - came\.current < NEW_MS/);
-  expect(rule).toMatch(/if \(here && \(window as [^)]*\)\.__press\) came\.current = performance\.now\(\);/);
+  /* a keyboard's click has no detail */
+  expect(rule).toMatch(/e\.detail > 0 && isSecond\(last, before, came\.current\)/);
+  const tap = (at: number, x = 200, y = 700) => ({ x, y, at });
+  expect(isSecond(tap(200), tap(0), 60), "as quick as a thumb").toBe(true);
+  expect(isSecond(tap(900), tap(0), 800), "pressed for again, just as a slow page came").toBe(true);
+  expect(isSecond(tap(900), tap(0), 300), "there long enough to be seen").toBe(false);
+  expect(isSecond(tap(200, 200, 300), tap(0), 60), "somebody quick, on something else").toBe(false);
+  expect(isSecond(tap(200), tap(0), -900), "there all along").toBe(false);
+  expect(isSecond(tap(5000), tap(0), 4900), "a swipe there, long after").toBe(false);
+  expect(isSecond(tap(100), { x: 0, y: 0, at: -Infinity }, 60), "the first of a visit").toBe(false);
+  expect(code("components/press/PressRoot.tsx")).toMatch(/watchTaps\(\)/);
   for (const f of ["components/press/Key.tsx", "components/press/PictureKey.tsx", "components/auth/CompanyKey.tsx", "components/Nav.tsx", "components/home/Row.tsx", "components/settings/Rows.tsx", "components/log/LogRow.tsx"]) {
     const src = code(f), name = src.match(/const (\w+) = useSecondTap\(/)?.[1];
     expect(name, f).toBeTruthy();

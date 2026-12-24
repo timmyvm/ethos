@@ -2218,7 +2218,7 @@ button.up-next { cursor: pointer; }
   .sides-him, .sides-paws { --him: min(58cqw, 260px, (100cqh - 66px) * 1.2); --over: 0px; position: absolute; left: 50%; width: var(--him); margin-left: calc(var(--him) / -2); pointer-events: none; transform: translateX(var(--over)); }
   .sides[data-his="against"] :is(.sides-him, .sides-paws) { --over: calc((100cqw - 2 * var(--gutter) + var(--gap)) / 4 - var(--him) * 0.04); }
   .sides[data-his="for"] :is(.sides-him, .sides-paws) { --over: calc((100cqw - 2 * var(--gutter) + var(--gap)) / -4); }
-  .sides-him { --under: min(var(--him) * 0.27, 56px); bottom: calc(100% - var(--under)); clip-path: inset(-40% -30% calc(var(--under) - 1.5px) -30%); transition: transform 420ms cubic-bezier(0.5, 0, 0.18, 1); }
+  .sides-him { --under: min(var(--him) * 0.27, 56px); bottom: calc(100% - var(--under)); clip-path: inset(-400% -200% calc(var(--under) - 1.5px) -200%); transition: transform 420ms cubic-bezier(0.5, 0, 0.18, 1); }
   .sides-paws { z-index: 2; bottom: calc(100% - 9px); display: flex; justify-content: center; gap: calc(var(--him) * 0.2); }
   /* once he is there: a moment after he comes up, or when he has got across */
   .sides-paws > svg { width: calc(var(--him) * 0.17); height: auto; animation: land 215ms linear 160ms both; }
@@ -2532,6 +2532,8 @@ button.up-next { cursor: pointer; }
   :root { --nav-h: 0px; --rail: 232px; --foot: 30px; }
   .toast-dock { --safe-b: 0px; }
   .sheet-scrim { --safe-b: 8px; }
+  /* A page sets out 24px to one side of its place, and here there is room for that: cut at the column's edge, every key on it came in without its end. Under a finger it does leave the column, and goes over nothing that stands beside it. */
+  .swipe-root:not(:has(> .swipe-clip:not([hidden]))):not(:has([data-wide])), .swipe-root:not(:has([data-wide])) > [data-page] { overflow-x: visible; }
   /* there is no notch, so its first line stood against the edge of the window. The front door has a layout of its own (data-wide). */
   :root:not(:has([data-wide]:not(.legal))) { --head: 24px; }
 
@@ -2551,7 +2553,7 @@ button.up-next { cursor: pointer; }
 
   /* it comes and goes at the side it stands at */
   .nav-return, :root:is([data-crossing="back"], [data-crossing="on"]) .nav-return { animation: rail-in var(--move-ms) var(--move) backwards; }
-  .last-page > .tabs { animation: rail-out 200ms cubic-bezier(0.6, 0, 0.9, 0.5) both; }
+  .last-page > .tabs, .tabs[data-leaving] { animation: rail-out 200ms cubic-bezier(0.6, 0, 0.9, 0.5) both; }
 
   /* the ground under him is his own and no wider: from one side of a phone to the other it was a floor, and here it stopped in mid-air */
   .stand::before { width: min(100%, 372px); border-radius: 1px; }

@@ -1,679 +1,556 @@
 /**
- * The introduction, walked in a real browser (DECISIONS #232, #233,
- * #249, #475, #501): the room's door and its Not now (the scene itself is
- * scripts/check-room.mjs), then the five questions, one typed answer and
- * four tapped ones, each with Demos's guide line where it has one,
- * persistence across a refresh, back, skip, Demos replying where an
- * answer changes something and only nodding where it does not, the plan
- * built from the answers, and what the answers change afterwards (the
- * floor's day-one note, the roulette pool, /you's plan row, the intro
- * gate, the road's focus mark), then reduced motion.
+ * The first run, end to end, in a real browser: what is asked, what each answer
+ * leaves behind, every way back, and who the app lets in after it.
  *
- * Same harness as scripts/check-motion.mjs: a build with
- * NEXT_PUBLIC_SUPABASE_URL=http://supabase.local, served on :3123, the
- * host answered in-page. Writes screenshots, a video and findings.json
- * under docs/devibe/motion-check/onboarding/.
+ *   walk      from an empty phone opened at / to the recorder: every screen in
+ *             order, one key, its counter, and what is stored at the end
+ *   early     "Get started" pressed before the page's code has run
+ *   back      the arrow and the phone's own back: one screen each, never out of
+ *             the door, and never onto the wait that moves on by itself
+ *   reload    closing it half way and opening it again
+ *   old       walks stored by every version before this one
+ *   young     Under 16: it ends there, nothing said is kept or sent, and it stays
+ *             ended on that phone
+ *   knock     the reminder: asked for where one can ring, and only there; on the
+ *             web with a way past it, in the iPhone app with none; and nobody is
+ *             held there by a browser or a server that does not answer
+ *   gate      who gets in: nothing recorded yet, one recording, Later, an email
+ *             on its way, a phone an account has been on
+ *   name      "Put your name on it": what is written on the label is kept, Later
+ *             is offered once, and each way in is offered where it works
+ *   offline   no signal at the last key: he says so, and it works once there is one
+ *   mail      out of Instagram's browser and into their own: their answers come
+ *             with them, and their age does not
+ *   forgets   a browser that blocks storage, and one whose storage is full: every
+ *             page opens, and the run ends at the recorder and not back at its start
+ *   way-in    the splash: its line seen whole, or none of it on a page that is late
+ *   opening   the landing and About: he counts what is caught, before the page has
+ *             woken, and stands clear of the words on every phone
+ *   desk      a computer's window: every line on it goes from edge to edge, answers go
+ *             two by two, he is on the key, and dragged narrow it is a phone's again
  *
- *   node scripts/check-onboarding.mjs            # playwright resolvable, or
- *   PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs node scripts/check-onboarding.mjs
+ * It needs a server with the Supabase host mocked, as every gate does:
+ *
+ *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local NEXT_PUBLIC_SUPABASE_ANON_KEY=anon npx next dev -p 3123
+ *   LOOK_BASE=http://localhost:3123 node scripts/check-onboarding.mjs
+ *   ONLY=young,gate node scripts/check-onboarding.mjs
  */
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
-import { mkdirSync, writeFileSync } from "node:fs";
-import { session } from "./look-fixtures.mjs";
+import { BASE, LAUNCH, browserRings, phone, playwright, sleep } from "./phone.mjs";
+import { json, reps } from "./look-fixtures.mjs";
 
-const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
-/* CHECK_OUT: somewhere outside the repo when the app is `next dev`, whose
-   watcher rebuilds on every frame of a video written into the repo and
-   serves a cut-off chunk meanwhile (scripts/check-motion.mjs). */
-const OUT = `${(process.env.CHECK_OUT ?? new URL("../docs/devibe/motion-check/", import.meta.url).pathname).replace(/\/?$/, "/")}onboarding/`;
-mkdirSync(OUT, { recursive: true });
-const findings = [];
-const ok = (name, pass, detail = "") => { findings.push({ name, pass, detail }); console.log(`${pass ? "PASS" : "FAIL"}  ${name}${detail ? "  (" + detail + ")" : ""}`); };
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "*", "Content-Type": "application/json" };
+const ONLY = process.env.ONLY ? new Set(process.env.ONLY.split(",")) : null;
+const want = (leg) => !ONLY || ONLY.has(leg);
+const { chromium } = await playwright();
+const browser = await chromium.launch(LAUNCH);
+let failed = 0, passed = 0;
+const ok = (name, pass, detail = "") => { if (pass) passed++; else failed++; console.log(`${pass ? "PASS" : "FAIL"}  ${name}${detail === "" || detail === undefined ? "" : `  (${typeof detail === "string" ? detail : JSON.stringify(detail)})`}`); };
 
-const browser = await chromium.launch();
-/*
- * `serviceWorkers: "block"`: the app registers its offline shell on every
- * page load, and once a worker controls the page Playwright's routes no
- * longer see the fetches it passes through, so the mocked host stops
- * answering on the second visit to a screen and Today never gets its
- * recordings. It took three timeouts on "Day one starts today." to find.
- * The walk tests the app, not the shell.
- */
-const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, serviceWorkers: "block", recordVideo: { dir: OUT + "video", size: { width: 390, height: 844 } } });
-await context.route("http://supabase.local/**", (r) => r.fulfill({ status: r.request().method() === "OPTIONS" ? 204 : 200, headers: cors, body: "[]" }));
-/*
- * The dev overlay ships a button labelled "Next", which makes every
- * `getByRole("button", {name: "Next"})` in this walk a strict-mode
- * violation, and its portal swallows pointer events whenever a route
- * fails to compile. Same fix as the other harnesses (#242).
- */
-await context.addInitScript(() => {
-  const css = document.createElement("style");
-  css.textContent = "nextjs-portal{display:none!important}";
-  document.addEventListener("DOMContentLoaded", () => document.head.appendChild(css));
-});
-
-/*
- * The seventh question picks an hour and must ask for NOTHING. A
- * notification prompt in the first thirty seconds is how an app loses
- * it permanently, so the walk is watched for one rather than trusted.
- */
-await context.addInitScript(() => {
-  window.__askedPermission = false;
-  if (typeof Notification !== "undefined" && Notification.requestPermission) {
-    const orig = Notification.requestPermission.bind(Notification);
-    Notification.requestPermission = (...a) => {
-      window.__askedPermission = true;
-      return orig(...a);
-    };
-  }
-});
-/*
- * The walk's sound (#501): every oscillator the page makes is counted,
- * so the gate can say a word blipped, a pick clicked, reduced motion
- * blipped once a line, and Sound off made none.
- */
-await context.addInitScript(() => {
-  window.__osc = 0;
-  const AC = window.AudioContext;
-  if (AC) {
-    const make = AC.prototype.createOscillator;
-    AC.prototype.createOscillator = function () {
-      window.__osc += 1;
-      return make.call(this);
-    };
-  }
-});
-const osc = () => page.evaluate(() => window.__osc);
-const page = await context.newPage();
-page.on("pageerror", (e) => console.log("PAGEERROR", page.url(), e.message.slice(0, 120)));
-const shot = (n) => page.screenshot({ path: `${OUT}${n}.png` });
-const anim = (sel) => page.$eval(sel, (el) => getComputedStyle(el).animationName);
-
-/*
- * A real finger (the swipe-and-pop round): touch events through CDP, so
- * the page sees `pointerType: "touch"` and its `touch-action: pan-y`
- * is in force, which is what a phone does. `hold` stops before lifting
- * and returns what the sliding screen looked like under the finger.
- */
-const cdp = await context.newCDPSession(page);
-const touch = (type, x, y) =>
-  cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
-async function swipe(dx, { y = 420, dy = 0, steps = 10, ms = 200, hold = false, settle = 650 } = {}) {
-  const x0 = dx < 0 ? 340 : 50;
-  await touch("touchStart", x0, y);
-  for (let k = 1; k <= steps; k++) {
-    await touch("touchMove", x0 + (dx * k) / steps, y + (dy * k) / steps);
-    await sleep(ms / steps);
-  }
-  let held = null;
-  if (hold) held = await page.$eval("main [class*='step-in-']", (el) => el.style.transform);
-  await touch("touchEnd");
-  await sleep(settle);
-  return held;
-}
-/* Says gives assistive tech each line once, whole, in a `.sr-only` copy
-   beside the aria-hidden word spans (intro-a-25), so the heading is read
-   from that copy when there is one. */
-const heading = async () =>
-  (await page.$eval("main h1", (h) => (h.querySelector(".sr-only") ?? h).textContent)).trim();
-/* A line Demos says, found once: in the `.sr-only` copy Says keeps for
-   screen readers, or, for a reply, in the bubble's live region (the
-   visible reply is aria-hidden). A bare getByText would meet the copy
-   AND the word spans, two elements, and strict mode refuses that. */
-const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-const said = (t) => page.locator("main .sr-only", { hasText: new RegExp(`^${esc(t)}$`) });
-/* The bubble's live region: what a screen reader hears when he replies. */
-const announced = () => page.$eval('main p.sr-only[aria-live="polite"]', (el) => el.textContent.trim());
-/* Where the one tap stands, per screen: the walk docks it in one shelf,
-   so it must read the same on every question and the plan. */
-const tops = {};
-const nextTop = async (name) => {
-  tops[name] = await page.evaluate(() => {
-    const b = [...document.querySelectorAll("main button, main a")].find((x) =>
-      ["Next", "Start"].includes(x.textContent.trim())
-    );
-    return b ? Math.round(b.getBoundingClientRect().top) : null;
-  });
+/* ------------------------------------------------------------------ the phone */
+const b64 = (o) => Buffer.from(JSON.stringify(o)).toString("base64url");
+const exp = Math.floor(Date.now() / 1000) + 86400;
+const USER = { id: "guest1", aud: "authenticated", role: "authenticated", email: "", is_anonymous: true, app_metadata: {}, user_metadata: {}, identities: [], created_at: new Date().toISOString() };
+const session = (u = USER) => ({ access_token: `${b64({ alg: "HS256", typ: "JWT" })}.${b64({ sub: u.id, aud: "authenticated", role: "authenticated", exp, is_anonymous: !!u.is_anonymous })}.x`, token_type: "bearer", expires_in: 86400, expires_at: exp, refresh_token: "r", user: u });
+const W = ["landing", "hello", "quick", "goal", "building", "level", "pains", "age", "routine", "daily", "remind", "months", "start", "ready"];
+const WALKED = { answers: { ageBand: "18_24", goal: "sharper", pains: ["freezing"], level: "some" }, step: W.indexOf("ready"), done: true, start: "easy", walk: 4 };
+const UA = { app: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 EthosApp/1.0", inside: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/22B83 Instagram 357.0.0.29.95 (iPhone16,1; iOS 18_1; en_AU; en; scale=3.00; 1179x2556; 657867353)" };
+const ANDROID = "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36";
+const asApp = () => {
+  const native = ["checkPermissions", "requestPermissions", "schedule", "cancel", "getPending", "addListener", "removeListener"].map((name) => ({ name, rtype: "promise" }));
+  window.webkit = { messageHandlers: { bridge: { postMessage() {} } } };
+  window.Capacitor = { isNativePlatform: () => true, getPlatform: () => "ios", Plugins: {}, PluginHeaders: [{ name: "EthosNative", methods: [{ name: "signInWithApple", rtype: "promise" }] }, { name: "LocalNotifications", methods: native }], nativeCallback: () => "1",
+    nativePromise: async (plugin, name) => { (window.__native ??= []).push(`${plugin}.${name}`); return { checkPermissions: { display: window.__asked ? "granted" : "prompt" }, requestPermissions: ((window.__asked ||= name === "requestPermissions"), { display: "granted" }), getPending: { notifications: [] }, schedule: { notifications: [] } }[name] ?? {}; } };
 };
-const arrival = () =>
-  page.$eval("main [class*='step-in-']", (el) => (/step-in-(next|back)/.exec(el.className) || [])[1]);
+const canRing = () => { const Say = function () {}; Say.permission = "default"; Say.requestPermission = async () => { window.__asked = true; return (Say.permission = "granted"); }; Object.defineProperty(window, "Notification", { value: Say, configurable: true }); };
 
-// 1. A fresh browser lands on the introduction, which opens on the
-// room (#475): the scene behind frosted glass, one hold, and the doors.
-await page.goto(`${BASE}/`);
-await page.waitForURL(/\/welcome/);
-await page.waitForSelector("[data-room-hold]");
-ok("a fresh browser is routed to the introduction, and it opens on the room", true);
-ok(
-  "the room's door is one hold, with Not now under it",
-  (await page.locator("[data-room-hold]", { hasText: "Hold to step in" }).count()) === 1 &&
-    (await page.getByRole("button", { name: "Not now" }).count()) === 1
-);
-/* The tester's door stands until the test is over (#496, content/tester.ts
-   TEST.endsAt, 00:00 on 16 November 2026 in Melbourne). */
-const testOver = Date.now() >= Date.parse("2026-11-15T13:00:00Z");
-ok(
-  testOver
-    ? "and sign in, the door the first screen keeps once the test is over (no tester code)"
-    : "and the doors the first screen always had: sign in, and the tester's",
-  (await page.getByRole("link", { name: "Sign in" }).getAttribute("href")) === "/signin" &&
-    (testOver
-      ? (await page.getByRole("link", { name: "Tester code" }).count()) === 0
-      : (await page.getByRole("link", { name: "Tester code" }).getAttribute("href")) === "/tester?from=welcome")
-);
-await shot("01-room-door");
-
-// 1a. A short phone (375x667, the review of the swipe-and-pop round):
-// the one tap and the door under it stay above the fold.
-// The resize waits out the push from / to /welcome: its 24px start lays
-// the document out 414px wide for about 350ms (PageTransition, B10), and
-// a mobile resize inside that keeps the page zoomed to 1.06 for the rest
-// of the walk, where the age question's Next is then hit under the
-// shelf (regression review, gates P1).
-await page.waitForFunction(() => document.documentElement.scrollWidth <= innerWidth, null, { timeout: 5000 }).catch(() => {});
-await page.setViewportSize({ width: 375, height: 667 });
-await sleep(400);
-const fold = await page.evaluate(() => {
-  const bottom = (el) => (el ? Math.round(el.getBoundingClientRect().bottom) : 9999);
-  const hold = document.querySelector("[data-room-hold]");
-  const notNow = [...document.querySelectorAll("main button")].find((b) => b.textContent.trim() === "Not now");
-  return { hold: bottom(hold), notNow: bottom(notNow) };
-});
-ok("on a 667px phone the hold and Not now are above the fold", fold.hold <= 667 && fold.notNow <= 667, JSON.stringify(fold));
-await page.setViewportSize({ width: 390, height: 844 });
-await sleep(300);
-// And whatever the resize did to the page's scale is undone, so the walk
-// below is at 1, as a phone held still is.
-await cdp.send("Emulation.resetPageScaleFactor");
-ok(
-  "after the fold check the walk is at a scale of 1",
-  (await page.evaluate(() => window.visualViewport?.scale ?? 1)) === 1,
-  String(await page.evaluate(() => window.visualViewport?.scale))
-);
-
-// 1b. Not now goes straight to the questions (on a train, in a library).
-const osc0 = await osc();
-await page.getByRole("button", { name: "Not now" }).click();
-await said("What do I call you?").waitFor();
-ok("Not now goes straight to the questions, the name first", true);
-/* #501: his line lands a word at a time while he talks, with a blip
-   under each word, unlocked by the tap that brought him. */
-const talking = await page.waitForFunction(() => !!document.querySelector("main [data-talking]"), null, { timeout: 1500 }).then(() => true, () => false);
-ok("Demos talks while his line lands (#501)", talking);
-const partway = await page.evaluate(() => {
-  const w = [...document.querySelectorAll("main .talk-word")];
-  return { on: w.filter((x) => x.hasAttribute("data-on")).length, all: w.length };
-});
-ok("his words land one at a time, not all at once", partway.on < partway.all, JSON.stringify(partway));
-await page.waitForFunction(() => !document.querySelector("main [data-talking]"), null, { timeout: 4000 }).catch(() => {});
-const blips = (await osc()) - osc0;
-const said1 = await page.$$eval("main .talk-word", (w) => w.length);
-ok("a blip under every word he says (#501)", blips >= said1, `${blips} blips for ${said1} words`);
-
-// 2. Question 1: the name. The one answer you type, and the one he
-// repeats straight back.
-await said("What do I call you?").waitFor();
-await nextTop("q1");
-const at = async () => page.getByRole("progressbar").getAttribute("aria-valuenow");
-ok("the walk opens on the name, the first of seven steps", (await at()) === "1");
-ok("and Demos says the shape of the walk (#501)", await said("I'm Demos. A few quick questions, then you speak.").isVisible());
-ok(
-  "every question holds Next until answered, the name included (#288)",
-  (await page.getByRole("button", { name: "Next", exact: true }).isDisabled()) === true
-);
-await swipe(-220);
-ok("and a swipe past an unanswered question rubber-bands", (await heading()) === "What do I call you?");
-const fieldBox = await page.getByLabel("Your name").boundingBox();
-await swipe(-220, { y: fieldBox.y + fieldBox.height / 2 });
-ok("a drag that starts in the name field is the field's", (await heading()) === "What do I call you?");
-{
-  /* #501 review: typed, his reply follows every key whole and silent.
-     Re-said per key, it blanked to its first words and blipped under
-     each letter. */
-  await page.getByLabel("Your name").click();
-  await sleep(200);
-  const before = await osc();
-  const whole = [];
-  for (const ch of "Tim") {
-    await page.keyboard.type(ch);
-    await sleep(90);
-    whole.push(
-      await page.evaluate(() => {
-        const w = [...document.querySelectorAll("main [data-speech] .talk-word")];
-        /* There, and still: re-popped per key, the words shrank under the typing. */
-        return w.length > 0 && w.every((x) => x.hasAttribute("data-on") && getComputedStyle(x).animationName === "none");
-      })
-    );
+/** A phone, at a place, once the page can hear a press. `takes`: a guest's session holding so many recordings. */
+async function at(path, { set = {}, walk, takes, user = USER, ua, init, as = "", rings = null, push = null, seen = true, wake = true, ...rest } = {}, body) {
+  const guest = takes !== undefined;
+  const p = await phone(browser, { fresh: true, mic: false, ua: ua ?? UA[as], ...rest });
+  /* put there once: after that the phone has what the app left on it, a reload included */
+  await p.context.addInitScript((set) => { if (sessionStorage.getItem("gate.once")) return; sessionStorage.setItem("gate.once", "1"); for (const [k, v] of Object.entries(set)) localStorage.setItem(k, v); }, { ...(seen ? { "ethos.welcomed": "x" } : {}), ...(walk ? { "ethos.onboarding": JSON.stringify(walk) } : {}), ...(guest ? { "sb-supabase-auth-token": JSON.stringify(session(user)), "sb-supabase.local-auth-token": JSON.stringify(session(user)) } : {}), ...set });
+  const sent = [];
+  await p.context.route("http://supabase.local/auth/v1/**", (r) => { const q = r.request(); if (!/GET|OPTIONS/.test(q.method())) sent.push([q.method(), new URL(q.url()).pathname, q.postData()]); return /\/user/.test(q.url()) ? r.fulfill(json(user)) : r.fulfill(json(session(user))); });
+  await p.context.route("http://supabase.local/rest/v1/**", (r) => {
+    const q = r.request(); const table = new URL(q.url()).pathname.replace("/rest/v1/", "").split("/")[0];
+    if (q.method() === "OPTIONS") return r.fulfill({ status: 204, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" } });
+    if (q.method() !== "GET") { sent.push([q.method(), table, q.postData()]); return r.fulfill(json([])); }
+    const one = /vnd\.pgrst\.object/.test(q.headers()["accept"] ?? "");
+    const rows = table === "reps" ? reps.slice(-(takes ?? 0) || reps.length).slice(0, takes ?? 0).map((x, i) => ({ ...x, id: `mine-${i}`, lesson_id: "lesson:the-landing:1" })) : [];
+    return one ? (rows[0] ? r.fulfill(json(rows[0])) : r.fulfill(json({ code: "PGRST116", message: "0 rows" }, 406))) : r.fulfill(json(rows));
+  });
+  if (as === "app") await p.context.addInitScript(asApp);
+  if (as === "knock") await p.context.addInitScript(canRing);
+  if (rings) await p.context.addInitScript(browserRings, rings);
+  if (push) await p.context.route("**/api/push", push);
+  if (init) await p.context.addInitScript(init);
+  try { if (wake) await open(p.page, path, p.said); return await body({ ...p, sent }); }
+  catch (e) { ok(`${path}: got to the end`, false, e.message.split("\n")[0]); }
+  finally { await p.context.close(); }
+}
+/** A dev server that is still building the page is asked again. */
+async function open(page, path, said = [], tries = 5) {
+  for (let i = 1; ; i++) {
+    said.length = 0;
+    await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded", timeout: 60_000 }).catch(() => {});
+    const up = await page.waitForFunction(() => { const m = document.querySelector("main"); return !!m && !document.documentElement.hasAttribute("data-walk") && Object.keys(m).some((k) => k.startsWith("__react")); }, null, { timeout: 25_000 }).then(() => true, () => false);
+    if (up) return sleep(700);
+    if (i === tries) throw new Error("the page never woke");
   }
-  const typed = (await osc()) - before;
-  ok("typing the name, his reply is whole and still at every key, with no blip per key", whole.every(Boolean) && typed === 0, `${whole.join(",")} / ${typed} blips`);
 }
-await page.getByLabel("Your name").fill("Tim");
-await page.getByLabel("Your name").blur();
-await sleep(350);
-ok(
-  "and Next lights when the name lands",
-  (await page.getByRole("button", { name: "Next", exact: true }).isDisabled()) === false
-);
-ok(
-  "Demos says the name back",
-  await page.locator('main p[aria-hidden="true"]', { hasText: "Good to meet you, Tim." }).isVisible()
-);
-/* intro-a-4: the name is announced once it settles (the blur above),
-   never per keystroke. */
-ok("and a screen reader hears it once the name settles", (await announced()) === "Good to meet you, Tim.", await announced());
-const nodded = await page.$eval("main img.demos", (el) => el.parentElement.className);
-ok("and he nods when he hears it", /demos-nod/.test(nodded), nodded);
-await shot("04-q-name");
+const here = (page) => page.evaluate(() => document.querySelector("main")?.dataset.step ?? (document.querySelector(".landing") ? "landing" : null));
+const until = (page, id, timeout = 9000) => page.waitForFunction((id) => (document.querySelector("main")?.dataset.step ?? (document.querySelector(".landing") ? "landing" : null)) === id, id, { timeout }).then(() => true, () => false);
+const key = (page) => page.locator(".flow .shelf .key").first();
+const up = (page) => page.waitForFunction(() => { const k = document.querySelector(".flow .shelf .key"); return !!k && k.getAttribute("aria-disabled") !== "true" && k.getAttribute("aria-busy") !== "true"; }, null, { timeout: 9000 });
+const press = async (page) => { await up(page); await key(page).tap(); };
+const pick = async (page, text) => { await page.locator(".choice", { hasText: text }).tap(); };
+const said = (page) => page.evaluate(() => document.querySelector("h1[aria-live]")?.textContent ?? document.querySelector("h1")?.getAttribute("aria-label") ?? "");
+const count = (page) => page.evaluate(() => document.querySelector(".d-count")?.textContent ?? null);
+const stored = (page, k = "ethos.onboarding") => page.evaluate((k) => { const v = localStorage.getItem(k); try { return JSON.parse(v); } catch { return v; } }, k);
+const lands = async (page, re, timeout = 60_000) => { await page.waitForURL(re, { timeout }).catch(() => {}); return new URL(page.url()).pathname + new URL(page.url()).search; };
+const on = (step, over = {}) => ({ ...WALKED, done: false, start: null, step: W.indexOf(step), ...over });
 
-// 2a. The walk is a carousel (the swipe-and-pop round), from the name on.
-const held = await swipe(-60, { hold: true });
-ok("the screen follows the finger", /translate3d\(-?\d/.test(held ?? "") && held !== "translate3d(0px, 0px, 0px)", held);
-ok("a short drag springs back", (await heading()) === "What do I call you?");
-await swipe(-200);
-ok("swipe left goes forward", (await heading()) === "How old are you?");
-ok("and the next screen arrives from the right", (await arrival()) === "next");
-const landed = await page.$eval("main [class*='step-in-']", (el) => ({
-  arrival: el.dataset.arrival ?? null,
-  delay: getComputedStyle(el.querySelector(".says-word")).animationDelay,
-}));
-ok("a swiped page brings its words with it", landed.arrival === "gesture" && landed.delay === "0s", JSON.stringify(landed));
-await swipe(200);
-ok("swipe right goes back", (await heading()) === "What do I call you?");
-ok("and the screen before arrives from the left", (await arrival()) === "back");
-await swipe(8, { dy: -220, y: 640 });
-ok("a vertical drag is left to the page", (await heading()) === "What do I call you?");
-await page.evaluate(() => document.activeElement?.blur());
-await page.keyboard.press("ArrowRight");
-await sleep(400);
-ok("the right arrow key steps forward", (await heading()) === "How old are you?");
-await page.keyboard.press("ArrowLeft");
-await sleep(400);
-ok("and the left arrow steps back", (await heading()) === "What do I call you?");
-// Back from the name is the room it came from (#475), and Not now again
-// is the name, its answer kept.
-await swipe(200);
-ok("a swipe back from the name is the room's door", await page.locator("[data-room-hold]").isVisible().catch(() => false));
-await page.getByRole("button", { name: "Not now" }).click();
-await said("Good to meet you, Tim.").waitFor().catch(() => {});
-ok("and Not now again is the name, as it was left", (await heading()) === "What do I call you?" && (await page.getByLabel("Your name").inputValue()) === "Tim");
+const SAYS = { goal: ["Think on my feet when asked"], level: ["Often, I present most weeks"], pains: ["I rush", "I ramble"], age: ["25 to 34"], daily: ["3 minutes"], start: ["Right or kind?"] };
 
-await swipe(-220);
-ok("an answered question swipes forward like Next", (await heading()) === "How old are you?");
-// intro-a-2: the keyboard's own Next key, on the name, is the screen's Next.
-await page.getByRole("button", { name: "Back", exact: true }).click();
-await said("What do I call you?").waitFor();
-await page.getByLabel("Your name").press("Enter");
-await sleep(400);
-ok("the keyboard's Next key on the name goes forward", (await heading()) === "How old are you?");
-ok(
-  "a step not made by a swipe keeps the said-then-moves order",
-  (await page.$eval("main [class*='step-in-']", (el) => el.dataset.arrival ?? null)) === null
-);
-const rowBox = await page.getByRole("radio", { name: "25 to 34" }).boundingBox();
-await swipe(-80, { y: rowBox.y + rowBox.height / 2 });
-ok(
-  "a drag across an answer does not pick it",
-  (await page.getByRole("radio", { name: "25 to 34" }).getAttribute("aria-checked")) === "false"
-);
-
-// 3. Question 2: age. Next waits for an answer; Skip is beside the bar.
-await said("How old are you?").waitFor();
-const disabled = await page.getByRole("button", { name: "Next", exact: true }).isDisabled();
-ok("an essential question holds Next until answered", disabled === true);
-ok("the bar stands at 2 of 7", (await at()) === "2");
-/* M20: Skip is the top row's, right of the bar; the shelf holds Next alone. */
-const skipRow = await page.evaluate(() => {
-  const mid = (el) => { const r = el.getBoundingClientRect(); return Math.round(r.top + r.height / 2); };
-  const skip = [...document.querySelectorAll("main button")].find((b) => b.textContent.trim() === "Skip");
-  return skip ? { skip: mid(skip), bar: mid(document.querySelector("[role=progressbar]")) } : null;
+/* ------------------------------------------------------------------- the legs */
+/* a dev server builds a page the first time it is asked for: asked for now, so no leg waits on it */
+for (const p of ["/welcome", "/welcome/name", "/", "/rep", "/history", "/you", "/signup"]) await fetch(BASE + p).then((r) => r.text()).catch(() => {});
+if (want("walk")) await at("/", { seen: false }, async ({ page, sent }) => {
+  ok("walk: an empty phone opened at / is on the first run", /\/welcome/.test(page.url()) && (await here(page)) === "landing");
+  ok("walk: the landing starts with one key, and signs in with another", (await key(page).textContent()) === "Get started" && (await page.locator('a[href="/signin"]').textContent()) === "Sign in");
+  await press(page);
+  const seen = [];
+  const counts = [];
+  let was = "landing";
+  for (let i = 0; i < 20; i++) {
+    await page.waitForFunction((was) => !location.pathname.startsWith("/welcome") || (document.querySelector("main")?.dataset.step ?? was) !== was, was, { timeout: was === "ready" ? 90_000 : 12_000 });
+    if (!/\/welcome/.test(page.url())) break;
+    was = await here(page);
+    seen.push(was);
+    if (was === "building") continue;
+    if (SAYS[was]) {
+      await page.locator(".choice").first().waitFor();
+      await sleep(500);
+      const shut = (await key(page).getAttribute("aria-disabled")) === "true";
+      const asked = await said(page);
+      for (const a of SAYS[was]) await pick(page, a);
+      await sleep(350);
+      const now = await said(page);
+      if (!shut) ok(`walk: ${was} waits for an answer`, false);
+      if (was !== "start" && now === asked) ok(`walk: ${was}, he says something back`, false, now);
+      if (was === "daily") ok("walk: the minutes are answered with the week they make, on the same screen", /^21 minutes out loud by \w+day\.$/.test(now) && (await page.locator(".week [data-on]").count()) === 21, now);
+      counts.push(Number(await count(page)));
+    }
+    if (was === "ready") {
+      await sleep(900);
+      ok("walk: everything asked, it is finished, and the last screen says what becomes of what they say", (await stored(page)).done === true && /A machine scores it, not a person\.\s+You can delete it\./.test(await page.locator(".walk-note").innerText()));
+      ok("walk: and what they agree to by recording, in links that open over it", /By recording, you agree to the Terms and Privacy Policy\./.test(await page.locator(".walk-note [data-terms-line]").innerText()) && (await page.locator(".walk-note [data-terms-line] a[target=_blank]").count()) === 2);
+    }
+    await press(page);
+  }
+  ok("walk: every screen, in order, with no reminder where none can ring", JSON.stringify(seen) === JSON.stringify(W.slice(1).filter((s) => s !== "remind")), seen.join(" > "));
+  ok("walk: his counter goes up once for every answer", JSON.stringify(counts) === "[1,2,3,4,5,6]", counts);
+  const to = new URL(page.url());
+  ok("walk: straight to the recorder, on the first skill they named and the topic they picked", to.pathname === "/rep" && to.search === "?lesson=room-to-land&q=1&topic=t97&goal=60&first=1", to.pathname + to.search);
+  const kept = await stored(page);
+  ok("walk: every answer is on the phone", kept.answers.goal === "feet" && kept.answers.level === "often" && kept.answers.pains.join() === "rushing,rambling" && kept.answers.ageBand === "25_34" && kept.start === "real" && kept.walk === 4, kept.answers);
+  ok("walk: the minutes too", (await stored(page, "ethos.daily")) === 3);
+  const prefs = await stored(page, "ethos.prefs");
+  ok("walk: the level sets its two settings", prefs.frameStep === false && prefs.skipIntros === true, { frameStep: prefs.frameStep, skipIntros: prefs.skipIntros });
+  ok("walk: and nothing has been sent to anybody", sent.filter(([, t]) => t !== "/auth/v1/signup").length === 0, sent.map(([m, t]) => `${m} ${t}`).join(", "));
 });
-ok("Skip sits in the top row beside the bar", skipRow !== null && Math.abs(skipRow.skip - skipRow.bar) <= 2, JSON.stringify(skipRow));
-await nextTop("q2");
-await shot("05-q-age");
-// A refused swipe, then a quick real tap: the tap must land.
-await swipe(-220, { settle: 60 });
-await page.getByRole("radio", { name: "16 or 17" }).tap();
-ok("a tap right after a refused swipe is not swallowed", (await page.getByRole("radio", { name: "16 or 17" }).getAttribute("aria-checked")) === "true");
-ok("a tap picks the answer", (await page.getByRole("radio", { name: "16 or 17" }).getAttribute("aria-checked")) === "true");
-{
-  /* A pick clicks (#501): two notes, before his reply's blips. */
-  const before = await osc();
-  await page.getByRole("radio", { name: "18 to 24" }).click();
-  await sleep(40);
-  ok("a picked answer clicks", (await osc()) - before >= 2, String((await osc()) - before));
-  await page.getByRole("radio", { name: "16 or 17" }).click();
-  await sleep(300);
-}
-{
-  /* A tap anywhere finishes his line at once (#501). */
-  await page.getByRole("button", { name: "Back", exact: true }).click();
-  await said("What do I call you?").waitFor();
-  await page.getByRole("button", { name: "Next", exact: true }).click();
-  await sleep(260);
-  const mid = await page.evaluate(() => [...document.querySelectorAll("main .talk-word")].filter((x) => !x.hasAttribute("data-on")).length);
-  await page.mouse.click(200, 640);
-  await sleep(40);
-  const left = await page.evaluate(() => [...document.querySelectorAll("main .talk-word")].filter((x) => !x.hasAttribute("data-on")).length);
-  ok("a tap anywhere finishes his line at once (#501)", left === 0, `${mid} words to come, then ${left}`);
-}
-// Arrow keys inside a set of answers belong to the answers (intro-a-5,
-// intro-b-7): one Tab stop, and the arrows move the choice with the focus.
-const stops = await page.$$eval("main [role=radio]", (els) => els.filter((e) => e.tabIndex === 0).length);
-ok("a set of answers is one Tab stop", stops === 1, String(stops));
-await page.getByRole("radio", { name: "16 or 17" }).focus();
-await page.keyboard.press("ArrowRight");
-await sleep(400);
-ok("an arrow key on an answer does not change the screen", (await heading()) === "How old are you?");
-ok(
-  "and it moves the choice to the next answer",
-  (await page.getByRole("radio", { name: "18 to 24" }).getAttribute("aria-checked")) === "true" &&
-    (await page.evaluate(() => document.activeElement?.getAttribute("aria-label"))) === "18 to 24"
-);
-await page.keyboard.press("ArrowLeft");
-await sleep(250);
-ok("the left arrow moves it back", (await page.getByRole("radio", { name: "16 or 17" }).getAttribute("aria-checked")) === "true");
-ok(
-  "the one age band that changes the prompt pool says so",
-  await said("I'll pick topics from school and life.").isVisible()
-);
-/* intro-b-6, intro-a-25: in the accessibility tree the question stays the
-   heading and the reply is read once (the live region), never twice and
-   never a word at a time. */
-const tree = await page.locator("main").ariaSnapshot();
-const replyTimes = tree.split("I'll pick topics from school and life.").length - 1;
-ok(
-  "a screen reader hears the question as the heading and the reply once",
-  /heading "How old are you\?" \[level=1\]/.test(tree) && replyTimes === 1 &&
-    (await announced()) === "I'll pick topics from school and life.",
-  `${replyTimes}x reply; ${tree.split("\n").filter((l) => /heading|topics/.test(l)).join(" | ")}`
-);
-await page.getByRole("button", { name: "Next", exact: true }).click();
-await sleep(300);
 
-// 4. Question 3: what you notice, up to three, and he answers the one
-// just tapped. The goal that stood here went with #501 (Jonathan: "we
-// just want to get better at it"); its line says Skip is fine here.
-await said("What do you notice when you talk?").waitFor();
-ok("the question that asks you to know yourself says Skip is fine (#501)", await said("Pick up to three, or Skip if you're not sure.").isVisible());
-await nextTop("q3");
-for (const n of ["I rush", "Um, like, you know", "I freeze on the spot"]) {
-  await page.getByRole("checkbox", { name: n }).click();
-  await sleep(200);
-}
-/* Waited for rather than read at once: a tap on a busy dev server can
-   take longer than the sleep to render. */
-ok(
-  "he replies about the pain just tapped, not the first one",
-  await said("I'll mark where every pause falls.")
-    .waitFor({ timeout: 3000 })
-    .then(() => true)
-    .catch(() => false)
-);
-const fourth = await page.getByRole("checkbox", { name: "I ramble" }).isDisabled();
-ok("a fourth pain is refused", fourth === true);
-await shot("07-q-pains");
-// Refresh in the middle: it resumes here with the answers kept.
-await page.reload();
-await said("What do you notice when you talk?").waitFor({ timeout: 5000 });
-ok("a refresh resumes on the same question", true);
-ok("the answers survived the refresh", (await page.getByRole("checkbox", { name: "I rush" }).getAttribute("aria-checked")) === "true");
-// Back goes to age, with the answer still there.
-await page.getByRole("button", { name: "Back", exact: true }).click();
-await said("How old are you?").waitFor();
-ok("back returns to the previous question with its answer", (await page.getByRole("radio", { name: "16 or 17" }).getAttribute("aria-checked")) === "true");
-await page.getByRole("button", { name: "Next", exact: true }).click();
-await said("What do you notice when you talk?").waitFor();
-await page.getByRole("button", { name: "Next", exact: true }).click();
-
-// 5. Question 4: level, which moves two real settings and says which.
-await said("How much have you practised?").waitFor();
-await nextTop("q4");
-await page.getByRole("radio", { name: "Often, I present most weeks" }).click();
-await sleep(250);
-ok(
-  "the level names the setting it just changed",
-  await said("Units skip the teaching. You start on the floor.").isVisible()
-);
-await shot("08-q-level");
-await page.getByRole("button", { name: "Next", exact: true }).click();
-
-// 6. Question 5, the last: the hour. The place and the beat that stood
-// before it went with #501; the beat's line is the hour's own now.
-await said("When do you want your minute?").waitFor();
-await nextTop("q5");
-ok("the beat's line is the hour's (#501)", await said("It takes 60 seconds. Pick when you're usually home.").isVisible());
-ok("there is no question about the place, nor a beat, any more", (await page.getByText("Where does it matter most?").count()) === 0 && (await page.getByText("Practice with a set time gets done.").count()) === 0);
-ok("the bar stands at 5 of 7", (await at()) === "5");
-ok(
-  "an unanswered question holds Next, and Skip is the way past (#288)",
-  (await page.getByRole("button", { name: "Next", exact: true }).isDisabled()) === true
-);
-await page.getByRole("button", { name: "Skip", exact: true }).click();
-await said("Tim, you said rushing. Now it's a number.").waitFor();
-ok("Skip on the last question is the plan", true);
-await page.getByRole("button", { name: "Back", exact: true }).click();
-await said("When do you want your minute?").waitFor();
-// A short phone: the hour's five rows and its Next still stand on the screen.
-await page.setViewportSize({ width: 375, height: 667 });
-await sleep(400);
-const hourFold = await page.evaluate(() => {
-  const next = [...document.querySelectorAll("main button")].find((b) => b.textContent.trim() === "Next");
-  return { next: next ? Math.round(next.getBoundingClientRect().bottom) : 9999 };
-});
-ok("on a 667px phone the hour's Next is above the fold", hourFold.next <= 667, JSON.stringify(hourFold));
-await page.setViewportSize({ width: 390, height: 844 });
-await sleep(300);
-await cdp.send("Emulation.resetPageScaleFactor");
-/* The hour is said the device's way after mount (intro-b-19), so the
-   row is found by its word. */
-await page.getByRole("radio", { name: /^Evening/ }).click();
-await sleep(250);
-ok("an answer that changes nothing he says gets a nod and the question stays", await said("When do you want your minute?").isVisible());
-const hour = await page.evaluate(() => JSON.parse(localStorage.getItem("ethos.prefs") || "{}").reminderHour);
-ok("picking an hour writes it straight to prefs", hour === 18, String(hour));
-ok(
-  "and the introduction never asks for notification permission",
-  (await page.evaluate(() => window.__askedPermission)) === false
-);
-await shot("09-q-time");
-await page.getByRole("button", { name: "Next", exact: true }).click();
-
-// 9. The plan, from the answers, opening in their name and their words,
-// and saying what Next does (#501).
-await said("Tim, you said rushing. Now it's a number.").waitFor();
-await nextTop("plan");
-ok("the plan opens on his line to them, by name", true);
-ok("and says what comes next", await said("Save it, then you speak for 60 seconds.").isVisible());
-ok("the bar runs on to the plan: 6 of 7", (await at()) === "6");
-/* Each step is a lead and a detail (intro-b-12). */
-const steps = await page.$$eval("main ol li", (els) =>
-  els.map((e) => [...e.querySelectorAll(":scope > span:last-child > span")].map((s) => s.textContent.trim()))
-);
-ok(
-  "step 2 names the first pain's number",
-  steps[1]?.[0] === "First number" && steps[1]?.[1] === "Your words a minute against the 130 to 160 zone.",
-  JSON.stringify(steps[1])
-);
-ok(
-  "step 3 names the unit and where it stands on the road (#490: no count of stars)",
-  steps[2]?.[0] === "Then Pace control" && /^Unit \d+ of \d+, the one for rushing\.$/.test(steps[2]?.[1] ?? ""),
-  JSON.stringify(steps[2])
-);
-const numbersSet = await page.$$eval("main ol li span.tabular-nums.font-display", (els) => els.map((e) => e.textContent));
-ok("the plan's numbers are set as numbers", numbersSet.includes("130 to 160") && numbersSet.includes("60"), numbersSet.join(","));
-const shelf = Object.values(tops);
-ok("Next stands at one height on every question and the plan", shelf.length === 6 && shelf.every((y) => y !== null && y === shelf[0]), JSON.stringify(tops));
-const laddered = await page.$eval("main ol", (el) => el.className);
-ok("the plan's lines land one at a time", /stagger/.test(laddered), laddered);
-ok("no boss in the fine print: the goal that picked one is not asked (#501)", (await page.getByText(/Your boss/).count()) === 0);
-const clip = await anim("main img.demos");
-ok("the plan's Demos breathes", clip === "breath", clip);
-await shot("10-plan");
-const prefs = await page.evaluate(() => JSON.parse(localStorage.getItem("ethos.prefs") || "{}"));
-ok("'often' turned unit intros off and left the frame step off", prefs.skipIntros === true && prefs.frameStep === false, JSON.stringify(prefs));
-const state = await page.evaluate(() => JSON.parse(localStorage.getItem("ethos.onboarding")));
-ok("the walk is stored as done, unsynced", state.done === true && state.synced === false && state.answers.pains.length === 3);
-ok("the name and the hour are stored with the answers", state.answers.name === "Tim" && state.answers.time === "evening", JSON.stringify(state.answers));
-
-// 7b. The account ask (#277). One screen, after the plan, gating nothing.
-/* Next, not Start: it opens the account ask, a step in the walk
-   (intro-b-10); Start is kept for the floor. */
-await page.getByRole("button", { name: "Next", exact: true }).click();
-// The pact (#528): the plan's tap opens it, once, before the account ask.
-const pact = page.getByRole("dialog", { name: "Shake to promise" });
-await pact.waitFor();
-ok("the plan's tap opens the pact", true);
-// A keyboard's press has no hold to give: it is the promise.
-await pact.getByRole("button", { name: "Shake your phone, or press and hold." }).press("Enter");
-await pact.getByText("You promised").waitFor();
-ok("a keyboard's press makes the promise", true);
-await pact.getByRole("button", { name: "Next" }).click();
-await page.getByText("Keep this").waitFor();
-ok("and the pact is kept on the phone, so it never asks twice", (await page.evaluate(() => localStorage.getItem("ethos.pact"))) !== null);
-ok(
-  "the plan hands over to the account ask, by name",
-  (await page.textContent("main h1")).includes("Tim"),
-  await page.textContent("main h1")
-);
-ok(
-  "Google is the one tap and email is the second door",
-  (await page.getByRole("button", { name: /Continue with Google/ }).count()) === 1 &&
-    (await page.getByRole("link", { name: /Use an email instead/ }).count()) === 1
-);
-ok(
-  "and it says where to read what the product is",
-  (await page.getByRole("link", { name: "What Ethos is" }).getAttribute("href")) === "/about"
-);
-await shot("10b-account");
-/* An account comes before the first recording (#410): no decline, and
-   the email door carries the floor as where to come back to. */
-ok("there is no Not now: the account comes first", (await page.getByRole("link", { name: "Not now" }).count()) === 0);
-const emailHref = await page.getByRole("link", { name: /Use an email instead/ }).getAttribute("href");
-const floorHref = new URL(emailHref, BASE).searchParams.get("next") ?? "";
-ok("Take the floor skips the unit intro for an 'often' speaker", floorHref.startsWith("/rep"), floorHref);
-
-// 7b. Without an account, the app sends them to sign up and back.
-await page.goto(`${BASE}/`);
-const sentToSignup = await page.waitForURL(/\/signup\?next=/, { timeout: 15000 }).then(() => true).catch(() => false);
-ok("a device without an account opening Today is sent to sign up, then back", sentToSignup && new URL(page.url()).searchParams.get("next") === "/", page.url());
-
-// 8. Home, once the account exists: the day-one note repeats the answer.
-await page.evaluate((s) => {
-  localStorage.setItem("sb-supabase-auth-token", JSON.stringify(s));
-  localStorage.setItem("sb-supabase.local-auth-token", JSON.stringify(s));
-}, session);
-await page.goto(`${BASE}${floorHref}`);
-await page.waitForURL(/\/rep/);
-await page.goto(`${BASE}/`);
-await page.getByText("Day one starts today.").waitFor();
-/* Since 26 Sep the day-one card is a headline and a tap: the note that
-   repeated the answers went with "reduce text" (Timothy's call). */
-ok("the day-one card is a headline and a tap", (await page.getByText("The baseline sets the number to beat.").count()) === 0);
-await shot("11-home");
-// The lesson list marks the unit their answers chose. It moved off
-// Today with the road (#267): the five traits are there now, and the
-// whole set is a page of its own.
-await page.goto(`${BASE}/lessons`);
-/* The mark is set in an effect after mount; `isVisible()` read before
-   it landed, which is the whole reason this check was red since before
-   #284 (#294). Waiting is the check. */
-/* Since #496 the mark names the pick as Settings does, "Your focus",
-   on the head of the trait it points at: rushing is Pace. */
-const marked = await page
-  .locator('section[data-trait="pace"] .section-head-aside', { hasText: "Your focus" })
-  .waitFor({ timeout: 5000 })
-  .then(() => true)
-  .catch(() => false);
-ok("the lesson list marks the trait their pick points at, Your focus", marked && (await page.getByText("Your focus").count()) === 1);
-await shot("11b-lessons");
-await page.goto(`${BASE}/`);
-/* The second visit to Today recompiles on a shared dev server more
-   often than not (B1's report), so it gets a longer wait. */
-await page.getByText("Day one starts today.").waitFor({ timeout: 60000 });
-// The roulette pool: under 18 never draws a job prompt. Since #393's fix
-// round the roulette spins inside Today's card: the prompt is the card's
-// reel and Spin again is its shuffle glyph.
-await page.getByRole("button", { name: /Spin a new topic/ }).click();
-const drawn = new Set();
-for (let i = 0; i < 25; i++) { drawn.add(await page.$eval("main .home-reel", (e) => e.textContent.trim())); await page.getByRole("button", { name: "Spin again" }).click(); await sleep(560); }
-const job = [...drawn].some((t) => /worst job|Explain your work|job you're not qualified/.test(t));
-ok("the roulette never draws a job prompt for an under-18", !job, `${drawn.size} distinct`);
-
-// 9. /you: the plan row, and reopening the plan to change an answer.
-await page.goto(`${BASE}/you`);
-await page.getByText("The road", { exact: true }).waitFor();
-/* The caption names the trait as Lessons heads its section (#493: it
-   named the road's unit, "Pace Control", which no tab lists), and no
-   count of stars to its gate: that total left every screen in #486. */
-ok(
-  "/you shows the road card with the trait Lessons names",
-  await page
-    .getByRole("link", { name: /The road/ })
-    .getByText(/^Pace$/)
-    .waitFor({ timeout: 8000 })
-    .then(() => true)
-    .catch(() => false)
-);
-await shot("12-you");
-await page.getByRole("link", { name: /The road/ }).click();
-await page.waitForURL(/step=plan/);
-await said("Tim, you said rushing. Now it's a number.").waitFor();
-ok("the plan row reopens the plan with a Done exit", await page.getByRole("link", { name: "Done" }).isVisible());
-await page.getByRole("button", { name: "Back", exact: true }).click();
-await said("When do you want your minute?").waitFor();
-ok("back from the plan reaches the last question", true);
-
-// 10. Reduced motion stills every loop.
-await page.evaluate(() => localStorage.setItem("ethos.prefs", JSON.stringify({ reducedMotion: true })));
-await page.goto(`${BASE}/welcome?step=plan`);
-await said("Tim, you said rushing. Now it's a number.").waitFor();
-const still = await anim("main img.demos");
-ok("under reduced motion the art is still", still === "none", still);
-const nodStilled = await page.evaluate(() => {
-  const el = document.createElement("div");
-  el.className = "demos-nod";
-  document.body.appendChild(el);
-  const name = getComputedStyle(el).animationName;
-  el.remove();
-  return name;
-});
-ok("and the nod is stilled with it", nodStilled === "none", nodStilled);
-const stillHeld = await swipe(200, { hold: true });
-ok("under reduced motion a drag does not move the screen", !stillHeld, String(stillHeld));
-ok("but the swipe still steps", (await heading()) === "When do you want your minute?");
-{
-  /* Under reduced motion his line lands whole, and its sound with it:
-     one blip, not one a word (#501). A tap first, to unlock the sound. */
-  await page.getByRole("button", { name: "Back", exact: true }).click();
-  await said("How much have you practised?").waitFor();
+if (want("early")) await at("/welcome", { wake: false }, async ({ page, context }) => {
+  let held = true;
+  await context.route("**/_next/static/chunks/**", async (route) => { const res = await route.fetch().catch(() => null); while (held) await sleep(40); return res ? route.fulfill({ response: res }) : route.abort(); });
+  await page.goto(`${BASE}/welcome`, { waitUntil: "commit", timeout: 60_000 });
+  await key(page).waitFor({ state: "visible", timeout: 30_000 });
+  await sleep(700);
+  await key(page).tap();
   await sleep(500);
-  const before = await osc();
-  const words = await page.$$eval("main .talk-word", (w) => ({ all: w.length, on: w.filter((x) => x.hasAttribute("data-on")).length }));
-  await page.getByRole("button", { name: "Back", exact: true }).click();
-  await said("What do you notice when you talk?").waitFor();
-  await sleep(600);
-  ok("under reduced motion every word is there at once", words.on === words.all, JSON.stringify(words));
-  ok("and the line sounds once", (await osc()) - before === 1, String((await osc()) - before));
-}
-{
-  /* Sound off in Settings: not one blip, not one click (#501). */
-  await page.evaluate(() => localStorage.setItem("ethos.prefs", JSON.stringify({ sound: false })));
-  await page.goto(`${BASE}/welcome?step=ageBand`);
-  await said("How old are you?").waitFor();
-  const before = await osc();
-  await page.getByRole("radio", { name: "25 to 34" }).click();
-  await page.getByRole("button", { name: "Next", exact: true }).click();
-  await said("What do you notice when you talk?").waitFor();
-  await sleep(1500);
-  ok("with Sound off the walk makes no sound", (await osc()) - before === 0, String((await osc()) - before));
+  const now = await page.evaluate(() => ({ hash: location.hash, words: getComputedStyle(document.querySelector(".landing > :first-child")).opacity, key: getComputedStyle(document.querySelector(".landing .key")).transform !== "none" }));
+  ok("early: pressed before its code has run, the words go and the key stays down", now.hash === "#hello" && Number(now.words) < 0.05 && now.key, now);
+  held = false;
+  ok("early: and when it wakes he is there", await until(page, "hello", 40_000));
+});
+
+if (want("back")) await at("/welcome", { seen: false }, async ({ page }) => {
+  await press(page); await until(page, "hello");
+  await press(page); await until(page, "quick");
+  await press(page); await until(page, "goal");
+  await pick(page, "Be sharper"); await press(page);
+  ok("back: past the wait, to the next question", await until(page, "level", 9000));
+  await sleep(900);
+  await page.getByRole("button", { name: "Back" }).tap();
+  ok("back: the arrow goes to the question before, past the wait", await until(page, "goal"));
+  await sleep(700);
+  ok("back: with its answer still picked and the key up", (await page.locator('.choice[aria-checked="true"]').textContent())?.includes("Be sharper") && (await key(page).getAttribute("aria-disabled")) !== "true");
+  await page.goBack();
+  ok("back: the phone's own back goes one more", await until(page, "quick"));
+  await sleep(150);
+  ok("back: and the screen it goes to is simply there", await page.evaluate(() => { const w = [...document.querySelectorAll(".speak .word")]; return w.length > 0 && w.every((x) => getComputedStyle(x).opacity === "1") && document.querySelector(".flow .shelf .key").getAttribute("aria-disabled") !== "true"; }));
+  await page.goBack(); await until(page, "hello");
+  await page.goBack();
+  ok("back: all the way is the landing, never out of the door", (await until(page, "landing")) && /\/welcome/.test(page.url()));
+  ok("back: and the landing is simply there too, with nothing said twice", await page.evaluate(() => { const all = [...document.querySelectorAll(".pitch .row > span, .pitch b, .opening-what")]; return all.length > 10 && all.every((x) => getComputedStyle(x).opacity === "1" && ["none", "matrix(1, 0, 0, 1, 0, 0)"].includes(getComputedStyle(x).transform)); }));
+  await press(page);
+  ok("back: and it goes on again from there", await until(page, "hello"));
+});
+/* two taps in a tenth of a second were two screens of the phone's history, and the first back did nothing anybody could see */
+if (want("back")) await at("/welcome", { seen: false }, async ({ page }) => {
+  const b = await key(page).boundingBox();
+  for (const wait of [80, 0]) { await page.touchscreen.tap(b.x + b.width / 2, b.y + b.height / 2); await sleep(wait); }
+  await until(page, "hello"); await sleep(900);
+  await page.goBack();
+  ok("back: Get started tapped twice is one screen to go back from", (await until(page, "landing", 3000)) && /\/welcome$/.test(page.url()), page.url());
+});
+
+if (want("reload")) await at("/welcome", { walk: on("pains", { answers: { ...WALKED.answers, ageBand: null } }) }, async ({ page, said: errors }) => {
+  ok("reload: it opens where it was left", (await here(page)) === "pains");
+  await pick(page, "I freeze"); await pick(page, "Not sure yet"); await sleep(300);
+  ok("reload: Not sure yet puts the others down, and he says what it means", (await page.locator('.choice[aria-checked="true"]').count()) === 1 && /listen for all of it/.test(await said(page)));
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await open(page, "/welcome", errors);
+  ok("reload: still there, with that still ticked", (await here(page)) === "pains" && (await page.locator('.choice[aria-checked="true"]').textContent())?.includes("Not sure yet"));
+  await pick(page, "Um, like"); await pick(page, "I rush"); await pick(page, "I trail off"); await sleep(250);
+  ok("reload: three is as many as it takes, and the rest say so", (await page.locator('.choice[aria-checked="true"]').count()) === 3 && (await page.locator('.choice[aria-disabled="true"]').count()) === 3);
+  const kept = await stored(page);
+  ok("reload: what was kept before is kept still", kept.answers.goal === "sharper" && kept.answers.pains.join() === "fillers,rushing,trailing" && kept.unsure === false, kept.answers.pains);
+});
+
+if (want("old")) for (const [name, walk, to] of [
+  ["the pitch's second screen", { answers: { name: null, pains: [] }, step: 1, done: false }, "landing"],
+  ["a question of the first walk", { answers: { name: "Tim", pains: [] }, step: 5, done: false }, "goal"],
+  ["the beat of the second", { answers: { name: "Tim", pains: [] }, step: 7, done: false, walk: 2 }, "goal"],
+  ["the plan of the third, with no age on it", { answers: { name: "Tim", pains: ["flat"] }, step: 6, done: false, walk: 3 }, "age"],
+  ["the plan of the third, with one", { answers: { name: "Tim", ageBand: "18_24", pains: ["flat"] }, step: 6, done: false, walk: 3 }, "routine"],
+  ["the account ask, finished, no account", { answers: { name: "Tim", ageBand: "18_24", pains: ["flat"] }, step: 7, done: true, walk: 3 }, "routine"],
+  ["finished, and the age skipped", { answers: { name: "Tim", pains: ["flat"] }, step: 7, done: true, walk: 3 }, "age"],
+  ["something no version wrote", { answers: { ageBand: "19-22", pains: ["blank"] }, step: 900, done: "yes", walk: 9 }, "age"],
+]) await at("/welcome", { walk }, async ({ page }) => ok(`old: ${name} opens on ${to}`, (await here(page)) === to, await here(page)));
+
+if (want("young")) await at("/welcome", { walk: on("age", { answers: { ...WALKED.answers, ageBand: null } }), set: { "ethos.daily": "2", "ethos.prefs": JSON.stringify({ reminderHour: 19 }) } }, async ({ page, sent, said: errors }) => {
+  const asked = await said(page);
+  ok("young: the row is there with the rest, and nothing says which answer gets in", JSON.stringify(await page.locator(".choice").allTextContents()) === JSON.stringify(["Under 16", "16 or 17", "18 to 24", "25 to 34", "35 and up"]) && !/16|old enough/.test(asked), asked);
+  ok("young: there is no way past it without an answer", (await key(page).getAttribute("aria-disabled")) === "true" && (await page.locator(".shelf .key").count()) === 1);
+  await pick(page, "Under 16"); await sleep(400);
+  ok("young: picking it changes nothing he says", (await said(page)) === asked);
+  await press(page);
+  await page.waitForFunction(() => /Ethos is for 16/.test(document.querySelector("h1[aria-live]")?.textContent ?? ""), null, { timeout: 6000 }).catch(() => {});
+  ok("young: it ends there, kindly, with somewhere to read and no way back", /Ethos is for 16/.test(await said(page)) && !(await page.getByRole("button", { name: "Back" }).isVisible()), await said(page));
+  const left = await page.evaluate(() => Object.fromEntries(Object.keys(localStorage).filter((k) => /^ethos\./.test(k) && !/prefs|welcomed|alive|tab|theme/.test(k)).map((k) => [k, localStorage.getItem(k)])));
+  ok("young: the phone keeps only that it was said", left["ethos.under16"] === "1" && !left["ethos.onboarding"] && !left["ethos.daily"], left);
+  ok("young: and a reminder they had said yes to is off", (await stored(page, "ethos.prefs")).reminderHour === null, await stored(page, "ethos.prefs"));
+  ok("young: and nothing was sent", sent.length === 0, sent.map((s) => s.slice(0, 2).join(" ")).join(", "));
+  await page.goBack().catch(() => {}); await sleep(600);
+  ok("young: the phone's back does not open it again", !/\/welcome/.test(page.url()) || /Ethos is for 16/.test(await said(page)));
+  for (const where of ["/welcome", "/welcome#hello"]) { await page.goto("about:blank"); await open(page, where, errors); ok(`young: ${where} is still the end of it`, /Ethos is for 16/.test(await said(page))); }
+  for (const where of ["/", "/rep?lesson=the-landing"]) { await page.goto(`${BASE}${where}`, { waitUntil: "domcontentloaded" }); const to = await lands(page, /\/signup/); ok(`young: ${where} goes to the page that says so`, /^\/signup/.test(to), to); }
+  await page.getByText("Ethos is for 16").first().waitFor({ timeout: 20_000 }).catch(() => {});
+  ok("young: and there is no form on it", (await page.locator("input").count()) === 0);
+});
+
+if (want("knock")) {
+  await at("/welcome", { as: "knock", walk: on("daily"), set: { "ethos.daily": "2" } }, async ({ page }) => {
+    await press(page);
+    ok("knock: asked for where one can ring", await until(page, "remind"));
+    await sleep(800);
+    ok("knock: for a window, and shown as it will arrive", /Can I knock between \d+ and \d+\?/.test(await said(page)) && (await page.locator('[role="img"][aria-label*="minute"]').count()) === 1, await said(page));
+    ok("knock: on the web with a way past it, and nothing asked yet", (await page.getByRole("button", { name: "Not now" }).count()) === 1 && !(await page.evaluate(() => window.__asked)));
+    await up(page); await page.getByRole("button", { name: "Not now" }).tap();
+    ok("knock: Not now goes on, and the browser was never asked", (await until(page, "months")) && !(await page.evaluate(() => window.__asked)));
+    await sleep(900); await page.goBack();
+    ok("knock: and it is asked once: back goes past it", await until(page, "daily"), await here(page));
+  });
+  await at("/welcome", { as: "knock", walk: on("remind"), set: { "ethos.daily": "2" } }, async ({ page }) => {
+    await sleep(600); await press(page);
+    ok("knock: Go on then goes on", await until(page, "months", 30_000));
+    /* a build with no push key has nothing to subscribe with, so there the browser is never asked (lib/reminders.ts armInTap) */
+    if (process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY) ok("knock: and asked the browser, there and then", (await page.evaluate(() => window.__asked)) === true);
+  });
+  await at("/welcome", { as: "app", walk: on("remind"), set: { "ethos.daily": "2" } }, async ({ page }) => {
+    await sleep(900);
+    ok("knock: in the app there is one key and no way out in front of the phone's own question", (await here(page)) === "remind" && (await page.locator(".shelf .key").count()) === 1 && !(await page.getByRole("button", { name: "Back" }).isVisible()), await here(page));
+    await press(page);
+    ok("knock: and it opens the phone's own question", (await until(page, "months", 30_000)) && (await page.evaluate(() => (window.__native ?? []).includes("LocalNotifications.requestPermissions"))));
+    ok("knock: the hour is kept", (await stored(page, "ethos.prefs")).reminderHour === 18);
+  });
+  await at("/welcome", { walk: on("daily"), as: "inside", set: { "ethos.daily": "1" } }, async ({ page }) => { await press(page); ok("knock: not asked for inside another app's browser", await until(page, "months")); });
+
+  /* the phone's question has no end of its own, and nor has ours to the server: nobody waits here for either */
+  const rings = (answer, more = {}) => ({ walk: on("remind"), set: { "ethos.daily": "2" }, ua: ANDROID, rings: { perm: "default", answer }, ...more });
+  const keys = (page) => page.evaluate(() => [...document.querySelectorAll(".shelf .key")].map((k) => `${k.textContent}${k.getAttribute("aria-busy") ? " busy" : ""}${k.getAttribute("aria-disabled") ? " dead" : ""}`));
+  const notNow = (page) => page.getByRole("button", { name: "Not now" }).tap();
+  const hour = async (page) => (await stored(page, "ethos.prefs")).reminderHour ?? null;
+  await at("/welcome", rings("hang"), async ({ page }) => {
+    await sleep(600); await press(page); await sleep(900);
+    ok("knock: while the browser keeps its question to itself, Not now can still be pressed", (await here(page)) === "remind" && JSON.stringify(await keys(page)) === JSON.stringify(["Go on then busy", "Not now"]), await keys(page));
+    await notNow(page);
+    ok("knock: and it goes on", (await until(page, "months")) && (await hour(page)) === null);
+  });
+  await at("/welcome", rings("hang"), async ({ page }) => {
+    await sleep(600); await press(page);
+    const from = Date.now();
+    ok("knock: with nothing pressed they go on by themselves", (await until(page, "months", 14_000)) && Date.now() - from > 6000, `${Date.now() - from} ms`);
+    await page.getByRole("button", { name: "Back" }).tap();
+    ok("knock: and are not asked again", await until(page, "daily"), await here(page));
+  });
+  await at("/welcome", rings("hang"), async ({ page }) => {
+    await sleep(600); await press(page); await sleep(500);
+    await page.getByRole("button", { name: "Back" }).tap(); await until(page, "daily"); await sleep(9000);
+    ok("knock: gone back from it, they are not taken forward when the wait is over", (await here(page)) === "daily", await here(page));
+  });
+  for (const [name, then] of [["a yes the server never hears does not hold them", null], ["a Not now pressed meanwhile is what counts, whenever the yes lands", "Not now"]]) {
+    let answer = () => {};
+    const asked = [];
+    const slow = (r) => { asked.push(r.request().method()); return r.request().method() === "POST" ? new Promise((done) => { answer = () => done(r.fulfill(json({ ok: true }))); }) : r.fulfill(json({ ok: true })); };
+    await at("/welcome", rings("granted", { push: slow }), async ({ page }) => {
+      await sleep(600); await press(page); await page.waitForTimeout(1500);
+      if (then) await notNow(page);
+      ok(`knock: ${name}`, asked.includes("POST") && (await until(page, "months", 14_000)), asked);
+      answer(); await sleep(1500);
+      ok(`knock: ${name}: the hour is ${then ? "not kept, and the phone is let go of" : "kept behind them"}`, then ? (await hour(page)) === null && asked.includes("DELETE") : (await hour(page)) === 18 && (await stored(page)).answers.time === "evening", { hour: await hour(page), asked });
+    });
+  }
 }
 
-await page.close(); await context.close(); await browser.close();
-writeFileSync(OUT + "findings.json", JSON.stringify(findings, null, 2));
-const failed = findings.filter((f) => !f.pass).length;
-console.log(`\n${findings.length - failed}/${findings.length} checks passed`);
+if (want("gate")) {
+  const table = [
+    /* what the phone has, where they go, where they end up */
+    ["a fresh phone, a shared link to the recorder", { seen: false }, "/rep?lesson=the-landing&q=1", /^\/welcome/],
+    ["half way through the questions", { walk: on("level") }, "/", /^\/welcome/],
+    ["half way through, straight at the recorder", { walk: on("level") }, "/rep?lesson=the-landing&q=1", /^\/welcome/],
+    ["finished, nothing recorded", { walk: WALKED }, "/rep?lesson=the-landing&q=1&topic=t95&goal=30&first=1", /^\/rep\?/],
+    ["finished, nothing recorded, a guest's session", { walk: WALKED, takes: 0 }, "/rep?lesson=the-landing&q=1", /^\/rep\?/],
+    ["finished, and the age skipped by an older walk", { walk: { ...WALKED, answers: { ...WALKED.answers, ageBand: null } } }, "/rep?lesson=the-landing&q=1", /^\/welcome/],
+    ["one recording, the app opened again", { walk: WALKED, takes: 1 }, "/", /^\/welcome\/name\?next=%2F$/],
+    ["one recording, going for a second", { walk: WALKED, takes: 1 }, "/rep?lesson=the-landing&q=2", /^\/welcome\/name\?next=%2Frep/],
+    ["one recording and Later, looking", { walk: WALKED, takes: 1, set: { "ethos.first.later": "x" } }, "/history", /^\/history/],
+    ["one recording and Later, going for a second", { walk: WALKED, takes: 1, set: { "ethos.first.later": "x" } }, "/rep?lesson=the-landing&q=2", /^\/welcome\/name\?next=%2Frep/],
+    ["one recording, an email on its way", { walk: WALKED, takes: 1, user: { ...USER, new_email: "a@example.com" } }, "/rep?lesson=the-landing&q=2", /^\/rep\?/],
+    ["signed out of an account", { walk: { ...WALKED, synced: true, syncedTo: ["u1"] } }, "/", /^\/signin\?next=%2F$/],
+    ["an account", { walk: WALKED, takes: 1, user: { ...USER, id: "u1", is_anonymous: false, email: "a@example.com" } }, "/rep?lesson=the-landing&q=2", /^\/rep\?/],
+  ];
+  for (const [name, state, path, re] of table) await at(path, { ...state, wake: false }, async ({ page }) => {
+    await page.goto(`${BASE}${path}`, { waitUntil: "domcontentloaded", timeout: 60_000 }).catch(() => {});
+    const stays = re.test(path);
+    if (stays) { await page.waitForSelector("main", { timeout: 40_000 }).catch(() => {}); await sleep(5000); } else await page.waitForFunction((s) => new RegExp(s).test(location.pathname + location.search), re.source, { timeout: 60_000 }).catch(() => {});
+    const to = new URL(page.url());
+    ok(`gate: ${name}: ${path.split("?")[0]} > ${to.pathname}`, re.test(to.pathname + to.search), to.pathname + to.search);
+  });
+}
+
+if (want("name")) {
+  await at("/welcome/name?next=%2Frep%2Fmine-0", { walk: WALKED, takes: 1 }, async ({ page, sent }) => {
+    await page.locator('[data-look="put-your-name"]').waitFor({ timeout: 30_000 });
+    await page.waitForFunction(() => /\d/.test(document.querySelector('[data-look="put-your-name"]')?.textContent ?? ""), null, { timeout: 15_000 }).catch(() => {});
+    ok("name: their recording, with its score on the label and by a blank", /\d+/.test(await page.locator('[data-look="put-your-name"]').innerText()) && (await page.locator(".blank input").inputValue()) === "");
+    ok("name: it says what is true today", await page.getByText("Right now only this browser can open it. An account opens it anywhere.").isVisible());
+    await page.locator(".blank input").fill("Zoë"); await sleep(150);
+    ok("name: written on, the key keeps it", (await key(page).textContent()) === "Keep it");
+    await key(page).tap();
+    await page.locator('[data-look="keep-it"]').waitFor({ timeout: 20_000 });
+    await sleep(600);
+    ok("name: the ways in: Google's own button, their email, and what they agree to", (await page.getByRole("button", { name: "Continue with Google" }).count()) === 1 && (await page.getByRole("link", { name: "Continue with email" }).getAttribute("href")) === "/signup?next=%2Frep%2Fmine-0#email" && (await page.locator("[data-terms-line]").count()) === 1);
+    ok("name: no Apple button in a browser", (await page.locator("[data-apple-button]").count()) === 0);
+    ok("name: the name is theirs before they sign in with anything", (await stored(page)).answers.name === "Zoë" && sent.some(([, t, body]) => t === "profiles" && /Zoë/.test(body)));
+    ok("name: and so are their answers", sent.some(([, t, body]) => t === "onboarding" && /18_24/.test(body)));
+    await page.keyboard.press("Escape"); await sleep(700);
+    await page.getByRole("button", { name: "Later" }).tap();
+    ok("name: Later goes on to what they were going to look at", /^\/rep\/mine-0/.test(await lands(page, /\/rep\/mine-0/)), page.url());
+    ok("name: and is remembered", (await page.evaluate(() => localStorage.getItem("ethos.first.later"))) !== null);
+  });
+  await at("/welcome/name?next=%2Frep%3Flesson%3Dthe-landing", { walk: WALKED, takes: 1, set: { "ethos.first.later": "x" } }, async ({ page }) => {
+    await page.locator('[data-look="put-your-name"]').waitFor({ timeout: 30_000 });
+    ok("name: the second time there is no Later, and it says why", (await page.getByRole("button", { name: "Later" }).count()) === 0 && (await page.getByText("Then you can record the next one.").isVisible()));
+    await page.getByRole("button", { name: "Leave" }).tap();
+    ok("name: and the cross goes home, not on to the recorder", (await lands(page, (u) => u.pathname === "/")) === "/", page.url());
+  });
+  await at("/welcome/name?next=%2F", { walk: WALKED, takes: 1, as: "app" }, async ({ page }) => {
+    await key(page).tap();
+    await page.locator('[data-look="keep-it"]').waitFor({ timeout: 20_000 }); await sleep(600);
+    const order = await page.evaluate(() => { const top = (s) => document.querySelector(s)?.getBoundingClientRect(); const a = top("[data-apple-button]"); const g = [...document.querySelectorAll('[data-look="keep-it"] button')].find((b) => /Google/.test(b.textContent))?.getBoundingClientRect(); return a && g ? { first: a.top < g.top, same: Math.abs(a.width - g.width) < 1 && a.height >= g.height - 0.5 } : null; });
+    ok("name: in the app Apple's is first, and no smaller than Google's (4.8)", !!order && order.first && order.same, order);
+  });
+  await at("/welcome/name?next=%2F", { walk: WALKED, takes: 1, as: "inside" }, async ({ page }) => {
+    ok("name: inside Instagram there is only an email, so the key goes straight to it", (await key(page).getAttribute("href")) === "/signup?next=%2F#email" && (await page.getByText("Right now only Instagram’s browser can open it. An account opens it anywhere.").isVisible()));
+  });
+}
+
+if (want("mail")) {
+  let address = "";
+  await at("/welcome", { as: "inside", walk: on("ready", { start: "real", answers: { ...WALKED.answers, name: "Zoë" } }), set: { "ethos.daily": "3" } }, async ({ page }) => {
+    await sleep(900);
+    address = await page.evaluate(() => location.pathname + location.search + location.hash);
+    ok("mail: at the end, inside Instagram, he says how to leave it, in a box of its own", /Better in your own browser\s+Open it from the ••• menu\.\s+Your answers come too\./.test(await page.locator(".walk-note > .flat").innerText()) && /A machine scores it, not a person\./.test(await page.locator(".walk-note").innerText()));
+    const held = JSON.parse(Buffer.from(new URLSearchParams(address.split("?")[1].split("#")[0]).get("walk"), "base64url").toString());
+    ok("mail: and the address holds what they picked, without their name or their age", held.o === "sharper" && held.d === 3 && held.s === "real" && !("n" in held) && !("g" in held), held);
+  });
+  if (address) await at(address, { seen: false }, async ({ page }) => {
+    ok("mail: opened in their own, it asks how old they are", (await here(page)) === "age", await here(page));
+    ok("mail: and the address no longer holds it", !/walk=/.test(page.url()), page.url());
+    await pick(page, "18 to 24"); await press(page);
+    ok("mail: then it is where they left it", await until(page, "ready"));
+    await press(page);
+    const to = await lands(page, /\/rep/, 90_000);
+    ok("mail: on the same first recording", to === "/rep?lesson=the-landing&q=1&topic=t25&goal=60&first=1", to);
+  });
+  /* and from the recorder itself, whose address holds it too */
+  if (address) await at(`/rep?lesson=the-landing&q=1&topic=t25&goal=60&first=1&walk=${new URLSearchParams(address.split("?")[1].split("#")[0]).get("walk")}`, { seen: false, wake: false }, async ({ page }) => {
+    await page.goto(`${BASE}/rep?lesson=the-landing&q=1&topic=t25&goal=60&first=1&walk=${new URLSearchParams(address.split("?")[1].split("#")[0]).get("walk")}`, { waitUntil: "domcontentloaded", timeout: 60_000 }).catch(() => {});
+    ok("mail: opened from the recorder, the same", (await until(page, "age", 60_000)) && (await stored(page)).start === "real", page.url());
+  });
+}
+
+if (want("offline")) await at("/welcome", { walk: on("ready", { start: "easy" }) }, async ({ page, context }) => {
+  await sleep(900);
+  await context.setOffline(true);
+  await press(page);
+  await page.waitForFunction(() => /offline/.test(document.querySelector("h1[aria-live]")?.textContent ?? ""), null, { timeout: 6000 }).catch(() => {});
+  ok("offline: he says so, and nobody is sent to a page the phone cannot get", /You’re offline/.test(await said(page)) && /\/welcome/.test(page.url()), await said(page));
+  await sleep(900); await press(page); await sleep(900);
+  ok("offline: trying again says so again, and the key comes up", /You’re offline/.test(await said(page)) && (await up(page).then(() => true, () => false)));
+  await context.setOffline(false); await sleep(200); await press(page);
+  ok("offline: and with a signal it goes", /^\/rep/.test(await lands(page, /\/rep/, 90_000)));
+});
+
+/** From the screen that is up to the recorder, answering what is asked. */
+async function through(page) {
+  for (let i = 0, was = await here(page); i < 20 && /\/welcome/.test(page.url()); i++, was = await here(page)) {
+    if (was !== "building") {
+      for (const a of SAYS[was] ?? []) { await page.locator(".choice").first().waitFor(); await sleep(400); await pick(page, a); }
+      await sleep(300); await press(page);
+    }
+    await page.waitForFunction((was) => !location.pathname.startsWith("/welcome") || (document.querySelector("main")?.dataset.step ?? "landing") !== was, was, { timeout: was === "ready" ? 90_000 : 12_000 });
+  }
+}
+/** What Safari does with Block All Cookies on, and Chrome with a site's data blocked; and a phone with nothing left to write on. */
+const SHUT = {
+  blocked: () => { const no = () => { throw new DOMException("The operation is insecure.", "SecurityError"); }; for (const name of ["localStorage", "sessionStorage", "indexedDB"]) Object.defineProperty(window, name, { get: no, configurable: true }); },
+  full: () => { Storage.prototype.setItem = () => { throw new DOMException("full", "QuotaExceededError"); }; },
+};
+if (want("forgets")) for (const [how, init] of Object.entries(SHUT)) {
+  await at("/", { seen: false, init }, async ({ page, said: errors }) => {
+    const threw = () => errors.find((e) => /THREW/.test(e)) ?? "";
+    /* what it holds, it holds while the page stands: a dev server that reloads it half way (somebody saved a file) empties it, and that is not the app's doing */
+    let loads = 0;
+    page.on("request", (r) => { if (r.isNavigationRequest() && r.frame() === page.mainFrame()) loads++; });
+    ok(`forgets: ${how}: opened at / it is the first run, and nothing broke`, (await here(page)) === "landing" && !threw(), threw());
+    await through(page); await sleep(3000);
+    ok(`forgets: ${how}: six answers later it is at the recorder, and is let stay there`, new URL(page.url()).pathname === "/rep" && !threw(), `${page.url()} ${threw()}${loads ? `, and the page was loaded again ${loads} times` : ""}`);
+  });
+  await at("/welcome/name?next=%2F", { walk: WALKED, takes: how === "full" ? 1 : undefined, init }, async ({ page }) => {
+    /* blocked, there is no session to have made anything with: it is the ask itself that is held, on the one that can open it */
+    if (how === "full") { await page.locator('[data-look="put-your-name"]').waitFor({ timeout: 30_000 }); ok("forgets: full: the ask says why", (await page.locator('[data-look="put-your-name"] .tip').innerText()) === "This browser forgets. An account doesn\u2019t."); }
+  });
+  await at("/about", { init, wake: false }, async ({ page, said: errors }) => {
+    for (const where of ["/about", "/signin", "/signup", "/privacy"]) {
+      errors.length = 0;
+      await page.goto(BASE + where, { waitUntil: "domcontentloaded", timeout: 60_000 }).catch(() => {});
+      const up = await page.waitForFunction(() => { const m = document.querySelector("main"); return !!m && Object.keys(m).some((k) => k.startsWith("__react")); }, null, { timeout: 25_000 }).then(() => true, () => false);
+      await sleep(600);
+      const text = await page.evaluate(() => document.body.innerText);
+      ok(`forgets: ${how}: ${where} opens`, up && !/Application error|didn.t load/.test(text) && !errors.some((e) => /THREW/.test(e)), errors.find((e) => /THREW/.test(e)) ?? "");
+    }
+  });
+}
+
+/* its page is handed over at once or late, and its styles too: which is what a signal does */
+if (want("way-in")) {
+  const page_ = await fetch(`${BASE}/welcome`).then((r) => r.text());
+  for (const [name, late, styles, whole] of [["at once", 0, 0, true], ["with its styles a quarter of a second behind", 0, 250, true], ["after 800 ms", 800, 0, false], ["with its styles 900 ms behind", 0, 900, false]]) await at("/welcome", { wake: false, init: () => {
+    Object.defineProperty(Navigator.prototype, "webdriver", { get: () => false, configurable: true });
+    const log = (window.__way = { painted: false, left: null });
+    const look = () => {
+      const on = document.documentElement?.getAttribute("data-splash"); const bars = [...document.querySelectorAll(".splash .line > i")];
+      if (on === "on" && bars.length) { const up = bars.filter((b) => b.getBoundingClientRect().height >= Math.max(2.6, 44 * Number(b.style.getPropertyValue("--h"))) - 0.6).length; if (log.last !== undefined) log.painted = true; log.last = `${up} of ${bars.length}`; }
+      if (on === "out" && !log.left) log.left = log.last;
+      requestAnimationFrame(look);
+    };
+    requestAnimationFrame(look);
+  } }, async ({ page }) => {
+    const css = new Map();
+    await page.route(/\/welcome$/, async (r) => { await sleep(late); await r.fulfill({ status: 200, contentType: "text/html; charset=utf-8", body: page_ }); });
+    await page.route(/\.css(\?|$)/, async (r) => { const u = r.request().url(); css.get(u) ?? css.set(u, await r.fetch().then(async (x) => ({ status: 200, headers: x.headers(), body: await x.body() }))); await sleep(styles); await r.fulfill(css.get(u)).catch(() => {}); });
+    /* once to have its styles in hand, as a server near by has */
+    await page.goto(`${BASE}/welcome`, { waitUntil: "load", timeout: 60_000 }).catch(() => {}); await page.evaluate(() => sessionStorage.clear());
+    await page.goto(`${BASE}/welcome`, { waitUntil: "domcontentloaded", timeout: 60_000 }).catch(() => {}); await sleep(3600);
+    const way = await page.evaluate(() => window.__way);
+    ok(`way-in: a page that comes ${name} has ${whole ? "the whole of its line" : "none of it"}`, whole ? way.left === "48 of 48" : !way.painted && !way.left, way);
+  });
+}
+
+if (want("opening")) for (const where of ["/welcome", "/about"]) await at(where, { seen: false, wake: false }, async ({ page, context }) => {
+  /* every animation held at one moment, and none of the page's code let in */
+  await context.addInitScript(() => { const hold = () => { if (!document.documentElement || document.getElementById("hold")) return; const s = document.createElement("style"); s.id = "hold"; s.textContent = "*,*::before,*::after{animation-play-state:paused!important}"; document.documentElement.append(s); }; new MutationObserver(hold).observe(document, { childList: true, subtree: true }); });
+  await page.route(/_next\/static\/chunks\/.*\.js/, (r) => r.abort());
+  await page.goto(BASE + where, { waitUntil: "load", timeout: 60_000 }).catch(() => {}); await page.evaluate(() => document.fonts.ready);
+  const counted = [];
+  for (const t of [500, 700, 1050, 1530, 2400]) counted.push(await page.evaluate((t) => {
+    for (const a of document.getAnimations()) { a.pause(); a.currentTime = t; }
+    const seen = (sel) => [...document.querySelectorAll(sel)].filter((el) => getComputedStyle(el).opacity !== "0").length;
+    return [seen(".opening mark > b"), seen(".demos .d-tally"), getComputedStyle(document.querySelector(".d-gaze")).transform === "matrix(1, 0, 0, 1, -7, -2)" ? "you" : "the words"].join(" ");
+  }, t));
+  ok(`opening: ${where}: his counter is the number on the words, and then he looks at you`, JSON.stringify(counted) === JSON.stringify(["0 0 the words", "1 1 the words", "2 2 the words", "3 3 the words", "3 3 you"]), counted);
+  /* real ones, with what each keeps for itself over and under */
+  for (const [w, h, head, foot] of [[320, 568, 0, 0], [320, 693, 44, 29], [360, 740, 0, 0], [375, 667, 20, 0], [375, 812, 50, 34], [393, 852, 59, 34], [430, 932, 59, 34]]) {
+    await page.setViewportSize({ width: w, height: h });
+    await page.evaluate(([head, foot]) => { document.documentElement.style.setProperty("--head", `${head}px`); document.documentElement.style.setProperty("--foot", `${foot}px`); }, [head, foot]); await sleep(120);
+    /* the nearest of him to any end of the line that says what this is: asked of the drawing itself, a point at a time */
+    const near = await page.evaluate(() => {
+      document.head.insertAdjacentHTML("beforeend", "<style>.opening-him,.opening-him *{pointer-events:auto!important}.opening-what,.pitch{pointer-events:none!important}</style>");
+      const text = document.querySelector(".opening-what").firstChild; const range = document.createRange(); const lines = new Map();
+      [...text.data].forEach((c, i) => { if (c === " ") return; range.setStart(text, i); range.setEnd(text, i + 1); const r = range.getBoundingClientRect(); lines.set(Math.round(r.top), r); });
+      const him = (x, y) => document.elementFromPoint(x, y)?.closest?.(".demos svg *") != null;
+      let best = 99;
+      for (const r of lines.values()) for (let y = r.top + 5; y <= r.bottom - 5; y += 3) for (let a = 0; a < 24; a++) for (let d = 1; d < best; d += 1) if (him(r.right + d * Math.cos((a * Math.PI) / 12), y + d * Math.sin((a * Math.PI) / 12))) { best = d; break; }
+      return best;
+    });
+    ok(`opening: ${where} at ${w}x${h}: he is clear of the line beside him`, near >= 14, `${near} px`);
+  }
+});
+
+if (want("desk")) {
+  const box = (page, sel) => page.evaluate((sel) => { const el = document.querySelector(sel); if (!el) return null; const r = el.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom) }; }, sel);
+  const wideBy = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+  /* where his feet are (components/demos/rig.ts), against the key he stands on */
+  const stands = (page) => page.evaluate(() => { const d = document.querySelector(".walk-him .demos").getBoundingClientRect(); const k = document.querySelector(".flow .shelf .key").getBoundingClientRect(); return { across: Math.abs((d.left + d.right) / 2 - (k.left + k.right) / 2), over: Math.abs(d.top + (d.height * 430) / 450 - k.top) }; });
+  const on_ = (s) => s.across < 3 && s.over < 4;
+  /* the landing and About open with one part: on a computer it is in one place too, and the smallest window there is has room for the keys under it */
+  for (const [w, h] of [[1920, 1080], [1280, 640], [1024, 600]]) {
+    const placed = [];
+    for (const where of ["/welcome", "/about"]) await at(where, { seen: false, desk: true, w, h, reduce: true }, async ({ page }) => {
+      placed.push(await page.evaluate(() => [".opening", ".opening .pitch", ".opening-what", ".opening-him"].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom].map(Math.round).join(" "); }).join(", ")));
+      const k = await box(page, ".landing > .shelf > .key:last-child, .about > .opening ~ * .key, .about > .opening ~ .key");
+      ok(`desk: ${where} at ${w}x${h}: what there is to press is in the window`, k !== null && k.b <= h, k);
+    });
+    ok(`desk: at ${w}x${h} the landing and About open in the same place, to the pixel`, placed.length === 2 && placed[0] === placed[1], placed);
+  }
+  for (const [w, h] of [[1440, 900], [1024, 700], [820, 900]]) {
+    const wide = w >= 900;
+    await at("/welcome", { seen: false, desk: true, w, h }, async ({ page }) => {
+      const line = await box(page, wide ? ".opening" : ".landing > .shelf");
+      ok(`desk: ${w}: the line he stands behind is the window's width`, line.l === 0 && line.r === w && (await wideBy(page)) <= 0, line);
+      const [start, sign] = [await box(page, ".landing .key"), await box(page, ".landing [data-login]")];
+      ok(`desk: ${w}: ${wide ? "the two keys are side by side, on the words' own edge" : "the two keys are a phone's"}`, wide ? start.t === sign.t && start.l === (await box(page, ".landing-top > span")).l && start.b <= h : start.t < sign.t && start.r - start.l === 398, { start, sign });
+      await key(page).click(); await until(page, "hello"); await sleep(1500);
+      const k = await box(page, ".flow .shelf .key"); const foot = await box(page, ".flow > .shelf");
+      ok(`desk: ${w}: he stands on the key`, on_(await stands(page)), await stands(page));
+      if (wide) ok(`desk: ${w}: which is at the right end of the column, on a line the window's width`, k.r - k.l === 240 && k.r === Math.round(w / 2) + 300 && foot.l === 0 && foot.r === w && (await page.evaluate(() => { const a = getComputedStyle(document.querySelector(".flow > .shelf"), "::after"); return a.content !== "none" && a.height === "2px"; })), { k, foot });
+      await up(page); await key(page).click(); await until(page, "quick"); await up(page); await key(page).click(); await until(page, "goal"); await sleep(1300);
+      const across = await page.evaluate(() => new Set([...document.querySelectorAll(".choice")].map((c) => Math.round(c.getBoundingClientRect().left))).size);
+      ok(`desk: ${w}: answers go ${wide ? "two by two" : "one under another"}`, across === (wide ? 2 : 1) && (await wideBy(page)) <= 0, across);
+      if (w !== 1440) return;
+      await page.goBack(); await until(page, "quick"); await page.setViewportSize({ width: 820, height: 900 }); await sleep(1200);
+      ok("desk: dragged narrow he goes with the key, and nothing is wider than the window", on_(await stands(page)) && (await wideBy(page)) <= 0, await stands(page));
+    });
+    await at("/signin", { desk: true, w, h }, async ({ page }) => {
+      const s = await page.evaluate(() => { const el = document.querySelector(".stand"); const r = el.getBoundingClientRect(); return { middle: Math.round((r.left + r.right) / 2), line: Math.round(parseFloat(getComputedStyle(el, "::before").width)) }; });
+      const [g, e] = [await box(page, ".google-key"), await box(page, ".email-key")];
+      ok(`desk: ${w}: signing in, his line is the window's width, and the ways in are ${wide ? "side by side" : "a phone's"}`, s.line === w && s.middle === Math.round(w / 2) && (wide ? g.t === e.t : g.b < e.t) && (await wideBy(page)) <= 0, { s, g, e });
+    });
+  }
+}
+
+await browser.close();
+console.log(`\n${passed}/${passed + failed} checks passed`);
 process.exit(failed ? 1 : 0);

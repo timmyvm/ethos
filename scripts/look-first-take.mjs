@@ -5,9 +5,8 @@
  * so the tiles carry their ladders and bests; then the door tapped, and
  * where it lands (the Log, Games side).
  *
- * The first take's note under the delta and the round card's door are
- * shot by scripts/look-glance.mjs (variants `rules` and `game`) with
- * LOOK_OUT=docs/look/first-take.
+ * A round's own results, and the door from them to the Log's Games side,
+ * are `node scripts/look-results.mjs game --sheet`.
  *
  *   NEXT_DIST_DIR=.next-build npx next start -p 3917
  *   LOOK_BASE=http://localhost:3917 node scripts/look-first-take.mjs before
@@ -125,7 +124,7 @@ for (const theme of ["light", "dark"]) {
     };
     try {
       await page.goto(`${BASE}/games`);
-      await page.waitForSelector("main .section-head", { timeout: 15000 });
+      await page.waitForSelector("main .pk", { timeout: 15000 });
       await page
         .waitForFunction(() => document.querySelectorAll(".skeleton").length === 0, null, { timeout: 12000 })
         .catch(() => console.log("SKELETONS-REMAIN"));
@@ -133,7 +132,7 @@ for (const theme of ["light", "dark"]) {
       await sleep(1200);
       await snap("practice");
       await snap("practice-full", true);
-      const door = page.locator("main [data-games-log-door]");
+      const door = page.locator('main a[href="/history?view=games"]');
       if ((await door.count()) === 0) {
         if (TAG !== "before") fail(`${tag} ${theme}: no door to the Log's Games side on Practice`);
       } else {
@@ -145,7 +144,7 @@ for (const theme of ["light", "dark"]) {
         await snap("practice-door");
         await door.click();
         await page.waitForURL(/\/history\?view=games/, { timeout: 10000 }).catch(() => fail(`${tag} ${theme}: the door did not land on the Games side`));
-        await page.waitForSelector("#games-boss", { timeout: 10000 }).catch(() => fail(`${tag} ${theme}: the Games side did not draw`));
+        await page.waitForSelector("main .log-game", { timeout: 10000 }).catch(() => fail(`${tag} ${theme}: the Games side did not draw`));
         await sleep(900);
         await snap("log-games");
       }
@@ -159,7 +158,7 @@ for (const theme of ["light", "dark"]) {
       await page.waitForSelector('main input[type="file"]', { state: "attached", timeout: 15000 });
       await sleep(1500);
       await page.setInputFiles('main input[type="file"]', { name: "take.wav", mimeType: "audio/wav", buffer: wav });
-      await page.waitForSelector("main [data-score]", { timeout: 20000 });
+      await page.waitForSelector("main [data-came]", { timeout: 20000 });
       await sleep(1600);
       await page.evaluate(() => window.scrollTo(0, 0));
       await snap("upload");

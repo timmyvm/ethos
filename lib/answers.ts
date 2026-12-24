@@ -16,16 +16,20 @@ import {
   PAINS,
   TIMES,
 } from "@/content/portfolio";
+import { phoneStore } from "./store";
 
-export type AgeBandId = (typeof AGE_BANDS)[number]["id"];
+type AgeBandId = (typeof AGE_BANDS)[number]["id"];
 export type GoalId = (typeof GOALS)[number]["id"];
 export type PainId = (typeof PAINS)[number]["id"];
-export type LevelId = (typeof LEVELS)[number]["id"];
-export type ContextId = (typeof CONTEXTS)[number]["id"];
-export type TimeId = (typeof TIMES)[number]["id"];
+type LevelId = (typeof LEVELS)[number]["id"];
+type ContextId = (typeof CONTEXTS)[number]["id"];
+type TimeId = (typeof TIMES)[number]["id"];
 
 /** Up to three: more than that is a list, not a focus. */
 export const MAX_PAINS = 3;
+
+/** The two first recordings he offers (lib/welcome-steps.ts STARTS). */
+export type StartId = "easy" | "real";
 
 /**
  * The cap on what they call themselves. One number, here rather than in
@@ -34,6 +38,8 @@ export const MAX_PAINS = 3;
  * bug waiting for a 25-character name.
  */
 export const MAX_NAME = 24;
+/** Under the name, on You and in Settings, while there is no network to save it on. */
+export const NAME_OFFLINE = "You’re offline, so this can’t be saved yet.";
 
 export interface Answers {
   /** What Demos calls them. Given before any account exists. */
@@ -54,10 +60,17 @@ export interface Answers {
 
 export interface OnboardingState {
   answers: Answers;
-  /** The walk's step, so a refresh lands where it left off. */
+  /** The walk's step, so a refresh lands where it left off (lib/welcome-steps.ts WALK). */
   step: number;
-  /** The plan was shown: the walk is finished. */
+  /** Everything has been asked: the walk is finished, and what is left is to talk. */
   done: boolean;
+  /**
+   * "Not sure yet" to what they notice. It is an answer and not a pain, so it
+   * is kept here, on this phone, only so going back shows it ticked.
+   */
+  unsure: boolean;
+  /** The first recording they picked, until they have made it. */
+  start: StartId | null;
   /**
    * The answers as they stand have gone up since they last changed: a
    * change made here waits for the account signed in to hear it.
@@ -71,7 +84,13 @@ export interface OnboardingState {
    * walk once (lib/answers-sync.ts).
    */
   syncedTo: string[];
+  /** Whose answers these are, by user id. Null until an account has heard them, and on a phone from before this was kept. */
+  whose: string | null;
+  /** What was changed here since an account last heard all of it. Only that goes up to one with answers of its own. */
+  owed: Owed[];
 }
+/** An answer, or the minutes a day, which are kept beside them (lib/daily-goal.ts). */
+export type Owed = keyof Answers | "daily";
 
 export const EMPTY_ANSWERS: Answers = {
   name: null,
@@ -87,8 +106,12 @@ export const EMPTY_STATE: OnboardingState = {
   answers: EMPTY_ANSWERS,
   step: 0,
   done: false,
+  unsure: false,
+  start: null,
   synced: false,
   syncedTo: [],
+  whose: null,
+  owed: [],
 };
 
 /**
@@ -99,7 +122,7 @@ export const EMPTY_STATE: OnboardingState = {
 export const MAX_SYNCED_TO = 24;
 
 /** User ids, deduplicated, newest last, capped. Anything else is dropped. */
-export function cleanSyncedTo(raw: unknown): string[] {
+function cleanSyncedTo(raw: unknown): string[] {
   if (!Array.isArray(raw)) return [];
   const ids = raw.filter((id): id is string => typeof id === "string" && id.length > 0 && id.length <= 64);
   return ids.filter((id, i) => ids.lastIndexOf(id) === i).slice(-MAX_SYNCED_TO);
@@ -112,8 +135,8 @@ export const isAgeBand = (v: unknown): v is AgeBandId => has(AGE_BANDS, v);
 export const isGoal = (v: unknown): v is GoalId => has(GOALS, v);
 export const isPain = (v: unknown): v is PainId => has(PAINS, v);
 export const isLevel = (v: unknown): v is LevelId => has(LEVELS, v);
-export const isContext = (v: unknown): v is ContextId => has(CONTEXTS, v);
-export const isTime = (v: unknown): v is TimeId => has(TIMES, v);
+const isContext = (v: unknown): v is ContextId => has(CONTEXTS, v);
+const isTime = (v: unknown): v is TimeId => has(TIMES, v);
 
 /** Trimmed, capped, and blank is the same as never answered. */
 export function cleanName(raw: unknown): string | null {
@@ -138,6 +161,11 @@ export function cleanAnswers(raw: Partial<Answers> | null | undefined): Answers 
   };
 }
 
+const KEYS = Object.keys(EMPTY_ANSWERS) as (keyof Answers)[];
+const isOwed = (v: unknown): v is Owed => v === "daily" || KEYS.some((k) => k === v);
+/** Which answers are not the same in both. */
+export const changedIn = (a: Answers, b: Answers): (keyof Answers)[] => KEYS.filter((k) => String(a[k]) !== String(b[k]));
+
 export function answered(a: Answers): boolean {
   return (
     a.name !== null ||
@@ -153,20 +181,17 @@ export function answered(a: Answers): boolean {
 const KEY = "ethos.onboarding";
 
 /**
- * The walk the stored step counts in. Until the room (#475), the walk
- * opened on three pitch screens (#209), so its steps ran two ahead: the
- * room stands where those three stood, and a step stored then carries no
- * mark. Layout 2 is the room's walk: the room 0, seven questions with
- * the beat before the hour, the plan 9, the account ask 10. Layout 3
- * (#501) is today's: the goal, the place and the beat went, so the room
- * 0, the name 1, the age 2, what you notice 3, how much you've practised
- * 4, the hour 5, the plan 6, the account ask 7.
+ * The walk the stored step counts in. Layout 4 is today's (lib/welcome-steps.ts
+ * WALK, whose order this counts in). Layout 3 (#501) opened on the room: the
+ * room 0, the name 1, the age 2, what you notice 3, how much you've practised
+ * 4, the hour or the plan being made 5, the plan 6, the account ask 7. Layout 2
+ * had seven questions and a beat, and a step with no mark is older still, when
+ * three pitch screens stood where the room did.
  */
-export const WALK_LAYOUT = 3;
+export const WALK_LAYOUT = 4;
 
 /**
- * Layout 2's steps in today's walk (#501): a screen that went sends you
- * to the one that took its place, the next question, never back.
+ * Layout 2's steps in layout 3 (#501).
  *
  *   room name age goal pains level place beat hour plan ask
  *    0    1    2   3    4     5     6     7    8    9    10
@@ -175,33 +200,47 @@ export const WALK_LAYOUT = 3;
 const FROM_LAYOUT_2 = [0, 1, 2, 3, 3, 4, 5, 5, 5, 6, 7] as const;
 
 /**
- * A stored step in today's walk. Someone who left part way through an
- * older walk lands on the screen they left, or the one that took its
- * place: the pitch's three screens become the room (step 0), and every
- * screen of the room's walk moves to where it stands now.
+ * Layout 3's steps in today's walk. Its door is the landing. Somebody part way
+ * through its questions starts at the first of today's (3, what they want to be
+ * able to do), which it never asked; what they did answer is still ticked when
+ * they come to it. Somebody who had got to its plan has answered everything it
+ * had, and goes on at "Let's find you a minute" (8), which it never asked
+ * either.
+ *
+ *   room name age pains level hour plan ask
+ *    0    1    2    3     4    5    6    7
+ *    0    3    3    3     3    3    8    8
  */
+const FROM_LAYOUT_3 = [0, 3, 3, 3, 3, 3, 8, 8] as const;
+
+/** A stored step in today's walk: somebody who left an older one part way lands on the screen that took its place. */
 export function stepFromStore(step: number, layout: unknown): number {
   if (layout === WALK_LAYOUT) return step;
-  const two = layout === 2 ? step : step <= 2 ? 0 : step - 2;
-  if (two < FROM_LAYOUT_2.length) return FROM_LAYOUT_2[two];
-  /* Past the end stays past the end, never the account ask: a walk that
-     resumes ON the account ask is one a Google attempt left there. */
-  const last = FROM_LAYOUT_2.length - 1;
-  return two - (last - FROM_LAYOUT_2[last]);
+  let old = step;
+  if (layout !== 3) {
+    const two = layout === 2 ? step : step <= 2 ? 0 : step - 2;
+    old = FROM_LAYOUT_2[Math.min(two, FROM_LAYOUT_2.length - 1)];
+  }
+  return FROM_LAYOUT_3[Math.min(old, FROM_LAYOUT_3.length - 1)];
 }
 
+const isStart = (v: unknown): v is StartId => v === "easy" || v === "real";
+
 export function readOnboarding(): OnboardingState {
-  if (typeof localStorage === "undefined") return EMPTY_STATE;
   try {
-    const raw = localStorage.getItem(KEY);
+    const raw = phoneStore.getItem(KEY);
     if (!raw) return EMPTY_STATE;
     const p = JSON.parse(raw) as Partial<OnboardingState> & { walk?: unknown };
     return {
       answers: cleanAnswers(p.answers),
       step: Number.isInteger(p.step) && (p.step as number) >= 0 ? stepFromStore(p.step as number, p.walk) : 0,
       done: p.done === true,
+      unsure: p.unsure === true,
+      start: isStart(p.start) ? p.start : null,
       synced: p.synced === true,
       syncedTo: cleanSyncedTo(p.syncedTo),
+      whose: typeof p.whose === "string" && p.whose ? p.whose : null,
+      owed: Array.isArray(p.owed) ? p.owed.filter(isOwed) : [],
     };
   } catch {
     return EMPTY_STATE;
@@ -209,23 +248,41 @@ export function readOnboarding(): OnboardingState {
 }
 
 /**
- * A changed answer is unsynced until the account hears it; a caller
- * that only moves the step, or marks the sync, says so explicitly. The
- * accounts already settled with stay settled: a change goes up to the
- * account it was made under, never to every account this device met.
+ * A changed answer is unsynced, and owed, until the account hears it; a
+ * caller that only moves the step, or marks the sync, says so explicitly,
+ * and so does one that has told the account itself (a name saved in
+ * Settings). The accounts already settled with stay settled: a change goes
+ * up to the account it was made under, never to every account this device
+ * met. A walk no account has heard owes nothing: all of it goes.
  */
 export function writeOnboarding(patch: Partial<OnboardingState>): OnboardingState {
   const current = readOnboarding();
+  const answers = patch.answers ? cleanAnswers(patch.answers) : current.answers;
+  const synced = patch.synced ?? (patch.answers ? false : current.synced);
+  const syncedTo = patch.syncedTo ? cleanSyncedTo(patch.syncedTo) : current.syncedTo;
+  const moved = patch.synced === undefined ? changedIn(answers, current.answers) : [];
   const next: OnboardingState = {
     ...current,
     ...patch,
-    answers: patch.answers ? cleanAnswers(patch.answers) : current.answers,
-    synced: patch.synced ?? (patch.answers ? false : current.synced),
-    syncedTo: patch.syncedTo ? cleanSyncedTo(patch.syncedTo) : current.syncedTo,
+    answers,
+    synced,
+    syncedTo,
+    owed: synced || !syncedTo.length ? [] : [...new Set([...(patch.owed ?? current.owed), ...moved])],
   };
-  try {
-    /* Marked with today's walk, so the step is never moved twice. */
-    localStorage.setItem(KEY, JSON.stringify({ ...next, walk: WALK_LAYOUT }));
-  } catch {}
+  /* Marked with today's walk, so the step is never moved twice. */
+  phoneStore.setItem(KEY, JSON.stringify({ ...next, walk: WALK_LAYOUT }));
   return next;
 }
+
+/** The name on this phone, for whoever is signed in (`who`, lib/held.ts `phoneAccount`): their own, or one no account has heard yet. Never the last person's. */
+export function nameHere(who: string | null): string | null {
+  const { answers, whose } = readOnboarding();
+  return whose === null || whose === who ? answers.name : null;
+}
+
+/**
+ * Nothing of the walk is left on this phone. Somebody who says they are under
+ * 16 has answered three questions by then, and none of it is kept
+ * (lib/age-gate.ts).
+ */
+export const forgetWalk = (): void => phoneStore.removeItem(KEY);

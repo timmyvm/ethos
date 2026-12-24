@@ -9,6 +9,7 @@ import {
   MAX_NAME,
   MAX_PAINS,
   readOnboarding,
+  forgetWalk,
   stepFromStore,
   WALK_LAYOUT,
   writeOnboarding,
@@ -127,56 +128,71 @@ describe("persistence", () => {
 });
 
 /*
- * The room (#475) took the place of the three pitch screens, so a step
- * stored by the old walk counts two ahead of today's. Someone who left
- * part way through comes back to the screen they left.
+ * There have been four walks, and a step counts in the one that stored it:
+ * three pitch screens and six questions, no mark; the room's (layout 2); the
+ * room's after #501 (layout 3); and today's (layout 4, lib/welcome-steps.ts).
+ * Somebody who left an older one part way comes back to the first of today's
+ * questions, or, once they had answered everything it had, to what it never
+ * asked. Nobody lands past the end, and nobody lands on the landing who had
+ * started.
  */
-describe("a walk stored before the room", () => {
+describe("a walk stored before today's", () => {
   beforeEach(() => {
     (globalThis as { localStorage?: Storage }).localStorage = fakeStorage();
   });
   afterEach(() => {
     delete (globalThis as { localStorage?: Storage }).localStorage;
   });
+  const goal = 3, routine = 8;
 
-  /* The old walk: pitch 0 to 2, the six questions 3 to 8, the beat 9,
-     the hour 10, the plan 11, the account ask 12. The room's walk
-     (layout 2): the room 0, the questions 1 to 6, the beat 7, the hour 8,
-     the plan 9, the ask 10. Today's (#501): the room 0, the name 1, the
-     age 2, what you notice 3, how much 4, the hour 5, the plan 6, the
-     ask 7. */
-  it("lands on the question it was on, or the one in its place", () => {
-    expect(stepFromStore(3, undefined)).toBe(1); // the name
-    expect(stepFromStore(5, undefined)).toBe(3); // the goal, gone: what you notice
-    expect(stepFromStore(9, undefined)).toBe(5); // the beat, gone: the hour
-    expect(stepFromStore(11, undefined)).toBe(6); // the plan
-    expect(stepFromStore(12, undefined)).toBe(7); // the account ask
+  it("layout 3: its door is the landing, its questions the first of today's, its plan and its account ask the minutes", () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 7].map((n) => stepFromStore(n, 3))).toEqual([0, goal, goal, goal, goal, goal, routine, routine]);
   });
 
-  it("moves the room's walk (layout 2) to today's", () => {
-    expect([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => stepFromStore(n, 2))).toEqual([0, 1, 2, 3, 3, 4, 5, 5, 5, 6, 7]);
-    /* Past the end stays past the end: never the account ask, which a
-       walk resumes on only when a Google attempt left it there. */
-    expect(stepFromStore(14, 2)).toBe(11);
-    expect(stepFromStore(99, undefined)).toBeGreaterThan(7);
+  it("layout 2 goes by the way layout 3 took it", () => {
+    expect([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((n) => stepFromStore(n, 2))).toEqual([0, goal, goal, goal, goal, goal, goal, goal, goal, routine, routine]);
   });
 
-  it("puts the pitch's three screens on the room", () => {
+  it("and the first walk, whose pitch is the landing", () => {
     expect([0, 1, 2].map((n) => stepFromStore(n, undefined))).toEqual([0, 0, 0]);
+    expect(stepFromStore(3, undefined)).toBe(goal); // the name
+    expect(stepFromStore(9, undefined)).toBe(goal); // the beat
+    expect(stepFromStore(11, undefined)).toBe(routine); // the plan
+    expect(stepFromStore(12, undefined)).toBe(routine); // the account ask
+  });
+
+  it("nothing stored by an older one lands past where the age has been asked for certain", () => {
+    for (const layout of [undefined, 1, 2, 3]) for (const n of [14, 99, 4000]) expect(stepFromStore(n, layout)).toBe(routine);
   });
 
   it("reads an old store in today's steps, and moves it only once", () => {
     localStorage.setItem("ethos.onboarding", JSON.stringify({ answers: { name: "Tim", pains: [] }, step: 5, done: false, synced: false }));
-    expect(readOnboarding().step).toBe(3);
+    expect(readOnboarding().step).toBe(goal);
     /* A write that is not about the step (the sync) keeps it where it is. */
     writeOnboarding({ synced: true });
-    expect(readOnboarding().step).toBe(3);
+    expect(readOnboarding().step).toBe(goal);
     expect(JSON.parse(localStorage.getItem("ethos.onboarding")!).walk).toBe(WALK_LAYOUT);
+    /* and what they had said is still said */
+    expect(readOnboarding().answers.name).toBe("Tim");
   });
 
   it("never moves a step today's walk wrote", () => {
     writeOnboarding({ step: 5 });
     expect(readOnboarding().step).toBe(5);
     expect(stepFromStore(5, WALK_LAYOUT)).toBe(5);
+  });
+
+  it("forgets the whole of it when somebody says they are under 16", () => {
+    writeOnboarding({ step: 7, answers: { ...EMPTY_STATE.answers, goal: "sharper", pains: ["fillers"] }, unsure: false, start: "easy" });
+    forgetWalk();
+    expect(localStorage.getItem("ethos.onboarding")).toBeNull();
+    expect(readOnboarding()).toEqual(EMPTY_STATE);
+  });
+
+  it("keeps a first recording they picked, and no other word for one", () => {
+    writeOnboarding({ start: "real" });
+    expect(readOnboarding().start).toBe("real");
+    localStorage.setItem("ethos.onboarding", JSON.stringify({ start: "level", unsure: "yes", walk: 4 }));
+    expect(readOnboarding()).toMatchObject({ start: null, unsure: false });
   });
 });

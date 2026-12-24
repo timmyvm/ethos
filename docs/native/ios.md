@@ -12,7 +12,15 @@ There are two ways to get the app onto an iPhone:
 
 `.github/workflows/ios.yml` runs on GitHub's Mac. Every push that touches the app's native side (`capacitor.config.ts`, `native/`, `scripts/ios-*.mjs`) makes the Xcode project, checks it is Ethos's (both plugins registered for the bridge, link previews and zoom off, portrait, the entitlements file named), archives it unsigned, which proves it still compiles, and puts Sign in with Apple's entitlement on the archive. On main, and from the Run workflow button, it then signs the archive with Apple's cloud signing, checks the signed app still holds the entitlement, and uploads it to TestFlight. Every run also opens the app on an iPad simulator, in a job of its own beside the build, and keeps three pictures with the run (the `ipad-…` artifact on the run's page): the first the simulator manages after launch, the painted screen in light a minute later, and the same in dark. On iPadOS 26 the iPhone app shows as a window over the wallpaper, portrait, with its own corner grip. The simulator is slow on GitHub's Macs (a picture can take minutes), so the job takes about 10 minutes, and it never holds up an upload.
 
-The version is `APP_VERSION` at the top of the workflow (#573): every TestFlight build is **0.6** until the App Store build, which is **1.0.0**. To make it: Actions, iOS, **Run workflow**, tick **The App Store build: version 1.0.0 instead of 0.6**, Run. The build number is the workflow's run number (`12`; a re-run of it is `12.2`), so it always climbs, and every new 1.0.0 build is numbered above the 5.1 uploaded before #573. Web changes need no new build: the app loads the live site.
+The version is `APP_VERSION` at the top of the workflow (#573). Until 1.0.0 went on sale on 19 December 2026, every TestFlight build was 0.6; neither number can be sent again. The build number is the workflow's run number (`12`; a re-run of it is `12.2`), so it always climbs, and every new 1.0.0 build is numbered above the 5.1 uploaded before #573. Web changes need no new build: the app loads the live site.
+
+**The next one is 1.0.1**, and it is what puts the flat Demos on the phone: the icon, the orange launch screen and the offline page are in the binary, where no deploy reaches them. The repo says 1.0.1 already, in three places a test holds together (`APP_VERSION` in the workflow, `capacitor.config.ts` `appendUserAgent`, `lib/native.ts` `SHELL_AGENT`):
+
+1. Merge to main (the push builds and uploads it to TestFlight, and nothing goes on sale), or Actions, iOS, **Run workflow**, branch main.
+2. Install it from TestFlight and go through step 10's list below on a phone: the icon, the launch screen becoming the way in, and the offline page in airplane mode.
+3. App Store Connect, **+ Version**, 1.0.1, and `docs/native/app-review.md` section 8.
+
+There is nothing to switch on after it is out. The page reads the shell's version: 1.0.1 opens on the orange, and a phone still on 1.0.0, whose launch screen is the old white one, keeps an opening that matches it.
 
 Once, in this order:
 
@@ -77,13 +85,13 @@ When a run fails, the red step has the reason:
 8. Plug in the iPhone and unlock it. On the iPhone: Settings, Privacy & Security, **Developer Mode**, on (it restarts). Tap Trust when it asks about the Mac.
 9. In Xcode's top bar, pick your iPhone as the destination and press **Run** (the triangle). The first build takes a few minutes while Swift Package Manager fetches Capacitor.
 10. On the iPhone, check:
-    - The launch screen shows Demos on white (on black-grey in dark mode), then the wordmark rises under him without him moving.
+    - The launch screen is Ethos's orange with the name in white, in light and in dark, and it becomes the app's own opening without a flash or a jump: the name stays where it is, a line says something once under it, and it all lifts off the page.
     - Record works, and the mic ask reads "Ethos records your voice and sends each recording to be transcribed and scored for pauses, pace and fillers."
     - Settings, Profile, take a photo: the camera ask reads "Ethos uses the camera when you take a profile photo or record a video to upload." (the recorder offers no Video on an iPhone).
     - Settings, Appearance, Dark: the status bar's clock turns light. Light: dark.
     - Sign in with Google opens a sheet over the app and comes back signed in (needs step 11 first).
-    - Settings, Notifications holds the daily reminder's switch; a build without the notification plugin draws no Notifications row.
-    - Airplane mode, then force-quit and open the app: it opens on what it last saw (the service worker) or on "You're offline" with Try again.
+    - Settings, Reminder holds the daily reminder's switch; a build without the notification plugin draws no Reminder row.
+    - Airplane mode, then force-quit and open the app: it opens on what it last saw (the service worker) or on "You’re offline", with Demos asleep on Try again; the key goes down when it is pressed and the phone ticks.
 
 ## Supabase: let Google come back to the app
 
@@ -115,10 +123,10 @@ One thing to know on a Mac: `npx cap sync ios` rewrites each plugin's `Package.s
 
 ## Before the App Store: what Apple will ask for
 
-These wait on the developer account. Claude builds each one once you say the account exists.
+Done: 1.0.0 went on sale on 19 December 2026. Kept for its reasons; step 18 is the one still to build, and only if it is wanted.
 
 16. **Sign in with Apple (Guideline 4.8).** An app that offers Google sign-in must also offer an equivalent option that keeps the email private. In the app: "Sign in with Apple" above. Native sign-in needs only the bundle id, `com.speakethos.app`, as the Client ID in Supabase, with no Services ID and no secret key. The web's Apple sign-in, which does need a Services ID and a secret renewed every six months, waits for after approval.
-17. **In-app purchase (Guideline 3.1.1).** Premium bought inside the app must go through Apple. The plan (#401): one monthly subscription at **A$12.99**, the ladder's first step, so the web is never dearer; a plan bought on the web keeps working in the app (3.1.3(b)). Needed:
+17. **In-app purchase (Guideline 3.1.1).** Premium bought inside the app must go through Apple. The plan (#401): one monthly subscription at **A$12.99**, the ladder's first step, so the web is never dearer; a plan bought on the web keeps working in the app (3.1.3(b)). It became three, weekly, monthly and yearly, before the submission (#833, `lib/premium-plans.ts`). Needed:
     - App Store Connect: Agreements, Tax and Banking signed; a subscription group "Premium" with one product, `com.speakethos.app.premium.monthly`, A$12.99.
     - The server path: `/api/billing/apple/verify` checks each signed transaction against Apple's root, `/api/billing/apple/notify` takes App Store Server Notifications V2, and `0042_apple.sql` adds `apple_subscriptions`, `apple_tokens` and `'apple'` as Premium's source (`lib/apple-billing.ts`).
     - **Restore purchases.** Settings, Plan's row and the Premium sheet's Restore call `restorePlan()` in `lib/native-store.ts`, only on a tap: capgo's `restorePurchases` (StoreKit's `AppStore.sync`, which can ask for the Apple Account password), then the transactions go to the verify route, and the row says what it found. It shows only where the bridge lists NativePurchases and Premium is offered, so builds 5.1 and 7 have no row. The `ethos:restore-purchases` event is gone.

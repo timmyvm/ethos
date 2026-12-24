@@ -1,5 +1,7 @@
 # Testers
 
+> Written for the look before 23 December 2026. DESIGN.md is the one to follow. The test ended on 15 November 2026: the report, "Deleting one tester's data" and "Keeping it 12 months, then deleting it" are what is still used.
+
 About twenty friends speak for five minutes a day from Monday 2 November to Sunday 15 November 2026 (they could join from Friday 30 October), and are paid A$35 each when they finish. Around each recording they answer two questions: how it felt, before the score shows, and whether the score felt right, after it. Their answers, stored beside the numbers they were shown, are how the thresholds (stars, the pause detector, presence) get tuned. While they test, their phones also send what the consent names: the device, how the app is used, and what breaks. This page is how to run it.
 
 ## What a tester gets
@@ -15,6 +17,8 @@ It grants no Premium: 1234 is the first code anyone guesses, and Premium is what
 
 ## How a friend becomes a tester
 
+Nobody can now. The first screen has no door for it since the redesign, and Settings stopped offering the code when the test ended (`testerDoor`, `lib/settings-index.ts`). What follows is how it was. A friend who already is one finds everything under Settings, **Testing Ethos**: their number, what they agreed to, and Stop testing.
+
 1. They open the link on their phone and add Ethos to the home screen (Safari: Share, Add to Home Screen).
 2. They open Ethos **from the home-screen icon**, and do everything from there on. On an iPhone the icon keeps its own storage, apart from Safari's, so a code entered in Safari stays in Safari and the icon starts as someone new.
 3. On the introduction's first screen they tap **Tester code** (small, top right).
@@ -23,7 +27,7 @@ It grants no Premium: 1234 is the first code anyone guesses, and Premium is what
 6. The next screen shows **Your tester number** (two groups of four, for example `3F9A 1C2E`) with Send (the phone's share sheet, the number already typed in) or Copy where there is none. They send it to you. It is how you find their rows in the report, pay them, check the parent's text, and delete their data when they ask.
 7. They tap **Back to the introduction** and carry on as anyone would.
 
-Already past the introduction, or already have an account? Settings, About, **Tester code** does the same. Afterwards that row reads **Testing Ethos, On** and opens the date they joined, their tester number and what they agreed to. A friend who joins on the introduction and then signs in to an account they already had keeps testing: signing in (password or Google) hands the consent to that account with the day they first joined, and their answers, notes, device and usage rows go with it. The recordings they made before signing in stay under the anonymous session, as every sign-in leaves them; the account remembers that session (`carried_from`), so the report counts those recordings as theirs and every deletion below reaches them.
+Already past the introduction, or already have an account? Settings, About, **Tester code** does the same. Afterwards that row reads **Testing Ethos, On** and opens the date they joined, their tester number and what they agreed to. A friend who joins on the introduction and then signs in to an account they already had keeps testing: signing in (password or Google) hands the consent to that account with the day they first joined, and their answers, notes, device and usage rows go with it. Since the redesign (December 2026) the recordings they made before signing in come with them and the anonymous session is deleted (`lib/bring.ts`, `lib/bring-guest.ts`). Before it they stayed there, and the account remembers that session (`carried_from`), so the report counts those recordings as theirs and every deletion below reaches them.
 
 The code is checked on the server only (`app/api/tester`), compared in constant time, and rate limited per address and per account (10 an hour, 30 a day). Only wrong codes count against it: a right code gives its slot back, so a room of friends on one Wi-Fi can all join at once. To stop new testers joining, set `TESTER_CODE` in Vercel to anything else and redeploy; existing testers stay testers. Since the door is on every new visitor's first screen and 1234 is the first guess, a fresh four digits sent only in your DM keeps strangers out of the report: set it before the DM goes out, and put it in step 3.
 
@@ -42,13 +46,13 @@ select tester_number, name, consent_version, last_open
  order by joined_at;
 ```
 
-Message each one: "Open Ethos, Settings, About, Testing Ethos, read it and tap I agree."
+Message each one: "Open Ethos, You, Settings, Testing Ethos, read it and tap I agree."
 
 ## Where the data lives
 
 Migrations `0020_testers.sql`, `0021_tester_limits.sql` and `0022_tester_data.sql`:
 
-- `public.testers`: one row per tester (consent version, time, the day they joined, and `carried_from`: the anonymous sessions their testing came from when they signed in). The tester can read their own row; nobody can write one from the browser.
+- `public.testers`: one row per tester (consent version, time, the day they joined, and `carried_from`: the anonymous sessions their testing came from when they signed in, for the ones whose recordings stayed there). The tester can read their own row; nobody can write one from the browser.
 - `public.tester_feedback`: one row per recording, keyed by its outbox id: `felt` (rough, okay, strong, the tap before the score), `answer` (too_low, about_right, too_high; the 0020 answers yes, roughly and no stay readable in rows from before), the note, the scores on screen, the time. A tester reads and writes only their own rows, and only on consent version 3 or later (0022). An account keeps 300 rows at most (0021). `scores_shown` holds every number the answer was about; `seen` says where it was given (`results` or `log`).
 - `public.tester_events`: everything collection sends, one row per event, `kind` device, usage or error. Only the server writes it (`app/api/tester/collect`, with the service role, after checking the session, the testers row and consent version 3); the browser has no grant to write there. A tester can read their own rows. An account keeps 15,000 at most and 20 errors per open of the app, and the table as a whole stops taking rows at 150 MB (`TESTER_EVENTS_MB` in Vercel changes it; `public.tester_events_bytes()` is its size, readable by the service role alone). Twenty friends over two weeks use well under 50 MB; the ceiling is there because the code is easy to guess. Past it, recording, scoring and the answers carry on; only collection stops keeping rows.
 - `tester_admin`: the report. A schema the API never exposes, closed to everyone but the service role and the SQL editor.
@@ -238,7 +242,7 @@ select upper(left(user_id::text, 8)) as tester_number, name, under_18
 
 The consent says: ask Timothy and it's all deleted within 7 days. Do it the day they ask.
 
-Everything, account included: the tester can do it themselves (Settings, Delete my account). For one who asks you instead, find their user id from their tester number (the query under The testers), then:
+Everything, account included: the tester can do it themselves (Settings, Privacy and data, Delete my account). For one who asks you instead, find their user id from their tester number (the query under The testers), then:
 
 ```
 export NEXT_PUBLIC_SUPABASE_URL=https://<ref>.supabase.co
@@ -296,7 +300,7 @@ DATA
 I see your recordings, transcripts, scores, how you use the app, device info, your IP and any errors. It's only used to make the scoring accurate and fix bugs. Only I see it, it's never sold, and it only goes to the services that run the app (database and storage, hosting, transcription and AI feedback, all named in Privacy). I'll delete it anytime you ask.
 ```
 
-A friend who missed step 5 sees the number and a Send on Today, under the practice card, until they tap it, and the number stays there through 22 November; Settings, About, Testing Ethos always has it. A friend who joined anonymously and then signed in has a new number (the account's), and Send comes back on Today for it: the right nudge, since the report knows them by the account.
+A friend who missed step 5 sees the number and a Send on Today, under the practice card, until they tap it, and the number stays there through 22 November; Settings, Testing Ethos always has it. A friend who joined anonymously and then signed in has a new number (the account's), and Send comes back on Today for it: the right nudge, since the report knows them by the account.
 
 Who tapped Send (collection keeps the tap by the key's name; on a phone or browser with no share sheet the key is Copy, and a copy marks the number sent too, so both names count):
 

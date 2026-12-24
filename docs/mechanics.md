@@ -1,5 +1,7 @@
 # mechanics.md
 
+> Written for the look before 23 December 2026. DESIGN.md is the one to follow. What the numbers, coins and plans are today is STATE.md, sections 5 to 7.
+
 > Sister doc to vision.md and brand.md. This file governs progression,
 > retention mechanics, economy, and pricing. AI sessions building any
 > lesson flow, shop, paywall, or notification must comply.

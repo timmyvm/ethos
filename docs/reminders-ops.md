@@ -2,9 +2,9 @@
 
 The production steps below need no Vercel setting: the clock's secret is
 made inside the database and never leaves it, and the founder list for
-`/active` is a table there (#432). Steps 1 to 5 are the session's, with the
-deploy; 6 is Timothy's phone; 7 is the next day. STATE.md's Open list says
-which are done.
+`/active` is a table there (#432). Steps 1 to 5 and 7 are done, and the clock
+has run since 9 November 2026. Step 6, Timothy's phone, is still owed
+(future.md, "One sitting with your iPhone").
 
 **The hourly clock is the ship gate, not a follow-up (#430 review).** The
 code alone does not deliver the evening reminders: replayed on GitHub's real
@@ -43,7 +43,7 @@ clock" saying "N of 24 hours" the next day.
 - `supabase/migrations/0028_db_held_secrets.sql`: `public.push_tick_ok`
   (is this bearer the Vault secret?) and `public.is_founder_email` (is this
   address in `private.founders`?), both callable by the service role only.
-- `POST /api/push/test` behind Settings' "Send a test".
+- `POST /api/push/test` behind Settings, Reminder, "Try it".
 
 ## Production, in this order
 
@@ -90,10 +90,12 @@ clock" saying "N of 24 hours" the next day.
 6. **Your iPhone** (the whole path, about a minute):
    - Open speakethos.com in Safari, Share, Add to Home Screen, open it from
      the Home Screen.
-   - Record a take. On the results, "Same time tomorrow?" with "Remind me at
-     <hour>". Tap it, then Allow. It says "Tomorrow, <hour>." only once the
-     server has the subscription.
-   - Settings, Reminders: "Send a test". It should arrive in seconds with the
+   - Record something. On the way out of the results Demos asks if he can
+     knock, over the message as it will arrive. Press "Go on then", then
+     Allow. It says "That's set" only once the server has the subscription.
+     (The first run asks too, in the app and on the Home Screen: turn it off
+     in Settings, Reminder first if it is on already.)
+   - Settings, Reminder, Try it: "Send". It should arrive in seconds with the
      app closed. If it does not: iPhone Settings, Notifications, Ethos.
 
 7. **The next day**, open `speakethos.com/active` signed in: "Reminder

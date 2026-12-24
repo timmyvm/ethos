@@ -1,5 +1,7 @@
 # brand.md
 
+> Written for the look before 23 December 2026. DESIGN.md is the one to follow. The words are COPY-RULES.md's.
+
 > Sister doc to vision.md. vision.md defines what this is;
 > this file defines how it looks, sounds, and gets named.
 > AI sessions: any generated UI, copy, or asset must comply.

@@ -1,5 +1,7 @@
 # Testers roster
 
+> Written for the look before 23 December 2026. DESIGN.md is the one to follow. The test it was for is over.
+
 Timothy's keep list of 21 for the test (Monday 2 November to Sunday 15 November 2026), saved 1 November. Everyone else he spoke to is out of this round. The tester number is the first eight characters of their account id (`docs/testers.md`); fill it in as each friend sends theirs, then match it to `tester_admin.testers` in the SQL editor.
 
 Status as of Sunday 1 November, evening (from `tester_admin.testers`). Timothy's own account (C0A0 13E2) is a tester too and is left off the list.

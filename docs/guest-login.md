@@ -36,15 +36,17 @@ recordings and every device starts fresh, at the introduction.
 
 A guest account is otherwise an ordinary account: the same limits,
 recording, results, streak, Premium purchase (Apple's sandbox in the
-app), and Delete my account. Settings shows "Guest account" where the
+app), and Delete my account. Settings shows "Guest" where the
 email would be, and its Account page has nothing to change: the address
 is the server's, the password nobody's, and it links nothing.
 
 ## Wiped
 
 - **Signing out deletes it.** Settings' Sign out, and the Account page's,
-  say so first, in one line under the row: "Signing out deletes this
-  guest account and its recordings." The phone reads the session it
+  say so in one line under the key, "Signing out deletes this guest
+  account and its recordings.", and pressing it always asks once before
+  anything goes ("Delete and sign out", or "Keep signed in";
+  components/ui/Confirm.tsx). The phone reads the session it
   holds at the tap (never what the page drew: another tab, a refresh or
   an OAuth return can have put a real account there since) and asks
   `DELETE /api/guest`. The server deletes the account that session names
@@ -55,8 +57,8 @@ is the server's, the password nobody's, and it links nothing.
   a reason to stop), then the auth user, whose cascade takes every row.
   An App Store plan is Apple's to cancel, so when the guest account has
   one that still bills, the line under Sign out says so, Manage
-  subscription stands beside it, and Sign out asks once before it
-  deletes (plan C2, C10).
+  subscription stands under it, and the asking says it again
+  (plan C2, C10).
   Any other account answers 409 with nothing deleted, and the phone only
   signs it out. The phone is emptied as after Delete my account
   (`lib/device-empty.ts`). A delete that does not go through still signs
@@ -64,7 +66,9 @@ is the server's, the password nobody's, and it links nothing.
 - **Signing in with the guest login** on a device that is already in an
   account puts the device in a fresh one. A guest account is deleted
   first, on the server, before the new one is made. Any other account is
-  left on the server as every sign-in leaves it. Either way the phone is
+  left on the server as every sign-in leaves it. What somebody recorded
+  there with no account at all comes with them (`lib/bring.ts`), as it does
+  to any account they sign in to. Either way the phone is
   emptied of the last account before the new session is set: its held
   numbers, carried cue, answers and settings. Only a guest's held
   recordings go with it; any other account's stay parked for it and are

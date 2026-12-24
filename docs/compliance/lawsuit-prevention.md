@@ -68,7 +68,7 @@ The real exposure was smaller and closer: pages that said things the code did no
 
 - The trading name and ABN (Terms, Stripe), and the state whose law governs (the Terms say only "Australian law").
 - GST registration, or dropping "GST included" (above).
-- Whether to delete an account that answers "Under 16" after it already exists (a Google sign-up runs the introduction after the account is made; today the device stops, the account stays).
+- ~~Whether to delete an account that answers "Under 16" after it already exists (a Google sign-up runs the introduction after the account is made).~~ Decided 24 Dec 2026: the answer deletes one made within the hour with nothing recorded on it (`lib/age-stop.ts`, `lib/account-delete.ts` `madeInThisSitting`), so nothing is kept about them. Any other account on that phone goes by its own age or its recordings.
 - Leaked-password protection in Supabase Auth (a paid-plan feature).
 - Reading the Children's Online Privacy Code once the OAIC registers it.
 

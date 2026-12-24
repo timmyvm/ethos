@@ -1,5 +1,7 @@
 # Premium states: every state of the core flow, one product, the worst moments
 
+> Written for the look before 23 December 2026. DESIGN.md is the one to follow. Its "Deferred" list is still open where future.md says so.
+
 Timothy, 22 Dec 2026: "implement this", on Tim Gabe's video "The Psychology of Premium Apps". The plan and the audit behind it are in the session's scratch (premium/plan.md); this page is what shipped, the patterns it left in the code, and what waits.
 
 ## The video's three tests

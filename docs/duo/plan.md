@@ -6,7 +6,7 @@
 
 So the plan has two halves now. **What is Duolingo's on purpose:** how a button feels, the order and pacing of the introduction, one thing on a screen, a sound for every good moment. **What is Ethos's:** every picture, prop and word. Section 1a is the line between them.
 
-**State: go.** Shown the plan with the record as the home, he said "looks gooodd" (23 Dec), and the whole app is being built this way on `claude/adoring-faraday-s6l31x`. The rulebook is `DESIGN.md`; the prototype it grew from is `/workbench/feel` until the last screen is done. **Nothing goes to main until he says push.**
+**State: go.** Shown the plan with the record as the home, he said "looks gooodd" (23 Dec), and the whole app is being built this way on `claude/adoring-faraday-s6l31x`. The rulebook is `DESIGN.md`. The prototype it grew from went once the last screen was built (23 Dec; it is at `3b7dcef`, `app/workbench/feel`). **Nothing goes to main until he says push.**
 
 What each folder here is:
 - `research/`: Duolingo, area by area, measured from Mobbin's full-size captures and Timothy's own recording. `research/SYSTEM.md` is the settled system. Text and numbers only; no captures are kept in this repo.
@@ -129,9 +129,9 @@ On a results screen each event is a quarter of a second and the rest after it is
 
 ## 4. The first run
 
-`components/press/Walk.tsx` is the stage. Demos never leaves it; the key at the foot is one object from the first line to the last.
+`components/press/Walk.tsx` is the stage. Demos never leaves it; the key at the foot is one object from the first line to the last, and on a line of his own he stands on it.
 
-The order and the pacing are Duolingo's. The page is not. What he says is the heading at the top left, he stands in the middle for a line on its own, and when there is an answer to press he leans on it from behind. It is the same page as the recorder and the home: words at the top left, him behind the thing you press. Timothy asked for the layout almost 1:1, and it was built that way first; a reviewer who put it beside theirs found the road again, on ten screens. So this is the one that ships, and `?bubbles=1` shows the other.
+The order and the pacing are Duolingo's. The page is not. What he says is the heading at the top left, he stands on the key for a line on its own, and when there is an answer to press he leans on it from behind. It is the same page as the recorder and the home: words at the top left, him behind the thing you press. Timothy asked for the layout almost 1:1, and it was built that way first; a reviewer who put it beside theirs found the road again, on ten screens. So this is the one that ships, and `?bubbles=1` shows the other.
 
 What he says he will do, he does. A reply only promises what the app then measures, the pain they pick first is the skill their record starts on, the minutes they pick are the minutes every later number is worked out from, and "Not now" leads to a home with nothing on it and no score.
 
@@ -142,17 +142,17 @@ What he says he will do, he does. A reply only promises what the app then measur
 | 2 | Beat | "Hi, I'm Demos. I listen for a living." | |
 | 3 | Beat | "Six questions. Then you talk and I count." | the number comes from the list, never typed |
 | 4 | Goal | "What do you want to be able to do?" his four goals, all verbs | `answers.goal` |
-| 5 | Wait | topics go by, slow down, and stop on one: "365 topics. I'm picking you two." | the count from content; the two are the ones offered at 14 |
+| 5 | Wait | topics go by, slow down, stop on one and go on to another: "365 topics. I'm picking you two." | the count from content; the two are the ones offered at 14, and the second is for the goal they just gave |
 | 6 | Level | "Talked to a room before?" | `answers.level` |
 | 7 | Pains | "What do you notice when you talk?" tick several, he answers each; "Not sure yet" in place of Skip | `answers.pains`, the order of the skills |
 | 8 | Age | "How old are you?" | `lib/age-gate.ts`; no Skip; before any recording |
 | 9 | Beat | "Right. Let's find you a minute." | |
 | 10 | Each day | "How long will you talk each day?" 1 a good answer, 2 a toast, 3 a pitch; "Count me in" | **new**: the home reads it, "0:31 of 2:00 today. One more?" |
-| 11 | Beat | "14 minutes out loud by Tuesday." | arithmetic on the pick and on today, drawn under it: a bar a minute |
+| 11 | | he answers on the same screen: "14 minutes out loud by Tuesday.", and the week stands up under it, a voice a minute | arithmetic on the pick and on today |
 | 12 | Reminder | "Can I knock at 6? Once a day, no more." the real message, "Go on then" | only where it can ring: the app, Android, desktop, an installed iPhone |
-| 13 | Three months | "In three months you can play day one back." over the records it comes to, from the minutes they picked: 2 a day is 180, and four of them | no outcome promised |
+| 13 | Three months | "In three months you can play day one back." The record those minutes make is made in front of them: day one alone, the rest cut after it, each full one gold and behind | 2 a day is 180, and four records; no outcome promised |
 | 14 | Start | "An easy one first, or a real one?" 0:30 and 1:00, each over that much of the row of dots | the first topic and its length |
-| 15 | Beat | "The first one's never perfect. That's why I count from it.", and small over the key: "Your phone will ask to use the mic." | the build adds one true line about where it goes and who can hear it, from the Privacy page |
+| 15 | Beat | "The first one's never perfect. That's why I count from it.", and small under it: "Your phone will ask to use the mic.", who scores it, that it can be deleted, and what recording agrees to | true, from the Privacy page and the Terms |
 | 16 | Record, read, score, what he heard, the first groove, the first stripe | | AI consent after Stop, as now |
 | 17 | Profile | "Put your name on it", then Apple, Google, email; Later | |
 

@@ -1,58 +1,58 @@
 # App Review: the notes, the demo accounts and the checks
 
-Everything App Review reads or uses for Ethos 1.0.0 on iPhone, written 14 Dec 2026 for the submission targeted at Fri 18 Dec. It replaces step 19's first draft in `docs/native/ios.md`. The version scheme is #573: TestFlight builds are 0.6, the App Store build is 1.0.0.
+Everything App Review reads or uses for Ethos on iPhone, written 14 Dec 2026 for 1.0.0, which is on the App Store since 19 Dec (#842). The next build is 1.0.1 (docs/native/ios.md).
+
+**Read again on 23 Dec 2026 for the redesign** (`docs/duo/plan.md`). 1.0.0 was reviewed in the old design, and the shell loads the live site, so the redesign is in the app the moment it is deployed. 2.5.19 removes apps whose changes after approval were not disclosed: a new version goes in with it, and its notes open with what changed. Section 1 is those notes. The notes 1.0.0 was sent with, and the 1.0.1 set written on 16 Dec for a Premium sheet that shipped in 1.0.0 instead (#833 to #842), are in this file's history.
 
 What is here, in the order Timothy needs it:
 
-1. The review notes, ready to paste, with the variants each fallback needs
+1. The review notes for the next submission, ready to paste, with the variants
 2. The two demo accounts
 3. The listing's Premium paragraph and its Terms of Use line
 4. The 60-second review video, shot by shot
 5. The phone matrix on TestFlight
 6. The submission checklist
 7. If App Review rejects: the replies and the fixes held ready
-8. Version 1.0.1: the Premium sheet v2 and its free trial (notes, variants, checklist)
+8. The next version: what has to be true before the redesign is submitted
 
 No password is written in this file: the repository is public. The guest login's password lives in App Store Connect and Timothy's password manager (`docs/guest-login.md`); the second account's is typed straight into App Store Connect.
 
 ## 1. The review notes
 
-App Store Connect, the 1.0.0 version page, **App Review Information**, **Notes** (4000 bytes at most). The guest login goes in the **Sign-In Information** fields, not here. Replace the six capitalised placeholders in App Store Connect itself, then apply any variant below before saving.
+App Store Connect, the version's page, **App Review Information**, **Notes** (4000 bytes at most). The guest login goes in the **Sign-In Information** fields, not here. Replace the four capitalised placeholders in App Store Connect itself, then apply any variant below before saving.
 
-The order is a decision (plan C9): the native case leads, because 4.2 is the rejection nobody controls, and the WebKit sentence closes the notes, because 2.5.19 removes apps whose changes after approval were not disclosed.
+The order is a decision (plan C9): what changed leads, because 2.5.19 asks for it, then the native case, because 4.2 is the rejection nobody controls, and the WebKit sentence closes the notes.
 
 ```text
-Ethos measures how you speak. Native on iPhone (4.2): the core task is recording your voice with the iPhone's microphone and measuring its pauses, pace, fillers and sentence restarts from the word timings. The app uses the system microphone permission, Sign in with Apple, StoreKit with Apple's purchase and subscription sheets, local notifications for the daily reminder (Settings, Notifications), Core Haptics on results and controls (Settings, Accessibility turns them off), the share sheet for Download your data, a native launch screen, a status bar that follows the theme and an offline screen. A one-minute screen recording is attached.
+New in this version: every screen is redrawn, and three things moved. The first recording and its score now come before an account. The practice interview is a game ("Sell me this pen"). Lessons open from Today. What Ethos asks for, sends and sells is the same. It now also keeps how loud each part of a recording was, as 48 numbers, to draw the recording.
 
-Sign in: on the first screen tap Sign in at the top and use the demo account above. Each sign-in with it makes a new, empty free account, which starts with a one-minute introduction (pick any age 16 or over). Signing out deletes that account, so it is the one to test deletion with. A second account has finished the introduction, holds recordings from several days and has an expired subscription: SECOND_EMAIL / SECOND_PASSWORD. It has already agreed to the AI sheet below.
+Ethos measures how you speak. Native on iPhone (4.2): the core task is recording your voice with the iPhone's microphone and measuring its pauses, pace, fillers and sentence restarts from the word timings. The app uses the system microphone permission, Sign in with Apple, StoreKit with Apple's purchase and subscription sheets, local notifications for the daily reminder (Settings, Reminder), Core Haptics on results and controls (Settings, Haptics turns them off), the share sheet for Download your data, a native launch screen and an offline screen.
 
-To see a score: on Today tap Start, then Record, allow the microphone, talk for 30 to 60 seconds and tap Stop. The result shows the Ethos score out of 1000, up to three stars and one line from Demos tied to a number or a moment in the recording. A free account gets 3 scored recordings a day; after that a recording is still measured and reads "Ethos score back tomorrow".
+Sign in: on the first screen tap Log in and use the demo account above. Each sign-in with it makes a new, empty free account, which starts with a one-minute introduction (pick any age 16 or over). Signing out deletes that account, so it is the one to test deletion with. To see the app as a new person does, tap Get started instead.
 
-Third-party AI (5.1.2(i)): when a new account's first recording stops, it goes to Ethos's own server, which passes nothing to either AI service and answers with a sheet naming both: OpenAI turns the audio into words, and Anthropic writes the feedback from those words and the numbers. Agree sends it on. Not now keeps the recording on the phone, and the server keeps nothing. Hostile Q&A, Say it better and Upload ask on first open. Withdraw in Settings, Privacy and data. AI feedback is labelled, with Report this under it.
+To see a score: on Today press Talk, then the microphone, allow it, talk for 30 to 60 seconds and press it again. The result shows up to three stars, the Ethos score out of 1000 and what Demos heard, tied to a number or a moment in the recording. A free account gets 3 scored recordings a day; after that a recording is still measured and reads "Ethos score back at midnight."
 
-In-app purchase: Ethos Premium is one auto-renewable subscription (com.speakethos.app.premium.monthly, 1 month). Open Practice and tap Unlock, or open You and tap Premium. The sheet shows the App Store price, the renewal terms, Subscribe, Restore, Terms of Use (Apple's standard EULA) and Privacy. Restore is also in Settings, Plan. A plan bought on a demo sign-in moves to the demo sign-in that restores it; one bought on the second account stays there, and Restore elsewhere names that account. The app offers no other way to pay.
+Third-party AI (5.1.2(i)): when somebody's first recording stops, it goes to Ethos's own server, which passes nothing to either AI service and answers with a sheet naming both: OpenAI turns the audio into words, and Anthropic writes the feedback from those words and the numbers. Agree sends it on. Not now keeps the recording on the phone, and the server keeps nothing. Hostile Q&A, Say it better and Upload ask on first open. Withdraw in Settings, Privacy and data. AI feedback is labelled, with Report this under it.
 
-Sign in with Apple (4.8): Continue with Apple is above Google on the sign-in and sign-up screens and on the introduction's account step, and nothing asks for a name or an email after it. Settings, Account links Apple to an account made another way (demo sign-in accounts link nothing). An email sign-up confirms by a link that opens Safari; then come back to the app and tap Sign in.
+In-app purchase: Ethos Premium is one group of three auto-renewable plans, weekly, monthly and yearly (com.speakethos.app.premium.weekly, .monthly, .yearly). Open Games and press the game marked Premium, or open You and press Premium. The sheet shows the App Store price, the renewal terms, a 2-week free trial where your Apple Account is eligible, Restore, Terms of Use (Apple's standard EULA) and Privacy. Restore is also in Settings, Plan. The app offers no other way to pay.
 
-Account (5.1.1(v)): recordings, scores, the streak and Premium are kept on the account and follow the person to their other devices, so an account comes before the first recording. To delete: Settings, Account, Delete account (also in Settings, Privacy and data). It deletes the account and every recording at once, revokes Sign in with Apple, and tells an App Store subscriber that billing continues until they cancel it with Apple, with Manage subscription beside it.
+Sign in with Apple (4.8): Continue with Apple is above Google on the sign-in and sign-up screens and on the sheet that asks for an account after the first recording, and nothing asks for a name or an email after it.
 
-Ethos is for people 16 and over. Choosing Under 16 in the introduction locks sign-up on that device by design; delete and reinstall the app to start again. The app is available in Australia. Tested on IPHONE_MODEL (iOS IOS_VERSION) and IPAD_MODEL (iPadOS IPADOS_VERSION). Services: Supabase (accounts and storage), OpenAI and Anthropic (above), Vercel (hosting). The interface is Ethos's own phone-first web app shown in WebKit; new features come with a new build and are named in its notes.
+Account (5.1.1(v)): the introduction, the first recording and its score need no account. Then Ethos asks for one, with Later beside it: recordings, scores, the streak and Premium are kept on the account and follow the person to their other devices, so a second recording needs one. To delete: Settings, Account, Delete account. It deletes the account and every recording at once, revokes Sign in with Apple, and tells an App Store subscriber that billing continues until they cancel it with Apple. A recording made without an account is deleted in Settings, Privacy and data.
+
+Ethos is for people 16 and over. Choosing Under 16 in the introduction deletes a new account and locks recording and sign-up on that device by design; reinstall the app to start again. The app is available in Australia. Tested on IPHONE_MODEL (iOS IOS_VERSION) and IPAD_MODEL (iPadOS IPADOS_VERSION). Services: Supabase (accounts and storage), OpenAI and Anthropic (above), Vercel (hosting). The interface is Ethos's own phone-first web app shown in WebKit; new features come with a new build and are named in its notes.
 ```
 
-As written: 3,903 bytes with the placeholders, about 3,914 filled in (an email of 25 characters, a password of 18, "iPhone 16 Pro", "iPad Air 11-inch (M3)", two versions like "26.2"). Counted by script as UTF-8 bytes, the text as pasted with no closing line break and each of its 14 line breaks as one byte; a field that counts a line break as two adds 14. Every variant below only removes words.
+As written: 3,939 bytes with the placeholders, counted by script as UTF-8 bytes, the text as pasted with no closing line break and each of its line breaks as one byte; filled in it comes to about the same (two models, two versions like "26.2"), and a field that counts a line break as two adds 16.
 
 ### Variants, applied before pasting
 
 | When | Change |
 |---|---|
-| Fallback A: Sign in with Apple ships in 1.1 (plan 3.6 A) | Native list: drop "Sign in with Apple, ". The 4.8 paragraph becomes "Sign in: the app signs in with email and password only." Account: drop "revokes Sign in with Apple, ". |
-| Fallback B: 1.0 is free (plan 3.6 B) | Native list: "StoreKit with Apple's purchase and subscription sheets, " goes. The purchase paragraph becomes "Premium is not offered in this version of the app." Second account: drop " and has an expired subscription". Account: drop ", and tells an App Store subscriber that billing continues until they cancel it with Apple, with Manage subscription beside it". |
-| D2 hid the reminder (plan C5) | Drop "local notifications for the daily reminder (Settings, Notifications), ". |
-| Download your data has no share sheet in the app (P2b) | Drop "the share sheet for Download your data, ". |
-| Settings, Privacy and data has no AI scoring row (P2b) | Drop "Withdraw in Settings, Privacy and data. " |
-| Report this is not rendered under the labels (Wave 3) | Drop ", with Report this under it". |
+| The trial is pulled (`NEXT_PUBLIC_APP_TRIAL_COPY=off`) | Drop "a 2-week free trial where your Apple Account is eligible, ". |
+| A screen recording is attached (section 4) | After "an offline screen.": "A one-minute screen recording is attached." (43 bytes; it fits.) |
+| A second account is offered (section 2) | After "test deletion with.", in place of the sentence there: "A second account holds recordings from several days and has an expired subscription: SECOND_EMAIL / SECOND_PASSWORD." Count the bytes again: with the recording's sentence too it does not fit. |
 | The Sign in with Apple key is not in Vercel (T8) | **Do not submit.** Apple requires the revoke at deletion (5.1.1(v)), and without the key no token is kept at sign-in, so deleting an Apple account revokes nothing and logs `apple.revoke_no_token` with `"key":"missing"`: a reviewer who checks the Apple Account's list still finds Ethos. `curl https://speakethos.com/api/auth/apple/token` must answer `{"configured":true}` first (review fix F7). |
-| The second account never agreed to the AI sheet | Drop "It has already agreed to the AI sheet below." |
 
 ### Every sentence, traced
 
@@ -62,29 +62,31 @@ As written: 3,903 bytes with the placeholders, about 3,914 filled in (an email o
 | The system microphone permission | `scripts/ios-plist.mjs` `MIC_USE`: "Ethos records your voice and sends each recording to be transcribed and scored for pauses, pace and fillers." |
 | Sign in with Apple | `native/ethos-native` (Apple's sheet in Swift), `lib/apple-auth.ts`, `components/AppleButton.tsx` (C2) |
 | StoreKit, Apple's purchase and subscription sheets | `@capgo/native-purchases` 9.0.1 under `lib/native-store.ts` (`buyPremium`, `restorePlan`, `manageSubscriptions`, C1) |
-| Local notifications, Settings, Notifications | `lib/native-reminders.ts` (`@capacitor/local-notifications`, P5); `app/settings/notifications/page.tsx` "Daily reminder" |
-| Core Haptics; Settings, Accessibility turns them off | `native/ios/App/App/CapacitorView.swift` `EthosHapticsPlugin` playing the AHAP patterns in `native/www/haptics/`; `app/settings/accessibility/page.tsx` "Haptics" |
-| The share sheet for Download your data | `app/settings/data/page.tsx` through `navigator.share({ files })` in the app (P2b) |
-| Launch screen, status bar, offline screen | `capacitor.config.ts` SplashScreen; `lib/native-shell.ts` `statusBarStyleFor`; `native/www/index.html` "You're offline", Try again |
-| Sign in at the top of the first screen | `lib/room-script.ts` `ROOM_COPY.signIn`; `components/room/Room.tsx` (the door drops it once signed in) |
+| Every screen redrawn; the interview a game; Lessons from Today | `docs/duo/plan.md`; `lib/tabs.ts` `TAB_HREFS` (Today, Games, Log, You); `app/interview/page.tsx`, which records and sends nothing; `components/home/LessonsSheet.tsx` |
+| 48 numbers of loudness, kept | `lib/envelope.ts` `voiceOf`; `supabase/migrations/0044_voice.sql`; Privacy, "What we store" |
+| Local notifications, Settings, Reminder | `lib/native-reminders.ts` (`@capacitor/local-notifications`, P5); `app/settings/notifications/page.tsx` |
+| Core Haptics; Settings, Haptics turns them off | `native/ios/App/App/CapacitorView.swift` `EthosHapticsPlugin` playing the AHAP patterns in `native/www/haptics/`; `app/settings/page.tsx`, the Haptics switch |
+| The share sheet for Download your data | `app/settings/data/page.tsx`, "Everything, as one file", through `navigator.share({ files })` in the app (P2b) |
+| Launch screen, offline screen | `capacitor.config.ts` SplashScreen; `native/www/index.html` "You're offline", Try again |
+| Log in and Get started on the first screen | `app/welcome/Landing.tsx` (Log in is not drawn for somebody who is in) |
 | Each guest sign-in makes a new account, at the introduction; sign-out deletes it | `docs/guest-login.md`, What it does and Wiped; `app/api/guest/route.ts` |
-| Today, Start, Record, Stop; score out of 1000, three stars, one line from Demos | `lib/home.ts` `todayHref`; `components/RepResult.tsx`; `lib/glance.ts` `glanceLine`; `lib/metrics.ts` `starsFor` |
-| 3 scored a day, then "Ethos score back tomorrow" | `lib/metering.ts` `DAILY_GRANT`; `lib/allowance-copy.ts` `CAPPED_LINE` |
+| Today, Talk, the microphone; three stars, the score out of 1000, what Demos heard | `components/home/Today.tsx`; `components/rep/Minute.tsx` `RecordKey` (Record and Stop are one key); `components/result/Score.tsx`; `components/result/Heard.tsx` and `lib/heard.ts` (every line of it has a second or a count); `lib/metrics.ts` `starsFor` |
+| 3 scored a day, then "Ethos score back at midnight." | `lib/metering.ts` `DAILY_GRANT`; `lib/allowance-copy.ts` `SCORED_BACK`; `lib/score-view.ts` |
 | The recording reaches Ethos's server, which passes nothing on before the yes; the sheet names both services, Agree and Not now | `app/api/analyze/route.ts` answers 428 before Whisper, Claude or storing anything (`lib/ai-consent-server.ts`, read from the account's current record); `lib/ai-consent.ts` `AI_PROCESSORS`, `AI_CONSENT_COPY`; `components/AiConsentGate.tsx`; the recorder's outbox keeps the take on Not now and Today says "Recording kept until you agree" |
 | Hostile Q&A, Say it better and Upload ask on first open | `app/hostile/layout.tsx`, `app/say/layout.tsx`, `app/upload/layout.tsx` (P2a) |
 | Withdraw in Settings, Privacy and data | `app/settings/data/page.tsx`, the AI scoring row (P2b) |
-| AI feedback labelled, Report this under it | "AI-generated feedback" in `components/RepResult.tsx`, "AI-generated question" in `app/hostile/page.tsx`; `components/AiReport.tsx` (rendered at Wave 3) |
-| One subscription, its product id, 1 month | `lib/native-store.ts` `PREMIUM_PRODUCT_ID`; T12 |
-| Practice, Unlock; You, Premium | `app/games/page.tsx` (the Premium card's Unlock); `app/you/page.tsx` (the Premium door) |
-| The sheet: price, renewal, Subscribe, Restore, Terms of Use, Privacy | `components/Paywall.tsx` app branch; `lib/plan-view.ts` `STORE_COPY`, `storeTerms`, `APPLE_EULA_URL` (C1) |
-| Restore in Settings, Plan; moves between demo sign-ins; names the account holding a plan | `app/settings/plan/page.tsx` "Restore purchases"; `lib/apple-billing.ts` `bindingFor` (a guest's plan moves, a gone account's binds, a live real account's answers 409 with its address masked); `otherAccountLine` |
+| AI feedback labelled, Report this under it | "AI-generated feedback" in `components/result/Heard.tsx`, `components/result/Numbers.tsx` and `components/AccuracyCard.tsx`, "AI-generated question" in `app/hostile/page.tsx`; `components/AiReport.tsx` |
+| One group, three plans, their product ids | `lib/premium-plans.ts` `PREMIUM_PLANS` (#833) |
+| Games, the game marked Premium; You, Premium | `lib/games-menu.ts` `premiumFact` and `app/games/page.tsx` (one of the two is free for a round each day, the other says Premium); `app/you/page.tsx` |
+| The sheet: price, renewal, the trial where eligible, Restore, Terms of Use, Privacy | `components/premium/AppSheet.tsx` and `components/premium/AppPages.tsx`; `lib/trial.ts` `trialOffer`; `lib/plan-view.ts` `APPLE_EULA_URL` (C1, #834) |
+| Restore in Settings, Plan (it moves a plan between demo sign-ins, and names the account that holds one) | `app/settings/plan/page.tsx` "Restore purchases"; `lib/apple-billing.ts` `bindingFor` (a guest's plan moves, a gone account's binds, a live real account's answers 409 with its address masked); `otherAccountLine` |
 | No other way to pay | `lib/app-money.ts` (no checkout, code, ladder or portal in the app, P1) |
-| Continue with Apple above Google on three screens; nothing asked after | `components/AuthForm.tsx`, `app/welcome/page.tsx` `AccountStep`, `app/auth/callback/page.tsx`; the name from Apple skips "What do I call you?" (`lib/onboarding.ts`), and without one the step keeps its Skip (C2) |
-| Settings, Account links Apple; demo accounts link nothing | `app/settings/account/page.tsx` "Link Apple" (C2); `docs/guest-login.md` (a guest account links nothing) |
-| Email sign-up from the app confirms in Safari | `lib/auth.ts` (`from=app` on the link), `app/auth/callback/page.tsx` (C2) |
-| Delete account in Settings, Account and in Privacy and data | `app/settings/account/page.tsx` `DeleteRow` opening `/settings/data?delete=1` (C2, P2b); `app/settings/data/page.tsx` "Delete my account" |
+| Continue with Apple above Google on three screens; nothing asked after | `components/AuthForm.tsx` (sign-in and sign-up), `components/account/KeepIt.tsx` (after the first recording), `app/auth/callback/page.tsx`; the introduction asks no name |
+| No account for the introduction, the first recording and its score; Later once; a second recording needs one | `lib/account-gate.ts` `needsAccount`; `components/account/PutYourName.tsx`; `app/welcome/name/page.tsx` |
+| Delete account in Settings, Account and in Privacy and data | `app/settings/account/page.tsx` "Delete account", which opens `/settings/data?delete=1`; `app/settings/data/page.tsx` "Delete my account" (C2, P2b) |
+| A recording made without an account is deleted in Privacy and data | `app/settings/data/page.tsx`; `app/api/recordings/route.ts` and `app/api/account/route.ts`, which answer any session, a guest's included; or on the recording's own page (`app/api/recordings/[id]/route.ts`) |
 | Deletes everything at once, revokes, warns an App Store subscriber | `lib/account-delete.ts` (S2's revoke first, never blocking, C10); `lib/plan-view.ts` `appleDeleteLine` "Your App Store plan keeps billing until you cancel it with Apple." |
-| 16 and over; Under 16 locks sign-up on the device | `lib/age-gate.ts` (`MIN_AGE`, `markUnderAge` in the web view's storage, which a reinstall clears) |
+| 16 and over; Under 16 locks recording and sign-up on the device, and deletes a new account | `lib/age-gate.ts` (`MIN_AGE`, `markUnderAge` in the web view's storage, which a reinstall clears); `lib/age-stop.ts` and `lib/account-delete.ts` `madeInThisSitting` (under an hour old with nothing recorded, as the demo account is); `lib/account-gate.ts` (`ready` is an age of 16 or over, given) |
 | Available in Australia | T14 (plan C3) |
 | Phone-first web app in WebKit; features come with a build | `capacitor.config.ts` `server.url`; plan C7 |
 
@@ -135,18 +137,19 @@ Privacy: https://speakethos.com/privacy
 ```
 
 Why each part:
-- **The benefits are `BENEFITS` in `components/Paywall.tsx`, less Presence on video**, which the app never offers on an iPhone or iPad (`lib/pose-client.ts` `videoOffered`; C1 drops that row in the app). Each clause: "Every recording scored" (the free plan's 3 a day is in the description's free paragraph already), "Your whole history, all nine skills" (the Log shows a free account its last seven days, `app/history/page.tsx` `FREE_DAYS`; nine is the five measured skills and the four Demos reads), "Weekly boss: any topic, any time", "Speed rush, Interview, more Hostile Q&A". It says "opens" and never "keeps": a free account's recordings are kept too.
+- **The listing in App Store Connect was changed on 17 Dec to name the three plans and the trial (#838)**; the text above is what it grew from, and what it says Premium gives still holds.
+- **What it says Premium gives is `lib/paywall-gives.ts`, less video**, which the app never offers on an iPhone or iPad (`lib/pose-client.ts` `videoOffered`). Each clause, and the row of the sheet that says it now: "Every recording scored" (the free plan's 3 a day is in the description's free paragraph already), "Your whole Log" and "Four more skills" (the Log shows a free account its first day and its last seven, `lib/log.ts` `logList`, `lib/allowance-copy.ts` `FREE_DAYS`; nine is the five measured skills and the four Demos reads), "The weekly boss, any day" (you pick the topic), "Every game, every day" (Speed rush, Interview, more Hostile Q&A). It says "opens" and never "keeps": a free account's recordings are kept too.
 - **No price.** The App Store shows the subscription's price on the listing, in each storefront's currency. The old draft's "Its price drops every month you keep it." describes the web's ladder, which the app does not sell (3.1.1(a), 2.3.1(a)).
 - **Terms of Use is Apple's standard EULA** (plan C13). The License Agreement field stays on Apple's standard agreement (T18), so it is the agreement that governs the App Store purchase. Our `/terms` is the web's deal; in the app its billing section leads with the App Store's terms and shows no web price (`components/TermsBilling.tsx`, P1 and C1). The in-app sheet's Terms of Use link opens the same EULA (`APPLE_EULA_URL`).
 - **Privacy** is the policy URL already set on the app.
 
 The whole listing, counted by script (description 3,435 of 4,000 characters), with the App Privacy answers updated for in-app purchase (Purchase History is now declared: linked, App Functionality, not tracking), is the store folder's `listing.md` and `listing.json` beside the screenshots.
 
-Screenshots: every frame was captured on a free account (the capture script opens each scene on the fixtures' free plan), so none shows a Premium-only screen (2.3.2). Frame 07, the Log, shows recordings from the last seven days only, which a free account sees. Apple now requires "at least one screenshot for iPhone with Dynamic Island (medium display)" (Screenshot specifications, read 14 Dec): a set of eight at 1206 x 2622 is rendered from the same frames, beside the 1320 x 2868 set.
+Screenshots: eight new ones in the redesign's look are drawn by one command from whatever build is running (`marketing/store/render.mjs`), at 1320 x 2868 and 1206 x 2622. Everything on them is open to a free account (2.3.2), and every line the app says on them is on the screen under it (2.3.3): the command fails otherwise. What the AI says in 3, 5 and 6 was written by us in the shape the servers answer in. Apple now requires "at least one screenshot for iPhone with Dynamic Island (medium display)" (Screenshot specifications, read 14 Dec): the 1206 x 2622 set is that one.
 
 ## 4. The 60-second review video (T27)
 
-Attached in App Review Information (T20). It shows, in one take, what a reviewer of a web-view app doubts: that the mic, Sign in with Apple, the purchase and the reminder are the system's own, and that a recording comes back measured. About 60 to 75 seconds; App Review takes any length, so a slow scoring wait costs nothing.
+1.0.0 went in without one (#838). These are its shots in the new design, if one is wanted: attached in App Review Information (T20). It shows, in one take, what a reviewer of a web-view app doubts: that the mic, Sign in with Apple, the purchase and the reminder are the system's own, and that a recording comes back measured. About 60 to 75 seconds; App Review takes any length, so a slow scoring wait costs nothing.
 
 **Before filming** (15 minutes, on the TestFlight build that carries the purchase plugin, after push 2):
 1. Make the video's account: in the app, Sign in, Continue with Apple, then walk the introduction (age 18 or over). No recording on it, no code, no plan. Settings, Sign out (it is a normal account, so it stays).
@@ -160,12 +163,12 @@ Attached in App Review Information (T20). It shows, in one take, what a reviewer
 | At | Do | It shows |
 |---|---|---|
 | 0:00 | From the Home Screen, tap Ethos | The native launch screen handing over to the first screen |
-| 0:03 | Tap Sign in at the top, Continue with Apple, approve in Apple's sheet | Sign in with Apple as the system sheet; landing on Today with no question after it |
-| 0:11 | Today: Start, Record. iOS asks for the microphone: Allow. Talk about 20 seconds, then Stop | The system permission with nothing of ours before it (5.1.1(iv)); the take's wave |
-| 0:38 | "Before Ethos scores this" names OpenAI and Anthropic: Agree. Wait for the result and hold on it 3 seconds | The consent before anything reaches OpenAI or Anthropic (5.1.2(i)); the score out of 1000, the stars, Demos's line with its moment |
-| 0:52 | Practice tab, Unlock: the sheet with the App Store price. Subscribe, confirm in Apple's sheet, "You're in" | StoreKit's own purchase sheet; Terms of Use and Privacy on the sheet |
+| 0:03 | Tap Log in, Continue with Apple, approve in Apple's sheet | Sign in with Apple as the system sheet; landing on Today with no question after it |
+| 0:11 | Today: Talk, then the microphone. iOS asks for it: Allow. Talk about 20 seconds, then press it again | The system permission with nothing of ours before it (5.1.1(iv)); the line standing up as they talk |
+| 0:38 | "Before Ethos scores this" names OpenAI and Anthropic: Agree. Wait for the result and hold on it 3 seconds | The consent before anything reaches OpenAI or Anthropic (5.1.2(i)); the stars, the score out of 1000, what Demos heard and when |
+| 0:52 | Games tab, the game marked Premium: the sheet with the App Store price. Subscribe, confirm in Apple's sheet, "You're in" | StoreKit's own purchase sheet; Terms of Use and Privacy on the sheet |
 | 1:04 | Settings, Plan: "Billed by Apple". Tap Restore purchases and let its line show | Restore (3.1.1) |
-| 1:09 | Settings, Notifications, Daily reminder on, Allow in iOS's prompt | Local notifications (skip if D2 hid the reminder) |
+| 1:09 | Settings, Reminder, on, Allow in iOS's prompt | Local notifications |
 
 Stop the recording there, trim the start and end in Photos, and check the file plays.
 
@@ -177,23 +180,23 @@ A take that goes wrong after Subscribe cannot buy again until that plan ends, ab
 
 On TestFlight 1.0.0 once push 2 is live (so the guest limit is 50), on Timothy's iPhone and an iPad, about 75 minutes. Count the guest sign-ins as you go: none may be refused. Note the models and iOS versions for the notes. Each leg names what passes. Legs 5 to 8 make the matrix's one purchase, after the video's plan has ended (section 2, the order); the rest can run any time.
 
-1. **Fresh install, the door.** Hold to step in: the scene runs, and iOS's mic prompt comes at "Your turn", not at the door. Allow.
-2. **Guest sign-in.** Sign in at the top, the guest login: "Signed in to a new guest account.", the introduction (any age 16 or over), then Today.
-3. **First recording.** Today, Start, Record, about 60 seconds, Stop: "Before Ethos scores this" names both services. Not now: nothing is sent and Today reads "Recording kept until you agree". Record again, Stop, Agree: both are scored.
-4. **Browser tells.** Pinch Today and a result twice each: nothing zooms. Long-press the Privacy link under Record: no web preview, no Safari menu. Turn the phone sideways: it stays portrait.
-5. **The paywall and the purchase, offline at the end.** On the guest account, Practice, Unlock: the price from Apple is the largest figure, "Ethos Premium, monthly", four benefits (no Presence on video), the renewal line, Subscribe, Restore, Terms of Use (opens Apple's EULA), Privacy, Not yet. Screenshot the sheet for T12's review screenshot. Subscribe, confirm in Apple's sheet, and turn on Airplane mode the moment Apple's sheet says done. The sheet says "Ethos couldn't confirm the purchase yet. It's kept, and checked again when Ethos next opens." Airplane mode off, close and reopen the app: Premium arrives, and a Premium game opens. (If Premium arrived before Airplane mode took hold, the purchase simply went through: note it and go on.)
-6. **The plan.** You's card reads "Renews …" over "Billed by Apple.", and Settings, Plan reads "Billed by Apple, renews …"; Manage plan, Manage subscription opens Apple's sheet. Close it without cancelling.
+1. **Fresh install, a new person.** Get started, the questions (any age 16 or over), Talk: iOS's mic prompt comes when the microphone is first pressed, and at nothing before it. Allow, about 60 seconds, press it again: "Before Ethos scores this" names both services. Agree: the score, what Demos heard, then "Put your name on it". Later: Today, the Log and Settings open, and the next Talk asks for the name again. Then Settings, Privacy and data deletes the recording with no account made.
+2. **Guest sign-in.** Log in, the guest login: "Signed in to a new guest account.", the introduction, then Today.
+3. **Not now.** Today, Talk, about 60 seconds, stop, Not now: nothing is sent and Today reads "Recording kept until you agree". Record again, Agree: both are scored.
+4. **Browser tells.** Pinch Today and a result twice each: nothing zooms. Long-press Privacy policy in Settings, Privacy and data: no web preview, no Safari menu. Turn the phone sideways: it stays portrait.
+5. **The paywall and the purchase, offline at the end.** On the guest account, Games, the game marked Premium: the price from Apple is the largest figure, "Ethos Premium" over three plans with Yearly picked, three things it gives (nothing about video), the days of the trial where Apple offers one, three questions; over the key what pressing it agrees to, with Terms of Use (opens Apple's EULA) and Privacy; under it Restore and Not now. Screenshot the sheet for the plans' review screenshot. Press the key, confirm in Apple's sheet, and turn on Airplane mode the moment Apple's sheet says done. The sheet says "Ethos couldn't confirm the purchase yet. It's kept, and checked again when Ethos next opens." Airplane mode off, close and reopen the app: Premium arrives, and a Premium game opens. (If Premium arrived before Airplane mode took hold, the purchase simply went through: note it and go on.)
+6. **The plan.** You's last row reads "Renews …" ("Free trial, then renews …" while it is one) over "Billed by Apple.", and Settings, Plan reads "Billed by Apple, renews …"; Manage plan, Manage subscription opens Apple's sheet. Close it without cancelling.
 7. **Restore, one device.** Settings, Sign out: the line names the App Store plan and asks once ("Delete and sign out"). Sign in with the guest login again, Settings, Plan, Restore purchases: "Premium is on this account."
 8. **Restore, two devices, and delete with a plan.** On the iPad, signed in to the same Apple Account, sign in with the guest login, Settings, Plan, Restore purchases: Premium moves to the iPad's account, and the iPhone's account reads Free. On the iPad: Settings, Account, Delete account: "Your App Store plan keeps billing until you cancel it with Apple." with Manage subscription (don't cancel: T26 takes the plan), type DELETE: it is gone.
 9. **The iPad's frame.** On the iPad: Continue with Apple, one recording, every screen fits the frame, sideways stays portrait. Delete that account at the end. On iPadOS 27 the window has a corner grip: dragging it scales the window at the phone's shape, never wider (docs/ipad/plan.md 5.9, simulator, 16 Dec).
-10. **Sign in with Apple.** On the iPhone, a new account with Hide My Email: no name or email asked after it, and the introduction skips "What do I call you?" when Apple shared a name. T9's test mail reaches the relay address. After T26 only, on your own account: Settings, Account, Link Apple, then "Apple, Linked".
+10. **Sign in with Apple.** On the iPhone, a new account with Hide My Email: no name or email asked after it. T9's test mail reaches the relay address. After T26 only, on your own account: Settings, Account, Link Apple, then "Apple, Linked".
 11. **Sign in with Apple with no Apple Account, and offline.** A clear line under the button, and the button comes back.
-12. **Mic denied.** Settings app, Apps, Ethos, Microphone off. The door's scene goes on with "I couldn't hear you". Record shows the help steps and Upload as the other way.
+12. **Mic denied.** Settings app, Apps, Ethos, Microphone off. The recorder shows how to turn it back on, and Upload as the other way.
 13. **Offline at launch.** Airplane mode, open the app: "You're offline" and Try again, which brings it back.
 14. **Delete an Apple account.** The Hide My Email account from leg 10: Settings, Account, Delete account, type DELETE: it is gone, and with T8 in Vercel Ethos leaves the Apple Account's list of apps using Sign in with Apple (iPhone Settings, your name, Sign in with Apple). Without T8 nothing is revoked: Vercel's log shows `apple.revoke_no_token` with `"key":"missing"`, and the account is still gone. An account that signs in with Apple before T8 keeps no token, so test this leg on one made after it.
 15. **Email sign-up in the app** with an address of yours: the link opens Safari, which says to open the app and sign in; Sign in in the app works. Before T26, delete that account at the end (Settings, Account, Delete account): a renewal that lands while it is signed in would bind the matrix's plan to it (section 2, step 4).
-16. **The reminder.** Settings, Notifications, Daily reminder at the next hour you can wait for (or Send a test): it arrives with the app closed. Record a take: today's is gone. Skip if D2 hid it.
-17. **Last, on a fresh install: Under 16.** The stop screen, and sign-up stays locked on that device; delete and reinstall clears it.
+16. **The reminder.** Settings, Reminder at the next hour you can wait for (or Send a test): it arrives with the app closed. Record a take: today's is gone. Skip if D2 hid it.
+17. **Last, on a fresh install: Under 16.** The stop screen, and recording and sign-up stay locked on that device; delete and reinstall clears it. Then once more, signed in with the demo account first: the account goes and the phone is signed out.
 18. **Then T26** (section 2, the order, step 4), and check the second account as T23 says.
 
 ## 6. The submission checklist
@@ -239,7 +242,7 @@ On TestFlight 1.0.0 once push 2 is live (so the guest limit is 50), on Timothy's
 - [x] T8 (16 Dec, `{"configured":true}`): `APPLE_TEAM_ID`, `APPLE_SIWA_KEY_ID`, `APPLE_SIWA_KEY_P8` in Vercel production (the revoke at deletion), and `curl https://speakethos.com/api/auth/apple/token` answers `{"configured":true}`. A blocker: without it deleting an Apple account revokes nothing (5.1.1(v)), and leg 14 must be run on an account made after it
 - [ ] `APPLE_SANDBOX_ACCOUNTS` in Vercel production lists the second account's address (before T26); `APPLE_SANDBOX_OPEN=1` from submission to approval, then removed (section 2)
 - [ ] T9: the relay registration, and one mail to a Hide My Email address arrives (leg 10)
-- [ ] Vercel Pro, so a failure seen in review can still be read in the logs the next day (T28); the firewall exemptions (T21)
+- [x] Vercel Pro, so a failure seen in review can still be read in the logs the next day (T28; read back from Vercel on 23 Dec); [ ] the firewall exemptions (T21)
 - [ ] Freeze from submission to approval (T23)
 
 ## 7. If App Review rejects
@@ -256,97 +259,27 @@ Reply in App Store Connect the same day, specific to what the reviewer saw. Clau
 3. **If the second answer is the same template:** appeal to the App Review Board with the specific reasons, one appeal per rejected submission, and ask for a 30-minute App Review appointment beside it.
 4. **The structural answer, January:** recording itself in Swift (an `AVAudioRecorder` method in `native/ethos-native`, the take handed to the page as a file). About a week of Swift without a Mac.
 
-### 5.1.1(v), an account required: the sessionless first recording
+### 5.1.1(v), an account required
 
-Designed here, built only on this rejection; about a day.
-- **In the app only**, the introduction's account step (`app/welcome/page.tsx` `AccountStep`, "No 'Not now' since #410") gains Not now.
-- **The account gate** (`lib/account-gate.ts` `needsAccount`) lets the recorder through without an account for one recording.
-- **The take** goes to `/api/analyze`, which already scores without a session (`app/api/analyze/route.ts`, its header comment), carrying `x-ethos-ai-consent` once the AI sheet's Agree is given on this device (`lib/ai-consent.ts` `AI_CONSENT_HEADER`).
-- **After the result**, the account ask, with the take kept in the outbox and attached to the new account when it is made.
-- **Gates:** check-auth-onboard's lines move by exactly the new step; check-ai-consent gains a leg for the sessionless take.
-- **The reply** says Ethos now scores a first recording without an account, and that history, the streak and Premium need one because they are kept for the person across devices.
+Built, in the redesign of December 2026, and not only for the app: the introduction, the first recording and its score need no account (`lib/account-gate.ts`), and the recording is kept under a guest session that the account is then made of (`lib/auth.ts`).
+- **The reply** says that, and that history, the streak and Premium need an account because they are kept for the person across devices.
+- **If they ask for more**, Later can stop being once: `needsAccount` is where a second recording is refused.
 
 ### Any other guideline
 
 2.1, 1.2, 2.3, 3.1.1, 3.1.2, 4.8, 5.1.1 and 5.1.2 each have a fix inside a day: the package that owns the screen fixes it, and Timothy resubmits with notes that name the change.
 
-## 8. Version 1.0.1: the Premium sheet v2 and its free trial
+## 8. The next version: before the redesign is submitted
 
-Written 16 Dec 2026 for paywall v2 (docs/paywall-v2/plan.md, DECISIONS #764, #767 to #790). 1.0.1 is the first build whose shell says `EthosApp/1.0.1`, the only shell `NEXT_PUBLIC_APP_PAYWALL_V2=new-shell` draws v2 in, so the build App Review reads these notes for is the only one that shows it (#631, 2.3.1(a), 2.5.19). The steps around the submission, each on Timothy's go, are in `future.md` (Waiting on Timothy, Paywall v2) and plan section 6.
+Written 23 Dec 2026. The 1.0.1 plan that stood here was for a Premium sheet that shipped in 1.0.0; its steps are done or gone, and the ones still owed are in this list.
 
-### The notes
-
-The 1.0.0 notes (section 1) with the plan's paragraph put first, as the change this version makes, and five cuts so the whole stays under App Store Connect's 4000 bytes: the video sentence (none is attached to 1.0.1 unless one is shot again), the free plan's after-the-third line, the email sign-up's Safari line, the demo accounts' Link Apple aside, and ", a status bar that follows the theme" from the native list (37 bytes; the shell still does it, lib/native-shell.ts). 3,947 bytes with the placeholders, about 3,958 filled in, counted as section 1 counts. The status bar stays cut (#788): put back, the notes are 3,995 bytes filled in, 5 under the limit, and a longer email or password, or a field that counts line breaks as two, passes it. Section 1's placeholders and variants still apply.
-
-```text
-New in 1.0.1, the Premium sheet (com.speakethos.app.premium.monthly, auto-renewable, 1 month): Practice, Unlock, or You, Premium. If your sandbox Apple Account has not used an introductory offer for the Premium group, it offers a 7-day free trial with its length and the monthly price after it; otherwise Subscribe and the monthly terms. Both show the App Store price, Restore, Terms of Use (Apple's EULA) and Privacy. After a trial purchase, an optional reminder on a day it is still safe to cancel (a local notification, asked for from a tap), also offered in Settings, Plan during the trial. Sandbox runs time fast: the dates shown are a customer's; Settings, Plan shows them until the sandbox ends the trial, minutes in. Restore is also in Settings, Plan; a plan bought on a demo sign-in moves to the demo sign-in that restores it. The app offers no other way to pay.
-
-Ethos measures how you speak. Native on iPhone (4.2): the core task is recording your voice with the iPhone's microphone and measuring its pauses, pace, fillers and sentence restarts from the word timings. The app uses the system microphone permission, Sign in with Apple, StoreKit with Apple's purchase and subscription sheets, local notifications for the daily reminder (Settings, Notifications), Core Haptics on results and controls (Settings, Accessibility turns them off), the share sheet for Download your data, a native launch screen and an offline screen.
-
-Sign in: on the first screen tap Sign in at the top and use the demo account above. Each sign-in with it makes a new, empty free account, which starts with a one-minute introduction (pick any age 16 or over). Signing out deletes that account, so it is the one to test deletion with. A second account has finished the introduction, holds recordings from several days and has an expired subscription: SECOND_EMAIL / SECOND_PASSWORD. It has already agreed to the AI sheet below.
-
-To see a score: on Today tap Start, then Record, allow the microphone, talk for 30 to 60 seconds and tap Stop. The result shows the Ethos score out of 1000, up to three stars and one line from Demos tied to a number or a moment in the recording. A free account gets 3 scored recordings a day.
-
-Third-party AI (5.1.2(i)): when a new account's first recording stops, it goes to Ethos's own server, which passes nothing to either AI service and answers with a sheet naming both: OpenAI turns the audio into words, and Anthropic writes the feedback from those words and the numbers. Agree sends it on. Not now keeps the recording on the phone, and the server keeps nothing. Hostile Q&A, Say it better and Upload ask on first open. Withdraw in Settings, Privacy and data. AI feedback is labelled, with Report this under it.
-
-Sign in with Apple (4.8): Continue with Apple is above Google on the sign-in and sign-up screens and on the introduction's account step, and nothing asks for a name or an email after it. Settings, Account links Apple to an account made another way.
-
-Account (5.1.1(v)): recordings, scores, the streak and Premium are kept on the account and follow the person to their other devices, so an account comes before the first recording. To delete: Settings, Account, Delete account (also in Settings, Privacy and data). It deletes the account and every recording at once, revokes Sign in with Apple, and tells an App Store subscriber that billing continues until they cancel it with Apple, with Manage subscription beside it.
-
-Ethos is for people 16 and over. Choosing Under 16 in the introduction locks sign-up on that device by design; delete and reinstall the app to start again. The app is available in Australia. Tested on IPHONE_MODEL (iOS IOS_VERSION) and IPAD_MODEL (iPadOS IPADOS_VERSION). Services: Supabase (accounts and storage), OpenAI and Anthropic (above), Vercel (hosting). The interface is Ethos's own phone-first web app shown in WebKit; new features come with a new build and are named in its notes.
-```
-
-Where it departs from the plan's paragraph (plan section 6, "Review note for 1.0.1"), and why:
-- **Every storefront** (review of 16 Dec, #780). The draft named the Australian storefront, because the offer was to be made for AUS only, so a reviewer's sandbox account on another storefront would have seen Subscribe and the monthly terms under a review screenshot of the trial. The offer is now made in every territory the subscription is sold in (plan 5.1), so the notes name the account's history only, as the plan's sentence did.
-- **"The monthly price after it", not "A$12.99 a month".** The sheet shows StoreKit's price in the reviewer's own storefront, and a typed price in the notes could disagree with it.
-- **Settings, Plan in Sandbox** (review of 16 Dec, #779). The draft said Settings, Plan "shows the sandbox's own" dates: it read the end from the App Store row, which in Sandbox is Apple's shortened one (a 1-week trial runs about 3 minutes), so it showed no cancel-by line and no reminder row while the sheet had just promised one "in Settings, Plan". Now, in a shell that draws v2, a Sandbox trial row is drawn to its start plus StoreKit's period (lib/trial.ts `rowTrialEnd`, lib/use-plan.ts), so Settings, Plan, You's card and the manage sheet say the sheet's dates and offer the reminder, until the sandbox ends the trial a few minutes in. The notes say that.
-- **"On a day it is still safe to cancel", not "the last day"** (#778). The cancel-by date is 25 hours and a midnight before the end, so Apple's own limit (24 hours before) falls a day or more later: it is a safe day, never the last one.
-- **"The demo account above".** Section 1 says above: App Store Connect puts the Sign-In Information over the Notes.
-- **The purchase paragraph folded in.** The 1.0.0 "In-app purchase" paragraph and the plan's paragraph said the same things twice; the product id, the doors, Restore and the demo sign-in's move are kept once, in the new paragraph.
-
-### Variants, applied before pasting
-
-| When | Change |
-|---|---|
-| The trial is pulled before submission (plan step 8's gate failed: `APPLE_SANDBOX_OPEN` removed and `TRIAL_COPY=off` in one deploy, the offers deleted) | Do not submit with these notes: plan step 8 says stop. If v2 still ships without a trial, the second sentence becomes "It shows Subscribe and the monthly terms." and the reminder and Sandbox sentences go. |
-| D2 took LocalNotifications out of the binary (plan R6) | "After a trial purchase, an optional reminder ... during the trial." becomes "After a trial purchase, the sheet shows a day it is still safe to cancel by." The native paragraph drops "local notifications for the daily reminder (Settings, Notifications), " as section 1's D2 variant does. |
-| Fallback B from 1.0.0 still holds (Premium not offered in the app) | Not 1.0.1: v2 is the Premium sheet, so there is nothing to note. Submit 1.0.1 only with Premium offered. |
-| A screen recording is attached to 1.0.1 | Put back "A one-minute screen recording is attached." at the end of the native paragraph (43 bytes). Alone it takes the notes to 4,001 bytes filled in, over the limit, so make room: drop "It has already agreed to the AI sheet below." from the second account's paragraph (45 bytes with its space; section 1's variant for an account that never agreed drops it anyway). That makes 3,956 (#788). |
-
-### Every sentence of the new paragraph, traced
-
-| Claim | Where it is true |
-|---|---|
-| One auto-renewable subscription, 1 month, the id | `lib/native-store.ts` `PREMIUM_PRODUCT_ID`; #761 |
-| Practice, Unlock, or You, Premium | the openers pass to `components/Paywall.tsx`, whose root gate draws `components/premium/AppSheetV2.tsx` in a 1.0.1 shell (`lib/app-money.ts` `paywallV2Here`) |
-| The trial only on an eligible account, with its length and the price after it | `lib/trial.ts` `trialOffer` (intro price 0 and `introEligibility` 2), `lib/paywall-v2-copy.ts` (the trial terms, StoreKit's `displayPrice`); check-app-money's intro legs (trial, used, unknown, none, paid) |
-| Otherwise Subscribe and the monthly terms | v1's `storeTerms`, byte for byte (check-app-money, "v1's terms, exactly") |
-| The App Store price, Restore, Terms of Use and Privacy on both | the shelf's link row (`paywall-links`), every intro leg |
-| An optional reminder on a day it is still safe to cancel, asked for from a tap | `lib/trial.ts` `cancelBy` (the latest day whose next midnight is at least 25 hours before the end), `lib/native-reminders.ts` `bookTrialReminder` (id 4390, permission read first, asked only from the tap); check-app-money's four permission legs, check-native-reminders |
-| Also offered in Settings, Plan during the trial | `app/settings/plan/page.tsx` `TrialReminderRow`, behind `trialWordsHere`; in Sandbox too, from `rowTrialEnd` (check-app-money, "Settings, Plan in a Sandbox trial") |
-| The dates shown are a customer's in Sandbox | the sheet: `lib/trial.ts` `shownEnd`, purchase plus the offer's period when the environment is Sandbox or the expiry is shorter (check-app-money, "Sandbox's 3 minutes never shown"); the plan surfaces: `rowTrialEnd` with StoreKit's period (`lib/native-store.ts` `premiumIntroPeriod`), read only for a running Sandbox trial in a v2 shell |
-| Settings, Plan shows them until the sandbox ends the trial | `lib/plan-view.ts` draws the trial lines while the row's `in_trial` holds; Apple's renewal (DID_RENEW) clears it, and the status is always Apple's |
-| Restore in Settings, Plan; the demo sign-in's move | as section 1 (`lib/apple-billing.ts` `bindingFor`) |
-| No other way to pay | check-app-money: no ladder, no code, no Stripe in any shell |
-
-### The 1.0.1 checklist
-
-In the order of the release steps (future.md, Paywall v2; plan section 6, corrected by the review of 16 Dec, #782, and step 8 by #786 and #787); every step waits for Timothy's go.
-- [ ] 1.0.0 approved **and released**: App Store Connect starts version 1.0.1 only once 1.0.0 is Ready for Distribution, never while it is Pending Developer Release (step 1)
-- [ ] 0043 applied in production; `notify pgrst, 'reload schema';`; the read-only `information_schema.columns` check in future.md step 1 returns its three rows (`in_trial` boolean, NO, false; `trial_started_at` and `cancelled_in_trial_at` timestamp with time zone, YES, null). check-apple-sql is PGlite only: it proves the migration, not production (step 1)
-- [ ] The session branch merged to main with both flags unset, deployed; the golden holds; no `apple.before_0043` line in the logs (step 2)
-- [ ] The agent **replaced** by "EthosApp/1.0.1", not appended to "EthosApp/1.0" (`shellVersion` reads the first match), in `capacitor.config.ts:26` and `lib/native.ts:27` `SHELL_AGENT`; `lib/ios-plist.test.ts:233` and `lib/native.test.ts` (:69 now 1.0.1, a literal "EthosApp/1.0" case kept) move with it; npm test passes; `APP_VERSION` 1.0.1 (.github/workflows/ios.yml:46); 1.0.1 built. The iPad plan's agent from `APP_VERSION` waits for 1.1 (step 3)
-- [ ] `NEXT_PUBLIC_APP_PAYWALL_V2=new-shell` in Vercel production, deployed; TestFlight 1.0.1 shows v2's no-trial shelf (step 4)
-- [ ] Submission day: `APPLE_SANDBOX_OPEN=1` in Vercel production, redeployed (step 5)
-- [ ] `NEXT_PUBLIC_APP_TRIAL_COPY` unset, in that same deploy, after a rollback too (step 5)
-- [ ] `APPLE_SANDBOX_ACCOUNTS` still lists the second account (section 2)
-- [ ] The guest login's `daily_cap` at 200 for the review, back to 40 after step 11 (section 2)
-- [ ] The introductory offers created by the API, one week, free, `startDate` today, in every territory the subscription is sold in, their count logged in DECISIONS (step 6, plan 5.1, #780)
-- [ ] The sandbox gate passed on TestFlight 1.0.1: eligible accounts on the Australian and the United States storefronts see the trial, buy, and get the trial's "You're in" with a customer's dates in the phone's time zone (the end 7 days after the purchase; cancel by 2 days before the end's date, or 3 for a purchase between midnight and 1 am: bought Wed 16 Dec at 10:00, it ends Wed 23 Dec and says cancel by Mon 21 Dec), and Settings, Plan says the same dates; the same account again after Clear Purchase History, or a new one; a used account gets v1's terms. If it fails: `APPLE_SANDBOX_OPEN` removed and `NEXT_PUBLIC_APP_TRIAL_COPY=off`, in one deploy; an hour after it (same day) every offer deleted; stop. A later try starts again at step 5: `NEXT_PUBLIC_APP_TRIAL_COPY` unset in the same deploy as `APPLE_SANDBOX_OPEN=1`, as step 10's resubmission does, then steps 6 to 9 with new offers (steps 7 and 8)
-- [ ] The rollback build gated: check-app-money on `new-shell` with `NEXT_PUBLIC_APP_TRIAL_COPY=off` and on `all`, every leg passing on each, as many as STATE.md, Checks, "The App Store build (#624)" counts for that build (again on the merged head if the code changed; #803) (steps 8, 10, 11)
-- [ ] The subscription's review screenshot replaced with v2's trial sheet, a 1320 x 2868 render as #761's was (step 9)
-- [ ] What's New in This Version for 1.0.1, true and with no price: "A redesigned Premium sheet. Where you are eligible, a 7-day free trial, with a reminder before it ends if you ask for one." (step 9)
-- [ ] The listing's Premium paragraph (section 3) unchanged: it promises no trial, which stays true for every account
-- [ ] Notes from this section, placeholders filled, variants applied; submitted (step 9)
-- [ ] Rejected: `APPLE_SANDBOX_OPEN` removed and `NEXT_PUBLIC_APP_TRIAL_COPY=off`, in one deploy; an hour after it (same day) every offer deleted; the v1 screenshot back. On resubmission, `NEXT_PUBLIC_APP_TRIAL_COPY` unset in the same deploy as step 5's `APPLE_SANDBOX_OPEN=1`, then steps 6 to 9 with new offers (step 10)
-- [ ] Approved: `APPLE_SANDBOX_OPEN` removed and `NEXT_PUBLIC_APP_PAYWALL_V2=all`, in one deploy (step 11)
+- [ ] The redesign and the build go together (`capacitor.config.ts` loads the live site, so a deploy alone changes the app a reviewer passed): the version's number, its build from the deployed code, and section 1's notes naming what is new. The icon, the launch screen and `native/www/index.html` are in the binary, so without the build the old Demos opens into the new one (`docs/duo/plan.md`, section 7)
+- [ ] `supabase/migrations/0044_voice.sql` applied in production. Before it, a recording is stored without its loudness and nothing else changes
+- [ ] The listing's screenshots replaced: all of them show the old design (2.3.3). The new eight are made (section 3); run the command once more on the build that ships, then upload both sizes
+- [ ] The three plans' review screenshot taken again from the sheet as it is now, 1320 x 2868 (owed since #842)
+- [ ] App Privacy answers read again. Nothing new to declare: the loudness is audio data and a guest session is a user id, both of which the answers of 14 Dec already declare as linked (look before saying so)
+- [ ] What's New in This Version, true and with no price: "Ethos has a new look, and buttons you can feel. You talk first and make an account after. Your recordings are cut into a record of your voice, and it goes gold at 45. The practice interview is a game."
+- [ ] `APPLE_SANDBOX_OPEN=1` from submission to approval, then removed; the guest login's cap at 200 for the review (section 2)
+- [ ] Section 5's legs 1 to 4, 12 and 17 on a phone, on that build: they are what moved
+- [ ] The guest ceilings raised (`docs/duo/plan.md`, section 7): a reviewer who taps Get started is a guest, and all guests share them
+- [ ] The notes pasted, the four placeholders filled, the variants applied

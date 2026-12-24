@@ -42,7 +42,7 @@
 
 /* The pen's layer rolls about the pen, not the stage's middle. */
 .roll {
-  transform-origin: 66% 78%;
+  transform-origin: 66% 71%;
 }
 
 /*

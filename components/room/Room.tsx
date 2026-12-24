@@ -85,6 +85,8 @@ export function Room() {
   const [stage, setStage] = useState<Stage>("door");
   const [doorGoing, setDoorGoing] = useState(false);
   const [leaving, setLeaving] = useState(false);
+  /** the last page's main key was pressed: it stays down in its own colour */
+  const [on, setOn] = useState(false);
   const [who, setWho] = useState<RoomArtProps["who"]>(null);
   const [mood, setMood] = useState<RoomMood>("idle");
   const [his, setHis] = useState<Line | null>(null);
@@ -481,8 +483,9 @@ export function Room() {
       <div className="room-slot">
         <div ref={frame} className="room-window" aria-hidden="true">
           <TiltedArt store={store} who={who} mood={mood} reduceMotion={reduced} bubble={his && stage === "scene" ? <HisBubble key={his.key} line={his} /> : undefined} />
-          {door ? <i className="room-frame" /> : null}
         </div>
+        {/* beside the picture and over its edge: inside it, the picture's own colour showed round the corners */}
+        {door ? <i className="room-frame" aria-hidden="true" /> : null}
       </div>
       <div className="room-foot" data-out={door ? undefined : ""} style={door || doorGoing ? undefined : { visibility: "hidden" }}>
         <p className="tip" style={{ fontSize: 16, lineHeight: "23px", padding: "12px var(--gutter) 0" }}>{ROOM_COPY.quiet}</p>
@@ -510,10 +513,10 @@ export function Room() {
           <div className="flex flex-col" style={{ gap: 8, marginTop: "min(22px, 2.6cqh)" }}>
             {verdict ? (
               <>
-                <Key ref={onKey} disabled={!ready || leaving} onClick={() => leave(todayHrefHere())}>{ROOM_COPY.talk}</Key>
+                <Key ref={onKey} disabled={!ready || leaving} data-held={on ? "" : undefined} onClick={() => { setOn(true); leave(todayHrefHere()); }}>{ROOM_COPY.talk}</Key>
                 <Key tone="quiet" disabled={!ready || leaving} onClick={enter}>{ROOM_COPY.again}</Key>
               </>
-            ) : <Key ref={onKey} disabled={!ready || leaving} onClick={enter}>{ROOM_COPY.again}</Key>}
+            ) : <Key ref={onKey} disabled={!ready || leaving} data-held={leaving ? "" : undefined} onClick={enter}>{ROOM_COPY.again}</Key>}
           </div>
         </div>
       ) : null}

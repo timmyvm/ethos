@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { Coming } from "@/components/press/Coming";
+import { useSecondTap } from "@/components/press/second-tap";
 import { useRouter } from "next/navigation";
 import { memo, useCallback, useEffect } from "react";
 import { Groove, sameGroove, type GrooveProps } from "@/components/record/Groove";
@@ -55,8 +56,9 @@ export const mid = (day: string) => day.replace(/^(Today|Yesterday)\b/, (d) => d
  * was scrolled past: a flick down a year of them was four hundred requests.
  */
 export const LogRow = memo(function LogRow({ href, title, day, more, index, dayOne = false, best = false, top = false, counted = false, beaten = false, of, no, off = false, label, arriving = false, found = false, id, onOpen }: LogRowProps) {
+  const second = useSecondTap();
   return (
-    <Link href={href} prefetch={false} onClick={onOpen} aria-label={label} data-press="row" data-rep={id} data-best={best || undefined} data-day-one={dayOne || undefined} data-arriving={arriving || undefined} data-found={found || undefined} className="go-row log-row">
+    <Link href={href} prefetch={false} onClick={(e) => { if (second(e)) e.preventDefault(); else onOpen?.(); }} aria-label={label} data-press="row" data-rep={id} data-best={best || undefined} data-day-one={dayOne || undefined} data-arriving={arriving || undefined} data-found={found || undefined} className="go-row log-row">
       <Groove of={beaten && of && of !== "waiting" ? { ...of, beaten } : of} no={no} off={off} best={best || top} tick={counted} first={dayOne} arriving={arriving} />
       <span className="min-w-0 flex-1">
         <span className="log-title">{title}</span>

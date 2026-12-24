@@ -36,8 +36,8 @@ export function BossKey({ topic, week, last, arrive }: {
           <span>{BOSS_NAME}</span>
           {fact ? <span className={`pk-fact ${week === "done" ? "text-good-ink" : ""}`}>{fact.say}</span> : null}
         </span>
-        {/* what a server can say of a week it does not know, on the one line most topics take */}
-        <span className="boss-ask">{!topic ? "A new topic" : done ? topic.title : `Explain ${inSentence(topic.title)}`}</span>
+        {/* a server does not know the week, so the line keeps its place and says nothing yet */}
+        <span className="boss-ask" style={{ visibility: topic ? undefined : "hidden" }}>{!topic ? "A new topic" : done ? topic.title : `Explain ${inSentence(topic.title)}`}</span>
         {/* one paw over the edge of it */}
         <svg className="boss-paw" viewBox="0 0 30 24" aria-hidden="true"><ellipse cx="15.8" cy="12.8" rx="14" ry="11" fill="var(--demos-dark-lo, #561A10)" /><ellipse cx="15" cy="11" rx="13.6" ry="10.6" fill="var(--demos-dark, #6E2518)" /><path d="M10.4 15.2v4.6M19 15.5V20" stroke="var(--demos-dark-lo, #561A10)" strokeWidth="2.4" strokeLinecap="round" /></svg>
       </KeyLink>

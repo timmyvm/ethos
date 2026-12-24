@@ -19,7 +19,7 @@ import { BOSS_DONE_LINE, BOSS_RESEARCH_SECONDS, bossCardTopic, takeThisWeek } fr
 import { beatenThisWeek, BOSS_BEATEN_LINE, coverageOf, lastBossIndex } from "@/lib/boss-fight";
 import { fetchProfile, fetchRepSpine, heldPremium, heldSpine, type RepSpine } from "@/lib/client-data";
 import { COLD_TOPICS, longTopic, weeklyTopic, type ColdTopic } from "@/lib/cold-topics";
-import { earnedSpin, spinReason, type SpinEarned } from "@/lib/earned-spin";
+import { SPIN_EARNED, earnedSpin, type SpinEarned } from "@/lib/earned-spin";
 import { BOSS_RULE } from "@/lib/games-menu";
 import { haptic } from "@/lib/haptics";
 import { weekStart } from "@/lib/level";
@@ -269,7 +269,7 @@ export default function BossPage() {
     <>
       <Flow>
         <FlowBar onBack={leave} label={`Back to ${parent.label}`}>
-          {spins ? <p className="tip text-right" style={{ fontSize: 16, lineHeight: "20px" }}>{spinsLeft ? `${spinsLeft} ${spinsLeft === 1 ? "spin" : "spins"} left${earned ? `, ${spinReason(earned)}` : ""}` : "No spins left this week"}</p> : null}
+          {spins ? <p className="tip text-right" style={{ fontSize: 16, lineHeight: "20px" }}>{spinsLeft ? `${spinsLeft} ${spinsLeft === 1 ? "spin" : "spins"} left${earned ? `, ${SPIN_EARNED}` : ""}` : "No spins left this week"}</p> : null}
         </FlowBar>
         <FlowBody>
           <div className="boss-head flex-none" data-long={longTopic(shown.title)}>

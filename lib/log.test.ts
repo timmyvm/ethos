@@ -464,7 +464,10 @@ describe("dayWords", () => {
     expect(older).toMatch(/15/);
     expect(older).not.toMatch(/2026/);
     expect(older).not.toMatch(/,/);
-    expect(dayWords(new Date(2025, 10, 15, 18, 0).toISOString(), now)).toMatch(/2025/);
+    /* the year, and then not the weekday as well: together they pushed "beaten" off the end of a boss's row from the first of January */
+    const lastYear = dayWords(new Date(2025, 10, 15, 18, 0).toISOString(), now);
+    expect(lastYear).toMatch(/2025/);
+    expect(lastYear).not.toMatch(/Sat|Sun/);
     /* "November 2025" is over it already */
     expect(dayWords(new Date(2025, 10, 15, 18, 0).toISOString(), now, true)).not.toMatch(/2025/);
   });

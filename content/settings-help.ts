@@ -131,7 +131,7 @@ export const SETTLING_CANCEL_ANSWER = `Your plan is being updated. Ask at ${SUPP
  * spends the screen's one (COPY-RULES), and the answers under the
  * questions spend more ("never comes in quiet hours", "Neither may use it").
  */
-export const HELP_PLAN_FAILED = "Your plan failed to load.";
+export const HELP_PLAN_FAILED = "Your plan didn’t load.";
 
 /**
  * The FAQ as this phone reads it: inside the app, the reminder's answer

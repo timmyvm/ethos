@@ -105,7 +105,7 @@ export const ROOM_COPY = {
    * it, before anything asks for a mic. Jonathan, a tester: "we don't even
    * know what we're doing here."
    */
-  guide: "I booked you a practice interview.\nAnswer him out loud.",
+  guide: "He wants you to sell him a pen.\nAnswer him out loud.",
   /** The one press at the door. The mic, the sound and the tilt are asked for inside it. */
   enter: "Step in",
   /** What happens to what they say: nothing (lib/room-media.ts reads a level and keeps none of it). */

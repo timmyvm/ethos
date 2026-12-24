@@ -32,7 +32,7 @@ import { repairsFromScore } from "@/lib/index-score";
 import { parsePracticeId } from "@/lib/lesson-progress";
 import { grooveFor, skillFor, skillOf } from "@/lib/life";
 import { readable, readFailure, withTimeout } from "@/lib/load";
-import { recordingName, recordingTopic } from "@/lib/log";
+import { TODAYS_PRACTICE, recordingName, recordingTopic } from "@/lib/log";
 import { computeMetrics, isScorable, substance, type StarCount } from "@/lib/metrics";
 import { placeOf } from "@/lib/on-record";
 import { plainRead, tracedStrength } from "@/lib/plain-read";
@@ -233,7 +233,7 @@ export default function RepDetail({ params, searchParams }: { params: Promise<{ 
     return (
       <main className={`flex min-h-dvh flex-col ${PAGE}`} data-deleted="">
         <ScreenHeader title="Deleted" eyebrow={HELD} back={back} />
-        <p className="text-read mt-2 text-ink-2" style={{ textWrap: "pretty" }}>Its words, its numbers and its groove go with it, and so does the day if it was the only one. What you earned for it stays.{online ? null : " You’re offline, so our copy goes when you’re back."}</p>
+        <p className="text-read mt-2 text-ink-2" style={{ textWrap: "pretty" }}>Its words, its numbers and its groove are gone. If it was your only one that day, the day goes too. You keep the XP and coins it earned.{online ? null : " You’re offline, so our copy goes when you’re back."}</p>
         {/* the line it was, with nobody's voice in it */}
         <div className="flex flex-1 flex-col justify-center pb-24" aria-hidden="true">
           <div className="relative z-[1] flex justify-end pr-1" style={{ marginBottom: -23 }}><Demos pose="neutral" size="min(150px, 19dvh)" /></div>
@@ -247,8 +247,11 @@ export default function RepDetail({ params, searchParams }: { params: Promise<{ 
   const practice = parsePracticeId(rep.lesson_id);
   const lesson = practice ? lessonById(practice.lessonId) : null;
   const skill = skillFor(rep.lesson_id);
-  /* What the Log's row called it (#506), and under it what was practised, unless the lesson's row says it or it would only repeat the title. */
+  /* What the Log's row called it (#506), and under it what was practised, unless the lesson's row says it or it would only repeat the title. "Today's practice" is for a row that has no day over it. */
   const title = recordingTopic(rep, poolHere());
+  /* the day it was, and the year where it is not this one, as the Log's row says it */
+  const made = new Date(rep.created_at);
+  const date = made.toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long", ...(made.getFullYear() === new Date().getFullYear() ? {} : { year: "numeric" }) });
   const name = recordingName(rep);
   const delivery = fromRow(rep.delivery_metrics);
   /* the verdict on a round of Hostile Q&A is filed on its opening */
@@ -259,7 +262,7 @@ export default function RepDetail({ params, searchParams }: { params: Promise<{ 
   return (
     /* The tab bar stays, with the Log lit (#442). */
     <main className={PAGE} data-stored="">
-      <ScreenHeader eyebrow={new Date(rep.created_at).toLocaleDateString(undefined, { weekday: "long", day: "numeric", month: "long" })} title={curly(title)} subtitle={lesson || name === title || name === "Recording" ? undefined : curly(name)} back={back} />
+      <ScreenHeader eyebrow={date} title={curly(title)} subtitle={lesson || name === title || name === "Recording" || name === TODAYS_PRACTICE ? undefined : curly(name)} back={back} />
       {/* What made it harder, and what that multiplied on one that paid (#510). */}
       {mods.length ? <p className="num-note" style={{ marginTop: 4 }}>{mods.map((m) => modById(m)?.name ?? m).join(", ")}{rep.stars > 0 && !heavy ? `. ×${rep.xp_multiplier} XP` : ""}</p> : null}
       {take.element}

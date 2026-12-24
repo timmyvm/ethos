@@ -263,7 +263,7 @@ export const GAMES: Game[] = [
       "What was the result?",
       "Give me a number.",
       "Why did that work?",
-      "What would you change now?",
+      "What would you change?",
     ],
     countsWhen: "A round counts when you finish between 1:00 and 1:30 and keep two stars.",
     questions: [

@@ -45,7 +45,9 @@ describe("the interview, as Timothy wrote it", () => {
   });
 
   it("says, before anything is asked of you, what is in there and what you do in it (#501)", () => {
-    expect(ROOM_COPY.guide).toMatch(/interview/);
+    /* Not "interview": Games has one of those, under this one, and it is another game. */
+    expect(ROOM_COPY.guide).toMatch(/sell him a pen/);
+    expect(ROOM_COPY.guide).not.toMatch(/interview/i);
     expect(ROOM_COPY.guide).toMatch(/out loud/);
     /* And at your turn, the press that ends it. */
     expect(ROOM_COPY.turnHint).toMatch(/Done/);
@@ -170,7 +172,7 @@ describe("what the room hears", () => {
   it("leads on: the key under his last line is the next recording, and with no mic the scene itself", () => {
     const room = readFileSync("components/room/Room.tsx", "utf8");
     const keys = room.slice(room.indexOf('data-room-ending=""'));
-    expect(keys).toMatch(/\{verdict \? \([\s\S]*?leave\(todayHrefHere\(\)\)\}>\{ROOM_COPY\.talk\}<\/Key>\s*<Key tone="quiet"[^>]*onClick=\{enter\}>\{ROOM_COPY\.again\}<\/Key>[\s\S]*?\) : <Key ref=\{onKey\}[^>]*onClick=\{enter\}>\{ROOM_COPY\.again\}<\/Key>\}/);
+    expect(keys).toMatch(/\{verdict \? \([\s\S]*?leave\(todayHrefHere\(\)\); \}\}>\{ROOM_COPY\.talk\}<\/Key>\s*<Key tone="quiet"[^>]*onClick=\{enter\}>\{ROOM_COPY\.again\}<\/Key>[\s\S]*?\) : <Key ref=\{onKey\}[^>]*onClick=\{enter\}>\{ROOM_COPY\.again\}<\/Key>\}/);
     expect(ROOM_COPY.talk).toBe("Talk for a minute");
   });
 

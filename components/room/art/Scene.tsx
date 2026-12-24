@@ -142,7 +142,7 @@ export function Desk() {
 export function Pen() {
   return (
     <svg viewBox={VIEW_BOX} aria-hidden="true" focusable="false">
-      <g transform="translate(596 1268) rotate(-14)">
+      <g transform="translate(596 1148) rotate(-14)">
         {/* its long flat shadow, away from the sun */}
         <path d="M-196 22L150 8Q196 8 226 22L232 34Q190 46 140 44L-190 40Z" fill="#06050f" opacity="0.42" />
         {/* tip */}

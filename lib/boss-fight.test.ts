@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { beatenBosses, beatenThisWeek, bossBeaten, bossUnder, brief, checkedLine, fightOf, goldNote, lastBossIndex, pointsHead, spanOf, wrongSay, type Checked } from "./boss-fight";
+import { UNSURE, WRONG_TAKES, beatenBosses, beatenThisWeek, bossBeaten, bossUnder, brief, checkedLine, fightOf, goldNote, lastBossIndex, pointsHead, spanOf, wrongSay, type Checked } from "./boss-fight";
 import { fightCues, fightShow } from "./fight-show";
 import { glanceFindings, hapticsForCues } from "./haptic-cues";
 import type { Word } from "./metrics";
@@ -236,4 +236,11 @@ describe("what is said of it", () => {
 /* Today's record is drawn with these, so they may not bring fifty two topics with them. */
 it("reads no topic", () => {
   expect(readFileSync("lib/boss-fight.ts", "utf8")).not.toMatch(/from "\.\/(cold-topics|boss|rep-config)"/);
+});
+
+/* "It cost less" was said beside a number that had not gone down. What it costs is Accuracy, and by how much is the check's own arithmetic. */
+it("says what a wrong fact takes, in the figures it takes", () => {
+  expect(UNSURE).toBe("You said you weren’t sure, so it took 6 off your accuracy, not 18.");
+  expect(WRONG_TAKES).toEqual({ sure: 18, unsure: 6 });
+  expect(readFileSync("lib/accuracy.ts", "utf8")).toMatch(/confidentlyWrong \* WRONG_TAKES\.sure \+ hedgedWrong \* WRONG_TAKES\.unsure/);
 });

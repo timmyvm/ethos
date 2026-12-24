@@ -175,8 +175,14 @@ export function pointsHead({ covered, of }: Pick<Fight, "covered" | "of">, up?: 
 
 /** What he says about what was wrong, where something was. What it was, and whether they had been sure of it, is under him. */
 export const wrongSay = (n: number): string => `**${cap(things(n))}** you said ${n === 1 ? "was" : "were"} wrong.`;
+/**
+ * What a wrong fact takes off the 100 that is Accuracy (lib/accuracy.ts). Less for one the
+ * speaker flagged as uncertain: saying "I think" when you are wrong is a smaller failure of
+ * credibility than asserting it.
+ */
+export const WRONG_TAKES = { sure: 18, unsure: 6 } as const;
 /** Beside one they were not sure of, wherever it is shown. */
-export const UNSURE = "You said you weren’t sure, so it cost less.";
+export const UNSURE = `You said you weren’t sure, so it took ${WRONG_TAKES.unsure} off your accuracy, not ${WRONG_TAKES.sure}.`;
 
 /** The fact check in one line, over all it said (components/AccuracyCard.tsx). */
 export function checkedLine({ covered, of, wrong }: { covered: number; of: number; wrong: readonly Pick<Wrong, "hedged">[] }): string {

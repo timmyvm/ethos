@@ -53,7 +53,7 @@ export function sinceDayOne(reps: RepRow[]): { first: RepRow; last: RepRow } | n
  * (#493): it was the day's, and its own title is a lesson nobody can find
  * now.
  */
-const TODAYS_PRACTICE = "Today’s practice";
+export const TODAYS_PRACTICE = "Today’s practice";
 
 export function recordingName(
   r: Pick<RepRow, "lesson_id" | "mode"> & { round?: { game?: unknown; level?: unknown } | null }
@@ -380,8 +380,10 @@ export function byMonth<T extends { created_at: string }>(newestFirst: readonly 
 
 /**
  * A day in words: "Today", "Yesterday", then the weekday and the date
- * ("Sun 15 Nov"), on the phone's own calendar. A day of another year says which,
- * but for where the month over it has said so already (`dated`).
+ * ("Sun 15 Nov"), on the phone's own calendar. A day of another year says which, and
+ * not what weekday it was ("16 Dec 2026"): together they pushed the end off the row,
+ * which is where "beaten" is. Where the month over it has said the year (`dated`) it is
+ * a day like any other.
  */
 export function dayWords(iso: string, now: Date = new Date(), dated = false): string {
   const d = new Date(iso);
@@ -391,6 +393,6 @@ export function dayWords(iso: string, now: Date = new Date(), dated = false): st
   if (back === 1) return "Yesterday";
   /* Two reads joined by a space, so no locale puts a comma after the
      weekday ("Mon, 16 Nov" in en-AU). */
-  const date = write(d, { day: "numeric", month: "short", ...(dated || d.getFullYear() === now.getFullYear() ? {} : { year: "numeric" }) });
-  return `${write(d, { weekday: "short" })} ${date}`;
+  if (!dated && d.getFullYear() !== now.getFullYear()) return write(d, { day: "numeric", month: "short", year: "numeric" });
+  return `${write(d, { weekday: "short" })} ${write(d, { day: "numeric", month: "short" })}`;
 }

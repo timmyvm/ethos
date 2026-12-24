@@ -69,7 +69,7 @@ export const GOALS = [
 export const PAINS = [
   { id: "fillers", label: "Um, like, you know", said: "fillers", trait: "fillers", unit: "filler", metric: "fillers", line: "your fillers a minute, counted with timestamps.", reply: "I’ll count every filler. Nothing personal." },
   { id: "rushing", label: "I rush", said: "rushing", trait: "pace", unit: "pace", metric: "wpm", line: "your words a minute against the 130 to 160 zone.", reply: "I’ll clock your words a minute." },
-  { id: "trailing", label: "I trail off", said: "trailing off", trait: "repairs", unit: "structure", metric: "structure", line: "whether you end on your point, quoted from your words.", reply: "I’ll count every sentence you restart." },
+  { id: "trailing", label: "I trail off", said: "trailing off", trait: "repairs", unit: "structure", metric: "structure", line: "whether you end on your point, quoted from your words.", reply: "I’ll count the ones you don’t finish first time." },
   { id: "freezing", label: "I freeze on the spot", said: "freezing", trait: "pause", unit: "fire", metric: "pause", line: "pauses between sentences, and pauses mid-sentence.", reply: "I’ll mark where every pause falls." },
   { id: "flat", label: "I repeat myself", said: "repeating yourself", trait: "range", unit: "pace", metric: "range", line: "how much your speed changes, and words you repeat.", reply: "I’ll count the words you repeat." },
   { id: "rambling", label: "I ramble", said: "rambling", trait: "repairs", unit: "compression", metric: "structure", line: "one claim, one example, an ending.", reply: "One claim, one example, an ending." },

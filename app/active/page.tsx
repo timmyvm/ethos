@@ -217,7 +217,7 @@ function NorthStar({ weeks }: { weeks: StarWeek[] | null }) {
                 </div>
               </div>
               <div className="shrink-0 text-right text-row">
-                {w.due === 0 ? (w.started > 0 ? <span className="text-ink-2">Not yet</span> : "—") : w.due >= 5 ? pct(w.back, w.due) : `${w.back} of ${w.due}`}
+                {w.due === 0 ? (w.started > 0 ? <span className="text-ink-2">Not yet</span> : null) : w.due >= 5 ? pct(w.back, w.due) : `${w.back} of ${w.due}`}
               </div>
             </div>
           ))
@@ -227,8 +227,8 @@ function NorthStar({ weeks }: { weeks: StarWeek[] | null }) {
   );
 }
 
-/** Seconds to one place: "4.3 s"; a dash for none. */
-const secs = (ms: number | null) => (ms === null ? "—" : `${(ms / 1000).toFixed(1)} s`);
+/** Seconds to one place: "4.3 s". */
+const secs = (ms: number | null) => (ms === null ? "none yet" : `${(ms / 1000).toFixed(1)} s`);
 /** Tokens as thousands to one place past 10,000: "3,100", "42.5k". */
 const toks = (n: number) => (n >= 10_000 ? `${(n / 1000).toFixed(1)}k` : n.toLocaleString("en-AU"));
 
@@ -331,7 +331,7 @@ function Outcomes({ rows }: { rows: OutcomeReturn[] }) {
               </div>
             </div>
             <div className="shrink-0 text-right text-row">
-              {r.takes >= 5 ? `${Math.round((r.back / r.takes) * 100)}%` : r.takes > 0 ? `${r.back} of ${r.takes}` : "—"}
+              {r.takes >= 5 ? `${Math.round((r.back / r.takes) * 100)}%` : r.takes > 0 ? `${r.back} of ${r.takes}` : null}
             </div>
           </div>
         ))}

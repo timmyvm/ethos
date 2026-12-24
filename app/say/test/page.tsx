@@ -199,7 +199,7 @@ export default function SayTest() {
   };
 
   /* A phone with no network says so now, and goes on asking all the same. */
-  if (failedRead || (!online && queue === null)) return <Nothing title="Today’s didn’t load" line={online ? "Nothing’s lost, and nothing’s late." : "You’re offline. They’ll be here when you’re back."} onLeave={home}><Key tone="plain" busy={again} onClick={() => { setAgain(true); void load(); }}>Try again</Key></Nothing>;
+  if (failedRead || (!online && queue === null)) return <Nothing title="Today’s phrases didn’t load" line={online ? "They’re all still on your list." : "You’re offline. They’ll be here when you’re back."} onLeave={home}><Key tone="plain" busy={again} onClick={() => { setAgain(true); void load(); }}>Try again</Key></Nothing>;
   if (queue && total === 0) return <Nothing title="Nothing to try today" line={ahead ? `${nextTestLine(ahead, today)}. Or say one in a recording, and it counts.` : "Say one in a recording, and it counts."} onLeave={home}><KeyLink href={todayHrefHere()}>Talk for a minute</KeyLink></Nothing>;
   if (done && queue) return <End queue={queue} results={results} onLeave={home} />;
 

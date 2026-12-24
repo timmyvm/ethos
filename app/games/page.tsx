@@ -82,8 +82,11 @@ export default function GamesPage() {
     const at = new Date();
     setNow(at);
     const week = weekStart(at).toISOString();
-    setArrive(phoneStore.getItem(SEEN_KEY) !== week);
-    phoneStore.setItem(SEEN_KEY, week);
+    /* He turns up when they walk in, and not over a page that has already drawn him: there he went and came back. */
+    if (warm) {
+      setArrive(phoneStore.getItem(SEEN_KEY) !== week);
+      phoneStore.setItem(SEEN_KEY, week);
+    }
     if (warm || !restoreHeld()) return;
     setSpine(heldSpine());
     const plan = heldPremium();
@@ -181,7 +184,8 @@ export default function GamesPage() {
         <PictureKey art={art.pen} title={MENU.room.name} line={MENU.room.line} href="/interview" />
       </section>
 
-      <section aria-label="Premium" className="mt-8 flex flex-col gap-3">
+      {/* which of the two is first is the day's to say, and a server does not know the day: unseen until it is known, so neither changes places under a finger */}
+      <section aria-label="Premium" className="mt-8 flex flex-col gap-3" style={{ visibility: now ? undefined : "hidden" }}>
         {stuck && online && !roundsFailed ? <ErrorLine onRetry={readPlan} className="mb-1">Your plan didn’t load, so these two have to wait.</ErrorLine> : null}
         {paid.map((g) => {
           const words = MENU[g.id as keyof typeof MENU];

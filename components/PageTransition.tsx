@@ -1,8 +1,10 @@
 "use client";
 
 import { usePathname } from "next/navigation";
-import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTabSwipe } from "@/components/TabSwipe";
+import { cross, crossOff, isCrossing, lookAgain } from "@/components/press/carry";
+import { still as lessMotion } from "@/components/press/still";
 import { finishEntrances } from "@/lib/entrances";
 import { reuseHeld } from "@/lib/held";
 import { historyMove, settleHistory, watchHistory } from "@/lib/back";
@@ -13,11 +15,9 @@ import { TAB_HREFS } from "@/lib/tabs";
 /**
  * Page changes push, they never cut (DECISIONS #242).
  *
- * The app has a left and a right. Moving along the tab bar goes the way
- * the tabs go; going deeper (the shop out of You, the recording out of
- * the floor) comes from the right; coming back comes from the left. By
- * the time the direction is wrong, so is the user's model of where they
- * are, which is the whole "you're never lost" half of premium.
+ * The app has a left and a right. Going deeper (the Shop out of You, a
+ * recording out of the Log) comes from the right; coming back comes from
+ * the left.
  *
  * This is the incoming half of a push. React has already unmounted the
  * outgoing screen by the time the new one paints, and the real
@@ -28,7 +28,7 @@ import { TAB_HREFS } from "@/lib/tabs";
  * motion with a direction, not as a dissolve. When the API lands, this
  * component is the one place that changes.
  *
- * Two moves do not push (#442, #443, from Apple's motion and tab bar
+ * Three do not push (#442, #443, from Apple's motion and tab bar
  * guidance: no motion on what people do constantly, and never the same
  * step drawn twice).
  *
@@ -40,10 +40,16 @@ import { TAB_HREFS } from "@/lib/tabs";
  *    (components/TabSwipe.tsx): there the page moves because a finger
  *    is moving it, and a tap on the bar still swaps in place. This
  *    breaks #242's "moving along the tab bar goes the way the tabs go".
+ *  - Somebody who asked for less motion is given the next screen, whole,
+ *    in its first frame. A push cut to a millisecond still opens on nothing.
  *  - A back the phone made (the edge swipe, a hardware key, the
  *    browser's buttons) has already been drawn by the system, so the
  *    screen it lands on is simply there. A back the chevron made slides
  *    in from the left, as before.
+ *
+ * And between the end of the first run, the recorder, the record and Today
+ * nothing pushes or fades, because what is on them is the same: it goes from
+ * where it was to where it is (components/press/carry.ts).
  */
 
 /**
@@ -125,7 +131,11 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
   const cold = previous.current === null;
   /* The phone's own back or forward: the system drew the move. */
   const move = historyMove();
-  const still = cold || direction === "swap" || (move !== null && !move.own);
+  /* Decided once for each screen, as it arrives: drawn again where it stands, it does not slide in a second time. */
+  const arrived = useRef<{ path: string; still: boolean; crosses: boolean } | null>(null);
+  const crosses = !cold && (move === null || move.own) && isCrossing(path);
+  if (arrived.current?.path !== path) arrived.current = { path, still: cold || next === "swap" || (move !== null && !move.own) || crosses || lessMotion(), crosses };
+  const still = arrived.current.still;
 
   /*
    * The swipe between the tabs (components/TabSwipe.tsx, #457). The
@@ -135,8 +145,13 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
    * under the finger, and tab to tab is a swap for everyone (#443), so
    * it is simply there: nothing here needs to know how it came.
    */
-  const page = useRef<HTMLDivElement>(null);
+  const page = useRef<HTMLDivElement | null>(null);
   const swipe = useTabSwipe(path, page);
+  /* React lets go of a page just before it takes it away, and that is the last anybody sees of him on it. */
+  const hold = useCallback((el: HTMLDivElement | null) => {
+    page.current = el;
+    return () => { lookAgain(); page.current = null; };
+  }, []);
 
   /* Before the first paint, so a return never shows a frame of rows
      at the start of their entrance. What lands a beat later (the streak
@@ -148,7 +163,7 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
     const el = page.current;
     const returning = drawn.has(path);
     drawn.add(path);
-    if (!returning || !el) return;
+    if (!returning || !el || arrived.current?.crosses) return;
     finishEntrances(el);
     const settle = new MutationObserver(() => finishEntrances(el));
     settle.observe(el, { subtree: true, childList: true, attributes: true });
@@ -157,6 +172,16 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
       clearTimeout(done);
       settle.disconnect();
     };
+  }, [path]);
+
+  /* The one frame both pages are to hand: this one is in, and React has just let go of the last. */
+  const last = useRef<HTMLDivElement | null>(null);
+  useLayoutEffect(() => {
+    const [was, is] = [last.current, page.current];
+    last.current = is;
+    if (!was || !is || !arrived.current?.crosses) return crossOff();
+    /* with nothing to carry after all it is simply there: a push opens on an empty page */
+    return cross(was, is) ?? undefined;
   }, [path]);
 
   /* overflow-x: clip (B10): the 24px the push starts from widened the
@@ -179,7 +204,7 @@ export function PageTransition({ children }: { children: React.ReactNode }) {
     >
       <div
         key={path}
-        ref={page}
+        ref={hold}
         {...{ [PAGE_ATTR]: path }}
         className={`overflow-x-clip ${still ? "" : direction === "right" ? "push-right" : "push-left"}`}
       >

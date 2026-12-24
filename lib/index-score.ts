@@ -43,12 +43,6 @@ export const INDEX_WEIGHTS = {
   confidence: 100,
 } as const;
 
-export type Tier1Dimension =
-  | "pause"
-  | "fillers"
-  | "repairs"
-  | "pace"
-  | "range";
 export type Tier2Dimension =
   | "structure"
   | "credibility"
@@ -58,7 +52,7 @@ export type Tier2Dimension =
 export interface Tier1Scores {
   pause: number;
   fillers: number;
-  /** Optional: reps stored before the split have no repairs score. */
+  /** Optional: recordings stored before the split have no repairs score. */
   repairs?: number;
   pace: number;
   range: number;
@@ -192,14 +186,14 @@ const CRUTCH_WORDS = new Set([
 
 /**
  * Range /100 — repetition inverted: distinct-word ratio (scaled for a
- * 60–90s rep), repeated-trigram penalty, crutch-word density penalty.
+ * 60–90s recording), repeated-trigram penalty, crutch-word density penalty.
  */
 export function rangeScore(words: Word[]): number {
   const tokens = words.map((w) => normalizeWord(w.word)).filter(Boolean);
   if (tokens.length < 10) return 50; // too short to judge range
 
   const ttr = new Set(tokens).size / tokens.length;
-  // Spoken 60–90s reps land around 0.45–0.65 TTR; 0.6 maps to full marks.
+  // Spoken 60–90s recordings land around 0.45–0.65 TTR; 0.6 maps to full marks.
   let score = 30 + Math.round(70 * Math.min(1, ttr / 0.6));
 
   // Repeated trigrams: each distinct phrase said 2+ times costs 5 (cap 20).

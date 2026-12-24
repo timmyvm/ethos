@@ -19,14 +19,19 @@
  * shown it needs it:
  *   crash   the page died while it was on screen (the boot script finds
  *           the "alive" mark the last page never took down),
- *   gpu     a WebGL context was lost (DemosClip),
- *   device  a phone with little memory: an iPhone drawing at 2x (SE,
- *           XR, 11 and older) or a browser that reports 3 GB or less.
- * Why lite came on is kept in `ethos.lite`; Settings says it, and turning
- * the switch off there is a choice the app keeps.
+ *   gpu     its graphics gave out, in a version of the app that drew with them (nothing does now, so nothing writes it).
+ * A phone with little memory is noted too (`device`: an iPhone drawing at 2x,
+ * which is the SE, XR, 11 and older, or a browser that reports 3 GB or less),
+ * and only the camera is kept from it (`roomForCamera`). Demos breathes there
+ * as he does anywhere: he is a flat drawing the phone moves without painting
+ * him again, and an iPhone 11 is not a phone that struggles.
+ * Why is kept in `ethos.lite`; Settings says it, and turning the switch off
+ * there is a choice the app keeps.
  *
  * Device-local, like every pref (lib/prefs.ts): it is about this phone.
  */
+
+import { phoneStore } from "./store";
 
 /** Set while a page of the app is on screen; taken down when it hides. */
 export const ALIVE_KEY = "ethos.alive";
@@ -37,37 +42,9 @@ export const CRASHED_KEY = "ethos.crashed";
 
 export type LiteWhy = "crash" | "gpu" | "device";
 
-/** The `navigator` and `screen` facts the device guess reads. */
-export interface DeviceFacts {
-  ua: string;
-  dpr: number;
-  /** navigator.deviceMemory, where the browser gives it (not Safari). */
-  memoryGb?: number;
-  maxTouchPoints?: number;
-}
-
-/**
- * A phone too small for the decoration. iPhones never report their
- * memory, but every iPhone that draws at 2x is an SE, XR, 11 or older,
- * with 3 or 4 GB shared between iOS, Safari and the page. iPads at 2x
- * have more and are left alone.
- */
-export function liteDevice(f: DeviceFacts): boolean {
-  if (typeof f.memoryGb === "number" && f.memoryGb > 0 && f.memoryGb <= 3) return true;
-  return /\biPhone\b/.test(f.ua) && f.dpr > 0 && f.dpr < 2.5;
-}
-
-function store(): Storage | null {
+function readLiteSetting(): boolean | null {
   try {
-    return typeof localStorage === "undefined" ? null : localStorage;
-  } catch {
-    return null;
-  }
-}
-
-function readLiteSetting(s: Storage): boolean | null {
-  try {
-    const p = JSON.parse(s.getItem("ethos.prefs") ?? "{}") as { liteGraphics?: unknown };
+    const p = JSON.parse(phoneStore.getItem("ethos.prefs") ?? "{}") as { liteGraphics?: unknown };
     return p.liteGraphics === true ? true : p.liteGraphics === false ? false : null;
   } catch {
     return null;
@@ -76,23 +53,22 @@ function readLiteSetting(s: Storage): boolean | null {
 
 /** Why this device is lite by itself, or null. */
 export function liteWhy(): LiteWhy | null {
-  const s = store();
-  if (!s) return null;
-  try {
-    const v = s.getItem(LITE_WHY_KEY);
-    return v === "crash" || v === "gpu" || v === "device" ? v : null;
-  } catch {
-    return null;
-  }
+  const v = phoneStore.getItem(LITE_WHY_KEY);
+  return v === "crash" || v === "gpu" || v === "device" ? v : null;
 }
 
 /** Whether this device draws lite now. */
 export function liteGraphics(): boolean {
-  const s = store();
-  if (!s) return false;
-  const chosen = readLiteSetting(s);
+  const chosen = readLiteSetting();
   if (chosen !== null) return chosen;
-  return liteWhy() !== null;
+  const why = liteWhy();
+  return why !== null && why !== "device";
+}
+
+/** Whether this phone has the memory for the camera and the model that reads a face, the heaviest thing the app can ask of one (app/rep/page.tsx). */
+export function roomForCamera(): boolean {
+  const chosen = readLiteSetting();
+  return chosen !== null ? !chosen : liteWhy() === null;
 }
 
 /** Stamp the answer on <html>, where the stylesheet reads it. */
@@ -101,43 +77,22 @@ export function applyGraphics(lite: boolean): void {
   document.documentElement.setAttribute("data-graphics", lite ? "lite" : "full");
 }
 
-/**
- * The device showed it needs lite. A no-op once the person has chosen in
- * Settings, either way: their switch is theirs.
- */
-export function autoLite(why: LiteWhy): void {
-  const s = store();
-  if (!s || readLiteSetting(s) !== null) return;
-  try {
-    if (!s.getItem(LITE_WHY_KEY)) s.setItem(LITE_WHY_KEY, why);
-  } catch {}
-  applyGraphics(true);
-}
-
 /** This page is on screen: if it dies before it hides, the next open knows. */
 export function markAlive(path: string): void {
-  const s = store();
-  if (!s) return;
-  try {
-    s.setItem(ALIVE_KEY, JSON.stringify({ path: path.slice(0, 120), at: Date.now() }));
-  } catch {}
+  phoneStore.setItem(ALIVE_KEY, JSON.stringify({ path: path.slice(0, 120), at: Date.now() }));
 }
 
 /** The page hid or is going: an end the app saw. */
 export function markGone(): void {
-  try {
-    store()?.removeItem(ALIVE_KEY);
-  } catch {}
+  phoneStore.removeItem(ALIVE_KEY);
 }
 
 /** A crash the boot script found, once: tester collection reports it. */
 export function takeCrash(): { path: string; at: number } | null {
-  const s = store();
-  if (!s) return null;
+  const raw = phoneStore.getItem(CRASHED_KEY);
+  if (!raw) return null;
+  phoneStore.removeItem(CRASHED_KEY);
   try {
-    const raw = s.getItem(CRASHED_KEY);
-    if (!raw) return null;
-    s.removeItem(CRASHED_KEY);
     const v = JSON.parse(raw) as { path?: unknown; at?: unknown };
     if (typeof v.path !== "string" || typeof v.at !== "number") return null;
     return { path: v.path, at: v.at };
@@ -153,6 +108,11 @@ export function takeCrash(): { path: string; at: number } | null {
  * up (it died on screen), the setting, the device; writes the why, the
  * crash for tester collection, the alive mark for this page, and
  * `data-graphics`.
+ *
+ * It takes the mark down again itself when the page goes. Theme.tsx does the
+ * same once the page has woken, but a page somebody leaves before that never
+ * gets there: the next one read a crash, went lite for good, and Settings told
+ * them Ethos had closed on their phone when nothing had.
  */
 export const graphicsBootScript = `
 (function(){try{
@@ -162,14 +122,16 @@ export const graphicsBootScript = `
   if (prev) {
     var o = {}; try { o = JSON.parse(prev) || {}; } catch(e) {}
     S.setItem('${CRASHED_KEY}', JSON.stringify({ path: String(o.path||'/').slice(0,120), at: +o.at || Date.now() }));
-    if (!S.getItem('${LITE_WHY_KEY}')) S.setItem('${LITE_WHY_KEY}', 'crash');
+    if ((S.getItem('${LITE_WHY_KEY}')||'device') === 'device') S.setItem('${LITE_WHY_KEY}', 'crash');
   }
   if (!S.getItem('${LITE_WHY_KEY}')) {
     var n = navigator, ua = n.userAgent || '', r = window.devicePixelRatio || 1, m = n.deviceMemory;
     if ((typeof m === 'number' && m > 0 && m <= 3) || (/\\biPhone\\b/.test(ua) && r < 2.5)) S.setItem('${LITE_WHY_KEY}', 'device');
   }
-  var lite = p.liteGraphics === true || (p.liteGraphics !== false && !!S.getItem('${LITE_WHY_KEY}'));
+  var why = S.getItem('${LITE_WHY_KEY}');
+  var lite = p.liteGraphics === true || (p.liteGraphics !== false && !!why && why !== 'device');
   d.setAttribute('data-graphics', lite ? 'lite' : 'full');
   if (document.visibilityState !== 'hidden') S.setItem('${ALIVE_KEY}', JSON.stringify({ path: location.pathname.slice(0,120), at: Date.now() }));
+  if (window.addEventListener) window.addEventListener('pagehide', function(){ try { S.removeItem('${ALIVE_KEY}'); } catch(e) {} });
 }catch(e){}})();
 `;

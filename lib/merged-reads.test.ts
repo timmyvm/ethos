@@ -28,6 +28,7 @@ const files = readdirSync(DIR).filter((f) => f.endsWith(".sql")).sort();
 const HOST_ONLY = new Set(["0027_push_tick.sql", "0028_db_held_secrets.sql"]);
 const F0037 = readFileSync(path.join(DIR, "0037_reps_scorable_words.sql"), "utf8");
 const F0038 = readFileSync(path.join(DIR, "0038_scale.sql"), "utf8");
+const F0044 = readFileSync(path.join(DIR, "0044_voice.sql"), "utf8");
 
 const A = "11111111-1111-4111-8111-111111111111";
 const B = "22222222-2222-4222-8222-222222222222";
@@ -189,14 +190,15 @@ const at = (daysAgo: number) => new Date(NOW - daysAgo * DAY).toISOString();
 const answer = (said: string) =>
   `${said} ${Array.from({ length: 30 }, (_, i) => `w${i}`).join(" ")}`;
 
-/** Every migration production had before this batch (0036), and A's and B's practice. */
-async function base(): Promise<PG> {
+/** Every migration production had before this batch (0036), and A's and B's practice. With `voice` (0044), whose own fall-back is the last test here, unless it is left out. */
+async function base(voice = true): Promise<PG> {
   const { PGlite } = await import("@electric-sql/pglite");
   const db = new PGlite();
   await db.exec(STUBS);
   for (const f of files.filter((f) => Number(f.slice(0, 4)) <= 36 && !HOST_ONLY.has(f))) {
     await db.exec(readFileSync(path.join(DIR, f), "utf8"));
   }
+  if (voice) await db.exec(F0044);
   await db.exec(`
     insert into auth.users (id) values ('${A}'), ('${B}');
     -- A: the take a coach's pair came from, a later one that says the better
@@ -234,7 +236,7 @@ async function readAll(db: PG) {
     spine: await cd.fetchRepSpine(),
     rounds: await cd.fetchGameRounds(),
     practice: await cd.fetchPracticeTakes(),
-    lexicon: await cd.fetchLexicon(100),
+    lexicon: await cd.fetchAllLexicon(),
     xp: await cd.fetchXp(),
     one: await cd.fetchRep("a0000000-0000-4000-8000-000000000002"),
     words: await say.fetchTakeWords(["a0000000-0000-4000-8000-000000000002"]),
@@ -427,6 +429,37 @@ describe("the merged reads on Postgres, 0037 and 0038 in either order (final pas
     const huge = r.answers.say.items.find((i) => i.swap.better === "huge")!;
     expect(huge.uses).toEqual([]);
     expect(huge.state.heardAt).toBeNull();
+    await db.close();
+  }, 120_000);
+
+  /* The third late column (0044, how loud each recording was). It is put in place by
+     hand, some time after the app that reads it, so until then every list pays one
+     refused select a page load and has everything else it had. */
+  it("before 0044 the lists are refused once a load and read without how loud anybody was; after it they have that too", async () => {
+    const VOICE = Array.from({ length: 48 }, (_, i) => (i * 7) % 101);
+    const db = await base(false);
+    /* before 0037 as well: one refused for each, once */
+    const neither = await readAll(db);
+    expect(neither.reads.filter((x) => x.error).map((x) => x.error)).toEqual(["42703", "42703"]);
+    expect(summary(neither)).toEqual(reference);
+    /* where production is on the day this ships */
+    await db.exec(F0037);
+    const before = await readAll(db);
+    expect(before.reads.filter((x) => x.error).map((x) => x.error)).toEqual(["42703"]);
+    expect(before.reads.filter((x) => /\bvoice\b/.test(x.select))).toHaveLength(1);
+    expect(summary(before)).toEqual(reference);
+    expect(before.answers.reps.every((x) => x.voice === undefined)).toBe(true);
+    /* and once it is applied */
+    await db.exec(F0044);
+    await db.exec(F0044);
+    await db.query("update public.reps set voice = $1 where id = 'a0000000-0000-4000-8000-000000000002'", [VOICE]);
+    const after = await readAll(db);
+    expect(after.reads.filter((x) => x.error)).toEqual([]);
+    expect(summary(after)).toEqual(reference);
+    const by = new Map(after.answers.reps.map((x) => [x.id, x.voice]));
+    expect(by.get("a0000000-0000-4000-8000-000000000002")).toEqual(VOICE);
+    expect(by.get("a0000000-0000-4000-8000-000000000001")).toBeNull();
+    expect(after.answers.one?.voice).toEqual(VOICE);
     await db.close();
   }, 120_000);
 });

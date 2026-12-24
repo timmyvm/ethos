@@ -3,6 +3,7 @@ import path from "node:path";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { FlowBar } from "@/components/press/Flow";
 import { Key, KeyLink } from "@/components/press/Key";
 
 /**
@@ -38,17 +39,39 @@ const lum = (hex: string) => {
   return 0.2126 * r + 0.7152 * g + 0.0722 * b;
 };
 const ratio = (a: string, b: string) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + 0.05) / (y + 0.05); };
+/** where a colour is on the wheel (OKLab), and how far round it another one is */
+const hue = (hex: string) => {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4));
+  const [l, m, s] = [0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b, 0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b, 0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b].map(Math.cbrt);
+  return (Math.atan2(0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s) * 180) / Math.PI;
+};
+const turn = (a: string, b: string) => { const d = Math.abs(hue(a) - hue(b)) % 360; return Math.min(d, 360 - d); };
+
+describe("the stylesheet", () => {
+  /* A browser drops a pseudo-element from inside one of these and says nothing, and the rest of the rule goes on without it: "less motion" missed every ::before and ::after in the app. */
+  it("never names a pseudo-element inside :is, :where, :not or :has, where it is thrown away", () => {
+    const files = ["app/globals.css", "components/demos/demos.css", "components/room/art/room.module.css"];
+    for (const f of files) expect(strip(readFileSync(path.join(ROOT, f), "utf8")).match(/:(?:is|where|not|has)\([^()]*::[a-z-]+/g), f).toBeNull();
+    expect(css).toMatch(/:root\[data-motion="reduce"\] \*, :root\[data-motion="reduce"\] \*::before, :root\[data-motion="reduce"\] \*::after \{ animation-duration: 1ms !important/);
+  });
+});
 
 describe("the colours", () => {
   for (const [name, t] of Object.entries(THEMES)) {
     it(`every word can be read, ${name}`, () => {
       expect(ratio(t.ink, t.ground)).toBeGreaterThan(7);
       for (const ground of [t.ground, t.well]) expect(ratio(t["ink-2"], ground), `ink-2 on ${ground}`).toBeGreaterThanOrEqual(4.5);
-      for (const set of ["go", "good", "bad", "gold", "royal", "pink", "blue", "amber", "leaf", "violet"]) {
+      for (const set of ["good", "bad", "gold", "royal", "pink", "blue", "amber", "teal", "violet"]) {
         expect(ratio(t[`${set}-ink`], t.ground), `${set}-ink on the ground`).toBeGreaterThanOrEqual(4.5);
         if (t[`${set}-tint`]) expect(ratio(t[`${set}-ink`], t[`${set}-tint`]), `${set}-ink on its tint`).toBeGreaterThanOrEqual(4.5);
       }
       expect(ratio(t["um-ink"], t.um)).toBeGreaterThanOrEqual(4.5);
+      /* what they have chosen: its words stay the page's own, on the orange's tint */
+      for (const word of ["ink", "ink-2"]) expect(ratio(t[word], t["go-tint"]), `${word} on what is chosen`).toBeGreaterThanOrEqual(4.5);
+    });
+    it(`no skill is the green of what went right, ${name}`, () => {
+      /* Pace was, to the digit: somebody who talked far too fast had a big green 212 */
+      for (const skill of ["pink", "blue", "amber", "teal", "violet"]) for (const [is, right] of [[skill, "good"], [`${skill}-ink`, "good-ink"], [`dot-${skill}`, "good"]]) expect(turn(t[is], t[right]), `${is} and ${right}`).toBeGreaterThan(40);
     });
     it(`white can be read on every key, ${name}`, () => {
       for (const face of ["good", "bad", "royal"]) expect(ratio("#ffffff", t[face]), face).toBeGreaterThanOrEqual(4.5);
@@ -56,6 +79,24 @@ describe("the colours", () => {
       expect(ratio("#ffffff", t.go), "go").toBeGreaterThanOrEqual(3);
     });
   }
+  /* in dark, what somebody had got right was the dullest thing on the line, beside the orange of what they had only said */
+  it("what was won is in the green words have, which is the brighter one in dark", () => {
+    for (const rule of [".round-marks > i[data-good] {", ".say-marks > i[data-up] {", ".lesson-tick {"]) expect(blockOf(rule), rule).toContain("var(--good-ink)");
+    expect(code("app/say/test/page.tsx")).toContain('[at[0] + k, "var(--good-ink)"]');
+    expect(code("components/ComparisonCard.tsx")).toContain('tone={claim.better ? "var(--good-ink)" : undefined}');
+    expect(ratio(DARK["good-ink"], DARK.ground)).toBeGreaterThan(ratio(DARK.go, DARK.ground));
+  });
+  /* "some buttons looks shit if as the accent colour" (Timothy, 24 Dec). The words on them were a second, darker orange, because the real one cannot be read that small: a rust beside every orange key, and beside the red of Delete */
+  it("there is one orange, and it is a fill: the words on every other button are the page's own", () => {
+    expect(blockOf('  .key[data-tone="plain"] {')).toContain("--on: var(--ink);");
+    expect(blockOf('  .key[data-tone="quiet"] {')).toContain("--on: var(--ink-2);");
+    for (const chosen of ['  .choice[aria-checked="true"], ', '  .segmented-option[aria-checked="true"] {', "  .key[data-worn] {"]) {
+      expect(blockOf(chosen), chosen).toMatch(/var\(--go\)/);
+      expect(blockOf(chosen), chosen).not.toMatch(/(--word|--on|[^-]color): var\(--go/);
+    }
+    expect(css).not.toMatch(/--go-ink/);
+    for (const f of [...SHEETS, ...SCREENS]) expect(code(f), f).not.toMatch(/go-ink/);
+  });
   it("the orange key's word is never smaller than that allows", () => {
     expect(blockOf("  .key {")).toMatch(/font: 800 19px\/24px/);
     for (const m of css.matchAll(/\.key\[data-size="s"\] \{([^}]*)\}/g)) expect(m[1]).not.toMatch(/--on: #fff/);
@@ -85,6 +126,14 @@ const SHEETS = [...files("app", /\.css$/), ...files("components", /\.css$/)];
 const SCREENS = [...files("app", /\.tsx$/), ...files("components", /\.tsx$/)];
 const code = (f: string) => strip(readFileSync(path.join(ROOT, f), "utf8")).replace(/^\s*\/\/.*$/gm, "");
 
+/* The column was 430, the biggest iPhone there was. A Pro Max is 440 now, and had a strip of page down each side of it. */
+it("the app is as wide as the phone it is on, and a phone's column on anything wider", () => {
+  expect(css).toMatch(/--app: 100vw;/);
+  expect(css).toMatch(/@media \(min-width: 481px\) \{ :root \{ --app: 430px; \} \}/);
+  const own = SCREENS.filter((f) => /max-w-\[430px\]/.test(code(f)));
+  expect(own).toEqual(["components/TermsBilling.tsx"]); // a table in a page of words
+});
+
 describe("everything else is flat", () => {
   it("no sheet casts a soft shadow, frosts or blurs", () => {
     const soft: string[] = [];
@@ -105,6 +154,58 @@ describe("everything else is flat", () => {
   });
 });
 
+describe("a sentence", () => {
+  /* these three had been centred, over a key as wide as the page */
+  it("starts on the left edge: his note, the interview's word about privacy, and Say it better with nothing to try", () => {
+    for (const file of ["components/press/Walk.tsx", "components/room/Room.tsx"]) expect(readFileSync(path.join(ROOT, file), "utf8"), file).not.toMatch(/text-center|textAlign/);
+    for (const rule of [".walk-note {", ".way-note {", ".say-over {"]) expect(blockOf(rule), rule).not.toContain("text-align");
+  });
+});
+
+/* ---------------------------------------------------------------- the strip */
+/* His notes had no bar, and ran up under the phone's clock as they were read. */
+describe("a flow's bar", () => {
+  /* Over the boss's reading it was a full orange voice, emptying, before anybody had said a word: the app's own mark, meaning the opposite. */
+  it("has a voice in its line only where somebody has spoken or is about to have: time to read in is dots", () => {
+    const line = (unsaid: boolean) => renderToStaticMarkup(createElement(FlowBar, { onBack: () => {}, progress: 0.5, unsaid }));
+    expect(line(true).match(/--h:0;/g)).toHaveLength(48);
+    expect(line(true).match(/data-up=""/g)).toHaveLength(24);
+    expect(line(false).match(/--h:0;/g)?.length ?? 0).toBeLessThan(24);
+    expect(readFileSync("app/boss/page.tsx", "utf8")).toMatch(/progressLabel="Reading time left" unsaid>/);
+  });
+
+  it("draws its rule once something has gone under it, and nothing moves when it comes", () => {
+    const bar = renderToStaticMarkup(createElement(FlowBar, { onClose: () => {} }));
+    expect(bar).toMatch(/border-bottom:2px solid transparent;margin-bottom:-2px/);
+    expect(bar).not.toContain("data-under");
+    expect(code("components/press/Flow.tsx")).toMatch(/const look = \(\) => setUnder\(body\.scrollTop > 0\);/);
+  });
+  it("is over his notes", () => {
+    expect(code("components/hostile/Notes.tsx")).toMatch(/<FlowBar onClose=\{onLeave\} label=\{leaveLabel\} \/>\s*<div data-notes="" className="[^"]*overflow-y-auto"/);
+  });
+});
+
+describe("the strip that says something happened", () => {
+  const rule = (selector: string) => css.match(new RegExp(`(?:^|\\n)${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\{([^}]*)\\}`))?.[1] ?? "";
+  it("is the tab bar grown a floor: as wide, square, one rule, and out from behind it", () => {
+    expect(rule(".toast-dock")).toMatch(/bottom: calc\(var\(--nav-h\) \+ var\(--safe-b\)\);.*max-width: var\(--app\)/);
+    expect(rule(".toast-dock")).not.toMatch(/padding/);
+    expect(rule(".toast")).toMatch(/border-width: 2px 0 0;/);
+    expect(rule(".toast")).not.toMatch(/radius|shadow/);
+    const [under, tabs] = [Number(rule(".toast-dock").match(/z-index: (\d+)/)?.[1]), Number(readFileSync(path.join(ROOT, "components/Nav.tsx"), "utf8").match(/tabs fixed bottom-0[^"`]*z-(\d+)/)?.[1])];
+    expect(under).toBeLessThan(tabs);
+  });
+  it("is the same thing at the top edge, the other way up", () => {
+    expect(rule('.toast-dock[data-at="top"]')).toMatch(/--behind: -101%; top: 0;/);
+    expect(rule('.toast-dock[data-at="top"] > .toast')).toMatch(/border-width: 0 0 2px;/);
+    expect(rule('.toast-dock[data-at="top"] > .toast')).not.toMatch(/animation|radius/);
+    /* and where it stands in the recorder, words over their key, the 200 the words ask for across must not become 200 down */
+    expect(rule(".toast-text")).toMatch(/flex: 1 1 200px;/);
+    expect(rule('.toast-dock[data-at="here"] .toast')).toMatch(/flex-flow: column nowrap;/);
+    expect(rule('.toast-dock[data-at="here"] .toast-text')).toMatch(/flex: none;/);
+  });
+});
+
 /* --------------------------------------------------------- the one button */
 const html = (el: ReturnType<typeof createElement>) => renderToStaticMarkup(el);
 describe("the key", () => {
@@ -112,6 +213,20 @@ describe("the key", () => {
     expect(html(createElement(Key, null, "Continue"))).toMatch(/^<button type="button" class="key " data-tone="go">Continue/);
     expect(html(createElement(Key, { tone: "plain", size: "s", danger: true }, "Leave"))).toMatch(/data-tone="plain" data-size="s" data-danger=""/);
   });
+  it("in words only is one colour, wherever it stands", () => {
+    /* it was orange in the Shop, grey in the recorder and red on a Leave that lost nothing. A place that has a reason says it: `danger` for something that goes, royal for the door to Premium. */
+    const own = SCREENS.filter((f) => code(f).split("\n").some((line) => /tone="quiet"/.test(line) && /"--on"/.test(line)));
+    expect(own, "the slot under Record takes one from whoever uses it").toEqual(["components/rep/Minute.tsx"]);
+    const given = SCREENS.flatMap((f) => [...code(f).matchAll(/<UnderKey[^>]*?\son=("[^"]*"|\{[^}]*\})/g)].map((m) => m[1]));
+    expect([...new Set(given)]).toEqual(['"var(--royal-ink)"']);
+  });
+  /* Continue went grey under the finger that had just pressed it, on every screen of the results and the first run. Grey is what cannot be pressed yet. */
+  it("that was just pressed stays down in its own colour until what comes next is there", () => {
+    expect(css).toMatch(/\.key\[data-tone="go"\]\[data-held\] \{ --face: var\(--go\); --on: #fff; \}/);
+    expect(readFileSync("components/press/Flow.tsx", "utf8")).toMatch(/disabled=\{!up \|\| spent\} data-held=\{spent \? "" : undefined\}/);
+    expect(readFileSync("components/press/Walk.tsx", "utf8")).toMatch(/data-held=\{shown\.held \|\| spent === "on" \? "" : undefined\}/);
+  });
+
   it("that cannot be pressed keeps the keyboard's place: it is never disabled in the browser's sense", () => {
     const off = html(createElement(Key, { disabled: true }, "Continue"));
     expect(off).toContain('aria-disabled="true"');
@@ -124,8 +239,15 @@ describe("the key", () => {
     expect(busy).toContain('<span class="sr-only">Save</span>');
   });
   it("that opens a page is a real link, inside the app and out of it", () => {
-    expect(html(createElement(KeyLink, { href: "/games", children: "Games" }))).toMatch(/^<a class="key " data-tone="go" href="\/games">Games<\/a>$/);
-    expect(html(createElement(KeyLink, { href: "mailto:someone@example.com", children: "Email us" }))).toContain('href="mailto:');
+    expect(html(createElement(KeyLink, { href: "/games", children: "Games" }))).toMatch(/^<a class="key " data-tone="go" href="\/games">Games<span hidden=""><\/span><\/a>$/);
+    /* out of it: another kind of address, the app's own on an iPhone among them */
+    for (const href of ["mailto:someone@example.com", "com.speakethos.app://"]) expect(html(createElement(KeyLink, { href, children: "Go" }))).toBe(`<a href="${href}" class="key " data-tone="go">Go</a>`);
+  });
+  it("that opens a page stays down until the page is there: it says so while it is on its way (Coming.tsx), and the press asks", () => {
+    const read = (f: string) => readFileSync(path.join(ROOT, f), "utf8");
+    expect(read("components/press/Coming.tsx")).toMatch(/useLinkStatus\(\)[^]*setAttribute\("data-coming", ""\)/);
+    expect(read("components/press/engine.ts")).toMatch(/hasAttribute\("data-coming"\)/);
+    for (const f of ["components/press/PictureKey.tsx", "components/settings/Rows.tsx", "components/log/LogRow.tsx", "components/lessons/OneLesson.tsx"]) expect(read(f), f).toContain("<Coming />");
   });
   it("goes down by exactly its own lip, and takes no time to", () => {
     expect(css).toMatch(/\.key\[data-down\] \{ opacity: 1; transform: translateY\(var\(--depth\)\); box-shadow: 0 0 0 var\(--lip\); transition: none; \}/);

@@ -14,7 +14,7 @@
  * which is measured against last week's boss (the games plan, item 16).
  */
 
-export const LINE_TAKES = 7;
+const LINE_TAKES = 7;
 
 type Scored = { ethos_index: number | null; created_at: string; mode?: string };
 
@@ -29,9 +29,4 @@ export function yourLine(reps: readonly Scored[]): number | null {
   if (scores.length === 0) return null;
   const mid = scores.length >> 1;
   return scores.length % 2 ? scores[mid] : Math.round((scores[mid - 1] + scores[mid]) / 2);
-}
-
-/** What a score is against its line: "over your line", "under your line". */
-export function lineWords(delta: number): string {
-  return delta > 0 ? "over your line" : "under your line";
 }

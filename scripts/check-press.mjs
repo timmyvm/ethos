@@ -13,11 +13,13 @@
  *   NESTED   a lip inside a lip
  *   LIFTED   a soft shadow, a blur or a gradient on anything
  *   ORANGE   more than one orange key up at once
+ *   RUST     an orange word on any other key: there is one orange, and it is a fill
+ *   ASLEEP   the page never came up, so nothing on it was pressed: not a pass
  * A page may hold one of these on purpose: `data-press-ok="why"` on the element.
  */
-import { LAUNCH, open, phone, playwright, sleep } from "./phone.mjs";
+import { LAUNCH, phone, playwright, sleep, wake } from "./phone.mjs";
 
-export const PAGES = ["/", "/games", "/history", "/rep/rep-22", "/you", "/shop", "/settings", "/settings/account", "/settings/account/email", "/settings/account/password", "/settings/notifications", "/settings/plan", "/settings/practice", "/settings/practice/focus", "/settings/profile", "/settings/profile/goal", "/settings/appearance", "/settings/accessibility", "/settings/data", "/settings/data/stored", "/settings/help", "/rep", "/hostile", "/boss", "/say", "/say/test", "/calibrate", "/upload", "/practice/pause", "/lessons/the-cold-open", "/lesson/filler", "/signin", "/signup", "/auth/forgot", "/auth/reset", "/about", "/privacy", "/terms", "/welcome", "/no-such-page"];
+export const PAGES = ["/", "/games", "/history", "/rep/rep-22", "/you", "/shop", "/settings", "/settings/account", "/settings/account/email", "/settings/account/password", "/settings/notifications", "/settings/plan", "/settings/practice/daily", "/settings/practice/focus", "/settings/profile", "/settings/profile/goal", "/settings/appearance", "/settings/data", "/settings/data/stored", "/settings/help", "/rep", "/hostile", "/boss", "/say", "/say/test", "/calibrate", "/upload", "/practice/pause", "/lessons/the-cold-open", "/lesson/filler", "/signin", "/signup", "/auth/forgot", "/auth/reset", "/about", "/privacy", "/terms", "/welcome", "/no-such-page"];
 const args = process.argv.slice(2);
 const { chromium } = await playwright();
 const browser = await chromium.launch(LAUNCH);
@@ -28,7 +30,8 @@ async function check({ path, steps }) {
   const { context, page, said } = await phone(browser, { scale: 1, fresh: path === "/welcome", guest: /^\/(signin|signup|auth)/.test(path) });
   const out = [];
   try {
-    await open(page, path, said);
+    const awake = await wake(page, path, said);
+    if (awake === false) out.push("ASLEEP  the page never woke");
     await sleep(700);
     for (const s of steps) { const [, verb, rest] = s.match(/^(\w+)\s*([\s\S]*)$/); if (verb === "click") await page.locator(rest).first().click({ timeout: 5000 }); else if (verb === "wait") await sleep(Number(rest)); await sleep(500); }
     /* what pretends */
@@ -54,6 +57,7 @@ async function check({ path, steps }) {
           if (/gradient\(/.test(c.backgroundImage)) say.push(`LIFTED  a gradient on ${name(el)}${pseudo ?? ""}`);
         }
         if (el.matches(".key") && el.dataset.tone === "go" && el.getAttribute("aria-disabled") !== "true" && !el.closest("[inert]")) orange++;
+        if (el.matches(".key:not([data-tone='go'],[data-danger]),.choice,.segmented-option,.text-link") && !el.closest(".royal")) { const [r, g, b] = (cs.color.match(/[\d.]+/g) ?? []).map(Number); if (r > 150 && g > 40 && g < r * 0.72 && b < g * 0.75) say.push(`RUST    ${name(el)} ${cs.color}`); }
       }
       if (orange > 1) say.push(`ORANGE  ${orange} orange keys up at once`);
       return [...new Set(say)];
@@ -66,6 +70,7 @@ async function check({ path, steps }) {
       });
       window.__all = all; return all.length;
     });
+    let here = 0;
     for (let i = 0; i < n; i++) {
       const r = await page.evaluate(async (i) => {
         const el = window.__all[i];
@@ -88,10 +93,11 @@ async function check({ path, steps }) {
         return { name, silent: before === during, short: lip >= 2 && Math.abs(went - lip) > 0.6 ? `${went.toFixed(1)} of ${lip}` : null };
       }, i).catch(() => null);
       if (!r) continue;
-      seen++;
+      seen++; here++;
       if (r.silent) out.push(`SILENT  ${r.name}`);
       if (r.short) out.push(`GOES    ${r.short}px: ${r.name}`);
     }
+    if (!here) out.push("ASLEEP  nothing on it could be pressed");
   } catch (e) { out.push(`FAILED  ${e.message.split("\n")[0]}`); }
   const lines = [...new Set(out)];
   bad += lines.length;

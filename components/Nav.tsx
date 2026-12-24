@@ -44,6 +44,8 @@ const BARE = [
   "/privacy",
   "/terms",
   "/boss",
+  "/upload",
+  "/interview",
   "/signup",
   "/signin",
   "/auth",
@@ -104,7 +106,7 @@ export function Nav() {
   if (hidden) return null;
 
   return (
-    <nav aria-label="Sections" className={`tabs fixed bottom-0 left-1/2 z-40 w-full max-w-[430px] -translate-x-1/2 ${returned ? "nav-return" : ""}`}>
+    <nav aria-label="Sections" className={`tabs fixed bottom-0 left-1/2 z-40 w-full max-w-[var(--app)] -translate-x-1/2 ${returned ? "nav-return" : ""}`}>
       {current >= 0 ? <i aria-hidden className="nav-well" style={{ transform: `translateX(${current * 100}%)`, transition: carried ? "none" : undefined }} /> : null}
       {TABS.map((t, i) => (
         <Link

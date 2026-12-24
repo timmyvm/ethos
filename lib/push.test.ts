@@ -4,7 +4,6 @@ import {
   localDayKey,
   localDayStartIn,
   localDayStartUtc,
-  localStreak,
   sendTtl,
   shouldSend,
   tzOffsetAt,
@@ -85,39 +84,6 @@ describe("shouldSend", () => {
     expect(shouldSend(sent, false, atHour)).toBe(false);
     const yesterday = window({ lastSentOn: "2026-07-31" });
     expect(shouldSend(yesterday, false, atHour)).toBe(true);
-  });
-});
-
-describe("localStreak", () => {
-  const now = new Date(Date.UTC(2026, 7, 1, 8, 0)); // Aug 1, 18:00 Mel
-
-  it("counts consecutive local days back from today", () => {
-    const reps = [
-      new Date(Date.UTC(2026, 6, 30, 8, 0)), // Jul 30 Mel
-      new Date(Date.UTC(2026, 6, 31, 8, 0)), // Jul 31 Mel
-      new Date(Date.UTC(2026, 7, 1, 2, 0)), // Aug 1 Mel
-    ];
-    expect(localStreak(reps, MEL, now)).toBe(3);
-  });
-
-  it("an unpracticed today doesn't break yesterday's run", () => {
-    const reps = [
-      new Date(Date.UTC(2026, 6, 30, 8, 0)),
-      new Date(Date.UTC(2026, 6, 31, 8, 0)),
-    ];
-    expect(localStreak(reps, MEL, now)).toBe(2);
-  });
-
-  it("a gap ends the count", () => {
-    const reps = [
-      new Date(Date.UTC(2026, 6, 28, 8, 0)),
-      new Date(Date.UTC(2026, 6, 31, 8, 0)),
-    ];
-    expect(localStreak(reps, MEL, now)).toBe(1);
-  });
-
-  it("no reps is zero", () => {
-    expect(localStreak([], MEL, now)).toBe(0);
   });
 });
 

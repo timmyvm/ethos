@@ -23,8 +23,8 @@ const mid = (t: number, len = 2.0): Pause => ({ t, len, kind: "mid" });
 /**
  * These five tests used to assert the 60-point baseline, +8 per
  * pre-sentence gap, and no penalty for a mid-sentence gap under 1.5s.
- * They were encoding the reported bug rather than a requirement: a rep
- * of five slow starts scored the same 100 as a rep of five landed
+ * They were encoding the reported bug rather than a requirement: a recording
+ * of five slow starts scored the same 100 as a recording of five landed
  * points, because the score asked whether a pause existed and never
  * whether it was earned. Placement lives in `pause-quality.ts` now and
  * is tested there against real word streams; what stays here is the

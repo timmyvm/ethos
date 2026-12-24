@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
-  forgetScoredLeft,
   keepScoredLeft,
   leftFromReply,
   localDayKey,
@@ -130,7 +129,6 @@ describe("today's scored recordings used", () => {
       },
     };
     expect(readScoredLeft()).toBeNull();
-    expect(() => forgetScoredLeft()).not.toThrow();
     // A write that throws still hands the screen what the reply said.
     expect(keepScoredLeft({ uid: "u1", at: AT, judged: judged() })).toEqual({ uid: "u1", day: localDayKey(AT), left: 0 });
     g.localStorage = store;
@@ -141,12 +139,6 @@ describe("today's scored recordings used", () => {
     store.setItem(SCORED_LEFT_KEY, JSON.stringify({ uid: "u1", day: "2026-11-26", left: "0" }));
     expect(readScoredLeft()).toBeNull();
     delete g.localStorage;
-    expect(readScoredLeft()).toBeNull();
-  });
-
-  it("forgets on sign-out", () => {
-    keepScoredLeft({ uid: "u1", at: AT, judged: judged() });
-    forgetScoredLeft();
     expect(readScoredLeft()).toBeNull();
   });
 });

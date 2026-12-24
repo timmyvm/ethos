@@ -35,7 +35,7 @@
  * tells lib/sound.ts the moment one starts, and it drops what it has
  * waiting, sound and haptic alike.
  */
-export type AudioSessionType = "auto" | "playback" | "ambient";
+type AudioSessionType = "auto" | "playback" | "ambient";
 
 const pageNavigator = (): unknown => (typeof navigator === "undefined" ? undefined : navigator);
 
@@ -76,7 +76,7 @@ export function setAudioSession(type: AudioSessionType, nav: unknown = pageNavig
 type MediaLike = { paused: boolean; ended: boolean; muted: boolean; volume: number };
 
 /** Whether a media element is sounding now: playing, not muted, not at zero. */
-export function mediaSounding(m: MediaLike): boolean {
+function mediaSounding(m: MediaLike): boolean {
   return !m.paused && !m.ended && !m.muted && m.volume > 0;
 }
 

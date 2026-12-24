@@ -11,10 +11,9 @@
  *      on the paywall stair's faces, a price's superscript;
  *   2. no column head or tile label prints over its neighbour, or closer
  *      to it than 3px, and no page scrolls sideways;
- *   3. the Log, at five widths (#506): no column heads, every
- *      recording's title (what was talked about) two lines at most
- *      with its number and chevron on the row's middle, and a row a
- *      thumb can hit;
+ *   3. the Log, at five widths: every recording's title (what was
+ *      talked about) whole, in three lines at most, its number on the
+ *      row's middle, and every row one height that a thumb can hit;
  *   4. a recording's take line at 320 (the three tiles' place since
  *      #458): one line of words, on the column, at the floor or over;
  *   5. no heavy line of letters is tracked past -0.015em (#454): Outfit
@@ -72,7 +71,7 @@ const measure = ({ floor, trackFloor }) => {
     if (cs.display === "none" || cs.visibility === "hidden" || Number(cs.opacity) === 0 || box.width === 0 || box.height === 0) continue;
     const text = (el.textContent ?? "").trim().replace(/\s+/g, " ").slice(0, 26);
     const size = parseFloat(cs.fontSize);
-    if (size < floor - 0.01 && !el.closest(".stair-cents")) under.push(`${size}px “${text}”`);
+    if (size < floor - 0.01) under.push(`${size}px “${text}”`);
     // A heavy line of letters, tracked in further than the face allows.
     const own = [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.nodeValue).join("");
     if (Number(cs.fontWeight) >= 700 && /[A-Za-z]{2}/.test(own) && !el.closest(".home-reel")) {
@@ -179,7 +178,7 @@ for (const width of [390, 320]) {
   await sleep(1500);
   await take("the results");
   await page.locator("main [data-glance-door]").click();
-  await page.waitForSelector("[data-whole-recording]", { timeout: 4000 });
+  await page.waitForSelector("[data-look=every-number]", { timeout: 4000 });
   await sleep(900);
   await take("Every number");
 
@@ -189,55 +188,54 @@ for (const width of [390, 320]) {
   ok(`${width}: no heavy line of letters is tracked past ${TRACK_FLOOR}em`, tight.length === 0, `${tight.length}: ${tight.slice(0, 5).join(" | ")}`);
   ok(`${width}: no title ends in a full stop`, stops.length === 0, `${stops.length}: ${stops.slice(0, 8).join(" | ")}`);
 
-  // The exception, held to what it is: the stair's cents, and nothing smaller than the spec's 8.
-  await page.goto(`${BASE}/games?paywall=1`);
-  await page.waitForSelector('[role="dialog"] [role="slider"]', { timeout: 8000 }).catch(() => {});
+  // The smallest words about money: the price on each month of the price line, never under the floor.
+  await page.goto(`${BASE}/you?paywall=1`);
+  await page.waitForSelector('[role="dialog"] [role="slider"]', { timeout: 20000 }).catch(() => {});
   await sleep(900);
-  const cents = await page.evaluate(() => [...document.querySelectorAll(".stair-cents")].filter((c) => getComputedStyle(c).visibility !== "hidden").map((c) => parseFloat(getComputedStyle(c).fontSize)));
-  ok(`${width}: the stair's cents are the one exception, at the ladder's own ${width < 340 ? 8 : 10}px`, cents.length > 0 && cents.every((c) => c === (width < 340 ? 8 : 10)), cents.join(","));
+  const months = await page.evaluate(() => [...document.querySelectorAll("[data-month] b")].map((c) => parseFloat(getComputedStyle(c).fontSize)));
+  ok(`${width}: the price on each month of the price line is ${FLOOR}px or more`, months.length === 7 && months.every((c) => c >= FLOOR), months.join(","));
   await context.close();
 }
 
 // ---- 3. the Log's list, at five widths ------------------------------------------
-/* #506: the two tables (What moved and the recordings' DATE / LESSON /
-   ETHOS) went, and a row is what was talked about over its day, then its
-   number and chevron. Held here: no caps head is left on the Daily side,
-   every title clamps at two lines (a topic of 70 characters at 320 is
-   three), each row is 44px or taller, and its number sits on the row's
-   middle, not its first line. */
+/* A row is the recording's own groove, what was talked about over its day, and
+   its number. Held here: every row is one height, so a list of any length is laid
+   out before it is drawn; a title takes three lines at most and is not cut (every
+   topic there is goes through a row in scripts/check-log.mjs); no day is cut; and
+   the number is on the middle of the row, clear of the words. */
 for (const width of [320, 360, 375, 390, 430]) {
   const { context, page } = await open(width);
   await page.goto(`${BASE}/history`);
   await settle(page);
-  const log = await page.evaluate(() => {
-    const heads = [...document.querySelectorAll("main .label-micro, main .label-data")].filter((h) => h.getBoundingClientRect().width > 0);
-    const rows = [...document.querySelectorAll('main a[href^="/rep/"]')].map((a) => {
-      const title = a.querySelector(".line-clamp-2");
+  const rows = await page.evaluate(() =>
+    [...document.querySelectorAll('main a[href^="/rep/"]')].map((a) => {
+      const title = a.querySelector(".log-title");
+      const day = a.querySelector("small");
       const box = a.getBoundingClientRect();
       const t = title.getBoundingClientRect();
-      const lh = parseFloat(getComputedStyle(title).lineHeight);
-      const num = a.querySelector(".tabular-nums").getBoundingClientRect();
+      const num = a.querySelector(".log-n").getBoundingClientRect();
       return {
         text: title.textContent.trim().slice(0, 30),
-        lines: Math.round(t.height / lh),
+        lines: Math.round(t.height / parseFloat(getComputedStyle(title).lineHeight)),
         clamped: title.scrollHeight > title.clientHeight + 1,
+        day: day.scrollWidth <= day.clientWidth + 1,
+        inside: t.top >= box.top && day.getBoundingClientRect().bottom <= box.bottom && t.right <= num.left,
         height: Math.round(box.height),
         off: Math.round(Math.abs(num.top + num.height / 2 - (box.top + box.height / 2))),
       };
-    });
-    return { heads: heads.map((h) => h.textContent.trim()), rows };
-  });
-  ok(`Log at ${width}: no column heads on the Daily side`, log.heads.length === 0, JSON.stringify(log.heads));
-  const most = Math.max(...log.rows.map((r) => r.lines));
-  ok(
-    `Log at ${width}: every recording's title takes two lines at most`,
-    log.rows.length >= 3 && most <= 2,
-    `${log.rows.length} rows, most ${most} lines${log.rows.some((r) => r.clamped) ? `, clamped: ${log.rows.filter((r) => r.clamped).map((r) => r.text).join(" | ")}` : ""}`
+    })
   );
+  const most = Math.max(...rows.map((r) => r.lines));
   ok(
-    `Log at ${width}: every row is 44px or taller, its number on the row's middle`,
-    log.rows.every((r) => r.height >= 44 && r.off <= 2),
-    JSON.stringify(log.rows.filter((r) => r.height < 44 || r.off > 2))
+    `Log at ${width}: a title takes three lines at most, whole, inside its row and clear of the number`,
+    rows.length >= 3 && most <= 3 && rows.every((r) => r.inside) && (width < 360 || !rows.some((r) => r.clamped)),
+    `${rows.length} rows, most ${most} lines${rows.some((r) => r.clamped) ? `, cut: ${rows.filter((r) => r.clamped).map((r) => r.text).join(" | ")}` : ""}`
+  );
+  ok(`Log at ${width}: no day is cut`, rows.every((r) => r.day), rows.filter((r) => !r.day).map((r) => r.text).join(" | "));
+  ok(
+    `Log at ${width}: every row is one height, 44px or taller, its number on the row's middle`,
+    new Set(rows.map((r) => r.height)).size === 1 && rows[0].height >= 44 && rows.every((r) => r.off <= 2),
+    JSON.stringify(rows.map((r) => [r.height, r.off]))
   );
   await context.close();
 }

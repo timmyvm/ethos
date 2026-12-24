@@ -17,7 +17,7 @@
 
 import type { SampleId } from "./sound-recipes";
 
-export type Sample = {
+type Sample = {
   /** Where the site serves it, content-hashed. */
   url: string;
   /** Its level before the layer's own `gainDb`. */

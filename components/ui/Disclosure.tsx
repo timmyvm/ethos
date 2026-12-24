@@ -1,10 +1,5 @@
-/**
- * iOS's disclosure mark: a small chevron, pointing where the row goes.
- * Stone-400 by default (wellspoken-lexicon s10): a functional glyph is
- * stone-400 everywhere, and stone-300 (about 1.9:1 on white) is for
- * dividers only.
- */
-export function Disclosure({ className = "text-ink-2" }: { className?: string }) {
+/** A small chevron, pointing where the row goes. */
+export function Disclosure() {
   return (
     <svg
       aria-hidden
@@ -16,7 +11,7 @@ export function Disclosure({ className = "text-ink-2" }: { className?: string })
       strokeWidth="2.2"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className={`shrink-0 ${className}`}
+      className="shrink-0 text-ink-2"
     >
       <path d="m1.5 1.5 5 5.5-5 5.5" />
     </svg>

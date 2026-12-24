@@ -58,9 +58,9 @@ import { readSpokeHint } from "./spoke-hint";
 
 /** What a reminder carries, so a tap on it can be told from anything else. */
 export const REMINDER_KIND = "ethos-daily";
-export const TEST_KIND = "ethos-test";
+const TEST_KIND = "ethos-test";
 /** Where a tap on the reminder lands: Today, with Start on it. */
-export const REMINDER_URL = "/";
+const REMINDER_URL = "/";
 
 /** The reminders' own ids: FIRST_ID is today's, FIRST_ID + n is n days on. */
 export const FIRST_ID = 4300;
@@ -83,7 +83,7 @@ export const MIN_LEAD_MS = 60_000;
  */
 const SOUND = "default";
 
-export interface Planned {
+interface Planned {
   id: number;
   at: Date;
   /** The local day it rings on, "YYYY-MM-DD". */
@@ -172,16 +172,16 @@ export const TRIAL_URL = "/settings/plan";
 /** The local hour it rings on the cancel-by date (plan 4.1, `reminderAt`). */
 export const TRIAL_REMINDER_HOUR = 9;
 /** A reminder due sooner than this after the tap is not booked: the person sees the date only (plan 4.1). */
-export const TRIAL_MIN_LEAD_MS = 60 * 60_000;
+const TRIAL_MIN_LEAD_MS = 60 * 60_000;
 /** Apple asks for a cancel at least this long before a trial ends (https://support.apple.com/en-us/118428): a reminder later than that is no use. */
-export const TRIAL_CANCEL_NOTICE_MS = 24 * 60 * 60_000;
+const TRIAL_CANCEL_NOTICE_MS = 24 * 60 * 60_000;
 /**
  * How far past the trial's end the phone's entitlement has to run before
  * it reads as renewed (plan 5.4, the re-check): only a paid month moves
  * it that far, and a clock change or the calendar-or-absolute question
  * moves it by hours at most.
  */
-export const TRIAL_RENEWED_AFTER_MS = 24 * 60 * 60_000;
+const TRIAL_RENEWED_AFTER_MS = 24 * 60 * 60_000;
 
 /**
  * The trial reminder's words (plan 3.2). The title is Demos's register,
@@ -203,7 +203,7 @@ export function trialDayLabel(d: Date, now: Date): string {
 }
 
 /** What the booking reads: the trial's end, the cancel-by date (any instant on that local day), now, and Apple's environment when known. */
-export interface TrialReminderInput {
+interface TrialReminderInput {
   /** The trial's end as the sheet shows it (lib/trial.ts `shownEnd`). */
   end: Date;
   /** The cancel-by date (lib/trial.ts `cancelBy`): its local day is the one that rings. */
@@ -251,7 +251,7 @@ export function trialNotification(p: TrialReminderInput) {
 }
 
 /** What the trial reminder's notification carries back from iOS's pending list. */
-export interface HeldTrial {
+interface HeldTrial {
   /** The trial's end it was booked for, or null when it can't be read. */
   end: Date | null;
   environment: string | null;
@@ -305,7 +305,7 @@ export type Permission = "granted" | "denied" | "prompt" | "unavailable";
 type Plugin = (typeof import("@capacitor/local-notifications"))["LocalNotifications"];
 
 /** The plugin's name on the bridge (its `jsName`). */
-export const REMINDER_PLUGIN = "LocalNotifications";
+const REMINDER_PLUGIN = "LocalNotifications";
 
 /**
  * Whether this build can ring a reminder, read from the bridge's list of
@@ -334,7 +334,7 @@ export function remindersOffered(host?: unknown): "yes" | "no" | "unknown" {
 let loading: Promise<{ plugin: Plugin } | null> | null = null;
 
 /** The plugin's module, loaded once. Settings starts it on mount, so a tap waits on nothing. */
-export function loadPlugin(): Promise<{ plugin: Plugin } | null> {
+function loadPlugin(): Promise<{ plugin: Plugin } | null> {
   if (!loading) {
     loading = import("@capacitor/local-notifications").then(
       (m) => ({ plugin: m.LocalNotifications }),
@@ -522,7 +522,7 @@ export type TrialBooking =
 
 /**
  * Book the trial's reminder: by itself on the trial's "You're in", once
- * the server has verified a free trial (components/premium/AppSheetV2.tsx),
+ * the server has verified a free trial (components/premium/AppSheet.tsx),
  * or from Settings, Plan's "Remind me on {cancelBy}": granted, it books;
  * never asked, it asks iOS there, then books on a yes; denied or no
  * plugin, it books nothing. A time under an hour away is never booked
@@ -575,7 +575,7 @@ export function trialReminderPending(): Promise<boolean> {
 }
 
 /** What a re-check did: nothing held, the reminder kept, or taken off. */
-export type TrialCheck = "none" | "kept" | "cancelled";
+type TrialCheck = "none" | "kept" | "cancelled";
 
 /**
  * The trial reminder's re-check (plan 5.4), at launch and on every return
@@ -611,7 +611,7 @@ export function checkTrialReminder(): Promise<TrialCheck> {
 }
 
 /** A return to the app books again, at most this often on the same day. */
-export const RESUME_EVERY_MS = 10 * 60_000;
+const RESUME_EVERY_MS = 10 * 60_000;
 
 let started = false;
 

@@ -47,12 +47,11 @@
  *    downloads nothing for them;
  *  - not on scroll, not on a render, and not on a screen nobody acted on
  *    unless it is the moment they are watching (`fromTap` holds a
- *    sheet's rise to one that a tap or a key just asked for, and the
- *    Paw's hop is felt only under a person's own tap or drag).
+ *    sheet's rise to one that a tap or a key just asked for).
  *
  * Haptics confirm what the eye sees (Apple's HIG): each lands on the
  * frame its visual lands on, and with the sound it belongs to (#505;
- * the glance's are worked out from its sound cues, `glanceHaptics`).
+ * the score's are worked out from its sounds, lib/score-show.ts).
  * The budget the scores keep (plan 2D) is `HAPTIC_BUDGET`, checked by
  * `patternFindings` here, `glanceFindings` in lib/haptic-cues.ts, the
  * tests and scripts/check-haptics.mjs.
@@ -70,41 +69,32 @@
  * | sheetOpen       | a sheet rising under the tap that asked for it                | medium                                                             | 20                                 | 0    |
  * | sheetSnap       | a sheet let go after a drag, or closed from its scrim         | medium                                                             | 20                                 | 0    |
  * | swipeLand       | a tab swipe landing on its neighbour                          | medium                                                             | 20                                 | 0    |
- * | detent          | the tab bar's well or the price stair passing a step          | medium                                                             | 20                                 | 0    |
- * | longPress       | the room's door hold filling                                  | heavy                                                              | 30                                 | 1    |
+ * | detent          | past a groove or a month; a record gone gold in the first run | medium                                                             | 20                                 | 0    |
  * | countdownTick   | the last three seconds of think time and the boss's reading   | medium                                                             | 20                                 | 0    |
  * | recordStart     | the take starts: the mic is open and the clock runs           | heavy                                                              | 30                                 | 1    |
  * | recordStop      | Stop claims the take                                          | heavy, medium at 100                                               | 30, 40, 20                         | 1    |
  * | spin            | a reel starts, as the spin tap's TapTick                      | medium                                                             | 20                                 | 0    |
  * | reelLand        | the reel's stop: one tick                                     | medium                                                             | 20                                 | 0    |
  * | cutIn           | Hostile Q&A's next question arrives                           | heavy, medium at 90                                                | 20, 40, 20                         | 1    |
- * | lineCross       | the glance's count passes your line (#537)                    | 7: .50/.50 \| heavy 7                                              | 20                                 | 1    |
- * | starLand        | each star on the glance, as its ding plays                    | 6: .60/.45; 5: .80/.60; 10: 1/.75, 96: .50/.70 \| heavy; heavy; heavy, heavy 96 | 25 / 35 / 45, 51, 20               | 1    |
+ * | starLand        | each star, and each boss's point standing up, as its ding does| 6: .60/.45; 5: .80/.60; 10: 1/.75, 96: .50/.70 \| heavy; heavy; heavy, heavy 96 | 25 / 35 / 45, 51, 20               | 1    |
  * | threeStars      | three stars: the chord that resolves them                     | 14: 1/.50 \| success 14                                            | 40                                 | 1    |
- * | coinsCredited   | a coin the ledger credited, as the header's +1 pops           | 48: .55/.80 \| heavy 48                                            | 0, 48, 20                          | 1    |
- * | comeback        | the header's +3 after a day without a recording               | 48, 168: .60/.80, 288: .70/.80 \| heavy x3                         | 0, 48, 20, 100, 20, 100, 20        | 2    |
  * | ding            | a trait's reading risen, a badge landing, a better line said  | 7: .80/.60 \| heavy 7                                              | 30                                 | 1    |
- * | ringClose       | a ring closing on screen                                      | 66: .60/.60 \| heavy 66                                            | 0, 66, 20                          | 1    |
- * | freezeEarned    | a streak freeze earned: the chip lands under the week         | 0: .70/.60, 90: .60/.60 \| heavy 0, heavy 90                       | 20, 70, 20                         | 1    |
- * | pactKept        | the pact's promise                                            | 7: .75/.45 \| heavy 7                                              | 35                                 | 2    |
+ * | freezeEarned    | a day off earned, said under his stripe                       | 0: .70/.60, 90: .60/.60 \| heavy 0, heavy 90                       | 20, 70, 20                         | 1    |
  * | roundWon        | a round won, a swap proved, a first, a claim held             | 6: .50/.50, 106: .90/.70 \| heavy 6, success 106                   | 0, 6, 20, 80, 35                   | 2    |
- * | recordSet       | a trait's record, a game's best round                         | 6: .90/.60, 86: .50/.70 \| heavy 6, heavy 86                       | 0, 6, 35, 45, 20                   | 2    |
  * | newBest         | a new best Ethos number                                       | 266: 1/.80, 346: .55/.60, ~346 to 646 \| success 266, heavy 346    | 0, 266, 50, 30, 20                 | 2    |
  * | lessonDone      | a lesson's last practice                                      | 14: .60, 124: .70, 226: 1/.80, ~226 to 526 \| heavy, heavy, success 226 | 0, 14, 20, 90, 20, 82, 50          | 2    |
  * | levelUp         | a level reached: a trait's, a game's rung, the account's      | 6: .50, 86: .60, 166: .75, 246: 1/.85, ~246 to 546 \| heavy x3, success | 0, 6, 20, 60, 20, 60, 20, 60, 50   | 2    |
- * | bossBeaten      | the week's boss beaten (your last boss's number passed)       | 6: .60, 246: 1/.60, 336: 1/.60, boom 336 to 516 \| heavy, heavy, success | 0, 6, 20, 220, 50, 40, 60          | 2    |
+ * | bossBeaten      | the week's boss beaten: its last number, or every point of it | 6: .60, 246: 1/.60, 336: 1/.60, boom 336 to 516 \| heavy, heavy, success | 0, 6, 20, 220, 50, 40, 60          | 2    |
  * | mastered        | a game mastered, a unit done                                  | 6: .50, 166: .70, 261: 1/.80, 351: 1/.80, boom 351 to 531 \| heavy x3, success | 0, 6, 20, 140, 20, 75, 50, 40, 60  | 2    |
  * | streakDay       | the take that made today count                                | 66: .50, 156: .60, 246: .75, 386: 1/.70, 586: .50 \| heavy x5      | 0, 66, 20, 70, 20, 70, 20, 120, 40, 160, 20 | 2    |
  * | streakBest      | the longest run yet, passed                                   | as streakDay, the roll 1/.80, ~386 to 586 \| success at 386        | as streakDay, the roll 50          | 2    |
  * | streakMilestone | the streak on 7, 14 or 30 days                                | 66: .50, 196: .60, 326: .75, 456: 1/.80, 536: 1/.80, 656: .50, boom 536 to 716 \| heavy x4, success, heavy | 0, 66, 20, 110, 20, 110, 20, 110, 50, 30, 50, 70, 20 | 2    |
  * | streakCentury   | the streak on 50, 100 or 200 days                             | as streakMilestone, boom 536 to 776                                | as streakMilestone, the second pulse 80 | 2    |
  * | streakYear      | the streak on 365 days, and each year                         | as streakMilestone, boom 536 to 836                                | as streakMilestone, the second pulse 100 | 2    |
- * | hop             | the Paw landing on its step, only under a person's own touch  | medium                                                             | 20, 40, 20                         | 1    |
- * | purchaseDone    | the Shop's buy landing: a confirmation                        | medium                                                             | 20                                 | 0    |
+ * | purchaseDone    | a buy landing, in the Shop or for Premium                     | medium                                                             | 20                                 | 0    |
  * | saved           | a thing asked for is kept: the reminder's hour, a word saved  | medium                                                             | 20                                 | 0    |
  * | error           | a failure after an act: mic blocked, a take refused, a buy    | error                                                              | 30, 40, 30, 40, 30                 | 2    |
  * | warning         | a take kept but not scored (offline, too short)               | warning                                                            | 20, 60, 20                         | 2    |
- * | pactShake       | each shake (or hold step) of the pact, rising                 | medium / heavy / heavy, heavy 80                                   | 20 / 30 / 40, 40, 20               | 1    |
  *
  * Silent on purpose, in every channel: a loss (a take with no star, a
  * take under your line, a close finish: no near miss, no settle), a
@@ -134,14 +124,13 @@ import { readPrefs } from "./prefs";
 /* The vocabulary                                                      */
 /* ------------------------------------------------------------------ */
 
-export type Impact = "light" | "medium" | "heavy";
-export type Notice = "success" | "warning" | "error";
+type Impact = "medium" | "heavy";
+type Notice = "success" | "warning" | "error";
 
 /** One pulse of the old app's rendering, `at` ms from the moment's start. */
-export type NativeStep =
+type NativeStep =
   | { at: number; impact: Impact }
   | { at: number; notification: Notice }
-  | { at: number; selection: true };
 
 /** One transient of the app's own pattern: ms from the sound's start, intensity and sharpness 0 to 1. `land` marks the landing. */
 export type Transient = { at: number; i: number; s: number; land?: true };
@@ -153,7 +142,7 @@ export type Score = { transients: readonly Transient[]; continuous?: Continuous 
 /** How big a win is (plan section 2): full intensity only on a big or huge landing. */
 export type Size = "small" | "medium" | "big" | "huge";
 
-export type Rendering = {
+type Rendering = {
   /** The old app's Taptic Engine, through Capacitor's Haptics. */
   native: readonly NativeStep[];
   /** The Vibration API's pattern: on, off, on, in ms (a leading 0 is a silent lead-in). */
@@ -169,23 +158,17 @@ export type Rendering = {
   size?: Size;
 };
 
-/** A step's own renderings (a star's place, a shake's strength). */
+/** A step's own renderings (a star's place). */
 export type Step = Pick<Rendering, "native" | "vibrate" | "score" | "ahap" | "sound" | "size">;
 
-export type MomentDef = Rendering & {
-  /** Where it plays, for the table. */
-  where: string;
+type MomentDef = Rendering & {
   /**
    * 0 a tap's echo, 1 a moment, 2 an outcome. Inside the guard a lower
    * rank is dropped and a higher one cuts it, on time.
    */
   rank: 0 | 1 | 2;
-  /** Escalating renderings by step (star 1, 2, 3; the pact's shakes): step 0 is the moment's own. */
+  /** Escalating renderings by step (star 1, 2, 3): step 0 is the moment's own. */
   steps?: readonly Step[];
-  /** Plays only under a person's own tap, key or drag in the last second. */
-  gesture?: true;
-  /** Out of the plan's vocabulary; kept, unchanged, while the named call site still asks for it. */
-  removed?: string;
 };
 
 const at0 = (impact: Impact): NativeStep[] => [{ at: 0, impact }];
@@ -203,7 +186,7 @@ export function ahapFile(moment: string, step?: number): string {
 }
 
 /** A scored rendering: its AHAP file and guard span worked out from the score, so the two never disagree. */
-function scored<const R extends Omit<Step, "ahap"> & { score: Score } & Partial<Pick<MomentDef, "where" | "rank" | "safari">>>(
+function scored<const R extends Omit<Step, "ahap"> & { score: Score } & Partial<Pick<MomentDef, "rank" | "safari">>>(
   moment: string,
   r: R,
   step?: number
@@ -222,38 +205,23 @@ const runVibrate = (second: number, after: number) => [0, 66, 20, 110, 20, 110, 
 const BOOM = (ms: number): Continuous => ({ at: 536, ms, i: 0.4, s: 0.1 });
 
 export const MOMENTS = {
-  tap: { where: "a control that does something", native: at0("medium"), vibrate: 20, safari: "tick", rank: 0 },
-  primary: { where: "the screen's filled tap", native: at0("heavy"), vibrate: 30, safari: "tick", rank: 0 },
-  toggle: { where: "Settings' switches, the Shop's wear", native: at0("medium"), vibrate: 20, safari: "tick", rank: 0 },
-  select: { where: "a segmented control, a tab bar tap, a picture row, an answer chosen", native: at0("medium"), vibrate: 20, safari: "tick", rank: 0 },
-  sheetOpen: { where: "a sheet rising under the tap that asked for it", native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
-  sheetSnap: { where: "a sheet let go after a drag, or closed from its scrim", native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
-  swipeLand: { where: "a tab swipe landing on its neighbour", native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
-  detent: { where: "the tab bar's well or the price stair passing a step", native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
-  longPress: { where: "the room's door hold filling", native: at0("heavy"), vibrate: 30, safari: "none", rank: 1 },
-  countdownTick: { where: "the last three seconds of think time and the boss's reading", native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
-  recordStart: { where: "the take starts", native: at0("heavy"), vibrate: 30, safari: "none", rank: 1 },
-  recordStop: { where: "Stop claims the take", native: [heavy(0), medium(100)], vibrate: [30, 40, 20], safari: "tick", rank: 1 },
-  spin: { where: "a reel starts, as the spin tap's TapTick", native: at0("medium"), vibrate: 20, safari: "tick", rank: 0 },
-  reelLand: { where: "the reel's stop: one tick", native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
-  cutIn: { where: "Hostile Q&A's next question arrives", native: [heavy(0), medium(90)], vibrate: [20, 40, 20], safari: "none", rank: 1 },
+  tap: { native: at0("medium"), vibrate: 20, safari: "tick", rank: 0 },
+  primary: { native: at0("heavy"), vibrate: 30, safari: "tick", rank: 0 },
+  toggle: { native: at0("medium"), vibrate: 20, safari: "tick", rank: 0 },
+  select: { native: at0("medium"), vibrate: 20, safari: "tick", rank: 0 },
+  sheetOpen: { native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
+  sheetSnap: { native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
+  swipeLand: { native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
+  detent: { native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
+  countdownTick: { native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
+  recordStart: { native: at0("heavy"), vibrate: 30, safari: "none", rank: 1 },
+  recordStop: { native: [heavy(0), medium(100)], vibrate: [30, 40, 20], safari: "none", rank: 1 },
+  spin: { native: at0("medium"), vibrate: 20, safari: "tick", rank: 0 },
+  reelLand: { native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
+  cutIn: { native: [heavy(0), medium(90)], vibrate: [20, 40, 20], safari: "none", rank: 1 },
 
-  /* ---- the wins: the score in plan 2D, raised so it is felt (TestFlight, 14 Dec): every
-     transient 0.5 or more, the big and huge landings 1.0, every old app call heavy or success,
-     every Android pulse 20 ms or more. Each on its sound's hit. ---- */
-  lineCross: scored("lineCross", {
-    where: "the glance's count passes your line",
-    sound: "line",
-    size: "medium",
-    score: { transients: [land(7, 0.5, 0.5)] },
-    native: [heavy(7)],
-    vibrate: 20,
-    safari: "none",
-    rank: 1,
-  }),
   starLand: {
     ...scored("starLand", { sound: "star-1", size: "small", score: { transients: [land(6, 0.6, 0.45)] }, native: [heavy(6)], vibrate: 25 }, 0),
-    where: "each star on the glance, as its ding plays",
     safari: "none",
     rank: 1,
     steps: [
@@ -267,7 +235,6 @@ export const MOMENTS = {
     ],
   },
   threeStars: scored("threeStars", {
-    where: "three stars: the chord that resolves them",
     sound: "three",
     size: "big",
     score: { transients: [land(14, 1, 0.5)] },
@@ -276,28 +243,7 @@ export const MOMENTS = {
     safari: "none",
     rank: 1,
   }),
-  coinsCredited: scored("coinsCredited", {
-    where: "a coin the ledger credited, as the header's +1 pops",
-    sound: "coin",
-    size: "small",
-    score: { transients: [land(48, 0.55, 0.8)] },
-    native: [heavy(48)],
-    vibrate: [0, 48, 20],
-    safari: "none",
-    rank: 1,
-  }),
-  comeback: scored("comeback", {
-    where: "the header's +3 after a day without a recording",
-    sound: "comeback",
-    size: "medium",
-    score: { transients: [tr(48, 0.6, 0.8), tr(168, 0.6, 0.8), land(288, 0.7, 0.8)] },
-    native: [heavy(48), heavy(168), heavy(288)],
-    vibrate: [0, 48, 20, 100, 20, 100, 20],
-    safari: "none",
-    rank: 2,
-  }),
   ding: scored("ding", {
-    where: "a trait's reading risen, a badge landing, a better line said",
     sound: "ding",
     size: "medium",
     score: { transients: [land(7, 0.8, 0.6)] },
@@ -306,18 +252,7 @@ export const MOMENTS = {
     safari: "none",
     rank: 1,
   }),
-  ringClose: scored("ringClose", {
-    where: "a ring closing on screen, open to full",
-    sound: "close",
-    size: "small",
-    score: { transients: [land(66, 0.6, 0.6)] },
-    native: [heavy(66)],
-    vibrate: [0, 66, 20],
-    safari: "none",
-    rank: 1,
-  }),
   freezeEarned: scored("freezeEarned", {
-    where: "a streak freeze earned: its chip lands under the week",
     size: "medium",
     score: { transients: [land(0, 0.7, 0.6), tr(90, 0.6, 0.6)] },
     native: [heavy(0), heavy(90)],
@@ -325,18 +260,7 @@ export const MOMENTS = {
     safari: "none",
     rank: 1,
   }),
-  pactKept: scored("pactKept", {
-    where: "the pact's promise",
-    sound: "pact",
-    size: "small",
-    score: { transients: [land(7, 0.75, 0.45)] },
-    native: [heavy(7)],
-    vibrate: 35,
-    safari: "none",
-    rank: 2,
-  }),
   roundWon: scored("roundWon", {
-    where: "a round won, a swap proved, a first, a claim held",
     sound: "round",
     size: "medium",
     score: { transients: [tr(6, 0.5, 0.5), land(106, 0.9, 0.7)] },
@@ -345,18 +269,7 @@ export const MOMENTS = {
     safari: "none",
     rank: 2,
   }),
-  recordSet: scored("recordSet", {
-    where: "a trait's record broken, a game's best round",
-    sound: "record",
-    size: "medium",
-    score: { transients: [land(6, 0.9, 0.6), tr(86, 0.5, 0.7)] },
-    native: [heavy(6), heavy(86)],
-    vibrate: [0, 6, 35, 45, 20],
-    safari: "none",
-    rank: 2,
-  }),
   newBest: scored("newBest", {
-    where: "a new best Ethos number, past every earlier one",
     sound: "best",
     size: "big",
     score: { transients: [land(266, 1, 0.8), tr(346, 0.55, 0.6)], continuous: { at: 346, ms: 300, i: 0.3, s: 0.3 } },
@@ -366,7 +279,6 @@ export const MOMENTS = {
     rank: 2,
   }),
   lessonDone: scored("lessonDone", {
-    where: "a lesson's last practice",
     sound: "lesson",
     size: "big",
     score: { transients: [tr(14, 0.6, 0.5), tr(124, 0.7, 0.5), land(226, 1, 0.8)], continuous: { at: 226, ms: 300, i: 0.3, s: 0.2 } },
@@ -376,7 +288,6 @@ export const MOMENTS = {
     rank: 2,
   }),
   levelUp: scored("levelUp", {
-    where: "a level reached: a trait's, a game's rung, the account's",
     sound: "level",
     size: "big",
     score: {
@@ -389,7 +300,6 @@ export const MOMENTS = {
     rank: 2,
   }),
   bossBeaten: scored("bossBeaten", {
-    where: "the week's boss beaten: your last boss's number passed",
     sound: "boss",
     size: "huge",
     score: { transients: [tr(6, 0.6, 0.2), land(246, 1, 0.6), tr(336, 1, 0.6)], continuous: { at: 336, ms: 180, i: 0.4, s: 0.1 } },
@@ -399,7 +309,6 @@ export const MOMENTS = {
     rank: 2,
   }),
   mastered: scored("mastered", {
-    where: "a game mastered, a unit done",
     sound: "mastered",
     size: "huge",
     score: {
@@ -412,7 +321,6 @@ export const MOMENTS = {
     rank: 2,
   }),
   streakDay: scored("streakDay", {
-    where: "the take that made today count, once a day",
     sound: "streak",
     size: "big",
     score: { transients: [...CHIME, land(386, 1, 0.7), tr(586, 0.5, 0.95)] },
@@ -422,7 +330,6 @@ export const MOMENTS = {
     rank: 2,
   }),
   streakBest: scored("streakBest", {
-    where: "the longest run yet, passed by a day",
     sound: "streak-best",
     size: "big",
     score: { transients: [...CHIME, land(386, 1, 0.8), tr(586, 0.5, 0.95)], continuous: { at: 386, ms: 200, i: 0.3, s: 0.3 } },
@@ -432,7 +339,6 @@ export const MOMENTS = {
     rank: 2,
   }),
   streakMilestone: scored("streakMilestone", {
-    where: "the streak on 7, 14 or 30 days",
     sound: "streak-milestone",
     size: "huge",
     score: { transients: RUN, continuous: BOOM(180) },
@@ -442,7 +348,6 @@ export const MOMENTS = {
     rank: 2,
   }),
   streakCentury: scored("streakCentury", {
-    where: "the streak on 50, 100 or 200 days",
     sound: "streak-century",
     size: "huge",
     score: { transients: RUN, continuous: BOOM(240) },
@@ -452,7 +357,6 @@ export const MOMENTS = {
     rank: 2,
   }),
   streakYear: scored("streakYear", {
-    where: "the streak on 365 days, and each year after",
     sound: "streak-year",
     size: "huge",
     score: { transients: RUN, continuous: BOOM(300) },
@@ -462,30 +366,16 @@ export const MOMENTS = {
     rank: 2,
   }),
 
-  /* ---- confirmations and the rest ---- */
-  hop: { where: "the Paw landing on its step, under a person's own touch", native: at0("medium"), vibrate: [20, 40, 20], safari: "none", rank: 1, gesture: true },
-  purchaseDone: { where: "the Shop's buy landing", native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
-  saved: { where: "a thing asked for is kept: the reminder's hour, a word saved", native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
-  error: { where: "a failure after an act", native: notice("error"), vibrate: [30, 40, 30, 40, 30], safari: "none", rank: 2 },
-  warning: { where: "a take kept but not scored", native: notice("warning"), vibrate: [20, 60, 20], safari: "none", rank: 2 },
-  pactShake: {
-    where: "each shake of the pact, rising as it fills",
-    native: at0("medium"),
-    vibrate: 20,
-    safari: "none",
-    rank: 1,
-    steps: [
-      { native: at0("medium"), vibrate: 20 },
-      { native: at0("heavy"), vibrate: 30 },
-      { native: [heavy(0), heavy(80)], vibrate: [40, 40, 20] },
-    ],
-  },
+  purchaseDone: { native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
+  saved: { native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
+  error: { native: notice("error"), vibrate: [30, 40, 30, 40, 30], safari: "none", rank: 2 },
+  warning: { native: notice("warning"), vibrate: [20, 60, 20], safari: "none", rank: 2 },
 } as const satisfies Record<string, MomentDef>;
 
 export type Moment = keyof typeof MOMENTS;
 export const MOMENT_NAMES = Object.keys(MOMENTS) as Moment[];
 
-/** A moment's rendering at a step (a star's place, a shake's strength). */
+/** A moment's rendering at a step (a star's place). */
 export function renderingFor(moment: Moment, step = 0): Rendering & { rank: 0 | 1 | 2 } {
   const def: MomentDef = MOMENTS[moment];
   const steps = def.steps;
@@ -523,7 +413,7 @@ export function ahapPatterns(): { file: string; name: string; moment: Moment; st
 }
 
 /** The AHAP names a set of moments can play, every step included: for `preloadHaptics`. */
-export function ahapNamesFor(moments: readonly Moment[]): string[] {
+function ahapNamesFor(moments: readonly Moment[]): string[] {
   const names = new Set<string>();
   for (const m of moments) for (const { r } of renderingsOf(m)) if (r.ahap) names.add(patternName(r.ahap.file));
   return [...names];
@@ -560,7 +450,7 @@ export function vibrateSpanOf(r: Pick<Rendering, "vibrate">): number {
 }
 
 /** How a moment plays on this phone: the plugin's pattern, the old app's primitives, the Vibration API. */
-export type Route = "plugin" | "native" | "vibrate";
+type Route = "plugin" | "native" | "vibrate";
 
 /**
  * The pulses the guard counts for a rendering on a route, ms from the
@@ -581,25 +471,20 @@ export function onsetsOn(route: Route, r: Rendering): number[] {
   return r.native.map((s) => s.at).sort((a, b) => a - b);
 }
 
-/** The span the guard counts from, on the rendering this device plays (the review of #571). */
-export function spanOn(env: "native" | "vibrate", r: Rendering): number {
-  return env === "vibrate" ? vibrateSpanOf(r) : spanOf(r);
-}
-
 /* ------------------------------------------------------------------ */
 /* The budget (plan 2D)                                                */
 /* ------------------------------------------------------------------ */
 
 /**
- * What every pattern, and every glance laid out from `glanceHaptics`,
+ * What every pattern, and every score laid out in lib/score-show.ts,
  * keeps (plan 2D; `quietBeforeTopMs` is 180 where the plan says 200,
- * DECISIONS: a one- or two-star glance's top moment sits at stars done,
+ * DECISIONS: a one- or two-star score's top moment sits at stars done,
  * 184 to 199 ms after the last star's tap, on the sound's own clock).
  */
 export const HAPTIC_BUDGET = {
   /** Transients at least this far apart, in a moment and across a sequence. */
   gapMs: 80,
-  /** At most this many transients in any second, and in a glance. */
+  /** At most this many transients in any second, and in a score. */
   perSecond: 8,
   perGlance: 12,
   /** Haptic silence between the moment before and a top moment's first transient (its own pickups belong to it). */
@@ -648,8 +533,7 @@ export function patternFindings(moment: Moment, step: number | undefined, soundL
   for (const [at, ms] of pulses) if (ms < B.androidPulseMs) out.push(`${name}: Android pulse at ${at} is ${ms} ms, under ${B.androidPulseMs}`);
   const steps = [...r.native].sort((a, b) => a.at - b.at);
   for (const s of steps) {
-    const kind = "impact" in s ? s.impact : "notification" in s ? s.notification : "selection";
-    if (kind === "light" || kind === "selection") out.push(`${name}: old app ${kind} at ${s.at}, too faint to feel`);
+    const kind = "impact" in s ? s.impact : s.notification;
     if (r.score && !(B.oldAppWin as readonly string[]).includes(kind)) out.push(`${name}: old app ${kind} at ${s.at}, a win's call is heavy or a success`);
   }
   for (let i = 1; i < steps.length; i++) {
@@ -712,7 +596,7 @@ export function iosMajor(ua: string): number | null {
   return m ? Number(m[1]) : null;
 }
 
-export type TickEnv = {
+type TickEnv = {
   ua: string;
   /** `navigator.vibrate` exists: the Vibration API does the work, and better. */
   vibrates: boolean;
@@ -739,7 +623,7 @@ export function tapTickOffered(env: TickEnv): boolean {
  * "vibrate" (the Vibration API), "tick" (an iPhone's Safari: only the
  * switch under a TapTick) or "none".
  */
-export type HapticEnv = "native" | "vibrate" | "tick" | "none";
+type HapticEnv = "native" | "vibrate" | "tick" | "none";
 
 export function envFor(env: TickEnv): HapticEnv {
   if (env.native) return "native";
@@ -862,8 +746,8 @@ function vibrate(pattern: number | number[]): void {
 
 /** The guard: never two pulses within this many ms. */
 export const GUARD_MS = 60;
-/** How recent a tap or key must be for `fromTap` (and a gesture-only moment). */
-export const TAP_RECENT_MS = 1000;
+/** How recent a tap or key must be for `fromTap`. */
+const TAP_RECENT_MS = 1000;
 
 const realNow = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
 let clock: () => number = realNow;
@@ -951,16 +835,16 @@ if (typeof window !== "undefined") {
   } catch {}
 }
 
-export type HapticOptions = {
-  /** A star's place (0, 1, 2), a shake's strength: the rendering's step. */
+type HapticOptions = {
+  /** A star's place (0, 1, 2): the rendering's step. */
   step?: number;
   /** Plays only if a person's tap or key landed in the last second (a sheet's rise). */
   fromTap?: boolean;
-  /** The moment again, this many times, each a guard apart (a stair dragged past three steps). */
+  /** The moment again, this many times, each a guard apart (the price's line dragged past three months). */
   times?: number;
   /**
    * Starts this many ms from now. Through the plugin it is scheduled on
-   * the engine's clock at once (`hapticAt` and the glance's runner hand
+   * the engine's clock at once (`hapticAt` and the score's runner hand
    * a moment over `NATIVE_LOOKAHEAD_MS` early); elsewhere a timer waits.
    */
   delayMs?: number;
@@ -1039,7 +923,7 @@ export function haptic(moment: Moment, opts: HapticOptions = {}): () => void {
     const def: MomentDef = MOMENTS[moment];
     if (def.rank > 0 && playingBack()) return NOOP;
     const recent = clock() - lastGesture <= TAP_RECENT_MS;
-    if ((opts.fromTap || def.gesture) && !recent) return NOOP;
+    if (opts.fromTap && !recent) return NOOP;
     const one = renderingFor(moment, opts.step);
     const times = Math.max(1, Math.min(6, Math.round(opts.times ?? 1)));
     const r = repeated(one, times);
@@ -1189,7 +1073,7 @@ export function warmHaptics(): void {
 
 /**
  * Build the players for the moments a screen is about to play (the
- * glance on its mount, the streak's moment as it opens), every step
+ * score on its mount, the streak's moment as it opens), every step
  * included. Nothing outside the app, or with Haptics off.
  */
 export function preloadHaptics(names: readonly Moment[]): void {

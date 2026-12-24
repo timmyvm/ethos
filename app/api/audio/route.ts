@@ -30,7 +30,7 @@ export async function GET(req: NextRequest) {
   const user = await getUserFromAuthHeader(req.headers.get("authorization")).catch(() => null);
   if (!user) {
     return NextResponse.json(
-      { error: "That session has expired. Sign in and try again." },
+      { error: "You’re signed out. Sign in, then try again." },
       { status: 401 }
     );
   }
@@ -41,7 +41,7 @@ export async function GET(req: NextRequest) {
   const db = supabaseAdmin();
   if (!db) {
     return NextResponse.json(
-      { error: "Accounts aren't configured on this server." },
+      { error: "Accounts aren’t configured on this server." },
       { status: 503 }
     );
   }
@@ -54,7 +54,7 @@ export async function GET(req: NextRequest) {
     .maybeSingle();
   if (error) {
     console.error("audio: read failed", error.message);
-    return NextResponse.json({ error: "The recording didn't load. Try again." }, { status: 502 });
+    return NextResponse.json({ error: "The recording didn’t load. Try again." }, { status: 502 });
   }
   const path = (data as { audio_path: string | null } | null)?.audio_path;
   if (!path) return NextResponse.json(NONE, { status: 404 });
@@ -64,7 +64,7 @@ export async function GET(req: NextRequest) {
     .createSignedUrl(path, LINK_SECONDS);
   if (signError || !signed?.signedUrl) {
     console.error("audio: sign failed", signError?.message);
-    return NextResponse.json({ error: "The recording didn't load. Try again." }, { status: 502 });
+    return NextResponse.json({ error: "The recording didn’t load. Try again." }, { status: 502 });
   }
   return NextResponse.json(
     { url: signed.signedUrl },

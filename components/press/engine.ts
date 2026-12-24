@@ -13,7 +13,8 @@
  *    is what will happen.
  *  - Enter and Space press it too.
  *  - A key that takes you to another page stays down until you are there: it
- *    never comes up on a screen that is already leaving.
+ *    never comes up on a screen that is already leaving. A row that does stays
+ *    lit, so on a slow signal it is plain what was heard.
  *
  * It only writes `data-down`. What going down looks like is the kit
  * (app/globals.css). Until the page has woken up, PRESS_BOOT does the same from
@@ -21,21 +22,24 @@
  */
 
 /** Everything a person can press. */
-export const PRESSABLE = "a[href],button,summary,[role='button'],[role='tab'],[role='radio'],[role='checkbox'],[role='switch'],label[data-press],[data-press]";
+const PRESSABLE = "a[href],button,summary,[role='button'],[role='tab'],[role='radio'],[role='checkbox'],[role='switch'],label[data-press],[data-press]";
 /** In something that scrolls, a scroll that starts on one of these must not dent it. */
-const IN_A_LIST = ".choice,.go-row,.group-row,.press-row,[data-press='row']";
+const IN_A_LIST = ".choice,.go-row,[data-press='row']";
 /** A quick tap is 40 to 60 ms. Under this a press reads as a flicker. */
-export const MIN_DOWN_MS = 95;
-export const LIST_WAIT_MS = 45;
+const MIN_DOWN_MS = 95;
+const LIST_WAIT_MS = 45;
 /** How far outside the key a finger may drift before it lets go. */
 const SLACK = 18;
-/** How long a key that opens a page waits for that page before it gives up and comes back up. */
+/** How long a key that opens a page waits for that page before it comes back up: this long where nothing says the page is still coming, and up to this long where it does (Coming.tsx). */
 const LEAVING_MS = 1200;
+const COMING_MS = 8000;
 
 type Felt = (el: HTMLElement) => void;
 
+/** What can take you to another page, and is held until it is there. A tab is not: the mark under it moves instead. */
+const LEAVES = "a:is(.key,.choice,.go-row,[data-press='row'])";
 const goesSomewhere = (k: HTMLElement) => {
-  if (!k.matches("a.key[href]")) return false;
+  if (!k.matches(`${LEAVES}[href]`)) return false;
   const a = k as HTMLAnchorElement;
   return !a.target && a.origin === window.location.origin && a.pathname + a.search !== window.location.pathname + window.location.search;
 };
@@ -60,7 +64,13 @@ export function attachPress(root: Document, onDown?: Felt, onUp?: () => void): (
   const up = (k: HTMLElement, now = false, leaving = false) => {
     const left = now ? 0 : Math.max(leaving ? LEAVING_MS : 0, MIN_DOWN_MS - (performance.now() - downAt));
     if (left <= 0) return k.removeAttribute("data-down");
-    lifting.set(k, window.setTimeout(() => { k.removeAttribute("data-down"); lifting.delete(k); }, left));
+    const from = performance.now();
+    const lift = () => {
+      if (leaving && k.hasAttribute("data-coming") && performance.now() - from < COMING_MS) return void lifting.set(k, window.setTimeout(lift, 120));
+      k.removeAttribute("data-down");
+      lifting.delete(k);
+    };
+    lifting.set(k, window.setTimeout(lift, left));
   };
   const drop = (now = false, leaving = false) => {
     window.clearTimeout(wait);
@@ -104,7 +114,7 @@ export function attachPress(root: Document, onDown?: Felt, onUp?: () => void): (
   const cancel = () => drop(true);
   /* Opened in a new tab, or stopped by the page: nobody is leaving after all. */
   const onClick = (e: MouseEvent) => {
-    const k = (e.target as Element | null)?.closest?.<HTMLElement>("a.key[data-down]");
+    const k = (e.target as Element | null)?.closest?.<HTMLElement>(`${LEAVES}[data-down]`);
     if (k && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) up(k, true);
   };
 

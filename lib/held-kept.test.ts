@@ -51,8 +51,8 @@ const { keptFreezes, heldFreezes } = await import("./freeze-sync");
  * else.
  */
 const spine = [
-  { id: "r1", created_at: "2026-11-16T09:00:00.000Z", lesson_id: "the-landing", stars: 2, ethos_index: 61, mode: "daily", scorable: true },
-  { id: "r2", created_at: "2026-11-17T09:00:00.000Z", lesson_id: null, stars: 3, ethos_index: 64, mode: "daily", scorable: true },
+  { id: "r1", created_at: "2026-11-16T09:00:00.000Z", lesson_id: "the-landing", stars: 2, ethos_index: 61, mode: "daily", coverage: null, scorable: true },
+  { id: "r2", created_at: "2026-11-17T09:00:00.000Z", lesson_id: "boss:crispr", stars: 3, ethos_index: 64, mode: "boss", coverage: 0.75, scorable: true },
 ];
 const profile = { display_name: "Timothy", premium: false, premium_until: null, equipped_pose: "hello" };
 const freezes = (now = new Date("2026-11-17T12:00:00.000Z")) => ({
@@ -272,7 +272,7 @@ describe("Today's numbers kept between opens", () => {
 });
 
 describe("what each kept key reads back", () => {
-  it("the spine: its seven columns, or nothing", () => {
+  it("the spine: its eight columns, or nothing", () => {
     expect(spineOf(spine)).toEqual(spine);
     // Read from a database before 0037: no `scorable`, and none is made up.
     const { scorable, ...before0037 } = spine[0];
@@ -284,6 +284,7 @@ describe("what each kept key reads back", () => {
     expect(spineOf([{ ...spine[0], transcript: "words" }])).toEqual([spine[0]]);
     expect(spineOf([{ ...spine[0], created_at: "not a date" }])).toBeNull();
     expect(spineOf([{ ...spine[0], mode: "other" }])).toBeNull();
+    expect(spineOf([{ ...spine[0], coverage: "all" }])).toBeNull();
     expect(spineOf({})).toBeNull();
   });
 
@@ -295,16 +296,16 @@ describe("what each kept key reads back", () => {
      move with them. */
   it("each codec reads back exactly the columns its read asks for (a change moves KEPT_VERSION)", async () => {
     const { SPINE_COLUMNS } = await import("./client-data");
-    const cols = (s: string) => s.split(",").map((c) => c.trim()).sort();
+    const cols = (s: string) => s.split(",").map((c) => c.trim().split(":")[0]).sort();
     expect(Object.keys(spineOf(spine)![0]).sort()).toEqual(cols(SPINE_COLUMNS));
     const data = readFileSync(path.join(__dirname, "client-data.ts"), "utf8");
     const select = data.match(/async function readProfile\(\)[\s\S]*?\.select\("([^"]+)"\)/);
     expect(select).not.toBeNull();
     expect(Object.keys(profileOf(profile)!).sort()).toEqual(cols(select![1]));
     // The shape these were written against. A new column is a new number here and in lib/held.ts.
-    expect(cols(SPINE_COLUMNS)).toEqual(["created_at", "ethos_index", "id", "lesson_id", "mode", "scorable", "stars"]);
+    expect(cols(SPINE_COLUMNS)).toEqual(["coverage", "created_at", "ethos_index", "id", "lesson_id", "mode", "scorable", "stars"]);
     expect(cols(select![1])).toEqual(["display_name", "equipped_pose", "premium", "premium_until"]);
-    expect(KEPT_VERSION).toBe(2);
+    expect(KEPT_VERSION).toBe(3);
   });
 
   it("a record of another version is dropped, never read as this one's", () => {
@@ -328,30 +329,33 @@ describe("what each kept key reads back", () => {
 });
 
 describe("Today draws what was kept on a fresh open, and only then", () => {
-  const today = readFileSync(path.join(__dirname, "..", "app", "page.tsx"), "utf8");
+  const today = readFileSync(path.join(__dirname, "..", "components", "home", "useToday.ts"), "utf8");
 
   it("restores in a layout effect, after hydration, never in the hydrating render", () => {
-    expect(today).toMatch(/const coldOpen = useRef\(!warm\);/);
-    expect(today).toMatch(/useLayoutEffect\(\(\) => \{[\s\S]{0,200}if \(!coldOpen\.current \|\| !restoreHeld\(\)\) return leave;/);
+    expect(today).toMatch(/const cold = useRef\(!warm\);/);
+    expect(today).toMatch(/useLayoutEffect\(\(\) => \{[\s\S]{0,300}if \(!cold\.current\) return leave;[\s\S]{0,120}if \(!restoreHeld\(\)\) return leave;/);
     expect(today).not.toMatch(/useState[^\n]*restoreHeld/);
+    /* and every first value that is not from the server's page asks first whether this is the hydrating render */
+    for (const [, first] of today.matchAll(/useState(?:<[^\n]*>)?\(\(\) => ([^\n]*)/g)) if (/held|new Date|meHere/.test(first)) expect(first).toMatch(/warm/);
   });
 
-  it("the card still waits for the newest 90 recordings, which are never kept", () => {
-    expect(today).toMatch(/const loading = reps === null && !failed;/);
-    expect(today).toMatch(/\(reps !== null \|\| spineKept\) &&/);
+  it("days in a row that were kept are never traded for the bare count while the freezes are read again", () => {
+    expect(today).toMatch(/if \(!quiet \|\| !heldFreezes\(\)\) setStreak\(computeStreak\(daysOf\(all\)\)\);/);
+    expect(today).toMatch(/const heldRun = [^\n]*heldFreezes\(\)\?\.streak \?\? computeStreak/);
   });
 
-  it("a kept streak is never traded for the bare count while the freezes are read again", () => {
-    expect(today).toMatch(/if \(!quiet && !streakKept\.current\) setStreak\(computeStreak\(dates\)\);/);
-  });
-
-  it("sign-out and account deletion clear the phone's copy", () => {
-    const auth = readFileSync(path.join(__dirname, "auth.ts"), "utf8");
-    // One list of what the phone keeps for an account (lib/auth.ts `forgetAccountCopies`)...
-    expect(auth).toMatch(/function forgetAccountCopies\(\): void \{[^]*?forgetCarriedCue\(\);\s*\/\*[^*]*\*\/\s*forgetHeld\(\);/);
-    // ...forgotten on a sign-out, after Delete my account, and as a guest login's account is wiped.
-    expect(auth).toMatch(/await supabaseBrowser\(\)\?\.auth\.signOut\(\);\s*forgetAccountCopies\(\);/);
-    expect(auth).toMatch(/await db\.auth\.signOut\(\)\.catch\(\(\) => \{\}\);\s*(?:\/\*[^]*?\*\/\s*)?forgetAccountCopies\(\);/);
-    expect(auth).toMatch(/export async function signOutGuest\(\)[^]*?forgetAccountCopies\(\);\s*emptyDevice\(\);/);
+  /* What each takes is one table (lib/what-is-kept.ts) and lib/clear-phone.test.ts fills a phone and looks. */
+  it("every way out of an account clears it, through the one table", () => {
+    const src = (f: string) => readFileSync(path.join(__dirname, f), "utf8");
+    const body = (f: string, name: string) => src(f).split(`export async function ${name}(`)[1].split("\nexport ")[0];
+    expect(body("auth.ts", "signOut")).toMatch(/endSession\(supabaseBrowser\(\)\);\s*clearPhone\("signOut"\);/);
+    expect(body("account-settings.ts", "signOutEverywhere")).toMatch(/clearPhone\("signOut"\);/);
+    /* with whatever had not followed them to it yet (lib/bring.ts endWith) */
+    expect(body("auth.ts", "signOutGuest")).toMatch(/endWith\(held\.user\.id, emptyDevice\), \(\) => emptyDevice\(\)\);/);
+    expect(body("auth.ts", "deleteAccount")).toMatch(/endWith\(data\.session!\.user\.id, emptyDevice\);\s*return \{ ok: true \};/);
+    /* and the session itself goes by the one road that never leaves it behind (lib/end-session.ts) */
+    for (const f of ["auth.ts", "account-settings.ts"]) expect(src(f), f).not.toMatch(/auth\.signOut\(/);
+    /* and nobody keeps a list of their own */
+    for (const f of ["auth.ts", "account-settings.ts", "recordings-delete.ts", "recording-delete.ts", "device-empty.ts"]) expect(src(f), f).not.toMatch(/localStorage\.removeItem|deleteDatabase|\bforget(?:Held|Recordings|Count)\(/);
   });
 });

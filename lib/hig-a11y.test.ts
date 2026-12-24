@@ -1,133 +1,88 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { repSource } from "./test-stubs/rep-source";
+import { LATE_S } from "./rep-screen";
 
 /*
  * Three promises from the Apple HIG pass that live in files, not in
  * behaviour (#448), read from the files themselves.
  */
 const css = readFileSync("app/globals.css", "utf8");
-const sw = readFileSync("public/sw.js", "utf8");
 
-/** The alpha of an `rgba(r, g, b, a)` token inside `block`. */
-const alpha = (block: string, token: string): number => {
-  const m = block.match(new RegExp(`${token}:\\s*rgba\\([^)]*,\\s*([0-9.]+)\\)`));
-  if (!m) throw new Error(`${token} is not restated`);
-  return Number(m[1]);
-};
-
-describe("Increase Contrast restates the neutrals (#448)", () => {
-  const at = css.indexOf("@media (prefers-contrast: more) {");
+describe("Increase Contrast firms the neutrals (#448)", () => {
+  const at = css.indexOf("@media (prefers-contrast: more) {\n  :root {");
   const block = css.slice(at, css.indexOf("\n}\n", at));
-  const light = block.slice(block.indexOf(":root {"), block.indexOf(':root[data-theme="dark"] {'));
-  const dark = block.slice(block.indexOf(':root[data-theme="dark"] {'), block.indexOf(".screen-bar[data-edge]"));
+  const more = { light: block.slice(block.indexOf(":root {"), block.indexOf(':root[data-theme="dark"]')), dark: block.slice(block.indexOf(':root[data-theme="dark"]')) };
+  const rest = { light: css.slice(css.indexOf("\n:root {"), css.indexOf("\n}", css.indexOf("\n:root {"))), dark: css.slice(css.indexOf('\n:root[data-theme="dark"]'), css.indexOf("\n}", css.indexOf('\n:root[data-theme="dark"]'))) };
+  const token = (part: string, name: string) => new RegExp(`${name}: (#[0-9a-f]{6})`).exec(part)?.[1] ?? null;
+  const light = (hex: string) => [1, 3, 5].map((k) => parseInt(hex.slice(k, k + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)).reduce((n, v, k) => n + v * [0.2126, 0.7152, 0.0722][k], 0);
+  const off = (a: string, b: string) => { const [x, y] = [light(a), light(b)].sort((m, n) => n - m); return (x + 0.05) / (y + 0.05); };
 
-  it("answers in both themes", () => {
-    expect(at).toBeGreaterThan(-1);
-    expect(light).toContain("--color-hairline");
-    expect(dark).toContain("--color-hairline");
-  });
-
-  it("every line and edge is firmer than it stands, in the theme's own ink", () => {
-    for (const [name, part, ink, base] of [
-      ["light", light, "32, 30, 29", { hairline: 0.08, "card-edge": 0.09, edge: 0.14 }],
-      ["dark", dark, "242, 242, 242", { hairline: 0.08, "card-edge": 0.12, edge: 0.16 }],
-    ] as const) {
-      for (const [token, was] of Object.entries(base)) {
-        expect(alpha(part, `--color-${token}`), `${name} ${token}`).toBeGreaterThanOrEqual(was * 2);
-        expect(part, `${name} ${token} keeps its ink`).toMatch(new RegExp(`--color-${token}:\\s*rgba\\(${ink},`));
+  for (const theme of ["light", "dark"] as const) {
+    const ground = token(rest[theme], "--ground")!;
+    it(`${theme}: every edge can be seen by itself, and every word is firmer than it stands`, () => {
+      for (const [name, floor] of [["--edge", 3], ["--ink-2", 7], ["--ink-3", 4.5], ["--off-ink", 4.5]] as const) {
+        const [was, is] = [token(rest[theme], name), token(more[theme], name)];
+        expect(is, name).not.toBeNull();
+        expect(off(is!, ground), name).toBeGreaterThanOrEqual(floor);
+        if (was) expect(off(is!, ground), name).toBeGreaterThan(off(was, ground));
       }
-    }
-  });
+    });
+    it(`${theme}: and they still stand in the same order`, () => {
+      const [ink, second, third] = ["--ink", "--ink-2", "--ink-3"].map((n) => off(token(more[theme], n)!, ground));
+      expect(ink).toBeGreaterThan(second);
+      expect(second).toBeGreaterThan(third);
+    });
+  }
 
-  it("second-rank text is stronger, and still ranked", () => {
-    for (const part of [light, dark]) {
-      const muted = alpha(part, "--color-stone-400");
-      const secondary = alpha(part, "--color-stone-500");
-      const strong = alpha(part, "--color-stone-600");
-      expect(muted).toBeGreaterThanOrEqual(0.78);
-      expect(secondary).toBeGreaterThan(muted);
-      expect(strong).toBeGreaterThan(secondary);
-      expect(strong).toBeLessThan(0.92); // stone-800 stays above it
-    }
-  });
-
-  it("changes strengths only: no hue is restated", () => {
-    expect(block.slice(0, block.indexOf(".screen-bar[data-edge]"))).not.toMatch(/terracotta|sage|plum|rust|--tone|--pop-/);
-  });
-});
-
-describe("a lesson's own screen draws its object's one file, kept offline (#448)", () => {
-  const shell = [...sw.matchAll(/"\/lessons\/([a-z0-9-]+)\.svg"/g)].map((m) => m[1]);
-
-  it("the lesson stage asks for the lesson's vector", () => {
-    const page = readFileSync("app/lessons/[id]/page.tsx", "utf8");
-    expect(page).toContain("src={objectSrc(lesson.id)}");
-    expect(page).not.toContain("src={lesson.art}");
-  });
-
-  it("every lesson's file is in the shell and on disk, sharp at the stage's 176pt on any phone", () => {
-    expect(shell.length).toBe(15);
-    for (const name of shell) expect(existsSync(`public/lessons/${name}.svg`), name).toBe(true);
-    // The asset rule serves an .svg from the cache first.
-    expect(sw).toMatch(/const isAsset = \/\\\.\(webp\|png\|svg\|woff2\?\|css\|js\)\$\/\.test\(url\.pathname\);/);
+  it("firms what there is, and gives nothing another colour", () => {
+    expect(block).not.toMatch(/--(good|bad|gold|blue|pink|teal|violet|royal)\b/);
   });
 });
 
 describe("terracotta is the tap's (#448)", () => {
-  it("the recorder's last ten seconds warn in rust", () => {
-    const rep = repSource();
-    expect(rep).toMatch(/config\.maxSeconds - seconds <= 10 \? "text-bad-ink" : ""/);
+  it("the recorder's last ten seconds warn in red, never in the colour of a key", () => {
+    expect(LATE_S).toBe(10);
+    expect(readFileSync("app/rep/page.tsx", "utf8")).toMatch(/late=\{live && config\.maxSeconds - seconds <= LATE_S\}/);
+    expect(readFileSync("components/rep/Minute.tsx", "utf8")).toContain('data-late={late ? "" : undefined}');
+    expect(readFileSync("app/globals.css", "utf8")).toMatch(/\.clock\[data-late\] \{ color: var\(--bad-ink\); \}/);
   });
 
-  it("Hostile's live dot and its word are rust", () => {
+  it("Hostile's do too: it is the recorder's clock and the recorder's red key", () => {
     const hostile = readFileSync("app/hostile/page.tsx", "utf8");
-    expect(hostile).toContain('className="h-2.5 w-2.5 rounded-full bg-bad"');
-    expect(hostile).toContain('className="label-micro !text-bad-ink"');
-    expect(hostile).not.toMatch(/bg-terracotta-700|!text-terracotta-700/);
+    expect(hostile).toContain("late={live && turnSeconds(turn) - take.seconds <= LATE_S}");
+    expect(hostile).toMatch(/<RecordKey [^>]*state=\{live \? "live"/);
+    expect(hostile).not.toMatch(/terracotta|className="clock/);
   });
 });
 
 /** The declarations of the one rule whose selector is exactly `selector`. */
 const rule = (selector: string): string => {
-  const at = css.indexOf(`\n${selector} {`);
+  const at = css.search(new RegExp(`\\n[ \\t]*${selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")} \\{`));
   if (at === -1) throw new Error(`no rule for ${selector}`);
   return css.slice(at, css.indexOf("}", at));
 };
 
-describe("the transcript's three marks are three shapes (#453)", () => {
-  /* A filler's and a vague word's underline were both a 3px bar, told
+describe("the marks on their words are shapes, not only colours (#453)", () => {
+  /* A filler's and a vague word's underline were both a 3px bar once, told
      apart by rose against violet alone. */
-  it("a filler is a bar: the marked word's rule names no other line", () => {
-    expect(rule(".tw[data-word-mark]")).not.toMatch(/text-decoration-style/);
+  it("a filler is a filled chip, and a word to change is a line under it", () => {
+    expect(rule(".um")).toMatch(/background: var\(--um\);/);
+    const line = rule(".words .tw[data-word-mark]");
+    expect(line).toMatch(/text-decoration: underline 3px/);
+    expect(line).not.toMatch(/background/);
   });
 
-  it("a vague word is a wave, drawn whole under a descender", () => {
-    for (const where of [".tw", ".word-sheet-word", ".word-in-sentence"]) {
-      const vague = rule(`${where}[data-word-mark="vague"]`);
-      expect(vague, where).toMatch(/text-decoration-style: wavy;/);
-      expect(vague, where).toMatch(/text-decoration-skip-ink: none;/);
-    }
+  it("a pause says its seconds, filled when it did its job and hollow when it did not", () => {
+    expect(rule(".words .hush")).toMatch(/background: var\(--blue-tint\);/);
+    expect(rule(".words .hush[data-miss]:not([data-lit])")).toMatch(/background: none; box-shadow: inset 0 0 0 1\.5px var\(--edge\);/);
+    expect(readFileSync("components/result/Words.tsx", "utf8")).toContain("{p.len.toFixed(1)}s");
   });
 
-  it("a repeat is a row of dots, everywhere the mark is drawn", () => {
-    for (const where of [".tw", ".word-sheet-word", ".word-in-sentence"]) {
-      expect(rule(`${where}[data-word-mark="repeat"]`), where).toMatch(/text-decoration-style: dotted;/);
-    }
-  });
-
-  it("the key has a scrap of each: a bar, a wave cut from it, dots", () => {
-    expect(rule(".tw-key")).toMatch(/background: var\(--tone\);/);
-    const wave = rule('.tw-key[data-word-mark="vague"]');
-    expect(wave).toMatch(/-webkit-mask: url\("data:image\/svg\+xml,/);
-    expect(wave).toMatch(/\n  mask: url\("data:image\/svg\+xml,/);
-    expect(rule('.tw-key[data-word-mark="repeat"]')).toMatch(/radial-gradient/);
-  });
-
-  it("a screen reader is still told which, in words", () => {
-    const transcript = readFileSync("components/InteractiveTranscript.tsx", "utf8");
-    expect(transcript).toContain('filler: ", filler"');
-    expect(transcript).toContain('vague: ", vague"');
-    expect(transcript).toContain('repeat: ", said 3 or more times"');
+  it("a screen reader is told which, in words", () => {
+    const words = readFileSync("components/result/Words.tsx", "utf8");
+    expect(words).toContain('filler: ", filler"');
+    expect(words).toContain('vague: ", vague"');
+    expect(words).toContain('repeat: ", said 3 or more times"');
+    expect(words).toContain("pause, {PAUSE_WHY_WORDS[why]}");
   });
 });

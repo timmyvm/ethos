@@ -60,7 +60,7 @@ export async function POST(req: NextRequest) {
     list.length > MAX_TRANSACTIONS ||
     !list.every((t) => typeof t === "string" && t.length > 0 && t.length <= MAX_JWS)
   ) {
-    return NextResponse.json({ error: "That purchase couldn't be read." }, { status: 400 });
+    return NextResponse.json({ error: "That purchase couldn’t be read." }, { status: 400 });
   }
 
   try {
@@ -84,7 +84,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: TEST_ONLY, testOnly: true }, { status: 422 });
     }
     if (out.kind === "refused") {
-      return NextResponse.json({ error: "That purchase couldn't be checked." }, { status: 422 });
+      return NextResponse.json({ error: "That purchase couldn’t be checked." }, { status: 422 });
     }
     return NextResponse.json({ premium: out.premium, plan: out.plan, ...(out.trial ? { trial: out.trial } : {}) });
   } catch (e) {
@@ -95,7 +95,7 @@ export async function POST(req: NextRequest) {
       })
     );
     return NextResponse.json(
-      { error: "Ethos couldn't confirm the purchase yet. It's kept, and checked again when Ethos next opens." },
+      { error: "Ethos couldn’t confirm the purchase yet. It’s kept, and checked again when Ethos next opens." },
       { status: 503 }
     );
   }

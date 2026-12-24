@@ -1,16 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
-import { ScoringStage } from "@/components/rep/ScoringStage";
+import { Reading } from "@/components/rep/Reading";
+import { TheirWords } from "@/components/rep/TheirWords";
 import { earlyRead, type AnalyzeEvent } from "./analyze-stream";
-import {
-  WAIT_START,
-  fillerValue,
-  nextWait,
-  resendWait,
-  waitRows,
-  type WaitState,
-} from "./wait";
+import { CLOCK_FROM_MS, WAIT_START, nextWait, resendWait, waitGoesOn, waitKnows, waitSays, type WaitState } from "./wait";
 
 const early = (over: Partial<Parameters<typeof earlyRead>[0]> = {}) =>
   earlyRead({
@@ -32,18 +26,15 @@ const early = (over: Partial<Parameters<typeof earlyRead>[0]> = {}) =>
   });
 
 const run = (...events: AnalyzeEvent[]): WaitState => events.reduce(nextWait, WAIT_START);
-const states = (s: WaitState, boss = false) =>
-  Object.fromEntries(waitRows(s, { boss }).map((r) => [r.key, r.state]));
+const landed = run({ stage: "received" }, { stage: "transcribing" }, { stage: "measured", early: early() });
 
 describe("the wait's stages", () => {
   it("go in the route's order", () => {
     expect(run().stage).toBe("sending");
     expect(run({ stage: "received" }).stage).toBe("received");
     expect(run({ stage: "received" }, { stage: "transcribing" }).stage).toBe("transcribing");
-    expect(run({ stage: "received" }, { stage: "transcribing" }, { stage: "measured", early: early() }).stage).toBe("reading");
-    expect(
-      run({ stage: "received" }, { stage: "transcribing" }, { stage: "measured", early: early() }, { stage: "saving" }).stage
-    ).toBe("saving");
+    expect(landed.stage).toBe("reading");
+    expect(nextWait(landed, { stage: "saving" }).stage).toBe("saving");
   });
 
   it("never go back", () => {
@@ -64,101 +55,137 @@ describe("the wait's stages", () => {
   });
 });
 
-describe("the wait's rows", () => {
-  it("show nothing done and no number before the route says anything", () => {
-    const rows = waitRows(WAIT_START);
-    expect(rows.map((r) => r.key)).toEqual(["send", "words", "fillers", "pace", "read", "save"]);
-    expect(rows[0]).toMatchObject({ label: "Sending", state: "now" });
-    expect(rows.slice(1).every((r) => r.state === "next" && r.value === null)).toBe(true);
+/*
+ * What he says while they wait, one thing at a time. It was six rows that ticked:
+ * the same facts, said only when the phone has them, and the last one stands until
+ * the next stage.
+ */
+describe("waitSays: only what is known, the moment it is known", () => {
+  const says = (s: WaitState, boss = false) => waitSays(s, { seconds: 62.4, boss });
+
+  it("says what is happening before there is a word to count, and never a number of it", () => {
+    expect(says(WAIT_START)).toEqual(["Sending your 1:02."]);
+    expect(says(run({ stage: "received" }))).toEqual(["Writing down what you said."]);
+    expect(says(run({ stage: "received" }, { stage: "transcribing" }))).toEqual(["Writing down what you said."]);
   });
 
-  it("tick Sent once the server has the whole recording, and transcribe next", () => {
-    const s = states(run({ stage: "received" }));
-    expect(s).toMatchObject({ send: "past", words: "now", fillers: "next", pace: "next", read: "next", save: "next" });
-    expect(waitRows(run({ stage: "received" }))[0].label).toBe("Sent");
+  it("then how many words, the pace, and the slow part by its own name", () => {
+    expect(says(landed)).toEqual([
+      "Reading 150 words for ums, pauses and pace.",
+      "145 words a minute.",
+      "Working out your score. This is the slow bit.",
+    ]);
+    expect(says(nextWait(landed, { stage: "saving" })).at(-1)).toBe("Done. Here it comes.");
   });
 
-  it("land the counts with the words, and hold on Demos's read", () => {
-    const s = run({ stage: "received" }, { stage: "transcribing" }, { stage: "measured", early: early() });
-    const rows = waitRows(s);
-    expect(states(s)).toMatchObject({ send: "past", words: "past", fillers: "past", pace: "past", read: "now", save: "next" });
-    expect(rows.find((r) => r.key === "words")).toMatchObject({ label: "Transcribed", value: "150 words" });
-    expect(rows.find((r) => r.key === "fillers")?.value).toBe("4, first at 0:02");
-    expect(rows.find((r) => r.key === "pace")?.value).toBe("145 words a minute");
+  it("checks a boss's claims beside the read", () => {
+    expect(says(landed, true).at(-1)).toBe("Checking your claims, then your score.");
   });
 
-  it("mark Demos's read skipped, never done, on a take he does not read", () => {
-    const s = run({ stage: "measured", early: early({ reads: false }) });
-    expect(states(s)).toMatchObject({ read: "skip", save: "now" });
-  });
-
-  it("say in words why a skipped read is skipped, never 'Demos reads it' beside a dash", () => {
-    const label = (s: WaitState, key: string, boss = false) =>
-      waitRows(s, { boss }).find((r) => r.key === key)?.label;
-    // No read left: the Log's own words for it.
+  it("says why a read that is not coming is not, and never that he is reading", () => {
+    /* none of the day's scored recordings left */
     const capped = run({ stage: "measured", early: early({ reads: false }) });
-    expect(label(capped, "read")).toBe("Demos's read is back at midnight");
-    // Too little speech to judge (too short, or mostly repeats).
-    const thin = run({ stage: "measured", early: early({ scorable: false }) });
-    expect(label(thin, "read")).toBe("Not enough for Demos to read");
-    // A boss whose read is skipped has its claims skipped with it.
-    expect(label(capped, "claims", true)).toBe("Claims not checked");
-    // A read that is coming says so, before and while it runs.
-    expect(label(WAIT_START, "read")).toBe("Demos reads it");
-    expect(label(run({ stage: "measured", early: early() }), "read")).toBe("Demos reads it");
-    expect(label(run({ stage: "measured", early: early() }), "claims", true)).toBe("Checking your claims");
+    expect(says(capped)[0]).toBe("Counting 150 words.");
+    expect(says(capped).at(-1)).toBe("Keeping it. Scores are back at midnight.");
+    expect(says(capped, true).at(-1)).toBe("Keeping it. Scores and the claim check are back at midnight.");
+    /* too little speech to judge */
+    const thin = run({ stage: "measured", early: early({ scorable: false, metrics: { durationS: 4, wordCount: 9, wpm: 130, fillerCount: 0, fillers: [] } }) });
+    expect(says(thin)).toEqual(["9 words. Not enough to score, so I’m just keeping it."]);
+    for (const line of [...says(capped), ...says(thin), ...says(capped, true)]) expect(line).not.toMatch(/Reading|Working out|Checking/);
   });
 
-  it("save last", () => {
-    const s = run({ stage: "measured", early: early() }, { stage: "saving" });
-    expect(states(s)).toMatchObject({ read: "past", save: "now" });
-  });
-
-  it("check a boss's claims beside the read", () => {
-    const s = run({ stage: "measured", early: early() });
-    expect(waitRows(s, { boss: true }).map((r) => r.key)).toEqual(["send", "words", "fillers", "pace", "read", "claims", "save"]);
-    expect(states(s, true)).toMatchObject({ read: "now", claims: "now" });
+  it("counts one word as one", () => {
+    expect(says(run({ stage: "measured", early: early({ metrics: { durationS: 62, wordCount: 1, wpm: 145, fillerCount: 0, fillers: [] } }) }))[0]).toBe("Reading 1 word for ums, pauses and pace.");
   });
 });
 
-describe("the wait's numbers", () => {
-  it("name the first filler said, whatever order they came in", () => {
-    expect(fillerValue({ fillerCount: 4, fillers: [{ word: "like", t: 61 }, { word: "um", t: 14.9 }] })).toBe("4, first at 0:14");
-  });
+/* It was a median of 76 seconds, and the last of those lines stood still for a minute of it. */
+describe("waitGoesOn: for as long as it takes, something true that has just changed", () => {
+  const goes = (s: WaitState, n: number, ms: number) => waitGoesOn(s, waitKnows(s, 62.4), { n, ms });
 
-  it("say None for no fillers, and the count alone without their times", () => {
-    expect(fillerValue({ fillerCount: 0, fillers: [] })).toBe("None");
-    expect(fillerValue({ fillerCount: 3, fillers: [] })).toBe("3");
+  it("is how long it has been, every other time, and what is known about it in between", () => {
+    expect([0, 1, 2, 3, 4, 5].map((n) => goes(landed, n, 24_000 + n * 4000))).toEqual([
+      "Still on it, 0:24.",
+      "150 words in 1:02.",
+      "Still on it, 0:32.",
+      "Your longest word was “compound”.",
+      "Still on it, 0:40.",
+      "10 different words in it.",
+    ]);
   });
+  it("goes round what there is, and never runs out", () => {
+    const said = Array.from({ length: 60 }, (_, n) => goes(landed, n, n * 4000));
+    expect(said.every(Boolean)).toBe(true);
+    said.slice(1).forEach((line, i) => expect(line).not.toBe(said[i]));
+  });
+  it("is only the clock where there is nothing to say yet, or nothing that should be said", () => {
+    const writing = run({ stage: "received" }, { stage: "transcribing" });
+    const heavy = run({ stage: "measured", early: early({ transcript: "Some days I want to kill myself and I do not know who to tell." }) });
+    for (const n of [0, 1, 2, 3]) {
+      expect(goes(writing, n, 12_000)).toBe("Still writing it down, 0:12.");
+      expect(goes(heavy, n, 31_000)).toBe("Still on it, 0:31.");
+    }
+  });
+  it("starts once the last line has been read", () => {
+    expect(CLOCK_FROM_MS).toBeGreaterThanOrEqual(4000);
+    expect(CLOCK_FROM_MS).toBeLessThanOrEqual(8000);
+  });
+});
 
-  it("say one word as a word", () => {
-    const s = run({ stage: "measured", early: early({ metrics: { durationS: 2, wordCount: 1, wpm: 30, fillerCount: 0, fillers: [] } }) });
-    expect(waitRows(s).find((r) => r.key === "words")?.value).toBe("1 word");
-  });
+/* They are counted once, on the score, as each of them is found (components/result/Score.tsx). */
+it("never tells anybody how many ums there were before the score does", () => {
+  const states = [landed, nextWait(landed, { stage: "saving" }), ...[0, 1, 14].map((n) => run({ stage: "measured", early: early({ metrics: { durationS: 62, wordCount: 150, wpm: 145, fillerCount: n, fillers: Array.from({ length: n }, (_, i) => ({ word: "um", t: i * 4 })) } }) })), run({ stage: "measured", early: early({ reads: false }) })];
+  for (const s of states) for (const boss of [false, true]) {
+    for (const line of [...waitSays(s, { seconds: 62, boss }), ...waitKnows(s, 62)]) expect(line).not.toMatch(/\d+ (um|filler)s?\b|not one|no ums/i);
+  }
 });
 
 describe("the wait on screen (#472 review)", () => {
-  const html = (wait: WaitState, attempt = 0) =>
-    renderToStaticMarkup(createElement(ScoringStage, { levels: [0.2, 0.5, 0.1], seconds: 62, wait, attempt }));
-  const landed = run({ stage: "received" }, { stage: "transcribing" }, { stage: "measured", early: early() });
+  const html = (wait: WaitState, more: Partial<Parameters<typeof Reading>[0]> = {}) =>
+    renderToStaticMarkup(createElement(Reading, { levels: [0.2, 0.5, 0.1], seconds: 62, wait, ...more }));
+  const text = (h: string) => h.replace(/<[^>]*>/g, "");
 
   it("keeps the words out of the live region, so a screen reader is not read the whole take when it lands", () => {
     const out = html(landed);
     expect(out.match(/role="status"/g)).toHaveLength(1);
-    const text = (h: string) => h.replace(/<[^>]*>/g, "");
     const [before, status] = out.split('role="status"').map(text);
-    // The words stand before the live region and never inside it.
     expect(before).toContain("the thing about habits is");
     expect(status).not.toContain("the thing about habits is");
-    // The stages, and the numbers the words gave, are its news.
-    expect(status).toContain("Transcribed");
-    expect(status).toContain("150 words");
-    expect(status).toContain("Demos reads it");
+    /* what he found is its news */
+    expect(status).toContain("Reading 150 words for ums, pauses and pace.");
+  });
+
+  /* They are caught on the score, each on its own beat, in these same words: so nothing is marked before that, and the box each will be caught in is there already. */
+  it("marks nothing in them, and then he catches them one at a time, in the order they were said", () => {
+    const words = [{ word: "So,", start: 0, end: 0.4 }, { word: "um,", start: 2.1, end: 2.4 }, { word: "habits,", start: 2.9, end: 3.4 }, { word: "um,", start: 4, end: 4.2 }, { word: "stick.", start: 5, end: 5.4 }];
+    const said = { transcript: "So, um, habits, um, stick.", words, fillers: [{ word: "um", t: 2.1 }, { word: "um", t: 4 }] };
+    const waited = html(run({ stage: "measured", early: early({ ...said, metrics: { durationS: 62, wordCount: 5, wpm: 145, fillerCount: 2, fillers: said.fillers } }) }));
+    expect(waited.match(/class="catch"/g)).toHaveLength(2);
+    expect(waited).not.toContain("data-caught");
+    const on = (caught: number) => renderToStaticMarkup(createElement(TheirWords, { said, caught, pass: { ms: 2200, seconds: 6 } })).split("<span").filter((x) => x.includes('class="catch"')).map((x) => x.includes("data-caught"));
+    expect([0, 1, 2].map(on)).toEqual([[false, false], [true, false], [true, true]]);
+    expect(html(WAIT_START)).not.toContain('class="catch"');
+  });
+
+  it("draws the shape of them only while they are on their way, and never one of those nobody should be shown", () => {
+    const heavy = html(run({ stage: "measured", early: early({ transcript: "Some days I want to kill myself and I do not know who to tell." }) }));
+    for (const [out, bones] of [[html(WAIT_START), true], [html(landed), false], [heavy, false]] as const) expect(out.includes('class="bones"')).toBe(bones);
+    expect(text(heavy)).not.toMatch(/kill|Hunting|Timing/);
   });
 
   it("keeps a resend's sentence in the live region (S4: the try, and the take saved)", () => {
-    const [, status] = html(landed, 1).split('role="status"').map((h) => h.replace(/<[^>]*>/g, ""));
-    expect(status).toContain("Sending again, try 2 of 4.");
+    const out = html(landed, { attempt: 1 });
+    const status = text(out.split('role="status"')[1]);
+    expect(status).toMatch(/Try \d of 4\./);
     expect(status).toContain("Your recording is saved on this device.");
+  });
+
+  it("offers a way off only once the send is slow, and never for a take only this screen has", () => {
+    const leave = { href: "/", label: "Back to Today" };
+    expect(html(WAIT_START, { leave })).not.toContain("Back to Today");
+    expect(html(landed, { leave, attempt: 1 })).toContain("Back to Today");
+    const only = html(landed, { leave, attempt: 1, held: false });
+    expect(only).not.toContain("Back to Today");
+    expect(only).not.toContain("saved on this device");
   });
 });

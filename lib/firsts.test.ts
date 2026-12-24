@@ -68,7 +68,7 @@ describe("firsts (#538)", () => {
 
   it("names the first pause that landed with its moment, withheld when a stored one may have", () => {
     const landed = take({ pauses: [{ t: 41.2, kind: "pre", verdict: "landing" }] });
-    expect(firstOf([rep()], landed)?.text).toBe("First pause that landed, at 0:41");
+    expect(firstOf([rep()], landed)?.text).toBe("First clean pause, at 0:41");
     expect(firstOf([rep({ pauses: [{ t: 9, len: 1.1, kind: "pre" }] })], landed)).toBeNull();
   });
 
@@ -104,7 +104,7 @@ describe("the plateau line (#538)", () => {
   it("says the flat thing and the next tactic when nothing moved", () => {
     const prior = run([700, 700, 700, 690, 684, 686, 688], () => ({ filler_count: 8, duration_s: 60 }));
     const line = plateauLine(prior, take({ ethosIndex: 682, fillersPerMin: 8 }));
-    expect(line?.sentence).toMatch(/^Your last 5 sit within \d+ of \d+\.$/);
+    expect(line?.sentence).toMatch(/^Your last 5 are all within \d+ of \d+\.$/);
     expect(line?.cue).toBe(PLATEAU_TACTIC);
     expect(JSON.stringify(line)).not.toMatch(/keep going|got this/i);
   });

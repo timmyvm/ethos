@@ -5,7 +5,7 @@
  * moment the user is already annoyed.
  */
 
-export type BrowserFamily =
+type BrowserFamily =
   | "ios-safari"
   /* Ethos on an iPhone's Home Screen (#440): no address bar, no aA
      button, no Website Settings. The iPhone asks again each time the
@@ -53,7 +53,7 @@ export function permissionSteps(
         `Tap the aA (or puzzle) button in the address bar`,
         `Choose Website Settings`,
         `Set ${device} to Allow`,
-        `If it isn't listed there: Settings app → Safari → ${device}`,
+        `If it isn’t listed there: Settings app → Safari → ${device}`,
         // #412: iOS 26.3 to 26.6 can hold the mic after a media reset, with
         // Allow already set, until the browser is quit (bugs.webkit.org 319706).
         `Still blocked with Allow set? Swipe Safari (or the app you opened Ethos in) away in the app switcher, then open Ethos again`,
@@ -93,7 +93,7 @@ export function permissionSteps(
       ];
     default:
       return [
-        `Open your browser's site settings for this page`,
+        `Open your browser’s site settings for this page`,
         `Set ${device} to Allow`,
         `Reload and try again`,
       ];

@@ -71,13 +71,13 @@ const DESKTOP = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like
 /** The moments the plan's score names (2D and C), each of which must exist. */
 const NAMED: Moment[] = [
   "tap", "primary", "toggle", "select", "sheetOpen", "sheetSnap", "swipeLand", "recordStart", "recordStop",
-  "countdownTick", "error", "warning", "longPress", "detent", "pactShake", "hop", "purchaseDone", "saved", "spin", "reelLand", "cutIn",
-  "lineCross", "starLand", "threeStars", "coinsCredited", "comeback", "ding", "ringClose", "freezeEarned", "pactKept",
-  "roundWon", "recordSet", "newBest", "lessonDone", "levelUp", "bossBeaten", "mastered",
+  "countdownTick", "error", "warning", "detent", "purchaseDone", "saved", "spin", "reelLand", "cutIn",
+  "starLand", "threeStars", "ding", "freezeEarned",
+  "roundWon", "newBest", "lessonDone", "levelUp", "bossBeaten", "mastered",
   "streakDay", "streakBest", "streakMilestone", "streakCentury", "streakYear",
 ];
 /** The 2D moments: each has a score and an AHAP file. */
-const SCORED: Moment[] = NAMED.slice(NAMED.indexOf("lineCross"));
+const SCORED: Moment[] = NAMED.slice(NAMED.indexOf("starLand"));
 
 let now = 0;
 let vibrated: (number | number[])[] = [];
@@ -142,16 +142,6 @@ describe("the vocabulary (#571, plan 2D)", () => {
     for (const gone of ["nearMiss", "coinsPaid"]) expect(MOMENT_NAMES as string[], gone).not.toContain(gone);
   });
 
-  it("a moment out of the plan stays only while the call site it names still asks for it", () => {
-    const left = MOMENT_NAMES.filter((m) => "removed" in MOMENTS[m]);
-    expect(left.sort()).toEqual([]);
-    for (const m of left) {
-      const file = (MOMENTS[m] as unknown as { removed: string }).removed.split(" ")[0];
-      // When this fails, the call site has moved on: delete the moment, its rows in the tables and this name.
-      expect(readFileSync(file, "utf8"), `${m} in ${file}`).toContain(`"${m}"`);
-    }
-  });
-
   it("gives every moment all its renderings, each one playable", () => {
     for (const name of MOMENT_NAMES) {
       for (const { r } of renderingsOf(name)) {
@@ -170,7 +160,6 @@ describe("the vocabulary (#571, plan 2D)", () => {
       const def = MOMENTS[name];
       expect(["tick", "none"], `${name} safari`).toContain(def.safari);
       expect([0, 1, 2]).toContain(def.rank);
-      expect(def.where.length, `${name} where`).toBeGreaterThan(8);
     }
   });
 
@@ -195,10 +184,10 @@ describe("the vocabulary (#571, plan 2D)", () => {
     expect(new Set(seen)).toEqual(new Set(Object.keys(SOUND_LANDS).filter((s) => s !== "tick")));
   });
 
-  it("the 23 patterns each have their AHAP file, named for the moment (a step numbered from 1), and the guard span is first to last", () => {
+  it("the 17 patterns each have their AHAP file, named for the moment (a step numbered from 1), and the guard span is first to last", () => {
     const patterns = ahapPatterns();
-    expect(patterns).toHaveLength(23);
-    expect(new Set(patterns.map((p) => p.file)).size).toBe(23);
+    expect(patterns).toHaveLength(17);
+    expect(new Set(patterns.map((p) => p.file)).size).toBe(17);
     expect(patterns.map((p) => p.moment).filter((m, i, a) => a.indexOf(m) === i).sort()).toEqual([...SCORED].sort());
     expect(renderingFor("starLand", 2).ahap).toEqual({ file: "star-land-3.ahap", guardSpanMs: 86 });
     expect(renderingFor("streakMilestone").ahap).toEqual({ file: "streak-milestone.ahap", guardSpanMs: 590 });
@@ -269,7 +258,7 @@ describe("the vocabulary (#571, plan 2D)", () => {
         }
       }
     }
-    for (const m of ["primary", "recordStart", "longPress"] as const) expect(renderingFor(m).native, m).toEqual([{ at: 0, impact: "heavy" }]);
+    for (const m of ["primary", "recordStart"] as const) expect(renderingFor(m).native, m).toEqual([{ at: 0, impact: "heavy" }]);
     expect(renderingFor("recordStop").native[0]).toEqual({ at: 0, impact: "heavy" });
     for (const m of ["tap", "select", "toggle", "sheetOpen", "sheetSnap", "swipeLand", "detent", "countdownTick", "reelLand", "spin"] as const) {
       expect(renderingFor(m).native, m).toEqual([{ at: 0, impact: "medium" }]);
@@ -323,7 +312,8 @@ describe("the vocabulary (#571, plan 2D)", () => {
       );
     const carried = new Set<string>(["tap"]);
     for (const f of [...walk("app"), ...walk("components")]) {
-      for (const m of readFileSync(f, "utf8").matchAll(/<TapTick moment=(?:"(\w+)"|\{([^}]*)\})/g)) {
+      /* a key carries what it is told is felt under it (components/press/Key.tsx `felt`), or the plain tap */
+      for (const m of readFileSync(f, "utf8").matchAll(/(?:<TapTick moment|\sfelt)=(?:"(\w+)"|\{([^}]*)\})/g)) {
         if (m[1]) carried.add(m[1]);
         // An expression: the moments it can be are the strings after its ? and :.
         for (const g of (m[2] ?? "").matchAll(/[?:]\s*"(\w+)"/g)) carried.add(g[1]);
@@ -340,7 +330,6 @@ describe("the vocabulary (#571, plan 2D)", () => {
     expect(renderingFor("starLand", 2).native).toEqual([{ at: 10, impact: "heavy" }, { at: 96, impact: "heavy" }]);
     expect(renderingFor("starLand", 9).native).toEqual([{ at: 10, impact: "heavy" }, { at: 96, impact: "heavy" }]);
     expect([0, 1, 2].map((k) => renderingFor("starLand", k).vibrate)).toEqual([25, 35, [45, 51, 20]]);
-    expect(renderingFor("lineCross").vibrate).toBe(20);
     expect(spanOf(renderingFor("levelUp"))).toBe(246);
   });
 
@@ -460,7 +449,7 @@ describe("where a moment plays", () => {
       caps = { ...caps, ...c, bundled: ahapPatterns().map((p) => p.name) };
       await warmApp({ ethosPlugin: true });
       expect(nativeHapticsStateForTests(), JSON.stringify(c)).toBe("absent");
-      haptic("pactKept");
+      haptic("ding");
       await vi.advanceTimersByTimeAsync(10);
       await settle();
       expect(ethos).toEqual([]);
@@ -684,21 +673,21 @@ describe("the guard: never two pulses within 60 ms", () => {
     await warmApp({ ethosPlugin: true });
     haptic("streakDay");
     now += 100;
-    haptic("comeback");
+    haptic("newBest");
     await settle();
-    expect(ethos).toEqual(["play:streak-day:2", "play:comeback:2"]);
+    expect(ethos).toEqual(["play:streak-day:2", "play:new-best:2"]);
     device();
     haptic("roundWon");
     now += 50;
-    haptic("recordSet");
+    haptic("levelUp");
     expect(vibrated).toEqual([[0, 6, 20, 80, 35]]);
-    // roundWon's last pulse starts at 106: recordSet waits to 166.
+    // roundWon's last pulse starts at 106: levelUp waits to 166.
     now += 115;
     vi.advanceTimersByTime(115);
     expect(vibrated).toEqual([[0, 6, 20, 80, 35]]);
     now += 1;
     vi.advanceTimersByTime(1);
-    expect(vibrated).toEqual([[0, 6, 20, 80, 35], [0, 6, 35, 45, 20]]);
+    expect(vibrated).toEqual([[0, 6, 20, 80, 35], [0, 6, 20, 60, 20, 60, 20, 60, 50]]);
   });
 
   it("a moment that outranks a tap's echo waits out the guard instead of being lost: Record's press, then the take", () => {
@@ -793,16 +782,6 @@ describe("options", () => {
     expect(vibrated).toEqual([20]);
   });
 
-  it("the Paw's hop is felt only under a person's own touch: never on a landing after Checkout or a page load", () => {
-    device();
-    haptic("hop");
-    expect(vibrated).toEqual([]);
-    markGestureForTests();
-    now += 300;
-    haptic("hop");
-    expect(vibrated).toEqual([[20, 40, 20]]);
-  });
-
   it("times: a stair dragged past three steps is three detents, 50 ms apart on Android and a guard apart in the app", async () => {
     device();
     haptic("detent", { times: 3 });
@@ -818,24 +797,13 @@ describe("options", () => {
     expect(calls.filter((c) => c === "impact:MEDIUM"), JSON.stringify(calls)).toHaveLength(3);
   });
 
-  it("step: a shake grows heavier as the pact fills, the last a double strike", async () => {
-    await warmApp();
-    haptic("pactShake", { step: 0 });
-    now += 200;
-    haptic("pactShake", { step: 1 });
-    now += 200;
-    haptic("pactShake", { step: 2 });
-    await settle();
-    expect(calls).toEqual(["impact:MEDIUM", "impact:HEAVY", "impact:HEAVY"]);
-    await vi.advanceTimersByTimeAsync(80);
-    await settle();
-    expect(calls).toEqual(["impact:MEDIUM", "impact:HEAVY", "impact:HEAVY", "impact:HEAVY"]);
+  it("step: each star is heavier than the last, the third a double strike", () => {
     device();
     for (const step of [0, 1, 2]) {
       now += 300;
-      haptic("pactShake", { step });
+      haptic("starLand", { step });
     }
-    expect(vibrated).toEqual([20, 30, [40, 40, 20]]);
+    expect(vibrated).toEqual([25, 35, [45, 51, 20]]);
   });
 });
 

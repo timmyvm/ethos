@@ -1,87 +1,40 @@
 /**
- * Service worker. The daily loop has to survive a tunnel: the shell and
- * brand assets are cached so the app opens offline, but /api/analyze is
- * never cached: a recording that can't reach the engine should fail
- * honestly rather than return stale numbers.
+ * Service worker. The daily loop has to survive a tunnel: a phone that has
+ * opened Ethos once can open it again with no network and record, from Today,
+ * a lesson, a game or the boss, and what it recorded sends itself later
+ * (lib/rep-outbox.ts). Four screens say so, so it has to be true:
+ * scripts/check-offline.mjs holds it on a real build, lib/sw-shell.test.ts
+ * holds each rule. /api/analyze is never cached: a recording that can't reach
+ * the engine should fail honestly rather than return stale numbers.
  *
- * CACHE is bumped when pages or scripts cached by an earlier build must
- * never run again offline; activate deletes every other cache. v17
- * (#428 review): a page cached before #428 loads its own cached scripts
- * offline, and those still hold the curated word map that answered
- * "things" in "switch things up" with "points, ideas, parts". v19
- * (#487): the stat icons are 3D files now, and a page cached before
- * them draws the line flame; the files themselves are shell below. v20
- * (#503): the fifteen lesson files are re-cut at their old paths (bold
- * 3D objects in the stat icons' family), and a .webp is served
- * cache-first, so a phone holding v19 would keep the glass ones. v21
- * (#508): the shell is lighter. The manifest's icons are fetched by the
- * phone itself at install and never drawn by the app, so they are not
- * pre-cached. v22: the flat set. The stat icons are drawn inline, so the
- * 3D files leave the shell, and each lesson's object is one SVG at a new
- * path (no large or hero cut, so nothing stands in for one offline);
- * v22 empties v21 of every 3D file. v23 (#516 review): the target and
- * the gauge are re-toned to their families' at the same paths, and an
- * .svg is served cache-first, so a phone holding v22 would keep the red.
- * v24: the hourglass's glass is re-toned at its path (the-long-one.svg),
- * so a phone holding v23 would keep the glass that vanished on its disc.
- * v25 (#527): Demos is the elephant at every path the red panda held.
- * v26 (#530): the elephant redrawn flat at the same paths.
- * v27 (#555): the red panda back at every path, his idle clips with him,
- * so a phone holding v26 would keep the elephant.
+ * CACHE goes up when something kept by an earlier build must never be
+ * drawn or run again: activate deletes every other cache. Assets are served
+ * cache-first, so a file changed at its old path (a re-toned .svg, a new
+ * icon) reaches nobody who holds the old one until it does. v29: the new
+ * system. Demos is drawn in code, so none of his pictures are kept any more,
+ * and v29 empties every phone of the furry ones and of the pages, styles and
+ * scripts that drew them.
  * The worker itself registers once the first screen is drawn
  * (components/ServiceWorker.tsx), not beside it.
  */
-const CACHE = "ethos-v28";
+const CACHE = "ethos-v29";
 
+/* The places, the recorder, and what one press from them can do with no network. */
 const SHELL = [
   "/",
   "/games",
   "/history",
   "/you",
-  "/lessons",
-  /* The lesson art is the Lessons page, so it is shell, not extra:
-     each lesson's flat object, one vector of a few KB that every screen
-     draws at every size (scripts/export-flat-icons.mjs). These are the
-     URLs the page actually asks for: a plain <img> at the file's own
-     path rather than next/image, whose /_next/image?url=…&w=… varies
-     per device and could never be pre-cached (#274). */
-  "/lessons/the-landing.svg",
-  "/lessons/inside-or-after.svg",
-  "/lessons/the-long-one.svg",
-  "/lessons/the-cold-open.svg",
-  "/lessons/closed-mouth.svg",
-  "/lessons/the-crutch.svg",
-  "/lessons/finish-it.svg",
-  "/lessons/know-the-landing.svg",
-  "/lessons/or-rather.svg",
-  "/lessons/room-to-land.svg",
-  "/lessons/one-gear-down.svg",
-  "/lessons/change-gear.svg",
-  "/lessons/name-it-once.svg",
-  "/lessons/short-and-concrete.svg",
-  "/lessons/second-pass.svg",
+  "/rep",
   "/boss",
-  "/hostile",
-  "/upload",
+  "/interview",
   "/settings",
-  "/demos.webp",
-  "/demos-speaking.webp",
-  "/demos-listening.webp",
-  "/demos-celebrate.webp",
-  "/demos-practice.webp",
-  "/demos-asleep.webp",
-  "/splash-demos.webp",
-  "/coin/coin.svg",
-  "/coin/coin-stack.svg",
-  "/coin/coin-burst.svg",
-  "/coin/coin-empty.svg",
-  /* Demos's busts (#488): a picture worn as a pose is in Today's corner,
-     the first screen a returning phone opens. New paths, so no CACHE
-     bump; a re-cut keeps its path and moves CACHE. */
-  "/demos-bust/hello.webp",
-  "/demos-bust/speaking.webp",
-  "/demos-bust/clock.webp",
-  "/demos-bust/celebrate.webp",
+  /* Not Hostile Q&A or Upload: neither is anything without the server, and offline
+     their keys in Games are down.
+     Not "/lessons": it only sends people on to Today with the lessons up, and a page
+     kept by way of a redirect is one a browser refuses to open offline. With nothing
+     kept there, offline it is Today. No lesson has a picture of its own to keep: a
+     lesson is drawn as a record (components/record). */
 ];
 
 self.addEventListener("install", (e) => {
@@ -124,6 +77,9 @@ self.addEventListener("activate", (e) => {
  * handler keeps an asset: this origin's build files only, a good answer
  * only, nothing fetched twice. Those files are hashed, so a file kept
  * never goes stale.
+ *
+ * With `ahead` it goes on to the rest of the shell, the recorder first of all:
+ * a phone that has never opened it must be able to in a tunnel.
  */
 self.addEventListener("message", (e) => {
   const data = e.data;
@@ -136,18 +92,106 @@ self.addEventListener("message", (e) => {
     } catch {}
   }
   e.waitUntil(
-    caches.open(CACHE).then((c) =>
-      Promise.all(
-        own.map((href) =>
-          c
-            .match(href)
-            .then((hit) => hit || fetch(href).then((res) => (res.ok ? c.put(href, res) : undefined)))
-            .catch(() => {})
-        )
+    caches
+      .open(CACHE)
+      .then((c) =>
+        Promise.all(
+          own.map((href) =>
+            kept(href)
+              .then((hit) => hit || fetch(href).then((res) => (res.ok ? c.put(href, res) : undefined)))
+              .catch(() => {})
+          )
+        ).then(() => {
+          if (!data.ahead) return undefined;
+          keeping = keeping || keepShell(c, own).finally(() => { keeping = null; });
+          return keeping;
+        })
       )
-    )
+      /* the network went, or there was no room: what is whole is kept, and the next open tries for the rest */
+      .catch(() => {})
   );
 });
+
+/**
+ * What this version has kept at an address. Never asked of every cache: a page becomes this
+ * worker's before what the last one kept has gone, and what is only there is about to be lost.
+ * A build file's name has a hash of what is in it, so that one is the right one whatever its
+ * query (a host can put ?dpl= on them all, new with each deploy).
+ */
+const HASH = /[0-9a-f]{16}/;
+async function kept(url) {
+  const c = await caches.open(CACHE);
+  return (await c.match(url)) || (url.includes("?") && HASH.test(url) ? c.match(url, { ignoreSearch: true }) : undefined);
+}
+
+/** The build files a page is drawn with. A page has them in its tags; a payload, which is a page as the app itself asks for it (?_rsc=), only names its scripts. */
+function drawnWith(text) {
+  const tags = [...text.matchAll(/<(?:script|link)\b[^>]*?\b(?:src|href)="(\/_next\/static\/[^"]+)"[^>]*>/g)].filter((t) => !/nomodule/i.test(t[0]));
+  return [...new Set(tags.length ? tags.map((t) => t[1].replace(/&amp;/g, "&")) : (text.match(/static\/chunks\/[^"\\]+\.js/g) || []).map((f) => `/_next/${f}`))];
+}
+
+/** When the shell was last kept whole, and the run that is on. */
+const KEPT = "/shell-kept";
+const DAY_MS = 86_400_000;
+let keeping = null;
+
+/**
+ * Every page of the shell with all it is drawn with, one after another so that nothing
+ * else waits for them, and at most once a day: the first time that is the recorder's
+ * scripts and little more, and after that only what a deploy has changed.
+ */
+async function keepShell(c, loaded) {
+  const at = await c.match(KEPT);
+  if (at && Math.abs(Date.now() - Number(await at.text())) < DAY_MS) return;
+  const took = [];
+  try {
+    for (const path of ["/rep", ...SHELL.filter((p) => p !== "/rep")]) {
+      const page = await fetch(path);
+      if (!page.ok || page.redirected) throw new Error(path);
+      for (const f of drawnWith(await page.clone().text())) {
+        if (await kept(f)) continue;
+        const got = await fetch(f);
+        if (!got.ok) continue;
+        await c.put(f, got);
+        took.push(f);
+      }
+      await c.put(path, page);
+    }
+  } catch (err) {
+    /* A full phone: what this took is given back, because a recording waiting to be sent needs the room more. */
+    if (err && err.name === "QuotaExceededError") await Promise.all(took.map((f) => c.delete(f)));
+    throw err;
+  }
+  await letGo(c, loaded);
+  await c.put(KEPT, new Response(String(Date.now())));
+}
+
+/** Which build a page or a payload is from, as the framework writes it into each. */
+const buildOf = (text) => (text.match(/\\?"b\\?":\\?"([\w-]{8,})\\?"/) || [])[1];
+
+/**
+ * Every deploy leaves a copy of most of the app behind, so what is from an earlier one
+ * goes: its pages, and then each file that nothing kept mentions. What a page loads late
+ * is in no page, only in the runtime's own list, and a font can be in a stylesheet alone,
+ * so those two are read as well.
+ */
+async function letGo(c, loaded) {
+  const all = (await c.keys()).map((r) => ({ r, url: new URL(r.url) }));
+  const text = async (r) => (await c.match(r)).text();
+  const now = buildOf(await (await c.match("/rep")).text());
+  const said = new Set(loaded.map((u) => (u.match(HASH) || [])[0]));
+  const mark = (t) => { for (const h of t.match(/[0-9a-f]{16}/g) || []) said.add(h); };
+  for (const { r, url } of all) {
+    if (/\.\w+$/.test(url.pathname) || url.pathname === KEPT) continue;
+    const page = await text(r);
+    if (buildOf(page) === now || (!url.search && SHELL.includes(url.pathname))) mark(page);
+    else await c.delete(r);
+  }
+  const files = all.filter(({ url }) => url.pathname.startsWith("/_next/static/") && HASH.test(url.pathname));
+  const named = ({ url }) => said.has(url.pathname.match(HASH)[0]);
+  for (const f of files) if (named(f) && /\/webpack-|\.css$/.test(f.url.pathname)) mark(await text(f.r));
+  for (const f of files) if (!named(f)) await c.delete(f.r);
+}
 
 /**
  * A server-sent reminder (web push). The payload carries the words; the
@@ -159,7 +203,7 @@ self.addEventListener("push", (e) => {
   let payload = {
     title: "Demos saved you a topic",
     body: "About a minute. Demos does the counting.",
-    url: "/rep",
+    url: "/",
   };
   try {
     payload = { ...payload, ...e.data.json() };
@@ -168,7 +212,8 @@ self.addEventListener("push", (e) => {
     self.registration.showNotification(payload.title, {
       body: payload.body,
       icon: "/icon-192.png",
-      badge: "/icon-192.png",
+      // Android's status bar draws the shape of this and none of its colour.
+      badge: "/badge-96.png",
       tag: "ethos-daily",
       data: { url: payload.url },
     })
@@ -176,15 +221,17 @@ self.addEventListener("push", (e) => {
 });
 
 /**
- * A tapped reminder goes straight to the recording screen: the
- * notification exists to start one, so it can't land on a menu.
+ * A tapped reminder goes straight to the recording the server worked out, the
+ * same one the record on Today would start (app/api/push/cron). One that came
+ * with no address opens Today itself, which is one key that starts it: a bare
+ * /rep knows nothing of where anybody has got to.
  */
 self.addEventListener("notificationclick", (e) => {
   e.notification.close();
   // Only ever a page of this app, whatever the payload said.
-  let url = "/rep";
+  let url = "/";
   try {
-    const u = new URL((e.notification.data && e.notification.data.url) || "/rep", self.location.origin);
+    const u = new URL((e.notification.data && e.notification.data.url) || "/", self.location.origin);
     if (u.origin === self.location.origin) url = u.pathname + u.search + u.hash;
   } catch {}
   e.waitUntil(
@@ -231,14 +278,6 @@ self.addEventListener("fetch", (e) => {
    */
   if (url.pathname.startsWith("/pose/")) return;
 
-  /*
-   * Demos's idle clips (#316). A video is fetched in ranges, Safari
-   * refuses a video answered with anything but a real 206, and a cache
-   * cannot store a 206 at all. The browser's HTTP cache serves repeats;
-   * offline, he stands still, which is what the clip falls back to.
-   */
-  if (url.pathname.startsWith("/idle/")) return;
-
   // Network-first for pages so a deploy is picked up immediately;
   // cache-first for static assets.
   const isAsset = /\.(webp|png|svg|woff2?|css|js)$/.test(url.pathname);
@@ -250,7 +289,7 @@ self.addEventListener("fetch", (e) => {
 
   if (isAsset || isSound) {
     e.respondWith(
-      caches.match(e.request).then(
+      kept(e.request.url).then(
         (hit) =>
           hit ||
           fetch(e.request)
@@ -259,7 +298,7 @@ self.addEventListener("fetch", (e) => {
               // served from the cache until the next version.
               if (res.ok) {
                 const copy = res.clone();
-                caches.open(CACHE).then((c) => c.put(e.request, copy));
+                caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
               }
               return res;
             })
@@ -269,24 +308,45 @@ self.addEventListener("fetch", (e) => {
   }
 
   // A page opened with something in its query (a sign-in link's ?email=)
-  // is served and never kept: the cache would hold that address on a
-  // shared phone. Offline it falls back to the page without the query.
-  // Next's own ?_rsc= requests are payloads, kept as before.
-  const keep = !url.search || url.searchParams.has("_rsc");
+  // is served and never kept, nor is its payload (Next's own ?_rsc=): the
+  // cache would hold that address on a shared phone, and a copy of the
+  // recorder for every topic there is. Offline it falls back to the page
+  // without the query.
+  const asked = new URLSearchParams(url.search);
+  asked.delete("_rsc");
+  const keep = !asked.toString();
   e.respondWith(
     fetch(e.request)
       .then((res) => {
         if (res.ok && keep) {
           const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(e.request, copy));
+          caches.open(CACHE).then((c) => c.put(e.request, copy)).catch(() => {});
         }
         return res;
       })
-      .catch(() =>
-        caches
-          .match(e.request)
-          .then((hit) => hit || (keep ? undefined : caches.match(url.pathname)))
-          .then((hit) => hit || caches.match("/"))
-      )
+      .catch(() => offline(e.request, url))
   );
 });
+
+/** A page without its scripts is a picture of one: nothing on it can be pressed. So it is given only when they are here. */
+async function whole(page) {
+  if (!page) return undefined;
+  const files = drawnWith(await page.clone().text()).filter((f) => !f.includes(".woff2"));
+  const here = await Promise.all(files.map(kept));
+  return here.every(Boolean) ? page : undefined;
+}
+
+async function offline(request, url) {
+  const c = await caches.open(CACHE);
+  const same = await whole(await c.match(request));
+  if (same) return same;
+  /* The app, asking for what is behind a press. Told that it failed, it goes to the address
+     itself and is answered below; given Today's page, as it used to be, it went to Today,
+     and held on to that for five minutes after the network was back. */
+  if (request.mode !== "navigate") return Response.error();
+  const page = await whole(await c.match(url.pathname));
+  if (page) return page;
+  if (url.pathname === "/") return (await c.match("/")) || Response.error();
+  /* Nobody kept it, so it is Today, at Today's address. Not where Today itself sends somebody (lib/account-gate.ts): the two would go round for ever. */
+  return /^\/(?:welcome|signin|signup)\b/.test(url.pathname) ? Response.error() : Response.redirect(`${self.location.origin}/`);
+}

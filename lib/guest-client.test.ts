@@ -183,10 +183,10 @@ describe("signing in with the guest login", () => {
   });
 
   it("says the server's line on a refusal, and sets nothing", async () => {
-    answers["/api/guest"] = { status: 401, body: { error: "That email and password don't match. Try again." } };
+    answers["/api/guest"] = { status: 401, body: { error: "That email and password don’t match. Try again." } };
     expect(await signIn("guest@speakethos.com", "nope")).toEqual({
       ok: false,
-      error: "That email and password don't match. Try again.",
+      error: "That email and password don’t match. Try again.",
       field: "password",
     });
     answers["/api/guest"] = { status: 429, body: { error: "Too many tries in a row. Try again in about 40 minutes." } };
@@ -212,7 +212,8 @@ describe("nobody signs up with a reserved address", () => {
   });
 
   it("a guest's email-only save asks for the guest login's password, and that signs in with it", async () => {
-    fake.anonymous = true;
+    /* who it is comes from the session this phone holds (lib/auth.ts createAccount) */
+    fake.session = { access_token: "at-guest", user: { id: "u", is_anonymous: true } };
     expect(await createAccount("guest@speakethos.com", "")).toEqual({ ok: false, existing: true, field: "password" });
     expect(fake.calls).not.toContain("updateUser");
     expect(await signInExisting("guest@speakethos.com", "the phrase")).toEqual({ ok: true, account: "guest" });
@@ -279,7 +280,7 @@ describe("signing out of a guest account", () => {
 
   it("only signs out when the server says the account is not a guest (409), the phone kept", async () => {
     fake.session = guestSession();
-    answers["/api/guest"] = { status: 409, body: { error: "That isn't a guest account, so nothing was deleted." } };
+    answers["/api/guest"] = { status: 409, body: { error: "That isn’t a guest account, so nothing was deleted." } };
     await signOutGuest();
     expect(sent.map((r) => `${r.method} ${r.url}`)).toEqual(["DELETE /api/guest"]);
     expect(fake.calls).toContain("signOut");
@@ -289,7 +290,7 @@ describe("signing out of a guest account", () => {
 
   it("still signs out when the delete does not go through, leaving the account to the sweep", async () => {
     fake.session = guestSession();
-    answers["/api/guest"] = { status: 502, body: { error: "That didn't go through. Try again." } };
+    answers["/api/guest"] = { status: 502, body: { error: "That didn’t go through. Try again." } };
     await signOutGuest();
     expect(fake.calls).toContain("signOut");
     expect([...store.keys()]).toEqual(["sb-supabase-auth-token"]);

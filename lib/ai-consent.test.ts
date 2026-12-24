@@ -30,7 +30,6 @@ const {
   aiConsentMissing,
   askAiConsent,
   deviceConsentHeaders,
-  ensureAiConsent,
   hasAiConsent,
   isAiConsentRefusal,
   markKeptForConsent,
@@ -79,7 +78,10 @@ function signedIn(meta: Record<string, unknown> = {}, fail: { update?: boolean; 
 
 beforeEach(() => {
   h.client = null;
-  vi.stubGlobal("window", { localStorage: memoryStorage(), sessionStorage: memoryStorage() });
+  const [localStorage, sessionStorage] = [memoryStorage(), memoryStorage()];
+  vi.stubGlobal("window", { localStorage, sessionStorage });
+  vi.stubGlobal("localStorage", localStorage);
+  vi.stubGlobal("sessionStorage", sessionStorage);
 });
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -184,27 +186,6 @@ describe("asking", () => {
     off();
     expect(await askAiConsent("hostile")).toBe(false);
     expect(seen).toEqual(["hostile"]);
-  });
-
-  it("ensureAiConsent: held, or not asked for, is yes at once; missing asks, unless told not to", async () => {
-    const asked = vi.fn(async () => true);
-    const off = onAiConsentAsk(asked);
-    signedIn({ [AI_CONSENT_KEY]: { v: AI_CONSENT_VERSION, at: "t" } });
-    vi.stubGlobal("fetch", vi.fn());
-    expect(await ensureAiConsent("hostile")).toBe(true);
-    expect(fetch).not.toHaveBeenCalled();
-
-    signedIn({});
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ required: false, consent: true }))));
-    expect(await ensureAiConsent("hostile")).toBe(true);
-    expect(asked).not.toHaveBeenCalled();
-
-    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ required: true, consent: false }))));
-    expect(await ensureAiConsent("say", { ask: false })).toBe(false);
-    expect(asked).not.toHaveBeenCalled();
-    expect(await ensureAiConsent("say")).toBe(true);
-    expect(asked).toHaveBeenCalledWith("say");
-    off();
   });
 });
 

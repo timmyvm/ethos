@@ -33,9 +33,9 @@ import { TAB_HREFS } from "@/lib/tabs";
  * The swipe between the tabs (Timothy, 11 Nov: "swipe between screens
  * add"; DECISIONS #457).
  *
- * Put a finger on Today, Lessons, Practice, Log or You and pull
- * sideways: the page comes with it 1:1, its neighbour along the bar
- * comes in beside it, and the bar's well slides under the same thumb.
+ * Put a finger on Today, Games, Log or You and pull sideways: the page
+ * comes with it 1:1, its neighbour along the bar comes in beside it, and
+ * the mark under the tabs (`.nav-well`) goes with the same thumb.
  * Let go and the three land together at the speed they were going, on
  * the neighbour if the throw would carry that far and back home if not;
  * past either end of the bar the page gives a little and returns (the
@@ -58,8 +58,7 @@ import { TAB_HREFS } from "@/lib/tabs";
  * with no travel (#443, Apple's tab bar). The two do not disagree: here
  * the page moves because a finger is moving it.
  *
- * And it is the lesson walk's swipe (LessonScreen `useSwipe`), not a
- * second idea of one: pointer events on a page that keeps
+ * It is pointer events on a page that keeps
  * `touch-action: pan-y`, ten pixels to decide the axis, a vertical start
  * left to the scroll, the same rule for go or stay (lib/tab-swipe.ts).
  * Everything moves by transform written straight to the element, never
@@ -103,16 +102,26 @@ function liveX(el: HTMLElement): number {
 }
 
 /** Stop whatever is moving `el` and leave it exactly where it is. */
-function hold(el: HTMLElement | null, keepTransitions = false): number {
+function hold(el: HTMLElement | null): number {
   if (!el) return 0;
   const x = liveX(el);
   el.style.transform = `translateX(${x}px)`;
-  el.getAnimations().forEach((a) => {
-    // The well's press swell is a CSS transition and stays its own.
-    if (keepTransitions && typeof CSSTransition !== "undefined" && a instanceof CSSTransition) return;
-    a.cancel();
-  });
+  el.getAnimations().forEach((a) => a.cancel());
   return x;
+}
+
+/**
+ * The mark under the tabs is the bar's own, and slides by itself when a tab is
+ * tapped (a transition on `.tabs > i`). Under a finger it has to be where the
+ * finger is and not on its way there, so the slide is off while one has it, and
+ * is given back once it is at rest: the style is read in between, or the browser
+ * would slide it to where it already is.
+ */
+function free(well: HTMLElement | null, at?: string) {
+  if (!well) return;
+  if (at !== undefined) well.style.transform = at;
+  void well.offsetWidth;
+  well.style.transition = "";
 }
 
 /** The finger travel that draws a banded page at `shown`: rubberband, read backwards. */
@@ -134,7 +143,7 @@ function scrollsSideways(from: Element, root: Element): boolean {
 /**
  * Eats the one click a drag can end in, and nothing after it: the guard
  * disarms on the next pointerdown, so a swipe that ended in no click
- * never swallows the real tap that follows (LessonScreen's, unchanged).
+ * never swallows the real tap that follows.
  */
 function swallowClick() {
   const disarm = () => {
@@ -235,7 +244,7 @@ export function useTabSwipe(path: string, page: RefObject<HTMLDivElement | null>
       el.style.willChange = "";
     }
     dropPane();
-    if (well && current >= 0) well.style.transform = `translateX(${current * 100}%)`;
+    if (current >= 0) free(well, `translateX(${current * 100}%)`);
   };
 
   /** The landing: the page, the picture and the well, on one spring, at the finger's speed (§5). */
@@ -372,6 +381,8 @@ export function useTabSwipe(path: string, page: RefObject<HTMLDivElement | null>
     flight.current = null;
     // Wherever the app is now, the bar says so itself.
     setSwipeHeading(null);
+    /* A swipe the app moved out from under leaves the mark the bar's again. One that carried the app here has put it where it is. */
+    if (swipeArrival.path !== path) free(document.querySelector<HTMLElement>(".nav-well"));
     if (swipeArrival.path === null) {
       if (shownTab.current !== null) dropPane();
       return;
@@ -522,6 +533,7 @@ export function useTabSwipe(path: string, page: RefObject<HTMLDivElement | null>
           return;
         }
         s.locked = true;
+        if (s.well && !s.reduced) s.well.style.transition = "none";
         // The page starts under the finger, not ten pixels behind it.
         s.x0 += Math.sign(e.clientX - s.x0) * SWIPE_SLOP_PX;
         const f = flight.current;
@@ -534,7 +546,7 @@ export function useTabSwipe(path: string, page: RefObject<HTMLDivElement | null>
           setSwipeHeading(null);
           const at = hold(page.current);
           hold(pane.current);
-          hold(s.well, true);
+          hold(s.well);
           s.x0 -= f.banded ? unband(at, s.w * BAND) : at;
         }
         e.currentTarget.style.userSelect = "none";

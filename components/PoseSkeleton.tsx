@@ -4,22 +4,13 @@ import { useEffect, useRef } from "react";
 import type { PoseFrame, RingState } from "@/lib/presence";
 
 /**
- * Your limbs, drawn over the self-view while you speak.
+ * What is being measured, drawn over the self-view while they talk: the line between
+ * the shoulders is the posture number, the one from the nose is where they looked, the
+ * arms are the gesture rate. A skeleton and not a mesh, so it reads as measurement and
+ * not as a filter.
  *
- * The pose model was already running — MediaPipe's landmarks fed the
- * Presence score and were then thrown away. Drawing them costs one
- * canvas and turns an invisible measurement into something you can watch
- * working, which is the whole argument for the ring being free (§2:
- * feeling seen is what makes the readout worth paying for).
- *
- * Deliberately a SKELETON and not a mesh or a silhouette: it reads as
- * measurement rather than a filter, and it makes the thing being scored
- * legible — the line between your shoulders is the posture number, the
- * one from your nose is the eye line, the arms are the gesture rate.
- *
- * Cream when the ring is clean, stone when it isn't. Amber is spent on
- * the hold counter instead (DECISIONS #127) — the skeleton dimming is
- * one of the three channels that make a nudge unmissable without it.
+ * Cream while nothing slips, stone when something does. The slip is said in words too
+ * (SelfView.tsx).
  */
 
 /** MediaPipe Pose connections, limited to what we actually score. */
@@ -47,12 +38,9 @@ const JOINTS: (keyof PoseFrame)[] = [
 ];
 
 /*
- * These four are the app's only sanctioned literal colours, and the
- * reason is what they're drawn ON: a camera feed, not a surface. The
- * theme doesn't reach a live video frame, so cream lines over your own
- * picture read the same at midnight and at noon — swapping them for
- * theme tokens would draw a dark skeleton over a dark room. Flagged in
- * the Checkpoint 1 audit as a dark-mode bug; it isn't one.
+ * Literal colours, because these are drawn on a camera feed and not on a surface: the
+ * theme does not reach a live picture, and a dark skeleton over a dark room is no
+ * skeleton.
  */
 const OK_STROKE = "rgba(250, 247, 242, 0.92)";
 const OK_JOINT = "#FAF7F2";
@@ -65,18 +53,14 @@ const MIN_VISIBILITY = 0.5;
 export function PoseSkeleton({
   frames,
   ring,
-  mirrored = true,
-  className = "",
 }: {
   /** The sampler's live array. Mutated in place; only the last one draws. */
   frames: PoseFrame[];
   ring: RingState;
-  mirrored?: boolean;
-  className?: string;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const raf = useRef(0);
-  // Read through refs so the draw loop never restarts mid-rep — it runs
+  // Read through refs so the draw loop never restarts mid-recording — it runs
   // for the length of the recording and re-subscribing would drop frames.
   const framesRef = useRef(frames);
   framesRef.current = frames;
@@ -124,7 +108,7 @@ export function PoseSkeleton({
 
       // The video is mirrored so it behaves like a mirror. The skeleton
       // has to match, or your right hand lights up on your left.
-      const px = (x: number) => (mirrored ? 1 - x : x) * width;
+      const px = (x: number) => (1 - x) * width;
       const py = (y: number) => y * height;
       const seen = (p: { visibility?: number } | null): boolean =>
         !!p && (p.visibility === undefined || p.visibility >= MIN_VISIBILITY);
@@ -153,13 +137,13 @@ export function PoseSkeleton({
       cancelAnimationFrame(raf.current);
       observer.disconnect();
     };
-  }, [mirrored]);
+  }, []);
 
   return (
     <canvas
       ref={ref}
       aria-hidden
-      className={`pointer-events-none absolute inset-0 h-full w-full ${className}`}
+      className="pointer-events-none absolute inset-0 h-full w-full"
     />
   );
 }

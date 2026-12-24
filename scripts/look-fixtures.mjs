@@ -465,18 +465,58 @@ export function sayStateRows() {
 }
 
 /**
- * Rows a camera adds to the reps reads (scripts/look-glance.mjs's lesson3:
+ * Rows a camera adds to the reps reads (scripts/look-results.mjs's lesson:
  * the lesson's first two practices, taken earlier today). Empty by
  * default, so every other shot keeps the three weeks it always had.
  */
 export const extraReps = [];
 
 /**
- * Rows a camera puts in the reps table's place (scripts/look-levels.mjs:
+ * Rows a camera puts in the reps table's place (scripts/look-you.mjs:
  * a mix of trait levels and progress the three weeks never reach). Null,
  * the default, keeps the three weeks.
  */
 export const repsMode = { rows: null };
+
+/*
+ * LOOK_LIFE=<n>: somebody who has only ever pressed Talk, `n` recordings in, one or
+ * two a day up to yesterday: the lessons in the order the app gives them, fewer ums
+ * as they go, and the last few with how loud they were (migration 0044). It is the
+ * person Today's record is about (components/home/Today.tsx).
+ *
+ *   LOOK_LIFE=12 node scripts/peek.mjs /
+ *   LOOK_LIFE=12 LOOK_SPOKE=today     one of them earlier today, 31 seconds of it
+ *   LOOK_LIFE=12 LOOK_SPOKE=now       the last one a moment ago
+ *   LOOK_LIFE=12 LOOK_SPOKE=4         nothing for four days
+ */
+const LIFE_ORDER = [
+  ["the-cold-open", "closed-mouth", "the-crutch"], ["the-landing", "inside-or-after", "the-long-one"], ["finish-it", "know-the-landing", "or-rather"],
+  ["room-to-land", "one-gear-down", "change-gear"], ["name-it-once", "short-and-concrete", "second-pass"],
+];
+export function lifeRows(n, spoke = process.env.LOOK_SPOKE ?? "yesterday", now = Date.now()) {
+  /* a camera with a clock of its own is so many whole days from today */
+  const off = Math.round((Date.now() - now) / 86_400_000);
+  let s = 7;
+  const r = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; };
+  /* two on every seventh day, as people do */
+  const agos = []; let ago = /^\d+$/.test(spoke) ? Number(spoke) : spoke === "yesterday" ? 1 : 0;
+  while (agos.length < n) { agos.push(ago); if (agos.length % 7 === 6 && agos.length < n) agos.push(ago); ago++; }
+  return agos.reverse().map((ago, i) => {
+    /* a skill's nine at a time; every time round after the first in another order */
+    const round = Math.floor(i / 45); const at = i % 45; const skill = LIFE_ORDER[(Math.floor(at / 9) * (round % 2 ? 2 : 1) + round) % 5];
+    const secs = i === n - 1 && spoke === "today" ? 31 : Math.round(44 + r() * 36);
+    const ums = Math.max(0, Math.round(8 * Math.exp(-i / 16) + (r() - 0.6) * 2.6));
+    const quiet = []; for (let t = 5 + r() * 6; t < secs - 4; t += 8 + r() * 12) quiet.push({ t: Math.round(t * 10) / 10, len: Math.round((0.9 + r() * 1.7) * 10) / 10, kind: "pre", verdict: "landing" });
+    const when = spoke === "now" && ago === 0 ? new Date(now - 20_000).toISOString() : dayIso(ago + off, 7);
+    const index = Math.round(612 + 240 * (1 - Math.exp(-i / 60)) + (r() - 0.5) * 14);
+    return {
+      ...reps[i % reps.length], id: `life-${i + 1}`, client_id: `look-life-${i + 1}`, lesson_id: `lesson:${skill[Math.floor((at % 9) / 3)]}:${(at % 3) + 1}`, created_at: when, duration_s: secs,
+      filler_count: ums, fillers: Array.from({ length: ums }, () => ({ word: r() < 0.8 ? "um" : "uh", t: Math.round(r() ** 1.4 * secs * 10) / 10 })).sort((a, b) => a.t - b.t), pauses: quiet, ethos_index: i === 0 ? 612 : index,
+      voice: n - i <= 5 ? Array.from({ length: 48 }, (_, k) => { const t = ((k + 0.5) / 48) * secs; return quiet.some((q) => t > q.t && t < q.t + q.len) ? Math.round(r() * 6) : Math.round(38 + 60 * Math.abs(Math.sin(k * 0.9 + i)) * (0.5 + r() * 0.5)); }) : null,
+    };
+  });
+}
+if (process.env.LOOK_LIFE) repsMode.rows = lifeRows(Number(process.env.LOOK_LIFE));
 
 /*
  * Migration 0037 (#511): every reps row answers with `scorable`,
@@ -780,6 +820,12 @@ async function supabase(route) {
       rows = rows.filter((r) => (r.lesson_id ?? "").startsWith("game:"));
     }
   }
+  /* between two dates, both ends in: one gold record's recordings (lib/client-data.ts fetchSaidBetween) */
+  const [since, until] = ["gte.", "lte."].map((op) => url.searchParams.getAll("created_at").find((v) => v.startsWith(op))?.slice(4));
+  if (table === "reps" && since && until) rows = rows.filter((r) => Date.parse(r.created_at) >= Date.parse(since) && Date.parse(r.created_at) <= Date.parse(until));
+  /* and all of them from before one: what came before the newest ninety (fetchRepsBefore) */
+  const before = url.searchParams.get("created_at")?.match(/^lt\.(.+)$/)?.[1];
+  if (table === "reps" && before) rows = rows.filter((r) => Date.parse(r.created_at) < Date.parse(before));
   // PostgREST's order and limit, honoured, so a read for the newest N
   // gets the newest N (fetchReps asks descending and reverses).
   const order = url.searchParams.get("order");
@@ -789,7 +835,9 @@ async function supabase(route) {
     rows = [...rows].sort((a, b) => (a[col] < b[col] ? -sign : a[col] > b[col] ? sign : 0));
   }
   const limit = Number(url.searchParams.get("limit"));
-  if (limit > 0) rows = rows.slice(0, limit);
+  /* and its offset: a read of everything goes a thousand at a time (lib/client-data.ts readAll) */
+  const from = Number(url.searchParams.get("offset")) || 0;
+  if (limit > 0) rows = rows.slice(from, from + limit);
   if (table === "reps") rows = rows.map(schema0037.applied ? withSubstance : withoutSubstance);
   const id = url.searchParams.get("id");
   /* PostgREST's in.(…) on ids (Say it better reads a few recordings' timed words). */
@@ -826,21 +874,21 @@ export async function billingApiRoute(route) {
     const mode = billingMode.checkout;
     if (mode === "slow") {
       await new Promise((r) => setTimeout(r, 15000));
-      return answer({ error: "Checkout didn't open, and nothing was charged. Try again in a minute." }, 502).catch(() => {});
+      return answer({ error: "Checkout didn’t open, and nothing was charged. Try again in a minute." }, 502).catch(() => {});
     }
-    if (mode === "account") return answer({ error: "Premium needs an account. Make one and everything you've practised stays.", needsAccount: true }, 403);
-    if (mode === "error") return answer({ error: "Checkout didn't open, and nothing was charged. Try again in a minute." }, 502);
+    if (mode === "account") return answer({ error: "Premium needs an account. Make one and everything you’ve practised stays.", needsAccount: true }, 403);
+    if (mode === "error") return answer({ error: "Checkout didn’t open, and nothing was charged. Try again in a minute." }, 502);
     if (mode === "manage") return answer({ manage: true });
     return answer({ url: "https://checkout.stripe.test/c/pay/cs_look" });
   }
   if (name === "portal") return answer({ url: "https://billing.stripe.test/p/session/look" });
   if (name === "sync") {
-    if (billingMode.sync === "fail") return answer({ error: "Your plan didn't load. Try again in a minute." }, 502);
+    if (billingMode.sync === "fail") return answer({ error: "Your plan didn’t load. Try again in a minute." }, 502);
     return answer({ billing: plan.billing, premium: plan.premium });
   }
   if (name === "cancel" || name === "resume") {
     const row = plan.billing;
-    if (!row) return answer({ error: "There's no plan on this account." }, 404);
+    if (!row) return answer({ error: "There’s no plan on this account." }, 404);
     const ending = name === "cancel";
     // As lib/billing.ts cancelPlan: a declined plan ends now, Premium with it.
     if (ending && (row.status === "past_due" || row.status === "unpaid")) {

@@ -1,7 +1,11 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { backFrom, fromParam, withFrom } from "./back-from";
-import { introHref } from "./path";
+
+vi.mock("next/navigation", () => ({
+  redirect: (to: string) => { throw new Error(`to ${to}`); },
+  notFound: () => { throw new Error("nowhere"); },
+}));
 
 /**
  * D18: a back control names its parent. The two screens more than one
@@ -30,25 +34,20 @@ describe("a back names the screen it returns to", () => {
     expect(withFrom("/practice/pace", undefined)).toBe("/practice/pace");
   });
 
-  it("the doors into the teaching screen say who opened it", () => {
-    expect(introHref("filler", [], "f2", "log")).toBe("/lesson/filler?lesson=f2&from=log");
-    expect(readFileSync("app/page.tsx", "utf8")).toMatch(/introHref\([^)]*"today"\)/);
-    expect(readFileSync("app/welcome/page.tsx", "utf8")).toMatch(/introHref\([^)]*"today"\)/);
+  /* A lesson and a skill are opened by a link, a reminder, the command menu, a
+     recording and You: back is wherever that was, and otherwise the tab that has them. */
+  it("a lesson and a skill go back to whoever opened them", () => {
+    expect(readFileSync("components/lessons/OneLesson.tsx", "utf8")).toContain('back={backFrom(from, "lessons")}');
+    expect(readFileSync("components/lessons/SkillWalk.tsx", "utf8")).toContain('const parent = backFrom(from, "today");');
   });
 
-  it("an inner step's back names a title the walk really shows", () => {
-    const src = readFileSync("app/practice/[trait]/page.tsx", "utf8");
-    const block = src.slice(src.indexOf("const STEP_TITLE"), src.indexOf("export default"));
-    for (const [, title] of block.matchAll(/=> "([^"]+)"/g)) {
-      expect(src, title).toContain(`title="${title}"`);
-    }
-  });
-
-  it("no back in the trait page or the teaching screen says Back", () => {
-    for (const f of ["app/practice/[trait]/page.tsx", "app/lesson/[unit]/page.tsx"]) {
-      const src = readFileSync(f, "utf8");
-      expect(src, f).toMatch(/\bbackLabel\b/);
-      expect(src, f).not.toMatch(/backLabel="Back"/);
-    }
+  it("the old address of a unit goes to its skill's first lesson, and still says who opened it", async () => {
+    const { default: Unit } = await import("@/app/lesson/[unit]/page");
+    const goes = (unit: string, from?: string) => Unit({ params: Promise.resolve({ unit }), searchParams: Promise.resolve({ from }) } as Parameters<typeof Unit>[0]).then(() => null, (e: Error) => e.message);
+    expect(await goes("filler")).toBe("to /lessons/the-cold-open");
+    expect(await goes("filler", "log")).toBe("to /lessons/the-cold-open?from=log");
+    expect(await goes("pause")).toBe("to /lessons/the-landing");
+    expect(await goes("pace")).toBe("to /lessons/room-to-land");
+    for (const gone of ["boss", "structure", "nothing"]) expect(await goes(gone), gone).toBe("nowhere");
   });
 });

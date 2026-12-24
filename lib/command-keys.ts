@@ -26,6 +26,8 @@ export const HELD_SCREENS = [
   "/practice",
   "/workbench",
   "/hostile",
+  /* The practice interview: he talks, and they answer out loud. */
+  "/interview",
   "/calibrate",
   "/welcome",
   "/tester",
@@ -34,6 +36,8 @@ export const HELD_SCREENS = [
   "/privacy",
   "/terms",
   "/boss",
+  /* A flow since the redesign: one file, and then what it came to. */
+  "/upload",
   "/signup",
   "/signin",
   "/auth",
@@ -45,7 +49,7 @@ export function commandsAllowed(path: string): boolean {
   return !HELD_SCREENS.some((s) => path === s || path.startsWith(`${s}/`));
 }
 
-/** The tab a bare digit opens: "1" to "5", in the bar's order (the menu prints the same keys). */
+/** The tab a bare digit opens: "1" to "4", in the bar's order (the menu prints the same keys). */
 export function tabForKey(key: string): string | null {
   if (!/^[1-9]$/.test(key)) return null;
   return TAB_HREFS[Number(key) - 1] ?? null;

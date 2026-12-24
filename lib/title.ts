@@ -1,15 +1,14 @@
 /**
  * A title takes no full stop (#454, COPY-RULES.md).
  *
- * A heading, a card's title, an error's title and a sheet's headline are
+ * A heading, an error's title and a sheet's headline are
  * names for what is under them, and a name is not a sentence. One that
  * holds two sentences keeps both stops, because the first needs the
  * second ("22 days of numbers. Keep all of them."). What Demos says is
  * speech and keeps its stop wherever he says it.
  *
- * Some lines are both: the plan's headline is said by Demos in the
- * introduction ("Hold the room.") and stands as the road card's title on
- * You. The line is written as speech, and the title is cut from it here.
+ * Some lines are both: said by Demos in one place and a title in another.
+ * The line is written as speech, and the title is cut from it here.
  */
 export function asTitle(line: string): string {
   const text = line.trim();

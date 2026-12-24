@@ -31,7 +31,7 @@ export interface ActiveInput {
   /** Every testers row, stopped ones included: they keep the numbering stable. */
   testers: { user_id: string; created_at: string; stopped_at: string | null; carried_from?: string[] | null }[];
   /**
-   * reps: who and when, and each take's numbers for the outcome classes
+   * recordings: who and when, and each take's numbers for the outcome classes
    * (#540): its score, stars, length, fillers' words and times, pauses'
    * kinds and restarts. Never its words or audio.
    */
@@ -40,7 +40,7 @@ export interface ActiveInput {
   events: { user_id: string; at: string }[];
   /** push_subscriptions: whose reminders are on, at what hour, in which zone. */
   pushes: { user_id: string; reminder_hour: number | null; tz: string | null; created_at: string }[];
-  /** streak_freezes: the days a freeze held, so the streak is the one their flame shows. */
+  /** streak_freezes: the days a day off covered, so their days in a row are the ones they see. */
   freezes: { user_id: string; used_on: string }[];
   /** The founder reading the page: their own row says "You" and stays out of the totals. */
   viewerId: string | null;

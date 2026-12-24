@@ -29,7 +29,6 @@ import * as Kit from "./sound";
 import { resetAudioSessionForTests, setAudioSession } from "./audio-session";
 import { NO_VARIATION, RECIPES, VARIATION_LIMITS, VOICES, recipe, type Cue, type Variation } from "./sound-recipes";
 import { SAMPLES } from "./sound-samples";
-import { claimXpTicks } from "./use-sound-cues";
 import { installSoundUnlock, loadKit, resetSoundUnlockForTests } from "../components/SoundUnlock";
 
 /**
@@ -542,32 +541,6 @@ describe("silenceAll: everything off at Record's press (plan 5.1)", () => {
   });
 });
 
-describe("XP today's ticks on You", () => {
-  it("are owed once per rise this phone has heard, and only when a sound could play", () => {
-    store.set("ethos.xp.heard", JSON.stringify({ day: "2026-11-18", xp: 10 }));
-    expect(claimXpTicks(30, "2026-11-18")).toBe(false); // no tap yet: still owed
-    unlockSound();
-    expect(claimXpTicks(30, "2026-11-18")).toBe(true);
-    expect(claimXpTicks(30, "2026-11-18")).toBe(false);
-    expect(claimXpTicks(40, "2026-11-18")).toBe(true);
-    soundOff();
-    expect(claimXpTicks(50, "2026-11-18")).toBe(false);
-  });
-
-  /* Plan.md section 4: an empty store seeds silently (the first visit
-     after deploy, cleared storage, the app's first launch). */
-  it("say nothing on an empty store, and seed it with today's number", () => {
-    unlockSound();
-    expect(claimXpTicks(30, "2026-11-18")).toBe(false);
-    expect(JSON.parse(store.get("ethos.xp.heard")!)).toEqual({ day: "2026-11-18", xp: 30 });
-    expect(claimXpTicks(30, "2026-11-18")).toBe(false);
-    expect(claimXpTicks(35, "2026-11-18")).toBe(true);
-    store.set("ethos.xp.heard", "not json");
-    expect(claimXpTicks(50, "2026-11-18")).toBe(false);
-    expect(JSON.parse(store.get("ethos.xp.heard")!)).toEqual({ day: "2026-11-18", xp: 50 });
-  });
-});
-
 /* ------------------------------------------------------------------ */
 /* The YAY wave's player (plan.md 5.2, WP2; tests 5.5)                 */
 /* ------------------------------------------------------------------ */
@@ -856,7 +829,7 @@ describe("silenceAll calls off what waits for good, and the level comes back wit
     const out = (c.of("gain") as unknown as { gain: Param; outs: unknown[] }[]).find((g) => g.outs[0] === shaper)!;
     silenceAll();
     const late = playSound("star-3", { delayS: 1.2 })!;
-    const early = playSound("line", { delayS: 0.4 })!;
+    const early = playSound("star-1", { delayS: 0.4 })!;
     expect(early.startsAt).toBeLessThan(late.startsAt);
     const backs = out.gain.calls.filter((k) => k[0] === "set" && k[1] === MASTER_OUT);
     expect(backs.at(-1)![2]).toBeCloseTo(early.startsAt, 9);

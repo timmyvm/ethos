@@ -1,49 +1,59 @@
 /**
  * Ethos is for 16 and up (#561).
  *
- * The introduction's age question offers "Under 16" beside the bands, a
- * neutral age screen: nothing on it hints which answer gets in. Picking
- * it and tapping Next ends the walk on the stop screen, and this device
- * remembers, so going back and picking an older band does not reopen
- * it, and the sign-up form refuses too (components/AuthForm.tsx). That
- * is the FTC's own advice for an age screen, and the reason the answer
- * is kept on the device rather than only in the walk's state.
+ * The first run's age question offers "Under 16" beside the bands, a
+ * neutral age screen: nothing on it hints which answer gets in, and
+ * there is no way past it without one. Picking it and pressing Continue
+ * ends the walk on the stop screen, and this device remembers, so going
+ * back and picking an older band does not reopen it, the sign-up form
+ * refuses too (components/AuthForm.tsx), and so does every screen that
+ * could record (lib/account-gate.ts). That is the FTC's own advice for
+ * an age screen, and the reason the answer is kept on the device rather
+ * than only in the walk's state.
  *
- * Nothing about the person is stored on the server: the stop comes
- * before any account, and "Under 16" is never an age band
- * (content/portfolio.ts AGE_BANDS, the onboarding table's check), so
- * it can never reach the database.
+ * It is asked before the first recording, which since December comes
+ * before the account, so this is the only thing between somebody under
+ * 16 and the microphone. Nothing about them is stored on the server, and
+ * what they had already answered goes from the phone with it
+ * (lib/answers.ts `forgetWalk`). "Under 16" is never an age band
+ * (content/portfolio.ts AGE_BANDS, the onboarding table's check), so it
+ * can never reach the database.
  */
+
+import { phoneStore } from "./store";
 
 export const MIN_AGE = 16;
 
 /** The neutral row on the age question, above the bands. */
 export const AGE_FLOOR = { id: "u16", label: `Under ${MIN_AGE}` } as const;
 
+/**
+ * The bands, every one of them 16 and over (content/portfolio.ts AGE_BANDS,
+ * held equal by lib/age-gate.test.ts). Spelt here because the account gate asks
+ * on every page, and must not carry the whole answers table to do it.
+ */
+const OF_AGE: readonly unknown[] = ["u18", "18_24", "25_34", "35_plus"];
+/** An age was given, and it is 16 or over. */
+export const isOfAge = (band: unknown): boolean => OF_AGE.includes(band);
+
 /** The stop screen, in Demos's voice: consoling, never a scolding. */
 export const AGE_STOP = {
   title: `Ethos is for ${MIN_AGE} and up`,
-  line: `Come back when you're ${MIN_AGE}. I'll save your seat.`,
+  line: `Come back when you’re ${MIN_AGE}. I’ll save your seat.`,
   /** The one tap: somewhere to read, since there is nothing to do here. */
   action: "About Ethos",
 } as const;
 
-const KEY = "ethos.under16";
+/** This device has answered "Under 16". The head script reads it before paint (lib/walk-boot.ts). */
+export const UNDER_AGE_KEY = "ethos.under16";
 
-/** True once this device has answered "Under 16". Storage may be blocked. */
-export function readUnderAge(): boolean {
-  try {
-    return window.localStorage.getItem(KEY) === "1";
-  } catch {
-    return false;
-  }
-}
+/** True once this device has answered "Under 16". */
+export const readUnderAge = (): boolean => phoneStore.getItem(UNDER_AGE_KEY) === "1";
 
-/** Remember the answer, so the walk and the sign-up both stay shut. */
-export function markUnderAge(): void {
-  try {
-    window.localStorage.setItem(KEY, "1");
-  } catch {
-    /* A blocked store: the walk's own state still stops this visit. */
-  }
-}
+/** On DELETE /api/account when it is the stop that asks (lib/age-stop.ts), and not the person. */
+export const ONLY_IF_NEW = "x-ethos-only-if-new";
+/** And where a guest's own session is what asks, for what they left on a phone (lib/bring.ts `letGo`): they may have made an account since, and nobody asked for that to go. */
+export const ONLY_IF_GUEST = "x-ethos-only-if-guest";
+
+/** Remember the answer, so the walk, the sign-up and the recorder all stay shut. */
+export const markUnderAge = (): void => phoneStore.setItem(UNDER_AGE_KEY, "1");

@@ -1,0 +1,185 @@
+/**
+ * Every sheet there is, opened where a person opens it (components/ui/Overlay.tsx).
+ * A word pressed in what he heard once opened inside the card it was in: nothing went
+ * dim, and its name was up under the notch. So each of them is opened, and held to
+ * what is true of any sheet:
+ *
+ *   over      the dim is the size of the window, and so is what a finger can press on
+ *             to put it away; the sheet stands on the bottom edge and is inside the phone
+ *   apart     it is in the body and not in the page, so nothing it was opened from can
+ *             hold it, and all that is behind it is out of reach
+ *   in, out   the keyboard is in it; Escape puts it away, and the page is as it was:
+ *             in reach, free to scroll, and the keyboard back on what opened it
+ *
+ *   node scripts/check-every-sheet.mjs                    all of them at 393x852
+ *   node scripts/check-every-sheet.mjs word leave         these (the start of a name)
+ *   node scripts/check-every-sheet.mjs --size 320x568 --theme dark --dir /tmp/x     and photographed
+ *   node scripts/check-every-sheet.mjs --list
+ *
+ * lib/every-sheet.test.ts holds that no sheet in the app is missing from DOORS. All of
+ * them take two minutes: name some while anybody else is on the machine.
+ */
+import { mkdirSync } from "node:fs";
+import { pathToFileURL } from "node:url";
+import * as F from "./look-fixtures.mjs";
+import { LAUNCH, open, phone, playwright, sleep } from "./phone.mjs";
+import { awake, quietly, seeded, waiting } from "./today-kit.mjs";
+
+const guest = { ...F.session.user, email: "guest-u1@guest.speakethos.com", app_metadata: { provider: "email", providers: ["email"], guest_login: true } };
+const nobody = { ...F.session.user, email: "", is_anonymous: true };
+const signedInAs = (user) => { const token = JSON.stringify({ ...F.session, user }); return { "sb-supabase-auth-token": token, "sb-supabase.local-auth-token": token }; };
+const YES = { user_metadata: { ai_consent: { v: 1, at: "2026-12-01T00:00:00Z" } } };
+const walked = JSON.stringify({ answers: { name: "Sam", ageBand: "18_24", goal: "sharper", pains: ["fillers"], level: "some" }, step: 14, done: true, start: "easy", synced: false, walk: 4 });
+const KEPT = { ...F.reps.at(-1), ...{ id: "s-kept", client_id: "s-kept", lesson_id: "lesson:the-landing:2", transcript: F.analyzeBody.transcript, words: F.analyzeBody.words, fillers: F.analyzeBody.metrics.fillers, pauses: F.analyzeBody.metrics.pauses, audio_path: null } };
+
+/** a key hears nothing for its first third of a second (components/press/still.ts) */
+const touch = async (el, ms = 0) => { await el.waitFor({ timeout: 25_000 }); await sleep(500 + ms); await el.click({ timeout: 8000 }); };
+const press = (selector, ms = 0) => (page) => touch(page.locator(selector).first(), ms);
+/** by what it is called, which is not always what it says */
+const named = (name) => (page) => touch(page.getByRole("button", { name }).first());
+const START = "[data-record=start]", STOP = "[data-record=stop]";
+const talk = async (page, ms) => { for (let k = 0; k < 9 && !(await page.$(STOP)); k++) { await page.evaluate((s) => document.querySelector(s)?.click(), START); await sleep(900); } await sleep(ms); };
+/** a recording made, stopped and scored, with its key up */
+const scored = async (page) => { await page.waitForSelector(START, { timeout: 25_000 }); await talk(page, 2600); await page.evaluate((s) => document.querySelector(s).click(), STOP); await page.waitForSelector("[data-results]", { timeout: 30_000 }); };
+const whole = async (page) => { await page.mouse.click(200, 14); await page.waitForFunction(() => { const k = document.querySelector(".flow .shelf .key"); return k && k.getAttribute("aria-disabled") !== "true"; }, null, { timeout: 15_000 }); await sleep(700); };
+const onward = async (page) => { await page.locator(".flow .shelf .key").first().click(); await page.waitForSelector("[data-heard]", { timeout: 9000 }); await sleep(600); await whole(page); };
+const WORD = ".words .tw[data-word-key=mistake]";
+const words = (context) => context.route("**/api/words", (r) => r.fulfill(F.json({ v: 2, verdict: "swap", replaces: "mistake", alternatives: ["slip", "trap", "wrong turn"], note: "", source: "model" })));
+const analysed = (body = F.analyzeBody) => (context) => context.route("**/api/analyze", async (r) => { await sleep(400); await r.fulfill(F.json({ ...body, repId: "rep-live" })); });
+const asksForAYes = (context) => context.route("**/api/ai-consent*", (r) => r.fulfill(F.json({ required: true, consent: false, version: 1 })));
+
+/** The one piece of the app that says this never comes, as when the signal goes or a deploy takes the file away. */
+const without = (context, says) => context.route("**/_next/static/chunks/**", async (r) => { const got = await r.fetch().catch(() => null); if (!got || (await got.text()).includes(says)) return r.abort().catch(() => {}); return r.fulfill({ response: got }).catch(() => {}); });
+
+/** One row a sheet: the file that draws it, where it is opened from, what makes it so, and what a finger does. `by` opens itself, so there is nothing to give the keyboard back to. */
+export const DOORS = {
+  "lessons": { file: "components/home/LessonsSheet.tsx", at: "/", rows: () => F.lifeRows(12), go: press(".up-next") },
+  "gold": { file: "components/home/ShelfSheet.tsx", at: "/", rows: () => F.lifeRows(82), go: async (page) => { await page.locator("button.rc-gold").waitFor({ timeout: 25_000 }); await sleep(500); await page.evaluate(() => { const b = document.querySelector("button.rc-gold"); b.focus(); b.click(); }); } },
+  "test": { file: "components/home/Today.tsx", at: "/", rows: () => F.lifeRows(5), clock: () => new Date("2026-11-05T01:00:00Z"), tester: true, set: { "ethos.tester": "1" }, go: press("[data-row=test]") },
+  "consent": { file: "components/AiConsentGate.tsx", at: "/", seed: waiting, context: asksForAYes, set: { "ethos.aiConsent": "" }, rows: () => F.lifeRows(12), go: async (page) => { await page.locator("[data-row=waiting]").waitFor({ timeout: 25_000 }); await press(".today-foot .key")(page); } },
+  "every-number": { file: "components/result/Every.tsx", at: "/rep?lesson=the-cold-open&q=1", context: analysed(), go: async (page) => { await scored(page); await whole(page); await press("[data-glance-door]")(page); } },
+  "word-in-every-number": { file: "components/WordSheet.tsx", at: "/rep?lesson=the-cold-open&q=1", context: async (c) => { await analysed()(c); await words(c); }, over: 2, go: async (page) => { await DOORS["every-number"].go(page); await sleep(900); await page.locator(`[data-look=every-number] ${WORD}`).first().scrollIntoViewIfNeeded(); await press(`[data-look=every-number] ${WORD}`)(page); } },
+  "word-in-what-he-heard": { file: "components/WordSheet.tsx", at: "/rep?lesson=the-cold-open&q=1", context: async (c) => { await analysed()(c); await words(c); }, go: async (page) => { await scored(page); await whole(page); await onward(page); await press("[data-heard] .words .tw")(page); } },
+  "word-in-a-stored-one": { file: "components/WordSheet.tsx", at: "/rep/s-kept", extra: () => [KEPT], context: words, go: async (page) => { await page.locator(WORD).first().scrollIntoViewIfNeeded({ timeout: 25_000 }); await press(WORD)(page); } },
+  "support": { file: "components/SupportSheet.tsx", at: "/rep?lesson=the-cold-open&q=1", context: analysed({ ...F.analyzeBody, transcript: "Some days I want to kill myself and I do not know who to tell about it, so I talk to my phone in the car instead and then I go in." }), by: true, go: scored },
+  "leave": { file: "components/rep/LeaveSheet.tsx", at: "/rep?lesson=the-cold-open&q=1", go: async (page) => { await page.waitForSelector(START, { timeout: 25_000 }); await talk(page, 5200); await press('main button[aria-label="Leave"]')(page); } },
+  "level": { file: "components/rep/LevelKey.tsx", at: "/rep?game=qa&level=2", games: true, go: press("main [data-level]") },
+  "topic": { file: "components/games/TopicSheet.tsx", at: "/boss", plan: "code", go: named("Pick your own") },
+  "premium": { file: "components/premium/PremiumSheet.tsx", at: "/you", go: press("[data-look=premium-door]") },
+  "never-came": { file: "components/ui/Late.tsx", at: "/you", context: (context) => without(context, "paywall-app-line"), go: press("[data-look=premium-door]") },
+  "youre-in": { file: "components/premium/Moments.tsx", at: "/you?checkout=done", plan: "month1", by: true, go: () => {} },
+  "price-dropped": { file: "components/premium/Moments.tsx", at: "/you", plan: "drop4", set: { "ethos.ladder.seen": "3" }, by: true, go: () => {} },
+  "plan": { file: "components/premium/PlanPages.tsx", at: "/you", plan: "active3", go: press("[data-look=plan-card]") },
+  "have": { file: "components/premium/PremiumHave.tsx", at: "/you", plan: "code", go: press("[data-look=premium-explore]") },
+  "name": { file: "components/you/Who.tsx", at: "/you", go: press("[data-look=you-name]") },
+  "picture": { file: "components/picture/PictureChoices.tsx", at: "/you", go: press("[data-look=avatar]") },
+  "skill": { file: "components/you/Five.tsx", at: "/you", go: press("[data-skill=pause]") },
+  "earned": { file: "components/you/Earned.tsx", at: "/you", go: async (page) => { await page.locator("[data-badge]").first().scrollIntoViewIfNeeded({ timeout: 25_000 }); await press("[data-badge]")(page); } },
+  "level-up": { file: "components/you/LevelUp.tsx", at: "/you", set: { "ethos.level.heard": "6" }, by: true, go: () => {} },
+  "buy": { file: "components/shop/Thing.tsx", at: "/shop", go: press("[data-item=pose_workout] .key") },
+  "phrase": { file: "components/say/SwapSheet.tsx", at: "/say", say: true, go: press("[data-say-list] button.go-row") },
+  "keep-it": { file: "components/account/KeepIt.tsx", at: "/welcome/name?next=%2F", rows: () => [], set: { ...signedInAs(nobody), "ethos.onboarding": walked, "ethos.first.scored": "2026-12-01T00:00:00Z" }, go: press(".flow .shelf .key", 700) },
+  "withdraw": { file: "app/settings/data/page.tsx", at: "/settings/data", set: signedInAs({ ...F.session.user, ...YES }), user: YES, go: named("Withdraw") },
+  "wipe": { file: "app/settings/data/page.tsx", at: "/settings/data", go: named("Delete my recordings") },
+  "delete": { file: "app/settings/data/page.tsx", at: "/settings/data", go: named("Delete my account") },
+  "everywhere": { file: "app/settings/account/page.tsx", at: "/settings/account", go: named("Sign out of all devices") },
+  "guest-out": { file: "components/settings/GuestSignOut.tsx", at: "/settings/account", set: signedInAs(guest), user: guest, go: named(/^Sign out/) },
+  "was-this-you": { file: "components/auth/FromBefore.tsx", at: "/", set: { "ethos.bring": JSON.stringify([{ id: "guest-before", access: "a", refresh: "r", to: F.session.user.id, sure: false }]) }, by: true, go: () => {} },
+  "stop-testing": { file: "app/tester/page.tsx", at: "/tester?from=settings", tester: true, set: { "ethos.tester": "1" }, go: named("Stop testing") },
+  "search": { file: "components/CommandSheet.tsx", at: "/", desk: true, go: async (page) => { await page.locator("nav.tabs").waitFor(); await sleep(900); await page.keyboard.press("Control+k"); } },
+};
+
+/** Somebody at one of these doors, with it open. `look` is what a phone is like. */
+export async function through(browser, name, look = {}) {
+  const d = DOORS[name];
+  F.repsMode.rows = d.rows?.() ?? null; F.extraReps.length = 0; F.extraReps.push(...(d.extra?.() ?? []));
+  F.testerMode.tester = !!d.tester; F.gamesMode.on = !!d.games; Object.assign(F.sayMode, { on: !!d.say, dry: false, empty: false });
+  F.savedWordsMode.rows = d.say ? F.SAY_SAVED.map((r) => ({ ...r })) : [];
+  const got = await phone(browser, { ...look, desk: !!d.desk, ...(d.desk ? { w: 1180, h: 800 } : null), set: d.set ?? {} });
+  const { context, page } = got;
+  if (d.plan) F.resetPlan(d.plan);
+  if (d.user) await context.route("http://supabase.local/auth/v1/user*", (r) => (r.request().method() === "GET" ? r.fulfill(F.json({ ...F.session.user, ...d.user })) : r.fallback()));
+  await d.context?.(context);
+  if (d.clock) await page.clock.install({ time: d.clock() });
+  if (d.seed) await seeded(page, d.seed);
+  await open(page, d.at, []);
+  await awake(page);
+  await d.go(page, context);
+  await page.waitForFunction((n) => document.querySelectorAll("[role=dialog] .sheet-panel").length >= n, d.over ?? 1, { timeout: 25_000 });
+  await sleep(1100);
+  return got;
+}
+
+/** The top one, and all that is behind it. */
+const read = (page) => page.evaluate(() => {
+  const all = [...document.querySelectorAll(".sheet-scrim")]; const scrim = all.at(-1); const panel = scrim.querySelector(".sheet-panel");
+  const box = (el) => { const r = el.getBoundingClientRect(); return [r.left, r.top, r.width, r.height].map(Math.round); };
+  const dim = getComputedStyle(scrim, "::before");
+  const lies = (x, y) => scrim.contains(document.elementFromPoint(x, y));
+  const p = panel.getBoundingClientRect();
+  return {
+    name: scrim.getAttribute("aria-label"), many: all.length, window: [0, 0, innerWidth, innerHeight], scrim: box(scrim), panel: box(panel),
+    dim: Number(dim.backgroundColor.match(/[\d.]+/g)?.[3] ?? 0) * Number(dim.opacity),
+    corners: lies(2, 2) && lies(innerWidth - 2, 2) && lies(2, innerHeight - 2) && lies(innerWidth - 2, innerHeight - 2) && lies(innerWidth / 2, Math.max(1, p.top - 3)),
+    inside: p.top >= -0.5 && Math.abs(p.bottom - innerHeight) < 1.5 && p.left >= -0.5 && p.right <= innerWidth + 0.5,
+    parent: scrim.parentElement.tagName, reach: [...document.body.children].filter((el) => el !== scrim && !el.hasAttribute("inert") && !/^(SCRIPT|STYLE|NEXTJS-PORTAL|LINK|TEMPLATE)$/.test(el.tagName) && el.querySelector("a[href],button,input")).map((el) => `${el.tagName.toLowerCase()}.${String(el.className).slice(0, 30)}`),
+    on: panel.contains(document.activeElement),
+  };
+});
+
+async function check(browser, name, look, dir, ok) {
+  const d = DOORS[name];
+  const { context, page, said } = await through(browser, name, look);
+  const s = await read(page);
+  const at = `${name}${look.w && !d.desk ? ` ${look.w}x${look.h}` : ""}`;
+  if (dir) await page.screenshot({ path: `${dir}sheet-${name}-${look.w}x${look.h}-${look.theme}.png` });
+  ok(`${at}: the dim is the window`, String(s.scrim) === String(s.window) && s.dim >= 0.35 && s.corners, `"${s.name}" ${s.scrim} in ${s.window}, dim ${s.dim}, corners ${s.corners}`);
+  ok(`${at}: it stands on the bottom edge, inside the phone`, s.inside, `${s.panel} in ${s.window}`);
+  ok(`${at}: it is in the body, and what is behind it is out of reach`, s.parent === "BODY" && !s.reach.length, `in ${s.parent}; still in reach: ${s.reach.join(", ") || "nothing"}`);
+  ok(`${at}: the keyboard is in it`, s.on);
+  /* one Escape is one sheet, and the one under it can be used again */
+  for (let left = s.many - 1; left >= 0; left--) {
+    await page.keyboard.press("Escape");
+    const gone = await page.waitForFunction((n) => document.querySelectorAll(".sheet-scrim").length <= n, left, { timeout: 3000 }).then(() => true, () => false);
+    await sleep(250);
+    const now = await page.evaluate(() => {
+      const top = [...document.querySelectorAll(".sheet-scrim")].at(-1) ?? null; const e = document.activeElement; const on = e && e !== document.body ? (e.getAttribute("aria-label") ?? e.textContent ?? "").trim().slice(0, 40) || e.tagName : null;
+      return { sheets: document.querySelectorAll(".sheet-scrim").length, inert: document.querySelectorAll("body > [inert]").length, top: !top?.hasAttribute("inert"), locked: document.body.style.overflow === "hidden", on, inTop: !top || top.contains(e) };
+    });
+    ok(`${at}: Escape puts ${left ? "only the top one" : "it"} away`, gone && now.sheets === left, JSON.stringify(now));
+    ok(`${at}: and what is under it is as it was`, left ? now.top && now.inTop && now.locked : !now.inert && !now.locked, JSON.stringify(now));
+    if (!d.by && !d.desk) ok(`${at}: with the keyboard back on what opened it`, !!now.on, JSON.stringify(now));
+  }
+  const threw = quietly(said).filter((x) => /THREW|SAID/.test(x));
+  if (threw.length) ok(`${at}: nothing thrown`, false, threw[0]);
+  await context.close();
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const argv = process.argv.slice(2);
+  const flag = (name, fallback) => { const i = argv.indexOf(`--${name}`); return i < 0 ? fallback : argv.splice(i, 2)[1]; };
+  const SIZES = flag("size", "393x852").split(",").map((s) => s.split("x").map(Number)); const THEMES = flag("theme", "light").split(",");
+  const dir = flag("dir", "").replace(/\/?$/, (m, at, all) => (all ? "/" : ""));
+  if (argv.includes("--list")) { console.log(Object.keys(DOORS).join(" ")); process.exit(0); }
+  if (dir) mkdirSync(dir, { recursive: true });
+  const { chromium } = await playwright();
+  let browser = await chromium.launch(LAUNCH);
+  let passed = 0, failed = 0;
+  for (const [w, h] of SIZES) for (const theme of THEMES) for (const name of Object.keys(DOORS).filter((n) => !argv.length || argv.some((a) => n.startsWith(a)))) {
+    /* a dev server that is building something else is not the app's doing: it is opened again */
+    for (let go = 0; ; go++) {
+      const heard = [];
+      let stuck = null;
+      if (!browser.isConnected()) browser = await chromium.launch(LAUNCH);
+      try { await check(browser, name, { w, h, theme }, dir, (what, pass, detail = "") => heard.push([what, pass, detail])); } catch (e) { stuck = e.message.split("\n")[0]; for (const c of browser.contexts()) await c.close().catch(() => {}); }
+      if (stuck && go < 2) { console.log(`...   ${name}, again: ${stuck.slice(0, 120)}`); await sleep(3000); continue; }
+      if (stuck) heard.push([`${name} ${w}x${h}: got there`, false, stuck]);
+      for (const [what, pass, detail] of heard) { if (pass) passed++; else { failed++; console.log(`FAIL  ${what}  (${String(detail).slice(0, 260)})`); } }
+      if (heard.every(([, pass]) => pass)) console.log(`PASS  ${name} ${w}x${h} ${theme}`);
+      break;
+    }
+  }
+  await browser.close();
+  console.log(`\n${passed}/${passed + failed} passed`);
+  process.exit(failed ? 1 : 0);
+}

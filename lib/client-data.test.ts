@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * does, so the test asks the same question the database answers: which
  * rows does a capped read return, and in what order does the app see them.
  */
-type Row = { id: string; created_at: string; scorable?: boolean; word_count?: number; distinct_words?: number };
+type Row = { id: string; created_at: string; scorable?: boolean; word_count?: number; distinct_words?: number; transcript?: string };
 let table: Row[] = [];
 let profileError: { message: string } | null = null;
 /** A database before migration 0037: a select naming `scorable` is refused with 42703. */
@@ -27,6 +27,10 @@ function query(rows: Row[]) {
     limit: (n: number) => {
       out = out.slice(0, n);
       return Promise.resolve({ data: out, error: null });
+    },
+    lt: (col: "created_at", than: string) => {
+      out = out.filter((r) => r[col] < than);
+      return q;
     },
     // PostgREST's max_rows: a response never holds more than 1000 rows,
     // however wide the range asked for.
@@ -53,7 +57,7 @@ vi.mock("./supabase-browser", () => ({
   }),
 }));
 
-const { fetchReps, fetchProfile, fetchRepSpine, fetchAllReps } = await import("./client-data");
+const { fetchReps, fetchProfile, fetchRepSpine, fetchRepsBefore, fetchAllReps } = await import("./client-data");
 
 const day = (n: number) => new Date(Date.UTC(2026, 0, 1) + n * 86_400_000).toISOString();
 
@@ -126,6 +130,27 @@ describe("fetchRepSpine", () => {
   });
 });
 
+describe("fetchRepsBefore (what came before the newest ninety, for what is earned)", () => {
+  const scored = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `r${i}`, created_at: day(i), scorable: true, word_count: 40, distinct_words: 30 }));
+  it("reads every one of them, past the 1000 rows one response can hold, the oldest first, and none from that moment on", async () => {
+    table = scored(1290).reverse();
+    const rows = await fetchRepsBefore(day(1200));
+    expect(rows).toHaveLength(1200);
+    expect([rows[0].id, rows.at(-1)!.id]).toEqual(["r0", "r1199"]);
+  });
+  it("reads what can be won on one and nothing that was said", async () => {
+    table = scored(3);
+    await fetchRepsBefore(day(2));
+    const columns = selected.split(",").map((c) => c.trim());
+    expect(columns).toEqual(expect.arrayContaining(["id", "created_at", "duration_s", "wpm", "filler_count", "fillers", "pauses", "scorable", "restarts:dimensions->anchors->restartCount", "repairs:dimensions->tier1->repairs", "structure:dimensions->tier2->structure->score"]));
+    for (const c of ["transcript", "dimensions", "focus", "strength", "supply", "audio_path", "voice"]) expect(columns).not.toContain(c);
+  });
+  it("puts each number back where a list's row has it", async () => {
+    table = [{ ...scored(1)[0], restarts: 2, repairs: 66, structure: 71, credibility: null } as Row];
+    expect(await fetchRepsBefore(day(5))).toEqual([{ ...scored(1)[0], dimensions: { tier1: { repairs: 66 }, anchors: { restartCount: 2 }, tier2: { structure: { score: 71 }, credibility: { score: null }, engagement: { score: undefined }, confidence: { score: undefined } } } }]);
+  });
+});
+
 describe("the spine's scorable column (the streak's repair, closure.md row 14)", () => {
   it("reads whether each recording scored, the one column the repair counts", async () => {
     table = [{ id: "r0", created_at: day(0), scorable: true }];
@@ -142,6 +167,16 @@ describe("the spine's scorable column (the streak's repair, closure.md row 14)",
     expect(rows).toHaveLength(2);
     expect(selected).not.toMatch(/scorable/);
     expect(rows.every((r) => r.scorable === undefined)).toBe(true);
+    before0037 = false;
+  });
+});
+
+describe("fetchRepsBefore on a database before 0037", () => {
+  it("goes on with the transcript, which whether one measured anything is read from there", async () => {
+    before0037 = true;
+    table = [{ id: "r0", created_at: day(0), transcript: "a few words" }, { id: "r1", created_at: day(1), transcript: "" }];
+    expect(await fetchRepsBefore(day(1))).toEqual([expect.objectContaining(table[0])]);
+    expect(selected).toMatch(/, transcript$/);
     before0037 = false;
   });
 });

@@ -1,20 +1,17 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { IconPlay } from "@/components/Icon";
+import { Key } from "@/components/press/Key";
 import { PAGE_CLASS, Section, Toggle } from "@/components/settings/Rows";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
+import { SHOW } from "@/lib/score-show";
 import { CueRunner, SETTLE_S, master, playSound, renderRecipe, soundContext, unlockSound, type Playing } from "@/lib/sound";
 import {
   LOUDNESS_TARGET,
-  coinCues,
-  countTicks,
   glanceCues,
-  lastLandMs,
   recipe,
   recipeLength,
   type Cue,
-  type GlanceWin,
   type SoundId,
 } from "@/lib/sound-recipes";
 
@@ -22,43 +19,21 @@ import {
  * The sound audition (#505; the workbench pattern, DECISIONS #255): every
  * sound the kit makes, played by the kit itself on the phone in your
  * hand, through its speaker, its limiter and its silent switch. Each
- * glance plays as the results play it, on the glance's clock (plan.md
- * section 3: the count lands at 900 ms, a star every 120, `three` at
- * stars done, the top 450 ms later, the day's coin 300 ms after the last
- * land). It plays with Settings' Sound off (it is a button that says
- * play), never before the tap. "Air" takes the one sampled layer off the
- * four huge sounds, to hear what it adds. The same renders, measured, as
- * files: docs/sound-audition/index.html.
+ * score plays on the results' own clock (lib/score-show.ts). It plays with
+ * Settings' Sound off (it is a button that says play), never before the
+ * tap. "Air" takes the one sampled layer off the four huge sounds, to hear
+ * what it adds. The same renders, measured, as files:
+ * docs/sound-audition/index.html.
  */
 
-const CLOCK = { landAfter: 900, starStep: 120, starMs: 300, reduced: false };
-/** The count passing a line of 600 on its way to 700. */
-const CROSS = 429;
-
-function glance(win: GlanceWin, crossAt: number | null, coins = 0, late?: Cue): Cue[] {
-  let cues = glanceCues(win, { ...CLOCK, crossAt });
-  if (late) cues = [...cues.filter((c) => c.slot !== late.slot), late];
-  if (coins) cues = [...cues, ...coinCues(coins, (lastLandMs(cues) ?? 0) + 300)];
-  return cues;
-}
-
 const GLANCES: { name: string; cues: Cue[] }[] = [
-  { name: "One star, under your line", cues: glance({ stars: 1 }, null) },
-  { name: "One star, over your line", cues: glance({ stars: 1 }, CROSS) },
-  { name: "One star and the day's coin", cues: glance({ stars: 1 }, null, 1) },
-  { name: "Two stars", cues: glance({ stars: 2 }, CROSS) },
-  { name: "Two stars and a comeback", cues: glance({ stars: 2, comeback: true }, CROSS) },
-  { name: "Two stars and a new best", cues: glance({ stars: 2, best: true }, CROSS) },
-  { name: "Two stars, a level reached late", cues: glance({ stars: 2 }, CROSS, 0, { sound: "level", atMs: 1900, slot: "top" }) },
-  { name: "Three stars", cues: glance({ stars: 3 }, CROSS) },
-  { name: "Three stars and a round won", cues: glance({ stars: 3, roundWon: true }, CROSS) },
-  { name: "Three stars and a new best", cues: glance({ stars: 3, best: true }, CROSS) },
-  { name: "Three stars and a lesson done", cues: glance({ stars: 3, lessonDone: true }, CROSS) },
-  { name: "Three stars and a level reached", cues: glance({ stars: 3, level: true }, CROSS) },
-  { name: "Three stars and the boss beaten", cues: glance({ stars: 3, boss: true }, CROSS) },
-  { name: "Three stars and mastered", cues: glance({ stars: 3, mastered: true }, CROSS) },
-  { name: "Three stars, a lesson done and the day's coin", cues: glance({ stars: 3, lessonDone: true }, CROSS, 1) },
-  { name: "XP today, counting up", cues: countTicks(25.4, 31, 300) },
+  { name: "One star", cues: glanceCues({ stars: 1 }, SHOW) },
+  { name: "Two stars", cues: glanceCues({ stars: 2 }, SHOW) },
+  { name: "Two stars and a new best", cues: glanceCues({ stars: 2, best: true }, SHOW) },
+  { name: "Three stars", cues: glanceCues({ stars: 3 }, SHOW) },
+  { name: "Three stars and a round won", cues: glanceCues({ stars: 3, roundWon: true }, SHOW) },
+  { name: "Three stars and a new best", cues: glanceCues({ stars: 3, best: true }, SHOW) },
+  { name: "Three stars and the boss beaten", cues: glanceCues({ stars: 3, boss: true }, SHOW) },
 ];
 
 /** Every sound alone, by family, each family quietest first. */
@@ -66,7 +41,6 @@ const FAMILIES: { title: string; sounds: { name: string; id: SoundId }[] }[] = [
   {
     title: "The stars",
     sounds: [
-      { name: "Past your line", id: "line" },
       { name: "First star", id: "star-1" },
       { name: "Second star", id: "star-2" },
       { name: "Third star", id: "star-3" },
@@ -74,22 +48,14 @@ const FAMILIES: { title: string; sounds: { name: string; id: SoundId }[] }[] = [
     ],
   },
   {
-    title: "The take's own moment",
+    title: "What a recording won",
     sounds: [
       { name: "A round won", id: "round" },
-      { name: "A record", id: "record" },
       { name: "A new best", id: "best" },
       { name: "A lesson done", id: "lesson" },
       { name: "A level reached", id: "level" },
       { name: "The boss beaten", id: "boss" },
-      { name: "Mastered, or a unit done", id: "mastered" },
-    ],
-  },
-  {
-    title: "Coins",
-    sounds: [
-      { name: "A coin", id: "coin" },
-      { name: "Three coins for coming back", id: "comeback" },
+      { name: "A game mastered, or a record gone gold", id: "mastered" },
     ],
   },
   {
@@ -105,9 +71,7 @@ const FAMILIES: { title: string; sounds: { name: string; id: SoundId }[] }[] = [
   {
     title: "Elsewhere",
     sounds: [
-      { name: "One XP tick", id: "tick" },
-      { name: "A ring closing", id: "close" },
-      { name: "The promise", id: "pact" },
+      { name: "Another topic", id: "tick" },
       { name: "A ding", id: "ding" },
     ],
   },
@@ -167,26 +131,15 @@ export default function SoundAudition() {
   };
 
   const row = (key: string, name: string, cues: Cue[], detail: string) => (
-    <div key={key} className="group-row flex min-h-[56px] items-center justify-between gap-3 py-2">
+    <div key={key} className="flex min-h-14 items-center justify-between gap-3 py-2">
       <div className="min-w-0">
-        <p className="text-body font-semibold">{name}</p>
-        <p className="text-caption tabular-nums text-stone-500">
+        <p className="text-row">{name}</p>
+        <p className="text-caption text-ink-2">
           {detail}
           {layered(cues) ? (air ? ", with air" : ", air off") : ""}
         </p>
       </div>
-      {/* Hear it back's key (components/AudioScrubber.tsx): surface,
-          hairline, the play mark in terracotta. Forty rows of filled
-          taps would break the one-tap rule (principle 2). */}
-      <button
-        type="button"
-        onClick={() => play(key, cues)}
-        aria-label={`Play ${name}`}
-        aria-pressed={playing === key}
-        className="press flex h-11 w-11 shrink-0 items-center justify-center rounded-control border border-edge bg-surface text-terracotta-500 aria-pressed:bg-raised"
-      >
-        <IconPlay size={16} />
-      </button>
+      <Key tone="plain" size="s" aria-label={`Play ${name}`} aria-pressed={playing === key} onClick={() => play(key, cues)}>Play</Key>
     </div>
   );
 
@@ -194,7 +147,7 @@ export default function SoundAudition() {
     <main className={PAGE_CLASS}>
       <ScreenHeader
         title="Sounds"
-        back={{ href: "/settings/accessibility", label: "Accessibility" }}
+        back={{ href: "/settings", label: "Settings" }}
         subtitle="Every sound Ethos plays. On an iPhone, turn the silent switch off to hear them."
       />
       <Section className="mt-5" footer="A glass layer under the boss, mastered, and the streak at 50, 100 and 200 days and each year.">

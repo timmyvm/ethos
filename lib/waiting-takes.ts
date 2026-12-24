@@ -19,6 +19,7 @@ import { aiConsentHere, aiConsentMissing, askAiConsent } from "./ai-consent";
 import { recordingName, recordingTopic } from "./log";
 import type { Pool } from "@/content/portfolio";
 import { sendWaiting } from "./outbox-flush";
+import { phoneAccount } from "./phone-session";
 import {
   DROPPED_EVENT,
   LANDED_EVENT,
@@ -31,7 +32,6 @@ import {
   ownedBy,
   type OutboxRep,
 } from "./rep-outbox";
-import { currentSession } from "./supabase-browser";
 
 export interface WaitingTake {
   /** The outbox id: the take's key, which every send of it carries. */
@@ -79,13 +79,13 @@ export function waitingFrom(
  * yes and the server says it would refuse (lib/ai-consent.ts). Unknown
  * (offline, an error) is no: the line then says what the network does.
  */
-export async function waitingOnConsent(): Promise<boolean> {
+async function waitingOnConsent(): Promise<boolean> {
   if (await aiConsentHere()) return false;
   return aiConsentMissing();
 }
 
 /** The takes waiting to send for the account `me` (null signed out), the newest first. */
-export async function waitingTakes(me: string | null, pool?: Pool): Promise<WaitingTake[]> {
+async function waitingTakes(me: string | null, pool?: Pool): Promise<WaitingTake[]> {
   const mine = ownedBy(await outboxAll(), me);
   if (mine.length === 0) return [];
   const consent = await waitingOnConsent();
@@ -113,8 +113,7 @@ export function useWaitingTakes(poolOf?: () => Pool): {
   const refresh = useCallback(() => {
     const mine = ++seq.current;
     void (async () => {
-      const me = (await currentSession().catch(() => null))?.userId ?? null;
-      const next = await waitingTakes(me, poolRef.current?.()).catch(() => [] as WaitingTake[]);
+      const next = await waitingTakes(phoneAccount(), poolRef.current?.()).catch(() => [] as WaitingTake[]);
       // Only the newest read stands: an older one landing late never wins.
       if (mine === seq.current) setTakes(next);
     })();

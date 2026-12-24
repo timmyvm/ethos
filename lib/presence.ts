@@ -13,7 +13,7 @@
  *
  * The landmarks are produced client-side and never uploaded. This module
  * takes frames in and hands four numbers plus timestamped moments back
- * out; those numbers are the entire footprint a Voice + Video rep leaves.
+ * out; those numbers are the entire footprint a Voice + Video recording leaves.
  *
  * **Every constant below is a v1 guess** and belongs on the calibration
  * list with the star thresholds and HALF_LIFE_DAYS. They are stated
@@ -34,7 +34,7 @@ export interface Point {
  * camera doesn't change the score.
  */
 export interface PoseFrame {
-  /** Seconds since the rep started. */
+  /** Seconds since the recording started. */
   t: number;
   nose: Point | null;
   leftEye: Point | null;
@@ -82,7 +82,7 @@ export interface DeliveryMetrics {
   presenceScore: number;
 }
 
-export interface PresenceDimension {
+interface PresenceDimension {
   key: "gesture" | "posture" | "head" | "eyes";
   label: string;
   /** 0–100 before weighting. */
@@ -93,10 +93,10 @@ export interface PresenceDimension {
   note: string;
 }
 
-export type MomentKind = "eyes-down" | "slouch" | "hands-gone" | "stillness";
+type MomentKind = "eyes-down" | "slouch" | "hands-gone" | "stillness";
 
 export interface DeliveryMoment {
-  /** Seconds into the rep. */
+  /** Seconds into the recording. */
   t: number;
   seconds: number;
   kind: MomentKind;
@@ -122,7 +122,7 @@ export const MIN_USABLE_FRAMES = 45;
  *  fidgety. Top raised 26→34 (#192): the hardened detector measured a
  *  genuinely animated speaker at 26.9/min in both clean sessions, and
  *  the ceiling was folklore where the floor has literature behind it. */
-export const GESTURE_ZONE: [number, number] = [8, 34];
+const GESTURE_ZONE: [number, number] = [8, 34];
 
 /** Wrist travel per second (shoulder-widths) that counts as a gesture. */
 const GESTURE_SPEED = 0.55;
@@ -185,7 +185,7 @@ export const PRESENCE_CONSTANTS = {
  * Nose-below-eyes distance, in shoulder-widths, under which the head has
  * tipped far enough forward to read as looking down. Absolute rather
  * than relative to the user's own baseline on purpose: calibrating
- * against the rep's median would score someone who stared at their desk
+ * against the recording's median would score someone who stared at their desk
  * for ninety seconds as 100% eye contact.
  */
 const PITCH_FLOOR = 0.06;
@@ -315,7 +315,7 @@ function handSpeed(
  * Returns null when there isn't a torso to measure against — a frame
  * without shoulders isn't a bad frame, it's not a frame.
  */
-export function geometry(f: PoseFrame): FrameGeometry | null {
+function geometry(f: PoseFrame): FrameGeometry | null {
   const ls = f.leftShoulder;
   const rs = f.rightShoulder;
   if (!visible(ls) || !visible(rs)) return null;
@@ -390,7 +390,7 @@ export function geometry(f: PoseFrame): FrameGeometry | null {
  * Neither is a gaze tracker and we don't claim one — this measures where
  * the head is pointed, which is what the camera can honestly see.
  */
-export function eyeLineUp(f: PoseFrame, shoulderWidth: number): boolean {
+function eyeLineUp(f: PoseFrame, shoulderWidth: number): boolean {
   const le = f.leftEye;
   const re = f.rightEye;
   const nose = f.nose;
@@ -685,13 +685,11 @@ function runs(
 export type RingState = "ok" | "eyes" | "slouch" | "hands";
 
 /**
- * The live in-rep ring — free for everyone (§2). Pose detection is local
- * and costs nothing to serve, and this is the part that feels like magic
- * in the first thirty seconds. What's behind the paywall is the readout
- * afterwards, not the sensation of being seen.
+ * What the camera says while they talk, which is everybody's: it is worked out on the
+ * phone and costs nothing to serve. Premium opens the numbers afterwards.
  *
- * Reads a trailing window so a single dropped frame or one glance at the
- * ceiling doesn't flash the ring.
+ * Reads a trailing window, so a single dropped frame or one glance at the ceiling says
+ * nothing.
  */
 export function ringState(
   frames: PoseFrame[],
@@ -720,7 +718,7 @@ export function ringState(
   return "ok";
 }
 
-/** Copy for the ring. Never scolding — it names what changed. */
+/** What slipped, in words. Never scolding: it names what changed. */
 export function ringNote(state: RingState): string {
   switch (state) {
     case "eyes":

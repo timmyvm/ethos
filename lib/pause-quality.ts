@@ -4,7 +4,7 @@
  * The old `pauseScore` handed out a baseline 60 and +8 for every
  * pre-sentence gap between 0.8s and 2.5s. It measured that pauses
  * EXISTED, not whether they were any good, so five slow starts scored
- * the same 100 as five landed points. Reported by Timothy after a rep
+ * the same 100 as five landed points. Reported by Timothy after a recording
  * that scored full marks on pauses he knew were bad.
  *
  * What the evidence actually says:
@@ -39,7 +39,7 @@
  * Since #476 (16 Nov), for new takes only: a sentence ends where
  * Whisper's punctuated segment text says so (`lib/sentence-ends.ts`),
  * not where Whisper happened to start a segment; "filled" means an um,
- * uh or erm (the Fillers ring's own set) within half a second of the
+ * uh or erm (`FILLED_PAUSES`, what Fillers counts) within half a second of the
  * pause, and no longer a sound the phone's loudness trace heard in it
  * (`MIC_FILLS_PAUSE`); the opening's unreachable bonus is placement's;
  * and filled and dead air cost at most 15 together. Stored recordings
@@ -49,7 +49,7 @@
 
 import { calibrate, classifyGap, type Envelope } from "./envelope";
 import { FILLED_PAUSES, normalizeWord, type FillerHit, type Pause, type Segment, type Word } from "./metrics";
-import { filledWords, PAUSE_WHY_WORDS, pauseWhy } from "./pause-mark";
+import { filledWords } from "./pause-mark";
 import { sentenceEnds } from "./sentence-ends";
 
 export type PauseVerdict =
@@ -66,7 +66,7 @@ export interface JudgedPause extends Pause {
   note: string;
 }
 
-export interface PauseReport {
+interface PauseReport {
   /** 0–100 for the Index dimension. */
   score: number;
   pauses: JudgedPause[];
@@ -85,7 +85,7 @@ export interface PauseReport {
 // --- calibration (v1, stated not tuned) ------------------------------
 
 /** Under this a boundary silence is a breath, not a landing. */
-export const LANDING_MIN_S = 0.8;
+const LANDING_MIN_S = 0.8;
 /** Over this it stops reading as composure. */
 export const DEAD_AIR_S = 3.5;
 /**
@@ -97,15 +97,15 @@ export const FILLER_ADJACENCY_S = 1.2;
 /**
  * The Pause dimension's own: an um, uh or erm ending this close before a
  * pause, or starting this close after it, is leaning on it (#476). Only
- * the filled pauses the Fillers ring counts (`FILLED_PAUSES`): a "like" or
- * a "you know" near a silence is its own thing, and the ring leaves it out
+ * the filled pauses the Fillers reading counts (`FILLED_PAUSES`): a "like"
+ * or a "you know" near a silence is its own thing, and is left out there
  * for the same reason.
  */
-export const FILLED_EDGE_S = 0.5;
+const FILLED_EDGE_S = 0.5;
 /** A sentence has to be worth landing before the pause after it counts. */
-export const SUBSTANTIAL_SENTENCE_WORDS = 6;
+const SUBSTANTIAL_SENTENCE_WORDS = 6;
 /** Landing pauses per minute that read as paced rather than sparse/stalling. */
-export const LANDING_ZONE: [number, number] = [2, 9];
+const LANDING_ZONE: [number, number] = [2, 9];
 
 // --- weights ---------------------------------------------------------
 
@@ -191,7 +191,7 @@ function distance(span: { from: number; to: number }, at: number): number {
 }
 
 /** What a take's pauses are judged from. */
-export interface PauseInput {
+interface PauseInput {
   pauses: Pause[];
   words: Word[];
   fillers: FillerHit[];
@@ -215,7 +215,7 @@ export function judgePauses(params: PauseInput): JudgedPause[] {
   // The trace is read only where it may fill a pause.
   const envelope = micFills ? params.envelope : null;
   const firstWordAt = words[0]?.start ?? 0;
-  // Calibrate once for the whole rep, not per gap.
+  // Calibrate once for the whole recording, not per gap.
   const floor = envelope ? calibrate(envelope) : undefined;
   const { stops } = sentenceEnds(words, params.segments);
   const ums = filledSpans(fillers, words);
@@ -371,115 +371,12 @@ export function reportJudged(judged: JudgedPause[], durationS: number): PauseRep
   };
 }
 
-// --- the moments a filled pause is heard at (DECISIONS #424) ---------
+// --- a pause, heard back (DECISIONS #424) ----------------------------
 
-/** A moment plays from this long before its pause starts... */
+/** A pause plays from this long before it starts... */
 export const MOMENT_LEAD_S = 1;
 /** ...to this long after it ends, so the sound is heard in its context. */
 export const MOMENT_TAIL_S = 1;
-/** The sentence names this many moments, then counts the rest. */
-export const MOMENTS_NAMED = 3;
-
-/** One filled pause, as the Pause row names it and plays it. */
-export interface FilledMoment {
-  /** Where the pause starts, in seconds on the take's clock. */
-  t: number;
-  /** "0:15", exactly as the pause's own stored note writes it. */
-  clock: string;
-  /** Where playback starts: a second before the pause, never before 0. */
-  from: number;
-  /** Where playback stops: a second after the pause ends. */
-  until: number;
-  /** The chip's accessible name: its visible text, then what it does. */
-  label: string;
-}
-
-/**
- * The sentence in pieces, so each named moment can be drawn as a chip.
- * A piece that `keep`s is never broken across lines ("and 2 more").
- */
-export type MomentsPart =
-  | { kind: "moment"; moment: FilledMoment }
-  | { kind: "text"; text: string; keep?: boolean };
-
-export interface FilledMoments {
-  /** Every filled pause, in the order they were said. */
-  moments: FilledMoment[];
-  /** The sentence, the named moments standing in it. */
-  parts: MomentsPart[];
-  /** The same sentence as plain text. */
-  sentence: string;
-}
-
-/**
- * What the filled headline says of them ("had an um next to them", "had a
- * sound in it", lib/pause-mark.ts `filledWords`), so a line can tell it
- * already said it.
- */
-const SAYS_FILLED = /\bhad an? (um|sound)\b/;
-
-/**
- * The line over the Pause row's moments already says how many pauses had
- * an um next to them: the live results' filled headline. The moments then
- * say only where ("At 0:15 and 0:40."), so the row never says it twice
- * (review of #424). A stored recording's counts line, or the headline
- * about pauses over 3.5 seconds, does not, and the moments say it whole.
- */
-export function saysFilled(line: string | null | undefined): boolean {
-  return !!line && SAYS_FILLED.test(line);
-}
-
-/**
- * The pauses a take judged filled, as moments you can hear back: "0:15
- * and 0:40 had a sound in them." Read off the verdicts the take stored
- * and showed (#422), never judged again and never rescored, so a stored
- * recording names the moments its own pauses carry, and a row stored
- * before verdicts existed names none. Null when nothing was filled.
- * `counted`: the line above already says how many had a sound in them
- * (`saysFilled`), so the sentence says where and nothing more: "At 0:15
- * and 0:40."
- */
-export function filledMoments(
-  pauses: readonly (Pause & { verdict?: PauseVerdict })[] | null | undefined,
-  { counted = false }: { counted?: boolean } = {}
-): FilledMoments | null {
-  const filled = (pauses ?? []).filter((p) => p.verdict === "filled" && Number.isFinite(p.t) && Number.isFinite(p.len));
-  const moments = filled
-    .sort((a, b) => a.t - b.t)
-    .map((p): FilledMoment => {
-      const at = clock(Math.max(0, p.t));
-      return {
-        t: p.t,
-        clock: at,
-        from: Math.max(0, p.t - MOMENT_LEAD_S),
-        until: p.t + p.len + MOMENT_TAIL_S,
-        label: `Play ${at}, a pause ${PAUSE_WHY_WORDS[pauseWhy(p)]}`,
-      };
-    });
-  if (moments.length === 0) return null;
-
-  const named = moments.slice(0, MOMENTS_NAMED);
-  const more = moments.length - named.length;
-  const parts: MomentsPart[] = counted ? [{ kind: "text", text: "At " }] : [];
-  named.forEach((moment, i) => {
-    if (i > 0) {
-      const last = i === named.length - 1 && more === 0;
-      parts.push({ kind: "text", text: last ? " and " : ", " });
-    }
-    parts.push({ kind: "moment", moment });
-  });
-  if (more > 0) {
-    parts.push({ kind: "text", text: " " }, { kind: "text", text: `and ${more} more`, keep: true });
-  }
-  parts.push({
-    kind: "text",
-    text: counted ? "." : ` ${filledWords(filled, moments.length)}.`,
-  });
-  const sentence = parts
-    .map((p) => (p.kind === "moment" ? p.moment.clock : p.text))
-    .join("");
-  return { moments, parts, sentence };
-}
 
 function landedTheEnding(judged: JudgedPause[], durationS: number): boolean {
   if (durationS <= 0) return false;

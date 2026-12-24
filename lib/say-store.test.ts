@@ -57,6 +57,7 @@ vi.mock("./supabase-browser", () => {
   return {
     supabaseBrowser: () => db,
     currentSession: async () => ({ userId: "u1", anonymous: false }),
+    sessionToken: async () => "tok",
   };
 });
 
@@ -73,7 +74,7 @@ vi.mock("./saved-words", () => ({
   noteSaved: () => {},
 }));
 
-import { fetchSay, heldSay, removeSwap, restoreSwap, saveSwapState } from "./say-store";
+import { coachKeys, dropTakenOff, fetchSay, heldSay, removeSwap, restoreSwap, saveSwapState } from "./say-store";
 import { resetHeld } from "./held";
 import { freshState, sayLists } from "./say";
 
@@ -115,6 +116,7 @@ beforeEach(() => {
 });
 afterEach(() => {
   delete g.localStorage;
+  vi.unstubAllGlobals();
 });
 
 describe("a pair saved both ways", () => {
@@ -163,5 +165,51 @@ describe("a pair saved both ways", () => {
     h.upserts = [];
     await saveSwapState(item.swap, { ...item.state, step: 1, due: "2026-11-21", last: "said", testedOn: "2026-11-18", at: "2026-11-18T10:00:00.000Z" });
     expect(h.upserts.map((r) => r.swap).sort()).toEqual([C1, W1].sort());
+  });
+});
+
+/** The browser may only mark the coach's pair, so taking one off kept what they said for good (the privacy page said it could be deleted). */
+describe("one taken off, once it is no longer offered back", () => {
+  const asked = () => {
+    const calls: { url: string; swaps: string[]; auth: string | null }[] = [];
+    vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
+      calls.push({ url, swaps: JSON.parse(String(init.body)).swaps, auth: new Headers(init.headers).get("Authorization") });
+      return new Response("{}");
+    });
+    return calls;
+  };
+
+  it("is asked for by name, the coach's rows of a merged one and not the word save, which has gone already", async () => {
+    const calls = asked();
+    const [item] = (await fetchSay()).items;
+    expect(coachKeys(item.swap)).toEqual([C1]);
+    await dropTakenOff(coachKeys(item.swap));
+    await dropTakenOff([]);
+    expect(calls).toEqual([{ url: "/api/say/off", swaps: [C1], auth: "Bearer tok" }]);
+  });
+
+  it("the read asks for one the page never got to, and not for one it may still be offering", async () => {
+    const calls = asked();
+    const [item] = (await fetchSay()).items;
+    await removeSwap(item);
+    h.words = [];
+    await fetchSay();
+    expect(calls).toEqual([]);
+    const kept = JSON.parse(g.localStorage!.getItem("ethos.say.v1")!);
+    kept.states[C1].at = new Date(Date.now() - 61_000).toISOString();
+    g.localStorage!.setItem("ethos.say.v1", JSON.stringify(kept));
+    await fetchSay();
+    expect(calls.map((c) => c.swaps)).toEqual([[C1]]);
+  });
+
+  it("an empty list knows it had something on it, though what it had is gone", async () => {
+    const [item] = (await fetchSay()).items;
+    await removeSwap(item);
+    h.words = [];
+    h.pairs = [];
+    expect(await fetchSay()).toMatchObject({ items: [], had: true });
+    g.localStorage = new Memory();
+    resetHeld();
+    expect(await fetchSay()).toMatchObject({ items: [], had: false });
   });
 });

@@ -18,6 +18,7 @@
  */
 import { inEthosShell } from "./native";
 import { inAppBrowser } from "./in-app";
+import { phoneStore } from "./store";
 
 /** The query keys a tagged link carries (lib/walk-boot.ts keeps them through the first-run redirect). */
 export const TAG_PARAMS = ["utm_source", "utm_medium", "utm_campaign", "utm_content"] as const;
@@ -27,7 +28,7 @@ export const FIRST_TOUCH_KEY = "ethos.first-touch";
 /** Longest tag kept; a post id or a word, never a sentence. */
 export const MAX_TAG = 40;
 
-export type FirstTouch = {
+type FirstTouch = {
   source?: string;
   medium?: string;
   campaign?: string;
@@ -89,7 +90,7 @@ export function touchFrom(search: string | null | undefined, ua: string | null |
 /** The first touch this browser noted, or null. */
 export function readFirstTouch(): FirstTouch | null {
   try {
-    const raw = localStorage.getItem(FIRST_TOUCH_KEY);
+    const raw = phoneStore.getItem(FIRST_TOUCH_KEY);
     return raw ? cleanTouch(JSON.parse(raw)) : null;
   } catch {
     return null;
@@ -98,11 +99,9 @@ export function readFirstTouch(): FirstTouch | null {
 
 /** Notes this page load's touch, only if this browser has none yet. */
 export function noteFirstTouch(search: string, ua: string, native: boolean): void {
-  try {
-    if (localStorage.getItem(FIRST_TOUCH_KEY) !== null) return;
-    const touch = touchFrom(search, ua, native);
-    if (touch) localStorage.setItem(FIRST_TOUCH_KEY, JSON.stringify(touch));
-  } catch {}
+  if (phoneStore.getItem(FIRST_TOUCH_KEY) !== null) return;
+  const touch = touchFrom(search, ua, native);
+  if (touch) phoneStore.setItem(FIRST_TOUCH_KEY, JSON.stringify(touch));
 }
 
 /**

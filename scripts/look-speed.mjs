@@ -15,8 +15,8 @@
  *   you           You, first opened from Today's tab bar (its tap-to-drawn
  *                 time is written beside the shots, times.json)
  *   practice      Practice drawn
- *   room          the room's door, a first run
- *   room-server   the same door with no app code run (the server's frame)
+ *   landing         the first screen of a first run
+ *   landing-server  the same with no app code run (the server's frame)
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { supabaseRoute, session, json } from "./look-fixtures.mjs";
@@ -84,21 +84,14 @@ for (const [w, h] of [[390, 844], [320, 568]]) {
     await ctx.close();
 
     // The splash, and what it lifts onto. The reads are held a little, as
-    // a phone's are, so the splash is still on when the word has risen.
+    // a phone's are, so the splash is still on when its line has been said.
     ctx = await context(theme, size, true, 1200);
     page = await ctx.newPage();
     await page.goto(BASE + "/?splash", { waitUntil: "commit" });
-    // Before #508 the face was an <img>; after, a background drawn only while the splash is on.
-    await page.waitForSelector('html[data-splash="on"] .splash-mark :is(.splash-img, img)', { state: "visible", timeout: 15000 });
-    await page.evaluate(async () => {
-      const el = document.querySelector(".splash-mark .splash-img, .splash-mark img");
-      const url = el.tagName === "IMG" ? el.currentSrc || el.src : getComputedStyle(el).backgroundImage.replace(/^url\("?|"?\)$/g, "");
-      const img = new Image(); img.src = url; await img.decode().catch(() => {});
-    }).catch(() => {});
-    // The word rises under Demos (`arrive-word`): shot once it has landed.
-    await page.waitForFunction(() => (document.querySelector(".splash-word")?.getAnimations() ?? []).every((a) => a.playState === "finished"), null, { timeout: 5000, polling: 16 }).catch(() => {});
+    await page.waitForSelector('html[data-splash="on"] .splash > [aria-label="ethos"]', { state: "visible", timeout: 15000 });
+    await page.waitForFunction(() => [...document.querySelectorAll(".splash > .line > i")].every((b) => b.getAnimations().every((a) => a.playState === "finished")), null, { timeout: 5000, polling: 16 }).catch(() => {});
     if ((await page.evaluate(() => document.documentElement.getAttribute("data-splash"))) === "on") await page.screenshot({ path: name("splash") });
-    else console.log(`splash ${w} ${theme}: lifted before the word landed`);
+    else console.log(`splash ${w} ${theme}: lifted before the line was said`);
     await page.waitForFunction(() => !document.documentElement.hasAttribute("data-splash"), null, { timeout: 15000 });
     await page.screenshot({ path: name("splash-landed") });
     await ctx.close();
@@ -112,15 +105,15 @@ for (const [w, h] of [[390, 844], [320, 568]]) {
     await page.screenshot({ path: name("practice") });
     await ctx.close();
 
-    // The room's door, a first run; and the same with no app code run.
+    // The landing, a first run; and the same with no app code run.
     for (const nojs of [false, true]) {
       ctx = await context(theme, size, false);
       if (nojs) await ctx.route("**/_next/static/chunks/**", (r) => r.abort());
       page = await ctx.newPage();
       await page.goto(BASE + "/welcome", { waitUntil: "load" });
-      await page.waitForFunction(() => /Hold to step in/.test(document.body.innerText), null, { timeout: nojs ? 6000 : 20000 }).catch(() => {});
-      await sleep(nojs ? 600 : 2600);
-      await page.screenshot({ path: name(nojs ? "room-server" : "room") });
+      await page.waitForFunction(() => /Get started/.test(document.body.innerText), null, { timeout: nojs ? 6000 : 20000 }).catch(() => {});
+      await sleep(3200);
+      await page.screenshot({ path: name(nojs ? "landing-server" : "landing") });
       await ctx.close();
     }
     console.log(`shot ${w} ${theme}`);

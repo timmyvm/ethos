@@ -144,7 +144,7 @@ export function inQuietRange(
  * A reminder that comes late does not name the hour (`onTime`): "Your
  * 12 pm practice" at 6 pm is not the plan the person made.
  */
-export const ON_TIME_HOURS = 2;
+const ON_TIME_HOURS = 2;
 
 /**
  * Should this tick send to this subscription?
@@ -177,23 +177,4 @@ export function shouldSend(
 export function onTime(w: Pick<PushWindow, "reminderHour" | "tzOffset">, now: Date): boolean {
   const hour = localClock(now, w.tzOffset).getUTCHours();
   return hour >= w.reminderHour && hour - w.reminderHour < ON_TIME_HOURS;
-}
-
-/**
- * Current streak in the subscriber's local calendar, from rep instants.
- * Enough for the notification body; the app's own streak math stays the
- * authority everywhere a screen shows a number.
- */
-export function localStreak(repDates: Date[], tzOffset: number, now: Date): number {
-  const days = new Set(repDates.map((d) => localDayKey(d, tzOffset)));
-  let streak = 0;
-  // Today counts if practiced; an unpracticed today doesn't break yet.
-  const cursor = localClock(now, tzOffset);
-  if (days.has(cursor.toISOString().slice(0, 10))) streak++;
-  for (;;) {
-    cursor.setUTCDate(cursor.getUTCDate() - 1);
-    if (!days.has(cursor.toISOString().slice(0, 10))) break;
-    streak++;
-  }
-  return streak;
 }

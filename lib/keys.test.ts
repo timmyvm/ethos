@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isAppleKeyboard, isTyping, modLabel, modOnly, shortcutLabel } from "./keys";
+import { isAppleKeyboard, isTyping, modOnly, shortcutLabel } from "./keys";
 
 /*
  * The keyboard as the person's own keyboard names it (#438): ⌘ on a Mac,
@@ -15,9 +15,7 @@ describe("the keyboard's name", () => {
     expect(isAppleKeyboard(undefined)).toBe(false);
   });
 
-  it("prints the modifier and a shortcut the platform's way", () => {
-    expect(modLabel(true)).toBe("⌘");
-    expect(modLabel(false)).toBe("Ctrl");
+  it("prints a shortcut the platform's way", () => {
     expect(shortcutLabel("K", true)).toBe("⌘K");
     expect(shortcutLabel("K", false)).toBe("Ctrl K");
   });

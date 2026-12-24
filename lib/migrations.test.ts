@@ -1346,3 +1346,44 @@ describe("0043 apple trial", () => {
     expect(sql).not.toMatch(/\bgrant\b|\brevoke\b|\bpolicy\b|\bconstraint\b|\btrigger\b/i);
   });
 });
+
+/**
+ * How loud a recording was (0044): one nullable column on reps, and a check that holds
+ * what the server writes to the shape every reader draws from. It moves no row, and
+ * who may read or write one is as it was. What the app does before it is applied is
+ * lib/merged-reads.test.ts (the lists) and lib/db.test.ts (the save).
+ */
+describe("0044 voice", () => {
+  const raw = readFileSync(path.join(DIR, "0044_voice.sql"), "utf8");
+  const sql = code("0044_voice.sql");
+
+  it("holds neither of the connector's words, comments included", () => {
+    expect(raw).not.toMatch(/drop|delete/i);
+  });
+  it("adds one nullable column, only if it is not there, and moves no row, grant or policy", () => {
+    expect([...sql.matchAll(/add column if not exists (\w+) ([^;]+);/g)].map((m) => [m[1], m[2].trim()])).toEqual([["voice", "smallint[]"]]);
+    expect(sql).not.toMatch(/add column (?!if not exists)/);
+    expect(sql).not.toMatch(/\b(insert|update|grant|revoke|policy|trigger|not null|default)\b/i);
+  });
+  it("is applied twice, keeps every row as it was, and takes only what the server writes", async () => {
+    const { PGlite } = await import("@electric-sql/pglite");
+    const { voiceOf } = await import("./envelope");
+    const db = new PGlite();
+    await db.exec(`create table public.reps (id int primary key, stars int); insert into public.reps values (1, 2), (2, 3);`);
+    await db.exec(raw);
+    await db.exec(raw);
+    expect((await db.query("select id, stars, voice from public.reps order by id")).rows).toEqual([{ id: 1, stars: 2, voice: null }, { id: 2, stars: 3, voice: null }]);
+    const checks = await db.query("select 1 from pg_constraint where conname = 'reps_voice_shape'");
+    expect(checks.rows).toHaveLength(1);
+    let id = 10;
+    const put = (voice: unknown) => db.query("insert into public.reps (id, voice) values ($1, $2)", [++id, voice]);
+    const talk = Array.from({ length: 1200 }, (_, i) => (i % 130 < 24 ? 0.03 : 0.3 + 0.2 * Math.sin(i / 7)));
+    const real = voiceOf({ levels: talk, rate: 20, clock: true }, 60)!;
+    for (const ok of [null, real, Array(48).fill(0), Array(48).fill(100)]) await put(ok);
+    expect((await db.query<{ voice: number[] }>("select voice from public.reps where id = 12")).rows[0].voice).toEqual(real);
+    for (const [why, bad] of Object.entries({ short: Array(47).fill(5), long: Array(49).fill(5), none: [], loud: [...Array(47).fill(5), 101], under: [...Array(47).fill(5), -1], hole: [...Array(47).fill(5), null] })) {
+      await expect(put(bad), why).rejects.toThrow(/reps_voice_shape/);
+    }
+    await db.close();
+  }, 60_000);
+});

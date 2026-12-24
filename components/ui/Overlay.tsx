@@ -1,6 +1,7 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { openLayer } from "@/lib/overlay-layers";
 import { haptic } from "@/lib/haptics";
 import { prefersReducedMotion } from "@/lib/prefs";
@@ -29,34 +30,29 @@ import {
   releaseVelocity,
   rubberband,
   springMs,
-  springStateAt,
-  SHEET_LAUNCH,
 } from "@/lib/spring";
+import { useBrowser } from "@/lib/use-browser";
 
 /**
- * Every layer that sits over the app: the paywall sheet, the mods sheet,
- * the celebration. Checkpoint 1 found the dialog semantics in exactly one
- * of them (the paywall handled Escape and `role="dialog"`, nothing else
- * did), which is how a pattern rots — one screen is correct and the next
- * four are copies of the version before the fix. So the behaviour lives
- * here once and no screen hand-rolls it again.
+ * Every sheet that comes up over the app. How one behaves lives here once,
+ * and no screen makes its own.
  *
- * What it guarantees (DESIGN-RULES.md, Definition of Done #6):
+ * What it guarantees:
+ *  - it is over the whole phone, whatever it was opened from
  *  - `role="dialog"`, `aria-modal`, a name
  *  - Escape closes, and the key is captured so the page under it never
  *    also acts on the same press
  *  - focus moves in on open, is trapped while open, and returns to
  *    whatever opened it on close — a keyboard user who dismisses a sheet
  *    lands back on the button they pressed, not at the top of the page
- *  - the page behind stops scrolling
+ *  - the page behind stops scrolling, and is out of reach
  *
  * And the motion (DECISIONS #222): a sheet rises from the bottom edge
  * and goes back the way it came. Every way of closing (Escape, the
  * scrim, a button inside) goes through `requestClose`, which plays the
  * exit with the sheet still mounted and only then calls `onClose`, so
  * the parent's conditional render unmounts a sheet that has already
- * left. A full-screen layer fades in and leaves on its own terms (the
- * celebration owns its slow fade), so it closes at once.
+ * left.
  */
 
 /**
@@ -80,14 +76,41 @@ const FOCUSABLE =
  * and restored `overflow` on its own put back the "hidden" the sheet
  * under it had set, and the page never scrolled again.
  */
-const openSheets: object[] = [];
+const openSheets: HTMLElement[] = [];
 let locks = 0;
 let unlockedOverflow = "";
 
+/** What a sheet has put out of reach. Only that is given back. */
+const away = new Set<Element>();
+/**
+ * All but the top sheet is out of reach: of a keyboard and a screen reader as it is of
+ * a finger. A sheet stands beside the page in the body and never in it, so all of the
+ * page can go.
+ */
+function reach() {
+  const top = openSheets[openSheets.length - 1];
+  for (const el of top ? Array.from(document.body.children) : []) {
+    if (el.contains(top) || el.hasAttribute("inert")) continue;
+    el.setAttribute("inert", "");
+    away.add(el);
+  }
+  away.forEach((el) => {
+    if (top && !el.contains(top)) return;
+    el.removeAttribute("inert");
+    away.delete(el);
+  });
+}
+/** It has gone: what was under it is in reach again. */
+function stepOff(sheet: HTMLElement | null) {
+  const at = sheet ? openSheets.indexOf(sheet) : -1;
+  if (at < 0) return;
+  openSheets.splice(at, 1);
+  reach();
+}
 
 /**
  * A computed `touch-action` that keeps sideways moves for the page: the
- * element handles them itself (the stair's `pan-y`, or `none`).
+ * element handles them itself (a slider's `pan-y`, or `none`).
  */
 function ownsSideways(touchAction: string): boolean {
   if (touchAction === "none") return true;
@@ -106,9 +129,9 @@ type ScrolledUnder = {
   el: HTMLElement;
   taken: boolean | null;
   /**
-   * The first touchmove leaned sideways on the stair, which held it from
+   * The first touchmove leaned sideways on a slider, which held it from
    * the browser: the browser's scroll is gone for this touch, so the slop
-   * says whether it is the stair's scrub or the hand-off's.
+   * says whether it is a slider's scrub or the hand-off's.
    */
   sideways: boolean;
   /** Where the finger has put the content and the sheet. */
@@ -128,7 +151,7 @@ type Grip = {
   samples: { t: number; y: number }[];
   /** Something under the finger scrolls: an upward move is its. */
   scrolls: boolean;
-  /** Something under the finger owns sideways moves (the stair's
+  /** Something under the finger owns sideways moves (a slider's
    *  scrub): a sideways move is its. */
   sideways: boolean;
   /** Where the finger is now, for how far it has run from the press. */
@@ -152,7 +175,7 @@ type Grip = {
 /**
  * Is a touch on scrolled content the hand-off's, with the finger at `x`,
  * `y`? Null until a move says (sheetTakesScrolledTouch), then for good.
- * The first touchmove (`move`) always says, unless the stair held it,
+ * The first touchmove (`move`) always says, unless a slider held it,
  * when the slop does (moveUnder); a pointermove only once it is a few
  * pixels out. A first touchmove the browser will not let us hold (it is
  * scrolling already, as Chromium is just after its own fling) stays the
@@ -192,7 +215,11 @@ function showEdge(content: HTMLElement, px: number) {
   }
 }
 
-/** How fast a sheet's CSS rise is moving it right now, px/s (up is negative); null once it has landed. */
+/**
+ * How fast a sheet's CSS rise is moving it right now, px/s (up is negative); null once
+ * it has landed. Read off the rise itself, from half a frame back to where it is, so
+ * its curve is written in one place (app/globals.css, `sheet-in`).
+ */
 function riseVelocity(el: HTMLElement): number | null {
   const rise = el
     .getAnimations()
@@ -203,23 +230,17 @@ function riseVelocity(el: HTMLElement): number | null {
         a.animationName === "sheet-in" &&
         a.playState === "running"
     );
-  const ms = rise?.currentTime;
-  if (typeof ms !== "number") return null;
-  // The rise leaves the edge already moving (#415): SHEET_LAUNCH edge
-  // heights a second, upward.
-  const h = el.offsetHeight;
-  return springStateAt({ from: h, to: 0, velocity: -SHEET_LAUNCH * h, spring: SPRING.sheet }, ms / 1000).velocity;
+  const now = rise?.currentTime;
+  if (!rise || typeof now !== "number") return null;
+  const at = (ms: number) => {
+    rise.currentTime = ms;
+    return new DOMMatrix(getComputedStyle(el).transform).m42;
+  };
+  const before = at(now - 8);
+  return (at(now) - before) / 0.008;
 }
 
-export function Overlay({
-  label,
-  onClose,
-  onLeave,
-  variant = "sheet",
-  className = "",
-  style,
-  children,
-}: {
+interface OverlayProps {
   /** Names the dialog for screen readers. */
   label: string;
   onClose: () => void;
@@ -230,13 +251,28 @@ export function Overlay({
    * here, so nothing it answers can act on a sheet already going.
    */
   onLeave?: () => void;
-  /** `sheet` rises from the bottom edge; `full` owns the viewport. */
-  variant?: "sheet" | "full";
+  /** False where a mic is open under it (a round's clock goes on): the motor is a sound the mic would hear. */
+  felt?: boolean;
   className?: string;
-  /** For the one value a class can't carry: a duration from motion.ts. */
-  style?: React.CSSProperties;
   children: React.ReactNode;
-}) {
+}
+
+/**
+ * In the body, and not where it was written. Anything round a `fixed` element that
+ * moves, or has moved and kept its transform, holds it as the window would: a word
+ * pressed in a card that had risen in opened its sheet inside the card. React has it
+ * where it was written all the same: what it is given, its context, and a click that
+ * goes on up.
+ *
+ * A server has no body to put it in, and a page's first draw has to be the server's,
+ * so there it is drawn in its place.
+ */
+export function Overlay(props: OverlayProps) {
+  const sheet = <Sheet {...props} />;
+  return useBrowser() ? createPortal(sheet, document.body) : sheet;
+}
+
+function Sheet({ label, onClose, onLeave, felt = true, className = "", children }: OverlayProps) {
   const panel = useRef<HTMLDivElement>(null);
   const [closing, setClosing] = useState(false);
   /*
@@ -330,6 +366,8 @@ export function Overlay({
     if (closed.current) return;
     closed.current = true;
     startLeaving();
+    // Before anybody is told: a page may put the keyboard somewhere of its own as it hears.
+    stepOff(panel.current);
     closeRef.current();
   }, [startLeaving]);
 
@@ -353,9 +391,8 @@ export function Overlay({
    * when a drag threw it. Without one it keeps the speed it already had
    * (#388): closed while it is still rising, it carries on up for a
    * moment and turns, the way a grabbed spring does, instead of stopping
-   * dead. The rise is CSS (`sheet-in`, SPRING.sheet from the panel's
-   * height to 0), so its speed is read off that curve before takeHold
-   * stops it; any other run of ours is inherited by animateSpring.
+   * dead. The rise is CSS (`sheet-in`), so its speed is read off it before
+   * takeHold stops it; any other run of ours is inherited by animateSpring.
    */
   const leave = useCallback(
     (velocity?: number) => {
@@ -376,13 +413,9 @@ export function Overlay({
   );
 
   const requestClose = useCallback(() => {
-    if (variant !== "sheet") {
-      finish();
-      return;
-    }
     if (closing) return;
     leave();
-  }, [variant, finish, closing, leave]);
+  }, [closing, leave]);
 
   // The floor under the exit, for the one browser whose animation
   // promise never settles.
@@ -395,18 +428,29 @@ export function Overlay({
   const requestCloseRef = useRef(requestClose);
   requestCloseRef.current = requestClose;
 
-  // Once per sheet: into the stack, the page's scroll locked, focus in;
-  // and out of all three when it goes.
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    const me = {};
+  // What had the keyboard when the sheet was drawn is what opened it: by the time
+  // it is up, a field that asked for the focus has it, or nothing has.
+  const before = useRef(typeof document === "undefined" ? null : document.activeElement);
+  // On top, and all the rest out of reach, before it is seen. One that is taken away
+  // without having left (the page went) steps off here.
+  useLayoutEffect(() => {
+    const me = panel.current;
+    if (!me) return;
     openSheets.push(me);
+    reach();
+    return () => stepOff(me);
+  }, []);
+  // Once per sheet: the page's scroll locked, focus in; and out of both when it goes.
+  useEffect(() => {
+    const me = panel.current;
+    const asked = me?.contains(document.activeElement) ?? false;
+    const opener = before.current as HTMLElement | null;
     // Up over the page, so what moves for its own sake under it rests.
     const closeLayer = panel.current ? openLayer(panel.current) : () => {};
     /* A sheet rising under the tap that asked for it is felt as it
        starts (#571). One that opens by itself (the price drop, the
        reminder's ask) rises unfelt: nobody touched anything. */
-    if (variant === "sheet") haptic("sheetOpen", { fromTap: true });
+    if (felt) haptic("sheetOpen", { fromTap: true });
 
     function onKey(e: KeyboardEvent) {
       // A sheet under another one leaves the key to the top one.
@@ -419,7 +463,8 @@ export function Overlay({
       if (e.key !== "Tab" || !panel.current) return;
       const items = Array.from(
         panel.current.querySelectorAll<HTMLElement>(FOCUSABLE)
-      ).filter((el) => el.offsetParent !== null);
+        /* one in a part that is put away (the other four skills' lessons) cannot take the keyboard, and Tab would stop dead on it */
+      ).filter((el) => el.offsetParent !== null && !el.closest("[inert]"));
       if (items.length === 0) {
         e.preventDefault();
         panel.current.focus();
@@ -453,7 +498,7 @@ export function Overlay({
     // The panel is a container, never a control: no ring (`outline-none!`
     // beats the global :focus-visible, which a sheet opened without a
     // tap, like the monthly price drop, would otherwise draw on its edge).
-    panel.current?.focus();
+    if (!asked) panel.current?.focus();
 
     if (locks++ === 0) {
       unlockedOverflow = document.body.style.overflow;
@@ -463,8 +508,6 @@ export function Overlay({
     return () => {
       document.removeEventListener("keydown", onKey, true);
       closeLayer();
-      const at = openSheets.indexOf(me);
-      if (at >= 0) openSheets.splice(at, 1);
       if (--locks <= 0) {
         locks = 0;
         document.body.style.overflow = unlockedOverflow;
@@ -482,7 +525,7 @@ export function Overlay({
    * something the browser could pan. So from the first touchmove, at any
    * distance (iOS settles a scroll on that first one), a move with a
    * downward lean, at any angle, is cancelled before a pan can start
-   * (sheetHoldsTouch; a sideways lean is only the stair's to keep);
+   * (sheetHoldsTouch; a sideways lean is only a slider's to keep);
    * whose the finger is stays the pointer's call, at the slop. React's
    * onTouchMove is passive and cannot cancel anything, so this is the
    * DOM's own listener.
@@ -492,7 +535,7 @@ export function Overlay({
    * momentum and all; down, level or still, it is the hand-off's and
    * every move of it is held from the browser. The pointer may have
    * asked first (a pointermove comes before its touchmove), once it is a
-   * few pixels out. A first move the stair held (sideways on its slider)
+   * few pixels out. A first move a slider held (sideways on its slider)
    * waits for the slop, held here unless it leans sideways.
    *
    * Content at its top with more below is asked the same on that first
@@ -500,14 +543,14 @@ export function Overlay({
    * browser's scroll, as before, but a level or still reading, which iOS
    * would make the browser's scroll for the whole touch (only a rubber
    * band at the top), is the hand-off's from scroll 0, as is a first move
-   * the stair held, which has turned the browser's scroll off already.
+   * a slider held, which has turned the browser's scroll off already.
    *
    * A second finger on a sheet the first is moving changes nothing: no
    * pinch or pan starts under the first (handoff review).
    */
   useEffect(() => {
     const el = panel.current;
-    if (!el || variant !== "sheet") return;
+    if (!el) return;
     function onTouchMove(e: TouchEvent) {
       const d = drag.current;
       if (!d) return;
@@ -531,7 +574,7 @@ export function Overlay({
         const first = !d.touched;
         d.touched = true;
         // Content at its top with more below, read level or still, or
-        // held by the stair: the hand-off's from scroll 0 (handoff review).
+        // held by a slider: the hand-off's from scroll 0 (handoff review).
         const top = first && d.scroller ? sheetTakesTopTouch(dx, dy, d.sideways) : null;
         if (d.scroller && (top === "sideways" || (top === "sheet" && e.cancelable))) {
           d.under = {
@@ -552,7 +595,7 @@ export function Overlay({
     return () => {
       el.removeEventListener("touchmove", onTouchMove);
     };
-  }, [variant]);
+  }, []);
 
   /**
    * A press stops a glide where it is, the way a grabbed spring stops
@@ -575,7 +618,7 @@ export function Overlay({
   }
 
   function onPointerDown(e: React.PointerEvent<HTMLDivElement>) {
-    if (!sheet || closing || leaving.current) return;
+    if (closing || leaving.current) return;
     const el = panel.current;
     if (!el) return;
     // A second finger while the first has the sheet is nobody's: the
@@ -600,7 +643,7 @@ export function Overlay({
      *
      * The same walk asks whether anything there owns sideways moves: a
      * control that takes them for itself (`touch-action: pan-y` or
-     * `none`, the stair) or a row that scrolls sideways. Only there does
+     * `none`, a slider) or a row that scrolls sideways. Only there does
      * a sideways move mean something other than the sheet (notes1,
      * round 3); everywhere else a swipe down is the sheet's at any angle.
      */
@@ -660,7 +703,7 @@ export function Overlay({
   }
 
   /**
-   * The grip is nobody's now: the browser scrolls, the stair scrubs, or
+   * The grip is nobody's now: the browser scrolls, a slider scrubs, or
    * the press was a tap. A sheet the press caught springing home goes
    * home from where it holds it.
    */
@@ -727,7 +770,7 @@ export function Overlay({
     const content = under.el;
     if (!d.active) {
       // Up or down both drive the content now that the browser's scroll
-      // is refused; only sideways on the stair is the stair's.
+      // is refused; only sideways on a slider is a slider's.
       const claim = sheetClaim(e.clientX - d.x0, e.clientY - d.y0, false, SHEET_SLOP_PX, d.sideways);
       if (claim === "undecided") return;
       if (claim === "content") {
@@ -784,7 +827,7 @@ export function Overlay({
       // Hysteresis (§10): ten pixels of intent before the sheet is
       // yours, so a tap stays a tap. Upward is the sheet's too (it
       // gives and pulls back) unless there is content to scroll, and
-      // sideways is the sheet's only where nothing owns it (the stair's
+      // sideways is the sheet's only where nothing owns it (a slider's
       // scrub does).
       const claim = sheetClaim(e.clientX - d.x0, e.clientY - d.y0, d.scrolls, SHEET_SLOP_PX, d.sideways);
       if (claim === "undecided") return;
@@ -837,12 +880,12 @@ export function Overlay({
         run: d.yNow - d.y0,
       })
     ) {
-      haptic("sheetSnap");
+      if (felt) haptic("sheetSnap");
       leave(velocity);
       return;
     }
     /* Let go short of closing: it snaps home, felt as the finger lifts (#571). */
-    haptic("sheetSnap");
+    if (felt) haptic("sheetSnap");
     home(el, d.y, velocity);
   }
 
@@ -877,12 +920,12 @@ export function Overlay({
       return;
     }
     if (end === "close") {
-      haptic("sheetSnap");
+      if (felt) haptic("sheetSnap");
       leave(velocity);
       return;
     }
     if (end === "home") {
-      haptic("sheetSnap");
+      if (felt) haptic("sheetSnap");
       home(el, under.at.sheet, velocity);
       return;
     }
@@ -943,21 +986,16 @@ export function Overlay({
     frame(performance.now());
   }
 
-  const sheet = variant === "sheet";
-  const position = sheet
-    ? "sheet-scrim flex items-end justify-center"
-    : "flex flex-col items-center justify-center";
-
   return (
     <div
-      className={`fixed inset-0 z-50 ${position}`}
+      className="sheet-scrim fixed inset-0 z-50 flex items-end justify-center"
       data-closing={closing || undefined}
       onPointerDown={(e) => {
         downOnScrim.current = e.target === e.currentTarget;
       }}
       onClick={(e) => {
         if (e.target === e.currentTarget && downOnScrim.current) {
-          if (sheet) haptic("sheetSnap");
+          if (felt) haptic("sheetSnap");
           requestClose();
         }
       }}
@@ -968,7 +1006,6 @@ export function Overlay({
       <div
         ref={panel}
         tabIndex={-1}
-        style={style}
         data-closing={closing || undefined}
         data-dragging={dragging || undefined}
         data-held={held || undefined}
@@ -991,7 +1028,7 @@ export function Overlay({
           // resolves its own promise.
           if (closing && e.target === panel.current && prefersReducedMotion()) finish();
         }}
-        className={`outline-none! ${sheet ? "sheet-panel" : "arrive"} ${className}`}
+        className={`outline-none! sheet-panel ${className}`}
       >
         <CloseContext.Provider value={requestClose}>{children}</CloseContext.Provider>
       </div>

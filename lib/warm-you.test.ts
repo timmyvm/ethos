@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * Today, once drawn, asks for You's reads into what the visit holds, and
  * You reads its guest flag from the session the phone holds.
  */
-const calls = vi.hoisted(() => ({ xp: 0, lexicon: 0, session: 0, say: 0, guest: true as boolean | null }));
+const calls = vi.hoisted(() => ({ xp: 0, lexicon: 0, session: 0, say: 0, coins: [] as Date[][], guest: true as boolean | null }));
 
 vi.mock("./client-data", async () => {
   const held = await import("./held");
@@ -21,6 +21,7 @@ vi.mock("./client-data", async () => {
       return held.hold("lexicon:100", []);
     }),
     heldXp: () => held.held("xp") ?? null,
+    heldReps: () => held.held("reps") ?? null,
     heldLexicon: () => held.held("lexicon:100") ?? null,
   };
 });
@@ -33,7 +34,18 @@ vi.mock("./auth", () => ({
   }),
 }));
 vi.mock("./supabase-browser", () => ({ supabaseBrowser: () => null }));
-/* Say it better's read (#507), as You's card makes it: held under "say". */
+/* What they have to spend, as You and the Shop work it out: held under "coins". */
+vi.mock("./coin-sync", async () => {
+  const held = await import("./held");
+  return {
+    syncCoins: vi.fn(async (days: Date[]) => {
+      calls.coins.push(days);
+      return held.hold("coins", { ledger: [], balance: 9, granted: [], cameBack: [] });
+    }),
+    heldCoins: () => held.held("coins") ?? null,
+  };
+});
+/* Say it better's read (#507), as You makes it: held under "say". */
 vi.mock("./say-store", async () => {
   const held = await import("./held");
   return {
@@ -46,7 +58,7 @@ vi.mock("./say-store", async () => {
 });
 
 const { warmYou } = await import("./warm-you");
-const { GUEST_KEY, held, resetHeld, forgetRecordings } = await import("./held");
+const { GUEST_KEY, held, hold, resetHeld, forgetRecordings } = await import("./held");
 
 const flush = () => new Promise((r) => setTimeout(r, 0));
 const root = path.resolve(__dirname, "..");
@@ -56,6 +68,7 @@ describe("Today warms You's reads", () => {
   beforeEach(() => {
     resetHeld();
     calls.xp = calls.lexicon = calls.session = calls.say = 0;
+    calls.coins = [];
     calls.guest = true;
   });
 
@@ -66,6 +79,22 @@ describe("Today warms You's reads", () => {
     expect(held("xp")).toEqual({ total: 10, week: 5, today: 0 });
     expect(held("say")).toEqual({ items: [], takes: new Map() });
     expect(held(GUEST_KEY)).toBe(true);
+  });
+
+  it("works the coins out from the recordings Today read, once, so the Shop's row opens on its number", async () => {
+    warmYou();
+    await flush();
+    /* no recordings read yet: nothing to pay a day from, and nothing is asked */
+    expect(calls.coins).toEqual([]);
+    hold("reps", [{ created_at: "2026-11-18T09:00:00.000Z" }]);
+    warmYou();
+    await flush();
+    await flush();
+    expect(calls.coins).toEqual([[new Date("2026-11-18T09:00:00.000Z")]]);
+    warmYou();
+    await flush();
+    expect(calls.coins).toHaveLength(1);
+    expect(src("lib/warm-you.ts")).toMatch(/import\("\.\/coin-sync"\)/);
   });
 
   it("never asks for the lexicon on its own: no screen draws it since #507, and Say it better reads its pairs itself", async () => {
@@ -106,29 +135,29 @@ describe("Today warms You's reads", () => {
 
 describe("the screens", () => {
   it("Today warms them once its own numbers are drawn, on idle", () => {
-    expect(src("app/page.tsx")).toMatch(/markDrawn\(\);\s*if \(reps === null\) return;[\s\S]{0,200}return whenIdle\(warmYou, 4000\);/);
+    expect(src("components/home/useToday.ts")).toMatch(/markDrawn\(\);[\s\S]{0,200}if \(there\) return whenIdle\(warmYou, 4000\);/);
   });
 
   it("Say it better's store reaches Today only at idle, never in its first load", () => {
     const warm = src("lib/warm-you.ts");
     expect(warm).toMatch(/void import\("\.\/say-store"\)/);
     expect(warm).not.toMatch(/^import [^\n]*from "\.\/say-store"/m);
-    expect(src("app/page.tsx")).not.toMatch(/from "@\/lib\/say-store"|from "@\/components\/say\//);
+    for (const f of ["app/page.tsx", "components/home/Today.tsx", "components/home/useToday.ts"]) expect(src(f)).not.toMatch(/from "@\/lib\/say-store"|from "@\/components\/say\//);
   });
 
-  it("You's card reads on its own mount, never waiting on a draw: a direct open, or You before Today drew", () => {
-    const card = src("components/say/SayCard.tsx");
-    expect(card).toMatch(/useEffect\(\(\) => \{\s*void load\(\);\s*\}, \[load\]\);/);
-    expect(card).not.toMatch(/onDrawn|afterFirstScreen|whenIdle/);
+  it("You reads Say it better on its own mount, never waiting on a draw: a direct open, or You before Today drew", () => {
+    const you = src("components/you/useYou.ts");
+    expect(you).toMatch(/useEffect\(\(\) => \{\s*void load\(\);\s*void loadXp\(\);\s*void loadSay\(\);/);
+    expect(you).not.toMatch(/onDrawn|afterFirstScreen|whenIdle/);
     // A tab from Today draws what Today warmed, in its first frame.
-    expect(card).toMatch(/useState<SayRead \| null>\(\(\) => \(warm \? heldSay\(\) : null\)\)/);
+    expect(you).toMatch(/useState<Told<SayRead>>\(\(\) => \(warm \? heldSay\(\) : null\)\)/);
   });
 
   it("You and Today read the guest flag from the phone's session, never the auth server", () => {
-    const you = src("app/you/page.tsx");
+    const you = src("components/you/useYou.ts");
     expect(you).toMatch(/localSessionState\(\)/);
     expect(you).not.toMatch(/auth\s*\.getUser\(\)/);
-    expect(src("app/page.tsx")).toMatch(/localSessionState\(\)\s*\.then\(\(s\) => setAnon\(s\.signedIn && s\.anonymous\)\)/);
+    expect(src("components/home/useToday.ts")).toMatch(/localSessionState\(\)\s*\.then\(\(s\) => setAnon\(s\.signedIn && s\.anonymous\)\)/);
     expect(src("lib/auth.ts")).toMatch(/export async function localSessionState[\s\S]{0,200}db\.auth\.getSession\(\)/);
   });
 });

@@ -1,8 +1,8 @@
 /**
  * Supabase persistence — schema v2.
- * Degrades gracefully: with no env configured, reps still analyze and
+ * Degrades gracefully: with no env configured, recordings still analyze and
  * return numbers; they just aren't stored. Anonymous-first (DECISIONS
- * #15): reps attribute to whatever session exists, signup comes later.
+ * #15): recordings attribute to whatever session exists, signup comes later.
  */
 
 import "server-only";
@@ -18,6 +18,7 @@ import { substance, type RepMetrics } from "./metrics";
 import { toRow, type DeliveryMetrics, type DeliveryMoment } from "./presence";
 import type { CaptureMode } from "./prefs";
 import type { GameRound } from "./round";
+import { deletedRounds } from "./rounds-played";
 import { xpForTake } from "./xp";
 import { SUBSTANCE_COLUMNS, substanceColumns } from "./rep-substance";
 
@@ -66,7 +67,7 @@ export interface AuthedUser {
  * first is sessionless: the other two must never store a recording with
  * no owner, because the client deletes its copy once one is stored.
  */
-export type AuthResolution =
+type AuthResolution =
   | { kind: "none" }
   | { kind: "user"; user: AuthedUser }
   | { kind: "rejected" }
@@ -154,9 +155,10 @@ export async function bossIndexBetween(
 
 /**
  * How many recordings of one game this account stored between two
- * instants (`lesson_id` like `game:<id>:%`): the server's count of a
- * free account's one round of today's Premium game (games review,
- * finding 3). Throws on a failed read, so the caller decides.
+ * instants (`lesson_id` like `game:<id>:%`), and how many of those it has
+ * deleted since (lib/rounds-played.ts): the server's count of a free
+ * account's one round of today's Premium game (games review, finding 3).
+ * Throws on a failed read, so the caller decides.
  */
 export async function gameRoundsBetween(
   userId: string,
@@ -166,15 +168,18 @@ export async function gameRoundsBetween(
 ): Promise<number> {
   const db = supabaseAdmin();
   if (!db) return 0;
-  const { count, error } = await db
-    .from("reps")
-    .select("id", { count: "exact", head: true })
-    .eq("user_id", userId)
-    .like("lesson_id", `game:${gameId}:%`)
-    .gte("created_at", from.toISOString())
-    .lt("created_at", to.toISOString());
+  const [{ count, error }, deleted] = await Promise.all([
+    db
+      .from("reps")
+      .select("id", { count: "exact", head: true })
+      .eq("user_id", userId)
+      .like("lesson_id", `game:${gameId}:%`)
+      .gte("created_at", from.toISOString())
+      .lt("created_at", to.toISOString()),
+    deletedRounds(db, userId, gameId, from, to),
+  ]);
   if (error) throw error;
-  return count ?? 0;
+  return (count ?? 0) + deleted;
 }
 
 /** The user's latest stored Presence, for the second trendline. */
@@ -231,9 +236,9 @@ export async function readMeterState(
 export async function swapMeterState(
   userId: string,
   from: MeterState,
-  to: MeterState
+  to: MeterState,
+  db = supabaseAdmin()
 ): Promise<MeterSwap> {
-  const db = supabaseAdmin();
   if (!db) return "unavailable";
   const row = {
     judged_rollover: to.balance,
@@ -262,11 +267,9 @@ export async function swapMeterState(
 }
 
 /**
- * Entitlement gate. No processor yet — one boolean, one place.
- *
- * Runs through `isUnlocked`, which is currently answering yes to
- * everyone (`EVERYTHING_FREE`). The stored flag is still read and still
- * respected underneath, so turning the paywall back on is one constant.
+ * Whether somebody has Premium, asked on the server: `profiles.premium`, which
+ * the plans and the codes write, through the one gate every door asks
+ * (lib/entitlement.ts `isUnlocked`).
  */
 export async function isPremium(userId: string | null): Promise<boolean> {
   const stored = await storedPremium(userId);
@@ -290,23 +293,24 @@ async function storedPremium(userId: string | null): Promise<boolean> {
 /**
  * Columns a recording is stored without when the table lacks them yet,
  * because their migrations are applied by hand: the outbox key (0016), a
- * game's round (0026), and what its words came to (0037, #511: the three
- * go together, so a table before 0037 costs one more insert, not three).
- * Losing any is better than losing the take; the readers re-read a row
- * without 0037's columns from its transcript (lib/rep-substance.ts).
+ * game's round (0026), what its words came to (0037, #511: the three
+ * go together, so a table before 0037 costs one more insert, not three)
+ * and how loud it was (0044). Losing any is better than losing the take;
+ * the readers re-read a row without 0037's columns from its transcript
+ * (lib/rep-substance.ts), and draw a groove without 0044's from its pauses.
  */
-const OPTIONAL_COLUMNS: readonly (readonly string[])[] = [["client_id"], ["round"], SUBSTANCE_COLUMNS];
+const OPTIONAL_COLUMNS: readonly (readonly string[])[] = [["client_id"], ["round"], SUBSTANCE_COLUMNS, ["voice"]];
 
 /**
  * The reps table's check refused a take of 0 stars (#504): Postgres's
  * check violation, naming the stars column's check, for a row that asked
  * for 0. Anything else is a real failure.
  */
-export function starsRefused(error: { code?: string; message?: string }, stars: unknown): boolean {
+function starsRefused(error: { code?: string; message?: string }, stars: unknown): boolean {
   return stars === 0 && error.code === "23514" && /stars/i.test(error.message ?? "");
 }
 
-export interface SavedRep {
+interface SavedRep {
   id: string;
   audioPath: string | null;
   /** The recording was already stored under its key (a resend): this is
@@ -398,6 +402,8 @@ export async function saveRep(params: {
   clientId?: string | null;
   /** A game round, measured (lib/round.ts, migration 0026). */
   round?: GameRound | null;
+  /** How loud it was, 48 numbers from nought to a hundred (lib/envelope.ts `voiceOf`, migration 0044); null where there was nothing true to keep. */
+  voice?: number[] | null;
   /**
    * The pause rules that scored it (#491, lib/pause-rules.ts
    * PAUSE_RULES), kept as `dimensions.pauseRules`: a stored take without
@@ -454,7 +460,7 @@ export async function saveRep(params: {
     boss_topic_id: params.bossTopicId ?? null,
     accuracy: params.accuracy ?? null,
     capture_mode: params.captureMode ?? "voice",
-    // Voice-mode reps store null, so the results screen branches on
+    // Voice-mode recordings store null, so the results screen branches on
     // whether presence exists rather than on which mode was picked.
     delivery_metrics: params.delivery ? toRow(params.delivery) : null,
     presence_score: params.delivery?.presenceScore ?? null,
@@ -464,13 +470,15 @@ export async function saveRep(params: {
   const insert = (r: Record<string, unknown>) =>
     db.from("reps").insert(r).select("id").single();
   // The key goes in only when there is one (/upload and /hostile send
-  // none), and the round only on a game. A table without either column
-  // yet (migrations 0016 and 0026 are applied by hand) still stores the
-  // recording, without what it has no column for.
+  // none), the round only on a game, and the voice only where the phone
+  // sent one. A table without a column yet (migrations 0016, 0026 and 0044
+  // are applied by hand) still stores the recording, without what it has
+  // no column for.
   let attempt: Record<string, unknown> = {
     ...row,
     ...(params.clientId ? { client_id: params.clientId } : {}),
     ...(params.round ? { round: params.round } : {}),
+    ...(params.voice ? { voice: params.voice } : {}),
     /* What its transcript's words came to (0037, #511), by the rule every
        reader ran on the stored transcript until now, so the columns read
        the same as the text they stand in for. Not `metrics.substance`:
@@ -483,7 +491,8 @@ export async function saveRep(params: {
   for (let tries = 0; tries < OPTIONAL_COLUMNS.length && error && error.code !== "23505"; tries++) {
     const message = error.message;
     const missing = OPTIONAL_COLUMNS.find((group) =>
-      group.some((k) => k in attempt && new RegExp(`\\b${k}\\b`).test(message))
+      /* by its own name, or by its check's ("reps_voice_shape") */
+      group.some((k) => k in attempt && new RegExp(`(?:\\b|_)${k}(?:\\b|_)`).test(message))
     );
     if (!missing) break;
     attempt = Object.fromEntries(Object.entries(attempt).filter(([k]) => !missing.includes(k)));

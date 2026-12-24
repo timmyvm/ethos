@@ -10,7 +10,7 @@
  * changes propagate, so it has to be a no-op when nothing changed.
  *
  * A new hour that has already passed today rings first tomorrow, as
- * Settings and the glance both promise (#430 review): the sender serves
+ * Settings and the results both promise (#430 review): the sender serves
  * from the chosen hour until quiet hours, so a 12 pm picked at 3:30 pm
  * rang at 4:01 pm. The row is read first, so the re-arm on every open,
  * with the same hour, never touches the day's stamp.
@@ -42,14 +42,14 @@ export async function POST(req: NextRequest) {
   ).catch(() => null);
   if (!auth) {
     return NextResponse.json(
-      { error: "That session has expired." },
+      { error: "You’re signed out. Sign in, then try again." },
       { status: 401 }
     );
   }
   const db = supabaseAdmin();
   if (!db) {
     return NextResponse.json(
-      { error: "Push isn't configured on this server." },
+      { error: "Push isn’t configured on this server." },
       { status: 503 }
     );
   }
@@ -68,7 +68,7 @@ export async function POST(req: NextRequest) {
   // shape: the server sends to this address later (lib/push-endpoint.ts).
   if (!pushEndpointOk(endpoint) || !pushKeysOk(p256dh, authKey)) {
     return NextResponse.json(
-      { error: "That subscription can't be used here." },
+      { error: "That subscription can’t be used here." },
       { status: 400 }
     );
   }
@@ -120,7 +120,7 @@ export async function POST(req: NextRequest) {
   if (error) {
     console.error("push subscribe failed", error.message);
     return NextResponse.json(
-      { error: "The subscription didn't save. Try again." },
+      { error: "The subscription didn’t save. Try again." },
       { status: 502 }
     );
   }
@@ -133,14 +133,14 @@ export async function DELETE(req: NextRequest) {
   ).catch(() => null);
   if (!auth) {
     return NextResponse.json(
-      { error: "That session has expired." },
+      { error: "You’re signed out. Sign in, then try again." },
       { status: 401 }
     );
   }
   const db = supabaseAdmin();
   if (!db) {
     return NextResponse.json(
-      { error: "Push isn't configured on this server." },
+      { error: "Push isn’t configured on this server." },
       { status: 503 }
     );
   }

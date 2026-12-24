@@ -114,7 +114,7 @@ describe("the code every page carries (fix 18)", () => {
 });
 
 describe("the paywall loads when it is asked for (fix 18)", () => {
-  const sheet = ["components/Paywall.tsx", "components/premium/Stair.tsx", "components/premium/PlanCard.tsx"];
+  const sheet = ["components/Paywall.tsx", "components/premium/WebSheet.tsx", "components/premium/AppSheet.tsx", "components/premium/PriceLine.tsx", "components/premium/PlanCard.tsx"];
   for (const page of ["app/page.tsx", "app/history/page.tsx", "app/games/page.tsx", "app/rep/page.tsx", "app/rep/[id]/page.tsx", "app/boss/page.tsx"]) {
     it(page, () => {
       const r = reach([page]);

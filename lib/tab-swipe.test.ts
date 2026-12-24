@@ -204,7 +204,9 @@ describe("the swipe and what it stands beside", () => {
     // #443: a tab change has no travel, however it was made, so the page
     // transition does not need to know a swipe brought this tab in.
     expect(pt).toContain('if (a !== -1 && b !== -1) return "swap";');
-    expect(pt).toMatch(/const still = cold \|\| direction === "swap" \|\|/);
+    // Decided once, as the screen arrives, so drawing it again never slides it in again.
+    expect(pt).toMatch(/arrived\.current\?\.path !== path\) arrived\.current = \{ path, still: cold \|\| next === "swap" \|\|/);
+    expect(pt).toContain("const still = arrived.current.still;");
     expect(pt).toMatch(/\$\{still \? "" : direction === "right" \? "push-right" : "push-left"\}/);
     expect(pt).not.toContain("arrivedBySwipe");
   });
@@ -234,6 +236,17 @@ describe("the swipe and what it stands beside", () => {
   it("does not send the bar's mark a second time", () => {
     expect(nav).toContain("const carried = arrivedBySwipe(path);");
     expect(nav).toContain('transition: carried ? "none" : undefined');
+  });
+
+  it("keeps the mark under the finger: the bar's own slide is off while one has it, and given back at rest", () => {
+    /* `.tabs > i` slides by itself when a tab is tapped. Left on under a finger
+       it was always a few frames behind it. */
+    expect(css).toMatch(/\.tabs > i \{[^}]*transition: transform/);
+    const grabbed = hook.slice(hook.indexOf("s.locked = true;"), hook.indexOf("e.currentTarget.style.userSelect = \"none\";"));
+    expect(grabbed).toContain('s.well.style.transition = "none";');
+    const rest = hook.slice(hook.indexOf("const rest = ("), hook.indexOf("/** The landing:"));
+    expect(rest).toContain("free(well, `translateX(${current * 100}%)`)");
+    expect(hook).toMatch(/function free\([\s\S]*?void well\.offsetWidth;\s*well\.style\.transition = "";/);
   });
 
   it("lights the tab a swipe is let go toward, and still names the page the app is on", () => {
@@ -299,7 +312,9 @@ describe("the swipe and what it stands beside", () => {
     expect(hook).toMatch(/className="swipe-pane" inert/);
     expect(css).toMatch(/\.swipe-clip \{[^}]*pointer-events: none;/);
     const standIn = readFileSync("lib/tab-stand-in.ts", "utf8");
-    expect(standIn).toContain('"script, video, audio, iframe, [role=\'dialog\'], .sheet-scrim"');
+    expect(standIn).toContain('"script, video, audio, iframe, [role=\'dialog\'], .sheet-scrim, .toast-dock"');
+    /* and a tab nobody has opened comes with the stylesheets it is drawn by: Today's record is drawn by one no other tab loads */
+    expect(standIn).toMatch(/if \(!found\) return;\s*bringStyles\(doc\);\s*first\.set\(path/);
   });
 
   it("asks for a tab's first paint in a deployed build only", () => {

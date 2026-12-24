@@ -1,0 +1,303 @@
+/**
+ * Today, the recorder, the record a recording is cut into and the end of the first run
+ * are the same few things in other places, and going from one to another is those things
+ * moving (components/press/carry.ts). This goes both ways with time held
+ * (scripts/carried.mjs), and holds what a film was looked at for:
+ *
+ *   talk      the record is pressed: its label is the Record key and he is on the way to his
+ *             line. In the first frame of the recorder both are where they were in the last
+ *             frame of Today
+ *   back      Not now, and the same backwards; `cross` is the cross at the top doing it
+ *   home      a recording, and the record it was cut into is Today's: it does not move by a
+ *             pixel on any frame, and the address is Today's own
+ *   guest     somebody with no account sees the record, and then "Put your name on it"; Later,
+ *             that one grows into Today's
+ *   first     the end of the first run: he and the line are where the recorder has them
+ *   browser   the phone's own back: it is simply there, and nothing moves
+ *   twice     pressed twice is one recorder, and one back from it
+ *   enter     and so is Enter twice, on the last key of the first run
+ *   middle    back, half way through it: Today, whole
+ *   slow      the recorder takes its time: the key stays down until it is there, and it is
+ *             still one move. After eight seconds it is a new page
+ *   still     with less motion it is there at once, in its first frame
+ *   cold      the recorder was opened by its address, and the database is slow: Today's
+ *             shapes are there at once under the page that is going, never a blank one
+ *
+ * On every frame of every move there is one of him, one key and never two records, none of
+ * them jumps, and at the end nothing of the last page is left.
+ *
+ *   node scripts/check-carry.mjs [name...]  --size 393x852,768x1024  --theme light,dark  --lite
+ *   node scripts/check-carry.mjs talk back cross first browser --webkit      as Safari does it (it has no mic to record with)
+ */
+import { apart, at, crossed, drawn, hold, holdable, left, letGo, THERE_MS } from "./carried.mjs";
+import { IPHONE, LAUNCH, phone, playwright, sleep, wake } from "./phone.mjs";
+import * as F from "./look-fixtures.mjs";
+import { BUSY, forgetChunks, quietly, settle } from "./today-kit.mjs";
+
+const argv = process.argv.slice(2);
+const flag = (name, d) => { const i = argv.indexOf(`--${name}`); if (i < 0) return d; const v = argv[i + 1]; if (v === undefined || v.startsWith("--")) { argv.splice(i, 1); return true; } argv.splice(i, 2); return v; };
+/* and a computer's window, where the page is a column in the middle of it */
+const SIZES = String(flag("size", "393x852,320x568,1280x800")).split(",").map((s) => s.split("x").map(Number));
+const THEMES = String(flag("theme", "light")).split(",");
+const LITE = !!flag("lite", false), WEBKIT = !!flag("webkit", false);
+
+const kit = await playwright();
+const start = () => (WEBKIT ? kit.webkit.launch() : kit.chromium.launch(LAUNCH));
+let browser = await start();
+const alive = async () => { if (!browser.isConnected()) browser = await start(); return browser; };
+let passed = 0, failed = 0, heard = [];
+const ok = (what, pass, detail = "") => heard.push([what, !!pass, detail]);
+
+const DISC = "button.rc-disc:not([aria-disabled])", FRAME = 1000 / 60;
+const WALKED = { answers: { ageBand: "18_24", goal: "sharper", pains: ["fillers"], level: "some" }, step: 12, done: false, start: null, walk: 4 };
+
+/** Down with the finger, and what is on the page as it lifts. */
+async function press(page, sel) {
+  const b = await page.locator(sel).first().boundingBox();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+  await page.mouse.down();
+  await sleep(320);
+  const was = await drawn(page);
+  await page.mouse.up();
+  return was;
+}
+
+/** One crossing from its first frame to its last, against the last frame of the page before. `stands` are the things that are where they were from beginning to end. */
+async function through(page, was, path, kind, stands = []) {
+  const since = Date.now(), how = await crossed(page, path);
+  if (!how && Date.now() - since > 7000) throw new Error("Timeout: the server took longer over the page than a move waits");
+  ok("it is one page into the other", how === kind, `${how || "a plain change of page"}`);
+  if (how !== kind) return;
+  await at(page, 0);
+  const first = await drawn(page);
+  /* the wide key of the first run is not one of these on its own page */
+  const pairs = kind === "first" ? ["him", "line", "wide key"] : kind === "on" ? ["record", "him", "key"] : kind === "back" ? ["him", "key", "line"] : ["him", "key"];
+  for (const what of pairs) {
+    const [a, b] = what === "wide key" ? [was.wide[0]?.box, first.key[0]?.box] : [was[what][0]?.box, first[what][0]?.box];
+    ok(`${what}: the first frame has it where the last one did`, apart(a, b) < 1, `${JSON.stringify(a)} then ${JSON.stringify(b)}`);
+  }
+  const frames = [first];
+  for (let t = FRAME; t < THERE_MS - 1; t += FRAME) { await at(page, t); frames.push(await drawn(page)); }
+  await at(page, THERE_MS - 1); frames.push(await drawn(page));
+  await letGo(page); await sleep(900);
+  const rest = await drawn(page);
+  const most = (what) => Math.max(...frames.map((f) => f[what].length));
+  for (const what of ["him", "key"]) ok(`${what}: one of it on every frame`, frames.every((f) => f[what].length === 1 && f[what][0].o > 0.98), JSON.stringify(frames.map((f) => f[what].map((x) => x.o)).find((x) => x.length !== 1 || x[0] <= 0.98)));
+  ok("the record is never drawn twice", most("record") <= 1, `${most("record")}`);
+  /* home with one more on it, the label turns over and the record comes up as every key does, which is all at once: what may not move is the record */
+  for (const what of kind === "on" ? ["record"] : ["him", "key"]) {
+    const boxes = [...frames.map((f) => f[what][0]?.box), rest[what][0]?.box], way = apart(boxes[0], boxes.at(-1));
+    const steps = boxes.slice(1).map((b, i) => apart(boxes[i], b));
+    /* a spring this long covers less than a fifth of its way in a frame */
+    ok(`${what}: never jumps`, Math.max(...steps) <= Math.max(3, way * 0.24), `${Math.max(...steps)} px in a frame, of ${way}, ${Math.round((steps.indexOf(Math.max(...steps)) + 1) * FRAME)} ms in`);
+    if (stands.includes(what)) ok(`${what}: does not move`, boxes.every((b) => apart(b, boxes[0]) < 1), `by ${Math.max(...boxes.map((b) => apart(b, boxes[0])))}`);
+  }
+  if (kind === "in" || kind === "first") ok("line: the dots end where the row is", apart(frames.at(-1).line[0]?.box, rest.line[0]?.box) < 1.5, `${JSON.stringify(frames.at(-1).line[0]?.box)} then ${JSON.stringify(rest.line[0]?.box)}`);
+  ok("they can press it by the end", rest.ready);
+  ok("the address is its own", rest.path === path, rest.path);
+  ok("nothing is left behind", (await left(page)).length === 0, (await left(page)).join(", "));
+}
+const whole = async (page, path) => { const is = await drawn(page); ok(`it is ${path === "/" ? "Today" : "the recorder"}, whole`, is.path === path && is.him.length === 1 && is.key.length === 1 && is.ready, JSON.stringify(is)); const x = await left(page); ok("nothing is left behind", x.length === 0, x.join(", ")); };
+/** Whether anything at all moves in, from the first frame of the next page. */
+const watched = (page, path) => page.evaluate((path) => {
+  window.__arrived = null;
+  const look = () => { if (location.pathname === path && document.querySelector(path === "/" ? ".today" : ".rec")) { const wrap = document.querySelector(".flow").closest("[data-page]"); window.__arrived = { crossing: document.documentElement.dataset.crossing ?? null, push: /push-/.test(wrap?.className ?? ""), over: !!document.querySelector(".last-page > .flow"), opacity: getComputedStyle(wrap ?? document.body).opacity }; } else requestAnimationFrame(look); };
+  look();
+}, path);
+const arrived = async (page) => { await page.waitForFunction(() => window.__arrived, null, { timeout: 40_000 }); return page.evaluate(() => window.__arrived); };
+const there = (page, path) => page.waitForFunction((path) => location.pathname === path && document.querySelector(path === "/rep" ? ".rec" : ".today .rc"), path, { timeout: 40_000 });
+const talk = async (page) => { await page.locator(DISC).click(); await there(page, "/rep"); await sleep(1300); };
+
+/** Speaks for a few seconds, and the answer that comes back is a row like any other. */
+async function record(page) {
+  await page.waitForSelector("[data-record=start]", { timeout: 40_000 });
+  for (let i = 0; i < 9 && !(await page.$("[data-record=stop]")); i++) { await page.evaluate(() => document.querySelector("[data-record=start]")?.click()); await sleep(900); }
+  await sleep(2600);
+  await page.evaluate(() => document.querySelector("[data-record=stop]").click());
+  await page.waitForSelector("[data-results]", { timeout: 40_000 });
+}
+/** Everything cut into the record that is up, and its colour. */
+const grooves = (page) => page.evaluate(() => [...document.querySelectorAll(".rc-spin path")].map((p) => `${getComputedStyle(p).stroke} ${p.getAttribute("d")}`).sort());
+const step = (page) => page.evaluate(() => document.querySelector("[data-results]")?.dataset.step ?? null);
+/** Through what comes after a recording, to the last of it before `stop`. */
+async function onTo(page, stop, w) {
+  const seen = [];
+  for (let i = 0; i < 12; i++) {
+    const was = await step(page);
+    if (!was) throw new Error(`left the results after ${seen.join(", ")}`);
+    seen.push(was);
+    await sleep(600); await page.mouse.click(w / 2, 14);
+    await page.waitForFunction(() => { const k = document.querySelector("[data-results] .shelf .key"); return k && k.getAttribute("aria-disabled") !== "true"; }, null, { timeout: 25_000 });
+    await sleep(1300);
+    if (was === stop) return seen;
+    const n = await page.locator("[data-results] .shelf .key").evaluateAll((ks) => Math.max(0, ks.findIndex((k) => /^(Done for|Not now|Later|Skip)/.test(k.innerText.trim()))));
+    await page.locator("[data-results] .shelf .key").nth(n).click();
+    for (let j = 0; j < 60 && (await step(page)) === was; j++) await sleep(100);
+  }
+  throw new Error(`never got to ${stop}: ${seen.join(", ")}`);
+}
+
+/** The last question of the first run, answered, and on to its last screen. The recorder's parts come while the questions are answered. */
+const LAST = { path: "/welcome", ready: ".flow .shelf .key", set: { "ethos.onboarding": JSON.stringify(WALKED), "ethos.daily": "2" }, fresh: true };
+const toLast = async (page) => { await sleep(1600); await page.locator(".choice").first().click(); await sleep(900); await page.locator(".flow .shelf .key").first().click(); await sleep(3400); };
+
+const CASES = {
+  talk: { run: async (page) => { await hold(page); await through(page, await press(page, DISC), "/rep", "in"); } },
+  back: { run: async (page) => { await talk(page); await hold(page); await through(page, await press(page, ".key[data-under=not-now]"), "/", "back"); } },
+  cross: { run: async (page) => { await talk(page); await hold(page); await through(page, await press(page, ".flow-bar button, .flow-bar a"), "/", "back"); } },
+  home: {
+    mic: true,
+    run: async (page, { w }) => {
+      const before = await grooves(page);
+      await talk(page); await record(page);
+      const seen = await onTo(page, "groove", w);
+      ok("the groove is the last thing before Today", seen.at(-1) === "groove" && !seen.slice(0, -1).includes("groove"), seen.join(", "));
+      const cut = await grooves(page);
+      await hold(page); await through(page, await press(page, "[data-results] .shelf .key"), "/", "on", ["record"]);
+      const now = await grooves(page);
+      ok("and the one they made is on it, as it was cut", now.length > before.length && now.join() === cut.join(), `${before.length} lines before, ${cut.length} cut, ${now.length} on Today, ${now.filter((d) => !cut.includes(d)).length} of them other ones`);
+    },
+  },
+  guest: {
+    mic: true, life: 0, guest: true,
+    run: async (page, { w }) => {
+      await talk(page); await record(page);
+      const seen = await onTo(page, "name", w);
+      ok("the record, and then their name on it", seen.at(-2) === "groove", seen.join(", "));
+      await hold(page); await press(page, '[data-results] .key:has-text("Later")');
+      const how = await crossed(page, "/"); ok("Later is one move too", how === "on", `${how || "a plain change of page"}`);
+      /* the one with their name on it goes from over Today's, and until it has gone they are in one place */
+      for (const ms of [0, 34, 67, 100]) {
+        await at(page, ms);
+        const [name, disc] = await page.evaluate(() => [".last-page [data-carries]", ".today .rc-disc"].map((s) => { const r = document.querySelector(s)?.getBoundingClientRect(); return r && [r.left, r.top, r.width, r.height]; }));
+        ok(`${ms} ms: it is one record`, apart(name, disc) < 1.5, `${apart(name, disc)} px apart`);
+      }
+      await letGo(page); await sleep(1500); await whole(page, "/");
+    },
+  },
+  first: {
+    ...LAST,
+    run: async (page, { w }) => {
+      await toLast(page);
+      const place = await page.getAttribute(".walk-him", "data-place");
+      /* the first run is wider than the recorder there, and he stays on the key */
+      if (w >= 900) return ok("on a computer he is on the key", place === "key", place);
+      ok("he is on the line", place === "line", place);
+      await hold(page); await through(page, await press(page, ".flow .shelf .key"), "/rep", "first", ["him"]);
+    },
+  },
+  browser: { run: async (page) => { await talk(page); await watched(page, "/"); await page.goBack(); const is = await arrived(page); ok("nothing moves", !is.crossing && !is.push && is.opacity === "1", JSON.stringify(is)); await sleep(700); await whole(page, "/"); } },
+  twice: {
+    run: async (page) => {
+      const n = await page.evaluate(() => history.length);
+      await page.locator(DISC).dblclick(); await there(page, "/rep"); await sleep(1500); await whole(page, "/rep");
+      ok("one recorder", (await page.evaluate(() => history.length)) === n + 1, `${(await page.evaluate(() => history.length)) - n} pages on`);
+      ok("and nobody is recording", !(await page.$("[data-record=stop]")));
+      await page.locator(".key[data-under=not-now]").dblclick(); await there(page, "/"); await sleep(1500); await whole(page, "/");
+    },
+  },
+  enter: {
+    ...LAST,
+    run: async (page) => {
+      await toLast(page);
+      const n = await page.evaluate(() => history.length);
+      await page.locator(".flow .shelf .key").first().focus(); await page.keyboard.press("Enter"); await page.keyboard.press("Enter");
+      await there(page, "/rep"); await sleep(1500); await whole(page, "/rep");
+      ok("one recorder", (await page.evaluate(() => history.length)) === n + 1, `${(await page.evaluate(() => history.length)) - n} pages on`);
+    },
+  },
+  middle: {
+    run: async (page) => {
+      await hold(page); await press(page, DISC); await crossed(page, "/rep"); await at(page, 130); await letGo(page);
+      await page.goBack(); await there(page, "/"); await sleep(1400); await whole(page, "/");
+      /* and Talk still opens it */
+      await talk(page); await whole(page, "/rep");
+    },
+  },
+  slow: {
+    run: async (page, { context }) => {
+      let wait = 1700;
+      await context.route((u) => u.pathname === "/rep" && u.searchParams.has("_rsc"), async (r) => { await sleep(wait); await r.continue().catch(() => {}); });
+      await hold(page); const was = await press(page, DISC); await sleep(700);
+      const is = await drawn(page);
+      ok("the key stays down until it is there", is.path === "/" && apart(is.key[0]?.box, was.key[0]?.box) < 0.5, JSON.stringify([was.key, is.key]));
+      await through(page, was, "/rep", "in");
+      await page.locator(".key[data-under=not-now]").click(); await there(page, "/"); await sleep(1500);
+      wait = 8600; await hold(page); await press(page, DISC);
+      ok("and after eight seconds it is a new page", (await crossed(page, "/rep")) === false); await letGo(page); await sleep(900); await whole(page, "/rep");
+    },
+  },
+  still: {
+    reduce: true,
+    run: async (page) => {
+      for (const [sel, path] of [[DISC, "/rep"], [".key[data-under=not-now]", "/"]]) { await watched(page, path); await page.locator(sel).first().click(); const is = await arrived(page); ok(`${path}: at once`, !is.crossing && !is.push && is.opacity === "1", JSON.stringify(is)); await sleep(900); await whole(page, path); }
+    },
+  },
+  cold: {
+    path: "/rep", ready: "[data-record=start]", late: 3000,
+    run: async (page) => {
+      await watched(page, "/"); await page.locator(".key[data-under=not-now]").click();
+      const is = await arrived(page); ok("no push, and the recorder goes from over it", !is.push && is.over && is.opacity === "1", JSON.stringify(is));
+      await sleep(260);
+      const shapes = await page.evaluate(() => { const r = document.querySelector(".today .rc[data-reading]"); return { there: !!r, seen: r ? Number(getComputedStyle(r).opacity) : 0 }; });
+      ok("onto Today's shapes, which waited for nothing", shapes.there && shapes.seen > 0.2, JSON.stringify(shapes));
+      await page.waitForSelector(DISC, { timeout: 20_000 }); await sleep(900); await whole(page, "/");
+    },
+  },
+};
+
+const wanted = argv.length ? Object.keys(CASES).filter((n) => argv.includes(n)) : Object.keys(CASES).filter((n) => !WEBKIT || !CASES[n].mic);
+if (!wanted.length) { console.log(`Nothing called ${argv.join(", ")}. There is ${Object.keys(CASES).join(" ")}`); process.exit(1); }
+
+/** The pages it goes to, built, so that what is looked at is the move and not a dev server at work. In a phone of its own: a second page in the same one is somebody whose app has crashed. */
+async function built(paths) {
+  const { context, page } = await phone(await alive(), { scale: 1, mic: !WEBKIT });
+  for (const p of paths) await page.goto(`http://localhost:3123${p}`, { waitUntil: "domcontentloaded", timeout: 60_000 }).then(() => page.waitForSelector(".flow", { timeout: 40_000 })).catch(() => {});
+  await context.close();
+}
+
+async function one(name, [w, h], theme) {
+  const c = CASES[name];
+  heard = [];
+  F.repsMode.rows = F.lifeRows(c.life ?? 12); F.extraReps.length = 0; F.session.user.is_anonymous = !!c.guest;
+  const { context, page, said } = await phone(await alive(), { w, h, theme, scale: 1, reduce: !!c.reduce, fresh: !!c.fresh, mic: !WEBKIT, ...(WEBKIT ? { ua: IPHONE } : null), set: { ...(LITE ? { "ethos.prefs": JSON.stringify({ theme, reducedMotion: false, graphics: "lite", pose: "pose_speaking", skipIntros: true, haptics: false }) } : null), ...(c.set ?? {}) } });
+  if (c.guest) await context.addInitScript(() => { if (!sessionStorage.getItem("asked")) { sessionStorage.setItem("asked", "1"); localStorage.removeItem("ethos.gates.rep1"); localStorage.removeItem("ethos.gates.streak"); } });
+  let sent = false;
+  /* the row is about what they were asked to talk about */
+  const lesson = async () => { const q = new URL(page.url()).searchParams; return `lesson:${q.get("lesson")}:${q.get("q")}`; };
+  await context.route("**/api/analyze", async (r) => {
+    await sleep(400);
+    const body = { ...F.analyzeBody, repId: "rep-live" }, m = body.metrics;
+    if (!sent) { sent = true; F.repsMode.rows = [...F.repsMode.rows, { ...F.reps.at(-1), id: "rep-live", client_id: null, lesson_id: await lesson(), created_at: new Date().toISOString(), duration_s: m.durationS, transcript: body.transcript, filler_count: m.fillerCount, fillers: m.fillers, pauses: m.pauses, stars: m.stars, ethos_index: body.ethosIndex, scorable: true, voice: null }]; }
+    await r.fulfill(F.json(body));
+  });
+  let bad = null;
+  try {
+    await settle(context);
+    if (c.late) await context.route("http://supabase.local/rest/v1/reps**", async (r) => { await sleep(c.late); await r.fallback(); });
+    /* somebody else's edit is not sent to the page in the middle of a move */
+    await context.routeWebSocket?.(/webpack-hmr/, () => {});
+    await holdable(context);
+    if (!(await wake(page, c.path ?? "/", said, c.ready ?? DISC))) throw new Error("the page never woke");
+    await sleep(c.path ? 700 : 1700);
+    await c.run(page, { w, h, context });
+  } catch (e) { bad = e.message.split("\n")[0]; }
+  const heardSaid = quietly(said);
+  if (bad) ok(bad, false);
+  if (heardSaid.length) ok("the page is quiet", false, heardSaid.slice(0, 2).join(" / "));
+  await context.close().catch(() => {});
+  /* a server that was building something is not the app */
+  return bad || heardSaid.some((x) => BUSY.test(x));
+}
+
+await built(["/", "/rep?lesson=the-cold-open&q=1", ...(wanted.some((n) => CASES[n].path === "/welcome") ? ["/welcome"] : [])]);
+for (const size of SIZES) for (const theme of THEMES) for (const name of wanted) {
+  for (let go = 0; go < 3; go++) { if (!(await one(name, size, theme))) break; if (go < 2) { forgetChunks(); await sleep(3000); } }
+  const wrong = heard.filter(([, pass]) => !pass);
+  passed += heard.length - wrong.length; failed += wrong.length;
+  console.log(`${wrong.length ? "FAIL" : "ok  "} ${name} ${size.join("x")} ${theme}${LITE ? " lite" : ""}${WEBKIT ? " webkit" : ""}: ${heard.length - wrong.length} of ${heard.length}`);
+  for (const [what, , detail] of wrong) console.log(`       ${what}${detail ? `: ${String(detail).slice(0, 260)}` : ""}`);
+}
+await browser.close();
+console.log(`${passed} held, ${failed} did not.`);
+process.exit(failed ? 1 : 0);

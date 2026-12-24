@@ -1,16 +1,14 @@
 import { describe, expect, it } from "vitest";
 // @ts-expect-error: the cameras' fixtures are plain JavaScript.
 import { LEVEL_MIX, reps as FIXTURE_REPS } from "../scripts/look-fixtures.mjs";
-import { achievements } from "./achievements";
-import { buildChallenge } from "./challenge";
+import { achievements, tallyOf } from "./achievements";
 import { LIST_COLUMNS, type RepRow } from "./client-data";
 import { fillerTrend } from "./dimension-rows";
-import { aboutSeconds, lineFigure, runFigure, todayHref, todaysPractice } from "./home";
-import { lessonProgress } from "./lesson-progress";
+import { headOf, lessonWords, spokenOn, todayHref } from "./home";
+import { groovesOf, isOnRecord, lifeOf } from "./life";
+import { weakestOf } from "./kept-grooves";
 import { bestRecording, sinceDayOne } from "./log";
 import { substance } from "./metrics";
-import { starsByLesson } from "./path";
-import { nextMilestones } from "./progress";
 import { substanceColumns, withTranscripts } from "./rep-substance";
 import { computeStreak } from "./streak";
 import { measured, readTraitsFromRow } from "./trait-readings";
@@ -49,24 +47,25 @@ const NOW = new Date();
 
 function everything(rows: RepRow[]) {
   const streak = computeStreak(rows.map((r) => new Date(r.created_at)), NOW);
-  const badges = achievements(rows);
-  const challenge = buildChallenge(rows, NOW);
+  const badges = achievements(tallyOf(rows));
+  const weakest = weakestOf(rows);
+  const life = lifeOf(rows, { weakest });
   return {
     streak,
-    practice: todaysPractice(rows, NOW, "all"),
-    href: todayHref(rows, NOW, "all"),
-    run: runFigure(rows),
-    line: lineFigure(challenge),
-    about: aboutSeconds(rows),
+    /* everything Today draws: the record, what is done of each lesson, what is next and where that opens, the number, the minutes */
+    life,
+    grooves: groovesOf(life.on, rows),
+    row: lessonWords(life),
+    href: todayHref(rows, NOW, { pool: "all", focus: null, weakest }),
+    head: headOf(rows),
+    spoken: spokenOn(rows, NOW),
+    onRecord: rows.map(isOnRecord),
     trend: fillerTrend({ reps: rows, complete: true, now: { fillerCount: 3, durationS: 60 }, at: NOW }),
     trendThin: fillerTrend({ reps: rows, complete: true, now: { fillerCount: 0, durationS: 8, scorable: false }, at: NOW }),
     dayOne: sinceDayOne(rows) && { first: sinceDayOne(rows)!.first.id, last: sinceDayOne(rows)!.last.id },
     best: bestRecording(rows)?.id ?? null,
-    lessons: lessonProgress(rows),
-    stars: starsByLesson(rows),
     levels: traitLevels(rows),
     badges,
-    milestones: nextMilestones({ reps: rows, starMap: starsByLesson(rows), streak, xp: 500, freezesEquipped: 0, achievements: badges }),
     measured: rows.map((r) => measured(r)),
     traits: rows.map((r) => readTraitsFromRow(r as Parameters<typeof readTraitsFromRow>[0])),
   };

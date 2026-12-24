@@ -24,15 +24,22 @@ describe("what the menu lists", () => {
     }
   });
 
-  it("the five tabs, named as the bar names them, in its order, on the digits 1 to 5", () => {
+  it("the tabs, named as the bar names them, in its order, on the digits from 1", () => {
     const tabs = COMMANDS.filter((c) => c.key);
     expect(tabs.map((c) => c.href)).toEqual([...TAB_HREFS]);
-    expect(tabs.map((c) => c.key)).toEqual(["1", "2", "3", "4", "5"]);
+    expect(tabs.map((c) => c.key)).toEqual(TAB_HREFS.map((_, i) => String(i + 1)));
     expect(titles(tabs)).toEqual([...TAB_LABELS]);
-    // Nav.tsx draws the same words: `{ href: "/games", label: "Practice", ... }`.
+    // Nav.tsx draws the same words: `{ href: "/games", label: "Games", ... }`.
     TAB_HREFS.forEach((href, i) => {
       expect(nav, href).toContain(`{ href: "${href}", label: "${TAB_LABELS[i]}"`);
     });
+  });
+
+  it("the lessons, which are a sheet on Today and no longer a tab", () => {
+    const row = COMMANDS.find((c) => c.href === "/lessons");
+    expect(row).toMatchObject({ title: "Lessons", group: "Go to" });
+    expect(row?.key).toBeUndefined();
+    expect(findCommands("lessons")[0].href).toBe("/lessons");
   });
 
   it("every lesson and every trait, by its own name", () => {
@@ -46,7 +53,7 @@ describe("what the menu lists", () => {
 
   it("opens on the list itself, Start first", () => {
     expect(findCommands("")).toEqual([...COMMANDS]);
-    expect(findCommands("   ")[0].title).toBe("Start today's practice");
+    expect(findCommands("   ")[0].title).toBe("Talk for a minute");
   });
 
   it("keeps its words inside the copy rules", () => {
@@ -115,7 +122,7 @@ describe("what a few letters find", () => {
 
 describe("where the menu and its keys answer", () => {
   it("on every tab, a lesson, a stored recording and the screens behind You", () => {
-    for (const path of [...TAB_HREFS, "/lessons/the-cold-open", "/rep/8b1f0c1e-22aa", "/settings", "/shop", "/words", "/upload"]) {
+    for (const path of [...TAB_HREFS, "/lessons/the-cold-open", "/rep/8b1f0c1e-22aa", "/settings", "/shop", "/words"]) {
       expect(commandsAllowed(path), path).toBe(true);
     }
   });
@@ -137,7 +144,7 @@ describe("where the menu and its keys answer", () => {
     const bare = nav.slice(nav.indexOf("const BARE"), nav.indexOf("const DETAIL"));
     const detail = nav.slice(nav.indexOf("const DETAIL"), nav.indexOf("export function Nav"));
     const bareRoutes = [...bare.matchAll(/^\s*"(\/[\w-]+)",/gm)].map((m) => m[1]);
-    const detailRoutes = [...detail.matchAll(/^\s*"(\/[\w-]+)",/gm)].map((m) => m[1]);
+    const detailRoutes = [...detail.matchAll(/"(\/[\w-]+)"/g)].map((m) => m[1]);
     expect(detailRoutes).toContain("/say");
     for (const held of HELD_SCREENS) {
       const leftByBar = bareRoutes.includes(held) || detailRoutes.some((d) => held.startsWith(`${d}/`));
@@ -150,10 +157,10 @@ describe("where the menu and its keys answer", () => {
   });
 
   it("a digit opens its tab, and nothing else is a tab's key", () => {
-    expect(["1", "2", "3", "4", "5"].map(tabForKey)).toEqual(TAB_HREFS);
+    expect(["1", "2", "3", "4"].map(tabForKey)).toEqual(TAB_HREFS);
     expect(tabForKey("1")).toBe("/");
-    expect(tabForKey("3")).toBe("/games");
-    expect(tabForKey("5")).toBe("/you");
-    for (const key of ["0", "6", "k", "", "Enter", "11"]) expect(tabForKey(key), key).toBeNull();
+    expect(tabForKey("2")).toBe("/games");
+    expect(tabForKey("4")).toBe("/you");
+    for (const key of ["0", "5", "6", "k", "", "Enter", "11"]) expect(tabForKey(key), key).toBeNull();
   });
 });

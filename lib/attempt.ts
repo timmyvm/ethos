@@ -10,7 +10,7 @@ import { useEffect, useRef } from "react";
  * when the answer lands. Each request takes an id when it starts, and
  * its answer is acted on only while that id is still the live one.
  */
-export interface Attempts {
+interface Attempts {
   /** A new request: the id its answer must still hold to be acted on. */
   start(): number;
   /** True while nothing newer started and nobody walked away. */

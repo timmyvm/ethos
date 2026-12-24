@@ -16,7 +16,7 @@ export const TICK_PREFIX = "push-tick:";
 /** How long a tick's note is kept. */
 export const TICK_KEEP_HOURS = 48;
 /** A clock that ticks at minute 1 is late after this many minutes. */
-export const TICK_LATE_MINUTES = 65;
+const TICK_LATE_MINUTES = 65;
 
 export function tickSubject(secret: TickSecretName, caller: TickCaller): string {
   return `${TICK_PREFIX}${secret}:${caller}`;

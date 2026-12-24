@@ -1,5 +1,6 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { CloseIcon } from "@/components/press/icons";
 import { useOverlayClose } from "@/components/ui/Overlay";
 
@@ -9,14 +10,15 @@ import { useOverlayClose } from "@/components/ui/Overlay";
  * down play. A sheet that asks something has no cross: its keys are its answers
  * (pass `cross={false}`).
  */
-export function SheetHead({ onClose, title, label = "Close", cross = true, plum = false }: { onClose: () => void; title?: string; /** what the cross is called */ label?: string; cross?: boolean; /** on a coloured sheet: the cross is white */ plum?: boolean }) {
+export function SheetHead({ onClose, title, aside, label = "Close", cross = true }: { onClose: () => void; title?: ReactNode; /** a few quiet words across from the name: how many */ aside?: ReactNode; /** what the cross is called */ label?: string; cross?: boolean }) {
   const close = useOverlayClose(onClose);
   return (
     <div className="pt-2">
-      <div aria-hidden className="grab" style={plum ? { background: "#fff", opacity: 0.4 } : undefined} />
-      <div className="mt-2 flex min-h-11 items-center justify-between gap-3">
+      <div aria-hidden className="grab" />
+      <div className="mt-2 flex min-h-11 items-center justify-between gap-3" style={aside ? { alignItems: "baseline" } : undefined}>
         <h2 className="min-w-0 text-title">{title}</h2>
-        {cross ? <button type="button" onClick={close} data-look="sheet-done" aria-label={label} className={`ico -mr-3 ${plum ? "text-white" : ""}`} style={{ marginRight: -12 }}><CloseIcon /></button> : null}
+        {aside ? <span className="tip shrink-0">{aside}</span> : null}
+        {cross ? <button type="button" onClick={close} data-look="sheet-done" aria-label={label} className="ico shrink-0" style={{ marginRight: -12 }}><CloseIcon /></button> : null}
       </div>
     </div>
   );

@@ -2,15 +2,23 @@
 
 import dynamic from "next/dynamic";
 import { usePathname, useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ComponentType, type RefObject } from "react";
 // The keys alone: the list and its topics load with the sheet (#508).
+import { Key } from "@/components/press/Key";
 import { commandsAllowed, tabForKey } from "@/lib/command-keys";
 import { isAppleKeyboard, isTyping, modOnly, shortcutLabel } from "@/lib/keys";
 import { underLayer } from "@/lib/overlay-layers";
 
 /* The sheet and its list load on the first open: a phone, which has no
-   ⌘K to press, never fetches them. */
-const CommandSheet = dynamic(() => import("@/components/CommandSheet").then((m) => m.CommandSheet), { ssr: false });
+   ⌘K to press, never fetches them. It is in the layout, so code that never
+   comes (pressed with no signal) must not take the page down with it: nothing
+   opens, the hint is back, and the next press asks again. */
+type SheetProps = { onClose: () => void; closeRef?: RefObject<(() => void) | null> };
+function Never({ onClose }: SheetProps) {
+  useEffect(onClose, [onClose]);
+  return null;
+}
+const load = () => dynamic<SheetProps>(() => import("@/components/CommandSheet").then((m) => m.CommandSheet, () => Never), { ssr: false });
 
 /**
  * The command menu's door (#438): the keys that open it, and the one
@@ -20,8 +28,8 @@ const CommandSheet = dynamic(() => import("@/components/CommandSheet").then((m) 
  * any screen that shows the tab bar, a lesson's page or a stored
  * recording. The screens that keep the keyboard for themselves (a
  * recording, a walk, the introduction, a form) do not answer it
- * (lib/commands.ts `commandsAllowed`). The digits 1 to 5 open the five
- * tabs in the bar's order, the shortcut the menu prints beside each;
+ * (lib/commands.ts `commandsAllowed`). The digits 1 to 4 open the tabs
+ * in the bar's order, the shortcut the menu prints beside each;
  * a digit never fires over a field, under a sheet, or with a modifier.
  *
  * A phone has no keyboard to hold, so it sees nothing new: the hint is
@@ -32,8 +40,8 @@ export function CommandMenu() {
   const path = usePathname();
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  /** Whether the sheet has ever opened: it stays loaded after. */
-  const [loaded, setLoaded] = useState(false);
+  /** The sheet's code, asked for on the first open and kept. One that never came is asked for again on the next. */
+  const [sheet, setSheet] = useState<{ Sheet: ComponentType<SheetProps> } | null>(null);
   /** null on the server and until mounted: the key's name is the keyboard's own. */
   const [apple, setApple] = useState<boolean | null>(null);
   const allowed = commandsAllowed(path);
@@ -47,8 +55,13 @@ export function CommandMenu() {
   }, [allowed]);
 
   const show = useCallback(() => {
-    setLoaded(true);
+    setSheet((s) => s ?? { Sheet: load() });
     setOpen(true);
+  }, []);
+  const hide = useCallback(() => {
+    setOpen(false);
+    /* Shut without ever having been there: its code did not come. */
+    if (!closeSheet.current) setSheet(null);
   }, []);
 
   useEffect(() => {
@@ -78,14 +91,14 @@ export function CommandMenu() {
   return (
     <>
       {allowed && !open && apple !== null && (
-        <button type="button" className="command-hint press" onClick={show} aria-keyshortcuts={apple ? "Meta+K" : "Control+K"}>
-          Search
-          <kbd aria-hidden className="keycap">
-            {shortcutLabel("K", apple)}
-          </kbd>
-        </button>
+        <div className="command-hint">
+          <Key tone="plain" size="s" onClick={show} aria-keyshortcuts={apple ? "Meta+K" : "Control+K"}>
+            Search
+            <kbd aria-hidden className="keycap">{shortcutLabel("K", apple)}</kbd>
+          </Key>
+        </div>
       )}
-      {loaded && open && <CommandSheet closeRef={closeSheet} onClose={() => setOpen(false)} />}
+      {sheet && open && <sheet.Sheet closeRef={closeSheet} onClose={hide} />}
     </>
   );
 }

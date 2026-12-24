@@ -2,10 +2,15 @@
  * Client-side reads over the user's own rows (RLS: own-select policies).
  * Everything degrades to empty when there's no session — the UI shows
  * honest empty states, never fake numbers.
+ *
+ * A recording somebody has deleted is in none of them, from the moment they
+ * press it and whatever the server still says (lib/going.ts). It is what is
+ * handed out that leaves it out, not what is held, so an undo has it back at once.
  */
 
 import { sessionToken, supabaseBrowser } from "./supabase-browser";
 import { own } from "./own-rows";
+import { isDeleted, withoutDeleted } from "./going";
 import { BILLING_KEY, PROFILE_KEY, SPINE_KEY, forgetBalance, forgetProfile, held, heldMark, hold, keepBetweenOpens, once } from "./held";
 import type { AccuracyResult } from "./accuracy";
 import type { JudgedDimension } from "./coach";
@@ -27,6 +32,7 @@ import {
   type AppleSubscriptionRow,
 } from "./apple-plan";
 import { SUBSTANCE_SELECT, missingSubstanceColumn, withTranscripts, type SubstanceColumns } from "./rep-substance";
+import type { Said } from "./life";
 
 /**
  * A recording as the lists read it (`fetchReps`: Today, You, the Log,
@@ -73,6 +79,26 @@ export interface RepRow extends SubstanceColumns {
    * null on everything that is not a game, and on games recorded before.
    */
   round?: GameRound | null;
+  /**
+   * How loud it was, 48 of them from its first word to its last, nought to a
+   * hundred (lib/envelope.ts `voiceOf`, migration 0044). Null on a recording from
+   * before that was kept and on one the phone did not hear all of, and absent on
+   * a database without the column: its groove is then drawn from its pauses.
+   */
+  voice?: number[] | null;
+}
+
+/**
+ * A recording with only what its numbers are worked out from (`fetchRepsBefore`): what
+ * something can be won on (lib/achievements.ts) and what each skill is read off
+ * (lib/trait-sheet.ts). A list's row has all of it.
+ */
+export interface RepNumbers extends SubstanceColumns, Pick<RepRow, "id" | "created_at" | "duration_s" | "transcript" | "wpm" | "filler_count" | "fillers" | "pauses"> {
+  dimensions: {
+    tier1?: { repairs?: number | null };
+    anchors?: { restartCount?: number | null } | null;
+    tier2?: { [K in "structure" | "credibility" | "engagement" | "confidence"]?: { score?: number | null } } | null;
+  } | null;
 }
 
 /** One recording whole: its page (`fetchRep`) and the export (`fetchAllReps`). */
@@ -86,7 +112,7 @@ export interface StoredRep extends RepRow {
   boss_topic_id: string | null;
   accuracy: AccuracyResult | null;
   capture_mode: CaptureMode;
-  /** Null on every Voice rep — the results screen branches on this. */
+  /** Null on every Voice recording — the results screen branches on this. */
   delivery_metrics: Record<string, number> | null;
   presence_score: number | null;
   delivery_moments: DeliveryMoment[] | null;
@@ -101,7 +127,7 @@ export interface StoredRep extends RepRow {
 
 /** Every column of a recording: its page and the export, and the lists before 0037. */
 const REP_COLUMNS =
-  "id, lesson_id, created_at, duration_s, transcript, wpm, filler_count, fillers, pauses, stars, focus, strength, supply, ethos_index, dimensions, audio_path, mode, mods, xp_multiplier, boss_topic_id, accuracy, capture_mode, delivery_metrics, presence_score, delivery_moments, client_id, round";
+  "id, lesson_id, created_at, duration_s, transcript, wpm, filler_count, fillers, pauses, stars, focus, strength, supply, ethos_index, dimensions, audio_path, mode, mods, xp_multiplier, boss_topic_id, accuracy, capture_mode, delivery_metrics, presence_score, delivery_moments, client_id, round, voice";
 
 /**
  * The lists' columns (#511, the speed audit's fix 10): what `RepRow`
@@ -110,24 +136,27 @@ const REP_COLUMNS =
  * camera's numbers, the multiplier and the boss's topic id are drawn by
  * no list, so the newest 90 no longer carry them.
  */
-export const LIST_COLUMNS = `id, lesson_id, created_at, duration_s, wpm, filler_count, fillers, pauses, stars, ethos_index, dimensions, mode, mods, client_id, round, ${SUBSTANCE_SELECT}`;
+export const LIST_COLUMNS = `id, lesson_id, created_at, duration_s, wpm, filler_count, fillers, pauses, stars, ethos_index, dimensions, mode, mods, client_id, round, voice, ${SUBSTANCE_SELECT}`;
+
+type Refusal = { code?: string; message?: string } | null;
 
 /**
- * The columns again without `round`, for a database that has not had
- * migration 0026 yet (it is applied by hand): a read that names a column
- * the table lacks fails whole, and the Log, Today and You would all read
- * as failed over a column only the games use.
+ * Columns whose migrations are applied by hand, and so may not be there yet: a
+ * read that names one the table lacks fails whole, and the Log, Today and You
+ * would all read as failed over a column only the games (`round`, 0026) or only
+ * the record (`voice`, 0044) use. Each is left out once the database has said so.
  */
-const REP_COLUMNS_BEFORE_0026 = REP_COLUMNS.replace(/, round$/, "");
+const without = (columns: string, name: string) => columns.replace(new RegExp(`, ${name}\\b`), "");
 
 /** PostgREST's and Postgres's answers for a column the table does not have. */
-function missingRoundColumn(error: { code?: string; message?: string } | null): boolean {
+function missingColumn(error: Refusal, name: string): boolean {
   if (!error) return false;
   return (
     (error.code === "42703" || error.code === "PGRST204" || /column/i.test(error.message ?? "")) &&
-    /\bround\b/.test(error.message ?? "")
+    new RegExp(`\\b${name}\\b`).test(error.message ?? "")
   );
 }
+const missingRoundColumn = (error: Refusal) => missingColumn(error, "round");
 
 /**
  * This page load has heard the database answer 42703 for a 0037 column:
@@ -136,25 +165,32 @@ function missingRoundColumn(error: { code?: string; message?: string } | null): 
  * again, so the migration is picked up the next time the app opens.
  */
 let before0037 = false;
+/** The same for 0044's `voice`. */
+let before0044 = false;
 
 /**
  * A list's select, as far as this database has come: 0037's (`LIST_COLUMNS`)
  * when it has the columns, the select from before it (`REP_COLUMNS`, the
  * transcript and all) when it answers 42703 for one of them, each without
- * `round` before 0026. Tried in that order, each step once.
+ * `voice` before 0044 and without `round` before 0026. Each step once.
  */
 async function readListed<T>(
-  read: (columns: string) => PromiseLike<{ data: T | null; error: { code?: string; message?: string } | null }>
-): Promise<{ data: T | null; error: { code?: string; message?: string } | null }> {
+  read: (columns: string) => PromiseLike<{ data: T | null; error: Refusal }>
+): Promise<{ data: T | null; error: Refusal }> {
   let substanceCols = !before0037;
   let round = true;
   for (;;) {
-    const base = substanceCols ? LIST_COLUMNS : REP_COLUMNS;
-    const columns = round ? base : base.replace(/, round\b/, "");
+    let columns = substanceCols ? LIST_COLUMNS : REP_COLUMNS;
+    if (before0044 || !substanceCols) columns = without(columns, "voice");
+    if (!round) columns = without(columns, "round");
     const answer = await read(columns);
     if (substanceCols && missingSubstanceColumn(answer.error)) {
       substanceCols = false;
       before0037 = true;
+      continue;
+    }
+    if (!before0044 && missingColumn(answer.error, "voice")) {
+      before0044 = true;
       continue;
     }
     if (round && missingRoundColumn(answer.error)) {
@@ -162,6 +198,18 @@ async function readListed<T>(
       continue;
     }
     return answer;
+  }
+}
+
+/** A read of whole recordings (one's page, the export), without a column the table does not have yet. */
+async function readWhole<T>(read: (columns: string) => PromiseLike<{ data: T | null; error: Refusal }>): Promise<{ data: T | null; error: Refusal }> {
+  let columns = before0044 ? without(REP_COLUMNS, "voice") : REP_COLUMNS;
+  for (;;) {
+    const answer = await read(columns);
+    const gone = ["voice", "round"].find((name) => columns.includes(`, ${name}`) && missingColumn(answer.error, name));
+    if (!gone) return answer;
+    if (gone === "voice") before0044 = true;
+    columns = without(columns, gone);
   }
 }
 
@@ -189,7 +237,7 @@ async function sessionUserId(db: NonNullable<ReturnType<typeof supabaseBrowser>>
 }
 
 export function fetchReps(limit = 90): Promise<RepRow[]> {
-  return once(repsKey(limit), () => readReps(limit));
+  return once(repsKey(limit), () => readReps(limit)).then(withoutDeleted);
 }
 
 async function readReps(limit = 90): Promise<RepRow[]> {
@@ -219,6 +267,43 @@ async function readReps(limit = 90): Promise<RepRow[]> {
   return hold(repsKey(limit), [...rows].reverse(), mark);
 }
 
+/** Some of their recordings, as much of each as its groove needs, without a column the table does not have yet. */
+function readSaid(key: string, ask: (db: NonNullable<ReturnType<typeof supabaseBrowser>>, columns: string, me: string | null) => PromiseLike<{ data: unknown; error: Refusal }>): Promise<Said[]> {
+  return once(key, async () => {
+    const db = supabaseBrowser();
+    if (!db) return [];
+    const mark = heldMark();
+    const me = await sessionUserId(db);
+    const COLUMNS = "id, created_at, lesson_id, duration_s, fillers, pauses, scorable, voice";
+    let columns = before0044 ? without(COLUMNS, "voice") : COLUMNS;
+    if (before0037) columns = without(columns, "scorable");
+    for (;;) {
+      const { data, error } = await ask(db, columns, me);
+      const gone = ["voice", "scorable"].find((name) => columns.includes(`, ${name}`) && missingColumn(error, name));
+      if (gone) {
+        if (gone === "voice") before0044 = true;
+        else before0037 = true;
+        columns = without(columns, gone);
+        continue;
+      }
+      if (error) throw error;
+      return hold(key, (data as Said[] | null) ?? [], mark);
+    }
+  });
+}
+
+/** From one moment to another: a gold record, read when the shelf is opened, and a stretch of the Log past the newest ninety, as it comes near. */
+const saidKey = (from: string, to: string) => `said:${from}:${to}`;
+const heldRows = <T extends { id: string }>(key: string): T[] | null => { const rows = held<T[]>(key); return rows ? withoutDeleted(rows) : null; };
+export const heldSaidBetween = (from: string, to: string): Said[] | null => heldRows<Said>(saidKey(from, to));
+export const fetchSaidBetween = (from: string, to: string): Promise<Said[]> =>
+  readSaid(saidKey(from, to), (db, columns, me) => own(db.from("reps").select(columns), me).gte("created_at", from).lte("created_at", to).order("created_at", { ascending: true }).limit(PAGE)).then(withoutDeleted);
+/** And by name, wherever they are in time: the rounds of one game. */
+const saidOfKey = (ids: readonly string[]) => `said:${ids.join()}`;
+export const heldSaidOf = (ids: readonly string[]): Said[] | null => heldRows<Said>(saidOfKey(ids));
+export const fetchSaidOf = (ids: readonly string[]): Promise<Said[]> =>
+  readSaid(saidOfKey(ids), (db, columns, me) => own(db.from("reps").select(columns), me).in("id", [...ids])).then(withoutDeleted);
+
 /*
  * What this visit last read (lib/held.ts, #433): a screen draws these in
  * its first frame and reads again behind them. null (undefined for the
@@ -230,7 +315,6 @@ const ROUNDS_KEY = "rounds";
 /** The App Store plan's row (`fetchApplePlan`): a first frame only, like the billing row. */
 const APPLE_KEY = "billing:apple";
 const XP_KEY = "xp";
-const lexiconKey = (limit: number) => `lexicon:${limit}`;
 
 /**
  * The newest `limit` rows as last read. The other size read this visit
@@ -238,14 +322,13 @@ const lexiconKey = (limit: number) => `lexicon:${limit}`;
  * lands: the newest of a longer read, or all of a shorter one.
  */
 export function heldReps(limit = 90): RepRow[] | null {
-  const own = held<RepRow[]>(repsKey(limit));
+  const own = heldRows<RepRow>(repsKey(limit));
   if (own) return own;
-  const other = held<RepRow[]>(repsKey(limit === 90 ? 200 : 90));
+  const other = heldRows<RepRow>(repsKey(limit === 90 ? 200 : 90));
   return other ? other.slice(-limit) : null;
 }
-export const heldSpine = (): RepSpine[] | null => held<RepSpine[]>(SPINE_KEY) ?? null;
-export const heldGameRounds = (): GameRoundRow[] | null => held<GameRoundRow[]>(ROUNDS_KEY) ?? null;
-export const heldLexicon = (limit = 100): LexiconRow[] | null => held<LexiconRow[]>(lexiconKey(limit)) ?? null;
+export const heldSpine = (): RepSpine[] | null => heldRows<RepSpine>(SPINE_KEY);
+export const heldGameRounds = (): GameRoundRow[] | null => heldRows<GameRoundRow>(ROUNDS_KEY);
 export const heldXp = (): XpRead | null => held<XpRead>(XP_KEY) ?? null;
 export const heldProfile = (): ProfileRow | null | undefined => held<ProfileRow | null>(PROFILE_KEY);
 /** The plan as last read: null is unknown, never free (#353). */
@@ -275,7 +358,7 @@ export const GAME_ROUNDS_LIMIT = 500;
  * database without migration 0026 reads its game rows with `round` null.
  */
 export function fetchGameRounds(): Promise<GameRoundRow[]> {
-  return once(ROUNDS_KEY, readGameRounds);
+  return once(ROUNDS_KEY, readGameRounds).then(withoutDeleted);
 }
 
 async function readGameRounds(): Promise<GameRoundRow[]> {
@@ -306,14 +389,14 @@ async function readGameRounds(): Promise<GameRoundRow[]> {
 }
 
 /** A boss or Hostile Q&A take, as the Log's Games side reads it (lib/games-log.ts). */
-export interface PracticeTakeRow {
+interface PracticeTakeRow {
   id: string;
   lesson_id: string | null;
   created_at: string;
   stars: number;
   ethos_index: number | null;
   /** The boss's fact-check; null on a Hostile take. */
-  accuracy: { score: number } | null;
+  accuracy: { score: number; coverage?: number } | null;
   /** Hostile's stored verdict (0026); null on a boss take and before 0026. */
   round: unknown;
 }
@@ -321,10 +404,10 @@ export interface PracticeTakeRow {
 const PRACTICE_KEY = "practiceTakes";
 /** lib/hostile.ts `HOSTILE_TAKE_ID`, spelt here so every page's reads do not pull in the verdict's schema. */
 export const HOSTILE_TAKE_LESSON = "hostile-take";
-export const heldPracticeTakes = (): PracticeTakeRow[] | null => held<PracticeTakeRow[]>(PRACTICE_KEY) ?? null;
+export const heldPracticeTakes = (): PracticeTakeRow[] | null => heldRows<PracticeTakeRow>(PRACTICE_KEY);
 
 /** The newest this many of each, boss and Hostile: years of weeks. */
-export const PRACTICE_TAKES_LIMIT = 200;
+const PRACTICE_TAKES_LIMIT = 200;
 
 /**
  * Every boss take (`boss:*`) and Hostile Q&A take (`hostile-take`) the
@@ -334,7 +417,7 @@ export const PRACTICE_TAKES_LIMIT = 200;
  * database without migration 0026 reads them with `round` null.
  */
 export function fetchPracticeTakes(): Promise<PracticeTakeRow[]> {
-  return once(PRACTICE_KEY, readPracticeTakes);
+  return once(PRACTICE_KEY, readPracticeTakes).then(withoutDeleted);
 }
 
 async function readPracticeTakes(): Promise<PracticeTakeRow[]> {
@@ -393,10 +476,12 @@ export interface RepSpine {
    * 0037, which keeps no day; null on a row the server never filled.
    */
   scorable?: boolean | null;
+  /** The share of a boss's points it covered, out of its fact check: all of them beats it (lib/boss-fight.ts). Null on everything else. */
+  coverage?: number | null;
 }
 
 /** The spine's columns: a few short ones per recording, read for every recording the account holds. */
-export const SPINE_COLUMNS = "id, created_at, lesson_id, stars, ethos_index, mode, scorable";
+export const SPINE_COLUMNS = "id, created_at, lesson_id, stars, ethos_index, mode, coverage:accuracy->coverage, scorable";
 
 /** The same before migration 0037: no `scorable`, so the repair keeps nothing (lib/streak.ts). */
 const SPINE_COLUMNS_BEFORE_0037 = SPINE_COLUMNS.replace(/, scorable$/, "");
@@ -404,10 +489,12 @@ const SPINE_COLUMNS_BEFORE_0037 = SPINE_COLUMNS.replace(/, scorable$/, "");
 /** PostgREST answers at most this many rows (max_rows), so whole reads page. */
 const PAGE = 1000;
 
-/** Every row of one of the account's tables, oldest first, paged; throws on a failed page. */
+/** Every row of one of the account's tables, or every one from `before` a moment, oldest first, paged; throws on a failed page. */
 async function readAll<T>(
-  table: "reps" | "lexicon" | "coin_ledger" | "xp_events",
-  columns: string
+  table: "reps" | "lexicon" | "coin_ledger" | "xp_events" | WholeTable,
+  columns: string,
+  before?: string,
+  by = "created_at"
 ): Promise<T[]> {
   const db = supabaseBrowser();
   if (!db) return [];
@@ -416,8 +503,9 @@ async function readAll<T>(
   const me = session.session.user?.id;
   const out: T[] = [];
   for (let from = 0; ; from += PAGE) {
-    const { data, error } = await own(db.from(table).select(columns), me)
-      .order("created_at", { ascending: true })
+    const mine = own(db.from(table).select(columns), me);
+    const { data, error } = await (before ? mine.lt("created_at", before) : mine)
+      .order(by, { ascending: true })
       .range(from, from + PAGE - 1);
     if (error) throw error;
     const page = (data as T[] | null) ?? [];
@@ -427,28 +515,29 @@ async function readAll<T>(
 }
 
 export function fetchRepSpine(): Promise<RepSpine[]> {
-  return once(SPINE_KEY, readRepSpine);
+  return once(SPINE_KEY, readRepSpine).then(withoutDeleted);
 }
 
 /**
- * The spine is kept between opens (lib/held.ts, rule 4, #508): seven short
- * columns a recording, its date, lesson, stars, Index, kind and whether it
- * scored. Never a word of what was said. Read back only in exactly that
- * shape.
+ * The spine is kept between opens (lib/held.ts, rule 4, #508): eight short
+ * columns a recording, its date, lesson, stars, Index, kind, how much of a boss
+ * it covered and whether it scored. Never a word of what was said. Read back
+ * only in exactly that shape.
  */
 export function spineOf(raw: unknown): RepSpine[] | null {
   if (!Array.isArray(raw)) return null;
   const out: RepSpine[] = [];
   for (const r of raw) {
     if (typeof r !== "object" || r === null) return null;
-    const { id, created_at, lesson_id, stars, ethos_index, mode, scorable } = r as Record<string, unknown>;
+    const { id, created_at, lesson_id, stars, ethos_index, mode, scorable, coverage = null } = r as Record<string, unknown>;
     if (typeof id !== "string" || typeof created_at !== "string" || Number.isNaN(Date.parse(created_at))) return null;
     if (lesson_id !== null && typeof lesson_id !== "string") return null;
     if (typeof stars !== "number" || (ethos_index !== null && typeof ethos_index !== "number")) return null;
     if (mode !== "daily" && mode !== "boss") return null;
     if (scorable !== undefined && scorable !== null && typeof scorable !== "boolean") return null;
+    if (coverage !== null && typeof coverage !== "number") return null;
     /* A read from before 0037 has no column, and stays without one. */
-    out.push(scorable === undefined ? { id, created_at, lesson_id, stars, ethos_index, mode } : { id, created_at, lesson_id, stars, ethos_index, mode, scorable });
+    out.push({ id, created_at, lesson_id, stars, ethos_index, mode, coverage, ...(scorable === undefined ? null : { scorable }) });
   }
   return out;
 }
@@ -468,13 +557,57 @@ async function readRepSpine(): Promise<RepSpine[]> {
   }
 }
 
+/** Two numbers and four scores out of `dimensions`, which has the coach's sentences in it too. */
+const JUDGED_SCORES = ["structure", "credibility", "engagement", "confidence"] as const;
+const NUMBER_COLUMNS = `id, created_at, duration_s, wpm, filler_count, fillers, pauses, restarts:dimensions->anchors->restartCount, repairs:dimensions->tier1->repairs, ${JUDGED_SCORES.map((k) => `${k}:dimensions->tier2->${k}->score`).join(", ")}`;
+type FlatNumbers = Omit<RepNumbers, "dimensions"> & { dimensions?: RepNumbers["dimensions"]; restarts?: number | null; repairs?: number | null } & { [K in (typeof JUDGED_SCORES)[number]]?: number | null };
+/** Back in the places a list's row has them. The look loop's mock answers whole rows, which have them there already. */
+const inPlace = ({ restarts, repairs, structure, credibility, engagement, confidence, ...r }: FlatNumbers): RepNumbers => ({
+  ...r,
+  dimensions: r.dimensions ?? { tier1: { repairs }, anchors: { restartCount: restarts }, tier2: { structure: { score: structure }, credibility: { score: credibility }, engagement: { score: engagement }, confidence: { score: confidence } } },
+});
+
+/**
+ * Every recording from before `at`, with its numbers and nothing else: what came
+ * before the newest ninety, for somebody who has made more and whose phone has not
+ * counted them yet (lib/kept-count.ts). A long read, made once.
+ */
+export function fetchRepsBefore(at: string): Promise<RepNumbers[]> {
+  return once(`before:${at}`, async () => {
+    const read = (substance: string) => readAll<FlatNumbers>("reps", `${NUMBER_COLUMNS}, ${substance}`, at);
+    let rows: FlatNumbers[];
+    try {
+      rows = await read(before0037 ? "transcript" : SUBSTANCE_SELECT);
+    } catch (e) {
+      if (before0037 || !missingSubstanceColumn(e as Refusal)) throw e;
+      before0037 = true;
+      rows = await read("transcript");
+    }
+    return withTranscripts(withoutDeleted(rows).map(inPlace), readTranscripts);
+  });
+}
+
 /** Every recording, whole, for the export: nothing capped, nothing guessed. */
 export async function fetchAllReps(): Promise<StoredRep[]> {
+  const { data, error } = await readWhole<StoredRep[]>((columns) =>
+    readAll<StoredRep>("reps", columns).then(
+      (rows) => ({ data: rows, error: null }),
+      (e) => ({ data: null, error: e as Refusal })
+    )
+  );
+  if (error) throw error;
+  return withoutDeleted(data ?? []);
+}
+
+/** The tables the export reads whole (lib/whole-file.ts). */
+type WholeTable = "profiles" | "onboarding" | "billing" | "apple_subscriptions" | "xp_events" | "streak_freezes" | "testers" | "tester_feedback" | "tester_events";
+/** Everything one of them holds about the account, every column there is, so one added later is not forgotten. `by`: what orders it, where that is not when it was made. A table this database does not have yet holds nothing. */
+export async function fetchTable(table: WholeTable, by?: string): Promise<Record<string, unknown>[]> {
   try {
-    return await readAll<StoredRep>("reps", REP_COLUMNS);
+    return await readAll<Record<string, unknown>>(table, "*", undefined, by);
   } catch (e) {
-    if (!missingRoundColumn(e as { code?: string; message?: string })) throw e;
-    return readAll<StoredRep>("reps", REP_COLUMNS_BEFORE_0026);
+    if (["42P01", "PGRST205"].includes((e as { code?: string } | null)?.code ?? "")) return [];
+    throw e;
   }
 }
 
@@ -485,41 +618,23 @@ export function fetchAllLexicon(): Promise<LexiconRow[]> {
 
 export async function fetchRep(id: string): Promise<StoredRep | null> {
   const db = supabaseBrowser();
-  if (!db) return null;
+  if (!db || isDeleted(id)) return null;
   const read = (columns: string) =>
     db
       .from("reps")
       .select(`${columns}, words:whisper_raw->words`)
       .eq("id", id)
       .maybeSingle();
-  let { data, error } = await read(REP_COLUMNS);
-  if (missingRoundColumn(error)) ({ data, error } = await read(REP_COLUMNS_BEFORE_0026));
+  const { data, error } = await readWhole<unknown>(read);
   if (error) throw error;
-  return (data as unknown as StoredRep | null) ?? null;
+  return (data as StoredRep | null) ?? null;
 }
 
-export interface LexiconRow {
+interface LexiconRow {
   id: string;
   original: string;
   upgrade: string;
   created_at: string;
-}
-
-export function fetchLexicon(limit = 100): Promise<LexiconRow[]> {
-  return once(lexiconKey(limit), () => readLexicon(limit));
-}
-
-async function readLexicon(limit = 100): Promise<LexiconRow[]> {
-  const db = supabaseBrowser();
-  if (!db) return [];
-  const mark = heldMark();
-  const me = await sessionUserId(db);
-  const { data, error } = await own(db.from("lexicon").select("id, original, upgrade, created_at"), me)
-    .order("created_at", { ascending: false })
-    .limit(limit);
-  // An answered error is "didn't load", not "no upgrades yet" (#147).
-  if (error) throw error;
-  return hold(lexiconKey(limit), (data as LexiconRow[] | null) ?? [], mark);
 }
 
 /** The account's XP: every event's total, this week's (from Monday) and today's (#485). */
@@ -658,8 +773,8 @@ export interface BillingRow {
 
 /**
  * The plan row as this visit last read it (#468), for a page's first
- * frame only: You's plan card drew its placeholder for the length of a
- * read on every arrival, a paying account included. It is never handed
+ * frame only: without it a paying account met a placeholder for the
+ * length of a read on every visit. It is never handed
  * back in place of a read (`usePlan` reads on every mount, and `once`
  * is not used here), and any billing route's answer replaces it.
  * Undefined is not read yet.
@@ -786,11 +901,13 @@ export async function fetchOnboarding(): Promise<OnboardingRow | null> {
   return (data as OnboardingRow | null) ?? null;
 }
 
+/** Whose rows a write is for: the session on this phone says, and the database holds it to that. Asked of the network, one question that got no answer lost a write that would have landed. */
+const myId = async (db: NonNullable<ReturnType<typeof supabaseBrowser>>): Promise<string | null> => (await db.auth.getSession()).data.session?.user.id ?? null;
+
 export async function upsertOnboarding(row: OnboardingRow): Promise<boolean> {
   const db = supabaseBrowser();
   if (!db) return false;
-  const { data } = await db.auth.getUser();
-  const uid = data.user?.id;
+  const uid = await myId(db);
   if (!uid) return false;
   const { error } = await db
     .from("onboarding")
@@ -813,8 +930,7 @@ export async function updateEquippedPose(
 ): Promise<boolean> {
   const db = supabaseBrowser();
   if (!db) return false;
-  const { data } = await db.auth.getUser();
-  const uid = data.user?.id;
+  const uid = await myId(db);
   if (!uid) return false;
   const { error } = await db
     .from("profiles")
@@ -834,8 +950,7 @@ export async function updateEquippedPose(
 export async function updateDisplayName(name: string): Promise<boolean> {
   const db = supabaseBrowser();
   if (!db) return false;
-  const { data } = await db.auth.getUser();
-  const uid = data.user?.id;
+  const uid = await myId(db);
   if (!uid) return false;
   const clean = cleanName(name);
   const { error } = await db
@@ -848,7 +963,7 @@ export async function updateDisplayName(name: string): Promise<boolean> {
   return !error;
 }
 
-export interface StreakRow {
+interface StreakRow {
   freezes_equipped: number;
 }
 
@@ -932,20 +1047,6 @@ export async function spendFreezes(
  */
 export function fetchWholeLedger(): Promise<CoinRow[]> {
   return readAll<CoinRow>("coin_ledger", "id, kind, amount, reason, earned_on, created_at");
-}
-
-/** The newest `limit` ledger rows (DECISIONS: §4, 11 Aug). */
-export async function fetchCoinLedger(limit = 400): Promise<CoinRow[]> {
-  const db = supabaseBrowser();
-  if (!db) return [];
-  const me = await sessionUserId(db);
-  const { data, error } = await own(db.from("coin_ledger").select("id, kind, amount, reason, earned_on, created_at"), me)
-    .order("created_at", { ascending: false })
-    .limit(limit);
-  // An answered error used to come back as [], and the shop priced every
-  // button against a zero balance. Only a throw reaches the error card.
-  if (error) throw error;
-  return (data as CoinRow[] | null) ?? [];
 }
 
 /**

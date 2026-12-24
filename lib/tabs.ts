@@ -25,9 +25,8 @@ export const TAB_CHILDREN: Readonly<Record<string, (typeof TAB_HREFS)[number]>> 
   "/lessons": "/",
   "/shop": "/you",
   "/settings": "/you",
-  /* #442: both drew the bar with nothing lit. Say it better opens from
-     You's first card (#507; /words redirects there), Upload from
-     Practice's tiles. */
+  /* #442: both drew the bar with nothing lit. Say it better opens from You
+     (/words redirects there), Upload from Games. */
   "/say": "/you",
   "/words": "/you",
   "/upload": "/games",

@@ -24,7 +24,7 @@
  *    in, so a drag hands over to its animation with no seam (§3, §5).
  */
 
-export type Spring = {
+type Spring = {
   /** Damping ratio. 1 = no overshoot; ~0.8 = a little, for a throw. */
   damping: number;
   /** Seconds. Lower is snappier. */
@@ -39,28 +39,13 @@ export type Spring = {
 export const SPRING = {
   /** Default UI movement: a well sliding, a push, an arrival. */
   base: { damping: 1, response: 0.35 },
-  /** A press coming back up, a toggle's knob. */
+  /** A number's digits rolling (`--spring-snappy`, app/globals.css). */
   snappy: { damping: 1, response: 0.24 },
   /** A sheet or a page: bigger things read as heavier. */
   sheet: { damping: 1, response: 0.42 },
   /** Released after a flick: a small overshoot, earned by the throw. */
   thrown: { damping: 0.82, response: 0.36 },
 } as const satisfies Record<string, Spring>;
-
-/**
- * The speed a sheet leaves the bottom edge with (#415), in starting
- * distances per second. Timothy, of the word sheet: "so laggy ... make
- * it fast then slow". The rise used to start from rest, and a critically
- * damped spring from rest has zero speed at t = 0: SPRING.sheet moved
- * the panel 2% of the way in its first frame and 17% in its first 50ms,
- * which reads as a tap that did nothing. A presented sheet has been
- * thrown, so it leaves already moving: with launch speed v the offset is
- * (1 + (w0 - v) t) e^(-w0 t), w0 = 2 pi / response. Any v up to w0
- * still lands with no overshoot (v = w0 is pure exponential decay); 0.6
- * w0 puts 35% of the way behind it at 50ms and 61% at 100ms, then the
- * same unhurried landing.
- */
-export const SHEET_LAUNCH = Math.round(0.6 * ((2 * Math.PI) / 0.42) * 10) / 10;
 
 /**
  * How far from the target the value still is, as a fraction of the
@@ -111,7 +96,7 @@ export function springVelocity(spring: Spring, t: number, velocity = 0): number 
 }
 
 /** One spring run in pixels: where it set off, where it is going, how fast it left. */
-export type SpringRun = {
+type SpringRun = {
   from: number;
   to: number;
   /** px/s at the start, signed along the axis. */
@@ -256,23 +241,6 @@ export function velocityAt(run: SpringRun, elapsed: number, from: number): numbe
   return best <= tolerance ? speed : 0;
 }
 
-/**
- * Where the run this module last gave `el` on `axis` is right now, px,
- * and how fast it is going, px/s; null when none of ours is moving it.
- * For a caller that moves the element's frame under it (a FLIP: the
- * layout jumps, the transform carries the difference) and so has to
- * hand the speed over itself.
- */
-export function springNow(
-  el: HTMLElement,
-  axis: "x" | "y",
-  now: number = typeof performance !== "undefined" ? performance.now() : Date.now()
-): { value: number; velocity: number } | null {
-  const run = runs.get(el);
-  if (!run || run.axis !== axis) return null;
-  return springStateAt(run, Math.max(0, (now - run.start) / 1000));
-}
-
 function inheritedVelocity(el: HTMLElement, axis: "x" | "y", from: number, now: number): number {
   const run = runs.get(el);
   if (!run || run.axis !== axis) return 0;
@@ -290,9 +258,9 @@ function inheritedVelocity(el: HTMLElement, axis: "x" | "y", from: number, now: 
  * to close while it is still rising turns round with its momentum
  * instead of stopping dead and starting again. A finger's velocity,
  * when there is one, always wins. The run it interrupts is cancelled
- * (as Overlay's takeHold and a grab in LessonScreen already do), so its
+ * (as Overlay's takeHold already does), so its
  * promise resolves without landing; a continuation that must not act
- * after an interruption checks for one, as theirs do.
+ * after an interruption checks for one, as its does.
  *
  * Resolves `true` when it lands and `false` when something interrupted
  * it (a grab's cancel, a new run), so a caller tidies up only after a

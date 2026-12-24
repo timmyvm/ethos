@@ -24,7 +24,7 @@ const lastTest = new Map<string, number>();
 export async function POST(req: NextRequest) {
   const auth = await getUserFromAuthHeader(req.headers.get("authorization")).catch(() => null);
   if (!auth) {
-    return NextResponse.json({ error: "That session has expired." }, { status: 401 });
+    return NextResponse.json({ error: "You’re signed out. Sign in, then try again." }, { status: 401 });
   }
   const body = (await req.json().catch(() => null)) as { endpoint?: unknown } | null;
   const endpoint = typeof body?.endpoint === "string" ? body.endpoint : null;
@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
   const priv = process.env.VAPID_PRIVATE_KEY;
   const db = supabaseAdmin();
   if (!pub || !priv || !db) {
-    return NextResponse.json({ error: "Push isn't configured on this server." }, { status: 503 });
+    return NextResponse.json({ error: "Push isn’t configured on this server." }, { status: 503 });
   }
   webpush.setVapidDetails(process.env.VAPID_SUBJECT ?? "mailto:hello@speakethos.com", pub, priv);
 
@@ -73,7 +73,7 @@ export async function POST(req: NextRequest) {
     if (status === 404 || status === 410) {
       // The phone let this subscription go: the row is no reminder.
       await db.from("push_subscriptions").delete().eq("endpoint", endpoint).eq("user_id", auth.id);
-      return NextResponse.json({ error: "This phone's subscription expired.", gone: true }, { status: 410 });
+      return NextResponse.json({ error: "This phone’s subscription expired.", gone: true }, { status: 410 });
     }
     console.error("push test: send failed", status);
     return NextResponse.json({ error: "The push service refused it." }, { status: 502 });

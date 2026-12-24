@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { fillerSpans } from "./metrics";
-import { SET_PHRASES, STOPWORDS, VAGUE, VAGUE_SET, fillerWhy, isStopword, wordKey } from "./thesaurus";
+import { SET_PHRASES, STOPWORDS, VAGUE, VAGUE_SET, fillerWhy, wordKey } from "./thesaurus";
 
 /**
  * The word lists behind the word sheet (#411, #428). The curated map of
@@ -22,8 +22,6 @@ describe("the vague words", () => {
 
   it("keeps the small words out of the vague list", () => {
     for (const v of VAGUE) expect(STOPWORDS.has(v), v).toBe(false);
-    expect(isStopword("The")).toBe(true);
-    expect(isStopword("discipline")).toBe(false);
   });
 
   it("names set phrases that each hold a vague word, as the transcript keys them", () => {

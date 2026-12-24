@@ -1,31 +1,21 @@
 import { readFileSync } from "node:fs";
+import { createElement, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { AppStoreTerms, TermsBilling, WebTerms } from "@/components/TermsBilling";
 import { NATIVE_CANCEL_ANSWER_TRIAL, TRIAL_CANCEL_SENTENCE } from "@/content/settings-help";
-// @ts-expect-error: the gate's App Store stub is plain JavaScript.
-import { termsGoldenWritable } from "../scripts/app-store-stub.mjs";
 import { APP_STORE_PLAN_TERMS, APP_STORE_TRIAL_TERMS, TERMS_HELD_LEADS, TERMS_HELD_SHAPES, heldShape, introReadOf, offerProduct, termsLinesFor } from "./app-store-terms";
 import { INTRO_READ_TIMEOUT_MS } from "./native-store";
+import { FLOOR_MONTH, LADDER_CENTS, formatAud, totalForMonths } from "./pricing";
 
 /*
- * Terms' App Store section during the free trial (paywall v2; COPY-RULES,
- * True or gone: Terms change in the same commit as the code). Where the
- * app can sell a trial, Billing, Renewal and Cancelling say what a trial
- * does; everywhere else the section is as it was, byte for byte
- * (check-app-money's Terms golden holds the drawn page).
- */
-
-/*
- * Where Terms say the trial (#793): wherever StoreKit says Premium has an
- * introductory offer, in any app shell under any flag, because StoreKit
- * gives an eligible buyer the free week whichever sheet sold it (a 1.0.0
- * shell's v1 sheet during R1 included: the same capgo 9.0.1 reports the
- * offer in both shells). The trial's lines are conditional ("if you start
- * with one"), so they are true with or without an offer, and stand once
- * the read has failed or outlived its ceiling; while it is out inside the
- * ceiling the three lines are held as a skeleton (#797, #783's pattern),
- * so a page that will draw v1's lines never paints the trial's first.
- * Where StoreKit says there is none, v1's lines, byte for byte
- * (check-app-money's Terms golden).
+ * Terms' App Store section. Wherever StoreKit says Premium has an introductory offer,
+ * Billing, Renewal and Cancelling say what a trial does, because StoreKit gives an
+ * eligible buyer the free weeks whichever sheet sold it. The trial's lines are
+ * conditional ("if you start with one"), so they are true with or without an offer,
+ * and stand once the read has failed or outlived its ceiling; while it is out inside
+ * the ceiling the three lines are held as bars (#797), so a page that will say the
+ * plans' own lines never paints the trial's first.
  */
 describe("where Terms say the trial", () => {
   const WEEK = { price: 0, priceString: "A$0.00", paymentMode: 0, periods: 1, period: { unit: "week", count: 1 } } as const;
@@ -35,10 +25,10 @@ describe("where Terms say the trial", () => {
     for (const waiting of [true, false]) expect(termsLinesFor("offer", waiting)).toBe("trial");
   });
 
-  it("v1's lines when the read says it has none, or StoreKit knows no such product", () => {
+  it("the plans' own lines when the read says it has none, or StoreKit knows no such product", () => {
     expect(introReadOf({ intro: null })).toBe("none");
     expect(introReadOf(null)).toBe("none");
-    for (const waiting of [true, false]) expect(termsLinesFor("none", waiting)).toBe("v1");
+    for (const waiting of [true, false]) expect(termsLinesFor("none", waiting)).toBe("plain");
   });
 
   it("while the read is out inside its ceiling: Billing, Renewal and Cancelling held, never the trial's lines first", () => {
@@ -49,33 +39,6 @@ describe("where Terms say the trial", () => {
 
   it("once the read has failed or outlived its ceiling: the trial's conditional lines, true either way", () => {
     expect(termsLinesFor("unknown", false)).toBe("trial");
-  });
-});
-
-/*
- * The Terms golden (scripts/golden/terms-app-store-v1.html) is the section
- * 1.0.0 was reviewed with. GOLDEN_WRITE may write it only from a build
- * with both flags unset, and only when the drawn lines say no trial
- * (#794), so a run on any other build can never put the trial's lines in it.
- */
-describe("the Terms golden's writer", () => {
-  const V1 = ["Billing. Apple charges your Apple Account when you confirm the purchase, then again each month on the day it renews."];
-  const TRIAL = [`Billing. ${APP_STORE_TRIAL_TERMS.billing}`];
-
-  it("writes only from a flags-unset build whose section says no trial", () => {
-    expect(termsGoldenWritable({ v2Flag: undefined, trialCopyFlag: undefined, lines: V1 })).toBe(true);
-    expect(termsGoldenWritable({ v2Flag: "", trialCopyFlag: "", lines: V1 })).toBe(true);
-  });
-
-  it("refuses with either flag set, whatever is drawn", () => {
-    for (const v2Flag of ["new-shell", "all", "ALL ", "off"]) {
-      expect(termsGoldenWritable({ v2Flag, trialCopyFlag: undefined, lines: V1 }), v2Flag).toBe(false);
-    }
-    expect(termsGoldenWritable({ v2Flag: undefined, trialCopyFlag: "off", lines: V1 })).toBe(false);
-  });
-
-  it("refuses a section that says the trial, even on a flags-unset build", () => {
-    expect(termsGoldenWritable({ v2Flag: undefined, trialCopyFlag: undefined, lines: TRIAL })).toBe(false);
   });
 });
 
@@ -91,12 +54,12 @@ describe("the trial's lines", () => {
 
   it("Renewal: Apple's 24 hours, before the trial's end or the paid month's", () => {
     expect(renewal).toBe(
-      "It renews automatically until you turn renewal off, at least 24 hours before the end of the free trial or the week, month or year you've paid for."
+      "It renews automatically until you turn renewal off, at least 24 hours before the end of the free trial or the week, month or year you’ve paid for."
     );
   });
 
   it("Cancelling: the way to cancel as before, then Help's own trial sentence, so the app says one thing", () => {
-    expect(cancelling.startsWith("In Ethos, Settings, Plan, Manage plan, then Manage subscription opens your Apple Account's subscriptions, where you cancel. ")).toBe(true);
+    expect(cancelling.startsWith("In Ethos, Settings, Plan, Manage plan, then Manage subscription opens your Apple Account’s subscriptions, where you cancel. ")).toBe(true);
     expect(cancelling.endsWith(TRIAL_CANCEL_SENTENCE)).toBe(true);
     expect(NATIVE_CANCEL_ANSWER_TRIAL.endsWith(TRIAL_CANCEL_SENTENCE)).toBe(true);
     expect(cancelling).not.toMatch(/stays on to the end of the month you've paid for/);
@@ -114,7 +77,7 @@ describe("the trial's lines", () => {
 
 /*
  * The held bars (#801): sized like the trial's words, the longer answer,
- * without carrying them, so a page that settles on 1.0.0's lines never
+ * without carrying them, so a page that settles on the plans' own lines never
  * held a trial word to find, select or copy while StoreKit was read.
  */
 describe("the held bars", () => {
@@ -142,41 +105,62 @@ describe("the held bars", () => {
 
 describe("TermsBilling draws them (components/TermsBilling.tsx)", () => {
   const src = readFileSync("components/TermsBilling.tsx", "utf8");
+  const words = (el: ReactElement) => renderToStaticMarkup(el).replace(/<[^>]+>/g, "").replace(/&#x27;/g, "'").replace(/\s+/g, " ");
 
-  it("reads StoreKit's product once the shell sells, and draws by what it says of the offer, in any shell, under any flag", () => {
-    // All three plans (lib/premium-plans.ts): one offer across the group, read off whichever carries it.
+  it("reads StoreKit's three plans once the shell sells, and draws by what they say of the offer: no switch and no shell's version decides", () => {
     expect(src).toMatch(/products\(PREMIUM_PRODUCT_IDS\)/);
     expect(src).toMatch(/offerProduct\(premiumOrder\(r\.products\)\)/);
     expect(src).toMatch(/setIntro\(introReadOf\(/);
     expect(src).toMatch(/<AppStoreTerms lines=\{termsLinesFor\(intro, waiting\)\} \/>/);
-    // No flag decides it: the shell's version and the switches are not read here.
-    expect(src).not.toMatch(/trialTermsHere|paywallV2Here|trialCopyOn|navigator\.userAgent/);
+    expect(src).not.toMatch(/trialCopyOn|navigator\.userAgent/);
   });
 
   it("holds the three lines while the read is out, for the read's own ceiling, then lets the answer or the trial's lines stand", () => {
-    // The plan surfaces' ceiling (#783): one tempo for every StoreKit read on the page.
+    // The plan's own ceiling (#783): one tempo for every StoreKit read.
     expect(src).toMatch(/setTimeout\([\s\S]{0,80}setWaiting\(false\)[\s\S]{0,20}INTRO_READ_TIMEOUT_MS\)/);
     expect(INTRO_READ_TIMEOUT_MS).toBeLessThanOrEqual(5000);
-    // Held: a busy list whose leads stand and whose words are bars that hold their wrap.
-    expect(src).toMatch(/aria-busy=\{lines === "held" \|\| undefined\}/);
-    expect(src).toMatch(/data-look="terms-held"/);
-    expect(src).toMatch(/skeleton skeleton-text/);
-    // #801: the bars are the shapes, unselectable; the trial's words are never drawn under them.
-    expect(src).toMatch(/\{TERMS_HELD_SHAPES\[i\]\}/);
-    expect(src).toMatch(/skeleton skeleton-text select-none/);
-    expect(src).not.toMatch(/HELD_WORDS/);
+  });
+
+  it("held: a busy list whose leads stand and whose words are bars nobody can select, find or hear; the other four lines never wait", () => {
+    const html = renderToStaticMarkup(createElement(AppStoreTerms, { lines: "held" }));
+    expect(html).toMatch(/<ul[^>]+aria-busy="true"/);
+    expect(html.match(/data-look="terms-held"/g)).toHaveLength(3);
+    expect(html.match(/<span aria-hidden="true" class="skeleton skeleton-text [^"]*select-none">/g)).toHaveLength(3);
+    const said = words(createElement(AppStoreTerms, { lines: "held" }));
+    for (const line of [...Object.values(APP_STORE_TRIAL_TERMS), ...Object.values(APP_STORE_PLAN_TERMS)]) expect(said).not.toContain(line);
+    for (const lead of ["Billing.", "Renewal.", "Cancelling.", "A declined payment. Apple retries it", "Refunds. Apple handles refunds", "Deleting your account. Premium goes with the account.", "Apple’s terms."]) expect(said).toContain(lead);
+  });
+
+  it("each answer draws its own three lines, whole, and none of the other's", () => {
+    for (const [lines, mine, theirs] of [
+      ["trial", APP_STORE_TRIAL_TERMS, APP_STORE_PLAN_TERMS],
+      ["plain", APP_STORE_PLAN_TERMS, APP_STORE_TRIAL_TERMS],
+    ] as const) {
+      const said = words(createElement(AppStoreTerms, { lines }));
+      for (const [lead, line] of [["Billing.", mine.billing], ["Renewal.", mine.renewal], ["Cancelling.", mine.cancelling]] as const) expect(said).toContain(`${lead} ${line}`);
+      for (const line of Object.values(theirs)) expect(said).not.toContain(line);
+    }
+  });
+
+  it("what follows them is the same whatever StoreKit says: a declined payment, refunds, deleting the account, Apple's licence", () => {
+    for (const lines of ["trial", "plain", "held"] as const) {
+      const html = renderToStaticMarkup(createElement(AppStoreTerms, { lines }));
+      const said = words(createElement(AppStoreTerms, { lines }));
+      expect(said).toContain(
+        "A declined payment. Apple retries it, and Premium stays on through Apple’s grace period while it does." +
+          "Refunds. Apple handles refunds for purchases made in the app, under Apple’s own rules." +
+          "Deleting your account. Premium goes with the account. The subscription keeps billing until you cancel it with Apple." +
+          "Apple’s terms. A purchase in the app is also under Apple’s standard licence agreement."
+      );
+      expect(html).toContain('href="https://www.apple.com/legal/internet-services/itunes/dev/stdeula/"');
+    }
   });
 
   it("where StoreKit says no offer: the three plans' lines, each the week, month or year a plan runs, never a month alone", () => {
-    const flat = src.replace(/\s+/g, " ");
-    expect(flat).toContain("<Lead>Billing.</Lead> {APP_STORE_PLAN_TERMS.billing}");
-    expect(flat).toContain("<Lead>Renewal.</Lead> {APP_STORE_PLAN_TERMS.renewal}");
-    expect(flat).toContain("<Lead>Cancelling.</Lead> {APP_STORE_PLAN_TERMS.cancelling}");
     expect(APP_STORE_PLAN_TERMS.billing).toBe("Apple charges your Apple Account when you confirm the purchase, then again each time your weekly, monthly or yearly plan renews.");
-    expect(APP_STORE_PLAN_TERMS.renewal).toBe("It renews automatically until you turn renewal off, at least 24 hours before the end of the week, month or year you've paid for.");
-    expect(APP_STORE_PLAN_TERMS.cancelling).toMatch(/stays on to the end of the week, month or year you've paid for\.$/);
-    expect(flat).toContain("Premium is an auto-renewing subscription sold through the App Store, weekly, monthly or yearly");
-    expect(flat).not.toMatch(/Premium is a monthly subscription/);
+    expect(APP_STORE_PLAN_TERMS.renewal).toBe("It renews automatically until you turn renewal off, at least 24 hours before the end of the week, month or year you’ve paid for.");
+    expect(APP_STORE_PLAN_TERMS.cancelling).toMatch(/stays on to the end of the week, month or year you’ve paid for\.$/);
+    expect(src.replace(/\s+/g, " ")).toContain("Premium is an auto-renewing subscription sold through the App Store, weekly, monthly or yearly, at the price the App Store shows before you subscribe.");
     for (const line of Object.values(APP_STORE_PLAN_TERMS)) expect(line).not.toMatch(/\btrial\b|\u2014|\$|\d+\.\d\d/);
   });
 
@@ -184,5 +168,41 @@ describe("TermsBilling draws them (components/TermsBilling.tsx)", () => {
     expect(offerProduct([{ intro: null }, { intro: { price: 0 } as never }])).toEqual({ intro: { price: 0 } });
     expect(offerProduct([{ intro: null, id: "a" } as never, { intro: null, id: "b" } as never])).toEqual({ intro: null, id: "a" });
     expect(offerProduct([])).toBeNull();
+  });
+});
+
+/*
+ * The web's terms are what Stripe charges and what the server does: every price from
+ * lib/pricing.ts, and each promise in the words the terms were agreed in.
+ */
+describe("the web's terms (components/TermsBilling.tsx)", () => {
+  const html = renderToStaticMarkup(createElement(WebTerms));
+  const said = html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'").replace(/&nbsp;|\u00a0/g, " ").replace(/\s+/g, " ");
+
+  it("the price of every month in a row, and the first year's total, from the prices we charge", () => {
+    LADDER_CENTS.forEach((cents, i) => expect(said).toContain(`${i + 1 === FLOOR_MONTH ? `${FLOOR_MONTH} on` : i + 1} ${formatAud(cents)}`));
+    expect(said).toContain(`Your first 12 months ${formatAud(totalForMonths(12))}`);
+    expect(html).toMatch(/<caption[^>]*>Premium’s price for each month in a row on one plan<\/caption>/);
+  });
+
+  it("every promise, whole", () => {
+    for (const line of [
+      "Renewal. The plan renews each month on the day you started it, until you cancel. In a shorter month it renews on the last day. Stripe charges your card on that day.",
+      "Months in a row. Your price goes by the months you’ve paid in a row on one plan. From month 7 it stays at A$6.99 for as long as you keep it.",
+      "Cancelling. Cancel any time in the app: tap Premium on You, or Manage plan in Settings, then Cancel plan. Premium stays on to the end of the month you’ve paid for, then the plan ends. If a payment was declined, the plan ends as soon as you cancel, and the declined charge is cancelled.",
+      "A declined payment. We retry it for about two weeks. Premium stays on while we do, and your plan keeps its month and its price. If the payment still fails, the plan ends.",
+      "Starting again. If a plan ends, the next one starts at month 1, A$12.99.",
+      "Price changes. If our prices change, we’ll email you at least 30 days before. A change never touches a month you’ve already paid for.",
+      "Refunds. We don’t refund part of a month, except where the Australian Consumer Law says we must.",
+      "Bought in the iPhone app. Apple bills that plan, under the App Store’s terms, and it is cancelled in your Apple Account’s subscriptions.",
+    ])
+      expect(said).toContain(line);
+  });
+
+  it("draws nothing priced before it knows where it is: the server's page has no price in it", () => {
+    const server = renderToStaticMarkup(createElement(TermsBilling));
+    expect(server).toContain('data-terms-billing="unknown"');
+    expect(server).not.toMatch(/\$|\d\.\d\d/);
+    expect(server.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ")).toContain("The core loop is free. Coins, stars, streaks and scores are never for sale. You earn every one of them by practising.");
   });
 });

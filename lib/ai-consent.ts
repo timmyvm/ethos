@@ -29,6 +29,7 @@
  * device's, sent as a header the server reads only then.
  */
 
+import { phoneStore, tabStore } from "./store";
 import { supabaseBrowser } from "./supabase-browser";
 
 /** The consent's version. Raise it, and Privacy, in the same commit as a processor changes. */
@@ -128,33 +129,14 @@ export function isAiConsentRefusal(status: number, data: unknown): boolean {
 
 // ---- This device ----------------------------------------------------------
 
-function storage(kind: "local" | "session"): Storage | null {
-  try {
-    if (typeof window === "undefined") return null;
-    return kind === "local" ? window.localStorage : window.sessionStorage;
-  } catch {
-    return null;
-  }
-}
-
 /** This device said yes to the current version (used only for a send with no session). */
 export function deviceAiConsent(): boolean {
-  try {
-    return storage("local")?.getItem(DEVICE_KEY) === String(AI_CONSENT_VERSION);
-  } catch {
-    return false;
-  }
+  return phoneStore.getItem(DEVICE_KEY) === String(AI_CONSENT_VERSION);
 }
 
 function setDeviceConsent(yes: boolean): void {
-  try {
-    const s = storage("local");
-    if (!s) return;
-    if (yes) s.setItem(DEVICE_KEY, String(AI_CONSENT_VERSION));
-    else s.removeItem(DEVICE_KEY);
-  } catch {
-    // Private mode: the account's record is the one that counts.
-  }
+  if (yes) phoneStore.setItem(DEVICE_KEY, String(AI_CONSENT_VERSION));
+  else phoneStore.removeItem(DEVICE_KEY);
 }
 
 /** The header a send with no session carries, once this device said yes; empty otherwise. */
@@ -164,23 +146,14 @@ export function deviceConsentHeaders(): Record<string, string> {
 
 /** Marks Today's one line, for the screen the recorder hands back to. */
 export function markKeptForConsent(): void {
-  try {
-    storage("session")?.setItem(KEPT_MARK_KEY, "1");
-  } catch {
-    // No line, and the take is still kept.
-  }
+  tabStore.setItem(KEPT_MARK_KEY, "1");
 }
 
 /** Today's line, once: true if the recorder just kept a take for want of a yes. */
 export function takeKeptMark(): boolean {
-  try {
-    const s = storage("session");
-    if (s?.getItem(KEPT_MARK_KEY) !== "1") return false;
-    s.removeItem(KEPT_MARK_KEY);
-    return true;
-  } catch {
-    return false;
-  }
+  if (tabStore.getItem(KEPT_MARK_KEY) !== "1") return false;
+  tabStore.removeItem(KEPT_MARK_KEY);
+  return true;
 }
 
 // ---- What the page knows --------------------------------------------------
@@ -261,21 +234,6 @@ export async function askAiConsent(where: AiConsentPlace): Promise<boolean> {
   } catch {
     return false;
   }
-}
-
-/**
- * Before something leaves for the AI services: true once the yes is held
- * (or the server does not ask for one), otherwise the gate asks now,
- * unless `ask: false`, when the answer is simply no and nothing is shown.
- */
-export async function ensureAiConsent(
-  where: AiConsentPlace = "recorder",
-  opts: { ask?: boolean } = {}
-): Promise<boolean> {
-  if (await aiConsentHere()) return true;
-  if (!(await aiConsentMissing())) return true;
-  if (opts.ask === false) return false;
-  return askAiConsent(where);
 }
 
 // ---- Saying it ------------------------------------------------------------

@@ -4,13 +4,12 @@ import {
   CRASHED_KEY,
   LITE_WHY_KEY,
   applyGraphics,
-  autoLite,
   graphicsBootScript,
-  liteDevice,
   liteGraphics,
   liteWhy,
   markAlive,
   markGone,
+  roomForCamera,
   takeCrash,
 } from "./graphics";
 import { prefersReducedMotion } from "./prefs";
@@ -48,12 +47,19 @@ describe("lite graphics (#412)", () => {
   beforeEach(() => fakeWindow());
   afterEach(() => vi.unstubAllGlobals());
 
-  it("guesses lite for a small phone and not for a big one", () => {
-    expect(liteDevice({ ua: IPHONE, dpr: 2 })).toBe(true); // SE, XR, 11
-    expect(liteDevice({ ua: IPHONE, dpr: 3 })).toBe(false); // Nick's 3x iPhone draws full until it shows otherwise
-    expect(liteDevice({ ua: "Mozilla/5.0 (iPad; CPU OS 18_7)", dpr: 2 })).toBe(false);
-    expect(liteDevice({ ua: "Mozilla/5.0 (Linux; Android 14)", dpr: 2.6, memoryGb: 2 })).toBe(true);
-    expect(liteDevice({ ua: "Mozilla/5.0 (Linux; Android 14)", dpr: 2.6, memoryGb: 8 })).toBe(false);
+  /* An iPhone 11 used to open with Demos standing like a picture of himself. */
+  it("a small phone draws what any other does, and only the camera is kept from it", () => {
+    const guess = (device: Parameters<typeof fakeWindow>[0]) => {
+      const w = fakeWindow(device);
+      w.boot();
+      expect([w.attrs.get("data-graphics"), liteGraphics()]).toEqual(["full", false]);
+      return roomForCamera();
+    };
+    expect(guess({ ua: IPHONE, dpr: 2 })).toBe(false); // SE, XR, 11
+    expect(guess({ ua: IPHONE, dpr: 3 })).toBe(true); // a 3x iPhone has room until it shows otherwise
+    expect(guess({ ua: "Mozilla/5.0 (iPad; CPU OS 18_7)", dpr: 2 })).toBe(true);
+    expect(guess({ ua: "Mozilla/5.0 (Linux; Android 14)", dpr: 2.6, memory: 2 })).toBe(false);
+    expect(guess({ ua: "Mozilla/5.0 (Linux; Android 14)", dpr: 2.6, memory: 8 })).toBe(true);
   });
 
   it("reads a page that died on screen as a crash, and draws the reload lite", () => {
@@ -86,11 +92,28 @@ describe("lite graphics (#412)", () => {
     expect(w.attrs.get("data-graphics")).toBe("full");
   });
 
-  it("guesses lite on a 2x iPhone from its first open", () => {
-    const w = fakeWindow({ ua: IPHONE, dpr: 2 });
+  it("a page left before it has woken is not a crash either: the boot script takes its own mark down", () => {
+    const w = fakeWindow({ ua: IPHONE, dpr: 3, path: "/you" });
+    const goes: (() => void)[] = [];
+    vi.stubGlobal("window", { devicePixelRatio: 3, matchMedia: () => ({ matches: false }), addEventListener: (type: string, fn: () => void) => { if (type === "pagehide") goes.push(fn); } });
+    w.boot();
+    expect(w.store.has(ALIVE_KEY)).toBe(true);
+    goes.forEach((fn) => fn());
+    expect(w.store.has(ALIVE_KEY)).toBe(false);
+    w.boot();
+    expect(w.store.has(CRASHED_KEY)).toBe(false);
+    expect(w.attrs.get("data-graphics")).toBe("full");
+  });
+
+  it("remembers which it was, and a crash on a small phone is still a crash", () => {
+    const w = fakeWindow({ ua: IPHONE, dpr: 2, path: "/rep" });
     w.boot();
     expect(w.store.get(LITE_WHY_KEY)).toBe("device");
+    w.boot(); // the page died on screen: its mark is still up
+    expect(w.store.get(LITE_WHY_KEY)).toBe("crash");
     expect(w.attrs.get("data-graphics")).toBe("lite");
+    expect(liteGraphics()).toBe(true);
+    expect(roomForCamera()).toBe(false);
   });
 
   it("keeps the person's choice over every guess, both ways", () => {
@@ -123,24 +146,20 @@ describe("lite graphics (#412)", () => {
     expect(JSON.parse(w.store.get(CRASHED_KEY)!).path).toBe("/");
   });
 
-  it("goes lite at runtime when the graphics are lost, unless the person chose", () => {
+  it("still knows a phone whose graphics gave out in an older version", () => {
     const w = fakeWindow();
-    expect(liteGraphics()).toBe(false);
-    autoLite("gpu");
+    w.store.set(LITE_WHY_KEY, "gpu");
     expect(liteWhy()).toBe("gpu");
     expect(liteGraphics()).toBe(true);
-    expect(w.attrs.get("data-graphics")).toBe("lite");
-
-    const chosen = fakeWindow();
-    chosen.store.set("ethos.prefs", JSON.stringify({ liteGraphics: false }));
-    autoLite("gpu");
-    expect(liteWhy()).toBeNull();
+    w.store.set("ethos.prefs", JSON.stringify({ liteGraphics: false }));
     expect(liteGraphics()).toBe(false);
+    expect(roomForCamera()).toBe(true);
   });
 
-  /* An iPhone 11 is lite from its first open. It used to be the reduced-motion app too, so no key went down on it. */
+  /* It used to be the reduced-motion app too, so no key went down on a phone it was on for. */
   it("is not less motion: only somebody who asked for that gets it", () => {
-    const w = fakeWindow({ ua: IPHONE, dpr: 2 });
+    const w = fakeWindow({ ua: IPHONE, dpr: 3 });
+    w.store.set("ethos.prefs", JSON.stringify({ liteGraphics: true }));
     w.boot();
     expect(liteGraphics()).toBe(true);
     expect(prefersReducedMotion()).toBe(false);

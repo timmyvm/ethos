@@ -1,4 +1,5 @@
 import { TRAIT } from "@/content/traits";
+import { phoneStore } from "./store";
 
 /**
  * Which pause rules scored a take (#491).
@@ -59,7 +60,7 @@ export interface RulesNote {
 /**
  * The one line under the delta on the first take scored under #476 whose
  * delta or "Best yet" stands beside a take scored before it (#491), or
- * null. A "best" note is said only where the glance shows "Best yet"
+ * null. A "best" note is said only where the results show "Best yet"
  * (the caller drops it where a lesson's ending or a rung holds that
  * line), so "passing your 690" always has its 690 on screen.
  * CLAUDE.md: feedback traces to a number, so a jump that is the
@@ -94,7 +95,7 @@ export function rulesNote(p: {
   if (scored.some((r) => pauseRulesOf(r.dimensions) >= PAUSE_RULES)) return null;
   const pauseNow = Math.round(now.pause);
   const rose = (then: number | null): then is number => then !== null && pauseNow - then >= RULES_NOTE_MIN;
-  const name = TRAIT.pause.skill;
+  const name = TRAIT.pause.name;
 
   if (p.previousIndex !== null && now.index > p.previousIndex) {
     const compared = [...scored]
@@ -124,7 +125,7 @@ export function rulesNote(p: {
 }
 
 /** What `rulesNoteForAnswer` reads off /api/analyze's answer. */
-export interface RulesAnswer {
+interface RulesAnswer {
   pauseRules?: number;
   ethosIndex: number | null;
   previousIndex: number | null;
@@ -135,7 +136,7 @@ export interface RulesAnswer {
 /**
  * The note for an answer that just landed, read against the history the
  * screen held from before the take (#491). Every screen that shows a new
- * take's delta goes through this one call: the recorder's glance and
+ * take's delta goes through this one call: the recorder's results and
  * Upload's results (an upload is a take too, stored with the mark, so a
  * first take made there would otherwise end the note unsaid). No history
  * read yet means no note, never a guess.
@@ -156,8 +157,8 @@ export function rulesNoteForAnswer(
 }
 
 /**
- * What the glance draws of the note: a delta's note on any scored take, a
- * best's only where the glance's earned line says "Best yet" (a lesson's
+ * What the results draw of the note: a delta's note on any scored take, a
+ * best's only where the results' earned line says "Best yet" (a lesson's
  * ending or a rung can hold that line), so "passing your 640" always has
  * its 640 on screen. Null draws nothing.
  */
@@ -172,16 +173,10 @@ export function rulesNoteShown(
 
 /** Whether this phone has shown the note; storage that refuses reads as not shown. */
 export function rulesNoteTold(): boolean {
-  try {
-    return localStorage.getItem(RULES_NOTE_KEY) === String(PAUSE_RULES);
-  } catch {
-    return false;
-  }
+  return phoneStore.getItem(RULES_NOTE_KEY) === String(PAUSE_RULES);
 }
 
 /** Remember on this phone that the note has shown; a refused write is no error. */
 export function markRulesNoteTold(): void {
-  try {
-    localStorage.setItem(RULES_NOTE_KEY, String(PAUSE_RULES));
-  } catch {}
+  phoneStore.setItem(RULES_NOTE_KEY, String(PAUSE_RULES));
 }

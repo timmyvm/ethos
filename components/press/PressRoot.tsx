@@ -9,7 +9,7 @@ function momentOf(el: HTMLElement): Moment | null {
   const said = el.closest<HTMLElement>("[data-haptic]")?.dataset.haptic;
   if (said === "none") return null;
   if (said) return said as Moment;
-  if (el.matches(".rec,.rc-disc,.key:not([data-tone='plain'],[data-tone='quiet'],[data-size='s'],.key-plain,.key-quiet)")) return "primary";
+  if (el.matches(".rec,.rc-disc,.key:not([data-tone='plain'],[data-tone='quiet'],[data-size='s'])")) return "primary";
   if (el.matches(".key")) return "tap";
   if (el.matches("[role='switch']")) return "toggle";
   /* a word in a sentence is read more often than it is pressed */

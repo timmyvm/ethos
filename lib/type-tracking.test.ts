@@ -19,7 +19,7 @@ const rules = [...css.matchAll(/([^{}]+)\{([^{}]*letter-spacing:\s*(-?[0-9.]+)em
   weight: Number(/font:\s*(\d{3})\s/.exec(m[2])?.[1] ?? /font-weight:\s*(\d+)/.exec(m[2])?.[1] ?? 0) || null,
 }));
 /** Figures, named, so a new one is a decision. */
-const NUMBERS = /^\.(huge|clock|fact > b|stair-price|rc-label > b)/;
+const NUMBERS = /^\.(huge|clock|fact > b|num > b|months-bars b|price|rc-label > b|signed b)/;
 
 describe("heavy type is tracked in no further than its letters allow", () => {
   it("no rule is past -0.012em", () => {
@@ -30,7 +30,7 @@ describe("heavy type is tracked in no further than its letters allow", () => {
   it("and no number is past -0.005em", () => {
     expect(rules.filter((r) => NUMBERS.test(r.selector) && r.em < FIGURES - 1e-9).map((r) => `${r.selector} ${r.em}em`)).toEqual([]);
     const nums = [...css.matchAll(/--text-(num-[a-z]+)--letter-spacing:\s*(-?[0-9.]+)em/g)];
-    expect(nums.map((m) => m[1]).sort()).toEqual(["num-hero", "num-l", "num-m", "num-s", "num-xl"]);
+    expect(nums.map((m) => m[1]).sort()).toEqual(["num-l", "num-m"]);
     for (const m of nums) expect(Number(m[2]), m[1]).toBeGreaterThanOrEqual(FIGURES);
   });
 

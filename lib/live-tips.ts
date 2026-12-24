@@ -1,22 +1,23 @@
+import { tipLabel } from "./tip-labels";
+
 /**
  * Tips while you're actually speaking.
  *
- * The frame step already teaches shape ("Shape it like this", before the
- * clock). This is the other half: the two or three things that are only
- * actionable *mid-rep*, delivered at the moment they apply.
+ * The one thing to do stands under the topic from before the clock starts.
+ * This is the other half: the two or three things that are only
+ * actionable *while you talk*, delivered at the moment they apply.
  *
  * Three rules, and they're what makes this not-intrusive rather than a
  * banner:
  *
- * 1. **Timed, not rotating.** A carousel of advice is noise you learn to
- *    ignore. These fire at points in the arc of a rep — the opening beat,
- *    the first place a point has landed, the middle where the ums live,
- *    the last ten seconds — so a tip is either relevant now or absent.
+ * 1. **Timed, not rotating.** Advice that goes round is noise you learn to
+ *    ignore. These fire at points in the arc of a take (a third of the way in, past
+ *    the middle, near the end), so a tip is either relevant now or absent.
  * 2. **One line, short enough to read in a glance.** You cannot read and
  *    speak at the same time (the same reason notes disappear when the
  *    clock starts). Anything over ~40 characters is a distraction, not a
  *    tip, so the test enforces the ceiling.
- * 3. **They yield.** A live nudge ("Eyes down") is about the rep in
+ * 3. **They yield.** A live nudge ("Eyes down") is about the take in
  *    progress and always wins; a tip never competes with it.
  *
  * Content traces to the pause work (DECISIONS #97 / Goldman-Eisler):
@@ -26,7 +27,7 @@
  * scorer actually measures.
  */
 
-export interface LiveTip {
+interface LiveTip {
   /** Fraction of the cap this becomes relevant at. */
   at: number;
   text: string;
@@ -37,38 +38,40 @@ export interface LiveTip {
 /** How long one tip stays up. Long enough to read once, not to re-read. */
 export const TIP_HOLD_S = 6;
 
+/** Said on every one of them, near the end. */
+const CLOSING: LiveTip = { at: 0.85, text: "Last line is the one they keep." };
+/** The camera's own, where the camera is on. */
+const HANDS: LiveTip = { at: 0.7, text: "Let your hands finish the sentence.", video: true };
+
 /**
- * The arc. Positions are fractions so a 45-second drill and a 90-second
- * one both get the opening beat early and the closing line at the end,
- * rather than the short drill getting only the first tip.
+ * What comes while they talk. A practice has three tactics: the first is under
+ * the topic from the start (lib/rep-screen.ts `askOf`), and the other two come
+ * here, one a third of the way in and one past the middle, in the few words that
+ * can be read without stopping (lib/tip-labels.ts). Positions are fractions of
+ * the time they are talking for, so half a minute gets the same arc as a whole
+ * one.
+ *
+ * In Speed rush the clock is the game, so one line is left, near the end.
  */
-export const LIVE_TIPS: LiveTip[] = [
-  { at: 0.02, text: "Start with one beat of silence." },
-  { at: 0.22, text: "Point landed? Stop for a second." },
-  { at: 0.45, text: "An “um” coming? Close your mouth." },
-  { at: 0.62, text: "Changing subject? Pause first.", video: false },
-  { at: 0.62, text: "Let your hands finish the sentence.", video: true },
-  { at: 0.85, text: "Last line is the one they keep." },
-];
+export function liveTipsFor(p: { game?: string | null; tips: readonly string[] }): LiveTip[] {
+  if (p.game === "rush") return [CLOSING];
+  const own = p.tips.slice(1, 3).map((tip, i) => ({ at: [0.3, 0.52][i], text: tipLabel(tip) }));
+  return [...own, HANDS, CLOSING];
+}
 
 /**
  * The tip to show right now, or null.
  *
  * Deliberately a pure function of elapsed time rather than a scheduler
- * with its own state: the rep screen already owns a clock, and a second
+ * with its own state: the recording screen already owns a clock, and a second
  * source of truth for "where are we" is how a tip ends up on screen
  * during the results view.
  */
-export function liveTipAt(
-  elapsed: number,
-  cap: number,
-  video: boolean,
-  tips: LiveTip[] = LIVE_TIPS
-): string | null {
+export function liveTipAt(elapsed: number, cap: number, video: boolean, tips: readonly LiveTip[]): string | null {
   if (cap <= 0 || elapsed < 0) return null;
   const fraction = elapsed / cap;
   // Latest tip whose moment has passed and hasn't expired. Latest, not
-  // first: near the end of a long rep several are behind us, and the
+  // first: near the end of a long recording several are behind us, and the
   // closing line is the one that matters.
   let best: LiveTip | null = null;
   for (const tip of tips) {
@@ -81,24 +84,10 @@ export function liveTipAt(
   return best?.text ?? null;
 }
 
-/**
- * Speed rush's tips (the games plan, item 9): in a round of 20 to 45
- * seconds six tips at six seconds each are nearly constant text, and the
- * clock is the game. One line is left, near the end.
- */
-export const RUSH_TIPS: LiveTip[] = LIVE_TIPS.filter(
-  (t) => t.text === "Last line is the one they keep."
-);
-
-/** The arc a take runs: a game's own, or the house one. */
-export function liveTipsFor(gameId: string | null | undefined): LiveTip[] {
-  return gameId === "rush" ? RUSH_TIPS : LIVE_TIPS;
-}
-
 /** A tip stands down this long before Demos may cut in (F1)... */
-export const CUT_IN_QUIET_BEFORE_S = 1;
+const CUT_IN_QUIET_BEFORE_S = 1;
 /** ...and this long after he did, while his line is up. */
-export const CUT_IN_QUIET_AFTER_S = 3.5;
+const CUT_IN_QUIET_AFTER_S = 3.5;
 
 /**
  * Does the live tip yield to a cut-in at `elapsed`? From one second

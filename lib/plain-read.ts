@@ -59,16 +59,16 @@ const PAIR = new RegExp(
 const PREDICATE = /\b(both|all|each|was|were|is|are)\s+composed\b(?=\s*(?:[.!?,;:]|$))/gi;
 
 /** The speaker's words, quoted: double quotes, curly quotes, and single quotes that open and close on word edges. */
-const QUOTED = /"[^"]*"|“[^”]*”|‘[^’]*’|(?<![\p{L}\p{N}])'[^']*'(?![\p{L}\p{N}])/gu;
+const QUOTED = /"[^"]*"|“[^”]*”|‘[^’]*’|(^|[^\p{L}\p{N}])('[^']*')(?![\p{L}\p{N}])/gu;
 
 /** A quote stands in as one private-use mark (no digit, no letter), so nothing below can match inside it. */
 const MARK = /[-]/;
 
 function shielded(text: string): { masked: string; restore: (s: string) => string } {
   const quotes: string[] = [];
-  const masked = text.replace(QUOTED, (q) => {
-    quotes.push(q);
-    return `${String.fromCharCode(0xe100 + quotes.length - 1)}`;
+  const masked = text.replace(QUOTED, (all, edge: string | undefined, single: string | undefined) => {
+    quotes.push(single ?? all);
+    return `${edge ?? ""}${String.fromCharCode(0xe100 + quotes.length - 1)}`;
   });
   return {
     masked,

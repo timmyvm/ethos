@@ -3,7 +3,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { TapTick } from "@/components/ui/TapTick";
-import { iosMajor, tapTickOffered } from "./tap-tick";
+import { iosMajor, tapTickOffered } from "./haptics";
 
 const iphone = (os: string, version = "18.0") =>
   `Mozilla/5.0 (iPhone; CPU iPhone OS ${os} like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/${version} Mobile/15E148 Safari/604.1`;
@@ -117,6 +117,8 @@ describe("TapTick, as the server and the stylesheet see it (#449)", () => {
         from = at + 1;
       }
     }
-    expect(seen).toBeGreaterThanOrEqual(20);
+    /* every key draws its own, in one place, and so does the record on Today: the rest are the few things that are neither */
+    expect(files).toEqual(expect.arrayContaining(["components/press/Key.tsx", "components/record/Disc.tsx"]));
+    expect(seen).toBeGreaterThanOrEqual(files.length);
   });
 });

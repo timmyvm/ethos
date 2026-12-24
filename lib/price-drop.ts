@@ -10,6 +10,7 @@
  * the stored month keeps the moment to once per new month.
  */
 import { CHECKOUT_SEEN_MONTH, LADDER_SEEN_KEY, dropDecision, parseSeen, type PlanView } from "./plan-view";
+import { phoneStore } from "./store";
 
 /** The two calls this file makes on storage, so a test can stand in for it. */
 export interface SeenStore {
@@ -19,20 +20,8 @@ export interface SeenStore {
 
 /** This device's localStorage, every touch guarded. */
 export const browserSeenStore: SeenStore = {
-  get() {
-    try {
-      return window.localStorage.getItem(LADDER_SEEN_KEY);
-    } catch {
-      return null;
-    }
-  },
-  set(value) {
-    try {
-      window.localStorage.setItem(LADDER_SEEN_KEY, value);
-    } catch {
-      // Full or blocked: the moment may come again, which is the lesser fault.
-    }
-  },
+  get: () => phoneStore.getItem(LADDER_SEEN_KEY),
+  set: (value) => phoneStore.setItem(LADDER_SEEN_KEY, value),
 };
 
 /** The last month seen, or null for first sight (or a store that cannot be read). */

@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
   const body = (await req.json().catch(() => null)) as { code?: unknown } | null;
   const code = typeof body?.code === "string" ? body.code.trim() : "";
   if (!CODE.test(code)) {
-    return NextResponse.json({ error: "That Apple sign-in couldn't be read." }, { status: 400 });
+    return NextResponse.json({ error: "That Apple sign-in couldn’t be read." }, { status: 400 });
   }
 
   const config = siwaConfig();
@@ -82,7 +82,7 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       );
     }
-    return NextResponse.json({ error: "Apple didn't answer. Try again in a minute." }, { status: 502 });
+    return NextResponse.json({ error: "Apple didn’t answer. Try again in a minute." }, { status: 502 });
   }
 
   // The code must be for the Apple Account this Ethos account signs in
@@ -93,12 +93,12 @@ export async function POST(req: NextRequest) {
   const { data, error } = await gate.db.auth.admin.getUserById(gate.auth.id);
   if (error || !data?.user) {
     log("apple.token", { outcome: "account_unread" }, "error");
-    return NextResponse.json({ error: "That didn't save. Try again in a minute." }, { status: 502 });
+    return NextResponse.json({ error: "That didn’t save. Try again in a minute." }, { status: 502 });
   }
   if (!appleSubsOf(data.user).includes(exchanged.sub)) {
     log("apple.token", { outcome: "other_apple_account" }, "error");
     return NextResponse.json(
-      { error: "That Apple Account isn't the one this Ethos account signs in with." },
+      { error: "That Apple Account isn’t the one this Ethos account signs in with." },
       { status: 409 }
     );
   }
@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
     await storeAppleToken(gate.db, gate.auth.id, exchanged.refreshToken);
   } catch {
     log("apple.token", { outcome: "write_failed" }, "error");
-    return NextResponse.json({ error: "That didn't save. Try again in a minute." }, { status: 502 });
+    return NextResponse.json({ error: "That didn’t save. Try again in a minute." }, { status: 502 });
   }
   log("apple.token", { outcome: "stored" });
   return NextResponse.json({ stored: true });

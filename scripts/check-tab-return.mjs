@@ -41,7 +41,7 @@ const watch = () =>
   page.evaluate(async () => {
     const pg = () => document.querySelector("[data-page]");
     const nums = () =>
-      [...(pg()?.querySelectorAll(".tabular-nums") ?? [])].map((n) => n.textContent?.trim()).join("|");
+      [...(pg()?.querySelectorAll(".tabular-nums, .huge, .log-n, .today-top, .you-line, .you-facts b, .skill-n > b") ?? [])].map((n) => n.textContent?.trim()).join("|");
     const frames = [];
     let entrances = 0;
     const t0 = performance.now();
@@ -72,13 +72,14 @@ for (const [href, label] of [["/", "Today"], ["/history", "Log"], ["/you", "You"
     await tap(href, href);
     await sleep(2500);
   }
-  await tap(href === "/" ? "/lessons" : "/", href === "/" ? "/lessons" : "/");
+  await tap(href === "/" ? "/games" : "/", href === "/" ? "/games" : "/");
   await sleep(1200);
   reads = 0;
   await tap(href, href);
   const back = await watch();
   await sleep(600);
-  ok(`${label}: its numbers stand still on the way back`, back.distinct === 1, `${back.distinct} different readings, ending ${back.last?.slice(0, 60)}`);
+  /* nothing read is nothing held: a class that moved would pass here for ever */
+  ok(`${label}: its numbers stand still on the way back`, back.distinct === 1 && /\d/.test(back.last ?? ""), `${back.distinct} different readings, ending ${back.last?.slice(0, 60)}`);
   ok(`${label}: nothing fades in again`, back.entrances === 0, `${back.entrances} entrances running`);
   ok(`${label}: tab to tab asks the database for nothing but the plan`, reads === 0, `${reads} reads`);
 }

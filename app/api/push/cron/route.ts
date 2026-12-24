@@ -7,7 +7,7 @@
  * backup (CRON_SECRET; Vercel Hobby crons are daily-only). Each tick:
  * pick the subscriptions whose local day has reached their chosen hour
  * and not yet quiet hours (lib/push.ts shouldSend), drop anyone whose
- * local day already has practice in it (#143, answered by the reps
+ * local day already has practice in it (#143, answered by the recordings
  * table, not a guess), claim the day on the row before sending so two
  * callers in the same minute cannot both ring, send one push each, and
  * hand the claim back if the push service failed. A 404 or 410 means
@@ -50,11 +50,13 @@ import {
 import { lastTake, reminderCopy } from "@/lib/reminder-copy";
 import { firstsByDay, HISTORY_DAYS, sendHour, windowHours } from "@/lib/send-time";
 import { missingCueColumn, parseCueState, reminderCue, type CueState } from "@/lib/carried-cue";
-import { todayHrefOn, type PracticeRow } from "@/lib/home";
+import { todayHrefOn, type Who } from "@/lib/home";
+import type { Filed } from "@/lib/life";
+import { focusOf, weakestFirst } from "@/lib/next-practice";
 import { poolForRow } from "@/lib/pool";
+import { measured, readTraitsFromRow } from "@/lib/trait-readings";
 import { inLanes } from "@/lib/lanes";
 import { sweepGuestAccounts } from "@/lib/guest-accounts";
-import type { Pool } from "@/content/portfolio";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -114,7 +116,7 @@ export async function GET(req: NextRequest) {
   const priv = process.env.VAPID_PRIVATE_KEY;
   if (!pub || !priv) {
     return NextResponse.json(
-      { error: "VAPID keys aren't configured.", guests: await guests() },
+      { error: "VAPID keys aren’t configured.", guests: await guests() },
       { status: 503 }
     );
   }
@@ -335,47 +337,61 @@ export async function GET(req: NextRequest) {
 }
 
 /**
- * Where the reminder opens (#431): the address Today's Start opens on a
- * day not yet spoken, the same topic on the same day, ready to record
- * (lib/home.ts `todayHref`, read on the subscriber's calendar and in
- * their pool). It used to be bare /rep, the demoted road's rotation, so
- * every reminder opened a different topic from Today's. The practice is
- * chosen from the newest measured recording, so the newest thirty are
- * read; a read that fails opens Today, which chooses for itself.
- *
- * Their substance is 0037's three columns (#511), not thirty
- * transcripts; before 0037 (42703) the read is the one it always was,
- * and a row 0037 has not filled has its transcript read on its own
- * (lib/rep-substance.ts).
+ * Where the reminder opens: the same recording the record on Today would start
+ * (lib/home.ts `todayHref`), on the subscriber's own calendar. That is the next
+ * practice of the skill they are on, and it is worked out from every recording they
+ * have made (lib/life.ts), a few columns each, from what they said when they
+ * started, and, for whoever has just finished a skill, from which one their newest
+ * recording says needs most. Recordings that cannot be read open Today, which
+ * knows for itself.
  */
+const FILED = "id, created_at, lesson_id, scorable";
+const PAGE = 1000;
 const PRACTICE_COLUMNS = `id, created_at, duration_s, wpm, filler_count, fillers, pauses, dimensions, ${SUBSTANCE_SELECT}`;
 const PRACTICE_COLUMNS_BEFORE_0037 = "id, created_at, duration_s, transcript, wpm, filler_count, fillers, pauses, dimensions";
+type Db = NonNullable<ReturnType<typeof supabaseAdmin>>;
 
-async function practiceUrl(
-  db: NonNullable<ReturnType<typeof supabaseAdmin>>,
-  userId: string,
-  now: Date,
-  tzOffset: number
-): Promise<string> {
+/** Every recording they have made, as much of each as says what is next; null when it could not be read. */
+async function filedBy(db: Db, userId: string): Promise<Filed[] | null> {
+  const out: Filed[] = [];
+  let columns = FILED;
+  for (let from = 0; ; ) {
+    const { data, error } = await db.from("reps").select(columns).eq("user_id", userId).order("created_at", { ascending: true }).range(from, from + PAGE - 1);
+    if (columns === FILED && missingSubstanceColumn(error)) {
+      columns = FILED.replace(", scorable", "");
+      continue;
+    }
+    if (error || !data) return null;
+    const page = data as unknown as Filed[];
+    out.push(...page);
+    if (page.length < PAGE) return out;
+    from += PAGE;
+  }
+}
+
+/** The skills from the one that needs most, off their newest recording that measured something; none when that cannot be read. */
+async function weakestOf(db: Db, userId: string): Promise<Who["weakest"]> {
+  type Row = Parameters<typeof readTraitsFromRow>[0] & { id: string };
   const read = (columns: string) =>
     db.from("reps").select(columns).eq("user_id", userId).order("created_at", { ascending: false }).limit(30);
-  const [first, pool] = await Promise.all([read(PRACTICE_COLUMNS), poolOf(db, userId)]);
+  const first = await read(PRACTICE_COLUMNS);
   const { data, error } = missingSubstanceColumn(first.error) ? await read(PRACTICE_COLUMNS_BEFORE_0037) : first;
-  if (error || !data) return "/";
-  let rows: (PracticeRow & { id: string })[];
-  try {
-    rows = await withTranscripts((data as unknown as (PracticeRow & { id: string })[]).slice().reverse(), async (ids) => {
-      const got = await db.from("reps").select("id, transcript").in("id", ids);
-      if (got.error) throw got.error;
-      return (got.data as { id: string; transcript: string | null }[] | null) ?? [];
-    });
-  } catch {
-    return "/";
-  }
+  if (error || !data) return [];
+  const rows = await withTranscripts(data as unknown as Row[], async (ids) => {
+    const got = await db.from("reps").select("id, transcript").in("id", ids);
+    if (got.error) throw got.error;
+    return (got.data as { id: string; transcript: string | null }[] | null) ?? [];
+  }).catch(() => [] as Row[]);
+  const last = rows.find(measured);
+  return last ? weakestFirst(readTraitsFromRow(last)) : [];
+}
+
+async function practiceUrl(db: Db, userId: string, now: Date, tzOffset: number): Promise<string> {
   // The day is already claimed (#430): an address that cannot be worked
   // out opens Today rather than costing the person their reminder.
   try {
-    return todayHrefOn(rows, now, tzOffset, pool);
+    const [rows, who, weakest] = await Promise.all([filedBy(db, userId), whoIs(db, userId), weakestOf(db, userId)]);
+    return rows ? todayHrefOn(rows, now, tzOffset, { ...who, weakest }) : "/";
   } catch (e) {
     console.error("push cron: practice address failed", (e as Error).message);
     return "/";
@@ -383,7 +399,7 @@ async function practiceUrl(
 }
 
 /**
- * The cue the account carries (#477; the reel's build 3, 26 Nov):
+ * The cue the account carries (#477):
  * `profiles.carried_cue` (0034). The body says it through
  * lib/carried-cue.ts `reminderCue`: the rule the ready recorder warms up
  * on (`warmsUp`: given on an earlier day, not answered today), on the
@@ -413,27 +429,24 @@ async function carriedCue(
 }
 
 /**
- * The person's topic pool (#489), from the introduction's answers on the
- * account (`onboarding`, 0009): the age band and the place, read through
- * the rule the phone reads its own copy through (lib/pool.ts), so the
- * reminder opens the topic Today's card shows. No row, an age never
- * given, or a read that failed is an unknown age, which is the school
- * pool unless the place is Work: a prompt about a job is never sent to
- * someone who may be under 18.
+ * What they said when they started, from the account (`onboarding`, 0009), read
+ * through the same rules the phone reads its own copy through: which topics fit
+ * them (#489, lib/pool.ts) and which skill comes first (lib/next-practice.ts
+ * `focusOf`). No row, an age never given, or a read that failed is an unknown
+ * age, which is the school pool unless the place is Work: a prompt about a job
+ * is never sent to someone who may be under 18.
  */
-async function poolOf(db: NonNullable<ReturnType<typeof supabaseAdmin>>, userId: string): Promise<Pool> {
+async function whoIs(db: Db, userId: string): Promise<Pick<Who, "pool" | "focus">> {
+  type Row = { age_band: unknown; context: unknown; pains?: unknown };
+  let row: Row | null = null;
   try {
-    const { data, error } = await db
-      .from("onboarding")
-      .select("age_band, context")
-      .eq("user_id", userId)
-      .maybeSingle();
+    const { data, error } = await db.from("onboarding").select("age_band, context, pains").eq("user_id", userId).maybeSingle();
     if (error) console.error("push cron: answers read failed", error.message);
-    return poolForRow(error ? null : (data as { age_band: unknown; context: unknown } | null));
+    else row = data as Row | null;
   } catch (e) {
     console.error("push cron: answers read failed", (e as Error).message);
-    return poolForRow(null);
   }
+  return { pool: poolForRow(row), focus: focusOf(Array.isArray(row?.pains) ? row.pains : null) };
 }
 
 /**

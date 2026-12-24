@@ -64,7 +64,7 @@ export type AnalyzeEvent =
   | { stage: "saving" };
 
 /** The last line: the answer, exactly as the route sends it whole. */
-export interface AnalyzeDone {
+interface AnalyzeDone {
   stage: "done";
   status: number;
   body: unknown;
@@ -139,7 +139,7 @@ function isEarly(v: unknown): v is EarlyRead {
 }
 
 /** What one send came to: the answer's status and its body, however it travelled. */
-export interface ReadOutcome {
+interface ReadOutcome {
   status: number;
   data: unknown;
 }

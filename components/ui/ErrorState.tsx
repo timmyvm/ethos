@@ -1,7 +1,8 @@
 "use client";
 
-import { Key } from "@/components/press/Key";
+import { Key, KeyLink } from "@/components/press/Key";
 import { problemMailto } from "@/content/settings-help";
+import { curly } from "@/lib/typeset";
 
 /**
  * The only way a failure reaches anybody.
@@ -16,27 +17,25 @@ import { problemMailto } from "@/content/settings-help";
  * The retry is a second key, not the orange one: a failure is not what this
  * screen wants you to do.
  */
-export function ErrorState({ title, body, onRetry, retryLabel = "Try again", busy = false, className = "" }: { title: string; body: string; onRetry?: () => void; retryLabel?: string; busy?: boolean; className?: string }) {
+export function ErrorState({ title, body, onRetry, help = null, className = "" }: { title: string; body: string; onRetry?: () => void; /** where the mail says it came from: with it, "Email us" stands under the key. Never offline, where the cause is the phone's. */ help?: string | null; className?: string }) {
   return (
     <div role="alert" className={`py-5 ${className}`}>
-      <p className="text-lead">{title}</p>
-      <p className="mt-1 text-body text-ink-2">{body}</p>
-      {onRetry ? <Key tone="plain" busy={busy} onClick={onRetry} className="mt-4">{retryLabel}</Key> : null}
+      <p className="text-lead">{curly(title)}</p>
+      <p className="mt-1 text-body text-ink-2">{curly(body)}</p>
+      {onRetry ? <Key tone="plain" onClick={onRetry} className="mt-4">Try again</Key> : null}
+      {help ? <KeyLink tone="quiet" href={problemMailto(help)} data-error-email="" className="mt-2">Email us</KeyLink> : null}
     </div>
   );
 }
 
 /**
- * The same in one line, for a part of a screen that otherwise works. With `help`
- * (where the mail says it came from, content/settings-help.ts) it offers "Email
- * us" after Try again; never offline, where the cause is the phone's.
+ * The same in one line, for a part of a screen that otherwise works.
  */
-export function ErrorLine({ children, onRetry, help = null, className = "" }: { children: React.ReactNode; onRetry: () => void; help?: string | null; className?: string }) {
+export function ErrorLine({ children, onRetry, className = "" }: { children: React.ReactNode; onRetry: () => void; className?: string }) {
   return (
     <p role="alert" data-error-line="" className={`text-body text-ink-2 ${className}`}>
-      {children}{" "}
+      {typeof children === "string" ? curly(children) : children}{" "}
       <button type="button" onClick={onRetry} className="text-link">Try again</button>
-      {help ? <>{" "}<a href={problemMailto(help)} data-error-email="" className="text-link ml-3">Email us</a></> : null}
     </p>
   );
 }

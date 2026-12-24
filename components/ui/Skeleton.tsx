@@ -1,5 +1,3 @@
-import { HeroStage } from "@/components/ui/HeroStage";
-
 /**
  * Loading placeholders.
  *
@@ -7,7 +5,7 @@ import { HeroStage } from "@/components/ui/HeroStage";
  * `/path` initialised their state to empty arrays and zeroes, so for the
  * few hundred milliseconds before the fetch landed they rendered "Level
  * 1 · 0 XP · 0 coins · 0-day streak" — numbers that are not true, to a
- * user who may have a hundred reps behind them. `lib/client-data.ts`
+ * user who may have a hundred recordings behind them. `lib/client-data.ts`
  * already says the rule: honest empty states, never fake numbers. A
  * skeleton is how you keep that promise while the real numbers are in
  * flight.
@@ -53,34 +51,6 @@ export function SkeletonRegion({
     <div aria-busy="true" aria-live="polite" className={className}>
       <span className="sr-only">{label}</span>
       {children}
-    </div>
-  );
-}
-
-/**
- * The Log's stage (#506, components/log/LogStage.tsx) while the Log
- * reads: the stage at its landed height (`.log-stage`), the eyebrow, the
- * number at its own size and the pill, each a bar where the words will
- * be, so nothing moves when the numbers land (PRINCIPLES 8).
- */
-export function SkeletonLogStage() {
-  /* On the house stage: the bars read the stage's bone (`.practice-stage .skeleton`). */
-  const bar = "absolute inset-y-[22%] left-0";
-  return (
-    <HeroStage className="log-stage">
-      <Line className="eyebrow" bar={`${bar} w-20`} />
-      <Line className="log-number font-display mt-1" bar={`${bar} w-40`} text="000" />
-      <Skeleton className="log-change w-48" rounded="rounded-full" />
-    </HeroStage>
-  );
-}
-
-/** One line of type, its words invisible and a bar where they would be. */
-function Line({ className, bar, text = "Ag" }: { className: string; bar: string; text?: string }) {
-  return (
-    <div className={`relative ${className}`}>
-      <span className="invisible">{text}</span>
-      <Skeleton className={bar} />
     </div>
   );
 }

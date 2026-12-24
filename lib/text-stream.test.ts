@@ -5,9 +5,7 @@ import {
   holdFor,
   planStream,
   playStream,
-  shownAt,
   STREAM,
-  textAt,
   type Clock,
 } from "./text-stream";
 
@@ -103,13 +101,6 @@ describe("the plan", () => {
     const plan = planStream(LINE, { reduced: true, lead: 40 });
     expect(plan.chunks).toEqual([{ text: LINE, at: 40 }]);
     expect(plan.doneAt).toBe(40);
-  });
-
-  it("says what is on screen at any moment", () => {
-    const plan = planStream("Sell me this pen.", { rng: always(0) });
-    expect(shownAt(plan, -1)).toBe(0);
-    expect(textAt(plan, 0)).toBe(plan.chunks[0].text);
-    expect(textAt(plan, plan.doneAt)).toBe("Sell me this pen.");
   });
 });
 

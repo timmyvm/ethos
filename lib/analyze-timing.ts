@@ -50,7 +50,7 @@ export interface StageReport {
   totalMs: number;
 }
 
-export interface CoachTokens {
+interface CoachTokens {
   input: number;
   cacheRead: number;
   cacheWrite: number;
@@ -58,7 +58,7 @@ export interface CoachTokens {
 }
 
 /** What the API reports per call; every field may be missing or null. */
-export interface UsageLike {
+interface UsageLike {
   input_tokens?: number | null;
   output_tokens?: number | null;
   cache_read_input_tokens?: number | null;

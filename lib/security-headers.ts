@@ -19,7 +19,7 @@
  * what stops a stolen session leaving.
  */
 
-export interface HeaderEnv {
+interface HeaderEnv {
   supabaseUrl?: string;
   /** `next dev`: React needs eval and the dev server a websocket. */
   dev?: boolean;

@@ -20,8 +20,9 @@
  * timed words only for the few moments a screen plays.
  */
 
-import { held, heldMark, hold, once } from "./held";
-import { currentSession, supabaseBrowser } from "./supabase-browser";
+import { withoutDeleted } from "./going";
+import { held, heldMark, hold, once, phoneToken } from "./held";
+import { currentSession, sessionToken, supabaseBrowser } from "./supabase-browser";
 import { own } from "./own-rows";
 import {
   fetchSavedWords,
@@ -33,10 +34,10 @@ import {
 } from "./saved-words";
 import {
   coachSwap,
-  freshState,
   heardState,
   mergeSwaps,
   partsOf,
+  sayable,
   stateOf,
   usesOf,
   wordSwap,
@@ -49,12 +50,13 @@ import {
 } from "./say";
 import { saidIn } from "./upgrade";
 import { SAY_KEY } from "./say-keys";
+import { phoneStore } from "./store";
 
 /** This phone's copy of the test, per account (lib/say-keys.ts, so signing out can forget it). */
 export { SAY_KEY };
 
 /** The table's answers before 0036 is applied. */
-export function missingSayTable(error: { code?: string; message?: string; status?: number } | null): boolean {
+function missingSayTable(error: { code?: string; message?: string; status?: number } | null): boolean {
   if (!error) return false;
   if (error.code === "42P01" || error.code === "PGRST205" || error.status === 404) return true;
   return /say_better/.test(error.message ?? "") && /(does not exist|schema cache|not find)/i.test(error.message ?? "");
@@ -64,7 +66,7 @@ export function missingSayTable(error: { code?: string; message?: string; status
 
 function readLocal(uid: string): SwapStates {
   try {
-    const raw = localStorage.getItem(SAY_KEY);
+    const raw = phoneStore.getItem(SAY_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as { uid?: unknown; states?: unknown };
     if (parsed.uid !== uid || !parsed.states || typeof parsed.states !== "object") return {};
@@ -80,14 +82,12 @@ function readLocal(uid: string): SwapStates {
 }
 
 function writeLocal(uid: string, states: SwapStates) {
-  try {
-    localStorage.setItem(SAY_KEY, JSON.stringify({ uid, states }));
-  } catch {}
+  phoneStore.setItem(SAY_KEY, JSON.stringify({ uid, states }));
 }
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** A stored state, or null where it is not one. */
-export function parseState(v: unknown): SwapState | null {
+function parseState(v: unknown): SwapState | null {
   if (!v || typeof v !== "object") return null;
   const s = v as Record<string, unknown>;
   if (typeof s.step !== "number" || typeof s.due !== "string" || !DAY.test(s.due) || typeof s.at !== "string") return null;
@@ -104,14 +104,14 @@ export function parseState(v: unknown): SwapState | null {
 }
 
 /** The newer of two copies of one swap's state, by when each was written. */
-export function newerState(a: SwapState | undefined, b: SwapState | undefined): SwapState | undefined {
+function newerState(a: SwapState | undefined, b: SwapState | undefined): SwapState | undefined {
   if (!a) return b;
   if (!b) return a;
   return Date.parse(b.at) > Date.parse(a.at) ? b : a;
 }
 
 /** Two copies of the whole test, swap by swap. */
-export function mergeStates(a: SwapStates, b: SwapStates): SwapStates {
+function mergeStates(a: SwapStates, b: SwapStates): SwapStates {
   const out: Record<string, SwapState> = { ...a };
   for (const [k, v] of Object.entries(b)) out[k] = newerState(out[k], v)!;
   return out;
@@ -196,7 +196,7 @@ export async function fetchStates(): Promise<SwapStates> {
  * The missing table keeps it on the phone alone; any other failure too,
  * and the next read writes the newer copy up. True when the account has it.
  */
-export async function saveState(key: string, state: SwapState): Promise<boolean> {
+async function saveState(key: string, state: SwapState): Promise<boolean> {
   const me = await currentSession();
   if (!me) return false;
   writeLocal(me.userId, { ...readLocal(me.userId), [key]: state });
@@ -221,7 +221,7 @@ export async function saveSwapState(swap: Swap, state: SwapState): Promise<boole
 
 /* ---- the swaps ----------------------------------------------------------- */
 
-export interface LexiconPair {
+interface LexiconPair {
   id: string;
   original: string;
   upgrade: string;
@@ -242,15 +242,15 @@ async function readPairs(): Promise<LexiconPair[]> {
 }
 
 /** One list: the coach's pairs and the word sheet's saves (lib/say.ts mergeSwaps). */
-export async function fetchSwaps(): Promise<Swap[]> {
+async function fetchSwaps(): Promise<Swap[]> {
   const [pairs, words] = await Promise.all([readPairs(), fetchSavedWords()]);
-  return mergeSwaps(pairs.map((p) => coachSwap(p)), words.map(wordSwap));
+  return sayable(mergeSwaps(pairs.map((p) => coachSwap(p)), words.map(wordSwap)));
 }
 
 /* ---- the recordings the count reads ------------------------------------ */
 
 /** The newest recordings the count reads: about a few months of daily practice. */
-export const TAKES_READ = 200;
+const TAKES_READ = 200;
 
 async function readTakes(since: string): Promise<TakeText[]> {
   const db = supabaseBrowser();
@@ -263,7 +263,7 @@ async function readTakes(since: string): Promise<TakeText[]> {
     .order("created_at", { ascending: false })
     .limit(TAKES_READ);
   if (error) throw error;
-  return (
+  return withoutDeleted(
     (data as { id: string; created_at: string; transcript: string | null; ethos_index?: number | null; capped?: unknown }[] | null) ?? []
   ).map((r) => ({
     id: r.id,
@@ -289,7 +289,7 @@ async function readTakesById(ids: readonly string[]): Promise<TakeText[]> {
     const { data, error } = await own(db.from("reps").select("id, created_at, transcript"), me)
       .in("id", want.slice(i, i + 100));
     if (error) throw error;
-    for (const r of (data as { id: string; created_at: string; transcript: string | null }[] | null) ?? []) {
+    for (const r of withoutDeleted((data as { id: string; created_at: string; transcript: string | null }[] | null) ?? [])) {
       out.push({ id: r.id, created_at: r.created_at, transcript: r.transcript });
     }
   }
@@ -313,6 +313,14 @@ export async function fetchTakeWords(ids: readonly string[]): Promise<Map<string
 
 /* ---- what a screen draws ------------------------------------------------- */
 
+/*
+ * The one of today's few that was pressed on the list, for the test to begin with. It is
+ * for the page that press opens and is told to nobody else, so it is not in the address.
+ */
+let first: string | null = null;
+export const beginWith = (key: string | null): void => { first = key; };
+export const begunWith = (): string | null => first;
+
 /** One swap as a screen draws it: its state, its later uses, and where it was said. */
 export interface SayItem extends SwapView {
   /** When the recording it came from was made (or when it was saved). */
@@ -321,11 +329,13 @@ export interface SayItem extends SwapView {
 
 export interface SayRead {
   items: SayItem[];
+  /** There has been something on the list, whatever is left of it: an empty one is not told that its first is on the way. */
+  had: boolean;
   /** The recordings read, by id, for a sheet's moments. */
   takes: Map<string, TakeText>;
 }
 
-export const SAY_READ_KEY = "say";
+const SAY_READ_KEY = "say";
 
 function withState(read: SayRead, key: string, state: SwapState): SayRead {
   return { ...read, items: read.items.map((i) => (i.swap.key === key ? { ...i, state } : i)) };
@@ -347,7 +357,10 @@ export function fetchSay(): Promise<SayRead> {
 async function readSay(): Promise<SayRead> {
   const mark = heldMark();
   const [swaps, states] = await Promise.all([fetchSwaps(), fetchStates()]);
-  if (swaps.length === 0) return hold(SAY_READ_KEY, { items: [], takes: new Map() }, mark);
+  const had = swaps.length > 0 || Object.keys(states).length > 0;
+  /* Taken off a while ago and still there: the page that took it off went before it could ask, or nothing deleted them yet when it was. */
+  void dropTakenOff(swaps.flatMap(coachKeys).filter((k) => states[k]?.hidden && Date.parse(states[k].at) < Date.now() - OFFERED_MS));
+  if (swaps.length === 0) return hold(SAY_READ_KEY, { items: [], had, takes: new Map() }, mark);
   const oldest = swaps.reduce((a, s) => (s.savedAt < a ? s.savedAt : a), swaps[0].savedAt);
   const since = new Date(Date.parse(oldest) - 2 * 86_400_000).toISOString();
   const list = await readTakes(since);
@@ -356,13 +369,12 @@ async function readSay(): Promise<SayRead> {
      is the day it was said, never the day it was saved. */
   const missing = swaps.flatMap((s) => (s.repId && !takes.has(s.repId) ? [s.repId] : []));
   for (const t of await readTakesById(missing)) takes.set(t.id, t);
-  const items: SayItem[] = swaps.map((s) => {
+  const items: SayItem[] = swaps.flatMap((s) => {
     const source = s.repId ? takes.get(s.repId) : undefined;
     const sentence = s.sentence ?? (source?.transcript ? (saidIn(s.said, source.transcript)?.sentence ?? null) : null);
-    const swap = sentence === s.sentence ? s : { ...s, sentence };
-    return { swap, state: stateOf(swap, states), uses: usesOf(swap, list), saidOn: source?.created_at ?? s.savedAt };
+    return sayable([sentence === s.sentence ? s : { ...s, sentence }]).map((swap) => ({ swap, state: stateOf(swap, states), uses: usesOf(swap, list), saidOn: source?.created_at ?? s.savedAt }));
   });
-  /* A swap a recording now uses is marked heard, once, so the glance's
+  /* A swap a recording now uses is marked heard, once, so the results'
      proof line never says it again and the count keeps it when that
      recording is past the newest the page reads. */
   for (const i of items) {
@@ -372,14 +384,14 @@ async function readSay(): Promise<SayRead> {
       void saveSwapState(i.swap, next).catch(() => {});
     }
   }
-  return hold(SAY_READ_KEY, { items, takes }, mark);
+  return hold(SAY_READ_KEY, { items, had, takes }, mark);
 }
 
 /* ---- taking one off, and putting it back (#435) -------------------------- */
 
 /**
  * The read this visit holds, with one swap shown off the list or back on
- * it, so You's card and the page drawn from it agree with what was just
+ * it, so You's row and the page drawn from it agree with what was just
  * done (a word save leaves its table; nothing else would tell the held
  * read until the next one).
  */
@@ -394,9 +406,9 @@ function holdHidden(key: string, hidden: boolean) {
  * Take a swap off the list: every row merged into it (lib/say.ts
  * mergeSwaps), or the pair saved the other way would come back on the
  * next read as a new swap. A word sheet save is taken out of its table,
- * as Your words always did; a coach pair stays in its table and is marked
- * off the list, its place in the test kept, so Undo puts it back as it
- * was.
+ * as Your words always did; a coach pair is marked off the list, its place
+ * in the test kept, so Undo puts it back as it was, and goes for good once
+ * it is no longer offered (`dropTakenOff`).
  */
 export async function removeSwap(item: SayItem, words: readonly SavedWord[] = []): Promise<void> {
   const off = { ...item.state, hidden: true, at: new Date().toISOString() };
@@ -410,6 +422,31 @@ export async function removeSwap(item: SayItem, words: readonly SavedWord[] = []
     }
   }
   holdHidden(item.swap.key, true);
+}
+
+/** No offer to take one back stands this long (components/ui/Toast.tsx). */
+const OFFERED_MS = 60_000;
+
+/** The coach's rows in a swap: the ones the browser may mark and not delete. */
+export const coachKeys = (swap: Swap): string[] => partsOf(swap).flatMap((p) => (p.source === "coach" ? [p.key] : []));
+
+/**
+ * The coach's pairs that were taken off the list and are no longer offered back, gone for
+ * good: the browser may only read that table, so the server does it (app/api/say/off).
+ * Nobody is told how it went, because nothing they can see is waiting on it: one that did
+ * not go is found still there by the next read, which asks again.
+ */
+export async function dropTakenOff(swaps: readonly string[]): Promise<void> {
+  if (swaps.length === 0) return;
+  /* read off the phone where it can be: the page is often on its way out */
+  const token = phoneToken() ?? (await sessionToken().catch(() => null));
+  if (!token) return;
+  await fetch("/api/say/off", {
+    method: "POST",
+    headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ swaps }),
+    keepalive: true,
+  }).catch(() => {});
 }
 
 /** Undo: the same swap back where it was, every row merged into it with it. */
@@ -433,13 +470,13 @@ export async function restoreSwap(item: SayItem): Promise<void> {
   holdHidden(item.swap.key, false);
 }
 
-/** For the glance: the swaps and their states, read again for every take the recorder opens to (#509 review), never held. */
+/** For the results: the swaps and their states, read again for every take the recorder opens to (#509 review), never held. */
 export async function fetchSwapsForProof(): Promise<{ swaps: Swap[]; states: SwapStates }> {
   const [swaps, states] = await Promise.all([fetchSwaps(), fetchStates()]);
   return { swaps, states };
 }
 
-/** A swap the glance has just shown as proof: heard, so it is said once (lib/say.ts heardState). */
+/** A swap the results have just shown as proof: heard, so it is said once (lib/say.ts heardState). */
 export async function markHeard(states: SwapStates, swap: Swap, at: Date = new Date()): Promise<void> {
   await saveSwapState(swap, heardState(swap, states, at));
 }

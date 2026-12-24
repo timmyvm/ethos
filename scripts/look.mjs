@@ -13,26 +13,16 @@
  *
  * Screens: today, lessons, lesson, log, you, shop, games, settings,
  * rep-detail (the stored result the log links to), rep-idle,
- * rep-recording, rep-results, rep-glance, rep-sheet; off the bar,
- * practice, unit, boss, hostile, calibrate, upload, upload-results,
- * paywall, splash
+ * rep-recording, rep-results, rep-sheet; off the bar,
+ * practice, boss, hostile, calibrate, upload, upload-results, splash
  * (with splash-lift, the lift about 100ms in);
  * signed out, signin, signup, forgot, reset, about, privacy, terms.
  *
- * The price ladder (docs/ladder-spec.md): paywall-scrub (step 4 tapped),
- * paywall-end (End pressed: the floor, the slider's focus ring),
- * paywall-code (the invite code form), and, against a server started
- * with NEXT_PUBLIC_CHECKOUT_OPEN=1, paywall-busy, paywall-account and
- * paywall-error (the checkout route answering slow, 403 needsAccount and
- * 502). The plan surfaces, with LOOK_PLAN (scripts/look-fixtures.mjs):
- * manage (You's plan card tapped), manage-confirm (then "Cancel plan"),
- * settings-manage (Settings' "Manage plan" row), checkout-return
- * (/you?checkout=done) and price-drop (Today, with LOOK_SEEN set to the
- * month before). The plan card and the Settings row are found by
- * `data-look="plan-card"` and `data-look="manage-plan"`.
+ * Everything about money (the Premium sheet, your plan, the price drop) has a
+ * camera of its own, scripts/look-premium.mjs. LOOK_PLAN still says whose
+ * plan the account is on here (scripts/look-fixtures.mjs):
  *
- *   LOOK_PLAN=active3 node scripts/look.mjs after you manage settings
- *   LOOK_WIDTH=320 node scripts/look.mjs after paywall   # paywall-320-after-*
+ *   LOOK_PLAN=active3 node scripts/look.mjs after you
  * The pose You's stage wears, with LOOK_POSE (scripts/look-fixtures.mjs):
  * the speaking pose by default, "none" for his hello, or another shop id.
  *   LOOK_POSE=none node scripts/look.mjs after-bare you shop
@@ -71,7 +61,6 @@ import {
   json,
   session,
   billingApiRoute,
-  billingMode,
   resetPlan,
   SEEN,
   POSE_PREF,
@@ -237,180 +226,50 @@ async function shootTheme(theme) {
   await scene("today", "/", "main .arrive");
   await scene("lessons", "/lessons");
   await scene("lesson", "/lessons/the-cold-open", "main h1");
-  await scene("log", "/history", "main .arrive");
+  await scene("log", "/history", "main .log-row");
   await scene("you", "/you");
   await scene("shop", "/shop", "main");
   await scene("games", "/games");
-  // auth-14 (A1's rename): Settings is an .inset-group.
-  await scene("settings", "/settings", "main .inset-group");
+  await scene("settings", "/settings", "main .go-row");
   // The stored recording: RepResult marks its Index with data-score.
   await scene("rep-detail", "/rep/rep-22", "main :is([data-score], h1, .section-head)");
 
   // Off the bar: every route a signed-in person can reach that the
   // camera used to skip.
   await scene("practice", "/practice/pause", "main h1");
-  await scene("unit", "/lesson/filler", "main");
-  await scene("boss", "/boss", "main");
+  await scene("boss", "/boss", "main"); // every state of these three and Games: scripts/look-games.mjs
   await scene("hostile", "/hostile", "main");
   await scene("calibrate", "/calibrate", "main");
   await scene("upload", "/upload", "main");
   /*
    * The upload's results: the camera only ever saw the file picker, so
-   * RepResult's "all" view and the player on /upload were never shot.
+   * RepResult and the player on /upload were never shot.
    * One second of silence goes in; the scoring mock answers.
    */
   await step(async () => {
     if (!want("upload-results")) return;
     await go("/upload", "main h1");
     await page.setInputFiles('main input[type="file"]', { name: "memo.wav", mimeType: "audio/wav", buffer: silentWav(1) });
-    await page.waitForSelector("main [data-score]", { timeout: 15000 });
+    await page.waitForSelector("main [data-came]", { timeout: 15000 });
     await shot("upload-results", { settle: 1200 });
-  });
-  await step(async () => {
-    if (!want("paywall")) return;
-    await go("/games", READY);
-    /* A forced tap lands where the button is: scrolled only until its foot shows, Unlock sat under the floating tab bar once Practice's boss card lost its two clock lines (#486), so it is centred first. */
-    await page.$eval(".premium-wall", (el) => el.scrollIntoView({ block: "center" }));
-    await page.click(".premium-wall", { force: true });
-    await page.waitForSelector('[role="dialog"]', { timeout: 8000 });
-    // The ladder rises in once the sheet has settled: let it land.
-    await shot("paywall", { fullPage: false, settle: 1600 });
-  });
-
-  /*
-   * The paywall's ladder, in each state. Each opens a fresh sheet from
-   * Practice's wall. A shot of the tap's own states scrolls the sheet to
-   * its end, so the tap is in the picture on any phone.
-   */
-  const openPaywall = async () => {
-    await go("/games", READY);
-    await page.$eval(".premium-wall", (el) => el.scrollIntoView({ block: "center" }));
-    await page.click(".premium-wall", { force: true });
-    await page.waitForSelector('[role="dialog"] [role="slider"]', { timeout: 8000 });
-    await sleep(1400);
-  };
-  const sheetToEnd = () =>
-    page.evaluate(() => {
-      const el = document.querySelector('[role="dialog"] .card-premium');
-      if (el) el.scrollTop = el.scrollHeight;
-    });
-  const checkoutLive = async () =>
-    (await page.locator('[role="dialog"] button', { hasText: "I have a code" }).count()) > 0;
-  const tapStart = () => page.locator('[role="dialog"] button', { hasText: /^Start at/ }).click();
-  await step(async () => {
-    if (!want("paywall-scrub")) return;
-    await openPaywall();
-    const box = await page.locator('[role="dialog"] .stair-col').nth(3).boundingBox();
-    await page.mouse.click(box.x + box.width / 2, box.y + box.height - 12);
-    await shot("paywall-scrub", { fullPage: false, settle: 700 });
-  });
-  await step(async () => {
-    if (!want("paywall-end")) return;
-    await openPaywall();
-    await page.locator('[role="dialog"] [role="slider"]').focus();
-    await page.keyboard.press("End");
-    await shot("paywall-end", { fullPage: false, settle: 700 });
-  });
-  await step(async () => {
-    if (!want("paywall-code")) return;
-    await openPaywall();
-    if (await checkoutLive()) await page.locator('[role="dialog"] button', { hasText: "I have a code" }).click();
-    else await tapStart();
-    await page.waitForSelector("#premium-code", { timeout: 4000 });
-    await sheetToEnd();
-    await shot("paywall-code", { fullPage: false, settle: 600 });
-  });
-  for (const [name, mode] of [["paywall-busy", "slow"], ["paywall-account", "account"], ["paywall-error", "error"]]) {
-    await step(async () => {
-      if (!want(name)) return;
-      await openPaywall();
-      if (!(await checkoutLive())) {
-        console.log("CHECKOUT-OFF", name, "needs a server started with NEXT_PUBLIC_CHECKOUT_OPEN=1");
-        return;
-      }
-      billingMode.checkout = mode;
-      await tapStart();
-      await sleep(mode === "slow" ? 150 : 700);
-      await sheetToEnd();
-      await shot(name, { fullPage: false, settle: 300 });
-      billingMode.checkout = "slow";
-    });
-  }
-
-  /*
-   * The plan's own surfaces (LOOK_PLAN). The plan card and the Settings
-   * row carry `data-look`, so the camera finds them through a redesign.
-   */
-  await step(async () => {
-    if (!want("manage") && !want("manage-confirm")) return;
-    await go("/you", READY);
-    await page.waitForSelector('[data-look="plan-card"]', { timeout: 6000 }).catch(() => {});
-    if (!(await page.locator('[data-look="plan-card"]').count())) {
-      console.log("NO-PLAN-CARD", 'You has no [data-look="plan-card"] (is LOOK_PLAN a plan?)');
-      return;
-    }
-    await page.locator('[data-look="plan-card"]').first().click({ timeout: 8000 });
-    await page.waitForSelector('[role="dialog"]', { timeout: 8000 });
-    await shot("manage", { fullPage: false, settle: 1200 });
-    if (!want("manage-confirm")) return;
-    await page.locator('[role="dialog"] button', { hasText: /^Cancel plan/ }).first().click();
-    await shot("manage-confirm", { fullPage: false, settle: 700 });
-  });
-  await step(async () => {
-    if (!want("settings-manage")) return;
-    await go("/settings/plan", "main .inset-group");
-    // The row lands with the billing read, after the page has settled.
-    await page.waitForSelector('[data-look="manage-plan"]', { timeout: 6000 }).catch(() => {});
-    if (!(await page.locator('[data-look="manage-plan"]').count())) {
-      console.log("NO-MANAGE-ROW", 'Settings has no [data-look="manage-plan"] (is LOOK_PLAN a plan?)');
-      return;
-    }
-    await page.locator('[data-look="manage-plan"]').first().click({ timeout: 8000 });
-    await page.waitForSelector('[role="dialog"]', { timeout: 8000 });
-    await shot("settings-manage", { fullPage: false, settle: 1200 });
-  });
-  await step(async () => {
-    if (!want("checkout-return")) return;
-    await go("/you?checkout=done", READY);
-    await shot("checkout-return", { settle: 1800 });
-  });
-  await step(async () => {
-    if (!want("price-drop")) return;
-    await go("/", "main .arrive");
-    const shown = await page.waitForSelector('[role="dialog"]', { timeout: 8000 }).catch(() => null);
-    if (!shown) {
-      console.log("NO-PRICE-DROP", "no sheet on Today (LOOK_PLAN=drop4 LOOK_SEEN=3?)");
-      return;
-    }
-    await shot("price-drop", { fullPage: false, settle: 1800 });
   });
   /*
    * auth-14: the splash, photographed while it is up. `goto` used to
    * wait for `load`, which on a dev server lands after SplashLift's
-   * 900ms floor, so both shots caught Today under a 10% ghost of the
-   * lift. Now: navigate on commit, wait for the mark to be visible and
-   * the wordmark's rise to finish with the picture decoded, shoot it if
-   * the splash is still on, then release the hold (above) and catch
-   * the lift about 100ms in.
+   * floor, so both shots caught Today under the last of the lift. Now:
+   * navigate on commit, wait for the name to be visible and the line under
+   * it to have been said, shoot it if the splash is still on, then release
+   * the hold (above) and catch the lift about 100ms in.
    */
   await step(async () => {
     if (!want("splash")) return;
     await page.goto(`${BASE}/?splash`, { waitUntil: "commit" });
-    await page.waitForSelector('html[data-splash="on"] .splash-mark .splash-img', { state: "visible", timeout: 15000 });
-    // The face is the mark's background since #508: decoded when a copy of it is.
-    await page
-      .evaluate(async () => {
-        const url = getComputedStyle(document.querySelector(".splash-img")).backgroundImage.replace(/^url\("?|"?\)$/g, "");
-        const img = new Image();
-        img.src = url;
-        await img.decode().catch(() => {});
-      })
-      .catch(() => {});
+    await page.waitForSelector('html[data-splash="on"] .splash > [aria-label="ethos"]', { state: "visible", timeout: 15000 });
     await page
       .waitForFunction(
         () => {
-          const words = [...document.querySelectorAll(".splash-word")];
-          return words.length > 0 && words.every((w) => w.getAnimations().every((a) => a.playState === "finished"));
+          const bars = [...document.querySelectorAll(".splash > .line > i")];
+          return bars.length > 0 && bars.every((b) => b.getAnimations().every((a) => a.playState === "finished"));
         },
         null,
         { timeout: 10000, polling: 16 }
@@ -434,7 +293,7 @@ async function shootTheme(theme) {
 
   // The loop: idle, recording, results (live, via the scoring mock).
   await step(async () => {
-  const walk = ["rep-recording", "rep-results", "rep-glance", "rep-sheet"].some(want);
+  const walk = ["rep-recording", "rep-results", "rep-sheet"].some(want);
   if (!walk && !want("rep-idle")) return;
   await go("/rep?lesson=h4", 'button[data-record="start"]');
   await shot("rep-idle", { fullPage: false });
@@ -447,14 +306,9 @@ async function shootTheme(theme) {
     await sleep(2500);
     await shot("rep-recording", { fullPage: false, settle: 100 });
     await page.click('button[aria-label="Stop and score this recording"]', { force: true });
-    await page.waitForSelector("main .arrive-x", { timeout: 15000 }).catch(() => console.log("WAIT-TIMEOUT results"));
-    // Let the celebration play out, if one comes.
-    await page.waitForSelector('[role="dialog"]', { state: "detached", timeout: 8000 }).catch(() => {});
-    await sleep(1600);
-    await shot("rep-results", { settle: 200 });
-    /* #427: the results are one glance (rep-results, once it has all
-       landed, is rep-glance) and its door's sheet, "Every number". */
-    if (want("rep-glance")) await shot("rep-glance", { fullPage: false, settle: 1600 });
+    /* The score, once its key is up: the last thing on it to come. Every screen after it, for every kind of recording, is scripts/look-results.mjs. */
+    await page.waitForFunction(() => { const k = document.querySelector("main[data-results] .shelf .key"); return !!k && k.getAttribute("aria-disabled") !== "true" && getComputedStyle(k).visibility !== "hidden"; }, null, { timeout: 20000 }).catch(() => console.log("WAIT-TIMEOUT results"));
+    await shot("rep-results", { fullPage: false, settle: 700 });
     const door = page.locator("main [data-glance-door]");
     if (want("rep-sheet") && (await door.count())) {
       await door.click();

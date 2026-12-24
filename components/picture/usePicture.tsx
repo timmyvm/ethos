@@ -31,10 +31,12 @@ export interface PictureState {
   shown: PictureRow | null;
   /** Every choice, in the list's order (lib/picture.ts `pictureChoices`). */
   rows: PictureRow[];
+  /** The poses the coin ledger proves bought; null while it is unread, or did not load. */
+  owned: ReadonlySet<string> | null;
   /** The photo kept, or the phone's own copy while it saves; null for none, undefined unread. */
   photo: string | null | undefined;
   letter: string | null;
-  /** Whether the name has been read: until then the initial's row draws nothing, never the outline. */
+  /** Whether the name has been read: until then the initial's own draws nothing, never a blank record. */
   nameKnown: boolean;
   saving: boolean;
   /** A failed line, or null. */
@@ -53,9 +55,8 @@ export interface PictureState {
  * One picture (#488), from the phone: the choice, the photo and the
  * poses owned, read and kept here for every surface that shows a picture
  * of the person, and the three ways to change it (choose a row, keep a
- * photo, remove the photo). You's card, Settings' index and its Profile,
- * and Today's corner all draw through this; nothing else reads the
- * choice, the photo or the ledger for a picture.
+ * photo, remove the photo). You and Settings draw through this; nothing
+ * else reads the choice, the photo or the ledger for a picture.
  *
  * What is read, and when:
  *  - the choice: this phone's copy (`prefs.pose`) for the first paint,
@@ -278,6 +279,7 @@ export function usePicture({
     picture,
     shown,
     rows,
+    owned,
     photo: kept,
     letter,
     nameKnown,

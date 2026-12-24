@@ -38,26 +38,26 @@ describe("no total of stars on any screen", () => {
   });
 
   it("takes the count off Today's header, the Log's stage and You's road card", () => {
-    const today = readFileSync("app/page.tsx", "utf8");
-    expect(today).not.toMatch(/IconStar|\} stars`/);
-    expect(today).toContain("<StreakBadge streak={streak} />");
+    const today = readFileSync("components/home/Today.tsx", "utf8");
+    expect(today).not.toMatch(/IconStar|\bstars\b/);
+    /* what stands there is the days in a row, on his tail */
+    expect(today).toContain("{art.tail(true, spokeToday)}");
 
-    const card = readFileSync("components/log/LogStage.tsx", "utf8");
+    const card = readFileSync("components/log/LogTop.tsx", "utf8");
     expect(card).not.toMatch(/\bstars\??:\s*number/);
     expect(card).not.toMatch(/"stars?"/);
     expect(readFileSync("app/history/page.tsx", "utf8")).not.toMatch(/stars=\{/);
     expect(readFileSync("app/(marketing)/about/page.tsx", "utf8")).not.toMatch(/stars=\{/);
 
-    const you = readFileSync("app/you/page.tsx", "utf8");
-    expect(you).not.toMatch(/opens in \$\{|stars=\{/);
+    for (const f of ["app/you/page.tsx", "components/you/Facts.tsx", "lib/you.ts"]) expect(readFileSync(f, "utf8"), f).not.toMatch(/opens in \$\{|stars=\{|\bstars\b/);
   });
 
   it("keeps each lesson's own stars", () => {
-    expect(readFileSync("components/Stars.tsx", "utf8")).toMatch(/of \$\{total\} stars/);
     /* The Log's rows say their Ethos number and no stars since #506 (the
        tour's stored 1s down the list were the discouragement Timothy
-       named); a recording's own stars stay on its page, by its number. */
-    expect(readFileSync("components/RepResult.tsx", "utf8")).toContain("<Stars n={m.stars}");
+       named); a recording's own stars stay on its page, by its number, and on
+       the score as it arrives. */
+    for (const f of ["components/RepResult.tsx", "components/result/Score.tsx"]) expect(readFileSync(f, "utf8"), f).toMatch(/aria-label=\{`\$\{view\.stars\} of 3 stars`\}/);
     expect(readFileSync("app/history/page.tsx", "utf8")).not.toMatch(/<Stars\b/);
   });
 });

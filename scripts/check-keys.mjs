@@ -106,14 +106,14 @@ ok("a different file carries another", !!sent[0]?.key && sent[0].key !== keyA, `
 await pick(fileA, ["502", "ok"]);
 await sleep(3800);
 ok("a 502 is sent again once, with the same key", sent.length === 2 && sent[0].key === keyA && sent[1].key === keyA, sent.map((s) => `${s.how}:${s.key === keyA}`).join(" "));
-const scored = await page.evaluate(() => !document.querySelector("main [role='alert']") && /Upload another|recording/i.test(document.querySelector("main")?.textContent ?? ""));
+const scored = await page.evaluate(() => !document.querySelector("main [role='alert']") && /Another file/.test(document.querySelector("main")?.textContent ?? ""));
 ok("and the retry's answer is the result on screen", scored);
 
 // ---- 4. two failures say so, and stop ---------------------------------------
 await pick(fileA, ["502"]);
 await sleep(3800);
 const said = await page.evaluate(() => document.querySelector("main")?.textContent ?? "");
-ok("two 502s end in the line and the picker, after two sends", sent.length === 2 && /Scoring timed out/.test(said), `${sent.length} sends`);
+ok("two 502s end in saying so where the file was chosen, the same file still in hand, after two sends", sent.length === 2 && /It took too long/.test(said) && /Send it again/.test(said), `${sent.length} sends`);
 
 // ---- 5. already stored: open it, file nothing new ----------------------------
 await pick(fileA, ["duplicate"]);

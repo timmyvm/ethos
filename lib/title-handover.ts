@@ -10,7 +10,7 @@
  * cuts an accent or a descender and nothing moves), which makes its box
  * reach 6px under the line. Read on the box, the hand-over came 6px of
  * scroll late at 390x844 (scrollY 81, not 75), and for those 6px the
- * greeting had faded under the frost with nothing in the bar.
+ * greeting had gone under the bar with nothing in the bar.
  */
 export const HANDOVER_DEPTH = 6;
 

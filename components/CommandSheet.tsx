@@ -2,24 +2,29 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { IconSearch } from "@/components/Icon";
+import { SearchIcon } from "@/components/press/icons";
 import { applyTheme } from "@/components/Theme";
+import { Key } from "@/components/press/Key";
 import { Overlay, useOverlayClose } from "@/components/ui/Overlay";
-import { heldReps } from "@/lib/client-data";
 import { findCommands, groupCommands, type Command } from "@/lib/commands";
-import { todayHref } from "@/lib/home";
-import { poolHere } from "@/lib/pool";
+import { skillOf } from "@/lib/life";
+import { todayHrefHere } from "@/lib/today-here";
 import { writePrefs } from "@/lib/prefs";
 
 /**
  * The command menu (#438): one field over every page and action.
  *
- * A sheet like every other sheet (Overlay: Escape, the scrim, a pull
- * down, focus held and handed back), at one height, so the field never
- * moves while the list under it changes. The field is a combobox and
- * the list its listbox: the arrows move the lit row, Enter opens it,
- * and focus never leaves the field. A row that has a key of its own
- * prints it. A pointer lights the row it is over; a click opens it.
+ * A sheet like every other sheet (Overlay: Escape, the dim, a pull down,
+ * focus held and handed back), at one height, so the field never moves
+ * while the list under it changes. The field is a combobox and the list
+ * its listbox: the arrows move the lit row, Enter opens it, and focus
+ * never leaves the field. A pointer lights the row it is over; a click
+ * opens it.
+ *
+ * Every row starts on the one left edge. What it has besides its name is
+ * at the right: the key that opens it, or its skill's own colour. The
+ * keys drawn there are the ones on the keyboard, so they are flat; `esc`
+ * is one you can press here, so it has a lip.
  */
 export function CommandSheet({
   onClose,
@@ -32,7 +37,7 @@ export function CommandSheet({
   return (
     /* The panel takes the column's width itself: a sheet sizes to its
        content, and a list of short names is narrower than the column. */
-    <Overlay label="Search Ethos" onClose={onClose} className="w-full max-w-[430px]">
+    <Overlay label="Search Ethos" onClose={onClose} className="w-full max-w-[var(--app)]">
       <Menu onClose={onClose} closeRef={closeRef} />
     </Overlay>
   );
@@ -76,8 +81,8 @@ function Menu({ onClose, closeRef }: { onClose: () => void; closeRef?: React.Ref
       writePrefs({ theme: c.theme });
       applyTheme(c.theme);
     } else {
-      /* Today's own practice in this phone's pool, the card's (#489). */
-      const href = c.today ? todayHref(heldReps() ?? [], new Date(), poolHere()) : c.href;
+      /* what Talk opens, in this phone's pool (#489) */
+      const href = c.today ? todayHrefHere() : c.href;
       if (href) router.push(href);
     }
     close();
@@ -102,50 +107,46 @@ function Menu({ onClose, closeRef }: { onClose: () => void; closeRef?: React.Ref
   };
 
   return (
-    <div className="command-sheet flex w-full flex-col rounded-t-sheet bg-ground">
-      <div aria-hidden className="mx-auto mt-2 h-1 w-10 shrink-0 rounded-full bg-off" />
+    <div className="command-sheet">
+      <div aria-hidden className="grab" />
       <div className="command-field">
-        <span className="text-ink-2">
-          <IconSearch size={20} />
-        </span>
-        <input
-          ref={field}
-          type="text"
-          role="combobox"
-          aria-expanded="true"
-          aria-controls={`${id}-list`}
-          aria-activedescendant={active ? `${id}-${active.id}` : undefined}
-          aria-autocomplete="list"
-          aria-label="Search pages and actions"
-          placeholder="Search"
-          autoComplete="off"
-          autoCorrect="off"
-          autoCapitalize="off"
-          spellCheck={false}
-          enterKeyHint="go"
-          value={query}
-          onChange={(e) => {
-            setQuery(e.target.value);
-            setLit(0);
-          }}
-          onKeyDown={onKeyDown}
-          className="command-input"
-        />
-        <button type="button" onClick={close} className="command-esc press" aria-label="Close">
-          <kbd aria-hidden className="keycap">
-            esc
-          </kbd>
-        </button>
+        <label className="field command-type">
+          <SearchIcon size={20} />
+          <input
+            ref={field}
+            type="text"
+            role="combobox"
+            aria-expanded="true"
+            aria-controls={`${id}-list`}
+            aria-activedescendant={active ? `${id}-${active.id}` : undefined}
+            aria-autocomplete="list"
+            aria-label="Search pages and actions"
+            placeholder="Search"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="off"
+            spellCheck={false}
+            enterKeyHint="go"
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setLit(0);
+            }}
+            onKeyDown={onKeyDown}
+            className="command-input"
+          />
+        </label>
+        <Key tone="plain" size="s" onClick={close} aria-label="Close">esc</Key>
       </div>
       <div ref={listbox} id={`${id}-list`} role="listbox" aria-label="Pages and actions" className="command-list">
         {found.length === 0 ? (
-          <p role="status" className="px-3 py-6 text-center text-body text-ink-2">
+          <p role="status" className="px-3 pt-6 text-body text-ink-2">
             Nothing called “{query.trim()}”.
           </p>
         ) : (
           groups.map((g, gi) => (
             <div key={`${g.group}-${gi}`} role="group" aria-label={g.group}>
-              <p aria-hidden className="eyebrow command-group">
+              <p aria-hidden className="command-group">
                 {g.group}
               </p>
               {g.rows.map((c) => (
@@ -155,13 +156,13 @@ function Menu({ onClose, closeRef }: { onClose: () => void; closeRef?: React.Ref
                   role="option"
                   aria-selected={c === active}
                   data-command={c.id}
-                  data-trait={c.trait}
+                  data-press="row"
                   className="command-row"
                   onPointerMove={() => c !== active && setLit(found.indexOf(c))}
                   onClick={() => run(c)}
                 >
-                  {c.trait && <span aria-hidden className="trait-dot" />}
                   <span className="min-w-0 flex-1 truncate">{c.title}</span>
+                  {c.trait && <i aria-hidden style={{ background: `var(--dot-${skillOf(c.trait).hue})` }} />}
                   {c.key && (
                     <kbd className="keycap" aria-label={`Shortcut ${c.key}`}>
                       {c.key}

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
  * The type scale's ratchet (system-2, PRINCIPLES 3).
  *
  * Every size is a token: the copy steps `text-title` to `text-suffix` and the
- * number steps `text-num-xl` … `text-num-s` (app/globals.css). The audit counted 21
+ * number steps `text-num-l` and `text-num-m` (app/globals.css). The audit counted 21
  * rendered sizes and 255 bracketed ones, so a ban would fail on day one.
  * This counts them instead and fails if the count goes UP: a new screen
  * cannot add a 13.5px, and each package that moves a size onto the
@@ -65,7 +65,7 @@ describe("the copy scale", () => {
       const sizes = [...body.matchAll(/font:\s*(?:\d+\s+)?([\d.]+)px|font-size:\s*([\d.]+)(px|rem)/g)].map((m) => (m[1] ? Number(m[1]) : Number(m[2]) * (m[3] === "rem" ? 16 : 1)));
       return sizes.filter((n) => n > 0 && n < 13).map((n) => `${selector.trim().split("\n").pop()!.trim()} ${n}`);
     });
-    expect(small.filter((x) => !/^(\.line > i > b|\.keycap|\.stair-cents[\w-]*|\.pitch mark > b) (12|13)$/.test(x))).toEqual([]);
+    expect(small.filter((x) => !/^(\.line > i > b|\.keycap|\.pitch mark > b|\.months-bars b) (12|13)$/.test(x))).toEqual([]);
   });
 });
 

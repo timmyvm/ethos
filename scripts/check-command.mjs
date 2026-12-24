@@ -2,7 +2,7 @@
  * The command menu, in a real browser, on a keyboard (#438).
  *
  * Ctrl K (⌘K on a Mac) opens a search of every page and action; the
- * digits 1 to 5 open the tabs. This walks what a keyboard is promised:
+ * digits 1 to 4 open the tabs. This walks what a keyboard is promised:
  * the menu opens with the field focused and the first row lit; the
  * arrows move the lit row and focus never leaves the field; Enter goes;
  * Escape closes and hands focus back; the field is a combobox over a
@@ -15,13 +15,15 @@
  *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local \
  *   NEXT_PUBLIC_SUPABASE_ANON_KEY=anon npx next dev -p 3123
  *   PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs \
- *     node scripts/check-command.mjs
+ *     node scripts/check-command.mjs [menu] [tabs] [shut] [hint]
  */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
 import { json, seed, session, supabaseRoute } from "./look-fixtures.mjs";
 
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const ONLY = process.argv.slice(2);
+const want = (leg) => ONLY.length === 0 || ONLY.includes(leg);
 const findings = [];
 const ok = (name, pass, detail = "") => {
   findings.push({ name, pass });
@@ -46,10 +48,19 @@ async function open({ phone = false, fresh = false } = {}) {
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(e.message.slice(0, 160)));
+  threw.set(page, errors);
   return { context, page, errors };
 }
+/** What each page has thrown. A load that has to be asked for again does not count. */
+const threw = new WeakMap();
 const go = async (page, path, wait = "main") => {
-  await page.goto(`${BASE}${path}`);
+  const before = threw.get(page)?.length ?? 0;
+  /* A dev server under load now and then hands over a page that never wakes (window.__press, components/press/PressRoot.tsx): asked again. */
+  for (let i = 0; i < 5; i++) {
+    await page.goto(`${BASE}${path}`).catch(() => {});
+    if (await page.waitForFunction(() => window.__press === true, null, { timeout: 12000 }).then(() => true, () => false)) break;
+    threw.get(page)?.splice(before);
+  }
   await page.waitForSelector(wait, { timeout: 20000 });
   await page.waitForFunction(() => document.querySelectorAll(".skeleton").length === 0, null, { timeout: 12000 }).catch(() => {});
   await sleep(500);
@@ -77,7 +88,7 @@ const menu = (page) =>
   });
 
 // ---- 1. opening, moving, going ----------------------------------------------
-{
+if (want("menu")) {
   const { context, page, errors } = await open();
   await go(page, "/you");
   await page.locator('a[href="/settings"]').first().focus();
@@ -87,14 +98,14 @@ const menu = (page) =>
   let m = await menu(page);
   ok("Ctrl K opens the menu: one dialog, named", m?.dialogs === 1 && m.label === "Search Ethos", JSON.stringify(m?.label));
   ok("the field has focus and is a combobox over its listbox", !!m?.focusInField && m.role === "combobox" && m.controls);
-  ok("the first row is lit and the field names it", m?.lit === "Start today's practice" && m.active === m.litId, `${m?.lit}`);
-  ok("the tabs print their keys, 1 to 5", (m?.keys ?? []).join("") === "12345", (m?.keys ?? []).join(","));
+  ok("the first row is lit and the field names it", m?.lit === "Talk for a minute" && m.active === m.litId, `${m?.lit}`);
+  ok("the tabs print their keys, 1 to 4", (m?.keys ?? []).join("") === "1234", (m?.keys ?? []).join(","));
   ok("every row is there, under each head once", (m?.options ?? 0) >= 35 && new Set(m.heads).size === m.heads.length, `${m?.options} rows, ${m?.heads.join("/")}`);
 
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
   m = await menu(page);
-  ok("the arrows move the lit row and focus stays in the field", m?.lit === "Lessons" && m.focusInField && m.active === m.litId, `${m?.lit}`);
+  ok("the arrows move the lit row and focus stays in the field", m?.lit === "Games" && m.focusInField && m.active === m.litId, `${m?.lit}`);
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
   await page.keyboard.press("ArrowUp");
@@ -106,7 +117,7 @@ const menu = (page) =>
   m = await menu(page);
   ok("typing filters and lights the best match", m?.options === 1 && m.lit === "The closed mouth", `${m?.options} rows, ${m?.lit}`);
   await page.keyboard.press("Enter");
-  await page.waitForURL((u) => new URL(u).pathname.startsWith("/lessons/"), { timeout: 8000 }).catch(() => {});
+  await page.waitForURL((u) => new URL(u).pathname.startsWith("/lessons/"), { timeout: 30000 }).catch(() => {});
   await sleep(900);
   ok("Enter goes there and the menu is gone", path(page).startsWith("/lessons/") && (await menu(page)) === null, path(page));
 
@@ -143,7 +154,7 @@ const menu = (page) =>
   m = await menu(page);
   ok("a pointer lights the row it is over", m?.lit === "Shop");
   await page.locator('[data-command="go:shop"]').click();
-  await page.waitForURL((u) => new URL(u).pathname === "/shop", { timeout: 8000 }).catch(() => {});
+  await page.waitForURL((u) => new URL(u).pathname === "/shop", { timeout: 30000 }).catch(() => {});
   ok("and a click opens it", path(page) === "/shop");
 
   // A theme row changes the theme and stays on the page.
@@ -162,25 +173,28 @@ const menu = (page) =>
 }
 
 // ---- 2. the tabs by number ---------------------------------------------------
-{
+if (want("tabs")) {
   const { context, page } = await open();
   await go(page, "/");
-  await page.keyboard.press("4");
-  await page.waitForURL((u) => new URL(u).pathname === "/history", { timeout: 8000 }).catch(() => {});
-  ok("4 opens the Log", path(page) === "/history", path(page));
+  await page.keyboard.press("3");
+  await page.waitForURL((u) => new URL(u).pathname === "/history", { timeout: 30000 }).catch(() => {});
+  ok("3 opens the Log", path(page) === "/history", path(page));
   await sleep(500);
-  await page.keyboard.press("5");
-  await page.waitForURL((u) => new URL(u).pathname === "/you", { timeout: 8000 }).catch(() => {});
-  ok("5 opens You", path(page) === "/you", path(page));
+  await page.keyboard.press("4");
+  await page.waitForURL((u) => new URL(u).pathname === "/you", { timeout: 30000 }).catch(() => {});
+  ok("4 opens You", path(page) === "/you", path(page));
   await sleep(600);
   await page.keyboard.press("Shift+2");
   await page.keyboard.press("Alt+2");
   await sleep(400);
   ok("a digit with a modifier is not a tab's key", path(page) === "/you");
-  /* And the other three, in the bar's order (#438), so all five are walked. */
-  for (const [key, href, name] of [["1", "/", "Today"], ["2", "/lessons", "Lessons"], ["3", "/games", "Practice"]]) {
+  await page.keyboard.press("5");
+  await sleep(400);
+  ok("there is no fifth tab", path(page) === "/you", path(page));
+  /* And the other two, in the bar's order (#438), so all four are walked. */
+  for (const [key, href, name] of [["1", "/", "Today"], ["2", "/games", "Games"]]) {
     await page.keyboard.press(key);
-    await page.waitForURL((u) => new URL(u).pathname === href, { timeout: 8000 }).catch(() => {});
+    await page.waitForURL((u) => new URL(u).pathname === href, { timeout: 30000 }).catch(() => {});
     ok(`${key} opens ${name}`, path(page) === href, path(page));
     await sleep(500);
   }
@@ -215,7 +229,7 @@ const menu = (page) =>
 }
 
 // ---- 3. where it stays shut --------------------------------------------------
-{
+if (want("shut")) {
   const { context, page } = await open();
   await go(page, "/rep?lesson=h4");
   await page.keyboard.press("Control+k");
@@ -227,7 +241,7 @@ const menu = (page) =>
   ok("and no tab by number", path(page) === "/rep");
   await context.close();
 }
-{
+if (want("shut")) {
   /* Say it better's test records a line (#507): it keeps the keyboard as
      the recorder does (lib/command-keys.ts HELD_SCREENS). */
   const { context, page } = await open();
@@ -241,9 +255,9 @@ const menu = (page) =>
   ok("Say it better's test: no tab by number", path(page) === "/say/test", path(page));
   await context.close();
 }
-{
+if (want("shut")) {
   const { context, page } = await open({ fresh: true });
-  await go(page, "/welcome", "[data-room-hold]");
+  await go(page, "/welcome", ".landing");
   await page.keyboard.press("Control+k");
   await sleep(700);
   ok("the introduction keeps the keyboard: no menu, no hint", (await menu(page)) === null && (await page.locator(".command-hint").count()) === 0);
@@ -251,23 +265,27 @@ const menu = (page) =>
 }
 
 // ---- 4. the hint ---------------------------------------------------------------
-{
+if (want("hint")) {
   const { context, page } = await open();
   await go(page, "/");
   const hint = await page.evaluate(() => {
     const h = document.querySelector(".command-hint");
-    if (!h) return null;
-    const r = h.getBoundingClientRect();
+    const key = h?.querySelector("button.key");
+    if (!key) return null;
+    const r = key.getBoundingClientRect();
     const column = document.querySelector("main").getBoundingClientRect();
-    return { shown: getComputedStyle(h).display !== "none", text: h.textContent, h: r.height, clear: r.left > column.right, keys: h.getAttribute("aria-keyshortcuts") };
+    /* A small key is drawn shorter than it is heard (globals.css `.key[data-size="s"]::after`). */
+    let heard = 0;
+    for (let y = Math.floor(r.top) - 10; y < r.bottom + 10; y++) if (key.contains(document.elementFromPoint((r.left + r.right) / 2, y))) heard++;
+    return { shown: getComputedStyle(h).display !== "none", text: key.textContent, heard, clear: r.left > column.right, keys: key.getAttribute("aria-keyshortcuts") };
   });
-  ok("a desktop window shows the hint, outside the column, 44px tall", !!hint?.shown && hint.clear && hint.h >= 44 && /Search/.test(hint.text) && /K/.test(hint.text), JSON.stringify(hint));
-  await page.locator(".command-hint").click();
+  ok("a desktop window shows the hint: a small key outside the column, heard 44px tall, naming its shortcut", !!hint?.shown && hint.clear && hint.heard >= 44 && /Search/.test(hint.text) && /K/.test(hint.text) && /\+K$/.test(hint.keys ?? ""), JSON.stringify(hint));
+  await page.locator(".command-hint .key").click();
   await page.waitForSelector(".command-sheet", { timeout: 8000 }).catch(() => {});
   ok("and a click on it opens the menu", (await menu(page)) !== null);
   await context.close();
 }
-{
+if (want("hint")) {
   const { context, page } = await open({ phone: true });
   await go(page, "/");
   const shown = await page.evaluate(() => {

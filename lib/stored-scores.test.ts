@@ -2,14 +2,13 @@ import { describe, expect, it } from "vitest";
 import { SHAPED_TAKE, whisperTake } from "./__fixtures__/whisper-take";
 import type { StoredRep as RepRow } from "./client-data";
 import { ethosIndex, pauseScore, type Tier1Scores } from "./index-score";
-import { bestRecording, ethosLine } from "./log";
+import { bestRecording, logLine } from "./log";
 import { computeMetrics, type Word } from "./metrics";
 import { pauseReport, reportJudged, type JudgedPause } from "./pause-quality";
-import { celebrates, personalBests } from "./rewards";
-import { skillStates } from "./schedule";
+import { personalBests } from "./rewards";
 import { readTraitsFromRow } from "./trait-readings";
 import { repTraitXp, traitLevels } from "./traits";
-import { achievements } from "./achievements";
+import { achievements, tallyOf } from "./achievements";
 
 /*
  * Nothing is rescored (DECISIONS #422, Timothy, 6 Nov: "fix it but dont
@@ -121,7 +120,6 @@ const ROWS = [
   storedBefore("b", "2026-11-04T08:00:00.000Z"),
   storedBefore("c", "2026-11-05T08:00:00.000Z"),
 ];
-const NOW = new Date("2026-11-06T09:00:00.000Z");
 
 /** The same rows with their pause lists judged afresh from the words alone. */
 function rejudged(rows: RepRow[]): RepRow[] {
@@ -135,16 +133,14 @@ function rejudged(rows: RepRow[]): RepRow[] {
 /** Everything a stored row shows a number through. */
 function readAll(rows: RepRow[]) {
   return {
-    /* The Log's stage line and its best row (#506), read off the stored Index. */
-    line: ethosLine(rows.filter((r) => r.ethos_index !== null).map((r) => r.ethos_index as number)),
+    /* The line at the top of the Log and its best, read off the stored Index. */
+    line: logLine(rows),
     best: bestRecording(rows)?.id ?? null,
-    schedule: skillStates(rows, NOW),
     traits: rows.map((r) => readTraitsFromRow(r)),
     traitXp: rows.map((r) => repTraitXp(r)),
     traitLevels: traitLevels(rows),
-    achievements: achievements(rows),
+    achievements: achievements(tallyOf(rows)),
     bests: personalBests(rows, take().metrics, 900),
-    celebrates: [celebrates(rows, 2, 900), celebrates(rows, 2, 600)],
   };
 }
 
@@ -161,12 +157,10 @@ describe("a recording stored before #422 keeps its numbers", () => {
   it("reads its stored Index, Pause score and stars on every path", () => {
     const row = ROWS[2];
     const out = readAll(ROWS);
-    const stored = row.dimensions!.tier1.pause;
-    expect(out.line).toEqual(ethosLine(ROWS.map((r) => r.ethos_index as number)));
+    expect(out.line).toMatchObject({ first: ROWS[0].ethos_index, last: ROWS[2].ethos_index });
     expect(out.best).toBe([...ROWS].sort((a, b) => (b.ethos_index as number) - (a.ethos_index as number))[0].id);
-    expect(out.schedule.find((s) => s.skill === "pause")!.score).toBe(stored);
+    expect(out.traitLevels).toEqual(readAll(rejudged(ROWS)).traitLevels);
     expect(out.bests.find((b) => b.headline === "Best Ethos yet")?.detail).toBe(`900, past your ${row.ethos_index}`);
-    expect(out.celebrates).toEqual([true, false]);
     expect(row.stars).toBe(take().metrics.stars);
   });
 
@@ -233,8 +227,8 @@ describe("a recording stored before #476 keeps its numbers", () => {
 
   it("reads its stored Pause score, Index and pause kinds on every path", () => {
     const out = readAll(STORED);
-    expect(out.line).toEqual(ethosLine(STORED.map((r) => r.ethos_index as number)));
-    expect(out.schedule.find((s) => s.skill === "pause")!.score).toBe(26);
+    expect(out.line).toMatchObject({ first: STORED[0].ethos_index, last: STORED[2].ethos_index });
+    expect(STORED[0].dimensions!.tier1.pause).toBe(26);
     // The Pausing trait counts the kinds it stored, 4 before a sentence,
     // not the 6 the same words would be given now.
     const pausing = readTraitsFromRow(STORED[0]).find((t) => t.id === "pause")!;

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   DUE_A_DAY,
@@ -24,7 +25,6 @@ import {
   type SwapView,
   type TakeText,
 } from "./say";
-import { countWords, fitGlanceProof } from "./glance";
 
 /*
  * The #507 review: every way "you now say" could count something that is
@@ -159,14 +159,16 @@ describe("three a day, however the day goes", () => {
     const lists = sayLists([...tested, ...waiting], today);
     expect(lists.due).toEqual([]);
     expect(nextDue([...tested, ...waiting], today)).toBe("2026-11-19");
-    expect(nextTestLine(nextDue([...tested, ...waiting], today)!, today)).toBe("Next test tomorrow");
+    expect(nextTestLine(nextDue([...tested, ...waiting], today)!, today)).toBe("The next one’s tomorrow");
     // One answered (a miss is back tomorrow): two more today.
     const one = [v("a", { testedOn: today, due: "2026-11-19", last: "missed" }), ...["b", "c", "d"].map((k) => v(k, {}))];
     expect(sayLists(one, today).due).toHaveLength(DUE_A_DAY - 1);
   });
 
-  it("never says the next test is today in words that do not read", () => {
-    expect(nextTestLine("2026-11-18", "2026-11-18")).toBe("Next test today");
+  it("says when the next one is in words that read, whatever day it is", () => {
+    expect(nextTestLine("2026-11-18", "2026-11-18")).toBe("The next one’s today");
+    expect(nextTestLine("2026-11-20", "2026-11-18")).toBe("The next one’s Friday");
+    expect(nextTestLine("2026-12-02", "2026-11-18")).toBe("The next one’s 2 Dec");
   });
 });
 
@@ -186,23 +188,22 @@ describe("a merged pair keeps its state whichever row is left", () => {
   });
 });
 
-describe("the proof token never costs Demos's cue (#509)", () => {
-  it("leaves the glance word for word as it is without it, at every budget, and never waits", () => {
-    const p = { fixed: ["665", "/1000", "Every number", "Done for today", "Retake"], line: "4 fillers, first 0:02", cue: "Tomorrow: a pause instead.", earned: null };
-    const pair = { key: "c:1", said: "the thing is", better: "the point is", at: 14, end: 15 };
-    for (let budget = 6; budget <= countWords([...p.fixed, p.line, p.cue].join(" ")) + 6; budget++) {
-      const fit = fitGlanceProof(p, budget, pair);
-      const without = fitGlanceProof(p, budget, null);
-      expect({ ...fit, proof: null }).toEqual(without);
-      expect(fit.proof?.better).toBe("the point is");
-    }
+describe("a saved phrase said never costs what to do tomorrow (#509)", () => {
+  it("stands under it, in the place of a new better way to say something and of nothing else", () => {
+    const src = readFileSync("components/result/Heard.tsx", "utf8");
+    const next = src.indexOf("{next ? (");
+    const proof = src.indexOf("{proof ? (");
+    expect(next).toBeGreaterThan(-1);
+    expect(proof).toBeGreaterThan(next);
+    expect(src.indexOf(") : better ? (")).toBeGreaterThan(proof);
+    expect(src.slice(next, proof)).not.toMatch(/proof/);
   });
 });
 
 describe("the lines a list taken off reads", () => {
   it("never calls the next one the first to someone who had a list", () => {
-    expect(emptyLine(false)).toBe("Your first one comes from today's recording.");
-    expect(emptyLine(true)).toBe("Your next one comes from today's recording.");
+    expect(emptyLine(false)).toBe("Your first one comes from today’s recording.");
+    expect(emptyLine(true)).toBe("Your next one comes from today’s recording.");
     for (const l of [emptyLine(false), emptyLine(true), SAY_LIMITED, nextTestLine("2026-11-18", "2026-11-18")]) {
       expect(l).not.toMatch(/—|–/);
       expect(l).not.toMatch(/\b(gym|workout|drill|reps?|training|lexicon)\b/i);

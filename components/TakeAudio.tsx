@@ -4,15 +4,14 @@ import { useCallback, useEffect, useRef, useState, type ReactNode, type RefObjec
 import { setAudioSession } from "@/lib/audio-session";
 
 /** A stretch of the take being played, start and stop on its clock. */
-export interface TakeSpan {
+interface TakeSpan {
   from: number;
   until: number;
 }
 
 /**
- * The take's one audio element and the one way to play it (#424). Hear
- * it back's player, its filler and cut-in chips, a word's "Said at" and
- * the Pause row's moments all play through here, so one recording never
+ * The take's one audio element and the one way to play it (#424). Every
+ * second somebody can press plays through here, so one recording never
  * sounds twice over itself and a new play always replaces the last. Any
  * other player on the screen gives way to it, and it to them.
  */
@@ -22,6 +21,10 @@ export interface TakeAudio {
   ref: RefObject<HTMLAudioElement | null>;
   /** There is a take, and it has not failed to load or decode. */
   playable: boolean;
+  /** There is one, and it would not load or play. Whatever would have played it says so instead. */
+  failed: boolean;
+  /** Ask for it again. */
+  retry: () => void;
   /** The stretch playing now, when a play was given an end. */
   span: TakeSpan | null;
   /** Play from `from`; with `until`, stop there. */
@@ -43,10 +46,9 @@ export function shouldStop(currentTime: number, stopAt: number | null): boolean 
 
 /**
  * Whether something that just started playing sounds over the take: any
- * other <audio> or <video> on the page that is not muted. A Premium
- * Voice + Video take's Playback card is a `<video controls>` of the same
- * speech on the numbers step, beside the Pause row's moments (review of
- * #424); the camera's self-view is muted and never counts.
+ * other <audio> or <video> on the page that is not muted, such as the
+ * camera's clip of the same speech. The self-view is muted and never
+ * counts.
  */
 export function soundsOver(target: unknown, own: unknown): boolean {
   if (!target || target === own || typeof target !== "object") return false;
@@ -96,8 +98,8 @@ export function useTakeAudio(src: string | null | undefined, durationS: number):
         endSpan();
       }
       /* One sound on the screen at a time: the moment replaces the
-         Playback card's video, or any other player, the way a new play
-         replaces the last on this element. */
+         camera's clip, or any other player, the way a new play replaces
+         the last on this element. */
       hushOthers(document.querySelectorAll<HTMLMediaElement>("audio, video"), a);
       /* Out of the speaker, at media volume: an iPhone that has just
          recorded would play this through the earpiece (#458). */
@@ -112,13 +114,17 @@ export function useTakeAudio(src: string | null | undefined, durationS: number):
   );
 
   const pause = useCallback(() => ref.current?.pause(), []);
+  const retry = useCallback(() => {
+    setFailed(null);
+    ref.current?.load();
+  }, []);
 
   // A new take is a new element: nothing carries over from the last,
   // the session it asked for included.
   useEffect(() => stopped, [src, stopped]);
 
   /* And the other way round: anything else that starts to sound (the
-     Playback card's video, played from its own controls) stops the
+     camera's clip, played from its own controls) stops the
      take. Media events do not bubble, so the document listens in the
      capture phase. */
   useEffect(() => {
@@ -146,5 +152,5 @@ export function useTakeAudio(src: string | null | undefined, durationS: number):
     />
   ) : null;
 
-  return { element, ref, playable: !!src && failed !== src, span, play, pause };
+  return { element, ref, playable: !!src && failed !== src, failed: !!src && failed === src, retry, span, play, pause };
 }

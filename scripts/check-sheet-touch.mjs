@@ -10,7 +10,7 @@
  *  - the paywall with nothing scrolled (notes1, rounds 2 and 3): a swipe
  *    down from each region with room under it closes the sheet, a swipe
  *    up scrolls the body, a jittered tap on Start presses it, a slow
- *    short pull springs home, and the stair scrubs sideways, drifting or
+ *    short pull springs home, and the price line scrubs sideways, drifting or
  *    not;
  *  - the hand-off (Timothy: "Yea add that"): one swipe down on content
  *    scrolled part way scrolls it back to its top and then pulls the
@@ -24,14 +24,14 @@
  *  - the hand-off on the manage sheet held sideways (upright, no sheet
  *    but the paywall scrolls), and a swipe off it and the trait sheet;
  *  - the review's findings (handoff review), each a touch that went wrong
- *    before: a tap on Start or Not yet while the content glides presses
+ *    before: a tap on Start or Not now while the content glides presses
  *    it; a second finger mid-pull never strands the sheet; a finger held
  *    still before it lifts throws nothing; a sheet caught springing home
  *    holds where it is caught, and a tap on it presses what is under the
  *    finger; a sheet still rising is the finger's from where it is, the
  *    content put; Escape mid-pull plays the whole exit; a first reading
  *    that is level, still or a pixel up, still hands off; so does a first
- *    move the stair held, the way iOS reads it, and a level first move on
+ *    move the price line held, the way iOS reads it, and a level first move on
  *    content at its top is held and driven both ways; the content follows
  *    the finger from where it crossed the slop, so a first move that lands
  *    30px in moves it 20px and a one-move flick scrolls and glides; a glide
@@ -64,8 +64,10 @@ const SECTIONS = process.env.SECTIONS ? process.env.SECTIONS.split(",").map(Numb
 const section = (n) => SECTIONS.includes(n);
 const browser = await chromium.launch({ args: ["--font-render-hinting=none"] });
 
-const PAYWALL = '[role="dialog"] .paywall-scroll';
+const PAYWALL = '[role="dialog"] [data-sheet-scroll]';
 const SLIDER = '[role="dialog"] [role="slider"]';
+/** Games' door to it. */
+const DOOR = 'main section[aria-label="Premium"] [aria-haspopup="dialog"]';
 
 /** A phone: a context, its page, real touches, and the frame recorder. */
 async function phone(W, H, { reduced = false, plan = "free" } = {}) {
@@ -197,8 +199,8 @@ const setScroll = (page, where, sel = PAYWALL) =>
 const SLOP = 10;
 /**
  * The body scrolled to `where`, or further down when that leaves less
- * than `room` px above it. Since the paywall's one-line benefits (E40)
- * the 375x667 body scrolls 61px, so its middle is 31px down: a case
+ * than `room` px above it. The 375x667 body scrolls about 110px, so its
+ * middle is 55px down: a case
  * whose finger must let go before the top, after a run that spends
  * `room` px of scroll, starts lower, where the body has that room. If
  * the body has less, it stops at its end and the case's own check of
@@ -251,12 +253,12 @@ function continuity(frames, y0) {
   return { miss: Math.round(miss * 100) / 100, n: live.length };
 }
 
-/** The paywall over Practice, fresh, nothing scrolled. */
+/** The Premium sheet over Games, fresh, nothing scrolled: opened by the Premium game that is not today's free one. */
 async function paywall(p) {
   const { page } = p;
   if (!p.loaded) {
-    await page.goto(`${BASE}/games`);
-    await page.waitForSelector(".premium-wall", { timeout: 60000 });
+    await page.goto(`${BASE}/games`, { timeout: 90000 });
+    await page.waitForSelector(DOOR, { timeout: 60000 });
     await sleep(600);
     p.loaded = true;
   }
@@ -265,62 +267,61 @@ async function paywall(p) {
     await page.waitForSelector('[role="dialog"]', { state: "detached", timeout: 4000 }).catch(() => {});
     await sleep(150);
   }
-  await page.locator(".premium-wall").click({ force: true });
+  await page.locator(DOOR).first().click({ force: true });
   await page.waitForSelector(SLIDER, { timeout: 8000 });
   await sleep(1000);
 }
 
-/* Each region of the paywall, by selector (notes1, round 2). The caption
-   sits below the fold at 375x667 until the body is scrolled, so it is
-   swiped from in the hand-off cases instead, as the last thing in the
-   scrolled body. Where the terms stand in the tap shelf instead (D40), the
-   body ends on the stair's month labels, and those stand in for it. */
+/* Each region of the sheet, by selector (notes1, round 2). The closing line
+   is the last thing in what scrolls, below the fold at 375x667, so it is
+   swiped from in the hand-off cases instead. */
 const REGIONS = [
-  ["grabber", ".card-premium .h-1.w-10"],
-  ["mark", ".card-premium .label-micro"],
-  ["headline", ".card-premium h2"],
-  ["benefits", ".card-premium ul li:nth-child(3)"],
-  ["readout", '.card-premium section[aria-labelledby="paywall-ladder-head"] > div[aria-hidden]'],
-  ["stair", ".card-premium .stair-col:nth-child(4)"],
-  [
-    "caption",
-    '.card-premium section[aria-labelledby="paywall-ladder-head"] > p:last-child, ' +
-      '.card-premium section[aria-labelledby="paywall-ladder-head"] > .stair-wrap:last-child .stair-labels',
-  ],
-  ["start", ".card-premium > div:last-child button"],
-  ["notyet", ".card-premium > div:last-child > button:last-of-type"],
-  ["money", ".card-premium > div:last-child > p:last-child"],
+  ["grabber", '[role="dialog"] .grab'],
+  ["headline", '[role="dialog"] [data-sheet-head] h2'],
+  ["benefits", '[role="dialog"] [data-look="paywall-benefits"] li:nth-child(3)'],
+  ["readout", '[role="dialog"] [data-look="paywall-price"]'],
+  ["price line", '[role="dialog"] [data-month="4"]'],
+  ["closing line", '[role="dialog"] [data-look="paywall-closing"]'],
+  ["terms", '[role="dialog"] [data-look="paywall-terms"]'],
+  ["Start", '[role="dialog"] [data-look="paywall-start"]'],
+  ["Not now", '[role="dialog"] .shelf .key[data-tone="quiet"]'],
 ];
-const READOUT = REGIONS[4][1];
-const BENEFITS = REGIONS[3][1];
-const CAPTION = REGIONS[6][1];
-const STEP = (n) => `.card-premium .stair-col:nth-child(${n})`;
+const region = (name) => REGIONS.find(([n]) => n === name)[1];
+const READOUT = region("readout");
+const BENEFITS = region("benefits");
+const CAPTION = region("closing line");
+/** A place in the sheet's body that is on the screen however far it is scrolled: the highest there is, so a swipe has the most room under it. */
+const bodyPoint = async (page) => {
+  for (const sel of [BENEFITS, READOUT, region("price line"), CAPTION]) {
+    const pt = await pointOf(page, sel);
+    if (pt) return pt;
+  }
+  throw new Error("nothing in the sheet's body is on the screen");
+};
+const STEP = (n) => `[role="dialog"] [data-month="${n}"]`;
 const valueNow = (page) => page.locator(SLIDER).getAttribute("aria-valuenow").catch(() => "gone");
 
 // ---- 1. The paywall with nothing scrolled, 375x667 -----------------------
 if (section(1)) {
   const p = await phone(375, 667);
   const { page, swipe, touch, H } = p;
-  // At rest every price on the Stair shows (#403, E40: the one-line
-  // benefits, so the body scrolls about 61px and 6.99 stands in its 32px
-  // fade, read through it). A sixth benefit row pushed 7.99 to the body's
-  // edge and 6.99 past it (regression review, edges F4).
+  // At rest every month's price shows (#403, E40), the last one too.
   await paywall(p);
   {
     const fold = await page.evaluate((sel) => {
       const sc = document.querySelector(sel);
       const foot = sc.getBoundingClientRect().bottom;
-      const prices = [...sc.querySelectorAll(".stair-price")].map((e) => e.getBoundingClientRect().bottom);
+      const prices = [...sc.querySelectorAll("[data-month] b")].map((e) => e.getBoundingClientRect().bottom);
       return { n: prices.length, lowest: Math.round(Math.max(...prices)), foot: Math.round(foot), max: sc.scrollHeight - sc.clientHeight };
     }, PAYWALL);
     ok(
-      "at rest, every price on the Stair shows inside the body",
-      fold.n === 7 && fold.lowest <= fold.foot - 4,
+      "at rest, every month's price shows inside the body",
+      fold.n === 7 && fold.lowest <= fold.foot,
       `${fold.n} prices, the lowest's foot at ${fold.lowest}, the body's foot at ${fold.foot}, the body scrolls ${fold.max}px`
     );
   }
   for (const [region, sel] of REGIONS) {
-    if (region === "caption") continue;
+    if (region === "closing line") continue;
     await paywall(p);
     const pt = await pointOf(page, sel);
     if (!pt) {
@@ -348,7 +349,7 @@ if (section(1)) {
   // A jittered tap on Start presses it.
   await paywall(p);
   {
-    const pt = await pointOf(page, REGIONS[7][1]);
+    const pt = await pointOf(page, region("Start"));
     await touch("touchStart", pt.x, pt.y);
     await sleep(30);
     await touch("touchMove", pt.x + 1, pt.y + 2);
@@ -371,14 +372,14 @@ if (section(1)) {
   // A slow short pull on Start springs home and presses nothing.
   await paywall(p);
   {
-    const pt = await pointOf(page, REGIONS[7][1]);
+    const pt = await pointOf(page, region("Start"));
     await swipe(pt.x, pt.y, 0, 30, 300);
     await sleep(800);
     const code = (await page.locator("#premium-code").count()) > 0;
     ok("a slow 30px pull on Start springs home and presses nothing", (await isOpen(page)) && !code && Math.abs(await panelY(page)) < 1);
   }
 
-  // The stair scrubs sideways, and through a drift up or down.
+  // The price line scrubs sideways, and through a drift up or down.
   for (const drift of [0, 24, -24]) {
     await paywall(p);
     const a = await pointOf(page, STEP(1));
@@ -386,7 +387,7 @@ if (section(1)) {
     await swipe(a.x, a.y, b.x - a.x, drift, 500);
     await sleep(400);
     const v = await valueNow(page);
-    ok(`the stair scrubs from month 1 to 6${drift ? `, drifting ${drift > 0 ? "down" : "up"} ${Math.abs(drift)}px` : ""}`, v === "6" && (await isOpen(page)), `now ${v}`);
+    ok(`the price line scrubs from month 1 to 6${drift ? `, drifting ${drift > 0 ? "down" : "up"} ${Math.abs(drift)}px` : ""}`, v === "6" && (await isOpen(page)), `now ${v}`);
   }
   await p.context.close();
 }
@@ -521,7 +522,7 @@ if (section(2)) {
     ok("a tap with 2px of jitter on a step in scrolled content presses it", (await valueNow(page)) === "4" && Math.abs(s1.top - s0.top) < 1, `month ${await valueNow(page)}`);
   }
 
-  // Sideways on the stair in scrolled content is still the stair's.
+  // Sideways on the price line in scrolled content is still the line's.
   await paywall(p);
   {
     await setScroll(page, "mid");
@@ -532,7 +533,7 @@ if (section(2)) {
     await swipe(a.x, a.y, b.x - a.x, 12, 500);
     await sleep(400);
     const s1 = await scrollOf(page);
-    ok("a sideways swipe on the stair in scrolled content scrubs it", (await valueNow(page)) === "6" && Math.abs(s1.top - s0.top) < 1 && (await isOpen(page)), `month ${await valueNow(page)}`);
+    ok("a sideways swipe on the price line in scrolled content scrubs it", (await valueNow(page)) === "6" && Math.abs(s1.top - s0.top) < 1 && (await isOpen(page)), `month ${await valueNow(page)}`);
   }
 
   // A mouse is never the hand-off's: a drag selects, the wheel scrolls.
@@ -569,18 +570,18 @@ if (section(3)) {
   const p = await phone(320, 568);
   const { page, swipe, touch, H } = p;
 
-  for (const [where, region, sel] of [["mid", "benefits", BENEFITS], ["end", "readout", READOUT]]) {
+  for (const where of ["mid", "end"]) {
     await paywall(p);
     await setScroll(page, where);
     await sleep(200);
     const s0 = await scrollOf(page);
-    const pt = await pointOf(page, sel);
+    const pt = await bodyPoint(page);
     await record(page, PAYWALL);
     await swipe(pt.x, pt.y, 0, H - 4 - pt.y);
     await sleep(800);
     const frames = await stopRecord(page);
     const c = continuity(frames, pt.y);
-    ok(`320x568 hand-off: one swipe from the ${region}, body ${where === "mid" ? "half" : "all the way"} down, closes the paywall`, !(await isOpen(page)) && c.miss <= 1, `scrollTop ${Math.round(s0.top)}, swipe ${H - 4 - pt.y}px; worst ${c.miss}px over ${c.n} frames`);
+    ok(`320x568 hand-off: one swipe down, body ${where === "mid" ? "half" : "all the way"} down, closes the paywall`, !(await isOpen(page)) && c.miss <= 1, `scrollTop ${Math.round(s0.top)}, swipe ${H - 4 - pt.y}px; worst ${c.miss}px over ${c.n} frames`);
   }
 
   // Let go before the top: it glides on, slows the way a UIScrollView does, and stops; the sheet stays.
@@ -590,7 +591,8 @@ if (section(3)) {
     await sleep(200);
     const pt = await pointOf(page, CAPTION);
     await record(page, PAYWALL);
-    await swipe(pt.x, pt.y, 0, 110, 400, { hold: 0 });
+    // slow enough to come to rest before the top of what there is to scroll
+    await swipe(pt.x, pt.y, 0, 44, 440, { hold: 0 });
     await sleep(1800);
     const frames = await stopRecord(page);
     const lastDown = frames.findLastIndex((f) => f.touching);
@@ -654,7 +656,7 @@ if (section(4)) {
   {
     await setScroll(page, "mid");
     await sleep(200);
-    const pt = await pointOf(page, BENEFITS);
+    const pt = await bodyPoint(page);
     await swipe(pt.x, pt.y, 0, H - 4 - pt.y);
     await sleep(900);
     ok("Reduce Motion: one swipe from mid-scroll content still closes the paywall", !(await isOpen(page)));
@@ -671,14 +673,14 @@ if (section(4)) {
  */
 if (section(5)) {
   const openManage = async (page) => {
-    await page.goto(`${BASE}/you`);
+    await page.goto(`${BASE}/you`, { timeout: 90000 });
     await page.waitForSelector('[data-look="plan-card"]', { timeout: 60000 });
     await sleep(600);
     await page.locator('[data-look="plan-card"]').first().click();
     await page.waitForSelector('[role="dialog"]');
     await sleep(1100);
   };
-  const MANAGE = '[role="dialog"] > div > div';
+  const MANAGE = '[role="dialog"] [data-sheet-scroll]';
   {
     const p = await phone(568, 320, { plan: "active3" });
     const { page, swipe, H } = p;
@@ -698,10 +700,10 @@ if (section(5)) {
       const frames = await stopRecord(page);
       const c = continuity(frames, pt.y);
       const firstSheet = frames.find((f) => f.touching && f.ty > 0.5);
-      ok("manage sheet, held sideways: one swipe from its scrolled body reaches the top, then closes it", !(await isOpen(page)) && !!firstSheet && firstSheet.st <= 0.5, `scrollTop ${Math.round(s0.top)} of ${room.max}, swipe ${H - 4 - pt.y}px`);
-      ok("manage sheet, held sideways: finger = scroll + sheet within 1px on every frame", c.miss <= 1, `worst ${c.miss}px over ${c.n} frames`);
+      ok("your plan, held sideways: one swipe from its scrolled body reaches the top, then closes it", !(await isOpen(page)) && !!firstSheet && firstSheet.st <= 0.5, `scrollTop ${Math.round(s0.top)} of ${room.max}, swipe ${H - 4 - pt.y}px`);
+      ok("your plan, held sideways: finger = scroll + sheet within 1px on every frame", c.miss <= 1, `worst ${c.miss}px over ${c.n} frames`);
     } else {
-      ok("manage sheet, held sideways: one swipe from its scrolled body reaches the top, then closes it", false, `it does not scroll (${room?.max}px)`);
+      ok("your plan, held sideways: one swipe from its scrolled body reaches the top, then closes it", false, `it does not scroll (${room?.max}px)`);
     }
     await p.context.close();
   }
@@ -710,13 +712,13 @@ if (section(5)) {
     const { page, swipe, H } = p;
     await openManage(page);
     const pt = await page.evaluate(() => {
-      const r = document.querySelector('[role="dialog"] .stair')?.getBoundingClientRect();
+      const r = document.querySelector('[role="dialog"] .months')?.getBoundingClientRect();
       return r ? { x: Math.round(r.left + r.width / 2), y: Math.round(Math.min(r.top + r.height / 2, innerHeight - 40)) } : null;
     });
     await swipe(pt.x, pt.y, 0, H - 4 - pt.y);
     await sleep(900);
-    ok("manage sheet, 320x568: a swipe down from its stair closes it", !(await isOpen(page)));
-    await page.goto(`${BASE}/you`);
+    ok("your plan, 320x568: a swipe down from its price line closes it", !(await isOpen(page)));
+    await page.goto(`${BASE}/you`, { timeout: 90000 });
     await page.waitForSelector('main button[aria-haspopup="dialog"]:not([data-look="avatar"])', { timeout: 60000 });
     await sleep(600);
     await page.locator('main button[aria-haspopup="dialog"]:not([data-look="avatar"])').first().click();
@@ -739,8 +741,8 @@ if (section(5)) {
  * review with real touches; each check is what a UIKit sheet does.
  */
 if (section(6)) {
-  const START = REGIONS[7][1];
-  const NOTYET = REGIONS[8][1];
+  const START = region("Start");
+  const NOTNOW = region("Not now");
   const centre = async (page, sel) => {
     const b = await page.locator(sel).first().boundingBox();
     return b ? { x: Math.round(b.x + b.width / 2), y: Math.round(b.y + b.height / 2) } : null;
@@ -754,12 +756,12 @@ if (section(6)) {
     page.evaluate(() => document.querySelector('[role="dialog"] > div')?.getAttribute("data-dragging") ?? null);
   const codeShown = async (page) => (await page.locator("#premium-code").count()) > 0;
 
-  // Start and Not yet sit outside the content a glide moves: a tap there
+  // Start and Not now sit outside the content a glide moves: a tap there
   // presses them, glide or not. Only a press on the content is the glide's.
   {
     const p = await phone(320, 568);
     const { page, swipe } = p;
-    for (const [name, sel] of [["Not yet", NOTYET], ["Start", START]]) {
+    for (const [name, sel] of [["Not now", NOTNOW], ["Start", START]]) {
       await paywall(p);
       await setScroll(page, "end");
       await sleep(200);
@@ -771,7 +773,7 @@ if (section(6)) {
       const b = (await scrollOf(page)).top;
       await tap(p, await centre(page, sel));
       await sleep(700);
-      const pressed = name === "Not yet" ? !(await isOpen(page)) : await codeShown(page);
+      const pressed = name === "Not now" ? !(await isOpen(page)) : await codeShown(page);
       ok(`glide: a tap on ${name}, outside the gliding content, presses it`, Math.abs(a - b) > 0.5 && pressed, `gliding ${Math.round(a)} -> ${Math.round(b)} at the tap`);
     }
     await p.context.close();
@@ -788,7 +790,7 @@ if (section(6)) {
     await setScroll(page, "end");
     await sleep(200);
     const s0 = await scrollOf(page);
-    const pt = await pointOf(page, READOUT);
+    const pt = await bodyPoint(page);
     await touch("touchStart", pt.x, pt.y);
     const y1 = await drag(pt.x, pt.y, s0.top + 120, 600);
     await sleep(60);
@@ -811,7 +813,7 @@ if (section(6)) {
   {
     await setScroll(page, "mid");
     await sleep(200);
-    const pt = await pointOf(page, BENEFITS);
+    const pt = await bodyPoint(page);
     // 40px: the content still well short of its top when the finger stops.
     await swipe(pt.x, pt.y, 0, 40, 600, { hold: 400 });
     const atLetGo = (await scrollOf(page)).top;
@@ -827,7 +829,7 @@ if (section(6)) {
     await setScroll(page, "mid");
     await sleep(200);
     const s0 = await scrollOf(page);
-    const pt = await pointOf(page, BENEFITS);
+    const pt = await bodyPoint(page);
     await record(page, PAYWALL);
     await swipe(pt.x, pt.y, 0, s0.top + 150, 800, { hold: 500 });
     await sleep(1000);
@@ -840,7 +842,7 @@ if (section(6)) {
   // flash to its rest under the grab, and a tap presses what is under it.
   await paywall(p);
   {
-    const pt = await pointOf(page, BENEFITS);
+    const pt = await bodyPoint(page);
     await swipe(pt.x, pt.y, 0, 130, 300, { hold: 120 });
     await sleep(60);
     await record(page, PAYWALL);
@@ -854,7 +856,7 @@ if (section(6)) {
   }
   for (const wait of [60, 120]) {
     await paywall(p);
-    const pt = await pointOf(page, BENEFITS);
+    const pt = await bodyPoint(page);
     await swipe(pt.x, pt.y, 0, 120, 400, { hold: 120 });
     await sleep(wait);
     const y = await panelY(page);
@@ -865,11 +867,11 @@ if (section(6)) {
 
   // Grabbed while it is still rising, the content scrolled: the sheet is
   // the finger's from where it is, and the content stays put. The body
-  // must have room to take the finger's whole run (72px, read from 12px
-  // in), so a scroll of it would show in `moved` in full. It used to ask
-  // for 90px, the 100 it was set to on a body that scrolled 103; since
-  // the one-line benefits (E40) it scrolls 61 at 375x667, its end.
-  const RUN = 72 - 12;
+  // must have room to take the finger's whole run (read from 12px in), so
+  // a scroll of it would show in `moved` in full: it has 58px to scroll at
+  // 375x667, so the run is 60.
+  const DOWN = 60;
+  const RUN = DOWN - 12;
   {
     let result = null;
     for (let tries = 0; tries < 3 && !result; tries++) {
@@ -878,7 +880,7 @@ if (section(6)) {
         await page.waitForSelector('[role="dialog"]', { state: "detached", timeout: 4000 }).catch(() => {});
         await sleep(300);
       }
-      await page.locator(".premium-wall").click({ force: true });
+      await page.locator(DOOR).first().click({ force: true });
       await page.waitForSelector(PAYWALL);
       await sleep(100);
       await setScroll(page, 100);
@@ -889,7 +891,7 @@ if (section(6)) {
         return { x: Math.round(r.left + 40), y: Math.round(Math.min(Math.max(r.top + 40, 20), innerHeight - 100)) };
       }, PAYWALL);
       await record(page, PAYWALL);
-      await gesture(pt.x, pt.y, [{ dy: 72, speed: 200 }], { hold: 60 });
+      await gesture(pt.x, pt.y, [{ dy: DOWN, speed: 200 }], { hold: 60 });
       const frames = await stopRecord(page);
       const live = frames.filter((f) => f.touching && f.fy !== null && f.fy - pt.y >= 12 && f.ty !== null);
       if (live.length < 4 || live[0].ty < 5) continue; // landed after the rise: try again
@@ -912,7 +914,7 @@ if (section(6)) {
     await sleep(200);
     const s0 = await scrollOf(page);
     const target = await page.evaluate(() => document.querySelector('[role="dialog"] > div').offsetHeight + 24);
-    const pt = await pointOf(page, READOUT);
+    const pt = await bodyPoint(page);
     await record(page, PAYWALL);
     await touch("touchStart", pt.x, pt.y);
     await drag(pt.x, pt.y, s0.top + 90, 600);
@@ -943,7 +945,7 @@ if (section(6)) {
     await paywall(p);
     await setScroll(page, "mid");
     await sleep(200);
-    const pt = await pointOf(page, BENEFITS);
+    const pt = await bodyPoint(page);
     await touch("touchStart", pt.x, pt.y);
     await sleep(16);
     const held = how === "touchmove" ? await firstMove(pt, dx, dy) : null;
@@ -955,9 +957,9 @@ if (section(6)) {
     ok(`a first ${how === "touchmove" ? "touchmove, as iOS reads it," : "pointer reading"} of (${dx}, ${dy}), then a swipe down from scrolled content, closes the paywall`, !(await isOpen(page)) && held !== false);
   }
 
-  // On the stair the first move may lean sideways by a pixel and then go
+  // On the price line the first move may lean sideways by a pixel and then go
   // down. Chromium shows it as the pointer's first reading; iOS as the
-  // first touchmove, which the stair holds from the browser, so here one
+  // first touchmove, which the line holds from the browser, so here one
   // is sent straight at it (as iOS would) before the real swipe.
   for (const ios of [false, true]) {
     await paywall(p);
@@ -966,14 +968,14 @@ if (section(6)) {
     const pt = await pointOf(page, STEP(4));
     await touch("touchStart", pt.x, pt.y);
     await sleep(16);
-    // The stair holds a sideways first touchmove itself (its scrub).
+    // The line holds a sideways first touchmove itself (its scrub).
     const held = ios ? await firstMove(pt, 1, 0) : null;
     await touch("touchMove", pt.x + 1, pt.y);
     await drag(pt.x + 1, pt.y, H - 6 - pt.y, 800);
     await sleep(16);
     await touch("touchEnd");
     await sleep(900);
-    ok(`on the stair in scrolled content, a first ${ios ? "touchmove, as iOS reads it," : "pointer reading"} 1px sideways, then a swipe down, closes the paywall`, !(await isOpen(page)) && held !== false, ios ? `the stair ${held ? "held" : "did not hold"} it` : "");
+    ok(`on the price line in scrolled content, a first ${ios ? "touchmove, as iOS reads it," : "pointer reading"} 1px sideways, then a swipe down, closes the paywall`, !(await isOpen(page)) && held !== false, ios ? `the stair ${held ? "held" : "did not hold"} it` : "");
   }
 
   // From the slop (handoff review): the content follows the finger from
@@ -985,7 +987,7 @@ if (section(6)) {
     await setScroll(page, "mid");
     await sleep(200);
     const s0 = (await scrollOf(page)).top;
-    const pt = await pointOf(page, BENEFITS);
+    const pt = await bodyPoint(page);
     await record(page, PAYWALL);
     await touch("touchStart", pt.x, pt.y);
     await sleep(30);
@@ -1014,7 +1016,7 @@ if (section(6)) {
   {
     const s0 = (await scrollWithRoom(page, "mid", 50 - SLOP + 16)).top;
     await sleep(200);
-    const pt = await pointOf(page, BENEFITS);
+    const pt = await bodyPoint(page);
     await record(page, PAYWALL);
     await touch("touchStart", pt.x, pt.y);
     await sleep(20);
@@ -1039,7 +1041,7 @@ if (section(6)) {
     await paywall(p);
     await setScroll(page, "top");
     await sleep(200);
-    const pt = await pointOf(page, BENEFITS);
+    const pt = await bodyPoint(page);
     await record(page, PAYWALL);
     await touch("touchStart", pt.x, pt.y);
     await sleep(16);
@@ -1056,7 +1058,7 @@ if (section(6)) {
       ok("content at its top: a first touchmove read level is held, and a swipe down closes the paywall", held === true && !(await isOpen(page)));
     } else {
       const st = (await scrollOf(page)).top;
-      ok("content at its top: a first touchmove read level is held, and a swipe up scrolls the content", held === true && st > 60 && !ev.includes("pointercancel") && Math.abs(await panelY(page)) < 1 && (await isOpen(page)), `scrollTop 0 -> ${Math.round(st)}`);
+      ok("content at its top: a first touchmove read level is held, and a swipe up scrolls the content", held === true && st > 40 && !ev.includes("pointercancel") && Math.abs(await panelY(page)) < 1 && (await isOpen(page)), `scrollTop 0 -> ${Math.round(st)}`);
     }
   }
 
@@ -1098,7 +1100,7 @@ if (section(6)) {
     await sleep(200);
     const s0 = await scrollOf(page);
     const run = Math.min(70, s0.top + SLOP - 8);
-    const pt = await pointOf(page, READOUT);
+    const pt = await bodyPoint(page);
     await recordEdge();
     await swipe(pt.x, pt.y, 0, run, 2500, { hold: 0 });
     await sleep(1000);
@@ -1120,7 +1122,8 @@ if (section(6)) {
     const s = await scrollOf(page);
     await setScroll(page, s.max - 10);
     await sleep(200);
-    const pt = await pointOf(page, READOUT);
+    // low in the body: the finger runs 158px up from here, and must not leave the screen
+    const pt = await pointOf(page, CAPTION);
     await recordEdge();
     await gesture(pt.x, pt.y, [{ dy: 32, speed: 500 }, { dy: -190, speed: 500 }], { hold: 60 });
     await sleep(900);

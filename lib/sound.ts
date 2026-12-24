@@ -91,8 +91,7 @@ export function soundContext(): AudioContext | null {
  * lets a context sound later) and wake it. Returns the
  * context, or null where there is no Web Audio (everything plays on,
  * mute). Cheap to call on every tap: an awake context is left alone.
- * The introduction's blips share it (lib/intro-sound.ts on wt-onboard,
- * `introContext` / `unlockIntroSound`, at merge).
+ * The introduction's blips share it (lib/intro-sound.ts).
  */
 export function unlockSound(): AudioContext | null {
   const c = wakeSound();
@@ -228,7 +227,7 @@ export function canSound(): boolean {
  * LOUDNESS_TARGET): the huge tier at -9.0 LUFS-M, the big tops at -9.6,
  * the stars at -16.6, -15.6 and -14.1. The top of it is held by the
  * limiter with every true peak at -1.2 dBTP or lower; the bottom cannot
- * go further while the glance still climbs to its top moment (three
+ * go further while the score still climbs to its top moment (three
  * stars in one 400 ms window add about 4 dB, and the top has to clear
  * them by a dB under the same ceiling).
  */
@@ -236,7 +235,7 @@ export const MASTER_OUT = 0.88;
 /** The limiter: everything over -5 dBFS is held there (ratio 20, no knee). */
 export const LIMIT = { threshold: -5, knee: 0, ratio: 20, attack: 0.001, release: 0.12 } as const;
 /** The room: seconds of tail, and how fast it dies. */
-export const ROOM = { seconds: 1.5, decay: 4.6, seed: 505 } as const;
+const ROOM = { seconds: 1.5, decay: 4.6, seed: 505 } as const;
 
 /**
  * The last stage, after the master's level: a ceiling. The limiter is a
@@ -282,7 +281,7 @@ export const SETTLE_S = 0.5;
 const masters = new WeakMap<BaseAudioContext, Master>();
 
 /** The room's impulse: two channels of seeded noise, a soft onset, an exponential tail, darker as it dies. */
-export function roomImpulse(c: BaseAudioContext): AudioBuffer {
+function roomImpulse(c: BaseAudioContext): AudioBuffer {
   const rate = c.sampleRate;
   const length = Math.round(ROOM.seconds * rate);
   const buf = c.createBuffer(2, length, rate);
@@ -346,11 +345,6 @@ export function master(c: BaseAudioContext): Master {
   return m;
 }
 
-/** The master's input on this context: where any of the app's sounds should go. */
-export function soundOut(c: BaseAudioContext): AudioNode {
-  return master(c).input;
-}
-
 function panner(c: BaseAudioContext, pan: number | undefined, into: AudioNode): AudioNode {
   if (!pan || typeof (c as AudioContext).createStereoPanner !== "function") return into;
   const p = c.createStereoPanner();
@@ -359,7 +353,7 @@ function panner(c: BaseAudioContext, pan: number | undefined, into: AudioNode): 
   return p;
 }
 
-/** A partial's level: the upper partials take the glance's balance (`Recipe.bright`). */
+/** A partial's level: the upper partials take the score's balance (`Recipe.bright`). */
 const partialGain = (p: { ratio: number; gain: number }, bright: number) => (p.ratio > 1 ? p.gain * (1 + bright) : p.gain);
 
 function playNote(c: BaseAudioContext, n: Note, t0: number, into: AudioNode, stops: AudioScheduledSourceNode[], bright: number): void {
@@ -393,7 +387,7 @@ function playNote(c: BaseAudioContext, n: Note, t0: number, into: AudioNode, sto
        clock: in Chromium a frequency set with setValueAtTime starts the
        wave at a phase that moves with the note's absolute start time,
        so two notes on one pitch (a ping on a landing's partial) summed
-       louder or quieter each time a glance began (the audition's phase
+       louder or quieter each time a score began (the audition's phase
        gate; with .value the same renders hold to 0.0 dB). Only a glide
        needs the event its ramp starts from. */
     o.frequency.value = f;
@@ -473,7 +467,7 @@ function playHiss(c: BaseAudioContext, h: Hiss, t0: number, noise: AudioBuffer, 
  */
 export type Playing = { stop: () => void; drop: () => void; startsAt: number; endsAt: number };
 
-export type RenderOptions = {
+type RenderOptions = {
   /** Decoded layers by name; the player's own (`decodeSamples`) when left out. A layer not in it is skipped. */
   samples?: ReadonlyMap<SampleId, AudioBuffer>;
 };
@@ -485,7 +479,7 @@ const dbGain = (db: number) => Math.pow(10, db / 20);
  * into its master. Used by `playSound` and by the offline renderer.
  *
  * A layer (`air` on the huge tier) plays through the recipe's level,
- * so the recipe's gain and the glance's variation move it with the
+ * so the recipe's gain and the score's variation move it with the
  * notes, at its `gainDb` under it, with no room send: it carries a dry
  * room of its own. A layer whose buffer is not decoded yet is skipped,
  * never waited for: the recipe's own shimmer is the floor.
@@ -521,7 +515,7 @@ export function renderRecipe(c: BaseAudioContext, r: Recipe, t0: number, opts: R
     const src = c.createBufferSource();
     src.buffer = buf;
     if (l.cents) {
-      /* The glance's transposition, as its notes have it. */
+      /* The score's transposition, as its notes have it. */
       const det = (src as { detune?: AudioParam }).detune;
       if (det) det.value = l.cents;
       else src.playbackRate.value = Math.pow(2, l.cents / 1200);
@@ -583,7 +577,7 @@ function ambient(): void {
   if (session && session.type === "auto") setAudioSession("ambient");
 }
 
-export type PlayOptions = {
+type PlayOptions = {
   /** A tick's step: each one a little higher. */
   step?: number;
   /** The audition page: plays with Sound off (it is a button that says Play). Still needs the tap. */
@@ -591,7 +585,7 @@ export type PlayOptions = {
   /** Seconds from now, on the audio clock: a moment's later cues land on time whatever the page is doing. */
   delayS?: number;
   /**
-   * The glance's variation (plan.md section 4): one transposition and
+   * The score's variation (plan.md section 4): one transposition and
    * one balance for every cue in a moment, a small gain for each sound.
    * A moment's runner passes its own; a sound played alone draws one.
    */
@@ -652,7 +646,7 @@ function comeBack(c: BaseAudioContext, m: Master, t0: number): void {
 /**
  * A sound asked for while the kit has the context asleep (`IDLE_S`): the
  * context is woken and the sound laid once it runs, as late as the wake
- * took. A long analysis after Stop does not lose the glance to an idle
+ * took. A long analysis after Stop does not lose the score to an idle
  * context (plan.md section 4, battery). If the phone will not wake it
  * outside a tap, nothing plays.
  */
@@ -804,7 +798,7 @@ function holdForStreams(c: AudioContext): void {
 
 /**
  * Keep the context awake until the returned release is called: from
- * Stop's press to the glance's last cue (WP5), while a streak moment is
+ * Stop's press to the score's last cue (WP5), while a streak moment is
  * open (WP6). A resume outside a tap is not promised on an iPhone, so a
  * moment that will sound soon holds rather than relies on `onWake`.
  */
@@ -831,7 +825,7 @@ const sampleBytes = new Map<SampleId, Promise<ArrayBuffer | null>>();
 const decoding = new WeakMap<BaseAudioContext, Promise<void>>();
 
 /** Where a layer starts: its first sample over -60 dBFS, less 2 ms, so its hit is where `Layer.at` says. */
-export const ONSET_FLOOR = Math.pow(10, -60 / 20);
+const ONSET_FLOOR = Math.pow(10, -60 / 20);
 export const ONSET_LEAD_S = 0.002;
 
 /**
@@ -942,7 +936,7 @@ function listenForTakes(): void {
  * kit's context and switch. Same shape as its `Blip`, so at merge its
  * `play` becomes this.
  */
-export type Blip = {
+type Blip = {
   type: "sine" | "triangle";
   freq: number;
   endFreq: number;
@@ -951,7 +945,7 @@ export type Blip = {
   decayS: number;
   at: number;
 };
-export const BLIP_LOWPASS_HZ = 2600;
+const BLIP_LOWPASS_HZ = 2600;
 
 export function playBlips(blips: readonly Blip[]): void {
   const c = live(false);
@@ -985,11 +979,11 @@ export function playBlips(blips: readonly Blip[]): void {
 
 type CueLike = { sound: SoundId; atMs: number; slot: string; step?: number };
 /** Lays one cue on its clock, `delayMs` from now, with the moment's variation; returns its cancel. */
-export type Schedule = (c: CueLike, delayMs: number, vary: Variation) => () => void;
+type Schedule = (c: CueLike, delayMs: number, vary: Variation) => () => void;
 
 /*
  * On the audio clock, all at once: a star's ding lands with its star
- * even when the page is busy drawing the glance (a timer would wait for
+ * even when the page is busy drawing the score (a timer would wait for
  * the main thread; the audio thread does not). A cancelled sound that has
  * not started never does.
  */
@@ -1067,7 +1061,7 @@ export class CueRunner {
   /**
    * `silenceAll`: whatever is waiting is called off for good. A later run
    * with the same slots (the stored row landing after a take was played
-   * over the glance) does not bring them back.
+   * over the score) does not bring them back.
    */
   drop(): void {
     this.settle(this.elapsed());

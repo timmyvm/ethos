@@ -1,8 +1,8 @@
 /**
- * What Demos says on the score step: one line about THIS take (E54,
- * E34). Tomorrow is said once, on the last step (`Tomorrow`, the next
- * practice), so the bubble never names a second tomorrow two taps
- * before it ("Tomorrow: kill 'um'", then "Move the pace").
+ * The coach's one line about a recording, as it stands on a page to read: a
+ * stored one and an upload (components/RepResult.tsx). On the way through a new
+ * one he says his own, from what was counted (lib/heard.ts), and tomorrow's one
+ * thing is there and nowhere else (E54, E34).
  *
  * Display-side, so the coach call and its prompt stay as they are: the
  * call also returns the scores the testers rate, and its prompt waits
@@ -12,7 +12,7 @@
 import { MIN_WORDS_TO_SCORE } from "./metrics";
 
 /** The fields of a take the computed line reads. */
-export interface LineMetrics {
+interface LineMetrics {
   fillerCount: number;
   durationS: number;
   fillers: { word: string }[];
@@ -25,7 +25,7 @@ export interface LineMetrics {
  * A line counted from the take, for one the coach never read: the
  * fillers, the length and the word said most. It never says tomorrow,
  * and never calls a take with fillers clean. A take with none says so
- * with its length, as the glance does ("Clean take." traced to nothing).
+ * with its length, as the results do ("Clean take." traced to nothing).
  * A take too short to score measured nothing, so it counts no fillers
  * and calls nothing clean in it (#416 review): Demos names the bar a
  * score needs, the scorer's own word count (P3: "60 to 90 seconds" was
@@ -110,30 +110,8 @@ export function splitTomorrow(line: string): { read: string; tomorrow: string | 
   };
 }
 
-/** The three plain numbers `takeLine` puts into words. */
-export interface TakeNumbers {
-  durationS: number;
-  wpm: number;
-  heldPauses: number;
-}
-
 /**
- * How long, how fast, how many held pauses, said once and quietly
- * (Timothy, 12 Nov, of the three tiles: "not sure if its needed, it is
- * but is there another way to communicate it"; #458). They were a card
- * of three boxes under the pause map; the Pace and Pausing rows under
- * them already score both, so the boxes said it twice at the size of a
- * headline. One caption line keeps the numbers and gives the room back.
- */
-export function takeLine(m: TakeNumbers): string {
-  const s = Math.round(m.durationS);
-  const held =
-    m.heldPauses === 0 ? "no held pauses" : `${m.heldPauses} held pause${m.heldPauses === 1 ? "" : "s"}`;
-  return `${s} second${s === 1 ? "" : "s"} at ${Math.round(m.wpm)} words a minute, with ${held}.`;
-}
-
-/**
- * The score step's line: the coach's own, its tomorrow trimmed; a
+ * The line itself: the coach's own, its tomorrow trimmed; a
  * stored focus on its own, capitalised (no "Tomorrow:" in front); or the
  * computed line when neither leaves anything to say.
  */

@@ -36,9 +36,7 @@ export function unheard(durationS: number, words: number): boolean {
 
 /** What the phone shows instead of a score. */
 export const UNHEARD_COPY =
-  "Ethos couldn't hear you. Check the mic isn't muted or in use by another app, then record again.";
+  "Ethos couldn’t hear you. Check the mic isn’t muted or in use by another app, then record again.";
 
 /** A take stopped before this much time has passed is not sent at all. */
 export const MIN_TAKE_MS = 1500;
-
-export const TOO_SHORT_COPY = "Too short to hear anything. Record again when you're ready.";

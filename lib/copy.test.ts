@@ -2,12 +2,16 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { DRILLS } from "./drills";
-import { ACCOUNT_LINE, PLAN_COPY, QUESTIONS } from "./onboarding";
+import { computeMetrics, type RepMetrics } from "./metrics";
+import { scoreView } from "./score-view";
 import { INTERVIEW, ROOM_COPY } from "./room-script";
+import { ASKS, EASY, QUICK, REAL } from "./welcome-steps";
 import { AGE_BANDS, CONTEXTS, GOALS, LEVELS, PAINS } from "@/content/portfolio";
-import { UNITS } from "./path";
+import { SKILL_STEPS, saysOf } from "./skill-walk";
+import { TRAITS } from "@/content/traits";
 import { SHOP, SHOP_PICTURE } from "./shop";
 import { repSource } from "./test-stubs/rep-source";
+import { SOUND_IDS } from "./sound-recipes";
 
 /**
  * Copy rules, asserted rather than remembered (decisions 11 Aug, §8).
@@ -245,48 +249,38 @@ describe("retired vocabulary", () => {
 });
 
 describe("the two headlines", () => {
-  it("puts the clarity line on acquisition surfaces", () => {
-    const line = "Practice being worth listening to";
-    for (const file of ["app/layout.tsx", "app/manifest.ts"]) {
-      expect(readFileSync(file, "utf8")).toContain(line);
+  it("says one thing wherever a stranger meets Ethos: a search, a link, an install, the landing", () => {
+    for (const file of ["app/layout.tsx", "app/manifest.ts", "app/(marketing)/about/page.tsx", "app/welcome/layout.tsx", "app/welcome/Landing.tsx"]) {
+      expect(readFileSync(file, "utf8"), file).toMatch(/speaking practice that counts your ums/i);
     }
   });
 
   /**
-   * #86 gave onboarding "Earn the room."; #209 took it back out.
-   * Timothy's own voice guide is the reason: the line names no action
-   * and no number, so it can't be cashed out ("what does earn the room
-   * even mean?"), and the screen it sat on now opens on an
-   * acknowledgement instead. The clarity line above is unaffected and
-   * still holds the acquisition surfaces.
-   *
-   * What replaces the assertion is the thing worth protecting: the
-   * approved opening. Since #475 that is the room, Timothy's words
-   * verbatim: one hold, and the interviewer's first line.
+   * The approved opening: the sentence everybody has said, each um in it
+   * counted, and then Demos (docs/duo/plan.md, section 4). It was the room from
+   * #475 until December, whose first line is still the interviewer's own.
    */
-  it("opens onboarding on the room, in Timothy's words", () => {
-    expect(ROOM_COPY.hold).toBe("Hold to step in");
+  it("opens the first run on a sentence with its ums counted, and then on Demos", () => {
+    const landing = readFileSync("app/welcome/Landing.tsx", "utf8");
+    expect(landing).toContain("<Opening>");
+    expect(readFileSync("components/press/Pitch.tsx", "utf8")).toContain('aria-label="Um, so I, like, just wanted to um, say"');
+    expect(landing).toContain("Speaking practice that counts your ums.");
+    expect(readFileSync("app/welcome/FirstRun.tsx", "utf8")).toContain('say: "Hi, I’m Demos.\\nI listen for a living."');
     expect(INTERVIEW.beats[0]).toMatchObject({ kind: "line", text: "Sell me this pen." });
-    const welcome = readFileSync("app/welcome/page.tsx", "utf8");
-    expect(welcome).not.toContain("Earn the room.");
-    expect(welcome).toMatch(/<Room\b/);
+    expect(readFileSync("app/interview/page.tsx", "utf8")).toMatch(/<Room\b/);
   });
 
   /**
-   * §7 — the differentiator is format, not features. Yoodli does body
-   * language over webcam and is well funded enough that claiming
-   * otherwise is both false and checkable.
+   * #561: "Nobody is doing daily, streak-driven, gamified practice with video"
+   * was an absolute claim about every other product, which nobody can prove, and
+   * naming one to stand beside is the same argument. About says what Ethos does.
    */
-  it("never claims nobody does body language", () => {
-    const marketing = readFileSync("app/(marketing)/about/page.tsx", "utf8");
-    expect(marketing).toMatch(/Yoodli/);
-    /* #561: "Nobody is doing daily, streak-driven, gamified practice
-       with video" (#164) was still an absolute claim about every other
-       product, which nobody can prove. The format is said as Ethos's
-       own, and no sentence says what no one else does. */
-    expect(marketing).toMatch(/five minutes,\s+every day/);
-    const shown = marketing.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\{\s*\/\*[\s\S]*?\*\/\s*\}/g, "");
-    expect(shown).not.toMatch(/\b(Nobody|No one|no other app|the only)\b/i);
+  it("names no other product, and never says what no one else does", () => {
+    const shown = ["app/(marketing)/about/page.tsx", "app/(marketing)/about/Shown.tsx", "app/(marketing)/about/Price.tsx"].map((f) => readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\//g, "")).join("\n");
+    expect(shown).not.toMatch(/Yoodli|Toastmasters|Duolingo|Orai|Speeko/i);
+    expect(shown).not.toMatch(/\b(No one|no other app|the only|unlike)\b/i);
+    /* "a minute nobody's said yet" is about the minute. */
+    expect(shown.match(/\bnobody\b/gi) ?? []).toHaveLength(1);
   });
 });
 
@@ -305,7 +299,7 @@ describe("the screen template", () => {
 
   /**
    * The prose block budget. Scoped to the copy this pass approved —
-   * onboarding, the unit intros and the baseline — because those are
+   * onboarding, the skills and the baseline — because those are
    * the strings voice.md governs. The rest of the drill library has
    * three strings at 16 words, listed in the handoff report rather
    * than rewritten here: rewriting copy is exactly what this pass was
@@ -314,32 +308,27 @@ describe("the screen template", () => {
   it("keeps every approved string inside the word budget", () => {
     const over: string[] = [];
 
-    /* The plan's guide (#501); the beat went with it, its line now the hour's. */
-    for (const s of [PLAN_COPY.next, ACCOUNT_LINE]) {
+    // The first run: what he asks, and the two he offers.
+    for (const s of [QUICK, ...Object.values(ASKS), EASY.note, ...Object.values(REAL).map((r) => r.note)]) {
       if (count(s) > WORDS) over.push(s);
     }
 
     // The room's lines (#475): every one said in a bubble, and short.
     for (const b of INTERVIEW.beats) if (b.kind === "line" && count(b.text) > WORDS) over.push(b.text);
-    for (const s of [...Object.values(INTERVIEW.verdict), ...INTERVIEW.after, INTERVIEW.noMic, ...Object.values(ROOM_COPY)]) {
+    for (const s of [...Object.values(INTERVIEW.verdict), ...INTERVIEW.after, ...INTERVIEW.noMic, ...Object.values(ROOM_COPY)]) {
       if (count(s) > WORDS) over.push(s);
     }
 
-    // The questions and every tappable answer (#232) walk the same template.
-    for (const q of QUESTIONS) {
-      for (const s of [q.title, q.line]) {
-        if (s !== undefined && count(s) > WORDS) over.push(s);
-      }
-    }
+    // Every answer that can be picked (#232) walks the same template.
     for (const list of [AGE_BANDS, GOALS, PAINS, LEVELS, CONTEXTS]) {
       for (const o of list) if (count(o.label) > WORDS) over.push(o.label);
     }
 
-    for (const unit of UNITS) {
-      if (!unit.intro) continue;
-      for (const s of [unit.intro.title, unit.intro.line, ...unit.intro.howTo]) {
-        if (count(s) > WORDS) over.push(s);
-      }
+    // A skill, told (app/practice/[trait]): what he says is a sentence, and what stands beside it is two short ones at most.
+    for (const t of TRAITS) {
+      for (const s of [t.walkthrough.ask, t.walkthrough.before.name, t.walkthrough.after.name, ...t.howTo]) if (count(s) > WORDS) over.push(s);
+      for (const step of SKILL_STEPS) if (count(saysOf(t.id, step)) > WORDS + 2) over.push(saysOf(t.id, step));
+      for (const s of [t.distinction, t.walkthrough.note]) if (count(s) > 20) over.push(s);
     }
 
     const baseline = DRILLS.find((d) => d.id === "f1")!;
@@ -352,16 +341,11 @@ describe("the screen template", () => {
 
   /**
    * 2 to 3 tactics. A fourth bullet is a paragraph with dots on it, and
-   * fewer than two is not a list. Since #212 the tactics are the hero of
-   * a lesson screen, so a lesson that quietly drops to one line loses
-   * the block the screen is built around.
+   * fewer than two is not a list. A skill's last screen is its three as
+   * keys, and he counts them on his fingers, so there are always three.
    */
   it("keeps the how-to lists to three tactics", () => {
-    for (const unit of UNITS) {
-      if (!unit.intro) continue;
-      expect(unit.intro.howTo.length).toBeLessThanOrEqual(3);
-      expect(unit.intro.howTo.length).toBeGreaterThanOrEqual(2);
-    }
+    for (const t of TRAITS) expect(t.howTo, t.id).toHaveLength(3);
     for (const drill of DRILLS) {
       expect(drill.tips.length).toBeLessThanOrEqual(3);
       expect(drill.tips.length).toBeGreaterThanOrEqual(2);
@@ -369,26 +353,17 @@ describe("the screen template", () => {
   });
 
   /**
-   * The hero is decided by `lead`, and the two lesson screens have to
-   * pass it: without it the lesson NAME wins the screen on size while
-   * the only actionable text sits under it in grey, which is the exact
-   * thing #212 fixed.
-   */
-  it("gives the lesson screens their tactics as the hero", () => {
-    expect(readFileSync("app/lesson/[unit]/page.tsx", "utf8")).toMatch(/lead="howTo"/);
-  });
-
-  /**
    * The recording screen's hero is the TOPIC since the feedback round
-   * of 25 Sep, which overrides the line above for that one screen: a
-   * first-time user said she would not read three numbered tactics, so
-   * the topic takes the card and the tactics become tiles (five words
-   * and a glyph each, the sentence on a tap).
+   * of 25 Sep, and never the tactics: a first-time user said she would not read three numbered tactics. So the
+   * topic is the biggest words on it, one thing to do is under it, and the
+   * other two come while they talk (lib/rep-screen.ts askOf, lib/live-tips.ts).
    */
-  it("gives the recording screen the topic as the hero and the tactics as tiles", () => {
-    const source = repSource();
-    expect(source).toMatch(/<TopicCard/);
-    expect(source).toMatch(/<TipStrip/);
+  it("gives the recording screen the topic as the hero and one thing to do", () => {
+    const page = readFileSync("app/rep/page.tsx", "utf8");
+    expect(page).toMatch(/const ask = askOf\(config, warmCue\);/);
+    expect(page).toMatch(/<Topic\s+tip=\{tip\}/);
+    expect(page).not.toMatch(/TipStrip|config\.tips\.map/);
+    expect(readFileSync("components/rep/Minute.tsx", "utf8")).toMatch(/<h1 className="topic"/);
   });
 
   /**
@@ -408,41 +383,6 @@ describe("the screen template", () => {
       .filter((f) => /TODO:\s*copy/i.test(copyOnly(readFileSync(f, "utf8"))));
     expect(offenders).toEqual([]);
   });
-
-  /**
-   * #213 — the log's day-zero screen never shows the sleeping mascot.
-   * A sad Demos on the one screen that says "you have not started" is
-   * the shame state brand.md bans, and it was the art on it.
-   */
-  it("keeps the sad mascot off the empty log", () => {
-    expect(readFileSync("app/history/page.tsx", "utf8")).not.toContain(
-      "demos-asleep"
-    );
-  });
-
-  /**
-   * The component must stay incapable of rendering a paragraph. A
-   * `children` or `description` prop is the whole distance between this
-   * template and the screens it replaced, so the ban is asserted rather
-   * than remembered. Prose has one home, the `why` disclosure, and it
-   * opens closed.
-   */
-  it("gives LessonScreen no way to render prose", () => {
-    const source = readFileSync("components/LessonScreen.tsx", "utf8");
-    // The public surface only. `WhyThisWorks` below it takes children
-    // on purpose: it IS the one place prose is allowed to live, and it
-    // is not exported.
-    const api = source
-      .slice(0, source.indexOf("function WhyThisWorks"))
-      .replace(/\/\*[\s\S]*?\*\//g, "")
-      .replace(/^\s*\/\/.*$/gm, "");
-    expect(api).not.toMatch(/\bchildren\b/);
-    expect(api).not.toMatch(/\bdescription\b/);
-    // The disclosure starts closed on every mount, and is never read
-    // back from storage.
-    expect(source).toMatch(/useState\(false\)/);
-    expect(source).not.toMatch(/localStorage/);
-  });
 });
 
 /**
@@ -457,13 +397,12 @@ describe("the shop names where a pose shows", () => {
   const page = readFileSync("app/shop/page.tsx", "utf8");
   const shop = copyOnly(page);
 
-  it("wears a pose as your picture, and says so on the button and in the note", () => {
-    expect(SHOP_PICTURE.wear).toBe("Wear it as your picture");
-    expect(SHOP_PICTURE.worn).toBe("Your picture");
+  it("wears a pose as your picture, and says so on its row and to somebody who cannot see it", () => {
+    expect(SHOP_PICTURE.blurb).toBe("Wear it as your picture.");
+    expect(SHOP_PICTURE.worn).toBe("Your picture now.");
     // The pose names carry a comma ("Demos, on the clock"), so a note that
     // led with the name read as Demos being spoken to. It names no item.
-    expect(SHOP_PICTURE.bought).toBe("It's yours, and it's your picture now.");
-    expect(page).toMatch(/SHOP_PICTURE\.worn : SHOP_PICTURE\.wear/);
+    expect(SHOP_PICTURE.bought).toBe("It’s yours, and it’s your picture now.");
     expect(page).toMatch(/\? SHOP_PICTURE\.bought/);
     expect(shop).not.toMatch(/\bon You\b|"On You"/);
     expect(shop).not.toMatch(/\$\{item\.name\} bought, and/);
@@ -489,7 +428,7 @@ describe("the shop names where a pose shows", () => {
  * closure.md row 16). A surprise is earned on the take it comes from, so
  * no line holds a number back to pull someone in later: no "unlock to
  * see", no "see your score tomorrow", no "come back tomorrow to find out".
- * "Ethos score back at midnight." says when the allowance resets, a real
+ * "More at midnight." says when the allowance resets, a real
  * limit with its real time (#514; the premium-states plan, S1), and is
  * not a reveal held back.
  */
@@ -572,35 +511,29 @@ describe("the sound workbench's words (YAY, WP1)", () => {
     expect(lines.filter((t) => banned.test(t))).toEqual([]);
   });
 
-  it("names every sound once on the workbench, and never says coin where no coin is credited", () => {
+  it("names every sound once on the workbench, and never says coin: none is heard", () => {
     const page = sources[0];
-    for (const id of ["line", "star-1", "star-2", "star-3", "three", "round", "record", "best", "lesson", "level", "boss", "mastered", "coin", "comeback", "streak", "streak-best", "streak-milestone", "streak-century", "streak-year", "tick", "close", "pact", "ding"]) {
+    for (const id of SOUND_IDS) {
       expect(page.match(new RegExp(`id: "${id}"`, "g"))?.length ?? 0, id).toBe(1);
     }
-    expect(lines.filter((t) => /coin/i.test(t) && !/day's coin|A coin|coins for coming back|coin credited/i.test(t))).toEqual([]);
+    expect(lines.filter((t) => /coin/i.test(t))).toEqual([]);
   });
 });
 
-describe("the glance's choreography words (YAY, WP5)", () => {
-  /* The weekly boss's comparison and a first boss (plan row 13), read from
-     where they are written, held to COPY-RULES and the wave's guardrails. */
-  const glance = readFileSync("lib/glance.ts", "utf8");
-  const said = (name: string) => new RegExp(`export const ${name} = "([^"]+)";`).exec(glance)?.[1] ?? "";
-  const lines = [said("BOSS_AGAINST"), said("FIRST_BOSS")];
+describe("what the weekly boss is held against (plan row 13)", () => {
+  /* read from where they are said (lib/score-view.ts), held to COPY-RULES and the wave's guardrails */
+  const metrics = { ...computeMetrics([], 62), stars: 2 } as RepMetrics;
+  const under = (last: number | null | undefined) => scoreView({ metrics, scorable: true, index: 665, trait: "fillers", usual: 600, boss: { last, covered: 3, of: 4 } }).under;
 
-  it("has its lines", () => {
-    expect(lines).toEqual(["on your last boss", "Your first weekly boss"]);
+  it("is the last boss, whenever it was, a first where there was none, and nothing at all where nobody knows", () => {
+    expect(under(690)).toBe("25 short of your last boss");
+    expect(under(null)).toBe("Your first weekly boss");
+    expect(under(undefined)).toBe("Your Ethos number, out of 1000");
   });
 
   it("keeps hype, the gym, the em dash, the exclamation mark and a title's full stop out", () => {
-    const banned = /\b(gyms?|workouts?|drills?|reps?|training|unstoppable|beast|grind|discipline|crush(ed)?|smash(ed)?|destroy(ed)?)\b|—|!|\.$/i;
-    expect(lines.filter((t) => banned.test(t))).toEqual([]);
-  });
-
-  it("names what the boss is against, never last week alone, where the glance knows your last", () => {
-    const page = repSource();
-    expect(page).toMatch(/bossKnown \? BOSS_AGAINST/);
-    expect(readFileSync("components/RepResult.tsx", "utf8")).toMatch(/bossAgainst \? BOSS_AGAINST/);
+    const banned = /\b(gyms?|workouts?|drills?|reps?|training|unstoppable|beast|grind|discipline|crush(ed)?|smash(ed)?|destroy(ed)?|last week)\b|—|!|\.$/i;
+    for (const line of [640, null, undefined, 700].map(under)) expect(line).not.toMatch(banned);
   });
 });
 
@@ -621,7 +554,7 @@ describe("the streak moment's words (YAY, WP6)", async () => {
   it("has a line for every new day, each its own", () => {
     expect(new Set(cheers).size).toBe(cheers.length);
     expect(bestLine(12)).toBe("Longest run yet, past your 12.");
-    expect(FREEZE_CHIP).toBe("+1 streak freeze");
+    expect(FREEZE_CHIP).toBe("+1 day off");
   });
 
   it("keeps hype, the gym, the em dash and the exclamation mark out", () => {
@@ -640,43 +573,34 @@ describe("the streak moment's words (YAY, WP6)", async () => {
 });
 
 /*
- * The YAY wave, WP7: Settings' Sound and Haptics notes, rewritten with
- * the code they describe (COPY-RULES "True or gone": a setting does
- * what its label and note say). Ledger register: plain, no hype, no em
- * dash, no "!", no gym word. The kit now plays for what is earned
- * (stars, coins where credited, levels, the streak), every win is felt
- * in the app and on Android, and an iPhone's Safari ticks only under a
- * tap, so the notes say exactly that.
+ * Settings' Sound and Haptics are a word and a switch each. They had a note
+ * under them that listed what plays (YAY, WP7), and every change to the kit made
+ * one of those lists untrue. "True or gone" (COPY-RULES): turning one on plays it,
+ * which says what it does better than a list, and claims nothing.
  */
-describe("Settings' Sound and Haptics notes (YAY, WP7)", () => {
-  const page = readFileSync("app/settings/accessibility/page.tsx", "utf8");
-  const note = (name: string) => page.match(new RegExp(`const ${name} = "([^"]+)";`))?.[1] ?? "";
-  const notes = { sound: note("SOUND_NOTE"), haptics: note("HAPTICS_NOTE"), tick: note("TICK_NOTE") };
+describe("Settings' Sound and Haptics", () => {
+  const page = readFileSync("app/settings/page.tsx", "utf8");
+  const row = (label: string) => {
+    const at = page.indexOf(`label="${label}"`);
+    return at < 0 ? "" : page.slice(at, page.indexOf("/>", at));
+  };
 
-  it("has its three notes, each a sentence", () => {
-    expect(notes).toEqual({
-      sound: "For what you earn: stars, coins, levels and your streak.",
-      haptics: "For your taps, and everything you earn.",
-      tick: "A tick when you tap.",
-    });
-    for (const n of Object.values(notes)) expect(n).toMatch(/^[A-Z].*\.$/);
+  it("claim nothing under them", () => {
+    for (const label of ["Sound", "Haptics"]) {
+      expect(row(label), label).not.toBe("");
+      expect(row(label), label).not.toMatch(/note=/);
+    }
   });
 
-  it("keeps hype, the gym, the em dash and the exclamation mark out", () => {
-    const banned = /\b(gyms?|workouts?|drills?|reps?|training|unstoppable|beast|grind|discipline|dopamine|jackpot)\b|—|!/i;
-    expect(Object.values(notes).filter((t) => banned.test(t))).toEqual([]);
+  it("play the thing itself from the press that turns them on, and nothing from the one that turns them off", () => {
+    expect(row("Sound")).toMatch(/if \(v\) \{\s*unlockSound\(\);\s*playSound\("star-1", \{ force: true \}\);/);
+    expect(row("Haptics")).toMatch(/if \(v\) \{\s*haptic\("toggle"\);\s*hapticAt\("starLand"/);
+    expect(readFileSync("lib/sound-recipes.ts", "utf8")).toContain('"star-1"');
   });
 
-  it("says only what the kit plays: every sound it names is one the kit has", () => {
-    const recipes = readFileSync("lib/sound-recipes.ts", "utf8");
-    for (const id of ["star-1", "coin", "level", "streak"]) expect(recipes, id).toContain(`"${id}"`);
-  });
-
-  it("tells Safari its tick is under a tap, and nobody else", () => {
-    expect(notes.tick).toMatch(/tick when you tap/i);
-    expect(notes.haptics).not.toMatch(/tick/i);
-    expect(page).toMatch(/note=\{tapOnly \? TICK_NOTE : HAPTICS_NOTE\}/);
-    expect(page).toMatch(/note=\{SOUND_NOTE\}/);
+  it("Haptics is offered only where this phone can make one", () => {
+    expect(page).toMatch(/setCanBuzz\(hapticsHere\(\)\)/);
+    expect(page).toMatch(/\{canBuzz \? \(\s*<Toggle\s*label="Haptics"/);
   });
 });
 

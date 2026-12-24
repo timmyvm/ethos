@@ -19,22 +19,22 @@ import { stripProseDashes } from "./coach";
 import { z } from "./zod";
 import type { ColdTopic } from "./cold-topics";
 
-export const AccuracyClaimSchema = z.object({
+const AccuracyClaimSchema = z.object({
   quote: z.string().min(4).max(300),
   verdict: z.enum(["supported", "contradicted", "unverifiable"]),
   hedged: z.boolean(),
   why: z.string().min(4).max(200),
+  /** Which of topic.truth it is about, so their own words can stand beside the point. Missing from a check made before this was asked for. */
+  point: z.number().int().nullish(),
 });
 
-export type AccuracyClaim = z.infer<typeof AccuracyClaimSchema>;
-
-export const AccuracyReportSchema = z.object({
+const AccuracyReportSchema = z.object({
   claims: z.array(AccuracyClaimSchema).max(12),
   /** Indices into topic.truth the speaker actually covered. */
   covered: z.array(z.number().int().min(0)).max(12),
 });
 
-export type AccuracyReport = z.infer<typeof AccuracyReportSchema>;
+type AccuracyReport = z.infer<typeof AccuracyReportSchema>;
 
 export interface AccuracyResult extends AccuracyReport {
   /** 0–100. Coverage of the ground truth, minus confident wrong claims. */
@@ -76,8 +76,13 @@ const JSON_SCHEMA = {
             description:
               "One short clause: which ground-truth point settles it. Coach register, no hype.",
           },
+          point: {
+            type: "integer",
+            description:
+              "Zero-based index of the ONE ground-truth point this claim conveys or gets wrong. -1 when it is about none of them.",
+          },
         },
-        required: ["quote", "verdict", "hedged", "why"],
+        required: ["quote", "verdict", "hedged", "why", "point"],
         additionalProperties: false,
       },
     },
@@ -100,6 +105,7 @@ Rules:
 - Quote every claim VERBATIM from the transcript. Speech is messy, so keep the mess. A cleaned-up quote is a failed extraction.
 - Judge only against the ground truth provided. If the ground truth doesn't settle it, the verdict is "unverifiable", not "contradicted".
 - "hedged" is about the speaker's own framing, not your confidence.
+- "point" ties a claim to the one ground-truth point it is about. Every point you list as covered has at least one supported claim tied to it: the speaker is shown those words as what covered it.
 - Do not score, praise or coach. Extract and mark. The score is computed elsewhere.`;
 
 /** Loose containment check — speech transcripts vary in punctuation. */
@@ -146,7 +152,12 @@ export function scoreAccuracy(
     ...report,
     // The verdict's reason is the model's copy, so it loses its prose
     // dashes (COPY-RULES); the quote is the speaker's and stays as said.
-    claims: report.claims.map((c) => ({ ...c, why: stripProseDashes(c.why) })),
+    // A place that is none of the topic's points is no place.
+    claims: report.claims.map((c) => ({
+      ...c,
+      why: stripProseDashes(c.why),
+      point: typeof c.point === "number" && topic.truth[c.point] !== undefined ? c.point : null,
+    })),
     covered,
     score,
     coverage: Math.round(coverage * 100) / 100,

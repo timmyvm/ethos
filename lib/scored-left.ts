@@ -1,14 +1,11 @@
 import { DAILY_GRANT } from "./metering";
+import { phoneStore } from "./store";
 
 /**
- * Today's scored recordings, as this phone last heard them (the reel's
- * honest wins, build 5). A free account gets DAILY_GRANT scored
+ * Today's scored recordings, as this phone last heard them. A free account gets DAILY_GRANT scored
  * recordings a day (#514); a fourth take is measured in full and has no
- * Ethos score, and until now the recorder only said so afterwards. Every
- * reply's count is kept, and the meter under Record says the day's used
- * before the next take (components/ui/Allowance.tsx, "1 of 3 scored
- * today"; the premium-states plan, S1), the way Hostile Q&A says "3 free
- * today" before its take (#478).
+ * Ethos score. Every reply's count is kept, so the recorder can say how many
+ * are left before the next one ("2 scored left today").
  *
  * It is said only when this phone is sure: a reply from the meter itself
  * (a read that came off the stored allowance and stayed spent, or a take
@@ -20,7 +17,7 @@ import { DAILY_GRANT } from "./metering";
  * wrapped: a phone that will not store says nothing.
  */
 
-/** This phone's copy: `{ uid, day, left }`. Signing out forgets it (lib/auth.ts). */
+/** This phone's copy: `{ uid, day, left }`. Signing out takes it (lib/what-is-kept.ts). */
 export const SCORED_LEFT_KEY = "ethos.scored.left";
 
 export interface ScoredLeft {
@@ -70,16 +67,14 @@ export function keepScoredLeft(p: { uid: string | null | undefined; at: Date; ju
   const left = leftFromReply(p.judged);
   if (!p.uid || left === null || Number.isNaN(p.at.getTime())) return null;
   const entry: ScoredLeft = { uid: p.uid, day: localDayKey(p.at), left };
-  try {
-    localStorage.setItem(SCORED_LEFT_KEY, JSON.stringify(entry));
-  } catch {}
+  phoneStore.setItem(SCORED_LEFT_KEY, JSON.stringify(entry));
   return entry;
 }
 
 /** This phone's copy, or null when there is none or it cannot be read. */
 export function readScoredLeft(): ScoredLeft | null {
   try {
-    const raw = localStorage.getItem(SCORED_LEFT_KEY);
+    const raw = phoneStore.getItem(SCORED_LEFT_KEY);
     if (!raw) return null;
     const p = JSON.parse(raw) as Partial<ScoredLeft>;
     if (typeof p.uid !== "string" || !p.uid) return null;
@@ -121,7 +116,7 @@ export function usedFromRows(rows: readonly { created_at: string; ethos_index: n
  * The meter under Record: today's scored recordings used, from the last
  * reply for this account and local day, else from the screen's own read,
  * never past the grant. Whether it shows (a free plan, read; not the
- * ready screen) is the screen's call (lib/rep-screen.ts underRecord).
+ * ready screen) is the screen's call (app/rep/page.tsx).
  */
 export function scoredUsedToday(p: {
   entry: ScoredLeft | null;
@@ -132,11 +127,4 @@ export function scoredUsedToday(p: {
   const copy = usedFromCopy(p.entry, p);
   if (copy !== null) return copy;
   return p.rows ? usedFromRows(p.rows, p.now) : null;
-}
-
-/** Signing out: the next account on this phone is someone else's. */
-export function forgetScoredLeft() {
-  try {
-    localStorage.removeItem(SCORED_LEFT_KEY);
-  } catch {}
 }

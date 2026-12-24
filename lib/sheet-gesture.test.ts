@@ -288,34 +288,38 @@ describe("Overlay drives a swipe on scrolled content through the hand-off", () =
 });
 
 /*
- * The stair holds its own scrub (notes1, round 3). Overlay leaves a
- * sideways move on it to the stair; once a finger's move there leans
- * sideways the stair refuses the browser's pan itself, so a scrub that
+ * The price line holds its own scrub (notes1, round 3). Overlay leaves a
+ * sideways move on it to the line; once a finger's move there leans
+ * sideways the line refuses the browser's pan itself, so a scrub that
  * drifts up or down on its way across never turns into a scroll that
  * cancels it.
  */
-describe("the stair refuses the browser's pan while a finger scrubs it", () => {
-  const src = readFileSync("components/premium/Stair.tsx", "utf8");
+describe("the price line refuses the browser's pan while a finger scrubs it", () => {
+  const src = readFileSync("components/premium/PriceLine.tsx", "utf8");
   it("listens to touchmove with passive: false", () => {
     expect(src).toMatch(/addEventListener\(\s*"touchmove"[\s\S]{0,80}passive:\s*false/);
   });
   it("says it owns sideways moves, the way Overlay asks, only where it scrubs", () => {
     const css = readFileSync("app/globals.css", "utf8");
-    expect(css).toMatch(/\.stair\[data-mode="slider"\] \{[^}]*touch-action: pan-y;/);
+    expect(css).toMatch(/\.months\[role="slider"\] \{[^}]*touch-action: pan-y;/);
     /*
-     * A picture or a stage (the manage sheet, the price drop) does nothing
-     * sideways: claiming sideways moves there kept an arcing swipe off the
-     * manage sheet's stair from closing it.
+     * A picture (your plan, the price drop) does nothing sideways: claiming
+     * sideways moves there kept an arcing swipe off it from closing the sheet.
      */
-    const plain = css.slice(css.indexOf("\n.stair {"), css.indexOf("}", css.indexOf("\n.stair {")));
+    const plain = css.slice(css.indexOf("\n.months {"), css.indexOf("}", css.indexOf("\n.months {")));
+    expect(plain.length).toBeGreaterThan(20);
     expect(plain).not.toMatch(/touch-action/);
   });
 });
 
-describe("the stair hands a vertical touch to the sheet", () => {
-  const src = readFileSync("components/premium/Stair.tsx", "utf8");
+describe("the price line hands a vertical touch to the sheet", () => {
+  const src = readFileSync("components/premium/PriceLine.tsx", "utf8");
   it("stops a press from reaching the sheet only for a mouse or a pen", () => {
-    expect(src).toMatch(/if \(e\.pointerType !== "touch"\) e\.stopPropagation\(\)/);
+    expect(src).toMatch(/const touch = e\.pointerType === "touch";/);
+    expect(src).toMatch(/if \(!touch\) e\.stopPropagation\(\)/);
+  });
+  it("chooses nothing for a finger that goes up or down first: that is the sheet's", () => {
+    expect(src).toMatch(/if \(y >= x\) return done\(\);/);
   });
 });
 

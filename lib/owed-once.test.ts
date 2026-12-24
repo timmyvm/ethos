@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { resetAudioSessionForTests, setAudioSession } from "./audio-session";
 import { resetHapticsForTests } from "./haptics";
 import {
   BADGES_SEEN,
   canDeliver,
   canFeel,
+  deviceStore,
   LEVEL_HEARD,
   TRAIT_HEARD,
   badgesOwed,
@@ -33,7 +34,7 @@ describe("owed once: an empty store produces no cue (plan.md section 4)", () => 
   it("the account's level seeds silently", () => {
     const s = store();
     expect(owedLevelFrom(7, s)).toBeNull();
-    expect(claimLevel(7, true, s)).toBe(false);
+    expect(claimLevel(7, s)).toBe(false);
     expect(value(s, LEVEL_HEARD)).toBe(7);
   });
 
@@ -70,7 +71,7 @@ describe("owed once: an empty store produces no cue (plan.md section 4)", () => 
       },
     };
     expect(owedLevelFrom(4, broken)).toBeNull();
-    expect(claimLevel(4, true, broken)).toBe(false);
+    expect(claimLevel(4, broken)).toBe(false);
     expect(owedBadge(["first"], broken)).toBeNull();
     expect(claimBadge("first", ["first"], true, broken)).toBe(false);
     expect(() => seedTraits({ pause: 0.3 }, broken)).not.toThrow();
@@ -83,16 +84,16 @@ describe("the account's level", () => {
     const s = store({ [LEVEL_HEARD]: 6 });
     expect(levelOwed(7, 6)).toBe("play");
     expect(owedLevelFrom(7, s)).toBe(6);
-    expect(claimLevel(7, true, s)).toBe(true);
+    expect(claimLevel(7, s)).toBe(true);
     expect(owedLevelFrom(7, s)).toBeNull();
-    expect(claimLevel(7, true, s)).toBe(false);
+    expect(claimLevel(7, s)).toBe(false);
   });
 
-  it("stays owed while nothing could land, and plays once something can", () => {
+  /* It was one digit going bold, on a phone that could sound it or be felt. Now it is a sheet, and is seen on any. */
+  it("is owed to a phone with everything switched off too, because its sheet is seen", () => {
+    expect(canDeliver()).toBe(false);
     const s = store({ [LEVEL_HEARD]: 6 });
-    expect(claimLevel(7, false, s)).toBe(false);
-    expect(owedLevelFrom(7, s)).toBe(6);
-    expect(claimLevel(7, true, s)).toBe(true);
+    expect(claimLevel(7, s)).toBe(true);
   });
 
   it("is quiet on the same level, and keeps a lower one silently", () => {
@@ -100,7 +101,7 @@ describe("the account's level", () => {
     const s = store({ [LEVEL_HEARD]: 9 });
     expect(owedLevelFrom(3, s)).toBeNull();
     expect(value(s, LEVEL_HEARD)).toBe(3);
-    expect(claimLevel(4, true, s)).toBe(true);
+    expect(claimLevel(4, s)).toBe(true);
   });
 
   it("plays nothing for a level not yet read", () => {
@@ -198,5 +199,39 @@ describe("a moment is not delivered over a take of the person's own (the say tes
     line.ended = true;
     expect(canFeel()).toBe(true);
     expect(canDeliver()).toBe(true);
+  });
+});
+
+describe("what this phone has heard is one account's", () => {
+  const kept = new Map<string, string>();
+  const signedIn = (id: string) => kept.set("sb-look-auth-token", JSON.stringify({ user: { id } }));
+  beforeEach(() => {
+    kept.clear();
+    vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://look.supabase.co");
+    vi.stubGlobal("localStorage", { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => void kept.set(k, v) });
+  });
+  afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
+
+  it("so somebody who signs in here is not told of a level they reached long ago", () => {
+    signedIn("a-guest");
+    expect(owedLevelFrom(1, deviceStore)).toBeNull();
+    signedIn("a-regular");
+    expect(owedLevelFrom(9, deviceStore)).toBeNull();
+    expect(claimLevel(9, deviceStore)).toBe(false);
+    /* and is told of the next one */
+    expect(owedLevelFrom(10, deviceStore)).toBe(9);
+    expect(claimLevel(10, deviceStore)).toBe(true);
+  });
+
+  it("and what was written down before it said whose it was is taken for theirs", () => {
+    signedIn("me");
+    kept.set(LEVEL_HEARD, "6");
+    kept.set(BADGES_SEEN, JSON.stringify(["first"]));
+    expect(owedLevelFrom(7, deviceStore)).toBe(6);
+    expect(owedBadge(["first", "minute"], deviceStore)).toBe("minute");
+    expect(claimBadge("minute", ["first", "minute"], true, deviceStore)).toBe(true);
+    expect(JSON.parse(kept.get(BADGES_SEEN)!)).toEqual({ uid: "me", value: ["first", "minute"] });
+    signedIn("somebody-else");
+    expect(owedBadge(["first", "minute", "week"], deviceStore)).toBeNull();
   });
 });

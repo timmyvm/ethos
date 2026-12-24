@@ -7,7 +7,7 @@ import { SPRING, project, rubberband } from "@/lib/spring";
  * the sheet's own drag (down, from anywhere, at any angle, the way an iOS
  * sheet follows a thumb's arc), the content's scroll (up, into content
  * that has more below), or a sideways gesture that belongs to a control
- * that owns sideways moves (the paywall's stair, which says so with
+ * that owns sideways moves (the Premium sheet's price line, which says so with
  * `touch-action: pan-y`).
  *
  * Two questions per move. Overlay's touchmove asks `sheetHoldsTouch`
@@ -24,13 +24,13 @@ import { SPRING, project, rubberband } from "@/lib/spring";
 /** Ten pixels of intent before the sheet moves (apple-design §10). */
 export const SHEET_SLOP_PX = 10;
 
-export type SheetClaim = "sheet" | "content" | "undecided";
+type SheetClaim = "sheet" | "content" | "undecided";
 
 /**
  * `dx`, `dy`: how far the finger is from where it went down (down is
  * positive). `scrolls`: something under the finger has content to
  * scroll. `slop`: how far it must go before this answers. `sideways`:
- * something under the finger owns sideways moves (the stair's scrub, a
+ * something under the finger owns sideways moves (a slider's scrub, a
  * row that scrolls sideways).
  */
 export function sheetClaim(
@@ -43,7 +43,7 @@ export function sheetClaim(
   const ax = Math.abs(dx);
   const ay = Math.abs(dy);
   if (Math.max(ax, ay) < slop) return "undecided";
-  // Sideways on a control that owns it (the stair's scrub), never the sheet's.
+  // Sideways on a control that owns it (a slider's scrub), never the sheet's.
   if (sideways && ax > ay) return "content";
   // Up into content with more below is a scroll, at any angle.
   if (dy < 0 && scrolls) return "content";
@@ -60,7 +60,7 @@ export function sheetClaim(
  * iOS Safari settles whether a touch scrolls on its first touchmove, and
  * one it lets through stays a scroll (or a rubber band at the top) for
  * the rest of the touch. Holding a move decides nothing else: the
- * pointer still reaches the sheet and the stair, and `sheetClaim` still
+ * pointer still reaches the sheet and a slider, and `sheetClaim` still
  * says whose the finger is at the slop.
  *
  * That first move comes a pixel or three in, and a finger's contact
@@ -68,7 +68,7 @@ export function sheetClaim(
  * says nothing about the swipe (notes1, round 3): a swipe down that
  * read (2, 1) was left to the browser, which panned the page and
  * cancelled the pointer. Only a control that owns sideways moves makes
- * sideways mean something, and it holds its own (the stair).
+ * sideways mean something, and it holds its own (a slider).
  */
 export function sheetHoldsTouch(dx: number, dy: number, scrolls: boolean, sideways = false): boolean {
   const ax = Math.abs(dx);
@@ -139,7 +139,7 @@ export function sheetDismisses({
  * control under it that owns sideways moves, for now ("sideways"), or
  * not yet said ("undecided").
  */
-export type ScrolledTouch = "sheet" | "browser" | "sideways" | "undecided";
+type ScrolledTouch = "sheet" | "browser" | "sideways" | "undecided";
 
 /** A pointer reading closer than this to the press has no direction yet. */
 const HANDOFF_READ_PX = 3;
@@ -154,7 +154,7 @@ const HANDOFF_READ_PX = 3;
  * pixel or three in, so a thumb's swipe down that arcs can read (1, 0)
  * first and a press that settles (0, 0); the hand-off drives the content
  * both ways, so taking a reading with no direction costs nothing. A
- * sideways move on a control that owns sideways moves (the stair) is the
+ * sideways move on a control that owns sideways moves (a slider) is the
  * control's for now, scrolled or not; the slop decides whether it scrubs.
  * A pointermove (`touchmove` false) can come first, closer in: within a
  * few pixels of the press it says nothing, and the touchmove answers.
@@ -179,7 +179,7 @@ export function sheetTakesScrolledTouch(
  * browser's scroll, which at the top only rubber-bands the content, so a
  * swipe down that arcs, read (1, 0) first, never moved the sheet. Taken
  * ("sheet"), the hand-off drives it from scroll 0: up scrolls the
- * content, down pulls the sheet. A first move the stair held (sideways
+ * content, down pulls the sheet. A first move a slider held (sideways
  * on it) has already turned the browser's scroll off for the touch, so
  * it waits on the slop ("sideways"): a scrub, or the hand-off's. Null:
  * down is the sheet's own drag, and up the browser's scroll, as before.

@@ -13,8 +13,8 @@
  * guest's session has its own id, so a guest can keep a photo too, and
  * it goes with the account (app/api/account).
  *
- * Until the bucket's migration is applied, GET answers none (the card
- * draws the initial), POST answers 503 and DELETE has nothing to take.
+ * Until the bucket's migration is applied, GET answers none (their
+ * initial is drawn), POST answers 503 and DELETE has nothing to take.
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -41,7 +41,7 @@ async function caller(req: NextRequest) {
 }
 
 const expired = () => json({ error: AVATAR_COPY.expired }, 401);
-const unconfigured = () => json({ error: "Accounts aren't configured on this server." }, 503);
+const unconfigured = () => json({ error: "Accounts aren’t configured on this server." }, 503);
 
 export async function GET(req: NextRequest) {
   const user = await caller(req);
@@ -52,7 +52,7 @@ export async function GET(req: NextRequest) {
   if ("none" in read) return json({ none: true }, 404);
   if ("failed" in read) {
     console.error("avatar: read failed", read.failed);
-    return json({ error: "Your photo didn't load." }, 502);
+    return json({ error: "Your photo didn’t load." }, 502);
   }
   return json({ url: read.url });
 }

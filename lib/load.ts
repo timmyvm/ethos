@@ -1,13 +1,8 @@
 /**
  * Reads that are allowed to fail out loud.
  *
- * Checkpoint 1 booted the app against an unreachable backend and watched
- * `/you` shimmer forever: the skeletons were correct (never show a number
- * that isn't true) and the fetches simply never came back, so the honest
- * placeholder became a permanent one. A skeleton is a promise that
- * something is coming; when nothing is, it has to end.
- *
- * So every page-level read goes through `readable()`, which does two
+ * A skeleton is a promise that something is coming; when nothing is, it has
+ * to end. Every page-level read goes through `readable()`, which does two
  * things and nothing else: it puts a ceiling on the wait, and it turns a
  * rejection into a value the render can branch on. What the user sees
  * after that is `<ErrorState>`'s job.
@@ -61,19 +56,20 @@ export async function readable<T>(
 /**
  * The one line every failed read says, tuned by whether the device
  * thinks it has a connection at all. Kept here so five screens can't
- * drift into five different apologies.
+ * drift into five different apologies. `safe` is what somebody would
+ * worry about on that screen: their coins, in the Shop.
  */
-export function readFailure(subject: string): { title: string; body: string } {
+export function readFailure(subject: string, safe = "recordings"): { title: string; body: string } {
   const offline =
     typeof navigator !== "undefined" && navigator.onLine === false;
   return offline
     ? {
-        title: `${subject} needs a connection`,
-        body: "You're offline. It loads when you're back.",
+        title: `${subject} ${/s$/.test(subject) ? "need" : "needs"} a connection`,
+        body: "You’re offline. It loads when you’re back.",
       }
     : {
-        title: `${subject} didn't load`,
-        body: "The server didn't answer. Your recordings are safe.",
+        title: `${subject} didn’t load`,
+        body: `The server didn’t answer. Your ${safe} are safe.`,
       };
 }
 

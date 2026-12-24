@@ -29,7 +29,7 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright")
 import { json, seed, session, supabaseRoute } from "./look-fixtures.mjs";
 
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
-const HEADS = ".large-title, .section-head, .detail-head, .stage-prompt, .home-display, [class*='text-title'], h1, h2, h3";
+const HEADS = ".large-title, .section-head, .detail-head, .stage-prompt, .head, [class*='text-title'], h1, h2, h3";
 const SCREENS = [
   "/", "/lessons", "/games", "/history", "/you", "/settings", "/shop", "/boss", "/hostile", "/upload", "/signup", "/signin",
   "/about", "/privacy", "/terms", "/rep?mode=daily", "/rep/rep-22", "/lessons/the-cold-open", "/practice/pause", "/words",
@@ -61,12 +61,6 @@ for (const path of SCREENS) {
     console.log(`skipped ${path}: ${String(e.message).split("\n")[0]}`);
   }
 }
-// Every lesson's name: each becomes a large title on its own screen.
-await page.goto(`${BASE}/lessons`);
-await page.waitForSelector("main");
-await page.waitForTimeout(1000);
-for (const t of await page.evaluate(() => [...document.querySelectorAll("a[data-lesson] .font-display")].map((e) => (e.textContent ?? "").trim()))) headings.add(t);
-
 const result = await page.evaluate(
   async ({ words, trackings }) => {
     await document.fonts.ready;

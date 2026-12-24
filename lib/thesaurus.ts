@@ -109,10 +109,6 @@ export const STOPWORDS: ReadonlySet<string> = new Set([
   "shouldn't", "haven't", "hasn't", "let's", "what's",
 ]);
 
-export function isStopword(word: string): boolean {
-  return STOPWORDS.has(wordKey(word));
-}
-
 /**
  * The one sentence a filler's sheet says under "Pause instead.", by the
  * label the engine counted it as (lib/metrics.ts fillerSpans).

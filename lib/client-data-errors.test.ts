@@ -40,9 +40,9 @@ beforeEach(() => {
 
 describe("a read that failed is not an empty one", () => {
   const cases: [string, string, () => Promise<unknown>][] = [
-    ["fetchCoinLedger", "coin_ledger", () => cd.fetchCoinLedger()],
+    ["fetchWholeLedger", "coin_ledger", () => cd.fetchWholeLedger()],
     ["fetchXp", "xp_events", () => cd.fetchXp()],
-    ["fetchLexicon", "lexicon", () => cd.fetchLexicon()],
+    ["fetchAllLexicon", "lexicon", () => cd.fetchAllLexicon()],
     ["fetchFrozenDays", "streak_freezes", () => cd.fetchFrozenDays()],
     ["fetchStreakRow", "streaks", () => cd.fetchStreakRow()],
     ["purchasedFreezes", "coin_ledger", () => cd.purchasedFreezes()],

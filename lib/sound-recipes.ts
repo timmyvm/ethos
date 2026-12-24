@@ -12,13 +12,9 @@
  * drew stays where it was: a sound means something was earned, so a take
  * with no star is silent and nothing ever plays on a loss.
  *
- * The YAY wave (plan.md, sections 1 and 5) set the palette this file
- * holds: 23 sounds on one loudness ladder, rendered through the real
- * master and measured. Three rules came with it:
- *  - a coin sounds only where the ledger credits a coin, one ping a coin
- *    (`coin`, `comeback`, `coinCues`). Three stars resolve on a chord
- *    (`three`) with no coin in it; the payout's sixteen coins are gone;
- *  - the glance climbs: the stars sit under their tier because they always
+ * They sit on one loudness ladder, rendered through the real master and
+ * measured, and two rules hold them there:
+ *  - the score climbs: the stars sit under their tier because they always
  *    arrive as a cluster, and every big or huge top moment lands over them;
  *  - every sound has a hit, and the hit is where its frame and its haptic
  *    land (`SOUND_HITS`).
@@ -38,9 +34,9 @@
  */
 
 /** A note's tone colour: partials as ratios of the fundamental. */
-export type Voice = "mallet" | "bell" | "glass" | "coin" | "brass" | "pad" | "tick" | "sweep" | "strike";
+export type Voice = "mallet" | "bell" | "glass" | "brass" | "pad" | "tick" | "sweep" | "strike";
 
-export type Partial = {
+type Partial = {
   /** Frequency as a multiple of the note's. */
   ratio: number;
   /** Level against the fundamental. */
@@ -73,14 +69,6 @@ export const VOICES: Record<Voice, readonly Partial[]> = {
     { ratio: 3, gain: 0.24, wave: "sine", decay: 0.55, detune: 3 },
     { ratio: 4.2, gain: 0.13, wave: "sine", decay: 0.35 },
     { ratio: 5.4, gain: 0.06, wave: "sine", decay: 0.22 },
-  ],
-  /** A coin: a bright ping, every harmonic, gone in a breath. Only where a coin is credited. */
-  coin: [
-    { ratio: 1, gain: 1, wave: "sine", decay: 1 },
-    { ratio: 2, gain: 0.5, wave: "sine", decay: 0.7 },
-    { ratio: 3, gain: 0.3, wave: "sine", decay: 0.5 },
-    { ratio: 4, gain: 0.16, wave: "sine", decay: 0.35 },
-    { ratio: 5, gain: 0.08, wave: "sine", decay: 0.25 },
   ],
   /** Two saws a few cents apart under a closing filter: a brass section's stab. */
   brass: [
@@ -141,7 +129,7 @@ export type Note = {
   env?: "reverse";
 };
 
-/** Filtered noise: the flame catching, the shimmer over a landing. */
+/** Filtered noise: the breath a streak starts on, the shimmer over a landing. */
 export type Hiss = {
   at: number;
   /** Seconds, attack included. */
@@ -159,17 +147,17 @@ export type SampleId = "air";
 
 /**
  * A sample laid under a recipe: `air` on the huge tier. It plays through
- * the recipe's own bus (so the recipe's gain and the per-glance gain move
+ * the recipe's own bus (so the recipe's gain and the per-score gain move
  * it with the notes) at `gainDb` under it, with no room send. A layer
  * whose buffer is not decoded yet is skipped, never waited for: the
  * recipe's own shimmer is the floor.
  */
-export type Layer = {
+type Layer = {
   sample: SampleId;
   /** Seconds from the sound's start: 10 ms before the land it brightens. */
   at: number;
   gainDb: number;
-  /** Cents, set by `varyRecipe` from the glance's transposition (the buffer source's `detune`). */
+  /** Cents, set by `varyRecipe` from the score's transposition (the buffer source's `detune`). */
   cents?: number;
 };
 
@@ -209,20 +197,14 @@ export type SoundId =
   | "star-1"
   | "star-2"
   | "star-3"
-  | "line"
   | "three"
   | "round"
-  | "record"
   | "best"
   | "lesson"
   | "level"
   | "boss"
   | "mastered"
-  | "coin"
-  | "comeback"
   | "ding"
-  | "close"
-  | "pact"
   | "streak"
   | "streak-best"
   | "streak-milestone"
@@ -238,19 +220,13 @@ export const PITCH = {
   A4: 440.0,
   B4: 493.88,
   D5: 587.33,
-  E5: 659.26,
   "F#5": 739.99,
-  G5: 783.99,
   A5: 880.0,
-  B5: 987.77,
   D6: 1174.66,
-  E6: 1318.51,
   "F#6": 1479.98,
   G6: 1567.98,
   A6: 1760.0,
-  B6: 1975.53,
   D7: 2349.32,
-  E7: 2637.02,
   "F#7": 2959.96,
 } as const;
 
@@ -285,21 +261,12 @@ const chord = (voice: Voice, freqs: number[], at: number, peak: number, decay: n
 
 const SHIMMER = (at: number, dur: number, peak: number): Hiss => ({ at, dur, peak, from: 6500, to: 8500, q: 1.1, attack: 0.08 });
 
-/**
- * Two glass pings on chord tones, -10 dB under the landing: the tail a
- * coin cascade used to be, with no coin in it (no coin was paid).
- */
+/** Two glass pings on chord tones, -10 dB under the landing: its tail. */
 const PINGS = (at: number, landPeak: number): Note[] => [
   note("glass", PITCH.A6, at, landPeak * 0.316, 0.15),
   note("glass", PITCH.D7, at + 0.04, landPeak * 0.25, 0.15),
 ];
 
-/** The gap between two credited coins' pings, and between a comeback's three. */
-export const COIN_STEP_MS = 120;
-/** One coin: the kit's coin grammar, the note then its fourth 42 ms on, the second the louder. */
-const COIN = (at: number, peak: number): Note[] => [note("coin", PITCH.A6, at, peak * 0.7, 0.06), note("coin", PITCH.D7, at + 0.042, peak, 0.22)];
-
-/** The streak's figures: the chime #139 calibrated, its landing note the count's roll (#226). */
 const STREAK_FIGURE = [
   { freq: PITCH.D5, at: 0, peak: 0.28, decay: 0.25 },
   { freq: PITCH["F#5"], at: 0.09, peak: 0.3, decay: 0.25 },
@@ -316,13 +283,13 @@ const MILESTONE_FIGURE = [
   { freq: PITCH.D7, at: 0.39, peak: 0.34, decay: 0.75 },
 ];
 
-/** The flame catches first; the chime comes in over it. */
+/** The breath comes first; the chime comes in over it. */
 const STREAK_LEAD_S = 0.06;
 
 /**
- * Where each streak sound lands, in seconds from its start: the count
- * rolls on it (lib/streak-moment.ts `momentTimeline`), as it did on the
- * chime's landing note (#226). One length for every tier from 7 up.
+ * Where each streak sound lands, in seconds from its start: the stripe
+ * comes out on it (lib/streak-moment.ts `stripeClock`). One length for
+ * every tier from 7 up.
  */
 export const STREAK_LAND_S = {
   daily: STREAK_LEAD_S + STREAK_FIGURE[STREAK_FIGURE.length - 1].at,
@@ -335,13 +302,13 @@ export const STREAK_LAND_S = {
  * tick, which sat 17 dB under the window a tick is heard in (plan.md
  * section 1: -26.0 LUFS-M, solo, through the master).
  */
-export const TICK_SCALE = [1760.0, 1975.53, 2217.46, 2349.32, 2637.02, 2959.96] as const;
+const TICK_SCALE = [1760.0, 1975.53, 2217.46, 2349.32, 2637.02, 2959.96] as const;
 export function tickRecipe(step = 0): Recipe {
   const freq = TICK_SCALE[Math.max(0, Math.min(TICK_SCALE.length - 1, Math.floor(step)))];
   return { gain: 3.542, wet: 0.04, notes: [note("tick", freq, 0, 0.2, 0.035, { attack: 0.001 })], hiss: [] };
 }
 
-/** The flame catching: a breath of noise swept up, three sparks in it. */
+/** What a streak starts on: a breath of noise swept up, three sparks in it. */
 const IGNITE: Hiss[] = [
   { at: 0, dur: 0.42, peak: 0.16, from: 380, to: 2600, q: 0.8, attack: 0.07 },
   { at: 0.05, dur: 0.03, peak: 0.06, from: 3600, to: 3600, q: 5, attack: 0.002 },
@@ -357,8 +324,7 @@ export type StreakTier = "daily" | "best" | "milestone" | "century" | "year";
  * (#139, #226); a best run doubles its landing on glass; from 7 up the
  * figure is a seven-note run to D7 with a chord and two pings (a new
  * shape, not just louder); 50, 100 and 200 add `air` at the roll; a year
- * adds brass on the roll. No coin in any of them: the day's coin is heard
- * where its number is shown, on the glance's header.
+ * adds brass on the roll.
  */
 function streak(tier: StreakTier, gain: number): Recipe {
   const big = tier !== "daily" && tier !== "best";
@@ -366,7 +332,7 @@ function streak(tier: StreakTier, gain: number): Recipe {
   const land = big ? STREAK_LAND_S.milestone : STREAK_LAND_S.daily;
   const notes: Note[] = [
     ...figure.map((n) => note("mallet", n.freq, STREAK_LEAD_S + n.at, n.peak, n.decay)),
-    /* The odometer's two clicks: the place turning, and settling. */
+    /* Two clicks on the count: the number turning, and settling. */
     note("tick", TICK_SCALE[3], land, 0.12, 0.035, { attack: 0.001 }),
     note("tick", TICK_SCALE[4], land + 0.2, 0.1, 0.035, { attack: 0.001 }),
   ];
@@ -403,7 +369,7 @@ export const RECIPES: Record<Exclude<SoundId, "tick">, Recipe> = {
     notes: [note("bell", PITCH["F#5"], 0, 0.48, 0.6), note("mallet", PITCH.D5, 0, 0.14, 0.4), note("strike", PITCH["F#7"], 0, 0.29, 0.3)],
     hiss: [],
   },
-  /** Three stars: the fifth on glass, its octave, and two glass pings. No coin: none was paid. */
+  /** Three stars: the fifth on glass, its octave, and two glass pings. */
   "star-3": {
     gain: 0.792,
     wet: 0.24,
@@ -411,21 +377,8 @@ export const RECIPES: Record<Exclude<SoundId, "tick">, Recipe> = {
     hiss: [],
   },
   /**
-   * The turn (#537): the count passing your line. One new note, the
-   * sixth on glass with its fifth above, outside the stars' triad so it
-   * never sounds like a star, 2.5 dB under star 1, and only on a take
-   * that beat its line. It lands on the tonic when star 1 follows.
-   */
-  line: {
-    gain: 0.512,
-    wet: 0.2,
-    notes: [note("glass", PITCH.B5, 0, 0.42, 0.7), note("bell", PITCH.E6, 0.01, 0.1, 0.45)],
-    hiss: [],
-  },
-  /**
    * Three stars resolved: a D major chord (pad, brass, glass on top), two
-   * glass pings and a short shimmer, 0.46 s. It replaced the payout: no
-   * coin was paid for a third star, so no coin sounds (plan.md 0.2).
+   * glass pings and a short shimmer, 0.46 s.
    */
   three: {
     gain: 1.923,
@@ -444,13 +397,6 @@ export const RECIPES: Record<Exclude<SoundId, "tick">, Recipe> = {
     wet: 0.22,
     notes: [note("bell", PITCH.A5, 0, 0.3, 0.35), note("glass", PITCH.D6, 0.1, 0.34, 0.9), ...PINGS(0.18, 0.34)],
     hiss: [],
-  },
-  /** A trait record, a game's best round: the record's bells without best's swell. */
-  record: {
-    gain: 1.228,
-    wet: 0.24,
-    notes: [note("glass", PITCH.D6, 0, 0.3, 0.8), note("glass", PITCH.A6, 0.03, 0.18, 0.7), note("bell", PITCH["F#6"], 0.08, 0.14, 0.6)],
-    hiss: [SHIMMER(0, 0.5, 0.02)],
   },
   /**
    * A new best: a reversed glass D6 swelling +18 dB over 245 ms and cut
@@ -535,27 +481,9 @@ export const RECIPES: Record<Exclude<SoundId, "tick">, Recipe> = {
     hiss: [SHIMMER(0.25, 0.7, 0.02)],
     layers: [{ sample: "air", at: 0.245, gainDb: -6 }],
   },
-  /** One coin credited (the header's +1): A6, then D7 a fourth up, 42 ms on. */
-  coin: { gain: 1.969, wet: 0.12, notes: COIN(0, 0.22), hiss: [] },
-  /** A comeback: three coins credited (the header's +3), three identical pings 120 ms apart, counted. */
-  comeback: {
-    gain: 1.546,
-    wet: 0.12,
-    notes: [...COIN(0, 0.22), ...COIN(COIN_STEP_MS / 1000, 0.22), ...COIN((2 * COIN_STEP_MS) / 1000, 0.22)],
-    hiss: [],
-  },
-  /** A trait's ring rising, a badge landing, a better line said: one glass D6 with its octave. A ding, not a tune. */
+  /** A skill's reading risen, a badge landing, a better line said: one glass D6 with its octave. A ding, not a tune. */
   ding: { gain: 1.071, wet: 0.18, notes: [note("glass", PITCH.D6, 0, 0.3, 0.9), note("glass", PITCH.D7, 0, 0.075, 0.6)], hiss: [] },
-  /** A ring closing live: the sixth up to the tonic. */
-  close: { gain: 0.953, wet: 0.18, notes: [note("glass", PITCH.B5, 0, 0.26, 0.5), note("glass", PITCH.D6, 0.06, 0.3, 0.7)], hiss: [] },
-  /** The pact's promise: one soft D major landing, no brass, no pickups. A promise, nothing earned yet. */
-  pact: {
-    gain: 0.899,
-    wet: 0.22,
-    notes: [note("glass", PITCH.D6, 0, 0.26, 1.0), note("mallet", PITCH.D5, 0, 0.3, 0.6), ...chord("pad", [PITCH.D4, PITCH["F#4"], PITCH.A4], 0, 0.06, 0.9)],
-    hiss: [],
-  },
-  /** The flame catching, the chime climbing to the count's roll, the odometer's clicks. */
+  /** The breath, the chime climbing to the count's roll, the count's clicks. */
   streak: streak("daily", 1.696),
   /** A run longer than any before it: the daily figure, its landing doubled on glass. */
   "streak-best": streak("best", 1.427),
@@ -570,15 +498,9 @@ export const RECIPES: Record<Exclude<SoundId, "tick">, Recipe> = {
 /** Every sound id, in the ladder's order (quietest tier first). */
 export const SOUND_IDS: readonly SoundId[] = [
   "tick",
-  "line",
   "star-1",
-  "coin",
-  "close",
-  "pact",
   "star-2",
   "ding",
-  "comeback",
-  "record",
   "round",
   "star-3",
   "three",
@@ -612,19 +534,13 @@ export function recipeLength(r: Recipe): number {
 /* ------------------------------------------------------------------ */
 
 /** How big a win a sound says. The stars sit 3 dB under their tier: they always arrive as a cluster. */
-export type SoundTier = "count" | "small" | "medium" | "big" | "huge";
+type SoundTier = "count" | "small" | "medium" | "big" | "huge";
 
 export const SOUND_TIER: Record<SoundId, SoundTier> = {
   tick: "count",
-  line: "small",
   "star-1": "small",
-  coin: "small",
-  close: "small",
-  pact: "small",
   "star-2": "medium",
   ding: "medium",
-  comeback: "medium",
-  record: "medium",
   round: "medium",
   "star-3": "big",
   three: "big",
@@ -652,19 +568,13 @@ export const SOUND_TIER: Record<SoundId, SoundTier> = {
  * and its rules kept: the huge tier at -9.0 (the most the limiter holds
  * under -1 dBTP), the big tops at -9.6, the stars 3 dB and more under
  * their tiers so three of them in one window still leave the top moment
- * a dB to climb, the line 2.5 dB under star 1, the pact under three.
+ * a dB to climb.
  */
 export const LOUDNESS_TARGET: Record<SoundId, number> = {
   tick: -23.6,
-  line: -19.1,
   "star-1": -16.6,
-  coin: -15.1,
-  close: -14.6,
-  pact: -14.1,
   "star-2": -15.6,
   ding: -13.1,
-  comeback: -12.4,
-  record: -11.9,
   round: -11.4,
   "star-3": -14.1,
   three: -13.6,
@@ -695,20 +605,14 @@ export const SOUND_HITS: Record<SoundId, { hits: readonly number[]; land: number
   "star-1": { hits: [0], land: 0 },
   "star-2": { hits: [0], land: 0 },
   "star-3": { hits: [0, 0.09], land: 0 },
-  line: { hits: [0], land: 0 },
   three: { hits: [0], land: 0 },
   round: { hits: [0, 0.1], land: 0.1 },
-  record: { hits: [0, 0.08], land: 0 },
   best: { hits: [0.26, 0.34], land: 0.26 },
   lesson: { hits: [0, 0.11, 0.22], land: 0.22 },
   level: { hits: [0, 0.08, 0.16, 0.24], land: 0.24 },
   boss: { hits: [0, 0.24, 0.33], land: 0.24 },
   mastered: { hits: [0, 0.16, 0.255, 0.345], land: 0.255 },
-  coin: { hits: [0.042], land: 0.042 },
-  comeback: { hits: [0.042, 0.162, 0.282], land: 0.282 },
   ding: { hits: [0], land: 0 },
-  close: { hits: [0.06], land: 0.06 },
-  pact: { hits: [0], land: 0 },
   streak: { hits: [0.06, 0.15, 0.24, STREAK_LAND_S.daily, STREAK_LAND_S.daily + 0.2], land: STREAK_LAND_S.daily },
   "streak-best": { hits: [0.06, 0.15, 0.24, STREAK_LAND_S.daily, STREAK_LAND_S.daily + 0.2], land: STREAK_LAND_S.daily },
   "streak-milestone": { hits: [0.06, 0.19, 0.32, STREAK_LAND_S.milestone, STREAK_LAND_S.milestone + 0.08, STREAK_LAND_S.milestone + 0.2], land: STREAK_LAND_S.milestone },
@@ -736,39 +640,10 @@ export function landMs(c: Cue): number {
   return c.atMs + Math.round(SOUND_HITS[c.sound].land * 1000);
 }
 
-/** Every beat a cue has, ms from the moment's first frame (a comeback's three pings, a level's four bells). */
-export function hitsMs(c: Cue): number[] {
-  return SOUND_HITS[c.sound].hits.map((h) => c.atMs + Math.round(h * 1000));
-}
-
-/**
- * The last land of a moment's cues: Demos's line comes 240 ms after it,
- * a credited coin 300 ms after it. Null when nothing sounds.
- */
-export function lastLandMs(cues: readonly Cue[]): number | null {
-  return cues.length ? Math.max(...cues.map(landMs)) : null;
-}
-
-/** How many coin pings each coin sound holds: the number the header counts on them. */
-export const COIN_PINGS: { [S in SoundId]?: number } = { coin: 1, comeback: 3 };
-
-/**
- * The coins the ledger just credited, one ping a coin, 120 ms apart from
- * `atMs`: the header's "+N" counts on them. Three are the comeback's
- * sound (its haptic is the comeback's three taps); any other count is
- * that many single coins. Nothing for none. A coin sounds only here and
- * in the comeback: no other sound in the kit has the coin voice.
- */
-export function coinCues(n: number, atMs: number): Cue[] {
-  const count = Number.isFinite(n) ? Math.max(0, Math.floor(n)) : 0;
-  if (count === 3) return [{ sound: "comeback", atMs, slot: "coins" }];
-  return Array.from({ length: count }, (_, k) => ({ sound: "coin" as const, atMs: atMs + k * COIN_STEP_MS, slot: `coin-${k + 1}` }));
-}
-
 /** The days the streak changes shape: fixed and public, never drawn. */
-export const STREAK_MILESTONES = [7, 14, 30] as const;
-export const STREAK_CENTURIES = [50, 100, 200] as const;
-export const STREAK_YEAR = 365;
+const STREAK_MILESTONES = [7, 14, 30] as const;
+const STREAK_CENTURIES = [50, 100, 200] as const;
+const STREAK_YEAR = 365;
 
 /**
  * The streak's tier on the day its count lands on `to`. A year (365 and
@@ -795,172 +670,69 @@ export const STREAK_SOUND: Record<StreakTier, SoundId> = {
   year: "streak-year",
 };
 
-/** What a take won, as the glance knows it. */
+/**
+ * What a recording won, as the score knows it (lib/score-show.ts). A lesson, a level
+ * and a game mastered sound when its groove lands (components/result/Groove.tsx), and
+ * a saved phrase said sounds where it is said (components/result/Heard.tsx).
+ */
 export type GlanceWin = {
-  /** 0 to 3 (#504). 0 is a take with no real answer: silent. */
+  /** 0 to 3 (#504). 0 is a recording with no real answer: silent. */
   stars: number;
-  /** A lesson's last practice, its three practices done (`lessonDone`). */
-  lessonDone?: boolean;
-  /** A level reached: a trait's (#498) or a game's ladder rung (#419). */
-  level?: boolean;
-  /** A personal best (`personalBests`). */
+  /** The best Ethos number yet. */
   best?: boolean;
-  /** A trait's record broken, or a game's best round yet. */
-  record?: boolean;
-  /** A game round won (`roundReveal(...).win`). */
+  /** A game's round won (`roundReveal(...).win`). */
   roundWon?: boolean;
-  /**
-   * The week's boss, beaten: this boss's Ethos over your most recent
-   * earlier boss's, whenever it was, or the first boss ever with a star.
-   * A boss that did not beat the last one plays its stars only.
-   */
+  /** The week's boss, beaten: over the one before it, or every point of it covered (lib/boss-fight.ts). */
   boss?: boolean;
-  /** A game mastered (three days at level 3 with three stars). */
-  mastered?: boolean;
-  /** The take finished a unit's last lesson. */
-  unit?: boolean;
-  /** The day's first recording after a day without one: the header's +3 (`coinCues`). */
-  comeback?: boolean;
-  /**
-   * Say it better's proof token is on the glance (#509): a saved swap's
-   * better phrase said in this take. It plays `round` under every bigger
-   * moment.
-   */
-  proof?: boolean;
-  /** A first on the glance (#538, lib/firsts.ts): the round's sound, once, under every bigger moment. */
-  first?: boolean;
 };
 
-/** The glance's clock, from RepResult. */
+/** The clock the stars land on (lib/score-show.ts). */
 export type GlanceClock = {
   /** When the first star starts to land. */
   landAfter: number;
   /** Between two stars. */
   starStep: number;
-  /** One star's landing (`--duration-max`). */
+  /** How long one takes to get to its seat. */
   starMs: number;
-  /** Reduced motion: the stars stand still, so their sounds run from the first frame. */
-  reduced: boolean;
-  /** When the count passes your line (#537, lib/turn.ts), from the glance's first frame; null when it never does. */
-  crossAt?: number | null;
 };
 
 /** A star's stamp reaches 1.0 on its slot 110 ms in (scale 1.5 to 1.0, ease-in): its ding and its tap land there. */
 export const STAR_HIT_MS = 110;
-/** After `three`'s chord, the take's own moment comes in. The name is kept; it is now three's lead. */
+/** After `three`'s chord, before what else it won. */
 export const PAYOUT_LEAD_MS = 450;
 
 /**
- * The one sound that answers what the take won beyond its stars, the
- * rarest first: the boss beaten, a game mastered or a unit done, a
- * level, a lesson, a best, a record, then the hand won (a round, a swap
- * proved, a first), then a comeback. One, so two fanfares never talk over
- * each other. The haptic follows the same pick.
+ * The one sound for what a recording won beyond its stars, the rarest first. One,
+ * so two fanfares never talk over each other, and the haptic follows the same pick.
  */
 export function topMoment(win: GlanceWin): SoundId | null {
   if (win.stars <= 0) return null;
   if (win.boss) return "boss";
-  if (win.mastered || win.unit) return "mastered";
-  if (win.level) return "level";
-  if (win.lessonDone) return "lesson";
   if (win.best) return "best";
-  if (win.record) return "record";
-  if (win.proof || win.roundWon || win.first) return "round";
-  if (win.comeback) return "comeback";
-  return null;
+  return win.roundWon ? "round" : null;
 }
 
 /**
- * The glance's win with its proof (the #509 review): a swap proved claims
- * the take's top moment only once the take's other rewards are worked
- * out. A level-up and a best are read after the stored row lands, often
- * after the stars; a proof that took the top slot from the first frame
- * played the hand won there, and the level-up that landed a beat later
- * found its slot played (a slot never plays twice), so the bigger moment
- * went silent and Demos cheered the smaller one. Until the rewards are
- * in, the proof claims nothing; once they are, the slot goes to the
- * biggest, at its time or at once if that has passed (`CueRunner`).
- */
-export function withProof<W extends Omit<GlanceWin, "proof" | "stars">>(win: W, proved: boolean, rewardsIn: boolean): W & { proof: boolean } {
-  return { ...win, proof: proved && rewardsIn };
-}
-
-/**
- * The proof is the take's own moment (#509): it is on the glance and its
- * sound is the top one (nothing rarer owns the glance), so its sound
- * plays and Demos cheers as the token lands. Where a bigger moment owns
- * the glance the token still lands, quietly.
- */
-export function proofLeads(win: GlanceWin): boolean {
-  return !!win.proof && topMoment(win) === "round";
-}
-
-/**
- * The glance's sounds, on its clock: a ding as each star's stamp hits
- * (rising, the third the biggest), `three` once all three have, then the
- * take's biggest moment, 450 ms after `three` or at stars done. Nothing
- * for a take with no star: it won nothing, and a sound would say it had.
- *
- * A comeback plays here only when it is the top moment; otherwise its
- * coins, like the day's coin, come from `coinCues` at the glance's last
- * land + 300 ms, when the ledger has credited them.
+ * The score's sounds, on its clock: a ding as each star hits (rising, the third the
+ * biggest), `three` once all three have, then the biggest thing it won. Nothing for
+ * a recording with no star: it won nothing, and a sound would say it had.
  */
 export function glanceCues(win: GlanceWin, clock: GlanceClock): Cue[] {
   const stars = Math.max(0, Math.min(3, Math.round(win.stars)));
   if (stars === 0) return [];
-  const land = clock.reduced ? 0 : clock.landAfter;
   const out: Cue[] = [];
-  /* The turn's one note, as the count passes your line (#537). */
-  if (clock.crossAt != null) out.push({ sound: "line", atMs: clock.reduced ? 0 : clock.crossAt, slot: "line" });
   for (let k = 0; k < stars; k++) {
-    out.push({ sound: `star-${k + 1}` as SoundId, atMs: land + k * clock.starStep + STAR_HIT_MS, slot: `star-${k + 1}` });
+    out.push({ sound: `star-${k + 1}` as SoundId, atMs: clock.landAfter + k * clock.starStep + STAR_HIT_MS, slot: `star-${k + 1}` });
   }
-  const done = land + (stars - 1) * clock.starStep + clock.starMs;
+  const done = clock.landAfter + (stars - 1) * clock.starStep + clock.starMs;
   if (stars === 3) out.push({ sound: "three", atMs: done, slot: "three" });
   const top = topMoment(win);
   if (top) out.push({ sound: top, atMs: done + (stars === 3 ? PAYOUT_LEAD_MS : 0), slot: "top" });
   return out;
 }
 
-/** The shortest gap between two of a count's ticks. */
-export const TICK_GAP_MS = 75;
-
-/**
- * A count's ticks: one as the shown number passes a step, on CountUp's
- * ease-out (1 - (1 - t)^3), the last as it lands, at least 75 ms apart
- * (so at most `durationMs / 75` of them, and never more than `max`). A
- * step that would come inside 75 ms of the last tick, or of the landing,
- * stays silent. None for a count that does not climb.
- */
-export function countTicks(from: number, to: number, durationMs: number, max = 12): Cue[] {
-  const span = Math.floor(to) - Math.ceil(from);
-  if (!(to > from) || span < 0) return [];
-  const n = Math.max(1, Math.min(max, span + 1));
-  const times: number[] = [];
-  for (let k = 1; k <= n; k++) times.push(Math.round((1 - Math.cbrt(1 - k / n)) * durationMs));
-  const landing = times[times.length - 1];
-  const kept: number[] = [];
-  for (const t of times.slice(0, -1)) {
-    const prev = kept.length ? kept[kept.length - 1] : -Infinity;
-    if (t - prev >= TICK_GAP_MS && landing - t >= TICK_GAP_MS) kept.push(t);
-  }
-  kept.push(landing);
-  return kept.map((atMs, i) => ({ sound: "tick", atMs, slot: `tick-${i + 1}`, step: i }));
-}
-
-/**
- * Whether XP today's count is owed its ticks: only a number that went
- * up since this phone last heard it today. Opening You is not a win;
- * coming back to it with ten more XP is.
- */
-export function xpTicksOwed(today: number, day: string, heard: { day: string; xp: number } | null): boolean {
-  if (!(today > 0)) return false;
-  if (!heard || heard.day !== day) return true;
-  return today > heard.xp;
-}
-
 /** A Hostile round is won when the claim held: "Held the claim" at the Strong band (70, `STRONG_AT`). */
-export const HOSTILE_WIN_AT = 70;
+const HOSTILE_WIN_AT = 70;
 export function hostileWon(held: number | null | undefined): boolean {
   return typeof held === "number" && held >= HOSTILE_WIN_AT;
 }
@@ -970,27 +742,25 @@ export function hostileWon(held: number | null | undefined): boolean {
 /* ------------------------------------------------------------------ */
 
 /**
- * One glance's variation. Every cue in a glance shares one transposition
+ * One score's variation. Every cue in a score shares one transposition
  * (`cents`, `air` included through its buffer source's detune) and one
  * upper-partial balance (`bright`); each sound gets its own small gain
  * (`db`). Timing never varies.
  *
  * The limits were set by ear, through the master (scripts/sound-audition.mjs,
  * the corners): at the plan's 0.2 dB a sound and 8% balance, star 3 at its
- * quietest played 0.1 dB under star 2 at its loudest, and on a phone the
- * line came within 0.4 dB of star 1. Six cents alone move star 3 by a
+ * quietest played 0.1 dB under star 2 at its loudest. Six cents alone move star 3 by a
  * quarter of a dB, because its pings beat against its own partials. The
  * transposition is the variation an ear can hear, so it keeps its 6 cents;
  * the gain and the balance, which mostly move loudness, are halved. The
- * corners now hold star 3 0.3 dB over star 2, star 2 1.3 over star 1, and
- * the line 2.0 under star 1 (0.8 on a phone).
+ * corners now hold star 3 0.3 dB over star 2 and star 2 1.3 over star 1.
  */
 export type Variation = {
-  /** Cents, one for the whole glance: within +-6. */
+  /** Cents, one for the whole score: within +-6. */
   cents: number;
   /** dB for each sound: within +-0.1. */
   db: (id: SoundId) => number;
-  /** The upper partials' balance, one for the glance: within +-0.04. */
+  /** The upper partials' balance, one for the score: within +-0.04. */
   bright: number;
 };
 
@@ -1000,9 +770,9 @@ export const VARIATION_LIMITS = { cents: 6, db: 0.1, bright: 0.04 } as const;
 export const NO_VARIATION: Variation = { cents: 0, db: () => 0, bright: 0 };
 
 /**
- * Draw one glance's variation from `rand` (uniform on [0, 1)): a fixed
+ * Draw one score's variation from `rand` (uniform on [0, 1)): a fixed
  * seed gives the same draw every time. Pure; the player draws one per
- * glance and applies it with `varyRecipe`.
+ * score and applies it with `varyRecipe`.
  */
 export function drawVariation(rand: () => number = Math.random): Variation {
   const span = (limit: number) => Math.round((rand() * 2 - 1) * limit * 1000) / 1000;
@@ -1013,7 +783,7 @@ export function drawVariation(rand: () => number = Math.random): Variation {
 }
 
 /**
- * A recipe as this glance plays it: every note transposed by the glance's
+ * A recipe as this score plays it: every note transposed by the score's
  * cents, the sound's gain moved by its dB, the upper partials' balance
  * set, and each layer told the cents for its detune. The notes' times are
  * untouched. Out-of-range values are held at the limits.

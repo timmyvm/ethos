@@ -3,8 +3,6 @@ import { readFileSync } from "node:fs";
 import { DEFAULT_PREFS } from "./prefs";
 import { CueRunner } from "./sound";
 import {
-  COIN_PINGS,
-  COIN_STEP_MS,
   LOUDNESS_TARGET,
   NO_VARIATION,
   PAYOUT_LEAD_MS,
@@ -17,18 +15,12 @@ import {
   STAR_HIT_MS,
   STREAK_LAND_S,
   STREAK_SOUND,
-  TICK_GAP_MS,
   VARIATION_LIMITS,
   VOICES,
-  coinCues,
-  countTicks,
   drawVariation,
   glanceCues,
-  hitsMs,
   hostileWon,
   landMs,
-  lastLandMs,
-  proofLeads,
   recipe,
   recipeLength,
   seeded,
@@ -36,24 +28,19 @@ import {
   tickRecipe,
   topMoment,
   varyRecipe,
-  withProof,
-  xpTicksOwed,
   type GlanceClock,
-  type GlanceWin,
   type Recipe,
   type SoundId,
   type StreakTier,
   type Variation,
 } from "./sound-recipes";
-import { repSource } from "./test-stubs/rep-source";
 
 /**
  * The sound of winning (#505, the YAY wave), read as a score: nobody
  * building Ethos can hear a phone from here, so what makes the kit
  * musical and honest has to be true on paper. One key, instrument voices,
- * rising figures, the phone's band, bigger wins louder, coins only where
- * coins are credited, a beat for every hit, and nothing for a take that
- * won nothing. `scripts/sound-audition.mjs` checks the same kit by ear:
+ * rising figures, the phone's band, bigger wins louder, a beat for every
+ * hit, and nothing for a recording that won nothing. `scripts/sound-audition.mjs` checks the same kit by ear:
  * rendered through the real master and measured.
  */
 
@@ -174,47 +161,11 @@ describe("the kit is musical by construction", () => {
   it("lists every sound once, and gives each a tier and a target", () => {
     expect(new Set(SOUND_IDS).size).toBe(SOUND_IDS.length);
     expect([...SOUND_IDS].sort()).toEqual([...ALL, "tick"].sort());
-    expect(SOUND_IDS).toHaveLength(23);
+    expect(SOUND_IDS).toHaveLength(17);
     for (const id of SOUND_IDS) {
       expect(SOUND_TIER[id], id).toBeDefined();
       /* Under the glance's ceiling (scripts/sound-audition.mjs GLANCE_MAX, -8.5 since Timothy's 14 Dec read). */
       expect(LOUDNESS_TARGET[id], id).toBeLessThan(-8.5);
-    }
-  });
-});
-
-describe("coins sound only where coins are credited (honesty)", () => {
-  it("keeps the coin voice in `coin` and `comeback` and nowhere else: no payout, no coins under a star, a round, a lesson, a boss or a streak", () => {
-    for (const id of SOUND_IDS) {
-      const coin = recipe(id).notes.some((n) => n.voice === "coin");
-      expect(coin, id).toBe(id === "coin" || id === "comeback");
-    }
-    expect(SOUND_IDS).not.toContain("payout");
-  });
-
-  it("pings once a coin: one for `coin`, three identical pings 120 ms apart for `comeback`", () => {
-    const loud = (r: Recipe) => r.notes.filter((n) => n.voice === "coin" && n.freq === PITCH.D7);
-    expect(loud(RECIPES.coin)).toHaveLength(COIN_PINGS.coin!);
-    const three = loud(RECIPES.comeback);
-    expect(three).toHaveLength(COIN_PINGS.comeback!);
-    expect(three.map((n) => Math.round(n.at * 1000))).toEqual([42, 162, 282]);
-    expect(new Set(three.map((n) => n.peak)).size).toBe(1);
-  });
-
-  it("lays n pings for the n coins the ledger credited, the comeback's sound for three", () => {
-    const pings = (cues: ReturnType<typeof coinCues>) => cues.reduce((a, c) => a + (COIN_PINGS[c.sound] ?? 0), 0);
-    for (let n = 0; n <= 12; n++) expect(pings(coinCues(n, 1000)), `+${n}`).toBe(n);
-    expect(coinCues(0, 1000)).toEqual([]);
-    expect(coinCues(-2, 1000)).toEqual([]);
-    expect(coinCues(1, 2410)).toEqual([{ sound: "coin", atMs: 2410, slot: "coin-1" }]);
-    expect(coinCues(3, 1320)).toEqual([{ sound: "comeback", atMs: 1320, slot: "coins" }]);
-    /* The header counts +1, +2, ... on each ping: 120 ms apart, whichever sound carries them. */
-    const times = (n: number) => coinCues(n, 1000).flatMap(hitsMs);
-    expect(times(3)).toEqual([1042, 1162, 1282]);
-    expect(times(5)).toEqual([1042, 1162, 1282, 1402, 1522]);
-    for (const n of [2, 3, 5]) {
-      const t = times(n);
-      for (let i = 1; i < t.length; i++) expect(t[i] - t[i - 1]).toBe(COIN_STEP_MS);
     }
   });
 });
@@ -226,15 +177,13 @@ describe("scaled to how big the win is", () => {
     expect(loudest(RECIPES["star-3"]).freq).toBe(PITCH.A5);
   });
 
-  it("makes each star louder than the last, gain-weighted on paper and on the measured ladder, the line under all of them", () => {
+  it("makes each star louder than the last, gain-weighted on paper and on the measured ladder", () => {
     const p = (id: SoundId) => paperLoudness(recipe(id));
-    expect(p("line")).toBeLessThan(p("star-1"));
     expect(p("star-1")).toBeLessThan(p("star-2"));
     expect(p("star-2")).toBeLessThan(p("star-3"));
     const t = LOUDNESS_TARGET;
     expect(t["star-2"] - t["star-1"]).toBeGreaterThanOrEqual(1.0);
     expect(t["star-3"] - t["star-2"]).toBeGreaterThanOrEqual(1.0);
-    expect(t["star-1"] - t.line).toBeGreaterThanOrEqual(2.5);
   });
 
   /* Within 3.5 dB since the ladder went up (Timothy, 14 Dec: "very very quiet"): the master's
@@ -257,15 +206,6 @@ describe("scaled to how big the win is", () => {
     expect(t["streak-century"]).toBeLessThan(t["streak-year"]);
   });
 
-  it("keeps the pact small: under every earned big or huge sound but the third star, which only ever arrives in a cluster", () => {
-    for (const id of SOUND_IDS) {
-      if ((SOUND_TIER[id] === "big" || SOUND_TIER[id] === "huge") && id !== "star-3") expect(LOUDNESS_TARGET.pact, id).toBeLessThan(LOUDNESS_TARGET[id]);
-    }
-    const voices = new Set(RECIPES.pact.notes.map((n) => n.voice));
-    expect(voices.has("brass")).toBe(false);
-    expect(new Set(RECIPES.pact.notes.map((n) => n.at))).toEqual(new Set([0]));
-  });
-
   it("gives one star a warm, small sound: a mallet, a bell and the strike a phone can play, no noise, under a second", () => {
     const r = RECIPES["star-1"];
     expect(new Set(r.notes.map((n) => n.voice))).toEqual(new Set(["mallet", "bell", "strike"]));
@@ -276,11 +216,10 @@ describe("scaled to how big the win is", () => {
     expect(RECIPES["star-2"].notes.find((n) => n.voice === "strike")!.freq).toBe(PITCH["F#7"]);
   });
 
-  it("resolves three stars on a D major chord with no coin in it, short enough to clear the top moment", () => {
+  it("resolves three stars on a D major chord, short enough to clear the top moment", () => {
     const r = RECIPES.three;
     const chord = r.notes.filter((n) => n.voice === "brass" && n.at === 0).map((n) => pitchClass(n.freq));
     expect(new Set(chord)).toEqual(new Set([2, 6, 9]));
-    expect(r.notes.some((n) => n.voice === "coin")).toBe(false);
     expect(recipeLength(r)).toBeLessThan(0.6);
     for (const n of r.notes.filter((n) => n.voice === "brass")) expect(n.at + n.attack + n.decay).toBeLessThan(PAYOUT_LEAD_MS / 1000);
   });
@@ -338,8 +277,8 @@ describe("scaled to how big the win is", () => {
 
 /*
  * One motif per family (plan.md, feel #8): a sound you know means one
- * thing. A family is the streak's five tiers, the coins, or any other
- * single sound; the stars are a family of their own and are left out.
+ * thing. A family is the streak's five tiers, or any other single sound;
+ * the stars are a family of their own and are left out.
  * A motif is the first three onsets, each the set of pitch classes that
  * start together (15 ms), a leading hiss counting as an onset of its own.
  */
@@ -358,7 +297,7 @@ function motif(r: Recipe): Onset[] {
   }
   return onsets.slice(0, 3).map((o) => ({ at: o.at, pcs: [...o.pcs].sort().join(",") }));
 }
-const family = (id: SoundId) => (id.startsWith("streak") ? "streak" : id === "coin" || id === "comeback" ? "coin" : id);
+const family = (id: SoundId) => (id.startsWith("streak") ? "streak" : id);
 function sameMotif(a: Onset[], b: Onset[]): boolean {
   if (a.length !== b.length) return false;
   if (a.some((o, i) => o.pcs !== b[i].pcs)) return false;
@@ -457,8 +396,8 @@ describe("every hit has a frame (SOUND_HITS)", () => {
 
   it("lands each sound where the choreography put it", () => {
     const land: Record<SoundId, number> = {
-      "star-1": 0, "star-2": 0, "star-3": 0, line: 0, three: 0, round: 0.1, record: 0, best: 0.26, lesson: 0.22, level: 0.24,
-      boss: 0.24, mastered: 0.255, coin: 0.042, comeback: 0.282, ding: 0, close: 0.06, pact: 0, streak: 0.38, "streak-best": 0.38,
+      "star-1": 0, "star-2": 0, "star-3": 0, three: 0, round: 0.1, best: 0.26, lesson: 0.22, level: 0.24,
+      boss: 0.24, mastered: 0.255, ding: 0, streak: 0.38, "streak-best": 0.38,
       "streak-milestone": 0.45, "streak-century": 0.45, "streak-year": 0.45, tick: 0,
     };
     for (const id of SOUND_IDS) expect(SOUND_HITS[id].land, id).toBeCloseTo(land[id], 6);
@@ -472,13 +411,8 @@ describe("every hit has a frame (SOUND_HITS)", () => {
     }
   });
 
-  it("gives a cue's land and beats on the moment's clock, and the last land of a glance", () => {
+  it("gives a cue's land on the moment's clock", () => {
     expect(landMs({ sound: "best", atMs: 1890, slot: "top" })).toBe(2150);
-    expect(hitsMs({ sound: "level", atMs: 1000, slot: "top" })).toEqual([1000, 1080, 1160, 1240]);
-    const cues = glanceCues({ stars: 3, lessonDone: true }, { landAfter: 900, starStep: 120, starMs: 300, reduced: false });
-    expect(lastLandMs(cues)).toBe(1440 + 450 + 220);
-    expect(lastLandMs(glanceCues({ stars: 1 }, { landAfter: 900, starStep: 120, starMs: 300, reduced: false }))).toBe(1010);
-    expect(lastLandMs([])).toBeNull();
   });
 });
 
@@ -504,14 +438,13 @@ describe("the streak's tiers, on fixed public days", () => {
   });
 });
 
-const CLOCK: GlanceClock = { landAfter: 900, starStep: 120, starMs: 300, reduced: false };
+const CLOCK: GlanceClock = { landAfter: 900, starStep: 120, starMs: 300 };
 
 describe("which moment plays which sound (the glance)", () => {
   it("plays nothing for a take with no star, whatever else it was: no sound says it won", () => {
     expect(glanceCues({ stars: 0 }, CLOCK)).toEqual([]);
-    expect(glanceCues({ stars: 0, boss: true, best: true, mastered: true, comeback: true }, { ...CLOCK, crossAt: 400 })).toEqual([]);
-    expect(topMoment({ stars: 0, lessonDone: true })).toBeNull();
-    expect(topMoment({ stars: 0, comeback: true })).toBeNull();
+    expect(glanceCues({ stars: 0, boss: true, best: true, roundWon: true }, CLOCK)).toEqual([]);
+    expect(topMoment({ stars: 0, best: true })).toBeNull();
   });
 
   it("dings as each star's stamp hits, 120 ms apart, 110 ms into its landing", () => {
@@ -531,82 +464,19 @@ describe("which moment plays which sound (the glance)", () => {
 
   it("follows the stars with the take's biggest moment, 450 ms after `three` when there is one", () => {
     expect(PAYOUT_LEAD_MS).toBe(450);
-    expect(glanceCues({ stars: 2, lessonDone: true }, CLOCK).at(-1)).toEqual({ sound: "lesson", atMs: 900 + 120 + 300, slot: "top" });
-    const three = glanceCues({ stars: 3, lessonDone: true }, CLOCK);
-    expect(three.map((c) => c.sound)).toEqual(["star-1", "star-2", "star-3", "three", "lesson"]);
+    expect(glanceCues({ stars: 2, best: true }, CLOCK).at(-1)).toEqual({ sound: "best", atMs: 900 + 120 + 300, slot: "top" });
+    const three = glanceCues({ stars: 3, best: true }, CLOCK);
+    expect(three.map((c) => c.sound)).toEqual(["star-1", "star-2", "star-3", "three", "best"]);
     expect(three[4].atMs - three[3].atMs).toBe(PAYOUT_LEAD_MS);
     expect(three[4].atMs).toBe(1890);
   });
 
-  it("names one moment, the rarest: boss beaten, mastered or a unit, level, lesson, best, record, the hand won, comeback", () => {
-    const order: [Partial<GlanceWin>, SoundId][] = [
-      [{ boss: true }, "boss"],
-      [{ mastered: true }, "mastered"],
-      [{ unit: true }, "mastered"],
-      [{ level: true }, "level"],
-      [{ lessonDone: true }, "lesson"],
-      [{ best: true }, "best"],
-      [{ record: true }, "record"],
-      [{ roundWon: true }, "round"],
-      [{ comeback: true }, "comeback"],
-    ];
-    /* Each flag wins against every flag below it. */
-    for (let i = 0; i < order.length; i++) {
-      const win = Object.assign({ stars: 2 }, ...order.slice(i).map(([w]) => w)) as GlanceWin;
-      expect(topMoment(win), JSON.stringify(win)).toBe(order[i][1]);
-    }
-    expect(topMoment({ stars: 2, proof: true, comeback: true })).toBe("round");
-    expect(topMoment({ stars: 2, first: true, record: true })).toBe("record");
+  it("names one moment, the rarest: the boss beaten, then a best, then the round won", () => {
+    expect(topMoment({ stars: 2, boss: true, best: true, roundWon: true })).toBe("boss");
+    expect(topMoment({ stars: 2, best: true, roundWon: true })).toBe("best");
+    expect(topMoment({ stars: 2, roundWon: true })).toBe("round");
     expect(topMoment({ stars: 3 })).toBeNull();
-    const all = Object.assign({ stars: 2 }, ...order.map(([w]) => w)) as GlanceWin;
-    expect(glanceCues(all, CLOCK).filter((c) => c.slot === "top")).toEqual([{ sound: "boss", atMs: 1320, slot: "top" }]);
-  });
-
-  it("plays a comeback in the top slot only when nothing rarer owns it", () => {
-    expect(glanceCues({ stars: 2, comeback: true }, CLOCK).at(-1)).toEqual({ sound: "comeback", atMs: 1320, slot: "top" });
-    const cues = glanceCues({ stars: 2, comeback: true, best: true }, CLOCK);
-    expect(cues.some((c) => c.sound === "comeback")).toBe(false);
-    /* Its coins come after the glance's last land, from coinCues, when the ledger has credited them. */
-    expect(coinCues(3, lastLandMs(cues)! + 300)).toEqual([{ sound: "comeback", atMs: 1320 + 260 + 300, slot: "coins" }]);
-  });
-
-  it("keeps every sound under reduced motion, from the first frame: the switch silences, motion does not", () => {
-    const cues = glanceCues({ stars: 3, best: true }, { ...CLOCK, reduced: true, crossAt: 429 });
-    expect(cues.map((c) => c.sound)).toEqual(["line", "star-1", "star-2", "star-3", "three", "best"]);
-    expect(cues.map((c) => c.atMs)).toEqual([0, 110, 230, 350, 540, 990]);
-  });
-});
-
-describe("XP counting up", () => {
-  it("ticks as the shown number passes a step, on the count's ease-out, at least 75 ms apart, the last as it lands", () => {
-    const ticks = countTicks(25.4, 31, 300);
-    expect(ticks.at(-1)!.atMs).toBe(300);
-    expect(ticks.length).toBeLessThanOrEqual(Math.floor(300 / TICK_GAP_MS));
-    expect(ticks.map((t) => t.step)).toEqual(ticks.map((_, i) => i));
-    for (let i = 1; i < ticks.length; i++) expect(ticks[i].atMs - ticks[i - 1].atMs).toBeGreaterThanOrEqual(TICK_GAP_MS);
-    /* Every tick but the landing is a step of the shown number (1 - (1 - t)^3 crossing k/6). */
-    const steps = Array.from({ length: 6 }, (_, k) => Math.round((1 - Math.cbrt(1 - (k + 1) / 6)) * 300));
-    for (const t of ticks) expect(steps).toContain(t.atMs);
-    expect(ticks.length).toBeGreaterThanOrEqual(2);
-  });
-
-  it("holds the floor on a long count, and never ticks a count that does not climb", () => {
-    const long = countTicks(0, 1000, 600);
-    expect(long.length).toBeLessThanOrEqual(Math.min(12, Math.floor(600 / TICK_GAP_MS)));
-    for (let i = 1; i < long.length; i++) expect(long[i].atMs - long[i - 1].atMs).toBeGreaterThanOrEqual(TICK_GAP_MS);
-    expect(long.at(-1)!.atMs).toBe(600);
-    expect(countTicks(10, 10, 300)).toEqual([]);
-    expect(countTicks(10, 8, 300)).toEqual([]);
-    expect(countTicks(10, 10.5, 300)).toEqual([{ sound: "tick", atMs: 300, slot: "tick-1", step: 0 }]);
-    expect(countTicks(10, 11, 300).map((t) => t.atMs)).toEqual([62, 300]);
-  });
-
-  it("ticks only XP this phone has not heard yet today: opening You is not a win", () => {
-    expect(xpTicksOwed(30, "2026-11-18", null)).toBe(true);
-    expect(xpTicksOwed(30, "2026-11-18", { day: "2026-11-18", xp: 30 })).toBe(false);
-    expect(xpTicksOwed(40, "2026-11-18", { day: "2026-11-18", xp: 30 })).toBe(true);
-    expect(xpTicksOwed(10, "2026-11-19", { day: "2026-11-18", xp: 30 })).toBe(true);
-    expect(xpTicksOwed(0, "2026-11-18", null)).toBe(false);
+    expect(glanceCues({ stars: 2, boss: true, best: true }, CLOCK).filter((c) => c.slot === "top")).toEqual([{ sound: "boss", atMs: 1320, slot: "top" }]);
   });
 });
 
@@ -666,16 +536,14 @@ describe("variation never reorders the ladder", () => {
     expect(held.bright).toBe(0.04);
   });
 
-  it("plays the quietest of each star louder than the loudest of the star before it, the line under star 1 by 1.9 dB or more", () => {
+  it("plays the quietest of each star louder than the loudest of the star before it", () => {
     const vs = variations();
-    const ladder: SoundId[] = ["line", "star-1", "star-2", "star-3"];
+    const ladder: SoundId[] = ["star-1", "star-2", "star-3"];
     for (let i = 1; i < ladder.length; i++) {
       const lower = range([ladder[i - 1]], vs);
       const upper = range([ladder[i]], vs);
       expect(upper.min, `${ladder[i]} over ${ladder[i - 1]}`).toBeGreaterThan(lower.max);
     }
-    /* The gain alone leaves 2.3 dB; the balance lifts the line's glass more than star 1's strike (rendered: 2.0). */
-    expect(range(["star-1"], vs).min - range(["line"], vs).max).toBeGreaterThanOrEqual(1.9);
   });
 
   it("keeps the huge tier over the big, for the glance's tops and for the streak", () => {
@@ -697,49 +565,13 @@ describe("Hostile Q&A and the setting", () => {
   });
 });
 
-/* Say it better's proof token (#509): the hand won, under every bigger moment. */
-describe("a swap proved (#509)", () => {
-  it("plays the round's hand won, and every rarer moment outranks it", () => {
-    expect(topMoment({ stars: 2, proof: true })).toBe("round");
-    expect(topMoment({ stars: 2, proof: true, level: true })).toBe("level");
-    expect(topMoment({ stars: 2, proof: true, lessonDone: true })).toBe("lesson");
-    expect(topMoment({ stars: 2, proof: true, best: true })).toBe("best");
-    expect(topMoment({ stars: 2, proof: true, record: true })).toBe("record");
-    expect(topMoment({ stars: 2, proof: true, boss: true })).toBe("boss");
-    expect(topMoment({ stars: 2, proof: true, unit: true })).toBe("mastered");
-    // A take with no star plays nothing, the proof included.
-    expect(topMoment({ stars: 0, proof: true })).toBeNull();
-  });
-  it("is one sound: on three stars the hand won comes in after three's chord, once", () => {
-    const cues = glanceCues({ stars: 3, proof: true }, { landAfter: 640, starStep: 120, starMs: 380, reduced: false });
-    expect(cues.filter((c) => c.slot === "top")).toEqual([{ sound: "round", atMs: 640 + 240 + 380 + PAYOUT_LEAD_MS, slot: "top" }]);
-  });
-  it("leads (Demos cheers it) only where its sound is the top one", () => {
-    expect(proofLeads({ stars: 2, proof: true })).toBe(true);
-    expect(proofLeads({ stars: 2, proof: true, roundWon: true })).toBe(true);
-    expect(proofLeads({ stars: 2, proof: true, comeback: true })).toBe(true);
-    for (const bigger of [{ level: true }, { lessonDone: true }, { best: true }, { boss: true }, { record: true }, { mastered: true }, { unit: true }]) {
-      expect(proofLeads({ stars: 2, proof: true, ...bigger }), JSON.stringify(bigger)).toBe(false);
-    }
-    expect(proofLeads({ stars: 0, proof: true })).toBe(false);
-    expect(proofLeads({ stars: 2 })).toBe(false);
-    for (const win of [{ stars: 1, proof: true }, { stars: 3, proof: true, best: true }, { stars: 2, proof: true, level: true }]) {
-      if (proofLeads(win)) expect(topMoment(win)).toBe("round");
-    }
-  });
-});
-
 /*
- * The #509 review: a level-up and a best are worked out after the stored
- * row lands, often after the stars. The proof took the top slot from the
- * first frame, so on a slow read its hand won played there, and the
- * level-up that landed a beat later found its slot played (a slot never
- * plays twice): the bigger moment went silent and Demos cheered the
- * smaller one (probe: Pace crossing to 3 with the reads held 2.5 s, the
- * round at 913 ms and no fanfare; without the proof the fanfare at 2476).
+ * What a recording won can be worked out after the stored row lands, often after
+ * the stars (the #509 review: a bigger moment that landed late found its place
+ * played, and went silent). It still has its sound, once, as soon as it is known.
  */
-describe("a swap proved waits for the take's other rewards (#509 review)", () => {
-  const clock = { landAfter: 600, starStep: 120, starMs: 300, reduced: false };
+describe("a best or the boss beaten, read after the stars", () => {
+  const clock = { landAfter: 600, starStep: 120, starMs: 300 };
   /* Every cue on a fake clock: which sounds played, in order. */
   function glance(early: Parameters<typeof glanceCues>[0], late: Parameters<typeof glanceCues>[0], lateAt: number) {
     let now = 0;
@@ -763,32 +595,23 @@ describe("a swap proved waits for the take's other rewards (#509 review)", () =>
     advance(lateAt + 5000);
     return played;
   }
-  const base = { stars: 2, lessonDone: false, best: false, roundWon: false, boss: false };
-
-  it("a level-up read after the stars still plays its fanfare, the proof's hand won never in its place", () => {
-    // The stars' moment is at 600 + 120 + 300: the level-up's read lands at 2500.
-    const before = withProof({ ...base, level: false }, true, false);
-    const after = withProof({ ...base, level: true }, true, true);
-    expect(glance(before, after, 2500)).toEqual(["star-1", "star-2", "level"]);
-    // What it did: the proof claimed the slot from the first frame.
-    expect(glance({ ...base, level: false, proof: true }, { ...base, level: true, proof: true }, 2500)).toEqual(["star-1", "star-2", "round"]);
+  const base = { stars: 2, best: false, boss: false };
+  it("still plays, once, at its time or at once if that has passed", () => {
+    expect(glance(base, { ...base, boss: true }, 2500)).toEqual(["star-1", "star-2", "boss"]);
+    expect(glance(base, { ...base, best: true }, 100)).toEqual(["star-1", "star-2", "best"]);
+    expect(glance({ ...base, best: true }, { ...base, best: true }, 2500)).toEqual(["star-1", "star-2", "best"]);
   });
+});
 
-  it("plays the hand won once the rewards are in and nothing bigger came, at its time or at once if that has passed", () => {
-    expect(glance(withProof({ ...base, level: false }, true, true), withProof({ ...base, level: false }, true, true), 100)).toEqual(["star-1", "star-2", "round"]);
-    expect(glance(withProof({ ...base, level: false }, true, false), withProof({ ...base, level: false }, true, true), 2500)).toEqual(["star-1", "star-2", "round"]);
-    // No proof: nothing claims the slot.
-    expect(withProof({ ...base, level: false }, false, true).proof).toBe(false);
+/* A saved phrase said (#509) has a place of its own since the redesign, on what he
+   heard, so nothing there outranks its sound and it outranks nothing. */
+describe("a saved phrase said (#509)", () => {
+  const src = readFileSync(new URL("../components/result/Heard.tsx", import.meta.url), "utf8");
+  it("is the hand won, heard and felt together, as it comes up", () => {
+    expect(src).toMatch(/if \(!proof\) return;[\s\S]{0,120}playSound\("round", \{ delayS: PROOF_MS \/ 1000 \}\);\s*const off = hapticAt\("roundWon", PROOF_MS\);/);
+    expect(src.match(/playSound\(/g)).toHaveLength(1);
   });
-
-  it("is what the glance sounds and Demos cheers: the results pass the gated win to both", () => {
-    const page = repSource();
-    const results = page.slice(page.indexOf("function Results("));
-    expect(results).toMatch(/const win = withProof\(sounds, !!token, rewardsIn\)/);
-    expect(results).toMatch(/proofLeads\(\{ \.\.\.win, stars: result\.metrics\.stars \}\)/);
-    expect(results).toMatch(/sounds=\{win\}/);
-    // The screen says when they are in: after the level-up is worked out, or when its read fails.
-    expect(page).toMatch(/setLevelUp\([\s\S]{0,600}?\n\s*\}\n\s*setRewardsIn\(true\);/);
-    expect(page).toMatch(/\.catch\(\(\) => \{[\s\S]{0,200}?setRewardsIn\(true\)/);
+  it("is let go of when the screen is left before it", () => {
+    expect(src).toMatch(/return \(\) => \{ ring\?\.drop\(\); off\(\); \};/);
   });
 });

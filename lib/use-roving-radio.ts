@@ -2,14 +2,11 @@ import { useCallback, useRef } from "react";
 import type { KeyboardEvent } from "react";
 
 /**
- * One radio group behaviour for the whole app (PRINCIPLES 10, you-19,
- * system-13, practice-tab-17, intro-a-5). A radio group is ONE tab stop:
+ * One radio group behaviour for the whole app. A radio group is ONE tab stop:
  * the checked option (or the first enabled one when nothing is checked)
  * takes tabIndex 0 and the rest -1, and the arrow keys move the choice,
  * selecting and focusing together, the way a native radio group does.
- * Settings' segmented control, the paywall's plans, the hour set and the
- * introduction's answers all read it, so the keys work the same in all
- * four instead of being written four times.
+ * Every one in the app reads it, so the keys work the same in all of them.
  */
 
 const FORWARD = new Set(["ArrowRight", "ArrowDown"]);
@@ -45,7 +42,7 @@ export function nextIndex(
   return current;
 }
 
-export interface RovingItemProps {
+interface RovingItemProps {
   tabIndex: 0 | -1;
   onKeyDown: (e: KeyboardEvent<HTMLElement>) => void;
   ref: (el: HTMLElement | null) => void;
@@ -53,7 +50,7 @@ export interface RovingItemProps {
 
 /**
  * The hook: hand it the values, the checked one (or null) and the
- * setter, and spread `getItemProps(value, index)` onto each option. The
+ * setter, and spread `getItemProps(index)` onto each option. The
  * option keeps its own `role="radio"`, `aria-checked` and `onClick`
  * (Space and Enter press a button natively).
  */
@@ -74,7 +71,7 @@ export function useRovingRadio<T>({
   const stop = checked >= 0 ? checked : firstEnabled;
 
   const getItemProps = useCallback(
-    (v: T, i: number): RovingItemProps => ({
+    (i: number): RovingItemProps => ({
       tabIndex: i === stop ? 0 : -1,
       onKeyDown: (e) => {
         const n = nextIndex(values.length, i, e.key, (j) => !!isDisabled?.(values[j]));

@@ -2,11 +2,10 @@
  * The swipe between the tabs, photographed (Timothy, 11 Nov: "swipe
  * between screens add").
  *
- * Puts a finger down in the middle of a tab, drags it sideways in small
- * moves and shoots the page with the finger still down, then lets go and
- * shoots the landing as a strip (0, 80, 160, 240, 400ms): the look loop's
- * motion step for a change no still can show. Before the swipe existed
- * this photographs a drag that moves nothing.
+ * Puts a finger down high on a tab (on Today a finger on the record turns the
+ * record), drags it sideways in small moves and shoots the page with the
+ * finger still down, then lets go and shoots the landing as a strip (0, 80,
+ * 160, 240, 400ms): the look loop's motion step for a change no still can show.
  *
  * Against a BUILD, not `next dev`: a tab not opened yet slides in as its
  * prerendered first paint, which only a build has to give
@@ -32,6 +31,8 @@ const OUT = (process.env.LOOK_OUT ?? new URL("../docs/look/swipe/", import.meta.
 const THEMES = (process.env.LOOK_THEMES ?? "light,dark").split(",");
 mkdirSync(OUT, { recursive: true });
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** Where the finger goes down: over the record on Today, under every bar. */
+const Y = 150;
 
 const browser = await chromium.launch({ args: ["--font-render-hinting=none"] });
 
@@ -98,20 +99,25 @@ for (const theme of THEMES) {
   /* Each walk: where it starts, how far the finger goes (negative pulls
      the next tab in), and whether it lets go there or comes back first. */
   const walks = [
-    { name: "today-to-lessons", start: "/", from: 300, to: 60 },
-    { name: "lessons-to-today", start: "/lessons", from: 90, to: 330 },
+    { name: "today-to-games", start: "/", from: 300, to: 60 },
+    { name: "games-to-today", start: "/games", from: 90, to: 330 },
     // There and back: Today slides in as it was left, not as it first paints.
     { name: "back-to-today-as-left", start: "/", first: { from: 300, to: 60 }, from: 90, to: 330 },
-    { name: "practice-to-log", start: "/games", from: 300, to: 60 },
+    { name: "games-to-log", start: "/games", from: 300, to: 60 },
     { name: "log-to-you", start: "/history", from: 300, to: 60 },
-    { name: "lessons-held-back", start: "/lessons", from: 300, to: 230 },
+    { name: "games-held-back", start: "/games", from: 300, to: 230 },
     { name: "today-past-the-end", start: "/", from: 90, to: 330 },
     { name: "you-past-the-end", start: "/you", from: 300, to: 60 },
   ];
   const only = process.env.LOOK_WALKS?.split(",");
   for (const w of walks) {
     if (only && !only.includes(w.name)) continue;
-    await page.goto(`${BASE}${w.start}`);
+    /* A dev server under load now and then hands over a page that never wakes: asked again. */
+    for (let i = 0; i < 6; i++) {
+      await page.goto(`${BASE}${w.start}`).catch(() => {});
+      if (await page.waitForFunction(() => window.__press === true, null, { timeout: 12000 }).then(() => true, () => false)) break;
+      await sleep(2500);
+    }
     await page.waitForSelector("main");
     /* Up and loaded: a page still on its server-drawn placeholders has
        not been hydrated, and hears no finger (a dev server compiling
@@ -120,16 +126,16 @@ for (const theme of THEMES) {
     await sleep(1500);
     if (w.first) {
       // A swipe nobody photographs, so the walk starts one tab along.
-      await f.down(w.first.from, 420);
-      await f.drag(w.first.from, w.first.to, 420, 8);
+      await f.down(w.first.from, Y);
+      await f.drag(w.first.from, w.first.to, Y, 8);
       await f.up();
       await sleep(1800);
     }
     const files = [await shot(w.name, "0-rest")];
-    await f.down(w.from, 420);
-    await f.drag(w.from, w.from + (w.to - w.from) * 0.35, 420, 5);
+    await f.down(w.from, Y);
+    await f.drag(w.from, w.from + (w.to - w.from) * 0.35, Y, 5);
     files.push(await shot(w.name, "1-a-third"));
-    await f.drag(w.from + (w.to - w.from) * 0.35, w.to, 420, 6);
+    await f.drag(w.from + (w.to - w.from) * 0.35, w.to, Y, 6);
     files.push(await shot(w.name, "2-held"));
     await f.up();
     for (const ms of [80, 160, 240, 400]) {

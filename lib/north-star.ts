@@ -16,9 +16,9 @@
 
 import { addDays, zoneDayKey } from "./tester-days";
 
-export const NORTH_STAR_DAY = 14;
+const NORTH_STAR_DAY = 14;
 /** How many starting weeks the page reads back. */
-export const NORTH_STAR_WEEKS = 8;
+const NORTH_STAR_WEEKS = 8;
 
 export interface StarWeek {
   /** The week's Monday, "YYYY-MM-DD". */

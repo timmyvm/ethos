@@ -34,7 +34,7 @@ export interface FillerHit {
  * - pre:  ≥0.8s landing before a sentence — composed (the good silence)
  * - mid:  ≥0.8s inside a sentence — searching for words
  */
-export type PauseKind = "beat" | "pre" | "mid";
+type PauseKind = "beat" | "pre" | "mid";
 
 export interface Pause {
   t: number;
@@ -91,7 +91,7 @@ export interface RepMetrics {
   composedPauses: number; // kind === "pre"
   midSentencePauses: number; // kind === "mid"
   stars: StarCount;
-  /** Was there a rep here at all — length and variety, not opinion. */
+  /** Was there a recording here at all — length and variety, not opinion. */
   substance: Substance;
 }
 
@@ -122,7 +122,7 @@ const SIMPLE_FILLERS = new Set([
  * disfluent for saying a word their whole year level says.
  *
  * So the discourse markers stay counted, stay visible and stay
- * timestamped. They are just not what the ring is drawn from.
+ * timestamped. They are just not what the reading is made of.
  * See `docs/percentiles.md`, Fillers.
  */
 export const FILLED_PAUSES = new Set(["um", "uh", "erm"]);
@@ -133,6 +133,9 @@ const BIGRAM_FILLERS = [
   ["sort", "of"],
   ["kind", "of"],
 ];
+
+/** Everything counted as a filler, as it is said. The support line reads past these (lib/support-line.ts), so a word counted here is never what hides one there. */
+export const FILLER_WORDS: readonly string[] = [...SIMPLE_FILLERS, "like", ...BIGRAM_FILLERS.map((b) => b.join(" "))];
 
 /**
  * "like" disambiguation — the naive pass BUILD-PLAN asks for.
@@ -204,10 +207,10 @@ function endsSentence(raw: string): boolean {
  * Where each filler sits in the word list: the index of its first word,
  * how many words it spans (two for "you know"), and its label. The one
  * detector: `detectFillers` counts these, and the results screen's
- * transcript underlines these (components/InteractiveTranscript.tsx), so
+ * transcript marks these (components/result/Words.tsx), so
  * a word is marked a filler exactly when it was counted as one.
  */
-export interface FillerSpan {
+interface FillerSpan {
   index: number;
   length: 1 | 2;
   label: string;
@@ -322,8 +325,12 @@ const REPAIR_MAX_NGRAM = 4;
 const REPAIR_MAX_GAP = 2;
 
 export function detectRepairs(words: Word[]): number {
-  const tokens = words.map((w) => normalizeWord(w.word)).filter(Boolean);
-  let count = 0;
+  return restartsIn(words.map((w) => normalizeWord(w.word)).filter(Boolean)).length;
+}
+
+/** Where each one is: the word it was first started on, and the word it was started again on. */
+export function restartsIn(tokens: readonly string[]): { from: number; again: number }[] {
+  const found: { from: number; again: number }[] = [];
   const claimed = new Set<number>();
 
   // Longest run-up first, so "ease the days" is one repair rather than
@@ -341,7 +348,7 @@ export function detectRepairs(words: Word[]): number {
           }
         }
         if (!same) continue;
-        count++;
+        found.push({ from: i, again: j });
         for (let n = 0; n < k; n++) {
           claimed.add(i + n);
           claimed.add(j + n);
@@ -350,7 +357,7 @@ export function detectRepairs(words: Word[]): number {
       }
     }
   }
-  return count;
+  return found;
 }
 
 /**
@@ -371,10 +378,10 @@ export function detectRepairs(words: Word[]): number {
  *
  * Still NOT scored: the pause dimension already judges everything over
  * 0.8s, and scoring the short band too needs a calibration nobody has
- * earned yet. Shown, so it can be calibrated against real reps.
+ * earned yet. Shown, so it can be calibrated against real recordings.
  */
-export const UNVOICED_MIN_S = 0.3;
-export const UNVOICED_MAX_S = 1.2;
+const UNVOICED_MIN_S = 0.3;
+const UNVOICED_MAX_S = 1.2;
 
 export function countUnvoicedHesitations(pauses: Pause[]): number {
   return pauses.filter(
@@ -461,7 +468,7 @@ export function starGoals(durationS: number): [string, string, string] {
  * and only the very next star, only that close, ever says it, so a big
  * gap is never softened into "so close".
  */
-export const CLOSE_SLIPS = 2;
+const CLOSE_SLIPS = 2;
 
 export function closeGoals(p: { slips: number; durationS: number; stars: number }): [string, string, string] {
   const goals = starGoals(p.durationS);
@@ -476,7 +483,7 @@ export function closeGoals(p: { slips: number; durationS: number; stars: number 
 export const isCloseGoal = (goal: string) => / away$/.test(goal);
 
 /**
- * Substance — is there actually a rep here to score?
+ * Substance — is there actually a recording here to score?
  *
  * Filler rate alone is a trap: say "I don't know" eight times and you
  * have zero fillers, a clean pace and three stars. That is exactly the
@@ -489,7 +496,7 @@ export interface Substance {
   wordCount: number;
   /** Type-token ratio: distinct words / total words. */
   distinctRatio: number;
-  /** Largest share of the rep taken up by one repeated phrase. */
+  /** Largest share of the recording taken up by one repeated phrase. */
   repeatShare: number;
   /**
    * How many of the words are different: the count `distinctRatio` is
@@ -511,7 +518,7 @@ export function substance(text: string): Substance {
   const distinctWords = new Set(tokens).size;
   const distinctRatio = distinctWords / wordCount;
 
-  // How much of the rep is one phrase said over and over.
+  // How much of the recording is one phrase said over and over.
   const trigrams = new Map<string, number>();
   for (let i = 0; i + 2 < tokens.length; i++) {
     const k = `${tokens[i]} ${tokens[i + 1]} ${tokens[i + 2]}`;
@@ -529,7 +536,7 @@ export function substance(text: string): Substance {
   };
 }
 
-/** Below this there is no rep to score, only noise. */
+/** Below this there is no recording to score, only noise. */
 export const MIN_WORDS_TO_SCORE = 20;
 
 /** True when there is enough real speech for the Index to mean anything. */

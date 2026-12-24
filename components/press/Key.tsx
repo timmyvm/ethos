@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useLayoutEffect, useRef, useState, type AnchorHTMLAttributes, type ButtonHTMLAttributes, type MouseEvent, type ReactNode, type Ref } from "react";
 import { TapTick } from "@/components/ui/TapTick";
 import type { Moment } from "@/lib/haptics";
+import { Coming } from "./Coming";
 import { NEW_MS } from "./still";
 
 /**
@@ -15,8 +16,8 @@ import { NEW_MS } from "./still";
  *   royal  it costs money
  *   good, gold, bad  a verdict's own key. `bad` is only for deleting what they asked to delete.
  */
-export type Tone = "go" | "plain" | "quiet" | "card" | "royal" | "good" | "gold" | "bad";
-export type KeySize = "s" | "sq";
+type Tone = "go" | "plain" | "quiet" | "card" | "royal" | "good" | "gold" | "bad";
+type KeySize = "s" | "sq";
 
 interface Look {
   tone?: Tone;
@@ -56,7 +57,7 @@ export function Key({ tone = "go", size, danger = false, busy = false, disabled 
   return (
     <button ref={ref} type="button" {...rest} className={`key ${rest.className ?? ""}`} data-tone={tone} data-size={size} data-danger={danger ? "" : undefined} data-rise={rise ? "" : undefined} aria-disabled={disabled || undefined} aria-busy={busy || undefined} onClick={press}>
       {busy ? <span className="dots"><span className="sr-only">{typeof children === "string" ? children : "One moment"}</span><i aria-hidden="true" /><i aria-hidden="true" /><i aria-hidden="true" /></span> : children}
-      {disabled || busy ? null : <TapTick moment={felt === undefined ? (tone === "go" && !size ? "primary" : "tap") : felt} />}
+      {disabled || busy ? null : <TapTick sends={rest.type === "submit" || rest.type === "reset"} moment={felt === undefined ? (tone === "go" && !size ? "primary" : "tap") : felt} />}
     </button>
   );
 }
@@ -64,5 +65,6 @@ export function Key({ tone = "go", size, danger = false, busy = false, disabled 
 /** A key that takes you to another page. It stays down until you are there (engine.ts). */
 export function KeyLink({ href, tone = "go", size, danger = false, children, ref, ...rest }: Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "href"> & Look & { href: string; children: ReactNode; ref?: Ref<HTMLAnchorElement> }) {
   const props = { ...rest, ref, className: `key ${rest.className ?? ""}`, "data-tone": tone, "data-size": size, "data-danger": danger ? "" : undefined };
-  return /^[a-z]+:/i.test(href) ? <a href={href} {...props}>{children}</a> : <Link href={href} {...props}>{children}</Link>;
+  /* out of the app, or a place on this page: neither is the router's */
+  return /^(?:[a-z][a-z0-9+.-]*:|#)/i.test(href) ? <a href={href} {...props}>{children}</a> : <Link href={href} {...props}>{children}<Coming /></Link>;
 }

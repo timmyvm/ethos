@@ -35,7 +35,7 @@ export const STREAM = {
   holdMinMs: 1400,
 } as const;
 
-export type StreamChunk = {
+type StreamChunk = {
   /** What lands, with the space before it (none on the first). */
   text: string;
   /** Milliseconds after the line starts. */
@@ -114,21 +114,6 @@ export function planStream(
   return { text: text.trim(), chunks, doneAt: at, holdMs };
 }
 
-/** How many chunks have landed `elapsed` ms into the line. */
-export function shownAt(plan: StreamPlan, elapsed: number): number {
-  let n = 0;
-  for (const c of plan.chunks) if (c.at <= elapsed) n += 1;
-  return n;
-}
-
-/** The text on screen `elapsed` ms into the line. */
-export function textAt(plan: StreamPlan, elapsed: number): string {
-  return plan.chunks
-    .slice(0, shownAt(plan, elapsed))
-    .map((c) => c.text)
-    .join("");
-}
-
 /** A clock and its timers: the browser's in the app, a held one in a test. */
 export type Clock = {
   now: () => number;
@@ -136,7 +121,7 @@ export type Clock = {
   clear: (id: unknown) => void;
 };
 
-export const realClock: Clock = {
+const realClock: Clock = {
   now: () => (typeof performance !== "undefined" ? performance.now() : Date.now()),
   set: (fn, ms) => setTimeout(fn, ms),
   clear: (id) => clearTimeout(id as ReturnType<typeof setTimeout>),

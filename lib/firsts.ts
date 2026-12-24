@@ -4,13 +4,13 @@
  * something true, then the payouts thin as you improve (Ferster and
  * Skinner; Humphreys). Week one pays firsts: one-time, measured events
  * most people reach within a few recordings, each with its number or
- * its moment on the glance and the round's sound once. From the second
+ * its moment on the results and the round's sound once. From the second
  * recording your line (#532) does the rest.
  *
  * And the plateau, which needs a line too. After five scored takes in a
  * row under your line, Demos says what did move ("Fillers down 2 a
  * minute over your last 5."), or, when nothing did, the true flat thing
- * and the next tactic ("Your last 5 sit within 18 of 662." / "Pause at
+ * and the next tactic ("Your last 5 are all within 18 of 662." / "Pause at
  * every full stop."). Never "keep going" (#46).
  *
  * The first recording is its own moment (Day 0, #135), so firsts start
@@ -67,7 +67,7 @@ export function firstOf(prior: readonly RepRow[], take: TakeNow): { id: FirstId;
   const landed = take.pauses.find((p) => p.verdict === "landing");
   /* A stored pause before a sentence is never below the ones that landed on it (lib/rewards.ts). */
   if (landed && !before.some((r) => (r.pauses ?? []).some((p) => p.kind === "pre"))) {
-    return { id: "landed", text: `First pause that landed, at ${clock(landed.t)}` };
+    return { id: "landed", text: `First clean pause, at ${clock(landed.t)}` };
   }
   if (!saidLike(take.fillers) && before.every((r) => saidLike(r.fillers))) {
     return { id: "nolike", text: "First recording with no “like”" };
@@ -76,7 +76,7 @@ export function firstOf(prior: readonly RepRow[], take: TakeNow): { id: FirstId;
 }
 
 /** How many takes in a row under the line make a plateau. */
-export const PLATEAU_TAKES = 5;
+const PLATEAU_TAKES = 5;
 /** The tactic when nothing moved: the pause, the signature dimension. */
 export const PLATEAU_TACTIC = "Pause at every full stop.";
 
@@ -117,5 +117,5 @@ export function plateauLine(
 
   const line = yourLine(scored) as number;
   const within = Math.max(...takes.slice(last).map((t) => Math.abs(line - t.ethos_index)));
-  return { sentence: `Your last ${PLATEAU_TAKES} sit within ${within} of ${line}.`, cue: PLATEAU_TACTIC };
+  return { sentence: `Your last ${PLATEAU_TAKES} are all within ${within} of ${line}.`, cue: PLATEAU_TACTIC };
 }

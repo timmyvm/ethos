@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import { HOSTILE_PROMPTS } from "./hostile";
 import { asTitle } from "./title";
 
 /**
@@ -92,21 +93,7 @@ describe("no title in the app ends in a full stop", () => {
     expect(found).toEqual([]);
   });
 
-  it("the plan's headline is speech where it is written and a title where You shows it", () => {
-    const portfolio = readFileSync("content/portfolio.ts", "utf8");
-    for (const line of ["Sharper in the room.", "Hold the room.", "Think on your feet.", "Talk to anyone.", "Your first month."]) {
-      expect(portfolio).toContain(`"${line}"`);
-    }
-    const you = readFileSync("app/you/page.tsx", "utf8");
-    expect(you).toContain("{asTitle(plan.headline)}");
-    expect(you).not.toMatch(/\{plan\.headline\}/);
-  });
-
-  /* Its row on /boss's Premium card, where it was a sentence, left with
-     the Premium label when Hostile went free (#478). */
-  it("Hostile's line is a title on its own screen, and no Premium row says it any more", () => {
-    expect(readFileSync("lib/hostile.ts", "utf8")).toContain('HOSTILE_LINE = "Hold a claim while Demos comes at it"');
-    expect(readFileSync("app/hostile/page.tsx", "utf8")).toContain('<h1 className="font-display mt-1.5 text-title">{HOSTILE_LINE}</h1>');
-    expect(readFileSync("app/boss/page.tsx", "utf8")).not.toContain("HOSTILE_LINE");
+  it("a Hostile claim is a title: it is the heading of its own screen", () => {
+    for (const p of HOSTILE_PROMPTS) expect(oneSentenceStop(p.claim), p.claim).toBe(false);
   });
 });

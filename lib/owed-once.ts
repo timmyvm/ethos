@@ -4,11 +4,12 @@
  * phone that sees it, and never again for the same rise.
  *
  *  - the account's level, on You (`ethos.level.heard`: the level this
- *    phone last heard);
+ *    phone last heard). It comes up on a sheet of its own, so it is seen
+ *    whatever the phone can sound, and that is enough;
  *  - a badge earned, on You's shelf (`ethos.badges.seen`: the earned
  *    badges this phone has seen);
- *  - a trait's reading risen, on its page (`ethos.trait.heard`: each
- *    trait's ring as this phone last heard it).
+ *  - a skill's reading risen, on its page (`ethos.trait.heard`: each
+ *    one as this phone last heard it).
  *
  * The rules every one keeps:
  *  - An empty store is seeded silently with what is there now: the
@@ -19,6 +20,8 @@
  *    could play (Sound on and a tap has made the context) or a haptic
  *    could be felt (the app, or a Vibration API the page may use). A
  *    visit before any tap, or with both switches off, leaves it owed.
+ *  - What was heard is one account's: signing in to another on this phone
+ *    is an empty store, and never a level or a badge reached long ago.
  *  - Every read and write is caught: no storage, no moment, no error.
  *
  * The decisions are pure (`levelOwed`, `badgesOwed`, `traitOwed`) and
@@ -27,8 +30,10 @@
 
 import { takePlaying } from "./audio-session";
 import { hapticEnv } from "./haptics";
+import { phoneAccount } from "./held";
 import { readPrefs } from "./prefs";
 import { canSound } from "./sound";
+import { phoneStore } from "./store";
 
 export const LEVEL_HEARD = "ethos.level.heard";
 export const BADGES_SEEN = "ethos.badges.seen";
@@ -37,18 +42,21 @@ export const TRAIT_HEARD = "ethos.trait.heard";
 /** Where the heard values live: localStorage in the app, a Map in a test. */
 export type HeardStore = { get: (key: string) => string | null; set: (key: string, value: string) => void };
 
-/** This phone's own store, every call caught. */
+/** This phone's own store, every call caught, with the account each value is of. One from before that was written down is taken for theirs. */
 export const deviceStore: HeardStore = {
   get(key) {
     try {
-      return localStorage.getItem(key);
+      const raw = phoneStore.getItem(key);
+      const kept = JSON.parse(raw ?? "null") as { uid?: unknown; value?: unknown } | null;
+      if (typeof kept !== "object" || kept === null || !("uid" in kept)) return raw;
+      return kept.uid === phoneAccount() ? JSON.stringify(kept.value) : null;
     } catch {
       return null;
     }
   },
   set(key, value) {
     try {
-      localStorage.setItem(key, value);
+      phoneStore.setItem(key, JSON.stringify({ uid: phoneAccount(), value: JSON.parse(value) }));
     } catch {}
   },
 };
@@ -123,13 +131,13 @@ export function levelOwed(level: number, heard: number | null): "seed" | "play" 
 }
 
 /** The level this phone last heard, or null. */
-export function heardLevel(store: HeardStore = deviceStore): number | null {
+function heardLevel(store: HeardStore = deviceStore): number | null {
   return read(store, LEVEL_HEARD, isNumber);
 }
 
 /**
- * Looked at, not claimed: the level the count should climb from when a
- * rise is owed, else null. An empty store is seeded here, silently.
+ * Looked at, not claimed: the level this phone last heard when a rise is
+ * owed, else null. An empty store is seeded here, silently.
  */
 export function owedLevelFrom(level: number, store: HeardStore = deviceStore): number | null {
   if (!(level > 0)) return null;
@@ -146,12 +154,9 @@ export function owedLevelFrom(level: number, store: HeardStore = deviceStore): n
   return heard;
 }
 
-/**
- * The level's moment, claimed: true when it is owed and can land now,
- * and then it is marked heard. Undeliverable, it stays owed.
- */
-export function claimLevel(level: number, deliverable = canDeliver(), store: HeardStore = deviceStore): boolean {
-  if (levelOwed(level, heardLevel(store)) !== "play" || !deliverable) return false;
+/** The level's moment, claimed as its sheet comes up: true when it is owed, and then it is marked heard. */
+export function claimLevel(level: number, store: HeardStore = deviceStore): boolean {
+  if (levelOwed(level, heardLevel(store)) !== "play") return false;
   write(store, LEVEL_HEARD, level);
   return true;
 }
@@ -201,11 +206,11 @@ export function claimBadge(id: string, earned: readonly string[], deliverable = 
 }
 
 /* ------------------------------------------------------------------ */
-/* A trait's reading                                                   */
+/* A skill's reading                                                   */
 /* ------------------------------------------------------------------ */
 
 /**
- * A trait's ring travelling `from` (the recording before) `to` (the
+ * A skill's reading going `from` (the recording before) `to` (the
  * latest), against what this phone last heard for it: "seed" (nothing
  * heard for this trait), "play" (a real rise, from a real reading, past
  * what was heard), "quiet" (a drop, a first reading, or heard already).
@@ -232,7 +237,7 @@ export function seedTraits(readings: Readonly<Record<string, number>>, store: He
 }
 
 /**
- * The ring's rise, claimed as it lifts: true when it is owed and can
+ * A reading's rise, claimed as it is shown: true when it is owed and can
  * land now, and then `to` is what this phone has heard. A drop or a
  * rise already heard keeps `to` as the reading heard, silently; an
  * undeliverable rise stays owed.

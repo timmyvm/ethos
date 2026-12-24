@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
   const secret = webhookSecret();
   if (!stripe || !secret) {
     return NextResponse.json(
-      { error: "Billing isn't switched on for this server." },
+      { error: "Billing isn’t switched on for this server." },
       { status: 503 }
     );
   }
@@ -55,7 +55,7 @@ export async function POST(req: NextRequest) {
   const db = supabaseAdmin();
   if (!db) {
     // Stripe retries a 5xx, and the database may be back by then.
-    return NextResponse.json({ error: "Accounts aren't configured." }, { status: 500 });
+    return NextResponse.json({ error: "Accounts aren’t configured." }, { status: 500 });
   }
 
   try {

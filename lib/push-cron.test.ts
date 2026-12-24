@@ -151,9 +151,10 @@ function repsQuery() {
       return q;
     },
     order: () => q,
-    // The address's read (#431, the one with the dimensions) finds no
-    // measured recording here, so the reminder opens Today; the address
-    // itself is lib/push-cron-url.test.ts's subject.
+    // The address's reads (#431: every recording, a page at a time, and what
+    // the newest measured) find none here, so the reminder opens Today; the
+    // address itself is lib/push-cron-url.test.ts's subject.
+    range: () => Promise.resolve({ data: [], error: null }),
     limit: () =>
       Promise.resolve(
         cols.includes("dimensions") ? { data: [], error: null } : recentError ? { data: null, error: recentError } : { data: recent, error: null }
@@ -356,7 +357,7 @@ describe("the guest login's sweep on the tick", () => {
       const res = await tick();
       expect(res.status).toBe(503);
       expect(sweep.calls).toBe(1);
-      expect(await res.json()).toEqual({ error: "VAPID keys aren't configured.", guests: { swept: 2, failed: 0 } });
+      expect(await res.json()).toEqual({ error: "VAPID keys aren’t configured.", guests: { swept: 2, failed: 0 } });
       expect(sent).toEqual([]);
     } finally {
       process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY = keys.pub;
@@ -790,7 +791,7 @@ describe("the reminder cron, the carried cue", () => {
       { filler_count: 1, duration_s: 40, created_at: "2026-11-08T08:05:00.000Z" },
       { filler_count: 5, duration_s: 61.6, created_at: "2026-11-08T07:59:00.000Z" },
     ]);
-    expect(payloads[0]).toEqual({ title: expect.stringContaining("6 pm"), body: "Last time: 1 filler in 40 seconds. Fancy 0?", url: "/" });
+    expect(payloads[0]).toEqual({ title: expect.stringContaining("6 pm"), body: "Last time: 1 filler in 40 seconds. Fancy none?", url: "/" });
   });
 
   it("a lesson, game or boss take on a later day keeps today's body too", async () => {

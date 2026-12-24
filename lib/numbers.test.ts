@@ -1,0 +1,76 @@
+import { describe, expect, it } from "vitest";
+import { computeMetrics, type Pause, type RepMetrics } from "./metrics";
+import { coachRows, skillRows, slipsLine } from "./numbers";
+
+const metrics = (o: Partial<RepMetrics> = {}): RepMetrics => ({ ...computeMetrics([], 62), durationS: 62, wpm: 145, fillerCount: 4, fillers: [{ word: "um", t: 2 }, { word: "like", t: 7 }, { word: "um", t: 10 }, { word: "you know", t: 15 }], repairCount: 1, pauses: [{ t: 9, len: 1.2, kind: "pre", verdict: "landing" }, { t: 20, len: 0.9, kind: "mid" }] as unknown as Pause[], substance: { wordCount: 121, distinctRatio: 0.62, repeatShare: 0 } as RepMetrics["substance"], ...o });
+const tier1 = { pause: 72, fillers: 55, repairs: 44, pace: 93, range: 66 };
+const rows = (o: Partial<Parameters<typeof skillRows>[0]> = {}) => skillRows({ metrics: metrics(), tier1, scored: true, ...o });
+const by = (key: string, o?: Partial<Parameters<typeof skillRows>[0]>) => rows(o).find((r) => r.key === key)!;
+
+describe("the five that are counted", () => {
+  it("have what was counted large, their short names, and a word for how it went beside the score", () => {
+    expect(rows().map((r) => [r.name, r.value, r.went?.word, r.went?.score])).toEqual([["Fillers", "4", "Okay", 55], ["Restarts", "1", "Work on this", 44], ["Pausing", "1 of 2", "Strong", 72], ["Pace", "145", "Strong", 93], ["Variety", "62%", "Okay", 66]]);
+  });
+  it("each say one thing worth knowing", () => {
+    expect(by("fillers").why).toBe("2 were “um”. About one every 15 seconds");
+    expect(by("pause").why).toBe("Came after a full sentence. The other one came mid-sentence");
+    expect(by("pace").why).toBe("Words a minute. 130 to 160 is easy to follow");
+    expect(by("pace", { metrics: metrics({ wpm: 184 }) }).why).toBe("Words a minute, 24 over the 130 to 160 that’s easy to follow");
+    expect(by("repairs", { metrics: metrics({ repairCount: 0 }) }).why).toBe("You finished every sentence you started");
+  });
+  it("say what the filler said most does to a sentence, and nothing where there was no such word", () => {
+    expect(by("fillers").how).toBe("A second of silence reads as thought, and the sound over it reads as searching.");
+    expect(by("fillers", { metrics: metrics({ fillers: [{ word: "like", t: 2 }], fillerCount: 1 }) }).how).toMatch(/^As a filler it hedges/);
+    expect(by("fillers", { metrics: metrics({ fillers: [{ word: "like", t: 2 }, { word: "um", t: 9 }], fillerCount: 2 }) }).how).toBeNull();
+    expect(by("fillers", { metrics: metrics({ fillers: [], fillerCount: 0 }) }).how).toBeUndefined();
+  });
+  it("say what was counted in one too short to score, and nothing about it", () => {
+    const short = rows({ scored: false, metrics: metrics({ durationS: 9, wpm: 80, fillerCount: 1, fillers: [{ word: "um", t: 2 }], repairCount: 0, pauses: [] }) });
+    expect(short.map((r) => [r.name, r.value, r.why])).toEqual([["Fillers", "1", "It was “um”"], ["Restarts", "0", "Sentences started twice"], ["Pausing", "0", "Nothing longer than a breath"], ["Pace", "80", "Words a minute"], ["Variety", "62%", "Different words, out of all you said"]]);
+    expect(short.every((r) => !r.how && r.went === null)).toBe(true);
+    /* none of them is none of them, whatever an old row says its most used one was */
+    expect(rows({ scored: false, metrics: metrics({ durationS: 9, fillerCount: 0, fillers: [], topFiller: "um" }) })[0]).toMatchObject({ value: "0", why: "In 9 seconds" });
+  });
+  it("say how many fillers against their first week, where that can be read", () => {
+    expect(by("fillers", { trend: "About half your first week’s fillers a minute: 3.9, from 7.6." }).why).toBe("2 were “um”. About half your first week’s fillers a minute: 3.9, from 7.6");
+    expect(by("fillers", { trend: "About half your first week’s fillers a minute: 3.9, from 7.6." }).how).toBeNull();
+  });
+  it("say nothing they cannot: no row for restarts nobody scored, at least 3 where only the score was kept, and nothing about how a short one went", () => {
+    expect(rows({ tier1: { pause: 72, fillers: 55, pace: 93, range: 66 } }).map((r) => r.key)).not.toContain("repairs");
+    expect(by("repairs", { metrics: metrics({ repairsAtLeast: true }) }).value).toBe("3+");
+    expect(rows({ scored: false }).every((r) => r.went === null)).toBe(true);
+    expect(by("range", { metrics: metrics({ substance: undefined }) }).value).toBe("—");
+    expect(by("pause", { metrics: metrics({ pauses: [] }) })).toMatchObject({ value: "0", why: "Nothing longer than a breath" });
+  });
+  it("say what the other pauses did, where they all did the same, and how long the longest was where there is no other", () => {
+    const P = (verdict: string, len = 1.1, kind = "pre") => ({ t: 9, len, kind, verdict });
+    const why = (...pauses: unknown[]) => by("pause", { metrics: metrics({ pauses: pauses as Pause[] }) });
+    expect(why(P("landing", 1.2), P("landing", 1.6)).why).toBe("Came after a full sentence. The longest was 1.6 seconds");
+    expect(why(P("landing"), P("dead", 4), P("dead", 5)).why).toBe("Came after a full sentence. The other 2 ran over 3.5 seconds");
+    expect(why(P("landing"), P("filled"), P("filled")).why).toBe("Came after a full sentence. The other 2 were next to an um");
+    expect(why(P("landing", 1.3), P("filled"), P("hesitation", 1, "mid")).why).toBe("Came after a full sentence. The longest was 1.3 seconds. 1 had an um next to it");
+    expect(why(P("hesitation", 0.9, "mid"))).toMatchObject({ value: "0 of 1", why: "Came after a full sentence. It came mid-sentence" });
+    expect(why(P("hesitation", 0.9, "mid"), P("hesitation", 1, "mid"))).toMatchObject({ value: "0 of 2", why: "Came after a full sentence. Both came mid-sentence" });
+  });
+});
+
+describe("the four the coach judges", () => {
+  const four = { score: 64, citedMoment: "“ready is a feeling”.", improve: "Open with the claim." };
+  const dimensions = { structure: four, credibility: { ...four, score: 71 }, engagement: { ...four, score: 40 }, confidence: { ...four, score: 66 } };
+  it("have the moment each is about, what would move it, and their score", () => {
+    const all = coachRows({ dimensions, tier1, anchors: { hedgeCount: 2, restartCount: 5 }, metrics: metrics() });
+    expect(all.map((r) => [r.name, r.value, r.went?.word])).toEqual([["Structure", "64", "Okay"], ["Credibility", "71", "Strong"], ["Engagement", "40", "Work on this"], ["Steadiness", "66", "Okay"]]);
+    expect(all.every((r) => r.how === "Open with the claim.")).toBe(true);
+    /* the restarts row's own count, never the judge's other one */
+    expect(all[3].why).toBe("“ready is a feeling”. 2\u00a0phrases like “maybe” or “I guess”, 1\u00a0sentence restart.");
+    /* the coach often sends their words and nothing after them: the count is still a sentence of its own */
+    const bare = (cited: string) => coachRows({ dimensions: { ...dimensions, confidence: { ...four, citedMoment: cited } }, tier1, anchors: { hedgeCount: 0, restartCount: 0 }, metrics: metrics({ repairCount: 0 }) })[3].why;
+    expect(bare("“ready is a feeling”")).toBe("“ready is a feeling”. No phrases like “maybe” or “I guess”, no sentence restarts.");
+    expect(bare("You said “is it?”")).toBe("You said “is it?” No phrases like “maybe” or “I guess”, no sentence restarts.");
+  });
+});
+
+it("says what the third star asked of a recording this long", () => {
+  expect(slipsLine(62)).toBe("Fillers and restarts are slips. Under 4 of them is the third star.");
+  expect(slipsLine(12)).toMatch(/slips\. (None at all|Under \d+ of them) is the third star\.$/);
+});

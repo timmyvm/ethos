@@ -52,14 +52,24 @@ export function backRetraces(href: string, under: string | null = pathUnder()): 
  * (components/PageTransition.tsx asks `takeOwnBack`).
  */
 let ownBack = false;
+/*
+ * A double tap is one back. The browser takes a moment over the first, and a
+ * second asked for meanwhile went past the page they were on their way to, and
+ * from Today out of Ethos. One that never comes back holds nothing for long.
+ */
+const SAME_BACK_MS = 600;
+let askedAt = -Infinity;
 
 export function goBack(): void {
+  const now = performance.now();
+  if (ownBack && now - askedAt < SAME_BACK_MS) return;
+  askedAt = now;
   ownBack = true;
   history.back();
 }
 
 /** True once for a back the app itself started. */
-export function takeOwnBack(): boolean {
+function takeOwnBack(): boolean {
   const was = ownBack;
   ownBack = false;
   return was;

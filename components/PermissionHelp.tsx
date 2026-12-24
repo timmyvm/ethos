@@ -1,107 +1,38 @@
 "use client";
 
-import Image from "next/image";
 import { useEffect, useMemo, useState } from "react";
 import { browserFamily, permissionSteps } from "@/lib/permission-help";
 import { askPlatform } from "@/lib/reminder-ask";
-import { ACTION_CLASS } from "@/lib/ui";
 
 /**
- * The blocked-mic screen. Never a dead end: it says why the mic is
- * needed at all, gives THIS browser's re-enable steps rather than a
- * shrug, and keeps a check-again button in reach. Demos listens rather
- * than scolds; a blocked permission is a setting, not a failing.
+ * The mic said no. It stands in the place of what it stopped, on the ground:
+ * what is wrong, why Ethos needs the mic at all, the steps for THIS browser
+ * rather than a shrug. A blocked permission is a setting and not a failing, so
+ * nobody is scolded, and without a mic Demos is what it says he is. The screen it
+ * stands on has the key that checks again, and its own Demos.
  *
- * An iPhone running Ethos from its Home Screen gets its own steps
- * (#440): it has no address bar to find a button in. A screen that
- * already has its own tap (Hostile's Record my take) leaves `onRecheck`
- * out, and that tap is the check.
+ * An iPhone running Ethos from its Home Screen gets its own steps (#440): it has
+ * no address bar to find a button in.
  */
-export function PermissionHelp({
-  video,
-  missing,
-  onRecheck,
-}: {
-  /** The attempt included the camera (Voice + Video mode). */
-  video: boolean;
-  /** No device at all, rather than a denied one. */
-  missing: boolean;
-  onRecheck?: () => void;
-}) {
-  /* Whether this is the installed app, read after mount (the card only
-     ever appears after a tap, long after the server's page). */
+export function PermissionHelp({ video, missing }: { /** the attempt included the camera (Voice + Video) */ video: boolean; /** no device at all, rather than a denied one */ missing: boolean }) {
+  /* Whether this is the installed app, read after mount (this only ever
+     appears after a tap, long after the server's page). */
   const [standalone, setStandalone] = useState(false);
   useEffect(() => setStandalone(askPlatform().standalone), []);
-  const steps = useMemo(
-    () =>
-      permissionSteps(
-        browserFamily(typeof navigator === "undefined" ? "" : navigator.userAgent, standalone),
-        video
-      ),
-    [video, standalone]
-  );
-
+  const steps = useMemo(() => permissionSteps(browserFamily(typeof navigator === "undefined" ? "" : navigator.userAgent, standalone), video), [video, standalone]);
   const thing = video ? "mic and camera" : "mic";
-
   return (
-    <div className="card w-full p-4">
-      <div className="flex items-center gap-3.5">
-        {/* One Demos a screen: a screen with its own tap has its own
-            Demos too (Hostile's stands on the claim), so he is not drawn
-            a second time here. */}
-        {onRecheck && (
-          <Image
-            src="/demos-listening.webp"
-            alt=""
-            width={56}
-            height={56}
-            className="demos w-14 shrink-0"
-          />
-        )}
-        <div>
-          <div className="font-display text-detail font-extrabold">
-            {missing
-              ? `No ${video ? "mic or camera" : "mic"} found`
-              : `The ${thing} ${video ? "are" : "is"} blocked`}
-          </div>
-          <p className="mt-1 text-caption leading-relaxed text-ink-2">
-            Ethos scores what the mic hears: your pauses, pace and fillers.
-            Without it, Demos is just a red panda.
-          </p>
-        </div>
-      </div>
-
+    <div className="w-full text-left" data-look="mic-help">
+      <h2 role="alert" className="min-w-0 pb-1 text-title">{missing ? `No ${video ? "mic or camera" : "mic"} found` : `The ${thing} ${video ? "are" : "is"} blocked`}</h2>
+      <p className="mt-2 text-body text-ink-2">Ethos scores what the mic hears. Without it, Demos is just a red panda.</p>
       {missing ? (
-        <p className="mt-4 text-body text-ink-2">
-          This device didn&apos;t offer one. Plug in or switch on a {thing},
-          then check again.
-        </p>
+        <p className="mt-5 text-body">This device didn’t offer one. Plug in or switch on a {thing}, then check again.</p>
       ) : (
-        <ol className="mt-4 space-y-2">
-          {steps.map((step, i) => (
-            <li key={i} className="flex gap-2.5 text-body">
-              <span className="font-display mt-px w-3 shrink-0 text-row tabular-nums text-ink-2">
-                {i + 1}
-              </span>
-              <span className="text-ink-2">{step}</span>
-            </li>
-          ))}
+        <ol className="mt-5 grid gap-2.5">
+          {steps.map((step, i) => <li key={step} className="flex gap-3 text-body"><span className="w-3.5 flex-none font-extrabold tabular-nums" aria-hidden="true">{i + 1}</span><span className="min-w-0">{step}</span></li>)}
         </ol>
       )}
-
-      {onRecheck && (
-        <button
-          onClick={onRecheck}
-          className={`${ACTION_CLASS} mt-5`}
-        >
-          Check again
-        </button>
-      )}
-      <p className={`${onRecheck ? "mt-2.5" : "mt-4"} text-center text-caption text-ink-2`}>
-        {video
-          ? "Audio uploads for scoring. Camera frames stay on this device."
-          : "Audio uploads for scoring only."}
-      </p>
+      <p className="mt-4 text-caption text-ink-2">{video ? "Audio uploads for scoring. Camera frames stay on this device." : "Audio uploads for scoring only."}</p>
     </div>
   );
 }

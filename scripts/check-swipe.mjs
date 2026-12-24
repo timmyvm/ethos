@@ -17,19 +17,25 @@
  * behind.
  *
  * Against a BUILD (a tab not opened yet slides in as its prerendered
- * first paint, which only a build has; lib/tab-stand-in.ts):
+ * first paint, which only a build has; lib/tab-stand-in.ts). Against a
+ * dev server (LOOK_BASE on 3123) everything else is held the same and
+ * that one is said to be skipped:
  *
  *   export NEXT_DIST_DIR=.next-swipe NEXT_PUBLIC_SUPABASE_URL=http://supabase.local \
  *     NEXT_PUBLIC_SUPABASE_ANON_KEY=anon
  *   npx next build && npx next start -p 3124
  *   PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs \
- *     node scripts/check-swipe.mjs
+ *     node scripts/check-swipe.mjs [follow] [handoff] [flick] [ends] [scroll] [not] [catch] [bar] [reduced] [held] [short] [roll]
  */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
 import { seed, session, supabaseRoute } from "./look-fixtures.mjs";
 
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3124";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+/** No build to paint a tab nobody has opened: it slides in as bare ground (lib/tab-stand-in.ts wantFirstPaint). */
+const DEV = /:3123\b/.test(BASE);
+const ONLY = process.argv.slice(2);
+const want = (leg) => ONLY.length === 0 || ONLY.includes(leg);
 const findings = [];
 const ok = (name, pass, detail = "") => {
   findings.push({ name, pass });
@@ -59,10 +65,11 @@ async function phone({ reduced = false } = {}) {
   const cdp = await context.newCDPSession(page);
   const send = (type, x, y) =>
     cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y, id: 1 }] });
+  /* High on the page by default: on Today a finger on the record turns the record (data-no-swipe). */
   const finger = {
-    down: (x, y = 420) => send("touchStart", x, y),
+    down: (x, y = 150) => send("touchStart", x, y),
     /** Straight moves a frame apart; `gap` ms between them sets the speed. */
-    async move(from, to, { y = 420, y2 = y, steps = 8, gap = 16 } = {}) {
+    async move(from, to, { y = 150, y2 = y, steps = 8, gap = 16 } = {}) {
       for (let i = 1; i <= steps; i++) {
         await send("touchMove", from + ((to - from) * i) / steps, y + ((y2 - y) * i) / steps);
         await sleep(gap);
@@ -93,7 +100,7 @@ async function phone({ reduced = false } = {}) {
         moving: [pg, pane, well].some((el) => el && el.getAnimations().some((a) => !(a instanceof CSSTransition))),
         swiping: !!document.querySelector(".swipe-root[data-swiping]"),
         // The tab the bar draws lit, and the one it names as the page.
-        lit: [...document.querySelectorAll('nav[aria-label="Sections"] a')].findIndex((a) => a.classList.contains("text-ink")),
+        lit: [...document.querySelectorAll('nav[aria-label="Sections"] a')].findIndex((a) => a.hasAttribute("data-lit")),
         named: [...document.querySelectorAll('nav[aria-label="Sections"] a')].findIndex((a) => a.getAttribute("aria-current") === "page"),
         scrollY: Math.round(window.scrollY),
         // How far down the neighbour's picture stands in its pane.
@@ -101,13 +108,18 @@ async function phone({ reduced = false } = {}) {
       };
     });
   const open = async (path) => {
-    await page.goto(`${BASE}${path}`);
+    /* A dev server under load now and then hands over a page that never wakes: asked again. */
+    for (let i = 0; i < 6; i++) {
+      await page.goto(`${BASE}${path}`).catch(() => {});
+      if (await page.waitForFunction(() => window.__press === true, null, { timeout: 12000 }).then(() => true, () => false)) break;
+      await sleep(2500);
+    }
     await page.waitForSelector("main");
     await page.waitForFunction(() => !document.querySelector("main .skeleton"), null, { timeout: 60000 });
     // Past the idle moment the neighbours' first paints are asked for, and answered.
     await sleep(3200);
   };
-  const landed = async (path, ms = 4000) => {
+  const landed = async (path, ms = DEV ? 30000 : 4000) => {
     await page.waitForFunction((p) => location.pathname === p, path, { timeout: ms }).catch(() => {});
     await sleep(1400);
     return where();
@@ -116,7 +128,7 @@ async function phone({ reduced = false } = {}) {
 }
 
 /* ---- 1. The page follows the finger, its neighbour beside it ------------- */
-{
+if (want("follow")) {
   const p = await phone();
   await p.open("/");
   const rest = await p.where();
@@ -128,26 +140,27 @@ async function phone({ reduced = false } = {}) {
   // 120px of travel, less the 10 that decided it was a swipe.
   ok("the page is under the finger, 1:1", near(held.page, -110), `page at ${held.page}`);
   ok("its neighbour is beside it, a page's width to the right", held.paneShown && near(held.pane, held.page + 390), `pane at ${held.pane}`);
-  ok("the neighbour is a picture of Lessons as it first paints", held.paneKind === "first" && /Lessons/.test(held.paneText), `${held.paneKind}: ${held.paneText.slice(0, 40)}`);
+  if (DEV) console.log("SKIP  the neighbour is a picture of Games as it first paints (a build's alone)");
+  else ok("the neighbour is a picture of Games as it first paints", held.paneKind === "first" && /Games/.test(held.paneText), `${held.paneKind}: ${held.paneText.slice(0, 40)}`);
   ok("the bar's well is under the same thumb", near(held.well, (110 / 390) * held.step, 0.8), `well at ${held.well?.toFixed(1)} of a ${held.step.toFixed(1)} step`);
   ok("nothing has navigated while the finger is down", held.path === "/");
   ok("the button under the finger is not held down by a swipe", held.swiping);
   ok("the bar still lights the tab the finger has not left", held.lit === 0 && held.named === 0, `lit ${held.lit}`);
   await p.finger.move(180, 60);
   await p.finger.up();
-  const there = await p.landed("/lessons");
-  ok("let go past 15% of the way, it lands on the next tab", there.path === "/lessons");
+  const there = await p.landed("/games");
+  ok("let go past 15% of the way, it lands on the next tab", there.path === "/games");
   ok("and leaves nothing behind", !there.paneShown && there.paneKids === 0 && there.pageInline === "" && !there.moving && !there.swiping, JSON.stringify({ shown: there.paneShown, kids: there.paneKids, inline: there.pageInline, moving: there.moving }));
   ok("the page it carried in plays no second push", !/push-(left|right)/.test(there.pageClass), there.pageClass);
-  ok("the well is on Lessons", near(there.well, there.step), `well at ${there.well}`);
-  ok("and Lessons is the tab lit and named", there.lit === 1 && there.named === 1, `lit ${there.lit}, named ${there.named}`);
+  ok("the well is on Games", near(there.well, there.step), `well at ${there.well}`);
+  ok("and Games is the tab lit and named", there.lit === 1 && there.named === 1, `lit ${there.lit}, named ${there.named}`);
 
   /* ---- 2. Back toward a tab already seen: its own picture ----------------- */
   await p.finger.down(90);
   await p.finger.move(90, 200);
   await sleep(120);
   const back = await p.where();
-  ok("a tab left a moment ago slides in as it was left", back.paneKind === "seen" && /Hi, Timothy/.test(back.paneText), `${back.paneKind}: ${back.paneText.slice(0, 50)}`);
+  ok("a tab left a moment ago slides in as it was left", back.paneKind === "seen" && /Talk/.test(back.paneText), `${back.paneKind}: ${back.paneText.slice(0, 50)}`);
   ok("from the left, a page's width behind", near(back.pane, back.page - 390), `page ${back.page}, pane ${back.pane}`);
   /* ---- 3. A short pull comes home ----------------------------------------- */
   await p.finger.move(200, 150, { gap: 40 });
@@ -155,7 +168,7 @@ async function phone({ reduced = false } = {}) {
   await p.finger.up();
   await sleep(1200);
   const home = await p.where();
-  ok("a pull that stops short of 15% comes home", home.path === "/lessons" && home.page === 0 && !home.paneShown && home.pageInline === "", JSON.stringify({ path: home.path, page: home.page, shown: home.paneShown }));
+  ok("a pull that stops short of 15% comes home", home.path === "/games" && home.page === 0 && !home.paneShown && home.pageInline === "", JSON.stringify({ path: home.path, page: home.page, shown: home.paneShown }));
   ok("with the well back on its tab", near(home.well, home.step), `well at ${home.well}`);
 
   /* ---- 4. A tap on the bar afterwards is an ordinary tab change ----------- */
@@ -168,7 +181,7 @@ async function phone({ reduced = false } = {}) {
 }
 
 /* ---- 4b. The picture lets go of a page that has already arrived ------------ */
-{
+if (want("handoff")) {
   /* There and back: Today returns as it was left, and its own page
      mounts under that picture. The picture is the tab whole, so the page
      under it must have nothing still arriving when the picture fades, or
@@ -179,7 +192,7 @@ async function phone({ reduced = false } = {}) {
   await p.finger.down(300);
   await p.finger.move(300, 60);
   await p.finger.up();
-  await p.landed("/lessons");
+  await p.landed("/games");
   await p.page.evaluate(() => {
     window.__handoff = null;
     const tick = () => {
@@ -209,34 +222,34 @@ async function phone({ reduced = false } = {}) {
   ok(
     "a tab's own picture lets go only of a page that has arrived",
     home.path === "/" && handoff?.kind === "seen" && handoff.path === "/" && handoff.arriving === 0 && handoff.placeholders === 0,
-    JSON.stringify(handoff)
+    `${home.path} ${JSON.stringify(handoff)}`
   );
   await p.context.close();
 }
 
 /* ---- 5. A flick goes, a flick back cancels -------------------------------- */
-{
+if (want("flick")) {
   const p = await phone();
-  await p.open("/lessons");
+  await p.open("/games");
   await p.finger.down(300);
   await p.finger.move(300, 230, { steps: 3, gap: 14 });
   await p.finger.up();
-  const flicked = await p.landed("/games");
-  ok("a quick flick of 70px carries to the next tab", flicked.path === "/games", flicked.path);
+  const flicked = await p.landed("/history");
+  ok("a quick flick of 70px carries to the next tab", flicked.path === "/history", flicked.path);
 
-  await p.open("/lessons");
+  await p.open("/games");
   await p.finger.down(300);
   await p.finger.move(300, 120, { steps: 8, gap: 16 });
   await p.finger.move(120, 190, { steps: 3, gap: 14 });
   await p.finger.up();
   await sleep(1500);
   const turned = await p.where();
-  ok("a flick back the other way cancels, whatever the distance", turned.path === "/lessons" && turned.page === 0 && !turned.paneShown, JSON.stringify({ path: turned.path, page: turned.page }));
+  ok("a flick back the other way cancels, whatever the distance", turned.path === "/games" && turned.page === 0 && !turned.paneShown, JSON.stringify({ path: turned.path, page: turned.page }));
   await p.context.close();
 }
 
 /* ---- 6. The ends of the bar give and return ------------------------------- */
-{
+if (want("ends")) {
   const p = await phone();
   await p.open("/");
   await p.finger.down(90);
@@ -263,30 +276,30 @@ async function phone({ reduced = false } = {}) {
 }
 
 /* ---- 7. Up and down is still the page's --------------------------------- */
-{
+if (want("scroll")) {
   const p = await phone();
-  await p.open("/lessons");
+  await p.open("/history");
   await p.finger.down(200, 600);
   await p.finger.move(200, 205, { y: 600, y2: 300, steps: 10 });
   await p.finger.up();
   await sleep(700);
   const scrolled = await p.where();
-  ok("a drag up scrolls the page and moves nothing sideways", scrolled.scrollY > 100 && scrolled.page === 0 && !scrolled.paneShown && scrolled.path === "/lessons", `scrollY ${scrolled.scrollY}`);
+  ok("a drag up scrolls the page and moves nothing sideways", scrolled.scrollY > 100 && scrolled.page === 0 && !scrolled.paneShown && scrolled.path === "/history", `scrollY ${scrolled.scrollY}`);
 
   /* A swipe from a scrolled page lands a tab not yet opened at its top. */
   await p.finger.down(300, 420);
-  await p.finger.move(300, 80);
+  await p.finger.move(300, 80, { y: 420 });
   const mid = await p.where();
   ok("a scrolled page is pulled aside where it is", mid.scrollY === scrolled.scrollY && near(mid.page, -210), `scrollY ${mid.scrollY}, page ${mid.page}`);
   await p.finger.up();
-  const top = await p.landed("/games");
-  ok("and a tab not opened before lands at its top", top.path === "/games" && top.scrollY === 0, `scrollY ${top.scrollY}`);
+  const top = await p.landed("/you");
+  ok("and a tab not opened before lands at its top", top.path === "/you" && top.scrollY === 0, `scrollY ${top.scrollY}`);
 
   /* Back toward the tab that was left scrolled: a tab keeps its place
      (#443, lib/tab-places.ts), so its picture stands at that place while
      the finger holds it, and the tab lands there. */
   await p.finger.down(90, 420);
-  await p.finger.move(90, 250);
+  await p.finger.move(90, 250, { y: 420 });
   await sleep(120);
   const backHeld = await p.where();
   ok(
@@ -294,12 +307,12 @@ async function phone({ reduced = false } = {}) {
     backHeld.paneKind === "seen" && near(backHeld.paneScroll, scrolled.scrollY, 2),
     `picture at ${backHeld.paneScroll}, left at ${scrolled.scrollY}`
   );
-  await p.finger.move(250, 340);
+  await p.finger.move(250, 340, { y: 420 });
   await p.finger.up();
-  const back = await p.landed("/lessons");
-  ok("and lands there", back.path === "/lessons" && near(back.scrollY, scrolled.scrollY, 2), `scrollY ${back.scrollY}`);
+  const back = await p.landed("/history");
+  ok("and lands there", back.path === "/history" && near(back.scrollY, scrolled.scrollY, 2), `scrollY ${back.scrollY}`);
 
-  await p.open("/lessons");
+  await p.open("/history");
   await p.finger.down(200, 500);
   await p.finger.move(200, 240, { y: 500, y2: 420, steps: 8 });
   await sleep(100);
@@ -311,9 +324,9 @@ async function phone({ reduced = false } = {}) {
 }
 
 /* ---- 8. What is not the swipe's ------------------------------------------- */
-{
+if (want("not")) {
   const p = await phone();
-  await p.open("/lessons");
+  await p.open("/games");
   await p.finger.down(8);
   await p.finger.move(8, 200);
   await sleep(100);
@@ -335,21 +348,20 @@ async function phone({ reduced = false } = {}) {
   await sleep(400);
 
   // A sheet is up: the finger is the sheet's.
-  await p.open("/you");
-  await p.page.locator("main button", { hasText: "Pace" }).first().tap();
-  await p.page.waitForSelector("[role='dialog'][aria-modal='true']", { timeout: 8000 });
+  await p.open("/games?paywall=1");
+  await p.page.waitForSelector("[role='dialog'][aria-modal='true']", { timeout: 15000 });
   await sleep(700);
   await p.finger.down(300, 500);
   await p.finger.move(300, 100, { y: 500 });
   await sleep(100);
   const sheet = await p.where();
   await p.finger.up();
-  ok("with a sheet up, a sideways drag moves no page", sheet.page === 0 && !sheet.paneShown && sheet.path === "/you", `page at ${sheet.page}`);
+  ok("with a sheet up, a sideways drag moves no page", sheet.page === 0 && !sheet.paneShown && sheet.path === "/games", `page at ${sheet.page}`);
   await p.context.close();
 }
 
 /* ---- 9. A landing can be caught and turned round -------------------------- */
-{
+if (want("catch")) {
   const p = await phone();
   await p.open("/");
   await p.finger.down(300);
@@ -373,12 +385,11 @@ async function phone({ reduced = false } = {}) {
   await p.context.close();
 }
 
-/* ---- 9b. The bar's own slide takes the well mid-landing -------------------- */
-{
-  /* A thumb sliding the bar's lens cancels whatever is moving the well
-     (Nav.tsx). The page's landing must not be counted as interrupted by
-     that: it used to stop there, the page parked off-screen under a
-     picture and the app never told to move. */
+/* ---- 9b. A thumb on the bar mid-landing ------------------------------------- */
+if (want("bar")) {
+  /* The other hand's thumb lands on the bar while the page is still on its
+     way. The landing is decided and must arrive: it once stopped there, the
+     page parked off-screen under a picture and the app never told to move. */
   const p = await phone();
   await p.open("/");
   await p.finger.down(300);
@@ -386,16 +397,15 @@ async function phone({ reduced = false } = {}) {
   await p.finger.up();
   await sleep(60);
   const bar = await p.page.evaluate(() => {
-    const r = document.querySelector('nav[aria-label="Sections"] a[href="/games"]').getBoundingClientRect();
+    const r = document.querySelector('nav[aria-label="Sections"] a[href="/history"]').getBoundingClientRect();
     return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
   });
   await p.finger.down(bar.x, bar.y);
   await p.finger.move(bar.x, bar.x + 24, { y: bar.y, steps: 3, gap: 16 });
-  await sleep(900);
-  const during = await p.where();
+  const during = await p.landed("/games");
   ok(
     "a thumb sliding the bar mid-landing does not strand the page",
-    during.path === "/lessons" && during.page === 0 && !during.paneShown && during.pageInline === "",
+    during.path === "/games" && during.page === 0 && !during.paneShown && during.pageInline === "",
     JSON.stringify({ path: during.path, page: during.page, shown: during.paneShown })
   );
   await p.finger.up();
@@ -408,17 +418,18 @@ async function phone({ reduced = false } = {}) {
   );
   // And the swipe still works afterwards: nothing was left holding it.
   const from = after.named;
-  await p.finger.down(from >= 4 ? 90 : 300);
-  await p.finger.move(from >= 4 ? 90 : 300, from >= 4 ? 330 : 60);
+  await p.finger.down(from >= 3 ? 90 : 300);
+  await p.finger.move(from >= 3 ? 90 : 300, from >= 3 ? 330 : 60);
   await p.finger.up();
-  await sleep(1800);
+  await p.page.waitForFunction((was) => [...document.querySelectorAll('nav[aria-label="Sections"] a')].findIndex((a) => a.getAttribute("aria-current") === "page") !== was, from, { timeout: DEV ? 30000 : 4000 }).catch(() => {});
+  await sleep(1400);
   const next = await p.where();
-  ok("and the next swipe is heard", next.named === (from >= 4 ? from - 1 : from + 1) && next.page === 0, `from tab ${from} to tab ${next.named}`);
+  ok("and the next swipe is heard", next.named === (from >= 3 ? from - 1 : from + 1) && next.page === 0, `from tab ${from} to tab ${next.named}`);
   await p.context.close();
 }
 
 /* ---- 10. Reduced motion: the app moves, the page does not ---------------- */
-{
+if (want("reduced")) {
   const p = await phone({ reduced: true });
   await p.open("/");
   await p.finger.down(300);
@@ -427,15 +438,15 @@ async function phone({ reduced = false } = {}) {
   const still = await p.where();
   ok("with reduced motion nothing follows the finger", still.page === 0 && !still.paneShown && still.pageInline === "", `page at ${still.page}`);
   await p.finger.up();
-  const moved = await p.landed("/lessons");
-  ok("and the swipe still changes the tab", moved.path === "/lessons", moved.path);
+  const moved = await p.landed("/games");
+  ok("and the swipe still changes the tab", moved.path === "/games", moved.path);
   await p.context.close();
 }
 
 /* ---- #465. A held swipe stays under the finger, and nothing scrolls ------- */
-{
+if (want("held")) {
   const p = await phone();
-  await p.open("/lessons");
+  await p.open("/games");
   const before = await p.where();
   await p.finger.down(280, 500);
   await p.finger.move(280, 200, { y: 500, steps: 8 });
@@ -450,29 +461,29 @@ async function phone({ reduced = false } = {}) {
   ok("and the page under it does not scroll", trace.every((t) => t.scrollY === before.scrollY), JSON.stringify(trace.map((t) => t.scrollY)));
   // Let go slowly, past 15% of the way (70px is 18%): it goes.
   await p.finger.up();
-  const there = await p.landed("/games");
-  ok("let go slowly past 15%, it goes", there.path === "/games", there.path);
+  const there = await p.landed("/history");
+  ok("let go slowly past 15%, it goes", there.path === "/history", there.path);
   await p.context.close();
 }
 
 /* ---- #465. A quick short flick goes ------------------------------------- */
-{
+if (want("short")) {
   const p = await phone();
-  await p.open("/lessons");
+  await p.open("/games");
   // 50px, under the 15% line (58px at 390), thrown quickly.
   await p.finger.down(250, 500);
   // Two moves: this harness sends a touch about every 40ms, a phone every 8 to 16.
   await p.finger.move(250, 200, { y: 500, steps: 2, gap: 0 });
   await p.finger.up();
-  const flicked = await p.landed("/games");
-  ok("a quick flick of 50px, under the 15% line, goes to the next tab", flicked.path === "/games", flicked.path);
+  const flicked = await p.landed("/history");
+  ok("a quick flick of 50px, under the 15% line, goes to the next tab", flicked.path === "/history", flicked.path);
   await p.context.close();
 }
 
 /* ---- #466. A thumb that rolls back as it lifts still lands, every time ---- */
-{
+if (want("roll")) {
   const p = await phone();
-  await p.open("/lessons");
+  await p.open("/games");
   const results = [];
   for (let i = 0; i < 6; i++) {
     const left = i % 2 === 0;
@@ -482,8 +493,8 @@ async function phone({ reduced = false } = {}) {
     // The roll: the last few pixels come back toward where the thumb began.
     await p.finger.move(x1, x1 + (left ? 8 : -8), { y: 500, steps: 2, gap: 8 });
     await p.finger.up();
-    const want = left ? "/games" : "/lessons";
-    const there = await p.landed(want, 3000);
+    const want = left ? "/history" : "/games";
+    const there = await p.landed(want, DEV ? 30000 : 3000);
     results.push(there.path === want ? "ok" : `MISS ${there.path}`);
   }
   ok("six swipes with a roll back at the lift all change the tab", results.every((r) => r === "ok"), results.join(" "));

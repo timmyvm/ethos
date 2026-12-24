@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { backRetraces, pathUnder } from "./back";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { backRetraces, goBack, pathUnder, watchHistory } from "./back";
 
 const nav = (urls: string[], at: number) => ({
   currentEntry: { url: urls[at], index: at },
@@ -42,5 +42,25 @@ describe("whether back retraces", () => {
 
   it("does not on a cold open, with nothing under it", () => {
     expect(backRetraces("/lessons", null)).toBe(false);
+  });
+});
+
+describe("a back pressed twice", () => {
+  afterEach(() => { vi.unstubAllGlobals(); vi.useRealTimers(); });
+  it("is one back until the first has happened, and then it is another", () => {
+    vi.useFakeTimers({ toFake: ["performance"] });
+    const back = vi.fn(), heard: (() => void)[] = [];
+    vi.stubGlobal("history", { back });
+    vi.stubGlobal("window", { addEventListener: (_: string, f: () => void) => heard.push(f), removeEventListener() {} });
+    watchHistory();
+    goBack(); goBack();
+    expect(back).toHaveBeenCalledTimes(1);
+    heard.forEach((f) => f());
+    goBack();
+    expect(back).toHaveBeenCalledTimes(2);
+    /* one the browser never answers does not shut the way out */
+    vi.advanceTimersByTime(700);
+    goBack();
+    expect(back).toHaveBeenCalledTimes(3);
   });
 });

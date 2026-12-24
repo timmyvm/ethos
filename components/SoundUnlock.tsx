@@ -50,12 +50,12 @@ export function loadKit(load: () => Promise<Kit> = () => import("@/lib/sound")):
 }
 
 /** The kit if it has loaded; null before. */
-export function loadedKit(): Kit | null {
+function loadedKit(): Kit | null {
   return kit;
 }
 
 /** The events a tap is made of, heard in the capture phase. */
-export const TAP_EVENTS = ["pointerdown", "touchend", "click", "keydown"] as const;
+const TAP_EVENTS = ["pointerdown", "touchend", "click", "keydown"] as const;
 
 const soundOn = () => {
   try {

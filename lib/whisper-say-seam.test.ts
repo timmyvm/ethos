@@ -104,7 +104,10 @@ describe("/api/say with Whisper's deadline and its one retry (#507 with #512)", 
     expect(20_000 - 6_000).toBeLessThan(WHISPER_RETRY_MIN_MS);
     // The walk reads a 502 as "not heard", with its retry: never as a miss.
     const page = readFileSync(path.resolve(__dirname, "../app/say/test/page.tsx"), "utf8");
-    expect(page).toMatch(/res\.status === 502\) return setPhase\("unheard"\)/);
+    expect(page).toMatch(/if \(res\.status === 502\) return quiet\(\);/);
+    expect(page).toMatch(/const quiet = \(\) => back\(taken\.lost \? "cut" : [^;]+ \? "unclear" : "unheard"\);/);
+    // And one the phone cut off (a call, another app) is no answer either.
+    expect(page).toMatch(/if \(!body\.text\.trim\(\) \|\| \(taken\.lost && !body\.heard\)\) return quiet\(\);/);
   });
 
   it("cuts a Whisper that never answers off at 20 seconds from the request, inside the route's 30", async () => {

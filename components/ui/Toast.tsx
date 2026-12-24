@@ -8,13 +8,13 @@ import { Key } from "@/components/press/Key";
 /** How long the offer stands: long enough to read and reach, short enough to be gone. */
 export const UNDO_MS = 6000;
 /** What is left when a finger or a focus lets go of it, at least. */
-export const UNDO_MIN_LEFT_MS = 2000;
+const UNDO_MIN_LEFT_MS = 2000;
 
 /**
  * The undo toast (#435). A reversible action happens at once, with no
  * "are you sure", and for a few seconds the screen offers to take it
- * back: one line saying what happened and one Undo, floating over the
- * tab bar. It leaves by itself. While a pointer rests on it or the
+ * back: one line saying what happened and one Undo, on the strip that
+ * comes out from behind the tabs. It leaves by itself. While a pointer rests on it or the
  * keyboard is in it, it waits; ⌘Z (Ctrl Z) undoes from anywhere on the
  * page that is not a field.
  *
@@ -26,25 +26,18 @@ export function UndoToast({
   message,
   onUndo,
   onDone,
-  ms = UNDO_MS,
   at,
 }: {
   message: string;
   onUndo: () => void;
   /** The offer has lapsed (or was taken): the caller forgets it. */
   onDone: () => void;
-  ms?: number;
-  /**
-   * "under-bar" on a screen with no tab bar whose own tap stands at its
-   * foot (the recorder's Record): under the screen bar's row, the back
-   * link's 44, so the offer covers neither the way back nor the next
-   * thing to press.
-   */
-  at?: "under-bar";
+  /** "here": not floating over anything but standing where it is put, with no frame. The recorder says it where its clock is. */
+  at?: "here";
 }) {
   const [leaving, setLeaving] = useState(false);
   const [apple, setApple] = useState<boolean | null>(null);
-  const left = useRef(ms);
+  const left = useRef(UNDO_MS);
   const since = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const done = useRef(onDone);

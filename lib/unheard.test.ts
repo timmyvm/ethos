@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_WORDS_PER_S, MIN_HEARD_S, TOO_SHORT_COPY, UNHEARD_COPY, unheard } from "./unheard";
+import { MAX_WORDS_PER_S, MIN_HEARD_S, UNHEARD_COPY, unheard } from "./unheard";
 
 describe("a take the mic barely heard (#406)", () => {
   it("is the tester's 0.36 seconds holding 266 invented words", () => {
@@ -39,9 +39,7 @@ describe("a take the mic barely heard (#406)", () => {
   });
 
   it("speaks plainly", () => {
-    for (const s of [UNHEARD_COPY, TOO_SHORT_COPY]) {
-      expect(s).not.toMatch(/—|–/);
-      expect(s).not.toMatch(/\b(gym|workout|drill|rep|training)\b/i);
-    }
+    expect(UNHEARD_COPY).not.toMatch(/—|–/);
+    expect(UNHEARD_COPY).not.toMatch(/\b(gym|workout|drill|rep|training)\b/i);
   });
 });

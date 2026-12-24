@@ -5,7 +5,7 @@ export const AI_REPORT_COPY = {
   label: "Report this",
   subject: "Report AI feedback",
   body: (where: string, id: string | null | undefined) =>
-    `What's wrong with it:\n\n\n(${id ? `Recording ${id}, ` : ""}${where})`,
+    `What’s wrong with it:\n\n\n(${id ? `Recording ${id}, ` : ""}${where})`,
 } as const;
 
 /** The report's mail: to Ethos's own address, naming the recording and the place. */
@@ -28,19 +28,17 @@ export function aiReportMailto(where: string, id?: string | null): string {
 export function AiReport({
   where,
   id,
-  className = "",
 }: {
   /** Where it was read, as the mail says it: "Results, Demos's read", "Hostile Q&A, the verdict". */
   where: string;
   /** The recording's id, when it was stored. */
   id?: string | null;
-  className?: string;
 }) {
   return (
     <a
       href={aiReportMailto(where, id)}
       data-ai-report
-      className={`press -my-2.5 inline-flex min-h-11 items-center text-caption font-semibold text-ink-2 underline decoration-[color-mix(in_srgb,currentColor_35%,transparent)] underline-offset-2 ${className}`}
+      className="-my-2.5 inline-flex min-h-11 items-center text-caption font-semibold text-ink-2 underline decoration-[color-mix(in_srgb,currentColor_35%,transparent)] underline-offset-2"
     >
       {AI_REPORT_COPY.label}
     </a>

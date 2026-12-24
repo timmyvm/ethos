@@ -9,20 +9,19 @@
  *  1. On every screen it visits no element is filled with the terracotta
  *     the tap used to be, every ink tap's word holds 4.5:1 on its fill
  *     and its fill 3:1 on what is behind it, and a tab keeps one tap.
- *  2. The paywall's taps are cut from the plum, never ink on it.
- *  3. Record is ink and round, the take in progress is still red, and
- *     the results' way on is 48px with its words at the left and a 36px
- *     arrow disc 6px from its right end, at 390 and at 320. The tap under
- *     Lessons' Up next wears the same arrow (#460).
+ *  2. The Premium sheet has one key, white on its own royal ground.
+ *  3. Record is orange and the one round key, Stop is red, and after it the way
+ *     on is the one orange key on the screen, its words on one line at 320 too.
  *
- * Today's Start on each family's card is `scripts/check-colour.mjs`.
+ * Today has one key, the record, and it is scripts/check-today.mjs. Games, the
+ * boss and Upload are the new keys, and theirs is scripts/check-press.mjs.
  *
  *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local \
  *   NEXT_PUBLIC_SUPABASE_ANON_KEY=anon npx next dev -p 3123
  *   PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs \
  *     node scripts/check-taps.mjs
  */
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
 const F = await import("./look-fixtures.mjs");
 
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
@@ -65,13 +64,13 @@ const measure = () => {
     }
     return parse(getComputedStyle(document.body).backgroundColor).c;
   };
-  const taps = [...document.querySelectorAll(".tap, .tap-tonal, .home-start")].filter(shown).map((el) => {
+  const taps = [...document.querySelectorAll(".tap, .tap-tonal, .royal .key:not([data-tone=\"quiet\"], [data-tone=\"plain\"])")].filter(shown).map((el) => {
     const s = getComputedStyle(el);
     const fill = parse(s.backgroundColor).c;
     const word = parse(s.color).c;
     const r = el.getBoundingClientRect();
     return {
-      kind: el.classList.contains("tap") ? "ink" : "tonal",
+      kind: el.classList.contains("key") ? el.dataset.tone : el.classList.contains("tap") ? "ink" : "tonal",
       text: el.innerText.trim().slice(0, 40),
       fill,
       word,
@@ -79,7 +78,7 @@ const measure = () => {
       fillOnBehind: ratio(fill, behind(el)),
       h: Math.round(r.height),
       radius: parseFloat(s.borderTopLeftRadius),
-      inPlum: !!el.closest(".card-premium"),
+      onRoyal: !!el.closest(".royal"),
     };
   });
   // Anything still wearing the fill the tap used to be.
@@ -150,13 +149,8 @@ for (const theme of ["light", "dark"]) {
   /* ---- 1. The screens a person with an account sees ------------------------ */
   const { context, page, go } = await open(theme);
   const SCREENS = [
-    ["Today", "/", "main .home-start", { ink: 0, tonal: 1 }],
-    ["Lessons", "/lessons", "main .tap", { ink: 1, tonal: 0 }],
-    ["one lesson", "/lessons/the-cold-open", "main h1", { ink: 1, tonal: 0 }],
-    ["Practice", "/games", "main .tap", { ink: 1, tonal: 0 }],
-    ["You", "/you", "main .tap", { ink: 1, tonal: 0 }],
-    ["Upload", "/upload", "main h1", undefined],
-    ["Boss", "/boss", "main h1", undefined],
+    ["one lesson", "/lessons/the-cold-open", "main a[data-lesson-key]", { ink: 0, tonal: 0 }],
+    ["You", "/you", "main .you-facts b", { ink: 0, tonal: 0 }],
     ["Hostile", "/hostile", "main h1", undefined],
   ];
   for (const [name, path, ready, taps] of SCREENS) {
@@ -164,22 +158,18 @@ for (const theme of ["light", "dark"]) {
     hold(theme, name, await page.evaluate(measure), { taps });
   }
 
-  /* ---- 2. The paywall: cut from the plum ----------------------------------- */
-  await go("/games", "main .premium-wall");
-  /* A forced tap lands where the button is: scrolled only until its foot shows, Unlock sat under the floating tab bar once Practice's boss card lost its two clock lines (#486), so it is centred first. */
-  await page.$eval(".premium-wall", (el) => el.scrollIntoView({ block: "center" }));
-  await page.click(".premium-wall", { force: true });
-  await page.waitForSelector('[role="dialog"] .card-premium .tap-tonal', { timeout: 10000 });
+  /* ---- 2. The Premium sheet: one white key, cut from the royal ground ------- */
+  await go("/you?paywall=1", '[role="dialog"] .royal .key[data-tone="card"]');
   await sleep(1200);
-  const wall = (await page.evaluate(measure)).taps.filter((t) => t.inPlum);
-  ok(`${theme} paywall: its tap is cut from the plum, never ink on it`, wall.length >= 1 && wall.every((t) => t.kind === "tonal"), wall.map((t) => `${t.kind} "${t.text}"`).join(", "));
-  ok(`${theme} paywall: a pale pill, its word 4.5:1 on it, the pill 3:1 on the plum`, wall.every((t) => Math.min(...t.fill) > 200 && t.wordOnFill >= 4.5 && t.fillOnBehind >= 3), wall.map((t) => `${t.wordOnFill.toFixed(1)} and ${t.fillOnBehind.toFixed(1)}`).join(", "));
+  const wall = (await page.evaluate(measure)).taps.filter((t) => t.onRoyal);
+  ok(`${theme} Premium sheet: one white key, never orange or ink on it`, wall.length === 1 && wall[0].kind === "card", wall.map((t) => `${t.kind} "${t.text}"`).join(", "));
+  ok(`${theme} Premium sheet: its word 4.5:1 on it, the key 3:1 on the ground`, wall.every((t) => Math.min(...t.fill) > 200 && t.wordOnFill >= 4.5 && t.fillOnBehind >= 3), wall.map((t) => `${t.wordOnFill.toFixed(1)} and ${t.fillOnBehind.toFixed(1)}`).join(", "));
   await page.keyboard.press("Escape");
   await sleep(500);
 
   /* ---- 3. Record, the take, and the way on --------------------------------- */
-  await go("/", "main .home-start");
-  await page.locator("main .home-start").first().click();
+  await go("/", "main button.rc-disc:not([aria-disabled])");
+  await page.locator("main button.rc-disc").click();
   await page.waitForSelector('button[data-record="start"]', { timeout: 60000 });
   await sleep(1200);
   const tokens = await page.evaluate(() => {
@@ -189,7 +179,7 @@ for (const theme of ["light", "dark"]) {
       probe.style.color = `var(${v})`;
       return getComputedStyle(probe).color;
     };
-    const out = { ink: read("--color-ink"), ground: read("--color-ground"), stop: read("--color-terracotta-600") };
+    const out = { go: read("--go"), on: "rgb(255, 255, 255)", stop: read("--bad") };
     probe.remove();
     return out;
   });
@@ -197,10 +187,10 @@ for (const theme of ["light", "dark"]) {
     const el = document.querySelector('button[data-record="start"]');
     const s = getComputedStyle(el);
     const r = el.getBoundingClientRect();
-    return { fill: s.backgroundColor, word: s.color, w: Math.round(r.width), h: Math.round(r.height), radius: parseFloat(s.borderTopLeftRadius), tap: el.classList.contains("tap") };
+    return { fill: s.backgroundColor, word: s.color, w: Math.round(r.width), h: Math.round(r.height), radius: /%/.test(s.borderTopLeftRadius) ? r.width / 2 : parseFloat(s.borderTopLeftRadius) };
   });
-  ok(`${theme} Record: ink, the ground's colour for its word`, record.tap && record.fill === tokens.ink && record.word === tokens.ground, `${record.fill} with ${record.word}`);
-  ok(`${theme} Record: still the only circle, 96px`, record.w === 96 && record.h === 96 && record.radius >= 48, `${record.w} by ${record.h}`);
+  ok(`${theme} Record: orange, with white on it`, record.fill === tokens.go && record.word === tokens.on, `${record.fill} with ${record.word}`);
+  ok(`${theme} Record: round, and the biggest thing to press`, record.w === record.h && record.w >= 96 && record.radius >= record.w / 2 - 1, `${record.w} by ${record.h}`);
   await page.click('button[data-record="start"]', { force: true });
   await page.waitForSelector('button[data-record="stop"]', { timeout: 20000 });
   await sleep(900);
@@ -208,60 +198,32 @@ for (const theme of ["light", "dark"]) {
   ok(`${theme} Stop: the take in progress keeps its red`, stop === tokens.stop, stop);
   await sleep(3200);
   await page.click('button[data-record="stop"]', { force: true });
-  await page.waitForSelector("main [data-step-action]", { state: "visible", timeout: 45000 });
-  await sleep(2600);
-  const wayOn = (selector = "main [data-step-action]") =>
-    page.evaluate((sel) => {
-      const el = document.querySelector(sel);
-      const disc = el.querySelector(".tap-arrow-disc");
-      const label = el.querySelector("span:not(.tap-arrow-disc)");
-      const [b, d, l] = [el, disc, label].map((n) => n.getBoundingClientRect());
+  /* the way on is the last thing to come on every screen after it */
+  await page.waitForFunction(() => { const k = document.querySelector("main[data-results] .shelf .key"); return !!k && k.getAttribute("aria-disabled") !== "true" && getComputedStyle(k).visibility !== "hidden"; }, null, { timeout: 45000 });
+  await sleep(600);
+  const wayOn = () =>
+    page.evaluate(() => {
+      const keys = [...document.querySelectorAll("main[data-results] .shelf .key")];
+      const [el] = keys;
       const s = getComputedStyle(el);
-      // The first glyph's left edge, which is where the words start.
+      const probe = document.createElement("i");
+      document.body.append(probe);
+      probe.style.color = "var(--go)";
+      const go = getComputedStyle(probe).color;
+      probe.remove();
       const range = document.createRange();
-      range.selectNodeContents(label);
+      range.selectNodeContents(el);
       const words = range.getBoundingClientRect();
-      return {
-        h: b.height,
-        discW: d.width,
-        discH: d.height,
-        discFromRight: b.right - d.right,
-        discFromTop: d.top - b.top,
-        wordsFromLeft: words.left - b.left,
-        wordsEndBeforeDisc: d.left - words.right,
-        lines: Math.round(l.height / parseFloat(s.lineHeight)),
-        fill: s.backgroundColor,
-        word: s.color,
-        discFill: getComputedStyle(disc).backgroundColor,
-        arrow: getComputedStyle(disc.querySelector("svg")).color,
-        tap: el.classList.contains("tap"),
-        hidden: disc.getAttribute("aria-hidden"),
-        name: el.getAttribute("aria-label") ?? el.innerText.trim(),
-      };
-    }, selector);
+      const box = el.getBoundingClientRect();
+      return { h: Math.round(box.height), fill: s.backgroundColor, go, lines: new Set([...range.getClientRects()].map((r) => Math.round(r.top))).size, inside: words.left >= box.left && words.right <= box.right, coloured: keys.filter((k) => (k.dataset.tone ?? "go") === "go").length };
+    });
   const on = await wayOn();
-  hold(theme, "results", await page.evaluate(measure), { taps: { ink: 1, tonal: 0 } });
-  ok(`${theme} way on: an ink tap, 48px`, on.tap && near(on.h, 48, 0.5) && on.fill === tokens.ink, `${on.h}px`);
-  ok(`${theme} way on: a 36px disc, 6px from its right end and its top`, near(on.discW, 36, 0.5) && near(on.discH, 36, 0.5) && near(on.discFromRight, 6) && near(on.discFromTop, 6), `${on.discW} by ${on.discH}, ${on.discFromRight.toFixed(1)} from the right`);
-  ok(`${theme} way on: its words start 22px from the left and stop short of the disc`, near(on.wordsFromLeft, 22, 1.5) && on.wordsEndBeforeDisc >= 12, `${on.wordsFromLeft.toFixed(1)} in, ${on.wordsEndBeforeDisc.toFixed(1)} clear`);
-  ok(`${theme} way on: the disc is the word's colour and the arrow the fill's`, on.discFill === on.word && on.arrow === on.fill && on.hidden !== null, `${on.discFill} with ${on.arrow}`);
+  ok(`${theme} way on: one orange key, and it is the main one`, on.coloured === 1 && on.fill === on.go, JSON.stringify(on));
+  ok(`${theme} way on: as tall as a key is`, on.h >= 44, `${on.h}px`);
   await page.setViewportSize({ width: 320, height: 700 });
   await sleep(500);
   const narrow = await wayOn();
-  ok(`${theme} way on at 320: two lines at most, the disc still 6px from the end`, narrow.lines <= 2 && near(narrow.discFromRight, 6) && narrow.wordsEndBeforeDisc >= 12 && narrow.h <= 60, `${narrow.lines} line(s), ${narrow.h}px`);
-
-  /* ---- 3b. Lessons' Up next wears the same arrow (#460) -------------------- */
-  for (const width of [390, 320]) {
-    await page.setViewportSize({ width, height: 844 });
-    await go("/lessons", "main a[data-up-next]");
-    const up = await wayOn("main a[data-up-next]");
-    ok(
-      `${theme} Lessons at ${width}: its tap is the results' way on, 48px, words 22px in, a 36px disc 6px from the end`,
-      up.tap && near(up.h, 48, 0.5) && near(up.wordsFromLeft, 22, 1.5) && near(up.discW, 36, 0.5) && near(up.discFromRight, 6) && near(up.discFromTop, 6) && up.lines === 1,
-      `${up.h}px, ${up.wordsFromLeft.toFixed(1)} in, ${up.discFromRight.toFixed(1)} from the end`
-    );
-    ok(`${theme} Lessons at ${width}: the disc is the word's colour, the arrow the fill's, and the link keeps its whole name`, up.discFill === up.word && up.arrow === up.fill && up.hidden !== null && /^(Carry on|Start) .+, practice \d of \d$/.test(up.name), up.name);
-  }
+  ok(`${theme} way on at 320: one line, with its words inside it`, narrow.lines === 1 && narrow.inside, JSON.stringify(narrow));
   await context.close();
 
   /* ---- 4. The doors a stranger sees ----------------------------------------- */

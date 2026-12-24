@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
   COMEBACK_BONUS,
   COMEBACK_COINS,
-  COMEBACK_LINE,
   comebackDays,
   isComebackTake,
   unpaidComebacks,
@@ -22,9 +21,8 @@ const paid = (earned_on: string): CoinRow => ({
 });
 
 describe("comeback pays most (#535)", () => {
-  it("pays 3 coins in all, the day's 1 and 2 beside it, and says so", () => {
+  it("pays 3 coins in all, the day's 1 and 2 beside it", () => {
     expect(COMEBACK_COINS).toBe(3);
-    expect(COMEBACK_LINE).toBe("3 coins for coming back");
   });
 
   it("is the first day spoken after a day that wasn't", () => {

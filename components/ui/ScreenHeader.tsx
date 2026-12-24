@@ -32,27 +32,17 @@ function BackWord({ label }: { label: string }) {
 }
 
 /**
- * The top of every tab and every screen one step off it: a large title
- * that hands over to a small one in a frosted bar as it scrolls away
- * (the apple-design skill: §12 materials, §16 wayfinding, familiarity).
+ * The top of a place and of every screen one step off it: a large title, 30/800,
+ * that hands over to a small one in the bar as it scrolls away. The answer to
+ * "where am I?" is always the same size in the same spot.
  *
- * Every screen used to set its own title: 24/800 here, 26/700 there, a
- * wordmark on Today, a text "← You" link on Settings. Things that look
- * the same must live in the same place, so there is one of these, and
- * the answer to "where am I?" is always the same size in the same spot.
+ *  - At rest the bar is empty: the large title IS the header.
+ *  - Once something has gone under it, the bar draws its rule.
+ *  - Once the large title is gone, its small twin comes up in the bar, so the name of
+ *    the screen never leaves it.
+ *  - Pulled past the top, the large title swells a little, the way the phone's own does.
  *
- *  - At rest the bar is empty and clear: the large title IS the header.
- *  - The moment content passes under it, the bar becomes material
- *    (blur, a tint of the ground, and a soft fade at its lower edge
- *    instead of a hairline, §12's scroll edge effect).
- *  - Once the large title is gone, its small twin fades up in the bar,
- *    so the name of the screen never leaves it.
- *  - Pulled past the top (iOS rubber-banding), the large title swells a
- *    little from its leading edge, the way the system's does.
- *
- * It sits inside the screen's `main` (px-5 pt-7) and reaches out to its
- * edges itself, so a screen adopts it by replacing its h1 and nothing
- * else.
+ * It sits inside the screen's `main` and reaches out to its edges by itself.
  */
 export function ScreenHeader({
   title,
@@ -61,28 +51,19 @@ export function ScreenHeader({
   subtitle,
   dated = false,
   back,
-  leading,
   trailing,
+  around,
   barTrailing,
-  barTrailingOnCollapse = false,
 }: {
-  title: string;
-  /**
-   * The bar's small title, where the large one is not the screen's name
-   * (Today greets you by name and hands "Today" to the bar, #393).
-   */
+  title: React.ReactNode;
+  /** The bar's small title, where it is not the large one: the Log says the month you have scrolled to. */
   barTitle?: string;
-  /** In the bar's left slot on a tab screen, always visible (Today's avatar coin). */
-  leading?: React.ReactNode;
-  /** A line above the title, as Apple's apps put the date over Today. */
+  /** A line above the title: when a recording was made. */
   eyebrow?: React.ReactNode;
   /**
-   * One quiet line under the large title (round 2, M26, Imprint's path
-   * s9: Lessons' "14 of 45 practices"). It belongs to the large title
-   * and leaves with it: the collapsed bar carries the name only. Its
-   * line is always drawn once the prop is passed, so a screen that
-   * fills it after a read passes a placeholder meanwhile and nothing
-   * under it moves when the words land.
+   * One quiet line under the large title, which leaves with it. The line is there as
+   * soon as the prop is passed, so a screen that fills it after a read passes a
+   * placeholder meanwhile and nothing under it moves.
    */
   subtitle?: React.ReactNode;
   /**
@@ -94,34 +75,21 @@ export function ScreenHeader({
   dated?: boolean;
   /** A screen one step in: where back goes and what it is called. */
   back?: { href: string; label: string };
-  /**
-   * Beside the large title: objects up to 40px tall (Today's 36px earned
-   * chips, a 40px icon button), centred on the title's cap middle, 8px
-   * apart (`.large-title-trailing`, M17, wellspoken-lexicon s1).
-   */
+  /** Beside the large title, up to 40 tall: the Shop's coins. */
   trailing?: React.ReactNode;
+  /**
+   * The heading in a place of the page's own, where it is not a line of words
+   * alone: You's name stands beside its picture. It is handed the heading and
+   * draws it once; the bar still takes the name over as it goes under.
+   */
+  around?: (heading: React.ReactNode) => React.ReactNode;
   /** In the bar's right slot, always visible (a Settings button). */
   barTrailing?: React.ReactNode;
-  /**
-   * `barTrailing` is the twin of something on the large title's row
-   * (You's gear): it mounts at the first hand-over, so at rest the page
-   * holds one copy, and it fades with the bar's small title.
-   */
-  barTrailingOnCollapse?: boolean;
 }) {
   const heading = useRef<HTMLHeadingElement>(null);
   const bar = useRef<HTMLDivElement>(null);
   const [edge, setEdge] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
-  /* A coloured card under the bar (`data-bar-solid`, Today's practice
-     card): the frost took the card's colour and the words on it through
-     (#495, the morning tour: a blue smear with "Another topic" ghosting
-     in it), so over one the bar's material is the ground itself. */
-  const [solid, setSolid] = useState(false);
-  /* Latched: once the title has handed over, the twin stays mounted and
-     only fades, so scrolling back up never unmounts a focused control. */
-  const [handedOver, setHandedOver] = useState(false);
-  if (collapsed && !handedOver) setHandedOver(true);
   const [date, setDate] = useState<string | null>(null);
 
   useEffect(() => {
@@ -146,20 +114,8 @@ export function ScreenHeader({
       const barBottom = b.getBoundingClientRect().bottom;
       const rect = h.getBoundingClientRect();
       setEdge(y > 2);
-      /* On the title's line, not its box (lib/title-handover.ts): Today's
-         greeting pads its box 6px under the line for its clip. */
+      /* On the title's line, not its box (lib/title-handover.ts). */
       setCollapsed(titleHandedOver(rect.bottom, getComputedStyle(h).paddingBottom, barBottom));
-      /* The material's own reach: the bar and its 14px soft edge. */
-      const reach = barBottom + 14;
-      let under = false;
-      for (const el of document.querySelectorAll("[data-bar-solid]")) {
-        const r = el.getBoundingClientRect();
-        if (r.top < reach && r.bottom > 0) {
-          under = true;
-          break;
-        }
-      }
-      setSolid(under);
       // Overscroll only exists on a rubber-banding browser; elsewhere
       // scrollY never goes negative and this is always 1.
       const swell = y < 0 ? Math.min(1.1, 1 - y / 900) : 1;
@@ -185,7 +141,6 @@ export function ScreenHeader({
         className="screen-bar"
         data-edge={edge || undefined}
         data-collapsed={collapsed || undefined}
-        data-solid={solid || undefined}
       >
         <div className="screen-bar-side">
           {back ? (
@@ -193,38 +148,33 @@ export function ScreenHeader({
               <BackIcon />
               <BackWord label={back.label} />
             </Link>
-          ) : (
-            leading
-          )}
+          ) : null}
         </div>
         <div className="screen-bar-title" aria-hidden>
           {barTitle ?? title}
         </div>
         <div className="screen-bar-side justify-end">
-          {barTrailingOnCollapse
-            ? handedOver && (
-                <span className="invisible opacity-0 transition-[opacity,visibility] dur-base ease-out [.screen-bar[data-collapsed]_&]:visible [.screen-bar[data-collapsed]_&]:opacity-100">
-                  {barTrailing}
-                </span>
-              )
-            : barTrailing}
+          {barTrailing}
         </div>
       </div>
-      {/* Over the title row, not in it: the line takes the column's full
-          width, so at 320px a date never wraps beside Today's chips. */}
+      {/* Over the title row, not in it, so a date has the whole width at 320. */}
       {dated ? (
         <div className="large-title-eyebrow">{date ?? "\u00a0"}</div>
       ) : (
         eyebrow && <div className="large-title-eyebrow">{eyebrow}</div>
       )}
-      <div className="large-title-row">
-        <div className="min-w-0">
-          <h1 ref={heading} className="large-title">
-            {title}
-          </h1>
+      {around ? (
+        around(<h1 ref={heading} className="large-title">{title}</h1>)
+      ) : (
+        <div className="large-title-row">
+          <div className="min-w-0">
+            <h1 ref={heading} className="large-title">
+              {title}
+            </h1>
+          </div>
+          {trailing && <div className="large-title-trailing">{trailing}</div>}
         </div>
-        {trailing && <div className="large-title-trailing">{trailing}</div>}
-      </div>
+      )}
       {/* Outside the title row, so trailing objects still centre on the
           title's cap height rather than on this line. */}
       {subtitle !== undefined && (
@@ -239,27 +189,23 @@ export function ScreenHeader({
  * its own card (a lesson, a stored recording): the chevron and the
  * name of where it goes, never a text arrow.
  *
- * The bar's geometry exactly (system-4): a 44px row, the 22px chevron
- * pulled 12px into the gutter (the bar's 8px inset), so the chevron sits
- * at one x on every screen. For one y too, the row is the screen's first
- * child and the screen starts at `pt-[var(--safe-t)]`, where
- * the bar starts (C2). `self-start` by default, so in a flex column it
- * hugs its label instead of stretching into a full-width target.
+ * The bar's geometry exactly, so the chevron sits at one x on every screen. For one y
+ * too, the row is the screen's first child and the screen starts at
+ * `pt-[var(--safe-t)]`, where the bar starts. `self-start`, so in a column it is no
+ * wider than its words.
  */
 export function BackLink({
   href,
   label,
-  className = "self-start",
 }: {
   href: string;
   label: string;
-  className?: string;
 }) {
   return (
     <Link
       href={href}
       onClick={(e) => retrace(e, href)}
-      className={`screen-bar-back ${className}`}
+      className="screen-bar-back self-start"
     >
       <BackIcon />
       <BackWord label={label} />

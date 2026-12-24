@@ -13,8 +13,6 @@ export interface ColdTopic {
   title: string;
   /** What a correct 90-second explanation must contain. */
   truth: string[];
-  /** Where to read during the research window. */
-  reading: string;
 }
 
 export const COLD_TOPICS: ColdTopic[] = [
@@ -27,7 +25,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "It is about metacognition: judging competence takes the same skill being measured",
       "Commonly misstated as 'stupid people think they're geniuses'; the real curve is subtler",
     ],
-    reading: "en.wikipedia.org/wiki/Dunning–Kruger_effect",
+    // en.wikipedia.org/wiki/Dunning–Kruger_effect
   },
   {
     id: "bretton-woods",
@@ -38,7 +36,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "Created the IMF and what became the World Bank",
       "Collapsed in 1971 when Nixon suspended dollar-gold convertibility",
     ],
-    reading: "en.wikipedia.org/wiki/Bretton_Woods_system",
+    // en.wikipedia.org/wiki/Bretton_Woods_system
   },
   {
     id: "crispr",
@@ -49,7 +47,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "The cell's own repair machinery then introduces the edit",
       "Doudna and Charpentier shared the 2020 Nobel Prize in Chemistry",
     ],
-    reading: "en.wikipedia.org/wiki/CRISPR",
+    // en.wikipedia.org/wiki/CRISPR
   },
   {
     id: "jevons",
@@ -60,7 +58,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "Mechanism: efficiency lowers effective price, demand rises to more than compensate",
       "Cited in debates about energy policy and, lately, compute",
     ],
-    reading: "en.wikipedia.org/wiki/Jevons_paradox",
+    // en.wikipedia.org/wiki/Jevons_paradox
   },
   {
     id: "gerrymander",
@@ -71,7 +69,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "Two main techniques: cracking (split opposition across seats) and packing (concentrate them into few)",
       "Measured with metrics like the efficiency gap",
     ],
-    reading: "en.wikipedia.org/wiki/Gerrymandering",
+    // en.wikipedia.org/wiki/Gerrymandering
   },
   {
     id: "shipping-containers",
@@ -82,7 +80,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "Forced redesign of ports, ships, trucks and rail around one standard",
       "Widely credited as a major driver of late-20th-century globalisation",
     ],
-    reading: "en.wikipedia.org/wiki/Containerization",
+    // en.wikipedia.org/wiki/Containerization
   },
   {
     id: "antibiotic-resistance",
@@ -93,7 +91,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "Driven by over-prescription and agricultural use, not by individuals 'building immunity'",
       "The person does not become resistant; the bacterial population does",
     ],
-    reading: "en.wikipedia.org/wiki/Antimicrobial_resistance",
+    // en.wikipedia.org/wiki/Antimicrobial_resistance
   },
   {
     id: "moral-hazard",
@@ -104,7 +102,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "Banks judged too big to fail may lend more loosely, expecting rescue",
       "Distinct from adverse selection, which happens before a contract is signed",
     ],
-    reading: "en.wikipedia.org/wiki/Moral_hazard",
+    // en.wikipedia.org/wiki/Moral_hazard
   },
   {
     id: "gini-coefficient",
@@ -116,7 +114,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "Two countries with the same Gini can hide very different distributions",
       "South Africa sits near the top of world rankings, Nordic countries near the bottom",
     ],
-    reading: "en.wikipedia.org/wiki/Gini_coefficient",
+    // en.wikipedia.org/wiki/Gini_coefficient
   },
   {
     id: "comparative-advantage",
@@ -127,7 +125,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "David Ricardo formalised it in 1817 using English cloth and Portuguese wine",
       "Even a country worse at everything still holds a comparative advantage in something",
     ],
-    reading: "en.wikipedia.org/wiki/Comparative_advantage",
+    // en.wikipedia.org/wiki/Comparative_advantage
   },
   {
     id: "tulip-mania",
@@ -138,7 +136,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "Often called the first recorded speculative bubble",
       "Historians such as Anne Goldgar argue the crash's real economic damage was small",
     ],
-    reading: "en.wikipedia.org/wiki/Tulip_mania",
+    // en.wikipedia.org/wiki/Tulip_mania
   },
   {
     id: "market-for-lemons",
@@ -150,7 +148,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "Akerlof shared the 2001 Nobel in economics for the work",
       "The fixes are signals and guarantees: warranties, inspections, branding",
     ],
-    reading: "en.wikipedia.org/wiki/The_Market_for_Lemons",
+    // en.wikipedia.org/wiki/The_Market_for_Lemons
   },
   {
     id: "lagrange-points",
@@ -161,7 +159,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "The James Webb Space Telescope loops around L2, about 1.5 million km from Earth",
       "L4 and L5 are stable; Jupiter's hold thousands of Trojan asteroids",
     ],
-    reading: "en.wikipedia.org/wiki/Lagrange_point",
+    // en.wikipedia.org/wiki/Lagrange_point
   },
   {
     id: "cosmic-microwave-background",
@@ -173,7 +171,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "The accidental discovery won the 1978 Nobel Prize in Physics",
       "Tiny ripples in it are the seeds that grew into galaxies",
     ],
-    reading: "en.wikipedia.org/wiki/Cosmic_microwave_background",
+    // en.wikipedia.org/wiki/Cosmic_microwave_background
   },
   {
     id: "kessler-syndrome",
@@ -184,7 +182,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "Debris in low Earth orbit moves at roughly 7 to 8 km per second",
       "The 2009 Iridium and Cosmos crash was the first accidental hit between intact satellites",
     ],
-    reading: "en.wikipedia.org/wiki/Kessler_syndrome",
+    // en.wikipedia.org/wiki/Kessler_syndrome
   },
   {
     id: "superconductivity",
@@ -196,7 +194,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "MRI scanners run on superconducting magnets cooled by liquid helium",
       "So-called high-temperature versions still run far below zero, cooled with liquid nitrogen",
     ],
-    reading: "en.wikipedia.org/wiki/Superconductivity",
+    // en.wikipedia.org/wiki/Superconductivity
   },
   {
     id: "prions",
@@ -208,7 +206,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "Stanley Prusiner won the 1997 Nobel for the prion hypothesis",
       "They survive sterilisation that reliably kills bacteria and viruses",
     ],
-    reading: "en.wikipedia.org/wiki/Prion",
+    // en.wikipedia.org/wiki/Prion
   },
   {
     id: "hela-cells",
@@ -219,7 +217,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "Helped test the polio vaccine and appear in tens of thousands of papers",
       "Her family learned of the cells decades later; the case reshaped consent rules",
     ],
-    reading: "en.wikipedia.org/wiki/HeLa",
+    // en.wikipedia.org/wiki/HeLa
   },
   {
     id: "semmelweis-handwashing",
@@ -230,7 +228,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "Deaths from childbed fever on his ward fell roughly tenfold",
       "Colleagues rejected the idea; he died in an asylum in 1865, before germ theory won",
     ],
-    reading: "en.wikipedia.org/wiki/Ignaz_Semmelweis",
+    // en.wikipedia.org/wiki/Ignaz_Semmelweis
   },
   {
     id: "placebo-effect",
@@ -241,7 +239,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "The nocebo effect is the mirror: expecting harm produces real symptoms",
       "Strongest on self-rated outcomes like pain and nausea; it does not shrink tumours",
     ],
-    reading: "en.wikipedia.org/wiki/Placebo",
+    // en.wikipedia.org/wiki/Placebo
   },
   {
     id: "loss-aversion",
@@ -252,7 +250,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "Drives framing effects: the same choice flips when worded as a loss or a gain",
       "Kahneman won the 2002 Nobel in economics; Tversky had died in 1996",
     ],
-    reading: "en.wikipedia.org/wiki/Loss_aversion",
+    // en.wikipedia.org/wiki/Loss_aversion
   },
   {
     id: "bystander-effect",
@@ -263,7 +261,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "Mechanisms: responsibility diffuses, and everyone reads everyone else's calm as safety",
       "The 1964 Kitty Genovese story that sparked it was overstated: some neighbours did act",
     ],
-    reading: "en.wikipedia.org/wiki/Bystander_effect",
+    // en.wikipedia.org/wiki/Bystander_effect
   },
   {
     id: "spacing-effect",
@@ -274,7 +272,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "His forgetting curve drops steeply at first, then flattens",
       "Recall at growing intervals slows the forgetting; flashcard apps schedule exactly this",
     ],
-    reading: "en.wikipedia.org/wiki/Spacing_effect",
+    // en.wikipedia.org/wiki/Spacing_effect
   },
   {
     id: "marshmallow-test",
@@ -285,7 +283,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "Early follow-ups linked longer waits to better teenage outcomes",
       "A 2018 revisit found the link mostly fades once family background is controlled for",
     ],
-    reading: "en.wikipedia.org/wiki/Stanford_marshmallow_experiment",
+    // en.wikipedia.org/wiki/Stanford_marshmallow_experiment
   },
   {
     id: "antikythera-mechanism",
@@ -296,7 +294,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "About 30 bronze gears survive, read today with X-ray tomography",
       "Nothing as intricate survives again until medieval clockwork, a thousand years on",
     ],
-    reading: "en.wikipedia.org/wiki/Antikythera_mechanism",
+    // en.wikipedia.org/wiki/Antikythera_mechanism
   },
   {
     id: "year-without-a-summer",
@@ -307,7 +305,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "Stratospheric aerosols dimmed sunlight and cooled the globe for over a year",
       "The gloomy Geneva summer produced Frankenstein, begun in a ghost story contest",
     ],
-    reading: "en.wikipedia.org/wiki/Year_Without_a_Summer",
+    // en.wikipedia.org/wiki/Year_Without_a_Summer
   },
   {
     id: "library-of-alexandria",
@@ -318,7 +316,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "Caesar's fire in 48 BC damaged holdings, yet scholarship carried on after",
       "Most classical texts were lost to neglect and failed copying, not to flames",
     ],
-    reading: "en.wikipedia.org/wiki/Library_of_Alexandria",
+    // en.wikipedia.org/wiki/Library_of_Alexandria
   },
   {
     id: "rosetta-stone",
@@ -329,7 +327,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "Jean-François Champollion announced the decipherment of hieroglyphs in 1822",
       "It has sat in the British Museum since 1802",
     ],
-    reading: "en.wikipedia.org/wiki/Rosetta_Stone",
+    // en.wikipedia.org/wiki/Rosetta_Stone
   },
   {
     id: "non-proliferation-treaty",
@@ -341,7 +339,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "The five promised in Article VI to negotiate towards disarmament",
       "India, Pakistan and Israel never joined; North Korea withdrew in 2003",
     ],
-    reading: "en.wikipedia.org/wiki/Treaty_on_the_Non-Proliferation_of_Nuclear_Weapons",
+    // en.wikipedia.org/wiki/Treaty_on_the_Non-Proliferation_of_Nuclear_Weapons
   },
   {
     id: "antarctic-treaty",
@@ -353,7 +351,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "A 1991 protocol added a ban on mining",
       "Any party may inspect any other party's station",
     ],
-    reading: "en.wikipedia.org/wiki/Antarctic_Treaty_System",
+    // en.wikipedia.org/wiki/Antarctic_Treaty_System
   },
   {
     id: "exclusive-economic-zone",
@@ -365,7 +363,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "Tiny islands cast huge zones, which is why remote rocks get contested",
       "Scattered territories give France and the United States the largest zones",
     ],
-    reading: "en.wikipedia.org/wiki/Exclusive_economic_zone",
+    // en.wikipedia.org/wiki/Exclusive_economic_zone
   },
   {
     id: "marshall-plan",
@@ -376,7 +374,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "The Soviet Union refused it and made its satellite states refuse too",
       "Its coordinating body, the OEEC, seeded later European economic integration",
     ],
-    reading: "en.wikipedia.org/wiki/Marshall_Plan",
+    // en.wikipedia.org/wiki/Marshall_Plan
   },
   {
     id: "submarine-cables",
@@ -387,7 +385,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "In deep water the cable is only about as thick as a garden hose",
       "Fishing gear and anchors cause most faults; ships grapple the cable up to mend it",
     ],
-    reading: "en.wikipedia.org/wiki/Submarine_communications_cable",
+    // en.wikipedia.org/wiki/Submarine_communications_cable
   },
   {
     id: "domain-name-system",
@@ -398,7 +396,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "There are 13 root server addresses but hundreds of physical servers behind them",
       "Paul Mockapetris designed it in 1983, replacing one hand-edited hosts file",
     ],
-    reading: "en.wikipedia.org/wiki/Domain_Name_System",
+    // en.wikipedia.org/wiki/Domain_Name_System
   },
   {
     id: "public-key-cryptography",
@@ -410,7 +408,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "GCHQ's Clifford Cocks had it secretly by 1973, declassified only in 1997",
       "Every HTTPS padlock is this mathematics at work",
     ],
-    reading: "en.wikipedia.org/wiki/Public-key_cryptography",
+    // en.wikipedia.org/wiki/Public-key_cryptography
   },
   {
     id: "turing-test",
@@ -421,7 +419,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "He offered it to replace 'can machines think', a question he called too vague to debate",
       "Passing measures imitation in conversation, not understanding or thought",
     ],
-    reading: "en.wikipedia.org/wiki/Turing_test",
+    // en.wikipedia.org/wiki/Turing_test
   },
   {
     id: "packet-switching",
@@ -432,7 +430,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "Replaced circuit switching, where a call held one dedicated line open end to end",
       "ARPANET's first message in 1969 delivered two letters, LO, before the link crashed",
     ],
-    reading: "en.wikipedia.org/wiki/Packet_switching",
+    // en.wikipedia.org/wiki/Packet_switching
   },
   {
     id: "habeas-corpus",
@@ -443,7 +441,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "England's Habeas Corpus Act of 1679 made the writ hard for the Crown to evade",
       "It can be suspended: Lincoln did so during the American Civil War",
     ],
-    reading: "en.wikipedia.org/wiki/Habeas_corpus",
+    // en.wikipedia.org/wiki/Habeas_corpus
   },
   {
     id: "doctrine-of-precedent",
@@ -454,7 +452,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "Only the ratio decidendi binds, the reasoning essential to the result; the rest is obiter",
       "Civil law countries like France and Germany work from codes; cases persuade, not bind",
     ],
-    reading: "en.wikipedia.org/wiki/Precedent",
+    // en.wikipedia.org/wiki/Precedent
   },
   {
     id: "double-jeopardy",
@@ -465,7 +463,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "England added an exception in 2003 for grave crimes with compelling new evidence",
       "That reform followed the Stephen Lawrence case; a 2012 conviction used it",
     ],
-    reading: "en.wikipedia.org/wiki/Double_jeopardy",
+    // en.wikipedia.org/wiki/Double_jeopardy
   },
   {
     id: "nuremberg-trials",
@@ -477,7 +475,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "Put crimes against humanity into international law",
       "Its principles led towards the Genocide Convention and the ICC",
     ],
-    reading: "en.wikipedia.org/wiki/Nuremberg_trials",
+    // en.wikipedia.org/wiki/Nuremberg_trials
   },
   {
     id: "haber-bosch",
@@ -489,7 +487,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "It consumes roughly 1 to 2 percent of the world's energy supply",
       "Haber later ran Germany's chlorine gas programme in the First World War",
     ],
-    reading: "en.wikipedia.org/wiki/Haber_process",
+    // en.wikipedia.org/wiki/Haber_process
   },
   {
     id: "gps",
@@ -501,7 +499,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "Civilian accuracy jumped in 2000 when the US switched off Selective Availability",
       "The constellation keeps at least 24 satellites aloft, run by the US Space Force",
     ],
-    reading: "en.wikipedia.org/wiki/Global_Positioning_System",
+    // en.wikipedia.org/wiki/Global_Positioning_System
   },
   {
     id: "tacoma-narrows",
@@ -513,7 +511,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "Nicknamed Galloping Gertie; the only casualty was a dog left in a stranded car",
       "The failure made wind tunnel testing standard for long-span bridge decks",
     ],
-    reading: "en.wikipedia.org/wiki/Tacoma_Narrows_Bridge_(1940)",
+    // en.wikipedia.org/wiki/Tacoma_Narrows_Bridge_(1940)
   },
   {
     id: "roman-concrete",
@@ -524,7 +522,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "The Pantheon's 43-metre dome is still the largest unreinforced concrete dome",
       "Research in 2023 showed embedded lime clasts let the material heal its own cracks",
     ],
-    reading: "en.wikipedia.org/wiki/Roman_concrete",
+    // en.wikipedia.org/wiki/Roman_concrete
   },
   {
     id: "great-vowel-shift",
@@ -535,7 +533,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "'Bite' once sounded like 'beet', and 'meet' close to modern 'mate'",
       "Causes are still debated; dialect mixing in post-plague London is one theory",
     ],
-    reading: "en.wikipedia.org/wiki/Great_Vowel_Shift",
+    // en.wikipedia.org/wiki/Great_Vowel_Shift
   },
   {
     id: "linguistic-relativity",
@@ -547,7 +545,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "The 'dozens of Eskimo words for snow' factoid is exaggerated folklore",
       "Sapir and Whorf never co-wrote the hypothesis named after them",
     ],
-    reading: "en.wikipedia.org/wiki/Linguistic_relativity",
+    // en.wikipedia.org/wiki/Linguistic_relativity
   },
   {
     id: "equal-temperament",
@@ -558,7 +556,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "A compromise: every key becomes playable, and none is perfectly in tune",
       "Older tunings kept some keys pure and left others with howling 'wolf' intervals",
     ],
-    reading: "en.wikipedia.org/wiki/Equal_temperament",
+    // en.wikipedia.org/wiki/Equal_temperament
   },
   {
     id: "plate-tectonics",
@@ -569,7 +567,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "Seafloor spreading, mapped in the 1960s, supplied the mechanism and settled it",
       "Plates move a few centimetres a year, about the pace fingernails grow",
     ],
-    reading: "en.wikipedia.org/wiki/Plate_tectonics",
+    // en.wikipedia.org/wiki/Plate_tectonics
   },
   {
     id: "great-oxidation-event",
@@ -581,7 +579,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "Banded iron formations record it: dissolved iron rusted out of the oceans",
       "It may have triggered the Huronian glaciation by destroying greenhouse methane",
     ],
-    reading: "en.wikipedia.org/wiki/Great_Oxidation_Event",
+    // en.wikipedia.org/wiki/Great_Oxidation_Event
   },
   {
     id: "el-nino",
@@ -593,7 +591,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "La Niña is the cool opposite phase; the whole cycle is called ENSO",
       "Events arrive every two to seven years, on no fixed schedule",
     ],
-    reading: "en.wikipedia.org/wiki/El_Niño–Southern_Oscillation",
+    // en.wikipedia.org/wiki/El_Niño–Southern_Oscillation
   },
   {
     id: "milankovitch-cycles",
@@ -605,7 +603,7 @@ export const COLD_TOPICS: ColdTopic[] = [
       "Deep-sea sediment cores confirmed the timings in a landmark 1976 study",
       "They redistribute sunlight by season and latitude; feedbacks amplify the signal",
     ],
-    reading: "en.wikipedia.org/wiki/Milankovitch_cycles",
+    // en.wikipedia.org/wiki/Milankovitch_cycles
   },
 ];
 
@@ -621,7 +619,7 @@ const WEEK_MS = 7 * 86_400_000;
 
 /**
  * Which boss week `now` falls in, counted from `FIRST_MONDAY`: the same
- * Monday-to-Sunday week the boss's lock, Today's tile and the Log's
+ * Monday-to-Sunday week the boss's lock, Today's row and the Log's
  * Weekly boss count (`weekStart`). Two local Mondays are a whole number
  * of weeks apart, give or take a clock change's hour, so the division is
  * rounded, never floored: a span holding the start of summer time is
@@ -637,11 +635,22 @@ export function bossWeekNumber(now: Date = new Date()): number {
  * This week's boss topic, one per week, in list order. It turns on
  * Monday, with the boss's week: counted in 7-day blocks from 1 January
  * it turned on whatever weekday the year began (a Thursday in 2026), so
- * from Thursday to Sunday Today's tile named a topic the week's lock had
+ * from Thursday to Sunday Today named a topic the week's lock had
  * not reached (#494). A take names its own topic (`boss:<id>`), so what
  * is stored never moves with this.
  */
 export function weeklyTopic(now: Date = new Date()): ColdTopic {
   const n = COLD_TOPICS.length;
   return COLD_TOPICS[((bossWeekNumber(now) % n) + n) % n];
+}
+
+/** How far a long one steps down, so it is two lines at most beside the key that swaps it, and the same size on every screen from there to Record (`data-long`, app/globals.css). */
+export const longTopic = (title: string): "" | "very" | undefined => (title.length > 30 ? "very" : title.length > 24 ? "" : undefined);
+
+/** The topics whose first word is a name, and keeps its capital in the middle of a sentence. */
+const NAMES = /^(Bretton|CRISPR|El |HeLa|Kessler|Lagrange|Milankovitch|Roman|Semmelweis)/;
+
+/** A topic as it reads inside a sentence: "Explain the Turing test", "Explain plate tectonics", "Explain CRISPR". */
+export function inSentence(title: string): string {
+  return NAMES.test(title) ? title : title.charAt(0).toLowerCase() + title.slice(1);
 }

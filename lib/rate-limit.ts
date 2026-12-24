@@ -217,9 +217,8 @@ export async function consumeRateLimit(
  * fail-open, like the check: a refund that fails costs one slot, never
  * the request.
  *
- * Where 0017 is not applied yet (production, STATE.md), the function is
- * missing and the same refund is made by hand with the service role:
- * the subject's newest row, by id. Without 0017's lock a refund can race
+ * On a database without 0017 the function is missing, and the same refund
+ * is made by hand with the service role: the subject's newest row, by id. Without 0017's lock a refund can race
  * a check on the same subject; either way one of its rows goes, which
  * is the refund.
  */
@@ -303,7 +302,7 @@ export function clientIp(headers: Headers): string {
  * (`guestall`). Their own practice did nothing to cause it, so it names
  * the way on, which the ceiling never closes.
  */
-export const GUEST_FULL_COPY = `Recording without an account is full for now. ${ACCOUNT_WAY}`;
+export const GUEST_FULL_COPY = `Ethos is full of guests right now. ${ACCOUNT_WAY}`;
 
 /**
  * One line each time the shared guest ceiling turns someone away
@@ -329,8 +328,8 @@ export function retryWhen(v: RateVerdict): string {
 export function limitMessage(v: RateVerdict): string {
   const when = retryWhen(v);
   return v.window === "day"
-    ? `That's the practice limit for today. It resets in ${when}.`
-    : `That's a lot of practice in one hour. The floor reopens in ${when}.`;
+    ? `That’s the practice limit for today. It resets in ${when}.`
+    : `That’s a lot of practice in one hour. It opens again in ${when}.`;
 }
 
 /**

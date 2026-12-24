@@ -228,7 +228,7 @@ for (const theme of ["light", "dark"]) {
   ok(`${theme}: the sheet comes after Record and Stop, over the scoring screen`, ev.indexOf("sheet") > ev.findIndex((e) => e.startsWith("mic")) && wire.length >= 1 && wire[0].at >= stopAt - 50, ev.join(" > "));
   ok(`${theme}: it names both services and what each does, with Agree and Not now, and never says Allow`,
     /Before Ethos scores this/.test(sheetText) && /OpenAI turns your voice into words\./.test(sheetText) &&
-      /Anthropic writes Demos's feedback from those words and your numbers\./.test(sheetText) &&
+      /Anthropic writes Demos’s feedback from those words and your numbers\./.test(sheetText) &&
       /Neither may use it to build their AI\./.test(sheetText) && /Agree/.test(sheetText) && /Not now/.test(sheetText) && !/allow/i.test(sheetText),
     sheetText.replace(/\s+/g, " ").slice(0, 200));
   ok(`${theme}: nothing is scored before Agree (every send so far refused 428)`, wire.every((w) => !w.yes) && account.writes.length === 0, JSON.stringify(wire.map((w) => w.yes)));
@@ -327,7 +327,7 @@ for (const theme of ["light", "dark"]) {
   ok("Hostile in a browser: the sheet at once, the mic left alone (the browser asks at Record)", JSON.stringify(await events(page)) === JSON.stringify(["sheet"]), (await events(page)).join(" > "));
   await page.click("[data-ai-consent-not-now]");
   await page.waitForURL((u) => new URL(u).pathname === "/games", { timeout: 8000 }).catch(() => {});
-  ok("Not now on Hostile goes back to Practice", new URL(page.url()).pathname === "/games", page.url());
+  ok("Not now on Hostile goes back to Games", new URL(page.url()).pathname === "/games", page.url());
   await context.close();
 }
 
@@ -340,7 +340,7 @@ for (const theme of ["light", "dark"]) {
   ok("Upload asks on entry", title === "Before Ethos scores this", title);
   await page.click("[data-ai-consent-not-now]");
   await page.waitForURL((u) => new URL(u).pathname === "/games", { timeout: 8000 }).catch(() => {});
-  ok("Not now on Upload goes back to Practice", new URL(page.url()).pathname === "/games", page.url());
+  ok("Not now on Upload goes back to Games", new URL(page.url()).pathname === "/games", page.url());
 
   await page.goto(`${BASE}/say`);
   await sleep(2500);

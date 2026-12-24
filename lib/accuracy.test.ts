@@ -6,7 +6,6 @@ const topic: ColdTopic = {
   id: "t",
   title: "Test topic",
   truth: ["point one", "point two", "point three", "point four"],
-  reading: "nowhere",
 };
 
 const claim = (
@@ -80,6 +79,12 @@ describe("scoreAccuracy", () => {
       topic
     );
     expect(r.score).toBe(0);
+  });
+
+  /* Their words are shown beside the point they covered (lib/boss-fight.ts), so a claim that names no point of this topic names none. */
+  it("keeps which point a claim is about, and only one the topic has", () => {
+    const at = (point: number | null | undefined) => scoreAccuracy({ claims: [{ ...claim("supported"), point }], covered: [0] }, topic).claims[0].point;
+    expect([at(0), at(3), at(4), at(-1), at(null), at(undefined)]).toEqual([0, 3, null, null, null, null]);
   });
 
   it("dedupes and bounds the covered indices", () => {

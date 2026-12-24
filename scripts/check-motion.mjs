@@ -1,13 +1,14 @@
 /**
  * The motion layer, checked in a real browser (DECISIONS #221 to #230).
  *
- * Drives the built app through the welcome carousel, home, a sheet, a
- * recording, its debrief and the celebration, and reads the computed
- * animation of each moment: that the attribute is on <html> before
- * paint, that a sheet rises and plays its exit before it unmounts,
- * that the ring grows out of the Record button, that the Index counts
- * and the stars land after it, that the bars fill, and that the
- * Settings switch collapses all of it to fades. Supabase and the
+ * Drives the built app through the first run, home, a sheet, a
+ * recording and everything after it, and reads the computed animation of
+ * each moment, or when it came: that the attribute is on <html> before
+ * paint, that a sheet rises and plays its exit before it unmounts, that
+ * he goes through a recording before anything is said about it, that the
+ * stars, the number and the way on come one after another, that the
+ * words over the record come once it is cut, that a day is one more on
+ * his tail, and that the Settings switch collapses all of it. Supabase and the
  * scoring route are mocked in-page, so it runs against a build with
  * NEXT_PUBLIC_SUPABASE_URL=http://supabase.local (the host is never
  * resolved; Playwright answers it).
@@ -21,7 +22,7 @@
  * to itself under docs/devibe/motion-check/, or under CHECK_OUT (set it
  * to a folder outside the repo when the app is `next dev`).
  */
-const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright");
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
 import { mkdirSync, writeFileSync } from "node:fs";
 
 const BASE = process.env.LOOK_BASE ?? "http://localhost:3123";
@@ -141,7 +142,7 @@ await context.addInitScript((s) => {
 const page = await context.newPage();
 page.on("pageerror", (e) => console.log("PAGEERROR", page.url(), e.message.slice(0, 80)));
 
-// 1. Welcome: the carousel turns pages, and the attribute is there before paint.
+// 1. The first run: what you answer slides in from the right and leaves to the left, and the attribute is there before paint.
 await page.goto(`${BASE}/welcome`);
 await page.waitForSelector("main");
 const rootVars = await page.evaluate(() => { const cs = getComputedStyle(document.documentElement); return { motion: document.documentElement.dataset.motion, easeOut: cs.getPropertyValue("--ease-out").trim(), dflt: cs.getPropertyValue("--default-transition-duration").trim(), base: cs.getPropertyValue("--duration-base").trim() }; });
@@ -150,57 +151,93 @@ const norm = (v) => v.replace(/\s+/g, "").replace(/(^|[^\d])\./g, "$10.");
 ok("--ease-out is the token", norm(rootVars.easeOut) === "cubic-bezier(0.25,1,0.5,1)", rootVars.easeOut);
 ok("transition default is 120ms", /^(120ms|0?\.12s)$/.test(rootVars.dflt), rootVars.dflt);
 ok("--duration-base is 200ms", /^(200ms|0?\.2s)$/.test(rootVars.base), rootVars.base);
-// The walk is a swipe carousel (25 Sep): a step slides in from the side it
-// came from, `.step-in-next` forward and `.step-in-back` back, on the sheet spring.
-/* Since #497 an account whose introduction is not finished opens on the
-   room too; Not now is its way on to the name. */
-if (await page.locator("[data-room-hold]").count()) {
-  await page.getByRole("button", { name: "Not now", exact: true }).click();
-  await page.waitForSelector("main .step-in-next");
-}
-let a = await anim(page, "main .step-in-next");
-ok("welcome step arrives from the right, on the sheet spring", a.name === "step-in-next" && a.easing.startsWith("linear("), `${a.name} ${a.duration} ${a.easing.slice(0, 20)}`);
+/* A question, opened where a phone that was left on it opens (components/press/Walk.tsx). */
+const leftOn = (step, done = false) => page.evaluate(([step, done]) => localStorage.setItem("ethos.onboarding", JSON.stringify({ answers: { goal: "sharper", ageBand: "18_24", pains: [], level: null }, step, done, walk: 4 })), [step, done]);
+await leftOn(5);
+await page.reload();
+await page.waitForSelector("main .slide");
+let a = await anim(page, "main .slide");
+ok("the answers slide in from the right", a.name === "slide-in" && a.duration === "0.4s", `${a.name} ${a.duration} ${a.delay}`);
+await page.locator("main .choice").nth(1).click();
+await page.waitForFunction(() => document.querySelector("main .shelf .key")?.getAttribute("aria-disabled") !== "true");
 await sleep(400);
-/* Restarted means it began after the tap, measured against the tap's
-   own pointerdown rather than a wall-clock limit: under load the
-   click's own wait pushed a fresh arrival past a fixed 150ms (R7). */
-/* The name, whose Next waits for one. */
-await page.getByLabel("Your name").fill("Tim");
-await sleep(200);
-await page.evaluate(() => {
-  window.__tapAt = null;
-  document.addEventListener("pointerdown", () => (window.__tapAt = performance.now()), { once: true, capture: true });
-});
-await page.getByRole("button", { name: "Next" }).click();
-await sleep(30);
-a = await anim(page, "main .step-in-next");
-const restart = await page.$eval("main .step-in-next", (el) => ({
-  t: el.getAnimations().map((x) => x.currentTime)[0],
-  since: window.__tapAt === null ? null : performance.now() - window.__tapAt,
-}));
-ok(
-  "next step re-runs the arrival",
-  a.name === "step-in-next" && restart.t != null && restart.since !== null && restart.t <= restart.since + 17,
-  `t=${restart.t} since the tap ${restart.since?.toFixed(0)}`
-);
-await sleep(600);
+/* The press, what leaves, and what comes, each timed from the tap's own pointerdown. */
+const crossing = async (key) => {
+  await page.evaluate(() => {
+    window.__seen = [];
+    const first = document.querySelector("main .slide");
+    document.addEventListener("pointerdown", () => {
+      const at = performance.now();
+      const look = () => {
+        const el = document.querySelector("main .slide");
+        const t = Math.round(performance.now() - at);
+        const now = !el ? "none" : el !== first ? getComputedStyle(el).animationName : el.hasAttribute("data-out") ? getComputedStyle(el).animationName : "still";
+        if (window.__seen.at(-1)?.now !== now) window.__seen.push({ t, now });
+        if (t < 1200) requestAnimationFrame(look);
+      };
+      look();
+    }, { once: true, capture: true });
+  });
+  await key.click();
+  await sleep(1400);
+  const seen = await page.evaluate(() => window.__seen);
+  return { order: seen.map((x) => x.now).filter((x) => x !== "none").join(" > "), when: seen.map((x) => `${x.now} ${x.t}`).join(", ") };
+};
+const forth = await crossing(page.locator("main .shelf .key").first());
+ok("a press: what was there leaves, then what is next comes in", forth.order === "still > slide-out > slide-in", forth.when);
+const backTo = await crossing(page.getByRole("button", { name: "Back" }));
+ok("and back it is the other way about: out to the right, and in from the left", backTo.order === "still > slide-out-back > slide-back", backTo.when);
 
-// 2. Home: fetched content arrives once; the mods reveal; the sheet rises and leaves.
+/* He is on that stage from the landing to the last line (components/demos/Demos.tsx, components/press/Walk.tsx): he hops over from where he was, no change of pose takes him off it, and the line he waits on goes from where it was. */
+await page.evaluate(() => localStorage.removeItem("ethos.onboarding"));
+await page.reload();
+await page.waitForFunction(() => !document.documentElement.hasAttribute("data-walk") && !!document.querySelector(".landing .demos"));
+await sleep(3000);
+await page.evaluate(() => {
+  window.__stage = { gone: [], jumps: [], poses: new Set(), landing: null, first: null };
+  let line = null;
+  const look = () => {
+    const him = document.querySelector(":is(.landing, .walk-him) .demos"), floor = document.querySelector(".flow .bare"), step = document.querySelector("main")?.dataset.step ?? "landing";
+    if (him) {
+      const r = him.getBoundingClientRect();
+      if (him.closest(".landing")) window.__stage.landing = [r.left, r.top, r.width].map(Math.round);
+      else window.__stage.first ??= [r.left, r.top, r.width].map(Math.round);
+      window.__stage.poses.add(him.dataset.pose);
+      const seen = Number(getComputedStyle(him.querySelector(".d-in")).opacity);
+      if (seen < 1) window.__stage.gone.push(`${step} ${seen.toFixed(2)}`);
+    }
+    if (floor) {
+      const r = floor.getBoundingClientRect();
+      if (line !== null && r.width > 20 && Math.abs(r.top - line) > 6) window.__stage.jumps.push(`${step} ${Math.round(line)} to ${Math.round(r.top)}`);
+      line = r.width > 20 ? r.top : null;
+    }
+    requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+});
+await page.locator(".landing .shelf .key").first().click();
+for (const [at, pick] of [["hello"], ["quick"], ["goal", 0], ["level", 1], ["pains", 0]]) {
+  await page.waitForFunction((at) => document.querySelector("main")?.dataset.step === at, at);
+  await sleep(900);
+  if (pick !== undefined) await page.locator("main .choice").nth(pick).click();
+  await page.waitForFunction(() => document.querySelector("main .shelf .key")?.getAttribute("aria-disabled") !== "true");
+  await page.locator("main .shelf .key").first().click();
+}
+await sleep(900);
+const him = await page.evaluate(() => ({ ...window.__stage, poses: [...window.__stage.poses] }));
+ok("he hops onto the key from where he was on the landing", !!him.landing && !!him.first && him.landing.every((n, i) => Math.abs(n - him.first[i]) < 40), `${him.landing} to ${him.first}`);
+ok("he never leaves the stage: through every change of pose there is no frame he is gone from", him.poses.length >= 3 && him.gone.length === 0, him.gone.slice(0, 3).join(", ") || him.poses.join(" "));
+ok("the line he waits on never jumps while it can be seen", him.jumps.length === 0, him.jumps.slice(0, 3).join(", "));
+await leftOn(13, true);
+
+// 2. Today: the record comes up once it is known; the lessons rise from under it, and leave.
 await page.goto(`${BASE}/`);
-await page.getByText("Day one starts today.").waitFor();
-/* What lands after the first paint on a first day: the two games' rows
-   take their claim and topic once the clock is read (#500, ModeRows).
-   The tiles' block that used to be `main > .arrive` went with #500, and
-   a first day has no foot (TodayFoot is the fetched block on any other). */
-await page.waitForSelector("main .home-mode-subject > .arrive");
-a = await anim(page, "main .home-mode-subject > .arrive");
-ok("home's late words arrive once", a.name === "arrive", `${a.name}`);
-const navT = await page.$eval("nav a", (el) => getComputedStyle(el).transitionDuration);
-ok("nav tab colour steps at the press duration", navT === "0.12s", navT);
-await page.getByRole("button", { name: "Turn up the difficulty" }).click();
-a = await anim(page, ".reveal");
-ok("mod picker reveals out of its row", a.name === "reveal", a.name);
-await sleep(500);
+await page.waitForSelector('main [data-look="today-row"]');
+/* a tab lights the moment it is pressed, as a key goes down; its mark is what slides */
+const navT = await page.evaluate(() => [getComputedStyle(document.querySelector("nav a small")).transitionDuration, getComputedStyle(document.querySelector("nav > i")).transitionDuration]);
+ok("a tab lights at once, and its mark slides to it", navT[0] === "0s" && parseFloat(navT[1]) > 0.2, navT.join(" and "));
+await sleep(700);
+ok("the record is up", await page.$eval("button.rc-disc", (el) => !el.hasAttribute("data-low") && getComputedStyle(el).transform === "none"));
 /* The scrim's material is the dialog's ::before, and only it fades (#415).
    It is read in the first frame the dialog is on the page, from a watch
    set before the tap: since #508 the paywall's code is fetched on its
@@ -225,7 +262,8 @@ await page.evaluate(() => {
   };
   requestAnimationFrame(look);
 });
-await page.getByRole("button", { name: /Crowd noise/ }).click();
+const opener = await page.$eval('main [data-look="today-row"]', (el) => el.textContent.trim().slice(0, 12));
+await page.click('main [data-look="today-row"]');
 await page.waitForSelector("[role=dialog] .sheet-panel");
 a = await anim(page, "[role=dialog] .sheet-panel");
 const scrim = await page
@@ -257,132 +295,127 @@ await page.waitForSelector("[role=dialog]", { state: "detached", timeout: 1000 }
 const exitMs = await page.evaluate(() => Math.round(window.__sheetExit.gone - window.__sheetExit.key));
 ok("sheet is gone after the exit", exitMs > 0 && exitMs < 800, `${exitMs}ms`);
 const focused = await page.evaluate(() => document.activeElement?.textContent?.trim().slice(0, 12));
-ok("focus returns to the opener", (focused ?? "").startsWith("Crowd noise"), focused);
+ok("focus returns to the opener", !!opener && focused === opener, `${focused}, opened from ${opener}`);
 await sleep(400);
 
-// 3. The rep: ring grows out of the button; phases arrive; the debrief lands its values.
-await page.getByRole("link", { name: /^Start$/ }).first().click();
-await page.waitForURL(/\/(lesson|rep)/);
-if (page.url().includes("/lesson/")) {
-  await sleep(500);
-  await page.getByRole("link", { name: "Start" }).click();
-  await page.waitForURL(/\/rep/);
-}
-await page.waitForSelector('button[data-record="start"]');
-let ring = await anim(page, ".rec-ring");
-ok("ring is hidden before recording", ring.opacity === "0", ring.opacity);
-await sleep(600);
-// The Record button breathes while it waits (#242), so the
-// actionability check would wait for a stillness that never comes.
-await page.click('button[data-record="start"]', { force: true });
-await page.waitForSelector('button[aria-label="Stop and score this recording"]');
-await sleep(350);
-ring = await anim(page, '.rec-ring[data-on="true"]');
-ok("ring grows out of the button on Record", ring.opacity === "1" && (ring.transform === "none" || ring.transform === "matrix(1, 0, 0, 1, 0, 0)"), `${ring.opacity} ${ring.transform}`);
-a = await anim(page, "main .arrive");
-ok("recording phase arrives as one block", a.name === "arrive", a.name);
-await sleep(3000);
-await page.click('button[aria-label="Stop and score this recording"]', { force: true });
-/* The wait arrives as one block; since #472 only its stages are the live
-   region, so the block is found by its own hook. */
-await page.waitForSelector('[data-scoring-wait].arrive:has([role="status"])');
-ok("scoring wait arrives", true);
-await page.waitForSelector("main .arrive-x", { timeout: 8000 });
-/* The Index is read the moment the results land, before anything else is
-   awaited: a slow machine (software WebGL drawing Demos's clip on the
-   scoring wait) can finish the count before the first reading. */
-/* RepResult marks the Index with data-score (A4): the score step's
-   number moved from text-[64px] to the num-xl token, and a hook that
-   names the job outlives any size. */
-const SCORE = "main .arrive-x [data-score]";
-const early = await page.$eval(SCORE, (el) => el.textContent);
-await sleep(900);
-const late = await page.$eval(SCORE, (el) => el.textContent);
-ok("the Index counts up to 612", Number(early) < 612 && late === "612", `${early} → ${late}`);
-const stars = await page.$$eval(".star-land", (els) => els.map((el) => getComputedStyle(el).animationDelay));
-ok("two earned stars land after the count, staggered", stars.length === 2 && stars[0] === "0.6s" && stars[1] === "0.72s", stars.join(","));
-/* #480: nothing rises over the results now; the streak's moment waits for
-   the way out. */
-const over = await page.$$eval('[role="dialog"]', (els) => els.length);
-ok("nothing rises over the results (the streak's moment waits for the exit)", over === 0, `${over} dialog(s)`);
+// 3. The recording: Record goes down and stays there, and what comes after it comes one thing at a time.
+await page.goto(`${BASE}/rep`);
+/* it lies down until it can be pressed */
+await page.waitForSelector('button[data-record="start"]:not([aria-disabled="true"])');
 await sleep(300);
-/* #427: the results are one glance and one door. The door's sheet,
-   "Every number", rises on the sheet spring and holds the dimension
-   bars, which fill as it opens; Escape closes it back to the door. */
+const up = await anim(page, 'button[data-record="start"]');
+ok("Record waits still: nothing on it moves by itself", up.name === "none" && up.transform === "none", `${up.name} ${up.transform}`);
+await sleep(600);
+await page.click('button[data-record="start"]');
+await page.waitForSelector('button[data-record="stop"]');
+await sleep(350);
+const down = await anim(page, 'button[data-record="stop"]');
+ok("the key latches half way down and stays there", down.transform === "matrix(1, 0, 0, 1, 0, 4)", down.transform);
+await sleep(3000);
+/* The page keeps its own clock from here: when each thing first came, in ms. */
+await page.evaluate(() => {
+  const came = (window.__came = {});
+  const see = (name, is) => { if (is && came[name] === undefined) came[name] = Math.round(performance.now()); };
+  const look = () => {
+    const flow = document.querySelector("main[data-results]");
+    see("landed", flow);
+    see("reading", document.querySelector("[data-glance] .reads"));
+    for (const n of [1, 2, 3]) see(`star ${n}`, document.querySelector(`[data-star="${n}"]`));
+    see("number", document.querySelector("[data-glance-score].land"));
+    /* their words: up from the wait until he looks up, and each um in them caught with its pin on the line */
+    if (flow && came.words === undefined) came.words = document.querySelector(".wait-words p") ? came.landed : -1;
+    see("caught", document.querySelector(".wait-words [data-caught]"));
+    see("pinned", flow?.querySelector(".line [data-um]"));
+    const under = document.querySelector("[data-glance-score] .score-under");
+    see("against", under && getComputedStyle(under).visibility !== "hidden");
+    const key = flow?.querySelector(".shelf .key");
+    const on = !!key && key.getAttribute("aria-disabled") !== "true" && getComputedStyle(key).visibility !== "hidden";
+    see(`${flow?.dataset.step} way on`, on);
+    if (flow?.dataset.step === "groove") { see("groove", true); see("groove says", document.querySelector("[data-groove] .rise")); }
+    requestAnimationFrame(look);
+  };
+  look();
+});
+await page.click('button[data-record="stop"]');
+/* since #472 only what he finds is the live region, so the wait is found by its own hook */
+await page.waitForSelector('[data-scoring-wait]:has([role="status"])');
+ok("scoring wait arrives", true);
+const came = () => page.evaluate(() => window.__came);
+const step = () => page.evaluate(() => document.querySelector("main[data-results]")?.dataset.step ?? null);
+const wayOn = () => page.waitForFunction(() => { const k = document.querySelector("main[data-results] .shelf .key"); return !!k && k.getAttribute("aria-disabled") !== "true" && getComputedStyle(k).visibility !== "hidden"; }, null, { timeout: 15000 });
+await page.waitForSelector("main[data-results]", { timeout: 15000 });
+await wayOn();
+let t = await came();
+ok("he goes through it once before anything is said about it", t.reading !== undefined && t["star 1"] - t.landed >= 2400, `the first star ${t["star 1"] - t.landed}ms after it landed`);
+ok("then two stars, the number, and the way on, one after another", t["star 2"] - t["star 1"] >= 380 && t["star 3"] === undefined && t.number > t["star 2"] && t["score way on"] > t.number, JSON.stringify(t));
+ok("their words are still there when he goes through them, and each um is caught as its pin lands", t.words === t.landed && t.caught === t.pinned, JSON.stringify({ words: t.words - t.landed, caught: t.caught - t.landed, pinned: t.pinned - t.landed }));
+/* as long as three places take to stop (lib/score-show.ts reelMs), less a frame or two of a slow machine */
+ok("nothing is said about the number until it has stopped", t.against - t.number >= 380, `${t.against - t.number}ms after it`);
+const number = await page.$eval("main [data-glance-score] .reel .sr-only", (el) => el.textContent);
+ok("the number is the recording's", number === "612", number);
+/* #480: nothing rises over the score. */
+const over = await page.$$eval('[role="dialog"]', (els) => els.length);
+ok("nothing rises over the score", over === 0, `${over} dialog(s)`);
+/* Every number is behind it: a sheet like any other, and Escape goes back to the key that opened it. */
 await page.locator("main [data-glance-door]").click();
 const SHEET = '[role="dialog"][aria-label="Every number"]';
-await page.waitForSelector(SHEET, { timeout: 1500 });
+await page.waitForSelector(SHEET, { timeout: 5000 });
 a = await anim(page, `${SHEET} > .sheet-panel`);
 ok("Every number rises on the sheet spring", a.name === "sheet-in", a.name);
-await page.waitForSelector(`${SHEET} .fill`, { timeout: 1500 });
-const fills = await page.$$eval(`${SHEET} .fill`, (els) => els.map((el) => getComputedStyle(el).animationName));
-ok("dimension bars fill as the sheet opens", fills.length >= 5 && fills.every((n) => n === "fill"), `${fills.length} bars`);
 await sleep(900);
-/* The practice's own row is open on arrival; another opens with its why. */
-await page.$eval(`${SHEET} details:not([open])`, (el) => el.setAttribute("data-probe", ""));
-await page.locator(`${SHEET} details[data-probe] summary`).scrollIntoViewIfNeeded();
-await page.locator(`${SHEET} details[data-probe] summary`).click();
-a = await anim(page, `${SHEET} details[data-probe][open] .reveal`);
-ok("a dimension's why reveals", a.name === "reveal", a.name);
-await sleep(700);
-await page.screenshot({ path: OUT + "debrief-sheet.png" });
+await page.screenshot({ path: OUT + "every-number.png" });
 await page.keyboard.press("Escape");
 await page.waitForSelector(SHEET, { state: "detached", timeout: 2000 });
 const onDoor = await page.evaluate(() => !!document.activeElement?.matches("[data-glance-door]"));
-ok("Escape closes the sheet and hands focus back to the door", onDoor);
-/* #480: the take made today count (a new account, 0 to 1), so the way
-   out plays the streak's moment first: the flame lights on the thrown
-   spring as the chime starts, and the count rolls one place on the
-   chime's landing note, with today's day filling under it. */
-await page.locator("main [data-results-back]").click();
-await page.waitForSelector("[data-streak-moment]", { timeout: 4000 });
-const moment = await page.$eval("[data-streak-moment]", (el) => {
-  const of = (sel) => el.querySelector(sel)?.getAnimations()[0] ?? null;
-  const timing = (a) => (a ? { delay: a.effect.getTiming().delay, easing: a.effect.getTiming().easing, end: a.effect.getKeyframes().at(-1)?.transform ?? null } : null);
-  return {
-    from: el.getAttribute("data-from"),
-    to: el.getAttribute("data-to"),
-    lightAt: Number(el.getAttribute("data-light-at")),
-    rollAt: Number(el.getAttribute("data-roll-at")),
-    lit: timing(of("[data-flame='lit']")),
-    turn: timing(of("[data-turn]")),
-    fill: timing(of("[data-fill]")),
-  };
-});
-ok("the streak's moment comes on the way out, 0 to 1", moment.from === "0" && moment.to === "1", `${moment.from} → ${moment.to}`);
-ok(
-  "the flame lights on the thrown spring as the chime starts",
-  moment.lit !== null && moment.lit.delay === moment.lightAt && moment.lit.easing.startsWith("linear("),
-  JSON.stringify(moment.lit)
-);
-/* The count rolls on the streak sound's landing note (#505): its D6 at
-   0.32s after a 0.06s lead, 380ms after the light (lib/sound-recipes.ts
-   STREAK_LAND_S.daily; lib/streak-moment.test.ts holds the timeline to
-   the recipe). It was the old chime's 320 until the sound kit. */
-const LAND_MS = 380;
-ok(
-  `the count rolls one place on the sound's landing note (${LAND_MS}ms after the light)`,
-  moment.turn !== null && moment.turn.delay === moment.rollAt && moment.rollAt - moment.lightAt === LAND_MS && moment.turn.end === "translateY(-50%)",
-  `${moment.rollAt - moment.lightAt}ms after the light; ${JSON.stringify({ delay: moment.turn?.delay, end: moment.turn?.end })}`
-);
-ok("today's day fills with the roll", moment.fill !== null && moment.fill.delay === moment.rollAt, JSON.stringify(moment.fill));
-// STREAK_SHOT=path keeps a frame of the moment, landed, for the look loop.
-await sleep(1600);
+ok("Escape closes the sheet and hands focus back to the key", onDoor);
+/* What he heard, on the way out one more stripe and at most one thing asked, and then the record, which is Today's and so the last of it (lib/result-steps.ts HOME). The orange key goes on, but where it is another recording the quiet one does. */
+const onTo = async (want) => {
+  for (let i = 0; i < 6 && ![want, null].includes(await step()); i++) {
+    await wayOn();
+    const was = await step();
+    const quiet = page.locator("main[data-results] .shelf .key[data-quiet-action]", { hasText: /^(Done for|Not now|Later)/ });
+    await ((await quiet.count()) ? quiet : page.locator("main[data-results] .shelf .key").first()).click();
+    await page.waitForFunction((x) => document.querySelector("main[data-results]")?.dataset.step !== x, was, { timeout: 6000 }).catch(() => {});
+  }
+};
+await onTo("stripe");
+ok("the stripe comes on the way out", (await step()) === "stripe", String(await step()));
+await wayOn();
+const moment = await page.evaluate(() => document.querySelector("main[data-results]").innerText.replace(/\s+/g, " ").trim());
+ok("and it is day 1", /^1\b.*\bday\b/.test(moment), moment.slice(0, 60));
+// STREAK_SHOT=path keeps a frame of it, landed, for the look loop.
 if (process.env.STREAK_SHOT) await page.screenshot({ path: process.env.STREAK_SHOT });
-await page.locator("[data-streak-moment] [data-continue]").click();
-await page.waitForSelector("[data-streak-moment]", { state: "detached", timeout: 5000 });
-ok("Continue goes on to where the exit was going", !new URL(page.url()).pathname.startsWith("/rep"), new URL(page.url()).pathname);
+await onTo("groove");
+await wayOn();
+t = await came();
+ok("the record is the last of it", (await step()) === "groove", String(await step()));
+ok("the words over the record come once it has been cut, and the way on after them", t["groove says"] - t.groove >= 900 && t["groove way on"] >= t["groove says"], JSON.stringify({ says: t["groove says"] - t.groove, on: t["groove way on"] - t.groove }));
+/* It stays, with its key down, until the page it leaves for is there: nothing they have already seen comes back in between. */
+await page.evaluate(() => {
+  const seen = (window.__leaving = []);
+  const look = () => { const now = document.querySelector("main[data-results]")?.dataset.step; if (now && seen.at(-1) !== now) seen.push(now); requestAnimationFrame(look); };
+  look();
+});
+const pressed = Date.now();
+await page.locator("main[data-results] .shelf .key").first().click();
+/* a dev server may have to build Today first */
+await page.waitForFunction(() => !location.pathname.startsWith("/rep"), null, { timeout: 40000 }).catch(() => {});
+const took = Date.now() - pressed;
+ok("Continue goes on to where they were going", !new URL(page.url()).pathname.startsWith("/rep"), `${new URL(page.url()).pathname}, ${took}ms`);
+const between = await page.evaluate(() => window.__leaving ?? null);
+ok("and the record is the last thing seen before it", between === null || between.join() === "groove", JSON.stringify(between));
 await sleep(800);
 
 // 4. Reduced motion via the Settings switch reaches CSS at once.
-await page.goto(`${BASE}/settings/accessibility`);
+await page.goto(`${BASE}/settings/appearance`);
 await page.getByRole("switch", { name: /Reduced motion/ }).click();
 const reduced = await page.evaluate(() => document.documentElement.dataset.motion);
 ok("Settings switch flips data-motion", reduced === "reduce", reduced);
+await leftOn(5);
 await page.goto(`${BASE}/welcome`);
-await page.waitForSelector("main .step-in-next");
-a = await anim(page, "main .step-in-next");
-ok("under reduced motion an arrival is a plain fade", a.name === "fade-in", a.name);
+await page.waitForSelector("main .slide");
+a = await anim(page, "main .slide");
+ok("under reduced motion the next question is simply there", a.duration === "0.001s" && a.delay === "0s", `${a.duration} ${a.delay}`);
 await page.evaluate(() => localStorage.removeItem("ethos.prefs"));
 
 await page.close();

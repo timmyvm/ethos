@@ -5,11 +5,12 @@ import { haptic } from "@/lib/haptics";
 import { useRovingRadio } from "@/lib/use-roving-radio";
 
 /**
- * One of two or three, side by side (Settings' theme, the Log's switch, Voice or
- * Video). Each is a small answer: it has a lip, and the one that is on has
+ * One of a few, side by side (Settings' theme, the Log's switch, Voice or
+ * Video), or in rows of `columns` where there are more of them (the reminder's
+ * hours). Each is a small answer: it has a lip, and the one that is on has
  * changed colour, not height. A radio group: one stop for Tab, arrows inside.
  */
-export interface SegmentedOption<T> {
+interface SegmentedOption<T> {
   value: T;
   label: ReactNode;
   disabled?: boolean;
@@ -21,6 +22,7 @@ export function Segmented<T extends string | number>({
   value,
   onChange,
   size = "md",
+  columns,
   className = "",
 }: {
   /** Names the group for screen readers. */
@@ -29,6 +31,8 @@ export function Segmented<T extends string | number>({
   value: T | null;
   onChange: (v: T) => void;
   size?: "md" | "lg";
+  /** how many stand side by side; all of them unless said */
+  columns?: number;
   className?: string;
 }) {
   const values = options.map((o) => o.value);
@@ -41,7 +45,7 @@ export function Segmented<T extends string | number>({
       aria-label={label}
       data-size={size}
       className={`segmented ${className}`}
-      style={{ "--segments": options.length } as React.CSSProperties}
+      style={{ "--segments": columns ?? options.length } as React.CSSProperties}
     >
       {options.map((o, i) => (
         <button
@@ -58,7 +62,8 @@ export function Segmented<T extends string | number>({
             if (o.value !== value && e.detail !== 0) haptic("select");
             onChange(o.value);
           }}
-          {...getItemProps(o.value, i)}
+          {...getItemProps(i)}
+          style={{ "--i": i } as React.CSSProperties}
           className="segmented-option"
         >
           {o.label}

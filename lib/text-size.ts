@@ -77,18 +77,7 @@ export function textZoom(bodyPx: number, deviceWidth: number): number {
 }
 
 /** The iPhone app's user agent, as lib/native.ts `inEthosShell` reads it. */
-export const APP_AGENT = /\bEthosApp\//;
-
-/** What the app adds to the tag: the scale held where the text size put it. */
-export function zoomLock(zoom: number): string {
-  return `, maximum-scale=${zoom}, user-scalable=no`;
-}
-
-/** The viewport tag's content for a zoom; `app` locks the scale (the iPhone app only). */
-export function viewportFor(zoom: number, app = false): string {
-  const base = zoom > 1 ? `initial-scale=${zoom}, viewport-fit=cover` : VIEWPORT_PLAIN;
-  return app ? base + zoomLock(zoom > 1 ? zoom : 1) : base;
-}
+const APP_AGENT = /\bEthosApp\//;
 
 /**
  * The boot script. Writes the page's one viewport tag, and says the zoom
@@ -105,8 +94,10 @@ export const textSizeBootScript = `
   var plain = '${VIEWPORT_PLAIN}';
   var content = plain, zoom = 1, app = false;
   try { app = ${APP_AGENT}.test((window.navigator && window.navigator.userAgent) || ''); } catch (e) {}
+  var p = {};
+  /* storage blocked throws at its name, and the phone's text is no smaller for it */
+  try { p = JSON.parse(localStorage.getItem('ethos.prefs')||'{}') || {}; } catch (e) {}
   try {
-    var p = JSON.parse(localStorage.getItem('ethos.prefs')||'{}');
     if (p.followTextSize !== false && window.CSS && CSS.supports && CSS.supports('font','-apple-system-body')) {
       var probe = document.createElement('span');
       probe.style.cssText = 'font:-apple-system-body;position:absolute;visibility:hidden;pointer-events:none';
@@ -150,7 +141,7 @@ export function appliedTextZoom(): number {
  * Apple device, which is the one place `-apple-system-body` means
  * anything.
  */
-export function textSizeFollowed(): boolean {
+function textSizeFollowed(): boolean {
   try {
     return typeof CSS !== "undefined" && CSS.supports("font", "-apple-system-body");
   } catch {

@@ -1,16 +1,14 @@
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { GUARD_MS } from "./haptics";
 import {
   DURATION,
   EASE_IN_OUT,
   EASE_OUT,
-  EASE_SPRING,
   SPIN,
+  spinArrives,
   spinAt,
   spinStop,
-  spinTicks,
 } from "./motion";
 
 /**
@@ -28,27 +26,18 @@ function token(name: string): string | null {
 
 describe("motion tokens", () => {
   it("mirrors every duration into CSS", () => {
-    expect(token("duration-fast")).toBe(`${DURATION.fast}ms`);
     expect(token("duration-base")).toBe(`${DURATION.base}ms`);
-    expect(token("duration-max")).toBe(`${DURATION.max}ms`);
-    expect(token("duration-celebrate")).toBe(`${DURATION.celebrate}ms`);
   });
 
   it("mirrors the easings, and makes them Tailwind's defaults", () => {
     expect(token("ease-out")).toBe(EASE_OUT);
     expect(token("ease-in-out")).toBe(EASE_IN_OUT);
-    expect(token("ease-spring")).toBe(EASE_SPRING);
     expect(token("default-transition-timing-function")).toBe(EASE_OUT);
-    expect(token("default-transition-duration")).toBe(`${DURATION.fast}ms`);
+    expect(token("default-transition-duration")).toBe(token("duration-fast"));
   });
 
   it("keeps every duration inside the motion rules", () => {
-    expect(DURATION.fast).toBeLessThanOrEqual(DURATION.base);
-    expect(DURATION.base).toBeLessThanOrEqual(DURATION.max);
-    // Nothing past 300ms except a celebration, which may take 600, and
-    // the spin, which has its own token below.
-    expect(DURATION.max).toBeLessThanOrEqual(300);
-    expect(DURATION.celebrate).toBeLessThanOrEqual(600);
+    expect(DURATION.base).toBeLessThanOrEqual(300);
   });
 });
 
@@ -82,13 +71,7 @@ describe("the skeleton's wait", () => {
   });
 });
 
-/**
- * The spin is the one motion past the celebration ceiling. It used to
- * live inside DURATION.max as a 300ms flick of three candidates; a
- * first-time user asked for a longer spin, and Timothy's live call
- * beats #278's "fast, on purpose". These pin it to a real slot-reel
- * spin without letting it drift into a wait.
- */
+/** The spin is the one long motion in the app. These hold it to a real spin without letting it drift into a wait. */
 describe("the spin", () => {
   it("runs about two seconds, never past two and a half", () => {
     expect(SPIN.ms).toBeGreaterThanOrEqual(1800);
@@ -148,30 +131,12 @@ describe("the spin", () => {
     expect(spinAt(stop / 6, landing)).toBeGreaterThan(landing / 4);
   });
 
-  /* Replaces "past 60% of the distance by a third of the time", which
-     pinned a brake so front-loaded the visible spin ended ~600ms before
-     the stop. The eye and the hand have to agree on when it lands. */
-  it("every tick clears the haptic guard, of the spin and of the tick before, with 8 ms for a late timer (review, #571)", () => {
-    const ticks = spinTicks(landing);
-    expect(SPIN.tickGap).toBeGreaterThanOrEqual(GUARD_MS + 8);
-    // The spin's own haptic plays on the tap, at 0.
-    expect(ticks[0]).toBeGreaterThanOrEqual(SPIN.tickGap);
-    const gaps = ticks.slice(1).map((t, i) => t - ticks[i]);
-    for (const g of gaps) expect(g).toBeGreaterThanOrEqual(GUARD_MS + 8);
-  });
-
-  it("ticks space out as it brakes, and the last one falls just before the stop", () => {
-    const ticks = spinTicks(landing);
-    expect(ticks.length).toBeGreaterThan(6);
-    const lastTick = ticks[ticks.length - 1];
-    expect(lastTick).toBeLessThanOrEqual(stop);
-    expect(stop - lastTick).toBeLessThanOrEqual(250);
-    const gaps = ticks.slice(1).map((t, i) => t - ticks[i]);
-    for (const g of gaps) expect(g).toBeGreaterThanOrEqual(SPIN.tickGap);
-    // The last gaps are the longest: the brake is audible in the hand.
-    expect(gaps[gaps.length - 1]).toBeGreaterThan(SPIN.tickGap * 3);
-    // The last four candidates tick past visibly late, in the final 40%.
-    expect(ticks[ticks.length - 4]).toBeGreaterThan(stop * 0.6);
+  it("shows what it lands on just before the stop, and passes the last few late", () => {
+    const at = spinArrives(landing);
+    expect(at).toBeLessThanOrEqual(stop);
+    expect(stop - at).toBeLessThanOrEqual(250);
+    // The last four candidates take the window in the final 40%.
+    expect(spinAt(stop * 0.6, landing)).toBeLessThan(landing - 3.5);
   });
 });
 

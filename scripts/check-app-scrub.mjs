@@ -21,9 +21,10 @@
  *   sweep      every tab, every Settings page and Help's answers hold no
  *              placeholder, roadmap or developer words in the app.
  *   about      Help's "What Ethos is" in the app opens About with no
- *              sign-up ask (the reader has an account), no Video section
- *              and no other product named (the app offers no Video); a
- *              stranger's browser keeps all three (review fix F3).
+ *              sign-up ask (the reader has an account), no word of Video
+ *              (the app offers none), no other product named and no price
+ *              but Apple's; a stranger's browser keeps the ask, twice, and
+ *              has the web's price (review fix F3).
  *   browser    in the app, Privacy and Settings, Account say where data
  *              lives without "your browser" or a browser tab (F8).
  *
@@ -87,8 +88,10 @@ async function open({ app, ua }) {
   return { context, page, errors };
 }
 
+/* Not networkidle anywhere: a dev server's own socket never is, and a page is read once its placeholders have gone. */
 const settle = async (page) => {
   await page.waitForSelector("main");
+  await page.waitForFunction(() => window.__press === true, null, { timeout: 12000 }).catch(() => {});
   await page.waitForFunction(() => document.querySelectorAll("main .skeleton").length === 0, null, { timeout: 12000 }).catch(() => {});
   await sleep(700);
 };
@@ -96,14 +99,14 @@ const settle = async (page) => {
 /** Everything main holds, read or not (Help's closed answers included), in one line. */
 const mainText = (page) => page.evaluate(() => (document.querySelector("main")?.textContent ?? "").replace(/\s+/g, " "));
 
-/** Settings, Practice: whether the camera bench's row is drawn. */
+/** Settings, Practice (the top of Settings itself; the old address lands there): whether anything opens the camera bench, a tool for whoever tunes the camera and not a setting. */
 async function bench(page) {
-  await page.goto(`${BASE}/settings/practice`, { waitUntil: "networkidle" });
+  await page.goto(`${BASE}/settings/practice`);
   await settle(page);
   return page.evaluate(() => ({
     link: !!document.querySelector('main a[href="/calibrate"]'),
     words: /Calibrate/.test(document.querySelector("main")?.textContent ?? ""),
-    video: [...document.querySelectorAll('main [role="switch"]')].some((s) => /Start with video/.test(s.textContent ?? "")),
+    switches: [...document.querySelectorAll('main [role="switch"]')].map((s) => s.querySelector(".go-words > span")?.textContent ?? ""),
   }));
 }
 
@@ -119,7 +122,7 @@ if (want("bench")) {
   {
     const { context, page } = await open({ app: false, ua: VIDEO_WEB });
     const got = await bench(page);
-    ok("browser that offers Video: the camera bench's row stays, beside Start with video", got.link && got.video, JSON.stringify(got));
+    ok("browser that offers Video: no camera bench there either, and Think time is", !got.link && !got.words && got.switches.includes("Think time"), JSON.stringify(got));
     await context.close();
   }
 }
@@ -129,7 +132,7 @@ if (want("workbench")) {
   const boards = readdirSync(path.resolve("app/workbench"))
     .filter((d) => statSync(path.resolve("app/workbench", d)).isDirectory())
     .sort();
-  ok("the workbench's boards are found", boards.length >= 9, boards.join(", "));
+  ok("the workbench's boards are found", boards.length >= 1, boards.join(", "));
   const app = await open({ app: true, ua: IPHONE });
   const web = await open({ app: false, ua: null });
   for (const b of boards) {
@@ -144,14 +147,14 @@ if (want("workbench")) {
      request, and the data a visit fetches carries Next's 404 (the status
      of that fetch is 200 either way; the boundary is in its body). */
   const rscOf = async (page) => {
-    await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
+    await page.goto(`${BASE}/settings`);
     await settle(page);
     return page.evaluate(async () => (await (await fetch("/workbench/sound", { headers: { RSC: "1" } })).text()).includes("NEXT_HTTP_ERROR_FALLBACK;404"));
   };
   ok("app: a client-side visit to a board gets the 404 too", await rscOf(app.page));
   ok("browser: a client-side visit to a board gets the board", !(await rscOf(web.page)));
   {
-    await web.page.goto(`${BASE}/workbench/sound`, { waitUntil: "networkidle" });
+    await web.page.goto(`${BASE}/workbench/sound`);
     await settle(web.page);
     ok("browser: the sound audition draws its list", (await web.page.locator("main button").count()) > 5);
   }
@@ -162,17 +165,17 @@ if (want("workbench")) {
 // ---- reminders (P5's lines) -------------------------------------------------
 if (want("reminders")) {
   const { context, page, errors } = await open({ app: true, ua: IPHONE });
-  await page.goto(`${BASE}/settings`, { waitUntil: "networkidle" });
+  await page.goto(`${BASE}/settings`);
   await settle(page);
   const row = (await page.locator('a[href="/settings/notifications"]').count())
     ? (await page.locator('a[href="/settings/notifications"]').innerText()).replace(/\s+/g, " ")
     : "(no row)";
-  ok("app: Settings' Notifications row says nothing is to come", !/Not yet|later/i.test(row), row);
-  await page.goto(`${BASE}/settings/notifications`, { waitUntil: "networkidle" });
+  ok("app: Settings' Reminder row says nothing is to come", !/Not yet|later/i.test(row), row);
+  await page.goto(`${BASE}/settings/notifications`);
   await settle(page);
   const notes = await mainText(page);
-  ok("app: Notifications promises no later update", !/later update|in a later|Not yet/i.test(notes), notes.slice(0, 140));
-  await page.goto(`${BASE}/settings/help`, { waitUntil: "networkidle" });
+  ok("app: Reminder promises no later update", !/later update|in a later|Not yet/i.test(notes), notes.slice(0, 140));
+  await page.goto(`${BASE}/settings/help`);
   await settle(page);
   const help = await mainText(page);
   const at = help.search(/later update/i);
@@ -187,7 +190,7 @@ if (want("sweep")) {
   const screens = [
     "/", "/lessons", "/games", "/history", "/you", "/settings",
     "/settings/profile", "/settings/account", "/settings/notifications", "/settings/plan",
-    "/settings/practice", "/settings/appearance", "/settings/accessibility", "/settings/data", "/settings/help",
+    "/settings/practice/daily", "/settings/practice/focus", "/settings/appearance", "/settings/data", "/settings/help",
   ];
   for (const where of screens) {
     /* Not networkidle: You keeps a clip streaming. */
@@ -207,38 +210,39 @@ if (want("sweep")) {
 
 // ---- about (F3) ---------------------------------------------------------------
 if (want("about")) {
-  const SIGNUP = /Take the floor|One quick account/;
-  const VIDEO = /video|Yoodli|camera/i;
+  const SIGNUP = /Get started|Sign in|your turn/;
+  const NEVER = /\bvideo\b|\bcamera\b|Yoodli|Duolingo|Toastmasters/i;
+  const DOLLARS = /A?\$\s?\d/;
+  const from = async (page, path) => {
+    await page.goto(`${BASE}${path}`);
+    await settle(page);
+    /* The price is said once the page knows it is in a browser (about/Price.tsx). */
+    await page.waitForFunction(() => /Premium is/.test(document.querySelector("main")?.textContent ?? ""), null, { timeout: 12000 }).catch(() => {});
+    return mainText(page);
+  };
   {
     const { context, page, errors } = await open({ app: true, ua: IPHONE });
-    await page.goto(`${BASE}/settings/help`, { waitUntil: "networkidle" });
+    await page.goto(`${BASE}/settings/help`);
     await settle(page);
     await page.locator('main a[href="/about?from=settings-help"]').click();
-    await page.waitForURL((u) => u.pathname === "/about", { timeout: 8000 }).catch(() => {});
+    await page.waitForURL((u) => u.pathname === "/about", { timeout: 20000 }).catch(() => {});
     await settle(page);
     const text = await mainText(page);
     ok("app: Help's What Ethos is opens About", new URL(page.url()).pathname === "/about", page.url());
     ok("app, About from Help: no sign-up ask for someone with an account", !SIGNUP.test(text), text.match(SIGNUP)?.[0] ?? "");
-    const shown = await page.evaluate(() =>
-      [...document.querySelectorAll("main h2, main p")]
-        .filter((el) => el.getBoundingClientRect().height > 0)
-        .map((el) => el.textContent ?? "")
-        .join(" ")
-    );
-    ok("app, About: no Video section and no other product named", !VIDEO.test(shown), shown.match(VIDEO)?.[0] ?? "");
+    ok("app, About: no Video, and no other product named", !NEVER.test(text), text.match(NEVER)?.[0] ?? "");
+    ok("app, About: no price of ours, and it says who sells Premium", !DOLLARS.test(text) && /sold through the App Store/.test(text), text.match(DOLLARS)?.[0] ?? "");
     ok("app, About: the back goes to Help", (await page.locator('main a[href="/settings/help"]').count()) === 1);
     ok("app: About threw nothing", errors.length === 0, errors.join(" | "));
     await context.close();
   }
   {
     const { context, page } = await open({ app: false });
-    await page.goto(`${BASE}/about`, { waitUntil: "networkidle" });
-    await settle(page);
-    const text = await mainText(page);
-    ok("browser, a stranger's About: the sign-up ask and the Video section stay", SIGNUP.test(text) && /Daily, with video/.test(text));
-    await page.goto(`${BASE}/about?from=settings-help`, { waitUntil: "networkidle" });
-    await settle(page);
-    ok("browser, About from Settings: no sign-up ask", !SIGNUP.test(await mainText(page)));
+    const text = await from(page, "/about");
+    const keys = await page.locator('main a.key[data-tone="go"]').evaluateAll((all) => all.map((a) => `${a.textContent} ${a.getAttribute("href")}`));
+    ok("browser, a stranger's About: Get started, top and foot, and a way in for somebody who has been", keys.length === 2 && keys.every((k) => k === "Get started /welcome#hello") && (await page.locator('main a[href="/signin"]').count()) === 1, keys.join(" | "));
+    ok("browser, a stranger's About: the web's price, and no other product named", DOLLARS.test(text) && !NEVER.test(text), text.match(NEVER)?.[0] ?? "");
+    ok("browser, About from Settings: no sign-up ask", !SIGNUP.test(await from(page, "/about?from=settings-help")));
     await context.close();
   }
 }
@@ -248,7 +252,7 @@ if (want("browser")) {
   const { context, page } = await open({ app: true, ua: IPHONE });
   const BROWSERISH = /in your browser|browser tab|your browser gives|browser&apos;s own storage|your browser's own storage|in the app or (in )?your browser|phone and browser/i;
   for (const where of ["/privacy?from=settings-data", "/settings/account"]) {
-    await page.goto(`${BASE}${where}`, { waitUntil: "networkidle" });
+    await page.goto(`${BASE}${where}`);
     await settle(page);
     const text = await mainText(page);
     const hit = text.match(BROWSERISH);

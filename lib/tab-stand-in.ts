@@ -31,7 +31,7 @@ const seen = new Map<string, HTMLElement>();
 const first = new Map<string, HTMLElement>();
 const asked = new Set<string>();
 
-export type StandIn = {
+type StandIn = {
   el: HTMLElement;
   /** `seen`: as it was last left. `first`: as a visit first draws it. */
   kind: "seen" | "first";
@@ -40,13 +40,13 @@ export type StandIn = {
 /**
  * A kept or fetched page made fit to show: at rest, silent and shut.
  * Whatever a swipe left on it goes (a transform, the push it arrived
- * with), so does anything that plays or runs, and so does a sheet that
- * was open over it when the app moved on.
+ * with), so does anything that plays or runs, and so does a sheet or a
+ * note that was over it when the app moved on.
  */
 function still(el: HTMLElement): HTMLElement {
   el.removeAttribute("style");
   el.classList.remove("push-right", "push-left");
-  el.querySelectorAll("script, video, audio, iframe, [role='dialog'], .sheet-scrim").forEach((n) =>
+  el.querySelectorAll("script, video, audio, iframe, [role='dialog'], .sheet-scrim, .toast-dock").forEach((n) =>
     n.remove()
   );
   return el;
@@ -70,9 +70,24 @@ export function standInFor(path: string): StandIn | null {
 }
 
 /**
+ * The stylesheets a page asks for that this one has not got. A tab's page can
+ * have its own (Today's record is drawn by one no other tab loads), and its
+ * picture without it is a heap of parts. Put in as the page itself would put
+ * them, `data-precedence` and all, so React finds them there when the app does
+ * go (it looks for the address before it adds one).
+ */
+function bringStyles(from: Document): void {
+  const here = new Set(Array.from(document.querySelectorAll('link[rel="stylesheet"]'), (l) => l.getAttribute("href")));
+  from.querySelectorAll('link[rel="stylesheet"][href]').forEach((l) => {
+    if (!here.has(l.getAttribute("href"))) document.head.append(document.importNode(l, true));
+  });
+}
+
+/**
  * Ask a tab's address for its first paint, once, for a tab not opened
  * yet. The answer is the prerendered page; only the wrapper marked with
- * its path is taken, parsed in a document where nothing runs.
+ * its path is taken, and the stylesheets it is drawn by, parsed in a
+ * document where nothing runs.
  */
 export function wantFirstPaint(path: string): void {
   if (typeof window === "undefined") return;
@@ -94,7 +109,9 @@ export function wantFirstPaint(path: string): void {
       const found = Array.from(doc.querySelectorAll<HTMLElement>(`[${PAGE_ATTR}]`)).find(
         (n) => n.getAttribute(PAGE_ATTR) === path
       );
-      if (found) first.set(path, still(document.importNode(found, true)));
+      if (!found) return;
+      bringStyles(doc);
+      first.set(path, still(document.importNode(found, true)));
     } catch {
       // Offline, or the address did not answer: ask again another time.
       asked.delete(path);

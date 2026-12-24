@@ -39,8 +39,6 @@ const ASSET_BASE = "/pose";
 const MODEL_FILE = "pose_landmarker_lite.task";
 const TARGET_FPS = 30;
 
-export type PoseAvailability = "ready" | "loading" | "unavailable";
-
 interface Landmark {
   x: number;
   y: number;
@@ -60,7 +58,7 @@ interface Landmarker {
 let cached: Promise<Landmarker | null> | null = null;
 
 /** What the capability probe reads. Split out so the rule is testable. */
-export interface PoseEnvironment {
+interface PoseEnvironment {
   hasWindow: boolean;
   hasUserMedia: boolean;
   hasWasm: boolean;
@@ -108,8 +106,7 @@ export function onAppleMobile(): boolean {
  * is not tried at all: it runs MediaPipe's WebGL2 graph in the same
  * graphics process that draws the page and decodes the camera, and the
  * one Voice + Video start testers made under collection took the page
- * down with it (Alan, 3 Nov). The CPU delegate is slower and only costs
- * frames of the ring.
+ * down with it. The CPU delegate is slower and only costs frames.
  */
 export function poseDelegates(appleMobile: boolean): ("GPU" | "CPU")[] {
   return appleMobile ? ["CPU"] : ["GPU", "CPU"];
@@ -126,7 +123,7 @@ export function videoOffered(lite: boolean): boolean {
   return poseCapable() && !lite && !onAppleMobile();
 }
 
-export function poseCapable(): boolean {
+function poseCapable(): boolean {
   return poseCapableIn({
     hasWindow: typeof window !== "undefined",
     hasUserMedia:
@@ -141,7 +138,7 @@ export function poseCapable(): boolean {
 /**
  * Load the task once per page. Repeated calls share the promise, and a
  * failed load is remembered as a failure rather than retried on every
- * rep — a browser without WASM support won't grow it mid-session.
+ * recording — a browser without WASM support won't grow it mid-session.
  *
  * The model is fetched in parallel with the runtime import and the
  * WASM, then handed over as bytes: the three downloads used to run one
@@ -192,12 +189,6 @@ export function loadPose(): Promise<Landmarker | null> {
   return cached;
 }
 
-/** Is on-device pose actually available here, runtime and all? */
-export async function poseAvailable(): Promise<boolean> {
-  if (!poseCapable()) return false;
-  return (await loadPose()) !== null;
-}
-
 function point(l: Landmark | undefined): Point | null {
   if (!l) return null;
   return { x: l.x, y: l.y, visibility: l.visibility ?? 1 };
@@ -206,12 +197,15 @@ function point(l: Landmark | undefined): Point | null {
 export interface PoseSampler {
   /** Frames captured so far. The array is live — read it, don't keep it. */
   frames: PoseFrame[];
+  /** Nothing is looked at while the recording waits, and the wait is off its clock: a frame's second is a second of what was said. */
+  hold(): void;
+  goOn(): void;
   stop(): PoseFrame[];
 }
 
 /**
  * Sample a live video element until stopped. `onFrame` fires with the
- * running frame list so the live ring can read a trailing window without
+ * running frame list so what slipped can be read off a trailing window without
  * a second detection pass.
  */
 /*
@@ -221,7 +215,7 @@ export interface PoseSampler {
  * session that restarted its clock at zero handed the detector times it
  * had already seen, every call threw into the catch below, and the
  * session silently produced zero frames. First hit on /calibrate's
- * second take; the same failure awaited any second video rep in a tab.
+ * second take; the same failure awaited any second video recording in a tab.
  */
 let lastDetectStamp = -1;
 
@@ -231,7 +225,8 @@ export function samplePose(
   onFrame?: (frames: PoseFrame[]) => void
 ): PoseSampler {
   const frames: PoseFrame[] = [];
-  const startedAt = performance.now();
+  let startedAt = performance.now();
+  let heldAt: number | null = null;
   let raf = 0;
   let lastAt = -Infinity;
   let stopped = false;
@@ -239,6 +234,7 @@ export function samplePose(
   const tick = () => {
     if (stopped) return;
     raf = requestAnimationFrame(tick);
+    if (heldAt !== null) return;
 
     const now = performance.now();
     if (now - lastAt < 1000 / TARGET_FPS) return;
@@ -288,6 +284,14 @@ export function samplePose(
 
   return {
     frames,
+    hold() {
+      heldAt ??= performance.now();
+    },
+    goOn() {
+      if (heldAt === null) return;
+      startedAt += performance.now() - heldAt;
+      heldAt = null;
+    },
     stop() {
       stopped = true;
       cancelAnimationFrame(raf);

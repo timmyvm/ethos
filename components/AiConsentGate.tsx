@@ -2,8 +2,9 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { Key } from "@/components/press/Key";
 import { Overlay, useOverlayClose } from "@/components/ui/Overlay";
-import { TapTick } from "@/components/ui/TapTick";
+import { SheetHead } from "@/components/ui/SheetHead";
 import {
   AI_CONSENT_COPY,
   AI_PROCESSORS,
@@ -17,9 +18,10 @@ import {
 } from "@/lib/ai-consent";
 import { haptic } from "@/lib/haptics";
 import { isNativeApp } from "@/lib/native";
+import { openOver } from "@/lib/open-over";
 import { flushOutbox } from "@/lib/outbox-flush";
+import { curly } from "@/lib/typeset";
 import { useBackFrom } from "@/lib/use-back-from";
-import { ACTION_CLASS } from "@/lib/ui";
 
 /**
  * The yes to the two AI services (lib/ai-consent.ts; App Review
@@ -133,7 +135,7 @@ export function AiConsentGate({
   return (
     <Overlay
       label={AI_CONSENT_COPY.title[where]}
-      className="w-full max-w-[430px]"
+      className="w-full max-w-[var(--app)]"
       onClose={() => {
         const agreed = decided.current;
         decided.current = false;
@@ -157,7 +159,8 @@ export function AiConsentGate({
 /**
  * The sheet: what is sent and to whom, the one negation, Privacy, then
  * Agree and Not now. Agree saves the yes before the sheet leaves; one
- * that did not save says so and stays.
+ * that did not save says so and stays. It asks one thing, so it has no cross:
+ * its two keys are its answers, and both are in reach.
  */
 function ConsentSheet({ where, onAgreed }: { where: AiConsentPlace; onAgreed: () => void }) {
   const close = useOverlayClose(() => {});
@@ -176,79 +179,34 @@ function ConsentSheet({ where, onAgreed }: { where: AiConsentPlace; onAgreed: ()
     close();
   };
   return (
-    <div
-      data-ai-consent={where}
-      className="w-full max-w-[430px] rounded-t-sheet bg-ground px-6 pb-[max(1.25rem,var(--safe-b))] pt-2"
-    >
-      <div aria-hidden className="mx-auto h-1 w-10 rounded-full bg-off" />
-      <h2 className="font-display mt-5 text-title font-extrabold text-balance">{AI_CONSENT_COPY.title[where]}</h2>
-      <p className="mt-2 text-read text-pretty text-ink-2">{AI_CONSENT_COPY.lead}</p>
-      <ul className="mt-4 space-y-3">
+    <div data-ai-consent={where} style={{ padding: "0 var(--gutter) calc(16px + var(--safe-b))" }}>
+      <SheetHead title={AI_CONSENT_COPY.title[where]} onClose={() => {}} cross={false} />
+      <p className="tip mt-1.5">{AI_CONSENT_COPY.lead}</p>
+      <ul className="mt-4 flex flex-col gap-2.5">
         {AI_PROCESSORS.map((p) => (
-          <li key={p.name} data-ai-processor={p.name} className="flex gap-3 text-read text-pretty text-ink">
-            <span aria-hidden className="mt-[0.6em] size-1.5 shrink-0 rounded-full bg-ink-3" />
-            <span>
-              <span className="font-semibold text-ink">{p.name}</span>
-              {p.line.slice(p.name.length)}
-            </span>
+          <li key={p.name} data-ai-processor={p.name} className="text-read text-pretty text-ink">
+            <b className="font-bold">{p.name}</b>
+            {curly(p.line.slice(p.name.length))}
           </li>
         ))}
       </ul>
-      <p className="mt-4 text-read text-pretty text-ink-2">
+      <p className="tip mt-4">
         {AI_CONSENT_COPY.close}{" "}
-        <a
-          href="/privacy"
-          target="_blank"
-          rel="noopener"
-          onClick={openPrivacy}
-          className="press -my-3 inline-flex min-h-11 items-center font-semibold text-go-ink underline decoration-[color-mix(in_srgb,currentColor_40%,transparent)] underline-offset-2"
-        >
+        <a href="/privacy" target="_blank" rel="noopener" onClick={openOver} className="text-link">
           {AI_CONSENT_COPY.privacy}
         </a>
       </p>
-      {status === "failed" && (
-        <p role="alert" className="mt-3 text-detail font-normal text-ink-2">
-          {AI_CONSENT_COPY.failed}
-        </p>
-      )}
-      <div className="mt-6">
-        <button
-          type="button"
-          data-ai-consent-agree
-          onClick={() => void agree()}
-          disabled={saving}
-          aria-busy={saving}
-          className={`${ACTION_CLASS} relative ${saving ? "opacity-60" : ""}`}
-        >
+      {status === "failed" && <p role="alert" className="mt-4 text-body text-bad-ink">{curly(AI_CONSENT_COPY.failed)}</p>}
+      <div className="mt-6 flex flex-col gap-2">
+        <Key data-ai-consent-agree="" busy={saving} onClick={() => void agree()}>
           {status === "failed" ? AI_CONSENT_COPY.retry : AI_CONSENT_COPY.agree}
-          {!saving && <TapTick moment="primary" />}
-        </button>
-        <button
-          type="button"
-          data-ai-consent-not-now
-          onClick={close}
-          disabled={saving}
-          className="press mt-1 min-h-11 w-full text-link font-semibold text-ink-2"
-        >
+        </Key>
+        <Key tone="quiet" data-ai-consent-not-now="" disabled={saving} onClick={close}>
           {AI_CONSENT_COPY.notNow}
-        </button>
+        </Key>
       </div>
     </div>
   );
-}
-
-/**
- * Privacy without leaving the take: in the app, Safari's sheet over the
- * screen (as another site's link opens, lib/native-shell.ts); in a
- * browser, a new tab (the link's own target).
- */
-function openPrivacy(e: React.MouseEvent<HTMLAnchorElement>) {
-  if (!isNativeApp()) return;
-  e.preventDefault();
-  const url = new URL("/privacy", window.location.origin).href;
-  void import("@capacitor/browser")
-    .then(({ Browser }) => Browser.open({ url, presentationStyle: "popover" }))
-    .catch(() => window.location.assign(url));
 }
 
 /**

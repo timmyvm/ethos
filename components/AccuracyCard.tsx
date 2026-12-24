@@ -1,114 +1,54 @@
-"use client";
-
 import { AiReport } from "@/components/AiReport";
+import { Tick } from "@/components/press/icons";
+import { Head, Row } from "@/components/result/Numbers";
 import type { AccuracyResult } from "@/lib/accuracy";
+import { checkedLine, UNSURE } from "@/lib/boss-fight";
 import type { ColdTopic } from "@/lib/cold-topics";
+import { curly } from "@/lib/typeset";
 
-/* Sentence-case pills (principle 4: capitals are for data). A claim
-   that holds wears sage, because getting it right is earned; a wrong
-   one wears rust, the colour that already means wrong direction, never
-   the play marks' terracotta. */
-const VERDICT: Record<
-  AccuracyResult["claims"][number]["verdict"],
-  { label: string; className: string }
-> = {
-  supported: { label: "checks out", className: "bg-good-tint text-good-ink" },
-  contradicted: { label: "wrong", className: "bg-bad/10 text-bad-ink" },
-  unverifiable: { label: "unverified", className: "bg-well text-ink-2" },
+type Verdict = AccuracyResult["claims"][number]["verdict"];
+/** A claim that holds is earned, so it is green and ticked. One that does not has a cross as well as a colour, and one nobody can check has neither. */
+const VERDICT: Record<Verdict, { word: string; ink: string }> = {
+  supported: { word: "Checks out", ink: "var(--good-ink)" },
+  contradicted: { word: "Wrong", ink: "var(--bad-ink)" },
+  unverifiable: { word: "Can’t check it", ink: "var(--ink-2)" },
 };
+const Cross = () => <svg width="11" height="11" viewBox="0 0 11 11" fill="none" stroke="currentColor" strokeWidth="2.8" strokeLinecap="round" aria-hidden="true"><path d="m1.5 1.5 8 8M9.5 1.5l-8 8" /></svg>;
 
 /**
- * Boss-mode accuracy. Delivery is scored by the normal engine; this is
- * the other half — did the claims hold up.
- *
- * Every line quotes the speaker verbatim, so the verdict is checkable
- * against their own words (no-horoscope rule). The score is arithmetic
- * over coverage and confident errors, and the card shows both inputs
- * rather than just the output.
- *
- * The verdicts are a model's (lib/accuracy.ts), so the card carries the
- * label every model-written surface carries, with Report this under it
- * (App Review 1.2; components/AiReport.tsx).
+ * The weekly boss's other half: did what they said hold up. Every line quotes
+ * them, so a verdict can be checked against their own words, and the score is
+ * arithmetic over how much they covered and how much they got wrong as if it
+ * were fact. A model reads the claims, so it says so (App Review 1.2).
  */
-export function AccuracyCard({
-  accuracy,
-  topic,
-  id,
-}: {
-  accuracy: AccuracyResult;
-  topic: ColdTopic | null;
-  /** The stored recording's id, for the report's mail. */
-  id?: string | null;
-}) {
-  const coveredCount = accuracy.covered.length;
-  const total = topic?.truth.length ?? coveredCount + accuracy.missed.length;
-
+export function AccuracyCard({ accuracy, topic, id }: { accuracy: AccuracyResult; topic: ColdTopic | null; /** the stored recording, for the report's mail */ id?: string | null }) {
+  const covered = accuracy.covered.length;
+  const total = topic?.truth.length ?? covered + accuracy.missed.length;
+  const wrong = accuracy.claims.filter((c) => c.verdict === "contradicted");
   return (
-    <div className="card p-4">
-      <div className="eyebrow">Accuracy</div>
-      <p className="mt-1 text-caption text-ink-2">
-        AI-generated feedback
-        <br />
-        <AiReport where="Results, Accuracy" id={id} />
-      </p>
-
-      <div className="mt-3 flex items-baseline gap-3">
-        <div className="font-display text-num-l tabular-nums">
-          {accuracy.score}
-        </div>
-        <div className="text-caption text-ink-2">
-          <div className="text-row text-ink">
-            {coveredCount} of {total} points covered
-          </div>
-          {accuracy.confidentlyWrong > 0 ? (
-            <div className="text-bad-ink">
-              {accuracy.confidentlyWrong} claim
-              {accuracy.confidentlyWrong === 1 ? "" : "s"} stated as fact and
-              wrong
-            </div>
-          ) : (
-            /* Said of what the check found: an unverified claim is not
-               known to be true, so "Nothing asserted that wasn't true"
-               claimed more than the card measures. */
-            <div>No claim stated as fact was wrong.</div>
-          )}
-        </div>
+    <section data-accuracy="">
+      <Head>Did it check out?</Head>
+      <p className="num-note" style={{ marginTop: 2 }}>AI-generated feedback. <AiReport where="Results, Accuracy" id={id} /></p>
+      <div style={{ marginTop: 6 }}>
+        <Row name="Accuracy" value={String(accuracy.score)} why={checkedLine({ covered, of: total, wrong })} />
       </div>
-
-      {accuracy.claims.length > 0 && (
-        <ul className="mt-4 space-y-2.5 border-t border-edge pt-4">
+      {accuracy.claims.length ? (
+        <ul>
           {accuracy.claims.map((c, i) => (
-            <li key={i} className="text-body leading-relaxed">
-              <span
-                className={`mr-2 inline-block rounded-full px-2 py-0.5 text-caption font-semibold ${VERDICT[c.verdict].className}`}
-              >
-                {VERDICT[c.verdict].label}
-              </span>
-              <span className="text-ink">&ldquo;{c.quote}&rdquo;</span>
-              <span className="mt-0.5 block text-ink-2">
-                {c.why}
-                {c.verdict === "contradicted" && c.hedged && (
-                  <span className="text-ink-2">
-                    {" "}
-                    You flagged the doubt, which cost less.
-                  </span>
-                )}
-              </span>
+            <li key={i} style={{ padding: "9px 0" }}>
+              <p className="flex items-center" style={{ gap: 7, font: "700 15px/21px var(--font-lexend)", color: VERDICT[c.verdict].ink }}>{c.verdict === "supported" ? <Tick size={13} /> : c.verdict === "contradicted" ? <Cross /> : null}{VERDICT[c.verdict].word}</p>
+              <p style={{ font: "400 17px/25px var(--font-lexend)" }}>“{curly(c.quote)}”</p>
+              <p className="num-note">{curly(c.why)}{c.verdict === "contradicted" && c.hedged ? ` ${UNSURE}` : ""}</p>
             </li>
           ))}
         </ul>
-      )}
-
-      {accuracy.missed.length > 0 && (
-        <div className="mt-4 border-t border-edge pt-4">
-          <div className="eyebrow">Never mentioned</div>
-          <ul className="mt-1.5 list-disc space-y-1 pl-4 text-body leading-relaxed text-ink-2 marker:text-ink-2">
-            {accuracy.missed.map((m, i) => (
-              <li key={i}>{m}</li>
-            ))}
-          </ul>
+      ) : null}
+      {accuracy.missed.length ? (
+        <div style={{ marginTop: 10 }}>
+          <b className="num-name">You never mentioned</b>
+          <ul className="list-disc" style={{ marginTop: 4, paddingLeft: 18 }}>{accuracy.missed.map((m, i) => <li key={i} className="num-note" style={{ padding: "3px 0" }}>{curly(m)}</li>)}</ul>
         </div>
-      )}
-    </div>
+      ) : null}
+    </section>
   );
 }

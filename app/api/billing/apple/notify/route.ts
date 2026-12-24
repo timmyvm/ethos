@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
   const db = supabaseAdmin();
   if (!db) {
     // Apple retries a 5xx, and the database may be back by then.
-    return NextResponse.json({ error: "Accounts aren't configured." }, { status: 500 });
+    return NextResponse.json({ error: "Accounts aren’t configured." }, { status: 500 });
   }
 
   try {

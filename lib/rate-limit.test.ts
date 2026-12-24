@@ -29,13 +29,13 @@ describe("limitMessage", () => {
   it("speaks minutes for the hourly window", () => {
     expect(
       limitMessage({ allowed: false, window: "hour", retryAfterS: 1200 })
-    ).toBe("That's a lot of practice in one hour. The floor reopens in about 20 minutes.");
+    ).toBe("That’s a lot of practice in one hour. It opens again in about 20 minutes.");
   });
 
   it("speaks hours for the daily window", () => {
     expect(
       limitMessage({ allowed: false, window: "day", retryAfterS: 6 * 3600 })
-    ).toBe("That's the practice limit for today. It resets in about 6 hours.");
+    ).toBe("That’s the practice limit for today. It resets in about 6 hours.");
   });
 
   it("never promises less than a minute", () => {
@@ -48,10 +48,10 @@ describe("limitMessage", () => {
 describe("addressLimitMessage", () => {
   it("tells guests sharing one address that an account keeps them going (M15)", () => {
     expect(addressLimitMessage({ allowed: false, window: "hour", retryAfterS: 1200 })).toBe(
-      "That's a lot of practice in one hour. The floor reopens in about 20 minutes. Create an account to keep going."
+      "That’s a lot of practice in one hour. It opens again in about 20 minutes. Create an account to keep going."
     );
     expect(addressLimitMessage({ allowed: false, window: "day", retryAfterS: 6 * 3600 })).toBe(
-      "That's the practice limit for today. It resets in about 6 hours. Create an account to keep going."
+      "That’s the practice limit for today. It resets in about 6 hours. Create an account to keep going."
     );
   });
 
@@ -74,9 +74,8 @@ describe("refundRateLimit", () => {
   });
 
   /*
-   * 0017 is not on production yet (STATE.md: the connector stalls on its
-   * delete), so the function can be missing. The refund is then made by
-   * hand with the service role: the subject's newest row, by id.
+   * On a database without 0017 the function is missing. The refund is then
+   * made by hand with the service role: the subject's newest row, by id.
    */
   it("gives the slot back by hand when the server's function is missing", async () => {
     vi.resetModules();
@@ -157,7 +156,7 @@ describe("the ceiling every guest shares", () => {
 
   it("says how to go on, in one line, with no dash", async () => {
     const { GUEST_FULL_COPY } = await import("./rate-limit");
-    expect(GUEST_FULL_COPY).toBe("Recording without an account is full for now. Create an account to keep going.");
+    expect(GUEST_FULL_COPY).toBe("Ethos is full of guests right now. Create an account to keep going.");
     expect(GUEST_FULL_COPY).not.toMatch(/[\u2014\u2013]/);
   });
 });

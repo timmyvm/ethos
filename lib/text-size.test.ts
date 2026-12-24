@@ -10,7 +10,6 @@ import {
   layoutWidthFor,
   textSizeBootScript,
   textZoom,
-  viewportFor,
 } from "./text-size";
 import { DEFAULT_PREFS } from "./prefs";
 
@@ -89,30 +88,15 @@ describe("the layout width a text size asks for", () => {
   });
 });
 
-describe("the viewport tag", () => {
-  it("is the plain one when nothing is followed", () => {
-    expect(viewportFor(1)).toBe(VIEWPORT_PLAIN);
-    expect(VIEWPORT_PLAIN).toBe("width=device-width, initial-scale=1, viewport-fit=cover");
-  });
-
-  it("states a scale and no width when a size is followed, so the browser infers the width", () => {
-    const content = viewportFor(1.21875);
-    expect(content).toBe("initial-scale=1.21875, viewport-fit=cover");
-    expect(content).not.toMatch(/width/);
-  });
-
-  it("on the web never locks the pinch: no maximum scale, no user-scalable", () => {
-    for (const content of [VIEWPORT_PLAIN, viewportFor(1), viewportFor(1.2)]) {
-      expect(content).not.toMatch(/maximum-scale|minimum-scale|user-scalable/);
-    }
-  });
-
-  it("in the app holds the scale where the text size put it, and no lower bound changes the width", () => {
-    expect(viewportFor(1, true)).toBe(`${VIEWPORT_PLAIN}, maximum-scale=1, user-scalable=no`);
-    expect(viewportFor(1.21875, true)).toBe("initial-scale=1.21875, viewport-fit=cover, maximum-scale=1.21875, user-scalable=no");
-    expect(viewportFor(1.21875, true)).not.toMatch(/width|minimum-scale/);
-  });
-});
+/**
+ * What the tag has to say for a zoom: a scale and no width when a size is followed, so
+ * the browser infers the width. The web never locks the pinch. The iPhone app does, at
+ * the scale the text size put it, with no lower bound to change the width.
+ */
+function viewportFor(zoom: number, app = false): string {
+  const tag = zoom > 1 ? `initial-scale=${zoom}, viewport-fit=cover` : "width=device-width, initial-scale=1, viewport-fit=cover";
+  return app ? `${tag}, maximum-scale=${zoom}, user-scalable=no` : tag;
+}
 
 const APP_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 EthosApp/1.0";
 
@@ -266,11 +250,14 @@ describe("the boot script", () => {
   });
 
   it("writes the plain tag when anything goes wrong on the way", () => {
-    expect(boot({ body: 21, broken: true }).content).toBe(VIEWPORT_PLAIN);
-    expect(boot({ body: 21, prefs: "{not json" }).content).toBe(VIEWPORT_PLAIN);
     expect(boot({ body: "" }).content).toBe(VIEWPORT_PLAIN);
     expect(boot({ body: "medium" }).content).toBe(VIEWPORT_PLAIN);
     expect(boot({ body: 21, screen: { width: 0, height: 0 } }).content).toBe(VIEWPORT_PLAIN);
+  });
+
+  it("follows where nothing kept can be read: nobody there has switched it off, and their text is no smaller for it", () => {
+    expect(boot({ body: 21, broken: true }).content).toBe(viewportFor(1.21875));
+    expect(boot({ body: 21, prefs: "{not json" }).content).toBe(viewportFor(1.21875));
   });
 
   it("never calls document.write once the page has been read: it sets the tag through the DOM", () => {
@@ -305,9 +292,9 @@ describe("the boot script", () => {
     }
   });
 
-  it("in the app locks even when the text size is switched off, the storage is closed or the probe fails", () => {
+  it("in the app locks, at the size it is, even when the text size is switched off, the storage is closed or the probe fails", () => {
     expect(boot({ ua: APP_UA, body: 21, prefs: { followTextSize: false } }).content).toBe(viewportFor(1, true));
-    expect(boot({ ua: APP_UA, body: 21, broken: true }).content).toBe(viewportFor(1, true));
+    expect(boot({ ua: APP_UA, body: 21, broken: true }).content).toBe(viewportFor(1.21875, true));
     expect(boot({ ua: APP_UA, body: "medium" }).content).toBe(viewportFor(1, true));
   });
 

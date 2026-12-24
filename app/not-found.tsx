@@ -1,25 +1,15 @@
-import Image from "next/image";
-import { ACTION_CLASS as BACK_TO_TODAY } from "@/lib/ui";
-import Link from "next/link";
+import { OnKey } from "@/components/demos/OnKey";
+import { KeyLink } from "@/components/press/Key";
 
-
+/** An address with nothing at it, and any lesson, skill or recording that does not exist. The tab bar stays: it is a way out too. */
 export default function NotFound() {
   return (
-    <main className="flex min-h-dvh flex-col items-center justify-center px-4 text-center">
-      <Image
-        src="/demos-asleep.webp"
-        alt=""
-        width={140}
-        height={140}
-        className="demos w-[140px]"
-      />
-      <h1 className="font-display mt-5 text-title">Nothing here</h1>
-      <p className="mt-2 max-w-[280px] text-body leading-relaxed text-ink-2">
-        This page never said a word. Demos dozed off waiting.
-      </p>
-      <Link href="/" className={`${BACK_TO_TODAY} mt-7 max-w-[300px]`}>
-        Back to today
-      </Link>
+    <main className="whole-page">
+      <h1 className="large-title">Nothing here</h1>
+      <p className="mt-2 text-read text-ink-2"><span className="block">This page never said a word.</span> <span className="block">Demos dozed off waiting.</span></p>
+      <OnKey pose="asleep" size="min(400px, 100%)" className="mt-auto pt-4">
+        <KeyLink href="/">Back to Today</KeyLink>
+      </OnKey>
     </main>
   );
 }

@@ -43,7 +43,7 @@ export async function POST(req: NextRequest) {
   const gate = await guardBillingRoute(req, {
     rate: "checkout",
     needsAccount: true,
-    offMessage: "Checkout isn't switched on for this server.",
+    offMessage: "Checkout isn’t switched on for this server.",
   });
   if (!gate.ok) return gate.res;
 
@@ -66,7 +66,7 @@ export async function POST(req: NextRequest) {
   } catch (e) {
     return billingFailure(
       e,
-      "Checkout didn't open, and nothing was charged. Try again in a minute."
+      "Checkout didn’t open, and nothing was charged. Try again in a minute."
     );
   }
 }

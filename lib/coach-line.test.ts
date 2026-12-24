@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computedLine, scoreLine, sentences, splitTomorrow, takeLine, withoutTomorrow } from "@/lib/coach-line";
+import { computedLine, scoreLine, sentences, splitTomorrow, withoutTomorrow } from "@/lib/coach-line";
 import { MIN_WORDS_TO_SCORE } from "@/lib/metrics";
 
 const take = (words: string[], durationS = 62) => ({
@@ -134,26 +134,5 @@ describe("a stored line, split at its tomorrow", () => {
     });
     // A word that only starts the same is not the label.
     expect(splitTomorrow("Tomorrows are not promised.").tomorrow).toBeNull();
-  });
-});
-
-describe("a take's three numbers, as one line", () => {
-  it("says length, pace and held pauses in words", () => {
-    expect(takeLine({ durationS: 64.6, wpm: 155, heldPauses: 3 })).toBe(
-      "65 seconds at 155 words a minute, with 3 held pauses."
-    );
-  });
-
-  it("counts one and none the way a person would", () => {
-    expect(takeLine({ durationS: 59.66, wpm: 115, heldPauses: 1 })).toBe(
-      "60 seconds at 115 words a minute, with 1 held pause."
-    );
-    expect(takeLine({ durationS: 1, wpm: 80, heldPauses: 0 })).toBe(
-      "1 second at 80 words a minute, with no held pauses."
-    );
-  });
-
-  it("carries no dash", () => {
-    expect(takeLine({ durationS: 60, wpm: 140, heldPauses: 2 })).not.toMatch(/[\u2014\u2013]/);
   });
 });

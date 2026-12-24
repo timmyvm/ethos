@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ethosIndex } from "./index-score";
-import { isScorable, starsFor, substance } from "./metrics";
+import { heardOf } from "./heard";
+import { computeMetrics, isScorable, starsFor, substance, type RepMetrics } from "./metrics";
 import { coachSwap, proofIn, usesOf, type TakeText, type TimedWord } from "./say";
-import { glanceCues, proofLeads, topMoment, withProof, type GlanceWin } from "./sound-recipes";
+import { glanceCues, topMoment, type GlanceWin } from "./sound-recipes";
 import { xpForTake } from "./xp";
 import { repSource } from "./test-stubs/rep-source";
 
@@ -41,11 +42,12 @@ describe("a take with no star that says the better phrase (#510 with #509)", () 
   it("pays no XP, plays nothing and Demos does not cheer, the proof or no proof", () => {
     expect(xpForTake(0)).toBe(0);
     expect(xpForTake(0, 2)).toBe(0);
-    const take: GlanceWin = { stars: 0 };
-    const win = withProof(take, true, true);
-    expect(glanceCues(win, { landAfter: 400, starStep: 300, starMs: 600, reduced: false })).toEqual([]);
+    const win: GlanceWin = { stars: 0 };
+    expect(glanceCues(win, { landAfter: 400, starStep: 300, starMs: 600 })).toEqual([]);
     expect(topMoment(win)).toBeNull();
-    expect(proofLeads(win)).toBe(false);
+    /* and the screen the saved phrase is said on, with its sound, is not shown for one (lib/heard.ts) */
+    const metrics = { ...computeMetrics([], 8), substance: substance(SHORT) } as RepMetrics;
+    expect(heardOf({ trait: "fillers", metrics, transcript: SHORT, scorable: false })).toBeNull();
   });
 
   it("is no use in Say it better's count, and a scored take that says it is", () => {
@@ -136,11 +138,11 @@ describe("a capped take that says the better phrase (#514 with #507)", () => {
     expect(proof).toMatchObject({ better: "the point is", said: "the thing is", at: 0 });
   });
 
-  it("the glance asks for the proof on a capped take too, and the token stands on one", async () => {
-    const { readFileSync } = await import("node:fs");
-    const page = repSource();
-    expect(page).toMatch(/scorable && \(result\.ethosIndex !== null \|\| capped\) && sayAtLanding/);
-    const result = readFileSync("components/RepResult.tsx", "utf8");
-    expect(result).toMatch(/view\.proof && \(ethosIndex !== null \|\| !!cappedNote\)/);
+  it("is asked for on a capped take too, and shown wherever it is proved", () => {
+    const flow = repSource();
+    expect(flow).toMatch(/scorable && \(result\.ethosIndex !== null \|\| capped\) && sayThen/);
+    /* no other condition stands between what was proved and the screen it is said on */
+    expect(flow).toMatch(/proof=\{proof \? \{ say: proof\.better, not: proof\.said/);
+    expect(flow).toMatch(/onSeen=\{showsProof\}/);
   });
 });

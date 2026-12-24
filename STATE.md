@@ -157,7 +157,7 @@ With that address the cameras and gates answer for the database themselves (`scr
 | Gate (`scripts/check-….mjs`) | What it holds |
 |---|---|
 | `check-today`, `check-log`, `check-lessons`, `check-settings` | That the page does what it promises, at every size |
-| `check-carry` | Going to the recorder and home again, a frame at a time: one of him, one record, nothing jumps, and a double tap is one press |
+| `check-carry` | Going to the recorder and home again, through what comes after a recording, to the boss and back, a frame at a time: one of him, one record, nothing jumps, and a double tap is one press |
 | `check-computer`, `check-command` | On a laptop: the rail, the dialogs, a mouse, a keyboard, ⌘K |
 | `check-targets`, `check-type`, `check-text-size`, `check-gaps`, `check-a11y` | Everything pressed is 44, nothing is too small or cut, and it holds with a phone's text turned up |
 | `check-every-sheet` | Every sheet, opened: over the whole phone, the page behind it out of reach |

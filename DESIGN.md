@@ -111,14 +111,14 @@ An error, an empty page and a loading one are designed like any other, and belon
 - **Something needs a decision:** a sheet. The kind way out is the orange key, leaving is `quiet`.
 - **Something happened without them:** the strip.
 - **Nothing here yet:** what this place is for, Demos, one key.
-- **Loading:** the shape of what is coming, in `off`, breathing. Under 300ms, nothing. Never a spinner. A row or a key that opens a page stays lit until the page is there.
+- **Loading:** the shape of what is coming, in `off`, breathing. Under 300ms, nothing. Never a spinner. A row or a key that opens a page stays lit until the page is there. And what the phone has is not waited for: a page opened by a row has the row's title, its number and its picture in its first frame, where they stay, and shapes only for the rest.
 - **Offline, locked, out of rounds, no mic:** the thing itself, down and grey, and one line saying what unlocks it.
 
 ## 8. Motion, sound, touch
 
 - A press takes no time: down in one frame, up in one to a quarter of the lip past rest, home in 67ms. It is in one place (`components/press/engine.ts`), it works on everything pressable, and it is felt on the way down.
 - What travels rides one spring and stops dead: `--move`, 400ms.
-- What is on two pages is never drawn twice and never fades between them: it goes from where it was to where it is (`components/press/carry.ts`). So Talk, home again, and the end of the first run are one move each, with nothing blank in the middle. What is only on the next page comes once what was only on the last has gone.
+- What is on two pages is never drawn twice and never fades between them: it goes from where it was to where it is (`components/press/carry.ts`). So Talk, home again, and the end of the first run are one move each, with nothing blank in the middle. What is only on the next page comes once what was only on the last has gone. Where he ends up behind the edge of something, his desk or his key, he comes to it in front of everything and is behind it as he gets there (`data-behind`).
 - After a recording it is the same from screen to screen. Everything on one goes in 170ms but him, and he walks to his place on the next: up from his line to the corner, down to the floor, where his tail grows out of him, and up behind the record as it comes. The key slides to its place. For somebody with no account the record itself comes up close, turning, and its label opens to be written on (`leaveStep`, `arriveStep` in `components/press/carry.ts`). Never a blank screen between two of ours.
 - Only what was not there a moment ago bounces: `.land`, 215ms. A star, a number, a stripe.
 - On a result each event is a quarter of a second with as long a rest after it. A tap brings everything at once. The key comes up last.

@@ -15,21 +15,23 @@ import { dayKey } from "./days";
 import type { WaitingState } from "./home-modes";
 import { DAILY_GRANT } from "./metering";
 import { isHum, isOnRecord, isWhole, lifeOf, markWord, skillFor, skillOf, type Filed, type Life, type Said } from "./life";
-import { lastTopicOf, talkHref, talkOf, type Talk } from "./next-practice";
-import type { TopicShape } from "./topics";
+import { cameFor, lastTopicOf, talkHref, talkOf, type Talk } from "./next-practice";
+import { PER_RECORD } from "./record";
+import type { Goal, TopicShape } from "./topics";
 
 /* ----------------------------------------------------------- the top of it */
 
-/** Their Ethos number: the newest there is, and how far up it is on their first. Nobody is ever told how far down. */
-export function headOf(rows: readonly { created_at: string; ethos_index: number | null }[]): { number: number | null; up: number } {
-  let first: { at: string; n: number } | null = null;
+/**
+ * What is made on Today: a lesson's practice, or a topic for no lesson. A game, the boss and Hostile
+ * Q&A are not, and neither is a file brought from elsewhere: what those came to is in the Log.
+ */
+export const isDaily = (r: { lesson_id?: string | null; mode?: string | null }): boolean => r.mode !== "boss" && !/^(game:|boss:|hostile-take$|upload$)/.test(r.lesson_id ?? "");
+
+/** Their last score: what the newest of those came to. Somebody who plays on into the evening does not watch a good morning turn into a bad one. */
+export function lastScore(rows: readonly { created_at: string; ethos_index: number | null; lesson_id?: string | null; mode?: string | null }[]): number | null {
   let last: { at: string; n: number } | null = null;
-  for (const { created_at: at, ethos_index: n } of rows) {
-    if (n === null) continue;
-    if (!first || at < first.at) first = { at, n };
-    if (!last || at >= last.at) last = { at, n };
-  }
-  return { number: last?.n ?? null, up: first && last ? Math.max(0, last.n - first.n) : 0 };
+  for (const r of rows) if (r.ethos_index !== null && isDaily(r) && (!last || r.created_at >= last.at)) last = { at: r.created_at, n: r.ethos_index };
+  return last?.n ?? null;
 }
 
 const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
@@ -93,13 +95,14 @@ export function askLine({ shape, spoken = 0, minutes = 1, back = false, seconds 
 const asLong = (seconds: number) => (seconds < 60 ? `${seconds} seconds` : "a minute");
 
 /**
- * Where the topic was, once today is done. `held`: it is made and not sent yet, so it is not
- * on the record and nobody is told that it is. `quiet`: the support line has just come up for
- * what they said, and nothing is counted at them.
+ * Where the topic was, once today is done: which groove of their record the newest one is, by its
+ * length. `null` is one that is made and not sent yet, so it is not on the record and nobody is told
+ * that it is. `quiet`: the support line has just come up for what they said, and nothing is counted
+ * at them.
  */
-export const doneWords = (spoken: number, { held = false, quiet = false } = {}): { title: string; line: string | null } => ({
+export const doneWords = (on: { seconds: number; groove: number } | null, { quiet = false } = {}): { title: string; line: string | null } => ({
   title: "That’s today done",
-  line: quiet ? null : held ? "It goes on the record once it’s sent." : `Your ${clock(spoken)} is on the record.`,
+  line: quiet ? null : !on ? "It goes on the record once it’s sent." : `Your ${clock(on.seconds)} is groove ${on.groove} of ${PER_RECORD}.${on.groove === PER_RECORD ? " It’s gold now." : ""}`,
 });
 /** Word for word what the page behind it says (app/welcome/name). */
 export const signWords = (): { title: string; line: string | null } => ({ title: "Put your name on it", line: NEXT_ONE });
@@ -119,14 +122,14 @@ export const signLabel = () => "Sign it: put your name on your record";
  *  kept     one they left part way, and it goes at midnight
  *  failed   their record did not load, so nothing under this can be known
  *  frozen   a day off covered a day (said by the load that spent it, once)
- *  spent    they have had today's numbers, and what happens if they talk anyway
- *  offline  no network, and what happens if they talk anyway
- *  boss     the week's boss, until they have met him
- *  today    what they said today
+ *  spent    they have had today's scores: they can talk anyway, and that is where it goes
+ *  offline  no network: the same
+ *  boss     the week's boss, on the first day they open Ethos in his week
+ *  today    what they said today, with a key that plays the ums in it
  *  lessons  the lesson that is next, and the way to all of them
  *
- * What is only news (`frozen`, `spent`, `offline`) is read and not pressed: a chevron stands
- * only where pressing goes to what the row says.
+ * `frozen` is only news, so it is read and not pressed: a chevron stands only where pressing
+ * goes to what the row says.
  */
 export const ROW_ORDER = ["unheard", "waiting", "kept", "failed", "frozen", "spent", "offline", "boss", "today", "lessons"] as const;
 export type RowKind = (typeof ROW_ORDER)[number];
@@ -141,18 +144,15 @@ export function lessonWords(life: Pick<Life, "recordings" | "round" | "skills" |
 }
 
 /**
- * On the day of a recording, that recording: the marks in it, and beside them the marks in
- * their very first where there are truly fewer, a minute as well as in all, so a short one
- * never passes for a clean one. Nobody is told that there are more. `alone` when it is the
- * only one today: with two, "today" would be both.
+ * On the day of a recording, how many ums are in it. The key beside it plays them, and the row itself
+ * opens the recording: what was in it, or, where there are truly fewer than in their very first, a
+ * minute as well as in all, how many there were in that. Nobody is told that there are more. `alone`
+ * when it is the only one today: with two, "today" would be both.
  */
-export function todayWords(newest: Said, first: Said | null, alone: boolean): RowWords & { better: boolean } {
+export function todayWords(newest: Said, first: Said | null, alone: boolean): RowWords {
   const n = newest.fillers?.length ?? 0, then = first && first.id !== newest.id ? (first.fillers?.length ?? 0) : 0;
-  const better = !!first && n < then && n / Math.max(1, newest.duration_s) < then / Math.max(1, first.duration_s);
-  const words = markWord(better ? [newest, first!] : [newest], n || 1), when = alone ? "today" : "last time";
-  /* the longer name leaves no room for when, and the first count is always the newest */
-  const title = `${n || "Not one"} ${words}${better && words.length > 4 ? "" : ` ${when}`}`;
-  return { better, title: better ? `${title}, ${then} on day 1` : title, line: n ? "Hear them back" : "Hear it back" };
+  const fewer = !!first && n < then && n / Math.max(1, newest.duration_s) < then / Math.max(1, first.duration_s);
+  return { title: `${n || "Not one"} ${markWord([newest], n || 1)} ${alone ? "today" : "last time"}`, line: fewer ? `${then} on day 1` : `Your ${clock(newest.duration_s)}, word for word` };
 }
 
 /** A day off was used: which day it was matters less than that the run held. */
@@ -161,8 +161,9 @@ export const frozenWords = (days: number, run: number): RowWords => ({
   line: run > 1 ? `Still ${run} days` : "It’s covered",
 });
 
-export const spentWords = (): RowWords => ({ title: `You’ve had today’s ${DAILY_GRANT} numbers`, line: "More at midnight. Talk anyway." });
-/** What a recording does with no network (scripts/check-offline.mjs holds that it is so). */
+/** The row goes to the microphone, because it says that they can. */
+export const spentWords = (): RowWords => ({ title: `You’ve had today’s ${DAILY_GRANT} scores`, line: "Talk anyway, it gets stars" });
+/** What a recording does with no network (scripts/check-offline.mjs holds that it is so), and the row opens the microphone. */
 export const offlineWords = (): RowWords => ({ title: "You’re offline, but talk anyway", line: "It sends itself when you’re online" });
 /** The line has the way to ask again after it, but for somebody with no network: then it asks by itself once there is one. */
 export const failedWords = (online: boolean): RowWords => ({ title: "Your record didn’t load", line: online ? "It’s safe." : "It’s safe. It loads when you’re online." });
@@ -175,8 +176,8 @@ export function waitingWords(seconds: number | null, state: WaitingState): RowWo
 }
 /** One the server heard nobody in. It is gone, and what it was about is still to say. */
 export const unheardWords = (seconds: number | null): RowWords => ({ title: seconds ? `I couldn’t hear your ${clock(seconds)}` : "I couldn’t hear that one", line: "Say it again and it counts" });
-/** The week's boss, until they have met him. */
-export const bossWords = (topic: string): RowWords => ({ title: `New boss: ${topic}`, line: "Read it, then beat him" });
+/** The week's boss, on the first day they open Ethos in his week. What he is about is one name: a short one is never broken in two at the end of a line. */
+export const bossWords = (topic: string): RowWords => ({ title: `This week’s boss: ${topic.length > 18 ? topic : topic.replace(/ /g, "\u00a0")}`, line: "Read it, then beat him" });
 
 /* ------------------------------------------------------------- the shelf */
 
@@ -258,13 +259,15 @@ export interface Who {
   pool: Pool;
   /** the skill they said they notice first */
   focus: TraitId | null;
+  /** what they said they want to be able to do */
+  goal?: Goal | null;
   /** the skills from the one that needs most, off their newest measured recording */
   weakest?: readonly TraitId[];
 }
 
 /** A recording that could be made now: what it asks, and where it opens. The record on Today, a lesson in its sheet, the command menu and the reminders all get theirs here. */
-export function talkNow(next: Life["next"], rows: readonly Filed[], now: Date, { pool, swap }: { pool: Pool; swap?: string | null }): { talk: Talk; href: string } {
-  const talk = talkOf(next, { pool, last: lastTopicOf(rows, pool), swap });
+export function talkNow(next: Life["next"], rows: readonly Filed[], now: Date, { pool, swap, goal }: { pool: Pool; swap?: string | null; goal?: Goal | null }): { talk: Talk; href: string } {
+  const talk = talkOf(next, { pool, last: lastTopicOf(rows, pool), swap, asks: cameFor(goal, rows, now, pool) });
   return { talk, href: talkHref(talk, { ready: dayOf(lastSpokeOn(rows), now) !== "spoken", first: rows.length === 0 }) };
 }
 
@@ -272,8 +275,8 @@ export function talkNow(next: Life["next"], rows: readonly Filed[], now: Date, {
  * The address the record opens on Today, and so the one a reminder and the command
  * menu open. With no recording yet it is Today itself, where the first one starts.
  */
-export function todayHref(rows: readonly Filed[], now: Date, { pool, focus, weakest }: Who): string {
-  return rows.length === 0 ? "/" : talkNow(lifeOf(rows, { focus, weakest }).next, rows, now, { pool }).href;
+export function todayHref(rows: readonly Filed[], now: Date, { pool, focus, weakest, goal }: Who): string {
+  return rows.length === 0 ? "/" : talkNow(lifeOf(rows, { focus, weakest }).next, rows, now, { pool, goal }).href;
 }
 
 /**

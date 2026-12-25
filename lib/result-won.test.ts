@@ -1,25 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { RepNumbers, RepSpine } from "./client-data";
-import { badgeNow, levelNow } from "./result-won";
-import { TRAITS, type LevelUp, type TraitKey } from "./traits";
-
-const up = (key: TraitKey, to: number, more = 7): LevelUp => ({ key, from: to - 1, to, paid: 66, more });
-
-describe("the level it took a skill to", () => {
-  it("is said as what it is a level of, so “Restarts” going up never reads as more of them", () => {
-    expect(levelNow([up("repairs", 2)], null)).toEqual({ title: "Fewer sentence restarts, level\u00a02", line: "7 more like this one for level 3." });
-    expect(levelNow([up("pause", 3, 1)], null)?.line).toBe("One more like this one for level 4.");
-    for (const { key } of TRAITS) expect(levelNow([up(key, 2)], null)?.title, key).toMatch(/^[A-Z][a-z ]+, level\u00a02$/);
-  });
-  it("is the skill they practised, before any other that went up with it", () => {
-    expect(levelNow([up("pace", 3), up("pause", 2)], "pause")?.title).toMatch(/^Cleaner pauses/);
-    expect(levelNow([up("pace", 3), up("pause", 2)], "fillers")?.title).toMatch(/^Steadier pace/);
-  });
-  it("says how far the next is only where it is near, and is nothing where nothing went up", () => {
-    expect(levelNow([up("fillers", 6, 23)], null)).toEqual({ title: "Fewer fillers, level\u00a06", line: null });
-    for (const none of [null, undefined, []]) expect(levelNow(none, "pace")).toBeNull();
-  });
-});
+import type { Pause } from "./metrics";
+import { badgeNow } from "./result-won";
 
 describe("the badge it earned", () => {
   /** the row of it, and the spine's: what each keeps is what the app reads of it */
@@ -36,6 +18,13 @@ describe("the badge it earned", () => {
     const again = [rep("a", 1), rep("b", 2)];
     expect(badgeNow({ id: "b", reps: again, spine: spine(again), was: null })).toBeNull();
     expect(badgeNow({ id: "b", reps: [], spine: [], was: null })).toBeNull();
+  });
+  it("says the count the page before it said as well, where it counts something else", () => {
+    const pause = (t: number, clean: boolean) => ({ t, len: 1.2, kind: "pre", verdict: clean ? "landing" : "filled" }) as unknown as Pause;
+    const line = (clean: number) => { const reps = [rep("a", 1, { scorable: true }), rep("b", 2, { scorable: true, pauses: Array.from({ length: 6 }, (_, i) => pause(4 + i * 8, i < clean)) })]; return badgeNow({ id: "b", reps, spine: spine(reps), was: null }); };
+    expect(line(6)).toMatchObject({ id: "silence", line: "5 pauses between sentences. You had 6." });
+    expect(line(4)?.line).toBe("5 pauses between sentences. You had 6, 4 of them clean.");
+    expect(line(0)?.line).toBe("5 pauses between sentences. You had 6, none of them clean.");
   });
   it("on their first says none of the ones that nearly everybody has on a first", () => {
     const reps = [rep("a", 1)];

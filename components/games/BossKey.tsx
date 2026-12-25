@@ -5,8 +5,7 @@ import { Demos, type DemosPose } from "@/components/demos/Demos";
 import { comeFrom, isComing, leaveAt } from "@/components/press/carry";
 import { KeyLink } from "@/components/press/Key";
 import { inSentence, type ColdTopic } from "@/lib/cold-topics";
-import { bossSays, GAMES_NEED_NAME, type BossWeek } from "@/lib/games-menu";
-import { BOSS_NAME } from "@/lib/home-modes";
+import { BOSS_HERE, bossSays, GAMES_NEED_NAME, type BossWeek } from "@/lib/games-menu";
 
 /** What it was last time shows on his face: he leans on this week's from behind and means it, and once he is taken he is up on it, sat down laughing, or with his arms folded. */
 const HIS: Record<Exclude<BossWeek, null>, DemosPose> = { open: "focused", beaten: "beaten", standing: "smug", done: "neutral" };
@@ -45,7 +44,7 @@ export function BossKey({ topic, week, last, premium, arrive }: {
       <span ref={him} className="boss-him" data-behind={done ? undefined : ".boss-face"} aria-hidden="true"><Demos key={turnsUp ? "arrive" : "here"} pose={HIS[week ?? "open"]} size="100%" arrive={turnsUp} /></span>
       <KeyLink href="/boss" tone={week === "beaten" ? "gold" : done ? "plain" : "go"} className="boss-face" onClick={(e) => { if (!e.metaKey && !e.ctrlKey && !e.shiftKey && !e.altKey) leaveAt("him", e.currentTarget.parentElement?.querySelector(".demos")); }}>
         <span className="pk-name w-full">
-          <span>{BOSS_NAME}</span>
+          <span>{BOSS_HERE}</span>
           {fact ? <span className="pk-fact">{fact}</span> : null}
         </span>
         {/* a server does not know the week, so the line keeps its place and says nothing yet */}

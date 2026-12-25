@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { FADE_S, NEAR_S, QUIET_S, quietNear, roomIn, wavOf, without } from "./result-cut";
+import { BETWEEN_S, both, FADE_S, NEAR_S, QUIET_S, quietNear, roomIn, wavOf, without } from "./result-cut";
 
 /*
  * Somebody talking, as sums: a tone is their voice, a burst twice as high is the um, and
@@ -117,6 +117,25 @@ describe("the edges of it", () => {
   });
   it("fades over thirty thousandths of a second", () => {
     expect(FADE_S).toBe(0.03);
+  });
+});
+
+describe("the two of them in one sound, to send to somebody", () => {
+  const part = { from: 1, until: 3.5 }, better = without(X, RATE, { part, cut: CUT }), two = both(X, RATE, part, better.samples);
+  it("is them, half a second of the room, and then them said better", () => {
+    expect(two.length / RATE).toBeCloseTo(part.until - part.from + BETWEEN_S + better.seconds, 2);
+    const second = part.until - part.from + BETWEEN_S;
+    expect(note(two, UM, CUT.from - part.from, CUT.until - part.from)).toBeGreaterThan(0.05);
+    expect(note(two, UM, second, second + better.seconds)).toBeLessThan(0.02);
+    /* never dead air in between: that is heard as the sound going off */
+    const gap = two.subarray(Math.round((part.until - part.from + 0.1) * RATE), Math.round((second - 0.1) * RATE));
+    expect(Math.max(...gap.map(Math.abs))).toBeGreaterThan(0);
+    expect(Math.max(...gap.map(Math.abs))).toBeLessThan(0.02);
+  });
+  it("leaves the recording it was made from as it was", () => {
+    const was = X.slice(Math.round(part.from * RATE), Math.round(part.from * RATE) + 50);
+    both(X, RATE, part, better.samples);
+    expect(X.slice(Math.round(part.from * RATE), Math.round(part.from * RATE) + 50)).toEqual(was);
   });
 });
 

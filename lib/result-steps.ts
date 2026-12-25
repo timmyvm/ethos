@@ -1,25 +1,27 @@
 /**
  * What comes after a recording, one thing a screen, in order.
  *
- *   how did it feel   a friend testing the scores only, before any number
+ *   how did it feel   a friend testing the scores only, before any score
  *   the round         a game, or the week's boss: whether they won it, and what decided that
  *   the score         always, and it tells the truth of every kind of recording
- *   was that right    the same friend, straight after the number
- *   what he heard     when there is something to say
- *   the groove        every recording that goes on the record
+ *   was that right    the same friend, straight after the score
+ *   what he heard     when there is something to do about it
+ *   the record        only when something was won: a badge, a lesson, a boss, a game, gold, a day covered
  *
  * Then, on a way out that leaves (never between two recordings), his tail, once
  * a day, and at most one thing asked of them. Then home.
  *
- * On the way to Today the groove is the last of all of it, because the record it is
- * cut into is the one that is there: this one becomes that one
- * (components/press/carry.ts), and nothing stands between them. Only somebody with no
- * account has one more, which is to put their name on it.
+ * So an ordinary one is two or three presses: the fourth time in an evening they only want to
+ * go again. Its groove is cut on Today, in front of them (lib/result-fresh.ts). And where one
+ * did win something the record is the last of all of it on the way there, because the record it is
+ * cut into is the one on that page: this one becomes that one (components/press/carry.ts), and
+ * nothing stands between them. Only somebody with no account has one more, which is to put their
+ * name on it.
  *
  * After words that sound like somebody thinking of harming themselves the support
- * line is up first (components/SupportSheet.tsx, #562). Then it is the score, the
- * groove and home, and nothing else: their words are not read back, nothing is asked,
- * and his tail waits for Today, where the day is counted all the same.
+ * line is up first (components/SupportSheet.tsx, #562). Then it is the score and home, and
+ * nothing else: their words are not read back, nothing is won or asked, and his tail
+ * waits for Today, where the day is counted all the same.
  *
  * Which key is on the last of them is lib/way-on.ts. The screens are
  * components/result; what each one says is lib/score-view.ts, lib/heard.ts,
@@ -47,8 +49,8 @@ export interface TakeFacts {
   round?: boolean;
   /** he has something to say about it (lib/heard.ts) */
   said: boolean;
-  /** the recordings before this one are in hand, so the record is drawn true. Never a wrong one: without them the screen is not shown. */
-  record: boolean;
+  /** it won something, and the recordings before it are in hand, so the record that is cut for it is drawn true. Never a wrong one: without them the screen is not shown. */
+  won: boolean;
   /** words the support line came up for */
   heavy?: boolean;
 }
@@ -56,7 +58,7 @@ export interface TakeFacts {
 /** The screens of one recording, in order. One too short to score is one screen: what it was, and Try again. */
 export function sitting(t: TakeFacts): Step[] {
   const more = t.scorable && !t.heavy;
-  const due: Record<Step, boolean> = { felt: more && t.tester === "asked", round: more && !!t.round, score: true, match: more && t.tester !== null, heard: more && t.said, groove: t.scorable && t.record };
+  const due: Record<Step, boolean> = { felt: more && t.tester === "asked", round: more && !!t.round, score: true, match: more && t.tester !== null, heard: more && t.said, groove: more && t.won };
   return ORDER.filter((s): s is Step => s in due && due[s as Step]);
 }
 

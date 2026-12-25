@@ -2,32 +2,35 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { Demos } from "@/components/demos/Demos";
+import { follow } from "@/components/demos/eyes";
 import { TopicSheet } from "@/components/games/TopicSheet";
 import { Paywall } from "@/components/LazyPaywall";
 import type { PaywallAsk } from "@/components/Paywall";
-import { follow } from "@/components/demos/eyes";
 import { Flow, FlowBar, FlowBody, Foot, Go } from "@/components/press/Flow";
 import { Key, KeyLink } from "@/components/press/Key";
 import { Line, SLOTS } from "@/components/press/Line";
 import { SwapKey } from "@/components/press/SwapKey";
-import { boxOf, comeFrom, crossTo, flyTo, isComing, leaveAt, leaveCopy, type Box } from "@/components/press/carry";
-import { still } from "@/components/press/still";
+import { boxOf, comeFrom, crossTo, isComing, leaveAt, leaveCopy } from "@/components/press/carry";
 import { Reel, useReel } from "@/components/Reel";
-import { BossRow } from "@/components/result/BossRow";
+import { Door, Under } from "@/components/result/Under";
 import { ErrorLine } from "@/components/ui/ErrorState";
 import { StandsOn } from "@/components/ui/StandsOn";
 import { backRetraces, goBack } from "@/lib/back";
 import { BOSS_DONE_LINE, BOSS_RESEARCH_SECONDS, bossCardTopic, takeThisWeek } from "@/lib/boss";
 import { beatenThisWeek, coverageOf, lastBossIndex } from "@/lib/boss-fight";
-import { asRead, BOSS_RULE, beatsHim, spinsSay, stoodUp, takenLine } from "@/lib/boss-page";
-import { fetchProfile, fetchRep, fetchRepSpine, heldPremium, heldSpine, type RepSpine } from "@/lib/client-data";
+import { asRead, BOSS_RULE, beatsHim, noCheck, READ_ANYWAY, spinsSay, takenLine } from "@/lib/boss-page";
+import { fetchProfile, fetchRepSpine, heldPremium, heldSpine, type RepSpine } from "@/lib/client-data";
 import { COLD_TOPICS, longTopic, weeklyTopic, type ColdTopic } from "@/lib/cold-topics";
 import { earnedSpin } from "@/lib/earned-spin";
 import { haptic } from "@/lib/haptics";
 import { forgetProfile } from "@/lib/held";
 import { weekStart } from "@/lib/level";
+import { DAILY_GRANT } from "@/lib/metering";
+import { phoneAccount } from "@/lib/phone-session";
 import { repHref } from "@/lib/rep-href";
 import { bossVerdict } from "@/lib/result-boss";
+import { readScoredLeft, scoredUsedToday } from "@/lib/scored-left";
 import { phoneStore } from "@/lib/store";
 import { useBackFrom } from "@/lib/use-back-from";
 import { useOnSale } from "@/lib/use-on-sale";
@@ -47,8 +50,6 @@ const ANY_DAY: PaywallAsk = { reason: "You’ve taken this week’s boss", headl
 const LATE_S = 10;
 /** px over the key in which there is still him, watching (components/ui/StandsOn.tsx: under a hundred there is nobody) */
 const HIS_ROOM = 104;
-/** As tall as the room lets him be, and never taller than he is anywhere. Sat down laughing he is a seventh shorter, so what he is drawn in may be that much more. */
-const STOOD = "min(326px, 100cqh - 16px, 100cqw)", SAT = "min(366px, (100cqh - 16px) * 1.16, 100cqw * 1.01)";
 
 function readSpins(week: string): number {
   try {
@@ -72,6 +73,8 @@ function takenIn(reps: readonly RepSpine[], now: Date): Taken | null {
   return take && { id: take.id ?? null, index: take.ethos_index ?? null, share: coverageOf(take), beaten: beatenThisWeek(reps, now) };
 }
 
+const usedIn = (reps: readonly RepSpine[]) => scoredUsedToday({ entry: readScoredLeft(), uid: phoneAccount(), now: new Date(), rows: reps.map((r) => ({ created_at: r.created_at, ethos_index: r.ethos_index ?? null })) });
+
 const him = () => document.querySelector<HTMLElement>("main .demos");
 /** He looks at something on the page, until he is told that it is over. The words of it begin at its left. */
 function looksAt(what: string) {
@@ -81,20 +84,6 @@ function looksAt(what: string) {
   eyes.to(at.left + Math.min(90, at.width / 2), at.top + at.height / 2);
   return () => eyes.end();
 }
-const dotsIn = (el: HTMLElement | null) => Array.from(el?.children ?? []) as HTMLElement[];
-
-/** His points go from the floor to the head of their own facts, or home again: one a dot, each from where it was, in the colour it had. */
-function fly(from: readonly { box: Box; tone: string }[], to: readonly HTMLElement[]) {
-  if (still()) return () => {};
-  const flights = to.map((el, i) => {
-    const was = from[i];
-    if (!was?.box.width) return null;
-    const is = boxOf(el), tone = getComputedStyle(el).backgroundColor;
-    const [x, y] = [was.box.left + was.box.width / 2 - is.left - is.width / 2, was.box.top + was.box.height / 2 - is.top - is.height / 2];
-    return el.animate([{ transform: `translate(${x}px, ${y}px) scale(${was.box.width / is.width})`, backgroundColor: was.tone }, { transform: "none", backgroundColor: tone }], { duration: 420, delay: i * 30, fill: "backwards", easing: "cubic-bezier(0.23, 1, 0.32, 1)" });
-  });
-  return () => flights.forEach((f) => f?.cancel());
-}
 
 /**
  * The weekly boss: a topic nobody has studied, a page of it to read against the
@@ -102,15 +91,17 @@ function fly(from: readonly { box: Box; tone: string }[], to: readonly HTMLEleme
  * recording is scored on delivery by the ordinary engine and checked against the
  * topic's own facts.
  *
- *  - He is what the page is. He stands on the floor with his points in front of
- *    him, a dot for each (components/result/BossRow.tsx): how many there are, never
- *    what. Start sends every dot up to the head of its own fact and him down on to
- *    the key, where he watches them read; and after the recording the ones they
- *    covered stand up. Once he is taken this is the same page with the same row as
- *    they left it, and him beaten behind it, or not.
+ *  - He is what the page is, and he stands on the floor alone, as big as it lets
+ *    him be. Start brings him down on to the key, where he watches them read. Once
+ *    he is taken this is the same page, and him beaten on it, or not. His points
+ *    were a row of grey dots over his feet that nobody could name before the end:
+ *    how many there are is said in the words over the key, and what they are after
+ *    the recording (components/games/BossRound.tsx).
  *  - Everyone starts on the week's topic. Free gets two spins a week, and one
  *    more earned, and one boss a week; premium runs any topic, any time. The topic
  *    they had before a spin is one press away, and costs nothing.
+ *  - What it takes is said before it is asked: that there is one go, and that with
+ *    the day's scores gone nobody can check his points. They may read it all the same.
  *  - The first screen says what will happen and in what order, and no clock
  *    (#486, Timothy: "they don't need to know any time frame"). The clock runs
  *    on the reading, where it is of use.
@@ -142,12 +133,12 @@ export default function BossPage() {
   const [premium, setPremium] = useState<boolean | null>(() => (warm ? heldPremium() : null));
   /** This week's, once it is known whether there is one: a spent free week has only how it went. */
   const [taken, setTaken] = useState<Taken | null | undefined>(() => (held ? takenIn(held, new Date()) : undefined));
-  /** which of his points they covered, asked of the recording itself; "no" where it would not say */
-  const [covered, setCovered] = useState<{ of: string; points: readonly number[] | "no" } | null>(null);
   /** he is taken, and they are on another */
   const [again, setAgain] = useState(false);
   /** The number to beat, their last boss's: null where this is the first, undefined until it is known. */
   const [last, setLast] = useState<number | null | undefined>(() => (held ? lastBossIndex(held) : undefined));
+  /** how many of the day's scores are used, as far as this phone knows: the last answer it had, or what it has read (lib/scored-left.ts) */
+  const [used, setUsed] = useState<number | null>(() => (held ? usedIn(held) : null));
   const [library, setLibrary] = useState(false);
   const [spinsUsed, setSpinsUsed] = useState<number | null>(null);
   const [earned, setEarned] = useState(false);
@@ -167,6 +158,7 @@ export default function BossPage() {
     setEarned(earnedSpin(reps, now) !== null);
     setTaken(takenIn(reps, now));
     setLast(lastBossIndex(reps));
+    setUsed(usedIn(reps));
     /* A taken week opens on the topic its take stored, the one Games and the
        Log name (#494 review): a spin or a pick takes another than the week's.
        Unless one has already moved it. */
@@ -213,14 +205,6 @@ export default function BossPage() {
   const takeId = taken?.id ?? null;
   const spinsLeft = Math.max(0, FREE_SPINS + (earned ? 1 : 0) - (spinsUsed ?? 0));
 
-  useEffect(() => {
-    if (!takeId) return;
-    let live = true;
-    const say = (points: readonly number[] | "no") => { if (live) setCovered({ of: takeId, points }); };
-    fetchRep(takeId).then((r) => say(r?.accuracy?.covered ?? "no")).catch(() => say("no"));
-    return () => { live = false; };
-  }, [takeId]);
-
   /* One way on, from the reading's end or "I'm ready". */
   const takeTheFloor = useCallback(() => {
     if (!topic || gone.current) return;
@@ -233,16 +217,10 @@ export default function BossPage() {
 
   /* From Games he comes off his key, and is the same one of him; from anywhere else he turns up. */
   useLayoutEffect(() => { if (isComing("him")) comeFrom("him", him()); }, []);
-  /* Where his points stood when Start was pressed: each goes from there to its own fact, and home again if they go back. */
-  const row = useRef<HTMLDivElement>(null);
-  const facts = useRef<HTMLUListElement>(null);
-  const stood = useRef<{ box: Box; tone: string }[]>([]);
   const turn = (to: boolean) => {
-    const from = to ? dotsIn(row.current) : dotsIn(facts.current).map((li) => li.firstElementChild as HTMLElement);
-    stood.current = from.map((el) => ({ box: boxOf(el), tone: getComputedStyle(el).backgroundColor }));
     leaveAt("him", him());
-    /* the dots and he are on both, and the rest of it goes from over them */
-    leaveCopy((row.current ?? facts.current)?.closest<HTMLElement>(".flow") ?? null, him(), ...from);
+    /* he is on both, and the rest of it goes from over him */
+    leaveCopy(him()?.closest<HTMLElement>(".flow") ?? null, him());
     if (to) setLeft(BOSS_RESEARCH_SECONDS);
     setReading(to);
   };
@@ -261,7 +239,6 @@ export default function BossPage() {
   useLayoutEffect(() => {
     if (!turned.current) { turned.current = true; return; }
     comeFrom("him", him());
-    return fly(stood.current, reading ? dotsIn(facts.current).map((li) => li.firstElementChild as HTMLElement) : dotsIn(row.current));
   }, [reading]);
   const leave = () => {
     /* and back on to his key, where that is where they are going */
@@ -317,15 +294,6 @@ export default function BossPage() {
 
   const clock = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
   const points = shown.truth.length;
-  /* one with more points than the last, or fewer: they make room for each other. And what stood up for the last one lies down for the next */
-  const spaced = useRef<Box[]>([]);
-  useLayoutEffect(() => {
-    /* back from the reading they come from there */
-    if (reading) { spaced.current = []; return; }
-    flyTo(spaced.current, dotsIn(row.current));
-    const id = window.setTimeout(() => { spaced.current = dotsIn(row.current).map(boxOf); }, 460);
-    return () => window.clearTimeout(id);
-  }, [points, reading, done]);
 
   if (reading && topic) {
     /* Nobody has spoken yet, so what is left of the time is dots and no voice. And all that is here but the facts is on the recorder too, which is next: the row of dots, the topic, him and the key. So they go by the names they have there, and get there by themselves (components/press/carry.ts). */
@@ -339,8 +307,9 @@ export default function BossPage() {
         <div ref={reads} className="flow-stands boss-reads minute shelf">
           <div className="flow-stands-words">
             <h1 className="topic" data-boss="" data-long={longTopic(topic.title)}><span className="keeps"><span>{topic.title}</span></span></h1>
-            <ul ref={facts} className="facts">
-              {topic.told.map((t, i) => <li key={t}><i aria-hidden="true" /><span className="rise" style={{ "--i": i + 5 } as CSSProperties}>{asRead(t)}</span></li>)}
+            <ul className="facts">
+              {/* the words of each and its mark come together, and neither reaches further down on its way: how big they can all be is being measured */}
+              {topic.told.map((t, i) => <li key={t} style={{ "--i": i + 5 } as CSSProperties}><i className="rise" aria-hidden="true" /><span className="rise">{asRead(t)}</span></li>)}
             </ul>
           </div>
           <StandsOn pose="focused"><Go key="ready" onClick={takeTheFloor}>I’m ready</Go></StandsOn>
@@ -355,7 +324,9 @@ export default function BossPage() {
   const known = asked || (premium !== null && taken !== undefined);
   /* it was taken, and what is left of it cannot say how it went: his points were never checked, or it has been deleted */
   const unsaid = done && !taken?.beaten && (!takeId || taken?.share == null);
-  const up = done ? stoodUp({ covered: covered?.of === takeId && covered.points !== "no" ? covered.points : null, share: taken?.share ?? null, of: points, gaveUp: covered?.points === "no" }) : [];
+  /** the day's scores are had, so nobody could check it today: that is said here and not after they have learnt it */
+  const unscored = !done && premium === false && (used ?? 0) >= DAILY_GRANT;
+  const over = unscored ? noCheck(new Date()) : beatsHim(points, { last, once: premium === false });
   return (
     <>
       <Flow data-boss={done ? (taken?.beaten ? "beaten" : "standing") : "open"}>
@@ -381,26 +352,26 @@ export default function BossPage() {
               </div>
               <div className="boss-swap">
                 <SwapKey label={spent ? (onSale ? "Another topic, with Premium" : "Another topic") : "Spin for another topic"} aria-haspopup={spent && onSale ? "dialog" : undefined} disabled={reel.rolling || !topic || (spent && !onSale)} onClick={spinWheel} />
-                {spins ? <p key={spinsLeft} className={`boss-left ${spent && onSale ? "text-royal-ink" : ""}`} aria-live="polite">{spinsSay(spinsLeft, onSale)}</p> : null}
+                {spins || paid ? <p key={spinsLeft} className={`boss-left ${spent && onSale ? "text-royal-ink" : ""}`} aria-live="polite">{paid ? "Another" : spinsSay(spinsLeft, onSale)}</p> : null}
               </div>
             </div>
           )}
-          <div className="boss-room" data-gap-stage="">
-            <BossRow of={points} up={up} pose={!done ? "focused" : unsaid ? "neutral" : taken?.beaten ? "beaten" : "smug"} tall={done && taken?.beaten ? SAT : STOOD} dots={row} className={topic ? "" : "unread"} />
+          <div className="boss-room" data-gap-stage="" data-sat={done && taken?.beaten ? "" : undefined}>
+            <span className="boss-stands"><Demos pose={!done ? "focused" : unsaid ? "neutral" : taken?.beaten ? "beaten" : "smug"} size="100%" /></span>
           </div>
-          {done ? null : <p className={topic && !reel.rolling ? "boss-beats" : "boss-beats invisible"}>{beatsHim(points, last).map((s) => <span key={s}>{s} </span>)}</p>}
+          {done ? null : <p className={topic && !reel.rolling && known ? "boss-beats" : "boss-beats invisible"} data-no-check={unscored ? "" : undefined}>{over.map((s) => <span key={s}>{s} </span>)}</p>}
         </FlowBody>
         <Foot>
           {!online && !done ? <p role="status" data-says="offline" className="text-caption text-ink-2">You’re offline. It sends itself when you’re online.</p> : null}
           {/* one they have deleted took the week all the same (lib/spent.ts), and there is nothing of it to open */}
           {done
             ? takeId ? <KeyLink href={`/rep/${takeId}?from=boss`}>See how it went</KeyLink> : <Key onClick={leave}>Back to {parent.label}</Key>
-            : <Key disabled={reel.rolling || !topic || !known} wants={reel.rolling ? "Spinning" : undefined} onClick={() => turn(true)}>Start reading</Key>}
+            : <Key tone={unscored ? "plain" : "go"} disabled={reel.rolling || !topic || !known} wants={reel.rolling ? "Spinning" : undefined} onClick={() => turn(true)}>{unscored ? READ_ANYWAY : "Start reading"}</Key>}
           {planFailed && premium === null && !done
             ? <ErrorLine onRetry={() => readPlan()} className="min-h-11 pt-2.5 text-center">Your plan didn’t load.</ErrorLine>
             : done
-              ? mayAgain ? <Key tone="quiet" onClick={() => { setAgain(true); bring(spun.spin); }}>Take another one</Key> : locked && onSale ? <Key tone="quiet" className="text-royal-ink" aria-haspopup="dialog" onClick={() => setSelling({ ask: ANY_DAY, then: () => { setAgain(true); bring(spun.spin); } })}>Another one with Premium</Key> : null
-              : paid ? <Key tone="quiet" aria-haspopup="dialog" onClick={() => setLibrary(true)}>Pick a topic</Key> : premium === false && onSale ? <Key tone="quiet" className="text-royal-ink" aria-haspopup="dialog" onClick={() => setSelling({ ask: ANY_TOPIC, then: () => setLibrary(true) })}>Any topic with Premium</Key> : null}
+              ? mayAgain ? <Under><Door onClick={() => { setAgain(true); bring(spun.spin); }}>Take another one</Door></Under> : locked && onSale ? <Under><Door costs aria-haspopup="dialog" onClick={() => setSelling({ ask: ANY_DAY, then: () => { setAgain(true); bring(spun.spin); } })}>Another one with Premium</Door></Under> : null
+              : paid ? <Under><Door aria-haspopup="dialog" onClick={() => setLibrary(true)}>Pick a topic</Door></Under> : premium === false && onSale ? <Under><Door costs aria-haspopup="dialog" onClick={() => setSelling({ ask: ANY_TOPIC, then: () => setLibrary(true) })}>Any topic with Premium</Door></Under> : null}
         </Foot>
       </Flow>
       {library && paid ? <TopicSheet topic={topic} onPick={pick} onSpin={spinWheel} onClose={() => setLibrary(false)} /> : null}

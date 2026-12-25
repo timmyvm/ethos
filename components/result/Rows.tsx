@@ -1,12 +1,13 @@
 "use client";
 
 /**
- * Every number behind a recording, as rows that fold: a name, what was counted, and one word
- * for how it went. Pressed, a row opens under itself and says what that comes to, why, and what
- * to do about it, and the one that was open closes. So the page is as long as its names, and
+ * What made a score, as rows that fold: a name, its number, and one word for how it went. Pressed,
+ * a row opens under itself and says what it is, what was heard, what to do about it and how much of
+ * the score it was, and the one that was open closes. So the page is as long as its names, and
  * what somebody wants to know is one press away.
  *
- * The counts stand under each other and so do the words, whatever is in the other column.
+ * The ones to work on are first, and they are the only ones with a colour (lib/numbers.ts). The
+ * numbers stand under each other and so do the words, whatever is in the other column.
  *
  * What is pressed stays under the finger while the one over it shuts, and what it opens to say is
  * all on the screen: the page goes up with it as it unfolds, as far as it has to.
@@ -14,7 +15,7 @@
 
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Disclosure } from "@/components/ui/Disclosure";
-import { BAND_INK, BAND_WORD, type Band } from "@/lib/dimension-rows";
+import { BAND_WORD, type Band } from "@/lib/dimension-rows";
 import type { FoldedRow } from "@/lib/numbers";
 import type { Ink } from "@/lib/score-view";
 import { curly } from "@/lib/typeset";
@@ -24,6 +25,8 @@ export interface Folds {
   key: string;
   name: string;
   count?: string | null;
+  /** it is a mark, and says what it is out of */
+  mark?: boolean;
   ink?: Ink;
   band?: Band | null;
   /** what it says once it is open */
@@ -32,7 +35,8 @@ export interface Folds {
 
 export function FoldRows({ rows }: { rows: readonly Folds[] }) {
   const [open, setOpen] = useState<string | null>(null);
-  return <div className="num-rows">{rows.map((r) => <One key={r.key} row={r} open={open === r.key} onOpen={() => setOpen((was) => (was === r.key ? null : r.key))} />)}</div>;
+  /* "Work on this" is twice as wide as "Strong", and has its room only where a row says it */
+  return <div className="num-rows" data-works={rows.some((r) => r.band === "work") ? "" : undefined}>{rows.map((r) => <One key={r.key} row={r} open={open === r.key} onOpen={() => setOpen((was) => (was === r.key ? null : r.key))} />)}</div>;
 }
 
 /** ms: one has shut and the other is open (app/globals.css, .folds) */
@@ -70,13 +74,13 @@ function One({ row, open, onOpen }: { row: Folds; open: boolean; onOpen: () => v
   const all = useRef<HTMLElement>(null);
   const letGo = useRef<(() => void) | null>(null);
   useEffect(() => () => letGo.current?.(), []);
-  const { name, count = null, ink = "ink", band = null } = row;
+  const { name, count = null, mark = false, ink = "ink", band = null } = row;
   return (
     <section ref={all} data-row={row.key} data-band={band ?? undefined}>
       <button type="button" className="go-row num-fold" aria-expanded={open} aria-controls={id} onClick={() => { if (!open && all.current) letGo.current = holds(all.current); onOpen(); }}>
         <span data-row-name="">{name}</span>
-        {count === null ? null : <b style={{ "--num": INK[ink] } as CSSProperties}>{count}</b>}
-        {band ? <span data-band-word="" style={{ color: BAND_INK[band] }}>{BAND_WORD[band]}</span> : null}
+        {count === null ? null : <b style={{ "--num": INK[ink] } as CSSProperties}>{count}{mark ? <small><span aria-hidden="true">/</span><span className="sr-only"> out of </span>100</small> : null}</b>}
+        {band ? <span data-band-word="">{BAND_WORD[band]}</span> : null}
         <Disclosure open={open} />
       </button>
       <div id={id} className="folds" data-open={open ? "" : undefined} inert={!open}><div><div className="num-inside">{row.inside}</div></div></div>
@@ -86,15 +90,16 @@ function One({ row, open, onOpen }: { row: Folds; open: boolean; onOpen: () => v
 
 const end = (s: string) => (/[.!?…]["”’']?$/.test(s) ? s : `${s}.`);
 
-/** What a row that was measured says inside: what it comes to, why, and what to do about it. */
-export const measured = (r: FoldedRow): Folds => ({
+/** What a row that was measured says inside: what it is, what was heard, what to do about it, and how much of the score that was. */
+export const measured = (score: number | null) => (r: FoldedRow): Folds => ({
   ...r,
   inside: (
     <>
-      {r.score === null ? null : <b>{r.score} out of 100</b>}
+      <b>{end(r.what)}</b>
       <p>{curly(end(r.why))}</p>
       {r.how ? <p data-how="">{curly(end(r.how))}</p> : null}
       {r.also ? <p>{curly(r.also)}</p> : null}
+      {r.worth === null ? null : <p data-worth="">{r.worth ? `${r.worth} of your ${score} came from this.` : `None of your ${score} came from this.`}</p>}
     </>
   ),
 });

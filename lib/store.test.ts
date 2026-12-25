@@ -20,6 +20,7 @@ import { phoneStore, tabStore } from "./store";
 import { fakeStorage } from "./test-stubs/indexed-db";
 import { textSizeBootScript } from "./text-size";
 import { themeBootScript } from "./theme-boot";
+import { wornBootScript } from "@/components/demos/wear/boot";
 import { firstRunBootScript, walkBootScript } from "./walk-boot";
 import { Broken } from "@/components/Broken";
 import { splashBootScript } from "@/components/Splash";
@@ -228,7 +229,7 @@ describe("everything that is kept goes through lib/store.ts", () => {
   const code = (f: string) => readFileSync(path.join(ROOT, f), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|\s)\/\/.*$/gm, "$1");
   const NAMES = /\b(?:localStorage|sessionStorage|indexedDB)\b/;
   /* These run in the head, before there is any code to import: each asks in a try of its own, and is run where the names throw, below. */
-  const HEAD = ["components/Splash.tsx", "lib/google-taken.ts", "lib/graphics.ts", "lib/text-size.ts", "lib/theme-boot.ts", "lib/walk-boot.ts"];
+  const HEAD = ["components/demos/wear/boot.ts", "components/Splash.tsx", "lib/google-taken.ts", "lib/graphics.ts", "lib/text-size.ts", "lib/theme-boot.ts", "lib/walk-boot.ts"];
 
   it("no screen and no part of one asks the browser itself, whose names can throw", () => {
     const all = ["app", "components", "content", "lib"].flatMap(files);
@@ -269,7 +270,7 @@ describe("the head's scripts, where the names themselves throw", () => {
   }
 
   it("none of them throws", () => {
-    for (const s of [themeBootScript, textSizeBootScript, graphicsBootScript, googleTakenBootScript, firstRunBootScript, splashBootScript, walkBootScript]) for (const at of ["/", "/welcome", "/rep"]) expect(() => head(s, { path: at })).not.toThrow();
+    for (const s of [themeBootScript, wornBootScript, textSizeBootScript, graphicsBootScript, googleTakenBootScript, firstRunBootScript, splashBootScript, walkBootScript]) for (const at of ["/", "/welcome", "/rep"]) expect(() => head(s, { path: at })).not.toThrow();
   });
   it("the phone's own dark and its own less motion are followed before the first paint", () => {
     const { attrs } = head(themeBootScript);

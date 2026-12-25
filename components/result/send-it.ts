@@ -4,7 +4,7 @@
  * Something worth showing to somebody, as a picture: a best on the record it is cut into, or his
  * tail with a stripe for every day in a row. It is drawn on this phone and handed to the phone's own
  * share sheet, and to nobody else: where it goes is between them and that sheet. Not a word they
- * said is on it.
+ * said is on it. (What can be sent and is their voice is the two clips on What he heard: ./use-without.ts.)
  *
  * It is drawn before it is offered, because a phone opens its sheet for a finger and not for
  * something that has to be waited for first. Where the phone has no sheet that takes a picture there
@@ -13,7 +13,7 @@
 
 import { useEffect, useState } from "react";
 import { demosSvg } from "@/components/demos/rig";
-import { COILED, side, tailMarkup, wound } from "@/components/demos/tail";
+import { coils, side, tailMarkup, weave, worth, wound } from "@/components/demos/tail";
 import { CUT, PRESSED } from "@/lib/groove";
 import { bars, lay, line, marks, swing, type Groove } from "@/lib/record";
 
@@ -43,7 +43,7 @@ function record(grooves: readonly Groove[], golds: number): string {
   return `<circle cx='200' cy='208' r='200' fill='#c24b05'/><circle cx='200' cy='200' r='200' fill='#f5600a'/><circle cx='200' cy='200' r='188' fill='${vinyl}'/><circle cx='200' cy='200' r='74' fill='none' stroke='${ghost}' stroke-width='1.4'/><g fill='none'>${cut}</g><circle cx='200' cy='200' r='60' fill='${PAPER}'/><circle cx='200' cy='200' r='54' fill='none' stroke='${INK}' stroke-opacity='.16' stroke-width='1.5'/>`;
 }
 /** him, so wide, with his left edge and the top of his picture there */
-const him = (pose: Parameters<typeof demosSvg>[0], x: number, y: number, wide: number, days?: number) => `<svg x='${x}' y='${y}' width='${wide}' height='${(wide * 450) / 420}' viewBox='-8 0 420 450'>${demosSvg(pose, "send", days)}</svg>`;
+const him = (pose: Parameters<typeof demosSvg>[0], x: number, y: number, wide: number, /** without his own tail, where all of it is drawn beside him */ days?: -1) => `<svg x='${x}' y='${y}' width='${wide}' height='${(wide * 450) / 420}' viewBox='-8 0 420 450'>${demosSvg(pose, "send", days)}</svg>`;
 
 /** A best: the number, and the record it is on. */
 export const aBest = (p: { grooves: readonly Groove[]; golds: number; index: number; recordings: number }): Picture => ({
@@ -52,18 +52,18 @@ export const aBest = (p: { grooves: readonly Groove[]; golds: number; index: num
   words: [[String(p.index), 248, 800, INK, 70, 288], ["out of 1000", 44, 400, SOFT, 82, 352], [String(p.recordings), 92, 800, INK, 540, 900, "center"], [p.recordings === 1 ? "recording" : "recordings", 30, 700, INK, 540, 944, "center"], ["ethos", 46, 800, INK, W - 74, 120, "right"]],
 });
 
-/** His tail, a stripe for every one of them. Up to twelve it is along the floor and up the side, all of it on the picture; after that it is round him, as it is in the app. */
+/** His tail, a stripe for every one of them, and every full four weeks woven into a band. A short one is along the floor and up the side, all of it on the picture; a long one is round him, as it is in the app. */
 export function aTail({ days }: { days: number }): Picture {
   const floor = 1230, words: Words[] = [[String(days), days > 99 ? 250 : 300, 800, INK, 66, 318], ["days in a row", 60, 700, INK, 78, 404]];
   const ground = `<rect x='0' y='${floor}' width='${W}' height='6' fill='${EDGE}'/>`;
-  if (days > COILED) {
+  if (coils(days)) {
     /* laid out as on a phone, and then as big as the picture */
     const by = W / PHONE, feet = floor / by, { shape, cx, him: tall } = wound(days, PHONE, feet, 770 / by), wide = (tall * 420) / 428;
     return { name: `${days} days`, svg: `${ground}<g transform='scale(${by})'>${tailMarkup(shape, days, "sendt")}${him("celebrate", cx - wide * (208 / 420), feet - wide * (430 / 420), wide, -1)}</g>`, words: [...words, ["ethos", 46, 800, INK, W - 74, 120, "right"]] };
   }
   /* as big as leaves the whole of it on the picture: there is so much floor, and so much up the side */
-  const k = Math.min(2.35, 1560 / (128 + 44 * (4 + days))), size = 186 * k, cx = 30 + size / 2;
-  return { name: `${days} days`, svg: `${ground}${tailMarkup(side(W, floor - 13 * k, k, cx), days, "sendt")}${him("celebrate", 30, floor - size * (430 / 420), size, -1)}`, words: [...words, ["ethos", 46, 800, SOFT, 80, 486]] };
+  const cuts = weave(days), k = Math.min(2.35, 1560 / (128 + 44 * (4 + worth(days, cuts)))), size = 186 * k, cx = 30 + size / 2;
+  return { name: `${days} days`, svg: `${ground}${tailMarkup(side(W, floor - 13 * k, k, cx, 0, cuts), days, "sendt")}${him("celebrate", 30, floor - size * (430 / 420), size, -1)}`, words: [...words, ["ethos", 46, 800, SOFT, 80, 486]] };
 }
 
 const loaded = (src: string) => new Promise<HTMLImageElement>((yes, no) => { const i = new Image(); i.onload = () => yes(i); i.onerror = no; i.src = src; });
@@ -83,7 +83,10 @@ async function drawn({ name, svg, words }: Picture): Promise<File | null> {
   return blob && new File([blob], `${name}.png`, { type: "image/png" });
 }
 
-const takes = (file: File): boolean => { try { return typeof navigator.share === "function" && !!navigator.canShare?.({ files: [file] }); } catch { return false; } };
+/** The phone's own sheet takes a thing like this. */
+export const takes = (file: File): boolean => { try { return typeof navigator.share === "function" && !!navigator.canShare?.({ files: [file] }); } catch { return false; } };
+/** Into the phone's own sheet, from the press itself. */
+export const sendFile = (file: File): void => void navigator.share({ files: [file] }).catch(() => {});
 /** when the page has a moment, and not in the middle of what is moving on it */
 const LATEST_MS = 4000;
 
@@ -102,5 +105,5 @@ export function useSendIt(of: (() => Picture) | null): (() => void) | null {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [due]);
   /* closing the sheet is an answer, and there is nothing to say about it */
-  return file ? () => void navigator.share({ files: [file] }).catch(() => {}) : null;
+  return file ? () => sendFile(file) : null;
 }

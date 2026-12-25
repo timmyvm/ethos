@@ -315,7 +315,7 @@ describe("the screen template", () => {
 
     // The room's lines (#475): every one said in a bubble, and short.
     for (const b of INTERVIEW.beats) if (b.kind === "line") for (const s of [b.text, ...(b.more ?? []), ...(b.silence ? [b.silence.text] : [])]) if (count(s) > WORDS) over.push(s);
-    for (const s of [...Object.values(INTERVIEW.verdict), INTERVIEW.silent, ...INTERVIEW.after, ...Object.values(ROOM_COPY)]) {
+    for (const s of [...Object.values(INTERVIEW.verdict), INTERVIEW.froze, ...INTERVIEW.after, ...Object.values(ROOM_COPY)]) {
       if (count(s) > WORDS) over.push(s);
     }
 
@@ -360,10 +360,12 @@ describe("the screen template", () => {
    */
   it("gives the recording screen the topic as the hero and one thing to do", () => {
     const page = readFileSync("app/rep/page.tsx", "utf8");
-    expect(page).toMatch(/const ask = first \? \{ \.\.\.askOf\(config\), tip: FIRST_ASK \} : askOf\(config, warmCue\);/);
-    expect(page).toMatch(/<Topic\s+tip=\{tip\}/);
+    expect(page).toMatch(/const ask = first \? \{ \.\.\.askOf\(config\), tip: live \? FIRST_LIVE : FIRST_ASK \} : askOf\(config, warmCue\);/);
+    /* all three are written out only for somebody who pressed "Think first", with the mic off */
+    expect(page).toMatch(/<Topic\s+tip=\{thinking \? \(thinks \? THINK_SAYS : THOUGHT_SAYS\) : tip\}/);
+    expect(page).toMatch(/\{thinking \? <Think things=\{things\} \/> : null\}/);
     expect(page).not.toMatch(/TipStrip|config\.tips\.map/);
-    expect(readFileSync("components/rep/Minute.tsx", "utf8")).toMatch(/<h1 className="topic" data-size=\{size\}/);
+    expect(readFileSync("components/rep/Minute.tsx", "utf8")).toMatch(/<h1 className="topic" data-boss=/);
   });
 
   /**
@@ -523,10 +525,10 @@ describe("what the weekly boss is held against (plan row 13)", () => {
   const under = (last: number | null | undefined) => scoreView({ metrics, scorable: true, index: 665, trait: "fillers", usual: 600, boss: { last } }).under;
 
   it("is the last boss, whenever it was, a first where there was none, and nothing at all where nobody knows", () => {
-    expect(under(690)).toBe("Your last boss was 690");
-    expect(under(640)).toBe("25 over your last boss");
-    expect(under(null)).toBe("Out of 1000. The next one has 665 to beat.");
-    expect(under(undefined)).toBe("Out of 1000.");
+    expect(under(690)).toBe("Your last boss score was 690");
+    expect(under(640)).toBe("Your last boss score was 640");
+    expect(under(null).replace(/\u00a0/g, " ")).toBe("Your first boss score, out of 1000");
+    expect(under(undefined).replace(/\u00a0/g, " ")).toBe("Your score, out of 1000");
   });
 
   it("keeps hype, the gym, the em dash, the exclamation mark and how far under it they were out", () => {

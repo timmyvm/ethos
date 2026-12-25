@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState, type CSSProperties, type MouseEvent } from "react";
 import { Coming } from "@/components/press/Coming";
-import { Chevron, Tick } from "@/components/press/icons";
+import { Chevron } from "@/components/press/icons";
 import { useSecondTap } from "@/components/press/second-tap";
 import { Mini } from "@/components/record/Mini";
 import { SheetPage } from "@/components/ui/SheetPage";
@@ -24,11 +24,13 @@ let left: TraitId | null = null;
 const lineOf = (lesson: Lesson) => asTitle(curly(lesson.blurb));
 
 /**
- * The lessons, under the record. First and biggest the one that is next; under it the five
- * skills, each a record with as much of it cut as is done; and under those the three
- * lessons of the skill that is open, which is the one they are on. Nothing here is locked
- * and nothing is counted. Once all fifteen are done there is no next one, and every record
- * is whole.
+ * The lessons, under the record. The five skills, each a record with as much of it cut as is
+ * done, and under them the three lessons of the skill that is open, which is the one they are on.
+ * The one that is next stands among its three as the big one, a key with a record of its own, so
+ * its name is on the sheet once and it is seen where it comes. The other two have a small one,
+ * with a ring lit for each practice that is done: having done a thing is no reason for a tick
+ * (components/result/Groove.tsx has the tick, for a lesson whose last went better than its first).
+ * Nothing here is locked and nothing is counted. Once all fifteen are done there is no next one, and every record is whole.
  *
  * What pressing one opens is lib/lesson-view.ts `lessonHref`. Leaving, it puts its own name
  * in the address of the page under it (`SHEET`), so a way back from a lesson is a way back
@@ -50,13 +52,6 @@ export function LessonsSheet({ life, onClose }: { life: Life; onClose: () => voi
   const hue = (id: TraitId) => ({ "--cut": `var(--dot-${SKILLS.find((k) => k.id === id)!.hue})` }) as CSSProperties;
   return (
     <SheetPage id="lessons" look="lessons" label="Lessons" title="Lessons" onClose={onClose}>
-      {whole ? null : (
-        <Link href={lessonHref(next, life)} prefetch={false} className="choice next-lesson" data-haptic="tap" data-next-lesson={next.id} style={hue(next.trait)} onClick={go}>
-          <Mini size={64} rings={3} next lit={(n) => life.practices[next.id].includes(n + 1)} />
-          <span className="min-w-0 flex-1">{next.title}<small>{lineOf(next)}</small></span>
-          <Coming />
-        </Link>
-      )}
       <div className="lesson-skills" role="tablist" aria-label="Skills">
         {SKILLS.map((k, i) => (
           <button key={k.id} type="button" role="tab" id={`skill-${k.id}`} aria-controls={`lessons-${k.id}`} {...getItemProps(i)} aria-selected={k.id === open} aria-label={`${k.name}, ${doneOf(k.id)} of ${BAND} done`} data-press="" className="lesson-skill" style={hue(k.id)} onClick={() => { haptic("select"); setOpen(k.id); }}>
@@ -71,10 +66,16 @@ export function LessonsSheet({ life, onClose }: { life: Life; onClose: () => voi
           <div key={k.id} role="tabpanel" id={`lessons-${k.id}`} aria-labelledby={`skill-${k.id}`} inert={k.id !== open} data-on={k.id === open ? "" : undefined}>
             {LESSONS.filter((l) => l.trait === k.id).map((l) => {
               const done = doneIn(life, l).length === l.practices.length;
-              return (
+              return !whole && l.id === next.id ? (
+                <Link key={l.id} href={lessonHref(l, life)} prefetch={false} className="choice next-lesson" data-haptic="tap" data-lesson={l.id} data-next-lesson={l.id} style={hue(l.trait)} onClick={go}>
+                  <Mini size={64} rings={3} next lit={(n) => life.practices[l.id].includes(n + 1)} />
+                  <span className="min-w-0 flex-1">{l.title}<small>{lineOf(l)}</small></span>
+                  <Coming />
+                </Link>
+              ) : (
                 <Link key={l.id} href={lessonHref(l, life)} prefetch={false} data-lesson={l.id} data-done={done ? "" : undefined} data-press="row" className="go-row lesson-row" onClick={go}>
                   <span className="min-w-0 flex-1">{l.title}<small>{lineOf(l)}</small></span>
-                  {done ? <span className="lesson-tick"><Tick size={20} /><span className="sr-only">Done</span></span> : null}
+                  <span className="lesson-rings" style={hue(l.trait)}><Mini size={32} rings={3} lit={(n) => whole || life.practices[l.id].includes(n + 1)} />{done ? <span className="sr-only">Done</span> : null}</span>
                   <Chevron className="flex-none" />
                   <Coming />
                 </Link>

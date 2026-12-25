@@ -188,13 +188,13 @@ describe("levels (the games plan, item 2)", () => {
     const qa = gameById("qa")!;
     expect(qa.levels.map((l) => l.cutIns)).toEqual([[[12, 20]], [[6, 10]], [[6, 10], [30, 40]]]);
     expect(qa.levels.map((l) => l.direction)).toEqual([
-      "When Demos cuts in, hold a second.",
-      "Demos cuts in early. Hold a second.",
-      "Demos cuts in twice. Hold a second each time.",
+      "When I cut in, hold a second.",
+      "I cut in early. Hold a second.",
+      "I cut in twice. Hold a second each time.",
     ]);
     expect(qa.levels.slice(1).map((l) => l.condition)).toEqual([
-      "Demos cuts in early.",
-      "Demos cuts in twice.",
+      "I cut in early.",
+      "I cut in twice.",
     ]);
     expect(qa.cutInLines).toEqual([
       "So what?",
@@ -208,8 +208,8 @@ describe("levels (the games plan, item 2)", () => {
   it("runs Speed rush at 45, 30 and 20 seconds", () => {
     const rush = gameById("rush")!;
     expect(rush.levels.map((l) => l.capS)).toEqual([45, 30, 20]);
-    /* how long that is, the end of the line of dots says */
-    expect(new Set(rush.levels.map((l) => l.direction))).toEqual(new Set(["Land the ending before the clock does."]));
+    /* how long that is, the sand says */
+    expect(new Set(rush.levels.map((l) => l.direction))).toEqual(new Set(["Finish before I’m buried."]));
     expect(rush.levels.slice(1).map((l) => l.condition)).toEqual(["30 seconds.", "20 seconds."]);
     expect(rush.levels.every((l) => l.cutIns.length === 0)).toBe(true);
   });
@@ -219,13 +219,13 @@ describe("levels (the games plan, item 2)", () => {
     expect(iv.levels.map((l) => l.reveal)).toEqual(["before", "record", "record"]);
     expect(iv.levels.map((l) => l.cutIns)).toEqual([[], [], [[35, 45]]]);
     expect(iv.levels.map((l) => l.direction)).toEqual([
-      "Finish between 1:00 and 1:30.",
-      "Finish between 1:00 and 1:30.",
-      "Demos asks one follow-up. Finish between 1:00 and 1:30.",
+      "Finish while the clock is green.",
+      "Finish while the clock is green.",
+      "I ask one more. Finish on green.",
     ]);
     expect(iv.levels.slice(1).map((l) => l.condition)).toEqual([
-      "The question shows when you press Record.",
-      "Demos asks one follow-up.",
+      "The question shows when you press Talk.",
+      "I ask one follow-up.",
     ]);
     expect(iv.cutInLines).toHaveLength(5);
     expect(gameModIds(iv, 3)).toEqual(["interrupt"]);

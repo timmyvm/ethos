@@ -212,7 +212,8 @@ const digits = (page) =>
   page.evaluate(() => {
     const m = document.querySelector("main.room");
     if (!m) return "";
-    const seen = m.innerText;
+    /* what a screen reader is told of it is the same line */
+    const seen = [...m.children].filter((c) => !c.matches("[aria-live]")).map((c) => c.innerText).join(" ").replace(document.querySelector(".room-fact")?.textContent ?? "\0", "");
     return (seen.match(/\d/g) ?? []).join("");
   });
 
@@ -278,7 +279,8 @@ if (want("speaking")) {
   const clear390 = await clearOfKeys(page);
   ok("what he says stands clear of his keys", clear390.clear, `${clear390.gap}px`);
   const last = await page.$$eval("[data-room-ending] .key", (all) => all.map((k) => `${k.dataset.tone}:${k.textContent}`).join(", "));
-  ok("the key under him is the next recording, then the scene again, and the cross is there", last === "go:Talk for a minute, quiet:Go again" && (await wayOut(page)), last);
+  ok("the key under him is the next recording, then the scene again, and the cross is there", last === "go:Talk for a minute, plain:Go again" && (await wayOut(page)), last);
+  ok("and under it how long they kept him, and how much of that was quiet", await page.waitForFunction(() => /^You kept him \d:\d\d\. (?:\d:\d\d|None) of it was silence\.$/.test(document.querySelector(".room-fact")?.textContent ?? "") && getComputedStyle(document.querySelector(".room-fact")).visibility === "visible", null, { timeout: 8000 }).then(() => true, () => false), await page.evaluate(() => document.querySelector(".room-fact")?.textContent ?? "nothing"));
   ok("he says so, then what if it was real", /^That was alright\. What if that was real\? Let’s get you ready for it\.$/.test(r.demos.at(-1) ?? ""), r.demos.at(-1));
   for (const line of LINES) {
     const partial = r.bubble.filter((t) => t.length < line.length && line.startsWith(t) && t.length > 0);
@@ -286,11 +288,11 @@ if (want("speaking")) {
   }
   const said = r.said.filter((s) => s !== "");
   const want = [LINES[0], "Your turn", LINES[1], LINES[2], "Your turn", LINES[3], "That was alright.", "What if that was real?", "Let’s get you ready for it."];
-  ok("a screen reader hears every line once, in order", JSON.stringify(said) === JSON.stringify(want), JSON.stringify(said));
+  ok("a screen reader hears every line once, in order, and then how long they kept him", JSON.stringify(said.slice(0, want.length)) === JSON.stringify(want) && said.length <= want.length + 1 && said.slice(want.length).every((x) => /^You kept him /.test(x)), JSON.stringify(said));
   ok("every chunk pops", r.pops.length >= 16, `${r.pops.length} pops`);
   ok("and nothing pops while the mic is open", r.pops.every((p) => !p.mic), `${r.pops.filter((p) => p.mic).length} over an open mic`);
   ok("the mic opened for the two turns and the ask, nothing more", r.opened === 3, String(r.opened));
-  ok("the room shows no number", (await digits(page)) === "", await digits(page));
+  ok("the room shows no number but the one thing that was measured", (await digits(page)) === "", await digits(page));
   ok("the scene over, no mic track is live", r.live === 0, String(r.live));
   const asked = sent.slice(sentAtDoor);
   ok("from the press to the end, nothing was sent anywhere", asked.length === 0, asked.slice(0, 4).join(" | "));
@@ -323,8 +325,9 @@ if (want("silent")) {
   ok("silent: Demos comes up", (await beat(page, "demos", 45_000)) && (await over(page)));
   const r = await log(page);
   ok("silent: nobody who said nothing is told that they make no sense", !r.bubble.some((b) => LINES[1].startsWith(b) && b.length > 4) && !/horrible/.test(r.demos.at(-1) ?? ""), JSON.stringify(r.said));
-  ok("silent: Demos says what happened", /^You didn’t say a word\./.test(r.demos.at(-1) ?? ""), r.demos.at(-1));
-  ok("silent: the keyboard is on the way on", await page.evaluate(() => document.activeElement?.textContent === "Talk for a minute"));
+  ok("silent: Demos says that everybody freezes, and what to open with, and nothing else", /^Everybody freezes on this one\. Open with a question\.$/.test(r.demos.at(-1) ?? ""), r.demos.at(-1));
+  ok("silent: and how long he was kept, all of it quiet", await page.waitForFunction(() => /^You kept him 0:\d\d\. All of it was silence\.$/.test(document.querySelector(".room-fact")?.textContent ?? "") && getComputedStyle(document.querySelector(".room-fact")).visibility === "visible", null, { timeout: 8000 }).then(() => true, () => false), await page.evaluate(() => document.querySelector(".room-fact")?.textContent ?? "nothing"));
+  ok("silent: the keyboard is on the way on, which is that again", await page.evaluate(() => document.activeElement?.textContent === "Go again"));
   await key(page, "Back to Games").tap();
   ok("silent: the cross goes back to Games", await page.waitForURL(/\/games/, { timeout: 40_000 }).then(() => true, () => false), page.url());
   ok("silent: no page errors", errors.length === 0, errors.join(" | "));

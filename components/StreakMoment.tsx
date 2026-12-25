@@ -6,18 +6,24 @@
  * as the note it lands on. Once a day, on the way out.
  *
  * Up to twelve stripes it is along the floor beside him and up the side of the
- * phone. After that it goes round him, and he stands in the middle of it. A day
+ * phone. After that it goes round him, and he stands in the middle of it. When
+ * there are four weeks of them they are woven into one band in front of the person
+ * (components/demos/BigTail.tsx), and it is a short tail again with a pattern on it. A day
  * that something else covered is a stripe with nothing in it, as it is wherever
  * his tail can be pressed, and on the day it was saved that is what is said first.
  *
  * A tap brings the stripe early, with the short note on it. Motion off, it is all
  * there from the start; the sound and what is felt keep their own time.
+ *
+ * It is a party, so everything on it answers: he does as he does everywhere, and a press
+ * on his tail sends a wave through it (components/demos/BigTail.tsx).
  */
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { BigTail, Lies, StripeDay } from "@/components/demos/BigTail";
 import { Demos, type DemosHandle, type DemosPose } from "@/components/demos/Demos";
-import { COILED, side, wound } from "@/components/demos/tail";
+import { WAVE_MS, WEAVES, coils, side, weave, wound } from "@/components/demos/tail";
+import { wovenSays } from "@/components/demos/tail-days";
 import { art, Coin } from "@/components/press/art";
 import { useShow } from "@/components/press/beats";
 import { plainLine } from "@/components/press/Bubble";
@@ -65,6 +71,16 @@ function useForce(stripes: number) {
   return him;
 }
 const FEET = "50% 95.5%";
+/** His eyes go with a wave through his tail, and home when it is over. */
+function useCrest(demos: RefObject<DemosHandle | null>) {
+  const home = useRef(0);
+  useEffect(() => () => window.clearTimeout(home.current), []);
+  return useCallback((x: number, y: number) => {
+    demos.current?.look(x, y);
+    window.clearTimeout(home.current);
+    home.current = window.setTimeout(() => demos.current?.look(null), WAVE_MS / 2);
+  }, [demos]);
+}
 /** Which day a stripe was, beside it. Where two are closer than two words are tall they are said together. */
 function Days({ named, lies }: { named: readonly { at: number; says: string }[]; lies: Parameters<typeof StripeDay>[0]["lies"] }) {
   if (!named.length) return null;
@@ -76,29 +92,32 @@ function Days({ named, lies }: { named: readonly { at: number; says: string }[];
 function Beside({ stripes, hollow, named = [], pose }: Tailed) {
   const [box, { w, h }] = useRoom({ w: 393, h: 640 });
   const him = useForce(stripes);
+  const demos = useRef<DemosHandle>(null);
   const [size, setSize] = useState(186);
   useLayoutEffect(() => { if (him.current) setSize(him.current.offsetWidth); }, [him, w, h]);
   const k = size / 186;
   const feet = Math.round(h - 40 * k);
   const cx = 12 + size / 2;
-  const lies = useMemo(() => side(w, feet - 13 * k, k, cx), [w, feet, k, cx]);
+  const lies = useMemo(() => side(w, feet - 13 * k, k, cx, 0, weave(stripes, hollow)), [w, feet, k, cx, stripes, hollow]);
+  const crest = useCrest(demos);
   return (
     <div ref={box} className="relative flex-1" style={{ minHeight: 0, overflow: "hidden" }}>
       <span className="bare" data-on="" style={{ top: feet }} aria-hidden="true" />
-      <BigTail grows days={stripes} hollow={hollow} w={w} feet={feet - 13 * k} k={k} cx={cx} />
+      <BigTail grows days={stripes} hollow={hollow} w={w} feet={feet - 13 * k} k={k} cx={cx} onCrest={crest} />
       <Days named={named} lies={lies} />
-      <div ref={him} style={{ position: "absolute", left: 12, top: feet - size * (430 / 420), width: "min(186px, 23cqh)", transformOrigin: FEET, zIndex: 2 }}><Demos pose={pose} days={-1} size="100%" /></div>
+      <div ref={him} style={{ position: "absolute", left: 12, top: feet - size * (430 / 420), width: "min(186px, 23cqh)", transformOrigin: FEET, zIndex: 2 }}><Demos ref={demos} pose={pose} days={-1} size="100%" /></div>
     </div>
   );
 }
 
 /** And with it round him: he watches it go. */
-function Inside({ stripes, of = stripes, hollow, named = [], pose, comes, turns = false }: Tailed & { comes: { after: number; ms: number }; /** each time round is felt */ turns?: boolean }) {
+function Inside({ stripes, of = stripes, hollow, named = [], pose, comes }: Tailed & { comes: { after: number; ms: number } }) {
   const [box, { w, h }] = useRoom({ w: 393, h: 440 });
   const him = useForce(stripes);
   const demos = useRef<DemosHandle>(null);
   const feet = Math.round(h - Math.min(40, h * 0.09));
-  const lay = useMemo(() => wound(of, w, feet, feet - 14), [of, w, feet]);
+  const lay = useMemo(() => wound(of, w, feet, feet - 14, hollow), [of, w, feet, hollow]);
+  const crest = useCrest(demos);
   const size = (lay.him * 420) / 428;
   const looked = useRef(0);
   const follow = useCallback((x: number, y: number) => {
@@ -111,7 +130,7 @@ function Inside({ stripes, of = stripes, hollow, named = [], pose, comes, turns 
   return (
     <div ref={box} className="relative flex-1" style={{ minHeight: 0 }}>
       <span className="bare" data-on="" style={{ top: feet }} aria-hidden="true" />
-      <Lies days={stripes} lies={lay.shape} hollow={hollow} comes={comes} onEnd={follow} turns={turns ? lay.turns : undefined} onTurn={() => haptic("detent")} />
+      <Lies days={stripes} lies={lay.shape} hollow={hollow} comes={comes} onEnd={follow} onCrest={crest} />
       <Days named={named} lies={lay.shape} />
       <div ref={him} style={{ position: "absolute", left: lay.cx - size * (208 / 420), top: feet - size * (430 / 420), width: size, transformOrigin: FEET, zIndex: 2 }}><Demos ref={demos} pose={pose} days={-1} size="100%" /></div>
     </div>
@@ -120,17 +139,20 @@ function Inside({ stripes, of = stripes, hollow, named = [], pose, comes, turns 
 const COMES = { after: 200, ms: 640 } as const;
 
 /** All of his tail in whatever room there is: beside him, or, once it is too long for that, round him. */
-export const Tail = ({ days }: { days: number; struck?: boolean }) => (days > COILED ? <Inside stripes={days} pose="pleased" comes={COMES} /> : <Beside stripes={days} pose="pleased" />);
+export const Tail = ({ days }: { days: number; struck?: boolean }) => (coils(days) ? <Inside stripes={days} pose="pleased" comes={COMES} /> : <Beside stripes={days} pose="pleased" />);
 
 /** What the day paid, once and quietly. */
 const Paid = ({ picture, ink, children }: { picture: ReactNode; ink: string; children: ReactNode }) => <span className="flex items-center" style={{ gap: 7, color: ink }}>{picture}{children}</span>;
 
 export function Stripe({ moment, coins = null, under, onContinue }: { moment: StreakMomentView; /** "+1 coin": what the ledger paid for the day */ coins?: string | null; /** one thing in quiet words under the key */ under?: ReactNode; onContinue: () => void }) {
   const { to: days, from, tier, tail } = moment;
-  const round = tail.all > COILED;
-  const [clock] = useState(() => stripeClock(tier, round));
+  const round = coils(tail.all, tail.hollow);
+  /* four weeks full, today: there is a second thing to see before anything is said or pressed */
+  const bands = weave(tail.all, tail.hollow);
+  const full = bands.at(-1) === tail.all;
+  const [clock] = useState(() => { const c = stripeClock(tier, round), more = full ? WEAVES.before + WEAVES.ms : 0; return { ...c, sayAt: c.sayAt + more, keyAt: c.keyAt + more }; });
   const { sound, haptic: felt } = tierCues(tier);
-  const say = stripeSay(moment);
+  const say = full ? wovenSays(bands.length) : stripeSay(moment);
   const saved = savedBy(moment);
   const head = useRef<HTMLHeadingElement>(null);
   useEffect(() => { head.current?.focus({ preventScroll: true }); }, []);
@@ -167,7 +189,8 @@ export function Stripe({ moment, coins = null, under, onContinue }: { moment: St
   /* from the fifth his tail is up beside the words, so they keep to their side of it */
   const besides = !round && tail.all > 4 ? "calc(100% - min(112px, 15cqh))" : undefined;
   const words = (
-    <div style={{ position: "relative", zIndex: 3, padding: `${TOP} var(--gutter) 0` }}>
+    /* they are only read, and his tail goes up beside them: a finger on it is not on them */
+    <div style={{ position: "relative", zIndex: 3, padding: `${TOP} var(--gutter) 0`, pointerEvents: "none" }}>
       <div className="rise" style={{ paddingTop: "min(14px, 1.6cqh)", "--i": 2 } as CSSProperties}>
         {/* the real number from the start, for somebody who cannot see it turn over */}
         <h1 ref={head} tabIndex={-1} className="sr-only">{saved ? `${saved}. ` : ""}{days} {days === 1 ? "day" : "days in a row"}. {say ? plainLine(say) : ""}{coins ? ` ${coins}.` : ""}{moment.freezeEarned ? ` ${FREEZE_CHIP}.` : ""}</h1>
@@ -195,7 +218,7 @@ export function Stripe({ moment, coins = null, under, onContinue }: { moment: St
   return (
     <>
       {round
-        ? <>{words}<Inside {...his} pose={!n ? "neutral" : tier === "century" || tier === "year" ? "celebrate" : "pleased"} comes={clock.comes} turns={clock.turns} /></>
+        ? <>{words}<Inside {...his} pose={!n ? "neutral" : tier === "century" || tier === "year" ? "celebrate" : "pleased"} comes={clock.comes} /></>
         : <div className="relative flex flex-1 flex-col" style={{ minHeight: 0 }}><div style={{ position: "absolute", inset: "0 0 auto 0" }}>{words}</div><Beside {...his} pose={n ? "pleased" : "peek"} /></div>}
       <Foot><Go after={0} ready={n >= 3} onClick={onContinue}>Continue</Go>{under}</Foot>
     </>

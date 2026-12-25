@@ -65,7 +65,12 @@ export async function chunk(route) {
   await route.continue().catch(() => {});
 }
 /** what every phone here has: scripts that are not fetched twice, and a yes to the AI services that is already given */
+/** A minute and a half of nothing, eight thousand times a second: enough for a key that plays something to be there, and to play it. */
+const QUIET = (() => { const n = 720_000, b = Buffer.alloc(44 + n, 128); b.write("RIFF", 0); b.writeUInt32LE(36 + n, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(8000, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write("data", 36); b.writeUInt32LE(n, 40); return b; })();
 export async function settle(context) {
+  /* Today asks for the sound of the one they have just made, to play its ums (components/result/UmsKey.tsx) */
+  await context.route("**/api/audio**", (r) => r.fulfill(json({ url: `${BASE}/look-sound.wav` })));
+  await context.route("**/look-sound.wav", (r) => r.fulfill({ status: 200, headers: { "Content-Type": "audio/wav", "Accept-Ranges": "bytes" }, body: QUIET }));
   await context.route("**/_next/static/{chunks,css}/**", chunk);
   await context.route("**/api/ai-consent*", refuse(200, { required: true, consent: true, version: 1 }));
 }

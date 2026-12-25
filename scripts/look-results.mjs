@@ -1,17 +1,18 @@
 /**
- * Everything after a recording, in the live app: how a round ended, the score, what he heard,
- * the groove, the stripe, the one thing asked, Every number, and a recording opened from the Log.
- * It records, presses Stop, and walks out to Today, with the answer from the server
- * standing in for each kind of recording there is. Every screen is a picture, and
- * every number on it is held against the recording it is about. The record on the last of
- * them is Today's: it is where it was on the first frame of that page, and does not move.
+ * Everything after a recording, in the live app: how a round ended, the score, what he heard, the
+ * record where something was won, the stripe, the one thing asked, what made the score, and a
+ * recording opened from the Log. It records, presses Stop, and walks out to Today, with the answer
+ * from the server standing in for each kind of recording there is. Every screen is a picture, and
+ * every number on it is held against the recording it is about. Where something was won the record
+ * is the last of them, and it is Today's: it is where it was on the first frame of that page, and
+ * does not move.
  *
  *   npx next dev -p 3123      (as for scripts/peek.mjs)
  *   node scripts/look-results.mjs                       every walk, light, 393x852
  *   node scripts/look-results.mjs day boss guest        some of them
  *   node scripts/look-results.mjs stored word           every stored recording, every answer to a word
- *   node scripts/look-results.mjs stored-boss word-keep --theme dark --size 320x568
- *   node scripts/look-results.mjs day --sheet           with Every number opened on the way, and read to its foot
+ *   node scripts/look-results.mjs stored-boss word-swap --theme dark --size 320x568
+ *   node scripts/look-results.mjs day --sheet           with what made the score opened on the way, and read to its foot
  *   node scripts/look-results.mjs wait                  the wait, with the server held for half a minute, and off it by its own key
  *
  * Pictures and one sheet of them all: --dir (default /tmp/look-results/).
@@ -96,8 +97,9 @@ const SAME = F.lifeRows(6, "yesterday").map((r, i) => (i ? r : { ...r, duration_
 /** One recording each: where it is made, what comes back, whose phone it is on. */
 const WALKS = {
   day: {},
-  best: { body: took({ stars: 3, fillerCount: 2, fillers: ums(12, 44), repairCount: 0 }, { ethosIndex: 905 }) },
-  onestar: { body: took({ stars: 1, fillerCount: 14, fillers: ums(2, 5, 6, 9, 13, 14, 15, 21, 28, 33, 40, 41, 50, 58) }, { ethosIndex: 504 }) },
+  /* `wins`: it won something, so there is a page about the record it goes on */
+  best: { wins: true, body: took({ stars: 3, fillerCount: 2, fillers: ums(12, 44), repairCount: 0 }, { ethosIndex: 905 }) },
+  onestar: { wins: true, body: took({ stars: 1, fillerCount: 14, fillers: ums(2, 5, 6, 9, 13, 14, 15, 21, 28, 33, 40, 41, 50, 58) }, { ethosIndex: 504 }) },
   first: { rows: [], body: { ...A, previousIndex: null } },
   guest: { rows: [], body: { ...A, previousIndex: null }, anonymous: true },
   short: { body: TOO_SHORT },
@@ -114,17 +116,20 @@ const WALKS = {
   "boss-unchecked": { ...bossSaid("el-nino", NINO, [null, null, null, null, null], [], { accuracy: null }), rows: LAST_BOSS(621), unchecked: true, won: true },
   "boss-older": { ...bossSaid("gps", NINO, [true, true, null, true, true]), rows: LAST_BOSS(700) },
   game: { path: "/rep?game=qa&level=1", lesson: "game:qa:q1", body: { ...A, round: HELD, xp: 10, xpMultiplier: 1 } },
+  /* and one he has nothing to add to, so the score is the last of it: the way in to what made it, and another round, side by side */
+  "game-plain": { path: "/rep?game=qa&level=1", lesson: "game:qa:q1", body: { ...saying(MARKET), round: HELD, xp: 10, xpMultiplier: 1 } },
   "game-lost": { path: "/rep?game=qa&level=1", lesson: "game:qa:q1", body: { ...A, round: BROKE, xp: 10, xpMultiplier: 1 } },
   "game-rush": { path: "/rep?game=rush&q=ru3", lesson: "game:rush:ru3", premium: true, body: { ...A, round: RUSH, xp: 15, xpMultiplier: 1.5 } },
   "game-interview": { path: "/rep?game=interview&q=iv9", lesson: "game:interview:iv9", premium: true, body: { ...A, round: INTERVIEW, xp: 10, xpMultiplier: 1 } },
   /* one more day at level 2, and level 3 is open */
   "game-up": { path: "/rep?game=qa&level=2", lesson: "game:qa:q1", games: true, body: { ...A, round: { ...HELD, level: 2 }, xp: 15, xpMultiplier: 1.5 } },
-  "game-mastered": { path: "/rep?game=qa&level=3", lesson: "game:qa:q1", rows: [...F.lifeRows(9), ...QA_DAYS], body: { ...took({ stars: 3, fillerCount: 2, fillers: ums(12, 44), repairCount: 0 }), round: { ...HELD, level: 3, stars: 3 }, xp: 20, xpMultiplier: 2 } },
+  "game-mastered": { wins: true, path: "/rep?game=qa&level=3", lesson: "game:qa:q1", rows: [...F.lifeRows(9), ...QA_DAYS], body: { ...took({ stars: 3, fillerCount: 2, fillers: ums(12, 44), repairCount: 0 }), round: { ...HELD, level: 3, stars: 3 }, xp: 20, xpMultiplier: 2 } },
   /* the first of a lesson's three, walked from its own page: the next one is on the key */
   "lesson-one": { rows: F.lifeRows(9), path: "/rep?lesson=the-landing&q=1&back=%2Flessons%2Fthe-landing", lesson: "lesson:the-landing:1", lastKey: "Practice 2 of 3" },
   /* the last of a lesson's three, and the forty-fifth of a record */
-  lesson: { rows: F.lifeRows(11), path: "/rep?lesson=the-landing&q=3", lesson: "lesson:the-landing:3" },
-  gold: { rows: F.lifeRows(44), path: "/rep?lesson=second-pass&q=3", lesson: "lesson:second-pass:3" },
+  "lesson-better": { wins: true, rows: F.lifeRows(11), path: "/rep?lesson=the-landing&q=3", lesson: "lesson:the-landing:3", body: saying(`${MARKET.replace("(1.6) ", "")} We sit on the kerb and eat. Then he rides home. I walk back the long way. It is the best hour of the week.`) },
+  lesson: { wins: true, rows: F.lifeRows(11), path: "/rep?lesson=the-landing&q=3", lesson: "lesson:the-landing:3" },
+  gold: { wins: true, rows: F.lifeRows(44), path: "/rep?lesson=second-pass&q=3", lesson: "lesson:second-pass:3" },
   /* a day like any other, but for how many of them there are now: a week, a hundred, and the first after four with nothing */
   week: { rows: F.lifeRows(6, "yesterday"), days: 7 },
   hundred: { rows: F.lifeRows(115, "yesterday"), days: 100 },
@@ -132,7 +137,7 @@ const WALKS = {
   /* and what the day was paid for it: a till that answers (lib/coin-sync.ts), where the fixtures' own never does */
   "back-paid": { rows: F.lifeRows(12, "4"), days: 1, till: true },
   /* the day after a miss: one more recording keeps the run, and it is the one place the last key is another recording */
-  repair: { rows: MISSED, lastKey: "One more", off: [] },
+  repair: { wins: true, rows: MISSED, lastKey: "One more", off: [] },
   /* and that second one, made: the missed day is kept. The other way a day is carried is a day off, which covered yesterday */
   "kept-day": { rows: [...MISSED, { ...MISSED[4], id: "run-0", client_id: "run-0", created_at: new Date(Date.now() - 90 * 60_000).toISOString() }], days: 6, off: [] },
   covered: { rows: MISSED, days: 6, off: [1] },
@@ -146,7 +151,8 @@ const WALKS = {
   tester: { tester: true },
   /* what they were asked to change yesterday, "um" so many times, and what he says came of it (lib/carried-cue.ts) */
   cue: { asked: 5, answers: "2 “um” down from 5" },
-  "cue-again": { asked: 2, answers: "2 “um” the same as last time" },
+  /* no better at that one: what did get better is said in its place */
+  "cue-again": { asked: 2, answers: "More clean pauses 1.8 to 2.9 a minute" },
   /* a better phrase they had saved, said (lib/say.ts proofIn): the fixtures' "making the habit small" is in this one */
   proof: { say: true },
   /* and each other advice he has, heard twice: a pause in the middle, stops nobody stopped at, and too fast */
@@ -200,7 +206,7 @@ const STORED = {
 
 /** What the server says about a word (lib/words.ts), and what became of saving it. */
 const swap = { v: 2, verdict: "swap", replaces: "thing", alternatives: ["habit", "truth", "trick"], note: "", source: "model" };
-const WORDS = { um: swap, consent: "consent", swap, saved: swap, unsaved: swap, phrase: swap, keep: { ...swap, verdict: "keep", alternatives: [], note: "The plain word is the clearest one here." }, loading: "slow", failed: 500, offline: "off" };
+const WORDS = { um: swap, restart: swap, swap, saved: swap, unsaved: swap, phrase: swap, keep: { ...swap, verdict: "keep", alternatives: [], note: "The plain word is the clearest one here." }, failed: 500, consent: "consent" };
 
 /**
  * Record, a few seconds, Stop, and the wait is there. A dev server builds a page as it is asked for, and
@@ -241,6 +247,13 @@ function sound() {
   buf.write("RIFF", 0); buf.writeUInt32LE(36 + n * 2, 4); buf.write("WAVEfmt ", 8); buf.writeUInt32LE(16, 16); buf.writeUInt16LE(1, 20); buf.writeUInt16LE(1, 22); buf.writeUInt32LE(sr, 24); buf.writeUInt32LE(sr * 2, 28); buf.writeUInt16LE(2, 32); buf.writeUInt16LE(16, 34); buf.write("data", 36); buf.writeUInt32LE(n * 2, 40);
   return buf;
 }
+/** Handed over as a server would, a piece at a time: a browser only goes to a second of a sound it can ask for by its bytes. */
+function hand(r, body) {
+  const [, from, to] = /bytes=(\d+)-(\d*)/.exec(r.request().headers().range ?? "") ?? [];
+  if (from === undefined) return r.fulfill({ status: 200, headers: { "Content-Type": "audio/wav", "Accept-Ranges": "bytes" }, body });
+  const a = Number(from), b = to ? Math.min(Number(to), body.length - 1) : body.length - 1;
+  return r.fulfill({ status: 206, headers: { "Content-Type": "audio/wav", "Accept-Ranges": "bytes", "Content-Range": `bytes ${a}-${b}/${body.length}` }, body: body.subarray(a, b + 1) });
+}
 /** A phone that can be knocked on, and what it says when it is asked. */
 function pushing(answer) {
   window.process = { env: { NEXT_PUBLIC_VAPID_PUBLIC_KEY: "BEl62iUYgUivxIkv69yViEuiBIa-Ib9-SkvMeAtA3LFgDzkrxZJjSgSnfckjBJuBkr3qBUYIHBQFLXYp5Nksh8U" } };
@@ -264,7 +277,7 @@ const READ = () => {
     stars: document.querySelectorAll("[data-star-goals] .lit").length, met: document.querySelectorAll('[data-star-goal="met"]').length,
     pins: document.querySelectorAll("[data-glance] .line [data-um]").length, numbers: [...document.querySelectorAll("[data-glance] .line [data-um] > b")].map((b) => b.textContent),
     fact: text("[data-glance] .score-fact"), line: document.querySelector("[data-heard] h1")?.textContent ?? "", plays: [...document.querySelectorAll("[data-heard] .play-key")].map((k) => k.getAttribute("aria-label")),
-    round: { how: document.querySelector("[data-round]")?.dataset.round ?? null, title: text("[data-round] h1"), counts: text("[data-round] .round-counts"), dots: document.querySelectorAll("[data-round] .boss-dots > i").length, stood: document.querySelectorAll("[data-round] .boss-dots > [data-up]").length },
+    round: { how: document.querySelector("[data-round]")?.dataset.round ?? null, title: text("[data-round] h1"), counts: text("[data-round] .round-counts"), dots: document.querySelectorAll("[data-round] .bout-dots > i").length, stood: document.querySelectorAll("[data-round] .bout-dots > [data-up]").length },
     points: [...document.querySelectorAll("[data-round] .point-list > li:not([data-other])")].map((li) => ({ up: li.dataset.covered !== undefined, truth: li.querySelector("p")?.childNodes[0]?.textContent ?? "", said: li.querySelector(".point-said")?.innerText ?? null })),
     wrongs: [...document.querySelectorAll(".point-wrong")].map((e) => e.innerText.replace(/\s+/g, " ")), under: text("[data-glance] .score-under"), more: text("[data-glance-more]"), gold: /--cut-gold/.test(document.querySelector(".rc-new")?.getAttribute("style") ?? ""),
     groove: document.querySelector("[data-groove] ~ .rc-deck [role=img], .rc-deck [aria-label]")?.getAttribute("aria-label") ?? "", note: text("[data-groove]"),
@@ -288,6 +301,8 @@ async function walk(name, { w, h, theme, at }) {
   await C.holdable(context);
   if (s.anonymous || !s.rows?.length) await context.addInitScript(() => { localStorage.removeItem("ethos.gates.rep1"); localStorage.removeItem("ethos.gates.streak"); });
   if (s.phone) await context.addInitScript(pushing, s.phone);
+  /* a phone has a sheet to send things with, and a browser here has none */
+  await context.addInitScript(() => { window.__sent = []; Object.assign(Navigator.prototype, { canShare: () => true, share: async ({ files }) => { window.__sent.push(...files.map((f) => [f.name, f.type, f.size])); } }); });
   /* the web's launch switch, which a server started without it leaves the name of in the page (as in look-premium.mjs) */
   if (s.sells) await context.addInitScript(() => { const env = { NEXT_PUBLIC_CHECKOUT_OPEN: "1" }; window.process = { env }; window.__env = env; });
   if (s.till) await context.route("**/rest/v1/coin_ledger**", (r) => (r.request().method() === "POST" ? r.fulfill(F.json(r.request().postDataJSON().map((_, i) => ({ id: `c${i}` })), 201)) : r.fallback()));
@@ -297,6 +312,9 @@ async function walk(name, { w, h, theme, at }) {
   if (s.premium) F.profile.premium = true;
   if (s.asked) await context.addInitScript((kept) => localStorage.setItem("ethos.cue", JSON.stringify(kept)), { uid: "u1", state: { v: 1, cue: { kind: "filler", word: "um", from: s.asked, last: s.asked, givenOn: F.dayIso(1).slice(0, 10), answeredOn: null, tries: 0, line: { text: "The thing about habits is, ‖ they compound.", at: 2.7 } }, aside: [], at: F.dayIso(1) } });
   await context.route("**/api/tester/collect", F.collectRoute);
+  /* Today asks for the sound of the one they have just made, to play its ums (components/result/UmsKey.tsx) */
+  await context.route("**/api/audio**", (r) => r.fulfill(F.json({ url: `${BASE}/look-sound.wav` })));
+  await context.route("**/look-sound.wav", (r) => hand(r, sound()));
   await context.route("**/api/push", (r) => s.push === "hang" ? undefined : r.fulfill(F.json(s.push ? { error: "no" } : { ok: true }, s.push ?? 200)));
   await context.route("**/api/analyze", async (r) => { await sleep(500); if (!F.extraReps.length) { const row = rowOf(body, { lesson_id: s.lesson ?? "lesson:the-cold-open:1", mode: s.mode ?? "daily" }); if (F.repsMode.rows) F.repsMode.rows = [...F.repsMode.rows, row]; else F.extraReps.push(row); } await r.fulfill(F.json(body)); });
   const shot = async (n) => { const file = `${DIR}${name}-${w}-${theme}-${String(shots.length).padStart(3, "0")}-${n}.png`; await page.screenshot({ path: file }); shots.push({ file, name: `${at} ${n}` }); };
@@ -309,7 +327,7 @@ async function walk(name, { w, h, theme, at }) {
       hold(!(await page.$("[data-glance]")), "something is counted under the support line");
       await page.locator("[data-look=support-sheet] .key").last().click(); await sleep(700);
     }
-    const seen = [], asks = new Set();
+    const seen = [], onward = [], asks = new Set();
     /* a screen, and what the one that asks about a reminder has been told */
     const mark = () => page.evaluate(() => { const r = document.querySelector("[data-results]"); return r ? `${r.dataset.step} ${document.querySelector("[data-reminder-ask]")?.dataset.reminderAsk ?? ""}`.trim() : null; });
     for (let i = 0; i < 11; i++) {
@@ -354,7 +372,9 @@ async function walk(name, { w, h, theme, at }) {
         hold(is.pins === (quiet ? 0 : m.fillerCount) || !scored, `${is.pins} marks on the line for ${m.fillerCount} fillers`);
         /* a number on every one of them, or on none where they come too thick for it */
         hold(!scored || quiet || !is.numbers.length || (is.numbers.length === m.fillerCount && is.numbers.every((x, i) => x === String(i + 1))), `the line is numbered ${is.numbers.join(", ")} for ${m.fillerCount} fillers`);
-        hold(!scored ? is.said.includes(`${m.substance.wordCount} words. It takes 20.`) : body.ethosIndex === null ? !/Your Ethos number, \d/.test(is.said) : is.said.includes(`Your Ethos number, ${body.ethosIndex} of 1000`), `the score says “${is.said}”`);
+        hold(!scored ? is.said.includes(`${m.substance.wordCount} words. It takes 20.`) : body.ethosIndex === null ? !/Your score, \d/.test(is.said) : is.said.includes(`Your score, ${body.ethosIndex} of 1000`), `the score says “${is.said}”`);
+        /* what opens the sheet says what is in it: the number over it, whatever else is on the page */
+        if (scored && !quiet) { const says = (await page.locator("[data-glance-door]").innerText()).trim(); hold(says === (body.ethosIndex === null ? "What I counted" : `What made ${body.ethosIndex}`), `the way in to it says “${says}”`); }
         if ((SHEET || s.camera) && scored && !quiet) { await page.locator("[data-glance-door]").click(); await sleep(900); await shot("every number");
           /* and down it, a screen at a time */
           if (SHEET) for (let k = 2, more = true; more && k < 8; k++) { more = await page.evaluate(() => { const el = [...document.querySelectorAll("[role=dialog] *")].find((x) => x.scrollHeight > x.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(x).overflowY)); if (!el) return false; const was = el.scrollTop; el.scrollTop += el.clientHeight - 90; return el.scrollTop > was + 4; }); if (more) { await sleep(350); await shot(`every number ${k}`); } }
@@ -363,7 +383,7 @@ async function walk(name, { w, h, theme, at }) {
       if (step === "heard") { const times = [...body.metrics.fillers, ...body.metrics.pauses, ...(body.words ?? []).map((x) => ({ t: x.start }))].map((x) => `${Math.floor(x.t / 60)}:${String(Math.floor(x.t % 60)).padStart(2, "0")}`); hold(is.plays.every((p) => /^Play the same/i.test(p) || times.some((t) => p.includes(t))), `plays a second nothing was counted at (${is.plays.join(", ")})`); }
       if (step === "groove") { const n = (F.repsMode.rows ?? [...F.reps, ...F.extraReps]).filter((r) => r.scorable !== false).length; /* the fixtures' rounds and phrases bring recordings of their own, which this does not count */ hold(s.games || s.say || new RegExp(`recording ${n}\\b`, "i").test(is.groove), `“${is.groove}” for ${n} recordings`); }
       /* The orange key is the way on. Another recording is only ever on it where that is what they are in the middle of (lib/way-on.ts). */
-      if (["score", "heard", "groove"].includes(step)) hold(body.scorable === false || (is.keys[0]?.says === (step === "groove" && s.lastKey ? s.lastKey : "Continue") && is.keys[0].tone === "go"), `${step}: the orange key says “${is.keys[0]?.says}”`);
+      if (["score", "heard", "groove"].includes(step) && body.scorable !== false) { onward.push([step, is.keys[0]?.says]); hold(is.keys[0]?.tone === "go", `${step}: the first key is ${is.keys[0]?.tone}`); }
       if (name === "support") hold(is.keys.length === 1, `${step}: asks for more than the way home (${is.keys.map((k) => k.says).join(", ")})`);
       if (step === "stripe" && s.days) hold(is.days === String(s.days), `day ${is.days} of ${s.days}`);
       /* from the last press on it until the next page is there, it is the stripe or what comes after it, and never a record they have already seen (on the way to Today the record is what comes after it, lib/result-steps.ts HOME) */
@@ -385,8 +405,11 @@ async function walk(name, { w, h, theme, at }) {
       for (let k = 0; k < 110; k++) { await sleep(300); const now = await mark(); if (now !== was && (s.push === "hang" || !/saving/.test(now ?? ""))) break; }
       const back = await page.evaluate(() => window.__back ?? null).catch(() => null); hold(!back, back);
     }
+    onward.forEach(([at, says], i) => { const want = i === onward.length - 1 && s.lastKey ? s.lastKey : "Continue"; hold(says === want, `${at}: the orange key says “${says}”, not “${want}”`); });
     hold(asks.size <= 1, `${[...asks].join(" and ")} asked on the way out`);
-    if (name === "support") hold(seen.join() === "score,groove", `after the support line: ${seen.join(", ")}`);
+    if (name === "support") hold(seen.join() === "score", `after the support line: ${seen.join(", ")}`);
+    /* the record is only ever a page of its own where something was won */
+    const wins = !!(s.wins ?? s.won); hold(seen.includes("groove") === wins, wins ? "what it won is never said" : "there is a page about the record, and nothing was won");
     if (s.sells || name === "save") hold(seen.includes(s.sells ? "since" : "save"), `${s.sells ? "since day one" : "the save wall"} never came: ${seen.join(", ")}`);
     if (s.topic) { const scored = body.scorable !== false; hold(seen.includes("round") === scored && !seen.includes("heard"), `after a boss: ${seen.join(", ")}`); }
     if (body.round) hold(seen[0] === "round" && seen[1] === "score", `after a round: ${seen.join(", ")}`);
@@ -447,17 +470,19 @@ async function stored(name, { w, h, theme, at }) {
   F.resetPlan();
   const { context, page, said } = await phone(browser, { w, h, theme, scale: 1.5 });
   if (which === "video") F.profile.premium = true;
+  /* they have said yes to the services, so a word can be asked about before anybody presses it */
+  if (kind === "word") await context.addInitScript(() => { for (const k of ["sb-supabase-auth-token", "sb-supabase.local-auth-token"]) { const kept = JSON.parse(localStorage.getItem(k) ?? "null"); if (kept?.user) localStorage.setItem(k, JSON.stringify({ ...kept, user: { ...kept.user, user_metadata: { ...kept.user.user_metadata, ai_consent: { v: 1, at: "2026-12-01T00:00:00Z" } } } })); } });
   const shot = async (n, fullPage = false) => { const file = `${DIR}${name}-${w}-${theme}-${String(shots.length).padStart(3, "0")}-${n}.png`; await page.screenshot({ path: file, fullPage }); shots.push({ file, name: `${at} ${n}` }); };
   const hold = (ok, what) => { if (!ok) wrong.push(`${at}: ${what}`); };
   const wav = sound();
   let away = which === "lost";
-  await context.route("**/api/audio**", (r) => (away ? r.fulfill(F.json({ error: "The recording didn’t load. Try again." }, 502)) : /\/sound$/.test(r.request().url()) ? r.fulfill({ body: which === "broken" ? "not a sound" : wav, contentType: "audio/wav" }) : r.fulfill(F.json({ url: `${BASE}/api/audio/sound` }))));
+  await context.route("**/api/audio**", (r) => (away ? r.fulfill(F.json({ error: "The recording didn’t load. Try again." }, 502)) : /\/sound$/.test(r.request().url()) ? (which === "broken" ? r.fulfill({ body: "not a sound", contentType: "audio/wav" }) : hand(r, wav)) : r.fulfill(F.json({ url: `${BASE}/api/audio/sound` }))));
   await context.route("**/api/recordings/**", (r) => r.fulfill(F.json({ ok: true })));
   if (which === "failed" && kind === "stored") await context.route("**/rest/v1/reps**", (r) => r.abort());
   if (which === "loading" && kind === "stored") await context.route("**/rest/v1/reps**", async (r) => { await sleep(15_000); await r.abort().catch(() => {}); });
   if (kind === "word") {
     const answer = WORDS[which];
-    await context.route("**/api/words", async (r) => { if (answer === "slow") { await sleep(15_000); return r.abort().catch(() => {}); } if (answer === "off") return r.abort(); if (answer === "consent") return r.fulfill(F.json({ error: "x", aiConsent: true }, 428)); return r.fulfill(typeof answer === "number" ? F.json({}, answer) : F.json(answer)); });
+    await context.route("**/api/words", async (r) => { if (answer === "consent") return r.fulfill(F.json({ error: "x", aiConsent: true }, 428)); return r.fulfill(typeof answer === "number" ? F.json({}, answer) : F.json(answer)); });
     if (which === "unsaved") await context.route("**/rest/v1/saved_words**", (r) => (r.request().method() === "POST" ? r.abort() : r.fallback()));
   }
   try {
@@ -496,10 +521,17 @@ async function stored(name, { w, h, theme, at }) {
       await page.waitForSelector("[data-strip=undo]", { timeout: 9000 }).catch(() => hold(false, "nothing says it is gone")); await sleep(700); await shot("deleted");
     }
     if (kind === "word") {
-      /* a filler opens nothing: it is played where it stands, and is lit while it sounds */
-      if (which === "um") { await page.locator(".words [data-word-mark=filler][role=button]").first().click(); await page.waitForSelector(".words [data-word-mark=filler][data-now]", { timeout: 6000 }).catch(() => hold(false, "the um they pressed never lights")); await shot(which); }
-      else { if (which === "offline") { await context.setOffline(true); await sleep(200); } /* the first that is underlined is a word of theirs, and the second a phrase he has a better way to say already */ await page.locator(".words [data-better]").nth(which === "phrase" ? 1 : 0).click(); await page.waitForSelector(which === "consent" ? "[data-ai-consent]" : "[role=dialog]", { timeout: 6000 }); await sleep(1100); await shot(which); }
-      if (["saved", "unsaved"].includes(which)) { await page.locator("[role=dialog] [aria-pressed=false]").first().click(); await sleep(900); await shot(`${which} pressed`); hold(which === "saved" ? (await page.locator("[role=dialog] [aria-pressed=true]").count()) === 1 : (await page.locator("[role=dialog] [role=alert]").count()) === 1, `a save that ${which === "saved" ? "worked does not say so" : "failed does not say so"}`); }
+      /* an um and a restart open nothing: they are played where they stand, and lit while they sound */
+      if (which === "um" || which === "restart") {
+        const chip = `.words [data-word-mark=${which === "um" ? "filler" : "restart"}]`;
+        if (which === "restart") hold((await page.locator(chip).count()) === A.metrics.repairCount, `${await page.locator(chip).count()} restarts marked of ${A.metrics.repairCount}`);
+        await page.locator(`${chip}[role=button]`).first().click(); await page.waitForSelector(`${chip}[data-now]`, { timeout: 6000 }).catch(() => hold(false, `the ${which} they pressed never lights`)); await shot(which);
+      }
+      /* a word that is right as it is, and one nobody could answer for, has no line under it: only his own pair has, which came with the recording */
+      else if (["keep", "failed", "consent"].includes(which)) { await shot(which); hold((await page.locator(".words [data-better]").count()) === 1, "a word with no better one is underlined"); hold(!(await page.$("[role=dialog]")), "something came up by itself"); }
+      /* the first that is underlined is a word of theirs, and the second a phrase he has a better way to say already */
+      else { await page.waitForFunction(() => document.querySelectorAll(".words [data-better]").length > 1, null, { timeout: 6000 }).catch(() => hold(false, "a word with a better one is never underlined")); if (which === "swap") await shot("lines"); await page.locator(".words [data-better]").nth(which === "phrase" ? 1 : 0).click(); await page.waitForSelector("[role=dialog] .word-line .key", { timeout: 6000 }); await sleep(900); await shot(which); }
+      if (["saved", "unsaved"].includes(which)) { await page.locator("[role=dialog] li [aria-pressed=false]").first().click(); await sleep(900); await shot(`${which} pressed`); hold(which === "saved" ? (await page.locator("[role=dialog] li [aria-pressed=true]").count()) === 1 : (await page.locator("[role=dialog] [role=alert]").count()) === 1, `a save that ${which === "saved" ? "worked does not say so" : "failed does not say so"}`); }
     }
   } catch (e) { hold(false, e.message.split("\n")[0]); await shot("stuck").catch(() => {}); }
   for (const x of new Set(said)) if (!(kind === "word" && /500|api\/words|RSC payload/.test(x)) && !(which === "lost" && /502/.test(x))) wrong.push(`${at}: ${x}`);

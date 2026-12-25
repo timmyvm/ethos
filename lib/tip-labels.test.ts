@@ -16,7 +16,7 @@ import { cueTitle, warmupLead } from "@/lib/carried-cue";
 import type { RepRow } from "@/lib/client-data";
 import type { CoachOutput } from "@/lib/coach";
 import { DIMENSION_NAME } from "@/lib/dimension-rows";
-import { threeCounts } from "@/lib/groove-note";
+import { lessonCounts } from "@/lib/groove-note";
 import { answerFact, heardOf } from "@/lib/heard";
 import { computeMetrics, type Pause, type RepMetrics } from "@/lib/metrics";
 import { reportJudged, type JudgedPause, type PauseVerdict } from "@/lib/pause-quality";
@@ -194,7 +194,7 @@ function plainSweepLines(): string[] {
     add(heard?.title, heard?.other);
     const view = scoreView({ metrics, scorable: true, index: 640, trait: "pause" });
     add(view.told, view.fact?.label, view.fact?.means, view.rest?.text);
-    add(threeCounts("pause", [1, 0, 3]));
+    add(lessonCounts("pause", [1, 0, 3])?.says);
     /* The page of a recording, with its words, every number and the reasons folded under them, with a sound to play and without. */
     const take = { element: null, ref: { current: null }, playable: true, failed: false, retry: () => {}, span: null, play: () => {}, pause: () => {} } as TakeAudio;
     const tier1 = { pause: 72, fillers: 55, repairs: 33, pace: 93, range: 66 };

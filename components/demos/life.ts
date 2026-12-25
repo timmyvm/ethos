@@ -17,7 +17,7 @@ import { underLayer, onLayers } from "@/lib/overlay-layers";
 import type { DemosPose } from "./rig";
 
 /** Each thing he does by himself, and how long it takes (demos.css plays it). */
-export const ACTS = { blink: 170, twice: 430, ear: 560, glance: 1300, wave: 1550, hop: 1400 } as const;
+export const ACTS = { blink: 160, twice: 320, slow: 360, ear: 560, glance: 1300, wave: 1550, hop: 1400 } as const;
 export type Act = keyof typeof ACTS;
 
 /** What he does as he arrives in a pose, once. */
@@ -28,16 +28,19 @@ export const REST_MS: readonly [number, number] = [1900, 5200];
 export const restMs = (random = Math.random()) => REST_MS[0] + Math.min(1, Math.max(0, random)) * (REST_MS[1] - REST_MS[0]);
 
 /** his eyes are shut, or two happy lines: nothing to blink */
-const SHUT = new Set<DemosPose>(["celebrate", "pleased", "beaten", "asleep", "snoozing", "listen"]);
+const SHUT = new Set<DemosPose>(["celebrate", "pleased", "beaten", "asleep", "snoozing"]);
+/** and he is listening to somebody, so his ears are theirs */
+const LISTENS = new Set<DemosPose>(["listen", "attablelistens", "buried"]);
 /** he is looking at something, so he does not look away from it */
-const LOOKING = new Set<DemosPose>(["think", "peek", "clock", "build", "unplugged", "opened"]);
+const LOOKING = new Set<DemosPose>(["think", "peek", "clock", "build", "unplugged", "tangled", "opened", "bargesin", "buriedlooks"]);
 
-/** What he does next. Mostly he blinks. Listening, his ears are the voice's and he does nothing at all. */
+/** What he does next. Mostly he blinks, and now and then a slow one. Listening, his ears are the voice's and he does nothing at all. */
 export function nextAct(pose: DemosPose, random = Math.random()): Act | null {
-  if (pose === "listen") return null;
+  if (LISTENS.has(pose)) return null;
   if (SHUT.has(pose)) return "ear";
-  if (random < 0.58) return "blink";
-  if (random < 0.68) return "twice";
+  if (random < 0.52) return "blink";
+  if (random < 0.6) return "twice";
+  if (random < 0.68) return "slow";
   return random < 0.84 || LOOKING.has(pose) ? "ear" : "glance";
 }
 

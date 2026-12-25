@@ -67,18 +67,18 @@ describe("waitSays: only what is happening, once the phone knows it is", () => {
   });
 
   it("then the ums, the pauses, and the slow part by its own name", () => {
-    expect(says(landed)).toEqual(["Counting your ums", "Timing your pauses", "Working out your number"]);
+    expect(says(landed)).toEqual(["Counting your ums", "Timing your pauses", "Working out your score"]);
     expect(says(landed, true).at(-1)).toBe("Checking your points");
     expect(says(nextWait(landed, { stage: "saving" })).at(-1)).toBe("Here it comes");
   });
 
-  it("never says he is working out a number that is not coming", () => {
+  it("never says he is working out a score that is not coming", () => {
     /* the day's three are given */
     const spent = run({ stage: "measured", early: early({ reads: false }) });
     for (const boss of [false, true]) expect(says(spent, boss).at(-1)).toBe("Keeping it");
     /* too little in it */
     const thin = run({ stage: "measured", early: early({ scorable: false, metrics: { durationS: 4, wordCount: 9, wpm: 130, fillerCount: 0, fillers: [] } }) });
-    expect(says(thin)).toEqual(["Too short for a number, so I’m keeping it"]);
+    expect(says(thin)).toEqual(["Too short for a score, so I’m keeping it"]);
     const heavy = run({ stage: "measured", early: early({ reads: false, transcript: "Some days I want to kill myself and I do not know who to tell." }) });
     expect(says(heavy)).toEqual(["Keeping it"]);
     for (const line of [...says(spent), ...says(spent, true), ...says(thin), ...says(heavy)]) expect(line).not.toMatch(/Working out|Checking/);

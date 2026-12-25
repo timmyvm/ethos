@@ -31,8 +31,8 @@ describe("the last key on a result", () => {
 
   it("goes back to the games, with another round under it while there is one, and Premium only where there is Premium to have", () => {
     for (const spent of [false, true]) expect(wayOn({ ...day, game: { spent } }).key).toEqual({ label: "Continue", does: { do: "leave", href: "/games" } });
-    expect(wayOn({ ...day, game: { spent: false } }).quiet).toEqual({ label: "Another round", does: { do: "round" } });
-    expect(wayOn({ ...day, onSale: true, game: { spent: true } }).quiet).toEqual({ label: "Another round with Premium", does: { do: "premium" } });
+    expect(wayOn({ ...day, game: { spent: false } }).quiet).toEqual({ label: "Another round", does: { do: "round" }, further: true });
+    expect(wayOn({ ...day, onSale: true, game: { spent: true } }).quiet).toEqual({ label: "Another round", does: { do: "premium" }, further: true });
     expect(wayOn({ ...day, game: { spent: true } }).quiet).toBeNull();
   });
 
@@ -46,8 +46,11 @@ describe("the last key on a result", () => {
   });
 
   it("offers a close finish again, and a win somewhere harder, never both", () => {
-    expect(wayOn({ ...day, close: true, ride })).toMatchObject({ key: { label: "Continue" }, quiet: { label: "Again", does: { do: "again" } } });
-    expect(wayOn({ ...day, ride })).toMatchObject({ key: { label: "Continue" }, quiet: { label: ride.tap, does: { do: "leave", href: ride.href } } });
+    expect(wayOn({ ...day, close: true, ride })).toMatchObject({ key: { label: "Continue" }, quiet: { label: "Talk again", does: { do: "again" }, further: true } });
+    expect(wayOn({ ...day, ride })).toMatchObject({ key: { label: "Continue" }, quiet: { label: ride.tap, does: { do: "leave", href: ride.href }, further: true } });
+    /* grey words are only ever a way out or a no */
+    for (const p of [{ ...day, scorable: false }, { ...day, repair: { counted: 1, run: 5 } as never }, { ...day, walk: { lesson: "the-landing", of: 3, next: 2, back: "/lessons/the-landing" } }]) expect(wayOn(p).quiet).toMatchObject({ label: expect.stringMatching(/^(Leave it|Done for)/) });
+    for (const p of [{ ...day, scorable: false }, { ...day, repair: { counted: 1, run: 5 } as never }]) expect(wayOn(p).quiet).not.toHaveProperty("further");
   });
 
   it("walks a lesson to its next practice only when they came from its page", () => {

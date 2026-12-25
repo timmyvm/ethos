@@ -8,15 +8,16 @@ Look at your screen on a phone before you call it done (section 9). If it looks 
 
 ## 1. The rule
 
-**A lip means press me, and something happens here. What you read, type in, or use to go to another page is flat.**
+**A lip means press me, and something happens here. What you read, type in, or use to go to another page is flat.** And there are two things with a lip: the orange one, and paper.
 
 1. It acts or answers: a lip. A picture you press has one too.
 2. It cannot be pressed, for any reason (not yet, busy, spent, out of reach): the same thing, already down. Grey if it is not available, its own colour if it was just pressed (`data-held`), and its own colour with three dots if it is working. So becoming ready is seen as it coming up.
-3. Read, type or go: flat. An even 2px line, or none. A row in a list, a tab and a back arrow go somewhere, so they are flat and only dip.
-4. Selected is still up. It gets an ink line, never another height.
+3. Read, type or go: flat. An even 2px line round a field or a quote, and otherwise none. A row in a list, a tab and a back arrow go somewhere, so they are flat and only dip.
+4. Selected is still up. It is the same paper with 3 of ink round it, never another height.
 5. A lip never sits inside a lip. If a card holds a key, the card is flat.
 6. What looks pressable answers on the first frame with something that was not there a moment ago. What cannot be pressed is flat and grey, and has no play mark, no caret, no underline and no chevron. Demos answers too, wherever he is alive (section 8).
-7. A key that is down says what brings it up, in its own place (`wants`: "Pick one", "5 more coins to go"). No key waits for him to finish talking.
+7. **What cannot be opened says no.** Pressed, it goes 4 to the left, 4 to the right, 2 to the left and home, in 180ms, with two taps, and the words that say when or why stand out for a moment ("Opens on Sunday", "Kept safe"). No sound, no sheet, no strip. Put `data-no` and `aria-disabled` on it and `data-why` on those words, and the press does the rest (`components/press/engine.ts`). Nothing in the app is dead under a thumb.
+8. A key that is down says what brings it up, in its own place (`wants`: "Pick one", "5 more coins to go"), and pressed, it says it again. No key waits for him to finish talking.
 
 So there is no shadow, blur, gradient, glass, glow or grain anywhere, and nothing is lifted that you cannot press.
 
@@ -24,8 +25,10 @@ So there is no shadow, blur, gradient, glass, glow or grain anywhere, and nothin
 
 - A screen says one thing at the top left, in big words, and has one orange key. If it has two jobs, it is two screens.
 - **One shape of page.** Words at the top left, one picture in all the room that is left, the key at the foot: 50 from the bottom, or 16 over the tabs. Never more than 96 of nothing between the last thing on a page and its key. When there is less room (a phone 320 wide, bigger text) the picture gives way first, then the gaps, then the words step down one size. A page that looks empty gets one thing bigger, or is joined to another, before it gets one more thing.
-- One way out, at the top left, always there, microphone open or not. The quiet words under a key are one thing, never two, and never a second way out where there is a cross.
-- **Information has no box.** Lists, rows and numbers stand straight on the ground. A box (`.flat`) is for one object you read as one thing: a quote, a bubble, the reminder as it will arrive. Never a card in a card, and never a stack of cards down a page.
+- One way out, at the top left, always there, microphone open or not. The grey words under a key are one thing, never two, never a second way out where there is a cross, and always the way out or a no. A way further in is never grey words: it is a small paper key that says what is behind it ("What made 746").
+- The line under a title is a fact, or it is not there. He may be as funny as he likes while he says it ("Without it I’m just a red panda"), and a joke with no fact in it goes.
+- While a microphone is open the big key keeps them talking ("Keep talking"), and what would cost them the recording is red words under it.
+- **Information has no box.** Lists, rows and numbers stand straight on the ground. A box with a line round it (`.flat`) is for one object you read as one thing: a quote, a bubble, the reminder as it will arrive. A card you can press is never one of those: it is paper. Never a card in a card, and never a stack of cards down a page.
 - Everything starts on one left edge, 16 from the side. Words are left-aligned, also in sheets, empty screens and wins.
 - Space separates, not lines: 32 between two parts of a page, 12 between two answers, 8 between two keys, 4 to 8 between a title and its line. A rule only between two big parts that would run together.
 - Say it once. If the title says it, the line under it does not. If the key says it, nothing says "tap the button".
@@ -40,6 +43,7 @@ All of it is in the top of `app/globals.css` and every name is a utility (`text-
 | `ground`, `well`, `edge`, `off` | the page; one step of it for a field or a row under a finger; the one line; what is not there yet |
 | `ink`, `ink-2`, `ink-3` | words that matter; words that explain; shapes only, never a word |
 | `go` | **Press me, and nothing else** (Timothy, 25 Dec: "Orange only means 'press me'"). The one main key on a screen, Record, the record on Today, and the line under words you can press. It is a fill, with white words on it at 19 bold and nothing smaller. Cover a screen with your hand but for the orange, and what is left is what to press |
+| `sleeve`, `sleeve-lip` | paper: a card, and every key that is not the orange one. A warm face and a lip in its own shade, as a record's sleeve has, in both themes, and no line round it: a white box with a grey outline is the first thing anybody knew as somebody else's. On a coloured ground (`royal`, a game's room) it is that ground's own colour with a line, and for somebody who asked their phone for more contrast it has a line everywhere |
 | `voice`, `voice-2` | the page's ink: a bar somebody has said, a numeral as big as a heading, how far they are, where they are, what is chosen, a switch that is on. `voice-2` is the same at rest, behind what is being looked at. The words on every other button are ink too |
 | `paper` | a record's label when it is a picture of one. It turns over to orange when it can be pressed |
 | `good` | earned, up, held |
@@ -49,7 +53,7 @@ All of it is in the top of `app/globals.css` and every name is a utility (`text-
 | `pink`, `blue`, `amber`, `teal`, `violet` | the five skills: Fillers, Pausing, Restarts, Pace, Variety. Never decoration, and never the green of `good`: a skill's number is in its colour whether it is a good one or not |
 | `um` | an um: in a line of text, on the line, as a count of them |
 
-Each comes in a set: the face, `-lip`, `-ink` for words, `-tint` for a pale fill, `-edge` for its line. A state is always `tint` + `edge` + `ink`. Orange has none of them: what is chosen is `well` with an `ink` line, because it has been pressed already. Colour never fills a card or a header for looks. Dark is the same names; check both.
+Each comes in a set: the face, `-lip`, `-ink` for words, `-tint` for a pale fill, `-edge` for its line. A state is always `tint` + `edge` + `ink`. Orange has none of them: what is chosen is its own paper with an `ink` line, because it has been pressed already. Colour never fills a card or a header for looks. Dark is the same names; check both.
 
 ## 4. Words
 
@@ -63,23 +67,23 @@ Use these. If one is missing, make it and add a line here, never a one-off in a 
 
 | Part | What | Where |
 |---|---|---|
-| `Key`, `KeyLink` | The one button. `go` once a screen; `plain` another thing you can do, its words ink; `quiet` words only, under the main one (Later, Not now); `card` on a coloured ground; `royal` it costs money; `size="s"` beside something. `busy` while it works; `wants` is what it says while it is down, and it rolls over to its own words as it comes up | `components/press/Key.tsx` |
+| `Key`, `KeyLink` | The one button. `go` once a screen; `plain` another thing you can do, on paper, its words ink; `quiet` words only, under the main one (Later, Not now); `card` on a coloured ground; `royal` it costs money; `size="s"` beside something, or the way further in. 48 tall, lip and all, and it goes down by its lip: 4, and 3 for a small one. `busy` while it works; `wants` is what it says while it is down, and it rolls over to its own words as it comes up | `components/press/Key.tsx` |
 | `Pair` | Two answers side by side at the foot, and pressing one is the answer: it stays down, the other goes flat. 96 tall or 56, and no other height | `components/press/Pair.tsx` |
 | `SwapKey` + `useReel({ quick })` | Another one, please: its arrows go half way round and six go past in half a second. Without `quick` the reel is the boss's own | `components/press/SwapKey.tsx`, `components/Reel.tsx` |
 | `Choices fill` | Answers: one of many, or some of many. They share all the room between the words and the key, so a question is never half a page | `components/press/Choices.tsx` |
-| `PictureKey` | Something you can go and do, as one big key: its picture, its name, one line, and at the right the one fact that matters today | `components/press/PictureKey.tsx` |
+| `PictureKey` | Something you can go and do, as one big key: its picture, its name, one line, and at the right the one fact that matters today. With `cover` it is a sleeve: a square in its room's colour at the left with `picture` on it to the edges, and that room grows out of it. `shut` turns card and cover to greys, and its line says when it opens | `components/press/PictureKey.tsx` |
 | `Player`, `HearIt` | Anything that can be heard: a round key, its name, its line (ums pink, quiets light blue), and under it the words, lit as they are said. A press or a thumb on the line goes there. One plays at a time in the whole app. In a row with no room for a line, a small key that says "Hear it" | `components/press/Player.tsx` |
-| `UmChip`, `PauseChip` | An um and a pause inside a sentence: a pink chip, and a blue one with its seconds in it. Never drawn another way | `components/press/Player.tsx` |
+| `UmChip`, `PauseChip`, `RestartChip` | An um, a pause and what was started twice, inside a sentence: a pink chip, a blue one with its seconds in it, and an amber one round the words as they were said the second time. Never drawn another way | `components/press/Player.tsx` |
 | `Line` | A dot for what nobody has said, a bar for what somebody has. **The only progress bar there is.** A bar that is a moment of a voice goes up and down from the middle; one that is a whole recording `stands` on a floor, because how far they have come is something they climb. Beside words it is short, with `slots` for how many it has room for | `components/press/Line.tsx` |
 | `Bubble`, `Ask`, `Walk` | What Demos says. As the heading of his screen it has no bubble round it. On a walk (the first run, a skill) he stands on the key to say a line of his own; where there is something to answer he leans on it, a paw over its edge | `components/press/` |
 | `Section`, `LinkRow`, `Toggle`, `KeyRow`, `InfoRow`, `FoldRow` | A row: 56 tall, no box, no line, edge to edge under a finger. Its right end says what pressing it does: a chevron goes somewhere, a switch or a small key acts here (so it has a lip), a mark pointing down opens more under it, and nothing is only read. No name and no value is ever cut short | `components/settings/Rows.tsx`, `.go-row` |
 | `Segmented` | One of two or three, side by side: small answers | `components/ui/Segmented.tsx` |
 | `HourLine` | An hour: a thumb goes along the line of the day, and the watch he holds follows it | `components/settings/Hours.tsx` |
 | `Field`, `.field` | somewhere to type, 56 tall. Its name over it in 15/700, what helps under it, or what is wrong in `bad-ink` | `components/ui/Field.tsx` |
-| `Confirm`, `RedRow` | "Are you sure", the only one there is: the question with the thing in it as the title, then a line, or what goes and what stays, and `NO_UNDO` where there is none. The key does the deed in its own words, red if it cannot be undone and orange if it can; staying is the quiet words. No picture, no cross. What opens it is a `RedRow`, the last row of its page, and there is one door to each deletion | `components/ui/Confirm.tsx` |
+| `Confirm`, `RedRow` | "Are you sure", the only one there is: the question with the thing in it as the title, then a line, or what goes and what stays, and `NO_UNDO` where there is none. The key does the deed in its own words, red if it cannot be undone and orange if it can; staying is the quiet words (but not over an open microphone: section 2). No picture, no cross. What opens it is a `RedRow`, the last row of its page, and there is one door to each deletion | `components/ui/Confirm.tsx` |
 | `OnItsWay` | A thing that is on its way (a recording that waits, a payment, a letter to a new address): a flat box in `well`, one title, one line, one small thing at the right | `components/ui/OnItsWay.tsx` |
 | `Notice` | The reminder as it will arrive, word for word: one of the few things with a box round it | `components/press/Notice.tsx` |
-| `Overlay` + `SheetHead` | A sheet: the ground dims 40%, then it rises. Title 27, one paragraph, the key, a `quiet` one under it. It asks one thing. Write it wherever it belongs: it is drawn over the whole phone, and all that is behind it is out of reach | `components/ui/Overlay.tsx` |
+| `Overlay` + `SheetHead` | A sheet: the ground dims 40%, then it rises. Title 27, one paragraph, the key, a `quiet` one under it. It asks one thing. A pull down closes it, but one that began with it scrolled ends at its top, with a give of 12: somebody was going back up to their words. Write it wherever it belongs: it is drawn over the whole phone, and all that is behind it is out of reach | `components/ui/Overlay.tsx` |
 | `SheetPage` | A sheet that says one thing after another (your plan, "Cancel your plan?", "Cancelled"). It is one sheet the whole time: its top edge travels, its foot stays | `components/ui/SheetPage.tsx` |
 | `Strip` | It happened without you, or can still be taken back: one flat strip that comes out from behind the tabs, square and as wide as they are, so it is the bar grown a floor and never a box over the page. A title, a line, and one thing to press at the most. One at a time, never over an open mic, a sheet or the page's key; it goes by itself or can be pulled down | `components/ui/Strip.tsx` |
 | `ErrorState`, `ErrorLine`, `Skeleton`, `MicBlocked` | section 7 | `components/ui/`, `components/PermissionHelp.tsx` |
@@ -92,7 +96,10 @@ Use these. If one is missing, make it and add a line here, never a one-off in a 
 | `Disc`, `Gold`, `Groove`, `Mini` | The record; the gold ones; one recording as a small record; so many rings of so many | `components/record/` |
 | `TakeRecord`, `TakeLine`, `Three` | One recording as a record of its own, and it plays; what they said as the big line at the foot of a result, and it plays; a lesson, a ring for each practice | `components/result/`, `components/record/Three.tsx` |
 | `BigTail`, `TailStrip`, `TailSheet` | The streak. The strip lies across You; pressed anywhere it opens whole, and a thumb along it goes from day to day. A day that was saved is a stripe that is only its gold edge | `components/demos/` |
-| `BossRow` | The boss's points, a dot each, with him on them: at rest, in the fight, and as it ended | `components/result/BossRow.tsx` |
+| `BossRow` | The boss's points, a dot each, with him on them: at rest, in the fight, and as it ended | `components/games/BossRow.tsx` |
+| `Under`, `Door` | What stands under the way on after a recording. Grey words are the way out or a no; a way further in is a small key that says what is behind it, 44 tall, in the middle. Where a page needs both they are two halves side by side, and the way on is in the same place on all of them | `components/result/Under.tsx` |
+| `UmsKey`, `useStoredUms` | How many ums there were, on the key that plays every one of them: the same on the score and on Today | `components/result/UmsKey.tsx` |
+| `Room` and its sets | The room a game is played in: a wall, a ledge, and the front of it, where the line is written and the microphone sits. A set stands on the ledge (a door, a glass, a table), and what is in it is the clock. The lights are low in both themes | `components/rep/Room.tsx`, `components/rep/sets/` |
 | `SkillScene` | What a skill is, as one small scene of the line and him | `components/demos/SkillScene.tsx` |
 | `Reel`, `RollNumber` | A number arriving rolls in, the last place first. A price that changes turns only the digits that changed | `components/press/Reel.tsx`, `components/premium/RollNumber.tsx` |
 | `Stage`, `TheirWords` | The recorder: the line across the page with him on it, lifted by the bars they make. Then their words, which stand up out of rows of dots and are marked only once he goes through them | `components/rep/` |
@@ -114,11 +121,13 @@ Anybody who has used Duolingo must not be able to say "that's theirs". No road, 
 
 - **The record** is what they have said, kept: a groove a recording, which breaks where they paused, is nicked white at each um, and has the colour of the skill it was for, or gold for a boss they beat. Forty five fill it and it goes gold. It may start today's recording, be turned with a finger, and play what is on it. An orange deck and label with a lip: press it. A white deck with a lip: one more if you like. A grey deck, flat, with a paper label: only to look at. It is never decoration and never a loading picture.
 - **The line** is a voice in time: a dot is what nobody has said yet and a bar is what somebody has. The recorder, the player, all their recordings side by side, how far through a walk they are, words on their way. It is never XP, never hidden words, never money, and never a picture of something that stopped.
-- **His tail** is days in a row and nothing else, a gold stripe a day.
-- **Demos** listens, counts ums, plays against you, and answers when he is pressed. One of him on a screen, standing on something, and one picture of him means one thing: asleep is nothing yet, or resting; unplugged is something did not reach him; arms folded is still standing; sat down with his paws up is you beat him.
+- **His tail** is days in a row and nothing else, a gold stripe a day, and every full four weeks are woven into one gold band with a pattern of its own: it gets better the longer they stay.
+- **Demos** listens, counts ums, plays against you, and answers when he is pressed. One of him on a screen, standing on something, and one picture of him means one thing: asleep is nothing yet, or resting; unplugged is something did not reach him; arms folded is still standing; sat down with his paws up is you beat him. He has on what they bought him wherever he is himself, but not in the tab bar, on a badge, in a picture of them, in a letter, or before there is an account.
 - **One tab, one idea**, as big as the page allows: Today is the record, Games is Demos, the Log is the line, You is his tail.
 - **A day has a shape.** In the morning the record lights; you talk, your ums are caught, there is a number and one thing to do about it; a stripe and a groove go on; and then there is no orange left on Today, because the day is done.
-- **A number says what it is** in the words under it, and a thing goes by its name: nobody's recording is called a 612, and nobody is told they are under anything.
+- **A number says what it is** in the words under it, and a thing goes by its name. The one out of 1000 is a score, everywhere, and never a number: nobody's recording is called a 612, and nobody is told they are under anything.
+- **Nothing is congratulated that did not go up in this recording.** "Better", "fewer", "steadier", a tick on a lesson and the green of `good` all need a number that is better than the one before it. Having talked is worth a stripe and a groove, and those need nothing more.
+- **A game is a room**: a wall in one flat colour, a ledge, and the front of it, where the line is written and the microphone sits. Its card in Games is the room's cover.
 
 He is at moments, never furniture. He stands on something, or leans on the thing you press from behind it. He is never beside a price, never sad, never disappointed in anybody, and he says nothing while a mic is open.
 
@@ -133,13 +142,13 @@ An error, an empty page and a loading one are designed like any other, and belon
 - **Nothing they made is ever thrown away or said to be gone** when it is only waiting: what is on this phone, what has been sent and what could not be read are three different sentences.
 - **Nothing here yet:** what this place is for, him asleep on the one key.
 - **The mic is blocked:** `MicBlocked`, one picture of where to press.
-- **Locked, spent, not open:** the thing itself, down and grey, picture and all, and its second line says when ("Free again on Sunday", "Tomorrow at 7:24 am"). Where nothing is for sale nothing sells: `useOnSale()` decides, and then there is no word Premium, no violet and no price outside Settings, Plan. Continue only ever continues.
+- **Locked, spent, not open:** the thing itself, down and grey, picture and all, and its second line says when ("Opens on Sunday", "Tomorrow at 7:24 am"), never "Free", which is about money. Pressed, it says no (section 1). Where nothing is for sale nothing sells: `useOnSale()` decides, and then there is no word Premium, no violet and no price outside Settings, Plan. Continue only ever continues.
 
 ## 8. Motion, sound, touch
 
 - A press takes no time: down in one frame, up in one to a quarter of the lip past rest, home in 67ms. It is in one place (`components/press/engine.ts`), it works on everything pressable, and it is felt on the way down.
 - What travels rides one spring and stops dead: `--move`, 400ms.
-- What is on two pages is never drawn twice and never fades between them: it goes from where it was to where it is (`components/press/carry.ts`), and what is only on the next page comes once what was only on the last has gone. So Talk, home again, a lesson, and the end of the first run are one move each. Where he ends up behind the edge of something, he comes to it in front of everything and is behind it as he gets there (`data-behind`).
+- What is on two pages is never drawn twice and never fades between them: it goes from where it was to where it is (`components/press/carry.ts`), and what is only on the next page comes once what was only on the last has gone. So Talk, home again, a lesson, and the end of the first run are one move each. A title is one block: where its lines end at the same words on both pages it is moved and scaled, and never set again; where they do not, the old one is gone in the first frame and the new one is there 60ms later. The cover of a game's card grows to be the wall of its room in 320ms, with Games standing behind it (`leaveAt("cover")`, `comeFrom("cover", wall)`). Where he ends up behind the edge of something, he comes to it in front of everything and is behind it as he gets there (`data-behind`).
 - After a recording it is the same from screen to screen: everything on one goes in 170ms but him, and he walks to his place on the next, up from his line to the corner, down to the floor, and up behind the record as it comes (`leaveStep`, `arriveStep` in `components/press/carry.ts`). Never a blank screen between two of ours.
 - Only what was not there a moment ago bounces: `.land`, 215ms. A star, a number, a stripe.
 - On a result each event is a quarter of a second with as long a rest after it. A tap brings everything at once. The key comes up last.

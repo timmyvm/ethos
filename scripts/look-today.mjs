@@ -2,8 +2,9 @@
  * Today in every state it has (components/home/Today.tsx): the record on any day of
  * somebody's life, lit and done and as it is lit, everything that can take the row under it,
  * its sheets, the page before its reads have come and when they do not, the way in over it
- * (`way-in`, and as it lifts), the page as the server sends it, and the way from it to the
- * recorder and home again with time held (`talk-*`, `home-*`: how many ms in).
+ * (`way-in`, and as it lifts), the page as the server sends it, a groove being cut into it
+ * (`cut-*`, on its bench, app/workbench/cut), and the way from it to the recorder and home
+ * again with time held (`talk-*`, `home-*`: how many ms in).
  *
  *   node scripts/look-today.mjs                              all of it, light, 393x852, one sheet of pictures
  *   node scripts/look-today.mjs day12 lessons --theme light,dark
@@ -74,6 +75,15 @@ const lit = (ms) => ({ life: 12, wait: 200, run: async (page) => {
   await page.evaluate((ms) => { for (const a of document.querySelector(".rc").getAnimations({ subtree: true })) { a.pause(); a.currentTime = /^rc-(lights|turns|says|comes)$/.test(a.animationName) ? ms : 1e5; } }, ms);
 } });
 
+/** One made a moment ago, `gone` of the way round under the needle, or on, and held there: the page's own frames stop coming once it has got that far. */
+const cut = (n, gone, deck = "done") => ({ path: `/workbench/cut?wait=1&n=${n}&deck=${deck}`, life: 0, wait: 250, run: async (page) => {
+  await page.evaluate((gone) => {
+    const own = window.requestAnimationFrame.bind(window), t0 = { at: 0 };
+    window.requestAnimationFrame = (fn) => own((t) => { const on = document.querySelector(".rc[data-cuts=goes]"); if (on && !t0.at) t0.at = t; if (on && t - t0.at > 130 + 900 * gone) return; fn(t); });
+  }, gone);
+  await page.locator("[data-again]").click(); await sleep(gone < 1 ? 1500 : 1330);
+} });
+
 const STATES = {
   day0: { life: 0 }, day1: { life: 1 }, day2: { life: 2 }, day3: { life: 3 }, day5: { life: 5 }, day9: { life: 9 }, day12: { life: 12 }, day38: { life: 38 },
   "day45-full": { life: 45 }, day46: { life: 46 }, day82: { life: 82 }, day311: { life: 311 },
@@ -85,6 +95,8 @@ const STATES = {
   "one-more-saves": { life: 5, spoke: "2", also: true, wait: 1200 },
   "done-with-a-record-full": { life: 45, spoke: "now", wait: 1200 }, "done-pressed": { life: 12, spoke: "now", run: async (page) => { const b = await page.locator("button.rc-disc").boundingBox(); await page.mouse.move(b.x + b.width * 0.3, b.y + b.height * 0.7); await page.mouse.down(); await sleep(250); }, wait: 0 },
   "lit-200": lit(200), "lit-480": lit(480), "lit-640": lit(640),
+  "cut-a-third": cut(14, 0.33), "cut-nearly": cut(14, 0.8), "cut-on": cut(14, 9), "cut-on-a-lit-day": cut(3, 0.5, "lit"), "cut-the-last-of-a-record": cut(45, 0.6), "cut-the-first": cut(1, 0.5),
+  "ums-playing": { life: 12, spoke: "now", run: async (page) => { await page.locator(".ums-key").click(); await sleep(500); }, wait: 200 },
   "back-after-a-gap": { life: 12, spoke: "4" },
   swapped: { life: 12, run: async (page) => { await press("[aria-label='Another topic']", 300)(page); } },
   pressed: { life: 12, run: async (page) => { const b = await page.locator("button.rc-disc").boundingBox(); await page.mouse.move(b.x + b.width * 0.3, b.y + b.height * 0.7); await page.mouse.down(); await sleep(250); }, wait: 0 },

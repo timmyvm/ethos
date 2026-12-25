@@ -67,9 +67,6 @@ export function firstAnswers(p: { /** what they picked, as the app repeats it ba
 /** A new best number, as lib/rewards.ts names it. The score says that one itself. */
 export const BEST_ETHOS = "Best Ethos yet";
 
-/** What the camera made of it, on a plan that shows it. */
-export const presenceLine = ({ score, previous }: { score: number; previous: number | null }): string => `Your Presence was ${score}${previous !== null && score > previous ? `, up ${score - previous}` : ""}`;
-
 /* ------------------------------------------------- the end of a lesson */
 
 /** What a lesson's ending reads off one of its three: a stored row, or the one on the screen. */

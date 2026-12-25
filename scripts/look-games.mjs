@@ -42,6 +42,8 @@ const BEATEN_ALL = { ...BEATEN, accuracy: { ...LAST.accuracy, score: 96, coverag
 /* the check of its points never came back */
 const UNCHECKED = { ...TAKEN, accuracy: null };
 const THREE_ROUNDS = [1, 3, 5].map((h) => take(`round-${h}`, { lesson_id: "hostile-take", created_at: ago(h) }));
+/* the day's three scores, used */
+const TODAY = [0.02, 0.04, 0.06].map((h) => take(`today-${h}`, { lesson_id: "topic:t1", ethos_index: 640, created_at: ago(h) }));
 const THREE_STARS = take("three-now", { lesson_id: "f1", stars: 3 });
 
 /* ---- something to upload: `seconds` of a voice that stops for breath ---- */
@@ -108,13 +110,15 @@ const signs = (context) => context.addInitScript((session) => {
 const STATES = [
   ["games", "/games", { rows: [LAST], then: see("648 to beat") }],
   ["games-first", "/games", { then: see("Level 1") }],
+  ["games-two-left", "/games", { rows: TODAY.slice(0, 1), then: see("2 scores left today") }],
+  ["games-stars-only", "/games", { rows: TODAY, then: see("Stars only until midnight") }],
   ["games-premium", "/games", { rows: [LAST], plan: "code", played: true, then: see("Mastered") }],
   ["games-end", "/games", { then: async (p) => { await see("Level 1")(p); await foot(p); } }],
   ["games-pressed", "/games", { then: async (p) => { await see("Level 1")(p); await hold(p, ".boss-face"); }, settle: 0 }],
-  ["games-waiting", "/games", { net: [["**/rest/v1/reps**", "slow"]], then: async (p) => { await awake(p); await press(p, "Demos cuts in"); } }],
+  ["games-waiting", "/games", { net: [["**/rest/v1/reps**", "slow"]], then: async (p) => { await awake(p); await press(p, "I cut in"); } }],
   /* everything a day has, had */
   ["games-spent", "/games", { rows: [LAST, TAKEN, ...THREE_ROUNDS], played: true, then: see("He’s still standing") }],
-  ["games-spent-end", "/games", { rows: [TAKEN, ...THREE_ROUNDS], played: true, then: async (p) => { await see("Free again")(p); await foot(p); } }],
+  ["games-spent-end", "/games", { rows: [TAKEN, ...THREE_ROUNDS], played: true, then: async (p) => { await see("Opens on")(p); await foot(p); } }],
   ["games-beaten", "/games", { rows: [LAST, BEATEN], then: see("You beat him") }],
   ["games-unchecked", "/games", { rows: [LAST, UNCHECKED], then: see("Done this week") }],
   ["games-premium-end", "/games", { plan: "code", played: true, then: async (p) => { await see("Mastered")(p); await foot(p); } }],
@@ -128,17 +132,18 @@ const STATES = [
   ["games-no-levels", "/games", { net: [["**/rest/v1/reps**", "500"]], then: see("levels didn’t load") }],
   ["games-no-plan-end", "/games", { net: [["**/rest/v1/profiles**", "500"]], then: async (p) => { await see("plan didn’t load")(p); await foot(p); } }],
   ["games-offline", "/games", { then: async (p, c) => { await see("Level 1")(p); await c.setOffline(true); } }],
-  ["boss", "/boss", { rows: [LAST], then: see("more than 648") }],
-  ["boss-first", "/boss", { then: see("2 left") }],
+  ["boss", "/boss", { rows: [LAST], then: see("a score over 648") }],
+  ["boss-first", "/boss", { then: see("2 more topics") }],
   ["boss-long", "/boss", { rows: [LAST], plan: "code", then: (p) => picked(p, "cosmic", "The cosmic microwave background") }],
-  ["boss-turning", "/boss", { then: async (p) => { await see("2 left")(p); await sleep(NEW); await p.locator('[aria-label^="Spin"]').click(); await sleep(380); }, settle: 0 }],
+  ["boss-turning", "/boss", { then: async (p) => { await see("2 more topics")(p); await sleep(NEW); await p.locator('[aria-label^="Spin"]').click(); await sleep(380); }, settle: 0 }],
   /* the topic they had is one press away, and costs nothing */
-  ["boss-spun", "/boss", { then: async (p) => { await see("2 left")(p); await sleep(NEW); await p.locator('[aria-label^="Spin"]').click(); await see("Back to El Niño")(p); await see("1 left")(p); } }],
-  ["boss-reading", "/boss", { then: async (p) => { await see("2 left")(p); await press(p, "Start reading"); } }],
+  ["boss-spun", "/boss", { then: async (p) => { await see("2 more topics")(p); await sleep(NEW); await p.locator('[aria-label^="Spin"]').click(); await see("Back to El Niño")(p); await see("1 more topic")(p); } }],
+  ["boss-reading", "/boss", { then: async (p) => { await see("2 more topics")(p); await press(p, "Start reading"); } }],
   ["boss-reading-most", "/boss", { plan: "code", then: async (p) => { await picked(p, "position", "The Global Positioning System"); await press(p, "Start reading"); } }],
-  ["boss-late", "/boss", { fast: true, then: async (p) => { await see("2 left")(p); await press(p, "Start reading"); await p.locator("text=/^0:0[5-9]$/").waitFor(); }, settle: 0 }],
-  ["boss-earned", "/boss", { rows: [THREE_STARS], then: see("3 left") }],
-  ["boss-no-spins", "/boss", { context: spentSpins, then: see("0 left") }],
+  ["boss-late", "/boss", { fast: true, then: async (p) => { await see("2 more topics")(p); await press(p, "Start reading"); await p.locator("text=/^0:0[5-9]$/").waitFor(); }, settle: 0 }],
+  ["boss-earned", "/boss", { rows: [THREE_STARS], then: see("3 more topics") }],
+  ["boss-no-spins", "/boss", { context: spentSpins, then: see("One go a week") }],
+  ["boss-no-check", "/boss", { rows: TODAY, then: see("Read it anyway") }],
   ["boss-no-spins-sold", "/boss", { store: true, context: spentSpins, then: see("Premium") }],
   ["boss-taken", "/boss", { rows: [LAST, TAKEN], then: see("He’s still standing") }],
   ["boss-beaten", "/boss", { rows: [LAST, BEATEN], then: see("You beat him") }],
@@ -152,7 +157,7 @@ const STATES = [
   ["boss-topics-found", "/boss", { plan: "code", then: async (p) => { await lobby(p); await press(p, "Pick a topic"); await p.fill("#boss-search", "internet"); } }],
   ["boss-topics-none", "/boss", { plan: "code", then: async (p) => { await lobby(p); await press(p, "Pick a topic"); await p.fill("#boss-search", "pancakes"); } }],
   ["boss-no-plan", "/boss", { net: [["**/rest/v1/profiles**", "500"]], then: see("plan didn’t load") }],
-  ["boss-offline", "/boss", { then: async (p, c) => { await see("2 left")(p); await c.setOffline(true); } }],
+  ["boss-offline", "/boss", { then: async (p, c) => { await see("2 more topics")(p); await c.setOffline(true); } }],
   ["upload", "/upload", { then: see("Choose a file") }],
   ["upload-listening", "/upload", { context: held, then: async (p) => { await upload(p); await see("Got it")(p); await sleep(900); } }],
   /* and then as the server says it, a stage at a time: their words stand up out of the dots */

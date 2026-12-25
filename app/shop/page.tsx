@@ -1,8 +1,9 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { WEAR, isWear, putOn, useWorn } from "@/components/demos/wear";
 import { Key } from "@/components/press/Key";
-import { Mirror, TURN_MS } from "@/components/shop/Mirror";
+import { Mirror, TURN_MS, lookOf } from "@/components/shop/Mirror";
 import { COIN_MS, Purse } from "@/components/shop/Purse";
 import { Tiles } from "@/components/shop/Tiles";
 import { still } from "@/components/press/still";
@@ -14,10 +15,12 @@ import { balance, type CoinRow } from "@/lib/coins";
 import { syncFreezes } from "@/lib/freeze-sync";
 import { haptic } from "@/lib/haptics";
 import { readFailure, readable } from "@/lib/load";
+import { phoneUser } from "@/lib/phone-session";
 import { deviceChoice } from "@/lib/picture-client";
 import { adoptAccountPose, wearPose } from "@/lib/pose-save";
+import { readPrefs, writePrefs } from "@/lib/prefs";
 import { playSound } from "@/lib/sound";
-import { SHOP, buyFailed, cameFrom, firstUp, gotWords, itemById, keyNow, lineOf, ownedFrom, reasonFor, stands, theirs, timesBought, type ShopItem } from "@/lib/shop";
+import { ALL_OF_IT, ASK_FOR, buyFailed, cameFrom, firstUp, gotWords, inShop, itemById, keyNow, lineOf, newsOf, ownedFrom, reasonFor, sellsFrom, stands, theirs, timesBought, type ShopItem } from "@/lib/shop";
 import { useOnline } from "@/lib/use-online";
 
 /** Two of them on one line where there is room, and never broken in the middle of the first. */
@@ -26,19 +29,33 @@ const sentences = (words: string) => (words.match(/[^.]+\.?/g) ?? []).map((s) =>
 /** a key that has just got them something stays down this long before it offers them another */
 const REST_MS = 1100;
 
+/** The server is asked once a visit whether it has prices for the things to wear, and never by a guest, who has nothing to pay with (lib/shop.ts `ASK_FOR`). The page does not wait for an answer longer than this. */
+const ANSWER_MS = 4000;
+let asking = true;
+async function askWhatSells(): Promise<boolean | null> {
+  const who = phoneUser();
+  if (!asking || !who || who.is_anonymous) return null;
+  asking = false;
+  const answer = spendCoins(ASK_FOR.reason, ASK_FOR.amount).then((r) => r.detail, () => "");
+  const said = sellsFrom(await Promise.race([answer, new Promise<string>((late) => setTimeout(() => late(""), ANSWER_MS))]));
+  asking = said === null;
+  return said;
+}
+
 /**
- * The Shop, and it is a mirror: them, with whatever is pressed under it on. Trying one on
+ * The Shop, and it is a mirror: him, with whatever is pressed under it on. Trying one on
  * costs nothing, so pressing is the point of the page, and the one key under it says the
  * deed and the price, so nothing asks them again. Coins are earned by speaking, one a day,
- * and this is what they are for.
+ * and this is what they are for. What is bought to wear he then has on wherever he is
+ * himself (components/demos/wear), and the same key takes it off again.
  *
  * Nothing here buys a number (lib/shop.test.ts holds it): a day off protects a day and
- * never counts as one, and a pose is a picture. Money buys none of it.
+ * never counts as one, and a hat is a hat. Money buys none of it.
  *
  * A balance is the one number in the app that must never be guessed, because the key is
- * priced against it. Until it is read there are only discs and a key that is down; and
- * where it did not come, everything can still be tried on, the line says so, and the key
- * asks for it again.
+ * priced against it. Until it is read he is in the mirror as he came in, the things are under
+ * it with nothing said of what they cost, and the key is down; and where it did not come,
+ * everything can still be tried on, the line says so, and the key asks for it again.
  */
 export default function ShopPage() {
   const [ledger, setLedger] = useState<CoinRow[] | null>(null);
@@ -56,6 +73,13 @@ export default function ShopPage() {
   /** the last one they got: the mirror goes over for it, and its key rests */
   const [got, setGot] = useState<{ id: string; n: number; resting: boolean } | null>(null);
   const [told, setTold] = useState(false);
+  /** what he has on, on this phone, and whether they have only now taken off the one that is chosen */
+  const wearing = useWorn();
+  const [bare, setBare] = useState(false);
+  /** whether what he can wear is sold yet: null until somebody has said */
+  const [sells, setSells] = useState<boolean | null>(null);
+  /** what is said of a thing that has just become theirs, in place of its own line */
+  const [news, setNews] = useState<string | null>(null);
   const online = useOnline();
 
   /** Which read is the latest: one that was asked for before they got something would put back what it cost. */
@@ -83,24 +107,41 @@ export default function ShopPage() {
     setWorn(deviceChoice());
     fetchProfile().then((p) => { if (p) setWorn(adoptAccountPose(p.equipped_pose)); }).catch(() => {});
     void load();
+    /* It opens on what the server said last time, and a yes is for good: a price is never taken out. Nobody to ask, or no answer, is what the Shop has always had. */
+    const before = readPrefs().wearSold;
+    setSells(before);
+    if (before) return;
+    void askWhatSells().then((said) => { if (said !== null && said !== before) writePrefs({ wearSold: said }); setSells(said ?? before ?? false); });
   }, [load]);
 
   const coins = ledger && balance(ledger);
-  const has = ledger && { coins: balance(ledger), owned: ownedFrom(ledger), held, worn };
+  const has = ledger && { coins: balance(ledger), owned: ownedFrom(ledger), held, worn, on: wearing };
+  /* somebody who has one has been sold one, whoever did not answer */
+  const some = wearing.length > 0 || (!!has && [...has.owned.ids].some(isWear));
+  const things = useMemo(() => (sells === null && !failed && !some ? null : inShop(!!sells || some)), [sells, failed, some]);
   /* What is on as it opens, once there is something to choose by: the one that was pressed on the way here (components/picture/PictureChoices.tsx), or what their coins are for. */
-  const known = !!has || failed;
+  const known = !!things && (!!has || failed);
   useEffect(() => {
-    if (!known || on) return;
-    const asked = itemById(new URLSearchParams(window.location.search).get("try") ?? "");
-    const first = asked ?? (has ? firstUp(has) : (itemById(worn ?? "") ?? SHOP[0]));
-    setOn(first);
-    setSeen(first);
+    if (!known || on || !things) return;
+    const asked = new URLSearchParams(window.location.search).get("try");
+    setOn(has ? firstUp(has, asked, things) : (things.find((i) => i.id === asked) ?? itemById(worn ?? "") ?? things[0]));
+    if (has && things.every((i) => i.kind === "utility" || theirs(i, has))) setNews(ALL_OF_IT);
   });
+  const look = useMemo(() => lookOf(on, wearing, bare), [on, wearing, bare]);
 
   const tryOn = (item: ShopItem) => {
-    if (item === on || busy) return;
+    if (busy || (item === on && !bare)) return;
     setWrong(null);
+    setNews(null);
+    setBare(false);
     setOn(item);
+  };
+  /** Putting a thing on him and taking it off costs nothing, and is on this phone at once: there is nobody to tell. */
+  const dress = (item: ShopItem, off: boolean) => {
+    if (!isWear(item.id)) return;
+    putOn(WEAR[item.id].place, off ? null : item.id);
+    setNews(null);
+    setBare(off);
   };
 
   /** Which choice is the latest, so an older save's failure stays quiet. */
@@ -150,16 +191,18 @@ export default function ShopPage() {
     }
     /* The coins go down one at a time and the mirror goes over as the last of them do. What the server has made of it is read once it has: read before, a day off was in its place before it was paid for, and then there were two. */
     const wait = still() ? 0 : Math.max(0, item.price * COIN_MS - TURN_MS);
+    const said = has && newsOf(item, has);
     asked.current++;
     setPaying(item.id);
     setLedger((rows) => [...(rows ?? []), { id: `here-${Date.now()}`, kind: "spent", amount: item.price, reason: reasonFor(item), earned_on: null, created_at: new Date().toISOString() }]);
     window.setTimeout(() => {
       setPaying(null);
       setGot((g) => ({ id: item.id, n: (g?.n ?? 0) + 1, resting: true }));
-      /* A picture you have to go and put on reads as one that did not work, so it goes on. A day off waits until it is needed. */
-      if (item.kind === "cosmetic") wear(item.id);
+      /* A thing you have to go and put on reads as one that did not work, so it goes on. A day off waits until it is needed. */
+      if (item.kind === "wear") dress(item, false);
+      else if (item.kind === "cosmetic") wear(item.id);
       else setHeld((n) => (n === null ? null : n + 1));
-      window.setTimeout(() => { haptic("purchaseDone"); playSound("ding"); setBusy(false); void load(true); }, still() ? 0 : TURN_MS);
+      window.setTimeout(() => { haptic("purchaseDone"); playSound("ding"); setNews(said); setBusy(false); void load(true); }, still() ? 0 : TURN_MS);
       window.setTimeout(() => setGot((g) => g && { ...g, resting: false }), TURN_MS + REST_MS);
     }, wait);
   }
@@ -168,30 +211,37 @@ export default function ShopPage() {
   const at = has && seen ? stands(seen, has) : null;
   const again = failed ? () => { setBusy(true); void load().finally(() => setBusy(false)); } : wrong?.again;
   const resting = !!got?.resting && got.id === seen?.id;
-  const { says, down } = keyNow({ at, online, busy, again: !!again, resting });
+  const { says, down } = keyNow({ at, online, busy, again: !!again, resting, pair: seen?.pair });
   const mine = (item: ShopItem) => !!has && item.id !== paying && theirs(item, has);
   const press = () => {
     if (again) return again();
     if (!seen || !at || resting) return;
     if (at.does === "buy") void buy(seen);
-    if (at.does === "wear") wear(seen.id);
+    else if (seen.kind === "wear") dress(seen, at.does === "off");
+    else if (at.does === "wear") wear(seen.id);
   };
   /* While they are going down it still says where these came from, and not that they are spent. */
   const from = useRef("");
   if (ledger && !busy) from.current = cameFrom(ledger);
   const line = failed ? `${readFailure("Your coins").title}. They’re safe.` : wrong?.says;
+  const under = line ?? news ?? (seen ? lineOf(seen, held) : "");
   return (
-    <main className="shop">
+    <main className="shop" data-few={things && things.length <= 4 ? "" : undefined}>
       <ScreenHeader title="Shop" back={{ href: "/you", label: "You" }} trailing={<Purse coins={coins} failed={failed} open={told} onPress={() => setTold((t) => !t)} />} subtitle={told && ledger ? from.current : "One coin for each day you speak."} />
       <p role="status" className="sr-only">{got ? gotWords(itemById(got.id)!, held) : ""}</p>
-      <div className="mirror-room">
-        <Mirror item={on} mine={mine} held={held} turns={got?.n ?? 0} onSwap={setSeen} />
-        <h2 className="mirror-name">{seen?.name ?? "\u00a0"}</h2>
-        <p className="mirror-line" role={line ? "alert" : undefined} data-wrong={line ? "" : undefined}>{sentences(line ?? (seen ? lineOf(seen, held) : "")).map((said, i) => <Fragment key={i}>{i ? " " : ""}<span className="inline-block">{said}</span></Fragment>)}</p>
+      {/* The mirror, what is in it and the key stay where they are, and the things go by between them where there is not room for all of it. */}
+      <div className="shop-try">
+        <div className="mirror-room">
+          <Mirror look={look} mine={mine} held={held} turns={got?.n ?? 0} onSwap={setSeen} />
+          <h2 className="mirror-name">{seen?.name ?? "\u00a0"}</h2>
+          <p className="mirror-line" role={line ? "alert" : undefined} data-wrong={line ? "" : undefined} data-news={!line && news ? "" : undefined}>{sentences(under).map((said, i) => <Fragment key={i}>{i ? " " : ""}<span className="inline-block">{said}</span></Fragment>)}</p>
+        </div>
+        {things ? <Tiles things={things} on={known ? on : null} mine={mine} just={got?.id ?? null} onTry={tryOn} /> : null}
+        <div className="shop-key">
+          {/* What it has just done is said on it in green, and it is down until it can do something else. */}
+          <Key tone={resting && !busy ? "good" : at?.does === "off" && !busy ? "plain" : "go"} data-held={resting && !busy ? "" : undefined} busy={busy} disabled={down && !busy && !resting} wants={says} onClick={press} felt={at?.does === "wear" || at?.does === "off" ? "toggle" : undefined}>{says}</Key>
+        </div>
       </div>
-      <Tiles on={on} mine={mine} just={got?.id ?? null} onTry={tryOn} />
-      {/* What it has just done is said on it in green, and it is down until it can do something else. */}
-      <Key tone={resting && !busy ? "good" : "go"} data-held={resting && !busy ? "" : undefined} busy={busy} disabled={down && !busy && !resting} wants={says} onClick={press} felt={at?.does === "wear" ? "toggle" : undefined}>{says}</Key>
     </main>
   );
 }

@@ -44,9 +44,9 @@ beforeEach(() => {
 afterEach(() => vi.unstubAllGlobals());
 
 const PEOPLE = [
-  ["someone under 18", { ageBand: "u18" }, "school"],
+  ["someone under 18", { ageBand: "u18", goal: "present" }, "school"],
   ["someone who never gave an age", { ageBand: null }, "school"],
-  ["a grown-up", { ageBand: "18_24" }, "all"],
+  ["a grown-up", { ageBand: "18_24", goal: "feet" }, "all"],
   ["somebody at work", { ageBand: null, context: "work" }, "work"],
 ] as const;
 
@@ -62,12 +62,12 @@ describe("what the record, the command menu and the reminder open", () => {
       for (let d = 0; d < 100; d++) {
         const now = new Date(2026, 10, 1 + d, 9);
         const life = lifeOf(rows, { focus: focusOf(answers.pains), weakest: weakestOf(rows) });
-        const { talk, href: record } = talkNow(life.next, rows, now, { pool });
+        const { talk, href: record } = talkNow(life.next, rows, now, { pool, goal: answers.goal });
         if (rows.length) {
           visit.spine = rows;
           visit.rows = rows;
           const menu = todayHrefHere(now);
-          const reminder = todayHrefOn(rows, now, now.getTimezoneOffset(), { pool: poolForRow(account), focus: focusOf(answers.pains), weakest: weakestOf(rows) });
+          const reminder = todayHrefOn(rows, now, now.getTimezoneOffset(), { pool: poolForRow(account), focus: focusOf(answers.pains), goal: answers.goal, weakest: weakestOf(rows) });
           expect([d, menu, reminder]).toEqual([d, record, record]);
         }
         if (pool === "school") expect([d, NOT_SCHOOL.has(talk.topic.id)]).toEqual([d, false]);

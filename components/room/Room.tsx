@@ -30,6 +30,7 @@ import { flushSync } from "react-dom";
 import { Demos } from "@/components/demos/Demos";
 import { MicBlocked, useMicBlock, type MicBlock } from "@/components/PermissionHelp";
 import { Bubble } from "@/components/press/Bubble";
+import { comeFrom } from "@/components/press/carry";
 import { Flow, FlowBar, Foot } from "@/components/press/Flow";
 import { Key } from "@/components/press/Key";
 import { Line as VoiceLine, SLOTS } from "@/components/press/Line";
@@ -38,9 +39,10 @@ import { setAudioSession } from "@/lib/audio-session";
 import { closeIntroSound, unlockIntroSound } from "@/lib/intro-sound";
 import { isNativeApp } from "@/lib/native";
 import { askMic, askMotion, openMic, whenVisible, type Ask } from "@/lib/room-media";
-import { INTERVIEW, ROOM_COPY, ruleOf, saysNow, type RoomBeat, type RoomMood } from "@/lib/room-script";
+import { Under } from "@/components/result/Under";
+import { INTERVIEW, ROOM_COPY, keptHim, ruleOf, saysNow, type RoomBeat, type RoomMood } from "@/lib/room-script";
 import { createPopper, type Popper } from "@/lib/room-sound";
-import { createVoiceGate, roomVerdict, type LevelSample, type TurnTrace } from "@/lib/room-verdict";
+import { createVoiceGate, roomTimes, roomVerdict, type LevelSample, type TurnTrace } from "@/lib/room-verdict";
 import { stepFor } from "@/lib/talk";
 import { holdFor, planStream, playStream, type StreamPlan } from "@/lib/text-stream";
 import { todayHrefHere } from "@/lib/today-here";
@@ -88,6 +90,8 @@ export function Room() {
   const [store] = useState(createTiltStore);
   const frame = useRef<HTMLDivElement>(null);
   const recentre = useRoomTilt(store, frame, reduced);
+  /* The card they pressed is the wall of his office: it grows to be the picture of it, he is in it when it is there, and only then is anything said (app/globals.css). */
+  useLayoutEffect(() => comeFrom("cover", frame.current), []);
 
   const [stage, setStage] = useState<Stage>("door");
   const [doorGoing, setDoorGoing] = useState(false);
@@ -102,7 +106,7 @@ export function Room() {
   const [mic, setMic] = useState<Ask | "asking" | null>(null);
   const [said, setSaid] = useState("");
   /** What Demos has to say, and how much of it he has got to. */
-  const [demos, setDemos] = useState<{ lines: readonly string[]; upTo: number }>({ lines: [], upTo: 0 });
+  const [demos, setDemos] = useState<{ lines: readonly string[]; upTo: number; /** how long they kept him, once he has said the rest */ fact: string | null; froze: boolean }>({ lines: [], upTo: 0, fact: null, froze: false });
   const [talking, setTalking] = useState(false);
   const [ready, setReady] = useState(false);
   /** the phone said no, or has none */
@@ -378,8 +382,9 @@ export function Room() {
 
     /* Demos steps up. What he will say is known before he says it, so its
        room is held from the first frame and nothing moves as he talks. */
-    const lines = [spoke ? script.verdict[roomVerdict(traces)] : script.silent, ...script.after];
-    setDemos({ lines, upTo: 0 });
+    const times = roomTimes(traces), fact = keptHim(times), froze = times.froze;
+    const lines = froze ? [script.froze] : [script.verdict[roomVerdict(traces)], ...script.after];
+    setDemos({ lines, upTo: 0, fact, froze });
     setBeat("demos");
     setWho(null);
     setStage("ending");
@@ -387,13 +392,16 @@ export function Room() {
     for (let k = 0; k < lines.length; k++) {
       await whenVisible(document, signal);
       if (signal.aborted) return;
-      setDemos({ lines, upTo: k + 1 });
+      setDemos({ lines, upTo: k + 1, fact, froze });
       setSaid(lines[k]);
       /* the way on is up from his first word: whoever reads faster than he talks goes */
       setReady(true);
       const n = lines[k].split(/\s+/).length;
       await sleep((reduced ? 0 : stepFor(n) * n) + (k < lines.length - 1 ? holdFor(lines[k]) : 260), signal);
     }
+    if (signal.aborted || !fact) return;
+    setDemos({ lines, upTo: lines.length + 1, fact, froze });
+    setSaid(fact);
   };
 
   /**
@@ -483,6 +491,7 @@ export function Room() {
     return () => window.clearTimeout(t);
   }, [turn]);
 
+  const talk = () => { setOn(true); leave(todayHrefHere()); };
   const door = stage === "door";
   if (blocked) return (
     <Flow><MicBlocked {...blocked} onAgain={() => void tryMic()} onLeave={() => leave()} leaveLabel={ROOM_COPY.out} /></Flow>
@@ -540,10 +549,13 @@ export function Room() {
             {demos.lines.map((line, k) => (k < demos.upTo
               ? <Bubble key={line} told bare say={line} from={40} onTalk={setTalking} />
               : <div key={line} className="bub" data-bare="" aria-hidden="true" style={{ visibility: "hidden" }}><span className="said">{line}</span></div>))}
+            {/* its room is there from the start as well */}
+            {demos.fact ? <p className={demos.upTo > demos.lines.length ? "room-fact rise" : "room-fact"} style={{ visibility: demos.upTo > demos.lines.length ? undefined : "hidden" }}>{demos.fact}</p> : null}
           </div>
+          {/* whoever froze has one thing to do, and it is that again; everybody else is told what the next one is for */}
           <div className="flex flex-col" style={{ gap: 8, marginTop: "min(22px, 2.6cqh)" }}>
-            <Key ref={onKey} disabled={!ready || leaving} data-held={on ? "" : undefined} onClick={() => { setOn(true); leave(todayHrefHere()); }}>{ROOM_COPY.talk}</Key>
-            <Key tone="quiet" disabled={!ready || leaving} onClick={enter}>{ROOM_COPY.again}</Key>
+            <Key ref={onKey} disabled={!ready || leaving} data-held={on ? "" : undefined} onClick={demos.froze ? enter : talk}>{demos.froze ? ROOM_COPY.again : ROOM_COPY.talk}</Key>
+            <Under><Key tone="plain" size="s" disabled={!ready || leaving} onClick={demos.froze ? talk : enter}>{demos.froze ? ROOM_COPY.talk : ROOM_COPY.again}</Key></Under>
           </div>
         </div>
       ) : null}

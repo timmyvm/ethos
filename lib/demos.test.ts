@@ -5,7 +5,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { Demos } from "@/components/demos/Demos";
 import { OnKey } from "@/components/demos/OnKey";
-import { DEMOS_POSES, cropBox, demosLayers, demosSvg, type DemosPose } from "@/components/demos/rig";
+import { DEMOS_POSES, LEANS, PEEKS, cropBox, demosLayers, demosSvg, type DemosPose } from "@/components/demos/rig";
+import { WEAR, dressed, type WearId } from "@/components/demos/wear/things";
 import { KeyLink } from "@/components/press/Key";
 
 /*
@@ -35,9 +36,38 @@ describe("every pose", () => {
       expect(svg).toContain("M200 46C278 46 332 92 339 158".replace("M200 46C", "M200 46 C"));
       for (const c of ["#EC6438", "#FFF3E3", "#FBCFA2", "#2A1310"]) expect(svg, c).toContain(c);
       expect(count(svg, /data-rest=""/g)).toBe(1);
-      expect(count(svg, /class="d-mouth"/g)).toBe(5);
+      /* five, and one more for the only one who shouts */
+      expect(count(svg, /class="d-mouth"/g)).toBe(pose === "bargesin" ? 6 : 5);
     });
   }
+
+  it("only changes his eyes where that is all that changes: across the table and in the glass", () => {
+    const body = (pose: DemosPose) => { const { back, up } = demosLayers(pose, "t"); return (back + up.split('class="d-head"')[0]).replace(/(id="|url\(#)\w+/g, "$1"); };
+    expect(body("attable")).toBe(body("attablelistens"));
+    expect(body("buried")).toBe(body("buriedlooks"));
+    expect(readFileSync("components/demos/Demos.tsx", "utf8")).toMatch(/attable: "attablelistens", attablelistens: "attable", buried: "buriedlooks", buriedlooks: "buried"/);
+  });
+
+  it("goes on down behind a thing he leans on, and has no feet there to be seen between two keys", () => {
+    for (const pose of ["leaning", "attable", "attablelistens"] as const) {
+      const { legs, up } = demosLayers(pose, "t");
+      expect(legs, pose).toBe("");
+      /* two keys 96 tall on the smallest phone there is are 210 of his own, and he is behind all of it */
+      expect(up, pose).toMatch(/V(9|1\d)\d\dH163/);
+    }
+    /* and what he leans on says how far that is seen */
+    expect(readFileSync("components/demos/demos.css", "utf8")).toMatch(/\[data-pose="leaning"\] :is\(\.d-up, \.d-one\) \{ clip-path: inset\(-60% -60% calc\(23\.555% - var\(--leans-on, 100px\)\) -60%\)/);
+    expect(((450 - LEANS.edge) / 450) * 100).toBeCloseTo(23.555, 2);
+  });
+
+  it("looks round the edge of a door, all of him behind it but his fingers", () => {
+    const { back, legs, up, over } = demosLayers("roundthedoor", "t");
+    expect(back).toBe("");
+    expect(legs + up).not.toBe("");
+    expect(count(over, /<rect /g)).toBe(8);
+    expect(((412 - PEEKS.edge) / 420) * 100).toBeCloseTo(41.9, 1);
+    expect(readFileSync("components/demos/demos.css", "utf8")).toContain("inset(-60% var(--peeks, 41.9%) -60% -60%)");
+  });
 
   it("has the ones the app asks for", () => {
     for (const pose of ["speak", "clock", "listen", "count", "celebrate", "hello", "think", "focused", "pleased", "asleep", "mic"] as DemosPose[]) expect(DEMOS_POSES).toContain(pose);
@@ -74,14 +104,49 @@ describe("how much of him", () => {
     for (const pose of DEMOS_POSES) {
       const [, , w, h] = cropBox(pose, "bust").split(" ").map(Number);
       expect(w, pose).toBe(h);
-      const { back, legs, up, over } = demosLayers(pose, "t", undefined, "head");
+      const { back, legs, up, over } = demosLayers(pose, "t", { crop: "head" });
       expect([back, legs, over]).toEqual(["", "", ""]);
       expect(up).not.toMatch(/d-body|d-arm/);
     }
   });
-  it("wears no tail where the screen draws it, and a stripe for every day where it does not", () => {
+  it("has his own tail, and none where the page draws it with the days on it (components/demos/tail.ts)", () => {
+    expect(demosSvg("neutral", "t")).toContain("d-tail");
     expect(demosSvg("neutral", "t", -1)).not.toContain("d-tail");
-    expect(count(demosSvg("proud", "t", 5), /fill="#FFC21A"/g)).toBe(5);
+    expect(demosSvg("neutral", "t")).not.toContain("#FFC21A");
+  });
+});
+
+describe("what he has on", () => {
+  const all = (pose: DemosPose, ids: readonly WearId[]) => { const { back, legs, up, over } = demosLayers(pose, "t", { on: dressed(ids) }); return back + legs + up + over; };
+  const things = (Object.keys(WEAR) as WearId[]).filter((id) => WEAR[id].place !== "record");
+
+  it("is on him in every pose, each thing whole and once, and never a second pair of headphones", () => {
+    for (const pose of DEMOS_POSES) for (const id of things) {
+      const svg = all(pose, [id]);
+      const { place, on, round } = WEAR[id];
+      const phones = demosSvg(pose, "t").includes("M70 150 C60 10 340 10 330 150");
+      const curled = pose === "asleep" || pose === "snoozing";
+      const drawn = place === "ears" ? (phones ? on : curled ? "" : round!) : (place === "neck" && curled) || (place === "head" && pose === "build") ? "" : on;
+      if (drawn) expect(svg.split(drawn), `${pose} ${id}`).toHaveLength(2);
+      else expect(svg, `${pose} ${id}`).not.toContain(on);
+      if (place === "ears") expect(svg, `${pose}`).not.toContain("M70 150 C60 10 340 10 330 150");
+    }
+  });
+  it("goes on in the order it is put on: a tie under his chin, glasses over his eyes and under a hat, and a paw over all of it", () => {
+    const svg = all("clock", ["wear_bowtie", "wear_moustache", "wear_glasses", "wear_hat"]);
+    const at = (id: WearId) => svg.indexOf(WEAR[id].on);
+    const order = [svg.indexOf('class="d-body"'), at("wear_bowtie"), svg.indexOf('class="d-head"'), at("wear_moustache"), at("wear_glasses"), at("wear_hat"), svg.indexOf('class="d-hand"')];
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+    expect(Math.min(...order)).toBeGreaterThan(-1);
+  });
+  it("is on him wherever he is himself, and never on a coin, on an icon, or where he is `bare`", () => {
+    const html_ = (props: Parameters<typeof Demos>[0]) => html(createElement(Demos, { wears: ["wear_hat"], ...props }));
+    expect(html_({})).toContain(WEAR.wear_hat.on);
+    for (const props of [{ bare: true }, { crop: "bust" as const }, { crop: "head" as const }, { line: 0.02 }]) expect(html_(props), JSON.stringify(props)).not.toContain(WEAR.wear_hat.on);
+  });
+  it("has the lead of the pair he has on", () => {
+    expect(all("unplugged", [])).toContain('class="d-lead" d="M60 176C46 300 88 402 196 402C262 402 296 388 312 360" fill="none" stroke="#1C49C4"');
+    expect(all("unplugged", ["wear_phones"])).toContain(`stroke="${WEAR.wear_phones.lead}"`);
   });
 });
 

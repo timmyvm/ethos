@@ -111,7 +111,7 @@ describe("one recording's pauses between sentences (#495)", () => {
 
   it("a Hostile opening is a row that says how long it was, and its numbers are on its own page (#541)", () => {
     expect(openingLine(44)).toBe("0:44, in your Log");
-    for (const file of ["app/hostile/page.tsx", "components/hostile/Notes.tsx", "lib/hostile-view.ts"]) expect(readFileSync(file, "utf8"), file).not.toMatch(/"WPM"|"Held pauses"|\/min`|≥0\.8s/);
+    for (const file of ["app/hostile/page.tsx", "components/hostile/Rows.tsx", "lib/hostile-view.ts"]) expect(readFileSync(file, "utf8"), file).not.toMatch(/"WPM"|"Held pauses"|\/min`|≥0\.8s/);
   });
 });
 

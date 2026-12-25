@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import { SPRING, project, rubberband } from "./spring";
 import {
   MOMENTUM_REST_PX_S,
+  EDGE_GIVE_PX,
   SCROLL_DECELERATION,
   SHEET_SLOP_PX,
   edgeFromPast,
@@ -280,9 +281,16 @@ describe("Overlay drives a swipe on scrolled content through the hand-off", () =
   it("clears the panel's transform only after a spring home that landed", () => {
     expect(src).toMatch(/\.then\(\(landed\) =>/);
   });
-  it("bounces a glide that meets an edge with speed, and shows a finger's run past the end with resistance", () => {
+  /* "I got thrown out every single time I wanted to go back up to my words" (25 Dec) */
+  it("ends a pull that began with the content scrolled at its top, and only a pull that began with nothing scrolled moves the sheet", () => {
+    expect(src).toMatch(/under: scrolled\s*\? \{ el: scrolled, stays: true,/);
+    expect(src).toMatch(/el: d\.scroller,\s*stays: false,/);
+    expect(src).toMatch(/translateY\(\$\{under\.stays \? 0 : under\.at\.sheet\}px\)/);
+    expect(src).toMatch(/handOffEnd\(\{ at: under\.at, stays: under\.stays,/);
+  });
+  it("bounces a glide that meets an edge with speed, and shows a finger's run past either of them with resistance", () => {
     expect(src).toMatch(/settleEdge\(content, impact < 0 \? 1 : -1/);
-    expect(src).toMatch(/showEdge\(content, -edgeFromPast\(past/);
+    expect(src).toMatch(/showEdge\(content, Math\.sign\(now\) \* edgeFromPast\(Math\.abs\(now\), 0\)\.offset\)/);
     expect(src).toMatch(/edgeSpring\(offset, velocity, now - t0\)/);
   });
 });
@@ -675,6 +683,11 @@ describe("handOffEnd", () => {
     expect(handOffEnd({ at: { scroll: 150, sheet: 0, past: 30 }, velocity: -400, height, screen, fingerY: 200 })).toBe("back");
     expect(handOffEnd({ at: { scroll: 150, sheet: 0, past: 30 }, velocity: 400, height, screen, fingerY: 200 })).toBe("back");
   });
+
+  it("never closes on a pull that began with the content scrolled, however hard or far it went", () => {
+    for (const sheet of [1, 120, 600]) for (const velocity of [0, 800, 4000, -500]) expect(handOffEnd({ at: { scroll: 0, sheet }, stays: true, velocity, height, screen, fingerY: 640 })).toBe("back");
+    expect(handOffEnd({ at: { scroll: 40, sheet: 0 }, stays: true, velocity: 900, height, screen, fingerY: 560 })).toBe("glide");
+  });
 });
 
 /*
@@ -691,12 +704,12 @@ describe("edgeSpring", () => {
 
   it("carries a glide's speed past the edge and back, peaking where the spring says", () => {
     const peakMs = 1000 / w0;
-    const peak = edgeSpring(0, 800, peakMs);
-    expect(peak.offset).toBeCloseTo(800 / (Math.E * w0), 6);
+    const peak = edgeSpring(0, 400, peakMs);
+    expect(peak.offset).toBeCloseTo(400 / (Math.E * w0), 6);
     expect(Math.abs(peak.velocity)).toBeLessThan(1e-6);
-    // About 16px at 800px/s, 41px at the fastest it takes.
-    expect(peak.offset).toBeGreaterThan(14);
-    expect(peak.offset).toBeLessThan(18);
+    // About 8px at 400px/s.
+    expect(peak.offset).toBeGreaterThan(7);
+    expect(peak.offset).toBeLessThan(9);
     expect(peak.done).toBe(false);
   });
 
@@ -713,9 +726,9 @@ describe("edgeSpring", () => {
   });
 
   it("starts at the speed it was handed, with no jump", () => {
-    const start = edgeSpring(0, 900, 0);
+    const start = edgeSpring(0, 500, 0);
     expect(start.offset).toBe(0);
-    expect(start.velocity).toBeCloseTo(900, 6);
+    expect(start.velocity).toBeCloseTo(500, 6);
     const pulled = edgeSpring(24, 0, 0);
     expect(pulled.offset).toBe(24);
   });
@@ -731,27 +744,30 @@ describe("edgeSpring", () => {
     expect(last).toBe(0);
   });
 
-  it("takes at most the speed of a hard flick, so a bounce stays small", () => {
-    expect(edgeSpring(0, 20000, 1000 / w0).offset).toBeCloseTo(edgeSpring(0, 2000, 1000 / w0).offset, 6);
+  it("gives 12 at the most, however hard it was thrown", () => {
+    expect(EDGE_GIVE_PX).toBe(12);
+    for (const thrown of [600, 2000, 20000]) for (let ms = 0; ms < 600; ms += 4) expect(edgeSpring(0, thrown, ms).offset).toBeLessThanOrEqual(12 + 1e-9);
+    expect(edgeSpring(0, 2000, 1000 / w0).offset).toBeCloseTo(12, 6);
   });
 });
 
 describe("edgeFromPast", () => {
   it("shows a finger's run past the end with resistance, and carries its speed in", () => {
-    const h = 300;
-    const shown = edgeFromPast(40, -500, h);
-    expect(shown.offset).toBeCloseTo(rubberband(40, h), 6);
-    // Still going up (the finger's -500px/s), further past the end, at the band's give there.
-    const give = rubberband(40.5, h) - rubberband(39.5, h);
+    const shown = edgeFromPast(40, 500);
+    expect(shown.offset).toBeCloseTo(rubberband(40, 12), 6);
+    // Still going, further past, at the band's give there.
+    const give = rubberband(40.5, 12) - rubberband(39.5, 12);
     expect(shown.velocity).toBeCloseTo(500 * give, 1);
-    // Coming back down when it let go: back toward the end.
-    expect(edgeFromPast(40, 500, h).velocity).toBeLessThan(0);
-    expect(edgeFromPast(0, -500, h)).toEqual({ offset: 0, velocity: 0 });
+    // On its way back when it let go.
+    expect(edgeFromPast(40, -500).velocity).toBeLessThan(0);
+    expect(edgeFromPast(0, 500)).toEqual({ offset: 0, velocity: 0 });
+    // And never 12, however far.
+    expect(edgeFromPast(5000, 0).offset).toBeLessThan(12);
   });
 
   it("reads back the run a shown offset stands for, so a finger that catches it moves nothing", () => {
-    for (const past of [0, 3, 40, 180, 900]) expect(pastFromEdge(edgeFromPast(past, 0, 300).offset, 300)).toBeCloseTo(past, 6);
-    expect(pastFromEdge(0, 300)).toBe(0);
+    for (const past of [0, 3, 40, 180, 900]) expect(pastFromEdge(edgeFromPast(past, 0).offset)).toBeCloseTo(past, 6);
+    expect(pastFromEdge(0)).toBe(0);
   });
 });
 

@@ -95,7 +95,8 @@ const analyze = {
       confidence: dim(66, '"you do the small version every day"'),
     },
   },
-  ethosIndex: 612, previousIndex: null, repId: "rep-1", scorable: true,
+  /* the badge for 700: only a recording that won something has a page about the record it goes on (lib/groove-note.ts) */
+  ethosIndex: 712, previousIndex: null, repId: "rep-1", scorable: true,
   pauseHeadline: "3 pauses between sentences.",
   accuracy: null, mode: "daily", mods: [], xpMultiplier: 1, captureMode: "voice",
   delivery: null, deliveryMoments: [], previousPresence: null,
@@ -104,7 +105,7 @@ const analyze = {
 const repRow = {
   id: "rep-1", lesson_id: "f1", created_at: new Date().toISOString(), duration_s: 62, transcript: analyze.transcript,
   wpm: 145, filler_count: 4, fillers: analyze.metrics.fillers, pauses: analyze.metrics.pauses, stars: 2,
-  focus: analyze.coach.focus, strength: analyze.coach.strength, supply: analyze.coach.supply, ethos_index: 612, audio_path: null,
+  focus: analyze.coach.focus, strength: analyze.coach.strength, supply: analyze.coach.supply, ethos_index: 712, audio_path: null,
   dimensions: { tier1: analyze.tier1, anchors: analyze.anchors, tier2: analyze.coach.dimensions },
   mode: "daily", mods: [], xp_multiplier: 1, boss_topic_id: null, accuracy: null, capture_mode: "voice",
   delivery_metrics: null, presence_score: null, delivery_moments: null,
@@ -352,23 +353,23 @@ ok("their words are still there when he goes through them, and each um is caught
 /* as long as three places take to stop (lib/score-show.ts reelMs), less a frame or two of a slow machine */
 ok("nothing is said about the number until it has stopped", t.against - t.number >= 380, `${t.against - t.number}ms after it`);
 const number = await page.$eval("main [data-glance-score] .reel .sr-only", (el) => el.textContent);
-ok("the number is the recording's", number === "612", number);
+ok("the number is the recording's", number === "712", number);
 /* #480: nothing rises over the score. */
 const over = await page.$$eval('[role="dialog"]', (els) => els.length);
 ok("nothing rises over the score", over === 0, `${over} dialog(s)`);
-/* Every number is behind it: a sheet like any other, and Escape goes back to the key that opened it. */
+/* What made it is behind it: a sheet like any other, and Escape goes back to the key that opened it. */
 await page.locator("main [data-glance-door]").click();
-const SHEET = '[role="dialog"][aria-label="Every number"]';
+const SHEET = '[role="dialog"]:has([data-look="every-number"])';
 await page.waitForSelector(SHEET, { timeout: 5000 });
 a = await anim(page, `${SHEET} > .sheet-panel`);
-ok("Every number rises on the sheet spring", a.name === "sheet-in", a.name);
+ok("what made it rises on the sheet spring", a.name === "sheet-in", a.name);
 await sleep(900);
 await page.screenshot({ path: OUT + "every-number.png" });
 await page.keyboard.press("Escape");
 await page.waitForSelector(SHEET, { state: "detached", timeout: 2000 });
 const onDoor = await page.evaluate(() => !!document.activeElement?.matches("[data-glance-door]"));
 ok("Escape closes the sheet and hands focus back to the key", onDoor);
-/* What he heard, on the way out one more stripe and at most one thing asked, and then the record, which is Today's and so the last of it (lib/result-steps.ts HOME). The orange key goes on, but where it is another recording the quiet one does. */
+/* What he heard, on the way out one more stripe and at most one thing asked, and then, since it won something, the record, which is Today's and so the last of it (lib/result-steps.ts HOME). The orange key goes on, but where it is another recording the quiet one does. */
 const onTo = async (want) => {
   for (let i = 0; i < 6 && ![want, null].includes(await step()); i++) {
     await wayOn();

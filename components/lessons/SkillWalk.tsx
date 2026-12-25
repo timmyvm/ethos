@@ -31,15 +31,13 @@ import { haptic } from "@/lib/haptics";
 import { playPick, unlockIntroSound } from "@/lib/intro-sound";
 import { skillOf } from "@/lib/life";
 import { poolHere } from "@/lib/pool";
-import { CTA, SKILL_STEPS, hisWay, lastTime, saysOf, talkFrom, type SkillStep } from "@/lib/skill-walk";
+import { CTA, SKILL_STEPS, answerTo, hisWay, lastTime, saysOf, talkFrom, type SkillStep } from "@/lib/skill-walk";
 import { playSound } from "@/lib/sound";
 import { curly } from "@/lib/typeset";
 import { SkillAfter } from "./SkillAfter";
 import { BETTER, CALLED, TwoWays } from "./TwoWays";
 import { useSaid } from "./useSaid";
 
-/** when his question is over and he can begin on the first of the two: his walk across, and his words */
-const SHOWS_MS = 1750;
 /** from their answer to the key: which they pressed is seen first */
 const SEEN_MS = 400;
 
@@ -78,11 +76,12 @@ export function SkillWalk({ skill }: { skill: TraitId }) {
       document.querySelector(".skill-walk .walk-bar > .line")?.classList.add("walk-line");
       crossTo("/rep");
     }
-    router.push(talkFrom(skill, { life, filed: spine ?? [], pool: poolHere(), way: after || asked ? undefined : (way ?? his), from, lesson: asked }));
+    /* in place of this page and not over it: from a lesson that is finished the phone's own back goes to where they were before it, and not to its microphone */
+    router.replace(talkFrom(skill, { life, filed: spine ?? [], pool: poolHere(), way: after || asked ? undefined : (way ?? his), from, lesson: asked }));
   };
 
   const hue = skillOf(skill).hue;
-  const inks = { "--skill-ink": `var(--${hue}-ink)`, "--cut": `var(--dot-${hue})` } as CSSProperties;
+  const inks = { "--skill-ink": `var(--${hue}-ink)`, "--skill-tint": `var(--${hue}-tint)`, "--cut": `var(--dot-${hue})` } as CSSProperties;
   if (after) return <SkillAfter skill={skill} rows={rows} whole={!!spine && !!rows && spine.length <= rows.length} failed={failed} online={online} going={going} onRetry={retry} onDone={leave} onMore={talk} style={inks} />;
 
   const t = TRAIT[skill];
@@ -101,9 +100,11 @@ export function SkillWalk({ skill }: { skill: TraitId }) {
     ways: () => ({
       id: "ways",
       at: "corner",
-      pose: picked === null ? "listen" : picked === BETTER ? "pleased" : "neutral",
+      pose: picked === null ? "waiting" : picked === BETTER ? "pleased" : "think",
       say: saysOf(skill, "ways"),
-      body: <TwoWays ways={t.walkthrough} from={SHOWS_MS} picked={picked} onTalk={setTalking} />,
+      reply: picked === null ? null : answerTo(skill, picked === BETTER),
+      replies: [answerTo(skill, true), answerTo(skill, false)],
+      body: <TwoWays ways={t.walkthrough} picked={picked} onTalk={setTalking} />,
       /* once it has been pressed to talk, it is the key at the foot of the page like any other, and goes on to the recorder as one */
       foot: talks ? undefined : (key) => <Pair label="Which of the two" a={CALLED[0]} b={CALLED[1]} chosen={picked === null ? null : picked === BETTER ? "b" : "a"} onChoose={(which) => answer(which === "b" ? BETTER : 0)}>{seen ? key : null}</Pair>,
       ready: seen,

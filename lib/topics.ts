@@ -6,11 +6,15 @@
  * opinions and experiences, not knowledge. The weekly boss is where not knowing is the
  * point (lib/cold-topics.ts).
  *
+ * The last sixteen are what somebody came for: four for each answer to "What do you want to be
+ * able to do?" (content/portfolio.ts GOALS). They come first for whoever gave that answer
+ * (lib/next-practice.ts `cameFor`), and to anybody else they are topics like any other.
+ *
  * The tips are by shape and not by topic, so the advice is honest: what shape of answer
  * a prompt asks for is known, and nothing more.
  */
 
-import type { Pool } from "@/content/portfolio";
+import type { GOALS, Pool } from "@/content/portfolio";
 
 export type TopicShape = "opinion" | "story" | "explain" | "pitch";
 
@@ -22,7 +26,10 @@ export interface Topic {
    *  pool drops the job prompts, because a prompt you can't answer
    *  wastes the recording. */
   not?: Pool[];
+  /** what they want to be able to do that this one is */
+  goal?: Goal;
 }
+export type Goal = (typeof GOALS)[number]["id"];
 
 export const TOPIC_SHAPES: Record<
   TopicShape,
@@ -446,6 +453,22 @@ export const TOPICS: Topic[] = [
   { id: "t363", prompt: "Explain your music taste in three songs", shape: "explain" },
   { id: "t364", prompt: "Make the case for your town's next statue", shape: "pitch" },
   { id: "t365", prompt: "The person you'd swap lives with for a day", shape: "opinion" },
+  { id: "t366", prompt: "Open the next talk you have to give", shape: "pitch", goal: "present" },
+  { id: "t367", prompt: "Why they should give you an hour of their time", shape: "opinion", goal: "present" },
+  { id: "t368", prompt: "The one slide you'd keep if you could only show one", shape: "opinion", goal: "present" },
+  { id: "t369", prompt: "End a talk so that somebody does something", shape: "pitch", goal: "present" },
+  { id: "t370", prompt: "Ask for something your whole team needs", shape: "pitch", goal: "sharper" },
+  { id: "t371", prompt: "Tell somebody above you that they're wrong", shape: "pitch", goal: "sharper" },
+  { id: "t372", prompt: "Tell somebody in a lift what you do", shape: "explain", goal: "sharper" },
+  { id: "t373", prompt: "Give bad news about a deadline", shape: "explain", goal: "sharper" },
+  { id: "t374", prompt: "Answer a question you don't know the answer to", shape: "explain", goal: "feet" },
+  { id: "t375", prompt: "Defend a decision you didn't make", shape: "pitch", goal: "feet" },
+  { id: "t376", prompt: "Explain why you're late, with everybody looking", shape: "explain", goal: "feet" },
+  { id: "t377", prompt: "Say no to something you've half agreed to", shape: "explain", goal: "feet" },
+  { id: "t378", prompt: "Introduce yourself to a table of strangers", shape: "explain", goal: "anyone" },
+  { id: "t379", prompt: "Get a quiet person talking", shape: "explain", goal: "anyone" },
+  { id: "t380", prompt: "Leave a conversation without inventing an excuse", shape: "explain", goal: "anyone" },
+  { id: "t381", prompt: "Your week, so that they ask what happened next", shape: "story", goal: "anyone" },
 ];
 
 export function topicById(id: string | null | undefined): Topic | null {

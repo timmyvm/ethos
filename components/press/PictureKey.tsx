@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { Coming } from "./Coming";
-import type { ReactNode } from "react";
+import type { CSSProperties, MouseEvent, ReactNode } from "react";
 import { TapTick } from "@/components/ui/TapTick";
+import { leaveAt } from "./carry";
+import { Coming } from "./Coming";
 import { useSecondTap } from "./second-tap";
 
 /** How the fact at the right end is said: a word, something for today, something earned, something won, something that costs money. */
@@ -17,21 +18,19 @@ const FACT: Record<FactTone, string> = {
 };
 
 interface Said {
-  /** from components/press/art.tsx: one base, one shade, one small light */
-  art: ReactNode;
   title: ReactNode;
-  /** what happens, or what it is: one line */
+  /** what happens, or what it is: one line. Shut, it is what says when or why */
   line?: ReactNode;
 }
 
-const Words = ({ title, line, fact, tone = "plain", waiting = false, goes }: Omit<Said, "art"> & { fact?: ReactNode; tone?: FactTone; waiting?: boolean; /** a link's own three dots, which take the fact's place */ goes?: ReactNode }) => (
-  <span className="min-w-0 flex-1">
+const Words = ({ title, line, fact, tone = "plain", waiting = false, shut = false, goes }: Said & { fact?: ReactNode; tone?: FactTone; waiting?: boolean; shut?: boolean; /** a link's own three dots, which take the fact's place */ goes?: ReactNode }) => (
+  <span className="pk-words min-w-0 flex-1">
     <span className="pk-name">
       <span className="min-w-0">{title}</span>
-      {waiting ? <span className="coming pk-dots"><span className="sr-only">One moment</span><i aria-hidden="true" /><i aria-hidden="true" /><i aria-hidden="true" /></span> : fact ? <span className={`pk-fact ${FACT[tone]}`}>{fact}</span> : null}
+      {waiting ? <span className="coming pk-dots"><span className="sr-only">One moment</span><i aria-hidden="true" /><i aria-hidden="true" /><i aria-hidden="true" /></span> : fact ? <span className={`pk-fact ${shut ? "" : FACT[tone]}`}>{fact}</span> : null}
       {goes}
     </span>
-    {line ? <small>{line}</small> : null}
+    {line ? <small data-why={shut ? "" : undefined}>{line}</small> : null}
   </span>
 );
 
@@ -40,20 +39,33 @@ const Words = ({ title, line, fact, tone = "plain", waiting = false, goes }: Omi
  * saying what happens, and at the right the one fact about it that matters
  * today ("Level 2", "2 rounds left", "Premium"). Games is a column of these.
  *
- *   <PictureKey art={art.qa} title="Q&A" line="Demos cuts in. Hold your pause" fact="Level 2" onClick={play} />
+ *   <PictureKey cover="#1F4A44" picture={covers.qa} title="Interrupted" line="I cut in. Hold your nerve" fact="Level 2" onClick={play} />
+ *
+ * With `cover` it is a sleeve: a square in that colour at the left, as tall as the card, with
+ * `picture` on it full to its edges, on a lip of its own in a darker shade. A press hands the
+ * cover on by itself, so the page it opens can grow out of it (`comeFrom("cover", wall)`,
+ * carry.ts). Without one, `art` is a small picture beside the words.
  *
  * With `href` it is a link, and stays down until the next page is there. With
  * `onClick` it is a button; `busy` holds it down while it gets there. When it
- * cannot be pressed it is `off`: already down, its picture gone grey, and its
- * line says what would bring it back. Nothing is `off` for looks: something
- * that costs money is in full colour and says so.
+ * cannot be opened it is `shut`: down already, card and cover gone grey, and pressed it
+ * says no and its line stands out, which says when ("Opens tomorrow"). Give it the same
+ * picture as ever: the grey is put on here. Nothing is `shut` for looks: something that
+ * costs money is in full colour and says so.
  */
-export function PictureKey({ art, title, line, fact, tone, href, onClick, off = false, busy = false, opens }: Said & {
+export function PictureKey({ art, cover, picture, title, line, fact, tone, href, onClick, shut = false, busy = false, opens }: Said & {
+  /** from components/press/art.tsx: one base, one shade, one small light */
+  art?: ReactNode;
+  /** the colour of its cover: the room's own */
+  cover?: string;
+  /** what is on the cover: square, and drawn to its edges */
+  picture?: ReactNode;
   fact?: ReactNode;
   tone?: FactTone;
   href?: string;
   onClick?: () => void;
-  off?: boolean;
+  /** it cannot be opened, and `line` says when or why */
+  shut?: boolean;
   busy?: boolean;
   /** a sheet comes up, rather than a page */
   opens?: "dialog";
@@ -61,15 +73,17 @@ export function PictureKey({ art, title, line, fact, tone, href, onClick, off = 
   const early = useSecondTap();
   const inside = (goes?: ReactNode) => (
     <>
-      <span className="art" aria-hidden="true">{art}</span>
-      <Words title={title} line={line} fact={fact} tone={tone} waiting={busy} goes={goes} />
+      {cover ? <span className="pk-cover" aria-hidden="true" style={{ "--cover": cover } as CSSProperties}><span>{picture}</span></span> : <span className="art" aria-hidden="true">{art}</span>}
+      <Words title={title} line={line} fact={fact} tone={tone} waiting={busy} shut={shut} goes={goes} />
     </>
   );
-  if (href && !off) return <Link href={href} className="choice pk" data-haptic="tap" onClick={(e) => { if (early(e)) e.preventDefault(); }}>{inside(<Coming />)}</Link>;
+  const hand = (e: MouseEvent<HTMLElement>) => { if (cover) leaveAt("cover", e.currentTarget.querySelector(".pk-cover")); };
+  const look = { className: "choice pk", "data-cover": cover ? "" : undefined };
+  if (href && !shut) return <Link href={href} {...look} data-haptic="tap" onClick={(e) => { if (early(e)) return e.preventDefault(); hand(e); }}>{inside(<Coming />)}</Link>;
   return (
-    <button type="button" aria-disabled={off || undefined} aria-busy={busy || undefined} aria-haspopup={opens} className="choice pk" onClick={(e) => { if (!off && !busy && !early(e)) onClick?.(); }}>
+    <button type="button" {...look} aria-disabled={shut || undefined} data-no={shut ? "" : undefined} aria-busy={busy || undefined} aria-haspopup={opens} onClick={(e) => { if (shut || busy || early(e)) return; hand(e); onClick?.(); }}>
       {inside()}
-      {off || busy ? null : <TapTick />}
+      {busy ? null : <TapTick />}
     </button>
   );
 }

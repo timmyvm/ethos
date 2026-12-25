@@ -49,6 +49,13 @@ const xp = (total) => table("xp_events", [{ amount: total, created_at: day(3) }]
 const earned = (n) => Array.from({ length: n }, (_, i) => ({ id: `c${i}`, kind: "earned", amount: 1, reason: "streak_day", earned_on: day(i + 1).slice(0, 10), created_at: day(i + 1) }));
 const spent = (reason, amount, i = 0) => ({ id: `s${reason}${i}`, kind: "spent", amount, reason: `shop:${reason}`, earned_on: null, created_at: day(2) });
 const coins = (n, ...bought) => table("coin_ledger", [...earned(n + bought.reduce((a, [, p]) => a + p, 0)), ...bought.map(([r, p], i) => spent(r, p, i))]);
+/** what the server says to whoever asks for a thing to wear for no coins: that it has a price, or that it does not know it (supabase/migrations/0045) */
+const SOLD = [{ ok: false, balance: 0, detail: "wrong price" }], UNSOLD = [{ ok: false, balance: 0, detail: "unknown item" }];
+const prices = (answer) => (c) => c.route("**/rest/v1/rpc/spend_coins", (r) => (r.request().method() === "OPTIONS" ? r.fallback() : r.fulfill(json(answer))));
+/** whose it is, as components/demos/wear/worn.ts `markOf` marks it */
+const markOf = (id) => { let h = 0x811c9dc5; for (const c of id) h = Math.imul(h ^ c.charCodeAt(0), 0x01000193); return (h >>> 0).toString(36); };
+/** what he has on already, on this phone */
+const wears = (has, put = {}) => ({ "ethos.prefs": JSON.stringify({ worn: { of: markOf(F.session.user.id), has: has.map((x) => `wear_${x}`), put } }) });
 /** the shop's own till: it answers this, a breath later, and what was bought is in the ledger from then on */
 const till = (answer, ms, have = 9) => async (c) => {
   const rows = [...earned(have + 8), spent("pose_speaking", 8)];
@@ -56,6 +63,7 @@ const till = (answer, ms, have = 9) => async (c) => {
   await c.route("**/rest/v1/rpc/spend_coins", async (r) => {
     if (r.request().method() === "OPTIONS") return r.fallback();
     const { p_reason, p_amount } = r.request().postDataJSON();
+    if (p_amount === 0) return r.fulfill(json(SOLD));
     await sleep(ms);
     if (answer.ok) rows.push({ ...spent(p_reason.slice(5), p_amount, 1), created_at: new Date().toISOString() });
     await r.fulfill(json([answer])).catch(() => {});
@@ -213,29 +221,39 @@ const STATES = [
   ["plan-slow", "/you?checkout=done", { context: broken("**/api/billing/sync"), then: does(ready, async () => sleep(5200)) }],
   ["plan-dropped", "/you", { plan: "drop4", set: { "ethos.ladder.seen": "3" }, then: does(ready, async () => sleep(1900)) }],
 
-  ["shop", "/shop", { then: shop }],
-  ["shop-pressed", "/shop", { then: does(shop, hold("[data-item=pose_celebrate]")), settle: 0 }],
-  ["shop-day-off", "/shop", { rows: long(9), context: coins(23), then: does(shop, press(".tile[data-item=streak_freeze]")) }],
-  ["shop-ducks", "/shop", { then: does(shop, press(".tile[data-item=pose_celebrate]", 90)), settle: 0 }],
-  ["shop-short", "/shop", { then: does(shop, press(".tile[data-item=pose_celebrate]")) }],
-  ["shop-worn", "/shop", { then: does(shop, press(".tile[data-item=pose_speaking]")) }],
-  ["shop-asked", "/shop?try=pose_celebrate", { then: shop }],
-  ["shop-came", "/shop", { then: does(shop, press("button[data-look=purse]")) }],
-  ["shop-rich", "/shop", { rows: long(60), context: coins(212), set: { "ethos.prefs": JSON.stringify({ pose: null }) }, then: shop }],
-  ["shop-poor", "/shop", { rows: F.reps.slice(0, 2), context: coins(0), then: shop }],
-  ["shop-mine", "/shop", { context: coins(3, ["pose_speaking", 8], ["pose_workout", 8], ["pose_celebrate", 12]), then: does(shop, press(".tile[data-item=pose_workout]")) }],
-  ["shop-all", "/shop", { rows: long(60), context: coins(40, ["pose_speaking", 8], ["pose_workout", 8], ["pose_celebrate", 12]), then: shop }],
-  ["shop-full", "/shop", { rows: long(60), context: coins(40), then: does(shop, press(".tile[data-item=streak_freeze]")) }],
-  ["shop-buying", "/shop", { context: till({ ok: true, balance: 1, detail: "ok" }, 9000), then: does(shop, press(".shop > .key", 400)) }],
-  ["shop-turns", "/shop", { context: till({ ok: true, balance: 1, detail: "ok" }, 60), then: does(shop, press(".shop > .key", 180)), settle: 0 }],
-  ["shop-bought", "/shop", { context: till({ ok: true, balance: 1, detail: "ok" }, 60), then: does(shop, press(".shop > .key", 700)), settle: 0 }],
-  ["shop-bought-after", "/shop", { context: till({ ok: true, balance: 1, detail: "ok" }, 60), then: does(shop, press(".shop > .key", 2600)) }],
-  ["shop-bought-day-off", "/shop", { rows: long(9), context: till({ ok: true, balance: 9, detail: "ok" }, 60, 31), then: does(shop, press(".tile[data-item=streak_freeze]"), press(".shop > .key", 2600)) }],
-  ["shop-refused", "/shop", { context: till({ ok: false, balance: 9, detail: "wrong price" }, 60), then: does(shop, press(".shop > .key", 900)) }],
-  ["shop-not-worn", "/shop", { context: all(coins(3, ["pose_speaking", 8], ["pose_workout", 8]), (c) => c.route("**/rest/v1/profiles**", (r) => (["GET", "OPTIONS"].includes(r.request().method()) ? r.fallback() : r.fulfill(json({ message: "look" }, 500))))), then: does(shop, press(".tile[data-item=pose_workout]"), press(".shop > .key", 100), see(".mirror-line[data-wrong]")) }],
-  ["shop-loading", "/shop", { quick: true, context: never("**/rest/v1/coin_ledger**"), then: async () => sleep(900) }],
-  ["shop-failed", "/shop", { context: broken("**/rest/v1/coin_ledger**"), then: see("text=Your coins didn") }],
-  ["shop-offline", "/shop", { then: does(shop, offline) }],
+  ["shop", "/shop", { context: all(prices(SOLD), coins(12)), then: shop }],
+  ["shop-end", "/shop", { context: all(prices(SOLD), coins(12)), then: does(shop, foot) }],
+  ["shop-pressed", "/shop", { context: all(prices(SOLD), coins(12)), then: does(shop, hold(".tile[data-item=wear_beanie]")), settle: 0 }],
+  ["shop-ducks", "/shop", { context: all(prices(SOLD), coins(12)), then: does(shop, press(".tile[data-item=wear_glasses]", 90)), settle: 0 }],
+  ...["glasses", "bowtie", "beanie", "scarf", "phones", "hat", "vinyl"].map((x) => [`shop-try-${x}`, "/shop", { context: all(prices(SOLD), coins(12)), then: does(shop, press(`.tile[data-item=wear_${x}]`)) }]),
+  ["shop-picture", "/shop", { context: all(prices(SOLD), coins(12)), then: does(shop, press(".tile[data-item=pose_celebrate]")) }],
+  ["shop-asked", "/shop?try=pose_celebrate", { context: all(prices(SOLD), coins(12)), then: shop }],
+  ["shop-came", "/shop", { context: all(prices(SOLD), coins(12)), then: does(shop, press("button[data-look=purse]")) }],
+  ["shop-day-off", "/shop", { rows: long(9), context: all(prices(SOLD), coins(23)), then: does(shop, press(".tile[data-item=streak_freeze]")) }],
+  /* what he has on already, and one of them pressed: it comes off, and goes on again */
+  ["shop-on", "/shop", { set: wears(["moustache", "beanie", "scarf"]), context: all(prices(SOLD), coins(7, ["wear_moustache", 5], ["wear_beanie", 13], ["wear_scarf", 16])), then: does(shop, press(".tile[data-item=wear_beanie]")) }],
+  ["shop-off", "/shop", { set: wears(["moustache", "beanie", "scarf"]), context: all(prices(SOLD), coins(7, ["wear_moustache", 5], ["wear_beanie", 13], ["wear_scarf", 16])), then: does(shop, press(".tile[data-item=wear_beanie]"), press(".shop-key .key", 900)) }],
+  ["shop-all-on", "/shop", { set: wears(["moustache", "glasses", "bowtie", "beanie", "phones", "vinyl"]), context: all(prices(SOLD), coins(3, ["wear_moustache", 5], ["wear_glasses", 9], ["wear_bowtie", 10], ["wear_beanie", 13], ["wear_phones", 20], ["wear_vinyl", 30])), then: does(shop, press(".tile[data-item=wear_phones]")) }],
+  ["shop-everything", "/shop", { rows: long(60), context: all(prices(SOLD), coins(184, ["wear_moustache", 5], ["wear_glasses", 9], ["wear_bowtie", 10], ["wear_beanie", 13], ["wear_scarf", 16], ["wear_phones", 20], ["wear_hat", 24], ["wear_vinyl", 30], ["pose_speaking", 8], ["pose_workout", 8], ["pose_celebrate", 12])), then: shop }],
+  ["shop-rich", "/shop", { rows: long(60), context: all(prices(SOLD), coins(312)), set: { "ethos.prefs": JSON.stringify({ pose: null }) }, then: shop }],
+  ["shop-poor", "/shop", { rows: F.reps.slice(0, 2), context: all(prices(SOLD), coins(0)), then: shop }],
+  ["shop-full", "/shop", { rows: long(60), context: all(prices(SOLD), coins(40)), then: does(shop, press(".tile[data-item=streak_freeze]")) }],
+  ["shop-buying", "/shop", { context: till({ ok: true, balance: 1, detail: "ok" }, 9000), then: does(shop, press(".shop-key .key", 400)) }],
+  ["shop-turns", "/shop", { context: till({ ok: true, balance: 1, detail: "ok" }, 60), then: does(shop, press(".shop-key .key", 180)), settle: 0 }],
+  ["shop-bought", "/shop", { context: till({ ok: true, balance: 1, detail: "ok" }, 60), then: does(shop, press(".shop-key .key", 700)), settle: 0 }],
+  ["shop-bought-after", "/shop", { context: till({ ok: true, balance: 1, detail: "ok" }, 60), then: does(shop, press(".shop-key .key", 2600)) }],
+  ["shop-bought-vinyl", "/shop", { context: till({ ok: true, balance: 1, detail: "ok" }, 60, 41), then: does(shop, press(".tile[data-item=wear_vinyl]"), press(".shop-key .key", 3400)) }],
+  ["shop-bought-picture", "/shop", { context: till({ ok: true, balance: 1, detail: "ok" }, 60, 12), then: does(shop, press(".tile[data-item=pose_workout]"), press(".shop-key .key", 2600)) }],
+  ["shop-bought-day-off", "/shop", { rows: long(9), context: till({ ok: true, balance: 9, detail: "ok" }, 60, 31), then: does(shop, press(".tile[data-item=streak_freeze]"), press(".shop-key .key", 2600)) }],
+  ["shop-refused", "/shop", { context: till({ ok: false, balance: 9, detail: "wrong price" }, 60), then: does(shop, press(".shop-key .key", 900)) }],
+  ["shop-not-worn", "/shop", { context: all(prices(SOLD), coins(3, ["pose_speaking", 8], ["pose_workout", 8]), (c) => c.route("**/rest/v1/profiles**", (r) => (["GET", "OPTIONS"].includes(r.request().method()) ? r.fallback() : r.fulfill(json({ message: "look" }, 500))))), then: does(shop, press(".tile[data-item=pose_workout]"), press(".shop-key .key", 100), see(".mirror-line[data-wrong]")) }],
+  /* before the eight prices are in: the four things there have always been */
+  ["shop-few", "/shop", { context: all(prices(UNSOLD), coins(12)), then: shop }],
+  ["shop-few-worn", "/shop", { context: all(prices(UNSOLD), coins(4, ["pose_speaking", 8])), then: does(shop, press(".tile[data-item=pose_speaking]")) }],
+  ["shop-few-all", "/shop", { rows: long(60), context: all(prices(UNSOLD), coins(40, ["pose_speaking", 8], ["pose_workout", 8], ["pose_celebrate", 12])), then: shop }],
+  ["shop-loading", "/shop", { quick: true, context: all(prices(SOLD), never("**/rest/v1/coin_ledger**")), then: async () => sleep(900) }],
+  ["shop-failed", "/shop", { context: all(prices(SOLD), broken("**/rest/v1/coin_ledger**")), then: see("text=Your coins didn") }],
+  ["shop-offline", "/shop", { context: all(prices(SOLD), coins(12)), then: does(shop, offline) }],
 ];
 if (argv.includes("--list")) { console.log(STATES.map(([name]) => name).join(" ")); process.exit(0); }
 

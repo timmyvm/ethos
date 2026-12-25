@@ -86,7 +86,7 @@ const heard = (el) => {
   const record = page.locator('button[data-record="start"]');
   await record.waitFor({ timeout: 20000 });
   await sleep(600);
-  ok("Record has a microphone on it and is called Record", (await page.getByRole("button", { name: "Record", exact: true }).count()) === 1);
+  ok("the microphone is called what is written on it, Talk", (await page.getByRole("button", { name: "Talk", exact: true }).count()) === 1);
   await record.click({ force: true });
   const stop = page.locator('button[data-record="stop"]');
   await stop.waitFor({ timeout: 15000 });

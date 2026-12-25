@@ -10,6 +10,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { FlowBar } from "@/components/press/Flow";
 import { Key, KeyLink } from "@/components/press/Key";
 import { Player, useRecording } from "@/components/press/Player";
+import { Door, Under } from "@/components/result/Under";
 import { UNPLUGGED } from "@/components/ui/ErrorState";
 import { StandsOn } from "@/components/ui/StandsOn";
 import { todaysRounds, turnedAway } from "@/lib/hostile-view";
@@ -35,7 +36,7 @@ export function NoRound({ next, away, parent, onLeave, onPremium }: {
       <FlowBar onClose={onLeave} label={`Back to ${parent.label}`} />
       <div className="flow-stands" data-no-round={away ? "away" : ""}>
         <Says title={title} line={line} long={!!away}>{away ? <Theirs {...away} /> : null}</Says>
-        <StandsOn pose="asleep" says={onSale ? <Key tone="quiet" onClick={onPremium}>More rounds with Premium</Key> : null}>
+        <StandsOn pose="asleep" says={onSale ? <Under><Door costs aria-haspopup="dialog" onClick={onPremium}>More rounds with Premium</Door></Under> : null}>
           <KeyLink href={parent.href}>Back to {parent.label}</KeyLink>
         </StandsOn>
       </div>

@@ -16,7 +16,7 @@ export interface Option {
   art?: ReactNode;
   /** the one he would choose, and he says so */
   his?: boolean;
-  /** not now: it is down, and grey */
+  /** not now: it is down, and grey. Pressed, it says no, and its second line (`note`) says why, or its own words do */
   off?: boolean;
   /** 32 of nothing before it: it is not one of the ones over it (Under 16) */
   apart?: boolean;
@@ -61,12 +61,12 @@ export function Choices({ options, value, onPick, multi = false, big = false, fi
   const list = (
     <div role={multi ? "group" : "radiogroup"} aria-label={label} className="choices flex flex-col" data-many={options.length > 3 && !big ? "" : undefined} data-fill={fill ? "" : undefined} style={fill ? undefined : { rowGap: big ? 22 : options.length > 6 ? "min(10px, 1.1cqh)" : "min(12px, 1.6cqh)" }}>
       {options.map((o, i) => (
-        <button key={o.id} type="button" role={multi ? "checkbox" : "radio"} aria-checked={value.includes(o.id)} aria-disabled={o.off || undefined} {...(multi ? null : getItemProps(i))} data-look={o.look} className="choice rise" data-big={big && !fill ? "" : undefined} data-apart={o.apart ? "" : undefined} style={{ "--i": i } as CSSProperties} onClick={() => { if (!o.off) onPick(o.id); }}>
+        <button key={o.id} type="button" role={multi ? "checkbox" : "radio"} aria-checked={value.includes(o.id)} aria-disabled={o.off || undefined} data-no={o.off ? "" : undefined} data-why={o.off && !o.note ? "" : undefined} {...(multi ? null : getItemProps(i))} data-look={o.look} className="choice rise" data-big={big && !fill ? "" : undefined} data-apart={o.apart ? "" : undefined} style={{ "--i": i } as CSSProperties} onClick={() => { if (!o.off) onPick(o.id); }}>
           {o.art ? <span className="art" aria-hidden="true">{o.art}</span> : null}
           <span className={o.his ? "min-w-0 flex-1" : "min-w-0"}>
             {/* what he says is on the line it is about, and the second line has the whole row */}
             {o.his ? <span className="flex items-baseline justify-between gap-3"><span>{o.label}</span><span className="aside" data-his="">my pick</span></span> : o.label}
-            {o.note ? <small>{o.note}</small> : null}
+            {o.note ? <small data-why={o.off ? "" : undefined}>{o.note}</small> : null}
           </span>
           {o.aside && !o.his ? <span className="aside">{o.aside}</span> : null}
           {multi ? <span className="box" aria-hidden="true"><Tick /></span> : null}

@@ -33,7 +33,7 @@ function spoken(n: number, last = 1) {
   return { spine, said: { rows, weakest: [] as never[] } };
 }
 const state = (over: Partial<TodayState> = {}): TodayState => ({
-  ...spoken(12), streak: { current: 12, longest: 12, atRisk: true, didToday: false, frozenInRun: 0 } as never, now: NOW, me: { pool: "all", focus: null, minutes: 1 }, premium: false, used: 0, rescued: 0, counted: null, saves: 0, signs: false,
+  ...spoken(12), streak: { current: 12, longest: 12, atRisk: true, didToday: false, frozenInRun: 0 } as never, now: NOW, me: { pool: "all", focus: null, goal: null, minutes: 1 }, premium: false, used: 0, rescued: 0, counted: null, saves: 0, signs: false,
   reading: false, failed: false, retry: async () => {}, online: true, kept: null, waiting: null, asked: true, refresh() {}, send: { sending: null, failed: null, send: async () => {} } as never, ...over,
 });
 const NOT_READ = { spine: null, said: null, streak: null } as const;
@@ -105,7 +105,7 @@ describe("a day that is done", () => {
     const { deck, says, text, html, record, talk } = done();
     expect([deck, says]).toEqual(["done", "One more"]);
     expect(text).toContain("That’s today done");
-    expect(text).toContain("Your 1:00 is on the record.");
+    expect(text).toContain("Your 1:00 is groove 12 of 45.");
     expect(html).not.toMatch(/Another topic|today-topic/);
     expect(html.match(/<h1\b/g)).toHaveLength(1);
     expect(label(record)).toMatch(/^One more, a minute/);
@@ -121,7 +121,7 @@ describe("a day that is done", () => {
   });
 
   it("is not done part of the way through two or three minutes, nor while one more keeps a run", () => {
-    const part = done({ me: { pool: "all", focus: null, minutes: 3 } });
+    const part = done({ me: { pool: "all", focus: null, goal: null, minutes: 3 } });
     expect([part.deck, part.says]).toEqual(["lit", "Talk"]);
     expect(part.text).toContain("1:00 of 3:00 so far");
     const saves = done({ saves: 5 });
@@ -141,7 +141,8 @@ describe("a day that is done", () => {
 describe("what it says when it does not know", () => {
   it("says nothing of theirs while it reads, and never looks wiped: rings of dots, on a record that is lit and can be pressed", () => {
     const { text, record, rows, deck, html } = draw({ ...NOT_READ, reading: true });
-    expect(text.replace(/\s/g, "")).toBe("Talk");
+    /* the arrows are there and down, with their word under them, and nothing else is said */
+    expect(text).toBe("Another Talk");
     expect(deck).toBe("lit");
     expect(label(record)).toBe("Talk for a minute");
     expect(record).not.toMatch(/aria-disabled|data-low/);
@@ -185,12 +186,18 @@ describe("what it says when it does not know", () => {
   });
 });
 
-describe("the number at the top", () => {
-  it("says what it is out of, and is the way to the Log", () => {
+describe("the score at the top", () => {
+  it("says that it is their last one, and is the way to the Log", () => {
     const { html, text } = draw();
     expect(html).toMatch(/<a[^>]*class="today-number"[^>]*href="\/history"/);
-    expect(html).toContain('aria-label="Your Ethos number, 611 out of 1000. Open the Log"');
-    expect(text).toMatch(/^611 out of 1000/);
+    expect(html).toContain('aria-label="Your last score, 611 out of 1000. Open the Log"');
+    expect(text).toMatch(/^611 last score/);
+  });
+  it("is not moved by the boss, a game or Hostile Q&A, and is not there with only those", () => {
+    const { spine, said } = spoken(3, 0);
+    const lost = (rows: RepSpine[]) => rows.map((r, i) => (i === rows.length - 1 ? { ...r, lesson_id: "boss:el-nino", mode: "boss", ethos_index: 401 } : r)) as RepSpine[];
+    expect(draw({ spine: lost(spine), said }).text).toMatch(/^601 last score/);
+    expect(draw({ spine: lost(spine.slice(0, 1)), said: { ...said, rows: said.rows.slice(0, 1) } }).text).toMatch(/^ethos /);
   });
 });
 
@@ -244,7 +251,7 @@ describe("the days in a row", () => {
 });
 
 describe("the week's boss", () => {
-  it("has the row the first time they are here in his week, whichever day that is, and never over a guest who has a name to sign", () => {
+  it("has the row on the first day they are here in his week, whichever that is, and never over a guest who has a name to sign", () => {
     expect(draw({ here: "2026-11-08" }).rows).toEqual(["boss"]);
     expect(draw({ here: "2026-11-09" }).rows).toEqual(["lessons"]);
     expect(draw({ ...spoken(1, 1), here: "2026-11-08", signs: true }).rows).toEqual([]);
@@ -254,7 +261,7 @@ describe("the week's boss", () => {
 describe("what in the row can be pressed", () => {
   const chevron = /M2 2 7 7-7 7|m2 2 7 7-7 7/;
   it("has a chevron, and goes to what it says", () => {
-    for (const [kind, to] of [["unheard", "/rep?lesson=the-landing"], ["waiting", "/history"], ["kept", "/rep?lesson=the-landing&amp;q=1&amp;kept="], ["boss", "/boss?from=today"], ["today", "/rep/r11?from=today"]] as const) {
+    for (const [kind, to] of [["unheard", "/rep?lesson=the-landing"], ["waiting", "/history"], ["kept", "/rep?lesson=the-landing&amp;q=1&amp;kept="], ["boss", "/boss?from=today"], ["today", "/rep/r11?from=today"], ["spent", "/rep?lesson="], ["offline", "/rep?lesson="]] as const) {
       const { row } = draw(BRINGS[kind]);
       expect(row, kind).toMatch(/^<a/);
       expect(row, kind).toContain(`href="${to}`);
@@ -274,7 +281,7 @@ describe("what in the row can be pressed", () => {
   });
 
   it("and what is only news is only words", () => {
-    for (const kind of ["frozen", "spent", "offline", "failed"] as const) {
+    for (const kind of ["frozen", "failed"] as const) {
       const { row } = draw(BRINGS[kind]);
       expect(row, kind).toMatch(/^<div/);
       expect(row, kind).not.toMatch(chevron);
@@ -291,11 +298,15 @@ describe("what in the row can be pressed", () => {
     for (const k of ROW_ORDER) expect(draw(BRINGS[k]).text, k).not.toMatch(/delete|send it/i);
   });
 
-  it("is good news in green only where it is better than the first", () => {
+  it("says how many ums there are today, and day 1's beside them only where there were more", () => {
     const today = spoken(12, 0);
-    expect(draw(today).row).not.toMatch(/data-good/);
+    expect(draw(today).text).toContain("1 um today Your 1:00, word for word");
     today.said.rows[0] = { ...today.said.rows[0], fillers: Array.from({ length: 7 }, (_, i) => ({ word: "um", t: i })) };
-    expect(draw(today).row).toMatch(/<b data-good="">1 um today, 7 on day 1<\/b>/);
+    expect(draw(today).text).toContain("1 um today 7 on day 1");
+  });
+
+  it("goes to the microphone where it says that they can talk anyway: the record's own way there", () => {
+    for (const kind of ["spent", "offline"] as const) { const { row, talk, text } = draw(BRINGS[kind]); expect(text).toMatch(/[Tt]alk anyway/); expect(row.match(/^<a[^>]*href="([^"]*)"/)?.[1].replace(/&amp;/g, "&"), kind).toBe(talk); }
   });
 });
 
@@ -329,7 +340,7 @@ describe("home after words the support line came up for", () => {
     for (const signs of [false, true]) {
       const after = draw({ ...today, signs });
       expect(after.deck).toBe("done");
-      expect(after.text).not.toMatch(/One more|on the record|(ums?|likes) today|on day 1|needs an account/i);
+      expect(after.text).not.toMatch(/One more|on the record|groove|(ums?|likes) today|on day 1|needs an account/i);
       expect(after.html).toMatch(/data-pose="neutral"/);
       expect(after.record).not.toMatch(/aria-disabled/);
     }

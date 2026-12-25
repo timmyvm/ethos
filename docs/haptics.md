@@ -52,6 +52,7 @@ Every pattern, and every score laid out in `lib/score-show.ts`, keeps `HAPTIC_BU
 | `primary` | the screen's filled tap: Record, the results' way on, Continue on the streak's moment, Remind me, every flow's tap, Today's Start, Lessons' Up next, Take this one, the Shop's Buy | heavy | 30 | 0 |
 | `toggle` | Settings' switches (and Haptics turned on), the Shop's wear | medium | 20 | 0 |
 | `select` | a segmented control (the Log switch, the theme, Voice or Video, the level, the match check), a tab bar tap, a picture row, the introduction's answers | medium | 20 | 0 |
+| `shut` | something pressed that cannot be opened (`data-no`, components/press/engine.ts): it shakes its head | medium, medium at 80 | 20, 50, 20 | 0 |
 | `sheetOpen` | a sheet rising under the tap that asked for it | medium | 20 | 0 |
 | `sheetSnap` | a sheet let go after a drag, home or away, or closed from its scrim | medium | 20 | 0 |
 | `swipeLand` | a tab swipe landing on its neighbour, as the app moves | medium | 20 | 0 |

@@ -1,16 +1,21 @@
 /**
  * Alright or horrible, from the microphone's level and nothing else
  * (#475, Timothy, 12 Nov: "Long silences or barely speaking is
- * horrible, steady speech is alright"). Nothing is recorded, nothing is
- * sent and no number is shown: the room keeps a trace of how loud each
- * frame was, in the phone's memory, for the length of the scene.
+ * horrible, steady speech is alright"). Nothing is recorded and nothing is
+ * sent: the room keeps a trace of how loud each frame was, in the phone's
+ * memory, for the length of the scene, and with it goes the one thing said
+ * from it, which is how long they kept him and how much of that was quiet.
+ * It is there because he says the same whatever they do, and this shows that
+ * somebody was listening.
  *
- * Two parts, both pure:
+ * Three parts, all pure:
  *  - `createVoiceGate`, live during a turn: is there voice now, has
  *    speech started, and has the turn ended (quiet once speech started,
  *    the cap, or no voice at all).
  *  - `roomVerdict`, once both turns are over: the share of each turn
  *    with voice above an adaptive noise floor and the seconds voiced.
+ *  - `roomTimes`, from the same reading: how long, how much of it quiet, and
+ *    whether they froze, which is nobody's to call horrible.
  *
  * The floor adapts because the room a phone is in does: a fan, a café
  * or a quiet bedroom each set where silence sits, and voice is measured
@@ -129,6 +134,27 @@ export function roomVerdict(turns: readonly TurnTrace[]): RoomVerdict {
   if (read.some((r) => r.startMs === null || r.startMs > VERDICT.maxStartMs)) return "horrible";
   if (span <= 0 || total / span < VERDICT.minShare) return "horrible";
   return "alright";
+}
+
+export interface RoomTimes {
+  /** how long he sat there, in ms: each turn up to its last word, and all of one nobody said a word in */
+  kept: number;
+  /** and how much of that had no voice in it */
+  quiet: number;
+  /** too little was said, in all, to have been anything: they froze */
+  froze: boolean;
+}
+export function roomTimes(turns: readonly TurnTrace[]): RoomTimes {
+  const { turns: read } = readTurns(turns);
+  let [kept, quiet, voiced] = [0, 0, 0];
+  read.forEach((r, i) => {
+    /* what he waited after their last word is his own patience, and no silence of theirs */
+    const long = r.startMs === null ? (turns[i].samples.at(-1)?.at ?? 0) : r.spanMs;
+    kept += long;
+    voiced += r.voicedMs;
+    quiet += Math.max(0, long - r.voicedMs);
+  });
+  return { kept, quiet, froze: voiced < VERDICT.minTotalVoicedMs };
 }
 
 type GateEnd = "silence" | "cap" | "wait";

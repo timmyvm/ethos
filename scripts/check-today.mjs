@@ -17,6 +17,11 @@
  *             talked about last; pressed while it runs it runs on; Back brings the last one back
  *   done      once they have spoken there is no orange left on the page or on its tab, and the
  *             record is a key for one more; part of the way through three minutes it is lit
+ *   cut       one made a moment ago goes round under the needle once, and the label counts it
+ *             and turns over (app/workbench/cut, because Today does it once a recording). While
+ *             it does the record is down and cannot be pressed; a press on anything has it on
+ *   ums       the key beside today's recording plays every um in it, and the row still opens it
+ *   spent     with today's scores had, the row says talk anyway and goes to the microphone
  *   lit       the first they see of a day the orange goes round it, once, and it can be pressed
  *   signs     a guest who has had their one: the record says "Sign it", and does it
  *   lessons   the row opens them; so do /lessons and /path; Escape gives the keyboard back
@@ -26,11 +31,11 @@
  *             drew stand up into what the phone kept
  *   reads     with nothing of it on the phone it is rings of dots, lit, and can be pressed
  *   days      the days in a row say whether today is one of them, and open his whole tail;
- *             the number says what it is out of, and opens the Log
+ *             the score says that it is their last one, no game or boss moves it, and it opens the Log
  *   held      a recording that has not been sent says that it is safe, and leads to the Log
  *   lost      one that nobody was heard in is offered again, on what it was about
  *   left      one they left part way is a row that scores it
- *   boss      has the row the first time they are here in his week, once
+ *   boss      has the row on the first day they are here in his week, and on no other
  *
  *   node scripts/check-today.mjs [name...]
  */
@@ -284,7 +289,7 @@ const CHECKS = {
     }
     await on({ spoke: "now" }, async (page) => {
       const words = await page.locator(".today-ask").innerText();
-      ok("it says so where the topic was, and there is no topic", /^That’s today done\s+Your \d+:\d\d is on the record\.$/.test(words) && (await page.locator(SWAP).count()) === 0, words);
+      ok("it says so where the topic was, and there is no topic", /^That’s today done\s+Your \d+:\d\d is groove 12 of 45\.$/.test(words) && (await page.locator(SWAP).count()) === 0, words);
       ok("the row is today's recording", (await page.getAttribute(ROW, "data-row")) === "today" && /^\/rep\/[^?]+\?from=today$/.test(await page.getAttribute(ROW, "href")), await page.locator(ROW).innerText());
       const b = await box(page, DISC);
       await page.mouse.move(b.x + b.width / 2, b.y + b.height * 0.8); await page.mouse.down(); await sleep(80);
@@ -430,11 +435,15 @@ const CHECKS = {
       await page.keyboard.press("Escape"); await sleep(700);
       ok("and the keyboard is back on it", await page.evaluate((sel) => document.activeElement === document.querySelector(sel), DAYS));
       const number = await page.locator("a.today-number").innerText();
-      ok("the number says what it is out of", /^656\s*out of 1000$/.test(number.trim()), number);
+      ok("the score says that it is their last one", /^656\s*last score$/.test(number.trim()), number);
       await page.click("a.today-number"); await page.waitForURL((u) => u.pathname === "/history", { timeout: 60000 });
       ok("and pressing it goes to the Log", true);
     });
     await on({ spoke: "4" }, async (page) => ok("with none in a row there is no tail and no nought", (await page.locator(".today-top > *").count()) === 1));
+    await on({ spoke: "now", routes: { [`${REST}reps*`]: (r) => r.fulfill(json(lifeRows(12, "now").map((x, i, all) => (i === all.length - 1 ? { ...x, lesson_id: "boss:el-nino", mode: "boss", ethos_index: 401 } : x)).reverse())) } }, async (page) => {
+      const score = (await page.locator(".today-number").innerText()).trim();
+      ok("losing to the boss does not move it", !/^401/.test(score) && /last score$/.test(score), score);
+    });
   },
   async held() {
     const WAITS = "[data-row=waiting]";
@@ -479,10 +488,63 @@ const CHECKS = {
       ok("and the row is where it is scored", /^\/rep\?lesson=the-landing&q=1&back=%2F&kept=\d+/.test(href), href);
     });
   },
+  async cut() {
+    /** the record as it is, once `when` is true of it, looked at in the page's own frames: a busy machine comes too late for something that takes a second */
+    const is = (page, when = "true") => page.waitForFunction((when) => {
+      const rc = document.querySelector(".today .rc"), d = rc?.querySelector(".rc-disc");
+      if (!d) return null;
+      const now = { cuts: rc.dataset.cuts ?? null, down: d.hasAttribute("data-low"), says: rc.querySelector(".rc-label").innerText.replace(/\s+/g, " ").trim(), bars: [...rc.querySelectorAll(".rc-new path")].reduce((n, p) => n + ((p.getAttribute("d") ?? "").match(/L/g) ?? []).length, 0) };
+      return new Function("r", `return ${when}`)(now) ? now : null;
+    }, when, { timeout: 8000, polling: "raf" }).then((h) => h.jsonValue(), () => null);
+    for (const [deck, word] of [["done", "One more"], ["lit", "Talk"]]) await on({ path: `/workbench/cut?wait=1&n=14&deck=${deck}` }, async (page) => {
+      const before = await is(page);
+      ok(`${deck}: it is not there until it is cut`, before?.says === word && before.cuts === null, JSON.stringify(before));
+      await page.locator("[data-again]").click();
+      const goes = await is(page, "r.cuts === 'goes' && r.bars > 4 && r.bars < 70");
+      ok(`${deck}: as it goes round there is some of it, the label says how many there were, and it is down`, goes?.down && /^13/.test(goes.says), JSON.stringify(goes));
+      const on = await is(page, "(r.cuts === 'on' || r.cuts === 'over')");
+      ok(`${deck}: then all of it is on, and there is one more`, on && /(^|\s)14\s/.test(on.says) && on.bars > 80, JSON.stringify(on));
+      const after = await is(page, "r.cuts === null && !r.down");
+      ok(`${deck}: and the label has turned over to what pressing it does, and it is up`, after?.says === word, JSON.stringify(after));
+      await page.locator("[data-again]").click();
+      await sleep(400);
+      const b = await box(page, DISC); await page.mouse.click(b.x + b.width / 2, b.y + b.height * 0.8);
+      const tapped = await is(page);
+      ok(`${deck}: a press has it on at once`, tapped && tapped.cuts !== "goes" && tapped.bars > 80, JSON.stringify(tapped));
+    });
+    await on({ path: "/workbench/cut?wait=1&n=14", phone: { reduce: true } }, async (page) => {
+      await page.locator("[data-again]").click(); await sleep(200);
+      const got = await is(page);
+      ok("with less motion it is simply there", got && got.cuts === null && got.says === "One more" && !got.down && got.bars > 80, JSON.stringify(got));
+    });
+  },
+  async ums() {
+    await on({ spoke: "now" }, async (page) => {
+      const KEY = ".today-foot .ums-key";
+      await page.waitForSelector(KEY, { timeout: 20000 });
+      ok("the key says how many there are, and the row says it too", (await page.locator(KEY).innerText()).trim() === (await page.locator(ROW).innerText()).trim().split(" ")[0], await page.locator(ROW).innerText());
+      const [row, key] = [await box(page, ROW), await box(page, KEY)];
+      ok("and stands past the end of the row, and not on it", key.x >= row.x + row.width, JSON.stringify([row, key]));
+      await page.click(KEY);
+      await page.waitForSelector(`${KEY}[aria-pressed=true]`, { timeout: 4000 }); await sleep(400);
+      ok("pressed, they go by, and he has his headphones on", (await page.locator(".rc-him [data-demos]").getAttribute("data-pose")) === "listen", await page.locator(".rc-him [data-demos]").getAttribute("data-pose"));
+      ok("and nobody has gone anywhere", new URL(page.url()).pathname === "/");
+      await page.click(ROW); await page.waitForURL((u) => /^\/rep\//.test(u.pathname), { timeout: 60000 });
+      ok("the rest of the row opens the recording", true);
+    });
+  },
+  async spent() {
+    await on({ spoke: "now", phone: { set: { "ethos.scored.left": JSON.stringify({ uid: "u1", day: dayKey(), left: 0 }) } } }, async (page) => {
+      ok("it says what talking anyway gets", /^You’ve had today’s 3 scores\s+Talk anyway, it gets stars$/.test((await page.locator(ROW).innerText()).trim()), await page.locator(ROW).innerText());
+      const href = await talk(page);
+      await page.click(ROW); await page.waitForURL((u) => u.pathname === "/rep", { timeout: 60000 });
+      ok("and it goes where the record goes", new URL(page.url()).pathname + new URL(page.url()).search === href, page.url());
+    });
+  },
   async boss() {
     /* the last they were here was before this week's Monday, whatever day it is */
     await on({ spoke: "9", phone: { set: { "ethos.today.once": told(dayKey(9), "lit") } } }, async (page) => {
-      ok("the week's boss has the row the first time they are here in his week", (await page.getAttribute(ROW, "data-row")) === "boss" && /^New boss: /.test(await page.locator(ROW).innerText()), await page.locator(ROW).innerText());
+      ok("the week's boss has the row the first time they are here in his week", (await page.getAttribute(ROW, "data-row")) === "boss" && /^This week’s boss: /.test(await page.locator(ROW).innerText()), await page.locator(ROW).innerText());
       ok("and leads to him, and back here", (await page.getAttribute(ROW, "href")) === "/boss?from=today");
       await page.click("nav a[href='/games']");
       await page.waitForURL((u) => u.pathname === "/games", { timeout: 60000 });
@@ -490,8 +552,9 @@ const CHECKS = {
       await page.click("nav a[href='/']");
       await page.waitForSelector(ROW, { timeout: 60000 });
       await sleep(600);
-      ok("once: after that the row is the way to the lessons again", (await page.getAttribute(ROW, "data-row")) === "lessons", await page.getAttribute(ROW, "data-row"));
+      ok("and has it for the rest of that day", (await page.getAttribute(ROW, "data-row")) === "boss", await page.getAttribute(ROW, "data-row"));
     });
+    await on({ phone: { set: { "ethos.today.once": told(dayKey(1), "week", "lit") } } }, async (page) => ok("on the next it is the way to the lessons", new Date().getDay() === 1 || (await page.getAttribute(ROW, "data-row")) === "lessons", await page.getAttribute(ROW, "data-row")));
   },
 };
 

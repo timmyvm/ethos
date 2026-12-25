@@ -50,6 +50,8 @@ export function Segmented<T extends string | number>({
           role="radio"
           aria-checked={o.value === value}
           aria-disabled={o.disabled || undefined}
+          data-no={o.disabled ? "" : undefined}
+          data-why={o.disabled ? "" : undefined}
           onClick={(e) => {
             if (o.disabled) return;
             /* A finger's change is felt as a selection (#571): the Log

@@ -5,6 +5,7 @@ import { BETTER, CALLED, TwoWays } from "@/components/lessons/TwoWays";
 import { SLOTS } from "@/components/press/sentence";
 import { TRAITS, TRAIT } from "@/content/traits";
 import { playedLine } from "./player-line";
+import { answerTo } from "./skill-walk";
 import { spoken, tell } from "./telling";
 
 /*
@@ -94,8 +95,14 @@ describe("which of the two was better", () => {
       expect(t.walkthrough.ask.length, t.id).toBeLessThanOrEqual(47);
     }
   });
+  it("is answered whichever they press: one line that says yes, and one for each skill that says what to listen for", () => {
+    const others = TRAITS.map((t) => answerTo(t.id, false));
+    expect(new Set(others).size).toBe(TRAITS.length);
+    for (const line of others) expect(line, line).toMatch(/^(Listen|Count) .{5,36} the second one( is done)?\.$/);
+    for (const t of TRAITS) expect(answerTo(t.id, true)).toBe("That’s the one.");
+  });
   const drawn = (picked: number | null) => {
-    const html = renderToStaticMarkup(createElement(TwoWays, { ways: TRAIT.pause.walkthrough, from: 0, picked, onTalk: () => {} }));
+    const html = renderToStaticMarkup(createElement(TwoWays, { ways: TRAIT.pause.walkthrough, picked, onTalk: () => {} }));
     const each = html.split('data-telling="').slice(1).map((c) => c.split('class="way-note')[0]);
     return { html, name: each.map((c) => c.match(/class="play-name">(.*?)<\/p>/)![1].replace(/<svg.*?<\/svg>/g, " [tick]").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim()) };
   };
@@ -111,7 +118,8 @@ describe("which of the two was better", () => {
   it("names the two and ticks the right one", () => {
     const { html, name } = drawn(BETTER);
     expect(name).toEqual(["Mid-sentence", "Between sentences [tick]"]);
-    expect(html).toContain("Yes. Between sentences.");
+    /* he has said that it is the one (lib/skill-walk.ts `answerTo`), and this is what it is */
+    expect(html).toContain('class="sr-only">Between sentences. ');
     expect(html).not.toContain("data-asks");
     expect(html).toContain('class="way-note"');
   });

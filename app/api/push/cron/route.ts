@@ -52,6 +52,7 @@ import { firstsByDay, HISTORY_DAYS, sendHour, windowHours } from "@/lib/send-tim
 import { missingCueColumn, parseCueState, reminderCue, type CueState } from "@/lib/carried-cue";
 import { todayHrefOn, type Who } from "@/lib/home";
 import type { Filed } from "@/lib/life";
+import { GOALS } from "@/content/portfolio";
 import { focusOf, weakestFirst } from "@/lib/next-practice";
 import { poolForRow } from "@/lib/pool";
 import { measured, readTraitsFromRow } from "@/lib/trait-readings";
@@ -431,22 +432,24 @@ async function carriedCue(
 /**
  * What they said when they started, from the account (`onboarding`, 0009), read
  * through the same rules the phone reads its own copy through: which topics fit
- * them (#489, lib/pool.ts) and which skill comes first (lib/next-practice.ts
- * `focusOf`). No row, an age never given, or a read that failed is an unknown
+ * them (#489, lib/pool.ts), which skill comes first (lib/next-practice.ts
+ * `focusOf`), and what they want to be able to do, which is what they are asked
+ * to talk about on their first days (`cameFor`): the reminder opens the same
+ * recording Today would. No row, an age never given, or a read that failed is an unknown
  * age, which is the school pool unless the place is Work: a prompt about a job
  * is never sent to someone who may be under 18.
  */
-async function whoIs(db: Db, userId: string): Promise<Pick<Who, "pool" | "focus">> {
-  type Row = { age_band: unknown; context: unknown; pains?: unknown };
+async function whoIs(db: Db, userId: string): Promise<Pick<Who, "pool" | "focus" | "goal">> {
+  type Row = { age_band: unknown; context: unknown; pains?: unknown; goal?: unknown };
   let row: Row | null = null;
   try {
-    const { data, error } = await db.from("onboarding").select("age_band, context, pains").eq("user_id", userId).maybeSingle();
+    const { data, error } = await db.from("onboarding").select("age_band, context, pains, goal").eq("user_id", userId).maybeSingle();
     if (error) console.error("push cron: answers read failed", error.message);
     else row = data as Row | null;
   } catch (e) {
     console.error("push cron: answers read failed", (e as Error).message);
   }
-  return { pool: poolForRow(row), focus: focusOf(Array.isArray(row?.pains) ? row.pains : null) };
+  return { pool: poolForRow(row), focus: focusOf(Array.isArray(row?.pains) ? row.pains : null), goal: GOALS.find((g) => g.id === row?.goal)?.id ?? null };
 }
 
 /**

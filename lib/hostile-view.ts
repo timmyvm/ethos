@@ -35,10 +35,9 @@ export const openWith = (yours: Side): string => `You’re ${yours} it. Say so, 
 export const SWITCH = "Switch";
 /** how the two of them stand, while it is being settled */
 export const standOff = (yours: Side): string => `You’re ${yours} it. I’m not.`;
-/** Whose question it is (#563): his are written by a model from what they said. */
-export const AI_QUESTION = "AI-generated question";
-/** and which of the two, because nothing else on the page says how many are coming */
-export const questionNote = (turn: number): string => `${AI_QUESTION} ${turn} of ${HOSTILE_ROUNDS}`;
+/** Whose question it is (#563): his are written by a model from what they said. And which of the two, because nothing else on the page says how many are coming. */
+export const AI_WROTE = "AI-generated";
+export const questionNote = (turn: number): string => `${turn} of ${HOSTILE_ROUNDS}, ${AI_WROTE}`;
 
 /** How long one of theirs runs: the opening, and then an answer to each of his. */
 export const turnSeconds = (turn: number): number => (turn === 0 ? TAKE_SECONDS : ANSWER_SECONDS);
@@ -210,6 +209,9 @@ export function outcome(v: HostileVerdict): { score: number; won: boolean; title
   const won = hostileWon(score);
   return { score, won, title: score >= 95 ? "You didn’t give an inch" : won ? "You held your ground" : bandOf(score) === "okay" ? "You held most of it" : "You gave some ground" };
 }
+
+/** Where it is so, said beside it: the most they have ever held, and what that was before. A first is not called a best, because there is nothing it is better than. */
+export const bestYet = (score: number, past: number | null): string | null => (past !== null && score > past ? `Your best yet, past ${past}` : null);
 
 /**
  * The tug of it, as how much of the ground is theirs after each move, out of a

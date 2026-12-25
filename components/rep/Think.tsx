@@ -1,39 +1,17 @@
-"use client";
-
-import type { CSSProperties, Ref } from "react";
-import { Demos } from "@/components/demos/Demos";
-import { Line, SLOTS } from "@/components/press/Line";
-import { clock } from "@/lib/rep-screen";
-import { tipLabel } from "@/lib/tip-labels";
+import type { CSSProperties } from "react";
 import { curly } from "@/lib/typeset";
 
 /**
- * Half a minute to think, for somebody who asked for one (Settings, Practice). It says
- * first that nobody is listening, because a clock that runs beside a microphone looks
- * like being on air. Then what they will talk about and the three things to do in it,
- * and at the foot the half minute itself: a dot for each part of it that is left, with
- * him thinking at the end of it.
- *
- * With nothing left it stays where it is. He has thought, and it is they who begin.
+ * What to think about, for somebody who pressed "Think first" (Settings, Practice): the three
+ * things to do this time, whole, under the topic they are about. It is not a page of its own.
+ * The topic stays where it was, as big as it was, he walks to the end of the line with his paw
+ * at his chin, the clock comes up beside him and the dots go one by one (Stage.tsx, `think`).
+ * And the microphone is in its own place the whole time, so there is never another key to find.
  */
-/** what was on the last screen goes first */
-const after = (i: number) => ({ "--i": i }) as CSSProperties;
-
-export function Think({ topic, tips, left, of, line }: { topic: string; tips: string[]; left: number; of: number; line?: Ref<HTMLDivElement> }) {
-  const over = left <= 0;
-  return (
-    <div className="think" data-over={over ? "" : undefined}>
-      <h1 className="topic rise" style={after(3)}>Half a minute to think</h1>
-      <p className="tip rise" style={after(4)}>The mic’s off.</p>
-      <div className="think-of rise" style={after(5)}>
-        <p>{curly(topic)}</p>
-        <ul>{tips.slice(0, 3).map((t) => <li key={t}>{curly(tipLabel(t))}</li>)}</ul>
-      </div>
-      <div className="minute stage" data-stage="" data-at="end" data-gap-stage="">
-        <p className="clock" data-on="" role="timer" aria-label={over ? "Your time to think is over" : `${left} seconds to think`}>{clock(left)}</p>
-        <div className="stage-line"><Line ref={line} bars={[]} to={Math.ceil((left / of) * SLOTS)} height="100%" /></div>
-        <div className="stage-him" data-at="end"><span className="stage-body"><Demos pose={over ? "waiting" : "think"} size="100%" /></span></div>
-      </div>
-    </div>
-  );
-}
+export const Think = ({ things }: { things: readonly string[] }) => (
+  <ul className="think rise" data-thinking="" style={{ "--i": 2 } as CSSProperties}>{things.map((t) => {
+    /* the shortest phone has room for what to do, and not for why it works */
+    const [first, ...more] = curly(t).match(/[^.?!]+[.?!]+["”’']*\s*/g) ?? [curly(t)];
+    return <li key={t}>{first}{more.length ? <span className="think-why">{more.join("")}</span> : null}</li>;
+  })}</ul>
+);

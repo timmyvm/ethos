@@ -13,8 +13,7 @@ import type { DemosHandle } from "@/components/demos/Demos";
 import { comeFrom, crossTo, isCrossing, leaveAt, leaveCopy } from "@/components/press/carry";
 import { byKeys } from "@/components/press/engine";
 import { still } from "@/components/press/still";
-import { Flow, FlowBar, Foot } from "@/components/press/Flow";
-import { Key } from "@/components/press/Key";
+import { Flow, FlowBar } from "@/components/press/Flow";
 import { Player, useRecording } from "@/components/press/Player";
 import { hushFloor } from "@/components/press/playing";
 import { CameraKey } from "@/components/rep/CameraKey";
@@ -22,11 +21,10 @@ import { Kept } from "@/components/rep/Kept";
 import { LeaveSheet } from "@/components/rep/LeaveSheet";
 import { LevelKey, LevelSheet } from "@/components/rep/LevelKey";
 import { RecordKey, Topic, UnderKey } from "@/components/rep/Minute";
-import { comeKey, leaveKey } from "@/components/rep/same-key";
 import { Reading } from "@/components/rep/Reading";
 import { SelfView } from "@/components/rep/SelfView";
-import { Stage } from "@/components/rep/Stage";
-import type { StageSet } from "@/components/rep/sets";
+import { himIn, Room, type RoomSet } from "@/components/rep/Room";
+import { Stage, STEPS } from "@/components/rep/Stage";
 import { Think } from "@/components/rep/Think";
 import { lieDown, pen, reached } from "@/components/rep/voice";
 import { Warmup } from "@/components/rep/Warmup";
@@ -70,7 +68,7 @@ import type { RewardMoment } from "@/lib/rewards";
 import { rulesNoteForAnswer, rulesNoteTold, type RulesNote } from "@/lib/pause-rules";
 import { heardIn, type Swap, type SwapStates } from "@/lib/say";
 import { fetchSwapsForProof } from "@/lib/say-store";
-import { FIRST_ASK, LATE_S, askOf, backLabel, defaultBack, goalOf, leaveSays, liveSays, lostAsked, micLostLine, newsBefore, overRecord, overSays, recordsBroken, slipSays, tipRooms, tooShort, withoutDone, type AboutMinute } from "@/lib/rep-screen";
+import { FIRST_ASK, FIRST_LIVE, LATE_S, askOf, backLabel, defaultBack, goalOf, leaveSays, liveSays, lostAsked, micLostLine, newsBefore, overRecord, overSays, recordsBroken, slipSays, tipRooms, tooShort, withoutDone, type AboutMinute } from "@/lib/rep-screen";
 import { yourLine } from "@/lib/your-line";
 import { lineOf } from "@/lib/voice-line";
 import { holdAwake as holdSoundAwake, silenceAll, unlockSound } from "@/lib/sound";
@@ -81,8 +79,6 @@ import { computeStreak, repairAfterTake, repairState, type RepairState } from "@
 import { gameById, gameOfLessonId, gameOpen, gameXpMultiplier, needsPremium, type LevelN } from "@/lib/games";
 import { dayKey } from "@/lib/days";
 import { takenToday } from "@/lib/run-back";
-import { isTraitKey } from "@/lib/dimension-rows";
-import { levelUps, traitLevels, type LevelUp } from "@/lib/traits";
 import { cueDay, warmsUp } from "@/lib/carried-cue";
 import { skipWarmup, useCarriedCue, warmupSkipped } from "@/lib/cue-store";
 import { bestFor, ladderState, roundsToday } from "@/lib/ladder";
@@ -115,6 +111,9 @@ function cameraPresence(): PresenceResult | null {
 }
 
 const FRAME_SECONDS = 30;
+/** Under the topic while the clock runs: a clock beside a microphone looks like being on air. And once it has run out. */
+const THINK_SAYS = "The mic’s off until you press Talk.";
+const THOUGHT_SAYS = "Whenever you’re ready.";
 
 /**
  * What Demos cuts in with on a take that is not a game's (an old link can
@@ -285,7 +284,7 @@ function RepScreen() {
   const routerRef = useRef(router);
   routerRef.current = router;
   const [premium, setPremium] = useState(false);
-  /** The plan as it stands when a take's read lands, for the level-up moment's traits (#498). */
+  /** The plan as it stands when a take's read lands. */
   const premiumRef = useRef(premium);
   premiumRef.current = premium;
   /**
@@ -439,8 +438,8 @@ function RepScreen() {
    * device opened, so a press looked like it had not been heard.
    */
   const [opening, setOpening] = useState<"mic" | "camera" | null>(null);
-  /** they have had their half minute, and he is at the end of the line already */
-  const [thought, setThought] = useState(false);
+  /** They asked to be offered half a minute first (Settings, Practice): a small key under the microphone, and never in place of it. */
+  const [mayThink] = useState(() => readPrefs().frameStep);
   /** It has been long enough to say so: iOS's own question is up, or the camera's model is loading. */
   const [slow, setSlow] = useState(false);
   useEffect(() => {
@@ -512,6 +511,9 @@ function RepScreen() {
   /** The recording on the wait, and him on the end of it: they come from the recorder, and the score takes them from here. */
   const takeRow = useRef<HTMLDivElement | null>(null);
   const perch = useRef<HTMLDivElement | null>(null);
+  /** The room a game is played in, and whether he is on his way out of it: then he walks to the line, and is not slid along it. */
+  const roomEl = useRef<HTMLDivElement | null>(null);
+  const outOfRoom = useRef(false);
   const handOver = useCallback(() => {
     leaveAt("line", takeRow.current);
     leaveAt("him", perch.current?.querySelector(".demos"));
@@ -676,12 +678,6 @@ function RepScreen() {
     setScoredLeft(readScoredLeft());
   }, []);
   const [bests, setBests] = useState<RewardMoment[]>([]);
-  /**
-   * The levels this recording crossed (#498), in words, or null for none:
-   * trait levels before it and with it, under the same rule, read off the
-   * history captured before the take and the stored row read after it.
-   */
-  const [levelUp, setLevelUp] = useState<LevelUp[] | null>(null);
   /**
    * The first take under #476's pause rules, set beside one scored
    * before them (#491): one line under the delta saying the jump is
@@ -1007,19 +1003,20 @@ function RepScreen() {
     teardown();
   }, [teardown]);
 
-  /** Into another of the recorder's own screens: the line and he go there from where they are, and the key where it is the same one, and the rest of this one goes from over it. */
-  const goOnFrom = useCallback((thinks = false) => {
+  /** On to the wait: the line and he go there from where they are, and the rest of this screen goes from over it. */
+  const goOnFrom = useCallback(() => {
     const flow = rowEl.current?.closest<HTMLElement>(".flow") ?? null;
-    const stood = rowEl.current?.closest(".minute")?.querySelector(".demos");
+    /* in a game's room he stands where the room has put him, and the room goes by itself (components/rep/Room.tsx) */
+    const his = himIn(flow), stood = his ?? rowEl.current?.closest(".minute")?.querySelector(".demos");
+    outOfRoom.current = !!his;
     leaveAt("line", rowEl.current);
     leaveAt("him", stood);
-    leaveCopy(flow, rowEl.current, stood, thinks ? leaveKey(flow) : null);
+    leaveCopy(flow, rowEl.current, stood, roomEl.current);
   }, []);
 
   /** The recorder as it was before Record: the clock at nothing, and the line lying down. */
   const clear = useCallback(() => {
     lieDown(rowEl.current);
-    setThought(false);
     setCutIn(null);
     setPoseFrames(null);
     setRing("ok");
@@ -1350,13 +1347,6 @@ function RepScreen() {
                     }
                   : null,
             }));
-            /* The level-up moment (#498): the stored row, so a save that
-               failed crosses nothing (You would not show it), against the
-               same history without it, so no level can read as going down.
-               Only the traits You shows: a free account's folds four. */
-            const stored = analyzed.repId ? reps.find((r) => r.id === analyzed.repId) : undefined;
-            const prior = before.reps.filter((r) => r.id !== analyzed.repId);
-            setLevelUp(stored ? levelUps(traitLevels(prior), traitLevels([...prior, stored]), premiumRef.current ? () => true : isTraitKey) : null);
           }
           // The next take on this screen (Retake, Go again, Practice N
           // of 3, Next lesson, Another round all keep it mounted) is
@@ -1728,8 +1718,8 @@ function RepScreen() {
   const startRep = useCallback(async () => {
     const { go } = takeState.current;
     setOpening(captureModeRef.current === "voice_video" ? "camera" : "mic");
-    /* From think time, the recorder is on the screen before its camera is asked for. */
-    setPhase("idle");
+    /* Pressed while they were thinking, he stays where he is, at the end of the line, until it is on. */
+    setPhase((p) => (p === "frame" ? p : "idle"));
     write.current = pen(goalRef.current, prizeRef.current);
     setMicBlock(null);
     /* The screen said what the last take ran into; a new take is its own. */
@@ -2086,24 +2076,22 @@ function RepScreen() {
     const cfg = configRef.current;
     const kind = kindOf(cfg);
     const said = r ? spoken(r) : 0;
-    const step = takeNext(takeState.current, what, {
-      said,
-      ...kind,
-      /* DECISIONS #35: opt-in think time before the clock. A question held back until Record
-         (Interview, levels 2 and 3) is the level's whole condition: no think time in front of it. */
-      thinks: what === "record" && !cfg.revealOnRecord && readPrefs().frameStep,
-    }, go);
+    const step = takeNext(takeState.current, what, { said, ...kind }, go);
     takeState.current = step.state;
     /** the sheet, if one is up, has nothing left to ask and goes down by itself */
     const settle = () => setAsked((a) => (a ? { ...a, settled: true } : a));
     switch (step.does) {
       case "think":
-        goOnFrom(true);
+        setJustNow(null);
         setFrameLeft(FRAME_SECONDS);
         setPhase("frame");
+        /* the small key goes with the press, and a keyboard is on the microphone, which is what is next */
+        if (byKeys()) keyEl.current?.focus({ preventScroll: true });
+        break;
+      case "topic":
+        setPhase("idle");
         break;
       case "open":
-        if (what === "ready") { goOnFrom(true); setThought(true); }
         void startRep();
         break;
       case "begin":
@@ -2169,7 +2157,6 @@ function RepScreen() {
     setRepCount((n) => baselineRef.current?.count ?? n);
     setResult(null);
     setBests([]);
-    setLevelUp(null);
     setRulesNoteNow(null);
     // A streak's moment still owed stays owed (#480): the retake's exit plays it.
     setWalkRows(null);
@@ -2214,7 +2201,6 @@ function RepScreen() {
     setResult(null);
     setPresence(null);
     setBests([]);
-    setLevelUp(null);
     setRulesNoteNow(null);
     setWalkRows(null);
     setCoined(0);
@@ -2235,25 +2221,20 @@ function RepScreen() {
   /* Nothing teleports (DESIGN.md, 8): the line and Demos go from the recorder
      to the wait, and from there to whatever came of it, each time from exactly
      where they were. The score's builder takes them on the same way. */
-  const wasAt = useRef(phase);
   useLayoutEffect(() => {
-    const from = wasAt.current;
-    wasAt.current = phase;
-    /* and into the half minute to think, and out of it */
-    const thinks = phase === "frame" || from === "frame";
-    if (!thinks && phase !== "analyzing" && phase !== "outcome") return;
-    const [row, stands] = thinks ? [rowEl.current, rowEl.current?.closest(".minute")] : [takeRow.current, perch.current];
-    comeFrom("line", row);
-    comeFrom("him", stands?.querySelector<HTMLElement>(".demos") ?? null);
-    if (thinks) comeKey(row?.closest(".flow"));
+    if (phase !== "analyzing" && phase !== "outcome") return;
+    comeFrom("line", takeRow.current);
+    comeFrom("him", perch.current?.querySelector<HTMLElement>(".demos") ?? null);
+    if (outOfRoom.current && !still()) perch.current?.querySelector<HTMLElement>(".stage-body")?.animate(STEPS, { duration: 400, easing: "ease-in-out" });
+    outOfRoom.current = false;
   }, [phase]);
 
-  /* The half minute to think, and at the end of it it stays where it is: they begin when they say so. */
+  /* The half minute to think. At the end of it nothing starts: he comes back to the middle, and they begin when they press. */
   useEffect(() => {
-    if (phase !== "frame") return;
+    if (phase !== "frame" || opening) return;
     const t = setInterval(() => setFrameLeft((s) => Math.max(0, s - 1)), 1000);
     return () => clearInterval(t);
-  }, [phase]);
+  }, [phase, opening]);
   /* Its last three seconds are felt as each one shows (#571): the
      phone in a hand that is not looking knows the floor is coming. */
   useEffect(() => {
@@ -2278,17 +2259,6 @@ function RepScreen() {
     }, 100);
     return () => clearInterval(t);
   }, [phase, happens, config.maxSeconds]);
-
-  /*
-   * The clock is the game (F4). Speed rush's digits pop once a second
-   * through its last five. Seen only: the mic is hot, so nothing ticks.
-   */
-  useEffect(() => {
-    if (phase !== "recording" || gameId !== "rush") return;
-    const left = config.maxSeconds - seconds;
-    if (left < 1 || left > 5 || still()) return;
-    document.querySelector("[data-clock]")?.animate([{ transform: "scale(1.08)" }, { transform: "none" }], { duration: 215, easing: "ease-out" });
-  }, [phase, gameId, seconds, config.maxSeconds]);
 
   /* The screen has gone, and the mic with it, whatever it was doing. React does this once more than it happens in development, and then nobody has left. */
   useEffect(() => {
@@ -2321,7 +2291,6 @@ function RepScreen() {
           result={result}
           config={config}
           bests={bests}
-          levelUp={levelUp}
           rulesNote={rulesNoteNow}
           presence={presence}
           tester={tester}
@@ -2407,13 +2376,13 @@ function RepScreen() {
         moment={owedMoment}
         /* It stays drawn until the page it hands on to arrives (shown is
            already marked), so the recorder never flashes back between. */
-        onContinue={() => router.push(idleExit)}
+        onContinue={() => router.replace(idleExit)}
       />
     );
   }
 
-  /** Off this screen: back a step where the screen under it is the one it goes to (lib/back.ts), so that one is found as it was left. */
-  const go = () => (backRetraces(backHref) ? goBack() : router.push(backHref));
+  /** Off this screen: back a step where the screen under it is the one it goes to (lib/back.ts), so that one is found as it was left, and in its place otherwise. A microphone they have finished with is never what the phone's own back opens. */
+  const go = () => (backRetraces(backHref) ? goBack() : router.replace(backHref));
   const leave = () => (owedMoment ? setIdleExit(backHref) : go());
   /* The cross and Not now. With nothing said there is nothing to ask about; with something said they are asked. */
   const wayOut = () => { if (!happens("cross").leaves) return; if (backHref === "/") crossTo("/"); leave(); };
@@ -2437,11 +2406,11 @@ function RepScreen() {
     setWarmupGone(true);
     keyEl.current?.focus({ preventScroll: true });
   };
-  const ask = first ? { ...askOf(config), tip: FIRST_ASK } : askOf(config, warmCue);
+  const ask = first ? { ...askOf(config), tip: live ? FIRST_LIVE : FIRST_ASK } : askOf(config, warmCue);
   /* A question kept back until Record (Interview, levels 2 and 3), and a topic
      that goes when they start (no notes): the condition is the whole point, so
      the place it stood says where it is. */
-  const topicNow = live && config.hidePrompt ? "From memory now" : !live && config.revealOnRecord ? "The question comes when you press Record" : ask.topic;
+  const topicNow = live && config.hidePrompt ? "From memory now" : !live && config.revealOnRecord ? "The question comes when you press Talk" : ask.topic;
 
   /* A tip yields to Demos: from a second before he may cut in until his line is gone (F1). On somebody's very first there are none but the last: they were told to just talk. */
   const cutPlan = live ? (recRef.current?.cutPlan ?? []) : [];
@@ -2449,7 +2418,8 @@ function RepScreen() {
     live && !yieldsToCutIn(seconds, cutPlan)
       ? liveTipAt(seconds, goal, video, liveTipsFor({ game: game?.id, tips: first ? [] : config.tips }))
       : null;
-  const tip = live
+  /* in a room it is the room that says it, and nothing stands under the question while they talk */
+  const tip = live && game ? "" : live
     ? liveSays({ seconds, goal, cap: config.maxSeconds, tip: tipNow, line: config.kind === "boss" ? (config.tips[0] ?? ask.tip) : ask.tip })
     : ask.also || ask.tip;
 
@@ -2506,6 +2476,7 @@ function RepScreen() {
   const over = overRecord({
     waiting: opening && slow ? opening : null,
     online,
+    thinking: phase === "frame",
     noVideo: poseLoadFailed && !first,
     video,
     news: repCount === 0 && !first,
@@ -2517,19 +2488,37 @@ function RepScreen() {
   });
   /** The sentence before the topic, while it is up. */
   const warming = warmCue && !warmupGone && !live && !opening && !about ? warmCue : null;
+  /*
+   * Half a minute to think (DECISIONS #35), for whoever has asked to be offered one: not on somebody's
+   * very first, where there is one thing to do, and not in a game, whose question is its whole condition.
+   * It is the same page with the three things to do written out and a clock; the microphone never moves.
+   */
+  const thinking = phase === "frame", thinks = thinking && frameLeft > 0;
+  const offersThink = mayThink && !first && !game && !live && !opening && !thinking && !warming;
+  const things = warmCue ? [ask.tip, ...config.tips.slice(0, 2)] : config.tips.slice(0, 3);
   /* What the last one came to, or what this one will not come to: where the advice is, and there is never both. */
-  const notThis = live || opening ? null : newsBefore({ left, game: !!game, boss: config.kind === "boss" });
+  const notThis = live || opening || thinking ? null : newsBefore({ left, game: !!game, boss: config.kind === "boss" });
   const news = live ? null
     : about ? <p data-news="last"><b className="font-semibold text-ink">{about.title}.</b> {about.line}{mail ? <>{" "}<a href={mail.href} className="text-link whitespace-nowrap">{mail.label}</a></> : null}</p>
     : notThis ? <p data-news="spent">{notThis}</p> : null;
 
   const reading = phase === "analyzing" || finding;
+  /*
+   * A game is this screen with a room round it (components/rep/Room.tsx): the whole phone is
+   * the room, with a clock and a Demos of its own, and the stage has only the line. It is there
+   * wherever the round is, and what comes after Stop, a kept one and a blocked mic are the
+   * white page they are for every recording.
+   */
+  const room: RoomSet | null = game && level !== null && !reading && !keptOne && !mic
+    ? { game: game.id as RoomSet["game"], level, cap: config.maxSeconds, state: live ? "live" : opening ? "opening" : "ready", seconds: live ? seconds : 0, cutIn, talking: !!cutIn && talking, held: !!asked || choosing, voice: meterLevel, seen: live && video }
+    : null;
 
   return (
     <>
       {/* `data-live` from the press on Record to the end of the take: nothing
           anywhere in the app is felt while it is there (PressRoot.tsx). */}
-      <Flow data-live={live || opening ? "" : undefined}>
+      <Flow data-live={live || opening ? "" : undefined} data-room={room?.game} data-dark={room ? "" : undefined}>
+        <Room ref={roomEl} set={room} />
         {reading ? (
           <Reading
             key={lessonKey}
@@ -2552,44 +2541,38 @@ function RepScreen() {
           <Kept outcome={keptOne} levels={scoringWave} seconds={seconds} audioUrl={audioUrl} asks onLeave={leave} leaveLabel={backName} onTap={onTap} onLink={onLink} row={takeRow} perch={perch} />
         ) : mic ? (
           <MicBlocked {...mic} onAgain={press} onLeave={wayOut} leaveLabel={backName} />
-        ) : phase === "frame" ? (
-          <>
-            <FlowBar onClose={wayOut} label={backName} />
-            <Think topic={ask.topic} tips={config.tips} left={frameLeft} of={FRAME_SECONDS} line={rowEl} />
-            <Foot>
-              {/* The think time's one tap: Record is not on this screen, so
-                  the start is. */}
-              <Key data-ready="" onClick={() => happens("ready")}>I’m ready</Key>
-            </Foot>
-          </>
         ) : (
           <>
             {/* The way out stays while the mic is hot, because nothing is lost by it: the take waits while they are asked. */}
-            <FlowBar onClose={wayOut} label={live ? "Leave" : backName}>
+            <FlowBar onClose={wayOut} label={live ? "Leave" : thinking && !opening ? "Back to the topic" : backName}>
               {!live && !opening && game && level !== null ? <LevelKey level={level} open={ladder?.open ?? null} onChoose={() => setChoosing(true)} /> : null}
             </FlowBar>
             {warming ? <Warmup cue={warming} /> : (
               <Topic
-                tip={tip}
-                comes={thought ? 3 : !!warmCue && warmupGone ? 0 : undefined}
+                tip={thinking ? (thinks ? THINK_SAYS : THOUGHT_SAYS) : tip}
                 news={news}
+                comes={!!warmCue && warmupGone}
                 boss={!!config.topic}
                 long={config.topic ? longTopic(config.topic.title) : undefined}
                 quiet={topicNow !== ask.topic}
                 /* Whatever else could stand in either place keeps its room, so nothing under them moves when it does. */
                 room={[ask.topic]}
-                tipRoom={tipRooms(ask.also || ask.tip, goal, config.maxSeconds)}
+                tipRoom={thinking ? undefined : tipRooms(ask.also || ask.tip, goal, config.maxSeconds)}
+                cutRoom={room && config.cutIns.length > 0 ? game?.cutInLines : undefined}
                 cut={cutIn}
                 onTalk={setTalking}
               >
                 {topicNow}
               </Topic>
             )}
+            {thinking ? <Think things={things} /> : null}
             <Stage
               /* With the camera on their own picture has his place, and he comes up beside it to cut in. */
-              at={!live ? ((lostOne && audioUrl) || (opening && thought) ? "end" : "middle") : !video ? "end" : cutIn ? "clock" : "off"}
+              at={!live ? ((lostOne && audioUrl) || thinks ? "end" : "middle") : !video ? "end" : cutIn ? "clock" : "off"}
               big={live && !!cutIn}
-              pose={cutIn ? "speak" : config.kind === "boss" ? "focused" : live ? "listen" : lostOne ? "think" : "waiting"}
+              room={thinking ? "think" : ""}
+              think={thinking ? { left: frameLeft, of: FRAME_SECONDS } : null}
+              pose={cutIn ? "speak" : thinks ? "think" : config.kind === "boss" ? "focused" : live ? "listen" : lostOne ? "think" : "waiting"}
               talking={!!cutIn && talking}
               him={him}
               line={rowEl}
@@ -2603,10 +2586,9 @@ function RepScreen() {
               self={<SelfView shown={live && video} frames={poseFrames} ring={ring} video={holdVideo} />}
               selfShown={live && video}
               says={live && video ? slipSays(ring) : null}
-              set={game && level !== null ? { game: game.id as StageSet["game"], level: level as LevelN, cap: config.maxSeconds, state: live ? "live" : opening ? "opening" : "ready", seconds: live ? seconds : 0, cutIn, talking } : undefined}
+              bare={!!room}
               short={!!warming || (!live && !!lostOne && !!audioUrl)}
               lift={!live && lostOne && audioUrl ? lostUnder : undefined}
-              comes={thought ? 4 : undefined}
             >
               {!live && lostOne && audioUrl ? <Lost url={audioUrl} seconds={seconds} name={lostOne.title} levels={lostWave} /> : null}
             </Stage>
@@ -2625,11 +2607,13 @@ function RepScreen() {
                 : null}
             />
             {/* Start over never stands where Record was (#407), and is a new key, so a double tap on Record cannot throw a take away. */}
-            {live ? <UnderKey name="over" comes={thought ? 5 : 0} onClick={() => happens("over")}>Start over</UnderKey> : warming ? <UnderKey name="skip" onClick={saidIt}>Skip</UnderKey> : <UnderKey />}
+            {live ? <UnderKey name="over" onClick={() => happens("over")}>Start over</UnderKey>
+              : warming ? <UnderKey name="skip" onClick={saidIt}>Skip</UnderKey>
+              : offersThink ? <UnderKey name="think" plain onClick={() => happens("think")}>Think first</UnderKey> : <UnderKey />}
           </>
         )}
         {/* His line, said once to a screen reader: the bubble that draws it is seen, not read. */}
-        <p role="status" className="sr-only">{cutIn ?? ""}</p>
+        <p role="status" className="sr-only">{cutIn ?? (thinks ? `Half a minute to think. ${THINK_SAYS}` : thinking ? THOUGHT_SAYS : "")}</p>
         {/* What a take came to, said once (the review of the premium-states
             round). Always mounted, so a change is news. */}
         <p role="status" data-recorder-said="" className="sr-only">

@@ -285,27 +285,26 @@ if (want("hostile-held")) {
   await hostileServer(context, (route, phase, n) => route.fulfill(F.json(phase === "verdict" ? { verdict: VERDICT } : turn(n - 1))));
   await lobby(page);
   for (const next of [() => asked(page, 0), () => asked(page, 1), () => page.waitForSelector("main [data-verdict]", { timeout: 20000 })]) { await record(page); await next(); }
-  await page.waitForSelector("main .shelf .key:not([aria-disabled])", { timeout: 15000 });
-  const [claim] = [await page.evaluate(() => document.querySelector("main [data-verdict]")?.textContent ?? "")];
+  await page.waitForSelector('main [data-verdict][data-told] > .key:not([aria-disabled])', { timeout: 15000 });
   await sleep(600);
-  await page.click("main .shelf .key");
-  await page.waitForSelector("main [data-notes]", { timeout: 10000 });
   const notes = await mainText(page);
-  ok(`${what}: his notes begin with the one thing to do`, notes.startsWith("Answer yes or no before the reason."), notes.slice(0, 120));
+  ok(`${what}: under the number is the one thing to do, and it is all one page`, /out of 100[^]*Answer yes or no before the reason\.[^]*Holding your side/.test(notes), notes.slice(0, 160));
   await sleep(900);
   await page.locator("main a[href^='/rep/']").click();
   await page.waitForURL((u) => u.pathname.startsWith("/rep/"), { timeout: 20000 }).catch(() => {});
   await sleep(1200);
   await page.goBack();
-  ok(`${what}: Back from their opening is his notes, as they were`, await page.waitForSelector("main [data-notes]", { timeout: 20000 }).then(async () => (await mainText(page)) === notes, () => false), (await mainText(page)).slice(0, 120));
+  ok(`${what}: Back from their opening is the verdict, as it was`, await page.waitForSelector("main [data-verdict][data-told]", { timeout: 20000 }).then(async () => (await mainText(page)) === notes, () => false), (await mainText(page)).slice(0, 120));
   await sleep(700);
-  await page.click('main button[aria-label="Back to Games"]');
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  /* whatever the opening is owed is on the way: a page each, and a key on it */
+  for (let i = 0; i < 3 && !new URL(page.url()).pathname.startsWith("/games"); i++) { await sleep(3200); await page.getByRole("button", { name: "Continue" }).click({ timeout: 800 }).catch(() => {}); await sleep(900); }
   await page.waitForURL((u) => u.pathname === "/games", { timeout: 20000 }).catch(() => {});
   await page.locator("a[href='/hostile'], a[href^='/hostile?']").first().click({ timeout: 20000 });
-  ok(`${what}: and so is the way back in from Games`, await page.waitForSelector("main [data-notes]", { timeout: 20000 }).then(() => true, () => false), page.url());
+  ok(`${what}: and so is the way back in from Games`, await page.waitForSelector("main [data-verdict][data-told]", { timeout: 20000 }).then(() => true, () => false), page.url());
   await sleep(700);
   await page.getByRole("button", { name: "Another claim" }).click();
-  ok(`${what}: Another claim is another claim, and a side to take`, await page.waitForSelector('main [data-pair="a"]:not([aria-disabled])', { timeout: 10000 }).then(() => true, () => false) && claim.length > 0);
+  ok(`${what}: Another claim is another claim, and a side to take`, await page.waitForSelector('main [data-pair="a"]:not([aria-disabled])', { timeout: 10000 }).then(() => true, () => false));
   ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
   await context.close();
 }

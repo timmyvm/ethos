@@ -312,7 +312,7 @@ if (!ONLY.length) {
   await sleep(900);
   let o = await overlay(page, RECORD);
   ok("Record carries one tick: a label that covers it, over a native, hidden switch", sound(o), JSON.stringify(o));
-  ok("the screen reads as it did: the switch is not in the accessibility tree", (await page.getByRole("checkbox").count()) === 0 && (await page.getByRole("switch").count()) === 0 && (await page.getByRole("button", { name: "Record", exact: true }).count()) === 1);
+  ok("the screen reads as it did: the switch is not in the accessibility tree", (await page.getByRole("checkbox").count()) === 0 && (await page.getByRole("switch").count()) === 0 && (await page.getByRole("button", { name: "Talk", exact: true }).count()) === 1);
   if (SHOTS) {
     await page.addStyleTag({ content: ".tap-tick{outline:2px dashed #0a84ff;outline-offset:-2px;background:rgb(10 132 255 / 0.12)}" });
     await page.screenshot({ path: `${SHOTS}tap-tick-record-drawn-in.png` });
@@ -522,11 +522,13 @@ if (wants("score")) {
   const walk = [];
   repsMode.rows = walk;
   const { context, page, errors } = await open({ userAgent: null, vibrates: true });
+  /* the badge for 800: only one that won something has a page about the record it goes on (lib/groove-note.ts) */
+  const won = { ...analyzeBody, ethosIndex: 805 };
   await context.route("**/api/analyze", async (route) => {
     await sleep(400);
     /* the row it is stored as is the one the answer names, or it is not on the record */
-    walk.push({ ...reps[reps.length - 1], id: analyzeBody.repId, client_id: "k-walk", created_at: new Date().toISOString(), ethos_index: analyzeBody.ethosIndex, stars: analyzeBody.metrics.stars, lesson_id: "h4" });
-    return route.fulfill(json(analyzeBody));
+    walk.push({ ...reps[reps.length - 1], id: won.repId, client_id: "k-walk", created_at: new Date().toISOString(), ethos_index: won.ethosIndex, stars: won.metrics.stars, lesson_id: "h4" });
+    return route.fulfill(json(won));
   });
   await page.goto(`${BASE}/rep?lesson=h4`);
   await page.waitForSelector(RECORD, { timeout: 20000 });
@@ -553,10 +555,10 @@ if (wants("score")) {
   const show = V.scoreShow({ stars: analyzeBody.metrics.stars }).felt;
   ok(`the score: ${analyzeBody.metrics.stars} stars, each stronger than the last, and then the number, and nothing besides`, same(felt.map((v) => v.p), show.map((c) => P(c.moment, c.step))), JSON.stringify(felt));
   ok("as far apart as they are heard, to a frame or two", felt.length === show.length && felt.every((v, i) => i === 0 || Math.abs(v.t - felt[i - 1].t - (show[i].atMs - show[i - 1].atMs)) <= 60), JSON.stringify({ felt: felt.map((v) => v.t - felt[0].t), want: show.map((c) => c.atMs - show[0].atMs) }));
-  /* A sheet: "Every number" rises under the door's tap and goes from its scrim. */
+  /* A sheet: "What made 805" rises under the door's tap and goes from its scrim. */
   at = (await vib(page)).length;
   await page.locator("main [data-glance-door]").tap();
-  const SHEET = '[role="dialog"][aria-label="Every number"]';
+  const SHEET = '[role="dialog"]:has([data-look="every-number"])';
   await page.waitForSelector(SHEET, { timeout: 3000 });
   await sleep(700);
   felt = await since(page, at);

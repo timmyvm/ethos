@@ -92,6 +92,19 @@ export function without(x: Float32Array, rate: number, { part, cut, pauses = [],
   return { samples: out, seconds: out.length / rate, quietAt: head / rate, cut: { from: a / rate, until: b / rate } };
 }
 
+/** how long it is quiet between the two of them, in the one sound that has both */
+export const BETWEEN_S = 0.5;
+/** Them, and then the same few seconds said better: one after the other, with half a second of the room they were in between. It is what somebody sends to a friend. */
+export function both(x: Float32Array, rate: number, part: Stretch, better: Float32Array, pauses: readonly { t: number; len: number }[] = []): Float32Array {
+  const first = x.slice(at(Math.max(0, part.from), rate), Math.min(x.length, at(part.until, rate))), gap = at(BETWEEN_S, rate), fade = Math.min(at(FADE_S, rate), first.length);
+  for (let i = 0; i < fade; i++) { const v = (i + 1) / fade; first[i] *= v; first[first.length - 1 - i] *= v; }
+  const out = new Float32Array(first.length + gap + better.length);
+  out.set(first, 0);
+  out.set(filled(roomIn(x, rate, pauses), gap), first.length);
+  out.set(better, first.length + gap);
+  return out;
+}
+
 /** As a file any phone plays: 16 bits, one channel. */
 export function wavOf(x: Float32Array, rate: number): ArrayBuffer {
   const buf = new ArrayBuffer(44 + x.length * 2), v = new DataView(buf);

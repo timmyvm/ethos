@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { sheetName } from "@/components/result/Every";
 
 /*
  * #493, the morning tour (docs/look/tour/06-every-number-pause-320-light.png):
@@ -7,15 +8,23 @@ import { describe, expect, it } from "vitest";
  * what is in it. It stays at every height, and it is the kit's long sheet that
  * keeps it there; scripts/check-sheets.mjs holds it in a browser at 320x568.
  */
-describe("Every number's head (#493)", () => {
+describe("the head of what made a score (#493)", () => {
   const kit = readFileSync("components/ui/SheetPage.tsx", "utf8");
   const head = kit.indexOf('data-sheet-head=""');
   const scroll = kit.indexOf('data-sheet-scroll=""');
 
   it("is the kit's, with everything the sheet says inside what scrolls", () => {
     const src = readFileSync("components/result/Every.tsx", "utf8");
-    expect(src).toMatch(/<SheetPage id="every" look="every-number" label=\{SHEET_NAME\} title=\{SHEET_NAME\} onClose=\{onClose\}>/);
+    expect(src).toMatch(/<SheetPage id="every" look="every-number" label=\{name\} title=\{name\} onClose=\{onClose\}>/);
     expect(src).not.toMatch(/foot=|cross=\{false\}/);
+  });
+
+  it("is called what the key that opens it says, and there is one place that says it", () => {
+    expect(sheetName(746)).toBe("What made 746");
+    expect(sheetName(null)).toBe("What I counted");
+    const flow = readFileSync("components/result/ResultFlow.tsx", "utf8");
+    expect(flow).toMatch(/<Door [^>]*data-glance-door=""[^>]*onClick=\{\(\) => pull\("top"\)\}>\{sheetName\(result\.ethosIndex\)\}<\/Door>/);
+    expect(flow).toMatch(/<Every name=\{sheetName\(result\.ethosIndex\)\}/);
   });
 
   it("holds its name and its Close, outside what scrolls", () => {

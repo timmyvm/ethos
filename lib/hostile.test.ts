@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
   ANSWER_SECONDS,
@@ -267,7 +267,7 @@ describe("Hostile's own page", () => {
 
   it("sells nothing where nothing is for sale", () => {
     expect(shut).toMatch(/const onSale = useOnSale\(\);/);
-    expect(shut).toMatch(/says=\{onSale \? <Key tone="quiet" onClick=\{onPremium\}>More rounds with Premium<\/Key> : null\}/);
+    expect(shut).toMatch(/says=\{onSale \? <Under><Door costs aria-haspopup="dialog" onClick=\{onPremium\}>More rounds with Premium<\/Door><\/Under> : null\}/);
   });
 
   it("is recorded and kept as every recording is, and draws no second key, sheet or page for it", () => {
@@ -282,7 +282,19 @@ describe("Hostile's own page", () => {
     for (const f of [page, floor, shut]) expect(f).not.toMatch(/Not now/);
     expect(floor.match(/<UnderKey name=/g)).toHaveLength(1);
     expect(floor).toMatch(/<UnderKey name="over" onClick=\{p\.mic\.onOver\}>Start over<\/UnderKey>/);
-    for (const f of [floor, shut, readFileSync("components/hostile/Verdict.tsx", "utf8"), readFileSync("components/hostile/Notes.tsx", "utf8")]) expect(f).toMatch(/<FlowBar onClose=\{/);
+    for (const f of [floor, shut]) expect(f).toMatch(/<FlowBar onClose=\{/);
+    /* once it is judged there is nothing left to leave: it is a result like any other, with no cross on it, and the way out is the quiet words under the way on */
+    expect(readFileSync("components/hostile/Verdict.tsx", "utf8")).not.toMatch(/FlowBar/);
+    expect(page).toMatch(/<Key tone="quiet"[^>]*onClick=\{done\}>Done<\/Key>/);
+  });
+
+  /* 74, 61 and 68 on one page, and then the same three in a list with the only useful sentence, which somebody nearly never got to. */
+  it("says how it went on one page: the number, what to do next time, and the three rows", () => {
+    const verdict = readFileSync("components/hostile/Verdict.tsx", "utf8");
+    const order = ['className="hq-number"', 'className="hq-best"', 'className="hq-advice"', "<Rows ", "<Opening ", "<AiReport "].map((x) => verdict.indexOf(x));
+    expect(order.every((x) => x > 0)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+    expect(existsSync("components/hostile/Notes.tsx")).toBe(false);
   });
 
   it("never prints an error's own words, and a verdict that did not come is asked for again, never the round", () => {

@@ -26,7 +26,7 @@ import {
   type StreakMomentView,
 } from "./streak-moment";
 import { dayKey } from "./days";
-import { COILED, lengthOf, newest, side, wound } from "@/components/demos/tail";
+import { COILED, coils, lengthOf, newest, side, weave, wound } from "@/components/demos/tail";
 import { tailRun } from "@/components/demos/tail-days";
 
 /* Thursday 19 November 2026, 19:30 local: the week runs Monday 16 to Sunday 22. */
@@ -310,7 +310,7 @@ describe("what he says", () => {
   });
 
   it("gives the first fortnight and every day that is a bigger one its own line", () => {
-    const own = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 30, 50, 100, 200, 365];
+    const own = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 29, 50, 100, 200, 365];
     expect(new Set(own.map(streakCheer)).size).toBe(own.length);
     const others = new Set(days.filter((d) => !own.includes(d) && d % 365 !== 0).map(streakCheer));
     for (const d of own) expect(others.has(streakCheer(d)), String(d)).toBe(false);
@@ -328,10 +328,18 @@ describe("what he says", () => {
     const round = (days: number) => wound(days, 393, 460, 446);
     const over = (days: number) => { const { shape, him } = round(days); return shape.way.pts.some(([, y], i) => shape.way.s[i] < lengthOf(shape, days) && 460 - y > him); };
     expect(streakCheer(COILED + 1)).toMatch(/won’t fit beside me/);
-    expect([over(14), round(30).turns.length, round(100).turns.length]).toEqual([true, 0, 2]);
-    expect([streakCheer(14), streakCheer(30), streakCheer(100)]).toEqual(["It goes right over my head now.", "It goes all the way round me now.", "It goes round me twice."]);
-    /* and past a hundred the gold is more of it than all the rest */
-    for (const days of [104, 200, 365]) { const { shape } = round(days); expect(shape.stripe / shape.pitch, `${days}`).toBeGreaterThan(0.5); }
+    expect([over(14), streakCheer(14)]).toEqual([true, "It goes right over my head now."]);
+    /* "in here", "in a circle": he is in the middle of it on every day that says so, which is until four weeks are full */
+    for (const d of days.slice(14, 28)) expect(coils(d), `${d}`).toBe(true);
+    /* then they are woven into one, it is short again, and what he says is how many there are and how far it is to the next */
+    expect([coils(29), weave(29).length, streakCheer(29)]).toEqual([false, 1, "It’s short again.\nThe good bit’s the pattern."]);
+    expect([weave(100).length, streakCheer(100)]).toEqual([3, "Three woven now.\nPeople think I knit."]);
+    expect([streakCheer(30), streakCheer(57), streakCheer(71), streakCheer(83)]).toEqual(["Twenty-six more and that’s\ntwo woven.", "One stripe past\nthe last band.", "Fifteen stripes past\nthe last band.", "Twenty-seven stripes past\nthe last band."]);
+    for (const d of days.slice(29).filter((d) => d % 28 && ![50, 100, 200].includes(d) && d % 365)) {
+      const [bands, past] = [weave(d).length, d - weave(d).at(-1)!];
+      expect(streakCheer(d), `${d}`).toMatch(past % 2 ? new RegExp(`^[A-Z][a-z-]+ stripes? past\\nthe last band\\.$`) : /^[A-Z][a-z-]+ more and that’s\n[a-z -]+ woven\.$/);
+      expect(bands, `${d}`).toBe(Math.floor(d / 28));
+    }
   });
 
   /* the page is seen every day, and a joke that is back on Thursday is not one */
@@ -620,7 +628,7 @@ describe("the screen", () => {
     expect(html).toMatch(/data-pose="neutral"/);
     /* he watches it go round, and it is felt each time */
     const tsx = readFileSync("components/StreakMoment.tsx", "utf8");
-    expect(tsx).toMatch(/onEnd=\{follow\} turns=\{turns \? lay\.turns : undefined\} onTurn=\{\(\) => haptic\("detent"\)\}/);
+    expect(tsx).toMatch(/onEnd=\{follow\} onCrest=\{crest\}/);
   });
 
   it("has one way on, and it comes last", () => {

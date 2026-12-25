@@ -4,7 +4,7 @@ import { LEVEL_MIX, reps as FIXTURE_REPS } from "../scripts/look-fixtures.mjs";
 import { achievements, tallyOf } from "./achievements";
 import { LIST_COLUMNS, type RepRow } from "./client-data";
 import { fillerTrend } from "./dimension-rows";
-import { headOf, lessonWords, spokenOn, todayHref } from "./home";
+import { lastScore, lessonWords, spokenOn, todayHref } from "./home";
 import { groovesOf, isOnRecord, lifeOf } from "./life";
 import { weakestOf } from "./kept-grooves";
 import { bestRecording, sinceDayOne } from "./log";
@@ -57,7 +57,7 @@ function everything(rows: RepRow[]) {
     grooves: groovesOf(life.on, rows),
     row: lessonWords(life),
     href: todayHref(rows, NOW, { pool: "all", focus: null, weakest }),
-    head: headOf(rows),
+    score: lastScore(rows),
     spoken: spokenOn(rows, NOW),
     onRecord: rows.map(isOnRecord),
     trend: fillerTrend({ reps: rows, complete: true, now: { fillerCount: 3, durationS: 60 }, at: NOW }),

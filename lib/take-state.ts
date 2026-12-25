@@ -24,10 +24,10 @@ import { MIN_TAKE_MS } from "./unheard";
 export type TakeAt = "idle" | "thinking" | "opening" | "live" | "leaving" | "restarting" | "finishing" | "gone";
 
 export type Happened =
-  /** Record */
+  /** Talk: it records, always, from the topic and from the half minute alike */
   | "record"
-  /** "I'm ready", once they have thought: before the half minute is over or after it. By itself it starts nothing. */
-  | "ready"
+  /** "Think first", the small key under it, for whoever has asked for one (Settings, Practice). By itself it starts nothing, and nor does the end of it. */
+  | "think"
   /** the mic is open and the recorder runs */
   | "opened"
   /** it would not open, or broke as it began */
@@ -54,8 +54,10 @@ export type Happened =
   | "handed";
 
 export type Deed =
-  /** half a minute to think */
+  /** half a minute to think, with the mic off */
   | "think"
+  /** the topic again, as it was before they thought */
+  | "topic"
   /** ask the phone for its mic */
   | "open"
   /** it is on */
@@ -85,21 +87,17 @@ export interface TakeFacts {
   said: number;
   game: boolean;
   boss: boolean;
-  /** they think first (Settings, Practice), and this one lets them */
-  thinks: boolean;
 }
 
 export interface TakeState {
   at: TakeAt;
   /** which start it is. A mic answers when it likes, and by then there may have been another. */
   go: number;
-  /** they have had their half minute for this one */
-  thought: boolean;
 }
-export const TAKE_START: TakeState = { at: "idle", go: 0, thought: false };
+export const TAKE_START: TakeState = { at: "idle", go: 0 };
 
 type Cell = readonly [TakeAt, (Deed | null)?, "leaves"?];
-type Row = Partial<Record<Happened, Cell | ((f: TakeFacts, s: TakeState) => Cell)>>;
+type Row = Partial<Record<Happened, Cell | ((f: TakeFacts) => Cell)>>;
 
 /** Too little to be anything: a press by mistake (lib/unheard.ts). */
 const nothing = (f: TakeFacts) => f.said * 1000 < MIN_TAKE_MS;
@@ -119,14 +117,16 @@ const ASKED: Row = {
 /** What is not in it changes nothing. */
 const TABLE: Record<TakeAt, Row> = {
   idle: {
-    record: (f, s) => (f.thinks && !s.thought ? ["thinking", "think"] : ["opening", "open"]),
+    record: ["opening", "open"],
+    think: ["thinking", "think"],
     cross: ["idle", null, "leaves"],
     moved: ["idle"],
     left: ["gone"],
   },
   thinking: {
-    ready: ["opening", "open"],
-    cross: ["thinking", null, "leaves"],
+    record: ["opening", "open"],
+    /* it was opened from the topic, and closing it is the topic again */
+    cross: ["idle", "topic"],
     moved: ["idle"],
     left: ["gone"],
   },
@@ -170,13 +170,9 @@ export const takeRuns = (state: TakeState, go: number): boolean => state.go === 
 export function takeNext(state: TakeState, happened: Happened, facts: TakeFacts, go: number = state.go): { state: TakeState; does: Deed | null; leaves: boolean } {
   const cell = go === state.go ? TABLE[state.at][happened] : undefined;
   if (!cell) return { state, does: null, leaves: false };
-  const [at, does = null, leaves] = typeof cell === "function" ? cell(facts, state) : cell;
+  const [at, does = null, leaves] = typeof cell === "function" ? cell(facts) : cell;
   return {
-    state: {
-      at,
-      go: does === "open" ? state.go + 1 : state.go,
-      thought: happened === "ready" || (state.thought && happened !== "opened" && happened !== "moved"),
-    },
+    state: { at, go: does === "open" ? state.go + 1 : state.go },
     does,
     leaves: leaves === "leaves",
   };

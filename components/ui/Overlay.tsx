@@ -150,15 +150,14 @@ function ownsSideways(touchAction: string): boolean {
 }
 
 /**
- * Content already scrolled under a touch (handoff). A UIKit sheet over a
- * scroll view takes a swipe down there as one gesture: the content back
- * to its top, then the sheet. The touch's first move says whether it is
- * that (`taken`, null until then); taken, the sheet drives the content's
- * scroll itself, because the browser cannot hand its own scroll back
- * mid-swipe.
+ * Content under a touch that the sheet scrolls itself, because the browser
+ * cannot hand its own scroll back mid-swipe (lib/sheet-gesture.ts). The
+ * touch's first move says whether it does (`taken`, null until then).
  */
 type ScrolledUnder = {
   el: HTMLElement;
+  /** It was scrolled down as the finger came down on it, so this pull ends at its top, and the sheet stays where it is. */
+  stays: boolean;
   taken: boolean | null;
   /**
    * The first touchmove leaned sideways on a slider, which held it from
@@ -644,6 +643,7 @@ function Sheet({ label, onClose, onLeave, felt = true, className = "", children 
         if (d.scroller && (top === "sideways" || (top === "sheet" && e.cancelable))) {
           d.under = {
             el: d.scroller,
+            stays: false,
             taken: top === "sheet" ? true : null,
             sideways: top === "sideways",
             at: { scroll: d.scroller.scrollTop, sheet: 0 },
@@ -710,11 +710,10 @@ function Sheet({ label, onClose, onLeave, felt = true, className = "", children 
      * `overflow-y-auto` on the card inside it — so the check walks from
      * whatever was touched up to the panel looking for anything already
      * scrolled. Dragging a sheet whose content is scrolled down is how
-     * you close a sheet you were trying to read, so a mouse or a pen
-     * there is the content's (a selection, the wheel), and a finger is
-     * the hand-off's unless it starts up: the content back to its top
-     * first, and the sheet after (handoff). The nearest scrolled content
-     * is the one the finger scrolls.
+     * you close a sheet you were trying to read, so all of that pull is
+     * the content's: a mouse or a pen selects and wheels it, and a finger
+     * takes it back to its top and stops there. The nearest scrolled
+     * content is the one the finger scrolls.
      *
      * The same walk asks whether anything there owns sideways moves: a
      * control that takes them for itself (`touch-action: pan-y` or
@@ -770,7 +769,7 @@ function Sheet({ label, onClose, onLeave, felt = true, className = "", children 
       held: 0,
       active: false,
       under: scrolled
-        ? { el: scrolled, taken: null, sideways: false, at: { scroll: scrolled.scrollTop, sheet: 0 }, lastY: e.clientY }
+        ? { el: scrolled, stays: true, taken: null, sideways: false, at: { scroll: scrolled.scrollTop, sheet: 0 }, lastY: e.clientY }
         : null,
       scroller: e.pointerType === "touch" ? scroller : null,
       touched: false,
@@ -821,12 +820,13 @@ function Sheet({ label, onClose, onLeave, felt = true, className = "", children 
   }
 
   /**
-   * A finger on content already scrolled (handoff). Past the slop it
+   * A finger on content the sheet scrolls (handoff). Past the slop it
    * moves the content toward its top 1:1, from where the slop was
    * crossed (slopCrossing, between this reading and the one `before`
-   * it), and what is left of the move moves the sheet: finger travel
-   * is scroll travelled plus sheet offset at every move (handOff). Back
-   * up, the sheet comes to rest first and the content scrolls again. The
+   * it). What is left of the move there is the sheet's if the pull began
+   * with nothing scrolled, 1:1 again (handOff), and otherwise the content
+   * gives a little and that is the end of it. Back up, that comes to rest
+   * first and the content scrolls again. The
    * samples follow the finger across both, so a release carries its speed
    * into whichever it lets go of. Caught off its rest (still rising, or
    * springing home), the sheet is the finger's from where it is, and the
@@ -865,7 +865,7 @@ function Sheet({ label, onClose, onLeave, felt = true, className = "", children 
       const back = edge.current;
       if (back && back.content === content && back.side === -1) {
         stopEdge();
-        start.past = pastFromEdge(back.offset, content.clientHeight);
+        start.past = pastFromEdge(back.offset);
       }
       // The line starts where the finger crossed the slop, and this move
       // spends what it ran past it, so the content does not lose it
@@ -875,15 +875,16 @@ function Sheet({ label, onClose, onLeave, felt = true, className = "", children 
       under.lastY = cross.y;
       d.samples = [{ t: cross.t, y: handOffLine(start) }];
     }
-    const was = under.at.past ?? 0;
+    const past = () => (under.stays && under.at.sheet > 0 ? under.at.sheet : -(under.at.past ?? 0));
+    const was = past();
     under.at = handOff(under.at, e.clientY - under.lastY, content.scrollHeight - content.clientHeight);
     under.lastY = e.clientY;
     content.scrollTop = under.at.scroll;
-    // Up past the content's end, it gives with resistance, as a scroll
-    // view does, where it stopped dead (handoff review).
-    const past = under.at.past ?? 0;
-    if (past > 0 || was > 0) showEdge(content, -edgeFromPast(past, 0, content.clientHeight).offset);
-    el.style.transform = `translateY(${under.at.sheet}px)`;
+    // Past its end, and past its top where that is the end of the pull, it
+    // gives a little, as a scroll view does, where it stopped dead (handoff review).
+    const now = past();
+    if (now || was) showEdge(content, Math.sign(now) * edgeFromPast(Math.abs(now), 0).offset);
+    el.style.transform = `translateY(${under.stays ? 0 : under.at.sheet}px)`;
     d.samples.push({ t: e.timeStamp, y: handOffLine(under.at) });
     if (d.samples.length > 8) d.samples.shift();
   }
@@ -996,14 +997,16 @@ function Sheet({ label, onClose, onLeave, felt = true, className = "", children 
   /**
    * A hand-off let go. The sheet moved: the sheet's own rules, counted
    * from where it started to move (handOffEnd), close it or spring it
-   * home. It never moved: the content glides on at the finger's speed.
+   * home. It never moved: the content glides on at the finger's speed, or
+   * comes back from past its edge.
    */
   function letGoUnder(under: ScrolledUnder, velocity: number, fingerY: number, el: HTMLDivElement) {
-    const end = handOffEnd({ at: under.at, velocity, height: el.offsetHeight, screen: window.innerHeight, fingerY });
+    const end = handOffEnd({ at: under.at, stays: under.stays, velocity, height: el.offsetHeight, screen: window.innerHeight, fingerY });
     if (end === "back") {
       el.style.transform = "";
-      const from = edgeFromPast(under.at.past ?? 0, velocity, under.el.clientHeight);
-      settleEdge(under.el, -1, from.offset, from.velocity, performance.now());
+      const top = under.at.sheet > 0;
+      const from = top ? edgeFromPast(under.at.sheet, velocity) : edgeFromPast(under.at.past ?? 0, -velocity);
+      settleEdge(under.el, top ? 1 : -1, from.offset, from.velocity, performance.now());
       return;
     }
     if (end === "close") {

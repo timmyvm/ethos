@@ -6,11 +6,14 @@
  *  - At a key's right end there is one kind of thing: the level it is played at
  *    (lib/ladder.ts), or that it is mastered. Unknown is never said as Level 1: while
  *    the rounds are read, or when they did not load, there is nothing there.
- *  - One that cannot be played today is down, and its line says when it can, or what
+ *  - One that cannot be played today is down, and its line says when it opens, or what
  *    it wants. A free account plays one Premium game a day, in rotation (lib/games.ts
  *    `gameOfTheDay`), and so many rounds of Hostile Q&A in any 24 hours (lib/hostile.ts).
+ *    It opens, and is never said to be free: "Free tomorrow" was read as a price.
  *  - Where Premium is for sale (lib/app-money.ts `onSaleHere`) a Premium game is never
  *    down: it says so at its right end, and opens the sheet.
+ *  - A game is a recording, so it takes one of the day's three scores. That is said over
+ *    all of them, once there are fewer than three (`scoresLine`).
  *  - The week's boss says the number to beat, and once he is taken how that went, until
  *    Monday.
  *
@@ -24,6 +27,7 @@ import { dayKey } from "./days";
 import { DAY_ROTATION, gameOfTheDay, gameOpen, type Game } from "./games";
 import { hostileAllowance } from "./hostile";
 import { ladderState, roundsToday, type LadderRow } from "./ladder";
+import { DAILY_GRANT } from "./metering";
 import type { PaywallAsk } from "@/components/Paywall";
 import { backAt, clockTime } from "./time-label";
 
@@ -39,16 +43,18 @@ export type Rounds = readonly LadderRow[] | null | "failed";
 
 /**
  * What each key is called, and what is different about doing it: one line each, and
- * read one after another none can be taken for another. `He`, in the only line that has
- * one, is whoever wants a pen sold to him: Demos goes by his name.
+ * read one after another none can be taken for another. Demos says them, so `I` is him;
+ * `He`, in the only line that has one, is whoever wants a pen sold to him. `cover` is the
+ * wall of the room behind it (components/rep/sets, and the pen man's own in
+ * app/globals.css): a card is its room's sleeve, so what is pressed is what they get.
  */
 export const MENU = {
-  qa: { name: "Interrupted", line: "Demos cuts in. Hold your pause" },
-  hostile: { name: "Hostile Q&A", line: "Pick a side. Demos attacks it" },
+  qa: { name: "Interrupted", line: "I cut in. Hold your nerve", cover: "#1F4A44" },
+  hostile: { name: "Hostile Q&A", line: "Pick a side. I attack it", cover: "#6E2518" },
   /* The practice interview (lib/room-script.ts). It goes by its first line, so it is never taken for the Premium game called Interview, and nobody passes it. */
-  room: { name: "Sell me this pen", line: "He says no to everybody" },
-  rush: { name: "Speed rush", line: "Finish before the clock does" },
-  interview: { name: "Interview", line: "Real questions, 60 to 90 seconds" },
+  room: { name: "Sell me this pen", line: "He says no to everybody", cover: "#5B4D86" },
+  rush: { name: "Speed rush", line: "Finish before I’m buried", cover: "#1E2A52" },
+  interview: { name: "Interview", line: "Finish while the clock is green", cover: "#465166" },
 } as const;
 
 /** Upload is not a game, so it is a row at the foot of them, beside their scores. What a file may be is said there, before one is chosen (lib/upload.ts). */
@@ -61,6 +67,22 @@ export const GAMES_NEED_NAME = "Every game but the pen one needs an account.";
 export const NEEDS_NAME = "Needs an account";
 /** The boss, for somebody who has never met him */
 export const BOSS_LINE = "Read it, then say it from memory";
+/** What the boss's key is called here. "New boss" is a new manager to somebody at work, and this one is only this week's. */
+export const BOSS_HERE = "This week’s boss";
+/** He has no room, and his own card is the orange one; this is his sleeve among the others, for somebody who has to sign first. */
+export const BOSS_COVER = "#7A4A1E";
+
+/**
+ * What is left of the day's three scores, under the page's name, for whoever counts them: it is
+ * the one thing that changes what they are about to get, and two people found it out afterwards.
+ * With all three there it changes nothing, so nothing is said; nor on Premium, nor until both
+ * the plan and what has been used are known.
+ */
+export function scoresLine(p: { premium: boolean | null; used: number | null }): string | null {
+  if (p.premium !== false || !p.used) return null;
+  const left = Math.max(0, DAILY_GRANT - p.used);
+  return left ? `${left} score${left === 1 ? "" : "s"} left today` : "Stars only until midnight";
+}
 
 /** The level a game is played at, for its key. Null while unknown. */
 export function levelFact(rounds: Rounds, gameId: string, now: Date | null): Fact | null {
@@ -89,8 +111,6 @@ export function bossSays(week: BossWeek, p: { asks: string; last?: number | null
 /** Whether a key can be pressed for its game today, and what its second line says. `at` is when that stops being so. */
 export interface Stands { line: string; off: boolean; at?: Date }
 
-const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
-
 /** Hostile Q&A's key: its line, or when the next round opens once the day's are had. Where Premium is for sale it stays up all the same: the page behind it is the one that offers more rounds (components/hostile/NoRound.tsx). Nothing is said until the plan, the recordings and the clock are all known, and Premium has no limit. */
 export function hostileKey(p: {
   now: Date | null;
@@ -102,10 +122,9 @@ export function hostileKey(p: {
   const line = MENU.hostile.line;
   if (p.premium !== false || !p.rows || !p.now) return { line, off: false };
   const { nextAt } = hostileAllowance(p.rows, p.now);
-  return nextAt ? { line: againLine(nextAt, p.now, p.clock ?? clockTime), off: !p.sells, at: nextAt } : { line, off: false };
+  /* "Opens tomorrow at 7:24 am", or "Opens at 3:41 pm" where that is today */
+  return nextAt ? { line: `Opens ${backAt(nextAt, p.now, p.clock ?? clockTime)}`, off: !p.sells, at: nextAt } : { line, off: false };
 }
-/** "Tomorrow at 7:24 am", or "Again at 3:41 pm" where that is today. */
-const againLine = (at: Date, now: Date, clock: (d: Date) => string) => { const when = backAt(at, now, clock); return when.startsWith("at ") ? `Again ${when}` : cap(when); };
 
 /** Where today's free game stands for a free account. */
 type DayState =
@@ -130,7 +149,7 @@ export function dayState(game: Game, opts: { dayKey: string | null; rows: Rounds
 
 /**
  * A Premium game's key. On Premium, or on the day it is everybody's, it is like any
- * other game's. Otherwise it is down until its next free day, and says which that is; or,
+ * other game's. Otherwise it is down until its next day, and says which that is; or,
  * where Premium is for sale, it is up, and says that. Nothing is said of it while the plan
  * is unread, so a paying account never sees the word go by (#146).
  */
@@ -142,7 +161,7 @@ export function premiumKey(game: Game, p: { premium: boolean | null; rounds: Rou
   if (at === "open") return { ...up, fact: levelFact(p.rounds, game.id, p.now) };
   if (at === "unknown") return { ...up, fact: null };
   if (p.sells) return { ...up, fact: { say: "Premium", tone: "royal" }, sells: true };
-  return { line: freeLine(game.id, p.now) ?? line, off: true, at: startOf(addDays(p.now, 1)), fact: null, sells: false };
+  return { line: opensLine(game.id, p.now) ?? line, off: true, at: startOf(addDays(p.now, 1)), fact: null, sells: false };
 }
 
 /**
@@ -172,10 +191,10 @@ export function nextFreeDay(gameId: string, now: Date = new Date()): Date | null
 /** "tomorrow", or "on Sunday". */
 const whichDay = (d: Date, now: Date) => (dayKey(addDays(now, 1)) === dayKey(d) ? "tomorrow" : `on ${WEEKDAYS[d.getDay()]}`);
 
-/** "Free tomorrow", and of the one that was free today "Free again on Sunday". */
-export function freeLine(gameId: string, now: Date = new Date()): string | null {
+/** "Opens tomorrow", "Opens on Sunday". */
+export function opensLine(gameId: string, now: Date = new Date()): string | null {
   const d = nextFreeDay(gameId, now);
-  return d && `Free ${gameOfTheDay(dayKey(now)) === gameId ? "again " : ""}${whichDay(d, now)}`;
+  return d && `Opens ${whichDay(d, now)}`;
 }
 
 /**

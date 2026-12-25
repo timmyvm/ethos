@@ -5,7 +5,8 @@ import { describe, expect, it } from "vitest";
 import { StoredVerdict } from "@/components/hostile/StoredVerdict";
 import { ANSWER_SECONDS, HOSTILE_ROUNDS, TAKE_SECONDS, hostileRecord, type HostileVerdict } from "./hostile";
 import {
-  AI_QUESTION,
+  AI_WROTE,
+  bestYet,
   LIKELY_MS,
   SWITCH,
   TAKE_A_SIDE,
@@ -58,7 +59,7 @@ describe("the sides", () => {
 
   it("says whose question it is, and which of how many", () => {
     expect(HOSTILE_ROUNDS).toBe(2);
-    expect([questionNote(1), questionNote(2)]).toEqual(["AI-generated question 1 of 2", "AI-generated question 2 of 2"]);
+    expect([questionNote(1), questionNote(2)]).toEqual(["1 of 2, AI-generated", "2 of 2, AI-generated"]);
   });
 });
 
@@ -295,6 +296,11 @@ describe("how it went", () => {
     ]);
   });
 
+  it("says it where it is the most they have ever held, and never of a first, nor of the same again", () => {
+    expect(bestYet(74, 61)).toBe("Your best yet, past 61");
+    for (const past of [null, 74, 80]) expect(bestYet(74, past)).toBeNull();
+  });
+
   it("is never smug about one that was not held", () => {
     for (let s = 0; s < 70; s++) expect(held(s).title).not.toMatch(/lost|beat|fail|weak|bad|easy|wrong/i);
   });
@@ -391,7 +397,7 @@ describe("every line of it keeps the copy rules", () => {
   const lines: string[] = [];
   const titles: string[] = [];
   for (const side of ["for", "against"] as const) lines.push(takesOther(side), openWith(side));
-  lines.push(TAKE_A_SIDE, AI_QUESTION, questionNote(1), turnedAway("at 9:00 pm"), todaysRounds("at 9:00 pm").line, stoppedShort(1), openingLine(62));
+  lines.push(TAKE_A_SIDE, AI_WROTE, questionNote(1), bestYet(74, 61)!, turnedAway("at 9:00 pm"), todaysRounds("at 9:00 pm").line, stoppedShort(1), openingLine(62));
   titles.push(SWITCH, todaysRounds("at 9:00 pm").title);
   for (const waiting of [true, false]) for (const online of [true, false]) titles.push(overKey({ waiting, online }).text.split(". ")[0]);
   for (const words of [null, 0, 1, 3]) { const n = notEnough({ words, seconds: 9 }); titles.push(n.title); if (n.line) lines.push(n.line); }

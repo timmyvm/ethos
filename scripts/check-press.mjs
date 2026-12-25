@@ -14,6 +14,9 @@
  *   LIFTED   a soft shadow, a blur or a gradient on anything
  *   ORANGE   more than one orange key up at once
  *   RUST     an orange word on any other key: there is one orange, and it is a fill
+ *   BOXED    a key or a card with the grey line of a field round it: what is not orange is paper
+ *   DEAD     it cannot be opened, and does not say so when it is pressed (`data-no`, components/press/engine.ts)
+ *   MUTE     it says no, and nothing in it says when or why (`data-why`)
  *   ASLEEP   the page never came up, so nothing on it was pressed: not a pass
  * A page may hold one of these on purpose: `data-press-ok="why"` on the element.
  */
@@ -46,12 +49,22 @@ async function check({ path, steps, who: { one, games, say, ...theirs } }) {
       const lip = (cs) => { const m = cs.boxShadow.match(/(?:rgba?\([^)]*\)|color\([^)]*\)|oklab\([^)]*\)) (-?[\d.]+)px (-?[\d.]+)px ([\d.]+)px/); return m && Number(m[1]) === 0 && Number(m[2]) >= 2 && Number(m[3]) === 0 && !/inset/.test(cs.boxShadow) ? Number(m[2]) : 0; };
       const shown = (el) => { const r = el.getBoundingClientRect(); const cs = getComputedStyle(el); return r.width > 1 && r.height > 1 && cs.visibility !== "hidden" && Number(cs.opacity) > 0.02; };
       let orange = 0;
+      const probe = document.body.appendChild(document.createElement("i"));
+      probe.style.color = "var(--edge)";
+      const edge = getComputedStyle(probe).color;
+      probe.remove();
       for (const el of document.querySelectorAll("body *")) {
         if (!shown(el) || ok(el)) continue;
         const cs = getComputedStyle(el);
         const L = lip(cs);
-        if (L && !pressable(el) && !el.closest("[role='switch']")) say.push(`LIES    ${name(el)}`);
-        if (L && el.parentElement?.closest(".key,.choice,.rec,.rc-disc")) say.push(`NESTED  ${name(el)}`);
+        /* a cover's lip is its card's own, in another shade, and goes down with it (components/press/PictureKey.tsx) */
+        const own = el.matches(".pk-cover");
+        if (L && !own && !pressable(el) && !el.closest("[role='switch']")) say.push(`LIES    ${name(el)}`);
+        if (L && !own && el.parentElement?.closest(".key,.choice,.rec,.rc-disc")) say.push(`NESTED  ${name(el)}`);
+        if (el.matches(".key,.choice,.segmented-option") && !el.closest(".royal,[data-room]") && parseFloat(cs.borderTopWidth) > 0 && cs.borderTopColor === edge) say.push(`BOXED   ${name(el)}`);
+        /* one that was just pressed is down for good, and one that is only a place for what is coming is nobody's to press */
+        if (el.matches("[aria-disabled='true']:is(a,button,label,.choice,.key,.go-row,[role='button'],[role='radio'],[role='checkbox'],[role='switch']):not([data-no],[data-held],[aria-busy='true'])") && !el.closest("[data-no],[inert],[aria-hidden='true']") && !el.querySelector(".skeleton,.tile-disc")) say.push(`DEAD    ${name(el)}`);
+        if (el.matches("[data-no]:not([data-why])") && !el.querySelector("[data-why]")) say.push(`MUTE    ${name(el)}`);
         for (const pseudo of [null, "::before", "::after"]) {
           const c = pseudo ? getComputedStyle(el, pseudo) : cs;
           if (pseudo && c.content === "none") continue;
@@ -73,6 +86,29 @@ async function check({ path, steps, who: { one, games, say, ...theirs } }) {
       });
       window.__all = all; return all.length;
     });
+    /* and what says no: it is off its place in the first two frames, its words turn, and nothing it does or opens happens */
+    out.push(...await page.evaluate(async () => {
+      const say = [], here = location.href;
+      for (const el of [...document.querySelectorAll("[data-no]")].filter((e) => e.getBoundingClientRect().width && !e.closest("[inert]")).slice(0, 12)) {
+        el.scrollIntoView({ block: "center", behavior: "instant" });
+        const b = el.getBoundingClientRect(), x = b.left + b.width / 2, y = b.top + b.height / 2, hit = document.elementFromPoint(x, y);
+        if (!hit || !el.contains(hit)) continue;
+        const opt = { bubbles: true, cancelable: true, composed: true, isPrimary: true, pointerId: 7, pointerType: "mouse", button: 0, buttons: 1, clientX: x, clientY: y, detail: 1 };
+        const name = `"${(el.innerText || el.getAttribute("aria-label") || "").replace(/\s+/g, " ").trim().slice(0, 34)}"`;
+        hit.dispatchEvent(new PointerEvent("pointerdown", opt));
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+        if (Math.abs(el.getBoundingClientRect().left - b.left) < 0.5) say.push(`DEAD    it says no and does not move: ${name}`);
+        document.dispatchEvent(new PointerEvent("pointerup", { ...opt, buttons: 0 }));
+        hit.dispatchEvent(new MouseEvent("click", opt));
+        const why = el.matches("[data-why]") ? el : el.querySelector("[data-why]"), ink = Object.assign(document.body.appendChild(document.createElement("i")), { style: "" });
+        el.append(ink); ink.style.color = "var(--ink)";
+        if (why && getComputedStyle(why).color !== getComputedStyle(ink).color) say.push(`MUTE    its words do not turn: ${name}`);
+        ink.remove();
+        if (location.href !== here) say.push(`DEAD    it says no and goes somewhere: ${name}`);
+        await new Promise((r) => setTimeout(r, 200));
+      }
+      return say;
+    }));
     let here = 0;
     for (let i = 0; i < n; i++) {
       const r = await page.evaluate(async (i) => {

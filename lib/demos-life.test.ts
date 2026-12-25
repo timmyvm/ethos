@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ACTS, OPENING, REST_MS, live, nextAct, restMs, smooth, type Act } from "@/components/demos/life";
-import { DEMOS_POSES } from "@/components/demos/rig";
+import { DEMOS_POSES, demosLayers, demosSvg, eyesOf } from "@/components/demos/rig";
 import { readFileSync } from "node:fs";
 import { openLayer } from "./overlay-layers";
 
@@ -19,21 +19,43 @@ describe("one thing at a time", () => {
   });
   it("mostly blinks, and never blinks a shut eye or looks away from what he is looking at", () => {
     const all = (pose: (typeof DEMOS_POSES)[number]) => new Set(Array.from({ length: 100 }, (_, i) => nextAct(pose, i / 100)));
-    expect([...all("neutral")].sort()).toEqual(["blink", "ear", "glance", "twice"]);
+    expect([...all("neutral")].sort()).toEqual(["blink", "ear", "glance", "slow", "twice"]);
     expect(Array.from({ length: 100 }, (_, i) => nextAct("neutral", i / 100)).filter((a) => a === "blink").length).toBeGreaterThan(50);
+    expect(Array.from({ length: 100 }, (_, i) => nextAct("neutral", i / 100)).filter((a) => a === "slow").length).toBeLessThan(12);
     for (const shut of ["celebrate", "pleased", "asleep"] as const) expect([...all(shut)], shut).toEqual(["ear"]);
     for (const looking of ["think", "peek", "clock", "build"] as const) expect(all(looking).has("glance"), looking).toBe(false);
   });
   it("does nothing at all while he listens: his ears are the voice's", () => {
-    expect(Array.from({ length: 20 }, (_, i) => nextAct("listen", i / 20))).toEqual(Array(20).fill(null));
+    for (const pose of ["listen", "attablelistens", "buried"] as const) expect(Array.from({ length: 20 }, (_, i) => nextAct(pose, i / 20)), pose).toEqual(Array(20).fill(null));
   });
   it("each thing is played by the stylesheet, and is over in the time it is given", () => {
     const css = readFileSync("components/demos/demos.css", "utf8");
     for (const [act, ms] of Object.entries(ACTS)) {
       const rule = new RegExp(`data-does="${act}"\\][^{]*\\{ animation: ([^;]+);`).exec(css)?.[1];
       expect(rule, act).toBeTruthy();
-      const [, takes, late, times] = /([\d.]+)s\b(?:[^\d]*(?:cubic-bezier\([^)]*\)|linear|ease-in-out|ease-out))?(?:\s+([\d.]+)s)?(?:\s+(\d+))?$/.exec(rule!) ?? [];
+      const [, takes, late, times] = /([\d.]+)s\b(?:[^\d]*(?:cubic-bezier\([^)]*\)|linear|step-end|ease-in-out|ease-out))?(?:\s+([\d.]+)s)?(?:\s+(\d+))?$/.exec(rule!) ?? [];
       expect((Number(takes) * Number(times ?? 1) + Number(late ?? 0)) * 1000, `${act}: ${rule}`).toBeLessThanOrEqual(ms + 1);
+    }
+  });
+});
+
+describe("how he blinks", () => {
+  const css = readFileSync("components/demos/demos.css", "utf8");
+  const at = (name: string) => new RegExp(`@keyframes ${name} \\{([^@]*?)\\} \\}`).exec(css)![1];
+  it("with lids, over an eye that does not change: half, shut, half, open, 40 ms each, and a slow one 90", () => {
+    /* it was the whole eye squashed flat, pupil and shine and all, and a camera catches that on nearly every page */
+    expect(css).not.toMatch(/d-eye[^{]*\{[^}]*scaleY/);
+    const up = demosLayers("neutral", "t", { alive: true }).up;
+    expect(up.match(/class="d-lid d-half"/g)).toHaveLength(2);
+    expect(up.match(/class="d-lid d-shut"/g)).toHaveLength(1);
+    expect([ACTS.blink / 4, ACTS.slow / 4]).toEqual([40, 90]);
+    expect(at("d-half")).toMatch(/0%, 50% \{ visibility: visible; \} 25%, 75%, 100% \{ visibility: hidden;/);
+    expect(at("d-shut")).toMatch(/0%, 50%, 100% \{ visibility: hidden; \} 25% \{ visibility: visible;/);
+  });
+  it("in every pose with his eyes open, and never in a picture of him", () => {
+    for (const pose of DEMOS_POSES) {
+      expect(demosLayers(pose, "t", { blinks: true }).up.includes("d-shut"), pose).toBe(!eyesOf(pose).shut);
+      expect(demosSvg(pose, "t"), pose).not.toContain("d-lid");
     }
   });
 });

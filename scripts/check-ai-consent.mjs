@@ -244,7 +244,7 @@ for (const theme of ["light", "dark"]) {
   }
   await page.click("[data-ai-consent-agree]");
   await page.waitForSelector(SHEET, { state: "detached", timeout: 10000 }).catch(() => {});
-  await page.waitForFunction(() => /Every number|Demos/.test(document.querySelector("main")?.textContent ?? "") && !document.querySelector('[aria-label="Stop and score this recording"]'), null, { timeout: 15000 }).catch(() => {});
+  await page.waitForFunction(() => /What made|What I counted|Demos/.test(document.querySelector("main")?.textContent ?? "") && !document.querySelector('[aria-label="Stop and score this recording"]'), null, { timeout: 15000 }).catch(() => {});
   await sleep(1500);
   const record = account.writes[0]?.ai_consent;
   ok(`${theme}: Agree writes the versioned record and refreshes the session`, record?.v === VERSION && !Number.isNaN(Date.parse(record?.at)) && account.refreshes >= 1, JSON.stringify(account.writes));

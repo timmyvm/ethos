@@ -1,5 +1,5 @@
 /**
- * Every number behind the score, readable at a glance (DECISIONS #471).
+ * What is behind a score, readable at a glance (DECISIONS #471).
  *
  * The 14-day test (2 to 15 Nov) said the rows did not read: "Tbh i didnt
  * get what it meant half the time if i got high or low in a certain
@@ -16,7 +16,7 @@
  *  - named as the five are everywhere (content/traits.ts).
  *
  * Pure: the rows, the words and the headline are computed here and
- * drawn by the results' Every number and You's rows.
+ * drawn by what made a score (components/result/Rows.tsx) and You's rows.
  */
 
 import type { SubstanceRow } from "./rep-substance";
@@ -42,13 +42,6 @@ export const BAND_WORD: Record<Band, string> = {
   strong: "Strong",
   okay: "Okay",
   work: "Work on this",
-};
-
-/** And its colour, wherever the word stands: green is earned, and the other two are only said. */
-export const BAND_INK: Record<Band, string> = {
-  strong: "var(--good-ink)",
-  okay: "var(--ink-2)",
-  work: "var(--ink)",
 };
 
 /**

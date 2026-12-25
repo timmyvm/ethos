@@ -2,6 +2,7 @@
 
 import { CARRIED } from "@/lib/entrances";
 import { CLOSE, R, ringDots } from "@/lib/record";
+import { TAB_HREFS } from "@/lib/tabs";
 import { still } from "./still";
 
 /** What stood over their words in the wait. It still does while he goes through them once more (components/result/Score.tsx). */
@@ -43,14 +44,25 @@ function toPlace(him: Element, from: Box, to: Box, k = 1): Animation {
  * Where something was on the last screen, so that on this one it comes from
  * there and never jumps: the line and Demos go from the recorder to the score,
  * and the line goes from the score to the record. On the landing he is the
- * `host`, and hops from there onto the key (Walk.tsx).
+ * `host`, and hops from there onto the key (Walk.tsx). And the `cover` of a game's card
+ * grows to be the wall of the room it is played in:
+ *
+ *   leaveAt("cover", card)      as it is pressed (PictureKey does it for one with a cover)
+ *   comeFrom("cover", wall)     in a layout effect of the page it opens: a flat div as big as the window
+ *
+ * The page the card was on stands behind it while it grows, and `:root` has
+ * `data-crossing="cover"` for as long, so what else is on the new page can wait for it.
  */
-type Thing = "line" | "him" | "host";
+type Thing = "line" | "him" | "host" | "cover";
 const were = new Map<Thing, { at: DOMRect; when: number }>();
 /** Longer ago than this and it was not the last screen: the page it was on its way to never came, or was opened beside this one. */
 const WAS_MS = 8000;
 const where = (name: Thing) => { const was = were.get(name); return was && performance.now() - was.when < WAS_MS ? was.at : undefined; };
-export const leaveAt = (name: Thing, el: Element | null | undefined) => { if (el) were.set(name, { at: el.getBoundingClientRect(), when: performance.now() }); };
+export const leaveAt = (name: Thing, el: Element | null | undefined) => {
+  if (!el) return;
+  were.set(name, { at: el.getBoundingClientRect(), when: performance.now() });
+  if (name === "cover") shelf = { scrolled: window.scrollY, bar: document.querySelector("nav.tabs") };
+};
 /** It was on the last screen, and nothing has come from there yet. */
 export const isComing = (name: Thing) => where(name) !== undefined;
 export function comeFrom(name: Thing, el: HTMLElement | null, how?: { duration: number; easing: string }) {
@@ -61,8 +73,48 @@ export function comeFrom(name: Thing, el: HTMLElement | null, how?: { duration: 
   if (!to.width || !to.height) return;
   /* a phone may be drawn smaller than it is laid out */
   const k = to.width / (el.offsetWidth || 1) || 1;
+  if (name === "cover") return grow(el, from, to, k);
   if (how) el.animate(between(from, to, k), how);
   else toPlace(el, from, to, k);
+}
+
+/** The page the card was on: how far down it was, and its tabs. And whether the cover has found its room. */
+let shelf: { scrolled: number; bar: Element | null } | null = null;
+let grown = false;
+const GROWS_MS = 320;
+/** Its corners are the card's, whatever it is stretched by on its way: round at the left, where the card is, and square at the right, where the words were. */
+function grow(wall: HTMLElement, from: Box, to: Box, k: number) {
+  const [x, y] = [(12 * to.width) / from.width / k, (12 * to.height) / from.height / k];
+  ride(wall, between(from, to, k), { duration: GROWS_MS });
+  ride(wall, [{ borderRadius: `${x}px 0 0 ${x}px / ${y}px 0 0 ${y}px` }, { borderRadius: "0 0 0 0 / 0 0 0 0" }], { duration: GROWS_MS });
+  document.documentElement.dataset.crossing = "cover";
+  grown = true;
+  /* whoever else had a hand in it: nothing on the page waits for longer than this */
+  window.setTimeout(() => { grown = false; if (document.documentElement.dataset.crossing === "cover") delete document.documentElement.dataset.crossing; }, GROWS_MS);
+}
+/** The page the card was on, as it stood, behind the room while that grows over it. Then it is put back: a finger may yet pull it in beside another tab (lib/tab-stand-in.ts). */
+function standUnder(last: HTMLElement, now: HTMLElement): () => void {
+  const { scrolled, bar } = shelf ?? { scrolled: 0, bar: null };
+  const rest = document.createElement("div"), page = document.createElement("div");
+  rest.className = "last-page";
+  rest.style.overflow = "clip";
+  rest.inert = true;
+  rest.setAttribute("aria-hidden", "true");
+  page.className = "last-place";
+  page.style.translate = `0 ${-scrolled}px`;
+  page.append(...last.childNodes);
+  rest.append(page, ...(bar && !bar.isConnected ? [bar] : []));
+  now.append(rest);
+  let over = false;
+  const end = () => {
+    if (over) return;
+    over = true;
+    window.clearTimeout(timer);
+    last.append(...page.childNodes);
+    rest.remove();
+  };
+  const timer = window.setTimeout(end, GROWS_MS);
+  return end;
 }
 
 /* ------------------------------------------- one screen of a flow into the next */
@@ -208,24 +260,26 @@ export function crossTo(path: string) { sent = { to: path, at: performance.now()
 /** And again as the last page is let go of: he may have changed since they pressed, and he has gone on breathing. */
 export function lookAgain() { if (sent) Object.assign(sent, howHeIs()); }
 /** They went somewhere else instead. */
-export function crossOff() { sent = null; }
-export const isCrossing = (path: string) => sent?.to === path && performance.now() - sent.at < COMING_MS && !still();
+export function crossOff() { sent = null; were.delete("cover"); }
+/** A cover that was pressed goes to whatever page that opens, and never to a tab. */
+const covers = (path: string) => isComing("cover") && !(TAB_HREFS as readonly string[]).includes(path);
+export const isCrossing = (path: string) => ((sent?.to === path && performance.now() - sent.at < COMING_MS) || covers(path)) && !still();
 /** The face he had on the page they are coming from. He arrives in it, and changes here. */
 export const poseWas = () => (sent && isCrossing(sent.to) ? sent.pose : null);
 
 /** What two of them have, by the same name on each. One that is in another goes along with it. */
 const BOTH = { record: ".rc", key: ".rc-paper, .rec", mic: ".rc-label .mic, .rec > .mic", him: ".rc-him > .demos, .minute .demos, .walk-him .demos" };
-/** What they will talk about: the same words, on lines that end elsewhere. */
+/** What they will talk about: the same words on both. */
 const TOPIC = ".today-topic > .head, .topic .keeps > :not(.invisible)";
-/** What the label says under its mic. The key says nothing, so it is on the way to one or from it. */
-const TALK = ".rc-label .mic + span";
+/** What the label and the key say under their mic. The same word is one thing; "One more" is not "Talk", so one goes and the other comes. */
+const TALK = ".rc-label .mic + span, .rec-talk";
 const LINE = ".minute .line, .walk-line";
+/** What a page says in words. */
+const SAYS = "h1, h2, p, .topic, .tip";
 
 /** The rest of the last page is gone by now, sooner where the next one's words stand where its words stood. And by now everything has got to where it is. */
 const GONE_MS = { in: 150, back: 150, on: 110, first: 110 };
 const THERE_MS = 440;
-/** slow to leave, where the spring is quick: the second way a word goes when it goes round the others */
-const LATER = "cubic-bezier(0.5, 0, 0.18, 1)";
 /** He walks. He is not dragged (Walk.tsx). */
 const STEP: Keyframe[] = [{ transform: "none" }, { transform: "scale(1.04, 0.95)", offset: 0.1 }, { transform: "translateY(-7%) scale(0.98, 1.03)", offset: 0.4 }, { transform: "scale(1.05, 0.94)", offset: 0.76 }, { transform: "none" }];
 
@@ -243,7 +297,7 @@ export function flyTo(were: readonly Box[] | undefined, to: Iterable<Element> | 
   els.forEach((el, i) => { if (were[i]?.width) move(el, were[i], are[i]); });
 }
 
-/** Every word on its own, as a line can break after it: after a hyphen too. */
+/** Every word on its own, as a line can break after it: after a hyphen too. It is how a block of them says where its lines end. */
 export const wordsIn = (text: string) => [...text.matchAll(/[^\s-]+-*|-+/g)].map((m) => ({ word: m[0], at: m.index }));
 function wordBoxes(el: Element | null): Box[] {
   const text = el?.firstChild;
@@ -251,45 +305,24 @@ function wordBoxes(el: Element | null): Box[] {
   const range = document.createRange();
   return wordsIn(text.data).map(({ word, at }) => { range.setStart(text, at); range.setEnd(text, at + word.length); return box(range.getBoundingClientRect()); });
 }
-/** The words that stay side by side, from the lines they were on to the lines they are on: which they are, and both lines. */
-export function runsOf(from: readonly Box[], to: readonly Box[]): { first: number; last: number; was: number; is: number }[] {
-  const lines = (boxes: readonly Box[]) => { let n = 0; return boxes.map((b, i) => (i && b.top - boxes[i - 1].top > b.height / 2 ? ++n : n)); };
-  const [was, is] = [lines(from), lines(to)];
-  const runs: ReturnType<typeof runsOf> = [];
-  was.forEach((line, i) => { const run = runs[runs.length - 1]; if (run && run.was === line && run.is === is[i]) run.last = i; else runs.push({ first: i, last: i, was: line, is: is[i] }); });
-  return runs;
-}
-const round = (a: Box, b: Box): Box => ({ left: a.left, top: a.top, width: b.left + b.width - a.left, height: a.height });
+/** Which line each of them stands on. */
+const linesOf = (words: readonly Box[]) => { let n = 0; return words.map((b, i) => (i && b.top - words[i - 1].top > b.height / 2 ? ++n : n)); };
+/** The same words set twice, and every line ends at the same one. */
+export const sameLines = (a: readonly Box[], b: readonly Box[]) => a.length > 0 && a.length === b.length && linesOf(a).join() === linesOf(b).join();
+/** How long the new one waits, for where the old one stood to be clear. */
+const CLEAR_MS = 60;
 /**
- * The sentence goes to where it is a few words at a time, and then it is one again. What
- * ends up on another line goes round the rest: down and then across, or across and then up.
- * And whoever has furthest to go goes first, so there is room for the ones that grow.
+ * A title that is on both pages is one block. Where its lines end at the same words it goes
+ * from the one place to the other, moved and scaled from its top left corner, and is never set
+ * again on the way. Where they do not, nothing crosses: the last page's is gone in the first
+ * frame, and this one stands in its own place a moment later. A word at a time they went
+ * through each other, every other day, on the most pressed key in the app (25 Dec).
  */
-function moveWords(el: HTMLElement, from: Box[], to: Box[]): () => void {
-  const said = el.textContent ?? "", own = boxOf(el), was = el.style.cssText, words = wordsIn(said);
-  /* their own size, whatever is worked out meanwhile for a line that is not there (Today.tsx fits it to its room) */
-  const size = getComputedStyle(el).fontSize;
-  const runs = runsOf(from, to), grows = to[0].height > from[0].height;
-  el.style.cssText += `;position:relative;display:block;height:${own.height}px`;
-  const spans = runs.map(({ first, last, was, is }, i) => {
-    const [a, b] = [round(from[first], from[last]), round(to[first], to[last])];
-    const span = document.createElement("span");
-    span.textContent = said.slice(words[first].at, words[last].at + words[last].word.length);
-    span.style.cssText = `position:absolute;left:${b.left - own.left}px;top:${b.top - own.top}px;font-size:${size};line-height:${b.height}px;white-space:pre`;
-    const go = (frames: Keyframe[], delay: number, how?: KeyframeAnimationOptions) => ride(span, frames, { duration: 400 - delay, delay, fill: "backwards", ...how });
-    /* the ones that grow wait for the lines under them to make room */
-    const wait = grows ? Math.min(40, 80 / runs.length) * (runs.length - 1 - i) : 0;
-    if (was === is) go(between(a, b), wait);
-    else {
-      const across: Keyframe[] = [{ translate: `${a.left - b.left}px 0` }, { translate: "0 0" }], along = between({ ...a, left: b.left }, b);
-      if (is > was) { go(along, wait); go(across, wait, { easing: LATER }); }
-      else { go(across, 0); go(along, 20, { easing: LATER }); }
-    }
-    return span;
-  });
-  el.replaceChildren(...spans);
-  /* and if the topic has been changed meanwhile, these are not on the page any more */
-  return () => { if (spans[0].parentElement !== el) return; el.textContent = said; el.style.cssText = was; };
+function moveTitle(el: HTMLElement, from: readonly Box[], to: readonly Box[]) {
+  if (!sameLines(from, to)) return void el.animate([{ opacity: 0 }, { opacity: 0 }], { id: CARRIED, duration: CLEAR_MS });
+  const own = boxOf(el), k = from[0].height / to[0].height;
+  const at = [from[0].left - own.left - (to[0].left - own.left) * k, from[0].top - own.top - (to[0].top - own.top) * k];
+  ride(el, [{ transformOrigin: "0 0", transform: `translate(${at[0]}px, ${at[1]}px) scale(${k})` }, { transformOrigin: "0 0", transform: "none" }]);
 }
 
 /**
@@ -319,13 +352,13 @@ function roll(from: Box[], to: Box[]): HTMLElement {
   return row;
 }
 
-/** The wide key of the first run draws in to the round one they talk with: its word goes, and there is a microphone on it. */
+/** The wide key of the first run draws in to the round one they talk with: its words go, and what is on that one comes. */
 const DRAWN_MS = 277;
-function drawIn(key: Element, mic: Element | null | undefined, from: Box, to: Box): HTMLElement {
+function drawIn(key: Element, rec: Element, from: Box, to: Box): HTMLElement {
   const el = document.createElement("div"), word = document.createElement("span");
   el.className = "last-key";
   word.textContent = key.textContent;
-  el.append(word, ...(mic ? [mic.cloneNode(true)] : []));
+  el.append(word, ...[...rec.querySelectorAll(":scope > :is(.mic, .rec-talk)")].map((is) => is.cloneNode(true)));
   const at = (b: Box, round: number) => ({ left: `${b.left}px`, top: `${b.top}px`, width: `${b.width}px`, height: `${b.height}px`, borderRadius: `${round}px` });
   el.animate([at(from, 12), at(to, to.width / 2)], { duration: DRAWN_MS, easing: "cubic-bezier(0.3, 0.9, 0.3, 1)", fill: "both" });
   return el;
@@ -351,6 +384,9 @@ function stand(was: HTMLElement, into: HTMLElement, bar: Element | null) {
 /** One page into another, and what puts everything back at the end of it. */
 export function cross(last: HTMLElement, now: HTMLElement): (() => void) | null {
   const { bar, breath } = sent ?? { bar: null, breath: "none" };
+  /* A cover, and the page it opened has made a wall of it. Or that page has no use for one, and comes in as any page further in does (PageTransition.tsx). */
+  if (grown) { grown = false; sent = null; return standUnder(last, now); }
+  if (!sent) { were.delete("cover"); now.classList.add("push-right"); return null; }
   sent = null;
   const [was, is] = [last, now].map((p) => p.querySelector<HTMLElement>(".flow"));
   /** talking, for the first time ever or from the record; home with one more on it; or home again without a word */
@@ -361,17 +397,23 @@ export function cross(last: HTMLElement, now: HTMLElement): (() => void) | null 
   if (!was || !is) return null;
   /* Nothing to carry (home from one too short to score), or nowhere to carry it to: the next page is there at once, what is on its way on it too, and the last one goes from over it. Never a blank one between the two. */
   if (!(wide ?? signed ?? was.querySelector(BOTH.key)) || !is.querySelector(BOTH.key)) {
+    const said: HTMLElement[] = [];
     const last = stand(was, now, bar);
     last.rest.style.zIndex = "1";
+    /* two pages of words over each other are no words at all: the last one's are gone in the first frame, and what this one is about comes a moment later */
+    was.querySelectorAll<HTMLElement>(SAYS).forEach((el) => { el.style.visibility = "hidden"; said.push(el); });
+    is.querySelector(TOPIC)?.animate([{ opacity: 0 }, { opacity: 0 }], { id: CARRIED, duration: CLEAR_MS });
+    const back = () => { said.forEach((el) => { el.style.visibility = ""; }); last.back(); };
     is.style.setProperty("--skeleton-wait", "0ms");
     last.go(GONE_MS.back);
-    const timer = window.setTimeout(last.back, GONE_MS.back);
-    return () => { window.clearTimeout(timer); last.back(); };
+    const timer = window.setTimeout(back, GONE_MS.back);
+    return () => { window.clearTimeout(timer); back(); };
   }
   const talks = how === "in" || how === "first";
   /* found while they are still two pages: in a moment one is in the other */
   const on = (what: string) => [was, is].map((p) => p.querySelector<HTMLElement>(what)) as [HTMLElement | null, HTMLElement | null];
-  const both = Object.values(BOTH).map(on), topic = on(TOPIC), talk = on(TALK), line = on(LINE), key = on(BOTH.key), needle = on(".rc-swing"), number = was.querySelector(".rc-label > b");
+  const talk = on(TALK), says = !!talk[0] && talk[0].textContent === talk[1]?.textContent;
+  const both = [...Object.values(BOTH), ...(says ? [TALK] : [])].map(on), topic = on(TOPIC), line = on(LINE), key = on(BOTH.key), needle = on(".rc-swing"), number = was.querySelector(".rc-label > b");
   /* over the recorder, and under Today */
   const old = stand(was, talks ? is : now, bar);
 
@@ -379,8 +421,6 @@ export function cross(last: HTMLElement, now: HTMLElement): (() => void) | null 
   topic[1]?.getAnimations().forEach((a) => a.finish());
   const pairs = both.flatMap(([a, b]) => (a && b ? [{ a, b, from: boxOf(a), to: boxOf(b) }] : [])).filter((p) => p.from.width && p.to.width);
   const said = topic[0]?.textContent === topic[1]?.textContent ? topic.map(wordBoxes) : [[], []];
-  const words = said[1].length > 0 && said[0].length === said[1].length;
-  const label = talk.map((t) => t && boxOf(t));
   const rows = line.map((l) => [...(l?.children ?? [])].map(boxOf)), ring = how === "in" ? ringOf(was) : how === "back" ? ringOf(is) : [];
   const [dotsWere, dotsAre] = how === "in" ? [ring, rows[1]] : how === "back" ? [rows[0], ring] : rows;
   /* the first run stands on the recorder's own line already, and then there is nothing to move */
@@ -388,7 +428,7 @@ export function cross(last: HTMLElement, now: HTMLElement): (() => void) | null 
   const across = wide ? [boxOf(wide), boxOf(key[1]!)] : null;
 
   document.documentElement.dataset.crossing = how;
-  const hidden = [...pairs.map((p) => p.a), ...(talk[0] ? [talk[0]] : []), ...(words ? [topic[0]!] : []), ...(wide ? [wide, line[0]!] : []), ...(rolls ? [line[how === "back" ? 0 : 1]!, ...[was, is].flatMap((p) => p.querySelector<HTMLElement>(".rc-next") ?? [])] : [])];
+  const hidden = [...pairs.map((p) => p.a), ...(talk[0] ? [talk[0]] : []), ...(topic[0] ? [topic[0]] : []), ...(wide ? [wide, line[0]!] : []), ...(rolls ? [line[how === "back" ? 0 : 1]!, ...[was, is].flatMap((p) => p.querySelector<HTMLElement>(".rc-next") ?? [])] : [])];
   hidden.forEach((el) => { el.style.visibility = "hidden"; });
   /* the key lands still down, and comes up once it is there (app/globals.css) */
   const lip = talks ? parseFloat(getComputedStyle(key[1]!).getPropertyValue("--depth")) || 0 : 0;
@@ -400,14 +440,7 @@ export function cross(last: HTMLElement, now: HTMLElement): (() => void) | null 
   const extra: Element[] = [];
   /** something of the move's own, on this page: it is placed from the phone's corner, and on a computer the page is not in it */
   const corner = boxOf(is), put = (el: HTMLElement) => { el.style.translate = `${-corner.left}px ${-corner.top}px`; is.append(el); extra.push(el); };
-  if (across) put(drawIn(wide!, key[1]!.querySelector(".mic"), across[0], { ...across[1], top: across[1].top + lip }));
-  if (how === "in" && k && talk[0] && label[0]) {
-    const at = within(label[0], k.from, k.to), word = talk[0].cloneNode(true) as HTMLElement, { font, fontSize, letterSpacing } = getComputedStyle(talk[0]);
-    word.className = "last-word";
-    word.style.cssText = `font:${font};font-size:${(parseFloat(fontSize) * k.to.width) / k.from.width}px;letter-spacing:${letterSpacing};line-height:${at.height}px;left:${at.left - k.to.left}px;top:${at.top - k.to.top}px`;
-    key[1]!.append(word);
-    extra.push(word);
-  }
+  if (across) put(drawIn(wide!, key[1]!, across[0], { ...across[1], top: across[1].top + lip }));
   /* the one with their name on it grows into Today's, over it until it has gone; and he comes up from behind it, which he was not on that page */
   if (signed && how === "on") {
     old.rest.style.zIndex = "1";
@@ -424,9 +457,13 @@ export function cross(last: HTMLElement, now: HTMLElement): (() => void) | null 
     if (lit && light) ride(light, [{ fill: getComputedStyle(lit).fill }, { fill: getComputedStyle(light).fill }]);
     if (number) { is.querySelector(".rc-label")!.append(number); extra.push(number); }
   }
-  if (how === "back" && k && talk[1] && label[1]) move(talk[1], within(label[1], k.to, k.from), label[1]);
+  if (!says && talk[1] && how !== "first" && how !== "on") {
+    const own = boxOf(talk[1]);
+    if (how === "back" && k) move(talk[1], within(own, k.to, k.from), own);
+    talk[1].animate([{ opacity: 0 }, { opacity: 1 }], { id: CARRIED, duration: 140, delay: 100, fill: "backwards", easing: "ease-out" });
+  }
   if (rolls) put(roll(dotsWere, dotsAre));
-  const together = words ? moveWords(topic[1]!, said[0], said[1]) : () => {};
+  if (topic[0] && topic[1]) moveTitle(topic[1], said[0], said[1]);
   const [himWas, himIs] = both[3];
   if (how === "in" || how === "back" || how === "first") himIs?.querySelector(".d-in")?.animate(STEP, { duration: 420, easing: "ease-in-out" });
   /* half way through a breath, and he goes on with it */
@@ -440,7 +477,6 @@ export function cross(last: HTMLElement, now: HTMLElement): (() => void) | null 
     if (over) return;
     over = true;
     window.clearTimeout(timer);
-    together();
     extra.forEach((el) => el.remove());
     delete document.documentElement.dataset.crossing;
     /* whole again, and back where it was */

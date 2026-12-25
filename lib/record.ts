@@ -204,3 +204,36 @@ export function bars(g: Groove, r: number, wide: number, from: number, p = 1, fl
   const room = (2 * Math.PI * r) / BARS;
   return { ...out, fat: mix(flat.dot, Math.min(4.8, room * 0.56), open), dot: mix(flat.dot, Math.min(3.4, room * 0.44), open) };
 }
+
+/** how much of a turn a bar takes to stand up once it is out from under the needle, and how long it is still bright from being cut */
+const STANDS = 0.05, BRIGHT = 0.16;
+/** up past itself, and home */
+const spring = (v: number) => { const x = clamp(v) - 1; return 1 + 2.7 * x ** 3 + 1.7 * x ** 2; };
+
+/**
+ * The newest one as the needle cuts it: the record goes once round under it, and what has been
+ * under it is groove. `gone` is how much of the turn there has been, nought to one, and the record
+ * lies at `-360 * (1 - gone)`, so it ends the way up it stays.
+ *
+ * Ahead of the needle are the recorder's dots, one a slot, because nobody has said that part yet
+ * as far as the record knows. Behind it each bar stands up where its dot was, bright for a moment,
+ * and then it is the ring that `bars` draws.
+ */
+export function cutBy(g: Groove, r: number, wide: number, from: number, gone: number): { talk: string; bright: string; ums: string; quiet: string; waits: string; fat: number; dot: number } {
+  const out = { talk: "", bright: "", ums: "", quiet: "", waits: "" };
+  const room = (2 * Math.PI * r) / BARS;
+  for (let i = 0; i < BARS; i++) {
+    /* the last of it is the first to go under: that is the way a record turns */
+    const age = gone - (1 - (i + 0.5) / BARS), deg = from + ((i + 0.5) / BARS) * 360;
+    if (age < 0) {
+      if (i % 2 === 0) { const [x, y] = polar(r, deg + 180 / BARS); out.waits += `M${n1(x)} ${n1(y)}h.01`; }
+      continue;
+    }
+    const um = g.nicks.includes(i);
+    if (!um && !g.bars[i]) { const [x, y] = polar(r, deg); out.quiet += `M${n1(x)} ${n1(y)}h.01`; continue; }
+    const h = (g.bars[i] * wide * (gone >= 1 ? 1 : spring(age / STANDS))) / 2;
+    const [x0, y0] = polar(r - h, deg), [x1, y1] = polar(r + h, deg);
+    out[um ? "ums" : age < BRIGHT && gone < 1 ? "bright" : "talk"] += `M${n1(x0)} ${n1(y0)}L${n1(x1)} ${n1(y1)}`;
+  }
+  return { ...out, fat: Math.min(4.8, room * 0.56), dot: Math.min(3.4, room * 0.44) };
+}

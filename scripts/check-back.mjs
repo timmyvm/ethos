@@ -111,7 +111,7 @@ const CASES = {
     await page.evaluate(() => { location.href = "/rep?lesson=the-cold-open&q=1"; }); await page.waitForSelector("[data-record=start]", { timeout: 60_000 });
     for (let k = 0; k < 9 && !(await page.$("[data-record=stop]")); k++) { await page.evaluate(() => document.querySelector("[data-record=start]")?.click()); await sleep(900); }
     await sleep(3200); await page.evaluate(() => document.querySelector("[data-record=stop]").click());
-    const numbers = page.getByRole("button", { name: "Every number" }); await numbers.waitFor({ timeout: 20_000 }); await sleep(1500); await numbers.click();
+    const numbers = page.getByRole("button", { name: /^(What made \d+|What I counted)$/ }); await numbers.waitFor({ timeout: 20_000 }); await sleep(1500); await numbers.click();
     const word = page.locator('[role="dialog"] [data-better]').first(); await word.waitFor({ timeout: 8000 }); await sleep(700); await word.click();
     await page.waitForFunction(() => document.querySelectorAll('[role="dialog"]').length === 2, null, { timeout: 8000 }); await sleep(700);
     await back(page);

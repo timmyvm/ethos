@@ -32,6 +32,8 @@ export function saysOf(skill: TraitId, step: SkillStep): string {
   if (step === "what") return `##${skillOf(skill).name}##\n${curly(t.why)}`;
   return step === "ways" ? curly(t.walkthrough.ask) : "Three ways to do it. Pick one for your next minute.";
 }
+/** What he says to which of the two they pressed. The other one is put right by what they hear next, so he only says what to listen for. */
+export const answerTo = (skill: TraitId, better: boolean): string => (better ? "That’s the one." : curly(TRAIT[skill].walkthrough.other));
 export const CTA: Record<SkillStep, string> = { what: "Show me", ways: "How to do it", how: "Talk for a minute" };
 
 /** The newest recording that has a number for this skill, and what it is. */

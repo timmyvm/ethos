@@ -7,12 +7,14 @@
  * out of it: the sheet that opens it is what is under it, and one in a skill they have never
  * recorded in is heard before it is tried. Then what the page says while what is done is not
  * known, whose topics it shows, and a skill told from its first screen to the recording it
- * leads to: he asks which of two was better, and nobody who has not talked is shown a
- * number for it. Every address that used to be a page still goes somewhere.
+ * leads to: he asks which of two was better, nothing sounds until it is pressed, he answers what
+ * they say, and nobody who has not talked is shown a number for it. Once it is done it is closed:
+ * the phone's own back is where they were before it, and never its microphone. Every address that
+ * used to be a page still goes somewhere.
  *
  *   npx next dev -p 3123      (as for scripts/peek.mjs)
  *   node scripts/check-lessons.mjs                 all of it
- *   node scripts/check-lessons.mjs pool skill      some of it: join sheet fifteen unknown pool skill asks after old
+ *   node scripts/check-lessons.mjs pool skill      some of it: join sheet fifteen unknown pool skill closed asks after old
  *
  * What it all looks like: scripts/look-lessons.mjs.
  */
@@ -178,13 +180,16 @@ if (wants("skill")) {
   const answered = () => page.evaluate(() => ({ asks: !!document.querySelector("[data-asks]"), named: [...document.querySelectorAll("[data-telling] .play-name")].map((n) => n.textContent.trim()), ticked: [...document.querySelectorAll("[data-telling]")].map((c) => !!c.querySelector(".way-name > svg")), key: !!document.querySelector(".pair-next .key[data-tone=go]:not([aria-disabled=true])") }));
   const first = await answered();
   ok("the two are there with both answers under them, and their names are not", first.asks && first.named.join() === "The first,The second" && !first.key && (await page.locator("[data-pair]:not([aria-disabled=true])").count()) === 2, JSON.stringify(first));
-  await sleep(900);
+  await sleep(2600);
+  ok("and nothing sounds by itself", (await page.locator(".player[data-on]").count()) === 0);
   await page.locator("[data-telling='1'] .play-key").click(); await sleep(500);
   const heard = await answered();
   ok("each is heard with a press, one at a time, and that is not an answer", heard.asks && !heard.ticked.includes(true) && (await page.locator(".player[data-on]").count()) === 1 && (await page.locator("[data-telling='1'] .player[data-on]").count()) === 1, JSON.stringify(heard));
   await page.locator("[data-pair=a]").click(); await page.waitForFunction(() => document.querySelector(".pair-next .key[data-tone=go]:not([aria-disabled=true])"), null, { timeout: 9000 }).catch(() => {}); await sleep(500);
   const other = await answered();
-  ok("the other one is theirs, the tick is on the right one, he stops, and the key comes up", other.ticked.join() === "false,true" && /yours$/.test(other.named[0]) && !/yours/.test(other.named[1]) && !other.asks && other.key && !(await page.locator(".player[data-on]").count()), JSON.stringify(other));
+  ok("the other one is theirs, the tick is on the right one, and the key comes up", other.ticked.join() === "false,true" && /yours$/.test(other.named[0]) && !/yours/.test(other.named[1]) && !other.asks && other.key, JSON.stringify(other));
+  const says = straight(await page.locator(".speak").innerText().catch(() => ""));
+  ok("he says what to listen for, and the better one is played to them there and then", /Listen to the gap in the second one\./.test(says) && (await page.waitForSelector("[data-telling='1'] .player[data-on]", { timeout: 4000 }).then(() => true, () => false)) && !(await page.locator("[data-telling='0'] .player[data-on]").count()), says);
   await key(); await page.waitForSelector("[data-skill-step=how]"); await sleep(1100);
   await page.locator("main .ico").first().click(); await page.waitForSelector("[data-skill-step=ways] [data-telling='1']"); await sleep(1100);
   const back = await answered();
@@ -206,6 +211,25 @@ if (wants("skill")) {
   await go(page, "/practice/pause?done=1", "[data-skill-step=after]"); await page.waitForSelector(".skill-after .huge", { timeout: 15000 }).catch(() => {});
   ok("the number it comes back with is You's", /^\d/.test(await page.locator(".skill-after .huge").textContent().catch(() => "")));
   ok("nothing threw", !threw(said).length, threw(said).join(" | "));
+  await context.close();
+}
+
+/* Done is done. A lesson that was finished left its microphone under the page they came to, and the phone's own back opened it, ready to record again. */
+if (wants("closed")) {
+  const { context, page } = await phone(browser);
+  await filing(context);
+  const key = async () => { await page.waitForFunction(() => { const b = document.querySelector(".shelf .key[data-tone='go']"); return b && !b.getAttribute("aria-disabled"); }, null, { timeout: 25000 }); await page.locator(".shelf .key[data-tone='go']").first().click(); };
+  await go(page, "/you", "main"); await go(page, "/practice/pause?from=you", "[data-skill-step=what]"); await key();
+  await page.locator("[data-pair=b]").click({ timeout: 15000 }); await key(); await page.waitForSelector("[data-skill-step=how]"); await sleep(900); await key();
+  await record(page); await page.waitForSelector("[data-results]", { timeout: 30000 });
+  /* a key of the results and no other: the next page has one of its own in the same place */
+  for (let i = 0; i < 12 && (await page.locator("[data-results]").count()); i++) { await page.mouse.click(196, 14).catch(() => {}); await sleep(500); await page.locator("[data-results] .shelf .key[data-tone='go']:not([aria-disabled=true])").first().click({ timeout: 6000 }).catch(() => {}); await sleep(1400); }
+  await page.waitForSelector("[data-skill-step=after]", { timeout: 30000 }).catch(() => {});
+  ok("it comes back to its own last page", new URL(page.url()).pathname === "/practice/pause" && new URL(page.url()).searchParams.get("done") === "1", page.url());
+  await key().catch(() => {}); await page.waitForURL((u) => u.pathname === "/you", { timeout: 20000 }).catch(() => {}); await sleep(900);
+  ok("Done is back where they came from", new URL(page.url()).pathname === "/you", page.url());
+  await page.goBack({ timeout: 5000 }).catch(() => {}); await sleep(900);
+  ok("and the phone's own back from there is no page of the lesson", !/^\/(rep|practice)/.test(new URL(page.url()).pathname), page.url());
   await context.close();
 }
 

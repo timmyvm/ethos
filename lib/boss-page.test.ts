@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asRead, BOSS_RULE, beatsHim, spinsSay, stoodUp, takenLine } from "./boss-page";
+import { asRead, BOSS_RULE, beatsHim, noCheck, spinsSay, takenLine } from "./boss-page";
 import { COLD_TOPICS } from "./cold-topics";
 
 describe("what the boss says before anybody has taken him", () => {
@@ -8,15 +8,22 @@ describe("what the boss says before anybody has taken him", () => {
     expect(BOSS_RULE).not.toMatch(/\d|second|minute/);
   });
 
-  it("is what beats him: all of his points, and more than their last one's number where there was one", () => {
-    expect(beatsHim(5, null)).toEqual(["All 5 beats him."]);
-    expect(beatsHim(5, undefined)).toEqual(["All 5 beats him."]);
-    expect(beatsHim(4, 602)).toEqual(["All 4 beats him.", "So does more than 602."]);
+  it("is that there is one go, to whoever has one, and what beats him: all of his points, or a score over their last one's where there was one", () => {
+    expect(beatsHim(5, { last: null, once: true })).toEqual(["One go a week.", "All 5 beats him."]);
+    expect(beatsHim(5, { last: undefined, once: false })).toEqual(["All 5 beats him."]);
+    expect(beatsHim(4, { last: 602, once: true })).toEqual(["One go a week.", "All 4 beats him.", "So does a score over 602."]);
   });
 
-  it("counts the spins under the key that spends one, and says where more are only where there are any", () => {
-    expect([2, 1, 0].map((n) => spinsSay(n, false))).toEqual(["2 left", "1 left", "0 left"]);
-    expect([2, 0].map((n) => spinsSay(n, true))).toEqual(["2 left", "Premium"]);
+  /* Somebody learnt five facts and was told then that nobody was marking them. */
+  it("says before anybody reads that nobody can check his points, once the day's scores are had, and how long he is there", () => {
+    expect(noCheck(new Date(2026, 11, 25)).join(" ")).toBe("You’ve had today’s 3 scores, so I can’t check your points. He’s here till Sunday.");
+    expect(noCheck(new Date(2026, 11, 27)).join(" ")).toBe("You’ve had today’s 3 scores, so I can’t check your points. He goes at midnight.");
+  });
+
+  /* "2 left" was taken for two goes at him. */
+  it("counts the topics that are left under the arrows, and says where more are only where there are any", () => {
+    expect([3, 2, 1, 0].map((n) => spinsSay(n, false))).toEqual(["3 more topics", "2 more topics", "1 more topic", ""]);
+    expect([2, 0].map((n) => spinsSay(n, true))).toEqual(["2 more topics", "Premium"]);
   });
 });
 
@@ -29,16 +36,6 @@ describe("and once he is taken", () => {
   it("says what stands where nobody could check his points", () => {
     expect(said({ title: "El Niño", covered: null, of: 5, counts: 602 })).toBe("El Niño. Your 602 counts. A new one on Monday.");
     expect(said({ title: "El Niño", covered: null, of: 5 })).toBe("El Niño. A new one on Monday.");
-  });
-
-  it("has the points that stood up standing, once the recording has said which they were", () => {
-    expect(stoodUp({ covered: [0, 3], share: 0.5, of: 4 })).toEqual([0, 3]);
-    /* only how many is known: none is drawn as the one it was not */
-    expect(stoodUp({ covered: null, share: 0.5, of: 4 })).toEqual([]);
-    /* and it will not say: as many as there were */
-    expect(stoodUp({ covered: null, share: 0.5, of: 4, gaveUp: true })).toEqual([0, 1]);
-    expect(stoodUp({ covered: [9, -1, 1], share: 1, of: 4 })).toEqual([1]);
-    expect(stoodUp({ covered: null, share: null, of: 4, gaveUp: true })).toEqual([]);
   });
 });
 

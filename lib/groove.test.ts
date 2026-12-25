@@ -36,10 +36,16 @@ describe("one recording as a small record", () => {
   it("wears the colours the big record does, and a new one every forty five", () => {
     const css = readFileSync("components/record/record.css", "utf8");
     for (const [hue, colour] of Object.entries(CUT)) expect(css, hue).toContain(`--cut-${hue}: ${colour}`);
-    expect(pressedFor(0)).toBe(PRESSED[0]);
-    expect(pressedFor(PER_RECORD - 1)).toBe(PRESSED[0]);
-    expect(pressedFor(PER_RECORD)).toBe(PRESSED[1]);
-    expect(pressedFor(PER_RECORD * PRESSED.length)).toBe(PRESSED[0]);
+    const own = (i: number) => PRESSED[i].map((c, k) => `var(--${k ? "ghost" : "vinyl"}, ${c})`);
+    expect(pressedFor(0)).toEqual(own(0));
+    expect(pressedFor(PER_RECORD - 1)).toEqual(own(0));
+    expect(pressedFor(PER_RECORD)).toEqual(own(1));
+    expect(pressedFor(PER_RECORD * PRESSED.length)).toEqual(own(0));
+  });
+
+  it("is in the vinyl they put on in the Shop, every disc of theirs, and in its own where they have none on", () => {
+    for (const file of ["Disc", "Groove", "Three"]) expect(readFileSync(`components/record/${file}.tsx`, "utf8"), file).toMatch(/\[vinyl, ghost\] = pressedFor\(/);
+    expect(readFileSync("components/record/Mini.tsx", "utf8")).toContain(`fill="var(--vinyl, ${PRESSED[0][0]})"`);
   });
 });
 

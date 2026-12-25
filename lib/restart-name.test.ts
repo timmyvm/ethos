@@ -21,7 +21,7 @@ import { tipLabel } from "./tip-labels";
 import { TOPIC_SHAPES } from "./topics";
 import { placeWords } from "./trait-readings";
 import { practiseLabel } from "./trait-sheet";
-import { levelNow } from "./result-won";
+import { gotBetter } from "./result-better";
 import { TRAITS } from "./traits";
 
 /*
@@ -75,7 +75,10 @@ function everyTip(): string[] {
   return [...all];
 }
 
-/** Every line the trait's name or count can reach the screen in. */
+/** Somebody who had three of them last time and has none now. */
+const fewer = () => gotBetter({ now: { metrics: { ...computeMetrics([], 62), wpm: 145, repairCount: 0, substance: SAID_WELL } as RepMetrics }, before: [{ id: "a", created_at: "2026-12-01T09:00:00Z", duration_s: 62, wpm: 145, filler_count: 0, fillers: [], pauses: [], transcript: "", scorable: true, word_count: 150, distinct_words: 93, dimensions: { tier1: { repairs: 3 } } }] as unknown as Parameters<typeof gotBetter>[0]["before"], all: false });
+
+/** Every line the trait's name or count can reach the screen in. The score's own row is not one of them: there "3 restarts" stands after the ums, in the colour of the skill, and is what the line over it has just counted. */
 function sweep(): string[] {
   const out: string[] = [];
   const add = (...s: (string | null | undefined)[]) => s.forEach((x) => x && out.push(x));
@@ -90,7 +93,6 @@ function sweep(): string[] {
   for (const t of TRAITS) add(t.name);
   for (const t of TAUGHT) add(practiseLabel(t.id));
   add(...Object.values(DIMENSION_NAME));
-  const up = levelNow([{ key: "repairs", from: 2, to: 3, paid: 66, more: 5 }], null); add(up?.title, up?.line);
 
   /* Every tip and its face. */
   for (const tip of everyTip()) add(tip, tipLabel(tip));
@@ -146,8 +148,8 @@ describe("one name for restarts (#502)", () => {
       expect(heardOf({ trait: "repairs", metrics: { ...computeMetrics([], 62), repairCount: n, fillerCount: 0, substance: SAID_WELL } as RepMetrics, scorable: true, cue: n ? ({ cue: { kind: "restarts", word: null }, answer: null } as never) : null })?.title, String(n)).toMatch(n ? /finish the sentence/ : /sentence/);
       expect(answerFact({ kind: "restarts", word: null, now: n, before: 5, held: n < 5 }).label).toBe(n === 1 ? "sentence restarted" : "sentences restarted");
     }
-    /* a level of it is fewer of them, and says so */
-    expect(levelNow([{ key: "repairs", from: 1, to: 2, paid: 66, more: 5 }], null)?.title).toMatch(/^Fewer sentence restarts/);
+    /* getting better at it is fewer of them, and says so */
+    expect(fewer()).toMatchObject({ key: "repairs", title: "Fewer restarts", line: expect.stringMatching(/ to 0 a minute$/) });
   });
 
   /* The five skills have one word each since the redesign (lib/life.ts): Fillers,
@@ -215,7 +217,7 @@ describe("one name, one number (the review of #502)", () => {
 });
 
 /* At 320 a long name beside "Work on this" was once cut short. A name wraps instead. */
-it("cuts no row's name short in Every number", () => {
+it("cuts no row's name short in what made a score", () => {
   const src = readFileSync("components/result/Rows.tsx", "utf8");
   expect(src).toContain('<span data-row-name="">{name}</span>');
   expect(src).not.toMatch(/\btruncate\b|line-clamp|textOverflow/);

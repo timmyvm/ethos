@@ -7,7 +7,9 @@ import { DEMOS_POSES } from "@/components/demos/rig";
 import { SkillScene } from "@/components/demos/SkillScene";
 import { TailSheet, TailStrip } from "@/components/demos/TailSheet";
 import type { TailRun } from "@/components/demos/tail-days";
+import { isWear, type WearId } from "@/components/demos/wear";
 import { Key } from "@/components/press/Key";
+import { StreakMoment } from "@/components/StreakMoment";
 import { TRAIT, type TraitId } from "@/content/traits";
 import { skillOf } from "@/lib/life";
 import { saysOf } from "@/lib/skill-walk";
@@ -19,17 +21,21 @@ import { saysOf } from "@/lib/skill-walk";
  *
  *   ?show=poses&size=120          all of him, small
  *   ?show=one&pose=beaten&size=326&open=1     one, on his key
+ *   …&wears=hat,glasses,scarf     either of those with these on him, and nothing else he has
  *   ?show=turns                   a key that changes him: how he goes from one to the next
  *   ?show=asked&pose=unplugged    he shakes his head at the key, and watches a finger that is not on him
  *   ?show=skill&skill=pause       the picture a skill opens on
- *   ?show=tail&days=12&off=5&kept=8&best=18&open=1     all of his tail: the strip, and the sheet it opens
+ *   ?show=tail&days=12&off=5&kept=8&best=18&open=1     all of his tail: the strip, and the sheet it opens (&sheet=1)
+ *   ?show=day&days=28             the page of the day itself, and at 28, 56 and on his four weeks being woven
  */
-const SHOWS = { poses: Poses, one: One, turns: Turns, asked: Asked, tail: Tail, skill: Skill } as const;
+const SHOWS = { poses: Poses, one: One, turns: Turns, asked: Asked, tail: Tail, day: Day, skill: Skill } as const;
 type Query = Record<string, string>;
+/** what a query puts on him: nothing at all unless it says so, so a picture is the same whoever takes it */
+const on = (q: Query): readonly WearId[] => (q.wears ?? "").split(",").map((w) => `wear_${w}`).filter(isWear);
 
 function Poses({ q }: { q: Query }) {
   const size = Number(q.size ?? 118);
-  return <div style={{ display: "flex", flexWrap: "wrap", gap: 12, padding: 16 }}>{DEMOS_POSES.map((pose) => <figure key={pose} style={{ width: size }}><Demos pose={pose} size={size} /><figcaption className="text-suffix text-ink-2">{pose}</figcaption></figure>)}</div>;
+  return <div style={{ display: "flex", flexWrap: "wrap", gap: 12, padding: 16 }}>{DEMOS_POSES.map((pose) => <figure key={pose} style={{ width: size }}><Demos pose={pose} size={size} wears={on(q)} /><figcaption className="text-suffix text-ink-2">{pose}</figcaption></figure>)}</div>;
 }
 
 function One({ q }: { q: Query }) {
@@ -37,7 +43,7 @@ function One({ q }: { q: Query }) {
     <main className="whole-page" data-no-tabs="">
       <h1 className="text-title">{q.title ?? "Your plan didn’t load"}</h1>
       <p className="text-body text-ink-2 mt-1">{q.line ?? "Nothing about it has changed."}</p>
-      <OnKey pose={(q.pose ?? "unplugged") as DemosPose} open={q.open === "1"} size={q.size ? Number(q.size) : "min(326px, 100%)"} className="mt-auto"><Key>{q.key ?? "Try again"}</Key></OnKey>
+      <div className="on-key mt-auto"><span className="on-key-him" style={{ width: q.size ? Number(q.size) : "min(326px, 100%)" }}><Demos pose={(q.pose ?? "unplugged") as DemosPose} open={q.open === "1"} size="100%" wears={on(q)} /></span><Key>{q.key ?? "Try again"}</Key></div>
     </main>
   );
 }
@@ -80,6 +86,13 @@ function Tail({ q }: { q: Query }) {
       {open ? <TailSheet run={run} from="you" onClose={() => setOpen(false)} /> : null}
     </main>
   );
+}
+
+/** The day itself (components/StreakMoment.tsx), with a run that is made up. */
+function Day({ q }: { q: Query }) {
+  const run = madeUp(q);
+  const days = run.days;
+  return <StreakMoment moment={{ from: days - 1, to: days, back: false, bridged: [], kept: null, day: `bench-${days}`, tier: "daily", pastRun: null, freezeEarned: false, tail: { all: run.all.length, hollow: run.all.flatMap((d, i) => (d.how === "spoke" ? [] : [i])) } }} onContinue={() => window.location.reload()} />;
 }
 
 /** What somebody else can make him do: shake his head, and look at a thing that is not on him. */

@@ -18,6 +18,7 @@ import { COMEBACK_BONUS, type CoinRow } from "./coins";
 import { cleanName } from "./answers";
 import { isUnlocked } from "./entitlement";
 import { ownedFrom } from "./shop";
+import { proved } from "@/components/demos/wear/worn";
 import type { Tier1Scores, Tier2Anchors } from "./index-score";
 import type { Pause } from "./metrics";
 import type { DeliveryMoment } from "./presence";
@@ -1045,8 +1046,12 @@ export async function spendFreezes(
  * every row. The capped read below drifted once an account passed 400
  * rows (a lower balance, and a pose bought in month one shown unbought).
  */
-export function fetchWholeLedger(): Promise<CoinRow[]> {
-  return readAll<CoinRow>("coin_ledger", "id, kind, amount, reason, earned_on, created_at");
+export async function fetchWholeLedger(): Promise<CoinRow[]> {
+  const mark = heldMark();
+  const rows = await readAll<CoinRow>("coin_ledger", "id, kind, amount, reason, earned_on, created_at");
+  /* Whoever reads it has also read what is theirs to put on him. Not where something was bought, or somebody else signed in, while it was out. */
+  if (mark === heldMark()) proved([...ownedFrom(rows).ids]);
+  return rows;
 }
 
 /**

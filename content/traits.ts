@@ -34,6 +34,8 @@ export interface TraitDef {
     before: Way;
     /** The same words, moved. */
     after: Way;
+    /** What he says to whoever picked the first: what to listen for in the second, which is played to them there and then. */
+    other: string;
     /** How long each quiet in them is, in seconds. */
     quiet?: number;
     /** How many times longer the point takes, the second time. */
@@ -64,6 +66,7 @@ export const TRAITS: TraitDef[] = [
       ask: "Same pause, two places. Which one sounds sure?",
       before: { name: "Mid-sentence", line: "I moved here for the … weather. I stayed for the food." },
       after: { name: "Between sentences", line: "I moved here for the weather. … I stayed for the food." },
+      other: "Listen to the gap in the second one.",
       quiet: 1.4,
       note: "It's the same 1.4 seconds. Halfway through a sentence you sound lost. After one, you sound sure.",
     },
@@ -81,6 +84,7 @@ export const TRAITS: TraitDef[] = [
       ask: "Same trip, two ways. Which is easier to follow?",
       before: { name: "With the ums", line: "Um, the best trip I ever took was, uh, to Lisbon. Um, it rained all week." },
       after: { name: "With a pause", line: "The best trip I ever took was to Lisbon. … It rained all week." },
+      other: "Count the ums in the second one.",
       quiet: 0.9,
       note: "The ums are gone. One became a pause, and you didn't miss a word.",
     },
@@ -101,6 +105,7 @@ export const TRAITS: TraitDef[] = [
       ask: "Same point, two goes. Which gets there sooner?",
       before: { name: "Started three times", line: "~I think we should,~ ~what I mean is, we need,~ I think we need to start earlier." },
       after: { name: "Finished once", line: "I think we should start earlier." },
+      other: "Listen to how soon the second one is done.",
       note: "The first needs three goes to say one thing. The second says it once, in under half the time.",
     },
   },
@@ -117,6 +122,7 @@ export const TRAITS: TraitDef[] = [
       ask: "Same words, two speeds. Which makes its point?",
       before: { name: "All one speed", line: "We tried it for a month, nobody noticed, and *it saved ten thousand dollars.*" },
       after: { name: "Slower for the point", line: "We tried it for a month, nobody noticed, and *it saved ten thousand dollars.*" },
+      other: "Listen to the end of the second one.",
       slow: 2,
       note: "The words are the same. The second slows down for the last five, so you know they matter.",
     },
@@ -134,6 +140,7 @@ export const TRAITS: TraitDef[] = [
       ask: "Same phone, two ways. Which one moves along?",
       before: { name: "Said three times", line: "I love *my new phone.* *My new phone* takes great photos, and *my new phone* was half price." },
       after: { name: "Said once", line: "I love *my new phone.* It takes great photos, and it was half price." },
+      other: "Count the phones in the second one.",
       note: "The second says \"my new phone\" once. After that \"it\" will do, and the story moves on.",
     },
   },

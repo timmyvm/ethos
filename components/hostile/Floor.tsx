@@ -64,7 +64,7 @@ export interface FloorProps {
   question?: { say: string; from: number; said: boolean } | null;
   /** one line under it */
   under?: ReactNode;
-  /** and one smaller: whose words those are */
+  /** and at the very foot, small: which of his questions it is, and whose words it is in */
   whose?: string;
   /** the voice on the line, how much of it is standing, and whether it is standing there already */
   voice?: readonly number[];
@@ -124,7 +124,7 @@ export function Floor(p: FloorProps) {
               </>
             )}
           </Resets>
-        ) : p.question ? <Question {...p.question} under={p.under} whose={p.whose} paper={paper} onTalk={setTalking} /> : (
+        ) : p.question ? <Question {...p.question} under={p.under} paper={paper} onTalk={setTalking} /> : (
           <div key={p.title} className="rise">
             <p className="hq-title" aria-hidden="true">{p.title}</p>
             {p.under ? <p className="hq-under">{p.under}</p> : null}
@@ -151,6 +151,8 @@ export function Floor(p: FloorProps) {
             {key.current === "live" ? <UnderKey name="over" onClick={p.mic.onOver}>Start over</UnderKey> : <UnderKey />}
           </div>
         ) : null}
+        {/* whose words the question is in, and which of the two it is: there for as long as the question is, and out of the way of it */}
+        {p.question && p.whose ? <p className="hq-whose hq-last-line">{p.whose}</p> : null}
       </div>
     </>
   );
@@ -207,7 +209,7 @@ function Claim({ claim, onClaim, taken, him, paper }: { claim: HostilePrompt; on
         <div ref={box} className="hq-claim" aria-hidden="true">
           {paper ? <Reel state={reel} current={claim} render={(c) => <p className="hq-big" style={{ fontSize: sizes.get(c.id)?.size, lineHeight: LEADING }}><Words>{curly(c.claim)}</Words></p>} /> : null}
         </div>
-        <SwapKey label="Another claim" onClick={reel.spin} inert={taken || undefined} />
+        <div className="hq-swap" inert={taken || undefined}><SwapKey label="Another claim" onClick={reel.spin} /><span aria-hidden="true">Another</span></div>
       </div>
       <p className="hq-under hq-take" data-done={taken ? "" : undefined}>{TAKE_A_SIDE}</p>
     </div>
@@ -216,7 +218,7 @@ function Claim({ claim, onClaim, taken, him, paper }: { claim: HostilePrompt; on
 
 /* --------------------------------------------------------------- his question */
 /** What he asks is the page: up to six lines, as big as that lets them be. He says it a word at a time. */
-function Question({ say, from, said, under, whose, paper, onTalk }: { say: string; from: number; said: boolean; under?: ReactNode; whose?: string; paper: Paper | null; onTalk: (on: boolean) => void }) {
+function Question({ say, from, said, under, paper, onTalk }: { say: string; from: number; said: boolean; under?: ReactNode; paper: Paper | null; onTalk: (on: boolean) => void }) {
   const tall = paper?.tall ?? 0;
   const set = paper ? setOn(paper, plainLine(say), { w: paper.w, h: tall * 0.31, most: tall < 600 ? 23 : tall < 700 ? 27 : 30, least: 17, leading: 1.2, lines: 6, tidy: 0.86 }) : null;
   return (
@@ -226,7 +228,6 @@ function Question({ say, from, said, under, whose, paper, onTalk }: { say: strin
       <div key={say} className={said ? "" : "rise"} style={{ animationDelay: `${from}ms` }}>
         {/* on a short phone a long question has the room, and says enough by itself */}
         {under && !(tall < 640 && (set?.lines ?? 0) > 3) ? <p className="hq-under">{under}</p> : null}
-        {whose ? <p className="hq-whose">{whose}</p> : null}
       </div>
     </div>
   );

@@ -130,12 +130,12 @@ function viewOf(rep: StoredRep): ResultView {
     accuracy: rep.accuracy,
     capped: dims?.capped === true,
     day: dayKey(new Date(rep.created_at)) === dayKey(new Date()) ? "today" : "that day",
-    /* The row's own word for it (0037) where it carries one; otherwise the rule the server wrote it by. One with an Ethos score was scorable whatever its words. */
+    /* The row's own word for it (0037) where it carries one; otherwise the rule the server wrote it by. One with a score was scorable whatever its words. */
     scorable: rep.scorable ?? (rep.ethos_index !== null || isScorable(metrics.substance)),
   };
 }
 
-/** One recording from the Log: the groove it is, what it came to, the words to press and hear, and every number. */
+/** One recording from the Log: the groove it is, what it came to, the words to press and hear, and what made its score. */
 export default function RepDetail({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ from?: string | string[] }> }) {
   const { id } = use(params);
   const { from } = use(searchParams);
@@ -290,7 +290,7 @@ export default function RepDetail({ params, searchParams }: { params: Promise<{ 
           </>
         }
       />
-      {asks ? <Confirm title="Delete this recording?" line="Its sound, its words and its number go, and its groove comes off your record. If it was your only one that day, the day goes too. You keep the XP and coins." action="Delete it" onYes={remove} onClose={() => setAsks(false)} /> : null}
+      {asks ? <Confirm title="Delete this recording?" line="Its sound, its words and its score go, and its groove comes off your record. If it was your only one that day, the day goes too. You keep your coins." action="Delete it" onYes={remove} onClose={() => setAsks(false)} /> : null}
       {/* once they are in, what the camera saw is right behind the sheet before it goes */}
       {paywall ? <Paywall {...paywall} onIn={() => { forgetProfile(); void readPlan(); }} onUnlocked={() => setPaywall(null)} onClose={() => setPaywall(null)} /> : null}
     </main>

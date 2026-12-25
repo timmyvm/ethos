@@ -46,7 +46,8 @@ const TAPPABLE_DETAIL_SCREENS = ["app/lessons/[id]/page.tsx", "app/say/test/page
 
 /** Pages the server answers with a title and nothing else, or that are one of several screens at a time: what is on them is this. */
 const DRAWN_BY: Record<string, string | string[]> = {
-  "app/hostile/page.tsx": ["Floor", "Verdict", "Notes", "NoRound", "NoSignal"].map((c) => `components/hostile/${c.replace("NoSignal", "NoRound")}.tsx#${c}`),
+  /* the verdict has Done under its key, which the page hands it, as every page of a result has */
+  "app/hostile/page.tsx": ["Floor", "NoRound", "NoSignal"].map((c) => `components/hostile/${c.replace("NoSignal", "NoRound")}.tsx#${c}`),
   "app/practice/[trait]/page.tsx": "components/lessons/SkillWalk.tsx",
   "app/lessons/[id]/page.tsx": "components/lessons/OneLesson.tsx",
 };

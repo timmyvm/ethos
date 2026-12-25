@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { computeMetrics, type Pause, type RepMetrics } from "./metrics";
-import { coachRows, foldedRows, sameAdvice, skillRows } from "./numbers";
+import { coachRows, foldedRows, sameAdvice, skillRows, WHAT_IT_IS } from "./numbers";
 
 const metrics = (o: Partial<RepMetrics> = {}): RepMetrics => ({ ...computeMetrics([], 62), durationS: 62, wpm: 145, fillerCount: 4, fillers: [{ word: "um", t: 2 }, { word: "like", t: 7 }, { word: "um", t: 10 }, { word: "you know", t: 15 }], repairCount: 1, pauses: [{ t: 9, len: 1.2, kind: "pre", verdict: "landing" }, { t: 20, len: 0.9, kind: "mid" }] as unknown as Pause[], substance: { wordCount: 121, distinctRatio: 0.62, repeatShare: 0 } as RepMetrics["substance"], ...o });
 const tier1 = { pause: 72, fillers: 55, repairs: 44, pace: 93, range: 66 };
@@ -18,6 +18,12 @@ describe("the five that are counted", () => {
     expect(by("pace", { metrics: metrics({ wpm: 184 }) }).why).toBe("184 words a minute is 24 over the 130 to 160 that’s easy to follow");
     expect(by("repairs").why).toBe("You started a sentence twice");
     expect(by("repairs", { metrics: metrics({ repairCount: 3 }) }).why).toBe("You started 3 sentences twice");
+    /* and which they were, where they can be told: they are the ones marked in what they said */
+    expect(by("repairs", { again: ["some days"] }).why).toBe("You started a sentence twice: “some days”");
+    expect(by("repairs", { metrics: metrics({ repairCount: 3 }), again: ["some days", "you", "i"] }).why).toBe("You started 3 sentences twice: “some days”, “you” and “i”");
+    expect(by("repairs", { metrics: metrics({ repairCount: 5 }), again: ["a", "b", "c", "d", "e"] }).why).toBe("You started 5 sentences twice: “a”, “b”, “c” and 2 more");
+    /* never as many as were not counted */
+    expect(by("repairs", { metrics: metrics({ repairCount: 3 }), again: ["some days"] }).why).toBe("You started 3 sentences twice");
     expect(by("repairs", { metrics: metrics({ repairCount: 0 }) }).why).toBe("You finished every sentence you started");
     expect(by("range").why).toBe("62 of every 100 words you said were new ones");
   });
@@ -77,19 +83,37 @@ describe("as they fold on a recording’s page", () => {
   const judge = (score: number, improve: string) => ({ score, citedMoment: "“ready is a feeling”.", improve });
   const coach = { structure: judge(64, "Open with the claim."), credibility: judge(71, "Give one number."), engagement: judge(40, "Give one number, early."), confidence: judge(66, "Say it once and stop.") };
   const all = (o: Partial<Parameters<typeof foldedRows>[0]> = {}) => foldedRows({ metrics: metrics(), tier1, scored: true, coach, anchors: { hedgeCount: 0, restartCount: 1 }, ...o });
-  it("what is counted has its count, and what is judged has only the word for it", () => {
-    expect(all().map((r) => [r.name, r.count, r.score])).toEqual([["Fillers", "4", 55], ["Restarts", "1", 44], ["Pausing", "1 of 2", 72], ["Pace", "145", 93], ["Variety", "62%", 66], ["Structure", null, 64], ["Credibility", null, 71], ["Engagement", null, 40], ["Steadiness", null, 66]]);
+  it("the ones to work on stand first, then the okay ones, then the strong, and every one has a number", () => {
+    expect(all().map((r) => [r.name, r.count, r.band])).toEqual([["Restarts", "1", "work"], ["Engagement", "40", "work"], ["Fillers", "4", "okay"], ["Variety", "62%", "okay"], ["Structure", "64", "okay"], ["Steadiness", "66", "okay"], ["Pausing", "1 of 2", "strong"], ["Pace", "145", "strong"], ["Credibility", "71", "strong"]]);
+    /* a mark says what it is out of, and a count is never taken for one */
+    expect(all().filter((r) => r.mark).map((r) => r.key)).toEqual(["engagement", "structure", "confidence", "credibility"]);
+  });
+  it("only what there is to work on has a colour", () => {
+    for (const r of all()) expect(r.ink === "ink", r.key).toBe(r.band !== "work" || r.mark);
+  });
+  it("each says what it is, in words for somebody who has never been on a course", () => {
+    for (const r of all()) expect(r.what).toBe(WHAT_IT_IS[r.key]);
+    for (const line of Object.values(WHAT_IT_IS)) { expect(line).not.toMatch(/filler|structure|credib|engage|stead|variety|hesitat/i); expect(line.length).toBeLessThanOrEqual(38); }
+  });
+  it("say how much of the score each was, and only where they add up to it", () => {
+    const made = (score: number) => all({ score });
+    /* 72, 55, 44, 93 and 66 of 150, 100, 50, 100 and 100, and the four of 150, 150, 100 and 100 */
+    const total = made(0).length && [108, 55, 22, 93, 66, 96, 107, 40, 66].reduce((n, x) => n + x);
+    expect(made(total).reduce((n, r) => n + (r.worth ?? 0), 0)).toBe(total);
+    expect(made(total).find((r) => r.key === "pause")?.worth).toBe(108);
+    for (const none of [made(total + 1), all(), all({ score: total, coach: null })]) expect(none.every((r) => r.worth === null)).toBe(true);
   });
   it("gives a piece of advice once, however many rows it would be true of", () => {
     const how = Object.fromEntries(all().map((r) => [r.key, r.how]));
-    expect(how).toMatchObject({ credibility: "Give one number.", engagement: null, structure: "Open with the claim." });
+    /* the first of the two that has it: the one that is to be worked on */
+    expect(how).toMatchObject({ engagement: "Give one number, early.", credibility: null, structure: "Open with the claim." });
     expect(sameAdvice("Give one number.", "Give one number, early.")).toBe(true);
     expect(sameAdvice("Give one number.", "Open with the claim.")).toBe(false);
   });
   it("claims nothing about one too short to score, and judges nothing", () => {
     const short = all({ scored: false, metrics: metrics({ durationS: 9 }) });
     expect(short).toHaveLength(5);
-    expect(short.every((r) => r.band === null && r.score === null && r.how === null)).toBe(true);
+    expect(short.every((r) => r.band === null && r.worth === null && r.how === null && r.ink === "ink")).toBe(true);
   });
   it("says inside Pausing, and nowhere else, that part of a jump is the new way pauses are scored", () => {
     const rules = "Part of this jump comes from new pause scoring.";

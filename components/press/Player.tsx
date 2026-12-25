@@ -55,6 +55,12 @@ export function useAlong(sound: Playable, go: (at: number) => void): void {
 const Held = ({ first }: { first?: boolean }) => (first ? null : <>{"\u00a0"}</>);
 /** An um in a line of words. It brings its own space before it: `went<UmChip>um</UmChip> home`. */
 export const UmChip = ({ children, first, lit = false }: { children: ReactNode; first?: boolean; /** it is being heard */ lit?: boolean }) => <><Held first={first} /><span className="um chip" data-lit={lit ? "" : undefined}>{children}</span></>;
+/**
+ * What was started twice in a line of words, round the words as they were said the second
+ * time: `Most<RestartChip>most people</RestartChip> think`. It may be a few words, and turns
+ * onto the next line as they do.
+ */
+export const RestartChip = ({ children, first, lit = false }: { children: ReactNode; first?: boolean; lit?: boolean }) => <><Held first={first} /><span className="chip" data-restart="" data-lit={lit ? "" : undefined}>{children}</span></>;
 /** A quiet in a line of words, with its seconds in it: `home.<PauseChip len={1.4} /> Then`. */
 export const PauseChip = ({ len, first, lit = false }: { len: number; first?: boolean; lit?: boolean }) => <><Held first={first} /><span className="chip" data-pause="" data-lit={lit ? "" : undefined}>{len.toFixed(1)}s<span className="sr-only"> of quiet</span></span></>;
 

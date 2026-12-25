@@ -160,7 +160,7 @@ describe("askOf: the topic, and the one thing to do this time", () => {
     expect(bossPrompt(boss.topic!)).toContain(BOSS_RULE);
     expect(bossTip(5)).toBe("All 5, from memory. Not sure of one? Say so, and a wrong one costs less.");
     expect(bossTip(5)).not.toMatch(/second|minute/);
-    expect(askOf(resolveRepConfig({ game: "qa", q: "qa2" }))).toEqual({ topic: "Would you rather be respected or liked?", tip: "When Demos cuts in, hold a second.", also: "" });
+    expect(askOf(resolveRepConfig({ game: "qa", q: "qa2" }))).toEqual({ topic: "Would you rather be respected or liked?", tip: "When I cut in, hold a second.", also: "" });
   });
 
   it("splits an older practice's paragraph into what to talk about and what to do", () => {
@@ -186,7 +186,7 @@ describe("askOf: the topic, and the one thing to do this time", () => {
   });
 
   it("says he will cut in when somebody has stacked that on a practice", () => {
-    expect(askOf(resolveRepConfig({ lesson: "f1", mods: "interrupt", premium: true })).also).toBe("Demos cuts in once.");
+    expect(askOf(resolveRepConfig({ lesson: "f1", mods: "interrupt", premium: true })).also).toBe("I cut in once.");
   });
 });
 
@@ -195,7 +195,7 @@ describe("askOf: the topic, and the one thing to do this time", () => {
  * is said, and nothing else is.
  */
 describe("overRecord: one line, in its order", () => {
-  const all = { waiting: "mic", online: false, noVideo: true, video: true, news: true, inApp: "Instagram", crowdNoise: true, repair: { run: 5, counted: 1 }, spent: true, best: "Your best at level 2: 712." } as const;
+  const all = { waiting: "mic", online: false, thinking: false, noVideo: true, video: true, news: true, inApp: "Instagram", crowdNoise: true, repair: { run: 5, counted: 1 }, spent: true, best: "Your best at level 2: 712." } as const;
   it("goes down the list as each stops being true", () => {
     const order = ["wait", "offline", "no-video", "video", "first", "browser", "noise", "keep", "spent", "best", "none"];
     const keys = ["waiting", "online", "noVideo", "video", "news", "inApp", "crowdNoise", "repair", "spent", "best"] as const;
@@ -227,18 +227,18 @@ describe("overRecord: one line, in its order", () => {
   });
 });
 
-/* How many are left is on no screen. That this one will have no number is, before they talk and where the advice was, because it is the one thing about the allowance that changes what they are about to get. */
+/* How many are left is on no screen. That this one will have no score is, before they talk and where the advice was, because it is the one thing about the allowance that changes what they are about to get. */
 describe("newsBefore: what they will not get for this one", () => {
   it("is said when the day's three are given, and never what is left of them", () => {
     for (const left of [null, 1, 2, 3]) expect(newsBefore({ left, game: false, boss: false }), `${left}`).toBeNull();
-    expect(newsBefore({ left: 0, game: false, boss: false })).toBe("This one gets stars, not a number. Numbers are back at midnight.");
+    expect(newsBefore({ left: 0, game: false, boss: false })).toBe("This one gets stars, not a score. Scores are back at midnight.");
   });
   it("tells somebody about to spend their one go at the boss that nobody can check it today", () => {
-    expect(newsBefore({ left: 0, game: false, boss: true })).toBe("No number today, and I can’t check your points. Both are back at midnight.");
+    expect(newsBefore({ left: 0, game: false, boss: true })).toBe("No score today, and I\u00a0can’t check your points.");
   });
   it("leaves a round's own rule where it is, and says it over the key", () => {
     expect(newsBefore({ left: 0, game: true, boss: false })).toBeNull();
-    expect(overRecord({ spent: true }).text).toBe("This one gets stars, not a number");
+    expect(overRecord({ spent: true }).text).toBe("This one gets stars, not a score");
     const page = readFileSync("app/rep/page.tsx", "utf8");
     expect(page).toContain("spent: left === 0 && !!game,");
     expect(page).not.toMatch(/scores? left|scoredLeftToday/);
@@ -492,6 +492,6 @@ describe("tipRooms: what else can come to stand under the topic", () => {
     expect(tipRooms("Finish, then pause.", 60, 60)).toEqual(["Finish, then pause."]);
   });
   it("is asked of here by the recorder", () => {
-    expect(readFileSync("app/rep/page.tsx", "utf8")).toContain("tipRoom={tipRooms(ask.also || ask.tip, goal, config.maxSeconds)}");
+    expect(readFileSync("app/rep/page.tsx", "utf8")).toContain("tipRoom={thinking ? undefined : tipRooms(ask.also || ask.tip, goal, config.maxSeconds)}");
   });
 });

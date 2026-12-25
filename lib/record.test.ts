@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HELD_MIN_S } from "./metrics";
-import { BAND, BARS, LINE, PAUSE_S, PER_RECORD, R, bars, grooveOf, lay, line, marks, onRecord, ringDots, seeded, swing, type Spoken } from "./record";
+import { BAND, BARS, LINE, PAUSE_S, PER_RECORD, R, bars, cutBy, grooveOf, lay, line, marks, onRecord, ringDots, seeded, swing, type Spoken } from "./record";
 
 const take = (over: Partial<Spoken> = {}): Spoken => ({ seconds: 60, pauses: [{ t: 30, len: 3 }], ums: [], ...over });
 const strokes = (d: string) => d.split("M").length - 1;
@@ -168,5 +168,35 @@ describe("the ring where the next one goes", () => {
       expect(apart, `after ${n}`).toBeGreaterThan(15.5);
       expect(apart, `after ${n}`).toBeLessThan(17);
     }
+  });
+});
+
+describe("the newest one as the needle cuts it", () => {
+  const g = grooveOf(take({ ums: [12, 41], pauses: [{ t: 30, len: 3 }] }), 7, "blue"), { at: places } = lay(14), { r, wide } = places[13], { at } = swing(r);
+  const said = (gone: number) => { const c = cutBy(g, r, wide, at, gone); return { on: strokes(c.talk) + strokes(c.bright) + strokes(c.ums) + strokes(c.quiet), waits: strokes(c.waits), bright: strokes(c.bright), ums: strokes(c.ums) }; };
+
+  it("is all dots before it, and has a bar for everything that has been under the needle", () => {
+    expect(said(0)).toEqual({ on: 0, waits: BARS / 2, bright: 0, ums: 0 });
+    let last = 0;
+    for (let gone = 0.05; gone < 1; gone += 0.05) {
+      const now = said(gone);
+      expect(now.on, `${gone}`).toBeGreaterThanOrEqual(last);
+      expect(Math.abs(now.on - gone * BARS), `${gone}`).toBeLessThanOrEqual(1);
+      expect(Math.abs(now.waits - (1 - gone) * (BARS / 2)), `${gone}`).toBeLessThanOrEqual(1);
+      expect(now.bright).toBeGreaterThan(0);
+      last = now.on;
+    }
+  });
+
+  it("and is the very ring that stays on the record once it has gone round, with every um on it", () => {
+    const [cut, stays] = [cutBy(g, r, wide, at, 1), bars(g, r, wide, at)];
+    expect([strokes(cut.bright), strokes(cut.waits)]).toEqual([0, 0]);
+    expect([cut.fat, cut.dot]).toEqual([stays.fat, stays.dot]);
+    const points = (d: string) => [...d.matchAll(/-?[\d.]+/g)].map(Number);
+    for (const kind of ["talk", "ums"] as const) {
+      expect(strokes(cut[kind]), kind).toBe(strokes(stays[kind]));
+      points(cut[kind]).forEach((v, i) => expect(Math.abs(v - points(stays[kind])[i]), kind).toBeLessThanOrEqual(0.2));
+    }
+    expect(strokes(cut.ums)).toBe(2);
   });
 });

@@ -70,7 +70,7 @@ describe("the marks on their words are shapes, not only colours (#453)", () => {
     expect(rule(".um")).toMatch(/background: var\(--um\);/);
     const line = rule(".words [data-better] > u");
     /* the long way: an older iPhone throws the short one away for having a thickness in it */
-    expect(line).toMatch(/text-decoration-line: underline; text-decoration-color: var\(--[a-z-]+\); text-decoration-thickness: 2px;/);
+    expect(line).toMatch(/text-decoration-line: underline; text-decoration-color: var\(--ink-3\); text-decoration-thickness: 2px;/);
     expect(line).not.toMatch(/background/);
   });
 

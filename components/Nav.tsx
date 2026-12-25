@@ -4,7 +4,7 @@ import Link, { useLinkStatus } from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import { Face, art } from "@/components/press/art";
-import { isCrossing } from "@/components/press/carry";
+import { isComing, isCrossing } from "@/components/press/carry";
 import { Wordmark } from "@/components/press/Wordmark";
 import { useSecondTap } from "@/components/press/second-tap";
 import { still } from "@/components/press/still";
@@ -19,9 +19,8 @@ import { STORED_RECORDING, TAB_HREFS, tabIndexFor } from "@/lib/tabs";
  * under one rule. A tab takes you somewhere, so it is flat: it dips under a
  * finger and nothing else.
  *
- * Under each is the line's resting dot, and under the one you are on it is a
- * bar, which slides across when you change (components/press/Line.tsx is the
- * same idea: a dot is what nobody has said, a bar is where you are).
+ * Under the one you are on is a bar, which slides across when you change, and
+ * under the others is nothing: a mark there says that something is new.
  *
  * They are pictures of things that move, so each does its one thing, once, as it is
  * chosen: the record turns, the die lands on another face, the disc slides out of its
@@ -49,9 +48,9 @@ function OnItsWay({ tell }: { tell: (yes: boolean) => void }) {
 /** as long as the longest of the four moves, and a little over */
 const DOES_MS = 460;
 
-/** On a computer the tabs are a rail, and it goes off the side it stands at, with Search under it (app/globals.css `rail-out`). A phone's bar is gone with the page it was on: the next one's key is in its place. */
+/** On a computer the tabs are a rail, and it goes off the side it stands at, with Search under it (app/globals.css `rail-out`). A phone's bar is gone with the page it was on: the next one's key is in its place. (The rail goes from beside a card's cover, which grows over the page and not over it.) */
 const GOES_MS = 200;
-const goesOff = (path: string) => typeof window !== "undefined" && window.matchMedia("(min-width: 900px)").matches && !still() && !isCrossing(path);
+const goesOff = (path: string) => typeof window !== "undefined" && window.matchMedia("(min-width: 900px)").matches && !still() && (isComing("cover") || !isCrossing(path));
 
 /** Screens that are one thing and own the whole phone: a row of tabs under their key is four ways not to press it. */
 const BARE = [

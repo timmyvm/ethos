@@ -25,9 +25,9 @@ export const TOPIC_WALK_KEY = "ethos.topics.seen";
 /**
  * Never one of the last this many shown, even where one walk turns into
  * the next. A walk never runs dry before it is done while every pool is
- * at least twice this (the school pool is 362 since #481). Kept at 20
- * rather than grown with the pool: it only guards the turn between
- * walks, and a walk of 365 is a long way from one.
+ * at least twice this. Kept at 20 rather than grown with the pool: it
+ * only guards the turn between walks, and a walk of nearly four hundred
+ * is a long way from one.
  */
 export const RECENT_TOPICS = 20;
 
@@ -71,7 +71,7 @@ export function drawTopic(
 /**
  * The memory once `id` has been on screen. A walk that already holds
  * every topic in `pool` is done, and `id` opens the next one. A set, so
- * a swap stays one pass over the pool at 365 rather than one per topic.
+ * a swap stays one pass over the pool rather than one per topic.
  */
 export function shown(memory: TopicWalk, id: string, pool: readonly Topic[]): TopicWalk {
   const walked = new Set(memory.walk);

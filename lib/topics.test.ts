@@ -3,13 +3,17 @@ import { PATH, type PathItem } from "@/content/path";
 import { LESSONS } from "@/content/lessons";
 import { TRAITS, type TraitId } from "@/content/traits";
 import { BANNED_PHRASES, HYPE_PHRASES, gymWord } from "./register";
-import { TOPICS, TOPIC_SHAPES, topicById, type Topic } from "./topics";
+import { GOALS } from "@/content/portfolio";
+import { TOPICS as ALL, TOPIC_SHAPES, topicById, type Topic } from "./topics";
 
 /**
  * The topic pool: 365 since #481 ("add 365 please"), one for every day
  * of the year; sixty since #473, when the roulette "kept cycling over
  * the same ones"; twenty before. Each claim the change rests on, held.
  */
+
+/** One for every day of the year. After them come the sixteen that are what somebody came for, which have rules of their own at the foot of this file. */
+const TOPICS = ALL.slice(0, 365);
 
 /* The first sixty as they shipped: stored recordings (`topic:t12`) and
    the fifteen lessons point at them by id, so neither the id nor a word
@@ -345,5 +349,32 @@ describe("every trait, covered", () => {
         }
       }
     }
+  });
+});
+
+describe("what somebody came for", () => {
+  const theirs = ALL.slice(365);
+  it("is sixteen topics after the year's, four for each answer to what they want to be able to do", () => {
+    expect(theirs.map((t) => t.id)).toEqual(Array.from({ length: 16 }, (_, i) => `t${366 + i}`));
+    for (const g of GOALS) expect(theirs.filter((t) => t.goal === g.id), g.label).toHaveLength(4);
+    /* and nothing that was there before is one of them */
+    expect(ALL.filter((t) => t.goal)).toEqual(theirs);
+  });
+  it("fits everybody, and is said the way every topic is", () => {
+    for (const t of theirs) {
+      expect([t.id, t.not]).toEqual([t.id, undefined]);
+      expect([t.id, /^[A-Z][^.?!—–"]*[^.?!\s]$/.test(t.prompt), t.prompt.length <= 52]).toEqual([t.id, true, true]);
+      expect([t.id, gymWord(t.prompt), BANNED_PHRASES.filter((p) => t.prompt.toLowerCase().includes(p))]).toEqual([t.id, null, []]);
+    }
+    expect(new Set(ALL.map((t) => t.prompt.toLowerCase())).size).toBe(ALL.length);
+  });
+  /* over it stands "Take a minute to" or "Talk for a minute about" (lib/home.ts askLine), and each has to go on from that */
+  it("is something to do, or something to talk about, as the words over it say", () => {
+    const does = /^(Open|End|Ask|Tell|Give|Answer|Defend|Explain|Say|Introduce|Get|Leave) /;
+    for (const t of theirs) expect([t.id, does.test(t.prompt)]).toEqual([t.id, t.shape === "explain" || t.shape === "pitch"]);
+  });
+  it("is on nobody's old path, whose places are what stored recordings mean", () => {
+    const ids = new Set(theirs.map((t) => t.id));
+    expect(PATH.filter((p) => ids.has(p.topicId))).toEqual([]);
   });
 });

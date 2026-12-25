@@ -86,6 +86,14 @@ export function heldTail(now = new Date()): TailRun | null {
   return tailRun({ spine, rows: heldReps(), frozenDays: run?.frozenDays, keptDays: run?.keptDays, best: run?.streak.longest, premium: heldPremium(), now });
 }
 
+const WORDS = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen"];
+/** What is said on the day four weeks are full: how long that is, and how many bands there are on it now. */
+export function wovenSays(bands: number): string {
+  const weeks = bands * 4;
+  const said = WORDS[weeks] ?? String(weeks);
+  return `${said[0].toUpperCase()}${said.slice(1)} weeks.\nThat’s ${WORDS[bands] ?? bands} woven.`;
+}
+
 /** What the line under the tail says of a day. */
 export function daySays({ at, how, seconds }: TailDay, now = new Date()): string {
   const day = dayWords(at.toISOString(), now);

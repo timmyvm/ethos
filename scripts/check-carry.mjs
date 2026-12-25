@@ -8,14 +8,17 @@
  *             line. In the first frame of the recorder both are where they were in the last
  *             frame of Today
  *   back      the cross, and the same backwards
- *   home      a recording, and the record it was cut into is Today's: it does not move by a
- *             pixel on any frame, and the address is Today's own
- *   guest     somebody with no account sees the record, and then "Put your name on it"; Later,
- *             that one grows into Today's
+ *   home      a recording that won something, and the record it was cut into is Today's: it does not
+ *             move by a pixel on any frame, and the address is Today's own
+ *   plain     an ordinary one has no page about its record: they are on Today, and it is cut there
+ *   guest     somebody with no account is asked to put their name on it, last of all; Later, that one
+ *             grows into Today's
  *   steps     from one screen to the next after a recording he is there on every frame, whole,
  *             and gets to where he is on it without a jump; so does the key at the foot; and
  *             their record, on the way to having a name put on it
  *   boss      he hops off his key in Games on to the floor of the page it opens, and back
+ *   cover     a game's card is the cover of its room: the wall begins as that square and is the
+ *             whole phone a third of a second on, with Games standing behind it until then
  *   reads     "I'm ready", on the boss's reading: the key draws in to the round one, he goes up on
  *             to the line, and what is left of the time comes down to be it. Where the reading had
  *             no room for him he comes once its words have gone
@@ -189,7 +192,7 @@ const CASES = {
   talk: { run: async (page) => { await hold(page); await through(page, await press(page, DISC), "/rep", "in"); } },
   back: { run: async (page) => { await talk(page); await hold(page); await through(page, await press(page, CROSS), "/", "back"); } },
   home: {
-    mic: true,
+    mic: true, wins: true,
     run: async (page, { w }) => {
       const before = await grooves(page);
       await talk(page); await record(page);
@@ -201,14 +204,25 @@ const CASES = {
       ok("and the one they made is on it, as it was cut", now.length > before.length && now.join() === cut.join(), `${before.length} lines before, ${cut.length} cut, ${now.length} on Today, ${now.filter((d) => !cut.includes(d)).length} of them other ones`);
     },
   },
+  plain: {
+    mic: true,
+    run: async (page, { w }) => {
+      const before = await grooves(page);
+      await talk(page); await record(page);
+      const seen = await onTo(page, "stripe", w);
+      ok("after an ordinary one there is no page about its record", !seen.includes("groove"), seen.join(", "));
+      await page.locator("[data-results] .shelf .key").first().click(); await there(page, "/"); await sleep(3400);
+      const now = await grooves(page);
+      ok("it is on the one on Today", now.length > before.length, `${before.length} lines before, ${now.length} now`);
+      await whole(page, "/");
+    },
+  },
   guest: {
     mic: true, life: 0, guest: true,
     run: async (page, { w }) => {
       await talk(page); await record(page);
-      const seen = await onTo(page, "groove", w);
-      await film(page); await page.locator("[data-results] .shelf .key").first().click(); await stayed(page, "groove", "record");
-      ok("the record, and then their name on it", (await step(page)) === "name", seen.join(", "));
-      await sleep(700);
+      const seen = await onTo(page, "name", w);
+      ok("their name on it comes last, and no other page about a record before it", seen.at(-1) === "name" && !seen.includes("groove"), seen.join(", "));
       await hold(page); await press(page, '[data-results] .key:has-text("Later")');
       const how = await crossed(page, "/"); ok("Later is one move too", how === "on", `${how || "a plain change of page"}`);
       /* the one with their name on it goes from over Today's, and until it has gone they are in one place */
@@ -221,7 +235,7 @@ const CASES = {
     },
   },
   steps: {
-    mic: true,
+    mic: true, wins: true,
     run: async (page, { w }) => {
       await talk(page); await record(page);
       const seen = [];
@@ -251,6 +265,29 @@ const CASES = {
       ok("back on it: one of him, behind it, and his paw on it", is.one === 1 && !is.over && is.paw === 1, JSON.stringify(is));
     },
   },
+  cover: {
+    path: "/games", ready: ".pk[data-cover]:not([aria-disabled])",
+    run: async (page, { w, h }) => {
+      const card = ".pk[data-cover]:not([aria-disabled])", b = await page.locator(`${card} .pk-cover`).first().boundingBox();
+      const wall = () => page.evaluate(() => { const r = document.querySelector(".game-wall")?.getBoundingClientRect(); return { box: r ? [r.left, r.top, r.width, r.height].map(Math.round) : null, games: !!document.querySelector(".last-page .last-place h1") }; });
+      await hold(page);
+      await page.locator(card).first().click();
+      const how = await crossed(page, "/rep");
+      ok("the card’s cover goes over into the room", how === "cover", `${how || "a plain change of page"}`);
+      if (how !== "cover") return;
+      await at(page, 0);
+      const first = await wall();
+      ok("it begins as the square on the card, with Games behind it", first.games && apart(first.box, [b.x, b.y, b.width, b.height]) < 6, `${JSON.stringify(first.box)} from ${JSON.stringify([b.x, b.y, b.width, b.height].map(Math.round))}`);
+      await at(page, 160);
+      const half = await wall();
+      ok("it is on its way, and Games is still behind it", half.games && half.box[2] > b.width * 1.5, JSON.stringify(half.box));
+      await at(page, 319);
+      const last = await wall();
+      ok("and is the whole window a third of a second on", apart(last.box, [0, 0, w, h]) < 6 || last.box[2] >= w - 6, JSON.stringify(last.box));
+      await letGo(page); await sleep(700);
+      ok("nothing is left behind", (await left(page)).length === 0 && !(await wall()).games, (await left(page)).join(", "));
+    },
+  },
   reads: {
     path: "/boss", ready: "main .shelf .key:not([aria-disabled])",
     run: async (page) => {
@@ -263,15 +300,15 @@ const CASES = {
   hostile: {
     mic: true, path: "/hostile", ready: 'main [data-pair="a"]',
     run: async (page, { context }) => {
-      const RECORD = 'main button[data-record="start"]:not([aria-disabled])', STOP = 'main button[data-record="stop"]', KEY = 'main .shelf .key:not([aria-disabled="true"])', NEXT = '[data-notes] > .key:not([aria-disabled="true"])';
-      const HIM = { him: ".flow .demos" }, SCREENS = ["[data-verdict]", "[data-notes]", ".hq"];
+      const RECORD = 'main button[data-record="start"]:not([aria-disabled])', STOP = 'main button[data-record="stop"]', NEXT = '[data-verdict][data-told] > .key:not([aria-disabled="true"])';
+      /* from the line on to the key, on the one page, and from there to the next claim */
+      const HIM = { him: ".flow .demos" }, SCREENS = ["[data-verdict]", ".hq"];
       await round(context);
       await page.locator('main [data-pair="a"]').click();
       for (let i = 0; i < 3; i++) { await page.waitForSelector(RECORD, { timeout: 40_000 }); await sleep(900); await page.click(RECORD); await page.waitForSelector(STOP, { timeout: 40_000 }); await sleep(3300); await page.click(STOP); }
-      await page.waitForSelector("[data-verdict]", { timeout: 40_000 }); await page.waitForSelector(KEY, { timeout: 40_000 }); await sleep(1500);
-      await film(page, HIM, SCREENS); await page.click(KEY); await stayed(page, "[data-verdict]", "him");
+      await page.waitForSelector("[data-verdict]", { timeout: 40_000 });
       await page.waitForSelector(NEXT, { timeout: 40_000 }); await sleep(1500);
-      await film(page, HIM, SCREENS); await page.click(NEXT); await stayed(page, "[data-notes]", "him");
+      await film(page, HIM, SCREENS); await page.click(NEXT); await stayed(page, "[data-verdict]", "him");
     },
   },
   first: {
@@ -373,7 +410,8 @@ async function one(name, [w, h], theme) {
   const lesson = async () => { const q = new URL(page.url()).searchParams; return `lesson:${q.get("lesson")}:${q.get("q")}`; };
   await context.route("**/api/analyze", async (r) => {
     await sleep(400);
-    const body = { ...F.analyzeBody, repId: "rep-live" }, m = body.metrics;
+    /* one that wins something has a page about its record: here the badge for 800 */
+    const body = { ...F.analyzeBody, repId: "rep-live", ...(c.wins ? { ethosIndex: 905 } : null) }, m = body.metrics;
     if (!sent) { sent = true; F.repsMode.rows = [...F.repsMode.rows, { ...F.reps.at(-1), id: "rep-live", client_id: null, lesson_id: await lesson(), created_at: new Date().toISOString(), duration_s: m.durationS, transcript: body.transcript, filler_count: m.fillerCount, fillers: m.fillers, pauses: m.pauses, stars: m.stars, ethos_index: body.ethosIndex, scorable: true, voice: null }]; }
     await r.fulfill(F.json(body));
   });

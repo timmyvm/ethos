@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { INTERVIEW, ROOM_COPY, ruleOf, saysNow, TURN, type RoomBeat, type RoomScript } from "./room-script";
+import { INTERVIEW, keptHim, ROOM_COPY, ruleOf, saysNow, TURN, type RoomBeat, type RoomScript } from "./room-script";
 import { POP, popTone } from "./room-sound";
 import { rms } from "./room-media";
 
@@ -35,8 +35,8 @@ describe("the interview, as Timothy wrote it", () => {
     expect(INTERVIEW.verdict).toEqual({ alright: "That was alright.", horrible: "That was horrible." });
     /* Timothy's line, then the guide's (#501): what Ethos is for. */
     expect(INTERVIEW.after).toEqual(["What if that was real?", "Let’s get you ready for it."]);
-    /* Nothing was said, so there was nothing to be horrible. */
-    expect(INTERVIEW.silent).toBe("You didn’t say a word.");
+    /* It was a joke about freezing, and somebody who freezes was told it. */
+    expect(INTERVIEW.froze).toBe("Everybody freezes on this one. Open with a question.");
   });
 
   it("opens on one press, and says what becomes of what you say in there", () => {
@@ -116,7 +116,7 @@ describe("any script", () => {
         s.name,
         ...s.beats.flatMap((b) => (b.kind === "line" ? [b.text, ...(b.more ?? []), ...(b.silence ? [b.silence.text] : [])] : [])),
         ...Object.values(s.verdict),
-        s.silent,
+        s.froze,
         ...s.after,
         ...Object.values(ROOM_COPY),
       ];
@@ -134,6 +134,25 @@ describe("any script", () => {
     expect(ruleOf({ ...first, rule: { capMs: 12_000 } })).toEqual({ ...TURN, capMs: 12_000 });
     expect(TURN.silenceMs).toBe(2500);
     expect(TURN.capMs).toBe(25_000);
+  });
+});
+
+/* He says the same whatever they do, so this is what shows that somebody was listening. */
+describe("the one thing that was measured in there", () => {
+  it("is how long they kept him, and how much of that was quiet", () => {
+    expect(keptHim({ kept: 41_200, quiet: 6_100 })).toBe("You kept him 0:41. 0:06 of it was silence.");
+    expect(keptHim({ kept: 72_000, quiet: 300 })).toBe("You kept him 1:12. None of it was silence.");
+    expect(keptHim({ kept: 20_000, quiet: 20_000 })).toBe("You kept him 0:20. All of it was silence.");
+  });
+  it("is not said of nothing", () => {
+    expect(keptHim({ kept: 400, quiet: 400 })).toBeNull();
+  });
+  it("is said by the page and kept nowhere, and whoever froze is sent back in and not on to the next thing", () => {
+    const room = readFileSync("components/room/Room.tsx", "utf8");
+    expect(room).toMatch(/const times = roomTimes\(traces\), fact = keptHim\(times\), froze = times\.froze;/);
+    expect(room).toMatch(/const lines = froze \? \[script\.froze\] : \[script\.verdict\[roomVerdict\(traces\)\], \.\.\.script\.after\];/);
+    expect(room).toMatch(/<Key ref=\{onKey\}[^\n]*onClick=\{demos\.froze \? enter : talk\}>\{demos\.froze \? ROOM_COPY\.again : ROOM_COPY\.talk\}<\/Key>/);
+    for (const f of ["components/room/Room.tsx", "lib/room-verdict.ts", "lib/room-script.ts"]) expect(readFileSync(f, "utf8"), f).not.toMatch(/localStorage|sessionStorage|indexedDB|phoneStore|tabStore|fetch\(/);
   });
 });
 
@@ -205,7 +224,9 @@ describe("what the room hears", () => {
   it("leads on: the key under him is the next recording, and it is up from his first word", () => {
     const room = readFileSync("components/room/Room.tsx", "utf8");
     const keys = room.slice(room.indexOf('data-room-ending=""'));
-    expect(keys).toMatch(/leave\(todayHrefHere\(\)\); \}\}>\{ROOM_COPY\.talk\}<\/Key>\s*<Key tone="quiet"[^>]*onClick=\{enter\}>\{ROOM_COPY\.again\}<\/Key>/);
+    expect(room).toMatch(/const talk = \(\) => \{ setOn\(true\); leave\(todayHrefHere\(\)\); \};/);
+    /* and under it the same scene, on a small key: it is a way further in, and grey words are only ever a way out */
+    expect(keys).toMatch(/<Under><Key tone="plain" size="s"[^>]*onClick=\{demos\.froze \? talk : enter\}>/);
     expect(ROOM_COPY.talk).toBe("Talk for a minute");
     const says = room.slice(room.indexOf("for (let k = 0; k < lines.length; k++)"), room.indexOf("const enter = "));
     expect(says.indexOf("setReady(true)")).toBeLessThan(says.indexOf("stepFor(n)"));

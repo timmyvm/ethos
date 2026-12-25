@@ -18,10 +18,18 @@ export const REACH = 3.9;
 
 /** The colours a groove is cut in, as the big record has them (components/record/record.css), whatever the theme: vinyl is the same in the dark. lib/groove.test.ts holds the two together. */
 export const CUT: Record<Hue, string> = { pink: "#ff4d90", blue: "#4b86ff", amber: "#ffb02e", teal: "#19c2cf", violet: "#a672ff", cream: "#f3dcc3", gold: "#ffd84a" };
-/** Every record is pressed in a colour of its own (Disc.tsx): the vinyl, and the grooves nobody has cut yet. */
-export const PRESSED: readonly (readonly [vinyl: string, ghost: string])[] = [["#2a2523", "#403937"], ["#18294f", "#2b3f6c"], ["#12352c", "#244f42"], ["#3a1d4a", "#533265"], ["#4a1826", "#682c3c"], ["#0d3341", "#214d5e"], ["#2c2a5c", "#444179"], ["#3c2d18", "#57452b"]];
+/**
+ * Every record is pressed in a colour of its own (Disc.tsx): the vinyl, and the grooves nobody has
+ * cut yet. None of them is a dark blue: that one is Midnight vinyl, and only the Shop has it.
+ */
+export const PRESSED: readonly (readonly [vinyl: string, ghost: string])[] = [["#2a2523", "#403937"], ["#12352c", "#244f42"], ["#3a1d4a", "#533265"], ["#4a1826", "#682c3c"], ["#0d3341", "#214d5e"], ["#3c2d18", "#57452b"]];
+/**
+ * The same as css, which is how a disc on a page has it: what they put on in the Shop, where the
+ * page carries it (`--vinyl`, and `--ghost` for the grooves nobody has cut), and otherwise its own.
+ */
+const WORN = PRESSED.map(([vinyl, ghost]) => [`var(--vinyl, ${vinyl})`, `var(--ghost, ${ghost})`] as const);
 /** The colours of the record that somebody's `n`th recording is on, counting from nought. */
-export const pressedFor = (n: number) => PRESSED[Math.floor(Math.max(0, n) / PER_RECORD) % PRESSED.length];
+export const pressedFor = (n: number) => WORN[Math.floor(Math.max(0, n) / PER_RECORD) % WORN.length];
 
 export interface SmallGroove {
   /** a bar for everywhere they were talking */

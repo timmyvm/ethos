@@ -57,7 +57,7 @@ export const DASH = "—";
 const LEAD: Record<string, SinceKey> = { fillers: "fillers", wpm: "wpm", pause: "pause" };
 
 const LABEL: Record<SinceKey, string> = {
-  ethos: "Ethos",
+  ethos: "Your score",
   fillers: FILLERS_A_MINUTE,
   wpm: WORDS_A_MINUTE,
   pause: PAUSES_BETWEEN,
@@ -117,8 +117,8 @@ function row(key: SinceKey, from: number | null, to: number | null, places: numb
 /**
  * All of it, or null under two measured recordings. `lead` is the
  * introduction's focus metric: its row goes first. With no lead, or one
- * there is no row for, the Ethos row leads where both recordings have
- * an Ethos number, and the filler rate where they do not.
+ * there is no row for, the score's row leads where both recordings have
+ * a score, and the filler rate where they do not.
  */
 export function sinceDayOneCard(reps: RepRow[], lead?: string | null, total?: number): SinceCard | null {
   const ends = sinceDayOne(reps);
@@ -197,7 +197,7 @@ export function sinceShows(card: SinceCard | null): card is SinceCard {
  * that went the other way is plain for the eye, and as plain here.
  */
 export function sinceName(r: SinceRow, days: number): string {
-  const said = (s: string) => (s === DASH ? "no number" : s);
+  const said = (s: string) => (s === DASH ? "not counted" : s);
   const verdict = r.better === true ? ", better" : "";
   if (r.went === "up") return `${r.label}: ${r.a} on day 1, up to ${r.b} on day ${days}${verdict}`;
   if (r.went === "down") return `${r.label}: ${r.a} on day 1, down to ${r.b} on day ${days}${verdict}`;
@@ -214,7 +214,7 @@ export function boardLine(days: number): string {
 /** Its line: where they are, and where they would be. */
 export function saveWallLine(days: number): string {
   const one = Math.floor(days) <= 1;
-  return `${one ? "It’s" : "They’re"} only in this browser, with every number behind ${one ? "it" : "them"}. With an account they open wherever you sign in.`;
+  return `${one ? "It’s" : "They’re"} only in this browser, with every recording behind ${one ? "it" : "them"}. With an account they open wherever you sign in.`;
 }
 
 /* ------------------------------------------------------------------ */

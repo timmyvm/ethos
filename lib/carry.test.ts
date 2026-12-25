@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { crossOff, crossTo, isCrossing, partners, poseWas, runsOf, within, wordsIn, type Box } from "@/components/press/carry";
+import { crossOff, crossTo, isComing, isCrossing, leaveAt, partners, poseWas, sameLines, within, wordsIn, type Box } from "@/components/press/carry";
 
 /*
  * Today, the recorder and the record are the same few things in other places
@@ -21,16 +21,51 @@ describe("the words of the topic, on their way between two sizes", () => {
     for (const { word, at } of wordsIn(said)) expect(said.slice(at, at + word.length)).toBe(word);
   });
 
-  it("keep together while they stay side by side, so no two are ever over each other", () => {
-    /* two lines on Today, three on the recorder: "completely wrong in public" goes where there is room for it */
-    const today = [at(16, 100, 20), at(40, 100, 50), at(94, 100, 90), at(16, 126, 60), at(80, 126, 20), at(104, 126, 60)];
-    const recorder = [at(16, 90, 26, 34), at(48, 90, 66, 34), at(16, 124, 120, 34), at(16, 158, 80, 34), at(102, 158, 26, 34), at(134, 158, 80, 34)];
-    expect(runsOf(today, recorder)).toEqual([{ first: 0, last: 1, was: 0, is: 0 }, { first: 2, last: 2, was: 0, is: 1 }, { first: 3, last: 5, was: 1, is: 2 }]);
-    /* and back, the same runs the other way about */
-    expect(runsOf(recorder, today).map(({ first, last }) => [first, last])).toEqual([[0, 1], [2, 2], [3, 5]]);
-    /* on the same lines they are a line at a time */
-    expect(runsOf(today, today)).toHaveLength(2);
-    expect(runsOf([at(0, 0, 10)], [at(5, 5, 20)])).toEqual([{ first: 0, last: 0, was: 0, is: 0 }]);
+  /* "to" landed on "remember" and "what" on "you" for a fifth of a second, on three topics of five (25 Dec) */
+  it("go as one block where every line ends at the same word, and only there", () => {
+    const today = [at(16, 100, 20), at(40, 100, 50), at(94, 100, 90), at(16, 126, 60), at(80, 126, 20)];
+    const bigger = [at(16, 90, 26, 34), at(48, 90, 66, 34), at(118, 90, 116, 34), at(16, 124, 80, 34), at(102, 124, 26, 34)];
+    const elsewhere = [at(16, 90, 26, 34), at(48, 90, 66, 34), at(16, 124, 116, 34), at(138, 124, 80, 34), at(16, 158, 26, 34)];
+    expect(sameLines(today, bigger)).toBe(true);
+    expect(sameLines(today, elsewhere)).toBe(false);
+    expect(sameLines(elsewhere, today)).toBe(false);
+    /* another topic, or none */
+    expect(sameLines(today, today.slice(1))).toBe(false);
+    expect(sameLines([], [])).toBe(false);
+  });
+  it("and are never set again on the way: nothing takes the sentence apart", () => {
+    const carry = read("components/press/carry.ts");
+    expect(carry).toMatch(/if \(topic\[0\] && topic\[1\]\) moveTitle\(topic\[1\], said\[0\], said\[1\]\);/);
+    expect(carry).not.toMatch(/replaceChildren|createElement\("span"\);\s*span\.textContent/);
+  });
+});
+
+/* A game's card is the cover of the room it is played in (components/press/PictureKey.tsx, components/rep/Room.tsx). */
+describe("the cover of a card", () => {
+  let now = 0;
+  const card = { getBoundingClientRect: () => at(16, 400, 84, 84) } as unknown as Element;
+  beforeEach(() => {
+    now = 0;
+    vi.stubGlobal("performance", { now: () => now });
+    vi.stubGlobal("window", { matchMedia: () => ({ matches: false }), scrollY: 120 });
+    vi.stubGlobal("document", { documentElement: { dataset: {} }, querySelector: () => null });
+    crossOff();
+  });
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("goes to whatever page the press opens, and never to a tab", () => {
+    expect(isCrossing("/rep")).toBe(false);
+    leaveAt("cover", card);
+    for (const page of ["/rep", "/hostile", "/interview"]) expect(isCrossing(page), page).toBe(true);
+    for (const tab of ["/", "/games", "/history", "/you"]) expect(isCrossing(tab), tab).toBe(false);
+  });
+  it("is forgotten when they go somewhere else, or when the page took eight seconds", () => {
+    leaveAt("cover", card);
+    now = 8100;
+    expect(isCrossing("/rep")).toBe(false);
+    leaveAt("cover", card);
+    crossOff();
+    expect(isComing("cover")).toBe(false);
   });
 });
 

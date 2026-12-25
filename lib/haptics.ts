@@ -66,6 +66,7 @@
  * | primary         | the screen's filled tap (Record, Continue, Next, Start)       | heavy                                                              | 30                                 | 0    |
  * | toggle          | Settings' switches, the Shop's wear                           | medium                                                             | 20                                 | 0    |
  * | select          | a segmented control, a tab bar tap, an answer chosen          | medium                                                             | 20                                 | 0    |
+ * | shut            | pressed, and it cannot be opened: the small no                | medium, medium at 80                                               | 20, 50, 20                         | 0    |
  * | sheetOpen       | a sheet rising under the tap that asked for it                | medium                                                             | 20                                 | 0    |
  * | sheetSnap       | a sheet let go after a drag, or closed from its scrim         | medium                                                             | 20                                 | 0    |
  * | swipeLand       | a tab swipe landing on its neighbour                          | medium                                                             | 20                                 | 0    |
@@ -209,6 +210,7 @@ export const MOMENTS = {
   primary: { native: at0("heavy"), vibrate: 30, safari: "tick", rank: 0 },
   toggle: { native: at0("medium"), vibrate: 20, safari: "tick", rank: 0 },
   select: { native: at0("medium"), vibrate: 20, safari: "tick", rank: 0 },
+  shut: { native: [medium(0), medium(80)], vibrate: [20, 50, 20], safari: "none", rank: 0 },
   sheetOpen: { native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
   sheetSnap: { native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
   swipeLand: { native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },

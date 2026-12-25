@@ -29,7 +29,7 @@
  *   held          a stream held open: the wait stays and nothing fails
  *   lost          the mic goes at 0:05: the wait says so, and so does the score
  *   count-2, count-0, count-premium, count-first
- *                 what is left of the day's numbers: said where this one will get none,
+ *                 what is left of the day's scores: said where this one will get none,
  *                 and to nobody else
  *   stay          the cross half way through: the recording waits, its clock with
  *                 it, and Keep talking goes on from the same second
@@ -45,7 +45,9 @@
  *                 only then lets it go; over-early goes at once
  *   round         a round's clock runs on under the sheet, on the sheet as well
  *   double        a double tap on Record records
- *   think         refused after think time, pressing again asks for the mic again
+ *   think         somebody who asked for half a minute first: the microphone records all the
+ *                 same, "Think first" is a key of its own and starts nothing, the cross puts it
+ *                 away, and refused from there, pressing again asks for the mic again
  *   reload        the page goes from under the wait: it opens on that wait again, and
  *                 lands as one recording, sent under one key
  *   behind        one from before lands behind the ready recorder, and was the last with a
@@ -69,7 +71,7 @@ import * as F from "./look-fixtures.mjs";
 if (/speakethos\.com/.test(BASE)) throw new Error("never production");
 const OUT = process.env.OUT ? process.env.OUT.replace(/\/?$/, "/") : null;
 if (OUT) mkdirSync(OUT, { recursive: true });
-const ALL = ["short", "offline", "lapsed", "500", "503", "429-day", "429-hour", "401", "consent", "guest-full", "413-guest", "unheard", "413", "400", "idb-blocked", "idb-stall", "held", "lost", "count-2", "count-0", "count-premium", "count-first", "stay", "leave", "leave-early", "mic-late", "away", "away-early", "over", "over-early", "round", "double", "think", "reload", "behind", "back"];
+const ALL = ["short", "offline", "lapsed", "500", "503", "429-day", "429-hour", "401", "consent", "guest-full", "413-guest", "unheard", "413", "400", "idb-blocked", "idb-stall", "held", "lost", "count-2", "count-0", "count-premium", "count-first", "stay", "leave", "leave-early", "mic-late", "away", "away-early", "over", "over-early", "over-twice", "round", "double", "think", "reload", "behind", "back"];
 const LEGS = process.env.ONLY ? process.env.ONLY.split(",") : ALL;
 const THEMES = (process.env.THEMES ?? "light").split(",");
 const RETIRED = /didn't score|Score it again|back tomorrow|about \d+ hours|60 to 90 seconds|No speech heard|the floor/i;
@@ -328,7 +330,7 @@ const LEG = {
     return it;
   },
   async "count-2"(at, theme) { return count(at, theme, 1, null); },
-  async "count-0"(at, theme) { return count(at, theme, 3, "This one gets stars, not a number. Numbers are back at midnight."); },
+  async "count-0"(at, theme) { return count(at, theme, 3, "This one gets stars, not a score. Scores are back at midnight."); },
   async "count-premium"(at, theme) {
     const it = await start(theme, { set: used(3), init: (c) => c.route("http://supabase.local/rest/v1/profiles**", (r) => r.request().method() === "GET" ? r.fulfill(F.json(/object/.test(r.request().headers().accept ?? "") ? { ...F.profile, premium: true } : [{ ...F.profile, premium: true }])) : r.fallback()) });
     const r = await read(it.page);
@@ -429,8 +431,8 @@ const LEG = {
     const ask = async () => { await page.click('main [data-under="over"]'); await page.waitForSelector("[data-look=leave]", { timeout: 5000 }); await sleep(500); };
     await ask();
     const r = await sheet(page);
-    ok(`${at}: it asks, and says what goes`, r.title === "Start over?" && /^Your 0:1[12] goes\.$/.test(r.line) && r.keys.join() === "Start over,Keep talking", JSON.stringify(r));
-    ok(`${at}: the key that lets it go is the red one`, r.red === "Start over", r.red);
+    ok(`${at}: it asks, and says what goes`, r.title === "Start over?" && /^Your 0:1[12] goes\.$/.test(r.line) && r.keys.join() === "Keep talking,Start over", JSON.stringify(r));
+    ok(`${at}: the orange key keeps them talking, and what lets it go is red words under it`, r.go === "Keep talking" && r.red === "Start over", JSON.stringify(r));
     await sleep(2500);
     ok(`${at}: the clock waits while it asks`, (await sheet(page)).behind === r.behind);
     await page.locator("[data-look=leave] .key", { hasText: "Keep talking" }).click(); await sleep(1600);
@@ -442,6 +444,17 @@ const LEG = {
     ok(`${at}: Start over is the recorder again, with nothing on it`, back.record?.kind === "start" && (await page.locator("[data-look=leave]").count()) === 0 && (await clockOf(page)) === 0 && (await page.locator("main .line > i[data-up]").count()) === 0, JSON.stringify(back.record));
     const hears = await page.evaluate(() => window.__hears());
     ok(`${at}: the mic is shut, nothing was sent and nothing is kept`, hears.live === 0 && hears.recording === 0 && wire.sends === 0 && (await keptOnPhone(page)).length === 0, JSON.stringify(hears));
+    return it;
+  },
+  /* the red words that let it go come up near enough where Start over was pressed: a thumb that comes down twice has asked once */
+  async "over-twice"(at, theme) {
+    const it = await start(theme); const { page, wire } = it;
+    await page.click(RECORD); await page.waitForSelector(STOP, { timeout: 15000 }); await sleep(11_000);
+    const b = await page.locator('main [data-under="over"]').boundingBox(), [x, y] = [b.x + b.width / 2, b.y + b.height / 2];
+    await page.touchscreen.tap(x, y); await sleep(260); await page.touchscreen.tap(x, y); await sleep(1200);
+    const hears = await page.evaluate(() => window.__hears()), up = await page.locator("[data-look=leave]").count();
+    ok(`${at}: the recording is still there, whether the sheet is up or has been put away`, (await page.locator(STOP).count()) === 1 && hears.live === 1 && (await clockOf(page)) >= 11, `${up} sheet, ${JSON.stringify(hears)}, ${await clockOf(page)}`);
+    ok(`${at}: and nothing was sent`, wire.sends === 0, `${wire.sends} sends`);
     return it;
   },
   async "over-early"(at, theme) {
@@ -461,7 +474,7 @@ const LEG = {
     await sleep(4000);
     const is = await sheet(page); const s = (t) => t.split(":").reduce((m, x) => m * 60 + Number(x), 0);
     ok(`${at}: its clock runs on under the sheet`, s(is.behind) >= s(was.behind) + 3, `${was.behind} then ${is.behind}`);
-    ok(`${at}: a round that is left goes, and its key is red`, is.line === "A round only counts when you finish it, so this one goes." && is.red === "Leave", JSON.stringify(is));
+    ok(`${at}: a round that is left goes, and it is red words that say so`, is.line === "A round only counts when you finish it, so this one goes." && is.go === "Keep talking" && is.red === "Leave", JSON.stringify(is));
     await page.locator("[data-look=leave] .key", { hasText: "Keep talking" }).click(); await sleep(900);
     ok(`${at}: Keep talking has not wound it back`, (await clockOf(page)) >= s(is.behind), `${await clockOf(page)}`);
     return it;
@@ -478,9 +491,18 @@ const LEG = {
   },
   async think(at, theme) {
     const it = await start(theme, { init: (c) => c.addInitScript(() => { const p = JSON.parse(localStorage.getItem("ethos.prefs") ?? "{}"); localStorage.setItem("ethos.prefs", JSON.stringify({ ...p, frameStep: true })); }) }); const { page } = it;
-    await page.evaluate(() => { window.__mic.no = true; });
-    await page.click(RECORD); await page.waitForSelector("main [data-ready]"); await sleep(600);
-    await page.click("main [data-ready]"); await page.waitForSelector("main [data-mic-blocked]", { timeout: 10000 }); await sleep(500);
+    const FIRST = 'main [data-under="think"]', thinks = () => page.locator("main [data-thinking]").count(), asked = () => page.evaluate(() => window.__mic.asked);
+    ok(`${at}: there is a small key under the microphone for it`, (await page.locator(FIRST).innerText()) === "Think first");
+    await page.click(FIRST); await sleep(1400);
+    ok(`${at}: it starts the half minute and nothing else, and the microphone is where it was`, (await thinks()) === 1 && (await asked()) === 0 && (await page.locator(RECORD).count()) === 1, `${await asked()} asked`);
+    await page.click(".flow-bar button"); await sleep(500);
+    ok(`${at}: the cross puts it away, and it is the topic again`, (await thinks()) === 0 && (await page.locator(FIRST).count()) === 1 && new URL(page.url()).pathname === "/rep");
+    await page.click(RECORD);
+    ok(`${at}: and the microphone records, whatever they have asked for`, await page.waitForSelector(STOP, { timeout: 15000 }).then(() => true, () => false));
+    await sleep(2500); await page.click('main [data-under="over"]'); await page.waitForSelector(FIRST, { timeout: 5000 }); await sleep(400);
+    await page.evaluate(() => { window.__mic.no = true; window.__mic.asked = 0; });
+    await page.click(FIRST); await sleep(700);
+    await page.click(RECORD); await page.waitForSelector("main [data-mic-blocked]", { timeout: 10000 }); await sleep(500);
     const again = page.locator("main [data-mic-again]");
     ok(`${at}: refused, it is what to do about the mic, and a key that asks again`, (await again.innerText()) === "Try again", await again.innerText().catch(() => ""));
     await page.evaluate(() => { window.__mic.no = false; });
@@ -506,7 +528,7 @@ const LEG = {
   },
   async behind(at, theme) {
     const it = await start(theme, { set: used(2), answer: json(200, { ...F.analyzeBody, repId: "rep-live", judged: { ran: true, unlimited: false, remaining: 0, capped: false, counted: true } }) }); const { page, wire } = it;
-    ok(`${at}: there is a number left for this one, and nothing is said`, (await read(page)).spent === null, (await read(page)).spent);
+    ok(`${at}: there is a score left for this one, and nothing is said`, (await read(page)).spent === null, (await read(page)).spent);
     await page.evaluate(async () => {
       const db = await new Promise((res, rej) => { const r = indexedDB.open("ethos-outbox", 1); r.onupgradeneeded = () => r.result.createObjectStore("reps", { keyPath: "id" }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
       const t = Date.now() - 60_000;
@@ -515,7 +537,7 @@ const LEG = {
     });
     for (let i = 0; i < 40 && !(await read(page)).spent; i++) await sleep(250);
     const r = await read(page);
-    ok(`${at}: and once it has landed there is none, and it says so`, wire.sends === 1 && /^This one gets stars, not a number\./.test(r.spent ?? ""), `${wire.sends} sends, ${r.spent}`);
+    ok(`${at}: and once it has landed there is none, and it says so`, wire.sends === 1 && /^This one gets stars, not a score\./.test(r.spent ?? ""), `${wire.sends} sends, ${r.spent}`);
     return it;
   },
   async back(at, theme) {
@@ -533,7 +555,7 @@ const LEG = {
   },
 };
 /** What the sheet over a recording says, and what is behind it. */
-const sheet = (page) => page.evaluate(() => { const el = document.querySelector("[data-look=leave]"); return { title: el.querySelector("h2").textContent, line: el.querySelector("p:not(.sr-only)").textContent, keys: [...el.querySelectorAll(".key")].map((k) => k.textContent), red: el.querySelector('.key[data-tone="bad"]')?.textContent ?? null, behind: document.querySelector("main [data-clock]").textContent }; });
+const sheet = (page) => page.evaluate(() => { const el = document.querySelector("[data-look=leave]"); return { title: el.querySelector("h2").textContent, line: el.querySelector("p:not(.sr-only)").textContent, keys: [...el.querySelectorAll(".key")].map((k) => k.textContent), go: el.querySelector('.key[data-tone="go"]')?.textContent ?? null, red: el.querySelector(".key[data-danger]")?.textContent ?? null, behind: document.querySelector("main [data-clock]").textContent }; });
 const clockOf = (page) => page.evaluate(() => (document.querySelector("main [data-clock]")?.textContent ?? "").split(":").reduce((m, x) => m * 60 + Number(x), 0));
 /** What was left part way and put by (lib/kept-take.ts). */
 const keptOnPhone = (page) => page.evaluate(() => new Promise((res) => {
@@ -562,8 +584,8 @@ async function half(at, theme, ms, line, how) {
   await page.click('main button[aria-label="Leave"]');
   await page.waitForSelector("[data-look=leave]", { timeout: 5000 }); await sleep(500);
   const r = await sheet(page);
-  /* the key does it, and the quiet words go back, as wherever something is asked twice (components/ui/Confirm.tsx) */
-  ok(`${at}: Leave without this one?`, /^Leave (?:without )?this one\?$/.test(r.title) && r.keys.join() === "Leave,Keep talking", JSON.stringify(r));
+  /* they are in the middle of a sentence and press by reflex, so here the key goes on and the red words under it leave (components/rep/LeaveSheet.tsx) */
+  ok(`${at}: Leave without this one?`, /^Leave (?:without )?this one\?$/.test(r.title) && r.keys.join() === "Keep talking,Leave" && r.go === "Keep talking" && r.red === "Leave", JSON.stringify(r));
   ok(`${at}: what will happen to it`, line instanceof RegExp ? line.test(r.line) : r.line === line, r.line);
   return [it, r];
 }

@@ -1,8 +1,8 @@
 /**
  * What Today says once and then leaves alone: that the day is lit (components/record/Disc.tsx),
- * and that there is a new boss. He has the row under the record (lib/home.ts ROW_ORDER) from the
- * first time they open Today in his week, whichever day that is, until they have met him, and
- * after that the row goes back to being the door to the lessons.
+ * and that there is a new boss. He has the row under the record (lib/home.ts ROW_ORDER) on the
+ * first day they open Today in his week, whichever that is, and on every other day it is the
+ * lessons'.
  *
  * Kept on this phone: the last day it said anything, and what. One that will not store it says it
  * again, which costs nothing.
@@ -12,8 +12,8 @@ import { weekStart } from "./level";
 import { phoneStore } from "./store";
 
 export const ONCE_KEY = "ethos.today.once";
-/** What is said once. `week`: it is the first they have opened Today in this week. */
-type Once = "lit" | "boss" | "week";
+/** What is said once. `week`: it is the first day they have opened Today in this week. */
+type Once = "lit" | "week";
 
 function kept(): { day: string; said: string[] } | null {
   try {
@@ -33,9 +33,8 @@ export function sayToday(what: Once, now: Date): void {
   phoneStore.setItem(ONCE_KEY, JSON.stringify({ day: localDay(now), said: [...said, what] }));
 }
 
-/** Whether this week's boss is still to be met: Today has said nothing since the Monday he came, or it has only been today, and not him. */
+/** Whether this is the first day of theirs in this boss's week: Today has said nothing since the Monday he came, or only today. */
 export function bossIsNew(now: Date): boolean {
   const p = kept();
-  if (p?.day === localDay(now)) return p.said.includes("week") && !p.said.includes("boss");
-  return !p || p.day < localDay(weekStart(now));
+  return p?.day === localDay(now) ? p.said.includes("week") : !p || p.day < localDay(weekStart(now));
 }

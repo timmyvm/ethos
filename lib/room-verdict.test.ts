@@ -4,6 +4,7 @@ import {
   createVoiceGate,
   noiseFloor,
   readTurn,
+  roomTimes,
   roomVerdict,
   VERDICT,
   voiceThreshold,
@@ -93,6 +94,26 @@ describe("the verdict", () => {
   it("is alright in a noisy room too: voice is measured against the room", () => {
     const loud = (seed: number) => trace([{ ms: 900, noise: 0.015 }, { ms: 7000, voice: 0.2, noise: 0.015 }, { ms: 2500, noise: 0.015 }], seed);
     expect(roomVerdict([loud(4), loud(5)])).toBe("alright");
+  });
+
+  it("knows how long they kept him and how much of it was quiet, and not what he waited after their last word", () => {
+    const t = roomTimes([steady(1), steady(2)]);
+    expect(t.froze).toBe(false);
+    expect(t.kept).toBeGreaterThan(t.quiet * 3);
+    /* the two and a half seconds that end a turn are his */
+    const none = trace([{ ms: 5000 }]);
+    expect(roomTimes([none, none])).toMatchObject({ froze: true });
+    expect(roomTimes([none]).quiet).toBe(roomTimes([none]).kept);
+    const spoke = trace([{ ms: 1000 }, { ms: 7000, voice: SPEECH }, { ms: 2500 }]);
+    expect(roomTimes([spoke]).kept).toBeLessThan(8300);
+    expect(roomTimes([spoke]).quiet).toBeGreaterThan(700);
+  });
+  it("calls it freezing where hardly anything was said, and never horrible", () => {
+    const short = (seed: number) => trace([{ ms: 600 }, { ms: 2200, voice: SPEECH }, { ms: 2500 }], seed);
+    expect(roomTimes([short(1), short(2)]).froze).toBe(true);
+    /* plenty was said, and one of them late: that one he may joke about */
+    const late = trace([{ ms: VERDICT.maxStartMs + 1500 }, { ms: 7000, voice: SPEECH }, { ms: 2500 }]);
+    expect(roomTimes([steady(3), late]).froze).toBe(false);
   });
 
   it("is horrible for silence", () => {

@@ -17,12 +17,12 @@ export function Mini({ size = 40, rings, lit, next = false, own = false }: { siz
   const dots = (r: number) => (2 * Math.PI * r) / Math.round((2 * Math.PI * r) / 4.1);
   return (
     <svg viewBox="0 0 44 44" width={size} height={size} fill="none" style={{ flex: "none", display: "block" }} aria-hidden="true">
-      <circle cx="22" cy="22" r="21.6" fill="#2a2523" />
+      <circle cx="22" cy="22" r="21.6" fill="var(--vinyl, #2a2523)" />
       {Array.from({ length: rings }, (_, i) => {
         const r = first - i * step;
         return i === waits
           ? <circle key={i} cx="22" cy="22" r={r} stroke="var(--cut)" strokeWidth="2.1" strokeLinecap="round" strokeDasharray={`0.01 ${(dots(r) - 0.01).toFixed(3)}`} />
-          : <circle key={i} cx="22" cy="22" r={r} stroke={lit(i) ? "var(--cut)" : "#4b433f"} strokeWidth={lit(i) ? wide : wide / 2.2} />;
+          : <circle key={i} cx="22" cy="22" r={r} stroke={lit(i) ? "var(--cut)" : "var(--ghost, #4b433f)"} strokeWidth={lit(i) ? wide : wide / 2.2} />;
       })}
       <circle cx="22" cy="22" r="5.5" fill="var(--paper)" stroke={own ? "var(--cut)" : undefined} strokeWidth="1.4" />
     </svg>

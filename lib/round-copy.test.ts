@@ -323,7 +323,7 @@ describe("Tomorrow names the ladder (M5)", () => {
 
   it("a level opening is the closing moment, with its condition", () => {
     const v = ladderView(QA, state({ open: 2 }), state({ open: 3, of: 3, counted: 0 }), true);
-    expect(v.moment).toEqual({ headline: "Level 3 is open", detail: "Demos cuts in twice." });
+    expect(v.moment).toEqual({ headline: "Level 3 is open", detail: "I cut in twice." });
     const r = ladderView(RUSH, state(), state({ open: 2, counted: 0 }), true);
     expect(r.moment?.detail).toBe("30 seconds.");
     expect(r.line).toBe("0 of 2 counted. Two on two different days open level 3.");

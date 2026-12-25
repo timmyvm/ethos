@@ -4,7 +4,9 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { FlowBar } from "@/components/press/Flow";
+import { Choices } from "@/components/press/Choices";
 import { Key, KeyLink } from "@/components/press/Key";
+import { PictureKey } from "@/components/press/PictureKey";
 import { isSecond } from "@/components/press/second-tap";
 
 /**
@@ -67,8 +69,8 @@ describe("the colours", () => {
         if (t[`${set}-tint`]) expect(ratio(t[`${set}-ink`], t[`${set}-tint`]), `${set}-ink on its tint`).toBeGreaterThanOrEqual(4.5);
       }
       expect(ratio(t["um-ink"], t.um)).toBeGreaterThanOrEqual(4.5);
-      /* what they have chosen: its words stay the page's own, on the orange's tint */
-      for (const word of ["ink", "ink-2"]) expect(ratio(t[word], t["go-tint"]), `${word} on what is chosen`).toBeGreaterThanOrEqual(4.5);
+      /* what can be pressed and is not orange: its words, its second line, and the fact at its right in whatever colour that is */
+      for (const word of ["ink", "ink-2", "good-ink", "bad-ink", "gold-ink", "royal-ink"]) expect(ratio(t[word], t.sleeve), `${word} on paper`).toBeGreaterThanOrEqual(4.5);
     });
     it(`no skill is the green of what went right, ${name}`, () => {
       /* Pace was, to the digit: somebody who talked far too fast had a big green 212 */
@@ -80,9 +82,9 @@ describe("the colours", () => {
       expect(ratio("#ffffff", t.go), "go").toBeGreaterThanOrEqual(3);
     });
   }
-  /* in dark, what somebody had got right was the dullest thing on the line, beside the orange of what they had only said */
+  /* in dark, what somebody had got right was the dullest thing on the line, beside the orange of what they had only said. (The tick on a lesson that is done is grey: done is not better than before, and green is for that.) */
   it("what was won is in the green words have, which is the brighter one in dark", () => {
-    for (const rule of [".say-verdict[data-good] {", ".say-pair > b { color", ".say-word {", ".lesson-tick {"]) expect(blockOf(rule), rule).toContain("var(--good-ink)");
+    for (const rule of [".say-verdict[data-good] {", ".say-pair > b { color", ".say-word {"]) expect(blockOf(rule), rule).toContain("var(--good-ink)");
     expect(code("components/say/Places.tsx")).toContain('tone="var(--good-ink)"');
     expect(code("components/ComparisonCard.tsx")).toMatch(/r\.better \? "var\(--good-ink\)" : "var\(--ink\)"/);
     expect(ratio(DARK["good-ink"], DARK.ground)).toBeGreaterThan(ratio(DARK.go, DARK.ground));
@@ -105,6 +107,28 @@ describe("the colours", () => {
       expect(at, `${f}: ${at}`).toMatch(PRESSED);
     }
     for (const f of SCREENS) expect(code(f), f).not.toMatch(/\b(text|bg|border)-go\b/);
+  });
+  /* "The white card with a grey outline is the first thing I recognised" (a designer from Duolingo, 25 Dec). Timothy asked that nobody could say so. */
+  it("a card and a second key are paper: a face, a lip in its own shade, and no line round it", () => {
+    for (const [part, face, lip] of [['  .key[data-tone="plain"] {', "--face: var(--sleeve)", "--lip: var(--sleeve-lip)"], ["  .choice {\n", "--fill: var(--sleeve)", "--lip: var(--sleeve-lip)"], ["  .segmented-option {", "background: var(--sleeve)", "0 var(--depth) 0 var(--sleeve-lip)"]]) {
+      const rule = blockOf(part);
+      expect(rule, part).toContain(face);
+      expect(rule, part).toContain(lip);
+      expect(rule, part).not.toMatch(/var\(--edge\)|var\(--ground\)/);
+      /* the edge is the face's own colour, but where there is a line to draw */
+      expect(rule, part).toMatch(/border: 2px solid var\(--line, var\(--(face|fill|sleeve)\)\)/);
+    }
+    for (const t of [LIGHT, DARK]) expect(ratio(t["sleeve-lip"], t.sleeve), "the lip is another shade of it").toBeGreaterThan(1.2);
+  });
+  it("on a coloured ground they are that ground's own with a line, and so they are for somebody who asks for more contrast", () => {
+    expect(blockOf(".royal, [data-room] {")).toMatch(/--sleeve: var\(--ground\); --sleeve-lip: var\(--edge\); --sleeve-line: var\(--edge\)/);
+    expect(more.match(/--sleeve-line: var\(--ink-3\);/g), "light and dark").toHaveLength(2);
+    /* and nowhere else is there one */
+    expect(css.match(/--sleeve-line:/g)).toHaveLength(3);
+  });
+  it("what is chosen has one ring of 3 round the same paper", () => {
+    expect(css).toMatch(/\.segmented-option\[aria-checked="true"\], \.pair > \.key\[data-chosen\]\)::before \{ content: ""; position: absolute; inset: -2px; border: 3px solid var\(--line\); border-radius: inherit; pointer-events: none; \}/);
+    expect(blockOf('  .choice[aria-checked="true"], ')).toMatch(/--line: var\(--ink\); \}/);
   });
   it("the orange key's word is never smaller than that allows", () => {
     expect(blockOf("  .key {")).toMatch(/font: 800 19px\/24px/);
@@ -155,7 +179,7 @@ it("on a computer the tabs are a rail down the left, the page has the whole heig
 it("the second half of a double tap is never a press on the page that came", () => {
   const rule = readFileSync(path.join(ROOT, "components/press/second-tap.ts"), "utf8");
   /* a keyboard's click has no detail */
-  expect(rule).toMatch(/e\.detail > 0 && isSecond\(last, before, came\.current\)/);
+  expect(rule).toMatch(/e\.detail > 0 && isSecond\(last, before, came\.current, rose\.current\)/);
   const tap = (at: number, x = 200, y = 700) => ({ x, y, at });
   expect(isSecond(tap(200), tap(0), 60), "as quick as a thumb").toBe(true);
   expect(isSecond(tap(900), tap(0), 800), "pressed for again, just as a slow page came").toBe(true);
@@ -164,6 +188,13 @@ it("the second half of a double tap is never a press on the page that came", () 
   expect(isSecond(tap(200), tap(0), -900), "there all along").toBe(false);
   expect(isSecond(tap(5000), tap(0), 4900), "a swipe there, long after").toBe(false);
   expect(isSecond(tap(100), { x: 0, y: 0, at: -Infinity }, 60), "the first of a visit").toBe(false);
+  /* Continue, twice in a hurry, went clean past the advice (25 Dec): its key was on the page at 200 and came up at 580 */
+  expect(isSecond(tap(650), tap(0), 200, 580), "a key that has only just come up").toBe(true);
+  expect(isSecond(tap(650), tap(400), 200, 580), "the third of three, the second of them on it while it was down").toBe(true);
+  expect(isSecond(tap(960), tap(0), 200, 580), "up long enough to be seen").toBe(false);
+  expect(isSecond(tap(650, 200, 300), tap(0), 200, 580), "somebody quick, on something else").toBe(false);
+  expect(isSecond(tap(4100), tap(3900), 200, 4000), "down until they had done something, and pressed as it comes up").toBe(false);
+  expect(code("components/press/Key.tsx")).toMatch(/useSecondTap\(true, !disabled\)/);
   expect(code("components/press/PressRoot.tsx")).toMatch(/watchTaps\(\)/);
   for (const f of ["components/press/Key.tsx", "components/press/PictureKey.tsx", "components/auth/Way.tsx", "components/Nav.tsx", "components/home/Row.tsx", "components/settings/Rows.tsx", "components/log/LogRow.tsx"]) {
     const src = code(f), name = src.match(/const (\w+) = useSecondTap\(/)?.[1];
@@ -223,8 +254,9 @@ describe("a flow's bar", () => {
     expect(bar).not.toContain("data-under");
     expect(code("components/press/Flow.tsx")).toMatch(/const look = \(\) => setUnder\(body\.scrollTop > 0\);/);
   });
-  it("is over his notes", () => {
-    expect(code("components/hostile/Notes.tsx")).toMatch(/<FlowBar onClose=\{onLeave\} label=\{leaveLabel\} \/>\s*<div data-notes="" className="flow-stands">\s*<Scrolls>/);
+  it("is not over what is already decided: a verdict is a page of a result, and what is on it draws its own rule once something has gone under the top of it", () => {
+    expect(code("components/hostile/Verdict.tsx")).not.toMatch(/<FlowBar/);
+    expect(code("components/hostile/Rows.tsx")).toMatch(/className="flow-stands-words" data-over=\{out\.over/);
   });
 });
 
@@ -262,7 +294,7 @@ describe("the key", () => {
   });
   it("in words only is one colour, wherever it stands", () => {
     /* it was orange in the Shop, grey in the recorder and red on a Leave that lost nothing. A place that has a reason says it: `danger` for something that goes, royal for the door to Premium. */
-    const own = SCREENS.filter((f) => code(f).split("\n").some((line) => /tone="quiet"/.test(line) && /"--on"/.test(line)));
+    const own = SCREENS.filter((f) => code(f).split("\n").some((line) => /tone=(?:"quiet"|\{[^}]*"quiet")/.test(line) && /"--on"/.test(line)));
     expect(own, "the slot under Record takes one from whoever uses it").toEqual(["components/rep/Minute.tsx"]);
     const given = SCREENS.flatMap((f) => [...code(f).matchAll(/<UnderKey[^>]*?\son=("[^"]*"|\{[^}]*\})/g)].map((m) => m[1]));
     expect(given.filter((c) => c !== '"var(--royal-ink)"')).toEqual([]);
@@ -278,6 +310,15 @@ describe("the key", () => {
     const off = html(createElement(Key, { disabled: true }, "Continue"));
     expect(off).toContain('aria-disabled="true"');
     expect(off).not.toMatch(/ disabled(=|>)/);
+  });
+  /* "The card is the only thing on the page that does not answer." (25 Dec) What it does under a finger is scripts/check-press.mjs. */
+  it("that cannot be pressed yet says no when it is, and so does whatever else is shut", () => {
+    const no = / data-no=""/, why = / data-why=""/;
+    for (const key of [createElement(Key, { disabled: true, wants: "Pick one" }, "Continue"), createElement(Key, { disabled: true }, "One moment"), createElement(PictureKey, { title: "Speed rush", line: "Opens on Sunday", shut: true, cover: "#1E2A52" })]) for (const has of [no, why]) expect(html(key)).toMatch(has);
+    /* one that was just pressed, or is at work, or can be pressed, has nothing to say no to */
+    for (const key of [createElement(Key, { disabled: true, "data-held": "" } as object, "Continue"), createElement(Key, { busy: true }, "Save"), createElement(Key, null, "Save"), createElement(PictureKey, { title: "Speed rush", line: "Finish before I’m buried", cover: "#1E2A52" })]) expect(html(key)).not.toMatch(no);
+    expect(html(createElement(Choices, { label: "x", value: [], onPick: () => {}, options: [{ id: "a", label: "a", note: "Opens tomorrow", off: true }, { id: "b", label: "b", note: "b" }] })).match(/data-(no|why)=""/g)).toEqual(['data-no=""', 'data-why=""']);
+    expect(css).toMatch(/\[data-says-no\] \[data-why\], \[data-says-no\]\[data-why\] \{ color: var\(--ink\) !important; transition: none; \}/);
   });
   it("that is working is down, has three dots, and still says its word", () => {
     const busy = html(createElement(Key, { busy: true }, "Save"));

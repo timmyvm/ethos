@@ -114,7 +114,7 @@ describe("every screen that holds the take renders it, and the walk stops it", (
   });
 
   it("Hostile's notes play the turn each one is about, with the app's own key for it", () => {
-    const notes = src("components/hostile/Notes.tsx");
+    const notes = src("components/hostile/Rows.tsx");
     expect(notes).toMatch(/note\.where && source \? <Hear where=\{note\.where\} source=\{source\} \/> : null/);
     expect(notes).toMatch(/const sound = useRecording\(source\.url, m\.until - m\.from, \{ from: m\.from, until: m\.until \}\);/);
     expect(notes).toMatch(/<HearIt sound=\{sound\} label=\{m\.label\} \/>/);

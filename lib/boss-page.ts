@@ -4,15 +4,21 @@
  * the result's own words (lib/result-boss.ts), so it is one fight wherever it is told.
  */
 
+import { DAILY_GRANT } from "./metering";
 import { curly } from "./typeset";
 
 /** What he asks: the order of things, and no clock (#486). */
 export const BOSS_RULE = "Read it. Then say all of it from memory.";
 
-/** What beats him: all of his points, or a number over the last boss's, where there has been one. */
-export const beatsHim = (of: number, last: number | null | undefined): string[] => [`All ${of} beats him.`, ...(typeof last === "number" ? [`So does more than ${last}.`] : [])];
+/** Over the key, before anybody has started: that there is one go, on a plan that has one, because somebody lost theirs thinking there was a spare; and what beats him, which is all of his points, or a score over the last boss's where there has been one. */
+export const beatsHim = (of: number, { last, once }: { last: number | null | undefined; once: boolean }): string[] => [...(once ? ["One go a week."] : []), `All ${of} beats him.`, ...(typeof last === "number" ? [`So does a score over ${last}.`] : [])];
 
-/** Under the verdict, until Monday, a sentence at a time. `covered` is null where nobody could check his points, and then what stands is the number they got (`counts`). */
+/** In its place once the day's scores are had, because nobody can check his points then. It used to be said after they had learnt all of them by heart. He is there until the end of the week, and that is up to them. */
+export const noCheck = (now: Date): string[] => [`You’ve had today’s ${DAILY_GRANT} scores, so I can’t check your points.`, now.getDay() === 0 ? "He goes at midnight." : "He’s here till Sunday."];
+/** and what the key says then: it is a white one, and it is still there */
+export const READ_ANYWAY = "Read it anyway";
+
+/** Under the verdict, until Monday, a sentence at a time. `covered` is null where nobody could check his points, and then what stands is the score they got (`counts`). */
 export const takenLine = ({ title, covered, of, counts = null }: { title: string; covered: number | null; of: number; counts?: number | null }): string[] => [
   `${title}${covered === null ? "" : `, ${covered}\u00a0of\u00a0${of}\u00a0points`}.${counts === null ? "" : ` Your ${counts} counts.`}`,
   "A new one on Monday.",
@@ -21,15 +27,24 @@ export const takenLine = ({ title, covered, of, counts = null }: { title: string
 /** One of his facts as it is read: a number is never left at the end of a line without what it is a number of. */
 export const asRead = (fact: string): string => curly(fact).replace(/(\d) (?=[a-z%])/g, "$1\u00a0");
 
-/** What is left of the week's spins, under the key that spends one. At none, what has more of them, where that can be had. */
-export const spinsSay = (left: number, sells: boolean): string => (left === 0 && sells ? "Premium" : `${left} left`);
+/** Under the two arrows: how many more topics there are to turn to this week. "2 left" was taken for two goes at him. With none it is what has more of them, where that can be had, and otherwise nothing: the arrows are down. */
+export const spinsSay = (left: number, sells: boolean): string => (left ? `${left} more topic${left === 1 ? "" : "s"}` : sells ? "Premium" : "");
 
-/**
- * Which of his points stood up. The light read of every recording has only how much of him was
- * covered, so until the recording itself has said which, none is drawn as up and none is guessed.
- * Where it will not say, as many as there were, from the first.
- */
-export function stoodUp(p: { covered: readonly number[] | null; share: number | null; of: number; gaveUp?: boolean }): number[] {
-  if (p.covered) return p.covered.filter((i) => i >= 0 && i < p.of);
-  return p.gaveUp && p.share ? Array.from({ length: Math.round(p.share * p.of) }, (_, i) => i) : [];
+/* ------------------------------------------------------------ how it went */
+
+/** Over what they missed, on the result: the one thing they want to know is which one. */
+export const LEFT_OUT = "You left out";
+
+/** His points in the order they are told once it is over, by their places: what they left out, and then the ones they had. */
+export const leftOutFirst = (points: readonly { covered: boolean }[]): { missed: number[]; had: number[] } => ({ missed: points.flatMap((p, i) => (p.covered ? [] : [i])), had: points.flatMap((p, i) => (p.covered ? [i] : [])) });
+
+/** Under the verdict: how many, and where their score won it, that. Nobody is told how far under anything they were, nor what would have done it: what they left out is right under this. */
+export function wentLine(p: { covered: number | null; of: number; index: number | null; /** the last boss's score: null on a first */ last: number | null | undefined; beaten: boolean }): string {
+  const { covered, of, index, last, beaten } = p;
+  if (covered === null) return index === null ? "What you said is kept." : beaten ? `Your ${index} counts, and it beats him.` : `Your ${index} counts.`;
+  const points = covered === of ? `All ${of} points` : covered ? `${covered} of ${of} points` : `None of the ${of} points`;
+  return beaten && covered < of ? `${points}, and ${index} beats last time’s ${last}` : points;
 }
+
+/** The point he stands beside: the one he has got to, and the last of them where he has come down on the floor (lib/result-boss.ts `bossShow`). */
+export const besideOf = (on: number | "behind" | "front" | undefined, of: number): number => (typeof on === "number" ? on : of - 1);

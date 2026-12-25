@@ -97,7 +97,7 @@ describe("the same evening", () => {
   it("the wait does not read them back, or count them out loud", () => {
     for (const s of HEAVY) {
       expect(readBack(early(s)), s).toBeNull();
-      expect(waitSays(early(s))).toEqual(["Working out your number"]);
+      expect(waitSays(early(s))).toEqual(["Working out your score"]);
       const h = html(createElement(Reading, { levels: [0.4, 0.6], seconds: 40, wait: early(s) }));
       expect(h).not.toContain("You said");
       expect(h).not.toContain('class="um"');
@@ -105,8 +105,8 @@ describe("the same evening", () => {
     expect(html(createElement(Reading, { levels: [0.4], seconds: 40, wait: early(FINE) }))).toContain("You said");
   });
 
-  it("the results are the score and the groove, with what he heard left out", () => {
-    expect(sitting({ scorable: true, tester: "asked", said: true, record: true, round: true, heavy: true })).toEqual(["score", "groove"]);
+  it("the results are the score and nothing else: what he heard is left out, and nothing was won", () => {
+    expect(sitting({ scorable: true, tester: "asked", said: true, won: true, round: true, heavy: true })).toEqual(["score"]);
   });
 
   it("nothing written about them is on the page, today or from the Log", () => {
@@ -183,13 +183,17 @@ const WHERE: Record<string, string> = {
   "app/upload/page.tsx": "draws RepResult; marks nothing on the line, and asks for no more",
   "components/RepResult.tsx": "leaves out all that quotes them",
   "components/WordSheet.tsx": "opened by Words, which RepResult does not draw over them",
-  "components/hostile/Notes.tsx": "a verdict, which a round with them in it never has",
+  "components/hostile/Verdict.tsx": "a verdict, which a round with them in it never has",
+  "components/hostile/Rows.tsx": "the same verdict",
   "components/hostile/StoredVerdict.tsx": "never drawn over them (RepResult)",
   "components/rep/Reading.tsx": "draws what readBack leaves",
   "components/rep/Wait.tsx": "handed what readBack leaves by Reading, for a recording and for an upload",
   "components/rep/TheirWords.tsx": "handed what readBack leaves by the wait, and by the score only where he goes through them again, which over these he does not (ResultFlow)",
   "components/result/Heard.tsx": "a screen that never comes after them (lib/result-steps.ts sitting)",
-  "components/result/PointList.tsx": "drawn by Round and by RepResult's Points row, neither of which is there over them",
+  "components/games/BossPoints.tsx": "drawn by BossRound and by RepResult's Points row, neither of which is there over them",
+  "components/games/BossRound.tsx": "a screen that never comes after them (lib/result-steps.ts sitting)",
+  "app/workbench/games/page.tsx": "a bench: nobody said any of it",
+  "app/workbench/results/page.tsx": "a bench: nobody said any of it",
   "components/result/Round.tsx": "a screen that never comes after them (lib/result-steps.ts sitting)",
   "components/result/ResultFlow.tsx": "leaves out all that quotes them",
   "components/result/Score.tsx": "goes through them once more only when it is told to (reads), which over these it is not",

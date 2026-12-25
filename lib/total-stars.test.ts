@@ -41,7 +41,7 @@ describe("no total of stars on any screen", () => {
     const today = readFileSync("components/home/Today.tsx", "utf8");
     expect(today).not.toMatch(/IconStar|\bstars\b/);
     /* what stands there is the days in a row, on his tail */
-    expect(today).toContain("{art.tail(true, spokeToday)}");
+    expect(today).toContain("{art.tail(true, spokeToday, run)}");
 
     const card = readFileSync("components/log/LogTop.tsx", "utf8");
     expect(card).not.toMatch(/\bstars\??:\s*number/);

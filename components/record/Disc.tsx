@@ -20,11 +20,12 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { Demos, type DemosHandle, type DemosPose } from "@/components/demos/Demos";
 import { NEW_MS, still } from "@/components/press/still";
+import { RollNumber } from "@/components/premium/RollNumber";
 import { TapTick } from "@/components/ui/TapTick";
 import { CARRIED } from "@/lib/entrances";
-import { CUT, PRESSED } from "@/lib/groove";
+import { CUT, pressedFor } from "@/lib/groove";
 import { haptic } from "@/lib/haptics";
-import { PER_RECORD, PIVOT, R, REACH, bars, lay, line, marks, n1, polar, ringDots, swing, type Flat, type Groove, type Hue } from "@/lib/record";
+import { PER_RECORD, PIVOT, R, REACH, bars, cutBy, lay, line, marks, n1, polar, ringDots, swing, type Flat, type Groove, type Hue } from "@/lib/record";
 import { useHold } from "./use-hold";
 import { spin, useTurn } from "./use-turn";
 import "./record.css";
@@ -64,8 +65,8 @@ const Vinyl = memo(function Vinyl({ n }: { n: number }) {
   const clear = lay(PER_RECORD).at.map((p) => p.r).filter((r) => !n || r < next + 3);
   return (
     <svg className="rc-layer" viewBox={VIEW} aria-hidden="true" fill="none">
-      <circle cx="200" cy="200" r={R.vinyl} fill="var(--vinyl)" />
-      {clear.map((r) => <circle key={r} cx="200" cy="200" r={r} stroke="var(--ghost)" strokeWidth="0.7" />)}
+      <circle cx="200" cy="200" r={R.vinyl} fill="var(--pressed)" />
+      {clear.map((r) => <circle key={r} cx="200" cy="200" r={r} stroke="var(--uncut)" strokeWidth="0.7" />)}
     </svg>
   );
 });
@@ -89,14 +90,6 @@ const Unread = memo(function Unread({ n }: { n: number }) {
   );
 });
 
-/** Nothing is on it yet but its name, so that there is something to see going round. */
-const SideA = () => (
-  <svg className="rc-layer rc-side" viewBox={VIEW} aria-hidden="true">
-    <path id="rc-round" d="M200 277A77 77 0 1 1 200.1 277" fill="none" />
-    <text textAnchor="middle"><textPath href="#rc-round" startOffset="50%">Ethos, side A</textPath></text>
-  </svg>
-);
-
 /** The same record in gold: every groove, every break and every um of theirs, so no two are alike. */
 const Leaf = memo(function Leaf({ grooves, r = 189 }: { grooves: readonly Groove[]; r?: number }) {
   return (
@@ -119,7 +112,7 @@ export const Gold = ({ grooves, children }: { grooves: readonly Groove[]; childr
 );
 /** And the other side of it: the colours it was in, on the vinyl it was pressed in. Until what is on it has been read, a ring of dots for each. */
 export const Was = memo(function Was({ grooves, no, children }: { grooves: readonly Groove[] | null; /** which record of theirs it was, from nought */ no: number; children?: ReactNode }) {
-  const [vinyl, ghost] = PRESSED[no % PRESSED.length];
+  const [vinyl, ghost] = pressedFor(no * PER_RECORD);
   return (
     <svg viewBox="0 0 400 400" aria-hidden="true" fill="none" style={{ display: "block", width: "100%", height: "auto" }}>
       <circle cx="200" cy="200" r="198" fill={vinyl} />
@@ -135,7 +128,7 @@ function Arm({ r, hue, up }: { r: number; hue: string; up: boolean }) {
   const L = REACH;
   return (
     <svg className="rc-arm" viewBox={VIEW} aria-hidden="true" data-up={up ? "" : undefined}>
-      <g className="rc-swing" style={css({ transformOrigin: `${PIVOT[0]}px ${PIVOT[1]}px`, transform: `rotate(${swing(r).turn}deg)` })}>
+      <g className="rc-swing" data-arm="" style={css({ transformOrigin: `${PIVOT[0]}px ${PIVOT[1]}px`, transform: `rotate(${swing(r).turn}deg)` })}>
         <g transform={`translate(${PIVOT[0]} ${PIVOT[1]})`} fill="none" strokeLinecap="round" strokeLinejoin="round">
           <path d={`M-6 0H${L * 0.74}L${L - 34} -8`} stroke="var(--arm)" strokeWidth="8" />
           <path d={`M-6 2.5H${L * 0.74}L${L - 33} -5.5`} stroke="var(--arm-lo)" strokeWidth="3" />
@@ -153,7 +146,7 @@ function Arm({ r, hue, up }: { r: number; hue: string; up: boolean }) {
         </g>
       </g>
       {/* his paw, round it */}
-      <g className="rc-paw" transform={`translate(${PIVOT[0]} ${PIVOT[1]})`}><ellipse cx="1" cy="1.5" rx="11.5" ry="10.5" fill="var(--demos-dark-lo, #561A10)" /><ellipse rx="11" ry="10" fill="var(--demos-dark, #6E2518)" /></g>
+      <g className="rc-paw" data-arm="" transform={`translate(${PIVOT[0]} ${PIVOT[1]})`}><ellipse cx="1" cy="1.5" rx="11.5" ry="10.5" fill="var(--demos-dark-lo, #561A10)" /><ellipse rx="11" ry="10" fill="var(--demos-dark, #6E2518)" /></g>
       {/* and the other one, over the edge */}
       <g className="rc-paw" transform="translate(216 3) rotate(-6)"><ellipse cx="0.8" cy="1.8" rx="14" ry="11.5" fill="var(--demos-dark-lo, #561A10)" /><ellipse rx="13.5" ry="11" fill="var(--demos-dark, #6E2518)" /><path d="M-4.6 4.5V9.4M4 4.8V9.6" stroke="var(--demos-dark-lo, #561A10)" strokeWidth="2.4" strokeLinecap="round" fill="none" /></g>
     </svg>
@@ -174,6 +167,16 @@ const HOLD_MS = 440;
 const BEND_MS = 760;
 const TURN_MS = 860;
 
+/**
+ * One made a moment ago is cut as they look (`fresh`): the needle comes down, the record goes once
+ * round under it, and it is on. Its label says how many there are for as long as that takes to read,
+ * and turns over to what pressing it does; and then it comes up.
+ */
+const CUT_MS = { down: 130, round: 900, says: 700, gold: 1280, hurried: 240, over: 380, up: 170 } as const;
+/** Quick off the mark, even, and braked at the end: a deck, and not a wheel somebody gave a push. */
+const GETS_GOING = 0.1, BRAKES = 0.4, EVEN = 1 / (1 - (GETS_GOING + BRAKES) / 2);
+const roundAt = (t: number) => (t < GETS_GOING ? (EVEN * t * t) / (2 * GETS_GOING) : t < 1 - BRAKES ? EVEN * (t - GETS_GOING / 2) : 1 - (EVEN * (1 - t) ** 2) / (2 * BRAKES));
+
 /** How long the dots take to stand up, a ring after another, and a full record no longer than this. */
 const STANDS_MS = { ring: 30, most: 720 } as const;
 /** The day is lit: the orange goes round from the needle, the label turns over to it, and it comes up (record.css, `rc-lights`). The record drifts a quarter of the way round as it does, so that a hand learns that it turns. */
@@ -192,6 +195,8 @@ interface DiscProps {
   cutting?: boolean;
   /** it has arrived, and nothing is made of it: no line coming down, no turn, no gold, and he only stands there */
   hush?: boolean;
+  /** which recording the newest one is, where it was made a moment ago and nobody has seen it go on: it is cut under the needle as they look, once, and `onCut` is the instant it is on */
+  fresh?: string | null;
   /** where its line is before it goes on the record */
   from?: RefObject<HTMLElement | null>;
   /** the instant it is on, and whether they tapped to get there */
@@ -235,7 +240,7 @@ function whenSeen(go: () => void): () => void {
   return () => { eye.disconnect(); window.clearTimeout(id); };
 }
 
-export function Disc({ grooves, gold = NONE, cutting = false, hush = false, from, onCut, onPress, onGold, children, label, pose = "hello", him = true, deck = "lit", lights = null, rise = 0, plain = false, going = false, unread = null, turns = false, whose, he }: DiscProps) {
+export function Disc({ grooves, gold = NONE, cutting = false, hush = false, fresh = null, from, onCut, onPress, onGold, children, label, pose = "hello", him = true, deck = "lit", lights = null, rise = 0, plain = false, going = false, unread = null, turns = false, whose, he }: DiscProps) {
   const n = grooves.length;
   const last = n - 1;
   const top = grooves[last];
@@ -251,19 +256,24 @@ export function Disc({ grooves, gold = NONE, cutting = false, hush = false, from
   const settled = useMemo(() => grooves.slice(0, -1), [grooves]);
   const done = useRef(onCut);
   done.current = onCut;
+  const all = useRef<HTMLDivElement>(null);
   const own = useRef<DemosHandle>(null);
   const demos = he ?? own;
   const talk = useRef<SVGPathElement>(null);
   const ums = useRef<SVGPathElement>(null);
   const quiet = useRef<SVGPathElement>(null);
+  const bright = useRef<SVGPathElement>(null);
+  const waiting = useRef<SVGPathElement>(null);
   const face = useRef<HTMLSpanElement>(null);
   const born = useRef(0);
   const told = useRef(false);
   useLayoutEffect(() => { born.current = performance.now(); }, []);
+  /** the needle has it, and nothing else draws it meanwhile: a list that is read again behind it is not a new one */
+  const has = useRef(false);
 
   useLayoutEffect(() => {
     const el = face.current;
-    if (!top || !el) return;
+    if (!top || !el || has.current) return;
     /* Where the line starts, on the record's own grid. The phone may be drawn smaller than it is laid out (on the plan's page), so both are measured the same way. */
     const me = el.getBoundingClientRect();
     const there = from?.current?.getBoundingClientRect();
@@ -325,15 +335,90 @@ export function Disc({ grooves, gold = NONE, cutting = false, hush = false, from
   /** what it is in the middle of: waiting to be seen and lit, being lit, or going out */
   const [act, setAct] = useState<"waits" | "lights" | "rests" | null>(null);
   const [drifts, setDrifts] = useState(false);
+  /** the newest is being cut, is on, and the label is turning over from how many there are */
+  const [cuts, setCuts] = useState<"goes" | "on" | "over" | null>(null);
   useEffect(() => {
-    if (up === true || act === "waits" || act === "lights") return;
+    if (up === true || act === "waits" || act === "lights" || cuts === "goes" || cuts === "on") return;
     const id = window.setTimeout(() => {
       /* home with today on it: it comes up white, and that is felt */
       if (!up && deck === "done") haptic("detent");
       setUp(up ? true : "now");
-    }, up ? 240 : rise || 60);
+    }, up ? 240 : cuts ? CUT_MS.up : rise || 60);
     return () => window.clearTimeout(id);
-  }, [up, act, rise, deck]);
+  }, [up, act, rise, deck, cuts]);
+
+  const laid = useRef({ top, r, wide, at });
+  laid.current = { top, r, wide, at };
+  /** the last one that was cut like that, and whether they pressed to have it on */
+  const was = useRef<string | null>(null), hurried = useRef(false);
+  /* The needle goes down in the frame the page is there, and the record goes once round under it. */
+  useLayoutEffect(() => {
+    const el = face.current, rc = all.current;
+    if (!fresh || !el || !rc || !laid.current.top || was.current === fresh) return;
+    if (still()) { was.current = fresh; done.current?.(false); return; }
+    has.current = true;
+    setCuts("goes");
+    setUp(false);
+    const draw = (gone: number) => {
+      const { top, r, wide, at } = laid.current, b = cutBy(top!, r, wide, at, gone);
+      for (const [path, d] of [[talk, b.talk], [bright, b.bright], [ums, b.ums], [quiet, b.quiet], [waiting, b.waits]] as const) path.current?.setAttribute("d", d);
+      for (const path of [talk, bright, ums]) path.current?.setAttribute("stroke-width", b.fat.toFixed(2));
+      for (const path of [quiet, waiting]) path.current?.setAttribute("stroke-width", b.dot.toFixed(2));
+      spin(el, 360 * (gone - 1));
+    };
+    draw(0);
+    /* the arm, the microphone at the top of it and the paw that has hold of it. The other paw is on the edge, and stays there. */
+    for (const part of rc.querySelectorAll("[data-arm]")) part.animate([{ translate: "0 -17px" }, { translate: "0 1.5px", offset: 0.7 }, { translate: "0 0" }], { id: CARRIED, duration: CUT_MS.down, easing: "cubic-bezier(0.5, 0, 0.9, 0.6)" });
+    /* he comes up from behind it, once the one of him on the page before has gone */
+    rc.querySelector(".rc-him")?.animate([{ translate: "0 64%" }, { translate: "0 64%", offset: 0.24, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" }, { translate: "0 -5%", offset: 0.72, easing: "ease-in-out" }, { translate: "0 0" }], { id: CARRIED, duration: 460 });
+    haptic("detent");
+    /* where the needle is, and he looks at it */
+    const { left, top: high, width } = el.getBoundingClientRect(), [x, y] = polar(laid.current.r, laid.current.at);
+    demos.current?.look(left + (x / 400) * width, high + (y / 400) * width);
+    let raf = 0;
+    const t0 = performance.now() + CUT_MS.down;
+    const step = (t: number) => {
+      const p = Math.min(1, Math.max(0, (t - t0) / CUT_MS.round));
+      draw(roundAt(p));
+      if (p < 1) raf = requestAnimationFrame(step); else land(false);
+    };
+    const go = () => {
+      cancelAnimationFrame(raf);
+      document.removeEventListener("pointerdown", skip, true);
+      demos.current?.look(null);
+      has.current = false;
+    };
+    const land = (tapped: boolean) => {
+      go();
+      draw(1);
+      spin(el, null);
+      was.current = fresh;
+      hurried.current = tapped;
+      setCuts("on");
+      done.current?.(tapped);
+    };
+    /* a press on anything has it on at once */
+    const skip = () => { if (performance.now() - born.current > NEW_MS) land(true); };
+    document.addEventListener("pointerdown", skip, true);
+    raf = requestAnimationFrame(step);
+    return go;
+    // the recording, and not the list it is in, which is read again behind it
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [fresh, !!top]);
+  /* It is on, and the label says how many for a moment, or until they press. Then it turns over, and where there is more of today to say the day is lit again as it does. */
+  useEffect(() => {
+    if (cuts !== "on") return;
+    const over = () => { setCuts("over"); if (deck === "lit") setAct("lights"); };
+    /* the last of forty five: and the gold goes round it first */
+    const id = window.setTimeout(over, hurried.current ? CUT_MS.hurried : full ? CUT_MS.gold : CUT_MS.says);
+    document.addEventListener("pointerdown", over, true);
+    return () => { window.clearTimeout(id); document.removeEventListener("pointerdown", over, true); };
+  }, [cuts, deck, full]);
+  useEffect(() => {
+    if (cuts !== "over") return;
+    const id = window.setTimeout(() => setCuts(null), deck === "lit" ? LIGHTS_MS.over : CUT_MS.over);
+    return () => window.clearTimeout(id);
+  }, [cuts, deck]);
   useLayoutEffect(() => {
     if (!lights || still()) return;
     setAct("waits");
@@ -371,58 +456,68 @@ export function Disc({ grooves, gold = NONE, cutting = false, hush = false, from
   }, [unread, n, cutting]);
 
   /* None of this is a page arriving, so a tab that is come back to does not run it to its end at once (lib/entrances.ts). */
-  const all = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    if (act !== null || stands) for (const a of all.current?.getAnimations({ subtree: true }) ?? []) if (/^rc-(lights|turns|says|comes|rests|stands|drifts)/.test((a as CSSAnimation).animationName ?? "")) a.id = CARRIED;
-  }, [act, stands]);
+    if (act !== null || cuts !== null || stands) for (const a of all.current?.getAnimations({ subtree: true }) ?? []) if (/^(rc-(lights|turns|says|unsays|comes|rests|stands|drifts|over|on|white|shock)|roll-)/.test((a as CSSAnimation).animationName ?? "")) a.id = CARRIED;
+  }, [act, cuts, stands]);
 
-  const [vinyl, ghost] = PRESSED[gold.length % PRESSED.length];
+  const [vinyl, ghost] = pressedFor(gold.length * PER_RECORD);
   const turn = useTurn({ slack: onPress ? undefined : 4 });
-  const { held, bind } = useHold(whose && !going && phase === "on" && unread === null ? places : null, turn, demos);
+  /* while it is being cut the record is the needle's, and no finger's */
+  const { held, bind } = useHold(whose && !going && phase === "on" && unread === null && !cuts ? places : null, turn, demos);
   /* they have spoken again since the finger came down, and it is another record */
   const under = held && held.ring < n ? held.ring : null, theirs = under === null ? null : whose!(under);
-  const gilt = full && !plain && !hush && phase === "on";
+  const gilt = full && !plain && !hush && phase === "on" && cuts !== "goes";
+  /** it is going gold as they look, and what it was is still under that */
+  const gilds = gilt && (cutting || cuts === "on");
   const shelved = gold.length + (gilt ? 1 : 0);
   /* On a day that is done the needle stays where it is, on what they said, and there is no place waiting for another. */
   const rests = !cutting && deck === "done" && !!top;
+  /** it is on the newest, cutting it or only just off it */
+  const on = cutting || rests || cuts === "goes" || cuts === "on";
+  /** how many the label says there are; none yet is not said */
+  const many = cuts === "goes" ? n - 1 : n;
   const inside = (
     <>
       <span ref={face} className="rc-face" data-drifts={drifts ? "" : undefined}>
-        {gilt && !cutting ? null : <span className="rc-spin"><Vinyl n={unread ?? n} /><Cut grooves={settled} n={n} now={full && phase === "on" ? undefined : top?.hue} />{unread ?? (stands ? n : 0) ? <Unread n={unread ?? n} /> : null}{n || cutting || unread !== null ? null : <SideA />}</span>}
+        {gilt && !gilds ? null : <span className="rc-spin"><Vinyl n={unread ?? n} /><Cut grooves={settled} n={n} now={full && phase === "on" ? undefined : top?.hue} />{unread ?? (stands ? n : 0) ? <Unread n={unread ?? n} /> : null}</span>}
         <svg className="rc-layer" viewBox={VIEW} aria-hidden="true"><path d={LIGHT} fill="#fff" opacity="0.075" /></svg>
-        {full || cutting || unread !== null || rests ? null : <svg className="rc-layer rc-next" viewBox={VIEW} aria-hidden="true"><circle cx="200" cy="200" r={next} fill="none" stroke={onPress ? "var(--go)" : "var(--cut-cream)"} strokeWidth="3.8" strokeLinecap="round" strokeDasharray={`0.01 ${((2 * Math.PI * next) / ringDots(next)).toFixed(3)}`} /></svg>}
-        {phase === "on" && plays ? <i className="rc-shock" style={css({ "--r": r / 200 })} aria-hidden="true" /> : null}
-        {top && !(gilt && !cutting) ? (
-          <span className="rc-spin rc-new" data-on={phase === "on" && plays ? "" : undefined} style={css({ "--hue": hue })}>
-            <svg className="rc-layer rc-cut" viewBox={VIEW} aria-hidden="true" fill="none" strokeLinecap="round"><path ref={quiet} className="rc-talk" strokeWidth="3.4" /><path ref={talk} className="rc-talk" strokeWidth="4.8" /><path ref={ums} className="rc-ums" strokeWidth="4.8" /></svg>
+        {/* on one with nothing on it yet these are all there is to see going round, so there they do */}
+        {full || on || unread !== null ? null : <span className={n ? "rc-layer" : "rc-spin"}><svg className="rc-layer rc-next" viewBox={VIEW} aria-hidden="true"><circle cx="200" cy="200" r={next} fill="none" stroke={onPress ? "var(--go)" : "var(--cut-cream)"} strokeWidth="3.8" strokeLinecap="round" strokeDasharray={`0.01 ${((2 * Math.PI * next) / ringDots(next)).toFixed(3)}`} /></svg></span>}
+        {(phase === "on" && plays) || cuts === "on" ? <i className="rc-shock" style={css({ "--r": r / 200 })} aria-hidden="true" /> : null}
+        {top && !(gilt && !gilds) ? (
+          <span className="rc-spin rc-new" data-on={(phase === "on" && plays) || cuts === "on" ? "" : undefined} style={css({ "--hue": hue })}>
+            <svg className="rc-layer rc-cut" viewBox={VIEW} aria-hidden="true" fill="none" strokeLinecap="round"><path ref={waiting} className="rc-waits" /><path ref={quiet} className="rc-talk" strokeWidth="3.4" /><path ref={talk} className="rc-talk" strokeWidth="4.8" /><path ref={bright} className="rc-ums" /><path ref={ums} className="rc-ums" strokeWidth="4.8" /></svg>
           </span>
         ) : null}
-        {gilt ? <span className="rc-leaf" data-in={cutting ? "" : undefined}><span className="rc-spin"><svg className="rc-layer" viewBox={VIEW} aria-hidden="true"><Leaf grooves={grooves} r={R.vinyl} /></svg></span><svg className="rc-layer" viewBox={VIEW} aria-hidden="true"><Shine r={R.vinyl} /></svg></span> : null}
+        {gilt ? <span className="rc-leaf" data-in={gilds ? "" : undefined}><span className="rc-spin"><svg className="rc-layer" viewBox={VIEW} aria-hidden="true"><Leaf grooves={grooves} r={R.vinyl} /></svg></span><svg className="rc-layer" viewBox={VIEW} aria-hidden="true"><Shine r={R.vinyl} /></svg></span> : null}
         {under === null ? null : <span className="rc-spin" style={{ transform: held!.lies }}><svg className="rc-layer" viewBox={VIEW} aria-hidden="true" fill="none" strokeLinecap="butt"><Ring key={under} held g={grooves[under]} {...places[under]} tone={gilt ? "#FFF4CC" : `var(--cut-${grooves[under].hue})`} um={gilt ? "#B97F00" : undefined} /></svg></span>}
         <span className="rc-paper" />
       </span>
-      <span className="rc-label">{theirs ? <span key="whose" className="rc-whose"><b>{theirs.when}</b><small>{theirs.what}</small></span> : phase === "on" ? children : null}</span>
+      <span className="rc-label">
+        {theirs ? <span key="whose" className="rc-whose"><b>{theirs.when}</b><small>{theirs.what}</small></span> : phase === "on" && (!cuts || cuts === "over") ? children : null}
+        {cuts ? <span key="count" className="rc-count" data-none={many ? undefined : ""}><b className="figures-fixed"><RollNumber text={String(many)} value={many} /></b><small>of {PER_RECORD}</small></span> : null}
+      </span>
     </>
   );
   /* where the next one goes is orange while it can be pressed, and in a picture of a record nothing is */
   const waits = onPress ? "var(--go)" : "var(--cut-cream)";
-  const needle = under !== null ? places[under].r : cutting || rests ? r : Math.max(next, R.label + 11);
+  const needle = under !== null ? places[under].r : on ? r : Math.max(next, R.label + 11);
   return (
-    <div ref={all} className="rc" data-at={Math.round(at)} data-phase={phase} data-deck={onPress ? deck : undefined} data-act={act ?? undefined} data-cutting={cutting ? "" : undefined} data-stands={stands ? "" : undefined} data-held={under === null ? undefined : ""} style={css({ "--vinyl": vinyl, "--ghost": ghost, "--needle": swing(needle).at, ...(stands ? { "--stands": `${stands}ms`, "--inner": n1(next / 2 - 2) / 100 } : null) })}>
+    <div ref={all} className="rc" data-at={Math.round(at)} data-phase={phase} data-deck={onPress ? deck : undefined} data-act={act ?? undefined} data-cutting={cutting ? "" : undefined} data-cuts={cuts ?? undefined} data-stands={stands ? "" : undefined} data-held={under === null ? undefined : ""} style={css({ "--pressed": vinyl, "--uncut": ghost, "--needle": swing(needle).at, ...(stands ? { "--stands": `${stands}ms`, "--inner": n1(next / 2 - 2) / 100 } : null) })}>
       {!gold.length ? null : onGold ? <button type="button" className="rc-gold" data-press="" aria-label={`${shelved} gold ${shelved === 1 ? "record" : "records"}`} onClick={onGold}><Pile gold={gold} /></button> : <span className="rc-gold"><Pile gold={gold} /></span>}
       {him ? <div className="rc-him"><Demos ref={demos} pose={hush ? "neutral" : phase === "turn" || phase === "curl" ? "listen" : cutting && phase === "on" ? "celebrate" : pose} days={-1} size="100%" /></div> : null}
       {/* his forearm, coming up from behind the record to the microphone */}
-      {him ? <svg className="rc-arm" viewBox={VIEW} aria-hidden="true" fill="none" strokeLinecap="round"><path d={`M331 96Q346 70 ${PIVOT[0]} ${PIVOT[1] + 4}`} stroke="var(--demos-dark-lo, #561A10)" strokeWidth="18" /><path d={`M329 95Q344 69 ${PIVOT[0] - 1.5} ${PIVOT[1] + 4}`} stroke="var(--demos-dark, #6E2518)" strokeWidth="15" /></svg> : null}
+      {him ? <svg className="rc-arm" viewBox={VIEW} aria-hidden="true" fill="none" strokeLinecap="round"><g data-arm=""><path d={`M331 96Q346 70 ${PIVOT[0]} ${PIVOT[1] + 4}`} stroke="var(--demos-dark-lo, #561A10)" strokeWidth="18" /><path d={`M329 95Q344 69 ${PIVOT[0] - 1.5} ${PIVOT[1] + 4}`} stroke="var(--demos-dark, #6E2518)" strokeWidth="15" /></g></svg> : null}
       {onPress ? (
         /* a finger that goes across it is turning it, and never going to the next tab (components/TabSwipe.tsx) */
-        <button type="button" className="rc-disc" data-press="" data-no-swipe="" data-low={up && !going ? undefined : ""} data-ready={up === "now" ? "" : undefined} aria-label={label} aria-busy={going || undefined} {...bind} onClick={(e) => { if (!turn.turned(e) && !going && performance.now() - born.current > NEW_MS) onPress(); }}>
+        <button type="button" className="rc-disc" data-press="" data-no-swipe="" data-low={up && !going ? undefined : ""} data-ready={up === "now" ? "" : undefined} aria-label={label} aria-busy={going || cuts === "goes" || undefined} {...(cuts ? null : bind)} onClick={(e) => { if (!turn.turned(e) && !going && (!cuts || cuts === "over") && performance.now() - born.current > NEW_MS) { /* they open into the recorder's line from where they lie (components/press/carry.ts) */ if (!n) spin(face.current, null); onPress(); } }}>
           {inside}
           {going ? null : <TapTick moment="primary" />}
         </button>
       ) : (
         <div className="rc-disc" role="img" aria-label={label} data-still="" {...(turns ? { "data-no-swipe": "", "data-turns": "", ...turn.bind } : null)}>{inside}</div>
       )}
-      {him ? <Arm r={needle} hue={under !== null ? `var(--cut-${grooves[under].hue})` : cutting || rests ? hue : waits} up={phase === "flat" || phase === "curl"} /> : null}
+      {him ? <Arm r={needle} hue={under !== null ? `var(--cut-${grooves[under].hue})` : on ? hue : waits} up={phase === "flat" || phase === "curl"} /> : null}
     </div>
   );
 }

@@ -52,7 +52,7 @@ describe("the boss says what it asks, not its clocks", () => {
      what you do with it. */
   it("says the topic as what you do with it, in a sentence that reads", () => {
     const html = (week: BossWeek, last?: number | null) => renderToStaticMarkup(createElement(BossKey, { topic: COLD_TOPICS.find((t) => t.id === "dunning-kruger")!, week, last, premium: false, arrive: false })).replace(/<svg[\s\S]*?<\/svg>/g, "");
-    expect(html("open")).toContain(">Weekly boss<");
+    expect(html("open")).toContain(">This week’s boss<");
     expect(html("open")).toContain("Explain the Dunning\u2013Kruger effect");
     /* open or unread it is the one orange key, and it says what there is to beat; done, there is nothing left to press for */
     expect(html("open", 621)).toMatch(/data-tone="go"[\s\S]*621 to beat/);
@@ -67,12 +67,16 @@ describe("the boss says what it asks, not its clocks", () => {
 
   /* The stakes, and the boss's own clock is nobody's to see before Start (#486): he had a stopwatch in his paw on both. */
   it("shows what there is to beat before Start: how many points, never what, and one number", () => {
-    /* the row the result has, with him on the floor behind it */
-    expect(first).toMatch(/<BossRow of=\{points\} up=\{up\} pose=\{!done \? "focused" : /);
-    /* a server does not know the week: how many there are is not said until the phone has said which topic it is */
-    for (const held of [/className=\{topic \? "" : "unread"\}/, /topic && !reel\.rolling \? "boss-beats" : "boss-beats invisible"/, /className=\{topic \? "" : "invisible"\}/]) expect(first).toMatch(held);
+    /* he stands there alone: a row of grey dots over his feet was his points, and nobody knew */
+    expect(first).toMatch(/<span className="boss-stands"><Demos pose=\{!done \? "focused" : /);
+    expect(first).not.toMatch(/BossRow|boss-dots/);
+    /* a server does not know the week: how many there are is not said until the phone has said which topic it is, nor how many goes before the plan has */
+    for (const held of [/topic && !reel\.rolling && known \? "boss-beats" : "boss-beats invisible"/, /className=\{topic \? "" : "invisible"\}/]) expect(first).toMatch(held);
     expect(first).toMatch(/reel\.rolling \|\| !topic \? "tip invisible"/);
-    expect(first).toContain("beatsHim(points, last)");
+    expect(first).toContain("beatsHim(points, { last, once: premium === false })");
+    /* with no score left nobody can check him, and that is said here, over a key that is still there */
+    expect(first).toMatch(/const unscored = !done && premium === false && \(used \?\? 0\) >= DAILY_GRANT;/);
+    expect(first).toMatch(/<Key tone=\{unscored \? "plain" : "go"\}[^\n]*>\{unscored \? READ_ANYWAY : "Start reading"\}</);
     expect(page).toMatch(/const points = shown\.truth\.length;/);
     expect(Math.max(...COLD_TOPICS.map((t) => t.truth.length))).toBeLessThanOrEqual(8);
     for (const src of [first, readFileSync("components/games/BossKey.tsx", "utf8")]) { expect(src).toContain('"focused"'); expect(src).not.toMatch(/"clock"/); }
@@ -125,8 +129,8 @@ describe("the boss says what it asks, not its clocks", () => {
   it("names Premium only where it is for sale, in words and in royal, and never to somebody who has it", () => {
     /* what is on the screen: every place that says it is behind the same question, but for the spins, which are asked it */
     for (const said of first.match(/[^\n]*(?:with|than) Premium[^\n]*/gi)!) expect(said).toMatch(/onSale/);
-    expect(first).toMatch(/premium === false && onSale \? <Key tone="quiet" className="text-royal-ink"[^\n]*>Any topic with Premium</);
-    expect(first).toMatch(/locked && onSale \? <Key tone="quiet" className="text-royal-ink"[^\n]*>Another one with Premium</);
+    expect(first).toMatch(/premium === false && onSale \? <Under><Door costs [^\n]*>Any topic with Premium</);
+    expect(first).toMatch(/locked && onSale \? <Under><Door costs [^\n]*>Another one with Premium</);
     expect(first).toMatch(/spinsSay\(spinsLeft, onSale\)/);
   });
 
@@ -190,7 +194,7 @@ describe("the boss says what it asks, not its clocks", () => {
     expect(first).toMatch(/planFailed && premium === null && !done\s*\? <ErrorLine /);
     /* and once this week's is taken, an unread plan still has the way to another */
     expect(page).toMatch(/const mayAgain = paid \|\| \(premium === null && planFailed\);/);
-    expect(first).toMatch(/\? mayAgain \? <Key [^\n]*>Take another one<\/Key>/);
+    expect(first).toMatch(/\? mayAgain \? <Under><Door [^\n]*>Take another one<\/Door>/);
   });
 });
 

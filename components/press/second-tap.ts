@@ -12,8 +12,10 @@ const NEAR = 44;
 const AGAIN_MS = 2000;
 let before = NONE;
 let last = NONE;
-/** This tap, the one before it, and when what is under it came on the screen. */
-export const isSecond = (tap: Tap, first: Tap, came: number) => came > first.at && tap.at - came < NEW_MS && tap.at - first.at < AGAIN_MS && Math.hypot(tap.x - first.x, tap.y - first.y) < NEAR;
+/** A key comes up a moment after its page does. One that was down for longer than this was waiting for something they did. */
+const ARRIVING_MS = 1500;
+/** This tap, the one before it, when what is under it came on the screen, and when it came up, where it was down to begin with. */
+export const isSecond = (tap: Tap, first: Tap, came: number, up = came) => (came > first.at || (up > came && up - came < ARRIVING_MS)) && tap.at - up < NEW_MS && tap.at - first.at < AGAIN_MS && Math.hypot(tap.x - first.x, tap.y - first.y) < NEAR;
 
 /** Hears every tap, and before whatever was tapped does (PressRoot.tsx). */
 export function watchTaps(): () => void {
@@ -37,11 +39,19 @@ export function watchTaps(): () => void {
  * In the same place: somebody quick who presses something else on the new page means it,
  * and a row that went down and then opened nothing was worse than what this is for. And a
  * keyboard's click always means it, and so does a press on what has been there all along.
+ *
+ * A key is on its page before it can be pressed (`up`), so for a key it is counted from when
+ * it comes up: Continue, pressed twice in a hurry, went clean past the one page worth reading,
+ * because the advice's own had been there for half a second and up for a tenth of one.
  */
-export function useSecondTap(here = true): (e: { detail: number }) => boolean {
-  const came = useRef(-Infinity);
+export function useSecondTap(here = true, up = true): (e: { detail: number }) => boolean {
+  const came = useRef(-Infinity), rose = useRef(-Infinity), was = useRef(true);
   useLayoutEffect(() => {
-    if (here) came.current = performance.now();
+    if (here) came.current = rose.current = performance.now();
   }, [here]);
-  return (e) => e.detail > 0 && isSecond(last, before, came.current);
+  useLayoutEffect(() => {
+    if (up !== was.current) (up ? rose : came).current = performance.now();
+    was.current = up;
+  }, [up]);
+  return (e) => e.detail > 0 && isSecond(last, before, came.current, rose.current);
 }

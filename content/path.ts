@@ -105,7 +105,8 @@ const TIER_SHAPES = {
 
 function topicsForTier(tier: 1 | 2): Topic[] {
   const shapes: readonly string[] = TIER_SHAPES[tier];
-  return TOPICS.filter((t) => shapes.includes(t.shape));
+  /* the old order was written before there were topics for what somebody came to do, and keeps to its own */
+  return TOPICS.filter((t) => !t.goal && shapes.includes(t.shape));
 }
 
 /** t1 to t60: the topics each skill's first twelve a tier were cut from (#473). */

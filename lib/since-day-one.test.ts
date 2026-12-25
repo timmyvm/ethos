@@ -61,10 +61,10 @@ describe("sinceDayOneCard: the rows Since day one draws", () => {
     expect(card.recordings).toBe(3);
   });
 
-  it("leads with Ethos where both ends have it, then the three measures in their order", () => {
+  it("leads with the score where both ends have it, then the three measures in their order", () => {
     const card = sinceDayOneCard([day1, day26])!;
     expect(card.rows.map((r) => r.key)).toEqual(["ethos", "fillers", "wpm", "pause"]);
-    expect(card.rows.map((r) => r.label)).toEqual(["Ethos", FILLERS_A_MINUTE, WORDS_A_MINUTE, PAUSES_BETWEEN]);
+    expect(card.rows.map((r) => r.label)).toEqual(["Your score", FILLERS_A_MINUTE, WORDS_A_MINUTE, PAUSES_BETWEEN]);
     const [ethos, fillers, wpm, pause] = card.rows;
     expect([ethos.a, ethos.b, ethos.went, ethos.better]).toEqual(["611", "662", "up", true]);
     expect([fillers.a, fillers.b, fillers.went, fillers.better]).toEqual(["9.3", "2.8", "down", true]);
@@ -127,7 +127,7 @@ describe("sinceDayOneCard: the rows Since day one draws", () => {
   });
 
   it("borrows the measures' one names (#495)", () => {
-    expect(sinceDayOneCard([day1, day26])!.rows.map((r) => r.label)).toEqual(["Ethos", FILLERS_A_MINUTE, WORDS_A_MINUTE, PAUSES_BETWEEN]);
+    expect(sinceDayOneCard([day1, day26])!.rows.map((r) => r.label)).toEqual(["Your score", FILLERS_A_MINUTE, WORDS_A_MINUTE, PAUSES_BETWEEN]);
   });
 });
 
@@ -160,8 +160,8 @@ describe("sinceStands: Since day one's two ends on two days (#526's review)", ()
 
 describe("saveWallLine: what the save wall says lives only in this browser", () => {
   it("says where they are and where they would be, and promises no score (#526's review)", () => {
-    expect(saveWallLine(3)).toBe("They’re only in this browser, with every number behind them. With an account they open wherever you sign in.");
-    for (const n of [0, 1]) expect(saveWallLine(n)).toMatch(/^It’s only in this browser, with every number behind it\./);
+    expect(saveWallLine(3)).toBe("They’re only in this browser, with every recording behind them. With an account they open wherever you sign in.");
+    for (const n of [0, 1]) expect(saveWallLine(n)).toMatch(/^It’s only in this browser, with every recording behind it\./);
     expect(saveWallLine(3)).not.toMatch(/score|lose|lost/);
   });
 });
@@ -170,7 +170,7 @@ describe("sinceName: every number in the row's name, and the way it went in word
   const card = sinceDayOneCard([day1, day26])!;
   it("names both numbers, both days, up or down, and better in words where it is green (DESIGN 10)", () => {
     expect(sinceName(card.rows[1], card.days)).toBe("Ums and likes a minute: 9.3 on day 1, down to 2.8 on day 26, better");
-    expect(sinceName(card.rows[0], card.days)).toBe("Ethos: 611 on day 1, up to 662 on day 26, better");
+    expect(sinceName(card.rows[0], card.days)).toBe("Your score: 611 on day 1, up to 662 on day 26, better");
     // Words a minute is better nearer 145, which no direction says: the word does.
     expect(sinceName(card.rows[2], card.days)).toBe("Words a minute: 128 on day 1, up to 155 on day 26, better");
     const worse = { ...card.rows[1], b: "11.1", went: "up" as const, better: false };
@@ -179,11 +179,11 @@ describe("sinceName: every number in the row's name, and the way it went in word
     const level = { ...card.rows[2], a: "115", b: "175", went: "up" as const, better: null };
     expect(sinceName(level, 26)).toBe("Words a minute: 115 on day 1, up to 175 on day 26");
   });
-  it("says a held number once, and an unknown as no number", () => {
+  it("says a held number once, and an unknown as not counted", () => {
     const held = { ...card.rows[0], b: "611", went: "held" as const, better: null };
-    expect(sinceName(held, 26)).toBe("Ethos: 611 on day 1, the same on day 26");
+    expect(sinceName(held, 26)).toBe("Your score: 611 on day 1, the same on day 26");
     const unknown = { ...card.rows[1], b: DASH, to: null, went: null, better: null };
-    expect(sinceName(unknown, 26)).toBe("Ums and likes a minute: 9.3 on day 1, no number on day 26");
+    expect(sinceName(unknown, 26)).toBe("Ums and likes a minute: 9.3 on day 1, not counted on day 26");
   });
 });
 

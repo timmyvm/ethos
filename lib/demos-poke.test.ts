@@ -51,13 +51,25 @@ describe("his eyes", () => {
   });
   it("are in every drawing of him that answers, a second pair where his own are shut, and never shown", () => {
     for (const pose of DEMOS_POSES) {
-      const { up } = demosLayers(pose, "t", undefined, "full", false, true);
+      const { up } = demosLayers(pose, "t", { alive: true });
       expect(up.match(/class="d-own d-[lr]"/g), pose).toHaveLength(2);
       expect(up.match(/class="d-other d-[lr]" display="none"/g), pose).toHaveLength(2);
       expect(up.match(/class="d-low" display="none"/g), pose).toHaveLength(2);
       expect(up.match(/class="d-gaze d-gaze-l"/g), pose).toHaveLength(1);
       expect(up.match(/class="d-hit"/g), pose).toHaveLength(1);
-      expect(eyesOf(pose).shut, pose).toBe(["celebrate", "listen", "pleased", "beaten", "asleep", "snoozing"].includes(pose));
+      expect(eyesOf(pose).shut, pose).toBe(["celebrate", "listen", "pleased", "beaten", "asleep", "snoozing", "attablelistens", "buried"].includes(pose));
+    }
+  });
+  it("has no hole in him a finger falls through: every piece of where he can be pressed is drawn the same way round", () => {
+    /* a press on his chest, right under his chin, met nothing in every pose that stands, and people said that he ignored them */
+    for (const pose of DEMOS_POSES) {
+      const d = /class="d-hit" d="([^"]+)"/.exec(demosLayers(pose, "t", { alive: true }).up)![1];
+      for (const piece of d.split(/(?=M)/)) {
+        const sweeps = [...piece.matchAll(/a[\d.]+ [\d.]+ 0 1 ([01])/g)].map((m) => m[1]);
+        if (sweeps.length) { expect(sweeps, `${pose}: ${piece}`).toEqual(["0", "0"]); continue; }
+        /* the only one with corners is his trunk */
+        expect(piece, pose).toBe("M104 236V430H296V236Z");
+      }
     }
   });
   it("cost a picture of him nothing", () => {

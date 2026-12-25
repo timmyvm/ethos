@@ -279,13 +279,13 @@ const OWN: Readonly<Record<number, string>> = {
   12: "It’s nearly off\nthe top of the screen.",
   13: "It won’t fit beside me\nany more.",
   14: "It goes right over my head now.",
-  30: "It goes all the way round me now.",
+  29: "It’s short again.\nThe good bit’s the pattern.",
   50: "I’m going to need a bigger chair.",
-  100: "It goes round me twice.",
+  100: "Three woven now.\nPeople think I knit.",
   200: "Doorways are a problem.",
   365: "A whole year, out loud.\nPlease send snacks.",
 };
-/** From the fifteenth day on it is round him, and these take turns. This page is seen every day, so there are enough of them that none is back within a week. */
+/** From the fifteenth day until four weeks are full it is round him, and these take turns. This page is seen every day, so there are enough of them that none is back within a week. */
 const ROUND = [
   "It’s lovely and warm\nin here.",
   "Somebody’s going to trip\nover this.",
@@ -294,19 +294,24 @@ const ROUND = [
   "Another one on the end.\nThe end’s getting far away.",
   "It has its own seat\non the bus now.",
   "If I turn round now,\nit takes a while.",
-  "Same again tomorrow?\nAsking for a tail.",
   "I’ve started introducing it\nseparately.",
   "It used to be a short tail.\nI remember it fondly.",
 ] as const;
-/** and past a hundred this is so as well */
-const GOLD = "There’s more gold on it\nthan there is me.";
+/** Every four full weeks are woven into one band (components/demos/tail.ts), and the days since then are stripes of their own after it. */
+const FOUR_WEEKS = 28;
+const ONES = ["", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen"] as const;
+const TENS = ["", "", "twenty", "thirty", "forty", "fifty", "sixty", "seventy", "eighty", "ninety"] as const;
+/** In words, because the count is over it as a figure, as big as it goes. */
+const inWords = (n: number): string => (n < 20 ? ONES[n] : n < 100 ? `${TENS[Math.floor(n / 10)]}${n % 10 ? `-${ONES[n % 10]}` : ""}` : `${ONES[Math.floor(n / 100)]} hundred${n % 100 ? ` and ${inWords(n % 100)}` : ""}`);
+const asStart = (s: string) => s[0].toUpperCase() + s.slice(1);
 
-/** The day's own line, or one of those in turn. The same count always says the same thing. */
+/** The day's own line, or one of those in turn; and once there is a band on it, how far it is to the next. The same count always says the same thing. (On the day a band is woven he says that and nothing else: components/StreakMoment.tsx.) */
 export function streakCheer(to: number): string {
   if (OWN[to]) return OWN[to];
   if (to > 365 && to % 365 === 0) return "Another year, out loud.\nMore snacks, please.";
-  const list = to > 100 ? [...ROUND, GOLD] : ROUND;
-  return list[Math.max(0, to) % list.length];
+  if (to <= FOUR_WEEKS) return ROUND[Math.max(0, to) % ROUND.length];
+  const [bands, past] = [Math.floor(to / FOUR_WEEKS), to % FOUR_WEEKS];
+  return past % 2 ? `${asStart(inWords(past))} ${past === 1 ? "stripe" : "stripes"} past\nthe last band.` : `${asStart(inWords(FOUR_WEEKS - past))} more and that’s\n${inWords(bands + 1)} woven.`;
 }
 
 /** What he says under the count, one thing: the best run passed, that they are back, or the day's own line. Where something saved it, that is over it (`savedBy`), and there is nothing to add. */

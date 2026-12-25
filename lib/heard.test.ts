@@ -69,6 +69,13 @@ describe("what he heard is the one thing to do, over them not doing it", () => {
     const left = twice.words.filter((w) => w.start < h.part!.cut!.from - 0.01 || w.start >= h.part!.cut!.until - 0.01).map((w) => w.word).join(" ");
     expect(left).toMatch(/^I went to the market/);
   });
+  it("a word that was meant twice is not a stumble, whatever the count makes of it: said once it says something else", () => {
+    const strong = { pause: 95, fillers: 100, repairs: 20, pace: 96, range: 90 };
+    const meant = talk("Do not write what you did. If you want to start, start tonight. Then close it and go to bed.");
+    expect(meant.metrics.repairCount).toBeGreaterThan(0);
+    expect(hears(meant, "repairs", { tier1: strong })?.title ?? "").not.toMatch(/finish the sentence/);
+    expect(hears(talk("Do not write what you did. If you want to start then the, the best of it is tonight. Then close it and go to bed."), "repairs", { tier1: strong })?.other).toBe("The same, said once");
+  });
   it("says the thing and plays nothing where the words have no seconds, and never “not one” when there was one", () => {
     expect(heardOf({ trait: "fillers", scorable: true, metrics: said.metrics, transcript: said.transcript, words: null })).toMatchObject({ kind: "next", title: "Next time, pause where the “um” was", part: null, other: null });
     /* counted, and nobody kept which */
@@ -141,17 +148,30 @@ describe("every advice can be heard twice, as it was and as it could have been",
   });
 });
 
+/* "Not one um. I listened hard." on the score, and a whole screen and a whole press to say it again (three judges, 25 Dec). */
 describe("where there is nothing to do about it", () => {
   const clean = talk("The river is lower this year. Farmers noticed it first. A dry spring did most of that, and the rest was us. We can fix the part that was us.");
-  it("says what went well, of what it was for, and only that", () => {
-    expect(plain(hears(clean, "fillers")!.title)).toBe("Not one. I listened hard.");
-    expect(hears(clean, "fillers")).toMatchObject({ kind: "well", part: null, other: null });
+  const pauses = [{ t: 4.2, len: 1.1, kind: "pre", verdict: "landing" }, { t: 9, len: 1.6, kind: "pre", verdict: "landing" }, { t: 14, len: 1.2, kind: "pre", verdict: "landing" }] as unknown as Pause[];
+  it("there is no such screen, whatever the recording was for", () => {
+    const well = { ...clean, metrics: { ...clean.metrics, pauses, wpm: 146, fillerCount: 0, fillers: [], repairCount: 0 } };
+    for (const trait of ["fillers", "pause", "repairs", "pace", "range"] as const) expect(hears(well, trait, { cue: null, tier1: { pause: 95, fillers: 100, repairs: 100, pace: 96, range: 90 } }), trait).toBeNull();
   });
-  it("plays the best pause there was, where pauses are what it was for", () => {
-    const pauses = [{ t: 4.2, len: 1.1, kind: "pre", verdict: "landing" }, { t: 9, len: 1.6, kind: "pre", verdict: "landing" }] as unknown as Pause[];
-    const h = hears({ ...clean, metrics: { ...clean.metrics, pauses } }, "pause", { cue: null })!;
-    if (h.kind === "well") expect(h.title).toBe("Both pauses came after a full sentence");
-    expect(h.part!.from).toBeLessThanOrEqual(9);
+  it("and somebody with no ums still hears of the next thing there is to mend", () => {
+    const quick = { ...clean, metrics: { ...clean.metrics, pauses, wpm: 196, fillerCount: 0, fillers: [], repairCount: 0 } };
+    expect(hears(quick, "fillers", { cue: null, tier1: { pause: 95, fillers: 100, repairs: 100, pace: 20, range: 90 } })?.kind).toBe("next");
+  });
+});
+
+/* It is all that stands beside it in a chat, so it says what the two of them are (the designer and the 17 year old would both send exactly this). */
+describe("the two of them as one file", () => {
+  it("is called what a friend would call it, and is only there where there are two", () => {
+    expect(hears(talk(HABITS))!.file).toBe("Me with the um, then without it");
+    expect(hears(talk("I went to I went to the market on Sunday with my brother. It rained all day. We bought four oranges and a lamp that never worked."), "repairs")!.file).toBe("Me saying it twice, then once");
+    const none = talk(HABITS);
+    expect(heardOf({ trait: "fillers", scorable: true, metrics: none.metrics, transcript: none.transcript, words: null })!.file).toBeNull();
+  });
+  it("has nothing in its name that a phone will not have in one", () => {
+    for (const name of ["Me with the um, then without it", "Me saying it twice, then once"]) expect(name).toMatch(/^[\w ,]+$/);
   });
 });
 

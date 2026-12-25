@@ -5,7 +5,9 @@
  * and the one the server sends all open the same recording: the next practice of
  * the skill they are on (lib/life.ts `lifeOf`), on that practice's own topic.
  * So today's recording is a lesson's, every one of them moves something, and
- * somebody who only ever presses Talk goes through all forty five.
+ * somebody who only ever presses Talk goes through all forty five. On their first
+ * days, and every second one after that, what they talk about is what they said
+ * they came for (`cameFor`): the lesson is the same one, and it counts for it.
  *
  * Which skill comes after the one they finish is decided on the raw measurement,
  * never on a percentile: every scale in content/norms.ts is provisional, and the
@@ -16,12 +18,13 @@
 
 import { LESSONS, lessonById, lessonFor, type Lesson } from "@/content/lessons";
 import { NORMS } from "@/content/norms";
-import { PAINS, type Pool } from "@/content/portfolio";
+import { GOALS, PAINS, type Pool } from "@/content/portfolio";
 import type { TraitId } from "@/content/traits";
+import { dayKey } from "./days";
 import { parsePracticeId } from "./lesson-progress";
 import type { Filed, Life } from "./life";
 import { repHref } from "./rep-href";
-import { TOPICS, fitsPool, topicById, type Topic } from "./topics";
+import { TOPICS, fitsPool, topicById, type Goal, type Topic } from "./topics";
 import type { TraitReading } from "./trait-readings";
 
 /**
@@ -93,6 +96,24 @@ export function standInFor(topic: Topic, pool: Pool): Topic {
   return round.find((t) => t.shape === topic.shape && fitsPool(t, pool) && !TAUGHT.has(t.id)) ?? topic;
 }
 
+/** So many days they have talked on begin with what they came for, and after that every second one does. */
+const FIRST_DAYS = 4;
+/**
+ * The topic today asks of somebody who said what they want to be able to do, or null on a day that is
+ * the lesson's own, and for one more on the same day. It is the first they have not talked about yet
+ * of the four for their answer; then of the other twelve, because whoever has to hold a room is asked
+ * things they cannot answer as well; and once there is none left, the one that was longest ago.
+ */
+export function cameFor(goal: Goal | null | undefined, rows: readonly Filed[], now: Date, pool: Pool): string | null {
+  const at = GOALS.findIndex((g) => g.id === goal);
+  const days = new Set(rows.map((r) => dayKey(new Date(r.created_at))));
+  if (at < 0 || days.has(dayKey(now)) || (days.size >= FIRST_DAYS && (days.size - FIRST_DAYS) % 2 === 0)) return null;
+  const when = new Map<string, string>();
+  for (const r of rows) { const id = topicIdOf(r.lesson_id, pool); if (id && (when.get(id) ?? "") < r.created_at) when.set(id, r.created_at); }
+  const theirs = [...GOALS.slice(at), ...GOALS.slice(0, at)].flatMap((g) => TOPICS.filter((t) => t.goal === g.id && fitsPool(t, pool)));
+  return theirs.reduce((a, b) => ((when.get(b.id) ?? "") < (when.get(a.id) ?? "") ? b : a)).id;
+}
+
 export interface Talk {
   /** the lesson as this person's pool has it, and which of its three this is */
   lesson: Lesson;
@@ -104,14 +125,14 @@ export interface Talk {
 }
 
 /**
- * The next recording. Its topic is the practice's own, unless they swapped it, or
- * it is the one they talked about last: nobody is asked the same thing twice in a
- * row, however they got here.
+ * The next recording. Its topic is the practice's own, unless they swapped it, or today asks
+ * what they came for (`asks`), or it is the one they talked about last: nobody is asked the
+ * same thing twice in a row, however they got here.
  */
-export function talkOf(next: Life["next"], { pool, last = null, swap = null }: { pool: Pool; last?: string | null; swap?: string | null }): Talk {
+export function talkOf(next: Life["next"], { pool, last = null, swap = null, asks = null }: { pool: Pool; last?: string | null; swap?: string | null; asks?: string | null }): Talk {
   const lesson = lessonFor(next.lesson, pool);
   const own = topicById(lesson.practices[next.practice - 1]?.topicId) ?? TOPICS[0];
-  const topic = topicById(swap) ?? (own.id === last ? standInFor(own, pool) : own);
+  const topic = topicById(swap) ?? (asks === last ? null : topicById(asks)) ?? (own.id === last ? standInFor(own, pool) : own);
   return { lesson, practice: next.practice, skill: next.skill, topic, swapped: topic.id !== own.id };
 }
 

@@ -1,57 +1,84 @@
 "use client";
 
 /**
- * How it went. The line is the ground they stood on, and he pushes: in from the
- * far end, and they push him back, once for each thing he asked. Where it stops is
- * the verdict: everything still standing is theirs. If enough of it is, it turns
- * green, and he is delighted for them. If not, it is ground given and nothing worse:
- * he has no line about it and nothing sounds (#505).
+ * How it went, all of it on one page. The line is the ground they stood on, and he pushes: in from
+ * the far end, and they push him back, once for each thing he asked. Where it stops is the verdict:
+ * everything still standing is theirs. If enough of it is, it turns green, and he is delighted for
+ * them. If not, it is ground given and nothing worse: he has no line about it and nothing sounds (#505).
  *
- * The number is his read and never a measurement, so it says whose it is.
+ * Then he gets off it and on to the key, and what the line stood on is what he made of it: the one
+ * thing to do next time, because three would be none, and the three things he was watching
+ * (Rows.tsx). That was a page of its own, with the only useful sentence on it, behind a Continue and
+ * under the same three numbers again.
+ *
+ * The numbers are his read and never a measurement, so it says whose they are, once.
  */
 
-import { useEffect, useLayoutEffect, useMemo, useRef, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { AiReport } from "@/components/AiReport";
 import { Demos } from "@/components/demos/Demos";
 import { useShow } from "@/components/press/beats";
-import { comeFrom } from "@/components/press/carry";
-import { FlowBar, Foot, Go } from "@/components/press/Flow";
+import { comeFrom, leaveAt } from "@/components/press/carry";
+import { TOP } from "@/components/press/Flow";
 import { Line, SENTENCE, SLOTS } from "@/components/press/Line";
 import { Reel } from "@/components/press/Reel";
 import { still } from "@/components/press/still";
 import { hapticsForCues } from "@/lib/haptic-cues";
 import { haptic, preloadHaptics } from "@/lib/haptics";
 import type { HostileVerdict } from "@/lib/hostile";
-import { outcome, tug } from "@/lib/hostile-view";
+import type { Bank, Turn } from "@/lib/hostile-held";
+import { bestYet, nextTime, notesOf, outcome, tug } from "@/lib/hostile-view";
 import { landMs, type Cue } from "@/lib/sound-recipes";
 import { useHapticCues } from "@/lib/use-haptic-cues";
 import { useSoundCues } from "@/lib/use-sound-cues";
+import { Opening, Rows, Scrolls } from "./Rows";
 
-/** The first push, once he and the line are where they are going; one push to the next; and then what it comes to, a beat at a time. */
-const [FIRST, EACH, NUMBER, FACTS, KEY] = [560, 400, 420, 480, 420];
-
+/** The first push, once he and the line are where they are going; one push to the next; and then what it comes to, a beat at a time: the number, what he makes of it, the way on. */
+const [FIRST, EACH, NUMBER, NOTES, KEY] = [560, 400, 420, 900, 380];
 /** how much of him is on their side of where it has got to (`.tug-him`) */
 const STANDS = 0.2;
 
-export function Verdict({ verdict, claim, sides, bars, seen = false, go, note, onLeave, leaveLabel }: { verdict: HostileVerdict; /** what they were pushing about, and who was on which side of it, until it is settled */ claim: string; sides: string; /** all three of theirs, as the line he has just been standing on */ bars?: readonly number[]; /** they have watched it already, and have come back to it: it stands as it ended */ seen?: boolean; go: () => void; /** whose read this is */ note: ReactNode; onLeave: () => void; leaveLabel: string }) {
+export function Verdict({ verdict, claim, sides, bars, said, past, bank, onBankAgain, seen = false, foot }: {
+  verdict: HostileVerdict;
+  /** what they were pushing about, and who was on which side of it, until it is settled */
+  claim: string;
+  sides: string;
+  /** all three of theirs, as the line he has just been standing on */
+  bars?: readonly number[];
+  said: readonly Turn[];
+  /** the most they have ever held before this one, or null */
+  past: number | null;
+  bank: Bank | null;
+  onBankAgain: () => void;
+  /** they have watched it already, and have come back to it: it stands as it ended */
+  seen?: boolean;
+  /** the way on, and the way out under it, as soon as it is `ready` */
+  foot: (ready: boolean) => ReactNode;
+}) {
   const { score, won, title } = outcome(verdict);
   const moves = useMemo(() => tug(score), [score]);
   const times = useMemo(() => {
     const at = moves.map((_, i) => FIRST + i * EACH);
     const number = at[at.length - 1] + NUMBER;
-    return [...at, number, number + FACTS, number + FACTS + KEY];
+    return [...at, number, number + NOTES, number + NOTES + KEY];
   }, [moves]);
   const show = useShow(seen ? null : times);
   const [n, hurried] = seen ? [times.length, true] : [show.n, show.hurried];
   const last = moves.length;
-  const [over, numberIn, factsIn, ready] = [n >= last, n > last, n > last + 1, n > last + 2];
+  const [over, numberIn, ready] = [n >= last, n > last, n > last + 2];
   const ground = n === 0 ? 100 : moves[Math.min(n, last) - 1];
+  /* he has got off the line and on to the key: from where he stood, so where that was is noted in the frame before */
+  const [told, setTold] = useState(seen);
+  const him = useRef<HTMLDivElement>(null);
+  const key = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (n > last + 1 && !told) { leaveAt("him", him.current?.querySelector(".demos")); setTold(true); } }, [n, last, told]);
+  useLayoutEffect(() => { if (told && !seen) comeFrom("him", key.current?.querySelector<HTMLElement>(".demos") ?? null); }, [told, seen]);
 
   const to = Math.round((ground / 100) * SLOTS);
-  const him = useRef<HTMLDivElement>(null);
   const body = useRef<HTMLSpanElement>(null);
   const row = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLHeadingElement>(null);
-  useLayoutEffect(() => { comeFrom("line", row.current); comeFrom("him", (him.current?.querySelector(".demos") as HTMLElement | null) ?? null); }, []);
+  useLayoutEffect(() => { comeFrom("line", row.current); if (!seen) comeFrom("him", him.current?.querySelector<HTMLElement>(".demos") ?? null); }, [seen]);
   useEffect(() => { head.current?.focus({ preventScroll: true }); preloadHaptics(["roundWon"]); }, []);
   /* He puts his back into it, and is put back; and each of those is felt. */
   useEffect(() => {
@@ -77,36 +104,43 @@ export function Verdict({ verdict, claim, sides, bars, seen = false, go, note, o
   useSoundCues(cues);
   useHapticCues(cues ? hapticsForCues(cues) : null);
 
-  const facts = [{ value: verdict.answered.score, label: "for answering me" }, { value: verdict.composed.score, label: "for staying steady" }];
+  /* the opening knows the second each word was said at, once it is in the Log */
+  const words = bank?.stored?.take.words ?? null;
+  const notes = useMemo(() => notesOf(verdict, said.map((s, i) => (i === 0 ? { ...s, words } : s))), [verdict, said, words]);
+  const best = bestYet(score, past), advice = nextTime(notes);
   const lands = !hurried && numberIn ? "land" : "";
   return (
-    <>
-      <FlowBar onClose={onLeave} label={leaveLabel} />
-      <div data-verdict={won ? "held" : "given"} className="flex flex-1 flex-col" style={{ padding: "min(10px, 1.2cqh) var(--gutter) 0", minHeight: 0 }}>
+    <div data-verdict={won ? "held" : "given"} data-told={told ? "" : undefined} className="flow-stands hq-went" style={{ paddingTop: TOP }}>
+      <Scrolls>
         <h1 ref={head} tabIndex={-1} className="sr-only">The verdict</h1>
-        <p className="sr-only" role="status">{numberIn ? `${title}. ${score} out of 100, for holding your side. ${facts.map((f) => `${f.value} out of 100, ${f.label}`).join(". ")}.` : ""}</p>
+        <p className="sr-only" role="status">{numberIn ? `${title}. ${score} out of 100.${best ? ` ${best}.` : ""} ${advice}` : ""}</p>
         {/* what it is about, until it is settled; and then how it went, in the same place */}
         <div aria-hidden="true" className="relative">
           {numberIn ? null : <div className="rise" style={{ position: "absolute", inset: "0 0 auto", animationDelay: "110ms" }}><p className="hq-title">{claim}</p><p className="hq-under">{sides}</p></div>}
           <div key={numberIn ? "in" : "out"} className={lands} style={{ transformOrigin: "0 40%", visibility: numberIn ? undefined : "hidden" }}>
             <p className="under">{title}</p>
-            <p className="huge" style={{ "--big": "min(92px, 12cqh)", marginTop: "min(14px, 1.6cqh)" } as CSSProperties}><Reel to={score} /></p>
-            <p className="hq-under">out of 100, for holding your side</p>
+            <p className="hq-number"><span className="huge" style={{ "--big": "min(92px, 12cqh)" } as CSSProperties}><Reel to={score} /></span><span>out of 100</span></p>
+            {best ? <p className="hq-best">{best}</p> : null}
           </div>
         </div>
-        <div className="flex-1" />
-        <div className="tug" style={{ "--ground": ground / 100 } as CSSProperties}>
-          <div ref={him} className="tug-him" aria-hidden="true"><span ref={body} className="block" style={{ transformOrigin: "50% 96%" }}><Demos pose={!over ? "focused" : won ? "beaten" : "smug"} size="100%" /></span></div>
+        {told ? (
+          <div className={hurried ? "" : "rise"}>
+            <p className="hq-advice">{advice}</p>
+            <Rows notes={notes} said={said} />
+            <Opening bank={bank} onAgain={onBankAgain} />
+            <p className="hq-whose">AI-generated feedback. <AiReport where="Hostile Q&A, the verdict" id={bank?.stored?.take.repId ?? null} /></p>
+          </div>
+        ) : null}
+      </Scrolls>
+      {/* it goes down as he gets off it */}
+      {seen ? null : (
+        <div className="tug" data-out={told ? "" : undefined} style={{ "--ground": ground / 100 } as CSSProperties}>
+          {told ? null : <div ref={him} className="tug-him" aria-hidden="true"><span ref={body} className="block" style={{ transformOrigin: "50% 96%" }}><Demos pose={!over ? "focused" : won ? "beaten" : "smug"} size="100%" /></span></div>}
           <Line ref={row} bars={bars} to={to} height="var(--bars)" tone={over && won ? "var(--good-ink)" : undefined} label={`${score} of 100 is still yours`} />
         </div>
-        <div style={{ minHeight: "min(98px, 12.4cqh)", margin: "min(18px, 2cqh) 0 4px" }}>
-          <div className={factsIn && !hurried ? "rise" : ""} style={{ visibility: factsIn ? undefined : "hidden" }}>
-            <div className="hq-facts">{facts.map((f) => <p key={f.label}><b>{f.value}</b>out of 100,<br />{f.label}</p>)}</div>
-            <p className="hq-whose">{note}</p>
-          </div>
-        </div>
-      </div>
-      <Foot><Go after={0} ready={ready} onClick={go}>Continue</Go></Foot>
-    </>
+      )}
+      <div ref={key} className="stands-room" data-gap-stage="">{told ? <span className="stands-him"><Demos pose="leaning" size="100%" /></span> : null}</div>
+      {foot(ready)}
+    </div>
   );
 }

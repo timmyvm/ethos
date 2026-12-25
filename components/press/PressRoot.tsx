@@ -2,7 +2,7 @@
 
 import { useEffect } from "react";
 import { hearBacks } from "@/lib/back-closes";
-import { pressFelt, pressLet, type Moment } from "@/lib/haptics";
+import { haptic, pressFelt, pressLet, type Moment } from "@/lib/haptics";
 import { attachPress } from "./engine";
 import { watchTaps } from "./second-tap";
 
@@ -27,8 +27,9 @@ function momentOf(el: HTMLElement): Moment | null {
  *
  * It is felt on the way down, as the key hits the bottom: in the iPhone app and
  * on Android. An iPhone's Safari can only tick on release, which is
- * components/ui/TapTick.tsx. Never while a mic is hot (`data-live` on the
- * screen that holds it): the motor is a sound the mic would hear.
+ * components/ui/TapTick.tsx. What cannot be opened is felt as a no: two taps.
+ * Never while a mic is hot (`data-live` on the screen that holds it): the motor
+ * is a sound the mic would hear.
  */
 export function PressRoot() {
   useEffect(() => {
@@ -42,6 +43,7 @@ export function PressRoot() {
         if (moment) pressFelt(moment);
       },
       pressLet,
+      () => (document.querySelector("[data-live]") ? undefined : haptic("shut")),
     );
     return () => { off(); deaf(); };
   }, []);

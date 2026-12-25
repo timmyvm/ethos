@@ -9,8 +9,8 @@ import { askedIdsFrom, gameById, gameOfTheDay, GAMES, needsPremium, type Game } 
 import {
   bossSays,
   bossWeek,
+  BOSS_HERE,
   dayState,
-  freeLine,
   hostileKey,
   lessonIdsNewestFirst,
   levelFact,
@@ -19,8 +19,10 @@ import {
   NEEDS_NAME,
   NEEDS_NET,
   nextFreeDay,
+  opensLine,
   premiumAsk,
   premiumKey,
+  scoresLine,
   UPLOAD_ROW,
 } from "./games-menu";
 import { HOSTILE_TAKE_ID } from "./hostile";
@@ -97,15 +99,26 @@ describe("Hostile Q&A's key", () => {
     for (const rows of [[], [take(9), take(10)], [take(12, 5), take(12, 5), take(12, 5)]]) expect(hostileKey({ now: NOW, premium: false, rows })).toEqual(up);
   });
   it("is down once they are had, and says when it comes up", () => {
-    expect(hostileKey({ now: NOW, premium: false, rows: [take(9), take(10), take(11)], clock })).toEqual({ line: "Tomorrow at 9:00", off: true, at: on(7, 9) });
+    expect(hostileKey({ now: NOW, premium: false, rows: [take(9), take(10), take(11)], clock })).toEqual({ line: "Opens tomorrow at 9:00", off: true, at: on(7, 9) });
     // where Premium is for sale the page behind it offers more rounds, so it can be pressed
-    expect(hostileKey({ now: NOW, premium: false, rows: [take(9), take(10), take(11)], clock, sells: true })).toEqual({ line: "Tomorrow at 9:00", off: false, at: on(7, 9) });
+    expect(hostileKey({ now: NOW, premium: false, rows: [take(9), take(10), take(11)], clock, sells: true })).toEqual({ line: "Opens tomorrow at 9:00", off: false, at: on(7, 9) });
     /* one of yesterday evening's: the same day */
-    expect(hostileKey({ now: NOW, premium: false, rows: [take(20, 5), take(10), take(11)], clock })).toEqual({ line: "Again at 20:00", off: true, at: on(6, 20) });
+    expect(hostileKey({ now: NOW, premium: false, rows: [take(20, 5), take(10), take(11)], clock })).toEqual({ line: "Opens at 20:00", off: true, at: on(6, 20) });
   });
   it("is never down on Premium, nor before the plan, the recordings and the clock are known", () => {
     const three = [take(9), take(10), take(11)];
     for (const p of [{ premium: true, rows: three, now: NOW }, { premium: null, rows: three, now: NOW }, { premium: false, rows: null, now: NOW }, { premium: false, rows: three, now: null }]) expect(hostileKey(p)).toEqual(up);
+  });
+});
+
+/* Three goes and a number each, and the fourth was only stars: nothing on this page had said that a game takes one. */
+describe("what is left of the day's scores", () => {
+  const free = (used: number | null) => scoresLine({ premium: false, used });
+  it("is said once one is gone, and what comes instead once they all are", () => {
+    expect([1, 2, 3, 4].map(free)).toEqual(["2 scores left today", "1 score left today", "Stars only until midnight", "Stars only until midnight"]);
+  });
+  it("is not said where it changes nothing, or nobody knows it", () => {
+    for (const p of [{ premium: false, used: 0 }, { premium: false, used: null }, { premium: true, used: 2 }, { premium: null, used: 2 }]) expect(scoresLine(p)).toBeNull();
   });
 });
 
@@ -114,7 +127,7 @@ describe("the game of the day (the games plan, 12)", () => {
     expect(gameOfTheDay(dayKey(NOW))).toBe("interview");
     expect(gameOfTheDay(dayKey(on(7)))).toBe("rush");
   });
-  it("is open until today's round is taken, then says when it is free again", () => {
+  it("is open until today's round is taken, then says when it opens, and never that it is free: that was read as a price", () => {
     const iv = game("interview");
     const today = dayKey(NOW);
     expect(dayState(iv, { dayKey: today, rows: [], now: NOW })).toBe("open");
@@ -122,9 +135,9 @@ describe("the game of the day (the games plan, 12)", () => {
     // A round not measured still spends it: the lesson id is the record.
     expect(dayState(iv, { dayKey: today, rows: [row(6, null, "game:interview:iv2")], now: NOW })).toBe("spent");
     expect(nextFreeDay("interview", NOW)?.getDate()).toBe(8);
-    expect(freeLine("interview", NOW)).toBe("Free again on Sunday");
-    expect(freeLine("rush", NOW)).toBe("Free tomorrow");
-    expect(freeLine("qa", NOW)).toBeNull();
+    expect(opensLine("interview", NOW)).toBe("Opens on Sunday");
+    expect(opensLine("rush", NOW)).toBe("Opens tomorrow");
+    expect(opensLine("qa", NOW)).toBeNull();
   });
   it("is unknown until the day and the rounds are read, and a failed read opens it", () => {
     const iv = game("interview");
@@ -144,8 +157,8 @@ describe("a Premium game's key", () => {
     expect(premiumKey(game("interview"), free)).toEqual({ line: MENU.interview.line, off: false, fact: { say: "Level 1", tone: "plain" }, sells: false });
   });
   it("is down until its next day, says which that is, and comes up at its midnight", () => {
-    expect(premiumKey(game("rush"), free)).toEqual({ line: "Free tomorrow", off: true, at: on(7, 0), fact: null, sells: false });
-    expect(premiumKey(game("interview"), { ...free, rounds: played })).toMatchObject({ line: "Free again on Sunday", off: true, fact: null });
+    expect(premiumKey(game("rush"), free)).toEqual({ line: "Opens tomorrow", off: true, at: on(7, 0), fact: null, sells: false });
+    expect(premiumKey(game("interview"), { ...free, rounds: played })).toMatchObject({ line: "Opens on Sunday", off: true, fact: null });
   });
   it("is up and says Premium, in royal, only where that is for sale", () => {
     for (const [g, rounds] of [["rush", []], ["interview", played]] as const) expect(premiumKey(game(g), { ...free, rounds, sells: true })).toEqual({ line: MENU[g].line, off: false, fact: { say: "Premium", tone: "royal" }, sells: true });
@@ -197,7 +210,7 @@ describe("the draw's memory from the rounds", () => {
 });
 
 describe("what Games says (COPY-RULES)", () => {
-  const lines = [...Object.values(MENU).flatMap((m) => [m.name, m.line]), UPLOAD_ROW, NEEDS_NET, NEEDS_NAME, BOSS_LINE, freeLine("rush", NOW)!, freeLine("interview", NOW)!];
+  const lines = [...Object.values(MENU).flatMap((m) => [m.name, m.line]), UPLOAD_ROW, NEEDS_NET, NEEDS_NAME, BOSS_LINE, BOSS_HERE, opensLine("rush", NOW)!, opensLine("interview", NOW)!, ...[1, 2, 3].map((used) => scoresLine({ premium: false, used })!)];
   it("has no em dash, no banned word and no full stop at the end of anything", () => {
     for (const l of lines) {
       expect(l).not.toMatch(/\u2014/);
@@ -209,13 +222,14 @@ describe("what Games says (COPY-RULES)", () => {
   it("is one line a key: short enough not to wrap on a 375 phone", () => {
     for (const m of Object.values(MENU)) expect(m.line.length, m.line).toBeLessThanOrEqual(32);
   });
-  /* "Give your take. Demos cuts in" and "Take a side. Demos argues back" were read as one game, and so were two called an interview. */
+  /* "Give your take. Demos cuts in" and "Take a side. Demos argues back" were read as one game, and so were two called an interview. He says them himself, so he is never talked about. */
   it("says what is different about doing each: no two lines share the word that tells them apart", () => {
-    const small = /^(a|and|before|he|in|it|no|says|sell|the|then|this|to|your|me|hold|does)$/;
-    const told = Object.values(MENU).map((m) => m.line.toLowerCase().match(/[a-z]+/g)!.filter((w) => !small.test(w) && w !== "demos"));
+    const small = /^(a|and|before|finish|he|i|in|is|it|no|says|sell|the|then|this|to|your|me|m|hold|does)$/;
+    const told = Object.values(MENU).map((m) => m.line.toLowerCase().match(/[a-z]+/g)!.filter((w) => !small.test(w)));
     for (const [i, one] of told.entries()) for (const two of told.slice(i + 1)) expect(one.filter((w) => two.includes(w)), `${one} | ${two}`).toEqual([]);
     expect(Object.values(MENU).filter((m) => /interview/i.test(`${m.name} ${m.line}`))).toHaveLength(1);
     expect(Object.values(MENU).filter((m) => /\bhe\b/i.test(m.line)).map((m) => m.name)).toEqual(["Sell me this pen"]);
+    for (const m of Object.values(MENU)) expect(m.line).not.toMatch(/Demos/);
   });
   it("calls every game what its own screens and the Log call it", () => {
     for (const g of GAMES) expect(MENU[g.id as keyof typeof MENU].name).toBe(g.name);
@@ -238,8 +252,10 @@ describe("the key itself", () => {
     expect(draw({ fact: "Mastered", tone: "gold" })).toMatch(/text-gold-ink">Mastered</);
     expect(draw({ fact: "Level 2" })).toMatch(/text-ink-2">Level 2</);
   });
-  it("off is down and out of reach, and nothing opens: not even its page", () => {
-    const off = draw({ href: "/hostile", off: true, line: NEEDS_NET });
+  it("shut is down and out of reach, and nothing opens: not even its page. Pressed, it says no, and its line says when", () => {
+    const off = draw({ href: "/hostile", shut: true, line: NEEDS_NET });
+    expect(off).toMatch(/data-no=""/);
+    expect(off).toMatch(new RegExp(`data-why="">${NEEDS_NET}<`));
     expect(off).toMatch(/^<button/);
     expect(off).toContain('aria-disabled="true"');
     expect(off).not.toContain("href=");
@@ -267,11 +283,20 @@ describe("the page", () => {
   });
   it("never opens the Premium sheet for somebody whose plan is not known", () => {
     expect(page).toMatch(/if \(premium === null\) return;/);
-    expect(page).toMatch(/off=\{stuck \|\| key\.off\}/);
+    expect(page).toMatch(/shut=\{stuck \|\| key\.off\}/);
   });
   it("has a key that is down come up at its hour, with nobody pressing anything", () => {
     expect(page).toMatch(/const comesUp = Math\.min\(\.\.\.\[hostile, \.\.\.paid\.map\(\(p\) => p\.key\)\]/);
     expect(page).toMatch(/window\.setTimeout\(\(\) => setNow\(new Date\(\)\), Math\.min\(2_147_483_647, Math\.max\(0, comesUp - Date\.now\(\)\) \+ 250\)\)/);
+  });
+  it("has what is shut last of them, and says how many scores are left under the page's name, only to whoever counts them", () => {
+    expect(page).toMatch(/\{hostile\.off \? null : qanda\}/);
+    expect(page).toMatch(/\{!walled && hostile\.off \? qanda : null\}\s*<\/section>/);
+    expect(page).toMatch(/const left = walled \|\| !now \? null : scoresLine\(\{ premium, used: scoredUsedToday\(/);
+  });
+  it("has each of them in the sleeve of its own room, in the colour its wall is", () => {
+    const walls = readFileSync("app/globals.css", "utf8") + ["index", "Door", "Glass", "Panel"].map((f) => { try { return readFileSync(`components/rep/sets/${f}.tsx`, "utf8"); } catch { return ""; } }).join("") + readFileSync("lib/game-sets.ts", "utf8");
+    for (const id of ["qa", "rush", "interview", "room"] as const) expect(walls.toLowerCase(), id).toContain(MENU[id].cover.toLowerCase());
   });
   it("has Upload beside the scores and not among the games, and says why when it is no use", () => {
     const [column, foot] = page.split("</section>");
@@ -288,7 +313,7 @@ describe("the page", () => {
   });
   /* "3 rounds left" was said to somebody who could have none. */
   it("says once, on the key over them, that they need an account, to somebody with none who has had theirs, and each of them says what it is", () => {
-    expect(page.match(/line=\{(?:BOSS_LINE|MENU\.\w+\.line|words\.line)\} href=\{wall\(/g)).toHaveLength(4);
+    expect(page.match(/line=\{(?:BOSS_LINE|MENU\.\w+\.line|MENU\[id\]\.line)\} href=\{wall\(/g)).toHaveLength(4);
     expect(page.match(/\{NEEDS_NAME\}|\? NEEDS_NAME/g)).toHaveLength(1);
     expect(readFileSync("components/games/BossKey.tsx", "utf8")).toContain("<span className=\"boss-why\">{GAMES_NEED_NAME}</span>");
     expect(page).toMatch(/\{walled \? <SignKey href=\{signFrom\("\/games"\)\} \/> : <BossKey /);

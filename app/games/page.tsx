@@ -1,12 +1,13 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Demos } from "@/components/demos/Demos";
 import { BossKey, SignKey } from "@/components/games/BossKey";
 import { Paywall } from "@/components/LazyPaywall";
 import type { PaywallAsk } from "@/components/Paywall";
 import { PictureKey } from "@/components/press/PictureKey";
-import { art } from "@/components/press/art";
+import { cover } from "@/components/press/art";
 import { LinkRow } from "@/components/settings/Rows";
 import { ErrorLine } from "@/components/ui/ErrorState";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
@@ -16,14 +17,15 @@ import { dayKey } from "@/lib/days";
 import { fetchGameRounds, fetchProfile, fetchRepSpine, heldGameRounds, heldPremium, heldSpine, type RepSpine } from "@/lib/client-data";
 import { expectDraw, markDrawn } from "@/lib/first-draw";
 import { askedIdsFrom, drawFresh, gameById, gameOfTheDay, GAMES, needsPremium, type Game } from "@/lib/games";
-import { BOSS_LINE, bossWeek, dayState, hostileKey, lessonIdsNewestFirst, levelFact, MENU, NEEDS_NAME, NEEDS_NET, premiumAsk, premiumKey, UPLOAD_ROW, type BossWeek, type Fact, type Rounds } from "@/lib/games-menu";
+import { BOSS_COVER, BOSS_HERE, BOSS_LINE, bossWeek, dayState, hostileKey, lessonIdsNewestFirst, levelFact, MENU, NEEDS_NAME, NEEDS_NET, premiumAsk, premiumKey, scoresLine, UPLOAD_ROW, type BossWeek, type Fact, type Rounds } from "@/lib/games-menu";
 import { signFrom, wallAt } from "@/lib/games-wall";
 import { forgetProfile, restoreHeld } from "@/lib/held";
-import { BOSS_NAME } from "@/lib/home-modes";
 import { ladderState } from "@/lib/ladder";
 import { weekStart } from "@/lib/level";
 import { GAMES_LOG_HREF, GAMES_LOG_LABEL } from "@/lib/log-view";
+import { phoneAccount } from "@/lib/phone-session";
 import { repHref } from "@/lib/rep-href";
+import { readScoredLeft, scoredUsedToday } from "@/lib/scored-left";
 import { phoneStore } from "@/lib/store";
 import { useOnSale } from "@/lib/use-on-sale";
 import { useOnline } from "@/lib/use-online";
@@ -33,16 +35,19 @@ import { useWarm } from "@/lib/use-warm";
 
 /**
  * Games: a column of big keys, each one game. The week's boss first, bigger than
- * the rest and the only orange one; then the rest, all of one height and one
- * distance; and flat under them, because neither is one, a file of their own and
- * their scores. What each says is lib/games-menu.ts.
+ * the rest and the only orange one; then the rest, each the sleeve of the room it is
+ * played in, all of one height and one distance; and flat under them, because neither
+ * is one, a file of their own and their scores. What each says is lib/games-menu.ts.
  *
+ *  - Under the page's name is what is left of the day's scores, once one is gone: a
+ *    game takes one, and nobody should find that out from the one that has none.
  *  - Nothing is guessed. The week and the day are the device's, read after
  *    mount; a level is said once it is known, and the keys never move for it. A
  *    press that lands before then waits for it, and the key stays down: a player
  *    with level 2 open must not be sent to level 1.
- *  - What cannot be played today is down, and says when it can. It comes up by
- *    itself when that is so, with nobody pressing anything.
+ *  - What cannot be played today is down, in greys and last of them, and says when it
+ *    opens. Pressed, it says no and says that again. It comes up by itself when that is
+ *    so, with nobody pressing anything.
  *  - Today's free Premium game is first of the two and plays. The other, and that
  *    one once its round is taken, are down until their next day; or, where Premium
  *    is for sale, up, and open its sheet.
@@ -58,7 +63,8 @@ import { useWarm } from "@/lib/use-warm";
 const SEEN_KEY = "ethos.practice.bossSeen";
 /** A press that opened nothing (the network went as it was pressed) lets its key up again. */
 const GIVE_UP_MS = 6000;
-const PICTURE: Record<string, ReactNode> = { rush: art.sand, interview: art.brief };
+/** A game's name, its cover and what is on it, which is the thing in its room. What it says today is said where it is drawn. */
+const sleeve = (id: keyof typeof MENU) => ({ title: MENU[id].name, cover: MENU[id].cover, picture: cover[id] });
 
 export default function GamesPage() {
   const router = useRouter();
@@ -178,17 +184,26 @@ export default function GamesPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [pressed, rounds, now, premium]);
 
+  /* the last answer this phone had about them, or what it has read of today's */
+  const left = walled || !now ? null : scoresLine({ premium, used: scoredUsedToday({ entry: readScoredLeft(), uid: phoneAccount(), now, rows: spine && spine.map((r) => ({ created_at: r.created_at, ethos_index: r.ethos_index ?? null })) }) });
+
   const said = (f: Fact | null) => (f ? { fact: f.say, tone: f.tone } : {});
   const roundsFailed = rounds === "failed";
+  /* its day's rounds had, it is with the others that are shut */
+  const qanda = <PictureKey {...sleeve("hostile")} line={online ? hostile.line : NEEDS_NET} href="/hostile" shut={!online || hostile.off} />;
   /** what the two Premium ones are waiting for, if they are: a plan nobody knows */
   const stuck = planFailed && premium === null;
 
   return (
-    <main className="px-4 pb-[var(--nav-clear)] pt-7">
+    <main data-page="games" className="px-4 pb-[var(--nav-clear)] pt-7">
       <ScreenHeader title="Games" />
+      {/* in the room beside him, so nothing moves for it */}
+      {left ? <p className="games-left">{left}</p> : null}
 
-      {walled ? <SignKey href={signFrom("/games")} /> : <BossKey topic={now ? bossCardTopic(spine, now) : null} week={week} last={lastBossIndex(spine)} premium={premium} arrive={arrive} />}
+      {/* the two halves of it on a computer (app/globals.css, the area `computer`); on a phone they are one under the other and nothing more */}
+      <div className="games-boss">{walled ? <SignKey href={signFrom("/games")} /> : <BossKey topic={now ? bossCardTopic(spine, now) : null} week={week} last={lastBossIndex(spine)} premium={premium} arrive={arrive} />}</div>
 
+      <div className="games-rest">
       {/* What is not there is said once, over the first thing it is missing from. That there is no internet is the strip's to say (components/OfflineNote.tsx), and the keys it stops say so themselves. */}
       {roundsFailed && online ? (
         <ErrorLine onRetry={stuck ? readAll : readRounds} className="mt-5">{stuck ? "Your levels and your plan didn’t load." : "Your levels didn’t load."}</ErrorLine>
@@ -197,31 +212,30 @@ export default function GamesPage() {
       <section aria-label="All of them" className="game-keys" data-even={stuck ? undefined : ""}>
         {walled ? (
           <>
-            <PictureKey art={art.boss} title={BOSS_NAME} line={BOSS_LINE} href={wall("/boss") ?? "/boss"} />
-            <PictureKey art={art.qa} title={MENU.qa.name} line={MENU.qa.line} href={wall("/rep?game=qa") ?? "/rep"} />
-            <PictureKey art={art.horns} title={MENU.hostile.name} line={MENU.hostile.line} href={wall("/hostile") ?? "/hostile"} />
+            <PictureKey cover={BOSS_COVER} picture={<Demos pose="smug" size="100%" quiet bare />} title={BOSS_HERE} line={BOSS_LINE} href={wall("/boss") ?? "/boss"} />
+            <PictureKey {...sleeve("qa")} line={MENU.qa.line} href={wall("/rep?game=qa") ?? "/rep"} />
+            <PictureKey {...sleeve("hostile")} line={MENU.hostile.line} href={wall("/hostile") ?? "/hostile"} />
           </>
         ) : (
           <>
-            <PictureKey art={art.qa} title={MENU.qa.name} line={MENU.qa.line} {...said(levelFact(rounds, "qa", now))} busy={pressed?.id === "qa"} onClick={() => setPressed(gameById("qa"))} />
-            <PictureKey art={art.horns} title={MENU.hostile.name} line={online ? hostile.line : NEEDS_NET} href="/hostile" off={!online || hostile.off} />
+            <PictureKey {...sleeve("qa")} line={MENU.qa.line} {...said(levelFact(rounds, "qa", now))} busy={pressed?.id === "qa"} onClick={() => setPressed(gameById("qa"))} />
+            {hostile.off ? null : qanda}
           </>
         )}
-        <PictureKey art={art.pen} title={MENU.room.name} line={MENU.room.line} href="/interview" />
+        <PictureKey {...sleeve("room")} line={MENU.room.line} href="/interview" />
         {stuck && online && !roundsFailed ? <ErrorLine onRetry={readPlan} className="my-1">Your plan didn’t load, so these two have to wait.</ErrorLine> : null}
         {paid.map(({ g, key }) => {
-          const words = MENU[g.id as keyof typeof MENU];
+          const id = g.id as keyof typeof MENU;
           return walled ? (
-            <PictureKey key={g.id} art={PICTURE[g.id]} title={words.name} line={words.line} href={wall(`/rep?game=${g.id}`) ?? "/rep"} />
+            <PictureKey key={g.id} {...sleeve(id)} line={MENU[id].line} href={wall(`/rep?game=${g.id}`) ?? "/rep"} />
           ) : (
             /* which of the two is first is the day's to say, and a server does not know the day: unseen until it is known, so neither changes places under a finger */
             <div key={g.id} style={{ visibility: now ? undefined : "hidden" }}>
               <PictureKey
-                art={PICTURE[g.id]}
-                title={words.name}
+                {...sleeve(id)}
                 line={!stuck ? key.line : online ? undefined : NEEDS_NET}
                 {...said(key.fact)}
-                off={stuck || key.off}
+                shut={stuck || key.off}
                 busy={pressed?.id === g.id}
                 opens={key.sells ? "dialog" : undefined}
                 onClick={() => setPressed(g)}
@@ -229,11 +243,13 @@ export default function GamesPage() {
             </div>
           );
         })}
+        {!walled && hostile.off ? qanda : null}
       </section>
 
       <div className="mt-5 text-balance">
         <LinkRow href={wall("/upload") ?? "/upload"} label={UPLOAD_ROW} note={walled ? NEEDS_NAME : undefined} off={online ? undefined : NEEDS_NET} />
         <LinkRow href={GAMES_LOG_HREF} label={GAMES_LOG_LABEL} />
+      </div>
       </div>
 
       {/* once they are in the page is right behind the sheet, before it goes */}

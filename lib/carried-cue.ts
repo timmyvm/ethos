@@ -36,6 +36,16 @@ import { cueTitle } from "./cue-words";
 export { cueTitle, warmupLead } from "./cue-words";
 
 /** What a cue is about: one measured thing, each in one trait's unit. */
+/**
+ * The restarts he can point at, of the ones somebody would hear as one (lib/restarts.ts). One word
+ * said twice in a row is a stumble where it is one of the small ones, "the the" or "I, I". Any other
+ * is as often meant, and said once it says something else: "If you want to start, start tonight."
+ */
+export function stumbles(units: readonly Pick<TranscriptUnit, "key" | "start" | "sentence" | "small">[]): { from: number; again: number }[] {
+  const said = units.filter((u) => u.start !== null && u.key);
+  return restartsFrom(units).filter((r) => { const i = said.findIndex((u) => u.start === r.from); return said[i + 1]?.start !== r.again || said[i].small; });
+}
+
 export type CueKind = "filler" | "searching" | "filled" | "unheld" | "restarts" | "fast" | "slow" | "repeat";
 
 const CUE_TRAIT: Record<CueKind, TraitId> = {
@@ -236,7 +246,7 @@ function candidates(take: CueTake): Found[] {
 
   const r = take.metrics.repairCount ?? 0;
   /* the count is the score's; that there is one to be told about is not, because it takes in plenty nobody would call one (lib/restarts.ts) */
-  if (r > 0 && (!take.words?.length || restartsFrom(units(take)).length)) out.push({ kind: "restarts", word: null, n: r });
+  if (r > 0 && (!take.words?.length || stumbles(units(take)).length)) out.push({ kind: "restarts", word: null, n: r });
 
   const wpm = Math.round(take.metrics.wpm);
   if (wpm > PACE_ZONE[1]) out.push({ kind: "fast", word: null, n: wpm });

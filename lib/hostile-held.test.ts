@@ -6,7 +6,7 @@ import { holdJudged, lastJudged, letGoJudged, type Judged } from "./hostile-held
 const one = { score: 74, citedMoment: "“it” held", improve: "Say it once more." };
 const verdict: HostileVerdict = { held: one, answered: one, composed: one, coachLine: "You held it." };
 const judged = (who: string | null): Judged => ({
-  who, side: "for", verdict, on: "verdict", bank: null, prompt: { id: "zoos", claim: "Zoos should exist" },
+  who, side: "for", verdict, past: 61, bank: null, prompt: { id: "zoos", claim: "Zoos should exist" },
   round: { said: [{ transcript: "a", seconds: 40, levels: [], url: "blob:a" }, { transcript: "b", seconds: 30, levels: [], url: "blob:b" }], asked: [], numbers: [] },
 });
 
@@ -16,7 +16,8 @@ describe("the last round he judged", () => {
   it("is there for whoever it was, however they left it, and for nobody else", () => {
     holdJudged(judged("ana"));
     expect(lastJudged("ana")?.verdict).toBe(verdict);
-    expect(lastJudged("ana")?.on).toBe("verdict");
+    /* read again now it would have this one in it, and no best is past itself */
+    expect(lastJudged("ana")?.past).toBe(61);
     expect(lastJudged("ben")).toBeNull();
     expect(lastJudged(null)).toBeNull();
   });

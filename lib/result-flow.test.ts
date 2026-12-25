@@ -22,7 +22,7 @@ const metrics = { ...computeMetrics([], 62), durationS: 62, wpm: 145, fillerCoun
 const result = (transcript: string, o = {}) => ({ transcript, words: [], metrics, tier1: { pause: 72, fillers: 95, repairs: 90, pace: 93, range: 66 }, anchors: { hedgeCount: 0, restartCount: 0 }, coach: null, ethosIndex: 905, previousIndex: 662, repId: "rep-1", scorable: true, judged: { ran: true, unlimited: false, remaining: 2, capped: false }, xp: 10, xpMultiplier: 1, mods: [], accuracy: null, round: null, ...o }) as unknown as Props["result"];
 const page = (r: Props["result"], o: Partial<Props> = {}) =>
   renderToStaticMarkup(createElement(Results, {
-    result: r, config: { lessonId: "lesson:the-cold-open:1", kind: "daily" } as unknown as Props["config"], bests: [{ headline: "Best Ethos yet", detail: "past your 660" }] as Props["bests"], levelUp: null, rulesNote: null, presence: null, tester: null, resultKey: "k", wave: [], clipUrl: null, audioUrl: null,
+    result: r, config: { lessonId: "lesson:the-cold-open:1", kind: "daily" } as unknown as Props["config"], bests: [{ headline: "Best Ethos yet", detail: "past your 660" }] as Props["bests"], rulesNote: null, presence: null, tester: null, resultKey: "k", wave: [], clipUrl: null, audioUrl: null,
     premium: false, coined: 1, comeback: false, rideTo: null, plateau: null, anonymous: false, repCountBefore: 22, line: 662, takesBefore: 0, streakNow: 7, repair: null, repsNow: [], spineNow: [], settled: true, firstToday: true, cueBefore: null, onCue() {}, say: null, startedAt: Date.UTC(2026, 11, 23, 9), walkRows: null,
     streakMoment: null, onStreakShown() {}, onUpgrade() {}, onRetake() {}, lost: null, support: false, ...o,
   }));
@@ -33,9 +33,9 @@ describe("the score of any other recording", () => {
   it("has its stars, what it is against, and everything behind one key", () => {
     const html = page(result(SAID));
     expect(html).toContain('aria-label="3 of 3 stars"');
-    expect(text(html)).toContain("Your best yet, past 660");
+    expect(text(html).replace(/\u00a0/g, " ")).toContain("Your best score yet, past 660");
     /* the way on says what it is waiting for, until the number has landed */
-    expect(keys(html).slice(-2)).toEqual(["Adding it up", "Every number"]);
+    expect(keys(html).slice(-2)).toEqual(["Adding it up", "What made 905"]);
     expect(html).toMatch(/data-um=""/);
   });
 });
@@ -48,11 +48,12 @@ describe("after words the support line came up for", () => {
     expect(keys(html)).toEqual([]);
   });
 
-  it("the score is the number and what it is: no star, no best, nothing counted at them, nothing to press but the way on", () => {
+  it("the score is there, and what it is: no star, no best, nothing counted at them, nothing to press but the way on", () => {
     const html = page(result(DARK));
-    expect(text(html)).toMatch(/905 Out of 1000\./);
+    expect(text(html).replace(/\u00a0/g, " ")).toMatch(/905 Your score, out of 1000/);
     expect(html).not.toMatch(/data-star|class="stars"|data-um=""|role="slider"/);
-    expect(text(html)).not.toMatch(/best|usual|slip|filler|\bums?\b|words a minute|better/i);
+    /* what it is called for somebody who hears the page is not a thing said of it */
+    expect(text(html.replace(/<h1[\s\S]*?<\/h1>/, ""))).not.toMatch(/best|usual|slip|filler|\bums?\b|words a minute|better/i);
     expect(html).not.toContain("kill");
     expect(html).toContain('data-pose="neutral"');
     expect(keys(html)).toEqual(["Continue"]);
@@ -68,13 +69,27 @@ describe("after words the support line came up for", () => {
     }
   });
 
-  it("the groove is there, and nobody dances: not on a level, and not on the one that fills the record", () => {
-    const grooves = Array.from({ length: PER_RECORD }, (_, i) => grooveOf({ seconds: 60, pauses: [], ums: [] }, i, "pink"));
-    const draw = (plain: boolean) => renderToStaticMarkup(createElement(Groove, { recordings: 45, grooves, golds: [], note: { title: "That’s on the record", line: "It’s kept, with the others." }, lands: "level", plain, go: { label: "Continue", onClick() {} } }));
-    expect(draw(false)).toMatch(/data-pose="celebrate"[\s\S]*rc-shock|rc-shock[\s\S]*data-pose="celebrate"/);
-    expect(draw(false)).toContain("rc-leaf");
-    expect(draw(true)).toContain('data-pose="neutral"');
-    expect(draw(true)).not.toMatch(/rc-shock|rc-leaf|celebrate/);
+  it("wins nothing and has no page about its record, and Today is not told to cut it", () => {
+    const flow = readFileSync("components/result/ResultFlow.tsx", "utf8");
+    expect(flow).toMatch(/const note = record && !heavy \? grooveNote\(/);
+    expect(flow).toMatch(/const cutThere = result\.repId && scorable && !heavy \? result\.repId : null;/);
+  });
+});
+
+/* Decision 3 of the second round: the fourth time in an evening they only want to go again. */
+describe("a recording that won something", () => {
+  const grooves = Array.from({ length: PER_RECORD }, (_, i) => grooveOf({ seconds: 60, pauses: [], ums: [] }, i, "pink"));
+  const draw = (note: ComponentProps<typeof Groove>["note"], n = 45) => renderToStaticMarkup(createElement(Groove, { recordings: n, grooves: grooves.slice(0, n), golds: [], note, lands: "groove", go: { label: "Continue", onClick() {} } }));
+  it("has a way on from the first frame, that says so: nobody waits for a groove", () => {
+    expect(keys(draw({ title: "That’s gone gold", line: "45 recordings." }))).toEqual(["Continue"]);
+    expect(draw({ title: "That’s gone gold", line: "45 recordings." })).not.toMatch(/Cutting|data-wants/);
+    expect(draw({ title: "That’s gone gold", line: "45 recordings." })).toContain("rc-leaf");
+  });
+  it("ticks a lesson only where the last was better than the first, and lights its three rings where it was not", () => {
+    const lesson = (better: boolean) => draw({ title: better ? "That’s a lesson done" : "All three done", line: "x.", turned: { kind: "lesson", better, hue: "blue" } }, 12);
+    expect(lesson(true)).toContain('data-ticked=""');
+    expect(lesson(false)).not.toContain("data-ticked");
+    expect(lesson(false).match(/<circle[^>]*stroke-width="17"/g)).toHaveLength(3);
   });
 });
 
@@ -85,7 +100,7 @@ it("offers nothing again, and asks nothing, on a stored recording or an upload o
   expect(stored).toMatch(/\{!heavy && rep\.client_id && showsMatchCheck\(/);
   expect(stored).toMatch(/\{!heavy && pausedTester\(tester\) /);
   expect(stored).toMatch(/best=\{!heavy && /);
-  expect(upload).toMatch(/\{heavy \? null : <Key tone="quiet" onClick=\{another\}>/);
+  expect(upload).toMatch(/\{heavy \? null : <Under><Door onClick=\{another\}>/);
 });
 
 /* It was drawn from what the page still owes, which is nothing the moment it has been shown: so the record came back over it for as long as Today took. */

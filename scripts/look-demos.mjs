@@ -9,9 +9,13 @@
  *   node scripts/look-demos.mjs pressed tail --size 320x568 --theme dark --dir /tmp/x
  *
  *   poses     all of him, small, breathing
+ *   worn      all of him with everything on that can be on at once, twice
+ *   rooms     the four he has for the games that are a room: round the door, out of it, across the table, in the glass
+ *   eyes      a blink, half and whole; and his eyes shutting to listen with nothing else of him moving
  *   pressed   down, up, the ear, the laugh, one too many; asleep; found counting
  *   skills    how each of the five ends
- *   tail      none, a day, a run with a day off in it, a year; and the sheet, with a stripe pressed
+ *   tail      none, a day, a run with a day off in it, two bands and a year; and the sheet, with a stripe pressed and a day inside a band
+ *   day       the page of the day itself: a stripe on a short tail, four weeks being woven, and a finger on it
  *
  * It leaves with 1 where a press is not met with what it should be, a stripe does not say its
  * day, something is wider than the phone, or a page threw.
@@ -37,6 +41,31 @@ const does = (page) => page.evaluate(() => { const d = [...document.querySelecto
 
 const SCENES = {
   async poses({ go, shot }) { await go("?show=poses&size=82", "[data-pose=leaning]"); await shot("poses"); },
+
+  async worn({ go, shot }) {
+    for (const [name, on] of [["one", "hat,glasses,scarf"], ["two", "beanie,moustache,phones,bowtie"]]) { await go(`?show=poses&size=82&wears=${on}`, "[data-pose=leaning]"); await shot(name); }
+  },
+
+  async rooms({ go, shot }) {
+    for (const pose of ["roundthedoor", "bargesin", "attable", "attablelistens", "buried", "buriedlooks"]) { await go(`?show=one&pose=${pose}`); await shot(pose); }
+  },
+
+  async eyes({ page, at, go, shot }) {
+    await go("?show=one&pose=neutral");
+    /* each frame of a blink is a drawing of its own, so each can be stood still and looked at */
+    for (const lid of ["half", "shut"]) {
+      await page.addStyleTag({ content: `.demos .d-lid { visibility: hidden !important; animation: none !important } .demos .d-${lid} { visibility: visible !important }` });
+      await shot(lid);
+    }
+    await go("?show=turns&poses=attable,attablelistens");
+    const body = () => page.evaluate(() => document.querySelector(".demos .d-in").getAnimations().length);
+    await page.locator(".on-key > button.key").click();
+    await sleep(40);
+    ok(`${at}: he shuts his eyes to listen, and nothing else of him moves`, (await body()) === 0);
+    await sleep(300);
+    ok(`${at}: and they are shut`, await page.evaluate(() => document.querySelector(".demos").dataset.pose) === "attablelistens");
+    await shot("listens");
+  },
 
   async pressed({ page, at, go, shot }) {
     await go("?show=one&pose=neutral");
@@ -73,7 +102,7 @@ const SCENES = {
   },
 
   async tail({ page, at, go, shot }) {
-    for (const [name, q] of [["none", "days=0"], ["one", "days=1"], ["run", "days=12&off=5&kept=8&open=1"], ["year", "days=365"]]) { await go(`?show=tail&${q}`, ".tail-lies"); await shot(`strip-${name}`); }
+    for (const [name, q] of [["none", "days=0"], ["one", "days=1"], ["run", "days=12&off=5&kept=8&open=1"], ["woven", "days=71"], ["year", "days=365"]]) { await go(`?show=tail&${q}`, ".tail-lies"); await shot(`strip-${name}`); }
     await go("?show=tail&days=26&off=5&best=41&sheet=1", ".tail-whole");
     const said = () => page.locator(".tail-says").innerText();
     const today = await said();
@@ -84,6 +113,38 @@ const SCENES = {
     ok(`${at}: a stripe that is pressed says its day`, /^Today/.test(today) && /^\w{3} \d+ \w{3}, /.test(then) && then !== today, JSON.stringify([today, then]));
     ok(`${at}: and he looks at it`, (await does(page)).see === "look");
     await shot("sheet");
+    /* four weeks that are woven are gone through a day at a time, like any others */
+    await go("?show=tail&days=71&sheet=1", ".tail-whole");
+    const band = await page.evaluate(() => { const p = document.querySelectorAll('.tail-all [data-t="thread"]')[1].getBoundingClientRect(); return [p.left + p.width / 2, p.top + p.height / 2]; });
+    const days = [];
+    for (const dy of [-6, 0, 6]) { await page.mouse.click(band[0], band[1] + dy); await sleep(120); days.push(await said()); }
+    ok(`${at}: three places in one band are three days`, new Set(days).size === 3, JSON.stringify(days));
+    ok(`${at}: and the rest of the tail steps back`, await page.evaluate(() => getComputedStyle(document.querySelector(".tail-all")).opacity) === "0.7");
+    await shot("band");
+  },
+
+  async day({ page, at, go, shot }) {
+    await go("?show=day&days=30", "[data-streak-moment]");
+    await sleep(2700);
+    await shot("thirty");
+    const gold = await page.evaluate(() => { const p = document.querySelector('.d-tail [data-t="tip"]').getBoundingClientRect(); return [p.left + p.width / 2, p.top + p.height / 2]; });
+    const lies = () => page.evaluate(() => document.querySelector('.d-tail [data-t="out"]').getAttribute("d"));
+    const before = await lies();
+    await page.mouse.move(...gold);
+    await page.mouse.down();
+    await sleep(50);
+    ok(`${at}: a finger on his tail moves it at once`, (await lies()) !== before);
+    await page.mouse.up();
+    await sleep(700);
+    ok(`${at}: and it lies as it did`, (await lies()) === before);
+    await go("?show=day&days=28", "[data-streak-moment]");
+    const bands = () => page.evaluate(() => (document.querySelector('.d-tail [data-t="gold"]').getAttribute("d").match(/Z/g) ?? []).length);
+    await page.waitForFunction(() => (document.querySelector('.d-tail [data-t="gold"]').getAttribute("d").match(/Z/g) ?? []).length === 28, null, { timeout: 6000 });
+    await shot("full");
+    await page.waitForFunction(() => { const p = document.querySelector("[data-streak-moment] .tip"); return p && getComputedStyle(p).visibility === "visible" && /woven/.test(p.innerText); }, null, { timeout: 6000 });
+    ok(`${at}: four weeks are one band by the time he says so`, (await bands()) === 1);
+    await sleep(500);
+    await shot("woven");
   },
 };
 const names = argv.length ? argv : Object.keys(SCENES);

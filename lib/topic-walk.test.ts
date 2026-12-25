@@ -229,8 +229,8 @@ describe("the memory on the device", () => {
      walk turns, every id of the pool in it once. It stays a few
      kilobytes of localStorage, and a whole walk read and written from
      storage spin by spin is quick. */
-  it("stays small and quick at 365: a whole walk, from storage", () => {
-    expect(TOPICS.length).toBe(365);
+  it("stays small and quick: a whole walk, from storage", () => {
+    expect(TOPICS.length).toBe(381);
     const rand = seeded(13);
     let on = nextTopic(TOPICS, null, rand).id;
     let largest = 0;

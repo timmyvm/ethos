@@ -9,6 +9,7 @@ import { still } from "@/components/press/still";
 import { Reading } from "@/components/rep/Reading";
 import { RepResult } from "@/components/RepResult";
 import { useTakeAudio } from "@/components/TakeAudio";
+import { Door, Under } from "@/components/result/Under";
 import { StandsOn } from "@/components/ui/StandsOn";
 import type { AnalyzeResponse } from "@/app/api/analyze/route";
 import { backRetraces, goBack } from "@/lib/back";
@@ -263,7 +264,7 @@ export default function UploadPage() {
         </FlowBody>
         <Foot>
           <KeyLink href="/history">See it in the Log</KeyLink>
-          {heavy ? null : <Key tone="quiet" onClick={another}>Another file</Key>}
+          {heavy ? null : <Under><Door onClick={another}>Another file</Door></Under>}
         </Foot>
       </Flow>
     );
@@ -292,7 +293,7 @@ export default function UploadPage() {
           <h1 className="under">{over ? "Drop it here" : title}</h1>
           <p className="mt-1 text-body text-pretty text-ink-2">{body}</p>
         </div>
-        <StandsOn pose={over ? "listen" : problem ? problem.pose : online ? "peek" : "unplugged"} says={again ? <Key tone="quiet" onClick={choose}>Choose another</Key> : null} open={online}>
+        <StandsOn pose={over ? "listen" : problem ? problem.pose : online ? "peek" : "unplugged"} says={again ? <Under><Door onClick={choose}>Choose another</Door></Under> : null} open={online}>
           {signs ? <KeyLink href="/signup">Create an account</KeyLink>
             : late ? <Key onClick={leave}>Back to Games</Key>
             : again ? <Key {...net} onClick={() => void analyze(again)}>Send it again</Key>

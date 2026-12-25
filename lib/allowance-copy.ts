@@ -6,8 +6,8 @@ import { DAILY_GRANT } from "./metering";
  * recordings yo"). A free account gets DAILY_GRANT scored recordings a
  * day, fresh each day (lib/metering.ts); every line that states the
  * allowance is built from that number here, so the copy can never say a
- * rate the meter does not keep. "Scored" is the Ethos score: a fourth
- * take still has every measured number, and no Ethos score.
+ * rate the meter does not keep. "Scored" is the score: a fourth
+ * take still has every measured number, its stars, and no score.
  */
 
 /**
@@ -22,8 +22,8 @@ export const FREE_DAYS = 7;
 /** What Premium gives over the allowance. What free keeps of it stands beside it on the sheet (lib/paywall-gives.ts `FREE_A_DAY`). */
 export const SCORED_BENEFIT = "Every recording scored";
 
-/** What a capped take's door names as the sheet's opener: "3 numbers a day are free". */
-export const CAPPED_REASON = `${DAILY_GRANT} numbers a day are free`;
+/** What a capped take's door names as the sheet's opener: "3 scores a day are free". */
+export const CAPPED_REASON = `${DAILY_GRANT} scores a day are free`;
 
 /**
  * At the cap, when the score comes back: the meter tops up at the

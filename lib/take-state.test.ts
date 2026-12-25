@@ -5,7 +5,7 @@ import { leaveSays, overSays } from "./rep-screen";
 import { TAKE_START, takeNext, takeWanted, type Happened, type TakeAt, type TakeFacts, type TakeState } from "./take-state";
 
 const STATES: TakeAt[] = ["idle", "thinking", "opening", "live", "leaving", "restarting", "finishing", "gone"];
-const facts = (f: Partial<TakeFacts> = {}): TakeFacts => ({ said: 14, game: false, boss: false, thinks: false, ...f });
+const facts = (f: Partial<TakeFacts> = {}): TakeFacts => ({ said: 14, game: false, boss: false, ...f });
 const at = (state: TakeAt, s: Partial<TakeState> = {}): TakeState => ({ ...TAKE_START, at: state, go: 3, ...s });
 /** "finishing score", "idle drop leaves": where it goes, what is done, and whether they do. "." is nothing at all. */
 const cell = (state: TakeAt, happened: Happened, f: Partial<TakeFacts> = {}, s: Partial<TakeState> = {}) => {
@@ -20,14 +20,14 @@ const cell = (state: TakeAt, happened: Happened, f: Partial<TakeFacts> = {}, s: 
  */
 const TABLE: Record<Happened, string[]> = {
   /*            idle            thinking           opening             live              leaving             restarting         finishing     gone */
-  record:  ["opening open",  ".",               ".",                ".",              ".",                ".",               ".",          "."],
-  ready:   [".",             "opening open",    ".",                ".",              ".",                ".",               ".",          "."],
+  record:  ["opening open",  "opening open",    ".",                ".",              ".",                ".",               ".",          "."],
+  think:   ["thinking think", ".",              ".",                ".",              ".",                ".",               ".",          "."],
   opened:  [".",             ".",               "live begin",       ".",              ".",                ".",               ".",          "."],
   refused: [".",             ".",               "idle block",       "idle block",     ".",                ".",               ".",          "."],
   stop:    [".",             ".",               ".",                "finishing score", ".",               ".",               ".",          "."],
   cap:     [".",             ".",               ".",                "finishing score", "finishing score", "finishing score", ".",          "."],
   lost:    [".",             ".",               "idle shut",        "finishing score", "idle keep",       "idle keep",       ".",          "."],
-  cross:   ["idle leaves",   "thinking leaves", "idle shut leaves", "leaving hold",   ".",                ".",               ".",          "."],
+  cross:   ["idle leaves",   "idle topic",      "idle shut leaves", "leaving hold",   ".",                ".",               ".",          "."],
   over:    [".",             ".",               ".",                "restarting hold", ".",               ".",               ".",          "."],
   stay:    [".",             ".",               ".",                ".",              "live goOn",        "live goOn",       ".",          "."],
   yes:     [".",             ".",               ".",                ".",              "idle keep leaves", "idle drop",       ".",          "."],
@@ -42,19 +42,17 @@ describe("where a recording is, whatever happens", () => {
     expect(STATES.map((s) => cell(s, happened))).toEqual(TABLE[happened]);
   });
 
-  it("thinks first where they asked to, and once: refused after it, trying again tries again", () => {
-    const f = facts({ thinks: true });
-    let s = takeNext(TAKE_START, "record", f).state;
-    expect(s.at).toBe("thinking");
-    s = takeNext(s, "ready", f).state;
-    expect(s.at).toBe("opening");
-    s = takeNext(s, "refused", f).state;
-    /* it opened another half minute, and never asked for the mic again (record-12) */
-    expect(takeNext(s, "record", f)).toMatchObject({ does: "open", state: { at: "opening" } });
-    /* the next one gets its own, and so does another recording on the same screen */
-    const on = takeNext(takeNext(s, "record", f).state, "opened", f).state;
-    expect(takeNext(takeNext(on, "over", facts({ thinks: true, said: 2 })).state, "record", f).does).toBe("think");
-    expect(takeNext(takeNext(s, "moved", f).state, "record", f).does).toBe("think");
+  /* Two people pressed the microphone, got a clock, and talked to nobody (25 Dec). It records, whoever they are and whatever they have asked for. */
+  it("the microphone records, always: thinking first is another key, and it starts nothing", () => {
+    expect(takeNext(TAKE_START, "record", facts())).toMatchObject({ does: "open", state: { at: "opening" } });
+    const thinks = takeNext(TAKE_START, "think", facts()).state;
+    expect(thinks.at).toBe("thinking");
+    expect(takeNext(thinks, "record", facts())).toMatchObject({ does: "open", state: { at: "opening", go: TAKE_START.go + 1 } });
+    /* refused after it, the next press asks for the mic again (record-12) */
+    const refused = takeNext(takeNext(thinks, "record", facts()).state, "refused", facts()).state;
+    expect(takeNext(refused, "record", facts()).does).toBe("open");
+    /* put away, it is the topic again, and leaving is one more */
+    expect(takeNext(takeNext(thinks, "cross", facts()).state, "cross", facts()).leaves).toBe(true);
   });
 
   it("under a second and a half there was nothing in it: not sent, not kept, not asked about", () => {
@@ -101,7 +99,7 @@ describe("a mic nobody is there for (record-2)", () => {
     const seen = new Set<string>();
     const met = new Set<TakeAt>();
     const walk = (s: TakeState, mic: boolean, f: TakeFacts) => {
-      const key = JSON.stringify([s.at, s.thought, mic]);
+      const key = JSON.stringify([s.at, mic]);
       if (seen.has(key)) return;
       seen.add(key);
       met.add(s.at);
@@ -114,7 +112,7 @@ describe("a mic nobody is there for (record-2)", () => {
         walk({ ...state, go: 0 }, open, f);
       }
     };
-    for (const said of [0, 1.5, 9.9, 10, 61]) for (const game of [true, false]) for (const thinks of [true, false]) { seen.clear(); walk(TAKE_START, false, facts({ said, game, thinks })); }
+    for (const said of [0, 1.5, 9.9, 10, 61]) for (const game of [true, false]) { seen.clear(); walk(TAKE_START, false, facts({ said, game })); }
     expect([...met].sort()).toEqual([...STATES].sort());
   });
 });

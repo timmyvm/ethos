@@ -3,12 +3,14 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { TailStrip } from "@/components/demos/TailSheet";
 import { daySays, tailRun, type TailRun } from "@/components/demos/tail-days";
-import { dayAt, drawn, strip, stripeOf, whole } from "@/components/demos/tail-lies";
+import { at, stripeOf, weave } from "@/components/demos/tail";
+import { dayAt, drawn, lifted, strip, whole } from "@/components/demos/tail-lies";
 import { dayWords } from "./log";
 
 /*
- * All of his tail at once (components/demos/TailSheet.tsx): a gold stripe a day, one that is
- * only its edge for a day nobody spoke, and the day under a finger.
+ * All of his tail at once (components/demos/TailSheet.tsx): a gold stripe a day, four weeks of
+ * them woven into one, a stripe that is only its edge for a day nobody spoke, and the day
+ * under a finger.
  */
 const NOW = new Date(2026, 11, 25, 15, 0);
 const day = (back: number, hour = 9) => new Date(2026, 11, 25 - back, hour, 0);
@@ -51,45 +53,76 @@ describe("the days", () => {
 });
 
 describe("where it lies", () => {
-  const lengths = [0, 1, 4, 7, 12, 13, 30, 60, 61, 100, 366, 1000];
+  const lengths = [0, 1, 4, 7, 12, 13, 27, 28, 29, 40, 60, 71, 100, 314, 366, 391, 1000];
+  const points = (d: string) => [...d.matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
   it("is all on the strip and all on the sheet, however long it is", () => {
     for (const w of [288, 361]) for (const n of lengths) {
       const s = strip(n, w, 156, 120);
       const b = whole(n, w, 420);
       for (const [where, l] of [["strip", s], ["sheet", b]] as const) {
         for (let i = 0; i < n; i += Math.max(1, Math.floor(n / 9))) {
-          const at = [...stripeOf(l.shape, i).matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
-          for (const [x, y] of at) {
+          for (const [x, y] of points(stripeOf(l.shape, i))) {
             expect(x, `${where} ${n} ${w}`).toBeGreaterThan(-2);
             expect(x, `${where} ${n} ${w}`).toBeLessThan(w + 2);
             expect(y, `${where} ${n} ${w}`).toBeGreaterThan(-2);
             expect(y, `${where} ${n} ${w}`).toBeLessThan(l.h + 3);
           }
         }
+        /* the end of it too, dark tip and all */
+        const end = at(l.shape, n);
+        const long = l.shape.way.s.at(-1)!;
+        if (where === "strip") expect(end + l.shape.tip * 0.5, `${where} ${n} ${w}`).toBeLessThan(long + 4);
       }
       expect(b.h).toBeLessThanOrEqual(424);
       /* on a very small phone he and it are smaller, and nothing goes over the top of the sheet */
       expect(whole(n, w, 296).h, `${n} short`).toBeLessThanOrEqual(300);
     }
   });
-  it("finds the day a finger is on", () => {
-    for (const n of [1, 7, 12, 45, 366]) {
+  it("on the strip keeps a day at three across and a band at eighteen, and the oldest go in behind him: thirteen at the most", () => {
+    for (const w of [288, 361]) for (const n of lengths.filter((n) => n >= 28)) {
+      const { shape } = strip(n, w, 156, 120);
+      const say = `${n} days, ${w} wide`;
+      expect(shape.band, say).toBeGreaterThanOrEqual(18);
+      expect(shape.band, say).toBeLessThanOrEqual(64);
+      if (weave(n).at(-1) !== n) expect(shape.stripe, say).toBeGreaterThanOrEqual(3);
+      const seen = shape.cuts.length - shape.behind;
+      expect(seen, say).toBeGreaterThan(0);
+      expect(seen, say).toBeLessThanOrEqual(13);
+    }
+    expect(strip(71, 361, 156, 120).shape.behind).toBe(0);
+    expect(strip(314, 361, 156, 120).shape.behind).toBe(0);
+    expect(strip(1000, 361, 156, 120).shape.behind).toBeGreaterThan(20);
+  });
+  it("finds the day a finger is on, through all twenty eight of four weeks that are one band", () => {
+    for (const n of [1, 7, 12, 45, 71, 366]) {
       const { shape } = whole(n, 361, 420);
-      for (const i of [0, Math.floor(n / 2), n - 1]) {
-        const at = [...stripeOf(shape, i).matchAll(/(-?[\d.]+) (-?[\d.]+)/g)].map((m) => [Number(m[1]), Number(m[2])]);
-        const [x, y] = [0, 1].map((k) => at.reduce((a, p) => a + p[k], 0) / at.length);
+      for (const i of [0, 13, 27, Math.floor(n / 2), n - 1].filter((i) => i < n)) {
+        const all = points(stripeOf(shape, i));
+        const [x, y] = [0, 1].map((k) => all.reduce((a, p) => a + p[k], 0) / all.length);
         expect(dayAt(shape, n, x, y), `${n} days, ${i}`).toBe(i);
       }
       expect(dayAt(shape, n, 180, -200)).toBeNull();
     }
   });
+  it("brings the day that is chosen up out of it: wide enough to see, six longer at both ends, white in the middle and gold round it", () => {
+    for (const [n, i] of [[12, 5], [71, 3], [71, 60], [366, 200]]) {
+      const { shape } = whole(n, 361, 420);
+      const across = (d: string) => { const all = points(d); return Math.max(...all.flatMap((a) => all.map((b) => Math.hypot(a[0] - b[0], a[1] - b[1])))); };
+      const { gold, white } = lifted(shape, i);
+      const say = `${n} days, ${i}`;
+      expect(gold, say).not.toMatch(/NaN|undefined/);
+      expect(across(gold), say).toBeGreaterThan(shape.wide * 0.98 + 10);
+      expect(across(white), say).toBeLessThan(across(gold) - 3);
+    }
+  });
   it("is light enough to be on You, a year of it too", () => {
-    for (const n of lengths) expect(drawn(strip(n, 361, 156, 120), n, [], "t").length, String(n)).toBeLessThan(n > 366 ? 90_000 : 34_000);
+    for (const n of lengths) expect(drawn(strip(n, 361, 156, 120), n, [], "t").length, String(n)).toBeLessThan(34_000);
   });
   it("draws every day gold, and one nobody spoke as its edge with nothing in it", () => {
     const svg = drawn(strip(6, 361, 156, 120), 6, [2], "t");
-    expect(svg.match(/fill="#FFC21A"/g)).toHaveLength(7);
-    expect(svg.match(/fill="var\(--ground\)"/g)).toHaveLength(1);
+    const of = (key: string) => [...svg.matchAll(new RegExp(`data-t="${key}" d="([^"]*)"`, "g"))].at(-1)![1].match(/Z/g)?.length ?? 0;
+    expect([of("gold"), of("edge"), of("inside")]).toEqual([6, 1, 1]);
+    expect(svg).toMatch(/data-t="inside" d="[^"]+" fill="var\(--ground\)"/);
     expect(svg).not.toMatch(/NaN|undefined|Infinity/);
   });
 });

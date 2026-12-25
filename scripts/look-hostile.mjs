@@ -5,7 +5,7 @@
  *
  *   npx next dev -p 3123      (with NEXT_PUBLIC_SUPABASE_URL=http://supabase.local NEXT_PUBLIC_SUPABASE_ANON_KEY=anon)
  *   node scripts/look-hostile.mjs                             every scene, light and dark, on one sheet
- *   node scripts/look-hostile.mjs question notes              these (a name, or the start of some)
+ *   node scripts/look-hostile.mjs question verdict            these (a name, or the start of some)
  *   node scripts/look-hostile.mjs verdict --size 320x568,430x932 --theme light
  *   node scripts/look-hostile.mjs --list
  *
@@ -56,9 +56,12 @@ const say = async (p, s) => { await rec(p, 1800); await to(p, s); await p.click(
 const LENGTHS = [44, 31, 27];
 const turns = async (p, n) => { await side(p); for (let i = 0; i < n; i++) { await say(p, LENGTHS[i]); await p.waitForSelector(RECORD, { timeout: 30000 }); await sleep(900); } };
 const all = async (p, until = "[data-verdict]", then = 4200) => { await turns(p, 2); await say(p, LENGTHS[2]); await p.waitForSelector(until, { timeout: 40000 }); await sleep(then); };
-const notes = async (p, then = 1500) => { await all(p); await p.click("main .shelf .key"); await p.waitForSelector("[data-notes]", { timeout: 10000 }); await sleep(then); };
+const toEnd = async (p) => { await p.evaluate(() => document.querySelector("[data-verdict] .flow-stands-words").scrollTo(0, 9999)); await sleep(300); };
+const out = (p) => p.locator("main .key").getByText("Done", { exact: true }).click();
 const leave = async (p) => { await p.click('main button[aria-label="Leave"]'); await sleep(800); };
 const took = (n) => Array.from({ length: n }, (_, i) => ({ ...F.reps.at(-1), id: `h${i}`, client_id: `h${i}`, lesson_id: "hostile-take", created_at: new Date(Date.now() - (i * 2 + 1) * 3_600_000).toISOString() }));
+/** rounds from other days, by how much of their side they held in each */
+const held = (...scores) => scores.map((n, i) => ({ ...took(1)[0], id: `was${i}`, client_id: `was${i}`, created_at: new Date(Date.now() - (i + 2) * 86_400_000).toISOString(), round: { v: 1, game: "hostile", claimId: "remote-work", verdict: scored(n), questions: [] } }));
 const fail = (status, body = { error: "Transcription failed. Nothing was lost; try again." }) => ({ status, body });
 
 /** name: { does, and what the phone or the server is like }. `asks`, `verdict`, `bank` answer; `held` is a phase that never does. */
@@ -105,14 +108,18 @@ const SCENES = {
   "verdict-inch": { verdict: scored(97), does: (p) => all(p) },
   "verdict-most": { verdict: scored(58), does: (p) => all(p) },
   "verdict-given": { verdict: { ...scored(34), answered: { ...VERDICT.answered, score: 100 }, composed: { ...VERDICT.composed, score: 8 } }, does: (p) => all(p) },
-  "notes": { does: (p) => notes(p) },
-  "notes-open": { does: async (p) => { await notes(p); await p.click('[data-note="answered"] button'); await sleep(700); } },
-  "notes-back": { does: async (p) => { await notes(p); await p.click('a[href^="/rep/"]'); await sleep(2500); await p.goBack(); await p.waitForSelector("[data-notes]", { timeout: 15000 }); await sleep(900); } },
-  "notes-long": { verdict: LONGEST, does: async (p) => { await notes(p); await p.click('[data-note="held"] button'); await sleep(700); } },
-  "notes-given": { verdict: { ...scored(34, "You had the point and let me walk off with it."), answered: { ...VERDICT.answered, score: 100 }, composed: { ...VERDICT.composed, score: 8 } }, does: (p) => notes(p) },
-  "notes-going": { bank: "held", does: (p) => notes(p, 1200) },
-  "notes-lost": { bank: fail(400), does: async (p) => { await notes(p); await p.evaluate(() => document.querySelector("[data-notes] .flow-stands-words").scrollTo(0, 9999)); await sleep(300); } },
-  "notes-worn": { rows: took(2), does: async (p) => { await notes(p); await p.evaluate(() => document.querySelector("[data-notes] .flow-stands-words").scrollTo(0, 9999)); await sleep(300); } },
+  "verdict-best": { rows: held(41, 61), does: (p) => all(p) },
+  "verdict-told-off": { verdict: LONGEST, does: (p) => all(p) },
+  "verdict-open": { does: async (p) => { await all(p); await p.click('[data-note="answered"] button'); await sleep(700); } },
+  "verdict-open-long": { verdict: LONGEST, does: async (p) => { await all(p); await p.click('[data-note="held"] button'); await sleep(700); } },
+  "verdict-end": { does: async (p) => { await all(p); await toEnd(p); } },
+  "verdict-back": { does: async (p) => { await all(p); await p.click('a[href^="/rep/"]'); await sleep(2500); await p.goBack(); await p.waitForSelector("[data-verdict]", { timeout: 15000 }); await sleep(900); } },
+  "verdict-going": { bank: "held", does: async (p) => { await all(p); await toEnd(p); } },
+  "verdict-lost": { bank: fail(400), does: async (p) => { await all(p); await toEnd(p); } },
+  "verdict-worn": { rows: took(2), does: (p) => all(p) },
+  /* the first recording of the day, whatever it was: his tail on the way out, and then the badge it won */
+  "verdict-stripe": { early: true, does: async (p) => { await all(p); await out(p); await p.waitForSelector("main .huge", { timeout: 10000 }); await sleep(3200); } },
+  "verdict-badge": { early: true, take: { ethosIndex: 812 }, does: async (p) => { await all(p); await out(p); await sleep(3600); await p.locator("main .key").getByText("Continue").click(); await p.waitForSelector("[data-groove]", { timeout: 10000 }); await sleep(3400); } },
   "kept-offline": { does: async (p, c) => { await side(p); await rec(p); await to(p, 41); await c.setOffline(true); await p.click(STOP); await p.waitForSelector("[data-take-outcome]", { timeout: 30000 }); await sleep(800); } },
   "kept-server": { asks: () => fail(500), does: async (p) => { await side(p); await say(p, 41); await p.waitForSelector("[data-take-outcome]", { timeout: 30000 }); await sleep(800); } },
   "kept-hour": { asks: () => fail(429, { error: "That’s a lot of practice in one hour. It opens again in about 40 minutes.", retryAfterS: 2400 }), does: async (p) => { await side(p); await say(p, 41); await p.waitForSelector("[data-take-outcome]", { timeout: 30000 }); await sleep(800); } },
@@ -150,9 +157,11 @@ async function serve(context, s) {
     const n = ++asked; const a = s.asks?.(n) ?? { question: ASKS[n - 1] ?? null };
     return reply(route, a.status ? a : { transcript: SAID[n - 1] ?? SAID[2], fillersPerMin: 3, midSentencePauses: 1, wordCount: 30, finished: !a.question, ...a });
   });
-  await context.route("**/api/analyze", async (route) => { if (s.bank === "held") return; await sleep(500); return s.bank ? reply(route, s.bank) : route.fulfill(F.json(TAKE)); });
+  /* the opening is read back with the rest of them once it is in */
+  const take = { ...TAKE, ...s.take }; let sent = null;
+  await context.route("**/api/analyze", async (route) => { if (s.bank === "held") return; await sleep(500); if (s.bank) return reply(route, s.bank); sent = { ...F.reps.at(-1), id: take.repId, client_id: take.repId, lesson_id: "hostile-take", created_at: new Date().toISOString(), ethos_index: take.ethosIndex }; return route.fulfill(F.json(take)); });
   await context.route("**/api/ai-consent", (r) => r.fulfill(F.json(s.consent ? { required: true, consent: false, version: 1 } : { required: false, consent: true, version: 1 })));
-  await context.route("http://supabase.local/rest/v1/reps**", (r) => (r.request().method() === "GET" ? r.fulfill(F.json([...F.reps.filter((x) => x.lesson_id !== "hostile-take"), ...(s.rows ?? [])])) : r.fallback()));
+  await context.route("http://supabase.local/rest/v1/reps**", (r) => (r.request().method() === "GET" ? r.fulfill(F.json([...F.reps.filter((x) => x.lesson_id !== "hostile-take" && !(s.early && new Date(x.created_at).toDateString() === new Date().toDateString())), ...(s.rows ?? []), ...(sent ? [sent] : [])])) : r.fallback()));
   if (s.premium || s.unread) await context.route("http://supabase.local/rest/v1/profiles**", (r) => r.request().method() !== "GET" ? r.fallback() : s.unread ? r.fulfill({ status: 500, body: "{}" }) : r.fulfill(F.json(/object/.test(r.request().headers().accept ?? "") ? { ...F.profile, premium: true } : [{ ...F.profile, premium: true }])));
 }
 
@@ -181,7 +190,7 @@ async function once(name, [w, h], theme, last) {
   const look = await page.evaluate(() => {
     const out = []; const W = document.documentElement.clientWidth, H = window.innerHeight;
     if (document.documentElement.scrollHeight > H + 1) out.push(`the page scrolls (${document.documentElement.scrollHeight} of ${H})`);
-    for (const el of document.querySelectorAll("main *")) { const r = el.getBoundingClientRect(); if (r.width && r.right > W + 1.5 && !el.closest(".demos,.hq-him,.tug-him,svg") && getComputedStyle(el).visibility !== "hidden") { let p = el.parentElement, cut = false; while (p && p.tagName !== "MAIN") { if (/hidden|auto|scroll|clip/.test(getComputedStyle(p).overflowX)) { cut = true; break; } p = p.parentElement; } if (!cut) { out.push(`wider than the phone: ${el.tagName.toLowerCase()}.${String(el.className).split(" ")[0]} to ${Math.round(r.right)}`); break; } } }
+    for (const el of document.querySelectorAll("main *")) { const r = el.getBoundingClientRect(); if (r.width && r.right > W + 1.5 && !el.closest(".demos,.hq-him,.tug-him,.rc-deck,svg") && getComputedStyle(el).visibility !== "hidden") { let p = el.parentElement, cut = false; while (p && p.tagName !== "MAIN") { if (/hidden|auto|scroll|clip/.test(getComputedStyle(p).overflowX)) { cut = true; break; } p = p.parentElement; } if (!cut) { out.push(`wider than the phone: ${el.tagName.toLowerCase()}.${String(el.className).split(" ")[0]} to ${Math.round(r.right)}`); break; } } }
     for (const key of document.querySelectorAll("main .rec, main .shelf .key, main .pair .key, main .flow-stands > .key")) { const k = key.getBoundingClientRect(); if (getComputedStyle(key).visibility !== "hidden" && !key.closest("[inert]") && k.bottom > H) out.push(`the key is off the screen (${Math.round(k.bottom)} of ${H})`); }
     const orange = [...document.querySelectorAll('.key[data-tone="go"]:not([data-size]),.rec:not([data-on])')].filter((e) => !e.closest("[inert]") && e.getAttribute("aria-disabled") !== "true" && getComputedStyle(e).visibility !== "hidden" && !(document.querySelector("[role=dialog]") && !e.closest("[role=dialog]")));
     if (orange.length > 1) out.push(`${orange.length} orange keys`);

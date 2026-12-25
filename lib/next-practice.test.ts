@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { LESSONS, lessonFor } from "@/content/lessons";
-import { PAINS, type Pool } from "@/content/portfolio";
+import { GOALS, PAINS, type Pool } from "@/content/portfolio";
 import { TRAITS, type TraitId } from "@/content/traits";
 import { SKILLS, lifeOf, type Filed } from "./life";
-import { focusOf, lastTopicOf, practiceOf, standInFor, standing, talkHref, talkOf, topicIdOf, weakestFirst } from "./next-practice";
+import { cameFor, focusOf, lastTopicOf, practiceOf, standInFor, standing, talkHref, talkOf, topicIdOf, weakestFirst } from "./next-practice";
 import { repKey, resolveRepConfig } from "./rep-config";
 import { TOPICS, fitsPool, topicById } from "./topics";
 import type { TraitReading } from "./trait-readings";
@@ -100,6 +100,45 @@ describe("a topic they swapped to", () => {
     expect(own.swapped).toBe(false);
     expect(params(talkHref(own)).has("topic")).toBe(false);
     expect(resolveRepConfig({ lesson: "the-cold-open", q: "1", topic: "t1", pool: "all" }).lessonId).toBe("lesson:the-cold-open:1");
+  });
+});
+
+describe("what they came for", () => {
+  const day = (d: number, h = 9) => new Date(2026, 5, d, h);
+  /** somebody who talks once a day on whatever today asks, and what each day asked of them */
+  const days = (goal: (typeof GOALS)[number]["id"] | null, many: number) => {
+    const rows: Filed[] = [];
+    return Array.from({ length: many }, (_, i) => {
+      const now = day(i + 1), asks = cameFor(goal, rows, now, "all"), talk = talkOf(lifeOf(rows).next, { pool: "all", last: lastTopicOf(rows, "all"), asks });
+      rows.push(filed(`lesson:${talk.lesson.id}:${talk.practice}${talk.swapped ? `:${talk.topic.id}` : ""}`, { created_at: now.toISOString() }));
+      return talk;
+    });
+  };
+  it("is their own four on the first four days they talk, and one more every second day after that", () => {
+    for (const g of GOALS) {
+      const said = days(g.id, 30).map((t) => t.topic);
+      expect(said.slice(0, 4).map((t) => t.goal), g.label).toEqual([g.id, g.id, g.id, g.id]);
+      said.slice(4).forEach((t, i) => expect([g.id, i, !!t.goal]).toEqual([g.id, i, i % 2 === 1]));
+      /* all sixteen before any of them again */
+      const real = said.filter((t) => t.goal).map((t) => t.id);
+      expect(new Set(real.slice(0, 16)).size).toBe(16);
+      expect(real[16]).toBe(real[0]);
+    }
+  });
+  it("changes the topic and nothing else: the lessons go on in their order", () => {
+    const lesson = (t: ReturnType<typeof talkOf>) => `${t.lesson.id}:${t.practice}`;
+    expect(days("feet", 45).map(lesson)).toEqual(days(null, 45).map(lesson));
+    expect(days(null, 45).some((t) => t.topic.goal)).toBe(false);
+  });
+  it("is asked once a day: one more today is the lesson's own", () => {
+    const rows = [filed("lesson:the-cold-open:1:t366", { created_at: day(3, 8).toISOString() })];
+    expect(cameFor("present", rows, day(3, 20), "all")).toBeNull();
+    expect(cameFor("present", rows, day(4), "all")).toBe("t367");
+    /* one they swapped away from is still to come */
+    expect(cameFor("present", [filed("lesson:the-cold-open:1:t5", { created_at: day(3).toISOString() })], day(4), "all")).toBe("t366");
+  });
+  it("is nothing for somebody who never said", () => {
+    for (const goal of [null, undefined]) expect(cameFor(goal, [], day(1), "all")).toBeNull();
   });
 });
 

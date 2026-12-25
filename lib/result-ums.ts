@@ -63,6 +63,14 @@ export function umsWord(fillers: readonly Pick<FillerHit, "word">[] | null | und
   return count === 1 ? "um" : "ums";
 }
 
+/** Everything the stars count, in the words that are true of these: "ums", "ums and likes", "ums, likes and restarts", "restart". */
+export function slipsWord(fillers: readonly Pick<FillerHit, "word">[] | null | undefined, ums: number, restarts: number): string {
+  const one = ums + restarts === 1, s = one ? "" : "s", all = fillers ?? [];
+  const said = !ums ? [] : all.length && all.every((f) => isHum(f.word)) ? [`um${s}`] : all.length && all.every((f) => f.word.toLowerCase() === "like") ? [`like${s}`] : one ? ["um or like"] : ["ums", "likes"];
+  const kinds = [...said, ...(restarts ? [`restart${s}`] : [])];
+  return kinds.length < 2 ? (kinds[0] ?? "ums and likes") : `${kinds.slice(0, -1).join(", ")} and ${kinds[kinds.length - 1]}`;
+}
+
 /** which place on the line a second of the recording has */
 export const slotOf = (t: number, seconds: number) => Math.min(SLOTS - 1, Math.max(0, Math.floor((t / Math.max(0.1, seconds)) * SLOTS)));
 

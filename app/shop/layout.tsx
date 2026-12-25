@@ -3,7 +3,7 @@ import { OG_BASE } from "@/lib/og";
 
 /* The page is a client component, so its title and description are its
  * segment's layout. Renders nothing of its own. */
-const description = "Days off and pictures of Demos, for the coins you earn by speaking.";
+const description = "What the coins are for: one for each day you speak.";
 
 export const metadata: Metadata = {
   title: "Shop · Ethos",

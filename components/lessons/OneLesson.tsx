@@ -27,6 +27,8 @@ import { Skeleton } from "@/components/ui/Skeleton";
 import { lessonById, type Lesson } from "@/content/lessons";
 import type { Pool } from "@/content/portfolio";
 import { backFrom, fromParam, withFrom } from "@/lib/back-from";
+import { lessonCounts } from "@/lib/groove-note";
+import { practiceCount } from "@/lib/glance";
 import { ALL_DONE, SHEET, closedHere, isNewTo, lessonHref, lessonView, measureOf, ringsLabel } from "@/lib/lesson-view";
 import { grooveFor, isOnRecord, skillOf, type Said } from "@/lib/life";
 import { poolHere } from "@/lib/pool";
@@ -84,6 +86,12 @@ export function OneLesson({ id }: { id: string }) {
     return row.value && last ? { ...row, of: measureOf(lesson.trait, last) } : null;
   }, [rows, spine, lesson.trait]);
 
+  /* How each of its three went, once there are three: "6, then 3, then 1 clean pauses", and whether the last was better than the first. */
+  const three = useMemo(() => {
+    const takes = view.all && rows ? view.practices.map((p) => rows.find((r) => r.id === p.rep)) : [];
+    return takes.length && takes.every((t) => !!t) ? lessonCounts(lesson.trait, takes.map((t) => practiceCount(lesson.trait, { fillers: t!.filler_count, pauses: t!.pauses ?? [], wpm: t!.wpm, index: t!.ethos_index }))) : null;
+  }, [view, rows, lesson.trait]);
+
   if (life && spine && closedHere(spine, lesson)) return <AllDone life={life} filed={spine} onBack={() => router.replace(SHEET)} />;
 
   /* A practice can be pressed as soon as it is known what is done, and where that will not be known. */
@@ -101,8 +109,8 @@ export function OneLesson({ id }: { id: string }) {
       {view.all ? (
         /* all three are on it: it is the page, and there is nothing left to choose */
         <>
-          {number ? <p className="lesson-said" data-look="lesson-number"><b>{number.value}</b> {number.of}, {number.since?.good ? <span data-good="">{number.since.says}</span> : "last time"}</p> : null}
-          <div className="lesson-whole"><Three rings={rings} hue={skill.hue} size="var(--whole)" arriving={arriving} label={ringsLabel(view)} /></div>
+          {three ? <p className="lesson-said" data-look="lesson-number">{three.says[0].toUpperCase() + three.says.slice(1)}</p> : null}
+          <div className="lesson-whole"><Three rings={rings} ticked={three?.better} hue={skill.hue} size="var(--whole)" arriving={arriving} label={ringsLabel(view)} /></div>
         </>
       ) : (
         <>
@@ -114,7 +122,7 @@ export function OneLesson({ id }: { id: string }) {
                 <p className="lesson-number" data-look="lesson-number">
                   <b>{number.value}</b>
                   <span>{number.of}, last time</span>
-                  {number.since ? <span data-good={number.since.good ? "" : undefined}>{number.since.says}</span> : null}
+                  {number.since ? <span>{number.since.says}</span> : null}
                 </p>
               ) : rows ? <p className="tip">{rows.length ? "Your next recording gets a number for this." : "Talk once and your number goes here."}</p>
                 : failed ? (online ? <ErrorLine onRetry={retry}>{spine ? "Your number didn’t load." : "What you’ve done here didn’t load."}</ErrorLine> : <p role="alert" className="text-body text-pretty text-ink-2">You’re offline. All three still work, and send themselves when you’re online.</p>)
@@ -165,7 +173,7 @@ function Head({ lesson, all, from }: { lesson: Lesson; all: boolean; from: strin
     <ScreenHeader
       back={under && parent.label === "Lessons" ? { ...parent, href: SHEET } : parent}
       title={lesson.title}
-      subtitle={all ? <b className="font-bold text-good-ink" data-lesson-done="">{ALL_DONE}</b> : curly(lesson.blurb)}
+      subtitle={all ? <b className="font-bold text-ink" data-lesson-done="">{ALL_DONE}</b> : curly(lesson.blurb)}
     />
   );
 }

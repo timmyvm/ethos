@@ -50,7 +50,7 @@ export function resendWait(state: WaitState): WaitState {
  */
 export const readBack = (state: Pick<WaitState, "early">): EarlyRead | null => (state.early && !needsSupport(state.early.transcript) ? state.early : null);
 
-const NUMBER = "Working out your number";
+const SCORE = "Working out your score";
 const KEEPS = "Keeping it";
 
 /**
@@ -58,19 +58,19 @@ const KEEPS = "Keeping it";
  * (components/rep/Wait.tsx). The last of them stands until the next stage.
  *
  * Only what the route has said is said: before there are words he counts nothing,
- * and where no number is coming he works none out. The day's three are given by
+ * and where no score is coming he works none out. The day's three are given by
  * then (lib/metering.ts), or there was too little in it.
  */
 export function waitSays(state: WaitState, { boss = false }: { boss?: boolean } = {}): string[] {
   const e = readBack(state);
-  if (!e) return [state.stage === "sending" ? "Sending it" : !state.early ? "Writing it all down" : state.early.reads ? NUMBER : KEEPS];
-  if (!e.scorable) return ["Too short for a number, so I’m keeping it"];
-  return ["Counting your ums", "Timing your pauses", !e.reads ? KEEPS : state.stage === "saving" ? "Here it comes" : boss ? "Checking your points" : NUMBER];
+  if (!e) return [state.stage === "sending" ? "Sending it" : !state.early ? "Writing it all down" : state.early.reads ? SCORE : KEEPS];
+  if (!e.scorable) return ["Too short for a score, so I’m keeping it"];
+  return ["Counting your ums", "Timing your pauses", !e.reads ? KEEPS : state.stage === "saving" ? "Here it comes" : boss ? "Checking your points" : SCORE];
 }
 
 /** How long each of those stands before the next. */
 export const SAY_MS = 3000;
-/** How long after Stop somebody is told that they need not wait for it, and how long that and what he is doing take turns after that. By then it has been kept, and the number can be a minute away. */
+/** How long after Stop somebody is told that they need not wait for it, and how long that and what he is doing take turns after that. By then it has been kept, and the score can be a minute away. */
 export const OUT_MS = 12_000;
 export const TURN_MS = 5000;
 export const GO_ANYWAY = "Go if you like. It’ll be in your Log";

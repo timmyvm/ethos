@@ -5,21 +5,22 @@
  * The title is the cue they carry (lib/carried-cue.ts), said as tomorrow's recorder will
  * say it. Under it is them doing the other thing, and then the same few seconds as they could
  * have been: without the um, said once, in one go, or with a pause where the sentence ended.
- * Nobody has to be told what it would be like. Everything that does not lead there is somewhere else: how many there were is on
- * the score, what was wrong in a boss is on his page (lib/result-boss.ts), how a round went
- * is on the round's (lib/result-round.ts), and all of the words are in Every number.
+ * Nobody has to be told what it would be like. Where there is nothing to mend there is no such
+ * screen: what went well has been said on the score. Everything that does not lead there is somewhere
+ * else: how many there were is on the score, what was wrong in a boss is on his page
+ * (lib/result-boss.ts), how a round went is on the round's (lib/result-round.ts), and all of the words
+ * are behind the key that says what made the score.
  *
  * It is speech, so it can be dry, and every second in it is a second of the recording.
  */
 
 import type { TraitId } from "@/content/traits";
-import { chooseCue, cueDay, cueIsFor, holds, measure, type Cue, type CueAnswer, type CueKind, type CueStep, type CueTake } from "./carried-cue";
+import { chooseCue, cueDay, cueIsFor, holds, measure, stumbles, type Cue, type CueAnswer, type CueKind, type CueStep, type CueTake } from "./carried-cue";
 import { cueTitle } from "./cue-words";
-import { clock, PACE_ZONE } from "./glance";
+import { clock } from "./glance";
 import { isHum } from "./life";
 import { HELD_MIN_S, fillerSpans, type RepMetrics, type Word } from "./metrics";
 import { heldPauses, landedPause, pauseWhy, type MarkedPause } from "./pause-mark";
-import { restartsFrom } from "./restarts";
 import { isExact } from "./result-words";
 import type { Fact } from "./score-view";
 import { stem, transcriptPieces, type TranscriptUnit } from "./transcript-words";
@@ -55,7 +56,7 @@ export interface Heard {
    * next   the one thing to do, over them not doing it
    * word   the word they lean on, and how often: after the lesson about it
    * said   a phrase they had saved, said
-   * well   there is nothing to do about it, and this is why
+   * well   no word stood out, which is what that same lesson was to find out
    */
   kind: "next" | "word" | "said" | "well";
   title: string;
@@ -67,6 +68,8 @@ export interface Heard {
   part: HeardPart | null;
   /** what the second one is called */
   other: string | null;
+  /** and what the two of them are called as one file, for the friend it is sent to */
+  file: string | null;
 }
 
 /* ------------------------------------------------------------- where to hear it */
@@ -170,7 +173,7 @@ function partFor(cue: Pick<Cue, "kind" | "word">, m: RepMetrics, w: Where): Hear
       return clearest(w, near) ?? only(held.map((p) => ({ from: p.t, until: p.t + p.len }))[0]);
     }
     case "restarts": {
-      const kept = restartsFrom(w.units).map((r) => ({ from: r.from, until: r.again }));
+      const kept = stumbles(w.units).map((r) => ({ from: r.from, until: r.again }));
       return kept.length ? clearest(w, kept) : null;
     }
     case "searching": {
@@ -206,26 +209,15 @@ function partFor(cue: Pick<Cue, "kind" | "word">, m: RepMetrics, w: Where): Hear
 
 /** The cue as he says it over what it is about. */
 const nextTime = (cue: Pick<Cue, "kind" | "word">): string => { const t = cueTitle(cue); return `Next time, ${t[0].toLowerCase()}${t.slice(1)}`; };
-const NOT_ONE = "Not one. I\u00a0listened\u00a0hard.";
 export const YOU_SAID_IT = "You said it";
 const LESS = "The same, without it";
 /** What the second one is called. A favourite word has none: only they know the other word for it. */
 const OTHER: Record<CueKind, string | null> = { filler: LESS, filled: LESS, repeat: null, restarts: "The same, said once", searching: "The same, in one go", slow: "The same, in one go", unheld: "The same, with a pause", fast: "The same, with a pause" };
+/** The two of them in one file, by its name: it is all that stands beside it in a chat. */
+const sent = ({ kind, word }: Pick<Cue, "kind" | "word">): string => ({ filler: `Me with the ${word || "um"}, then without it`, filled: "Me with the um, then without it", repeat: "", restarts: "Me saying it twice, then once", searching: "Me stopping halfway, then in one go", slow: "Me stopping halfway, then in one go", unheld: "Me with no pause, then with one", fast: "Me with no pause, then with one" })[kind];
 export const youAt = (part: Pick<HeardPart, "at">): string => `You, at ${clock(part.at)}`;
 
-const nothing = { better: null, struck: null, under: null, part: null, other: null } as const;
-
-/** There was nothing to carry out of it: what went well, in his words, and where that can be heard. */
-function well(trait: TraitId, m: RepMetrics, w: Where): Heard {
-  const held = heldPauses(m);
-  const good = held.filter((p) => landedPause(p as MarkedPause)).sort((a, b) => b.len - a.len)[0];
-  if (trait === "pause" && good) {
-    const span = round(w, good.t, good.t + good.len);
-    return { ...nothing, kind: "well", title: held.length === 1 ? "One pause, right after a full sentence" : `${held.length === 2 ? "Both" : `All ${held.length}`} pauses came after a full sentence`, part: w.words.length ? { from: Math.max(0, Math.min(span.from, good.t - SIDE_S)), until: span.until, at: good.t, cut: null } : null };
-  }
-  const says: Record<TraitId, string> = { fillers: NOT_ONE, pause: NOT_ONE, repairs: "You finished every sentence you started", pace: `${PACE_ZONE[0]} to ${PACE_ZONE[1]} words a minute. Nobody had to chase you.`, range: "No word kept coming back. No favourites." };
-  return { ...nothing, kind: "well", title: says[trait] };
-}
+const nothing = { better: null, struck: null, under: null, part: null, other: null, file: null } as const;
 
 /** Under this many times a word is only a word. */
 const STANDS_OUT = 4;
@@ -288,10 +280,8 @@ export function heardOf(p: {
     if (!top || top.n < STANDS_OUT) return { ...nothing, kind: "well", title: `No word stood out.${top && top.n > 1 ? ` The most you said was ${top.word}, ${times(top.n)}.` : ""}` };
     const cue = { kind: top.filler ? ("filler" as const) : ("repeat" as const), word: top.word };
     const part = partFor(cue, m, w);
-    return { ...nothing, kind: "word", title: `${top.word}, ${times(top.n)}`, part, other: part?.cut ? LESS : null };
+    return { ...nothing, kind: "word", title: `${top.word}, ${times(top.n)}`, part, other: part?.cut ? LESS : null, file: part?.cut ? sent({ kind: "filler", word: top.word }) : null };
   }
-
-  if (trait === "fillers" && m.fillerCount === 0) return { ...nothing, kind: "well", title: NOT_ONE };
 
   /*
    * What they carry, where it can be heard in this one. A second recording of the day still carries the
@@ -307,10 +297,9 @@ export function heardOf(p: {
   const kept = carried && !p.cue?.fresh && ANYWHERE.has(carried.kind) && holds(carried, measure(carried, take)) ? null : carried;
   const there = kept && partFor(kept, m, w);
   const cue = !taught && kept && (there || !words.length) ? kept : its;
-  /* ums that were counted and not kept: there is nothing to play, and "not one" would be a lie */
-  if (!cue) return trait === "fillers" && m.fillerCount ? null : well(trait, m, w);
+  if (!cue) return null;
   const part = (cue === kept && there) || partFor(cue, m, w);
-  return { ...nothing, kind: "next", title: nextTime(cue), under: p.plateau?.sentence ?? null, part, other: part?.cut ? OTHER[cue.kind] : null };
+  return { ...nothing, kind: "next", title: nextTime(cue), under: p.plateau?.sentence ?? null, part, other: part?.cut ? OTHER[cue.kind] : null, file: part?.cut && OTHER[cue.kind] ? sent(cue) : null };
 }
 
 /**

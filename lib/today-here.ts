@@ -15,5 +15,5 @@ export function todayHrefHere(now: Date = new Date()): string {
   if (!rows) return "/";
   const { answers } = readOnboarding();
   const whole = heldReps();
-  return todayHref(rows, now, { pool: poolFor(answers), focus: focusOf(answers.pains), weakest: whole ? weakestOf(whole) : heldGrooves()?.weakest });
+  return todayHref(rows, now, { pool: poolFor(answers), focus: focusOf(answers.pains), goal: answers.goal, weakest: whole ? weakestOf(whole) : heldGrooves()?.weakest });
 }

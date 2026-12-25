@@ -6,14 +6,11 @@
  * laughs when they do not. The verdict, that game's own number, and the one place in the recording
  * that decided it, with its name on it. The line plays, as on the score.
  *
- * The weekly boss is his points instead (`BossRound`): they stand up one after another out from under
- * his feet, and under each is what they said that did it.
- *
- * What a round came to is lib/result-round.ts, and a boss lib/result-boss.ts.
+ * The weekly boss has a page of his own (components/games/BossRound.tsx). What a round came to is
+ * lib/result-round.ts.
  */
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { AiReport } from "@/components/AiReport";
+import { useEffect, useLayoutEffect, useMemo, useRef, type RefObject } from "react";
 import { Demos } from "@/components/demos/Demos";
 import { useShow } from "@/components/press/beats";
 import { Print } from "@/components/rep/Stage";
@@ -25,7 +22,6 @@ import type { TakeAudio } from "@/components/TakeAudio";
 import { clock } from "@/lib/glance";
 import { hapticsForCues } from "@/lib/haptic-cues";
 import { preloadHaptics } from "@/lib/haptics";
-import { bossCues, bossLine, bossShow, bossVerdict, type ListedPoint, type WrongPoint } from "@/lib/result-boss";
 import { lineWithin } from "@/lib/result-line";
 import { CUT, type RoundView } from "@/lib/result-round";
 import type { UmClip } from "@/lib/result-ums";
@@ -33,8 +29,6 @@ import type { Cue } from "@/lib/sound-recipes";
 import { curly } from "@/lib/typeset";
 import { useHapticCues } from "@/lib/use-haptic-cues";
 import { useSoundCues } from "@/lib/use-sound-cues";
-import { BossRow } from "./BossRow";
-import { PointList } from "./PointList";
 import { TakeLine } from "./TakeLine";
 import { useRoom } from "./use-room";
 import type { Ums } from "./use-ums";
@@ -125,97 +119,4 @@ function Mark({ at, says }: { at: number; says: string }) {
   }, [at]);
   /* where he cut in is the print of his paw, as it was on the line while they talked */
   return <span className="round-mark" style={{ "--at": at } as React.CSSProperties}>{says === CUT ? <Print at={at} /> : <i />}<b ref={el}>{says}</b></span>;
-}
-
-/* ------------------------------------------------------------------ the weekly boss */
-
-/** How tall a list that has to scroll is, so that it ends under a line and not through one. */
-function wholeLines(box: HTMLElement): number {
-  /* a phone may be drawn smaller than it is laid out */
-  const top = box.getBoundingClientRect().top, k = box.getBoundingClientRect().height / (box.offsetHeight || 1) || 1;
-  const ends = [...box.querySelectorAll("p")].flatMap((p) => {
-    const each = parseFloat(getComputedStyle(p).lineHeight) || 24, from = (p.getBoundingClientRect().top - top) / k + box.scrollTop;
-    return Array.from({ length: Math.round(p.offsetHeight / each) }, (_, i) => from + (i + 1) * each);
-  });
-  return Math.round(Math.max(120, ...ends.filter((y) => y + UNDER_PX <= box.offsetHeight)) + UNDER_PX);
-}
-/** so much of the next one is only the space over it */
-const UNDER_PX = 3;
-
-export function BossRound({ topic, fight, of, listed, index, last, beaten, repId, busy = false, go }: {
-  topic: string;
-  /** his points and which were covered, or null where the check of them did not come back */
-  fight: { points: { covered: boolean; at: { from: number } | null }[]; covered: number } | null;
-  of: number;
-  listed: { points: ListedPoint[]; other: WrongPoint[] } | null;
-  index: number | null;
-  last: number | null | undefined;
-  beaten: boolean;
-  repId: string | null;
-  busy?: boolean;
-  go: Next;
-}) {
-  const head = useRef<HTMLHeadingElement>(null);
-  const words = useRef<HTMLDivElement>(null);
-  const him = useRef<HTMLDivElement>(null);
-  useLayoutEffect(() => { comeFrom("him", his(him)); }, []);
-  useEffect(() => { head.current?.focus({ preventScroll: true }); preloadHaptics(["starLand", "bossBeaten"]); }, []);
-  /* fixed as it starts, with what it is of */
-  const [show] = useState(() => bossShow({ points: (fight?.points ?? []) as Parameters<typeof bossShow>[0]["points"] }, beaten));
-  const { n, hurried } = useShow(show.beats);
-  const all = show.order.length;
-  const stood = Math.min(n, all);
-  const [told, lined, ready] = [n > all, n > all + 1, n > all + 2];
-  const cues = bossCues(show, hurried);
-  useSoundCues(cues);
-  useHapticCues(hapticsForCues(cues));
-  const up = useMemo(() => new Set(show.order.slice(0, stood)), [show, stood]);
-  /* the one that has just stood up is on the screen, whatever phone it is, and then it is read from the top */
-  useEffect(() => {
-    const box = words.current;
-    if (!box || hurried) return;
-    const li = stood ? box.querySelectorAll<HTMLElement>(".point-list > li")[show.order[stood - 1]] : null;
-    if (told) box.scrollTo({ top: 0, behavior: "smooth" });
-    else if (li && box.scrollHeight > box.clientHeight) box.scrollTo({ top: Math.max(0, li.offsetTop - (box.clientHeight - li.offsetHeight) / 2), behavior: "smooth" });
-  }, [stood, told, hurried, show]);
-
-  /* All of it on the screen at once, whatever phone it is: their quotes give way first, to a line each, then he does and the words with him, and only then does it scroll. */
-  const [down, setDown] = useState(0);
-  const [under, setUnder] = useState(false);
-  useLayoutEffect(() => {
-    const box = words.current;
-    if (!box) return;
-    if (down < 2 && box.scrollHeight > box.clientHeight + 1) return setDown(down + 1);
-    if (box.scrollHeight > box.clientHeight + 1) box.style.maxHeight = `${wholeLines(box)}px`;
-    const look = () => setUnder(box.scrollHeight - box.scrollTop - box.clientHeight > 12);
-    look();
-    box.addEventListener("scroll", look, { passive: true });
-    return () => box.removeEventListener("scroll", look);
-  }, [down]);
-
-  const checked = fight !== null;
-  const verdict = bossVerdict({ beaten, checked });
-  const line = bossLine({ covered: fight?.covered ?? null, of, index, last, beaten });
-  const leave = () => { leaveAt("him", his(him)); go.onClick(); };
-  return (
-    <>
-      <div data-round={beaten ? "won" : "lost"} data-boss="" data-step-down={down || undefined} className="boss-round" style={{ paddingTop: TOP }}>
-        <p className="sr-only" role="status">{told ? `${topic}. ${verdict}. ${line}` : ""}</p>
-        <h1 ref={head} tabIndex={-1} className="round-title outline-none!">
-          {told || !checked ? <span key="told" className={told && checked && !hurried ? "land" : ""} data-won={beaten && checked ? "" : undefined}>{verdict}</span> : <span key="count"><span className="figures-fixed">{stood}</span> of {of} points</span>}
-        </h1>
-        <p className={`round-counts ${lined && !hurried ? "rise" : ""}`} style={{ visibility: lined ? undefined : "hidden" }}>{line}</p>
-        {listed ? (
-          <div ref={words} data-under={under ? "" : undefined} className="boss-round-words">
-            <PointList points={listed.points} other={listed.other} up={up} short={down ? 38 : 68} />
-            <p className="take-whose">AI-generated feedback. <AiReport where="Results, the points" id={repId} /></p>
-          </div>
-        ) : null}
-        <div ref={him} className="boss-round-row">
-          <BossRow of={of} up={[...up]} on={checked ? show.on[stood] : "behind"} pose={!checked ? "neutral" : !told ? "focused" : beaten ? "beaten" : "smug"} tall={!checked ? "min(270px, 40cqh)" : down > 1 ? "min(118px, 16cqh)" : "min(150px, 19cqh)"} felt={!hurried} />
-        </div>
-      </div>
-      <Foot>{busy ? <Key busy>{go.label}</Key> : <Go after={0} ready={ready} wants={checked ? "Counting your points" : undefined} onClick={leave}>{go.label}</Go>}</Foot>
-    </>
-  );
 }

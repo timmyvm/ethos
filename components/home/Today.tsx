@@ -21,20 +21,24 @@ import { still } from "@/components/press/still";
 import { Disc } from "@/components/record/Disc";
 import { Groove as OneRecord } from "@/components/record/Groove";
 import { Mini } from "@/components/record/Mini";
+import { UmsKey, useStoredUms } from "@/components/result/UmsKey";
 import { ErrorLine } from "@/components/ui/ErrorState";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { NAME_PAGE, resting } from "@/lib/account-gate";
 import { readOnboarding } from "@/lib/answers";
 import { bossCardTopic, takeThisWeek } from "@/lib/boss";
-import { againLabel, askLine, bossWords, dayOf, daysWords, doneWords, failedWords, frozenWords, headOf, keptWords, lastSpokeOn, leftToday, lessonWords, localDay, offlineWords, rowOf, signLabel, signWords, spentWords, spokenOn, talkLabel, talkNow, todayWords, unheardWords, waitingWords, whoseWords, type RowKind } from "@/lib/home";
+import { againLabel, askLine, bossWords, dayOf, daysWords, doneWords, failedWords, frozenWords, keptWords, lastScore, lastSpokeOn, leftToday, lessonWords, localDay, offlineWords, rowOf, signLabel, signWords, spentWords, spokenOn, talkLabel, talkNow, todayWords, unheardWords, waitingWords, whoseWords, type RowKind } from "@/lib/home";
 import { keptHref, waitingState } from "@/lib/home-modes";
 import { recordingHref } from "@/lib/late-show";
 import { groovesOf, isOnRecord, isWhole, lifeOf, skillOf } from "@/lib/life";
+import { haptic } from "@/lib/haptics";
 import { DAILY_GRANT } from "@/lib/metering";
 import { lastTopicOf } from "@/lib/next-practice";
 import { bossIsNew, saidToday, sayToday } from "@/lib/once-a-day";
 import { BAND, PER_RECORD, onRecord, type Groove } from "@/lib/record";
 import { againHref, repHref } from "@/lib/rep-href";
+import { isFresh, spendFresh } from "@/lib/result-fresh";
+import { playSound } from "@/lib/sound";
 import { drawFor, noteShown } from "@/lib/topic-walk";
 import { TOPICS, fitsPool, topicById, type Topic as Subject } from "@/lib/topics";
 import { curly } from "@/lib/typeset";
@@ -121,12 +125,12 @@ export function Today() {
     const kept = none && !asked ? readOnboarding() : null;
     const pick = kept?.start ? startsFor(kept.answers.goal)[kept.start] : null, picked = pick && topicById(pick.topic);
     if (kept?.start && pick && picked) return { topic: picked, seconds: pick.seconds, href: `${firstRecordingHref(kept.answers, kept.start)}&back=%2F` };
-    const talk = life && now ? talkNow(life.next, spine!, now, { pool: me.pool, swap: asked }) : null, topic = talk?.talk.topic ?? topicById(asked) ?? ANY;
+    const talk = life && now ? talkNow(life.next, spine!, now, { pool: me.pool, swap: asked, goal: me.goal }) : null, topic = talk?.talk.topic ?? topicById(asked) ?? ANY;
     return { topic, seconds: undefined, href: talk?.href ?? repHref({ topic: topic.id, ready: true, back: "/" }) };
   };
   const is = subjectOf(mine?.topic ?? null);
 
-  /* Another one: any of the 365 they have not been shown lately, and never the one they have just talked about. Six go past on the way, and only what it stops on has been shown. */
+  /* Another one: any they have not been shown lately, and never the one they have just talked about. Six go past on the way, and only what it stops on has been shown. */
   const pool = useMemo(() => TOPICS.filter((x) => fitsPool(x, me.pool) && x.id !== last), [me.pool, last]);
   const back = useRef(false);
   const reel = useReel<Subject>({
@@ -167,7 +171,7 @@ export function Today() {
 
   /* ------------------------------------------------------------------ the day */
   const day = spine && now ? dayOf(lastSpokeOn(spine), now) : "none";
-  const head = useMemo(() => headOf(spine ?? []), [spine]);
+  const score = useMemo(() => lastScore(spine ?? []), [spine]);
   const run = t.streak?.current ?? 0;
   const spokeToday = day === "spoken";
   const today = now ? localDay(now) : null;
@@ -189,10 +193,17 @@ export function Today() {
   if (newest && newest !== came.current.id) came.current = { id: newest, just: newest !== seen && Math.abs(Date.now() - Date.parse(spine!.find((r) => r.id === newest)!.created_at)) < JUST_NOW_MS };
   const rise = came.current.just;
   /* and in the morning it is last night's: a page can be left open */
-  const fresh = rise && spokeToday;
+  const justNow = rise && spokeToday;
   useEffect(() => { if (newest) seen = newest; }, [newest]);
   /* From the recorder, or from the record they have just seen it cut into: this is that one, still where it was (components/press/carry.ts). */
   const [carried] = useState(() => isCrossing("/"));
+  /* Straight from what came of a recording there has been no page about the record: it is cut into this one as they look (components/record/Disc.tsx, lib/result-fresh.ts), and only then is it said which it is. After words the support line came up for nothing is made of it. */
+  const [made] = useState(isFresh);
+  const fresh = newest !== null && newest === made && !quiet ? newest : null;
+  const [itsOn, setItsOn] = useState(false);
+  const cuts = fresh !== null && !itsOn && !still();
+  useEffect(() => { if (fresh) spendFresh(); }, [fresh]);
+  const isOn = () => { setItsOn(true); if (still()) return; playSound("ding"); haptic("ding"); };
   /* Home from the recorder with one that could not be sent, the phone takes a moment to say so. Until it has, nothing is asked of them: it would only be taken back. */
   const [home] = useState(() => went && !carried);
   useEffect(() => { went = false; }, []);
@@ -234,8 +245,11 @@ export function Today() {
     }, 6000);
     return () => window.clearTimeout(id);
   }, [going]);
+  /** The microphone, from the row that says they can talk anyway: the same way there as the record's. */
+  const talks = { href: next.href, onGo: () => { went = true; crossTo("/rep"); } };
   const go = () => {
     setGoing(true);
+    heard.ums.stop();
     /* it is the record they are going to sign, so it goes with them, and all that is round it stays here */
     if (left === "sign") { leaveStep(flow.current, "record"); crossTo(NAME_PAGE); router.push(href); return; }
     went = true;
@@ -248,7 +262,8 @@ export function Today() {
   const isNew = useRef({ day: "", is: false });
   if (now && today && isNew.current.day !== today) isNew.current = { day: today, is: bossIsNew(now) };
   const todays = spine && today ? spine.filter((r) => isOnRecord(r) && localDay(new Date(r.created_at)) === today) : [];
-  const own = known && todays.length && !resting() ? (said.rows.find((r) => r.id === newest) ?? null) : null;
+  const mostRecent = known ? (said.rows.find((r) => r.id === newest) ?? null) : null;
+  const own = todays.length && !resting() ? mostRecent : null;
   const kind: RowKind = rowOf({
     unheard: !!unheard.landing,
     waiting: !!waiting,
@@ -257,13 +272,14 @@ export function Today() {
     frozen: t.rescued > 0,
     spent: t.premium === false && (t.used ?? 0) >= DAILY_GRANT,
     offline: !t.online,
-    boss: !!boss && !fresh && isNew.current.is && left !== "sign",
+    boss: !!boss && !justNow && isNew.current.is && left !== "sign",
     today: !!own,
   });
-  /* they have met him once they leave the page, or press him */
-  useEffect(() => {
-    if (kind === "boss" && today) return () => sayToday("boss", new Date(`${today}T12:00`));
-  }, [kind, today]);
+  /* every um of it, from the row: he has his headphones on for as long as they go by, and nods at each */
+  const plays = kind === "today" ? own : null;
+  const heard = useStoredUms(useMemo(() => plays && { id: plays.id, duration_s: plays.duration_s, fillers: [...(plays.fillers ?? [])] }, [plays]));
+  const { run: um } = heard.ums;
+  useEffect(() => { if (um) he.current?.beat("nod"); }, [um]);
 
   const skill = life ? skillOf(life.next.skill) : null;
   const lessons = () => setSheet("lessons");
@@ -278,12 +294,12 @@ export function Today() {
       case "kept": return <Row look="kept" tall {...keptWords(kept!.seconds)} href={keptHref(kept!)} />;
       case "failed": { const { title, line } = failedWords(t.online); return <Row look="failed" title={title} says={t.online ? undefined : "offline"} line={t.online ? <ErrorLine onRetry={t.retry}>{line}</ErrorLine> : line} />; }
       case "frozen": return <Row look="frozen" picture={art.dayoff} {...frozenWords(t.rescued, run)} />;
-      case "spent": return <Row look="spent" {...spentWords()} />;
-      case "offline": return <Row look="offline" says="offline" {...offlineWords()} />;
+      case "spent": return <Row look="spent" {...spentWords()} {...talks} />;
+      case "offline": return <Row look="offline" says="offline" {...offlineWords()} {...talks} />;
       case "boss": return <Row look="boss" tall picture={<Face mean size="100%" />} {...bossWords(boss!)} href="/boss?from=today" />;
       case "today": {
-        const all = spine!.filter(isOnRecord), { better, ...words } = todayWords(own!, said!.rows.find((r) => r.id === all[0].id) ?? null, todays.length < 2);
-        return <Row look="today" good={better} picture={<OneRecord of={own} no={all.length - 1} size="100%" />} {...words} href={recordingHref(own!.id, "today")} />;
+        const first = spine!.find(isOnRecord);
+        return <Row look="today" {...todayWords(own!, said!.rows.find((r) => r.id === first?.id) ?? null, todays.length < 2)} href={recordingHref(own!.id, "today")} plays={heard.plays ? <UmsKey ums={heard.ums} n={heard.n} busy={heard.waits} /> : null} />;
       }
       default: {
         if (!life || !skill) return <RowWaiting />;
@@ -295,24 +311,24 @@ export function Today() {
   };
 
   /* He was dancing over this one a moment ago, and looks up. Nobody dances after words the support line came up for. */
-  const pose = resting() ? "neutral" : none || day === "back" || left === "sign" ? "hello" : deck === "done" ? "pleased" : fresh && carried ? "hello" : fresh || full ? "pleased" : (["listen", "neutral", "hello"] as const)[(life?.recordings ?? 1) % 3];
+  const pose = um !== null ? "listen" : cuts ? "waiting" : resting() ? "neutral" : none || day === "back" || left === "sign" ? "hello" : deck === "done" ? "pleased" : justNow && carried ? "hello" : justNow || full ? "pleased" : (["listen", "neutral", "hello"] as const)[(life?.recordings ?? 1) % 3];
   const shelf = (): GoldRecord[] => {
     const at = new Map(spine!.map((r) => [r.id, r.created_at]));
     return [...life!.golds, ...(full ? [life!.on] : [])].map((ids) => ({ ids, from: at.get(ids[0])!, to: at.get(ids[ids.length - 1])! }));
   };
 
-  const instead = left === "sign" ? signWords() : deck === "done" ? doneWords(spoken, { held: !spoken, quiet }) : null;
+  const instead = left === "sign" ? signWords() : deck === "done" ? doneWords(mostRecent && todays.length ? { seconds: mostRecent.duration_s, groove: life!.cut } : null, { quiet }) : null;
   const subject = curly(next.topic.prompt);
   return (
     <>
       <Suspense fallback={null}><OpenedOn onLessons={lessons} /></Suspense>
       <Flow ref={flow} className="today" data-look="today" data-going={going && left === "sign" ? "record" : undefined}>
         <header className="today-top">
-          {head.number !== null ? <Link href="/history" prefetch={false} data-press="" className="today-number" onClick={(e) => { if (second(e)) e.preventDefault(); }} aria-label={`Your Ethos number, ${head.number} out of 1000. Open the Log`}><b>{head.number}</b><span>out of 1000</span></Link>
+          {score !== null ? <Link href="/history" prefetch={false} data-press="" className="today-number" onClick={(e) => { if (second(e)) e.preventDefault(); }} aria-label={`Your last score, ${score} out of 1000. Open the Log`}><b>{score}</b><span>last score</span></Link>
             : t.reading ? <Skeleton type="today-number" lines={[136]} /> : <p className="today-number"><b data-name="">ethos</b></p>}
           {!t.streak || run < 1 ? null : (
             <button type="button" data-press="" aria-haspopup="dialog" className="today-days" data-today={spokeToday ? "" : undefined} aria-label={daysWords(run, spokeToday, !!heldToday)} onClick={() => setSheet("tail")}>
-              <span className="today-tail" data-swings={known && deck === "done" ? "" : undefined}>{art.tail(true, spokeToday)}</span>
+              <span className="today-tail" data-swings={known && deck === "done" && !cuts ? "" : undefined}>{art.tail(true, spokeToday, run)}</span>
               {/* a thousand of them on the smallest phone: his tail says what they are */}
               <b>{run}<span className={run > 999 ? "roomy" : ""}> {run === 1 ? "day" : "days"}</span></b>
             </button>
@@ -323,7 +339,7 @@ export function Today() {
             {t.reading ? (
               <><Skeleton type="tip" lines={[176]} /><div className="today-topic"><Skeleton type="head" lines={["88%", "56%"]} /></div></>
             ) : instead ? (
-              <><h1 className="head">{instead.title}</h1>{instead.line ? <p className="tip">{instead.line}</p> : null}</>
+              <><h1 className="head">{instead.title}</h1>{instead.line ? <p key={cuts ? "cuts" : "on"} className={`tip ${fresh ? "rise" : ""}`} style={cuts ? { visibility: "hidden" } : undefined}>{instead.line}</p> : null}</>
             ) : (
               <>
                 <p className="tip">{askLine({ shape: is.topic.shape, spoken, minutes: me.minutes, back: day === "back", seconds: is.seconds, saves: t.saves })}</p>
@@ -334,12 +350,13 @@ export function Today() {
           {instead ? null : (
             <div className="today-swap">
               <SwapKey label="Another topic" disabled={t.reading} onClick={another} />
+              <small aria-hidden="true">Another</small>
               {before ? <button type="button" className="text-link" onClick={again}>Back</button> : null}
             </div>
           )}
         </div>
         <div className="rc-deck" data-reads={reads ? "" : undefined} data-gap-stage="" data-talk={t.reading ? undefined : href}>
-          <Disc he={he} grooves={grooves} gold={golds} pose={pose} deck={deck} lights={lights} rise={carried ? 150 : rise ? 320 : 0} whose={known ? whose : undefined} unread={unread} going={going} onPress={go} onGold={() => { if (known) setSheet("shelf"); }}
+          <Disc he={he} grooves={grooves} gold={golds} pose={pose} deck={deck} lights={lights} rise={fresh ? 0 : carried ? 150 : rise ? 320 : 0} fresh={fresh} onCut={isOn} whose={known ? whose : undefined} unread={unread} going={going} onPress={go} onGold={() => { if (known) setSheet("shelf"); }}
             label={left === "sign" ? signLabel() : t.reading ? "Talk for a minute" : deck === "done" ? againLabel(subject, next.topic.shape) : talkLabel(subject, next.topic.shape, next.seconds)}>
             {left === "sign" ? <Label picture={<PencilIcon size={28} />}>Sign it</Label> : <Label picture={<Mic />}>{deck === "done" && !quiet ? "One more" : "Talk"}</Label>}
           </Disc>
@@ -357,6 +374,7 @@ export function Today() {
       {sheet === "shelf" && life && said && now ? <ShelfSheet golds={shelf()} recordings={life.recordings} now={now} rows={said.rows} onClose={() => setSheet(null)} /> : null}
       {sheet === "tail" ? <TailSheet from="today" onClose={() => setSheet(null)} /> : null}
 
+      {heard.element}
       <OutboxLandedToast again={againHref} />
       {/* the yes to the AI services, asked where the row needs it */}
       <AiConsentGate place="recorder" stay />

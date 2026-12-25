@@ -35,7 +35,7 @@ export type LevelN = 1 | 2 | 3;
 
 interface GameLevel {
   n: LevelN;
-  /** One line of stage direction on the recording screen, under the question. How long there is, the end of the line of dots says. */
+  /** One line under the question, in his words, because he is in the room with them (components/rep/sets): he is behind the door, under the sand, across the table. How long there is, the room says. */
   direction: string;
   /** The clock's cap in seconds. Absent: the daily cap, `GAME_CAP_S`. */
   capS?: number;
@@ -87,34 +87,34 @@ const LEVEL_XP: Record<LevelN, number> = { 1: 1, 2: 1.25, 3: 1.5 };
 const QA_LEVELS: Game["levels"] = [
   {
     n: 1,
-    direction: "When Demos cuts in, hold a second.",
+    direction: "When I cut in, hold a second.",
     cutIns: [[12, 20]],
     reveal: "before",
-    condition: "Demos cuts in once.",
+    condition: "I cut in once.",
   },
   {
     n: 2,
-    direction: "Demos cuts in early. Hold a second.",
+    direction: "I cut in early. Hold a second.",
     cutIns: [[6, 10]],
     reveal: "before",
-    condition: "Demos cuts in early.",
+    condition: "I cut in early.",
   },
   {
     n: 3,
-    direction: "Demos cuts in twice. Hold a second each time.",
+    direction: "I cut in twice. Hold a second each time.",
     cutIns: [
       [6, 10],
       [30, 40],
     ],
     reveal: "before",
-    condition: "Demos cuts in twice.",
+    condition: "I cut in twice.",
   },
 ];
 
 const RUSH_LEVELS: Game["levels"] = [
   {
     n: 1,
-    direction: "Land the ending before the clock does.",
+    direction: "Finish before I’m buried.",
     capS: 45,
     cutIns: [],
     reveal: "before",
@@ -122,7 +122,7 @@ const RUSH_LEVELS: Game["levels"] = [
   },
   {
     n: 2,
-    direction: "Land the ending before the clock does.",
+    direction: "Finish before I’m buried.",
     capS: 30,
     cutIns: [],
     reveal: "before",
@@ -130,7 +130,7 @@ const RUSH_LEVELS: Game["levels"] = [
   },
   {
     n: 3,
-    direction: "Land the ending before the clock does.",
+    direction: "Finish before I’m buried.",
     capS: 20,
     cutIns: [],
     reveal: "before",
@@ -141,24 +141,24 @@ const RUSH_LEVELS: Game["levels"] = [
 const INTERVIEW_LEVELS: Game["levels"] = [
   {
     n: 1,
-    direction: "Finish between 1:00 and 1:30.",
+    direction: "Finish while the clock is green.",
     cutIns: [],
     reveal: "before",
-    condition: "The question shows before you press Record.",
+    condition: "The question shows before you talk.",
   },
   {
     n: 2,
-    direction: "Finish between 1:00 and 1:30.",
+    direction: "Finish while the clock is green.",
     cutIns: [],
     reveal: "record",
-    condition: "The question shows when you press Record.",
+    condition: "The question shows when you press Talk.",
   },
   {
     n: 3,
-    direction: "Demos asks one follow-up. Finish between 1:00 and 1:30.",
+    direction: "I ask one more. Finish on green.",
     cutIns: [[35, 45]],
     reveal: "record",
-    condition: "Demos asks one follow-up.",
+    condition: "I ask one follow-up.",
   },
 ];
 
@@ -287,7 +287,7 @@ export const GAMES: Game[] = [
       { id: "iv17", prompt: "Tell me about something you started yourself" },
       { id: "iv18", prompt: "What do you do when you don't know the answer?" },
       { id: "iv19", prompt: "Tell me about a time you worked with someone difficult" },
-      { id: "iv20", prompt: "What should we know that isn't on your résumé?" },
+      { id: "iv20", prompt: "What should we know that isn't on your CV?" },
     ],
     tips: [
       "Answer the question in your first sentence. The story comes second.",

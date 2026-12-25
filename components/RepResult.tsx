@@ -2,17 +2,21 @@
 
 /**
  * All of one recording, on one page: what it came to and the recording itself, which plays;
- * their words, which can be pressed; and every number behind it, one to a row, that open under
- * themselves. It is the same page wherever it is read: from the Log (app/rep/[id]), pulled up over
- * the score ("Every number", components/result/Every.tsx) and of a file that was sent in
- * (app/upload). Whoever draws it says over it what it was, and under it what can be done with it.
+ * their words, which can be pressed; and what made its score, a row each, that open under
+ * themselves. It is the same page wherever it is read: from the Log (app/rep/[id]) and of a file
+ * that was sent in (app/upload). Whoever draws it says over it what it was, and under it what can be
+ * done with it.
+ *
+ * Pulled up over the score (`over`, components/result/Every.tsx) it answers the key that opened it:
+ * what made the score comes first, and the score itself, which is on the page under it, is not said
+ * again. Then what they said, with the record that plays it.
  */
 
 import { useEffect, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { AiReport } from "@/components/AiReport";
+import { BossPoints } from "@/components/games/BossPoints";
 import { art } from "@/components/press/art";
 import { useTakeSound } from "@/components/press/Player";
-import { PointList } from "@/components/result/PointList";
 import { FoldRows, measured, type Folds } from "@/components/result/Rows";
 import { TakeRecord, type SoundLink } from "@/components/result/TakeRecord";
 import { Words } from "@/components/result/Words";
@@ -31,7 +35,7 @@ import { foldedRows } from "@/lib/numbers";
 import type { Groove } from "@/lib/record";
 import { listedPoints } from "@/lib/result-boss";
 import { umClips } from "@/lib/result-ums";
-import { spoken } from "@/lib/result-words";
+import { restartsSaid, spoken } from "@/lib/result-words";
 import { said } from "@/lib/said";
 import { saidHow, saysHow } from "@/lib/said-told";
 import { scoreView, type ScoreView } from "@/lib/score-view";
@@ -71,12 +75,12 @@ const cameTo = (r: ResultView, p: { best: boolean; beaten: boolean; topic: ColdT
 export function Came({ result, topic = null, best = false, beaten = false, plain = false, waits = false, record, again = null }: { result: ResultView; topic?: ColdTopic | null; best?: boolean; beaten?: boolean; plain?: boolean; waits?: boolean; record: ReactNode; /** the same one again, where it was too short to score */ again?: ReactNode }) {
   const view = cameTo(result, { best, beaten, topic, plain });
   const { big } = view;
-  const short = result.scorable === false && !plain;
+  const short = result.scorable === false && !plain, stars = big.kind === "stars" ? 46 : 30;
   return (
     <div className="take-top" data-came="">
       <div className="min-w-0">
-        {view.stars ? <div className="stars" role="img" aria-label={`${view.stars} of 3 stars`} style={{ "--star": "30px", visibility: waits ? "hidden" : undefined } as CSSProperties}>{view.goals.map((g, i) => <span key={g} style={{ width: 30 }}>{i < view.stars ? art.star : art.slot}</span>)}</div> : null}
-        {big.kind === "none" ? <h2 className="take-says">{curly(short ? view.under : big.title)}</h2> : <p className="huge" data-long={String(big.value).length > 3 ? "" : undefined} style={big.kind === "ums" ? { color: "var(--pink-ink)" } : undefined}>{big.value}</p>}
+        {view.stars ? <div className="stars" role="img" aria-label={`${view.stars} of 3 stars`} style={{ gap: big.kind === "stars" ? 8 : undefined, visibility: waits ? "hidden" : undefined } as CSSProperties}>{view.goals.map((g, i) => <span key={g} style={{ width: stars }}>{i < view.stars ? art.star : art.slot}</span>)}</div> : null}
+        {big.kind === "none" ? <h2 className="take-says">{curly(short ? view.under : big.title)}</h2> : big.kind === "score" ? <p className="huge" data-long={String(big.value).length > 3 ? "" : undefined}>{big.value}</p> : null}
         {short ? null : <p className="take-under">{curly(view.under)}</p>}
         {view.earned ? <p className="take-earned" style={waits ? { visibility: "hidden" } : undefined}>{view.earned}</p> : null}
         {view.more ? <p className="take-under">{curly(view.more)}</p> : null}
@@ -87,7 +91,7 @@ export function Came({ result, topic = null, best = false, beaten = false, plain
   );
 }
 
-export function RepResult({ result, take, link, groove: cut, no, topic = null, best = false, beaten = false, trend = null, rulesNote = null, where = "The Log", doorToWords = true, again = null, verdict = null, camera = null, under = null }: {
+export function RepResult({ result, take, link, groove: cut, no, topic = null, best = false, beaten = false, trend = null, rulesNote = null, where = "The Log", over = false, doorToWords = true, again = null, verdict = null, camera = null, under = null }: {
   result: ResultView;
   /** the one way it is played (components/TakeAudio.tsx); whoever draws this puts its element on the page */
   take: TakeAudio;
@@ -109,6 +113,8 @@ export function RepResult({ result, take, link, groove: cut, no, topic = null, b
   rulesNote?: string | null;
   /** where this is being read, for a report about it */
   where?: string;
+  /** it is pulled up over its own score: what made that comes first, and it is not said again */
+  over?: boolean;
   /** a word saved from it says where it went, and may link there */
   doorToWords?: boolean;
   again?: ReactNode;
@@ -127,42 +133,46 @@ export function RepResult({ result, take, link, groove: cut, no, topic = null, b
   const sound = useTakeSound(take, seconds);
   const groove = useMemo(() => cut ?? grooveFor({ id: result.repId ?? "now", created_at: "", lesson_id: "", duration_s: seconds, fillers: metrics.fillers, pauses: metrics.pauses }), [cut, result, metrics, seconds]);
 
-  const words = useMemo(() => (heavy ? [] : spoken(said({ transcript: result.transcript, words: result.words, fillers: metrics.fillers, pauses: metrics.pauses }), { pair: scored ? coach?.supply : null, clips: umClips(metrics.fillers, result.words, seconds) })), [result, metrics, coach, scored, heavy, seconds]);
-  const better = words.some((w) => w.kind === "word" && w.better);
+  /* what was started twice: marked in their words, and quoted in its row */
+  const restarts = useMemo(() => (heavy ? [] : restartsSaid(result.words, result.transcript)), [result, heavy]);
+  const words = useMemo(() => (heavy ? [] : spoken(said({ transcript: result.transcript, words: result.words, fillers: metrics.fillers, pauses: metrics.pauses }), { pair: scored ? coach?.supply : null, clips: umClips(metrics.fillers, result.words, seconds), restarts })), [result, metrics, coach, scored, heavy, seconds, restarts]);
   /* one that kept no times has words to read, and the record to play them from */
   const plays = take.playable && words.some((w) => w.kind === "word" && w.at !== null);
   /* over the first three that somebody opens, and then they know */
-  const which = result.repId ?? "now", tells = plays || better;
+  const which = result.repId ?? "now", tells = plays;
   const [how] = useState(() => saysHow(which));
   useEffect(() => { if (how && tells) saidHow(which); }, [how, tells, which]);
   const rows = useMemo((): Folds[] => {
     if (!scored) return [];
-    const all = foldedRows({ metrics, tier1, scored: !heavy, trend: heavy ? null : trend, coach: heavy ? null : coach?.dimensions, anchors, rules: heavy ? null : rulesNote }).map(measured);
+    const all = foldedRows({ metrics, tier1, scored: !heavy, trend: heavy ? null : trend, again: restarts.map((r) => r.said), coach: heavy ? null : coach?.dimensions, anchors, rules: heavy ? null : rulesNote, score: heavy ? null : result.ethosIndex }).map(measured(result.ethosIndex));
     if (heavy || !accuracy || !topic) return all;
     const fight = fightOf({ checked: accuracy, truth: topic.told, words: result.words });
     const { points, other } = listedPoints(fight, accuracy.claims);
-    return [{ key: "points", name: "Points", count: `${fight.covered} of ${fight.of}`, band: bandOf(accuracy.score), inside: <><b>{accuracy.score} out of 100</b><PointList points={points} other={other} /></> }, ...all];
-  }, [scored, heavy, metrics, tier1, trend, coach, anchors, rulesNote, accuracy, topic, result.words]);
+    return [{ key: "points", name: "Points", count: `${fight.covered} of ${fight.of}`, band: bandOf(accuracy.score), inside: <><b>{accuracy.score} out of 100</b><BossPoints points={points} other={other} /></> }, ...all];
+  }, [scored, heavy, metrics, tier1, trend, coach, anchors, rulesNote, accuracy, topic, result, restarts]);
   const judged = !heavy && scored && (!!coach || (!!accuracy && !!topic));
+
+  const hint = how && tells ? <p className="take-hint" data-said-how="">Press any word to hear it.</p> : null;
+  const record = <TakeRecord take={take} link={link} sound={sound} groove={groove} seconds={seconds} no={no} />;
+  const theirs = (
+    <section key="said" className="take-said" data-said="">
+      {over ? <div className="take-top"><div className="min-w-0"><h3 className="text-lead">What you said</h3>{hint}</div>{record}</div> : null}
+      {words.some((w) => w.kind !== "text") ? <>{over ? null : hint}<Words words={words} take={take} sound={sound} seconds={seconds} repId={result.repId ?? null} doorToWords={doorToWords} /></>
+        : <p className={result.transcript ? "words" : "tip"} data-plain="">{curly(result.transcript) || "Nothing was picked up."}</p>}
+    </section>
+  );
+  const made = rows.length ? (
+    <section key="made" className="take-rows" data-skills="">
+      <FoldRows rows={rows} />
+      {judged ? <p className="take-whose">AI-generated feedback. <AiReport where={where} id={result.repId} /></p> : null}
+    </section>
+  ) : null;
 
   return (
     <>
       {support && heavy ? <SupportSheet onClose={() => setSupport(false)} /> : null}
-      <Came result={result} topic={topic} best={best} beaten={beaten} plain={heavy} again={again} record={<TakeRecord take={take} link={link} sound={sound} groove={groove} seconds={seconds} no={no} />} />
-      <section className="take-said" data-said="">
-        {words.some((w) => w.kind !== "text") ? (
-          <>
-            {how && tells ? <p className="take-hint" data-said-how="">{plays ? "Press any word to hear it." : "Press a green word for a better one."}</p> : null}
-            <Words words={words} take={take} sound={sound} seconds={seconds} repId={result.repId ?? null} doorToWords={doorToWords} />
-          </>
-        ) : <p className={result.transcript ? "words" : "tip"} data-plain="">{curly(result.transcript) || "Nothing was picked up."}</p>}
-      </section>
-      {rows.length ? (
-        <section className="take-rows" data-skills="">
-          <FoldRows rows={rows} />
-          {judged ? <p className="take-whose">AI-generated feedback. <AiReport where={where} id={result.repId} /></p> : null}
-        </section>
-      ) : null}
+      {over ? null : <Came result={result} topic={topic} best={best} beaten={beaten} plain={heavy} again={again} record={record} />}
+      {over ? [made, theirs] : [theirs, made]}
       {heavy ? null : verdict}
       {heavy ? null : camera}
       {under}

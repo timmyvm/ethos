@@ -18,7 +18,7 @@
  * is wider than the phone or the page scrolls, when Record or the key is off the
  * screen, when Stop does not stand exactly where Record did, when Record is not the
  * round orange key or Stop the red one, when he or the clock runs into the words over
- * them, when he comes up to cut in under their own picture, and when the sentence of somebody else who used
+ * them, when what stands in a game's room does, when he comes up to cut in under their own picture, and when the sentence of somebody else who used
  * this phone is shown to whoever has it now.
  *
  * Video scenes need the pose model: LOOK_POSE_MODEL=<dir with pose_landmarker_lite.task>
@@ -68,6 +68,8 @@ const dayOf = (ago) => { const d = new Date(Date.now() - ago * 86_400_000); retu
 const CUE = { v: 1, cue: { kind: "filler", word: "like", from: 9, last: 9, givenOn: dayOf(1), answeredOn: null, tries: 0, line: { text: "The thing about habits is, ‖ they compound quietly for months.", at: 31.4 } }, aside: [], at: new Date(Date.now() - 86_000_000).toISOString() };
 const left = (n) => ({ "ethos.scored.left": JSON.stringify({ uid: "u1", day: dayOf(0), left: n }) });
 const RECORD = 'main button[data-record="start"]:not([aria-disabled])'; const STOP = 'main button[data-record="stop"]';
+/** The small key under it, for whoever is offered half a minute first. */
+const THINK = 'main [data-under="think"]';
 /** The key before the topic has come: it has words on it and no microphone. */
 const WORDS = 'main button[data-record="words"]';
 
@@ -125,7 +127,12 @@ const SCENES = {
   "boss-0-left": { at: "/rep?boss=crispr", set: left(0) },
   "game-0-left": { at: GAME, set: left(0) },
   "opening": { at: LESSON, mic: "slow", does: async (p) => { await p.click(RECORD); await sleep(1100); } },
-  "think": { at: LESSON, think: true, does: async (p) => { await p.click(RECORD); await sleep(1400); } },
+  /* somebody who has asked for half a minute first is offered it, and the microphone records whatever they have asked for */
+  "ready-think": { at: LESSON, think: true },
+  "think": { at: LESSON, think: true, does: async (p) => { await p.click(THINK); await sleep(1400); } },
+  "think-long": { at: "/rep?topic=t4", think: true, does: async (p) => { await p.click(THINK); await sleep(1400); } },
+  "think-over": { at: LESSON, think: true, does: async (p) => { await p.click(THINK); await p.waitForFunction(() => /Whenever/.test(document.querySelector("main .tip:not(.invisible *)")?.closest("main")?.textContent ?? ""), null, { timeout: 45000 }); await sleep(700); } },
+  "think-live": { at: LESSON, think: true, does: async (p) => { await p.click(THINK); await sleep(2400); await rec(p, 2600); } },
   "live": { at: LESSON, does: (p) => rec(p, 3400) },
   "live-tip": { at: LESSON, does: async (p) => { await rec(p); await to(p, 19); } },
   "live-half": { at: LESSON, does: async (p) => { await rec(p); await to(p, 38); } },
@@ -137,6 +144,15 @@ const SCENES = {
   "live-rush": { at: "/rep?game=rush&q=ru3&level=2", premium: true, games: true, does: async (p) => { await rec(p); await to(p, 25); } },
   "live-window": { at: "/rep?game=interview&q=iv9", premium: true, does: async (p) => { await rec(p); await to(p, 41); } },
   "live-cut-in": { at: `${GAME}&cutinAt=3`, does: cutsIn },
+  /* the three rooms (components/rep/sets): before is game-qa, game-rush, game-interview and game-hidden; here they are during, and as it ends */
+  "room-door": { at: GAME, does: async (p) => { await rec(p); await to(p, 9); } },
+  "room-glass-short": { at: "/rep?game=rush&q=ru3&level=3", premium: true, climbed: ["rush", 3] },
+  "room-glass": { at: "/rep?game=rush&q=ru3", premium: true, does: async (p) => { await rec(p); await to(p, 22); } },
+  "room-glass-last": { at: "/rep?game=rush&q=ru3", premium: true, does: async (p) => { await rec(p); await to(p, 41); } },
+  "room-panel": { at: "/rep?game=interview&q=iv9", premium: true, does: async (p) => { await rec(p); await to(p, 22); } },
+  "room-panel-asks": { at: "/rep?game=interview&q=iv9&level=3&cutinAt=3", premium: true, climbed: ["interview", 3], does: cutsIn },
+  "room-panel-green": { at: "/rep?game=interview&q=iv9", premium: true, does: async (p) => { await rec(p); await to(p, 63); } },
+  "room-panel-nearly": { at: "/rep?game=interview&q=iv9", premium: true, does: async (p) => { await rec(p); await to(p, 82); } },
   "live-camera": { at: LESSON, video: true, does: async (p) => { await p.click("[data-camera]"); await sleep(400); await rec(p, 5200); } },
   /* nobody stands in front of a fake camera, so what a slip looks like is put there by hand */
   "live-camera-slip": { at: LESSON, video: true, does: async (p) => { await p.click("[data-camera]"); await sleep(400); await rec(p, 3200); await p.evaluate(() => { const on = document.querySelector("main .stage-self"); on.querySelector(".self-view").setAttribute("data-slip", ""); const b = document.createElement("b"), t = document.createElement("span"); b.className = "stage-says"; t.textContent = "Eyes up"; b.append(t); on.append(b); }); await sleep(300); } },
@@ -281,9 +297,11 @@ async function once(name, [w, h], theme, last) {
     await context.route(/supabase\.local\/rest\/v1\/(streak_freezes|freezes|coins)/, (r) => r.fulfill(F.json([])));
   }
   if (s.climbed) {
-    /* two rounds that counted at level 1, on two days: level 2 is open */
     const last = F.reps.at(-1);
-    const rows = [4, 2].map((ago) => ({ ...last, id: `iv-${ago}`, client_id: `iv-${ago}`, lesson_id: "game:interview:iv3", created_at: new Date(Date.now() - ago * 86_400_000).toISOString(), ethos_index: 700 + ago, round: { v: 1, game: "interview", level: 1, cap: 90, durationS: 74, stoppedBy: "you", lastWord: 73, stars: 2, scorable: true, counted: true, best: 700 + ago, firstWord: 0.6, inWindow: true, numberAtEnd: null, cutIns: [] } }));
+    const [game, at] = s.climbed === true ? ["interview", 2] : s.climbed;
+    /* two rounds won on two days open the next level (lib/ladder.ts), so four of them for the third */
+    const cap = { rush: [45, 30, 20], interview: [90, 90, 90] }[game];
+    const rows = Array.from({ length: (at - 1) * 2 }, (_, i) => { const ago = (at - 1) * 4 - i * 2, level = 1 + Math.floor(i / 2), of = cap[level - 1], id = `${game}-${ago}`; return { ...last, id, client_id: id, lesson_id: `game:${game}:${game === "rush" ? "ru1" : "iv3"}`, created_at: new Date(Date.now() - ago * 86_400_000).toISOString(), ethos_index: 700 + ago, round: { v: 1, game, level, cap: of, durationS: of - 16, stoppedBy: "you", lastWord: of - 17, spare: 17, stars: 2, scorable: true, counted: true, best: 700 + ago, firstWord: 0.6, inWindow: true, numberAtEnd: null, cutIns: [] } }; });
     await context.route("http://supabase.local/rest/v1/reps**", (r) => (/game/.test(decodeURIComponent(r.request().url())) ? r.fulfill(F.json(rows)) : r.fallback()));
   }
   if (s.stays) await context.route((u) => u.pathname === "/" && u.searchParams.has("_rsc"), () => {});
@@ -317,7 +335,11 @@ async function once(name, [w, h], theme, last) {
       const face = key && { is: k.backgroundColor, want: token(key.hasAttribute("data-on") ? "--bad" : "--go"), round: Math.abs(r.width - r.height) < 1 && k.borderTopLeftRadius === "50%", mark: k.color };
       const his = document.querySelector("main .cut-words, main .stage-him[data-at^=clock]")?.getBoundingClientRect(), them = document.querySelector("main .stage-self[data-shown]")?.getBoundingClientRect();
       const hidden = !!his && !!them && them.width > 2 && his.right > them.left + 1 && his.left < them.right && his.bottom > them.top + 1 && his.top < them.bottom;
-      return { W, H, face, hidden, wide: out.slice(0, 3), scrolls: document.documentElement.scrollHeight - H, rec: box("main .rec"), stop: !!document.querySelector('main [data-record="stop"]'), under: box("main [data-under]"), key: box("main .shelf .key"), room };
+      /* in a room, whatever stands in it is clear of every word over it, and he is when he comes out of the door (his ear is measured, and not the shapes it is cut from) */
+      const words = [...document.querySelectorAll("main .says-top :is(.cut-words, .topic > .keeps > span, .tip)")].filter((e) => !e.closest(".invisible") && !e.classList.contains("invisible") && getComputedStyle(e).opacity !== "0" && e.textContent.trim()).flatMap((e) => { const r = document.createRange(); r.selectNodeContents(e); return [...r.getClientRects()]; });
+      const things = [...document.querySelectorAll("main .set :is(.door-frame, .door-barges .d-ear-l > path, .door-barges .d-ear-r > path, .panel-clock, .panel-him .d-ear-l > path, .set-figure)")].filter((e) => getComputedStyle(e).opacity !== "0").map((e) => [String(e.className.baseVal || e.parentElement.className.baseVal || e.className), e.getBoundingClientRect()]);
+      const into = things.filter(([, t]) => words.some((r) => r.right > t.left + 2 && r.left < t.right - 2 && r.bottom - (r.height * 0.18) > t.top + 1 && r.top < t.bottom - 1)).map(([n]) => n);
+      return { W, H, face, hidden, into, wide: out.slice(0, 3), scrolls: document.documentElement.scrollHeight - H, rec: box("main .rec"), stop: !!document.querySelector('main [data-record="stop"]'), under: box("main [data-under]"), key: box("main .shelf .key"), room };
     });
     if (it.wide.length) say(`wider than the phone: ${it.wide.join(" | ")}`);
     if (it.scrolls > 1 && new URL(page.url()).pathname === "/rep") say(`the page scrolls by ${it.scrolls}`);
@@ -326,6 +348,7 @@ async function once(name, [w, h], theme, last) {
     /* It latches half way, 4 down: anything else is a key that moved. */
     if (it.stop && before !== null && Math.abs(it.rec.top - before - 4) > 1.5) say(`Stop is ${Math.round(it.rec.top - before - 4)} from where Record was`);
     if (it.hidden) say("what he cuts in with is under their own picture");
+    if (it.into.length) say(`in the words over it: ${it.into.join(", ")}`);
     if (it.face && (it.face.is !== it.face.want || !it.face.round || it.face.mark !== "rgb(255, 255, 255)")) say(`${it.stop ? "Stop" : "Record"} is ${JSON.stringify(it.face)}`);
     if (s.none_of && (await page.locator(s.none_of).count())) say(`${s.none_of} is on it: ${(await page.locator(s.none_of).first().innerText()).replace(/\s+/g, " ").slice(0, 80)}`);
     if (KEEP) console.log(tag, JSON.stringify(it));

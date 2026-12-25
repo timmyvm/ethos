@@ -72,8 +72,6 @@
 .rc[data-act="waits"] .rc-face[data-drifts] .rc-spin > svg { transform: rotate(-90deg); }
 .rc:not([data-act="waits"]) .rc-face[data-drifts] .rc-spin > svg { animation: rc-drifts 1500ms cubic-bezier(0.2, 0.66, 0.2, 1) backwards; }
 @keyframes rc-drifts { from { transform: rotate(-90deg); } }
-/* an empty one has its name round its label, in the letters of the label */
-.rc-side text { font: 600 18px var(--font-lexend), system-ui, sans-serif; letter-spacing: 0.01em; fill: var(--cut-cream); opacity: 0.82; }
 /* a finger is turning it, or resting on a ring to see whose it is: it has come back up under it. He lifts the needle clear of one that turns, and puts it on the ring that is asked about. */
 .rc-disc[data-turning], .rc[data-held] .rc-disc { transform: none; box-shadow: var(--ring), 0 var(--depth) 0 var(--lip); transition: transform var(--let-go-ms) var(--let-go), box-shadow var(--let-go-ms) var(--let-go); cursor: grabbing; }
 /* a picture of one has nothing to come up out of */
@@ -114,10 +112,30 @@
 @keyframes rc-white { 0%, 18% { stroke: #fff; } }
 /* full: the gold goes round it once, out from the needle, over everything that was cut */
 .rc-leaf[data-in] { animation: rc-leaf 900ms cubic-bezier(0.45, 0.05, 0.35, 1) 520ms both; -webkit-mask: conic-gradient(from 100deg, #000 calc(var(--gone) * 1turn), transparent 0); mask: conic-gradient(from 100deg, #000 calc(var(--gone) * 1turn), transparent 0); }
+.rc[data-cuts] .rc-leaf[data-in] { animation-delay: 200ms; }
 @property --gone { syntax: "<number>"; inherits: false; initial-value: 1; }
 @keyframes rc-leaf { from { --gone: 0; } to { --gone: 1; } }
 .rc-shock { position: absolute; inset: 0; border-radius: 50%; border: 5px solid #fff; animation: rc-shock 320ms linear both; }
 @keyframes rc-shock { from { transform: scale(var(--r)); opacity: 0.75; } to { transform: none; opacity: 0; } }
+
+/* One made a moment ago, cut as they look (Disc.tsx, `fresh`). The record is down, and none of it is lit: the recorder's dots go under the needle and bars come out from under it, bright for as long as they are new. */
+.rc-waits { stroke: var(--cut-cream); opacity: 0.6; }
+.rc[data-cuts="goes"] .rc-spin { will-change: transform; }
+.rc:is([data-cuts="goes"], [data-cuts="on"])[data-deck="lit"] .rc-disc { background: var(--edge); }
+.rc:is([data-cuts="goes"], [data-cuts="on"]) .rc-paper { background: var(--paper); }
+.rc:is([data-cuts="goes"], [data-cuts="on"]) .rc-paper::after { border-color: rgb(58 54 51 / 0.16); }
+/* its label says how many there are of how many, and turns over to what pressing it does */
+.rc-label > * { grid-area: 1 / 1; }
+.rc-label > .rc-count { gap: calc(var(--u) * 1); color: var(--paper-ink); }
+.rc-count > b { font: 800 max(25px, calc(var(--u) * 45))/1 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; }
+.rc-count > small { font: 700 clamp(12px, calc(var(--u) * 16), 15px)/1.2 var(--font-lexend), system-ui, sans-serif; letter-spacing: 0; }
+.rc-count[data-none] { visibility: hidden; }
+.rc[data-cuts="over"] .rc-label > .rc-count { animation: rc-unsays 380ms linear both; }
+.rc[data-cuts="over"][data-deck="done"] .rc-label > :not(.rc-count) { animation: rc-says 380ms linear both; }
+.rc[data-cuts="over"][data-deck="done"] .rc-paper { animation: rc-over 380ms linear; }
+.rc[data-cuts="over"][data-deck="lit"] .rc-label > .rc-count { animation-delay: 420ms; }
+@keyframes rc-unsays { 0% { transform: none; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); } 27.9% { transform: scaleY(0); visibility: visible; } 28%, 100% { transform: scaleY(0); visibility: hidden; } }
+@keyframes rc-over { 0% { transform: none; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); } 28% { transform: scaleY(0); animation-timing-function: cubic-bezier(0.1, 0.6, 0.3, 1); } 62% { transform: scaleY(1.078); animation-timing-function: ease-in-out; } 100% { transform: none; } }
 
 /* the others go back, and the label turns over to say whose this one is */
 .rc[data-held] .rc-cut { opacity: 0.34; }

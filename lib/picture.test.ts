@@ -5,6 +5,7 @@ import { describe, expect, it } from "vitest";
 import { PictureProblem, Tiles } from "@/components/picture/PictureChoices";
 import { PictureCoin } from "@/components/picture/PictureCoin";
 import type { PictureState } from "@/components/picture/usePicture";
+import { WEAR } from "@/components/demos/wear";
 import { ItemArt } from "@/components/shop/ItemArt";
 import { SheetHead } from "@/components/ui/SheetHead";
 import { DEMOS_POSES } from "@/components/demos/rig";
@@ -223,23 +224,26 @@ describe("Demos in a coin", () => {
     expect(you).toMatch(/aria-label=\{PICTURE_COPY\.change\} aria-haspopup="dialog"/);
   });
 
-  it("is what the Shop sells: its slot draws the coin the pose becomes", () => {
+  it("is what the Shop sells: its tile is the pose on the ground of the coin it becomes", () => {
     for (const id of POSES) {
       const shop = renderToStaticMarkup(createElement(ItemArt, { id }));
       expect(shop).toContain(`data-pose="${DRAWN[POSE_STAGE[id]].pose}"`);
-      expect(shop).toMatch(/class="picture-coin/);
+      expect(shop).toContain(`background:${DRAWN[POSE_STAGE[id]].ground}`);
     }
-    /* a day off is one too: him asleep, on the one night blue it has everywhere */
+    /* and a day off is him asleep, on the one night blue it has everywhere */
     const freeze = renderToStaticMarkup(createElement(ItemArt, { id: "streak_freeze" }));
-    expect(freeze).toContain('data-art="freeze"');
     expect(freeze).toContain('data-pose="asleep"');
     expect(freeze).toContain(`background:${DAY_OFF.ground}`);
     expect(readFileSync("components/press/art.tsx", "utf8")).toContain(`<circle cx="24" cy="24" r="24" fill="${DAY_OFF.ground}" />`);
     expect(Object.values(DRAWN).map((d) => d.ground)).not.toContain(DAY_OFF.ground);
   });
 
-  it("is the size it is asked for, whatever is in it", () => {
-    for (const size of [56, 72]) for (const id of [POSES[0], "streak_freeze"]) expect(renderToStaticMarkup(createElement(ItemArt, { id, size })), id).toContain(`--coin:${size}px`);
+  it("is only him where a picture of him is what is sold: a thing to wear is the thing", () => {
+    for (const id of Object.keys(WEAR)) {
+      const tile = renderToStaticMarkup(createElement(ItemArt, { id }));
+      expect(tile, id).not.toContain("data-pose=");
+      expect(tile.match(/<svg/g), id).toHaveLength(1);
+    }
   });
 });
 

@@ -17,9 +17,21 @@
  *    lit, so on a slow signal it is plain what was heard.
  *
  * It only writes `data-down`. What going down looks like is the kit
- * (app/globals.css). Until the page has woken up, PRESS_BOOT does the same from
- * the head (components/press/PressRoot.tsx).
+ * (app/globals.css). Until the page has woken up, lib/press-boot.ts does the same
+ * from the head.
+ *
+ * And what cannot be opened says no, so nothing on a page is ever dead under a thumb:
+ *
+ *   <button aria-disabled="true" data-no="">Speed rush <small data-why="">Opens on Sunday</small></button>
+ *
+ * `data-no` on the thing: it shakes its head, and nothing it does or opens happens.
+ * `data-why` on the words in it (or on the thing itself) that say when or why: they are
+ * there to be read for a moment. With less motion asked for, the words alone answer.
+ * `aria-disabled` and never `disabled`, or the phone never tells us of the press.
+ * A `Key` that is down, a `PictureKey` that is `shut`, and an answer or a segment that is
+ * off bring both by themselves.
  */
+import { still } from "./still";
 
 /** Everything a person can press. */
 const PRESSABLE = "a[href],button,summary,[role='button'],[role='tab'],[role='radio'],[role='checkbox'],[role='switch'],label[data-press],[data-press]";
@@ -39,6 +51,13 @@ const SLACK = 18;
 /** How long a key that opens a page waits for that page before it comes back up: this long where nothing says the page is still coming, and up to this long where it does (Coming.tsx). */
 const LEAVING_MS = 1200;
 const COMING_MS = 8000;
+/** No: left, right, a little left, and home. It is off its place in the first frame there is, as a key is down in it. */
+const NO_MS = 180;
+const NO: Keyframe[] = [{ translate: "-4px 0" }, { translate: "4px 0", offset: 0.38 }, { translate: "-2px 0", offset: 0.72 }, { translate: "0 0" }];
+/** How long the words that say why stand out. */
+const WHY_MS = 1600;
+/** A key that did something and is now down for it: the second half of a double tap is not told no. */
+const AGAIN_MS = 500;
 
 type Felt = (el: HTMLElement) => void;
 
@@ -54,15 +73,36 @@ const goesSomewhere = (k: HTMLElement) => {
 let keys = false;
 export const byKeys = () => keys;
 
-export function attachPress(root: Document, onDown?: Felt, onUp?: () => void): () => void {
+const dead = (k: HTMLElement) => (k as HTMLButtonElement).disabled === true || k.getAttribute("aria-disabled") === "true" || k.getAttribute("aria-busy") === "true";
+/** What is under the finger that cannot be opened, and says so. Something in it that can be pressed is still pressed. */
+function shutAt(at: EventTarget | null): HTMLElement | null {
+  const k = (at as Element | null)?.closest?.<HTMLElement>(`${PRESSABLE},[data-no]`);
+  return !k || k.hasAttribute("data-no") ? k ?? null : dead(k) ? k.closest<HTMLElement>("[data-no]") : null;
+}
+
+export function attachPress(root: Document, onDown?: Felt, onUp?: () => void, onNo?: () => (() => void) | undefined): () => void {
   let el: HTMLElement | null = null;
   let downAt = 0;
   let wait = 0;
   let box: DOMRect | null = null;
   let from: [number, number] = [0, 0];
   const lifting = new Map<HTMLElement, number>();
+  /** what is saying no, and what takes it back */
+  const noes = new Map<HTMLElement, () => void>();
+  /** a finger is on something shut */
+  let shut: HTMLElement | null = null;
+  /** where and when something was last pressed that could be */
+  let did: { x: number; y: number; at: number } = { x: 0, y: 0, at: -Infinity };
 
-  const dead = (k: HTMLElement) => (k as HTMLButtonElement).disabled === true || k.getAttribute("aria-disabled") === "true" || k.getAttribute("aria-busy") === "true";
+  const no = (k: HTMLElement, felt = true) => {
+    noes.get(k)?.();
+    const move = still() ? null : k.animate(NO, { duration: NO_MS, easing: "ease-in-out" });
+    const hush = felt ? onNo?.() : undefined;
+    k.setAttribute("data-says-no", "");
+    const back = () => { window.clearTimeout(id); noes.delete(k); k.removeAttribute("data-says-no"); };
+    const id = window.setTimeout(back, WHY_MS);
+    noes.set(k, () => { back(); move?.cancel(); hush?.(); });
+  };
   const down = (k: HTMLElement, felt = true) => {
     window.clearTimeout(lifting.get(k));
     lifting.delete(k);
@@ -89,12 +129,24 @@ export function attachPress(root: Document, onDown?: Felt, onUp?: () => void): (
     if (el) up(el, now, leaving);
     el = null;
     box = null;
+    shut = null;
     onUp?.();
   };
 
   const onPointerDown = (e: PointerEvent) => {
     keys = false;
     if (!e.isPrimary || e.button !== 0) return;
+    const closed = shutAt(e.target);
+    if (closed) {
+      drop(true);
+      if (performance.now() - did.at < AGAIN_MS && Math.hypot(e.clientX - did.x, e.clientY - did.y) < 44) return;
+      shut = closed;
+      from = [e.clientX, e.clientY];
+      /* a scroll that begins on it is still a scroll */
+      if (e.pointerType === "touch" && !closed.matches(".key") && canScroll(closed)) wait = window.setTimeout(() => { wait = 0; if (shut === closed) no(closed); }, LIST_WAIT_MS);
+      else no(closed);
+      return;
+    }
     const k = (e.target as Element | null)?.closest?.<HTMLElement>(PRESSABLE);
     if (!k || dead(k)) return;
     drop(true);
@@ -106,6 +158,11 @@ export function attachPress(root: Document, onDown?: Felt, onUp?: () => void): (
     } else down(k);
   };
   const onPointerMove = (e: PointerEvent) => {
+    if (shut) {
+      if (shut.closest("[data-swiping]")) cancel();
+      else if (wait && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > MOVED_PX) drop(true);
+      return;
+    }
     if (!el || !box) return;
     /* a page that is being pulled aside is not being pressed (components/TabSwipe.tsx), and what the finger landed on lets go: a row is as wide as the swipe, and stayed lit all the way across */
     if (el.closest("[data-swiping]")) return drop(true);
@@ -115,23 +172,36 @@ export function attachPress(root: Document, onDown?: Felt, onUp?: () => void): (
     if (inside) down(el);
     else el.removeAttribute("data-down");
   };
-  const onPointerUp = () => {
+  const onPointerUp = (e: Event) => {
+    if (shut) { const k = shut, tapped = !!wait; drop(true); if (tapped) no(k); return; }
     // Lifted before the wait was over: a tap, so it still goes down and comes up.
     if (el && wait) { window.clearTimeout(wait); wait = 0; down(el); }
+    if (el?.hasAttribute("data-down") && e instanceof PointerEvent) did = { x: e.clientX, y: e.clientY, at: performance.now() };
     drop(false, !!el && el.hasAttribute("data-down") && goesSomewhere(el));
   };
   const onKeyDown = (e: KeyboardEvent) => {
     keys = true;
     if (e.repeat || (e.key !== "Enter" && e.key !== " ")) return;
-    const k = root.activeElement as HTMLElement | null;
+    const k = root.activeElement as HTMLElement | null, closed = k?.matches?.(PRESSABLE) ? shutAt(k) : null;
+    if (closed) return no(closed, false);
     if (!k?.matches?.(PRESSABLE) || dead(k)) return;
     el = k;
     /* a keyboard is not felt, as on the system's own buttons */
     down(k, false);
   };
-  const cancel = () => drop(true);
-  /* Opened in a new tab, or stopped by the page: nobody is leaving after all. */
+  /** The page is being scrolled after all, or pulled aside: it said nothing. */
+  const cancel = () => { if (shut && !wait) noes.get(shut)?.(); drop(true); };
   const onClick = (e: MouseEvent) => {
+    /* It has said no, so nothing it does or opens happens. The iPhone's own tick under it still may (components/ui/TapTick.tsx). */
+    const closed = shutAt(e.target);
+    if (closed) {
+      e.stopPropagation();
+      if (!(e.target as Element).closest(".tap-tick")) e.preventDefault();
+      /* nobody's finger was on it: Enter in the form it belongs to, or a screen reader */
+      if (!e.detail && !noes.has(closed)) no(closed, false);
+      return;
+    }
+    /* Opened in a new tab, or stopped by the page: nobody is leaving after all. */
     const k = (e.target as Element | null)?.closest?.<HTMLElement>(`${LEAVES}[data-down]`);
     if (k && (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)) up(k, true);
   };
@@ -155,5 +225,6 @@ export function attachPress(root: Document, onDown?: Felt, onUp?: () => void): (
     root.removeEventListener("click", onClick, true);
     window.removeEventListener("blur", cancel);
     lifting.forEach((t) => window.clearTimeout(t));
+    noes.forEach((back) => back());
   };
 }

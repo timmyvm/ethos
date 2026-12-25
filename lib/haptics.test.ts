@@ -70,7 +70,7 @@ const DESKTOP = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like
 
 /** The moments the plan's score names (2D and C), each of which must exist. */
 const NAMED: Moment[] = [
-  "tap", "primary", "toggle", "select", "sheetOpen", "sheetSnap", "swipeLand", "recordStart", "recordStop",
+  "tap", "primary", "toggle", "select", "shut", "sheetOpen", "sheetSnap", "swipeLand", "recordStart", "recordStop",
   "countdownTick", "error", "warning", "detent", "purchaseDone", "saved", "spin", "reelLand", "cutIn",
   "starLand", "threeStars", "ding", "freezeEarned",
   "roundWon", "newBest", "lessonDone", "levelUp", "bossBeaten", "mastered",

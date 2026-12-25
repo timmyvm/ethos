@@ -72,10 +72,10 @@ export type RoomScript = {
   beats: readonly RoomBeat[];
   /** Demos, once the scene is over: one of these, from the mic level only. */
   verdict: Record<RoomVerdict, string>;
-  /** Or this, where neither turn had a voice in it: it is what happened, and there was nothing to be horrible. */
-  silent: string;
   /** Demos again, after the verdict. */
   after: readonly string[];
+  /** Or this and nothing else, to somebody who hardly said a word: it was a joke about freezing, told to people who do. */
+  froze: string;
 };
 
 /**
@@ -117,9 +117,10 @@ export const INTERVIEW: RoomScript = {
     },
   ],
   verdict: { alright: "That was alright.", horrible: "That was horrible." },
-  silent: "You didn’t say a word.",
   /* Timothy's line, then the guide's (#501), and the key under it is what gets them ready: the next recording. */
   after: ["What if that was real?", "Let’s get you ready for it."],
+  /* and the key under this one is the same scene again, with the one thing to do in it */
+  froze: "Everybody freezes on this one. Open with a question.",
 };
 
 /** The flow's own words, around the script. */
@@ -145,6 +146,14 @@ export const ROOM_COPY = {
   again: "Go again",
   out: "Back to Games",
 } as const;
+
+const clock = (ms: number) => { const s = Math.round(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+/** The one thing that was measured in there, under his lines, and the only number in the room. Nothing where he had hardly sat down. */
+export function keptHim({ kept, quiet }: { kept: number; quiet: number }): string | null {
+  if (kept < 1000) return null;
+  const [all, none] = [clock(quiet) === clock(kept), quiet < 500];
+  return `You kept him ${clock(kept)}. ${all ? "All" : none ? "None" : clock(quiet)} of it was silence.`;
+}
 
 /** A turn's rule, the script's own values over the defaults. */
 export function ruleOf(beat: Extract<RoomBeat, { kind: "turn" }>): TurnRule {

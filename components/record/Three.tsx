@@ -1,6 +1,6 @@
 "use client";
 
-import { CUT, PRESSED } from "@/lib/groove";
+import { CUT, pressedFor } from "@/lib/groove";
 import { bars, type Groove, type Hue } from "@/lib/record";
 import { useTurn } from "./use-turn";
 
@@ -17,8 +17,9 @@ import { useTurn } from "./use-turn";
  *   null       nobody has yet
  *
  * It is only a picture, so it has no lip and no orange rim, and a finger can turn it as it
- * can any record (use-turn.ts). Its label stays where it is. Once all three are on it that
- * is ticked, as a round that counted is in the Log.
+ * can any record (use-turn.ts). Its label stays where it is. It is `ticked` where all three are
+ * on it and the last went better than the first (lib/groove-note.ts `lessonCounts`): having
+ * done a thing three times is three rings, and those are there to be seen.
  */
 export type Ring = Groove | "done" | "next" | null;
 
@@ -36,8 +37,9 @@ const Cut = ({ g, r, hue }: { g: Groove; r: number; hue: string }) => {
   return <><path d={b.quiet} stroke={hue} strokeWidth={b.dot} strokeOpacity="0.85" /><path d={b.talk} stroke={hue} strokeWidth={b.fat} /><path d={b.ums} stroke="#fff" strokeWidth={b.fat} /></>;
 };
 
-export function Three({ rings, hue, size, label, arriving = null }: {
+export function Three({ rings, hue, size, label, ticked = false, arriving = null }: {
   rings: readonly Ring[];
+  ticked?: boolean;
   /** the skill it is for */
   hue: Exclude<Hue, "cream">;
   size: number | string;
@@ -46,9 +48,9 @@ export function Three({ rings, hue, size, label, arriving = null }: {
   arriving?: number | null;
 }) {
   const turn = useTurn({ slack: 4 });
-  const [vinyl, ghost] = PRESSED[0];
+  const [vinyl, ghost] = pressedFor(0);
   const cut = CUT[hue];
-  const all = rings.every((r) => r !== null && r !== "next");
+  const all = ticked && rings.every((r) => r !== null && r !== "next");
   const ring = (r: Ring, i: number) =>
     r === null ? <g key={i} stroke={ghost} strokeWidth="1.8">{[-9, 0, 9].map((d) => <circle key={d} cx="200" cy="200" r={AT[i] + d} />)}</g>
     : r === "next" ? <circle key={i} cx="200" cy="200" r={AT[i]} stroke={cut} strokeWidth="6.4" strokeDasharray={`0.01 ${((2 * Math.PI * AT[i]) / Math.round((2 * Math.PI * AT[i]) / APART) - 0.01).toFixed(3)}`} />

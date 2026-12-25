@@ -3,35 +3,37 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { AnalyzeResponse } from "@/app/api/analyze/route";
-import { AiReport } from "@/components/AiReport";
 import { Floor, SLOTS, TOOK_MS, another, type At } from "@/components/hostile/Floor";
-import { Notes } from "@/components/hostile/Notes";
 import { NoRound, NoSignal } from "@/components/hostile/NoRound";
 import { useTake, type Heard, type Taken } from "@/components/hostile/use-take";
 import { Verdict } from "@/components/hostile/Verdict";
 import { Paywall } from "@/components/LazyPaywall";
 import { MicBlocked, useMicBlock } from "@/components/PermissionHelp";
-import { arriveStep, comeFrom, leaveAt, leaveCopy, leaveStep } from "@/components/press/carry";
+import { arriveStep, comeFrom, crossTo, leaveAt, leaveCopy, leaveStep } from "@/components/press/carry";
 import { Flow } from "@/components/press/Flow";
-import { Key, KeyLink } from "@/components/press/Key";
+import { Key } from "@/components/press/Key";
 import { still } from "@/components/press/still";
 import { Kept } from "@/components/rep/Kept";
 import { LeaveSheet } from "@/components/rep/LeaveSheet";
 import { lieDown } from "@/components/rep/voice";
+import { Groove } from "@/components/result/Groove";
+import { Stripe } from "@/components/StreakMoment";
 import { SupportSheet } from "@/components/SupportSheet";
 import { aiConsentHere, askAiConsent, deviceConsentHeaders, isAiConsentRefusal } from "@/lib/ai-consent";
 import { backRetraces, goBack } from "@/lib/back";
 import { dayKey } from "@/lib/days";
-import { fetchProfile, fetchReps } from "@/lib/client-data";
+import { fetchPracticeTakes, fetchProfile, fetchReps } from "@/lib/client-data";
 import { hostileKey } from "@/lib/client-key";
 import { haptic, hapticAt } from "@/lib/haptics";
-import { HOSTILE_ROUNDS, HOSTILE_TAKE_ID, claimOfTheDay, hostileAllowance, type HostilePrompt, type HostileQuestion, type HostileVerdict } from "@/lib/hostile";
+import { HOSTILE_ROUNDS, HOSTILE_TAKE_ID, claimOfTheDay, hostileAllowance, hostileRecordOf, type HostilePrompt, type HostileQuestion, type HostileVerdict } from "@/lib/hostile";
 import { holdJudged, lastJudged, letGoJudged, type Bank, type Round } from "@/lib/hostile-held";
 import { LIKELY_MS, WAIT_LONG_MS, leaveRound, noVerdict, notEnough, notSent, openWith, overKey, questionNote, quoteOf, readSoFar, standOff, stoppedShort, takesOther, thinks, turnSeconds, type Side } from "@/lib/hostile-view";
 import { sendWithRetry } from "@/lib/rep-outbox";
 import { KEEP_FROM_S } from "@/lib/kept-take";
 import { phoneAccount } from "@/lib/phone-session";
 import { LATE_S, overSays } from "@/lib/rep-screen";
+import { spendFresh } from "@/lib/result-fresh";
+import { owedAfter, readBefore, type Before, type Owed } from "@/lib/round-owed";
 import { holdAwake as holdSoundAwake, silenceAll } from "@/lib/sound";
 import { ensureSession, sessionToken } from "@/lib/supabase-browser";
 import type { TakeOutcome } from "@/lib/take-outcome";
@@ -49,7 +51,7 @@ import { holdAwake } from "@/lib/wake-lock";
  *
  * All of the round is one screen that never leaves (components/hostile/Floor.tsx): a claim
  * and two keys, and then the microphone, him, and the line they make. What he asks is the
- * page while it stands. The verdict and his notes are two more, and they stay as they were
+ * page while it stands. The verdict is one more, with his notes on it, and it stays as it was
  * for as long as the app is open (lib/hostile-held.ts).
  *
  * What is sent and when (app/api/hostile):
@@ -58,7 +60,10 @@ import { holdAwake } from "@/lib/wake-lock";
  *    itself, so that one that fails is asked for again and no answer is ever sent twice;
  *  - the opening is also an ordinary recording (/api/analyze): the streak, a coin,
  *    the Log. It goes the moment it is taken, off to one side, and the verdict is
- *    filed on it, so the server is told its id if it has one within eight seconds;
+ *    filed on it, so the server is told its id if it has one within eight seconds.
+ *    And what any recording is owed on the way out, this one is: the day's stripe
+ *    where it was the first of the day, and then a badge if it won one
+ *    (lib/round-owed.ts). Whichever way they leave, and never between two rounds;
  *  - nothing said is thrown away by a failure. A recording that did not go is still on
  *    this screen, playable, with the one thing that can work now under it, and it
  *    goes by itself when the network is back or when a limit says it can.
@@ -68,7 +73,7 @@ import { holdAwake } from "@/lib/wake-lock";
  * the page says when there is. Unknown is never none: if the read failed, the server decides.
  */
 
-type Phase = "floor" | "thinks" | "weighs" | "kept" | "verdict" | "notes";
+type Phase = "floor" | "thinks" | "weighs" | "kept" | "verdict" | "stripe" | "badge";
 
 /** A recording of theirs, on this screen. */
 interface Held extends Taken { url: string }
@@ -103,6 +108,8 @@ const LEAST_MS = 1200;
 const atLeast = (since: number) => new Promise((r) => setTimeout(r, Math.max(0, LEAST_MS - (performance.now() - since))));
 /** The verdict waits this long to be told which recording it is filed on. */
 const BANK_MS = 8000;
+/** And the way out for what the opening is owed, where that is still being read. */
+const OWED_MS = 2500;
 /** There is one of him on a screen, and one line (DESIGN.md, 6), so what was where can be asked of the page. */
 const one = (what: ".demos" | ".line") => document.querySelector<HTMLElement>(`main ${what}`);
 const handOver = () => { const [line, him] = [one(".line"), one(".demos")]; leaveAt("line", line); leaveAt("him", him); leaveCopy((line ?? him)?.closest<HTMLElement>(".flow") ?? null, line, him); };
@@ -169,12 +176,18 @@ export default function HostilePage() {
     setSide(last.side);
     setTaken(true);
     setVerdict(last.verdict);
+    past.current = last.past;
     setSeen(true);
-    setPhase(last.on);
+    setPhase("verdict");
   }, []);
+  /** what there was before this round: whether today had been spoken, and the most they had ever held */
+  const before = useRef<Promise<Before | null>>(Promise.resolve(null));
+  const past = useRef<number | null>(null);
   useEffect(() => {
     fetchProfile().then((p) => setPremium(p?.premium ?? false)).catch(() => {});
     fetchReps().then(setRows).catch(() => {});
+    before.current = readBefore();
+    if (!lastJudged(phoneAccount())) fetchPracticeTakes().then((takes) => { past.current = takes.reduce<number | null>((most, t) => { const held = hostileRecordOf(t.round)?.verdict.held.score; return held === undefined ? most : Math.max(most ?? 0, held); }, null); }).catch(() => {});
   }, []);
   const now = rows !== null || serverNext !== null ? Date.now() : 0;
   const allowance = rows === null ? null : hostileAllowance([...rows, ...started.map((at) => ({ lesson_id: HOSTILE_TAKE_ID, created_at: at }))], new Date(now));
@@ -204,7 +217,14 @@ export default function HostilePage() {
       const out = await sendWithRetry(form, (force) => (force ? sessionToken(true) : ensureSession()), undefined, 2);
       const take = out.data as AnalyzeResponse | null;
       if (out.ok) {
-        if (take?.metrics) b.stored = { take, at: new Date().toISOString() };
+        if (take?.metrics) {
+          b.stored = { take, at: new Date().toISOString() };
+          /* read back with it in, off to one side as well: nobody is waiting for it yet */
+          b.owing = before.current
+            .then((was) => owedAfter({ take, lessonId: HOSTILE_TAKE_ID, before: was, voice: b.levels.length ? lineOf(b.levels).map((v) => Math.round(v * 100)) : null }))
+            /* and it is what there was before the next one */
+            .then((owed) => { b.owed = owed; before.current = readBefore(); }).catch(() => {}).finally(() => { b.owing = null; });
+        }
         b.state = "stored";
         b.tell();
         return take?.repId ?? null;
@@ -299,7 +319,7 @@ export default function HostilePage() {
     round.current.said.push({ transcript: data.transcript ?? "", seconds: rec.seconds, levels: rec.levels, url: rec.url });
     if (at === 0) {
       setStarted((s) => [...s, new Date().toISOString()]);
-      const b: Bank = { blob: rec.blob, key: hostileKey(), id: Promise.resolve(null), state: "going", stored: null, tell: bump };
+      const b: Bank = { blob: rec.blob, key: hostileKey(), levels: rec.levels, id: Promise.resolve(null), state: "going", stored: null, owed: null, owing: null, tell: bump };
       bank.current = b;
       b.id = sendOpening(b);
     } else {
@@ -334,7 +354,7 @@ export default function HostilePage() {
     if (gone.current || mine !== sending.current) return;
     if (!ok || !data?.verdict) return failure("verdict", status, data);
     handOver();
-    holdJudged({ who: phoneAccount(), prompt, side, round: round.current, verdict: data.verdict, bank: bank.current, on: "verdict" });
+    holdJudged({ who: phoneAccount(), prompt, side, round: round.current, verdict: data.verdict, bank: bank.current, past: past.current });
     setVerdict(data.verdict);
     setPhase("verdict");
   }
@@ -373,6 +393,9 @@ export default function HostilePage() {
   useEffect(() => forget, []);
   function startAgain() {
     sending.current++;
+    /* the most they have held now has this one in it, and what the opening of this one is owed is for whenever they leave */
+    if (verdict) past.current = Math.max(past.current ?? 0, verdict.held.score);
+    if (bank.current) debts.current.push(bank.current);
     letGoJudged();
     forget();
     round.current = newRound();
@@ -439,7 +462,7 @@ export default function HostilePage() {
   /** nobody can sit down: he is out of rounds, or there is no signal to argue over */
   const shut = !(phase === "floor" || refused) || turn > 0 || hot ? null : spent ? "spent" : !online && prompt ? "offline" : null;
   /** which screen it is, where they are not the one the round is played on */
-  const page = phase === "verdict" ? "verdict" : phase === "notes" ? "notes" : keep ? "kept" : mic ? "blocked" : shut ?? "floor";
+  const page = phase === "verdict" || phase === "stripe" || phase === "badge" ? phase : keep ? "kept" : mic ? "blocked" : shut ?? "floor";
   const at: At = between ? "thinks" : live ? "live" : says ? "again" : turn > 0 ? "asks" : !side ? "lean" : taken ? "mic" : "hopped";
   useEffect(() => {
     if (!side || taken) return;
@@ -510,8 +533,36 @@ export default function HostilePage() {
   /* ----------------------------------------------------------- on the way out */
   /** where they are going: up a step, or to make the account that would let it go */
   const to = useRef<string>(parent.href);
-  /** Off this screen: back a step where the one under it is where it goes, so that is found as it was left. */
-  const leave = () => (backRetraces(to.current) ? goBack() : router.push(to.current));
+  /** the openings of the rounds before this one, whose stripe or badge nobody has seen yet */
+  const debts = useRef<Bank[]>([]);
+  const owes = (what: "stripe" | "badge") => [...debts.current, bank.current].find((b) => b?.owed?.[what])?.owed ?? null;
+  /** the one that is on the screen, held: it is owed no longer, and it stays drawn until the page it hands on to is there */
+  const paying = useRef<Owed | null>(null);
+  const pay = (what: "stripe" | "badge") => {
+    const owed = owes(what);
+    if (!owed) return false;
+    paying.current = { ...owed };
+    owed[what] = null;
+    turnTo(() => setPhase(what));
+    return true;
+  };
+  const [waits, setWaits] = useState(false);
+  /** Another claim was pressed, and it stays down until there is one */
+  const [starts, setStarts] = useState(false);
+  /** Off this screen. First what is owed on the way out, one page each, and then back a step where the one under it is where it goes, so that is found as it was left. */
+  const leave = () => {
+    if (going || pay("stripe") || pay("badge")) return;
+    if (to.current === "/") crossTo("/");
+    if (backRetraces(to.current)) goBack(); else router.push(to.current);
+  };
+  /** The same from the verdict, where it may still be on its way: they have only just been told, and it is a second at the most. */
+  const done = () => {
+    to.current = parent.href;
+    const owing = bank.current?.owing;
+    if (!owing) return leave();
+    setWaits(true);
+    void Promise.race([owing, new Promise((r) => setTimeout(r, OWED_MS))]).then(() => { if (!gone.current) { setWaits(false); leave(); } });
+  };
   const wayOut = (href: string = parent.href) => {
     to.current = href;
     /* The phone is still being asked for its mic: that is called off, or it would open behind the sheet. */
@@ -538,25 +589,25 @@ export default function HostilePage() {
     window.setTimeout(() => { if (!gone.current) { then(); setGoing(false); } }, GOES_MS);
   };
   const whole = { levels: round.current.said.flatMap((s) => s.levels), seconds: round.current.said.reduce((n, s) => n + s.seconds, 0) };
-  const toNotes = () => {
-    const last = lastJudged(phoneAccount());
-    if (last) last.on = "notes";
-    setPhase("notes");
-  };
   const claim = prompt ? curly(prompt.claim) : "";
   const thought = between ? thinks({ about: weighing ? "verdict" : "question", ms: long ? WAIT_LONG_MS : 0, lost: phase === "thinks" ? heard?.lost : null }) : null;
   const last = phase === "thinks" ? (heard?.levels ?? held?.levels ?? []) : [];
   const voice = between ? lineOf(weighing ? [...whole.levels, ...last] : last) : stood;
 
   let screen: ReactNode;
-  /* The round is over, so the way out takes nothing with it and asks nothing. */
-  const out = { onLeave: () => { to.current = parent.href; leave(); }, leaveLabel: `Back to ${parent.label}` };
-  if (page === "verdict" && verdict) screen = <Verdict {...out} seen={seen} verdict={verdict} claim={claim} sides={side ? standOff(side) : ""} bars={whole.levels.length ? lineOf(whole.levels) : undefined} go={() => turnTo(toNotes)} note={<>AI-generated feedback. <AiReport where="Hostile Q&A, the verdict" id={bank.current?.stored?.take.repId} /></>} />;
-  else if (page === "notes" && verdict) screen = (
-    <Notes {...out} verdict={verdict} said={round.current.said} bank={bank.current} onBankAgain={bankAgain} foot={
-      spent ? <KeyLink href={parent.href}>Back to {parent.label}</KeyLink> : <Key onClick={() => turnTo(startAgain)}>Another claim</Key>
-    } />
+  if (page === "verdict" && verdict) screen = (
+    <Verdict verdict={verdict} claim={claim} sides={side ? standOff(side) : ""} bars={whole.levels.length ? lineOf(whole.levels) : undefined} said={round.current.said} past={past.current} bank={bank.current} onBankAgain={bankAgain} seen={seen} foot={(ready) => (
+      /* the round is over, so the way out takes nothing with it and asks nothing. With no more of them today it is the one key. */
+      spent ? <Key disabled={!ready} busy={waits} onClick={done}>Done</Key> : (
+        <>
+          <Key disabled={!ready || starts} data-held={starts ? "" : undefined} onClick={() => { if (going) return; setStarts(true); turnTo(() => { setStarts(false); startAgain(); }); }}>Another claim</Key>
+          <Key tone="quiet" busy={waits} disabled={!ready} style={{ visibility: ready ? undefined : "hidden" }} onClick={done}>Done</Key>
+        </>
+      )
+    )} />
   );
+  else if (page === "stripe" && paying.current?.stripe) screen = <Stripe key="stripe" moment={paying.current.stripe} coins={paying.current.coins} onContinue={leave} />;
+  else if (page === "badge" && paying.current?.badge) screen = <Groove key="badge" {...paying.current.badge} lands="badge" go={{ label: "Continue", onClick: () => { spendFresh(); leave(); } }} />;
   else if (page === "blocked" && mic) screen = <MicBlocked {...mic} onAgain={press} onLeave={() => wayOut()} leaveLabel={turn > 0 ? "Leave" : `Back to ${parent.label}`} />;
   else if (page === "spent" && next) screen = <NoRound next={next} away={away} parent={parent} onLeave={() => wayOut()} onPremium={() => setPaywall(true)} />;
   else if (page === "offline") screen = <NoSignal parent={parent} onLeave={() => wayOut()} />;
@@ -610,7 +661,8 @@ export default function HostilePage() {
           /* A breath after the press that closed it, so its haptic is over before the mic is listening again. */
           onStay={() => window.setTimeout(take.goOn, 80)}
           onGone={() => setLeaving(null)}
-          onLeave={leaving.over ? () => { throwAway(); setLeaving({ ...leaving, settled: true }); } : () => { take.discard(); leave(); }}
+          /* where something is owed on the way out the sheet goes down over it by itself */
+          onLeave={leaving.over ? () => { throwAway(); setLeaving({ ...leaving, settled: true }); } : () => { take.discard(); if (owes("stripe") || owes("badge")) setLeaving({ ...leaving, settled: true }); leave(); }}
         />
       ) : null}
       {support ? <SupportSheet back="hostile" onClose={() => setSupport(false)} /> : null}

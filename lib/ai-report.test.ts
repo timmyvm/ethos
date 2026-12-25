@@ -11,10 +11,9 @@ import { AI_REPORT_COPY, aiReportMailto } from "@/components/AiReport";
  */
 const SURFACES: [string, number][] = [
   /* a boss's points, with what was wrong under the one it was about, and everything a model judged on a recording's own page */
-  ["components/result/Round.tsx", 1],
+  ["components/games/BossRound.tsx", 1],
   ["components/RepResult.tsx", 1],
-  ["app/hostile/page.tsx", 1],
-  ["components/hostile/Notes.tsx", 1],
+  ["components/hostile/Verdict.tsx", 1],
   ["components/hostile/StoredVerdict.tsx", 1],
 ];
 const drawn = (file: string) => readFileSync(file, "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
@@ -29,9 +28,9 @@ describe("Report this beside each AI-generated feedback label", () => {
   }
 
   it("is on every place the coach's words are drawn: nothing a model wrote is on a screen without it", () => {
-    /* the judged rows (lib/numbers.ts foldedRows) and the boss's claims (PointList) are drawn by these two and no others, and what he read of it as a whole is drawn by nobody */
-    for (const file of ["components/result/Round.tsx", "components/RepResult.tsx"]) expect(drawn(file), file).toMatch(/<PointList |foldedRows\(/);
-    for (const file of ["components/result/ResultFlow.tsx", "components/result/Heard.tsx", "components/result/Score.tsx", "components/result/Groove.tsx", "app/rep/[id]/page.tsx"]) expect(drawn(file), file).not.toMatch(/<PointList |foldedRows\(|coach\.(strength|focus|coachLine)/);
+    /* the judged rows (lib/numbers.ts foldedRows) and the boss's claims (BossPoints) are drawn by these two and no others, and what he read of it as a whole is drawn by nobody */
+    for (const file of ["components/games/BossRound.tsx", "components/RepResult.tsx"]) expect(drawn(file), file).toMatch(/<BossPoints |foldedRows\(/);
+    for (const file of ["components/result/ResultFlow.tsx", "components/result/Heard.tsx", "components/result/Score.tsx", "components/result/Groove.tsx", "app/rep/[id]/page.tsx"]) expect(drawn(file), file).not.toMatch(/<BossPoints |foldedRows\(|coach\.(strength|focus|coachLine)/);
     expect(drawn("components/RepResult.tsx")).not.toMatch(/coach\??\.(strength|focus|coachLine)/);
     /* the better way to put something is his too: it is the answer in the word sheet, which says whose it is */
     expect(drawn("components/WordSheet.tsx")).toMatch(/AI|model/);

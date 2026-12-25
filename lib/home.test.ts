@@ -10,9 +10,10 @@ import {
   doneWords,
   failedWords,
   frozenWords,
-  headOf,
   initialOf,
+  isDaily,
   keptWords,
+  lastScore,
   leftToday,
   lessonWords,
   offlineWords,
@@ -73,17 +74,26 @@ const at = (d: number, h = 9) => new Date(2026, 10, d, h).toISOString();
 const said = (id: string, over: Partial<Said> = {}): Said => ({ id, created_at: at(9), lesson_id: "lesson:the-landing:1", duration_s: 60, fillers: [], pauses: [], ...over });
 const ums = (n: number, word = "um") => Array.from({ length: n }, (_, i) => ({ word, t: i * 3 + 1 }));
 
-describe("the number at the top", () => {
-  it("is the newest one there is, and how far up it is on the first", () => {
+describe("the score at the top", () => {
+  it("is what the newest one made here came to", () => {
     const rows = [{ created_at: at(3), ethos_index: 641 }, { created_at: at(1), ethos_index: 612 }, { created_at: at(5), ethos_index: 656 }];
-    expect(headOf(rows)).toEqual({ number: 656, up: 44 });
-    expect(headOf([...rows].reverse())).toEqual({ number: 656, up: 44 });
+    expect(lastScore(rows)).toBe(656);
+    expect(lastScore([...rows].reverse())).toBe(656);
+    /* one that had no score leaves the one before it there */
+    expect(lastScore([...rows, { created_at: at(6), ethos_index: null }])).toBe(656);
+    expect(lastScore([])).toBeNull();
+    expect(lastScore([{ created_at: at(1), ethos_index: null }])).toBeNull();
   });
-  it("never says how far down, and says nothing about a recording that had no score", () => {
-    expect(headOf([{ created_at: at(1), ethos_index: 700 }, { created_at: at(2), ethos_index: 640 }])).toEqual({ number: 640, up: 0 });
-    expect(headOf([{ created_at: at(1), ethos_index: null }, { created_at: at(2), ethos_index: 640 }, { created_at: at(3), ethos_index: null }])).toEqual({ number: 640, up: 0 });
-    expect(headOf([])).toEqual({ number: null, up: 0 });
-    expect(headOf([{ created_at: at(1), ethos_index: null }])).toEqual({ number: null, up: 0 });
+  it("is never moved by a game, the boss, Hostile Q&A or a file from elsewhere", () => {
+    const best = { created_at: at(5), ethos_index: 752, lesson_id: "lesson:the-landing:1" };
+    for (const lesson_id of ["game:rush:3", "game:qa:1", "game:interview:2", "boss:el-nino", "hostile-take", "upload"]) {
+      expect(lastScore([best, { created_at: at(6), ethos_index: 642, lesson_id }]), lesson_id).toBe(752);
+      /* with only those so far there is none there */
+      expect(lastScore([{ created_at: at(6), ethos_index: 642, lesson_id }]), lesson_id).toBeNull();
+    }
+    /* a boss from before his topic was filed */
+    expect(isDaily({ lesson_id: null, mode: "boss" })).toBe(false);
+    for (const lesson_id of ["lesson:the-landing:1:t12", "topic:t4", "practice:trait-pace", "pause-1-3", "f1", null]) expect(isDaily({ lesson_id }), String(lesson_id)).toBe(true);
   });
 });
 
@@ -123,8 +133,8 @@ describe("what stands over the topic", () => {
     /* the easy first one is half of one (lib/welcome-steps.ts) */
     expect(askLine({ shape: "explain", seconds: 30 })).toBe("Take 30 seconds to");
     expect(askLine({ shape: "opinion", seconds: 60 })).toBe("Talk for a minute about");
-    /* because every one of those two is written as something to do, and none of the others is */
-    for (const t of TOPICS) expect([t.id, /^(Explain|Pitch|Sell|Make the case for|Talk [^,]+ into) /.test(t.prompt)]).toEqual([t.id, t.shape === "explain" || t.shape === "pitch"]);
+    /* because every one of those two is written as something to do, and none of the others is (and so are the sixteen they came for, lib/topics.test.ts) */
+    for (const t of TOPICS.filter((x) => !x.goal)) expect([t.id, /^(Explain|Pitch|Sell|Make the case for|Talk [^,]+ into) /.test(t.prompt)]).toEqual([t.id, t.shape === "explain" || t.shape === "pitch"]);
   });
   it("says how far, part of the way through two or three minutes", () => {
     expect(askLine({ shape: "story", spoken: 35, minutes: 3 })).toBe("0:35 of 3:00 so far");
@@ -152,17 +162,18 @@ describe("what stands over the topic", () => {
 });
 
 describe("where the topic was", () => {
-  it("says that today is done, and that what they said is on the record", () => {
-    expect(doneWords(63)).toEqual({ title: "That’s today done", line: "Your 1:03 is on the record." });
+  it("says that today is done, and which groove of their record what they said is", () => {
+    expect(doneWords({ seconds: 87.4, groove: 14 })).toEqual({ title: "That’s today done", line: "Your 1:27 is groove 14 of 45." });
+    expect(doneWords({ seconds: 63, groove: 45 }).line).toBe("Your 1:03 is groove 45 of 45. It’s gold now.");
     /* made and not sent yet, it is not on it, and nobody is told that it is */
-    expect(doneWords(0, { held: true }).line).toBe("It goes on the record once it’s sent.");
-    expect(doneWords(63, { quiet: true })).toEqual({ title: "That’s today done", line: null });
+    expect(doneWords(null).line).toBe("It goes on the record once it’s sent.");
+    expect(doneWords({ seconds: 63, groove: 14 }, { quiet: true })).toEqual({ title: "That’s today done", line: null });
   });
   it("says what the record is for, to a guest who has had their one", () => {
     expect(signWords()).toEqual({ title: "Put your name on it", line: "The next one needs an account. It keeps your first one too." });
   });
   it("keeps to the copy rules", () => {
-    for (const w of [doneWords(63), doneWords(0, { held: true }), signWords()]) { reads(w.title, w.line!); expect(w.title).not.toMatch(/\.$/); }
+    for (const w of [doneWords({ seconds: 63, groove: 1 }), doneWords({ seconds: 63, groove: 45 }), doneWords(null), signWords()]) { reads(w.title, w.line!); expect(w.title).not.toMatch(/\.$/); }
   });
 });
 
@@ -220,29 +231,23 @@ describe("the way to the lessons", () => {
   });
 });
 
-describe("once they have spoken: today's recording, and the marks in it beside the marks in the first", () => {
+describe("once they have spoken: how many ums there were", () => {
   const first = said("first", { created_at: at(1), fillers: ums(7) });
-  it("says so when there are truly fewer, and that it is better", () => {
-    expect(todayWords(said("now", { fillers: ums(4) }), first, true)).toEqual({ better: true, title: "4 ums today, 7 on day 1", line: "Hear them back" });
-    expect(todayWords(said("now", { fillers: ums(1) }), first, true).title).toBe("1 um today, 7 on day 1");
-    expect(todayWords(said("now"), first, true)).toEqual({ better: true, title: "Not one um today, 7 on day 1", line: "Hear it back" });
-    /* a "like" among them, in either, and they are not all ums (lib/life.ts markWord) */
-    expect(todayWords(said("now", { fillers: ums(4, "like") }), first, true).title).toBe("4 ums and likes, 7 on day 1");
-    expect(todayWords(said("now", { fillers: ums(4) }), said("first", { fillers: ums(7, "like") }), true).title).toBe("4 ums and likes, 7 on day 1");
-    for (const [n, then, word] of [[38, 41, "like"], [138, 141, "um"], [0, 141, "like"]] as const) { const { title, line } = todayWords(said("now", { fillers: ums(n, word) }), said("first", { fillers: ums(then, word) }), true); readsRow({ title, line }); }
+  it("says how many, by the words that were counted, and what the rest of the row opens", () => {
+    expect(todayWords(said("now", { fillers: ums(7), duration_s: 87.9 }), first, true)).toEqual({ title: "7 ums today", line: "Your 1:27, word for word" });
+    expect(todayWords(said("now", { fillers: ums(1) }), null, true).title).toBe("1 um today");
+    expect(todayWords(said("now"), null, true)).toEqual({ title: "Not one um today", line: "Your 1:00, word for word" });
+    /* a "like" among them, and they are not all ums (lib/life.ts markWord) */
+    expect(todayWords(said("now", { fillers: ums(7, "like") }), first, true).title).toBe("7 ums and likes today");
+    for (const [n, word] of [[38, "like"], [138, "um"], [0, "like"]] as const) for (const alone of [true, false]) readsRow(todayWords(said("now", { fillers: ums(n, word) }), said("first", { fillers: ums(141, "like") }), alone));
   });
   it("says last time, not today, when there have been two today", () => {
-    expect(todayWords(said("now", { fillers: ums(4) }), first, false).title).toBe("4 ums last time, 7 on day 1");
+    expect(todayWords(said("now", { fillers: ums(4) }), first, false).title).toBe("4 ums last time");
   });
-  it("sets nothing beside it when it is not better, or is only shorter, or is their first", () => {
-    const alone = (now: Said, then: Said | null) => { const w = todayWords(now, then, true); expect(w.better).toBe(false); return w.title; };
-    expect(alone(said("now", { fillers: ums(7) }), first)).toBe("7 ums today");
-    expect(alone(said("now", { fillers: ums(9) }), first)).toBe("9 ums today");
+  it("sets day 1 beside it where there are truly fewer, and never says that there are more", () => {
+    expect(todayWords(said("now", { fillers: ums(4) }), first, true).line).toBe("7 on day 1");
     /* 4 in 20 seconds is more than 7 in a minute */
-    expect(alone(said("now", { fillers: ums(4), duration_s: 20 }), first)).toBe("4 ums today");
-    expect(alone(first, first)).toBe("7 ums today");
-    expect(alone(said("now"), null)).toBe("Not one um today");
-    expect(alone(said("now", { fillers: ums(3, "like") }), said("first", { fillers: [] }))).toBe("3 ums and likes today");
+    for (const now of [said("now", { fillers: ums(7) }), said("now", { fillers: ums(9) }), said("now", { fillers: ums(4), duration_s: 20 }), first]) expect(todayWords(now, first, true).line).toMatch(/word for word$/);
   });
 });
 
@@ -282,10 +287,10 @@ describe("what the row says about anything else", () => {
     expect(frozenWords(1, 1).line).toBe("It’s covered");
     for (const w of [frozenWords(1, 1), frozenWords(1, 2), frozenWords(2, 1311)]) readsRow(w);
   });
-  it("out of numbers for today: the record still presses, and it says what happens then", () => {
-    expect(spentWords()).toEqual({ title: "You’ve had today’s 3 numbers", line: "More at midnight. Talk anyway." });
+  it("out of scores for today: they can talk anyway, and it says what that gets", () => {
+    expect(spentWords()).toEqual({ title: "You’ve had today’s 3 scores", line: "Talk anyway, it gets stars" });
     readsRow(spentWords());
-    expect(`${spentWords().title} ${spentWords().line}`).not.toMatch(/premium|upgrade|plan|scored|\$/i);
+    expect(`${spentWords().title} ${spentWords().line}`).not.toMatch(/premium|upgrade|plan|number|\$/i);
   });
   it("no network, and a read that did not come: what is so, and that nothing is lost", () => {
     expect(offlineWords()).toEqual({ title: "You’re offline, but talk anyway", line: "It sends itself when you’re online" });
@@ -294,12 +299,12 @@ describe("what the row says about anything else", () => {
     /* the way to ask again is a word that is pressed, and is not said by the line as well */
     for (const online of [true, false]) expect(failedWords(online).line).not.toMatch(/try/i);
   });
-  it("the week's boss, who is new, by the name of what he is about", () => {
-    expect(bossWords("El Niño")).toEqual({ title: "New boss: El Niño", line: "Read it, then beat him" });
-    for (const t of COLD_TOPICS) { const { title, line } = bossWords(t.title); reads(title.replace(/(\w)–(\w)/, "$1 and $2"), line); expect(title.length, title).toBeLessThanOrEqual(44); }
+  it("the week's boss, by the name of what he is about, and nobody's new manager", () => {
+    expect(bossWords("El Niño")).toEqual({ title: "This week’s boss: El\u00a0Niño", line: "Read it, then beat him" });
+    for (const t of COLD_TOPICS) { const { title, line } = bossWords(t.title); reads(title.replace(/(\w)–(\w)/, "$1 and $2"), line); expect(title.length, title).toBeLessThanOrEqual(52); }
   });
-  it("and nothing that is only news says that it can be pressed", () => {
-    for (const w of [spentWords(), frozenWords(1, 12), offlineWords()]) expect(`${w.title} ${w.line}`).not.toMatch(/\bsee\b|\bopen\b|lesson/i);
+  it("and what is only news does not say that it can be pressed", () => {
+    for (const w of [frozenWords(1, 12)]) expect(`${w.title} ${w.line}`).not.toMatch(/\bsee\b|\bopen\b|\btalk\b|lesson/i);
   });
 });
 

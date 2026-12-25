@@ -15,7 +15,7 @@ import { grooveFor } from "./life";
 import type { RepMetrics, Word } from "./metrics";
 import type { DeliveryMetrics, DeliveryMoment } from "./presence";
 import { umClips } from "./result-ums";
-import { spoken } from "./result-words";
+import { restartsSaid, spoken } from "./result-words";
 import { said } from "./said";
 
 /*
@@ -74,8 +74,8 @@ describe("a stored recording whose words the support line came up for", () => {
   const under = (v: ResultView, o = {}) => { const html = page(v, o); return html.slice(html.indexOf('<div class="take-top"')); };
   const html = under(dark, { best: true, rulesNote: "About 20 of that is the scoring.", camera: "See Premium", verdict: "You beat him" });
   const text = words(html);
-  it("has its number and what it is, and nothing it won", () => {
-    expect(text).toMatch(/^665 Out of 1000, that day/);
+  it("has its score and what it is, and nothing it won", () => {
+    expect(text).toMatch(/^665 Score that day, out of 1000/);
     expect(html).not.toContain('class="stars"');
     expect(text).not.toMatch(/best|over your|scoring|gold|beat/i);
   });
@@ -97,23 +97,26 @@ describe("a stored recording, coached", () => {
   const html = page(that);
   const text = words(html);
   it("has its number once, with its stars said in words for somebody who cannot see them, and when it was", () => {
-    expect(count(text, /\b665\b/g)).toBe(1);
+    /* and once more in each of the nine that made it, which open under themselves */
+    expect(count(text.replace(/\d+ of your 665 came from this\./g, ""), /\b665\b/g)).toBe(1);
     /* the one that is theirs now is at the top of the Log: this is that day's */
-    expect(text).toMatch(/^665 Out of 1000, that day/);
-    expect(text).not.toContain("Your Ethos number");
+    expect(text).toMatch(/^665 Score that day, out of 1000/);
+    expect(text).not.toMatch(/Ethos (number|score)/);
     expect(readFileSync("app/rep/[id]/page.tsx", "utf8")).toMatch(/day: dayKey\(new Date\(rep\.created_at\)\) === dayKey\(new Date\(\)\) \? "today" : "that day"/);
     expect(html).toContain('aria-label="2 of 3 stars"');
-    expect(words(page(that, { best: true }))).toMatch(/^665 Out of 1000, that day Your best yet/);
+    expect(words(page(that, { best: true }))).toMatch(/^665 Score that day, out of 1000 Your best yet/);
   });
   it("has every number it had, one to a row: what was counted, and one word for how it went", () => {
     for (const [name, value, went] of [["Fillers", "4", "Okay"], ["Restarts", "1", "Okay"], ["Pausing", "1 of 2", "Strong"], ["Pace", "145", "Strong"], ["Variety", "62%", "Okay"]]) expect(row(html, name).shut).toBe(`${name} ${value} ${went}`);
-    /* what is judged was never counted, so it has the word and no number to be read as one */
-    for (const [name, went] of [["Structure", "Okay"], ["Credibility", "Okay"], ["Engagement", "Okay"], ["Steadiness", "Okay"]]) expect(row(html, name).shut).toBe(`${name} ${went}`);
+    /* what is judged is a mark, and says what it is out of */
+    for (const [name, mark, went] of [["Structure", "64", "Okay"], ["Credibility", "58", "Okay"], ["Engagement", "61", "Okay"], ["Steadiness", "66", "Okay"]]) expect(row(html, name).shut).toBe(`${name} ${mark} / 100 ${went}`);
     expect(count(html, /data-row-name/g)).toBe(9);
   });
-  it("opens each under itself: what that comes to, why, and what to do about it once", () => {
-    expect(row(html, "Pace").open).toBe("93 out of 100 145 words a minute. 130 to 160 is easy to follow.");
-    expect(row(html, "Structure").open).toMatch(/^64 out of 100 .*the mistake people make is waiting to feel ready.* Open with the claim, then the example\.$/);
+  it("opens each under itself: what it is, what was heard, what to do about it once, and what it was of the score", () => {
+    expect(row(html, "Pace").open).toBe("How fast you talk. 145 words a minute. 130 to 160 is easy to follow. 93 of your 665 came from this.");
+    expect(row(html, "Structure").open).toMatch(/^A point, a reason and an ending\. .*the mistake people make is waiting to feel ready.* Open with the claim, then the example\. 96 of your 665 came from this\.$/);
+    /* a question keeps its own mark */
+    expect(row(html, "Engagement").open).toMatch(/^Would they stay to the end\? /);
     /* all four were told the same thing: it is said by the first */
     expect(count(text, /Open with the claim, then the example\./g)).toBe(1);
     /* shut until it is pressed, and out of the way of the keyboard while it is */
@@ -124,6 +127,16 @@ describe("a stored recording, coached", () => {
     expect(count(html, /AI-generated feedback/g)).toBe(1);
     expect(count(html, /data-ai-report/g)).toBe(1);
     expect(html.indexOf("Steadiness")).toBeLessThan(html.indexOf("AI-generated feedback"));
+  });
+  it("pulled up over its score it answers the key that opened it: what made it first, and the score not again", () => {
+    const over = page(that, { over: true }), said = over.indexOf("data-said"), made = over.indexOf("data-skills");
+    expect(made).toBeGreaterThan(-1);
+    expect(made).toBeLessThan(said);
+    expect(over).not.toContain("data-came");
+    expect(words(over)).toContain("What you said");
+    /* and on its own page the words come before what they made */
+    expect(html.indexOf("data-said")).toBeLessThan(html.indexOf("data-skills"));
+    expect(html).toContain("data-came");
   });
   it("is the record, their words and the numbers, and none of what only explained them", () => {
     expect(text).not.toMatch(/What went well|How it came across|Say this instead|What to try next|The most to gain|Hear it back|\blevel\b|added up|Ethos Index/i);
@@ -136,22 +149,23 @@ describe("a stored recording, coached", () => {
     expect(count(words(with_), /new pause scoring/g)).toBe(1);
   });
   it("holds a new one against the one before it, and never says it is under anything", () => {
-    expect(words(page({ ...view, previousIndex: 662 }))).toContain("3 over your last one");
-    expect(words(page({ ...view, previousIndex: 700 }))).toContain("Your last one was 700");
-    expect(text).not.toMatch(/last one/);
+    for (const was of [662, 700]) expect(words(page({ ...view, previousIndex: was }))).toContain(`Your last score was ${was}`);
+    expect(text).not.toMatch(/last score/);
   });
 });
 
 describe("a stored recording with something missing", () => {
   it("one his read never came back for says so, and keeps everything that was counted", () => {
     const uncoached = page({ ...view, coach: null, ethosIndex: null });
-    expect(words(uncoached)).toContain("No number this time My read of it didn’t come through. What I counted is here.");
+    expect(words(uncoached)).toMatch(/^No score this time: my read of it didn’t come through\./);
+    /* its stars stand where the score would */
+    expect(uncoached).toMatch(/aria-label="2 of 3 stars"[^>]*><span style="width:46px">/);
     expect(uncoached).not.toContain("AI-generated");
     expect(count(uncoached, /data-row-name/g)).toBe(5);
   });
   it("one past that day’s scored recordings says that, and never that his read failed (#542)", () => {
     const capped = words(page({ ...view, day: "that day", coach: null, ethosIndex: null, capped: true }));
-    expect(capped).toContain("No number that day: you’d had your 3.");
+    expect(capped).toMatch(/^Stars only: you’d had your 3 scores that day\./);
     expect(capped).not.toMatch(/come through/);
   });
   it("one too short to score has its words and how many a score needs, and no scores, stars or claims (P3)", () => {
@@ -187,7 +201,20 @@ describe("their words", () => {
     const html = draw(still);
     expect(count(html, /data-word-mark="filler"/g)).toBe(4);
     expect(html).not.toMatch(/data-word-mark="filler"[^>]*role="button"|role="button"[^>]*data-word-mark="filler"/);
-    expect(pressed(html)).toBe(count(html, /data-better=""/g));
+    expect(pressed(html)).toBe(0);
+  });
+  it("have a line under them only where a better one is known: nobody presses a word to be told to keep it", () => {
+    /* his own pair came with the recording; "thing" would have to be asked about, and nobody has been */
+    const html = renderToStaticMarkup(createElement(Words, { words: spoken(pieces, { pair: { original: "the thing about", upgrade: "what matters about" }, clips: umClips(metrics.fillers, WORDS, 62) }), take: sound, sound: quiet, seconds: 62 }));
+    expect(count(html, /data-better=""/g)).toBe(1);
+    expect(html).toMatch(/data-better=""[^>]*><u>the thing about<\/u>/);
+    expect(count(draw(sound), /data-better=""/g)).toBe(0);
+  });
+  it("have a chip round every restart that was counted, and it says so to somebody who cannot see it", () => {
+    const counted = restartsSaid(WORDS), html = renderToStaticMarkup(createElement(Words, { words: spoken(pieces, { clips: umClips(metrics.fillers, WORDS, 62), restarts: counted }), take: sound, sound: quiet, seconds: 62 }));
+    expect(counted.length).toBeGreaterThan(0);
+    expect(count(html, /data-word-mark="restart"/g)).toBe(counted.length);
+    expect(html).toMatch(/data-restart=""[^>]*>ready<\/span><span class="sr-only">, said again<\/span>/);
   });
   it("are one stop for Tab, whatever there is of them", () => {
     expect(count(draw(sound), /tabindex="0"/g)).toBe(1);

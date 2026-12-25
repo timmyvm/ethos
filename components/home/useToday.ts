@@ -39,6 +39,7 @@ import { LANDED_EVENT } from "@/lib/rep-outbox";
 import { readScoredLeft, scoredUsedToday } from "@/lib/scored-left";
 import { phoneStore } from "@/lib/store";
 import { computeStreak, repairState, type StreakState } from "@/lib/streak";
+import type { Goal } from "@/lib/topics";
 import { useRevalidate } from "@/lib/use-revalidate";
 import { useWarm } from "@/lib/use-warm";
 import { useSendWaiting, useWaitingTakes, type WaitingTake } from "@/lib/waiting-takes";
@@ -46,9 +47,9 @@ import { warmYou } from "@/lib/warm-you";
 import type { Pool } from "@/content/portfolio";
 import type { TraitId } from "@/content/traits";
 
-/** This phone's own answers: who they are to a topic, what they notice first, and the minutes they said they would talk. */
-interface Me { pool: Pool; focus: TraitId | null; minutes: number }
-const meHere = (): Me => ({ pool: poolHere(), focus: focusOf(readOnboarding().answers.pains), minutes: readDaily() });
+/** This phone's own answers: who they are to a topic, what they notice first, what they want to be able to do, and the minutes they said they would talk. */
+interface Me { pool: Pool; focus: TraitId | null; goal: Goal | null; minutes: number }
+const meHere = (): Me => { const { pains, goal } = readOnboarding().answers; return { pool: poolHere(), focus: focusOf(pains), goal, minutes: readDaily() }; };
 
 const daysOf = (rows: readonly RepSpine[]) => rows.map((r) => new Date(r.created_at));
 /** What this visit last read, or what the phone kept: the newest recordings as grooves. */
@@ -101,7 +102,7 @@ export function useToday() {
   const [whose, setWhose] = useState<Whose>(() => (warm ? whoseHere() : null));
   /** how many there are by the phone's own count, for as long as they are not here themselves. Null: it has never counted them. */
   const [counted, setCounted] = useState<number | null>(() => (warm ? (keptCount(phoneAccount())?.of ?? null) : null));
-  const [me, setMe] = useState<Me>(() => (warm ? meHere() : { pool: "all", focus: null, minutes: 1 }));
+  const [me, setMe] = useState<Me>(() => (warm ? meHere() : { pool: "all", focus: null, goal: null, minutes: 1 }));
   /** the device's clock, never read while the server's page wakes up */
   const [now, setNow] = useState<Date | null>(() => (warm ? new Date() : null));
 
@@ -187,7 +188,7 @@ export function useToday() {
       .then((p) => setPremium(p?.premium ?? false), () => {})
       /* The answers follow the account (#232), so what is next here is what a reminder would open. */
       .then(() => syncOnboarding())
-      .then((s) => setMe({ pool: poolFor(s.answers), focus: focusOf(s.answers.pains), minutes: readDaily() }))
+      .then((s) => setMe({ pool: poolFor(s.answers), focus: focusOf(s.answers.pains), goal: s.answers.goal, minutes: readDaily() }))
       .catch(() => {});
     void load();
   }, [load, router]);

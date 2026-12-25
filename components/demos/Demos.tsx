@@ -4,11 +4,12 @@ import { forwardRef, useEffect, useId, useImperativeHandle, useLayoutEffect, use
 import { poseWas } from "@/components/press/carry";
 import { liteGraphics } from "@/lib/graphics";
 import { prefersReducedMotion } from "@/lib/prefs";
+import { useWarm } from "@/lib/use-warm";
 import { follow, isHere, type Follows } from "./eyes";
 import { live, smooth, type Life } from "./life";
 import { poked, type Poked } from "./poke";
 import { cropBox, demosLayers, demosSvg, eyesOf, tallied, type DemosCrop, type DemosPose } from "./rig";
-import { COILED, ROUND, STRIPE_MS, comeOut, moveTail } from "./tail";
+import { BARE, dressed, useWorn, type WearId } from "./wear";
 import "./demos.css";
 
 export type { DemosCrop, DemosPose } from "./rig";
@@ -22,7 +23,18 @@ const RISE_MS = 230;
 /** Two changes are a move of their own, and as long as each other: how long he is in the old drawing, and in the new one. Beaten, he looks down, his feet go, and he comes down on his seat with a bounce. Woken with the watch in his arms, he opens an eye, gets up and holds it up. */
 const FIRST_MS = 130;
 const THEN_MS = 290;
-const moveTo = (from: DemosPose, to: DemosPose): "sits" | "wakes" | "" => (to === "beaten" ? "sits" : from === "snoozing" && to === "clock" ? "wakes" : "");
+/** And one is only his eyes: across the table, and in the glass, he shuts them to listen and opens them again, and nothing else of him moves. */
+const EYES_MS = 90;
+const EYES: Partial<Record<DemosPose, DemosPose>> = { attable: "attablelistens", attablelistens: "attable", buried: "buriedlooks", buriedlooks: "buried" };
+const moveTo = (from: DemosPose, to: DemosPose): "sits" | "wakes" | "eyes" | "" => (to === "beaten" ? "sits" : from === "snoozing" && to === "clock" ? "wakes" : EYES[from] === to ? "eyes" : "");
+/**
+ * Something did not reach him, and that has two drawings: the end of his headphones in his paw,
+ * and all of the lead wound round him. It is the other one each time somebody meets him so, or
+ * a bad evening is the same picture five times over. Two of him in one moment are one meeting.
+ */
+let met = { tangled: true, at: -Infinity };
+const NEW_MS = 400;
+const tangles = (): boolean => { const now = performance.now(); if (now - met.at > NEW_MS) met = { tangled: !met.tangled, at: now }; return met.tangled; };
 /** a nod or a click, and a little over */
 const BEAT_MS = 460;
 
@@ -48,6 +60,10 @@ interface DemosProps {
   talking?: boolean;
   /** a cream line round him, this thick in parts of his width: for a ground that is nearly his own colour (the icon). He does not move about in one. */
   line?: number;
+  /** nothing on him but what the pose has: a letter, or him as somebody else's picture. A coin, a face and an icon never have anything on. */
+  bare?: boolean;
+  /** exactly these, whatever he has on everywhere else: the mirror in the Shop, where he is only trying them */
+  wears?: readonly WearId[];
   /** alive: he breathes, blinks and looks about while somebody can see him (life.ts), and he answers when he is pressed (poke.ts). Off for a picture that is not him being here: an icon, a small coin. */
   idle?: boolean;
   /** alive, and he does not answer a press: for him inside something that is pressed itself */
@@ -57,8 +73,8 @@ interface DemosProps {
   /** what a screen reader is told, where he is the message */
   label?: string;
   className?: string;
-  /** the days in a row, worn as stripes (tail.ts); one more is seen coming out. -1 where the screen draws his tail itself. */
-  days?: number;
+  /** -1: he has no tail of his own here, because the page draws it, with the days in a row on it (components/demos/BigTail.tsx) */
+  days?: -1;
   /** what his counter says */
   count?: number;
   /** or it goes up by itself, in step with a sentence: the place in it of each of the three things he counts (components/press/Pitch.tsx) */
@@ -78,10 +94,13 @@ interface DemosProps {
  * Wherever he is alive he answers when he is pressed (poke.ts), and a page has
  * nothing to do for it.
  */
-export const Demos = forwardRef<DemosHandle, DemosProps>(function Demos({ pose: asked = "neutral", open = false, quiet = false, size = 160, crop = "full", talking = false, idle = true, arrive = false, line = 0, label, className = "", days, count = 0, tally, level }, handle) {
+export const Demos = forwardRef<DemosHandle, DemosProps>(function Demos({ pose: asked = "neutral", open = false, quiet = false, size = 160, crop = "full", talking = false, idle = true, arrive = false, line = 0, bare = false, wears, label, className = "", days, count = 0, tally, level }, handle) {
   const el = useRef<HTMLSpanElement>(null);
   const uid = `d${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
-  const pose: DemosPose = asked === "letter" && open ? "opened" : asked;
+  const warm = useWarm();
+  const [last, setLast] = useState({ asked, tangled: warm && asked === "unplugged" && tangles() });
+  if (last.asked !== asked) setLast({ asked, tangled: asked === "unplugged" && tangles() });
+  const pose: DemosPose = asked === "letter" && open ? "opened" : asked === "unplugged" && last.tangled ? "tangled" : asked;
   /** he is here himself, and not a picture of him: a press is his to answer */
   const answers = idle && !quiet && crop === "full" && !line;
   /* on a page he has walked over to from the last one, he changes once he is here (components/press/carry.ts) */
@@ -91,46 +110,31 @@ export const Demos = forwardRef<DemosHandle, DemosProps>(function Demos({ pose: 
   /* He lands once. In another pose he has changed, and not come back: left on, his landing began again from nothing as each change ended. */
   const [landed, setLanded] = useState(!arrive);
   /* One drawing where nothing of him is moved about on its own, and four where it is. Kept as the objects React compares, so a new count or a new size never paints him again. */
+  const theirs = useWorn();
+  /* what they bought him (components/demos/wear), by name, so a list made afresh by a page is not a new one */
+  const has = bare || line || crop !== "full" ? "" : (wears ?? theirs).join(" ");
   const parts = useMemo(() => {
-    const { back, legs, up, over } = crop === "full" && idle && !line ? demosLayers(worn, uid, days, "full", false, answers) : { back: "", legs: "", up: "", over: "" };
-    const all = up ? { "d-back": back, "d-legs": legs, "d-up": tally ? tallied(up, tally) : up, "d-over": over } : { "d-one": demosSvg(worn, uid, crop === "full" ? days : -1, crop, line * 420) };
+    const on = has ? dressed(has.split(" ") as WearId[]) : BARE;
+    const { back, legs, up, over } = crop === "full" && idle && !line ? demosLayers(worn, uid, { days, alive: answers, blinks: true, on }) : { back: "", legs: "", up: "", over: "" };
+    const all = up ? { "d-back": back, "d-legs": legs, "d-up": tally ? tallied(up, tally) : up, "d-over": over } : { "d-one": demosSvg(worn, uid, crop === "full" ? days : -1, crop, line * 420, on) };
     return Object.entries(all).filter(([, svg]) => svg).map(([part, svg]) => [part, { __html: svg }] as const);
-  }, [worn, uid, days, crop, idle, line, tally, answers]);
+  }, [worn, uid, days, crop, idle, line, tally, answers, has]);
 
   /* The count is one word in the drawing: writing it there leaves the rest of him alone. */
   useLayoutEffect(() => { const window_ = el.current?.querySelector(".d-count"); if (window_) window_.textContent = String(count); }, [count, parts]);
-  /* One day more than last time: the drawing has the whole tail in it already, so it starts short and comes out. */
-  const had = useRef(days);
-  useLayoutEffect(() => {
-    const before = had.current;
-    had.current = days;
-    const node = el.current;
-    if (!node || days === undefined || before === undefined || before < 0 || days - before !== 1) return;
-    if (document.documentElement.dataset.motion === "reduce" || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    moveTail(node, ROUND, before + 0.03, days);
-    let raf = 0;
-    const t0 = performance.now();
-    const step = (t: number) => {
-      const p = Math.min(1, Math.max(0, (t - t0) / STRIPE_MS));
-      moveTail(node, ROUND, p < 1 ? before + Math.max(0.03, comeOut(p)) : days, days);
-      if (p < 1) raf = requestAnimationFrame(step);
-    };
-    raf = requestAnimationFrame(step);
-    return () => cancelAnimationFrame(raf);
-  }, [days]);
-
   useEffect(() => {
     if (pose === worn) return;
     const move = moveTo(worn, pose);
-    if (el.current) el.current.dataset.swap = move && move + "-first";
+    if (el.current) el.current.dataset.swap = move ? move + "-first" : "down";
     setLanded(true);
-    const id = window.setTimeout(() => setWorn(pose), move ? FIRST_MS : DUCK_MS);
+    const id = window.setTimeout(() => setWorn(pose), move === "eyes" ? (eyesOf(worn).shut ? 0 : EYES_MS) : move ? FIRST_MS : DUCK_MS);
     return () => window.clearTimeout(id);
   }, [pose, worn]);
   /* in the same frame as the new drawing: he is where the old one left him in it */
-  useLayoutEffect(() => { const swap = el.current?.dataset.swap; if (swap) el.current!.dataset.swap = swap.replace("-first", ""); }, [worn]);
+  useLayoutEffect(() => { const swap = el.current?.dataset.swap; if (swap) el.current!.dataset.swap = swap === "down" ? "up" : swap.replace("-first", ""); }, [worn]);
   useEffect(() => {
-    const id = window.setTimeout(() => { if (el.current) delete el.current.dataset.swap; }, el.current?.dataset.swap ? THEN_MS : RISE_MS);
+    const swap = el.current?.dataset.swap;
+    const id = window.setTimeout(() => { if (el.current) delete el.current.dataset.swap; }, swap === "eyes" ? EYES_MS : !swap || swap === "up" ? RISE_MS : THEN_MS);
     return () => window.clearTimeout(id);
   }, [worn]);
 
@@ -223,11 +227,10 @@ export const Demos = forwardRef<DemosHandle, DemosProps>(function Demos({ pose: 
       ref={el}
       className={`demos ${className}`}
       data-demos=""
-      data-pose={worn}
+      data-pose={worn === "tangled" ? "unplugged" : worn}
       data-crop={crop === "full" ? undefined : crop}
       data-shut={answers && eyesOf(worn).shut ? "" : undefined}
       onPointerDown={answers ? press : undefined}
-      data-coil={days !== undefined && days > COILED ? "" : undefined}
       data-talking={talking ? "" : undefined}
       data-arrive={arrive && !landed ? "" : undefined}
       data-tally={tally ? "" : undefined}

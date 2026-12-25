@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { accountAsk, after, HOME, leaving, nextUp, ORDER, owedNext, sitting, type Beat, type TakeFacts } from "./result-steps";
 
-const all: TakeFacts = { scorable: true, tester: null, said: true, record: true };
+/** one that won something, which is all of it; an ordinary one is `plain` */
+const all: TakeFacts = { scorable: true, tester: null, said: true, won: true };
+const plain: TakeFacts = { ...all, won: false };
 
 describe("what comes after a recording, in order", () => {
-  it("is the score, what he heard, and the groove", () => {
+  it("is the score and what to do about it, and the record only where something was won", () => {
+    expect(sitting(plain)).toEqual(["score", "heard"]);
     expect(sitting(all)).toEqual(["score", "heard", "groove"]);
   });
 
@@ -12,10 +15,9 @@ describe("what comes after a recording, in order", () => {
     for (const tester of [null, "asked", "paused"] as const) expect(sitting({ ...all, scorable: false, tester })).toEqual(["score"]);
   });
 
-  it("leaves out what he has nothing to say about, and a record that is not to hand", () => {
+  it("leaves out what he has nothing to say about: then it is the score, and home", () => {
     expect(sitting({ ...all, said: false })).toEqual(["score", "groove"]);
-    expect(sitting({ ...all, record: false })).toEqual(["score", "heard"]);
-    expect(sitting({ ...all, said: false, record: false })).toEqual(["score"]);
+    expect(sitting({ ...plain, said: false })).toEqual(["score"]);
   });
 
   it("asks a tester how it felt before there is a number, and whether it was right straight after", () => {
@@ -36,8 +38,8 @@ describe("what comes after a recording, in order", () => {
   it("goes on from wherever they are, as things stand when they press", () => {
     expect(after("score", all)).toBe("heard");
     expect(after("groove", all)).toBeNull();
-    /* the record came while they read what he heard */
-    expect(after("heard", { ...all, record: false })).toBeNull();
+    /* what it won was read while they read what he heard */
+    expect(after("heard", plain)).toBeNull();
     expect(after("heard", all)).toBe("groove");
     /* found out to be a tester with a number already on the screen: only the second question */
     expect(after("score", { ...all, tester: "asked" })).toBe("match");
@@ -52,8 +54,8 @@ describe("the order", () => {
   const inOrder = (all: readonly string[]) => expect([...at(all)].sort((a, b) => a - b)).toEqual(at(all));
   it("is one list, and everything that is due comes in it", () => {
     expect(new Set(ORDER).size).toBe(ORDER.length);
-    for (const tester of [null, "asked", "paused"] as const) for (const said of [false, true]) for (const record of [false, true]) for (const scorable of [false, true]) for (const round of [false, true]) {
-      const t = { scorable, tester, said, record, round };
+    for (const tester of [null, "asked", "paused"] as const) for (const said of [false, true]) for (const won of [false, true]) for (const scorable of [false, true]) for (const round of [false, true]) {
+      const t = { scorable, tester, said, won, round };
       const all = sitting(t);
       inOrder(all);
       /* and going on from each, one after another, is the same row */
@@ -64,9 +66,8 @@ describe("the order", () => {
 });
 
 describe("after words the support line came up for", () => {
-  it("never reads them back, and asks nothing, whoever they are", () => {
-    for (const tester of [null, "asked", "paused"] as const) expect(sitting({ ...all, heavy: true, tester })).toEqual(["score", "groove"]);
-    expect(sitting({ ...all, heavy: true, record: false })).toEqual(["score"]);
+  it("never reads them back, wins nothing and asks nothing, whoever they are", () => {
+    for (const tester of [null, "asked", "paused"] as const) expect(sitting({ ...all, heavy: true, tester })).toEqual(["score"]);
     /* the day still counts, and Today shows it: nobody is told a joke about it on the way there */
     expect(leaving({ stripe: true, heavy: true, name: true, save: true, reminder: true, since: true })).toEqual([]);
     expect(leaving({ stripe: false, heavy: true, since: true })).toEqual([]);
@@ -111,11 +112,17 @@ describe("the whole walk, pressing the orange key", () => {
   };
   const owed = { stripe: true, reminder: true, since: true };
 
+  it("is two or three presses after an ordinary one", () => {
+    expect(walk(plain, { stripe: true }, HOME).seen).toEqual(["score", "heard", "stripe"]);
+    expect(walk(plain, { stripe: false }, HOME).seen).toEqual(["score", "heard"]);
+    expect(walk({ ...plain, said: false }, { stripe: false }, HOME).seen).toEqual(["score"]);
+  });
+
   it("is the recording, then what is owed on the way out", () => {
     expect(walk(all, owed).seen).toEqual(["score", "heard", "groove", "stripe", "reminder"]);
     expect(walk({ ...all, tester: "asked", round: true }, { stripe: false }).seen).toEqual(["felt", "round", "score", "match", "heard", "groove"]);
     expect(walk({ ...all, scorable: false }, owed).seen).toEqual(["score", "stripe", "reminder"]);
-    expect(walk({ ...all, heavy: true }, { ...owed, heavy: true }).seen).toEqual(["score", "groove"]);
+    expect(walk({ ...all, heavy: true }, { ...owed, heavy: true }).seen).toEqual(["score"]);
   });
 
   it("shows no more of the recording to somebody who has pressed a way out half way", () => {
@@ -135,10 +142,10 @@ describe("the whole walk, pressing the orange key", () => {
     expect(walk(all, owed, HOME).seen).toEqual(["score", "heard", "stripe", "reminder", "groove"]);
     expect(walk({ ...all, tester: "asked", round: true }, owed, HOME).seen).toEqual(["felt", "round", "score", "match", "heard", "stripe", "reminder", "groove"]);
     expect(walk(all, { stripe: false }, HOME).seen).toEqual(["score", "heard", "groove"]);
-    expect(walk({ ...all, record: false }, owed, HOME).seen).toEqual(["score", "heard", "stripe", "reminder"]);
+    expect(walk(plain, owed, HOME).seen).toEqual(["score", "heard", "stripe", "reminder"]);
     expect(walk({ ...all, scorable: false }, owed, HOME).seen).toEqual(["score", "stripe", "reminder"]);
-    /* nothing comes between words like those and home but the record they are kept on */
-    expect(walk({ ...all, heavy: true }, { ...owed, heavy: true }, HOME).seen).toEqual(["score", "groove"]);
+    /* nothing comes between words like those and home */
+    expect(walk({ ...all, heavy: true }, { ...owed, heavy: true }, HOME).seen).toEqual(["score"]);
   });
 
   it("shows somebody with no account the record before it asks whose it is", () => {

@@ -1,15 +1,17 @@
 /**
  * What the week's boss came to, in the words that stand over his row of points
- * (components/result/BossRow.tsx): on the result, and on his own page once he is taken.
+ * (components/games/BossRow.tsx): on the result, and on his own page once he is taken.
  *
  * Whether he is beaten is lib/boss-fight.ts's to say, and which points were covered is the
  * fact check's. Nobody is told how far under anything they were: what it takes is said
  * instead.
  */
 
-import type { BossAt } from "@/components/result/BossRow";
 import type { Checked, Fight, Span } from "./boss-fight";
 import type { Cue, SoundId } from "./sound-recipes";
+
+/** where he is in his row of points: behind them, in front of them, or at the one with this number */
+export type BossAt = "behind" | "front" | number;
 
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1);
 

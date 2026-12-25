@@ -11,11 +11,11 @@ import type { RepairState } from "./streak";
  * Today's own recording is the next practice of the skill they are on, so the home
  * it goes to already has the next one on it, and nothing here has to name it.
  *
- * Another recording is the quiet one under it:
- *   a close finish        Again, inside the day's first three.
+ * Another recording is the small one under it:
+ *   a close finish        Talk again, inside the day's first three.
  *   a win                 somewhere harder, once a day (lib/ride-win.ts).
  *   a game                Another round, while there is one; once the day's free one is
- *                         spent, with Premium, where there is Premium to have.
+ *                         spent it is in the colour of what costs money, where there is Premium to have.
  * and the orange one only where it is what they are in the middle of:
  *   too short to score    Try again. The way out is under it. It is the only key where that was
  *                         the day's free round of a Premium game.
@@ -36,10 +36,10 @@ export type Does =
   /** the day's free round is spent: what Premium would add */
   | { do: "premium" };
 
-interface Way { label: string; does: Does }
+interface Way { label: string; does: Does; /** it goes further in, so it is a small key; without it, it is a way out, in grey words (components/result/Under.tsx) */ further?: true }
 interface WayOn {
   key: Way;
-  /** the quiet one under it, only where there is a second thing worth offering */
+  /** the one under it, only where there is a second thing worth offering */
   quiet: Way | null;
   /** why, over the key */
   line: string | null;
@@ -80,7 +80,7 @@ export function wayOn(p: {
   if (!p.scorable && p.game?.spent) return only({ label: out.href === "/games" ? "Back to Games" : "Continue", does: out });
   if (!p.scorable) return { key: { label: "Try again", does: { do: "again" } }, quiet: { label: "Leave it", does: out }, line: null };
   if (p.guest) return only(on);
-  if (p.game) return { key: on, quiet: !p.game.spent ? { label: "Another round", does: { do: "round" } } : p.onSale ? { label: "Another round with Premium", does: { do: "premium" } } : null, line: null };
+  if (p.game) return { key: on, quiet: !p.game.spent ? { label: "Another round", does: { do: "round" }, further: true } : p.onSale ? { label: "Another round", does: { do: "premium" }, further: true } : null, line: null };
   if (p.boss) return only(on);
   if (p.walk?.next) {
     const { lesson, of, next, back } = p.walk;
@@ -93,8 +93,8 @@ export function wayOn(p: {
   if (p.repair?.counted === 1) {
     return { key: { label: ONE_MORE, does: { do: "again" } }, quiet: { label: "Done for today", does: out }, line: oneMoreLine(p.repair.run) };
   }
-  if (p.close) return { key: on, quiet: { label: RUN_BACK, does: { do: "again" } }, line: null };
-  return { key: on, quiet: p.ride ? { label: p.ride.tap, does: { do: "leave", href: p.ride.href } } : null, line: null };
+  if (p.close) return { key: on, quiet: { label: RUN_BACK, does: { do: "again" }, further: true }, line: null };
+  return { key: on, quiet: p.ride ? { label: p.ride.tap, does: { do: "leave", href: p.ride.href }, further: true } : null, line: null };
 }
 
 /**

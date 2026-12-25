@@ -81,7 +81,7 @@ export function askOf(config: RepConfig, cue: Pick<Cue, "kind" | "word" | "last"
   const { topic, heading } = recordingText(config);
   if (config.topic) return { topic: asTitle(topic), tip: bossTip(config.topic.truth.length), also: "" };
   if (config.level !== null) return { topic: asTitle(topic), tip: heading, also: "" };
-  const also = [config.hidePrompt ? "The topic hides when you start." : "", config.interrupt ? "Demos cuts in once." : ""].filter(Boolean).join(" ");
+  const also = [config.hidePrompt ? "The topic hides when you start." : "", config.interrupt ? "I cut in once." : ""].filter(Boolean).join(" ");
   const said = topic.match(/[^.?!]+[.?!]+/g)?.map((x) => x.trim()) ?? [topic];
   const at = said.length > 1 ? Math.max(0, said.findIndex((x) => x.length > 16)) : 0;
   const rest = said.filter((_, i) => i !== at).join(" ");
@@ -93,9 +93,12 @@ export function askOf(config: RepConfig, cue: Pick<Cue, "kind" | "word" | "last"
 /**
  * Over somebody's very first recording, in the place of the lesson's own advice. "Close your mouth
  * between sentences" is good advice on the second day, and a telling off to somebody who has never
- * done this. There is one thing to do on the first, and it is his job to count.
+ * done this. There is one thing to do on the first, and it is his job to count. It names the key,
+ * because "Just talk" had somebody talk for six seconds to a microphone that was off (25 Dec).
  */
-export const FIRST_ASK = "Just talk. I’ll do the counting.";
+export const FIRST_ASK = "Press Talk, then just talk. I’ll do the counting.";
+/** And once it is on. */
+export const FIRST_LIVE = "Just talk. I’ll do the counting.";
 /** The boss's: how many there are to cover, because that is what beats him, and the check's own rule, because nobody may be marked down for what the screen never said (lib/rep-config.ts). */
 export const bossTip = (points: number): string => `All ${points}, from memory. Not sure of one? Say so, and a wrong one costs less.`;
 
@@ -108,7 +111,7 @@ export const bossTip = (points: number): string => `All ${points}, from memory. 
  */
 export function newsBefore(p: { left: number | null; game: boolean; boss: boolean }): string | null {
   if (p.left !== 0 || p.game) return null;
-  return p.boss ? "No number today, and I can’t check your points. Both are back at midnight." : "This one gets stars, not a number. Numbers are back at midnight.";
+  return p.boss ? "No score today, and I\u00a0can’t check your points." : "This one gets stars, not a score. Scores are back at midnight.";
 }
 
 /** Everything the one line over the key could have to say, the first that is true. With nothing to add it is empty: how long is at the end of the line of dots, and Today has just said it. */
@@ -124,6 +127,8 @@ export function overRecord(p: {
   /** the phone is being asked for its mic, and it is taking a moment */
   waiting?: "mic" | "camera" | null;
   online?: boolean;
+  /** half a minute to think, under a topic that says already that the mic is off */
+  thinking?: boolean;
   /** they asked for the camera and what reads it would not load */
   noVideo?: boolean;
   video?: boolean;
@@ -141,13 +146,14 @@ export function overRecord(p: {
 }): OverRecord {
   if (p.waiting) return { kind: "wait", text: p.waiting === "camera" ? "Waiting for the camera" : "Waiting for the mic" };
   if (p.online === false) return { kind: "offline", text: "You’re offline. It\u00a0sends\u00a0itself\u00a0when\u00a0you’re\u00a0online" };
+  if (p.thinking) return { kind: "none", text: "" };
   if (p.noVideo) return { kind: "no-video", text: "Video couldn’t load. Voice works" };
   if (p.video) return { kind: "video", text: "The video never leaves this device.", privacy: true };
   if (p.news) return { kind: "first", text: "The mic is only on while you record.", privacy: true };
   if (p.inApp) return { kind: "browser", text: inAppLine(p.inApp) };
   if (p.crowdNoise) return { kind: "noise", text: "Headphones on, or the café bleeds into your mic" };
   if (p.repair) return { kind: "keep", text: repairCue(p.repair) };
-  if (p.spent) return { kind: "spent", text: "This one gets stars, not a number" };
+  if (p.spent) return { kind: "spent", text: "This one gets stars, not a score" };
   if (p.best) return { kind: "best", text: asTitle(p.best) };
   return { kind: "none", text: "" };
 }
@@ -194,7 +200,7 @@ interface Asking {
   title: string;
   line: string;
   go: string;
-  /** what they said goes for good if they press it, and only then are its words red */
+  /** what they said goes for good if they press it */
   goes: boolean;
 }
 

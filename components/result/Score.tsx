@@ -9,22 +9,26 @@
  * last, and every um is caught as he gets to it, in the sentence and on the line,
  * in silence, because a slip never has a sound. This is the one place they are counted
  * out. Then the words lift away and it is what it came to: the stars, caught over his
- * paws one at a time, each on its own note and saying what it was for; then the number,
- * what it is held against once it has stopped, and what was counted. A tap brings all
- * of it at once, and the way on comes last.
+ * paws one at a time, each on its own note and saying what it was for; then the score,
+ * what it is held against once it has stopped, and what was counted. Where there is no
+ * score the stars are the big thing. A tap brings all of it at once, and the way on comes last.
+ *
+ * With the way on everything is there and at rest (`data-done`), whatever became of the show
+ * that brought it: on a phone that is busy, or being filmed, a piece can stay at the first
+ * frame of its arrival, which is nothing at all. scripts/check-score.mjs holds it.
  *
  * And then it can be heard. A finger on an um plays that um; the key with how many there
  * were plays every one of them, one after another, while he counts them; anywhere else
  * on the line plays from there (TakeLine.tsx). A star that is pressed says what it is for.
  *
- * After words the support line came up for (`plain`) there is no show: the number is
+ * After words the support line came up for (`plain`) there is no show: the score is
  * there, and what it is.
  *
  * What it says for every kind of recording is lib/score-view.ts, and when is
  * lib/score-show.ts.
  */
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import { Demos, type DemosHandle, type DemosPose } from "@/components/demos/Demos";
 import { art } from "@/components/press/art";
 import { useShow } from "@/components/press/beats";
@@ -49,8 +53,8 @@ import { curly } from "@/lib/typeset";
 import { useHapticCues } from "@/lib/use-haptic-cues";
 import { useSoundCues } from "@/lib/use-sound-cues";
 import { INK } from "./ink";
-import { PlayMark } from "./PlayMark";
 import { TakeLine } from "./TakeLine";
+import { UmsKey } from "./UmsKey";
 import { useRoom } from "./use-room";
 import type { Ums } from "./use-ums";
 
@@ -60,24 +64,26 @@ const Rays = () => <span className="burst" aria-hidden="true"><svg viewBox="0 0 
 /** how long the line under the stars says what the one that was pressed is for */
 const SAYS_MS = 2600;
 
-/** A star is caught over his paws, full size, and then goes to its seat. One that a tap brought is in its seat already. */
-function Star({ i, him, quick }: { i: number; him: RefObject<HTMLDivElement | null>; quick: boolean }) {
+/** how wide a seat is where the stars stand over a score: one that is going to a bigger seat is no bigger in his paws */
+const SEAT_PX = 46;
+/** A star is caught over his paws, full size, and then goes to its seat. One that a tap brought is in its seat already, and so is every one of them once the page is `done`. */
+function Star({ i, him, quick, done }: { i: number; him: RefObject<HTMLDivElement | null>; quick: boolean; done: boolean }) {
   const el = useRef<HTMLSpanElement>(null);
   useLayoutEffect(() => {
     const seat = el.current?.getBoundingClientRect();
     const his = him.current?.getBoundingClientRect();
-    if (!el.current || !seat || !his || quick || still()) return;
+    if (!el.current || !seat || !his || quick || done || still()) return;
     /* a phone may be drawn smaller than it is laid out */
     const k = seat.width / (el.current.offsetWidth || 1) || 1;
     const x = (his.left + his.width * FROM[i][0] - seat.left - seat.width / 2) / k;
     const y = (his.top + his.height * FROM[i][1] - seat.top - seat.height / 2) / k;
-    const there = `translate(${x}px, ${y}px)`;
+    const there = `translate(${x}px, ${y}px)`, big = (by: number) => `scale(${by * Math.min(1, SEAT_PX / (el.current!.offsetWidth || SEAT_PX))})`;
     const go = el.current.animate(
-      [{ transform: `${there} scale(0.8)` }, { transform: `${there} scale(1.9)`, offset: 0.12 }, { transform: `${there} scale(1.6)`, offset: 0.24 }, { transform: `${there} scale(1.6)`, offset: 0.42, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }, { transform: "none" }],
+      [{ transform: `${there} ${big(0.8)}` }, { transform: `${there} ${big(1.9)}`, offset: 0.12 }, { transform: `${there} ${big(1.6)}`, offset: 0.24 }, { transform: `${there} ${big(1.6)}`, offset: 0.42, easing: "cubic-bezier(0.23, 1, 0.32, 1)" }, { transform: "none" }],
       { duration: 860, fill: "backwards" },
     );
     return () => go.cancel();
-  }, [i, him, quick]);
+  }, [i, him, quick, done]);
   return <span ref={el} className={quick ? "lit land" : "lit"} data-star={i + 1}><Rays />{art.star}</span>;
 }
 
@@ -99,7 +105,7 @@ export function Score({ view, bars, places, quiets, clips, take, ums, said, gold
   /** he goes through it first: not on one with too little in it to go through */
   reads: boolean;
   plain?: boolean;
-  /** what the number lands on beyond the stars, as far as it is known: a best is read after the recording is stored */
+  /** what the score lands on beyond the stars, as far as it is known: a best is read after the recording is stored */
   win: GlanceWin;
   /** how he stands once it is all there */
   pose: DemosPose;
@@ -108,9 +114,10 @@ export function Score({ view, bars, places, quiets, clips, take, ums, said, gold
   /** the next screen is on its way */
   busy?: boolean;
   go: { label: string; onClick: () => void };
-  /** the quiet one under it */
+  /** what stands under it (./Under.tsx) */
   under: ReactNode;
 }) {
+  const page = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const him = useRef<HTMLDivElement>(null);
   const demos = useRef<DemosHandle>(null);
@@ -118,8 +125,8 @@ export function Score({ view, bars, places, quiets, clips, take, ums, said, gold
   const row = useRef<HTMLDivElement>(null);
   const head = useRef<HTMLHeadingElement>(null);
   const [wide, setWide] = useState(361);
-  /* with no number, or nothing made of it, there is more room for him, and nothing else to look at */
-  useRoom(stage, words, row, { most: plain || view.big.kind === "none" ? 250 : 176 });
+  /* with no score, or nothing made of it, there is more room for him, and nothing else to look at */
+  useRoom(stage, words, row, { most: plain || view.big.kind !== "score" ? 250 : 176 });
   useLayoutEffect(() => { setWide(row.current?.offsetWidth || 361); comeFrom("line", row.current); comeFrom("him", (him.current?.querySelector(".demos") as HTMLElement | null) ?? null); }, []);
   useEffect(() => { head.current?.focus({ preventScroll: true }); preloadHaptics(["starLand", "threeStars", "ding", "newBest", "bossBeaten", "roundWon"]); }, []);
 
@@ -134,7 +141,7 @@ export function Score({ view, bars, places, quiets, clips, take, ums, said, gold
   const them = done ? places.length : Math.min(read.n, places.length);
 
   /* and then what it came to: its times are fixed as it starts, from what is known by then */
-  const digits = view.big.kind === "none" ? 0 : String(view.big.value).length;
+  const digits = view.big.kind === "score" ? String(view.big.value).length : 0;
   const [show, setShow] = useState(() => (pass ? null : scoreShow(win, digits)));
   if (done && !show) setShow(scoreShow(win, digits));
   const { n, hurried } = useShow(show ? (read.hurried || plain ? show.beats.map((_, i) => (i === show.beats.length - 1 ? 340 : 0)) : show.beats) : null);
@@ -142,8 +149,20 @@ export function Score({ view, bars, places, quiets, clips, take, ums, said, gold
   const starsIn = show?.at.stars.length ?? 0;
   const at = starsIn + (show?.at.three == null ? 0 : 1);
   const [numberIn, underIn, factsIn, ready] = [n > at, n > at + 1, n > at + 2, n > at + 3];
-  /* Once the way on is up, all of it is there, whatever became of how it came: a phone that was busy could leave a piece at the first frame of its arrival, which is nothing at all (a judge met four such scores, 25 Dec). */
-  const comes = (is: boolean, how: string) => (is && !quick && !ready ? how : "");
+  const comes = (is: boolean, how: string) => (is && !quick ? how : "");
+  /* Once the way on is up all of it is there, at its end, by css and with nothing moving it (app/globals.css `[data-done]`); what a script set moving is put down where it was going. */
+  useLayoutEffect(() => {
+    if (!ready) return;
+    for (const a of page.current?.getAnimations?.({ subtree: true }) ?? []) {
+      const on = (a.effect as KeyframeEffect | null)?.target;
+      /* he goes on breathing */
+      if (a.effect?.getComputedTiming().iterations !== Infinity && !(on instanceof Element && on.parentElement?.closest(".demos"))) a.cancel();
+    }
+  }, [ready]);
+  /* what stands there as the counts come is what stays: the recordings before this one may only be read after that, and nothing on the page is swapped for something else */
+  const [says, setSays] = useState<Pick<ScoreView, "better" | "fact"> | null>(null);
+  if (factsIn && !says) setSays({ better: view.better, fact: view.fact });
+  const { better, fact } = says ?? view;
   const cues = show ? lateCues(show, win, quick) : null;
   useSoundCues(cues);
   useHapticCues(cues ? hapticsForCues(cues) : null);
@@ -169,7 +188,7 @@ export function Score({ view, bars, places, quiets, clips, take, ums, said, gold
   return (
     <>
       {/* `--q` is a hundredth of the height, as cqh is, less the strips at the top and the foot of the phone where its text is turned up (app/globals.css) */}
-      <div data-glance="" className="score" style={{ paddingTop: TOP }}>
+      <div ref={page} data-glance="" data-done={ready ? "" : undefined} className="score" style={{ paddingTop: TOP }}>
         <h1 ref={head} tabIndex={-1} className="sr-only">{name}</h1>
         <p className="sr-only" role="status">{numberIn ? view.told : ""}</p>
         {/* What is over him: the words he is going through, and then what it came to. */}
@@ -177,25 +196,25 @@ export function Score({ view, bars, places, quiets, clips, take, ums, said, gold
           <div ref={words} className="score-words">
             {view.stars || view.rest ? (
               <div data-star-goals="" style={{ visibility: done ? undefined : "hidden" }}>
-                <div className="stars" role="group" aria-label={`${view.stars} of 3 stars`}>
+                <div className="stars" data-big={big.kind === "stars" ? "" : undefined} role="group" aria-label={`${view.stars} of 3 stars`}>
                   {view.goals.map((what, i) => (
                     <button key={what} type="button" className="star-seat" data-press="" data-star-goal={i < view.stars ? "met" : ""} aria-label={`Star ${i + 1}, ${i < view.stars ? "yours" : "not yet"}. ${what}`} onClick={() => setAsked((was) => ({ i, n: (was?.n ?? 0) + 1 }))}>
-                      {art.slot}{i < view.stars && n > i ? <Star i={i} him={him} quick={quick} /> : null}<TapTick moment="tap" />
+                      {art.slot}{i < view.stars && n > i ? <Star i={i} him={him} quick={quick} done={ready} /> : null}<TapTick moment="tap" />
                     </button>
                   ))}
                 </div>
                 {/* it says one of four things, and has the room of the longest of them from the start: nothing under it moves when it changes */}
                 <div className="score-goals">
                   {[view.rest?.text ?? "\u00a0", ...view.goals].map((t, i) => <p key={i} className="score-goal" aria-hidden="true" style={{ visibility: "hidden" }}>{t}</p>)}
-                  <p key={asked ? `asked${asked.n}` : goal?.met ? "met" : "next"} className={`score-goal ${asked ? "rise" : comes(!!goal && !goal.met, "rise")}`} data-met={goal?.met ? "" : undefined}>{goal?.text ?? "\u00a0"}</p>
+                  <p key={asked ? `asked${asked.n}` : goal?.met ? "met" : "next"} className={`score-goal ${asked ? "rise" : comes(!!goal && !goal.met, "rise")}`} data-asked={asked ? "" : undefined} data-met={goal?.met ? "" : undefined}>{goal?.text ?? "\u00a0"}</p>
                 </div>
               </div>
             ) : null}
             <div key={numberIn ? "in" : "out"} data-glance-score="" className={comes(numberIn, "land")} style={{ transformOrigin: "0 50%", visibility: numberIn ? undefined : "hidden" }}>
               {big.kind === "none"
                 ? <p className="score-title">{big.title}</p>
-                : <p aria-hidden="true" className="huge" data-long={digits > 3 ? "" : undefined} style={big.kind === "ums" ? ({ "--hue-ink": "var(--pink-ink)", color: "var(--pink-ink)" } as CSSProperties) : undefined}>{plain ? big.value : <Reel to={big.value} />}</p>}
-              {/* never read before the number it is about */}
+                : big.kind === "score" ? <p aria-hidden="true" className="huge" data-long={digits > 3 ? "" : undefined}>{plain ? big.value : <Reel to={big.value} />}</p> : null}
+              {/* never read before the score it is about */}
               <div key={underIn ? "said" : "rolling"} className={comes(underIn && digits > 0, view.tone === "won" ? "land" : "rise")} style={{ visibility: underIn ? undefined : "hidden", transformOrigin: "0 0" }}>
                 {view.under ? <p className="score-under" data-tone={view.tone ?? undefined}>{curly(view.under)}</p> : null}
                 {view.more ? <p className="score-more" data-glance-more="">{curly(view.more)}</p> : null}
@@ -214,11 +233,11 @@ export function Score({ view, bars, places, quiets, clips, take, ums, said, gold
           <TakeLine ref={row} take={take} ums={ums} clips={clips} places={places} seconds={seconds} bars={bars} hues={done ? quiets : undefined} pins={pins} hang={HIS_FEET} shown={them} height="var(--tall-line)" gold={!done ? gold : view.tone === "won" && underIn ? SLOTS : 0} tone={done ? "var(--voice-2)" : undefined} className={view.tone === "won" ? "gilds" : ""} label={`Your recording, ${clock(seconds)}`} ready={done && !plain} />
           {done ? null : <span className="reads" aria-hidden="true" style={{ "--ms": `${READ_MS}ms` } as CSSProperties} />}
         </div>
-        <div className="score-facts" data-none={!done || view.fact || view.ums || big.kind === "ums" ? undefined : ""}>
+        <div className="score-facts" data-none={!done || fact || better || view.ums ? undefined : ""}>
           {!done ? <p className="tip rise" style={{ textWrap: "balance", "--i": 4 } as CSSProperties}>Once more, for the ums.</p> : (
             <div className={comes(factsIn, "rise")} style={{ visibility: factsIn ? undefined : "hidden" }}>
-              {view.ums || big.kind === "ums" ? <Counted ums={ums} n={view.ums?.n ?? (big.kind === "ums" ? big.value : 0)} which={view.ums?.which ?? null} plays={take.playable && clips.length > 0} /> : null}
-              {view.fact ? <One fact={view.fact} /> : null}
+              {view.ums ? <Counted ums={ums} {...view.ums} plays={take.playable && clips.length > 0} /> : null}
+              {better ? <Got better={better} /> : fact ? <One fact={fact} /> : null}
             </div>
           )}
         </div>
@@ -228,15 +247,17 @@ export function Score({ view, bars, places, quiets, clips, take, ums, said, gold
   );
 }
 
-/** How many ums, on the key that plays every one of them, and which they were beside it. While they go by it says how many have. */
-function Counted({ ums, n, which, plays }: { ums: Ums; n: number; /** null where the page has said so in big letters already */ which: string | null; plays: boolean }) {
-  if (!n) return which === null ? null : <p className="score-fact"><span>Not one um</span><small>I listened hard</small></p>;
-  const on = ums.run !== null;
+/** How many ums, on the key that plays every one of them, and beside it which they were, and the restarts, which the stars count as well. */
+function Counted({ ums, n, which, restarts, plays }: { ums: Ums; plays: boolean } & NonNullable<ScoreView["ums"]>) {
+  const again = restarts ? <span className="score-again">{restarts}</span> : null;
+  if (!n) return <p className="score-fact"><span>Not one um</span><small>{again ?? "I listened hard"}</small></p>;
   return (
     <div className="score-ums">
-      {plays ? <Key tone="plain" size="s" className="ums-key" data-on={on ? "" : undefined} aria-pressed={on} aria-label={on ? "Stop" : n === 1 ? "Hear it" : `Hear all ${n}, one after another`} onClick={ums.all}><PlayMark on={on} size={11} /><b className="figures-fixed" style={{ minWidth: `${String(n).length}ch` }}>{ums.run ?? n}</b></Key> : <b className="ums-count">{n}</b>}
-      <p>{which ?? (n === 1 ? "Hear it" : "Hear them")}</p>
+      {plays ? <UmsKey ums={ums} n={n} /> : <b className="ums-count">{n}</b>}
+      <p>{which}{again ? <Fragment>, {again}</Fragment> : null}</p>
     </div>
   );
 }
 const One = ({ fact }: { fact: Fact }) => <p className="score-fact"><span><b style={{ color: INK[fact.ink] }}>{fact.value}</b> {fact.label}</span><small>{fact.means}</small></p>;
+/** The one thing on the page that is praise, so it is only ever something that went up in this one. */
+const Got = ({ better }: { better: NonNullable<ScoreView["better"]> }) => <p className="score-fact" data-better=""><span>{better.title}</span><small>{better.line}</small></p>;

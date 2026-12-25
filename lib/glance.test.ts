@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { PAINS } from "@/content/portfolio";
 import type { TraitId } from "@/content/traits";
-import { baselineTake, clock, firstAnswers, glanceTrait, KEPT_LINE, lessonTakes, practiceCount, presenceLine, type PracticeTake } from "./glance";
-import { threeCounts } from "./groove-note";
+import { baselineTake, clock, firstAnswers, glanceTrait, KEPT_LINE, lessonTakes, practiceCount, type PracticeTake } from "./glance";
+import { lessonCounts } from "./groove-note";
 import type { RepMetrics } from "./metrics";
 import { heldPauseMarks } from "./pause-mark";
 
@@ -44,18 +44,12 @@ describe("the first one", () => {
   });
 });
 
-it("says what the camera made of it, and up only when it is", () => {
-  expect(presenceLine({ score: 720, previous: 680 })).toBe("Your Presence was 720, up 40");
-  expect(presenceLine({ score: 640, previous: 680 })).toBe("Your Presence was 640");
-  expect(presenceLine({ score: 640, previous: null })).toBe("Your Presence was 640");
-});
-
 describe("a lesson's three", () => {
   const row = (n: number, fillers: number, pauses: unknown[] = [], wpm = 140, index: number | null = 650) => ({
     lesson_id: `lesson:the-cold-open:${n}`, filler_count: fillers, pauses: pauses as RepMetrics["pauses"], wpm, ethos_index: index,
   });
   const current: PracticeTake = { fillers: 3, pauses: PAUSES, wpm: 145, index: 689 };
-  const counts = (trait: TraitId, takes: PracticeTake[]) => threeCounts(trait, takes.map((t) => practiceCount(trait, t)));
+  const counts = (trait: TraitId, takes: PracticeTake[]) => lessonCounts(trait, takes.map((t) => practiceCount(trait, t)))?.says ?? null;
 
   it("is the newest recording of each, and this one off the screen", () => {
     const takes = lessonTakes({ lessonId: "the-cold-open", of: 3, practice: 3, current, rows: [row(1, 6), row(1, 4), row(2, 4), row(3, 9)] })!;

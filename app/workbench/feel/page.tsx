@@ -10,6 +10,8 @@
  *   /workbench/feel?part=swap                a topic, the swap key, and Back
  *   /workbench/feel?part=record              two records under a finger: the one that is Today's key, and a picture of one that plays
  *   /workbench/feel?part=player              everything a Player can be given: with words, slow to come, failing, a second, ninety; &of=ways for his own voice
+ *   /workbench/feel?part=paper               every key and card that is paper: up, down, chosen, shut and working; &of=small for the small ones; &ground=royal or room for a coloured ground
+ *   /workbench/feel?part=sheet               a sheet with everything in it a finger can meet, longer than any phone (scripts/check-sheet-touch.mjs), and one over it
  */
 
 import { useSearchParams } from "next/navigation";
@@ -19,7 +21,8 @@ import { Choices, type Option } from "@/components/press/Choices";
 import { Flow, FlowBar, FlowBody, Foot } from "@/components/press/Flow";
 import { Key } from "@/components/press/Key";
 import { Pair } from "@/components/press/Pair";
-import { HearIt, PauseChip, Player, UmChip, useRecording, useSaying } from "@/components/press/Player";
+import { PictureKey } from "@/components/press/PictureKey";
+import { HearIt, PauseChip, Player, RestartChip, UmChip, useRecording, useSaying } from "@/components/press/Player";
 import { SwapKey } from "@/components/press/SwapKey";
 import { Walk } from "@/components/press/Walk";
 import { Disc } from "@/components/record/Disc";
@@ -27,6 +30,8 @@ import { Three } from "@/components/record/Three";
 import { useTurn } from "@/components/record/use-turn";
 import { grooveOf } from "@/lib/record";
 import { Reel, useReel } from "@/components/Reel";
+import { Segmented } from "@/components/ui/Segmented";
+import { SheetPage } from "@/components/ui/SheetPage";
 import { AGE_BANDS, GOALS, LEVELS, PAINS } from "@/content/portfolio";
 import { TRAIT } from "@/content/traits";
 import type { PlayedWord } from "@/lib/player-line";
@@ -171,6 +176,62 @@ function Records() {
   );
 }
 
+const COVER = <svg viewBox="0 0 84 84"><path d="M20 84V16h22v68Z" fill="#F7C98B" /><path d="M42 84V16h26v68Z" fill="#2F6B61" /><circle cx="48" cy="52" r="3" fill="#FFB800" /></svg>;
+function Paper({ of }: { of: string }) {
+  const [on, setOn] = useState("b"), [seg, setSeg] = useState("one"), [many, setMany] = useState<string[]>(["1"]);
+  const sound = useRecording("/nothing-here.webm", 6);
+  if (of === "small") return (
+    <main className="flex flex-col gap-6 px-4 pb-16 pt-6">
+      <div className="flex items-center gap-3"><Key tone="plain" size="s">Hear it</Key><Key tone="plain" size="s" data-lit="">Hear it</Key><Key tone="plain" size="s" disabled>Hear it</Key><Key tone="plain" size="s" busy>Hear it</Key></div>
+      <div className="flex items-center gap-3"><SwapKey label="Another" /><SwapKey label="Another" disabled /><Key tone="plain" size="s" danger>Delete</Key></div>
+      <Player sound={sound} title="You, at 0:31" ums={[1.1]} />
+      <Segmented label="One of two" options={[{ value: "one", label: "Recordings" }, { value: "two", label: "Games" }]} value={seg} onChange={setSeg} />
+      <Segmented label="One of three" size="lg" options={[{ value: "one", label: "Light" }, { value: "two", label: "Dark" }, { value: "three", label: "Like my phone", disabled: true }]} value={seg} onChange={setSeg} />
+      <p className="text-read">I went home,<UmChip>um</UmChip> and slept.<PauseChip len={1.4} /> Then<RestartChip>then I got up</RestartChip> and did it all again, and<RestartChip lit>and nobody asked me anything at all, not one of them,</RestartChip> so that was that.</p>
+      <div className="grid gap-2"><Key tone="plain">Add a photo</Key><Key tone="plain" danger>Delete this recording</Key><Key tone="plain" disabled>Read and agree</Key><Key>Continue</Key></div>
+    </main>
+  );
+  return (
+    <main className="flex flex-col gap-3 px-4 pb-16 pt-6">
+      <PictureKey cover="#1F4A44" picture={COVER} title="Interrupted" line="I cut in. Hold your nerve" fact="Level 1" href="/rep?game=qa" />
+      <PictureKey cover="#6E2518" picture={COVER} title="Hostile Q&A" line="Pick a side. I attack it" href="/hostile" />
+      <PictureKey cover="#465166" picture={COVER} title="Interview" line="Finish while the clock is green" fact="Level 1" busy />
+      <PictureKey cover="#1E2A52" picture={COVER} title="Speed rush" line="Opens on Sunday" fact="Level 1" shut />
+      <PictureKey art={art.pen} title="Sell me this pen" line="He says no to everybody" onClick={() => {}} />
+      <Choices label="One" options={[{ id: "a", label: "Talk without the ums", art: art.um }, { id: "b", label: "Hold a room when I present", note: "Four days of it to begin with", art: art.stage }, { id: "c", label: "Speak up at work", note: "Opens tomorrow", art: art.feet, off: true }]} value={[on]} onPick={setOn} />
+      <Choices multi label="Many" options={[{ id: "1", label: "I say um a lot" }, { id: "2", label: "I talk too fast" }]} value={many} onPick={(id) => setMany((v) => (v.includes(id) ? v.filter((x) => x !== id) : [...v, id]))} />
+      <Pair label="Which" a="The first" b="The second" chosen={null} onChoose={() => {}} />
+      <Pair label="Which" a="The first" b="The second" chosen="a" onChoose={() => {}} />
+      <Key wants="Pick one" disabled>Continue</Key>
+    </main>
+  );
+}
+
+/** A long sheet: words to read, a line a finger goes along sideways, rows to press, somewhere to type, and two keys at its foot. `pressed` says the last thing that heard a press. */
+function Sheets() {
+  const [up, setUp] = useState(0), [pressed, setPressed] = useState(""), [url, setUrl] = useState<string | null>(null);
+  useEffect(() => setUrl(hum(SAID.words, SAID.seconds)), []);
+  const sound = useRecording(url, SAID.seconds);
+  return (
+    <main className="px-4 pt-6">
+      <Key onClick={() => { setPressed(""); setUp(1); }} data-bench="open">Open it</Key>
+      <p className="mt-4 text-body" data-bench="pressed">{pressed}</p>
+      {up ? (
+        <SheetPage id="long" label="A long one" title="What made 746" look="bench" onClose={() => setUp(0)} foot={<><Key data-bench="key" onClick={() => setPressed("key")}>Continue</Key><Key tone="quiet" data-bench="quiet" onClick={() => setPressed("quiet")}>Later</Key></>}>
+          <div>
+            <p className="text-body" data-bench="words">Everything a finger can meet on a sheet is on this one, and there is more of it than fits on any phone, so it can be scrolled a long way down and pulled back up again.</p>
+            <div className="mt-4"><Player sound={sound} title="You, at 0:31" words={SAID.words} /></div>
+            <div className="mt-4">{Array.from({ length: 14 }, (_, i) => <button key={i} type="button" className="go-row" data-bench={`row-${i + 1}`} onClick={() => setPressed(`row-${i + 1}`)}>Row {i + 1}<span className="aside">Okay</span></button>)}</div>
+            <input className="field mt-4" data-bench="field" placeholder="Your code" />
+            <Key tone="plain" className="mt-4" data-bench="more" onClick={() => setUp(2)}>One over it</Key>
+          </div>
+        </SheetPage>
+      ) : null}
+      {up === 2 ? <SheetPage id="small" label="A small one" title="habits" onClose={() => setUp(1)}><p className="pb-4 text-body">It’s already the precise word.</p></SheetPage> : null}
+    </main>
+  );
+}
+
 function Bench() {
   const q = useSearchParams();
   const part = q.get("part") ?? "choices";
@@ -179,6 +240,8 @@ function Bench() {
   if (part === "swap") return <Swap />;
   if (part === "record") return <Records />;
   if (part === "player") return <Heard of={q.get("of") ?? ""} />;
+  if (part === "sheet") return <Sheets />;
+  if (part === "paper") { const ground = q.get("ground"); return <div className={ground === "royal" ? "royal" : ""} {...(ground === "room" ? { "data-room": "", "data-dark": "" } : {})} style={{ background: ground === "room" ? "#163732" : "var(--ground)", color: "var(--ink)", minHeight: "100dvh" }}><Paper of={q.get("of") ?? ""} /></div>; }
   return <p className="p-4 text-body">Nothing called “{part}”</p>;
 }
 

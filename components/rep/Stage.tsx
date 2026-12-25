@@ -21,7 +21,6 @@ import { Demos, type DemosHandle, type DemosPose } from "@/components/demos/Demo
 import { Goes } from "@/components/hostile/moves";
 import { boxOf, type Box } from "@/components/press/carry";
 import { Line, SLOTS } from "@/components/press/Line";
-import { GameSet, type StageSet } from "@/components/rep/sets";
 import { clock } from "@/lib/rep-screen";
 
 /** Where he is on it: in the middle, at its right end, where the clock is (their own picture has his place), or not here at all. */
@@ -42,7 +41,7 @@ function along(el: HTMLElement, from: Box, ms: number, frames: Keyframe[]) {
   (el.firstElementChild as HTMLElement | null)?.animate(frames, { duration: ms, easing: "ease-in-out" });
 }
 /** Three steps, leaning into them, with his weight in the first of them and in the last. */
-const STEPS: Keyframe[] = [
+export const STEPS: Keyframe[] = [
   { transform: "none" },
   { transform: "scale(1.05, 0.93)", offset: 0.1 },
   { transform: "translateY(-7%) rotate(6deg) scale(0.98, 1.03)", offset: 0.28 },
@@ -60,7 +59,7 @@ const moves = (at: string) => (el: HTMLElement, from: Box, was: string) => (was.
 /** The line, where the room it is in has changed: it goes there under his feet. */
 const goesToo = (el: HTMLElement, from: Box) => { const to = boxOf(el); if (to.height) el.animate([{ transformOrigin: "0 0", transform: `translateY(${from.top - to.top}px) scaleY(${from.height / to.height})` }, { transformOrigin: "0 0", transform: "none" }], { duration: POP_MS, easing: GOES }); };
 
-export function Stage({ at, big = false, pose, talking = false, him, line, live = false, seconds, end, goal = null, mark = null, late = false, cuts = [], self, selfShown = false, says = null, short = false, said, lift, comes, room = "", className = "", ref, set, children }: {
+export function Stage({ at, big = false, pose, talking = false, him, line, live = false, seconds, end, goal = null, mark = null, late = false, cuts = [], self, selfShown = false, says = null, short = false, said, lift, room = "", bare = false, think = null, className = "", ref, children }: {
   at: OnLine;
   /** he has something to say, and is as big as he was before they began */
   big?: boolean;
@@ -91,14 +90,14 @@ export function Stage({ at, big = false, pose, talking = false, him, line, live 
   said?: { bars: readonly number[]; to: number; gold?: number; label: string };
   /** how much stands up under his feet, 0 to 1, where a player has the line's place (`children`) */
   lift?: number;
-  /** something else stood here until now: how many steps after it how long there is comes */
-  comes?: number;
+  /** nobody is talking yet and the mic is off: they have asked for half a minute first. How much of it is left, in seconds, on the clock and in the dots; with none left there is no clock, because one that stands at nothing looks as if it were waiting for them. */
+  think?: { left: number; of: number } | null;
   /** which room the stage is in, where it has more than one: when that changes the line goes there, and he goes with it */
   room?: string;
+  /** the line is in a room of its own (components/rep/Room.tsx), with its own clock and its own Demos: here there is only the line, and them if the camera is on */
+  bare?: boolean;
   className?: string;
   ref?: Ref<HTMLDivElement>;
-  /** the room a game is played in, behind all of it (components/rep/sets) */
-  set?: StageSet;
   /** in the line's place, or over it */
   children?: ReactNode;
 }) {
@@ -106,20 +105,21 @@ export function Stage({ at, big = false, pose, talking = false, him, line, live 
   const here = at === "off" ? null : at;
   /* he goes down behind the line again before he is gone from it */
   const last = useLast(here, 180);
-  const place = here ?? last;
+  const place = bare ? null : here ?? last;
   return (
-    <div ref={ref} className={`minute stage ${className}`} data-set={set?.game} data-stage="" data-gap-stage="" data-at={place ?? "off"} data-big={big ? "" : undefined} data-on={live ? "" : undefined} data-self={selfShown ? "" : undefined} data-plays={lift === undefined ? undefined : ""}>
-      {set ? <GameSet {...set} /> : null}
-      {live ? <p className="clock" data-clock="" data-on="" data-there={there ? "" : undefined} data-late={late ? "" : undefined} data-away={at === "clock" ? "" : undefined} role="timer">{clock(seconds)}</p> : null}
+    <div ref={ref} className={`minute stage ${className}`} data-bare={bare ? "" : undefined} data-stage="" data-gap-stage="" data-at={place ?? "off"} data-big={big ? "" : undefined} data-on={live ? "" : undefined} data-self={selfShown ? "" : undefined} data-plays={lift === undefined ? undefined : ""} data-thinks={think ? "" : undefined}>
+      {/* in a room the clock is something that stands in it, and this one is only heard */}
+      {live ? <p key="live" className={bare ? "sr-only" : "clock"} data-clock="" data-on="" data-there={there ? "" : undefined} data-late={late ? "" : undefined} data-away={at === "clock" ? "" : undefined} role="timer">{clock(seconds)}</p>
+        : think?.left ? <p key="think" className="clock" data-on="" role="timer" aria-label={`${think.left} seconds to think`}>{clock(think.left)}</p> : null}
       {children && !said ? children : (
         <Goes at={room} className="stage-line" how={goesToo}>
-          {said ? <Line key="said" ref={line} bars={said.bars} to={said.to} gold={said.gold} label={said.label} height="100%" /> : <Line key="line" ref={line} bars={[]} to={0} live={live} mark={mark && end > 0 ? mark / end : undefined} height="100%" />}
+          {said ? <Line key="said" ref={line} bars={said.bars} to={said.to} gold={said.gold} label={said.label} height="100%" /> : <Line key="line" ref={line} bars={[]} to={think ? Math.ceil((think.left / think.of) * SLOTS) : 0} live={live} mark={mark && end > 0 ? mark / end : undefined} height="100%" />}
           {cuts.map((t) => <Print key={t} at={t / Math.max(1, end)} />)}
           {said ? children : null}
         </Goes>
       )}
-      {short ? null : (
-        <div className={`ends stage-ends ${comes === undefined ? "" : "rise"}`} aria-hidden="true" style={{ "--i": comes } as CSSProperties}>
+      {short || bare || think ? null : (
+        <div className="ends stage-ends" aria-hidden="true">
           {mark && mark < end ? <span style={{ left: `${(mark / end) * 100}%` }}>{clock(mark)}</span> : null}
           {there ? <span style={{ left: `${(goal / Math.max(goal, end)) * 100}%`, translate: "-100%" }}>{clock(goal)}</span> : <span style={{ right: 0 }}>{clock(end)}</span>}
         </div>

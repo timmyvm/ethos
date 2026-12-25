@@ -2,7 +2,8 @@
 
 /**
  * What he heard, one thing of it. What to do next time is the title, as tomorrow's recorder will say
- * it, and under it they can hear why: themselves, and then the same few seconds without the um. He
+ * it, and under it they can hear why: themselves, and then the same few seconds without the um. The two
+ * of them can be sent to a friend, where the phone has a sheet for that (./use-without.ts). He
  * stands on the key and listens too. Nothing plays by itself.
  *
  * Where there was nothing to do about it that is the page, and he is as tall as it is. And where they
@@ -12,7 +13,7 @@
  * the app's own `Player` (components/press/Player.tsx).
  */
 
-import { useEffect, useMemo, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Demos, type DemosHandle } from "@/components/demos/Demos";
 import { Foot, Go } from "@/components/press/Flow";
 import { Key } from "@/components/press/Key";
@@ -25,7 +26,8 @@ import { QUIET_S, type Stretch } from "@/lib/result-cut";
 import type { SaidPiece } from "@/lib/said";
 import { playSound } from "@/lib/sound";
 import { curly } from "@/lib/typeset";
-import type { Without } from "./use-without";
+import { sendFile } from "./send-it";
+import { sendsSound, type Without } from "./use-without";
 
 /** When their better words are up: he is, too. */
 const PROOF_MS = 320;
@@ -116,10 +118,13 @@ function Sounds({ part, other, take, pieces, fillers, pauses, without, onHeard }
   const was = useRef(false);
   useEffect(() => { if (was.current && !then.on && !then.failed && then.at() < 0.01) onHeard(); was.current = then.on; }, [then, onHeard]);
   const long = Math.max(first.seconds, second?.seconds ?? 0);
+  /* it has its place from the start, and waits there with its three dots if the file is still being made */
+  const [sends] = useState(sendsSound);
   return (
     <div className="heard-sounds">
       <Player sound={mine} title={youAt(part)} words={first.words} ums={first.ums} quiets={first.quiets} over={long} />
       {other && second ? <Player sound={then} title={other} words={second.words} ums={second.ums} quiets={second.quiets} over={long} /> : null}
+      {sends && other && second ? <Key tone="plain" size="s" className="heard-send" busy={!without.both} data-send-both="" onClick={() => { if (without.both) sendFile(without.both); }}>Send both</Key> : null}
     </div>
   );
 }

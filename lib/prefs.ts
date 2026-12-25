@@ -73,6 +73,20 @@ export interface Prefs {
    * ledger proves you bought it).
    */
   pose: string | null;
+  /** What Demos has on, on this phone, or null where nothing was ever bought for him. */
+  worn: WornHere | null;
+  /** Whether the server has prices for what he can wear, as it last said (lib/shop.ts `ASK_FOR`): the Shop opens on the right number of things. Null until it has been asked. */
+  wearSold: boolean | null;
+}
+
+/** What he has on (components/demos/wear/worn.ts). A picture and no more, so it is kept here and never sent. */
+export interface WornHere {
+  /** a mark of whose it is, and not who: anybody else on this phone has nothing on him until their own ledger is read */
+  of: string;
+  /** what the coin ledger last proved was theirs, by Shop id, first bought first */
+  has: string[];
+  /** what they put on for a place, or null where they took it off. A place that is not here has the last one bought for it. */
+  put: Record<string, string | null>;
 }
 
 export const DEFAULT_PREFS: Prefs = {
@@ -96,6 +110,8 @@ export const DEFAULT_PREFS: Prefs = {
   liteGraphics: null,
   theme: "system",
   pose: null,
+  worn: null,
+  wearSold: null,
 };
 
 const KEY = "ethos.prefs";

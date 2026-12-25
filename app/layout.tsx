@@ -15,6 +15,7 @@ import { ServiceWorker } from "@/components/ServiceWorker";
 import { ThemeSync } from "@/components/Theme";
 // From a plain module, never a "use client" one: see lib/theme-boot.ts.
 import { themeBootScript } from "@/lib/theme-boot";
+import { wornBootScript } from "@/components/demos/wear/boot";
 import { textSizeBootScript, VIEWPORT_PLAIN } from "@/lib/text-size";
 import { graphicsBootScript } from "@/lib/graphics";
 import { googleTakenBootScript } from "@/lib/google-taken";
@@ -123,6 +124,8 @@ export default function RootLayout({
         </noscript>
         {/* Before paint, or a dark-mode user gets a white flash. */}
         <script dangerouslySetInnerHTML={{ __html: themeBootScript }} />
+        {/* And what they bought Demos to wear, which the server cannot know. */}
+        <script dangerouslySetInnerHTML={{ __html: wornBootScript }} />
         {/* After the theme's: lite graphics (#412), from the first paint
             of the page a crash reloads. */}
         <script dangerouslySetInnerHTML={{ __html: graphicsBootScript }} />

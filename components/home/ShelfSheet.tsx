@@ -55,7 +55,7 @@ export function ShelfSheet({ golds, recordings, now, rows, onClose }: { golds: r
       <div className="today-shelf" data-n={Math.min(3, golds.length)}>
         {golds.map((g, i) => (
           <figure key={g.ids[0]} data-reading={!drawn[i] && !failed ? "" : undefined}>
-            <Gold grooves={drawn[i] ?? []}><text x="200" y="226" textAnchor="middle" fill="#fff">{i + 1}</text></Gold>
+            <Gold grooves={drawn[i] ?? []}><text x="200" y="226" textAnchor="middle" fill="var(--paper-ink)">{i + 1}</text></Gold>
             <figcaption><span className="sr-only">Record {i + 1}, </span>{whenOf(g.from, g.to, now)}</figcaption>
           </figure>
         ))}

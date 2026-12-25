@@ -13,7 +13,7 @@ export function Mini({ size = 40, rings, lit }: { size?: number; rings: number; 
     <svg viewBox="0 0 44 44" width={size} height={size} fill="none" style={{ flex: "none", display: "block" }} aria-hidden="true">
       <circle cx="22" cy="22" r="21.6" fill="#2a2523" />
       {Array.from({ length: rings }, (_, i) => <circle key={i} cx="22" cy="22" r={first - i * step} stroke={lit(i) ? "var(--cut)" : "#4b433f"} strokeWidth={lit(i) ? wide : wide / 2.2} />)}
-      <circle cx="22" cy="22" r="5.5" fill="#f5600a" />
+      <circle cx="22" cy="22" r="5.5" fill="var(--paper)" />
     </svg>
   );
 }

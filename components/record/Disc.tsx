@@ -86,7 +86,7 @@ export const Gold = ({ grooves, children }: { grooves: readonly Groove[]; childr
     <circle cx="200" cy="200" r="198" fill="#DD9600" />
     <Leaf grooves={grooves} />
     <Shine />
-    <circle cx="200" cy="200" r="60" fill="#f5600a" />{children}
+    <circle cx="200" cy="200" r="60" fill="var(--paper)" />{children}
   </svg>
 );
 

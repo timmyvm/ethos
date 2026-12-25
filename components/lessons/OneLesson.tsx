@@ -137,7 +137,7 @@ const Head = ({ lesson, name, all, from }: { lesson: Lesson; name: string; all: 
 function Practice({ n, href, done, now, children }: { n: number; href: string | null; done: boolean; now: boolean; children: ReactNode }) {
   const inside = (
     <>
-      <span style={{ "--cut": done ? undefined : now ? "var(--go)" : "#a8a29d" } as CSSProperties}><Mini rings={3} lit={(ring) => ring === n - 1} /></span>
+      <span style={{ "--cut": done ? undefined : now ? "#f3dcc3" : "#a8a29d" } as CSSProperties}><Mini rings={3} lit={(ring) => ring === n - 1} /></span>
       <span className="min-w-0 flex-1"><span className="sr-only">Practice {n}{done ? ", done" : now ? ", next" : ""}: </span>{children}</span>
       {done ? <span className="lesson-tick" aria-hidden="true"><Tick size={17} /></span> : now ? <span className="aside" data-his="" aria-hidden="true">next</span> : null}
     </>

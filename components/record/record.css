@@ -14,8 +14,10 @@
 .rc-disc[data-down], .rc-disc[data-low], .rc-disc[data-still] { transform: translateY(var(--depth)); box-shadow: 0 0 0 var(--go-lip); transition: none; }
 /* they are going on to put their name on it, so what it lies in goes and it does not (components/press/carry.ts) */
 .flow[data-going="record"] .rc-disc { background-color: transparent; transition: background-color 170ms ease-out; }
-/* a picture of one: nothing happens on it, so it has no lip. It is the key, still down, until they are home. */
-.rc-disc[data-still] { cursor: default; }
+/* a picture of one: nothing happens on it, so it has no lip and none of the orange. It is the key, still down and not lit, until they are home: then its label turns over and the orange comes up round it (app/globals.css, data-crossing="on"). */
+.rc-disc[data-still] { cursor: default; background: var(--edge); color: var(--paper-ink); }
+.rc-disc[data-still] .rc-paper { background: var(--paper); }
+.rc-disc[data-still] .rc-paper::after { border-color: rgb(58 54 51 / 0.16); }
 .rc-disc[data-ready] { transition: transform var(--ready-ms) var(--ready), box-shadow var(--ready-ms) var(--ready); }
 /* not read yet: the shape of it, in the ground's grey and breathing, and already down. It comes up in its colours. */
 .rc[data-reading] .rc-disc { background: var(--off); cursor: default; }
@@ -62,8 +64,8 @@
 /* On the page it is the line from the score, pink ums and all. On the vinyl the ums turn white first, while the rest is still that line, so nobody takes the colour for them. It gets its colour, which is the skill it was for, as it lands. */
 .rc-talk { stroke: var(--hue); transition: stroke 260ms; }
 .rc-ums { stroke: #fff; transition: stroke 260ms; }
-.rc[data-phase="flat"] .rc-talk { stroke: var(--go-edge); }
-.rc[data-phase="curl"] .rc-talk, .rc[data-phase="turn"] .rc-talk { stroke: #ffb58c; }
+.rc[data-phase="flat"] .rc-talk { stroke: var(--voice-2); }
+.rc[data-phase="curl"] .rc-talk, .rc[data-phase="turn"] .rc-talk { stroke: var(--cut-cream); }
 .rc[data-phase="flat"] .rc-ums { stroke: var(--pink); }
 .rc-new[data-on] { animation: rc-on 420ms linear; transform-origin: 50% 50%; }
 .rc-new[data-on] .rc-talk { animation: rc-white 420ms linear; }

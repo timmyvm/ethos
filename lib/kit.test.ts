@@ -91,12 +91,20 @@ describe("the colours", () => {
   it("there is one orange, and it is a fill: the words on every other button are the page's own", () => {
     expect(blockOf('  .key[data-tone="plain"] {')).toContain("--on: var(--ink);");
     expect(blockOf('  .key[data-tone="quiet"] {')).toContain("--on: var(--ink-2);");
-    for (const chosen of ['  .choice[aria-checked="true"], ', '  .segmented-option[aria-checked="true"] {', "  .key[data-worn] {"]) {
-      expect(blockOf(chosen), chosen).toMatch(/var\(--go\)/);
-      expect(blockOf(chosen), chosen).not.toMatch(/(--word|--on|[^-]color): var\(--go/);
-    }
     expect(css).not.toMatch(/--go-ink/);
     for (const f of [...SHEETS, ...SCREENS]) expect(code(f), f).not.toMatch(/go-ink/);
+  });
+  /* "Orange only means 'press me'. Then the big orange 662 on the Log and its bars aren't following that rule." (Timothy, 25 Dec) */
+  it("orange means press me, and nothing else wears it: not a number, a bar, what is chosen, or where they are", () => {
+    for (const chosen of ['  .choice[aria-checked="true"], ', '  .segmented-option[aria-checked="true"] {', "  .key[data-worn] {", "  .switch[data-on] {", "  .line > i[data-up] {", "  .tabs > i::before {", "  .huge {"]) expect(blockOf(chosen), chosen).not.toMatch(/var\(--go/);
+    /* what is left of it in the stylesheets: keys, Record, the record, the line under words that are pressed, where the keyboard is, the moves those make, and the splash, which is the icon opening */
+    const PRESSED = /\.key\b|\.rec\b|\.rc-(disc|paper)|\.text-link|focus-visible|focus-within|\.splash|\.last-key|\.way-hear|\.royal|@keyframes|--color-go|^\s*--go/;
+    for (const f of SHEETS) for (const m of strip(readFileSync(path.join(ROOT, f), "utf8")).matchAll(/([^{}]*)\{([^{}]*var\(--go(?:-tint|-edge|-lip)?\)[^{}]*)\}/g)) {
+      const at = m[1].trim().split("\n").pop() ?? "";
+      if (/^(\d|from|to|@theme|:root)/.test(at) && !/data-/.test(at)) continue;
+      expect(at, `${f}: ${at}`).toMatch(PRESSED);
+    }
+    for (const f of SCREENS) expect(code(f), f).not.toMatch(/\b(text|bg|border)-go\b/);
   });
   it("the orange key's word is never smaller than that allows", () => {
     expect(blockOf("  .key {")).toMatch(/font: 800 19px\/24px/);

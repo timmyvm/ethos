@@ -11,11 +11,15 @@
  * A name is the start of a state's name below ("boss" is all of the boss's). For one
  * screen use scripts/peek.mjs; this reaches what it can't: a week already taken, every
  * round spent, what the server says to an upload. The camera check needs the model that
- * reads a body, which comes from outside, so here it stops at a camera that won't open.
+ * reads a body, which comes from outside: LOOK_POSE_MODEL=<dir with pose_landmarker_lite.task>
+ * (scripts/fetch-pose-assets.mjs has its address). Without it, it stops at a camera that
+ * won't open. Nobody stands in front of a fake camera, so what the four takes came to is
+ * put there by hand.
  *
  * It exits 1 when a state could not be reached, a page threw, or a topic does not fit.
  */
-import { mkdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 
 const argv = process.argv.slice(2);
 const flag = (name, fallback) => { const i = argv.indexOf(`--${name}`); return i < 0 ? fallback : argv.splice(i, 2)[1]; };
@@ -63,6 +67,21 @@ const foot = async (page) => { await page.evaluate(() => window.scrollTo(0, docu
 const hold = async (page, selector) => { const b = await page.locator(selector).first().boundingBox(); await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); };
 const lobby = see("Start reading");
 const camera = async (page, n) => { await page.waitForFunction(() => Object.keys(document.querySelector("main .key") ?? {}).some((k) => k.startsWith("__reactProps"))); await sleep(900); for (const key of ["Let’s go", "They’re there", "It’s propped"].slice(0, n)) await press(page, key); };
+/** the model that reads a body, and the engine it runs on, from this machine */
+const MODEL = process.env.LOOK_POSE_MODEL; const POSE = !!MODEL && existsSync(join(MODEL, "pose_landmarker_lite.task"));
+const WASM = new URL("../node_modules/@mediapipe/tasks-vision/wasm/", import.meta.url).pathname;
+const reads = (context) => context.route("**/pose/**", (r) => { const f = new URL(r.request().url()).pathname.split("/").pop(); const p = f.endsWith(".task") ? join(MODEL, f) : join(WASM, f); return existsSync(p) ? r.fulfill({ body: readFileSync(p), contentType: f.endsWith(".js") ? "text/javascript" : f.endsWith(".wasm") ? "application/wasm" : "application/octet-stream" }) : r.fulfill({ status: 404, body: "" }); });
+const filmed = async (p) => { await camera(p, 3); await press(p, "Start the camera"); await p.locator("text=I’m in it").waitFor({ timeout: 60_000 }); await sleep(600); };
+/** four takes made, which takes a body: the page's own state, set through React's */
+const measured = (p) => p.evaluate(() => {
+  const of = (gestureRate, postureDrift, headStability, eyeLinePct, headLift, neckGap, presenceScore) => ({ metrics: { gestureRate, postureDrift, headStability, eyeLinePct, headLift, neckGap, presenceScore }, usableFrames: 118, scorable: true });
+  const takes = [["composed", of(21, 0.018, 0.021, 88, 1.42, 0.46, 82)], ["slouch", of(9, 0.061, 0.055, 71, 1.18, 0.29, 47)], ["look-away", of(12, 0.024, 0.038, 9, 1.37, 0.43, 41)], ["hands-hidden", of(0, 0.02, 0.024, 84, 1.4, 0.45, 58)]].map(([label, result]) => ({ label, result, frames: [] }));
+  const main = document.querySelector("main"); let at = main[Object.keys(main).find((k) => k.startsWith("__reactFiber"))];
+  while (at && at.type?.name !== "CalibratePage" && !(at.memoizedState?.queue && at.memoizedState.memoizedState === 3)) at = at.return;
+  const hooks = []; for (let h = at.memoizedState; h; h = h.next) if (h.queue?.dispatch) hooks.push(h.queue.dispatch);
+  /* first, camera, take, left, done, in the order the page has them */
+  hooks[4](takes); hooks[2](null);
+});
 /** both of this week's spins gone: the week is the phone's own */
 const spentSpins = (context) => context.addInitScript(() => { const d = new Date(); const monday = new Date(d.getFullYear(), d.getMonth(), d.getDate() - ((d.getDay() + 6) % 7)); localStorage.setItem("ethos.boss.spins", JSON.stringify({ week: monday.toISOString().slice(0, 10), used: 2 })); });
 
@@ -70,6 +89,7 @@ const spentSpins = (context) => context.addInitScript(() => { const d = new Date
 const STATES = [
   ["games", "/games", { rows: [LAST], then: see("648 to beat") }],
   ["games-first", "/games", { then: see("rounds left") }],
+  ["games-premium", "/games", { rows: [LAST], plan: "code", played: true, then: see("Mastered") }],
   ["games-end", "/games", { then: async (p) => { await see("rounds left")(p); await foot(p); } }],
   ["games-pressed", "/games", { then: async (p) => { await see("rounds left")(p); await hold(p, ".boss-face"); }, settle: 0 }],
   ["games-waiting", "/games", { net: [["**/rest/v1/reps**", "slow"]], then: async (p) => { await awake(p); await press(p, "Demos cuts in"); } }],
@@ -117,13 +137,18 @@ const STATES = [
   ["camera-2", "/calibrate", { then: (p) => camera(p, 1) }],
   ["camera-3", "/calibrate", { then: (p) => camera(p, 2) }],
   ["camera-frame", "/calibrate", { then: (p) => camera(p, 3) }],
+  ["camera-on", "/calibrate", { pose: true, context: reads, then: filmed }],
+  ["camera-take", "/calibrate", { pose: true, context: reads, then: async (p) => { await filmed(p); await press(p, "I’m in it"); await see("Record 20 seconds")(p); } }],
+  ["camera-counting", "/calibrate", { pose: true, context: reads, then: async (p) => { await filmed(p); await press(p, "I’m in it"); await press(p, "Record 20 seconds"); await p.locator(".frame-left").waitFor(); await sleep(2200); }, settle: 0 }],
+  ["camera-warned", "/calibrate", { pose: true, context: reads, fast: true, then: async (p) => { await filmed(p); await press(p, "I’m in it"); await press(p, "Record 20 seconds"); await p.locator(".frame-note").waitFor(); } }],
+  ["camera-measured", "/calibrate", { pose: true, context: reads, then: async (p) => { await filmed(p); await measured(p); await see("What it measured")(p); } }],
   ["camera-refused", "/calibrate", { then: async (p) => { await camera(p, 3); await p.evaluate(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new Error("no")); }); await press(p, "Start the camera"); await see("didn’t open")(p); } }],
 ];
 
 const { chromium } = await playwright();
 const browser = await chromium.launch(LAUNCH);
 let bad = 0;
-const wanted = STATES.filter(([name]) => !argv.length || argv.some((a) => a !== "fit" && name.startsWith(a)));
+const wanted = STATES.filter(([name, , s]) => (!argv.length || argv.some((a) => a !== "fit" && name.startsWith(a))) && (!s.pose || POSE || console.log(`skip ${name}: no pose model (LOOK_POSE_MODEL)`)));
 for (const [w, h] of SIZES) for (const theme of THEMES) {
   const shots = [];
   for (const [name, path, state] of wanted) {
@@ -150,7 +175,7 @@ for (const [w, h] of SIZES) for (const theme of THEMES) {
     extraReps.length = 0;
   }
   Object.assign(gamesMode, { on: false, playedToday: false });
-  if (shots.length) { const out = `${DIR}games-${w}x${h}-${theme}.png`; await sheet(browser, shots, out); console.log(`${out}  (${shots.length} pictures)`); }
+  if (shots.length) { const out = `${DIR}all-${w}x${h}-${theme}.png`; await sheet(browser, shots, out); console.log(`${out}  (${shots.length} pictures)`); }
 }
 
 /* ---- every topic, in the title's own place and in its own size, and then where the reading and the recorder have it ---- */

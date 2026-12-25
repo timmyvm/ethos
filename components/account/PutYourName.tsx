@@ -105,7 +105,7 @@ function Label({ score, groove, name, onName, onSigned, onDone }: { score: numbe
     /* Later, it grows into the one on Today (components/press/carry.ts) */
     <div className="rise" data-carries="" style={{ position: "relative", flex: "none", width: "min(300px, 37cqh)", aspectRatio: "1", marginInline: "auto" }}>
       <RecordFace groove={groove} rise />
-      <div className="flex flex-col items-center justify-center" style={{ position: "absolute", inset: 0, color: "#fff" }}>
+      <div className="flex flex-col items-center justify-center" style={{ position: "absolute", inset: 0, color: "var(--paper-ink)" }}>
         {score !== null ? <b className="rise" style={{ font: "800 min(62px, 7.6cqh)/1 var(--font-lexend)", letterSpacing: "-0.005em", "--i": 2 } as CSSProperties}>{score}</b> : null}
         {/* the line is as wide as the label lets it be, and a finger anywhere near it is on it */}
         <label className="blank" data-signed={name ? "" : undefined}>

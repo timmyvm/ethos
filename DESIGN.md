@@ -13,7 +13,7 @@ Look at your screen on a phone before you call it done (section 9). If it looks 
 1. It acts or answers: a lip. A picture you press has one too.
 2. It cannot be pressed, for any reason (not yet, busy, spent, out of reach): the same thing, already down. Grey if it is not available, its own colour if it was just pressed (`data-held`), and its own colour with three dots if it is working. So becoming ready is seen as it coming up.
 3. Read, type or go: flat. An even 2px line, or none. A row in a list, a tab and a back arrow go somewhere, so they are flat and only dip.
-4. Selected is still up. It changes colour, never height.
+4. Selected is still up. It gets an ink line, never another height.
 5. A lip never sits inside a lip. If a card holds a key, the card is flat.
 
 So there is no shadow, blur, gradient, glass, glow or grain anywhere, and nothing is lifted that you cannot press.
@@ -35,7 +35,9 @@ All of it is in the top of `app/globals.css` and every name is a utility (`text-
 |---|---|
 | `ground`, `well`, `edge`, `off` | the page; one step of it for a field or a row under a finger; the one line; what is not there yet |
 | `ink`, `ink-2`, `ink-3` | words that matter; words that explain; shapes only, never a word |
-| `go` | **the one thing to press, and what is on. There is one orange, and it is a fill:** the main key, a switch that is on, the outline of what is chosen, a bar, a numeral as big as a heading. White words on it at 19 bold and nothing smaller. The words on any other button are never orange, and no darker orange stands in for it (Timothy, 24 Dec) |
+| `go` | **Press me, and nothing else** (Timothy, 25 Dec: "Orange only means 'press me'"). The one main key on a screen, Record, the record on Today, and the line under words you can press. It is a fill, with white words on it at 19 bold and nothing smaller. Cover a screen with your hand but for the orange, and what is left is what to press |
+| `voice`, `voice-2` | the page's ink: a bar somebody has said, a numeral as big as a heading, how far they are, where they are, what is chosen, a switch that is on. `voice-2` is the same at rest, behind what is being looked at. The words on every other button are ink too |
+| `paper` | a record's label when it is a picture of one. It turns over to orange when it can be pressed |
 | `good` | earned, up, held |
 | `gold` | stars, coins, stripes, a full record |
 | `bad` | the mic is live, wrong, gone. A key is red only to stop a recording or to delete what they asked to delete |
@@ -43,7 +45,7 @@ All of it is in the top of `app/globals.css` and every name is a utility (`text-
 | `pink`, `blue`, `amber`, `teal`, `violet` | the five skills: Fillers, Pausing, Restarts, Pace, Variety. Never decoration, and never the green of `good`: a skill's number is in its colour whether it is a good one or not |
 | `um` | an um in a line of text |
 
-Each comes in a set: the face, `-lip`, `-ink` for words, `-tint` for a pale fill, `-edge` for its line. A state is always `tint` + `edge` + `ink`. Orange has no `-ink`: what is chosen is `go-tint` with a `go` line, and its words stay the page's own. Colour never fills a card or a header for looks. Dark is the same names; check both.
+Each comes in a set: the face, `-lip`, `-ink` for words, `-tint` for a pale fill, `-edge` for its line. A state is always `tint` + `edge` + `ink`. Orange has none of them: what is chosen is `well` with an `ink` line, because it has been pressed already. Colour never fills a card or a header for looks. Dark is the same names; check both.
 
 ## 4. Words
 

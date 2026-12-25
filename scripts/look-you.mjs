@@ -17,7 +17,8 @@ import { mkdirSync, readFileSync } from "node:fs";
 const argv = process.argv.slice(2);
 const flag = (name, fallback) => { const i = argv.indexOf(`--${name}`); return i < 0 ? fallback : argv.splice(i, 2)[1]; };
 const DIR = flag("dir", process.env.PEEK_DIR ?? "/tmp/peek").replace(/\/?$/, "/");
-const OUT = flag("out", "you");
+/* not "you": that is a state of its own, and the sheet of them all was written over its picture */
+const OUT = flag("out", "sheet");
 const COLS = Number(flag("cols", 0));
 const SIZES = flag("size", "393x852").split(",").map((s) => s.split("x").map(Number));
 const THEMES = flag("theme", "light,dark").split(",");

@@ -121,7 +121,7 @@ export function Stripe({ moment, coins = null, onContinue }: { moment: StreakMom
       <div className="rise" style={{ paddingTop: coil ? 0 : "min(26px, 3cqh)", "--i": 2 } as CSSProperties}>
         {/* the real number from the start, for somebody who cannot see it turn over */}
         <h1 ref={head} tabIndex={-1} className="sr-only">{days} {days === 1 ? "day" : "days in a row"}. {plainLine(say)}{coins ? ` ${coins}.` : ""}{moment.freezeEarned ? ` ${FREEZE_CHIP}.` : ""}</h1>
-        <p aria-hidden="true" className="huge" style={{ "--big": coil ? "min(112px, 13.5cqh)" : digits > 1 ? "min(150px, 18cqh)" : "min(190px, 23cqh)", color: n ? "var(--go)" : "var(--ink-3)" } as CSSProperties}>{n ? <span key="now" className="land" style={{ display: "inline-block", transformOrigin: "20% 60%" }}>{days}</span> : now}</p>
+        <p aria-hidden="true" className="huge" style={{ "--big": coil ? "min(112px, 13.5cqh)" : digits > 1 ? "min(150px, 18cqh)" : "min(190px, 23cqh)", color: n ? "var(--ink)" : "var(--ink-3)" } as CSSProperties}>{n ? <span key="now" className="land" style={{ display: "inline-block", transformOrigin: "20% 60%" }}>{days}</span> : now}</p>
         {/* of the number that is up: yesterday's until it turns over */}
         <p aria-hidden="true" className="under" style={{ marginTop: 6 }}>{now === 0 ? "days" : now === 1 ? "day" : "days in a row"}</p>
         {/* from the fifth his tail is up beside the words, so they keep to their side of it */}

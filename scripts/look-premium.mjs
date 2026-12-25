@@ -107,6 +107,8 @@ export const SCENES = {
     "app-restoring": app({ restore: "hang" }, async (p) => { await restore(p); await sleep(700); }),
     "app-restore-none": app({ owned: false }, async (p) => { await restore(p); await said(p); }),
     "app-kept": app({ verify: "down" }, async (p) => { await subscribe(p); await at(p, look("paywall-kept")); }),
+    /* asked again (by Restore's way, components/premium/AppSheet.tsx), and the answer on its way */
+    "app-checking": app({ verify: "down", restore: "hang" }, async (p) => { await subscribe(p); await at(p, look("paywall-kept")); await press(p, look("paywall-check-again")); await p.waitForSelector(`${look("paywall-check-again")} .dots`, { timeout: 4000 }); }),
     "app-refused": app({ verify: "refused" }, async (p) => { await subscribe(p); await at(p, look("paywall-refused")); }),
     "app-other": app({ verify: "other" }, async (p) => { await subscribe(p); await at(p, look("paywall-other")); }),
     "app-account": app({}, async (p) => { await subscribe(p); await at(p, `${SHEET} a[href*="signup"]`); }, { anon: true }),

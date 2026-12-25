@@ -73,7 +73,7 @@ export function Verdict({ verdict, claim, sides, bars, go, note }: { verdict: Ho
           {numberIn ? null : <div className="rise" style={{ position: "absolute", inset: "0 0 auto" }}><p className="topic" data-size="m">{claim}</p><p className="tip" style={{ marginTop: "min(8px, 0.9cqh)" }}>{sides}</p></div>}
           <div key={numberIn ? "in" : "out"} className={lands} style={{ transformOrigin: "0 40%", visibility: numberIn ? undefined : "hidden" }}>
             <p className="topic" data-size="m">{title}</p>
-            <p className="huge" style={{ "--big": "min(150px, 18.5cqh, 40cqw)", color: "var(--go)", marginTop: "min(14px, 1.6cqh)" } as CSSProperties}><Reel to={score} /></p>
+            <p className="huge" style={{ "--big": "min(150px, 18.5cqh, 40cqw)", marginTop: "min(14px, 1.6cqh)" } as CSSProperties}><Reel to={score} /></p>
             <p className="score-under" data-up={won ? "" : undefined}>out of 100 for holding your side</p>
           </div>
         </div>

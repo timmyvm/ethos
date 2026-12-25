@@ -64,7 +64,8 @@ describe("the picture of it", () => {
 
   it("says what it is on its label: day one's 1, a round that counted, the best of them", () => {
     const [plain, first, tick, best, both] = [{}, { first: true }, { tick: true }, { best: true }, { best: true, tick: true }].map((o) => draw({ of: null, ...o }));
-    expect(plain).toContain('r="7" fill="#f5600a"');
+    /* paper: a record in a row is a picture of one, and orange is only what can be pressed */
+    expect(plain).toContain('r="7" fill="var(--paper)"');
     expect(plain).not.toContain("<path");
     expect(first).toContain('d="m22.2');
     expect(tick).toContain('r="7" fill="var(--good)"');

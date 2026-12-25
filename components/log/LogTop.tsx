@@ -29,7 +29,7 @@ export function LogTop({ line, up = 0 }: { line: LogLine | null; up?: number }) 
     <section aria-label={line ? "Your Ethos number" : undefined} aria-hidden={line ? undefined : true} data-look="log-top" className="log-top">
       {line ? (
         <p>
-          <span className="huge text-go">{line.last}</span>
+          <span className="huge">{line.last}</span>
           <span className="log-said">Your Ethos number, {up > 0 ? <><b>up {up}</b> since your first</> : "out of 1000"}</span>
         </p>
       ) : (

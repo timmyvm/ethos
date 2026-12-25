@@ -70,7 +70,7 @@ const SCENES = {
   "open-late": { does: async (p) => { await side(p); await rec(p); await to(p, 53); } },
   "open-clock": { held: "question", does: async (p) => { await side(p); await rec(p); await p.evaluate(() => window.__fast(61)); await p.waitForSelector("[data-thinks]", { timeout: 20000 }); await sleep(1100); } },
   "leave-open": { does: async (p) => { await side(p); await rec(p); await to(p, 14); await leave(p); } },
-  "short": { does: async (p) => { await side(p); await rec(p, 400); await p.click(STOP); await sleep(700); } },
+  "short": { does: async (p) => { await side(p); /* past the moment a key that has only just come takes no notice (components/press/still.ts NEW_MS) */ await rec(p, 620); await p.click(STOP); await sleep(700); } },
   "silent": { quiet: true, asks: () => ({ tooShort: true, transcript: "", wordCount: 0 }), does: async (p) => { await side(p); await rec(p, 5600); await p.click(STOP); await sleep(2400); } },
   "few": { asks: () => ({ tooShort: true, transcript: "I think so.", wordCount: 3 }), does: async (p) => { await side(p); await rec(p, 3400); await p.click(STOP); await sleep(2400); } },
   "thinks": { held: "question", does: async (p) => { await side(p); await say(p, 44); await sleep(1300); } },

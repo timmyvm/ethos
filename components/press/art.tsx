@@ -15,7 +15,7 @@ const STAR = "M21.1 7.7Q24 2.2 26.9 7.7L30.1 13.8Q31.2 15.7 33.3 16.1L40.1 17.3Q
 const Length = ({ time, dots }: { time: string; dots: number }) => (
   <svg viewBox="0 0 64 64" width="100%" style={{ display: "block" }} aria-hidden="true">
     <text x="32" y="35" textAnchor="middle" fill="var(--ink)" style={{ font: "800 24px var(--font-lexend), system-ui, sans-serif", letterSpacing: "-0.035em" }}>{time}</text>
-    {Array.from({ length: 10 }, (_, i) => <circle key={i} cx={5 + i * 6} cy="50" r="2.1" fill={i < dots ? "var(--go)" : "var(--off)"} />)}
+    {Array.from({ length: 10 }, (_, i) => <circle key={i} cx={5 + i * 6} cy="50" r="2.1" fill={i < dots ? "var(--ink)" : "var(--off)"} />)}
   </svg>
 );
 
@@ -37,7 +37,7 @@ export const art = {
   /** what he listens on */
   phones: <S><path d="M9 29v-6a15 15 0 0 1 30 0v6" fill="none" stroke="#2b66ff" strokeWidth="5.6" /><path d="M24 8a15 15 0 0 1 15 15v6" fill="none" stroke="#1c49c4" strokeWidth="5.6" /><rect x="3" y="24" width="13" height="20" rx="6" fill="#2b66ff" /><path d="M11 24.1A6 6 0 0 1 16 30v8a6 6 0 0 1-5 5.9z" fill="#1c49c4" /><rect x="32" y="24" width="13" height="20" rx="6" fill="#2b66ff" /><path d="M40 24.1A6 6 0 0 1 45 30v8a6 6 0 0 1-5 5.9z" fill="#1c49c4" /><path d="M7.2 30v5.5M36.2 30v5.5" stroke="#fff" strokeOpacity=".45" strokeWidth="2.6" strokeLinecap="round" /></S>,
   /** a voice, never a phone signal: five bars on a centre line, and a dot where there is none */
-  voice: (hs: readonly number[]) => <S>{hs.map((h, i) => <rect key={i} x={3 + i * 9} y={24 - h / 2} width="6" height={h} rx="3" fill={h > 6 ? "var(--go)" : "var(--go-edge)"} />)}</S>,
+  voice: (hs: readonly number[]) => <S>{hs.map((h, i) => <rect key={i} x={3 + i * 9} y={24 - h / 2} width="6" height={h} rx="3" fill={h > 6 ? "var(--voice)" : "var(--voice-2)"} />)}</S>,
   length: (time: string, dots: number) => <Length time={time} dots={dots} />,
   /** the Log: a record half out of its sleeve */
   sleeve: <S><circle cx="30" cy="24" r="16" fill="#2a2523" stroke="#6a615c" strokeWidth="1.4" /><circle cx="30" cy="24" r="6.5" fill="#ff4d90" /><rect x="2" y="6" width="28" height="36" rx="5" fill="#2b66ff" /><path d="M25 6a5 5 0 0 1 5 5v26a5 5 0 0 1-5 5h-2V6z" fill="#1c49c4" /><path d="M8 15h10M8 21h7" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" opacity=".9" /></S>,

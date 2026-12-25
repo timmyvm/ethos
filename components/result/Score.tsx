@@ -147,7 +147,7 @@ export function Score({ view, bars, ums, said, gold, seconds, reads, plain = fal
           <div key={numberIn ? "in" : "out"} data-glance-score="" className={numberIn && !quick ? "land" : ""} style={{ transformOrigin: "0 50%", marginTop: "min(18px, var(--q) * 1.9)", visibility: numberIn ? undefined : "hidden" }}>
             {view.big.kind === "none"
               ? <p className="topic" style={{ marginBottom: 6 }}>{view.big.title}</p>
-              : <p aria-hidden="true" className="huge" style={{ "--big": digits > 3 ? "min(120px, var(--q) * 15, 31cqw)" : view.more || door ? "min(118px, var(--q) * 14.4, 31cqw)" : "min(158px, var(--q) * 19.5, 41cqw)", color: words ? "var(--ink)" : "var(--go)", "--hue-ink": words ? "var(--ink)" : undefined } as CSSProperties}>{plain ? view.big.value : <Reel to={view.big.value} />}</p>}
+              : <p aria-hidden="true" className="huge" style={{ "--big": digits > 3 ? "min(120px, var(--q) * 15, 31cqw)" : view.more || door ? "min(118px, var(--q) * 14.4, 31cqw)" : "min(158px, var(--q) * 19.5, 41cqw)", color: "var(--ink)" } as CSSProperties}>{plain ? view.big.value : <Reel to={view.big.value} />}</p>}
             {/* never read before the number it is about */}
             <div key={underIn ? "said" : "rolling"} className={underIn && digits && !quick ? (view.won ? "land" : "rise") : ""} style={{ visibility: underIn ? undefined : "hidden", transformOrigin: "0 0" }}>
               <p className={view.won ? "score-under won" : "score-under"} data-up={view.up ? "" : undefined}>{curly(view.under)}</p>
@@ -164,7 +164,7 @@ export function Score({ view, bars, ums, said, gold, seconds, reads, plain = fal
         </div>
         <div ref={him} className="perch"><Demos pose={!done ? "listen" : factsIn || !starsIn ? pose : "celebrate"} size="min(138px, var(--q) * 17)" /></div>
         <div style={{ position: "relative" }}>
-          <Line ref={row} bars={bars} ums={line} counted={pins} hang={HIS_FEET} height="min(96px, var(--q) * 11)" gold={!done ? gold : view.won && underIn ? SLOTS : 0} className={view.won ? "gilds" : ""} tone={done ? "var(--go-edge)" : undefined} label={`Your recording, ${clock(seconds)}`} />
+          <Line ref={row} bars={bars} ums={line} counted={pins} hang={HIS_FEET} height="min(96px, var(--q) * 11)" gold={!done ? gold : view.won && underIn ? SLOTS : 0} className={view.won ? "gilds" : ""} tone={done ? "var(--voice-2)" : undefined} label={`Your recording, ${clock(seconds)}`} />
           {done ? null : <span className="reads" aria-hidden="true" style={{ "--ms": `${READ_MS}ms` } as CSSProperties} />}
         </div>
         <div className="ends" aria-hidden="true"><span>0:00</span><span>{clock(seconds)}</span></div>

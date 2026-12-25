@@ -267,7 +267,7 @@ function CodeField({
             <span
               key={i}
               className={`flex h-16 items-center justify-center rounded-control border-2 bg-well text-num-m transition-colors ${
-                invalid ? "border-bad-edge" : active ? "border-go" : "border-edge"
+                invalid ? "border-bad-edge" : active ? "border-ink" : "border-edge"
               }`}
             >
               {digit}

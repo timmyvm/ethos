@@ -68,10 +68,10 @@ export const Groove = memo(function Groove({ of, no = 0, size = 48, off = false,
         <circle cx="24" cy="24" r="24" fill={vinyl} />
         {[9.6, 11.4].map((r) => <circle key={r} cx="24" cy="24" r={r} stroke={ghost} strokeWidth="0.6" />)}
         {it ? null : [14.2, 16.4, 18.6, 20.8].map((r) => <circle key={r} cx="24" cy="24" r={r} stroke={ghost} strokeWidth="0.6" />)}
-        {of === "waiting" ? <circle cx="24" cy="24" r="17.5" stroke="var(--go)" strokeWidth="1.7" strokeDasharray="0.01 3.4262" /> : null}
+        {of === "waiting" ? <circle cx="24" cy="24" r="17.5" stroke={CUT.cream} strokeWidth="1.7" strokeDasharray="0.01 3.4262" /> : null}
         {arriving ? null : groove}
-        <circle cx="24" cy="24" r="7" fill={best ? "#ffc21a" : tick ? "var(--good)" : "#f5600a"} />
-        {first || tick ? <path d={first ? "m22.2 21.8 2.5-1.4v7.3" : "m21 24.3 2.1 2.1 4-4.4"} stroke={best ? "#3d2700" : "#fff"} strokeWidth="2" strokeLinejoin="round" /> : <circle cx="24" cy="24" r="1.5" fill="#fff" />}
+        <circle cx="24" cy="24" r="7" fill={best ? "#ffc21a" : tick ? "var(--good)" : "var(--paper)"} />
+        {first || tick ? <path d={first ? "m22.2 21.8 2.5-1.4v7.3" : "m21 24.3 2.1 2.1 4-4.4"} stroke={best ? "#3d2700" : tick && !first ? "#fff" : "var(--paper-ink)"} strokeWidth="2" strokeLinejoin="round" /> : <circle cx="24" cy="24" r="1.5" fill={vinyl} />}
       </svg>
       {/* on a sheet of its own while it is cut, because only a box can be uncovered on every phone */}
       {arriving ? <svg className="groove-cut" viewBox="0 0 48 48" width="100%" height="100%" fill="none" strokeLinecap="round" focusable="false">{groove}</svg> : null}

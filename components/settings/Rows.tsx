@@ -172,4 +172,4 @@ export function ActionRow({ label, onClick, disabled = false, tone = "ink", trai
 }
 
 /** The one that is chosen, in a list where only one is. */
-export const CheckMark = () => <span aria-hidden="true" className="flex-none text-go"><Tick size={17} /></span>;
+export const CheckMark = () => <span aria-hidden="true" className="flex-none"><Tick size={17} /></span>;

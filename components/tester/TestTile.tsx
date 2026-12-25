@@ -210,7 +210,7 @@ function TestNum({ n }: { n: number | null }) {
 function Days({ slots, waiting }: { slots: readonly TestSlot[]; waiting: boolean }) {
   return (
     <div aria-hidden className="line mt-3" style={{ height: 44, "--dot": "8px" } as CSSProperties}>
-      {slots.map((s) => <i key={s.key} data-up={s.state === "spoken" && !(s.today && waiting) ? "" : undefined} style={{ "--h": 0.9, "--k": 0, ...(s.today ? { background: "var(--go)" } : null) } as CSSProperties} />)}
+      {slots.map((s) => <i key={s.key} data-up={s.state === "spoken" && !(s.today && waiting) ? "" : undefined} style={{ "--h": 0.9, "--k": 0, ...(s.today ? { background: "var(--voice)" } : null) } as CSSProperties} />)}
     </div>
   );
 }

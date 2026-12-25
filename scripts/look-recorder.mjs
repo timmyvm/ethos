@@ -132,7 +132,7 @@ const SCENES = {
   "live-cut-in": { at: `${GAME}&cutinAt=3`, does: cutsIn },
   "live-camera": { at: LESSON, video: true, does: async (p) => { await p.click("[data-camera]"); await sleep(400); await rec(p, 5200); } },
   /* nobody stands in front of a fake camera, so what a slip looks like is put there by hand */
-  "live-camera-slip": { at: LESSON, video: true, does: async (p) => { await p.click("[data-camera]"); await sleep(400); await rec(p, 3200); await p.evaluate(() => { document.querySelector("main .self-view").setAttribute("data-slip", ""); document.querySelector("main .tip .keeps > :last-child").textContent = "Eyes down"; }); } },
+  "live-camera-slip": { at: LESSON, video: true, does: async (p) => { await p.click("[data-camera]"); await sleep(400); await rec(p, 3200); await p.evaluate(() => { const slip = () => { document.querySelector("main .self-view").setAttribute("data-slip", ""); const says = document.querySelector("main .tip .keeps > :last-child"); if (says.textContent !== "Eyes down") says.textContent = "Eyes down"; }; slip(); /* and held there: a tactic comes at its second, and wrote over it */ setInterval(slip, 60); }); await sleep(300); } },
   "live-camera-cut-in": { at: `${GAME}&cutinAt=3`, video: true, does: async (p) => { await p.click("[data-camera]"); await sleep(400); await cutsIn(p); } },
   /* they looked at the sheet and went on: the camera waited with the mic */
   "live-camera-again": { at: LESSON, video: true, does: async (p) => { await p.click("[data-camera]"); await sleep(400); await rec(p, 3200); await p.click('main button[aria-label="Leave"]'); await sleep(3000); await p.locator("[data-leave-sheet] .key", { hasText: "Keep talking" }).click(); await sleep(2600); } },
@@ -148,6 +148,7 @@ const SCENES = {
   "short": { at: LESSON, does: async (p) => { await rec(p, 500); await stop(p); await sleep(700); } },
   "silent": { at: LESSON, server: fail(422, { error: "unheard", unheard: true }), does: async (p) => { await rec(p, 5600); await stop(p); await sleep(2200); } },
   "blocked-safari": { at: LESSON, mic: "denied", ua: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1", does: async (p) => { await p.click(RECORD); await sleep(900); } },
+  "blocked-home": { at: LESSON, mic: "denied", home: true, ua: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Mobile/15E148 Safari/604.1", does: async (p) => { await p.click(RECORD); await sleep(900); } },
   "blocked-app": { at: LESSON, mic: "denied", app: true, does: async (p) => { await p.click(RECORD); await sleep(900); } },
   "blocked-chrome": { at: LESSON, mic: "denied", does: async (p) => { await p.click(RECORD); await sleep(900); } },
   "no-mic": { at: LESSON, mic: "none", does: async (p) => { await p.click(RECORD); await sleep(900); } },
@@ -214,7 +215,8 @@ const browsers = {};
 const browserFor = async (file) => (browsers[file] ??= await chromium.launch({ args: [...LAUNCH.args, `--use-file-for-fake-audio-capture=${file}`] }));
 
 /** In the page before anything of the app's: a clock that can be run on, a mic that can be refused or taken away, and the server. */
-function stand({ server, mic, noStore, think, app }) {
+function stand({ server, mic, noStore, think, app, home }) {
+  if (home) Object.defineProperty(navigator, "standalone", { get: () => true, configurable: true });
   const now = performance.now.bind(performance); const date = Date.now.bind(Date); const raf = window.requestAnimationFrame.bind(window);
   let skew = 0, want = 0, on = false;
   performance.now = () => now() + skew; Date.now = () => Math.round(date() + skew);
@@ -259,7 +261,7 @@ async function once(name, [w, h], theme, last) {
   /* somebody saving a file is a hot reload, and that lets go of the mic half way through a scene */
   const { context, page, said } = await phone(browser, { w, h, theme, reduce: REDUCE, set: { ...left(3), ...(s.set ?? {}) }, ...(s.app ? { ua: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 EthosApp/1.0" } : s.ua ? { ua: s.ua } : null) });
   await context.routeWebSocket?.(/webpack-hmr/, () => {});
-  await context.addInitScript(stand, { server: s.server ?? null, mic: s.mic ?? null, noStore: !!s.noStore, think: !!s.think, app: !!s.app });
+  await context.addInitScript(stand, { server: s.server ?? null, mic: s.mic ?? null, noStore: !!s.noStore, think: !!s.think, app: !!s.app, home: !!s.home });
   if (s.premium) await context.route("http://supabase.local/rest/v1/profiles**", (r) => r.request().method() === "GET" ? r.fulfill(F.json(/object/.test(r.request().headers().accept ?? "") ? { ...F.profile, premium: true } : [{ ...F.profile, premium: true }])) : r.fallback());
   if (s.none) await context.route("http://supabase.local/rest/v1/reps**", (r) => r.fulfill(F.json([])));
   if (s.missed) {

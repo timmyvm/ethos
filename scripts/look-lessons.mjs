@@ -41,8 +41,8 @@ const short = () => { const rows = F.lifeRows(3, "now"); const last = rows.reduc
 
 const lesson = (id, o = {}) => async ({ page, context, shot }) => { life(o.life); if (o.reps) await reps(context, o.reps); if (o.reps === never) await reading(page, `/lessons/${id}`); else await go(page, `/lessons/${id}`, o.reps ? "[data-practice]" : "a[data-practice]"); await sleep(o.wait ?? 1400); if (o.then) await o.then(page); await shot(); };
 /** `pick`: which of the two they say it was. The second is the better one. */
-const skill = (id, pick = 1) => async ({ page, shot }) => {
-  life(); await go(page, `/practice/${id}`, "[data-skill-step=what]"); await sleep(2600); await shot("what");
+const skill = (id, pick = 1, n) => async ({ page, shot }) => {
+  life(n); await go(page, `/practice/${id}`, "[data-skill-step=what]"); await sleep(2600); await shot("what");
   await next(page); await page.waitForSelector("[data-skill-step=ways]"); await sleep(4200); await shot("said"); await page.waitForSelector("[data-asks]", { timeout: 25000 }); await sleep(600); await shot("asks");
   await page.locator(`[data-telling="${pick}"]`).click(); await sleep(1300); await shot(pick ? "right" : "other");
   await next(page); await page.waitForSelector("[data-skill-step=how]"); await sleep(2200); await shot("how");
@@ -59,6 +59,8 @@ const SCENES = {
   "lesson-offline": lesson("closed-mouth", { reps: (r) => r.abort(), wait: 600, then: async (page) => { await page.evaluate(() => { Object.defineProperty(navigator, "onLine", { get: () => false }); window.dispatchEvent(new Event("offline")); }); await sleep(3600); } }),
   ...Object.fromEntries(["pause", "fillers", "repairs", "pace", "range"].map((id) => [`skill-${id}`, skill(id)])),
   "other-pause": skill("pause", 0),
+  /* and to somebody who has never recorded: there is no number of theirs in it */
+  "never-pause": skill("pause", 1, 0),
   "after-up": after("pause"),
   "after-not": after("fillers"),
   "after-same": after("range"),

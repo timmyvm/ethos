@@ -80,7 +80,7 @@ export function AudioScrubber({ take, durationS, fillers, pauses, marks = [], ba
       <div className="flex items-center" style={{ gap: 14, marginTop: marks.length ? 38 : 14 }}>
         <Key size="sq" tone="plain" aria-label={on ? "Pause" : "Play"} onClick={toggle}><span style={{ marginRight: on ? 4 : 0 }}><PlayMark on={on} size={17} /></span></Key>
         <div className="scrub">
-          <Line {...look} tone="var(--go-edge)" />
+          <Line {...look} tone="var(--voice-2)" />
           <div ref={played} className="gone" aria-hidden="true"><Line {...look} /></div>
           {marks.map((m) => <span key={m.t} aria-hidden="true" style={{ position: "absolute", top: -30, left: `${Math.min(100, (m.t / seconds) * 100)}%`, marginLeft: -12 }}><Face size={24} /></span>)}
           <input type="range" min={0} max={seconds} step={0.1} value={t} onChange={(e) => take.play(Number(e.target.value))} aria-label="Where it is" aria-valuetext={`${clock(t)} of ${clock(seconds)}`} />

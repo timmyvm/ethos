@@ -36,7 +36,7 @@ const SAY_MS = 2600;
 const FACTS: readonly [value: number, what: string, ink: string][] = [
   [TAKE.ums.length, "ums", "var(--pink-ink)"],
   [TAKE.pace, "words a minute", "var(--good-ink)"],
-  [TAKE.score, "out of 1000", "var(--go)"],
+  [TAKE.score, "out of 1000", "var(--ink)"],
 ];
 
 /** A row of dots, somebody talking, and what was counted in it. */
@@ -117,7 +117,7 @@ export function Record() {
   return (
     <div ref={el} className="about-record">
       {/* where it stands until it is cut: the record takes it from here */}
-      <Line ref={line} bars={VOICE} to={act === "empty" ? 0 : SLOTS} ums={UM_SLOTS} height={74} tone="var(--go-edge)" className="about-first" style={{ visibility: act === "line" ? undefined : "hidden" }} />
+      <Line ref={line} bars={VOICE} to={act === "empty" ? 0 : SLOTS} ums={UM_SLOTS} height={74} tone="var(--voice-2)" className="about-first" style={{ visibility: act === "line" ? undefined : "hidden" }} />
       <div className="rc-deck">
         {on ? (
           <Disc key="on" grooves={all.slice(0, n)} cutting={act === "cut"} plain={act !== "gold"} from={line} onCut={() => setCut(true)} pose={act === "gild" || act === "gold" ? "celebrate" : "listen"} label={label}>
@@ -165,7 +165,7 @@ export function Tail() {
   const feet = room ? Math.round(room.h - 2) : 0;
   return (
     <div ref={el} className="about-tail" role="img" aria-label={`An example. ${DAYS} days in a row, and a tail with ${DAYS} gold stripes on it.`}>
-      <p className="huge" aria-hidden="true" style={{ color: days ? "var(--go)" : "var(--ink-3)" }}><span ref={count} style={{ display: "inline-block", transformOrigin: "20% 60%" }}>{days}</span></p>
+      <p className="huge" aria-hidden="true" style={{ color: days ? "var(--ink)" : "var(--ink-3)" }}><span ref={count} style={{ display: "inline-block", transformOrigin: "20% 60%" }}>{days}</span></p>
       <p className="under" aria-hidden="true">{days === 1 ? "day" : "days in a row"}</p>
       {room ? <BigTail days={days} w={room.w} feet={feet - 13 * k} k={k} cx={size / 2} /> : null}
       <div ref={him} className="about-him-stands"><Demos pose={days ? "pleased" : "peek"} days={-1} size="100%" /></div>

@@ -44,7 +44,7 @@ export function Three({ rings, hue, size, label, arriving = null }: {
   const all = rings.every((r) => r !== null && r !== "next");
   const ring = (r: Ring, i: number) =>
     r === null ? <g key={i} stroke={ghost} strokeWidth="1.8">{[-9, 0, 9].map((d) => <circle key={d} cx="200" cy="200" r={AT[i] + d} />)}</g>
-    : r === "next" ? <circle key={i} className="rc-next" cx="200" cy="200" r={AT[i]} stroke="var(--go)" strokeWidth="6.4" strokeDasharray={`0.01 ${((2 * Math.PI * AT[i]) / Math.round((2 * Math.PI * AT[i]) / APART) - 0.01).toFixed(3)}`} />
+    : r === "next" ? <circle key={i} className="rc-next" cx="200" cy="200" r={AT[i]} stroke={CUT.cream} strokeWidth="6.4" strokeDasharray={`0.01 ${((2 * Math.PI * AT[i]) / Math.round((2 * Math.PI * AT[i]) / APART) - 0.01).toFixed(3)}`} />
     : r === "done" ? <circle key={i} cx="200" cy="200" r={AT[i]} stroke={cut} strokeWidth="13" />
     : <Cut key={i} g={r} r={AT[i]} hue={cut} />;
   return (
@@ -52,8 +52,8 @@ export function Three({ rings, hue, size, label, arriving = null }: {
       <svg viewBox="0 0 400 400" width="100%" height="100%" aria-hidden="true" fill="none" strokeLinecap="round" style={{ display: "block" }}>
         <circle cx="200" cy="200" r="199" fill={vinyl} />
         {rings.map((r, i) => (i === arriving ? ring(null, i) : ring(r, i)))}
-        <circle cx="200" cy="200" r={LABEL} fill="#f5600a" />
-        <circle cx="200" cy="200" r="8" fill="#fff" />
+        <circle cx="200" cy="200" r={LABEL} fill="var(--paper)" />
+        <circle cx="200" cy="200" r="8" fill={vinyl} />
         {/* the last of the three is seen to go on before it is ticked */}
         {all ? <g style={arriving === null ? undefined : { transformOrigin: "200px 200px", animation: "land 260ms linear 1280ms backwards" }}><circle cx="200" cy="200" r={LABEL + 1} fill="var(--good)" /><path d="m177 202 16 16 31-34" stroke="#fff" strokeWidth="13" strokeLinejoin="round" /></g> : null}
       </svg>

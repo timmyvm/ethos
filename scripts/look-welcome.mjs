@@ -125,6 +125,8 @@ async function steps({ w, h, theme }, kept) {
       await page.locator(".choice").first().waitFor();
       for (const a of answers) await page.locator(".choice", { hasText: a }).click();
       if (!TIME) { await sleep(700); await shot(`${id}-said`); }
+      /* three is the most there can be, and what is left is out of reach: looked at, and put down again */
+      if (id === "pains" && !TIME) { const third = page.locator(".choice", { hasText: "I ramble" }); await third.click(); await sleep(700); await shot("pains-three"); await third.click(); await sleep(300); }
     } else if (!TIME) { await settle(); await shot(id); }
     if (TIME) await sleep(Math.max(0, 1000 - (Date.now() - t0 - seen.at(-1)[1])));
     await up();

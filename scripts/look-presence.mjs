@@ -12,12 +12,12 @@
  *
  * Env: LOOK_BASE (the server), LOOK_OUT (default /tmp/look-presence/),
  * LOOK_SIZES ("390x844,320x568"), LOOK_THEMES ("light,dark"), LOOK_INSET
- * (the home indicator's inset at 390x844, default 34, as on an iPhone 12
- * to 16 opened from the home screen; 0 for the camera's old frame).
+ * (the home indicator's inset on a phone 780 tall or more, default 34, with the
+ * notch over it, as every camera has them; 0 for neither).
  *
- * The scenes are photographed on three days of the test (#404: 2 to 15
- * November), each on its own Melbourne calendar: 3 November (day 2), 15
- * November (day 14, the last) and 17 November (the test over). Without
+ * The scenes are photographed on four days round the test (#404: 2 to 15
+ * November), each on its own Melbourne calendar: 1 November (the day before it),
+ * 3 November (day 2), 15 November (day 14, the last) and 17 November (the test over). Without
  * LOOK_TODAY the camera runs itself once per day it has scenes for, each
  * run with LOOK_TODAY set, so the fixtures' recordings are dated from
  * that day, and the page's clock is fixed to 19:00 on it
@@ -64,7 +64,7 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 /** The returning account's id: its tester number reads "0B5E 7A21". */
 const RETURNING_ID = "0b5e7a21-6c3d-4f8e-8a1b-2d9c4e6f7a10";
 const SENT = "0B5E7A21";
-/** The home indicator's inset at 390x844: an iPhone opened from the home screen. */
+/** The home indicator's inset on a phone tall enough to have one: an iPhone opened from the home screen. */
 const INSET = Number(process.env.LOOK_INSET ?? 34);
 
 /** A day during the test. */
@@ -72,6 +72,7 @@ const DURING = "2026-11-03";
 
 /** Each day's scenes. The camera runs once per day, LOOK_TODAY set. */
 const DAYS = {
+  "2026-11-01": ["today-tester-soon"],
   [DURING]: [
     "today-plain", "today-tester-send", "today-tester-record", "today-tester-paused", "today-tester-answer",
     "today-tester-done", "today-tester-loading", "today-tester-overnight",
@@ -159,12 +160,8 @@ async function context(theme, [W, H], o = {}) {
       await sleep(2500);
     }
   };
-  /* An iPhone's home-screen app: the floating nav stands on the home
-     indicator's 34px inset, which a desktop viewport does not have. */
-  if (INSET && W === 390 && H === 844) {
-    const cdp = await ctx.newCDPSession(page);
-    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets: { top: 0, bottom: INSET, left: 0, right: 0 } });
-  }
+  /* An iPhone's notch and home bar, by the kit's own two hooks (scripts/phone.mjs): env() cannot be set from outside. */
+  if (INSET && H >= 780) await page.addInitScript((foot) => document.addEventListener("DOMContentLoaded", () => { const css = document.createElement("style"); css.textContent = `html{--head:59px;--foot:${foot}px}`; document.head.appendChild(css); }), INSET);
   await page.clock.setFixedTime(CLOCK);
   page.on("pageerror", (e) => console.log("PAGEERROR", page.url(), e.message.slice(0, 160)));
   page.on("console", (m) => { if (m.type() === "error" && !/CERT_AUTHORITY|Failed to load resource/.test(m.text())) console.log("CONSOLE", page.url(), m.text().slice(0, 200)); });
@@ -265,6 +262,7 @@ async function shootAll() {
       await today("today-tester-loading", { ...tester, delay: 9000 }, sent, { settle: 500 });
       await today("today-tester-last", { ...tester, today: true, answered: true }, sent);
       await today("today-tester-over", tester, sent, { row: /./ });
+      await today("today-tester-soon", tester, sent, { row: /./ });
 
       /* Left open overnight (a home-screen app): shown again the next
          morning, Today says the new day and asks for its recording. */

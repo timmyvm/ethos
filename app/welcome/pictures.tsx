@@ -63,7 +63,7 @@ export function FirstWeek({ minutes, now }: { minutes: Daily | null; now: Date }
         <span key={day} style={{ "--i": i } as CSSProperties}>
           {[3, 2, 1].map((row) => (
             <svg key={row} viewBox="0 0 33 30" fill="none" strokeWidth="5" strokeLinecap="round" data-on={minutes !== null && row <= minutes ? "" : undefined} style={{ "--row": row } as CSSProperties}>
-              <path d={DOTS} stroke="var(--off)" /><g><path d={voice(i * 2 + row * 3)} stroke="var(--go)" /></g>
+              <path d={DOTS} stroke="var(--off)" /><g><path d={voice(i * 2 + row * 3)} stroke="var(--voice)" /></g>
             </svg>
           ))}
           <b>{day[0]}</b>

@@ -11,7 +11,8 @@
  *
  * Scenes: code (empty), code-wrong, code-right (four digits in, Continue up),
  * consent, consent-full (the whole list, to its foot), consent-fail (the
- * agree tap refused), joined, stop, stop-fail, stopped, stop-away and stop-away-fail (the tester page's
+ * agree tap refused), consent-saving (and while it is on its way), joined, tester-copied (the
+ * number just copied), stop, stop-fail, stopped, stop-away and stop-away-fail (the tester page's
  * way out, asked twice), renew (a
  * tester on consent version 2 opening the app: the new consent, asked
  * once), settings (a non-tester's row), settings-tester, settings-renew
@@ -143,7 +144,7 @@ async function shootTheme(theme) {
   };
 
   // From the code to testing: code, consent, joined.
-  await step(["code", "code-wrong", "code-right", "consent", "consent-full", "consent-fail", "joined"], async () => {
+  await step(["code", "code-wrong", "code-right", "consent", "consent-full", "consent-fail", "consent-saving", "joined"], async () => {
     testerMode.tester = false;
     const { ctx, page } = await context(theme, { returning: false });
     await page.goto(`${BASE}/tester?from=welcome`);
@@ -167,7 +168,9 @@ async function shootTheme(theme) {
       await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
       await shot(page, "consent-fail", { fullPage: false, settle: 400 });
     }
+    if (want("consent-saving")) await page.route("**/api/tester", async (route) => { await sleep(2600); testerMode.tester = true; testerMode.consentVersion = 3; await route.fulfill(json({ ok: true, tester: { consent_version: 3, consented_at: new Date().toISOString() } })); }, { times: 1 });
     await page.getByRole("button", { name: "I agree" }).click();
+    if (want("consent-saving")) await shot(page, "consent-saving", { fullPage: false, settle: 900 });
     await page.getByText("You’re testing Ethos").first().waitFor({ timeout: 8000 });
     if (want("joined")) await shot(page, "joined", { fullPage: false, settle: 1500 });
     await ctx.close();
@@ -240,7 +243,7 @@ async function shootTheme(theme) {
   }
 
   // Settings, as a non-tester and as a tester, and the tester's door.
-  for (const [name, isTester, version] of [["settings", false, 3], ["settings-tester", true, 3], ["settings-renew", true, 2], ["tester-page", true, 3]]) {
+  for (const [name, isTester, version] of [["settings", false, 3], ["settings-tester", true, 3], ["settings-renew", true, 2], ["tester-page", true, 3], ["tester-copied", true, 3]]) {
     await step([name], async () => {
       testerMode.tester = isTester;
       testerMode.consentVersion = version;
@@ -250,6 +253,14 @@ async function shootTheme(theme) {
         await page.goto(`${BASE}/tester?from=settings`);
         await page.getByRole("heading", { name: "You’re testing Ethos" }).waitFor({ timeout: 20000 });
         await shot(page, name, { settle: 900 });
+      } else if (name === "tester-copied") {
+        /* it is said for two seconds, beside the key */
+        await ctx.grantPermissions(["clipboard-write", "clipboard-read"]);
+        await page.goto(`${BASE}/tester?from=settings`);
+        await page.getByRole("heading", { name: "You’re testing Ethos" }).waitFor({ timeout: 20000 });
+        await sleep(900);
+        await page.getByRole("button", { name: /^(Copy|Send)/ }).first().click();
+        await shot(page, name, { fullPage: false, settle: 500 });
       } else {
         await page.goto(`${BASE}/settings`);
         await page.waitForSelector("main .go-row", { timeout: 20000 });

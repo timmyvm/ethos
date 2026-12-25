@@ -106,6 +106,8 @@ const asked = (seconds) => ({ "ethos.email-asked": JSON.stringify({ user: "guest
 const TOO_SOON = [429, "over_email_send_rate_limit", "For security purposes, you can only request this after 42 seconds."];
 /** What a guest left on this phone when an account came in a link (lib/left-guest.ts). */
 const LEFT = { "ethos.bring": JSON.stringify([{ id: "guest", access: token("guest", true), refresh: "r", to: account.user.id, sure: false }]) };
+/** The sheet with the ways in on it, open. */
+const ways = async (page) => { await page.locator("[data-look='put-your-name']").waitFor(); await sleep(900); await page.locator(".flow .shelf .key").first().click(); await page.locator("[data-look='keep-it']").waitFor(); await sleep(700); };
 /** Through "Put your name on it", the way nearly everybody comes. */
 const viaAsk = async (page) => { await page.locator("[data-look='put-your-name']").waitFor(); await sleep(900); await page.locator(".flow .shelf .key").first().click(); await page.locator("[data-look='keep-it']").waitFor(); await sleep(600); await page.locator("[data-look='keep-it'] a.key").click(); await page.locator("#email").waitFor(); await sleep(400); };
 
@@ -123,12 +125,18 @@ const SCENES = {
   "signup-loading": { at: "/signup", ...guest, slow: 6000, early: 900 },
   /* 30: a guest and what they made. The first two are the first run's own screens, to hold the rest beside. */
   "name": { at: "/welcome/name?next=%2F", ...guest, keep: sam },
+  /* and before anybody has written on it, which is how it is met: the first run asks for no name */
+  "name-empty": { at: "/welcome/name?next=%2F", ...guest, keep: walked("") },
   "name-long": { at: "/welcome/name?next=%2F", ...guest, keep: walked("Alexandra Rose") },
   "name-again": { at: "/welcome/name?next=%2Frep", ...guest, keep: { ...sam, "ethos.first.later": now } },
   "name-inside": { at: "/welcome/name?next=%2F", on: "instagram", ...guest, keep: sam },
   "name-app": { at: "/welcome/name?next=%2F", on: "app", ...guest, keep: sam },
   "name-ways": { at: "/welcome/name?next=%2F", ...guest, keep: sam, do: [async (page) => { await page.locator(".flow .shelf .key").first().click(); await page.locator("[data-look='keep-it']").waitFor(); await sleep(700); }] },
   "name-ways-app": { at: "/welcome/name?next=%2F", on: "app", ...guest, keep: sam, do: [async (page) => { await page.locator(".flow .shelf .key").first().click(); await page.locator("[data-look='keep-it']").waitFor(); await sleep(700); }] },
+  /* 23, 24: a company's own no, and one on its way, on the sheet where the account is asked for */
+  "name-ways-no": { at: "/welcome/name?next=%2F", on: "app", apple: "refused", ...guest, keep: sam, do: [ways, press("Continue with Apple"), wait(700)] },
+  "name-ways-no-google": { at: "/welcome/name?next=%2F", on: "app", ...guest, keep: sam, do: [ways, press("Continue with Google"), wait(900)] },
+  "name-ways-open": { at: "/welcome/name?next=%2F", hang: true, ...guest, keep: sam, do: [ways, press("Continue with Google"), wait(500)] },
   "ask": { at: "/welcome/name?next=%2F", ...guest, keep: sam, do: [viaAsk] },
   "ask-keys": { at: "/welcome/name?next=%2F", ...guest, keep: sam, do: [viaAsk, type("#email", EMAIL), keyboard()] },
   "ask-typed": { at: "/welcome/name?next=%2F", ...guest, keep: sam, do: [viaAsk, type("#email", EMAIL)] },
@@ -266,6 +274,8 @@ async function shoot({ w, h, theme, name }, at) {
     const p = new URL(route.request().url()).pathname;
     /* Google's page never comes: the browser stays where it is */
     if (s.hang && p.startsWith("/auth/v1/authorize")) return route.fulfill({ status: 204, body: "" });
+    /* a guest is linked to Google and not signed in by it, and is told first where that is */
+    if (s.hang && p === "/auth/v1/user/identities/authorize") return route.fulfill(json({ url: "http://supabase.local/auth/v1/authorize?provider=google" }));
     if (s.saves && p === "/auth/v1/user" && route.request().method() === "PUT") return route.fulfill(json(s.who));
     return answer(route);
   });

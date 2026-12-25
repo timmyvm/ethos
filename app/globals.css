@@ -27,6 +27,11 @@
      1: enough for a word at 19 bold, for nothing smaller. So a small word is never orange, and never a darker one passing
      for it: that was a rust, and it is what made every other button look bad (24 Dec, #885). */
   --go: #f5600a; --go-lip: #bf4300; --go-tint: #fff0e6; --go-edge: #ffb58c;
+  /* Orange means press me, and nothing else does (Timothy, 25 Dec). So what is counted or read, and a voice, is the page's
+     own ink: a bar somebody has made, a numeral as big as a heading, where they are. --voice-2 is the same one at rest,
+     behind what is being looked at. --paper is a record's label when it is a picture of one: it lights up orange when it
+     can be pressed. */
+  --voice: var(--ink); --voice-2: #cdc8c4; --paper: #f6e9da; --paper-ink: #3a3633;
   /* earned, up, held */
   --good: #148746; --good-lip: #0f6735; --good-ink: #0f7a3d; --good-tint: #d8f6e2; --good-edge: #86d9a6;
   /* the mic is live, wrong, gone */
@@ -67,7 +72,7 @@
   --ground: #121212; --well: #1d1c1c; --edge: #383533;
   --off: #353230; --off-ink: #7d7772;
   --ink: #f3f1ef; --ink-2: #aaa49f; --ink-3: #77716c;
-  --go-tint: #38200f; --go-edge: #a8501f;
+  --go-tint: #38200f; --go-edge: #a8501f; --voice-2: #57524e;
   --good-ink: #6fdc9b; --good-tint: #12331f; --good-edge: #237a48;
   --bad-ink: #ff8f8a; --bad-tint: #401b1a; --bad-edge: #8f3531;
   --gold-ink: #ffd062; --gold-tint: #3a2c08; --gold-edge: #8a6a12;
@@ -391,15 +396,16 @@ body {
   }
   .choice[data-down] { opacity: 1; transform: translateY(var(--depth)); box-shadow: 0 0 0 var(--line); transition: none; }
   .choice:disabled, .choice[aria-disabled="true"] { --word: var(--off-ink); transform: translateY(var(--depth)); box-shadow: 0 0 0 var(--line); cursor: default; }
-  .choice[aria-checked="true"], .choice[aria-pressed="true"], .choice[data-on] { --line: var(--go); --fill: var(--go-tint); }
+  /* chosen is ink, and never orange: it has been pressed, and what there is to press now is the key under it (Timothy, 25 Dec) */
+  .choice[aria-checked="true"], .choice[aria-pressed="true"], .choice[data-on] { --line: var(--ink); --fill: var(--well); }
   .choice[data-mark="good"] { --line: var(--good-edge); --fill: var(--good-tint); --word: var(--good-ink); }
   .choice[data-mark="bad"] { --line: var(--bad-edge); --fill: var(--bad-tint); --word: var(--bad-ink); }
   .choice small { display: block; margin-top: 2px; font: 400 15px/20px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); letter-spacing: 0; }
   .choice .aside { margin-left: auto; font: 400 15px/20px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); white-space: nowrap; }
   .choice .aside[data-his] { align-self: flex-start; font-size: 14px; font-weight: 700; color: var(--ink); }
-  .choice .box { margin-left: auto; flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; border: 2px solid var(--edge); color: #fff; }
+  .choice .box { margin-left: auto; flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 8px; border: 2px solid var(--edge); color: var(--ground); }
   .choice .box svg { transform: scale(0); transition: transform 200ms var(--pop); }
-  .choice[aria-checked="true"] .box { background: var(--go); border-color: var(--go); }
+  .choice[aria-checked="true"] .box { background: var(--ink); border-color: var(--ink); }
   .choice[aria-checked="true"] .box svg { transform: none; }
   .choice .art { flex: none; width: 39px; height: 39px; margin: -2px -1px; }
   .choice[data-big] { padding: 16px; gap: 12px; }
@@ -422,7 +428,7 @@ body {
   /* What he says. The words with nothing round them are the heading of his screen; the bubble is for a line in the middle of something else. */
   .bub { position: relative; border: 2px solid var(--edge); border-radius: 15px; background: var(--ground); padding: 13px 16px; font: 400 18px/26px var(--font-lexend), system-ui, sans-serif; color: var(--ink); }
   .bub b { font-weight: 700; color: var(--ink); }
-  .bub b[data-hue="go"] { color: var(--go); }
+  .bub b[data-hue="go"] { color: var(--ink); }
   .bub .nib { position: absolute; width: 16px; height: 18px; overflow: visible; }
   .bub[data-tail="left"] .nib { left: -15px; top: 50%; margin-top: -9px; }
   .bub[data-bare] { border: 0; padding: 0; background: none; font: 800 min(24px, 6.2cqw)/1.25 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; }
@@ -440,7 +446,7 @@ body {
   .line { display: flex; align-items: center; justify-content: space-between; width: 100%; }
   .line[data-stands] { align-items: flex-end; }
   .line > i { position: relative; flex: none; width: var(--dot); height: var(--dot); border-radius: 99px; background: var(--off); transition: height 260ms var(--move) calc(var(--k) * 26ms); }
-  .line > i[data-up] { height: max(var(--dot), calc(var(--h) * 100%)); background: var(--bar, var(--go)); }
+  .line > i[data-up] { height: max(var(--dot), calc(var(--h) * 100%)); background: var(--bar, var(--voice)); }
   .line > i[data-up][data-um] { background: var(--pink); }
   /* an um wears its number: the last one is the count */
   .line > i > b { position: absolute; bottom: calc(100% + 5px); left: 50%; width: 20px; height: 20px; margin-left: -10px; border-radius: 50%; background: var(--pink); color: #fff; font: 800 12px/20px var(--font-lexend), system-ui, sans-serif; text-align: center; animation: land 215ms linear both; z-index: 2; box-shadow: 0 0 0 2px var(--ground); }
@@ -469,14 +475,14 @@ body {
   /* the switch is a key on a rail: the knob has the lip, and going on is the knob crossing over */
   .switch { position: relative; display: block; flex: none; width: 56px; height: 32px; border-radius: 16px; background: var(--off); }
   .switch::after { content: ""; position: absolute; left: 3px; top: 2px; width: 26px; height: 26px; border-radius: 50%; background: #fff; box-shadow: 0 2px 0 var(--ink-3); transition: transform 200ms var(--move); }
-  .switch[data-on] { background: var(--go); }
-  .switch[data-on]::after { transform: translateX(24px); box-shadow: 0 2px 0 var(--go-lip); }
+  .switch[data-on] { background: var(--ink); }
+  .switch[data-on]::after { transform: translateX(24px); background: var(--ground); box-shadow: 0 2px 0 var(--ink-3); }
   [data-down] > .switch::after { top: 4px; box-shadow: none; }
 
   /* somewhere to type: flat, because nothing happens until you press a key */
-  .field { width: 100%; min-width: 0; min-height: 56px; border: 2px solid var(--edge); border-radius: 12px; background: var(--well); padding: 14px 16px; color: var(--ink); font: 400 18px/24px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.003em; caret-color: var(--go); outline: none; transition: border-color 120ms; }
+  .field { width: 100%; min-width: 0; min-height: 56px; border: 2px solid var(--edge); border-radius: 12px; background: var(--well); padding: 14px 16px; color: var(--ink); font: 400 18px/24px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.003em; caret-color: var(--ink); outline: none; transition: border-color 120ms; }
   .field::placeholder { color: var(--ink-2); opacity: 1; }
-  .field:focus { border-color: var(--go); }
+  .field:focus { border-color: var(--ink); }
   .field[aria-invalid="true"] { border-color: var(--bad-edge); }
 
   /* an icon you press, on nothing: back, close, a gear */
@@ -494,7 +500,7 @@ body {
   .tab[data-down] { opacity: 1; }
   .tab[data-down] > span { transform: scale(0.88); transition: none; }
   .tabs > i { position: absolute; z-index: 1; top: 60px; left: 10px; width: calc((100% - 20px) / 4); height: 5px; pointer-events: none; transition: transform var(--move-ms) var(--move); }
-  .tabs > i::before { content: ""; position: absolute; left: 50%; width: 30px; height: 5px; margin-left: -15px; border-radius: 3px; background: var(--go); }
+  .tabs > i::before { content: ""; position: absolute; left: 50%; width: 30px; height: 5px; margin-left: -15px; border-radius: 3px; background: var(--ink); }
 
   /* -------------------------------------------------------- the record key */
   /* Orange like everything you press. While it is listening it is red, and it is the only red key there is. */
@@ -525,7 +531,7 @@ body {
   .clock { font: 800 min(64px, 8.4cqh)/0.94 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; color: var(--ink-3); }
   .clock[data-on] { color: var(--ink); }
   /* a number big enough to be the screen */
-  .huge { display: block; --row: calc(var(--big) * 0.88); font: 800 var(--big)/var(--row) var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; margin-left: calc(var(--big) * -0.035); --hue-ink: var(--go); }
+  .huge { display: block; --row: calc(var(--big) * 0.88); font: 800 var(--big)/var(--row) var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; margin-left: calc(var(--big) * -0.035); --hue-ink: var(--ink); }
   .under { font: 800 min(30px, 3.9cqh)/1.2 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; text-wrap: balance; }
   .head { font: 800 min(27px, 3.6cqh)/1.24 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; text-wrap: balance; }
   .fact { flex: 1; font: 400 16px/22px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
@@ -677,7 +683,7 @@ body {
   .segmented { display: grid; grid-template-columns: repeat(var(--segments), minmax(0, 1fr)); gap: 8px; }
   .segmented-option { --line: var(--edge); position: relative; min-height: 44px; margin-bottom: 2px; padding: 4px 6px; border: 2px solid var(--line); border-radius: 12px; background: var(--ground); box-shadow: 0 2px 0 var(--line); color: var(--ink); font: 700 16px/20px var(--font-lexend), system-ui, sans-serif; cursor: pointer; transition: transform var(--let-go-ms) var(--let-go), box-shadow var(--let-go-ms) var(--let-go); }
   .segmented[data-size="lg"] .segmented-option { min-height: 52px; }
-  .segmented-option[aria-checked="true"] { --line: var(--go); background: var(--go-tint); }
+  .segmented-option[aria-checked="true"] { --line: var(--ink); background: var(--well); }
   .segmented-option[data-down] { opacity: 1; transform: translateY(2px); box-shadow: none; transition: none; }
   .segmented-option[aria-disabled="true"] { color: var(--off-ink); transform: translateY(2px); box-shadow: none; cursor: default; }
 }
@@ -711,7 +717,7 @@ body {
 
 /* --------------------------------------------- a keyboard's way around (desktop) */
 
-.code-caret { display: block; width: 2px; height: 28px; border-radius: 1px; background: var(--go); animation: code-caret 1.06s steps(1) infinite; }
+.code-caret { display: block; width: 2px; height: 28px; border-radius: 1px; background: var(--ink); animation: code-caret 1.06s steps(1) infinite; }
 @keyframes code-caret { 50% { opacity: 0; } }
 :root:has(#match-note:focus) [data-shelf] { position: static; }
 
@@ -1105,7 +1111,7 @@ body {
   .stand:has(+ .boss-line) > .demos { margin-bottom: calc(min(68cqw, 82cqh, 292px) * -0.05); }
   .stand:has(+ .boss-line)::before { display: none; }
   .boss-line { flex: none; z-index: 1; }
-  .boss-line > i { background: var(--go); }
+  .boss-line > i { background: var(--ink); }
   .boss-stakes { display: flex; flex: none; margin: min(16px, 1.9cqh) 0 min(14px, 1.6cqh); }
   .boss-stakes b { color: var(--ink); }
   /* the browser's own cross is somebody else's blue */
@@ -1116,12 +1122,12 @@ body {
   .facts > li { position: relative; padding-left: 22px; text-wrap: pretty; }
   /* there is a clock on them, so on the smallest phones they are all on it and nobody has to scroll */
   @container (max-height: 645px) { .facts { --lh: 1.32; gap: 7px; font-size: 16px; } }
-  .facts > li > i { position: absolute; left: 1px; top: calc(var(--lh) * 0.5em - 4.5px); width: 9px; height: 9px; border-radius: 50%; background: var(--go); }
+  .facts > li > i { position: absolute; left: 1px; top: calc(var(--lh) * 0.5em - 4.5px); width: 9px; height: 9px; border-radius: 50%; background: var(--ink); }
   /* components/result/Points.tsx: the same dots with the facts gone from beside them. One they covered stands up, as tall as their words are. What is left of the screen gives way before the words do. */
   .points-top { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-top: min(14px, 1.4cqh); scrollbar-width: none; }
   .points { position: relative; display: grid; gap: min(14px, 1.7cqh); margin-top: min(16px, 1.8cqh); font: 400 clamp(16px, 2.1cqh, 18px)/1.4 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.003em; }
   .points > li { position: relative; padding-left: 24px; text-wrap: pretty; }
-  .points > li > i { position: absolute; left: 2px; top: calc(0.7em - 5px); bottom: calc(100% - 0.7em - 5px); width: 10px; border-radius: 99px; background: var(--go); transition: top 260ms var(--move), bottom 260ms var(--move), background-color 120ms linear; }
+  .points > li > i { position: absolute; left: 2px; top: calc(0.7em - 5px); bottom: calc(100% - 0.7em - 5px); width: 10px; border-radius: 99px; background: var(--ink); transition: top 260ms var(--move), bottom 260ms var(--move), background-color 120ms linear; }
   .points > li[data-up] > i { top: 3px; bottom: 3px; background: var(--good); }
   .points > li[data-missed] { color: var(--ink-2); }
   .topic[data-all] { color: var(--good-ink); }
@@ -1283,12 +1289,12 @@ body {
 /* "by" and a blank, on the label of their first recording: it is written on, not filled in (components/account/PutYourName.tsx) */
 .blank { position: relative; display: flex; align-items: flex-end; gap: 8px; width: 54%; min-height: 44px; margin-top: min(4px, 0.4cqh); cursor: text; font: 700 max(16px, min(20px, 2.5cqh))/1.2 var(--font-lexend), system-ui, sans-serif; }
 .blank > span:first-child { padding-bottom: 5px; }
-.blank > span:last-child { flex: 1; min-width: 0; border-bottom: 3px solid rgb(255 255 255 / 0.8); transition: border-color 120ms; }
-.blank:focus-within > span:last-child { border-color: #fff; }
+.blank > span:last-child { flex: 1; min-width: 0; border-bottom: 3px solid rgb(58 54 51 / 0.35); transition: border-color 120ms; }
+.blank:focus-within > span:last-child { border-color: var(--paper-ink); }
 /* a long name is written smaller (components/record/use-fit.ts), and scaled, because an iPhone zooms in on a field under 16px */
-.blank input { display: block; width: calc(100% / var(--k)); padding: 0 0 5px; border: 0; border-radius: 0; background: none; color: #fff; caret-color: #fff; font: inherit; text-align: center; text-overflow: ellipsis; outline: none; transform: scale(var(--k)); transform-origin: 0 100%; }
+.blank input { display: block; width: calc(100% / var(--k)); padding: 0 0 5px; border: 0; border-radius: 0; background: none; color: var(--paper-ink); caret-color: var(--paper-ink); font: inherit; text-align: center; text-overflow: ellipsis; outline: none; transform: scale(var(--k)); transform-origin: 0 100%; }
 /* a pen left on the line, until there is something on it */
-.blank:not([data-signed], :focus-within)::after { content: ""; position: absolute; right: calc((100% - 30px) / 2); bottom: 8px; width: 2px; height: 1.1em; background: #fff; animation: code-caret 1.06s steps(1) infinite; }
+.blank:not([data-signed], :focus-within)::after { content: ""; position: absolute; right: calc((100% - 30px) / 2); bottom: 8px; width: 2px; height: 1.1em; background: var(--paper-ink); animation: code-caret 1.06s steps(1) infinite; }
 
 /* The practice interview (components/room/Room.tsx). A room in a frame on the page's own ground, and stepping in is the frame opening out to the whole phone. It is always dusk in there, in the light and in the dark; what stands in front of it is the app's own, and flat. */
 @property --room-ax { syntax: "<number>"; inherits: true; initial-value: 0.5; }
@@ -1355,7 +1361,7 @@ body {
   .unfolds { display: grid; flex: none; transform: rotate(90deg); transition: transform 200ms var(--move); }
   .unfolds[data-open] { transform: rotate(-90deg); }
   /* where a switch was, while it asks */
-  .go-dots { flex: none; width: 56px; height: 32px; justify-content: center; color: var(--go); }
+  .go-dots { flex: none; width: 56px; height: 32px; justify-content: center; color: var(--ink); }
 
   .hours > .segmented-option { padding-inline: 2px; white-space: nowrap; }
   /* the reminder's hours: turned on, it is seen to open them, one after another. On a page that opens with it on they are there, down until the phone has said so, and come up as keys that are ready do. */
@@ -1431,7 +1437,7 @@ body {
 .command-sheet { display: flex; flex-direction: column; width: 100%; height: min(600px, calc(100dvh - 56px)); padding: 8px 0 var(--safe-b); }
 .command-field { display: flex; flex: none; align-items: center; gap: 10px; padding: 14px var(--gutter) 6px; }
 .command-type { display: flex; flex: 1; align-items: center; gap: 10px; min-height: 52px; padding: 0 14px; color: var(--ink-2); cursor: text; }
-.command-type:focus-within { border-color: var(--go); }
+.command-type:focus-within { border-color: var(--ink); }
 .command-input { min-width: 0; flex: 1; height: 48px; background: none; color: var(--ink); font: 600 18px/24px var(--font-lexend), system-ui, sans-serif; outline: none; }
 .command-input::placeholder { color: var(--ink-2); font-weight: 400; opacity: 1; }
 .command-list { min-height: 0; flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 4px 12px; scroll-padding-block: 40px 12px; }
@@ -1504,7 +1510,7 @@ body {
 .today-top > p { white-space: nowrap; }
 .today-top > p:first-child { min-width: 0; height: 34px; overflow: hidden; text-wrap: wrap; }
 .today-top b { font: 800 20px/34px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; }
-.today-top > p:first-child > b { font-size: 26px; color: var(--go); }
+.today-top > p:first-child > b { font-size: 26px; color: var(--ink); }
 .today-top > p:first-child > b[data-name] { letter-spacing: -0.012em; }
 .today-top b + .tip { margin-left: 3px; }
 .today-tail { display: inline-block; width: 30px; height: 32px; margin-right: 6px; vertical-align: -7px; }
@@ -1533,7 +1539,7 @@ button.up-next { cursor: pointer; }
 .up-next-pic svg { display: block; width: 100%; height: 100%; }
 /* something of theirs that is waiting: the recorder's own dot, breathing */
 .up-next > i { width: 12px; height: 12px; border-radius: 50%; flex: none; }
-.up-next > i[data-wait] { background: var(--go); animation: rc-next 1.2s ease-in-out infinite alternate; }
+.up-next > i[data-wait] { background: var(--ink-3); animation: rc-next 1.2s ease-in-out infinite alternate; }
 .up-next b { display: block; font: 700 17px/22px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.004em; }
 .up-next small { display: block; font: 400 15px/21px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
 .up-next > svg { flex: none; }
@@ -1699,7 +1705,7 @@ button.up-next { cursor: pointer; }
   .rec[data-tone="royal"] { --face: var(--royal); --lip: var(--royal-lip); }
   /* a second, small key at the end of its row */
   .key.cam { position: absolute; right: 0; top: calc(50% - 30px); width: 56px; min-width: 56px; min-height: 52px; color: var(--ink-2); }
-  .key.cam[data-on] { --face: var(--go-tint); --lip: var(--go); border-color: var(--go); color: var(--ink); }
+  .key.cam[data-on] { --face: var(--well); --lip: var(--ink); border-color: var(--ink); color: var(--ink); }
 
   /* ---- from Stop to the score */
   /* what they said, cut between two lines and never through one: it is so many whole lines tall. Not by a column of one, whose next is off the page: an iPhone draws what moves in it outside it, behind his ear and over the line before */
@@ -1736,7 +1742,7 @@ button.up-next { cursor: pointer; }
   @container (max-height: 600px) { .wait-words { padding-bottom: 9cqh; } .wait-words > p { font-size: 16px; line-height: 24px; } }
 }
 @keyframes bone { from { opacity: 1; } to { opacity: 0.5; } }
-@keyframes got { from { background: var(--go); } }
+@keyframes got { from { background: var(--voice); } }
 /* moved, never laid out: this runs for a minute and more while a phone is also sending */
 @keyframes reads-again { 0% { translate: 0; opacity: 0; } 3% { opacity: 1; } 74% { translate: calc(100cqw - 2 * var(--gutter)); opacity: 1; } 78%, 100% { translate: calc(100cqw - 2 * var(--gutter)); opacity: 0; } }
 /* He is drawn by his own stylesheet, which is in no layer, so what sends him out of a room is not either. */
@@ -1779,7 +1785,7 @@ button.up-next { cursor: pointer; }
 :root[data-crossing="in"] .flow :has(> .rec) { z-index: 2; }
 :root[data-crossing="in"] .flow :is(.flow-bar, .tip, .clock, .minute .line, .ends, .over, .key[data-under], .key.cam) { animation: comes 200ms ease-out 120ms backwards; }
 :root[data-crossing="in"] .last-dots > i { animation: dot-goes 260ms ease-out backwards; }
-@keyframes dot-goes { from { background: var(--go); } }
+@keyframes dot-goes { from { background: var(--voice); } }
 :root[data-crossing="in"] .rec { animation: key-lands 420ms linear backwards; }
 /* --ready, from where it comes up: a little past, and home (app/globals.css, the press) */
 @keyframes key-lands { 0%, 66% { translate: 0 var(--depth); box-shadow: 0 0 0 var(--lip); } 66.1% { translate: 0 calc(var(--depth) * -0.54); box-shadow: 0 calc(var(--depth) * 1.54) 0 var(--lip); } 71% { translate: 0 calc(var(--depth) * -0.62); box-shadow: 0 calc(var(--depth) * 1.62) 0 var(--lip); } }
@@ -1824,12 +1830,15 @@ button.up-next { cursor: pointer; }
 /* or with one more on it: nothing moves but the needle, and the number on the label turns over */
 :root[data-crossing="on"] .today-topic { animation: comes 180ms ease-out 120ms backwards; }
 :root[data-crossing="on"] .rc-paper { animation: label-turns 380ms linear both; }
-:root[data-crossing="on"] .rc-label > b { position: absolute; inset: 0; display: grid; place-items: center; animation: number-goes 380ms linear both; }
+:root[data-crossing="on"] .rc-label > b { position: absolute; inset: 0; display: grid; place-items: center; color: var(--paper-ink); animation: number-goes 380ms linear both; }
+:root[data-crossing="on"] .rc-disc { animation: deck-lights 380ms linear; }
 :root[data-crossing="on"] .rc-label > span { animation: talk-comes 380ms linear both; }
 :root[data-crossing="on"] .rc-next { animation: ring-comes 240ms ease-out 180ms both; }
-@keyframes label-turns { 0% { transform: none; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); } 28% { transform: scaleY(0); animation-timing-function: cubic-bezier(0.1, 0.6, 0.3, 1); } 62% { transform: scaleY(1.078); animation-timing-function: ease-in-out; } 100% { transform: none; } }
+/* one side of it is paper, which is a picture, and the other is the key */
+@keyframes label-turns { 0% { transform: none; background: var(--paper); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); } 27.9% { transform: scaleY(0); background: var(--paper); } 28% { transform: scaleY(0); background: var(--go); animation-timing-function: cubic-bezier(0.1, 0.6, 0.3, 1); } 62% { transform: scaleY(1.078); animation-timing-function: ease-in-out; } 100% { transform: none; } }
 @keyframes number-goes { 0% { transform: none; animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); } 28%, 100% { transform: scaleY(0); } }
 @keyframes talk-comes { 0%, 28% { transform: scaleY(0); animation-timing-function: cubic-bezier(0.1, 0.6, 0.3, 1); } 62% { transform: scaleY(1.078); animation-timing-function: ease-in-out; } 100% { transform: none; } }
+@keyframes deck-lights { 0%, 24% { background-color: var(--edge); } 46% { background-color: var(--go); } }
 /* as bright as it begins (components/record/record.css, rc-next) */
 @keyframes ring-comes { from { opacity: 0; } to { opacity: 0.62; } }
 /* ==== end: crossing ==== */
@@ -2196,7 +2205,7 @@ button.up-next { cursor: pointer; }
   .price-coin { width: 19px; height: 19px; margin-left: -2px; }
   .key[aria-disabled="true"] > .price-coin { filter: grayscale(1); opacity: 0.45; }
   /* it is on: down, and in the colour of a thing that is chosen */
-  .key[data-worn] { --face: var(--go-tint); --lip: var(--go); --on: var(--ink) !important; border-color: var(--go); }
+  .key[data-worn] { --face: var(--well); --lip: var(--ink); --on: var(--ink) !important; border-color: var(--ink); }
   .thing-close-up { display: block; width: 148px; margin: 24px auto; }
 }
 @keyframes purse-pay { 50% { transform: translateY(3px); } }
@@ -2227,7 +2236,7 @@ button.up-next { cursor: pointer; }
   /* a turn, as the line says it: a dot nobody has said, standing up as they say it */
   .round-marks { display: flex; align-items: center; gap: 7px; height: 28px; }
   .round-marks > i { width: 7px; height: calc(7px + 19px * var(--up)); border-radius: 4px; background: var(--off); transition: height 260ms var(--move); }
-  .round-marks > i:is([data-said], [data-now]) { background: var(--go); }
+  .round-marks > i:is([data-said], [data-now]) { background: var(--voice); }
 
   /* he leans in to ask, over whatever is above him, and steps back to listen: nothing else on the screen moves for it */
   .flow[data-hostile] .minute .demos { --w: min(118px, 38cqh); transition: width 300ms var(--move), margin 300ms var(--move); }
@@ -2251,7 +2260,7 @@ button.up-next { cursor: pointer; }
   .desk[data-size="xs"] { font-size: 16px; line-height: 1.36; }
   .desk-him { position: absolute; right: -4px; bottom: -36px; width: 128px; }
   .desk-top { position: relative; flex: none; z-index: 1; margin: 0 calc(var(--gutter) * -1); padding: 8px var(--gutter) 0; border-top: 2px solid var(--edge); background: var(--ground); }
-  .key.hear[data-kind="note"][data-on] { background: var(--go-tint); border-color: var(--go-edge); }
+  .key.hear[data-kind="note"][data-on] { background: var(--well); border-color: var(--ink); }
 }
 /* what he stands on is under the table. His own stylesheet is in no layer, so this is not either. */
 .sides-him .d-legs { display: none; }
@@ -2379,17 +2388,17 @@ button.up-next { cursor: pointer; }
   @container (max-height: 400px) { .flow[data-typing] :is(.under + .tip, .auth-terms) { display: none; } }
 
   /* What a phone fills in by itself is on the field's own ground: a browser's yellow or blue is somebody else's. The form hears of it from the animation (components/AuthForm.tsx), because the browser does not say. */
-  .field:is(:autofill, :-webkit-autofill) { -webkit-text-fill-color: var(--ink); caret-color: var(--go); box-shadow: inset 0 0 0 60px var(--well); animation: auth-filled 1ms; }
+  .field:is(:autofill, :-webkit-autofill) { -webkit-text-fill-color: var(--ink); caret-color: var(--ink); box-shadow: inset 0 0 0 60px var(--well); animation: auth-filled 1ms; }
 
   /* What they made, with their name on it (components/auth/Made.tsx): the record of the last screen, as big as the room it is given. */
   .signed { flex: 1 1 0; min-height: 0; container-type: size; display: grid; place-items: center; }
   .signed > div { position: relative; width: min(300px, 100cqw, 90cqh); aspect-ratio: 1; container-type: inline-size; }
   .signed svg { display: block; }
-  .signed > div > span { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #fff; }
+  .signed > div > span { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--paper-ink); }
   .signed b { font: 800 20.6cqw/1 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; }
   .signed i { display: flex; align-items: flex-end; gap: 2.7cqw; width: 54%; margin-top: 3cqw; font: 700 6.7cqw/1.2 var(--font-lexend), system-ui, sans-serif; }
   .signed i > span { padding-bottom: 1.7cqw; }
-  .signed i > span:last-child { flex: 1; min-width: 0; min-height: 1.2em; box-sizing: content-box; font-size: calc(1em * var(--k)); overflow: hidden; border-bottom: 1cqw solid rgb(255 255 255 / 0.8); text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+  .signed i > span:last-child { flex: 1; min-width: 0; min-height: 1.2em; box-sizing: content-box; font-size: calc(1em * var(--k)); overflow: hidden; border-bottom: 1cqw solid rgb(58 54 51 / 0.35); text-align: center; text-overflow: ellipsis; white-space: nowrap; }
   /* with a keyboard up there is no room to look at it */
   @container (max-height: 116px) { .signed > div { display: none; } }
 }
@@ -2399,7 +2408,7 @@ button.up-next { cursor: pointer; }
   .new-password:is([data-state="typing"], [data-state="good"]):not([data-wrong]) > .field { border-color: var(--edge); }
   .new-password-line { position: absolute; inset: 1px; width: calc(100% - 2px); height: calc(100% - 2px); overflow: visible; pointer-events: none; opacity: 0; }
   .new-password:is([data-state="typing"], [data-state="good"]):not([data-wrong]) > .new-password-line[data-measured] { opacity: 1; }
-  .new-password-line rect { stroke: var(--go); transition: stroke-dashoffset 240ms var(--out), stroke 120ms; }
+  .new-password-line rect { stroke: var(--ink); transition: stroke-dashoffset 240ms var(--out), stroke 120ms; }
   .new-password[data-state="good"] > .new-password-line rect { stroke: var(--good-ink); }
   .new-password-help { display: grid; padding-top: 8px; font: 400 15px/21px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); text-wrap: pretty; }
   .new-password-help > span { grid-area: 1 / 1; }
@@ -2543,7 +2552,7 @@ button.up-next { cursor: pointer; }
   .tab > span { display: flex; align-items: center; gap: 14px; }
   .tab small { font-size: 17px; line-height: 24px; }
   .tab::after { display: none; }
-  .tabs > i.nav-well { top: 89px; left: 16px; width: calc(100% - 32px); height: 52px; border: 2px solid var(--go); border-radius: 14px; background: var(--go-tint); z-index: 0; transform: translateY(calc(var(--at) * 58px)) !important; }
+  .tabs > i.nav-well { top: 89px; left: 16px; width: calc(100% - 32px); height: 52px; border: 0; border-radius: 14px; background: var(--well); z-index: 0; transform: translateY(calc(var(--at) * 58px)) !important; }
   .tabs > i.nav-well::before { display: none; }
   .command-hint { left: 16px; right: auto; bottom: 24px; width: calc(var(--rail) - 34px); z-index: 41; }
   .command-hint > .key { width: 100%; justify-content: space-between; }

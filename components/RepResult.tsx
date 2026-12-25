@@ -59,7 +59,7 @@ export function Came({ result, topic, best, beaten, more, beside, plain, waits =
       <div className="min-w-0 flex-1">
         {view.stars ? <div className="stars" role="img" aria-label={`${view.stars} of 3 stars`} style={{ "--star": "34px", visibility: waits ? "hidden" : undefined } as CSSProperties}>{view.goals.map((g, i) => <span key={g} style={{ width: 34 }}>{i < view.stars ? art.star : art.slot}</span>)}</div> : null}
         {big.kind === "none" ? <p className="text-title" style={{ marginTop: 10 }}>{big.title}</p> : (
-          <p className="huge" style={{ "--big": String(big.value).length > 3 ? "min(72px, 19vw)" : "min(92px, 26vw)", marginTop: view.stars ? 10 : 0, color: big.kind === "words" ? "var(--ink)" : "var(--go)" } as CSSProperties}>{big.value}</p>
+          <p className="huge" style={{ "--big": String(big.value).length > 3 ? "min(72px, 19vw)" : "min(92px, 26vw)", marginTop: view.stars ? 10 : 0 } as CSSProperties}>{big.value}</p>
         )}
         {view.won ? <p className="score-under won" style={waits ? { visibility: "hidden" } : undefined}>{view.under}</p> : <p className="tip" style={{ visibility: waits && (best || topic) ? "hidden" : undefined, marginTop: 4, fontSize: 17, lineHeight: "24px", textWrap: "balance", ...(view.up ? { fontWeight: 700, color: "var(--good-ink)" } : null) }}>{curly(view.under)}</p>}
         {view.more ? <p className="score-more" data-rules-note="">{curly(view.more)}</p> : null}

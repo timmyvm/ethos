@@ -52,7 +52,7 @@ export function LevelSheet({ total, onClose }: { total: number; onClose: () => v
     <SheetPage id="level" look="level-sheet" label={`Level ${level}`} title="Level" cross={false} onClose={onClose} foot={<KeepGoing onClose={onClose} />}>
       <p className="sr-only">{level}. {levelLine(total)}</p>
       <div aria-hidden="true" className="you-level-up">
-        <p className="huge" style={{ color: "var(--go)" } as CSSProperties}><span className={there ? "land" : "invisible"}>{level}</span></p>
+        <p className="huge" ><span className={there ? "land" : "invisible"}>{level}</span></p>
         <LevelLine total={there ? total : null} />
         <p className="mt-2 text-body text-ink-2">{levelLine(total)}</p>
       </div>

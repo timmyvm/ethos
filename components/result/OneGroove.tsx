@@ -20,9 +20,9 @@ export function OneGroove({ groove, size, label, no = 0, best = false, children 
       <svg viewBox="0 0 400 400" width="100%" height="100%" aria-hidden="true" fill="none" strokeLinecap="round" style={{ display: "block" }}>
         <circle cx="200" cy="200" r="199" fill={pressedFor(no)[0]} />
         <path d={g.quiet} stroke={cut} strokeWidth="4" /><path d={g.talk} stroke={cut} strokeWidth="5.4" /><path d={g.ums} stroke="#fff" strokeWidth="5.4" />
-        <circle cx="200" cy="200" r="128" fill={best ? "#ffc21a" : "#f5600a"} /><circle cx="200" cy="200" r="119" stroke="#fff" strokeOpacity=".45" strokeWidth="2.6" />
+        <circle cx="200" cy="200" r="128" fill={best ? "#ffc21a" : "var(--paper)"} /><circle cx="200" cy="200" r="119" stroke={best ? "#fff" : "var(--paper-ink)"} strokeOpacity={best ? ".45" : ".16"} strokeWidth="2.6" />
       </svg>
-      <div className="flex items-center justify-center" style={{ position: "absolute", inset: 0, containerType: "inline-size", color: best ? "#3d2700" : "#fff" }}>{children}</div>
+      <div className="flex items-center justify-center" style={{ position: "absolute", inset: 0, containerType: "inline-size", color: best ? "#3d2700" : "var(--paper-ink)" }}>{children}</div>
     </div>
   );
 }

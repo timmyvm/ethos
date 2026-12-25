@@ -79,6 +79,9 @@ const STATES = {
   /* pressed, and on its way: the key stays where it is, down */
   "waiting-pressed": { life: 12, routes: { "**/api/analyze": never }, ...after(waiting, press(KEY, 600)) },
   landed: { life: 12, routes: { "**/api/analyze": refuse(200, analyzeBody) }, ...after(older), wait: 4600 },
+  "landed-two": { life: 12, routes: { "**/api/analyze": refuse(200, analyzeBody) }, seed: async (page) => { await older(page); await sleep(1100); await older(page); }, wait: 6500 },
+  "landed-unscored": { life: 12, routes: { "**/api/analyze": refuse(200, { ...analyzeBody, scores: null, ethosIndex: null, scorable: false }) }, ...after(older), wait: 4600 },
+  "landed-unreadable": { life: 12, routes: { "**/api/analyze": refuse(400, { error: "x" }) }, ...after(older), wait: 4600 },
   "landed-unheard": { life: 12, routes: { "**/api/analyze": refuse(422, { error: "x", unheard: true }) }, ...after(older), wait: 4600 },
   "kept-until-agreed": { life: 12, ...after(waiting), session: { "ethos.aiConsent.kept": "1" } },
   kept: { life: 12, ...after(kept) },

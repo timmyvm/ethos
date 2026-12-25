@@ -124,7 +124,7 @@ export function Points({ fight, topic, bars, seconds, repId, go }: {
         </div>
         <div ref={perch} className="perch"><Demos ref={him} pose={pose} count={up} size="var(--him)" /></div>
         <div style={{ position: "relative" }}>
-          <Line ref={row} bars={bars} height="var(--row)" tone="var(--go-edge)" hues={said} label={`Your recording, ${clock(seconds)}`} />
+          <Line ref={row} bars={bars} height="var(--row)" tone="var(--voice-2)" hues={said} label={`Your recording, ${clock(seconds)}`} />
           {through ? null : <span ref={mark} className="points-mark" aria-hidden="true" />}
         </div>
         <div className="ends" aria-hidden="true"><span>0:00</span><span>{clock(seconds)}</span></div>

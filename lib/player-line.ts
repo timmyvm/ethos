@@ -26,6 +26,8 @@ export interface PlayedLine {
   bars: number[];
   ums: number[];
   quiets: Set<number>;
+  /** what it turns on, where its words say so (`point`): in a colour of its own, if the page has one for it */
+  points: Set<number>;
 }
 
 /** Between two words that run on there is nothing to see. From here on it is a dot. */
@@ -76,7 +78,8 @@ export function playedLine({ seconds, over = seconds, bars, words, ums = [], qui
   for (const i of blue) line[i] = 0;
   const pink = umPlaces(um, long);
   for (const i of pink) { blue.delete(i); line[i] = Math.max(line[i], 0.5); }
-  return { bars: line, ums: pink, quiets: blue };
+  const points = new Set(said.flatMap((w) => (w.kind === "point" ? placesFrom(w.at, w.len ?? 0, long) : [])).filter((i) => line[i] && !pink.includes(i)));
+  return { bars: line, ums: pink, quiets: blue, points };
 }
 
 /** As many places as there are on the line, whatever was handed over, in the first `share` of it. */

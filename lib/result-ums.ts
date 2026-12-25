@@ -53,7 +53,8 @@ export function whichUms(fillers: readonly Pick<FillerHit, "word">[] | null | un
   if (kinds.length === 1) return `“${kinds[0][0]}”`;
   const some = kinds.length > NAMED + 1 ? kinds.slice(0, NAMED) : kinds;
   const rest = all.length - some.reduce((s, [, n]) => s + n, 0);
-  return `${some.map(([w, n]) => `${n}\u00a0${w}`).join(", ")}${rest ? ` and ${rest}\u00a0more` : ""}`;
+  /* a line may turn after a comma and nowhere else: "1 you know" is one thing */
+  return `${some.map(([w, n]) => `${n}\u00a0${w.replace(/ /g, "\u00a0")}`).join(", ")}${rest ? ` and ${rest}\u00a0more` : ""}`;
 }
 
 /** The same in one word or two, where there is room for no more: "um", "ums", "ums and likes". */

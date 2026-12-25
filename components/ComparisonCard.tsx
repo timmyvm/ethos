@@ -35,7 +35,8 @@ export function ComparisonCard({ reps, lead, total }: { reps: RepRow[]; /** ever
         </div>
         <p className="flex" style={{ gap: 8, marginTop: 8, font: "700 16px/22px var(--font-lexend)", color: "var(--ink-2)" }}>Day 1 to day {card.days}, {card.recordings} recordings</p>
       </div>
-      {line ? <Line stands bars={line} to={line.length} height="min(72px, 9cqh)" tone={inkOf(claim) === "var(--ink)" ? undefined : inkOf(claim)} className="mt-5" /> : null}
+      {/* from day 1 at the one edge of the page to now at the other, as the Log has them */}
+      {line ? <Line stands bars={line} slots={line.length} to={line.length} dot={`min(20px, ${(62 / line.length).toFixed(2)}cqw)`} height="min(132px, 15.5cqh, max(40px, 100cqh - 506px))" tone={inkOf(claim) === "var(--ink)" ? undefined : inkOf(claim)} className="mt-5" /> : null}
       <ul style={{ marginTop: 12 }}>
         {rest.map((r) => (
           <li key={r.key} className="since-row">

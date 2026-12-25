@@ -110,6 +110,8 @@ const SCENES = {
   "test-offline": async ({ page, context, shot }) => { person(); await go(page, "/say/test", "[data-say-sentence]"); await context.setOffline(true); await sleep(900); await shot(); },
   "test-blocked": async ({ page, context, shot }) => { person(); await context.addInitScript(() => { navigator.mediaDevices.getUserMedia = () => Promise.reject(new DOMException("no", "NotAllowedError")); }); await go(page, "/say/test", "[data-say-sentence]"); await page.click(REC); await sleep(900); await shot(); },
   "test-leave": async ({ page, shot }) => { person(); await go(page, "/say/test", "[data-say-sentence]"); await talk(page); await page.click(".flow .ico"); await page.waitForSelector("[data-look='leave']"); await sleep(900); await shot(); },
+  /* somebody who has never been asked about the two services is asked before the first of them */
+  "test-asked": async ({ page, context, shot }) => { person(); await context.route("**/api/ai-consent", (r) => r.fulfill(F.json({ required: true, consent: false, version: 1 }))); await go(page, "/say/test", "[data-ai-consent]"); await shot(); },
   "test-nothing": async ({ page, shot }) => { person({ dry: true }); await go(page, "/say/test", ".stands-him"); await shot(); },
   "test-loading": async ({ page, context, shot }) => { person(); await context.route("**/rest/v1/lexicon**", never); await early(page, "/say/test"); await shot(); },
   "test-read-failed": async ({ page, context, shot }) => { person(); await context.route("**/rest/v1/lexicon**", broken); await go(page, "/say/test", ".stuck"); await shot(); },

@@ -25,6 +25,18 @@ describe("the line a Player draws", () => {
     expect(new Set(l.ums).size).toBe(2);
     for (const i of l.ums) expect(l.bars[i]).toBeGreaterThanOrEqual(0.5);
   });
+  it("knows which of its bars are what the sentence turns on, and there are none where nothing is", () => {
+    const at = (slow?: number) => { const w = tell("Nobody noticed, and *it saved ten thousand dollars.*", { slow }); return { w, l: playedLine({ seconds: w.seconds, over: 6, words: w.words }) }; };
+    const [quick, slow] = [at(), at(2)];
+    for (const { w, l } of [quick, slow]) {
+      const from = w.words.find((x) => x.kind === "point")!.at, each = 6 / 48;
+      for (const i of l.points) { expect(l.bars[i], `place ${i}`).toBeGreaterThan(0); expect((i + 1) * each, `place ${i}`).toBeGreaterThan(from); }
+    }
+    /* said twice as slowly it takes twice the line, or a place either way */
+    expect(Math.abs(slow.l.points.size - 2 * quick.l.points.size)).toBeLessThanOrEqual(2);
+    expect(playedLine({ seconds: told.seconds, words: told.words }).points.size).toBe(0);
+    expect(playedLine({ seconds: 9, ums: [2], quiets: [{ at: 4, len: 1 }] }).points.size).toBe(0);
+  });
   it("is a dot between two words with air between them, and not between two that run on", () => {
     const words = (gap: number): PlayedWord[] => [{ text: "one", at: 0, len: 0.5 }, { text: "two", at: 0.5 + gap, len: 0.5 }];
     expect(playedLine({ seconds: 2, words: words(0.2) }).bars.slice(0, 28).filter((b) => b === 0)).toHaveLength(0);

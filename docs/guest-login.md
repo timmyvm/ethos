@@ -32,7 +32,7 @@ recordings and every device starts fresh, at the introduction.
    phone sets it as the auth client's own (`setSession`), so the browser
    and the iPhone app's web view are signed in exactly as after any
    sign-in, and refresh it the same way.
-4. The landing says "Signed in to a new guest account." once.
+4. The landing says "You're signed in", and under it "This is a new guest account", once.
 
 A guest account is otherwise an ordinary account: the same limits,
 recording, results, streak, Premium purchase (Apple's sandbox in the

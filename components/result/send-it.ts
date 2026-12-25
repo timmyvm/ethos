@@ -36,30 +36,30 @@ function record(grooves: readonly Groove[], golds: number): string {
   const [vinyl, ghost] = PRESSED[golds % PRESSED.length], { at: places } = lay(grooves.length);
   const cut = grooves.map((g, i) => {
     const { r, wide } = places[i], { at } = swing(r), tone = CUT[g.hue];
-    if (wide <= READABLE) return `<path d="${line(g, r, at)}" stroke="${tone}" stroke-width="${wide}"/><path d="${marks(g, r, at)}" stroke="#fff" stroke-width="1.9"/>`;
+    if (wide <= READABLE) return `<path d='${line(g, r, at)}' stroke='${tone}' stroke-width='${wide}'/><path d='${marks(g, r, at)}' stroke='#fff' stroke-width='1.9'/>`;
     const b = bars(g, r, wide, at), fat = Math.min(b.fat, 1.4 + wide * 0.24);
-    return `<g stroke-linecap="round" stroke-width="${fat}"><path d="${b.quiet}" stroke="${tone}" stroke-width="${Math.min(b.dot, fat)}"/><path d="${b.talk}" stroke="${tone}"/><path d="${b.ums}" stroke="#fff"/></g>`;
+    return `<g stroke-linecap='round' stroke-width='${fat}'><path d='${b.quiet}' stroke='${tone}' stroke-width='${Math.min(b.dot, fat)}'/><path d='${b.talk}' stroke='${tone}'/><path d='${b.ums}' stroke='#fff'/></g>`;
   }).join("");
-  return `<circle cx="200" cy="208" r="200" fill="#c24b05"/><circle cx="200" cy="200" r="200" fill="#f5600a"/><circle cx="200" cy="200" r="188" fill="${vinyl}"/><circle cx="200" cy="200" r="74" fill="none" stroke="${ghost}" stroke-width="1.4"/><g fill="none">${cut}</g><circle cx="200" cy="200" r="60" fill="${PAPER}"/><circle cx="200" cy="200" r="54" fill="none" stroke="${INK}" stroke-opacity=".16" stroke-width="1.5"/>`;
+  return `<circle cx='200' cy='208' r='200' fill='#c24b05'/><circle cx='200' cy='200' r='200' fill='#f5600a'/><circle cx='200' cy='200' r='188' fill='${vinyl}'/><circle cx='200' cy='200' r='74' fill='none' stroke='${ghost}' stroke-width='1.4'/><g fill='none'>${cut}</g><circle cx='200' cy='200' r='60' fill='${PAPER}'/><circle cx='200' cy='200' r='54' fill='none' stroke='${INK}' stroke-opacity='.16' stroke-width='1.5'/>`;
 }
 /** him, so wide, with his left edge and the top of his picture there */
-const him = (pose: Parameters<typeof demosSvg>[0], x: number, y: number, wide: number, days?: number) => `<svg x="${x}" y="${y}" width="${wide}" height="${(wide * 450) / 420}" viewBox="-8 0 420 450">${demosSvg(pose, "send", days)}</svg>`;
+const him = (pose: Parameters<typeof demosSvg>[0], x: number, y: number, wide: number, days?: number) => `<svg x='${x}' y='${y}' width='${wide}' height='${(wide * 450) / 420}' viewBox='-8 0 420 450'>${demosSvg(pose, "send", days)}</svg>`;
 
 /** A best: the number, and the record it is on. */
 export const aBest = (p: { grooves: readonly Groove[]; golds: number; index: number; recordings: number }): Picture => ({
   name: `Ethos ${p.index}`,
-  svg: `${him("celebrate", 512, 268, 372)}<svg x="150" y="494" width="780" height="804" viewBox="0 0 400 412">${record(p.grooves, p.golds)}</svg>`,
+  svg: `${him("celebrate", 512, 268, 372)}<svg x='150' y='494' width='780' height='804' viewBox='0 0 400 412'>${record(p.grooves, p.golds)}</svg>`,
   words: [[String(p.index), 248, 800, INK, 70, 288], ["out of 1000", 44, 400, SOFT, 82, 352], [String(p.recordings), 92, 800, INK, 540, 900, "center"], [p.recordings === 1 ? "recording" : "recordings", 30, 700, INK, 540, 944, "center"], ["ethos", 46, 800, INK, W - 74, 120, "right"]],
 });
 
 /** His tail, a stripe for every one of them. Up to twelve it is along the floor and up the side, all of it on the picture; after that it is round him, as it is in the app. */
 export function aTail({ days }: { days: number }): Picture {
   const floor = 1230, words: Words[] = [[String(days), days > 99 ? 250 : 300, 800, INK, 66, 318], ["days in a row", 60, 700, INK, 78, 404]];
-  const ground = `<rect x="0" y="${floor}" width="${W}" height="6" fill="${EDGE}"/>`;
+  const ground = `<rect x='0' y='${floor}' width='${W}' height='6' fill='${EDGE}'/>`;
   if (days > COILED) {
     /* laid out as on a phone, and then as big as the picture */
     const by = W / PHONE, feet = floor / by, { shape, cx, him: tall } = wound(days, PHONE, feet, 770 / by), wide = (tall * 420) / 428;
-    return { name: `${days} days`, svg: `${ground}<g transform="scale(${by})">${tailMarkup(shape, days, "sendt")}${him("celebrate", cx - wide * (208 / 420), feet - wide * (430 / 420), wide, -1)}</g>`, words: [...words, ["ethos", 46, 800, INK, W - 74, 120, "right"]] };
+    return { name: `${days} days`, svg: `${ground}<g transform='scale(${by})'>${tailMarkup(shape, days, "sendt")}${him("celebrate", cx - wide * (208 / 420), feet - wide * (430 / 420), wide, -1)}</g>`, words: [...words, ["ethos", 46, 800, INK, W - 74, 120, "right"]] };
   }
   /* as big as leaves the whole of it on the picture: there is so much floor, and so much up the side */
   const k = Math.min(2.35, 1560 / (128 + 44 * (4 + days))), size = 186 * k, cx = 30 + size / 2;
@@ -74,7 +74,7 @@ async function drawn({ name, svg, words }: Picture): Promise<File | null> {
   if (!c) return null;
   const font = getComputedStyle(document.body).getPropertyValue("--font-lexend").trim() || "system-ui";
   await document.fonts?.load(`800 300px ${font}`).catch(() => {});
-  const picture = await loaded(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">${svg}</svg>`)}`);
+  const picture = await loaded(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${W}' height='${H}' viewBox='0 0 ${W} ${H}'>${svg}</svg>`)}`);
   c.fillStyle = "#fff";
   c.fillRect(0, 0, W, H);
   c.drawImage(picture, 0, 0, W, H);

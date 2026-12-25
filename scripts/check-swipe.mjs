@@ -142,7 +142,7 @@ if (want("follow")) {
   ok("its neighbour is beside it, a page's width to the right", held.paneShown && near(held.pane, held.page + 390), `pane at ${held.pane}`);
   /* a build's alone: under next dev it is bare ground (components/TabPictures.tsx) */
   if (DEV) console.log("SKIP  the neighbour nobody has opened is Games as it would open, with what this phone knows on it (a build's alone)");
-  else ok("the neighbour nobody has opened is Games as it would open, with what this phone knows on it", held.paneKind === "drawn" && /Games/.test(held.paneText) && /rounds left/.test(held.paneText), `${held.paneKind}: ${held.paneText.slice(0, 90)}`);
+  else ok("the neighbour nobody has opened is Games as it would open, with what this phone knows on it", held.paneKind === "drawn" && /Games/.test(held.paneText) && /Weekly boss/.test(held.paneText) && /Interrupted/.test(held.paneText), `${held.paneKind}: ${held.paneText.slice(0, 90)}`);
   ok("the bar's well is under the same thumb", near(held.well, (110 / 390) * held.step, 0.8), `well at ${held.well?.toFixed(1)} of a ${held.step.toFixed(1)} step`);
   ok("nothing has navigated while the finger is down", held.path === "/");
   ok("the button under the finger is not held down by a swipe", held.swiping && !held.down);

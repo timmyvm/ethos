@@ -176,12 +176,6 @@ export function levelChoices(open: LevelN): LevelN[] {
   return ([1, 2, 3] as const).filter((n) => n <= open);
 }
 
-/** The XP a level pays when its staging runs: "×1.5 XP". Null at ×1. */
-export function xpLabel(multiplier: number): string | null {
-  if (!Number.isFinite(multiplier) || multiplier <= 1) return null;
-  return `×${Math.round(multiplier * 100) / 100} XP`;
-}
-
 function clamp01(n: number): number {
   return Number.isFinite(n) ? Math.min(0.999999, Math.max(0, n)) : 0;
 }

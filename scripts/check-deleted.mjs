@@ -133,7 +133,9 @@ const SCENES = {
   async tomorrow() {
     const s = await start();
     await s.page.addInitScript((c) => { if (sessionStorage.getItem("cue")) return; sessionStorage.setItem("cue", "1"); localStorage.setItem("ethos.cue", c); }, JSON.stringify({ uid: "u1", state: cue("2026-01-01") }));
-    const recorder = async () => { await wake(s.page, "/rep?topic=t2&ready=1&back=%2F", s.said, 'main button[data-record="start"]'); await sleep(1500); return (await s.page.locator("main").innerText()).replace(/\s+/g, " "); };
+    const recorder = async () => { await wake(s.page, "/rep?topic=t2&ready=1&back=%2F", s.said, 'main button[data-record="start"]'); await sleep(1500); const says = async () => (await s.page.locator("main").innerText()).replace(/\s+/g, " "), first = await says();
+      /* the sentence to say first has the page to itself, and what it is about comes after it, over the topic */
+      const skip = s.page.getByRole("button", { name: "Skip" }); if (!(await skip.count())) return first; await skip.first().tap(); await sleep(1200); return `${first} ${await says()}`; };
     const before = await recorder();
     await press(s); await leave(s.page); await sleep(1500);
     const after = await recorder();
@@ -156,9 +158,9 @@ const SCENES = {
     for (const id of ["u1", "u2", "u3"]) {
       await s.page.addInitScript((id) => { for (const k of ["sb-supabase-auth-token", "sb-supabase.local-auth-token"]) { const t = JSON.parse(localStorage.getItem(k)); t.user.id = id; localStorage.setItem(k, JSON.stringify(t)); } }, id);
       await wake(s.page, "/", s.said, "[data-look=today]"); await sleep(2400);
-      offered[id] = /\d:\d\d is still here/.exec(await s.page.locator(".today-foot").innerText())?.[0] ?? "none";
+      offered[id] = /\d:\d\d recording is still here/.exec(await s.page.locator(".today-foot").innerText())?.[0] ?? "none";
     }
-    ok("two: each is offered their own, and a third none", offered.u1 === "0:34 is still here" && offered.u2 === "0:41 is still here" && offered.u3 === "none", JSON.stringify(offered));
+    ok("two: each is offered their own, and a third none", offered.u1 === "0:34 recording is still here" && offered.u2 === "0:41 recording is still here" && offered.u3 === "none", JSON.stringify(offered));
     return s;
   },
 };

@@ -266,7 +266,17 @@ export const FREEZE_CHIP = "+1 day off";
 const OWN: Readonly<Record<number, string>> = {
   1: "That gold stripe’s yours.\nTalk tomorrow, get another.",
   2: "It’s a habit starting.",
+  3: "That’s another stripe.\nHeavier than it looks.",
+  /* he has four of his own, the pale ones (components/demos/tail.ts) */
+  4: "That’s one for every stripe\nI was born with.",
+  5: "There’s more of you on it\nthan me now.",
+  6: "One more stripe.\nI keep turning round to look.",
   7: "It’s taller than I am now.",
+  8: "It knocks things over now.\nI’m not sorry.",
+  9: "Today’s spoken for.\nSo is my tail.",
+  10: "Double figures.\nIt’s gone to my tail.",
+  11: "Somebody asked about it.\nI was very calm.",
+  12: "It’s nearly off\nthe top of the screen.",
   13: "It won’t fit beside me\nany more.",
   14: "It goes right over my head now.",
   30: "It goes all the way round me now.",
@@ -275,17 +285,27 @@ const OWN: Readonly<Record<number, string>> = {
   200: "Doorways are a problem.",
   365: "A whole year, out loud.\nPlease send snacks.",
 };
-const BESIDE = ["That’s another stripe.\nHeavier than it looks.", "One more stripe.\nI keep turning round to look.", "Today’s spoken for.\nSo is my tail."] as const;
-const ROUND = ["It’s lovely and warm\nin here.", "Somebody’s going to trip\nover this.", "Today’s spoken for.\nSomewhere, an um is nervous."] as const;
-/** it stands beside him up to this many, and goes round him after (components/demos/tail.ts COILED) */
-const STANDS = 12;
+/** From the fifteenth day on it is round him, and these take turns. This page is seen every day, so there are enough of them that none is back within a week. */
+const ROUND = [
+  "It’s lovely and warm\nin here.",
+  "Somebody’s going to trip\nover this.",
+  "Today’s spoken for.\nSomewhere, an um is nervous.",
+  "I’ve had to learn\nto sleep in a circle.",
+  "Another one on the end.\nThe end’s getting far away.",
+  "It has its own seat\non the bus now.",
+  "If I turn round now,\nit takes a while.",
+  "Same again tomorrow?\nAsking for a tail.",
+  "I’ve started introducing it\nseparately.",
+  "It used to be a short tail.\nI remember it fondly.",
+] as const;
+/** and past a hundred this is so as well */
+const GOLD = "There’s more gold on it\nthan there is me.";
 
-/** The day's own line, and on the days between, one of three in turn. The same count always says the same thing. */
+/** The day's own line, or one of those in turn. The same count always says the same thing. */
 export function streakCheer(to: number): string {
   if (OWN[to]) return OWN[to];
   if (to > 365 && to % 365 === 0) return "Another year, out loud.\nMore snacks, please.";
-  if (to > 100 && to % 4 === 0) return "There’s more gold on it\nthan there is me.";
-  const list = to > STANDS ? ROUND : BESIDE;
+  const list = to > 100 ? [...ROUND, GOLD] : ROUND;
   return list[Math.max(0, to) % list.length];
 }
 

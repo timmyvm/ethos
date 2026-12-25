@@ -708,10 +708,11 @@ if (!ONLY.length) {
   at = (await vib(page)).length;
   await page.locator("[role=tabpanel]:not([inert]) a[data-lesson]").first().focus();
   await page.keyboard.press("Enter");
-  await page.waitForFunction(() => location.pathname === "/rep", null, { timeout: 8000 }).catch(() => {});
+  /* the first in a skill they have never recorded in opens on its two ways, and the rest on the recorder or their own page */
+  await page.waitForFunction(() => location.pathname !== "/", null, { timeout: 8000 }).catch(() => {});
   await sleep(500);
   felt = await since(page, at);
-  ok("nor does a lesson", (await page.evaluate(() => location.pathname)) === "/rep" && felt.length === 0, JSON.stringify(felt));
+  ok("nor does a lesson", /^\/(rep|practice|lessons)/.test(await page.evaluate(() => location.pathname)) && felt.length === 0, `${await page.evaluate(() => location.pathname)} ${JSON.stringify(felt)}`);
   await page.goto(`${BASE}/`);
   await page.waitForSelector('main [data-look="today-row"]', { timeout: 20000 });
   await settle(page);

@@ -263,7 +263,10 @@ async function shoot(name, w, h, theme, again = 1) {
     heard.push(`NEVER GOT THERE ${e.message.split("\n")[0]}`);
   }
   /* what is for sale is whole on the first screen: whatever of it goes under the foot is said */
-  const cut = await page.evaluate(() => { const part = document.querySelector('[role="dialog"] [data-sheet-scroll]'), sell = part?.querySelector(".sell"); return sell && part.scrollTop === 0 ? sell.getBoundingClientRect().bottom - part.getBoundingClientRect().bottom : 0; }).catch(() => 0);
+  const under = () => page.evaluate(() => { const part = document.querySelector('[role="dialog"] [data-sheet-scroll]'), sell = part?.querySelector(".sell"); return sell && part.scrollTop === 0 ? sell.getBoundingClientRect().bottom - part.getBoundingClientRect().bottom : 0; }).catch(() => 0);
+  let cut = await under();
+  /* a sheet whose code came late is still growing into its room */
+  if (cut > 1) { await sleep(900); cut = await under(); }
   if (cut > 1) heard.push(`CUT ${Math.round(cut)}px of what is for sale is under the foot`);
   if (!went && again > 0) { await context.close(); await sleep(4000); return shoot(name, w, h, theme, again - 1); }
   if (!went) missed++;

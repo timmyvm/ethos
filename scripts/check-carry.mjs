@@ -21,7 +21,8 @@
  *             no room for him he comes once its words have gone
  *   hostile   and after a round he goes from the verdict to his notes, and from them to the
  *             next claim, and is there on every frame of both
- *   first     the end of the first run: he and the line are where the recorder has them
+ *   first     the end of the first run: the dots on the topic they picked are the recorder's line, he
+ *             goes over from the corner to stand on it, and the key draws in to the round one
  *   browser   the phone's own back: it is simply there, and nothing moves
  *   twice     pressed twice, as quick as a machine and as slow as a thumb, is one recorder and
  *             one back from it: the second press is on nothing that has come since the first
@@ -61,7 +62,7 @@ let passed = 0, failed = 0, heard = [];
 const ok = (what, pass, detail = "") => heard.push([what, !!pass, detail]);
 
 const DISC = "button.rc-disc:not([aria-disabled])", CROSS = ".flow-bar button, .flow-bar a", FRAME = 1000 / 60;
-const WALKED = { answers: { ageBand: "18_24", goal: "sharper", pains: ["fillers"], level: "some" }, step: 12, done: false, start: null, walk: 4 };
+const WALKED = { answers: { ageBand: "18_24", goal: "sharper", pains: ["fillers"], level: "some" }, step: 8, done: false, start: null, walk: 5 };
 
 /** Down with the finger, and what is on the page as it lifts. */
 async function press(page, sel) {
@@ -180,9 +181,9 @@ async function stayed(page, from, what) {
   ok(`${at}: never jumps`, !jump, jump && `${Math.round(jump.d)} px in a frame, of ${Math.round(way)}, ${Math.round(jump.t)} ms in`);
 }
 
-/** The last question of the first run, answered, and on to its last screen. The recorder's parts come while the questions are answered. */
+/** The last question of the first run, and it is answered: the topic is picked, the key is up, and the next thing is the microphone. */
 const LAST = { path: "/welcome", ready: ".flow .shelf .key", set: { "ethos.onboarding": JSON.stringify(WALKED), "ethos.daily": "2" }, fresh: true };
-const toLast = async (page) => { await sleep(1600); await page.locator(".choice").first().click(); await sleep(900); await page.locator(".flow .shelf .key").first().click(); await sleep(3400); };
+const toLast = async (page) => { await sleep(1600); await page.locator(".choice").first().click(); await page.waitForSelector(".flow .shelf .key:not([aria-disabled])", { timeout: 20_000 }); await sleep(2200); };
 
 const CASES = {
   talk: { run: async (page) => { await hold(page); await through(page, await press(page, DISC), "/rep", "in"); } },
@@ -278,10 +279,10 @@ const CASES = {
     run: async (page, { w }) => {
       await toLast(page);
       const place = await page.getAttribute(".walk-him", "data-place");
-      /* the first run is wider than the recorder there, and he stays on the key */
-      if (w >= 900) return ok("on a computer he is on the key", place === "key", place);
-      ok("he is on the line", place === "line", place);
-      await hold(page); await through(page, await press(page, ".flow .shelf .key"), "/rep", "first", ["him"]);
+      ok("he leans on the two topics", place === "corner", place);
+      /* the first run is wider than the recorder there, and it is a page like any other */
+      if (w >= 900) return;
+      await hold(page); await through(page, await press(page, ".flow .shelf .key"), "/rep", "first");
     },
   },
   browser: { run: async (page) => { await talk(page); await watched(page, "/"); await page.goBack(); const is = await arrived(page); ok("nothing moves", !is.crossing && !is.push && is.opacity === "1", JSON.stringify(is)); await sleep(700); await whole(page, "/"); } },

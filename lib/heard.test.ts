@@ -84,6 +84,18 @@ describe("the cue they carry", () => {
   });
 });
 
+describe("a lesson", () => {
+  const SAID = "The part of the city I love most is (1.6) the market on a Saturday. You can get breakfast there for three dollars, um, and nobody minds. I go every single week with my brother.";
+  const carried: CueStep = { answer: null, cue: { kind: "filler", word: "um", from: 3, last: 3, givenOn: "2026-12-01", answeredOn: null, tries: 0, line: null }, fresh: false, next: null };
+  it("has what it was about said about it, whatever they were carrying", () => {
+    expect(plain(hears(talk(SAID), "pause", { cue: carried })?.title)).toBe("Next time, pause where the “um” was");
+    expect(plain(hears(talk(SAID), "pause", { cue: carried, lesson: "the-landing", tier1: { pause: 40, fillers: 60, repairs: 100, pace: 90, range: 80 } })?.title)).toBe("Next time, pause between sentences");
+  });
+  it("and where that went well, it is what they carry", () => {
+    expect(plain(hears(talk(SAID), "pause", { cue: carried, lesson: "the-landing", tier1: { pause: 90, fillers: 60, repairs: 100, pace: 90, range: 80 } })?.title)).toBe("Next time, pause where the “um” was");
+  });
+});
+
 describe("where there is nothing to do about it", () => {
   const clean = talk("The river is lower this year. Farmers noticed it first. A dry spring did most of that, and the rest was us. We can fix the part that was us.");
   it("says what went well, of what it was for, and only that", () => {

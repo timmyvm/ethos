@@ -7,9 +7,12 @@
  * what somebody wants to know is one press away.
  *
  * The counts stand under each other and so do the words, whatever is in the other column.
+ *
+ * What is pressed stays under the finger while the one over it shuts, and what it opens to say is
+ * all on the screen: the page goes up with it as it unfolds, as far as it has to.
  */
 
-import { useId, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Disclosure } from "@/components/ui/Disclosure";
 import { BAND_INK, BAND_WORD, type Band } from "@/lib/dimension-rows";
 import type { FoldedRow } from "@/lib/numbers";
@@ -32,12 +35,45 @@ export function FoldRows({ rows }: { rows: readonly Folds[] }) {
   return <div className="num-rows">{rows.map((r) => <One key={r.key} row={r} open={open === r.key} onOpen={() => setOpen((was) => (was === r.key ? null : r.key))} />)}</div>;
 }
 
+/** ms: one has shut and the other is open (app/globals.css, .folds) */
+const UNFOLDS_MS = 280;
+/** between the end of what it says and the edge of the screen */
+const CLEAR_PX = 12;
+/** the bar over a page one step in, which the row must not go under */
+const BAR_PX = 104;
+
+/** Holds a row that has just been pressed where it is, and lifts it as far as what it opens needs. It is over in the time that takes, or as soon as they touch the page themselves. */
+function holds(row: HTMLElement): () => void {
+  let box = row.parentElement;
+  while (box && !/auto|scroll/.test(getComputedStyle(box).overflowY)) box = box.parentElement;
+  const page = box ?? document.scrollingElement ?? document.documentElement;
+  const edges = () => {
+    if (box) { const r = box.getBoundingClientRect(); return [r.top, r.bottom]; }
+    const tabs = document.querySelector("nav.tabs")?.getBoundingClientRect();
+    return [BAR_PX, tabs && tabs.top > window.innerHeight / 2 ? tabs.top : window.innerHeight];
+  };
+  const was = row.getBoundingClientRect().top, until = performance.now() + UNFOLDS_MS;
+  let raf = 0;
+  const done = () => { cancelAnimationFrame(raf); for (const e of ["pointerdown", "touchstart", "wheel"]) window.removeEventListener(e, done, true); };
+  const step = () => {
+    const [top, foot] = edges(), r = row.getBoundingClientRect();
+    page.scrollTop += r.top - Math.max(top, Math.min(was, foot - CLEAR_PX - r.height));
+    if (performance.now() < until) raf = requestAnimationFrame(step); else done();
+  };
+  raf = requestAnimationFrame(step);
+  for (const e of ["pointerdown", "touchstart", "wheel"]) window.addEventListener(e, done, { capture: true, passive: true });
+  return done;
+}
+
 function One({ row, open, onOpen }: { row: Folds; open: boolean; onOpen: () => void }) {
   const id = useId();
+  const all = useRef<HTMLElement>(null);
+  const letGo = useRef<(() => void) | null>(null);
+  useEffect(() => () => letGo.current?.(), []);
   const { name, count = null, ink = "ink", band = null } = row;
   return (
-    <section data-row={row.key} data-band={band ?? undefined}>
-      <button type="button" className="go-row num-fold" aria-expanded={open} aria-controls={id} onClick={onOpen}>
+    <section ref={all} data-row={row.key} data-band={band ?? undefined}>
+      <button type="button" className="go-row num-fold" aria-expanded={open} aria-controls={id} onClick={() => { if (!open && all.current) letGo.current = holds(all.current); onOpen(); }}>
         <span data-row-name="">{name}</span>
         {count === null ? null : <b style={{ "--num": INK[ink] } as CSSProperties}>{count}</b>}
         {band ? <span data-band-word="" style={{ color: BAND_INK[band] }}>{BAND_WORD[band]}</span> : null}

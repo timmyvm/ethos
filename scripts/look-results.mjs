@@ -266,7 +266,7 @@ async function walk(name, { w, h, theme, at }) {
   if (s.anonymous || !s.rows?.length) await context.addInitScript(() => { localStorage.removeItem("ethos.gates.rep1"); localStorage.removeItem("ethos.gates.streak"); });
   if (s.phone) await context.addInitScript(pushing, s.phone);
   /* the web's launch switch, which a server started without it leaves the name of in the page (as in look-premium.mjs) */
-  if (s.sells) await context.addInitScript(() => { window.process = { env: { NEXT_PUBLIC_CHECKOUT_OPEN: "1" } }; });
+  if (s.sells) await context.addInitScript(() => { const env = { NEXT_PUBLIC_CHECKOUT_OPEN: "1" }; window.process = { env }; window.__env = env; });
   if (s.till) await context.route("**/rest/v1/coin_ledger**", (r) => (r.request().method() === "POST" ? r.fulfill(F.json(r.request().postDataJSON().map((_, i) => ({ id: `c${i}` })), 201)) : r.fallback()));
   /* the days off that were spent, by how many days ago; with none of them bought or held, a missed day is a missed day */
   if (s.off) await context.route(/supabase\.local\/rest\/v1\/(streak_freezes|coin_ledger)/, (r) => r.fulfill(F.json(/streak_freezes/.test(r.request().url()) ? s.off.map((ago) => ({ used_on: new Intl.DateTimeFormat("en-CA", { timeZone: "Australia/Melbourne" }).format(new Date(Date.now() - ago * 86_400_000)) })) : [])));

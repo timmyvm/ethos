@@ -173,7 +173,7 @@ function Label({ score, groove, name, onName, onSigned, waiting }: { score: numb
                 {/* as wide as what is on it, so that the two of them are in the middle together */}
                 <span className="signed-field" data-empty={name ? undefined : ""}>
                   <span aria-hidden="true">{name || " "}</span>
-                  <input ref={field} value={name} maxLength={MAX_NAME} autoComplete="given-name" autoCapitalize="words" autoCorrect="off" spellCheck={false} enterKeyHint="done" onFocus={() => setWriting(true)} onBlur={done} onChange={(e) => onName(e.target.value)} onSelect={({ currentTarget: { value, selectionStart, selectionEnd } }) => setAtEnd(selectionStart === value.length && selectionEnd === value.length)} onKeyDown={(e) => { if (e.key === "Enter") field.current?.blur(); }} />
+                  <input ref={field} value={name} maxLength={MAX_NAME} autoComplete="given-name" autoCapitalize="words" autoCorrect="off" spellCheck={false} enterKeyHint="done" onFocus={(e) => { setWriting(true); setAtEnd(true); e.target.setSelectionRange(e.target.value.length, e.target.value.length); }} onBlur={done} onChange={(e) => onName(e.target.value)} onSelect={({ currentTarget: { value, selectionStart, selectionEnd } }) => setAtEnd(selectionStart === value.length && selectionEnd === value.length)} onKeyDown={(e) => { if (e.key === "Enter") field.current?.blur(); }} />
                 </span>
               </span>
             </span>

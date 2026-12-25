@@ -23,6 +23,7 @@ import type { CoachOutput } from "@/lib/coach";
 import { dayKey } from "@/lib/days";
 import { backRetraces, goBack } from "@/lib/back";
 import { beginGoing } from "@/lib/going";
+import { forgetProfile } from "@/lib/held";
 import { hostileRecordOf } from "@/lib/hostile";
 import { repairsFromScore } from "@/lib/index-score";
 import { parsePracticeId } from "@/lib/lesson-progress";
@@ -163,10 +164,11 @@ export default function RepDetail({ params, searchParams }: { params: Promise<{ 
     if (read.ok) setStored(read.data);
     else setFailed(true);
   }, [id]);
+  const readPlan = useCallback(() => fetchProfile().then((p) => setPremium(p?.premium ?? false)).catch(() => setPlanFailed(true)), []);
   useEffect(() => {
     void load();
-    fetchProfile().then((p) => setPremium(p?.premium ?? false)).catch(() => setPlanFailed(true));
-  }, [load]);
+    void readPlan();
+  }, [load, readPlan]);
 
   /*
    * Deleted is off every screen at once and written down (lib/going.ts), and offered back in the
@@ -277,7 +279,8 @@ export default function RepDetail({ params, searchParams }: { params: Promise<{ 
         }
       />
       {asks ? <Confirm title="Delete this recording?" line="Its sound, its words and its number go, and its groove comes off your record." action="Delete it" onYes={remove} onClose={() => setAsks(false)} /> : null}
-      {paywall ? <Paywall {...paywall} onClose={() => setPaywall(null)} /> : null}
+      {/* once they are in, what the camera saw is right behind the sheet before it goes */}
+      {paywall ? <Paywall {...paywall} onIn={() => { forgetProfile(); void readPlan(); }} onUnlocked={() => setPaywall(null)} onClose={() => setPaywall(null)} /> : null}
     </main>
   );
 }

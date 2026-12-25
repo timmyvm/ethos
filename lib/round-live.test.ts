@@ -12,7 +12,6 @@ import {
   nextCutIn,
   pickLine,
   planCutIns,
-  xpLabel,
   type CutInPlan,
 } from "./round-live";
 
@@ -214,11 +213,5 @@ describe("the level control", () => {
     expect(levelChoices(1)).toEqual([1]);
     expect(levelChoices(2)).toEqual([1, 2]);
     expect(levelChoices(3)).toEqual([1, 2, 3]);
-  });
-
-  it("names the XP a level pays, and nothing at x1", () => {
-    expect(xpLabel(2.5)).toBe("×2.5 XP");
-    expect(xpLabel(1.88)).toBe("×1.88 XP");
-    expect(xpLabel(1)).toBeNull();
   });
 });

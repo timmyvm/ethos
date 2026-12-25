@@ -208,7 +208,7 @@ describe("a sign-up with no session meets a confirmed account", () => {
       error: null,
     };
     const r = await createAccount(EMAIL, PASSWORD, NEXT);
-    // A sign-up that met an account (#497): "That email already has an account, so you’re signed in."
+    // A sign-up that met an account (#497): "You’re signed in", and under it "That email already has an account".
     expect(r).toEqual({ ok: true, account: "existing" });
     expect(r.checkInbox).toBeUndefined();
     expect(called("signUp")).toHaveLength(1);

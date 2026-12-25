@@ -186,7 +186,7 @@ const WHERE: Record<string, string> = {
   "components/hostile/Notes.tsx": "a verdict, which a round with them in it never has",
   "components/hostile/StoredVerdict.tsx": "never drawn over them (RepResult)",
   "components/rep/Reading.tsx": "draws what readBack leaves",
-  "components/rep/Wait.tsx": "handed what readBack leaves by Reading, and nothing by an upload",
+  "components/rep/Wait.tsx": "handed what readBack leaves by Reading, for a recording and for an upload",
   "components/rep/TheirWords.tsx": "handed what readBack leaves by the wait, and by the score only where he goes through them again, which over these he does not (ResultFlow)",
   "components/result/Heard.tsx": "a screen that never comes after them (lib/result-steps.ts sitting)",
   "components/result/PointList.tsx": "drawn by Round and by RepResult's Points row, neither of which is there over them",

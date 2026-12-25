@@ -198,7 +198,8 @@ for (const [w, h] of SIZES) for (const theme of THEMES) {
     extraReps.push(...(state.rows ?? []));
     Object.assign(gamesMode, { on: !!state.played, playedToday: !!state.played });
     const { context, page, said } = await phone(browser, { w, h, theme, net: state.net ?? [] });
-    page.setDefaultTimeout(15_000);
+    /* a page that is reading bodies has little time for anybody else */
+    page.setDefaultTimeout(state.pose ? 60_000 : 15_000);
     /* somebody else's edit is not sent to the page: it put a state back to its beginning half way to its picture */
     await context.routeWebSocket(/webpack-hmr/, () => {});
     if (state.plan) resetPlan(state.plan);

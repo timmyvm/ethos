@@ -32,6 +32,17 @@ const PROOF_MS = 320;
 
 interface Played { seconds: number; words: PlayedWord[]; ums: number[]; quiets: { at: number; len: number }[] }
 
+/** A piece out of the middle of a longer sentence says so at the end it was cut from: it is their words, and they did not stop there. */
+function cutOut(words: readonly PlayedWord[]): PlayedWord[] {
+  const said = (w: PlayedWord) => w.kind !== "um" && w.kind !== "quiet";
+  const last = words.length - 1;
+  return words.map((w, i) => {
+    if (!said(w)) return w;
+    const from = i === 0 && /^\p{Ll}/u.test(w.text) ? "…" : "", to = i === last && !/[.!?…]["”’)]*$/.test(w.text) ? "…" : "";
+    return from || to ? { ...w, text: `${from}${to ? w.text.replace(/[,;:]+$/, "") : w.text}${to}` } : w;
+  });
+}
+
 /** The same few seconds, with the quiet where the um was: every word after it is said that much sooner or later. */
 function quietThere(all: Played, cut: { from: number; until: number }): Played {
   const by = QUIET_S - (cut.until - cut.from), gone = (t: number) => t >= cut.from - 0.05 && t < cut.until - 0.02;
@@ -93,7 +104,7 @@ export function Heard({ heard, take, pieces, fillers, pauses, without, onSeen, b
 
 function Sounds({ part, other, take, pieces, fillers, pauses, without, onHeard }: { part: HeardPart; other: string | null; take: TakeAudio; pieces: readonly SaidPiece[]; fillers: readonly { t: number }[]; pauses: readonly { t: number; len: number }[]; without: Without; /** they have heard the second of them to its end */ onHeard: () => void }) {
   /* a pause that is still going as it stops is not between two of the words they can read */
-  const first = useMemo(() => { const whole = (p: { t: number; len: number }) => p.t + p.len < part.until; return partOf({ from: part.from, until: part.until, pieces, fillers, pauses: pauses.filter(whole), chips: whole }); }, [part, pieces, fillers, pauses]);
+  const first = useMemo(() => { const whole = (p: { t: number; len: number }) => p.t + p.len < part.until; const all = partOf({ from: part.from, until: part.until, pieces, fillers, pauses: pauses.filter(whole), chips: whole }); return { ...all, words: cutOut(all.words) }; }, [part, pieces, fillers, pauses]);
   const cut = part.cut;
   const second = useMemo(() => (cut ? quietThere(first, { from: cut.from - part.from, until: cut.until - part.from }) : null), [first, cut, part]);
   const mine = useTakeSound(take, first.seconds, { from: part.from, until: part.until });

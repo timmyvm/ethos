@@ -14,7 +14,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { UndoToast } from "@/components/ui/Toast";
-import { GOING_EVENT, going, isOffering, refuse, stopGoing } from "@/lib/going";
+import { GOING_EVENT, going, isOffering, letGo, refuse, stopGoing } from "@/lib/going";
 
 const offered = (): string | null => going().filter((g) => g.offered && isOffering(g.id)).pop()?.id ?? null;
 
@@ -23,7 +23,8 @@ type Deleting = typeof import("@/lib/recording-delete");
 let held: Deleting | null = null;
 const hold = () => (held ? Promise.resolve(held) : import("@/lib/recording-delete").then((m) => (held = m)));
 const ask = (m: Deleting, id: string) => void m.deleteRecording(id).then((r) => { if (!r.ok && !r.owed) refuse(id); });
-const finish = (id: string) => { if (held) ask(held, id); else void hold().then((m) => ask(m, id)).catch(() => {}); };
+/** The offer is let go of before anything is fetched: with no signal the fetching fails, and what is owed is then done as soon as there is one (components/DeleteOwed.tsx), which leaves alone what a page is still offering back. */
+const finish = (id: string) => { letGo(id); if (held) ask(held, id); else void hold().then((m) => ask(m, id)).catch(() => {}); };
 
 /** Left and drawn again in the same moment is not left (a page that is drawn twice as it opens). */
 let left = 0;

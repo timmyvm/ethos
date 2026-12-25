@@ -15,10 +15,16 @@ export function Shut({ onBack }: { onBack?: () => void }) {
   return (
     <Flow data-wide="">
       <Walk
-        step={{ id: "young", at: "middle", pose: "hello", last: !onBack, say: `**${AGE_STOP.title}.**\n${AGE_STOP.line.replace(". ", ".\n")}`, note: <>{AGE_STOP.slip} <a href={`mailto:${AGE_STOP.write}`} className="text-link">{AGE_STOP.write}</a>.</>, cta: AGE_STOP.action, href: `mailto:${AGE_STOP.write}` }}
+        step={{ id: "young", at: "middle", pose: "hello", last: !onBack, say: `**${AGE_STOP.title}.**\n${AGE_STOP.line.replace(". ", ".\n")}`, note: <Slipped />, cta: AGE_STOP.action, href: `mailto:${AGE_STOP.write}` }}
         onNext={() => {}}
         onBack={() => onBack?.()}
       />
     </Flow>
   );
+}
+
+/** Somebody who pressed the wrong one, and who can help: the address stays with the words it belongs to (components/auth/Sentences.tsx). */
+function Slipped() {
+  const [asks, then] = AGE_STOP.slip.split("? ");
+  return <><span className="by-sentence">{asks}?</span> <span className="by-sentence">{then} <a href={`mailto:${AGE_STOP.write}`} className="text-link">{AGE_STOP.write}</a>.</span></>;
 }

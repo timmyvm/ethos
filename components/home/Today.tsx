@@ -16,6 +16,7 @@ import { SwapKey } from "@/components/press/SwapKey";
 import { Face, art } from "@/components/press/art";
 import { Mic } from "@/components/press/brand";
 import { PencilIcon } from "@/components/press/icons";
+import { useSecondTap } from "@/components/press/second-tap";
 import { still } from "@/components/press/still";
 import { Disc } from "@/components/record/Disc";
 import { Groove as OneRecord } from "@/components/record/Groove";
@@ -219,6 +220,8 @@ export function Today() {
   const href = left === "sign" ? KEEP_THEM : next.href;
   const [going, setGoing] = useState(false);
   const flow = useRef<HTMLElement>(null);
+  /* the number stands where the recorder's cross stood: the second half of a double tap on that is not a press on this */
+  const second = useSecondTap();
   useEffect(() => { if (known) router.prefetch(href); }, [known, href, router]);
   useEffect(() => {
     if (!going) return;
@@ -304,7 +307,7 @@ export function Today() {
       <Suspense fallback={null}><OpenedOn onLessons={lessons} /></Suspense>
       <Flow ref={flow} className="today" data-look="today" data-going={going && left === "sign" ? "record" : undefined}>
         <header className="today-top">
-          {head.number !== null ? <Link href="/history" prefetch={false} data-press="" className="today-number" aria-label={`Your Ethos number, ${head.number} out of 1000. Open the Log`}><b>{head.number}</b><span>out of 1000</span></Link>
+          {head.number !== null ? <Link href="/history" prefetch={false} data-press="" className="today-number" onClick={(e) => { if (second(e)) e.preventDefault(); }} aria-label={`Your Ethos number, ${head.number} out of 1000. Open the Log`}><b>{head.number}</b><span>out of 1000</span></Link>
             : t.reading ? <Skeleton type="today-number" lines={[136]} /> : <p className="today-number"><b data-name="">ethos</b></p>}
           {!t.streak || run < 1 ? null : (
             <button type="button" data-press="" aria-haspopup="dialog" className="today-days" data-today={spokeToday ? "" : undefined} aria-label={daysWords(run, spokeToday, !!heldToday)} onClick={() => setSheet("tail")}>

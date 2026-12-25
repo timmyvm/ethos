@@ -46,6 +46,8 @@ function backOf(from: string | string[] | undefined) {
   return path && /^\/rep\/[\w-]{1,64}$/.test(path) ? { href: path, label: "Recording" } : { href: "/you", label: "You" };
 }
 const NAME = "Say it better";
+/** What will be here. A line turns between the two sentences and not inside one. */
+const NOTHING = <><span className="inline-block">I listen for things you could say better.</span> <span className="inline-block">They end up here.</span></>;
 /** What the two colours mean, said in the two of them. */
 const LEGEND = <><span>You said the <s>grey one</s>.</span> <span>The <b>green one</b> says it better.</span></>;
 
@@ -75,7 +77,7 @@ export default function SayItBetter({ searchParams }: { searchParams: Promise<{ 
   const empty = read !== null && !read.items.some((i) => !i.state.hidden);
   return (
     <main className="say-page px-4 pt-7" data-empty={empty ? "" : undefined}>
-      <ScreenHeader title={NAME} subtitle={empty ? "When something could be said better, the better words end up here. Talk, and I’ll listen for some." : <span className="say-legend">{LEGEND}</span>} back={back} />
+      <ScreenHeader title={NAME} subtitle={empty ? NOTHING : <span className="say-legend">{LEGEND}</span>} back={back} />
       {read ? <List read={read} setRead={setRead} empty={empty} /> : <Bones />}
     </main>
   );

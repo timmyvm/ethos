@@ -664,6 +664,8 @@ body {
   /* the foot of a flow: a rule only when something scrolls under it */
   /* its rule is there all along and only shows, so nothing moves 2px when a page comes to its end */
   .shelf { padding: 12px var(--gutter) calc(16px + var(--safe-b)); background: var(--ground); border-top: 2px solid transparent; }
+  /* Chromium paints the edge of a layer in the colour that covers most of it, and in a foot with one key in it that is the key's: on a phone whose scale is not a whole number (bigger text, most Androids) a hair of orange went right across the page, over the key. In a layer of its own the key keeps its colour to itself. */
+  .shelf:not(.on-key) > .key:only-child { will-change: transform; }
   .shelf[data-ruled] { border-color: var(--edge); }
   /* what is on it goes, and the key stays down where it is */
   .flow[data-going] > :not(.shelf, .tabs) { opacity: 0; transition: opacity 170ms ease-out; }
@@ -811,6 +813,8 @@ body {
 :root[data-theme="dark"] .sheet-panel { border-top: 2px solid var(--edge); }
 .sheet-panel[data-closing="true"], .sheet-panel[data-held], .sheet-panel[data-dragging="true"] { animation: none; }
 .sheet-panel[data-dragging="true"] { transition: none; -webkit-user-select: none; user-select: none; }
+/* pulled up past where it rests, a sheet goes on being itself: under its foot is more of it, and not the page */
+.sheet-panel::after { content: ""; position: absolute; left: 0; right: 0; top: calc(100% - 1px); height: 50vh; background: var(--ground); }
 :root[data-motion="reduce"] .sheet-panel[data-closing="true"] { animation: fade-out 1ms linear forwards; }
 @keyframes sheet-in { from { transform: translateY(100%); } }
 .grab { width: 36px; height: 5px; border-radius: 3px; margin-inline: auto; background: var(--ink-3); opacity: 0.75; }
@@ -839,12 +843,6 @@ body {
 /* ================================================================= the screens */
 
 /* ---- a result (the score, what he heard) ---- */
-/* he stands on the end of what they said; on a short phone he comes up beside the number to make room */
-.perch { position: relative; z-index: 1; align-self: flex-end; width: fit-content; margin: 0 -8px calc(min(96px, 11cqh) * -0.2) 0; }
-@container (max-height: 700px) { .perch { margin-top: -5cqh; } }
-@container (max-height: 600px) { .perch { margin-top: -9cqh; } }
-/* over the boss's points he is beside nothing: the last of them is under it all */
-[data-points] > .perch { margin: 0 -8px calc(var(--row) * -0.2) 0; }
 /* he reads the recording once through, first word to last. In the kit's layer, because the wait's hair (`data-again`) is this one going on and on: out of it, this rule won and the wait stood still. */
 @layer components { .reads { position: absolute; top: -10px; bottom: -10px; left: 0; width: 2px; border-radius: 1px; background: var(--ink); animation: reads var(--ms) linear both; } }
 @keyframes reads { from { left: 0; } to { left: 100%; } }
@@ -1200,6 +1198,8 @@ body {
   /* he has the room, as big as it is, on the floor his points stand on */
   .boss-room { display: flex; flex: 1 1 0; flex-direction: column; justify-content: flex-end; min-height: 90px; container-type: size; }
   .boss-row.unread > .boss-dots { visibility: hidden; }
+  /* sat down he is drawn bigger, and he does not get there in one frame */
+  .boss-room .boss-row-him { transition: width 240ms var(--move), margin-left 240ms var(--move), bottom 240ms var(--move); }
   .boss-beats { flex: none; margin-top: 12px; font: 700 17px/24px var(--font-lexend), system-ui, sans-serif; }
   .boss-beats > span { display: inline-block; white-space: pre-wrap; }
   /* the browser's own cross is somebody else's blue */
@@ -1351,8 +1351,6 @@ body {
 .walk-was { position: absolute; inset: 0; transform-origin: 0 0; transform: translateY(-3px) scale(0.72); opacity: 0; animation: asked-out 110ms ease-out; }
 @keyframes asked-out { from { opacity: 1; transform: none; } }
 .speak[data-sudden] .walk-asked { animation: none; }
-/* Chromium paints the edge of a layer in the colour that covers most of it, and in a foot with one key in it that is the key's: on a phone whose scale is not a whole number (bigger text, most Androids) a hair of orange went right across the page, over the key. In a layer of its own the key keeps its colour to itself. */
-.flow:has(.walk-bar) > .shelf > .key { will-change: transform; }
 /* seven or eight of them stand up with an answer, one after another */
 .walk-bar > .line > i { transition-delay: calc(var(--k) * 40ms); }
 /* an answer there is no room for any more: the colour has gone out of its picture too, as it has of a way in that is down (.way-mark) */
@@ -1373,7 +1371,7 @@ body {
 .minutes { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: min(22px, 2.4cqh); }
 .minutes-picks { flex: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .choice.minutes-pick { flex-direction: column; justify-content: center; gap: min(4px, 0.4cqh); height: clamp(64px, 13.2cqh, 112px); min-height: 0; padding: 0; text-align: center; }
-.minutes-pick > b { font: 800 min(48px, 6.2cqh)/1 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.02em; }
+.minutes-pick > b { font: 800 min(48px, 6.2cqh)/1 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; }
 .minutes-pick > span { font: 400 15px/20px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
 .records-room { flex: 1; min-height: 0; container-type: size; display: grid; place-items: center; }
 /* 361 across, it is one 300 across and five behind it, each 12 further up and to the left; and however many there are, they stand in the middle of it together */
@@ -1388,14 +1386,14 @@ body {
 .record-bare { transition: transform 420ms cubic-bezier(0.4, 0, 0.3, 1); }
 [data-cut] > .record-front > .record-bare { transform: scale(0.3); }
 .record-label { position: absolute; inset: 31%; display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 50%; background: var(--paper); color: var(--paper-ink); }
-.record-label > b { font: 800 calc(var(--u) * 42)/1.05 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.02em; }
+.record-label > b { font: 800 calc(var(--u) * 42)/1.05 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; }
 .record-label > span { font: 400 max(12px, var(--u) * 15)/1.2 var(--font-lexend), system-ui, sans-serif; }
 
 /* The two he offers (app/welcome/Posters.tsx), each as tall as half the room, and what there is to know before anybody talks. */
 .posters { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: min(14px, 1.5cqh); }
 .posters-two { flex: 1; min-height: 0; display: grid; grid-auto-rows: 1fr; gap: min(12px, 1.4cqh); }
 .choice.poster { container-type: size; flex-direction: column; align-items: stretch; justify-content: center; gap: 0; min-height: 84px; padding: 0 16px; }
-.poster-time { display: flex; justify-content: space-between; font: 800 clamp(22px, 23cqh, 40px)/1 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.02em; }
+.poster-time { display: flex; justify-content: space-between; font: 800 clamp(22px, 23cqh, 40px)/1 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.005em; }
 .poster-line { display: flex; justify-content: space-between; margin: clamp(4px, 5.5cqh, 10px) 0 clamp(5px, 8cqh, 16px); }
 .poster-line > i, .poster-line.walk-line > i { position: static; flex: none; width: 4px; height: 4px; border-radius: 50%; background: var(--edge); }
 .choice[aria-checked="true"] > .poster-line > i { background: var(--ink-2); }
@@ -1884,7 +1882,8 @@ button.up-next { cursor: pointer; }
 .score-more { max-width: 34ch; margin-top: 6px; font: 400 17px/24px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); text-wrap: balance; }
 .score-facts { flex: none; min-height: min(62px, var(--q) * 8); margin: min(16px, var(--q) * 1.8) 0 4px; }
 .score-facts[data-none] { min-height: 0; margin-bottom: 12px; }
-.score-facts > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(max-content, 0.92fr); gap: 14px; }
+/* the ums have what they need, then the fact has its line, and what is left over is theirs again: neither is ever under the other */
+.score-facts > div { display: grid; grid-template-columns: minmax(min-content, 1fr) minmax(0, max-content); gap: 14px; }
 .score-fact > * { display: block; }
 .score-fact, .score-ums > p { font: 400 15px/20px var(--font-lexend), system-ui, sans-serif; }
 .score-fact > span { line-height: 24px; color: var(--ink); }
@@ -1901,7 +1900,7 @@ button.up-next { cursor: pointer; }
 [data-tight] .huge { --big: min(96px, 27cqw); margin-top: 6px; }
 [data-tight] :is(.score-goal, .score-under, .score-more) { font-size: 15px; line-height: 20px; margin-top: 3px; }
 @container (max-height: 600px) { .score-goal { font-size: 16px; line-height: 21px; margin-top: 4px; } .score-title { font-size: 25px; line-height: 31px; } .score-under { font-size: 17px; line-height: 23px; } .score-under[data-tone="won"] { font-size: 22px; line-height: 28px; } .score-more { font-size: 15px; line-height: 20px; margin-top: 4px; } }
-@container (max-width: 350px) { .score-facts > div { gap: 8px; } .score-fact, .score-ums > p, .score-fact > small { font-size: 14px; line-height: 19px; } .score-ums { gap: 7px; } .ums-key { padding-inline: 11px; gap: 6px; } }
+@container (max-width: 350px) { .score-facts > div { gap: 7px; } .score-fact b { font-size: 18px; } .score-fact, .score-ums > p, .score-fact > small { font-size: 14px; line-height: 19px; } .score-ums { gap: 7px; } .ums-key { padding-inline: 11px; gap: 6px; } }
 
 /* The recording as a line that plays (components/result/TakeLine.tsx). At rest it is quiet, and what has sounded is ink. The needle is on the page from the frame a finger lands, and over an um it has the word in its hand. */
 .take-line { position: relative; }
@@ -1994,6 +1993,10 @@ button.tr-disc { --depth: 7px; --face: var(--go); --on-label: #fff; --label-face
 .since-row > b { font: 700 17px/23px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.003em; }
 @container (max-height: 600px) { .since-row { padding: 3px 0; } .since-row > b { font-size: 16px; letter-spacing: -0.012em; } }
 
+/* Chrome paints the edge of a layer in the colour there is most of in it, which in a foot with one key is the key's: where the page is shown at a size that is not a whole number (bigger text, most Androids) that was a hair of orange right across it. On a layer of its own the key keeps its colour to itself. */
+[data-results] > .shelf > .key:only-child { will-change: transform; }
+/* On a computer there are no tabs at the foot for the record to stand clear of, and it stood in the key. */
+@media (min-width: 900px) { .flow:has(> .over-record) { padding-bottom: 88px; } }
 /* The label of the record a recording goes on (components/result/Groove.tsx): how many there are, and, where this one won something, that on its other side. */
 .rc-label > .cut-label { position: relative; display: block; width: calc(var(--u) * 120); height: calc(var(--u) * 120); margin: auto; perspective: 600px; }
 .cut-label > span { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; border-radius: 50%; backface-visibility: hidden; -webkit-backface-visibility: hidden; transition: transform 240ms cubic-bezier(0.45, 0.05, 0.3, 1); }
@@ -2013,7 +2016,7 @@ button.tr-disc { --depth: 7px; --face: var(--go); --on-label: #fff; --label-face
 .round-title { font: 800 30px/37px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; text-wrap: balance; }
 .round-title [data-won] { display: block; color: var(--good-ink); transform-origin: 0 50%; }
 .round .round-title { margin-top: min(14px, var(--q) * 1.4); }
-.score.round .huge { --big: min(92px, var(--q) * 12, 26cqw); margin-top: min(10px, var(--q)); letter-spacing: -0.015em; }
+.score.round .huge { --big: min(92px, var(--q) * 12, 26cqw); margin-top: min(10px, var(--q)); }
 /* won, it is green, and so is what was left of a clock on the line under it: they are one thing */
 .score.round[data-round="won"] .huge { color: var(--good-ink); }
 .round-counts { margin-top: 6px; font: 400 19px/26px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); text-wrap: balance; }
@@ -2044,8 +2047,8 @@ button.tr-disc { --depth: 7px; --face: var(--go); --on-label: #fff; --label-face
 .heard { display: flex; flex: 1; flex-direction: column; min-height: 0; padding: calc(var(--safe-t) + 8px + min(14px, 1.6cqh)) var(--gutter) 0; }
 .heard-words { flex: 0 1 auto; min-height: 0; margin-inline: calc(var(--gutter) * -1); padding: 0 var(--gutter) 6px; overflow-y: auto; overscroll-behavior: contain; }
 .heard-title { font: 800 30px/37px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; text-wrap: balance; }
-.heard-word { font: 800 min(56px, 15cqw)/1.06 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.02em; text-wrap: balance; }
-.heard-better { margin-top: 14px; font: 800 min(40px, 11cqw)/1.15 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.016em; color: var(--good-ink); text-wrap: balance; }
+.heard-word { font: 800 min(56px, 15cqw)/1.06 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; text-wrap: balance; }
+.heard-better { margin-top: 14px; font: 800 min(40px, 11cqw)/1.15 var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; color: var(--good-ink); text-wrap: balance; }
 .heard-struck, .heard-under { margin-top: 6px; font: 400 17px/25px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); text-wrap: balance; }
 .heard-sounds { display: grid; gap: min(24px, 2.8cqh); margin-top: min(26px, 3cqh); }
 /* it goes down to the key itself, through what is over it at the foot */
@@ -2197,10 +2200,15 @@ button.tr-disc { --depth: 7px; --face: var(--go); --on-label: #fff; --label-face
   /* nothing to read, and none of it on its way: he has the room */
   .wait:is([data-alone], [data-under]) > .wait-words { display: none; }
   .wait[data-alone] > .wait-stage { flex: 1 1 0; height: auto; --bars: min(92px, 20cqh); }
-  .wait[data-alone] .stage-him { --tall: min(300px, 100cqh - var(--base) - var(--bars) / 2 - 18px); }
+  .wait[data-alone] .stage-him { --tall: min(326px, 100cqh - var(--base) - var(--bars) / 2 - 18px); }
   /* they are being asked something over the foot of the page (components/AiConsentGate.tsx, 371 tall): his face and their line are over that */
   .wait[data-under] > .wait-stage { flex: 1 1 0; height: auto; --bars: min(92px, 30cqh); }
   .wait[data-under] > .wait-says { height: calc(363px - var(--safe-b)); }
+  /* on a computer it is asked in the middle of the page, and they are under it, at the foot, where they stood */
+  @media (min-width: 900px) {
+    .wait[data-under] > .wait-stage { flex: none; height: min(222px, 26cqh); margin-top: auto; --bars: min(92px, 38cqh); }
+    .wait[data-under] > .wait-says { height: 0; min-height: 0; margin: 0; }
+  }
   /* what they said, cut between two lines and never through one: it is so many whole lines tall. Not by a column of one, whose next is off the page: an iPhone draws what moves in it outside it, behind his ear and over the line before */
   .wait-words { position: relative; flex: 1; min-height: 0; overflow: hidden; margin: min(12px, 1.4cqh) -4px 0; padding-inline: 4px; }
   .wait-dots { --skeleton-wait: 140ms; }
@@ -3075,8 +3083,10 @@ button.tr-disc { --depth: 7px; --face: var(--go); --on-label: #fff; --label-face
   /* the top of the two ways is the edge he leans over, all the way across: there is no card here to lean on */
   .walk-body:has(> .two-ways) { border-color: var(--edge); background: var(--ground); }
   /* The two of them share all there is while he asks, and go up together to make room for what is said about them (TwoWays.tsx). The spaces round them are the same whichever words they have. */
-  .two-ways { --least: min(24px, 2cqh); display: grid; grid-template-rows: minmax(var(--least), 0.4fr) auto minmax(var(--least), 1fr) auto minmax(var(--least), 1fr) auto; min-height: 100%; }
+  .two-ways { --least: min(24px, 2cqh); --point: var(--cut); display: grid; grid-template-rows: minmax(var(--least), 0.4fr) auto minmax(var(--least), 1fr) auto minmax(var(--least), 1fr) auto; min-height: 100%; }
   .two-ways[data-asks] { grid-template-rows: minmax(var(--least), 0.7fr) auto minmax(var(--least), 1fr) auto minmax(0, 0.55fr); }
+  /* what a sentence turns on is in the skill's colour, on its line as in its words, and as quiet as the rest of it until it is heard */
+  .two-ways .play-line i[data-later] { --point: color-mix(in oklab, var(--cut) 38%, var(--ground)); }
   .two-ways > [data-telling="0"] { grid-row: 2; }
   .two-ways > [data-telling="1"] { grid-row: 4; }
   .two-ways > .way-note { grid-row: 6; }
@@ -3148,9 +3158,13 @@ button.tr-disc { --depth: 7px; --face: var(--go); --on-label: #fff; --label-face
   /* ---- the rows, all alike: what they said, and the better words on the line under it */
   .say-list { margin-top: var(--say-gap); }
   .say-list > ul { margin-top: 2px; }
-  .say-row { display: flex; align-items: center; gap: 12px; }
-  .say-row > .go-row { flex: 1; width: auto; min-width: 0; min-height: 76px; padding-block: 12px; margin-right: 0; }
-  .say-row > .go-row:only-child { margin-right: calc(var(--gutter) * -1); }
+  .say-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
+  /* what did not work about one of them, under it, or where it would be */
+  .say-lost { flex: 0 0 100%; padding-bottom: 14px; scroll-margin: 96px 0 calc(var(--nav-clear) + 56px); }
+  .say-lost:only-child { padding-block: 12px; }
+  .say-page > .say-lost { margin-top: 20px; }
+  .say-row > .go-row { flex: 1; width: auto; min-width: 0; min-height: 76px; padding-block: 12px; }
+  .say-row > .go-row:has(+ .key) { margin-right: 0; }
   .say-pair { flex: 1; min-width: 0; overflow-wrap: anywhere; }
   .say-pair > :is(s, .skeleton:first-child) { display: block; font: 400 15px/20px var(--font-lexend), system-ui, sans-serif; }
   .say-was { font: 400 15px/20px var(--font-lexend), system-ui, sans-serif; }
@@ -3160,7 +3174,7 @@ button.tr-disc { --depth: 7px; --face: var(--go); --on-label: #fff; --label-face
   /* ---- the key, 16 over the tabs, and the list goes by under it. Where there is room he stands on it, and while there is more of the list to come he is behind it. */
   .say-room { position: relative; z-index: 1; display: grid; flex: 1 1 0; min-height: 16px; place-items: end center; container-type: size; }
   .say-room[data-after] { min-height: 188px; }
-  .say-him { display: block; width: min(318px, 100cqw, (100cqh - 16px) * 0.977); aspect-ratio: 420 / 429; transition: transform var(--let-go-ms) var(--let-go); }
+  .say-him { display: block; width: min(318px, 100cqw, (100cqh - 16px) * 0.977); min-height: 0; aspect-ratio: 420 / 429; transition: transform var(--let-go-ms) var(--let-go); }
   .say-room:has(+ .say-foot > .key[data-down]) > .say-him { transform: translateY(4px); transition: none; }
   .say-foot { position: sticky; z-index: 2; bottom: calc(var(--nav-clear) - 28px); margin-inline: calc(var(--gutter) * -1); padding: 0 var(--gutter) 16px; background: var(--ground); }
   /* not quite square: where its edge falls between two pixels, a browser that takes it for solid fills the pixel with the orange of the key */
@@ -3168,8 +3182,8 @@ button.tr-disc { --depth: 7px; --face: var(--go); --on-label: #fff; --label-face
   /* a strip comes up from behind the tabs, and the key goes up with it */
   .say-foot { transition: bottom 300ms var(--out); }
   .say-foot[data-under]::before { content: ""; position: absolute; inset: -14px 0 100%; background: var(--ground); border-top: 2px solid var(--edge); }
-  /* on a computer there are no tabs under it, and the list is not to be seen there either */
-  .say-foot::after { content: ""; position: absolute; inset: 100% 0 auto; height: var(--safe-b); background: var(--ground); }
+  /* on a computer there are no tabs under it, and the list is not to be seen there either; nor in the hair between the two where a phone's points are not whole pixels */
+  .say-foot::after { content: ""; position: absolute; inset: calc(100% - 1px) 0 auto; height: calc(var(--safe-b) + 3px); background: var(--ground); }
 
   /* ---- the sheet of one: them, saying it the way they did, and then the better way */
   .say-sheet > .player + .player, .say-sheet > .play-words + .player, .say-sheet > .player + .play-words { margin-top: 24px; }
@@ -3177,13 +3191,17 @@ button.tr-disc { --depth: 7px; --face: var(--go); --on-label: #fff; --label-face
   .say-sheet .play-words [data-kind="point"]:not([data-later]) { color: var(--good-ink); }
   .say-sheet > .go-row { margin-top: 20px; }
 }
+/* a list that did not load is said as big as anything else at the top of this screen */
+.say-stuck > .text-lead { font: 800 28px/35px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; text-wrap: balance; }
+@container (max-height: 760px) { .say-stuck > .text-lead { font-size: 25px; line-height: 31px; } }
+@container (max-height: 600px) { .say-stuck > .text-lead { font-size: 21px; line-height: 26px; } }
 /* today's few are a flow, and its key stands where every flow's does */
 :root:not(:has(nav.tabs)) main.flow:has(> .say-stuck) { padding-bottom: calc(16px + var(--safe-b)); }
 @container (max-height: 100px) { .say-him { display: none; } }
 @keyframes say-word { from { opacity: 0; transform: translateY(5px); } }
 /* a small phone gives up size before it gives up the list */
 @media (max-width: 359px), (max-height: 700px) { .say-page { --say-gap: 22px; --say-bars: 44px; } }
-@media (max-width: 359px) { .say-page .say-pair > s { font-size: 14px; } .say-page .say-row { gap: 6px; } }
+@media (max-width: 359px) { .say-page .say-pair > s { font-size: 14px; } .say-page .say-row { column-gap: 6px; } }
 @layer components {
   /* ---- today's few, out loud (app/say/test): the recorder's own floor, with a sentence over it that never moves */
   .say-no { font: 600 15px/20px var(--font-lexend), system-ui, sans-serif; color: var(--ink-2); }
@@ -3193,7 +3211,7 @@ button.tr-disc { --depth: 7px; --face: var(--go); --on-label: #fff; --label-face
   .say-asks, .say-verdict { height: 34px; line-height: 34px; font-family: var(--font-lexend), system-ui, sans-serif; }
   .say-asks { color: var(--ink-2); }
   .say-asks[data-wrong] { color: var(--bad-ink); font-weight: 600; }
-  .say-verdict { margin-block: -5px 5px; font-weight: 800; letter-spacing: -0.012em; }
+  .say-verdict { margin-block: -5px 7px; font-weight: 800; letter-spacing: -0.012em; }
   .say-verdict[data-good] { color: var(--good-ink); }
   .say-verdict > .land { display: inline-block; margin-left: 10px; vertical-align: -2px; }
   .say-sentence { margin-top: 2px; font: 800 27px/35px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; text-wrap: pretty; transition: color 260ms linear; }
@@ -3208,7 +3226,8 @@ button.tr-disc { --depth: 7px; --face: var(--go); --on-label: #fff; --label-face
   .say-sentence[data-show="blank"] .say-word::after { transform: none; }
   .say-sentence[data-show="blank"] .say-word > i > span { transform: translateY(1.3em); transition: transform 180ms cubic-bezier(0.5, 0, 0.9, 0.5) calc(var(--k) * 12ms); }
   .say-sentence[data-show="told"] { color: var(--ink-2); }
-  .say-first { margin-top: 10px; }
+  /* its foot is on the line's own room, and a finger there means the key */
+  .say-first { position: relative; z-index: 3; margin-top: 10px; }
   .say-first[data-away] { opacity: 0; transition: opacity 120ms linear; }
   .say-floor { display: flex; flex: 1; flex-direction: column; min-height: 0; }
   .say-floor[data-answer] .stage-him[data-at$="big"] { --tall: min(240px, 60cqw, 100cqh - var(--base) - 30px); --c: calc(100cqw - var(--gutter) - var(--w) * 0.52); }
@@ -3220,13 +3239,11 @@ button.tr-disc { --depth: 7px; --face: var(--go); --on-label: #fff; --label-face
   .say-mic[data-out] { position: absolute; inset: auto 0 0; animation: say-goes 190ms cubic-bezier(0.45, 0.05, 0.9, 0.6) both; }
   .say-mic:not([data-out]) .rec { animation: say-lands 360ms linear 90ms backwards; }
 
-  /* a list that did not load is said as big as anything else at the top of this screen */
   .say-stuck { padding: min(10px, 1.2cqh) var(--gutter) 0; }
-  .say-stuck > .text-lead { font: 800 27px/34px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.012em; text-wrap: balance; }
 
   /* ---- how they did */
   .say-ends { margin-top: 14px; }
-  .say-ends > li { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 56px; }
+  .say-ends > li { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 56px; padding-block: 8px; }
   .say-ends b { min-width: 0; font: 700 20px/26px var(--font-lexend), system-ui, sans-serif; letter-spacing: -0.008em; text-wrap: balance; overflow-wrap: anywhere; }
   .say-ends [data-said] b { color: var(--good-ink); }
   .say-tick { flex: none; color: var(--good-ink); animation: land 215ms linear backwards; }

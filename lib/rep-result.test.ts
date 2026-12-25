@@ -229,6 +229,11 @@ describe("what he heard, drawn", () => {
     expect(words(second)).toContain("0.5s");
     expect(words(second)).not.toMatch(/\bum\b/);
   });
+  it("a piece cut out of a longer sentence says so, and a whole one does not", () => {
+    expect(words(draw())).not.toContain("…");
+    const part = { ...heard.part!, until: at("habits") + 0.45 };
+    expect(words(draw({ heard: { ...heard, part, other: null } }))).toMatch(/So the thing about habits is…/);
+  });
   it("is only them where the second one could not be made, and only the words where nothing can be played", () => {
     expect(words(draw({ without: { ...without, off: true } }))).not.toContain("The same, without it");
     const html = draw({ take: still });

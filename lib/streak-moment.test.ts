@@ -309,8 +309,8 @@ describe("what he says", () => {
     expect(view({})).toBe(streakCheer(4));
   });
 
-  it("gives the first two days and every day that is a bigger one its own line", () => {
-    const own = [1, 2, 7, 13, 14, 30, 50, 100, 200, 365];
+  it("gives the first fortnight and every day that is a bigger one its own line", () => {
+    const own = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 30, 50, 100, 200, 365];
     expect(new Set(own.map(streakCheer)).size).toBe(own.length);
     const others = new Set(days.filter((d) => !own.includes(d) && d % 365 !== 0).map(streakCheer));
     for (const d of own) expect(others.has(streakCheer(d)), String(d)).toBe(false);
@@ -321,6 +321,9 @@ describe("what he says", () => {
   it("is true of the tail that is drawn", () => {
     const beside = side(393, 640, 1, 105);
     expect(streakCheer(7)).toBe("It’s taller than I am now.");
+    /* four of the stripes are his own, and the rest are theirs */
+    expect(lengthOf(beside, 0)).toBeCloseTo(beside.root + 4 * beside.pitch);
+    expect([streakCheer(4), streakCheer(5)]).toEqual(["That’s one for every stripe\nI was born with.", "There’s more of you on it\nthan me now."]);
     expect(640 - newest(beside, 7)[1]).toBeGreaterThan(190);
     const round = (days: number) => wound(days, 393, 460, 446);
     const over = (days: number) => { const { shape, him } = round(days); return shape.way.pts.some(([, y], i) => shape.way.s[i] < lengthOf(shape, days) && 460 - y > him); };
@@ -331,11 +334,11 @@ describe("what he says", () => {
     for (const days of [104, 200, 365]) { const { shape } = round(days); expect(shape.stripe / shape.pitch, `${days}`).toBeGreaterThan(0.5); }
   });
 
-  it("changes from one day to the next, and says the same thing for the same count", () => {
-    for (const d of [3, 4, 5, 8, 9, 20, 21, 63]) {
-      expect(streakCheer(d), String(d)).not.toBe(streakCheer(d + 1));
-      expect(streakCheer(d)).toBe(streakCheer(d));
-    }
+  /* the page is seen every day, and a joke that is back on Thursday is not one */
+  it("is another one every day for a fortnight, and none is back within a week after that", () => {
+    expect(new Set(days.slice(0, 14).map(streakCheer)).size).toBe(14);
+    for (const d of days.slice(14)) expect(days.slice(d - 8, d - 1).map(streakCheer), String(d)).not.toContain(streakCheer(d));
+    for (const d of [3, 20, 63, 101]) expect(streakCheer(d)).toBe(streakCheer(d));
   });
 
   it("is a line or two: no figure, no dash, no shout, no loss and no threat", () => {

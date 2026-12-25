@@ -47,6 +47,8 @@ const ANY_DAY: PaywallAsk = { reason: "You’ve taken this week’s boss", headl
 const LATE_S = 10;
 /** px over the key in which there is still him, watching (components/ui/StandsOn.tsx: under a hundred there is nobody) */
 const HIS_ROOM = 104;
+/** As tall as the room lets him be, and never taller than he is anywhere. Sat down laughing he is a seventh shorter, so what he is drawn in may be that much more. */
+const STOOD = "min(326px, 100cqh - 16px, 100cqw)", SAT = "min(366px, (100cqh - 16px) * 1.16, 100cqw * 1.01)";
 
 function readSpins(week: string): number {
   try {
@@ -382,7 +384,7 @@ export default function BossPage() {
             </div>
           )}
           <div className="boss-room" data-gap-stage="">
-            <BossRow of={points} up={up} pose={!done ? "focused" : unsaid ? "neutral" : taken?.beaten ? "beaten" : "smug"} tall="min(326px, 100cqh - 16px, 100cqw)" dots={row} className={topic ? "" : "unread"} />
+            <BossRow of={points} up={up} pose={!done ? "focused" : unsaid ? "neutral" : taken?.beaten ? "beaten" : "smug"} tall={done && taken?.beaten ? SAT : STOOD} dots={row} className={topic ? "" : "unread"} />
           </div>
           {done ? null : <p className={topic && !reel.rolling ? "boss-beats" : "boss-beats invisible"}>{beatsHim(points, last).map((s) => <span key={s}>{s} </span>)}</p>}
         </FlowBody>

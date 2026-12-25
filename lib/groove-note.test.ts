@@ -54,6 +54,9 @@ describe("what one more groove means", () => {
     expect(grooveNote({ ...at, gold, badge: { ...badge, easy: true } })).toEqual(gold);
     expect(grooveNote({ ...at, gold, badge }).title).toBe("Ethos 700");
   });
+  it("a badge on somebody’s first still says what they are looking at", () => {
+    expect(grooveNote({ ...at, recordings: 1, grooves: at.grooves.slice(0, 1), rows: at.rows.slice(0, 1), badge })).toMatchObject({ title: "Ethos 700", line: `${badge.line} And that’s your first groove. 45 of them fill a record.` });
+  });
   it("turns the label over for a badge, a game and a lesson, and for nothing else", () => {
     for (const p of [{ gold }, { level }, { best }, { repair: "One more keeps your 5 days" }, {}]) expect(grooveNote({ ...at, ...p }).turned).toBeUndefined();
   });

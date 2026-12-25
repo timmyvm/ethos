@@ -344,6 +344,13 @@ if (want("name")) {
     await page.getByRole("button", { name: "Leave" }).tap();
     ok("name: and the cross goes home, not on to the recorder", (await lands(page, (u) => u.pathname === "/")) === "/", page.url());
   });
+  /* somebody who goes for a second one before Later was ever said: it is the wall for them too, and its cross says it */
+  await at("/welcome/name?next=%2Frep%3Flesson%3Dthe-landing", { walk: WALKED, takes: 1 }, async ({ page }) => {
+    await page.locator('[data-look="put-your-name"]').waitFor({ timeout: 30_000 });
+    ok("name: going for a second, it is the wall the first time too", (await page.getByRole("button", { name: "Later" }).count()) === 0 && (await page.getByText("The next one needs an account. It keeps your first one too.").isVisible()));
+    await page.getByRole("button", { name: "Leave" }).tap();
+    ok("name: its cross goes home, and home does not ask again", (await lands(page, (u) => u.pathname === "/")) === "/" && (await page.evaluate(() => localStorage.getItem("ethos.first.later"))) !== null, page.url());
+  });
   await at("/welcome/name?next=%2F", { walk: WALKED, takes: 1, as: "app" }, async ({ page }) => {
     await key(page).tap();
     await page.locator('[data-look="keep-it"]').waitFor({ timeout: 20_000 }); await sleep(600);

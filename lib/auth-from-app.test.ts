@@ -53,7 +53,8 @@ describe("a link sent from the app", () => {
   it("says where what they recorded is waiting, and its key is the app and not a page of ours", () => {
     const page = (outside: ReturnType<typeof backToApp>) => renderToStaticMarkup(createElement(ItsYours, { email: "sam@example.com", theirs: null, onward: { href: "/", label: "On to Today" }, outside }));
     const app = page({ app: "com.speakethos.app://" });
-    expect(app).toContain("Everything you’ve said is waiting in the app. Sign in there with the password you just picked.");
+    /* as it is read: each sentence is a piece of its own (components/auth/Sentences.tsx) */
+    expect(app.replace(/<\/?span[^>]*>/g, "")).toContain("Everything you’ve said is waiting in the app. Sign in there with the password you just picked.");
     /* a scheme with dots in it is a way out of the page, never the router's */
     expect(app).toMatch(/<a href="com\.speakethos\.app:\/\/"[^>]*>Open the app<\/a>/);
     expect(page({ app: null })).toMatch(/Sign in to the app with .*sam.*and that password, and everything you’ve said is there\./);

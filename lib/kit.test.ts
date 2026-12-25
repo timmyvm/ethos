@@ -213,10 +213,7 @@ describe("a sentence", () => {
 describe("a flow's bar", () => {
   /* Over the boss's reading it was a full orange voice, emptying, before anybody had said a word: the app's own mark, meaning the opposite. */
   it("has a voice in its line only where somebody has spoken or is about to have: time to read in is dots", () => {
-    const line = (unsaid: boolean) => renderToStaticMarkup(createElement(FlowBar, { onBack: () => {}, progress: 0.5, unsaid }));
-    expect(line(true).match(/--h:0;/g)).toHaveLength(48);
-    expect(line(true).match(/data-up=""/g)).toHaveLength(24);
-    expect(line(false).match(/--h:0;/g)?.length ?? 0).toBeLessThan(24);
+    expect(renderToStaticMarkup(createElement(FlowBar, { onBack: () => {}, progress: 0.5 })).match(/--h:0;/g)?.length ?? 0).toBeLessThan(24);
     expect(readFileSync("app/boss/page.tsx", "utf8")).toMatch(/<Line className="walk-line flex-1" [^>]*bars=\{\[\]\} [^>]*label="Reading time left" \/>/);
   });
 

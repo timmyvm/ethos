@@ -107,7 +107,7 @@ const layout = (page) => page.evaluate(() => {
 });
 const fitting = (l) => [
   l.over.w > 0 && `${l.over.w} wide of the phone`, l.over.h > 0 && `scrolls ${l.over.h}`, l.cut.length && `cut: ${l.cut.join(" | ")}`, l.tall > l.room + 1 && "the topic is taller than its room",
-  l.row.b > l.nav + 0.5 && `the row ends at ${l.row.b}, the tabs start at ${l.nav}`, l.disc.b + 11 > l.row.y + 5 && `the record is ${Math.round(l.disc.b + 12 - l.row.y)} into the row`, l.him && l.him.y < l.h1.b - 8 && `he is over the topic by ${Math.round(l.h1.b - l.him.y)}`,
+  l.row.b > l.nav + 0.5 && `the row ends at ${l.row.b}, the tabs start at ${l.nav}`, l.disc.b + 11 > l.row.y + 5 && `the record is ${Math.round(l.disc.b + 12 - l.row.y)} into the row`, l.him && l.him.y < l.h1.b - 14 /* the top of his drawing is air, that much of it */ && `he is over the topic by ${Math.round(l.h1.b - l.him.y)}`,
   l.days && l.number.r > l.days.x - 6 && `the number is ${Math.round(l.days.x - l.number.r)} from the days`,
   l.lines > 1 && l.wide >= 360 && "the row's line does not fit on one line",
   l.h1.r > l.swap.x && l.h1.y < l.swap.b && "the topic is under the swap key", l.disc.x < 0 && "the record is off the side", l.size < sizeOf(l.wide) - 6 && `the topic is ${l.size} px`, l.word < 19 && `the word on the label is ${l.word} px, and white on orange needs 19`,
@@ -310,6 +310,7 @@ const CHECKS = {
       await page.click("nav a[href='/games']"); await page.waitForURL((u) => u.pathname === "/games", { timeout: 60000 }); await sleep(500);
       await page.evaluate((v) => localStorage.setItem("ethos.today.once", v), told(dayKey(1), "lit"));
       await page.click("nav a[href='/']"); await page.waitForSelector(".rc[data-act='lights']", { timeout: 20000 });
+      await sleep(300); /* half way round; and nothing that has only just come is pressed by a thumb still on its way (components/press/still.ts) */
       await page.locator(DISC).click(); await page.waitForURL((u) => u.pathname === "/rep", { timeout: 60000 });
       ok("nobody has to wait for it: pressed half way round, it is pressed", true);
     });

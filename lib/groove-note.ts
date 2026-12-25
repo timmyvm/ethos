@@ -78,7 +78,8 @@ export function grooveNote(p: {
   if (full) return { title: "That’s gone gold", line: fewer ? `${n} recordings. The first nine${n > PER_RECORD ? " on this record" : ""} had ${then} ${word(p.rows, then)}, the last nine had ${now || "none"}.` : `${n} recordings, and every groove on it is you.` };
   const his = ONCE[n] ?? (fewer && n % 2 ? `The first nine on this record had ${then} ${word(p.rows, then)}. The last nine had ${now || "none"}.` : ANY[n % ANY.length]);
   if (p.repair) return { title: p.repair, line: "You missed one yesterday. A second today covers it." };
-  if (p.badge && !(p.badge.easy && p.gold)) return { title: p.badge.name, line: p.badge.line, turned: { kind: "badge", id: p.badge.id } };
+  /* on somebody's first it is the first record they have ever seen here, and nothing else says what it is */
+  if (p.badge && !(p.badge.easy && p.gold)) return { title: p.badge.name, line: n === 1 ? `${p.badge.line} And that’s your first groove. ${PER_RECORD} of them fill a record.` : p.badge.line, turned: { kind: "badge", id: p.badge.id } };
   if (n === 1) return { title: on, line: `Your first groove. The gaps are your pauses${grooves[0]?.nicks.length ? ` and the white marks are your ${word(p.rows, 2)}` : ""}. ${PER_RECORD} of these fill a record.` };
   if (p.mastered) return { title: `${p.mastered.name}, mastered`, line: "Three days at level 3, three stars every time.", turned: { kind: "game", id: p.mastered.id } };
   if (p.lesson) return { title: "That’s a lesson done", line: p.lesson.counts ? `“${p.lesson.title}”, all three of them: ${p.lesson.counts}.` : `“${p.lesson.title}”, all three of them.`, turned: { kind: "lesson" } };

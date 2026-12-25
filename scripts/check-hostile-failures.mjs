@@ -23,9 +23,9 @@
  *                     waits, Keep talking goes on with the same recording, and
  *                     Leave sends nothing
  *   hidden-mic        thought better of it while the phone is still opening its mic
- *                     (the way out in Hostile Q&A, Show me in Say it better's test):
+ *                     (the way out in Hostile Q&A, Skip in Say it better's test):
  *                     it is let go as it opens, and nobody is recorded behind a sheet
- *                     or an answer. lib/use-take.test.ts has every other moment
+ *                     or the next sentence. lib/use-take.test.ts has every other moment
  *   taken-away        the phone put away while the sheet asks whether they are
  *                     leaving, in both: what it said would go has gone, the sheet
  *                     with it, and nothing is sent
@@ -394,7 +394,7 @@ if (want("hidden-mic")) {
     await context.close();
   }
   {
-    const what = "say it better, Show me while the phone opens its mic";
+    const what = "say it better, Skip while the phone opens its mic";
     const { context, page, errors } = await open();
     await watchMic(context);
     const posts = [];
@@ -403,12 +403,10 @@ if (want("hidden-mic")) {
     await slowly(page);
     await page.click(START);
     await sleep(300);
-    await page.getByRole("button", { name: "Show me" }).click();
+    await page.getByRole("button", { name: "Skip" }).click();
     await sleep(2200);
-    ok(`${what}: the answer is up, and nothing is open behind it`, (await page.locator('[data-say-result="shown"]').count()) === 1 && (await openMics(page)) === 0, `${await openMics(page)} open`);
-    await page.getByRole("button", { name: "Next one" }).click();
-    await sleep(1200);
-    ok(`${what}: the next one waits to be asked`, (await page.locator(START).count()) === 1 && (await openMics(page)) === 0 && posts.length === 0, `${await openMics(page)} open, ${posts.length} sent`);
+    ok(`${what}: the next one is up, and nothing is open behind it`, (await mainText(page)).includes("2 of 3") && (await openMics(page)) === 0, `${await openMics(page)} open`);
+    ok(`${what}: and it waits to be asked`, (await page.locator(START).count()) === 1 && (await page.locator(STOP).count()) === 0 && posts.length === 0, `${posts.length} sent`);
     ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
     await context.close();
   }
@@ -419,7 +417,7 @@ if (want("taken-away")) {
   const back = (page) => page.evaluate(() => { delete document.visibilityState; document.dispatchEvent(new Event("visibilitychange")); });
   const rooms = {
     "hostile": { enter: lobby, api: "**/api/hostile", cross: 'main button[aria-label="Leave"]', says: "This recording goes. You keep the round.", then: /That was 0:0\d\. Nothing was sent\./ },
-    "say it better": { enter: sayTest, api: "**/api/say", cross: 'main button[aria-label="Leave"]', says: "Nothing you say here is kept, so this one goes. It'll be here when you're back.", then: /The mic cut out.*That one doesn't count\. Say it again\./ },
+    "say it better": { enter: sayTest, api: "**/api/say", cross: 'main button[aria-label="Stop here"]', says: "This phrase stays on your list.", then: /The mic cut out\. Say it again\./ },
   };
   for (const [name, room] of Object.entries(rooms)) {
     const what = `${name}, the phone put away under the sheet`;
@@ -554,7 +552,7 @@ if (want("reads")) {
     await page.goto(`${BASE}/say`);
     await page.waitForSelector('[role="alert"]', { timeout: 12000 }).catch(() => {});
     const alert = straight(await page.locator('[role="alert"]').first().innerText().catch(() => ""));
-    ok(`${what}: readFailure's words for a server that failed`, alert.includes("Your list didn't load") && /(Your recordings are|Every phrase in it is) safe\./.test(alert) && !/server|Check your connection/.test(alert), alert);
+    ok(`${what}: readFailure's words for a server that failed`, alert.includes("Your list didn't load") && /Every phrase on it is safe\./.test(alert) && !/server|Check your connection/.test(alert), alert);
     ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
     await context.close();
   }

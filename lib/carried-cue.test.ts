@@ -106,8 +106,16 @@ const leaning = (t: CueTake): CueTake => ({ ...t, transcript: TRANSCRIPT.replace
 
 describe("the cue a take carries: its weakest measurable thing", () => {
   it("the fixture carries its fillers, the trait that scored lowest, and the one said most", () => {
-    const c = chooseCue(take(), { today: TODAY, practice: "pause" });
+    const c = chooseCue(take(), { today: TODAY });
     expect(c).toMatchObject({ kind: "filler", word: "um", from: 2, last: 2, givenOn: TODAY, answeredOn: null, tries: 0 });
+  });
+
+  it("what they were practising comes before it, for as long as there is something to say about that", () => {
+    expect(chooseCue(take(), { today: TODAY, practice: "pause" })).toMatchObject({ kind: "searching", from: 1 });
+    /* it went well: then their ums are the thing to say */
+    expect(chooseCue(take({}, { pause: 88 }), { today: TODAY, practice: "pause" })?.kind).toBe("filler");
+    /* and so it is where there was nothing of the kind in it */
+    expect(chooseCue(take(), { today: TODAY, practice: "pace" })?.kind).toBe("filler");
   });
 
   it("rehearses on the take's own sentence, the pause where the filler was", () => {
@@ -244,7 +252,7 @@ describe("its words: what to do instead", () => {
 
 describe("carry and retire", () => {
   it("a first take sets the cue and stores it", () => {
-    const s = carryCue({ before: null, take: take(), today: TODAY, practice: "pause", at: AT });
+    const s = carryCue({ before: null, take: take(), today: TODAY, practice: "fillers", at: AT });
     expect(s.answer).toBeNull();
     expect(s.fresh).toBe(true);
     expect(s.cue).toMatchObject({ kind: "filler", word: "um", from: 2, givenOn: TODAY });

@@ -50,6 +50,9 @@ async function filing(context) {
   await context.route("**/api/analyze", async (route) => { wire.filed = /name="lessonId"\r?\n\r?\n([^\r\n]+)/.exec(route.request().postData() ?? "")?.[1] ?? null; await sleep(300); await route.fulfill(F.json(F.analyzeBody)); });
   return wire;
 }
+/** What is carried from one page into the next is written on the root while it goes (components/press/carry.ts). A page that took longer than eight seconds to come is simply a new page, so this wants a build, or pages the dev server has made already. */
+const crossings = (page) => page.evaluate(() => { window.__crossed = []; new MutationObserver(() => { const how = document.documentElement.dataset.crossing; if (how) window.__crossed.push(how); }).observe(document.documentElement, { attributes: true, attributeFilter: ["data-crossing"] }); });
+const crossed = (page) => page.evaluate(() => window.__crossed ?? []);
 const record = async (page) => { await page.waitForSelector(REC, { timeout: 20000 }); await sleep(700); await page.click(REC); await page.waitForSelector(STOP, { timeout: 9000 }); await sleep(2600); await page.click(STOP); };
 
 if (wants("join")) {
@@ -95,7 +98,8 @@ if (wants("sheet")) {
   ok("a lesson in a skill they have never recorded in is the two ways first", /^\/practice\/pace$/.test(new URL(page.url()).pathname) && new URL(page.url()).searchParams.get("lesson") === "change-gear", page.url());
   await page.locator("[data-pair=b]").click(); await page.waitForFunction(() => document.querySelector(".pair-next .key[data-tone=go]:not([aria-disabled=true])"), null, { timeout: 9000 });
   ok("and then its key is Talk", flat(await page.locator(".pair-next .key").textContent()).startsWith("Talk for a minute"));
-  await page.locator(".pair-next .key").click(); await page.waitForSelector(REC, { timeout: 25000 });
+  await crossings(page); await page.locator(".pair-next .key").click(); await page.waitForSelector(REC, { timeout: 25000 });
+  ok("which goes on into the recorder in one move, as the end of the first run does", (await crossed(page)).includes("first"), JSON.stringify(await crossed(page)));
   const at = new URL(page.url()).searchParams;
   ok("on the lesson they pressed, and it comes back to that lesson", at.get("lesson") === "change-gear" && at.get("q") === "1" && at.get("back") === "/lessons/change-gear?from=today", page.url());
   ok("nothing threw", !threw(said).length, threw(said).join(" | "));
@@ -190,8 +194,9 @@ if (wants("skill")) {
   ok("the number they have now is between the three and the key", /^\d/.test(flat(await page.locator(".how-last").textContent().catch(() => ""))));
   const ways = page.locator("[data-skill-step=how] [role=radio]");
   ok("three ways to do it, one of them ready", (await ways.count()) === 3 && (await page.locator("[data-skill-step=how] [role=radio][aria-checked=true]").count()) === 1);
-  const picked = straight(await ways.nth(1).textContent()).replace(/my pick/, "").trim(); await ways.nth(1).click(); await key();
+  const picked = straight(await ways.nth(1).textContent()).replace(/my pick/, "").trim(); await ways.nth(1).click(); await crossings(page); await key();
   await page.waitForSelector(REC, { timeout: 25000 });
+  ok("the last of its pages goes on into the recorder in one move", (await crossed(page)).includes("first"), JSON.stringify(await crossed(page)));
   const at = new URL(page.url()).searchParams;
   ok("Talk opens that skill's own next practice, and comes back here for its number", !!at.get("lesson") && !!at.get("q") && at.get("back") === "/practice/pause?done=1", page.url());
   await sleep(500);

@@ -105,6 +105,8 @@ function standOut(kept: Element | null | undefined, flow: HTMLElement) {
 }
 /** Before anything on it goes. */
 export function leaveStep(flow: HTMLElement | null, stays: Stays) {
+  /* held down while it is measured: between the finger lifting and this page saying so itself it is on its way up, and the next one would be drawn over it that much too high */
+  if (stays === "record") flow?.querySelector(VINYL)?.closest(".rc-disc")?.setAttribute("data-low", "");
   if (flow) standOut(flow.querySelector(stays === "record" ? VINYL : HIM), flow);
   const disc = stays === "record" ? shown(flow?.querySelector(VINYL)) : null;
   left = {

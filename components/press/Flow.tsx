@@ -30,7 +30,7 @@ export function Flow({ children, className = "", ...rest }: HTMLAttributes<HTMLE
 export const TOP = "calc(var(--safe-t) + 8px)";
 
 /** The top of a flow. As a page's bar does (components/ui/ScreenHeader.tsx), it draws its rule once something has gone under it. */
-export function FlowBar({ onBack, onClose, label, progress, progressLabel = "How far through", unsaid = false, hidden = false, children }: { onBack?: () => void; onClose?: () => void; /** what leaving is called, for somebody who cannot see the mark */ label?: string; /** nought to one: the line, and there is no other progress bar */ progress?: number; /** what the line is of, aloud */ progressLabel?: string; /** nobody has spoken in it yet, so it is dots and no voice: time to read in */ unsaid?: boolean; /** the way out is gone while a mic is hot; its place is not */ hidden?: boolean; /** at the right end */ children?: ReactNode }) {
+export function FlowBar({ onBack, onClose, label, progress, progressLabel = "How far through", hidden = false, children }: { onBack?: () => void; onClose?: () => void; /** what leaving is called, for somebody who cannot see the mark */ label?: string; /** nought to one: the line, and there is no other progress bar */ progress?: number; /** what the line is of, aloud */ progressLabel?: string; /** the way out is gone while a mic is hot; its place is not */ hidden?: boolean; /** at the right end */ children?: ReactNode }) {
   const out = onBack ?? onClose;
   const el = useRef<HTMLDivElement>(null);
   const [under, setUnder] = useState(false);
@@ -46,7 +46,7 @@ export function FlowBar({ onBack, onClose, label, progress, progressLabel = "How
   return (
     <div ref={el} data-under={under ? "" : undefined} className="flow-bar flex items-center" style={{ position: "relative", zIndex: 2, flex: "none", gap: 18, justifyContent: "space-between", padding: `${TOP} var(--side, var(--gutter)) 0`, minHeight: 44, boxSizing: "content-box", borderBottom: `2px solid ${under ? "var(--edge)" : "transparent"}`, marginBottom: -2 }}>
       {out ? <button type="button" className="ico" aria-label={label ?? (onBack ? "Back" : "Leave")} onClick={out} inert={hidden || undefined} style={{ visibility: hidden ? "hidden" : undefined }}>{onBack ? <BackIcon /> : <CloseIcon />}</button> : <span style={{ width: 22, height: 44 }} />}
-      {progress === undefined ? null : <div className="flex-1"><Line height={26} dot={3.5} bars={unsaid ? [] : SENTENCE} to={Math.max(1, Math.round(Math.min(1, progress) * SLOTS))} progress={progress} label={progressLabel} /></div>}
+      {progress === undefined ? null : <div className="flex-1"><Line height={26} dot={3.5} bars={SENTENCE} to={Math.max(1, Math.round(Math.min(1, progress) * SLOTS))} progress={progress} label={progressLabel} /></div>}
       {children}
     </div>
   );

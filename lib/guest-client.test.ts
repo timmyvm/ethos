@@ -136,7 +136,7 @@ describe("signing in with the guest login", () => {
   it("lands with the guest note", () => {
     expect(noteFor("signin", "guest")).toBe("guest");
     expect(noteFor("signup", "guest")).toBe("guest");
-    expect(AUTH_NOTE.guest).toBe("Signed in to a new guest account.");
+    expect(AUTH_NOTE.guest).toEqual({ title: "You’re signed in", line: "This is a new guest account" });
   });
 
   it("from a guest account: sends that session so the server deletes it, then empties the phone", async () => {

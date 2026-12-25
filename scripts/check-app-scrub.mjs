@@ -24,9 +24,9 @@
  *              sign-up ask (the reader has an account), no word of Video
  *              (the app offers none), no other product named and no price
  *              but Apple's; a stranger's browser keeps the ask, twice, and
- *              says the web's price, or that it isn't on sale yet on a build
- *              whose checkout is shut (review fix F3). Which of the two a
- *              build should say is check-app-money's "openers".
+ *              says the web's price, or nothing of Premium at all on a build
+ *              whose checkout is shut (review fix F3). The stub here carries
+ *              no App Store, so the app's About says nothing of it either.
  *   browser    in the app, Privacy and Settings, Account say where data
  *              lives without "your browser" or a browser tab (F8).
  *
@@ -212,11 +212,12 @@ if (want("about")) {
   const SIGNUP = /Get started|Sign in|your turn/;
   const NEVER = /\bvideo\b|\bcamera\b|Yoodli|Duolingo|Toastmasters/i;
   const DOLLARS = /A?\$\s?\d/;
+  const PREMIUM = /Premium|invite code/i;
   const from = async (page, path) => {
     await page.goto(`${BASE}${path}`);
     await settle(page);
-    /* What Premium costs is said once the page knows it is in a browser (about/Price.tsx). */
-    await page.waitForFunction(() => !!document.querySelector(".about-price")?.textContent, null, { timeout: 12000 }).catch(() => {});
+    /* What Premium costs is said once the page knows it is in a browser, and only where it is sold (about/Plans.tsx). */
+    await page.waitForFunction(() => { const plans = document.querySelector(".about-plans"); return !!plans && (!plans.hasAttribute("data-sells") || !!document.querySelector(".about-price")?.textContent); }, null, { timeout: 12000 }).catch(() => {});
     return mainText(page);
   };
   {
@@ -230,7 +231,7 @@ if (want("about")) {
     ok("app: Help's What Ethos is opens About", new URL(page.url()).pathname === "/about", page.url());
     ok("app, About from Help: no sign-up ask for someone with an account", !SIGNUP.test(text), text.match(SIGNUP)?.[0] ?? "");
     ok("app, About: no Video, and no other product named", !NEVER.test(text), text.match(NEVER)?.[0] ?? "");
-    ok("app, About: no price of ours, and it says who sells Premium", !DOLLARS.test(text) && /sold through the App Store/.test(text), text.match(DOLLARS)?.[0] ?? "");
+    ok("app, About: no price of ours, and where nothing is sold nothing of Premium", !DOLLARS.test(text) && !PREMIUM.test(text), text.match(DOLLARS)?.[0] ?? text.match(PREMIUM)?.[0] ?? "");
     ok("app, About: the back goes to Help", (await page.locator('main a[href="/settings/help"]').count()) === 1);
     ok("app: About threw nothing", errors.length === 0, errors.join(" | "));
     await context.close();
@@ -240,8 +241,8 @@ if (want("about")) {
     const text = await from(page, "/about");
     const keys = await page.locator('main a.key[data-tone="go"]').evaluateAll((all) => all.map((a) => `${a.textContent} ${a.getAttribute("href")}`));
     ok("browser, a stranger's About: Get started, top and foot, and a way in for somebody who has been", keys.length === 2 && keys.every((k) => k === "Get started /welcome#hello") && (await page.locator('main a[href="/signin"]').count()) === 1, keys.join(" | "));
-    const [sold, shut] = [DOLLARS.test(text), /Premium isn’t on sale here yet\./.test(text)];
-    ok("browser, a stranger's About: the web's price, or that it isn't on sale yet, and not both", sold !== shut, sold ? "a price" : shut ? "not on sale yet" : "neither");
+    const [sold, named] = [DOLLARS.test(text), PREMIUM.test(text)];
+    ok("browser, a stranger's About: the web's price, or not a word about Premium", sold === named, `${sold ? "a price" : "no price"}, ${named ? "Premium is named" : "Premium is not named"}`);
     ok("browser, a stranger's About: no other product named", !NEVER.test(text), text.match(NEVER)?.[0] ?? "");
     ok("browser, About from Settings: no sign-up ask", !SIGNUP.test(await from(page, "/about?from=settings-help")));
     await context.close();

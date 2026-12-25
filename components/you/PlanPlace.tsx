@@ -22,6 +22,7 @@ import { useNativeApp } from "@/lib/use-native";
 import { useOnSale } from "@/lib/use-on-sale";
 import { usePaywallReturn } from "@/lib/use-paywall-return";
 import { usePlan, usePriceDrop, useStripeReturn, useStripeReturns, type Plan, type ProfileRead } from "@/lib/use-plan";
+import { useWarm } from "@/lib/use-warm";
 
 /**
  * Everything about the plan on You (app/you/page.tsx), so the page itself says nothing
@@ -137,7 +138,9 @@ export function PlanNews({ money }: { money: Money }) {
 /** The plan's row. It stands first in its group where a card was declined or the bank is still looking, and last otherwise; asked for in both places, it draws in one. */
 export function PlanRow({ money, at }: { money: Money; at: "top" | "foot" }) {
   const native = useNativeApp();
-  const [hint, setHint] = useState(false);
+  /* what this phone last knew holds the row's place from the first frame, in the picture of the tab a thumb pulls in as well (components/TabPictures.tsx) */
+  const warm = useWarm();
+  const [hint, setHint] = useState(() => warm && readPlanHint());
   useEffect(() => setHint(readPlanHint()), []);
   const { plan, onSale, news } = money;
   const { view, today } = plan;

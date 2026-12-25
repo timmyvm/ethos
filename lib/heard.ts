@@ -13,7 +13,7 @@
  */
 
 import type { TraitId } from "@/content/traits";
-import { chooseCue, cueDay, type Cue, type CueAnswer, type CueStep, type CueTake } from "./carried-cue";
+import { chooseCue, cueDay, cueIsFor, type Cue, type CueAnswer, type CueStep, type CueTake } from "./carried-cue";
 import { cueTitle } from "./cue-words";
 import { clock, PACE_ZONE } from "./glance";
 import { isHum } from "./life";
@@ -220,7 +220,7 @@ const THE_WORD = "the-crutch";
 export function heardOf(p: {
   /** what the recording was for */
   trait: TraitId;
-  /** and the lesson it was, where it was one */
+  /** and the lesson it was, where it was one: then what that is about comes first */
   lesson?: string | null;
   metrics: RepMetrics;
   tier1?: CueTake["tier1"];
@@ -262,15 +262,19 @@ export function heardOf(p: {
 
   /*
    * What they carry, where it can be heard in this one. A second recording of the day still carries the
-   * first one's, and may have none of it; one past the day's three carries nothing. Then it is this one's
-   * own, chosen the same way, and nobody keeps it.
+   * first one's, and may have none of it; one past the day's three carries nothing; and one for a lesson has
+   * that lesson to answer, whatever they carried into it. Then it is this one's own, chosen the same way,
+   * and nobody keeps it.
    */
+  const take: CueTake = { metrics: m, tier1: p.tier1 ?? {}, transcript: p.transcript, words: p.words };
+  const its = chooseCue(take, { today: cueDay(p.today ?? new Date()), practice: trait });
+  const taught = !!p.lesson && !!its && cueIsFor(its, trait, take) && (!words.length || partFor(its, m, w) !== null);
   const kept = p.cue?.cue ?? null;
   const there = kept && partFor(kept, m, w);
-  const cue = kept && (there || !words.length) ? kept : (chooseCue({ metrics: m, tier1: p.tier1 ?? {}, transcript: p.transcript, words: p.words }, { today: cueDay(p.today ?? new Date()), practice: trait }) ?? null);
+  const cue = !taught && kept && (there || !words.length) ? kept : its;
   /* ums that were counted and not kept: there is nothing to play, and "not one" would be a lie */
   if (!cue) return trait === "fillers" && m.fillerCount ? null : well(trait, m, w);
-  const part = there || partFor(cue, m, w);
+  const part = (cue === kept && there) || partFor(cue, m, w);
   return { ...nothing, kind: "next", title: nextTime(cue), under: p.plateau?.sentence ?? null, part, other: part?.cut ? (cue.kind === "restarts" ? ONCE : LESS) : null };
 }
 

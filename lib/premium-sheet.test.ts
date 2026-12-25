@@ -2,10 +2,12 @@ import { readFileSync, readdirSync } from "node:fs";
 import { createElement } from "react";
 import { describe, expect, it } from "vitest";
 import { GIVE_ART } from "@/components/premium/Gives";
+import { Leaf } from "@/components/premium/Leaf";
 import { PlanBody, mends } from "@/components/premium/PlanBody";
 import { Price } from "@/components/premium/Price";
 import { PriceLine, TALL, monthForKey, stepHeight } from "@/components/premium/PriceLine";
 import { Steps } from "@/components/premium/Steps";
+import { StandsOn } from "@/components/ui/StandsOn";
 import { planSays, planView } from "./plan-view";
 import { FIRST_PRICE_CENTS, LADDER_CENTS } from "./pricing";
 import { ACTS, APP, PLAN, TODAY, WEB, apple, html, read, row } from "./test-stubs/premium-sheets";
@@ -161,7 +163,7 @@ describe("Demos on it", () => {
     const there = EVERY.filter(([, el]) => him(el) !== null).map(([name]) => name);
     expect(there).toEqual(["web unpaid", "web unpaidFailed", "web pending", "web in", "web inGoes", "app lost", "app lostAgain", "app pending", "app kept", "app checking", "app looked", "app refused", "app have", "app in", "app inGoes", "app inTrial", "app inTrialAsking", "app inTrialDenied", "app inTrialAbsent", "app inTrialNoDate"]);
     for (const [name, el] of EVERY.filter(([, el]) => him(el) !== null)) expect(read(el, true).join(" "), name).not.toMatch(/\$\d/);
-    expect(Object.entries(PLAN).filter(([, el]) => him(el) !== null).map(([name]) => name)).toEqual(["declined", "unpaid", "pending", "appleGrace", "appleRetry"]);
+    expect(Object.entries(PLAN).filter(([, el]) => him(el) !== null).map(([name]) => name)).toEqual(["declined", "unpaid", "pending", "appDeclined", "appleGrace", "appleRetry"]);
     for (const [name, el] of [...EVERY, ...Object.entries(PLAN)]) expect((html(el).match(/data-demos=/g) ?? []).length, name).toBeLessThanOrEqual(1);
   });
 
@@ -169,6 +171,9 @@ describe("Demos on it", () => {
     const win = code("components/premium/YoureIn.tsx");
     expect(win).toMatch(/setAttribute\("data-premium-moment", ""\);[\s\S]*return \(\) => \{\s*document\.documentElement\.removeAttribute\("data-premium-moment"\);/);
     expect(CSS).toMatch(/:root\[data-premium-moment\] \.demos:not\(\[role="dialog"\] \.demos\) \{ visibility: hidden; \}/);
+    /* and where he has a key of his own there he waits behind it, and is never seen under it on his way up */
+    expect(CSS).toMatch(/:root\[data-premium-moment\] \.plan-page \.stands-him \{ translate: 0 100%; transition: none; \}/);
+    expect(CSS).toMatch(/:root\[data-premium-moment\] \.plan-page \.stands-room \{ clip-path: inset\(-100vh -100vw 0\); transition: none; \}/);
   });
 
   it("nobody waits for him: the key that ends it is up from the first frame, and it ends once, by whichever way they leave", () => {
@@ -274,11 +279,11 @@ describe("the staircase that is pressed (components/premium/PriceLine.tsx)", () 
     expect(new Set(tall).size).toBe(tall.length);
   });
 
-  it("is whole: seven steps inside the margins, each with its price and its month", () => {
+  it("is whole: seven steps inside the margins, each with its price and its month, and the one that goes on the widest", () => {
     const drawn = slider(1);
     expect(states(drawn)).toHaveLength(7);
     expect(drawn.match(/<b>\d+\.99<\/b>/g)).toHaveLength(7);
-    expect(CSS).toMatch(/\.months-bars, \.stairs-bars, \.months-names \{ display: grid; grid-template-columns: repeat\(7, minmax\(0, 1fr\)\)/);
+    expect(CSS).toMatch(/\.months-bars, \.stairs-bars, \.months-names \{ display: grid; grid-template-columns: repeat\(6, minmax\(0, 1fr\)\) minmax\(0, 1\.25fr\)/);
   });
 
   it("is one slider for a keyboard and a screen reader: a name, a value, what the value means, and one place to stop", () => {
@@ -351,28 +356,44 @@ describe("your plan (components/premium/PlanBody.tsx)", () => {
     expect(page.indexOf("{asking ?")).toBeLessThan(page.indexOf("const free ="));
   });
 
-  it("where something is the matter there is one key, and it is the one that mends it; in the app none says it can, for a plan bought on the web", () => {
+  it("where something is the matter there is one key, and it is the one that mends it; in the app none says it can, for a plan bought on the web: it is only looked for again", () => {
     const view = (status: string) => planView(null, row({ status }), TODAY);
     const key = (v: ReturnType<typeof view>, native: boolean) => { const it = mends(v, planSays(v, TODAY, native).stands, native, ACTS); return it && `${it.pose}: ${html(it.key).replace(/<[^>]+>/g, "")}`; };
     expect(key(view("past_due"), false)).toBe("unplugged: Update card");
     expect(key(view("incomplete"), false)).toBe("listen: One moment");
     expect(key(view("active"), false)).toBeNull();
-    expect(key(view("past_due"), true)).toBeNull();
+    for (const status of ["past_due", "unpaid"]) expect(key(view(status), true)).toBe("unplugged: Look again");
+    /* and that asks for the plan as it now is, and for nothing else */
+    expect(code("components/premium/plan-acts.ts")).toMatch(/const looks = useLooks\(async \(\) => \{\s*setWrong\(null\);\s*const r = await syncPlan\(\);/);
     const retry = apple({ status: 3, billing_retry: true, expires_at: new Date(2026, 11, 20).toISOString() });
     for (const native of [true, false]) expect(key(retry, native)).toBe("unplugged: Manage it with Apple");
   });
 
   it("on its page, one with no price of ours to show is about a day, and that is its picture; one that is declined is about nothing else", () => {
-    const page = (v: Parameters<typeof planSays>[0], native: boolean) => html(createElement(PlanBody, { view: v, says: planSays(v, TODAY, native), today: TODAY, native, acts: ACTS, onCancel: () => {}, page: true }));
+    const page = (v: Parameters<typeof planSays>[0], native: boolean) => { const it = mends(v, planSays(v, TODAY, native).stands, native, ACTS); return html(createElement(PlanBody, { view: v, says: planSays(v, TODAY, native), today: TODAY, native, acts: ACTS, onCancel: () => {}, page: true }, it ? createElement(StandsOn, { pose: it.pose, no: it.no, children: it.key }) : null)); };
     expect(page(apple(), false)).toMatch(/data-look="plan-leaf"[\s\S]*January[\s\S]*Thursday[\s\S]*>14</);
     /* a trial's is the day to stop it by, not the day it is too late */
     expect(page(apple({ in_trial: true } as never), true)).toMatch(/data-look="plan-leaf"[\s\S]*>11</);
     expect(page(apple({ auto_renew: false }), true)).toMatch(/data-look="plan-leaf" data-over=""/);
     expect(page(planView(null, row(), TODAY), false)).toMatch(/class="stairs /);
     expect(page(planView(null, row(), TODAY), true)).toMatch(/data-look="plan-leaf"/);
-    const declined = page(planView(null, row({ status: "past_due" }), TODAY), true);
-    expect(declined).not.toMatch(/plan-leaf|class="stairs /);
-    expect(declined).toMatch(/data-demos=/);
+    for (const native of [true, false]) {
+      const declined = page(planView(null, row({ status: "past_due" }), TODAY), native);
+      expect(declined).not.toMatch(/plan-leaf|class="stairs /);
+      /* he is on it, and never on nothing */
+      expect(declined).toMatch(/data-demos=[\s\S]*<button[^>]*data-look="plan-(look|card)"/);
+    }
+  });
+
+  it("the day is drawn from under the first letter of its month to under the last of the weekday, whichever it is", () => {
+    for (let d = 1; d <= 31; d++) {
+      const [, wide, x, day] = /viewBox="0 0 ([\d.]+) 134"[\s\S]*<text x="(-[\d.]+)"[^>]*>(\d+)</.exec(html(createElement(Leaf, { day: new Date(2027, 0, d) }))) ?? [];
+      expect(Number(day)).toBe(d);
+      /* its ink, and not the space our figures carry round them: a 1 begins 11 in, a 2 one */
+      expect(Number(x), `the ${d}`).toBe(-({ 1: 11, 2: 1, 3: 4, 4: 2, 5: 5, 6: 5, 7: 7, 8: 6, 9: 5 } as Record<string, number>)[String(d)[0]]);
+      expect(Number(wide), `the ${d}`).toBeGreaterThan(d > 9 ? 180 : 80);
+      expect(Number(wide), `the ${d}`).toBeLessThan(d > 9 ? 230 : 120);
+    }
   });
 
   it("a plan that moved under us is asked for again and shown as it is: a 409 is never the last word", () => {

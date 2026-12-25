@@ -98,7 +98,7 @@ export function Player({ sound, title, name, bars, words, ums, quiets, over, len
   const { seconds } = sound;
   const long = Math.max(over ?? 0, seconds, 0.1);
   const line = useMemo(() => playedLine({ seconds, over, bars, words, ums, quiets }), [seconds, over, bars, words, ums, quiets]);
-  const hues = useMemo(() => new Map([...line.quiets].map((i) => [i, "var(--quiet)"] as const)), [line]);
+  const hues = useMemo(() => new Map([...[...line.points].map((i) => [i, "var(--point, var(--voice))"] as const), ...[...line.quiets].map((i) => [i, "var(--quiet)"] as const)]), [line]);
   const box = useRef<HTMLDivElement>(null);
   const track = useRef<HTMLDivElement>(null);
   const places = useRef<HTMLDivElement>(null);

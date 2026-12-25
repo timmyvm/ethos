@@ -249,9 +249,12 @@ function candidates(take: CueTake): Found[] {
 }
 
 /**
- * The take's weakest measurable thing (#477): of the things it has a
- * number for, the one whose trait scored lowest out of 100; a tie goes to
- * the practice's own trait, then fillers, pauses, restarts, pace and
+ * What to carry out of a take (#477). What they were practising comes first, where
+ * there is something to say about it: somebody who has just been taught to pause and
+ * is told about their ums has been forgotten the moment they pressed Talk. Where that
+ * went well, or it was for nothing in particular, it is the weakest measurable thing:
+ * of the things it has a number for, the one whose trait scored lowest out of 100; a
+ * tie goes to the practice's own trait, then fillers, pauses, restarts, pace and
  * variety. Every cue set aside is skipped until its day.
  */
 export function chooseCue(
@@ -263,7 +266,8 @@ export function chooseCue(
   if (found.length === 0) return null;
   const score = (f: Found) => take.tier1[CUE_TRAIT[f.kind]] ?? 100;
   const own = (f: Found) => (CUE_TRAIT[f.kind] === opts.practice ? 0 : 1);
-  found.sort((a, b) => score(a) - score(b) || own(a) - own(b) || ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
+  const first = (f: Found) => (cueIsFor(f, opts.practice, take) ? 0 : 1);
+  found.sort((a, b) => first(a) - first(b) || score(a) - score(b) || own(a) - own(b) || ORDER.indexOf(a.kind) - ORDER.indexOf(b.kind));
   const f = found[0];
   return {
     kind: f.kind,
@@ -276,6 +280,11 @@ export function chooseCue(
     line: warmupFrom(f, take),
   };
 }
+
+/** From here up, out of 100, it went so well that what is left of it is not the thing to say. */
+const WELL_AT = 85;
+/** It is about what they were practising, and that is not already going well. */
+export const cueIsFor = (cue: Pick<Cue, "kind">, practice: TraitId | null | undefined, take: Pick<CueTake, "tier1">): boolean => CUE_TRAIT[cue.kind] === practice && (take.tier1[CUE_TRAIT[cue.kind]] ?? 100) < WELL_AT;
 
 /* ---- carrying it -------------------------------------------------------- */
 

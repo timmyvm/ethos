@@ -1,6 +1,6 @@
-# STATE.md, Ethos on one page (23 December 2026)
+# STATE.md, Ethos on one page (25 December 2026)
 
-What there is, where it lives and the rule that must hold. When a line stops being true, change it the same day, and keep the page under 24 kB: history goes in `DECISIONS.md`, how a thing works at the top of its file, what is still to do in `future.md`. The page about the look before this one is `docs/archive/STATE-2026-12-22.md`: search it, never read it through.
+What there is, where it lives and the rule that must hold. When a line stops being true, change it the same day, and keep the page under 25 kB: history goes in `DECISIONS.md`, how a thing works at the top of its file, what is still to do in `future.md`. The look before this one: `docs/archive/STATE-2026-12-22.md`, to search and never to read through.
 
 ## 1. What Ethos is now
 
@@ -170,7 +170,6 @@ With that address the cameras and gates answer for the database themselves (`scr
 | `check-app-money` (a production build) | Prices, plans, and nothing of the web's in the app |
 | `check-native-reminders`, `check-reminder-ask` | Who is asked, and what rings |
 | `check-testers-sql`, `check-apple-sql` | Every migration, run on Postgres: who can read and write what |
-| `check-targets`, `check-type`, `check-text-size`, `check-a11y` | 44 points to press, nothing under 11, big text, screen readers |
 
 ## 11. Traps
 

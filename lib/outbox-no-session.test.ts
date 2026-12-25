@@ -16,9 +16,13 @@ vi.mock("./supabase-browser", () => ({
   sessionToken: async () => session?.token ?? null,
   supabaseBrowser: () => accounts,
 }));
+/* They have said yes to the two services; what is asked here is only whose recording it is. */
+vi.mock("./ai-consent", async (real) => ({ ...(await real<typeof import("./ai-consent")>()), waitsForYes: async () => false }));
 vi.mock("./rep-outbox", async (real) => ({
   ...(await real<typeof import("./rep-outbox")>()),
   outboxAll: async () => [...store],
+  outboxOne: async (id: string) => store.find((r) => r.id === id) ?? null,
+  outboxNote: async (id: string, note: Partial<OutboxRep>) => { store = store.map((r) => (r.id === id ? { ...r, ...note } : r)); },
   outboxDelete: async (id: string) => { store = store.filter((r) => r.id !== id); },
   outboxPut: async (r: OutboxRep) => { store = [...store.filter((x) => x.id !== r.id), r]; return true; },
 }));

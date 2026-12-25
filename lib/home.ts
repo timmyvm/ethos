@@ -170,7 +170,7 @@ export const failedWords = (online: boolean): RowWords => ({ title: "Your record
 export const keptWords = (seconds: number): RowWords => ({ title: `Your ${clock(seconds)} recording is still here`, line: "Score it by midnight and it counts for today" });
 /** One that has not been sent: that it is safe, and what is so. Its key is in the Log, where this goes. */
 export function waitingWords(seconds: number | null, state: WaitingState): RowWords {
-  const line = { offline: "It sends itself when you’re online", send: "It sends itself, or you can send it now", sending: "Sending it now", failed: "It didn’t go through", consent: "It needs your yes first" }[state];
+  const line = { offline: "It sends itself when you’re online", send: "It sends itself next time you open Ethos", sending: "Sending it now", failed: "It didn’t go through", consent: "It needs your yes first" }[state];
   return { title: `Your ${seconds === null ? "" : `${clock(seconds)} `}recording is safe`, line };
 }
 /** One the server heard nobody in. It is gone, and what it was about is still to say. */

@@ -17,7 +17,7 @@ import type { Word } from "./metrics";
 import { clock, micLostLine } from "./rep-screen";
 import { hostileWon } from "./sound-recipes";
 import { RECORD_NEW, SEND_AGAIN, WAITING_FOR_NETWORK, limitWindow, reopensAt, takeOutcome, type TakeOutcome } from "./take-outcome";
-import { backAt, clockTime } from "./time-label";
+import { backAt, clockTime, onKey } from "./time-label";
 import { curly } from "./typeset";
 
 /* ------------------------------------------------------------ the sides */
@@ -170,7 +170,7 @@ export function noVerdict(p: { online: boolean; status?: number; data?: unknown;
       held: false,
       title: "The verdict didn’t come back",
       body: `${day ? "That’s today’s limit." : "That’s a lot of talking in one hour."} It comes ${when}, if you’re still here.`,
-      tap: { kind: "send", label: `Comes ${when}`, disabled: true },
+      tap: { kind: "send", label: `Comes ${onKey(when)}`, disabled: true },
       links: [],
       play: SEND_AGAIN,
       sendsAt: at,

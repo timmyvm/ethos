@@ -42,7 +42,7 @@ export interface ScoreView {
 }
 
 const OUT_OF = "Out of 1000";
-/** On somebody's first, and whenever there is nothing of theirs to hold it against. */
+/** On somebody's first. */
 const FIRST = `${OUT_OF}. This is the one to beat.`;
 /** And on one looked at again: "that day", because the one on Today is another. It stands beside the record, where there is room for half of it, so it breaks after its comma and nowhere else. */
 const whatItWas = (day: string) => `${OUT_OF}, ${day}`.replace(/ (?!today|that)/g, "\u00a0");
@@ -113,6 +113,8 @@ export function scoreView(p: {
   usual?: number | null;
   /** the recording before it, where their usual is not to hand */
   last?: number | null;
+  /** false: there was one before it, whatever this phone could read of it. One that had to wait for a signal comes back to a page that has read nothing, and "This is the one to beat" was said to somebody who had just beaten their best. */
+  first?: boolean;
   /** the week's boss, and how it ended. The last one's number is null on a first, and undefined where it is not known. */
   boss?: { last: number | null | undefined; beaten?: boolean } | null;
   /** past the day's scored recordings, today or on the day it was made */
@@ -127,7 +129,7 @@ export function scoreView(p: {
   day?: string;
 }): ScoreView {
   const { metrics: m, index, scorable } = p;
-  const what = p.day ? whatItWas(p.day) : FIRST;
+  const what = p.day ? whatItWas(p.day) : p.first === false ? `${OUT_OF}.` : FIRST;
   const goals = starGoals(m.durationS);
   const nothing = { tone: null, ums: null, fact: null, earned: null } as const;
 

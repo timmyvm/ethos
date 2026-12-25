@@ -76,6 +76,8 @@ describe("a take kept on this device", () => {
   it("429 past midnight says tomorrow, never about N hours", () => {
     const o = out({ status: 429, data: { error: "That's the practice limit for today.", retryAfterS: 18 * 3600 + 300 } });
     expect(o.body).toMatch(/^That’s today’s limit\. I can score again tomorrow at 9:05\sam\.$/);
+    /* and the key under that is one line on the smallest phone */
+    expect(o.tap.label).toMatch(/^Sends at 9:05\sam$/);
     expect(o.body).not.toMatch(/about|hours/);
   });
 
@@ -273,6 +275,7 @@ describe("helpers", () => {
   it("reads a window from the body or its words", () => {
     expect(limitWindow({ window: "day" })).toBe("day");
     expect(limitWindow({ error: "That’s the practice limit for today. It resets in about 5 hours." })).toBe("day");
+    expect(limitWindow({ error: "That’s today’s limit. I can score again in about 5 hours." })).toBe("day");
     expect(limitWindow({ error: "That’s a lot of practice in one hour." })).toBe("hour");
     expect(limitWindow(null)).toBe("hour");
   });

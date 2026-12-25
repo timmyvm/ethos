@@ -259,7 +259,7 @@ for (const theme of want("1") ? ["light", "dark"] : []) {
     account.writes.length === 1 && account.writes[0]?.ai_consent === null && account.refreshes >= 1 && !("ai_consent" in account.meta),
     JSON.stringify({ writes: account.writes, refreshes: account.refreshes }));
   ok(`${theme}: the row then says nothing is sent now and that he asks again, with Change it in the place of Stop sending`,
-    /Nothing is sent now/.test(text) && /I ask again before your next number\./.test(text) && (await stop.count()) === 0 && (await page.getByRole("button", { name: /^Change your answer/ }).count()) === 1,
+    /Nothing is sent now/.test(text) && /I ask before your next number\./.test(text) && (await stop.count()) === 0 && (await page.getByRole("button", { name: /^Change your answer/ }).count()) === 1,
     text.slice(0, 260));
   await shot(page, `app-withdrawn-${theme}`);
   await page.reload();
@@ -299,7 +299,7 @@ if (want("1")) {
   await context.route("http://supabase.local/rest/v1/reps**", (r) => (r.request().method() === "GET" ? r.fulfill(json([])) : r.fallback()));
   await openData(page);
   const text = await mainText(page);
-  ok("somebody who has recorded nothing and was never asked is told so, with nothing to press", /Nothing has been sent/.test(text) && /I ask before your first number\./.test(text) && (await page.getByRole("button", { name: /^(?:Stop sending|Change your answer)/ }).count()) === 0, text.slice(0, 260));
+  ok("somebody who has recorded nothing and was never asked is told so, with nothing to press", /Nothing is sent now/.test(text) && /I ask before your next number\./.test(text) && (await page.getByRole("button", { name: /^(?:Stop sending|Change your answer)/ }).count()) === 0, text.slice(0, 260));
   ok("and never that anything was not allowed", !/allowed/i.test(text));
   ok("no page errors (no yes)", errors.length === 0, errors.join(" | "));
   await context.close();

@@ -496,6 +496,9 @@ export function Results(p: ResultsProps) {
     fact: cue?.answer ? answerFact(cue.answer) : null,
     best: best && result.ethosIndex !== null ? { past: beaten ? Number(beaten) : null } : null,
     usual: line,
+    /* the server knows the one before it, also where this phone has read none of them */
+    last: boss || game ? undefined : result.previousIndex,
+    first: result.previousIndex === null,
     boss: boss ? { last: p.bossBefore, beaten: bossWon } : null,
     capped,
     kept: result.repId && (heavy || p.repair === null) ? KEPT_LINE : null,

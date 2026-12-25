@@ -122,7 +122,7 @@ const them = line(await page.locator("main a[href='/settings/account']").first()
 ok("a name is kept by leaving it, and is the first thing Settings says", /^Alexandra\b/.test(them), them);
 
 /* ------------------------------------------------------------ what is read */
-for (const [at, label, inside] of [["/settings/help", "How do I cancel Premium?", /The last row there is Cancel Premium/], ["/settings/data/stored", "Your plan", /Ethos never sees your card/]]) {
+for (const [at, label, inside] of [["/settings/help", "How do I cancel Premium?", /It stays on until what you’ve paid for runs out/], ["/settings/data/stored", "Your plan", /Ethos never sees your card/]]) {
   await wake(page, at, said, "main button[aria-expanded]");
   await sleep(500);
   const it = page.getByRole("button", { name: new RegExp(`^${label.replace("?", "\\?")}`) }), more = page.locator("main .folds").filter({ hasText: inside });

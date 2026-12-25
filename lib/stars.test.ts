@@ -59,7 +59,8 @@ describe("the goals under the stars", () => {
   it("name each star's goal in words anybody knows, on one line of the smallest phone", () => {
     expect(starGoals(62)).toEqual([`${MIN_WORDS_TO_SCORE}+ words`, "Under 12 ums, likes and restarts", "Under 4 ums, likes and restarts"]);
     for (const g of [...starGoals(62), ...starGoals(15), ...starGoals(240)]) {
-      expect(g.length, g).toBeLessThanOrEqual(30);
+      /* 288 to spare at 320, and "Under 47 ums, likes and restarts" measures 280 */
+      expect(g.length, g).toBeLessThanOrEqual(32);
       expect(g, g).not.toMatch(/slip/);
       expect(g, g).not.toMatch(/—|–|\.$/);
     }

@@ -1027,7 +1027,7 @@ describe("rate limiting", () => {
     const body = await res.json();
     expect(body.rateLimited).toBe(true);
     expect(body.retryAfterS).toBe(1200);
-    expect(body.error).toContain("opens again in about 20 minutes");
+    expect(body.error).toContain("I can score again in about 20 minutes");
     expect(res.headers.get("Retry-After")).toBe("1200");
     // The whole point: the spend never happens.
     expect(transcribe).not.toHaveBeenCalled();

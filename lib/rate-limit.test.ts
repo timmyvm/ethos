@@ -29,13 +29,13 @@ describe("limitMessage", () => {
   it("speaks minutes for the hourly window", () => {
     expect(
       limitMessage({ allowed: false, window: "hour", retryAfterS: 1200 })
-    ).toBe("That’s a lot of practice in one hour. It opens again in about 20 minutes.");
+    ).toBe("That’s a lot of talking in one hour. I can score again in about 20 minutes.");
   });
 
   it("speaks hours for the daily window", () => {
     expect(
       limitMessage({ allowed: false, window: "day", retryAfterS: 6 * 3600 })
-    ).toBe("That’s the practice limit for today. It resets in about 6 hours.");
+    ).toBe("That’s today’s limit. I can score again in about 6 hours.");
   });
 
   it("never promises less than a minute", () => {
@@ -48,10 +48,10 @@ describe("limitMessage", () => {
 describe("addressLimitMessage", () => {
   it("tells guests sharing one address that an account keeps them going (M15)", () => {
     expect(addressLimitMessage({ allowed: false, window: "hour", retryAfterS: 1200 })).toBe(
-      "That’s a lot of practice in one hour. It opens again in about 20 minutes. Create an account to keep going."
+      "That’s a lot of talking in one hour. I can score again in about 20 minutes. Create an account to keep going."
     );
     expect(addressLimitMessage({ allowed: false, window: "day", retryAfterS: 6 * 3600 })).toBe(
-      "That’s the practice limit for today. It resets in about 6 hours. Create an account to keep going."
+      "That’s today’s limit. I can score again in about 6 hours. Create an account to keep going."
     );
   });
 

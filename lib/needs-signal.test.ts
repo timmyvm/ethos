@@ -10,6 +10,8 @@ describe("a page this phone never kept, with no signal", () => {
     expect(needsSignal("/rep/6f1d2c3a?from=today")).toBe("That recording needs a signal");
     expect(needsSignal("/lesson/the-landing")).toBe("That lesson needs a signal");
     expect(needsSignal("/lessons")).toBe("The lessons need a signal");
+    /* the practice interview goes by its first line, so it is never taken for the Premium game called Interview (lib/games-menu.ts) */
+    expect(needsSignal("/interview")).toBe("Sell me this pen needs a signal");
     expect(needsSignal("/nothing/like/it")).toBe("That page needs a signal");
   });
 

@@ -11,6 +11,9 @@ const plain = (s: string | null | undefined) => (s ?? "").replace(/\u00a0/g, " "
 describe("the number and the line under it", () => {
   it("says what it is on a first one, and holds every other against their usual", () => {
     expect(scoreView(base)).toMatchObject({ big: { kind: "score", value: 665 }, under: "Out of 1000. This is the one to beat.", tone: null });
+    // one before it that this phone could not read: it is held against that, and never called the first
+    expect(scoreView({ ...base, first: false }).under).toBe("Out of 1000.");
+    expect(scoreView({ ...base, first: false, last: 600 })).toMatchObject({ under: "65 over your last one", tone: "up" });
     expect(scoreView({ ...base, usual: 656 })).toMatchObject({ under: "9 over your usual", tone: "up" });
     expect(scoreView({ ...base, usual: 665 })).toMatchObject({ under: "Right on your usual", tone: null });
   });

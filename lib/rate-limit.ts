@@ -328,8 +328,8 @@ export function retryWhen(v: RateVerdict): string {
 export function limitMessage(v: RateVerdict): string {
   const when = retryWhen(v);
   return v.window === "day"
-    ? `That’s the practice limit for today. It resets in ${when}.`
-    : `That’s a lot of practice in one hour. It opens again in ${when}.`;
+    ? `That’s today’s limit. I can score again in ${when}.`
+    : `That’s a lot of talking in one hour. I can score again in ${when}.`;
 }
 
 /**

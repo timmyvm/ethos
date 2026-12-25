@@ -597,7 +597,7 @@ async function limit(at, theme, error, lead) {
   /* when it opens again, on the phone's own clock, up to the next minute */
   const times = await page.evaluate(() => [0, 60, 120].map((s) => new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(Math.ceil((Date.now() + 2_400_000 - s * 1000) / 60000) * 60000)).replace(/\s/g, " ")));
   kept(at, r, { body: lead, can: false });
-  ok(`${at}: when it opens`, times.some((t) => r.body.replace(/\s/g, " ") === `${lead} I can score again at ${t}.`), `${r.body} ${times}`);
+  ok(`${at}: when it opens`, times.some((t) => r.body.replace(/\s/g, " ").replace("again tomorrow at", "again at") === `${lead} I can score again at ${t}.`), `${r.body} ${times}`);
   ok(`${at}: a waiting "Sends at"`, r.tap.disabled && times.some((t) => r.tap.text.replace(/\s/g, " ") === `Sends at ${t}`), JSON.stringify(r.tap));
   ok(`${at}: Back to Today, and no Record`, r.quiet === "Back to Today" && r.quietHref === "/" && !/Record/.test(r.main), r.quiet);
   return it;

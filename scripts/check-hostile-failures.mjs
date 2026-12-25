@@ -455,8 +455,13 @@ if (want("signin")) {
     if (await pw.count()) await pw.fill("a long enough password 1");
   };
   const formError = async (page) => {
-    await page.waitForSelector("#form-error", { timeout: 8000 }).catch(() => {});
-    return straight(await page.locator("#form-error").innerText().catch(() => ""));
+    /* it stands under the field it is about, where the terms are when nothing is wrong (components/AuthForm.tsx) */
+    for (let i = 0; i < 40; i++) {
+      const said = (await page.locator('.said-here, main [role="alert"]').allInnerTexts().catch(() => [])).map((t) => straight(t).trim()).find((t) => t && !/^By creating an account/.test(t));
+      if (said) return said;
+      await sleep(200);
+    }
+    return "";
   };
   for (const path of ["/signin", "/signup"]) {
     {
@@ -503,8 +508,8 @@ if (want("signin")) {
     await page.locator('form button[type="submit"]').first().click();
     const line = await formError(page);
     ok(`${what}: the default line`, line === "Ethos couldn't sign you in. Try again, or email us.", line);
-    const mail = await page.locator('#form-error a[href^="mailto:"]').getAttribute("href").catch(() => null);
-    ok(`${what}: "email us" is a mailto from sign-in`, !!mail && mail.startsWith("mailto:hello@speakethos.com?") && decodeURIComponent(mail).includes("(Sent from sign in)") && straight(await page.locator("#form-error a").innerText()) === "email us", mail ?? "(none)");
+    const mail = await page.locator('.said-here a[href^="mailto:"]').getAttribute("href").catch(() => null);
+    ok(`${what}: "email us" is a mailto from sign-in`, !!mail && mail.startsWith("mailto:hello@speakethos.com?") && decodeURIComponent(mail).includes("(Sent from sign in)") && straight(await page.locator('.said-here a[href^="mailto:"]').innerText()) === "email us", mail ?? "(none)");
     ok(`${what}: never the auth server's words`, !RAW.test(await mainText(page)));
     ok(`${what}: no page errors`, errors.length === 0, errors.join(" | "));
     await context.close();

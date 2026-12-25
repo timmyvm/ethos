@@ -80,7 +80,7 @@ const OLD: readonly [RegExp, string][] = [
 
 describe("one name for one thing", () => {
   it("has words to read", () => expect(SAID.length).toBeGreaterThan(2000));
-  for (const [old, name] of OLD) it(`says ${name}`, () => expect(SAID.filter((s) => old.test(s.text) && !s.at.startsWith("lib/billing.ts")).map((s) => `${s.at} ${s.text.slice(0, 120)}`)).toEqual([]));
+  for (const [old, name] of OLD) it(`says ${name}`, () => expect(SAID.filter((s) => old.test(s.text) && !(name === "Ethos didn’t answer" && s.at.startsWith("lib/billing.ts"))).map((s) => `${s.at} ${s.text.slice(0, 120)}`)).toEqual([]));
 });
 
 /** Kept with a keyboard's quotes, because they are compared, stored or sent as they are: each is drawn through `curly` (lib/typeset.ts). */

@@ -296,7 +296,7 @@ for (const theme of THEMES) {
     await today(page);
     await page.waitForSelector(WAITS, { timeout: 10000 }).catch(() => {});
     const again = await waitingRow(page);
-    ok(`${theme} c. back on Today, still there, and it has not been sent`, again?.line === "It sends itself, or you can send it now" && again.to === "/history", JSON.stringify(again));
+    ok(`${theme} c. back on Today, still there, and it has not been sent`, again?.line === "It sends itself next time you open Ethos" && again.to === "/history", JSON.stringify(again));
     ok(`${theme} c. and nothing on Today deletes it`, again?.del === false);
     // e. offline
     await context.setOffline(true);
@@ -513,7 +513,7 @@ if (want("j")) {
   /* it is sent once by itself, three seconds in, and refused */
   await sleep(4500);
   const here = await waitingRow(page);
-  ok(`j. Today's row says it has not been sent, and nothing there deletes it`, here?.line === "It sends itself, or you can send it now" && !here.del, JSON.stringify(here));
+  ok(`j. Today's row says it has not been sent, and nothing there deletes it`, here?.line === "It sends itself next time you open Ethos" && !here.del, JSON.stringify(here));
   await page.locator(WAITS).click({ timeout: 5000 }).catch(() => {});
   await page.waitForURL((u) => new URL(u).pathname === "/history", { timeout: 20000 }).catch(() => {});
   await page.waitForSelector("main [data-log-waiting]", { timeout: 20000 }).catch(() => {});

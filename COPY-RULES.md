@@ -67,10 +67,10 @@ own words (rep, take, trait, streak, freeze, index); nobody reads them aloud.
 | record, groove, ring | 45 recordings; one of them; the nine of one skill. A full record *goes gold*, and an um is a *white mark* on it | path, road, map |
 | lesson, practice | one of the fifteen; one of its three | drill, unit, exercise |
 | Today, Games, the Log, You | the four places, always with their capital: "Back to Today". *Your* Log is what is in it | home, history, profile |
-| the weekly boss, Interrupted, Hostile Q&A, Speed rush, Interview, Sell me this pen | the games. The boss has *points* and *spins* and Hostile has *rounds left*, each said on its own page and nowhere else | Q&A by itself |
+| the weekly boss, Interrupted, Hostile Q&A, Speed rush, Interview, Sell me this pen | the games. The boss has *points* and *spins* and Hostile has *rounds left*, each said on its own page and nowhere else. As the boss Demos is *him*, never *me*: "All 5 beats him" | Q&A by itself |
 | Say it better, a phrase | the list and what is on it: "You say 3 of 10 now" | swap, upgrade, on your own |
 | Again | go round once more | Run it back |
-| offline, online; a signal | "You're offline". What waits "sends itself when you're online", and no other way of saying it. A page "needs a signal" and "opens by itself when you're online" | when you're back, later, a connection |
+| offline, online; a signal | "You're offline". What waits "sends itself when you're online"; where there is a signal and nobody answered, "next time you open Ethos". No third way. A page "needs a signal" and "opens by itself when you're online" | when you're back, later, a connection |
 | Ethos didn't answer; that didn't go through | what a fault was to them. A second time: "Still nothing. Leave it with me and look again later." | the server, an error |
 | press | what a finger does, but in the steps of a phone's or a browser's own settings | tap, click |
 | mic; this phone, this device | "this device" wherever it may be a laptop | microphone, unless it is a phone's own setting |

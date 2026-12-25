@@ -39,7 +39,7 @@
  * screen has goes for it, so there it is asked about first.
  */
 import { problemMailto } from "@/content/settings-help";
-import { clockTime, backAt } from "./time-label";
+import { backAt, clockTime, onKey } from "./time-label";
 import { withEmail } from "./auth";
 import { ACCOUNT_WAY, GUEST_TOO_BIG_COPY } from "./account-way";
 
@@ -299,7 +299,7 @@ export function takeOutcome(p: {
       account
         ? { kind: "go", label: "Create an account", disabled: false, href: "/signup" }
         : when
-          ? { kind: "send", label: `Sends ${when}`, disabled: true }
+          ? { kind: "send", label: `Sends ${onKey(when)}`, disabled: true }
           : send(held),
       [back],
       at

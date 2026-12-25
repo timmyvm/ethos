@@ -214,7 +214,7 @@ export const MOMENTS = {
   sheetOpen: { native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
   sheetSnap: { native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
   swipeLand: { native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
-  detent: { native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
+  detent: { native: at0("medium"), vibrate: 20, safari: "tick", rank: 0 },
   countdownTick: { native: at0("medium"), vibrate: 20, safari: "none", rank: 0 },
   recordStart: { native: at0("heavy"), vibrate: 30, safari: "none", rank: 1 },
   recordStop: { native: [heavy(0), medium(100)], vibrate: [30, 40, 20], safari: "none", rank: 1 },

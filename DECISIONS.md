@@ -1820,6 +1820,48 @@ The build had a critic and a fix round of 16 items. It passed 2478 tests and the
 
 948. 2026-12-25 · **Two things are pressed, the orange key and paper, and nothing is dead under a thumb** · A designer from Duolingo knew the white card with the grey outline first, so there is none: a card and every second key are a warm face on a lip in its own shade, as tall as before and going down by 4 as the orange one does (2 looked like a sticker; small ones 3), with no line but on a coloured ground or for somebody who asked for more contrast. A game's card is the sleeve of its room, and the room grows out of it. What cannot be opened shakes its head, taps twice and lets the words that say when stand out (all three judges had pressed a grey card and got nothing). A pull that began with a sheet scrolled ends at its top, with a give of 12. That takes back the hand-off (one swipe scrolled it up and then pulled it shut), which Timothy had said "Yea add that" to by 14 Dec: in the round of 25 Dec somebody was thrown out of the numbers every time they went back up to their words. To tell him. A title goes from page to page as one block or not at all. And a key takes no second half of a double tap for a third of a second after it comes up, so nobody goes past the advice.
 
+949. 2026-12-25 · **A recording that lands late has its whole show** · all three judges gave a minute of their voice, said yes later or lost the signal, and got small print. One said yes to from Today or the Log is sent from the recorder, words and count and stars; one that went by itself keeps its answer until it is pressed (`lib/late-show.ts`). A guest sees it before the ask for a name.
+
+950. 2026-12-25 · **What is being said is on the phone while it is said** · two judges shut the app half way through and lost it without a word. From ten seconds on it is written down every three, as one left part way is, and Today offers it until midnight. Never a game's round, never the boss, and it goes the moment it is sent or let go of.
+
+951. 2026-12-25 · **What he says to do next is true of what they said, and is heard twice** · "pause between sentences" played a sentence they had paused after. Only a pause in the middle of one counts as that now, what was just done is not advised again, and a restart is only pointed at where somebody would hear one. Every advice has its second clip, as the um had: said once, in one go, or with the pause (`lib/heard.ts`).
+
+952. 2026-12-25 · **The signal coming back is noticed** · a page opened with none may never be told. While there is none it is asked every four seconds (`lib/signal-watch.ts`).
+
+953. 2026-12-25 · **It is called a score** · "Numbers of what?" The one out of 1000 is a score, everywhere: 3 scores a day, your last score. A recording without one shows its stars, big, and never a count of ums in the score's place.
+
+954. 2026-12-25 · **XP and levels are counted and not shown** · eight ways of keeping score, and the praise for "level 14" came on a recording that had got worse. What is left on a screen: the score, stars, days, the record, badges, coins, and a game's level, which opens a harder round. A skill is praised by its own number, and only when it went up in this recording and is over their usual. Nothing was deleted, and the reads are still in `lib/client-data.ts` (`fetchXp`) until Timothy has seen it without: levels were his (#485, #510).
+
+955. 2026-12-25 · **Every game has a room** · Interrupted is a door he is behind, Speed rush a glass he is being buried in, Interview a table with two people nobody can read, Hostile Q&A a lamp that swings to whoever has to answer. Three judges had said the first three were the daily recorder with another headline, and Hostile's cover then opened on a plain white page. The clock, the cut-in and the asking are things in the room; the line and the microphone are where they always are.
+
+956. 2026-12-25 · **The groove is cut on Today** · after an ordinary recording there is no page about the record any more: Today comes up and cuts it. The page is for something won.
+
+957. 2026-12-25 · **The microphone always records** · thinking first is a small key beside it. While one is open the big key keeps them talking, on both sheets, and what would lose the recording is red words.
+
+958. 2026-12-25 · **The yes to the two services comes before the first recording, and before the first byte** · it is asked on the way to the microphone and never between Stop and the score. "Not now" still records, and then it is asked after Stop before anything goes, because the sheet says "Nothing goes until you agree" and the whole recording had been up to our server and back first (`lib/rep-outbox.ts`). Agreeing there makes the guest account a minute earlier than it was made, so that the yes is on it. The page says that the next one needs an account.
+
+959. 2026-12-25 · **Things for him to wear** · seven, and a midnight blue record, for coins, on him everywhere he is himself, and never after the support line. What is theirs is in the ledger as before; what is on is kept on the phone. They are sold from the day migration 0045 is in the database, and until then the Shop does not show them.
+
+960. 2026-12-25 · **Four weeks of days are woven into a band** · one stripe a day made a drainpipe by day 71. Thirteen patterns, and his tail gets better the longer they stay.
+
+961. 2026-12-25 · **The Log's line is one ink** · dark for the score that stands over it and under a thumb, gold for their best, grey for the rest. Three judges could not say what six colours meant, and one took pink for bad days. The score is the last one of their own (a topic or a lesson), as on Today. A recording made after the day's scores shows its stars in the list. With nothing on the Log but one that waits, that one is the page.
+
+962. 2026-12-25 · **A computer gets two halves** · every page was a phone's column with white round it ("I'd think the laptop version was left for later"). From 1080 wide Today, Games, the Log, You and the Shop are two halves between the same two edges, and so are the first run and the account pages, on a floor that runs across the window; everything else is a column of 560.
+
+963. 2026-12-25 · **What Premium opens is a crate of records** · four sleeves you can press, first on both sheets, and the page goes by whole over a foot that stays. The free plan has no page, and where nothing is for sale no page says Premium.
+
+964. 2026-12-25 · **A restart is counted where somebody would hear one** · any run-up said again within two words was one, and plain English does that all day: "at the end of the day", "I have to walk to it", "Some days I write. Some days I don't". Of 28 counted in twelve ordinary talks 8 were restarts, and two judges who caught it out stopped believing the rest. Timothy's answer to the same question about pauses was "fix it but dont rescore" (#422), so: new recordings only (`dimensions.restartRules`), an old one keeps its count and its marks, the two are never held against each other, and a jump that comes from it says so once, as #491 did. `lib/restarts.ts` counts on the server and marks on the phone. He can turn it back in one line.
+
+965. 2026-12-25 · **A better word is asked for when it is pressed, never by the page** · asked as the page opens it is a question to the service for somebody who is only looking. One that is right as it is only sounds, and its line goes: nobody gets a sheet to be told to keep a word.
+
+966. 2026-12-25 · **The Log's games are one list** · newest first, each half out of the sleeve of its game and named for what it was about, with how many were won over it. The levels are on Games. A boss they beat has a gold sleeve.
+
+967. 2026-12-25 · **What made a score is called by the score** · "What made 746", a small key; what to work on first and the only one in colour. The one thing he asked for last time, when it was done, goes before any other skill that got better. A way out is grey words, a way further in is a small key (`components/result/Under.tsx`).
+
+968. 2026-12-25 · **The first run is fourteen presses and not nineteen** · one minute a day is chosen as its page opens, the harder topic is the first of the four for what they said they want to do, only the first question is said word by word, and the whole record is the field for their name.
+
+969. 2026-12-25 · **A skill on You is a word, and taller is better** · two rows could say "3.8, Okay" and mean opposite things. Every row says what the skill is in plain words and Strong, Okay or Work on this; its number is one press away, in a sentence. Bars go up as they get better on You and since day one, whatever is counted (`barsOf`, `lib/trait-sheet.ts`). The reminder's hour is two keys and a big hour, not fifteen dots.
+
 ## Open queue (research-once, decide, move up)
 - **From the Apple HIG pass (#440 to #448), Timothy's calls.** Each touches a call already logged, needs an account only he has, or is a taste decision; none is built.
   - ~~Sign in with Apple beside Google~~: **BUILT 14 Dec (#705)**, in the app only, above Google. Timothy, 11 Nov, "ill add a sign in with apple once we move to native".

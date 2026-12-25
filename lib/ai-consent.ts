@@ -25,6 +25,8 @@
  *    server has said the yes is missing (`/api/ai-consent`), and in the app
  *    only after iOS's mic prompt has been answered, so nothing of ours
  *    stands right before it (C11);
+ *  - a word in a recording, the first time one is pressed that may have a better
+ *    one (components/result/Words.tsx), and never by a page that is only looked at;
  *  - Settings, where somebody who took it back can give it again.
  * A session holds the yes in its token, so Agree refreshes the session.
  *
@@ -99,6 +101,10 @@ export const AI_CONSENT_COPY = {
     words: "Before I look this up",
     settings: "Before I score anything",
   } satisfies Record<AiConsentPlace, string>,
+  /** Before a better word: what this one sends, and to whom. */
+  word: "To find a better one, Ethos sends this sentence to Anthropic.",
+  /** And, because there is one yes for all of it, what else it is a yes to. */
+  wordToo: "The same yes lets me score you: OpenAI gets your voice, Anthropic gets the words and your numbers.",
   first: "Nothing goes until you agree.",
   close: "Neither may use it to build their AI.",
   privacy: "Privacy",
@@ -276,6 +282,11 @@ export async function aiConsentSaid(): Promise<{ yes: boolean; at: number | null
   return { yes: deviceAiConsent(), at: null };
 }
 
+/** When the server last said that it wants a yes and has none of theirs. Not for long: they may have said it on another phone by then. */
+let missedAt = -Infinity;
+const MISSED_MS = 10 * 60_000;
+const knownMissing = (): boolean => Date.now() - missedAt < MISSED_MS;
+
 /**
  * Whether the server would refuse this caller for want of the yes
  * (`GET /api/ai-consent`, the same check the four routes run). Unknown
@@ -292,10 +303,17 @@ export async function aiConsentMissing(): Promise<boolean> {
     });
     if (!res.ok) return false;
     const body = (await res.json().catch(() => null)) as { required?: unknown; consent?: unknown } | null;
-    return body?.required === true && body.consent === false;
+    const missing = body?.required === true && body.consent === false;
+    missedAt = missing ? Date.now() : -Infinity;
+    return missing;
   } catch {
     return false;
   }
+}
+
+/** A yes that waits on this device is put on their account, if there is a signal and an account to put it on. Asked as the app opens and as the signal comes back (components/OutboxRetry.tsx): with no recording waiting for it, nobody else would. */
+export async function settleYes(): Promise<void> {
+  if (onDevice()) await aiConsentHere();
 }
 
 /**
@@ -305,8 +323,14 @@ export async function aiConsentMissing(): Promise<boolean> {
  */
 export async function waitsForYes(): Promise<boolean> {
   if (noSignal()) return !saidYes();
-  return !(await aiConsentHere()) && aiConsentMissing();
+  return !(await aiConsentHere()) && (knownMissing() || aiConsentMissing());
 }
+
+/**
+ * Whether they will be asked before the next thing goes, as far as this phone knows at once. The page
+ * they stop on makes room for the question by its first frame then, and not on its way to somewhere else.
+ */
+export const asksNext = (): boolean => knownMissing() && !noSignal() && !saidYes();
 
 // ---- Asking ---------------------------------------------------------------
 

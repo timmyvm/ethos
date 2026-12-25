@@ -317,10 +317,10 @@ describe("a guest who has had their one recording", () => {
 
   it("reads on the record what pressing it does, and is asked for nothing else", () => {
     const { deck, says, text, html, record, talk, rows } = guest();
-    expect([deck, says]).toEqual(["lit", "Sign it"]);
+    expect([deck, says]).toEqual(["lit", "Sign up"]);
     expect(text).toContain("Put your name on it");
     expect(text).toContain(NEXT_ONE);
-    expect(label(record)).toMatch(/^Sign it/);
+    expect(label(record)).toMatch(/^Sign up/);
     expect(talk).toBe("/welcome/name?next=%2F");
     expect(html).not.toMatch(/Another topic|today-topic/);
     expect(text).not.toMatch(/one more|today done/i);

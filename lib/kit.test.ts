@@ -169,10 +169,31 @@ it("on a computer the tabs are a rail down the left, the page has the whole heig
   /* what is in a dialog is no taller than the dialog, or its last key is cut off */
   expect(desk).toMatch(/\.sheet-panel \{ max-height: calc\(100dvh - 48px\);/);
   expect(desk).toMatch(/\.sheet-panel > \* \{ max-height: calc\(100dvh - 52px\) !important; \}/);
-  /* the page stays in the middle of the window whether the rail is there or not, so there has to be room for it beside the narrowest */
-  expect((900 - 430) / 2).toBeGreaterThanOrEqual(232);
-  expect((1000 - 500) / 2).toBeGreaterThanOrEqual(232);
+  /* a page is in the middle of what the rail leaves, and there is room for it beside the narrowest */
+  expect(desk).toMatch(/:root:has\(> body > nav\.tabs\):not\(:has\(\.flow\[data-look="auth"\], \.whole-page\[data-no-tabs\]\)\) \{ --beside: var\(--rail\); \}\s*body > div:has\(> \.swipe-root\) \{ max-width: none; margin-inline: var\(--beside\) 0; \}/);
+  expect(900 - 232 - 430).toBeGreaterThanOrEqual(64);
+  expect(1000 - 232 - 500).toBeGreaterThanOrEqual(64);
   expect(desk).toMatch(/@media \(min-width: 1000px\) and \(min-height: 820px\) \{ :root \{ --app: 500px; \} \}/);
+});
+
+/* "Each page is a phone-wide strip with white on both sides. I'd think the laptop version was left for later" (a judge, 25 Dec). scripts/check-computer.mjs `halves` measures it. */
+it("from 1080 wide the tabs and the Shop are two halves of all the room beside the rail, and the rest is a column of 560", () => {
+  const wide = css.slice(css.indexOf("@media (min-width: 1080px) {\n  :root { --app: 560px;"));
+  expect(wide).toMatch(/^@media \(min-width: 1080px\) \{\s*:root \{ --app: 560px; --room: min\(1096px, 100vw - var\(--rail\) - 64px\); \}/);
+  /* a dialog is not as wide as a page */
+  expect(wide).toMatch(/\.sheet-scrim \{ --app: 500px; \}/);
+  /* On the narrowest there is, what is left beside 400 of words is still a record nobody has to look for. A laptop of 1366 with everything on it a quarter bigger is 1092. */
+  expect(1080 - 232 - 64 - 400 - 56).toBeGreaterThanOrEqual(320);
+  for (const halves of [/\.today \{[^}]*grid-template: [^}]* \/ 400px calc\(var\(--room\) - 456px\); column-gap: 56px;/, /main\[data-page="games"\] \{[^}]*grid-template-columns: 400px minmax\(0, 1fr\); column-gap: 56px;/, /\.log-page:has\(\.log-top\) \{[^}]*grid-template-columns: min\(440px, 45%\) minmax\(0, 1fr\); column-gap: 56px;/, /\.you-halves \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\); column-gap: 56px;/, /\.shop > \.shop-try \{[^}]*var\(--glass\) minmax\(0, 1fr\); column-gap: 56px;/]) expect(wide).toMatch(halves);
+  /* The topic is 40 on lines of 400 on Today, and on the recorder the same share of a smaller size, so it breaks in the same places and goes over as one block. */
+  const size = (rule: RegExp) => Number(wide.match(rule)?.[1]);
+  expect(size(/\.today-ask \.head \{ font-size: (\d+)px;/)).toBe(size(/\.says-top\[data-fits\] \{ --size: (\d+);/));
+  expect(size(/\.today-topic \.head\[data-long\] \{ font-size: (\d+)px;/)).toBe(size(/\.says-top\[data-fits\]\[data-long\] \{ --size: (\d+);/));
+  expect(size(/\.today-topic \.head\[data-long="more"\] \{ font-size: (\d+)px;/)).toBe(size(/\.says-top\[data-fits\]\[data-long="more"\] \{ --size: (\d+);/));
+  expect(wide).toMatch(/\.keeps > span:not\(\.cut-words\) \{ max-width: calc\(400px \* var\(--k\)\); \}/);
+  /* four places, all of them in the rail: there is no box to look for them in */
+  expect(css).not.toMatch(/\.command-hint/);
+  expect(code("components/CommandMenu.tsx")).not.toMatch(/Search|<Key\b/);
 });
 
 /* Not now, pressed twice at the speed of a thumb, came home and opened the tab under it (24 Dec). */
@@ -303,7 +324,7 @@ describe("the key", () => {
   it("that was just pressed stays down in its own colour until what comes next is there", () => {
     expect(css).toMatch(/\.key\[data-tone="go"\]\[data-held\] \{ --face: var\(--go\); --on: #fff; \}/);
     expect(readFileSync("components/press/Flow.tsx", "utf8")).toMatch(/disabled=\{!up \|\| spent\} wants=\{up \? undefined : wants\} data-held=\{spent \? "" : undefined\}/);
-    expect(readFileSync("components/press/Walk.tsx", "utf8")).toMatch(/data-held=\{spent === "on" \? "" : undefined\}/);
+    expect(readFileSync("components/press/Walk.tsx", "utf8")).toMatch(/data-held=\{spent === "on" \|\| \(rises && answered && !settled && !spent\) \? "" : undefined\}/);
   });
 
   it("that cannot be pressed keeps the keyboard's place: it is never disabled in the browser's sense", () => {

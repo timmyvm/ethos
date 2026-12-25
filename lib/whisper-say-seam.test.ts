@@ -157,7 +157,9 @@ describe("the outbox keeps a take Whisper's deadline cut off (#512 with the reco
     let sends = 0;
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => {
+      vi.fn(async (_to: string, init?: RequestInit) => {
+        /* whether there is a yes is asked first, and is no send */
+        if (init?.method !== "POST") return Response.json({ required: false, consent: true });
         sends++;
         return cutOff();
       })

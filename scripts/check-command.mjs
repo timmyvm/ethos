@@ -10,13 +10,13 @@
  * listbox whose lit row it names; a digit opens its tab, and never over
  * a field, under a sheet or on a screen that keeps the keyboard; the
  * menu stays shut on the recorder and the introduction; a theme row
- * changes the theme; a phone sees no hint; and one press never opens
- * two sheets.
+ * changes the theme; nothing on a page says it is there; and one press
+ * never opens two sheets.
  *
  *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local \
  *   NEXT_PUBLIC_SUPABASE_ANON_KEY=anon npx next dev -p 3123
  *   PLAYWRIGHT_MODULE=/opt/node22/lib/node_modules/playwright/index.mjs \
- *     node scripts/check-command.mjs [menu] [tabs] [shut] [hint]
+ *     node scripts/check-command.mjs [menu] [tabs] [shut] [quiet]
  */
 const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? "playwright").catch(() => import("/opt/node22/lib/node_modules/playwright/index.mjs"));
 import { json, seed, session, supabaseRoute } from "./look-fixtures.mjs";

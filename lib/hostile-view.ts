@@ -9,7 +9,6 @@
  * recorder says it (lib/take-outcome.ts, lib/rep-screen.ts), in the same words.
  */
 
-import { saidYes } from "./ai-consent";
 import { BAND_WORD, bandOf, type Band } from "./dimension-rows";
 import { FILLER_LEAD_S, FILLER_TAIL_S } from "./glance";
 import type { HeardMoment } from "./heard";
@@ -43,16 +42,74 @@ export const questionNote = (turn: number): string => `${turn} of ${HOSTILE_ROUN
 /** How long one of theirs runs: the opening, and then an answer to each of his. */
 export const turnSeconds = (turn: number): number => (turn === 0 ? TAKE_SECONDS : ANSWER_SECONDS);
 
-/** Over the key, and only where there is something to say: the phone is asking about its mic, or an answer will have to wait for the network. */
-export function overKey(p: { waiting: boolean; online: boolean; /** they have said yes to the two services, so it does send itself. Asked of the phone where nobody says */ sends?: boolean }): { text: string; kind?: "wait" | "offline" } {
+/** Over the key, and only where there is something to say: the phone is asking about its mic, or an answer will have to wait for the network. It does send itself then: by the time there is anything to answer he has heard the opening, and that needed their yes. */
+export function overKey(p: { waiting: boolean; online: boolean }): { text: string; kind?: "wait" | "offline" } {
   if (p.waiting) return { kind: "wait", text: "Waiting for the mic" };
-  if (!p.online) return { kind: "offline", text: `You’re offline. ${(p.sends ?? saidYes()) ? "It\u00a0sends\u00a0itself\u00a0when\u00a0you’re\u00a0online" : "It\u00a0stays\u00a0on\u00a0this\u00a0screen"}` };
+  if (!p.online) return { kind: "offline", text: "You’re offline. It\u00a0sends\u00a0itself\u00a0when\u00a0you’re\u00a0online" };
   return { text: "" };
 }
 /** A day's rounds, had: what the page says to somebody who got to it all the same. `next` is "tomorrow at 7:24 am". */
 export const todaysRounds = (next: string): { title: string; line: string } => ({ title: "You’ve had today’s rounds", line: `The next one is ${next}.` });
 /** One was made that the server had no round for. It is on this screen and nowhere else, and it is said so there and then. */
-export const turnedAway = (next: string): string => `I can’t hear this one until ${next}, and it isn’t kept.`;
+export const turnedAway = (next: string): string => `I can’t hear this one until ${next.replace(/^at\s/, "")}, and it isn’t kept.`;
+
+/* ------------------------------------------------------------- the lamp */
+
+/** How far over the top of the phone the hook is that its wire hangs from. */
+export const HOOK = 150;
+/** From one end of the ledge to the other: a swing and a half, and it hangs still. */
+export const SWING_MS = 700;
+
+type Drawn = readonly [x: number, y: number, w: number, h: number];
+export interface LampAt {
+  /** where it hangs, from the middle of the page: over their end of the ledge, whichever they took, and over him in the middle */
+  x: { left: number; middle: number; right: number };
+  /** half of how wide the shade is, where it begins and where its rim is, from the top of the phone */
+  shade: { half: number; top: number; rim: number };
+  /** half of how wide its light is on the ledge, and how far down that is */
+  foot: number;
+  ledge: number;
+  /** the light on the wall, the dark there is everywhere else, and the dark there is once it is out, all as if the lamp hung at nought; and the box each is drawn in, as an svg has it: left, top, width and height */
+  wedge: string;
+  dark: string;
+  out: string;
+  boxes: { wedge: Drawn; dark: Drawn; shade: Drawn };
+}
+const r1 = (n: number) => Math.round(n * 10) / 10;
+/**
+ * The lamp and its light, for a page `w` by `h` whose ledge is `ledge` down. It hangs beside the
+ * cross, in the row that has nothing else in it (`bar`: how far down that begins), so it takes
+ * no room from the words and none from him. Its light opens as far on every page of a size,
+ * wherever the ledge is. `wall`: on a computer that is wider than the page.
+ */
+export function lampIn({ w, h, ledge, bar, wall = w }: { w: number; h: number; ledge: number; bar: number; wall?: number }): LampAt {
+  const half = r1(Math.min(54, Math.max(34, w * 0.133)));
+  const rim = Math.round(bar + 31), top = Math.max(3, Math.round(rim - half * 0.88));
+  const from = half * 0.92, slope = (Math.max(Math.min(184, w * 0.52), w * 0.45) - from) / Math.max(120, h * 0.5 - rim);
+  /* it goes on down behind the front, because it swings, and the front may be on its way up */
+  const under = h + 40, opens = from + slope * (under - rim);
+  const wedge = `M${r1(-from)} ${rim}L${r1(-opens)} ${under}H${r1(opens)}L${r1(from)} ${rim}Z`;
+  /* and the dark is as wide as the wall is, wherever on it the lamp has got to and however far it leans */
+  const wide = Math.ceil(wall * 1.12), lean = Math.ceil(wide * 0.26), end = Math.round(w * 0.22);
+  const out = `M${-wide} ${-lean}H${wide}V${under}H${-wide}Z`;
+  const side = Math.ceil(half + 6), reach = Math.ceil(opens);
+  return {
+    x: { left: -end, middle: 0, right: end }, shade: { half, top, rim }, foot: Math.round(from + slope * (ledge - rim)), ledge, wedge, dark: out + wedge, out,
+    boxes: { wedge: [-reach, rim, reach * 2, under - rim], dark: [-wide, -lean, wide * 2, under + lean], shade: [-side, -HOOK, side * 2, HOOK + rim + 20] },
+  };
+}
+/**
+ * How a thing on a wire goes from one place to another: the hook is pushed along, what hangs
+ * from it is left behind, comes past, and is back. Every sixtieth of a second, from `dx` to
+ * nought, and how far it is turned in degrees. `leans` is how far it was turned already.
+ */
+export function swings(dx: number, leans = 0): { x: number; turn: number }[] {
+  const N = Math.round((SWING_MS / 1000) * 60), most = Math.min(15, 5 + Math.abs(dx) * 0.07);
+  return Array.from({ length: N + 1 }, (_, i) => {
+    const t = i / N, p = Math.min(1, t / 0.42), still = i === N;
+    return { x: still ? 0 : dx * (1 - p * p * (3 - 2 * p)), turn: still ? 0 : -Math.sign(dx) * most * Math.sin(3 * Math.PI * t) * (1 - t) ** 1.1 + leans * Math.cos(3 * Math.PI * t) * (1 - t) ** 1.5 };
+  });
+}
 
 /* ------------------------------------------------ the biggest it can be said */
 

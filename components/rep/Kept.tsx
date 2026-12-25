@@ -78,6 +78,8 @@ export function Kept({ outcome: came, levels, seconds, audioUrl, asks = false, o
             : <Key data-take-tap="" onClick={press}>{tap.label}</Key>}
         {other ? <Key tone={tap.disabled ? "plain" : "quiet"} className={tap.disabled ? "mt-5" : "mt-2"} data-take-links="" onClick={() => goes(() => onLink(other))}>{other.label}</Key> : null}
       </div>
+      {/* the page has said what it was as it came (app/rep/page.tsx); this is what it has become since */}
+      <p role="status" data-take-said="" className="sr-only">{agreed && came.then ? `${outcome.title}. ${outcome.body}` : ""}</p>
       {asking ? <Confirm title={LET_IT_GO.title} line={LET_IT_GO.line} action={LET_IT_GO.action} keep={LET_IT_GO.keep} look="let-it-go" onYes={async () => { asking(); return null; }} onClose={() => setAsking(null)} /> : null}
     </>
   );

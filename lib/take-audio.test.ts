@@ -110,7 +110,9 @@ describe("every screen that holds the take renders it, and the walk stops it", (
   );
 
   it("is held by the live results, a stored recording, an upload, and the recorder's own Play", () => {
-    expect(holders.sort()).toEqual(["app/rep/[id]/page.tsx", "app/upload/page.tsx", "components/result/ResultFlow.tsx"]);
+    /* and by the key on Today that plays the ums of the one they have just made */
+    expect(holders.sort()).toEqual(["app/rep/[id]/page.tsx", "app/upload/page.tsx", "components/result/ResultFlow.tsx", "components/result/UmsKey.tsx"]);
+    expect(src("components/result/UmsKey.tsx").match(/take\.element/g)?.length).toBeGreaterThan(0);
   });
 
   it("Hostile's notes play the turn each one is about, with the app's own key for it", () => {

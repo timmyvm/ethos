@@ -52,6 +52,8 @@ const claim = async (p, want) => { for (let i = 0; i < 80 && !want.test(await p.
 /** To a second of this recording, its own clock run fast. */
 const to = async (p, s) => { await p.evaluate((s) => window.__fast(s), s); await p.waitForFunction(() => !window.__going, null, { timeout: 20000 }); await sleep(500); };
 const say = async (p, s) => { await rec(p, 1800); await to(p, s); await p.click(STOP); };
+/** He has asked it, the lamp has gone over to them, and it hangs still. */
+const theirs = async (p) => { await p.waitForSelector('main .hq[data-at="asked"]', { timeout: 30000 }); await sleep(1100); };
 /** So many turns of the round, as far as his next question. */
 const LENGTHS = [44, 31, 27];
 const turns = async (p, n) => { await side(p); for (let i = 0; i < n; i++) { await say(p, LENGTHS[i]); await p.waitForSelector(RECORD, { timeout: 30000 }); await sleep(900); } };
@@ -82,6 +84,7 @@ const SCENES = {
   "consent": { consent: true, first: "[data-ai-consent]", does: () => sleep(900) },
   "waiting-mic": { mic: "slow", does: async (p) => { await side(p); await p.click(RECORD); await sleep(1100); } },
   "open": { does: async (p) => { await side(p); await rec(p, 3400); } },
+  "open-against": { does: async (p) => { await side(p, "Against"); await rec(p); await to(p, 36); } },
   "open-half": { does: async (p) => { await side(p); await rec(p); await to(p, 36); } },
   "open-end": { does: async (p) => { await side(p); await rec(p); await to(p, 57); } },
   "open-late": { does: async (p) => { await side(p); await rec(p); await to(p, 53); } },
@@ -94,11 +97,16 @@ const SCENES = {
   "thinks-long": { held: "question", does: async (p) => { await side(p); await say(p, 44); await sleep(500); await p.evaluate(() => window.__fast(17)); await sleep(2400); } },
   "thinks-lost": { held: "question", does: async (p) => { await side(p); await rec(p); await to(p, 23); await p.evaluate(() => window.__loseMic()); await sleep(1300); } },
   "leave-thinks": { held: "question", does: async (p) => { await side(p); await say(p, 44); await sleep(900); await leave(p); } },
-  "question": { does: async (p) => { await turns(p, 1); await sleep(900); } },
-  "question-two": { does: async (p) => { await turns(p, 2); await sleep(900); } },
-  "question-long": { asks: () => ({ question: LONG }), does: async (p) => { await turns(p, 1); await sleep(900); } },
-  "question-plain": { asks: () => ({ question: { quoted: "", question: "If you had to defend only one of your points, which one survives?" } }), does: async (p) => { await turns(p, 1); await sleep(900); } },
+  /* the lamp is on him for as long as he asks */
+  "asks": { does: async (p) => { await side(p); await say(p, 44); await p.waitForSelector('main .hq[data-at="asks"]', { timeout: 30000 }); await sleep(1250); } },
+  "asks-long": { asks: () => ({ question: LONG }), does: async (p) => { await side(p); await say(p, 44); await p.waitForSelector('main .hq[data-at="asks"]', { timeout: 30000 }); await sleep(2600); } },
+  "question": { does: async (p) => { await turns(p, 1); await theirs(p); } },
+  "question-against": { does: async (p) => { await side(p, "Against"); await say(p, 44); await theirs(p); } },
+  "question-two": { does: async (p) => { await turns(p, 2); await theirs(p); } },
+  "question-long": { asks: () => ({ question: LONG }), does: async (p) => { await turns(p, 1); await theirs(p); } },
+  "question-plain": { asks: () => ({ question: { quoted: "", question: "If you had to defend only one of your points, which one survives?" } }), does: async (p) => { await turns(p, 1); await theirs(p); } },
   "answer": { does: async (p) => { await turns(p, 1); await rec(p, 1500); await to(p, 21); } },
+  "answer-against": { does: async (p) => { await side(p, "Against"); await say(p, 44); await theirs(p); await rec(p, 1500); await to(p, 21); } },
   "answer-few": { asks: (n) => (n === 1 ? { question: ASKS[0] } : { tooShort: true, transcript: "Well, everything.", wordCount: 2 }), does: async (p) => { await turns(p, 1); await rec(p, 2400); await p.click(STOP); await sleep(2400); } },
   "leave-question": { does: async (p) => { await turns(p, 1); await leave(p); } },
   "leave-answer": { does: async (p) => { await turns(p, 1); await rec(p, 1500); await to(p, 12); await leave(p); } },

@@ -77,7 +77,7 @@ export interface TakeTap {
 
 /** What is under the tap, in quiet words, and there is never more than one of them. */
 export interface TakeLink {
-  /** delete: this one is let go for it (only where nothing but this screen holds it), behind the undo toast ("Recording deleted", Undo). */
+  /** delete: this one is let go for it (only where nothing but this screen holds it), and is asked about first. */
   kind: "record" | "email" | "leave" | "delete";
   label: string;
   href?: string;
@@ -169,8 +169,6 @@ export function takeOutcome(p: {
   now: Date;
   /** The take's length on this device, for "6 seconds of nothing". */
   seconds?: number;
-  /** Where the page leaves for ("Today"), and its address. */
-  leave?: { href: string; label: string };
   /** The address the session held, for Sign in's `?email=`. */
   email?: string | null;
   /** Says a time ("3:40 pm"; the padded form before mount). */
@@ -181,7 +179,6 @@ export function takeOutcome(p: {
   yes?: boolean;
 }): TakeOutcome {
   const held = p.held !== false;
-  const leave = p.leave ?? { href: "/", label: "Today" };
   const clock = p.clock ?? ((d: Date) => clockTime(d));
   const data = (p.data ?? null) as { unheard?: unknown; guestFull?: unknown; tooBig?: unknown; error?: unknown; retryAfterS?: unknown } | null;
   const send = (disabled = false, ariaLabel?: string): TakeTap => ({ kind: "send", label: SEND_NOW, disabled, ...(ariaLabel ? { ariaLabel } : {}) });

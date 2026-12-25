@@ -33,6 +33,7 @@ describe("royal means it costs money", () => {
     "components/press/Key.tsx": [],
     "components/press/PictureKey.tsx": ["lib/games-menu.ts"],
     "components/rep/Minute.tsx": ["app/rep/page.tsx"],
+    "components/result/Under.tsx": ["app/boss/page.tsx", "components/result/ResultFlow.tsx"],
   };
   /** A file that wears it is about Premium, and says so in words: the colour is never the only sign. */
   it("is worn only where the word Premium, or a price, is on the same screen", () => {

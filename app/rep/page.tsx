@@ -2442,7 +2442,6 @@ function RepScreen() {
           tries: failure.tries,
           now: failure.at,
           seconds,
-          leave: { href: backHref, label: placeBack },
           email: heldEmail.current,
           clock: clockLabel,
           held: failure.held,

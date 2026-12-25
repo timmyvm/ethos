@@ -359,7 +359,7 @@ export function Today() {
         <div className="rc-deck" data-reads={reads ? "" : undefined} data-gap-stage="" data-talk={t.reading ? undefined : href}>
           <Disc he={he} grooves={grooves} gold={golds} pose={pose} deck={deck} lights={lights} rise={fresh ? 0 : carried ? 150 : rise ? 320 : 0} fresh={fresh} onCut={isOn} whose={known ? whose : undefined} unread={unread} going={going} onPress={go} onGold={() => { if (known) setSheet("shelf"); }}
             label={left === "sign" ? signLabel() : t.reading ? "Talk for a minute" : deck === "done" ? againLabel(subject, next.topic.shape) : talkLabel(subject, next.topic.shape, next.seconds)}>
-            {left === "sign" ? <Label picture={<PencilIcon size={28} />}>Sign it</Label> : <Label picture={<Mic />}>{deck === "done" && !quiet ? "One more" : "Talk"}</Label>}
+            {left === "sign" ? <Label picture={<PencilIcon size={28} />}>Sign up</Label> : <Label picture={<Mic />}>{deck === "done" && !quiet ? "One more" : "Talk"}</Label>}
           </Disc>
         </div>
         <div className="today-foot" data-unsure={unsure}>{t.reading ? <RowWaiting /> : left === "sign" && (kind === "lessons" || kind === "today") ? null : row()}</div>

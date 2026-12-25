@@ -1,3 +1,4 @@
+import { LESSONS } from "@/content/lessons";
 import type { TraitId } from "@/content/traits";
 import { BAND } from "./record";
 import type { Life } from "./life";
@@ -20,6 +21,6 @@ export function workingLine(picked: TraitId | null, life: Pick<Life, "next" | "s
   if (!life) return picked ? `${first(picked)} first.` : "";
   const { skill, left } = life.next;
   if (!picked || picked === skill) return `${first(skill)} it is. ${left} ${left === 1 ? "recording" : "recordings"} to go.`;
-  if (life.skills[picked] >= BAND) return `You’ve finished ${CALLED[picked]}. ${first(skill)} next.`;
+  if (life.skills[picked] >= BAND) return `You’ve done all ${LESSONS.filter((l) => l.trait === picked).length} lessons on ${CALLED[picked]}. ${first(skill)} next.`;
   return `${first(skill)} first, because you’ve begun ${several(skill) ? "them" : "it"}. Then ${CALLED[picked]}.`;
 }

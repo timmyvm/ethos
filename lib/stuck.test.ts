@@ -2,11 +2,13 @@ import { readFileSync } from "node:fs";
 import { createElement, type ReactElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import { Kept } from "@/components/rep/Kept";
 import { ErrorLine, ErrorState } from "@/components/ui/ErrorState";
-import { OnItsWay } from "@/components/ui/OnItsWay";
+import { News, OnItsWay } from "@/components/ui/OnItsWay";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { Unknown } from "@/components/ui/Unknown";
 import { tryOnce, forgetTries } from "./again";
+import { takeOutcome } from "./take-outcome";
 
 /*
  * Waiting and failing (components/ui). What each looks like is app/workbench/wrong; these hold what a
@@ -90,9 +92,37 @@ describe("a thing that is on its way", () => {
     const read = html(createElement(OnItsWay, { title: "Your payment’s in", line: "Premium turns on by itself.", right: "dots" }));
     expect(read).not.toContain("<button");
     expect(read).toContain('role="status"');
-    const opens = html(createElement(OnItsWay, { title: "Your 0:41 is waiting", line: "It sends itself.", onPress: () => {}, opens: "Open your recording" }));
+    const opens = html(createElement(OnItsWay, { title: "Your 0:41 is safe", line: "It sends itself.", onPress: () => {}, opens: "Open your recording" }));
     expect(opens).toMatch(/<button type="button" class="on-its-way-press" aria-label="Open your recording"/);
     expect(css).toMatch(/\.on-its-way > :not\(\.on-its-way-press\) \{ position: relative; \}/);
+  });
+});
+
+/* "At arm's length in a cab I see a grey slab. That is the line I most need to read. Dark letters, and not shaped like a button since it is not one." (somebody with a small old iPhone, 25 Dec) */
+describe("what is only news", () => {
+  const kept = (over: Partial<Parameters<typeof takeOutcome>[0]>) => html(createElement(Kept, { outcome: takeOutcome({ status: 0, data: null, online: true, now: new Date(2026, 11, 25, 15), seconds: 41, yes: true, ...over }), levels: [0.2, 0.5], seconds: 41, audioUrl: null, onLeave: () => {}, leaveLabel: "Today", onTap: () => {}, onLink: () => {} }));
+  it("is words in ink and three dots, said aloud, and nothing that can be pressed", () => {
+    expect(html(createElement(News, null, "Waiting for a signal"))).toBe('<p role="status" class="news ">Waiting for a signal<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></p>');
+    const rule = /\n\.news \{([^}]*)\}/.exec(css)![1];
+    expect(rule).toContain("font: 600 17px/24px");
+    expect(rule).not.toMatch(/color:|background|border/);
+  });
+  it("on a recording that waits there is no grey key: what it waits for is news, and a new one is the key", () => {
+    const off = kept({ online: false });
+    expect(off).toMatch(/<p role="status" data-take-tap="" class="news ">Waiting for a signal/);
+    expect(off).toMatch(/<button[^>]*data-tone="plain"[^>]*>Record a new one/);
+    /* a limit has nothing to press at all, because another one would not go either: the way out is the cross */
+    const spent = kept({ status: 429, data: { error: "for today", retryAfterS: 2400 } });
+    expect(spent).toMatch(/class="news ">It sends itself at /);
+    expect(spent).not.toMatch(/class="key/);
+    for (const h of [off, spent]) expect(h).not.toMatch(/aria-disabled|data-tone="go"/);
+  });
+  it("and what can be done about one is the orange key, with one thing in quiet words under it at the most", () => {
+    const [failed, unasked] = [kept({ status: 503 }), kept({ online: false, yes: false })];
+    expect(failed).toMatch(/data-tone="go"[^>]*>Send it now/);
+    expect(failed).toMatch(/data-tone="quiet"[^>]*>Record a new one/);
+    expect(unasked).toMatch(/data-tone="go"[^>]*>Read and agree/);
+    for (const h of [failed, unasked]) expect(h).not.toContain('class="news');
   });
 });
 
@@ -110,6 +140,11 @@ describe("with no signal", () => {
     /* one that broke is not the signal's doing */
     expect(words(html(createElement(Off, { page: true, title: "That one’s on me", onRetry: () => {} })))).toContain("That one’s on me");
     vi.doUnmock("@/lib/use-online");
+  });
+
+  /* "It sends itself when you're back" to somebody who had not said yes, so it never did (25 Dec) */
+  it("the strip promises that it sends itself only to somebody it is true of", () => {
+    expect(readFileSync("components/OfflineNote.tsx", "utf8")).toContain('line={saidYes() ? "It sends itself when you’re online" : "It’s kept safe here"}');
   });
 
   /* The strip came up 300 ms before the page had given up on its read, and lay on the page's "Try again" for six seconds (25 Dec; scripts/check-in-transit.mjs, leg l). */

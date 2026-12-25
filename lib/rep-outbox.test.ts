@@ -13,6 +13,10 @@ import {
   type OutboxRep,
 } from "./rep-outbox";
 
+/* Whether this phone knows already that the yes is missing. No, unless a test says so: then what the server answers is what is held here. */
+const waits = vi.hoisted(() => ({ now: false }));
+vi.mock("./ai-consent", async (own) => ({ ...(await own<typeof import("./ai-consent")>()), waitsForYes: async () => waits.now }));
+
 function rep(fields: Record<string, string> = {}): OutboxRep {
   return {
     id: newOutboxId("l1-baseline"),
@@ -363,6 +367,7 @@ describe("sendWithRetry and the yes to the AI services", () => {
   };
   let offAsk: (() => void) | null = null;
   afterEach(() => {
+    waits.now = false;
     offAsk?.();
     offAsk = null;
     vi.unstubAllGlobals();
@@ -387,6 +392,38 @@ describe("sendWithRetry and the yes to the AI services", () => {
     expect(out.ok && out.settled).toBe(true);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[1][1].body).toBe(form);
+  });
+
+  it("asks before the first byte where the phone knows that there is no yes: the recording goes up once", async () => {
+    const { onAiConsentAsk } = await import("./ai-consent");
+    waits.now = true;
+    const order: string[] = [];
+    offAsk = onAiConsentAsk(async (where) => { order.push(where); return true; });
+    vi.stubGlobal("fetch", vi.fn(async () => { order.push("sent"); return jsonResponse(200, { repId: "r1" }); }));
+    const out = await sendWithRetry(replayForm(rep()), async () => "token", undefined, undefined, () => {});
+    expect(order).toEqual(["recorder", "sent"]);
+    expect(out.ok && out.settled).toBe(true);
+  });
+
+  it("and Not now sends nothing at all: the take is kept, and says what it needs", async () => {
+    const { onAiConsentAsk } = await import("./ai-consent");
+    waits.now = true;
+    offAsk = onAiConsentAsk(async () => false);
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const out = await sendWithRetry(replayForm(rep()), async () => "token", undefined, undefined, () => {});
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(out).toMatchObject({ ok: false, status: 428, settled: false, data: { aiConsent: true } });
+  });
+
+  it("is not asked first by what nobody is watching: that is left to who sends it", async () => {
+    const { onAiConsentAsk } = await import("./ai-consent");
+    waits.now = true;
+    const ask = vi.fn(async () => true);
+    offAsk = onAiConsentAsk(ask);
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(refused()));
+    await sendWithRetry(replayForm(rep()), async () => "token", undefined, 1);
+    expect(ask).not.toHaveBeenCalled();
   });
 
   it("Not now leaves the 428 as the answer: one send, nothing more, the take unsettled", async () => {
@@ -485,7 +522,9 @@ describe("the ladder the wait reads", () => {
     const heard: boolean[] = [];
     const off = ladder.subscribe(() => heard.push(ladder.get().sending));
     const out = sendWithRetry(replayForm(rep()), "t", undefined, undefined, () => {});
-    await Promise.resolve();
+    /* from the press, before anything has gone: it may still be finding out whether it has their yes */
+    expect(ladder.get().sending).toBe(true);
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled());
     expect(ladder.get().sending).toBe(true);
     answer(jsonResponse(200, { repId: "r1" }));
     await out;

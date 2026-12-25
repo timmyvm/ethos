@@ -131,7 +131,8 @@ describe("a move is only carried where somebody said so", () => {
   it("which Talk, Let’s hear it, Not now and the last Continue all do, before they go", () => {
     for (const [file, says] of [
       ["components/home/Today.tsx", /crossTo\("\/rep"\); router\.push\(href\)/],
-      ["app/welcome/FirstRun.tsx", /crossTo\("\/rep"\);\s*return router\.push\(recorder\);/],
+      /* on a computer the first run is wider than the recorder is, so there it is a page like any other */
+      ["app/welcome/FirstRun.tsx", /if \(!window\.matchMedia\("\(min-width: 900px\)"\)\.matches\) crossTo\("\/rep"\);\s*router\.push\(recorder\);/],
       ["app/rep/page.tsx", /if \(backHref === "\/"\) crossTo\("\/"\); leave\(\);/],
       ["components/result/ResultFlow.tsx", /crossTo\("\/"\)/],
     ] as const) expect(read(file), file).toMatch(says);

@@ -278,7 +278,7 @@ describe("what the sheet says about it", () => {
   });
   it("places the five in words that say which way is better, and always with what that is against (#471)", () => {
     const p = placed("fillers", [rep()])!;
-    expect(p).toMatch(/^Fewer than \d+ in 100 people$/);
+    expect(p).toMatch(/^Fewer ums than \d+ in 100 people$/);
     expect(p).not.toMatch(/percentile|\d+(st|nd|rd|th)\b/);
     expect(readFileSync("components/you/Five.tsx", "utf8")).toMatch(/\{where\}<\/p><p className="text-caption text-ink-2">\{PLACE_FROM\}<\/p>/);
     expect(placed("structure", [rep()])).toBeNull();
@@ -287,14 +287,14 @@ describe("what the sheet says about it", () => {
   /* A first recording said "3.1 a minute, Work on this" and right under it "More than 80 in 100 people". */
   it("never beside the word that says there is work to do", () => {
     const scored = (score: number) => rep({ filler_count: 1, dimensions: { tier1: { fillers: score }, anchors: {}, tier2: null } } as never);
-    expect(placed("fillers", [scored(90)])).toMatch(/^Fewer than/);
+    expect(placed("fillers", [scored(90)])).toMatch(/^Fewer ums than/);
     expect(placed("fillers", [scored(20)])).toBeNull();
   });
   /* Somebody opened Pausing after one recording and read "More pauses between sentences than 4 in 100 speakers": the bottom four, said as praise. */
   it("only when it is good news, so nobody is told they are near the bottom", () => {
     const pauses = (n: number) => rep({ pauses: Array.from({ length: n }, (_, i) => ({ t: 3 + i * 5, len: 1.2, kind: "pre" as const })) });
     expect(placed("pause", [pauses(1)])).toBeNull();
-    expect(placed("pause", [pauses(6)])).toMatch(/^More than [5-9]\d in 100 people$/);
+    expect(placed("pause", [pauses(6)])).toMatch(/^More clean pauses than [5-9]\d in 100 people$/);
     const said = [...Array.from({ length: 12 }, (_, i) => pauses(i)), rep({ wpm: 60 }), rep({ wpm: 240 }), rep({ fillers: Array.from({ length: 9 }, (_, i) => ({ word: "um", t: i })) }), rep({ dimensions: { tier1: { repairs: 0 }, anchors: {}, tier2: null } as never })];
     for (const r of said) for (const key of FIVE) { const line = placed(key, [r]); if (line) expect(Number(line.match(/than (\d+) in 100/)![1])).toBeGreaterThanOrEqual(50); }
   });

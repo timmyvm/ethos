@@ -65,8 +65,8 @@ function Lead({ children }: { children: React.ReactNode }) {
   return <span className="font-semibold">{children}</span>;
 }
 
-/** "Talking is free, and so are your first three numbers a day." The number is the meter's. */
-const FREE = `Talking is free, and so are your first ${["", "one", "two", "three", "four", "five"][DAILY_GRANT] ?? DAILY_GRANT} numbers a day.`;
+/** "Talking is free, and so are your first three scores a day." How many is the meter’s. */
+const FREE = `Talking is free, and so are your first ${["", "one", "two", "three", "four", "five"][DAILY_GRANT] ?? DAILY_GRANT} scores a day.`;
 const WEB_PLAN = "Premium is one plan, billed monthly in Australian dollars with GST included, and its price drops each month you keep it.";
 
 /*

@@ -100,8 +100,9 @@ export function fmtRaw(n: number): string {
  * "93rd" beside "Fillers" reads as more fillers than nearly everyone.
  * The words carry the direction: the percentile is the share of people
  * this reading does better than, said as "than 93 in 100 people".
- * Clamped to 1 to 99, so it never claims everyone or no one. It stands
- * under the number it is about, and `PLACE_FROM` stands under it wherever
+ * Clamped to 1 to 99, so it never claims everyone or no one. It says what
+ * there is more or fewer of, because the line of how they got there stands
+ * between it and the number, and `PLACE_FROM` stands under it wherever
  * it is printed: what it is held against is published research
  * (content/norms.ts), never other people on Ethos, and an estimate, so
  * there is no leaderboard to be on.
@@ -110,14 +111,16 @@ export function placeWords(r: Pick<TraitReading, "id" | "percentile">): string {
   const than = `than ${Math.max(1, Math.min(99, Math.round(r.percentile)))} in 100 people`;
   switch (r.id) {
     case "pause":
-      return `More ${than}`;
+      return `More clean pauses ${than}`;
+    /* um and uh alone, because that is what the research counted (RAW above) */
     case "fillers":
+      return `Fewer ums ${than}`;
     case "repairs":
-      return `Fewer ${than}`;
+      return `Fewer sentence restarts ${than}`;
     case "pace":
       return `Nearer an easy pace ${than}`;
     case "range":
-      return `More varied ${than}`;
+      return `More varied words ${than}`;
   }
 }
 export const PLACE_FROM = "Estimated from published research";

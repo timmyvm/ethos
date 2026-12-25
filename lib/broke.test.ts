@@ -4,14 +4,19 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { Broken } from "@/components/Broken";
 import { codeMissing, tryAgain } from "./broke";
+import { noSignal } from "./load";
 
 /* What each browser says when a piece of the app's code would not come. */
 const MISSING = [
   Object.assign(new Error("Loading chunk 7120 failed.\n(error: https://speakethos.com/_next/static/chunks/7120.js)"), { name: "ChunkLoadError" }),
   new Error("Loading CSS chunk 12 failed."),
+  /* what this build of Next says, which was taken for a screen that had broken (25 Dec) */
+  new Error("Failed to load chunk /_next/static/chunks/app_rep_page_tsx_82cba889._.js from module [project]/node_modules/next/dist/compiled/react-server-dom-turbopack-client.browser.js"),
   new Error("Failed to fetch dynamically imported module: https://speakethos.com/a.js"),
   new Error("error loading dynamically imported module"),
   new Error("Importing a module script failed."),
+  /* the browser's own event for a script that did not load: nothing in it says so but what it is */
+  { type: "error" } as unknown as Error,
 ];
 const at = (onLine: boolean) => { const reload = vi.fn(); return { reload, w: { navigator: { onLine }, location: { reload } } as unknown as Pick<Window, "navigator" | "location"> }; };
 
@@ -41,6 +46,17 @@ describe("Try again", () => {
   it("comes back by itself with the signal, as every page that did not load does", () => {
     expect(readFileSync("components/Broken.tsx", "utf8")).toMatch(/<ErrorState\s+page[\s\S]*?onRetry=\{again\}/);
     expect(readFileSync("components/ui/ErrorState.tsx", "utf8")).toMatch(/const back = \(\) => void again\(\);\s*window\.addEventListener\("online", back\);/);
+  });
+});
+
+/* "That one’s on me" over a recorder whose code had not come because the signal went as Talk was pressed (on the phone, 25 Dec) */
+describe("the signal went as the screen was opened", () => {
+  it("nothing broke, so it says what every page does that needs a signal, and nobody takes the blame", () => {
+    const src = readFileSync("components/Broken.tsx", "utf8");
+    expect(src).toMatch(/const \[noSignal\] = useState\(\(\) => codeMissing\(error\) && navigator\.onLine === false\);/);
+    expect(src).toContain('title={noSignal ? "This page didn’t load" : "That one’s on me"}');
+    /* which with no signal is said as the rest of them say it (components/ui/ErrorState.tsx) */
+    expect(noSignal("This page")).toEqual({ title: "This page needs a signal", body: "It opens by itself when you’re online." });
   });
 });
 

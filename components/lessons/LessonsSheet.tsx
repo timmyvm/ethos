@@ -9,6 +9,7 @@ import { Mini } from "@/components/record/Mini";
 import { SheetPage } from "@/components/ui/SheetPage";
 import { LESSONS, type Lesson } from "@/content/lessons";
 import type { TraitId } from "@/content/traits";
+import type { From } from "@/lib/back-from";
 import { haptic } from "@/lib/haptics";
 import { doneIn, lessonHref, SHEET } from "@/lib/lesson-view";
 import { SKILLS, isWhole, type Life } from "@/lib/life";
@@ -36,7 +37,7 @@ const lineOf = (lesson: Lesson) => asTitle(curly(lesson.blurb));
  * in the address of the page under it (`SHEET`), so a way back from a lesson is a way back
  * to it, and not to a record with nothing over it.
  */
-export function LessonsSheet({ life, onClose }: { life: Life; onClose: () => void }) {
+export function LessonsSheet({ life, from, onClose }: { life: Life; /** the page it is open over, where that is not Today: a lesson pressed here leads back to it */ from?: From; onClose: () => void }) {
   const [open, setOpen] = useState(() => (left && `/${window.location.search}` === SHEET ? left : life.next.skill));
   /* one stop for Tab, and the arrows go from one to the next */
   const { getItemProps } = useRovingRadio({ values: SKILL_IDS, value: open, onChange: setOpen });
@@ -67,13 +68,13 @@ export function LessonsSheet({ life, onClose }: { life: Life; onClose: () => voi
             {LESSONS.filter((l) => l.trait === k.id).map((l) => {
               const done = doneIn(life, l).length === l.practices.length;
               return !whole && l.id === next.id ? (
-                <Link key={l.id} href={lessonHref(l, life)} prefetch={false} className="choice next-lesson" data-haptic="tap" data-lesson={l.id} data-next-lesson={l.id} style={hue(l.trait)} onClick={go}>
+                <Link key={l.id} href={lessonHref(l, life, from)} prefetch={false} className="choice next-lesson" data-haptic="tap" data-lesson={l.id} data-next-lesson={l.id} style={hue(l.trait)} onClick={go}>
                   <Mini size={64} rings={3} next lit={(n) => life.practices[l.id].includes(n + 1)} />
                   <span className="min-w-0 flex-1">{l.title}<small>{lineOf(l)}</small></span>
                   <Coming />
                 </Link>
               ) : (
-                <Link key={l.id} href={lessonHref(l, life)} prefetch={false} data-lesson={l.id} data-done={done ? "" : undefined} data-press="row" className="go-row lesson-row" onClick={go}>
+                <Link key={l.id} href={lessonHref(l, life, from)} prefetch={false} data-lesson={l.id} data-done={done ? "" : undefined} data-press="row" className="go-row lesson-row" onClick={go}>
                   <span className="min-w-0 flex-1">{l.title}<small>{lineOf(l)}</small></span>
                   <span className="lesson-rings" style={hue(l.trait)}><Mini size={32} rings={3} lit={(n) => whole || life.practices[l.id].includes(n + 1)} />{done ? <span className="sr-only">Done</span> : null}</span>
                   <Chevron className="flex-none" />

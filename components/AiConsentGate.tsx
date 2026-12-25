@@ -13,8 +13,10 @@ import {
   aiConsentHere,
   aiConsentMissing,
   askAiConsent,
+  asksNext,
   isAskingAiConsent,
   onAiConsentAsk,
+  saidYes,
   watchAsking,
   type AiConsentPlace,
 } from "@/lib/ai-consent";
@@ -31,9 +33,10 @@ import { useBackFrom } from "@/lib/use-back-from";
  *
  *  - `first` (app/welcome/FirstRun.tsx): on the way from the topic to the microphone,
  *    and either answer goes on to it.
- *  - `recorder` (app/rep/layout.tsx): asks after Stop, when the server
- *    has answered the take with 428 (lib/rep-outbox.ts). The sheet rises
- *    over the scoring screen. Agree sends the take. Not now keeps it in the
+ *  - `recorder` (app/rep/layout.tsx): asks after Stop, before anything goes
+ *    (lib/rep-outbox.ts), and that there is something to ask is found out while
+ *    they talk. The page they stop on makes room for the sheet, comes to rest,
+ *    and the sheet rises over it. Agree sends the take. Not now keeps it in the
  *    outbox, and the page under the sheet says so: that it is safe, that it needs
  *    their yes before it can go, and where to read about it again
  *    (components/rep/Kept.tsx). It used to go to Today, and somebody who had only
@@ -43,6 +46,9 @@ import { useBackFrom } from "@/lib/use-back-from";
  *    app, Hostile and Say it better's test first open and close the mic
  *    if iOS has not asked for it yet, so iOS's own prompt comes before
  *    anything of ours (C11). Not now goes back where the screen came from.
+ *  - `words` (lib/words-client.ts, from any page with somebody's words on it): the first time a
+ *    word is pressed that may have a better one. It says what that one sends, and that the yes
+ *    is the same one as for being scored. After Not now the word is as it was.
  *  - `settings`: only when it is asked to, and Not now only closes.
  *
  * The ledger's register (COPY-RULES): no joke, no "Allow"; Agree and Not
@@ -61,6 +67,7 @@ export function AiConsentGate({ place }: {
   const back = place === "say" ? "/say" : place === "upload" ? "/games" : hostileBack.href;
   const [asking, setAsking] = useState<AiConsentPlace | null>(null);
   const pending = useRef<((yes: boolean) => void)[]>([]);
+  const later = useRef<number>(undefined);
   /** What the sheet's exit carries out: Agree (true), or nothing chosen. */
   const decided = useRef(false);
 
@@ -76,15 +83,23 @@ export function AiConsentGate({ place }: {
       (where) =>
         new Promise<boolean>((resolve) => {
           pending.current.push(resolve);
-          setAsking((now) => now ?? where);
+          /* one they pressed for is there at once; one that comes of itself, once the page under it is at rest */
+          window.clearTimeout(later.current);
+          const left = restsAt - performance.now();
+          if (left > 0) later.current = window.setTimeout(() => setAsking((now) => now ?? where), left);
+          else setAsking((now) => now ?? where);
         })
     );
     return () => {
       off();
+      window.clearTimeout(later.current);
       // Left with the sheet up: the take is kept, and nothing is sent.
       settle(false);
     };
   }, [settle]);
+
+  /* Whether there will be something to ask as they stop. Whoever has said yes costs no question of the server's. */
+  useEffect(() => { if (place === "recorder" && !saidYes() && !asksNext()) void aiConsentMissing(); }, [place]);
 
   /* On entry, where the page calls its route itself. Say it better's own
      list (/say) sends nothing; only its test does. */
@@ -142,14 +157,14 @@ export function AiConsentGate({ place }: {
     >
       <div data-ai-consent={where} className="ask-ai">
         <ul>
-          {AI_PROCESSORS.map((p, i) => (
+          {where === "words" ? <li><span aria-hidden="true">{art.read}</span><p>{AI_CONSENT_COPY.word}</p></li> : AI_PROCESSORS.map((p, i) => (
             <li key={p.name} data-ai-processor={p.name}>
               <span aria-hidden="true">{GETS[i]}</span>
               <p><b>{p.name}</b>{p.line.slice(p.name.length)}</p>
             </li>
           ))}
         </ul>
-        <Small>{AI_CONSENT_COPY.first} {AI_CONSENT_COPY.close}</Small>
+        <Small>{where === "words" ? `${AI_CONSENT_COPY.wordToo} ` : null}{AI_CONSENT_COPY.first} {AI_CONSENT_COPY.close}</Small>
       </div>
     </SheetPage>
   );
@@ -202,11 +217,28 @@ function Keys({ status, onAgree, onNotNow }: { status: Status; onAgree: () => vo
   );
 }
 
+/** How long the page they stop on takes to come to rest, and when the last one has. Two things that move at once are neither of them seen. */
+const RESTS_MS = 480;
+let restsAt = 0;
+
 /**
- * The question is up, and nothing goes until it is answered: a wait behind it holds its clock and its
- * words ("Got all of that"), and does not say "Still sending" over what has not been sent.
+ * The question is up or about to be, and nothing goes until it is answered: a wait behind it holds its
+ * clock and its words ("Got all of that"), and does not say "Sending it" over what has not been sent.
+ * Where the phone knew that it would be asked, the wait is in its place for it from the first frame. He
+ * used to set off for the middle of the page, and turn round half way as the sheet came up.
  */
-export const useAsking = (): boolean => useSyncExternalStore(watchAsking, isAskingAiConsent, () => false);
+export function useAsking(): boolean {
+  const up = useSyncExternalStore(watchAsking, isAskingAiConsent, () => false);
+  const [soon, setSoon] = useState(asksNext);
+  useEffect(() => { restsAt = performance.now() + RESTS_MS; }, []);
+  useEffect(() => {
+    if (!soon) return;
+    /* it was not asked after all: the wait goes on as any other */
+    const id = window.setTimeout(() => setSoon(false), up ? 0 : 3000);
+    return () => window.clearTimeout(id);
+  }, [soon, up]);
+  return up || soon;
+}
 
 /**
  * In the app, before the sheet on Hostile and Say it better's test: if

@@ -219,7 +219,8 @@ void seed;
 /* Soft: before the change some of these are not on screen, and the
    walk still has to reach its shots. */
 const fillSoft = (loc, v) => loc.fill(v, { timeout: 2500 }).catch(() => {});
-const clickSoft = (loc) => loc.click({ timeout: 3000 }).catch(() => {});
+/** A key that has only just come up under a press takes none for a third of a second (components/press/second-tap.ts), and a script fills a form faster than that. */
+const clickSoft = async (loc) => { await sleep(420); return loc.click({ timeout: 3000 }).catch(() => {}); };
 const submit = (page) => page.locator('form button[type="submit"]');
 const emailField = (page) => page.locator("#email");
 const passwordField = (page) => page.locator("#password");

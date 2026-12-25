@@ -13,9 +13,10 @@ import { ErrorState, useStuck } from "@/components/ui/ErrorState";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { Skeleton } from "@/components/ui/Skeleton";
 import { StandsOn } from "@/components/ui/StandsOn";
-import { carriesStore, premiumOffered } from "@/lib/app-money";
+import { carriesStore, onSaleHere, premiumOffered } from "@/lib/app-money";
 import { fetchProfile, heldProfile } from "@/lib/client-data";
 import { forgetProfile } from "@/lib/held";
+import { isNativeApp } from "@/lib/native";
 import { restorePlan } from "@/lib/native-store";
 import { restoreSays } from "@/lib/paywall-v2-copy";
 import { keepPlanHint, readPlanHint } from "@/lib/plan-hint";
@@ -52,7 +53,11 @@ export default function PlanPage() {
   const [selling, setSelling] = useState(false);
   /** The Premium sheet has been up here: whoever puts it away has no wish for another one. */
   const sold = useRef(false);
-  usePaywallReturn(() => { sold.current = true; setSelling(true); });
+  usePaywallReturn(() => {
+    if (!onSaleHere(isNativeApp())) return;
+    sold.current = true;
+    setSelling(true);
+  });
   /** "Cancel Premium?", as it was asked. It is the page's, so it goes down over what the plan has become. */
   const [asking, setAsking] = useState<Omit<ConfirmProps, "onClose"> | null>(null);
   /** What this phone last knew, for the first frame: that there was a plan, or that there was none. */

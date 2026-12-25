@@ -86,7 +86,7 @@ export default function YouPage() {
       {avatar.sheet}
       {sheet?.is === "name" ? <NameSheet name={you.name} onSave={you.rename} onClose={shut} /> : null}
       {sheet?.is === "tail" && you.tail ? <TailSheet run={you.tail} from="you" onClose={shut} /> : null}
-      {sheet?.is === "lessons" && life ? <LessonsSheet life={life} onClose={shut} /> : null}
+      {sheet?.is === "lessons" && life ? <LessonsSheet life={life} from="you" onClose={shut} /> : null}
       {sheet?.is === "skill" ? <SkillSheet skill={sheet.key} you={you} onClose={shut} /> : null}
       {sheet?.is === "earned" && earned ? <EarnedSheet all={earned} one={sheet.one} here={(rep) => !!you.spine?.some((r) => r.id === rep)} wayTo={wayTo} onOne={(a) => setSheet({ is: "earned", one: a.id })} onAll={() => setSheet({ is: "earned", one: null })} onClose={shut} /> : null}
       <PlanSheets money={money} />

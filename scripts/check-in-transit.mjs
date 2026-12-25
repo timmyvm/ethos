@@ -13,7 +13,7 @@
  *   b. 500, 500, then 200: "Your 0:05 is safe", "My end is having trouble. Trying again
  *      in N." counts down with nothing said of how many tries there are, and Try now sends
  *      at once.
- *   c. Left at "Still sending": it has the row under Today's record, and
+ *   c. Left while it is sending, by the cross: it has the row under Today's record, and
  *      the first thing in the Log's list (reached by the tab bar, so the
  *      send stays out) is the take with its dots, in Today's words.
  *   e. Offline: the row reads "It sends itself when you’re online", and nothing says it twice.
@@ -261,9 +261,10 @@ for (const theme of THEMES) {
       },
     });
     await take(page, 12);
-    await page.waitForSelector('[data-in-transit="stalled"]', { timeout: 25000 }).catch(() => {});
-    await page.locator('main .shelf a:has-text("Back to Today")').click();
-    await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 10000 }).catch(() => {});
+    await page.waitForSelector("main [data-scoring-wait]", { timeout: 25000 }).catch(() => {});
+    await sleep(1500);
+    await page.click("main .flow-bar .ico");
+    await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 30000 }).catch(() => {});
     await page.waitForSelector(WAITS, { timeout: 10000 }).catch(() => {});
     await sleep(600);
     const row = await waitingRow(page);
@@ -325,10 +326,10 @@ for (const theme of THEMES) {
     await context.setOffline(true);
     await sleep(300);
     await context.setOffline(false);
-    await page.waitForSelector('main a[href="/rep/rep-live"]', { timeout: 20000 }).catch(() => {});
+    await page.waitForSelector('main a[data-rep="rep-live"]', { timeout: 20000 }).catch(() => {});
     ok(`${theme} d. the take lands by itself, sent once under its own key`, wire.sends.length === before + 1 && wire.sends.at(-1)?.clientId === wire.sends[0]?.clientId, JSON.stringify(wire.sends.map((s) => s.clientId)));
     const landedRow = await page.evaluate(() => {
-      const a = document.querySelector('main a[href="/rep/rep-live"]');
+      const a = document.querySelector('main a[data-rep="rep-live"]');
       return a ? { arrive: a.hasAttribute("data-arriving"), first: a === document.querySelector("main .log-row") } : null;
     });
     ok(`${theme} d. on the Log its row goes, and the stored take arrives first in the list`, (await page.locator("main [data-log-waiting]").count()) === 0 && !!landedRow?.arrive && !!landedRow?.first, JSON.stringify(landedRow));
@@ -449,7 +450,7 @@ if (want("i")) {
   await page.locator("main [data-take-links]", { hasText: "Record a new one" }).click({ timeout: 5000 }).catch(() => {});
   await sleep(700);
   const said = await page.evaluate(() => { const news = document.querySelector("main [data-news=last]"), head = news?.querySelector("b")?.textContent; return [head?.replace(/\.$/, "") ?? null, news ? news.textContent.slice(head.length).replace(/\s+/g, " ").trim() : null]; });
-  ok(`i. Record a new one says the last one still sends, under its topic`, said.join(" | ") === "Your last one still sends | It waits on Today until then.", String(said));
+  ok(`i. Record a new one says that the last one is safe, and where, under its topic`, said.join(" | ") === "Your last one is safe | It’s on Today until it’s sent.", String(said));
   await page.click("main .flow-bar .ico");
   await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 10000 }).catch(() => {});
   await page.waitForSelector(WAITS, { timeout: 10000 }).catch(() => {});
@@ -607,7 +608,7 @@ if (want("f")) {
   await page.locator("[data-ai-consent-not-now]").click();
   await page.waitForSelector("main [data-take-outcome=consent]", { timeout: 10000 }).catch(() => {});
   await sleep(500);
-  const stays = (await page.locator("main").innerText()).replace(/\s+/g, " ").trim();
+  const stays = (await page.locator("main [data-take-outcome]").innerText()).replace(/\s+/g, " ").trim();
   ok("f. Not now stays with it: it is safe, what it needs, and the way to it", new URL(page.url()).pathname === "/rep" && /^Your 0:0\d is safe It needs your yes before it can go\. Read and agree$/.test(stays), stays);
   await shot(page, "f-not-now-light");
   await page.click("main .flow-bar .ico");
@@ -640,7 +641,7 @@ if (want("o")) {
   const { account, consented, phone } = unasked();
   const { context, page, wire } = await open("light", { ...phone, analyze: (route) => (off ? route.abort("internetdisconnected") : phone.analyze(route)) });
   let off = false;
-  const said = async () => (await page.locator("main").innerText()).replace(/\s+/g, " ").trim();
+  const said = async () => (await page.locator("main [data-take-outcome]").innerText()).replace(/\s+/g, " ").trim();
   await steady(async () => {
     await today(page);
     await page.locator("main button.rc-disc").click();
@@ -665,7 +666,8 @@ if (want("o")) {
   await page.waitForSelector("main [data-take-outcome=offline]", { timeout: 8000 }).catch(() => {});
   await sleep(900);
   const then = await said();
-  ok("o. a yes counts with no signal, and from then on it does send itself, and says so", /You’re offline\. It sends itself when you’re online\. Waiting for a signal/.test(then), then);
+  ok("o. a yes counts with no signal, and from then on it does send itself, and says so", /^Your 0:1\d is safe You’re offline\. It sends itself when you’re online\. Waiting for a signal Record a new one$/.test(then), then);
+  ok("o. and to somebody who hears the page", /It sends itself when you’re online/.test(await page.locator("main [data-take-said]").textContent()), await page.locator("main [data-take-said]").textContent());
   await shot(page, "o-agreed-light");
   off = false;
   await context.setOffline(false);
@@ -703,7 +705,12 @@ if (want("n")) {
   await page.goBack();
   await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 10000 }).catch(() => {});
   await sleep(1500);
+  /* by the tab, not a reload: what is still owed is only known to the page that is open. The row on Today may be the boss's that day, so it is the Log that is asked. */
+  await page.locator('nav a[href="/history"]').first().click();
+  await page.waitForSelector(`main a[data-rep="${F.analyzeBody.repId}"]`, { timeout: 20000 }).catch(() => {});
+  await sleep(600);
   const links = await page.evaluate(() => [...document.querySelectorAll("main a")].map((a) => a.getAttribute("href")).filter((h) => /late=|^\/rep\/[\w-]+/.test(h ?? "")));
+  await shot(page, "n-after");
   ok("n. once: after that it is a recording like any other", links.length > 0 && links.every((h) => !/late=/.test(h)), links.join(" "));
   await context.close();
 }
@@ -730,7 +737,9 @@ if (want("m")) {
   await today(page);
   await sleep(1200);
   const row = (await page.locator(".today-foot").innerText()).replace(/\s+/g, " ");
-  ok("m. shut half way, Today has it", was.length === 1 && was[0] >= 12 && /^Your 0:1\d recording is still here Score it by midnight/.test(row), `${was}s, ${row}`);
+  /* as long as what was kept is, however slow the machine was to get here */
+  const long = `${Math.floor(was[0] / 60)}:${String(was[0] % 60).padStart(2, "0")}`;
+  ok("m. shut half way, Today has it, and says how long it is", was.length === 1 && was[0] >= 12 && row.startsWith(`Your ${long} recording is still here Score it by midnight`), `${was}s, ${row}`);
   const before = wire.sends.length;
   await page.locator('.today-foot [data-row="kept"], .today-foot a, .today-foot button').first().click();
   await page.waitForSelector("[data-results]", { timeout: 30000 }).catch(() => {});

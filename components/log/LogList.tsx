@@ -168,7 +168,7 @@ export function LogList({ list, order, pool, best, beaten, landed, onOpen, ...s 
     const more = short ? "too short to score" : r.ethos_index === null && !stars ? "not scored" : null;
     const [isFirst, isBest, won] = [r.id === dayOne, r.id === best, beaten.has(r.id)];
     /* a score that came out of a game says which: every other one is a day's talking, and its record has the colour of its skill */
-    const game = isDaily(r) || r.lesson_id === "upload" ? null : madeFor(r);
+    const made = isDaily(r) || r.lesson_id === "upload" ? null : madeFor(r), game = made === title ? null : made;
     const when = isFirst ? `Day 1, ${mid(day)}` : day;
     return (
       <LogRow

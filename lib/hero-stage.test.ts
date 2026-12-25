@@ -54,11 +54,10 @@ describe("under the hero, colour is an accent", () => {
 
   it("a skill's colour on You is its line, and its name is said in ink", () => {
     const five = src("components/you/Five.tsx");
-    expect(five).toMatch(/<span className="skill-name">\{row\.name\}<small>/);
+    expect(five).toMatch(/<span className="skill-words"><span>\{skillName\(skill\)\}<\/span>/);
     expect(five).toMatch(/tone=\{toneOf\(hue\)\}/);
     const css = readFileSync(path.join(root, "app/globals.css"), "utf8");
-    expect(css.match(/\.skill-name \{([^}]*)\}/)?.[1]).not.toMatch(/color/);
-    /* beside its name on a lesson it is a dot, no bigger than a letter */
-    expect(css.match(/\.skill-dot \{([^}]*)\}/)?.[1]).toMatch(/width: 12px; height: 12px; border-radius: 50%/);
+    expect(css.match(/\.skill-words \{([^}]*)\}/)?.[1]).toBeTruthy();
+    expect(css.match(/\.skill-words \{([^}]*)\}/)?.[1]).not.toMatch(/color/);
   });
 });

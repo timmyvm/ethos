@@ -59,7 +59,8 @@ export function HourKeys({ hours, value, say, onOver, onHour, onPress }: { hours
     pressed.current = performance.now();
     if (!go(next(way))) return;
     onPress?.(e.clientX, e.clientY);
-    e.currentTarget.setPointerCapture?.(e.pointerId);
+    /* a finger is held by what it came down on without being asked, and in Safari that has to stay the label the phone ticks for (components/ui/TapTick.tsx) */
+    if (e.pointerType === "mouse") e.currentTarget.setPointerCapture?.(e.pointerId);
     stop();
     runs.current = window.setTimeout(() => {
       runs.current = window.setInterval(() => { pressed.current = performance.now(); if (go(next(way))) haptic("detent"); else stop(); }, RUN_MS);

@@ -5,6 +5,7 @@
  *
  *   node scripts/check-press.mjs /games "/you :: click text=Plan"      these
  *   node scripts/check-press.mjs                                       every page there is (scripts/pages.mjs)
+ *   node scripts/check-press.mjs /games /you --size 1280x800           as they are on a computer
  *
  * It fails:
  *   SILENT   pressable, and nothing about it changes under a finger
@@ -24,7 +25,8 @@ import * as F from "./look-fixtures.mjs";
 import { PAGES } from "./pages.mjs";
 import { LAUNCH, open, phone, playwright, sleep, wake } from "./phone.mjs";
 
-const args = process.argv.slice(2);
+const args = process.argv.slice(2), sized = args.indexOf("--size");
+const [w, h] = sized < 0 ? [] : args.splice(sized, 2)[1].split("x").map(Number);
 const { chromium } = await playwright();
 const browser = await chromium.launch(LAUNCH);
 const who = (path) => PAGES.find(([p]) => p === path)?.[1] ?? {};
@@ -32,7 +34,7 @@ const scenes = (args.length ? args : PAGES.map(([p]) => p)).map((a) => { const [
 let bad = 0, seen = 0;
 
 async function check({ path, steps, who: { one, games, say, ...theirs } }) {
-  const { context, page, said } = await phone(browser, { scale: 1, ...theirs });
+  const { context, page, said } = await phone(browser, { scale: 1, ...(w ? { w, h, desk: w >= 900 } : null), ...theirs });
   const out = [];
   try {
     /* the page that is meant not to exist says what `wake` takes for one a server has not made yet */

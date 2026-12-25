@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { barsOf } from "./trait-sheet";
 import type { RepRow } from "./client-data";
 import { FILLERS_A_MINUTE, PAUSES_BETWEEN, WORDS_A_MINUTE } from "./metric-labels";
 import {
@@ -256,15 +257,21 @@ describe("sinceBars: a bar a recording, as the Log and You draw theirs", () => {
     expect(sinceBars([3], "fillers")).toBeNull();
   });
 
-  it("is as tall as the number, from nothing, so half the fillers is half the bar", () => {
+  it("is taller where it is better, whatever is counted, as You draws the same skill", () => {
     const [a, b] = sinceBars([6, 3], "fillers")!;
-    expect(a).toBe(1);
-    expect(b).toBe(0.5);
+    expect(b).toBeGreaterThan(a * 2);
+    expect(sinceBars([6, 3], "fillers")).toEqual(barsOf("fillers", [6, 3]));
+    /* a pace that came down to where people follow it is a line that went up */
+    const [fast, good] = sinceBars([210, 145], "wpm")!;
+    expect(good).toBeGreaterThan(fast);
+    const [few, more] = sinceBars([1, 4], "pause")!;
+    expect(more).toBeGreaterThan(few);
   });
 
   it("draws a small change small, and never past its room", () => {
     const [a, b] = sinceBars([5, 5.2], "fillers")!;
-    expect(b - a).toBeCloseTo(0.2 / 6, 9);
+    expect(a - b).toBeGreaterThan(0);
+    expect(a - b).toBeLessThan(0.06);
     for (const v of sinceBars([40, 250, 130], "wpm")!) { expect(v).toBeGreaterThanOrEqual(0); expect(v).toBeLessThanOrEqual(1); }
     const flat = sinceBars([640, 640, 640], "ethos")!;
     expect(new Set(flat).size).toBe(1);
@@ -274,7 +281,9 @@ describe("sinceBars: a bar a recording, as the Log and You draw theirs", () => {
     const v = Array.from({ length: 200 }, (_, i) => (i === 0 ? 6 : i === 199 ? 1.5 : 3));
     const l = sinceBars(v, "fillers")!;
     expect(l).toHaveLength(48);
-    expect([l[0], l[47]]).toEqual([1, 0.25]);
+    expect(l[0]).toBe(Math.min(...l));
+    expect(l[47]).toBe(Math.max(...l));
+    expect(l[47]).toBeGreaterThan(l[24]);
   });
 
   it("is the whole way between them, and not day 1 and then only the newest", () => {

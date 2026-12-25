@@ -15,10 +15,13 @@ const COVER: Record<string, ReactNode> = { qa: art.qa, hostile: art.horns, rush:
 /** The boss's is him, and one they beat is gold, as its groove is. */
 const [BEATEN, STANDING] = [true, false].map((won) => <span key={String(won)} className="log-boss" data-beaten={won ? "" : undefined}>{art.boss}</span>);
 
-/** "Interrupted, held it": which game it was, and how it went. */
-export const wentSays = ({ name, verdict }: Pick<Played, "name" | "verdict">): string => (verdict ? `${name}, ${lower(curly(verdict))}` : name);
-/** In the middle of a line only a name keeps its capital. */
-const lower = (says: string) => says.charAt(0).toLowerCase() + says.slice(1);
+/** "Interrupted, held it": which game it was, and how it went. One of Hostile Q&A that was left before the verdict has nothing to be called by but the game, so that is not said twice. */
+export function wentSays({ name, title, verdict }: Pick<Played, "name" | "title" | "verdict">): string {
+  const how = verdict && curly(verdict);
+  if (title === name) return how ?? "No verdict";
+  /* in the middle of a line only a name keeps its capital */
+  return how ? `${name}, ${how.charAt(0).toLowerCase()}${how.slice(1)}` : name;
+}
 
 /**
  * The games' side of the Log: every one they have played, the newest first, in the same

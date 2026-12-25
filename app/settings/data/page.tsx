@@ -235,9 +235,10 @@ export default function DataPage() {
             {!count ? "Delete every recording" : count === 1 ? "Delete your one recording" : `Delete all ${recordings(count)}`}
           </RedRow>
         )}
+        {/* where the row was, once they are gone */}
+        {wiped ? <p role={wiped.wrong ? "alert" : "status"} className={`pt-1 text-caption text-pretty ${wiped.wrong ? "text-bad-ink" : "text-ink-2"}`}>{wiped.says}</p> : null}
         {/* it is known whose it is by the time it is drawn, so it opens asking where that is what they came for */}
         {account?.kind !== "account" ? null : account.guestLogin ? <GuestLeaving>Delete everything here</GuestLeaving> : <DeleteAccount onGone={setGone} asked={came} />}
-        {wiped ? <p role={wiped.wrong ? "alert" : "status"} className={`pt-1 text-caption text-pretty ${wiped.wrong ? "text-bad-ink" : "text-ink-2"}`}>{wiped.says}</p> : null}
       </Section>
 
       {withdrawing !== "no" ? (

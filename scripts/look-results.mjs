@@ -399,7 +399,8 @@ async function walk(name, { w, h, theme, at }) {
       if (last && (await page.waitForFunction((step) => window.__carried || document.querySelector("[data-results]")?.dataset.step !== step, step, { timeout: 33_000 }).then(() => page.evaluate(() => window.__carried), () => false))) {
         for (const ms of [0, 90, 200]) {
           await C.at(page, ms); const now = await C.drawn(page), by = C.apart(last.record[0]?.box, now.record[0]?.box);
-          hold(now.record.length === 1 && by < 1, `${ms} ms into Today there ${now.record.length === 1 ? "is one record" : `are ${now.record.length} records`}, ${by} px from where it was`);
+          /* on a computer it is in the middle on its own page and at the right on Today, so it goes across, from where it was, and there is one of it the whole way (scripts/check-computer.mjs) */
+          hold(now.record.length === 1 && (by < 1 || (ms > 0 && (page.viewportSize()?.width ?? 0) >= 900)), `${ms} ms into Today there ${now.record.length === 1 ? "is one record" : `are ${now.record.length} records`}, ${by} px from where it was`);
           await shot(`home ${ms} ms`);
         }
       }

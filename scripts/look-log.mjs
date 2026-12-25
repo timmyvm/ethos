@@ -57,19 +57,21 @@ const PLAYED = {
   tooShort: (n, k) => played(n, k, "game:interview:iv5", { round: round("interview", 1, 90, 48.6, { counted: false, firstWord: 0.6, inWindow: false, numberAtEnd: null, cutIns: [] }) }),
   boss: (topic, share, index) => (n, k) => played(n, k, `boss:${topic}`, { mode: "boss", stars: 2, ethos_index: index, accuracy: { score: 80, coverage: share, covered: [], missed: [], confidentlyWrong: 0, claims: [] } }),
   hostile: (score) => (n, k) => played(n, k, "hostile-take", { round: held74(score) }),
+  /* left before the verdict: nobody knows what it was about */
+  left: (n, k) => played(n, k, "hostile-take", { round: null }),
 };
 const P = PLAYED, playedBy = (list) => list.map(([make, n], k) => make(n, k));
 const FORTNIGHTS = playedBy([[P.boss("placebo-effect", 0.25, 590), 23], [P.over, 21], [P.clock, 20], [P.um, 18], [P.beat, 16], [P.boss("great-vowel-shift", 0.75, 621), 15], [P.held, 13], [P.tooShort, 12], [P.hostile(58), 10], [P.boss("dunning-kruger", 1, 648), 8], [P.onTime, 6], [P.held, 3], [P.beat, 2], [P.hostile(82), 1]]);
 
 /** A take on the phone that has not been sent (lib/rep-outbox.ts), made ten minutes from now, so that nothing sends it while a slow machine is still opening the page. */
-const hold = (page, over = {}) => page.evaluate(async (over) => {
+const hold = (page, { lesson = "lesson:the-cold-open:2", ...over } = {}) => page.evaluate(async ({ lesson, over }) => {
   const db = await new Promise((ok) => { const r = indexedDB.open("ethos-outbox", 1); r.onupgradeneeded = () => r.result.createObjectStore("reps", { keyPath: "id" }); r.onsuccess = () => ok(r.result); });
   const levels = Array.from({ length: 34 * 20 }, (_, i) => (i % 90 < 70 ? 0.5 : 0.02));
   const tx = db.transaction("reps", "readwrite");
-  tx.objectStore("reps").put({ id: `${Date.now()}-held`, createdAt: Date.now() + 600_000, audio: new Blob(["x"], { type: "audio/webm" }), filename: "take.webm", owner: "u1", fields: { lessonId: "lesson:the-cold-open:2", mode: "daily", recordedAt: String(Date.now()), envelope: JSON.stringify({ rate: 20, levels }), clientId: "held" }, ...over });
+  tx.objectStore("reps").put({ id: `${Date.now()}-held`, createdAt: Date.now() + 600_000, audio: new Blob(["x"], { type: "audio/webm" }), filename: "take.webm", owner: "u1", fields: { lessonId: lesson, mode: lesson.startsWith("boss:") ? "boss" : "daily", recordedAt: String(Date.now()), envelope: JSON.stringify({ rate: 20, levels }), clientId: "held" }, ...over });
   await new Promise((ok) => { tx.oncomplete = ok; });
   db.close();
-}, over);
+}, { lesson, over });
 const held = async ({ page }) => { await page.locator("[data-log-waiting]").waitFor({ timeout: 9000 }); };
 
 /** A finger put down on the line, `at` of the way along it, and left there; then lifted. */
@@ -125,9 +127,10 @@ const SCENES = {
   at: { rows: YEAR, plan: premium, path: "/history?at=log-150", then: async ({ page }) => { await page.waitForFunction(() => scrollY > 900, null, { timeout: 15000 }); await sleep(500); } },
   waiting: { before: async ({ page }) => hold(page), then: held },
   offline: { before: async ({ page }) => hold(page), then: async ({ page, context }) => { await held({ page }); await context.setOffline(true); await sleep(900); } },
-  failed: { before: async ({ page, context }) => { await context.route("**/api/analyze", (r) => r.fulfill({ status: 500, contentType: "application/json", body: "{}" })); await hold(page); }, then: async ({ page }) => { await page.locator("[data-log-waiting] .key").first().click(); await sleep(1500); } },
+  /* a round of a game or of the boss is sent from here; anything else goes to the recorder, and has its wait there (lib/late-show.ts) */
+  failed: { before: async ({ page, context }) => { await context.route("**/api/analyze", (r) => r.fulfill({ status: 500, contentType: "application/json", body: "{}" })); await hold(page, { lesson: "boss:dunning-kruger" }); }, then: async ({ page }) => { await page.locator("[data-log-waiting] .key").first().click(); await sleep(1500); } },
   consent: { set: UNASKED, before: async ({ page, context }) => { await context.route("**/api/ai-consent*", (r) => r.fulfill(json({ required: true, consent: false }))); await hold(page); }, then: held },
-  sending: { before: async ({ page, context }) => { await context.route("**/api/analyze", async (r) => { await sleep(9000); await r.abort().catch(() => {}); }); await hold(page); }, then: async ({ page }) => { await page.locator("[data-log-waiting] .key").first().click(); await sleep(500); } },
+  sending: { before: async ({ page, context }) => { await context.route("**/api/analyze", async (r) => { await sleep(9000); await r.abort().catch(() => {}); }); await hold(page, { lesson: "boss:dunning-kruger" }); }, then: async ({ page }) => { await page.locator("[data-log-waiting] .key").first().click(); await sleep(500); } },
   /* its sheet: to hear it, send it, or let it go; and the question that asks */
   heldsheet: { before: async ({ page }) => hold(page), then: openHeld },
   heldaway: { before: async ({ page }) => hold(page), then: async (o) => { await held(o); await o.context.setOffline(true); await openHeld(o); } },
@@ -155,7 +158,9 @@ const SCENES = {
   gamesthumb: { rows: FORTNIGHTS, path: "/history?view=games", then: (o) => thumb(o, 0.42, true) },
   /* further down it, and nobody has won one yet */
   gamesfoot: { rows: FORTNIGHTS, path: "/history?view=games", then: async ({ page }) => scroll(page, 700) },
-  gameslost: { rows: playedBy([[P.boss("dunning-kruger", 0.5, 602), 3], [P.um, 2], [P.over, 1], [P.clock, 0]]), path: "/history?view=games" },
+  gameslost: { rows: playedBy([[P.boss("dunning-kruger", 0.5, 602), 3], [P.um, 2], [P.over, 1], [P.left, 0]]), path: "/history?view=games" },
+  /* a boss still standing, and one they beat */
+  gamesboss: { rows: playedBy([[P.boss("dunning-kruger", 1, 648), 8], [P.boss("great-vowel-shift", 0.5, 602), 1]]), path: "/history?view=games" },
   gamesnone: { path: "/history?view=games" },
   gamesreading: { path: "/history?view=games", net: "slow" },
   gamesdidnt: { path: "/history?view=games", net: "fail" },

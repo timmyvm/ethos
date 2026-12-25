@@ -1,7 +1,8 @@
 import type { RepRow } from "./client-data";
-import { ethosScale, mean, shareOut, sinceDayOne } from "./log";
+import { LOG_BARS, ethosScale, mean, shareOut, sinceDayOne } from "./log";
 import { FILLERS_A_MINUTE, PAUSES_BETWEEN, WORDS_A_MINUTE, pausesBetween } from "./metric-labels";
 import { measured } from "./trait-readings";
+import { barsOf, type SkillKey } from "./trait-sheet";
 
 /**
  * Since day one, as numbers (#526): the rows it draws
@@ -246,11 +247,12 @@ export function sinceSeries(reps: RepRow[], key: SinceKey): number[] {
   return out;
 }
 
-/** Where a bar starts and how tall one can be, in the number's own unit, as You draws the same skills (lib/trait-sheet.ts REACH). Ethos has the Log's. */
-const REACH: Record<Exclude<SinceKey, "ethos">, readonly [from: number, to: number]> = { fillers: [0, 6], wpm: [60, 200], pause: [0, 5] };
+/** Which skill each is, as You draws it (lib/trait-sheet.ts). The score has the Log's own line. */
+const SKILL_OF: Record<Exclude<SinceKey, "ethos">, SkillKey> = { fillers: "fillers", wpm: "pace", pause: "pause" };
 
 /**
- * The numbers as the line draws them, oldest first, 0 to 1: a bar a recording, and
+ * The numbers as the line draws them, oldest first, 0 to 1, and taller is better whatever
+ * is counted, as on You: a bar a recording, and
  * past forty eight all of them in as many, as the Log has it. Day 1 is always the
  * first of them and today the last, because those two are the claim over it. What it
  * is handed is Day 1 and the newest 90 (ResultFlow.tsx `sinceReps`): past that the
@@ -258,9 +260,7 @@ const REACH: Record<Exclude<SinceKey, "ethos">, readonly [from: number, to: numb
  */
 export function sinceBars(values: readonly number[], key: SinceKey): number[] | null {
   if (values.length < 2) return null;
+  if (key !== "ethos") return barsOf(SKILL_OF[key], values, Math.min(values.length, LOG_BARS));
   const shown = shareOut(values).map(mean);
-  if (key === "ethos") return shown.map(ethosScale(shown));
-  const [from, to] = REACH[key];
-  const top = Math.max(to, ...shown);
-  return shown.map((v) => Math.max(0, Math.min(1, (v - from) / (top - from))));
+  return shown.map(ethosScale(shown));
 }

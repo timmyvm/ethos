@@ -486,7 +486,7 @@ export interface TakeText {
   created_at: string;
   transcript: string | null;
   /**
-   * Its Ethos number, and then it is no use when null (#507 review, as
+   * Its score, and then it is no use when null (#507 review, as
    * the results' token, #509): a take with no star was not scored (#504,
    * #510), and a scored take whose judged read did not run (a free
    * account's read spent for the day, a coach that failed or ran out of
@@ -497,7 +497,7 @@ export interface TakeText {
   /**
    * A free account's take past the day's scored recordings (#514,
    * `dimensions.capped`, lib/db.ts): measured in full, its words timed,
-   * and stored with no Ethos number because of the meter alone. Undefined
+   * and stored with no score because of the meter alone. Undefined
    * when not read, and on a row stored before the mark was written.
    */
   capped?: boolean | null;
@@ -520,7 +520,7 @@ interface SwapUse {
 /**
  * The real recordings that used a swap's better phrase, newest first:
  * stored after the swap was saved, never a recording it came from (any
- * row merged into it included), and only one with an Ethos number (#507
+ * row merged into it included), and only one with a score (#507
  * review) or one the day's meter alone left without it (a capped take):
  * exactly the takes whose results can say so (#509). A take with no star was no real answer and won
  * nothing (#510), and a take whose coach failed or ran out of time is

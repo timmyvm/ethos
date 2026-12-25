@@ -299,7 +299,7 @@ export function AppPages({ headline, taste, first, go, now, store, plans, picked
       {when ? <p data-look="paywall-timeline" className="sell-says">{lastOnItsOwn(wholeDates(when))}</p> : hopes ? <p aria-hidden="true" data-look="paywall-timeline-hold" className="sell-says">{lastOnItsOwn(WHEN_TO_COME, (words) => <Held now of={words} />)}</p> : (
         <p data-look="paywall-allowance" className="sell-says">{named ? FREE_GIVES : underTitle(headline, taste)}</p>
       )}
-      <section data-look="paywall-plans" aria-labelledby="paywall-plans-head" data-long={longest > 10 ? "" : undefined} style={{ "--price": longest || undefined } as CSSProperties}>
+      <section data-look="paywall-plans" aria-labelledby="paywall-plans-head" style={{ "--price": longest || undefined } as CSSProperties}>
         {loading ? <PlansToCome /> : (
           <Choices
             label={SHEET_V2_COPY.plans}

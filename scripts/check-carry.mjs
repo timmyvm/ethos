@@ -19,6 +19,8 @@
  *   boss      he hops off his key in Games on to the floor of the page it opens, and back
  *   cover     a game's card is the cover of its room: the wall begins as that square and is the
  *             whole phone a third of a second on, with Games standing behind it until then
+ *   lamp      the same for Hostile Q&A, whose room is its own page: and once it is there the lamp
+ *             is let down and lit, with him behind the ledge and the two keys on the front of it
  *   reads     "I'm ready", on the boss's reading: the key draws in to the round one, he goes up on
  *             to the line, and what is left of the time comes down to be it. Where the reading had
  *             no room for him he comes once its words have gone
@@ -188,6 +190,28 @@ async function stayed(page, from, what) {
 const LAST = { path: "/welcome", ready: ".flow .shelf .key", set: { "ethos.onboarding": JSON.stringify(WALKED), "ethos.daily": "2" }, fresh: true };
 const toLast = async (page) => { await sleep(1600); await page.locator(".choice").first().click(); await page.waitForSelector(".flow .shelf .key:not([aria-disabled])", { timeout: 20_000 }); await sleep(2200); };
 
+/** A game's card, pressed: its cover grows from the square on the card to the whole window, with Games behind it, and is the wall of the room that game is played in. */
+async function intoRoom(page, { w, h, card, to }) {
+  const b = await page.locator(`${card} .pk-cover`).first().boundingBox();
+  const wall = () => page.evaluate(() => { const r = document.querySelector(".game-wall")?.getBoundingClientRect(); return { box: r ? [r.left, r.top, r.width, r.height].map(Math.round) : null, games: !!document.querySelector(".last-page .last-place h1") }; });
+  await hold(page);
+  await page.locator(card).first().click();
+  const how = await crossed(page, to);
+  ok("the card’s cover goes over into the room", how === "cover", `${how || "a plain change of page"}`);
+  if (how !== "cover") return;
+  await at(page, 0);
+  const first = await wall();
+  ok("it begins as the square on the card, with Games behind it", first.games && apart(first.box, [b.x, b.y, b.width, b.height]) < 6, `${JSON.stringify(first.box)} from ${JSON.stringify([b.x, b.y, b.width, b.height].map(Math.round))}`);
+  await at(page, 160);
+  const half = await wall();
+  ok("it is on its way, and Games is still behind it", half.games && half.box[2] > b.width * 1.5, JSON.stringify(half.box));
+  await at(page, 319);
+  const last = await wall();
+  ok("and is the whole window a third of a second on", apart(last.box, [0, 0, w, h]) < 6 || last.box[2] >= w - 6, JSON.stringify(last.box));
+  await letGo(page); await sleep(700);
+  ok("nothing is left behind", (await left(page)).length === 0 && !(await wall()).games, (await left(page)).join(", "));
+}
+
 const CASES = {
   talk: { run: async (page) => { await hold(page); await through(page, await press(page, DISC), "/rep", "in"); } },
   back: { run: async (page) => { await talk(page); await hold(page); await through(page, await press(page, CROSS), "/", "back"); } },
@@ -265,27 +289,16 @@ const CASES = {
       ok("back on it: one of him, behind it, and his paw on it", is.one === 1 && !is.over && is.paw === 1, JSON.stringify(is));
     },
   },
-  cover: {
-    path: "/games", ready: ".pk[data-cover]:not([aria-disabled])",
+  cover: { path: "/games", ready: ".pk[data-cover]:not([aria-disabled])", run: (page, { w, h }) => intoRoom(page, { w, h, card: ".pk[data-cover]:not([aria-disabled])", to: "/rep" }) },
+  /* Hostile Q&A has a room of its own, on a page of its own (components/hostile/Room.tsx) */
+  lamp: {
+    path: "/games", ready: 'a.pk[href="/hostile"]',
     run: async (page, { w, h }) => {
-      const card = ".pk[data-cover]:not([aria-disabled])", b = await page.locator(`${card} .pk-cover`).first().boundingBox();
-      const wall = () => page.evaluate(() => { const r = document.querySelector(".game-wall")?.getBoundingClientRect(); return { box: r ? [r.left, r.top, r.width, r.height].map(Math.round) : null, games: !!document.querySelector(".last-page .last-place h1") }; });
-      await hold(page);
-      await page.locator(card).first().click();
-      const how = await crossed(page, "/rep");
-      ok("the card’s cover goes over into the room", how === "cover", `${how || "a plain change of page"}`);
-      if (how !== "cover") return;
-      await at(page, 0);
-      const first = await wall();
-      ok("it begins as the square on the card, with Games behind it", first.games && apart(first.box, [b.x, b.y, b.width, b.height]) < 6, `${JSON.stringify(first.box)} from ${JSON.stringify([b.x, b.y, b.width, b.height].map(Math.round))}`);
-      await at(page, 160);
-      const half = await wall();
-      ok("it is on its way, and Games is still behind it", half.games && half.box[2] > b.width * 1.5, JSON.stringify(half.box));
-      await at(page, 319);
-      const last = await wall();
-      ok("and is the whole window a third of a second on", apart(last.box, [0, 0, w, h]) < 6 || last.box[2] >= w - 6, JSON.stringify(last.box));
-      await letGo(page); await sleep(700);
-      ok("nothing is left behind", (await left(page)).length === 0 && !(await wall()).games, (await left(page)).join(", "));
+      await intoRoom(page, { w, h, card: 'a.pk[href="/hostile"]', to: "/hostile" });
+      await sleep(900);
+      /* it is let down, and only then is it lit; and the page is all there under it */
+      const is = await page.evaluate(() => { const o = (s) => { const e = document.querySelector(s); return e ? Number(getComputedStyle(e).opacity) : null; }; const r = (s) => document.querySelector(s)?.getBoundingClientRect(); const [ledge, him, keys] = [r(".hq-front"), r(".hq-him"), r(".hq-pair .key")]; return { lit: !!document.querySelector('.hq-lamp[data-part="light"][data-on]') && o('.hq-lamp[data-part="light"] > svg') === 1, him: him.top < ledge.top && him.bottom > ledge.top, keys: keys.top > ledge.top }; });
+      ok("and then the lamp is on him, behind the ledge, with the two keys on the front of it", is.lit && is.him && is.keys, JSON.stringify(is));
     },
   },
   reads: {

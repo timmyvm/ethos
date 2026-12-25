@@ -82,7 +82,7 @@ beforeEach(async () => {
   });
   win.addEventListener("ethos:sheet-closed", () => events.push("ethos:sheet-closed"));
   vi.stubGlobal("window", win);
-  vi.stubGlobal("document", Object.assign(new EventTarget(), { documentElement: { getAttribute: () => null } }));
+  vi.stubGlobal("document", Object.assign(new EventTarget(), { documentElement: { getAttribute: () => null, style: { setProperty: () => {}, removeProperty: () => {} } } }));
   vi.stubGlobal("MutationObserver", class {
     observe() {}
   });

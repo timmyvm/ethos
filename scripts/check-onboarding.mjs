@@ -14,6 +14,9 @@
  *   knock     the reminder: asked for in the iPhone app and nowhere else, with
  *             nothing of ours in front of the phone's own question, and nobody held
  *             there by a phone that does not answer
+ *   yes       the yes to the two services: asked on the way to the microphone, before
+ *             anything is sent, kept on the guest their recording will be, and either
+ *             answer goes on
  *   gate      who gets in: nothing recorded yet, one recording, Later, an email
  *             on its way, a phone an account has been on
  *   name      "Put your name on it": what is written on the label is kept, Later
@@ -26,8 +29,9 @@
  *   way-in    the splash: its line seen whole, or none of it on a page that is late
  *   opening   the landing and About: he counts what is caught, before the page has
  *             woken, and stands clear of the words on every phone
- *   desk      a computer's window: every line on it goes from edge to edge, answers go
- *             two by two, he is on the key, and dragged narrow it is a phone's again
+ *   desk      a computer's window: every line on it goes from edge to edge, he stands
+ *             beside the questions on the floor the key is on, and dragged narrow it is a
+ *             phone's again
  *
  * It needs a server with the Supabase host mocked, as every gate does:
  *
@@ -109,7 +113,7 @@ const stored = (page, k = "ethos.onboarding") => page.evaluate((k) => { const v 
 const lands = async (page, re, timeout = 60_000) => { await page.waitForURL(re, { timeout }).catch(() => {}); return new URL(page.url()).pathname + new URL(page.url()).search; };
 const on = (step, over = {}) => ({ ...WALKED, done: false, start: null, step: W.indexOf(step), ...over });
 
-const SAYS = { goal: ["Think on my feet when asked"], level: ["Often, I present most weeks"], pains: ["I rush", "I ramble"], age: ["25 to 34"], daily: ["3"], start: ["Right or kind?"] };
+const SAYS = { goal: ["Think on my feet when asked"], level: ["Often, I present most weeks"], pains: ["I rush", "I ramble"], age: ["25 to 34"], daily: ["3"], start: ["When you don’t know"] };
 
 /* ------------------------------------------------------------------- the legs */
 /* a dev server builds a page the first time it is asked for: asked for now, so no leg waits on it */
@@ -129,18 +133,19 @@ if (want("walk")) await at("/", { seen: false }, async ({ page, sent }) => {
       await page.locator(".choice").first().waitFor();
       await sleep(500);
       const shut = (await key(page).getAttribute("aria-disabled")) === "true", wants = await says(page);
+      if (was === "daily") ok("walk: the minutes open on one, with what it comes to there from the start, and the key up and saying it", !shut && wants === "1 minute a day" && (await page.locator('.choice[aria-checked="true"]').innerText()).startsWith("1") && /90/.test(await page.locator(".record-label").innerText()), wants);
       const asked = await said(page), up0 = await bars(page), first = await page.locator(".choice").first().boundingBox();
-      if (was === "start") ok("walk: what there is to know before anybody talks is there before there is an answer", /Your phone will ask to use the mic\. A machine scores it, not a person\. You can delete it\./.test(await page.locator(".posters-note").innerText()) && /By recording, you agree to the Terms and Privacy Policy\./.test(await page.locator("[data-terms-line]").innerText()) && (await page.locator("[data-terms-line] a[target=_blank]").count()) === 2 && !(await stored(page)).done);
+      if (was === "start") ok("walk: what there is to know before anybody talks is there before there is an answer: what this one costs, and the next", /^No account needed for this one\. The next one needs it, and it’s free\.\s+Your phone will ask to use the mic\. A machine scores it, not a person\. You can delete it\./.test(await page.locator(".posters-note").innerText()) && /By recording, you agree to the Terms and Privacy Policy\./.test(await page.locator("[data-terms-line]").innerText()) && (await page.locator("[data-terms-line] a[target=_blank]").count()) === 2 && !(await stored(page)).done);
       /* some of many: one of them is a press more, and it is not counted here */
       for (const a of SAYS[was]) await pick(page, a);
       presses++;
       await sleep(700);
       const now = await said(page);
-      if (!shut || !/^Pick (one|up to three)$/.test(wants)) ok(`walk: ${was} waits for an answer, and its key says so`, false, wants);
+      if (was !== "daily" && (!shut || !/^Pick (one|up to three)$/.test(wants))) ok(`walk: ${was} waits for an answer, and its key says so`, false, wants);
       if (now === asked || (await over(page)).replace(/\s+/g, " ") !== asked.replace(/\s+/g, " ")) ok(`walk: ${was}, he says something back, and the question is still there over it`, false, [now, await over(page)]);
       const moved = (await page.locator(".choice").first().boundingBox()).y - first.y;
       if (Math.abs(moved) > 0.5) ok(`walk: ${was}, nothing moves under the finger when he says it`, false, moved);
-      if (was === "daily") ok("walk: the minutes are answered with the records they make, on the same page", /^3 minutes a day\. That’s 6 records of you by \d+\s\w+\.$/.test(now) && (await page.locator(".record-gold[data-out]").count()) === 5 && /270/.test(await page.locator(".record-label").innerText()), now);
+      if (was === "daily") ok("walk: the minutes are answered in hours, and with the records they make, on the same page", /^That’s four and a half hours of you talking by \d+\s\w+\.$/.test(now) && (await page.locator(".record-gold[data-out]").count()) === 5 && /270/.test(await page.locator(".record-label").innerText()), now);
       stood.push((await bars(page)) - up0);
       keys[was] = await says(page);
     }
@@ -151,9 +156,9 @@ if (want("walk")) await at("/", { seen: false }, async ({ page, sent }) => {
   ok("walk: every screen, in order, with no reminder where none can ring", JSON.stringify(seen) === JSON.stringify(W.slice(1).filter((s) => s !== "remind")), seen.join(" > "));
   ok("walk: fourteen presses, and not one of them only wanted Continue", presses === 14, presses);
   ok("walk: the line at the top stands up seven or eight more with every answer, as it is given", stood.length === 6 && stood.every((n) => n === 7 || n === 8), stood);
-  ok("walk: and the key reads their age back", keys.age === "I’m 25 to 34" && keys.daily === "Count me in" && keys.start === "Let’s hear it", keys);
+  ok("walk: and the key reads their age back", keys.age === "I’m 25 to 34" && keys.daily === "3 minutes a day" && keys.start === "Let’s hear it", keys);
   const to = new URL(page.url());
-  ok("walk: straight to the recorder, on the first skill they named and the topic they picked", to.pathname === "/rep" && to.search === "?lesson=room-to-land&q=1&topic=t97&goal=60&first=1", to.pathname + to.search);
+  ok("walk: straight to the recorder, on the first skill they named and the topic they picked", to.pathname === "/rep" && to.search === "?lesson=room-to-land&q=1&topic=t374&goal=60&first=1", to.pathname + to.search);
   const kept = await stored(page);
   ok("walk: every answer is on the phone", kept.answers.goal === "feet" && kept.answers.level === "often" && kept.answers.pains.join() === "rushing,rambling" && kept.answers.ageBand === "25_34" && kept.start === "real" && kept.walk === 5, kept.answers);
   ok("walk: the minutes too", (await stored(page, "ethos.daily")) === 3);
@@ -272,7 +277,9 @@ if (want("knock")) {
     await press(page);
     ok("knock: asked for in the app", await until(page, "remind"));
     await sleep(900);
-    ok("knock: for a window, and shown as it will arrive", /Can I knock between \d+ and \d+\?/.test(await said(page)) && (await page.locator('.knock [role="img"][aria-label*="minute"]').count()) === 1, await said(page));
+    const words = (await page.locator(".knock").innerText()).replace(/\s+/g, " ");
+    ok("knock: it says that it is a reminder, when, how often, and is shown as it will arrive", (await said(page)) === "Shall I remind you in the evening?" && /^One message a day at the most, between \d+ and \d+, and never on a day you’ve talked\./.test(words) && (await page.locator('.knock [role="img"][aria-label*="minute"]').count()) === 1, words);
+    ok("knock: and that the phone's own question comes next, and can be refused", /Your phone asks you next\. You can say no there\.$/.test(words), words);
     ok("knock: with one key, and no way out of ours in front of the phone's own question", (await page.locator(".shelf .key").count()) === 1 && !(await page.getByRole("button", { name: "Back" }).isVisible()) && !(await page.evaluate(() => window.__asked)));
     await press(page);
     ok("knock: and it opens that question", (await until(page, "start", 30_000)) && (await page.evaluate(() => (window.__native ?? []).includes("LocalNotifications.requestPermissions"))));
@@ -288,6 +295,24 @@ if (want("knock")) {
     ok("knock: with nothing answered they go on by themselves", (await until(page, "start", 14_000)) && Date.now() - from > 6000 && (await hour(page)) === null, `${Date.now() - from} ms`);
   });
 }
+
+if (want("yes")) for (const answer of ["Agree", "Not now"]) await at("/welcome", { walk: on("start", { start: "easy" }), set: { "ethos.daily": "2" } }, async ({ page, context, sent }) => {
+  const asked = [], voice = [];
+  await context.route("**/api/ai-consent", (r) => { asked.push(r.request().method()); return r.fulfill(json({ required: true, consent: false, version: 1 })); });
+  await context.route("**/api/analyze", (r) => { voice.push(1); return r.fulfill(json({}, 428)); });
+  await page.reload({ waitUntil: "domcontentloaded" }); await open(page, "/welcome"); await sleep(900);
+  await press(page);
+  const sheet = page.locator("[data-ai-consent='first']");
+  const came = await sheet.waitFor({ timeout: 8000 }).then(() => true, () => false);
+  const words = (await page.locator("[role=dialog]").innerText().catch(() => "")).replace(/\s+/g, " ");
+  ok(`yes: ${answer}: it is asked on the way to the microphone, in the words it has everywhere, and nothing has gone to anybody`, came && /\/welcome/.test(page.url()) && /^Before you talk OpenAI gets your voice and turns it into words\. Anthropic gets those words and your numbers and writes my feedback\. Nothing goes until you agree\. Neither may use it to build their AI\. Privacy Agree Not now$/.test(words) && voice.length === 0 && sent.length === 0, words);
+  await sleep(500);
+  await page.getByRole("button", { name: answer, exact: true }).tap();
+  ok(`yes: ${answer}: and it goes on to the microphone`, /^\/rep\?/.test(await lands(page, /\/rep/, 90_000)), page.url());
+  await sleep(1200);
+  const kept = sent.some(([m, t, body]) => m === "PUT" && t === "/auth/v1/user" && /ai_consent/.test(body ?? ""));
+  ok(answer === "Agree" ? "yes: Agree: kept on the guest their recording will be, so it is not asked a second time" : "yes: Not now: nobody is made for it and nothing is kept", answer === "Agree" ? kept && sent.some(([, t]) => t === "/auth/v1/signup") : sent.length === 0, sent.map(([m, t]) => `${m} ${t}`).join(", "));
+});
 
 if (want("gate")) {
   const table = [
@@ -319,12 +344,17 @@ if (want("name")) {
   await at("/welcome/name?next=%2Frep%2Fmine-0", { walk: WALKED, takes: 1 }, async ({ page, sent }) => {
     await page.locator('[data-look="put-your-name"]').waitFor({ timeout: 30_000 });
     await page.waitForFunction(() => /\d/.test(document.querySelector(".signed-words")?.textContent ?? ""), null, { timeout: 15_000 }).catch(() => {});
-    ok("name: their recording, with its score on the label, by nobody yet", /\d+/.test(await page.locator(".signed-words").innerText()) && (await page.locator(".signed-field input").inputValue()) === "");
+    ok("name: their recording, with its score on the label, by nobody yet", /\d+/.test(await page.locator(".signed-words").innerText()) && (await page.locator(".signed-box").inputValue()) === "");
     ok("name: it says what is true today", await page.getByText("Right now only this browser can open it. An account opens it anywhere.").isVisible());
-    /* anywhere on the label is the field */
-    await page.locator("[data-carries] label").tap(); await sleep(200);
-    ok("name: pressed anywhere, the label is being written on", await page.evaluate(() => document.activeElement === document.querySelector(".signed-field input")));
-    await page.locator(".signed-field input").fill("Zoë"); await page.keyboard.press("Enter"); await sleep(500);
+    /* the whole record is the field: its rim, far from the label, brings the keyboard up as the middle does */
+    const disc = await page.locator("[data-carries]").boundingBox();
+    await page.touchscreen.tap(disc.x + disc.width * 0.12, disc.y + disc.height / 2); await sleep(200);
+    ok("name: pressed anywhere on the record, the label is being written on", await page.evaluate(() => document.activeElement === document.querySelector(".signed-box")));
+    await page.keyboard.type("Zoë", { delay: 20 }); await sleep(500);
+    ok("name: and the letters stand on the label as they are typed", (await page.locator(".signed-by").innerText()).trim() === "by Zoë", await page.locator(".signed-by").innerText());
+    const seen = await page.evaluate(() => { const over = window.innerHeight * 0.6, r = (s) => document.querySelector(s).getBoundingClientRect(); return { label: Math.round(r(".signed-label").bottom), top: Math.round(r(".signed-label").top), key: [Math.round(r(".flow .shelf .key").top), Math.round(r(".flow .shelf .key").bottom)], over: Math.round(over) }; });
+    ok("name: with a keyboard up, all of the label and the key are over it", seen.top > 0 && seen.label < seen.key[0] && seen.key[1] <= seen.over, seen);
+    /* the key is pressed from there: it was going home from under the finger, and nothing had been pressed */
     ok("name: written on, the key keeps it", (await key(page).textContent()) === "Keep it");
     await key(page).tap();
     await page.locator('[data-look="keep-it"]').waitFor({ timeout: 20_000 });
@@ -497,8 +527,8 @@ if (want("opening")) for (const where of ["/welcome", "/about"]) await at(where,
 if (want("desk")) {
   const box = (page, sel) => page.evaluate((sel) => { const el = document.querySelector(sel); if (!el) return null; const r = el.getBoundingClientRect(); return { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top), b: Math.round(r.bottom) }; }, sel);
   const wideBy = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-  /* where his feet are (components/demos/rig.ts), against the key he stands on */
-  const stands = (page) => page.evaluate(() => { const d = document.querySelector(".walk-him .demos").getBoundingClientRect(); const k = document.querySelector(".flow .shelf .key").getBoundingClientRect(); return { across: Math.abs((d.left + d.right) / 2 - (k.left + k.right) / 2), over: Math.abs(d.top + (d.height * 430) / 450 - k.top) }; });
+  /* where his feet are (components/demos/rig.ts): on the key, or beside it on the floor it stands on */
+  const stands = (page, beside = false) => page.evaluate((beside) => { const d = document.querySelector(".walk-him .demos").getBoundingClientRect(); const k = document.querySelector(".flow .shelf .key").getBoundingClientRect(); return { across: beside ? Math.round(k.left - d.right) : Math.abs((d.left + d.right) / 2 - (k.left + k.right) / 2), over: Math.round(Math.abs(d.top + (d.height * 430) / 450 - (beside ? k.bottom : k.top))) }; }, beside);
   const on_ = (s) => s.across < 3 && s.over < 4;
   /* the landing and About open with one part: on a computer it is in one place too, and the smallest window there is has room for the keys under it */
   for (const [w, h] of [[1920, 1080], [1280, 640], [1024, 600]]) {
@@ -518,12 +548,12 @@ if (want("desk")) {
       const [start, sign] = [await box(page, ".landing .key"), await box(page, ".landing [data-login]")];
       ok(`desk: ${w}: ${wide ? "the two keys are side by side, on the words' own edge" : "the two keys are a phone's"}`, wide ? start.t === sign.t && start.l === (await box(page, ".landing-top > span")).l && start.b <= h : start.t < sign.t && start.r - start.l === 398, { start, sign });
       await key(page).click(); await until(page, "hello"); await sleep(1500);
-      const k = await box(page, ".flow .shelf .key"); const foot = await box(page, ".flow > .shelf");
-      ok(`desk: ${w}: he stands on the key`, on_(await stands(page)), await stands(page));
-      if (wide) ok(`desk: ${w}: which is at the right end of the column, on a line the window's width`, k.r - k.l === 240 && k.r === Math.round(w / 2) + 300 && foot.l === 0 && foot.r === w && (await page.evaluate(() => { const a = getComputedStyle(document.querySelector(".flow > .shelf"), "::after"); return a.content !== "none" && a.height === "2px"; })), { k, foot });
+      const where = await stands(page, wide);
+      ok(`desk: ${w}: he stands ${wide ? "at the left, clear of the column, on the floor the key is on" : "on the key"}`, wide ? where.across > 20 && where.over <= 5 : on_(where), where);
+      if (wide) ok(`desk: ${w}: the two of them are in the middle of the window, and the floor goes right across it`, await page.evaluate((w) => { const him = document.querySelector(".walk-him").getBoundingClientRect(), k = document.querySelector(".flow .shelf .key").getBoundingClientRect(), f = getComputedStyle(document.querySelector(".flow"), "::before"); return Math.abs(him.left - (w - k.right)) <= 1 && Math.round(k.width) === 440 && f.height === "2px" && Math.round(parseFloat(f.width)) === w; }, w));
       await up(page); await key(page).click(); await until(page, "goal"); await sleep(1300);
-      const across = await page.evaluate(() => new Set([...document.querySelectorAll(".choice")].map((c) => Math.round(c.getBoundingClientRect().left))).size);
-      ok(`desk: ${w}: answers go ${wide ? "two by two" : "one under another"}`, across === (wide ? 2 : 1) && (await wideBy(page)) <= 0, across);
+      const all = await page.evaluate(() => { const r = (el) => el.getBoundingClientRect(), k = r(document.querySelector(".flow .shelf .key")); return { across: new Set([...document.querySelectorAll(".choice")].map((c) => Math.round(r(c).left))).size, tall: [...new Set([...document.querySelectorAll(".choice")].map((c) => Math.round(r(c).height)))], wide: [...document.querySelectorAll(".choice")].every((c) => Math.abs(r(c).width - k.width) <= 1), words: getComputedStyle(document.querySelector(".walk-now .bub")).fontSize }; });
+      ok(`desk: ${w}: the answers go one under another, as wide as the key`, all.across === 1 && all.wide && (w !== 1440 || (all.tall.join() === "68" && all.words === "34px")) && (await wideBy(page)) <= 0, all);
       if (w !== 1440) return;
       await page.goBack(); await until(page, "hello"); await page.setViewportSize({ width: 820, height: 900 }); await sleep(1200);
       ok("desk: dragged narrow he goes with the key, and nothing is wider than the window", on_(await stands(page)) && (await wideBy(page)) <= 0, await stands(page));

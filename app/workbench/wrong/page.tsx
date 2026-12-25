@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { AiConsentGate } from "@/components/AiConsentGate";
 import { AiReport } from "@/components/AiReport";
+import { SupportSheet } from "@/components/SupportSheet";
 import { MicBlocked, useMicBlock, type MicBlock } from "@/components/PermissionHelp";
 import { Flow } from "@/components/press/Flow";
 import { Key } from "@/components/press/Key";
@@ -12,7 +13,7 @@ import { LinkRow, PAGE_CLASS, Section } from "@/components/settings/Rows";
 import { Confirm, RedRow, type ConfirmProps } from "@/components/ui/Confirm";
 import { ErrorLine, ErrorState } from "@/components/ui/ErrorState";
 import { late } from "@/components/ui/Late";
-import { OnItsWay } from "@/components/ui/OnItsWay";
+import { News, OnItsWay } from "@/components/ui/OnItsWay";
 import { ScreenHeader } from "@/components/ui/ScreenHeader";
 import { askAiConsent } from "@/lib/ai-consent";
 import type { BrowserFamily } from "@/lib/permission-help";
@@ -107,8 +108,10 @@ const BENCH: Record<string, () => ReactNode> = {
     <main className={PAGE_CLASS}>
       <ScreenHeader title="On its way" back={{ href: "/workbench/wrong", label: "Bench" }} />
       <div className="mt-5 grid gap-4">
-        <OnItsWay title="Your 0:41 is waiting" line="It sends itself when you’re online." onPress={() => {}} opens="Open your recording" right={<Key size="s" onClick={() => {}}>Send it</Key>} />
-        <OnItsWay title="Your 0:41 is waiting" line="It sends itself when you’re online." onPress={() => {}} opens="Open your recording" />
+        <OnItsWay title="Your 0:41 is safe" line="It goes once you agree." onPress={() => {}} opens="Open your recording" right={<Key size="s" onClick={() => {}}>Read and agree</Key>} />
+        <OnItsWay title="Your 0:41 is safe" line="It sends itself, or you can send it now." onPress={() => {}} opens="Open your recording" right={<Key size="s" onClick={() => {}}>Send it</Key>} />
+        <OnItsWay title="Your 0:41 is safe" line="It sends itself when you’re online." onPress={() => {}} opens="Open your recording" />
+        <News>Waiting for a signal</News>
         <OnItsWay title="Your payment’s in" line="Premium turns on by itself, usually within a minute." right="dots" />
         <OnItsWay title="Open the link we sent to" line={<>verylongaddress.for.somebody@example.com <span className="mt-1 flex gap-5"><button type="button" className="text-link">Send it again</button><button type="button" className="text-link">Keep the old one</button></span></>} />
         <OnItsWay title="It’s taking longer than it should" line={<>Your money is safe. <a href="mailto:hello@speakethos.com" className="text-link">Write to us</a></>} />
@@ -122,6 +125,8 @@ const BENCH: Record<string, () => ReactNode> = {
   two: () => <Two />,
   mic: () => <Mic />,
   report: () => <Report />,
+  /* the support line, over what was being looked at */
+  support: () => <main className={PAGE_CLASS}><ScreenHeader title="Got all of that" /><SupportSheet onClose={() => {}} back="wait" /></main>,
   /* one sheet that goes from a short thing to a long one, and back */
   grows: () => <Grows />,
   /* the question about the two services, over a page; `&at=` is where it is asked, which names it */

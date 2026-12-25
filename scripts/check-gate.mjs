@@ -169,7 +169,7 @@ if (want("heavy")) {
   await onward(s.page);
   const pages = await trail(s.page, 6000);
   ok("after it the way home asks for nothing", pages.at(-1) === "/" && !pages.includes("/welcome/name"), pages.join(" > "));
-  ok("and Today does not either", !/Put your name on it|Sign it/.test(await text(s.page)), (await text(s.page)).slice(0, 200));
+  ok("and Today does not either", !/Put your name on it|Sign up/.test(await text(s.page)), (await text(s.page)).slice(0, 200));
   await s.page.locator("nav.tabs a", { hasText: "Games" }).tap();
   await s.page.waitForURL(/\/games/, { timeout: 20000 });
   await sleep(1500);
@@ -188,10 +188,10 @@ if (want("refused")) {
   const s = await stage({ set: NEW, refuse: () => down });
   await wake(s.page, COLD_OPEN, s.said, "main button");
   await record(s.page);
-  const said = await s.page.getByText("I’ve got it").first().waitFor({ timeout: 25000 }).then(() => true, () => false);
+  const said = await s.page.getByText("That didn’t go through.").first().waitFor({ timeout: 25000 }).then(() => true, () => false);
   const page = await text(s.page);
   ok("no session to keep it under: nothing is sent", s.sent.length === 0, s.sent.join(", "));
-  ok("and the page says he has it, and that he tries again", said && /Trying again/.test(page), page.slice(0, 200));
+  ok("and the page says that it is safe, that it did not go, and that it is tried again", said && /is safe/.test(page) && /Trying again/.test(page), page.slice(0, 200));
   ok("which it is", (await waits(s.page)) === 1, await waits(s.page));
   down = false;
   await s.page.getByRole("button", { name: "Try now" }).click({ timeout: 5000 });

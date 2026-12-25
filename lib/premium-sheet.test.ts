@@ -436,6 +436,8 @@ describe("the free plan", () => {
   });
   it("has Restore purchases in the app, on a build that carries the App Store's purchase, and so has the page of a plan", () => {
     for (const f of [FREE, PAGE]) expect(f).toMatch(/setStore\(carriesStore\(\) && premiumOffered\(true\)\)/);
+    /* once it finds one, what this visit had read of them is let go of, or their plan's own page would send them back here */
+    expect(FREE).toMatch(/if \(out\.status === "on"\) \{\s*forgetProfile\(\);\s*return onIn\(\);/);
   });
   it("a code is asked for in one place outside the sheet that sells: the foot of Help, in a browser alone, and not of somebody who has Premium", () => {
     expect(CODE).toMatch(/if \(!codeHere\(native\) \|\| \(has && !open\)\) return null;/);

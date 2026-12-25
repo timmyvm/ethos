@@ -31,6 +31,7 @@ const {
   aiConsentMissing,
   aiConsentSaid,
   askAiConsent,
+  asksNext,
   deviceConsentHeaders,
   hasAiConsent,
   isAskingAiConsent,
@@ -38,6 +39,7 @@ const {
   isAiConsentRefusal,
   onAiConsentAsk,
   saidYes,
+  settleYes,
   waitsForYes,
   withdrawAiConsent,
 } = await import("./ai-consent");
@@ -194,6 +196,53 @@ describe("the page's view of the yes", () => {
   });
 });
 
+/*
+ * He set off for the middle of the page and turned round half way as the sheet came up, and "Sending it" stood for a
+ * moment over a sheet that says nothing goes until they agree (filmed 25 Dec). The page has to know before it is there.
+ */
+describe("a question that is coming", () => {
+  const MISSING = { required: true, consent: false }, NOT = { required: true, consent: true };
+  const server = (answer: object, status = 200) => vi.fn(async () => new Response(JSON.stringify(answer), { status }));
+  const ask = async (answer: object, status = 200) => { const f = server(answer, status); vi.stubGlobal("fetch", f); await aiConsentMissing(); return f; };
+  beforeEach(async () => { signal(true); signedIn({}); await ask(NOT); });
+  afterEach(() => vi.useRealTimers());
+
+  it("is known at once from when the server has said so, and it is not asked twice", async () => {
+    expect(asksNext()).toBe(false);
+    const f = await ask(MISSING);
+    expect([asksNext(), await waitsForYes()]).toEqual([true, true]);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+
+  it("is nobody's who has said yes, and nobody's with no signal, who is told what it needs instead", async () => {
+    await ask(MISSING);
+    signal(false);
+    expect(asksNext()).toBe(false);
+    signal(true);
+    signedIn({ [AI_CONSENT_KEY]: { v: AI_CONSENT_VERSION, at: "t" } });
+    expect([asksNext(), await waitsForYes()]).toEqual([false, false]);
+  });
+
+  it("is not made up by a server that could not say, nor forgotten for one", async () => {
+    await ask({}, 503);
+    expect(asksNext()).toBe(false);
+    await ask(MISSING);
+    await ask({}, 503);
+    expect(asksNext()).toBe(true);
+  });
+
+  it("is asked of the server again after ten minutes: they may have said it on another phone", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    await ask(MISSING);
+    vi.setSystemTime(Date.now() + 11 * 60_000);
+    expect(asksNext()).toBe(false);
+    const f = server(NOT);
+    vi.stubGlobal("fetch", f);
+    expect(await waitsForYes()).toBe(false);
+    expect(f).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("asking", () => {
   it("asks through the gate on screen, and no gate is no", async () => {
     expect(await askAiConsent("recorder")).toBe(false);
@@ -314,6 +363,18 @@ describe("with no signal", () => {
     expect(back.writes).toHaveLength(1);
   });
 
+  it("is put there as the signal comes back, whether anything was waiting for it or not, and nothing is asked where none waits", async () => {
+    signal(false);
+    signedIn();
+    await agreeAiConsent();
+    signal(true);
+    const s = signedIn();
+    await settleYes();
+    await settleYes();
+    expect(s.writes).toHaveLength(1);
+    expect(readFileSync("components/OutboxRetry.tsx", "utf8")).toMatch(/const run = \(\) => \{[\s\S]{0,200}void settleYes\(\)/);
+  });
+
   it("one that could not be put on the account goes on waiting, and is no yes to a server until it is", async () => {
     signal(false);
     signedIn();
@@ -354,6 +415,8 @@ describe("the sheet's words (COPY-RULES)", () => {
   const all = [
     ...Object.values(AI_CONSENT_COPY.title),
     ...AI_PROCESSORS.map((p) => p.line),
+    AI_CONSENT_COPY.word,
+    AI_CONSENT_COPY.wordToo,
     AI_CONSENT_COPY.first,
     AI_CONSENT_COPY.close,
     AI_CONSENT_COPY.privacy,
@@ -383,6 +446,13 @@ describe("the sheet's words (COPY-RULES)", () => {
     // The one negation, in Help's own words (content/help.ts).
     const help = readFileSync("content/help.ts", "utf8");
     expect(help).toContain(AI_CONSENT_COPY.close);
+  });
+
+  /* There is one yes, kept once: agreeing to a sentence is agreeing to be scored, and what asks about a word says so. */
+  it("before a better word says what that one sends, and that it is the same yes", () => {
+    expect(AI_CONSENT_COPY.word).toMatch(/this sentence to Anthropic\.$/);
+    for (const { name } of AI_PROCESSORS) expect(AI_CONSENT_COPY.wordToo).toContain(name);
+    expect(AI_CONSENT_COPY.wordToo).toMatch(/^The same yes/);
   });
 
   it("is called for where it is asked, and before the first recording it is “Before you talk”", () => {

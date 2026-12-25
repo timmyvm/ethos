@@ -1,25 +1,29 @@
 "use client";
 
 /**
- * The table the two of them argue across: everything in a round but the verdict on it.
+ * The ledge the two of them argue across: everything in a round but the verdict on it.
  *
- *   lean     a claim, as big as it can be said, and two keys. He is behind them with a paw on each
- *   hopped   they have taken one, so he has jumped on the other, and says whose side that puts him on
- *   mic      the keys have gone, the claim is a line, and the microphone is where they were
- *   live     they are talking: he has stepped back to listen, and stands on what they say
+ *   lean     a claim, and two keys on the front of the ledge. He leans on it between them, under the lamp
+ *   hopped   they have taken one, so he has got up on the other end with his arms folded, and says whose side that puts him on
+ *   mic      the keys have gone, and the microphone is where they were
+ *   live     they are talking: the clock is on the wall in their light, and he stands where he stood
  *   thinks   it is his turn, and he goes through it, first word to last
  *   asks     he comes at them, and what he asks is the page
+ *   asked    he has asked it: he is back at his end, and it is theirs
  *   again    too few words, or none: what they said, to hear, and the microphone
  *
- * It is one screen that never leaves. There is one of him on it, one line and one claim, and
- * they go from place to place (moves.tsx): nothing is drawn twice and nothing teleports.
- * Where each of them stands is a share of the room there is (app/globals.css, `.hq`), so a
- * long question on a small phone makes him smaller and never pushes the key.
+ * It is one screen that never leaves, in a room that never does (Room.tsx). The front of the ledge
+ * is as tall as what is on it: two keys, and then it comes up once, with the line and the
+ * microphone on it, and stays there until the last answer. There is one of him, one line and one
+ * claim, and they go from place to place (moves.tsx): nothing is drawn twice and nothing
+ * teleports. His turn is in the middle, across the ledge, as big as there is room for. In theirs
+ * he is at one end of it with his arms folded and they are at the other. A long question on a
+ * small phone makes him smaller and never moves the key.
  */
 
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type Ref, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent, type ReactNode, type Ref, type RefObject } from "react";
 import { Reel, useReel } from "@/components/Reel";
-import { Demos, type DemosHandle, type DemosPose } from "@/components/demos/Demos";
+import { Demos, type DemosHandle } from "@/components/demos/Demos";
 import { Bubble, plainLine } from "@/components/press/Bubble";
 import { FlowBar } from "@/components/press/Flow";
 import { Line, SLOTS } from "@/components/press/Line";
@@ -33,13 +37,15 @@ import { HOSTILE_PROMPTS, type HostilePrompt } from "@/lib/hostile";
 import { SWITCH, TAKE_A_SIDE, takesOther, type Side } from "@/lib/hostile-view";
 import { clock } from "@/lib/rep-screen";
 import { curly } from "@/lib/typeset";
-import { Fades, Goes, HOP_MS, Resets, Words, hop, lean, letGo, walk } from "./moves";
+import { comesAt, Fades, glide, Goes, HOP_MS, Resets, Words, hop, leans, letGo, walk } from "./moves";
 import { setOn, usePaper, type Paper } from "./use-set";
 
-export type At = "lean" | "hopped" | "mic" | "asks" | "live" | "again" | "thinks";
+export type At = "lean" | "hopped" | "mic" | "asks" | "asked" | "live" | "again" | "thinks";
 
-/** From the press until the keys go: he has landed and has said whose side he is on. */
+/** From the press until the key goes and the microphone is there: he has landed and has said whose side he is on, and the lamp hangs still. */
 export const TOOK_MS = 1000;
+/** Which end of the ledge is theirs. */
+export const endOf = (side: Side | null): "left" | "right" => (side === "against" ? "right" : "left");
 /** his first word, once he is on his feet */
 const SAYS_MS = HOP_MS + 40;
 
@@ -62,6 +68,8 @@ export interface FloorProps {
   title?: string;
   /** his question; `from` is when he starts on it, and `said` that he has asked it already */
   question?: { say: string; from: number; said: boolean } | null;
+  /** he has said all of it */
+  onAsked?: () => void;
   /** one line under it */
   under?: ReactNode;
   /** and at the very foot, small: which of his questions it is, and whose words it is in */
@@ -87,16 +95,15 @@ export interface FloorProps {
 }
 
 export function Floor(p: FloorProps) {
-  const { at, side, claim } = p;
+  const { at, side, claim, bare } = p;
   const big = at === "lean" || at === "hopped";
   const [talking, setTalking] = useState(false);
-  /** he is on the one they left */
-  const on = side === "for" ? "b" : "a";
+  const theirs = endOf(side);
   const claimed = big || ((at === "mic" || at === "live") && !p.question);
 
   useEffect(() => {
     if (at !== "hopped") return;
-    /* both his feet, and the key under them */
+    /* both his feet, and the ledge under them */
     const off = hapticAt("detent", still() ? 0 : HOP_MS);
     /* he looks at what they took until he is in the air, and then at them */
     const id = window.setTimeout(() => p.him.current?.look(null), HOP_MS * 0.4);
@@ -105,13 +112,28 @@ export function Floor(p: FloorProps) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [at]);
 
-  const foot = big ? "pair" : at === "thinks" ? null : "mic";
+  const foot = big ? "pair" : "mic";
   const [was, before] = useLast(foot, PAIR_GOES_MS);
-  const key = useRef(p.mic.state);
-  if (foot === "mic") key.current = p.mic.state;
-  const place = at === "hopped" ? `hopped-${on}` : at;
+  /* across the ledge in the middle, or on it at his own end; and that comes up with him on it, once there is a microphone on the front of it */
+  const place = at === "lean" || at === "thinks" || at === "asks" ? at : `stands-${theirs}`;
+  const pose = place.startsWith("stands") ? "smug" : "leaning";
+  /* He changes drawing while he ducks, on his way. With less motion asked for he is there at once, and so is the drawing: for a tenth of a second it was the last one, and there is nothing under the paws of somebody who leans. */
+  const [calm, setCalm] = useState(false);
+  useEffect(() => setCalm(still()), []);
   const words = useRef<HTMLDivElement>(null);
   const paper = usePaper(words);
+  /* what they said stands up under him as he gets to it, and his eyes go along it */
+  const reads = at === "thinks" ? p.stands ?? 0 : null;
+  const { row, him } = p;
+  useEffect(() => {
+    if (reads === null || still()) return;
+    const bar = row.current?.children[Math.min(SLOTS - 1, reads)]?.getBoundingClientRect();
+    if (bar) him.current?.look(bar.left, bar.top + bar.height / 2);
+  }, [reads, row, him]);
+  const reading = reads !== null;
+  useEffect(() => (reading ? () => him.current?.look(null) : undefined), [reading, him]);
+  const { onAsked } = p;
+  const said = (on: boolean) => { setTalking(on); if (!on) onAsked?.(); };
   return (
     <>
       <FlowBar onClose={p.onLeave} label={p.leaveLabel} />
@@ -126,7 +148,7 @@ export function Floor(p: FloorProps) {
               </>
             )}
           </Resets>
-        ) : p.question ? <Question {...p.question} under={p.under} paper={paper} onTalk={setTalking} /> : (
+        ) : p.question ? <Question {...p.question} under={p.under} paper={paper} onTalk={said} /> : (
           <div key={p.title} className="rise">
             <p className="hq-title" aria-hidden="true">{p.title}</p>
             {p.under ? <p className="hq-under">{p.under}</p> : null}
@@ -134,27 +156,32 @@ export function Floor(p: FloorProps) {
         )}</Fades>
       </div>
 
-      <div className="hq" data-at={at} data-on={at === "hopped" ? on : undefined}>
-        {at === "live" ? <p className="clock hq-clock rise" data-clock="" data-on="" data-late={p.late ? "" : undefined} role="timer">{clock(p.seconds)}</p> : null}
-        {big ? null : at === "again" && p.last ? <Last key={p.last.url} {...p.last} /> : (
-          <Goes at={at} className="hq-line">
-            <Line ref={p.row} bars={p.voice ?? NOTHING} to={p.stands ?? 0} live={at === "live"} height="100%" label={at === "thinks" ? "What you said" : undefined} />
-          </Goes>
-        )}
-        <Him at={place} pose={at === "thinks" || (at === "again" && p.silent) ? "think" : at === "lean" ? "leaning" : "focused"} talking={talking && (at === "hopped" || at === "asks")} him={p.him} bare={p.bare} row={p.row} lifts={at === "live" || at === "thinks" ? at : at === "again" && p.last ? at : null} bars={at === "again" ? p.last?.bars : at === "thinks" ? p.voice?.slice(0, p.stands) : undefined} />
-        {at === "hopped" && side ? <div ref={leaves} className="hq-says"><Bubble told say={takesOther(side).replace("m ", "m\n")} tail={on === "a" ? "left" : "right"} from={still() ? 0 : SAYS_MS} onTalk={setTalking} /></div> : null}
+      {/* from under the words to the top of the ledge */}
+      <div className="hq" data-at={at} data-theirs={theirs}>
+        <Goes at={at === "hopped" ? `${place} low` : place} className="hq-him" how={(el, from, last) => (last === "lean" && at === "hopped" ? hop : last.endsWith("low") ? glide : place.startsWith("stands") ? walk : at === "asks" ? comesAt(p.question?.from ?? 0) : leans)(el, from)}>
+          <span className="hq-body"><Demos key={calm ? pose : "him"} ref={p.him} pose={pose} size="100%" talking={talking && (at === "hopped" || at === "asks")} bare={bare} /></span>
+        </Goes>
       </div>
 
-      <div className="hq-foot">
-        {big || was === "pair" ? <div className="hq-pair" data-out={big ? undefined : ""} data-comes={big && before === "mic" ? "" : undefined} {...watched(p.him)}><Pair tall label="Your side" a="For" b="Against" chosen={side === null ? null : side === "for" ? "a" : "b"} onChoose={(which) => p.onSide(which === "a" ? "for" : "against")} lands={still() ? 0 : HOP_MS} gone={!big} /></div> : null}
-        {foot === "mic" || was === "mic" ? (
-          <div key="mic" className="hq-mic" data-out={foot === "mic" ? undefined : ""} inert={foot !== "mic" || undefined}>
-            <RecordKey keyRef={p.mic.key} stops={p.mic.stops} state={key.current} kind={p.mic.kind} over={p.mic.over} onRecord={p.mic.onRecord} onStop={p.mic.onStop} />
-            {key.current === "live" ? <UnderKey name="over" onClick={p.mic.onOver}>Start over</UnderKey> : <UnderKey />}
-          </div>
-        ) : null}
-        {/* whose words the question is in, and which of the two it is: there for as long as the question is, and out of the way of it */}
-        {p.question && p.whose ? <p className="hq-whose hq-last-line">{p.whose}</p> : null}
+      {/* and the front of it */}
+      <div className="hq-foot" data-ledge="" data-foot={foot} data-theirs={theirs}>
+        {at === "live" ? <p className="clock hq-clock" data-clock="" data-on="" data-late={p.late ? "" : undefined} role="timer">{clock(p.seconds)}</p> : null}
+        {at === "hopped" && side ? <div ref={leaves} className="hq-says"><Bubble told say={takesOther(side).replace("m ", "m\n")} tail={theirs === "left" ? "right" : "left"} from={still() ? 0 : SAYS_MS} onTalk={setTalking} /></div> : null}
+        {big ? null : <div className="hq-line" data-rides="">
+          {at === "again" && p.last ? <Last key={p.last.url} {...p.last} /> : <Line ref={p.row} bars={p.voice ?? NOTHING} to={p.stands ?? 0} live={at === "live"} height="100%" label={at === "thinks" ? "What you said" : undefined} />}
+        </div>}
+        <div className="hq-keys">
+          {big || was === "pair" ? <div className="hq-pair" data-out={big ? undefined : ""} data-comes={big && before === "mic" ? "" : undefined} {...watched(p.him)}><Pair tall label="Your side" a="For" b="Against" chosen={side === null ? null : side === "for" ? "a" : "b"} onChoose={(which) => p.onSide(which === "a" ? "for" : "against")} gone={!big} /></div> : null}
+          {foot === "mic" || was === "mic" ? (
+            <div key="mic" className="hq-mic" data-rides="" data-no={at === "thinks" ? "" : undefined} data-out={foot === "mic" ? undefined : ""} inert={foot !== "mic" || undefined}>
+              {/* while he reads it is not their turn, and it is down; it comes up with his first word, and does not wait for his last */}
+              <RecordKey keyRef={p.mic.key} stops={p.mic.stops} state={at === "thinks" ? "off" : p.mic.state} kind={p.mic.kind} over={at === "thinks" ? "" : p.mic.over} onRecord={p.mic.onRecord} onStop={p.mic.onStop} />
+              {p.mic.state === "live" ? <UnderKey name="over" onClick={p.mic.onOver}>Start over</UnderKey> : <UnderKey />}
+            </div>
+          ) : null}
+          {/* whose words the question is in, and which of the two it is: there for as long as the question is, and out of the way of it */}
+          {p.question && p.whose ? <p className="hq-whose hq-last-line">{p.whose}</p> : null}
+        </div>
       </div>
     </>
   );
@@ -189,7 +216,7 @@ function useLast<T>(now: T, ms: number): [T | null, T | null] {
 /* -------------------------------------------------------------- the claim, big */
 const LEADING = 1.1;
 /** its box is as wide as the page less the key beside it, and as tall as `.hq-claim` */
-const boxOf = ({ w, tall }: Paper) => ({ w: w - 64, h: Math.min(190, tall * 0.224), most: 56, least: 26, leading: LEADING, tidy: 0.95 });
+const boxOf = ({ w, tall }: Paper) => ({ w: w - 68, h: Math.min(190, tall * 0.224), most: 56, least: 26, leading: LEADING, tidy: 0.95 });
 /** A claim as big as its box will hold it, and the key that rolls to another. What stands under it goes with it: no claim is as tall as another. */
 function Claim({ claim, onClaim, taken, him, paper }: { claim: HostilePrompt; onClaim: (claim: HostilePrompt) => void; /** they have chosen, so this is the one */ taken: boolean; him: RefObject<DemosHandle | null>; paper: Paper | null }) {
   const box = useRef<HTMLDivElement>(null);
@@ -235,41 +262,9 @@ function Question({ say, from, said, under, paper, onTalk }: { say: string; from
   );
 }
 
-/* ------------------------------------------------------------------------ him */
-/** the places on the line that are under his feet: at the right end of it, in the middle, and at the end of a player's, which begins after its key */
-const UNDER = { live: [36, 42], thinks: [19, 28], again: [32, 40] } as const;
-type Lifts = keyof typeof UNDER;
-
-/** Him, wherever he is. On the line he stands on it: what stands up under his feet lifts him. */
-function Him({ at, pose, talking, him, bare, row, lifts, bars }: { at: string; pose: DemosPose; talking: boolean; him: Ref<DemosHandle>; bare?: boolean; row: RefObject<HTMLDivElement | null>; lifts: Lifts | null; /** the line, where the mic is not writing it */ bars?: readonly number[] }) {
-  const body = useRef<HTMLSpanElement>(null);
-  useLayoutEffect(() => {
-    const el = body.current;
-    if (!el) return;
-    const look = () => {
-      let most = 0;
-      if (lifts) for (let i = UNDER[lifts][0]; i <= UNDER[lifts][1]; i++) {
-        const bar = lifts === "live" ? (row.current?.children[i] as HTMLElement | undefined) : undefined;
-        most = Math.max(most, bar?.dataset.up !== undefined ? Number(bar.style.getPropertyValue("--h")) || 0 : bars?.[i] ?? 0);
-      }
-      el.style.setProperty("--lift", most.toFixed(3));
-    };
-    look();
-    if (lifts !== "live") return;
-    /* the mic writes the line straight to the page, so it is read from there */
-    const id = window.setInterval(look, 90);
-    return () => window.clearInterval(id);
-  }, [lifts, row, bars]);
-  return (
-    <Goes at={at} className="hq-him" how={(el, from, was) => (at === "lean" ? lean : was === "lean" && at.startsWith("hopped") ? hop : walk)(el, from)}>
-      <span ref={body} className="hq-body"><Demos ref={him} pose={pose} size="100%" talking={talking} bare={bare} /></span>
-    </Goes>
-  );
-}
-
 /** What they said, when it was not enough: all there is of it, to hear. */
 function Last({ url, seconds, bars }: { url: string; seconds: number; bars: readonly number[] }) {
   const sound = useRecording(url, seconds);
-  return <div className="hq-last rise"><Player sound={sound} name="what you said" bars={bars} /></div>;
+  return <div className="hq-last rise" data-plays=""><Player sound={sound} name="what you said" bars={bars} /></div>;
 }
 export { SLOTS };

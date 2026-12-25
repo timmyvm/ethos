@@ -96,7 +96,8 @@ export function Reading({ title: called, levels, seconds, from = null, boss = fa
       <Wait
         title={title}
         says={failing
-          ? nextAt === null ? `${lad.status >= 500 ? MY_END : NOT_THROUGH} Trying again` : <>{lad.status >= 500 ? MY_END : NOT_THROUGH} Trying again in <span className="figures-fixed" role="timer">{Math.max(1, Math.ceil((nextAt - Math.max(now, Date.now())) / 1000))}</span>. <button type="button" data-send-now="" className="text-link" onClick={() => ladder.skip()}>Try now</button></>
+          /* whose trouble it is stands by itself, in ink: it is the line they need */
+          ? <><b className="block font-semibold text-ink">{lad.status >= 500 ? MY_END : NOT_THROUGH}</b>{" "}{nextAt === null ? "Trying again" : <>Trying again in <span className="figures-fixed" role="timer">{Math.max(1, Math.ceil((nextAt - Math.max(now, Date.now())) / 1000))}</span>. <button type="button" data-send-now="" className="text-link" onClick={() => ladder.skip()}>Try now</button></>}</>
           : goes && (at - last) % 2 === 1 ? GO_ANYWAY : doing}
         aloud={failing ? undefined : goes ? `${doing}. ${GO_ANYWAY}` : doing}
         words={words}

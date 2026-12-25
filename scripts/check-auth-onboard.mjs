@@ -219,6 +219,7 @@ async function signInOn(page, route) {
   await whole(page);
   await (await byEmail(page)).fill(EMAIL);
   await page.locator("#password").fill(PASSWORD);
+  await sleep(420); /* a key that has only just come up takes no press for a third of a second (components/press/second-tap.ts) */
   await page.locator('form button[type="submit"]').click();
 }
 
@@ -409,6 +410,7 @@ if (run("two-accounts")) {
   await page.waitForURL(/\/signin/, { timeout: 60000 }).catch(() => {});
   await (await byEmail(page)).fill(C.user.email);
   await page.locator("#password").fill(PASSWORD);
+  await sleep(420); /* a key that has only just come up takes no press for a third of a second (components/press/second-tap.ts) */
   await page.locator('form button[type="submit"]').click();
   await page.waitForURL((u) => new URL(u).pathname === "/", { timeout: 60000 }).catch(() => {});
   await sleep(1200);

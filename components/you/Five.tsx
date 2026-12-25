@@ -15,7 +15,7 @@ import { withFrom } from "@/lib/back-from";
 import type { RepRow } from "@/lib/client-data";
 import { BAND_WORD, type Band } from "@/lib/dimension-rows";
 import { doneIn } from "@/lib/lesson-view";
-import { skillOf, type Life } from "@/lib/life";
+import { isWhole, skillOf, type Life } from "@/lib/life";
 import { WHAT_IT_IS } from "@/lib/numbers";
 import { PLACE_FROM } from "@/lib/trait-readings";
 import { FIVE, JUDGED, LINE_BARS, ROW_BARS, WORTH, isCounted, placed, placesOf, practiseHref, practiseLabel, skillLine, skillName, skillRows, type SkillKey, type SkillLine, type SkillRow } from "@/lib/trait-sheet";
@@ -79,13 +79,13 @@ export function Five({ you, onSale, onOpen, onLessons, onPremium }: { you: You; 
   );
 }
 
-/** All fifteen lessons, behind one row that is always in the same place: it was one row on Today, on some days. Its picture is the lesson they are on, as it is in the sheet it opens (components/lessons/LessonsSheet.tsx), and at its end is how many are done. */
+/** All fifteen lessons, behind one row that is always in the same place: it was one row on Today, on some days. Its picture is the lesson they are on, as it is in the sheet it opens (components/lessons/LessonsSheet.tsx), or a gold record for as long as all fifteen are done, and at its end is how many are. */
 function Lessons({ life, onOpen }: { /** null is not read yet, and then there is nothing to open */ life: Life | null; onOpen: () => void }) {
-  const next = life?.next.lesson;
+  const next = life?.next.lesson, whole = !!life && isWhole(life);
   const done = life ? LESSONS.filter((l) => doneIn(life, l).length === l.practices.length).length : 0;
   return (
     <button type="button" className="go-row you-lessons" aria-haspopup="dialog" data-look="you-lessons" aria-disabled={life ? undefined : true} data-no={life ? undefined : ""} onClick={onOpen}>
-      <span className="you-lessons-disc" aria-hidden="true" style={next ? ({ "--cut": `var(--dot-${skillOf(next.trait).hue})` } as CSSProperties) : undefined}><Mini size={44} rings={3} next={!!next} lit={(n) => !!life && !!next && life.practices[next.id].includes(n + 1)} /></span>
+      <span className="you-lessons-disc" aria-hidden="true" style={next ? ({ "--cut": whole ? "var(--gold)" : `var(--dot-${skillOf(next.trait).hue})` } as CSSProperties) : undefined}><Mini size={44} rings={3} next={!!next && !whole} lit={(n) => whole || (!!next && life!.practices[next.id].includes(n + 1))} /></span>
       <span className="min-w-0 flex-1" data-why={life ? undefined : ""}>Lessons</span>
       <span className="aside">{life ? (done ? `${done} of ${LESSONS.length}` : LESSONS.length) : <Skeleton type="" lines={[48]} />}</span>
       <Chevron className="flex-none" />
@@ -93,7 +93,7 @@ function Lessons({ life, onOpen }: { /** null is not read yet, and then there is
   );
 }
 
-const Bars = ({ bars, up, hue }: { bars: readonly number[]; up: boolean; hue: SkillRow["hue"] }) => <span className="skill-bars"><Line stands bars={bars} to={up ? bars.length : 0} slots={ROW_BARS} height={26} dot="min(4px, 5cqw)" tone={toneOf(hue)} /></span>;
+const Bars = ({ bars, up, hue }: { bars: readonly number[]; up: boolean; hue: SkillRow["hue"] }) => <span className="skill-bars"><Line stands bars={bars} to={up ? bars.length : 0} slots={ROW_BARS} height={26} dot="clamp(2px, 4cqw, 5px)" tone={toneOf(hue)} /></span>;
 /** Its name, its line and how that went on one line, and under all three what it is. */
 const Said = ({ skill, bars, went }: { skill: SkillKey; bars: ReactNode; went: ReactNode }) => <span className="skill-words"><span>{skillName(skill)}</span>{bars}{went}<small>{WHAT_IT_IS[skill]}</small></span>;
 
@@ -140,7 +140,7 @@ export function SkillSheet({ skill, you, onClose }: { skill: SkillKey; you: You;
       <p className="text-lead text-balance">{row.says ?? `${WHAT_IT_IS[skill]}.`}</p>
       {row.band || row.better ? <p className="skill-went">{row.band ? <Went band={row.band} /> : null}{row.better ? <span data-good="">{row.better}</span> : null}</p> : null}
       {line || (you.ways === null && rows.length > 1) ? <Climbed row={row} line={line} /> : null}
-      {where ? <div className="mt-6"><p className="text-row">{where}</p><p className="text-caption text-ink-2">{PLACE_FROM}</p></div> : null}
+      {where ? <div className="mt-6"><p className="text-row text-balance">{where}</p><p className="text-caption text-ink-2">{PLACE_FROM}</p></div> : null}
       <p className={`${where ? "mt-4" : "mt-6"} text-body text-pretty`}>{WORTH[skill]}</p>
       {/* the same thing said both ways (app/practice/[trait]) */}
       {isCounted(skill) ? <div className="mt-2"><LinkRow href={withFrom(`/practice/${skill}`, "you")} label="Hear the difference" look="skill-door" /></div> : null}
@@ -175,7 +175,7 @@ function Climbed({ row, line }: { row: SkillRow; line: SkillLine | null }) {
   const tall = Math.max(0.25, ...(line?.bars ?? row.bars));
   return (
     <div className="mt-6">
-      <Line stands bars={line?.bars.map((b) => b / tall) ?? []} to={line ? to : 0} height={Math.round(TALL * tall)} slots={places} dot={places < LINE_BARS ? 8 : 5} tone={toneOf(row.hue)} label={line ? `${line.whole ? "Every recording" : `Your last ${n}`}, from ${line.first} to ${line.last}. Taller is better` : undefined} />
+      <Line stands bars={line?.bars.map((b) => b / tall) ?? []} to={line ? to : 0} height={Math.round(TALL * tall)} slots={places} dot={places < LINE_BARS ? "min(8px, 2.2vw)" : "min(5px, 1.2vw)"} tone={toneOf(row.hue)} label={line ? `${line.whole ? "Every recording" : `Your last ${n}`}, from ${line.first} to ${line.last}. Taller is better` : undefined} />
       <p className="skill-ends" aria-hidden="true" style={{ "--last": n - 1, "--slots": places - 1 } as CSSProperties}>{line ? line.when.map((w, i) => <span key={i}>{w}</span>) : "\u00a0"}</p>
     </div>
   );

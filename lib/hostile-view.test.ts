@@ -35,12 +35,66 @@ import {
   turnPlace,
   turnSeconds,
   turnedAway,
+  lampIn,
+  swings,
+  SWING_MS,
   whereSaid,
 } from "./hostile-view";
 
 const PAGE = { href: "/games", label: "Games" };
 const NOW = new Date("2026-12-23T09:00:00");
 const clock = (d: Date) => `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`;
+
+/* The room it is played in (components/hostile/Room.tsx): whose turn it is, is where the light is. */
+describe("the lamp", () => {
+  /* the phones there are, a computer's column, and an old phone with its text turned up, which the page is as wide as (`w`) and as tall (`h`); and how far down the row with the cross begins */
+  const PAGES = [[393, 852, 67], [430, 932, 67], [375, 667, 28], [320, 568, 28], [278, 494, 8], [560, 800, 32]] as const;
+  it.each(PAGES)("hangs beside the cross and over the words, at either end and in the middle, on a page %i by %i", (w, h, bar) => {
+    const l = lampIn({ w, h, bar, ledge: Math.round(h * 0.57) });
+    /* the cross is 22 wide and 16 in, and no lamp is on it */
+    expect(w / 2 + l.x.left - l.shade.half).toBeGreaterThan(16 + 22);
+    expect(l.x.middle).toBe(0);
+    expect(l.x.right).toBe(-l.x.left);
+    expect(w / 2 + l.x.right + l.shade.half).toBeLessThan(w);
+    /* its rim and its bulb are over where the words begin */
+    expect(l.shade.rim + 13 * (l.shade.half / 52)).toBeLessThanOrEqual(bar + 44 + 1);
+    expect(l.shade.top).toBeGreaterThan(0);
+  });
+  it.each(PAGES)("lights their end of the ledge, and leaves the other end of it in the dark, on a page %i by %i", (w, h, bar) => {
+    const l = lampIn({ w, h, bar, ledge: Math.round(h * 0.57) });
+    expect(w / 2 + l.x.left - l.foot).toBeLessThan(0);
+    expect(w / 2 + l.x.left + l.foot).toBeGreaterThan(w * 0.55);
+    expect(w / 2 + l.x.left + l.foot).toBeLessThan(w);
+  });
+  it("opens as far on every page of a phone, however low the ledge is, so nothing about it jumps when that comes up", () => {
+    const at = (ledge: number) => lampIn({ w: 393, h: 852, bar: 67, ledge });
+    expect(at(485).wedge).toBe(at(686).wedge);
+    expect(at(686).foot).toBeGreaterThan(at(485).foot);
+  });
+  it("goes over in a swing and a half, from where it was to where it is, and hangs still", () => {
+    for (const dx of [86, -86, 173, 61]) {
+      const all = swings(dx), turns = all.map((f) => f.turn);
+      expect(all[0].x).toBe(dx);
+      expect(all[0].turn).toBeCloseTo(0);
+      expect(all.at(-1)).toEqual({ x: 0, turn: 0 });
+      /* left behind, past it, and back: twice through hanging straight on the way */
+      const signs = turns.filter((t) => Math.abs(t) > 0.05).map(Math.sign);
+      expect(signs.filter((s, i) => i && s !== signs[i - 1])).toHaveLength(2);
+      expect(signs[0]).toBe(-Math.sign(dx));
+      expect(Math.max(...turns.map(Math.abs))).toBeLessThan(15);
+      expect(SWING_MS).toBe(700);
+    }
+  });
+  it("goes on from where it hangs when it is sent somewhere else half way", () => {
+    expect(swings(40, 6)[0]).toEqual({ x: 40, turn: 6 });
+  });
+  it("is on whoever has to answer: on him while he waits for a side, reads and asks, on them from then on, and out where something did not reach him", () => {
+    const page = readFileSync("app/hostile/page.tsx", "utf8");
+    expect(page).toContain('page === "floor" ? { at: at === "lean" || at === "thinks" || at === "asks" ? "middle" : endOf(side), on: true } : page === "kept" ? { at: "right", on: false } : page === "offline" || page === "spent" ? { at: "middle", on: false } : null');
+    /* he does not have to be let finish: a press on the microphone sends it over */
+    expect(page).toMatch(/const press = \(\) => \{[\s\S]{0,160}setAsks\(false\);/);
+  });
+});
 
 describe("the sides", () => {
   it("he takes the one that is left, and says so and nothing more", () => {
@@ -67,10 +121,7 @@ describe("over the key", () => {
   it("is nothing, unless the phone is asking for its mic or an answer will have to wait", () => {
     expect(overKey({ waiting: false, online: true })).toEqual({ text: "" });
     expect(overKey({ waiting: true, online: false }).kind).toBe("wait");
-    const offline = (sends: boolean) => overKey({ waiting: false, online: false, sends }).text.replace(/\u00a0/g, " ");
-    expect(offline(true)).toBe("You’re offline. It sends itself when you’re online");
-    /* without their yes to the two services nothing sends itself, and here it is kept nowhere else */
-    expect(offline(false)).toBe("You’re offline. It stays on this screen");
+    expect(overKey({ waiting: false, online: false }).text.replace(/\u00a0/g, " ")).toBe("You’re offline. It sends itself when you’re online");
   });
 });
 
@@ -124,6 +175,8 @@ describe("a round that comes to nothing", () => {
 
   it("one turned away is said to be lost there and then, and goes only if a round opens while they look at it", () => {
     expect(turnedAway("tomorrow at 3:32 am")).toBe("I can’t hear this one until tomorrow at 3:32 am, and it isn’t kept.");
+    /* later the same day: it said "until at 9:00 pm" */
+    expect(turnedAway("at\u00a09:00\u00a0pm")).toBe("I can’t hear this one until 9:00\u00a0pm, and it isn’t kept.");
     const page = readFileSync("app/hostile/page.tsx", "utf8");
     expect(page).toMatch(/setAway\(rec\)/);
     expect(page).toMatch(/if \(away && !spent\) goes\.current\(\);/);

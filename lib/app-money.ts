@@ -99,9 +99,10 @@ export function carriesStore(w: unknown = typeof window === "undefined" ? null :
 /**
  * Whether anything is for sale here at all, and it is what every door to Premium asks before it is
  * drawn. False is a browser while Checkout is shut, and an app that sells nothing: there what is
- * locked says when it is free, or "Not open yet", flat and grey, and no violet, no price and no word
- * Premium is on a page but Settings, Plan. It is about doors, and never about what somebody has:
- * a subscriber sees their own plan whatever this says.
+ * locked says when it opens, or that it is kept safe, flat and grey, and no violet, no price and no
+ * word Premium is on any page. Settings, Plan says what the free plan gives and nothing else
+ * (components/premium/FreeSheet.tsx). It is about doors, and never about what somebody has: a
+ * subscriber sees their own plan whatever this says.
  *
  * `flag` is this build's own unless a test passes one. A component asks `useOnSale`
  * (lib/use-on-sale.ts), which knows the app from a browser without the two hydrating apart.

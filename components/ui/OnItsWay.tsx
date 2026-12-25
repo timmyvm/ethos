@@ -10,14 +10,15 @@ import { useSecondTap } from "@/components/press/second-tap";
  * long as it is there, so it stands first on it, in one flat box: what it is, what will happen to it,
  * and at the most one small thing at the right.
  *
- *   <OnItsWay title="Your 0:41 is waiting" line="It sends itself when you’re online." onPress={open}
+ *   <OnItsWay title="Your 0:41 is safe" line="It sends itself, or you can send it now." onPress={open}
  *     right={<Key size="s" onClick={send}>Send it</Key>} />
  *   <OnItsWay title="Your payment’s in" line="Premium turns on by itself, usually within a minute." right="dots" />
  *   <OnItsWay title="Open the link we sent to" line={<>new@example.com <button className="text-link">Send it again</button></>} />
  *
  * With `onPress` the whole box is pressed and goes down like a row; what is on it that is pressed for
  * itself (`right`, underlined words in the line) still is. Without it the box is only read. The box is
- * 88 tall and grows with what is in it, never the other way about.
+ * 88 tall and grows with what is in it, never the other way about. Where there is not the width for
+ * both, the small thing goes under the words.
  */
 export function OnItsWay({ title, line, right, onPress, opens, className = "", look }: {
   title: ReactNode;

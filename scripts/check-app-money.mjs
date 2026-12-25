@@ -439,9 +439,11 @@ if (want("code")) {
     ok("web, a code that works: the page behind was never loaded again", loads.length === 0, `${loads.length} loads`);
     await it.go("/settings/plan");
     ok("web, a code that works: and their plan is his line for it", await until(page, "main", YAY), await read(page, "main"));
-    await it.go("/you");
-    await it.go("/settings/help");
-    await sleep(900);
+    /* from Settings, which has read whose they are, as everybody comes to it */
+    await it.go("/settings");
+    await press(page, 'main a[href="/settings/help"]');
+    await page.waitForFunction(() => location.pathname === "/settings/help", null, { timeout: 10000 * SLOW }).catch(() => {});
+    await sleep(1200);
     ok("web, a code that works: nobody who has it is asked for one", !(await has(page, here("premium-code-door"))));
   });
 
@@ -685,7 +687,7 @@ if (want("settings")) {
     await sleep(700);
     if (!line) {
       await press(page, at("paywall-done"));
-      ok(`app, Restore purchases, ${name}: and then their plan`, await page.waitForFunction(() => location.pathname === "/settings/plan", null, { timeout: 8000 * SLOW }).then(() => true, () => false));
+      ok(`app, Restore purchases, ${name}: and then their plan, on its page`, (await until(page, "main", "Apple bills it.", 8000)) && (await page.evaluate(() => location.pathname)) === "/settings/plan", await page.evaluate(() => location.href));
       return;
     }
     const under = await page.evaluate(([line, key]) => { const it = document.querySelector(line), foot = document.querySelector(key); return it && foot ? it.getBoundingClientRect().bottom - foot.getBoundingClientRect().top : 0; }, [said, `${FREE} [data-look="premium-door"]`]);

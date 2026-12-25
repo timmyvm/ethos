@@ -148,7 +148,8 @@ async function record(page, ms = 2200, before = async () => {}) {
 }
 /** The one key at the foot. A key that has only just come up takes no press (components/press/Key.tsx), so a finger waits for it. */
 const press = async (page) => { await sleep(700); await page.click(TAP); };
-const tapOf = async (page) => ({ down: (await page.locator(TAP).getAttribute("aria-disabled")) === "true", words: straight(await page.locator(TAP).innerText()) });
+/** The one key, or what is news where there is nothing to press (components/ui/OnItsWay.tsx `News`). */
+const tapOf = async (page) => ({ down: (await page.locator(TAP).getAttribute("aria-disabled")) === "true", key: await page.locator(TAP).evaluate((e) => e.matches("a, button")), words: straight(await page.locator(TAP).innerText()) });
 const heard = (page) => page.evaluate(() => ({ focus: `${document.activeElement?.tagName}:${(document.activeElement?.textContent ?? "").trim()}`, said: document.querySelector("[data-hostile-said]")?.textContent ?? "" })).then((h) => ({ focus: straight(h.focus), said: straight(h.said) }));
 const asked = (page, n) => page.waitForFunction((q) => (document.querySelector("main h1")?.textContent ?? "").replace(/[‘’]/g, "'").includes(q), QUESTIONS[n].question, { timeout: 15000 }).then(() => true, () => false);
 const of = (posts, phase) => posts.filter((p) => p.phase === phase);
@@ -170,7 +171,9 @@ if (want("hostile-offline")) {
   ok(`${what}: never the network's words`, !RAW.test(text), (text.match(RAW) ?? [""])[0]);
   ok(`${what}: it is still here to play`, (await page.locator("main [data-player] .play-key").count()) === 1);
   let tap = await tapOf(page);
-  ok(`${what}: the key is down and says it waits for a signal`, tap.down && tap.words === "Waiting for a signal", JSON.stringify(tap));
+  ok(`${what}: it says that it waits for a signal, and there is no key for that`, !tap.key && tap.words === "Waiting for a signal", JSON.stringify(tap));
+  /* it is still the room it was made in, and the lamp is out */
+  ok(`${what}: the lamp is out`, (await page.locator('main[data-room="hostile"] .hq-lamp').count()) > 0 && (await page.locator("main .hq-lamp[data-on]").count()) === 0);
   const a11y = await heard(page);
   ok(`${what}: the focus on what happened, and it is said in the live region`, /^H1:Your 0:0\d isn't sent yet$/.test(a11y.focus) && /^Your 0:0\d isn't sent yet\. It's only on this screen/.test(a11y.said), JSON.stringify(a11y));
   ok(`${what}: offline, nobody is offered by email for what is the phone's`, (await page.locator('main a[href^="mailto:"]').count()) === 0);
@@ -264,7 +267,7 @@ if (want("hostile-capped")) {
   await record(page);
   await page.waitForSelector("main [data-no-round='away']", { timeout: 30000 }).catch(() => {});
   const text = await mainText(page);
-  ok(`${what}: it says until when, and that it is not kept`, /I can't hear this one until (tomorrow )?at \d+:\d\d [ap]m, and it isn't kept\./.test(text), text.slice(0, 200));
+  ok(`${what}: it says until when, and that it is not kept`, /I can't hear this one until (tomorrow at )?\d+:\d\d [ap]m, and it isn't kept\./.test(text), text.slice(0, 200));
   ok(`${what}: what they said is still here, and it plays`, (await page.locator("main [data-player] .play-key").count()) === 1);
   ok(`${what}: there is no microphone that cannot be pressed`, (await page.locator("main button[data-record]").count()) === 0);
   ok(`${what}: nobody is asked to keep a screen open`, !/keep this screen open/i.test(text));

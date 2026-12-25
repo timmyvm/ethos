@@ -23,7 +23,7 @@
  *   ums       the key beside today's recording plays every um in it, and the row still opens it
  *   spent     with today's scores had, the row says talk anyway and goes to the microphone
  *   lit       the first they see of a day the orange goes round it, once, and it can be pressed
- *   signs     a guest who has had their one: the record says "Sign it", and does it
+ *   signs     a guest who has had their one: the record says "Sign up", and does it
  *   lessons   the row opens them; so do /lessons and /path; Escape gives the keyboard back
  *             what it had
  *   gold      what is behind the record opens the shelf, and one of them pressed turns over
@@ -325,7 +325,7 @@ const CHECKS = {
     const guest = { ...session, user: { ...session.user, is_anonymous: true } };
     await on({ life: 1, spoke: "today", phone: { set: { ...LATER, "sb-supabase-auth-token": JSON.stringify(guest), "sb-supabase.local-auth-token": JSON.stringify(guest) } }, routes: { "http://supabase.local/auth/v1/user*": refuse(200, guest.user) } }, async (page) => {
       const said = await page.locator(".today-ask").innerText();
-      ok("the record says what it does", (await page.locator(".rc-label").innerText()).trim() === "Sign it" && /^Put your name on it\s+The next one needs an account\./.test(said), said);
+      ok("the record says what it does", (await page.locator(".rc-label").innerText()).trim() === "Sign up" && /^Put your name on it\s+The next one needs an account\./.test(said), said);
       ok("and nothing else is asked of them", (await page.locator(ROW).count()) === 0 && (await page.locator(SWAP).count()) === 0);
       await page.locator(DISC).click(); await page.waitForURL((u) => u.pathname === "/welcome/name", { timeout: 60000 });
       ok("pressing it opens the page that asks for a name, and that one comes back here", new URL(page.url()).searchParams.get("next") === "/", page.url());

@@ -6,6 +6,7 @@ import { SheetPage } from "@/components/ui/SheetPage";
 import { LESSONS } from "@/content/lessons";
 import { FREE_DAYS, SEE_PREMIUM } from "@/lib/allowance-copy";
 import { carriesStore, premiumOffered } from "@/lib/app-money";
+import { forgetProfile } from "@/lib/held";
 import { DAILY_GRANT } from "@/lib/metering";
 import { restorePlan } from "@/lib/native-store";
 import { restoreSays } from "@/lib/paywall-v2-copy";
@@ -43,7 +44,11 @@ export function FreeSheet({ onClose, onSell, onIn }: { onClose: () => void; /** 
     setRestored(null);
     const out = await restorePlan();
     setRestoring(false);
-    if (out.status === "on") return onIn();
+    if (out.status === "on") {
+      /* what this visit has read of them says that they have none */
+      forgetProfile();
+      return onIn();
+    }
     setRestored(restoreSays(out));
   }
   return (

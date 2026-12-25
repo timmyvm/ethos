@@ -157,7 +157,7 @@ describe("what stands over the topic", () => {
     expect(againLabel("The best thing you own under $50", "opinion")).toBe("One more, a minute about: The best thing you own under $50");
     expect(againLabel("Explain what makes a good friend", "explain")).toBe("One more, a minute: Explain what makes a good friend");
     /* it begins with the word that is on it, for somebody who presses by voice */
-    expect(signLabel()).toMatch(/^Sign it/);
+    expect(signLabel()).toMatch(/^Sign up/);
   });
 });
 

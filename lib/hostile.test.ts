@@ -259,8 +259,10 @@ describe("Hostile's own page", () => {
     expect(page).toMatch(/const spent = premium !== true && \(turnedDown \|\| \(premium === false && allowance\?\.left === 0\)\);/);
   });
 
-  it("has no microphone on it that cannot be pressed: with no rounds or no signal it is another page", () => {
-    expect(floor).not.toMatch(/state="off"|"off"/);
+  /* It keeps its place for the whole of a round, so it is down for as long as he reads what they said, and up from his first word. There is no other time it is on the page and cannot be pressed. */
+  it("has a microphone that is down while he reads and at no other time: with no rounds or no signal it is another page", () => {
+    expect(floor.match(/"off"/g)).toHaveLength(1);
+    expect(floor).toContain('state={at === "thinks" ? "off" : p.mic.state}');
     expect(page).toMatch(/const shut = !\(phase === "floor" \|\| refused\) \|\| turn > 0 \|\| hot \? null : spent \? "spent" : !online && prompt \? "offline" : null;/);
     expect(shut).not.toMatch(/RecordKey/);
   });

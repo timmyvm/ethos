@@ -6,8 +6,8 @@ import { Demos } from "@/components/demos/Demos";
 import { Flow, FlowBar } from "@/components/press/Flow";
 import { useKeyboardUp } from "@/lib/keyboard-up";
 
-/** How wide he is, standing on a page's key: 326 from his ears to his feet, or as much of that as there is room for with 16 over him. */
-export const HIS = "min(318px, 88cqw, (100cqh - 16px) * 0.977)";
+/** How wide he is, standing on a page's key: 326 from his ears to his feet, or as much of that as there is room for with 16 over him. On a computer he stands beside it, and is 420 (app/globals.css, the door). */
+export const HIS = "min(var(--his, 318px), 88cqw, (100cqh - 16px) * 0.977)";
 
 /** What the last of these pages was called. */
 let lastTitle: string | null = null;
@@ -66,7 +66,7 @@ export function AuthPage({ title, line, onBack, children, foot, stands, by, busy
   return (
     /* always a form, so that a page with something to type in is the same page going on, and whoever stands on its key is the same one */
     <form onSubmit={onSubmit ?? stop} onAnimationStart={onAnimationStart} noValidate>
-    <Flow data-wide="" data-look="auth" data-typing={keys ? "" : undefined} aria-busy={busy || undefined} style={keys ? { height: `calc(100dvh - ${keys}px)` } : undefined}>
+    <Flow data-wide="" data-halves="" data-look="auth" data-typing={keys ? "" : undefined} aria-busy={busy || undefined} style={keys ? { height: `calc(100dvh - ${keys}px)` } : undefined}>
       <FlowBar onBack={onBack} />
       <div className="auth-words">
         <h1 ref={heading} tabIndex={-1} className="under outline-none!">{title}</h1>

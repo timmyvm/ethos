@@ -20,6 +20,7 @@
  */
 import { mkdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { UNASKED } from "./look-fixtures.mjs";
 import { BASE, LAUNCH, open, phone, playwright, sheet, sleep, wake } from "./phone.mjs";
 
 const argv = process.argv.slice(2);
@@ -83,6 +84,8 @@ const SCENES = {
   "crash": { at: "/games", before: breaks("**/_next/static/chunks/app/games/page*.js"), raw: true, there: "text=That one’s on me" },
   /* the tabs, which are round every screen and inside none */
   "crash-all": { at: "/games", before: breaks("**/_next/static/chunks/app/layout*.js", '"Sections"'), raw: true, there: "text=That one’s on me" },
+  /* nothing broke: the signal went as the screen was opened, and its code is not here */
+  "crash-offline": { at: "/", raw: true, before: async (context) => { await context.addInitScript(() => { window.__off = false; Object.defineProperty(navigator, "onLine", { get: () => !window.__off }); }); await context.route((u) => /app\/rep\/(page|layout)|app_rep_/.test(u.pathname), (r) => r.abort()); }, go: async (page) => { const deck = page.locator("main button.rc-disc"); await deck.waitFor({ timeout: 30_000 }); await sleep(1500); await page.evaluate(() => { window.__off = true; window.dispatchEvent(new Event("offline")); }); await deck.click({ noWaitAfter: true }); await page.locator("h1:has-text('needs a signal')").waitFor({ timeout: 20_000 }); await sleep(700); } },
   /* pressed, and the page has not come */
   "slow": { at: "/you", before: (context) => context.route((u) => u.searchParams.has("_rsc"), () => {}), go: async (page) => { const row = page.locator("main a.go-row[href='/shop']").first(); await row.scrollIntoViewIfNeeded(); await sleep(500); await row.click({ noWaitAfter: true }); await sleep(1400); } },
   /* a phone that has opened it before, with no network: a place it has kept, and one it has not */
@@ -91,6 +94,7 @@ const SCENES = {
   "no-network-today": { at: "/", worker: true, go: (page, context) => away(page, context, "/") },
   /* the same two without a worker, so on any server: the page that says which one it was, and the strip over the tabs where nothing on the page says it (components/OfflineNote.tsx) */
   "needs-a-signal": { at: "/offline?for=%2Fshop", before: (context) => context.addInitScript(() => Object.defineProperty(navigator, "onLine", { get: () => false })), there: "text=The Shop needs a signal" },
+  "strip-offline-unasked": { at: "/games", set: UNASKED, go: async (page, context) => { await context.setOffline(true); await page.waitForSelector("[data-strip=offline] .toast", { timeout: 9000 }); await sleep(700); } },
   "strip-offline": { at: "/games", go: async (page, context) => { await context.setOffline(true); await page.waitForSelector("[data-strip=offline] .toast", { timeout: 9000 }); await sleep(700); } },
 
   /* the ring, on each kind of thing there is to press */
@@ -143,7 +147,7 @@ let bad = 0;
 for (const theme of THEMES) for (const name of names) {
   const s = SCENES[name], w = s.w ?? W, h = s.h ?? H;
   const file = `${DIR}${name}-${w}x${h}-${theme}.png`, wrong = [];
-  const { context, page, said } = await phone(browser, { w, h, theme, desk: !!s.desk, fresh: !!s.fresh, worker: !!s.worker });
+  const { context, page, said } = await phone(browser, { w, h, theme, desk: !!s.desk, fresh: !!s.fresh, worker: !!s.worker, set: s.set });
   try {
     if (s.html) { await page.emulateMedia({ colorScheme: theme }); await page.setContent(s.html(theme)); await sleep(300); }
     else {
@@ -151,7 +155,7 @@ for (const theme of THEMES) for (const name of names) {
       if (s.raw) await page.goto(`${BASE}${s.at}`, { waitUntil: "domcontentloaded" });
       else if (s.there) await open(page, s.at, said);
       else if (!(await wake(page, s.at, said))) wrong.push("never woke up");
-      if (s.there) await page.locator(s.there).first().waitFor({ timeout: 20_000 });
+      if (s.there) await page.locator(`${s.there} >> visible=true`).first().waitFor({ timeout: 20_000 });
       await sleep(900);
       await s.go?.(page, context);
       await sleep(400);

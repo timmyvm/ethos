@@ -161,13 +161,6 @@ export const art = {
   length: (time: string, dots: number) => <Length time={time} dots={dots} />,
   /** the Log: a record half out of its sleeve, and apart from it (`tab-slides`) */
   sleeve: <S moves><g className="tab-slides"><circle cx="30" cy="24" r="16" fill="#2a2523" stroke="#6a615c" strokeWidth="1.4" /><circle cx="30" cy="24" r="6.5" fill="#ff4d90" /></g><rect x="2" y="6" width="28" height="36" rx="5" fill="#2b66ff" /><path d="M25 6a5 5 0 0 1 5 5v26a5 5 0 0 1-5 5h-2V6z" fill="#1c49c4" /><path d="M8 15h10M8 21h7" stroke="#fff" strokeWidth="3.4" strokeLinecap="round" opacity=".9" /></S>,
-  /* what Premium gives (components/premium/Gives.tsx) */
-  /** every recording scored: the card a judge holds up */
-  paddle: <S><rect x="19.5" y="29" width="9" height="17" rx="4" fill="#c9772a" /><path d="M24.5 34h4v8a4 4 0 0 1-4 4z" fill="#a35c18" /><circle cx="24" cy="18.5" r="17.5" fill="#e83a80" /><path d="M30.6 2.3A17.5 17.5 0 0 1 24 36c-1.3 0-2.5-.1-3.7-.4C28.8 34 35 27 35 18.3c0-6.3-1.6-12.2-4.4-16z" fill="#b92a63" /><circle cx="24" cy="18.5" r="12.8" fill="#fff" /><text x="24" y="25.6" textAnchor="middle" fill="#2a2523" style={{ font: "800 20px var(--font-lexend), system-ui, sans-serif" }}>9</text></S>,
-  /** the four skills the coach judges: a line for each */
-  four: <S>{[[3, 17], [14, 5], [25, 23], [36, 11]].map(([x, y]) => <g key={x}><rect x={x} y={y} width="9" height={45 - y} rx="4.5" fill="#f5600a" /><path d={`M${x + 5.4} ${y + 0.1}A4.5 4.5 0 0 1 ${x + 9} ${y + 4.5}v${36 - y}a4.5 4.5 0 0 1-3.6 4.4z`} fill="#bf4300" /></g>)}</S>,
-  /** your presence on video */
-  camera: <S><path d="M31 20.5 42.6 12.7c1.4-.9 3.2.1 3.2 1.7v19.2c0 1.6-1.8 2.6-3.2 1.7L31 27.5z" fill="#0a7c7d" /><rect x="2" y="9.5" width="32" height="29" rx="7.5" fill="#0ea5a5" /><path d="M25.5 9.5h1a7.5 7.5 0 0 1 7.5 7.5v14a7.5 7.5 0 0 1-7.5 7.5h-1z" fill="#0a7c7d" /><circle cx="16.5" cy="24.5" r="8.6" fill="#fff" /><circle cx="16.5" cy="24.5" r="4.6" fill="#2a2523" /><path d="M7.5 15.5h5" stroke={light} strokeWidth="3.2" strokeLinecap="round" /></S>,
   /** his tail, lying as it does on its own screen: a gold stripe for each of the days in a row, up to five, after what there is room for of his own; and from four weeks a woven band, with the days since. The one at its tip is today's, and until today is spoken it is only its edge. With no `days` it has three, gold or his own. */
   tail: (gold: boolean, today = true, days?: number) => <SmallTail gold={gold} today={today} days={days} />,
   /** gold, with three bars of the line on it. Where it is under 24, or cannot be spent, it is `Coin`'s to draw. */

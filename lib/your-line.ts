@@ -1,5 +1,5 @@
 /**
- * Your line (#532, docs/growth/casinos.md feature 1): the median Ethos
+ * Your line (#532, docs/growth/casinos.md feature 1): the median
  * score of your last seven scored recordings. Timothy, 30 Nov, after the
  * pigeon study: "I want that in my app. I need them to keep pressing."
  *

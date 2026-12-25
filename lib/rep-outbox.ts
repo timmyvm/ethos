@@ -16,7 +16,7 @@
  */
 
 import { markScored } from "./account-gate";
-import { aiConsentHere, askAiConsent, deviceConsentHeaders, isAiConsentRefusal } from "./ai-consent";
+import { AI_CONSENT_STATUS, aiConsentHere, askAiConsent, deviceConsentHeaders, isAiConsentRefusal, waitsForYes } from "./ai-consent";
 import { STREAM_TYPE, readAnalyze, type AnalyzeEvent } from "./analyze-stream";
 import { parseEnvelope } from "./envelope";
 import { forgetRecordings } from "./held";
@@ -490,6 +490,12 @@ export async function sendWithRetry(
     let refreshed = false;
     let consentAsked = false;
     let last: SendOutcome = { ok: false, status: 0, settled: false, data: null };
+    /* "Nothing goes until you agree." So it is asked before the first byte, and not once the whole recording has been up to be turned away: on a poor signal that was a minute of waiting for a question. Behind their back nothing is asked and nothing is sent (lib/outbox-flush.ts), and the server refuses one that comes without. */
+    step({ attempt: 0, sending: true, nextAt: null });
+    if (watched && !(typeof navigator !== "undefined" && navigator.onLine === false) && (await waitsForYes())) {
+      consentAsked = true;
+      if (!(await askAiConsent("recorder"))) return { ok: false, status: AI_CONSENT_STATUS, settled: false, data: { aiConsent: true } };
+    }
     for (let i = 0; i < attempts; i++) {
       onAttempt?.(i);
       step({ attempt: i, sending: true, nextAt: null });

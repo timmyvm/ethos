@@ -128,7 +128,9 @@ function Ringing({ on, busy, failed, prefs, onHour, rings, test }: Shown) {
       </div>
 
       <div className="ring-says">
-        {failed ? <ErrorLine onRetry={failed.retry}>{failed.says}</ErrorLine> : <p role="status">{up ? ringsWords(rings, hour, comes(hour), say) : awake ? "One a day, and only if you haven’t talked." : null}</p>}
+        {/* the room for the longest of them is there from the start, or a key would move out from under a thumb that holds it */}
+        {awake ? <div className="ring-longest" aria-hidden="true">{askHours(prefs).map((h) => <p key={h}><AtTheComma>{ringsWords(rings, h, comes(h), say)}</AtTheComma></p>)}</div> : null}
+        {failed ? <ErrorLine onRetry={failed.retry}>{failed.says}</ErrorLine> : <p role="status">{up ? <AtTheComma>{ringsWords(rings, hour, comes(hour), say)}</AtTheComma> : awake ? <AtTheComma>One a day, and only if you haven’t talked.</AtTheComma> : null}</p>}
       </div>
 
       {up ? <div className="ring-hour" data-woke={woke ? "" : undefined}><HourKeys hours={askHours(prefs)} value={hour} say={say} onOver={setOver} onHour={(h) => { setOver(null); if (h !== prefs.reminderHour) onHour(h); }} onPress={(x, y) => { if (x === null) eyes.current?.look(null); else eyes.current?.look(x, y!); }} /></div> : null}
@@ -217,11 +219,17 @@ function useNotice(hour: number, prefs: Prefs, sharp: boolean): { title: string;
   return kept.current ?? next;
 }
 
+/** Words that go on to a second line at their last comma, wherever there is the room for that: "and only if you haven’t talked" is one thing said, and two words of it by themselves were none. */
+function AtTheComma({ children }: { children: string }) {
+  const at = children.lastIndexOf(", and ");
+  return at < 0 ? children : <>{children.slice(0, at + 1)} <span className="inline-block max-[374px]:inline">{children.slice(at + 2)}</span></>;
+}
+
 /** What will not let one in, and where that is changed. */
 const HOW = {
-  app: { who: "Your phone", how: "Let notifications in, and I can knock.", byHand: "In your phone’s own Settings, open Notifications, then Ethos, and turn them on." },
+  app: { who: "Your phone", how: "Let notifications in, and I can remind you.", byHand: "In your phone’s own Settings, open Notifications, then Ethos, and turn them on." },
   home: { who: "Your phone", how: "In your phone’s own Settings, open Notifications, then Ethos, and turn them on.", byHand: null },
-  browser: { who: "This browser", how: "Allow notifications for this site in the browser’s settings, and I can knock.", byHand: null },
+  browser: { who: "This browser", how: "Allow notifications for this site in the browser’s settings, and I can remind you.", byHand: null },
 } as const;
 
 /**
@@ -243,7 +251,7 @@ function Blocked({ at, look }: { at: keyof typeof HOW; /** asks again what it sa
   return (
     <main className={`${PAGE_CLASS} fills-page`}>
       <ScreenHeader title={no ? "Still blocked" : `${who} is blocking it`} back={BACK} />
-      <p className="mt-1 text-body text-pretty text-ink-2">{byHand ? HOW.app.byHand : how}</p>
+      <p className="mt-1 text-body text-pretty text-ink-2"><AtTheComma>{byHand ? HOW.app.byHand : how}</AtTheComma></p>
       <StandsOn pose="unplugged" no={no}><Key busy={busy} onClick={() => void press()}>{opens ? "Open Settings" : "Look again"}</Key></StandsOn>
     </main>
   );

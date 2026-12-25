@@ -26,7 +26,7 @@ describe("what picking one does", () => {
   });
   /* "Because you've begun it" would not be true: nothing is begun, and theirs is finished. */
   it("never says that they have begun one they have not: where theirs is finished, it says that", () => {
-    expect(workingLine("pause", lifeOf(nine("pause"), { focus: "pause", weakest: ["pace"] }))).toBe("You’ve finished pausing. Pace next.");
+    expect(workingLine("pause", lifeOf(nine("pause"), { focus: "pause", weakest: ["pace"] }))).toBe("You’ve done all 3 lessons on pausing. Pace next.");
   });
   it("promises nothing about recordings it has not read", () => {
     expect(workingLine("repairs", null)).toBe("Restarts first.");

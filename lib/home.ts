@@ -110,7 +110,7 @@ export const signWords = (): { title: string; line: string | null } => ({ title:
 /** What pressing the record does, for somebody who cannot see it. */
 export const talkLabel = (prompt: string, shape: TopicShape, seconds = 60) => (isTask(shape) ? `Talk for ${asLong(seconds)}: ${prompt}` : `Talk for ${asLong(seconds)} about: ${prompt}`);
 export const againLabel = (prompt: string, shape: TopicShape) => (isTask(shape) ? `One more, a minute: ${prompt}` : `One more, a minute about: ${prompt}`);
-export const signLabel = () => "Sign it: put your name on your record";
+export const signLabel = () => "Sign up: put your name on your record";
 
 /* ------------------------------------------------------ the row under the record */
 

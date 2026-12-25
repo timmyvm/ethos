@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { still } from "@/components/press/still";
 import { Strip } from "@/components/ui/Strip";
+import { settleYes } from "@/lib/ai-consent";
 import { newsNow, noNews, onNews, said, sayingOf } from "@/lib/landed";
 import { comingOfAge, flushOutbox as flush } from "@/lib/outbox-flush";
 import { outboxAll, type Landing } from "@/lib/rep-outbox";
@@ -49,6 +50,8 @@ export function OutboxRetry() {
     const later = new Set<ReturnType<typeof setTimeout>>();
     let gone = false;
     const run = () => {
+      /* a yes to the two services said with no signal, too: it may have been said in Settings, with nothing waiting for it */
+      void settleYes().catch(() => {});
       flushLocked();
       void outboxAll()
         .then((takes) => {

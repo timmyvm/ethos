@@ -59,7 +59,8 @@ import { Posters } from "./Posters";
 /** Only for a phone that has said it is under 16. */
 const Shut = dynamic(() => import("@/components/auth/Shut").then((m) => m.Shut), { ssr: false });
 /** And only on the last page: the sheet that asks for the yes (lib/ai-consent.ts). */
-const AiConsentGate = dynamic(() => import("@/components/AiConsentGate").then((m) => m.AiConsentGate), { ssr: false });
+const loadGate = () => import("@/components/AiConsentGate");
+const AiConsentGate = dynamic(() => loadGate().then((m) => m.AiConsentGate), { ssr: false });
 
 /* ------------------------------------------------------------- the pictures beside the words */
 
@@ -304,12 +305,14 @@ export function FirstRun() {
    */
   const owed = useRef<Promise<boolean>>(Promise.resolve(false));
   useEffect(() => {
-    if (id === "start" && !stopped) owed.current = yesToThem().then(async (m) => !(await m.aiConsentHere()) && m.aiConsentMissing()).catch(() => false);
+    /* with the sheet itself, because without it there is nobody to ask and the answer is no */
+    if (id === "start" && !stopped) owed.current = Promise.all([yesToThem(), loadGate()]).then(async ([m]) => !(await m.aiConsentHere()) && m.aiConsentMissing()).catch(() => false);
   }, [id, stopped]);
   const beforeTheyTalk = async () => {
     const asks = await Promise.race([owed.current, new Promise<boolean>((done) => window.setTimeout(() => done(false), ASKS_IN_MS))]);
     if (!asks) return;
     const m = await yesToThem();
+    await new Promise((next) => requestAnimationFrame(next));
     if (await m.askAiConsent("first")) {
       owed.current = Promise.resolve(false);
       /* Nobody has a session here yet, so that yes is only this device's, and once there is a guest only the guest's own counts (lib/ai-consent-server.ts). So the guest the recording will be is made now, and has it before there is anything to send. */

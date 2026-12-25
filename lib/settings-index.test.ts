@@ -71,11 +71,12 @@ describe("what the index's rows say", () => {
     expect(says(7, 8, 9)).toBe("One a day, between 7 and 9 in the morning, and only if you haven’t talked.");
     // "Between 10 and 12 pm" was the middle of the night to somebody.
     expect(says(10, 11, 12)).toBe("One a day, between 10 in the morning and noon, and only if you haven’t talked.");
-    expect(says(11, 12, 13)).toContain("between 11 in the morning and 1 in the afternoon");
+    expect(says(11, 12, 13)).toContain("between 11 in the morning and 1, and only");
     expect(says(12, 13, 14)).toContain("between noon and 2 in the afternoon");
-    expect(says(16, 17, 18)).toContain("between 4 in the afternoon and 6 in the evening");
+    expect(says(16, 17, 18)).toContain("between 4 and 6 in the afternoon");
+    expect(says(17, 18, 19)).toContain("between 5 and 7 in the evening");
     expect(says(21)).toBe("One a day, at 9 in the evening, and only if you haven’t talked.");
-    expect(says(21, 22, 23)).toContain("between 9 in the evening and 11 at night");
+    expect(says(21, 22, 23)).toContain("between 9 and 11 at night");
     // A clock that says 20 is answered in its own way of saying it.
     expect(ringsWords("phone", 18, [18, 19, 20], (h) => `${h}`)).toBe("One a day, between 18:00 and 20:00, and only if you haven’t talked.");
     // A tab of a browser rings itself, on the hour, and only while it is there.

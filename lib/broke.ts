@@ -7,8 +7,9 @@
  * again asks for nothing and breaks at once, and the key would do nothing at all.
  * Only a fresh page asks for it again, and only when there is a network to ask.
  */
-export function codeMissing(error: { name?: string; message?: string }): boolean {
-  return error.name === "ChunkLoadError" || /loading (css )?chunk|dynamically imported module|importing a module script/i.test(error.message ?? "");
+export function codeMissing(error: { name?: string; message?: string; type?: string }): boolean {
+  /* a script that would not load is sometimes handed on as the browser's own event for it, which has no words in it at all */
+  return error.name === "ChunkLoadError" || (error.type === "error" && !error.message) || /\bload(ing)? (css )?chunk|dynamically imported module|importing a module script/i.test(error.message ?? "");
 }
 
 /** True when the page itself is on its way out, so the key stays down until it has gone. */

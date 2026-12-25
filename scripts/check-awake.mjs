@@ -127,7 +127,7 @@ const STOP = 'button[data-record="stop"]';
   await page.waitForSelector("[data-in-transit]", { timeout: 15000 });
   await sleep(500);
   const said = await page.evaluate(() => ["h1", ".wait-says"].map((q) => document.querySelector(`main [data-in-transit] ${q}`)?.innerText.replace(/’/g, "'").replace(/\s+/g, " ").trim()).join(" | "));
-  ok("a try that failed says he has it, and when the next one goes", /^I've got it \| Trying again in \d+\. Try now$/.test(said), said);
+  ok("a try that failed says it is safe, whose trouble it is, and when the next one goes", /^Your 0:0\d is safe \| (My end is having trouble|That didn't go through)\. Trying again in \d+\. Try now$/.test(said), said);
   const box = await cross.boundingBox();
   ok("and the cross is as big as a thumb", !!box && box.width >= 44 && box.height >= 44, JSON.stringify(box));
   if (SHOTS) await page.screenshot({ path: `${SHOTS}scoring-stalled-after-light.png` });

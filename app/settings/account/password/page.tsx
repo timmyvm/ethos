@@ -61,9 +61,13 @@ export default function PasswordPage() {
       onSubmit={submit}
       busy={account === undefined}
       foot={
-        <Key type="submit" wants={!first && current === "" ? "Write the one you have" : passwordWants(next, email ?? "")} disabled={account === undefined || !good || (!first && current === "")} busy={busy}>
-          {first ? "Set password" : "Change password"}
-        </Key>
+        <>
+          <Key type="submit" wants={!first && current === "" ? "Write the one you have" : passwordWants(next, email ?? "")} disabled={account === undefined || !good || (!first && current === "")} busy={busy}>
+            {first ? "Set password" : "Change password"}
+          </Key>
+          {/* after the key, so that Tab goes from box to box and then to the key, and drawn under the last box, as where they sign in (components/AuthForm.tsx) */}
+          {first ? null : <p className="auth-under"><Link href={withEmail("/auth/forgot", email)} className="text-link">Forgot the one you have?</Link></p>}
+        </>
       }
     >
       {/* The account's email, for a password manager to file the new one under. */}
@@ -74,7 +78,6 @@ export default function PasswordPage() {
           id="current-password"
           name="current-password"
           label="The one you have now"
-          aside={<Link href={withEmail("/auth/forgot", email)} className="text-link">Forgot?</Link>}
           type={shown ? "text" : "password"}
           autoComplete="current-password"
           autoCapitalize="none"

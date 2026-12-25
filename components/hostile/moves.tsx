@@ -8,7 +8,7 @@
  */
 
 import { Component, createRef, type CSSProperties, type ReactNode } from "react";
-import { boxOf, type Box } from "@/components/press/carry";
+import { boxOf, sameLines, type Box } from "@/components/press/carry";
 import { still } from "@/components/press/still";
 
 const ride = (duration = 400): KeyframeAnimationOptions => ({ duration, easing: getComputedStyle(document.documentElement).getPropertyValue("--move").trim() || "ease-out" });
@@ -28,20 +28,26 @@ export function walk(el: HTMLElement, from: Box): void {
   bodyOf(el)?.animate(STEP, { duration: 400, easing: "ease-in-out" });
 }
 
-/** All of him, and what is left of him once he is behind the two keys (`.hq-him[data-at="lean"]` in app/globals.css has the second as well). */
-const seen = (down: number) => `polygon(-20% -20%, 120% -20%, 120% ${down}%, 58% ${down}%, 58% 120%, 41% 120%, 41% ${down}%, -20% ${down}%)`;
-/** Back behind them: he is whole until he is nearly there. */
-export function lean(el: HTMLElement, from: Box): void {
-  walk(el, from);
-  el.animate([{ clipPath: seen(120) }, { clipPath: seen(120), offset: 0.62 }, { clipPath: seen(76.5) }], { duration: 400 });
+/** To leaning on the ledge, from wherever he was: his paws are on it the whole way, because there is nothing of him to see under them. */
+export function leans(el: HTMLElement, from: Box): void {
+  glide(el, from);
+  bodyOf(el)?.animate(SETTLE.map((f) => ({ ...f, transformOrigin: PAWS })), { duration: 400, easing: "ease-in-out" });
 }
+/** how far down his drawing his paws are when he leans (LEANS in components/demos/rig.ts) */
+const PAWS = "50% 76.4%";
+const SETTLE: Keyframe[] = [{ transform: "none" }, { transform: "scale(1.03, 0.94)", offset: 0.24 }, { transform: "scale(0.985, 1.03)", offset: 0.6 }, { transform: "none" }];
+/** The same, and then he comes at them: his weight goes on to his paws as he opens his mouth, `lands` ms in. */
+export const comesAt = (lands: number) => (el: HTMLElement, from: Box): void => {
+  leans(el, from);
+  bodyOf(el)?.animate([{ transform: "none", easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" }, { transform: "scale(1.12, 1.1)", offset: 0.34, easing: "ease-in-out" }, { transform: "scale(0.99, 1.005)", offset: 0.7, easing: "ease-in-out" }, { transform: "none" }].map((f) => ({ ...f, transformOrigin: PAWS })), { duration: 380, delay: lands - 30 });
+};
 
-/** From the press to both his feet on the other key: a look and a crouch, and then he is in the air. */
+/** From the press to both his feet on the other end of the ledge: a look and a crouch, and then he is in the air. */
 export const HOP_MS = 420;
 const CROUCH = 0.24;
 /** where his feet are in the box he is drawn in (components/demos/rig.ts) */
 const FEET = { x: 208 / 420, y: 430 / 450 };
-/** He goes over the edge of the keys and comes down on one of them, and the key goes down with him. */
+/** He was behind the ledge and is on it: up over its edge, and down at the other end of it. What is under the edge is not seen (`.hq` in app/globals.css), so he comes up out of it by himself. */
 export function hop(el: HTMLElement, from: Box): void {
   const to = boxOf(el);
   if (!to.width) return;
@@ -57,8 +63,6 @@ export function hop(el: HTMLElement, from: Box): void {
   });
   el.style.transformOrigin = `${FEET.x * 100}% ${FEET.y * 100}%`;
   el.animate(path, { duration: HOP_MS });
-  /* he crouches behind them, so what they hide of him stays hidden until he is in the air */
-  el.animate([{ clipPath: seen(76.5) }, { clipPath: seen(76.5), offset: CROUCH }, { clipPath: seen(120), offset: CROUCH + 0.12 }, { clipPath: seen(120) }], { duration: HOP_MS });
   const lands = 200;
   const ms = (t: number) => t / (HOP_MS + lands);
   bodyOf(el)?.animate([
@@ -131,45 +135,27 @@ export class Fades extends Component<{ /** which of them it is */ at: string; ch
   render() { return <div className="hq-says-top"><div ref={this.el} className="hq-is">{this.props.children}</div><div ref={this.gone} className="hq-was" aria-hidden="true" inert /></div>; }
 }
 
-const ease = (x1: number, y1: number, x2: number, y2: number) => (t: number) => {
-  /* the curve of a cubic-bezier, near enough for a word on its way */
-  let [lo, hi] = [0, 1];
-  const at = (a: number, b: number, u: number) => 3 * a * u * (1 - u) ** 2 + 3 * b * u * u * (1 - u) + u ** 3;
-  for (let i = 0; i < 14; i++) { const m = (lo + hi) / 2; if (at(x1, x2, m) < t) lo = m; else hi = m; }
-  return at(y1, y2, lo);
-};
-const goesLate = ease(0.5, 0, 0.18, 1);
-const SETS_MS = 380;
 /**
- * One word from where it was to where it is. It is its new size long before it is there, or on
- * the way to being bigger it is there before it grows: words that shrink and move together run
- * over each other in the middle.
+ * The claim set another way: big, and then as a line over the mic. It is one block, as every title
+ * is that is on two pages (components/press/carry.ts). Where its lines end at the same words it
+ * is moved and scaled; where they do not, the big one is gone in the first frame and this one is
+ * in its place 60ms later, and nothing crosses.
  */
-function set(el: HTMLElement, from: Box, to: Box): void {
-  if (!from.width || !to.width) return;
-  const k = from.height / to.height, shrinks = k > 1;
-  const N = 14;
-  el.animate(Array.from({ length: N + 1 }, (_, i): Keyframe => {
-    const t = i / N, soon = Math.min(1, t / 0.45);
-    const size = shrinks ? 1 - (1 - soon) ** 3 : goesLate(Math.max(0, (t - 0.35) / 0.65));
-    const go = shrinks ? goesLate(t) : 1 - (1 - Math.min(1, t / 0.7)) ** 3;
-    return { offset: t, transformOrigin: "0 0", transform: `translate(${(from.left - to.left) * (1 - go)}px, ${(from.top - to.top) * (1 - go)}px) scale(${k + (1 - k) * size})` };
-  }), { duration: SETS_MS });
-}
-/** The same words set another way (big, and then as a line over the mic): each of them (`Words`) goes to where it is now. */
-export class Resets extends Component<{ /** how they are set, and which they are */ at: string; className?: string; children: ReactNode }> {
+export class Resets extends Component<{ /** how it is set */ at: string; className?: string; children: ReactNode }> {
   private el = createRef<HTMLDivElement>();
   private words = () => [...(this.el.current?.querySelectorAll<HTMLElement>("[data-word]") ?? [])];
   getSnapshotBeforeUpdate(was: { at: string }): Box[] | null {
     return was.at !== this.props.at ? this.words().map(boxOf) : null;
   }
   componentDidUpdate(_: unknown, __: unknown, from: Box[] | null): void {
-    const now = this.words();
-    if (!from?.length || from.length !== now.length || still()) return;
+    const now = this.words(), title = now[0]?.closest("p");
+    if (!title || !from?.length || from.length !== now.length || still()) return;
     const to = now.map(boxOf);
-    now.forEach((el, i) => set(el, from[i], to[i]));
+    if (!sameLines(from, to)) return void title.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 120, delay: 60, fill: "backwards", easing: "ease-out" });
+    const own = boxOf(title), k = from[0].height / to[0].height;
+    title.animate([{ transformOrigin: "0 0", transform: `translate(${from[0].left - to[0].left}px, ${from[0].top - to[0].top - (to[0].top - own.top) * (k - 1)}px) scale(${k})` }, { transformOrigin: "0 0", transform: "none" }], ride());
   }
   render() { return <div ref={this.el} className={this.props.className}>{this.props.children}</div>; }
 }
-/** Words that can be taken one at a time (`Resets`). A screen reader is given the line itself, whole. */
+/** Words whose lines can be told apart (`Resets`). A screen reader is given the line itself, whole. */
 export const Words = ({ children }: { children: string }) => <>{children.split(" ").map((w, i) => <span key={i}>{i ? " " : ""}<span className="hq-word" data-word="">{w}</span></span>)}</>;

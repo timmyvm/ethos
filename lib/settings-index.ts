@@ -44,14 +44,14 @@ export const SETTINGS_FOLDED = [
   { href: "/settings/accessibility", into: "/settings/appearance" },
 ] as const;
 
-/** The part of the day an hour is in, as anybody would say it. Ten in the evening is still that. */
-const partOf = (h: number): string => (h < 12 ? "in the morning" : h < 18 ? "in the afternoon" : h < 23 ? "in the evening" : "at night");
-/** An hour in a sentence: "8 in the evening", and noon, which nobody calls 12 pm. */
+/** The part of the day two hours are in, as anybody would say it of the both of them: "between 4 and 6 in the afternoon", "between 5 and 7 in the evening". */
+const partOf = (first: number, last = first): string => (last < 12 ? "in the morning" : first < 17 && last <= 18 ? "in the afternoon" : last < 23 ? "in the evening" : "at night");
+/** An hour by itself: "8 in the evening", and noon, which nobody calls 12 pm. */
 const inWords = (h: number): string => (h === 12 ? "noon" : h % 24 === 0 ? "midnight" : `${h % 12} ${partOf(h)}`);
-/** "between 8 and 10 in the evening", "between 10 in the morning and noon": two hours in the same part of the day say it once. */
+/** "between 8 and 10 in the evening", "between 10 in the morning and noon", "between 11 in the morning and 1": a part of the day is said once, and not where it is plain. */
 function betweenWords(a: number, b: number): string {
-  const same = partOf(a) === partOf(b) && a !== 12 && b !== 12;
-  return `between ${same ? a % 12 : inWords(a)} and ${inWords(b)}`;
+  if (a < 12 && b >= 12) return `between ${inWords(a)} and ${b === 12 ? "noon" : b % 12}`;
+  return `between ${a === 12 ? "noon" : a % 12} and ${b % 12} ${partOf(a === 12 ? b : a, b)}`;
 }
 
 /**

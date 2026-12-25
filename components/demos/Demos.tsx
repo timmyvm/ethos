@@ -30,11 +30,13 @@ const moveTo = (from: DemosPose, to: DemosPose): "sits" | "wakes" | "eyes" | "" 
 /**
  * Something did not reach him, and that has two drawings: the end of his headphones in his paw,
  * and all of the lead wound round him. It is the other one each time somebody meets him so, or
- * a bad evening is the same picture five times over. Two of him in one moment are one meeting.
+ * a bad evening is the same picture five times over. Two of him in one moment are one meeting,
+ * and so is the one on the next page while the last is still seen: he walks from the wait to the
+ * page that says it is safe, and got himself wound up in the lead on the way.
  */
-let met = { tangled: true, at: -Infinity };
+const met = { tangled: true, at: -Infinity, on: 0 };
 const NEW_MS = 400;
-const tangles = (): boolean => { const now = performance.now(); if (now - met.at > NEW_MS) met = { tangled: !met.tangled, at: now }; return met.tangled; };
+const tangles = (): boolean => { const now = performance.now(); if (!met.on && now - met.at > NEW_MS) { met.tangled = !met.tangled; met.at = now; } return met.tangled; };
 /** a nod or a click, and a little over */
 const BEAT_MS = 460;
 
@@ -100,6 +102,7 @@ export const Demos = forwardRef<DemosHandle, DemosProps>(function Demos({ pose: 
   const warm = useWarm();
   const [last, setLast] = useState({ asked, tangled: warm && asked === "unplugged" && tangles() });
   if (last.asked !== asked) setLast({ asked, tangled: asked === "unplugged" && tangles() });
+  useEffect(() => { if (asked !== "unplugged") return; met.on++; return () => { met.on--; met.at = performance.now(); }; }, [asked]);
   const pose: DemosPose = asked === "letter" && open ? "opened" : asked === "unplugged" && last.tangled ? "tangled" : asked;
   /** he is here himself, and not a picture of him: a press is his to answer */
   const answers = idle && !quiet && crop === "full" && !line;

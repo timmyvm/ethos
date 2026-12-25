@@ -82,7 +82,8 @@ const host = ({ who = null, made = 0, left = 1, account: has = null, says = null
 /* ------------------------------------------------------------- what somebody does there */
 const type = (sel, words) => (page) => page.locator(sel).fill(words);
 const press = (name) => (page) => page.getByRole("button", { name, exact: true }).or(page.getByRole("link", { name, exact: true })).first().click({ timeout: 8000 });
-const submit = (page) => page.locator("button[type='submit']").click({ timeout: 8000 });
+/** The key has only just come up when a script has filled the form, and takes no press for a third of a second (components/press/second-tap.ts). */
+const submit = async (page) => { await sleep(420); await page.locator("button[type='submit']").click({ timeout: 8000 }); };
 const wait = (ms) => () => sleep(ms);
 /** and then a moment: the form's own key is where that one was, and a press as quick as a script's is the second half of a double tap (components/press/second-tap.ts) */
 const email = async (page) => { await press("Continue with email")(page); await sleep(450); };

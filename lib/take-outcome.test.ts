@@ -10,7 +10,7 @@ import { FIRST_STILL_SENDS, LET_IT_GO, MY_END, limitWindow, reopensAt, takeClock
  */
 const now = new Date(2026, 11, 22, 15, 0, 0);
 const au = (d: Date) => clockTime(d, "en-AU");
-const base = { online: true, now, seconds: 41, leave: { href: "/", label: "Today" }, clock: au, yes: true };
+const base = { online: true, now, seconds: 41, clock: au, yes: true };
 const out = (o: Partial<Parameters<typeof takeOutcome>[0]> & { status: number }) => takeOutcome({ data: null, ...base, ...o });
 const words = (o: TakeOutcome) => [o.title, o.body, o.tap.label, o.tap.ariaLabel ?? "", o.play, ...o.links.map((l) => l.label)];
 

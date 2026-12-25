@@ -106,7 +106,7 @@ const heard = (el) => {
   await page.waitForSelector("main [data-glance-door]", { timeout: 20000 });
   await page.waitForFunction(() => (document.querySelector("main [data-glance] [role=status]")?.textContent ?? "") !== "", null, { timeout: 9000 }).catch(() => {});
   const told = await page.evaluate(() => document.querySelector("main [data-glance] [role=status]")?.textContent ?? "");
-  ok("and then the score, the stars and what was counted, in one line", /^Your Ethos number, \d+ of 1000\. .*[123] of 3 stars\. \d+ .+\.$/.test(told), told);
+  ok("and then the score, the stars and what was counted, in one line", /^Your score, \d+ of 1000\. .*[123] of 3 stars\. \d+ .+\.$/.test(told), told);
 
   // 3 and 4, in the sheet that holds them.
   await page.locator("main [data-glance-door]").click();
@@ -145,8 +145,8 @@ const heard = (el) => {
     const el = document.querySelector("main .log-top"), line = el?.querySelector("[role='slider']");
     return { said: el?.querySelector("button")?.getAttribute("aria-label") ?? "", line: line?.getAttribute("aria-label") ?? "", on: line?.getAttribute("aria-valuetext") ?? "", marks: /[▲▼]/.test(el?.textContent ?? "") };
   });
-  ok("the Log says the number and how far up it is in words, with no triangle", /^\d+ out of 1000(, up \d+ since day 1)?$/.test(top.said.replace(/\s/g, " ")) && !top.marks, JSON.stringify(top));
-  ok("its line is one thing, named with its two ends, and says which bar it is on", /^A bar for each of your (last )?\d+ recordings, from \d+ to \d+/.test(top.line) && /^\d+, .+, .+/.test(top.on), `${top.line} / ${top.on}`);
+  ok("the Log says the number and how far up it is in words, with no triangle", /^\d+, your last score, out of 1000(, up \d+ since day 1)?$/i.test(top.said.replace(/\s/g, " ")) && !top.marks, JSON.stringify(top));
+  ok("its line is one thing, named with its two ends, and says which bar it is on", /^A bar for each of your (last )?\d+ scores, from \d+ to \d+/.test(top.line) && /^\d+, .+, .+/.test(top.on), `${top.line} / ${top.on}`);
 
   // ---- 5. a Log row says every number it shows --------------------------------
   /* A row shows what was talked about, its day and its number, and its name says
@@ -157,8 +157,8 @@ const heard = (el) => {
     return { label: a.getAttribute("aria-label"), title: a.querySelector(".log-title")?.textContent.trim() ?? "", day: a.querySelector("small")?.textContent.trim() ?? "", number: a.querySelector(".log-n")?.textContent.trim() ?? "", hidden: a.querySelector(".groove")?.getAttribute("aria-hidden") };
   });
   ok(
-    "a Log row's name starts with its topic and carries its day and Ethos number",
-    !!row && row.title.length > 0 && row.label.startsWith(`${row.title}, ${row.day}, `) && row.label.includes(`Ethos ${row.number}`) && row.hidden === "true",
+    "a Log row's name starts with its topic and carries its day and its score",
+    !!row && row.title.length > 0 && row.label.startsWith(`${row.title}, ${row.day}, `) && row.label.includes(`score ${row.number}`) && row.hidden === "true",
     JSON.stringify(row)
   );
   await context.close();

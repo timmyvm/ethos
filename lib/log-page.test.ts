@@ -13,6 +13,7 @@ const { LogTop } = await import("@/components/log/LogTop");
 const { LogRow, mid } = await import("@/components/log/LogRow");
 const { LogList } = await import("@/components/log/LogList");
 const { LogEmpty } = await import("@/components/log/LogEmpty");
+const { wentSays } = await import("@/components/log/GamesList");
 const { Roll } = await import("@/components/log/Roll");
 const { noteFor } = await import("@/components/log/notes");
 
@@ -228,6 +229,13 @@ describe("a row", () => {
     expect(html).toMatch(/class="log-sleeve"><span class="groove[^>]*>[^]*<span class="log-cover"><i data-cover="">/);
     expect(text(html)).toBe("Zoos should exist Hostile Q&amp;A, held your ground Yesterday 74 Won");
     expect(text(one({ went: "Interrupted, talked over me", number: "0s", won: false, proud: null, sleeve: "x" }))).not.toContain("Won");
+  });
+  it("of a game says which it was once: a round that was left has only that to be called by", () => {
+    expect(wentSays({ name: "Hostile Q&A", title: "Zoos should exist", verdict: "Held your ground" })).toBe("Hostile Q&A, held your ground");
+    expect(wentSays({ name: "Interrupted", title: "Would you rather be respected or liked?", verdict: null })).toBe("Interrupted");
+    expect(wentSays({ name: "Hostile Q&A", title: "Hostile Q&A", verdict: null })).toBe("No verdict");
+    const html = list([row(0), row(1, { lesson_id: "hostile-take" })]);
+    expect(text(html).match(/Hostile Q&amp;A/g)).toHaveLength(1);
   });
 });
 

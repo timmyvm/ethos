@@ -255,12 +255,12 @@ export function skillLine(key: SkillKey, rows: readonly RepRow[], dayOne: RepRow
 
 /* -------------------------------------------------------- what is worth knowing */
 
-/** What the number counts and why anybody would mind. The five from content/traits.ts, cut to what fits under a number; the four in one line each. */
+/** Why anybody would mind. The five from content/traits.ts, cut to what fits under a line; the four say what is asked of them. What the number is has been said over it (`saysOf`). */
 export const WORTH: Record<SkillKey, string> = {
   fillers: "Every um, uh and like is a gap you filled with sound instead of silence.",
   pause: "Pauses of a second or so, after a full sentence. It’s the clearest sign you meant it.",
   repairs: "Sentences you stopped and started again. They sound as unsure as an um does.",
-  pace: `${PACE_ZONE.lo} to ${PACE_ZONE.hi} is easy to follow. Too fast and people miss the point, too slow and they stop listening.`,
+  pace: "Too fast and people miss the point, too slow and they stop listening.",
   range: "Use the same words again and again and people stop hearing them.",
   structure: "Whether the answer has a point, something to hold it up, and an ending.",
   credibility: "Whether you say things as known, without hedging them away.",
@@ -271,8 +271,8 @@ export const WORTH: Record<SkillKey, string> = {
 /**
  * Where the last one puts them among people who speak, in one line that says which way is
  * better (lib/trait-readings.ts; `PLACE_FROM` goes under it). Only the five have one, and
- * only when it is good news: "More than 4 in 100 people" is the bottom four, said as praise,
- * and "More than 80 in 100 people" right under "Work on this" is two answers to one question.
+ * only when it is good news: "More clean pauses than 4 in 100 people" is the bottom four, said
+ * as praise, and "More clean pauses than 80 in 100 people" right under "Work on this" is two answers to one question.
  */
 export function placed(key: SkillKey, rows: readonly RepRow[]): string | null {
   if (!isCounted(key)) return null;

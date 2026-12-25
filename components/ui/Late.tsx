@@ -19,7 +19,8 @@ interface Ahead {
 /**
  * A sheet whose code is fetched apart from the page that opens it (#508). Where that takes longer than
  * nobody would notice, the sheet comes up all the same, with dots where its words will be and its key
- * down and grey, and what comes takes their place on the sheet that is already there (Overlay.tsx).
+ * down with the three of something that is working, and what comes takes their place on the sheet that
+ * is already there (Overlay.tsx).
  *
  * And where the code cannot be had, because the signal has gone or a deploy took the file away, that
  * same sheet says so. A lazy component throws there: the page under it went down with whatever was on
@@ -70,7 +71,7 @@ function Coming({ missing, onAgain, onClose, label, className, coloured }: Ahead
   }, [missing, again]);
   if (!missing) {
     return (
-      <SheetPage id="coming" label={label ?? "On its way"} title={<Skeleton now type="text-title" lines={[196]} />} look="coming" className={className} coloured={coloured} onClose={onClose} foot={<Key tone={go} disabled>One moment</Key>}>
+      <SheetPage id="coming" label={label ?? "On its way"} title={<Skeleton now type="text-title" lines={[196]} />} look="coming" className={className} coloured={coloured} onClose={onClose} foot={<Key tone={go} busy>One moment</Key>}>
         <Skeleton now type="text-read" lines={["92%", "78%", "56%"]} />
       </SheetPage>
     );

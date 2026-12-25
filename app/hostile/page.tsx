@@ -3,8 +3,9 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import type { AnalyzeResponse } from "@/app/api/analyze/route";
-import { Floor, SLOTS, TOOK_MS, another, type At } from "@/components/hostile/Floor";
+import { Floor, SLOTS, TOOK_MS, another, endOf, type At } from "@/components/hostile/Floor";
 import { NoRound, NoSignal } from "@/components/hostile/NoRound";
+import { Room, type Light } from "@/components/hostile/Room";
 import { useTake, type Heard, type Taken } from "@/components/hostile/use-take";
 import { Verdict } from "@/components/hostile/Verdict";
 import { Paywall } from "@/components/LazyPaywall";
@@ -49,10 +50,11 @@ import { holdAwake } from "@/lib/wake-lock";
  * Hostile Q&A: they take a side, Demos takes the other, and he comes at what they
  * actually said, twice, in their own words. Then a verdict on how it held.
  *
- * All of the round is one screen that never leaves (components/hostile/Floor.tsx): a claim
- * and two keys, and then the microphone, him, and the line they make. What he asks is the
- * page while it stands. The verdict is one more, with his notes on it, and it stays as it was
- * for as long as the app is open (lib/hostile-held.ts).
+ * All of the round is one screen that never leaves (components/hostile/Floor.tsx), in a room of
+ * its own (components/hostile/Room.tsx): a claim and two keys, and then the microphone, him, and
+ * the line they make. The lamp in it is on whoever has to answer. What he asks is the page while
+ * it stands. Then the lights come up, and the verdict is one more, with his notes on it, which
+ * stays as it was for as long as the app is open (lib/hostile-held.ts).
  *
  * What is sent and when (app/api/hostile):
  *  - each recording goes as it is stopped, with the round so far, and the answer is
@@ -101,6 +103,8 @@ interface Answer {
 const LANDS_MS = 430;
 /** What is on a screen goes, and the next one comes. */
 const GOES_MS = 190;
+/** He has asked it, and looks at them for this long before the lamp does. */
+const HOLDS_MS = 420;
 /** The line lies down before he begins on it. */
 const LIES_MS = 300;
 /** He is seen to think, however soon he has something: a page that is gone before it can be read is only a flash. */
@@ -112,7 +116,7 @@ const BANK_MS = 8000;
 const OWED_MS = 2500;
 /** There is one of him on a screen, and one line (DESIGN.md, 6), so what was where can be asked of the page. */
 const one = (what: ".demos" | ".line") => document.querySelector<HTMLElement>(`main ${what}`);
-const handOver = () => { const [line, him] = [one(".line"), one(".demos")]; leaveAt("line", line); leaveAt("him", him); leaveCopy((line ?? him)?.closest<HTMLElement>(".flow") ?? null, line, him); };
+const handOver = () => { const [line, him] = [one(".line"), one(".demos")]; leaveAt("line", line); leaveAt("him", him); /* the room goes by itself, or stays */ leaveCopy((line ?? him)?.closest<HTMLElement>(".flow") ?? null, line, him, ...document.querySelectorAll("main > :is(.game-room, .hq-over, .hq-front)")); };
 
 /** Two short sentences over the mic, which only ever part between them. What comes after them (Switch) goes with the second. */
 const Two = ({ children }: { children: string }) => { const at = children.indexOf(". ") + 1 || children.length; return <>{children.slice(0, at)} <span className="hq-one">{children.slice(at + 1)}</span></>; };
@@ -132,6 +136,8 @@ export default function HostilePage() {
   const [phase, setPhase] = useState<Phase>("floor");
   /** his, waiting for an answer */
   const [question, setQuestion] = useState<HostileQuestion | null>(null);
+  /** he is still asking it, so the lamp is on him */
+  const [asks, setAsks] = useState(false);
   const [verdict, setVerdict] = useState<HostileVerdict | null>(null);
   /** they have come back to it */
   const [seen, setSeen] = useState(false);
@@ -332,6 +338,7 @@ export default function HostilePage() {
     if (data.finished || !data.question) return judge();
     setStood(lineOf(rec.levels));
     setQuestion(data.question);
+    setAsks(true);
     setPhase("floor");
   }
 
@@ -404,6 +411,7 @@ export default function HostilePage() {
     round.current = newRound();
     bank.current = null;
     setQuestion(null);
+    setAsks(false);
     setVerdict(null);
     setSeen(false);
     setHeard(null);
@@ -466,12 +474,18 @@ export default function HostilePage() {
   const shut = !(phase === "floor" || refused) || turn > 0 || hot ? null : spent ? "spent" : !online && prompt ? "offline" : null;
   /** which screen it is, where they are not the one the round is played on */
   const page = phase === "verdict" || phase === "stripe" || phase === "badge" ? phase : keep ? "kept" : mic ? "blocked" : shut ?? "floor";
-  const at: At = between ? "thinks" : live ? "live" : says ? "again" : turn > 0 ? "asks" : !side ? "lean" : taken ? "mic" : "hopped";
+  const at: At = between ? "thinks" : live ? "live" : says ? "again" : turn > 0 ? (asks ? "asks" : "asked") : !side ? "lean" : taken ? "mic" : "hopped";
   useEffect(() => {
     if (!side || taken) return;
     const id = window.setTimeout(() => setTaken(true), TOOK_MS);
     return () => window.clearTimeout(id);
   }, [side, taken]);
+  /** The lamp is on whoever has to answer: him while he reads and while he asks, and them from then on, at the end of the ledge that is theirs. Where something did not reach him it is out. */
+  const light: Light | null = page === "floor" ? { at: at === "lean" || at === "thinks" || at === "asks" ? "middle" : endOf(side), on: true } : page === "kept" ? { at: "right", on: false } : page === "offline" || page === "spent" ? { at: "middle", on: false } : null;
+  /* he has said the last of it, and lets it stand for a moment */
+  const quiet = useRef(0);
+  const asksOver = () => { window.clearTimeout(quiet.current); quiet.current = window.setTimeout(() => setAsks(false), HOLDS_MS); };
+  useEffect(() => () => window.clearTimeout(quiet.current), []);
   const flow = useRef<HTMLElement>(null);
   /* Nothing teleports: he and the line come to each page from where the last one had them. */
   useLayoutEffect(() => {
@@ -517,6 +531,7 @@ export default function HostilePage() {
   const press = () => {
     if (!prompt || (turn === 0 && !side)) return;
     asked.current = question?.question ?? "";
+    setAsks(false);
     setStood([]);
     setAbout(null);
     setNews(null);
@@ -628,6 +643,7 @@ export default function HostilePage() {
       onSide={setSide}
       onSwitch={() => { setNews(null); setSide(null); setTaken(false); }}
       title={thought?.title ?? says?.title}
+      onAsked={asksOver}
       question={!between && !says && question ? { say: curly(question.question), from: LANDS_MS, said: asked.current === question.question } : null}
       under={thought ? thought.line : says ? (says.line ?? (question ? curly(question.question) : `${claim}. You’re ${side} it.`)) : news ? <Two>{news}</Two> : question ? (question.quoted ? <>You said “{quoteOf(question.quoted)}”</> : null) : side ? <Two>{openWith(side)}</Two> : null}
       whose={question ? questionNote(turn) : undefined}
@@ -650,7 +666,8 @@ export default function HostilePage() {
   return (
     <>
       {/* `data-live` from the press on Record until it stops: nothing anywhere in the app is felt while it is there (PressRoot.tsx). */}
-      <Flow ref={flow} data-hostile={floor && page === "floor" ? at : ""} data-live={hot ? "" : undefined} data-going={going ? "him" : undefined}>
+      <Flow ref={flow} data-room={light ? "hostile" : undefined} data-dark={light ? "" : undefined} data-hostile={floor && page === "floor" ? at : ""} data-live={hot ? "" : undefined} data-going={going ? "him" : undefined}>
+        <Room light={light} />
         {screen}
         {/* What a step came to, said once. Always here, so a change is news. */}
         <p role="status" data-hostile-said="" className="sr-only">

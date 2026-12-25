@@ -268,7 +268,10 @@ async function pull(page) {
   await sleep(1500);
   ok("nothing is asked for while it can still be put back, or once it was", dropped.length === 0, JSON.stringify(dropped));
   await page.locator('nav.tabs a[href="/you"]').click();
-  await sleep(1500);
+  /* once they are there, however long a busy machine takes over it */
+  await page.waitForURL((u) => u.pathname === "/you", { timeout: 60_000 });
+  for (let i = 0; i < 40 && !dropped.length; i++) await sleep(200);
+  await sleep(300);
   ok("once they have left, the phrase itself is deleted", JSON.stringify(dropped) === JSON.stringify([[off.swap]]), JSON.stringify(dropped));
   await context.close();
 }

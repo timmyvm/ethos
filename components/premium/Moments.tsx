@@ -38,7 +38,7 @@ export function PriceDropSheet({ view, today, from, onClose }: {
       <p role="status" className="sr-only">{fell ? `It was ${formatAud(words.fromCents)}. Now it’s ${formatAud(words.toCents)}.` : ""}</p>
       <p aria-hidden="true" className="dropped" data-fell={fell ? "" : undefined}>
         {/* the first is what it will be, unseen: it holds the place, so what it was can be the wider of the two and nothing moves when it goes */}
-        <span className="dropped-now"><Price cents={words.toCents} size="xl" /><Price cents={fell ? words.toCents : words.fromCents} size="xl" roll /></span>
+        <span className="dropped-now"><Price cents={words.toCents} /><Price cents={fell ? words.toCents : words.fromCents} roll /></span>
         <s>{formatAud(words.fromCents)}</s>
       </p>
       <p className="mt-2 text-body text-pretty text-ink-2">{wholeDates(`${words.when} ${words.next}`)}</p>

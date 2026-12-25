@@ -216,7 +216,7 @@ describe("the web's terms (components/TermsBilling.tsx)", () => {
   it("says what is free from the meter's own number, before anything about money, and what money never buys", () => {
     const server = renderToStaticMarkup(createElement(TermsBilling)).replace(/<[^>]+>/g, " ").replace(/\s+/g, " ");
     expect(DAILY_GRANT).toBe(3);
-    expect(server).toContain("Talking is free, and so are your first three numbers a day.");
+    expect(server).toContain("Talking is free, and so are your first three scores a day.");
     expect(server).toContain("Coins, stars, days in a row and scores are never for sale. You earn every one of them by practising.");
     expect(server).not.toMatch(/core loop|streaks/);
   });

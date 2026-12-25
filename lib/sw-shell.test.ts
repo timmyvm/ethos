@@ -26,13 +26,13 @@ describe("the offline shell", () => {
   it("has every page that a promise made offline leads to, and not the two that are nothing without the server", () => {
     expect(shell).toContain("/rep");
     const games = src("app/games/page.tsx");
-    /* every row and picture on it that goes somewhere: down with no signal, or not */
+    /* every row and card on it that goes somewhere: down with no signal (`off` on a row, `shut` on a card), or not */
     const rows = [...games.matchAll(/<(?:PictureKey|LinkRow)\b[\s\S]*?\/>/g)].map((m) => m[0]);
     const to = (row: string) => /href=(?:"|\{wall\([^)]*\) \?\? ")(\/[a-z]+)/.exec(row)?.[1] ?? "";
-    const down = rows.filter((r) => /\boff=\{[^}]*\bonline\b/.test(r)).map(to).filter(Boolean);
+    const down = rows.filter((r) => /\b(?:off|shut)=\{[^}]*\bonline\b/.test(r)).map(to).filter(Boolean);
     expect(down).toContain("/hostile");
     for (const u of down) expect(shell, u).not.toContain(u);
-    const up = rows.filter((r) => !/\boff=|\bwall\(/.test(r)).map(to).filter(Boolean);
+    const up = rows.filter((r) => !/\b(?:off|shut)=|\bwall\(/.test(r)).map(to).filter(Boolean);
     expect(up.length).toBeGreaterThan(0);
     for (const u of up) expect(shell, u).toContain(u);
   });

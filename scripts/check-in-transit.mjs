@@ -37,6 +37,10 @@
  *   l. No signal, on pages that cannot open without one: each says so itself, and no
  *      strip lies over the key it stands on, however long its read took to give up.
  *
+ *   m. The page gone in the middle of a recording, with nobody asked: a tab shut, an app
+ *      swiped away. Today has what was said up to then, and it is scored once. Stopped, or
+ *      let go of, there is no copy left of it to offer.
+ *
  * In the app shell (EthosApp/1.0) at 390x844, light and dark.
  *
  *   NEXT_PUBLIC_SUPABASE_URL=http://supabase.local NEXT_PUBLIC_SUPABASE_ANON_KEY=anon \
@@ -604,6 +608,41 @@ if (want("f")) {
   );
   await sleep(800);
   ok(`f. the row has gone`, (await page.locator(WAITS).count()) === 0);
+  await context.close();
+}
+
+/* ---------------------------------------------------------------- m. gone half way */
+if (want("m")) {
+  F.extraReps.length = 0;
+  const { context, page, wire } = await open("light", { analyze: (route) => route.fulfill(F.json(F.analyzeBody)) });
+  const talk = async (ms) => {
+    await today(page);
+    await page.locator("main button.rc-disc").click();
+    await page.waitForSelector('button[data-record="start"]', { timeout: 30000 });
+    await sleep(900);
+    await page.click('button[data-record="start"]', { force: true });
+    await page.waitForSelector('button[data-record="stop"]', { timeout: 20000 });
+    await sleep(ms);
+  };
+  const kept = () => page.evaluate(() => new Promise((res) => { const r = indexedDB.open("ethos-kept", 1); r.onupgradeneeded = () => r.result.createObjectStore("takes", { keyPath: "id" }); r.onerror = () => res(-1); r.onsuccess = () => { const all = r.result.transaction("takes").objectStore("takes").getAll(); all.onsuccess = () => { r.result.close(); res(all.result.map((t) => Math.floor(t.seconds))); }; }; }));
+  await talk(8000);
+  ok("m. under ten seconds nothing is written down", (await kept()).length === 0, String(await kept()));
+  await sleep(8500);
+  await page.goto(`${BASE}/about`);
+  const was = await kept();
+  await today(page);
+  await sleep(1200);
+  const row = (await page.locator(".today-foot").innerText()).replace(/\s+/g, " ");
+  ok("m. shut half way, Today has it", was.length === 1 && was[0] >= 12 && /^Your 0:1\d recording is still here Score it by midnight/.test(row), `${was}s, ${row}`);
+  const before = wire.sends.length;
+  await page.locator('.today-foot [data-row="kept"], .today-foot a, .today-foot button').first().click();
+  await page.waitForSelector("[data-results]", { timeout: 30000 }).catch(() => {});
+  ok("m. and it is scored, once, and offered no more", wire.sends.length === before + 1 && (await kept()).length === 0, `${wire.sends.length - before} sent, ${(await kept()).length} left`);
+  await talk(15_000);
+  const during = (await kept()).length;
+  await page.click('button[data-record="stop"]', { force: true });
+  await page.waitForSelector("[data-results]", { timeout: 30000 }).catch(() => {});
+  ok("m. one that is stopped leaves no copy", during === 1 && (await kept()).length === 0, `${during} while they talked`);
   await context.close();
 }
 

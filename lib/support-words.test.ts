@@ -85,7 +85,7 @@ describe("tomorrow", () => {
       const state = parseCueState(stored(null, word, "repeat"))!;
       expect(state.cue, word).toBeNull();
       const push = reminderCopy({ hour: 18, onTime: true, last: { fillers: 4, seconds: 62 }, cue: reminderCue(state, "2026-12-23", "2026-12-22T08:59:00.000Z") });
-      expect(push.body).toBe("Last time: 4 fillers in 62 seconds. Fancy 3?");
+      expect(push.body).toBe("Last time: 4 ums and likes in 62 seconds. Fancy 3?");
     }
     expect(parseCueState(stored("My friend ‖ is moving to Perth."))?.cue?.line?.text).toBe("My friend ‖ is moving to Perth.");
     expect(parseCueState(stored(null, "honestly", "repeat"))?.cue?.word).toBe("honestly");

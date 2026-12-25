@@ -159,6 +159,8 @@ const TABLE: Record<TakeAt, Row> = {
 
 /** Whether there is still somebody there for the mic this start asked for. If not, whoever holds it shuts it, and says nothing. */
 export const takeWanted = (state: TakeState, go: number): boolean => state.at === "opening" && state.go === go;
+/** Whether that start is the one being recorded now, with a sheet up over it or without. */
+export const takeRuns = (state: TakeState, go: number): boolean => state.go === go && (state.at === "live" || state.at === "leaving" || state.at === "restarting");
 
 /**
  * What happened, and what is to be done about it. `go` is which start it is about,

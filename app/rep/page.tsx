@@ -49,7 +49,7 @@ import { fetchGameRounds, fetchProfile, fetchRepSpine, fetchReps, type GameRound
 import { bossWeekField } from "@/lib/boss";
 import { lastBossIndex } from "@/lib/boss-fight";
 import { longTopic } from "@/lib/cold-topics";
-import { dropKept, keepTake, keptTakes, keptToday } from "@/lib/kept-take";
+import { dropKept, keepTake, keepable, keptTakes, keptToday } from "@/lib/kept-take";
 import { recordingName } from "@/lib/log";
 import { syncCoins } from "@/lib/coin-sync";
 import { COIN_PER_STREAK_DAY, COMEBACK_BONUS, isComebackTake } from "@/lib/coins";
@@ -75,7 +75,7 @@ import { lineOf } from "@/lib/voice-line";
 import { holdAwake as holdSoundAwake, silenceAll, unlockSound } from "@/lib/sound";
 import { holdAwake } from "@/lib/wake-lock";
 import { speechRecorder } from "@/lib/speech-recorder";
-import { TAKE_START, takeNext, takeWanted, type Happened, type TakeState } from "@/lib/take-state";
+import { TAKE_START, takeNext, takeRuns, takeWanted, type Happened, type TakeState } from "@/lib/take-state";
 import { computeStreak, repairAfterTake, repairState, type RepairState } from "@/lib/streak";
 import { gameById, gameOfLessonId, gameOpen, gameXpMultiplier, needsPremium, type LevelN } from "@/lib/games";
 import { dayKey } from "@/lib/days";
@@ -171,6 +171,8 @@ function withRound(
 const ran = (r: Take) => Math.max(0, (r.heldAt ?? performance.now()) - r.clock.startedAt);
 /** The same in seconds, to the tenth below: never a second more than the clock on the screen says. */
 const spoken = (r: Take) => Math.floor(ran(r) / 100) / 10;
+/** The recorder hands over a second of sound at a time, and every third time the phone writes down all there is. */
+const COPY_EVERY = 3;
 /** What a take is a round of, if it is one: neither is kept part way, and neither waits (lib/take-state.ts). */
 const kindOf = (cfg: RepConfig) => ({ game: !!gameOfLessonId(cfg.lessonId), boss: cfg.kind === "boss" });
 
@@ -202,6 +204,10 @@ interface TakeFailure {
 
 /** One take while the mic is hot: its devices, recorders and readings. */
 interface Take {
+  /** Its key from its first second (lib/rep-outbox.ts): the copy on the phone while they talk, one left part way and the one that is sent are the same recording. */
+  id: string;
+  /** What has been written down of it so far, one after another. */
+  copied: Promise<unknown>;
   recorder: MediaRecorder;
   stream: MediaStream;
   ctx: AudioContext;
@@ -908,6 +914,11 @@ function RepScreen() {
    * it as one row that scores it. Never a game's round, never the boss,
    * never under KEEP_FROM_S (lib/take-state.ts asks lib/kept-take.ts);
    * never sent without that tap.
+   *
+   * And while they talk it is written down there every few seconds, as if
+   * they had just left: an app that is swiped away, a tab that is shut and a
+   * battery that dies have nobody to ask, and used to take all of it without
+   * a word. Every other way out takes the copy with it (`letGoCopy`).
    */
   const keepLeft = useCallback((r: Take) => {
     const seconds = spoken(r);
@@ -927,21 +938,23 @@ function RepScreen() {
     if (r.envelope.length > 0) {
       fields.envelope = serializeEnvelope({ levels: [...r.envelope], rate: ENVELOPE_RATE, clock: true });
     }
-    const id = newOutboxId(cfg.lessonId);
+    const id = r.id;
     const at = new URL(takeHref.current, window.location.origin);
     at.searchParams.delete("kept");
-    void (async () => {
-      const owner = phoneAccount();
-      await keepTake({
+    const owner = phoneAccount();
+    r.copied = r.copied.then(() =>
+      keepTake({
         id,
         href: `${at.pathname}${at.search}`,
         name: recordingName({ lesson_id: cfg.lessonId, mode: cfg.kind }),
         seconds,
         keptOn: dayKey(new Date(spokenAt)),
         rep: { id, createdAt: spokenAt, audio: blob, filename: `rep.${blob.type.includes("mp4") ? "mp4" : "webm"}`, fields, owner },
-      });
-    })();
+      })
+    ).catch(() => {});
   }, []);
+  /** It is on its way, or they let it go: there is nothing left part way. */
+  const letGoCopy = useCallback((r: Take) => { r.copied = r.copied.then(() => dropKept(r.id)).catch(() => {}); return r.copied; }, []);
   /* The last one drawn, and never null once there was one: letting go of the
      camera has to find the element that is holding its frames (#412). */
   const videoElRef = useRef<HTMLVideoElement | null>(null);
@@ -1552,7 +1565,7 @@ function RepScreen() {
       // with the recording nowhere but on this screen.
       const owner = phoneAccount();
       const rep: OutboxRep = {
-        id: newOutboxId(cfg.lessonId),
+        id: r.id,
         createdAt: spokenAt,
         audio: blob,
         filename: `rep.${ext}`,
@@ -1560,6 +1573,8 @@ function RepScreen() {
         owner,
       };
       const held = await outboxPut(rep);
+      /* the outbox has it, so it is not one left part way any more */
+      void letGoCopy(r);
       happens("handed", { go });
       if (held && owner === null) {
         // The first recording on this device: the upload mints its
@@ -1572,7 +1587,7 @@ function RepScreen() {
       }
       await score(replayForm(rep), held ? rep.id : null, key);
     }
-  }, [happens, teardown, score]);
+  }, [happens, teardown, score, letGoCopy]);
 
   /*
    * Today's "Score it" on a kept take (#551): `?kept=<id>` on this same
@@ -1749,7 +1764,11 @@ function RepScreen() {
       opened.recorder = recorder;
       const chunks: Blob[] = [];
       recorder.ondataavailable = (e) => {
-        if (e.data.size > 0) chunks.push(e.data);
+        if (e.data.size === 0) return;
+        chunks.push(e.data);
+        const r = recRef.current;
+        if (r?.chunks !== chunks || chunks.length % COPY_EVERY !== 0 || !takeRuns(takeState.current, go)) return;
+        if (keepable({ seconds: spoken(r), ...kindOf(configRef.current) })) keepLeft(r);
       };
       /* The take's clock (F2): a cut-in's second, the screen's clock, the
          cap and the envelope are all on the clock of the audio, which is
@@ -1869,6 +1888,8 @@ function RepScreen() {
       const cutGame = gameOfLessonId(cfg.lessonId);
 
       const rec: Take = {
+        id: newOutboxId(cfg.lessonId),
+        copied: Promise.resolve(),
         recorder,
         stream,
         ctx,
@@ -2073,7 +2094,7 @@ function RepScreen() {
          * and where the clock is it says how long it ran and the one bar a
          * score has. The next Record clears it.
          */
-        if (r) cut(r, null);
+        if (r) { void letGoCopy(r); cut(r, null); }
         pendingRef.current = null;
         haptic("warning");
         clear();
@@ -2083,6 +2104,7 @@ function RepScreen() {
       case "drop":
         if (!r) break;
         if (step.does === "keep") keepLeft(r);
+        else void letGoCopy(r);
         cut(r, { discarded: true });
         if (step.state.at === "gone") break;
         /* Leave: the sheet stands, and what is under it, until the page has gone. */
